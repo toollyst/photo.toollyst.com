@@ -158,40 +158,6 @@ fn distance(t: vec2i, s: vec2i, bound: u32) -> u32 {
 }
 `;
 
-/** `smoothAt`: hole pixel `p` the mean of the nearest pixel not in the hole each of eight ways, by 1 / distance². */
-const WGSL_SMOOTH = /* wgsl */ `
-fn smooth_at(p: vec2i) -> vec4f {
-  let size = vec2i(textureDimensions(base));
-  var directions = array<vec2i, 8>(
-    vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1),
-    vec2i(1, 1), vec2i(-1, -1), vec2i(1, -1), vec2i(-1, 1),
-  );
-  var high = vec4i(0);
-  var low = vec4u(0u);
-  var weight = 0u;
-  for (var d = 0; d < 8; d++) {
-    let step = directions[d];
-    var k = 1;
-    loop {
-      let s = p + step * k;
-      if (s.x < 0 || s.y < 0 || s.x >= size.x || s.y >= size.y) { break; }
-      if ((textureLoad(marks, s, 0).r & HOLE) != 0u) {
-        k++;
-        continue;
-      }
-      let wk = 16384u / u32(k * k * (step.x * step.x + step.y * step.y));
-      let q = fixed_at(s);
-      high += i32(wk) * (q >> vec4u(12u));
-      low += wk * vec4u(q & vec4i(4095));
-      weight += wk;
-      break;
-    }
-  }
-  if (weight == 0u) { return textureLoad(base, p, 0); }
-  return value_of(weighted_means(high, low, weight));
-}
-`;
-
 /**
  * The pixels round a workgroup's targets in fixed point, read once into
  * its memory (`load_tile`, before any thread returns), and a patch
@@ -343,15 +309,45 @@ const SHADERS: Record<KernelName, Shader> = {
   },
   smooth: {
     bindings: { base: 'picture', marks: 'bits', part: 'picture out' },
-    helpers: [WGSL_BASE, WGSL_SMOOTH],
+    helpers: [WGSL_BASE],
     main: /* wgsl */ `
   if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
   let p = id + vec2i(i32(u.boxX), i32(u.boxY));
+  let size = vec2i(textureDimensions(base));
   if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
     textureStore(part, id, textureLoad(base, p, 0));
     return;
   }
-  textureStore(part, id, smooth_at(p));`,
+  var directions = array<vec2i, 8>(
+    vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1),
+    vec2i(1, 1), vec2i(-1, -1), vec2i(1, -1), vec2i(-1, 1),
+  );
+  var high = vec4i(0);
+  var low = vec4u(0u);
+  var weight = 0u;
+  for (var d = 0; d < 8; d++) {
+    let step = directions[d];
+    var k = 1;
+    loop {
+      let s = p + step * k;
+      if (s.x < 0 || s.y < 0 || s.x >= size.x || s.y >= size.y) { break; }
+      if ((textureLoad(marks, s, 0).r & HOLE) != 0u) {
+        k++;
+        continue;
+      }
+      let wk = 16384u / u32(k * k * (step.x * step.x + step.y * step.y));
+      let q = fixed_at(s);
+      high += i32(wk) * (q >> vec4u(12u));
+      low += wk * vec4u(q & vec4i(4095));
+      weight += wk;
+      break;
+    }
+  }
+  if (weight == 0u) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  textureStore(part, id, value_of(weighted_means(high, low, weight)));`,
   },
   upsample: {
     bindings: {
@@ -361,7 +357,7 @@ const SHADERS: Record<KernelName, Shader> = {
       found: 'found',
       part: 'picture out',
     },
-    helpers: [WGSL_BASE, WGSL_SMOOTH],
+    helpers: [],
     main: /* wgsl */ `
   if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
   let p = id + vec2i(i32(u.boxX), i32(u.boxY));
@@ -369,12 +365,19 @@ const SHADERS: Record<KernelName, Shader> = {
     textureStore(part, id, textureLoad(base, p, 0));
     return;
   }
-  if (found[u.coarserLevel] == 0u) {
-    textureStore(part, id, smooth_at(p));
-    return;
-  }
   let size = vec2i(textureDimensions(coarser));
   let parent = vec2i(min(size.x - 1, p.x >> 1u), min(size.y - 1, p.y >> 1u));
+  if (found[u.coarserLevel] == 0u) {
+    let other = clamp(parent + (p & vec2i(1)) * 2 - 1, vec2i(0), size - 1);
+    let sum = 9 * fixed_of(textureLoad(coarser, parent, 0))
+      + 3 * (fixed_of(textureLoad(coarser, vec2i(other.x, parent.y), 0))
+        + fixed_of(textureLoad(coarser, vec2i(parent.x, other.y), 0)))
+      + fixed_of(textureLoad(coarser, other, 0));
+    textureStore(part, id, value_of(vec4i(
+      round_div(sum.x, 16), round_div(sum.y, 16), round_div(sum.z, 16), round_div(sum.w, 16),
+    )));
+    return;
+  }
   textureStore(part, id, textureLoad(coarser, parent, 0));`,
   },
   start: {
@@ -382,6 +385,7 @@ const SHADERS: Record<KernelName, Shader> = {
       marks: 'bits',
       coarserMarks: 'bits',
       coarserField: 'bits',
+      found: 'found',
       field: 'field out',
     },
     helpers: [WGSL_SOURCES],
@@ -389,7 +393,7 @@ const SHADERS: Record<KernelName, Shader> = {
   if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
   var s = NONE;
-  if ((textureLoad(marks, p, 0).r & TARGET) != 0u) {
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u && found[u.level] != 0u) {
     if (u.coarser != 0u) {
       let size = vec2i(textureDimensions(coarserMarks));
       let parent = vec2i(min(size.x - 1, p.x >> 1u), min(size.y - 1, p.y >> 1u));
@@ -430,6 +434,7 @@ const SHADERS: Record<KernelName, Shader> = {
       base: 'picture',
       marks: 'bits',
       field: 'bits',
+      found: 'found',
       next: 'field out',
     },
     helpers: [WGSL_BASE, WGSL_TILE, WGSL_SOURCES],
@@ -441,7 +446,7 @@ const SHADERS: Record<KernelName, Shader> = {
   let f = textureLoad(field, id, 0);
   var best = f.r;
   var cost = f.g;
-  if ((textureLoad(marks, p, 0).r & TARGET) != 0u) {
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u && found[u.level] != 0u) {
     var neighbours = array<vec2i, 4>(vec2i(-1, 0), vec2i(1, 0), vec2i(0, -1), vec2i(0, 1));
     for (var n = 0; n < 4; n++) {
       let d = neighbours[n] * i32(u.jump);

@@ -24,8 +24,8 @@ import { qualityOf } from '../src/check/quality';
  * Each over five seeds. The parallel fill must not be worse: per picture
  * its energy at most the sequential one's, over all pictures less, and no
  * more findings. Measured (2026-10-27, with the large and sparse holes):
- * energy 53.99 against 57.74 over all (−6%), the closest pictures the
- * smooth gradient (24.52 against 24.69), the stroke across bricks (21.31
+ * energy 53.62 against 57.74 over all (−7%), the closest pictures the
+ * smooth gradient (24.52 against 24.69), the stroke across bricks (21.38
  * against 21.73) and the bricks at the left edge (11.59 against 12.03);
  * error 7.50 against 7.91; findings the same (one halo in three of five
  * noise fills at the top edge and in each large noise fill, both ways).

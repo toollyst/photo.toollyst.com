@@ -44,14 +44,18 @@ const COARSEST = 16;
  * Fill-and-vote rounds at the coarsest level, between, and at full size:
  * the sequential fill's, but twice as many at the coarsest (a few dozen
  * pixels, little to work out), where the passes settle what goes where,
- * and six between, where the structure is laid (with four, a hole along
- * two edges of the picture, Straighten with Fill's corners, sometimes
- * comes out with bars sheared: the matches, passed on a jump at a time,
- * not yet one across it). Fewer (three between, none at full size, random
- * tries on a round's last pass only) is faster and fills worse:
- * `director-tools`' `inpaint-quality.test.ts` (RT-192).
+ * and eight between, where the structure is laid. There a hole can come
+ * out as two regions each copied whole from its own place, bars sheared
+ * where they meet (Straighten with Fill's corners on some seeds: three of
+ * 24 with six, the sequential fill five); the seam moves only as a
+ * round's vote redraws what the matches are measured against, so it
+ * takes rounds, each passing matches from far (rounds of short jumps
+ * only, or a vote after every pass, leave more seams). With eight, none
+ * of 72 seeds. Fewer (three between, none at full size, random tries on
+ * a round's last pass only) is faster and fills worse: `director-tools`'
+ * `inpaint-quality.test.ts` (RT-192).
  */
-const ROUNDS = { coarsest: 20, middle: 6, finest: 1 };
+const ROUNDS = { coarsest: 20, middle: 8, finest: 1 };
 /** How far random tries reach above the coarsest level, in its pixels. */
 const NEAR = 32;
 /** Fixed point: this many to a unit (0–1). */
@@ -349,53 +353,6 @@ function isSource(marks: Grid, x: number, y: number): boolean {
   );
 }
 
-/**
- * Hole pixel (x, y) smoothly filled into `part` at `o`: the mean of the
- * nearest pixel not in the hole each of eight ways, weighed by
- * 1 / distance² (as it is with none).
- */
-function smoothAt(
-  base: Grid,
-  marks: Grid,
-  part: Grid,
-  x: number,
-  y: number,
-  o: number,
-) {
-  const high = [0, 0, 0, 0];
-  const low = [0, 0, 0, 0];
-  let weight = 0;
-  for (let d = 0; d < 8; d++) {
-    const [dx, dy] = DIRECTIONS[d];
-    for (let k = 1; ; k++) {
-      const sx = x + dx * k;
-      const sy = y + dy * k;
-      if (sx < 0 || sy < 0 || sx >= base.width || sy >= base.height) {
-        break;
-      }
-      if (u32At(marks, sx, sy) & HOLE) continue;
-      const wk = Math.floor(16384 / (k * k * (dx * dx + dy * dy)));
-      const s = (sy * base.width + sx) * 4;
-      for (let c = 0; c < 4; c++) {
-        const v = fixedAt(base, s + c);
-        high[c] += wk * (v >> 12);
-        low[c] += wk * (v & 4095);
-      }
-      weight += wk;
-      break;
-    }
-  }
-  if (weight === 0) {
-    storeAsIs(part, o, base, y * base.width + x);
-    return;
-  }
-  storeFixed(
-    part,
-    o,
-    high.map((h, c) => weightedMean(h, low[c], weight)),
-  );
-}
-
 /** A random place patches may come from in the uniforms' `sources` box, or NONE after `SOURCE_TRIES`. */
 function randomSource(marks: Grid, u: U, x: number, y: number, key: number) {
   if (u.sourcesW === 0) return NONE;
@@ -571,8 +528,10 @@ export const KERNELS = {
    * Whether level `level` has any place patches may come from in its
    * `sources` box (`found`, a word a level, set to 1), as the sequential
    * fill counts its sources: a level with none is only filled smoothly
-   * (its searches find nothing, its votes keep what is there), and the
-   * level above starts afresh from its own smooth fill (RT-192).
+   * (its start, measure and search pass the field on as it is, all NONE,
+   * and its votes keep what is there), and the level above starts from
+   * that smooth fill made larger (`upsample`), its random matches measured
+   * against it, not voted in (RT-192).
    */
   sources: {
     uniforms: ['sourcesX', 'sourcesY', 'sourcesW', 'sourcesH', 'level'],
@@ -588,7 +547,7 @@ export const KERNELS = {
   /**
    * The coarsest hole smoothly filled (into `part`, the box's size): each
    * pixel the mean of the nearest pixel not in the hole each of eight ways,
-   * weighed by 1 / distance² (`smoothAt`).
+   * weighed by 1 / distance².
    */
   smooth: {
     uniforms: ['boxX', 'boxY', 'boxW', 'boxH'],
@@ -604,13 +563,46 @@ export const KERNELS = {
         storeAsIs(part, o, base, p);
         return;
       }
-      smoothAt(base, marks, part, x, y, o);
+      const high = [0, 0, 0, 0];
+      const low = [0, 0, 0, 0];
+      let weight = 0;
+      for (let d = 0; d < 8; d++) {
+        const [dx, dy] = DIRECTIONS[d];
+        for (let k = 1; ; k++) {
+          const sx = x + dx * k;
+          const sy = y + dy * k;
+          if (sx < 0 || sy < 0 || sx >= base.width || sy >= base.height) {
+            break;
+          }
+          if (u32At(marks, sx, sy) & HOLE) continue;
+          const wk = Math.floor(16384 / (k * k * (dx * dx + dy * dy)));
+          const s = (sy * base.width + sx) * 4;
+          for (let c = 0; c < 4; c++) {
+            const v = fixedAt(base, s + c);
+            high[c] += wk * (v >> 12);
+            low[c] += wk * (v & 4095);
+          }
+          weight += wk;
+          break;
+        }
+      }
+      if (weight === 0) {
+        storeAsIs(part, o, base, p);
+        return;
+      }
+      storeFixed(
+        part,
+        o,
+        high.map((h, c) => weightedMean(h, low[c], weight)),
+      );
     },
   },
   /**
    * The hole as the coarser level filled it (into `part`): each pixel its
-   * parent's; smoothly filled when the coarser level had nowhere to copy
-   * from (`found`).
+   * parent's; when the coarser level had nowhere to copy from (`found`),
+   * its smooth fill made larger smoothly (each pixel between its four
+   * nearest parents by 9, 3, 3 and 1 sixteenths), never walked for again:
+   * that walk crosses the hole, at full size a picture's width a pixel.
    */
   upsample: {
     uniforms: ['boxX', 'boxY', 'boxW', 'boxH', 'coarserLevel'],
@@ -625,12 +617,34 @@ export const KERNELS = {
         storeAsIs(part, o, base, y * base.width + x);
         return;
       }
-      if (found.data[u.coarserLevel] === 0) {
-        smoothAt(base, marks, part, x, y, o);
-        return;
-      }
       const px = Math.min(coarser.width - 1, x >> 1);
       const py = Math.min(coarser.height - 1, y >> 1);
+      if (found.data[u.coarserLevel] === 0) {
+        // The other parent: left of (above) an even pixel, else right of (below).
+        const ox = Math.min(
+          coarser.width - 1,
+          Math.max(0, px + (x & 1) * 2 - 1),
+        );
+        const oy = Math.min(
+          coarser.height - 1,
+          Math.max(0, py + (y & 1) * 2 - 1),
+        );
+        const at = (cx: number, cy: number, c: number) =>
+          fixedAt(coarser, (cy * coarser.width + cx) * 4 + c);
+        storeFixed(
+          part,
+          o,
+          [0, 1, 2, 3].map((c) =>
+            roundDiv(
+              9 * at(px, py, c) +
+                3 * (at(ox, py, c) + at(px, oy, c)) +
+                at(ox, oy, c),
+              16,
+            ),
+          ),
+        );
+        return;
+      }
       storeAsIs(part, o, coarser, py * coarser.width + px);
     },
   },
@@ -653,15 +667,21 @@ export const KERNELS = {
       'coarser',
       'coarserX',
       'coarserY',
+      'level',
     ],
-    reads: ['marks', 'coarserMarks', 'coarserField'],
+    reads: ['marks', 'coarserMarks', 'coarserField', 'found'],
     writes: ['field'],
-    thread: (tx, ty, { marks, coarserMarks, coarserField, field }, u) => {
+    thread: (
+      tx,
+      ty,
+      { marks, coarserMarks, coarserField, found, field },
+      u,
+    ) => {
       if (tx >= u.grownW || ty >= u.grownH) return;
       const x = tx + u.grownX;
       const y = ty + u.grownY;
       let s = NONE;
-      if (u32At(marks, x, y) & TARGET) {
+      if (u32At(marks, x, y) & TARGET && found.data[u.level] !== 0) {
         if (u.coarser !== 0) {
           const px = Math.min(coarserMarks.width - 1, x >> 1);
           const py = Math.min(coarserMarks.height - 1, y >> 1);
@@ -719,17 +739,18 @@ export const KERNELS = {
       'tries',
       'reach',
       'key',
+      'level',
     ],
-    reads: ['base', 'marks', 'field'],
+    reads: ['base', 'marks', 'field', 'found'],
     writes: ['next'],
-    thread: (tx, ty, { base, marks, field, next }, u) => {
+    thread: (tx, ty, { base, marks, field, found, next }, u) => {
       if (tx >= u.grownW || ty >= u.grownH) return;
       const x = tx + u.grownX;
       const y = ty + u.grownY;
       const f = (ty * field.width + tx) * 2;
       let best = field.data[f];
       let cost = field.data[f + 1];
-      if (u32At(marks, x, y) & TARGET) {
+      if (u32At(marks, x, y) & TARGET && found.data[u.level] !== 0) {
         for (let n = 0; n < 4; n++) {
           const dx = NEIGHBOURS[n][0] * u.jump;
           const dy = NEIGHBOURS[n][1] * u.jump;
@@ -1129,9 +1150,11 @@ export class FillDriver<G> {
         coarserField: parent
           ? (parent.fields as [G, G])[parent.current]
           : (level.fields as [G, G])[level.current],
+        found: this.found,
       },
       {
         ...this.sourcesOf(index),
+        level: index,
         key,
         coarser: parent ? 1 : 0,
         coarserX: parent?.plan.grown.x ?? 0,
@@ -1155,8 +1178,8 @@ export class FillDriver<G> {
     this.stepField(
       index,
       'search',
-      { base: level.base, marks: level.marks as G },
-      { ...this.sourcesOf(index), jump, tries, reach, key },
+      { base: level.base, marks: level.marks as G, found: this.found },
+      { ...this.sourcesOf(index), jump, tries, reach, key, level: index },
     );
   }
 

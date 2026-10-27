@@ -106,6 +106,36 @@ describe('the parallel fill', () => {
     expect(error / count).toBeLessThan(0.1);
   });
 
+  it('fills smoothly when nothing may be sampled, never walking the hole at full size', () => {
+    // Sampling painted out everywhere: no level has anywhere to copy from.
+    // Only the coarsest is filled by walking to the hole's edge; each level
+    // above makes that larger smoothly (a walk at full size would cross the
+    // hole a pixel at a time, a picture's width each).
+    const [w, h] = [160, 120];
+    const image = floats(w, h, (x, y) => [x / w, y / h, 0.5]);
+    const box = { x: 30, y: 20, width: 100, height: 80 };
+    const hole = boxHole(w, h, box);
+    const avoid = hole.map((v) => 1 - v);
+    const filled = inpaintParallel(image, w, h, hole, { seed: 1, avoid });
+    let error = 0;
+    let jump = 0;
+    for (let y = box.y; y < box.y + box.height; y++) {
+      for (let x = box.x; x < box.x + box.width; x++) {
+        const p = (y * w + x) * 4;
+        error += Math.abs(filled[p] - x / w) + Math.abs(filled[p + 1] - y / h);
+        // Smooth: no steps between neighbours, as a blockier fill shows.
+        jump = Math.max(
+          jump,
+          Math.abs(filled[p] - filled[p - 4]),
+          Math.abs(filled[p + 1] - filled[p - w * 4 + 1]),
+        );
+      }
+    }
+    // Walked to the hole's edge at each level instead: 0.061 and 0.043.
+    expect(error / (box.width * box.height)).toBeLessThan(0.1);
+    expect(jump).toBeLessThan(0.035);
+  });
+
   it('fills flat color with that color, exactly', () => {
     const image = floats(64, 64, (x, y) =>
       x > 20 && x < 30 && y > 20 && y < 30 ? [0, 0, 0] : [0.25, 0.5, 0.75],
