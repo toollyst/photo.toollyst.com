@@ -917,6 +917,7 @@ export {
   type SceneProblem,
   type SceneRemoved,
   type SceneSource,
+  type SceneTarget,
   type SceneThing,
   sceneAssets,
   sceneOf,

@@ -166,7 +166,7 @@ describe('the scene', () => {
   test('what a person took out stays out when read again; a camera value set to none stays none', () => {
     const removed = done(
       read(),
-      removeFromScene(read(), ['walker', 'v1', 'sun']),
+      removeFromScene(read(), [{ id: 'walker' }, { id: 'v1' }, { id: 'sun' }]),
     );
     const none = done(removed, fixScene(removed, { camera: { fov: null } }));
     const again = readAgain(none, READING);
@@ -183,7 +183,10 @@ describe('the scene', () => {
   });
 
   test('what the agent took out may be read again', () => {
-    const removed = done(read(), removeFromScene(read(), ['walker'], 'agent'));
+    const removed = done(
+      read(),
+      removeFromScene(read(), [{ id: 'walker' }], 'agent'),
+    );
     const again = done(removed, readScene(removed, READING));
     expect(again.scene?.layers?.map((each) => each.id)).toContain('walker');
   });
@@ -289,7 +292,7 @@ describe('the scene', () => {
         ],
       }),
     );
-    const gone = done(withEcho, removeFromScene(withEcho, ['walker']));
+    const gone = done(withEcho, removeFromScene(withEcho, [{ id: 'walker' }]));
     expect(gone.scene?.layers?.map((each) => each.id)).toEqual(['ground']);
     // Only what the person named is marked as taken out by them.
     expect(gone.scene?.removed).toEqual([{ id: 'walker', what: 'layer' }]);
@@ -523,7 +526,7 @@ describe('the scene', () => {
       true,
     );
     const long = done(EMPTY, readScene(EMPTY, { layers: chain(4096) }));
-    const gone = done(long, removeFromScene(long, ['l0']));
+    const gone = done(long, removeFromScene(long, [{ id: 'l0' }]));
     expect(gone.scene?.layers).toBeUndefined();
     expect(gone.scene?.removed).toEqual([{ id: 'l0', what: 'layer' }]);
     const lights = Array.from({ length: 64 }, (_, i) => ({
@@ -546,19 +549,27 @@ describe('the scene', () => {
   });
 
   test('a person may give back what they took out; the agent’s taking out leaves no mark; marks know what they were', () => {
-    const removed = done(read(), removeFromScene(read(), ['walker', 'sun']));
+    const removed = done(
+      read(),
+      removeFromScene(read(), [{ id: 'walker' }, { id: 'sun' }]),
+    );
     expect(removed.scene?.removed).toEqual([
       { id: 'walker', what: 'layer' },
       { id: 'sun', what: 'light' },
     ]);
-    const back = done(removed, fixScene(removed, { restore: ['walker'] }));
+    const back = done(
+      removed,
+      fixScene(removed, { restore: [{ id: 'walker' }] }),
+    );
     expect(back.scene?.removed).toEqual([{ id: 'sun', what: 'light' }]);
     expect(
       readAgain(back, READING).scene?.layers?.map((each) => each.id),
     ).toContain('walker');
-    expect(fixScene(back, { restore: ['walker'] })).toBeNull();
+    expect(fixScene(back, { restore: [{ id: 'walker' }] })).toBeNull();
     expect(
-      isSceneProblem(fixScene(removed, { by: 'agent', restore: ['walker'] })),
+      isSceneProblem(
+        fixScene(removed, { by: 'agent', restore: [{ id: 'walker' }] }),
+      ),
     ).toBe(true);
     // A light taken out does not keep out a layer of the same id.
     const sameId = done(
@@ -566,7 +577,10 @@ describe('the scene', () => {
       readScene(removed, { layers: [layer('sun')] }),
     );
     expect(sameId.scene?.layers?.map((each) => each.id)).toContain('sun');
-    const byAgent = done(read(), removeFromScene(read(), ['walker'], 'agent'));
+    const byAgent = done(
+      read(),
+      removeFromScene(read(), [{ id: 'walker' }], 'agent'),
+    );
     expect(byAgent.scene?.removed).toBeUndefined();
   });
 
@@ -600,5 +614,117 @@ describe('the scene', () => {
       plain.scene?.camera?.vanishing?.find((point) => point.id === 'v-up')
         ?.value,
     ).toEqual({ x: 0.2, y: 0.3 });
+  });
+  test('a reading of a part keeps the layer its effects come from, even one only a model read', () => {
+    const shadowOnly = readAgain(read(), {
+      layers: [
+        layer('ground'),
+        layer('walker-shadow', {
+          kind: model('effect' as const),
+          effect: model('shadow' as const),
+          of: model('walker'),
+        }),
+      ],
+    });
+    expect(shadowOnly.scene?.layers?.map((each) => each.id)).toEqual([
+      'ground',
+      'walker-shadow',
+      'walker',
+    ]);
+  });
+
+  test('turning a vanishing point to a direction or back needs where it is', () => {
+    expect(
+      isSceneProblem(
+        fixScene(read(), {
+          camera: { vanishing: [{ id: 'v-up', far: false }] },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isSceneProblem(
+        fixScene(read(), { camera: { vanishing: [{ id: 'v1', far: true }] } }),
+      ),
+    ).toBe(true);
+    // Said again as it is, it needs nothing more.
+    expect(
+      isSceneProblem(
+        fixScene(read(), {
+          camera: { vanishing: [{ id: 'v-up', far: true, axis: 'depth' }] },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  test('at a limit, what a person set is kept first, and nothing of theirs is let go quietly', () => {
+    const many = (n: number) =>
+      Array.from({ length: n }, (_, i) => layer(`m${i}`));
+    const full = done(EMPTY, readScene(EMPTY, { layers: many(4096) }));
+    const named = done(
+      full,
+      fixScene(full, { layers: [{ id: 'm4095', name: 'mine' }] }),
+    );
+    // A reading of as many others, with the person's: too many together.
+    const others = Array.from({ length: 4096 }, (_, i) => layer(`n${i}`));
+    expect(isSceneProblem(readScene(named, { layers: others }))).toBe(true);
+    // A kept file of too many keeps the person's.
+    const kept = JSON.parse(JSON.stringify(savedDocument(named)));
+    kept.scene.layers = [...others, ...kept.scene.layers];
+    const back = readDocument(kept).scene?.layers ?? [];
+    expect(back).toHaveLength(4096);
+    expect(back.map((each) => each.id)).toContain('m4095');
+    // At the limit of marks, taking out more is turned away.
+    const marked = done(
+      full,
+      removeFromScene(
+        full,
+        many(4096).map((each) => ({ id: each.id })),
+      ),
+    );
+    expect(marked.scene?.removed).toHaveLength(4096);
+    const withMore = done(marked, readScene(marked, { layers: [layer('z')] }));
+    expect(isSceneProblem(removeFromScene(withMore, [{ id: 'z' }]))).toBe(true);
+    expect(removeFromScene(withMore, [{ id: 'z' }], 'agent')).not.toBeNull();
+  });
+
+  test('taking out and giving back say what: the same id of another kind stays', () => {
+    const both = done(
+      EMPTY,
+      readScene(EMPTY, {
+        layers: [layer('x')],
+        lights: [
+          {
+            ...model({
+              azimuth: 1,
+              altitude: 1,
+              softness: 0,
+              basis: 'sun' as const,
+            }),
+            id: 'x',
+          },
+        ],
+      }),
+    );
+    const noLight = done(
+      both,
+      removeFromScene(both, [{ id: 'x', what: 'light' }]),
+    );
+    expect(noLight.scene?.layers?.map((each) => each.id)).toEqual(['x']);
+    expect(noLight.scene?.lights).toBeUndefined();
+    expect(noLight.scene?.removed).toEqual([{ id: 'x', what: 'light' }]);
+    expect(
+      fixScene(noLight, { restore: [{ id: 'x', what: 'layer' }] }),
+    ).toBeNull();
+    // Without what, every kind of that id.
+    const none = done(both, removeFromScene(both, [{ id: 'x' }]));
+    expect(none.scene?.removed).toEqual([
+      { id: 'x', what: 'layer' },
+      { id: 'x', what: 'light' },
+    ]);
+    const lightBack = done(
+      none,
+      fixScene(none, { restore: [{ id: 'x', what: 'light' }] }),
+    );
+    expect(lightBack.scene?.removed).toEqual([{ id: 'x', what: 'layer' }]);
   });
 });

@@ -168,6 +168,21 @@ export type SceneThing = 'layer' | 'vanishing' | 'light';
 /** What a person took out of the scene: it stays out when the scene is read again, until they give it back. */
 export type SceneRemoved = { id: string; what: SceneThing };
 
+/** Something of the scene named to take out or give back: without `what`, every kind of thing with that id. */
+export type SceneTarget = { id: string; what?: SceneThing };
+
+/** Whether a target names this thing. */
+function namedBy(targets: SceneTarget[]) {
+  const by = new Map<string, Set<SceneThing | undefined>>();
+  for (const { id, what } of targets) {
+    by.set(id, (by.get(id) ?? new Set()).add(what));
+  }
+  return (thing: SceneRemoved) => {
+    const whats = by.get(thing.id);
+    return !!whats && (whats.has(undefined) || whats.has(thing.what));
+  };
+}
+
 export type Scene = {
   camera?: SceneCamera;
   lights?: (Known<SceneLight> & { id: string })[];
@@ -534,9 +549,9 @@ type SceneList = keyof typeof LIMITS;
 /**
  * A scene as given, checked: strict turns it away at its first bad value
  * (thrown) or a list past its limit; else what is bad is left out, piece
- * by piece, and a list cut at its limit. Each thing with an id once, the
- * first. A list not given stays undefined (a reading of a part of the
- * scene), one given stays a list. What effects come from is matched by
+ * by piece (a list past its limit is cut by `tidy`, a person’s kept
+ * first). Each thing with an id once, the first. A list not given stays
+ * undefined (a reading of a part of the scene), one given stays a list. What effects come from is matched by
  * `tidy`, once the scene is whole.
  */
 function checked(given: unknown, strict: boolean): Scene {
@@ -564,7 +579,6 @@ function checked(given: unknown, strict: boolean): Scene {
     const out: T[] = [];
     const seen = new Set<string>();
     for (const one of all) {
-      if (out.length === LIMITS[name]) break;
       if (!hasId(one) || seen.has(one.id)) continue;
       const kept = each(() => read(one));
       if (!kept) continue;
@@ -640,15 +654,34 @@ function checked(given: unknown, strict: boolean): Scene {
   });
 }
 
+/** A list cut at its limit (a kept file's), what a person set kept first, in its order. */
+function cut<T>(list: T[], limit: number, mine: (each: T) => boolean): T[] {
+  if (list.length <= limit) return list;
+  let room = limit - list.filter(mine).length;
+  let left = limit;
+  return list.filter((each) => {
+    if (!left) return false;
+    if (mine(each)) {
+      left--;
+      return true;
+    }
+    if (room <= 0) return false;
+    room--;
+    left--;
+    return true;
+  });
+}
+
 /**
  * A scene made whole: an effect layer goes when the layer it comes from is
  * not there (or comes round to it again), and the effects of that effect
  * after it, each looked at once and none marked (only a person's taking
- * out is); every list cut at its limit, the marks keeping the latest;
- * empty parts left out.
+ * out is); every list cut at its limit (only a kept file's can pass it),
+ * what a person set kept first and the marks keeping the latest; empty
+ * parts left out.
  */
 function tidy(scene: Scene): Scene {
-  const all = (scene.layers ?? []).slice(0, LIMITS.layers);
+  const all = cut(scene.layers ?? [], LIMITS.layers, touched);
   const byId = new Map(all.map((layer) => [layer.id, layer]));
   const stands = new Map<string, boolean>();
   for (const layer of all) {
@@ -674,14 +707,18 @@ function tidy(scene: Scene): Scene {
     for (const id of path) stands.set(id, ok);
   }
   const layers = all.filter((layer) => stands.get(layer.id));
-  const vanishing = (scene.camera?.vanishing ?? []).slice(0, LIMITS.vanishing);
+  const vanishing = cut(
+    scene.camera?.vanishing ?? [],
+    LIMITS.vanishing,
+    byPerson,
+  );
   const traces = defined(scene.camera?.traces ?? {});
   const camera = defined({
     ...scene.camera,
     vanishing: vanishing.length ? vanishing : undefined,
     traces: Object.keys(traces).length ? traces : undefined,
   });
-  const lights = (scene.lights ?? []).slice(0, LIMITS.lights);
+  const lights = cut(scene.lights ?? [], LIMITS.lights, byPerson);
   const removed = (scene.removed ?? []).slice(-LIMITS.removed);
   return defined({
     camera: Object.keys(camera).length ? camera : undefined,
@@ -740,8 +777,8 @@ function rereadLayer(had: SceneLayer, read: SceneLayer): SceneLayer {
 /**
  * The layers read again: the reading's (but those a person took out), each
  * keeping what a person set; of those it no longer has, the ones a person
- * corrected and the layers those come from, all the way down. A reading
- * without layers leaves them as they were.
+ * corrected, and the layers those and the reading's own come from, all the
+ * way down. A reading without layers leaves them as they were.
  */
 function rereadLayers(
   had: SceneLayer[] | undefined,
@@ -760,7 +797,7 @@ function rereadLayers(
   );
   const left = (had ?? []).filter((layer) => !now.has(layer.id));
   const kept = new Set<string>();
-  const stack = [...now.values(), ...left].filter(touched);
+  const stack = [...now.values(), ...left.filter(touched)];
   for (const layer of stack) if (!now.has(layer.id)) kept.add(layer.id);
   const seen = new Set(stack.map((layer) => layer.id));
   while (stack.length) {
@@ -844,12 +881,20 @@ export function readScene(
     read.camera?.vanishing,
     outOf(had, 'vanishing'),
   );
-  const scene = tidy({
-    camera,
-    lights: rereadList(had.lights, read.lights, outOf(had, 'light')),
-    layers: rereadLayers(had.layers, read.layers, outOf(had, 'layer')),
-    removed: had.removed,
-  });
+  const lights = rereadList(had.lights, read.lights, outOf(had, 'light'));
+  const layers = rereadLayers(had.layers, read.layers, outOf(had, 'layer'));
+  for (const [name, list] of [
+    ['vanishing', camera.vanishing],
+    ['lights', lights],
+    ['layers', layers],
+  ] as const) {
+    if (list.length > LIMITS[name]) {
+      return {
+        problem: `more than ${LIMITS[name]} ${name} with what a person set`,
+      };
+    }
+  }
+  const scene = tidy({ camera, lights, layers, removed: had.removed });
   if (same(scene, had)) return null;
   return {
     ...withScene(photo, scene, 'Read the scene'),
@@ -895,8 +940,8 @@ export type SceneFix = {
   /** Lights moved (by `id`: what is left out stays) or added (no `id`: all of it). */
   lights?: (Partial<SceneLight> & { id?: string })[];
   layers?: SceneLayerFix[];
-  /** What a person took out and gives back, by id: the next reading may bring it in again. A person's only. */
-  restore?: string[];
+  /** What a person took out and gives back (without `what`, every kind with that id): the next reading may bring it in again. A person's only. */
+  restore?: SceneTarget[];
 };
 
 /**
@@ -929,9 +974,10 @@ export function fixScene(
     if (fix.restore?.length && fix.by === 'agent') {
       fail('only a person gives back what they took out');
     }
-    const restore = new Set(fix.restore);
-    const marked = new Set((had.removed ?? []).map((each) => each.id));
-    if ([...restore].some((id) => !marked.has(id))) return null;
+    const restore = namedBy(fix.restore ?? []);
+    for (const target of fix.restore ?? []) {
+      if (!(had.removed ?? []).some(namedBy([target]))) return null;
+    }
     const camera: SceneCamera = { ...had.camera };
     for (const key of CAMERA_KEYS) {
       const value = fix.camera?.[key];
@@ -974,18 +1020,27 @@ export function fixScene(
     const vanishing = byIds(
       camera.vanishing,
       fix.camera?.vanishing,
-      (value: VanishingFix, was: VanishingPoint | undefined) =>
-        known(
+      (value: VanishingFix, was: VanishingPoint | undefined) => {
+        const far = value.far === undefined ? was?.far : value.far || undefined;
+        if (
+          was &&
+          far !== was.far &&
+          (value.x === undefined || value.y === undefined)
+        ) {
+          fail('a vanishing point turned to or from a direction needs x and y');
+        }
+        return known(
           said({
             ...was,
             ...value,
-            far: value.far === undefined ? was?.far : value.far || undefined,
+            far,
             axis:
               value.axis === undefined ? was?.axis : (value.axis ?? undefined),
           }),
           'vanishing',
           vanishingPoint,
-        ),
+        );
+      },
       'vanishing',
     );
     const lights = byIds(
@@ -1038,7 +1093,7 @@ export function fixScene(
       camera,
       lights,
       layers,
-      removed: (had.removed ?? []).filter((each) => !restore.has(each.id)),
+      removed: (had.removed ?? []).filter((each) => !restore(each)),
     });
     const left = new Set((scene.layers ?? []).map((layer) => layer.id));
     for (const id of fixed) {
@@ -1064,20 +1119,22 @@ export function fixScene(
 }
 
 /**
- * Layers, vanishing points or lights taken out of the scene by id, by a
- * person (the default) or the agent, with the effects a layer leaves on
- * others and theirs after them (each looked at once). What a person took
- * out is marked, and stays out when the scene is read again until they
- * give it back (`fixScene`'s `restore`); the agent's marks nothing. Only
- * the reading changes, not the pixels. Null when none of them is there.
+ * Layers, vanishing points or lights taken out of the scene (each by its
+ * id and what it is; without `what`, every kind with that id), by a person
+ * (the default) or the agent, with the effects a layer leaves on others and
+ * theirs after them (each looked at once). What a person took out is
+ * marked, and stays out when the scene is read again until they give it
+ * back (`fixScene`'s `restore`); the agent's marks nothing. Only the
+ * reading changes, not the pixels. Null when none of them is there; a
+ * problem when a person's marks would pass their limit (none is let go).
  */
 export function removeFromScene(
   photo: PhotoDocument,
-  ids: string[],
+  targets: SceneTarget[],
   by: 'person' | 'agent' = 'person',
-): Edit<true> | null {
+): Edit<true> | SceneProblem | null {
   const had = photo.scene ?? {};
-  const named = new Set(ids);
+  const named = namedBy(targets);
   const vanishing = had.camera?.vanishing ?? [];
   const lights = had.lights ?? [];
   const layers = had.layers ?? [];
@@ -1085,7 +1142,7 @@ export function removeFromScene(
     ...layers.map((layer) => ({ id: layer.id, what: 'layer' as const })),
     ...vanishing.map((point) => ({ id: point.id, what: 'vanishing' as const })),
     ...lights.map((one) => ({ id: one.id, what: 'light' as const })),
-  ].filter((each) => named.has(each.id));
+  ].filter(named);
   if (!taken.length) return null;
   // The effects of what goes, and theirs: each layer once.
   const effects = new Map<string, string[]>();
@@ -1110,17 +1167,23 @@ export function removeFromScene(
   const marks = by === 'person' ? taken : [];
   const key = (each: SceneRemoved) => `${each.what}:${each.id}`;
   const remarked = new Set(marks.map(key));
+  const removed = [
+    ...(had.removed ?? []).filter((each) => !remarked.has(key(each))),
+    ...marks,
+  ];
+  if (removed.length > LIMITS.removed) {
+    return { problem: `more than ${LIMITS.removed} taken out` };
+  }
   const scene = tidy({
     camera: {
       ...had.camera,
-      vanishing: vanishing.filter((point) => !named.has(point.id)),
+      vanishing: vanishing.filter(
+        (point) => !named({ id: point.id, what: 'vanishing' }),
+      ),
     },
-    lights: lights.filter((one) => !named.has(one.id)),
+    lights: lights.filter((one) => !named({ id: one.id, what: 'light' })),
     layers: layers.filter((layer) => !gone.has(layer.id)),
-    removed: [
-      ...(had.removed ?? []).filter((each) => !remarked.has(key(each))),
-      ...marks,
-    ],
+    removed,
   });
   return {
     ...withScene(photo, scene, 'Remove from the scene'),
