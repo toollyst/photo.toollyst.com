@@ -417,6 +417,62 @@ describe('another photo a long step reads', () => {
     other.done();
   });
 
+  it('is read where the engine wrote its step’s result as it let steps go, the same pixels', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    useScratch(scratch, standCodec(device).codec);
+    // c's one step's result, its last result let go from it: kept as the
+    // step's. Another photo reads c, so c's own pixels stay longer.
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    c.jobs = [EDIT];
+    c.chains = [EDITED];
+    const result = standSurface(device, pixels(2), 4, 3);
+    const entry = {
+      chain: EDITED,
+      surface: result,
+      spill: null,
+      settings: NO_SETTINGS,
+      report: Promise.resolve(),
+      used: 0,
+    };
+    c.steps.set('edit', entry as never);
+    c.final = { chain: EDITED, surface: null };
+    const reader = openStand(
+      photos,
+      'reader',
+      2,
+      standSurface(device, pixels(8), 4, 3),
+    );
+    reader.jobs = [showing('c')];
+    const newest = openStand(
+      photos,
+      'newest',
+      3,
+      standSurface(device, pixels(9), 4, 3),
+    );
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    // Room for every photo's file but c's step: that goes to the scratch
+    // as steps are let go, c's file stays.
+    setMemoryBudget(
+      [c.source, reader.source, newest.source].reduce(
+        (total, each) => total + surfaceBytes(each as Surface),
+        0,
+      ),
+    );
+    trim();
+    await swept();
+    expect(entry.surface).toBeNull();
+    expect(entry.spill).not.toBeNull();
+    expect(c.source).not.toBeNull();
+    expect(isClosed(result)).toBe(true);
+    expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(2)));
+    other.done();
+  });
+
   it('keeps the picture a layer has where it is till the layer lets it go', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     useScratch(scratch, standCodec(device).codec);
@@ -447,7 +503,15 @@ describe('another photo a long step reads', () => {
 
   it('holds none of the shots a merge reads a band at a time on the GPU past the budget', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
-    useScratch(scratch, standCodec(device).codec);
+    // What each band read takes off the scratch.
+    const reads: number[] = [];
+    const readPart = scratch.readPart.bind(scratch);
+    scratch.readPart = (name, at, bytes) => {
+      reads.push(bytes);
+      return readPart(name, at, bytes);
+    };
+    const { codec, made } = standCodec(device);
+    useScratch(scratch, codec);
     const shots = [1, 2, 3].map(
       (v) =>
         openStand(photos, `shot ${v}`, v, standSurface(device, pixels(v), 4, 3))
@@ -463,15 +527,35 @@ describe('another photo a long step reads', () => {
     );
     // The budget holds the photo merging, the shots on the scratch
     // (`stackWork`'s `inPlace`).
-    setMemoryBudget(surfaceBytes(merging));
-    trim();
-    await swept();
-    const onGpu = [...shots, merging].filter((each) => !isClosed(each));
-    expect(onGpu).toEqual([merging]);
+    const budget = surfaceBytes(merging);
+    setMemoryBudget(budget);
+    /** What is on the GPU now: the shots and the photo merging still open, and every picture read back. */
+    const onGpu = () =>
+      [...shots, merging]
+        .filter((each) => !isClosed(each))
+        .reduce((total, each) => total + surfaceBytes(each), 0) +
+      made.pictures * surfaceBytes(merging);
+    // A band at a time, row by row, each shot in turn, under the budget's
+    // pressure throughout: the most held is the photo merging alone, and
+    // each read takes one band of one shot off the scratch.
+    let most = 0;
+    const merged = others.map(() => new Float32Array(48));
+    for (let row = 0; row < 3; row++) {
+      for (const [i, other] of others.entries()) {
+        if (!other) throw new Error('The shot is open.');
+        trim();
+        await swept();
+        most = Math.max(most, onGpu());
+        merged[i].set(await other.rows(row, row + 1), row * 16);
+        most = Math.max(most, onGpu());
+      }
+    }
+    expect(most).toBeLessThanOrEqual(budget);
+    expect(made.pictures).toBe(0);
+    expect(Math.max(...reads)).toBeLessThanOrEqual(4 * 16);
     for (const [i, other] of others.entries()) {
-      if (!other) throw new Error('The shot is open.');
-      expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(i + 1)));
-      other.done();
+      expect(bitsOf(merged[i])).toEqual(bitsOf(pixels(i + 1)));
+      other?.done();
     }
   });
 
@@ -753,6 +837,70 @@ describe('another photo a long step reads', () => {
     const picture = (await other.picture()) as Stand;
     expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(1)));
     expect(made()).toBe(2);
+    other.done();
+  });
+
+  it('is found again through its own preview when that is let go, kept nowhere', async () => {
+    // A 24 MP photo whose one step draws nothing: its preview is its
+    // smaller copy's pixels.
+    const small = Float32Array.from({ length: 16 }, (_, i) => 1 + i / 64);
+    const { photo, proxy } = computedPhoto('c', { width: 6000, height: 4000 });
+    photo.source = null;
+    photo.final = { chain: EDITED, surface: null };
+    const proxied = standSurface(device, small, 2, 2);
+    photo.proxy = proxied;
+    retire([proxy]);
+    const preview = standSurface(device, small.slice(), 2, 2);
+    photo.previews.set('edit', {
+      chain: EDITED,
+      surface: preview,
+      settings: NO_SETTINGS,
+      used: 0,
+    } as never);
+    const newest = openStand(
+      photos,
+      'newest',
+      2,
+      standSurface(device, pixels(9), 4, 3),
+    );
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+      shown: shownPreview,
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    // Room for the newest photo and c's smaller copy only.
+    setMemoryBudget(
+      surfaceBytes(newest.source as Surface) + surfaceBytes(proxied),
+    );
+    trim();
+    await swept();
+    expect(isClosed(preview)).toBe(true);
+    expect(photo.proxy).toBe(proxied);
+    const picture = (await other.picture()) as Stand;
+    expect(bitsOf(picture.floats)).toEqual(bitsOf(small));
+    other.done();
+  });
+
+  it('is found again through its own steps when its result is let go, kept nowhere', async () => {
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    c.jobs = [EDIT];
+    c.chains = [EDITED];
+    // Its result, apart from its file's pixels (the step draws nothing).
+    const result = standSurface(device, pixels(1), 4, 3);
+    c.final = { chain: EDITED, surface: result };
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    c.final.surface = null;
+    retire([result]);
+    await swept();
+    expect(isClosed(result)).toBe(true);
+    expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(1)));
     other.done();
   });
 
