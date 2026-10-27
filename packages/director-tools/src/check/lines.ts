@@ -14,8 +14,10 @@ import {
   type Plan,
   type Runner,
   rangesOf,
+  rowsWritten,
   runPlan,
   runPlanOn,
+  task,
 } from './runner';
 import {
   blurPlan,
@@ -135,6 +137,13 @@ export function edgeRows({
   }
 }
 
+/** `edgeRows` as a task: each job writes its rows of both. */
+export const edgesTask = task('edges', edgeRows, (j) =>
+  [j.strength, j.angle].map((array) =>
+    rowsWritten(array, j.width, j.from, j.to),
+  ),
+);
+
 /** Each pixel's edge (`edgeRows`), on the 3 × 3 mean of the seen pixels' lightness. */
 function* edgesPlan(reading: Reading): Plan<Edges> {
   const { width, height } = reading.picture;
@@ -152,8 +161,7 @@ function* edgesPlan(reading: Reading): Plan<Edges> {
   const strength = make(Float32Array, width * height, cut);
   const angle = make(Float32Array, width * height, cut);
   yield batch(
-    'edges',
-    edgeRows,
+    edgesTask,
     rangesOf(height, cut.bands).map(([from, to]) => ({
       v,
       seen,
@@ -237,6 +245,11 @@ export function voteRows({
   }
 }
 
+/** `voteRows` as a task: each job writes its directions. */
+export const votesTask = task('votes', voteRows, (j) => [
+  rowsWritten(j.near, j.diagonal * 2 + 1, j.from, j.to),
+]);
+
 /** The lines of directions `from`–`to` with `least` votes or more (`near`) that none within 3° and 5 px has more of: ties go to the first, so a flat top is one peak. */
 export function peakRows({
   near,
@@ -277,6 +290,9 @@ export function peakRows({
   return found;
 }
 
+/** `peakRows` as a task: it returns what it finds. */
+export const peaksTask = task('peaks', peakRows);
+
 /** The strongest lines (the direction their edges face, 0–360°, and their distance from the corner along it) the ring's edges vote for. */
 function* houghPlan(
   edges: Edges,
@@ -290,8 +306,7 @@ function* houghPlan(
   const near = make(Float32Array, 360 * (diagonal * 2 + 1), cut);
   const turns = rangesOf(360, cut.bands);
   yield batch(
-    'votes',
-    voteRows,
+    votesTask,
     turns.map(([from, to]) => ({
       ...edges,
       ring,
@@ -304,8 +319,7 @@ function* houghPlan(
     })),
   );
   const found = (yield batch(
-    'peaks',
-    peakRows,
+    peaksTask,
     turns.map(([from, to]) => ({ near, diagonal, least, from, to })),
   )) as Voted[][];
   // The directions' in order: the sort keeps the order of equal votes.

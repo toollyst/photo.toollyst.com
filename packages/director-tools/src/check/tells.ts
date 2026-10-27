@@ -15,9 +15,11 @@ import {
   type Plan,
   type Runner,
   rangesOf,
+  rowsWritten,
   runPlan,
   runPlanOn,
   STRIP,
+  task,
   WHOLE,
 } from './runner';
 import {
@@ -237,6 +239,19 @@ export function stepRows({
   }
 }
 
+/** `stepRows` as a task: each job writes its strips' bands, rows of cells and blocks. */
+export const stepsTask = task('steps', stepRows, (j) => {
+  const cells = Math.ceil(j.width / GRID);
+  const from = j.from / BLOCK;
+  const to = Math.ceil(j.to / BLOCK);
+  return [
+    rowsWritten(j.across, j.width, j.from / GRID, Math.ceil(j.to / GRID)),
+    rowsWritten(j.down, cells, j.from, j.to),
+    rowsWritten(j.noise, j.columns, from, to),
+    rowsWritten(j.bright, j.columns, from, to),
+  ];
+});
+
 /** The blocks' brightness and noise and the picture's steps (`stepRows`), a batch of strips. */
 function* stepsPlan(reading: Reading, columns: number, rows: number) {
   const { width, height } = reading.picture;
@@ -250,8 +265,7 @@ function* stepsPlan(reading: Reading, columns: number, rows: number) {
   const noise = make(Float32Array, columns * rows, cut);
   const bright = make(Float32Array, columns * rows, cut);
   yield batch(
-    'steps',
-    stepRows,
+    stepsTask,
     rangesOf(height, cut.bands, STRIP).map(([from, to]) => ({
       light,
       ok,
@@ -478,6 +492,9 @@ export function stripSteps({
   }));
 }
 
+/** `stripSteps` as a task: it returns what it makes. */
+export const stripStepsTask = task('stripSteps', stripSteps);
+
 /** `parts` one after another, on shared memory when the work is cut for workers. */
 function joined(parts: Float32Array[], cut: Cut) {
   let length = 0;
@@ -494,6 +511,9 @@ function joined(parts: Float32Array[], cut: Cut) {
 /** `list` sorted in place (`sortFloats`), and given back: a worker's sort of a list on shared memory. */
 export const sortList = (list: Float32Array) => sortFloats(list);
 
+/** `sortList` as a task: it returns the list sorted. */
+export const sortTask = task('sort', sortList);
+
 /** The picture's JPEG grid: the phase each way whose segments lead most, when it surely leads. */
 function* gridPlan(
   reading: Reading,
@@ -503,8 +523,7 @@ function* gridPlan(
   const { cut } = reading;
   const strips = Math.ceil(segments.bands / STRIP_BANDS);
   const parts = (yield batch(
-    'stripSteps',
-    stripSteps,
+    stripStepsTask,
     rangesOf(strips, cut.bands).map(([from, to]) => ({
       segments,
       width,
@@ -529,8 +548,7 @@ function* gridPlan(
     return { lists, sum, many };
   });
   const sorted = (yield batch(
-    'sort',
-    sortList,
+    sortTask,
     gathered.flatMap(({ lists }) => lists),
   )) as Float32Array[];
   const ways = gathered.map(({ sum, many }, w) => {
@@ -675,6 +693,9 @@ export function windowLeads({
   return out;
 }
 
+/** `windowLeads` as a task: it returns what it makes. */
+export const windowsTask = task('windows', windowLeads);
+
 function* lostGridPlan(
   reading: Reading,
   segments: Segments,
@@ -688,8 +709,7 @@ function* lostGridPlan(
   const { columns, rows } = windowsOf(segments);
   const all = columns * rows;
   const parts = (yield batch(
-    'windows',
-    windowLeads,
+    windowsTask,
     rangesOf(all, reading.cut.bands).map(([from, to]) => ({
       segments,
       width,

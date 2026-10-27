@@ -13,10 +13,12 @@ import {
   type Plan,
   type Runner,
   rangesOf,
+  rowsWritten,
   runPlan,
   runPlanOn,
   STRIP,
   shareable,
+  task,
 } from './runner';
 import {
   type Bands,
@@ -340,6 +342,19 @@ export function blockKindRows({
   }
 }
 
+/** `blockKindRows` as a task: each job writes its strips' rows of blocks of both sizes. */
+export const kindsTask = task('kinds', blockKindRows, (j) =>
+  [j.fine, j.middle].map((array, i) => {
+    const side = i ? BLOCKS.middle : BLOCKS.fine;
+    return rowsWritten(
+      array,
+      Math.ceil(j.width / side),
+      j.from / side,
+      Math.min(Math.ceil(j.height / side), Math.ceil(j.to / side)),
+    );
+  }),
+);
+
 /**
  * Each block's mean of a band over its seen pixels (-1 with none), for
  * the blocks in rows `from`–`to` (whole strips) of the picture, into
@@ -415,6 +430,16 @@ export function blockMeanRows({
   }
 }
 
+/** `blockMeanRows` as a task: each job writes its strips' rows of blocks. */
+export const meansTask = task('means', blockMeanRows, (j) => [
+  rowsWritten(
+    j.energy,
+    Math.ceil(j.width / j.side),
+    j.from / j.side,
+    Math.min(Math.ceil(j.height / j.side), Math.ceil(j.to / j.side)),
+  ),
+]);
+
 /**
  * Blocks in rows `from`–`to` (of blocks) against the blocks of their kind
  * every `stride` blocks out to `far` around them, past their own
@@ -466,6 +491,11 @@ export function neighbourRows({
   }
 }
 
+/** `neighbourRows` as a task: each job writes its rows of blocks. */
+export const neighboursTask = task('neighbours', neighbourRows, (j) => [
+  rowsWritten(j.weak, j.columns, j.from, j.to),
+]);
+
 /** Each block against the blocks of its kind a ring's reach around it, past its own neighbours (which may be quiet with it). */
 function* neighbourPlan(
   band: Band,
@@ -482,8 +512,7 @@ function* neighbourPlan(
   const rows = Math.ceil(height / side);
   const energy = make(Float32Array, columns * rows, cut);
   yield batch(
-    'means',
-    blockMeanRows,
+    meansTask,
     rangesOf(height, cut.bands, STRIP).map(([from, to]) => ({
       values: band.values,
       shift: band.shift,
@@ -505,8 +534,7 @@ function* neighbourPlan(
   const stride = Math.max(1, Math.floor(span / 4));
   const far = stride * Math.floor(span / stride);
   yield batch(
-    'neighbours',
-    neighbourRows,
+    neighboursTask,
     rangesOf(rows, cut.bands).map(([from, to]) => ({
       energy,
       kind,
@@ -665,8 +693,7 @@ export function* detailWholePlan(
   };
   const shared = shareable(kinds, cut);
   yield batch(
-    'kinds',
-    blockKindRows,
+    kindsTask,
     rangesOf(height, cut.bands, STRIP).map(([from, to]) => ({
       kinds: shared,
       seen,

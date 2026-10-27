@@ -10,8 +10,8 @@ import { Worker } from 'node:worker_threads';
 
 import { build } from 'esbuild';
 
-/** A pool of `size` workers, its arrays on shared memory. */
-export async function startPool(size) {
+/** A pool of `size` workers, its arrays on shared memory unless `shared` is false (each worker then hands back what it wrote). */
+export async function startPool(size, { shared = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'measure-pool-'));
   const file = join(dir, 'worker.mjs');
   await build({
@@ -28,8 +28,8 @@ export async function startPool(size) {
   const waiting = new Map();
   let next = 0;
   for (const worker of workers) {
-    worker.on('message', ({ id, result, cpu }) => {
-      waiting.get(id)?.(result, cpu);
+    worker.on('message', ({ id, done, cpu }) => {
+      waiting.get(id)?.(done, cpu);
       waiting.delete(id);
     });
   }
@@ -37,7 +37,7 @@ export async function startPool(size) {
   let slowest = [];
   const runner = {
     bands: size,
-    shared: true,
+    shared,
     map: (task, jobs) => {
       const cpus = [];
       return Promise.all(
@@ -45,16 +45,16 @@ export async function startPool(size) {
           (job, i) =>
             new Promise((resolve) => {
               const id = next++;
-              waiting.set(id, (result, cpu) => {
+              waiting.set(id, (done, cpu) => {
                 cpus.push(cpu);
-                resolve(result);
+                resolve(done);
               });
               workers[i % size].postMessage({ id, task, job });
             }),
         ),
-      ).then((results) => {
+      ).then((done) => {
         slowest.push(Math.max(0, ...cpus));
-        return results;
+        return done;
       });
     },
   };

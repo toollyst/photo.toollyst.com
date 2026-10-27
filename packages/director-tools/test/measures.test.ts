@@ -1329,6 +1329,67 @@ describe('a picture of 24 MP, on a pool of workers', () => {
     }
   }, 180_000);
 
+  test('gives what one thread gives, its arrays shared or each worker’s own', async () => {
+    // A picture of clumps and grain with an 8 px grid, a dark line through
+    // the part shifted where it crosses, a corner under half opaque, and
+    // two kinds; the part round, 160 px across.
+    const width = 640;
+    const height = 480;
+    const fine = grain(4, 21);
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const cell =
+          (Math.imul((x >> 3) + 1, 73856093) ^
+            Math.imul((y >> 3) + 1, 19349663)) >>>
+          0;
+        let v = 120 + clumps(x, y) + fine(x % W, y % H, 0) + (cell % 5) - 2;
+        if (Math.abs(y - 0.4 * x - 110 - (x > 320 ? 4 : 0)) < 2) v -= 70;
+        const i = (y * width + x) * 4;
+        data.set([v, v + 8, v - 10, x < 120 && y < 90 ? 60 : 255], i);
+      }
+    }
+    const pic = { width, height, data };
+    const before = {
+      width,
+      height,
+      data: data.map((v, i) => (i % 4 === 3 ? v : v + ((i * 7) % 5) - 2)),
+    };
+    const kinds = Uint16Array.from({ length: width * height }, (_, p) =>
+      p % width < 300 ? 1 : 2,
+    );
+    const round = Uint8Array.from({ length: width * height }, (_, p) =>
+      ((p % width) - 320) ** 2 + (Math.floor(p / width) - 240) ** 2 < 80 ** 2
+        ? 255
+        : 0,
+    );
+    const one = {
+      tells: findTells(pic, { kinds }),
+      lines: lineBreaks(pic, round),
+      noise: noiseMatch(pic, round),
+      detail: detailMatch(pic, { part: round, before }),
+    };
+    expect(one.lines).not.toEqual([]);
+    for (const shared of [true, false]) {
+      const pool = await startPool(3, { shared });
+      try {
+        const { runner } = pool;
+        expect({
+          tells: await tellsOn(
+            readingOf(pic, undefined, runner),
+            runner,
+            kinds,
+          ),
+          lines: await lineBreaksOn(pic, round, runner),
+          noise: await noiseMatchOn(pic, round, runner),
+          detail: await detailMatchOn(pic, { part: round, before }, runner),
+        }).toEqual(one);
+      } finally {
+        await pool.close();
+      }
+    }
+  }, 120_000);
+
   test('the pool is the cores less one and half the load, 2 to 6', () => {
     expect(poolSize(10)).toBe(6);
     expect(poolSize(10, 7)).toBe(6);

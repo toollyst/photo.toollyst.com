@@ -12,8 +12,10 @@ import { lineBreaks, lineBreaksOn } from '../src/check/lines';
 import { noiseMatch, noiseMatchOn } from '../src/check/noise';
 import {
   type Plan,
+  putBack,
   type Runner,
   rangesOf,
+  runJob,
   runPlan,
   STRIP,
 } from '../src/check/runner';
@@ -66,14 +68,18 @@ const bytes = (value: unknown): unknown =>
       )
     : value;
 
-/** Runs `plan` on this thread, checking each batch's task is the one its name gives a worker. */
+/** A job done as a worker does it: on its own copy (shared memory still shared), what it wrote handed back. */
+const asWorker = (task: string, job: unknown) =>
+  runJob(TASKS[task], structuredClone(job));
+
+/** Runs `plan` on this thread as workers would (`asWorker`), checking each batch's task is the one its name gives a worker. */
 function runChecked<T>(plan: Plan<T>): T {
   let step = plan.next();
   while (!step.done) {
-    const { task, run, jobs } = step.value;
-    expect(TASKS[task]).toBe(run);
+    const { task, jobs } = step.value;
+    expect(TASKS[task.name]).toBe(task);
     step = plan.next(
-      jobs.map((job) => (run as (job: unknown) => unknown)(job)),
+      jobs.map((job) => putBack(task, job, asWorker(task.name, job))),
     );
   }
   return step.value;
@@ -345,11 +351,11 @@ describe('the detail of a whole picture cut into bands', () => {
   });
 });
 
-/** A runner that runs each batch here, by the name a worker knows it by. */
-const here = (bands: number): Runner => ({
+/** A runner that runs each batch here as workers would (`asWorker`). */
+const here = (bands: number, shared = false): Runner => ({
   bands,
-  shared: false,
-  map: async (task, jobs) => jobs.map((job) => TASKS[task](job as never)),
+  shared,
+  map: async (task, jobs) => jobs.map((job) => asWorker(task, job)),
 });
 
 describe('a part’s measures cut into bands', () => {

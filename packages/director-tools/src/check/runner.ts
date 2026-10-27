@@ -7,14 +7,69 @@
 // strip holds whole blocks and grid cells), and the pieces' sums are
 // added in the strips' order. A batch names its task, so a worker that
 // loads the same tasks (`tasks.ts`) can run it; on this thread its
-// function is called. Pure.
+// function is called. A task writes its output in place, each job its own
+// part of an array (`Written`): on shared memory the workers write the
+// plan's arrays themselves; otherwise each writes its own copy, and the
+// parts it wrote are sent back and put in the plan's (`runJob`,
+// `putBack`). Pure.
 
-/** A pass: the task's name and function, and its jobs. */
-export type Batch = {
-  task: string;
-  run: (job: never) => unknown;
-  jobs: unknown[];
+/** A part of an array a job writes: `count` runs of `length` values, `step` apart, from `start` (rows: one run; columns: a run a row). */
+export type Written = {
+  array: Typed;
+  start: number;
+  length: number;
+  step: number;
+  count: number;
 };
+
+/** Rows `from`–`to` of `array`, `width` values a row. */
+export const rowsWritten = (
+  array: Typed,
+  width: number,
+  from: number,
+  to: number,
+): Written => ({
+  array,
+  start: from * width,
+  length: (to - from) * width,
+  step: 0,
+  count: 1,
+});
+
+/** Columns `from`–`to` of `array`, `width` × `height`. */
+export const columnsWritten = (
+  array: Typed,
+  width: number,
+  height: number,
+  from: number,
+  to: number,
+): Written => ({
+  array,
+  start: from,
+  length: to - from,
+  step: width,
+  count: height,
+});
+
+/** A pass: its name (what a worker knows it by), what it does with a job, and the parts of the job's arrays that writes. */
+export type Task<J> = {
+  name: string;
+  run: (job: J) => unknown;
+  writes: (job: J) => Written[];
+};
+
+/** A task named `name` (see `Task`); one that only returns what it makes writes nothing. */
+export const task = <J>(
+  name: string,
+  run: (job: J) => unknown,
+  writes: (job: J) => Written[] = () => [],
+): Task<J> => ({ name, run, writes });
+
+/** A pass: its task and its jobs. */
+export type Batch = { task: Task<never>; jobs: unknown[] };
+
+/** A job done where it was sent: what it returned, and the parts it wrote of arrays not on shared memory, packed (null for those on it). */
+export type Done = { result: unknown; parts: (Typed | null)[] };
 
 /** A measure's work: yields its batches, is given each one's results (in the jobs' order), returns what it measured. */
 export type Plan<T> = Generator<Batch, T, unknown[]>;
@@ -25,9 +80,9 @@ export type Cut = { bands: number; shared: boolean };
 /** One thread, in one piece: what a measure does when it is not given a runner. */
 export const WHOLE: Cut = { bands: 1, shared: false };
 
-/** What runs a plan's batches elsewhere (workers, each loading `tasks.ts`), in pieces of `bands`. */
+/** What runs a plan's batches elsewhere (workers, each loading `tasks.ts` and doing each job with `runJob`), in pieces of `bands`: each job done, in the jobs' order. */
 export type Runner = Cut & {
-  map(task: string, jobs: unknown[]): Promise<unknown[]>;
+  map(task: string, jobs: unknown[]): Promise<Done[]>;
 };
 
 /**
@@ -41,20 +96,57 @@ export type Runner = Cut & {
 export const poolSize = (cores: number, load = 0) =>
   Math.max(2, Math.min(6, cores - 1 - Math.floor(load / 2)));
 
-/** A batch of `jobs` for `run`, by the name a worker knows it by. */
-export const batch = <J>(task: string, run: (job: J) => unknown, jobs: J[]) =>
-  ({ task, run: run as (job: never) => unknown, jobs }) satisfies Batch;
+/** A batch of `jobs` for `task`. */
+export const batch = <J>(task: Task<J>, jobs: J[]): Batch => ({
+  task: task as Task<never>,
+  jobs,
+});
 
 /** Runs `plan` on this thread. */
 export function runPlan<T>(plan: Plan<T>): T {
   let step = plan.next();
   while (!step.done) {
-    const { run, jobs } = step.value;
-    step = plan.next(
-      jobs.map((job) => (run as (job: unknown) => unknown)(job)),
-    );
+    const { task, jobs } = step.value;
+    step = plan.next(jobs.map((job) => task.run(job as never)));
   }
   return step.value;
+}
+
+/** Does `job` of `task` where it was sent (a worker): see `Done`. The parts' buffers are its own, to be handed over. */
+export function runJob(task: Task<never>, job: unknown): Done {
+  const result = task.run(job as never);
+  const parts = task.writes(job as never).map(({ array, ...part }) => {
+    if (array.buffer instanceof SharedArrayBuffer) return null;
+    const packed = new (array.constructor as TypedOf<Typed>)(
+      part.length * part.count,
+    );
+    for (let i = 0; i < part.count; i++) {
+      const at = part.start + i * part.step;
+      packed.set(
+        array.subarray(at, at + part.length) as never,
+        i * part.length,
+      );
+    }
+    return packed;
+  });
+  return { result, parts };
+}
+
+/** What `job` of `task` returned, the parts it wrote (`runJob`) put in its arrays here. */
+export function putBack(task: Task<never>, job: unknown, done: Done): unknown {
+  task
+    .writes(job as never)
+    .forEach(({ array, start, length, step, count }, w) => {
+      const packed = done.parts[w];
+      if (!packed) return;
+      for (let i = 0; i < count; i++) {
+        array.set(
+          packed.subarray(i * length, (i + 1) * length) as never,
+          start + i * step,
+        );
+      }
+    });
+  return done.result;
 }
 
 /** Runs `plan` with `runner`'s workers. */
@@ -62,7 +154,8 @@ export async function runPlanOn<T>(plan: Plan<T>, runner: Runner): Promise<T> {
   let step = plan.next();
   while (!step.done) {
     const { task, jobs } = step.value;
-    step = plan.next(await runner.map(task, jobs));
+    const done = await runner.map(task.name, jobs);
+    step = plan.next(done.map((each, i) => putBack(task, jobs[i], each)));
   }
   return step.value;
 }
@@ -90,7 +183,7 @@ export function rangesOf(
   return out.length ? out : [[0, 0]];
 }
 
-type Typed =
+export type Typed =
   | Uint8ClampedArray
   | Float32Array
   | Float64Array

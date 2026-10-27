@@ -29,14 +29,17 @@ import {
 import {
   batch,
   type Cut,
+  columnsWritten,
   make,
   type Plan,
   type Runner,
   rangesOf,
+  rowsWritten,
   runPlan,
   runPlanOn,
   STRIP,
   shareable,
+  task,
   WHOLE,
 } from './runner';
 
@@ -252,6 +255,13 @@ export function pixelRows({
   }
 }
 
+/** `pixelRows` as a task: each job writes its rows of each. */
+export const pixelsTask = task('pixels', pixelRows, (j) =>
+  [j.light, j.seen, j.readable].map((array) =>
+    rowsWritten(array, j.width, j.from, j.to),
+  ),
+);
+
 /** A row's lightness and whether each pixel is seen. */
 function readRow(
   data: Pixels['data'],
@@ -310,8 +320,7 @@ function* pixelsPlan(picture: Pixels, cut: Cut): Plan<PixelReading> {
     readable: make(Uint8Array, width * height, cut),
   };
   yield batch(
-    'pixels',
-    pixelRows,
+    pixelsTask,
     rowsOf(height, cut).map(([from, to]) => ({
       data,
       width,
@@ -352,6 +361,11 @@ export function weighRows({
   }
 }
 
+/** `weighRows` as a task: each job writes its rows of both. */
+export const weighTask = task('weigh', weighRows, (j) =>
+  [j.out, j.share].map((array) => rowsWritten(array, j.width, j.from, j.to)),
+);
+
 /** Rows `from`–`to` of smoothed weighed values over their smoothed share (`values` where there is none). */
 export function unweighRows({
   values,
@@ -373,6 +387,11 @@ export function unweighRows({
   }
 }
 
+/** `unweighRows` as a task: each job writes its rows. */
+export const unweighTask = task('unweigh', unweighRows, (j) => [
+  rowsWritten(j.out, j.width, j.from, j.to),
+]);
+
 /** A box blur's pass across rows `start`–`end`. */
 export function acrossRows({
   source,
@@ -391,6 +410,11 @@ export function acrossRows({
 }) {
   boxAcross(source, target, width, radius, 1, start, end);
 }
+
+/** `acrossRows` as a task: each job writes its rows. */
+export const acrossTask = task('across', acrossRows, (j) => [
+  rowsWritten(j.target, j.width, j.start, j.end),
+]);
 
 /** A box blur's pass down columns `start`–`end`. */
 export function downColumns({
@@ -413,6 +437,11 @@ export function downColumns({
   boxDownColumns(source, target, width, height, radius, 1, start, end);
 }
 
+/** `downColumns` as a task: each job writes its columns. */
+export const downTask = task('down', downColumns, (j) => [
+  columnsWritten(j.target, j.width, j.height, j.start, j.end),
+]);
+
 /** `data` blurred in place as the engine's `boxBlur` (one value a pixel): its passes across by rows, down by columns. */
 function* boxPlan(
   data: Float32Array,
@@ -425,8 +454,7 @@ function* boxPlan(
   const buffer = make(Float32Array, data.length, cut);
   for (const radius of radii) {
     yield batch(
-      'across',
-      acrossRows,
+      acrossTask,
       rangesOf(height, cut.bands).map(([start, end]) => ({
         source: data,
         target: buffer,
@@ -437,8 +465,7 @@ function* boxPlan(
       })),
     );
     yield batch(
-      'down',
-      downColumns,
+      downTask,
       rangesOf(width, cut.bands).map(([start, end]) => ({
         source: buffer,
         target: data,
@@ -476,8 +503,7 @@ export function* blurPlan(
   const share = make(Float32Array, values.length, cut);
   const rows = rangesOf(height, cut.bands);
   yield batch(
-    'weigh',
-    weighRows,
+    weighTask,
     rows.map(([from, to]) => ({
       values,
       weights,
@@ -491,8 +517,7 @@ export function* blurPlan(
   yield* boxPlan(out, width, height, radii, cut);
   yield* boxPlan(share, width, height, radii, cut);
   yield batch(
-    'unweigh',
-    unweighRows,
+    unweighTask,
     rows.map(([from, to]) => ({ values, out, share, width, from, to })),
   );
   return out;
@@ -575,6 +600,13 @@ export function halvedRows({
   return all;
 }
 
+/** `halvedRows` as a task: each job writes its rows of the level above. */
+export const halvedTask = task('halved', halvedRows, (j) =>
+  [j.mean, j.share].map((array) =>
+    rowsWritten(array, Math.ceil(j.width / 2), j.from, j.to),
+  ),
+);
+
 /** The level above `values` (see `halvedRows`). */
 function* halvedPlan(
   values: Float32Array,
@@ -588,8 +620,7 @@ function* halvedPlan(
   const mean = make(Float32Array, w * h, cut);
   const share = make(Float32Array, w * h, cut);
   const alls = yield batch(
-    'halved',
-    halvedRows,
+    halvedTask,
     rangesOf(h, cut.bands).map(([from, to]) => ({
       values,
       weights,
@@ -672,6 +703,11 @@ export function flatLevelRows({
   }
 }
 
+/** `flatLevelRows` as a task: each job writes its rows. */
+export const flatLevelTask = task('flatLevel', flatLevelRows, (j) => [
+  rowsWritten(j.level, j.w, j.from, j.to),
+]);
+
 /** Rows `from`–`to` of the flat pixels: flat at half size all over the 3 × 3 round them. */
 export function flatRows({
   level,
@@ -705,6 +741,11 @@ export function flatRows({
   }
 }
 
+/** `flatRows` as a task: each job writes its rows. */
+export const flatTask = task('flat', flatRows, (j) => [
+  rowsWritten(j.flat, j.width, j.from, j.to),
+]);
+
 /**
  * The flat pixels (1): where the gradient of the picture's lightness
  * blurred by `STRUCTURE_BLUR` px (read at half size) is under `FLAT` all
@@ -722,8 +763,7 @@ function* flatnessPlan(
   const { width: w, height: h } = half;
   const level = make(Uint8Array, w * h, cut);
   yield batch(
-    'flatLevel',
-    flatLevelRows,
+    flatLevelTask,
     rangesOf(h, cut.bands).map(([from, to]) => ({
       smooth,
       w,
@@ -735,8 +775,7 @@ function* flatnessPlan(
   );
   const flat = make(Uint8Array, width * height, cut);
   yield batch(
-    'flat',
-    flatRows,
+    flatTask,
     rowsOf(height, cut).map(([from, to]) => ({
       level,
       w,
@@ -871,6 +910,11 @@ export function lessMeanRows({
   }
 }
 
+/** `lessMeanRows` as a task: each job writes its rows. */
+export const lessMeanTask = task('lessMean', lessMeanRows, (j) => [
+  rowsWritten(j.out, j.width, j.from, j.to),
+]);
+
 /**
  * Rows `from`–`to` of the middle band: `near` (blurred at half size) less
  * `far` (a level up, brought down a step to `width` × `height` between
@@ -927,6 +971,11 @@ export function apartRows({
   }
 }
 
+/** `apartRows` as a task: each job writes its rows. */
+export const apartTask = task('apart', apartRows, (j) => [
+  rowsWritten(j.near, j.width, j.from, j.to),
+]);
+
 /**
  * The bands: `fine` the picture less the mean of its 3 × 3; `middle` a
  * 2 px blur (at half size) less an 8 px one (at quarter size, brought to
@@ -950,8 +999,7 @@ function* bandsPlan(
   );
   const far = yield* levelBlurPlan(quarter, 2, 8, cut);
   yield batch(
-    'apart',
-    apartRows,
+    apartTask,
     rangesOf(half.height, cut.bands).map(([from, to]) => ({
       near,
       far,
@@ -964,8 +1012,7 @@ function* bandsPlan(
   );
   const fine = make(Float32Array, width * height, cut);
   yield batch(
-    'lessMean',
-    lessMeanRows,
+    lessMeanTask,
     rowsOf(height, cut).map(([from, to]) => ({
       light,
       seen,
@@ -1115,6 +1162,11 @@ export function growRows({
   }
 }
 
+/** `growRows` as a task: each job writes its rows. */
+export const growRowsTask = task('growRows', growRows, (j) => [
+  rowsWritten(j.across, j.width, j.from, j.to),
+]);
+
 /**
  * Columns `from`–`to` of `across` grown by `reach` pixels down and up,
  * into `out` (each column's nearest above, then below, kept as it goes,
@@ -1158,6 +1210,11 @@ export function growColumns({
   }
 }
 
+/** `growColumns` as a task: each job writes its columns. */
+export const growColumnsTask = task('growColumns', growColumns, (j) => [
+  columnsWritten(j.out, j.width, j.height, j.from, j.to),
+]);
+
 /** `grow` as a plan, its rows then its columns cut as `cut`; without what is in `cutOut` when given (`ringOf`). */
 export function* growPlan(
   mask: Mask,
@@ -1170,8 +1227,7 @@ export function* growPlan(
   const shared = shareable(mask, cut);
   const across = make(Uint8Array, width * height, cut);
   yield batch(
-    'growRows',
-    growRows,
+    growRowsTask,
     rangesOf(height, cut.bands).map(([from, to]) => ({
       mask: shared,
       width,
@@ -1184,8 +1240,7 @@ export function* growPlan(
   const out = make(Uint8Array, width * height, cut);
   const without = cutOut && shareable(cutOut, cut);
   yield batch(
-    'growColumns',
-    growColumns,
+    growColumnsTask,
     rangesOf(width, cut.bands).map(([from, to]) => ({
       across,
       out,
