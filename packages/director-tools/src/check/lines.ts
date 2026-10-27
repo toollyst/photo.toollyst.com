@@ -49,6 +49,14 @@ const BLEND = 3;
  */
 const STRAY = 1.5;
 /**
+ * The most points a side's slope is read from, evenly spread: Theil and
+ * Sen's slope is a median over every pair, so its cost grows as the
+ * square of the points (a ring's reach across, longer the larger the
+ * picture); 64 along the line hold it within a hundredth of a pixel a
+ * pixel on a straight edge, far under `STRAY`.
+ */
+const FIT_MOST = 64;
+/**
  * The least share of the line inside the part that must be an edge for it
  * to go on through: a line kept through a fill for most of the way goes
  * on where grain or a shadow breaks it; under half, most of it was wiped.
@@ -198,7 +206,10 @@ type Points = [number, number][];
  */
 function fitLines(groups: Points[]): ((t: number) => number)[] {
   const slopes: number[] = [];
-  for (const points of groups) {
+  for (const all of groups) {
+    // The slope from an even spread of at most `FIT_MOST` of them.
+    const step = Math.ceil(all.length / FIT_MOST);
+    const points = step > 1 ? all.filter((_, i) => i % step === 0) : all;
     for (let i = 0; i < points.length; i++) {
       for (let j = i + 1; j < points.length; j++) {
         const run = points[j][0] - points[i][0];
@@ -222,11 +233,34 @@ function fitLines(groups: Points[]): ((t: number) => number)[] {
  * of a step, does not pull it.
  */
 function consensus(points: Points): Points {
-  let most: Points = [];
-  for (const [, o] of points) {
-    const near = points.filter(([, q]) => Math.abs(q - o) <= STRAY);
-    if (near.length > most.length) most = near;
+  // How many are within `STRAY` of each, counted in the offsets sorted;
+  // the first with the most.
+  const sorted = Float64Array.from(points, ([, o]) => o).sort();
+  /** The first of the sorted offsets whose difference from `o` is past `bound` (the same difference the filter takes). */
+  const firstPast = (o: number, bound: number, inclusive: boolean) => {
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      const d = sorted[mid] - o;
+      if (inclusive ? d < bound : d <= bound) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  let best = -1;
+  let bestMany = 0;
+  for (let i = 0; i < points.length; i++) {
+    const o = points[i][1];
+    const many = firstPast(o, STRAY, false) - firstPast(o, -STRAY, true);
+    if (many > bestMany) {
+      bestMany = many;
+      best = i;
+    }
   }
+  const at = best < 0 ? 0 : points[best][1];
+  const most =
+    best < 0 ? [] : points.filter(([, q]) => Math.abs(q - at) <= STRAY);
   if (most.length < 2) return most;
   const [first] = fitLines([most]);
   return points.filter(([t, o]) => Math.abs(o - first(t)) <= STRAY);

@@ -660,7 +660,7 @@ export function grow(
   reach: number,
 ): Mask {
   const across = new Uint8Array(width * height);
-  const near = new Float32Array(Math.max(width, height));
+  const near = new Float32Array(width);
   for (let y = 0; y < height; y++) {
     // The nearest in pixel to the left, then to the right.
     let last = -Infinity;
@@ -674,17 +674,23 @@ export function grow(
       if (Math.min(near[x], last - x) <= reach) across[y * width + x] = 255;
     }
   }
+  // Down the columns a row at a time (each column's nearest above, then
+  // below, kept as it goes), reading the rows in order.
   const out = new Uint8Array(width * height);
-  for (let x = 0; x < width; x++) {
-    let last = -Infinity;
-    for (let y = 0; y < height; y++) {
-      if (across[y * width + x]) last = y;
-      near[y] = y - last;
+  const last = new Float64Array(width).fill(Number.NEGATIVE_INFINITY);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      if (across[row + x]) last[x] = y;
+      if (y - last[x] <= reach) out[row + x] = 255;
     }
-    last = Infinity;
-    for (let y = height - 1; y >= 0; y--) {
-      if (across[y * width + x]) last = y;
-      if (Math.min(near[y], last - y) <= reach) out[y * width + x] = 255;
+  }
+  last.fill(Number.POSITIVE_INFINITY);
+  for (let y = height - 1; y >= 0; y--) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      if (across[row + x]) last[x] = y;
+      if (last[x] - y <= reach) out[row + x] = 255;
     }
   }
   return out;
