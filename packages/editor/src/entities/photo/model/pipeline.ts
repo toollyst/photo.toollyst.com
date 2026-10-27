@@ -25,6 +25,12 @@ const runs = new Map<string, number>();
 const settles = new Map<string, number>();
 /** Photos a queued run was triggered through, so combining photos never loop. */
 const causes = new Map<string, Set<string>>();
+/**
+ * The steps a photo's last run failed for: done for those, as a run with
+ * an output is, so photos that combine it don't set it running again
+ * until its steps change.
+ */
+const failedFor = new Map<string, Step[]>();
 
 const UNAVAILABLE = msg('This tool is not available.');
 
@@ -136,6 +142,7 @@ export function cancelPipeline(photoId: string) {
   runs.delete(photoId);
   causes.delete(photoId);
   settles.delete(photoId);
+  failedFor.delete(photoId);
   dropResults(photoId);
   forgetOutputMadeFrom(photoId);
   renderEngine.close(photoId);
@@ -173,10 +180,13 @@ async function run(photoId: string) {
     const ref = store().photos[refId];
     if (!ref) continue;
     void renderEngine.open(refId, ref.source.blob, ref.sourceBits);
-    const done = store().results[refId]?.output !== undefined;
-    // Not one whose run ended (failed) to rerun this: it would rerun this
-    // again.
-    if (ref.steps.length && !done && !timers.has(refId) && !via.has(refId)) {
+    const done =
+      store().results[refId]?.output !== undefined ||
+      failedFor.get(refId) === ref.steps;
+    // Not one queued or running, nor one whose run ended (failed) to rerun
+    // this: it would rerun this again.
+    const going = timers.has(refId) || store().computing[refId];
+    if (ref.steps.length && !done && !going && !via.has(refId)) {
       schedulePipeline(refId);
     }
   }
@@ -267,6 +277,7 @@ async function run(photoId: string) {
       );
     }
     if (!current()) return;
+    failedFor.delete(photoId);
     store().setOutput(photoId, asset, report?.note, tiles, report?.document);
     noteOutputMadeFrom(photoId, photo, chain, reads);
     // Photos that combine this one pick up the new result.
@@ -274,6 +285,7 @@ async function run(photoId: string) {
   } catch (error) {
     if (!current()) return;
     flushResults(photoId);
+    failedFor.set(photoId, photo.steps);
     store().setOutputNote(
       photoId,
       error instanceof Error
