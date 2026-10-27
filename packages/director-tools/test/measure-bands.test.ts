@@ -93,6 +93,22 @@ function runChecked<T>(plan: Plan<T>): T {
 }
 
 describe('a reading cut into bands', () => {
+  test('bands not a whole number of one or more are one, and a part’s measures as on one thread', async () => {
+    for (const bands of [Number.NaN, 0, -2, 0.5]) {
+      expect(rangesOf(100, bands, STRIP)).toEqual([[0, 100]]);
+    }
+    expect(rangesOf(100, 2.7, STRIP)).toEqual(rangesOf(100, 2, STRIP));
+    const pic = picture(120, 100, 8);
+    const part = Uint8Array.from({ length: 120 * 100 }, (_, p) =>
+      ((p % 120) - 60) ** 2 + (Math.floor(p / 120) - 50) ** 2 < 25 ** 2
+        ? 255
+        : 0,
+    );
+    expect(await noiseMatchOn(pic, part, here(Number.NaN))).toEqual(
+      noiseMatch(pic, part),
+    );
+  });
+
   test('is the same to the bit at 1, 2, 3 and 7 bands, the whole picture and a crop', () => {
     for (const [width, height, seed] of [
       [203, 157, 1],

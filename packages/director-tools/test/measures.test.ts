@@ -1437,6 +1437,9 @@ describe('a picture of 24 MP, on a pool of workers', () => {
     expect(poolSize(10, 16)).toBe(2);
     expect(poolSize(4)).toBe(3);
     expect(poolSize(2)).toBe(2);
+    expect(poolSize(undefined)).toBe(2);
+    expect(poolSize(Number.NaN, Number.NaN)).toBe(2);
+    expect(poolSize(10, Number.NaN)).toBe(6);
   });
 });
 

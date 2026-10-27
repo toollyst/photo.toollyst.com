@@ -91,10 +91,18 @@ export type Runner = Cut & {
  * 0 where it cannot be known, as in a browser): one core left for the
  * window, half the load given way to, at least 2 and at most 6. A 24 MP
  * picture's tells: on 10 cores under a load of 4–7, 6 workers beat 4;
- * under 14–20, 4 beat 6 and were still well ahead of one thread.
+ * under 14–20, 4 beat 6 and were still well ahead of one thread. Cores
+ * not known (`navigator.hardwareConcurrency` missing) give the least, a
+ * load not known none.
  */
-export const poolSize = (cores: number, load = 0) =>
-  Math.max(2, Math.min(6, cores - 1 - Math.floor(load / 2)));
+export const poolSize = (cores: number | undefined, load = 0) => {
+  const known = (n: number | undefined) =>
+    n !== undefined && Number.isFinite(n) ? n : 0;
+  return Math.max(
+    2,
+    Math.min(6, known(cores) - 1 - Math.floor(known(load) / 2)),
+  );
+};
 
 /** A batch of `jobs` for `task`. */
 export const batch = <J>(task: Task<J>, jobs: J[]): Batch => ({
@@ -165,7 +173,8 @@ export const STRIP = 32;
 
 /**
  * `0`–`length` cut into at most `bands` ranges, each of whole pieces of
- * `piece` (the last may be short), in order.
+ * `piece` (the last may be short), in order. Bands that are not a whole
+ * number of one or more (NaN, 0) are one.
  */
 export function rangesOf(
   length: number,
@@ -173,7 +182,7 @@ export function rangesOf(
   piece = 1,
 ): [number, number][] {
   const pieces = Math.ceil(length / piece);
-  const many = Math.max(1, Math.min(bands, pieces));
+  const many = Math.max(1, Math.min(Math.floor(bands) || 1, pieces));
   const out: [number, number][] = [];
   for (let i = 0; i < many; i++) {
     const from = Math.floor((i * pieces) / many) * piece;
