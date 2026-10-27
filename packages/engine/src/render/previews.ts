@@ -10,7 +10,9 @@ import {
   boardStart,
   computePhotoBoard,
   computeWith,
+  isStale,
   shownPixels,
+  shownResult,
   stepWork,
 } from './pipeline';
 import { pointsOf } from './point-steps';
@@ -74,7 +76,9 @@ export async function proxyOf(photo: PhotoState): Promise<Surface> {
  * sizes 80 screen-size copies, not 80 originals, and is shown within a
  * second; the full-size pass after it reads the photos at full size. A
  * photo small enough to preview as it is is read as it is shown
- * (`shownPixels`). Null only when the photo is not open.
+ * (`shownPixels`), and so is a result that can't be worked out again
+ * (`shownResult`): what the full-size pass reads too, never a preview of
+ * steps it doesn't show. Null only when the photo is not open.
  */
 export async function shownPreview(
   photoId: string,
@@ -86,17 +90,13 @@ export async function shownPreview(
   }
   try {
     const final = photo.final;
-    // A result its steps no longer have: its steps as they are now, as
-    // `shownPixels` reads it.
-    const index = final ? photo.chains.lastIndexOf(final.chain) : -1;
-    const at = index >= 0 ? index : photo.chains.length - 1;
-    if (!final || final.chain === 'source' || at < 0) {
-      return await proxyOf(photo);
-    }
+    if (!final || final.chain === 'source') return await proxyOf(photo);
+    if (isStale(shownResult(photo))) return await shownPixels(photoId, through);
+    const index = photo.chains.lastIndexOf(final.chain);
     if (through.has(photoId)) {
       throw new Error('These photos show each other in a circle.');
     }
-    const node = await previewAt(photo, at, {
+    const node = await previewAt(photo, index, {
       live: () => !photo.dropped,
       status: () => {},
       restoring: new Set([...through, photoId]),

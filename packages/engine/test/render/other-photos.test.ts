@@ -247,8 +247,24 @@ describe('reading another photo in a preview', () => {
     const failing = Promise.reject(new Error('The new steps failed.'));
     failing.catch(() => {});
     photo.previewing.set('new', failing);
-    await expect(shownPreview('c')).rejects.toThrow(/new steps failed/);
+    await expect(shownPreview('c')).rejects.toThrow(/worked out again/);
     expect(photo.proxy).toBe(proxy);
+  });
+
+  it('reads the result it showed at full size, as the photo’s full size does, when its steps since changed', async () => {
+    const { photo } = computedPhoto('c', large);
+    // A run of new steps goes on (or failed): its last result is kept.
+    const shown = standSurface(device, new Float32Array(48), 4, 3);
+    photo.final = { chain: 'old', surface: shown };
+    photo.chains = ['new'];
+    // Its new steps' preview, never shown while full size reads the old.
+    const newer = standSurface(device, new Float32Array(16), 2, 2);
+    photo.previewing.set(
+      'new',
+      Promise.resolve({ surface: newer, settings: NO_SETTINGS }),
+    );
+    await expect(shownPreview('c')).resolves.toBe(shown);
+    await expect(keptPixels('c')).resolves.toBe(shown);
   });
 
   it('reads a photo small enough to preview as it is at its size', async () => {
