@@ -84,7 +84,7 @@ let codec: TileCodec = FLOAT_TILES;
 export function useScratch(next: Scratch | null, tiles = FLOAT_TILES) {
   scratch = next;
   codec = tiles;
-  full = false;
+  fullSince = null;
   keepScratch(next);
 }
 
@@ -94,11 +94,15 @@ const spilledAs = new WeakMap<Surface, Surface>();
 const closed = new WeakSet<Surface>();
 
 /**
- * Whether a write to the scratch failed (a full disk) since files last
- * left it: nothing more is written until some do, else every band of a
- * long merge would write to the full disk again.
+ * When the scratch last refused a write (a full disk), till files leave
+ * it: nothing more is written meanwhile, else every band of a long merge
+ * would write to the full disk again. Other files on the disk may go too:
+ * after `FULL_FOR_MS` it is tried again. Pixels that could not be read off
+ * the device to write (a lost device) leave the scratch as it is.
  */
-let full = false;
+let fullSince: number | null = null;
+const FULL_FOR_MS = 30_000;
+const isFull = () => fullSince !== null && Date.now() - fullSince < FULL_FOR_MS;
 
 /**
  * Writes `surface` to the scratch, keeping it open until it is written;
@@ -107,15 +111,16 @@ let full = false;
  */
 function spill(surface: Surface): Surface | null {
   const to = scratch;
-  if (!to || full || isGone(surface)) return null;
+  if (!to || isFull() || isGone(surface)) return null;
   pin([surface]);
   const { spilled, written } = spillSurface(surface, to, codec);
-  void written.then((all) => {
+  void written.then((how) => {
     unpin([surface]);
-    if (all) return;
+    if (how === 'all') return;
     forgetUnreadable(spilled);
-    // Its files that did get there went with it: still full.
-    full = true;
+    // Its files that did get there went with it. Refused: the disk is
+    // full, though they left.
+    if (how === 'refused') fullSince = Date.now();
   });
   spilledAs.set(surface, spilled);
   return spilled;
@@ -132,7 +137,7 @@ function spillOnce(surface: Surface, kept: Surface | null | undefined) {
 }
 
 /** Whether pixels let go now would go to the scratch: there is one, not full. */
-export const canSpill = () => !!scratch && !full;
+export const canSpill = () => !!scratch && !isFull();
 
 /** Where `surface`'s pixels were written to the scratch (the engine let them go there); null if they were not, or can't be read there. */
 export function movedTo(surface: Surface): Surface | null {
@@ -185,7 +190,7 @@ function forget(spilled: Surface | null | undefined) {
   if (!spilled) return;
   closed.add(spilled);
   forgetSurfaceSpill(spilled);
-  full = false;
+  fullSince = null;
 }
 
 /** Removes every file a photo has on the scratch (it closes). */

@@ -925,6 +925,60 @@ describe('another photo a long step reads', () => {
     expect(writes).toBe(1);
   });
 
+  it('writes to a full disk again after a while, other files may have gone', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    let room = false;
+    const write = scratch.write.bind(scratch);
+    scratch.write = async (data) => (room ? write(data) : null);
+    useScratch(scratch, standCodec(device).codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 9, standSurface(device, pixels(9), 4, 3));
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(c.sourceSpill).toBeNull();
+    // Room on the disk again, and a while later: written.
+    room = true;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 60_000);
+      c.source = standSurface(device, pixels(1), 4, 3);
+      trim();
+      await swept();
+      expect(c.sourceSpill).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('writes on when pixels could not be read off the device, the disk not full', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    let writes = 0;
+    const write = scratch.write.bind(scratch);
+    scratch.write = (data) => {
+      writes++;
+      return write(data);
+    };
+    const { codec } = standCodec(device);
+    const bytes = codec.bytes;
+    // The first picture can't be read back (its device was lost).
+    let reads = 0;
+    codec.bytes = (on, picture) =>
+      reads++ ? bytes(on, picture) : Promise.reject(new Error('Lost.'));
+    useScratch(scratch, codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 9, standSurface(device, pixels(9), 4, 3));
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(c.sourceSpill).toBeNull();
+    c.source = standSurface(device, pixels(1), 4, 3);
+    trim();
+    await swept();
+    expect(writes).toBe(1);
+    expect(c.sourceSpill).not.toBeNull();
+  });
+
   it('keeps the copy the engine wrote when putting it back up fails, the step showing why', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     const { codec } = standCodec(device);

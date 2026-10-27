@@ -187,25 +187,37 @@ export const FLOAT_TILES: TileCodec = {
 };
 
 /**
+ * How a surface's writes to the scratch went: every one done (`all`), one
+ * the scratch refused (no room, or the disk said no), or a picture that
+ * could not be read off its device to write (`unread`: a lost device).
+ */
+export type Written = 'all' | 'refused' | 'unread';
+
+/**
  * A surface written to `scratch`: the same surface with each picture a
  * spill (its file's name once written, null when it could not be), and
- * when every write is done: whether each was. The pictures must stay
- * open until then.
+ * when every write is done: how they went. The pictures must stay open
+ * until then.
  */
 export function spillSurface(
   surface: Surface,
   scratch: Scratch,
   codec: TileCodec,
-): { spilled: Surface; written: Promise<boolean> } {
+): { spilled: Surface; written: Promise<Written> } {
   const { device } = surface;
   const names: Promise<string | null>[] = [];
+  let refused = false;
   const tiles = surface.tiles.map((tile): Tile => {
     if (!('picture' in tile) || !device) return tile;
     const { picture } = tile;
-    const name = codec
-      .bytes(device, picture)
-      .then((data) => scratch.write(data))
-      .catch(() => null);
+    const name = codec.bytes(device, picture).then(
+      async (data) => {
+        const written = await scratch.write(data).catch(() => null);
+        if (!written) refused = true;
+        return written;
+      },
+      () => null,
+    );
     names.push(name);
     return {
       spill: { scratch, width: picture.width, height: picture.height, name },
@@ -214,7 +226,10 @@ export function spillSurface(
   });
   return {
     spilled: { ...surface, tiles, device: null },
-    written: Promise.all(names).then((all) => all.every((name) => !!name)),
+    written: Promise.all(names).then((all) => {
+      if (all.every((name) => !!name)) return 'all';
+      return refused ? 'refused' : 'unread';
+    }),
   };
 }
 
