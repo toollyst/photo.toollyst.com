@@ -7,6 +7,7 @@ import {
   isSceneProblem,
   type Known,
   type PhotoDocument,
+  pixelsToScene,
   readDocument,
   readScene,
   rebaseDraft,
@@ -16,6 +17,8 @@ import {
   type SceneProblem,
   saveComp,
   savedDocument,
+  sceneOf,
+  sceneToPixels,
 } from '../src';
 import { after, EMPTY } from './fixtures';
 
@@ -288,18 +291,63 @@ describe('the scene', () => {
     );
     const gone = done(withEcho, removeFromScene(withEcho, ['walker']));
     expect(gone.scene?.layers?.map((each) => each.id)).toEqual(['ground']);
-    // A reading without the walker takes its shadow, even one a person named.
+    // Only what the person named is marked as taken out by them.
+    expect(gone.scene?.removed).toEqual([{ id: 'walker', what: 'layer' }]);
+  });
+
+  test('a reading without the layer an effect a person corrected comes from keeps both, and marks nothing', () => {
     const named = done(
       read(),
       fixScene(read(), {
         layers: [{ id: 'walker-shadow', name: 'her shadow' }],
       }),
     );
-    const without = done(
-      named,
-      readScene(named, { layers: [layer('ground')] }),
+    const without = readAgain(named, { layers: [layer('ground')] });
+    expect(without.scene?.layers?.map((each) => each.id)).toEqual([
+      'ground',
+      'walker',
+      'walker-shadow',
+    ]);
+    expect(without.scene?.removed).toBeUndefined();
+    // A kept file whose corrected effect lost its layer drops it, unmarked.
+    const kept = JSON.parse(JSON.stringify(savedDocument(named)));
+    kept.scene.layers.splice(1, 1);
+    expect(readDocument(kept).scene?.layers?.map((each) => each.id)).toEqual([
+      'ground',
+    ]);
+    expect(readDocument(kept).scene?.removed).toBeUndefined();
+  });
+
+  test('a reading of a part keeps the rest: an effect whose layer the document still has stays', () => {
+    const named = done(
+      read(),
+      fixScene(read(), { layers: [{ id: 'walker', name: 'Ana' }] }),
     );
-    expect(without.scene?.layers?.map((each) => each.id)).toEqual(['ground']);
+    const shadowOnly = done(
+      named,
+      readScene(named, {
+        layers: [
+          layer('ground'),
+          layer('walker-shadow', {
+            kind: model('effect' as const),
+            effect: model('shadow' as const),
+            of: model('walker'),
+          }),
+        ],
+      }),
+    );
+    expect(shadowOnly.scene?.layers?.map((each) => each.id)).toEqual([
+      'ground',
+      'walker-shadow',
+      'walker',
+    ]);
+    // A reading of the camera alone leaves the layers and lights.
+    const cameraOnly = done(
+      read(),
+      readScene(read(), { camera: { fov: model(70) } }),
+    );
+    expect(cameraOnly.scene?.layers).toEqual(read().scene?.layers);
+    expect(cameraOnly.scene?.lights).toEqual(read().scene?.lights);
   });
 
   test('an effect it does not know is not taken as one', () => {
@@ -354,5 +402,203 @@ describe('the scene', () => {
     expect(fixScene(read(), {})).toBeNull();
     // The same value said by a person is a change: it is theirs now.
     expect(fixScene(read(), { camera: { fov: 63 } })).not.toBeNull();
+  });
+
+  test('a kept scene of the wrong shape loses only the bad piece, never throws', () => {
+    const light = READING.lights?.[0];
+    const fov = READING.camera?.fov;
+    const good = layer('ground');
+    expect(sceneOf({ layers: 'x', lights: [light] }).lights).toEqual([light]);
+    expect(sceneOf({ camera: 5, layers: [good] }).layers).toEqual([good]);
+    expect(sceneOf({ camera: { vanishing: {}, fov } }).camera).toEqual({ fov });
+    expect(sceneOf({ removed: 1, layers: [good] }).layers).toEqual([good]);
+    expect(sceneOf({ lights: { id: 'a' }, camera: { traces: 3 } })).toEqual({});
+  });
+
+  test('what a model says the usual way goes in: angles turned round, infinity, many points, a fisheye', () => {
+    const points = Array.from({ length: 1500 }, (_, i) => ({
+      x: i / 1499,
+      y: 0.9,
+    }));
+    const now = done(
+      EMPTY,
+      readScene(EMPTY, {
+        camera: {
+          horizon: model({ x: 0.5, y: 0.4, angle: 120 }),
+          fov: model(200),
+          focus: model({
+            distance: null,
+            near: 8,
+            far: null,
+            in: 'm' as const,
+          }),
+        },
+        lights: [
+          {
+            ...model({
+              azimuth: -90,
+              altitude: 30,
+              softness: 0.2,
+              basis: 'sun' as const,
+            }),
+            id: 'sun',
+          },
+        ],
+        layers: [
+          layer('sky', {
+            depth: model({ near: 500, far: Infinity, in: 'm' as const }),
+            material: model({ name: 'cloud', direction: 200 }),
+            ground: model(points),
+            plane: model([1, 0, 0, 0, 0, 1, 0, 1, 0]),
+          }),
+        ],
+      }),
+    );
+    const camera = now.scene?.camera;
+    expect(camera?.horizon?.value?.angle).toBe(-60);
+    expect(camera?.fov?.value).toBe(200);
+    expect(camera?.focus?.value).toEqual({
+      distance: null,
+      near: 8,
+      far: null,
+      in: 'm',
+    });
+    expect(now.scene?.lights?.[0].value.azimuth).toBe(270);
+    const sky = now.scene?.layers?.[0];
+    expect(sky?.depth?.value.far).toBeNull();
+    expect(sky?.material?.value.direction).toBe(20);
+    expect(sky?.ground?.value).toHaveLength(1000);
+    expect(sky?.ground?.value[0]).toEqual(points[0]);
+    expect(sky?.ground?.value[999]).toEqual(points[1499]);
+    // Its last value 0: kept as given, only checked it can be undone.
+    expect(sky?.plane?.value).toEqual([1, 0, 0, 0, 0, 1, 0, 1, 0]);
+    // What is truly broken is still turned away.
+    expect(
+      isSceneProblem(readScene(EMPTY, { camera: { fov: model(Number.NaN) } })),
+    ).toBe(true);
+    expect(
+      isSceneProblem(readScene(EMPTY, { camera: { fov: model(360) } })),
+    ).toBe(true);
+  });
+
+  test('angles and directions are in the picture’s pixels, so a wide picture keeps them as they look', () => {
+    const size = { width: 3000, height: 2000 };
+    // The diagonal of a 3:2 picture is 33.7° in pixels, not 45°.
+    const corner = sceneToPixels({ x: 1, y: 1 }, size);
+    expect(corner).toEqual({ x: 3000, y: 2000 });
+    expect((Math.atan2(corner.y, corner.x) * 180) / Math.PI).toBeCloseTo(
+      33.69,
+      2,
+    );
+    expect(pixelsToScene(corner, size)).toEqual({ x: 1, y: 1 });
+    // A far vanishing point along it is kept as that pixel direction.
+    const now = done(
+      EMPTY,
+      readScene(EMPTY, {
+        camera: {
+          vanishing: [
+            { ...model({ ...corner, far: true as const }), id: 'diagonal' },
+          ],
+        },
+      }),
+    );
+    const far = now.scene?.camera?.vanishing?.[0].value;
+    expect(far?.x).toBeCloseTo(3 / Math.hypot(3, 2), 6);
+    expect(far?.y).toBeCloseTo(2 / Math.hypot(3, 2), 6);
+  });
+
+  test('how much a scene holds has one limit, and taking out a long chain of effects is quick', () => {
+    const chain = (n: number, root = true) =>
+      Array.from({ length: n }, (_, i) =>
+        i === 0 && root
+          ? layer('l0')
+          : layer(`l${i}`, {
+              kind: model('effect' as const),
+              of: model(`l${i - 1}`),
+            }),
+      );
+    expect(sceneOf({ layers: chain(100_000) }).layers).toHaveLength(4096);
+    expect(sceneOf({ layers: chain(100_000, false) }).layers).toBeUndefined();
+    expect(isSceneProblem(readScene(EMPTY, { layers: chain(4097) }))).toBe(
+      true,
+    );
+    const long = done(EMPTY, readScene(EMPTY, { layers: chain(4096) }));
+    const gone = done(long, removeFromScene(long, ['l0']));
+    expect(gone.scene?.layers).toBeUndefined();
+    expect(gone.scene?.removed).toEqual([{ id: 'l0', what: 'layer' }]);
+    const lights = Array.from({ length: 64 }, (_, i) => ({
+      ...model({
+        azimuth: i,
+        altitude: 10,
+        softness: 0.5,
+        basis: 'sky' as const,
+      }),
+      id: `light-${i}`,
+    }));
+    const full = done(EMPTY, readScene(EMPTY, { lights }));
+    expect(
+      isSceneProblem(
+        fixScene(full, {
+          lights: [{ azimuth: 1, altitude: 1, softness: 0, basis: 'sun' }],
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  test('a person may give back what they took out; the agent’s taking out leaves no mark; marks know what they were', () => {
+    const removed = done(read(), removeFromScene(read(), ['walker', 'sun']));
+    expect(removed.scene?.removed).toEqual([
+      { id: 'walker', what: 'layer' },
+      { id: 'sun', what: 'light' },
+    ]);
+    const back = done(removed, fixScene(removed, { restore: ['walker'] }));
+    expect(back.scene?.removed).toEqual([{ id: 'sun', what: 'light' }]);
+    expect(
+      readAgain(back, READING).scene?.layers?.map((each) => each.id),
+    ).toContain('walker');
+    expect(fixScene(back, { restore: ['walker'] })).toBeNull();
+    expect(
+      isSceneProblem(fixScene(removed, { by: 'agent', restore: ['walker'] })),
+    ).toBe(true);
+    // A light taken out does not keep out a layer of the same id.
+    const sameId = done(
+      removed,
+      readScene(removed, { layers: [layer('sun')] }),
+    );
+    expect(sameId.scene?.layers?.map((each) => each.id)).toContain('sun');
+    const byAgent = done(read(), removeFromScene(read(), ['walker'], 'agent'));
+    expect(byAgent.scene?.removed).toBeUndefined();
+  });
+
+  test('dragging a vanishing point or a light keeps what was not dragged', () => {
+    const dragged = done(
+      read(),
+      fixScene(read(), {
+        camera: { vanishing: [{ id: 'v-up', x: 0.1, y: 1 }] },
+        lights: [{ id: 'sun', azimuth: 200 }],
+      }),
+    );
+    const up = dragged.scene?.camera?.vanishing?.find(
+      (point) => point.id === 'v-up',
+    );
+    expect(up?.value.far).toBe(true);
+    expect(up?.value.axis).toBe('up');
+    expect(Math.hypot(up?.value.x ?? 0, up?.value.y ?? 0)).toBeCloseTo(1, 9);
+    expect(dragged.scene?.lights?.[0]).toMatchObject({
+      value: { azimuth: 200, altitude: 18, softness: 0.3, basis: 'shadows' },
+      from: 'person',
+    });
+    const plain = done(
+      dragged,
+      fixScene(dragged, {
+        camera: {
+          vanishing: [{ id: 'v-up', x: 0.2, y: 0.3, far: false, axis: null }],
+        },
+      }),
+    );
+    expect(
+      plain.scene?.camera?.vanishing?.find((point) => point.id === 'v-up')
+        ?.value,
+    ).toEqual({ x: 0.2, y: 0.3 });
   });
 });

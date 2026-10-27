@@ -901,6 +901,8 @@ export {
   fixScene,
   isSceneProblem,
   type Known,
+  type PictureSize,
+  pixelsToScene,
   readScene,
   removeFromScene,
   type Scene,
@@ -915,8 +917,11 @@ export {
   type SceneProblem,
   type SceneRemoved,
   type SceneSource,
+  type SceneThing,
   sceneAssets,
   sceneOf,
+  sceneToPixels,
+  type VanishingFix,
   type VanishingPoint,
 } from './scene';
 export {
