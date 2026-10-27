@@ -337,13 +337,14 @@ export function linesOfPart({
         ? edges.strength[p]
         : 0;
     };
-    /** This line's edge's strength at t, `offset` across, between the four nearest pixels (bilinear); 0 where none faces its way. */
+    /** This line's edge's strength at t, `offset` across, between the four nearest pixels (bilinear); 0 where none faces its way, NaN where they reach the picture's border pixels (whose strength is read from the border repeated). */
     const strengthAt = (t: number, offset: number) => {
       const fx = rho * nx + t * dx + offset * nx;
       const fy = rho * ny + t * dy + offset * ny;
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
-      if (x0 < 1 || y0 < 1 || x0 >= width - 2 || y0 >= height - 2) return 0;
+      if (x0 < 1 || y0 < 1 || x0 >= width - 2 || y0 >= height - 2)
+        return Number.NaN;
       const ax = fx - x0;
       const ay = fy - y0;
       const s = (x: number, y: number) => {
@@ -367,7 +368,8 @@ export function linesOfPart({
      * middle of three pixels did, by up to a quarter of a pixel, which a
      * side's slope carried to the part's middle as over a pixel). Their
      * weighted middle when one either side has none; the place when the
-     * three make no top.
+     * three make no top; none when one of them reaches the picture's
+     * border (the strength there leans, and would pull the fit).
      */
     const placeAcross = (t: number, from: number) => {
       // The pixel nearest is rounded to: the top between them may be a
@@ -384,6 +386,7 @@ export function linesOfPart({
             ? [strengthAt(t, where - 1), a, b]
             : [b, c, strengthAt(t, where + 1)];
       }
+      if (Number.isNaN(a + b + c)) return null;
       if (b < a || b < c) return where;
       if (!(a > 0 && c > 0)) return where + (c - a) / (a + b + c);
       const [la, lb, lc] = [Math.log(a), Math.log(b), Math.log(c)];
@@ -458,10 +461,18 @@ export function linesOfPart({
         for (let i = BLEND; i <= reach; i++) {
           const t = from + step * i;
           if (at(t) < 0) continue;
-          shown++;
+          const middle = Math.round(around(t));
+          // Shown when all the band is read: an edge past the picture's
+          // border pixels may have gone on there.
+          if (
+            !Number.isNaN(
+              strengthAt(t, middle - band - 1) +
+                strengthAt(t, middle + band + 1),
+            )
+          )
+            shown++;
           let best = 0;
           let where = 0;
-          const middle = Math.round(around(t));
           for (let o = middle - band; o <= middle + band; o++) {
             const s = facing(t, o);
             if (s > best) {
@@ -469,8 +480,9 @@ export function linesOfPart({
               where = o;
             }
           }
-          if (!best) continue;
-          points.push([t, placeAcross(t, where)]);
+          const place = best ? placeAcross(t, where) : null;
+          if (place === null) continue;
+          points.push([t, place]);
           strengths.push(best);
         }
         const held = consensus(points);

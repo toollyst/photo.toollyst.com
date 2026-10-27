@@ -297,6 +297,44 @@ describe('lines through a part', () => {
     expect(breaks.map((each) => each.kind)).toEqual(['ends']);
   });
 
+  test('through a part at the picture’s edge, what runs out of the picture is not said', () => {
+    // A part the bottom edge cuts (centre 6 px above it, radius 22) and
+    // a dark line 3 px wide, its sides soft, through the centre at
+    // `angle`°, `shift` px across past 4 px beyond it. The pixels at the
+    // border are read from the border repeated: an edge read from them
+    // leans, and where it may have gone past them it is not seen.
+    const atEdge = Uint8Array.from({ length: W * H }, (_, p) =>
+      ((p % W) - 96) ** 2 + (Math.floor(p / W) - (H - 6)) ** 2 < 22 ** 2
+        ? 255
+        : 0,
+    );
+    const crossing = (angle: number, shift: number) =>
+      picture((x, y) => {
+        const r = (angle * Math.PI) / 180;
+        const [dx, dy] = [x - 96, y - (H - 6)];
+        const t = dx * Math.cos(r) + dy * Math.sin(r);
+        const across =
+          dy * Math.cos(r) - dx * Math.sin(r) - (t > 4 ? shift : 0);
+        const c = Math.min(1, Math.max(0, 2 - Math.abs(across)));
+        const v = (150 + fine(x, y, 0)) * (1 - c) + 40 * c;
+        return [v, v, v];
+      });
+    expect(lineBreaks(crossing(0, 0), atEdge)).toEqual([]);
+    const shifted = lineBreaks(crossing(0, 3), atEdge);
+    expect(shifted.map((each) => each.kind)).toEqual(['shifted']);
+    expect(shifted[0].offset).toBeGreaterThanOrEqual(2.5);
+    expect(shifted[0].offset).toBeLessThanOrEqual(3.5);
+    // Out of the picture 30 px past the centre: not an end.
+    expect(lineBreaks(crossing(12, 3), atEdge)).toEqual([]);
+    // The edge of something dark below, running out of the picture just
+    // past the part: not shifted.
+    const below = picture((x, y) => {
+      const v = 150 + fine(x, y, 0);
+      return y > H - 2 + (x - 96) * 0.05 ? [40, 40, 40] : [v, v, v];
+    });
+    expect(lineBreaks(below, atEdge)).toEqual([]);
+  });
+
   /**
    * Rows of dark lines 12 px apart, rising 0.25 a pixel (14°), like
    * bricks or stairs; past x 96 the row through the part's middle is
