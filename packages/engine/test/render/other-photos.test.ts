@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   forgetSpill,
+  forgetStepSpill,
   isClosed,
   retire,
   setMemoryBudget,
@@ -649,6 +650,47 @@ describe('where another photo is kept', () => {
     const back = await shownPixels('c');
     expect(back?.device).toBeTruthy();
     expect(c.steps.get('edit')?.surface).toBe(back);
+  });
+});
+
+describe('a result kept only where its step went on the scratch', () => {
+  it('stays for other photos as its step goes', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    const removed: string[] = [];
+    const remove = scratch.remove.bind(scratch);
+    scratch.remove = (name) => {
+      removed.push(name);
+      remove(name);
+    };
+    const { codec } = standCodec(device);
+    useScratch(scratch, codec);
+    const c = openStand(
+      photos,
+      'c',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    const made = spillSurface(
+      standSurface(device, new Float32Array(48).fill(0.5), 4, 3),
+      scratch,
+      codec,
+    );
+    await made.written;
+    const step = { chain: EDITED, surface: null, spill: made.spilled };
+    c.steps.set('edit', step as never);
+    c.final = { chain: EDITED, surface: null };
+    // A run of new steps removes it: its pixels are the result's now.
+    c.jobs = [];
+    c.chains = [];
+    c.steps.delete('edit');
+    forgetStepSpill(c, step);
+    expect(removed).toEqual([]);
+    expect(c.final.spill).toBe(made.spilled);
+    // Read back for other photos, never a wait for the run.
+    const back = await shownPixels('c');
+    expect(bitsOf(floatsOfStand(back))).toEqual(
+      bitsOf(new Float32Array(48).fill(0.5)),
+    );
   });
 });
 

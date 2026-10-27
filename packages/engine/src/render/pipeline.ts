@@ -13,6 +13,7 @@ import { vectorArt } from '../vector/drawing';
 import {
   canSpill,
   forgetSpill,
+  forgetStepSpill,
   forgetUnreadable,
   isClosed,
   movedTo,
@@ -1525,7 +1526,7 @@ async function computeAlone(
     };
     if (previous?.surface) retire([previous.surface]);
     retire([previous?.board?.surface]);
-    forgetSpill(previous?.spill);
+    forgetStepSpill(photo, previous);
     photo.steps.set(step.id, next);
     // Keep memory in check between the steps of a long run.
     scheduleSweep();
@@ -1671,7 +1672,7 @@ async function fusedAt(
       retire([previous?.board?.surface]);
       // Pixels on the scratch still of this chain stay for reading back.
       const spill = same?.spill;
-      if (!spill) forgetSpill(previous?.spill);
+      if (!spill) forgetStepSpill(photo, previous);
       photo.steps.set(job.id, {
         chain,
         surface: last ? surface : null,

@@ -1,4 +1,4 @@
-import { forgetSpill, reading, retire } from './cache';
+import { forgetSpill, forgetStepSpill, reading, retire } from './cache';
 import { encodeOutput } from './export/output';
 import { chainsOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
@@ -81,7 +81,7 @@ export async function run(
     if (ids.has(id)) continue;
     photo.steps.delete(id);
     retire([entry.surface, entry.board?.surface]);
-    forgetSpill(entry.spill);
+    forgetStepSpill(photo, entry);
   }
   // Steps that didn't change report right away; the rest as they finish.
   // Ones computed before (an undo) report as they were.

@@ -185,6 +185,30 @@ export function forgetSpill(spilled: Surface | null | undefined) {
   else forget(spilled);
 }
 
+/**
+ * Forgets where a step's pixels went on the scratch as the step changes
+ * or goes, unless they are the photo's result kept nowhere else: other
+ * photos read it till the photo's run ends (`lastResult`), so the result
+ * keeps them (forgotten when it is replaced).
+ */
+export function forgetStepSpill(
+  photo: PhotoState,
+  entry: { chain: string; spill?: Surface | null } | null | undefined,
+) {
+  const spill = entry?.spill;
+  if (!spill) return;
+  const final = photo.final;
+  if (
+    final?.chain === entry.chain &&
+    !final.spill &&
+    (!final.surface || isGone(final.surface))
+  ) {
+    final.spill = spill;
+    return;
+  }
+  forgetSpill(spill);
+}
+
 /** Removes `spilled`'s files from the scratch: it is closed, and there is room again. */
 function forget(spilled: Surface | null | undefined) {
   if (!spilled) return;
