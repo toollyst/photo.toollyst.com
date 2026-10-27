@@ -24,14 +24,21 @@ export async function startPool(size, { shared = true } = {}) {
     outfile: file,
     logLevel: 'error',
   });
-  const workers = Array.from({ length: size }, () => new Worker(file));
   const waiting = new Map();
   let next = 0;
+  let closing = false;
   const now = () => performance.timeOrigin + performance.now();
-  // A job's two messages: what it made (with when it started and began
-  // handing back), then its thread's time.
-  for (const worker of workers) {
-    worker.on('message', ({ id, done, start, handing, cpu }) => {
+  const workers = [];
+  /**
+   * The worker of `slot`. A job's two messages: what it made (with when
+   * it started and began handing back), then its thread's time; or why
+   * it failed. A worker that stops fails the jobs it had, and another
+   * takes its place.
+   */
+  const startWorker = (slot) => {
+    const worker = new Worker(file);
+    workers[slot] = worker;
+    worker.on('message', ({ id, done, start, handing, cpu, error }) => {
       const job = waiting.get(id);
       if (done) {
         job.done = done;
@@ -39,9 +46,21 @@ export async function startPool(size, { shared = true } = {}) {
         return;
       }
       waiting.delete(id);
-      job.finish(job.done, cpu, job.hop);
+      if (error) job.fail(new Error(error));
+      else job.finish(job.done, cpu, job.hop);
     });
-  }
+    worker.on('error', () => {});
+    worker.on('exit', (code) => {
+      if (closing) return;
+      for (const [id, job] of waiting) {
+        if (job.slot !== slot) continue;
+        waiting.delete(id);
+        job.fail(new Error(`a measure's worker stopped (${code})`));
+      }
+      startWorker(slot);
+    });
+  };
+  for (let slot = 0; slot < size; slot++) startWorker(slot);
   // Each batch's busiest worker (the sum of its jobs' thread time, the
   // handing back in it) and the least hand-over of its jobs (there and
   // back, the time no thread works on it): the run's longest path.
@@ -55,14 +74,16 @@ export async function startPool(size, { shared = true } = {}) {
       return Promise.all(
         jobs.map(
           (job, i) =>
-            new Promise((resolve) => {
+            new Promise((resolve, reject) => {
               const id = next++;
               const entry = {
+                slot: i % size,
                 finish: (done, cpu, took) => {
                   busy[i % size] += cpu;
                   hop = Math.min(hop, took);
                   resolve(done);
                 },
+                fail: reject,
               };
               waiting.set(id, entry);
               workers[i % size].postMessage({ id, task, job });
@@ -96,7 +117,12 @@ export async function startPool(size, { shared = true } = {}) {
       const path = (user + system) / 1000 + longest.reduce((a, b) => a + b, 0);
       return { result, wall, path, load, spare };
     },
+    /** Stops the worker of `slot`, as a crash would. */
+    async stopWorker(slot) {
+      await workers[slot].terminate();
+    },
     async close() {
+      closing = true;
       await Promise.all(workers.map((worker) => worker.terminate()));
       rmSync(dir, { recursive: true, force: true });
     },

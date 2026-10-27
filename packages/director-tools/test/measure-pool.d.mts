@@ -15,5 +15,6 @@ export function startPool(
 ): Promise<{
   runner: Runner;
   time<T>(run: () => Promise<T> | T): Promise<Timed<T>>;
+  stopWorker(slot: number): Promise<void>;
   close(): Promise<void>;
 }>;

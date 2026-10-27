@@ -1408,6 +1408,28 @@ describe('a picture of 24 MP, on a pool of workers', () => {
     }
   }, 120_000);
 
+  test('a job that fails, or a worker that stops, fails its batch, and the pool goes on', async () => {
+    const pool = await startPool(2, { shared: false });
+    try {
+      const { runner } = pool;
+      await expect(runner.map('nothing', [{}])).rejects.toThrow('no task');
+      // Peaks of no votes: reading them throws.
+      const job = { near: null, diagonal: 1, least: 0, from: 0, to: 1 };
+      await expect(runner.map('peaks', [job])).rejects.toThrow();
+      // A long sort (a few tenths of a second), so the worker is still at
+      // it when it stops.
+      const list = Float32Array.from({ length: 5_000_000 }, random(5));
+      const stopped = runner.map('sort', [list, list]);
+      await pool.stopWorker(1);
+      await expect(stopped).rejects.toThrow('stopped');
+      expect(await noiseMatchOn(filled(flatFill), part, runner)).toEqual(
+        noiseMatch(filled(flatFill), part),
+      );
+    } finally {
+      await pool.close();
+    }
+  }, 60_000);
+
   test('the pool is the cores less one and half the load, 2 to 6', () => {
     expect(poolSize(10)).toBe(6);
     expect(poolSize(10, 7)).toBe(6);

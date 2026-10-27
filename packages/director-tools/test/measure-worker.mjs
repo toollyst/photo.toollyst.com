@@ -2,7 +2,8 @@
 // batch's job by its task's name (`runJob`: the parts it wrote handed
 // back when not on shared memory), and says when it started and began
 // handing back, then how much of its thread's time the job and its
-// handing back took (serializing what it made is part of it).
+// handing back took (serializing what it made is part of it); or why the
+// job failed.
 
 import { parentPort } from 'node:worker_threads';
 
@@ -14,7 +15,14 @@ const now = () => performance.timeOrigin + performance.now();
 parentPort.on('message', ({ id, task, job }) => {
   const start = now();
   const before = process.threadCpuUsage();
-  const done = runJob(TASKS[task], job);
+  let done;
+  try {
+    if (!TASKS[task]) throw new Error(`no task ${task}`);
+    done = runJob(TASKS[task], job);
+  } catch (error) {
+    parentPort.postMessage({ id, error: String(error?.stack ?? error) });
+    return;
+  }
   parentPort.postMessage(
     { id, done, start, handing: now() },
     done.parts.filter(Boolean).map((part) => part.buffer),
