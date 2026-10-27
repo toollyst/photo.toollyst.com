@@ -208,6 +208,7 @@ export {
   isBlendMode,
   isCanvasBlend,
 } from './core/blend-modes';
+export { boxBlur } from './core/box-blur';
 export {
   BRISTLE_SHAPES,
   type BristleShape,
