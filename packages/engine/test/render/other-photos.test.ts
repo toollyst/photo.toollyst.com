@@ -741,17 +741,73 @@ describe('another photo a long step reads', () => {
       trim();
       await swept();
       expect(c.source).toBeNull();
-      expect(c.sourceSpill).not.toBeNull();
+      // Its write failed: that copy is forgotten at once, never read.
+      expect(c.sourceSpill).toBeNull();
       const floats =
         read === 'rows'
           ? await other.rows(0, 3)
           : ((await other.picture()) as Stand).floats;
       expect(bitsOf(floats)).toEqual(bitsOf(pixels(1)));
-      // Forgotten there: nothing reads that copy again.
-      expect(c.sourceSpill).toBeNull();
       other.done();
     });
   }
+
+  it('writes no more to a full disk once a write failed, till files leave it', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    let writes = 0;
+    scratch.write = async () => {
+      writes++;
+      return null;
+    };
+    useScratch(scratch, standCodec(device).codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 9, standSurface(device, pixels(9), 4, 3));
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(writes).toBe(1);
+    // Its file decoded again, and let go again: not written again.
+    c.source = standSurface(device, pixels(1), 4, 3);
+    trim();
+    await swept();
+    expect(c.source).toBeNull();
+    expect(c.sourceSpill).toBeNull();
+    expect(writes).toBe(1);
+  });
+
+  it('keeps the copy the engine wrote when putting it back up fails, the step showing why', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    const { codec } = standCodec(device);
+    // The device is lost once, as the copy is put back up.
+    let lost = true;
+    useScratch(scratch, {
+      ...codec,
+      device: async () => {
+        if (!lost) return codec.device();
+        lost = false;
+        throw new Error('The device was lost.');
+      },
+    });
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    const spilled = c.sourceSpill;
+    expect(spilled).not.toBeNull();
+    await expect(other.picture()).rejects.toThrow(/device was lost/);
+    // Its files kept: read again, the same pixels.
+    expect(c.sourceSpill).toBe(spilled);
+    const picture = (await other.picture()) as Stand;
+    expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(1)));
+    other.done();
+  });
 
   it('is an error the step shows, not STALE, when that copy can’t be had again either', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);

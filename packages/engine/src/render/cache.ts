@@ -84,6 +84,7 @@ let codec: TileCodec = FLOAT_TILES;
 export function useScratch(next: Scratch | null, tiles = FLOAT_TILES) {
   scratch = next;
   codec = tiles;
+  full = false;
   keepScratch(next);
 }
 
@@ -92,13 +93,30 @@ const spilledAs = new WeakMap<Surface, Surface>();
 /** Surfaces closed: their pictures are gone, or their files on the scratch. */
 const closed = new WeakSet<Surface>();
 
-/** Writes `surface` to the scratch, keeping it open until it is written; null without one. */
+/**
+ * Whether a write to the scratch failed (a full disk) since files last
+ * left it: nothing more is written until some do, else every band of a
+ * long merge would write to the full disk again.
+ */
+let full = false;
+
+/**
+ * Writes `surface` to the scratch, keeping it open until it is written;
+ * null without one, or while it is full. A write that fails leaves the
+ * copy unreadable (`forgetUnreadable`) at once, not when it is read.
+ */
 function spill(surface: Surface): Surface | null {
   const to = scratch;
-  if (!to || isGone(surface)) return null;
+  if (!to || full || isGone(surface)) return null;
   pin([surface]);
   const { spilled, written } = spillSurface(surface, to, codec);
-  void written.finally(() => unpin([surface]));
+  void written.then((all) => {
+    unpin([surface]);
+    if (all) return;
+    forgetUnreadable(spilled);
+    // Its files that did get there went with it: still full.
+    full = true;
+  });
   spilledAs.set(surface, spilled);
   return spilled;
 }
@@ -158,10 +176,12 @@ export function forgetSpill(spilled: Surface | null | undefined) {
   else forget(spilled);
 }
 
-/** Removes `spilled`'s files from the scratch: it is closed. */
+/** Removes `spilled`'s files from the scratch: it is closed, and there is room again. */
 function forget(spilled: Surface | null | undefined) {
-  if (spilled) closed.add(spilled);
+  if (!spilled) return;
+  closed.add(spilled);
   forgetSurfaceSpill(spilled);
+  full = false;
 }
 
 /** Removes every file a photo has on the scratch (it closes). */

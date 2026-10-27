@@ -246,9 +246,13 @@ function otherPhoto(
           onDevice(where, await gpuDevice());
           return pictureOf(where);
         }
-        // Read back onto the device work goes on, once.
+        // Read back onto the device work goes on, once; a failure putting
+        // it up (a lost device) is the step's, its files kept.
         back ??= unspill(where);
-        const surface = await back;
+        const surface = await back.catch((error) => {
+          back = null;
+          throw error;
+        });
         if (surface) return pictureOf(surface);
         back = null;
         await unreadable(tried);

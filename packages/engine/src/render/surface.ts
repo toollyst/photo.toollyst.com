@@ -189,13 +189,14 @@ export const FLOAT_TILES: TileCodec = {
 /**
  * A surface written to `scratch`: the same surface with each picture a
  * spill (its file's name once written, null when it could not be), and
- * when every write is done. The pictures must stay open until then.
+ * when every write is done: whether each was. The pictures must stay
+ * open until then.
  */
 export function spillSurface(
   surface: Surface,
   scratch: Scratch,
   codec: TileCodec,
-): { spilled: Surface; written: Promise<void> } {
+): { spilled: Surface; written: Promise<boolean> } {
   const { device } = surface;
   const names: Promise<string | null>[] = [];
   const tiles = surface.tiles.map((tile): Tile => {
@@ -213,26 +214,25 @@ export function spillSurface(
   });
   return {
     spilled: { ...surface, tiles, device: null },
-    written: Promise.all(names).then(() => undefined),
+    written: Promise.all(names).then((all) => all.every((name) => !!name)),
   };
 }
+
+/** A tile of a spill that never got to the disk, or can't be read there. */
+const NOT_ON_DISK = new Error('This picture is not on the scratch.');
 
 /**
  * A spilled surface read back onto the codec's device: a new surface
  * whose tiles are all pictures, every value as it was written. Null when
- * any tile never got to the disk or can't be read (what was read is let
- * go).
+ * any tile never got to the disk or can't be read there (what was read
+ * is let go); a failure putting it up (a lost device, no memory left on
+ * it) is thrown, its files kept.
  */
 export async function unspillSurface(
   spilled: Surface,
   codec: TileCodec,
 ): Promise<Surface | null> {
-  let device: GPUDevice;
-  try {
-    device = await codec.device();
-  } catch {
-    return null;
-  }
+  const device = await codec.device();
   const made: Picture[] = [];
   const boxes = tileBoxes(spilled.width, spilled.height, spilled.side);
   try {
@@ -245,8 +245,10 @@ export async function unspillSurface(
         picture = codec.filled(device, width, height, tile.color);
       } else {
         const name = await tile.spill.name;
-        if (!name) throw new Error('Never written.');
-        const data = await tile.spill.scratch.read(name);
+        if (!name) throw NOT_ON_DISK;
+        const data = await tile.spill.scratch.read(name).catch(() => {
+          throw NOT_ON_DISK;
+        });
         picture = await codec.picture(device, width, height, data);
       }
       made.push(picture);
@@ -259,9 +261,10 @@ export async function unspillSurface(
       tiles,
       device,
     );
-  } catch {
+  } catch (error) {
     for (const picture of made) closePicture(device, picture);
-    return null;
+    if (error === NOT_ON_DISK) return null;
+    throw error;
   }
 }
 
