@@ -322,69 +322,6 @@ export const site: Messages = {
     '광고를 숫자로 확인했습니다. 창살 그림자가 글 위를 지나가서 헤드라인의 대비가 2.1:1, 제품 줄은 2.4:1밖에 되지 않습니다. 글 뒤에 빛을 칠하지 않고 빛 레이어 전체를 오른쪽 위로 옮겨, 글이 맑은 유리창 하나 안에 놓이고 창살 그림자는 글과 병 사이로 지나가게 합니다.',
   "Checked it again: no text past its box or low on contrast, no rim round the bottle, and the label's ink reads crisp on the paper. The wall and stone glow warm in the window's light, the bottle keeps its own clean light, and the ad is ready for the site.":
     '다시 확인했습니다. 상자를 넘치거나 대비가 낮은 글자도, 병 둘레의 테두리도 없고, 라벨의 잉크는 종이 위에서 선명하게 읽힙니다. 벽과 돌은 창빛에 따뜻하게 빛나고, 병은 자기의 깨끗한 빛을 지키며, 광고는 사이트에 올릴 준비가 되었습니다.',
-  'The Eiffel Tower without the crowd': '사람 없는 에펠탑',
-  'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.':
-    '여행 캠페인에 이 에펠탑 명소 풍경이 필요한데, 공원에 사람들이 계속 지나가요. 길에서 사람들을 지워 조용한 이른 아침처럼 보이게 하고, 탑과 나무, 뒤의 도시는 그대로 남겨 주세요.',
-  'Open the view': '풍경 열기',
-  'Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.':
-    '사진을 엽니다. 겨울 공원 너머의 탑, 잔디를 가로지르는 자갈길, 그 길을 걷는 사람 몇 명이 보입니다.',
-  'Find the walkers on the left': '왼쪽의 사람들 찾기',
-  'The object model finds the two women and the man on the left path from a box round each. I widen the selection a little so their shadows and soft edges go too.':
-    '물체 모델이 왼쪽 길의 두 여자와 남자를 각자 둘레의 상자로 찾습니다. 그림자와 부드러운 가장자리까지 함께 지워지도록 선택을 조금 넓힙니다.',
-  'Take them away': '사람 지우기',
-  'Generative Fill on the selection, asked to remove the three and keep everything else: it draws what was behind them, the hedge, the gravel and the street beyond, in the light around it.':
-    '선택한 곳에 생성형 채우기를 쓰고, 세 사람을 지우되 나머지는 그대로 두라고 합니다. 그들 뒤에 있던 산울타리, 자갈, 그 너머의 길을 둘레와 같은 빛으로 그립니다.',
-  'Find the couple on the right': '오른쪽의 두 사람 찾기',
-  'The same for the two walking on the right: a box round each, the selection widened a little.':
-    '오른쪽을 걷는 두 사람도 같습니다. 사람마다 상자를 그리고 선택을 조금 넓힙니다.',
-  'Take them away too': '이들도 지우기',
-  'Generative Fill again, asked to remove the two: the hedge runs on, the gravel path is clear, and the white car they hid is whole again.':
-    '다시 생성형 채우기로 두 사람을 지우라고 합니다. 산울타리가 이어지고 자갈길이 비었으며, 두 사람에게 가려졌던 흰 차도 온전히 돌아옵니다.',
-  'Pick the cleaner one': '더 깨끗한 쪽 고르기',
-  'Generative Fill made two variations. In the second the gravel meets the hedge more cleanly where the path turns, so I keep that one; the other stays in the layer.':
-    '생성형 채우기가 두 가지를 만들었습니다. 두 번째는 길이 꺾이는 곳에서 자갈과 산울타리가 더 깔끔하게 만나므로 그것을 고릅니다. 다른 하나도 레이어에 남아 있습니다.',
-  'Find the small ones': '작은 것들 찾기',
-  'Two small ones are left: the pigeon on the path at the left and the one standing at the hedge on the right. The object model finds each from a box.':
-    '작은 것이 둘 남았습니다. 왼쪽 길 위의 비둘기와 오른쪽 산울타리 옆에 선 사람입니다. 물체 모델이 각각을 상자로 찾습니다.',
-  'Remove them': '지우기',
-  'Small against plain gravel and hedge, so the remove model fills each from what is right round it.':
-    '작고 둘레가 단순한 자갈과 산울타리라서, 지우기 모델이 각각을 바로 둘레의 것으로 채웁니다.',
-  'Find the two at the edge': '끝의 두 사람 찾기',
-  'Two more walk at the right edge, behind the trees. The object model finds them from a box.':
-    '오른쪽 끝, 나무 뒤로 두 사람이 더 걷습니다. 물체 모델이 상자로 찾습니다.',
-  'Take them away at the edge': '끝의 사람 지우기',
-  'At the edge there is little round them to fill from, so Generative Fill again, asked to remove the two: the pavement and the wall behind the trees come back.':
-    '끝이라 둘레에 채울 거리가 적으므로 다시 생성형 채우기로 두 사람을 지우라고 합니다. 나무 뒤의 보도와 벽이 돌아옵니다.',
-  "Up close on the left: the hedge, the gravel and the street behind are whole again, the lamp post and the bare tree the three hid included. One thing is left: a green sleeve and hand, raised with a phone, floating over the street by the white van; it was someone's arm reaching past them.":
-    '왼쪽을 가까이 봅니다. 세 사람이 가렸던 가로등과 앙상한 나무까지, 산울타리와 자갈, 뒤의 길이 온전합니다. 하나가 남았습니다. 흰 승합차 옆 길 위에 휴대폰을 든 초록 소매와 손이 떠 있습니다. 그들 너머로 뻗은 누군가의 팔이었습니다.',
-  'Box the sleeve': '소매 상자 선택',
-  'A small box round the sleeve and the hand.':
-    '소매와 손 둘레에 작은 상자를 그립니다.',
-  'Take the sleeve away': '소매 지우기',
-  'Generative Fill on the box, asked to remove the sleeve: the white car and the street behind it close up.':
-    '상자에 생성형 채우기를 쓰고 소매를 지우라고 합니다. 흰 차와 그 뒤의 길이 메워집니다.',
-  'Look at the right': '오른쪽 보기',
-  "Close up on the right of the path: the car, the hedge and the gravel run on, but two dark smudges are left low on the path, where the couple's feet cast their shadows.":
-    '길의 오른쪽을 가까이 봅니다. 차, 산울타리, 자갈은 이어지지만, 길 아래쪽 두 사람의 발이 그림자를 드리웠던 곳에 짙은 얼룩 두 개가 남았습니다.',
-  'Stamp the shadows out': '그림자 찍어 지우기',
-  'Clone Stamp, three thin strokes along the smudges, copying the clean gravel a few pixels above them.':
-    '복제 도장으로 얼룩을 따라 가는 획 세 번을 긋고, 몇 픽셀 위의 깨끗한 자갈을 옮겨 찍습니다.',
-  'Stamp the left too': '왼쪽도 찍기',
-  "The same on the left: a straight dark streak where the three walkers' shadows were, stamped over with the gravel just below it, and a dark speck by the tree at the right edge.":
-    '왼쪽도 같습니다. 세 사람의 그림자가 있던 곧고 짙은 줄을 바로 아래의 자갈로 찍어 덮고, 오른쪽 끝 나무 옆의 짙은 점도 덮습니다.',
-  'The whole park once more, with no one left on the path and nothing left where they were.':
-    '공원 전체를 한 번 더 봅니다. 길에는 아무도 없고, 사람이 있던 자리에도 아무것도 남지 않았습니다.',
-  'Clear the haze': '안개 걷기',
-  'The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.':
-    '탑이 회색 겨울 안개에 묻혀 밋밋합니다. 안개 제거로 먼 거리의 뿌연 기운을 걷고, 부분 대비를 조금 올려 철골의 윤곽을 되살립니다. 잔디의 색은 건드리지 않습니다.',
-  'Early morning light': '이른 아침의 빛',
-  'For an early morning, the light gets warmer: gold in the highlights on the tower, the clouds and the lawn, and a cool blue kept in the shadows, as under a low sun.':
-    '이른 아침답게 빛을 따뜻하게 합니다. 탑과 구름, 잔디의 하이라이트에는 금빛을 넣고, 그림자에는 낮은 해 아래처럼 차가운 파랑을 남깁니다.',
-  'Lead the eye': '시선 이끌기',
-  'A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.':
-    '부드러운 비네팅으로 모서리를 조금 어둡게 해, 시선이 빈 길을 따라 탑까지 올라가게 합니다.',
-  'A last look in numbers. It flags a mild halo in three places, twice on the tower and once across the bridge; up close the ironwork has no bright rim against the sky, only the crisper edges the dehaze gave it, and the street where the man stood runs on clean, so I leave them. The tones keep their detail.':
-    '마지막으로 숫자로 확인합니다. 탑에서 두 곳, 다리에서 한 곳, 모두 세 곳에 약한 헤일로를 짚었습니다. 확대해 보니 철골과 하늘 사이에 밝은 테두리는 없고 안개 제거로 가장자리가 또렷해졌을 뿐이며, 남자가 서 있던 길도 깨끗하게 이어지므로 그대로 둡니다. 톤도 세부를 지킵니다.',
   'A night alley, cleaned up': '깨끗해진 밤 골목',
   'This alley at night is our hero image for a travel campaign, but it came out dark and grainy. Rescue it: clean, bright enough to see the street, and the neon glowing like it did that night.':
     '밤의 이 골목은 여행 캠페인의 대표 이미지인데, 어둡고 노이즈가 많게 나왔어요. 살려 주세요. 깨끗하고, 거리가 보일 만큼 밝게, 네온은 그날 밤처럼 빛나게요.',

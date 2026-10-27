@@ -29,8 +29,6 @@ test('the samples page shows every sample, one big to replay', async ({
   await expect(
     page.getByRole('region', { name: '22 samples' }).getByRole('list'),
   ).toHaveCount(1);
-  // One recorded with a feature the app no longer has is not shown.
-  await expect(page.locator('a[href="/samples/eiffel-crowd"]')).toHaveCount(0);
   await expect(cards.filter({ hasText: 'A 3D esports logo' })).toHaveAttribute(
     'href',
     '/samples/volt-3d',
