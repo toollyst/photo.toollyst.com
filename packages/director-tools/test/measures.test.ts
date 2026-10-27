@@ -1254,7 +1254,8 @@ describe('a picture of 2048 × 2048', () => {
 
 describe('a picture of 24 MP, on a pool of workers', () => {
   // The budget: the whole picture's tells (detail by kind with them)
-  // under a second, a part 600 px across under a tenth, each measure.
+  // under a second, a part 600 px across under a tenth, each measure;
+  // the picture all opaque and with some pixels not.
   // Held on each run's longest path (this thread's time, and each
   // batch's busiest worker, its handing back in it, and its least hand-
   // over): the wall time with a free core for every worker, which the
@@ -1285,7 +1286,18 @@ describe('a picture of 24 MP, on a pool of workers', () => {
         data[i + 3] = 255;
       }
     }
-    const big = { width, height, data };
+    // And the same with a pixel in about a hundred under half opaque, all
+    // over: the blurs then weigh by what is seen, twice the passes.
+    const holed = data.slice();
+    for (let p = 0; p < width * height; p++) {
+      if (((p % width) * 7 + Math.floor(p / width) * 13) % 97 === 0) {
+        holed[p * 4 + 3] = 60;
+      }
+    }
+    const pictures = {
+      opaque: { width, height, data },
+      holed: { width, height, data: holed },
+    };
     const kinds = new Uint16Array(width * height).fill(1);
     const round = new Uint8Array(width * height);
     for (let y = 1700; y < 2300; y++) {
@@ -1298,12 +1310,14 @@ describe('a picture of 24 MP, on a pool of workers', () => {
     const pool = await startPool(4);
     try {
       const { runner } = pool;
-      const runs: Record<string, () => Promise<unknown>> = {
-        tells: () => tellsOn(big, { kinds }, runner),
-        lines: () => lineBreaksOn(big, round, runner),
-        noise: () => noiseMatchOn(big, round, runner),
-        detail: () => detailMatchOn(big, { part: round }, runner),
-      };
+      const runs: Record<string, () => Promise<unknown>> = {};
+      for (const [kind, pic] of Object.entries(pictures)) {
+        runs[`tells ${kind}`] = () => tellsOn(pic, { kinds }, runner);
+        runs[`lines ${kind}`] = () => lineBreaksOn(pic, round, runner);
+        runs[`noise ${kind}`] = () => noiseMatchOn(pic, round, runner);
+        runs[`detail ${kind}`] = () =>
+          detailMatchOn(pic, { part: round }, runner);
+      }
       const took: Record<string, string> = {};
       const paths: Record<string, number> = {};
       const walls: Record<string, number> = {};
@@ -1324,7 +1338,7 @@ describe('a picture of 24 MP, on a pool of workers', () => {
       // Each measure's longest path / wall, in the message when it fails.
       const over = Object.entries(paths)
         .filter(([name, path]) => {
-          const budget = name === 'tells' ? BUDGET.whole : BUDGET.part;
+          const budget = name.startsWith('tells') ? BUDGET.whole : BUDGET.part;
           return path >= budget || (walls[name] ?? 0) >= 2 * budget;
         })
         .map(([name]) => `${name}:${took[name]}`);
