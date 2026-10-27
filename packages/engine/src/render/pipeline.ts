@@ -11,6 +11,7 @@ import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import {
+  canSpill,
   forgetSpill,
   forgetUnreadable,
   isClosed,
@@ -151,10 +152,12 @@ export async function keptPixels(
     if (photo.sourceSpill) return photo.sourceSpill;
   } else {
     // Kept by its step, whatever its steps are now (a run of new ones
-    // goes on): written to the scratch when it was let go.
+    // goes on): written to the scratch when it was let go, by its step or,
+    // no step holding it, as the result.
     const [, entry] = keptWith(photo, final.chain);
     if (entry?.surface && !isGone(entry.surface)) return entry.surface;
     if (entry?.spill) return entry.spill;
+    if (final.spill) return final.spill;
   }
   return shownPixels(photoId, through);
 }
@@ -175,30 +178,30 @@ export async function keptPixels(
  * forgotten, and it is found so too. No longer shown (an edit let it go
  * meanwhile): `STALE`, never another result; shown but not to be had
  * again, an error the step shows. A result that can't be worked out again
- * from the first (its photo's steps changed since: `keep`, whether it is
- * still shown) stays where it is, held, to the step's end: let go, the
- * step would only begin again and find it so again. Its picture is read
- * back from the scratch only when a layer asks for it whole.
+ * from the first (its photo's steps changed since: `held`) is let go as
+ * any other, to the scratch, and read there, found again where it went
+ * (`again`: `lastResult`, else `WAITING` for its photo's run); with no
+ * room there, it stays where it is, held, to the step's end (counted in
+ * the budget as pinned): let go, the step would only begin again and find
+ * it so again. Its picture is read back from the scratch only when a
+ * layer asks for it whole.
  */
 function otherPhoto(
   kept: Surface,
   again: () => Promise<Surface | null>,
-  keep: (() => boolean) | null,
+  held: boolean,
 ): OtherPhoto & { done(): void } {
   let at = kept;
-  /** Whether `at` is pinned: on the scratch, held (`keep`), or a picture a layer has. */
-  let pinned = !!keep || !at.device;
+  /** Whether `at` stays where it is till the step is done: held, with no room on the scratch. */
+  const stays = () => held && !canSpill();
+  /** Whether `at` is pinned: on the scratch, staying, or a picture a layer has. */
+  let pinned = !at.device || stays();
   if (pinned) pin([at]);
-  /** Its picture read back from the scratch, the handle's own. */
+  /** Its picture read back from the scratch, the handle's own (pinned, so it counts). */
   let back: Promise<Surface | null> | null = null;
   /** The same result found again (`again`), or `STALE` when it isn't shown any more. */
   const foundAgain = async () => {
     const found = await again();
-    // Held, and still what the photo shows: no newer run will end to
-    // set the step going again.
-    if (!found && keep?.()) {
-      throw new Error('Another photo’s pixels could not be read back.');
-    }
     if (!found) throw STALE;
     const hold = !found.device;
     if (hold) pin([found]);
@@ -236,7 +239,10 @@ function otherPhoto(
     await foundAgain();
   };
   const letBack = () => {
-    void back?.then((surface) => surface && closeSurface(surface));
+    void back?.then((surface) => {
+      unpin([surface]);
+      if (surface) closeSurface(surface);
+    });
     back = null;
   };
   return {
@@ -253,7 +259,10 @@ function otherPhoto(
         }
         // Read back onto the device work goes on, once; a failure putting
         // it up (a lost device) is the step's, its files kept.
-        back ??= unspill(where);
+        back ??= unspill(where).then((surface) => {
+          pin([surface]);
+          return surface;
+        });
         const surface = await back.catch((error) => {
           back = null;
           throw error;
@@ -277,7 +286,7 @@ function otherPhoto(
     },
     letGo() {
       letBack();
-      if (keep || !at.device) return;
+      if (!at.device || stays()) return;
       if (pinned) unpin([at]);
       pinned = false;
     },
@@ -298,14 +307,17 @@ export async function otherPhotoFor(id: string, work: Work) {
   const find = () => (work.shown ?? keptPixels)(id, work.restoring);
   const kept = await find();
   // That result again, or nothing: never another. A result its photo's
-  // steps no longer have can't be worked out again: it is held instead.
+  // steps no longer have can't be worked out again: found where it went.
   const stale = isStale(shown);
   const again = async () => {
-    if (!same() || stale) return null;
+    if (!same()) return null;
+    if (stale && photo && shown) {
+      return lastResult(photo, shown.slice(STALE_RESULT.length));
+    }
     const surface = await find();
     return same() ? surface : null;
   };
-  return kept ? otherPhoto(kept, again, stale ? same : null) : null;
+  return kept ? otherPhoto(kept, again, stale) : null;
 }
 
 /** How `shownResult` names a result its photo's steps no longer have. */
@@ -327,21 +339,28 @@ function keptWith(
 }
 
 /**
- * A photo's last result (`chain`) that can't be worked out again: read
- * back from where its step kept it, else `WAITING` for its run to end
- * (it fails with `OtherFailed` when that run failed).
+ * A photo's last result (`chain`) that can't be worked out again: as it
+ * is kept, or read back from where it went on the scratch (by its step,
+ * or as the result), else `WAITING` for its run to end (it fails with
+ * `OtherFailed` when that run failed).
  */
 async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
+  const final = photo.final?.chain === chain ? photo.final : null;
+  if (final?.surface && !isGone(final.surface)) return final.surface;
   const [id, entry] = keptWith(photo, chain);
   if (entry?.surface && !isGone(entry.surface)) return entry.surface;
-  const back = entry?.spill ? await unspill(entry.spill) : null;
+  const spill = entry?.spill ?? final?.spill;
+  const back = spill ? await unspill(spill) : null;
   if (back) {
-    if (photo.steps.get(id as string) === entry && !photo.dropped) {
+    if (entry && photo.steps.get(id as string) === entry && !photo.dropped) {
       entry.surface = back;
       entry.used = tick();
       scheduleSweep();
+    } else if (!entry && final && photo.final === final && !photo.dropped) {
+      final.surface = back;
+      scheduleSweep();
     } else {
-      // The step changed meanwhile: these pixels are this read's alone.
+      // Its step or result changed meanwhile: this read's pixels alone.
       retire([back]);
     }
     return back;

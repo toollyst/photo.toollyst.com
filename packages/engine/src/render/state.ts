@@ -109,8 +109,15 @@ export type PhotoState = {
   reports: Map<string, StepReport>;
   /** Steps being computed, by chain, so a run and a frame never compute one twice. */
   computing: Map<string, Promise<Node>>;
-  /** The last run's result, for other photos that combine this one. */
-  final: { chain: string; surface: Surface | null } | null;
+  /**
+   * The last run's result, for other photos that combine this one; where
+   * it went on the scratch (`spill`) when no step of its holds it any more.
+   */
+  final: {
+    chain: string;
+    surface: Surface | null;
+    spill?: Surface | null;
+  } | null;
   /** Why the last run failed, until the next one starts (`OtherFailed`). */
   failed?: string | null;
   /** The last encoded output, reused while the result doesn't change. */

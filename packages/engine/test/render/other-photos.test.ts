@@ -730,6 +730,91 @@ describe('another photo a long step reads', () => {
     expect(isClosed(shown)).toBe(true);
   });
 
+  it('holds none of the results that can’t be worked out again on the GPU past the budget, the scratch taking them', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    const { codec, made } = standCodec(device);
+    useScratch(scratch, codec);
+    // Three photos whose runs of new steps go on: each shows a result its
+    // steps no longer have, no step holding it.
+    const shown = [1, 2, 3].map((v) => {
+      const photo = openStand(
+        photos,
+        `stale ${v}`,
+        v,
+        standSurface(device, pixels(v + 10), 4, 3),
+      );
+      const result = standSurface(device, pixels(v), 4, 3);
+      photo.jobs = [EDIT];
+      photo.chains = ['new'];
+      photo.final = { chain: 'old', surface: result };
+      return result;
+    });
+    const merging = standSurface(device, pixels(9), 4, 3);
+    openStand(photos, 'merging', 9, merging);
+    const work = { live: () => true, status: () => {} };
+    const others = await Promise.all(
+      [1, 2, 3].map((v) => otherPhotoFor(`stale ${v}`, work)),
+    );
+    const budget = surfaceBytes(merging);
+    setMemoryBudget(budget);
+    const onGpu = () =>
+      [...shown, merging]
+        .filter((each) => !isClosed(each))
+        .reduce((total, each) => total + surfaceBytes(each), 0) +
+      made.pictures * surfaceBytes(merging);
+    // Read a band at a time under the budget's pressure: each result goes
+    // to the scratch and is read there, never held on the GPU past it.
+    let most = 0;
+    const merged = others.map(() => new Float32Array(48));
+    for (let row = 0; row < 3; row++) {
+      for (const [i, other] of others.entries()) {
+        if (!other) throw new Error('The photo is open.');
+        trim();
+        await swept();
+        most = Math.max(most, onGpu());
+        merged[i].set(await other.rows(row, row + 1), row * 16);
+        most = Math.max(most, onGpu());
+      }
+    }
+    expect(most).toBeLessThanOrEqual(budget);
+    for (const [i, other] of others.entries()) {
+      expect(bitsOf(merged[i])).toEqual(bitsOf(pixels(i + 1)));
+      other?.done();
+    }
+  });
+
+  it('counts a result it holds with no scratch in the budget, other pixels going for it', async () => {
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    const newest = openStand(
+      photos,
+      'newest',
+      9,
+      standSurface(device, pixels(9), 4, 3),
+    );
+    const shown = standSurface(device, pixels(2), 4, 3);
+    c.jobs = [EDIT];
+    c.chains = ['new'];
+    c.final = { chain: 'old', surface: shown };
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    // Held for the step, though c let it go: it counts.
+    expect(isClosed(shown)).toBe(false);
+    const d = openStand(photos, 'd', 2, standSurface(device, pixels(4), 4, 3));
+    setMemoryBudget(
+      surfaceBytes(newest.source as Surface) + surfaceBytes(shown),
+    );
+    trim();
+    expect(d.source).toBeNull();
+    other.done();
+  });
+
   it('is no longer wanted when a photo it reads in turn shows another result now', async () => {
     // a reads b, which reads c: b's result is of c as c showed then.
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(3), 4, 3));

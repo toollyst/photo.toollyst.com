@@ -184,11 +184,14 @@ export async function run(
     await settle(photo, settleMs);
     if (!live()) return;
   }
+  // The result shown before goes, and where it went on the scratch.
   if (node) {
     if (photo.final?.surface !== node.surface) retire([photo.final?.surface]);
+    forgetSpill(photo.final?.spill);
     photo.final = { chain, surface: node.surface };
   } else if (photo.final?.chain !== chain) {
     retire([photo.final?.surface]);
+    forgetSpill(photo.final?.spill);
     photo.final = { chain, surface: null };
   }
   const report =

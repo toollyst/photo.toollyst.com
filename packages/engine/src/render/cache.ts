@@ -131,6 +131,9 @@ function spillOnce(surface: Surface, kept: Surface | null | undefined) {
   return kept;
 }
 
+/** Whether pixels let go now would go to the scratch: there is one, not full. */
+export const canSpill = () => !!scratch && !full;
+
 /** Where `surface`'s pixels were written to the scratch (the engine let them go there); null if they were not, or can't be read there. */
 export function movedTo(surface: Surface): Surface | null {
   const spilled = spilledAs.get(surface);
@@ -149,6 +152,7 @@ export function forgetUnreadable(spilled: Surface) {
   unreadable.add(spilled);
   for (const photo of photos.values()) {
     if (photo.sourceSpill === spilled) photo.sourceSpill = null;
+    if (photo.final?.spill === spilled) photo.final.spill = null;
     for (const entry of photo.steps.values()) {
       if (entry.spill === spilled) entry.spill = null;
     }
@@ -189,6 +193,7 @@ export function forgetSpills(photo: PhotoState) {
   forgetSpill(photo.sourceSpill);
   photo.sourceSpill = null;
   for (const entry of photo.steps.values()) forgetSpill(entry.spill);
+  forgetSpill(photo.final?.spill);
 }
 
 /* ---------- pins and sweeping ---------- */
@@ -362,9 +367,16 @@ export function trim() {
   const memoryBudget = budgetNow();
   const all = [...photos.values()];
   const decoded = [...assets.values()].filter((asset) => asset.bitmap);
+  // What the photos hold, and what work reads or holds besides (a result
+  // let go that a step still reads, `otherPhoto`): pinned, it stays open.
   let total =
-    bytesOf(new Set<Held>(all.flatMap((photo) => [...held(photo)]))) +
-    bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap)) +
+    bytesOf(
+      new Set<Held>([
+        ...all.flatMap((photo) => [...held(photo)]),
+        ...decoded.map((asset) => asset.bitmap as ImageBitmap),
+        ...pins.keys(),
+      ]),
+    ) +
     assetTableBytes() +
     pooledPictureBytes() +
     keptDrawingBytes() +
@@ -493,9 +505,10 @@ const isStep = (entry: { surface: Surface | null }): entry is Entry =>
   'report' in entry;
 
 /**
- * A photo's source and steps written to the scratch as it is let go, each
- * surface once (a step that passed its input through shares its pixels)
- * and only when it is not there already (read back since, unchanged).
+ * A photo's source, steps and result written to the scratch as it is let
+ * go, each surface once (a step that passed its input through shares its
+ * pixels) and only when it is not there already (read back since,
+ * unchanged).
  */
 function spillPhoto(photo: PhotoState) {
   const written = new Set<Surface>();
@@ -507,5 +520,11 @@ function spillPhoto(photo: PhotoState) {
     if (!entry.surface || written.has(entry.surface)) continue;
     written.add(entry.surface);
     entry.spill = spillOnce(entry.surface, entry.spill);
+  }
+  // A result no step holds any more (its steps changed; a run goes on):
+  // other photos read it till that run ends.
+  const final = photo.final;
+  if (final?.surface && !written.has(final.surface)) {
+    final.spill = spillOnce(final.surface, final.spill);
   }
 }
