@@ -156,12 +156,17 @@ export async function keptPixels(
  * where it is until the step is `done` (`pin`; a spill forgotten
  * meanwhile goes then), but for its picture on the GPU once a layer lets
  * it go (`letGo`): the engine may then write it to the scratch, and its
- * rows are read there (`movedTo`, the same pixels). Gone (an edit let it
- * go meanwhile, or its files can't be read): `STALE`, never another
- * result. Its picture is read back from the scratch only when a layer
- * asks for it whole.
+ * rows are read there (`movedTo`, the same pixels). Let go where it
+ * can't be followed (a preview, or with no scratch), the same result is
+ * found again (`again`), computed again if it must be.
+ * Gone for good (an edit let it go meanwhile, or its files can't be
+ * read): `STALE`, never another result. Its picture is read back from the
+ * scratch only when a layer asks for it whole.
  */
-function otherPhoto(kept: Surface): OtherPhoto & { done(): void } {
+function otherPhoto(
+  kept: Surface,
+  again: () => Promise<Surface | null>,
+): OtherPhoto & { done(): void } {
   let at = kept;
   /** Whether `at` is pinned: all but a picture on the GPU a layer let go. */
   let pinned = true;
@@ -169,7 +174,7 @@ function otherPhoto(kept: Surface): OtherPhoto & { done(): void } {
   /** Its picture read back from the scratch, the handle's own. */
   let back: Promise<Surface | null> | null = null;
   /** Where its pixels are now: on the scratch once the engine wrote them there. */
-  const now = () => {
+  const now = async () => {
     const moved = at.device ? movedTo(at) : null;
     if (moved) {
       pin([moved]);
@@ -177,7 +182,15 @@ function otherPhoto(kept: Surface): OtherPhoto & { done(): void } {
       at = moved;
       pinned = true;
     }
-    if (isClosed(at)) throw STALE;
+    if (!isClosed(at)) return at;
+    // Let go nowhere it can be read: found again, if it is still shown.
+    const found = await again();
+    if (!found) throw STALE;
+    const hold = !found.device;
+    if (hold) pin([found]);
+    if (pinned) unpin([at]);
+    at = found;
+    pinned = hold;
     return at;
   };
   const letBack = () => {
@@ -188,7 +201,7 @@ function otherPhoto(kept: Surface): OtherPhoto & { done(): void } {
     width: kept.width,
     height: kept.height,
     async picture() {
-      const where = back ? null : now();
+      const where = back ? null : await now();
       if (where?.device) {
         if (!pinned) pin([where]);
         pinned = true;
@@ -202,7 +215,7 @@ function otherPhoto(kept: Surface): OtherPhoto & { done(): void } {
       return pictureOf(surface);
     },
     async rows(top, bottom) {
-      const where = (await back) ?? now();
+      const where = (await back) ?? (await now());
       if (where.device) onDevice(where, await gpuDevice());
       return reading([where], () => surfaceRows(where, top, bottom));
     },
@@ -221,8 +234,30 @@ function otherPhoto(kept: Surface): OtherPhoto & { done(): void } {
 
 /** Photo `id` for a step's layers (`otherPhoto`), where `work` finds it now; null when it is not open. */
 export async function otherPhotoFor(id: string, work: Work) {
-  const kept = await (work.shown ?? keptPixels)(id, work.restoring);
-  return kept ? otherPhoto(kept) : null;
+  const photo = photos.get(id);
+  const shown = shownResult(photo);
+  /** Whether the photo still shows the result the step began with. */
+  const same = () => photos.get(id) === photo && shownResult(photo) === shown;
+  const find = () => (work.shown ?? keptPixels)(id, work.restoring);
+  const kept = await find();
+  // That result again, or nothing: never another.
+  const again = async () => {
+    if (!same()) return null;
+    const surface = await find();
+    return same() ? surface : null;
+  };
+  return kept ? otherPhoto(kept, again) : null;
+}
+
+/**
+ * Which result a photo shows (what `keptPixels` and `shownPreview` find):
+ * its last step's chain, its file's pixels (`''`) when it has no step's
+ * result to show; null when it is not open.
+ */
+function shownResult(photo: PhotoState | undefined): string | null {
+  if (!photo || photo.dropped) return null;
+  const chain = photo.final?.chain;
+  return chain && photo.chains.includes(chain) ? chain : '';
 }
 
 /**

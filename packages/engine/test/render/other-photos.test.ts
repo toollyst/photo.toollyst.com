@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   forgetSpill,
   isClosed,
@@ -16,6 +16,7 @@ import {
 import { shownPreview } from '../../src/render/previews';
 import type { StepJob } from '../../src/render/protocol';
 import { openScratch } from '../../src/render/scratch';
+import { sourceOf } from '../../src/render/sources';
 import {
   NO_SETTINGS,
   type PhotoState,
@@ -28,12 +29,20 @@ import {
   bitsOf,
   floatsOfStand,
   openStand,
+  type Stand,
   standCodec,
   standDevice,
   standSurface,
 } from './stand-ins';
 
+// Pictures on a stand-in device (Vitest has no GPU).
+const gpu = vi.hoisted(() => ({ device: null as GPUDevice | null }));
+vi.mock('../../src/render/gpu/device', async (actual) => ({
+  ...(await actual<typeof import('../../src/render/gpu/device')>()),
+  gpuDevice: async () => gpu.device,
+}));
 const { device } = standDevice();
+gpu.device = device;
 
 /*
  * RT-46: another photo a step reads (an image layer, a PDF's pages) that
@@ -361,11 +370,119 @@ describe('another photo a long step reads', () => {
     });
     if (!other) throw new Error('c is open.');
     other.letGo();
-    // An edit: its picture let go, nowhere else.
-    c.source = standSurface(device, pixels(2), 4, 3);
+    // An edit, and the picture let go, nowhere else.
+    c.jobs = [{ id: 'edit', enabled: true, layers: [] }];
+    c.chains = ['edited'];
+    c.final = {
+      chain: 'edited',
+      surface: standSurface(device, pixels(2), 4, 3),
+    };
+    c.source = null;
     retire([onGpu]);
     await swept();
     await expect(other.rows(0, 1)).rejects.toBe(STALE);
+    other.done();
+  });
+
+  it('follows its file’s pixels read back from the scratch when they are let go again', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    useScratch(scratch, standCodec(device).codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    // Read back: its files stay on the scratch, the same pixels.
+    setMemoryBudget(1 << 30);
+    const readBack = await sourceOf(c);
+    expect(c.sourceSpill).not.toBeNull();
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(isClosed(readBack)).toBe(true);
+    expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(1)));
+    other.done();
+  });
+
+  /**
+   * A step's way to photo `id` that finds `v`'s pixels as its preview (a
+   * picture kept nowhere else), made again once it was let go; how many
+   * times it was made.
+   */
+  const previewed = (id: string, v: number) => {
+    let made = 0;
+    const work = {
+      live: () => true,
+      status: () => {},
+      shown: async (asked: string) => {
+        const entry = photos.get(asked)?.previews.get('edit');
+        if (asked !== id || !entry) return null;
+        if (!entry.surface) {
+          made++;
+          entry.surface = standSurface(device, pixels(v), 4, 3);
+        }
+        return entry.surface;
+      },
+    };
+    return { work, made: () => made };
+  };
+
+  it('is found again as it was when its preview is let go, kept nowhere', async () => {
+    const { photo } = computedPhoto('c', { width: 6000, height: 4000 });
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    photo.previews.set('edit', {
+      chain: 'edited',
+      surface: null,
+      settings: NO_SETTINGS,
+      used: 0,
+    } as never);
+    const { work, made } = previewed('c', 1);
+    const other = await otherPhotoFor('c', work);
+    if (!other) throw new Error('c is open.');
+    const first = photo.previews.get('edit')?.surface as Surface;
+    other.letGo();
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(isClosed(first)).toBe(true);
+    const picture = (await other.picture()) as Stand;
+    expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(1)));
+    expect(made()).toBe(2);
+    other.done();
+  });
+
+  it('is found again as it was when it is let go with no scratch', async () => {
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    const onGpu = c.source as Surface;
+    // Its file decoded again: the same pixels.
+    const work = {
+      live: () => true,
+      status: () => {},
+      shown: async (id: string) => {
+        const photo = photos.get(id);
+        if (!photo) return null;
+        photo.source ??= standSurface(device, pixels(1), 4, 3);
+        return photo.source;
+      },
+    };
+    const other = await otherPhotoFor('c', work);
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(c.source).toBeNull();
+    expect(c.sourceSpill ?? null).toBeNull();
+    expect(isClosed(onGpu)).toBe(true);
+    const picture = (await other.picture()) as Stand;
+    expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(1)));
     other.done();
   });
 });

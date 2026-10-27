@@ -103,6 +103,16 @@ function spill(surface: Surface): Surface | null {
   return spilled;
 }
 
+/**
+ * Where `surface`'s pixels are on the scratch as it is let go: `kept` when
+ * they are there already (read back since, unchanged), else written now.
+ */
+function spillOnce(surface: Surface, kept: Surface | null | undefined) {
+  if (!kept) return spill(surface);
+  spilledAs.set(surface, kept);
+  return kept;
+}
+
 /** Where `surface`'s pixels were written to the scratch (the engine let them go there); null if they were not. */
 export const movedTo = (surface: Surface): Surface | null =>
   spilledAs.get(surface) ?? null;
@@ -383,7 +393,7 @@ export function trim() {
     }
     total -= bytesOf([surface]);
     // A step's pixels to the disk; a preview is quicker to compute again.
-    if (isStep(entry)) entry.spill ??= spill(surface);
+    if (isStep(entry)) entry.spill = spillOnce(surface, entry.spill);
     retire([surface]);
   }
   // Then the newest strokes' drawings.
@@ -444,11 +454,11 @@ function spillPhoto(photo: PhotoState) {
   const written = new Set<Surface>();
   if (photo.source) {
     written.add(photo.source);
-    photo.sourceSpill ??= spill(photo.source);
+    photo.sourceSpill = spillOnce(photo.source, photo.sourceSpill);
   }
   for (const entry of photo.steps.values()) {
     if (!entry.surface || written.has(entry.surface)) continue;
     written.add(entry.surface);
-    entry.spill ??= spill(entry.surface);
+    entry.spill = spillOnce(entry.surface, entry.spill);
   }
 }
