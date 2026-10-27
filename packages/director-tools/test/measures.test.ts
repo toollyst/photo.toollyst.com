@@ -290,6 +290,36 @@ describe('lines through a part', () => {
     const breaks = lineBreaks(picture(line({ cut: true })), linePart);
     expect(breaks.map((each) => each.kind)).toEqual(['ends']);
   });
+
+  /**
+   * Rows of dark lines 12 px apart, rising 0.25 a pixel (14°), like
+   * bricks or stairs; past x 96 the row through the part's middle is
+   * `row(x)` px lower, or gone where it is null.
+   */
+  const stripes = (row: (x: number) => number | null) =>
+    picture((x, y) => {
+      const along = y - x * 0.25 - 4;
+      const k = Math.round(along / 12);
+      let off = along - k * 12;
+      if (k === 6 && x > 96) {
+        const moved = row(x);
+        if (moved === null) return [150, 150, 150].map((v, c) => v + noise(x, y, c)) as [number, number, number];
+        off -= moved;
+      }
+      const v = Math.abs(off) < 1.3 ? 50 : 150;
+      return [v + noise(x, y, 0), v + noise(x, y, 1), v + noise(x, y, 2)];
+    });
+
+  test('in rows of lines, the next row is not the line going on', () => {
+    expect(lineBreaks(stripes(() => 0), part)).toEqual([]);
+    const ends = lineBreaks(stripes(() => null), part);
+    expect(ends.map((each) => each.kind)).toEqual(['ends']);
+    expect(ends[0].angle).toBe(14);
+    const shifted = lineBreaks(stripes(() => 3), part);
+    expect(shifted.map((each) => each.kind)).toEqual(['shifted']);
+    expect(shifted[0].offset).toBeGreaterThanOrEqual(2.5);
+    expect(shifted[0].offset).toBeLessThanOrEqual(3.5);
+  });
 });
 
 /** The JPEG's tables (Annex K) for brightness and color. */
