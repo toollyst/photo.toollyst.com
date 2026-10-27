@@ -150,72 +150,58 @@ export function cropValues<T extends Uint8Array | Uint16Array>(
   return out;
 }
 
-/** Which pixels count: at least half opaque. */
-export function opaque({ width, height, data }: Pixels): Mask {
-  const out = new Uint8Array(width * height);
-  for (let p = 0; p < out.length; p++) out[p] = data[p * 4 + 3] >= 128 ? 1 : 0;
-  return out;
-}
-
 /** Whether a channel's value is clipped (0 or 255), by value. */
 const CLIPPED = Uint8Array.from({ length: 256 }, (_, v) =>
   v === 0 || v === 255 ? 1 : 0,
 );
 
 /**
- * The pixels whose 3 × 3 neighbourhood is all opaque and unclipped (no
- * channel at 0 or 255): where noise and the grid's steps can be read. A
- * clipped channel holds no noise, so it would read as cleaned.
+ * What every measure reads of each pixel, in one pass over the bytes:
+ * its lightness 0–1 (Rec. 709 weights on the values as stored), whether
+ * it counts (`seen`: at least half opaque), and whether it is `readable`:
+ * its 3 × 3 neighbourhood all opaque and unclipped (no channel at 0 or
+ * 255), where noise and the grid's steps can be read. A clipped channel
+ * holds no noise, so it would read as cleaned.
  */
-export function readable({ width, height, data }: Pixels): Mask {
-  const out = new Uint8Array(width * height);
-  // Each row's pixels bad with a neighbour across, three rows kept as it
-  // goes down; a pixel is readable when none of the three is.
+export function pixelsOf({ width, height, data }: Pixels): {
+  light: Float32Array;
+  seen: Mask;
+  readable: Mask;
+} {
+  const light = new Float32Array(width * height);
+  const seen = new Uint8Array(width * height);
+  const readable = new Uint8Array(width * height);
+  // Each row's pixels bad, and bad with a neighbour across, three rows of
+  // those kept as it goes down; a pixel is readable when none of the
+  // three round it is.
+  const bad = new Uint8Array(width);
   const rows = [0, 1, 2].map(() => new Uint8Array(width));
-  const bad = (p: number) => {
-    const i = p * 4;
-    return (
-      CLIPPED[data[i]] |
-      CLIPPED[data[i + 1]] |
-      CLIPPED[data[i + 2]] |
-      (data[i + 3] < 128 ? 1 : 0)
-    );
-  };
-  const badAcross = (y: number, into: Uint8Array) => {
+  const edges = width >= 3 && height >= 3;
+  for (let y = 0; y < height; y++) {
     const row = y * width;
-    let before = bad(row);
-    let here = bad(row + 1);
-    for (let x = 1; x < width - 1; x++) {
-      const after = bad(row + x + 1);
-      into[x] = before | here | after;
-      before = here;
-      here = after;
+    for (let x = 0, i = row * 4; x < width; x++, i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      light[row + x] = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      const opaque = data[i + 3] >= 128 ? 1 : 0;
+      seen[row + x] = opaque;
+      bad[x] = CLIPPED[r] | CLIPPED[g] | CLIPPED[b] | (opaque ^ 1);
     }
-  };
-  if (height < 3 || width < 3) return out;
-  badAcross(0, rows[0]);
-  badAcross(1, rows[1]);
-  for (let y = 1; y < height - 1; y++) {
-    const above = rows[(y - 1) % 3];
-    const middle = rows[y % 3];
-    const below = rows[(y + 1) % 3];
-    badAcross(y + 1, below);
-    const row = y * width;
+    if (!edges) continue;
+    const across = rows[y % 3];
     for (let x = 1; x < width - 1; x++) {
-      out[row + x] = above[x] | middle[x] | below[x] ? 0 : 1;
+      across[x] = bad[x - 1] | bad[x] | bad[x + 1];
+    }
+    if (y < 2) continue;
+    const above = rows[(y - 2) % 3];
+    const middle = rows[(y - 1) % 3];
+    const at = (y - 1) * width;
+    for (let x = 1; x < width - 1; x++) {
+      readable[at + x] = above[x] | middle[x] | across[x] ? 0 : 1;
     }
   }
-  return out;
-}
-
-/** Lightness 0–1 per pixel (Rec. 709 weights on the values as stored). */
-export function lightness({ width, height, data }: Pixels): Float32Array {
-  const out = new Float32Array(width * height);
-  for (let p = 0, i = 0; p < out.length; p++, i += 4) {
-    out[p] =
-      (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
-  }
-  return out;
+  return { light, seen, readable };
 }
 
 /**
@@ -624,8 +610,9 @@ export function readingOf(picture: Pixels, box?: Box): Reading {
   const whole = { width: picture.width, height: picture.height };
   const crop = box ? cropPixels(picture, box) : picture;
   const { width, height } = crop;
-  const light = once(() => lightness(crop));
-  const seen = once(() => opaque(crop));
+  const pixels = once(() => pixelsOf(crop));
+  const light = () => pixels().light;
+  const seen = () => pixels().seen;
   const half = once(() => halved(light(), seen(), width, height));
   const onlySeen = () => (half().all ? undefined : seen());
   return {
@@ -635,7 +622,7 @@ export function readingOf(picture: Pixels, box?: Box): Reading {
     light,
     seen,
     onlySeen,
-    readable: once(() => readable(crop)),
+    readable: () => pixels().readable,
     flat: once(() => flatness(half(), width, height)),
     half,
     bands: once(() => bands(light(), onlySeen(), half(), width, height)),
