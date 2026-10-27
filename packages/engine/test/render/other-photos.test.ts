@@ -559,9 +559,11 @@ describe('another photo a long step reads', () => {
     }
   });
 
-  it('is no longer wanted when the result it showed, its steps since changed, is let go', async () => {
+  it('holds the result it showed, its steps since changed, to the step’s end', async () => {
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
-    // A run of new steps goes on: c still shows its last result.
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    // A run of new steps goes on (or failed): c still shows its last
+    // result, which can't be worked out again.
     const shown = standSurface(device, pixels(2), 4, 3);
     c.jobs = [{ id: 'edit', enabled: true, layers: [] }];
     c.chains = ['new'];
@@ -574,12 +576,18 @@ describe('another photo a long step reads', () => {
     const picture = (await other.picture()) as Stand;
     expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(2)));
     other.letGo();
-    // Let go with no scratch: its file's pixels are not that result.
-    c.final.surface = null;
-    retire([shown]);
+    // Memory is short, with no scratch: c's pixels go, but that result
+    // stays for the step, read as it was (let go, the step would only
+    // begin again and find it so, again and again).
+    setMemoryBudget(1);
+    trim();
     await swept();
-    await expect(other.rows(1, 3)).rejects.toBe(STALE);
+    expect(c.final.surface).toBeNull();
+    expect(isClosed(shown)).toBe(false);
+    expect(await other.picture()).toBe(picture);
     other.done();
+    await swept();
+    expect(isClosed(shown)).toBe(true);
   });
 
   it('is no longer wanted when a photo it reads in turn shows another result now', async () => {
@@ -618,7 +626,7 @@ describe('another photo a long step reads', () => {
     other.done();
   });
 
-  it('is no longer wanted when a photo it reads in turn can’t be worked out again itself', async () => {
+  it('holds its result when a photo it reads in turn can’t be worked out again itself', async () => {
     // a reads b, which reads c; c's run of new steps goes on.
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(3), 4, 3));
     c.jobs = [EDIT];
@@ -646,9 +654,13 @@ describe('another photo a long step reads', () => {
     b.final.surface = null;
     retire([shown]);
     await swept();
-    await expect(other.picture()).rejects.toBe(STALE);
+    // Held to the step's end: read as it was, never worked out again.
+    const picture = (await other.picture()) as Stand;
+    expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(2)));
     expect(made).toBe(0);
     other.done();
+    await swept();
+    expect(isClosed(shown)).toBe(true);
   });
 
   for (const read of ['rows', 'picture'] as const) {

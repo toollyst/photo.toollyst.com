@@ -168,22 +168,31 @@ export async function keptPixels(
  * Its files on the scratch that can't be read (a write that failed) are
  * forgotten, and it is found so too. No longer shown (an edit let it go
  * meanwhile): `STALE`, never another result; shown but not to be had
- * again, an error the step shows. Its picture is read back from the
- * scratch only when a layer asks for it whole.
+ * again, an error the step shows. A result that can't be worked out again
+ * from the first (its photo's steps changed since: `keep`, whether it is
+ * still shown) stays where it is, held, to the step's end: let go, the
+ * step would only begin again and find it so again. Its picture is read
+ * back from the scratch only when a layer asks for it whole.
  */
 function otherPhoto(
   kept: Surface,
   again: () => Promise<Surface | null>,
+  keep: (() => boolean) | null,
 ): OtherPhoto & { done(): void } {
   let at = kept;
-  /** Whether `at` is pinned: on the scratch, or a picture a layer has. */
-  let pinned = !at.device;
+  /** Whether `at` is pinned: on the scratch, held (`keep`), or a picture a layer has. */
+  let pinned = !!keep || !at.device;
   if (pinned) pin([at]);
   /** Its picture read back from the scratch, the handle's own. */
   let back: Promise<Surface | null> | null = null;
   /** The same result found again (`again`), or `STALE` when it isn't shown any more. */
   const foundAgain = async () => {
     const found = await again();
+    // Held, and still what the photo shows: no newer run will end to
+    // set the step going again.
+    if (!found && keep?.()) {
+      throw new Error('Another photo’s pixels could not be read back.');
+    }
     if (!found) throw STALE;
     const hold = !found.device;
     if (hold) pin([found]);
@@ -258,8 +267,9 @@ function otherPhoto(
     },
     letGo() {
       letBack();
-      if (at.device && pinned) unpin([at]);
-      if (at.device) pinned = false;
+      if (keep || !at.device) return;
+      if (pinned) unpin([at]);
+      pinned = false;
     },
     done() {
       letBack();
@@ -278,13 +288,14 @@ export async function otherPhotoFor(id: string, work: Work) {
   const find = () => (work.shown ?? keptPixels)(id, work.restoring);
   const kept = await find();
   // That result again, or nothing: never another. A result its photo's
-  // steps no longer have can't be worked out again.
+  // steps no longer have can't be worked out again: it is held instead.
+  const stale = shown?.startsWith(STALE_RESULT) ?? false;
   const again = async () => {
-    if (!same() || shown?.startsWith(STALE_RESULT)) return null;
+    if (!same() || stale) return null;
     const surface = await find();
     return same() ? surface : null;
   };
-  return kept ? otherPhoto(kept, again) : null;
+  return kept ? otherPhoto(kept, again, stale ? same : null) : null;
 }
 
 /** How `shownResult` names a result its photo's steps no longer have. */
