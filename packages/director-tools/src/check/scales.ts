@@ -32,8 +32,10 @@ import {
   type Cut,
   make,
   type Plan,
+  type Runner,
   rangesOf,
   runPlan,
+  runPlanOn,
   STRIP,
   shareable,
   WHOLE,
@@ -999,15 +1001,6 @@ export type Reading = {
   };
 };
 
-/** A value worked out once, when first asked. */
-const once = <T>(make: () => T) => {
-  let made: T | undefined;
-  return () => {
-    if (made === undefined) made = make();
-    return made;
-  };
-};
-
 /** A plan worked out once: later asks (as a plan or a value) give what it made. */
 const oncePlan = <T>(make: () => Plan<T>) => {
   let made: T | undefined;
@@ -1078,16 +1071,24 @@ export function sobelAt(
   return [gx, gy];
 }
 
-/** The mask grown by `reach` pixels every way (a square). */
-export function grow(
-  mask: Mask,
-  width: number,
-  height: number,
-  reach: number,
-): Mask {
-  const across = new Uint8Array(width * height);
+/** Rows `from`–`to` of `mask` grown by `reach` pixels across, into `across`. */
+export function growRows({
+  mask,
+  width,
+  reach,
+  across,
+  from,
+  to,
+}: {
+  mask: Mask;
+  width: number;
+  reach: number;
+  across: Mask;
+  from: number;
+  to: number;
+}) {
   const near = new Float32Array(width);
-  for (let y = 0; y < height; y++) {
+  for (let y = from; y < to; y++) {
     // The nearest in pixel to the left, then to the right.
     let last = -Infinity;
     for (let x = 0; x < width; x++) {
@@ -1100,39 +1101,108 @@ export function grow(
       if (Math.min(near[x], last - x) <= reach) across[y * width + x] = 255;
     }
   }
-  // Down the columns a row at a time (each column's nearest above, then
-  // below, kept as it goes), reading the rows in order.
-  const out = new Uint8Array(width * height);
-  const last = new Float64Array(width).fill(Number.NEGATIVE_INFINITY);
+}
+
+/**
+ * Columns `from`–`to` of `across` grown by `reach` pixels down and up,
+ * into `out` (each column's nearest above, then below, kept as it goes,
+ * reading the rows in order); without what is in `cutOut` when given.
+ */
+export function growColumns({
+  across,
+  out,
+  width,
+  height,
+  reach,
+  cutOut,
+  from,
+  to,
+}: {
+  across: Mask;
+  out: Mask;
+  width: number;
+  height: number;
+  reach: number;
+  cutOut: Mask | undefined;
+  from: number;
+  to: number;
+}) {
+  const last = new Float64Array(to - from).fill(Number.NEGATIVE_INFINITY);
   for (let y = 0; y < height; y++) {
     const row = y * width;
-    for (let x = 0; x < width; x++) {
-      if (across[row + x]) last[x] = y;
-      if (y - last[x] <= reach) out[row + x] = 255;
+    for (let x = from; x < to; x++) {
+      if (across[row + x]) last[x - from] = y;
+      if (y - last[x - from] <= reach) out[row + x] = 255;
     }
   }
   last.fill(Number.POSITIVE_INFINITY);
   for (let y = height - 1; y >= 0; y--) {
     const row = y * width;
-    for (let x = 0; x < width; x++) {
-      if (across[row + x]) last[x] = y;
-      if (last[x] - y <= reach) out[row + x] = 255;
+    for (let x = from; x < to; x++) {
+      if (across[row + x]) last[x - from] = y;
+      if (last[x - from] - y <= reach) out[row + x] = 255;
+      if (cutOut && cutOut[row + x] > 127) out[row + x] = 0;
     }
   }
-  return out;
 }
 
-/** The pixels just around a mask: within `reach` of it, not in it. */
-export function ringOf(
+/** `grow` as a plan, its rows then its columns cut as `cut`; without what is in `cutOut` when given (`ringOf`). */
+export function* growPlan(
   mask: Mask,
   width: number,
   height: number,
   reach: number,
-): Mask {
-  const grown = grow(mask, width, height, reach);
-  for (let p = 0; p < width * height; p++) if (mask[p] > 127) grown[p] = 0;
-  return grown;
+  cut: Cut,
+  cutOut?: Mask,
+): Plan<Mask> {
+  const shared = shareable(mask, cut);
+  const across = make(Uint8Array, width * height, cut);
+  yield batch(
+    'growRows',
+    growRows,
+    rangesOf(height, cut.bands).map(([from, to]) => ({
+      mask: shared,
+      width,
+      reach,
+      across,
+      from,
+      to,
+    })),
+  );
+  const out = make(Uint8Array, width * height, cut);
+  const without = cutOut && shareable(cutOut, cut);
+  yield batch(
+    'growColumns',
+    growColumns,
+    rangesOf(width, cut.bands).map(([from, to]) => ({
+      across,
+      out,
+      width,
+      height,
+      reach,
+      cutOut: without,
+      from,
+      to,
+    })),
+  );
+  return out;
 }
+
+/** The mask grown by `reach` pixels every way (a square). */
+export const grow = (
+  mask: Mask,
+  width: number,
+  height: number,
+  reach: number,
+): Mask => runPlan(growPlan(mask, width, height, reach, WHOLE));
+
+/** The pixels just around a mask: within `reach` of it, not in it. */
+export const ringOf = (
+  mask: Mask,
+  width: number,
+  height: number,
+  reach: number,
+): Mask => runPlan(growPlan(mask, width, height, reach, WHOLE, mask));
 
 /**
  * The middle value of `values` (0 when none), in time proportional to how
@@ -1326,23 +1396,54 @@ export type PartReading = {
   /** The ring's reach, from the whole picture's size. */
   reach: number;
   ring: () => Mask;
+  /** The ring as a plan (`ring` gives what it made). */
+  ringPlan: () => Plan<Mask>;
 };
 
 /**
- * The reading of the part of `picture` the measures of `part` read; null
- * when the part is empty.
+ * The reading of the part of `picture` the measures of `part` read, its
+ * passes cut as `cut`; null when the part is empty.
  */
-export function partReading(picture: Pixels, part: Mask): PartReading | null {
+export function partReading(
+  picture: Pixels,
+  part: Mask,
+  cut = WHOLE,
+): PartReading | null {
   const { width, height } = picture;
   const box = maskBox(part, width, height);
   if (!box) return null;
   const reach = ringReach(width, height);
   const crop = cropAround(box, reach, width, height);
-  const cut = cropValues(part, width, crop);
+  const inside = shareable(cropValues(part, width, crop), cut);
+  const ringPlan = oncePlan(() =>
+    growPlan(inside, crop.width, crop.height, reach, cut, inside),
+  );
   return {
-    reading: readingOf(picture, crop),
-    part: cut,
+    reading: readingOf(picture, crop, cut),
+    part: inside,
     reach,
-    ring: once(() => ringOf(cut, crop.width, crop.height, reach)),
+    ring: () => runPlan(ringPlan()),
+    ringPlan,
   };
+}
+
+/**
+ * `partReading` with what `plans` of it ask for (its reading's passes,
+ * `ring`) worked out by `runner` first: a measure of the part then reads
+ * them as they are.
+ */
+export async function partReadingOn(
+  picture: Pixels,
+  part: Mask,
+  runner: Runner,
+  plans: ('pixels' | 'half' | 'flat' | 'bands' | 'ring')[],
+): Promise<PartReading | null> {
+  const around = partReading(picture, part, runner);
+  if (!around) return null;
+  for (const name of plans) {
+    const plan: Plan<unknown> =
+      name === 'ring' ? around.ringPlan() : around.reading.plans[name]();
+    await runPlanOn(plan, runner);
+  }
+  return around;
 }

@@ -9,6 +9,8 @@ import {
   downColumns,
   flatLevelRows,
   flatRows,
+  growColumns,
+  growRows,
   halvedRows,
   lessMeanRows,
   pixelRows,
@@ -35,4 +37,6 @@ export const TASKS: Record<string, (job: never) => unknown> = {
   kinds: blockKindRows,
   means: blockMeanRows,
   neighbours: neighbourRows,
+  growRows,
+  growColumns,
 };

@@ -5,13 +5,14 @@
 // Pure; what it takes is in scales.ts.
 
 import type { Pixels } from '@photo/engine';
-
+import type { Runner } from './runner';
 import {
   deviationOf,
   type Mask,
   type MeasureProblem,
   type PartReading,
   partReading,
+  partReadingOn,
   residualAt,
   sizeProblem,
 } from './scales';
@@ -50,9 +51,26 @@ export function noiseMatch(
   const problem = sizeProblem(picture, { part });
   if (problem) return problem;
   const around = partReading(picture, part);
-  return around
-    ? noiseOfPart(around)
-    : { inside: null, around: null, ratio: null, why: 'the part is empty' };
+  return around ? noiseOfPart(around) : EMPTY;
+}
+
+const EMPTY: NoiseMatch = {
+  inside: null,
+  around: null,
+  ratio: null,
+  why: 'the part is empty',
+};
+
+/** `noiseMatch`, the passes it reads run by `runner`. */
+export async function noiseMatchOn(
+  picture: Pixels,
+  part: Mask,
+  runner: Runner,
+): Promise<NoiseMatch | MeasureProblem> {
+  const problem = sizeProblem(picture, { part });
+  if (problem) return problem;
+  const around = await partReadingOn(picture, part, runner, ['flat', 'ring']);
+  return around ? noiseOfPart(around) : EMPTY;
 }
 
 /** `noiseMatch` of a part's reading, which the other measures of the part share. */

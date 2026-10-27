@@ -7,7 +7,7 @@
 // what it takes is in scales.ts.
 
 import type { Pixels } from '@photo/engine';
-
+import type { Runner } from './runner';
 import {
   boxed,
   type Mask,
@@ -15,6 +15,7 @@ import {
   median,
   type PartReading,
   partReading,
+  partReadingOn,
   type Reading,
   sizeProblem,
 } from './scales';
@@ -295,6 +296,18 @@ export function lineBreaks(
   const problem = sizeProblem(picture, { part });
   if (problem) return problem;
   const around = partReading(picture, part);
+  return around ? linesOfPart(around) : [];
+}
+
+/** `lineBreaks`, the passes it reads run by `runner`. */
+export async function lineBreaksOn(
+  picture: Pixels,
+  part: Mask,
+  runner: Runner,
+): Promise<LineBreak[] | MeasureProblem> {
+  const problem = sizeProblem(picture, { part });
+  if (problem) return problem;
+  const around = await partReadingOn(picture, part, runner, ['half', 'ring']);
   return around ? linesOfPart(around) : [];
 }
 

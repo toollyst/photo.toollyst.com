@@ -11,8 +11,10 @@ import {
   batch,
   make,
   type Plan,
+  type Runner,
   rangesOf,
   runPlan,
+  runPlanOn,
   STRIP,
   shareable,
 } from './runner';
@@ -24,6 +26,7 @@ import {
   median,
   type PartReading,
   partReading,
+  partReadingOn,
   type Reading,
   readingOf,
   ringReach,
@@ -574,6 +577,33 @@ export function detailMatch(
   const { box } = around.reading;
   return detailOfPart(around, {
     before: before && readingOf(before, box),
+    kinds: kinds && cropValues(kinds, picture.width, box),
+  });
+}
+
+/**
+ * `detailMatch` of a given part (`options.part`; else as `detailMatch`),
+ * the passes it reads run by `runner`.
+ */
+export async function detailMatchOn(
+  picture: Pixels,
+  options: DetailOptions,
+  runner: Runner,
+): Promise<DetailMatch | MeasureProblem> {
+  const { part, before, kinds } = options;
+  if (!part) return detailMatch(picture, options);
+  const problem = sizeProblem(picture, { before, kinds, part });
+  if (problem) return problem;
+  const around = await partReadingOn(picture, part, runner, ['bands', 'ring']);
+  if (!around) return { fine: NONE, middle: NONE };
+  const { box } = around.reading;
+  let was: Reading | undefined;
+  if (before) {
+    was = readingOf(before, box, runner);
+    await runPlanOn(was.plans.bands(), runner);
+  }
+  return detailOfPart(around, {
+    before: was,
     kinds: kinds && cropValues(kinds, picture.width, box),
   });
 }

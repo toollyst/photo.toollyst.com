@@ -3,11 +3,21 @@ import { describe, expect, test } from 'vitest';
 import {
   blockKindRows,
   blockMeanRows,
+  detailMatch,
+  detailMatchOn,
   detailWholePlan,
   neighbourRows,
 } from '../src/check/detail';
-import { type Plan, rangesOf, runPlan, STRIP } from '../src/check/runner';
-import { readingOf } from '../src/check/scales';
+import { lineBreaks, lineBreaksOn } from '../src/check/lines';
+import { noiseMatch, noiseMatchOn } from '../src/check/noise';
+import {
+  type Plan,
+  type Runner,
+  rangesOf,
+  runPlan,
+  STRIP,
+} from '../src/check/runner';
+import { growPlan, readingOf, ringOf } from '../src/check/scales';
 import { TASKS } from '../src/check/tasks';
 import {
   stepRows,
@@ -332,5 +342,67 @@ describe('the detail of a whole picture cut into bands', () => {
     };
     const one = passes(1);
     for (const cut of [2, 3, 7]) expect(passes(cut)).toEqual(one);
+  });
+});
+
+/** A runner that runs each batch here, by the name a worker knows it by. */
+const here = (bands: number): Runner => ({
+  bands,
+  shared: false,
+  map: async (task, jobs) => jobs.map((job) => TASKS[task](job as never)),
+});
+
+describe('a part’s measures cut into bands', () => {
+  // A part 120 px across in a 360 × 330 picture, with a line through it
+  // shifted, a quieter patch in it, and some pixels left out.
+  const width = 360;
+  const height = 330;
+  const pic = picture(width, height, 9);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const across = y - 0.3 * x - 100 - (x > 180 ? 3 : 0);
+      if (Math.abs(across) < 1.6) {
+        const i = (y * width + x) * 4;
+        pic.data.set([30, 30, 30], i);
+      }
+      if ((x - 190) ** 2 + (y - 170) ** 2 < 30 ** 2) {
+        const i = (y * width + x) * 4;
+        pic.data.set([130, 138, 118], i);
+      }
+    }
+  }
+  const part = Uint8Array.from({ length: width * height }, (_, p) =>
+    ((p % width) - 180) ** 2 + (Math.floor(p / width) - 170) ** 2 < 60 ** 2
+      ? 255
+      : 0,
+  );
+  const before = picture(width, height, 9);
+
+  test('give what they give on one thread, at 1, 2, 3 and 7 bands', async () => {
+    const one = {
+      lines: lineBreaks(pic, part),
+      noise: noiseMatch(pic, part),
+      detail: detailMatch(pic, { part, before }),
+    };
+    expect(one.lines).not.toEqual([]);
+    for (const bands of [1, 2, 3, 7]) {
+      const runner = here(bands);
+      expect({
+        lines: await lineBreaksOn(pic, part, runner),
+        noise: await noiseMatchOn(pic, part, runner),
+        detail: await detailMatchOn(pic, { part, before }, runner),
+      }).toEqual(one);
+    }
+  });
+
+  test('and the ring round it is the same to the bit', () => {
+    const ring = (bands: number) =>
+      bytes(
+        runChecked(
+          growPlan(part, width, height, 20, { bands, shared: false }, part),
+        ),
+      );
+    for (const bands of [2, 3, 7]) expect(ring(bands)).toEqual(ring(1));
+    expect(ring(1)).toEqual(bytes(ringOf(part, width, height, 20)));
   });
 });
