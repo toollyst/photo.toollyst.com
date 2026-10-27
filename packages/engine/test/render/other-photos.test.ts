@@ -23,6 +23,7 @@ import {
   type PhotoState,
   photos,
   STALE,
+  WAITING,
 } from '../../src/render/state';
 import {
   type Surface,
@@ -247,7 +248,7 @@ describe('reading another photo while its steps change', () => {
         throw STALE;
       }),
     );
-    await expect(shownPixels('c')).rejects.toThrow(/worked out again/);
+    await expect(shownPixels('c')).rejects.toBe(WAITING);
     expect(c.final.surface).toBeNull();
   });
 });
@@ -274,7 +275,7 @@ describe('reading another photo in a preview', () => {
     const failing = Promise.reject(new Error('The new steps failed.'));
     failing.catch(() => {});
     photo.previewing.set('new', failing);
-    await expect(shownPreview('c')).rejects.toThrow(/worked out again/);
+    await expect(shownPreview('c')).rejects.toBe(WAITING);
     expect(photo.proxy).toBe(proxy);
   });
 
@@ -372,7 +373,7 @@ describe('where another photo is kept', () => {
     const failing = Promise.reject(new Error('The new steps failed.'));
     failing.catch(() => {});
     photo.computing.set('new', failing);
-    await expect(keptPixels('c')).rejects.toThrow(/worked out again/);
+    await expect(keptPixels('c')).rejects.toBe(WAITING);
     expect(photo.source).toBe(full);
   });
 
@@ -403,9 +404,64 @@ describe('where another photo is kept', () => {
       b.chains[0],
       Promise.resolve({ surface: now, settings: NO_SETTINGS }),
     );
-    await expect(keptPixels('b')).rejects.toThrow(/worked out again/);
-    await expect(shownPixels('b')).rejects.toThrow(/worked out again/);
+    await expect(keptPixels('b')).rejects.toBe(WAITING);
+    await expect(shownPixels('b')).rejects.toBe(WAITING);
     expect(b.final.surface).toBeNull();
+    // A step reading it shows nothing and keeps nothing: its run ends,
+    // and runs again when b's does.
+    await expect(
+      computeWith(
+        input,
+        showing('b'),
+        { live: () => true, status: () => {} },
+        1,
+      ),
+    ).rejects.toBe(WAITING);
+    // b's run failed: the step's run fails with it, keeping nothing.
+    b.failed = 'b failed to compute.';
+    await expect(
+      computeWith(
+        input,
+        showing('b'),
+        { live: () => true, status: () => {} },
+        1,
+      ),
+    ).rejects.toThrow(/A photo this reads failed: b failed to compute/);
+  });
+
+  it('reads the result it showed from where its step kept it, its steps since changed', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    const { codec } = standCodec(device);
+    useScratch(scratch, codec);
+    const c = openStand(
+      photos,
+      'c',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    c.jobs = [EDIT];
+    c.chains = [EDITED];
+    // Its result, let go to the scratch with its step.
+    const made = spillSurface(
+      standSurface(device, new Float32Array(48).fill(0.5), 4, 3),
+      scratch,
+      codec,
+    );
+    await made.written;
+    c.steps.set('edit', {
+      chain: EDITED,
+      surface: null,
+      spill: made.spilled,
+    } as never);
+    c.final = { chain: EDITED, surface: null };
+    // A run of new steps goes on, its step changed (an undo back to it
+    // may follow).
+    c.jobs = [{ ...EDIT, enabled: false }];
+    c.chains = chainsOf(c.jobs);
+    await expect(keptPixels('c')).resolves.toBe(made.spilled);
+    const back = await shownPixels('c');
+    expect(back?.device).toBeTruthy();
+    expect(c.steps.get('edit')?.surface).toBe(back);
   });
 });
 

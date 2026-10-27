@@ -3,7 +3,14 @@ import { encodeOutput } from './export/output';
 import { chainsOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import type { StepJob, StepReport, WorkerMessage } from './protocol';
-import { type Node, type PhotoState, STALE, tick, type Work } from './state';
+import {
+  type Node,
+  type PhotoState,
+  STALE,
+  tick,
+  WAITING,
+  type Work,
+} from './state';
 
 /*
  * Worker only. A run: the photo's steps as the main thread last sent them,
@@ -58,6 +65,7 @@ export async function run(
   const live = () => photo.revision === revision && !photo.dropped;
   if (!live()) return;
   photo.used = tick();
+  photo.failed = null;
 
   const chains = chainsOf(steps);
   photo.jobs = steps;
@@ -135,7 +143,8 @@ export async function run(
       );
     } catch (error) {
       // A preview that fails is skipped; the full-size pass still runs.
-      if (error === STALE) return;
+      // Replaced, or reading a photo between results: it ends here.
+      if (error === STALE || error === WAITING) return;
     }
     await settle(photo, settleMs);
     if (!live()) return;

@@ -111,6 +111,8 @@ export type PhotoState = {
   computing: Map<string, Promise<Node>>;
   /** The last run's result, for other photos that combine this one. */
   final: { chain: string; surface: Surface | null } | null;
+  /** Why the last run failed, until the next one starts (`OtherFailed`). */
+  failed?: string | null;
   /** The last encoded output, reused while the result doesn't change. */
   output: { chain: string; report: OutputReport } | null;
   /**
@@ -150,6 +152,26 @@ export const tick = () => ++clock;
 
 /** Thrown to stop work a newer run replaced. Never reported. */
 export const STALE = new Error('stale');
+
+/**
+ * Thrown by a step that reads another photo between two of its results
+ * (its steps, or the photos they read, changed since its last one, which
+ * is gone): it shows nothing and keeps nothing, and its run ends, never
+ * reported. The photo's run ending runs it again (the editor's
+ * `rerunReaders`).
+ */
+export const WAITING = new Error('waiting');
+
+/**
+ * Thrown by a step that reads another photo whose last run failed, in
+ * place of its last result, gone: its run fails with it, keeping nothing,
+ * so nothing stays under that photo's last result's name.
+ */
+export class OtherFailed extends Error {}
+
+/** Whether `error` ends a step keeping nothing, rather than shown as its failure. */
+export const keepsNothing = (error: unknown) =>
+  error === STALE || error === WAITING || error instanceof OtherFailed;
 
 /** What a step tells as it is computed, and asks (`RenderContext`). */
 export type Telling = Pick<RenderContext, 'status' | 'progress' | 'check'>;

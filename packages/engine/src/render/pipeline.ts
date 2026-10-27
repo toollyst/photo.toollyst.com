@@ -53,15 +53,18 @@ import {
   type BoardSoFar,
   type Entry,
   jobRefs,
+  keepsNothing,
   message,
   NO_SETTINGS,
   type Node,
+  OtherFailed,
   type PhotoState,
   photos,
   type Settings,
   STALE,
   type Telling,
   tick,
+  WAITING,
   type Work,
 } from './state';
 import { pictureKey, samePixels } from './stroke-cache';
@@ -106,7 +109,8 @@ export async function shownPixels(
     const final = photo.final;
     if (!final || final.chain === 'source') return await sourceOf(photo);
     if (final.surface && !isGone(final.surface)) return final.surface;
-    if (isStale(shownResult(photo))) throw new Error(WORKED_OUT_AGAIN);
+    if (isStale(shownResult(photo)))
+      return await lastResult(photo, final.chain);
     const index = photo.chains.lastIndexOf(final.chain);
     if (through.has(photoId)) {
       throw new Error('These photos show each other in a circle.');
@@ -146,12 +150,11 @@ export async function keptPixels(
     if (photo.source && !isGone(photo.source)) return photo.source;
     if (photo.sourceSpill) return photo.sourceSpill;
   } else {
-    const index = photo.chains.lastIndexOf(final.chain);
-    const entry = index >= 0 ? photo.steps.get(photo.jobs[index].id) : null;
-    if (entry && entry.chain === final.chain) {
-      if (entry.surface && !isGone(entry.surface)) return entry.surface;
-      if (entry.spill) return entry.spill;
-    }
+    // Kept by its step, whatever its steps are now (a run of new ones
+    // goes on): written to the scratch when it was let go.
+    const [, entry] = keptWith(photo, final.chain);
+    if (entry?.surface && !isGone(entry.surface)) return entry.surface;
+    if (entry?.spill) return entry.spill;
   }
   return shownPixels(photoId, through);
 }
@@ -312,8 +315,42 @@ const STALE_RESULT = 'stale:';
 export const isStale = (shown: string | null) =>
   shown?.startsWith(STALE_RESULT) ?? false;
 
-/** Why another photo's result, let go, can't be read for now. */
-export const WORKED_OUT_AGAIN = 'A photo this reads is being worked out again.';
+/** The step a photo keeps its result `chain` with (its id and entry), whatever its steps are now. */
+function keptWith(
+  photo: PhotoState,
+  chain: string,
+): [string, Entry] | [null, null] {
+  for (const [id, entry] of photo.steps) {
+    if (entry.chain === chain) return [id, entry];
+  }
+  return [null, null];
+}
+
+/**
+ * A photo's last result (`chain`) that can't be worked out again: read
+ * back from where its step kept it, else `WAITING` for its run to end
+ * (it fails with `OtherFailed` when that run failed).
+ */
+async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
+  const [id, entry] = keptWith(photo, chain);
+  if (entry?.surface && !isGone(entry.surface)) return entry.surface;
+  const back = entry?.spill ? await unspill(entry.spill) : null;
+  if (back) {
+    if (photo.steps.get(id as string) === entry && !photo.dropped) {
+      entry.surface = back;
+      entry.used = tick();
+      scheduleSweep();
+    } else {
+      // The step changed meanwhile: these pixels are this read's alone.
+      retire([back]);
+    }
+    return back;
+  }
+  if (photo.failed) {
+    throw new OtherFailed(`A photo this reads failed: ${photo.failed}`);
+  }
+  throw WAITING;
+}
 
 /**
  * Which result a photo shows (what `keptPixels` and `shownPreview` find):
@@ -487,8 +524,8 @@ export async function computeStep(
     };
   } catch (error) {
     if (current !== input) closePicture(device, current);
-    // Replaced, not failed: nothing to show.
-    if (error === STALE) throw error;
+    // Replaced, or reading a photo between results: nothing to show.
+    if (keepsNothing(error)) throw error;
     return {
       picture: input,
       settings: inherited,
@@ -669,7 +706,7 @@ export async function computeWith(
         others.set(id, other);
       }
     } catch (error) {
-      if (error === STALE) throw error;
+      if (keepsNothing(error)) throw error;
       // A photo it reads failed: the step shows why, as its own failure.
       return {
         surface: input.surface,

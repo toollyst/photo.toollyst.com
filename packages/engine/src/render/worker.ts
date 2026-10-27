@@ -46,6 +46,7 @@ import {
   photos,
   replaceRuns,
   STALE,
+  WAITING,
 } from './state';
 import { onDevice, pictureOf } from './surface';
 import { tracePicture } from './trace';
@@ -200,7 +201,11 @@ scope.onmessage = ({ data }) => {
           ),
         )
         .catch((error) => {
-          if (error === STALE || photo.revision !== revision) return;
+          // Reading a photo between results: it runs again when that
+          // photo's run ends, never reported.
+          if (error === STALE || error === WAITING) return;
+          if (photo.revision !== revision) return;
+          photo.failed = message(error);
           scope.postMessage({
             type: 'failed',
             photoId,
