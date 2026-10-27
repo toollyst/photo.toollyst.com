@@ -10,7 +10,8 @@
 
 import { oklabOf, type Pixels } from '@photo/engine';
 
-import { type QualityRegion, regionsOf } from './regions';
+import { type QualityRegion, regionOnly, regionsOf } from './regions';
+import { sobelAt } from './scales';
 
 export type { QualityRegion };
 
@@ -102,16 +103,8 @@ function labOf({ width, height, data }: Pixels) {
 type Lab = ReturnType<typeof labOf>;
 
 /** Lightness's gradient at a pixel (per pixel), by Sobel. */
-function gradientAt(lab: Float32Array, width: number, x: number, y: number) {
-  const L = (dx: number, dy: number) => lab[((y + dy) * width + x + dx) * 3];
-  const gx =
-    (L(1, -1) + 2 * L(1, 0) + L(1, 1) - L(-1, -1) - 2 * L(-1, 0) - L(-1, 1)) /
-    8;
-  const gy =
-    (L(-1, 1) + 2 * L(0, 1) + L(1, 1) - L(-1, -1) - 2 * L(0, -1) - L(1, -1)) /
-    8;
-  return [gx, gy];
-}
+const gradientAt = (lab: Float32Array, width: number, x: number, y: number) =>
+  sobelAt(lab, width, x, y, 3);
 
 /**
  * How far (Oklab) the color at (x, y) is off the line between the colors
@@ -330,9 +323,15 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
     }
   }
   const all = {
-    halo: regionsOf(halo, columns, rows, BLOCK, width, height, 1),
-    flattened: regionsOf(flat, columns, rows, BLOCK, width, height, 2),
-    seam: regionsOf(seamed, columns, rows, BLOCK, width, height, 2),
+    halo: regionsOf(halo, columns, rows, BLOCK, width, height, 1).map(
+      regionOnly,
+    ),
+    flattened: regionsOf(flat, columns, rows, BLOCK, width, height, 2).map(
+      regionOnly,
+    ),
+    seam: regionsOf(seamed, columns, rows, BLOCK, width, height, 2).map(
+      regionOnly,
+    ),
   };
   return {
     halo: all.halo.slice(0, MOST),

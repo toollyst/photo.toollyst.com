@@ -7,11 +7,21 @@ import type { Rect } from '@photo/engine';
 /** A part of the picture with a problem, 0–1, and how bad. */
 export type QualityRegion = { area: Rect; amount: number };
 
+/** A region and the blocks it is made of (their indices, row by row). */
+export type BlockRegion = QualityRegion & { blocks: number[] };
+
+/** The region alone, as a measure says it. */
+export const regionOnly = ({ area, amount }: QualityRegion): QualityRegion => ({
+  area,
+  amount,
+});
+
 /**
  * Flagged blocks (`flagged[block]` above 0, its amount) of `block` pixels,
- * `columns` × `rows` over a `width` × `height` picture, joined where they
- * touch: every part of at least `least` blocks, the biggest first, its
- * amount the mean of its blocks' rounded.
+ * `columns` × `rows` over a `width` × `height` picture (the last column
+ * and row as wide as what is left), joined where they touch: every part
+ * of at least `least` blocks, the biggest first, its amount the mean of
+ * its blocks' rounded, with its blocks.
  */
 export function regionsOf(
   flagged: Float32Array,
@@ -21,9 +31,9 @@ export function regionsOf(
   width: number,
   height: number,
   least: number,
-): QualityRegion[] {
+): BlockRegion[] {
   const seen = new Uint8Array(columns * rows);
-  const found: (QualityRegion & { blocks: number })[] = [];
+  const found: BlockRegion[] = [];
   for (let start = 0; start < columns * rows; start++) {
     if (!flagged[start] || seen[start]) continue;
     const queue = [start];
@@ -66,11 +76,9 @@ export function regionsOf(
         width: round(Math.min(1, (x1 * block) / width) - left),
         height: round(Math.min(1, (y1 * block) / height) - top),
       },
-      amount: total / queue.length,
-      blocks: queue.length,
+      amount: Math.round(total / queue.length),
+      blocks: queue.sort((a, b) => a - b),
     });
   }
-  return found
-    .sort((a, b) => b.blocks - a.blocks)
-    .map(({ area, amount }) => ({ area, amount: Math.round(amount) }));
+  return found.sort((a, b) => b.blocks.length - a.blocks.length);
 }
