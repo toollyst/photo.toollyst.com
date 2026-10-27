@@ -333,10 +333,6 @@ function* pixelsPlan(picture: Pixels, cut: Cut): Plan<PixelReading> {
   return out;
 }
 
-/** `pixelRows` of the whole picture, on this thread. */
-export const pixelsOf = (picture: Pixels): PixelReading =>
-  runPlan(pixelsPlan(picture, WHOLE));
-
 /** Rows `from`–`to` of `values` weighed: each times its weight (`share`, as floats). */
 export function weighRows({
   values,
@@ -1215,7 +1211,7 @@ export const growColumnsTask = task('growColumns', growColumns, (j) => [
   columnsWritten(j.out, j.width, j.height, j.from, j.to),
 ]);
 
-/** `grow` as a plan, its rows then its columns cut as `cut`; without what is in `cutOut` when given (`ringOf`). */
+/** The mask grown by `reach` pixels every way (a square), its rows then its columns cut as `cut`; without what is in `cutOut` when given (`ringOf`). */
 export function* growPlan(
   mask: Mask,
   width: number,
@@ -1254,14 +1250,6 @@ export function* growPlan(
   );
   return out;
 }
-
-/** The mask grown by `reach` pixels every way (a square). */
-export const grow = (
-  mask: Mask,
-  width: number,
-  height: number,
-  reach: number,
-): Mask => runPlan(growPlan(mask, width, height, reach, WHOLE));
 
 /** The pixels just around a mask: within `reach` of it, not in it. */
 export const ringOf = (
