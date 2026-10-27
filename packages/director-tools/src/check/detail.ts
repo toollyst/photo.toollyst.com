@@ -591,14 +591,7 @@ export function detailMatch(
   if (problem) return problem;
   const part = options.part ?? (before ? changedOf(picture, before) : null);
   if (!part) {
-    return kinds
-      ? detailOfWhole(readingOf(picture), kinds)
-      : {
-          fine: NONE,
-          middle: NONE,
-          notJudged:
-            'detail is judged against its own kind: give kinds or a part',
-        };
+    return kinds ? detailOfWhole(readingOf(picture), kinds) : unjudged();
   }
   const around = partReading(picture, part);
   if (!around) return { fine: NONE, middle: NONE };
@@ -609,19 +602,31 @@ export function detailMatch(
   });
 }
 
+/** Nothing to judge detail against: no kinds and no part. */
+const unjudged = (): DetailMatch => ({
+  fine: NONE,
+  middle: NONE,
+  notJudged: 'detail is judged against its own kind: give kinds or a part',
+});
+
 /**
- * `detailMatch` of a given part (`options.part`; else as `detailMatch`),
- * the passes it reads run by `runner`.
+ * `detailMatch`, the passes it reads run by `runner` (the whole picture
+ * by kind, or the part); a part changed from `before` is found here.
  */
 export async function detailMatchOn(
   picture: Pixels,
   options: DetailOptions,
   runner: Runner,
 ): Promise<DetailMatch | MeasureProblem> {
-  const { part, before, kinds } = options;
-  if (!part) return detailMatch(picture, options);
-  const problem = sizeProblem(picture, { before, kinds, part });
+  const { before, kinds } = options;
+  const problem = sizeProblem(picture, { before, kinds, part: options.part });
   if (problem) return problem;
+  const part = options.part ?? (before ? changedOf(picture, before) : null);
+  if (!part) {
+    if (!kinds) return unjudged();
+    const reading = readingOf(picture, undefined, runner);
+    return runPlanOn(detailWholePlan(reading, kinds), runner);
+  }
   const around = await partReadingOn(picture, part, runner, ['bands', 'ring']);
   if (!around) return { fine: NONE, middle: NONE };
   const { box } = around.reading;

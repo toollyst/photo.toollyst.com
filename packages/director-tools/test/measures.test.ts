@@ -1387,6 +1387,8 @@ describe('a picture of 24 MP, on a pool of workers', () => {
       lines: lineBreaks(pic, round),
       noise: noiseMatch(pic, round),
       detail: detailMatch(pic, { part: round, before }),
+      byKind: detailMatch(pic, { kinds }),
+      changed: detailMatch(pic, { before }),
     };
     expect(one.lines).not.toEqual([]);
     for (const shared of [true, false]) {
@@ -1398,6 +1400,8 @@ describe('a picture of 24 MP, on a pool of workers', () => {
           lines: await lineBreaksOn(pic, round, runner),
           noise: await noiseMatchOn(pic, round, runner),
           detail: await detailMatchOn(pic, { part: round, before }, runner),
+          byKind: await detailMatchOn(pic, { kinds }, runner),
+          changed: await detailMatchOn(pic, { before }, runner),
         }).toEqual(one);
         const short = { kinds: kinds.subarray(1) };
         expect(isMeasureProblem(tellsOf(pic, short))).toBe(true);
