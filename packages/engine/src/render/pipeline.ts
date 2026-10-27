@@ -174,9 +174,12 @@ function otherPhoto(
   if (pinned) pin([at]);
   /** Its picture read back from the scratch, the handle's own. */
   let back: Promise<Surface | null> | null = null;
-  /** Where its pixels are now: on the scratch once the engine wrote them there. */
+  /**
+   * Where its pixels are now: on the scratch once the engine wrote them
+   * there, but a picture a layer has (pinned) stays till it is let go.
+   */
   const now = async () => {
-    const moved = at.device ? movedTo(at) : null;
+    const moved = at.device && !pinned ? movedTo(at) : null;
     if (moved) {
       pin([moved]);
       if (pinned) unpin([at]);

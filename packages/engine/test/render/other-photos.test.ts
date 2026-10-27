@@ -365,6 +365,34 @@ describe('another photo a long step reads', () => {
     other.done();
   });
 
+  it('keeps the picture a layer has where it is till the layer lets it go', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    useScratch(scratch, standCodec(device).codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    const onGpu = c.source as Surface;
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    const picture = await other.picture();
+    // Memory is short: c is written to the scratch, its picture let go.
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(c.source).toBeNull();
+    // The layer reads it again: the picture it has, still open.
+    expect(await other.picture()).toBe(picture);
+    await swept();
+    expect(isClosed(onGpu)).toBe(false);
+    other.letGo();
+    await swept();
+    expect(isClosed(onGpu)).toBe(true);
+    expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(1)));
+    other.done();
+  });
+
   it('holds none of the shots a merge reads a band at a time on the GPU past the budget', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     useScratch(scratch, standCodec(device).codec);
