@@ -1255,12 +1255,14 @@ describe('a picture of 2048 × 2048', () => {
 describe('a picture of 24 MP, on a pool of workers', () => {
   // The budget: the whole picture's tells (detail by kind with them)
   // under a second, a part 600 px across under a tenth, each measure.
-  // Held on each run's longest path (this thread's time and each batch's
-  // longest job, the handing over of the bytes in it): the wall time
-  // with a free core for every job, which the load of the machine, or
-  // every package's tests at once, does not lengthen. The best of three,
-  // on 4 workers. On an M-series Mac with 10 cores (load 4–7): the tells
-  // ran about 0.6 s wall, a part 60–95 ms.
+  // Held on each run's longest path (this thread's time, and each
+  // batch's busiest worker, its handing back in it, and its least hand-
+  // over): the wall time with a free core for every worker, which the
+  // load of the machine, or every package's tests at once, does not
+  // lengthen. The best of three, on 4 workers. And loosely on the wall
+  // time, twice the budget, when the machine had a core to spare for
+  // each worker and the test. On an M-series Mac with 10 cores (load
+  // 4–7): the tells ran about 0.6 s wall, a part 60–95 ms.
   const BUDGET = { whole: 1000, part: 100 };
 
   test('the whole picture within a second, a part within a tenth', async () => {
@@ -1304,23 +1306,27 @@ describe('a picture of 24 MP, on a pool of workers', () => {
       };
       const took: Record<string, string> = {};
       const paths: Record<string, number> = {};
+      const walls: Record<string, number> = {};
       for (const [name, run] of Object.entries(runs)) {
         await run();
         let best = Number.POSITIVE_INFINITY;
+        let bestWall = Number.POSITIVE_INFINITY;
         for (let i = 0; i < 3; i++) {
-          const { wall, path, load } = await pool.time(run);
+          const { wall, path, load, spare } = await pool.time(run);
           best = Math.min(best, path);
+          if (spare) bestWall = Math.min(bestWall, wall);
           took[name] =
             `${took[name] ?? ''} ${Math.round(path)}/${Math.round(wall)} ms (load ${load.toFixed(0)})`;
         }
         paths[name] = best;
+        if (bestWall < Number.POSITIVE_INFINITY) walls[name] = bestWall;
       }
       // Each measure's longest path / wall, in the message when it fails.
       const over = Object.entries(paths)
-        .filter(
-          ([name, path]) =>
-            path >= (name === 'tells' ? BUDGET.whole : BUDGET.part),
-        )
+        .filter(([name, path]) => {
+          const budget = name === 'tells' ? BUDGET.whole : BUDGET.part;
+          return path >= budget || (walls[name] ?? 0) >= 2 * budget;
+        })
         .map(([name]) => `${name}:${took[name]}`);
       expect(over).toEqual([]);
     } finally {
