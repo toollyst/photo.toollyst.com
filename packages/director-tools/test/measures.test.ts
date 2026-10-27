@@ -549,15 +549,17 @@ function ground(
   return { width: S, height: S, data };
 }
 
-/** `into` with the square 300–428 px of `from` pasted in. */
+/** `into` with the square of `from` from `at` px, `size` across (300–428 px), pasted in. */
 function pasted(
   into: { width: number; height: number; data: Uint8ClampedArray },
   from: { data: Uint8ClampedArray },
+  at = 300,
+  size = 128,
 ) {
   const data = Uint8ClampedArray.from(into.data);
-  for (let y = 300; y < 428; y++) {
-    const at = (y * S + 300) * 4;
-    data.set(from.data.subarray(at, at + 128 * 4), at);
+  for (let y = at; y < at + size; y++) {
+    const i = (y * S + at) * 4;
+    data.set(from.data.subarray(i, i + size * 4), i);
   }
   return { width: S, height: S, data };
 }
@@ -606,6 +608,35 @@ describe('finding where it was touched, from the picture alone', () => {
           expect(start).toBeLessThanOrEqual(0.625);
           expect(start + size).toBeGreaterThanOrEqual(0.8);
           expect(start + size).toBeLessThanOrEqual(0.9);
+        }
+      }
+    }
+  });
+
+  test('the least pastes the grid finds where it is clear: 96 px in a window, 123 px anywhere', () => {
+    // Windows start every 64 px: 96 px from 336 is in the one from 320
+    // (56 % of it); 123 px from 290 (34 past a start, the worst place)
+    // covers 94 px of the best each way (53 %).
+    const raw = ground();
+    const saved = jpeg(raw, 85);
+    for (const [at, size] of [
+      [336, 96],
+      [290, 123],
+    ]) {
+      for (const from of [raw, jpeg(raw, 85, 3, 5)]) {
+        const { places } = findTells(pasted(saved, from, at, size));
+        expect(places).toHaveLength(1);
+        const [{ area, by }] = places;
+        expect(by).toContain('grid');
+        // Where the paste is, a window round.
+        for (const [start, length] of [
+          [area.x, area.width],
+          [area.y, area.height],
+        ]) {
+          expect(start * S).toBeLessThanOrEqual(at);
+          expect(start * S).toBeGreaterThanOrEqual(at - 128);
+          expect((start + length) * S).toBeGreaterThanOrEqual(at + size - 64);
+          expect((start + length) * S).toBeLessThanOrEqual(at + size + 128);
         }
       }
     }

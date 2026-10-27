@@ -448,9 +448,11 @@ function lostGrid(
  * read as touched, so it is not judged. Grid, when the picture carries a
  * JPEG grid: 128 px windows (64 px apart) where under half of what their
  * neighbours of a like texture show is left, and surely so, counted in
- * the 8 px segments along the cells' sides. A paste shows when it covers
- * over half a window: from about 91 px across where it lines up with one,
- * 123 px wherever it falls. With no grid (not a JPEG, resized, or of
+ * the 8 px segments along the cells' sides. A paste can show only when
+ * it covers over half a window, so it must be at least about 91 px
+ * across where it lines up with one and 123 px wherever it falls; at
+ * those sizes it shows where the grid is clear (quality 85), and may not
+ * where it is fainter. With no grid (not a JPEG, resized, or of
  * quality about 95 and over) it is not judged, and `notJudged` says so;
  * `gridJudged` is how much of the picture a paste would show in, and
  * with a grid too faint for any (or a picture too small for windows to
