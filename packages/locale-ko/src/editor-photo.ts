@@ -12,6 +12,8 @@ export const editorPhoto: Messages = {
   'The photo could not be processed.': '사진을 처리하지 못했습니다.',
   '“{name}” couldn’t be made: {why}':
     '“{name}” 사진을 만들지 못했습니다: {why}',
+  'A photo it shows changed while it was being made. Try again.':
+    '보여 주는 사진이 만드는 동안 바뀌었습니다. 다시 시도하세요.',
 
   // features/open-photo
   'Drop to open': '놓아서 열기',

@@ -10,6 +10,7 @@ import {
 import {
   type AreaJob,
   type AreaReport,
+  changedMeanwhile,
   combinePaths,
   isTraceStopped,
   outlineText,
@@ -150,6 +151,20 @@ export function photoPorts(
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const computed = () => usePhotoStore.getState().computePhoto(photoId);
+  /**
+   * What `ask` reads of the photo as it is computed now; asked once more,
+   * once it is computed again, when a photo it reads changed meanwhile.
+   */
+  const fresh = async <T>(ask: () => Promise<T>): Promise<T> => {
+    await computed();
+    try {
+      return await ask();
+    } catch (error) {
+      if (!changedMeanwhile(error)) throw error;
+      await computed();
+      return ask();
+    }
+  };
   return {
     // The canvas at full size, as the document says (RT-184).
     frame: layerFrame(photo, document),
@@ -158,11 +173,8 @@ export function photoPorts(
     paper: loadPaper,
     // The font's files load when first needed.
     outlineText: (props, frame) => outlineText(props, frame),
-    async bake(plan) {
-      // The worker draws on the photo's latest pixels.
-      await computed();
-      return bakePixels(photoId, plan);
-    },
+    // The worker draws on the photo's latest pixels.
+    bake: (plan) => fresh(() => bakePixels(photoId, plan)),
     async cameraData() {
       const origin = photoOrigin(photoId);
       const file = origin?.kind === 'file' ? origin.file : null;
@@ -172,13 +184,11 @@ export function photoPorts(
       return linear;
     },
     async maskAsset(job) {
-      await computed();
-      const report = await areaPixels(photoId, job);
+      const report = await fresh(() => areaPixels(photoId, job));
       return report ? addAsset(report.blob) : null;
     },
     async areaBounds(job) {
-      await computed();
-      const report = await areaPixels(photoId, job);
+      const report = await fresh(() => areaPixels(photoId, job));
       // Measured by the render worker as it wrote the mask: not read here.
       const box = report?.bounds;
       if (!report || !box) return null;
@@ -191,11 +201,10 @@ export function photoPorts(
       };
     },
     async faces(on) {
-      await computed();
-      const now = usePhotoStore.getState().photos[photoId] ?? photo;
-      const key = on === 'photo' ? 'source' : layerFrameKey(now);
-      const bitmap = await renderEngine.frame(photoId, key, {
-        maxSide: FACE_SIDE,
+      const bitmap = await fresh(() => {
+        const now = usePhotoStore.getState().photos[photoId] ?? photo;
+        const key = on === 'photo' ? 'source' : layerFrameKey(now);
+        return renderEngine.frame(photoId, key, { maxSide: FACE_SIDE });
       });
       try {
         return await findFaces(bitmap);
@@ -204,28 +213,30 @@ export function photoPorts(
       }
     },
     async bodies() {
-      await computed();
-      const now = usePhotoStore.getState().photos[photoId] ?? photo;
-      const bitmap = await renderEngine.frame(photoId, layerFrameKey(now), {
-        maxSide: FACE_SIDE,
+      const bitmap = await fresh(() => {
+        const now = usePhotoStore.getState().photos[photoId] ?? photo;
+        return renderEngine.frame(photoId, layerFrameKey(now), {
+          maxSide: FACE_SIDE,
+        });
       });
       return findBodies(bitmap);
     },
     async people() {
-      await computed();
-      const now = usePhotoStore.getState().photos[photoId] ?? photo;
-      // The size the render worker looks for people at, so both number them alike.
-      const bitmap = await renderEngine.frame(photoId, layerFrameKey(now), {
-        maxSide: PEOPLE_SIDE,
+      const bitmap = await fresh(() => {
+        const now = usePhotoStore.getState().photos[photoId] ?? photo;
+        // The size the render worker looks for people at, so both number them alike.
+        return renderEngine.frame(photoId, layerFrameKey(now), {
+          maxSide: PEOPLE_SIDE,
+        });
       });
       return findPeople(bitmap);
     },
-    async trace(job, settings) {
-      await computed();
-      // The worker traces the photo's pixels, so it must have it open.
-      void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
-      return tracePixels(photoId, [job, settings], signal);
-    },
+    trace: (job, settings) =>
+      fresh(() => {
+        // The worker traces the photo's pixels, so it must have it open.
+        void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
+        return tracePixels(photoId, [job, settings], signal);
+      }),
     keep: async (picture) => addAsset(await pixelFileOf(picture)),
     // Drawn apart from the photo: a version of it, nothing about it changed.
     pixels: (document, longestSide) =>

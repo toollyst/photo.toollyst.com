@@ -1,5 +1,11 @@
 import { jobsOf, type Step, stepRefs } from '@photo/doc';
-import { type OutputReport, ReadFailed, renderEngine } from '@photo/engine';
+import {
+  CHANGED_MEANWHILE,
+  changedMeanwhile,
+  type OutputReport,
+  ReadFailed,
+  renderEngine,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
@@ -32,6 +38,14 @@ const causes = new Map<string, Set<string>>();
  * until its steps change.
  */
 const failedFor = new Map<string, Step[]>();
+/**
+ * The steps a photo's run was asked again for, a photo it reads having
+ * changed while it ran (`changedMeanwhile`): asked again once, the second
+ * time it fails as it says.
+ */
+const againFor = new Map<string, Step[]>();
+/** How long a run a photo it reads changed under waits before it is asked again: that photo's new run is asked for meanwhile. */
+const AGAIN_MS = 100;
 
 const UNAVAILABLE = msg('This tool is not available.');
 
@@ -144,6 +158,7 @@ export function cancelPipeline(photoId: string) {
   causes.delete(photoId);
   settles.delete(photoId);
   failedFor.delete(photoId);
+  againFor.delete(photoId);
   dropResults(photoId);
   forgetOutputMadeFrom(photoId);
   renderEngine.close(photoId);
@@ -279,6 +294,7 @@ async function run(photoId: string) {
     }
     if (!current()) return;
     failedFor.delete(photoId);
+    againFor.delete(photoId);
     store().setOutput(photoId, asset, report?.note, tiles, report?.document);
     noteOutputMadeFrom(photoId, photo, chain, reads);
     // Photos that combine this one pick up the new result.
@@ -286,6 +302,14 @@ async function run(photoId: string) {
   } catch (error) {
     if (!current()) return;
     flushResults(photoId);
+    // A photo it reads changed while it ran, before that photo's new run
+    // was asked for (its result made into a file first): no failure. It
+    // runs again once that run is asked for, or after a moment.
+    if (changedMeanwhile(error) && againFor.get(photoId) !== photo.steps) {
+      againFor.set(photoId, photo.steps);
+      schedulePipeline(photoId, { delay: AGAIN_MS, via });
+      return;
+    }
     failedFor.set(photoId, photo.steps);
     store().setOutputNote(photoId, failedWhy(error));
     // Photos that combine this one may wait on its new result (the worker
@@ -294,6 +318,15 @@ async function run(photoId: string) {
   }
   if (current() && !timers.has(photoId)) store().setComputing(photoId, false);
 }
+
+/** What the worker says when a photo a run reads changed under it (`CHANGED_MEANWHILE`, for an agent), as a person reads it. */
+const CHANGED = msg(
+  'A photo it shows changed while it was being made. Try again.',
+);
+
+/** The engine's why, as a person reads it. */
+const said = (why: string) =>
+  why === CHANGED_MEANWHILE ? translate(CHANGED) : why;
 
 /** Why a run failed, as the photo shows it: a photo its steps read that failed, by its name. */
 function failedWhy(error: unknown): string {
@@ -305,7 +338,7 @@ function failedWhy(error: unknown): string {
   return read && name
     ? translate('“{name}” couldn’t be made: {why}', {
         name: shortenMiddle(name),
-        why: read.why,
+        why: said(read.why),
       })
-    : error.message;
+    : said(error.message);
 }
