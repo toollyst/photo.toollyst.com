@@ -361,16 +361,16 @@ export const kindsTask = task('kinds', blockKindRows, {
 /**
  * Each block's mean of a band over its seen pixels (-1 with none), for
  * the blocks in rows `from`–`to` (whole strips) of the picture, into
- * `energy`: the grain's pixel by pixel (`seen`, or all), the clumps' by
- * their half-size pixels, each weighed by how much of it is seen
- * (`share`). Each row's run through a block added to the block's sums,
- * in the pixels' order.
+ * `energy`, each of the band's pixels weighed by `weights`: the grain's
+ * pixel by pixel (whether it is seen, or all), the clumps' by their
+ * half-size pixels (how much of each is seen, its level's share). Each
+ * row's run through a block added to the block's sums, in the pixels'
+ * order.
  */
 export function blockMeanRows({
   values,
   shift,
-  seen,
-  share,
+  weights,
   width,
   height,
   rowWidth,
@@ -381,8 +381,7 @@ export function blockMeanRows({
 }: {
   values: Float32Array;
   shift: number;
-  seen: Mask | undefined;
-  share: Float32Array;
+  weights: Mask | Float32Array | undefined;
   width: number;
   height: number;
   rowWidth: number;
@@ -408,19 +407,11 @@ export function blockMeanRows({
       const end = row + Math.min(rowWidth, x + small);
       let total = sum[b];
       let many = count[b];
-      if (!shift) {
-        for (let p = row + x; p < end; p++) {
-          if (seen && !seen[p]) continue;
-          total += values[p];
-          many += 1;
-        }
-      } else {
-        for (let q = row + x; q < end; q++) {
-          const weight = share[q];
-          if (!weight) continue;
-          total += values[q] * weight;
-          many += weight;
-        }
+      for (let p = row + x; p < end; p++) {
+        const weight = weights ? weights[p] : 1;
+        if (!weight) continue;
+        total += values[p] * weight;
+        many += weight;
       }
       sum[b] = total;
       count[b] = many;
@@ -433,13 +424,12 @@ export function blockMeanRows({
   }
 }
 
-/** `blockMeanRows` as a task: each job reads its strips' rows (of the band's level), and writes their rows of blocks. */
+/** `blockMeanRows` as a task: each job reads its strips' rows (of the band's level) and their weights, and writes their rows of blocks. */
 export const meansTask = task('means', blockMeanRows, {
   reads: (j) => {
     const from = j.from >> j.shift;
     const to = Math.ceil(j.to / (1 << j.shift));
-    const weights = j.shift ? [j.share] : j.seen ? [j.seen] : [];
-    return [j.values, ...weights].map((array) =>
+    return [j.values, ...(j.weights ? [j.weights] : [])].map((array) =>
       rowsPart(array, j.rowWidth, from, to),
     );
   },
@@ -533,8 +523,8 @@ function* neighbourPlan(
     rangesOf(height, cut.bands, STRIP).map(([from, to]) => ({
       values: band.values,
       shift: band.shift,
-      seen,
-      share,
+      // Only the weights it reads, so no more goes to a worker.
+      weights: band.shift ? share : seen,
       width,
       height,
       rowWidth: band.width,

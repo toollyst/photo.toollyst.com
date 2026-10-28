@@ -405,8 +405,7 @@ describe('the detail of a whole picture cut into bands', () => {
           for (const [from, to] of rangesOf(height, cut, STRIP)) {
             blockMeanRows({
               ...size,
-              seen: half.all ? undefined : seen,
-              share: half.share,
+              weights: size.shift ? half.share : half.all ? undefined : seen,
               width,
               height,
               energy,
