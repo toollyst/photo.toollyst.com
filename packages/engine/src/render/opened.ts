@@ -6,6 +6,7 @@ import { fitScale } from './canvas';
 import { colorsOfFile, type FileColors, floatsOfColors } from './files';
 import { programPicture } from './gpu/color-program';
 import { gpuDevice } from './gpu/device';
+import { finitePicture } from './gpu/finite';
 import { inkLevelsOf, shownInkPicture } from './gpu/ink';
 import {
   closePicture,
@@ -22,7 +23,8 @@ import type { SeparatedInk } from './protocol';
  * (`shownInkPicture`) and an RGB profile made of tables read by its own
  * steps for each pixel (`workingSpaceProgram`), where the 8-bit engine
  * reads 17 tables of 17³ and a 65³ grid of results; any other file
- * brought in on this thread exactly (`toWorkingSpace`). A picture too
+ * brought in on this thread exactly (`toWorkingSpace`); NaN and ±∞ cleaned
+ * as they come in (`core/finite.ts`). A picture too
  * large for the GPU at once is worked out on this thread as before
  * (`floatsOfColors`). And a picture file separated for the press on the
  * GPU (`inkLevelsOf`), where the 8-bit engine reads a 33³ table.
@@ -68,10 +70,17 @@ export function pictureOfColors(
   const { floats } = colors;
   const { width, height } = floats;
   const program = workingSpaceProgramOf(floats);
+  // NaN and ±∞ cleaned as they come in (`core/finite.ts`).
   if (!program) {
-    return pictureOfFloats(device, width, height, toWorkingSpace(floats).data);
+    return finitePicture(
+      device,
+      pictureOfFloats(device, width, height, toWorkingSpace(floats).data),
+    );
   }
-  const own = pictureOfFloats(device, width, height, floats.data);
+  const own = finitePicture(
+    device,
+    pictureOfFloats(device, width, height, floats.data),
+  );
   try {
     return programPicture(device, own, program);
   } finally {

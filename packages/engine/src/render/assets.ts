@@ -2,6 +2,7 @@ import { isFloatTiff, rgbaBytesOf } from '../codecs/float-tiff';
 import { retire, scheduleSweep } from './cache';
 import { type PixelBand, readPixelFile, readPixelFileBands } from './files';
 import { forgetAssetTable } from './gpu/asset-tables';
+import { finitePicture } from './gpu/finite';
 import {
   closePicture,
   newPicture,
@@ -15,7 +16,8 @@ import { assets, tick } from './state';
  * every photo. The file stays; the decoded pixels are let go like the steps'.
  * The pixels the app makes are float TIFFs (`codecs/float-tiff.ts`, RT-129):
  * read back to their floats by the file workers (`files.ts`, RT-140) and
- * put up on the GPU as they are (`pictureOfAssetFile`, kept per device
+ * put up on the GPU as they are but NaN and ±∞ (`core/finite.ts`;
+ * `pictureOfAssetFile`, kept per device
  * by `gpu/asset-pictures.ts`); a mask's one sample is its alpha. Other
  * pictures (a photo the person placed, a Photoshop file's layers) the
  * platform decodes. What draws an area's shape from an asset reads it in
@@ -34,7 +36,7 @@ async function bitmapOf(blob: Blob): Promise<ImageBitmap> {
 
 /**
  * An asset's file on the GPU, as the GPU engine takes it in (P7): a float
- * TIFF's floats every bit as written, put up a band at a time as the file
+ * TIFF's floats every bit as written but NaN and ±∞ (`core/finite.ts`), put up a band at a time as the file
  * workers read them (a mask's one sample as its alpha over black, as
  * `rgbaBytesOf` makes it), any other picture as the platform decodes it.
  * A new picture.
@@ -53,24 +55,30 @@ export async function pictureOfAssetFile(
   }
   let made: Picture | undefined;
   try {
-    return await readPixelFileBands(blob, ({ width, height, samples }) => {
-      const picture = newPicture(device, width, height);
-      made = picture;
-      const band: PixelBand = (floats, top, rows) => {
-        let rgba = floats;
-        if (samples === 1) {
-          rgba = new Float32Array(floats.length * 4);
-          for (let p = 0; p < floats.length; p++) rgba[p * 4 + 3] = floats[p];
-        }
-        device.queue.writeTexture(
-          { texture: picture.texture, origin: [0, top] },
-          rgba,
-          { bytesPerRow: width * 16, rowsPerImage: rows },
-          [width, rows],
-        );
-      };
-      return [picture, band];
-    });
+    const read = await readPixelFileBands(
+      blob,
+      ({ width, height, samples }) => {
+        const picture = newPicture(device, width, height);
+        made = picture;
+        const band: PixelBand = (floats, top, rows) => {
+          let rgba = floats;
+          if (samples === 1) {
+            rgba = new Float32Array(floats.length * 4);
+            for (let p = 0; p < floats.length; p++) rgba[p * 4 + 3] = floats[p];
+          }
+          device.queue.writeTexture(
+            { texture: picture.texture, origin: [0, top] },
+            rgba,
+            { bytesPerRow: width * 16, rowsPerImage: rows },
+            [width, rows],
+          );
+        };
+        return [picture, band];
+      },
+    );
+    made = undefined;
+    // NaN and ±∞ (a Photoshop file's 32-bit layer) cleaned as they come in.
+    return finitePicture(device, read);
   } catch (error) {
     if (made) closePicture(device, made);
     throw error;
