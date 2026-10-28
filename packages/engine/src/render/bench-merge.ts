@@ -7,7 +7,8 @@ import { panoramaTiles } from '../layers/panorama/gpu';
 import { MATCH_SIDE } from '../layers/panorama/match';
 import { ALIGN_SIDE, scaled } from '../layers/stack/align-size';
 import { gpuStack, grayAt } from '../layers/stack/gpu';
-import { alignAffine, IDENTITY, warpLayer } from '../stack/align';
+import { mergeOn } from '../layers/stack/merge-gpu';
+import { alignAffine, IDENTITY, type Warp, warpLayer } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
 import { fillEdges } from '../stack/fill-edges';
 import {
@@ -39,11 +40,13 @@ import {
   shownApart,
 } from './bench-pictures';
 import { createCanvas } from './canvas';
+import { gridOfPicture, rowsInMemory } from './gpu/bands';
 import { gpuDevice } from './gpu/device';
 import { otherOfPicture } from './gpu/other-photo';
 import {
   closePicture,
   floatsOf,
+  newPicture,
   type Picture,
   pictureOfFloats,
 } from './gpu/picture';
@@ -409,14 +412,20 @@ export async function exactMerges(
   return out;
 }
 
-/** The shots a pixel's median takes each way on the GPU: by the network's reach, selected, by bits. */
-const MANY = [40, 81, 301];
+/**
+ * The shots a pixel's median takes each way on the GPU: by the network's
+ * reach, by bits a workgroup's pixels together (as many as its memory
+ * holds and fewer), and past that a pixel alone.
+ */
+const MANY = [40, 81, 160, 301, 1342, 1400];
 
 /**
  * The median of many shots on the GPU against `stackPixels` on their
  * floats (`stack many n`): the pixels whose float bits differ, each way a
  * pixel's middle ones are found (`MANY`), on shots with values shared,
- * below black and past white.
+ * below black and past white; and again with each shot but the first
+ * moved by whole pixels, so each pixel's count of shots that cover it
+ * differs, odd, even and one (`stack many moved n`).
  */
 export async function exactManyMedians(
   layers: CompositeLayers,
@@ -477,11 +486,61 @@ export async function exactManyMedians(
         }
       }
       out[`stack many ${n}`] = apart;
+      out[`stack many moved ${n}`] = await movedMedianApart(
+        device,
+        shots,
+        pictures,
+      );
     } finally {
       for (const picture of pictures) closePicture(device, picture);
     }
   }
   return out;
+}
+
+/** The pixels whose float bits differ between the GPU's median of `shots` moved and `stackPixels`'. */
+async function movedMedianApart(
+  device: GPUDevice,
+  shots: Floats[],
+  pictures: Picture[],
+): Promise<number> {
+  const { width: w, height: h } = shots[0];
+  const warps = shots.map((_, k): Warp | null =>
+    k ? [1, 0, 0, 1, (k % 9) * 4 - 16, (k % 7) * 3 - 9] : null,
+  );
+  const output = newPicture(device, w, h);
+  try {
+    await mergeOn(
+      rowsInMemory(device),
+      pictures.map((picture, k) => ({
+        image: gridOfPicture(picture),
+        warp: warps[k],
+      })),
+      'median',
+      gridOfPicture(output),
+    );
+    const gpu = new Uint32Array((await floatsOf(device, output)).buffer);
+    const lined = shots.map((shot, k) => {
+      const layer = layerOf(shot, w, h);
+      const warp = warps[k];
+      return warp
+        ? warpLayer(layer, warp)
+        : { image: layer, covered: new Uint8Array(w * h).fill(1) };
+    });
+    const exact = stackPixels(
+      lined.map(({ image }) => image),
+      'median',
+      lined.map(({ covered }) => covered),
+    ).data;
+    const want = new Uint32Array(exact.buffer);
+    let apart = 0;
+    for (let p = 0; p < w * h; p++) {
+      if ([0, 1, 2].some((c) => gpu[p * 4 + c] !== want[p * 3 + c])) apart++;
+    }
+    return apart;
+  } finally {
+    closePicture(device, output);
+  }
 }
 
 /**

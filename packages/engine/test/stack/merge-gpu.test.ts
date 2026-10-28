@@ -369,7 +369,7 @@ function pixelOf(name: string): Pixel {
     const [mode, more] = rest;
     if (mode === 'median') {
       const count = Number(more);
-      const byBits = name.endsWith(' by bits');
+      const byBits = name.endsWith(' by bits') || name.includes(' shared ');
       // Read from the pile, or lined up straight from the shots.
       const straight = name.endsWith(' lined');
       return (x, y, ins, _values, table, size, _note, pile) => {
@@ -589,7 +589,9 @@ function fakeGpu() {
               ? [256, 1]
               : label.startsWith('boxes down')
                 ? [1, 256]
-                : [16, 16];
+                : label.includes(' shared ')
+                  ? [Number(label.split(' ').at(-1)), 1]
+                  : [16, 16];
     const first =
       label === 'box down'
         ? Math.floor(from / groupHeight) * groupHeight
@@ -882,12 +884,13 @@ const CASES: { mode: string; warps: (Warp | null)[]; picks: number[] }[] = [
   ),
   many('median', 18),
   many('focus', 18),
-  // Past the network: each pixel's middle ones selected; past what a
-  // pixel holds, selected by their bits.
+  // Past the network: by their bits, a workgroup's pixels together;
+  // past what its memory holds, a pixel alone.
   many('median', 70),
   many('median', 71),
   many('median', 300),
   many('median', 301),
+  many('median', 1400),
 ];
 
 /** `count` shots of the three, every other one moved a little differently. */
@@ -1299,8 +1302,9 @@ describe('the GPU merge, pass by pass', () => {
   it('says which pass the GPU failed and how, never a blank picture', async () => {
     const all = shots();
     for (const [mode, count, pass, filter] of [
-      ['median', 70, 'stack median 70', 'validation'],
-      ['median', 300, 'stack median 300 by bits', 'internal'],
+      ['median', 70, 'stack median 70 shared 8', 'validation'],
+      ['median', 300, 'stack median 300 shared 4', 'internal'],
+      ['median', 1400, 'stack median 1400 by bits', 'internal'],
       ['median', 3, 'stack median 3 lined', 'internal'],
       ['median', 20, 'line up', 'out-of-memory'],
       ['mean', 3, 'stack mean', 'out-of-memory'],

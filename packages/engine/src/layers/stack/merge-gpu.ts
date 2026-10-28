@@ -488,80 +488,6 @@ ${sums}
 }
 
 /**
- * The most shots whose median a pixel selects from its own arrays (three
- * of as many floats, 3 KB at most, within the 8 KB a shader's function
- * may hold);
- * past it, it selects the middle ones by their bits (`RADIX`): the same
- * values.
- */
-const SELECTED = 256;
-
-/**
- * The median of each channel of the pile's colors that cover the pixel,
- * each channel's values in its own array, the lower middle one selected
- * in place (Wirth's: partitioned round one of them until it is where it
- * would sort, about twice the values a time), and for an even count the
- * upper middle one found by one more look (the lower one again when more
- * share it, else the least above it): the values sorting finds, not
- * the whole sort a pixel (`stackPixels`).
- */
-const SELECT = (count: number) => /* wgsl */ `
-fn selected(v: ptr<function, array<f32, ${count}>>, n: i32, k: i32) -> f32 {
-  var l = 0;
-  var m = n - 1;
-  while (l < m) {
-    let x = (*v)[k];
-    var i = l;
-    var j = m;
-    loop {
-      while ((*v)[i] < x) { i++; }
-      while (x < (*v)[j]) { j--; }
-      if (i <= j) {
-        let t = (*v)[i];
-        (*v)[i] = (*v)[j];
-        (*v)[j] = t;
-        i++;
-        j--;
-      }
-      if (i > j) { break; }
-    }
-    if (j < k) { l = i; }
-    if (k < i) { m = j; }
-  }
-  return (*v)[k];
-}
-fn middle(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {
-  let rank = select(n / 2, n / 2 - 1, n % 2 == 0);
-  let lower = selected(v, n, rank);
-  if (n % 2 == 1) { return lower; }
-  var within = 0;
-  var above = 0x1.fffffep+127f;
-  for (var i = 0; i < n; i++) {
-    let o = (*v)[i];
-    if (o <= lower) { within++; } else { above = min(above, o); }
-  }
-  return (lower + select(above, lower, within >= rank + 2)) / 2.0;
-}
-fn pixel(x: i32, y: i32) -> vec4f {
-  var r: array<f32, ${count}>;
-  var g: array<f32, ${count}>;
-  var b: array<f32, ${count}>;
-  var n = 0;
-  for (var k = 0; k < ${count}; k++) {
-    let c = pile_load(k, x, y);
-    if (c.a > 0.5) {
-      r[n] = c.r;
-      g[n] = c.g;
-      b[n] = c.b;
-      n++;
-    }
-  }
-  if (n == 0) { return vec4f(0.0, 0.0, 0.0, 1.0); }
-  return vec4f(middle(&r, n), middle(&g, n), middle(&b, n), 1.0);
-}
-`;
-
-/**
  * The median of each channel of the pile's colors that cover the pixel,
  * by their bits in the floats' order (`ordered_of`), 8 at a time from the
  * top: each round reads every shot once and counts, for all three
@@ -726,30 +652,191 @@ ${networkMedian(count, (k) => `shot_at(in${k}, band.inputs[${k}], ${k}, x, y)`)}
   };
 }
 
+/** Threads a workgroup of the shared median (`sharedMedianOf`). */
+const SHARED_THREADS = 64;
+
+/** The workgroup memory every device has (WebGPU's least `maxComputeWorkgroupStorageSize`). */
+const SHARED_BYTES = 16384;
+
+/**
+ * The pixels a workgroup of the shared median takes for `count` shots:
+ * the most (a power of two, at most 16) whose shots' values, and the
+ * counts and finds of each channel, fit in workgroup memory (each of its
+ * arrays taking whole 16 bytes); 0 when not even one does.
+ */
+export function sharedPixels(count: number): number {
+  const held = (bytes: number) => Math.ceil(bytes / 16) * 16;
+  for (let pixels = 16; pixels >= 1; pixels /= 2) {
+    const bytes =
+      held(pixels * 3 * count * 4) +
+      held(pixels * 4) +
+      held(pixels * 3 * 16 * 4) +
+      4 * held(pixels * 3 * 4);
+    if (bytes <= SHARED_BYTES) return pixels;
+  }
+  return 0;
+}
+
+/**
+ * The median of each channel of the pile's colors that cover the pixel,
+ * by their bits in the floats' order (`ordered_of`, as `RADIX`), worked
+ * out by a workgroup together: each pixel's shots read once, `threads` a
+ * pixel, into workgroup memory (those that cover only, in any order),
+ * then 4 bits at a time from the top the values that share what is found
+ * so far counted by their next 4 bits (all three channels at once), down
+ * to the lower middle one; for an even count one more look finds the
+ * upper middle one (the lower one again when more share it, else the
+ * least above it). The very values `RADIX` finds, the pile read once.
+ */
+const SHARED = (count: number, pixels: number) => {
+  const threads = SHARED_THREADS / pixels;
+  return /* wgsl */ `
+const P = ${pixels}u;
+const T = ${threads}u;
+const N = ${count}u;
+var<workgroup> keys: array<u32, ${pixels * 3 * count}>;
+var<workgroup> sizes: array<atomic<u32>, ${pixels}>;
+var<workgroup> bins: array<atomic<u32>, ${pixels * 3 * 16}>;
+var<workgroup> found: array<u32, ${pixels * 3}>;
+var<workgroup> left: array<u32, ${pixels * 3}>;
+var<workgroup> within: array<atomic<u32>, ${pixels * 3}>;
+var<workgroup> above: array<atomic<u32>, ${pixels * 3}>;
+fn ordered_of(v: f32) -> u32 {
+  let b = bitcast<u32>(v);
+  return select(b ^ 0x80000000u, ~b, (b & 0x80000000u) != 0u);
+}
+fn float_of(o: u32) -> f32 {
+  return bitcast<f32>(select(~o, o ^ 0x80000000u, (o & 0x80000000u) != 0u));
+}
+@compute @workgroup_size(${SHARED_THREADS})
+fn main(
+  @builtin(workgroup_id) group: vec3u,
+  @builtin(local_invocation_index) index: u32,
+) {
+  let p = index / T;
+  let t = index % T;
+  let x = i32(group.x * P + p);
+  let y = band.size.z + i32(group.y);
+  let inside = x < band.size.x && y < band.size.w;
+  if (t == 0u) { atomicStore(&sizes[p], 0u); }
+  if (t < 3u) {
+    found[p * 3u + t] = 0u;
+    atomicStore(&within[p * 3u + t], 0u);
+    atomicStore(&above[p * 3u + t], 0xffffffffu);
+  }
+  workgroupBarrier();
+  if (inside) {
+    for (var k = t; k < N; k += T) {
+      let c = pile_load(i32(k), x, y);
+      if (c.a > 0.5) {
+        let at = p * 3u * N + atomicAdd(&sizes[p], 1u);
+        keys[at] = ordered_of(c.r);
+        keys[at + N] = ordered_of(c.g);
+        keys[at + 2u * N] = ordered_of(c.b);
+      }
+    }
+  }
+  workgroupBarrier();
+  let n = atomicLoad(&sizes[p]);
+  let rank = select(n / 2u, max(n / 2u, 1u) - 1u, n % 2u == 0u);
+  if (t < 3u) { left[p * 3u + t] = rank; }
+  var mask = 0u;
+  for (var round = 0u; round < 8u; round++) {
+    let shift = 28u - 4u * round;
+    for (var b = index; b < P * 48u; b += ${SHARED_THREADS}u) { atomicStore(&bins[b], 0u); }
+    workgroupBarrier();
+    for (var ch = 0u; ch < 3u; ch++) {
+      let i = p * 3u + ch;
+      let prefix = found[i];
+      for (var s = t; s < n; s += T) {
+        let o = keys[i * N + s];
+        if ((o & mask) == prefix) { atomicAdd(&bins[i * 16u + ((o >> shift) & 15u)], 1u); }
+      }
+    }
+    workgroupBarrier();
+    if (t < 3u && n > 0u) {
+      let i = p * 3u + t;
+      var l = left[i];
+      var d = 0u;
+      loop {
+        let counted = atomicLoad(&bins[i * 16u + d]);
+        if (l < counted) { break; }
+        l -= counted;
+        d += 1u;
+      }
+      left[i] = l;
+      found[i] |= d << shift;
+    }
+    mask |= 15u << shift;
+    workgroupBarrier();
+  }
+  if (n % 2u == 0u) {
+    for (var ch = 0u; ch < 3u; ch++) {
+      let i = p * 3u + ch;
+      let lower = found[i];
+      var mine = 0u;
+      var least = 0xffffffffu;
+      for (var s = t; s < n; s += T) {
+        let o = keys[i * N + s];
+        if (o <= lower) { mine++; } else { least = min(least, o); }
+      }
+      atomicAdd(&within[i], mine);
+      atomicMin(&above[i], least);
+    }
+  }
+  workgroupBarrier();
+  if (t == 0u && inside) {
+    var median = vec3f(0.0);
+    if (n > 0u) {
+      let i = p * 3u;
+      let found3 = vec3u(found[i], found[i + 1u], found[i + 2u]);
+      let lower = vec3f(float_of(found3.x), float_of(found3.y), float_of(found3.z));
+      median = lower;
+      if (n % 2u == 0u) {
+        let counted = vec3u(atomicLoad(&within[i]), atomicLoad(&within[i + 1u]), atomicLoad(&within[i + 2u]));
+        let least = vec3u(atomicLoad(&above[i]), atomicLoad(&above[i + 1u]), atomicLoad(&above[i + 2u]));
+        let upper = select(least, found3, counted >= vec3u(rank + 2u));
+        median = (lower + vec3f(float_of(upper.x), float_of(upper.y), float_of(upper.z))) / 2.0;
+      }
+    }
+    textureStore(written, vec2i(x, y - band.size.z), vec4f(median, 1.0));
+  }
+}
+`;
+};
+
 /**
  * Each pixel's median of the shots that cover it (`stackPixels`), read
  * from a pile of `count` shots lined up (`pile_load`): by the network
- * (`networkMedian`), selected (`SELECT`) or by bits (`RADIX`), the same
- * values each way.
+ * (`networkMedian`), by bits together in a workgroup (`SHARED`) or, past
+ * what its memory holds, a pixel alone (`RADIX`), the same values each way.
  */
 function medianOf(count: number): BandKernel {
-  const bits = count > SELECTED;
+  const pixels = count > NETWORK ? sharedPixels(count) : 0;
+  if (pixels) {
+    return {
+      name: `stack median ${count} shared ${pixels}`,
+      inputs: 0,
+      output: 4,
+      pile: true,
+      group: { width: pixels, height: 1 },
+      code: SHARED(count, pixels),
+    };
+  }
   return {
-    name: `stack median ${count}${bits ? ' by bits' : ''}`,
+    name: `stack median ${count}${count > NETWORK ? ' by bits' : ''}`,
     inputs: 0,
     output: 4,
     pile: true,
     code:
       count <= NETWORK
         ? networkMedian(count)
-        : bits
-          ? /* wgsl */ `
+        : /* wgsl */ `
 ${RADIX(count)}
 fn pixel(x: i32, y: i32) -> vec4f {
   return vec4f(medians(x, y), 1.0);
 }
-`
-          : SELECT(count),
+`,
   };
 }
 
