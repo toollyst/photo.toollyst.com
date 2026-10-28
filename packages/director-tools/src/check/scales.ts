@@ -335,27 +335,28 @@ function* pixelsPlan(picture: Pixels, cut: Cut): Plan<PixelReading> {
   return out;
 }
 
-/** Rows `from`–`to` of `values` weighed: each times its weight (`share`, as floats). */
+/**
+ * Rows `from`–`to` of `values` weighed into `both`, two floats a pixel:
+ * each value times its weight, then the weight (its share, as a float).
+ */
 export function weighRows({
   values,
   weights,
-  out,
-  share,
+  both,
   width,
   from,
   to,
 }: {
   values: Float32Array;
   weights: Float32Array | Uint8Array;
-  out: Float32Array;
-  share: Float32Array;
+  both: Float32Array;
   width: number;
   from: number;
   to: number;
 }) {
   for (let p = from * width; p < to * width; p++) {
-    share[p] = weights[p];
-    out[p] = values[p] * share[p];
+    both[2 * p + 1] = weights[p];
+    both[2 * p] = values[p] * both[2 * p + 1];
   }
 }
 
@@ -365,45 +366,46 @@ export const weighTask = task('weigh', weighRows, {
     [j.values, j.weights].map((array) =>
       rowsPart(array, j.width, j.from, j.to),
     ),
-  writes: (j) =>
-    [j.out, j.share].map((array) => rowsPart(array, j.width, j.from, j.to)),
+  writes: (j) => [rowsPart(j.both, j.width * 2, j.from, j.to)],
 });
 
-/** Rows `from`–`to` of smoothed weighed values over their smoothed share (`values` where there is none). */
+/** Rows `from`–`to` of smoothed weighed values over their smoothed share (`both`, as `weighRows` made them), into `out` (`values` where there is none). */
 export function unweighRows({
   values,
+  both,
   out,
-  share,
   width,
   from,
   to,
 }: {
   values: Float32Array;
+  both: Float32Array;
   out: Float32Array;
-  share: Float32Array;
   width: number;
   from: number;
   to: number;
 }) {
   for (let p = from * width; p < to * width; p++) {
-    out[p] = share[p] > 1e-6 ? out[p] / share[p] : values[p];
+    const share = both[2 * p + 1];
+    out[p] = share > 1e-6 ? both[2 * p] / share : values[p];
   }
 }
 
 /** `unweighRows` as a task: each job reads and writes its rows. */
 export const unweighTask = task('unweigh', unweighRows, {
-  reads: (j) =>
-    [j.values, j.out, j.share].map((array) =>
-      rowsPart(array, j.width, j.from, j.to),
-    ),
+  reads: (j) => [
+    rowsPart(j.values, j.width, j.from, j.to),
+    rowsPart(j.both, j.width * 2, j.from, j.to),
+  ],
   writes: (j) => [rowsPart(j.out, j.width, j.from, j.to)],
 });
 
-/** A box blur's pass across rows `start`–`end`. */
+/** A box blur's pass across rows `start`–`end`, `channels` floats a pixel. */
 export function acrossRows({
   source,
   target,
   width,
+  channels,
   radius,
   start,
   end,
@@ -411,25 +413,27 @@ export function acrossRows({
   source: Float32Array;
   target: Float32Array;
   width: number;
+  channels: number;
   radius: number;
   start: number;
   end: number;
 }) {
-  boxAcross(source, target, width, radius, 1, start, end);
+  boxAcross(source, target, width, radius, channels, start, end);
 }
 
 /** `acrossRows` as a task: each job reads and writes its rows. */
 export const acrossTask = task('across', acrossRows, {
-  reads: (j) => [rowsPart(j.source, j.width, j.start, j.end)],
-  writes: (j) => [rowsPart(j.target, j.width, j.start, j.end)],
+  reads: (j) => [rowsPart(j.source, j.width * j.channels, j.start, j.end)],
+  writes: (j) => [rowsPart(j.target, j.width * j.channels, j.start, j.end)],
 });
 
-/** A box blur's pass down columns `start`–`end`. */
+/** A box blur's pass down columns `start`–`end`, `channels` floats a pixel. */
 export function downColumns({
   source,
   target,
   width,
   height,
+  channels,
   radius,
   start,
   end,
@@ -438,24 +442,45 @@ export function downColumns({
   target: Float32Array;
   width: number;
   height: number;
+  channels: number;
   radius: number;
   start: number;
   end: number;
 }) {
-  boxDownColumns(source, target, width, height, radius, 1, start, end);
+  boxDownColumns(source, target, width, height, radius, channels, start, end);
 }
+
+/** The floats of columns `start`–`end`, `channels` a pixel. */
+const columnsOf = (
+  array: Float32Array,
+  j: {
+    width: number;
+    height: number;
+    channels: number;
+    start: number;
+    end: number;
+  },
+) =>
+  columnsPart(
+    array,
+    j.width * j.channels,
+    j.height,
+    j.start * j.channels,
+    j.end * j.channels,
+  );
 
 /** `downColumns` as a task: each job reads and writes its columns. */
 export const downTask = task('down', downColumns, {
-  reads: (j) => [columnsPart(j.source, j.width, j.height, j.start, j.end)],
-  writes: (j) => [columnsPart(j.target, j.width, j.height, j.start, j.end)],
+  reads: (j) => [columnsOf(j.source, j)],
+  writes: (j) => [columnsOf(j.target, j)],
 });
 
-/** `data` blurred in place as the engine's `boxBlur` (one value a pixel): its passes across by rows, down by columns. */
+/** `data` (`channels` floats a pixel) blurred in place as the engine's `boxBlur`: its passes across by rows, down by columns. */
 function* boxPlan(
   data: Float32Array,
   width: number,
   height: number,
+  channels: number,
   radii: number[],
   cut: Cut,
 ): Plan<void> {
@@ -468,6 +493,7 @@ function* boxPlan(
         source: data,
         target: buffer,
         width,
+        channels,
         radius,
         start,
         end,
@@ -480,6 +506,7 @@ function* boxPlan(
         target: data,
         width,
         height,
+        channels,
         radius,
         start,
         end,
@@ -493,7 +520,9 @@ function* boxPlan(
  * across, then down; edges held), of the `weights` pixels only: each
  * smoothed value over the smoothed share of them, so what is not weighed
  * adds nothing and a transparent pixel's leftover color makes no edge.
- * Without weights, all of them.
+ * The weighed values and their share are blurred together, two floats a
+ * pixel (each float's arithmetic is that of blurring it alone). Without
+ * weights, all of them.
  */
 export function* blurPlan(
   values: Float32Array,
@@ -506,28 +535,19 @@ export function* blurPlan(
   const out = make(Float32Array, values.length, cut);
   if (!weights) {
     out.set(values);
-    yield* boxPlan(out, width, height, radii, cut);
+    yield* boxPlan(out, width, height, 1, radii, cut);
     return out;
   }
-  const share = make(Float32Array, values.length, cut);
+  const both = make(Float32Array, values.length * 2, cut);
   const rows = rangesOf(height, cut.bands);
   yield batch(
     weighTask,
-    rows.map(([from, to]) => ({
-      values,
-      weights,
-      out,
-      share,
-      width,
-      from,
-      to,
-    })),
+    rows.map(([from, to]) => ({ values, weights, both, width, from, to })),
   );
-  yield* boxPlan(out, width, height, radii, cut);
-  yield* boxPlan(share, width, height, radii, cut);
+  yield* boxPlan(both, width, height, 2, radii, cut);
   yield batch(
     unweighTask,
-    rows.map(([from, to]) => ({ values, out, share, width, from, to })),
+    rows.map(([from, to]) => ({ values, both, out, width, from, to })),
   );
   return out;
 }
