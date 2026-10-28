@@ -13,9 +13,13 @@ const runs = vi.hoisted(() => ({
   /** How each photo's run fails. */
   fails: new Map<string, () => Error>(),
   /** How each photo's next runs end, in turn, before `fails`: made, or failed. */
-  ends: new Map<string, ('made' | (() => Error))[]>(),
+  ends: new Map<string, ('made' | 'held' | (() => Error))[]>(),
   /** How each bake ends, in turn. */
   bakes: [] as ('made' | (() => Error))[],
+  /** A run that ends when the test says (`'held'` in `ends`): how. */
+  held: null as null | ((error: Error) => void),
+  /** The options each photo's runs were asked with, in turn. */
+  options: new Map<string, unknown[]>(),
 }));
 
 vi.mock('@photo/engine', async (original) => {
@@ -30,8 +34,18 @@ vi.mock('@photo/engine', async (original) => {
         photoId: string,
         _: unknown,
         handlers: { onOutput: (report: unknown) => void },
+        options: unknown,
       ) => {
+        runs.options.set(photoId, [
+          ...(runs.options.get(photoId) ?? []),
+          options,
+        ]);
         const end = runs.ends.get(photoId)?.shift();
+        if (end === 'held') {
+          return new Promise((_, reject) => {
+            runs.held = reject;
+          });
+        }
         if (end === 'made') {
           handlers.onOutput({
             blob: null,
@@ -130,6 +144,32 @@ describe('a run that failed', () => {
 });
 
 const changed = () => new Error(CHANGED_MEANWHILE);
+/** A photo `photoId` reads changed while its own run worked it out. */
+const readChanged = (photoId: string) => () =>
+  new ReadFailed(
+    { photoId, why: CHANGED_MEANWHILE },
+    `A photo this reads failed: ${CHANGED_MEANWHILE}`,
+  );
+
+/** The notes photo `id` shows from now on, each time its results change. */
+function notesOf(id: string) {
+  const notes: (string | undefined)[] = [];
+  let was = store().results[id];
+  const stop = usePhotoStore.subscribe((state) => {
+    const now = state.results[id];
+    if (now === was) return;
+    was = now;
+    notes.push(now?.note);
+  });
+  return { notes, stop };
+}
+
+const made = (id: string) =>
+  vi.waitFor(() => {
+    if (store().results[id]?.output === undefined) {
+      throw new Error('Not made yet.');
+    }
+  });
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('a run a photo it reads changed under', () => {
@@ -152,7 +192,7 @@ describe('a run a photo it reads changed under', () => {
     runs.ends.set('twice', [changed, changed]);
     schedulePipeline('twice');
     expect(await noteOf('twice')).toBe(
-      'A photo it shows changed while it was being made. Try again.',
+      'A photo it shows changed while it was being made; it will be made again.',
     );
     await settled();
     expect(runs.ends.get('twice')).toEqual([]);
@@ -161,17 +201,68 @@ describe('a run a photo it reads changed under', () => {
   it('says so in a person’s words for a photo it reads too', async () => {
     open('read2', 'read.png');
     open('reader2', 'reader.png');
-    runs.fails.set(
-      'reader2',
-      () =>
-        new ReadFailed(
-          { photoId: 'read2', why: CHANGED_MEANWHILE },
-          `A photo this reads failed: ${CHANGED_MEANWHILE}`,
-        ),
-    );
+    // Twice: the first time it runs again, saying nothing.
+    runs.fails.set('reader2', readChanged('read2'));
     schedulePipeline('reader2');
     expect(await noteOf('reader2')).toBe(
-      '“read.png” couldn’t be made: A photo it shows changed while it was being made. Try again.',
+      '“read.png” couldn’t be made: A photo it shows changed while it was being made; it will be made again.',
+    );
+  });
+});
+
+describe('a run a photo it reads changed under, again', () => {
+  it('runs again saying nothing for each change from outside, once it said so', async () => {
+    open('drag', 'drag.png');
+    runs.ends.set('drag', [changed, changed]);
+    schedulePipeline('drag');
+    await noteOf('drag');
+    // The photo it reads changes again (a drag): its run asked again.
+    runs.ends.set('drag', [changed, 'made']);
+    const { notes, stop } = notesOf('drag');
+    schedulePipeline('drag');
+    await made('drag');
+    stop();
+    expect(notes).toEqual([undefined]);
+  });
+
+  it('runs again saying nothing when a photo it reads failed for that', async () => {
+    open('read3', 'read3.png');
+    open('reader3', 'reader3.png');
+    runs.ends.set('reader3', [readChanged('read3'), 'made']);
+    schedulePipeline('reader3');
+    await made('reader3');
+    expect(store().results.reader3?.note).toBeUndefined();
+  });
+
+  it('leaves a run an edit already asked for as it was asked', async () => {
+    open('edited', 'edited.png');
+    runs.ends.set('edited', ['held', 'made']);
+    runs.options.delete('edited');
+    schedulePipeline('edited');
+    await vi.waitFor(() => {
+      if (!runs.held) throw new Error('Not running yet.');
+    });
+    // An edit in a row (a slider) asks for the next run meanwhile.
+    schedulePipeline('edited', { delay: 16, settle: 250 });
+    runs.held?.(changed());
+    runs.held = null;
+    await made('edited');
+    expect(runs.options.get('edited')?.at(-1)).toEqual({ settle: 250 });
+  });
+
+  it('names no photo that closed since, in a person’s words', async () => {
+    open('closed-reader', 'closed-reader.png');
+    runs.fails.set(
+      'closed-reader',
+      () =>
+        new ReadFailed(
+          { photoId: 'gone', why: 'This file could not be read.' },
+          'A photo this reads failed: This file could not be read.',
+        ),
+    );
+    schedulePipeline('closed-reader');
+    expect(await noteOf('closed-reader')).toBe(
+      'A photo it shows couldn’t be made: This file could not be read.',
     );
   });
 });

@@ -303,14 +303,18 @@ async function run(photoId: string) {
     if (!current()) return;
     flushResults(photoId);
     // A photo it reads changed while it ran, before that photo's new run
-    // was asked for (its result made into a file first): no failure. It
-    // runs again once that run is asked for, or after a moment.
-    if (changedMeanwhile(error) && againFor.get(photoId) !== photo.steps) {
+    // was asked for (its result made into a file first), here or in a
+    // photo it reads: no failure. It runs again once that run is asked
+    // for, or after a moment; a run already coming (an edit) is that.
+    if (passing(error) && againFor.get(photoId) !== photo.steps) {
+      if (timers.has(photoId)) return;
       againFor.set(photoId, photo.steps);
       schedulePipeline(photoId, { delay: AGAIN_MS, via });
       return;
     }
     failedFor.set(photoId, photo.steps);
+    // Said once: the next change outside gets its quiet run again.
+    againFor.delete(photoId);
     store().setOutputNote(photoId, failedWhy(error));
     // Photos that combine this one may wait on its new result (the worker
     // ended their run for it): they run again, and read what it shows.
@@ -319,9 +323,14 @@ async function run(photoId: string) {
   if (current() && !timers.has(photoId)) store().setComputing(photoId, false);
 }
 
-/** What the worker says when a photo a run reads changed under it (`CHANGED_MEANWHILE`, for an agent), as a person reads it. */
+/** Whether a run failed only because a photo it reads, here or further on, changed while it ran (`CHANGED_MEANWHILE`). */
+const passing = (error: unknown) =>
+  changedMeanwhile(error) ||
+  (error instanceof ReadFailed && error.read.why === CHANGED_MEANWHILE);
+
+/** What the worker says when a photo a run reads changed under it (`CHANGED_MEANWHILE`, for an agent), as a person reads it: it clears itself. */
 const CHANGED = msg(
-  'A photo it shows changed while it was being made. Try again.',
+  'A photo it shows changed while it was being made; it will be made again.',
 );
 
 /** The engine's why, as a person reads it. */
@@ -334,11 +343,15 @@ function failedWhy(error: unknown): string {
     return translate('The photo could not be processed.');
   }
   const read = error instanceof ReadFailed ? error.read : null;
-  const name = read && usePhotoStore.getState().photos[read.photoId]?.name;
-  return read && name
+  if (!read) return said(error.message);
+  const name = usePhotoStore.getState().photos[read.photoId]?.name;
+  // A photo it read that closed since: no name to give.
+  return name
     ? translate('“{name}” couldn’t be made: {why}', {
         name: shortenMiddle(name),
         why: said(read.why),
       })
-    : said(error.message);
+    : translate('A photo it shows couldn’t be made: {why}', {
+        why: said(read.why),
+      });
 }
