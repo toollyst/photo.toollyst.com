@@ -98,10 +98,12 @@ export const WHOLE: Cut = { bands: 1, shared: false };
  * What runs a plan's batches elsewhere (workers, each loading `tasks.ts`
  * and doing each job with `runJob`), in pieces of `bands`: each job (as
  * `sendable` makes it, its parts' buffers `handedOver`) done, in the
- * jobs' order.
+ * jobs' order. `rest` when a plan is done: its workers let their spare
+ * arrays go (`letSpareGo`), after the jobs they were given.
  */
 export type Runner = Cut & {
   map(task: string, jobs: unknown[]): Promise<Done[]>;
+  rest?(): void;
 };
 
 /**
@@ -254,12 +256,17 @@ export function handedOver(sent: unknown): ArrayBufferLike[] {
 /**
  * The arrays a worker made whole for its last jobs, by kind and length,
  * to make the next whole in: a job's arrays are as long as the picture's,
- * and new ones each job keep the collector busy.
+ * and new ones each job keep the collector busy. Only arrays sent in
+ * parts (not on shared memory); kept while a plan runs.
  */
 const spare = new Map<string, Typed[]>();
 
-/** Lets the spare arrays go: what a worker does when it has had no job for a while (a 24 MP picture's are about half a gigabyte). */
+/** Lets the spare arrays go: what a worker does when a plan is done (`Runner.rest`; a 24 MP picture's are about half a gigabyte). */
 export const letSpareGo = () => spare.clear();
+
+/** How many bytes the spare arrays hold. */
+export const spareBytes = () =>
+  [...spare.values()].flat().reduce((sum, array) => sum + array.byteLength, 0);
 
 /**
  * A `sendable` job made whole again where it was sent: each array sent in
@@ -312,18 +319,22 @@ export function putBack(task: Task<never>, job: unknown, done: Done): unknown {
   return done.result;
 }
 
-/** Runs `plan` with `runner`'s workers. */
+/** Runs `plan` with `runner`'s workers; then they rest, done or failed. */
 export async function runPlanOn<T>(plan: Plan<T>, runner: Runner): Promise<T> {
-  let step = plan.next();
-  while (!step.done) {
-    const { task, jobs } = step.value;
-    const done = await runner.map(
-      task.name,
-      jobs.map((job) => sendable(task, job)),
-    );
-    step = plan.next(done.map((each, i) => putBack(task, jobs[i], each)));
+  try {
+    let step = plan.next();
+    while (!step.done) {
+      const { task, jobs } = step.value;
+      const done = await runner.map(
+        task.name,
+        jobs.map((job) => sendable(task, job)),
+      );
+      step = plan.next(done.map((each, i) => putBack(task, jobs[i], each)));
+    }
+    return step.value;
+  } finally {
+    runner.rest?.();
   }
-  return step.value;
 }
 
 /** The rows a strip holds: a block of the largest measure (32 px), four JPEG cells. */

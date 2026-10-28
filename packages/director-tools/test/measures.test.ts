@@ -5,7 +5,7 @@ import { detailMatchOn, detailMatch as detailOf } from '../src/check/detail';
 import { lineBreaksOn, lineBreaks as linesOf } from '../src/check/lines';
 import { noiseMatchOn, noiseMatch as noiseOf } from '../src/check/noise';
 import { qualityOf } from '../src/check/quality';
-import { poolSize } from '../src/check/runner';
+import { poolSize, type Runner } from '../src/check/runner';
 import {
   isMeasureProblem,
   type MeasureProblem,
@@ -1452,6 +1452,29 @@ describe('a picture of 24 MP, on a pool of workers', () => {
       );
     } finally {
       await pool.close();
+    }
+  }, 60_000);
+
+  test('its workers keep spare arrays while a plan runs, and only arrays not shared', async () => {
+    for (const shared of [false, true]) {
+      const pool = await startPool(2, { shared });
+      try {
+        // After each batch, the most a worker holds.
+        const held: number[] = [];
+        const runner: Runner = {
+          ...pool.runner,
+          map: async (task, jobs) => {
+            const done = await pool.runner.map(task, jobs);
+            held.push(Math.max(...(await pool.spareBytes())));
+            return done;
+          },
+        };
+        await tellsOn(filled(flatFill), {}, runner);
+        expect(Math.max(...held) > 0).toBe(!shared);
+        expect(await pool.spareBytes()).toEqual([0, 0]);
+      } finally {
+        await pool.close();
+      }
     }
   }, 60_000);
 

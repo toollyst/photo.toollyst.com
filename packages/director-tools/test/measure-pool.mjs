@@ -27,6 +27,7 @@ export async function startPool(size, { shared = true } = {}) {
     logLevel: 'error',
   });
   const waiting = new Map();
+  const spares = new Map();
   let next = 0;
   let closing = false;
   const now = () => performance.timeOrigin + performance.now();
@@ -40,7 +41,12 @@ export async function startPool(size, { shared = true } = {}) {
   const startWorker = (slot) => {
     const worker = new Worker(file);
     workers[slot] = worker;
-    worker.on('message', ({ id, done, start, handing, cpu, error }) => {
+    worker.on('message', ({ id, done, start, handing, cpu, error, spare }) => {
+      if (spare !== undefined) {
+        spares.get(id)?.(spare);
+        spares.delete(id);
+        return;
+      }
       const job = waiting.get(id);
       // A message after its job was failed (its worker stopped).
       if (!job) return;
@@ -99,6 +105,11 @@ export async function startPool(size, { shared = true } = {}) {
         return done;
       });
     },
+    // Only arrays sent in parts are kept spare: none on shared memory.
+    rest: () => {
+      if (shared) return;
+      for (const worker of workers) worker.postMessage({ rest: true });
+    },
   };
   return {
     runner,
@@ -120,6 +131,19 @@ export async function startPool(size, { shared = true } = {}) {
       const { user, system } = process.threadCpuUsage(before);
       const path = (user + system) / 1000 + longest.reduce((a, b) => a + b, 0);
       return { result, wall, path, load, spare };
+    },
+    /** How many bytes each worker's spare arrays hold, after the jobs it was given. */
+    spareBytes() {
+      return Promise.all(
+        workers.map(
+          (worker) =>
+            new Promise((resolve) => {
+              const id = next++;
+              spares.set(id, resolve);
+              worker.postMessage({ id, spare: true });
+            }),
+        ),
+      );
     },
     /** Stops the worker of `slot`, as a crash would. */
     async stopWorker(slot) {

@@ -3,19 +3,25 @@
 // back when not on shared memory), and says when it started and began
 // handing back, then how much of its thread's time the job and its
 // handing back took (serializing what it made is part of it); or why the
-// job failed. A second without a job, it lets its spare arrays go.
+// job failed. When a plan is done it lets its spare arrays go (`rest`),
+// and says how many bytes they hold when asked (`spare`).
 
 import { parentPort } from 'node:worker_threads';
 
-import { letSpareGo, runJob } from '../src/check/runner.ts';
+import { letSpareGo, runJob, spareBytes } from '../src/check/runner.ts';
 import { TASKS } from '../src/check/tasks.ts';
 
 const now = () => performance.timeOrigin + performance.now();
-let idle;
 
-parentPort.on('message', ({ id, task, job }) => {
-  clearTimeout(idle);
-  idle = setTimeout(letSpareGo, 1000);
+parentPort.on('message', ({ id, task, job, rest, spare }) => {
+  if (rest) {
+    letSpareGo();
+    return;
+  }
+  if (spare) {
+    parentPort.postMessage({ id, spare: spareBytes() });
+    return;
+  }
   const start = now();
   const before = process.threadCpuUsage();
   let done;
