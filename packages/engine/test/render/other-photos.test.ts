@@ -692,7 +692,7 @@ describe('where another photo is kept', () => {
       ),
     ).rejects.toBeInstanceOf(Waiting);
     // b's run failed: the step's run fails with it, keeping nothing.
-    b.failed = 'b failed to compute.';
+    b.failed = { photoId: 'b', why: 'b failed to compute.' };
     await expect(
       computeWith(
         input,
@@ -702,7 +702,11 @@ describe('where another photo is kept', () => {
       ),
     ).rejects.toThrow(/A photo this reads failed: b failed to compute/);
     // b failed for a photo it reads in turn: one message, that photo's why.
-    b.failed = failureOf(new OtherFailed('c failed to compute.'));
+    b.failed = failureOf(
+      new OtherFailed({ photoId: 'c', why: 'c failed to compute.' }),
+      'b',
+    );
+    expect(b.failed.photoId).toBe('c');
     await expect(
       computeWith(
         input,

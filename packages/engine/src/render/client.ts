@@ -41,6 +41,7 @@ import type {
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
+import { ReadFailed } from './protocol';
 import { type TraceOptions, Tracer } from './tracer';
 import { fileWorkerCount, WorkerPool } from './worker-pool';
 
@@ -387,7 +388,9 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     run.handlers.onPreview?.(data.report);
   } else if (data.type === 'failed') {
     runs.delete(data.photoId);
-    run.reject(new Error(data.error));
+    run.reject(
+      data.read ? new ReadFailed(data.read, data.error) : new Error(data.error),
+    );
   } else {
     runs.delete(data.photoId);
     run.handlers.onOutput(data.report, data.chain);

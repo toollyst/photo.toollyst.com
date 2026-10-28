@@ -171,7 +171,7 @@ describe('a run asked of a photo', () => {
       1,
       standSurface(device, filled(0.5), 4, 3),
     );
-    photo.failed = 'It failed before.';
+    photo.failed = { photoId: 'render:file', why: 'It failed before.' };
     ask({
       type: 'run',
       photoId: 'render:file',
@@ -198,6 +198,33 @@ describe('a run asked of a photo', () => {
     setMemoryBudget(1);
     trim();
     expect(photo.final?.surface).toBe(result);
+  });
+
+  it('that fails for a photo its step reads says which photo failed, and why, once', async () => {
+    // c failed; b failed for it in turn; its result is gone.
+    const b = openStand(photos, 'b', 1, standSurface(device, filled(0), 4, 3));
+    b.jobs = [showing('c')];
+    b.chains = ['b new'];
+    b.final = { chain: 'b old', surface: null };
+    b.failed = { photoId: 'c', why: 'c failed to compute.' };
+    const a = openStand(photos, 'a', 2, standSurface(device, filled(0), 4, 3));
+    ask({
+      type: 'run',
+      photoId: 'a',
+      revision: 1,
+      steps: [showing('b')],
+      preview: false,
+    });
+    await a.queue;
+    const failed = sent.find((message) => message.type === 'failed');
+    expect(failed).toEqual({
+      type: 'failed',
+      photoId: 'a',
+      revision: 1,
+      error: 'A photo this reads failed: c failed to compute.',
+      read: { photoId: 'c', why: 'c failed to compute.' },
+    });
+    expect(a.failed).toEqual({ photoId: 'c', why: 'c failed to compute.' });
   });
 
   it('that meets a photo no run will change asks again once, then says so', async () => {

@@ -5,6 +5,7 @@ import type { Picture } from './gpu/picture';
 import type { GpuSettings } from './gpu/renderer';
 import {
   CHANGED_MEANWHILE,
+  type Failure,
   type OutputReport,
   type PreviewReport,
   type StepJob,
@@ -120,7 +121,7 @@ export type PhotoState = {
     spill?: Surface | null;
   } | null;
   /** Why the last run failed, until the next one starts (`OtherFailed`). */
-  failed?: string | null;
+  failed?: Failure | null;
   /** Runs asked for and not yet ended: what waits on the photo waits only while there are some (`untilRead`). */
   pending?: number;
   /**
@@ -272,15 +273,17 @@ export async function untilRead<T>(
  * so nothing stays under that photo's last result's name.
  */
 export class OtherFailed extends Error {
-  /** Why the first photo of them failed: what reads a photo reading it says so too, never nested. */
-  constructor(readonly why: string) {
-    super(`A photo this reads failed: ${why}`);
+  /** The first photo of them that failed, and why: what reads a photo reading it says so too, never nested. */
+  constructor(readonly failure: Failure) {
+    super(`A photo this reads failed: ${failure.why}`);
   }
 }
 
-/** Why a run failed, as the photos reading it say (`PhotoState.failed`). */
-export const failureOf = (error: unknown) =>
-  error instanceof OtherFailed ? error.why : message(error);
+/** Why photo `photoId`'s run failed, as the photos reading it say (`PhotoState.failed`). */
+export const failureOf = (error: unknown, photoId: string): Failure =>
+  error instanceof OtherFailed
+    ? error.failure
+    : { photoId, why: message(error) };
 
 /** Whether `error` ends a step keeping nothing, rather than shown as its failure. */
 export const keepsNothing = (error: unknown) =>

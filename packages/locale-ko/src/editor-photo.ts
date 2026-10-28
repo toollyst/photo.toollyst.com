@@ -10,6 +10,8 @@ export const editorPhoto: Messages = {
   // entities/photo
   'This tool is not available.': '이 도구는 사용할 수 없습니다.',
   'The photo could not be processed.': '사진을 처리하지 못했습니다.',
+  '“{name}” couldn’t be made: {why}':
+    '“{name}” 사진을 만들지 못했습니다: {why}',
 
   // features/open-photo
   'Drop to open': '놓아서 열기',

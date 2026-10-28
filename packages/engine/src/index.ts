@@ -1031,7 +1031,12 @@ export type {
   TileReport,
   TraceJob,
 } from './render/protocol';
-export { CHANGED_MEANWHILE, changedMeanwhile } from './render/protocol';
+export {
+  CHANGED_MEANWHILE,
+  changedMeanwhile,
+  type Failure,
+  ReadFailed,
+} from './render/protocol';
 export { seededRandom } from './render/random';
 export {
   isTraceStopped,

@@ -44,6 +44,7 @@ import {
   changed,
   failureOf,
   message,
+  OtherFailed,
   type PhotoState,
   photos,
   replaceRuns,
@@ -237,12 +238,13 @@ scope.onmessage = ({ data }) => {
         .catch((error) => {
           if (error === STALE) return;
           if (photo.revision !== revision) return;
-          photo.failed = failureOf(error);
+          photo.failed = failureOf(error, photoId);
           scope.postMessage({
             type: 'failed',
             photoId,
             revision,
             error: message(error),
+            ...(error instanceof OtherFailed ? { read: error.failure } : {}),
           });
         })
         .finally(() => {

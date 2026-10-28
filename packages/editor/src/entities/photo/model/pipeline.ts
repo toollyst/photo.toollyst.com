@@ -1,7 +1,8 @@
 import { jobsOf, type Step, stepRefs } from '@photo/doc';
-import { type OutputReport, renderEngine } from '@photo/engine';
+import { type OutputReport, ReadFailed, renderEngine } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
+import { shortenMiddle } from '../../../shared/lib/format';
 import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
 import {
@@ -286,15 +287,25 @@ async function run(photoId: string) {
     if (!current()) return;
     flushResults(photoId);
     failedFor.set(photoId, photo.steps);
-    store().setOutputNote(
-      photoId,
-      error instanceof Error
-        ? error.message
-        : translate('The photo could not be processed.'),
-    );
+    store().setOutputNote(photoId, failedWhy(error));
     // Photos that combine this one may wait on its new result (the worker
     // ended their run for it): they run again, and read what it shows.
     rerunReaders(photoId, via);
   }
   if (current() && !timers.has(photoId)) store().setComputing(photoId, false);
+}
+
+/** Why a run failed, as the photo shows it: a photo its steps read that failed, by its name. */
+function failedWhy(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return translate('The photo could not be processed.');
+  }
+  const read = error instanceof ReadFailed ? error.read : null;
+  const name = read && usePhotoStore.getState().photos[read.photoId]?.name;
+  return read && name
+    ? translate('“{name}” couldn’t be made: {why}', {
+        name: shortenMiddle(name),
+        why: read.why,
+      })
+    : error.message;
 }

@@ -22,6 +22,22 @@ export const CHANGED_MEANWHILE =
 export const changedMeanwhile = (error: unknown) =>
   error instanceof Error && error.message === CHANGED_MEANWHILE;
 
+/** Why a photo's run failed: the photo whose run failed first (its own, or one its steps read), and why (English). */
+export type Failure = { photoId: string; why: string };
+
+/**
+ * A run that failed because a photo its steps read failed (`read`, the
+ * first of them): the window says so by that photo's name.
+ */
+export class ReadFailed extends Error {
+  constructor(
+    readonly read: Failure,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** A part of a photo's last result to measure: `area` (0–1 of it, on whole pixels), at most `longestSide` on its long side. */
 export type MeasurePart = { area: Rect; longestSide: number };
 
@@ -538,7 +554,14 @@ export type WorkerMessage =
       report: OutputReport;
       chain: string;
     }
-  | { type: 'failed'; photoId: string; revision: number; error: string }
+  | {
+      type: 'failed';
+      photoId: string;
+      revision: number;
+      error: string;
+      /** The photo its steps read whose run failed first, and why (`ReadFailed`). */
+      read?: Failure;
+    }
   /**
    * What a slow layer is doing (`message`), or how far a long one is
    * (`progress`: pieces done of all of them).
