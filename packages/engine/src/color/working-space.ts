@@ -1,5 +1,6 @@
 import type { FloatPicture } from '../codecs/float-picture';
 import { inverse, type Mat3, multiply, transform } from '../core/color-space';
+import { finiteSample } from '../core/finite';
 import {
   type Curve,
   colorProfile,
@@ -205,16 +206,19 @@ export function toWorkingSpace(
   return done(throughTables(picture.data, spec, intent));
 }
 
-/** Runs a shaper into extended sRGB. */
+/**
+ * Runs a shaper into extended sRGB: a file's colors, NaN and ±∞ first
+ * made light (`finiteSample`), as a curve takes no NaN.
+ */
 function convert(data: Float32Array, { curves, matrix }: Shaper) {
   const out = new Float32Array(data.length);
   const [r, g, b] = curves;
   const e = SRGB.encode;
   const rgb = [0, 0, 0];
   for (let i = 0; i < data.length; i += 4) {
-    rgb[0] = r.decode(data[i]);
-    rgb[1] = g.decode(data[i + 1]);
-    rgb[2] = b.decode(data[i + 2]);
+    rgb[0] = r.decode(finiteSample(data[i]));
+    rgb[1] = g.decode(finiteSample(data[i + 1]));
+    rgb[2] = b.decode(finiteSample(data[i + 2]));
     const linear = matrix ? transform(matrix, rgb) : rgb;
     out[i] = e(linear[0]);
     out[i + 1] = e(linear[1]);
@@ -275,7 +279,10 @@ function throughTables(
     );
     for (let i = 0; i < data.length; i += 4) {
       for (let c = 0; c < 3; c++) {
-        const at = Math.min(steps, Math.max(0, data[i + c] * steps));
+        const at = Math.min(
+          steps,
+          Math.max(0, finiteSample(data[i + c]) * steps),
+        );
         const k = Math.min(steps - 1, Math.floor(at));
         const linear = table[k] + (table[k + 1] - table[k]) * (at - k);
         out[i + c] = SRGB.encode(linear);
@@ -287,7 +294,13 @@ function throughTables(
   const baked = bakeRgb(srgbOf, 3, 65);
   const rgb = [0, 0, 0];
   for (let i = 0; i < data.length; i += 4) {
-    readBaked(baked, data[i], data[i + 1], data[i + 2], rgb);
+    readBaked(
+      baked,
+      finiteSample(data[i]),
+      finiteSample(data[i + 1]),
+      finiteSample(data[i + 2]),
+      rgb,
+    );
     out[i] = rgb[0];
     out[i + 1] = rgb[1];
     out[i + 2] = rgb[2];

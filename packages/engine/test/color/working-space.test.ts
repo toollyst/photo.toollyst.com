@@ -160,6 +160,41 @@ describe('the working space, extended sRGB', () => {
     );
   });
 
+  it('takes a file’s NaN as 0 and ±∞ as ±65504 before its curves and matrix, never a value a curve makes of NaN', () => {
+    const lit = (more: Partial<FloatPicture>) =>
+      pixel(
+        toWorkingSpace(
+          picture(
+            [[Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]],
+            more,
+          ),
+        ),
+        0,
+      );
+    const encoded = 1.055 * 65504 ** (1 / 2.4) - 0.055;
+    // Linear light in sRGB's primaries: 0 is 0, ±65504 through the curve.
+    const [zero, most, least] = lit({ bits: 32, linear: true });
+    expect(zero).toBe(0);
+    expect(most).toBeCloseTo(encoded, 3);
+    expect(least).toBeCloseTo(-encoded, 3);
+    // Through a profile's matrix (P3) and through a gray curve: all finite.
+    const gray: ProfileSpec = {
+      name: 'Gray 1.8',
+      deviceClass: 'mntr',
+      model: 'gray',
+      pcs: 'XYZ',
+      white: RGB_SPACES.srgb.white,
+      shaper: { curves: [{ kind: 'gamma', gamma: 1.8 }] },
+      tables: {},
+    };
+    for (const more of [
+      { bits: 32, linear: true, space: P3 },
+      { space: gray },
+    ] as Partial<FloatPicture>[]) {
+      for (const v of lit(more)) expect(Number.isFinite(v)).toBe(true);
+    }
+  });
+
   it('brings gray through its tone curve, the same light on R, G and B', () => {
     const gray: ProfileSpec = {
       name: 'Gray 1.8',

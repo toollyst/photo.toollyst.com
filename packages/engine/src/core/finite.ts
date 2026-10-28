@@ -4,8 +4,11 @@
  * most a half float holds, ±65504. Every finite value stays as it is: −0,
  * subnormals, and floats past 65504 too. The file is left as it is (its
  * decoders give back its bits); only what the engine works on is cleaned,
- * once, where it comes in (`render/gpu/finite.ts`), so a blur, a resample
- * or a merge never spreads a NaN or makes one of ∞ − ∞.
+ * once, where it comes in, as the file's own values: before a conversion
+ * into the working space on this thread (`color/working-space.ts`, as a
+ * curve makes something of NaN), else as it goes up to the GPU
+ * (`render/gpu/finite.ts`). So a blur, a resample or a merge never
+ * spreads a NaN or makes one of ∞ − ∞.
  */
 
 /** The largest finite half float: what ±∞ becomes. */

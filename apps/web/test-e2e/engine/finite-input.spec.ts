@@ -78,18 +78,18 @@ test('a float file’s NaN and ±∞ come in as 0 and ±65504, and nothing made 
     buffer: Buffer.from(await encodeDeepTiff(ramp(), { bits: 32 })),
   });
 
-  // As opened: NaN is 0 (back through the file's profile, a hair from
-  // it), ±∞ the most a half holds (linear light in the file, so far past
-  // it there), the ramp as it was.
+  // As opened: NaN is 0, ±∞ the most a half holds (of the file's own
+  // values, linear light), the ramp as it was; saved again, as it was
+  // to float32's rounding.
   const opened = await floatsOf(
     await exported(page, { photoId: tiff, bits: 32 }),
   );
   expect(nonFinite(opened)).toBe(0);
   const at = (x: number, y: number) => opened.data[(y * WIDTH + x) * 4];
-  expect(Math.abs(at(10, 10))).toBeLessThan(0.01);
-  expect(Math.abs(at(20, 10))).toBeLessThan(0.01);
-  expect(at(30, 10)).toBeGreaterThan(1e6);
-  expect(at(40, 10)).toBeLessThan(-1e6);
+  expect(at(10, 10)).toBe(0);
+  expect(at(20, 10)).toBe(0);
+  expect(Math.abs(at(30, 10) / 65504 - 1)).toBeLessThanOrEqual(1e-6);
+  expect(Math.abs(at(40, 10) / -65504 - 1)).toBeLessThanOrEqual(1e-6);
   expect(at(5, 5)).toBeGreaterThan(0);
 
   // A blur over them, and a merge of both files.
