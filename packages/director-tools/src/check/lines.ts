@@ -2,13 +2,13 @@
 // a rail, a curb, a lane line, a wall's edge. One that comes out of the
 // part shifted, goes into it and never comes out, or comes out but is gone
 // inside, is what a viewer's eye catches first. Found from the edges just
-// around the part (a Hough transform), then on each side the edge itself
-// fitted with a straight line and the two met in the part's middle. Pure;
-// what it takes is in scales.ts.
+// around the part (a Hough transform), then on each side the edge itself,
+// read from the picture as far past the part as it is wide, fitted with a
+// straight line and the two met in the part's middle. Pure; what it takes
+// is in scales.ts.
 
 import type { Pixels } from '@photo/engine';
 import {
-  allOf,
   batch,
   type Cut,
   make,
@@ -22,9 +22,11 @@ import {
   task,
 } from './runner';
 import {
+  type Box,
   blurPlan,
   type Mask,
   type MeasureProblem,
+  maskBox,
   median,
   type PartReading,
   partReading,
@@ -47,14 +49,17 @@ const SHIFT = 6;
 /** A line whose sides meet this many pixels apart (or more) is shifted: two pixels, the least a line's step shows at 100 %. */
 const SHIFT_LEAST = 2;
 /**
- * How many of its standard errors a break is past chance, to be said
- * (one-sided, about once in a thousand): a shift this many of its
- * (`apartError`), so a line on texture is not said to be shifted by where
- * the texture puts its edge; an end, its edge this many fewer on the side
- * it ends on (`surelyFewer`), so a faint line not quite found on one side
- * is not said to end.
+ * How many standard errors (normal) a break is past chance, to be said:
+ * once in a thousand either way. A shift, its sides this many of its
+ * errors apart (`apartError`, as Student's t with its degrees of freedom:
+ * `sureFor`), so a line on texture is not said to be shifted by where the
+ * texture puts its edge; an end or a line missing inside, its edge found
+ * on this many fewer of the steps where it is gone (`surelyFewer`, one
+ * way), so a faint line not quite found is not said to be gone. One
+ * verdict each line, from the try that read most of it, so a line found
+ * many times is judged once.
  */
-const SURE = 3;
+const SURE = 3.29;
 /**
  * A side's least share of the ring's reach on the line holding its edge,
  * to count as there: under half, so a side crossed or in shadow for part
@@ -62,6 +67,12 @@ const SURE = 3;
  * one straight line, which texture alone seldom makes.
  */
 const SIDE = 0.4;
+/**
+ * And a side's least share of the steps it is read on (`sideLength`) that
+ * hold its line: an edge of texture makes a straight line by chance on a
+ * fifth of them at most, a line on that texture on a third or more.
+ */
+const HOLDS = 0.25;
 /** A side is read from this many pixels past the part: nearer, the part's edge (a fill blending in, the step itself) is still in the 3 × 3 mean and the Sobel. */
 const BLEND = 3;
 /**
@@ -84,6 +95,15 @@ const THROUGH = 0.5;
  */
 const LIKE = 2;
 
+/**
+ * How far past the part a line's sides are read: about as far as the
+ * part is wide, so each side is about half the way from one side's
+ * middle to the other's, and the slope it reads carries little across the
+ * part; at least the ring's reach.
+ */
+const sideLength = (box: Box, reach: number) =>
+  Math.max(reach, Math.max(box.width, box.height));
+
 export type LineBreak = {
   /**
    * `shifted`: it comes out of the part off its line; `ends`: it goes in
@@ -101,6 +121,13 @@ export type LineBreak = {
 };
 
 type Edges = { strength: Float32Array; angle: Float32Array };
+
+/** What a try at a line found: a break, or that it goes on, or not surely either; on one side or both; and how many steps of it held. */
+type Verdict = Omit<LineBreak, 'kind'> & {
+  kind: LineBreak['kind'] | 'goes on' | 'unsure';
+  sides: 1 | 2;
+  weight: number;
+};
 
 /**
  * Rows `from`–`to` of each pixel's edge strength (0 under `EDGE`) and its
@@ -192,6 +219,108 @@ function* edgesPlan(reading: Reading): Plan<Edges> {
   return { strength, angle };
 }
 
+/**
+ * How many of a side's steps along the ring's reach are scanned across to
+ * count where lines are (`acrossCounts`): the gap between a row's lines,
+ * and where a side shifted far is, need no more; a picture's reach is
+ * 200 px at 24 MP.
+ */
+const SCANNED = 48;
+
+/** The side of the tiles `edgeReader` works out a picture's edges in. */
+const TILE = 32;
+
+/**
+ * Each pixel's edge as `edgeRows` makes it (on the 3 × 3 mean of the seen
+ * pixels' lightness, the picture's border held), worked out in tiles of
+ * `TILE` px where they are first asked for: a line's sides are read far
+ * past the part, but only along it. The strength, 0 under `EDGE`, and the
+ * direction, at (x, y) of `picture`.
+ */
+function edgeReader({ width, height, data }: Pixels) {
+  const tiles: Float32Array[] = [];
+  const least = (EDGE * 8) ** 2;
+  const round = TILE + 4;
+  const mean = TILE + 2;
+  const light = new Float32Array(round * round);
+  const seen = new Uint8Array(round * round);
+  const v = new Float32Array(mean * mean);
+  const rowSum = new Float64Array(round * mean);
+  const rowMany = new Uint8Array(round * mean);
+  const work = (tx: number, ty: number) => {
+    const [x0, y0] = [tx * TILE, ty * TILE];
+    for (let j = 0; j < round; j++) {
+      const y = Math.min(height - 1, Math.max(0, y0 - 2 + j));
+      for (let i = 0; i < round; i++) {
+        const x = Math.min(width - 1, Math.max(0, x0 - 2 + i));
+        const k = (y * width + x) * 4;
+        light[j * round + i] =
+          (0.2126 * data[k] + 0.7152 * data[k + 1] + 0.0722 * data[k + 2]) /
+          255;
+        seen[j * round + i] = data[k + 3] >= 128 ? 1 : 0;
+      }
+    }
+    // Each row's sums of three across, then three of those down.
+    for (let j = 0; j < round; j++) {
+      for (let i = 0; i < mean; i++) {
+        const k = j * round + i;
+        rowSum[j * mean + i] =
+          light[k] * seen[k] +
+          light[k + 1] * seen[k + 1] +
+          light[k + 2] * seen[k + 2];
+        rowMany[j * mean + i] = seen[k] + seen[k + 1] + seen[k + 2];
+      }
+    }
+    for (let j = 0; j < mean; j++) {
+      for (let i = 0; i < mean; i++) {
+        const k = j * mean + i;
+        const sum = rowSum[k] + rowSum[k + mean] + rowSum[k + 2 * mean];
+        const many = rowMany[k] + rowMany[k + mean] + rowMany[k + 2 * mean];
+        v[k] = many ? sum / many : light[(j + 1) * round + i + 1];
+      }
+    }
+    const edges = new Float32Array(TILE * TILE * 2);
+    for (let j = 0; j < TILE; j++) {
+      const y = y0 + j;
+      if (y < 1 || y >= height - 1) continue;
+      for (let i = 0; i < TILE; i++) {
+        const x = x0 + i;
+        if (x < 1 || x >= width - 1 || !seen[(j + 2) * round + i + 2]) continue;
+        const p = (j + 1) * mean + i + 1;
+        const a = v[p - mean - 1];
+        const b = v[p - mean + 1];
+        const c = v[p + mean - 1];
+        const d = v[p + mean + 1];
+        const gx = b + 2 * v[p + 1] + d - a - 2 * v[p - 1] - c;
+        const gy = c + 2 * v[p + mean] + d - a - 2 * v[p - mean] - b;
+        const size = gx * gx + gy * gy;
+        if (size < least) continue;
+        edges[(j * TILE + i) * 2] = Math.sqrt(size) / 8;
+        edges[(j * TILE + i) * 2 + 1] =
+          ((Math.atan2(gy, gx) * 180) / Math.PI + 360) % 360;
+      }
+    }
+    return edges;
+  };
+  const across = Math.ceil(width / TILE);
+  let last = -1;
+  let edges: Float32Array = new Float32Array(0);
+  /** The strength at (x, y), a pixel inside the picture, of an edge facing `theta` (±`TURN`); 0 when none does. */
+  return (x: number, y: number, theta: number) => {
+    const [tx, ty] = [Math.floor(x / TILE), Math.floor(y / TILE)];
+    const key = ty * across + tx;
+    if (key !== last) {
+      tiles[key] ??= work(tx, ty);
+      edges = tiles[key];
+      last = key;
+    }
+    const at = ((y - ty * TILE) * TILE + x - tx * TILE) * 2;
+    return edges[at] >= EDGE && turnBetween(edges[at + 1], theta, 360) <= TURN
+      ? edges[at]
+      : 0;
+  };
+}
+
 /** The turn between two directions, `round` 180 for lines, 360 for edges facing one way. */
 const turnBetween = (a: number, b: number, round = 180) => {
   const d = Math.abs(a - b) % round;
@@ -202,22 +331,22 @@ const turnBetween = (a: number, b: number, round = 180) => {
 type Voted = { theta: number; rho: number; votes: number };
 
 /**
- * The votes of the ring's edges for the lines of directions `from`–`to`
- * (whole degrees; each edge for its own direction and `TURN` either
- * side, as far as a side's edge is followed: on texture a faint edge's
- * direction wanders),
- * each line's counted with those a pixel either side of it into `near`
- * (`span` distances each, from −`diagonal`): an edge's place is known to
- * about a pixel, and rounding splits a line's votes between two
- * distances. Whole numbers, so the same however the directions are
- * shared out.
+ * The votes of the ring's edges (in `box`, the ring's bounds) for the
+ * lines of directions `from`–`to` (whole degrees; each edge for its own
+ * direction and `TURN` either side, as far as a side's edge is followed:
+ * on texture a faint edge's direction wanders), each line's distance from
+ * the box's corner, counted with those a pixel either side of it into
+ * `near` (`span` distances each, from −`diagonal`, the box's): an edge's
+ * place is known to about a pixel, and rounding splits a line's votes
+ * between two distances. Whole numbers, so the same however the
+ * directions are shared out.
  */
 export function voteRows({
   strength,
   angle,
   ring,
   width,
-  height,
+  box,
   diagonal,
   near,
   from,
@@ -227,7 +356,7 @@ export function voteRows({
   angle: Float32Array;
   ring: Mask;
   width: number;
-  height: number;
+  box: Box;
   diagonal: number;
   near: Float32Array;
   from: number;
@@ -241,16 +370,17 @@ export function voteRows({
   const sin = Float64Array.from({ length: 360 }, (_, t) =>
     Math.sin((t * Math.PI) / 180),
   );
-  for (let p = 0; p < width * height; p++) {
-    if (!ring[p] || !strength[p]) continue;
-    const x = p % width;
-    const y = (p - x) / width;
-    const own = Math.round(angle[p]);
-    for (let t = own - TURN; t <= own + TURN; t++) {
-      const theta = (t + 360) % 360;
-      if (theta < from || theta >= to) continue;
-      const rho = Math.round(x * cos[theta] + y * sin[theta]) + diagonal;
-      votes[(theta - from) * span + rho] += 1;
+  for (let y = 0; y < box.height; y++) {
+    for (let x = 0; x < box.width; x++) {
+      const p = (box.y + y) * width + box.x + x;
+      if (!ring[p] || !strength[p]) continue;
+      const own = Math.round(angle[p]);
+      for (let t = own - TURN; t <= own + TURN; t++) {
+        const theta = (t + 360) % 360;
+        if (theta < from || theta >= to) continue;
+        const rho = Math.round(x * cos[theta] + y * sin[theta]) + diagonal;
+        votes[(theta - from) * span + rho] += 1;
+      }
     }
   }
   for (let theta = from; theta < to; theta++) {
@@ -263,9 +393,12 @@ export function voteRows({
   }
 }
 
-/** `voteRows` as a task: each job reads every edge of the ring, and writes its directions. */
+/** `voteRows` as a task: each job reads every edge of the ring (the rows of its box), and writes its directions. */
 export const votesTask = task('votes', voteRows, {
-  reads: (j) => [j.strength, j.angle, j.ring].map(allOf),
+  reads: (j) =>
+    [j.strength, j.angle, j.ring].map((array) =>
+      rowsPart(array, j.width, j.box.y, j.box.y + j.box.height),
+    ),
   writes: (j) => [rowsPart(j.near, j.diagonal * 2 + 1, j.from, j.to)],
 });
 
@@ -323,7 +456,12 @@ export const peaksTask = task('peaks', peakRows, {
   writes: returnsOnly,
 });
 
-/** The strongest lines (the direction their edges face, 0–360°, and their distance from the corner along it) the ring's edges vote for. */
+/**
+ * The strongest lines (the direction their edges face, 0–360°, and their
+ * distance from the corner along it) the ring's edges vote for: voted in
+ * the ring's bounds, so as many distances as the ring is across, however
+ * much further the sides are read.
+ */
 function* houghPlan(
   edges: Edges,
   ring: Mask,
@@ -332,7 +470,9 @@ function* houghPlan(
   least: number,
   cut: Cut,
 ): Plan<Voted[]> {
-  const diagonal = Math.ceil(Math.hypot(width, height));
+  const box = maskBox(ring, width, height);
+  if (!box) return [];
+  const diagonal = Math.ceil(Math.hypot(box.width, box.height));
   const near = make(Float32Array, 360 * (diagonal * 2 + 1), cut);
   const turns = rangesOf(360, cut.bands);
   yield batch(
@@ -341,7 +481,7 @@ function* houghPlan(
       ...edges,
       ring,
       width,
-      height,
+      box,
       diagonal,
       near,
       from,
@@ -353,10 +493,19 @@ function* houghPlan(
     turns.map(([from, to]) => ({ near, diagonal, least, from, to })),
   )) as Voted[][];
   // The directions' in order: the sort keeps the order of equal votes.
+  // Each line's distance from the box's corner, then from the crop's.
   return found
     .flat()
     .sort((a, b) => b.votes - a.votes)
-    .slice(0, 32);
+    .slice(0, 32)
+    .map(({ theta, rho, votes }) => {
+      const r = (theta * Math.PI) / 180;
+      return {
+        theta,
+        rho: rho + box.x * Math.cos(r) + box.y * Math.sin(r),
+        votes,
+      };
+    });
 }
 
 /** Points along the Hough line: (t, how far across it, in pixels). */
@@ -409,52 +558,136 @@ function fitLines(groups: Points[]): ((t: number) => number)[] {
 }
 
 /**
- * The standard error of how far apart two sides' fits (`fitLines`, one
- * slope) are: each side's place (a median's: 1.25 times a mean's) and
- * the slope's, which carries across the distance between the sides. On
- * texture an edge's measured place wanders together over a few pixels,
- * so a side's points count as many as their scatter's lag-one
- * correlation leaves apart; a side a ring's reach long then reads the
- * slope only roughly, and over the part's width that is pixels.
+ * How many of a side's steps the blocks it is cut into for `apartError`
+ * are: a side's place wanders together over a few pixels on texture, and
+ * each block's mean place is about apart from the next's.
  */
-function apartError(groups: [Points, Points], fits: ((t: number) => number)[]) {
-  let slopeWeight = 0;
-  const sides = groups.map((points, g) => {
-    const n = points.length;
-    const off = points.map(([t, o]) => o - fits[g](t));
-    let mean = 0;
-    let at = 0;
-    for (let i = 0; i < n; i++) {
-      mean += off[i] / n;
-      at += points[i][0] / n;
+const BLOCKS = 8;
+
+/**
+ * The standard error of how far apart two sides' lines (one slope) are in
+ * the part's middle, and its degrees of freedom: each side cut into
+ * `BLOCKS` along its length, the mean place of each block's points (three
+ * or more), and those fitted by least squares with one slope and a place
+ * for each side. What the blocks' places stray from their fit is the
+ * error; so how a side's edge wanders on texture, and the slope it reads
+ * from it, shows, and carries across the part (the lever between the
+ * sides). Null with fewer than two blocks a side, or six degrees of
+ * freedom (`sureFor` is not exact under them).
+ */
+function apartError(
+  groups: [Points, Points],
+): { error: number; free: number } | null {
+  const blocks = groups.map((points) => {
+    const ts = points.map(([t]) => t);
+    const [first, last] = [Math.min(...ts), Math.max(...ts)];
+    const size = (last - first + 1) / BLOCKS;
+    const sums = Array.from({ length: BLOCKS }, () => [0, 0, 0]);
+    for (const [t, o] of points) {
+      const sum = sums[Math.min(BLOCKS - 1, Math.floor((t - first) / size))];
+      sum[0] += t;
+      sum[1] += o;
+      sum[2]++;
     }
-    let spread = 0;
-    let together = 0;
-    let along = 0;
-    for (let i = 0; i < n; i++) {
-      spread += (off[i] - mean) ** 2;
-      if (i) together += (off[i] - mean) * (off[i - 1] - mean);
-      along += (points[i][0] - at) ** 2;
-    }
-    const variance = Math.max(spread / n, 1e-12);
-    const lag = Math.min(0.9, Math.max(0, together / n / variance));
-    const apart = Math.max(2, (n * (1 - lag)) / (1 + lag));
-    slopeWeight += (apart / n) * (along / variance);
-    return { place: (1.25 ** 2 * variance) / apart, at };
+    return sums.filter(([, , n]) => n >= 3).map(([t, o, n]) => [t / n, o / n]);
   });
-  const lever = sides[1].at - sides[0].at;
-  return Math.sqrt(sides[0].place + sides[1].place + lever ** 2 / slopeWeight);
+  if (blocks.some((side) => side.length < 2)) return null;
+  // Each side's means, and the slope over both from what each block is
+  // off its side's.
+  const means = blocks.map((side) => [
+    side.reduce((sum, [t]) => sum + t, 0) / side.length,
+    side.reduce((sum, [, o]) => sum + o, 0) / side.length,
+  ]);
+  let along = 0;
+  let together = 0;
+  blocks.forEach((side, g) => {
+    for (const [t, o] of side) {
+      along += (t - means[g][0]) ** 2;
+      together += (t - means[g][0]) * (o - means[g][1]);
+    }
+  });
+  if (!along) return null;
+  const slope = together / along;
+  let strayed = 0;
+  blocks.forEach((side, g) => {
+    for (const [t, o] of side) {
+      strayed += (o - means[g][1] - slope * (t - means[g][0])) ** 2;
+    }
+  });
+  const free = blocks[0].length + blocks[1].length - 3;
+  if (free < 6) return null;
+  const variance = strayed / free;
+  const lever = means[1][0] - means[0][0];
+  const error = Math.sqrt(
+    variance *
+      (1 / blocks[0].length + 1 / blocks[1].length + lever ** 2 / along),
+  );
+  return { error, free };
 }
 
 /**
- * Whether `few` of `of` is surely a smaller share than `many` of `out`:
- * `SURE` standard errors of the difference, the two shares pooled.
+ * How many of their standard errors a difference must be, with `free`
+ * degrees of freedom, to be past chance as `SURE` normal ones are
+ * (Student's t, by its expansion in 1 / free, a little under it: by
+ * 1.3 % at 6 degrees of freedom, 0.5 % at 8, 0.1 % at 13).
  */
-function surelyFewer(few: number, of: number, many: number, out: number) {
-  if (!of || !out) return false;
-  const pooled = (few + many) / (of + out);
-  const error = Math.sqrt(pooled * (1 - pooled) * (1 / of + 1 / out));
-  return many / out - few / of >= SURE * error;
+function sureFor(free: number) {
+  const z = SURE;
+  return (
+    z +
+    (z ** 3 + z) / (4 * free) +
+    (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * free ** 2) +
+    (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / (384 * free ** 3)
+  );
+}
+
+/**
+ * How many apart a run of 0s and 1s counts as: a line's edge, found or
+ * not step by step, is found or lost together over a few pixels on
+ * texture, so its steps count as the lag-one correlation leaves apart.
+ */
+function apartCount(run: number[]) {
+  const n = run.length;
+  const mean = run.reduce((sum, each) => sum + each, 0) / n;
+  let spread = 0;
+  let together = 0;
+  for (let i = 0; i < n; i++) {
+    spread += (run[i] - mean) ** 2;
+    if (i) together += (run[i] - mean) * (run[i - 1] - mean);
+  }
+  const lag = spread ? Math.min(0.9, Math.max(0, together / spread)) : 0;
+  return Math.max(1, (n * (1 - lag)) / (1 + lag));
+}
+
+/**
+ * Whether a side's line is surely one, not texture: found on surely more
+ * of its steps (`run`, counted as `apartCount`) than `HOLDS`, which texture
+ * makes a straight line on by chance. What a line seen on one side only
+ * must be to be said to end.
+ */
+function surelyHeld(run: number[]) {
+  if (!run.length) return false;
+  const share = run.reduce((sum, each) => sum + each, 0) / run.length;
+  const error = Math.sqrt((share * (1 - share)) / apartCount(run));
+  return share - HOLDS > SURE * error;
+}
+
+/**
+ * Whether a line's edge is found on surely fewer of the steps of `few`
+ * than of `many` (each a run of 1 where it is found, 0 where not): its
+ * share under `THROUGH` of the other's, and `SURE` standard errors under
+ * it (the shares pooled, each run counted as `apartCount`).
+ */
+function surelyFewer(few: number[], many: number[]) {
+  if (!few.length || !many.length) return false;
+  const share = (run: number[]) =>
+    run.reduce((sum, each) => sum + each, 0) / run.length;
+  const [a, b] = [share(few), share(many)];
+  if (a >= THROUGH * b) return false;
+  const [na, nb] = [apartCount(few), apartCount(many)];
+  const pooled = (a * na + b * nb) / (na + nb);
+  const error = Math.sqrt(pooled * (1 - pooled) * (1 / na + 1 / nb));
+  return b - a >= SURE * error;
 }
 
 /**
@@ -511,22 +744,26 @@ function consensus(points: Points): Points {
 /**
  * Where `part` breaks a straight line: each line the edges in a ring
  * around the part (a twentieth of the shorter side, at least 16 px) hold,
- * followed across the part. On each side, the line's edge (facing its
- * way, its direction ±8°) is found step by step within `SHIFT` px across
- * (every top of its strength there, the ones on one straight line kept)
- * and fitted with a straight line; it counts when it holds on 40 % of the
- * ring's reach and keeps within `STRAY` px of the fit. The two sides'
- * fits are met in the part's middle, so a line's slight turn from the
- * Hough's whole degrees costs nothing however wide the part. A side not
- * found near is looked for as far as the ring's reach (a line shifted
- * further). A line is said to be shifted only when its sides are surely
- * apart, and to end only when its edge is surely rarer on the other side
- * (`SURE`): on texture a side a ring's reach long reads its line's slope
- * only roughly, and a faint line is not quite found on every side. Lines
- * seen on one side only are said to end only where the picture goes on
- * past the part on the other; what the part is meant to hide (a pole
- * that stops at a car) is for whoever reads it to judge. A problem when
- * the part is not the picture's size.
+ * followed across the part. On each side, read as far past the part as
+ * it is wide (`sideLength`), the line's edge (facing its way, its
+ * direction ±8°) is found step by step within `SHIFT` px across (every
+ * top of its strength there, the ones on one straight line kept) and
+ * fitted with a straight line; it counts when it holds on 40 % of the
+ * ring's reach and a quarter of its steps (`HOLDS`) and keeps within
+ * `STRAY` px of the fit. The two sides' fits are met in the part's
+ * middle, so a line's slight turn from the Hough's whole degrees costs
+ * nothing however wide the part, and a side half the way from one side's
+ * middle to the other's carries little of its slope's error across. A
+ * side not found near is looked for as far as the ring's reach (a line
+ * shifted further). A line is said to be shifted only when its sides are
+ * surely apart, and to be gone (it ends, or is missing inside) only when
+ * its edge is surely rarer there and every try at it says so (`SURE`);
+ * otherwise nothing is said of it: on texture a faint line is read only
+ * roughly, and not quite found on every side. Lines seen on one side
+ * only are said to end only where the picture goes on past the part on
+ * the other; what the part is meant to hide (a pole that stops at a car)
+ * is for whoever reads it to judge. A problem when the part is not the
+ * picture's size.
  */
 export function lineBreaks(
   picture: Pixels,
@@ -535,7 +772,7 @@ export function lineBreaks(
   const problem = sizeProblem(picture, { part });
   if (problem) return problem;
   const around = partReading(picture, part);
-  return around ? linesOfPart(around) : [];
+  return around ? linesOfPart(around, picture) : [];
 }
 
 /** `lineBreaks`, the passes it reads run by `runner`. */
@@ -547,25 +784,29 @@ export async function lineBreaksOn(
   const problem = sizeProblem(picture, { part });
   if (problem) return problem;
   const around = partReading(picture, part, runner);
-  return around ? runPlanOn(linesPlan(around), runner) : [];
+  return around ? runPlanOn(linesPlan(around, picture), runner) : [];
 }
 
-/** `lineBreaks` of a part's reading, which the other measures of the part share. */
-export const linesOfPart = (around: PartReading): LineBreak[] =>
-  runPlan(linesPlan(around));
+/** `lineBreaks` of a part's reading, which the other measures of the part share; its sides read from `picture` (the whole, which it is a part of). */
+export const linesOfPart = (
+  around: PartReading,
+  picture: Pixels,
+): LineBreak[] => runPlan(linesPlan(around, picture));
 
-/** `linesOfPart` as a plan: the edges and the lines they vote for are batches, following the lines is not. */
-export function* linesPlan({
-  reading,
-  part,
-  reach,
-  ringPlan,
-}: PartReading): Plan<LineBreak[]> {
+/** `linesOfPart` as a plan: the edges round the part and the lines they vote for are batches, following the lines is not. */
+export function* linesPlan(
+  { reading, part, reach, ringPlan }: PartReading,
+  picture: Pixels,
+): Plan<LineBreak[]> {
   const { width, height } = reading.picture;
   const { box, whole } = reading;
   const edges = yield* edgesPlan(reading);
+  const edgeAt = edgeReader(picture);
   const enough = reach * SIDE;
-  const breaks: LineBreak[] = [];
+  const every = Math.max(1, Math.round(reach / SCANNED));
+  const inPart = maskBox(part, width, height);
+  const long = inPart ? sideLength(inPart, reach) : reach;
+  const verdicts: Verdict[] = [];
   /**
    * Follows the line `theta`, `rho` across the part, its breaks added.
    * When both its sides are found and turn from it by more than half a
@@ -579,39 +820,32 @@ export function* linesPlan({
     const [nx, ny] = [Math.cos(r), Math.sin(r)];
     const [dx, dy] = [-ny, nx];
     const diagonal = Math.hypot(width, height);
+    /** The pixel of the picture at t, `offset` across, as [x, y]; null at or past its border pixels. */
     const at = (t: number, offset = 0) => {
-      const x = Math.round(rho * nx + t * dx + offset * nx);
-      const y = Math.round(rho * ny + t * dy + offset * ny);
-      return x < 1 || y < 1 || x >= width - 1 || y >= height - 1
-        ? -1
-        : y * width + x;
+      const x = Math.round(rho * nx + t * dx + offset * nx) + box.x;
+      const y = Math.round(rho * ny + t * dy + offset * ny) + box.y;
+      return x < 1 || y < 1 || x >= whole.width - 1 || y >= whole.height - 1
+        ? null
+        : [x, y];
     };
+    /** The strength at (x, y) of the picture of an edge facing this line's way; 0 when none does. */
+    const faces = (x: number, y: number) => edgeAt(x, y, theta);
     /** This line's edge's strength at t, `offset` across; 0 when none faces its way. */
     const facing = (t: number, offset: number) => {
-      const p = at(t, offset);
-      return p >= 0 &&
-        edges.strength[p] >= EDGE &&
-        turnBetween(edges.angle[p], theta, 360) <= TURN
-        ? edges.strength[p]
-        : 0;
+      const xy = at(t, offset);
+      return xy ? faces(xy[0], xy[1]) : 0;
     };
     /** This line's edge's strength at t, `offset` across, between the four nearest pixels (bilinear); 0 where none faces its way, NaN where they reach the picture's border pixels (whose strength is read from the border repeated). */
     const strengthAt = (t: number, offset: number) => {
-      const fx = rho * nx + t * dx + offset * nx;
-      const fy = rho * ny + t * dy + offset * ny;
+      const fx = rho * nx + t * dx + offset * nx + box.x;
+      const fy = rho * ny + t * dy + offset * ny + box.y;
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
-      if (x0 < 1 || y0 < 1 || x0 >= width - 2 || y0 >= height - 2)
+      if (x0 < 1 || y0 < 1 || x0 >= whole.width - 2 || y0 >= whole.height - 2)
         return Number.NaN;
       const ax = fx - x0;
       const ay = fy - y0;
-      const s = (x: number, y: number) => {
-        const p = y * width + x;
-        return edges.strength[p] >= EDGE &&
-          turnBetween(edges.angle[p], theta, 360) <= TURN
-          ? edges.strength[p]
-          : 0;
-      };
+      const s = faces;
       return (
         (1 - ay) * ((1 - ax) * s(x0, y0) + ax * s(x0 + 1, y0)) +
         ay * ((1 - ax) * s(x0, y0 + 1) + ax * s(x0 + 1, y0 + 1))
@@ -651,21 +885,28 @@ export function* linesPlan({
       const curve = la - 2 * lb + lc;
       return curve < 0 ? where + (0.5 * (la - lc)) / curve : where;
     };
-    /** Whether an edge of this line is within a pixel of it at t. */
-    const edgeAt = (t: number, offset: number) =>
-      facing(t, offset - 1) > 0 ||
-      facing(t, offset) > 0 ||
-      facing(t, offset + 1) > 0;
+    /** Whether this line's edge holds at t `across` from it, as a side's points are held: a top of its strength across (`placeAcross`) within `STRAY` of it. */
+    const holdsAt = (t: number, across: number) => {
+      const [low, high] = [
+        Math.floor(across - STRAY) - 1,
+        Math.ceil(across + STRAY) + 1,
+      ];
+      let below = facing(t, low - 1);
+      let here = facing(t, low);
+      for (let o = low; o <= high; o++) {
+        const above = facing(t, o + 1);
+        if (here > below && here >= above) {
+          const place = placeAcross(t, o);
+          if (place !== null && Math.abs(place - across) <= STRAY) return true;
+        }
+        [below, here] = [here, above];
+      }
+      return false;
+    };
     /** Where `across` px from the line at t is, 0–1 of the whole picture. */
     const point = (t: number, across: number) => ({
-      x:
-        Math.round(
-          ((box.x + rho * nx + t * dx + across * nx) / whole.width) * 1000,
-        ) / 1000,
-      y:
-        Math.round(
-          ((box.y + rho * ny + t * dy + across * ny) / whole.height) * 1000,
-        ) / 1000,
+      x: (box.x + rho * nx + t * dx + across * nx) / whole.width,
+      y: (box.y + rho * ny + t * dy + across * ny) / whole.height,
     });
     /**
      * A fitted line's turn from this one's, in degrees: going on along t
@@ -690,8 +931,14 @@ export function* linesPlan({
     const runs: [number, number][] = [];
     let start: number | null = null;
     for (let t = -diagonal; t <= diagonal; t++) {
-      const p = at(t);
-      const inside = p >= 0 && part[p] > 127;
+      const x = Math.round(rho * nx + t * dx);
+      const y = Math.round(rho * ny + t * dy);
+      const inside =
+        x >= 0 &&
+        y >= 0 &&
+        x < width &&
+        y < height &&
+        part[y * width + x] > 127;
       if (inside && start === null) start = t;
       if (!inside && start !== null) {
         runs.push([start, t - 1]);
@@ -706,22 +953,24 @@ export function* linesPlan({
        * place to a part of a pixel, `placeAcross`), and of those the ones
        * on one straight line (`consensus`): on texture the line's edge is
        * not always the strongest across, but it is the one that goes on.
-       * How many steps its line holds on (`many`, held when `enough`), how
-       * much of its reach is in the picture, and how strong its edge is
-       * (on the line).
+       * How many steps its line holds on (`many`, held when `enough` and
+       * `HOLDS` of its steps), on how many steps it is all in the picture
+       * (`shown`), which of those hold it (`holds`, 1 or 0), and how strong
+       * its edge is (on the line). As far as `length`, a side's.
        */
       const side = (
         from: number,
         step: number,
         band: number,
         around: (t: number) => number = () => 0,
+        length = long,
       ) => {
         const points: [number, number][] = [];
         const strengths = new Map<[number, number], number>();
-        let shown = 0;
-        for (let i = BLEND; i <= reach; i++) {
+        const steps: number[] = [];
+        for (let i = BLEND; i <= length; i++) {
           const t = from + step * i;
-          if (at(t) < 0) continue;
+          if (!at(t)) continue;
           const middle = Math.round(around(t));
           // Shown when all the band is read: an edge past the picture's
           // border pixels may have gone on there.
@@ -731,7 +980,7 @@ export function* linesPlan({
                 strengthAt(t, middle + band + 1),
             )
           )
-            shown++;
+            steps.push(t);
           // Tops across the band (of a flat top, its first).
           let below = 0;
           let here = facing(t, middle - band);
@@ -749,12 +998,42 @@ export function* linesPlan({
           }
         }
         const held = consensus(points);
+        const on = new Set(held.map(([t]) => t));
         return {
-          held: held.length >= enough ? held : null,
+          held:
+            held.length >= Math.max(enough, HOLDS * steps.length) ? held : null,
           many: held.length,
-          shown,
+          shown: steps.length,
+          holds: steps.map((t) => (on.has(t) ? 1 : 0)),
           strength: median(held.map((point) => strengths.get(point) ?? 0)),
         };
+      };
+      /**
+       * On about how many of a side's steps along the ring's reach (from
+       * `from` by `step`) an edge facing this line's way is within a pixel
+       * of each offset from `around`, −`out` − 1 to `out` + 1 (index 0 to
+       * 2 `out` + 2): counted on `SCANNED` of them, the rest as those.
+       */
+      const acrossCounts = (
+        from: number,
+        step: number,
+        out: number,
+        around: (t: number) => number = () => 0,
+      ) => {
+        const many = new Uint16Array(2 * out + 3);
+        for (let i = BLEND; i <= reach; i += every) {
+          const t = from + step * i;
+          if (!at(t)) continue;
+          const middle = Math.round(around(t));
+          for (let o = -out - 1; o <= out + 1; o++) {
+            if (facing(t, middle + o) > 0) {
+              many[o + out] += every;
+              many[o + out + 1] += every;
+              many[o + out + 2] += every;
+            }
+          }
+        }
+        return many;
       };
       /**
        * How far across a side's edge may be looked for, of what is within
@@ -764,18 +1043,7 @@ export function* linesPlan({
        * its steps) the next one is as near.
        */
       const room = (from: number, step: number, out: number) => {
-        const many = new Uint16Array(2 * out + 3);
-        for (let i = BLEND; i <= reach; i++) {
-          const t = from + step * i;
-          if (at(t) < 0) continue;
-          for (let o = -out - 1; o <= out + 1; o++) {
-            if (facing(t, o) > 0) {
-              many[o + out]++;
-              many[o + out + 1]++;
-              many[o + out + 2]++;
-            }
-          }
-        }
+        const many = acrossCounts(from, step, out);
         let gap = Number.POSITIVE_INFINITY;
         let last = Number.NEGATIVE_INFINITY;
         for (let o = 1; o < many.length - 1; ) {
@@ -799,24 +1067,38 @@ export function* linesPlan({
       // A side not found near is looked for round where the other side's
       // line goes on, as far as the ring's reach or half the gap between
       // the other side's lines (where the next of a row is as near, it
-      // cannot be told which it is), and is the line's only when it is
-      // about as strong.
+      // cannot be told which it is): where most of its steps hold an edge
+      // facing its way, then its line read round there. It is the line's
+      // only when it is about as strong.
       type Side = ReturnType<typeof side>;
       const like = (one: Side, other: Side) =>
         one.strength <= other.strength * LIKE &&
         other.strength <= one.strength * LIKE;
-      if (before.held && !after.held) {
-        const [line] = fitLines([before.held]);
-        const out = Math.min(reach, room(t1, -1, reach));
-        const far = side(t2, 1, out, line);
-        if (!far.held || like(far, before)) after = far;
-      }
-      if (after.held && !before.held) {
-        const [line] = fitLines([after.held]);
-        const out = Math.min(reach, room(t2, 1, reach));
-        const far = side(t1, -1, out, line);
-        if (!far.held || like(far, after)) before = far;
-      }
+      const farOff = (
+        from: number,
+        step: number,
+        seen: Side,
+        seenFrom: number,
+      ) => {
+        const [line] = fitLines([seen.held as Points]);
+        const out = Math.min(reach, room(seenFrom, -step, reach));
+        const many = acrossCounts(from, step, out, line);
+        let most = out + 1;
+        for (let o = 1; o < many.length - 1; o++) {
+          if (many[o] > many[most]) most = o;
+        }
+        const far = side(
+          from,
+          step,
+          Math.min(SHIFT, out),
+          (t) => line(t) + most - out - 1,
+        );
+        return !far.held || like(far, seen) ? far : null;
+      };
+      if (before.held && !after.held)
+        after = farOff(t2, 1, before, t1) ?? after;
+      if (after.held && !before.held)
+        before = farOff(t1, -1, after, t2) ?? before;
       if (!before.held && !after.held) continue;
       const fits = fitLines(
         [before.held, after.held].filter((held): held is Points => !!held),
@@ -827,53 +1109,63 @@ export function* linesPlan({
         continue;
       }
       if (!before.held || !after.held) {
-        // Seen on one side: it ends, if the picture goes on on the other.
+        // Seen on one side: it ends, if the picture goes on on the other
+        // and the other side's best straight line holds on surely fewer of
+        // its steps (else it is only not quite found there).
         const was = !!before.held;
         const [seen, other] = was ? [before, after] : [after, before];
         if (other.shown < enough) continue;
         const [fit] = fits;
         const [from, to] = was ? [t1, t2] : [t2, t1];
-        // The other side's best straight line held on as many of its steps
-        // as chance allows: then it is only not quite found there.
-        if (!surelyFewer(other.many, other.shown, seen.many, seen.shown)) {
-          continue;
-        }
-        breaks.push({
-          kind: 'ends',
+        verdicts.push({
+          kind:
+            surelyHeld(seen.holds) && surelyFewer(other.holds, seen.holds)
+              ? 'ends'
+              : 'unsure',
+          sides: 1,
           angle: angleOf(fit),
           from: point(from, fit(from)),
           to: point(to, fit(to)),
+          weight: seen.many,
         });
         continue;
       }
       const [was, is] = fits;
       const angle = angleOf(was);
       const ends = { from: point(t1, was(t1)), to: point(t2, is(t2)) };
+      const weight = before.many + after.many;
       const shift = is((t1 + t2) / 2) - was((t1 + t2) / 2);
       if (Math.abs(shift) >= SHIFT_LEAST) {
         // Not surely apart: neither shifted nor surely going on, so
-        // nothing is said.
-        if (
-          Math.abs(shift) >=
-          SURE * apartError([before.held, after.held], fits)
-        ) {
-          breaks.push({
-            kind: 'shifted',
-            angle,
-            ...ends,
-            offset: Math.round(Math.abs(shift) * 10) / 10,
-          });
-        }
+        // nothing is said of it.
+        const apart = apartError([before.held, after.held]);
+        const sure =
+          !!apart && Math.abs(shift) >= sureFor(apart.free) * apart.error;
+        verdicts.push({
+          kind: sure ? 'shifted' : 'unsure',
+          sides: 2,
+          angle,
+          ...ends,
+          ...(sure ? { offset: Math.round(Math.abs(shift) * 10) / 10 } : {}),
+          weight,
+        });
         continue;
       }
-      let held = 0;
+      // Gone inside: its edge found on surely fewer of the steps there
+      // than on its sides.
+      const inside: number[] = [];
       for (let t = t1; t <= t2; t++) {
-        const across = Math.round((was(t) + is(t)) / 2);
-        if (edgeAt(t, across)) held++;
+        inside.push(holdsAt(t, (was(t) + is(t)) / 2) ? 1 : 0);
       }
-      if (held / (t2 - t1 + 1) < THROUGH) {
-        breaks.push({ kind: 'missing', angle, ...ends });
-      }
+      verdicts.push({
+        kind: surelyFewer(inside, [...before.holds, ...after.holds])
+          ? 'missing'
+          : 'goes on',
+        sides: 2,
+        angle,
+        ...ends,
+        weight,
+      });
     }
   };
   const found = yield* houghPlan(
@@ -885,27 +1177,68 @@ export function* linesPlan({
     reading.cut,
   );
   for (const { theta, rho } of found) study(theta, rho, true);
-  // One break each. A line is found from many Hough lines (its two edges,
-  // a thin line's facing apart; its halves, when shifted; the directions
-  // a degree or two off): each break is where its fits are, so they meet.
-  // A line that ends on one side and is found shifted from the other is
-  // shifted.
+  // One verdict each line. A line is found from many Hough lines (its
+  // edges facing apart, a thin line's two; its halves, when shifted; the
+  // directions a degree or two off), and each try meets where its fits
+  // are: of those within `SHIFT` (a line's own edges, not the next of a
+  // row of lines), the one that read most of the line (its held steps) is
+  // its verdict, so a line that ends on one side and is found shifted
+  // from both is shifted, and one not surely shifted says nothing.
   const apart = (a: LineBreak['from'], b: LineBreak['from']) =>
     Math.hypot((a.x - b.x) * whole.width, (a.y - b.y) * whole.height);
-  const near = (a: LineBreak['from'], b: LineBreak['from']) =>
-    apart(a, b) <= 2 * SHIFT;
-  const same = (a: LineBreak, b: LineBreak) =>
-    turnBetween(a.angle, b.angle) <= 3 &&
-    (a.kind === 'ends' || b.kind === 'ends'
-      ? near(a.from, b.from) || near(a.from, b.to) || near(a.to, b.from)
-      : (near(a.from, b.from) && near(a.to, b.to)) ||
-        (near(a.from, b.to) && near(a.to, b.from)));
+  const meet = (reach: number) => {
+    const near = (a: LineBreak['from'], b: LineBreak['from']) =>
+      apart(a, b) <= reach;
+    return (a: Verdict | LineBreak, b: Verdict | LineBreak) =>
+      turnBetween(a.angle, b.angle) <= 3 &&
+      (a.kind === 'ends' ||
+      b.kind === 'ends' ||
+      ('sides' in a && a.sides === 1) ||
+      ('sides' in b && b.sides === 1)
+        ? near(a.from, b.from) || near(a.from, b.to) || near(a.to, b.from)
+        : (near(a.from, b.from) && near(a.to, b.to)) ||
+          (near(a.from, b.to) && near(a.to, b.from)));
+  };
+  const same = meet(SHIFT);
+  const order = verdicts
+    .map((_, i) => i)
+    .sort((a, b) => verdicts[b].weight - verdicts[a].weight || a - b);
+  // That it is gone (missing, or ends) only when every try says so: an
+  // edge not found is weaker than one found, and a try that found the
+  // line through, or on both sides, leaves it unsure.
+  const gone = (kind: Verdict['kind']) => kind === 'missing' || kind === 'ends';
+  const judged = new Set<number>();
+  const kept: number[] = [];
+  for (const i of order) {
+    if (judged.has(i)) continue;
+    const tries = order.filter((j) => same(verdicts[i], verdicts[j]));
+    for (const j of tries) judged.add(j);
+    if (gone(verdicts[i].kind) && !tries.every((j) => gone(verdicts[j].kind)))
+      continue;
+    kept.push(i);
+  }
+  const rounded = ({ x, y }: LineBreak['from']) => ({
+    x: Math.round(x * 1000) / 1000,
+    y: Math.round(y * 1000) / 1000,
+  });
+  const breaks: LineBreak[] = kept
+    .sort((a, b) => a - b)
+    .map((i) => verdicts[i])
+    .flatMap(({ kind, sides, weight, from, to, ...rest }) =>
+      kind === 'unsure' || kind === 'goes on'
+        ? []
+        : [{ kind, ...rest, from: rounded(from), to: rounded(to) }],
+    );
+  // One break each line: a line wider than `SHIFT` is judged at each of
+  // its edges; a line that ends seen from one side and breaks otherwise
+  // seen from both is that.
+  const close = meet(2 * SHIFT);
   return breaks.filter(
     (one, i) =>
       !breaks.some(
         (other, j) =>
           j !== i &&
-          same(one, other) &&
+          close(one, other) &&
           (one.kind === 'ends'
             ? other.kind !== 'ends' || j < i
             : other.kind !== 'ends' && j < i),

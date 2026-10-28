@@ -493,7 +493,7 @@ describe('a part’s measures cut into bands', () => {
     const one = lineBreaks(pic, part);
     for (const cut of CUTS) {
       const around = partReading(pic, part, cut);
-      expect(around && runChecked(linesPlan(around))).toEqual(one);
+      expect(around && runChecked(linesPlan(around, pic))).toEqual(one);
     }
   });
 

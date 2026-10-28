@@ -1026,25 +1026,25 @@ describe('the numbers a measure gives, held', () => {
         {
           kind: 'shifted',
           angle: 8,
-          from: { x: 0.834, y: 0.671 },
-          to: { x: 0.587, y: 0.631 },
-          offset: 2.8,
+          from: { x: 0.586, y: 0.624 },
+          to: { x: 0.833, y: 0.664 },
+          offset: 3,
         },
       ],
       [
         {
           kind: 'shifted',
           angle: 71,
-          from: { x: 0.605, y: 0.586 },
-          to: { x: 0.682, y: 0.836 },
+          from: { x: 0.674, y: 0.834 },
+          to: { x: 0.597, y: 0.584 },
           offset: 4.6,
         },
         {
           kind: 'shifted',
           angle: 79,
-          from: { x: 0.76, y: 0.587 },
-          to: { x: 0.803, y: 0.835 },
-          offset: 3.5,
+          from: { x: 0.796, y: 0.835 },
+          to: { x: 0.753, y: 0.584 },
+          offset: 2.8,
         },
       ],
     ]);
@@ -1384,7 +1384,7 @@ describe('a picture of 24 MP, on a pool of workers', () => {
             Math.imul((y >> 3) + 1, 19349663)) >>>
           0;
         let v = 120 + clumps(x, y) + fine(x % W, y % H, 0) + (cell % 5) - 2;
-        if (Math.abs(y - 0.4 * x - 110 - (x > 320 ? 8 : 0)) < 2) v -= 70;
+        if (Math.abs(y - 0.4 * x - 110 - (x > 320 ? 4 : 0)) < 2) v -= 70;
         const i = (y * width + x) * 4;
         data.set([v, v + 8, v - 10, x < 120 && y < 90 ? 60 : 255], i);
       }
