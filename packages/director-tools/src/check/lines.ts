@@ -1611,6 +1611,13 @@ export function* linesPlan(
           : [after, afterLine as NonNullable<typeof afterLine>];
         const [fit] = fits;
         const [from, to] = was ? [t1, t2] : [t2, t1];
+        // Where it comes out and goes on a little way (a line that stops
+        // within the ring), it does not end at the part: its edge held
+        // on one line from where it comes out, on `enough` of the ring's
+        // steps there.
+        const out = (was ? after : before).held;
+        const near = out?.filter(([t]) => Math.abs(t - to) <= reach);
+        if (near && near.length >= enough) continue;
         const [there] = textureOf(to, was ? 1 : -1, fit, seen.band, [
           seen.length,
         ]);
