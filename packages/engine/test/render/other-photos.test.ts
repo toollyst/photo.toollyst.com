@@ -334,9 +334,39 @@ describe('photos that read each other, between results', () => {
       photo.chains = [`${id} new`];
       photo.final = { chain: `${id} old`, surface: null };
     }
+    // a's step reads b, whose run reads a.
     await expect(
-      otherPhotoFor('b', { live: () => true, status: () => {} }),
+      otherPhotoFor('b', {
+        live: () => true,
+        status: () => {},
+        restoring: new Set(['a']),
+      }),
     ).rejects.toThrow(/circle/);
+  });
+
+  it('is a wait for a photo they read whose circle leads elsewhere: its own run fails for it', async () => {
+    for (const [id, other] of [
+      ['b', 'c'],
+      ['c', 'b'],
+    ]) {
+      const photo = openStand(
+        photos,
+        id,
+        1,
+        standSurface(device, new Float32Array(48), 4, 3),
+      );
+      photo.jobs = [showing(other)];
+      photo.chains = [`${id} new`];
+      photo.final = { chain: `${id} old`, surface: null };
+    }
+    // a's step reads b, in a circle with c that never reads a.
+    const read = otherPhotoFor('b', {
+      live: () => true,
+      status: () => {},
+      restoring: new Set(['a']),
+    });
+    await expect(read).rejects.toBeInstanceOf(Waiting);
+    await expect(read).rejects.toHaveProperty('on', photos.get('b'));
   });
 });
 

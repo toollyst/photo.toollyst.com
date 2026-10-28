@@ -112,7 +112,7 @@ export async function shownPixels(
     if (!final || final.chain === 'source') return await sourceOf(photo);
     if (final.surface && !isGone(final.surface)) return final.surface;
     if (isStale(shownResult(photo)))
-      return await lastResult(photo, final.chain);
+      return await lastResult(photo, final.chain, through);
     const index = photo.chains.lastIndexOf(final.chain);
     if (through.has(photoId)) {
       throw new Error('These photos show each other in a circle.');
@@ -319,7 +319,11 @@ export async function otherPhotoFor(id: string, work: Work) {
   const again = async () => {
     if (!same()) return null;
     if (stale && photo && shown) {
-      return lastResult(photo, shown.slice(STALE_RESULT.length));
+      return lastResult(
+        photo,
+        shown.slice(STALE_RESULT.length),
+        work.restoring,
+      );
     }
     const surface = await find();
     return same() ? surface : null;
@@ -351,7 +355,12 @@ function keptWith(
  * or as the result), else `Waiting` for its run to end (it fails with
  * `OtherFailed` when that run failed).
  */
-async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
+async function lastResult(
+  photo: PhotoState,
+  chain: string,
+  /** The photos waiting on it (`Work.restoring`). */
+  waiters: ReadonlySet<string> = new Set(),
+): Promise<Surface> {
   const final = photo.final?.chain === chain ? photo.final : null;
   if (final?.surface && !isGone(final.surface)) return final.surface;
   const [id, entry] = keptWith(photo, chain);
@@ -375,25 +384,28 @@ async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
   if (photo.failed) {
     throw new OtherFailed(photo.failed);
   }
-  // Its run reads, in turn, the photo waiting on it: neither would end.
-  if (readsInCircle(photo)) {
+  // Its run reads, in turn, a photo waiting on it: neither would end.
+  if (readsBack(photo, waiters)) {
     throw new Error('These photos show each other in a circle.');
   }
   throw waitingOn(photo);
 }
 
-/** Whether `photo`'s steps read, through the photos they read, `photo` itself. */
-function readsInCircle(photo: PhotoState): boolean {
-  const seen = new Set<PhotoState>();
+/**
+ * Whether `photo`'s steps read, through the photos they read, one of
+ * `waiters` (by id). A circle elsewhere on its way is its own run's
+ * failure, not theirs.
+ */
+function readsBack(photo: PhotoState, waiters: ReadonlySet<string>): boolean {
+  const seen = new Set<PhotoState>([photo]);
   const reads = (each: PhotoState): boolean =>
     each.jobs.some(
       (job) =>
         job.enabled &&
         jobRefs(job).some((id) => {
+          if (waiters.has(id)) return true;
           const ref = photos.get(id);
-          if (!ref) return false;
-          if (ref === photo) return true;
-          if (seen.has(ref)) return false;
+          if (!ref || seen.has(ref)) return false;
           seen.add(ref);
           return reads(ref);
         }),
