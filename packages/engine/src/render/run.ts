@@ -8,7 +8,7 @@ import {
   type PhotoState,
   STALE,
   tick,
-  WAITING,
+  Waiting,
   type Work,
 } from './state';
 
@@ -146,7 +146,7 @@ export async function run(
       // Replaced: it ends here. Reading a photo between results: the run
       // waits for it (`untilRead`).
       if (error === STALE) return;
-      if (error === WAITING) throw error;
+      if (error instanceof Waiting) throw error;
     }
     await settle(photo, settleMs);
     if (!live()) return;

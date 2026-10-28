@@ -66,8 +66,8 @@ import {
   STALE,
   type Telling,
   tick,
-  WAITING,
   type Work,
+  waitingOn,
 } from './state';
 import { pictureKey, samePixels } from './stroke-cache';
 import {
@@ -181,7 +181,7 @@ export async function keptPixels(
  * again, an error the step shows. A result that can't be worked out again
  * from the first (its photo's steps changed since: `held`) is let go as
  * any other, to the scratch, and read there, found again where it went
- * (`again`: `lastResult`, else `WAITING` for its photo's run); with no
+ * (`again`: `lastResult`, else `Waiting` for its photo's run); with no
  * room there, it stays where it is, held, to the step's end (counted in
  * the budget as pinned): let go, the step would only begin again and find
  * it so again. Its picture is read back from the scratch only when a
@@ -305,14 +305,14 @@ export async function otherPhotoFor(id: string, work: Work) {
   // under it: the step waits for its photo's run with that result.
   const was = work.reads?.get(id);
   const held = () => was === undefined || photoChain(id) === was;
-  if (!held()) throw WAITING;
+  if (!held()) throw waitingOn(photos.get(id));
   const photo = photos.get(id);
   const shown = shownResult(photo);
   /** Whether the photo still shows the result the step began with. */
   const same = () => photos.get(id) === photo && shownResult(photo) === shown;
   const find = () => (work.shown ?? keptPixels)(id, work.restoring);
   const kept = await find();
-  if (!held() || !same()) throw WAITING;
+  if (!held() || !same()) throw waitingOn(photos.get(id));
   // That result again, or nothing: never another. A result its photo's
   // steps no longer have can't be worked out again: found where it went.
   const stale = isStale(shown);
@@ -348,7 +348,7 @@ function keptWith(
 /**
  * A photo's last result (`chain`) that can't be worked out again: as it
  * is kept, or read back from where it went on the scratch (by its step,
- * or as the result), else `WAITING` for its run to end (it fails with
+ * or as the result), else `Waiting` for its run to end (it fails with
  * `OtherFailed` when that run failed).
  */
 async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
@@ -379,7 +379,7 @@ async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
   if (readsInCircle(photo)) {
     throw new Error('These photos show each other in a circle.');
   }
-  throw WAITING;
+  throw waitingOn(photo);
 }
 
 /** Whether `photo`'s steps read, through the photos they read, `photo` itself. */
@@ -593,13 +593,16 @@ const chainReads = new WeakMap<string[], [string, string][][]>();
 /**
  * Whether the photos steps up to `index` read show what they showed when
  * the photo's chains were made: else those chains name results this work
- * can't read any more, and it waits for the photo's next run (`WAITING`).
+ * can't read any more, and it waits for the run of the photo that shows
+ * another (`Waiting`; the photo's own next run makes them anew).
  */
-export function readsHold(photo: PhotoState, index: number): boolean {
+export function holdReads(photo: PhotoState, index: number) {
   const reads = chainReads.get(photo.chains)?.slice(0, index + 1) ?? [];
-  return reads.every((read) =>
-    read.every(([id, was]) => photoChain(id) === was),
-  );
+  for (const read of reads) {
+    for (const [id, was] of read) {
+      if (photoChain(id) !== was) throw waitingOn(photos.get(id));
+    }
+  }
 }
 
 /** Chains of every step: each covers the step, the ones before it, and the photos it reads. */
@@ -683,7 +686,7 @@ export function pixelsAt(
       // takes it from there, unless the photos they read changed since.
       const same = photo.chains[index] === chain;
       if (error === STALE && work.live() && !photo.dropped && same) {
-        if (!readsHold(photo, index)) throw WAITING;
+        holdReads(photo, index);
         return pixelsAt(photo, index, work);
       }
       throw error;

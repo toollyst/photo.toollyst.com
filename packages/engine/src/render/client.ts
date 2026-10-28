@@ -660,12 +660,18 @@ export const renderEngine = {
    * arrive per step, then once for the output. `settle` is how long to wait
    * after the previews before the full-size pass, e.g. while a slider moves.
    * `preview: false` skips the previews: a run only for its file.
+   * `keep`: its result stays till the photo closes, for what is read of it
+   * next.
    */
   run(
     photoId: string,
     steps: StepJob[],
     handlers: RunHandlers,
-    { settle = 0, preview = true }: { settle?: number; preview?: boolean } = {},
+    {
+      settle = 0,
+      preview = true,
+      keep = false,
+    }: { settle?: number; preview?: boolean; keep?: boolean } = {},
   ) {
     const revision = (revisions.get(photoId) ?? 0) + 1;
     revisions.set(photoId, revision);
@@ -673,7 +679,7 @@ export const renderEngine = {
     return new Promise<RunResult>((resolve, reject) => {
       runs.set(photoId, { revision, handlers, resolve, reject });
       connect();
-      post({ type: 'run', photoId, revision, steps, settle, preview });
+      post({ type: 'run', photoId, revision, steps, settle, preview, keep });
     });
   },
 

@@ -30,7 +30,7 @@ import {
   photos,
   STALE,
   untilRead,
-  WAITING,
+  Waiting,
 } from '../../src/render/state';
 import {
   type Surface,
@@ -255,7 +255,7 @@ describe('reading another photo while its steps change', () => {
         throw STALE;
       }),
     );
-    await expect(shownPixels('c')).rejects.toBe(WAITING);
+    await expect(shownPixels('c')).rejects.toBeInstanceOf(Waiting);
     expect(c.final.surface).toBeNull();
   });
 });
@@ -288,7 +288,7 @@ describe('a step reading another photo that shows another result since its chain
         status: () => {},
         ...(at === 'preview' ? { shown: shownPreview } : {}),
       });
-      await expect(otherPhotoFor('b', work)).rejects.toBe(WAITING);
+      await expect(otherPhotoFor('b', work)).rejects.toBeInstanceOf(Waiting);
     });
   }
 
@@ -353,6 +353,7 @@ describe('asking for what reads a photo between results', () => {
     b.jobs = [EDIT];
     b.chains = ['new'];
     b.final = { chain: 'old', surface: null };
+    b.pending = 1;
     const work = { live: () => true, status: () => {} };
     let answered = false;
     const asked = untilRead(() => otherPhotoFor('b', work)).then((other) => {
@@ -368,6 +369,7 @@ describe('asking for what reads a photo between results', () => {
     // b's run ends with its new result.
     const result = standSurface(device, new Float32Array(48).fill(0.5), 4, 3);
     b.final = { chain: 'new', surface: result };
+    b.pending = 0;
     changed();
     const other = await asked;
     if (!other) throw new Error('b is open.');
@@ -387,6 +389,7 @@ describe('asking for what reads a photo between results', () => {
     b.jobs = [EDIT];
     b.chains = ['new'];
     b.final = { chain: 'old', surface: null };
+    b.pending = 1;
     let wanted = true;
     let asks = 0;
     const asked = untilRead(
@@ -394,7 +397,7 @@ describe('asking for what reads a photo between results', () => {
         asks++;
         return shownPixels('b');
       },
-      () => wanted,
+      { still: () => wanted },
     );
     await new Promise((settle) => setTimeout(settle, 10));
     wanted = false;
@@ -436,7 +439,7 @@ describe('a step reading another photo, its run replaced', () => {
       const read =
         at === 'full size' ? pixelsAt(a, 0, work) : previewAt(a, 0, work);
       // Its chain names b as it was: never b's new result under it.
-      await expect(read).rejects.toBe(WAITING);
+      await expect(read).rejects.toBeInstanceOf(Waiting);
       expect(a.steps.size).toBe(0);
       expect(a.previews.size).toBe(0);
     });
@@ -465,7 +468,7 @@ describe('reading another photo in a preview', () => {
     const failing = Promise.reject(new Error('The new steps failed.'));
     failing.catch(() => {});
     photo.previewing.set('new', failing);
-    await expect(shownPreview('c')).rejects.toBe(WAITING);
+    await expect(shownPreview('c')).rejects.toBeInstanceOf(Waiting);
     expect(photo.proxy).toBe(proxy);
   });
 
@@ -563,7 +566,7 @@ describe('where another photo is kept', () => {
     const failing = Promise.reject(new Error('The new steps failed.'));
     failing.catch(() => {});
     photo.computing.set('new', failing);
-    await expect(keptPixels('c')).rejects.toBe(WAITING);
+    await expect(keptPixels('c')).rejects.toBeInstanceOf(Waiting);
     expect(photo.source).toBe(full);
   });
 
@@ -594,8 +597,8 @@ describe('where another photo is kept', () => {
       b.chains[0],
       Promise.resolve({ surface: now, settings: NO_SETTINGS }),
     );
-    await expect(keptPixels('b')).rejects.toBe(WAITING);
-    await expect(shownPixels('b')).rejects.toBe(WAITING);
+    await expect(keptPixels('b')).rejects.toBeInstanceOf(Waiting);
+    await expect(shownPixels('b')).rejects.toBeInstanceOf(Waiting);
     expect(b.final.surface).toBeNull();
     // A step reading it shows nothing and keeps nothing: its run ends,
     // and runs again when b's does.
@@ -606,7 +609,7 @@ describe('where another photo is kept', () => {
         { live: () => true, status: () => {} },
         1,
       ),
-    ).rejects.toBe(WAITING);
+    ).rejects.toBeInstanceOf(Waiting);
     // b's run failed: the step's run fails with it, keeping nothing.
     b.failed = 'b failed to compute.';
     await expect(

@@ -517,15 +517,18 @@ export function trim() {
 function letGoPhoto(photo: PhotoState): number {
   const surfaces = held(photo);
   if (photo.proxy) surfaces.delete(photo.proxy);
+  // A result kept till the photo closes (`keep`) stays where it is.
+  const kept = photo.keep ? photo.final?.surface : null;
+  if (kept) surfaces.delete(kept);
   if (!surfaces.size) return 0;
   const bytes = bytesOf(surfaces);
-  spillPhoto(photo);
+  spillPhoto(photo, kept);
   photo.source = null;
   for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
-    entry.surface = null;
+    if (!kept || entry.surface !== kept) entry.surface = null;
     if (entry.board) entry.board.surface = null;
   }
-  if (photo.final) photo.final.surface = null;
+  if (photo.final && !kept) photo.final.surface = null;
   retire([...surfaces]);
   return bytes;
 }
@@ -539,8 +542,9 @@ const isStep = (entry: { surface: Surface | null }): entry is Entry =>
  * pixels) and only when it is not there already (read back since,
  * unchanged).
  */
-function spillPhoto(photo: PhotoState) {
-  const written = new Set<Surface>();
+function spillPhoto(photo: PhotoState, kept?: Surface | null) {
+  // What stays on the GPU (`keep`) needs no copy.
+  const written = new Set<Surface>(kept ? [kept] : []);
   if (photo.source) {
     written.add(photo.source);
     photo.sourceSpill = spillOnce(photo.source, photo.sourceSpill);

@@ -10,8 +10,8 @@ import {
   boardStart,
   computePhotoBoard,
   computeWith,
+  holdReads,
   isStale,
-  readsHold,
   shownPixels,
   shownResult,
   stepWork,
@@ -26,7 +26,6 @@ import {
   photos,
   STALE,
   tick,
-  WAITING,
   type Work,
 } from './state';
 import {
@@ -207,7 +206,7 @@ export async function previewAt(
       // read changed since.
       const same = photo.chains[index] === target;
       if (error === STALE && work.live() && !photo.dropped && same) {
-        if (!readsHold(photo, index)) throw WAITING;
+        holdReads(photo, index);
         return previewAt(photo, index, work);
       }
       throw error;

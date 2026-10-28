@@ -113,17 +113,19 @@ readLocalFontsWith((name) => {
 
 /**
  * Answers a request with what `work` gives, done again on a new device
- * when the GPU is lost while it runs (`onSteadyDevice`).
+ * when the GPU is lost while it runs (`onSteadyDevice`). `self`: the
+ * photo it is asked of.
  */
 async function reply(
   id: number,
   work: () => Promise<unknown>,
   handOver: (value: unknown) => Transferable[] = (value) =>
     value instanceof ImageBitmap ? [value] : [],
+  self?: PhotoState,
 ) {
   try {
     // Reading a photo between results: asked again once its run ends.
-    const value = await untilRead(() => onSteadyDevice(work));
+    const value = await untilRead(() => onSteadyDevice(work), { self });
     scope.postMessage({ type: 'reply', id, value }, handOver(value));
   } catch (error) {
     scope.postMessage({ type: 'reply', id, error: message(error) });
@@ -148,6 +150,17 @@ function startScratch(config: EngineConfig['scratch']) {
     () => null,
   );
 }
+
+/**
+ * Answers a request of photo `photoId` (`reply`): what meets a photo
+ * between results waits for that photo's run, or for this one's next.
+ */
+const replyOf = (
+  photoId: string,
+  id: number,
+  work: () => Promise<unknown>,
+  handOver?: (value: unknown) => Transferable[],
+) => reply(id, work, handOver, photos.get(photoId));
 
 function photoFor(photoId: string): PhotoState {
   const photo = photos.get(photoId);
@@ -184,6 +197,8 @@ scope.onmessage = ({ data }) => {
       const photo = photos.get(data.photoId);
       if (!photo) break;
       photo.revision = data.revision;
+      photo.pending = (photo.pending ?? 0) + 1;
+      if (data.keep) photo.keep = true;
       // Its last run's failure is no answer for what reads it while this
       // one waits its turn.
       photo.failed = null;
@@ -211,7 +226,7 @@ scope.onmessage = ({ data }) => {
               onSteadyDevice(() =>
                 run(photoId, photo, revision, steps, settle, post, preview),
               ),
-            () => photo.revision === revision && !photo.dropped,
+            { still: () => photo.revision === revision && !photo.dropped },
           ),
         )
         .catch((error) => {
@@ -226,6 +241,7 @@ scope.onmessage = ({ data }) => {
           });
         })
         .finally(() => {
+          photo.pending = (photo.pending ?? 1) - 1;
           scheduleSweep();
           // Runs and asks waiting on this photo ask again.
           changed();
@@ -233,14 +249,14 @@ scope.onmessage = ({ data }) => {
       break;
     }
     case 'frame':
-      void reply(data.id, async () => {
+      void replyOf(data.photoId, data.id, async () => {
         const photo = photoFor(data.photoId);
         const surface = await frameOf(photo, data.key, data.preview);
         return reading([surface], () => copyOf(surface, data.maxSide));
       });
       break;
     case 'export':
-      void reply(data.id, async () => {
+      void replyOf(data.photoId, data.id, async () => {
         const photo = photoFor(data.photoId);
         const surface = await frameOf(photo, data.key);
         const device = await gpuDevice();
@@ -258,7 +274,7 @@ scope.onmessage = ({ data }) => {
       });
       break;
     case 'svg':
-      void reply(data.id, async () => {
+      void replyOf(data.photoId, data.id, async () => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so the file has the latest edits.
         await photo.queue;
@@ -266,7 +282,7 @@ scope.onmessage = ({ data }) => {
       });
       break;
     case 'vector-pdf':
-      void reply(data.id, async () => {
+      void replyOf(data.photoId, data.id, async () => {
         const photo = photoFor(data.photoId);
         await photo.queue;
         return encodeVectorPdf(photo, data.pdfx, data.ppi);
@@ -277,7 +293,7 @@ scope.onmessage = ({ data }) => {
       scheduleSweep();
       break;
     case 'bake':
-      void reply(data.id, async () => {
+      void replyOf(data.photoId, data.id, async () => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so its pixels can be used.
         await photo.queue;
@@ -285,7 +301,7 @@ scope.onmessage = ({ data }) => {
       });
       break;
     case 'area':
-      void reply(data.id, async () => {
+      void replyOf(data.photoId, data.id, async () => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so its pixels can be used.
         await photo.queue;
@@ -327,7 +343,8 @@ scope.onmessage = ({ data }) => {
       );
       break;
     case 'measure':
-      void reply(
+      void replyOf(
+        data.photoId,
         data.id,
         async () => {
           const photo = photoFor(data.photoId);
@@ -367,7 +384,8 @@ scope.onmessage = ({ data }) => {
       forgetSessions(data.item);
       break;
     case 'trace-picture':
-      void reply(
+      void replyOf(
+        data.photoId,
         data.id,
         async () => {
           const photo = photoFor(data.photoId);

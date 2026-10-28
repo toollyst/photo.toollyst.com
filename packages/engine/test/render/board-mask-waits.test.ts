@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { computeBoard } from '../../src/render/pipeline';
 import type { StepJob } from '../../src/render/protocol';
-import { NO_SETTINGS, STALE, WAITING } from '../../src/render/state';
+import { NO_SETTINGS, STALE, Waiting } from '../../src/render/state';
 import { standDevice, standPicture, standSurface } from './stand-ins';
 
 /*
@@ -41,7 +41,7 @@ const BOARD: StepJob = {
 
 describe('a board whose mask', () => {
   for (const [name, thrown] of [
-    ['meets a photo between results', WAITING],
+    ['meets a photo between results', new Waiting(null)],
     ['is replaced', STALE],
   ] as const) {
     it(`${name} keeps nothing`, async () => {

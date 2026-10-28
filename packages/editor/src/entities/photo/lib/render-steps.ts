@@ -1,5 +1,6 @@
 import { inZoneOrder, jobsOf, type PhotoDocument, stepRefs } from '@photo/doc';
 import {
+  changedMeanwhile,
   defaultValues,
   type FormValues,
   type MeasuredPixels,
@@ -80,8 +81,9 @@ async function report<T = OutputReport | null>(
   let output: OutputReport | null = null;
   let said: string | undefined;
   void renderEngine.open(id, source, undefined, from);
-  try {
-    // Only the file: no preview first, which only a screen shows.
+  const once = async () => {
+    // Only the file: no preview first, which only a screen shows. Its
+    // result stays till it closes, for what is read of it next.
     await renderEngine.run(
       id,
       jobs,
@@ -95,14 +97,23 @@ async function report<T = OutputReport | null>(
         },
         onProgress: (progress) => tell?.(progress, said),
       },
-      { preview: false },
+      { preview: false, keep: true },
     );
-    if (read) return await read(id);
+    return read ? await read(id) : (output as T);
+  };
+  try {
+    try {
+      return await once();
+    } catch (error) {
+      // A photo it reads changed while it was worked out: once more, as
+      // the photos show now; a second time, it fails as it says.
+      if (!changedMeanwhile(error)) throw error;
+      return await once();
+    }
   } finally {
     // Only what was read is kept; the worker can let go of the pixels.
     renderEngine.close(id);
   }
-  return output as T;
 }
 
 const fileOf = (made: OutputReport | null, source: Blob) =>

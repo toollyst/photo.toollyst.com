@@ -10,6 +10,18 @@ import type { DeviceNotice } from './gpu/device';
 
 export type { DeviceNotice };
 
+/**
+ * What a request says when a photo it reads changed while it was worked
+ * out and no run of either is coming that would change it again: asked
+ * again, it reads the photos as they show now.
+ */
+export const CHANGED_MEANWHILE =
+  'A photo it reads changed while it was being worked out; ask again.';
+
+/** Whether `error` is `CHANGED_MEANWHILE`. */
+export const changedMeanwhile = (error: unknown) =>
+  error instanceof Error && error.message === CHANGED_MEANWHILE;
+
 /** A part of a photo's last result to measure: `area` (0–1 of it, on whole pixels), at most `longestSide` on its long side. */
 export type MeasurePart = { area: Rect; longestSide: number };
 
@@ -304,6 +316,11 @@ export type WorkerRequest =
        * run only for its file computes at full size alone.
        */
       preview?: boolean;
+      /**
+       * Whether its result stays on the GPU till the photo closes: a run
+       * only for its file, read right after it (Export's files, measures).
+       */
+      keep?: boolean;
     }
   | {
       type: 'frame';

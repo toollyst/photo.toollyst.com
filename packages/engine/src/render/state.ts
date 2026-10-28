@@ -3,11 +3,12 @@ import type { RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type { Picture } from './gpu/picture';
 import type { GpuSettings } from './gpu/renderer';
-import type {
-  OutputReport,
-  PreviewReport,
-  StepJob,
-  StepReport,
+import {
+  CHANGED_MEANWHILE,
+  type OutputReport,
+  type PreviewReport,
+  type StepJob,
+  type StepReport,
 } from './protocol';
 import type { Surface } from './surface';
 
@@ -120,6 +121,14 @@ export type PhotoState = {
   } | null;
   /** Why the last run failed, until the next one starts (`OtherFailed`). */
   failed?: string | null;
+  /** Runs asked for and not yet ended: what waits on the photo waits only while there are some (`untilRead`). */
+  pending?: number;
+  /**
+   * Its result stays on the GPU till it closes: a run only for its file
+   * (Export), whose file and measures are asked for right after it, never
+   * waiting on memory.
+   */
+  keep?: boolean;
   /** The last encoded output, reused while the result doesn't change. */
   output: { chain: string; report: OutputReport } | null;
   /**
@@ -164,11 +173,19 @@ export const STALE = new Error('stale');
  * Thrown by a step that reads another photo between two of its results
  * (its steps, or the photos they read, changed since its last one, which
  * is gone): it shows nothing and keeps nothing. Whoever asked waits for
- * something to change and asks again (`untilRead`): a run, a frame, a
- * file. Never told: the asker always gets an answer once that photo's run
- * ends.
+ * that photo's run (`on`) to end and asks again (`untilRead`): a run, a
+ * frame, a file.
  */
-export const WAITING = new Error('waiting');
+export class Waiting extends Error {
+  /** The photo whose run it waits for; null when it closed. */
+  constructor(readonly on: PhotoState | null) {
+    super('waiting');
+  }
+}
+
+/** Waits for `photo`'s run (`Waiting`). */
+export const waitingOn = (photo: PhotoState | null | undefined) =>
+  new Waiting(photo ?? null);
 
 /** Settles the next time a photo's run ends or a run is asked for (`changed`). */
 let change = nextChange();
@@ -187,24 +204,42 @@ export function changed() {
   change = nextChange();
 }
 
+/** Whether a run of `photo` is asked for and not yet ended. */
+const runs = (photo: PhotoState | null | undefined) =>
+  !!photo && !photo.dropped && (photo.pending ?? 0) > 0;
+
 /**
  * `work`'s answer, asked again each time it meets a photo between
- * results (`WAITING`) once something changed (`changed`): the photo's run
- * ending, or a new run. Undefined once `still` says it is wanted no more
- * (its own photo's new run asks again itself).
+ * results (`Waiting`) once something changed (`changed`): the photo's run
+ * ending, or a new run. It waits only while that photo, or `self` (the
+ * photo it is asked of: its next run makes its chains anew), has a run
+ * asked for; with none, it asks again once right away (a run makes its
+ * chains anew as it starts), then says so (`CHANGED_MEANWHILE`): nothing
+ * would change, and it never waits for good. Undefined once `still` says
+ * it is wanted no more (its own photo's new run asks again itself).
  */
 export async function untilRead<T>(
   work: () => Promise<T>,
-  still: () => boolean = () => true,
+  {
+    still = () => true,
+    self,
+  }: { still?: () => boolean; self?: PhotoState } = {},
 ): Promise<T | undefined> {
+  let again = false;
   for (;;) {
     // Taken first: a change while it works asks again at once.
     const next = change.promise;
     try {
       return await work();
     } catch (error) {
-      if (error !== WAITING) throw error;
+      if (!(error instanceof Waiting)) throw error;
+      if (!runs(error.on) && !runs(self)) {
+        if (again) throw new Error(CHANGED_MEANWHILE);
+        again = true;
+        continue;
+      }
     }
+    again = false;
     await next;
     if (!still()) return undefined;
   }
@@ -228,7 +263,7 @@ export const failureOf = (error: unknown) =>
 
 /** Whether `error` ends a step keeping nothing, rather than shown as its failure. */
 export const keepsNothing = (error: unknown) =>
-  error === STALE || error === WAITING || error instanceof OtherFailed;
+  error === STALE || error instanceof Waiting || error instanceof OtherFailed;
 
 /** What a step tells as it is computed, and asks (`RenderContext`). */
 export type Telling = Pick<RenderContext, 'status' | 'progress' | 'check'>;
@@ -278,7 +313,7 @@ export type Work = {
   /**
    * The results of the photos the steps read, as their chains hold them
    * (`chainsOf`, by photo): a photo that shows another result now is not
-   * read under them (`WAITING`, `otherPhotoFor`).
+   * read under them (`Waiting`, `otherPhotoFor`).
    */
   reads?: ReadonlyMap<string, string>;
   /**
