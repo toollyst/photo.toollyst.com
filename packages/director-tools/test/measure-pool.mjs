@@ -40,6 +40,8 @@ export async function startPool(size, { shared = true } = {}) {
     workers[slot] = worker;
     worker.on('message', ({ id, done, start, handing, cpu, error }) => {
       const job = waiting.get(id);
+      // A message after its job was failed (its worker stopped).
+      if (!job) return;
       if (done) {
         job.done = done;
         job.hop = start - job.sent + (now() - handing);
