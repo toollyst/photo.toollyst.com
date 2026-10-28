@@ -727,9 +727,10 @@ const twin =
 
 /**
  * Lines among others, and bent, on the grey and the half clumps, 70
- * levels darker: a twin 7 and 9 px across (rails, lane lines, frames),
- * the first broken; the middle of a row of five 14 px apart; and lines
- * bent round 2000 and 4000 px, which go on (no break said of them).
+ * levels darker: a twin 5, 7 and 9 px across (rails, lane lines,
+ * frames), the first broken (its end found three times in four); the
+ * middle of a row of five 14 and 8 px apart; and lines bent round 2000
+ * and 4000 px, which go on (no break said of them).
  */
 export function company(): Held[] {
   const rows: Held[] = [];
@@ -737,7 +738,7 @@ export function company(): Held[] {
     ['clean', clumped(0, 61)],
     ['clumps half', clumped(0.5, 62)],
   ] as const) {
-    for (const gap of [7, 9]) {
+    for (const gap of [5, 7, 9]) {
       rows.push({
         row: {
           name: `${name}, twin ${gap} px`,
@@ -747,35 +748,58 @@ export function company(): Held[] {
           reach: 20,
           dark: 70,
           company: twin(gap),
-          kinds: ['on', 3, 'missing'],
+          kinds: ['on', 3, 'missing', 'ends'],
           seed: 800 + gap + name.length,
         },
         // On the half clumps with a twin 7 px over, a 3 px shift is found
         // 88 % of the time (35 of 40, as before this check judged lines
-        // against their texture): held there, no lower.
+        // against their texture): held there, no lower. An end beside
+        // a twin, 75–85 %.
         least: {
           3: name === 'clumps half' && gap === 7 ? 87.5 : 90,
           missing: 90,
+          ends: 75,
         },
+        // Lines 2 px apart (3 px wide, 5 px between their middles) are
+        // one blur on a side: an end there is now and then read as the
+        // line shifted onto its twin.
+        ...(gap === 5
+          ? {
+              wrong: name === 'clean' ? 2 : 4,
+              limit: 'lines 2 px apart blur into one',
+            }
+          : {}),
       });
     }
-    rows.push({
-      row: {
-        name: `${name}, row of five`,
-        ground,
-        part: middle,
-        at: [320, 240],
-        reach: 20,
-        dark: 70,
-        company: (line) => [
-          line,
-          ...[1, 2, -1, -2].map((k) => twin(14 * k)(line)[1]),
-        ],
-        kinds: ['on', 3],
-        seed: 900 + name.length,
-      },
-      least: { 3: 90 },
-    });
+    for (const gap of [14, 8]) {
+      rows.push({
+        row: {
+          name: `${name}, row of five${gap === 14 ? '' : ` ${gap} px apart`}`,
+          ground,
+          part: middle,
+          at: [320, 240],
+          reach: 20,
+          dark: 70,
+          company: (line) => [
+            line,
+            ...[1, 2, -1, -2].map((k) => twin(gap * k)(line)[1]),
+          ],
+          kinds: ['on', 3, 'ends'],
+          seed: 900 + name.length + (gap === 14 ? 0 : gap),
+        },
+        // 8 px apart, a line's end is found 10–30 % of the time: among the
+        // row's ten edges going on, its edges are seldom among the lines
+        // the ring's vote picks, or another try at it is unsure. Said of
+        // another kind once in 120 broken lines on the grey.
+        least: gap === 14 ? { 3: 90, ends: 90 } : { 3: 90 },
+        ...(gap === 8
+          ? {
+              wrong: name === 'clean' ? 1 : 0,
+              limit: 'an end in a row 8 px apart is seldom tried',
+            }
+          : {}),
+      });
+    }
     for (const radius of [2000, 4000]) {
       rows.push({
         row: {

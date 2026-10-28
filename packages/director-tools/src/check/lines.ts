@@ -1434,15 +1434,17 @@ function studyTries(job: StudyJob): Verdict[][] {
       };
       /**
        * On about how many of a side's steps along the ring's reach (from
-       * `from` by `step`) an edge facing this line's way is within a pixel
-       * of each offset from `around`, −`out` − 1 to `out` + 1 (index 0 to
-       * 2 `out` + 2): counted on `SCANNED` of them, the rest as those.
+       * `from` by `step`) an edge facing this line's way (with `tops`, a
+       * top of its strength across) is within a pixel of each offset from
+       * `around`, −`out` − 1 to `out` + 1 (index 0 to 2 `out` + 2): counted
+       * on `SCANNED` of them, the rest as those.
        */
       const acrossCounts = (
         from: number,
         step: number,
         out: number,
         around: (t: number) => number = () => 0,
+        tops = false,
       ) => {
         const many = new Uint16Array(2 * out + 3);
         for (let i = BLEND; i <= reach; i += every) {
@@ -1450,7 +1452,13 @@ function studyTries(job: StudyJob): Verdict[][] {
           if (!at(t)) continue;
           const middle = Math.round(around(t));
           for (let o = -out - 1; o <= out + 1; o++) {
-            if (facing(t, middle + o) > 0) {
+            const here = facing(t, middle + o);
+            if (
+              here > 0 &&
+              (!tops ||
+                (here > facing(t, middle + o - 1) &&
+                  here >= facing(t, middle + o + 1)))
+            ) {
               many[o + out] += every;
               many[o + out + 1] += every;
               many[o + out + 2] += every;
@@ -1460,21 +1468,20 @@ function studyTries(job: StudyJob): Verdict[][] {
         return many;
       };
       /**
-       * How far across a side's edge may be looked for, of what is within
-       * `out` px of `around` (the line): rows of bricks, stairs and lane
-       * lines repeat, and past half the gap between two of the side's
-       * lines (facing this way, each within a pixel of an edge on `enough`
-       * of its steps) the next one is as near.
+       * A side's lines within `out` px of `around` (the line), facing this
+       * way, each within a pixel of an edge (with `tops`, of a top of its
+       * strength, so two lines a few pixels apart are two) on `enough` of
+       * its steps: how far across each is, px from `around`, in order.
        */
-      const room = (
+      const linesAcross = (
         from: number,
         step: number,
         out: number,
         around?: (t: number) => number,
+        tops = false,
       ) => {
-        const many = acrossCounts(from, step, out, around);
-        let gap = Number.POSITIVE_INFINITY;
-        let last = Number.NEGATIVE_INFINITY;
+        const many = acrossCounts(from, step, out, around, tops);
+        const middles: number[] = [];
         for (let o = 1; o < many.length - 1; ) {
           if (many[o] < enough) {
             o++;
@@ -1482,10 +1489,27 @@ function studyTries(job: StudyJob): Verdict[][] {
           }
           let end = o;
           while (end + 1 < many.length - 1 && many[end + 1] >= enough) end++;
-          const middle = (o + end) / 2;
-          gap = Math.min(gap, middle - last);
-          last = middle;
+          middles.push((o + end) / 2 - out - 1);
           o = end + 1;
+        }
+        return middles;
+      };
+      /**
+       * How far across a side's edge may be looked for, of what is within
+       * `out` px of `around`: rows of bricks, stairs and lane lines repeat,
+       * and past half the gap between two of the side's lines
+       * (`linesAcross`) the next one is as near.
+       */
+      const room = (
+        from: number,
+        step: number,
+        out: number,
+        around?: (t: number) => number,
+      ) => {
+        const middles = linesAcross(from, step, out, around);
+        let gap = Number.POSITIVE_INFINITY;
+        for (let i = 1; i < middles.length; i++) {
+          gap = Math.min(gap, middles[i] - middles[i - 1]);
         }
         return gap / 2;
       };
@@ -1606,7 +1630,7 @@ function studyTries(job: StudyJob): Verdict[][] {
         if (far && line) [before, beforeLine] = [far, line];
       }
       if (!beforeLine && !afterLine) continue;
-      const fits = fitLines(
+      let fits = fitLines(
         [beforeLine && before.held, afterLine && after.held].filter(
           (held): held is Points => !!held,
         ),
@@ -1615,6 +1639,57 @@ function studyTries(job: StudyJob): Verdict[][] {
         const [turned, distance] = along(fits[0], beforeLine ? t1 : t2);
         restudy(turned, distance);
         continue;
+      }
+      /**
+       * Which side read the next line of a twin or a row (a try a little
+       * off the line reads one on each side, or where the line has gone,
+       * the side reads the next), when the sides are a shift apart. Each
+       * side's own line, and the others there facing the same way: where
+       * each side also has the other's line (as far across from its own
+       * as the shift), both go on (`both`: nothing is said of this try,
+       * another reads each on both sides); where one side has the other's
+       * line beside its own and sees more lines than the other side, the
+       * other side read the next line (`before`, `after`): the line has
+       * gone there, not shifted.
+       */
+      const readNext = (sides: [Points, Points]) => {
+        const [own, ownAfter] = sides.map((held) => fitLines([held])[0]);
+        const [shiftAfter, shiftBefore] = [
+          ownAfter(t2) - own(t2),
+          own(t1) - ownAfter(t1),
+        ];
+        if (Math.max(Math.abs(shiftAfter), Math.abs(shiftBefore)) < SHIFT_LEAST)
+          return null;
+        const [near, far] = [
+          linesAcross(t1, -1, reach, own, true),
+          linesAcross(t2, 1, reach, ownAfter, true),
+        ];
+        /** Whether `lines` have one `at` px across (within a pixel), a shift off. */
+        const beside = (lines: number[], at: number) =>
+          Math.abs(at) >= SHIFT_LEAST &&
+          lines.some((o) => Math.abs(o - at) <= 1);
+        if (beside(far, -shiftAfter) && beside(near, -shiftBefore))
+          return 'both';
+        if (beside(near, shiftAfter) && far.length < near.length)
+          return 'after';
+        if (beside(far, shiftBefore) && near.length < far.length)
+          return 'before';
+        return null;
+      };
+      if (beforeLine && afterLine) {
+        const next = readNext([before.held as Points, after.held as Points]);
+        if (next === 'both') continue;
+        // The line has gone on the side that read the next: it is judged
+        // as seen on the other.
+        if (next === 'after') {
+          after = { ...after, held: null };
+          afterLine = null;
+          fits = fitLines([before.held as Points]);
+        } else if (next === 'before') {
+          before = { ...before, held: null };
+          beforeLine = null;
+          fits = fitLines([after.held as Points]);
+        }
       }
       if (!beforeLine || !afterLine) {
         // Seen on one side: it ends, if it is a line all along that side
@@ -2082,26 +2157,31 @@ export function* linesPlan(
       continue;
     // An end seen from one side, where the line's other edge (facing the
     // other way, as far across as a line is wide: `SHIFT`, past which
-    // each edge is judged as a line) is followed out on both: the edge
-    // not quite followed (a bend took it out of its band).
+    // each edge is judged as a line; the nearest such, as the next of a
+    // row may be as near) is followed out on both: the edge not quite
+    // followed (a bend took it out of its band).
     const one = verdicts[i];
-    if (
-      one.kind === 'ends' &&
-      verdicts.some((other) => {
-        if (other.sides !== 2 || gone(other.kind)) return false;
+    if (one.kind === 'ends') {
+      let partner: Verdict | null = null;
+      let nearest = SHIFT;
+      for (const other of verdicts) {
         const [mine, theirs] = [wayOf(one, other), wayOf(other, one)];
-        const nearest =
+        if (
+          turnBetween(mine.facing, theirs.facing, 360) < 180 - TURN ||
+          turnBetween(mine.angle, theirs.angle) > 3
+        )
+          continue;
+        const off = offLine(
+          one.from,
           apart(one.from, other.from) <= apart(one.from, other.to)
             ? other.from
-            : other.to;
-        return (
-          turnBetween(mine.facing, theirs.facing, 360) >= 180 - TURN &&
-          turnBetween(mine.angle, theirs.angle) <= 3 &&
-          offLine(one.from, nearest, theirs.angle) <= SHIFT
+            : other.to,
+          theirs.angle,
         );
-      })
-    )
-      continue;
+        if (off <= nearest) [partner, nearest] = [other, off];
+      }
+      if (partner && partner.sides === 2 && !gone(partner.kind)) continue;
+    }
     kept.push(i);
   }
   const rounded = ({ x, y }: LineBreak['from']) => ({
