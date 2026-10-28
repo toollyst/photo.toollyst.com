@@ -203,8 +203,9 @@ scope.onmessage = ({ data }) => {
       // one waits its turn.
       photo.failed = null;
       photo.wake?.();
-      // What waits on another photo asks again (a run of this one ends it).
-      changed();
+      // What waits on it asks again: its run in progress, wanted no more,
+      // ends (a run of it waits for this one).
+      changed(photo);
       // The run in progress lets go; what it computes that this one still
       // wants carries on for it (`run.ts`).
       replaceRuns(photo);
@@ -226,7 +227,11 @@ scope.onmessage = ({ data }) => {
               onSteadyDevice(() =>
                 run(photoId, photo, revision, steps, settle, post, preview),
               ),
-            { still: () => photo.revision === revision && !photo.dropped },
+            {
+              still: () => photo.revision === revision && !photo.dropped,
+              self: photo,
+              own: 1,
+            },
           ),
         )
         .catch((error) => {
@@ -244,7 +249,7 @@ scope.onmessage = ({ data }) => {
           photo.pending = (photo.pending ?? 1) - 1;
           scheduleSweep();
           // Runs and asks waiting on this photo ask again.
-          changed();
+          changed(photo);
         });
       break;
     }
@@ -434,9 +439,11 @@ scope.onmessage = ({ data }) => {
     case 'drop': {
       const photo = photos.get(data.photoId);
       photos.delete(data.photoId);
-      if (photo) drop(photo);
-      // What waits on it asks again, and finds it closed.
-      changed();
+      if (photo) {
+        drop(photo);
+        // What waits on it asks again, and finds it closed.
+        changed(photo);
+      }
       break;
     }
   }

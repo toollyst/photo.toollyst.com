@@ -187,57 +187,78 @@ export class Waiting extends Error {
 export const waitingOn = (photo: PhotoState | null | undefined) =>
   new Waiting(photo ?? null);
 
-/** Settles the next time a photo's run ends or a run is asked for (`changed`). */
-let change = nextChange();
+/** What settles the next time each photo's run ends, a run of it is asked for or it closes (`changed`). */
+const changes = new WeakMap<
+  PhotoState,
+  { wait: Promise<void>; end: () => void }
+>();
 
-function nextChange() {
-  let resolve = () => {};
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
+/** Settles the next time `photo` changes (`changed`). */
+function changeOf(photo: PhotoState): Promise<void> {
+  let change = changes.get(photo);
+  if (!change) {
+    let end = () => {};
+    const wait = new Promise<void>((done) => {
+      end = done;
+    });
+    change = { wait, end };
+    changes.set(photo, change);
+  }
+  return change.wait;
 }
 
-/** A photo's run ended, or a run was asked for: what waits (`untilRead`) asks again. */
-export function changed() {
-  change.resolve();
-  change = nextChange();
+/**
+ * `photo`'s run ended, a run of it was asked for, or it closed: what
+ * waits on it (`untilRead`) asks again; what waits on other photos goes
+ * on waiting.
+ */
+export function changed(photo: PhotoState) {
+  changes.get(photo)?.end();
+  changes.delete(photo);
 }
 
-/** Whether a run of `photo` is asked for and not yet ended. */
-const runs = (photo: PhotoState | null | undefined) =>
-  !!photo && !photo.dropped && (photo.pending ?? 0) > 0;
+/** Runs asked of `photo` and not yet ended; none once it closed. */
+const runsOf = (photo: PhotoState | null | undefined) =>
+  photo && !photo.dropped ? (photo.pending ?? 0) : 0;
 
 /**
  * `work`'s answer, asked again each time it meets a photo between
- * results (`Waiting`) once something changed (`changed`): the photo's run
- * ending, or a new run. It waits only while that photo, or `self` (the
- * photo it is asked of: its next run makes its chains anew), has a run
- * asked for; with none, it asks again once right away (a run makes its
- * chains anew as it starts), then says so (`CHANGED_MEANWHILE`): nothing
- * would change, and it never waits for good. Undefined once `still` says
- * it is wanted no more (its own photo's new run asks again itself).
+ * results (`Waiting`) once that photo, or `self`, changed (`changed`):
+ * its run ending, a new run, its closing. It waits only while that photo
+ * has a run asked for, or `self` (the photo it is asked of: its next run
+ * makes its chains anew) has more than `own` (runs of it that are this
+ * very work: a run, 1); with none, it asks again once right away (a run
+ * makes its chains anew as it starts), then says so (`CHANGED_MEANWHILE`):
+ * nothing would change, and it never waits for good. Undefined once
+ * `still` says it is wanted no more (its own photo's new run asks again
+ * itself).
  */
 export async function untilRead<T>(
   work: () => Promise<T>,
   {
     still = () => true,
     self,
-  }: { still?: () => boolean; self?: PhotoState } = {},
+    own = 0,
+  }: { still?: () => boolean; self?: PhotoState; own?: number } = {},
 ): Promise<T | undefined> {
   let again = false;
   for (;;) {
-    // Taken first: a change while it works asks again at once.
-    const next = change.promise;
+    let next: Promise<void>;
     try {
       return await work();
     } catch (error) {
       if (!(error instanceof Waiting)) throw error;
-      if (!runs(error.on) && !runs(self)) {
+      if (!still()) return undefined;
+      const { on } = error;
+      if (!runsOf(on) && runsOf(self) <= own) {
         if (again) throw new Error(CHANGED_MEANWHILE);
         again = true;
         continue;
       }
+      // Taken as the run is seen going on: it ends (`changed`) after this.
+      next = Promise.race(
+        [on, self].flatMap((photo) => (photo ? [changeOf(photo)] : [])),
+      );
     }
     again = false;
     await next;

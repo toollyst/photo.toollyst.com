@@ -31,6 +31,7 @@ import {
   STALE,
   untilRead,
   Waiting,
+  waitingOn,
 } from '../../src/render/state';
 import {
   type Surface,
@@ -384,24 +385,37 @@ describe('asking for what reads a photo between results', () => {
     b.chains = ['new'];
     b.final = { chain: 'old', surface: null };
     b.pending = 1;
+    const c = openStand(
+      photos,
+      'c',
+      2,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
     const work = { live: () => true, status: () => {} };
     let answered = false;
-    const asked = untilRead(() => otherPhotoFor('b', work)).then((other) => {
+    let asks = 0;
+    const asked = untilRead(() => {
+      asks++;
+      return otherPhotoFor('b', work);
+    }).then((other) => {
       answered = true;
       return other;
     });
     await new Promise((settle) => setTimeout(settle, 10));
     expect(answered).toBe(false);
-    // Something else changes: asked again, still waiting.
-    changed();
+    expect(asks).toBe(1);
+    // Another photo changes: not asked again, still waiting.
+    changed(c);
     await new Promise((settle) => setTimeout(settle, 10));
     expect(answered).toBe(false);
+    expect(asks).toBe(1);
     // b's run ends with its new result.
     const result = standSurface(device, new Float32Array(48).fill(0.5), 4, 3);
     b.final = { chain: 'new', surface: result };
     b.pending = 0;
-    changed();
+    changed(b);
     const other = await asked;
+    expect(asks).toBe(2);
     if (!other) throw new Error('b is open.');
     expect(bitsOf(await other.rows(0, 3))).toEqual(
       bitsOf(new Float32Array(48).fill(0.5)),
@@ -420,6 +434,14 @@ describe('asking for what reads a photo between results', () => {
     b.chains = ['new'];
     b.final = { chain: 'old', surface: null };
     b.pending = 1;
+    // A run of a, waiting on b.
+    const a = openStand(
+      photos,
+      'a',
+      2,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    a.pending = 1;
     let wanted = true;
     let asks = 0;
     const asked = untilRead(
@@ -427,13 +449,42 @@ describe('asking for what reads a photo between results', () => {
         asks++;
         return shownPixels('b');
       },
-      { still: () => wanted },
+      { still: () => wanted, self: a, own: 1 },
     );
     await new Promise((settle) => setTimeout(settle, 10));
+    // A new run of a is asked for.
     wanted = false;
-    changed();
+    a.pending = 2;
+    changed(a);
     await expect(asked).resolves.toBeUndefined();
     expect(asks).toBe(1);
+  });
+});
+
+describe('a run between results whose photo has a newer run waiting its turn', () => {
+  it('ends at once, never holding up the newer run behind it', async () => {
+    const b = openStand(
+      photos,
+      'b',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    b.pending = 1;
+    const a = openStand(
+      photos,
+      'a',
+      2,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    // This run and the newer one.
+    a.pending = 2;
+    await expect(
+      untilRead(() => Promise.reject(waitingOn(b)), {
+        still: () => false,
+        self: a,
+        own: 1,
+      }),
+    ).resolves.toBeUndefined();
   });
 });
 
