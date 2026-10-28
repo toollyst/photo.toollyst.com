@@ -119,6 +119,110 @@ function differences(a: unknown, b: unknown, path = 'job'): string[] {
   return [];
 }
 
+/** Each value in `value`, its arrays as their bytes, so equal means equal to the bit. */
+const deepBytes = (value: unknown): unknown =>
+  ArrayBuffer.isView(value)
+    ? bytes(value)
+    : Array.isArray(value)
+      ? value.map(deepBytes)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value).map(([key, each]) => [key, deepBytes(each)]),
+          )
+        : value;
+
+/** A part of an array as `sendable` sends it. */
+type SentPart = {
+  values: Float32Array;
+  start: number;
+  length: number;
+  count: number;
+  step: number;
+};
+/**
+ * `job` as a worker would get it (`sendable`), each array sent in parts
+ * made its full length with all it is not sent poisoned (NaN, or bytes
+ * 0xA5), what the task writes of it zero, then its parts in place; every
+ * other array a copy of its own (shared memory too, so running it changes
+ * nothing of `job`). A task that reads what it does not say it reads
+ * reads the poison.
+ */
+function poisoned(task: Task<never>, job: unknown): unknown {
+  const made = new Map<unknown, unknown>();
+  const sparse: [Float32Array, SentPart[]][] = [];
+  const rebuilt = (value: unknown): unknown => {
+    if (made.has(value)) return made.get(value);
+    let out: unknown = value;
+    if (ArrayBuffer.isView(value)) {
+      const kind = value.constructor as new (from: unknown) => unknown;
+      out = new kind(value);
+    } else if (
+      value &&
+      typeof value === 'object' &&
+      typeof (value as { sparse?: unknown }).sparse === 'string'
+    ) {
+      const {
+        sparse: name,
+        length,
+        parts,
+      } = value as {
+        sparse: string;
+        length: number;
+        parts: SentPart[];
+      };
+      const kind = (globalThis as unknown as Record<string, unknown>)[
+        name
+      ] as new (
+        length: number,
+      ) => Float32Array;
+      const array = new kind(length);
+      if (name.startsWith('Float')) array.fill(Number.NaN);
+      else new Uint8Array(array.buffer).fill(0xa5);
+      sparse.push([array, parts]);
+      out = array;
+    } else if (Array.isArray(value)) out = value.map(rebuilt);
+    else if (value && typeof value === 'object') {
+      out = Object.fromEntries(
+        Object.entries(value).map(([key, each]) => [key, rebuilt(each)]),
+      );
+    }
+    made.set(value, out);
+    return out;
+  };
+  const poisonedJob = rebuilt(sendable(task, job));
+  const filled = new Set<unknown>(sparse.map(([array]) => array));
+  for (const { array, start, length, count, step } of task.writes(
+    poisonedJob as never,
+  )) {
+    if (!filled.has(array)) continue;
+    for (let i = 0; i < count; i++) {
+      const at = start + i * step;
+      (array as Float32Array).fill(0, at, at + length);
+    }
+  }
+  for (const [array, parts] of sparse) {
+    for (const { values, start, length, count, step } of parts) {
+      for (let i = 0; i < count; i++) {
+        array.set(
+          values.subarray(i * length, (i + 1) * length),
+          start + i * step,
+        );
+      }
+    }
+  }
+  return poisonedJob;
+}
+
+/** The values of each part `task` writes of `job`, to the bit. */
+const writtenOf = (task: Task<never>, job: unknown) =>
+  task
+    .writes(job as never)
+    .map(({ array, start, length, count, step }) =>
+      Array.from({ length: count }, (_, i) =>
+        bytes(array.subarray(start + i * step, start + i * step + length)),
+      ),
+    );
+
 /** The tasks the plans here ran. */
 const ran = new Set<string>();
 
@@ -126,17 +230,24 @@ const ran = new Set<string>();
  * `job` done as a worker does it (on its own copy, shared memory still
  * shared; what it wrote handed back and put in place), its task the one
  * its name gives a worker; and done again here on a copy with all its
- * arrays its own, every array then the same: a write a task does not say
- * it does shows. What it returned.
+ * arrays its own, every array then the same and what each returned the
+ * same: a write a task does not say it does shows. Done once more with
+ * what it is not sent poisoned (`poisoned`), what it writes and returns
+ * the same again: a read it does not say it does shows. What it returned.
  */
 function checked(task: Task<never>, job: unknown): unknown {
   expect(TASKS[task.name]).toBe(task);
   ran.add(task.name);
   const direct = unshared(job);
+  const blind = poisoned(task, job);
   const sent = structuredClone(sendable(task, job));
   const result = putBack(task, job, runJob(task, sent));
-  task.run(direct as never);
+  const directly = task.run(direct as never);
   expect(differences(job, direct), task.name).toEqual([]);
+  expect(deepBytes(result), task.name).toEqual(deepBytes(directly));
+  const unread = task.run(blind as never);
+  expect(writtenOf(task, blind), task.name).toEqual(writtenOf(task, direct));
+  expect(deepBytes(unread), task.name).toEqual(deepBytes(directly));
   return result;
 }
 
