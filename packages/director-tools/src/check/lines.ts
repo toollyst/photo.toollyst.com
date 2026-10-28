@@ -9,6 +9,7 @@
 
 import type { Pixels } from '@photo/engine';
 import {
+  allOf,
   batch,
   type Cut,
   make,
@@ -256,6 +257,9 @@ function* edgesPlan(reading: Reading): Plan<Edges> {
  */
 const SCANNED = 48;
 
+/** How near an edge's way must be to a line's (`TURN`), as the cosine of the turn between them. */
+const FACING = Math.cos((TURN * Math.PI) / 180);
+
 /** The side of the tiles `edgeReader` works out a picture's edges in. */
 const TILE = 32;
 
@@ -264,7 +268,7 @@ const TILE = 32;
  * pixels' lightness, the picture's border held), worked out in tiles of
  * `TILE` px where they are first asked for: a line's sides are read far
  * past the part, but only along it. The strength, 0 under `EDGE`, and the
- * direction, at (x, y) of `picture`.
+ * way it faces (a unit vector), at (x, y) of `picture`.
  */
 function edgeReader({ width, height, data }: Pixels) {
   const tiles: Float32Array[] = [];
@@ -308,7 +312,7 @@ function edgeReader({ width, height, data }: Pixels) {
         v[k] = many ? sum / many : light[(j + 1) * round + i + 1];
       }
     }
-    const edges = new Float32Array(TILE * TILE * 2);
+    const edges = new Float32Array(TILE * TILE * 3);
     for (let j = 0; j < TILE; j++) {
       const y = y0 + j;
       if (y < 1 || y >= height - 1) continue;
@@ -324,9 +328,11 @@ function edgeReader({ width, height, data }: Pixels) {
         const gy = c + 2 * v[p + mean] + d - a - 2 * v[p - mean] - b;
         const size = gx * gx + gy * gy;
         if (size < least) continue;
-        edges[(j * TILE + i) * 2] = Math.sqrt(size) / 8;
-        edges[(j * TILE + i) * 2 + 1] =
-          ((Math.atan2(gy, gx) * 180) / Math.PI + 360) % 360;
+        const length = Math.sqrt(size);
+        const at = (j * TILE + i) * 3;
+        edges[at] = length / 8;
+        edges[at + 1] = gx / length;
+        edges[at + 2] = gy / length;
       }
     }
     return edges;
@@ -334,8 +340,8 @@ function edgeReader({ width, height, data }: Pixels) {
   const across = Math.ceil(width / TILE);
   let last = -1;
   let edges: Float32Array = new Float32Array(0);
-  /** The strength at (x, y), a pixel inside the picture, of an edge facing `theta` (±`TURN`); 0 when none does. */
-  return (x: number, y: number, theta: number) => {
+  /** The strength at (x, y), a pixel inside the picture, of an edge facing the way (`wx`, `wy`, a unit vector) ±`TURN`; 0 when none does. */
+  return (x: number, y: number, wx: number, wy: number) => {
     const [tx, ty] = [Math.floor(x / TILE), Math.floor(y / TILE)];
     const key = ty * across + tx;
     if (key !== last) {
@@ -343,8 +349,9 @@ function edgeReader({ width, height, data }: Pixels) {
       edges = tiles[key];
       last = key;
     }
-    const at = ((y - ty * TILE) * TILE + x - tx * TILE) * 2;
-    return edges[at] >= EDGE && turnBetween(edges[at + 1], theta, 360) <= TURN
+    const at = ((y - ty * TILE) * TILE + x - tx * TILE) * 3;
+    return edges[at] >= EDGE &&
+      edges[at + 1] * wx + edges[at + 2] * wy >= FACING
       ? edges[at]
       : 0;
   };
@@ -984,84 +991,49 @@ function consensus(points: Points): Points {
   return held;
 }
 
+/** A group of tries at lines through a part (`studyTries`): what is round the part of the picture (`region`, from `regionX`, `regionY` of it), the part's crop and its masks, and the tries (`theta`, `rho` pairs, in the crop). What is read of the picture is within `around` (in the picture's pixels), its border as the picture's. */
+type StudyJob = {
+  region: Uint8ClampedArray;
+  regionX: number;
+  regionY: number;
+  regionWidth: number;
+  regionHeight: number;
+  wholeWidth: number;
+  wholeHeight: number;
+  part: Mask;
+  ring: Mask;
+  nearPart: Mask;
+  width: number;
+  height: number;
+  box: { x: number; y: number };
+  reach: number;
+  inside: Box;
+  around: { x0: number; y0: number; x1: number; y1: number };
+  tries: number[];
+};
+
 /**
- * Where `part` breaks a straight line: each line the edges in a ring
- * around the part (a twentieth of the shorter side, at least 16 px) hold,
- * followed across the part. On each side, read as far past the part as
- * the line is in it (at least the ring's reach), the line's edge (facing
- * its way, its direction ±8°) is found step by step within `SHIFT` px
- * across (every top of its strength there, the ones on one straight line
- * kept, within `STRAY` px of their fit). A side is a line when its edge
- * holds on 40 % of the ring's reach (`SIDE`), comes out of the part and
- * goes on past the ring, and holds there surely more often than the
- * picture's own texture holds a line beside it (`WINDOWS` as wide either
- * side, at its whole length, half or quarter: `lineOf`); a side that
- * crosses from one edge to the next (a twin's, a row's) is read again
- * along the near one. The two sides' fits are met in the part's middle,
- * so a line's slight turn from the Hough's whole degrees costs nothing
- * however wide the part. A side not found near is looked for as far as
- * the ring's reach (a line shifted further). A line is said to be shifted
- * only when its sides are surely apart (`apartOf`, by `SHIFT_LEAST` or
- * more, less than half the gap to the next of a row); sides that surely
- * head apart are a line bending (a lens's barrel, a road), read again
- * along their bend and met as one curve (`bentApartOf`). It is said to
- * end only when its seen side stands out from texture all its length,
- * the other side surely does not, it does not come out and stop within
- * the ring, and its other edge is not followed out; to be missing inside
- * only when its edge is surely rarer there. Each verdict is kept only
- * when every try at the same edge says so (`SURE`); otherwise nothing is
- * said of it: on texture a faint
- * line is read only roughly, and not quite found on every side. Lines
- * seen on one side only are said to end only where the picture goes on
- * past the part on the other; what the part is meant to hide (a pole
- * that stops at a car) is for whoever reads it to judge. A problem when
- * the part is not the picture's size.
+ * Each try of a group followed across the part (its verdicts, a second
+ * try along its fit within it): the picture's edges read where it goes,
+ * in 32 px pieces, once for the group.
  */
-export function lineBreaks(
-  picture: Pixels,
-  part: Mask,
-): LineBreak[] | MeasureProblem {
-  const problem = sizeProblem(picture, { part });
-  if (problem) return problem;
-  const around = partReading(picture, part);
-  return around ? linesOfPart(around, picture) : [];
-}
-
-/** `lineBreaks`, the passes it reads run by `runner`. */
-export async function lineBreaksOn(
-  picture: Pixels,
-  part: Mask,
-  runner: Runner,
-): Promise<LineBreak[] | MeasureProblem> {
-  const problem = sizeProblem(picture, { part });
-  if (problem) return problem;
-  const around = partReading(picture, part, runner);
-  return around ? runPlanOn(linesPlan(around, picture), runner) : [];
-}
-
-/** `lineBreaks` of a part's reading, which the other measures of the part share; its sides read from `picture` (the whole, which it is a part of). */
-export const linesOfPart = (
-  around: PartReading,
-  picture: Pixels,
-): LineBreak[] => runPlan(linesPlan(around, picture));
-
-/** `linesOfPart` as a plan: the edges round the part and the lines they vote for are batches, following the lines is not. */
-export function* linesPlan(
-  { reading, part, reach, ringPlan }: PartReading,
-  picture: Pixels,
-): Plan<LineBreak[]> {
-  const { width, height } = reading.picture;
-  const { box, whole } = reading;
-  const edges = yield* edgesPlan(reading);
-  const edgeAt = edgeReader(picture);
-  // What a side's texture is read clear of: the part and the pixels
-  // blending into it.
-  const nearPart = yield* growPlan(part, width, height, BLEND, reading.cut);
-  // Where the lines are voted for: a side is judged a line past it.
-  const ring = yield* ringPlan();
+function studyTries(job: StudyJob): Verdict[][] {
+  const { part, ring, nearPart, width, height, box, reach } = job;
+  const whole = { width: job.wholeWidth, height: job.wholeHeight };
+  const { x0, y0, x1, y1 } = job.around;
+  // The region's edges are the picture's where read: `around` is three
+  // pixels inside it but at the picture's border (the 3 × 3 mean and the
+  // Sobel reach two).
+  const regionEdgeAt = edgeReader({
+    width: job.regionWidth,
+    height: job.regionHeight,
+    data: job.region,
+  });
+  const edgeAt = (x: number, y: number, wx: number, wy: number) =>
+    regionEdgeAt(x - job.regionX, y - job.regionY, wx, wy);
   const enough = reach * SIDE;
   const every = Math.max(1, Math.round(reach / SCANNED));
-  const verdicts: Verdict[] = [];
+  let verdicts: Verdict[] = [];
   /**
    * Follows the line `theta`, `rho` across the part, its breaks added.
    * When both its sides are found and turn from it by more than half a
@@ -1070,7 +1042,34 @@ export function* linesPlan(
    * them once, through the first side: then its sides are looked for
    * round where the line is.
    */
+  /** The lines this group studied: each one's direction (0–360°) and how far across the part's middle it passes. */
+  const studied: [number, number][] = [];
+  const { inside } = job;
+  const [mx, my] = [inside.x + inside.width / 2, inside.y + inside.height / 2];
+  const offOf = (theta: number, rho: number) => {
+    const r = (theta * Math.PI) / 180;
+    return mx * Math.cos(r) + my * Math.sin(r) - rho;
+  };
+  /**
+   * A try followed again along its fit, unless the group already followed
+   * that line (within half a degree, facing the same way, and `STRAY` px
+   * across the part's middle): a direction a degree off a line's comes to
+   * the line's own.
+   */
+  const restudy = (theta: number, rho: number) => {
+    const off = offOf(theta, rho);
+    if (
+      studied.some(
+        ([angle, across]) =>
+          turnBetween(angle, theta, 360) <= 0.5 &&
+          Math.abs(across - off) <= STRAY,
+      )
+    )
+      return;
+    study(theta, rho, false);
+  };
   const study = (theta: number, rho: number, again: boolean) => {
+    studied.push([theta, offOf(theta, rho)]);
     const r = (theta * Math.PI) / 180;
     const [nx, ny] = [Math.cos(r), Math.sin(r)];
     const [dx, dy] = [-ny, nx];
@@ -1079,12 +1078,15 @@ export function* linesPlan(
     const at = (t: number, offset = 0) => {
       const x = Math.round(rho * nx + t * dx + offset * nx) + box.x;
       const y = Math.round(rho * ny + t * dy + offset * ny) + box.y;
-      return x < 1 || y < 1 || x >= whole.width - 1 || y >= whole.height - 1
+      return x < Math.max(1, x0) ||
+        y < Math.max(1, y0) ||
+        x >= Math.min(whole.width, x1) - 1 ||
+        y >= Math.min(whole.height, y1) - 1
         ? null
         : [x, y];
     };
     /** The strength at (x, y) of the picture of an edge facing this line's way; 0 when none does. */
-    const faces = (x: number, y: number) => edgeAt(x, y, theta);
+    const faces = (x: number, y: number) => edgeAt(x, y, nx, ny);
     /** This line's edge's strength at t, `offset` across; 0 when none faces its way. */
     const facing = (t: number, offset: number) => {
       const xy = at(t, offset);
@@ -1094,16 +1096,21 @@ export function* linesPlan(
     const strengthAt = (t: number, offset: number) => {
       const fx = rho * nx + t * dx + offset * nx + box.x;
       const fy = rho * ny + t * dy + offset * ny + box.y;
-      const x0 = Math.floor(fx);
-      const y0 = Math.floor(fy);
-      if (x0 < 1 || y0 < 1 || x0 >= whole.width - 2 || y0 >= whole.height - 2)
+      const px = Math.floor(fx);
+      const py = Math.floor(fy);
+      if (
+        px < Math.max(1, x0) ||
+        py < Math.max(1, y0) ||
+        px >= Math.min(whole.width, x1) - 2 ||
+        py >= Math.min(whole.height, y1) - 2
+      )
         return Number.NaN;
-      const ax = fx - x0;
-      const ay = fy - y0;
+      const ax = fx - px;
+      const ay = fy - py;
       const s = faces;
       return (
-        (1 - ay) * ((1 - ax) * s(x0, y0) + ax * s(x0 + 1, y0)) +
-        ay * ((1 - ax) * s(x0, y0 + 1) + ax * s(x0 + 1, y0 + 1))
+        (1 - ay) * ((1 - ax) * s(px, py) + ax * s(px + 1, py)) +
+        ay * ((1 - ax) * s(px, py + 1) + ax * s(px + 1, py + 1))
       );
     };
     /**
@@ -1553,7 +1560,7 @@ export function* linesPlan(
             best = { ...stood, length: lengths[k], whole: null };
           }
         }
-        return best && { ...best, whole };
+        return best && { ...best, whole, fit };
       };
       // A side that crosses from one edge to the next is followed again
       // along the edge nearest the part, through it; followed again, it
@@ -1566,7 +1573,7 @@ export function* linesPlan(
         if (!near) continue;
         if (again) {
           const [turned, distance] = along(near, from);
-          study(turned, distance, false);
+          restudy(turned, distance);
           continue each;
         }
         if (one === before) before = { ...before, held: null };
@@ -1592,7 +1599,7 @@ export function* linesPlan(
       );
       if (again && Math.abs(turnOf(fits[0])) > 0.5) {
         const [turned, distance] = along(fits[0], beforeLine ? t1 : t2);
-        study(turned, distance, false);
+        restudy(turned, distance);
         continue;
       }
       if (!beforeLine || !afterLine) {
@@ -1671,16 +1678,18 @@ export function* linesPlan(
       }
       // Where it goes in and comes out, and each side's way: of its
       // sides' own lines where they head apart (one slope fits neither).
-      const [own, ownAfter] = heads
-        ? sides.map((side) => fitLines([side])[0])
-        : [was, is];
+      const owns =
+        sides[0] === before.held && sides[1] === after.held
+          ? [beforeLine.fit, afterLine.fit]
+          : sides.map((side) => fitLines([side])[0]);
+      const [own, ownAfter] = heads ? owns : [was, is];
       const ends = {
         from: point(t1, own(t1)),
         to: point(t2, ownAfter(t2)),
-        sideWays: sides.map((side) => {
-          const [line] = fitLines([side]);
-          return { angle: angleOf(line), facing: facingOf(line) };
-        }) as [Way, Way],
+        sideWays: owns.map((line) => ({
+          angle: angleOf(line),
+          facing: facingOf(line),
+        })) as [Way, Way],
       };
       // Its way: a bending line's at the part's middle, so every try at
       // it (each picked along one side) says the same.
@@ -1741,6 +1750,175 @@ export function* linesPlan(
       });
     }
   };
+  const out: Verdict[][] = [];
+  for (let i = 0; i < job.tries.length; i += 2) {
+    verdicts = [];
+    study(job.tries[i], job.tries[i + 1], true);
+    out.push(verdicts);
+  }
+  return out;
+}
+
+/**
+ * How far past a part a line through it is read: as far as the part is
+ * across (a side as long as the line is in it), at least the ring's
+ * reach; and across it, its windows of texture (`WINDOWS`), or a side
+ * looked for as far as the ring's reach, and a pixel either way. The
+ * part's box, in the picture's pixels, grown by that.
+ */
+function aroundOf(
+  inside: Box,
+  box: { x: number; y: number },
+  whole: { width: number; height: number },
+  reach: number,
+): StudyJob['around'] {
+  const across = Math.max(reach, SHIFT + WINDOWS * (2 * SHIFT + 1)) + 3;
+  const far =
+    Math.max(Math.ceil(Math.hypot(inside.width, inside.height)), reach) +
+    across;
+  return {
+    x0: Math.max(0, box.x + inside.x - far),
+    y0: Math.max(0, box.y + inside.y - far),
+    x1: Math.min(whole.width, box.x + inside.x + inside.width + far),
+    y1: Math.min(whole.height, box.y + inside.y + inside.height + far),
+  };
+}
+
+/**
+ * The tries (Hough lines, by index) grouped by the line they read: within
+ * 3° of each other's direction (either way it faces) and `2 SHIFT` px of
+ * each other across at the part's middle, so a line's two edges and its
+ * directions a degree or two off are one group. In the order found.
+ */
+function groupTries(
+  found: { theta: number; rho: number }[],
+  inside: Box,
+): number[][] {
+  const [cx, cy] = [inside.x + inside.width / 2, inside.y + inside.height / 2];
+  const lines = found.map(({ theta, rho }) => {
+    const [angle, distance] = theta >= 180 ? [theta - 180, -rho] : [theta, rho];
+    const r = (angle * Math.PI) / 180;
+    return { angle, off: cx * Math.cos(r) + cy * Math.sin(r) - distance };
+  });
+  const groups: number[][] = [];
+  lines.forEach((line, i) => {
+    const group = groups.find((each) =>
+      each.some(
+        (j) =>
+          turnBetween(line.angle, lines[j].angle) <= 3 &&
+          Math.abs(line.off - lines[j].off) <= 2 * SHIFT,
+      ),
+    );
+    if (group) group.push(i);
+    else groups.push([i]);
+  });
+  return groups;
+}
+
+/** `studyTries` as a task: each job reads what is round the part of the picture and the part's masks, and returns its verdicts. */
+export const lineStudyTask = task('line-study', studyTries, {
+  reads: (j) => [j.region, j.part, j.ring, j.nearPart].map(allOf),
+  writes: returnsOnly,
+});
+
+/**
+ * What is round a part of `picture` (`around`, three pixels more where
+ * the picture goes on): its pixels, on shared memory when the work is.
+ */
+function regionOf(picture: Pixels, around: StudyJob['around'], cut: Cut) {
+  const x = Math.max(0, around.x0 - 3);
+  const y = Math.max(0, around.y0 - 3);
+  const width = Math.min(picture.width, around.x1 + 3) - x;
+  const height = Math.min(picture.height, around.y1 + 3) - y;
+  const region = make(Uint8ClampedArray, width * height * 4, cut);
+  for (let row = 0; row < height; row++) {
+    const from = ((y + row) * picture.width + x) * 4;
+    region.set(picture.data.subarray(from, from + width * 4), row * width * 4);
+  }
+  return {
+    region,
+    regionX: x,
+    regionY: y,
+    regionWidth: width,
+    regionHeight: height,
+  };
+}
+
+/**
+ * Where `part` breaks a straight line: each line the edges in a ring
+ * around the part (a twentieth of the shorter side, at least 16 px) hold,
+ * followed across the part. On each side, read as far past the part as
+ * the line is in it (at least the ring's reach), the line's edge (facing
+ * its way, its direction ±8°) is found step by step within `SHIFT` px
+ * across (every top of its strength there, the ones on one straight line
+ * kept, within `STRAY` px of their fit). A side is a line when its edge
+ * holds on 40 % of the ring's reach (`SIDE`), comes out of the part and
+ * goes on past the ring, and holds there surely more often than the
+ * picture's own texture holds a line beside it (`WINDOWS` as wide either
+ * side, at its whole length, half or quarter: `lineOf`); a side that
+ * crosses from one edge to the next (a twin's, a row's) is read again
+ * along the near one. The two sides' fits are met in the part's middle,
+ * so a line's slight turn from the Hough's whole degrees costs nothing
+ * however wide the part. A side not found near is looked for as far as
+ * the ring's reach (a line shifted further). A line is said to be shifted
+ * only when its sides are surely apart (`apartOf`, by `SHIFT_LEAST` or
+ * more, less than half the gap to the next of a row); sides that surely
+ * head apart are a line bending (a lens's barrel, a road), read again
+ * along their bend and met as one curve (`bentApartOf`). It is said to
+ * end only when its seen side stands out from texture all its length,
+ * the other side surely does not, it does not come out and stop within
+ * the ring, and its other edge is not followed out; to be missing inside
+ * only when its edge is surely rarer there. Each verdict is kept only
+ * when every try at the same edge says so (`SURE`); otherwise nothing is
+ * said of it: on texture a faint
+ * line is read only roughly, and not quite found on every side. Lines
+ * seen on one side only are said to end only where the picture goes on
+ * past the part on the other; what the part is meant to hide (a pole
+ * that stops at a car) is for whoever reads it to judge. A problem when
+ * the part is not the picture's size.
+ */
+export function lineBreaks(
+  picture: Pixels,
+  part: Mask,
+): LineBreak[] | MeasureProblem {
+  const problem = sizeProblem(picture, { part });
+  if (problem) return problem;
+  const around = partReading(picture, part);
+  return around ? linesOfPart(around, picture) : [];
+}
+
+/** `lineBreaks`, the passes it reads run by `runner`. */
+export async function lineBreaksOn(
+  picture: Pixels,
+  part: Mask,
+  runner: Runner,
+): Promise<LineBreak[] | MeasureProblem> {
+  const problem = sizeProblem(picture, { part });
+  if (problem) return problem;
+  const around = partReading(picture, part, runner);
+  return around ? runPlanOn(linesPlan(around, picture), runner) : [];
+}
+
+/** `lineBreaks` of a part's reading, which the other measures of the part share; its sides read from `picture` (the whole, which it is a part of). */
+export const linesOfPart = (
+  around: PartReading,
+  picture: Pixels,
+): LineBreak[] => runPlan(linesPlan(around, picture));
+
+/** `linesOfPart` as a plan: the edges round the part, the lines they vote for, and following each line across the part (its tries together: `lineStudyTask`) are batches. */
+export function* linesPlan(
+  { reading, part, reach, ringPlan }: PartReading,
+  picture: Pixels,
+): Plan<LineBreak[]> {
+  const { width, height } = reading.picture;
+  const { box, whole } = reading;
+  const edges = yield* edgesPlan(reading);
+  // What a side's texture is read clear of: the part and the pixels
+  // blending into it.
+  const nearPart = yield* growPlan(part, width, height, BLEND, reading.cut);
+  // Where the lines are voted for: a side is judged a line past it.
+  const ring = yield* ringPlan();
+  const enough = reach * SIDE;
   const found = yield* houghPlan(
     edges,
     ring,
@@ -1749,7 +1927,38 @@ export function* linesPlan(
     enough * 2,
     reading.cut,
   );
-  for (const { theta, rho } of found) study(theta, rho, true);
+  // Each line's tries (its edges, the directions a degree or two off)
+  // studied together, so the picture's edges round it are read once.
+  // The part's box in the crop (its middle is where tries are told apart).
+  const inside = maskBox(part, width, height) ?? { x: 0, y: 0, width, height };
+  const groups = groupTries(found, inside);
+  const around = aroundOf(inside, box, whole, reach);
+  const region = regionOf(picture, around, reading.cut);
+  const studied = (yield batch(
+    lineStudyTask,
+    groups.map((group) => ({
+      ...region,
+      wholeWidth: whole.width,
+      wholeHeight: whole.height,
+      part,
+      ring,
+      nearPart,
+      width,
+      height,
+      box: { x: box.x, y: box.y },
+      reach,
+      inside,
+      around,
+      tries: group.flatMap((i) => [found[i].theta, found[i].rho]),
+    })),
+  )) as Verdict[][][];
+  const byTry: Verdict[][] = [];
+  groups.forEach((group, g) => {
+    group.forEach((i, k) => {
+      byTry[i] = studied[g][k];
+    });
+  });
+  const verdicts = byTry.flat();
   // One verdict each edge. An edge is found from many Hough lines (its
   // halves, when shifted; the directions a degree or two off), and each
   // try meets where its fits are: of the tries that read the same edge

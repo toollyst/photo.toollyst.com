@@ -3,7 +3,7 @@
 // the measures imports this; a worker does.
 
 import { kindsTask, meansTask, neighboursTask } from './detail';
-import { edgesTask, peaksTask, votesTask } from './lines';
+import { edgesTask, lineStudyTask, peaksTask, votesTask } from './lines';
 import type { Task } from './runner';
 import {
   acrossTask,
@@ -45,6 +45,7 @@ export const ALL_TASKS = [
   edgesTask,
   votesTask,
   peaksTask,
+  lineStudyTask,
 ] as Task<never>[];
 
 export const TASKS: Record<string, Task<never>> = Object.fromEntries(
