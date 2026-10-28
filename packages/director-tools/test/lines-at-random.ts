@@ -434,8 +434,10 @@ const middle = partOf(640, 480, inRound(320, 240, 80));
  * clumps and the board's 70; gone, nine times in ten on the grey and the
  * half clumps. The full clumps and the board's 40 are held to nothing
  * found: there the line is not much more than the clumps' own edges (on
- * the board's 40, a 3 px shift about four times in ten), what is found
- * is shown and only the going on and the wrong kind are held.
+ * the board's 40, a 3 px shift about four times in ten, and a line going
+ * on now and then said to end in the clumps: the grounds' pooled bar
+ * falls to it, a known limit), what is found is shown and only the going
+ * on and the wrong kind are held.
  */
 export function grounds(): Held[] {
   const square = partOf(
