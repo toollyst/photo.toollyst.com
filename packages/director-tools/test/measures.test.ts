@@ -1301,9 +1301,36 @@ describe('a picture of 24 MP, on a pool of workers', () => {
   // time, twice the budget, when the machine had a core to spare for
   // each worker and the test. On an M-series Mac with 10 cores (load
   // 4–7): the tells ran about 0.6 s wall, a part 60–95 ms.
-  const BUDGET = { whole: 1000, part: 100 };
+  //
+  // A part crossed by ten straight lines (`lined`: 3 px, 60 levels darker,
+  // through the 600 px part) is held to 350 ms: every line is followed
+  // across the part and judged against its texture, about 250–300 ms on
+  // the longest path (load 8–10), and the user's rule is a second for
+  // any measure of a 24 MP picture; it runs once an agent's call, not a
+  // frame. On one thread it is held to that second.
+  const BUDGET = { whole: 1000, part: 100, lined: 350 };
+  /** `picture`'s data with ten straight lines 3 px wide, 60 levels darker, through the part (centre 3000, 2000), each a different way. */
+  const withLines = (data: Uint8ClampedArray, width: number) => {
+    const out = data.slice();
+    for (let k = 0; k < 10; k++) {
+      const r = ((k * 18 + 3) * Math.PI) / 180;
+      const [c, s] = [Math.cos(r), Math.sin(r)];
+      const off = (k - 4.5) * 40;
+      for (let t = -1200; t <= 1200; t++) {
+        for (let a = -2; a <= 2; a++) {
+          const x = Math.round(3000 + t * c - (off + a) * s);
+          const y = Math.round(2000 + t * s + (off + a) * c);
+          const across = (y - 2000) * c - (x - 3000) * s - off;
+          if (Math.abs(across) >= 1.5) continue;
+          const i = (y * width + x) * 4;
+          for (const ch of [0, 1, 2]) out[i + ch] = data[i + ch] - 60;
+        }
+      }
+    }
+    return out;
+  };
 
-  test('the whole picture within a second, a part within a tenth', async () => {
+  test('the whole picture within a second, a part within a tenth, ten lines through it within 350 ms', async () => {
     const width = 6000;
     const height = 4000;
     const fine = grain(4, 13);
@@ -1344,10 +1371,23 @@ describe('a picture of 24 MP, on a pool of workers', () => {
         }
       }
     }
+    const lined = { width, height, data: withLines(data, width) };
+    // On one thread, the best of three.
+    let alone = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 3; i++) {
+      const start = performance.now();
+      const breaks = linesOf(lined, round);
+      alone = Math.min(alone, performance.now() - start);
+      // The lines go on through the part: nothing is said of them.
+      expect(breaks).toEqual([]);
+    }
+    expect(alone, 'lines lined, one thread').toBeLessThan(BUDGET.whole);
     const pool = await startPool(4);
     try {
       const { runner } = pool;
-      const runs: Record<string, () => Promise<unknown>> = {};
+      const runs: Record<string, () => Promise<unknown>> = {
+        'lines lined': () => lineBreaksOn(lined, round, runner),
+      };
       for (const [kind, pic] of Object.entries(pictures)) {
         runs[`tells ${kind}`] = () => tellsOn(pic, { kinds }, runner);
         runs[`lines ${kind}`] = () => lineBreaksOn(pic, round, runner);
@@ -1375,7 +1415,11 @@ describe('a picture of 24 MP, on a pool of workers', () => {
       // Each measure's longest path / wall, in the message when it fails.
       const over = Object.entries(paths)
         .filter(([name, path]) => {
-          const budget = name.startsWith('tells') ? BUDGET.whole : BUDGET.part;
+          const budget = name.startsWith('tells')
+            ? BUDGET.whole
+            : name === 'lines lined'
+              ? BUDGET.lined
+              : BUDGET.part;
           return path >= budget || (walls[name] ?? 0) >= 2 * budget;
         })
         .map(([name]) => `${name}:${took[name]}`);
