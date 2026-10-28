@@ -58,12 +58,15 @@ export type Task<J> = {
   writes: (job: J) => Written[];
 };
 
-/** A task named `name` (see `Task`); one that only returns what it makes writes nothing. */
+/** A task named `name` (see `Task`): what it writes always said, `returnsOnly` for one that writes nothing. */
 export const task = <J>(
   name: string,
   run: (job: J) => unknown,
-  writes: (job: J) => Written[] = () => [],
+  writes: (job: J) => Written[],
 ): Task<J> => ({ name, run, writes });
+
+/** The `writes` of a task that only returns what it makes. */
+export const returnsOnly = (): Written[] => [];
 
 /** A pass: its task and its jobs. */
 export type Batch = { task: Task<never>; jobs: unknown[] };

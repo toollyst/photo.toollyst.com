@@ -15,6 +15,7 @@ import {
   type Plan,
   type Runner,
   rangesOf,
+  returnsOnly,
   rowsWritten,
   runPlan,
   runPlanOn,
@@ -493,7 +494,7 @@ export function stripSteps({
 }
 
 /** `stripSteps` as a task: it returns what it makes. */
-export const stripStepsTask = task('stripSteps', stripSteps);
+export const stripStepsTask = task('stripSteps', stripSteps, returnsOnly);
 
 /** `parts` one after another, on shared memory when the work is cut for workers. */
 function joined(parts: Float32Array[], cut: Cut) {
@@ -508,11 +509,15 @@ function joined(parts: Float32Array[], cut: Cut) {
   return all;
 }
 
-/** `list` sorted in place (`sortFloats`), and given back: a worker's sort of a list on shared memory. */
-export const sortList = (list: Float32Array) => sortFloats(list);
+/** `list` sorted in place (`sortFloats`): a worker's sort of one of the grid's lists. */
+export const sortList = (list: Float32Array) => {
+  sortFloats(list);
+};
 
-/** `sortList` as a task: it returns the list sorted. */
-export const sortTask = task('sort', sortList);
+/** `sortList` as a task: each job writes its list. */
+export const sortTask = task('sort', sortList, (list) => [
+  rowsWritten(list, list.length, 0, 1),
+]);
 
 /** The picture's JPEG grid: the phase each way whose segments lead most, when it surely leads. */
 function* gridPlan(
@@ -547,12 +552,11 @@ function* gridPlan(
     );
     return { lists, sum, many };
   });
-  const sorted = (yield batch(
+  yield batch(
     sortTask,
     gathered.flatMap(({ lists }) => lists),
-  )) as Float32Array[];
-  const ways = gathered.map(({ sum, many }, w) => {
-    const lists = sorted.slice(w * GRID, (w + 1) * GRID);
+  );
+  const ways = gathered.map(({ lists, sum, many }) => {
     return {
       lists,
       counts: Uint32Array.from(lists, (list) => list.length),
@@ -694,7 +698,7 @@ export function windowLeads({
 }
 
 /** `windowLeads` as a task: it returns what it makes. */
-export const windowsTask = task('windows', windowLeads);
+export const windowsTask = task('windows', windowLeads, returnsOnly);
 
 function* lostGridPlan(
   reading: Reading,

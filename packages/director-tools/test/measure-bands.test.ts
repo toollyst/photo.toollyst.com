@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 
 import {
   blockKindRows,
@@ -19,10 +19,11 @@ import {
   runJob,
   runPlan,
   STRIP,
+  type Task,
   WHOLE,
 } from '../src/check/runner';
 import { growPlan, readingOf, ringOf } from '../src/check/scales';
-import { TASKS } from '../src/check/tasks';
+import { ALL_TASKS, TASKS } from '../src/check/tasks';
 import {
   stepRows,
   stripSteps,
@@ -75,22 +76,87 @@ const CUTS: Cut[] = [2, 3, 7].flatMap((bands) =>
   [false, true].map((shared) => ({ bands, shared })),
 );
 
-/** A job done as a worker does it: on its own copy (shared memory still shared), what it wrote handed back. */
-const asWorker = (task: string, job: unknown) =>
-  runJob(TASKS[task], structuredClone(job));
+/** A copy of `value` with every array its own, none on shared memory; an array in two places still one. */
+function unshared(
+  value: unknown,
+  copies = new Map<unknown, unknown>(),
+): unknown {
+  if (copies.has(value)) return copies.get(value);
+  let copy: unknown = value;
+  if (ArrayBuffer.isView(value)) {
+    const kind = value.constructor as new (from: unknown) => unknown;
+    copy = new kind(value);
+  } else if (Array.isArray(value)) {
+    copy = value.map((each) => unshared(each, copies));
+  } else if (value && typeof value === 'object') {
+    copy = Object.fromEntries(
+      Object.entries(value).map(([key, each]) => [key, unshared(each, copies)]),
+    );
+  } else return value;
+  copies.set(value, copy);
+  return copy;
+}
 
-/** Runs `plan` on this thread as workers would (`asWorker`), checking each batch's task is the one its name gives a worker. */
+/** Where (by path) the arrays of two jobs differ, to the bit. */
+function differences(a: unknown, b: unknown, path = 'job'): string[] {
+  if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
+    const x = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    const y = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    if (x.length !== y.length) return [path];
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return [path];
+    return [];
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    return Object.keys(a).flatMap((key) =>
+      differences(
+        (a as Record<string, unknown>)[key],
+        (b as Record<string, unknown>)[key],
+        `${path}.${key}`,
+      ),
+    );
+  }
+  return [];
+}
+
+/** The tasks the plans here ran. */
+const ran = new Set<string>();
+
+/**
+ * `job` done as a worker does it (on its own copy, shared memory still
+ * shared; what it wrote handed back and put in place), its task the one
+ * its name gives a worker; and done again here on a copy with all its
+ * arrays its own, every array then the same: a write a task does not say
+ * it does shows. What it returned.
+ */
+function checked(task: Task<never>, job: unknown): unknown {
+  expect(TASKS[task.name]).toBe(task);
+  ran.add(task.name);
+  const direct = unshared(job);
+  const result = putBack(task, job, runJob(task, structuredClone(job)));
+  task.run(direct as never);
+  expect(differences(job, direct), task.name).toEqual([]);
+  return result;
+}
+
+/** Runs `plan` on this thread, each job `checked`. */
 function runChecked<T>(plan: Plan<T>): T {
   let step = plan.next();
   while (!step.done) {
     const { task, jobs } = step.value;
-    expect(TASKS[task.name]).toBe(task);
-    step = plan.next(
-      jobs.map((job) => putBack(task, job, asWorker(task.name, job))),
-    );
+    step = plan.next(jobs.map((job) => checked(task, job)));
   }
   return step.value;
 }
+
+afterAll(() => {
+  // Every task was run by a plan here.
+  expect(Object.keys(TASKS).filter((name) => !ran.has(name))).toEqual([]);
+});
+
+test('every task has a name of its own', () => {
+  const names = ALL_TASKS.map(({ name }) => name);
+  expect(new Set(names).size).toBe(names.length);
+});
 
 describe('a reading cut into bands', () => {
   test('bands not a whole number of one or more are one, and a part’s measures as on one thread', async () => {
@@ -373,7 +439,9 @@ describe('the detail of a whole picture cut into bands', () => {
 const here = (bands: number, shared = false): Runner => ({
   bands,
   shared,
-  map: async (task, jobs) => jobs.map((job) => asWorker(task, job)),
+  // Done and put in place here (`checked`): nothing left to put back.
+  map: async (task, jobs) =>
+    jobs.map((job) => ({ result: checked(TASKS[task], job), parts: [] })),
 });
 
 describe('a part’s measures cut into bands', () => {

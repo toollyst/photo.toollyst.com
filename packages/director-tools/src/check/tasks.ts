@@ -21,31 +21,32 @@ import {
 } from './scales';
 import { sortTask, stepsTask, stripStepsTask, windowsTask } from './tells';
 
+/** Every task, once each. */
+export const ALL_TASKS = [
+  pixelsTask,
+  weighTask,
+  unweighTask,
+  acrossTask,
+  downTask,
+  halvedTask,
+  flatLevelTask,
+  flatTask,
+  apartTask,
+  lessMeanTask,
+  stepsTask,
+  stripStepsTask,
+  sortTask,
+  windowsTask,
+  kindsTask,
+  meansTask,
+  neighboursTask,
+  growRowsTask,
+  growColumnsTask,
+  edgesTask,
+  votesTask,
+  peaksTask,
+] as Task<never>[];
+
 export const TASKS: Record<string, Task<never>> = Object.fromEntries(
-  (
-    [
-      pixelsTask,
-      weighTask,
-      unweighTask,
-      acrossTask,
-      downTask,
-      halvedTask,
-      flatLevelTask,
-      flatTask,
-      apartTask,
-      lessMeanTask,
-      stepsTask,
-      stripStepsTask,
-      sortTask,
-      windowsTask,
-      kindsTask,
-      meansTask,
-      neighboursTask,
-      growRowsTask,
-      growColumnsTask,
-      edgesTask,
-      votesTask,
-      peaksTask,
-    ] as Task<never>[]
-  ).map((each) => [each.name, each]),
+  ALL_TASKS.map((each) => [each.name, each]),
 );

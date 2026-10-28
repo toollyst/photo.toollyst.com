@@ -14,6 +14,7 @@ import {
   type Plan,
   type Runner,
   rangesOf,
+  returnsOnly,
   rowsWritten,
   runPlan,
   runPlanOn,
@@ -302,7 +303,7 @@ export function peakRows({
 }
 
 /** `peakRows` as a task: it returns what it finds. */
-export const peaksTask = task('peaks', peakRows);
+export const peaksTask = task('peaks', peakRows, returnsOnly);
 
 /** The strongest lines (the direction their edges face, 0–360°, and their distance from the corner along it) the ring's edges vote for. */
 function* houghPlan(
