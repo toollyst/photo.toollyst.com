@@ -271,31 +271,44 @@ export const spareBytes = () =>
 /**
  * A `sendable` job made whole again where it was sent: each array sent in
  * parts its full length (a spare one), what `task` writes of it zero and
- * then its parts in place; the rest of it is not read. The arrays taken.
+ * then its parts in place; the rest of it is not read. An array sent
+ * whole is used as it came (its buffer is this side's own). The arrays
+ * taken.
  */
 function whole(task: Task<never>, sent: unknown) {
-  const taken: [string, Typed, Sparse][] = [];
+  const taken: [string, Typed][] = [];
+  const made: [Typed, Sparse][] = [];
   const job = swapped(sent, (value) => {
     if (!isSparse(value)) return value;
     const key = `${value.sparse}:${value.length}`;
+    const [first, ...more] = value.parts;
     const array =
-      spare.get(key)?.pop() ?? new KINDS[value.sparse](value.length);
-    taken.push([key, array, value]);
+      first && !more.length && isWhole(first, value.length)
+        ? first.values
+        : (spare.get(key)?.pop() ?? new KINDS[value.sparse](value.length));
+    taken.push([key, array]);
+    if (array !== first?.values) made.push([array, value]);
     return array;
   });
-  const made = new Set(taken.map(([, array]) => array));
+  const filled = new Set(made.map(([array]) => array));
   for (const { array, ...where } of task.writes(job as never)) {
-    if (!made.has(array)) continue;
+    if (!filled.has(array)) continue;
     for (let i = 0; i < where.count; i++) {
       const at = where.start + i * where.step;
       array.fill(0, at, at + where.length);
     }
   }
-  for (const [, array, { parts }] of taken) {
+  for (const [array, { parts }] of made) {
     for (const { values, ...where } of parts) place(array, where, values);
   }
   return { job, taken };
 }
+
+/** Whether a part is all of an array `length` long. */
+const isWhole = (
+  { start, length, count }: Omit<Part, 'array'>,
+  whole: number,
+) => start === 0 && count === 1 && length === whole;
 
 /** Does a `sendable` job of `task` where it was sent (a worker): see `Done`. The parts' buffers are its own, to be handed over. */
 export function runJob(task: Task<never>, sent: unknown): Done {
