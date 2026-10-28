@@ -362,12 +362,12 @@ describe('lines through a part', () => {
     });
 
   // A 2560 px picture, plain grey (150) with grain, and a part 600 px
-  // across in its middle (a ring of 128 px, so a line's sides are read
-  // 300–428 px from the part's middle). Only round the part is painted:
-  // nothing further is read.
+  // across in its middle (a ring of 128 px; a line's sides are read as far
+  // past the part as it is in it, to 900 px from the part's middle). The
+  // line is painted as far as its sides are read, and a little more.
   const size = 2560;
   const middle = 1280;
-  const painted = middle - 520;
+  const painted = 910;
   let sweepPicture: { plain: Uint8ClampedArray; round: Uint8Array } | null =
     null;
   const sweepPlain = () => {
@@ -412,10 +412,24 @@ describe('lines through a part', () => {
             // The last line's pixels back as they were, then this one's.
             for (const i of lines) data.set(plain.subarray(i, i + 3), i);
             lines.length = 0;
-            for (let y = painted; y < size - painted; y++) {
-              for (let x = painted; x < size - painted; x++) {
-                const [dx, dy] = [x - middle, y - middle];
+            // Each row only where the line is: within its half width, its
+            // shift and a pixel of it across.
+            const reach = (wide + 1) / 2 + shift + 1;
+            for (let y = middle - painted; y <= middle + painted; y++) {
+              const dy = y - middle;
+              let [from, to] = [middle - painted, middle + painted];
+              if (Math.abs(along[1]) > 1e-9) {
+                const [a, b] = [
+                  (dy * along[0] - off - reach) / along[1],
+                  (dy * along[0] - off + reach - shift) / along[1],
+                ].sort((p, q) => p - q);
+                from = Math.max(from, Math.floor(middle + a) - 1);
+                to = Math.min(to, Math.ceil(middle + b) + 1);
+              }
+              for (let x = from; x <= to; x++) {
+                const dx = x - middle;
                 const t = dx * along[0] + dy * along[1];
+                if (Math.abs(t) > painted) continue;
                 const across =
                   dy * along[0] - dx * along[1] - off - (t > 40 ? shift : 0);
                 const c = Math.min(
@@ -506,15 +520,17 @@ describe('lines through a part', () => {
       stripes(() => null),
       part,
     );
-    expect(ends.map((each) => each.kind)).toEqual(['ends']);
-    expect(ends[0].angle).toBe(14);
-    const shifted = lineBreaks(
-      stripes(() => 3),
-      part,
-    );
-    expect(shifted.map((each) => each.kind)).toEqual(['shifted']);
-    expect(shifted[0].offset).toBeGreaterThanOrEqual(2.5);
-    expect(shifted[0].offset).toBeLessThanOrEqual(3.5);
+    // Where the rows are all there is beside the line as far as is read,
+    // its line is not told from the texture's (long streaks hold as
+    // rows do: `standing`), so its end and its shift are not said; a few
+    // rows on texture are (lines-company.test.ts).
+    expect(ends).toEqual([]);
+    expect(
+      lineBreaks(
+        stripes(() => 3),
+        part,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -1042,9 +1058,9 @@ describe('the numbers a measure gives, held', () => {
         {
           kind: 'shifted',
           angle: 79,
-          from: { x: 0.796, y: 0.835 },
-          to: { x: 0.753, y: 0.584 },
-          offset: 2.8,
+          from: { x: 0.76, y: 0.587 },
+          to: { x: 0.803, y: 0.835 },
+          offset: 2.9,
         },
       ],
     ]);
