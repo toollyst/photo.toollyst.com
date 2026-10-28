@@ -761,7 +761,12 @@ export const KERNELS = {
       const f = (ty * field.width + tx) * 2;
       let best = field.data[f];
       let cost = field.data[f + 1];
-      if (u32At(marks, x, y) & TARGET && found.data[u.level] !== 0) {
+      // A perfect match stays: nothing can cost less.
+      if (
+        u32At(marks, x, y) & TARGET &&
+        found.data[u.level] !== 0 &&
+        cost !== 0
+      ) {
         // A place another neighbour gave is measured once.
         const tried = [NONE, NONE, NONE];
         for (let n = 0; n < 4; n++) {

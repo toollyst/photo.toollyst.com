@@ -165,6 +165,48 @@ describe('the parallel fill', () => {
     expect(a).not.toEqual(c);
   });
 
+  it('fills as it did where patches match perfectly, searching no further there', () => {
+    // Stripes and a repeated tile with noise in it, through several
+    // levels: most patches find their twin, and a perfect match is kept
+    // as it is found. The fills' bits as they were before (at 4f9af6ca).
+    let state = 11;
+    const tile = Array.from({ length: 12 * 12 }, () => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return (state % 1000) / 1000;
+    });
+    const tiled = (x: number, y: number) => {
+      const v = tile[(y % 12) * 12 + (x % 12)];
+      return [v, v * 0.6 + 0.2, 1 - v];
+    };
+    const fills = [
+      [
+        96,
+        96,
+        stripes,
+        boxHole(96, 96, { x: 40, y: 40, width: 16, height: 16 }),
+        3,
+      ],
+      [96, 96, stripes, discHole(96, 96, 30, 60, 11), 8],
+      [256, 192, tiled, discHole(256, 192, 120, 90, 40), 1],
+      [
+        256,
+        192,
+        tiled,
+        boxHole(256, 192, { x: 0, y: 60, width: 90, height: 70 }),
+        2,
+      ],
+    ] as const;
+    const digests = fills.map(([w, h, color, hole, seed]) => {
+      const filled = inpaintParallel(floats(w, h, color), w, h, hole, { seed });
+      const bytes = new Uint8Array(filled.buffer);
+      let digest = 2166136261;
+      for (const byte of bytes)
+        digest = Math.imul(digest ^ byte, 16777619) >>> 0;
+      return digest.toString(16);
+    });
+    expect(digests).toEqual(['ae5b8dc5', '6908160f', '804172cc', '6c3c843c']);
+  });
+
   it('keeps alpha and values past 0–1, with no NaN', () => {
     const [w, h] = [72, 60];
     const image = floats(w, h, (x, y) => [

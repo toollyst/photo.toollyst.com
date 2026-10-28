@@ -484,7 +484,8 @@ const SHADERS: Record<KernelName, Shader> = {
   let f = textureLoad(field, id, 0);
   var best = f.r;
   var cost = f.g;
-  if ((textureLoad(marks, p, 0).r & TARGET) != 0u) {
+  // A perfect match stays: nothing can cost less.
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u && cost != 0u) {
     var neighbours = array<vec2i, 4>(vec2i(-1, 0), vec2i(1, 0), vec2i(0, -1), vec2i(0, 1));
     var tried = array<u32, 3>(NONE, NONE, NONE);
     for (var n = 0; n < 4; n++) {
