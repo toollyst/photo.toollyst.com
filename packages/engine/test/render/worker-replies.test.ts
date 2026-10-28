@@ -200,6 +200,56 @@ describe('a run asked of a photo', () => {
     expect(photo.final?.surface).toBe(result);
   });
 
+  for (const size of ['small', 'large'] as const) {
+    it(`whose step reads a photo between results waits for it, neither failing nor skipping it, till a newer run ends it (${size})`, async () => {
+      // b's steps changed and its last result is gone: its run goes on.
+      const b = openStand(
+        photos,
+        'b',
+        1,
+        standSurface(device, filled(0), 4, 3),
+      );
+      b.jobs = [{ id: 'edit', enabled: true, layers: [] }];
+      b.chains = ['b new'];
+      b.final = { chain: 'b old', surface: null };
+      b.pending = 1;
+      const a = openStand(
+        photos,
+        'a',
+        2,
+        standSurface(device, filled(0.5), 4, 3),
+      );
+      if (size === 'large') {
+        // Previewed first, on its smaller copy.
+        a.size = { width: 6000, height: 4000 };
+        a.proxy = standSurface(device, filled(0.5), 4, 3);
+      }
+      // A step of its own, then one showing b.
+      const steps = [{ id: 'own', enabled: true, layers: [] }, showing('b')];
+      ask({ type: 'run', photoId: 'a', revision: 1, steps });
+      await new Promise((settle) => setTimeout(settle, 20));
+      expect(
+        sent.filter(({ type }) => type === 'failed' || type === 'output'),
+      ).toEqual([]);
+      expect(a.pending).toBe(1);
+      // A large photo's preview waits too: nothing at full size meanwhile.
+      if (size === 'large') expect([...a.steps.keys()]).toEqual([]);
+      // A newer run of a, reading nothing: the waiting one ends for it.
+      ask({ type: 'run', photoId: 'a', revision: 2, steps: [] });
+      await vi.waitFor(() => {
+        if (a.pending) throw new Error('Its runs go on.');
+      });
+      expect(
+        sent
+          .filter(({ type }) => type === 'failed' || type === 'output')
+          .map((message) => [
+            message.type,
+            'revision' in message && message.revision,
+          ]),
+      ).toEqual([['output', 2]]);
+    });
+  }
+
   it('that fails for a photo its step reads says which photo failed, and why, once', async () => {
     // c failed; b failed for it in turn; its result is gone.
     const b = openStand(photos, 'b', 1, standSurface(device, filled(0), 4, 3));
