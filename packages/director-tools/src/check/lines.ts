@@ -78,9 +78,10 @@ function crossing(held: Points): ((t: number) => number) | null {
  * texture puts its edge; and `SHIFT_LEAST` apart or more, which on clean
  * lines is what holds: there the blocks' error is a tenth of a pixel or
  * less and what is left of the pixels' ripple in a side's place is about
- * as much, so the error alone is not the bar it is on texture; an end or a line missing inside, its edge found
- * on this many fewer of the steps where it is gone (`surelyFewer`, one
- * way), so a faint line not quite found is not said to be gone. One
+ * as much, so the error alone is not the bar it is on texture; an end or
+ * a line missing inside, its edge found on this many fewer of the steps
+ * where it is gone (`surelyFewer`, one way), so a faint line not quite
+ * found is not said to be gone. One
  * verdict each line, from the try that read most of it, so a line found
  * many times is judged once.
  */
@@ -145,13 +146,17 @@ export type LineBreak = {
 
 type Edges = { strength: Float32Array; angle: Float32Array };
 
-/** What a try at a line found: a break, or that it goes on, or not surely either; on one side or both; how many steps of it held; and which way the edge it read faces (0–360°). */
+/** What a try at a line found: a break, or that it goes on, or not surely either; on one side or both; how many steps of it held; which way the edge it read faces (0–360°); and, seen on both, each side's own direction and facing (a bending line's differ from its middle's). */
 type Verdict = Omit<LineBreak, 'kind'> & {
   kind: LineBreak['kind'] | 'goes on' | 'unsure';
   sides: 1 | 2;
   weight: number;
   facing: number;
+  sideWays?: [Way, Way];
 };
+
+/** A direction (0–179°) and the way its edge faces (0–360°). */
+type Way = { angle: number; facing: number };
 
 /**
  * Rows `from`–`to` of each pixel's edge strength (0 under `EDGE`) and its
@@ -681,6 +686,101 @@ function apartOf(
 }
 
 /**
+ * How far apart two sides of a line bending gently are (a lens's
+ * barrel, a road's curve): one curve through both sides' blocks
+ * (`blocksOf`), its place, slope and bend shared and the far side's place
+ * its own, by least squares; the step between them at `middle` (the
+ * part's), its standard error and degrees of freedom (the blocks' strays
+ * grown by their lag-one correlation, as `blockLines`'s), and the curve
+ * between the sides (the step's half added, where the line went on in
+ * the part), each side's (`side`) and its tangent at `middle`. Symmetric sides read the step
+ * apart from the bend, so a bend costs little. Null with fewer than two
+ * blocks a side, or six degrees of freedom.
+ */
+function bentApartOf(groups: [Points, Points], middle: number) {
+  const blocks = groups.map(blocksOf);
+  if (blocks.some((side) => side.length < 2)) return null;
+  const free = blocks[0].length + blocks[1].length - 4;
+  if (free < 6) return null;
+  // Along in units of the sides' reach from the middle, so the bend's
+  // squares stay near 1.
+  const reach = Math.max(
+    ...blocks.flat().map(([t]) => Math.abs(t - middle)),
+    1,
+  );
+  const rows = blocks.flatMap((side, g) =>
+    side.map(([t, o]) => {
+      const u = (t - middle) / reach;
+      return { x: [1, u, u * u, g], o };
+    }),
+  );
+  const normal = Array.from({ length: 4 }, () => new Float64Array(5));
+  for (const { x, o } of rows) {
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) normal[i][j] += x[i] * x[j];
+      normal[i][4] += x[i] * o;
+    }
+  }
+  const inverse = invert(normal.map((row) => Array.from(row.slice(0, 4))));
+  if (!inverse) return null;
+  const fit = inverse.map((row) =>
+    row.reduce((sum, each, j) => sum + each * normal[j][4], 0),
+  );
+  let strayed = 0;
+  let onward = 0;
+  let last = Number.NaN;
+  rows.forEach(({ x, o }, k) => {
+    const off = o - x.reduce((sum, each, i) => sum + each * fit[i], 0);
+    strayed += off ** 2;
+    // The lag runs within a side, not across the part.
+    if (k && rows[k - 1].x[3] === x[3]) onward += off * last;
+    last = off;
+  });
+  const lag = strayed ? Math.min(0.9, Math.max(0, onward / strayed)) : 0;
+  const variance = ((strayed / free) * (1 + lag)) / (1 - lag);
+  const [a, b, c, gap] = fit;
+  return {
+    gap,
+    side: (t: number, after: boolean) => {
+      const u = (t - middle) / reach;
+      return a + b * u + c * u * u + (after ? gap : 0);
+    },
+    tangent: (t: number) => a + gap / 2 + (b * (t - middle)) / reach,
+    error: Math.sqrt(variance * inverse[3][3]),
+    free,
+    curve: (t: number) => {
+      const u = (t - middle) / reach;
+      return a + b * u + c * u * u + gap / 2;
+    },
+  };
+}
+
+/** The inverse of a small square matrix (Gauss–Jordan, the largest pivot), or null when it has none. */
+function invert(matrix: number[][]): number[][] | null {
+  const n = matrix.length;
+  const rows = matrix.map((row, i) => [
+    ...row,
+    ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
+  ]);
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(rows[r][col]) > Math.abs(rows[pivot][col])) pivot = r;
+    }
+    if (Math.abs(rows[pivot][col]) < 1e-12) return null;
+    [rows[col], rows[pivot]] = [rows[pivot], rows[col]];
+    const lead = rows[col][col];
+    for (let j = 0; j < 2 * n; j++) rows[col][j] /= lead;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const by = rows[r][col];
+      if (by) for (let j = 0; j < 2 * n; j++) rows[r][j] -= by * rows[col][j];
+    }
+  }
+  return rows.map((row) => row.slice(n));
+}
+
+/**
  * Whether two sides' lines surely head apart, by enough to move the line
  * `SHIFT_LEAST` px or more across `across` (the part): each side's slope
  * from its blocks (`blocksOf`) by least squares, their difference past
@@ -902,12 +1002,15 @@ function consensus(points: Points): Points {
  * however wide the part. A side not found near is looked for as far as
  * the ring's reach (a line shifted further). A line is said to be shifted
  * only when its sides are surely apart (`apartOf`, by `SHIFT_LEAST` or
- * more, less than half the gap to the next of a row) and head the same
- * way (two that do not are a bend, said to be unsure); to end only when
- * its seen side stands out from texture all its length and the other
- * side surely does not; to be missing inside only when its edge is surely
- * rarer there. Each verdict is kept only when every try at the same edge
- * says so (`SURE`); otherwise nothing is said of it: on texture a faint
+ * more, less than half the gap to the next of a row); sides that surely
+ * head apart are a line bending (a lens's barrel, a road), read again
+ * along their bend and met as one curve (`bentApartOf`). It is said to
+ * end only when its seen side stands out from texture all its length,
+ * the other side surely does not, it does not come out and stop within
+ * the ring, and its other edge is not followed out; to be missing inside
+ * only when its edge is surely rarer there. Each verdict is kept only
+ * when every try at the same edge says so (`SURE`); otherwise nothing is
+ * said of it: on texture a faint
  * line is read only roughly, and not quite found on every side. Lines
  * seen on one side only are said to end only where the picture goes on
  * past the part on the other; what the part is meant to hide (a pole
@@ -1283,7 +1386,20 @@ export function* linesPlan(
             [below, here] = [here, above];
           }
         }
-        const held = consensus(points);
+        // Agreeing on one line as they lie about what they were read
+        // along (a fit, a bend), so a bending line's side is held as far
+        // as it goes.
+        const read = new Map<[number, number], [number, number]>();
+        const held = consensus(
+          points.map((point) => {
+            const off: [number, number] = [
+              point[0],
+              point[1] - around(point[0]),
+            ];
+            read.set(off, point);
+            return off;
+          }),
+        ).map((off) => read.get(off) as [number, number]);
         const on = new Set(held.map(([t]) => t));
         return {
           held: held.length >= enough ? held : null,
@@ -1523,17 +1639,48 @@ export function* linesPlan(
         continue;
       }
       const [was, is] = fits;
-      const angle = angleOf(was);
-      const faced = facingOf(was);
-      const ends = { from: point(t1, was(t1)), to: point(t2, is(t2)) };
       const weight = before.many + after.many;
-      const sides: [Points, Points] = [
+      let sides: [Points, Points] = [
         before.held as Points,
         after.held as Points,
       ];
-      // Sides that head apart (a line bending, two meeting at an angle)
-      // are not one straight line: nothing is said of it.
-      if (headApart(sides, t2 - t1)) {
+      // How far apart the sides are, read with its error: as one straight
+      // line (`apartOf`), or where they surely head apart, as one gently
+      // bending (`bentApartOf`), the line in the part along its curve:
+      // its sides read again along their bend (read along a straight
+      // line, a side leaves its band where the bend takes it out).
+      const heads = headApart(sides, t2 - t1);
+      let bent = heads ? bentApartOf(sides, (t1 + t2) / 2) : undefined;
+      if (bent) {
+        const { side: bend } = bent;
+        const [again1, again2] = [
+          side(t1, -1, before.band, (t) => bend(t, false)),
+          side(t2, 1, after.band, (t) => bend(t, true)),
+        ];
+        if (again1.held && again2.held) {
+          sides = [again1.held, again2.held];
+          bent = bentApartOf(sides, (t1 + t2) / 2);
+        }
+      }
+      // Where it goes in and comes out, and each side's way: of its
+      // sides' own lines where they head apart (one slope fits neither).
+      const [own, ownAfter] = heads
+        ? sides.map((side) => fitLines([side])[0])
+        : [was, is];
+      const ends = {
+        from: point(t1, own(t1)),
+        to: point(t2, ownAfter(t2)),
+        sideWays: sides.map((side) => {
+          const [line] = fitLines([side]);
+          return { angle: angleOf(line), facing: facingOf(line) };
+        }) as [Way, Way],
+      };
+      // Its way: a bending line's at the part's middle, so every try at
+      // it (each picked along one side) says the same.
+      const way = bent ? bent.tangent : was;
+      const angle = angleOf(way);
+      const faced = facingOf(way);
+      if (bent === null) {
         verdicts.push({
           kind: 'unsure',
           sides: 2,
@@ -1544,8 +1691,7 @@ export function* linesPlan(
         });
         continue;
       }
-      // How far apart the sides are, read with its error (`apartOf`).
-      const apart = apartOf(sides);
+      const apart = bent ?? apartOf(sides);
       const shift = apart ? apart.gap : is((t1 + t2) / 2) - was((t1 + t2) / 2);
       if (Math.abs(shift) >= SHIFT_LEAST) {
         // Not surely apart, or apart by half the gap between the sides'
@@ -1572,7 +1718,9 @@ export function* linesPlan(
       // than on its sides.
       const inside: number[] = [];
       for (let t = t1; t <= t2; t++) {
-        inside.push(holdsAt(t, (was(t) + is(t)) / 2) ? 1 : 0);
+        inside.push(
+          holdsAt(t, bent ? bent.curve(t) : (was(t) + is(t)) / 2) ? 1 : 0,
+        );
       }
       verdicts.push({
         kind: surelyFewer(inside, [...before.holds, ...after.holds])
@@ -1615,13 +1763,22 @@ export function* linesPlan(
         (p.x - on.x) * whole.width * Math.sin(r),
     );
   };
+  /** `one`'s way where `other` goes in. */
+  const wayOf = (one: Verdict, other: Verdict): Way =>
+    one.sideWays && other.sides === 1
+      ? one.sideWays[
+          apart(other.from, one.from) <= apart(other.from, one.to) ? 0 : 1
+        ]
+      : one;
   /**
    * Whether two tries read the same edge: facing the same way, and what
    * each read on the other's lines, within `STRAY`: of a try seen on both
    * sides, where it goes in and comes out; of a try seen on one, where it
    * goes in (its other end is only where its line would go on), and on its
    * line only the other's end nearest that. The next edge of a twin line
-   * or a row, however near, faces the other way or is further across.
+   * or a row, however near, faces the other way or is further across. A
+   * try seen on one side is compared with the side of one seen on both
+   * nearest where it goes in: a bending line's sides head their own ways.
    */
   const sameEdge = (a: Verdict, b: Verdict) => {
     /** Whether what `other` read is on `one`'s lines. */
@@ -1633,15 +1790,22 @@ export function* linesPlan(
         );
         return offLine(nearest, one.from, one.angle) <= STRAY;
       }
+      // Each read point against the line through `one`'s ends, at each
+      // side's own direction against a try seen on one side.
+      const [near, far] =
+        other.sides === 1 && one.sideWays
+          ? one.sideWays.map(({ angle }) => angle)
+          : [one.angle, one.angle];
       return read.every(
         (p) =>
-          offLine(p, one.from, one.angle) <= STRAY ||
-          offLine(p, one.to, one.angle) <= STRAY,
+          offLine(p, one.from, near) <= STRAY ||
+          offLine(p, one.to, far) <= STRAY,
       );
     };
+    const [wayA, wayB] = [wayOf(a, b), wayOf(b, a)];
     return (
-      turnBetween(a.facing, b.facing, 360) <= TURN &&
-      turnBetween(a.angle, b.angle) <= 3 &&
+      turnBetween(wayA.facing, wayB.facing, 360) <= TURN &&
+      turnBetween(wayA.angle, wayB.angle) <= 3 &&
       readOn(a, b) &&
       readOn(b, a)
     );
@@ -1674,6 +1838,28 @@ export function* linesPlan(
     for (const j of tries) judged.add(j);
     if (gone(verdicts[i].kind) && !tries.every((j) => gone(verdicts[j].kind)))
       continue;
+    // An end seen from one side, where the line's other edge (facing the
+    // other way, as far across as a line is wide: `SHIFT`, past which
+    // each edge is judged as a line) is followed out on both: the edge
+    // not quite followed (a bend took it out of its band).
+    const one = verdicts[i];
+    if (
+      one.kind === 'ends' &&
+      verdicts.some((other) => {
+        if (other.sides !== 2 || gone(other.kind)) return false;
+        const [mine, theirs] = [wayOf(one, other), wayOf(other, one)];
+        const nearest =
+          apart(one.from, other.from) <= apart(one.from, other.to)
+            ? other.from
+            : other.to;
+        return (
+          turnBetween(mine.facing, theirs.facing, 360) >= 180 - TURN &&
+          turnBetween(mine.angle, theirs.angle) <= 3 &&
+          offLine(one.from, nearest, theirs.angle) <= SHIFT
+        );
+      })
+    )
+      continue;
     kept.push(i);
   }
   const rounded = ({ x, y }: LineBreak['from']) => ({
@@ -1683,7 +1869,7 @@ export function* linesPlan(
   const breaks: LineBreak[] = kept
     .sort((a, b) => a - b)
     .map((i) => verdicts[i])
-    .flatMap(({ kind, sides, weight, facing, from, to, ...rest }) =>
+    .flatMap(({ kind, sides, weight, facing, sideWays, from, to, ...rest }) =>
       kind === 'unsure' || kind === 'goes on'
         ? []
         : [{ kind, ...rest, from: rounded(from), to: rounded(to) }],
