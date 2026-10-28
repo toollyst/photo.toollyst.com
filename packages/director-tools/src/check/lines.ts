@@ -109,6 +109,8 @@ const LEAST_WINDOWS = 7;
 const SURE_OF_THREE = 3.59;
 /** A side is read from this many pixels past the part: nearer, the part's edge (a fill blending in, the step itself) is still in the 3 × 3 mean and the Sobel. */
 const BLEND = 3;
+/** How many of the ring's reaches along a line where it leaves the ring is looked for (`outOfRing`): a line crossing the part's edge at 20° or more is out by then; one nearer along it stays in the ring further and is read no further. */
+const ALONG_RING = 3;
 /**
  * The most (pixels) a side's edge may stray from the straight line fitted
  * to it and still be that line: a straight edge's measured place wanders
@@ -1174,6 +1176,14 @@ function studyTries(job: StudyJob): Verdict[][] {
         x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x] > 127
       );
     };
+    /** How far from `from` by `step` the line is last in the ring (where it leaves it), as far as `ALONG_RING` reaches. */
+    const outOfRing = (from: number, step: number) => {
+      let last = 0;
+      for (let i = 1; i <= ALONG_RING * reach; i++) {
+        if (within(ring, from + step * i, 0)) last = i;
+      }
+      return last;
+    };
     /**
      * A side's line against its texture, read along `fit` from `from` by
      * `step` (every `every` steps), as far as each of `lengths`: every top
@@ -1338,10 +1348,14 @@ function studyTries(job: StudyJob): Verdict[][] {
       if (t2 - t1 < 2) continue;
       // Its sides are read as far past the part as the line is in it, so
       // each is about half the way from one side's middle to the other's
-      // and the slope it reads carries little across; at least the ring's
-      // reach. A line seen only a little way past the part is judged on
-      // the steps where it is (`lineOf`).
-      const long = Math.max(reach, t2 - t1);
+      // and the slope it reads carries little across; and at least the
+      // ring's reach past where it leaves the ring (`outOfRing`), as only
+      // the steps past the ring tell a line from texture (`lineOf`): a
+      // part thinner than the ring (a wire, a scratch) is judged too. A
+      // line seen only a little way past the part is judged on the steps
+      // where it is.
+      const longOf = (from: number, step: number) =>
+        Math.max(t2 - t1, outOfRing(from, step) + reach);
       /**
        * A side: from `from` outward by `step`, at each t every top of the
        * facing edges' strength within `band` px across of `around` (its
@@ -1359,7 +1373,7 @@ function studyTries(job: StudyJob): Verdict[][] {
         step: number,
         band: number,
         around: (t: number) => number = () => 0,
-        length = long,
+        length = longOf(from, step),
       ) => {
         const points: [number, number][] = [];
         const strengths = new Map<[number, number], number>();
@@ -1761,10 +1775,11 @@ function studyTries(job: StudyJob): Verdict[][] {
 
 /**
  * How far past a part a line through it is read: as far as the part is
- * across (a side as long as the line is in it), at least the ring's
- * reach; and across it, its windows of texture (`WINDOWS`), or a side
- * looked for as far as the ring's reach, and a pixel either way. The
- * part's box, in the picture's pixels, grown by that.
+ * across (a side as long as the line is in it), at least a reach past
+ * where it leaves the ring (`ALONG_RING` of them at most); and across it,
+ * its windows of texture (`WINDOWS`), or a side looked for as far as the
+ * ring's reach, and a pixel either way. The part's box, in the picture's
+ * pixels, grown by that.
  */
 function aroundOf(
   inside: Box,
@@ -1774,8 +1789,10 @@ function aroundOf(
 ): StudyJob['around'] {
   const across = Math.max(reach, SHIFT + WINDOWS * (2 * SHIFT + 1)) + 3;
   const far =
-    Math.max(Math.ceil(Math.hypot(inside.width, inside.height)), reach) +
-    across;
+    Math.max(
+      Math.ceil(Math.hypot(inside.width, inside.height)),
+      (ALONG_RING + 1) * reach,
+    ) + across;
   return {
     x0: Math.max(0, box.x + inside.x - far),
     y0: Math.max(0, box.y + inside.y - far),
@@ -2026,18 +2043,27 @@ export function* linesPlan(
       readOn(b, a)
     );
   };
-  const meet = (reach: number) => {
-    const near = (a: LineBreak['from'], b: LineBreak['from']) =>
-      apart(a, b) <= reach;
-    return (a: Verdict | LineBreak, b: Verdict | LineBreak) =>
-      turnBetween(a.angle, b.angle) <= 3 &&
-      (a.kind === 'ends' ||
-      b.kind === 'ends' ||
-      ('sides' in a && a.sides === 1) ||
-      ('sides' in b && b.sides === 1)
-        ? near(a.from, b.from) || near(a.from, b.to) || near(a.to, b.from)
-        : (near(a.from, b.from) && near(a.to, b.to)) ||
-          (near(a.from, b.to) && near(a.to, b.from)));
+  /**
+   * Whether two breaks are of one line: within 3° of each other's
+   * direction, each one's ends within `2 SHIFT` px across of the other's
+   * line (through either of its ends: a shifted line's sides are apart),
+   * and overlapping along it. Its two edges, where it crosses the part's
+   * edge at a slant, go in and come out far apart along it.
+   */
+  const oneLine = (a: LineBreak, b: LineBreak) => {
+    if (turnBetween(a.angle, b.angle) > 3) return false;
+    const on = (one: LineBreak, other: LineBreak) =>
+      [other.from, other.to].every(
+        (p) =>
+          offLine(p, one.from, one.angle) <= 2 * SHIFT ||
+          offLine(p, one.to, one.angle) <= 2 * SHIFT,
+      );
+    const r = (a.angle * Math.PI) / 180;
+    const along = (p: LineBreak['from']) =>
+      p.x * whole.width * Math.cos(r) + p.y * whole.height * Math.sin(r);
+    const [a1, a2] = [along(a.from), along(a.to)].sort((x, y) => x - y);
+    const [b1, b2] = [along(b.from), along(b.to)].sort((x, y) => x - y);
+    return on(a, b) && on(b, a) && a1 <= b2 && b1 <= a2;
   };
   const order = verdicts
     .map((_, i) => i)
@@ -2093,13 +2119,12 @@ export function* linesPlan(
   // One break each line: a line wider than `SHIFT` is judged at each of
   // its edges; a line that ends seen from one side and breaks otherwise
   // seen from both is that.
-  const close = meet(2 * SHIFT);
   return breaks.filter(
     (one, i) =>
       !breaks.some(
         (other, j) =>
           j !== i &&
-          close(one, other) &&
+          oneLine(one, other) &&
           (one.kind === 'ends'
             ? other.kind !== 'ends' || j < i
             : other.kind !== 'ends' && j < i),

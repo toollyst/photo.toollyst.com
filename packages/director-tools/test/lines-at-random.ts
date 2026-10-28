@@ -58,9 +58,12 @@ const grainOf = (width: number, height: number, by: number, seed: number) => {
   return Float32Array.from({ length: width * height }, () => n() * by);
 };
 
-/** A grey (120) with grain (4) and an 8 px grid a level or two deep, and `depth` of the clumps: 640 × 480. */
-export function clumped(depth: number, seed: number): Ground {
-  const [width, height] = [640, 480];
+/** A grey (120) with grain (4) and an 8 px grid a level or two deep, and `depth` of the clumps: 640 × 480, or `size`. */
+export function clumped(
+  depth: number,
+  seed: number,
+  [width, height] = [640, 480],
+): Ground {
   const grain = grainOf(width, height, 4, seed);
   return made(width, height, (x, y) => {
     const cell =
@@ -242,9 +245,13 @@ export function drawn(ground: Ground, part: Uint8Array, lines: Line[]): Pixels {
     }
   }
   const data = new Uint8ClampedArray(width * height * 4);
-  values.forEach((v, p) => {
-    data.set([v, v + 8, v - 10, 255], p * 4);
-  });
+  for (let p = 0; p < values.length; p++) {
+    const v = values[p];
+    data[p * 4] = v;
+    data[p * 4 + 1] = v + 8;
+    data[p * 4 + 2] = v - 10;
+    data[p * 4 + 3] = 255;
+  }
   return { width, height, data };
 }
 
@@ -255,10 +262,11 @@ const asked = (kind: Kind): LineBreak['kind'] | null =>
   kind === 'on' ? null : typeof kind === 'number' ? 'shifted' : kind;
 
 /**
- * A row: lines at random angles through `at` (each `reach` px off it at
- * most) on `ground`, through `part`, drawn as `line` (3 px wide, `dark`)
- * with `company` (lines drawn with each, the first the one broken: a twin,
- * a row of lines), broken each of `kinds` ways.
+ * A row: lines at random angles (between `angles`, else any) through `at`
+ * (each `reach` px off it at most) on `ground`, through `part`, drawn as
+ * `line` (3 px wide, `dark`) with `company` (lines drawn with each, the
+ * first the one broken: a twin, a row of lines), broken each of `kinds`
+ * ways; `lines` of them, else the family's count.
  */
 export type Row = {
   name: string;
@@ -271,6 +279,8 @@ export type Row = {
   line?: Partial<Line>;
   company?: (line: Line) => Line[];
   seed: number;
+  angles?: [number, number];
+  lines?: number;
 };
 
 /** What a row found: of `lines` drawn each way, of those drawn going on (`going`) how many were said broken (`broken`), each break found (by kind), and breaks said of a broken line that are not the one asked (another kind, or more than one). */
@@ -285,9 +295,11 @@ export type Rates = {
   off: number[];
 };
 
-/** The lines of a row: `count` of them. */
-export function rates(row: Row, find: Find, count: number): Rates {
+/** The lines of a row: `count` of them, or the row's own `lines`. */
+export function rates(row: Row, find: Find, many: number): Rates {
   const next = random(row.seed);
+  const count = row.lines ?? many;
+  const [low, high] = row.angles ?? [0, 180];
   const got: Rates = {
     name: row.name,
     lines: count,
@@ -299,7 +311,7 @@ export function rates(row: Row, find: Find, count: number): Rates {
   };
   for (let i = 0; i < count; i++) {
     const line: Line = {
-      angle: next() * 180,
+      angle: low + next() * (high - low),
       cx: row.at[0] + (next() - 0.5) * 2 * row.reach,
       cy: row.at[1] + (next() - 0.5) * 2 * row.reach,
       wide: 3,
@@ -562,7 +574,11 @@ export function streaks() {
  * half clumps, 70 levels darker: lines seen 20, 40 and 60 px past the
  * round part; through a round part 60 px across with two spots far off in
  * the same part (a heal of three spots), and short lines through it (seen
- * 50 and 70 px past). Each break found nine times in ten.
+ * 50 and 70 px past); through parts thinner than the ring (a wire, a
+ * scratch: 500 × 28, 500 × 12 and 240 × 20 px, crossed at 20° or more);
+ * and at 24 MP on the grey, ten lines each through round parts 600 and
+ * 300 px across and strokes 1600 × 150 and 1600 × 60 px. Each break
+ * found nine times in ten.
  */
 export function shapes(): Held[] {
   const spots = partOf(
@@ -634,6 +650,62 @@ export function shapes(): Held[] {
         least: { 5: 90, missing: 90, ends: 90 },
       });
     }
+    for (const [along, across] of [
+      [500, 28],
+      [500, 12],
+      [240, 20],
+    ] as const) {
+      rows.push({
+        row: {
+          name: `${name}, thin ${along} × ${across}`,
+          ground,
+          part: partOf(
+            640,
+            480,
+            (x, y) =>
+              Math.abs(x - 320) < along / 2 && Math.abs(y - 240) < across / 2,
+          ),
+          at: [320, 240],
+          reach: across / 2 - 2,
+          dark: 70,
+          angles: [20, 160],
+          kinds: ['on', 3, 5, 'missing', 'ends'],
+          seed: 1100 + along + across + name.length,
+        },
+        least: { 3: 90, 5: 90, missing: 90, ends: 90 },
+      });
+    }
+  }
+  const [width, height] = [6000, 4000];
+  const large = clumped(0, 53, [width, height]);
+  for (const [name, inside, angles] of [
+    ['round 600', inRound(3000, 2000, 300), undefined],
+    ['round 300', inRound(3000, 2000, 150), undefined],
+    ...[150, 60].map(
+      (across) =>
+        [
+          `stroke 1600 × ${across}`,
+          (x: number, y: number) =>
+            Math.abs(x - 3000) < 800 && Math.abs(y - 2000) < across / 2,
+          [20, 160],
+        ] as const,
+    ),
+  ] as const) {
+    rows.push({
+      row: {
+        name: `clean 24 MP, ${name}`,
+        ground: large,
+        part: partOf(width, height, inside),
+        at: [3000, 2000],
+        reach: 20,
+        dark: 70,
+        angles: angles as [number, number] | undefined,
+        kinds: ['on', 5, 'missing', 'ends'],
+        lines: 10,
+        seed: 1200 + name.length,
+      },
+      least: { 5: 90, missing: 90, ends: 90 },
+    });
   }
   return rows;
 }
