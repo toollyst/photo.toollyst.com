@@ -29,12 +29,12 @@ import {
 import {
   batch,
   type Cut,
-  columnsWritten,
+  columnsPart,
   make,
   type Plan,
   type Runner,
   rangesOf,
-  rowsWritten,
+  rowsPart,
   runPlan,
   runPlanOn,
   STRIP,
@@ -255,12 +255,14 @@ export function pixelRows({
   }
 }
 
-/** `pixelRows` as a task: each job writes its rows of each. */
-export const pixelsTask = task('pixels', pixelRows, (j) =>
-  [j.light, j.seen, j.readable].map((array) =>
-    rowsWritten(array, j.width, j.from, j.to),
-  ),
-);
+/** `pixelRows` as a task: each job reads its rows of bytes and those either side, and writes its rows of each. */
+export const pixelsTask = task('pixels', pixelRows, {
+  reads: (j) => [rowsPart(j.data, j.width * 4, j.from - 1, j.to + 1)],
+  writes: (j) =>
+    [j.light, j.seen, j.readable].map((array) =>
+      rowsPart(array, j.width, j.from, j.to),
+    ),
+});
 
 /** A row's lightness and whether each pixel is seen. */
 function readRow(
@@ -357,10 +359,15 @@ export function weighRows({
   }
 }
 
-/** `weighRows` as a task: each job writes its rows of both. */
-export const weighTask = task('weigh', weighRows, (j) =>
-  [j.out, j.share].map((array) => rowsWritten(array, j.width, j.from, j.to)),
-);
+/** `weighRows` as a task: each job reads and writes its rows. */
+export const weighTask = task('weigh', weighRows, {
+  reads: (j) =>
+    [j.values, j.weights].map((array) =>
+      rowsPart(array, j.width, j.from, j.to),
+    ),
+  writes: (j) =>
+    [j.out, j.share].map((array) => rowsPart(array, j.width, j.from, j.to)),
+});
 
 /** Rows `from`–`to` of smoothed weighed values over their smoothed share (`values` where there is none). */
 export function unweighRows({
@@ -383,10 +390,14 @@ export function unweighRows({
   }
 }
 
-/** `unweighRows` as a task: each job writes its rows. */
-export const unweighTask = task('unweigh', unweighRows, (j) => [
-  rowsWritten(j.out, j.width, j.from, j.to),
-]);
+/** `unweighRows` as a task: each job reads and writes its rows. */
+export const unweighTask = task('unweigh', unweighRows, {
+  reads: (j) =>
+    [j.values, j.out, j.share].map((array) =>
+      rowsPart(array, j.width, j.from, j.to),
+    ),
+  writes: (j) => [rowsPart(j.out, j.width, j.from, j.to)],
+});
 
 /** A box blur's pass across rows `start`–`end`. */
 export function acrossRows({
@@ -407,10 +418,11 @@ export function acrossRows({
   boxAcross(source, target, width, radius, 1, start, end);
 }
 
-/** `acrossRows` as a task: each job writes its rows. */
-export const acrossTask = task('across', acrossRows, (j) => [
-  rowsWritten(j.target, j.width, j.start, j.end),
-]);
+/** `acrossRows` as a task: each job reads and writes its rows. */
+export const acrossTask = task('across', acrossRows, {
+  reads: (j) => [rowsPart(j.source, j.width, j.start, j.end)],
+  writes: (j) => [rowsPart(j.target, j.width, j.start, j.end)],
+});
 
 /** A box blur's pass down columns `start`–`end`. */
 export function downColumns({
@@ -433,10 +445,11 @@ export function downColumns({
   boxDownColumns(source, target, width, height, radius, 1, start, end);
 }
 
-/** `downColumns` as a task: each job writes its columns. */
-export const downTask = task('down', downColumns, (j) => [
-  columnsWritten(j.target, j.width, j.height, j.start, j.end),
-]);
+/** `downColumns` as a task: each job reads and writes its columns. */
+export const downTask = task('down', downColumns, {
+  reads: (j) => [columnsPart(j.source, j.width, j.height, j.start, j.end)],
+  writes: (j) => [columnsPart(j.target, j.width, j.height, j.start, j.end)],
+});
 
 /** `data` blurred in place as the engine's `boxBlur` (one value a pixel): its passes across by rows, down by columns. */
 function* boxPlan(
@@ -596,12 +609,17 @@ export function halvedRows({
   return all;
 }
 
-/** `halvedRows` as a task: each job writes its rows of the level above. */
-export const halvedTask = task('halved', halvedRows, (j) =>
-  [j.mean, j.share].map((array) =>
-    rowsWritten(array, Math.ceil(j.width / 2), j.from, j.to),
-  ),
-);
+/** `halvedRows` as a task: each job reads the two rows below each of its own, and writes its rows of the level above. */
+export const halvedTask = task('halved', halvedRows, {
+  reads: (j) =>
+    [j.values, j.weights].map((array) =>
+      rowsPart(array, j.width, j.from * 2, j.to * 2),
+    ),
+  writes: (j) =>
+    [j.mean, j.share].map((array) =>
+      rowsPart(array, Math.ceil(j.width / 2), j.from, j.to),
+    ),
+});
 
 /** The level above `values` (see `halvedRows`). */
 function* halvedPlan(
@@ -699,10 +717,11 @@ export function flatLevelRows({
   }
 }
 
-/** `flatLevelRows` as a task: each job writes its rows. */
-export const flatLevelTask = task('flatLevel', flatLevelRows, (j) => [
-  rowsWritten(j.level, j.w, j.from, j.to),
-]);
+/** `flatLevelRows` as a task: each job reads its rows and those either side, and writes its rows. */
+export const flatLevelTask = task('flatLevel', flatLevelRows, {
+  reads: (j) => [rowsPart(j.smooth, j.w, j.from - 1, j.to + 1)],
+  writes: (j) => [rowsPart(j.level, j.w, j.from, j.to)],
+});
 
 /** Rows `from`–`to` of the flat pixels: flat at half size all over the 3 × 3 round them. */
 export function flatRows({
@@ -737,10 +756,11 @@ export function flatRows({
   }
 }
 
-/** `flatRows` as a task: each job writes its rows. */
-export const flatTask = task('flat', flatRows, (j) => [
-  rowsWritten(j.flat, j.width, j.from, j.to),
-]);
+/** `flatRows` as a task: each job reads the half level's rows round its own, and writes its rows. */
+export const flatTask = task('flat', flatRows, {
+  reads: (j) => [rowsPart(j.level, j.w, (j.from - 1) >> 1, (j.to >> 1) + 1)],
+  writes: (j) => [rowsPart(j.flat, j.width, j.from, j.to)],
+});
 
 /**
  * The flat pixels (1): where the gradient of the picture's lightness
@@ -906,10 +926,14 @@ export function lessMeanRows({
   }
 }
 
-/** `lessMeanRows` as a task: each job writes its rows. */
-export const lessMeanTask = task('lessMean', lessMeanRows, (j) => [
-  rowsWritten(j.out, j.width, j.from, j.to),
-]);
+/** `lessMeanRows` as a task: each job reads its rows and those either side, and writes its rows. */
+export const lessMeanTask = task('lessMean', lessMeanRows, {
+  reads: (j) =>
+    [j.light, ...(j.seen ? [j.seen] : [])].map((array) =>
+      rowsPart(array, j.width, j.from - 1, j.to + 1),
+    ),
+  writes: (j) => [rowsPart(j.out, j.width, j.from, j.to)],
+});
 
 /**
  * Rows `from`–`to` of the middle band: `near` (blurred at half size) less
@@ -967,10 +991,19 @@ export function apartRows({
   }
 }
 
-/** `apartRows` as a task: each job writes its rows. */
-export const apartTask = task('apart', apartRows, (j) => [
-  rowsWritten(j.near, j.width, j.from, j.to),
-]);
+/** `apartRows` as a task: each job reads its rows and the level up's round them, and writes its rows. */
+export const apartTask = task('apart', apartRows, {
+  reads: (j) => [
+    rowsPart(j.near, j.width, j.from, j.to),
+    rowsPart(
+      j.far,
+      j.w,
+      Math.floor(Math.max(0, (j.from - 0.5) / 2)),
+      Math.floor((j.to - 1.5) / 2) + 2,
+    ),
+  ],
+  writes: (j) => [rowsPart(j.near, j.width, j.from, j.to)],
+});
 
 /**
  * The bands: `fine` the picture less the mean of its 3 × 3; `middle` a
@@ -1158,10 +1191,11 @@ export function growRows({
   }
 }
 
-/** `growRows` as a task: each job writes its rows. */
-export const growRowsTask = task('growRows', growRows, (j) => [
-  rowsWritten(j.across, j.width, j.from, j.to),
-]);
+/** `growRows` as a task: each job reads and writes its rows. */
+export const growRowsTask = task('growRows', growRows, {
+  reads: (j) => [rowsPart(j.mask, j.width, j.from, j.to)],
+  writes: (j) => [rowsPart(j.across, j.width, j.from, j.to)],
+});
 
 /**
  * Columns `from`–`to` of `across` grown by `reach` pixels down and up,
@@ -1206,10 +1240,14 @@ export function growColumns({
   }
 }
 
-/** `growColumns` as a task: each job writes its columns. */
-export const growColumnsTask = task('growColumns', growColumns, (j) => [
-  columnsWritten(j.out, j.width, j.height, j.from, j.to),
-]);
+/** `growColumns` as a task: each job reads and writes its columns. */
+export const growColumnsTask = task('growColumns', growColumns, {
+  reads: (j) =>
+    [j.across, ...(j.cutOut ? [j.cutOut] : [])].map((array) =>
+      columnsPart(array, j.width, j.height, j.from, j.to),
+    ),
+  writes: (j) => [columnsPart(j.out, j.width, j.height, j.from, j.to)],
+});
 
 /** The mask grown by `reach` pixels every way (a square), its rows then its columns cut as `cut`; without what is in `cutOut` when given (`ringOf`). */
 export function* growPlan(

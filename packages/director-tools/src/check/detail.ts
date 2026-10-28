@@ -13,7 +13,7 @@ import {
   type Plan,
   type Runner,
   rangesOf,
-  rowsWritten,
+  rowsPart,
   runPlan,
   runPlanOn,
   STRIP,
@@ -342,18 +342,21 @@ export function blockKindRows({
   }
 }
 
-/** `blockKindRows` as a task: each job writes its strips' rows of blocks of both sizes. */
-export const kindsTask = task('kinds', blockKindRows, (j) =>
-  [j.fine, j.middle].map((array, i) => {
-    const side = i ? BLOCKS.middle : BLOCKS.fine;
-    return rowsWritten(
-      array,
-      Math.ceil(j.width / side),
-      j.from / side,
-      Math.min(Math.ceil(j.height / side), Math.ceil(j.to / side)),
-    );
-  }),
-);
+/** `blockKindRows` as a task: each job reads its strips' rows, and writes their rows of blocks of both sizes. */
+export const kindsTask = task('kinds', blockKindRows, {
+  reads: (j) =>
+    [j.kinds, j.seen].map((array) => rowsPart(array, j.width, j.from, j.to)),
+  writes: (j) =>
+    [j.fine, j.middle].map((array, i) => {
+      const side = i ? BLOCKS.middle : BLOCKS.fine;
+      return rowsPart(
+        array,
+        Math.ceil(j.width / side),
+        j.from / side,
+        Math.ceil(j.to / side),
+      );
+    }),
+});
 
 /**
  * Each block's mean of a band over its seen pixels (-1 with none), for
@@ -430,15 +433,25 @@ export function blockMeanRows({
   }
 }
 
-/** `blockMeanRows` as a task: each job writes its strips' rows of blocks. */
-export const meansTask = task('means', blockMeanRows, (j) => [
-  rowsWritten(
-    j.energy,
-    Math.ceil(j.width / j.side),
-    j.from / j.side,
-    Math.min(Math.ceil(j.height / j.side), Math.ceil(j.to / j.side)),
-  ),
-]);
+/** `blockMeanRows` as a task: each job reads its strips' rows (of the band's level), and writes their rows of blocks. */
+export const meansTask = task('means', blockMeanRows, {
+  reads: (j) => {
+    const from = j.from >> j.shift;
+    const to = Math.ceil(j.to / (1 << j.shift));
+    const weights = j.shift ? [j.share] : j.seen ? [j.seen] : [];
+    return [j.values, ...weights].map((array) =>
+      rowsPart(array, j.rowWidth, from, to),
+    );
+  },
+  writes: (j) => [
+    rowsPart(
+      j.energy,
+      Math.ceil(j.width / j.side),
+      j.from / j.side,
+      Math.ceil(j.to / j.side),
+    ),
+  ],
+});
 
 /**
  * Blocks in rows `from`–`to` (of blocks) against the blocks of their kind
@@ -491,10 +504,14 @@ export function neighbourRows({
   }
 }
 
-/** `neighbourRows` as a task: each job writes its rows of blocks. */
-export const neighboursTask = task('neighbours', neighbourRows, (j) => [
-  rowsWritten(j.weak, j.columns, j.from, j.to),
-]);
+/** `neighbourRows` as a task: each job reads the blocks as far round its rows as it looks, and writes its rows of blocks. */
+export const neighboursTask = task('neighbours', neighbourRows, {
+  reads: (j) =>
+    [j.energy, j.kind].map((array) =>
+      rowsPart(array, j.columns, j.from - j.far, j.to + j.far),
+    ),
+  writes: (j) => [rowsPart(j.weak, j.columns, j.from, j.to)],
+});
 
 /** Each block against the blocks of its kind a ring's reach around it, past its own neighbours (which may be quiet with it). */
 function* neighbourPlan(

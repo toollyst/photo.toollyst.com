@@ -8,6 +8,7 @@
 
 import type { Pixels } from '@photo/engine';
 import {
+  allOf,
   batch,
   type Cut,
   make,
@@ -15,7 +16,7 @@ import {
   type Runner,
   rangesOf,
   returnsOnly,
-  rowsWritten,
+  rowsPart,
   runPlan,
   runPlanOn,
   task,
@@ -147,12 +148,17 @@ export function edgeRows({
   }
 }
 
-/** `edgeRows` as a task: each job writes its rows of both. */
-export const edgesTask = task('edges', edgeRows, (j) =>
-  [j.strength, j.angle].map((array) =>
-    rowsWritten(array, j.width, j.from, j.to),
-  ),
-);
+/** `edgeRows` as a task: each job reads its rows and those either side, and writes its rows of both. */
+export const edgesTask = task('edges', edgeRows, {
+  reads: (j) => [
+    rowsPart(j.v, j.width, j.from - 1, j.to + 1),
+    rowsPart(j.seen, j.width, j.from, j.to),
+  ],
+  writes: (j) =>
+    [j.strength, j.angle].map((array) =>
+      rowsPart(array, j.width, j.from, j.to),
+    ),
+});
 
 /** Each pixel's edge (`edgeRows`), on the 3 × 3 mean of the seen pixels' lightness. */
 function* edgesPlan(reading: Reading): Plan<Edges> {
@@ -257,10 +263,11 @@ export function voteRows({
   }
 }
 
-/** `voteRows` as a task: each job writes its directions. */
-export const votesTask = task('votes', voteRows, (j) => [
-  rowsWritten(j.near, j.diagonal * 2 + 1, j.from, j.to),
-]);
+/** `voteRows` as a task: each job reads every edge of the ring, and writes its directions. */
+export const votesTask = task('votes', voteRows, {
+  reads: (j) => [j.strength, j.angle, j.ring].map(allOf),
+  writes: (j) => [rowsPart(j.near, j.diagonal * 2 + 1, j.from, j.to)],
+});
 
 /** The lines of directions `from`–`to` with `least` votes or more (`near`) that none within 3° and 5 px has more of: ties go to the first, so a flat top is one peak. */
 export function peakRows({
@@ -302,8 +309,19 @@ export function peakRows({
   return found;
 }
 
-/** `peakRows` as a task: it returns what it finds. */
-export const peaksTask = task('peaks', peakRows, returnsOnly);
+/** `peakRows` as a task: each job reads its directions and 3° either side (round 360°), and returns what it finds. */
+export const peaksTask = task('peaks', peakRows, {
+  reads: (j) => {
+    const span = j.diagonal * 2 + 1;
+    const [from, to] = [j.from - 3, j.to + 3];
+    return [
+      rowsPart(j.near, span, from, to),
+      ...(from < 0 ? [rowsPart(j.near, span, 360 + from, 360)] : []),
+      ...(to > 360 ? [rowsPart(j.near, span, 0, to - 360)] : []),
+    ];
+  },
+  writes: returnsOnly,
+});
 
 /** The strongest lines (the direction their edges face, 0–360°, and their distance from the corner along it) the ring's edges vote for. */
 function* houghPlan(

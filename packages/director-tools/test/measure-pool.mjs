@@ -10,6 +10,8 @@ import { Worker } from 'node:worker_threads';
 
 import { build } from 'esbuild';
 
+import { handedOver } from '../src/check/runner.ts';
+
 /** A pool of `size` workers, its arrays on shared memory unless `shared` is false (each worker then hands back what it wrote). */
 export async function startPool(size, { shared = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'measure-pool-'));
@@ -88,7 +90,7 @@ export async function startPool(size, { shared = true } = {}) {
                 fail: reject,
               };
               waiting.set(id, entry);
-              workers[i % size].postMessage({ id, task, job });
+              workers[i % size].postMessage({ id, task, job }, handedOver(job));
               entry.sent = now();
             }),
         ),

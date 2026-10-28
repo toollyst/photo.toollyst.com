@@ -8,7 +8,7 @@ import {
   detailWholePlan,
   neighbourRows,
 } from '../src/check/detail';
-import { lineBreaks, lineBreaksOn } from '../src/check/lines';
+import { lineBreaks, lineBreaksOn, linesPlan } from '../src/check/lines';
 import { noiseMatch, noiseMatchOn } from '../src/check/noise';
 import {
   type Cut,
@@ -19,10 +19,11 @@ import {
   runJob,
   runPlan,
   STRIP,
+  sendable,
   type Task,
   WHOLE,
 } from '../src/check/runner';
-import { growPlan, readingOf, ringOf } from '../src/check/scales';
+import { growPlan, partReading, readingOf, ringOf } from '../src/check/scales';
 import { ALL_TASKS, TASKS } from '../src/check/tasks';
 import {
   stepRows,
@@ -132,7 +133,8 @@ function checked(task: Task<never>, job: unknown): unknown {
   expect(TASKS[task.name]).toBe(task);
   ran.add(task.name);
   const direct = unshared(job);
-  const result = putBack(task, job, runJob(task, structuredClone(job)));
+  const sent = structuredClone(sendable(task, job));
+  const result = putBack(task, job, runJob(task, sent));
   task.run(direct as never);
   expect(differences(job, direct), task.name).toEqual([]);
   return result;
@@ -439,9 +441,9 @@ describe('the detail of a whole picture cut into bands', () => {
 const here = (bands: number, shared = false): Runner => ({
   bands,
   shared,
-  // Done and put in place here (`checked`): nothing left to put back.
+  // Each job as a worker gets it and does it.
   map: async (task, jobs) =>
-    jobs.map((job) => ({ result: checked(TASKS[task], job), parts: [] })),
+    jobs.map((sent) => runJob(TASKS[task], structuredClone(sent))),
 });
 
 describe('a part’s measures cut into bands', () => {
@@ -484,6 +486,14 @@ describe('a part’s measures cut into bands', () => {
         noise: await noiseMatchOn(pic, part, runner),
         detail: await detailMatchOn(pic, { part, before }, runner),
       }).toEqual(one);
+    }
+  });
+
+  test('its lines, each pass as a worker does it, as on one thread', () => {
+    const one = lineBreaks(pic, part);
+    for (const cut of CUTS) {
+      const around = partReading(pic, part, cut);
+      expect(around && runChecked(linesPlan(around))).toEqual(one);
     }
   });
 

@@ -7,14 +7,15 @@
 // strip holds whole blocks and grid cells), and the pieces' sums are
 // added in the strips' order. A batch names its task, so a worker that
 // loads the same tasks (`tasks.ts`) can run it; on this thread its
-// function is called. A task writes its output in place, each job its own
-// part of an array (`Written`): on shared memory the workers write the
-// plan's arrays themselves; otherwise each writes its own copy, and the
-// parts it wrote are sent back and put in the plan's (`runJob`,
-// `putBack`). Pure.
+// function is called. A task says the parts of its job's arrays it reads
+// and writes (`Part`): on shared memory the workers read and write the
+// plan's arrays themselves; otherwise a job is sent with only the parts
+// it reads (`sendable`), each worker writes its own copy, and the parts
+// it wrote are sent back and put in the plan's (`runJob`, `putBack`).
+// Shared memory is only quicker, never needed. Pure.
 
-/** A part of an array a job writes: `count` runs of `length` values, `step` apart, from `start` (rows: one run; columns: a run a row). */
-export type Written = {
+/** A part of an array a job reads or writes: `count` runs of `length` values, `step` apart, from `start` (rows: one run; columns: a run a row). */
+export type Part = {
   array: Typed;
   start: number;
   length: number;
@@ -22,28 +23,33 @@ export type Written = {
   count: number;
 };
 
-/** Rows `from`–`to` of `array`, `width` values a row. */
-export const rowsWritten = (
+/** Rows `from`–`to` of `array` (`width` values a row), as many of them as it has. */
+export const rowsPart = (
   array: Typed,
   width: number,
   from: number,
   to: number,
-): Written => ({
-  array,
-  start: from * width,
-  length: (to - from) * width,
-  step: 0,
-  count: 1,
-});
+): Part => {
+  const rows = Math.floor(array.length / width);
+  const first = Math.max(0, Math.min(rows, from));
+  const last = Math.max(first, Math.min(rows, to));
+  return {
+    array,
+    start: first * width,
+    length: (last - first) * width,
+    step: 0,
+    count: 1,
+  };
+};
 
 /** Columns `from`–`to` of `array`, `width` × `height`. */
-export const columnsWritten = (
+export const columnsPart = (
   array: Typed,
   width: number,
   height: number,
   from: number,
   to: number,
-): Written => ({
+): Part => ({
   array,
   start: from,
   length: to - from,
@@ -51,22 +57,27 @@ export const columnsWritten = (
   count: height,
 });
 
-/** A pass: its name (what a worker knows it by), what it does with a job, and the parts of the job's arrays that writes. */
+/** All of `array`. */
+export const allOf = (array: Typed): Part =>
+  rowsPart(array, array.length, 0, 1);
+
+/** A pass: its name (what a worker knows it by), what it does with a job, and the parts of the job's arrays that reads and writes. */
 export type Task<J> = {
   name: string;
   run: (job: J) => unknown;
-  writes: (job: J) => Written[];
+  reads: (job: J) => Part[];
+  writes: (job: J) => Part[];
 };
 
-/** A task named `name` (see `Task`): what it writes always said, `returnsOnly` for one that writes nothing. */
+/** A task named `name` (see `Task`): what it reads and writes always said, `returnsOnly` for one that writes nothing. */
 export const task = <J>(
   name: string,
   run: (job: J) => unknown,
-  writes: (job: J) => Written[],
-): Task<J> => ({ name, run, writes });
+  parts: { reads: (job: J) => Part[]; writes: (job: J) => Part[] },
+): Task<J> => ({ name, run, ...parts });
 
 /** The `writes` of a task that only returns what it makes. */
-export const returnsOnly = (): Written[] => [];
+export const returnsOnly = (): Part[] => [];
 
 /** A pass: its task and its jobs. */
 export type Batch = { task: Task<never>; jobs: unknown[] };
@@ -83,7 +94,12 @@ export type Cut = { bands: number; shared: boolean };
 /** One thread, in one piece: what a measure does when it is not given a runner. */
 export const WHOLE: Cut = { bands: 1, shared: false };
 
-/** What runs a plan's batches elsewhere (workers, each loading `tasks.ts` and doing each job with `runJob`), in pieces of `bands`: each job done, in the jobs' order. */
+/**
+ * What runs a plan's batches elsewhere (workers, each loading `tasks.ts`
+ * and doing each job with `runJob`), in pieces of `bands`: each job (as
+ * `sendable` makes it, its parts' buffers `handedOver`) done, in the
+ * jobs' order.
+ */
 export type Runner = Cut & {
   map(task: string, jobs: unknown[]): Promise<Done[]>;
 };
@@ -123,40 +139,176 @@ export function runPlan<T>(plan: Plan<T>): T {
   return step.value;
 }
 
-/** Does `job` of `task` where it was sent (a worker): see `Done`. The parts' buffers are its own, to be handed over. */
-export function runJob(task: Task<never>, job: unknown): Done {
-  const result = task.run(job as never);
-  const parts = task.writes(job as never).map(({ array, ...part }) => {
-    if (array.buffer instanceof SharedArrayBuffer) return null;
-    const packed = new (array.constructor as TypedOf<Typed>)(
-      part.length * part.count,
+const isShared = (array: Typed) => array.buffer instanceof SharedArrayBuffer;
+
+/** `part` of its array, its runs one after another. */
+function packed({ array, start, length, step, count }: Part): Typed {
+  const out = new (array.constructor as TypedOf<Typed>)(length * count);
+  for (let i = 0; i < count; i++) {
+    const at = start + i * step;
+    out.set(array.subarray(at, at + length) as never, i * length);
+  }
+  return out;
+}
+
+/** `values` (`packed`) put back where `part` is, in `array`. */
+function place(
+  array: Typed,
+  { start, length, step, count }: Omit<Part, 'array'>,
+  values: Typed,
+) {
+  for (let i = 0; i < count; i++) {
+    array.set(
+      values.subarray(i * length, (i + 1) * length) as never,
+      start + i * step,
     );
-    for (let i = 0; i < part.count; i++) {
-      const at = part.start + i * part.step;
-      packed.set(
-        array.subarray(at, at + part.length) as never,
-        i * part.length,
-      );
+  }
+}
+
+/** An array sent as only some parts of it (`sendable`): its kind, its length, and the parts. */
+type Sparse = {
+  sparse: string;
+  length: number;
+  parts: (Omit<Part, 'array'> & { values: Typed })[];
+};
+
+const isSparse = (value: unknown): value is Sparse =>
+  !!value &&
+  typeof value === 'object' &&
+  typeof (value as Sparse).sparse === 'string';
+
+const KINDS: Record<string, TypedOf<Typed>> = {
+  Uint8ClampedArray,
+  Float32Array,
+  Float64Array,
+  Uint8Array,
+  Uint16Array,
+  Uint32Array,
+  Int32Array,
+};
+
+/** `value` with each array in it `swap`ped (an array in two places swapped once), its objects and lists copied. */
+function swapped(
+  value: unknown,
+  swap: (array: Typed) => unknown,
+  done = new Map<unknown, unknown>(),
+): unknown {
+  if (done.has(value)) return done.get(value);
+  let out: unknown;
+  if (ArrayBuffer.isView(value)) out = swap(value as Typed);
+  else if (isSparse(value)) out = swap(value as never);
+  else if (Array.isArray(value)) {
+    out = value.map((each) => swapped(each, swap, done));
+  } else if (value && typeof value === 'object') {
+    out = Object.fromEntries(
+      Object.entries(value).map(([key, each]) => [
+        key,
+        swapped(each, swap, done),
+      ]),
+    );
+  } else return value;
+  done.set(value, out);
+  return out;
+}
+
+/**
+ * `job` of `task` as it is sent to a worker: each array not on shared
+ * memory that the task reads, only the parts it reads; one it only
+ * writes, none of it (the worker's own, to write); one it says nothing of,
+ * whole. Arrays on shared memory as they are.
+ */
+export function sendable(task: Task<never>, job: unknown): unknown {
+  const reads = new Map<Typed, Part[]>();
+  for (const part of task.reads(job as never)) {
+    if (isShared(part.array)) continue;
+    reads.set(part.array, [...(reads.get(part.array) ?? []), part]);
+  }
+  const written = new Set(task.writes(job as never).map(({ array }) => array));
+  return swapped(job, (array) => {
+    if (isShared(array) || !(reads.has(array) || written.has(array))) {
+      return array;
     }
-    return packed;
+    return {
+      sparse: array.constructor.name,
+      length: array.length,
+      parts: (reads.get(array) ?? []).map((part) => {
+        const { array: _, ...where } = part;
+        return { ...where, values: packed(part) };
+      }),
+    } satisfies Sparse;
   });
+}
+
+/** The buffers of a `sendable` job's parts: its own, to be handed over (transferred). */
+export function handedOver(sent: unknown): ArrayBufferLike[] {
+  const buffers: ArrayBufferLike[] = [];
+  swapped(sent, (value) => {
+    if (isSparse(value)) {
+      for (const { values } of value.parts) buffers.push(values.buffer);
+    }
+    return value;
+  });
+  return buffers;
+}
+
+/**
+ * The arrays a worker made whole for its last jobs, by kind and length,
+ * to make the next whole in: a job's arrays are as long as the picture's,
+ * and new ones each job keep the collector busy.
+ */
+const spare = new Map<string, Typed[]>();
+
+/** Lets the spare arrays go: what a worker does when it has had no job for a while (a 24 MP picture's are about half a gigabyte). */
+export const letSpareGo = () => spare.clear();
+
+/**
+ * A `sendable` job made whole again where it was sent: each array sent in
+ * parts its full length (a spare one), what `task` writes of it zero and
+ * then its parts in place; the rest of it is not read. The arrays taken.
+ */
+function whole(task: Task<never>, sent: unknown) {
+  const taken: [string, Typed, Sparse][] = [];
+  const job = swapped(sent, (value) => {
+    if (!isSparse(value)) return value;
+    const key = `${value.sparse}:${value.length}`;
+    const array =
+      spare.get(key)?.pop() ?? new KINDS[value.sparse](value.length);
+    taken.push([key, array, value]);
+    return array;
+  });
+  const made = new Set(taken.map(([, array]) => array));
+  for (const { array, ...where } of task.writes(job as never)) {
+    if (!made.has(array)) continue;
+    for (let i = 0; i < where.count; i++) {
+      const at = where.start + i * where.step;
+      array.fill(0, at, at + where.length);
+    }
+  }
+  for (const [, array, { parts }] of taken) {
+    for (const { values, ...where } of parts) place(array, where, values);
+  }
+  return { job, taken };
+}
+
+/** Does a `sendable` job of `task` where it was sent (a worker): see `Done`. The parts' buffers are its own, to be handed over. */
+export function runJob(task: Task<never>, sent: unknown): Done {
+  const { job, taken } = whole(task, sent);
+  const result = task.run(job as never);
+  const parts = task
+    .writes(job as never)
+    .map((part) => (isShared(part.array) ? null : packed(part)));
+  for (const [key, array] of taken) {
+    spare.set(key, [...(spare.get(key) ?? []), array]);
+  }
   return { result, parts };
 }
 
 /** What `job` of `task` returned, the parts it wrote (`runJob`) put in its arrays here. */
 export function putBack(task: Task<never>, job: unknown, done: Done): unknown {
-  task
-    .writes(job as never)
-    .forEach(({ array, start, length, step, count }, w) => {
-      const packed = done.parts[w];
-      if (!packed) return;
-      for (let i = 0; i < count; i++) {
-        array.set(
-          packed.subarray(i * length, (i + 1) * length) as never,
-          start + i * step,
-        );
-      }
-    });
+  task.writes(job as never).forEach(({ array, ...where }, w) => {
+    const values = done.parts[w];
+    if (values) place(array, where, values);
+  });
   return done.result;
 }
 
@@ -165,7 +317,10 @@ export async function runPlanOn<T>(plan: Plan<T>, runner: Runner): Promise<T> {
   let step = plan.next();
   while (!step.done) {
     const { task, jobs } = step.value;
-    const done = await runner.map(task.name, jobs);
+    const done = await runner.map(
+      task.name,
+      jobs.map((job) => sendable(task, job)),
+    );
     step = plan.next(done.map((each, i) => putBack(task, jobs[i], each)));
   }
   return step.value;

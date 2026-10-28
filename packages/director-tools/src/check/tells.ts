@@ -9,6 +9,7 @@ import type { Pixels } from '@photo/engine';
 import { detailWholePlan } from './detail';
 import { type QualityRegion, regionOnly, regionsOf } from './regions';
 import {
+  allOf,
   batch,
   type Cut,
   make,
@@ -16,7 +17,7 @@ import {
   type Runner,
   rangesOf,
   returnsOnly,
-  rowsWritten,
+  rowsPart,
   runPlan,
   runPlanOn,
   STRIP,
@@ -240,17 +241,23 @@ export function stepRows({
   }
 }
 
-/** `stepRows` as a task: each job writes its strips' bands, rows of cells and blocks. */
-export const stepsTask = task('steps', stepRows, (j) => {
-  const cells = Math.ceil(j.width / GRID);
-  const from = j.from / BLOCK;
-  const to = Math.ceil(j.to / BLOCK);
-  return [
-    rowsWritten(j.across, j.width, j.from / GRID, Math.ceil(j.to / GRID)),
-    rowsWritten(j.down, cells, j.from, j.to),
-    rowsWritten(j.noise, j.columns, from, to),
-    rowsWritten(j.bright, j.columns, from, to),
-  ];
+/** `stepRows` as a task: each job reads its strips' rows and those either side, and writes its strips' bands, rows of cells and blocks. */
+export const stepsTask = task('steps', stepRows, {
+  reads: (j) =>
+    [j.light, j.ok, j.flat].map((array) =>
+      rowsPart(array, j.width, j.from - 1, j.to + 1),
+    ),
+  writes: (j) => {
+    const cells = Math.ceil(j.width / GRID);
+    const from = j.from / BLOCK;
+    const to = Math.ceil(j.to / BLOCK);
+    return [
+      rowsPart(j.across, j.width, j.from / GRID, Math.ceil(j.to / GRID)),
+      rowsPart(j.down, cells, j.from, j.to),
+      rowsPart(j.noise, j.columns, from, to),
+      rowsPart(j.bright, j.columns, from, to),
+    ];
+  },
 });
 
 /** The blocks' brightness and noise and the picture's steps (`stepRows`), a batch of strips. */
@@ -493,8 +500,18 @@ export function stripSteps({
   }));
 }
 
-/** `stripSteps` as a task: it returns what it makes. */
-export const stripStepsTask = task('stripSteps', stripSteps, returnsOnly);
+/** What reads the segments of bands `from`–`to` reads: those bands across, and their rows down with the row either side. */
+const segmentsRead = (segments: Segments, from: number, to: number) => [
+  rowsPart(segments.across, segments.across.length / segments.bands, from, to),
+  rowsPart(segments.down, segments.cells, from * GRID - 1, to * GRID + 1),
+];
+
+/** `stripSteps` as a task: each job reads its strips' segments (and the rows either side, down), and returns what it makes. */
+export const stripStepsTask = task('stripSteps', stripSteps, {
+  reads: (j) =>
+    segmentsRead(j.segments, j.from * STRIP_BANDS, j.to * STRIP_BANDS),
+  writes: returnsOnly,
+});
 
 /** `parts` one after another, on shared memory when the work is cut for workers. */
 function joined(parts: Float32Array[], cut: Cut) {
@@ -514,10 +531,11 @@ export const sortList = (list: Float32Array) => {
   sortFloats(list);
 };
 
-/** `sortList` as a task: each job writes its list. */
-export const sortTask = task('sort', sortList, (list) => [
-  rowsWritten(list, list.length, 0, 1),
-]);
+/** `sortList` as a task: each job reads and writes its list. */
+export const sortTask = task('sort', sortList, {
+  reads: (list) => [allOf(list)],
+  writes: (list) => [allOf(list)],
+});
 
 /** The picture's JPEG grid: the phase each way whose segments lead most, when it surely leads. */
 function* gridPlan(
@@ -697,8 +715,16 @@ export function windowLeads({
   return out;
 }
 
-/** `windowLeads` as a task: it returns what it makes. */
-export const windowsTask = task('windows', windowLeads, returnsOnly);
+/** `windowLeads` as a task: each job reads its windows' segments, and returns what it makes. */
+export const windowsTask = task('windows', windowLeads, {
+  reads: (j) =>
+    segmentsRead(
+      j.segments,
+      spanOf(j.segments, j.columns, j.from)[1],
+      spanOf(j.segments, j.columns, j.to - 1)[3],
+    ),
+  writes: returnsOnly,
+});
 
 function* lostGridPlan(
   reading: Reading,
