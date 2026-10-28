@@ -50,6 +50,7 @@ import {
   replaceRuns,
   STALE,
   untilRead,
+  waitingOn,
 } from './state';
 import { onDevice, pictureOf } from './surface';
 import { tracePicture } from './trace';
@@ -154,14 +155,27 @@ function startScratch(config: EngineConfig['scratch']) {
 
 /**
  * Answers a request of photo `photoId` (`reply`): what meets a photo
- * between results waits for that photo's run, or for this one's next.
+ * between results waits for that photo's run, or for this one's next. Its
+ * steps changed under it (`STALE`: a run of new ones began) is the same:
+ * it waits for that run, then asks again.
  */
 const replyOf = (
   photoId: string,
   id: number,
   work: () => Promise<unknown>,
   handOver?: (value: unknown) => Transferable[],
-) => reply(id, work, handOver, photos.get(photoId));
+) => {
+  const self = photos.get(photoId);
+  return reply(
+    id,
+    () =>
+      work().catch((error) => {
+        throw error === STALE ? waitingOn(self) : error;
+      }),
+    handOver,
+    self,
+  );
+};
 
 function photoFor(photoId: string): PhotoState {
   const photo = photos.get(photoId);
