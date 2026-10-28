@@ -49,6 +49,10 @@ export type TestClient = {
   holdFiles(ms: number): Promise<void>;
   /** The next trace holds the trace worker's thread `ms`, as a trace of minutes does; resolves when it starts. */
   holdTrace(ms: number): Promise<void>;
+  /** The next merge at full size waits before its first piece till `releaseMerge`; resolves once one waits. */
+  holdMerge(): Promise<void>;
+  /** Lets a merge held by `holdMerge` go on. */
+  releaseMerge(): void;
   /** Starts a call that `cancelCall` can cancel (`notifications/cancelled`); its number. */
   startCall(name: string, args: JsonObject, mode?: Mode): number;
   /** Cancels a started call, as an agent does. */
@@ -125,6 +129,8 @@ export function installTestClient() {
     gate: (name, input) => renderEngine.gate(name, input),
     holdFiles: (ms) => renderEngine.holdFiles(ms),
     holdTrace: (ms) => renderEngine.holdTrace(ms),
+    holdMerge: () => renderEngine.holdMerge(),
+    releaseMerge: () => renderEngine.releaseMerge(),
     startCall(name, args, mode = 'propose') {
       const stop = new AbortController();
       const progress: CallProgress[] = [];

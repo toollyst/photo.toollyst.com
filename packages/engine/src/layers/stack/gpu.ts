@@ -23,6 +23,7 @@ import {
 } from '../../render/gpu/resample-filter';
 import { planeOfPicture } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
+import { mergeHeld } from '../../render/merge-hold';
 import { scratchFree, spilling } from '../../render/spill-work';
 import type { Warp } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
@@ -111,7 +112,7 @@ export async function grayAt(
 export const gpuStack: GpuRenderer<typeof stack.props> = async (
   input,
   props,
-  { device, photo, status, progress, check },
+  { device, photo, status, progress, check, scale },
 ) => {
   const { width, height } = input;
   const others = props.photos
@@ -191,6 +192,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   let ahead: Promise<unknown> = Promise.resolve();
   const merged = async (done: number, of: number) => {
     check?.();
+    await mergeHeld(scale);
     const now = device.queue.onSubmittedWorkDone().then(
       () => {
         merging = (done / of) * (others.length + 1);

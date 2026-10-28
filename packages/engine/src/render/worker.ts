@@ -26,6 +26,7 @@ import {
   onSteadyDevice,
 } from './gpu/device';
 import { measured } from './measure';
+import { holdMerge, releaseMerge } from './merge-hold';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import { openedPictureBytes, separatedFile } from './opened';
 import { previewScale, proxyOf } from './previews';
@@ -451,6 +452,12 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, async () =>
         (await gates()).runGate(data.gate, data.input),
       );
+      break;
+    case 'hold-merge':
+      void reply(data.id, holdMerge);
+      break;
+    case 'release-merge':
+      releaseMerge();
       break;
     case 'drop': {
       const photo = photos.get(data.photoId);

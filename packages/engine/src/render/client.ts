@@ -560,6 +560,19 @@ export const renderEngine = {
     return tracer.hold(ms);
   },
 
+  /**
+   * For tests: the next merge at full size waits before its first piece
+   * till `releaseMerge`. Resolves once one waits there.
+   */
+  holdMerge(): Promise<void> {
+    return ask<void>((id) => ({ type: 'hold-merge', id }));
+  },
+
+  /** For tests: lets a merge held by `holdMerge` go on. */
+  releaseMerge() {
+    worker?.postMessage({ type: 'release-merge' });
+  },
+
   /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {
     worker?.postMessage({ type: 'forget-model', item });

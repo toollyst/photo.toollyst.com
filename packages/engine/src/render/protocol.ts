@@ -507,7 +507,10 @@ export type WorkerRequest =
       height: number;
     }
   /** Runs a release gate's hook (`bench-gates.ts`: G3's goldens, the pipeline against the GPU layer, G8's device loss) with its input. */
-  | { type: 'gate'; id: number; gate: string; input: unknown };
+  | { type: 'gate'; id: number; gate: string; input: unknown }
+  /** For tests: holds the next merge at full size before its first piece (`merge-hold.ts`); replies once one waits. */
+  | { type: 'hold-merge'; id: number }
+  | { type: 'release-merge' };
 
 /** The engine a bench times: today's 8-bit canvas one or the GPU one. */
 export type BenchEngine = 'canvas' | 'gpu';
