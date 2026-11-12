@@ -112,6 +112,18 @@ const BLEND = 3;
 /** How many of the ring's reaches along a line where it leaves the ring is looked for (`outOfRing`): a line crossing the part's edge at 20° or more is out by then; one nearer along it stays in the ring further and is read no further. */
 const ALONG_RING = 3;
 /**
+ * A side read straight whose line holds on fewer than this share of the
+ * steps it is shown on, and bends (`STRAY` off its chord over the side),
+ * is read again along the curve through what it held (`follow`), as many
+ * as `FOLLOWS` times while that holds more of it: a line bending (a lens's
+ * barrel, a road) leaves a straight band where its bend takes it more
+ * than a pixel or so off, the sooner the longer the side, so sides as
+ * long as a large part is across. A bend is also why a side that bends
+ * and a shift said of a bend need this share (`sure`).
+ */
+const FOLLOWED = 0.75;
+const FOLLOWS = 3;
+/**
  * The most (pixels) a side's edge may stray from the straight line fitted
  * to it and still be that line: a straight edge's measured place wanders
  * under a pixel with rounding and grain, and half a pixel more when soft.
@@ -702,9 +714,9 @@ function apartOf(
  * part's), its standard error and degrees of freedom (the blocks' strays
  * grown by their lag-one correlation, as `blockLines`'s), and the curve
  * between the sides (the step's half added, where the line went on in
- * the part), each side's (`side`) and its tangent at `middle`. Symmetric sides read the step
- * apart from the bend, so a bend costs little. Null with fewer than two
- * blocks a side, or six degrees of freedom.
+ * the part), each side's (`side`) and its tangent at `middle`. Symmetric
+ * sides read the step apart from the bend, so a bend costs little. Null
+ * with fewer than two blocks a side, or six degrees of freedom.
  */
 function bentApartOf(groups: [Points, Points], middle: number) {
   const blocks = groups.map(blocksOf);
@@ -761,6 +773,37 @@ function bentApartOf(groups: [Points, Points], middle: number) {
       const u = (t - middle) / reach;
       return a + b * u + c * u * u + gap / 2;
     },
+  };
+}
+
+/**
+ * One gently bending curve through a side's points: its place, slope and
+ * bend by least squares (along in units of the points' half-span from
+ * their middle, so the bend's squares stay near 1), to read the side
+ * again along. Null with fewer than three points or none to fit.
+ */
+function curveThrough(points: Points): ((t: number) => number) | null {
+  if (points.length < 3) return null;
+  let [low, high] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  for (const [t] of points) [low, high] = [Math.min(low, t), Math.max(high, t)];
+  const [middle, half] = [(low + high) / 2, Math.max((high - low) / 2, 1)];
+  const normal = Array.from({ length: 3 }, () => new Float64Array(4));
+  for (const [t, place] of points) {
+    const u = (t - middle) / half;
+    const x = [1, u, u * u];
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) normal[i][j] += x[i] * x[j];
+      normal[i][3] += x[i] * place;
+    }
+  }
+  const inverse = invert(normal.map((row) => Array.from(row.slice(0, 3))));
+  if (!inverse) return null;
+  const [a, b, c] = inverse.map((row) =>
+    row.reduce((sum, each, j) => sum + each * normal[j][3], 0),
+  );
+  return (t: number) => {
+    const u = (t - middle) / half;
+    return a + b * u + c * u * u;
   };
 }
 
@@ -1426,6 +1469,7 @@ function studyTries(job: StudyJob): Verdict[][] {
           held: held.length >= enough ? held : null,
           many: held.length,
           shown: steps.length,
+          around,
           holds: steps.map((t) => (on.has(t) ? 1 : 0)),
           strength: median(held.map((point) => strengths.get(point) ?? 0)),
           band,
@@ -1527,26 +1571,61 @@ function studyTries(job: StudyJob): Verdict[][] {
       const like = (one: Side, other: Side) =>
         one.strength <= other.strength * LIKE &&
         other.strength <= one.strength * LIKE;
+      /** Where a side's line is along it: what it was read along, and the straight line its points keep to off that. */
+      const curveOf = (one: Side) => {
+        const [line] = fitLines([
+          (one.held as Points).map(([t, place]): [number, number] => [
+            t,
+            place - one.around(t),
+          ]),
+        ]);
+        return (t: number) => one.around(t) + line(t);
+      };
+      /**
+       * A side read again along the curve through what it held, while its
+       * line holds on fewer than `FOLLOWED` of the steps it is shown on,
+       * the curve bends off its chord by `STRAY` or more over the side (a
+       * bend, not texture, kept it short), and that holds more of it.
+       */
+      const follow = (one: Side, from: number, step: number) => {
+        let best = one;
+        for (let k = 0; k < FOLLOWS && best.held; k++) {
+          if (best.many >= FOLLOWED * best.shown) break;
+          const curve = curveThrough(best.held);
+          if (!curve) break;
+          const far = from + step * best.length;
+          const sag = curve((from + far) / 2) - (curve(from) + curve(far)) / 2;
+          if (Math.abs(sag) < STRAY) break;
+          const again = side(from, step, best.band, curve, best.length);
+          if (!again.held || again.many <= best.many) break;
+          best = again;
+        }
+        return best;
+      };
       const farOff = (
         from: number,
         step: number,
         seen: Side,
         seenFrom: number,
       ) => {
-        const [line] = fitLines([seen.held as Points]);
+        const line = curveOf(seen);
         const out = Math.min(reach, Math.floor(room(seenFrom, -step, reach)));
         const many = acrossCounts(from, step, out, line);
         let most = out + 1;
         for (let o = 1; o < many.length - 1; o++) {
           if (many[o] > many[most]) most = o;
         }
-        const far = side(
+        const far = follow(
+          side(
+            from,
+            step,
+            Math.min(SHIFT, out),
+            (t) => line(t) + most - out - 1,
+          ),
           from,
           step,
-          Math.min(SHIFT, out),
-          (t) => line(t) + most - out - 1,
         );
-        return !far.held || like(far, seen) ? far : null;
+        return far;
       };
       /**
        * Whether a side's line is one, not texture: against its texture
@@ -1571,7 +1650,7 @@ function studyTries(job: StudyJob): Verdict[][] {
             enough
         )
           return null;
-        const [fit] = fitLines([one.held]);
+        const fit = curveOf(one);
         const lengths = [one.length, one.length / 2, one.length / 4]
           .map(Math.ceil)
           .filter((length) => length - BLEND >= enough);
@@ -1617,17 +1696,32 @@ function studyTries(job: StudyJob): Verdict[][] {
         if (one === before) before = { ...before, held: null };
         else after = { ...after, held: null };
       }
+      before = follow(before, t1, -1);
+      after = follow(after, t2, 1);
       let beforeLine = lineOf(before, t1, -1);
       let afterLine = lineOf(after, t2, 1);
+      // A side looked for round where the other side's line goes on is
+      // taken for this one's when its line holds on half its steps or more
+      // (what a bend carried off across the part meets is a piece of it),
+      // is as strong, and is surely a line; one that held a line and was
+      // not taken says something goes on there (`farHeld`).
+      let farHeld = false;
+      const taken = (far: Side, seen: Side, from: number, step: number) =>
+        !!far.held &&
+        far.many >= far.shown / 2 &&
+        like(far, seen) &&
+        lineOf(far, from, step);
       if (beforeLine && !afterLine) {
         const far = farOff(t2, 1, before, t1);
-        const line = far && lineOf(far, t2, 1);
-        if (far && line) [after, afterLine] = [far, line];
+        const line = taken(far, before, t2, 1);
+        if (line) [after, afterLine] = [far, line];
+        else farHeld = !!far.held;
       }
       if (afterLine && !beforeLine) {
         const far = farOff(t1, -1, after, t2);
-        const line = far && lineOf(far, t1, -1);
-        if (far && line) [before, beforeLine] = [far, line];
+        const line = taken(far, after, t1, -1);
+        if (line) [before, beforeLine] = [far, line];
+        else farHeld = !!far.held;
       }
       if (!beforeLine && !afterLine) continue;
       let fits = fitLines(
@@ -1652,8 +1746,10 @@ function studyTries(job: StudyJob): Verdict[][] {
        * other side read the next line (`before`, `after`): the line has
        * gone there, not shifted.
        */
-      const readNext = (sides: [Points, Points]) => {
-        const [own, ownAfter] = sides.map((held) => fitLines([held])[0]);
+      const readNext = (sides: [Side, Side]) => {
+        const [own, ownAfter] = sides.map(
+          ({ held }) => fitLines([held as Points])[0],
+        );
         const [shiftAfter, shiftBefore] = [
           ownAfter(t2) - own(t2),
           own(t1) - ownAfter(t1),
@@ -1677,7 +1773,7 @@ function studyTries(job: StudyJob): Verdict[][] {
         return null;
       };
       if (beforeLine && afterLine) {
-        const next = readNext([before.held as Points, after.held as Points]);
+        const next = readNext([before, after]);
         if (next === 'both') continue;
         // The line has gone on the side that read the next: it is judged
         // as seen on the other.
@@ -1705,7 +1801,9 @@ function studyTries(job: StudyJob): Verdict[][] {
         const [seen, line] = beforeLine
           ? [before, beforeLine]
           : [after, afterLine as NonNullable<typeof afterLine>];
-        const [fit] = fits;
+        // Where it would go on: along its side's curve (a bending line
+        // goes on bending).
+        const { fit } = line;
         const [from, to] = was ? [t1, t2] : [t2, t1];
         // Where it comes out and goes on a little way (a line that stops
         // within the ring), it does not end at the part: its edge held
@@ -1730,8 +1828,18 @@ function studyTries(job: StudyJob): Verdict[][] {
                 Math.max(whole.spread, binomial(whole.share, whole.steps)),
                 Math.max(other.spread, binomial(there.share, there.steps)),
               );
+        // And only where it is known where it would go on: it does not
+        // bend across the part (its curve within `SHIFT` of its tangent
+        // where it comes out: a bend's curve is read on one side only, and
+        // carried as far again it misses where the line goes), and nothing
+        // held a line round there on the other side. A line that goes on
+        // is never said to end; one that bends and ends is not said.
+        const slope = (fit(from + 1) - fit(from - 1)) / 2;
+        const sure =
+          Math.abs(fit(to) - fit(from) - slope * (to - from)) < SHIFT &&
+          !farHeld;
         verdicts.push({
-          kind: gone ? 'ends' : 'unsure',
+          kind: gone && sure ? 'ends' : 'unsure',
           sides: 1,
           angle: angleOf(fit),
           from: point(from, fit(from)),
@@ -1763,6 +1871,15 @@ function studyTries(job: StudyJob): Verdict[][] {
         if (again1.held && again2.held) {
           sides = [again1.held, again2.held];
           bent = bentApartOf(sides, (t1 + t2) / 2);
+        }
+        // A bend read along a way a little off its own at the part's
+        // middle leans (one side's curve higher than the other's), and
+        // the step takes some of it: it is followed again along its
+        // tangent there, once.
+        if (bent && again && Math.abs(turnOf(bent.tangent)) > 0.5) {
+          const [turned, distance] = along(bent.tangent, (t1 + t2) / 2);
+          restudy(turned, distance);
+          continue;
         }
       }
       // Where it goes in and comes out, and each side's way: of its
@@ -1801,13 +1918,23 @@ function studyTries(job: StudyJob): Verdict[][] {
       if (Math.abs(shift) >= SHIFT_LEAST) {
         // Not surely apart, or apart by half the gap between the sides'
         // lines or more (on the side whose lines keep their gap: the sides
-        // may be two of a row, followed a little off theirs): neither
-        // shifted nor surely going on, so nothing is said of it.
+        // may be two of a row, followed a little off theirs), or bending
+        // with a side whose line along the bend stops short of `FOLLOWED`
+        // of the way it was read (the bend, read through both sides, misses
+        // its far end, and the step takes up the miss; a side short of
+        // steps all along is only in texture): neither shifted nor surely
+        // going on, so nothing is said of it.
+        const along = (held: Points, from: number, length: number) =>
+          Math.max(...held.map(([t]) => Math.abs(t - from))) >=
+          FOLLOWED * length;
         const sure =
           !!apart &&
           Math.abs(shift) >= sureFor(apart.free) * apart.error &&
           Math.abs(shift) <
-            Math.max(room(t1, -1, reach, was), room(t2, 1, reach, is));
+            Math.max(room(t1, -1, reach, was), room(t2, 1, reach, is)) &&
+          (!bent ||
+            (along(sides[0], t1, before.length) &&
+              along(sides[1], t2, after.length)));
         verdicts.push({
           kind: sure ? 'shifted' : 'unsure',
           sides: 2,

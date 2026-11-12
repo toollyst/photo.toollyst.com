@@ -818,6 +818,39 @@ export function company(): Held[] {
       });
     }
   }
+  // The same scene larger, on the grey: the part and the bend's radius
+  // grown with the picture (×2, ×4, and 24 MP), and bends tighter for
+  // their part (1280 px round 2000; 2560 px round 2000 and 4000).
+  for (const [scale, radius, lines] of [
+    [2, 4000, 20],
+    [4, 8000, 20],
+    [9.375, 18750, 10],
+    [2, 2000, 20],
+    [4, 2000, 20],
+    [4, 4000, 20],
+  ] as const) {
+    const [width, height] = [640 * scale, 480 * scale];
+    rows.push({
+      row: {
+        name: `clean ${width} × ${height}, bent ${radius}`,
+        ground: clumped(0, 61, [width, height]),
+        part: partOf(
+          width,
+          height,
+          inRound(width / 2, height / 2, 80 * scale),
+        ),
+        at: [width / 2, height / 2],
+        reach: 20 * scale,
+        dark: 70,
+        line: { bend: 1 / radius },
+        kinds: ['on', 5],
+        lines,
+        seed: 1000 + radius / 1000,
+      },
+      least: {},
+      still: true,
+    });
+  }
   return rows;
 }
 
