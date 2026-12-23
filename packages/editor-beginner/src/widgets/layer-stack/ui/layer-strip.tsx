@@ -22,7 +22,7 @@ import {
   LockOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { useBeginner } from '../../../shared/model/beginner';
 import { GLASS } from '../../../shared/ui/glass';
@@ -31,9 +31,8 @@ import { chooseRow, toggleHidden } from '../model/rows';
 import { NotDrawnBadge, NotDrawnReason } from './not-drawn-mark';
 import { useRowWindow } from './use-row-window';
 
-/** A thumbnail of the strip (`size-9`), the room between them, and a row of the sheet (`h-14`) and between rows, in px. */
-const THUMB = 36;
-const THUMB_GAP = 6;
+/** A thumbnail of the strip (`size-9` in the 44 px a finger takes), and a row of the sheet (`h-14`) and between rows, in px. */
+const THUMB = 44;
 const SHEET_ROW = 56;
 const SHEET_GAP = 2;
 
@@ -94,9 +93,9 @@ function Action({
 
 /**
  * The layers on a phone: a strip of thumbnails over the dock, newest
- * first, the photo last, and how many there are. A tap picks one; the
- * layers button opens them all with their names, and what the selected one
- * can do, in a sheet from the bottom.
+ * first, the photo last, and how many there are. A tap picks one, and on
+ * one that couldn't be drawn says why in a sheet too; the layers button
+ * opens them all with their names, and what the selected one can do.
  */
 export function LayerStrip({
   photo,
@@ -110,13 +109,18 @@ export function LayerStrip({
   const t = useT();
   const open = useBeginner((s) => s.stackOpen);
   const setOpen = useBeginner((s) => s.setStackOpen);
+  // The marked row whose reasons are asked for; as it was when it is drawn after all.
+  const [asked, setAsked] = useState<StackRow | null>(null);
+  const [asking, setAsking] = useState(false);
+  const askedNow = asked && rows.find((row) => row.key === asked.key);
+  const told = askedNow?.failed ? askedNow : asked;
   const at = rows.findIndex((row) => row.selected);
   const selected = rows[at];
   // Only the thumbnails and rows near the screen are mounted.
   const strip = useRowWindow({
     count: rows.length,
     size: THUMB,
-    gap: THUMB_GAP,
+    gap: 0,
     keep: at,
     horizontal: true,
   });
@@ -154,7 +158,7 @@ export function LayerStrip({
         <span aria-hidden="true" className="h-[22px] w-px shrink-0 bg-border" />
         <ol
           ref={strip.ref}
-          className="relative h-9 min-w-0 flex-1 overflow-x-auto scrollbar-none"
+          className="relative h-11 min-w-0 flex-1 overflow-x-auto scrollbar-none"
         >
           <li aria-hidden="true" style={{ width: strip.length }} />
           {strip.rows.map(({ index, offset }) => {
@@ -165,20 +169,31 @@ export function LayerStrip({
                 key={row.key}
                 aria-setsize={rows.length}
                 aria-posinset={index + 1}
-                className="absolute top-0 left-0"
+                className={cn(
+                  'absolute top-0 left-0',
+                  // A finger on the edge between two takes the one with something to say.
+                  row.failed && 'z-1',
+                )}
                 style={{ transform: `translateX(${offset}px)` }}
               >
                 <button
                   type="button"
                   aria-label={
                     row.failed
-                      ? t('{layer}, couldn’t be drawn', { layer: t(row.name) })
+                      ? t('{layer} couldn’t be drawn: see why', {
+                          layer: t(row.name),
+                        })
                       : t(row.name)
                   }
                   aria-current={row.selected || undefined}
                   title={t(row.name)}
-                  onClick={() => chooseRow(photo, row)}
-                  className="flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => {
+                    chooseRow(photo, row);
+                    if (!row.failed) return;
+                    setAsked(row);
+                    setAsking(true);
+                  }}
+                  className="grid size-11 place-items-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
                   <Thumb row={row} size="strip" />
                 </button>
@@ -190,6 +205,15 @@ export function LayerStrip({
           {rows.length}
         </span>
       </nav>
+      <PhoneSheet
+        title={told ? t(told.name) : ''}
+        open={asking && !!askedNow?.failed}
+        onOpenChange={setAsking}
+      >
+        {told?.failed ? (
+          <NotDrawnReason photoId={photo.id} why={told.failed} />
+        ) : null}
+      </PhoneSheet>
       <PhoneSheet title={t('Layers')} open={open} onOpenChange={setOpen}>
         <ol
           ref={sheet.ref}

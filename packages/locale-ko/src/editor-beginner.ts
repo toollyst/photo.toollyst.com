@@ -19,7 +19,6 @@ export const editorBeginner: Messages = {
   'This layer couldn’t be drawn': '이 레이어를 그리지 못했습니다',
   '{layer} couldn’t be drawn: see why':
     '{layer} 레이어를 그리지 못했습니다: 이유 보기',
-  '{layer}, couldn’t be drawn': '{layer}, 그리지 못함',
   'Show thumbnails only': '썸네일만 보기',
   'Show layer names': '레이어 이름 보기',
   Lock: '잠금',
