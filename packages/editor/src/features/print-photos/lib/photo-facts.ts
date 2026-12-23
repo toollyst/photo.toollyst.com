@@ -1,6 +1,6 @@
 import type { PrintPhoto } from '@photo/doc';
 
-import { outputOf, usePhotoStore } from '../../../entities/photo';
+import { computedPhoto, outputOf } from '../../../entities/photo';
 import { readWorkRecordOf } from '../../../entities/work';
 import { stripExtension } from '../../../shared/lib/format';
 
@@ -29,11 +29,8 @@ export async function blankPage(width: number, height: number, color: string) {
 
 /** What a photo prints as: its finished picture's size and what a caption can say. */
 export async function printPhoto(photoId: string): Promise<PrintPhoto> {
-  await usePhotoStore.getState().computePhoto(photoId);
-  const { photos, results } = usePhotoStore.getState();
-  const photo = photos[photoId];
-  if (!photo) throw new Error('This photo is not open.');
-  const output = outputOf(photo, results[photoId]);
+  const { photo, results } = await computedPhoto(photoId);
+  const output = outputOf(photo, results);
   const record = await readWorkRecordOf(photoId).catch(() => null);
   return {
     id: photoId,

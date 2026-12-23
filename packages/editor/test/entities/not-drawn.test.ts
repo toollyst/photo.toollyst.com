@@ -1,0 +1,252 @@
+import type { Step, StepGroup } from '@photo/doc';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/*
+ * A layer the engine couldn't draw is never left out of a file in silence
+ * (E-12): it is found with its name and why, in the photo and in those it
+ * shows, a photo that couldn't be calculated gives no file of its older
+ * edits, and pixels that would lose a layer aren't made.
+ */
+
+const schedule = vi.fn();
+const tryAgain = vi.fn();
+vi.mock('../../src/entities/photo/model/pipeline', () => ({
+  cancelPipeline: () => {},
+  flushPipeline: () => {},
+  schedulePipeline: (...args: unknown[]) => schedule(...args),
+  tryAgain: (...args: unknown[]) => tryAgain(...args),
+}));
+
+const { usePhotoStore } = await import('../../src/entities/photo');
+const {
+  computedPhoto,
+  failureIn,
+  failureSaid,
+  mustDraw,
+  notDrawn,
+  notDrawnSaid,
+  retryNotDrawn,
+  undrawnOf,
+} = await import('../../src/entities/photo/lib/not-drawn');
+
+const store = () => usePhotoStore.getState();
+const WHY = 'This pattern has no picture.';
+
+const file = new Blob(['source'], { type: 'image/png' });
+const source = {
+  blob: file,
+  url: '',
+  thumbUrl: '',
+  thumbBlob: new Blob(),
+  width: 100,
+  height: 100,
+  type: file.type,
+  size: file.size,
+};
+
+const step = (id: string, fields: Partial<Step> = {}): Step => ({
+  id,
+  toolId: 'layer:pattern',
+  values: {},
+  enabled: true,
+  ...fields,
+});
+
+const board = (id: string, fields: Partial<StepGroup> = {}): StepGroup => ({
+  id,
+  name: id,
+  enabled: true,
+  board: true,
+  ...fields,
+});
+
+function open(
+  id: string,
+  steps: Step[],
+  groups: StepGroup[] = [],
+  errors: Record<string, string> = {},
+) {
+  store().addPhotos([
+    {
+      id,
+      name: `${id}.png`,
+      source,
+      steps,
+      groups: Object.fromEntries(groups.map((group) => [group.id, group])),
+      selection: { kind: 'output' as const },
+      createdAt: 0,
+      updatedAt: 0,
+    },
+  ]);
+  store().setStepResults(
+    id,
+    Object.fromEntries(
+      steps.map((each) => [
+        each.id,
+        {
+          width: 100,
+          height: 100,
+          thumbUrl: '',
+          passthrough: !!errors[each.id],
+          summary: '',
+          chain: each.id,
+          ...(errors[each.id] ? { error: errors[each.id] } : {}),
+        },
+      ]),
+    ),
+    [],
+  );
+  store().setOutput(id, null, undefined, []);
+  store().setComputing(id, false);
+}
+
+beforeEach(() => {
+  schedule.mockClear();
+  tryAgain.mockClear();
+});
+
+describe('the layers a picture is missing', () => {
+  it('are the ones that failed and are on, by name, with why', () => {
+    const steps = [
+      step('drawn'),
+      step('failed', { groupId: 'Badge' }),
+      step('off', { enabled: false }),
+      step('in-hidden', { groupId: 'Hidden' }),
+    ];
+    const groups = [board('Badge'), board('Hidden', { enabled: false })];
+    open('a', steps, groups, { failed: WHY, off: WHY, 'in-hidden': WHY });
+    expect(notDrawn('a')).toEqual([
+      {
+        stepId: 'failed',
+        layer: 'Badge',
+        why: WHY,
+        photoId: 'a',
+        photo: 'a.png',
+      },
+    ]);
+  });
+
+  it('say a layer’s failure once, of the step that has it, not of those after it', () => {
+    const steps = [
+      step('own', { groupId: 'Card' }),
+      step('bad', { groupId: 'Inner' }),
+      step('after', { groupId: 'Card' }),
+      step('other'),
+    ];
+    const groups = {
+      Card: board('Card'),
+      Inner: board('Inner', { parent: 'Card' }),
+    };
+    const errors: Record<string, string> = { bad: WHY, after: WHY, other: WHY };
+    expect(undrawnOf({ steps, groups }, (id) => errors[id])).toEqual([
+      { stepId: 'bad', layer: 'Inner', why: WHY },
+      { stepId: 'other', layer: 'Pattern fill', why: WHY },
+    ]);
+  });
+
+  it('include those of the photos it shows, and end when they show each other', () => {
+    const shows = (id: string, other: string) =>
+      step(id, { toolId: 'layer:image', values: { photos: [other] } });
+    open('logo', [shows('back', 'poster'), step('mark')], [], { mark: WHY });
+    open('poster', [shows('logo-on', 'logo')]);
+    expect(notDrawn('poster')).toMatchObject([
+      { stepId: 'mark', photoId: 'logo', photo: 'logo.png' },
+    ]);
+    // Asked for both, each once.
+    expect(notDrawn(['poster', 'logo'])).toHaveLength(1);
+  });
+});
+
+describe('what is said of them', () => {
+  const missing = (layer: string, photo = 'a') => ({
+    stepId: layer,
+    layer,
+    why: WHY,
+    photoId: photo,
+    photo: `${photo}.png`,
+  });
+
+  it('nothing when every layer is there', () => {
+    expect(notDrawnSaid([])).toBeUndefined();
+  });
+
+  it('the layer and why, each once however many files lack it', () => {
+    const said = notDrawnSaid([missing('Badge'), missing('Badge')]);
+    expect(said?.note).toBe(
+      `“Badge” couldn’t be drawn and isn’t in it: ${WHY}`,
+    );
+    expect(said?.said).toBe(said?.note);
+  });
+
+  it('the photo too when there are several, and how many more past three', () => {
+    const said = notDrawnSaid([
+      missing('One'),
+      missing('Two', 'b'),
+      missing('Three'),
+      missing('Four'),
+      missing('Five'),
+    ]);
+    expect(said?.note).toContain('“Two” of b.png couldn’t be drawn');
+    expect(said?.note).not.toContain('Four');
+    expect(said?.note).toMatch(/2 more layers couldn’t be drawn\.$/);
+  });
+});
+
+describe('a photo that couldn’t be calculated', () => {
+  it('gives no picture of its older edits, and says why', async () => {
+    open('broken', [step('one')]);
+    store().setFailed('broken', 'Out of memory.');
+    const error = await computedPhoto('broken').catch((e: unknown) => e);
+    expect(String(error)).toContain('“broken.png” could not be calculated');
+    expect(failureSaid(error, 'otherwise')).toContain('Out of memory.');
+    // Calculated since: its picture is the photo as it is.
+    store().setOutput('broken', null, undefined, []);
+    await expect(computedPhoto('broken')).resolves.toMatchObject({
+      photo: { id: 'broken' },
+    });
+  });
+
+  it('other failures keep the words given for them', () => {
+    expect(failureSaid(new Error('x'), 'otherwise')).toBe('otherwise');
+  });
+});
+
+describe('pixels made of layers', () => {
+  it('are refused when one of them, or what it clips by, isn’t drawn', () => {
+    open('m', [step('fine'), step('bad'), step('else')], [], { bad: WHY });
+    const job = (id: string, clips = {}) => ({
+      id,
+      enabled: true,
+      layers: [],
+      clips,
+    });
+    expect(() => mustDraw('m', [job('fine'), job('else')])).not.toThrow();
+    expect(() => mustDraw('m', [job('fine'), job('bad')])).toThrow(
+      'the pixels would be without it',
+    );
+    expect(() => mustDraw('m', [job('fine', { bad: [job('bad')] })])).toThrow(
+      WHY,
+    );
+  });
+});
+
+describe('Try again', () => {
+  it('calculates what failed anew, where it failed', () => {
+    open('inner', [step('bad')], [], { bad: WHY });
+    open('outer', [
+      step('shows', { toolId: 'layer:image', values: { photos: ['inner'] } }),
+    ]);
+    schedule.mockClear();
+    expect(retryNotDrawn('outer')).toBe(true);
+    expect(tryAgain.mock.calls).toEqual([['bad']]);
+    expect(schedule.mock.calls).toEqual([['inner']]);
+  });
+
+  it('does nothing when nothing failed', () => {
+    open('well', [step('good')]);
+    schedule.mockClear();
+    expect(retryNotDrawn('well')).toBe(false);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(failureIn(store().results.well)('good')).toBeUndefined();
+  });
+});

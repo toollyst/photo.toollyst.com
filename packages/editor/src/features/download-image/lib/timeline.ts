@@ -13,6 +13,7 @@ import {
   MAX_CANVAS,
   renderEngine,
   type Size,
+  type StepFailure,
   VIEW_TRACK,
   viewAt,
 } from '@photo/engine';
@@ -21,7 +22,9 @@ import {
   addAsset,
   assetBlob,
   forgetAssets,
+  gatherNotDrawn,
   layerFrame,
+  type NotDrawn,
   usePhotoStore,
 } from '../../../entities/photo';
 import {
@@ -75,6 +78,7 @@ function momentPainter(
   timeline: Timeline,
   frame: Size,
   size: Size,
+  onFailed: (failed: StepFailure[]) => void,
 ) {
   const view = timeline.tracks.find((track) => track.id === VIEW_TRACK);
   let drawn: { key: string; picture: ImageBitmap } | null = null;
@@ -111,7 +115,7 @@ function momentPainter(
     if (drawn?.key === key) return drawn.picture;
     const stills = await stillsAt(photo, t);
     const report = await renderEngine
-      .bake(photoId, timelinePlan(photo, t, frame, stills))
+      .bake(photoId, timelinePlan(photo, t, frame, stills), onFailed)
       .finally(() => forgetAssets(stills.values()));
     const pixels = report
       ? await pixelsOf(report.blob, report.frame ?? frame, report)
@@ -203,7 +207,12 @@ async function soundtrack(
 export async function timelineFile(
   photoId: string,
   format?: 'mp4' | 'gif',
-): Promise<{ blob: Blob; name: string; smaller?: Smaller }> {
+): Promise<{
+  blob: Blob;
+  name: string;
+  smaller?: Smaller;
+  notIn: NotDrawn[];
+}> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error('This photo is not open.');
@@ -223,8 +232,9 @@ export async function timelineFile(
     size.width < asked.width || size.height < asked.height
       ? { smaller: videoSmaller(asked, size) }
       : {};
+  const apart = gatherNotDrawn(photo);
   const count = frameCount(timeline.duration, timeline.fps);
-  const painter = momentPainter(photoId, timeline, frame, size);
+  const painter = momentPainter(photoId, timeline, frame, size, apart.failed);
   const base = stripExtension(photo.name);
   try {
     if (gif) {
@@ -252,6 +262,7 @@ export async function timelineFile(
       return {
         blob: new Blob([new Uint8Array(bytes)], { type: 'image/gif' }),
         name: `${base}.gif`,
+        notIn: apart.layers(),
       };
     }
     const audio = await soundtrack(photo, timeline.duration);
@@ -263,7 +274,7 @@ export async function timelineFile(
       count,
       draw: (f, context) => painter.paint(f / timeline.fps, context),
     });
-    return { blob, name: `${base}.mp4`, ...smaller };
+    return { blob, name: `${base}.mp4`, ...smaller, notIn: apart.layers() };
   } finally {
     painter.close();
   }

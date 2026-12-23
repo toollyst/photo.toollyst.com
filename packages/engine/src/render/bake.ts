@@ -16,7 +16,13 @@ import {
   pictureOfBitmap,
 } from './gpu/picture';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
-import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
+import type {
+  AreaJob,
+  AreaReport,
+  BakeReport,
+  StepFailure,
+  StepJob,
+} from './protocol';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
 import { closeSurface, onDevice, pictureOf } from './surface';
@@ -50,9 +56,14 @@ export async function underOf(
     };
   }
   const index = under.length - 1;
+  // The run's own steps say when they were tried again; a plan's don't.
+  const asRun = under.map((job, i) => {
+    const attempt = photo.jobs[i]?.attempt;
+    return attempt ? { ...job, attempt } : job;
+  });
   if (
     photo.jobs[index]?.id === under[index].id &&
-    photo.chains[index] === chainsOf(under)[index]
+    photo.chains[index] === chainsOf(asRun)[index]
   ) {
     return { node: await pixelsAt(photo, index, work), owned: false };
   }
@@ -271,17 +282,45 @@ export async function areaFileOfMask(
   return { blob, frame: { width, height }, bounds };
 }
 
-/** Steps drawn into pixels of their own, at full size (see the `bake` request). */
+/**
+ * Steps drawn into pixels of their own, at full size (see the `bake`
+ * request), and which of them couldn't be drawn.
+ */
 export async function bake(
   photo: PhotoState,
   under: StepJob[],
   draw: StepJob[],
   clear: boolean,
   area?: AreaJob,
+): Promise<{ report: BakeReport | null; failed: StepFailure[] }> {
+  const failures = new Map<string, string>();
+  const work: Work = {
+    live: () => !photo.dropped,
+    status: () => {},
+    failed: (stepId, why) => failures.set(stepId, why),
+  };
+  const report = await bakeWith(photo, under, draw, clear, area, work);
+  return {
+    report,
+    failed: [...failures].map(([stepId, why]) => ({ stepId, why })),
+  };
+}
+
+async function bakeWith(
+  photo: PhotoState,
+  under: StepJob[],
+  draw: StepJob[],
+  clear: boolean,
+  area: AreaJob | undefined,
+  work: Work,
 ): Promise<BakeReport | null> {
-  const work: Work = { live: () => !photo.dropped, status: () => {} };
   const device = await gpuDevice();
-  const base = await underOf(photo, under, work);
+  // On a clear picture, what is under only gives its size.
+  const base = await underOf(
+    photo,
+    under,
+    clear ? { ...work, failed: undefined } : work,
+  );
   try {
     onDevice(base.node.surface, device);
     return await reading([base.node.surface], async () => {

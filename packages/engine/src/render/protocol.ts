@@ -114,6 +114,12 @@ export type StepJob = {
    * the step's cache key changes whenever they do.
    */
   clips?: Record<string, StepJob[]>;
+  /**
+   * How many times the step was tried again after it failed: a job like the
+   * one that failed but for this is calculated, not answered with that
+   * failure.
+   */
+  attempt?: number;
 };
 
 /**
@@ -297,6 +303,9 @@ export type BakeReport = {
   /** The frame the steps were drawn on. */
   frame: Size;
 };
+
+/** A step that couldn't be drawn, and why: what was drawn is without it. */
+export type StepFailure = { stepId: string; why: string };
 
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});

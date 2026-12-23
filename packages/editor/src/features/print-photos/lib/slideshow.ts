@@ -11,11 +11,21 @@ import {
 import { writePdf } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { renderSteps } from '../../../entities/photo';
+import {
+  failureSaid,
+  type NotDrawn,
+  notDrawn,
+  notDrawnSaid,
+  renderSteps,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { decodeAudio, encodeAudio, mixAudio } from '../../../shared/lib/audio';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
-import { type Smaller, videoSmaller } from '../../../shared/lib/smaller';
+import {
+  allSaid,
+  type Smaller,
+  videoSmaller,
+} from '../../../shared/lib/smaller';
 import {
   encodeVideo,
   type VideoPlan,
@@ -40,15 +50,25 @@ const MUSIC_FADE = 2;
 let runs = 0;
 
 /** A slide drawn: the engine's layers on a blank slide, as a JPEG. */
-async function drawSlide(slide: Slide, index: number, quality: number) {
+async function drawSlide(
+  slide: Slide,
+  index: number,
+  quality: number,
+  missing: (layers: NotDrawn[]) => void,
+) {
   const blank = await blankPage(slide.width, slide.height, slide.background);
-  return renderSteps(`slideshow:${runs}:${index}`, blank, [
-    ...slide.steps,
-    {
-      toolId: 'layer:encode',
-      values: { mode: 'quality', format: 'image/jpeg', quality },
-    },
-  ]);
+  return renderSteps(
+    `slideshow:${runs}:${index}`,
+    blank,
+    [
+      ...slide.steps,
+      {
+        toolId: 'layer:encode',
+        values: { mode: 'quality', format: 'image/jpeg', quality },
+      },
+    ],
+    { missing },
+  );
 }
 
 /**
@@ -125,7 +145,7 @@ export async function slideshowPhotos(
   name: string;
   slides: number;
   seconds: number;
-  /** Set when the device's encoder made the video smaller than the slides. */
+  /** Set when the device's encoder made the video smaller than the slides, or a layer couldn't be drawn. */
   smaller?: Smaller;
 }> {
   if (!photoIds.length) throw new Error('No photos for a slideshow.');
@@ -140,6 +160,7 @@ export async function slideshowPhotos(
     ? fittedToMusic(asked, slides.length, sound.duration)
     : asked;
   runs += 1;
+  const notIn: NotDrawn[] = notDrawn(photoIds);
   const drawn: Blob[] = [];
   for (const [index, slide] of slides.entries()) {
     drawn.push(
@@ -147,9 +168,11 @@ export async function slideshowPhotos(
         slide,
         index,
         settings.format === 'pdf' ? settings.quality : 95,
+        (layers) => notIn.push(...layers),
       ),
     );
   }
+  const missing = notDrawnSaid(notIn, { photos: photoIds.length > 1 });
   const name = photos.length === 1 ? photos[0].facts.name : 'Slideshow';
   const seconds = slideshowLength(settings, slides.length);
   if (settings.format === 'pdf') {
@@ -176,7 +199,13 @@ export async function slideshowPhotos(
         })),
       ),
     );
-    return { blob, name: `${name}.pdf`, slides: slides.length, seconds };
+    return {
+      blob,
+      name: `${name}.pdf`,
+      slides: slides.length,
+      seconds,
+      ...(missing ? { smaller: missing } : {}),
+    };
   }
   const bitmaps = await Promise.all(
     drawn.map((blob) => createImageBitmap(blob)),
@@ -193,16 +222,18 @@ export async function slideshowPhotos(
       settings.quality,
     );
     const blob = await slidesVideo(bitmaps, settings, size, audio);
-    const smaller =
+    const smaller = allSaid(
+      missing,
       size.width < settings.size.width || size.height < settings.size.height
-        ? { smaller: videoSmaller(settings.size, size) }
-        : {};
+        ? videoSmaller(settings.size, size)
+        : undefined,
+    );
     return {
       blob,
       name: `${name}.mp4`,
       slides: slides.length,
       seconds,
-      ...smaller,
+      ...(smaller ? { smaller } : {}),
     };
   } finally {
     for (const bitmap of bitmaps) bitmap.close();
@@ -235,12 +266,15 @@ export async function downloadSlideshow(
       timeout: made.smaller ? 8000 : 4000,
     });
     return made;
-  } catch {
+  } catch (error) {
     toast.update(progress, {
       type: 'error',
       title: translate('Couldn’t make the slideshow'),
-      description: translate(
-        'Check that the photos are open, or save it as a PDF, then try again.',
+      description: failureSaid(
+        error,
+        translate(
+          'Check that the photos are open, or save it as a PDF, then try again.',
+        ),
       ),
       timeout: 6000,
     });

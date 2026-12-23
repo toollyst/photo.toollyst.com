@@ -14,6 +14,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import { outputIsOf } from '../model/made-from';
 import { usePhotoStore } from '../model/store';
+import { type NotDrawn, notDrawn, undrawnOf } from './not-drawn';
 
 /** A layer to run, with only the values that differ from its defaults. */
 export type LayerRun = { toolId: string; values?: FormValues };
@@ -54,6 +55,16 @@ export async function followingProgress<T>(
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
 
+/** What else a render apart is told and tells. */
+type RenderOptions = {
+  /** Hears a long layer's progress. */
+  tell?: RenderTelling;
+  /** Hears which layers the file is made without, when some couldn't be drawn. */
+  missing?: (layers: NotDrawn[]) => void;
+  /** The open photo whose result `source` is (`renderSteps`). */
+  from?: string;
+};
+
 /**
  * Runs `jobs` on `source` under its own id in the worker, apart from any
  * photo the user opened, and gives what `read` reads of it while it is
@@ -67,6 +78,7 @@ async function report<T = OutputReport | null>(
     read,
     from,
     tell,
+    onFailed,
   }: {
     /** What is read of the run while it is open; the output file when left out. */
     read?: (id: string) => Promise<T>;
@@ -74,11 +86,14 @@ async function report<T = OutputReport | null>(
     from?: string;
     /** Hears a long layer's progress. */
     tell?: RenderTelling;
+    /** Hears why steps failed, when some did. */
+    onFailed?: (failed: ReadonlyMap<string, string>) => void;
   } = {},
 ): Promise<T> {
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
   let output: OutputReport | null = null;
+  const failed = new Map<string, string>();
   let said: string | undefined;
   void renderEngine.open(id, source, undefined, from);
   const once = async () => {
@@ -88,7 +103,10 @@ async function report<T = OutputReport | null>(
       id,
       jobs,
       {
-        onStep: () => {},
+        onStep: ({ stepId, error }) => {
+          if (error) failed.set(stepId, error);
+          else failed.delete(stepId);
+        },
         onOutput: (report) => {
           output = report;
         },
@@ -99,6 +117,7 @@ async function report<T = OutputReport | null>(
       },
       { preview: false, keep: true },
     );
+    if (failed.size) onFailed?.(failed);
     return read ? await read(id) : (output as T);
   };
   try {
@@ -125,7 +144,11 @@ function queued<T>(
   source: Blob,
   jobs: () => StepJob[],
   take: (made: OutputReport | null) => T,
-  options: { from?: string; tell?: RenderTelling } = {},
+  options: {
+    from?: string;
+    tell?: RenderTelling;
+    onFailed?: (failed: ReadonlyMap<string, string>) => void;
+  } = {},
 ): Promise<T> {
   const result = queue.then(async () =>
     take(await report(key, source, jobs(), options)),
@@ -133,6 +156,22 @@ function queued<T>(
   queue = result.catch(() => {});
   return result;
 }
+
+/** The id of a layer run's job, by its place in the run's order. */
+const jobId = (key: string, index: number) => `render:${key}:${index}`;
+
+/** The layers run that failed, by their tools' names. */
+const runsNotDrawn = (
+  key: string,
+  steps: LayerRun[],
+  failed: ReadonlyMap<string, string>,
+): NotDrawn[] =>
+  inZoneOrder(steps).flatMap((step, index) => {
+    const id = jobId(key, index);
+    const why = failed.get(id);
+    const layer = getTool(step.toolId)?.name ?? step.toolId;
+    return why ? [{ stepId: id, layer, why }] : [];
+  });
 
 /** Layers as the worker runs them, each with its layer's defaults. */
 function jobsOfSteps(key: string, steps: LayerRun[]): StepJob[] {
@@ -144,7 +183,7 @@ function jobsOfSteps(key: string, steps: LayerRun[]): StepJob[] {
     const values = { ...defaultValues(tool), ...step.values };
     return [
       {
-        id: `render:${key}:${index}`,
+        id: jobId(key, index),
         enabled: true,
         layers: materialize(tool, { toolId: tool.id, values }),
       },
@@ -164,14 +203,17 @@ export const renderSteps = (
   key: string,
   source: Blob,
   steps: LayerRun[],
-  from?: string,
+  { missing, from }: Pick<RenderOptions, 'missing' | 'from'> = {},
 ): Promise<Blob> =>
   queued(
     key,
     source,
     () => jobsOfSteps(key, steps),
     (made) => fileOf(made, source),
-    { from },
+    {
+      from,
+      onFailed: (failed) => missing?.(runsNotDrawn(key, steps, failed)),
+    },
   );
 
 /** One file of a render cut in pieces: an artboard's is named. */
@@ -217,14 +259,17 @@ export const renderStepsFiles = (
   key: string,
   source: Blob,
   steps: LayerRun[],
-  from?: string,
+  { missing, from }: Pick<RenderOptions, 'missing' | 'from'> = {},
 ): Promise<RenderedFile[]> =>
   queued(
     key,
     source,
     () => jobsOfSteps(key, steps),
     (made) => filesOf(made, source),
-    { from },
+    {
+      from,
+      onFailed: (failed) => missing?.(runsNotDrawn(key, steps, failed)),
+    },
   );
 
 /** Whether `document` is the open photo's own, as it is now (no proposal). */
@@ -290,6 +335,11 @@ async function ownFile(
   return ownOutputFile(photoId, document);
 }
 
+/** Tells `missing` of layers, when there are any. */
+const tellMissing = (missing: RenderOptions['missing'], layers: NotDrawn[]) => {
+  if (layers.length) missing?.(layers);
+};
+
 /**
  * Runs a whole document (steps with their groups, hidden ones bypassed) on
  * an image, apart from the open photo it belongs to, and returns the saved
@@ -297,25 +347,35 @@ async function ownFile(
  * shows are brought up to date first: their latest edits, not the picture
  * the worker last had of them. With `photoId`, the photo's own document
  * is not run again: the photo's file is, once its run is done (a long
- * layer is not computed twice). `tell` hears a long layer's progress.
+ * layer is not computed twice). `tell` hears a long layer's progress,
+ * `missing` the layers that couldn't be drawn, those of the photos it
+ * shows included.
  */
 export async function renderDocument(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  { photoId, tell }: { photoId?: string; tell?: RenderTelling } = {},
+  { photoId, tell, missing }: RenderOptions & { photoId?: string } = {},
 ): Promise<Blob> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
   }
   const own = photoId ? await ownFile(photoId, document, tell) : null;
-  if (own) return own;
+  if (own) {
+    tellMissing(missing, photoId ? notDrawn(photoId) : []);
+    return own;
+  }
+  tellMissing(missing, notDrawn(stepRefs(document.steps)));
   return queued(
     key,
     source,
     () => jobsOf(document),
     (made) => fileOf(made, source),
-    { tell },
+    {
+      tell,
+      onFailed: (failed) =>
+        missing?.(undrawnOf(document, (id) => failed.get(id))),
+    },
   );
 }
 
@@ -392,14 +452,20 @@ export async function renderDocumentFiles(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  { missing }: Pick<RenderOptions, 'missing'> = {},
 ): Promise<RenderedFile[]> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
   }
+  tellMissing(missing, notDrawn(stepRefs(document.steps)));
   return queued(
     key,
     source,
     () => jobsOf(document),
     (made) => filesOf(made, source),
+    {
+      onFailed: (failed) =>
+        missing?.(undrawnOf(document, (id) => failed.get(id))),
+    },
   );
 }

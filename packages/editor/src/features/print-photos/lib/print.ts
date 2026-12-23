@@ -8,10 +8,20 @@ import {
 import { MAX_CANVAS, withDensity, writePdf } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { renderSteps } from '../../../entities/photo';
+import {
+  failureSaid,
+  type NotDrawn,
+  notDrawn,
+  notDrawnSaid,
+  renderSteps,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
-import { printSmaller, type Smaller } from '../../../shared/lib/smaller';
+import {
+  allSaid,
+  printSmaller,
+  type Smaller,
+} from '../../../shared/lib/smaller';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { blankPage, printPhoto } from './photo-facts';
@@ -26,30 +36,41 @@ import { blankPage, printPhoto } from './photo-facts';
 let runs = 0;
 
 /** What a print says when its pages are at a lower resolution than asked (`askedPpi`). */
-function lowered(pages: readonly PrintPage[]): { smaller?: Smaller } {
+function lowered(pages: readonly PrintPage[]): Smaller | undefined {
   const page = pages.find((each) => each.askedPpi);
-  if (!page?.askedPpi) return {};
+  if (!page?.askedPpi) return undefined;
   const ppi = (page.width / page.points.width) * 72;
-  return { smaller: printSmaller(page.askedPpi, ppi, MAX_CANVAS) };
+  return printSmaller(page.askedPpi, ppi, MAX_CANVAS);
 }
 
 /**
  * Pages drawn (each the engine's layers on a blank page) and saved: one
  * PDF of them all the paper's size, or a JPEG a page (several in a ZIP);
- * `smaller` when they are at a lower resolution than asked.
+ * `smaller` when they are at a lower resolution than asked, or a layer of
+ * the photos on them (`photoIds`) or of a page couldn't be drawn.
  */
 export async function pagesFile(
   pages: readonly PrintPage[],
   format: 'pdf' | 'jpeg',
   name: string,
+  photoIds: readonly string[],
 ): Promise<{ blob: Blob; name: string; pages: number; smaller?: Smaller }> {
-  const said = lowered(pages);
+  const notIn: NotDrawn[] = notDrawn(photoIds);
   runs += 1;
   const made: Blob[] = [];
   for (const [index, page] of pages.entries()) {
     const blank = await blankPage(page.width, page.height, page.background);
-    made.push(await renderSteps(`print:${runs}:${index}`, blank, page.steps));
+    made.push(
+      await renderSteps(`print:${runs}:${index}`, blank, page.steps, {
+        missing: (layers) => notIn.push(...layers),
+      }),
+    );
   }
+  const smaller = allSaid(
+    notDrawnSaid(notIn, { photos: photoIds.length > 1 }),
+    lowered(pages),
+  );
+  const said = smaller ? { smaller } : {};
   if (format === 'pdf') {
     const blob = writePdf(
       await Promise.all(
@@ -110,7 +131,7 @@ export async function printPhotos(
   const pages = printPages(settings, photos);
   if (!pages.length) throw new Error('No photo fits the page as set.');
   const name = photos.length === 1 ? photos[0].facts.name : 'Print';
-  return pagesFile(pages, settings.format, name);
+  return pagesFile(pages, settings.format, name, photoIds);
 }
 
 /**
@@ -143,12 +164,15 @@ export async function downloadPrint(
       timeout: printed.smaller ? 8000 : 4000,
     });
     return printed;
-  } catch {
+  } catch (error) {
     toast.update(progress, {
       type: 'error',
       title: translate('Couldn’t make the print'),
-      description: translate(
-        'Check that the photos are open and fit the page, then try again.',
+      description: failureSaid(
+        error,
+        translate(
+          'Check that the photos are open and fit the page, then try again.',
+        ),
       ),
       timeout: 6000,
     });

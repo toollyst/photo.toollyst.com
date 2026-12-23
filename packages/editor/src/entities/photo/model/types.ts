@@ -117,6 +117,11 @@ export type PhotoResults = {
   previews?: Record<string, StepPreview>;
   /** The encoded output. `null` when the steps change nothing, so it is the source. */
   output?: ImageAsset | null;
+  /**
+   * Why the last run failed as a whole (its file couldn't be made): what is
+   * here is of the edits before it. Unset once a run is done.
+   */
+  failed?: string;
   /** Something to tell the user about the output, e.g. a missed target size. */
   note?: string;
   /** Separate files when the output is split (carousel slides) or has artboards. */

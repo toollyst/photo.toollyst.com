@@ -1,6 +1,11 @@
 import { animationOf, artboardsOf, bitsRender, timelineOf } from '@photo/doc';
 import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
 import {
+  computedPhoto,
+  type NotDrawn,
+  notDrawn,
+  notDrawnSaid,
   outputOf,
   type Photo,
   projectFile,
@@ -8,10 +13,12 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { loadKeywordList } from '../../../entities/work';
+import { translate } from '../../../shared/i18n';
 import { fileWithoutPlace } from '../../../shared/lib/file-place';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import {
+  allSaid,
   fileLayerSaid,
   pdfxPageSmaller,
   type Smaller,
@@ -58,17 +65,6 @@ async function finisherOf(photo: Photo) {
 }
 
 /**
- * A photo's results once edits still settling are computed, so a download
- * right after a change saves the change.
- */
-async function latestResults(photoId: string) {
-  await usePhotoStore.getState().computePhoto(photoId);
-  const { photos, results } = usePhotoStore.getState();
-  const photo = photos[photoId];
-  return photo ? { photo, results: results[photoId] } : null;
-}
-
-/**
  * The photo as a vector file, full size: shapes and paths on top stay
  * vectors, the rest goes in as pictures (the engine's `vectorPlan`). A
  * PDF has a page, or a page per artboard; SVG is one file, or a ZIP of a
@@ -78,8 +74,7 @@ async function vectorFileOf(
   photoId: string,
   format: 'svg' | 'pdf' | 'pdfx',
 ): Promise<{ blob: Blob; name: string }> {
-  const latest = await latestResults(photoId);
-  if (!latest) throw new Error('This photo is not open.');
+  const latest = await computedPhoto(photoId);
   const base = stripExtension(latest.photo.name);
   // Pages as big as the document's resolution makes them, when it has one.
   const ppi = latest.photo.layout?.ppi;
@@ -126,7 +121,7 @@ let bitsRuns = 0;
  * not images of a bit depth.
  */
 async function filesAtBits(
-  latest: NonNullable<Awaited<ReturnType<typeof latestResults>>>,
+  latest: Awaited<ReturnType<typeof computedPhoto>>,
   saveFor: SaveFor,
   bits: FileBits,
   finished: (blob: Blob) => Promise<Blob>,
@@ -180,10 +175,18 @@ async function filesAtBits(
 
 /** Saves the photo as an SVG file, or a ZIP of one per artboard. */
 export async function downloadSvg(photoId: string) {
-  const { blob, name } = await holdingLeave('export', () =>
-    vectorFileOf(photoId, 'svg'),
+  const { blob, name, smaller } = await holdingLeave('export', () =>
+    exportedFile(photoId, 'original', 'svg'),
   );
   saver().save(blob, name);
+  if (smaller) {
+    toast.add({
+      type: 'info',
+      title: translate('Saved, not quite as asked'),
+      description: smaller.said,
+      timeout: 8000,
+    });
+  }
 }
 
 /**
@@ -207,7 +210,8 @@ export async function downloadSvg(photoId: string) {
  * that asks for the result, and the export sheet. `smaller` says why the
  * file came out smaller than asked, when it did (a size limit that shrank
  * it, a PDF/X page past 200 inches, a video larger than the encoder
- * makes): the caller tells the person and the agent, never in silence.
+ * makes), and which layers couldn't be drawn and aren't in it: the caller
+ * tells the person and the agent, never in silence.
  * With `place` false (a file for an AI the person keeps it from), nothing
  * in it says where the photos were taken, in any format: a project file
  * leaves out what is said of the place and blanks it in the photos it
@@ -229,7 +233,17 @@ export async function exportedFile(
     );
   }
   if (format === 'project') return projectFile(photoId, { place });
-  const file = await madeFile(photoId, saveFor, format, bits);
+  const { notIn = [], ...made } = await madeFile(
+    photoId,
+    saveFor,
+    format,
+    bits,
+  );
+  // Layer comps, data sets and slices draw their own; swatches draw nothing.
+  const smaller = ['comps', 'sets', 'slices', 'ase'].includes(format ?? '')
+    ? made.smaller
+    : allSaid(notDrawnSaid([...notDrawn(photoId), ...notIn]), made.smaller);
+  const file = smaller ? { ...made, smaller } : made;
   return place ? file : { ...file, blob: await fileWithoutPlace(file.blob) };
 }
 
@@ -264,7 +278,7 @@ async function madeFile(
   saveFor: SaveFor,
   format: Exclude<ExportFormat, 'project'> | null,
   bits: FileBits | undefined,
-): Promise<ExportedFile> {
+): Promise<ExportedFile & { notIn?: NotDrawn[] }> {
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     const file = await vectorFileOf(photoId, format);
     const smaller = format === 'pdfx' ? pdfxSmallerOf(photoId) : undefined;
@@ -284,8 +298,7 @@ async function madeFile(
     }
     return animationFile(photoId, format);
   }
-  const latest = await latestResults(photoId);
-  if (!latest) throw new Error('This photo is not open.');
+  const latest = await computedPhoto(photoId);
   if (bits !== undefined) {
     return filesAtBits(latest, saveFor, bits, await finisherOf(latest.photo));
   }

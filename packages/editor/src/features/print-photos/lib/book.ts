@@ -6,6 +6,7 @@ import {
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
+import { failureSaid } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import type { Smaller } from '../../../shared/lib/smaller';
@@ -34,7 +35,7 @@ export async function bookPhotos(
   for (const id of photoIds) photos.push(await printPhoto(id));
   const pages = bookPages(settings, photos);
   if (!pages.length) throw new Error('No photo fits a page as set.');
-  return pagesFile(pages, settings.format, 'Book');
+  return pagesFile(pages, settings.format, 'Book', photoIds);
 }
 
 /**
@@ -62,12 +63,15 @@ export async function downloadBook(
       timeout: made.smaller ? 8000 : 4000,
     });
     return made;
-  } catch {
+  } catch (error) {
     toast.update(progress, {
       type: 'error',
       title: translate('Couldn’t make the book'),
-      description: translate(
-        'Check that the photos are open and fit the page, then try again.',
+      description: failureSaid(
+        error,
+        translate(
+          'Check that the photos are open and fit the page, then try again.',
+        ),
       ),
       timeout: 6000,
     });

@@ -12,6 +12,8 @@ import { type Piece, trimBox } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
+  type NotDrawn,
+  notDrawnSaid,
   renderDocument,
   renderStepsFiles,
   usePhotoStore,
@@ -19,6 +21,7 @@ import {
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import type { Smaller } from '../../../shared/lib/smaller';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 
@@ -93,7 +96,13 @@ function unique(used: Set<string>, base: string, extension: string) {
 export async function sliceFiles(
   photoId: string,
   which?: readonly string[],
-): Promise<{ blob: Blob; name: string; files: SliceFile[] }> {
+): Promise<{
+  blob: Blob;
+  name: string;
+  files: SliceFile[];
+  /** Says which layers couldn't be drawn and aren't in the files. */
+  smaller?: Smaller;
+}> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error('This photo is not open.');
@@ -110,11 +119,14 @@ export async function sliceFiles(
   const used = new Set<string>();
   const entries: { name: string; blob: Blob; file: SliceFile }[] = [];
   const scales = sliceScalesOf(photo);
+  const notIn: NotDrawn[] = [];
+  const missing = (layers: NotDrawn[]) => notIn.push(...layers);
   const alone = (key: string, scale: number, of: string) =>
     renderDocument(
       `slices:${run}:${key}`,
       clear as Blob,
       sliceRender(photo, { scale, alone: of }),
+      { missing },
     );
   // A layer's box is found once, at the largest size, so every size is
   // that box scaled: an icon at 0.5x is exactly half its 1x width even
@@ -143,6 +155,7 @@ export async function sliceFiles(
         `slices:${run}:${k}`,
         photo.source.blob,
         sliceRender(photo, { scale }),
+        { missing },
       );
       return finished;
     };
@@ -183,15 +196,20 @@ export async function sliceFiles(
       });
     }
   }
-  if (!entries.length) throw new Error('The slices’ layers draw nothing.');
+  const smaller = notDrawnSaid(notIn);
+  if (!entries.length) {
+    throw new Error(smaller?.note ?? 'The slices’ layers draw nothing.');
+  }
+  const said = smaller ? { smaller } : {};
   const files = entries.map((entry) => entry.file);
   if (entries.length === 1) {
-    return { blob: entries[0].blob, name: entries[0].name, files };
+    return { blob: entries[0].blob, name: entries[0].name, files, ...said };
   }
   return {
     blob: await createZip(entries.map(({ name, blob }) => ({ name, blob }))),
     name: fitFileName(stripExtension(photo.name), '-slices.zip'),
     files,
+    ...said,
   };
 }
 
@@ -239,12 +257,13 @@ export async function downloadSlices(
     const made = await holdingLeave('export', () => sliceFiles(photoId, which));
     saver().save(made.blob, made.name);
     toast.update(progress, {
-      type: 'success',
+      type: made.smaller ? 'info' : 'success',
       title:
         made.files.length === 1
           ? translate('1 file exported')
           : translate('{count} files exported', { count: made.files.length }),
-      timeout: 4000,
+      ...(made.smaller ? { description: made.smaller.said } : {}),
+      timeout: made.smaller ? 8000 : 4000,
     });
     return made;
   } catch {

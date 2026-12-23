@@ -7,8 +7,10 @@ import {
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
+import { failureSaid } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import { allSaid, type Smaller } from '../../../shared/lib/smaller';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { type ExportEntry, exportEntries } from './export-photos';
@@ -36,7 +38,14 @@ function pictureOf(entries: readonly ExportEntry[], photoId: string) {
 export async function galleryPhotos(
   photoIds: readonly string[],
   given: Partial<WebGallerySettings> | WebGallerySettings,
-): Promise<{ blob: Blob; name: string; photos: number; files: number }> {
+): Promise<{
+  blob: Blob;
+  name: string;
+  photos: number;
+  files: number;
+  /** Says what of its pictures isn't as asked (a layer that couldn't be drawn). */
+  smaller?: Smaller;
+}> {
   if (!photoIds.length) throw new Error('No photos for a gallery.');
   const settings = normalizeWebGallerySettings(given);
   const ids = photoIds;
@@ -70,11 +79,14 @@ export async function galleryPhotos(
     }),
   );
   const files = [...pages, ...pictures];
+  // Of each photo's large picture: its thumbnail lacks the same.
+  const smaller = allSaid(...large.map((entry) => entry.smaller));
   return {
     blob: await createZip(files),
     name: 'Web gallery.zip',
     photos: photos.length,
     files: files.length,
+    ...(smaller ? { smaller } : {}),
   };
 }
 
@@ -97,18 +109,22 @@ export async function downloadGallery(
     );
     saver().save(made.blob, made.name);
     toast.update(progress, {
-      type: 'success',
+      type: made.smaller ? 'info' : 'success',
       title: translate('Web gallery saved: {count} photos', {
         count: made.photos,
       }),
-      timeout: 4000,
+      ...(made.smaller ? { description: made.smaller.said } : {}),
+      timeout: made.smaller ? 8000 : 4000,
     });
     return made;
-  } catch {
+  } catch (error) {
     toast.update(progress, {
       type: 'error',
       title: translate('Couldn’t make the web gallery'),
-      description: translate('Check that they are open, then try again.'),
+      description: failureSaid(
+        error,
+        translate('Check that they are open, then try again.'),
+      ),
       timeout: 6000,
     });
     return null;

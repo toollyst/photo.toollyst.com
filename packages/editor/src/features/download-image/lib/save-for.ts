@@ -154,9 +154,9 @@ export function madeFileFor(
   if (!file) {
     runs += 1;
     // On the photo's finished picture as the engine has it, not its file.
-    file = renderStepsFiles(`save-for:${runs}`, output, steps, photo.id).then(
-      ([first]) => first,
-    );
+    file = renderStepsFiles(`save-for:${runs}`, output, steps, {
+      from: photo.id,
+    }).then(([first]) => first);
     files.set(key, file);
     file.catch(() => files.delete(key));
   }

@@ -18,7 +18,7 @@ import {
 } from './made-from';
 
 import { usePhotoStore } from './store';
-import type { StepResult, TileAsset } from './types';
+import type { Photo, StepResult, TileAsset } from './types';
 
 /*
  * Sends a photo's steps to the render worker and keeps the store in step with
@@ -46,6 +46,25 @@ const failedFor = new Map<string, Step[]>();
 const againFor = new Map<string, Step[]>();
 /** How long a run a photo it reads changed under waits before it is asked again: that photo's new run is asked for meanwhile. */
 const AGAIN_MS = 100;
+
+/**
+ * How many times a step that failed was tried again, by its id: part of its
+ * job, so the worker calculates it anew rather than answering with the
+ * failure it keeps, and what is drawn of it is known to be another picture.
+ */
+const attempts = new Map<string, number>();
+
+/** The step's next run calculates it again, though nothing of it changed. */
+export function tryAgain(stepId: string) {
+  attempts.set(stepId, (attempts.get(stepId) ?? 0) + 1);
+}
+
+/** The photo's jobs, those tried again saying so. */
+const jobsFor = (photo: Photo) =>
+  jobsOf(photo).map((job) => {
+    const attempt = attempts.get(job.id);
+    return attempt ? { ...job, attempt } : job;
+  });
 
 const UNAVAILABLE = msg('This tool is not available.');
 
@@ -214,7 +233,7 @@ async function run(photoId: string) {
   try {
     const result = await renderEngine.run(
       photoId,
-      jobsOf(photo),
+      jobsFor(photo),
       {
         onPreview: (report) => {
           if (!current()) return;
@@ -315,7 +334,9 @@ async function run(photoId: string) {
     failedFor.set(photoId, photo.steps);
     // Said once: the next change outside gets its quiet run again.
     againFor.delete(photoId);
-    store().setOutputNote(photoId, failedWhy(error));
+    // What it made last is of older edits: no file is made of it.
+    forgetOutputMadeFrom(photoId);
+    store().setFailed(photoId, failedWhy(error));
     // Photos that combine this one may wait on its new result (the worker
     // ended their run for it): they run again, and read what it shows.
     rerunReaders(photoId, via);

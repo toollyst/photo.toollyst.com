@@ -28,6 +28,7 @@ import { useBeginner } from '../../../shared/model/beginner';
 import { GLASS } from '../../../shared/ui/glass';
 import type { StackRow } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
+import { NotDrawnBadge, NotDrawnReason } from './not-drawn-mark';
 import { useRowWindow } from './use-row-window';
 
 /** A thumbnail of the strip (`size-9`), the room between them, and a row of the sheet (`h-14`) and between rows, in px. */
@@ -54,6 +55,9 @@ function Thumb({ row, size }: { row: StackRow; size: 'strip' | 'row' }) {
         unoptimized
         className="object-cover"
       />
+      {row.failed ? (
+        <NotDrawnBadge className="absolute right-0.5 bottom-0.5" />
+      ) : null}
     </span>
   );
 }
@@ -166,7 +170,11 @@ export function LayerStrip({
               >
                 <button
                   type="button"
-                  aria-label={t(row.name)}
+                  aria-label={
+                    row.failed
+                      ? t('{layer}, couldn’t be drawn', { layer: t(row.name) })
+                      : t(row.name)
+                  }
                   aria-current={row.selected || undefined}
                   title={t(row.name)}
                   onClick={() => chooseRow(photo, row)}
@@ -226,6 +234,11 @@ export function LayerStrip({
             );
           })}
         </ol>
+        {selected?.failed ? (
+          <div className="mt-3 rounded-xl bg-accent p-3">
+            <NotDrawnReason photoId={photo.id} why={selected.failed} />
+          </div>
+        ) : null}
         {selected?.hide && selected.lock ? (
           <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
             <Action

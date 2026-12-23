@@ -3,11 +3,14 @@
 import {
   cn,
   exportedFile,
+  failureSaid,
   formatBytes,
   holdingLeave,
   type ImageFormat,
   msg,
+  type NotDrawn,
   PhoneSheet,
+  retryNotDrawn,
   SAVE_FOR,
   type SaveFor,
   saveProject,
@@ -15,6 +18,7 @@ import {
   useDelayed,
   useExportRequest,
   useIsPhone,
+  useNotDrawn,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -32,7 +36,12 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
-import { CopyIcon, DownloadIcon } from 'lucide-react';
+import {
+  CopyIcon,
+  DownloadIcon,
+  RotateCwIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 type Format = ImageFormat | 'pdf' | 'psd' | 'project';
@@ -91,6 +100,81 @@ function useWeight(
   return measured && weight?.key === key ? weight.bytes : null;
 }
 
+/**
+ * What the file will not have, said before it is made: the layers that
+ * couldn't be drawn and why (or that the photo couldn't be calculated at
+ * all), with Try again. Nothing when every layer is in the picture.
+ */
+function NotInFile({
+  layers,
+  photo,
+  failed,
+  photoId,
+}: {
+  layers: readonly NotDrawn[];
+  /** The photo's name, to tell a layer of another one it shows. */
+  photo: string | undefined;
+  failed: string | undefined;
+  photoId: string;
+}) {
+  const t = useT();
+  const computing = usePhotoStore((s) => !!s.computing[photoId]);
+  if (!failed && !layers.length) return null;
+  return (
+    <div
+      role="alert"
+      className="grid grid-cols-1 gap-2 rounded-xl bg-accent p-3 text-(length:--text-ui)"
+    >
+      <div className="flex items-start gap-2">
+        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+        <p className="min-w-0 font-medium [overflow-wrap:anywhere]">
+          {failed
+            ? t('This photo couldn’t be calculated')
+            : layers.length === 1
+              ? t('A layer couldn’t be drawn and won’t be in the file')
+              : t('{count} layers couldn’t be drawn and won’t be in the file', {
+                  count: layers.length,
+                })}
+        </p>
+      </div>
+      {failed ? (
+        <p className="text-muted-foreground [overflow-wrap:anywhere]">
+          {t(failed)}
+        </p>
+      ) : (
+        <ul className="grid max-h-32 grid-cols-1 gap-1.5 overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
+          {layers.map((layer) => (
+            <li
+              key={`${layer.photoId}:${layer.stepId}`}
+              className="text-muted-foreground [overflow-wrap:anywhere]"
+            >
+              <span className="block text-foreground">
+                {layer.photo && layer.photo !== photo
+                  ? t('{layer} of {photo}', {
+                      layer: t(layer.layer),
+                      photo: layer.photo,
+                    })
+                  : t(layer.layer)}
+              </span>
+              {t(layer.why)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={computing}
+        onClick={() => retryNotDrawn(photoId)}
+        className="justify-self-start pointer-coarse:h-11"
+      >
+        <RotateCwIcon />
+        {t('Try again')}
+      </Button>
+    </div>
+  );
+}
+
 function ExportPanel({
   photoId,
   open,
@@ -109,6 +193,12 @@ function ExportPanel({
   const slow = useDelayed(busy !== null);
   const weight = useWeight(photoId, format, size, open);
   const sized = isImage(format);
+  // A project file keeps every layer, drawn or not.
+  const whole = format === 'project';
+  const layers = useNotDrawn(photoId);
+  const name = usePhotoStore((s) => s.photos[photoId]?.name);
+  const failed = usePhotoStore((s) => s.results[photoId]?.failed);
+  const unmade = !!failed && !whole;
 
   const save = async () => {
     setBusy('save');
@@ -134,11 +224,11 @@ function ExportPanel({
         });
       }
       onDone();
-    } catch {
+    } catch (error) {
       toast.add({
         type: 'error',
         title: translate('Couldn’t export the photo'),
-        description: translate('Try again.'),
+        description: failureSaid(error, translate('Try again.')),
       });
     } finally {
       setBusy(null);
@@ -149,16 +239,24 @@ function ExportPanel({
     setBusy('copy');
     try {
       await holdingLeave('export', async () => {
-        const { blob } = await exportedFile(photoId, size, 'image/png');
+        const { blob, smaller } = await exportedFile(
+          photoId,
+          size,
+          'image/png',
+        );
         await clipboard().writeImage(blob);
+        toast.add({
+          type: smaller ? 'info' : 'success',
+          title: translate('Copied'),
+          ...(smaller ? { description: smaller.said, timeout: 8000 } : {}),
+        });
       });
-      toast.add({ type: 'success', title: translate('Copied') });
       onDone();
-    } catch {
+    } catch (error) {
       toast.add({
         type: 'error',
         title: translate('Couldn’t copy the photo'),
-        description: translate('Save it instead.'),
+        description: failureSaid(error, translate('Save it instead.')),
       });
     } finally {
       setBusy(null);
@@ -225,11 +323,19 @@ function ExportPanel({
             : t('About {size}', { size: formatBytes(weight) })}
         </p>
       </div>
+      {whole ? null : (
+        <NotInFile
+          layers={layers}
+          photo={name}
+          failed={failed}
+          photoId={photoId}
+        />
+      )}
       <div className="flex gap-2">
         <Button
           variant="secondary"
           className="flex-1"
-          disabled={busy !== null || !sized}
+          disabled={busy !== null || !sized || unmade}
           onClick={() => void copy()}
         >
           {slow && busy === 'copy' ? (
@@ -241,7 +347,7 @@ function ExportPanel({
         </Button>
         <Button
           className="flex-1"
-          disabled={busy !== null}
+          disabled={busy !== null || unmade}
           onClick={() => void save()}
         >
           {slow && busy === 'save' ? (

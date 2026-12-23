@@ -1025,6 +1025,7 @@ export type {
   SampledJob,
   SeparatedInk,
   SourceInfo,
+  StepFailure,
   StepJob,
   StepProgress,
   StepReport,

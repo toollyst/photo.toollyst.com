@@ -770,6 +770,24 @@ const keptAs = (
 });
 
 /**
+ * `work` for what a step reads drawn alone (what it clips by, an
+ * instance's layer), and why the first of it couldn't be drawn: the step
+ * is then drawn without it, and says so as its own.
+ */
+function failingIn(work: Work): { work: Work; why: () => string | undefined } {
+  let first: string | undefined;
+  return {
+    work: {
+      ...work,
+      failed: (_stepId, why) => {
+        first ??= why;
+      },
+    },
+    why: () => first,
+  };
+}
+
+/**
  * Computes a step on `input`, with the other photos it reads. On a board,
  * `under` is the picture under the board. Both must be pinned.
  */
@@ -781,6 +799,11 @@ export async function computeWith(
   under: Picture | null = null,
 ): Promise<ComputedNode> {
   if (!work.live()) throw STALE;
+  const told = (computed: ComputedNode): ComputedNode => {
+    if (computed.error) work.failed?.(step.id, computed.error);
+    return computed;
+  };
+  const sources = failingIn(work);
   const refs = step.enabled ? photoRefs(step.layers) : [];
   const others = new Map<string, OtherPhoto | null>();
   const handles: ReturnType<typeof otherPhoto>[] = [];
@@ -795,12 +818,12 @@ export async function computeWith(
     } catch (error) {
       if (keepsNothing(error)) throw error;
       // A photo it reads failed: the step shows why, as its own failure.
-      return {
+      return told({
         surface: input.surface,
         settings: input.settings,
         passthrough: true,
         error: message(error),
-      };
+      });
     }
     const device = await gpuDevice();
     onDevice(input.surface, device);
@@ -817,10 +840,11 @@ export async function computeWith(
       },
       others,
       scale,
-      stepSources(picture, step, work, scale),
+      stepSources(picture, step, sources.work, scale),
       under,
     );
-    return keptAs(device, input, computed);
+    const kept = keptAs(device, input, computed);
+    return told({ ...kept, error: kept.error ?? sources.why() });
   } finally {
     for (const other of handles) other.done();
   }
@@ -1218,6 +1242,7 @@ export async function computeBoard(
       if (soFar) closeOwn(buffer.surface);
       throw failed;
     }
+    work.failed?.(first.id, message(failed));
     return {
       surface: base.surface,
       settings: base.settings,
@@ -1237,6 +1262,7 @@ export async function computeBoard(
     made.add(drawn);
   }
   let mask: Picture | null;
+  const sources = failingIn(work);
   try {
     mask = await gpuMaskOf(
       device,
@@ -1247,7 +1273,7 @@ export async function computeBoard(
         ...stepSources(
           basePicture,
           owned ? first : { ...first, clips: {} },
-          work,
+          sources.work,
           scale,
         ),
         asset: (id) => assetPicture(device, id),
@@ -1259,6 +1285,10 @@ export async function computeBoard(
     // As a step whose mask fails: the board shows its error, not itself.
     return fail(failed);
   }
+  // Clipped by a layer that couldn't be drawn: the board says so.
+  const clipped = sources.why();
+  if (clipped) work.failed?.(first.id, clipped);
+  error ??= clipped;
   try {
     if (mask) made.add(mask);
     let mixMask = mask;

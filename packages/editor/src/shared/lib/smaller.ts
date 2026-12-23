@@ -7,6 +7,7 @@ import {
 
 import { deviceTitle } from '../host';
 import { msg, type Translate, translate } from '../i18n';
+import { shortenMiddle } from './format';
 
 /*
  * A file that came out smaller than asked is never a surprise: it says so,
@@ -35,6 +36,57 @@ export const fileLayerSaid = (note: string): Smaller => ({
   note,
   said: note,
 });
+
+/** A layer a file was made without, by name, and why; with its photo's name when that isn't plain. */
+export type NotDrawnWords = { layer: string; why: string; photo?: string };
+
+/** Layers named one by one; the rest are counted. */
+const NAMED = 3;
+
+/**
+ * A file made without layers that couldn't be drawn: each by name with why
+ * (the render worker's words), the first few, then how many more. Undefined
+ * when none is missing.
+ */
+export function notDrawnLayers(
+  layers: readonly NotDrawnWords[],
+): Smaller | undefined {
+  if (!layers.length) return undefined;
+  const more = layers.length - NAMED;
+  return both((t) =>
+    [
+      ...layers.slice(0, NAMED).map(({ layer, why, photo }) =>
+        photo
+          ? t('“{layer}” of {photo} couldn’t be drawn and isn’t in it: {why}', {
+              layer: t(layer),
+              photo: shortenMiddle(photo),
+              why: t(why),
+            })
+          : t('“{layer}” couldn’t be drawn and isn’t in it: {why}', {
+              layer: t(layer),
+              why: t(why),
+            }),
+      ),
+      ...(more === 1
+        ? [t('1 more layer couldn’t be drawn.')]
+        : more > 1
+          ? [t('{count} more layers couldn’t be drawn.', { count: more })]
+          : []),
+    ].join(' '),
+  );
+}
+
+/** Several things to say of one file, as one; undefined when there are none. */
+export function allSaid(
+  ...each: readonly (Smaller | undefined)[]
+): Smaller | undefined {
+  const said = each.filter((one) => one !== undefined);
+  if (!said.length) return undefined;
+  return {
+    note: said.map((one) => one.note).join(' '),
+    said: said.map((one) => one.said).join(' '),
+  };
+}
 
 const PDFX_PAGE = msg(
   'A PDF/X page is at most {most} inches a side, so this {askedWidth} × {askedHeight} in page is drawn at {width} × {height} in. Its pixels are all there; a plain PDF keeps its size.',

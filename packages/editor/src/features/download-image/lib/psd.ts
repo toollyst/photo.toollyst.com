@@ -31,7 +31,13 @@ import {
   withPsdChannels,
 } from '@photo/engine';
 
-import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import {
+  gatherNotDrawn,
+  layerFrame,
+  type NotDrawn,
+  type Photo,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { stripExtension } from '../../../shared/lib/format';
 import { type Smaller, sixteenBitCut } from '../../../shared/lib/smaller';
@@ -157,12 +163,19 @@ const past01 = (data: Float32Array) => data.some((v) => !(v >= 0 && v <= 1));
 export async function psdFile(
   photoId: string,
   bits?: PsdBits,
-): Promise<{ blob: Blob; name: string; smaller?: Smaller }> {
+): Promise<{
+  blob: Blob;
+  name: string;
+  smaller?: Smaller;
+  /** Its layers, hidden ones too, that couldn't be drawn. */
+  notIn: NotDrawn[];
+}> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error('This photo is not open.');
   const depth = bitsFor(photo, bits);
   const deep = depth !== 8;
+  const apart = gatherNotDrawn(photo);
   const plan = psdExportPlan(photo);
   const library = await loadAgPsd();
   // The worker draws on the photo's pixels, so it must have it open.
@@ -177,7 +190,7 @@ export async function psdFile(
     name: string,
     smart: PsdExportSmart,
   ): Promise<PsdPlaced | null> => {
-    const report = await renderEngine.bake(photoId, smart.plan);
+    const report = await renderEngine.bake(photoId, smart.plan, apart.failed);
     if (!report) return null;
     const crop = smartCrop(smart, report.frame, report);
     if (!crop) return null;
@@ -244,7 +257,7 @@ export async function psdFile(
         });
         continue;
       }
-      const report = await renderEngine.bake(photoId, layer.plan);
+      const report = await renderEngine.bake(photoId, layer.plan, apart.failed);
       if (!report) continue;
       frame = report.frame;
       const placedLayer = layer.smart
@@ -287,7 +300,11 @@ export async function psdFile(
     return written;
   };
   const children = await write(plan.layers);
-  const composite = await renderEngine.bake(photoId, plan.composite);
+  const composite = await renderEngine.bake(
+    photoId,
+    plan.composite,
+    apart.failed,
+  );
   const size = composite?.frame ?? frame ?? layerFrame(photo);
   const channels: PsdChannel[] = [];
   const alphas: Float32Array[] = [];
@@ -363,6 +380,7 @@ export async function psdFile(
   return {
     blob: file,
     name: `${stripExtension(photo.name)}.psd`,
+    notIn: apart.layers(),
     ...(cut ? { smaller: sixteenBitCut() } : {}),
   };
 }

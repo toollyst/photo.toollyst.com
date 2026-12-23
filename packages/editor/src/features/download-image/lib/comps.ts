@@ -1,7 +1,13 @@
 import { applyComp, fitFileName, settle } from '@photo/doc';
 
-import { renderDocument, usePhotoStore } from '../../../entities/photo';
+import {
+  type NotDrawn,
+  notDrawnSaid,
+  renderDocument,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
+import type { Smaller } from '../../../shared/lib/smaller';
 import { createZip } from '../../../shared/lib/zip';
 import { pieceFileName } from './tiles';
 
@@ -11,7 +17,7 @@ import { pieceFileName } from './tiles';
  */
 export async function compFiles(
   photoId: string,
-): Promise<{ blob: Blob; name: string }> {
+): Promise<{ blob: Blob; name: string; smaller?: Smaller }> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error('This photo is not open.');
@@ -19,6 +25,7 @@ export async function compFiles(
   if (!comps.length) throw new Error('This photo has no layer comps.');
   const base = stripExtension(photo.name);
   const files: { name: string; blob: Blob }[] = [];
+  const missing: NotDrawn[] = [];
   for (const [index, comp] of comps.entries()) {
     const made = applyComp(photo, comp.id);
     const document = made ? settle(photo, made) : photo;
@@ -26,14 +33,17 @@ export async function compFiles(
       `comp:${photoId}:${comp.id}`,
       photo.source.blob,
       document,
+      { missing: (layers) => missing.push(...layers) },
     );
     files.push({
       name: pieceFileName(base, index, extensionFor(blob.type), comp.name),
       blob,
     });
   }
+  const smaller = notDrawnSaid(missing);
   return {
     blob: await createZip(files),
     name: fitFileName(base, '-comps.zip'),
+    ...(smaller ? { smaller } : {}),
   };
 }

@@ -11,6 +11,7 @@ import {
 import {
   addAsset,
   assetBlob,
+  computedPhoto,
   outputOf,
   renderSteps,
   usePhotoStore,
@@ -98,13 +99,11 @@ async function sha256(blob: Blob) {
  * its file when that is another kind) under its bytes' hash, its size.
  */
 async function logoOfPhoto(photoId: string) {
-  const store = usePhotoStore.getState();
-  if (!store.photos[photoId]) {
+  if (!usePhotoStore.getState().photos[photoId]) {
     throw new Error('The watermark’s picture is not open.');
   }
-  await store.computePhoto(photoId);
-  const { photos, results } = usePhotoStore.getState();
-  const output = outputOf(photos[photoId], results[photoId]);
+  const { photo, results } = await computedPhoto(photoId);
+  const output = outputOf(photo, results);
   const blob =
     output.blob.type === 'image/png'
       ? output.blob

@@ -108,7 +108,7 @@ function open(id: string, name: string) {
 
 const noteOf = (id: string) =>
   vi.waitFor(() => {
-    const note = store().results[id]?.note;
+    const note = store().results[id]?.failed;
     if (!note) throw new Error('No note yet.');
     return note;
   });
@@ -159,7 +159,7 @@ function notesOf(id: string) {
     const now = state.results[id];
     if (now === was) return;
     was = now;
-    notes.push(now?.note);
+    notes.push(now?.failed);
   });
   return { notes, stop };
 }
@@ -182,7 +182,7 @@ describe('a run a photo it reads changed under', () => {
         throw new Error('Not made yet.');
       }
     });
-    expect(store().results.again?.note).toBeUndefined();
+    expect(store().results.again?.failed).toBeUndefined();
     expect(store().computing.again).toBe(false);
     expect(runs.ends.get('again')).toEqual([]);
   });
@@ -231,7 +231,7 @@ describe('a run a photo it reads changed under, again', () => {
     runs.ends.set('reader3', [readChanged('read3'), 'made']);
     schedulePipeline('reader3');
     await made('reader3');
-    expect(store().results.reader3?.note).toBeUndefined();
+    expect(store().results.reader3?.failed).toBeUndefined();
   });
 
   it('leaves a run an edit already asked for as it was asked', async () => {
@@ -267,12 +267,15 @@ describe('a run a photo it reads changed under, again', () => {
   });
 });
 
+/** A bake of no layers: what matters is how the worker answers. */
+const NOTHING_DRAWN = { under: [], draw: [], clear: true };
+
 describe('what the window asks of a photo for an edit (its ports)', () => {
   it('asks once more, once it is computed again, when a photo it reads changed meanwhile', async () => {
     open('baked', 'baked.png');
     runs.ends.set('baked', ['made', 'made']);
     runs.bakes = [changed, 'made'];
-    await expect(photoPorts('baked').bake({} as never)).resolves.toBeNull();
+    await expect(photoPorts('baked').bake(NOTHING_DRAWN)).resolves.toBeNull();
     expect(runs.bakes).toEqual([]);
   });
 
@@ -280,7 +283,7 @@ describe('what the window asks of a photo for an edit (its ports)', () => {
     open('baked2', 'baked2.png');
     runs.ends.set('baked2', ['made', 'made']);
     runs.bakes = [changed, changed];
-    await expect(photoPorts('baked2').bake({} as never)).rejects.toThrow(
+    await expect(photoPorts('baked2').bake(NOTHING_DRAWN)).rejects.toThrow(
       CHANGED_MEANWHILE,
     );
   });

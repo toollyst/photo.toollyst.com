@@ -90,6 +90,6 @@ describe('a photo that combines another whose run fails', () => {
     for (let i = 0; i < 5; i++) await settled();
     // a again, once: not b again for it.
     expect(runs.asked).toEqual(['a']);
-    expect(store().results.b?.note).toBe('The device was lost.');
+    expect(store().results.b?.failed).toBe('The device was lost.');
   });
 });

@@ -1,7 +1,12 @@
 import { animationOf, framePlan } from '@photo/doc';
 import { encodeApng, encodeGif, renderEngine } from '@photo/engine';
 
-import { layerFrame, usePhotoStore } from '../../../entities/photo';
+import {
+  gatherNotDrawn,
+  layerFrame,
+  type NotDrawn,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { stripExtension } from '../../../shared/lib/format';
 import { pixelsOf } from './pixels';
 
@@ -16,7 +21,7 @@ import { pixelsOf } from './pixels';
 export async function animationFile(
   photoId: string,
   format?: 'gif' | 'apng',
-): Promise<{ blob: Blob; name: string }> {
+): Promise<{ blob: Blob; name: string; notIn: NotDrawn[] }> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error('This photo is not open.');
@@ -25,9 +30,14 @@ export async function animationFile(
   const { animation } = found;
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
+  const apart = gatherNotDrawn(photo);
   const frames: { pixels: ImageData; delay: number }[] = [];
   for (let index = 0; index < animation.frames.length; index++) {
-    const report = await renderEngine.bake(photoId, framePlan(photo, index));
+    const report = await renderEngine.bake(
+      photoId,
+      framePlan(photo, index),
+      apart.failed,
+    );
     const size = report?.frame ?? layerFrame(photo);
     frames.push({
       pixels: report
@@ -50,6 +60,7 @@ export async function animationFile(
     return {
       blob: new Blob([new Uint8Array(bytes)], { type: 'image/gif' }),
       name: `${base}.gif`,
+      notIn: apart.layers(),
     };
   }
   const pngs = [];
@@ -63,5 +74,6 @@ export async function animationFile(
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: 'image/png' }),
     name: `${base}.png`,
+    notIn: apart.layers(),
   };
 }

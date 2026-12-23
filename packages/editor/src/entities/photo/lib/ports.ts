@@ -30,6 +30,7 @@ import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
 import { photoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
+import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
 import { documentPixels } from './render-steps';
 
 /** The long side, in pixels, of the copy faces are looked for on. */
@@ -48,7 +49,12 @@ async function bakePixels(
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
-  const report = await renderEngine.bake(photoId, plan);
+  // Over a clear picture, what is under only gives its size.
+  mustDraw(photoId, plan.clear ? plan.draw : [...plan.under, ...plan.draw]);
+  const apart = gatherNotDrawn(photo);
+  const report = await renderEngine.bake(photoId, plan, apart.failed);
+  const lost = apart.layers();
+  if (lost.length) throw new LayersNotDrawn(lost);
   if (!report) return null;
   const { frame } = report;
   return {
@@ -233,6 +239,7 @@ export function photoPorts(
     },
     trace: (job, settings) =>
       fresh(() => {
+        mustDraw(photoId, job.jobs ?? []);
         // The worker traces the photo's pixels, so it must have it open.
         void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
         return tracePixels(photoId, [job, settings], signal);
