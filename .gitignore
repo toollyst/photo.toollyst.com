@@ -60,3 +60,5 @@ apps/desktop/bench/results/
 # desktop app: a sample recording session (docs/samples.md)
 apps/desktop/samples/out/
 bench-engine/
+bench-deep-export/
+out-before/

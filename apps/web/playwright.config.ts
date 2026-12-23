@@ -61,11 +61,7 @@ export default defineConfig<{ pageFonts: boolean }>({
               ...devices['Desktop Chrome'],
               viewport: { width: 1280, height: 800 },
               launchOptions: {
-                args: [
-                  '--use-angle=metal',
-                  '--enable-unsafe-webgpu',
-                  '--ignore-gpu-blocklist',
-                ],
+                args: [...WEBGPU.launchOptions.args, '--ignore-gpu-blocklist'],
               },
             },
             testMatch: /bench\/.*\.spec\.ts/,

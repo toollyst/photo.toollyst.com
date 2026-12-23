@@ -1,0 +1,67 @@
+# E-06's times on a Mac runner (docs/build/items/E-06.md): run only when
+# `.github/e06/run` changes, in a group of its own. The build before is the
+# commit the item started from. Gone once its run is read.
+name: E-06 speed
+
+on:
+  push:
+    branches: [feat/gpu-engine]
+    paths: ['.github/e06/run']
+
+concurrency:
+  group: e06-speed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_ADS_ENABLED: 'false'
+  NEXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+  NEXT_PUBLIC_E2E: 'true'
+
+jobs:
+  build:
+    name: Build ${{ matrix.build.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        build:
+          - { name: before, ref: fc582d62e8a7210f1f3abf36ed392b63bf3495b0 }
+          - { name: after, ref: '' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { ref: '${{ matrix.build.ref }}' }
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@photo/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.build.name }}
+          path: apps/web/out
+          retention-days: 3
+
+  mac:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      OUT: ${{ github.workspace }}/e06
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: before, path: apps/web/out-before }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: after, path: apps/web/out }
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - run: bash scripts/bench-deep-export.sh | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: e06-times
+          path: e06
+          retention-days: 30
