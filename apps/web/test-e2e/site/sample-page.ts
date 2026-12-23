@@ -37,6 +37,8 @@ export const linesOf = (label: Locator) =>
  * Gives where that card's top ended up under the band's foot.
  */
 export async function focusBackUnder(page: Page, at: number) {
+  // Until the page's script has taken over the steps, no card moves clear.
+  await expect(stepsOf(page).locator('ol[data-ready]')).toBeAttached();
   const cards = stepsOf(page).getByRole('listitem').getByRole('button');
   const below = cards.nth(at + 1);
   await below.scrollIntoViewIfNeeded();
@@ -52,6 +54,13 @@ export async function focusBackUnder(page: Page, at: number) {
   await page.keyboard.press('Shift+Tab');
   const card = cards.nth(at);
   await expect(card).toBeFocused();
+  // It moves clear in the frame after it is reached.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
   const box = await card.boundingBox();
   const after = await bandOf(page).boundingBox();
   if (!box || !after) throw new Error('no card or band');
