@@ -103,19 +103,23 @@ for (const [how, goBack] of [
         .toEqual({ previews: [], steps: [stepId] });
     await atFullSize();
     await expect.poll(() => thumbOf(page)).toBeGreaterThan(250);
-    await setValues(page, stepId, { mode: 'darken' });
-    await expect.poll(() => thumbOf(page)).toBeLessThan(5);
-    await atFullSize();
 
     await watchStage(page);
-    await expect.poll(() => colorsSeen(page)).toEqual(['black']);
+    await expect.poll(() => colorsSeen(page)).toEqual(['white']);
+    await setValues(page, stepId, { mode: 'darken' });
+    // Its preview is up, so the full size waited for is its own. Its file
+    // is still being made: the photo's last one is of the value gone back to.
+    await expect.poll(() => colorsSeen(page)).toEqual(['white', 'black']);
+    await atFullSize();
     const held = page.evaluate(() =>
       (window as unknown as Watched).__photoE2E.holdMerge(),
     );
     await goBack(page, stepId);
     await held;
     // Full size waits; the preview and the thumbnail don't.
-    await expect.poll(() => colorsSeen(page)).toEqual(['black', 'white']);
+    await expect
+      .poll(() => colorsSeen(page))
+      .toEqual(['white', 'black', 'white']);
     await expect.poll(() => thumbOf(page)).toBeGreaterThan(250);
     expect(await shown(page, photoId)).toEqual({
       previews: [stepId],
@@ -130,6 +134,6 @@ for (const [how, goBack] of [
       'aria-busy',
       'false',
     );
-    expect(await colorsSeen(page)).toEqual(['black', 'white']);
+    expect(await colorsSeen(page)).toEqual(['white', 'black', 'white']);
   });
 }
