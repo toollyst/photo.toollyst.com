@@ -188,7 +188,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const DAMAGED = 'It is not a project file, or it is damaged.';
-const NO_ROOM = 'There isn’t room on the disk to open this project.';
+/** Why a project didn't open: the disk has no room for what is in it. */
+export const NO_ROOM = 'There isn’t room on the disk to open this project.';
 
 /** The manifest, when it is this layout version's. */
 function readManifest(raw: unknown): Manifest {

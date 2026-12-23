@@ -63,6 +63,7 @@ export {
 } from './lib/project';
 export {
   isProjectFile,
+  NO_ROOM,
   PROJECT_EXTENSION,
   unpackProject,
 } from './lib/project-format';
