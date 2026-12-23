@@ -88,23 +88,14 @@ describe('a layer that couldn’t be drawn', () => {
   it('is marked on its own row, with why, and only while it is on', () => {
     const photo = photoOf(3);
     const failing: PhotoResults = {
-      steps: {
-        'shape-1': {
-          width: 1,
-          height: 1,
-          thumbUrl: '',
-          passthrough: true,
-          summary: '',
-          chain: 'x',
-          error: 'No picture.',
-        },
-      },
+      steps: {},
+      undrawn: { 'shape-1': 'No picture.', 'own-1': 'No mask.' },
     };
     const marked = (of: Photo) =>
       stackRows(of, failing).flatMap((row) =>
         row.failed ? [[row.key, row.failed]] : [],
       );
-    expect(marked(photo)).toEqual([['layer-1', 'No picture.']]);
+    expect(marked(photo)).toEqual([['layer-1', ['No mask.', 'No picture.']]]);
     const hidden = {
       ...photo.groups,
       'layer-1': { ...photo.groups['layer-1'], enabled: false },

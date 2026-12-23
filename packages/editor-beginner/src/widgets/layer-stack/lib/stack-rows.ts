@@ -26,8 +26,8 @@ export type StackRow = {
   /** Undefined for the photo, which can't be hidden or locked. */
   hide?: { enabled: boolean; groupId?: string; index?: number };
   lock?: { locked: boolean; target: { stepId: string } | { groupId: string } };
-  /** Why it couldn't be drawn (as the engine says it): it isn't in the picture. */
-  failed?: string;
+  /** Why it, or what is on it, couldn't be drawn (as the engine says it), each once: that isn't in the picture. */
+  failed?: string[];
   /** How many layers it is in: a layer in a layer is listed under it. */
   depth: number;
 };
@@ -39,7 +39,8 @@ const selectionKey = (selection: Selection) =>
       ? selection.groupId
       : selection.kind;
 
-const failedAs = (why: string | undefined) => (why ? { failed: why } : {});
+const failedAs = (why: ReadonlySet<string> | undefined) =>
+  why ? { failed: [...why] } : {};
 
 /**
  * The photo's layers, newest on top and the photo at the bottom: a layer
@@ -72,18 +73,16 @@ export function stackRows(
   });
   // What the last run couldn't draw: by the step alone, by the layer it is
   // on, and by every group around it (one listed as a single row).
-  const failed = new Map<string, string>();
-  const failedWithin = new Map<string, string>();
-  const stepOf = new Map<string, string | undefined>();
-  const undrawn = undrawnOf(photo, failureIn(results));
-  if (undrawn.length) {
-    for (const step of photo.steps) stepOf.set(step.id, step.groupId);
-  }
-  for (const { stepId, why } of undrawn) {
-    const on = stepOf.get(stepId);
-    if (!failed.has(on ?? stepId)) failed.set(on ?? stepId, why);
-    for (const id of groupChain(photo.groups, on)) {
-      if (!failedWithin.has(id)) failedWithin.set(id, why);
+  const failed = new Map<string, Set<string>>();
+  const failedWithin = new Map<string, Set<string>>();
+  const say = (in_: typeof failed, id: string, why: string) =>
+    in_.set(id, (in_.get(id) ?? new Set()).add(why));
+  for (const { stepId, layerId, why } of undrawnOf(photo, failureIn(results))) {
+    say(failed, layerId, why);
+    // On its own, a step is in no group.
+    if (layerId === stepId) continue;
+    for (const id of groupChain(photo.groups, layerId)) {
+      say(failedWithin, id, why);
     }
   }
   /** Rows bottom first, from steps `[from, to)` seen from layer `within`. */

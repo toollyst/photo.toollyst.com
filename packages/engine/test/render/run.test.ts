@@ -127,7 +127,7 @@ it('a step the replaced run kept as it ended is told by the run that takes it up
     height: 20,
     thumb: new Blob(),
     passthrough: true,
-    error: 'It could not be drawn.',
+    failed: [{ stepId: brighter.id, why: 'It could not be drawn.' }],
   };
   // The replaced run: it keeps the step, then ends as stale.
   let end = () => {};
@@ -163,4 +163,13 @@ it('a step the replaced run kept as it ended is told by the run that takes it up
   expect(posted.filter((each) => each.type === 'step')).toEqual([
     { type: 'step', photoId: 'made', revision: 1, report },
   ]);
+  // And with the steps not drawn, before its file.
+  const { failed } = report;
+  expect(posted.at(-2)).toEqual({
+    type: 'undrawn',
+    photoId: 'made',
+    revision: 1,
+    failed,
+  });
+  expect(posted.at(-1)?.type).toBe('output');
 });

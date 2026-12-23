@@ -72,12 +72,14 @@ describe('a board whose mask', () => {
       ),
       settings: NO_SETTINGS,
     };
+    const failed = vi.fn();
     const done = await computeBoard(
       base,
       [BOARD],
-      { live: () => true, status: () => {} },
+      { live: () => true, status: () => {}, failed },
       1,
     );
-    expect(done.error).toMatch(/mask failed/);
+    expect(done.passthrough).toBe(true);
+    expect(failed.mock.calls).toEqual([['board', 'The mask failed.']]);
   });
 });

@@ -1,8 +1,13 @@
 import { forgetSpill, forgetStepSpill, reading, retire } from './cache';
 import { encodeOutput } from './export/output';
-import { chainsOf, pixelsAt } from './pipeline';
+import { chainsOf, failuresOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
-import type { StepJob, StepReport, WorkerMessage } from './protocol';
+import type {
+  StepFailure,
+  StepJob,
+  StepReport,
+  WorkerMessage,
+} from './protocol';
 import {
   type Node,
   type PhotoState,
@@ -107,7 +112,7 @@ export async function run(
   });
 
   const chain = chains.at(-1) ?? 'source';
-  const cached = photo.output?.chain === chain ? photo.output.report : null;
+  const cached = photo.output?.chain === chain ? photo.output : null;
   const changed = steps.some(
     (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
   );
@@ -166,6 +171,7 @@ export async function run(
   // Held from here till its file is made: the waits below (thumbnails, a
   // slider settling) are long enough for a sweep to let it go, its picture
   // then another's, and the file made of that one's pixels.
+  let failed: StepFailure[] = [];
   const report = await reading([node?.surface], async () => {
     // Every step reports before the output does (the main thread's run ends
     // with it): their thumbnails were read back while the steps went on. A
@@ -184,7 +190,9 @@ export async function run(
         }),
       ),
     );
+    failed = cached?.failed ?? (await failuresOf(photo));
     if (!live()) return null;
+    post({ type: 'undrawn', photoId, revision, failed });
     // Without a preview the steps above were quick; the encoding waits instead.
     if (node && preview && previewScale(photo) >= 1) {
       await settle(photo, settleMs);
@@ -200,9 +208,9 @@ export async function run(
       forgetSpill(photo.final?.spill);
       photo.final = { chain, surface: null };
     }
-    return cached ?? encodeOutput(photo, node as Node, live, telling);
+    return cached?.report ?? encodeOutput(photo, node as Node, live, telling);
   });
   if (!report || !live()) return;
-  photo.output = { chain, report };
+  photo.output = { chain, report, failed };
   post({ type: 'output', photoId, revision, report, chain });
 }

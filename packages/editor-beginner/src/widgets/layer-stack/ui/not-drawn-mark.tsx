@@ -32,7 +32,7 @@ export function NotDrawnReason({
   why,
 }: {
   photoId: string;
-  why: string;
+  why: readonly string[];
 }) {
   const t = useT();
   const computing = usePhotoStore((s) => !!s.computing[photoId]);
@@ -42,9 +42,14 @@ export function NotDrawnReason({
         <p className="font-medium text-foreground">
           {t('This layer couldn’t be drawn')}
         </p>
-        <p className="text-muted-foreground [overflow-wrap:anywhere]">
-          {t(why)}
-        </p>
+        {why.map((each) => (
+          <p
+            key={each}
+            className="text-muted-foreground [overflow-wrap:anywhere]"
+          >
+            {t(each)}
+          </p>
+        ))}
       </div>
       <Button
         variant="outline"
@@ -68,16 +73,19 @@ export function NotDrawnReason({
 export function NotDrawnMark({
   photoId,
   row,
+  onOpen,
   className,
 }: {
   photoId: string;
   row: StackRow;
+  /** Its row is picked too: on a finger's screen the mark covers the thumbnail. */
+  onOpen: () => void;
   className?: string;
 }) {
   const t = useT();
   if (!row.failed) return null;
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => open && onOpen()}>
       <PopoverTrigger
         render={
           <button
@@ -87,6 +95,8 @@ export function NotDrawnMark({
             })}
             className={cn(
               'absolute grid size-6 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              // 44 px for a finger, the mark still in the thumbnail's corner.
+              'pointer-coarse:size-11 pointer-coarse:place-items-end pointer-coarse:rounded-none pointer-coarse:p-1',
               className,
             )}
           />

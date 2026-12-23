@@ -8,6 +8,7 @@ import {
   type Failure,
   type OutputReport,
   type PreviewReport,
+  type StepFailure,
   type StepJob,
   type StepReport,
 } from './protocol';
@@ -43,7 +44,8 @@ export type Node = { surface: Surface; settings: Settings };
 export type BoardSoFar = {
   surface: Surface | null;
   settings: Settings;
-  error?: string;
+  /** Its steps so far that couldn't be drawn. */
+  failed: StepFailure[];
 };
 
 export type Entry = {
@@ -131,7 +133,11 @@ export type PhotoState = {
    */
   keep?: boolean;
   /** The last encoded output, reused while the result doesn't change. */
-  output: { chain: string; report: OutputReport } | null;
+  output: {
+    chain: string;
+    report: OutputReport;
+    failed: StepFailure[];
+  } | null;
   /**
    * Runs one at a time, in order. A run that is replaced stops waiting on
    * what it computes (`replaced`), so the next one starts right away and a
@@ -324,8 +330,7 @@ export type Work = {
    */
   check?: RenderContext['check'];
   /**
-   * Hears each step that couldn't be drawn, and why, where the steps are
-   * drawn apart from a run's reports (a bake, a frame): what is drawn is
+   * Hears each step that couldn't be drawn, and why: what is drawn is
    * without it. A layer a step clips by, or draws again, that fails is the
    * step's own failure.
    */

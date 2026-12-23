@@ -1580,6 +1580,76 @@ export const engine: Messages = {
   'Canvas is not available.': '캔버스를 사용할 수 없습니다.',
   'The gaps leave no room for photos.':
     '간격이 너무 커서 사진이 들어갈 자리가 없습니다.',
+  'Pick the photo to take the channel from.': '채널을 가져올 사진을 고르세요.',
+  'Pick the photo to displace by.': '변위에 쓸 사진을 고르세요.',
+  'This layer has no pixels.': '이 레이어에는 픽셀이 없습니다.',
+  'This layer’s pixels are missing.': '이 레이어의 픽셀이 없어졌습니다.',
+  'These pixels are gone.': '이 픽셀은 이제 없습니다.',
+  'Lens blur by depth is not on the GPU yet.':
+    '깊이에 따른 렌즈 흐림은 아직 GPU에서 되지 않습니다.',
+  'This background remover is not supported.':
+    '지원하지 않는 배경 제거 모델입니다.',
+  'This upscaler is not supported.': '지원하지 않는 업스케일 모델입니다.',
+  'This depth model is not supported.': '지원하지 않는 깊이 모델입니다.',
+  'This object model is not supported.': '지원하지 않는 물체 모델입니다.',
+  'This sky model is not supported.': '지원하지 않는 하늘 모델입니다.',
+  'The area to fill is too large. Fill at most half the picture.':
+    '채울 영역이 너무 큽니다. 그림의 절반까지만 채울 수 있습니다.',
+  'This instance draws no layer.': '이 인스턴스가 그릴 레이어가 없습니다.',
+  'The layer this instance draws is gone.':
+    '이 인스턴스가 그리던 레이어가 없어졌습니다.',
+  'This symbol set copies no layer.':
+    '이 심볼 세트가 복사할 레이어가 없습니다.',
+  'The lens database did not load.': '렌즈 데이터베이스를 불러오지 못했습니다.',
+  'This LUT’s table is missing.': '이 LUT의 색 표가 없어졌습니다.',
+  'This LUT’s table can’t be read.': '이 LUT의 색 표를 읽을 수 없습니다.',
+  'These photos don’t overlap enough to stitch. Pick shots that share about a third of the scene.':
+    '겹치는 부분이 적어 사진을 이어 붙일 수 없습니다. 장면이 3분의 1쯤 겹치는 사진을 고르세요.',
+  'This pattern has no picture.': '이 패턴에 넣은 그림이 없습니다.',
+  'This pattern’s picture is missing.': '이 패턴의 그림이 없어졌습니다.',
+  'The four corners don’t make a shape to straighten.':
+    '네 모서리가 바로잡을 수 있는 모양이 아닙니다.',
+  'This Camera RAW layer has no camera data: it develops only a photo opened from a RAW file.':
+    '이 카메라 RAW 레이어에는 카메라 데이터가 없습니다. RAW 파일로 연 사진만 현상할 수 있습니다.',
+  'This RAW’s camera data is missing.':
+    '이 RAW의 카메라 데이터가 없어졌습니다.',
+  'This video has no frame yet.': '이 비디오에는 아직 프레임이 없습니다.',
+  'A layer this mask’s area reads is missing.':
+    '이 마스크의 영역이 읽는 레이어가 없어졌습니다.',
+  'The layer this mask clips by is missing.':
+    '이 마스크가 따르는 레이어가 없어졌습니다.',
+  'This mask’s pixels are missing.': '이 마스크의 픽셀이 없어졌습니다.',
+  'This mask’s area is missing.': '이 마스크의 영역이 없어졌습니다.',
+  'The model stopped.': '모델이 멈췄습니다.',
+  'Models are not available here.': '여기서는 모델을 쓸 수 없습니다.',
+  'Saving the pixels stopped.': '픽셀 저장이 멈췄습니다.',
+  'Another photo’s pixels could not be read back.':
+    '다른 사진의 픽셀을 다시 읽을 수 없습니다.',
+  'These photos show each other in a circle.':
+    '사진들이 서로를 돌아가며 보여 주고 있습니다.',
+  // core/blend-modes.ts: a blend the canvas engine doesn't have
+  'Dissolve blends only in the 32-bit engine, which isn’t on yet.':
+    '디졸브 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Linear burn blends only in the 32-bit engine, which isn’t on yet.':
+    '선형 번 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Darker color blends only in the 32-bit engine, which isn’t on yet.':
+    '어두운 색상 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Linear dodge (add) blends only in the 32-bit engine, which isn’t on yet.':
+    '선형 닷지(추가) 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Lighter color blends only in the 32-bit engine, which isn’t on yet.':
+    '밝은 색상 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Vivid light blends only in the 32-bit engine, which isn’t on yet.':
+    '선명한 라이트 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Linear light blends only in the 32-bit engine, which isn’t on yet.':
+    '선형 라이트 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Pin light blends only in the 32-bit engine, which isn’t on yet.':
+    '핀 라이트 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Hard mix blends only in the 32-bit engine, which isn’t on yet.':
+    '하드 혼합 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Subtract blends only in the 32-bit engine, which isn’t on yet.':
+    '빼기 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
+  'Divide blends only in the 32-bit engine, which isn’t on yet.':
+    '나누기 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
 
   // color/icc-file.ts, color/press.ts: why a printer's profile can't be used
   'This is not an ICC profile.': 'ICC 프로필이 아닙니다.',

@@ -120,6 +120,10 @@ function NotInFile({
   const t = useT();
   const computing = usePhotoStore((s) => !!s.computing[photoId]);
   if (!failed && !layers.length) return null;
+  // One layer may say several things.
+  const count = new Set(
+    layers.map((layer) => `${layer.photoId}:${layer.layerId}`),
+  ).size;
   return (
     <div
       role="alert"
@@ -130,10 +134,10 @@ function NotInFile({
         <p className="min-w-0 font-medium [overflow-wrap:anywhere]">
           {failed
             ? t('This photo couldn’t be calculated')
-            : layers.length === 1
+            : count === 1
               ? t('A layer couldn’t be drawn and won’t be in the file')
               : t('{count} layers couldn’t be drawn and won’t be in the file', {
-                  count: layers.length,
+                  count,
                 })}
         </p>
       </div>

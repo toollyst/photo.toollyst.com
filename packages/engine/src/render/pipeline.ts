@@ -49,7 +49,7 @@ import { partOfPicture, placedPicture } from './gpu/resample';
 import { styledPicture } from './gpu/style';
 import type { MaskValues } from './mask';
 import { pointsOf } from './point-steps';
-import type { StepJob, StepReport } from './protocol';
+import type { StepFailure, StepJob, StepReport } from './protocol';
 import { photoChain, sourceOf } from './sources';
 import {
   type BoardSoFar,
@@ -1148,10 +1148,15 @@ export async function computeBoard(
   // Gone on from the board's own picture so far, which its step keeps.
   const resumed = run.from?.board.surface ?? null;
   let buffer: Node;
-  let error: string | undefined;
+  // Its steps that couldn't be drawn: those before it went on, said again.
+  const undrawn: StepFailure[] = [];
+  const tell = (stepId: string, why: string) => {
+    undrawn.push({ stepId, why });
+    work.failed?.(stepId, why);
+  };
   if (run.from && resumed) {
     buffer = { surface: resumed, settings: run.from.board.settings };
-    error = run.from.board.error;
+    for (const each of run.from.board.failed) tell(each.stepId, each.why);
   } else {
     const start = below
       ? copyOfPicture(device, basePicture)
@@ -1176,7 +1181,7 @@ export async function computeBoard(
   // What a layer drawn alone sees (`drawOnClear`) stands for the clear
   // picture under it, so it is the board's own masks' alone: those on it
   // read the board's pixels, as they do in the photo.
-  const inside: Work = work.seen ? { ...work, seen: undefined } : work;
+  const inside: Work = { ...work, seen: undefined, failed: tell };
   try {
     for (let i = resumed ? (run.from?.at ?? 0) : 0; i < jobs.length; ) {
       const job = jobs[i];
@@ -1203,7 +1208,6 @@ export async function computeBoard(
             { floor: ground.floor, bottom: below ? basePicture : null },
           )
         : await computeWith(input, job, inside, scale, under);
-      error ??= computed.error;
       // Buffers belong to this computation alone (but the one it went on
       // from, which its step keeps): no photo holds them.
       if (computed.surface !== input.surface) closeOwn(input.surface);
@@ -1219,7 +1223,7 @@ export async function computeBoard(
   // The board's own picture so far, handed back to be kept, else let go
   // with the rest (never the one it went on from).
   const soFar: BoardSoFar | undefined = run.keep
-    ? { surface: buffer.surface, settings: buffer.settings, error }
+    ? { surface: buffer.surface, settings: buffer.settings, failed: undrawn }
     : undefined;
   const ownBuffer = !soFar && buffer.surface !== resumed;
   const own = owned ? first.layers[0] : undefined;
@@ -1247,7 +1251,6 @@ export async function computeBoard(
       surface: base.surface,
       settings: base.settings,
       passthrough: true,
-      error: message(failed),
       ...(soFar ? { board: soFar } : {}),
     };
   };
@@ -1288,7 +1291,6 @@ export async function computeBoard(
   // Clipped by a layer that couldn't be drawn: the board says so.
   const clipped = sources.why();
   if (clipped) work.failed?.(first.id, clipped);
-  error ??= clipped;
   try {
     if (mask) made.add(mask);
     let mixMask = mask;
@@ -1377,7 +1379,6 @@ export async function computeBoard(
       surface: surfaceOf(device, picture),
       settings: buffer.settings,
       passthrough: false,
-      error,
       ...(soFar ? { board: soFar } : {}),
     };
   } catch (failed) {
@@ -1445,6 +1446,27 @@ export async function compose(
 }
 
 /* ---------- a photo's steps ---------- */
+
+/**
+ * Every step of the photo's last run that couldn't be drawn, in their
+ * order: what a step off a layer said, and what the last step of each layer
+ * did, which draws the whole layer.
+ */
+export async function failuresOf(photo: PhotoState): Promise<StepFailure[]> {
+  const { jobs, chains } = photo;
+  const said = await Promise.all(
+    jobs.map(async (job, index) => {
+      if (boardGoesOn(jobs, index)) return [];
+      const kept = photo.steps.get(job.id);
+      const report =
+        kept?.chain === chains[index]
+          ? await kept.report
+          : photo.reports.get(chains[index]);
+      return report?.failed ?? [];
+    }),
+  );
+  return said.flat();
+}
 
 /** Reports kept per photo for going back; the oldest go first. */
 const REPORTS_KEPT = 300;
@@ -1522,8 +1544,10 @@ async function computeAlone(
   // A photo its steps read may not read it back (`shownPixels`): that would
   // wait on this very step.
   const id = [...photos].find(([, each]) => each === photo)?.[0];
+  const failed: StepFailure[] = [];
   const placed: Work = {
     ...stepWork(photo, index, chain, work),
+    failed: (stepId, why) => failed.push({ stepId, why }),
     place: { jobs: photo.jobs, under },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };
@@ -1558,7 +1582,7 @@ async function computeAlone(
         height: surface.height,
         thumb: blob,
         passthrough: computed.passthrough,
-        error: computed.error,
+        ...(failed.length ? { failed } : {}),
       }));
       report.then(
         (each) => remember(photo, each),

@@ -241,8 +241,16 @@ export type StepReport = {
   thumb: Blob;
   /** The step handed its input through (bypassed or failed). */
   passthrough: boolean;
-  error?: string;
+  /**
+   * The steps that couldn't be drawn: the step itself or, on a layer, every
+   * one of the layer's so far, each its own (one of a layer's steps in the
+   * middle may never report on its own).
+   */
+  failed?: StepFailure[];
 };
+
+/** A step that couldn't be drawn, and why: what was drawn is without it. */
+export type StepFailure = { stepId: string; why: string };
 
 /** One file of an output cut in pieces: a split's tile, or an artboard. */
 export type TileReport = {
@@ -303,9 +311,6 @@ export type BakeReport = {
   /** The frame the steps were drawn on. */
   frame: Size;
 };
-
-/** A step that couldn't be drawn, and why: what was drawn is without it. */
-export type StepFailure = { stepId: string; why: string };
 
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});
@@ -555,6 +560,13 @@ export type StepProgress = { done: number; total: number };
 
 export type WorkerMessage =
   | { type: 'step'; photoId: string; revision: number; report: StepReport }
+  /** Every step of the run that couldn't be drawn, in their order (none, most often): said once its pixels are there, before its output. */
+  | {
+      type: 'undrawn';
+      photoId: string;
+      revision: number;
+      failed: StepFailure[];
+    }
   /**
    * `chain` is what the output was made from: what steps of other photos
    * reading this one key their results by (`photoChain`).

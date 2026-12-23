@@ -67,6 +67,8 @@ export type PhotoView = {
    * input on as if it were off. None when every step draws.
    */
   errors?: Record<string, string>;
+  /** Why the photo couldn't be calculated at all: its files aren't made till it is. */
+  uncalculated?: string;
 };
 
 /** How the window took an edit. */

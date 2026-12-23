@@ -50,7 +50,11 @@ afterEach(() => {
 
 describe('a board going on from the layer under the one changed', () => {
   it('goes on from the step before’s own picture of the board, kept for its chain', () => {
-    const board = { surface: surface(), settings: NO_SETTINGS, error: 'x' };
+    const board = {
+      surface: surface(),
+      settings: NO_SETTINGS,
+      failed: [{ stepId: 'b0', why: 'x' }],
+    };
     expect(boardSoFarAt(JOBS, CHAINS, keptBy('c2', board), 1, 3)).toEqual({
       board,
       at: 2,
@@ -58,7 +62,7 @@ describe('a board going on from the layer under the one changed', () => {
   });
 
   it('draws the board from its first when there is nothing to go on from', () => {
-    const board = { surface: surface(), settings: NO_SETTINGS };
+    const board = { surface: surface(), settings: NO_SETTINGS, failed: [] };
     // The board's first step; one changed since; one let go.
     expect(boardSoFarAt(JOBS, CHAINS, keptBy('c1', board), 1, 1)).toBe(
       undefined,
@@ -70,7 +74,7 @@ describe('a board going on from the layer under the one changed', () => {
       boardSoFarAt(
         JOBS,
         CHAINS,
-        keptBy('c2', { surface: null, settings: NO_SETTINGS }),
+        keptBy('c2', { surface: null, settings: NO_SETTINGS, failed: [] }),
         1,
         3,
       ),
@@ -113,7 +117,7 @@ describe('a board going on from the layer under the one changed', () => {
             surface: preview,
             settings: NO_SETTINGS,
             used: 1,
-            board: { surface: board, settings: NO_SETTINGS },
+            board: { surface: board, settings: NO_SETTINGS, failed: [] },
           },
         ],
       ]),

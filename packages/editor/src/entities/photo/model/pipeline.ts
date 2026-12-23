@@ -5,6 +5,7 @@ import {
   type OutputReport,
   ReadFailed,
   renderEngine,
+  type StepFailure,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
@@ -67,6 +68,20 @@ const jobsFor = (photo: Photo) =>
   });
 
 const UNAVAILABLE = msg('This tool is not available.');
+
+/** What a run couldn't draw, by step: what it said, and the steps whose tool this app doesn't have. */
+function undrawnIn(
+  steps: Step[],
+  failed: readonly StepFailure[],
+): Record<string, string> | undefined {
+  const undrawn = Object.fromEntries([
+    ...steps.flatMap((step) =>
+      getTool(step.toolId) ? [] : [[step.id, UNAVAILABLE] as const],
+    ),
+    ...failed.map(({ stepId, why }) => [stepId, why] as const),
+  ]);
+  return Object.keys(undrawn).length ? undrawn : undefined;
+}
 
 /**
  * Step results come in one by one, every step of a run: they go into the
@@ -271,9 +286,13 @@ async function run(photoId: string) {
             thumbUrl: URL.createObjectURL(report.thumb),
             passthrough: report.passthrough,
             summary,
-            error: tool ? report.error : translate(UNAVAILABLE),
             chain: report.chain,
           };
+        },
+        onUndrawn: (failed) => {
+          if (current()) {
+            store().setUndrawn(photoId, undrawnIn(photo.steps, failed));
+          }
         },
         onOutput: (report, made) => {
           output = report;
