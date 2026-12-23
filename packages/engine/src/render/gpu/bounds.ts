@@ -12,6 +12,8 @@ import type { Picture, PictureBox } from './picture';
 
 const WORKGROUP = 256;
 const MOST_WORKGROUPS = 512;
+/** Pixels an invocation takes at least, so a small picture isn't shared among more than it is worth (a GPU in software pays for each one). */
+const LEAST_SHARE = 16;
 
 /**
  * A test of each pixel: WGSL `fn test(c: vec4f, at: vec2u) -> u32`, its
@@ -166,7 +168,10 @@ export async function testedBoxesOf(
   pass.dispatchWorkgroups(
     Math.max(
       1,
-      Math.min(MOST_WORKGROUPS, Math.ceil((width * height) / WORKGROUP)),
+      Math.min(
+        MOST_WORKGROUPS,
+        Math.ceil((width * height) / (WORKGROUP * LEAST_SHARE)),
+      ),
     ),
   );
   pass.end();

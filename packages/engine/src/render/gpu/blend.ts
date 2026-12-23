@@ -59,14 +59,8 @@ export const BLEND_CODES: Record<BlendMode, number> = {
   divide: 26,
 };
 
-/**
- * The separable modes' formulas for one channel (`core/blend-modes.ts`'s
- * `SEPARABLE_BLENDS`), by `BLEND_CODES`' number, on the values as given:
- * Normal (and Dissolve where it shows, and a mode with no formula here)
- * is the source. The blend clips the modes Photoshop runs at 16 bits to
- * 0–1 first; an SVG filter's feBlend takes them as they are.
- */
-export const WGSL_BLEND_CHANNEL = /* wgsl */ `
+/** What the formulas of `CHANNELS` call. */
+const WGSL_CHANNEL_PARTS = /* wgsl */ `
 const TIE: f32 = ${BLEND_TIE};
 const DIVIDE_FLOOR: f32 = ${DIVIDE_FLOOR};
 fn dodge(b: f32, s: f32) -> f32 {
@@ -89,47 +83,115 @@ fn soft_light(b: f32, s: f32) -> f32 {
   let d = select(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, b <= 0.25);
   return b + (2.0 * s - 1.0) * (d - b);
 }
+`;
+
+/** What each separable mode's channel comes to, by `BLEND_CODES`' number: WGSL statements over the backdrop's `b` and the source's `s`. */
+const CHANNELS: Record<number, string> = {
+  1: 'return b * s;',
+  2: 'return b + s - b * s;',
+  3: 'return hard_light(s, b);',
+  4: 'return min(b, s);',
+  5: 'return max(b, s);',
+  6: 'return dodge(b, s);',
+  7: 'return burn(b, s);',
+  8: 'return hard_light(b, s);',
+  9: 'return soft_light(b, s);',
+  10: 'return abs(b - s);',
+  11: 'return b + s - 2.0 * b * s;',
+  17: 'return max(0.0, b + s - 1.0);',
+  19: 'return b + s;',
+  21: 'if (s <= 0.5) { return burn(b, 2.0 * s); } return dodge(b, 2.0 * s - 1.0);',
+  22: 'return clamp(b + 2.0 * s - 1.0, 0.0, 1.0);',
+  23: 'if (s <= 0.5) { return min(b, 2.0 * s); } return max(b, 2.0 * s - 1.0);',
+  24: 'return select(0.0, 1.0, b + s >= 1.0 - TIE);',
+  25: 'return b - s;',
+  26: 'return b / max(s, DIVIDE_FLOOR);',
+};
+
+/** Normal, and Dissolve where it shows. */
+const SOURCE = 'return s;';
+
+/**
+ * The separable modes' formulas for one channel (`core/blend-modes.ts`'s
+ * `SEPARABLE_BLENDS`), by `BLEND_CODES`' number, on the values as given:
+ * Normal (and Dissolve where it shows, and a mode with no formula here)
+ * is the source. The blend clips the modes Photoshop runs at 16 bits to
+ * 0–1 first; an SVG filter's feBlend takes them as they are.
+ */
+export const WGSL_BLEND_CHANNEL = /* wgsl */ `
+${WGSL_CHANNEL_PARTS}
 fn blend_channel(mode: u32, b: f32, s: f32) -> f32 {
   switch mode {
-    case 1u: { return b * s; }
-    case 2u: { return b + s - b * s; }
-    case 3u: { return hard_light(s, b); }
-    case 4u: { return min(b, s); }
-    case 5u: { return max(b, s); }
-    case 6u: { return dodge(b, s); }
-    case 7u: { return burn(b, s); }
-    case 8u: { return hard_light(b, s); }
-    case 9u: { return soft_light(b, s); }
-    case 10u: { return abs(b - s); }
-    case 11u: { return b + s - 2.0 * b * s; }
-    case 17u: { return max(0.0, b + s - 1.0); }
-    case 19u: { return b + s; }
-    case 21u: {
-      if (s <= 0.5) { return burn(b, 2.0 * s); }
-      return dodge(b, 2.0 * s - 1.0);
-    }
-    case 22u: { return clamp(b + 2.0 * s - 1.0, 0.0, 1.0); }
-    case 23u: {
-      if (s <= 0.5) { return min(b, 2.0 * s); }
-      return max(b, 2.0 * s - 1.0);
-    }
-    case 24u: { return select(0.0, 1.0, b + s >= 1.0 - TIE); }
-    case 25u: { return b - s; }
-    case 26u: { return b / max(s, DIVIDE_FLOOR); }
-    // Normal, and Dissolve where it shows.
-    default: { return s; }
+${Object.entries(CHANNELS)
+  .map(([code, body]) => `    case ${code}u: { ${body} }`)
+  .join('\n')}
+    default: { ${SOURCE} }
   }
 }
 `;
 
-/** The modes that keep their inputs past 0–1, as the shader asks it. */
-const RUNS_ON_FLOATS = [...FLOAT_BLENDS]
-  .map((mode) => `mode == ${BLEND_CODES[mode as BlendMode]}u`)
-  .join(' || ');
+/** The modes that keep their inputs past 0–1. */
+const RUNS_ON_FLOATS = new Set(
+  [...FLOAT_BLENDS].map((mode) => BLEND_CODES[mode as BlendMode]),
+);
 
-const WGSL = /* wgsl */ `
+/** The modes that mix the color as a whole, by number: WGSL over the backdrop's `b` and the source's `s`. */
+const WHOLE_COLORS: Record<number, string> = {
+  12: 'return set_lum(set_sat(s, sat(b)), lum(b));',
+  13: 'return set_lum(set_sat(b, sat(s)), lum(b));',
+  14: 'return set_lum(s, lum(b));',
+  15: 'return set_lum(b, lum(s));',
+  18: 'return select(b, s, total(s) < total(b) - TIE);',
+  20: 'return select(b, s, total(s) > total(b) + TIE);',
+};
+
+/** `mixed` for one mode alone. */
+const mixedOf = (mode: number) =>
+  WHOLE_COLORS[mode]
+    ? `fn mixed(b: vec3f, s: vec3f) -> vec3f { ${WHOLE_COLORS[mode]} }`
+    : /* wgsl */ `
+fn separable(b_in: f32, s_in: f32) -> f32 {
+  let b = ${RUNS_ON_FLOATS.has(mode) ? 'b_in' : 'clamp(b_in, 0.0, 1.0)'};
+  let s = ${RUNS_ON_FLOATS.has(mode) ? 's_in' : 'clamp(s_in, 0.0, 1.0)'};
+  ${CHANNELS[mode] ?? SOURCE}
+}
+fn mixed(b: vec3f, s: vec3f) -> vec3f {
+  return vec3f(separable(b.r, s.r), separable(b.g, s.g), separable(b.b, s.b));
+}`;
+
+const DISSOLVE = BLEND_CODES.dissolve;
+
+/** A pixel of a Dissolve layer: where it shows, the layer whole over what is under it. */
+const SHOW_DISSOLVED = /* wgsl */ `
+  var k = values.opacity;
+  if (values.masked != 0u) {
+    k = select(1.0, textureLoad(mask, id.xy, 0).a, values.masked == 1u) * values.opacity;
+  }
+  let share = dissolve_share(id.xy, s.a * k);
+  textureStore(output, id.xy, faded(b, over(b, vec4f(s.rgb, 1.0), 1.0), share));
+`;
+
+/** A pixel of a layer of any other mode. */
+const SHOW = /* wgsl */ `
+  if (values.masked == 0u) {
+    textureStore(output, id.xy, over(b, s, values.opacity));
+    return;
+  }
+  let k = select(1.0, textureLoad(mask, id.xy, 0).a, values.masked == 1u) * values.opacity;
+  var top = s;
+  if (values.top == 1u) { top = over(b, s, 1.0); }
+  if (values.top == 2u) { top = vec4f(0.0); }
+  textureStore(output, id.xy, faded(b, top, k));
+`;
+
+/**
+ * The shader of one mode: only its own formula is in it. A shader that
+ * chose by a number would hold all 27, and a GPU in software (SwiftShader,
+ * where there is no other) works out every branch for every pixel.
+ */
+const shaderOf = (mode: number) => /* wgsl */ `
 struct Values {
-  mode: u32,
+  pad2: u32,
   opacity: f32,
   // 0 no mask, 1 the mask picture, 2 a whole mask (fade by opacity alone).
   masked: u32,
@@ -147,7 +209,7 @@ struct Values {
 @group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(4) var<uniform> values: Values;
 ${WGSL_HASH}
-${WGSL_BLEND_CHANNEL}
+${WGSL_CHANNEL_PARTS}
 const SAMPLES: i32 = ${DISSOLVE_SAMPLES};
 
 fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
@@ -168,39 +230,13 @@ fn set_sat(c: vec3f, s: f32) -> vec3f {
 }
 // Darker and Lighter Color compare the total of the channels.
 fn total(c: vec3f) -> f32 { return c.r + c.g + c.b; }
-fn runs_on_floats(mode: u32) -> bool { return ${RUNS_ON_FLOATS}; }
-fn separable(mode: u32, b_in: f32, s_in: f32) -> f32 {
-  var b = b_in;
-  var s = s_in;
-  if (!runs_on_floats(mode)) {
-    b = clamp(b, 0.0, 1.0);
-    s = clamp(s, 0.0, 1.0);
-  }
-  return blend_channel(mode, b, s);
-}
-fn mixed(mode: u32, b: vec3f, s: vec3f) -> vec3f {
-  switch mode {
-    case 12u: { return set_lum(set_sat(s, sat(b)), lum(b)); }
-    case 13u: { return set_lum(set_sat(b, sat(s)), lum(b)); }
-    case 14u: { return set_lum(s, lum(b)); }
-    case 15u: { return set_lum(b, lum(s)); }
-    case 18u: { return select(b, s, total(s) < total(b) - TIE); }
-    case 20u: { return select(b, s, total(s) > total(b) + TIE); }
-    default: {
-      return vec3f(
-        separable(mode, b.r, s.r),
-        separable(mode, b.g, s.g),
-        separable(mode, b.b, s.b),
-      );
-    }
-  }
-}
+${mixedOf(mode)}
 
 // The source (alpha as) composited over the backdrop with the mode;
 // straight color out.
 fn over(b: vec4f, s: vec4f, alpha: f32) -> vec4f {
   let sa = s.a * alpha;
-  let cs = (1.0 - b.a) * s.rgb + b.a * mixed(values.mode, b.rgb, s.rgb);
+  let cs = (1.0 - b.a) * s.rgb + b.a * mixed(b.rgb, s.rgb);
   let a = sa + b.a * (1.0 - sa);
   if (a <= 0.0) { return vec4f(0.0); }
   return vec4f((sa * cs + b.a * b.rgb * (1.0 - sa)) / a, a);
@@ -251,42 +287,31 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= size.x || id.y >= size.y) { return; }
   let b = textureLoad(below, id.xy, 0);
   let s = textureLoad(layer, id.xy, 0);
-  if (values.mode == 16u) {
-    // Dissolve: where it shows, the layer whole over what is under it.
-    var k = values.opacity;
-    if (values.masked != 0u) {
-      k = select(1.0, textureLoad(mask, id.xy, 0).a, values.masked == 1u) * values.opacity;
-    }
-    let share = dissolve_share(id.xy, s.a * k);
-    textureStore(output, id.xy, faded(b, over(b, vec4f(s.rgb, 1.0), 1.0), share));
-    return;
-  }
-  if (values.masked == 0u) {
-    textureStore(output, id.xy, over(b, s, values.opacity));
-    return;
-  }
-  let k = select(1.0, textureLoad(mask, id.xy, 0).a, values.masked == 1u) * values.opacity;
-  var top = s;
-  if (values.top == 1u) { top = over(b, s, 1.0); }
-  if (values.top == 2u) { top = vec4f(0.0); }
-  textureStore(output, id.xy, faded(b, top, k));
+${mode === DISSOLVE ? SHOW_DISSOLVED : SHOW}
 }
 `;
 
-const pipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
+const pipelines = new WeakMap<GPUDevice, Map<number, GPUComputePipeline>>();
 
-function pipelineOf(device: GPUDevice): GPUComputePipeline {
-  let pipeline = pipelines.get(device);
+/** The pipeline of a mode, made when it is first used. */
+function pipelineOf(device: GPUDevice, mode: number): GPUComputePipeline {
+  let made = pipelines.get(device);
+  if (!made) {
+    made = new Map();
+    pipelines.set(device, made);
+  }
+  let pipeline = made.get(mode);
   if (!pipeline) {
+    const label = `blend ${mode}`;
     pipeline = device.createComputePipeline({
-      label: 'blend',
+      label,
       layout: 'auto',
       compute: {
-        module: device.createShaderModule({ label: 'blend', code: WGSL }),
+        module: device.createShaderModule({ label, code: shaderOf(mode) }),
         entryPoint: 'main',
       },
     });
-    pipelines.set(device, pipeline);
+    made.set(mode, pipeline);
   }
   return pipeline;
 }
@@ -321,7 +346,6 @@ function runBlend(
   const output = newPicture(device, below.width, below.height);
   const place = run.place ?? FULL_SIZE;
   const numbers = new ArrayBuffer(32);
-  new Uint32Array(numbers, 0, 1)[0] = run.mode;
   new Float32Array(numbers, 4, 1)[0] = run.opacity;
   new Uint32Array(numbers, 8, 3).set([run.masked, run.top, place.seed >>> 0]);
   new Float32Array(numbers, 20, 1)[0] = 1 / place.scale;
@@ -330,7 +354,7 @@ function runBlend(
     usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
   });
   device.queue.writeBuffer(uniform, 0, numbers);
-  const pipeline = pipelineOf(device);
+  const pipeline = pipelineOf(device, run.mode);
   const encoder = device.createCommandEncoder({ label: 'blend' });
   const pass = encoder.beginComputePass();
   pass.setPipeline(pipeline);
