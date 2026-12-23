@@ -47,7 +47,7 @@ Claude-Session: https://claude.ai/code/session_01HxRo3PmhsyMMfVB3Fa9Y2M
 - 정해진 시간만큼 기다리지 않는다(sleep 300 같은 것 금지). 시험은 앞에서 돌려 끝나면 바로 다음으로 간다. 10분을 넘을 것만 백그라운드로 돌리고 끝난 것을 2초마다 보아 바로 이어 간다.
 - 여기서는 바꾼 것의 시험만 돌린다. 전체는 GitHub Actions가 돌리고, 그 결과가 아직이면 기다리지 말고 waitsFor에 적는다.${
   detached
-    ? `\n- 이 폴더는 브랜치 이름 없이 떨어진 작업 폴더이고, 같은 브랜치에 다른 항목의 담당도 올린다. 올릴 때는 git push origin ${branch} 대신 git fetch, git rebase origin/${branch}, git push origin HEAD:${branch}이고 밀리면 다시 맞춘다. 진행표에서 부딪치면 두 항목의 줄을 모두 살린다. 다른 항목의 파일은 고치지 않고, 꼭 고쳐야 하면 하지 말고 돌려준다. 빌드와 E2E는 어느 단계에서든 flock /tmp/photo-heavy.lock <명령>으로 차례를 받는다.`
+    ? `\n- 이 폴더는 브랜치 이름 없이 떨어진 작업 폴더이고, 같은 브랜치에 다른 항목의 담당도 올린다. 올릴 때는 git push origin ${branch} 대신 git fetch, git rebase origin/${branch}, git push origin HEAD:${branch}이고 밀리면 다시 맞춘다. 진행표에서 부딪치면 두 항목의 줄을 모두 살린다. 다른 항목의 파일은 고치지 않고, 꼭 고쳐야 하면 하지 말고 돌려준다. 빌드와 E2E는 어느 단계에서든 flock /tmp/photo-heavy.lock timeout 900 <명령>으로 차례를 받는다.`
     : ''
 }
 ${notes ? `이 항목에서 알아 둘 것: ${notes}` : ''}`
@@ -204,7 +204,7 @@ if (runs('확정') && !(await settle([]))) {
   return stopped('확정', `${MOST_SETTLE}회차에도 새로 나오는 것이 있음`)
 }
 
-const HEAVY = `빌드와 E2E처럼 무거운 것은 한 번에 하나만 돈다: \`flock /tmp/photo-heavy.lock <명령>\`으로 감싸 차례를 받는다(백그라운드로 돌리고 끝나면 바로 이어 간다). 기다리는 동안은 다른 할 일을 한다. 다른 항목의 담당도 이 컴퓨터를 함께 쓴다. 단위 시험·lint·typecheck는 바뀐 패키지만, 잠그지 않고 돌린다.`
+const HEAVY = `빌드와 E2E처럼 무거운 것은 한 번에 하나만 돈다: \`flock /tmp/photo-heavy.lock timeout 900 <명령>\`으로 감싸 차례를 받는다(백그라운드로 돌리고 끝나면 바로 이어 간다). 차례를 쥔 채 멈추면 다른 담당이 모두 선다: 15분에 다 못 도는 것은 파일로 나눠 여러 번 차례를 받고, 확인하려고 만든 임시 E2E의 시험 시간 제한은 60초를 넘기지 않는다. 기다리는 동안은 다른 할 일을 한다. 다른 항목의 담당도 이 컴퓨터를 함께 쓴다. 단위 시험·lint·typecheck는 바뀐 패키지만, 잠그지 않고 돌린다.`
 
 const build = (round, todo, claimed) =>
   must(
