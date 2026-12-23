@@ -91,12 +91,16 @@ export async function run(
   // Steps that didn't change report right away; the rest as they finish.
   // Ones computed before (an undo) report as they were, `pending` where a
   // large photo's preview is shown first, and again once they are made.
+  // Its last file being the one made of them (the value left behind was
+  // replaced before its own was) doesn't mean the pixels are still there.
   const chain = chains.at(-1) ?? 'source';
   const cached = photo.output?.chain === chain ? photo.output : null;
   const changed = steps.some(
     (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
   );
-  const previewed = !cached && changed && preview && previewScale(photo) < 1;
+  const last = steps.at(-1);
+  const there = cached && last && photo.steps.get(last.id)?.chain === chain;
+  const previewed = !there && changed && preview && previewScale(photo) < 1;
   const gone = new Map<string, StepReport>();
   const told = new Set<string>();
   const tell = (report: StepReport) => {
@@ -170,17 +174,18 @@ export async function run(
     await settle(photo, settleMs);
     if (!live()) return;
   }
-  const node = cached
-    ? null
-    : await unlessReplaced(
-        photo,
-        live,
-        pixelsAt(photo, steps.length - 1, {
+  const node =
+    cached && !previewed
+      ? null
+      : await unlessReplaced(
+          photo,
           live,
-          ...telling,
-          report: tell,
-        }),
-      );
+          pixelsAt(photo, steps.length - 1, {
+            live,
+            ...telling,
+            report: tell,
+          }),
+        );
   if (!live()) return;
   // Held from here till its file is made: the waits below (thumbnails, a
   // slider settling) are long enough for a sweep to let it go, its picture

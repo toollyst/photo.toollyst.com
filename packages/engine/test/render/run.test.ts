@@ -3,7 +3,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { isClosed, setMemoryBudget, setScratch } from '../../src/render/cache';
 import type { Picture } from '../../src/render/gpu/picture';
 import { chainsOf } from '../../src/render/pipeline';
-import type { StepJob, WorkerMessage } from '../../src/render/protocol';
+import type {
+  OutputReport,
+  StepJob,
+  WorkerMessage,
+} from '../../src/render/protocol';
 import { run } from '../../src/render/run';
 import {
   NO_SETTINGS,
@@ -174,60 +178,125 @@ it('a step the replaced run kept as it ended is told by the run that takes it up
   expect(posted.at(-1)?.type).toBe('output');
 });
 
-it('a value gone back to reports at once without pixels, then once they are made', async () => {
+it.each([
+  ['to be made', false],
+  // Gone back to while the other value's file was still being made.
+  ['still the last one made', true],
+])(
+  'a value gone back to reports at once without pixels, then once they are made (its file %s)',
+  async (_, kept) => {
+    const [width, height] = [3000, 20];
+    const photo = openStand(
+      photos,
+      'made',
+      1,
+      standSurface(device, new Float32Array(width * height * 4), width, height),
+    );
+    photo.proxy = standSurface(
+      device,
+      new Float32Array(2048 * 14 * 4),
+      2048,
+      14,
+    );
+    photo.revision = 1;
+    const [chain] = chainsOf([brighter]);
+    const before = {
+      stepId: brighter.id,
+      chain,
+      width,
+      height,
+      thumb: new Blob(['before']),
+      passthrough: false,
+    };
+    photo.reports.set(chain, before);
+    const file = { blob: new Blob(['file']) } as unknown as OutputReport;
+    if (kept) photo.output = { chain, report: file, failed: [] };
+    // The step as another value left it, its pixels made at full size.
+    photo.steps.set(brighter.id, {
+      chain: 'another value',
+      surface: standSurface(
+        device,
+        new Float32Array(width * height * 4),
+        width,
+        height,
+      ),
+      settings: NO_SETTINGS,
+      report: Promise.resolve({ ...before, chain: 'another value' }),
+      used: 0,
+    });
+    const posted: WorkerMessage[] = [];
+    const done = run('made', photo, 1, [brighter], 20, (message) => {
+      posted.push(message);
+    });
+    await task();
+    await task();
+    const told = () =>
+      posted
+        .filter((each) => each.type === 'step' || each.type === 'preview')
+        .map((each) => [each.type, 'pending' in each.report]);
+    expect(told()).toEqual([
+      ['step', true],
+      ['preview', false],
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    gpu.thumbs();
+    await done;
+    expect(told()).toEqual([
+      ['step', true],
+      ['preview', false],
+      ['step', false],
+    ]);
+    expect(before).not.toHaveProperty('pending');
+    // Its pixels are there, and a file already made is told as it is.
+    expect(photo.steps.get(brighter.id)?.chain).toBe(chain);
+    expect(gpu.encoded).toHaveLength(kept ? 0 : 1);
+    expect(posted.at(-1)).toMatchObject({
+      type: 'output',
+      chain,
+      ...(kept ? { report: file } : {}),
+    });
+  },
+);
+
+it('a result still there with its file is told at once, never previewed again', async () => {
   const [width, height] = [3000, 20];
+  const floats = () => new Float32Array(width * height * 4);
   const photo = openStand(
     photos,
     'made',
     1,
-    standSurface(device, new Float32Array(width * height * 4), width, height),
+    standSurface(device, floats(), width, height),
   );
-  photo.proxy = standSurface(device, new Float32Array(2048 * 14 * 4), 2048, 14);
   photo.revision = 1;
-  const [chain] = chainsOf([brighter]);
-  const before = {
-    stepId: brighter.id,
-    chain,
+  const jobs = [brighter, { ...brighter, id: 'b' }];
+  const chains = chainsOf(jobs);
+  const reports = jobs.map(({ id }, i) => ({
+    stepId: id,
+    chain: chains[i],
     width,
     height,
-    thumb: new Blob(['before']),
+    thumb: new Blob(),
     passthrough: false,
-  };
-  photo.reports.set(chain, before);
-  // The step as another value left it, its pixels made at full size.
-  photo.steps.set(brighter.id, {
-    chain: 'another value',
-    surface: standSurface(
-      device,
-      new Float32Array(width * height * 4),
-      width,
-      height,
-    ),
-    settings: NO_SETTINGS,
-    report: Promise.resolve({ ...before, chain: 'another value' }),
-    used: 0,
-  });
+  }));
+  for (const [i, report] of reports.entries()) {
+    photo.reports.set(chains[i], report);
+    // Under it, a run replaced before its last step left another value's.
+    const at = i ? chains[i] : 'another value';
+    photo.steps.set(report.stepId, {
+      chain: at,
+      surface: standSurface(device, floats(), width, height),
+      settings: NO_SETTINGS,
+      report: Promise.resolve({ ...report, chain: at }),
+      used: 0,
+    });
+  }
+  const file = { blob: new Blob(['file']) } as unknown as OutputReport;
+  photo.output = { chain: chains[1], report: file, failed: [] };
   const posted: WorkerMessage[] = [];
-  const done = run('made', photo, 1, [brighter], 20, (message) => {
-    posted.push(message);
-  });
-  await task();
-  await task();
-  const told = () =>
-    posted
-      .filter((each) => each.type === 'step' || each.type === 'preview')
-      .map((each) => [each.type, 'pending' in each.report]);
-  expect(told()).toEqual([
-    ['step', true],
-    ['preview', false],
-  ]);
-  await new Promise((resolve) => setTimeout(resolve, 40));
-  gpu.thumbs();
-  await done;
-  expect(told()).toEqual([
-    ['step', true],
-    ['preview', false],
-    ['step', false],
-  ]);
-  expect(before).not.toHaveProperty('pending');
+  await run('made', photo, 1, jobs, 0, (message) => posted.push(message));
+  expect(posted.filter((each) => each.type === 'preview')).toEqual([]);
+  expect(
+    posted.flatMap((each) => (each.type === 'step' ? [each.report] : [])),
+  ).toEqual(reports);
+  expect(posted.at(-1)).toMatchObject({ type: 'output', report: file });
 });
