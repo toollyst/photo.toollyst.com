@@ -17,6 +17,9 @@ import {
  * The merge follows the other shots when they change.
  */
 
+// The shots past the budget go to the scratch, gigabytes of them.
+test.use({ diskProfile: true });
+
 const GROUND = '#606060';
 
 /** A grey shot with a red passer-by at `x`. */
@@ -179,9 +182,7 @@ test('past the memory budget a merge reads its shots a band at a time off the sc
   const modes = ['median', 'mean', 'hdr'];
   // A 128 MB device: a budget of 94 MB. Seven shots of 24 MB: the shots
   // the merge reads go to the disk's scratch, and the merge, past the
-  // budget too, reads a band of their rows at a time from there. No
-  // larger: a test's private window may hold only about 1 GB of files,
-  // whatever it says is free, and a merge to HDR writes the most.
+  // budget too, reads a band of their rows at a time from there.
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'deviceMemory', {
       get: () => 0.125,

@@ -10,6 +10,9 @@ import { gate, gpuTimeout, startWithModels } from './gpu-gates';
  * `pipeline-parity`), the pipeline wired to the GPU engine (P7).
  */
 
+// The models' files are about 490 MB.
+test.use({ diskProfile: true });
+
 type PipelineParity = { max?: number; half?: number; error?: string };
 
 test('the pipeline gives what the GPU layer gives, layer by layer (P7)', async ({

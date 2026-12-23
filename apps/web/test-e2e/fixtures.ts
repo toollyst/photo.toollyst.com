@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 // The face model's kept landmarks, from the engine, to stand in for the model.
 import {
@@ -369,7 +370,8 @@ export const HELD_RUN = 'https://held-run.test';
  * subject models call the left half of the picture the subject; the remove
  * model fills the hole with the average color around it; the upscale models
  * draw each pixel as a block (nearest neighbour); the denoise model blurs
- * each tile. Like the real runtime, a session takes one run at a time.
+ * each tile; the colorize model takes a gray copy and gives its left half
+ * red, its right half blue. Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
  * ends (`HELD_RUN`).
@@ -450,6 +452,24 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
             }
             return { output: { data, dims: input.dims } };
           };
+          // Colorize: a gray 512 px copy only; the left half red (a 40, b 30), the right blue (a 20, b -60).
+          const colorize = ({ input }) => {
+            const [, , h, w] = input.dims;
+            if (h !== 512 || w !== 512) throw new Error('not 512');
+            const plane = w * h;
+            for (let i = 0; i < plane; i++) {
+              if (input.data[i] !== input.data[plane + i] || input.data[i] !== input.data[2 * plane + i]) {
+                throw new Error('not gray');
+              }
+            }
+            const data = new Float32Array(2 * plane);
+            for (let i = 0; i < plane; i++) {
+              const left = i % w < w / 2;
+              data[i] = left ? 40 : 20;
+              data[plane + i] = left ? 30 : -60;
+            }
+            return { output: { data, dims: [1, 2, h, w] } };
+          };
           // Each model by its id, which keepModelFiles writes at the file's start.
           const MODELS = {
             'realesrgan-plus-x2-x4-f16-1#0': { inputNames: ['input'], outputNames: ['output'], run: larger(2) },
@@ -459,6 +479,7 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
             'u2netp-320-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
             'scunet-real-gan-1': { inputNames: ['input'], outputNames: ['output'], run: denoise },
+            'ddcolor-tiny-512-f16-1': { inputNames: ['input'], outputNames: ['output'], run: colorize },
           };
           export const InferenceSession = {
             async create(model) {
@@ -548,6 +569,21 @@ export async function stubDenoiseModel(page: Page) {
     return route.fulfill({ status: 404, body: '' });
   });
   await keepModelFiles(page, keptItem('denoise'));
+  return { downloads };
+}
+
+/**
+ * The colorize model, kept on the device, over the stand-in runtime. Its
+ * host answers nothing, counted in `downloads`.
+ */
+export async function stubColorizeModel(page: Page) {
+  await standInOnnx(page);
+  const downloads = { count: 0 };
+  await page.context().route('https://huggingface.co/edgetools/**', (route) => {
+    downloads.count++;
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await keepModelFiles(page, keptItem('colorize'));
   return { downloads };
 }
 
@@ -951,6 +987,14 @@ export const test = base.extend<{
    * engine's tests look at no screen, and each would wait for them.
    */
   pageFonts: boolean;
+  /**
+   * The browser on a profile of its own on the disk, as a person's window,
+   * new for each test and gone after it (`test.use({ diskProfile: true })`),
+   * for tests that keep hundreds of megabytes: a private window holds its
+   * files in memory, and only as many as the machine's memory allows (about
+   * 400 MB on a 7 GB one).
+   */
+  diskProfile: boolean;
   consoleErrors: string[];
   /** Google Fonts for text, stood in for; the families asked for. */
   googleFonts: string[];
@@ -969,6 +1013,23 @@ export const test = base.extend<{
   leavePrompts: string[];
 }>({
   pageFonts: [true, { option: true }],
+  diskProfile: [false, { option: true }],
+  context: async ({ context, diskProfile, playwright }, use) => {
+    if (!diskProfile) {
+      await use(context);
+      return;
+    }
+    const folder = mkdtempSync(join(tmpdir(), 'photo-profile-'));
+    // The project's own options (its window, switches and address) come
+    // from Playwright, as for the browser it opens itself.
+    const kept = await playwright.chromium.launchPersistentContext(folder);
+    try {
+      await use(kept);
+    } finally {
+      await kept.close();
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+    }
+  },
   leavePrompts: [
     async ({ context }, use) => {
       const prompts: string[] = [];

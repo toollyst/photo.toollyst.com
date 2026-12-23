@@ -56,6 +56,9 @@ import {
  * G3_RECORD_KINDS=shape,text (the layers and drawing sets; not the scenes).
  */
 
+// The models' files are about 490 MB.
+test.use({ diskProfile: true });
+
 const RECORD = process.env.G3_RECORD === '1';
 /** Only these kinds' cases recorded again (none: every case). */
 const RECORD_KINDS = (process.env.G3_RECORD_KINDS ?? '')

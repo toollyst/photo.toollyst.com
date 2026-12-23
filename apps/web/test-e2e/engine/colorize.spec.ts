@@ -1,11 +1,7 @@
-import { keptItem } from '@photo/engine/testing';
-import type { Page } from '@playwright/test';
-
-import { expect, test } from '../fixtures';
+import { expect, stubColorizeModel, test } from '../fixtures';
 import {
   addLayer,
   colorsAt,
-  keepModels,
   newCanvas,
   type Point,
   photoOf,
@@ -20,63 +16,6 @@ import {
  * known, kept on the device as a past download left it, so nothing
  * downloads; the exported pixels are checked.
  */
-
-/**
- * A stand-in for ONNX Runtime Web with the colorize model: it refuses a
- * copy that isn't gray, and colors the left half red (a 40, b 30) and the
- * right half blue (a 20, b −60). The model's host answers nothing,
- * counted in `downloads`.
- */
-async function stubColorizeModel(page: Page) {
-  await page
-    .context()
-    .route('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: `
-export const env = { wasm: {} };
-export class Tensor {
-  constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
-}
-const colorize = ({ input }) => {
-  const [, , h, w] = input.dims;
-  if (h !== 512 || w !== 512) throw new Error('not 512');
-  const plane = w * h;
-  for (let i = 0; i < plane; i++) {
-    if (input.data[i] !== input.data[plane + i] || input.data[i] !== input.data[2 * plane + i]) {
-      throw new Error('not gray');
-    }
-  }
-  const data = new Float32Array(2 * plane);
-  for (let i = 0; i < plane; i++) {
-    const left = i % w < w / 2;
-    data[i] = left ? 40 : 20;
-    data[plane + i] = left ? 30 : -60;
-  }
-  return { output: { data, dims: [1, 2, h, w] } };
-};
-const MODELS = {
-  'ddcolor-tiny-512-f16-1': { inputNames: ['input'], outputNames: ['output'], run: colorize },
-};
-export const InferenceSession = {
-  async create(model) {
-    const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
-    const found = MODELS[id];
-    if (!found) throw new Error('no model');
-    return { ...found, run: async (feeds) => found.run(feeds) };
-  },
-};`,
-      }),
-    );
-  const downloads = { count: 0 };
-  await page.context().route('https://huggingface.co/edgetools/**', (route) => {
-    downloads.count++;
-    return route.fulfill({ status: 404, body: '' });
-  });
-  await keepModels(page, keptItem('colorize'));
-  return { downloads };
-}
 
 /** Luminance of an sRGB color (0–255 channels), 0–1. */
 const luminance = ([r, g, b]: number[]) => {

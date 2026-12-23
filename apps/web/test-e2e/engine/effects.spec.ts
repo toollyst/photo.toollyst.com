@@ -6,6 +6,7 @@ import {
   INVERT_CUBE,
   photo,
   solidPhoto,
+  stubColorizeModel,
   stubCutoutModel,
   stubDenoiseModel,
   stubFaceModel,
@@ -376,29 +377,35 @@ async function expectValidFile(page: Page, toolId: string) {
   expect(width * height, toolId).toBeGreaterThan(0);
 }
 
-test('every engine layer adds to a photo and makes a file', async ({
-  page,
-}) => {
-  // Adds the layers one by one, as help lists them, so it grows with the engine.
-  test.setTimeout(180_000);
-  await stubCutoutModel(page);
-  await stubDenoiseModel(page);
-  await stubUpscaleModel(page);
-  await stubFaceModel(page, [{ x: 0.5, y: 0.5, size: 0.3 }]);
-  await start(page);
-  await openImage(page, photo('second photo.png'));
-  await openImage(page, photo('photo.png', 320, 200));
-  const { text } = await callTool(page, 'help', { topic: 'layers' }, 'ask');
-  // Camera RAW develops only a photo opened from a RAW file (camera-raw.spec.ts).
-  const kinds = [...text.matchAll(/^ {2}(layer:[a-z]+) — /gm)]
-    .map(([, toolId]) => toolId)
-    .filter((toolId) => toolId !== 'layer:raw');
-  expect(kinds.length).toBeGreaterThanOrEqual(40);
-  for (const toolId of kinds) {
-    await added(page, toolId);
-    await expectValidFile(page, toolId);
-    await undo(page);
-  }
+test.describe('with every model kept', () => {
+  // Their files are about 420 MB.
+  test.use({ diskProfile: true });
+
+  test('every engine layer adds to a photo and makes a file', async ({
+    page,
+  }) => {
+    // Adds the layers one by one, as help lists them, so it grows with the engine.
+    test.setTimeout(180_000);
+    await stubCutoutModel(page);
+    await stubDenoiseModel(page);
+    await stubUpscaleModel(page);
+    await stubColorizeModel(page);
+    await stubFaceModel(page, [{ x: 0.5, y: 0.5, size: 0.3 }]);
+    await start(page);
+    await openImage(page, photo('second photo.png'));
+    await openImage(page, photo('photo.png', 320, 200));
+    const { text } = await callTool(page, 'help', { topic: 'layers' }, 'ask');
+    // Camera RAW develops only a photo opened from a RAW file (camera-raw.spec.ts).
+    const kinds = [...text.matchAll(/^ {2}(layer:[a-z]+) — /gm)]
+      .map(([, toolId]) => toolId)
+      .filter((toolId) => toolId !== 'layer:raw');
+    expect(kinds.length).toBeGreaterThanOrEqual(40);
+    for (const toolId of kinds) {
+      await added(page, toolId);
+      await expectValidFile(page, toolId);
+      await undo(page);
+    }
+  });
 });
 
 test('effects render together at the photo’s size', async ({ page }) => {

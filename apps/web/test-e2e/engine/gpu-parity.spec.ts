@@ -19,6 +19,9 @@ import {
  * its results frozen beforehand.
  */
 
+// The models' files are about 490 MB.
+test.use({ diskProfile: true });
+
 type Parity = {
   kind?: string;
   max?: number;

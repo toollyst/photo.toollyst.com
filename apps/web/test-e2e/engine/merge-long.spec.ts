@@ -15,9 +15,12 @@ import { addLayer, decode, exported, newCanvas, start } from './agent';
  * raced against the clock.
  */
 
+// Its shots go to the scratch, gigabytes of them.
+test.use({ diskProfile: true });
+
 /**
  * 12 MP shots, 24 of them: past the preview's size, held in memory and on
- * the browser's scratch here (Playwright's own 2.1 GB), focus stacked, a
+ * the browser's scratch, focus stacked, a
  * full-size pass of about two seconds to edit under.
  */
 const WIDTH = 4000;
