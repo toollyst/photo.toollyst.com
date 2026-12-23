@@ -3,8 +3,9 @@ import type { FormValues } from '@photo/engine';
 /**
  * What a tile's small picture is drawn with, for the layers whose own
  * start changes little or nothing: enough to see what they do. Only the
- * picture: what is added starts as the menu says. By kind; the rest are
- * drawn as they are added.
+ * picture: what is added starts as the menu says, or for a filter as
+ * `starts.ts` does. By kind, or by the option of it that says what it
+ * does (`distort:zigzag`); the rest are drawn as they start.
  */
 export const SAMPLES: Readonly<Record<string, FormValues>> = {
   adjust: { saturation: 40, temperature: 35, contrast: 20 },
@@ -77,24 +78,57 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
     colorDetail: 0,
   },
   median: { radius: 4 },
-  'lens-flare': { brightness: 200 },
   sharpen: { amount: 250, radius: 2 },
   grain: { amount: 60 },
   // As it starts, its lines are thinner than a pixel here: all white.
   sketch: { detail: 2, darkness: 70 },
   // Alone, or with other photos open: always by the picture under it.
   displace: { from: 'under' },
+  // Filters that at a tile's size look like the photo, or like a blur of it.
+  'gallery:ocean-ripple': { strength: 100 },
+  'gallery:sprayed-strokes': { strength: 100 },
+  'gallery:smudge-stick': { size: 3, detail: 6, strength: 60 },
+  'gallery:angled-strokes': { size: 6, angle: 30 },
+  'gallery:crosshatch': { size: 2, strength: 100 },
+  'gallery:water-paper': { size: 2 },
+  'stylize:oil': { brush: 6 },
+  // And those whose size hides what is under them on a tile.
+  'gallery:texturizer': { size: 2 },
+  'gallery:rough-pastels': { size: 2 },
+  'gallery:underpainting': { size: 2 },
+  'gallery:conte-crayon': { size: 2 },
+  'gallery:chrome': { size: 2 },
+  'gallery:bas-relief': { size: 2 },
+  'gallery:neon-glow': { size: 2 },
 };
 
 /**
  * The layers whose tile keeps its icon: nothing can be shown truly before
  * they are set. NTSC changes only colors too strong for TV, a LUT needs its
  * file, Match color follows the photo picked, De-interlace mends only the
- * torn lines of a video still.
+ * torn lines of a video still. One of a filter's by its own key.
  */
 export const NO_PICTURE: ReadonlySet<string> = new Set([
   'ntsc',
   'lut',
   'match',
   'deinterlace',
+  // They move a tile's photo by a pixel or so at any of their settings
+  // (E-13).
+  'gallery:glass',
+  'stylize:wind',
 ]);
+
+/** A layer, or the option of it that says what it does: `gallery:glass`. */
+const keyOf = (kind: string, option?: string) =>
+  option ? `${kind}:${option}` : kind;
+
+/** What a tile's picture is drawn with beside its start; none, its icon. */
+export function sampleOf(
+  kind: string,
+  option?: string,
+): FormValues | undefined {
+  const key = keyOf(kind, option);
+  if (NO_PICTURE.has(kind) || NO_PICTURE.has(key)) return undefined;
+  return SAMPLES[key] ?? SAMPLES[kind] ?? {};
+}

@@ -13,6 +13,7 @@ import { SearchIcon } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type Ref,
+  type RefObject,
   useEffect,
   useEffectEvent,
   useId,
@@ -28,14 +29,14 @@ import {
   addItem,
   canDevelop,
   findItems,
-  itemById,
   moveIn,
-  recentIds,
+  recentItems,
   type TilePictures,
   useDeveloping,
 } from '../../../features/add-items';
 import { useBeginner } from '../../../shared/model/beginner';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
+import { GroupRow } from './group-row';
 import { Tile } from './tile';
 
 const RECENT = 'recent';
@@ -44,6 +45,12 @@ const RECENT = 'recent';
 const PHONE_ROWS = 240;
 /** A row of tiles and the room around it: what shows at the least. */
 const ONE_ROW = 100;
+
+/**
+ * A tab with headings, and how far down it was: where a filter was added
+ * from, so the next is laid over it from the same place.
+ */
+export type ReturnTo = { tab: string; top: number };
 
 const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
@@ -68,9 +75,12 @@ export function AddPanel({
   photoId,
   pictures,
   inputRef,
+  returnTo,
 }: {
   photoId: string;
   pictures: TilePictures;
+  /** Where to open again: kept by the sheet, for as long as its photo is. */
+  returnTo: RefObject<ReturnTo | null>;
   inputRef: Ref<HTMLInputElement>;
 }) {
   const t = useT();
@@ -80,11 +90,12 @@ export function AddPanel({
   const panel = useRef<HTMLDivElement>(null);
   const tiles = useRef<HTMLDivElement>(null);
   const tabRow = useRef<HTMLDivElement>(null);
+  const opening = useRef(true);
   // As it was when the sheet opened: using one moves nothing under a hand.
-  const [recent] = useState(() =>
-    recentIds().flatMap((id) => itemById(id) ?? []),
+  const [recent] = useState(recentItems);
+  const [tab, setTab] = useState(
+    returnTo.current?.tab ?? (recent.length ? RECENT : ADD_TABS[0].id),
   );
-  const [tab, setTab] = useState(recent.length ? RECENT : ADD_TABS[0].id);
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);
   const [said, setSaid] = useState('');
@@ -100,9 +111,9 @@ export function AddPanel({
     ...ADD_TABS,
   ];
   const finding = typed.trim() !== '';
-  const items = finding
-    ? findItems(ADD_ITEMS, typed, t)
-    : (tabs.find((each) => each.id === tab)?.items ?? []);
+  const shown = tabs.find((each) => each.id === tab);
+  const items = finding ? findItems(ADD_ITEMS, typed, t) : (shown?.items ?? []);
+  const groups = finding ? undefined : shown?.groups;
 
   // The texts' fonts load when the sheet opens, so each tile shows its face.
   useEffect(() => {
@@ -111,12 +122,19 @@ export function AddPanel({
     }
   }, []);
 
+  // Before anything is shown: down to where the last filter was added from.
+  useLayoutEffect(() => {
+    const list = tiles.current;
+    if (list && returnTo.current) list.scrollTop = returnTo.current.top;
+  }, [returnTo]);
   // The picked result, and the picked tab, stay in view.
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is typed changes the results
   useLayoutEffect(() => {
     const list = tiles.current;
     if (!list) return;
-    if (!active) list.scrollTop = 0;
+    // As it opened: `returnTo`'s place, or the top it is at.
+    if (opening.current) opening.current = false;
+    else if (!active) list.scrollTop = 0;
     else {
       list
         .querySelector('[aria-selected="true"]')
@@ -151,6 +169,10 @@ export function AddPanel({
       });
       return;
     }
+    // From a tab with headings, the next time opens there; else as ever.
+    returnTo.current = groups
+      ? { tab, top: tiles.current?.scrollTop ?? 0 }
+      : null;
     closeSheet(photoId);
     void addItem(photoId, item);
   };
@@ -211,22 +233,23 @@ export function AddPanel({
       : 'grid-cols-[repeat(auto-fill,minmax(140px,1fr))] max-sm:grid-cols-2',
   );
   const optionId = (index: number) => `${listId}-${index}`;
-  const list = items.map((item, index) => (
-    <Tile
-      key={item.id}
-      item={item}
-      pictures={pictures}
-      reason={reasonOf(item)}
-      busy={item.needs === 'raw' && developing}
-      option={
-        finding
-          ? { id: optionId(index), selected: index === active }
-          : undefined
-      }
-      onAdd={() => use(item)}
-      onDropped={() => closeSheet(photoId)}
-    />
-  ));
+  const tilesFor = (some: AddItem[]) =>
+    some.map((item, index) => (
+      <Tile
+        key={item.id}
+        item={item}
+        pictures={pictures}
+        reason={reasonOf(item)}
+        busy={item.needs === 'raw' && developing}
+        option={
+          finding
+            ? { id: optionId(index), selected: index === active }
+            : undefined
+        }
+        onAdd={() => use(item)}
+        onDropped={() => closeSheet(photoId)}
+      />
+    ));
 
   return (
     <div
@@ -289,39 +312,64 @@ export function AddPanel({
             ))}
           </TabsList>
         </div>
-        <div
-          ref={tiles}
-          data-tiles
-          className="-my-1 -mr-4 -ml-1 h-[348px] min-h-0 shrink overflow-y-auto overscroll-contain py-1 pr-[5px] pl-1 [scrollbar-gutter:stable] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:-mx-1 max-sm:h-[calc(50svh+8px)] max-sm:px-1 max-sm:scrollbar-none"
-          style={
-            phone && keyboard
-              ? { height: Math.max(ONE_ROW, keyboard.left - PHONE_ROWS) }
-              : undefined
-          }
-        >
-          {finding ? (
-            items.length ? (
-              <div
-                id={listId}
-                role="listbox"
-                aria-label={t('What to add')}
-                className={grid}
-              >
-                {list}
-              </div>
+        {/* The headings' row takes the top of the tiles' box, which stays. */}
+        <div className="relative flex min-h-0 shrink flex-col">
+          {groups ? <GroupRow groups={groups} tiles={tiles} /> : null}
+          <div
+            ref={tiles}
+            data-tiles
+            className={cn(
+              '-my-1 -mr-4 -ml-1 h-[348px] min-h-0 shrink overflow-y-auto overscroll-contain py-1 pr-[5px] pl-1 [scrollbar-gutter:stable] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:-mx-1 max-sm:h-[calc(50svh+8px)] max-sm:px-1 max-sm:scrollbar-none',
+              groups &&
+                'scroll-pt-(--row) pt-(--row) [--row:40px] [clip-path:inset(var(--row)_0_0_0)] max-sm:[--row:52px] pointer-coarse:[--row:52px]',
+            )}
+            style={
+              phone && keyboard
+                ? { height: Math.max(ONE_ROW, keyboard.left - PHONE_ROWS) }
+                : undefined
+            }
+          >
+            {finding ? (
+              items.length ? (
+                <div
+                  id={listId}
+                  role="listbox"
+                  aria-label={t('What to add')}
+                  className={grid}
+                >
+                  {tilesFor(items)}
+                </div>
+              ) : (
+                <p
+                  role="status"
+                  className="m-0 py-8 text-center text-sm text-muted-foreground"
+                >
+                  {t('Nothing by that name.')}
+                </p>
+              )
             ) : (
-              <p
-                role="status"
-                className="m-0 py-8 text-center text-sm text-muted-foreground"
-              >
-                {t('Nothing by that name.')}
-              </p>
-            )
-          ) : (
-            <TabsContent key={tab} value={tab} className={grid}>
-              {list}
-            </TabsContent>
-          )}
+              <TabsContent key={tab} value={tab} className={groups ? '' : grid}>
+                {groups
+                  ? groups.map((group) => (
+                      <section
+                        key={group.id}
+                        data-group={group.id}
+                        aria-labelledby={`${listId}-${group.id}`}
+                        className="not-first:mt-4"
+                      >
+                        <h3
+                          id={`${listId}-${group.id}`}
+                          className="m-0 pb-2 text-xs font-medium text-muted-foreground"
+                        >
+                          {t(group.name)}
+                        </h3>
+                        <div className={grid}>{tilesFor(group.items)}</div>
+                      </section>
+                    ))
+                  : tilesFor(items)}
+              </TabsContent>
+            )}
+          </div>
         </div>
       </Tabs>
       {phone ? null : (

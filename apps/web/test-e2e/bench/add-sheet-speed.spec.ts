@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import {
+  largeScene,
   openAdd,
-  scene,
   steps,
   tilePictures,
   tilesAsked,
@@ -28,6 +28,8 @@ const ICONS = [
   'Match color',
   'Camera RAW',
   'De-interlace',
+  'Glass',
+  'Wind',
 ];
 
 const ms = (all: number[]) => {
@@ -76,37 +78,21 @@ const timeTiles = (page: Page) =>
     } as typeof send;
   });
 
-/** The scene as a camera's 24 MP JPEG, made large by the page. */
-async function largeScene(page: Page) {
-  const base64 = await page.evaluate(
-    async (small) => {
-      const image = await createImageBitmap(await (await fetch(small)).blob());
-      const canvas = new OffscreenCanvas(6000, 4000);
-      canvas.getContext('2d')?.drawImage(image, 0, 0, 6000, 4000);
-      const blob = await canvas.convertToBlob({ type: 'image/jpeg' });
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      let text = '';
-      for (const byte of bytes) text += String.fromCharCode(byte);
-      return btoa(text);
-    },
-    `data:image/png;base64,${scene(1500, 1000).buffer.toString('base64')}`,
-  );
-  return {
-    name: 'large.jpg',
-    mimeType: 'image/jpeg',
-    buffer: Buffer.from(base64, 'base64'),
-  };
-}
-
-/** From the press of a tab until every tile in view has its picture or none to have. */
-const fillTime = (page: Page, tab: string) =>
+/**
+ * From the press of a tab, or from the tiles scrolled down to `to`, until
+ * every tile in view has its picture or none to have.
+ */
+const fillTime = (page: Page, to: string | number) =>
   page.evaluate(
-    async ({ name, icons }) => {
+    async ({ to, icons }) => {
       const press = [...document.querySelectorAll('[role="tab"]')].find(
-        (one) => one.textContent === name,
-      ) as HTMLElement;
+        (one) => one.textContent === to,
+      ) as HTMLElement | undefined;
       const start = performance.now();
-      press.click();
+      if (typeof to === 'number') {
+        const tiles = document.querySelector('[data-tiles]') as HTMLElement;
+        tiles.scrollTop = to;
+      } else press?.click();
       const frame = () => new Promise((next) => requestAnimationFrame(next));
       for (;;) {
         await frame();
@@ -132,7 +118,7 @@ const fillTime = (page: Page, tab: string) =>
         if (performance.now() - start > 30_000) throw new Error('never filled');
       }
     },
-    { name: tab, icons: ICONS },
+    { to, icons: ICONS },
   );
 
 /**
@@ -208,11 +194,21 @@ test('the Add sheet on a 24 MP photo', async ({ page }) => {
   const [step] = await steps(page);
   const stepId = step.stepId as string;
 
-  for (const tab of ['Adjustments', 'Effects']) {
+  for (const tab of ['Adjustments', 'Effects', 'Filters']) {
     await openAdd(page);
     const { time, tiles } = await fillTime(page, tab);
     console.log(`${tab}: ${tiles} tiles in view in ${Math.round(time)} ms`);
     expect(time).toBeLessThan(2000);
+    // On down, a screenful at a time.
+    const [height, whole] = await page
+      .locator('[data-tiles]')
+      .evaluate((each) => [each.clientHeight, each.scrollHeight]);
+    const stops: number[] = [];
+    for (let top = height; top < whole - height; top += height) {
+      stops.push((await fillTime(page, top)).time);
+    }
+    console.log(`${tab}, scrolled on:`, stops.map(Math.round));
+    expect(Math.max(0, ...stops)).toBeLessThan(2000);
     // The rest of the tab, for the slowest tile.
     await tilePictures(page, ICONS);
     await page.keyboard.press('Escape');
@@ -240,7 +236,7 @@ test('the Add sheet on a 24 MP photo', async ({ page }) => {
     await settle(page);
     const asked = await tilesAsked(page);
     await sheet
-      .getByRole('tab', { name: 'Effects' })
+      .getByRole('tab', { name: 'Filters' })
       .click({ noWaitAfter: true });
     drawing.push(await editTime(page, stepId, next(), PICTURES));
     // The tiles were being drawn.

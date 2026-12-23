@@ -38,14 +38,7 @@ import {
  * The tiles that keep an icon: nothing true can be shown before they are
  * set, or drawing them would download a model (Colorize).
  */
-const ICONS = [
-  'Colorize',
-  'NTSC colors',
-  'LUT',
-  'Match color',
-  'Camera RAW',
-  'De-interlace',
-];
+const ICONS = ['Colorize', 'LUT', 'Match color', 'Camera RAW'];
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -117,13 +110,17 @@ test.describe('over a photo', () => {
     page,
   }) => {
     test.setTimeout(240_000);
-    for (const tab of ['Adjustments', 'Effects']) {
+    // The filters are filters.spec.ts's.
+    for (const [tab, least] of [
+      ['Adjustments', 28],
+      ['Effects', 7],
+    ] as const) {
       let sheet = await openAdd(page);
       await sheet.getByRole('tab', { name: tab }).click();
       const names = await page
         .locator('[data-tiles] button:not([aria-disabled])')
         .allInnerTexts();
-      expect(names.length).toBeGreaterThan(20);
+      expect(names.length).toBeGreaterThanOrEqual(least);
       await page.keyboard.press('Escape');
       for (const name of names) {
         sheet = await openAdd(page);
@@ -133,12 +130,7 @@ test.describe('over a photo', () => {
         const added = await steps(page);
         expect(added, name).toHaveLength(1);
         // Never the values its small picture was drawn with.
-        const started =
-          name === 'Levels'
-            ? { auto: false }
-            : name === 'Displace'
-              ? { from: 'under' }
-              : undefined;
+        const started = name === 'Levels' ? { auto: false } : undefined;
         expect(added[0].values, name).toEqual(started);
         await undo(page);
         await expect.poll(() => toolIds(page), name).toEqual([]);
@@ -423,6 +415,7 @@ test.describe('over a photo', () => {
       'Images',
       'Adjustments',
       'Effects',
+      'Filters',
     ]);
     await expect(sheet.getByRole('tab', { name: 'Text' })).toHaveAttribute(
       'aria-selected',
@@ -457,7 +450,7 @@ test.describe('over a photo', () => {
       Storage.prototype.setItem = blocked;
     });
     sheet = await openAdd(page);
-    await expect(sheet.getByRole('tab')).toHaveCount(5);
+    await expect(sheet.getByRole('tab')).toHaveCount(6);
     await page.keyboard.type('sepia');
     await page.keyboard.press('Enter');
     await expect.poll(() => toolIds(page)).toEqual(['layer:filter']);
@@ -480,7 +473,13 @@ test.describe('over a photo', () => {
       ).toEqual([]);
       expect(await tabsAt(), when).toEqual(tabs);
     };
-    for (const tab of ['Shapes', 'Images', 'Effects', 'Adjustments']) {
+    for (const tab of [
+      'Shapes',
+      'Images',
+      'Effects',
+      'Filters',
+      'Adjustments',
+    ]) {
       await sheet.getByRole('tab', { name: tab }).click();
       await same(tab);
     }
@@ -634,10 +633,11 @@ test('a picture whose layer can’t be drawn leaves its icon, and the next are d
   await page.goto('/');
   await openWithPicker(page, [scene()]);
   const sheet = await openAdd(page);
-  await sheet.getByRole('tab', { name: 'Effects' }).click();
+  await sheet.getByRole('tab', { name: 'Filters' }).click();
   const tile = (name: string) =>
     sheet.getByRole('button', { name, exact: true });
-  for (const name of ['Blur', 'Distort', 'Offset', 'Shear']) {
+  await tile('Displace').scrollIntoViewIfNeeded();
+  for (const name of ['Four-way mirror', 'Offset', 'Shear']) {
     await expect(tile(name).locator('img')).toBeVisible();
   }
   await expect(tile('Displace').locator('img')).toHaveCount(0);
@@ -766,7 +766,8 @@ test('in Korean, found in Korean and in English', async ({ page }) => {
     ['곡선', '커브'],
     ['curves', '커브'],
     ['흑백', '흑백'],
-    ['모자이크', '픽셀화'],
+    ['모자이크', '모자이크'],
+    ['픽셀화', '모자이크'],
     ['크기', '이미지 크기'],
     ['업스케일', '이미지 크기'],
     ['인쇄', '이미지 크기'],

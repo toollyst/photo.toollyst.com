@@ -1,5 +1,5 @@
 import { getLayerSpec, layerSchema, normalizeValue } from '@photo/engine';
-import { layerMenu, layerTools } from '@photo/engine-tools';
+import { layerMenu, layerTools, layerVariants } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';
 
 import { ADD_ITEMS, ADD_TABS } from '../src/features/add-items';
@@ -45,16 +45,33 @@ describe('what the Add sheet offers', () => {
     expect(misplaced(sheetKinds, [...elsewhere, 'blur'])).toEqual(['blur']);
   });
 
-  test('adjustments and effects are the menu’s, but Repeat and Matting, between Camera RAW and Colorize', () => {
+  test('adjustments, effects and filters are the menu’s, but Repeat and Matting, beside Camera RAW and Colorize', () => {
+    const onFilters = new Set(kindsOn('filters'));
+    const rest = (label: string) =>
+      menuKinds(label).filter((kind) => !onFilters.has(kind));
     expect(kindsOn('adjustments')).toEqual([
       'raw',
-      ...menuKinds('Adjustment'),
+      ...rest('Adjustment'),
       'colorize',
     ]);
     expect(kindsOn('effects')).toEqual(
-      menuKinds('Effect').filter(
-        (kind) => kind !== 'repeat' && kind !== 'matting',
-      ),
+      rest('Effect').filter((kind) => kind !== 'repeat' && kind !== 'matting'),
+    );
+    expect(
+      [
+        ...kindsOn('adjustments'),
+        ...kindsOn('effects'),
+        ...onFilters,
+        'repeat',
+        'matting',
+      ].sort(),
+    ).toEqual(
+      [
+        ...menuKinds('Adjustment'),
+        ...menuKinds('Effect'),
+        'raw',
+        'colorize',
+      ].sort(),
     );
     expect(menuKinds('Effect')).toEqual(
       expect.arrayContaining(['repeat', 'matting']),
@@ -78,13 +95,21 @@ describe('what the Add sheet offers', () => {
     const kinds = new Set(
       ADD_ITEMS.flatMap((item) => (item.preview ? item.kind : [])),
     );
-    for (const [kind, values] of Object.entries(SAMPLES)) {
-      expect(kinds.has(kind), kind).toBe(true);
+    for (const [key, values] of Object.entries(SAMPLES)) {
+      // A layer, or one of the things a filter does.
+      const [kind, option] = key.split(':');
+      expect(kinds.has(kind), key).toBe(true);
+      if (option) {
+        expect(
+          layerVariants(kind).map(({ value }) => value),
+          key,
+        ).toContain(option);
+      }
       const spec = getLayerSpec(kind);
       const schema = spec ? layerSchema(spec) : {};
-      for (const [key, value] of Object.entries(values)) {
-        expect(schema[key], `${kind}.${key}`).toBeDefined();
-        expect(normalizeValue(schema[key], value), `${kind}.${key}`).toEqual(
+      for (const [prop, value] of Object.entries(values)) {
+        expect(schema[prop], `${key}.${prop}`).toBeDefined();
+        expect(normalizeValue(schema[prop], value), `${key}.${prop}`).toEqual(
           value,
         );
       }

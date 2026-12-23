@@ -133,6 +133,35 @@ export const watchTiles = (page: Page, { breakDisplace = false } = {}) =>
     } as typeof send;
   }, breakDisplace);
 
+/** The scene as a camera's 24 MP JPEG, made large by the page. */
+export async function largeScene(page: Page): Promise<TestFile> {
+  const base64 = await page.evaluate(
+    async (small) => {
+      const image = await createImageBitmap(await (await fetch(small)).blob());
+      const canvas = new OffscreenCanvas(6000, 4000);
+      canvas.getContext('2d')?.drawImage(image, 0, 0, 6000, 4000);
+      const blob = await canvas.convertToBlob({ type: 'image/jpeg' });
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let text = '';
+      for (const byte of bytes) text += String.fromCharCode(byte);
+      return btoa(text);
+    },
+    `data:image/png;base64,${scene(1500, 1000).buffer.toString('base64')}`,
+  );
+  return {
+    name: 'large.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(base64, 'base64'),
+  };
+}
+
+/**
+ * The filters whose tile keeps an icon: they mend what this photo has not
+ * (De-interlace, NTSC colors), or change a tile's photo by hardly a pixel
+ * at any of their settings (docs/build/items/S-17.md).
+ */
+export const FILTER_ICONS = ['Glass', 'Wind', 'De-interlace', 'NTSC colors'];
+
 /** How far a picture is from the photo's small copy, of 255, to be seen. */
 export const SEEN = 3;
 
@@ -155,6 +184,8 @@ export type Shown = {
   apart: number;
   /** How much its light varies: the standard deviation, 0–255. */
   varied: number;
+  /** Its bytes, told apart: two tiles that show the same have the same. */
+  print: string;
   /** The picture's pixels, and its box's on this screen. */
   picture: [number, number];
   box: [number, number];
@@ -223,8 +254,11 @@ export async function tilePictures(page: Page, icons: readonly string[]) {
         light.reduce((all, one) => all + (one - mean) ** 2, 0) / light.length,
       );
       const { width, height } = getComputedStyle(picture);
+      const digest = await crypto.subtle.digest('SHA-256', now.data);
+      const print = [...new Uint8Array(digest, 0, 8)].join('.');
       return {
         varied,
+        print,
         apart: same ? sum / ((now.data.length / 4) * 3) : -1,
         picture: [picture.naturalWidth, picture.naturalHeight],
         box: [

@@ -7,7 +7,12 @@ export type Findable = {
   words?: string;
   /** Its layer's own choices: Mosaic, Oil … */
   options?: readonly string[];
+  /** The layer it is one choice of: Filter gallery. */
+  of?: string;
 };
+
+/** Without its spaces: `스테인드글라스` finds 스테인드 글라스. */
+const joined = (text: string) => text.replace(/\s+/g, '');
 
 const norm = (text: string) => text.normalize('NFC').toLowerCase().trim();
 
@@ -17,23 +22,35 @@ const both = (text: string, t: Translate) => [norm(t(text)), norm(text)];
 /**
  * How well an item fits what was typed (0 best), or null when a word of it
  * is nowhere: the whole name, a whole word, the start of the name, the start
- * of a word, in the name, in a word, one of its layer's choices.
+ * of a word, in the name, in a word, one of its layer's choices, and last
+ * what holds it only with the spaces left out.
  */
 function rank(item: Findable, typed: string, t: Translate): number | null {
   const query = norm(typed).replace(/\s+/g, ' ');
   const parts = query.split(' ');
   const names = both(item.name, t);
-  const words = item.words
-    ? both(item.words, t).flatMap((list) => list.split(',').map(norm))
-    : [];
+  const words = [
+    ...(item.of ? both(item.of, t) : []),
+    ...(item.words
+      ? both(item.words, t).flatMap((list) => list.split(',').map(norm))
+      : []),
+  ];
   const options = (item.options ?? []).flatMap((option) => both(option, t));
-  const all = [...names, ...words, ...options].join('\n');
-  if (!parts.every((part) => all.includes(part))) return null;
+  const every = [...names, ...words, ...options];
+  const all = every.join('\n');
+  // The same but for its spaces is the same: how people type a name.
+  const bare = joined(query);
+  const is = (text: string) => joined(text) === bare;
+  const starts = (text: string) => joined(text).startsWith(bare);
+  if (!parts.every((part) => all.includes(part))) {
+    if (names.some(is)) return 0;
+    return every.some((text) => joined(text).includes(bare)) ? 7 : null;
+  }
   const allIn = (text: string) => parts.every((part) => text.includes(part));
-  if (names.includes(query)) return 0;
-  if (words.includes(query)) return 1;
-  if (names.some((name) => name.startsWith(query))) return 2;
-  if (words.some((word) => word.startsWith(query))) return 3;
+  if (names.some(is)) return 0;
+  if (words.some(is)) return 1;
+  if (names.some(starts)) return 2;
+  if (words.some(starts)) return 3;
   if (names.some(allIn)) return 4;
   if (words.some(allIn)) return 5;
   return 6;

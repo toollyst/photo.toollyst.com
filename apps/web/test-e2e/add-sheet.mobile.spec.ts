@@ -86,7 +86,7 @@ test('two tiles across, each picture no larger than the screen draws it', async 
     .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top));
   expect(tops[1]).toBe(tops[0]);
   expect(tops[2]).toBeGreaterThan(tops[0]);
-  const { shown } = await tilePictures(page, ['NTSC colors', 'De-interlace']);
+  const { shown } = await tilePictures(page, []);
   for (const { name, apart, varied, picture, box } of shown) {
     expect(apart, name).toBeGreaterThanOrEqual(SEEN);
     expect(varied, name).toBeGreaterThanOrEqual(VARIED);

@@ -6,9 +6,11 @@ export {
   ADD_ITEMS,
   ADD_TABS,
   type AddItem,
+  type AddTab,
   addItem,
   addItemById,
   itemById,
+  recentItems,
 } from './model/items';
 export { recentIds } from './model/recent';
 export { findItems, moveIn } from './model/search';

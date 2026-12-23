@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { photoPictures, TilePictures } from '../../../features/add-items';
 import { useBeginner } from '../../../shared/model/beginner';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
-import { AddPanel } from './add-panel';
+import { AddPanel, type ReturnTo } from './add-panel';
 
 const close = () => useBeginner.getState().setSheet(null);
 
@@ -55,6 +55,7 @@ function PhotoAddSheet({ photoId }: { photoId: string }) {
   const phone = useIsPhone();
   const pictures = usePictures(photoId, open);
   const search = useRef<HTMLInputElement>(null);
+  const returnTo = useRef<ReturnTo | null>(null);
   // Typing finds at once. Not under a finger: the keyboard would cover the
   // sheet before anything was asked for.
   useEffect(() => {
@@ -64,7 +65,12 @@ function PhotoAddSheet({ photoId }: { photoId: string }) {
   }, [open, phone]);
 
   const panel = (
-    <AddPanel photoId={photoId} pictures={pictures} inputRef={search} />
+    <AddPanel
+      photoId={photoId}
+      pictures={pictures}
+      inputRef={search}
+      returnTo={returnTo}
+    />
   );
   if (phone) {
     return (

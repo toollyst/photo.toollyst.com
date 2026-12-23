@@ -17,7 +17,9 @@ import {
 import {
   getTool,
   type LayerChoice,
+  type LayerVariant,
   layerMenu,
+  startVariant,
   textPresets,
 } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
@@ -41,10 +43,12 @@ import { useBeginner } from '../../../shared/model/beginner';
 import { openImageSize } from '../../../shared/model/image-size';
 import { addCameraRaw } from './camera-raw';
 import { isElsewhere } from './elsewhere';
+import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
 import { addFraming } from './framing';
 import { addOver } from './over';
-import { noteRecent } from './recent';
-import { NO_PICTURE, SAMPLES } from './samples';
+import { noteRecent, recentIds } from './recent';
+import { sampleOf } from './samples';
+import { startValues } from './starts';
 import { WORDS } from './words';
 
 /** A point on the photo, 0–1 of the picture: where a dragged item lands. */
@@ -74,6 +78,8 @@ export type AddItem = {
   words?: string;
   /** Its layer's own choices, found too. */
   options?: string[];
+  /** The layer it is one choice of, found by its name too: Filter gallery. */
+  of?: string;
   /** What must be there first: another open photo, a camera RAW original. */
   needs?: 'photo' | 'raw';
   /** What its tile's small picture is drawn with; its icon without. */
@@ -82,7 +88,13 @@ export type AddItem = {
   add: (photoId: string, at?: DropPoint) => boolean | Promise<boolean>;
 };
 
-export type AddTab = { id: string; name: string; items: AddItem[] };
+export type AddTab = {
+  id: string;
+  name: string;
+  items: AddItem[];
+  /** Its items under headings, to go to from a row over them. */
+  groups?: { id: string; name: string; items: AddItem[] }[];
+};
 
 /**
  * Before adding: nothing selected, so the new thing gets a layer of its
@@ -351,24 +363,25 @@ const imageItems: AddItem[] = [
   },
 ];
 
-/** Displace moves the photo by another one: alone, by the picture under it. */
-const startOf = (
-  photoId: string,
-  choice: LayerChoice,
-): FormValues | undefined =>
-  kindOf(choice) === 'displace' && !hasOther(photoId)
-    ? { ...choice.values, from: 'under' }
-    : choice.values;
+type OverGroup = 'Adjustment' | 'Effect';
 
-/** The menu's adjustments or effects, but those another screen adds. */
-const overItems = (group: 'Adjustment' | 'Effect'): AddItem[] =>
+/** What the sheet keeps of an adjustment or effect: `effect:blur`. */
+const overId = (group: OverGroup, kind: string) =>
+  `${group.toLowerCase()}:${kind}`;
+
+/** The menu's adjustments or effects, but those another screen or tab adds. */
+const overItems = (group: OverGroup): AddItem[] =>
   menuItems(group)
-    .filter((choice) => !isElsewhere(kindOf(choice)))
+    .filter((choice) => {
+      const kind = kindOf(choice);
+      return !isElsewhere(kind) && !isFilter(kind);
+    })
     .map((choice) => {
       const kind = kindOf(choice);
       const { toolId, values } = choice;
+      const sample = sampleOf(kind);
       return {
-        id: `${group.toLowerCase()}:${kind}`,
+        id: overId(group, kind),
         kind,
         name: choice.name,
         icon: choice.icon,
@@ -376,13 +389,77 @@ const overItems = (group: 'Adjustment' | 'Effect'): AddItem[] =>
         words: WORDS[kind],
         options: optionsOf(kind),
         needs: kind === 'match' ? 'photo' : undefined,
-        preview: NO_PICTURE.has(kind)
-          ? undefined
-          : { toolId, values: { ...values, ...SAMPLES[kind] } },
-        add: (photoId) =>
-          addOver(photoId, { toolId, values: startOf(photoId, choice) }),
+        preview: sample && { toolId, values: { ...values, ...sample } },
+        add: (photoId) => addOver(photoId, { toolId, values }),
       };
     });
+
+/** The menu's entry a filter's layer is, and the group it is in. */
+const filterChoices = new Map(
+  (['Adjustment', 'Effect'] as const).flatMap((group) =>
+    menuItems(group)
+      .filter((choice) => isFilter(kindOf(choice)))
+      .map((choice) => [kindOf(choice), { group, choice }] as const),
+  ),
+);
+
+/**
+ * A filter's values as it goes on this photo: what its tile says it does,
+ * its sizes grown with the photo. Displace moves the photo by another one:
+ * alone, by the picture under it.
+ */
+function filterValues(
+  photoId: string,
+  kind: string,
+  variant?: LayerVariant,
+): FormValues | undefined {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const { width, height } = photo ? layerFrame(photo) : { width: 0, height: 0 };
+  const values = {
+    ...(variant && { [variant.prop]: variant.value }),
+    ...startValues(kind, variant?.value, Math.max(width, height)),
+    ...(kind === 'displace' && !hasOther(photoId) && { from: 'under' }),
+  };
+  return Object.keys(values).length ? values : undefined;
+}
+
+/** A tile of the Filters tab: a layer, or one of the things it does. */
+function filterItem(kind: string, variant?: LayerVariant): AddItem {
+  const found = filterChoices.get(kind);
+  if (!found) throw new Error(`"${kind}" is not on the menu.`);
+  const { toolId, name, icon } = found.choice;
+  const id = overId(found.group, kind);
+  const sample = sampleOf(kind, variant?.value);
+  return {
+    id: variant ? `${id}:${variant.value}` : id,
+    kind,
+    name: variant?.name ?? name,
+    icon,
+    draggable: false,
+    words: WORDS[kind],
+    options: variant ? [variant.label] : optionsOf(kind),
+    of: variant && name,
+    preview: sample && {
+      toolId,
+      values: {
+        ...(variant && { [variant.prop]: variant.value }),
+        ...startValues(kind, variant?.value, 0),
+        ...sample,
+      },
+    },
+    add: (photoId) =>
+      addOver(photoId, {
+        toolId,
+        values: filterValues(photoId, kind, variant),
+      }),
+  };
+}
+
+const filterGroups = FILTER_GROUPS.map((group) => ({
+  id: group.id,
+  name: group.name,
+  items: tilesOf(group).map(({ kind, variant }) => filterItem(kind, variant)),
+}));
 
 /** The photo developed again from its camera data: a feature, not a menu's layer. */
 const rawItem: AddItem = {
@@ -421,6 +498,12 @@ export const ADD_TABS: AddTab[] = [
     items: [rawItem, ...overItems('Adjustment'), colorizeItem],
   },
   { id: 'effects', name: msg('Effects'), items: overItems('Effect') },
+  {
+    id: 'filters',
+    name: msg('Filters'),
+    items: filterGroups.flatMap(({ items }) => items),
+    groups: filterGroups,
+  },
 ];
 
 /** Whether another photo is open beside this one. */
@@ -435,7 +518,21 @@ export const ADD_ITEMS: AddItem[] = ADD_TABS.flatMap((tab) => tab.items);
 
 const byId = new Map(ADD_ITEMS.map((item) => [item.id, item]));
 
-export const itemById = (id: string): AddItem | undefined => byId.get(id);
+/**
+ * The item of an id, or, for a whole filter's (kept when it was one tile),
+ * what its layer starts as.
+ */
+export function itemById(id: string): AddItem | undefined {
+  const kind = id.split(':')[1];
+  return (
+    byId.get(id) ?? (kind ? byId.get(`${id}:${startVariant(kind)}`) : undefined)
+  );
+}
+
+/** What was added last, the newest first, each once. */
+export const recentItems = (): AddItem[] => [
+  ...new Set(recentIds().flatMap((id) => itemById(id) ?? [])),
+];
 
 /** Adds an item, and notes it as the last one used when something came of it. */
 export async function addItem(

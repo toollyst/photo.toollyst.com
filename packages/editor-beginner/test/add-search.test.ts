@@ -10,6 +10,10 @@ const KO: Record<string, string> = {
   Shear: '기울이기 곡선',
   'Black & white': '흑백',
   Mosaic: '모자이크',
+  'Stained glass': '스테인드 글라스',
+  Glass: '유리',
+  Pinch: '핀치',
+  'Filter gallery': '필터 갤러리',
 };
 const ko: Translate = (text, vars) => plainText(KO[text] ?? text, vars);
 const en: Translate = plainText;
@@ -26,9 +30,36 @@ describe('finding what to add', () => {
   });
 
   test('by its layer’s own choices, after names and words', () => {
-    expect(names('모자이크', ko)).toContain('Pixelate');
-    expect(names('mosaic')[0]).toBe('Pixelate');
-    expect(names('crystallize')).toEqual(['Pixelate']);
+    expect(names('모자이크', ko)[0]).toBe('Mosaic');
+    expect(names('mosaic')[0]).toBe('Mosaic');
+    expect(names('crystallize')).toEqual(['Crystallize']);
+    // A layer of one tile is still found by what it can do.
+    expect(names('gaussian')).toContain('Blur');
+  });
+
+  test('all a layer does, by its name', () => {
+    const gallery = names('Filter gallery');
+    expect(gallery).toHaveLength(47);
+    expect(gallery).toEqual(
+      expect.arrayContaining(['Watercolor', 'Stained glass', 'Glass']),
+    );
+    expect(names('필터 갤러리', ko)).toHaveLength(47);
+    // By what its settings call it, too.
+    expect(names('left onto right')).toContain('Left mirror');
+  });
+
+  test('typed with its spaces or without', () => {
+    for (const typed of [
+      '스테인드글라스',
+      '스테인드 글라스',
+      '글라스 스테인드',
+    ]) {
+      expect(names(typed, ko)[0], typed).toBe('Stained glass');
+    }
+    expect(names('stainedglass')[0]).toBe('Stained glass');
+    expect(names('stained glass')[0]).toBe('Stained glass');
+    expect(names('핀치', ko)[0]).toBe('Pinch');
+    expect(names('pinch')[0]).toBe('Pinch');
   });
 
   test('its own name before another’s word for it', () => {
