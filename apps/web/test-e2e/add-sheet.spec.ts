@@ -22,6 +22,7 @@ import {
   openWithPicker,
   photo,
   settle,
+  stubColorizeModel,
   test,
   ui,
   wrappedLabels,
@@ -33,8 +34,12 @@ import {
  * over what is selected with its values in reach.
  */
 
-/** The tiles that keep an icon: nothing true can be shown before they are set. */
+/**
+ * The tiles that keep an icon: nothing true can be shown before they are
+ * set, or drawing them would download a model (Colorize).
+ */
 const ICONS = [
+  'Colorize',
   'NTSC colors',
   'LUT',
   'Match color',
@@ -102,6 +107,8 @@ for (const ratio of [1, 2]) {
 
 test.describe('over a photo', () => {
   test.beforeEach(async ({ page }) => {
+    // Every tile is added below; Colorize runs its model.
+    await stubColorizeModel(page);
     await page.goto('/');
     await openWithPicker(page, [photo('photo.png', 640, 400)]);
   });
@@ -760,6 +767,11 @@ test('in Korean, found in Korean and in English', async ({ page }) => {
     ['curves', '커브'],
     ['흑백', '흑백'],
     ['모자이크', '픽셀화'],
+    ['크기', '이미지 크기'],
+    ['업스케일', '이미지 크기'],
+    ['인쇄', '이미지 크기'],
+    ['상품', '상품 사진 틀'],
+    ['색 입히기', '색 입히기'],
   ]) {
     await search(sheet).fill(typed);
     await expect(first, typed).toHaveText(found);

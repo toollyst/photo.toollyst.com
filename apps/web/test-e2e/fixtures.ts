@@ -355,6 +355,18 @@ async function writeModelFiles(files: KeptFile[]) {
   }
 }
 
+/**
+ * A model's download arrives broken (not the file the catalog names): it
+ * fails the check, as a dropped connection does, without the browser's own
+ * console line for an HTTP error.
+ */
+const breakModelDownloads = (page: Page) =>
+  page
+    .context()
+    .route('https://huggingface.co/**', (route) =>
+      route.fulfill({ body: 'not the model' }),
+    );
+
 /** After `stubCutoutModel(page, { fail: true })`: the model can be had again, as when the network is back. */
 export async function bringCutoutModel(page: Page) {
   await page.context().unroute('https://huggingface.co/**');
@@ -506,17 +518,7 @@ export async function stubCutoutModel(
   { delay = 0, fail = false, hold = 0 } = {},
 ) {
   await standInOnnx(page, delay, hold);
-  if (fail) {
-    // A download that arrives broken (not the file the catalog names): it
-    // fails the check, as a dropped connection does, without the browser's
-    // own console line for an HTTP error.
-    await page
-      .context()
-      .route('https://huggingface.co/**', (route) =>
-        route.fulfill({ body: 'not the model' }),
-      );
-    return;
-  }
+  if (fail) return breakModelDownloads(page);
   await keepModelFiles(page, keptItem('cutout'));
 }
 
@@ -529,10 +531,75 @@ export async function stubEraseModel(page: Page) {
 /**
  * The upscale models (each device's own), kept on the device, over the
  * stand-in runtime: nearest neighbour, so an edge stays where it was.
+ * `fail` keeps nothing and fails the download instead.
  */
-export async function stubUpscaleModel(page: Page) {
+export async function stubUpscaleModel(page: Page, { fail = false } = {}) {
   await standInOnnx(page);
-  await keepModelFiles(page, keptItem('upscale'));
+  if (fail) await breakModelDownloads(page);
+  else await keepModelFiles(page, keptItem('upscale'));
+}
+
+/** After `stubUpscaleModel(page, { fail: true })`: the model can be had again. */
+export async function bringUpscaleModel(page: Page) {
+  await page.context().unroute('https://huggingface.co/**');
+  await page.evaluate(writeModelFiles, keptItem('upscale'));
+}
+
+/**
+ * A stand-in for ONNX Runtime Web with the colorize model: it refuses a
+ * copy that isn't gray, and colors the left half red (a 40, b 30) and the
+ * right half blue (a 20, b −60). The model's host answers nothing,
+ * counted in `downloads`.
+ */
+export async function stubColorizeModel(page: Page) {
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `
+export const env = { wasm: {} };
+export class Tensor {
+  constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
+}
+const colorize = ({ input }) => {
+  const [, , h, w] = input.dims;
+  if (h !== 512 || w !== 512) throw new Error('not 512');
+  const plane = w * h;
+  for (let i = 0; i < plane; i++) {
+    if (input.data[i] !== input.data[plane + i] || input.data[i] !== input.data[2 * plane + i]) {
+      throw new Error('not gray');
+    }
+  }
+  const data = new Float32Array(2 * plane);
+  for (let i = 0; i < plane; i++) {
+    const left = i % w < w / 2;
+    data[i] = left ? 40 : 20;
+    data[plane + i] = left ? 30 : -60;
+  }
+  return { output: { data, dims: [1, 2, h, w] } };
+};
+const MODELS = {
+  'ddcolor-tiny-512-f16-1': { inputNames: ['input'], outputNames: ['output'], run: colorize },
+};
+export const InferenceSession = {
+  async create(model) {
+    const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
+    const found = MODELS[id];
+    if (!found) throw new Error('no model');
+    return { ...found, run: async (feeds) => found.run(feeds) };
+  },
+};`,
+      }),
+    );
+  const downloads = { count: 0 };
+  await page.context().route('https://huggingface.co/edgetools/**', (route) => {
+    downloads.count++;
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await keepModelFiles(page, keptItem('colorize'));
+  return { downloads };
 }
 
 /**
