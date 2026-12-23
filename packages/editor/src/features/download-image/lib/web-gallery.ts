@@ -80,7 +80,7 @@ export async function galleryPhotos(
   );
   const files = [...pages, ...pictures];
   // Of each photo's large picture: its thumbnail lacks the same.
-  const smaller = allSaid(...large.map((entry) => entry.smaller));
+  const smaller = allSaid(...large.flatMap((entry) => entry.smaller ?? []));
   return {
     blob: await createZip(files),
     name: 'Web gallery.zip',

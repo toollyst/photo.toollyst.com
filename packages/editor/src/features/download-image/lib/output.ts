@@ -225,7 +225,14 @@ export async function exportedFile(
   saveFor: SaveFor = 'original',
   format: ExportFormat | null = null,
   bits?: FileBits,
-  { place = true }: { place?: boolean } = {},
+  {
+    place = true,
+    several = false,
+  }: {
+    place?: boolean;
+    /** One of several photos' files: what is said names the photo. */
+    several?: boolean;
+  } = {},
 ): Promise<ExportedFile> {
   if (bits !== undefined && format && format !== 'psd') {
     throw new Error(
@@ -242,7 +249,10 @@ export async function exportedFile(
   // Layer comps, data sets and slices draw their own; swatches draw nothing.
   const smaller = ['comps', 'sets', 'slices', 'ase'].includes(format ?? '')
     ? made.smaller
-    : allSaid(notDrawnSaid([...notDrawn(photoId), ...notIn]), made.smaller);
+    : allSaid(
+        notDrawnSaid([...notDrawn(photoId), ...notIn], { photos: several }),
+        made.smaller,
+      );
   const file = smaller ? { ...made, smaller } : made;
   return place ? file : { ...file, blob: await fileWithoutPlace(file.blob) };
 }

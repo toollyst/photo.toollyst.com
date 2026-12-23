@@ -1,6 +1,10 @@
 import type { PrintPhoto } from '@photo/doc';
 
-import { computedPhoto, outputOf } from '../../../entities/photo';
+import {
+  computedPhoto,
+  outputOf,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { readWorkRecordOf } from '../../../entities/work';
 import { stripExtension } from '../../../shared/lib/format';
 
@@ -25,6 +29,15 @@ export async function blankPage(width: number, height: number, color: string) {
   context.fillStyle = color;
   context.fillRect(0, 0, width, height);
   return canvas.convertToBlob({ type: 'image/png' });
+}
+
+/** The open photo behind every page (`backdrop`), its picture as it is now; none when there is none. */
+export async function backdropPhoto(
+  backdrop: { photo: string } | null,
+): Promise<string[]> {
+  if (!backdrop || !usePhotoStore.getState().photos[backdrop.photo]) return [];
+  await computedPhoto(backdrop.photo);
+  return [backdrop.photo];
 }
 
 /** What a photo prints as: its finished picture's size and what a caption can say. */

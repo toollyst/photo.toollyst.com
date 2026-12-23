@@ -393,7 +393,8 @@ export type WorkerRequest =
   /**
    * Draws `draw` at full size over the result of `under` (the photo's steps
    * below them), or over a clear picture the same size when `clear`, and
-   * replies with a BakeReport, or null when nothing was drawn.
+   * replies with a BakeReport (null when nothing was drawn) and the steps
+   * that couldn't be drawn.
    */
   | {
       type: 'bake';

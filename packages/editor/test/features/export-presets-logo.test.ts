@@ -201,6 +201,25 @@ describe('an export preset keeps its watermark’s logo', () => {
     expect(exportPresets().map((preset) => preset.name)).not.toContain('Other');
   });
 
+  it('a logo with a layer that couldn’t be drawn is not kept, and says which', async () => {
+    open('logo', new Blob(['logo pixels'], { type: 'image/png' }), 40, 20);
+    const store = usePhotoStore.getState();
+    const mark = { id: 'mark', toolId: 'layer:pattern', values: {} };
+    usePhotoStore.setState({
+      photos: {
+        ...store.photos,
+        logo: { ...store.photos.logo, steps: [{ ...mark, enabled: true }] },
+      },
+    });
+    store.setOutput('logo', null, undefined, []);
+    store.setUndrawn('logo', { mark: 'This pattern has no picture.' });
+    await expect(saveExportPreset('Signed', signed('logo'))).rejects.toThrow(
+      'Couldn’t save the preset: “Pattern fill” of logo.png couldn’t be drawn',
+    );
+    expect(logosIn(made.kept)).toEqual([]);
+    store.setUndrawn('logo', undefined);
+  });
+
   it('one file for a logo however many name it, let go when none does', async () => {
     open('logo', new Blob(['logo pixels'], { type: 'image/png' }), 40, 20);
     await saveExportPreset('Signed', signed('logo'));

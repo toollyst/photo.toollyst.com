@@ -76,11 +76,15 @@ export function notDrawnLayers(
   );
 }
 
-/** Several things to say of one file, as one; undefined when there are none. */
+/** Several things to say of one file, as one, the same once; undefined when there are none. */
 export function allSaid(
   ...each: readonly (Smaller | undefined)[]
 ): Smaller | undefined {
-  const said = each.filter((one) => one !== undefined);
+  const said = [
+    ...new Map(
+      each.flatMap((one) => (one ? [[one.note, one] as const] : [])),
+    ).values(),
+  ];
   if (!said.length) return undefined;
   return {
     note: said.map((one) => one.note).join(' '),

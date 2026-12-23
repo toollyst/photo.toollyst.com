@@ -15,7 +15,13 @@ import {
   type Picture,
   pictureOfBitmap,
 } from './gpu/picture';
-import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
+import {
+  chainsOf,
+  compose,
+  drawOnClear,
+  failuresOf,
+  pixelsAt,
+} from './pipeline';
 import type {
   AreaJob,
   AreaReport,
@@ -65,7 +71,15 @@ export async function underOf(
     photo.jobs[index]?.id === under[index].id &&
     photo.chains[index] === chainsOf(asRun)[index]
   ) {
-    return { node: await pixelsAt(photo, index, work), owned: false };
+    const node = await pixelsAt(photo, index, work);
+    if (work.failed) {
+      // Drawn by the run, which said what it couldn't draw.
+      const ids = new Set(under.map((job) => job.id));
+      for (const { stepId, why } of await failuresOf(photo)) {
+        if (ids.has(stepId)) work.failed(stepId, why);
+      }
+    }
+    return { node, owned: false };
   }
   const source = await sourceOf(photo);
   const node = await reading([source], () =>
@@ -342,7 +356,11 @@ async function bakeWith(
       }
       try {
         if (!area) return await cutOutPicture(device, drawn);
-        const mask = await areaMask(photo, area, work);
+        // What the selection looks at isn't in the pixels.
+        const mask = await areaMask(photo, area, {
+          ...work,
+          failed: undefined,
+        });
         try {
           return await cutOutPicture(device, drawn, mask);
         } finally {

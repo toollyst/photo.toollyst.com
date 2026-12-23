@@ -100,25 +100,37 @@ async function withResolution(blob: Blob, ppi: number) {
 
 let runs = 0;
 
+/** A picture watermark as an export draws it. */
+type Mark = {
+  /** Its width over its height. */
+  aspect: number;
+  /** Set when its photo has a layer that couldn't be drawn: it is on every file without it. */
+  smaller?: Smaller;
+};
+
 /**
- * A picture watermark's shape: the open photo's width over its height. A
+ * A picture watermark's shape and what it lacks, from the open photo. A
  * logo kept with the settings is handed to the render first; open or not,
  * the photo it came from doesn't matter.
  */
-async function pictureAspect(settings: ExportSettings) {
+async function pictureMark(settings: ExportSettings): Promise<Mark> {
   const kept = settings.watermark?.logo;
   if (kept) {
     await bringKeptLogo(kept);
-    return kept.width / kept.height;
+    return { aspect: kept.width / kept.height };
   }
   const id = settings.watermark?.picture;
-  if (!id) return 1;
+  if (!id) return { aspect: 1 };
   if (!usePhotoStore.getState().photos[id]) {
     throw new Error('The watermark’s picture is not open.');
   }
   const { photo, results } = await computedPhoto(id);
   const logo = outputOf(photo, results);
-  return logo.width / Math.max(1, logo.height);
+  const smaller = notDrawnSaid(notDrawn(id), { photos: true });
+  return {
+    aspect: logo.width / Math.max(1, logo.height),
+    ...(smaller ? { smaller } : {}),
+  };
 }
 
 /** A file of an export, before it is put in a ZIP: what made it, and what its photo's words can say. */
@@ -131,8 +143,8 @@ export type ExportEntry = ZipEntry & {
   asked?: Size;
   /** What the file layer said of it: a size limit that shrank it. */
   note?: string;
-  /** The rest that isn't as asked: a layer that couldn't be drawn, a video made smaller. */
-  smaller?: Smaller;
+  /** The rest that isn't as asked, each on its own: a layer that couldn't be drawn, a video made smaller. */
+  smaller?: Smaller[];
 };
 
 /** One photo's files, made with the settings; `index` is its place in the export. */
@@ -140,7 +152,7 @@ async function filesOf(
   photoId: string,
   settings: ExportSettings,
   index: number,
-  aspect: number,
+  mark: Mark,
   used: Set<string>,
   several: boolean,
 ): Promise<ExportEntry[]> {
@@ -165,7 +177,9 @@ async function filesOf(
     animationOf(photo) ||
     timelineOf(photo)
   ) {
-    const file = await exportedFile(photoId);
+    const file = await exportedFile(photoId, 'original', null, undefined, {
+      several,
+    });
     const dot = file.name.lastIndexOf('.');
     const base = exportFileName(
       settings.naming,
@@ -184,18 +198,24 @@ async function filesOf(
         width: output.width,
         height: output.height,
         facts: facts(output.width, output.height),
-        ...(file.smaller ? { smaller: file.smaller } : {}),
+        ...(file.smaller ? { smaller: [file.smaller] } : {}),
       },
     ];
   }
-  const missing = notDrawnSaid(notDrawn(photoId), { photos: several });
+  const missing = [
+    notDrawnSaid(notDrawn(photoId), { photos: several }) ?? [],
+    mark.smaller ?? [],
+  ].flat();
   const own = outputSettingsOf(photo);
   const files: ExportEntry[] = [];
   for (const { settings: each, suffix } of screenRuns(settings)) {
     // Past a canvas's largest, as large as one makes, and said.
     const { size, asked } = exportSizing(each, output);
     runs += 1;
-    const steps = exportSteps(each, output, { own, pictureAspect: aspect });
+    const steps = exportSteps(each, output, {
+      own,
+      pictureAspect: mark.aspect,
+    });
     // Each artboard on its own, its box scaled as the picture came out.
     if (screens && boards) {
       steps.push({
@@ -239,7 +259,7 @@ async function filesOf(
         facts: facts(width, height),
         ...(asked ? { asked } : {}),
         ...(file.note ? { note: file.note } : {}),
-        ...(missing ? { smaller: missing } : {}),
+        ...(missing.length ? { smaller: missing } : {}),
       });
     }
   }
@@ -253,7 +273,7 @@ function noteOf(entry: ExportEntry): string | undefined {
       ? `Asked ${entry.asked.width} × ${entry.asked.height} px: made ${entry.width} × ${entry.height} px, as large as a canvas makes yet (${MAX_CANVAS} px a side).`
       : '',
     entry.note ?? '',
-    entry.smaller?.note ?? '',
+    ...(entry.smaller ?? []).map((each) => each.note),
   ].filter(Boolean);
   return said.length ? said.join(' ') : undefined;
 }
@@ -271,7 +291,7 @@ export function exportedWords(
   const notes = [
     ...new Set(
       entries.flatMap(({ smaller, note }) => [
-        ...(smaller ? [smaller.said] : []),
+        ...(smaller ?? []).map((each) => each.said),
         ...(note ? [note] : []),
       ]),
     ),
@@ -305,7 +325,7 @@ export async function exportEntries(
   photoIds: readonly string[],
   settings: ExportSettings,
 ): Promise<ExportEntry[]> {
-  const aspect = await pictureAspect(settings);
+  const mark = await pictureMark(settings);
   const used = new Set<string>();
   const entries: ExportEntry[] = [];
   for (const [index, photoId] of photoIds.entries()) {
@@ -314,7 +334,7 @@ export async function exportEntries(
         photoId,
         settings,
         index,
-        aspect,
+        mark,
         used,
         photoIds.length > 1,
       )),

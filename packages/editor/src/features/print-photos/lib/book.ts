@@ -11,7 +11,7 @@ import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import type { Smaller } from '../../../shared/lib/smaller';
 import { saver } from '../../../shared/platform';
-import { printPhoto } from './photo-facts';
+import { backdropPhoto, printPhoto } from './photo-facts';
 import { pagesFile } from './print';
 
 /*
@@ -35,7 +35,10 @@ export async function bookPhotos(
   for (const id of photoIds) photos.push(await printPhoto(id));
   const pages = bookPages(settings, photos);
   if (!pages.length) throw new Error('No photo fits a page as set.');
-  return pagesFile(pages, settings.format, 'Book', photoIds);
+  return pagesFile(pages, settings.format, 'Book', [
+    ...photoIds,
+    ...(await backdropPhoto(settings.backdrop)),
+  ]);
 }
 
 /**

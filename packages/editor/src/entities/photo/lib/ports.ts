@@ -6,6 +6,7 @@ import {
   isFlowProblem,
   type PhotoDocument,
   type PhotoPorts,
+  stepRefs,
 } from '@photo/doc';
 import {
   type AreaJob,
@@ -39,22 +40,26 @@ const FACE_SIDE = 1280;
 /**
  * Draws a bake's plan into pixels in the render worker and keeps them as an
  * asset: what `bakeLayers` puts in place of the layers. Null when the
- * layers draw nothing.
+ * layers draw nothing; throws when one of them can't be drawn. `draft` is
+ * the document the plan is of, when not the photo's own.
  */
 async function bakePixels(
   photoId: string,
   plan: BakePlan,
+  draft?: Pick<PhotoDocument, 'steps' | 'groups'>,
 ): Promise<Baked | null> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
   // Over a clear picture, what is under only gives its size.
-  mustDraw(photoId, plan.clear ? plan.draw : [...plan.under, ...plan.draw]);
-  const apart = gatherNotDrawn(photo);
+  mustDraw(photoId, plan.clear ? plan.draw : [...plan.under, ...plan.draw], {
+    draft: !!draft,
+  });
+  const apart = gatherNotDrawn({ ...photo, ...draft });
   const report = await renderEngine.bake(photoId, plan, apart.failed);
   const lost = apart.layers();
-  if (lost.length) throw new LayersNotDrawn(lost);
+  if (lost.length) throw new LayersNotDrawn(lost, photoId);
   if (!report) return null;
   const { frame } = report;
   return {
@@ -156,7 +161,14 @@ export function photoPorts(
 ): PhotoPorts {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
-  const computed = () => usePhotoStore.getState().computePhoto(photoId);
+  const computed = async () => {
+    const { computePhoto } = usePhotoStore.getState();
+    await computePhoto(photoId);
+    // The photos only the draft shows: the photo's own come with it.
+    for (const id of document ? stepRefs(document.steps) : []) {
+      await computePhoto(id);
+    }
+  };
   /**
    * What `ask` reads of the photo as it is computed now; asked once more,
    * once it is computed again, when a photo it reads changed meanwhile.
@@ -180,7 +192,7 @@ export function photoPorts(
     // The font's files load when first needed.
     outlineText: (props, frame) => outlineText(props, frame),
     // The worker draws on the photo's latest pixels.
-    bake: (plan) => fresh(() => bakePixels(photoId, plan)),
+    bake: (plan) => fresh(() => bakePixels(photoId, plan, document)),
     async cameraData() {
       const origin = photoOrigin(photoId);
       const file = origin?.kind === 'file' ? origin.file : null;
@@ -239,7 +251,7 @@ export function photoPorts(
     },
     trace: (job, settings) =>
       fresh(() => {
-        mustDraw(photoId, job.jobs ?? []);
+        mustDraw(photoId, job.jobs ?? [], { draft: !!document });
         // The worker traces the photo's pixels, so it must have it open.
         void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
         return tracePixels(photoId, [job, settings], signal);

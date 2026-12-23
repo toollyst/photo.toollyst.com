@@ -27,6 +27,7 @@ export {
   failureIn,
   failureSaid,
   gatherNotDrawn,
+  LayersNotDrawn,
   type NotDrawn,
   notDrawn,
   notDrawnSaid,

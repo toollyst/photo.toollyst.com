@@ -321,6 +321,230 @@ test('several on one layer, and in a layer in it: each is said, and none is merg
     .toEqual([second.stepId, cutout.stepId, deep.stepId]);
 });
 
+test('what an agent proposed is baked by the same rule, as the draft has it', async ({
+  page,
+}) => {
+  await start(page);
+  const photoId = await newCanvas(page, 200, 100, '#ffffff', 'Card');
+  const draft = (name: string, args: Record<string, unknown>) =>
+    call(page, name, { photoId, ...args }, 'propose');
+  const layer = (toolId: string, values: Record<string, unknown>) =>
+    draft('add_layer', { toolId, values, layerId: null });
+  const box = await layer('layer:shape', { shape: 'rect', fill: '#ff0000' });
+  const bad = await layer('layer:pattern', { pattern: 'image' });
+  const bake = { photoId, name: null };
+  for (const args of [
+    { action: 'merge', id: bad.stepId, with: [box.stepId] },
+    { action: 'rasterize', id: bad.stepId, with: null },
+    { action: 'stamp', id: bad.stepId, with: null },
+  ]) {
+    const words = await refused(page, 'layer', { ...bake, ...args }, 'propose');
+    expect(words, args.action).toContain('the pixels would be without it');
+    expect(words, args.action).toContain(WHY);
+  }
+  // Set right in the draft, it merges.
+  await draft('set_values', {
+    stepId: bad.stepId,
+    values: { pattern: 'stripes' },
+    props: null,
+  });
+  const merge = { ...bake, action: 'merge', id: bad.stepId };
+  await call(page, 'layer', { ...merge, with: [box.stepId] }, 'propose');
+});
+
+test('a layer that fails in the photo and is set right in the draft bakes there', async ({
+  page,
+}) => {
+  await start(page);
+  const { photoId, bad } = await design(page);
+  const set = { photoId, stepId: bad.stepId, props: null };
+  await call(
+    page,
+    'set_values',
+    { ...set, values: { pattern: 'stripes' } },
+    'propose',
+  );
+  const bake = { photoId, id: bad.stepId, name: null, with: null };
+  await call(page, 'layer', { ...bake, action: 'rasterize' }, 'propose');
+});
+
+test('a layer hidden and not drawn isn’t rasterized away', async ({ page }) => {
+  await start(page);
+  const { photoId, bad } = await design(page);
+  await call(page, 'set_hidden', { photoId, id: bad.stepId, hidden: true });
+  const bake = { photoId, id: bad.stepId, name: null, with: null };
+  expect(
+    await refused(page, 'layer', { ...bake, action: 'rasterize' }),
+  ).toContain(WHY);
+});
+
+test('a copy of a selection minds the layer copied, not one that isn’t in it', async ({
+  page,
+}) => {
+  await start(page);
+  const { photoId, box, bad } = await design(page);
+  await call(page, 'select_area', {
+    photoId,
+    kind: 'rect',
+    how: 'replace',
+    xy: [0, 0, 0.5, 1],
+    tolerance: null,
+    contiguous: null,
+    layerId: null,
+    range: null,
+    colors: null,
+    strokes: null,
+    channel: null,
+    mask: null,
+    people: null,
+  });
+  const copy = {
+    photoId,
+    action: 'copy',
+    ids: [box.stepId],
+    amount: null,
+    color: null,
+    refine: null,
+  };
+  await call(page, 'selection', copy);
+  expect(
+    await refused(page, 'selection', { ...copy, ids: [bad.stepId] }),
+  ).toContain(WHY);
+});
+
+test('a photo with a layer missing, shown on another, isn’t made pixels there', async ({
+  page,
+}) => {
+  await start(page);
+  const { photoId: card } = await design(page, 'Card');
+  const poster = await newCanvas(page, 200, 100, '#ffffff', 'Poster');
+  const values = { photos: [card] };
+  const shown = await addLayer(page, 'layer:image', values, null, poster);
+  const bake = { photoId: poster, name: null, with: null };
+  const named = '“Pattern fill” of Card.png couldn’t be drawn';
+  for (const action of ['rasterize', 'stamp']) {
+    const words = await refused(page, 'layer', {
+      ...bake,
+      id: shown.stepId,
+      action,
+    });
+    expect(words, action).toContain(named);
+    expect(words, action).toContain(WHY);
+  }
+  // The same when it is only proposed.
+  const other = await newCanvas(page, 200, 100, '#ffffff', 'Other');
+  const drafted = await call(
+    page,
+    'add_layer',
+    { photoId: other, toolId: 'layer:image', values, layerId: null },
+    'propose',
+  );
+  const words = await refused(
+    page,
+    'layer',
+    { ...bake, photoId: other, id: drafted.stepId, action: 'rasterize' },
+    'propose',
+  );
+  expect(words).toContain(named);
+  // The other layers of the poster still bake.
+  const box = await addLayer(
+    page,
+    'layer:shape',
+    { shape: 'rect', fill: '#00ff00' },
+    null,
+    poster,
+  );
+  await call(page, 'layer', { ...bake, id: box.stepId, action: 'rasterize' });
+});
+
+test('a watermark or a backdrop that is a photo with a layer missing is said', async ({
+  page,
+}) => {
+  await start(page);
+  const { photoId: card } = await design(page, 'Card');
+  const plain = await newCanvas(page, 200, 100, '#0000ff', 'Plain');
+  const other = await newCanvas(page, 200, 100, '#00ff00', 'Other');
+  const named = `“Pattern fill” of Card.png couldn’t be drawn and isn’t in it: ${WHY}`;
+  const mark = {
+    text: null,
+    picture: card,
+    color: null,
+    opacity: null,
+    size: null,
+    anchor: null,
+    inset: null,
+  };
+  const marked = { photoIds: [plain, other], preset: null };
+  const settings = { watermark: mark };
+  const made = await callTool(
+    page,
+    'export_photos',
+    { ...marked, settings, save: true },
+    'auto',
+  );
+  expect(made.isError, made.text).toBeFalsy();
+  const { files } = JSON.parse(made.text) as { files: { note?: string }[] };
+  expect(files.map((file) => file.note)).toEqual([named, named]);
+  // The person hears it once, however many files it is on.
+  await expect(page.getByText(named, { exact: true })).toBeVisible();
+
+  const backdrop = { photo: card, opacity: 50 };
+  const common = { photoIds: [plain], save: null };
+  expect(
+    await saidOf(page, 'book_photos', {
+      ...common,
+      settings: { backdrop, ppi: 50 },
+    }),
+  ).toContain(named);
+  expect(
+    await saidOf(page, 'slideshow_photos', {
+      ...common,
+      template: null,
+      settings: { backdrop, format: 'pdf' },
+      music: null,
+    }),
+  ).toContain(named);
+
+  // Kept with a preset, the logo would be without it for good.
+  const preset = { action: 'save', name: 'Signed', from: null, settings };
+  const words = await refused(page, 'export_presets', preset);
+  expect(words).toContain('Couldn’t save the preset: “Pattern fill” of Card');
+});
+
+test('several photos: one that saves its own files is named too', async ({
+  page,
+}) => {
+  await start(page);
+  const plain = await newCanvas(page, 200, 100, '#0000ff', 'Plain');
+  const { photoId: boards } = await design(page, 'Boards');
+  await call(page, 'artboards', {
+    photoId: boards,
+    action: 'add',
+    which: null,
+    name: null,
+    rect: null,
+    gap: null,
+    art: null,
+  });
+  const named = `“Pattern fill” of Boards.png couldn’t be drawn and isn’t in it: ${WHY}`;
+  const args = { preset: null, settings: null };
+  const text = await saidOf(page, 'export_photos', {
+    ...args,
+    photoIds: [plain, boards],
+    save: true,
+  });
+  expect(text).toContain(named);
+  await expect(page.getByText(named, { exact: true })).toBeVisible();
+  // On its own, there is no other to tell it from.
+  expect(
+    await saidOf(page, 'export_photos', {
+      ...args,
+      photoIds: [boards],
+      save: null,
+    }),
+  ).toContain(SAID);
+});
+
 test('a layer that waited on the network is drawn once it is back', async ({
   page,
 }) => {
