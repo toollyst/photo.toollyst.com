@@ -510,9 +510,12 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
 | desktop의 나머지(프로젝트 `app`) | Linux, `PHOTO_DESKTOP_SOFTWARE_GPU=1` | — | GPU가 없으면 앱이 스스로 다시 떠서 Playwright가 붙지 못함. 처음부터 소프트웨어 GPU로 띄움 |
 
 - **디스크 프로필**(`test.use({ diskProfile: true })`): 모델 대역(490 MB)이나 합치기의 스크래치를 많이 쓰는 `gpu-golden`·`gpu-parity`·`gpu-pipeline`·`merge-photos`·`merge-long`, `effects`의 "every engine layer", `bake`의 프로젝트 파일. 시크릿 창은 파일을 메모리에 들고 메모리만큼만 받습니다.
-- **입력을 줄인 시험**: `merge-long`만, 소프트웨어 어댑터에서만. 12 MP 24장 대신 2600 × 1950 여섯 장입니다(미리보기보다 크고 조각이 여럿인 것은 그대로). 실제 GPU는 12 MP 24장입니다.
+- **입력을 줄인 시험**: 둘이고 소프트웨어 어댑터에서만입니다(CPU로 계산해 시간 한도를 넘음). 실제 GPU는 원래 크기 그대로입니다.
+  - `merge-long`: 12 MP 24장 대신 2600 × 1950 여섯 장(미리보기보다 크고 조각이 여럿인 것은 그대로).
+  - `merge-photos`의 "past the memory budget …": 1400 × 1050 일곱 장 대신 1000 × 735 일곱 장, 메모리(`deviceMemory`)도 픽셀의 비율대로 줄여 여전히 예산을 넘고, 나눠 읽은 것을 엔진이 센 수(`bandedMerges`)로 확인합니다.
+- **동시 실행**: 엔진 시험(Linux)과 Mac의 모든 웹 시험은 하나씩(`--workers=1`), 화면과 사이트는 둘씩. 소프트웨어 GPU는 한 시험이 코어를 모두 쓰고 Mac 러너는 GPU 하나와 7 GB를 나눠 써서, 함께 돌리면 옆 시험 때문에 한도를 넘습니다.
 - **건너뛰거나 실패로 표시한 시험**: `gpu-golden`의 recording 셋(기록할 때만, `G3_RECORD=1`)과 기록하는 동안의 checking, `gpu-performance`의 다섯(`PERF`로 부를 때만 도는 벤치, `PERF_ONLY`로 고름), `installed-fonts`의 Georgia(그 글꼴이 없는 기기), `large-document`의 16384 px 넘는 문서(`test.fail`: 타일 전까지, E-07), desktop `big-file`(2.2 GB를 써서 `PHOTO_DESKTOP_BIG=1`일 때만), 단위 시험의 `files-speed`(재기, `FILE_SPEED`), `float-tiff`의 libtiff(`tiffcp`가 있을 때), `exr-*`·`deep-file`의 macOS(`sips`가 있을 때).
-- **골든 몇 개만 다시 기록**: `G3_RECORD=1 G3_RECORD_CASES='이름|이름' G3_RECORD_WHY='까닭'`으로 `gpu-golden`의 drawing 기록을 돌리면 그 줄만 바뀌고 `about.recordedAgain`에 남습니다.
+- **골든 몇 개만 다시 기록**: `G3_RECORD=1 G3_RECORD_CASES='이름|이름' G3_RECORD_WHY='까닭'`으로 `gpu-golden`의 기록을 돌리면 `layers.json`·`drawing.json`에서 그 이름의 줄만 바뀌고 `about.recordedAgain`에 남습니다. 모델 대역을 두지 않으므로 모델을 쓰지 않는 레이어만 됩니다.
 
 ## 6. 위험
 
