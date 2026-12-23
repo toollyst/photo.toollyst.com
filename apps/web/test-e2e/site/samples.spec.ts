@@ -159,6 +159,9 @@ test('Play goes through the steps from the first, until one is picked', async ({
   await page.getByRole('link', { name: 'Play the 10 steps' }).click();
   await expect(page).toHaveURL(/#steps$/);
   await expect(tagOf(page)).toHaveText('Step 01 / 10');
+  // The card's smooth scroll takes real time: a clock run on past it
+  // midway takes the scroll for cut short.
+  await expect.poll(() => restsOn(page, 0)).toBe(true);
   await page.clock.runFor(2500);
   await expect(tagOf(page)).toHaveText('Step 02 / 10');
   // A step picked holds it.
