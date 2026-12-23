@@ -21,6 +21,8 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
   exposure: { exposure: 0.8, gamma: 0.8 },
   presence: { texture: 60, clarity: 80, dehaze: 40 },
   hue: { shift: 60, saturation: 30 },
+  // Every color richer too, the blues darker: a turn of the hue alone
+  // hardly shows on a photo of soft colors.
   mixer: {
     redHue: 60,
     orangeHue: 60,
@@ -30,6 +32,16 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
     blueHue: 80,
     purpleHue: 80,
     magentaHue: 80,
+    redSaturation: 100,
+    orangeSaturation: 100,
+    yellowSaturation: 100,
+    greenSaturation: 100,
+    aquaSaturation: 100,
+    blueSaturation: 100,
+    purpleSaturation: 100,
+    magentaSaturation: 100,
+    aquaLuminance: -80,
+    blueLuminance: -80,
   },
   'color-grading': {
     shadowsHue: 200,
