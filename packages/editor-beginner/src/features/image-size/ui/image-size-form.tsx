@@ -153,7 +153,7 @@ function Fields({
     >
       <NotMade photoId={photo.id} />
       <Section title={t('Size')}>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)] items-end gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)] items-end gap-x-2 gap-y-2.5 max-sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <NumberField
             label={t('Width')}
             unit="px"
@@ -188,36 +188,41 @@ function Fields({
               )
             }
           />
-          <NumberField
-            label={t('Scale')}
-            unit="%"
-            value={shown.scale}
-            invalid={unset && size.by === 'scale'}
-            onChange={(scale) => setSize({ by: 'scale', scale })}
-          />
-        </div>
-        <ToggleGroup
-          aria-label={t('Scale')}
-          value={size.by === 'scale' ? [String(size.scale)] : []}
-          onValueChange={(value) =>
-            value[0] && setSize({ by: 'scale', scale: Number(value[0]) })
-          }
-          spacing={2}
-          className="flex w-full"
-        >
-          {QUICK.map((scale) => (
-            <ToggleGroupItem
-              key={scale}
-              value={String(scale)}
-              size="sm"
-              className="rounded-lg border border-border bg-secondary px-3 font-normal whitespace-nowrap hover:bg-accent aria-pressed:border-brand/55 aria-pressed:bg-brand/15 max-sm:h-11 pointer-coarse:h-11"
+          {/* On a phone Scale is on the next row, by the sizes of one press:
+              four fields in a row cut a scale like 173.59. */}
+          <div className="contents max-sm:col-span-full max-sm:flex max-sm:items-end max-sm:gap-2">
+            <NumberField
+              label={t('Scale')}
+              className="max-sm:flex-1"
+              unit="%"
+              value={shown.scale}
+              invalid={unset && size.by === 'scale'}
+              onChange={(scale) => setSize({ by: 'scale', scale })}
+            />
+            <ToggleGroup
+              aria-label={t('Scale')}
+              value={size.by === 'scale' ? [String(size.scale)] : []}
+              onValueChange={(value) =>
+                value[0] && setSize({ by: 'scale', scale: Number(value[0]) })
+              }
+              spacing={2}
+              className="col-span-full flex w-full max-sm:w-auto max-sm:shrink-0 max-sm:gap-1.5"
             >
-              {scale === 100
-                ? t('Original size')
-                : t('{times}×', { times: scale / 100 })}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+              {QUICK.map((scale) => (
+                <ToggleGroupItem
+                  key={scale}
+                  value={String(scale)}
+                  size="sm"
+                  className="rounded-lg border border-border bg-secondary px-3 font-normal whitespace-nowrap hover:bg-accent aria-pressed:border-brand/55 aria-pressed:bg-brand/15 max-sm:h-11 max-sm:min-w-11 max-sm:px-2 pointer-coarse:h-11"
+                >
+                  {scale === 100
+                    ? t('Original size')
+                    : t('{times}×', { times: scale / 100 })}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        </div>
       </Section>
 
       <MadeSection

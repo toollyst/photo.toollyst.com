@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { openAdd } from './add-sheet';
 import { call } from './engine/agent';
@@ -44,6 +44,14 @@ export async function sizeDialog(page: Page) {
     apply: dialog.getByRole('button', { name: /^(Apply|적용)$/ }),
     cancel: dialog.getByRole('button', { name: /^(Cancel|취소)$/ }),
   };
+}
+
+/**
+ * How far the number in a field runs past it, px: a field cuts what it can't
+ * hold and says nothing, and `expectNoCutText` doesn't read fields.
+ */
+export async function cutInField(field: Locator) {
+  return field.evaluate((input) => input.scrollWidth - input.clientWidth);
 }
 
 /** The finished picture's size, and how the agent's check says it prints. */

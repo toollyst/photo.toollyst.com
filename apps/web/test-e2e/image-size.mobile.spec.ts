@@ -12,7 +12,7 @@ import {
   test,
   wrappedLabels,
 } from './fixtures';
-import { checked, openImageSize } from './image-size';
+import { checked, cutInField, openImageSize } from './image-size';
 
 /*
  * Image size on a phone (360 px wide, the narrowest): a sheet from the
@@ -66,6 +66,40 @@ for (const [language, path] of [
       expect((await checked(page)).size).toEqual({ width: 1280, height: 800 });
     });
   }
+}
+
+for (const [language, path] of [
+  ['English', '/'],
+  ['Korean', '/ko'],
+] as const) {
+  test(`A size typed in pixels shows its whole scale: ${language}`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await openWithPicker(page, [photo('photo.png', 640, 400)]);
+    const form = await openImageSize(page);
+    for (const [width, scale] of [
+      ['1111', '173.59'],
+      ['7000', '1093.75'],
+    ] as const) {
+      await form.width.fill(width);
+      await expect(form.scale).toHaveValue(scale);
+      for (const phone of [360, 375, 390, 412]) {
+        await page.setViewportSize({ width: phone, height: 740 });
+        await settle(page);
+        for (const field of [form.width, form.height, form.scale]) {
+          expect(await cutInField(field), `${scale}% at ${phone} px`).toBe(0);
+        }
+        await expectNoHorizontalOverflow(page);
+        expect(await wrappedLabels(page)).toEqual([]);
+      }
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
+    await settle(page);
+    await page.screenshot({
+      path: `test-results/image-size-phone-scale-${language}.png`,
+    });
+  });
 }
 
 test('Colorize and the product photo frame go on from the sheet', async ({
