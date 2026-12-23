@@ -37,7 +37,7 @@
     "@types/react-dom": "^19.3.0",
     "@visioncortex/vtracer": "1.0.0-alpha.4",
     "babel-plugin-react-compiler": "1.0.0",
-    "electron": "44.5.1",
+    "electron": "44.9.1",
     "electron-builder": "26.15.3",
     "esbuild": "0.28.2",
     "next": "16.5.3",
