@@ -207,6 +207,7 @@ export {
   type BlendMode,
   isBlendMode,
   isCanvasBlend,
+  notOnCanvas,
 } from './core/blend-modes';
 export {
   BRISTLE_SHAPES,

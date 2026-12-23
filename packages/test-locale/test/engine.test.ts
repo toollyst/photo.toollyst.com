@@ -15,6 +15,7 @@ import {
   MASK_PROPS,
   MIXER_BANDS,
   MODEL_ITEMS,
+  notOnCanvas,
   type Option,
   type PropSchema,
   plainText,
@@ -133,6 +134,33 @@ const statuses: Said[] = sourcesOf(ENGINE).flatMap((file) =>
   })),
 );
 
+/**
+ * Where drawing a layer fails: its render, and what the render worker draws
+ * it with. Why it failed is said on the layer's row and in Export (E-12).
+ */
+const DRAWN_BY = [
+  'layers',
+  'retouch',
+  ...['area', 'assets', 'canvas', 'client', 'depth', 'mask', 'mask-shapes']
+    .concat(['model-input', 'objects', 'people', 'pipeline', 'retouch'])
+    .concat(['sky', 'sources', 'state'])
+    .map((file) => join('render', `${file}.ts`)),
+];
+// `Error('…')`, or a constant it says: `MISSING_… = '…'`, `stopped: '…'`.
+const WHY =
+  /(?:\bError\(|\bMISSING_\w+ =|\bstopped:)\s*(['"])((?:\\[\s\S]|(?!\1)[^\\\n])* [^\n]*?\.)\1/g;
+
+/** Why a layer can't be drawn. One built from parts (a size, a count) stays English. */
+const whys: Said[] = DRAWN_BY.flatMap((at) => {
+  const path = join(ENGINE, at);
+  return (at.endsWith('.ts') ? [path] : sourcesOf(path)).flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(WHY)].map((match) => ({
+      where: file.slice(ENGINE.length + 1),
+      text: match[2].replace(/\\(['"\\])/g, '$1'),
+    })),
+  );
+});
+
 const korean: Translate = (text, vars) => plainText(ko[text] ?? text, vars);
 
 describe('the Korean of the engine', () => {
@@ -158,6 +186,16 @@ describe('the Korean of the engine', () => {
       .map(({ where, text }) => `${where}: ${text}`);
     expect(built).toEqual([]);
     expect(missing(statuses)).toEqual([]);
+  });
+
+  it('says why a layer couldn’t be drawn', () => {
+    expect(whys.length).toBeGreaterThan(40);
+    expect(missing(whys)).toEqual([]);
+    const refused = BLEND_MODES.flatMap(({ value }) => {
+      const text = notOnCanvas(value);
+      return text ? [{ where: value, text }] : [];
+    });
+    expect(missing(refused)).toEqual([]);
   });
 
   it('names every model on the device and what it does', () => {
