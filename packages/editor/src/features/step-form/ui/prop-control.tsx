@@ -114,6 +114,9 @@ const SEGMENT_TEXT_LIMIT = 30;
 /** Past this many letters, the segments go under their name, not beside it. */
 const SEGMENT_BESIDE_LIMIT = 18;
 
+/** A text's sample past this many letters too: whole only in a form's width. */
+const SAMPLE_BESIDE_LIMIT = 18;
+
 const letters = (options: SelectProp['options']) =>
   options.reduce((sum, option) => sum + option.label.length, 0);
 
@@ -889,6 +892,7 @@ export const FORM_GRID =
 
 /** Controls too wide to stand beside their name: under it, the form's width. */
 const UNDER = new Set<PropSpec['type']>([
+  'rect',
   'photos',
   'transform',
   'line',
@@ -926,7 +930,8 @@ const BESIDE = new Set<PropSpec['type']>(['number', 'boolean', 'color']);
  * a slider runs the full width under its name and value, and a wide control
  * (a curve, the photos, a gradient's stops, segments with long names) under
  * its name. In a form narrower than 304 px (a bar, a phone) only numbers,
- * switches and colors stay beside their name.
+ * switches and colors stay beside their name, and a color goes under it
+ * where the two don't fit in one line whole.
  */
 export function PropControl({
   id,
@@ -942,6 +947,8 @@ export function PropControl({
   // Segments with long names need the form's width to stay on one line.
   const under =
     UNDER.has(spec.type) ||
+    (spec.type === 'text' &&
+      (spec.placeholder?.length ?? 0) > SAMPLE_BESIDE_LIMIT) ||
     (spec.type === 'select' &&
       !spec.search &&
       isSegmented(spec, value) &&
@@ -977,6 +984,27 @@ export function PropControl({
   // Its first line is the row `aside` stands in.
   const row =
     'relative col-span-2 grid grid-cols-subgrid grid-rows-[auto] items-center gap-y-1.5';
+  if (spec.type === 'color') {
+    return (
+      <div
+        ref={ref}
+        className={cn(
+          row,
+          'flex flex-wrap gap-x-2 @min-[304px]:grid @min-[304px]:gap-x-4',
+        )}
+      >
+        {label}
+        <ColorControl
+          id={id}
+          spec={spec}
+          value={String(value)}
+          onChange={onChange}
+          className="ml-auto @min-[304px]:ml-0"
+        />
+        {aside}
+      </div>
+    );
+  }
   if (spec.type === 'boolean') {
     return (
       <div ref={ref} className={row}>
@@ -1034,13 +1062,6 @@ export function PropControl({
             id={id}
             spec={spec}
             value={value as string | number}
-            onChange={onChange}
-          />
-        ) : spec.type === 'color' ? (
-          <ColorControl
-            id={id}
-            spec={spec}
-            value={String(value)}
             onChange={onChange}
           />
         ) : spec.type === 'photos' ? (
