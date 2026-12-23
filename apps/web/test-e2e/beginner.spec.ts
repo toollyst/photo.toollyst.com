@@ -391,8 +391,30 @@ test('Export saves the format and size picked, and a project file', async ({
   page,
 }) => {
   const { topBar } = ui(page);
+  // Where there is no GPU a notice says so over the editor: it waits for
+  // nothing, takes no focus, and everything below goes on under it.
+  const software = await page.evaluate(async () => {
+    const { gpu } = navigator as unknown as {
+      gpu?: {
+        requestAdapter(): Promise<{
+          info: { isFallbackAdapter?: boolean };
+        } | null>;
+      };
+    };
+    return (await gpu?.requestAdapter())?.info.isFallbackAdapter ?? false;
+  });
+  if (software) {
+    const notice = page.getByRole('dialog', {
+      name: 'This browser has no GPU the editor can use',
+    });
+    await expect(notice).toBeVisible();
+    await expect(notice).not.toHaveAttribute('aria-modal', 'true');
+    expect(
+      await notice.evaluate((node) => node.contains(document.activeElement)),
+    ).toBe(false);
+  }
   await topBar.getByRole('button', { name: 'Export' }).click();
-  const panel = page.getByRole('dialog');
+  const panel = page.getByRole('dialog', { name: 'Export' });
   await panel.getByRole('radio', { name: /^PNG/ }).click();
   await panel.getByRole('button', { name: 'Small' }).click();
   // What the file weighs, from the file itself.
