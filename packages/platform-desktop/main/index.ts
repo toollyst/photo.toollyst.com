@@ -152,33 +152,81 @@ async function clearHalfWritten(folder: string) {
   }
 }
 
+/** A file written in parts, put in its place only when whole. */
+export type WholeWrite = {
+  /** The next part, after the ones before it. */
+  write(part: Uint8Array | string): Promise<void>;
+  /** On the disk (fsync), then swapped in for the file it replaces. */
+  finish(): Promise<void>;
+  /** What was written goes; the file it would replace stays as it was. */
+  abort(): Promise<void>;
+};
+
 /**
- * Writes a whole file, never a half one: beside it first (a name of its
- * own), on the disk (fsync) before it is swapped in, so a crash or power
- * loss leaves the old file or the new one.
+ * Starts writing a whole file, never a half one: beside it first (a name
+ * of its own), on the disk (fsync) before it is swapped in, so a crash or
+ * power loss leaves the old file or the new one. A part that fails (a full
+ * disk most often) takes what was written beside it too.
  */
+async function startWhole(path: string, mode?: number): Promise<WholeWrite> {
+  const temporary = besides(path);
+  let handle: Awaited<ReturnType<typeof open>>;
+  try {
+    handle = await open(temporary, 'w', mode);
+  } catch (error) {
+    ours.delete(temporary);
+    throw error;
+  }
+  let over = false;
+  const end = async (keep: boolean) => {
+    if (over) return;
+    over = true;
+    try {
+      if (keep) await handle.sync();
+    } finally {
+      await handle.close().catch(() => undefined);
+    }
+  };
+  const drop = async () => {
+    await end(false);
+    await rm(temporary, { force: true });
+    ours.delete(temporary);
+  };
+  return {
+    async write(part) {
+      if (over) throw new Error('This file is no longer being written.');
+      try {
+        // A file handle's writeFile goes on from where the last one ended.
+        await handle.writeFile(part);
+      } catch (error) {
+        await drop();
+        throw error;
+      }
+    },
+    async finish() {
+      if (over) throw new Error('This file is no longer being written.');
+      try {
+        await end(true);
+        await rename(temporary, path);
+        ours.delete(temporary);
+      } catch (error) {
+        await drop();
+        throw error;
+      }
+    },
+    abort: drop,
+  };
+}
+
+/** Writes a whole file at once, as `startWhole` does in parts. */
 async function writeWhole(
   path: string,
   data: Uint8Array | string,
   mode?: number,
 ) {
-  const temporary = besides(path);
-  try {
-    const handle = await open(temporary, 'w', mode);
-    try {
-      await handle.writeFile(data);
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    await rename(temporary, path);
-  } catch (error) {
-    // A full disk most often: what was written beside it goes too.
-    await rm(temporary, { force: true });
-    throw error;
-  } finally {
-    ours.delete(temporary);
-  }
+  const whole = await startWhole(path, mode);
+  await whole.write(data);
+  await whole.finish();
 }
 
 /** `writeWhole` for the main process's own small files (settings it keeps), at once. */
@@ -212,8 +260,22 @@ export function writeWholeSync(path: string, text: string, mode = 0o600) {
 export async function replaceFile(
   path: string,
   data: Uint8Array,
-  { noLink = false }: { noLink?: boolean } = {},
+  options: { noLink?: boolean } = {},
 ) {
+  const whole = await startReplacing(path, options);
+  await whole.write(data);
+  await whole.finish();
+}
+
+/**
+ * `replaceFile` in parts, for a file larger than one buffer holds (a
+ * window's holds at most about 2 GB): the parts in order, then `finish`;
+ * the person's file is replaced only then, and stays as it was on `abort`.
+ */
+export async function startReplacing(
+  path: string,
+  { noLink = false }: { noLink?: boolean } = {},
+): Promise<WholeWrite> {
   const named = await lstat(path).catch(() => null);
   if (noLink && named?.isSymbolicLink()) {
     throw Object.assign(new Error(`${path} is a link.`), { code: 'ELOOP' });
@@ -222,11 +284,7 @@ export async function replaceFile(
     ? await realpath(path).catch(() => path)
     : path;
   const info = await stat(target).catch(() => null);
-  await writeWhole(
-    target,
-    data,
-    info?.isFile() ? info.mode & 0o777 : undefined,
-  );
+  return startWhole(target, info?.isFile() ? info.mode & 0o777 : undefined);
 }
 
 /**
@@ -247,17 +305,21 @@ export function createDocumentWriter({
     allow(path: string) {
       known.add(resolve(path));
     },
-    async save(
+    /**
+     * Starts writing a document there, its parts sent after (a project can
+     * be larger than one buffer holds, RT-188): the write and its path, or
+     * null when the person cancels.
+     */
+    async start(
       fileName: string,
-      data: Uint8Array,
       path: string | null,
-    ): Promise<string | null> {
+    ): Promise<{ whole: WholeWrite; path: string } | null> {
       const target =
         path && known.has(resolve(path)) ? resolve(path) : await pick(fileName);
       if (!target) return null;
-      await writeWhole(target, data);
+      const whole = await startReplacing(target);
       known.add(resolve(target));
-      return resolve(target);
+      return { whole, path: resolve(target) };
     },
   };
 }

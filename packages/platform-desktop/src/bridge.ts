@@ -20,6 +20,15 @@ export type DesktopFiles = {
   usage(): Promise<number>;
 };
 
+/** Parts of a file the app writes, sent in order. */
+export type DesktopPartWrites = {
+  write(id: number, part: Uint8Array): Promise<void>;
+  /** On the disk, in place of the file it replaces. */
+  finish(id: number): Promise<void>;
+  /** Stopped: the file it would replace stays as it was. */
+  abort(id: number): Promise<void>;
+};
+
 /** The machine as the app's main process reads it. */
 export type DesktopMachine = {
   /** Bytes of RAM. */
@@ -36,26 +45,39 @@ export type DesktopMachine = {
 export type DesktopBridge = {
   files: DesktopFiles;
   machine: DesktopMachine;
-  /** Opens the save dialog and writes the file there; false when canceled. */
-  saveFile(fileName: string, data: Uint8Array): Promise<boolean>;
   /**
-   * Writes a document (a project file) to `path` when the person picked or
-   * opened it there, else where they pick in the save dialog. Returns the
-   * path written, or null when they cancel.
+   * Opens the save dialog and starts writing the file there; its parts go
+   * by `parts`. The write's id, or null when canceled.
+   */
+  saveFile(fileName: string): Promise<number | null>;
+  /**
+   * A file the app started writing for the window, sent a part at a time:
+   * an Export can be larger than one buffer of the window holds (a PSB
+   * past 2 GB, RT-188). The file it replaces stays until `finish`.
+   */
+  parts: DesktopPartWrites;
+  /**
+   * Starts writing a document (a project file) at `path` when the person
+   * picked or opened it there, else where they pick in the save dialog; its
+   * parts go by `parts`. The write's id and path, or null when they cancel.
    */
   saveDocument(
     fileName: string,
-    data: Uint8Array,
     path: string | null,
-  ): Promise<string | null>;
+  ): Promise<{ id: number; path: string } | null>;
   writeClipboard(text: string): Promise<void>;
   /** Puts a PNG picture on the system clipboard. */
   writeClipboardImage(png: Uint8Array): Promise<void>;
   /** A JPEG of the app's window, the longer side at most `longestSide`. */
   captureWindow(longestSide: number): Promise<WindowPicture>;
   /** The agent host, its files read in the main process as data. */
-  agents: Omit<AgentHost, 'openFile'> & {
+  agents: Omit<AgentHost, 'openFile' | 'saveFile'> & {
     openFile(agentId: string, path: string): Promise<AgentFileData>;
+    /** Starts writing a file for an agent; its parts go by `parts`. */
+    saveFile(
+      agentId: string,
+      path: string,
+    ): Promise<{ id: number; path: string }>;
   };
   /** Where the person's photos are on disk, to open them again. */
   photos: DesktopPhotos;

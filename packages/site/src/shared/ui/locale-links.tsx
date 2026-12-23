@@ -9,7 +9,8 @@ import {
 /**
  * The page in the other languages, as plain links at its end. Real `<a>`s,
  * not the host's link: another language is another document (its own
- * `<html lang>`), so the browser loads it.
+ * `<html lang>`), so the browser loads it. They take the colour of where
+ * they sit (the footer's night).
  */
 export function LocaleLinks({
   locale,
@@ -23,14 +24,14 @@ export function LocaleLinks({
   return (
     <nav
       aria-label={t('Language')}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-(length:--pop-type-sm)"
     >
       {LOCALES.map((other) =>
         other === locale ? (
           <span
             key={other}
             aria-current="true"
-            className="font-medium whitespace-nowrap text-foreground"
+            className="font-semibold whitespace-nowrap underline decoration-2 underline-offset-4"
           >
             {LOCALE_NAMES[other]}
           </span>
@@ -40,7 +41,7 @@ export function LocaleLinks({
             href={localePath(other, path)}
             hrefLang={other}
             lang={other}
-            className="rounded-sm whitespace-nowrap transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="rounded-sm whitespace-nowrap opacity-75 outline-none decoration-2 underline-offset-4 hover:underline hover:opacity-100 focus-visible:ring-3 focus-visible:ring-pop-lemon"
           >
             {LOCALE_NAMES[other]}
           </a>

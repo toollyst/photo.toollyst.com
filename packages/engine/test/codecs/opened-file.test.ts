@@ -8,7 +8,7 @@ import {
   openedKindOf,
 } from '../../src/codecs/opened-file';
 import { encodePng16 } from '../../src/codecs/png16';
-import { encodePsd } from '../../src/codecs/psd-file';
+import { encodePsd as psdFile } from '../../src/codecs/psd-file';
 import {
   decodeTiffInk,
   encodeCmykTiff,
@@ -20,6 +20,10 @@ import { writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES } from '../../src/color/profiles';
 import { toWorkingSpace } from '../../src/color/working-space';
 import { exrParts, NONE } from './exr-files';
+
+/** `encodePsd`'s file as bytes (it is a Blob of its parts). */
+const encodePsd = async (...args: Parameters<typeof psdFile>) =>
+  new Uint8Array(await (await psdFile(...args)).arrayBuffer());
 
 /*
  * The files the platform can't decode, read at their own depth when a

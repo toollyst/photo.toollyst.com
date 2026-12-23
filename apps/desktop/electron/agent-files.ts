@@ -3,14 +3,18 @@
 // agent, the app reads and writes at once; anywhere else the person decides
 // in the system's open or save dialog. Paths are resolved (~, symlinks)
 // before they are checked, so nothing reaches outside a folder.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir, totalmem } from 'node:os';
 import nodePath, { basename, dirname, extname, join } from 'node:path';
 
 import type { AgentFileData, AgentFolder } from '@photo/platform';
 import { byPath, inPickedFolder } from '@photo/platform';
-import { replaceFile } from '@photo/platform-desktop/main';
+import {
+  startReplacing,
+  type WholeWrite,
+  writeWholeSync,
+} from '@photo/platform-desktop/main';
 import { type BrowserWindow, dialog } from 'electron';
 
 import { absolutePath, insidePath } from './agent-paths';
@@ -56,7 +60,9 @@ export function createAgentFiles({
   } catch {}
   const save = () => {
     mkdirSync(dataFolder, { recursive: true });
-    writeFileSync(file, JSON.stringify(folders, null, 2), { mode: 0o600 });
+    // Whole or not at all, as agents.json: a cut file would lose every
+    // folder the person allowed (RT-189).
+    writeWholeSync(file, JSON.stringify(folders, null, 2), 0o600);
   };
 
   // Folders the person picked for an agent in the folder dialog: their
@@ -218,7 +224,14 @@ export function createAgentFiles({
       if (canceled || !chosen) throw new Error('The person did not allow it.');
       return read(chosen);
     },
-    async save(agentId: string, path: string, data: Uint8Array) {
+    /**
+     * Starts writing a file for an agent, its parts sent after: at once in
+     * its folders, else where the person saves it. The write and its path.
+     */
+    async save(
+      agentId: string,
+      path: string,
+    ): Promise<{ whole: WholeWrite; path: string }> {
       const asked = absolute(path);
       const folder = await realpath(dirname(asked)).catch(() => null);
       const named = folder ? join(folder, basename(asked)) : null;
@@ -227,7 +240,7 @@ export function createAgentFiles({
       if (real && (await allowed(agentId, real, { write: true }))) {
         // Never through a link (one to nothing yet is left as it was named),
         // and written whole: a failed save leaves the person's file (RT-183).
-        await replaceFile(real, data, { noLink: true }).catch(
+        const whole = await startReplacing(real, { noLink: true }).catch(
           (error: NodeJS.ErrnoException) => {
             if (error.code === 'ELOOP') {
               throw new Error(
@@ -237,7 +250,7 @@ export function createAgentFiles({
             throw error;
           },
         );
-        return real;
+        return { whole, path: real };
       }
       const shown = owner();
       const name = nameOf(agentId);
@@ -251,8 +264,7 @@ export function createAgentFiles({
         : await dialog.showSaveDialog(options);
       if (canceled || !filePath)
         throw new Error('The person did not allow it.');
-      await replaceFile(filePath, data);
-      return filePath;
+      return { whole: await startReplacing(filePath), path: filePath };
     },
   };
 }

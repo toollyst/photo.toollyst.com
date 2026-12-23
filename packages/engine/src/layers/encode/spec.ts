@@ -1,3 +1,4 @@
+import { PSD_TYPE } from '../../codecs/psd-writer';
 import type { OutputSettings } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -55,7 +56,7 @@ export type OutputDepth = 'auto' | 8 | 16 | 32;
 export const SOURCE_BITS = 8;
 
 /** A Photoshop file's type: 8, 16 or 32 bits a channel (its layers kept). */
-export const PSD = 'image/vnd.adobe.photoshop';
+export const PSD = PSD_TYPE;
 
 /**
  * The most bits a sample a file of `type` holds: a 16-bit PNG (not

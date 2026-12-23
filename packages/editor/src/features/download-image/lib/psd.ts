@@ -23,6 +23,7 @@ import {
   type InflateAtMost,
   outputBitsOf,
   PSD,
+  PSD_SIDE,
   type PsdChannel,
   readFloatTiff,
   renderEngine,
@@ -192,7 +193,12 @@ export async function psdFile(
         id,
         name: `${name}.psd`,
         type: '8BPS',
-        data: await encodePsd(content, { depth, pack: renderEngine.deflate }),
+        // ag-psd holds a file it embeds as bytes.
+        data: new Uint8Array(
+          await (
+            await encodePsd(content, { depth, pack: renderEngine.deflate })
+          ).arrayBuffer(),
+        ),
       });
     } else {
       linkedFiles.push({
@@ -311,25 +317,30 @@ export async function psdFile(
     alphas.push(alpha);
   }
   const eightBit = withPsdChannels(
-    library.writePsdUint8Array({
-      ...size,
-      // The light its effects using the document's share.
-      imageResources: {
-        globalAngle: globalLightOf(photo).angle,
-        globalAltitude: globalLightOf(photo).altitude,
+    library.writePsdUint8Array(
+      {
+        ...size,
+        // The light its effects using the document's share.
+        imageResources: {
+          globalAngle: globalLightOf(photo).angle,
+          globalAltitude: globalLightOf(photo).altitude,
+        },
+        children,
+        ...(linkedFiles.length ? { linkedFiles } : {}),
+        imageData: composite
+          ? await pixelsOf(composite.blob, size, {
+              x: composite.x,
+              y: composite.y,
+            })
+          : new ImageData(size.width, size.height),
       },
-      children,
-      ...(linkedFiles.length ? { linkedFiles } : {}),
-      imageData: composite
-        ? await pixelsOf(composite.blob, size, {
-            x: composite.x,
-            y: composite.y,
-          })
-        : new ImageData(size.width, size.height),
-    }),
+      // Past 30,000 px a side, the large document format (up to 300,000).
+      { psb: Math.max(size.width, size.height) > PSD_SIDE },
+    ),
     channels,
   );
-  let bytes = eightBit;
+  // A deep file is a Blob of its parts: past 2 GB, more than one buffer holds.
+  let file = new Blob([new Uint8Array(eightBit)], { type: PSD });
   if (deep) {
     const whole = composite
       ? floatsOn(await floatsOfFile(composite.blob), size, {
@@ -341,7 +352,7 @@ export async function psdFile(
           y: 0,
         });
     cut ||= depth === 16 && past01(whole.data);
-    bytes = await deepenPsd(
+    file = await deepenPsd(
       eightBit,
       { depth, layers: deepLayers, composite: whole, alphas },
       // Deflated and inflated by the engine's file workers (RT-143).
@@ -350,7 +361,7 @@ export async function psdFile(
     );
   }
   return {
-    blob: new Blob([new Uint8Array(bytes)], { type: PSD }),
+    blob: file,
     name: `${stripExtension(photo.name)}.psd`,
     ...(cut ? { smaller: sixteenBitCut() } : {}),
   };

@@ -269,7 +269,7 @@ export function createMemoryAgentHost({
     },
     async saveFile(agentId, path, data) {
       allowed(agentId, path);
-      disk.set(path, data);
+      disk.set(path, new Uint8Array(await data.arrayBuffer()));
       return path;
     },
     async installClaudeExtension(token) {

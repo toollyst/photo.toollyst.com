@@ -152,11 +152,13 @@ test('a pattern fill without its picture is said to fail, by get_photo', async (
   });
   // Drawn: the step hands the picture on.
   expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([255, 255, 255]);
-  const { failed } = await call(page, 'get_photo', {
-    photoId: null,
-    detail: null,
-  });
-  expect(failed).toEqual([{ stepId, error: 'This pattern has no picture.' }]);
+  // Told once the photo's own run has come to it.
+  await expect
+    .poll(async () => {
+      const read = { photoId: null, detail: null };
+      return (await call(page, 'get_photo', read)).failed;
+    })
+    .toEqual([{ stepId, error: 'This pattern has no picture.' }]);
 });
 
 test('a shape fills with a pattern, and goes into SVG as a picture', async ({

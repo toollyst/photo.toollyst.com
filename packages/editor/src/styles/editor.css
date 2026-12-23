@@ -173,8 +173,10 @@
   --text-2xs: 0.6875rem;
   --text-md: 0.9375rem;
   --font-studio: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  /* Hangul has no Bricolage: Black Han Sans draws it (one weight, so never synthesised bolder). */
   --font-display:
-    'Bricolage Grotesque', 'Arial Black', ui-sans-serif, sans-serif;
+    'Bricolage Grotesque', 'Black Han Sans', 'Arial Black', ui-sans-serif,
+    sans-serif;
   /* A spring, as Apple's controls settle: past the mark by 8%, then back (600 ms). */
   --ease-spring: linear(
     0,
@@ -219,6 +221,185 @@
     0.994,
     1
   );
+}
+
+/*
+ * The site's pop look (the design canvas, 930–950): stickers lined in ink
+ * with hard shadows, on fields of colour. Light only: the site keeps it in
+ * a dark system too (user 2026-10-26). Used as `bg-pop-…`,
+ * `text-pop-…`, `border-pop-line`, `shadow-pop-…` (a colour's shadow is the
+ * size and `pop-cast-…`), `rounded-pop-…` and `text-(length:--pop-type-…)`
+ * for the type's sizes.
+ */
+:root {
+  --pop-ink: #16131c;
+  /* Softer words on a light sticker. */
+  --pop-ink-soft: #5b5666;
+  --pop-white: #ffffff;
+  --pop-violet: #6a47f5;
+  --pop-sky: #3baef2;
+  --pop-mint: #3fddb0;
+  --pop-tang: #ff7b3a;
+  --pop-lemon: #ffe15a;
+  /* The page, its words, and the cards and lines on it. */
+  --pop-paper: #fbfaf8;
+  --pop-text: #16131c;
+  --pop-soft: #5b5666;
+  --pop-card: #ffffff;
+  --pop-line: #16131c;
+  --pop-shadow: #16131c;
+  /* Violet words on the page; on a field of colour, a deeper violet. */
+  --pop-accent: #6a47f5;
+  --pop-on-field-accent: #5a37e6;
+  /* The fields: a section's ground of colour, and the words on it. */
+  --pop-field-lemon: #ffe15a;
+  --pop-field-tang: #ff7b3a;
+  --pop-field-violet: #6a47f5;
+  --pop-field-mint: #d9f8ee;
+  --pop-on-field: #16131c;
+  --pop-on-field-soft: #3b3644;
+  --pop-on-violet-soft: rgb(255 255 255 / 90%);
+  /* Halftone dots: on the lemon, and on the violet. */
+  --pop-dot: #16131c;
+  --pop-violet-dot: rgb(255 255 255 / 20%);
+  /* The end: the wall's ground and its words, and the line over the footer. */
+  --pop-night: #16131c;
+  --pop-night-text: #fbfaf8;
+  --pop-night-line: rgb(251 250 248 / 20%);
+  /*
+   * The type's sizes: labels and body (2xs–lg), then display sizes; the
+   * fluid ones grow with the window between their ends. Used as
+   * `text-(length:--pop-type-md)`: `text-pop-md` would be taken by `cn()`
+   * for a colour and dropped beside one.
+   */
+  --pop-type-3xs: 10px;
+  --pop-type-2xs: 11px;
+  --pop-type-xs: 13px;
+  --pop-type-sm: 15px;
+  --pop-type-md: 17px;
+  --pop-type-lg: 19px;
+  --pop-type-xl: 22px;
+  --pop-type-2xl: 28px;
+  --pop-type-3xl: 34px;
+  --pop-type-4xl: 40px;
+  --pop-type-5xl: 46px;
+  --pop-type-6xl: 54px;
+  --pop-type-7xl: 66px;
+  --pop-type-8xl: 80px;
+  --pop-type-9xl: 92px;
+  --pop-type-10xl: 116px;
+  --pop-type-title: clamp(44px, 4.6vw, 64px);
+  --pop-type-end: clamp(48px, 6.4vw, 84px);
+  --pop-type-hero: clamp(72px, 11.5vw, 150px);
+  --pop-type-giant: clamp(62px, 10vw, 140px);
+  --pop-type-wordmark: min(15vw, 212px);
+  /* The bar over every page (a tablet's and a computer's). */
+  --pop-bar: 5.5rem;
+  /*
+   * A screen of the site: from a tablet up each section is a window, the
+   * first one with the bar over it (a phone takes its content's height).
+   * Kept between a 760 px window, the least that holds the first screen's
+   * words (their size follows the width, not the height), and a 1048 px
+   * one: past it a section would only add empty paper.
+   */
+  --pop-screen: clamp(
+    calc(42rem + var(--pop-bar)),
+    100svh,
+    calc(60rem + var(--pop-bar))
+  );
+  --pop-first-screen: calc(var(--pop-screen) - var(--pop-bar));
+  /*
+   * The frame of the bar and the sections: 77.5rem (1240 px) up to the
+   * first screen 1.74 times as wide (a 1280 × 800 window keeps 1240
+   * exactly), at most 100rem. A big window's pictures, cards and wall grow
+   * with it; the words' columns keep their width at 1240 (each template's
+   * `min(…)`).
+   */
+  --pop-wrap: clamp(77.5rem, calc(var(--pop-first-screen) * 1.74), 100rem);
+}
+
+@theme inline {
+  --color-pop-ink: var(--pop-ink);
+  --color-pop-ink-soft: var(--pop-ink-soft);
+  --color-pop-white: var(--pop-white);
+  --color-pop-violet: var(--pop-violet);
+  --color-pop-sky: var(--pop-sky);
+  --color-pop-mint: var(--pop-mint);
+  --color-pop-tang: var(--pop-tang);
+  --color-pop-lemon: var(--pop-lemon);
+  --color-pop-paper: var(--pop-paper);
+  --color-pop-text: var(--pop-text);
+  --color-pop-soft: var(--pop-soft);
+  --color-pop-card: var(--pop-card);
+  --color-pop-line: var(--pop-line);
+  --color-pop-accent: var(--pop-accent);
+  --color-pop-on-field-accent: var(--pop-on-field-accent);
+  --color-pop-field-lemon: var(--pop-field-lemon);
+  --color-pop-field-tang: var(--pop-field-tang);
+  --color-pop-field-violet: var(--pop-field-violet);
+  --color-pop-field-mint: var(--pop-field-mint);
+  --color-pop-on-field: var(--pop-on-field);
+  --color-pop-on-field-soft: var(--pop-on-field-soft);
+  --color-pop-on-violet-soft: var(--pop-on-violet-soft);
+  --color-pop-night: var(--pop-night);
+  --color-pop-night-text: var(--pop-night-text);
+  --color-pop-night-line: var(--pop-night-line);
+  /*
+   * Hard shadows by size, in the lines' colour; `up` is a button's under
+   * the mouse. `pop-cast-…` (below) recolours one: `shadow-pop-xl
+   * pop-cast-tang` (`shadow-pop-tang` would be dropped by `cn()` as a
+   * second shadow).
+   */
+  --shadow-pop-xs: 3px 3px 0 var(--pop-shadow);
+  --shadow-pop-sm: 4px 4px 0 var(--pop-shadow);
+  --shadow-pop-md: 5px 5px 0 var(--pop-shadow);
+  --shadow-pop-up: 7px 7px 0 var(--pop-shadow);
+  --shadow-pop-lg: 8px 8px 0 var(--pop-shadow);
+  --shadow-pop-xl: 12px 12px 0 var(--pop-shadow);
+  --shadow-pop-2xl: 14px 14px 0 var(--pop-shadow);
+  /* Corners: a chip, a tile, a card, a picture, a big sticker. */
+  --radius-pop-xs: 10px;
+  --radius-pop-sm: 14px;
+  --radius-pop-md: 18px;
+  --radius-pop-lg: 22px;
+  --radius-pop-xl: 28px;
+  /* Display lines set tight, and the footer's wordmark tighter. */
+  --leading-pop-tight: 0.86;
+  --leading-pop-flat: 0.8;
+}
+
+/*
+ * A picture as wide as its column but no taller than a screen leaves it:
+ * `pop-fit-40` keeps 40 spacing steps of the screen for the rest of the
+ * section (padding, words above or below; the bar too in a first screen)
+ * and turns the height left into a width by the picture's `--ratio`
+ * (width / height, 1 if unset).
+ */
+@utility pop-fit-* {
+  width: min(
+    100%,
+    calc(
+      (var(--pop-screen) - var(--spacing) * --value(integer)) *
+      var(--ratio, 1)
+    )
+  );
+}
+
+/* A pop shadow in a colour of the look: `shadow-pop-xl pop-cast-tang`. */
+@utility pop-cast-tang {
+  --tw-shadow-color: var(--pop-tang);
+}
+@utility pop-cast-violet {
+  --tw-shadow-color: var(--pop-violet);
+}
+@utility pop-cast-mint {
+  --tw-shadow-color: var(--pop-mint);
+}
+@utility pop-cast-sky {
+  --tw-shadow-color: var(--pop-sky);
+}
+@utility pop-cast-accent {
+  --tw-shadow-color: var(--pop-accent);
 }
 
 /* The editor's dot grid, 22 px apart as in the design. */

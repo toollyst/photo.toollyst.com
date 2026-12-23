@@ -82,15 +82,14 @@ test('hovering Home’s cards and ways in moves nothing', async ({ page }) => {
   await editor(page);
   await topBar.getByRole('button', { name: 'Toollyst Photo' }).click();
   await expect(recent.getByRole('listitem')).toHaveCount(1);
-  // The site's wall of samples below drifts on its own; held still here.
-  await page.addStyleTag({
-    content: '.site-wall-row { animation-play-state: paused !important; }',
-  });
-  // The page's scroll-driven fades run on the scroll, not the clock, so they
+  // What moves on its own on the site's page below (the wall of samples, the
+  // tapes, the sticker) is held still here. The page's scroll-driven fades run on the scroll, not the clock, so they
   // never finish and settle would wait them out on every hover; turned off.
   await page.evaluate(() => {
     for (const animation of document.getAnimations())
-      if (!(animation.timeline instanceof DocumentTimeline)) {
+      if (animation.effect?.getComputedTiming().iterations === Infinity)
+        animation.pause();
+      else if (!(animation.timeline instanceof DocumentTimeline)) {
         const target = (animation.effect as KeyframeEffect | null)?.target;
         if (target instanceof HTMLElement)
           target.style.setProperty('animation', 'none', 'important');

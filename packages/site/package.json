@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./home": "./src/pages/home/index.ts",
     "./sample": "./src/pages/sample/index.ts",
+    "./samples": "./src/pages/samples/index.ts",
     "./not-found": "./src/pages/not-found/index.ts",
     "./seo": "./src/seo.ts"
   },
@@ -17,9 +18,8 @@
   "dependencies": {
     "@photo/editor": "workspace:*",
     "@photo/ui": "workspace:*",
-    "@photo/ui-scene": "workspace:*",
     "lucide-react": "^1.48.0",
-    "react": "19.3.0"
+    "react": "19.3.1"
   },
   "devDependencies": {
     "@photo/config": "workspace:*",

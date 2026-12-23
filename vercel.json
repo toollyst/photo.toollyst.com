@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "pnpm exec turbo run build --filter=@photo/web",
+  "outputDirectory": "apps/web/out",
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/desktop", "destination": "/", "permanent": true },
+    { "source": "/ko/desktop", "destination": "/ko", "permanent": true }
+  ]
+}

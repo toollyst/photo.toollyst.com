@@ -1,5 +1,7 @@
 import { deflateSync } from 'node:zlib';
 
+export { keyShown } from './keys';
+
 /*
  * Test images made in code, so no binary fixture is checked in: the web
  * and desktop E2E use the same ones (docs/repo-structure.md §3).

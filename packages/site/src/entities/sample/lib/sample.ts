@@ -1,7 +1,7 @@
 import { assetUrl } from '@photo/editor/host';
 
 import { SAMPLES } from '../model/samples';
-import type { Sample } from '../model/types';
+import type { Sample, SampleStep } from '../model/types';
 
 /** The picture after step `index` (from 0), from our assets. */
 export const stepImage = (sample: Sample, index: number): string =>
@@ -34,6 +34,27 @@ export const sampleById = (id: string): Sample | undefined =>
 
 export const samplePath = (sample: Sample): string => `/samples/${sample.id}`;
 
+/**
+ * The tools a step called and the layers it added, as recorded ("add_layer ·
+ * fill, pattern" is add_layer, fill and pattern); a record cut short ("…")
+ * gives only what it names.
+ */
+const callsOf = (step: SampleStep): string[] =>
+  step.tool
+    .replace(/\s*…$/, '')
+    .split(', ')
+    .flatMap((call) => call.split(' · '))
+    .filter(Boolean);
+
+/** Whether a step checked the work (alone or with other tools). */
+export const isCheck = (step: SampleStep): boolean =>
+  callsOf(step).includes('check');
+
 /** How many times Claude checked its work. */
 export const checksOf = (sample: Sample): number =>
-  sample.steps.filter((step) => step.tool === 'check').length;
+  sample.steps.filter(isCheck).length;
+
+/** Every tool the sample called and layer it added, once each, in order. */
+export const toolsOf = (sample: Sample): string[] => [
+  ...new Set(sample.steps.flatMap(callsOf)),
+];

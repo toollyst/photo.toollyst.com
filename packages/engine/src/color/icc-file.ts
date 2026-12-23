@@ -472,8 +472,8 @@ export function writeIcc(spec: ProfileSpec): Uint8Array {
   // file (and the same file exported twice is the same file).
   for (const v of PROFILE_DATE) w.u16(v);
   w.sig('acsp');
+  // Platform, flags, manufacturer, model and attributes (two words).
   for (let i = 0; i < 6; i++) w.u32(0);
-  w.u32(0);
   w.u32(INTENT_OF.indexOf(spec.intent ?? 'perceptual'));
   for (const v of D50) w.s15(v);
   w.u32(0);

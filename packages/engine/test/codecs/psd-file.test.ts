@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { linearOf, linearSrgbIcc } from '../../src/codecs/float-picture';
 import { packBitsDecode } from '../../src/codecs/packbits';
 import { readPsdPlanes } from '../../src/codecs/psd-channels';
-import { encodePsd } from '../../src/codecs/psd-file';
+import { encodePsd as psdFile } from '../../src/codecs/psd-file';
+
+/** `encodePsd`'s file as bytes (it is a Blob of its parts). */
+const encodePsd = async (...args: Parameters<typeof psdFile>) =>
+  new Uint8Array(await (await psdFile(...args)).arrayBuffer());
 
 /*
  * The Photoshop writer read back by the file format's spec: header, image

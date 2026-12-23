@@ -12,7 +12,7 @@ import {
   type Settings,
 } from '@photo/platform';
 
-import type { DesktopBridge } from './bridge';
+import type { DesktopBridge, DesktopPartWrites } from './bridge';
 import { createDesktopLocalFonts } from './local-fonts';
 import { createDesktopMachine } from './machine';
 
@@ -20,6 +20,7 @@ export type {
   DesktopBridge,
   DesktopFiles,
   DesktopMachine,
+  DesktopPartWrites,
   DesktopPhotos,
   DiskPhoto,
   OpenedFile,
@@ -42,6 +43,26 @@ const bytes = async (data: Blob | string) =>
   typeof data === 'string' ? data : new Uint8Array(await data.arrayBuffer());
 
 /** Files in the app's data folder. */
+/** Bytes a part of a file carries from the window to the app. */
+const PART = 64 * 1024 * 1024;
+
+/**
+ * Sends `data` to the write `id` the app started, a part at a time (never
+ * the whole in one buffer), then puts it in place; stops it on a failure.
+ */
+async function sendParts(parts: DesktopPartWrites, id: number, data: Blob) {
+  try {
+    for (let at = 0; at < data.size; at += PART) {
+      const part = await data.slice(at, at + PART).arrayBuffer();
+      await parts.write(id, new Uint8Array(part));
+    }
+    await parts.finish(id);
+  } catch (error) {
+    await parts.abort(id).catch(() => undefined);
+    throw error;
+  }
+}
+
 export function createDesktopFileStore(
   files: DesktopBridge['files'],
 ): FileStore {
@@ -68,6 +89,17 @@ export function createDesktopFileStore(
  * page is also rendered ahead of time, with no window at all).
  */
 export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
+  /** A document written where the app says, in parts; its path, or null. */
+  const saveDocument = async (
+    fileName: string,
+    data: Blob,
+    path: string | null,
+  ) => {
+    const started = await bridge().saveDocument(fileName, path);
+    if (!started) return null;
+    await sendParts(bridge().parts, started.id, data);
+    return started.path;
+  };
   const files: DesktopBridge['files'] = {
     read: (path) => bridge().files.read(path),
     write: (path, data) => bridge().files.write(path, data),
@@ -128,10 +160,10 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     },
     saver: {
       save(data, fileName) {
-        void data
-          .arrayBuffer()
-          .then((buffer) =>
-            bridge().saveFile(fileName, new Uint8Array(buffer)),
+        void bridge()
+          .saveFile(fileName)
+          .then((id) =>
+            id === null ? undefined : sendParts(bridge().parts, id, data),
           );
       },
       // The system share sheet is a phone's; the desktop saves.
@@ -142,19 +174,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     },
     documents: {
       async saveAs(data, fileName) {
-        const path = await bridge().saveDocument(
-          fileName,
-          new Uint8Array(await data.arrayBuffer()),
-          null,
-        );
+        const path = await saveDocument(fileName, data, null);
         return path ? { name: nameOf(path), id: path } : null;
       },
       async save(place, data) {
-        const path = await bridge().saveDocument(
-          place.name,
-          new Uint8Array(await data.arrayBuffer()),
-          place.id,
-        );
+        const path = await saveDocument(place.name, data, place.id);
         if (!path) throw new Error('The project was not saved.');
       },
       placeOf: (file) => places.get(file) ?? null,
@@ -199,8 +223,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       },
       openFolder: (agentId, path, options) =>
         bridge().agents.openFolder(agentId, path, options),
-      saveFile: (agentId, path, data) =>
-        bridge().agents.saveFile(agentId, path, data),
+      async saveFile(agentId, path, data) {
+        const started = await bridge().agents.saveFile(agentId, path);
+        await sendParts(bridge().parts, started.id, data);
+        return started.path;
+      },
       installClaudeExtension: (token) =>
         bridge().agents.installClaudeExtension(token),
       findClaudeDesktop: () => bridge().agents.findClaudeDesktop(),

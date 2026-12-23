@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
 import {
   expect,
@@ -6,147 +6,96 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
-import { holdPictures } from './pictures';
 
-/** Scrolls `fraction` (0–1) of the way through the layer story. */
-const scrollStory = (page: Page, fraction: number) =>
-  page.locator('section[data-part]').evaluate((story, along) => {
-    const top = story.getBoundingClientRect().top + window.scrollY;
-    const run = (story as HTMLElement).offsetHeight - window.innerHeight;
-    window.scrollTo(0, top + along * run);
-  }, fraction);
+/*
+ * The home on a phone (the design canvas, 930-M): not the computer's page
+ * narrowed but its sections laid out again for a hand.
+ */
 
-test('on a phone, the story’s picture runs edge to edge on top, its words under it', async ({
+const box = async (locator: Locator) => {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error('not on the page');
+  return found;
+};
+
+test('on a phone, the first screen is the title, the cover, its layers in a lane, then the words', async ({
   page,
 }) => {
   await page.goto('/');
-  await scrollStory(page, 0.5);
-  const words = page.locator('section[data-part] li.visible');
-  await expect(words).toHaveCount(1);
-  const [told, stack] = [
-    await words.boundingBox(),
-    await page.locator('[data-stack] > div').first().boundingBox(),
-  ];
-  if (!told || !stack) throw new Error('no words or picture');
-  const width = page.viewportSize()?.width ?? 0;
-  expect(stack.x).toBeLessThanOrEqual(0.5);
-  expect(stack.width).toBeGreaterThanOrEqual(width - 1);
-  expect(stack.y + stack.height).toBeLessThanOrEqual(told.y + 1);
-  expect(told.y + told.height).toBeLessThanOrEqual(
-    page.viewportSize()?.height ?? 0,
+  const title = await box(page.getByRole('heading', { level: 1 }));
+  const cover = await box(page.locator('[data-stack]'));
+  const layers = page.getByRole('group', { name: 'The layers' });
+  const lane = await box(layers);
+  const words = await box(
+    page.getByText(/^A photo editor and design app with layers/),
   );
-  await expectNoHorizontalOverflow(page);
-});
-
-test('on a phone, the story asks for each layer’s picture a little before its step', async ({
-  page,
-}) => {
-  const pictures = await holdPictures(page, 'dusk-house');
-  pictures.letGo();
-  await page.goto('/');
-  const asked = () => [...new Set(pictures.asked)].sort();
-  // The finished picture, then the next two the story shows; no more.
-  await expect.poll(asked).toEqual(['01.webp', '03.webp', '08.webp']);
-  await expect(
-    page.locator('[data-stack] > div').first().locator('img'),
-  ).toHaveCount(3);
-  // Two steps in, the two after them.
-  await scrollStory(page, 0.36);
-  await expect(page.getByText('Step 2 of 7')).toBeVisible();
-  await expect
-    .poll(asked)
-    .toEqual(['01.webp', '03.webp', '04.webp', '05.webp', '08.webp']);
-  // By the end, every layer's: the seven planes (the sample's nine steps
-  // less the sky opened into a later layer and the check). The check's
-  // picture, 09, is the finished one the cards below show, lazily, as the
-  // story's end brings them near: not the story's.
-  await scrollStory(page, 0.99);
-  const planes = [
-    '01.webp',
-    '03.webp',
-    '04.webp',
-    '05.webp',
-    '06.webp',
-    '07.webp',
-    '08.webp',
-  ];
-  await expect
-    .poll(() =>
-      page
-        .locator('[data-stack] > div')
-        .first()
-        .locator('img')
-        .evaluateAll((all) =>
-          all
-            .map((img) =>
-              new URL((img as HTMLImageElement).src).pathname.split('/').pop(),
-            )
-            .sort(),
-        ),
-    )
-    .toEqual(planes);
-  await expect.poll(asked).toEqual(expect.arrayContaining(planes));
-});
-
-test('on a phone, the first screen has one download, the bar’s', async ({
-  page,
-}) => {
-  await page.goto('/');
+  expect(title.y + title.height).toBeLessThanOrEqual(cover.y + 1);
+  expect(cover.y + cover.height).toBeLessThanOrEqual(lane.y + 1);
+  expect(lane.y + lane.height).toBeLessThanOrEqual(words.y + 1);
+  // The layers run on sideways, a finger's swipe away.
+  const sideways = await layers
+    .getByRole('button')
+    .first()
+    .locator('..')
+    .evaluate((row) => row.scrollWidth > row.clientWidth);
+  expect(sideways).toBe(true);
+  // The bar keeps the download in short; the first screen's is under the words.
   await expect(
     page.getByRole('button', { name: 'Coming soon', exact: true }),
   ).toBeVisible();
-  await expect(
-    page
-      .locator('section[data-part]')
-      .getByRole('button', { name: 'Coming soon for Mac and Windows' }),
-  ).toBeHidden();
-});
-
-test('on a phone, the two ways take turns', async ({ page }) => {
-  await page.goto('/');
-  const ways = page.getByRole('region', {
-    name: 'Your hands or your words. The same layers.',
-  });
-  const hand = ways.getByText('Every setting is there to open.');
-  const say = ways.getByText('Tell the AI what you want.');
-  const pick = ways.getByRole('button', { name: 'Or just say it' });
-  await pick.scrollIntoViewIfNeeded();
-  await expect(hand).toBeVisible();
-  await expect(say).toBeHidden();
-  await pick.click();
-  await expect(pick).toHaveAttribute('aria-pressed', 'true');
-  await expect(say).toBeVisible();
-  await expect(hand).toBeHidden();
-  await ways.getByRole('button', { name: 'By hand' }).click();
-  await expect(hand).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page);
 });
 
-test('on a phone, a chapter shows its picture first, edge to edge, the request folded under it', async ({
+test('on a phone, the layer tapped in the lane shows on the cover', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const two = page
+    .getByRole('group', { name: 'The layers' })
+    .getByRole('button', { name: /^Square/ });
+  await two.click();
+  await expect(two).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-stack]')).toContainText('Layer 02 / 8');
+});
+
+test('on a phone, the photos to match are a hand of cards with a switch', async ({
   page,
 }) => {
   await page.goto('/');
-  const photos = page.getByRole('region', {
-    name: 'Retouch, relight, remove. Just ask.',
+  const many = page.getByRole('region', {
+    name: 'One look across every shot.',
   });
-  const picture = photos.getByRole('slider', { name: 'Before and after' });
-  const fold = photos.getByRole('button', { name: 'The request' });
-  await fold.scrollIntoViewIfNeeded();
-  const quote = photos.getByText(/^“Our travel campaign/);
-  await expect(quote).toBeHidden();
-  const [frame, button] = [
-    await picture.locator('..').boundingBox(),
-    await fold.boundingBox(),
-  ];
-  if (!frame || !button) throw new Error('no picture or request');
-  expect(frame.x).toBeLessThanOrEqual(0.5);
-  expect(frame.width).toBeGreaterThanOrEqual(
-    (page.viewportSize()?.width ?? 0) - 1,
+  // The wide sheet doesn't fit a phone: its photos are dealt as cards.
+  await expect(
+    many.getByRole('slider', { name: 'Before and after' }),
+  ).toBeHidden();
+  const sides = many.getByRole('group', { name: 'Before and after' });
+  await sides.scrollIntoViewIfNeeded();
+  await expect(sides).toBeVisible();
+  await expect(many.getByRole('img', { name: /, After$/ })).toHaveCount(3);
+  await sides.getByRole('button', { name: 'Before' }).click();
+  await expect(sides.getByRole('button', { name: 'Before' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
-  expect(frame.y + frame.height).toBeLessThanOrEqual(button.y + 1);
-  await fold.click();
-  await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  await expect(quote).toBeVisible();
+  await expect(many.getByRole('img', { name: /, Before$/ })).toHaveCount(3);
+  await expect(many.getByRole('img', { name: /, After$/ })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
+});
+
+test('on a phone, the ad keeps its own shape, edge to edge of the page’s room', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const frame = await box(
+    page
+      .getByRole('region', { name: 'Light the room. Keep the bottle.' })
+      .getByRole('slider', { name: 'Before and after' })
+      .locator('..'),
+  );
+  // Whole, not cut: the headline beside the bottle stays in.
+  expect(frame.width / frame.height).toBeCloseTo(2160 / 1440, 1);
+  expect(frame.width).toBeGreaterThan((page.viewportSize()?.width ?? 0) - 40);
 });

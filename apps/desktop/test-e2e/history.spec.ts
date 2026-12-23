@@ -1,6 +1,13 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 
-import { expect, openPhotos, photoName, solidPhoto, test } from './fixtures';
+import {
+  expect,
+  keyShown,
+  openPhotos,
+  photoName,
+  solidPhoto,
+  test,
+} from './fixtures';
 
 /*
  * Back and Forward in the app (RT-110): the studio keeps a history (Home,
@@ -72,16 +79,17 @@ test('Back and Forward move between Home and a photo, from the menu, the mouse a
         ],
   );
 
-  // Home scrolled down, then a photo opened from it.
+  // Home scrolled down, its cards there, then a photo opened from it.
+  const card = page
+    .getByRole('list', { name: 'Recent' })
+    .getByRole('button', { name: /^first\.png/ });
+  await expect(card).toBeAttached();
   const scroller = page.locator('.home-scroll');
   const at = await scroller.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
     return el.scrollTop;
   });
   expect(at).toBeGreaterThan(0);
-  const card = page
-    .getByRole('list', { name: 'Recent' })
-    .getByRole('button', { name: /^first\.png/ });
   // A click as is, without scrolling Home to the card first.
   await card.dispatchEvent('click');
   await expect(photoName(page)).toHaveText('first.png');
@@ -105,7 +113,9 @@ test('Back and Forward move between Home and a photo, from the menu, the mouse a
   await fromSystem(app, 'app-command', 'browser-forward');
   await expect(photoName(page)).toHaveText('first.png');
 
-  // A Mac mouse's side buttons reach the page as buttons 3 and 4.
+  // A Mac mouse's side buttons reach the page as buttons 3 and 4; elsewhere
+  // they are the app commands above.
+  if (process.platform !== 'darwin') return;
   await page.mouse.move(200, 200);
   await page.evaluate(() =>
     window.dispatchEvent(new MouseEvent('mouseup', { button: 3 })),
@@ -125,11 +135,11 @@ test('Back and Forward are in Settings › Keys, and a new key goes on the menu'
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'Keys' }).click();
   const keys = settings.getByRole('tabpanel', { name: 'Keys' });
-  await expect(keys).toContainText('Back⌘←');
-  await expect(keys).toContainText('Forward⌘→');
+  await expect(keys).toContainText(`Back${keyShown('⌘←')}`);
+  await expect(keys).toContainText(`Forward${keyShown('⌘→')}`);
   await keys.getByRole('button', { name: /^Back / }).click();
-  await page.keyboard.press('Meta+Shift+B');
-  await expect(keys).toContainText('Back⇧⌘B');
+  await page.keyboard.press('ControlOrMeta+Shift+B');
+  await expect(keys).toContainText(`Back${keyShown('⇧⌘B')}`);
   if (process.platform !== 'darwin') {
     await expect
       .poll(async () => (await menuKeys(app))[0])

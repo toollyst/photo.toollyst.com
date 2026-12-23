@@ -1,6 +1,7 @@
 import { definePanel, msg } from '@photo/editor';
 import { HouseIcon } from 'lucide-react';
 
+import { HomeBoot } from './ui/home-boot';
 import { HomeDialogs } from './ui/home-dialogs';
 import { HomeScreen } from './ui/home-screen';
 
@@ -9,6 +10,7 @@ export const homePanel = definePanel({
   id: 'home',
   title: msg('Home'),
   icon: HouseIcon,
+  boot: HomeBoot,
   places: { home: HomeScreen },
   overlay: HomeDialogs,
 });

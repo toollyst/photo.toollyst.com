@@ -29,7 +29,7 @@ const WEBGPU = {
  * around it for the editor and the engine (every other project). The
  * studio's Home as the Mac app shows it is apps/desktop/test-e2e's.
  */
-export default defineConfig({
+export default defineConfig<{ pageFonts: boolean }>({
   testDir: './test-e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -37,7 +37,9 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
-    trace: 'retain-on-failure',
+    // Recording every test takes a third of the run's time: only a retry is
+    // recorded (CI's), and by hand a failure is run again with `--trace on`.
+    trace: 'on-first-retry',
   },
   projects: [
     // The speed budget's bench, only when asked (`pnpm test:e2e:bench`):
@@ -69,6 +71,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
         ...WEBGPU,
+        pageFonts: false,
       },
       testMatch: /engine\/.*\.spec\.ts/,
       testIgnore: /engine\/gpu-.*\.spec\.ts/,

@@ -20,6 +20,7 @@ import {
 export {
   crc32,
   heicPhoto,
+  keyShown,
   makePng,
   photo,
   pixelPng,
@@ -87,31 +88,48 @@ export async function stubHeicDecoder(page: Page, { fail = false } = {}) {
  * CDNs: a runtime whose "model" keeps the left half of the photo as the
  * subject. `delay` holds the model download back; `fail` makes it fail.
  */
-/**
- * The Google Fonts CDN, for text fonts: a family's CSS names one face, and
- * the face is a font file Playwright itself ships (any real font will do;
- * tests check that text asks for the family and still draws). Only the
- * editor's requests, one family each, are stood in for; the page's own
- * fonts (several families in one request) load as usual. Returns the
- * families asked for.
- */
-async function stubGoogleFonts(context: BrowserContext) {
-  const asked: string[] = [];
+/** Made the first time it is asked for, then kept for the worker's tests. */
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | null = null;
+  return () => {
+    made ??= { value: make() };
+    return made.value;
+  };
+}
+
+/** A font file Playwright itself ships. */
+const shippedFont = once(() => {
   const folder = join(
     dirname(require.resolve('playwright-core/package.json')),
     'lib/vite/traceViewer',
   );
-  const fontFile = readFileSync(
+  return readFileSync(
     join(
       folder,
       readdirSync(folder).find((name) => name.endsWith('.ttf')) ?? '',
     ),
   );
+});
+
+/**
+ * The Google Fonts CDN, for text fonts: a family's CSS names one face, and
+ * the face is a font file Playwright itself ships (any real font will do;
+ * tests check that text asks for the family and still draws). The page's
+ * own fonts (several families in one request) load as usual, or not at all
+ * without `pageFonts`. Returns the families asked for.
+ */
+async function stubGoogleFonts(context: BrowserContext, pageFonts: boolean) {
+  const asked: string[] = [];
+  const fontFile = shippedFont();
   await context.route('https://fonts.googleapis.com/css2?family=*', (route) => {
     const families = new URL(route.request().url()).searchParams.getAll(
       'family',
     );
-    if (families.length !== 1) return route.fallback();
+    if (families.length !== 1) {
+      return pageFonts
+        ? route.fallback()
+        : route.fulfill({ contentType: 'text/css', body: '' });
+    }
     const family = families[0].split(':')[0];
     asked.push(family);
     return route.fulfill({
@@ -134,7 +152,7 @@ async function stubGoogleFonts(context: BrowserContext) {
  * A font made in code for text outlines: every letter and digit a box on
  * the baseline, 600 units of a 1000-unit em wide. Its TrueType bytes.
  */
-function standInOutlineFont(): Buffer {
+const standInOutlineFont = once((): Buffer => {
   const { Font, Glyph, Path } = require('opentype.js');
   const box = (code: number) => {
     const path = new Path();
@@ -173,7 +191,17 @@ function standInOutlineFont(): Buffer {
     ],
   });
   return Buffer.from(font.toArrayBuffer());
-}
+});
+
+/** opentype.js as jsDelivr serves it, at the pinned version. */
+const opentypeModule = once(() =>
+  readFileSync(
+    join(
+      dirname(require.resolve('opentype.js/package.json')),
+      'dist/opentype.mjs',
+    ),
+  ),
+);
 
 /**
  * The files text outlines load from jsDelivr (Convert text to shapes, text
@@ -183,12 +211,7 @@ function standInOutlineFont(): Buffer {
  */
 async function stubOutlineFonts(context: BrowserContext) {
   const asked: string[] = [];
-  const opentype = readFileSync(
-    join(
-      dirname(require.resolve('opentype.js/package.json')),
-      'dist/opentype.mjs',
-    ),
-  );
+  const opentype = opentypeModule();
   const font = standInOutlineFont();
   await context.route(
     'https://cdn.jsdelivr.net/npm/opentype.js@*/**',
@@ -849,13 +872,20 @@ export async function expectNoHorizontalOverflow(page: Page) {
     }
     // Windows only: what floats inside one (the photo on the stage, the
     // bar beside a selection) may sit past the photo, inside the window.
-    const windows = [
-      ...document.querySelectorAll('section[aria-label]'),
-    ].filter((panel) => !panel.parentElement?.closest('section[aria-label]'));
+    // A page's sections are windows too, named or not.
+    const WINDOW =
+      'section[aria-label], section[aria-labelledby], main > section';
+    const windows = [...document.querySelectorAll(WINDOW)].filter(
+      (panel) => !panel.parentElement?.closest(WINDOW),
+    );
     for (const panel of windows) {
       const box = panel.getBoundingClientRect();
       if (!box.width || !box.height) continue;
+      // Inside a scroll container it can be scrolled to. A decoration made
+      // to bleed past its band (`data-bleed`: a drifting tape, the wall's
+      // tilted rows) is cut by a box that is checked itself.
       const scrolled = (el: Element) => {
+        if (el.closest('[data-bleed]')) return true;
         for (
           let up = el.parentElement;
           up && up !== panel;
@@ -870,9 +900,15 @@ export async function expectNoHorizontalOverflow(page: Page) {
         if (!r.width || !el.textContent?.trim() || scrolled(el)) continue;
         if (r.right > box.right + 1 || r.left < box.left - 1) {
           const text = el.textContent.trim().slice(0, 30);
-          out.push(
-            `${panel.getAttribute('aria-label')} › <${el.tagName.toLowerCase()}> "${text}"`,
+          // The window by its name: its label, its title's words, its id.
+          const title = document.getElementById(
+            panel.getAttribute('aria-labelledby') ?? '',
           );
+          const name =
+            panel.getAttribute('aria-label') ??
+            title?.textContent?.trim().slice(0, 30) ??
+            (panel.id || 'main > section');
+          out.push(`${name} › <${el.tagName.toLowerCase()}> "${text}"`);
         }
       }
     }
@@ -903,6 +939,11 @@ async function stubAssets(context: BrowserContext) {
 /* ---------- fixtures ---------- */
 
 export const test = base.extend<{
+  /**
+   * Whether the page's own fonts load from Google (a project's option): the
+   * engine's tests look at no screen, and each would wait for them.
+   */
+  pageFonts: boolean;
   consoleErrors: string[];
   /** Google Fonts for text, stood in for; the families asked for. */
   googleFonts: string[];
@@ -920,6 +961,7 @@ export const test = base.extend<{
    */
   leavePrompts: string[];
 }>({
+  pageFonts: [true, { option: true }],
   leavePrompts: [
     async ({ context }, use) => {
       const prompts: string[] = [];
@@ -936,8 +978,8 @@ export const test = base.extend<{
     { auto: true },
   ],
   googleFonts: [
-    async ({ context }, use) => {
-      await use(await stubGoogleFonts(context));
+    async ({ context, pageFonts }, use) => {
+      await use(await stubGoogleFonts(context, pageFonts));
     },
     { auto: true },
   ],
@@ -960,6 +1002,9 @@ export const test = base.extend<{
       await context.addInitScript(() => {
         delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
       });
+      // Heard from the start: Playwright turns the event on while it is
+      // listened to, and a key can open the picker before that is done.
+      context.on('page', (tab) => tab.on('filechooser', () => {}));
       await use(undefined);
     },
     { auto: true },

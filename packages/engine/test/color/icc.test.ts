@@ -87,6 +87,16 @@ describe('RGB profiles', () => {
     expect(pixels[7]).toBe(128);
   });
 
+  test('the header has its intent and white (D50) where the ICC puts them: Chrome ignores a profile without', () => {
+    for (const spec of Object.values(RGB_SPACES)) {
+      const header = new DataView(writeIcc(spec).buffer);
+      expect(header.getUint32(64)).toBe(0);
+      const white = [68, 72, 76].map((at) => header.getInt32(at) / 65536);
+      for (const [i, want] of [0.9642, 1, 0.8249].entries())
+        expect(Math.abs(white[i] - want)).toBeLessThan(0.001);
+    }
+  });
+
   test('what is not a profile is turned away in words', () => {
     expect(() => readIcc(new Uint8Array(200))).toThrow('not an ICC profile');
   });

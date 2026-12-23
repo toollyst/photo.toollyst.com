@@ -42,6 +42,7 @@ import {
   useState,
 } from 'react';
 
+import { KEY_LABEL } from './home-boot';
 import { HomeCard } from './home-card';
 import { HomeStyle } from './home-style';
 import { Masonry } from './masonry';
@@ -102,7 +103,11 @@ function WayIn({
       {children}
       {/* A phone has no keys to press. */}
       {keys ? (
-        <span className="font-mono text-2xs text-faint max-sm:hidden">
+        <span
+          {...KEY_LABEL}
+          suppressHydrationWarning
+          className="font-mono text-2xs text-faint max-sm:hidden"
+        >
           {keys}
         </span>
       ) : null}

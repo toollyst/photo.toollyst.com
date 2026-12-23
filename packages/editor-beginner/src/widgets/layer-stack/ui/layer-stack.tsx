@@ -222,7 +222,7 @@ export function LayerStack({
                 }}
               >
                 <ContextMenuTrigger render={item} />
-                <ContextMenuContent className="w-[190px]">
+                <ContextMenuContent className="w-max whitespace-nowrap">
                   <ContextMenuItem
                     onClick={() => runLayerAction(photo.id, 'duplicate')}
                   >

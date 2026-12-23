@@ -1,10 +1,11 @@
 import { plainJsonSchema, undescribedFields } from '@photo/director-mcp';
-import { prop, readLutFile } from '@photo/engine';
+import { PARAGRAPH_RANGES, prop, readLutFile } from '@photo/engine';
 import { layerTools } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';
 
 import { propInput, toolFields, toolInput } from '../src';
 import { heldAsset } from '../src/assets';
+import { ParagraphStyleInput } from '../src/schema';
 
 const schemaOf = (spec: Parameters<typeof propInput>[0]) => {
   const input = propInput(spec);
@@ -202,4 +203,22 @@ describe('every element (engine layer)', () => {
       ).toBe(true);
     },
   );
+});
+
+describe('a paragraph’s lengths as an agent sets them (RT-187)', () => {
+  test('take the engine’s range: Photoshop’s 1296 pt on 6 pt type', () => {
+    for (const [key, [min, max]] of Object.entries(PARAGRAPH_RANGES)) {
+      const input =
+        ParagraphStyleInput[key as keyof typeof ParagraphStyleInput];
+      expect(plainJsonSchema(input)).toMatchObject({
+        minimum: min,
+        maximum: max,
+      });
+    }
+    // 1296 pt on 6 pt type is 21,600% of it, either way.
+    expect(ParagraphStyleInput.indentFirst.safeParse(-21_600).success).toBe(
+      true,
+    );
+    expect(ParagraphStyleInput.spaceAfter.safeParse(21_600).success).toBe(true);
+  });
 });

@@ -59,7 +59,7 @@ export {
   type DeepPsdOptions,
   deepenPsd,
 } from './codecs/psd-deep';
-export { encodePsd } from './codecs/psd-file';
+export { encodePsd, PSD_SIDE } from './codecs/psd-file';
 export { readPsdProfile } from './codecs/psd-float';
 export {
   readSwatchFile,
@@ -638,6 +638,7 @@ export {
   MAX_ALTERNATE,
   normalizeRuns,
   PARAGRAPH_KEYS,
+  PARAGRAPH_RANGES,
   type ParagraphStyle,
   RUN_KEYS,
   type RunLinks,

@@ -50,8 +50,13 @@ export type Layout = {
   image: number;
 };
 
-/** Blocks of additional info whose length takes 8 bytes in a large document (PSB). */
-const LONG_BLOCKS = new Set([
+/**
+ * Blocks of additional info whose length takes 8 bytes in a large document
+ * (PSB): the format's list, and "cinf", which the file library (ag-psd)
+ * reads and writes so in a PSB.
+ */
+export const LONG_BLOCKS = new Set([
+  'cinf',
   'LMsk',
   'Lr16',
   'Lr32',
@@ -67,6 +72,32 @@ const LONG_BLOCKS = new Set([
   'PxSD',
 ]);
 
+/** Whether an additional info block starts at `at`: signed 8BIM or 8B64. */
+export const isInfoBlock = (view: DataView, at: number) =>
+  at + 4 <= view.byteLength &&
+  (view.getUint32(at) === 0x3842494d || view.getUint32(at) === 0x38423634);
+
+/**
+ * The additional info block at `at` (at its signature): its key, its data,
+ * and where the next may start (its data padded to even). Signed 8B64, or
+ * in a large document (PSB) one of LONG_BLOCKS, its length takes 8 bytes.
+ */
+export function infoBlockAt(
+  bytes: Uint8Array,
+  at: number,
+  big: boolean,
+): { key: string; body: number; length: number; next: number } {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const key = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+  const wide =
+    view.getUint32(at) === 0x38423634 || (big && LONG_BLOCKS.has(key));
+  const length = wide
+    ? Number(view.getBigUint64(at + 8))
+    : view.getUint32(at + 8);
+  const body = at + (wide ? 16 : 12);
+  return { key, body, length, next: body + length + (length & 1) };
+}
+
 /**
  * The layer info inside the layers and masks section (`start` at its
  * length): its own part, or at 16 and 32 bits (whose own part is empty)
@@ -80,10 +111,10 @@ function layerInfoOf(
 ): [number, number] | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const size = big ? 8 : 4;
-  const length = (at: number, wide: boolean) =>
-    wide ? Number(view.getBigUint64(at)) : view.getUint32(at);
   if (start + size > end) return null;
-  const infoLength = length(start, big);
+  const infoLength = big
+    ? Number(view.getBigUint64(start))
+    : view.getUint32(start);
   const data = start + size;
   if (infoLength > 0) return [data, data + infoLength];
   let at = data;
@@ -94,17 +125,12 @@ function layerInfoOf(
       at++; // padding some files leave between blocks
       continue;
     }
-    const signature = view.getUint32(at);
-    if (signature !== 0x3842494d && signature !== 0x38423634) return null;
-    const key = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
-    // 8B64, or a large document's long blocks: the length takes 8 bytes.
-    const wide = signature === 0x38423634 || (big && LONG_BLOCKS.has(key));
-    const blockLength = length(at + 8, wide);
-    const body = at + 8 + (wide ? 8 : 4);
-    if (key === 'Lr16' || key === 'Lr32' || key === 'Layr') {
-      return [body, body + blockLength];
+    if (!isInfoBlock(view, at)) return null;
+    const block = infoBlockAt(bytes, at, big);
+    if (block.key === 'Lr16' || block.key === 'Lr32' || block.key === 'Layr') {
+      return [block.body, block.body + block.length];
     }
-    at = body + blockLength + (blockLength & 1);
+    at = block.next;
   }
   return null;
 }

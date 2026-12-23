@@ -22,10 +22,8 @@ test('Home’s top leads to the Mac app', async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/#app$/);
   await expect(
-    page.getByRole('heading', {
-      name: 'Your hands or your words. The same layers.',
-    }),
-  ).toBeAttached();
+    page.getByRole('heading', { level: 1, name: /Just say it\.$/ }),
+  ).toBeInViewport();
 });
 
 test('in Korean, Home’s top leads to the Korean Mac app', async ({

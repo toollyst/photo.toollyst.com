@@ -7,7 +7,7 @@ import type { Sample } from './types';
  * (docs/samples.md). Each step's picture is `photo/replays/<id>/NN.webp` in
  * the assets repository. Made from the recordings; the words are as said.
  */
-export const SAMPLES: readonly Sample[] = [
+const RECORDED: readonly Sample[] = [
   {
     id: 'dusk-house',
     kind: 'photo',
@@ -18,6 +18,20 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 1439,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Cara Denison',
+        from: 'Pexels',
+        url: 'https://www.pexels.com/photo/35345685/',
+        license: 'pexels',
+      },
+      {
+        by: 'Jim Luo',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/h8j7V1accWE',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the house'),
@@ -94,6 +108,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 1443,
     height: 2160,
     widest: 0.67,
+    credit: [
+      {
+        by: 'Gus Tu Njana',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/BOW0zIGpUGI',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the portrait'),
@@ -163,6 +185,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 1440,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Avtar Singh',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/MkuwnDkT1s0',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -252,164 +282,6 @@ export const SAMPLES: readonly Sample[] = [
     ],
   },
   {
-    id: 'eiffel-crowd',
-    kind: 'photo',
-    title: msg('The Eiffel Tower without the crowd'),
-    request: msg(
-      'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.',
-    ),
-    width: 1600,
-    height: 1067,
-    widest: 1.5,
-    steps: [
-      {
-        name: msg('Open the view'),
-        say: msg(
-          'Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.',
-        ),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Find the walkers on the left'),
-        say: msg(
-          'The object model finds the two women and the man on the left path from a box round each. I widen the selection a little so their shadows and soft edges go too.',
-        ),
-        tool: 'select_area, selection',
-      },
-      {
-        name: msg('Take them away'),
-        say: msg(
-          'Generative Fill on the selection, asked to remove the three and keep everything else: it draws what was behind them, the hedge, the gravel and the street beyond, in the light around it.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Find the couple on the right'),
-        say: msg(
-          'The same for the two walking on the right: a box round each, the selection widened a little.',
-        ),
-        tool: 'select_area, selection',
-      },
-      {
-        name: msg('Take them away too'),
-        say: msg(
-          'Generative Fill again, asked to remove the two: the hedge runs on, the gravel path is clear, and the white car they hid is whole again.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Pick the cleaner one'),
-        say: msg(
-          'Generative Fill made two variations. In the second the gravel meets the hedge more cleanly where the path turns, so I keep that one; the other stays in the layer.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Find the small ones'),
-        say: msg(
-          'Two small ones are left: the pigeon on the path at the left and the one standing at the hedge on the right. The object model finds each from a box.',
-        ),
-        tool: 'select_area, selection',
-      },
-      {
-        name: msg('Remove them'),
-        say: msg(
-          'Small against plain gravel and hedge, so the remove model fills each from what is right round it.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Find the two at the edge'),
-        say: msg(
-          'Two more walk at the right edge, behind the trees. The object model finds them from a box.',
-        ),
-        tool: 'select_area, selection',
-      },
-      {
-        name: msg('Take them away at the edge'),
-        say: msg(
-          'At the edge there is little round them to fill from, so Generative Fill again, asked to remove the two: the pavement and the wall behind the trees come back.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Look closer'),
-        say: msg(
-          "Up close on the left: the hedge, the gravel and the street behind are whole again, the lamp post and the bare tree the three hid included. One thing is left: a green sleeve and hand, raised with a phone, floating over the street by the white van; it was someone's arm reaching past them.",
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Box the sleeve'),
-        say: msg('A small box round the sleeve and the hand.'),
-        tool: 'select_area',
-      },
-      {
-        name: msg('Take the sleeve away'),
-        say: msg(
-          'Generative Fill on the box, asked to remove the sleeve: the white car and the street behind it close up.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Look at the right'),
-        say: msg(
-          "Close up on the right of the path: the car, the hedge and the gravel run on, but two dark smudges are left low on the path, where the couple's feet cast their shadows.",
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Stamp the shadows out'),
-        say: msg(
-          'Clone Stamp, three thin strokes along the smudges, copying the clean gravel a few pixels above them.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Stamp the left too'),
-        say: msg(
-          "The same on the left: a straight dark streak where the three walkers' shadows were, stamped over with the gravel just below it, and a dark speck by the tree at the right edge.",
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Look again'),
-        say: msg(
-          'The whole park once more, with no one left on the path and nothing left where they were.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Clear the haze'),
-        say: msg(
-          'The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.',
-        ),
-        tool: 'add_layer · presence',
-      },
-      {
-        name: msg('Early morning light'),
-        say: msg(
-          'For an early morning, the light gets warmer: gold in the highlights on the tower, the clouds and the lawn, and a cool blue kept in the shadows, as under a low sun.',
-        ),
-        tool: 'add_layer · color-grading',
-      },
-      {
-        name: msg('Lead the eye'),
-        say: msg(
-          'A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.',
-        ),
-        tool: 'add_layer · vignette',
-      },
-      {
-        name: msg('Check the result'),
-        say: msg(
-          'A last look in numbers. It flags a mild halo in three places, twice on the tower and once across the bridge; up close the ironwork has no bright rim against the sky, only the crisper edges the dehaze gave it, and the street where the man stood runs on clean, so I leave them. The tones keep their detail.',
-        ),
-        tool: 'check',
-      },
-    ],
-  },
-  {
     id: 'neon-night',
     kind: 'photo',
     title: msg('A night alley, cleaned up'),
@@ -419,6 +291,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 1440,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Hiep Duong',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/Z0aBm6359Oo',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -489,6 +369,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 1215,
     widest: 1.78,
+    credit: [
+      {
+        by: 'Maxence Amé',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/q-SVTxLkFUk',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -559,6 +447,20 @@ export const SAMPLES: readonly Sample[] = [
     width: 1745,
     height: 2160,
     widest: 1.25,
+    credit: [
+      {
+        by: 'conner bowe',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/JOXBKxiZEU8',
+        license: 'unsplash',
+      },
+      {
+        by: 'Jim Luo',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/h8j7V1accWE',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the lighthouse'),
@@ -628,6 +530,15 @@ export const SAMPLES: readonly Sample[] = [
     width: 1509,
     height: 2160,
     widest: 0.7,
+    credit: [
+      {
+        by: 'Prints & Photographs Division',
+        from: 'Library of Congress',
+        url: 'https://www.loc.gov/resource/cph.3f05976',
+        license: 'no-known-restrictions',
+        held: true,
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -733,6 +644,17 @@ export const SAMPLES: readonly Sample[] = [
     width: 904,
     height: 1080,
     widest: 1.33,
+    credit: [
+      ...[1, 2, 3].map((n) => ({
+        by: 'Artem Topchiy',
+        from: 'Wikimedia Commons' as const,
+        url: `https://commons.wikimedia.org/wiki/File:2012-07-11_${encodeURIComponent(`Гатчинский_Павловский_собор_(исходный_файл_для_панорамы_${n})`)}.jpg`,
+        license: 'cc-by-sa-3.0' as const,
+        changed: msg(
+          'three shots stitched and corrected, shared under the same license',
+        ),
+      })),
+    ],
     steps: [
       {
         name: msg('The lower shot'),
@@ -793,6 +715,7 @@ export const SAMPLES: readonly Sample[] = [
     width: 1080,
     height: 675,
     widest: 1.6,
+    credit: 'no photo',
     steps: [
       {
         name: msg('A sheet for the brand'),
@@ -890,6 +813,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 810,
     height: 1080,
     widest: 0.75,
+    credit: [
+      {
+        by: 'Anton K Wibowo',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/4zEx6ApowrE',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the shot'),
@@ -966,6 +897,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 1080,
     height: 1080,
     widest: 1.0,
+    credit: [
+      {
+        by: 'Jeremie Aubut',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/mXu1SpzHq6w',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the portrait'),
@@ -1054,6 +993,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 1080,
     height: 764,
     widest: 1.41,
+    credit: [
+      {
+        by: 'Puscas Adryan',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/2cfj0Y5ch00',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('The spread'),
@@ -1130,6 +1077,7 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 2160,
     widest: 1.0,
+    credit: 'no photo',
     steps: [
       {
         name: msg('A clear canvas'),
@@ -1192,6 +1140,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Kelly Sikkema',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/5R5Trsu1aIM',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the box'),
@@ -1261,6 +1217,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 1.23,
+    credit: [
+      {
+        by: 'Andrés Gómez',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/RP7cgKNW2-g',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the scan'),
@@ -1351,6 +1315,20 @@ export const SAMPLES: readonly Sample[] = [
     width: 1728,
     height: 2160,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Kyle Glenn',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/SrASYZZpyjw',
+        license: 'unsplash',
+      },
+      {
+        by: 'Noah Blaine Clark',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/iU04dYsP810',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the portrait'),
@@ -1420,6 +1398,14 @@ export const SAMPLES: readonly Sample[] = [
     width: 1540,
     height: 2160,
     widest: 0.71,
+    credit: [
+      {
+        by: 'conner bowe',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/JOXBKxiZEU8',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('The page and the photo'),
@@ -1489,6 +1475,32 @@ export const SAMPLES: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 0.8,
+    credit: [
+      {
+        by: 'Kamilla Isalieva',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/2-RqGgckAI8',
+        license: 'unsplash',
+      },
+      {
+        by: 'Maxence Amé',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/q-SVTxLkFUk',
+        license: 'unsplash',
+      },
+      {
+        by: 'Kyle Glenn',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/SrASYZZpyjw',
+        license: 'unsplash',
+      },
+      {
+        by: 'Hiep Duong',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/Z0aBm6359Oo',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('The template'),
@@ -1551,6 +1563,7 @@ export const SAMPLES: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 0.8,
+    credit: 'no photo',
     steps: [
       {
         name: msg('A post to fill'),
@@ -1634,6 +1647,7 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 1045,
     widest: 2.07,
+    credit: 'no photo',
     steps: [
       {
         name: msg('Two tiles'),
@@ -1696,6 +1710,26 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 720,
     widest: 3.0,
+    credit: [
+      {
+        by: 'Annie Spratt',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/n42ogaQn32o',
+        license: 'unsplash',
+      },
+      {
+        by: 'Maria Cortes',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/sLXRjF-btew',
+        license: 'unsplash',
+      },
+      {
+        by: 'John Forson',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/cmQ13SkCZmc',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -1773,6 +1807,32 @@ export const SAMPLES: readonly Sample[] = [
     width: 2160,
     height: 600,
     widest: 3.6,
+    credit: [
+      {
+        by: 'Jakob Owens',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/mLIurLmSRAY',
+        license: 'unsplash',
+      },
+      {
+        by: 'Jakob Owens',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/SiniLJkXhMc',
+        license: 'unsplash',
+      },
+      {
+        by: 'Ben Atkins',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/B4qVLPOvZzc',
+        license: 'unsplash',
+      },
+      {
+        by: 'Ben Atkins',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/D36BWP11w0Y',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -1841,3 +1901,8 @@ export const SAMPLES: readonly Sample[] = [
     ],
   },
 ];
+
+/** The samples the site shows: those not held back until recorded again. */
+export const SAMPLES: readonly Sample[] = RECORDED.filter(
+  (sample) => !sample.held,
+);

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import {
   expect,
@@ -7,93 +7,63 @@ import {
   test,
 } from '../fixtures';
 
-/** Scrolls `fraction` (0–1) of the way through the layer story. */
-const scrollStory = (page: Page, fraction: number) =>
-  page.locator('section[data-part]').evaluate((story, along) => {
-    const top = story.getBoundingClientRect().top + window.scrollY;
-    const run = (story as HTMLElement).offsetHeight - window.innerHeight;
-    window.scrollTo(0, top + along * run);
-  }, fraction);
+/*
+ * The home and the samples on a tablet held upright (the design canvas,
+ * 930-T and 940-T): their sections laid out again, not the computer's
+ * narrowed.
+ */
 
-test('on a tablet, the story’s picture is on top, the step under it beside every step', async ({
+const box = async (locator: Locator) => {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error('not on the page');
+  return found;
+};
+
+/** The cards' columns on the samples page: one list, in columns. */
+const columns = (page: Page) =>
+  page
+    .getByRole('region', { name: '22 samples' })
+    .getByRole('list')
+    .evaluate((list) => Number(getComputedStyle(list).columnCount));
+
+test('on a tablet, the title and the cover stand side by side, the layers a strip under them', async ({
   page,
 }) => {
   await page.goto('/');
-  await scrollStory(page, 0.55);
-  const words = page.locator('section[data-part] li.visible');
-  await expect(words).toHaveCount(1);
-  await expect(
-    words.getByRole('heading', { level: 3, name: 'Glow at the horizon' }),
-  ).toBeVisible();
-  // The map of the steps, this one lit.
-  const map = page.locator('section[data-part] ol[aria-hidden]').filter({
-    hasText: 'Open the house',
-  });
-  await expect(map).toBeVisible();
-  await expect(map.locator('li')).toHaveCount(7);
-  await expect(map.locator('li.bg-accent')).toHaveText(/Glow at the horizon/);
-  const [told, beside, stack] = [
-    await words.boundingBox(),
-    await map.boundingBox(),
-    await page.locator('[data-stack] > div').first().boundingBox(),
-  ];
-  if (!told || !beside || !stack) throw new Error('no words, map or picture');
-  expect(stack.y + stack.height).toBeLessThanOrEqual(told.y + 1);
-  expect(told.x + told.width).toBeLessThanOrEqual(beside.x + 1);
-  expect(told.y + told.height).toBeLessThanOrEqual(
-    page.viewportSize()?.height ?? 0,
+  const title = await box(page.getByRole('heading', { level: 1 }));
+  const cover = await box(page.locator('[data-stack]'));
+  expect(title.x + title.width).toBeLessThanOrEqual(cover.x + 1);
+  // Every layer in one row, under both.
+  const layers = page
+    .getByRole('group', { name: 'The layers' })
+    .getByRole('button');
+  await expect(layers).toHaveCount(8);
+  const tops = new Set(
+    (await layers.evaluateAll((all) =>
+      all.map((each) => Math.round(each.getBoundingClientRect().top / 10)),
+    )) as number[],
   );
+  expect(tops.size).toBe(1);
+  const strip = await box(layers.first());
+  expect(strip.y).toBeGreaterThanOrEqual(cover.y + cover.height - 1);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page);
 });
 
-test('on a tablet, the two ways stand side by side, one layer deep', async ({
+test('on a tablet, the samples are three columns with their kinds over them', async ({
   page,
 }) => {
-  await page.goto('/');
-  const ways = page.getByRole('region', {
-    name: 'Your hands or your words. The same layers.',
+  await page.goto('/samples');
+  await expect.poll(() => columns(page)).toBe(3);
+  const kinds = page.getByRole('group', { name: 'Show' }).filter({
+    visible: true,
   });
-  const hand = ways.getByRole('heading', { level: 3, name: 'By hand' });
-  const say = ways.getByRole('heading', { level: 3, name: 'Or just say it' });
-  await hand.scrollIntoViewIfNeeded();
-  await expect(hand).toBeVisible();
-  await expect(say).toBeVisible();
-  await expect(ways.getByRole('button', { name: 'By hand' })).toBeHidden();
-  const [left, right] = [await hand.boundingBox(), await say.boundingBox()];
-  if (!left || !right) throw new Error('no ways');
-  expect(Math.abs(left.y - right.y)).toBeLessThan(1);
-  expect(left.x + left.width).toBeLessThan(right.x);
-  // No card around them: the pictures of the app are the only panels.
-  const card = await hand
-    .locator('xpath=ancestor::div[contains(@class, "content-start")][1]')
-    .evaluate((element) => getComputedStyle(element).borderTopWidth);
-  expect(card).toBe('0px');
-  await expectNoHorizontalOverflow(page);
-  await expectNoCutText(page);
-});
-
-test('on a tablet, a chapter shows its picture first, the request folded under it', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const many = page.getByRole('region', {
-    name: 'One look across every shot.',
-  });
-  const fold = many.getByRole('button', { name: 'The request' });
-  await fold.scrollIntoViewIfNeeded();
-  const [frame, button] = [
-    await many
-      .getByRole('slider', { name: 'Before and after' })
-      .locator('..')
-      .boundingBox(),
-    await fold.boundingBox(),
+  await expect(kinds).toHaveCount(1);
+  const [over, first] = [
+    await box(kinds),
+    await box(page.getByRole('link', { name: /^A listing photo at dusk/ })),
   ];
-  if (!frame || !button) throw new Error('no picture or request');
-  expect(frame.y + frame.height).toBeLessThanOrEqual(button.y + 1);
-  const quote = many.getByText(/^“I sell handmade mugs/);
-  await expect(quote).toBeHidden();
-  await fold.click();
-  await expect(quote).toBeVisible();
+  expect(over.y + over.height).toBeLessThanOrEqual(first.y + 1);
   await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page);
 });

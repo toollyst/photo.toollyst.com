@@ -55,7 +55,11 @@
 
 - **바꾼 범위만, 끝에 전체**(사용자, 2026-10-19): 변경마다 영향받는 패키지의 시험만(`pnpm test:affected` = `turbo run test --affected`, E2E는 바뀐 화면·엔진의 것). 사이클·단계가 끝날 때 `pnpm verify`와 웹·desktop E2E 전체를 한 번.
 - 시험은 다른 패키지의 typecheck를 기다리지 않습니다(`turbo.json`의 `test`에 `^typecheck` 없음). typecheck는 따로 돌고 `verify`가 둘 다 봅니다.
+- **시험 파일은 그 패키지의 시험·typecheck에만 입력입니다**(2026-12-23): `turbo.json`의 `transit`·`build`·`build:site`의 `inputs`가 `test/`, `test-e2e/`, `bench/`와 시험 설정을 뺍니다. 그래서 `engine`의 시험 하나를 고치면 그 패키지의 시험과 typecheck만 다시 돌고, 기대는 패키지와 빌드는 캐시에서 나옵니다. 다른 패키지가 쓰는 도우미(`engine/testing`, `platform/contract`)는 입력으로 남습니다. 패키지끼리 이어지는 것은 `^transit` 하나이고, typecheck도 서로 기다리지 않습니다(소스를 그대로 읽으므로 앞선 결과가 필요 없음).
+- `doc`의 시험은 파일끼리 모듈을 나눠 씁니다(`isolate: false`): 순수 함수의 시험이고, 파일마다 엔진을 새로 불러오는 것이 시간의 절반을 넘었습니다. 그래서 `doc`의 시험은 전역이나 모듈의 상태를 바꾼 채 두지 않습니다.
 - 웹 E2E는 둘로 돕니다: `pnpm test:e2e:engine`(엔진 스펙 154개)과 `pnpm test:e2e:screens`(화면 119개: desktop·mobile·tablet 프로젝트). 화면만 바꿨으면 screens, 엔진·문서·도구만 바꿨으면 둘 다(화면도 엔진 위에 있음). turbo는 둘을 나누지 못하므로(둘 다 `@photo/web`) 고르는 것은 사람입니다.
+- **웹 E2E는 테스트마다 trace를 녹화하지 않습니다**(2026-12-23, `trace: 'on-first-retry'`): 성공하는 테스트까지 녹화하느라 시간의 3분의 1이 들었습니다. 실패를 들여다볼 때는 그 테스트만 `--trace on`으로 다시 돌립니다. 엔진 스펙은 화면을 보지 않으므로 페이지 자신의 Google Fonts도 받지 않습니다(프로젝트 옵션 `pageFonts: false`). 엔진 스펙의 시간은 대부분 페이지를 여는 준비라서, 기계가 한가하면 `--workers`를 늘리는 것이 가장 빠릅니다(기본은 코어의 절반).
+- **desktop E2E도 trace는 재시도만 녹화합니다**(2026-12-23). 화면이 없는 Linux(클라우드, CI)에서는 `PHOTO_DESKTOP_HIDDEN=0 xvfb-run -a`로 돌립니다: 숨긴 창은 거기서 초당 한 번쯤만 그려, Playwright가 클릭마다(두 프레임 동안 멈춰 있는지 봄) 2초를 기다립니다. 가상 화면이라 창이 떠도 보는 사람이 없습니다. Mac에서도 그런지는 재지 않았습니다.
 - 잰 시간은 §5에 적고, 늘어나면 까닭을 봅니다(조용한 때 재기: 기계가 바쁘면 2–3배).
 
 ## 5. 잰 것
@@ -71,6 +75,10 @@
 | 2026-10-19 | 웹 E2E 빌드(Next, E2E 값) | 16 s 처음, 9 s `.next` 캐시 | load 40 |
 | 2026-10-19 | `pnpm test:e2e:engine`(154, workers 4) | 58 s(빌드 포함 93 s) | load 30–55 |
 | 2026-10-19 | `pnpm test:e2e:screens`(119, workers 4) | 1.6 min(빌드 포함 106 s) | load 55 |
+| 2026-12-23 | `doc`의 시험(972), 파일마다 격리 → 나눠 씀 | 77 s → 32 s | 클라우드 CPU 4개, workers 2, 다른 시험과 함께 |
+| 2026-12-23 | 엔진 스펙 71개, trace 모두 녹화 → 녹화 안 함 → 페이지 글꼴도 안 받음 | 90 s → 61 s → 54 s | 클라우드 CPU 4개, workers 2, 빌드 별도 |
+| 2026-12-23 | 엔진 스펙 전부(620) | 6.5 min | 클라우드 CPU 4개, workers 4, 빌드 별도 |
+| 2026-12-23 | desktop E2E(61), 숨긴 창 → 가상 화면에 띄운 창 | 17.6 min → 3.6 min | 클라우드 CPU 4개, workers 1(다른 시험과 함께) → 2, 빌드 별도 |
 
 ## 6. 바꾸는 순서
 

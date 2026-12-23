@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { expect, layerRows, openPhotos, solidPhoto, test } from './fixtures';
+import {
+  expect,
+  keyShown,
+  layerRows,
+  openPhotos,
+  solidPhoto,
+  test,
+} from './fixtures';
 
 /*
  * Home as the app shows it, from the first paint: dark from the system,
@@ -89,7 +96,7 @@ test('a fresh start shows Home as it ends up from the first paint', async ({
       studio: 'home',
       dark: true,
       question: true,
-      waysIn: 'Start with AI|Open a photo ⌘O|New canvas ⌘N',
+      waysIn: `Start with AI|Open a photo ${keyShown('⌘O')}|New canvas ${keyShown('⌘N')}`,
       shelfTop,
       cards: 0,
     });

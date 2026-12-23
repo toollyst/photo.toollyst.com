@@ -46,79 +46,83 @@ function floats(width: number, height: number): FloatPicture {
 const W = 20;
 const H = 12;
 
-function eightBit() {
-  const written = writePsdUint8Array({
-    width: W,
-    height: H,
-    children: [
-      {
-        id: 1,
-        name: 'Back',
-        left: 0,
-        top: 0,
-        right: W,
-        bottom: H,
-        imageData: pixels(W, H, [200, 100, 50, 255]),
-      },
-      {
-        name: 'Group',
-        opacity: 0.8,
-        blendMode: 'multiply',
-        children: [
-          {
-            id: 2,
-            name: 'Dot ☀',
-            left: 4,
-            top: 2,
-            right: 12,
-            bottom: 10,
-            opacity: 0.6,
-            blendMode: 'screen',
-            hidden: true,
-            imageData: pixels(8, 8, [10, 200, 30, 255]),
-            effects: {
-              dropShadow: [
-                {
-                  enabled: true,
-                  size: { units: 'Pixels', value: 4 },
-                  distance: { units: 'Pixels', value: 3 },
-                },
-              ],
-            },
-            mask: {
+/** What the app has ag-psd write: a PSB when `psb` (past 30,000 px a side). */
+function eightBit(psb = false) {
+  const written = writePsdUint8Array(
+    {
+      width: W,
+      height: H,
+      children: [
+        {
+          id: 1,
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: W,
+          bottom: H,
+          imageData: pixels(W, H, [200, 100, 50, 255]),
+        },
+        {
+          name: 'Group',
+          opacity: 0.8,
+          blendMode: 'multiply',
+          children: [
+            {
+              id: 2,
+              name: 'Dot ☀',
               left: 4,
               top: 2,
               right: 12,
               bottom: 10,
-              imageData: pixels(8, 8, [128, 128, 128, 255]),
+              opacity: 0.6,
+              blendMode: 'screen',
+              hidden: true,
+              imageData: pixels(8, 8, [10, 200, 30, 255]),
+              effects: {
+                dropShadow: [
+                  {
+                    enabled: true,
+                    size: { units: 'Pixels', value: 4 },
+                    distance: { units: 'Pixels', value: 3 },
+                  },
+                ],
+              },
+              mask: {
+                left: 4,
+                top: 2,
+                right: 12,
+                bottom: 10,
+                imageData: pixels(8, 8, [128, 128, 128, 255]),
+              },
+            },
+          ],
+        },
+        {
+          name: 'Levels 1',
+          adjustment: {
+            type: 'levels',
+            rgb: {
+              shadowInput: 10,
+              highlightInput: 245,
+              shadowOutput: 0,
+              highlightOutput: 255,
+              midtoneInput: 1.5,
             },
           },
-        ],
-      },
-      {
-        name: 'Levels 1',
-        adjustment: {
-          type: 'levels',
-          rgb: {
-            shadowInput: 10,
-            highlightInput: 245,
-            shadowOutput: 0,
-            highlightOutput: 255,
-            midtoneInput: 1.5,
-          },
         },
-      },
-    ],
-    linkedFiles: [
-      {
-        id: '20953ddb-9391-11ec-b4f1-c15674f50bc4',
-        name: 'inside.png',
-        type: 'png ',
-        data: Uint8Array.of(1, 2, 3),
-      },
-    ],
-    imageData: pixels(W, H, [200, 100, 50, 255]),
-  } as never);
+      ],
+      linkedFiles: [
+        {
+          id: '20953ddb-9391-11ec-b4f1-c15674f50bc4',
+          name: 'inside.png',
+          type: 'png ',
+          data: Uint8Array.of(1, 2, 3),
+        },
+      ],
+      imageData: pixels(W, H, [200, 100, 50, 255]),
+    } as never,
+    { psb },
+  );
   return withPsdChannels(written, [
     { name: 'Saved', data: new Uint8Array(W * H).fill(255) },
   ]);
@@ -155,11 +159,20 @@ function structure(bytes: Uint8Array) {
 }
 
 describe('the app’s Photoshop file made deeper', () => {
-  for (const depth of [16, 32] as const) {
-    it(`reads back in ag-psd as the same document at ${depth} bits`, async () => {
-      const source = eightBit();
-      const deep = await deepenPsd(source, {
+  for (const [depth, big, psb] of [
+    [16, false, false],
+    [32, false, false],
+    // A PSD made a PSB (as past 2 GB): its long blocks (lnk2) widened.
+    [32, true, false],
+    // A PSB ag-psd wrote (past 30,000 px a side) stays one.
+    [32, false, true],
+  ] as const) {
+    const as = big ? ', made a PSB' : psb ? ', from a PSB' : '';
+    it(`reads back in ag-psd as the same document at ${depth} bits${as}`, async () => {
+      const source = eightBit(psb);
+      const blob = await deepenPsd(source, {
         depth,
+        big,
         layers: new Map([
           [1, { picture: floats(W, H), left: 0, top: 0 }],
           [2, { picture: floats(8, 8), left: 4, top: 2 }],
@@ -167,6 +180,9 @@ describe('the app’s Photoshop file made deeper', () => {
         composite: floats(W, H),
         alphas: [new Float32Array(W * H).fill(0.25)],
       });
+      const deep = new Uint8Array(await blob.arrayBuffer());
+      expect(deep[5]).toBe(big || psb ? 2 : 1); // PSB: version 2
+      expect(source[5]).toBe(psb ? 2 : 1);
       const before = structure(source);
       const after = structure(deep);
       expect(after.bits).toBe(depth);

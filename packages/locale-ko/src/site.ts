@@ -7,14 +7,6 @@ export const site: Messages = {
   Questions: '자주 묻는 질문',
 
   // The home (pages/home): the Mac app
-  'Edit by hand.': '손으로 고치거나,',
-  'Or just say it.': '말로 시키세요.',
-  'Two ways in': '두 가지 방법',
-  'Your hands or your words. The same layers.': '손으로든 말로든, 같은 레이어.',
-  'By hand': '손으로',
-  'Layers, masks, blend modes, retouching, type and shapes, with the keys you know. Every setting is there to open.':
-    '레이어, 마스크, 블렌드 모드, 리터치, 글자, 도형을 익숙한 단축키로 다룹니다. 모든 설정을 열어 볼 수 있습니다.',
-  'Or just say it': '말로 시키기',
   'Suggest changes': '변경 제안',
   Discard: '버리기',
   'Keep all': '모두 남기기',
@@ -28,7 +20,6 @@ export const site: Messages = {
   'Remove the background, select the sky or a person, upscale ×4 and clean up noise, without uploading.':
     '배경 지우기, 하늘·사람 선택, 4배 업스케일, 노이즈 제거를 업로드 없이 합니다.',
   'Opens what you have': '가진 파일 그대로',
-  Opens: '여는 파일',
   'Merge photos': '사진 합치기',
   'HDR, panoramas, focus stacks, and people walked out of a scene.':
     'HDR, 파노라마, 초점 쌓기, 지나가는 사람 지우기.',
@@ -39,12 +30,10 @@ export const site: Messages = {
   'Make changes': '바로 변경',
   'Before you download': '다운로드 전에',
   You: '나',
-  'Watch every step': '모든 단계 보기',
   '{title}, before': '{title}, 전',
   '{title}, after': '{title}, 후',
   'Before and after': '전과 후',
   Sections: '섹션',
-  'The app': '앱',
   'Yes. The app is free and shows no ads.':
     '네. 앱은 무료이고 광고가 없습니다.',
   'Can I edit in my browser?': '브라우저에서 편집할 수 있나요?',
@@ -56,8 +45,6 @@ export const site: Messages = {
   // The Mac app (pages/home)
   'Download for Mac': 'Mac용 다운로드',
   'Mac app': 'Mac 앱',
-  'In the app, choose Start with AI on Home, or open Settings › AI.':
-    '앱의 홈에서 Start with AI를 누르거나 설정 › AI를 여세요.',
   'Is there a Windows version?': 'Windows 버전도 있나요?',
 
   // llms.txt and structured data (shared/lib)
@@ -68,50 +55,41 @@ export const site: Messages = {
   Sitemap: '사이트맵',
   Language: '언어',
 
-  // Samples to replay (entities/sample, widgets/sample-replay, pages/sample)
+  // A sample, step by step (entities/sample, widgets/sample-steps, pages/sample)
+  'All samples': '모든 샘플',
+  '{title}, {say}': '{say} {title}',
+  'made by AI.': 'AI가 만든',
+  'They asked': '요청',
+  'Play the {count} steps': '{count}단계 재생',
+  '{title}, finished': '{title}, 완성',
+  'See all {count}': '{count}개 모두 보기',
+  'Step by step. {say}': '한 단계씩. {say}',
+  'Each one a layer.': '단계마다 레이어.',
+  '{title}, step {n} of {count}: {name}':
+    '{title}, {count}단계 중 {n}단계: {name}',
+  'Step {n} / {count}': '단계 {n} / {count}',
+  'AI · {tool}': 'AI · {tool}',
+  '{kind} · {steps}': '{kind} · {steps}',
+  'Step before': '이전 단계',
+  'Next step': '다음 단계',
   Samples: '샘플',
-  Watch: '보기',
-  '“{request}”': '“{request}”',
   '{steps} steps': '{steps}단계',
   '{steps} steps · 1 check': '{steps}단계 · 확인 1번',
   '{steps} steps · {checks} checks': '{steps}단계 · 확인 {checks}번',
   Replay: '다시 보기',
-  'Replay controls': '다시 보기 조작',
-  'Step {n}: {name}': '{n}단계: {name}',
-  'Step {n} of {count}': '{count}단계 중 {n}단계',
-  'The request: {request}': '요청: {request}',
-  Pause: '일시 정지',
-  Play: '재생',
-  'Where you are': '현재 위치',
   'More samples': '다른 샘플',
   'Check again': '다시 확인',
   'The name': '이름',
 
   // The home (pages/home): chapters of samples
-  'Watch the samples': '샘플 보기',
-  'Retouch, relight, remove. Just ask.':
-    '다듬고, 빛을 바꾸고, 지우기. 말만 하세요.',
   Design: '디자인',
-  'Posters, logos and charts. Vector to the last point.':
-    '포스터, 로고, 차트. 마지막 점까지 벡터로.',
-  'Type on a path, shapes, graphs and Image Trace. Every layer stays open to change, and the SVG comes out clean.':
-    '패스 위 글자, 도형, 그래프, 이미지 추적. 모든 레이어를 언제든 다시 고칠 수 있고, SVG도 깔끔하게 나옵니다.',
   'Many photos': '여러 사진',
-  'One look across every shot.': '모든 사진을 하나의 톤으로.',
   'To be continued.': '다음 이야기는 곧.',
-  'How this picture was made': '이 사진을 만든 과정',
-  'Every step is a layer you can open.':
-    '모든 단계는 열어 볼 수 있는 레이어입니다.',
-  'Scroll on, and the photo changes with each layer the AI added. Nothing is painted over: in the app, open any layer and change it by hand.':
-    '스크롤하면 AI가 레이어를 하나씩 더할 때마다 사진이 바뀝니다. 덧칠한 것은 없습니다. 앱에서 어느 레이어든 열어 손으로 고칠 수 있습니다.',
   '{count} samples · every step recorded': '샘플 {count}개 · 모든 단계 기록',
-  'All made in the app.': '모두 앱에서 만들었습니다.',
   'Every picture here was made in the app by an AI, step by step, and each one opens into its layers. Pick one to replay it. The app is almost ready for Mac and Windows.':
     '여기 있는 그림은 모두 AI가 앱에서 단계별로 만들었고, 하나하나 레이어로 열립니다. 하나를 골라 다시 보세요. Mac·Windows 앱이 곧 나옵니다.',
-  'Play the steps': '단계 재생',
   Steps: '단계',
   'Step {n} of {count}: {name}': '{count}단계 중 {n}단계: {name}',
-  '{n} / {count}': '{n} / {count}',
 
   // Samples recorded 2026-10-20
   'One mark': '마크 하나로',
@@ -119,13 +97,8 @@ export const site: Messages = {
   'The headline': '헤드라인',
 
   // The home, the samples and the bar: the app for Mac and Windows, any AI
-  'Toollyst Photo for Mac and Windows': 'Mac·Windows용 Toollyst Photo',
-  'A photo editor and design app for Mac and Windows, with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.':
-    '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 Mac·Windows용 사진·디자인 앱입니다. AI에게 말하면 사람이 쓰는 것과 같은 레이어를 만들어 주므로, 하나하나 열어 고칠 수 있습니다.',
   'Free · No ads · Your photos stay on your computer':
     '무료 · 광고 없음 · 사진은 내 컴퓨터에만',
-  'Tell the AI what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.':
-    'AI에게 원하는 것을 말하세요. 사람이 쓰는 레이어를 더하고 스스로 확인하며, 제안한 것은 남기거나 버릴 수 있습니다.',
   'Models on your computer': '내 컴퓨터에서 도는 모델',
   'Not right now. The editor is in the app for Mac and Windows; this site shows what it does.':
     '지금은 안 됩니다. 편집기는 Mac·Windows 앱에 있고, 이 사이트는 앱이 하는 일을 보여 줍니다.',
@@ -134,11 +107,6 @@ export const site: Messages = {
   'Download for Windows': 'Windows용 다운로드',
   'Coming soon': '출시 예정',
   'Coming soon for Mac and Windows': 'Mac·Windows용 출시 예정',
-  'Connect an AI to Toollyst Photo': 'Toollyst Photo에 AI 연결하기',
-  'Install it with one click, or paste the line it gives you into your AI app.':
-    '한 번 눌러 설치하거나, 앱이 알려 주는 한 줄을 AI 앱에 붙여넣으세요.',
-  'Ask the AI, for example: “Make the open photo warmer and add a caption.”':
-    'AI에게 요청하세요. 예: "열려 있는 사진을 더 따뜻하게 만들고 캡션을 넣어 줘."',
   'Is the app free?': '앱은 무료인가요?',
   'What does the AI see when I connect it?':
     'AI를 연결하면 무엇을 보게 되나요?',
@@ -153,35 +121,18 @@ export const site: Messages = {
     '사진은 사용자의 컴퓨터에 남습니다. 연결한 AI가 보겠다고 요청한 사진만 컴퓨터를 벗어납니다.',
   'The website has no editor. The editor is the app for Mac and Windows.':
     '웹사이트에는 편집기가 없습니다. 편집기는 Mac·Windows 앱입니다.',
-  'the app, and how to connect an AI': '앱과 AI 연결 방법',
-  'Make one in the app': '앱에서 만들기',
   '{title}, made by AI': 'AI가 만든 {title}',
   'Watch every step the AI took in Toollyst Photo to make it: “{request}”':
     'AI가 Toollyst Photo에서 이것을 만든 모든 단계를 보세요: “{request}”',
-  'Every step the AI took in Toollyst Photo, with the tool it called, recorded as it worked. Each one is a layer you can open and change.':
-    'AI가 Toollyst Photo에서 거친 모든 단계와 부른 도구를 작업하는 그대로 기록했습니다. 단계마다 직접 열어 고칠 수 있는 레이어입니다.',
   'every step the AI took for “{request}”':
     '“{request}” 요청에 AI가 거친 모든 단계',
-  'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.':
-    '피부, 하늘, 색, 그리고 사진에 끼어든 사람까지. AI가 내 컴퓨터의 모델로 고치고, 한 일을 확인해 놓친 것을 바로잡습니다.',
-  'The app is almost ready for Mac and Windows. Every sample on this page was made in it, step by step. Wait for it.':
-    'Mac·Windows 앱이 거의 준비됐습니다. 이 페이지의 샘플은 모두 그 앱에서 한 단계씩 만들었습니다. 조금만 기다려 주세요.',
   AI: 'AI',
-  'Previous samples': '이전 샘플',
-  'Next samples': '다음 샘플',
-  Conversation: '대화',
-  'The request': '요청',
-  'The result': '결과',
-  'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.':
-    '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 설정 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
   'Camera RAW, PSD files with their layers, and SVG and PDF as layers.':
     '카메라 RAW, 레이어가 살아 있는 PSD 파일, 레이어로 여는 SVG와 PDF.',
   'AI apps edit photos in the app over MCP, with the same layers a person uses.':
     'AI 앱이 MCP로 앱에서 사진을 편집하며, 사람이 쓰는 것과 같은 레이어를 씁니다.',
   'Toollyst Photo for Mac and Windows: a free photo editor app with pro layers and masks, no ads, and AI editing your photos with you over MCP.':
     'Mac·Windows용 Toollyst Photo는 전문가용 레이어와 마스크를 갖춘 무료 사진 편집 앱입니다. 광고가 없고, AI가 MCP로 함께 편집합니다.',
-  'Pick your AI app and what it may do: look only, suggest changes, or make changes.':
-    'AI 앱을 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
   'AI apps that connect over MCP, through an extension the app installs or a line you paste. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.':
     'MCP로 연결하는 AI 앱입니다. 앱이 설치해 주는 확장이나 붙여넣는 한 줄로 연결합니다. 연결할 때 만든 토큰으로 내 컴퓨터의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
   'Sunset over the lighthouse': '등대 위의 노을',
@@ -371,69 +322,6 @@ export const site: Messages = {
     '광고를 숫자로 확인했습니다. 창살 그림자가 글 위를 지나가서 헤드라인의 대비가 2.1:1, 제품 줄은 2.4:1밖에 되지 않습니다. 글 뒤에 빛을 칠하지 않고 빛 레이어 전체를 오른쪽 위로 옮겨, 글이 맑은 유리창 하나 안에 놓이고 창살 그림자는 글과 병 사이로 지나가게 합니다.',
   "Checked it again: no text past its box or low on contrast, no rim round the bottle, and the label's ink reads crisp on the paper. The wall and stone glow warm in the window's light, the bottle keeps its own clean light, and the ad is ready for the site.":
     '다시 확인했습니다. 상자를 넘치거나 대비가 낮은 글자도, 병 둘레의 테두리도 없고, 라벨의 잉크는 종이 위에서 선명하게 읽힙니다. 벽과 돌은 창빛에 따뜻하게 빛나고, 병은 자기의 깨끗한 빛을 지키며, 광고는 사이트에 올릴 준비가 되었습니다.',
-  'The Eiffel Tower without the crowd': '사람 없는 에펠탑',
-  'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.':
-    '여행 캠페인에 이 에펠탑 명소 풍경이 필요한데, 공원에 사람들이 계속 지나가요. 길에서 사람들을 지워 조용한 이른 아침처럼 보이게 하고, 탑과 나무, 뒤의 도시는 그대로 남겨 주세요.',
-  'Open the view': '풍경 열기',
-  'Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.':
-    '사진을 엽니다. 겨울 공원 너머의 탑, 잔디를 가로지르는 자갈길, 그 길을 걷는 사람 몇 명이 보입니다.',
-  'Find the walkers on the left': '왼쪽의 사람들 찾기',
-  'The object model finds the two women and the man on the left path from a box round each. I widen the selection a little so their shadows and soft edges go too.':
-    '물체 모델이 왼쪽 길의 두 여자와 남자를 각자 둘레의 상자로 찾습니다. 그림자와 부드러운 가장자리까지 함께 지워지도록 선택을 조금 넓힙니다.',
-  'Take them away': '사람 지우기',
-  'Generative Fill on the selection, asked to remove the three and keep everything else: it draws what was behind them, the hedge, the gravel and the street beyond, in the light around it.':
-    '선택한 곳에 생성형 채우기를 쓰고, 세 사람을 지우되 나머지는 그대로 두라고 합니다. 그들 뒤에 있던 산울타리, 자갈, 그 너머의 길을 둘레와 같은 빛으로 그립니다.',
-  'Find the couple on the right': '오른쪽의 두 사람 찾기',
-  'The same for the two walking on the right: a box round each, the selection widened a little.':
-    '오른쪽을 걷는 두 사람도 같습니다. 사람마다 상자를 그리고 선택을 조금 넓힙니다.',
-  'Take them away too': '이들도 지우기',
-  'Generative Fill again, asked to remove the two: the hedge runs on, the gravel path is clear, and the white car they hid is whole again.':
-    '다시 생성형 채우기로 두 사람을 지우라고 합니다. 산울타리가 이어지고 자갈길이 비었으며, 두 사람에게 가려졌던 흰 차도 온전히 돌아옵니다.',
-  'Pick the cleaner one': '더 깨끗한 쪽 고르기',
-  'Generative Fill made two variations. In the second the gravel meets the hedge more cleanly where the path turns, so I keep that one; the other stays in the layer.':
-    '생성형 채우기가 두 가지를 만들었습니다. 두 번째는 길이 꺾이는 곳에서 자갈과 산울타리가 더 깔끔하게 만나므로 그것을 고릅니다. 다른 하나도 레이어에 남아 있습니다.',
-  'Find the small ones': '작은 것들 찾기',
-  'Two small ones are left: the pigeon on the path at the left and the one standing at the hedge on the right. The object model finds each from a box.':
-    '작은 것이 둘 남았습니다. 왼쪽 길 위의 비둘기와 오른쪽 산울타리 옆에 선 사람입니다. 물체 모델이 각각을 상자로 찾습니다.',
-  'Remove them': '지우기',
-  'Small against plain gravel and hedge, so the remove model fills each from what is right round it.':
-    '작고 둘레가 단순한 자갈과 산울타리라서, 지우기 모델이 각각을 바로 둘레의 것으로 채웁니다.',
-  'Find the two at the edge': '끝의 두 사람 찾기',
-  'Two more walk at the right edge, behind the trees. The object model finds them from a box.':
-    '오른쪽 끝, 나무 뒤로 두 사람이 더 걷습니다. 물체 모델이 상자로 찾습니다.',
-  'Take them away at the edge': '끝의 사람 지우기',
-  'At the edge there is little round them to fill from, so Generative Fill again, asked to remove the two: the pavement and the wall behind the trees come back.':
-    '끝이라 둘레에 채울 거리가 적으므로 다시 생성형 채우기로 두 사람을 지우라고 합니다. 나무 뒤의 보도와 벽이 돌아옵니다.',
-  "Up close on the left: the hedge, the gravel and the street behind are whole again, the lamp post and the bare tree the three hid included. One thing is left: a green sleeve and hand, raised with a phone, floating over the street by the white van; it was someone's arm reaching past them.":
-    '왼쪽을 가까이 봅니다. 세 사람이 가렸던 가로등과 앙상한 나무까지, 산울타리와 자갈, 뒤의 길이 온전합니다. 하나가 남았습니다. 흰 승합차 옆 길 위에 휴대폰을 든 초록 소매와 손이 떠 있습니다. 그들 너머로 뻗은 누군가의 팔이었습니다.',
-  'Box the sleeve': '소매 상자 선택',
-  'A small box round the sleeve and the hand.':
-    '소매와 손 둘레에 작은 상자를 그립니다.',
-  'Take the sleeve away': '소매 지우기',
-  'Generative Fill on the box, asked to remove the sleeve: the white car and the street behind it close up.':
-    '상자에 생성형 채우기를 쓰고 소매를 지우라고 합니다. 흰 차와 그 뒤의 길이 메워집니다.',
-  'Look at the right': '오른쪽 보기',
-  "Close up on the right of the path: the car, the hedge and the gravel run on, but two dark smudges are left low on the path, where the couple's feet cast their shadows.":
-    '길의 오른쪽을 가까이 봅니다. 차, 산울타리, 자갈은 이어지지만, 길 아래쪽 두 사람의 발이 그림자를 드리웠던 곳에 짙은 얼룩 두 개가 남았습니다.',
-  'Stamp the shadows out': '그림자 찍어 지우기',
-  'Clone Stamp, three thin strokes along the smudges, copying the clean gravel a few pixels above them.':
-    '복제 도장으로 얼룩을 따라 가는 획 세 번을 긋고, 몇 픽셀 위의 깨끗한 자갈을 옮겨 찍습니다.',
-  'Stamp the left too': '왼쪽도 찍기',
-  "The same on the left: a straight dark streak where the three walkers' shadows were, stamped over with the gravel just below it, and a dark speck by the tree at the right edge.":
-    '왼쪽도 같습니다. 세 사람의 그림자가 있던 곧고 짙은 줄을 바로 아래의 자갈로 찍어 덮고, 오른쪽 끝 나무 옆의 짙은 점도 덮습니다.',
-  'The whole park once more, with no one left on the path and nothing left where they were.':
-    '공원 전체를 한 번 더 봅니다. 길에는 아무도 없고, 사람이 있던 자리에도 아무것도 남지 않았습니다.',
-  'Clear the haze': '안개 걷기',
-  'The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.':
-    '탑이 회색 겨울 안개에 묻혀 밋밋합니다. 안개 제거로 먼 거리의 뿌연 기운을 걷고, 부분 대비를 조금 올려 철골의 윤곽을 되살립니다. 잔디의 색은 건드리지 않습니다.',
-  'Early morning light': '이른 아침의 빛',
-  'For an early morning, the light gets warmer: gold in the highlights on the tower, the clouds and the lawn, and a cool blue kept in the shadows, as under a low sun.':
-    '이른 아침답게 빛을 따뜻하게 합니다. 탑과 구름, 잔디의 하이라이트에는 금빛을 넣고, 그림자에는 낮은 해 아래처럼 차가운 파랑을 남깁니다.',
-  'Lead the eye': '시선 이끌기',
-  'A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.':
-    '부드러운 비네팅으로 모서리를 조금 어둡게 해, 시선이 빈 길을 따라 탑까지 올라가게 합니다.',
-  'A last look in numbers. It flags a mild halo in three places, twice on the tower and once across the bridge; up close the ironwork has no bright rim against the sky, only the crisper edges the dehaze gave it, and the street where the man stood runs on clean, so I leave them. The tones keep their detail.':
-    '마지막으로 숫자로 확인합니다. 탑에서 두 곳, 다리에서 한 곳, 모두 세 곳에 약한 헤일로를 짚었습니다. 확대해 보니 철골과 하늘 사이에 밝은 테두리는 없고 안개 제거로 가장자리가 또렷해졌을 뿐이며, 남자가 서 있던 길도 깨끗하게 이어지므로 그대로 둡니다. 톤도 세부를 지킵니다.',
   'A night alley, cleaned up': '깨끗해진 밤 골목',
   'This alley at night is our hero image for a travel campaign, but it came out dark and grainy. Rescue it: clean, bright enough to see the street, and the neon glowing like it did that night.':
     '밤의 이 골목은 여행 캠페인의 대표 이미지인데, 어둡고 노이즈가 많게 나왔어요. 살려 주세요. 깨끗하고, 거리가 보일 만큼 밝게, 네온은 그날 밤처럼 빛나게요.',
@@ -879,4 +767,78 @@ export const site: Messages = {
   'Proof the book': '책 교정',
   'The PDF saved beside the photos and opened back: each page comes in as it will print. Laid out as the lab will bind it, the cover on its own and then the pages as open spreads, to check the cover type, the margins and the paper colour together before it is sent.':
     '사진 옆에 저장한 PDF를 다시 엽니다. 쪽마다 인쇄될 모습 그대로 들어옵니다. 표지는 따로, 안쪽은 펼친 면으로 제본될 모습대로 늘어놓고, 보내기 전에 표지 글자와 여백, 종이색을 함께 확인합니다.',
+
+  // The pop home and samples pages (the design canvas, 930, 940)
+  'Free photo editor for Mac and Windows': 'Mac·Windows 무료 사진 편집기',
+  'say it.': '말하세요.',
+  'A photo editor and design app with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.':
+    '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 사진 편집·디자인 앱입니다. AI에게 말하면 사람이 만들 때와 같은 레이어로 만들어, 하나하나 열어 고칠 수 있습니다.',
+  'See the samples': '샘플 보기',
+  Site: '사이트',
+  'The layers': '레이어',
+  'Layers · tap one': '레이어 · 눌러 보기',
+  'Layer {n} / {count}': '레이어 {n} / {count}',
+  '{title}, layer {n} of {count}: {name}':
+    '{title}, 레이어 {count}개 중 {n}번째: {name}',
+  'Make it graphic: two-tone, a printed texture, bold type.':
+    '그래픽하게 만들어 주세요. 두 가지 색, 인쇄한 질감, 굵은 글자로요.',
+  'Make us a logo and a brand sheet.': '로고와 브랜드 시트를 만들어 주세요.',
+  'Make all three match, and set it up so I can do the next batch myself.':
+    '세 장을 똑같이 맞춰 주시고, 다음 묶음은 제가 직접 할 수 있게 준비해 주세요.',
+  Masks: '마스크',
+  'Type on a path': '패스 위 글자',
+  Vectors: '벡터',
+  'Image Trace': '이미지 추적',
+  LUTs: 'LUT',
+  RAW: 'RAW',
+  PSD: 'PSD',
+  'Blend modes': '블렌드 모드',
+  'Heal and clone': '복구와 복제',
+  'Gradient maps': '그라데이션 맵',
+  Denoise: '노이즈 제거',
+  'SVG out': 'SVG 내보내기',
+  'Shape builder': '셰이프 빌더',
+  'Print and books': '인쇄와 포토북',
+  'Vector to the last point.': '마지막 점까지 벡터로.',
+  'across every shot.': '하나의 톤으로.',
+  '{title}, photo {n} of {count}, {side}':
+    '{title}, {count}장 중 {n}번째 사진, {side}',
+  'Samples made by AI': 'AI가 만든 샘플',
+  'Photos, designs and sets of photos an AI made in Toollyst Photo, every step recorded. Pick one to replay it.':
+    'AI가 Toollyst Photo에서 만든 사진, 디자인, 여러 장의 사진입니다. 모든 단계를 기록했습니다. 하나를 골라 다시 보세요.',
+  'Ask an AI in the app, and it builds the same layers you would. The app is almost ready for Mac and Windows.':
+    '앱에서 AI에게 말하면 사람이 만들 때와 같은 레이어로 만듭니다. Mac·Windows 앱이 곧 나옵니다.',
+  'every sample, to pick one and replay it': '모든 샘플, 하나를 골라 다시 보기',
+  All: '전체',
+  'Surprise me': '아무거나',
+  'Every step recorded': '모든 단계 기록',
+  'Made in the app by an AI. Pick one to replay it.':
+    'AI가 앱에서 만들었습니다. 하나를 골라 다시 보세요.',
+  '{count} samples': '샘플 {count}개',
+  '{count} steps': '{count}단계',
+  '{title}, {count} steps': '{title}, {count}단계',
+  'Just {say}': '그냥 {say}',
+  'Light the room. {say}': '방에는 창빛을, {say}',
+  'Keep the bottle.': '병은 그대로.',
+  'Give it warm late-afternoon window light, and add the headline.':
+    '늦은 오후의 따뜻한 창빛을 주고, 헤드라인을 넣어 주세요.',
+  'Posters, logos and charts. {say}': '포스터, 로고, 차트. {say}',
+  'One look {say}': '모든 사진을 {say}',
+  'All made in the app. {say}': '모두 앱에서 만들었습니다. {say}',
+  '{count} photos {{badge}}': '{count}장',
+  'Now showing {title}': '지금 보는 샘플: {title}',
+  'the app, samples of what an AI made in it, and questions':
+    '앱, AI가 앱에서 만든 샘플, 자주 묻는 질문',
+  'Photo credit: {who}': '사진 출처: {who}',
+  'Photo credits: {who}': '사진 출처: {who}',
+  '{by} on {from}': '{from}의 {by}',
+  'Drawn on a blank canvas, no photo':
+    '빈 캔버스에 그린 것으로, 사진이 없습니다',
+  'Unsplash License': 'Unsplash 라이선스',
+  'Pexels License': 'Pexels 라이선스',
+  'No known restrictions on publication': '알려진 게시 제한 없음',
+  '{from}, {by}': '{from} {by}',
+  'Photo {n} by {by}': '{by}의 사진 {n}',
+  'three shots stitched and corrected, shared under the same license':
+    '세 장을 이어 붙이고 보정함, 같은 라이선스로 공유',
 };

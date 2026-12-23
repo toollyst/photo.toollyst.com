@@ -175,9 +175,14 @@ export function startWithAi() {
 
 /**
  * Connections (the app's menu, the orb): Settings at the AI, or Start with
- * AI while none is connected.
+ * AI while none is connected. Asks the host: right after the app opens, the
+ * paired agents may not be read yet.
  */
-export function showConnections() {
-  if (useAgents.getState().agents.length) openSettings('ai');
+export async function showConnections() {
+  const { host, agents } = useAgents.getState();
+  const paired = agents.length
+    ? agents
+    : await host?.agents().catch(() => agents);
+  if (paired?.length) openSettings('ai');
   else startConnect();
 }

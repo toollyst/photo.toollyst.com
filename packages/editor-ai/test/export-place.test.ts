@@ -140,7 +140,7 @@ describe('a file handed to an agent kept from where photos were taken (RT-172)',
       {
         ...host,
         saveFile: async (_agent, path, data) => {
-          written = data;
+          written = new Uint8Array(await data.arrayBuffer());
           return path;
         },
       },

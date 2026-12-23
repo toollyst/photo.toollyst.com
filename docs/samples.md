@@ -1,6 +1,6 @@
 # 샘플: Claude가 desktop 앱에서 실제로 만든 기록 (2026-10-19)
 
-웹(사이트)의 샘플 리플레이(디자인 캔버스 902, `/samples/<id>`)에 나오는 것은 **에이전트가 desktop 앱에서 실제로 한 일**입니다(사용자, 2026-10-19). 요청 하나를 받아 사진을 보고, 단계마다 도구를 하나 부르고, `check`로 확인하고 고친 것까지 그대로 남깁니다. 미리 짠 결과를 단계로 쪼갠 것이 아닙니다. 웹은 엔진을 불러오지 않고 미리 그린 단계 그림과 말·도구를 보여 줍니다.
+웹(사이트)의 샘플 페이지(디자인 캔버스 950, `/samples/<id>`)에 나오는 것은 **에이전트가 desktop 앱에서 실제로 한 일**입니다(사용자, 2026-10-19). 요청 하나를 받아 사진을 보고, 단계마다 도구를 하나 부르고, `check`로 확인하고 고친 것까지 그대로 남깁니다. 미리 짠 결과를 단계로 쪼갠 것이 아닙니다. 웹은 엔진을 불러오지 않고 미리 그린 단계 그림과 말·도구를 보여 줍니다.
 
 ## 기록하는 법
 
@@ -16,7 +16,7 @@
    - `drop <sample>`: 마지막 단계의 기록을 지움(앱의 편집은 `undo`로 따로).
    - `compare <sample> before|after --show <photoId>`: 여러 사진의 샘플에서 전·후 비교에 쓸 사진 한 장을 그대로(처음 열었을 때 `before`, 끝에 `after`) 같은 크기로 `before.webp`·`after.webp`에 둠(단계 그림은 여러 장의 시트라서).
 5. 결과는 `out/samples/<sample>/`(`replay.json`, `steps/`)이고 gitignore입니다. `replay.json`의 인자에는 이 기기의 경로가 들어 있으므로 그대로 싣지 않습니다.
-6. 웹에 싣기: 단계 그림을 `../assets/photo/replays/<sample>/NN.webp`로 복사하고(`compare`로 둔 것은 `before.webp`·`after.webp`도, 사이트의 샘플에 `compare: true`), 이름·말·도구와 마지막 그림의 크기·가장 넓은 단계의 비율을 사이트의 `packages/site/src/entities/sample/model/samples.ts`에 `msg()`로 적고, 한국어를 `locale-ko/src/site.ts`에 더합니다. 개발 서버는 체크아웃의 그림을 바로 보여 주고, 배포 전에 `pnpm assets:publish`로 올립니다(사람이 정할 때만).
+6. 웹에 싣기: 단계 그림을 `../assets/photo/replays/<sample>/NN.webp`로 복사하고(`compare`로 둔 것은 `before.webp`·`after.webp`도, 사이트의 샘플에 `compare: true`), 이름·말·도구와 마지막 그림의 크기·가장 넓은 단계의 비율을 사이트의 `packages/site/src/entities/sample/model/samples.ts`에 `msg()`로 적고, 사진의 출처를 `credit`에 CREDITS.md와 같게 적고(작가·출처 페이지·라이선스, CC BY-SA면 바꾼 것; 빈 캔버스는 `'no photo'`, 샘플 페이지에 한 줄로 나옴), 한국어를 `locale-ko/src/site.ts`에 더합니다. 개발 서버는 체크아웃의 그림을 바로 보여 주고, 배포 전에 `pnpm assets:publish`로 올립니다(사람이 정할 때만).
 7. 세션은 `out/stop`을 만들면 끝납니다. 창의 콘솔 오류·경고는 세션 출력에 나옵니다. 내보낸 파일(`export`)은 `out/look`에 저장됩니다.
 
 ## 원칙
@@ -42,7 +42,6 @@
 | `dusk-house` | 사진 | 흐린 날 매물 → 해 질 녘 대표 사진 | 하늘 바꾸기, 그라디언트, 영역 선택으로 창 불빛, 광선, 톤 고치기 |
 | `beauty-retouch` | 사진 | 인물 → 캠페인 뷰티 컷 | 리터치(스팟 복구), 얼굴의 피부 보정, 눈 마스크 보정, 닷지·번, 배경 채우기 |
 | `product-ad` | 사진 | 평범한 병 사진 → 출시 광고 | 라벨 글자, 창빛 패턴의 원근, 흐림 그림자, 비네팅, 헤드라인, 대비 확인 후 고침 |
-| `eiffel-crowd` | 사진 | 사람 많은 명소 → 텅 빈 아침 | 사람 선택, 지우기 모델, 안개 제거·부분 대비, 컬러 그레이딩 |
 | `neon-night` | 사진 | 노이즈 낀 밤 골목 → 깨끗한 네온 | 노이즈 제거 모델, 톤, 네온 광선(레벨·흐림·스크린), 컬러 그레이딩 |
 | `desert-still` | 사진 | 여행 스냅 → 영화 스틸 | 16:9 자르기, 레터박스, 필름 그레이딩, 렌즈 플레어·그레인, 자막 |
 | `lighthouse-sky` | 사진 | 회색 하늘 → 노을 | 하늘 바꾸기, 마스크 가장자리, 자동 선택 |

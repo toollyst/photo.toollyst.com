@@ -5,6 +5,7 @@ import {
   SAMPLES,
   type Sample,
   samplePath,
+  sharesAlike,
 } from '../../../entities/sample';
 import type { PageMetadata } from '../../../shared/lib/metadata';
 import { pageMetadata } from '../../../shared/lib/seo';
@@ -26,6 +27,7 @@ export function sampleMetadata(
     ),
     path: samplePath(sample),
     locale,
-    image: finalImage(sample),
+    // A share-alike picture goes out only with its credit: the site's own.
+    image: sharesAlike(sample) ? undefined : finalImage(sample),
   });
 }

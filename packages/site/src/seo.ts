@@ -23,10 +23,11 @@ export type {
 export { robots } from './shared/lib/robots';
 export { siteVerification } from './shared/lib/seo';
 
-/** The home and every sample's replay, in every language. */
+/** The home, the samples and each one's replay, in every language. */
 export const sitemap = (): SitemapData =>
   siteSitemap([
     { path: '/', priority: 1 },
+    { path: '/samples', priority: 0.8 },
     ...SAMPLES.map((sample) => ({ path: samplePath(sample), priority: 0.7 })),
   ]);
 
