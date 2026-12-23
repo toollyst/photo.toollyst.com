@@ -16,7 +16,12 @@ export type {
 } from './agent-host';
 export type { AppCommand, AppMenu, MenuItemWithKey } from './app-menu';
 export type { DocumentFiles, DocumentPlace } from './document-files';
-export type { Clipboard, FileSaver } from './file-saver';
+export {
+  type Clipboard,
+  FileNotSaved,
+  type FileSaver,
+  type NotSavedWhy,
+} from './file-saver';
 export type { FileStore } from './file-store';
 export type { InstalledFont, LocalFonts } from './local-fonts';
 export { type Machine, roomOnDisk } from './machine';

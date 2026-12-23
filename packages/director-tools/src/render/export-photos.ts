@@ -50,6 +50,8 @@ export type ExportDeps = PhotoAccess & {
     data: string;
     bytes: number;
     files: ExportedPhotoFile[];
+    /** Set when `save` was asked and the person cancelled it. */
+    note?: string;
   }>;
   /** The presets: the app's (`builtIn`), then the person's. */
   exportPresets(): (ExportPreset & { builtIn: boolean })[];
@@ -352,6 +354,7 @@ export const exportTools = (deps: ExportDeps) => [
               mimeType: file.mimeType,
               bytes: file.bytes,
               files: file.files,
+              ...(file.note ? { note: file.note } : {}),
             }),
           },
         ],

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import {
   documentFilesContract,
+  fileSaverContract,
   fileStoreContract,
   machineContract,
   openedFilesContract,
@@ -17,6 +18,7 @@ import {
   createDocumentWriter,
   createMachineInfo,
   createPhotoKeeper,
+  startReplacing,
   type WholeWrite,
 } from '../main';
 import {
@@ -46,6 +48,51 @@ function partsOver(writer: ReturnType<typeof createDocumentWriter>) {
     },
   };
 }
+
+// Files saved through the app's dialog and its writes in parts, the IPC left
+// out but for what it does to an error: its words come over, no more.
+fileSaverContract('desktop', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-saves-'));
+  const writes = new Map<number, WholeWrite>();
+  let canceled = false;
+  let full = false;
+  const bridge = {
+    async saveFile(fileName: string) {
+      if (canceled) return null;
+      const id = writes.size + 1;
+      writes.set(id, await startReplacing(join(folder, fileName)));
+      return id;
+    },
+    parts: {
+      async write(id: number, part: Uint8Array) {
+        if (full) {
+          throw new Error(
+            "Error invoking remote method 'part-write': Error: ENOSPC: no space left on device, write",
+          );
+        }
+        await writes.get(id)?.write(part);
+      },
+      finish: async (id: number) => writes.get(id)?.finish(),
+      abort: async (id: number) => writes.get(id)?.abort(),
+    },
+  } as unknown as DesktopBridge;
+  return {
+    saver: createDesktopPlatform(() => bridge).saver,
+    async saved(name) {
+      try {
+        return new Blob([await readFile(join(folder, name))]);
+      } catch {
+        return null;
+      }
+    },
+    cancel: () => {
+      canceled = true;
+    },
+    fill: () => {
+      full = true;
+    },
+  };
+});
 
 // The window's file store over the main process's disk files, with the IPC
 // in between left out: the same contract as the browser's and memory's.

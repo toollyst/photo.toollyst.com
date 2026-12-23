@@ -1623,6 +1623,10 @@ export const engine: Messages = {
   'The model stopped.': '모델이 멈췄습니다.',
   'Models are not available here.': '여기서는 모델을 쓸 수 없습니다.',
   'Saving the pixels stopped.': '픽셀 저장이 멈췄습니다.',
+  'Saving the pixels stopped. Try again.':
+    '픽셀 저장이 멈췄습니다. 다시 시도하세요.',
+  'The file could not be compressed. Try again.':
+    '파일을 압축하지 못했습니다. 다시 시도하세요.',
   'Another photo’s pixels could not be read back.':
     '다른 사진의 픽셀을 다시 읽을 수 없습니다.',
   'These photos show each other in a circle.':

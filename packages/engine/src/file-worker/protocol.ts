@@ -114,6 +114,9 @@ export const REFERENCE_GONE = 'That reference is not kept here.';
 /** What a question about a stream not open here fails with. */
 export const STREAM_GONE = 'Saving the pixels stopped. Try again.';
 
+/** What compressing a file's bytes fails with, whatever stopped it (no memory left …). */
+export const NOT_COMPRESSED = 'The file could not be compressed. Try again.';
+
 /** The window tells a file worker. */
 export type FileWorkerRequest =
   /** A port the render worker asks on. */

@@ -371,7 +371,9 @@ export async function exportPhotos(
 
 /**
  * Exports the photos with the settings and saves the file, saying how it
- * went; the export, or null when it failed.
+ * went once it is saved; the export, or null when it failed. `saved` is
+ * false when the person cancelled the save dialog: the files were made and
+ * are given, nothing is said.
  */
 export async function downloadPhotos(
   photoIds: readonly string[],
@@ -386,11 +388,15 @@ export async function downloadPhotos(
     timeout: 0,
   });
   try {
-    const exported = await holdingLeave('export', () =>
-      exportPhotos(photoIds, settings),
-    );
-    const { blob, name, files } = exported;
-    saver().save(blob, name);
+    const exported = await holdingLeave('export', async () => {
+      const made = await exportPhotos(photoIds, settings);
+      return { ...made, saved: await saver().save(made.blob, made.name) };
+    });
+    if (!exported.saved) {
+      toast.close(progress);
+      return exported;
+    }
+    const { files } = exported;
     void rememberExportSettings(settings);
     toast.update(progress, {
       type: exported.said ? 'info' : 'success',

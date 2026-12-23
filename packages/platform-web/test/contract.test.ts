@@ -1,12 +1,14 @@
 import type { FileSaver } from '@photo/platform';
 import {
   documentFilesContract,
+  fileSaverContract,
   machineContract,
   photoSourcesContract,
 } from '@photo/platform/contract';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { createWebDocumentFiles } from '../src/document-files';
+import { createWebFileSaver } from '../src/file-saver';
 import { createWebMachine } from '../src/machine';
 import {
   createWebPhotoSources,
@@ -20,7 +22,10 @@ import {
 documentFilesContract('web', () => {
   const downloads: { name: string; data: Blob }[] = [];
   const saver: FileSaver = {
-    save: (data, name) => void downloads.push({ name, data }),
+    save: async (data, name) => {
+      downloads.push({ name, data });
+      return true;
+    },
     canShare: () => false,
     share: async () => {},
   };
@@ -31,6 +36,45 @@ documentFilesContract('web', () => {
       null,
     // A page opens nothing it can write back.
     open: async () => null,
+  };
+});
+
+// The browser's downloads, with a stand-in for the page: a link clicked
+// is a download of what its URL names. The browser asks nothing the page
+// hears of, and says nothing of a full disk.
+afterEach(() => vi.unstubAllGlobals());
+fileSaverContract('web', () => {
+  const urls = new Map<string, Blob>();
+  const downloads = new Map<string, Blob>();
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: (data: Blob) => {
+        const url = `blob:${urls.size}`;
+        urls.set(url, data);
+        return url;
+      },
+      revokeObjectURL: (url: string) => void urls.delete(url),
+    }),
+  );
+  vi.stubGlobal('document', {
+    createElement: () => {
+      const link = {
+        href: '',
+        download: '',
+        click() {
+          const data = urls.get(link.href);
+          if (data) downloads.set(link.download, data);
+        },
+      };
+      return link;
+    },
+  });
+  return {
+    saver: createWebFileSaver(),
+    saved: async (name) => downloads.get(name) ?? null,
+    cancel: null,
+    fill: null,
   };
 });
 

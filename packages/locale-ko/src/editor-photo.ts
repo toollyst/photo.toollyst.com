@@ -113,6 +113,12 @@ export const editorPhoto: Messages = {
   '{count} files are as large as {device} makes one for now, {most} px a side: smaller than asked.':
     '파일 {count}개는 지금 {device}에서 만들 수 있는 가장 큰 크기(한 변 {most} px)라 요청보다 작습니다.',
   // shared/lib/smaller
+  'There is not enough room left on the disk. Free some space, then try again.':
+    '디스크에 남은 공간이 부족합니다. 공간을 비운 뒤 다시 시도하세요.',
+  'That place can’t be written to. Save it somewhere else.':
+    '그 위치에는 저장할 수 없습니다. 다른 곳에 저장하세요.',
+  'The file could not be written. What was there before is as it was.':
+    '파일을 쓰지 못했습니다. 원래 있던 파일은 그대로입니다.',
   '“{layer}” couldn’t be drawn and isn’t in it: {why}':
     '“{layer}” 레이어를 그리지 못해 빠졌습니다: {why}',
   '“{layer}” of {photo} couldn’t be drawn and isn’t in it: {why}':

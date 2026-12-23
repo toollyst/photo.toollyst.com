@@ -335,4 +335,22 @@ describe('export with settings', () => {
     });
     expect(refused.result.isError).toBe(true);
   });
+
+  test('hears that the person cancelled the save, with the files all the same', async () => {
+    const window = createMemoryWindow(['a.jpg']);
+    const { exportPhotos } = window;
+    window.exportPhotos = async (...asked) => ({
+      ...(await exportPhotos(...asked)),
+      note: 'The person cancelled the save dialog.',
+    });
+    const { call } = await connectAgent(window, 'ask');
+    const { data } = await call('export_photos', {
+      photoIds: null,
+      preset: null,
+      settings: null,
+      save: true,
+    });
+    expect(data.files).toHaveLength(1);
+    expect(data.note).toMatch(/cancelled/);
+  });
 });

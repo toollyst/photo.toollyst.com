@@ -9,6 +9,7 @@ import type { PortReply } from '../render/given-ports';
 import { aligner, IDENTITY, type Warp, warmUpAligner } from '../stack/align';
 import {
   type FilePortRequest,
+  NOT_COMPRESSED,
   REFERENCE_GONE,
   REFERENCES_KEPT,
   STREAM_GONE,
@@ -121,7 +122,15 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
         reply({ id: data.id, value: packed }, [packed.buffer]);
       }
     } catch (error) {
-      reply({ id: data.id, error: message(error) });
+      const said = message(error);
+      const writing =
+        data.type === 'deflate' ||
+        data.type === 'pack' ||
+        data.type.startsWith('stream-');
+      reply({
+        id: data.id,
+        error: writing && said !== STREAM_GONE ? NOT_COMPRESSED : said,
+      });
     }
   };
 }

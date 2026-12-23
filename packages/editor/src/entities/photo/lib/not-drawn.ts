@@ -6,6 +6,7 @@ import {
   type StepJob,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { FileNotSaved, type NotSavedWhy } from '@photo/platform';
 import { useMemo } from 'react';
 
 import { msg, type Translate, translate } from '../../../shared/i18n';
@@ -298,11 +299,34 @@ export function gatherNotDrawn(photo: Drawn & Pick<Photo, 'id' | 'name'>): {
   };
 }
 
+/** Why a file couldn't be saved, for the person. */
+const NOT_SAVED: Record<NotSavedWhy, string> = {
+  'no-room': msg(
+    'There is not enough room left on the disk. Free some space, then try again.',
+  ),
+  'not-allowed': msg('That place can’t be written to. Save it somewhere else.'),
+  unwritten: msg(
+    'The file could not be written. What was there before is as it was.',
+  ),
+};
+
+/** What the engine says when making a file stops: known words, said translated. */
+const STOPPED: readonly string[] = [
+  msg('Saving the pixels stopped. Try again.'),
+  msg('The file could not be compressed. Try again.'),
+];
+
 /** What the person is told of a failure: its own words, or `otherwise`. */
-export const failureSaid = (error: unknown, otherwise: string): string =>
-  error instanceof PhotoNotMade || error instanceof LayersNotDrawn
-    ? error.said
-    : otherwise;
+export function failureSaid(error: unknown, otherwise: string): string {
+  if (error instanceof PhotoNotMade || error instanceof LayersNotDrawn) {
+    return error.said;
+  }
+  if (error instanceof FileNotSaved) return translate(NOT_SAVED[error.why]);
+  if (!(error instanceof Error)) return otherwise;
+  // A part of a file being made, which the disk had no room to keep.
+  if (error.name === 'NotReadableError') return translate(NOT_SAVED['no-room']);
+  return STOPPED.includes(error.message) ? translate(error.message) : otherwise;
+}
 
 /**
  * An open photo with its latest edits calculated, and what they made.

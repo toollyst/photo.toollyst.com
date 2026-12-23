@@ -214,10 +214,16 @@ function ExportPanel({
         if (saved) onDone();
         return;
       }
-      const { blob, name, smaller } = await holdingLeave('export', () =>
-        exportedFile(photoId, sized ? size : 'original', format),
-      );
-      saver().save(blob, name);
+      const { saved, smaller } = await holdingLeave('export', async () => {
+        const { blob, name, smaller } = await exportedFile(
+          photoId,
+          sized ? size : 'original',
+          format,
+        );
+        return { saved: await saver().save(blob, name), smaller };
+      });
+      // Cancelled in the save dialog: Export stays as it is.
+      if (!saved) return;
       // A file not quite as asked is never a surprise.
       if (smaller) {
         toast.add({

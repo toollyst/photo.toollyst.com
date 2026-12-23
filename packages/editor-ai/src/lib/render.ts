@@ -297,7 +297,7 @@ export const exportPhotosForAgent: RenderDeps['exportPhotos'] = async (
 ) => {
   const made = save
     ? await downloadPhotos(photoIds, settings)
-    : await exportPhotos(photoIds, settings);
+    : { ...(await exportPhotos(photoIds, settings)), saved: true };
   if (!made) throw new Error('The photos could not be exported.');
   const blob = await handedTo(context, made.blob);
   return {
@@ -306,5 +306,10 @@ export const exportPhotosForAgent: RenderDeps['exportPhotos'] = async (
     data: await base64Of(blob),
     bytes: blob.size,
     files: made.files,
+    ...(made.saved
+      ? {}
+      : {
+          note: 'The person cancelled the save dialog, so nothing was saved for them. Don’t save again unless they ask.',
+        }),
   };
 };

@@ -19,7 +19,12 @@ import type {
   PhotoSources,
   Settings,
 } from '@photo/platform';
-import { byPath, inPickedFolder, openedFilesQueue } from '@photo/platform';
+import {
+  byPath,
+  FileNotSaved,
+  inPickedFolder,
+  openedFilesQueue,
+} from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
 export function createMemorySettings(): Settings {
@@ -73,14 +78,26 @@ export function createMemoryFileStore(): FileStore {
   };
 }
 
-/** Records what would have been saved, shared or copied. */
+/**
+ * Records what would have been saved, shared or copied. `next` is what the
+ * next save meets: the person saves, cancels, or the disk is full.
+ */
 export function createMemoryFileSaver(): FileSaver & {
   saved: { name: string; data: Blob }[];
+  next: 'save' | 'cancel' | 'full';
 } {
   const saved: { name: string; data: Blob }[] = [];
   return {
     saved,
-    save: (data, name) => void saved.push({ name, data }),
+    next: 'save',
+    async save(data, name) {
+      const { next } = this;
+      this.next = 'save';
+      if (next === 'cancel') return false;
+      if (next === 'full') throw new FileNotSaved('no-room');
+      saved.push({ name, data });
+      return true;
+    },
     canShare: () => false,
     share: async () => {
       throw new Error('Nothing to share to.');

@@ -6,7 +6,9 @@
 
 import {
   type DocumentPlace,
+  FileNotSaved,
   type FileStore,
+  type NotSavedWhy,
   openedFilesQueue,
   type Platform,
   type Settings,
@@ -61,6 +63,19 @@ async function sendParts(parts: DesktopPartWrites, id: number, data: Blob) {
     await parts.abort(id).catch(() => undefined);
     throw error;
   }
+}
+
+/**
+ * Why a save failed. The app's errors come over as text, with the system's
+ * code in it. A part of the file the window can't read back is one the
+ * browser had no room on the disk to keep.
+ */
+function notSavedWhy(error: unknown): NotSavedWhy {
+  const { name, message } = error as Error;
+  if (name === 'NotReadableError' || /\b(ENOSPC|EDQUOT)\b/.test(message)) {
+    return 'no-room';
+  }
+  return /\b(EACCES|EPERM|EROFS)\b/.test(message) ? 'not-allowed' : 'unwritten';
 }
 
 export function createDesktopFileStore(
@@ -159,12 +174,15 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       forget: (ref) => bridge().photos.forget(ref),
     },
     saver: {
-      save(data, fileName) {
-        void bridge()
-          .saveFile(fileName)
-          .then((id) =>
-            id === null ? undefined : sendParts(bridge().parts, id, data),
-          );
+      async save(data, fileName) {
+        try {
+          const id = await bridge().saveFile(fileName);
+          if (id === null) return false;
+          await sendParts(bridge().parts, id, data);
+          return true;
+        } catch (error) {
+          throw new FileNotSaved(notSavedWhy(error), error);
+        }
       },
       // The system share sheet is a phone's; the desktop saves.
       canShare: () => false,

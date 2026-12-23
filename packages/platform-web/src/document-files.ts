@@ -7,11 +7,11 @@ import type { DocumentFiles, FileSaver } from '@photo/platform';
 export function createWebDocumentFiles(saver: FileSaver): DocumentFiles {
   return {
     async saveAs(data, fileName) {
-      saver.save(data, fileName);
+      await saver.save(data, fileName);
       return { name: fileName, id: `download:${fileName}` };
     },
     async save(place, data) {
-      saver.save(data, place.name);
+      await saver.save(data, place.name);
     },
     placeOf: () => null,
   };

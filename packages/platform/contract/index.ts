@@ -8,6 +8,7 @@ export {
   type DocumentFilesUnderTest,
   documentFilesContract,
 } from './document-files';
+export { type FileSaverUnderTest, fileSaverContract } from './file-saver';
 export { fileStoreContract } from './file-store';
 export { localFontsContract } from './local-fonts';
 export { machineContract } from './machine';
