@@ -79,6 +79,18 @@ jobs:
             stack × 80 median; stack × 80 median, again;
             stack × 160 median; stack × 160 median, again;
             stack × 300 median; stack × 300 median, again
+      # E-01's fifth criterion: another photo laid on, by the old engine too.
+      - name: Another photo laid on, on both engines
+        if: always()
+        continue-on-error: true
+        run: pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line | tee "$OUT_E04/image.log"
+        env:
+          PERF_ENGINES: canvas,gpu
+          PERF_PASSES: '3'
+          PERF_SIZES: 24mp,preview
+          PERF_ONLY: layers
+          PERF_KINDS: image
+          PERF_FILE: ${{ github.workspace }}/e04/image.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
