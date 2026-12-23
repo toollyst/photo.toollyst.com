@@ -208,36 +208,20 @@ fn bicubic(uv: vec2f) -> vec4f {
   return sum;
 }
 
-// What a triangle draws at a pixel's middle \`p\`: nothing (not inside)
-// unless the pixel is in its box and in it, or within its reach past
-// every side.
-struct Drawn {
-  inside: bool,
-  color: vec4f,
-}
-fn drawn(
-  p: vec2f,
-  lod_reach: vec2f,
-  box: vec4f,
-  origin: vec2f,
-  du: vec2f,
-  dv: vec2f,
-  side_a: vec3f,
-  side_b: vec3f,
-  side_c: vec3f,
-) -> Drawn {
+// Whether a triangle draws at a pixel's middle \`p\`: when the pixel is in
+// its box and in it, or within its reach past every side.
+fn covers(p: vec2f, reach: f32, box: vec4f, side_a: vec3f, side_b: vec3f, side_c: vec3f) -> bool {
   let pixel = floor(p);
-  if (pixel.x < box.x || pixel.y < box.y || pixel.x > box.z || pixel.y > box.w) {
-    return Drawn(false, vec4f(0.0));
-  }
   let d = p - box.xy;
-  let reach = -lod_reach.y;
-  if (dot(side_a.xy, d) + side_a.z < reach ||
-      dot(side_b.xy, d) + side_b.z < reach ||
-      dot(side_c.xy, d) + side_c.z < reach) {
-    return Drawn(false, vec4f(0.0));
-  }
-  let lod = lod_reach.x;
+  return !(pixel.x < box.x || pixel.y < box.y || pixel.x > box.z || pixel.y > box.w ||
+    dot(side_a.xy, d) + side_a.z < -reach ||
+    dot(side_b.xy, d) + side_b.z < -reach ||
+    dot(side_c.xy, d) + side_c.z < -reach);
+}
+
+// What it draws there.
+fn read_at(p: vec2f, lod: f32, box: vec4f, origin: vec2f, du: vec2f, dv: vec2f) -> vec4f {
+  let d = p - box.xy;
   let uv = origin + vec2f(dot(du, d), dot(dv, d));
   var sum: vec4f;
   if (values.cubic == 1u && lod == 0.0) {
@@ -250,16 +234,16 @@ fn drawn(
       sum += bilinear(min(values.top, u32(l0) + 1u), uv) * between;
     }
   }
-  if (sum.a <= 0.0) { return Drawn(true, vec4f(0.0)); }
+  if (sum.a <= 0.0) { return vec4f(0.0); }
   // Bicubic reading overshoots a hard edge a little: the alpha is kept to 1.
-  return Drawn(true, vec4f(sum.rgb / sum.a, min(sum.a, 1.0)));
+  return vec4f(sum.rgb / sum.a, min(sum.a, 1.0));
 }
 
 @fragment
 fn shade(s: Shade) -> @location(0) vec4f {
-  let d = drawn(s.position.xy, s.lod_reach, s.box, s.origin, s.du, s.dv, s.side_a, s.side_b, s.side_c);
-  if (!d.inside) { discard; }
-  return d.color;
+  let p = s.position.xy;
+  if (!covers(p, s.lod_reach.y, s.box, s.side_a, s.side_b, s.side_c)) { discard; }
+  return read_at(p, s.lod_reach.x, s.box, s.origin, s.du, s.dv);
 }
 
 // One cell over its hull: \`span\` is its first triangle in \`cells\` and
@@ -285,40 +269,51 @@ fn vec3_at(at: u32) -> vec3f {
   return vec3f(cells[at], cells[at + 1u], cells[at + 2u]);
 }
 
-// The first of the cell's triangles the pixel is in, as a depth test
-// keeps the first drawn.
-fn cell_drawn(p: vec2f, span: vec2u) -> Drawn {
+fn vec4_at(at: u32) -> vec4f {
+  return vec4f(cells[at], cells[at + 1u], cells[at + 2u], cells[at + 3u]);
+}
+
+// Where the first of the cell's triangles the pixel is in starts in
+// \`cells\`, as a depth test keeps the first drawn; NOWHERE in none. The
+// picture is read after the search, once, never in the loop: Chromium's
+// software adapter (no GPU) takes minutes to compile a loop that reads two
+// halves on every turn, and the page hangs till it has.
+const NOWHERE = 0xffffffffu;
+fn triangle_at(p: vec2f, span: vec2u) -> u32 {
   for (var k = 0u; k < span.y; k++) {
     let at = (span.x + k) * ${RECORD_FLOATS}u;
-    let d = drawn(
-      p,
-      vec2f(cells[at], cells[at + 1u]),
-      vec4f(cells[at + 2u], cells[at + 3u], cells[at + 4u], cells[at + 5u]),
-      vec2f(cells[at + 6u], cells[at + 7u]),
-      vec2f(cells[at + 8u], cells[at + 9u]),
-      vec2f(cells[at + 10u], cells[at + 11u]),
-      vec3_at(at + 12u),
-      vec3_at(at + 15u),
-      vec3_at(at + 18u),
-    );
-    if (d.inside) { return d; }
+    if (covers(p, cells[at + 1u], vec4_at(at + 2u), vec3_at(at + 12u), vec3_at(at + 15u), vec3_at(at + 18u))) {
+      return at;
+    }
   }
-  return Drawn(false, vec4f(0.0));
+  return NOWHERE;
+}
+
+fn cell_read(p: vec2f, at: u32) -> vec4f {
+  return read_at(
+    p,
+    cells[at],
+    vec4_at(at + 2u),
+    vec2f(cells[at + 6u], cells[at + 7u]),
+    vec2f(cells[at + 8u], cells[at + 9u]),
+    vec2f(cells[at + 10u], cells[at + 11u]),
+  );
 }
 
 @fragment
 fn shade_cell(s: CellShade) -> @location(0) vec4f {
-  let d = cell_drawn(s.position.xy, s.span);
-  if (!d.inside) { discard; }
-  return d.color;
+  let at = triangle_at(s.position.xy, s.span);
+  if (at == NOWHERE) { discard; }
+  return cell_read(s.position.xy, at);
 }
 
 // Premultiplied, to lay under the copies drawn before it.
 @fragment
 fn shade_cell_under(s: CellShade) -> @location(0) vec4f {
-  let d = cell_drawn(s.position.xy, s.span);
-  if (!d.inside) { discard; }
-  return vec4f(d.color.rgb * d.color.a, d.color.a);
+  let at = triangle_at(s.position.xy, s.span);
+  if (at == NOWHERE) { discard; }
+  let c = cell_read(s.position.xy, at);
+  return vec4f(c.rgb * c.a, c.a);
 }
 
 // Only the depth: where a copy fully shows, the ones under it are hidden.
