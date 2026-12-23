@@ -158,13 +158,16 @@ if (args.from === '조사') {
   )
 }
 
+// Critics only ever add: a small item had grown to 21 criteria (2026-12-23). The size holds it.
+const SIZED = '완료 기준의 수는 항목의 크기(단계 파일)를 넘지 않는다: 작음 8, 보통 14, 큼 22. 단계 파일의 "만들 것"과 "완료 기준"을 이루는 데 필요한 것만 남기고, 드문 조합·다른 코드 다듬기·같은 것을 여러 번 보는 기준은 "다음에 넘기는 것"으로 옮긴다.'
+
 /** Holds the plan to what was found, round after round, till one finds nothing. */
 async function settle(because) {
   phase('확정')
   let told = because
   for (let round = 1; round <= MOST_SETTLE; round++) {
     const critic = await must(
-      `[확정: 비평] 너는 기획서를 쓰지 않은 사람이다. 기획서를 조사 표와 README의 "미비점 목록"에 한 줄씩 대어, 빠진 것·틀린 것·확인할 수 없는 완료 기준·근거 없는 결정을 찾는다. 이미 "3. 기획서 확정" 표에서 까닭을 들어 안 하기로 한 것은 다시 내지 않는다. 실제로 결과를 바꾸는 것만 낸다. 파일을 고치지 않는다. 상태만 "확정"인지 본다.${told.length ? ` 뒤 단계에서 드러난 것: ${listed(told)}` : ''}`,
+      `[확정: 비평] 너는 기획서를 쓰지 않은 사람이다. 기획서를 조사 표와 README의 "미비점 목록"에 한 줄씩 대어, 빠진 것·틀린 것·확인할 수 없는 완료 기준·근거 없는 결정을 찾는다. 이미 "3. 기획서 확정" 표에서 까닭을 들어 안 하기로 한 것은 다시 내지 않는다. 실제로 결과를 바꾸는 것만 낸다: 보통으로 쓰는 사람이 겪거나 작업을 잃는 것. 보태기만 하지 않고 넘치는 것을 빼라고도 낸다. ${SIZED} 파일을 고치지 않는다. 상태만 "확정"인지 본다.${told.length ? ` 뒤 단계에서 드러난 것: ${listed(told)}` : ''}`,
       { label: `${id} 비평 ${round}`, phase: '확정', schema: GAPS },
     )
     asks.push(...critic.askUser)
@@ -181,7 +184,7 @@ async function settle(because) {
       ? checkedFacts(await lookInto(unknown.map((gap) => `${gap.what}: ${gap.why}`), `${id} 다시 조사 ${round}`))
       : []
     await must(
-      `[확정: 고침] 아래 나온 것마다 기획서에 넣거나, 안 하는 까닭을 적거나, 단계 파일과 진행표에 새 항목을 더한다. "3. 기획서 확정" 표에 이번 회차의 줄로 적고, 새로 조사한 것은 "2. 조사" 표에 더한다. 코드는 고치지 않는다. 상태는 "확정". 커밋하고 올린다.\n나온 것: ${listed([...told, ...critic.gaps])}\n조사: ${listed(more)}`,
+      `[확정: 고침] ${SIZED} 새로 넣어 상한을 넘으면 덜 중요한 것을 옮긴다. 아래 나온 것마다 기획서에 넣거나, 안 하는 까닭을 적거나, 단계 파일과 진행표에 새 항목을 더한다. "3. 기획서 확정" 표에 이번 회차의 줄로 적고, 새로 조사한 것은 "2. 조사" 표에 더한다. 코드는 고치지 않는다. 상태는 "확정". 커밋하고 올린다.\n나온 것: ${listed([...told, ...critic.gaps])}\n조사: ${listed(more)}`,
       { label: `${id} 기획서 고침 ${round}`, phase: '확정' },
     )
     told = []
