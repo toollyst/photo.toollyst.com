@@ -398,16 +398,21 @@ function maskSources(
   work: Work,
   scale: number,
 ): MaskSources {
+  // What it draws from isn't the work's own: failed, it is this step's failure.
+  const read: Work = {
+    ...work,
+    failed: (_stepId, why) => work.failed?.(step.id, why),
+  };
   return {
     asset: assetPixels,
     clip: async (id) => {
       const jobs = step.clips?.[id];
       if (!jobs?.length) return null;
       const under = await underClip(work, step, jobs[0].id, size);
-      if (!under) return drawOnClear(jobs, size, work, scale);
+      if (!under) return drawOnClear(jobs, size, read, scale);
       // Its masks read the picture under it, not what this step sees.
       return reading([under], () =>
-        drawOnClear(jobs, under, { ...work, seen: undefined }, scale),
+        drawOnClear(jobs, under, { ...read, seen: undefined }, scale),
       );
     },
     seen: work.seen,
@@ -453,12 +458,7 @@ export async function drawOnClear(
 ): Promise<ImageBitmap> {
   const [blank] = createCanvas(under.width, under.height);
   const clear: Node = { bitmap: blank.transferToImageBitmap(), settings };
-  const alone: Work = {
-    ...work,
-    seen: work.seen ?? under,
-    // Not the steps the work draws: what they read.
-    failed: undefined,
-  };
+  const alone: Work = { ...work, seen: work.seen ?? under };
   try {
     const drawn = await reading([clear.bitmap], () =>
       compose(clear, jobs, alone, scale),

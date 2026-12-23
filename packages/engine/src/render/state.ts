@@ -160,7 +160,11 @@ export type Work = {
    * (`RenderContext.check`): set for each step as it is computed.
    */
   check?: RenderContext['check'];
-  /** Hears each step that couldn't be drawn, and why: what is drawn is without it. */
+  /**
+   * Hears each step that couldn't be drawn, and why: what is drawn is
+   * without it. A layer a step clips by, or draws again, that fails is the
+   * step's own failure.
+   */
   failed?: (stepId: string, why: string) => void;
   /** Reports each step computed (or computed again) on the way. */
   report?: (report: StepReport) => void;

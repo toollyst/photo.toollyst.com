@@ -12,6 +12,8 @@ export const editorPhoto: Messages = {
     '“{photo}” 사진을 계산하지 못해 저장하지 않았습니다: {why}',
   '“{layer}” couldn’t be drawn, so the pixels would be without it: {why}':
     '“{layer}” 레이어를 그리지 못해 픽셀에서 빠지게 됩니다: {why}',
+  '“{layer}” of {photo} couldn’t be drawn, so the pixels would be without it: {why}':
+    '{photo}의 “{layer}” 레이어를 그리지 못해 픽셀에서 빠지게 됩니다: {why}',
   'This tool is not available.': '이 도구는 사용할 수 없습니다.',
   'The photo could not be processed.': '사진을 처리하지 못했습니다.',
 

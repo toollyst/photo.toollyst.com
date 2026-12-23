@@ -701,8 +701,10 @@ export const renderEngine = {
       clear,
       area,
     }: { under: StepJob[]; draw: StepJob[]; clear: boolean; area?: AreaJob },
+    /** Hears the steps that couldn't be drawn: the pixels are without them. */
+    onFailed?: (failed: StepFailure[]) => void,
   ) =>
-    ask<BakeReport | null>((id) => ({
+    ask<{ report: BakeReport | null; failed: StepFailure[] }>((id) => ({
       type: 'bake',
       id,
       photoId,
@@ -710,7 +712,10 @@ export const renderEngine = {
       draw,
       clear,
       ...(area ? { area } : {}),
-    })),
+    })).then(({ report, failed }) => {
+      if (failed.length) onFailed?.(failed);
+      return report;
+    }),
 
   /**
    * Draws an area selection as a mask over its whole picture (a float

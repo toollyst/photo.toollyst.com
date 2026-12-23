@@ -26,6 +26,7 @@ export {
   computedPhoto,
   failureIn,
   failureSaid,
+  LayersNotDrawn,
   type NotDrawn,
   notDrawn,
   notDrawnSaid,

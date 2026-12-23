@@ -1,9 +1,15 @@
 import { isStepOn, type PhotoDocument, type Step, stepRefs } from '@photo/doc';
-import type { StepJob } from '@photo/engine';
+import {
+  photoRefs,
+  plainText,
+  type StepFailure,
+  type StepJob,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { useMemo } from 'react';
 
-import { msg, translate } from '../../../shared/i18n';
+import { msg, type Translate, translate } from '../../../shared/i18n';
+import { shortenMiddle } from '../../../shared/lib/format';
 import {
   type NotDrawnWords,
   notDrawnLayers,
@@ -49,10 +55,12 @@ const nameOf = (document: Drawn, step: Step) =>
 export function undrawnOf(
   document: Drawn,
   whyOf: (stepId: string) => string | undefined,
+  /** Hidden ones too: a layer rasterized while hidden, a file that carries them hidden. */
+  { hidden = false }: { hidden?: boolean } = {},
 ): Pick<NotDrawn, 'stepId' | 'layerId' | 'layer' | 'why'>[] {
   return document.steps.flatMap((step) => {
     const why = whyOf(step.id);
-    return why && isStepOn(document, step)
+    return why && (hidden || isStepOn(document, step))
       ? [
           {
             stepId: step.id,
@@ -206,37 +214,88 @@ export class PhotoNotMade extends Error {
 /** Layers that couldn't be drawn, about to be turned into pixels without them (a merge would lose them for good). */
 export class LayersNotDrawn extends Error {
   readonly said: string;
-  constructor(layers: readonly NotDrawn[]) {
-    const [first] = layers;
-    const values = { layer: first.layer, why: first.why };
-    super(
-      `“${values.layer}” couldn’t be drawn, so the pixels would be without it: ${values.why} Nothing changed.`,
-    );
+  /** `on`: the photo the pixels are for; a layer of another is said with that one's name. */
+  constructor(layers: readonly NotDrawn[], on?: string) {
+    const [{ layer, why, photoId, photo }] = layers;
+    const words = (t: Translate) =>
+      photo && photoId !== on
+        ? t(
+            '“{layer}” of {photo} couldn’t be drawn, so the pixels would be without it: {why}',
+            { layer: t(layer), photo: shortenMiddle(photo), why: t(why) },
+          )
+        : t(
+            '“{layer}” couldn’t be drawn, so the pixels would be without it: {why}',
+            { layer: t(layer), why: t(why) },
+          );
+    super(`${words(plainText)} Nothing changed.`);
     this.name = 'LayersNotDrawn';
-    this.said = translate(
-      '“{layer}” couldn’t be drawn, so the pixels would be without it: {why}',
-      { layer: translate(values.layer), why: translate(values.why) },
-    );
+    this.said = words(translate);
   }
 }
 
-/** The ids of jobs and of all they draw again (clips, instances, artwork). */
-const drawnIds = (jobs: readonly StepJob[]): string[] =>
+/** Jobs and all they draw again (clips, instances, artwork). */
+const drawnWith = (jobs: readonly StepJob[]): StepJob[] =>
   jobs.flatMap((job) => [
-    job.id,
-    ...Object.values(job.clips ?? {}).flatMap(drawnIds),
+    job,
+    ...Object.values(job.clips ?? {}).flatMap(drawnWith),
   ]);
 
 /**
- * Throws `LayersNotDrawn` when any of `jobs`, steps of the open photo about
- * to be turned into pixels, couldn't be drawn in its last run: merged or
- * rasterized, that layer would be gone and its pixels not there; stamped or
- * copied, they would pass for the picture.
+ * Throws `LayersNotDrawn` when any of `jobs`, about to be turned into
+ * pixels on photo `photoId`, couldn't be drawn in its last run, or shows a
+ * photo with a layer that couldn't be: merged or rasterized, that layer
+ * would be gone and its pixels not there; stamped or copied, they would
+ * pass for the picture. The steps of a `draft` (what an agent proposed) were
+ * not run as they are: what draws them says those that fail
+ * (`gatherNotDrawn`), but not those whose tool this app doesn't have, which
+ * nothing draws.
  */
-export function mustDraw(photoId: string, jobs: readonly StepJob[]) {
-  const ids = new Set(drawnIds(jobs));
-  const lost = notDrawn(photoId).filter((each) => ids.has(each.stepId));
-  if (lost.length) throw new LayersNotDrawn(lost);
+export function mustDraw(
+  photoId: string,
+  jobs: readonly StepJob[],
+  { draft = false }: { draft?: boolean } = {},
+) {
+  const { photos, results } = usePhotoStore.getState();
+  const photo = photos[photoId];
+  const drawn = drawnWith(jobs);
+  const ids = new Set(drawn.map((job) => job.id));
+  const known = new Set(
+    photo?.steps.flatMap((step) => (getTool(step.toolId) ? [step.id] : [])),
+  );
+  const own = photo
+    ? undrawnOf(photo, failureIn(results[photoId]))
+        .filter(({ stepId }) => ids.has(stepId))
+        .filter(({ stepId }) => !draft || !known.has(stepId))
+        .map((each) => ({ ...each, photoId, photo: photo.name }))
+    : [];
+  const shown = drawn.flatMap((job) =>
+    job.enabled ? photoRefs(job.layers) : [],
+  );
+  const lost = [...own, ...notDrawn(shown)];
+  if (lost.length) throw new LayersNotDrawn(lost, photoId);
+}
+
+/**
+ * Gathers the steps of `photo` that drawing apart (a bake) said it
+ * couldn't draw: `failed` hears each time, `layers` says them at the end,
+ * as `notDrawn` does.
+ */
+export function gatherNotDrawn(photo: Drawn & Pick<Photo, 'id' | 'name'>): {
+  failed: (steps: readonly StepFailure[]) => void;
+  layers: () => NotDrawn[];
+} {
+  const why = new Map<string, string>();
+  return {
+    failed: (steps) => {
+      for (const step of steps) why.set(step.stepId, step.why);
+    },
+    layers: () =>
+      undrawnOf(photo, (id) => why.get(id), { hidden: true }).map((each) => ({
+        ...each,
+        photoId: photo.id,
+        photo: photo.name,
+      })),
+  };
 }
 
 /** What the person is told of a failure: its own words, or `otherwise`. */

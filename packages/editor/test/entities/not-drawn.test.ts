@@ -22,6 +22,7 @@ const {
   computedPhoto,
   failureIn,
   failureSaid,
+  gatherNotDrawn,
   mustDraw,
   notDrawn,
   notDrawnSaid,
@@ -254,6 +255,48 @@ describe('pixels made of layers', () => {
     expect(() => mustDraw('m', [job('fine', { bad: [job('bad')] })])).toThrow(
       WHY,
     );
+  });
+
+  it('are refused when one shows a photo with a layer missing, by its name', () => {
+    open('logo', [step('mark')], [], { mark: WHY });
+    open('poster', [step('shows'), step('plain')]);
+    const image = (enabled: boolean) => ({
+      id: 'shows',
+      enabled,
+      layers: [{ id: 'i', kind: 'image', props: { photos: ['logo'] } }],
+    });
+    expect(() => mustDraw('poster', [image(true)])).toThrow(
+      '“Pattern fill” of logo.png couldn’t be drawn',
+    );
+    // Hidden, it shows nothing; another layer is its own.
+    expect(() => mustDraw('poster', [image(false)])).not.toThrow();
+    expect(() =>
+      mustDraw('poster', [{ id: 'plain', enabled: true, layers: [] }]),
+    ).not.toThrow();
+  });
+
+  it('of a draft: the last run’s failures aren’t its own, a tool there isn’t is', () => {
+    const gone = step('gone', { toolId: 'layer:gone' });
+    open('d', [step('bad'), gone], [], { bad: WHY, gone: 'Not here.' });
+    const job = (id: string) => ({ id, enabled: true, layers: [] });
+    const draft = { draft: true };
+    expect(() => mustDraw('d', [job('bad')], draft)).not.toThrow();
+    expect(() => mustDraw('d', [job('gone')], draft)).toThrow('Not here.');
+  });
+
+  it('what drawing said of a draft’s own steps is named, hidden ones too', () => {
+    open('e', []);
+    const draft = {
+      id: 'e',
+      name: 'e.png',
+      steps: [step('new', { groupId: 'Badge', enabled: false })],
+      groups: { Badge: board('Badge') },
+    };
+    const apart = gatherNotDrawn(draft);
+    apart.failed([{ stepId: 'new', why: WHY }]);
+    expect(apart.layers()).toMatchObject([
+      { stepId: 'new', layer: 'Badge', why: WHY, photo: 'e.png' },
+    ]);
   });
 });
 
