@@ -5,8 +5,8 @@ import {
   isClosed,
   retire,
   setMemoryBudget,
+  setScratch,
   trim,
-  useScratch,
 } from '../../src/render/cache';
 import {
   chainsOf,
@@ -115,7 +115,7 @@ function failing(id: string, error: Error): PhotoState {
 
 afterEach(() => {
   photos.clear();
-  useScratch(null);
+  setScratch(null);
   setMemoryBudget(1024 * 1024 * 1024);
 });
 
@@ -720,7 +720,7 @@ describe('where another photo is kept', () => {
   it('reads the result it showed from where its step kept it, its steps since changed', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     const { codec } = standCodec(device);
-    useScratch(scratch, codec);
+    setScratch(scratch, codec);
     const c = openStand(
       photos,
       'c',
@@ -763,7 +763,7 @@ describe('a result kept only where its step went on the scratch', () => {
       remove(name);
     };
     const { codec } = standCodec(device);
-    useScratch(scratch, codec);
+    setScratch(scratch, codec);
     const c = openStand(
       photos,
       'c',
@@ -808,7 +808,7 @@ describe('another photo a long step reads', () => {
       remove(name);
     };
     const { codec } = standCodec(device);
-    useScratch(scratch, codec);
+    setScratch(scratch, codec);
     const onDisk = async (v: number) => {
       const made = spillSurface(
         standSurface(device, pixels(v), 4, 3),
@@ -866,7 +866,7 @@ describe('another photo a long step reads', () => {
 
   it('is read where the engine wrote it once a layer let its picture go, the same pixels', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
     const onGpu = c.source as Surface;
@@ -888,7 +888,7 @@ describe('another photo a long step reads', () => {
 
   it('is read where the engine wrote its step’s result as it let steps go, the same pixels', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     // c's one step's result, its last result let go from it: kept as the
     // step's. Another photo reads c, so c's own pixels stay longer.
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
@@ -944,7 +944,7 @@ describe('another photo a long step reads', () => {
 
   it('keeps the picture a layer has where it is till the layer lets it go', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
     const onGpu = c.source as Surface;
@@ -980,7 +980,7 @@ describe('another photo a long step reads', () => {
       return readPart(name, at, bytes);
     };
     const { codec, made } = standCodec(device);
-    useScratch(scratch, codec);
+    setScratch(scratch, codec);
     const shots = [1, 2, 3].map(
       (v) =>
         openStand(photos, `shot ${v}`, v, standSurface(device, pixels(v), 4, 3))
@@ -1062,7 +1062,7 @@ describe('another photo a long step reads', () => {
   it('holds none of the results that can’t be worked out again on the GPU past the budget, the scratch taking them', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     const { codec, made } = standCodec(device);
-    useScratch(scratch, codec);
+    setScratch(scratch, codec);
     // Three photos whose runs of new steps go on: each shows a result its
     // steps no longer have, no step holding it.
     const shown = [1, 2, 3].map((v) => {
@@ -1201,7 +1201,7 @@ describe('another photo a long step reads', () => {
       // A full disk: every write fails.
       const scratch = await openScratch(scratchFolder().folder, 1 << 20);
       scratch.write = async () => null;
-      useScratch(scratch, standCodec(device).codec);
+      setScratch(scratch, standCodec(device).codec);
       const c = openStand(
         photos,
         'c',
@@ -1238,7 +1238,7 @@ describe('another photo a long step reads', () => {
       writes++;
       return null;
     };
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 9, standSurface(device, pixels(9), 4, 3));
     setMemoryBudget(1);
@@ -1259,7 +1259,7 @@ describe('another photo a long step reads', () => {
     let room = false;
     const write = scratch.write.bind(scratch);
     scratch.write = async (data) => (room ? write(data) : null);
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 9, standSurface(device, pixels(9), 4, 3));
     setMemoryBudget(1);
@@ -1294,7 +1294,7 @@ describe('another photo a long step reads', () => {
     let reads = 0;
     codec.bytes = (on, picture) =>
       reads++ ? bytes(on, picture) : Promise.reject(new Error('Lost.'));
-    useScratch(scratch, codec);
+    setScratch(scratch, codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 9, standSurface(device, pixels(9), 4, 3));
     setMemoryBudget(1);
@@ -1313,7 +1313,7 @@ describe('another photo a long step reads', () => {
     const { codec } = standCodec(device);
     // The device is lost once, as the copy is put back up.
     let lost = true;
-    useScratch(scratch, {
+    setScratch(scratch, {
       ...codec,
       device: async () => {
         if (!lost) return codec.device();
@@ -1345,7 +1345,7 @@ describe('another photo a long step reads', () => {
   it('is an error the step shows, not STALE, when that copy can’t be had again either', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     scratch.write = async () => null;
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
     const other = await otherPhotoFor('c', {
@@ -1390,7 +1390,7 @@ describe('another photo a long step reads', () => {
 
   it('is no longer wanted when an edit forgot where the engine wrote it', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
     const other = await otherPhotoFor('c', {
@@ -1415,7 +1415,7 @@ describe('another photo a long step reads', () => {
 
   it('follows its file’s pixels read back from the scratch when they are let go again', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
-    useScratch(scratch, standCodec(device).codec);
+    setScratch(scratch, standCodec(device).codec);
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
     setMemoryBudget(1);

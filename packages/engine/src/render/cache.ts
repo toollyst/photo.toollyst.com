@@ -81,7 +81,7 @@ let scratch: Scratch | null = null;
 let codec: TileCodec = FLOAT_TILES;
 
 /** Where pixels past the budget go (none: they are let go), and how tiles are written. */
-export function useScratch(next: Scratch | null, tiles = FLOAT_TILES) {
+export function setScratch(next: Scratch | null, tiles = FLOAT_TILES) {
   scratch = next;
   codec = tiles;
   fullSince = null;

@@ -1268,6 +1268,14 @@
       "includes": ["**/packages/editor/**", "**/packages/editor-*/**"]
     },
     {
+      "path": "./packages/config/biome/no-hook-names.grit",
+      "includes": [
+        "**/packages/engine/src/**",
+        "**/packages/engine-tools/src/**",
+        "**/packages/doc/src/**"
+      ]
+    },
+    {
       "path": "./packages/config/biome/site-colors.grit",
       "includes": ["**/packages/site/src/**/*.tsx"]
     }

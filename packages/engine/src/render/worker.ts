@@ -2,7 +2,7 @@ import { getLayerSpec } from '../layers';
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
-import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
+import { reading, scheduleSweep, setMemoryBudget, setScratch } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodePicture } from './encode';
 import { encodeSvg } from './export/svg';
@@ -146,7 +146,7 @@ function startScratch(config: EngineConfig['scratch']) {
   }
   scratch = openScratch(config.folder, config.room).then(
     (open) => {
-      useScratch(open);
+      setScratch(open);
       return open;
     },
     // A folder the worker can't use: pixels past the budget are let go.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { setMemoryBudget, trim, useScratch } from '../../src/render/cache';
+import { setMemoryBudget, setScratch, trim } from '../../src/render/cache';
 import { deviceWasLost } from '../../src/render/gpu/device';
 import {
   closePicture,
@@ -97,7 +97,7 @@ async function fileOf(spilled: Surface | null | undefined) {
 afterEach(() => {
   photos.clear();
   emptyPool();
-  useScratch(null);
+  setScratch(null);
   setMemoryBudget(1024 * 1024 * 1024);
   made.pictures = 0;
 });
@@ -159,7 +159,7 @@ describe('the GPU pool in the budget', () => {
 describe('pixels past the budget', () => {
   it('go to the scratch and come back bit for bit, not computed again', async () => {
     const { folder, files } = scratchFolder();
-    useScratch(await openScratch(folder, 1 << 20), codec);
+    setScratch(await openScratch(folder, 1 << 20), codec);
     const old = open('old', 1, pixels(Float32Array.of(0.2, 0.4, 0.6, 1)));
     const step = ODD();
     new Uint32Array(step.buffer)[3] = 0x7fc0beef;
@@ -186,7 +186,7 @@ describe('pixels past the budget', () => {
 
   it('are not written again when they go a second time', async () => {
     const { folder, files } = scratchFolder();
-    useScratch(await openScratch(folder, 1 << 20), codec);
+    setScratch(await openScratch(folder, 1 << 20), codec);
     const old = open('old', 1, pixels(Float32Array.of(0.2, 0.4, 0.6, 1)));
     const entry = withStep(old, pixels(ODD()));
     open('new', 2, pixels(Float32Array.of(0, 0, 0, 0)));
@@ -202,7 +202,7 @@ describe('pixels past the budget', () => {
 
   it('read the source back instead of decoding it', async () => {
     const { folder } = scratchFolder();
-    useScratch(await openScratch(folder, 1 << 20), codec);
+    setScratch(await openScratch(folder, 1 << 20), codec);
     const source = ODD();
     const old = open('old', 1, pixels(source));
     open('new', 2, pixels(Float32Array.of(0, 0, 0, 0)));
@@ -218,7 +218,7 @@ describe('pixels past the budget', () => {
 
   it('are let go when the scratch has no room', async () => {
     const { folder, files } = scratchFolder();
-    useScratch(await openScratch(folder, 4), codec);
+    setScratch(await openScratch(folder, 4), codec);
     const old = open('old', 1, pixels(Float32Array.of(0.2, 0.4, 0.6, 1)));
     const entry = withStep(old, pixels(ODD()));
     open('new', 2, pixels(Float32Array.of(0, 0, 0, 0)));
@@ -230,7 +230,7 @@ describe('pixels past the budget', () => {
 
   it('leave the scratch when their photo closes', async () => {
     const { folder, files } = scratchFolder();
-    useScratch(await openScratch(folder, 1 << 20), codec);
+    setScratch(await openScratch(folder, 1 << 20), codec);
     const old = open('old', 1, pixels(Float32Array.of(0.2, 0.4, 0.6, 1)));
     const entry = withStep(old, pixels(ODD()));
     open('new', 2, pixels(Float32Array.of(0, 0, 0, 0)));
@@ -304,7 +304,7 @@ describe('a surface of many tiles', () => {
 
   it('counts in the budget, goes to the scratch whole and comes back', async () => {
     const { folder, files } = scratchFolder();
-    useScratch(await openScratch(folder, 1 << 20), codec);
+    setScratch(await openScratch(folder, 1 << 20), codec);
     const surface = quarters();
     const old = open('old', 1, pixels(Float32Array.of(0.2, 0.4, 0.6, 1)));
     const entry = withStep(old, surface);
@@ -346,7 +346,7 @@ describe('a lost device', () => {
   it('takes every picture on it from memory at once, and leaves the scratch', async () => {
     const { device: gpu } = standDevice();
     const { folder, files } = scratchFolder();
-    useScratch(await openScratch(folder, 1 << 20), codec);
+    setScratch(await openScratch(folder, 1 << 20), codec);
     const kept = open(
       'kept',
       1,
@@ -387,7 +387,7 @@ describe('a lost device', () => {
   it('is never spilled from: its pictures are gone', async () => {
     const { device: gpu } = standDevice();
     const { folder, files } = scratchFolder();
-    useScratch(await openScratch(folder, 1 << 20), codec);
+    setScratch(await openScratch(folder, 1 << 20), codec);
     const old = open('old', 1, standSurface(gpu, ODD()));
     open('new', 2, pixels(ODD()));
     deviceWasLost(gpu);

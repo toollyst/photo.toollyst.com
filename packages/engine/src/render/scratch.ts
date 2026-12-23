@@ -34,7 +34,7 @@ export interface Scratch {
 /** The scratch the worker opened, for work that spills past memory on its own (`stack/spilled.ts`). */
 let current: Scratch | null = null;
 
-/** Sets the worker's scratch (`cache.ts`'s `useScratch`). */
+/** Sets the worker's scratch (`cache.ts`'s `setScratch`). */
 export function keepScratch(scratch: Scratch | null) {
   current = scratch;
 }

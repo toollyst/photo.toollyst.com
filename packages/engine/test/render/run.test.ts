@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { isClosed, setMemoryBudget, useScratch } from '../../src/render/cache';
+import { isClosed, setMemoryBudget, setScratch } from '../../src/render/cache';
 import type { Picture } from '../../src/render/gpu/picture';
 import { chainsOf } from '../../src/render/pipeline';
 import type { StepJob, WorkerMessage } from '../../src/render/protocol';
@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 it('a result waiting on its thumbnails is not let go before its file is made', async () => {
-  useScratch(null);
+  setScratch(null);
   const floats = () => new Float32Array(40 * 20 * 4);
   const photo = openStand(
     photos,

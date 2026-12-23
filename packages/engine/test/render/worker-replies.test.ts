@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { setMemoryBudget, trim, useScratch } from '../../src/render/cache';
+import { setMemoryBudget, setScratch, trim } from '../../src/render/cache';
 import { chainsOf } from '../../src/render/pipeline';
 import {
   CHANGED_MEANWHILE,
@@ -111,7 +111,7 @@ beforeAll(async () => {
 afterEach(() => {
   photos.clear();
   sent.length = 0;
-  useScratch(null);
+  setScratch(null);
   setMemoryBudget(1024 * 1024 * 1024);
 });
 

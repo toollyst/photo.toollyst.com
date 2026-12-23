@@ -1,0 +1,13 @@
+language js
+
+// The engine has no React, and a function named as a hook breaks it: in
+// development React's Fast Refresh wraps whatever calls one, and in a
+// worker the wrapping drops the callback given to a promise, silently (the
+// disk's scratch was never opened under `pnpm dev`).
+or {
+  `function $name($_) { $_ }`,
+  `const $name = $_`
+} where {
+  $name <: r"use[A-Z].*",
+  register_diagnostic(span=$name, message="No function here is named as a React hook (use…): in development Fast Refresh wraps what calls it, and breaks it in a worker. Name it set…, keep…, with….", severity="error")
+}
