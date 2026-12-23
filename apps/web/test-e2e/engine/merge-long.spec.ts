@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../fixtures';
+import { expect, onSoftwareAdapter, test } from '../fixtures';
 import { addLayer, decode, exported, newCanvas, start } from './agent';
 
 /*
@@ -20,12 +20,18 @@ test.use({ diskProfile: true });
 
 /**
  * 12 MP shots, 24 of them: past the preview's size, held in memory and on
- * the browser's scratch, focus stacked, a
- * full-size pass of about two seconds to edit under.
+ * the browser's scratch, focus stacked, a full-size pass of about two
+ * seconds to edit under.
  */
-const WIDTH = 4000;
-const HEIGHT = 3000;
-const SHOTS = 24;
+const ON_GPU = { width: 4000, height: 3000, shots: 24 };
+
+/**
+ * Where there is no GPU the processor takes a second for each shot at
+ * 12 MP, five minutes a test: 5 MP shots, six of them. Still past the
+ * preview's size (2560 px), and still merged in pieces that each tell how
+ * far (two groups of shots, weighed and then blended).
+ */
+const ON_SOFTWARE = { width: 2600, height: 1950, shots: 6 };
 
 type Shown = { previews: string[]; steps: string[] };
 type Progress = { done: number; total: number; message: string | null };
@@ -46,16 +52,21 @@ const shownOf = (page: Page, photoId: string) =>
 
 /**
  * Shots focus stacked onto the last, its full-size pass held before its
- * first piece, and a small photo beside them: the merged photo's id, the
- * merge's step and the other's id, once the merge shows its preview and
- * its full size waits.
+ * first piece, and a small photo beside them: the merged photo's id and
+ * size, the merge's step and the other's id, once the merge shows its
+ * preview and its full size waits.
  */
 async function merging(page: Page) {
   await start(page);
+  const {
+    width,
+    height,
+    shots: count,
+  } = (await onSoftwareAdapter(page)) ? ON_SOFTWARE : ON_GPU;
   const other = await newCanvas(page, 800, 600, '#ffffff', 'Other');
   const shots: string[] = [];
-  for (let k = 0; k < SHOTS; k++) {
-    shots.push(await newCanvas(page, WIDTH, HEIGHT, '#808080', `Shot ${k}`));
+  for (let k = 0; k < count; k++) {
+    shots.push(await newCanvas(page, width, height, '#808080', `Shot ${k}`));
   }
   const photoId = shots.pop() as string;
   const held = page.evaluate(() =>
@@ -69,7 +80,7 @@ async function merging(page: Page) {
     photoId,
   );
   await held;
-  const merged = { photoId, stepId: stepId as string, other };
+  const merged = { photoId, stepId: stepId as string, other, width, height };
   await expect
     .poll(async () => (await shownOf(page, photoId)).previews)
     .toContain(merged.stepId);
@@ -133,9 +144,11 @@ test('a layer added above shows while the merge works out full size, which carri
   for (let i = 1; i < told.length; i++) {
     expect(told[i]).toBeGreaterThanOrEqual(told[i - 1]);
   }
-  const shown = await shownOf(page, photoId);
-  expect(shown.steps).toContain(stepId);
-  expect(shown.steps).toContain(grain);
+  expect((await shownOf(page, photoId)).steps).toContain(stepId);
+  // The layer above it, worked out on it next.
+  await expect
+    .poll(async () => (await shownOf(page, photoId)).steps)
+    .toContain(grain);
 });
 
 test("another photo's edit shows while the merge works out full size", async ({
@@ -160,6 +173,6 @@ test('an export while the merge works out full size gets the full-size result', 
   const exporting = exported(page, { photoId: merged.photoId });
   await released(page, merged);
   const { width, height } = await decode(page, await exporting);
-  expect([width, height]).toEqual([WIDTH, HEIGHT]);
+  expect([width, height]).toEqual([merged.width, merged.height]);
   expect((await shownOf(page, merged.photoId)).steps).toContain(merged.stepId);
 });

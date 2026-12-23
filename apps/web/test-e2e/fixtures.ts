@@ -719,6 +719,19 @@ const openable = (files: TestFile[]) =>
       file.mimeType.startsWith('image/') || /\.hei[cf]$/i.test(file.name),
   ).length;
 
+/** Whether the engine runs on the software adapter here: there is no GPU it can use. */
+export const onSoftwareAdapter = (page: Page) =>
+  page.evaluate(async () => {
+    const { gpu } = navigator as unknown as {
+      gpu?: {
+        requestAdapter(): Promise<{
+          info: { isFallbackAdapter?: boolean };
+        } | null>;
+      };
+    };
+    return (await gpu?.requestAdapter())?.info.isFallbackAdapter ?? false;
+  });
+
 type OpenOptions = {
   /** How many photos should appear; defaults to every openable file. */
   opens?: number;

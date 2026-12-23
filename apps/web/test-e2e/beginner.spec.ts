@@ -5,6 +5,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  onSoftwareAdapter,
   openWithPicker,
   pasteOnly,
   photo,
@@ -393,17 +394,7 @@ test('Export saves the format and size picked, and a project file', async ({
   const { topBar } = ui(page);
   // Where there is no GPU a notice says so over the editor: it waits for
   // nothing, takes no focus, and everything below goes on under it.
-  const software = await page.evaluate(async () => {
-    const { gpu } = navigator as unknown as {
-      gpu?: {
-        requestAdapter(): Promise<{
-          info: { isFallbackAdapter?: boolean };
-        } | null>;
-      };
-    };
-    return (await gpu?.requestAdapter())?.info.isFallbackAdapter ?? false;
-  });
-  if (software) {
+  if (await onSoftwareAdapter(page)) {
     const notice = page.getByRole('dialog', {
       name: 'This browser has no GPU the editor can use',
     });
