@@ -4,6 +4,7 @@ import { callTool, expect, test } from '../fixtures';
 import {
   launchFile,
   colorsAt as outputColors,
+  paste,
   pasteFile,
   photos,
   standInLaunchQueue,
@@ -126,84 +127,135 @@ test('rasterizing a shape and stamping the picture keep the look', async ({
   expect(same(await outputAt(page), before)).toBe(true);
 });
 
-test('a project file opens again with every layer, still editable', async ({
+test.describe('on a disk', () => {
+  // A private window's room follows the machine's memory: on a small one it
+  // is less than the system keeps free, and no project file opens.
+  test.use({ diskProfile: true });
+
+  test('a project file opens again with every layer, still editable', async ({
+    page,
+  }) => {
+    await standInLaunchQueue(page);
+    const { blue, red } = await poster(page);
+    // Pixels too: the merged layer's asset goes in the file.
+    await act(page, { id: blue, action: 'merge', with: [red] });
+    const before = await outputAt(page);
+    const layersBefore = await layersOf(page);
+
+    const exported = await page.evaluate(() =>
+      (
+        window as unknown as {
+          __photoE2E: {
+            callTool(
+              name: string,
+              args: object,
+              mode: string,
+            ): Promise<{
+              content: {
+                type: string;
+                resource?: { mimeType: string; blob: string };
+              }[];
+            }>;
+          };
+        }
+      ).__photoE2E.callTool(
+        'export',
+        { photoId: null, saveFor: 'original', format: 'project' },
+        'ask',
+      ),
+    );
+    const [file, about] = exported.content;
+    expect(file.resource?.mimeType).toBe(
+      'application/vnd.toollyst.project+zip',
+    );
+    expect(
+      JSON.parse((about as unknown as { text: string }).text),
+    ).toMatchObject({ name: 'poster.toollyst' });
+
+    await callTool(page, 'close_photo', { photoId: null }, 'auto');
+    expect(await photos(page)).toEqual([]);
+    const project = {
+      name: 'poster.toollyst',
+      mimeType: '',
+      buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
+    };
+    // The merged pixels go in as their float TIFF, stored as they are
+    // (RT-129): its name, and a TIFF's first bytes.
+    expect(project.buffer.toString('latin1')).toMatch(/assets\/[\w-]+\.tif/);
+    expect(project.buffer.includes(Buffer.from([0x49, 0x49, 42, 0]))).toBe(
+      true,
+    );
+    // Pasted from another app, it opens with its layers.
+    await pasteFile(page, project);
+    expect(await layersOf(page)).toHaveLength(layersBefore.length);
+    await callTool(page, 'close_photo', { photoId: null }, 'auto');
+    // Opened with the app, as the system hands it over (no tool opens a
+    // project on the web).
+    await launchFile(page, project);
+    const reopened = await layersOf(page);
+    expect(reopened).toHaveLength(layersBefore.length);
+    expect(JSON.stringify(reopened)).toContain('layer:bitmap');
+    expect(same(await outputAt(page), before)).toBe(true);
+
+    // Editable: the Pixels layer moves like any other.
+    const pixels = (
+      (reopened[0].contains as { stepId: string; toolId: string }[]) ?? []
+    ).find((step) => step.toolId === 'layer:bitmap');
+    expect(pixels).toBeTruthy();
+    const moved = await callTool(
+      page,
+      'set_values',
+      {
+        photoId: null,
+        stepId: pixels?.stepId,
+        values: {
+          placement: { x: 0.5, y: 0.5, width: 0.4, height: 0.4, rotation: 0 },
+        },
+      },
+      'auto',
+    );
+    expect(moved.data).toMatchObject({ changed: true });
+    expect(same(await outputAt(page), before)).toBe(false);
+  });
+});
+
+test('a project the disk has no room for says so, never that it is damaged', async ({
   page,
 }) => {
-  await standInLaunchQueue(page);
-  const { blue, red } = await poster(page);
-  // Pixels too: the merged layer's asset goes in the file.
-  await act(page, { id: blue, action: 'merge', with: [red] });
-  const before = await outputAt(page);
-  const layersBefore = await layersOf(page);
-
-  const exported = await page.evaluate(() =>
-    (
-      window as unknown as {
-        __photoE2E: {
-          callTool(
-            name: string,
-            args: object,
-            mode: string,
-          ): Promise<{
-            content: {
-              type: string;
-              resource?: { mimeType: string; blob: string };
-            }[];
-          }>;
-        };
-      }
-    ).__photoE2E.callTool(
-      'export',
-      { photoId: null, saveFor: 'original', format: 'project' },
-      'ask',
-    ),
-  );
-  const [file, about] = exported.content;
-  expect(file.resource?.mimeType).toBe('application/vnd.toollyst.project+zip');
-  expect(JSON.parse((about as unknown as { text: string }).text)).toMatchObject(
-    { name: 'poster.toollyst' },
-  );
-
-  await callTool(page, 'close_photo', { photoId: null }, 'auto');
-  expect(await photos(page)).toEqual([]);
-  const project = {
-    name: 'poster.toollyst',
-    mimeType: '',
-    buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
-  };
-  // The merged pixels go in as their float TIFF, stored as they are
-  // (RT-129): its name, and a TIFF's first bytes.
-  expect(project.buffer.toString('latin1')).toMatch(/assets\/[\w-]+\.tif/);
-  expect(project.buffer.includes(Buffer.from([0x49, 0x49, 42, 0]))).toBe(true);
-  // Pasted from another app, it opens with its layers.
-  await pasteFile(page, project);
-  expect(await layersOf(page)).toHaveLength(layersBefore.length);
-  await callTool(page, 'close_photo', { photoId: null }, 'auto');
-  // Opened with the app, as the system hands it over (no tool opens a
-  // project on the web).
-  await launchFile(page, project);
-  const reopened = await layersOf(page);
-  expect(reopened).toHaveLength(layersBefore.length);
-  expect(JSON.stringify(reopened)).toContain('layer:bitmap');
-  expect(same(await outputAt(page), before)).toBe(true);
-
-  // Editable: the Pixels layer moves like any other.
-  const pixels = (
-    (reopened[0].contains as { stepId: string; toolId: string }[]) ?? []
-  ).find((step) => step.toolId === 'layer:bitmap');
-  expect(pixels).toBeTruthy();
-  const moved = await callTool(
+  // Less free than what the system keeps (`roomOnDisk`).
+  await page.addInitScript(() => {
+    StorageManager.prototype.estimate = async () => ({
+      quota: 3 * 1024 ** 3,
+      usage: 0,
+    });
+  });
+  await page.goto('/');
+  await callTool(page, 'new_canvas', {
+    width: 40,
+    height: 30,
+    background: '#ffffff',
+    name: 'full',
+    pages: null,
+    gap: null,
+  });
+  const project = await callTool(
     page,
-    'set_values',
-    {
-      photoId: null,
-      stepId: pixels?.stepId,
-      values: {
-        placement: { x: 0.5, y: 0.5, width: 0.4, height: 0.4, rotation: 0 },
-      },
-    },
-    'auto',
+    'export',
+    { photoId: null, saveFor: 'original', format: 'project' },
+    'ask',
   );
-  expect(moved.data).toMatchObject({ changed: true });
-  expect(same(await outputAt(page), before)).toBe(false);
+  const [file] = project.content as unknown as {
+    resource?: { blob: string };
+  }[];
+  await paste(page, [
+    {
+      name: 'full.toollyst',
+      mimeType: '',
+      buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
+    },
+  ]);
+  await expect(
+    page.getByRole('dialog', { name: "Couldn't open full.toollyst" }),
+  ).toContainText('There isn’t room on the disk to open this project.');
+  expect(await photos(page)).toHaveLength(1);
 });
