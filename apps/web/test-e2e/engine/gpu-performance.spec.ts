@@ -86,6 +86,9 @@ import {
  * 91 MB, and ONNX Runtime) to its preview.
  */
 
+// The models' files are about 490 MB.
+test.use({ diskProfile: true });
+
 type Timing = {
   median: number;
   min: number;
