@@ -3,7 +3,7 @@ export const meta = {
   description:
     'One item of docs/build taken through the loop: plan, look into code and web, settle the plan, build, check against the plan',
   whenToUse:
-    'Building the next item of docs/build/README.md. args: { id, dir, branch, from?, notes? }',
+    'Building the next item of docs/build/README.md. args: { id, dir, branch, from?, notes?, found? }',
   phases: [
     { title: '기획', detail: 'the item’s written plan with criteria that can be checked' },
     { title: '조사', detail: 'code and web, side by side' },
@@ -21,7 +21,8 @@ const MOST_CHECKS = 3
 if (!args || !args.id || !args.dir || !args.branch) {
   throw new Error('args: { id, dir, branch, from?, notes? }')
 }
-const { id, dir, branch, notes = '' } = args
+// found: files holding what a research that was cut short had learnt, for from: '조사'.
+const { id, dir, branch, notes = '', found: kept = [] } = args
 const from = Math.max(0, ORDER.indexOf(args.from || '기획'))
 const runs = (name) => from <= ORDER.indexOf(name)
 
@@ -102,7 +103,7 @@ const lookInto = (questions, label) =>
   parallel([
     () =>
       must(
-        `[조사: 코드] 기획서를 코드에 비춰 본다. 파일을 고치지 않는다. 이미 있는 함수·등록부·시험, docs/features의 그 절, 필요하면 실제로 돌려 본 결과. 문서와 코드가 다르면 코드를 믿는다. source는 \`파일:줄\`. 특히 볼 물음: ${listed(questions)}`,
+        `[조사: 코드] 기획서를 코드에 비춰 본다. 파일을 고치지 않는다. 20분 안에 답한다: 원인을 가를 만큼만 재고, 고침을 만들어 보거나 앱을 여러 벌 빌드하지 않는다(개발의 일). 못 밝힌 것은 notFound에 어디까지 봤고 무엇을 재면 되는지 적는다. 이미 있는 함수·등록부·시험, docs/features의 그 절, 필요하면 실제로 돌려 본 결과. 문서와 코드가 다르면 코드를 믿는다. source는 \`파일:줄\`. 특히 볼 물음: ${listed(questions)}`,
         { label: `${label}: 코드`, phase: '조사', schema: FOUND },
       ),
     () =>
@@ -134,6 +135,15 @@ if (runs('기획')) {
   await must(
     `[조사 기록] 아래 조사 결과를 기록의 "2. 조사" 표에 옮긴다(겹치면 하나로, 출처 그대로). 기획서는 고치지 않는다. 상태는 "조사". 커밋하고 올린다.\n${listed(found)}`,
     { label: `${id} 조사 기록`, phase: '조사', effort: 'low' },
+  )
+}
+
+if (args.from === '조사') {
+  phase('조사')
+  if (!kept.length) throw new Error("from: '조사'에는 found가 있어야 함")
+  await must(
+    `[조사 기록] 도중에 끊은 조사의 기록 파일이다: ${listed(kept)}. journal의 result(웹)와 agent 기록의 명령·출력(코드)을 읽어, 확인된 것만 기록의 "2. 조사" 표에 옮긴다(출처는 링크나 \`파일:줄\`, 잰 것은 명령과 값). 출력에 없는 원인을 짐작해 적지 않는다. 답이 안 난 물음은 "아직 모름: 무엇을 재면 되는지"로 적는다. 새로 재거나 돌리지 않고 기획서도 고치지 않는다. 상태는 "조사". 커밋하고 올린다.`,
+    { label: `${id} 조사 기록`, phase: '조사' },
   )
 }
 
