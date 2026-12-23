@@ -16,6 +16,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **못 넣는 칸**: 다른 열린 사진과 색감 맞추기(다른 사진이 없을 때), 카메라 RAW(RAW 파일로 연 사진이 아니고 raw 단계도 없을 때). 흐리게 있고 까닭을 칸에 씁니다(`aria-disabled`). 변위는 혼자면 `from: 'under'`로 넣습니다.
 - **칸의 그림**(`lib/tile-picture.ts`의 `TilePictures`): 완성된 사진의 가운데를 칸의 기기 픽셀 크기로 자른 한 장에 레이어를 얹어 `renderSteps`로 그립니다. 하나씩, 열려 있고 보이는 칸만, 사진이 계산 중이면 쉬므로 편집과 내보내기는 많아야 한 칸을 기다립니다(PSD·SVG·PDF처럼 워커에 여러 번 묻는 내보내기는 물을 때마다 한 칸까지). 기본값으로 눈에 안 띄는 종류의 보기 값은 `model/samples.ts`이고 넣는 값과는 상관없습니다. NTSC·LUT·색감 맞추기·디인터레이스·카메라 RAW, 한 색이거나 투명한 사진, 그리지 못한 칸은 아이콘입니다.
 
+<<<<<<< Updated upstream
 ## 이미지 크기와 상품 사진 틀(S-34)
 
 추가 시트의 "이미지 크기"가 엽니다(`shared/model/image-size.ts`의 `openImageSize(photoId)` 하나, 화면은 `features/image-size`: 데스크톱·태블릿은 대화상자, 폰은 `PhoneSheet`). 계산은 모두 `packages/doc/src/image-size.ts`의 순수 함수입니다.
@@ -26,6 +27,20 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **인쇄**: 종이는 결과 크기를 읽기만 합니다. dpi·판정·권하는 배율은 에이전트의 `check`와 같은 `printCheck`(`doc/src/print-check.ts`)이고, 권하는 배율을 누르면 결과 크기에 곱합니다. 종이를 골라 적용하면 문서의 해상도(`layout.ppi`)도 그 dpi가 됩니다.
 - **상품 사진 틀**(`features/add-items/model/framing.ts`): `framing`을 크기 단계 앞에 넣고(`insertBeforeSizing`) 효과 막대를 엽니다. 이미 있으면 그것을 고릅니다. 자리를 가진 레이어가 있으면(`hasPlacedLayers`) 자리가 달라질 수 있다고 toast로 말합니다. 무대에서 만질 것이 없는 캔버스 단계를 골라도 무대는 완성된 그림입니다(`use-stage-edit`의 `finished`).
 - **실패**: 셋(`upscale`·`resize`·`framing`)은 레이어 목록에 행이 없어, 그려지지 않으면 까닭과 다시 시도를 toast(`useTellSizesNotDrawn`)와 이미지 크기 화면(`NotMade`)이 말합니다.
+=======
+## 레이어의 설정(S-03)
+
+"모든 설정"과 효과 막대는 같은 폼(`packages/editor`의 `features/step-form`, `ToolForm`)입니다. 막대(`top`)에는 맨 위 묶음만, 패널을 연 동안과 여럿을 함께 고른 동안의 막대에는 이름과 ⋯만 있어 같은 값이 두 번 나오지 않습니다.
+
+- **묶음**: `engine-tools`의 `settingGroups(kind)`. 맨 위(이름 줄이 없고 늘 펴짐) → 그 종류의 묶음 → 글자 감싸기 → 배치 → 혼합 → 영역 → 마스크 → 스타일. 자기 값이 9개 이상 보이는 종류만 `groups.ts`의 `GROUPS`에 적고 나머지는 한 묶음입니다. **새 레이어는 적을 것이 없고, 값이 많아지면 `test/groups.test.ts`가 적으라고 실패합니다**(맨 위는 기본값에서 6개, 옵션 하나를 바꿔 8개까지). 되풀이되는 넷(선택 색상, 색 혼합, 컬러 그레이딩, 채널 혼합)은 맨 위도 "빨강"처럼 갈래의 이름을 달고 접힙니다. 갈래 안의 짧은 이름은 `names`이고 화면 읽기와 되돌리기 버튼은 온전한 이름입니다.
+- **접기**: 편 것은 종류마다 `settings()`의 `toollyst:setting-groups`. 선택·스위치를 바꿔 나타난 값의 묶음은 저절로 펴집니다(막대에서 바꿔도: `model/change.ts`의 `changeSetting`).
+- **바뀐 값**: `doc`의 `changedValues`(`reset.ts`). 보이는 값을 그 레이어의 기본값과 정규화한 채로 견줍니다. 이름 왼쪽의 선, 접힌 묶음의 수. 사람이 만들거나 고른 것(`KEPT_TYPES`·`KEPT_NAMES`: 글, 경로, 획, 사진, 도형의 종류 …)은 표시도 되돌리기도 없습니다. **새 속성 타입이나 `text` 값은 `RESET_*`·`KEPT_*` 중 하나에 적어야** `test/reset.test.ts`가 통과합니다.
+- **되돌리기**: `resetStepValues`. 값 하나(`keys`), 묶음과 "값을 처음으로"(`within`: 되돌려서 다시 보이게 된 바뀐 값까지). 기본값을 적으므로 액션과 동기화에도 전해지고, 늘 Undo 하나입니다. "값을 처음으로"는 자기 값만(`ownValues`)이고 배치·혼합·영역·마스크·스타일은 그대로입니다.
+- **상자의 처음**: 종류마다 `BOX_STARTS`. 상자가 곧 만든 그림의 자리인 것(`bitmap`, `path`, `video` …), 프레임 안의 사진, 고급 개체, 원근·워프를 준 상자는 회전만 되돌립니다.
+- **줄의 폭**: 되돌리기 자리를 뺀 폭이 304 px 이상이면 이름 옆에 컨트롤, 그 아래(효과 막대, 폰, 손가락)는 숫자·스위치·색만 이름 옆이고 나머지는 이름 아래(컨테이너 쿼리).
+- **에이전트**: `set_values`의 `reset`(이름의 목록이나 `"all"`)이 같은 함수입니다. 돌릴 수 없는 이름은 까닭을 말하고 거절합니다.
+- 줄(`SettingRow`)은 자기 값이 바뀔 때만 다시 그립니다. 모든 종류의 패널은 `test-e2e/settings-panels*.spec.ts`가 두 언어로 데스크톱·태블릿·폰에서 열어 봅니다.
+>>>>>>> Stashed changes
 
 ## 그리지 못한 레이어(E-12)
 
