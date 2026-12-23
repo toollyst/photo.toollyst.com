@@ -12,6 +12,8 @@ import {
   addAsset,
   assetBlob,
   computedPhoto,
+  LayersNotDrawn,
+  notDrawn,
   outputOf,
   renderSteps,
   usePhotoStore,
@@ -97,12 +99,16 @@ async function sha256(blob: Blob) {
 /**
  * An open photo's finished picture as a logo to keep: a PNG (made from
  * its file when that is another kind) under its bytes' hash, its size.
+ * Throws when one of its layers couldn't be drawn: the kept logo would be
+ * without it from then on, with nothing left to say so.
  */
 async function logoOfPhoto(photoId: string) {
   if (!usePhotoStore.getState().photos[photoId]) {
     throw new Error('The watermark’s picture is not open.');
   }
   const { photo, results } = await computedPhoto(photoId);
+  const lost = notDrawn(photoId);
+  if (lost.length) throw new LayersNotDrawn(lost);
   const output = outputOf(photo, results);
   const blob =
     output.blob.type === 'image/png'

@@ -456,6 +456,94 @@ test('a photo with a layer missing, shown on another, isn’t made pixels there'
   await call(page, 'layer', { ...bake, id: box.stepId, action: 'rasterize' });
 });
 
+test('a watermark or a backdrop that is a photo with a layer missing is said', async ({
+  page,
+}) => {
+  await start(page);
+  const { photoId: card } = await design(page, 'Card');
+  const plain = await newCanvas(page, 200, 100, '#0000ff', 'Plain');
+  const other = await newCanvas(page, 200, 100, '#00ff00', 'Other');
+  const named = `“Pattern fill” of Card.png couldn’t be drawn and isn’t in it: ${WHY}`;
+  const mark = {
+    text: null,
+    picture: card,
+    color: null,
+    opacity: null,
+    size: null,
+    anchor: null,
+    inset: null,
+  };
+  const marked = { photoIds: [plain, other], preset: null };
+  const settings = { watermark: mark };
+  const made = await callTool(
+    page,
+    'export_photos',
+    { ...marked, settings, save: true },
+    'auto',
+  );
+  expect(made.isError, made.text).toBeFalsy();
+  const { files } = JSON.parse(made.text) as { files: { note?: string }[] };
+  expect(files.map((file) => file.note)).toEqual([named, named]);
+  // The person hears it once, however many files it is on.
+  await expect(page.getByText(named, { exact: true })).toBeVisible();
+
+  const backdrop = { photo: card, opacity: 50 };
+  const common = { photoIds: [plain], save: null };
+  expect(
+    await saidOf(page, 'book_photos', {
+      ...common,
+      settings: { backdrop, ppi: 50 },
+    }),
+  ).toContain(named);
+  expect(
+    await saidOf(page, 'slideshow_photos', {
+      ...common,
+      template: null,
+      settings: { backdrop, format: 'pdf' },
+      music: null,
+    }),
+  ).toContain(named);
+
+  // Kept with a preset, the logo would be without it for good.
+  const preset = { action: 'save', name: 'Signed', from: null, settings };
+  const words = await refused(page, 'export_presets', preset);
+  expect(words).toContain('Couldn’t save the preset: “Pattern fill” of Card');
+});
+
+test('several photos: one that saves its own files is named too', async ({
+  page,
+}) => {
+  await start(page);
+  const plain = await newCanvas(page, 200, 100, '#0000ff', 'Plain');
+  const { photoId: boards } = await design(page, 'Boards');
+  await call(page, 'artboards', {
+    photoId: boards,
+    action: 'add',
+    which: null,
+    name: null,
+    rect: null,
+    gap: null,
+    art: null,
+  });
+  const named = `“Pattern fill” of Boards.png couldn’t be drawn and isn’t in it: ${WHY}`;
+  const args = { preset: null, settings: null };
+  const text = await saidOf(page, 'export_photos', {
+    ...args,
+    photoIds: [plain, boards],
+    save: true,
+  });
+  expect(text).toContain(named);
+  await expect(page.getByText(named, { exact: true })).toBeVisible();
+  // On its own, there is no other to tell it from.
+  expect(
+    await saidOf(page, 'export_photos', {
+      ...args,
+      photoIds: [boards],
+      save: null,
+    }),
+  ).toContain(SAID);
+});
+
 test('a layer that waited on the network is drawn once it is back', async ({
   page,
 }) => {

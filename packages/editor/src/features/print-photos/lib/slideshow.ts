@@ -32,7 +32,7 @@ import {
   videoSizeFor,
 } from '../../../shared/lib/video';
 import { saver } from '../../../shared/platform';
-import { blankPage, printPhoto } from './photo-facts';
+import { backdropPhoto, blankPage, printPhoto } from './photo-facts';
 
 /*
  * Lightroom's Slideshow: open photos made into slides by the settings
@@ -160,7 +160,8 @@ export async function slideshowPhotos(
     ? fittedToMusic(asked, slides.length, sound.duration)
     : asked;
   runs += 1;
-  const notIn: NotDrawn[] = notDrawn(photoIds);
+  const shown = [...photoIds, ...(await backdropPhoto(asked.backdrop))];
+  const notIn: NotDrawn[] = notDrawn(shown);
   const drawn: Blob[] = [];
   for (const [index, slide] of slides.entries()) {
     drawn.push(
@@ -172,7 +173,7 @@ export async function slideshowPhotos(
       ),
     );
   }
-  const missing = notDrawnSaid(notIn, { photos: photoIds.length > 1 });
+  const missing = notDrawnSaid(notIn, { photos: shown.length > 1 });
   const name = photos.length === 1 ? photos[0].facts.name : 'Slideshow';
   const seconds = slideshowLength(settings, slides.length);
   if (settings.format === 'pdf') {
