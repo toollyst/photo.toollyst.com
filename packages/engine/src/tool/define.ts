@@ -83,12 +83,3 @@ export type ToolRequest = {
   /** `<layerId>.<prop>` → value, for props no field binds (handles). */
   overrides?: Record<string, unknown>;
 };
-
-/**
- * A field a short form shows. `label` is what people see ("Warmth" for
- * Temperature); `ends` names the two ends of a slider ("Cooler", "Warmer").
- */
-export type Knob = { label?: string; ends?: readonly [string, string] };
-
-/** The fields a short form shows, by field key. */
-export type Knobs = Record<string, Knob>;

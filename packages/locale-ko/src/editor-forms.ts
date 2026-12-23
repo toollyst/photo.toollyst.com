@@ -17,6 +17,12 @@ export const editorForms: Messages = {
   '{name} end left': '{name} 끝점 왼쪽',
   '{name} end top': '{name} 끝점 위쪽',
   'Reset {name}': '{name} 초기화',
+  'Reset {name} {{setting}}': '{name} 처음으로',
+  'Reset {name} settings': '{name} 설정 처음으로',
+  'Reset rotation': '회전을 처음으로',
+  'Reset values': '값을 처음으로',
+  Changed: '바뀜',
+  '{count} changed': '{count}개 바뀜',
   'Nothing painted yet': '아직 칠한 곳 없음',
   '1 stroke': '획 1개',
   '{count} strokes': '획 {count}개',
@@ -66,10 +72,7 @@ export const editorForms: Messages = {
   Mask: '마스크',
   Blend: '블렌드',
   Style: '스타일',
-  'This tool has nothing to set. It applies as it is.':
-    '이 도구는 설정할 것이 없습니다. 그대로 적용됩니다.',
   'Drag the frame on the photo.': '사진 위의 프레임을 끌어 조절하세요.',
-  'Drag the box on the photo.': '사진 위의 상자를 끌어 조절하세요.',
   'Nothing to adjust. It applies as it is.':
     '조절할 것이 없습니다. 그대로 적용됩니다.',
 

@@ -293,10 +293,7 @@ export {
   takePhotoSnapshot,
 } from './features/snapshots';
 export { photoSpots, spotView } from './features/spots';
-export {
-  KnobForm,
-  ToolForm,
-} from './features/step-form';
+export { ToolForm } from './features/step-form';
 export {
   deleteSwatch,
   editSwatch,

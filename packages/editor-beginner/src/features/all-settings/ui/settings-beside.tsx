@@ -18,7 +18,7 @@ import { useSettingsForm } from './settings-form';
 export function SettingsBeside({ photo, at }: { photo: Photo; at: Place }) {
   const open = useBeginner((s) => s.settings);
   const phone = useIsPhone();
-  const { title, form } = useSettingsForm(photo);
+  const { title, of, form } = useSettingsForm(photo);
   const ref = useRef<HTMLElement | null>(null);
   const shown = open && !phone && !!form;
   const style = usePlace(ref, at, shown);
@@ -31,8 +31,13 @@ export function SettingsBeside({ photo, at }: { photo: Photo; at: Place }) {
       className="pointer-events-auto w-[360px] max-w-[calc(100vw-32px)] translate-x-0"
       style={style}
     >
-      <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-1 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
-        {form}
+      <div
+        // Another layer's settings start at the top.
+        key={of}
+        className="-mx-4 min-h-0 flex-1 overflow-y-auto pl-4 pb-1 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
+      >
+        {/* As wide with a scroll bar as without: it stands in the margin. */}
+        <div className="w-82 max-w-full">{form}</div>
       </div>
     </FloatingSheet>
   );

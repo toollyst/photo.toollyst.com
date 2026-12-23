@@ -6,7 +6,6 @@ import {
   type ColorStop,
   type Curve,
   type FieldPin,
-  FULL_RECT,
   gradientStops,
   type Line,
   type Lut,
@@ -40,8 +39,9 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
-import { HelpTip, IconButton, NumberInput } from '@photo/ui-fields';
-import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
+import { HelpTip, NumberInput } from '@photo/ui-fields';
+import { Trash2Icon } from 'lucide-react';
+import type { ReactNode, Ref } from 'react';
 import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { ColorControl } from './color-control';
@@ -64,11 +64,13 @@ function NumberControl({
   spec,
   value,
   onChange,
+  label,
   className,
-}: ControlProps<NumberProp, number> & { className?: string }) {
+}: ControlProps<NumberProp, number> & { label?: string; className?: string }) {
   return (
     <NumberInput
       id={id}
+      label={label}
       value={value}
       min={spec.min}
       max={spec.max}
@@ -151,7 +153,9 @@ function SelectControl({
           <ToggleGroupItem
             key={String(option.value)}
             value={String(option.value)}
-            className="h-auto min-h-8 flex-auto py-1 leading-tight whitespace-normal aria-pressed:bg-brand/10 aria-pressed:text-brand"
+            // Small enough for the longest segments (`SEGMENT_TEXT_LIMIT`) on
+            // one line in the narrowest form, a bar's.
+            className="h-auto min-h-8 flex-auto py-1 text-xs leading-tight whitespace-normal group-data-[spacing=0]/toggle-group:px-2 aria-pressed:bg-brand/10 aria-pressed:text-brand"
           >
             {t(option.label)}
           </ToggleGroupItem>
@@ -204,40 +208,29 @@ function RectControl({
   onChange,
 }: ControlProps<PropSpec, Rect>) {
   const t = useT();
-  const full =
-    value.x === 0 && value.y === 0 && value.width === 1 && value.height === 1;
   return (
-    <div className="flex items-start gap-1.5">
-      <div className="grid flex-1 grid-cols-2 gap-1.5">
-        {RECT_KEYS.map(([key, letter, name]) => (
-          <span key={key} className="flex min-w-0 items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="w-3 shrink-0 font-mono text-2xs text-muted-foreground"
-            >
-              {letter}
-            </span>
-            <NumberInput
-              id={key === 'x' ? id : undefined}
-              label={t(name, { name: t(spec.label) })}
-              value={Math.round(value[key] * 1000) / 10}
-              min={0}
-              max={100}
-              step={0.1}
-              unit="%"
-              onChange={(n) => onChange({ ...value, [key]: n / 100 })}
-              className="min-w-0 flex-1"
-            />
+    <div className="grid grid-cols-2 gap-1.5">
+      {RECT_KEYS.map(([key, letter, name]) => (
+        <span key={key} className="flex min-w-0 items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="w-3 shrink-0 font-mono text-2xs text-muted-foreground"
+          >
+            {letter}
           </span>
-        ))}
-      </div>
-      <IconButton
-        label={t('Reset {name}', { name: t(spec.label).toLowerCase() })}
-        icon={<RotateCcwIcon />}
-        disabled={full}
-        className="shrink-0"
-        onClick={() => onChange(FULL_RECT)}
-      />
+          <NumberInput
+            id={key === 'x' ? id : undefined}
+            label={t(name, { name: t(spec.label) })}
+            value={Math.round(value[key] * 1000) / 10}
+            min={0}
+            max={100}
+            step={0.1}
+            unit="%"
+            onChange={(n) => onChange({ ...value, [key]: n / 100 })}
+            className="min-w-0 flex-1"
+          />
+        </span>
+      ))}
     </div>
   );
 }
@@ -261,49 +254,38 @@ function TransformControl({
   onChange,
 }: ControlProps<PropSpec, Placement>) {
   const t = useT();
-  const initial = spec.default as Placement;
-  const moved = PLACEMENT_KEYS.some(([key]) => value[key] !== initial[key]);
   return (
-    <div className="flex items-start gap-1.5">
-      <div className="grid flex-1 grid-cols-2 gap-1.5">
-        {PLACEMENT_KEYS.map(([key, letter, name, min, max, unit]) => {
-          const percent = unit === '%';
-          return (
-            <span key={key} className="flex min-w-0 items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="w-3 shrink-0 font-mono text-2xs text-muted-foreground"
-              >
-                {letter}
-              </span>
-              <NumberInput
-                id={key === 'x' ? id : undefined}
-                label={t(name, { name: t(spec.label) })}
-                value={
-                  percent
-                    ? Math.round(value[key] * 1000) / 10
-                    : Math.round(value[key] * 100) / 100
-                }
-                min={min}
-                max={max}
-                step={percent ? 0.1 : 1}
-                unit={unit}
-                onChange={(n) =>
-                  onChange({ ...value, [key]: percent ? n / 100 : n })
-                }
-                className="min-w-0 flex-1"
-              />
+    <div className="grid grid-cols-2 gap-1.5">
+      {PLACEMENT_KEYS.map(([key, letter, name, min, max, unit]) => {
+        const percent = unit === '%';
+        return (
+          <span key={key} className="flex min-w-0 items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="w-3 shrink-0 font-mono text-2xs text-muted-foreground"
+            >
+              {letter}
             </span>
-          );
-        })}
-      </div>
-      <IconButton
-        label={t('Reset {name}', { name: t(spec.label).toLowerCase() })}
-        icon={<RotateCcwIcon />}
-        disabled={!moved}
-        className="shrink-0"
-        onClick={() => onChange(initial)}
-      />
+            <NumberInput
+              id={key === 'x' ? id : undefined}
+              label={t(name, { name: t(spec.label) })}
+              value={
+                percent
+                  ? Math.round(value[key] * 1000) / 10
+                  : Math.round(value[key] * 100) / 100
+              }
+              min={min}
+              max={max}
+              step={percent ? 0.1 : 1}
+              unit={unit}
+              onChange={(n) =>
+                onChange({ ...value, [key]: percent ? n / 100 : n })
+              }
+              className="min-w-0 flex-1"
+            />
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -323,40 +305,29 @@ function LineControl({
   onChange,
 }: ControlProps<PropSpec, Line>) {
   const t = useT();
-  const initial = spec.default as Line;
-  const moved = LINE_KEYS.some(([key]) => value[key] !== initial[key]);
   return (
-    <div className="flex items-start gap-1.5">
-      <div className="grid flex-1 grid-cols-2 gap-1.5">
-        {LINE_KEYS.map(([key, letter, name]) => (
-          <span key={key} className="flex min-w-0 items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="w-4 shrink-0 font-mono text-2xs text-muted-foreground"
-            >
-              {letter}
-            </span>
-            <NumberInput
-              id={key === 'x1' ? id : undefined}
-              label={t(name, { name: t(spec.label) })}
-              value={Math.round(value[key] * 1000) / 10}
-              min={-100}
-              max={200}
-              step={0.1}
-              unit="%"
-              onChange={(n) => onChange({ ...value, [key]: n / 100 })}
-              className="min-w-0 flex-1"
-            />
+    <div className="grid grid-cols-2 gap-1.5">
+      {LINE_KEYS.map(([key, letter, name]) => (
+        <span key={key} className="flex min-w-0 items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="w-4 shrink-0 font-mono text-2xs text-muted-foreground"
+          >
+            {letter}
           </span>
-        ))}
-      </div>
-      <IconButton
-        label={t('Reset {name}', { name: t(spec.label).toLowerCase() })}
-        icon={<RotateCcwIcon />}
-        disabled={!moved}
-        className="shrink-0"
-        onClick={() => onChange(initial)}
-      />
+          <NumberInput
+            id={key === 'x1' ? id : undefined}
+            label={t(name, { name: t(spec.label) })}
+            value={Math.round(value[key] * 1000) / 10}
+            min={-100}
+            max={200}
+            step={0.1}
+            unit="%"
+            onChange={(n) => onChange({ ...value, [key]: n / 100 })}
+            className="min-w-0 flex-1"
+          />
+        </span>
+      ))}
     </div>
   );
 }
@@ -885,8 +856,11 @@ type PropControlProps = {
   spec: PropSpec;
   value: unknown;
   onChange: (value: unknown) => void;
-  /** Shown under the control, e.g. what a slider's ends mean. */
-  footer?: React.ReactNode;
+  /** A shorter name to show, its group's left out; read in full. */
+  short?: string;
+  /** What stands beside the setting, on its first line (`SettingRow`). */
+  aside?: ReactNode;
+  ref?: Ref<HTMLDivElement>;
   /**
    * The values beside it, by the same keys as the spec's (a layer's
    * props): a control that shows them reads them, e.g. a gradient's ends.
@@ -906,9 +880,12 @@ function endsOf(
     : undefined;
 }
 
-/** A form's grid: names on the left, controls on the right (`PropControl`). */
+/**
+ * A group's grid: names on the left, controls on the right (`PropControl`).
+ * Its parent is the container (`@container`) it is as wide as.
+ */
 export const FORM_GRID =
-  'grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-4';
+  'grid grid-cols-[max-content_minmax(0,1fr)] gap-x-2 gap-y-2.5 @min-[304px]:gap-x-4';
 
 /** Controls too wide to stand beside their name: under it, the form's width. */
 const UNDER = new Set<PropSpec['type']>([
@@ -939,20 +916,26 @@ const UNDER = new Set<PropSpec['type']>([
   'strokes',
 ]);
 
+/** Short enough to stand beside their name in a narrow form too. */
+const BESIDE = new Set<PropSpec['type']>(['number', 'boolean', 'color']);
+
 /**
  * The control for any engine prop, chosen by its spec. Its name stands on
  * the left and the control on the right (designs 412, 416), in the form's
  * two columns (each control is a subgrid of them, so every name lines up);
  * a slider runs the full width under its name and value, and a wide control
  * (a curve, the photos, a gradient's stops, segments with long names) under
- * its name.
+ * its name. In a form narrower than 304 px (a bar, a phone) only numbers,
+ * switches and colors stay beside their name.
  */
 export function PropControl({
   id,
   spec,
   value,
   onChange,
-  footer,
+  short,
+  aside,
+  ref,
   values,
 }: PropControlProps) {
   const t = useT();
@@ -963,15 +946,23 @@ export function PropControl({
       !spec.search &&
       isSegmented(spec, value) &&
       letters(spec.options) > SEGMENT_BESIDE_LIMIT);
+  const span = under
+    ? 'col-span-2'
+    : !BESIDE.has(spec.type) && 'col-span-2 @min-[304px]:col-span-1';
+  // The names shown are short in a group that says the rest; read, whole.
+  const whole = short ? t(spec.label) : undefined;
   const label = (
     <span
-      className={cn('flex min-h-5 items-center gap-1.5', under && 'col-span-2')}
+      className={cn(
+        'flex min-h-5 items-center gap-1.5 pointer-coarse:min-h-9',
+        span,
+      )}
     >
       <label
         htmlFor={id}
         className="min-w-0 text-xs font-medium whitespace-nowrap text-muted-foreground"
       >
-        {t(spec.label)}
+        {short ? t(short, undefined, 'color') : t(spec.label)}
       </label>
       {spec.hint ? (
         <HelpTip
@@ -983,10 +974,12 @@ export function PropControl({
     </span>
   );
 
-  const row = 'col-span-2 grid grid-cols-subgrid items-center gap-y-1.5';
+  // Its first line is the row `aside` stands in.
+  const row =
+    'relative col-span-2 grid grid-cols-subgrid grid-rows-[auto] items-center gap-y-1.5';
   if (spec.type === 'boolean') {
     return (
-      <div className={row}>
+      <div ref={ref} className={row}>
         {label}
         <Switch
           id={id}
@@ -995,41 +988,39 @@ export function PropControl({
           onCheckedChange={(checked) => onChange(checked)}
           className="justify-self-end"
         />
+        {aside}
       </div>
     );
   }
   if (spec.type === 'number' && spec.slider) {
     return (
-      <div className={row}>
+      <div ref={ref} className={row}>
         {label}
         <NumberControl
           id={id}
           spec={spec}
           value={Number(value)}
           onChange={onChange}
+          label={whole}
           className="w-20 justify-self-end"
         />
         <NumberSlider spec={spec} value={Number(value)} onChange={onChange} />
-        {footer ? <div className="col-span-2">{footer}</div> : null}
+        {aside}
       </div>
     );
   }
 
   return (
-    <div className={row}>
+    <div ref={ref} className={row}>
       {label}
-      <div
-        className={cn(
-          'grid min-w-0 grid-cols-1 gap-1.5',
-          under && 'col-span-2',
-        )}
-      >
+      <div className={cn('grid min-w-0 grid-cols-1 gap-1.5', span)}>
         {spec.type === 'number' ? (
           <NumberControl
             id={id}
             spec={spec}
             value={Number(value)}
             onChange={onChange}
+            label={whole}
           />
         ) : spec.type === 'select' && spec.search ? (
           <SearchSelect
@@ -1200,8 +1191,8 @@ export function PropControl({
             onChange={onChange}
           />
         )}
-        {footer}
       </div>
+      {aside}
     </div>
   );
 }

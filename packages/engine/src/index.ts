@@ -1123,8 +1123,6 @@ export {
   type ComputedField,
   defineTool,
   type FormValues,
-  type Knob,
-  type Knobs,
   type LayerTemplate,
   type ToolDefinition,
   type ToolField,

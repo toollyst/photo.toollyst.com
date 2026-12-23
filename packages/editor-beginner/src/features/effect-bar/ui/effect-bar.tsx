@@ -1,36 +1,27 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import {
-  cn,
-  freeWhereItWas,
-  KnobForm,
-  layerFrame,
-  type Photo,
-  usePhotoStore,
-  useT,
-} from '@photo/editor';
-import { getLayerSpec, type Knobs, layerKindOf } from '@photo/engine';
+import { cn, type Photo, ToolForm, useT } from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
+import { useManyPicked } from '../../../shared/lib/use-many';
+import { useBeginner } from '../../../shared/model/beginner';
 import { GLASS } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
 
 /**
- * The bar for any other layer (an adjustment, an effect): the layer's own
- * settings and the ⋯ menu. How it mixes (opacity, blend, mask) is in All
- * settings.
+ * The bar for any other layer (an adjustment, an effect): what people set
+ * first and the ⋯ menu; the rest is in All settings. While that is open it
+ * has them all, so the bar is the layer's name and ⋯ alone, as it is while
+ * several layers are picked.
  */
 function EffectBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
+  const settings = useBeginner((s) => s.settings);
+  const many = useManyPicked(photo.id);
   const tool = getTool(step.toolId);
   if (!tool) return null;
-  const kind = layerKindOf(step.toolId);
-  const own = kind ? getLayerSpec(kind)?.props : undefined;
-  const knobs: Knobs = Object.fromEntries(
-    Object.keys(own ?? tool.fields).map((key) => [key, {}]),
-  );
   const Icon = tool.icon;
   return (
     <section
@@ -47,27 +38,14 @@ function EffectBar({ photo, step }: { photo: Photo; step: Step }) {
         </h2>
         <MoreMenu photo={photo} step={step} />
       </header>
-      <div className="max-h-72 overflow-y-auto px-1 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
-        <KnobForm
-          steps={[{ id: step.id, request: step, knobs }]}
-          onChange={(_, changes) => {
-            const now = usePhotoStore.getState().photos[photo.id];
-            const current = now?.steps.find((each) => each.id === step.id);
-            if (!now || !current) return;
-            usePhotoStore
-              .getState()
-              .updateStepValues(
-                photo.id,
-                step.id,
-                freeWhereItWas(
-                  current,
-                  { ...current.values, ...changes },
-                  layerFrame(now),
-                ),
-              );
-          }}
-        />
-      </div>
+      {settings || many ? null : (
+        <div
+          key={step.id}
+          className="-mx-3 max-h-72 overflow-y-auto px-3 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
+        >
+          <ToolForm photo={photo} step={step} idPrefix="bar" top />
+        </div>
+      )}
     </section>
   );
 }

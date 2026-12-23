@@ -1,130 +1,166 @@
 'use client';
 
+import { changedValues, isResettable, ownValues, type Step } from '@photo/doc';
 import {
-  type AnyTool,
-  COMMON_PIXEL_PROPS,
-  type FormValues,
   fieldSpec,
   getLayerSpec,
   isBound,
-  isFieldVisible,
   layerKindOf,
-  MASK_PROPS,
   materialize,
-  REGION_PROPS,
   readPath,
-  STYLE_PROPS,
-  type ToolRequest,
   valuesOf,
 } from '@photo/engine';
+import { getTool, type SettingGroup } from '@photo/engine-tools';
+import { Button } from '@photo/ui/components/button';
+import { RotateCcwIcon } from 'lucide-react';
+import { Fragment } from 'react';
+
+import type { Photo } from '../../../entities/photo';
 import { msg, useT } from '../../../shared/i18n';
-import { cn } from '../../../shared/lib/utils';
+import { shownGroups } from '../lib/shown';
+import { resetSettings } from '../model/change';
+import { setGroupsOpen, useOpenGroups } from '../model/folds';
+import { SettingGroupSection, SettingRows } from './setting-group';
+import { SettingRow } from './setting-row';
 
-import { FORM_GRID, PropControl } from './prop-control';
-
-type ToolFormProps = {
-  tool: AnyTool;
-  request: ToolRequest;
-  /** Unique per step, so control ids don't clash. */
-  idPrefix: string;
-  onChange: (values: FormValues) => void;
-};
-
-/** A manual layer's settings, in the order people look for them. */
-function layerSections(tool: AnyTool, kind: string) {
+/** What the settings on top are called, read only: the panel says the layer's name. */
+function topName(kind: string) {
   const spec = getLayerSpec(kind);
-  const keys = Object.keys(tool.fields);
-  const placed = (key: string) => spec?.props[key]?.type === 'transform';
-  // Where a layer that works on part of the image applies.
-  const regional = (key: string) =>
-    !!spec && 'scope' in spec.props && key in REGION_PROPS;
-  const blend = (key: string) => key in COMMON_PIXEL_PROPS;
-  const mask = (key: string) => key in MASK_PROPS;
-  const style = (key: string) => key in STYLE_PROPS;
-  return [
-    {
-      label: spec?.overlay
-        ? msg('Content')
-        : spec?.role === 'pixel'
-          ? msg('Adjustment')
-          : msg('Settings'),
-      keys: keys.filter(
-        (key) =>
-          !placed(key) &&
-          !regional(key) &&
-          !blend(key) &&
-          !mask(key) &&
-          !style(key),
-      ),
-    },
-    { label: msg('Placement'), keys: keys.filter(placed) },
-    { label: msg('Area'), keys: keys.filter(regional) },
-    { label: msg('Mask'), keys: keys.filter(mask) },
-    { label: msg('Blend'), keys: keys.filter(blend) },
-    { label: msg('Style'), keys: keys.filter(style) },
-  ];
+  return spec?.overlay
+    ? msg('Content')
+    : spec?.role === 'pixel'
+      ? msg('Adjustment')
+      : msg('Settings');
 }
 
-/**
- * The tool's request form: only the fields the tool exposes, with controls
- * from the engine. A manual layer shows every setting, in sections.
- */
-export function ToolForm({ tool, request, idPrefix, onChange }: ToolFormProps) {
-  const t = useT();
-  const values = valuesOf(tool, request);
-  const layers = materialize(tool, request);
-  const shown = (key: string) => isFieldVisible(tool, key, values, layers);
-  const kind = layerKindOf(tool.id);
-  const sections = (
-    kind
-      ? layerSections(tool, kind)
-      : [{ label: '', keys: Object.keys(tool.fields) }]
-  )
-    .map((section) => ({ ...section, keys: section.keys.filter(shown) }))
-    .filter((section) => section.keys.length);
+const named = (
+  group: SettingGroup,
+): group is SettingGroup & { label: string } => !!group.label;
 
-  if (!sections.length) {
+/**
+ * A layer's settings in groups (`settingGroups`): what people set first on
+ * top, the rest folded until opened, each setting that differs from the
+ * layer's default marked and put back on its own, with its group or with
+ * all of the layer's own. `top`: only the first group, for a bar.
+ */
+export function ToolForm({
+  photo,
+  step,
+  idPrefix,
+  top = false,
+}: {
+  photo: Photo;
+  step: Step;
+  /** Before the controls' ids, so two forms of one step don't clash. */
+  idPrefix: string;
+  top?: boolean;
+}) {
+  const t = useT();
+  const kind = layerKindOf(step.toolId) ?? '';
+  const opened = useOpenGroups(kind);
+  const tool = getTool(step.toolId);
+  if (!tool) return null;
+  const values = valuesOf(tool, step);
+  const layers = materialize(tool, step);
+  const changed = changedValues(photo, step);
+  // What an override of an old document sets shows by the layer itself.
+  const props = { ...values, ...layers[0].props };
+  const groups = shownGroups(tool, props);
+  const own = groups.filter((group) => group.own);
+  const lastOwn = own.at(-1);
+  const resettable = ownValues(tool.id).filter((key) =>
+    isResettable(tool.id, key),
+  );
+
+  if (top ? !groups[0]?.own : !groups.length) {
     return (
       <p className="text-sm text-muted-foreground">
-        {t('This tool has nothing to set. It applies as it is.')}
+        {t('Nothing to adjust. It applies as it is.')}
       </p>
     );
   }
 
-  const fields = (keys: string[]) =>
-    keys.map((key) => {
+  const rows = (group: SettingGroup) =>
+    group.keys.map((key) => {
       const field = tool.fields[key];
       const spec = fieldSpec(tool, key);
       return (
-        <PropControl
+        <SettingRow
           key={key}
-          id={`${idPrefix}-${key}`}
-          spec={spec}
+          id={`${idPrefix}-${step.id}-${key}`}
+          photoId={photo.id}
+          stepId={step.id}
+          toolId={tool.id}
+          field={key}
+          short={group.names?.[key]}
           value={isBound(field) ? readPath(layers, field.bind) : values[key]}
-          onChange={(value) => onChange({ ...values, [key]: value })}
-          values={values}
+          // A gradient's colors show between its ends.
+          values={
+            spec.type === 'stops' && spec.ends
+              ? Object.fromEntries(spec.ends.map((end) => [end, props[end]]))
+              : undefined
+          }
+          changed={changed.get(key)}
         />
       );
     });
 
-  if (!kind) {
-    return <div className={FORM_GRID}>{fields(sections[0].keys)}</div>;
+  if (top) {
+    const [first] = groups;
+    return (
+      <section aria-label={t(first.label ?? topName(kind))}>
+        {first.label ? (
+          <h3 className="pb-2 text-xs font-medium whitespace-nowrap">
+            {t(first.label)}
+          </h3>
+        ) : null}
+        <SettingRows>{rows(first)}</SettingRows>
+      </section>
+    );
   }
 
+  const anyOwn = resettable.some((key) => changed.has(key));
+  const resetAll = resettable.length ? (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      // Not `disabled`: it keeps the focus after it is used.
+      aria-disabled={!anyOwn}
+      className="my-3 w-full aria-disabled:opacity-50 pointer-coarse:h-11"
+      onClick={() => {
+        if (anyOwn)
+          resetSettings(photo.id, step.id, { within: ownValues(tool.id) });
+      }}
+    >
+      <RotateCcwIcon />
+      {t('Reset values')}
+    </Button>
+  ) : null;
+
   return (
-    // One grid for every section, so the names line up from top to bottom.
-    <div className={cn(FORM_GRID, 'gap-y-6')}>
-      {sections.map((section) => (
-        <section
-          key={section.label}
-          aria-label={t(section.label)}
-          className="col-span-2 grid grid-cols-subgrid gap-y-4 border-t pt-4 first:border-t-0 first:pt-0"
-        >
-          <h3 className="col-span-2 text-2xs font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
-            {t(section.label)}
-          </h3>
-          {fields(section.keys)}
-        </section>
+    <div data-step={step.id}>
+      {groups.map((group) => (
+        <Fragment key={group.id}>
+          {named(group) ? (
+            <SettingGroupSection
+              group={group}
+              open={opened[group.id] ?? group.open}
+              changed={group.keys.filter((key) => changed.has(key)).length}
+              onOpenChange={(open) => setGroupsOpen(kind, [group.id], open)}
+              onReset={() =>
+                resetSettings(photo.id, step.id, { within: group.keys })
+              }
+            >
+              {rows(group)}
+            </SettingGroupSection>
+          ) : (
+            <section aria-label={t(topName(kind))} className="pb-3">
+              <SettingRows>{rows(group)}</SettingRows>
+            </section>
+          )}
+          {group === lastOwn ? resetAll : null}
+        </Fragment>
       ))}
     </div>
   );
