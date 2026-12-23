@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 
 import { largeScene, openAdd, SEEN, steps } from '../add-sheet';
@@ -110,10 +111,11 @@ for (const heading of [
         `24MP ${name}: ${by.toFixed(1)} in ${time} ms`,
         JSON.stringify(values),
       );
-      await info.attach(name, {
-        body: Buffer.from(after.split(',')[1], 'base64'),
-        contentType: 'image/png',
-      });
+      // Kept in test-results, to look at side by side.
+      await writeFile(
+        info.outputPath(`${name}.png`),
+        Buffer.from(after.split(',')[1], 'base64'),
+      );
       if (!MAY_NOT_SHOW[name]) {
         expect.soft(by, name).toBeGreaterThanOrEqual(SEEN);
       }

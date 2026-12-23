@@ -181,7 +181,7 @@ describe('the Filters tab', () => {
     expect(at(1000, 'displace')).toEqual({});
     expect(at(6000, 'gallery', 'watercolor')).toEqual({ size: 24 });
     expect(at(30_000, 'gallery', 'watercolor')).toEqual({ size: 30 });
-    expect(at(6000, 'stylize', 'oil')).toEqual({ brush: 24 });
+    expect(at(6000, 'stylize', 'oil')).toEqual({ brush: 30 });
     expect(at(6000, 'stylize', 'edges')).toEqual({});
     expect(at(6000, 'displace')).toEqual({ horizontal: 60, vertical: 60 });
     // Weak at any size: stronger from the start.
@@ -204,7 +204,7 @@ describe('the Filters tab', () => {
     const oil = itemById('effect:stylize:oil');
     if (!oil) throw new Error('no Oil paint');
     await addItem('p', oil);
-    expect(now().steps[1].values).toMatchObject({ method: 'oil', brush: 24 });
+    expect(now().steps[1].values).toMatchObject({ method: 'oil', brush: 30 });
     open(6000, 4000);
     usePhotoStore.getState().edit('p', (photo) => ({
       label: 'Crop',
@@ -219,7 +219,7 @@ describe('the Filters tab', () => {
       result: undefined,
     }));
     await addItem('p', oil);
-    expect(now().steps[2].values).toMatchObject({ method: 'oil', brush: 12 });
+    expect(now().steps[2].values).toMatchObject({ method: 'oil', brush: 15 });
   });
 
   test('what was one tile, kept as used last, is what its layer starts as', () => {

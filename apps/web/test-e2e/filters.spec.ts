@@ -733,7 +733,7 @@ test('on a 24 MP photo, Oil paint goes on with strokes to be seen', async ({
   const before = await colorsAt(page, places);
   const sheet = await openFilters(page);
   await sheet.getByRole('button', { name: 'Oil paint', exact: true }).click();
-  expect((await steps(page))[0].values).toEqual({ method: 'oil', brush: 24 });
+  expect((await steps(page))[0].values).toEqual({ method: 'oil', brush: 30 });
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
     timeout: 150_000,
   });

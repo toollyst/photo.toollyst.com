@@ -77,7 +77,7 @@ export function GroupRow({
     <nav
       ref={row}
       aria-label={t('Kinds of filters')}
-      className="absolute inset-x-0 top-0 flex gap-1 overflow-x-auto scrollbar-none"
+      className="absolute inset-x-0 top-0 flex gap-1 overflow-x-auto pr-1 scrollbar-none"
     >
       {groups.map(({ id, name }) => (
         <button

@@ -53,6 +53,7 @@ const OWN: Readonly<Record<string, Own>> = {
   'gallery:grain': { most: 4, large: { strength: 100 } },
   'gallery:film-grain': { most: 4, large: { strength: 100 } },
   'gallery:sprayed-strokes': { faster: 1.25, large: { strength: 100 } },
+  'stylize:oil': { faster: 1.25 },
   // Longer strokes take longer to draw: the least that shows them.
   'gallery:colored-pencil': { most: 16 },
   'gallery:crosshatch': { most: 12 },
