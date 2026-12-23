@@ -20,7 +20,13 @@ export {
 } from './lib/create-photo';
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
-export { frameSettled, layerFrame, pictureAspect } from './lib/frame';
+export {
+  frameSettled,
+  layerFrame,
+  originalSize,
+  pictureAspect,
+  useOriginalSize,
+} from './lib/frame';
 export { roomForFiles } from './lib/machine';
 export {
   computedPhoto,

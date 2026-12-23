@@ -31,6 +31,7 @@ export {
   openedSmallerNote,
   openedSmallerOf,
   openProject,
+  originalSize,
   type Photo,
   type PhotoResults,
   photoDocument,
@@ -49,6 +50,7 @@ export {
   stepRows,
   undrawnOf,
   useNotDrawn,
+  useOriginalSize,
   usePhotoStore,
   zoneSpans,
 } from './entities/photo';

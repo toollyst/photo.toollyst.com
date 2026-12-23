@@ -4,8 +4,10 @@ import {
   type PhotoDocument,
   type Step,
   stepZone,
+  withoutSizing,
 } from '@photo/doc';
 import type { FrameKey, Size } from '@photo/engine';
+import { useShallow } from 'zustand/react/shallow';
 
 import { inputAt, outputOf } from '../model/selectors';
 import { type PhotoStore, usePhotoStore } from '../model/store';
@@ -52,6 +54,28 @@ export function layerFrame(
   );
   return { width, height };
 }
+
+/**
+ * The photo's size before its image size (the upscale and resize at the
+ * end of its canvas steps): cropped, turned and framed, not enlarged yet.
+ * Null while only drawing tells and it is being drawn.
+ */
+export function originalSize(
+  photoId: string,
+  state = usePhotoStore.getState(),
+): Size | null {
+  const photo = state.photos[photoId];
+  if (!photo) return null;
+  return layerCanvas(
+    withoutSizing(photo),
+    photo.source,
+    drawnStep(state, photoId),
+  );
+}
+
+/** `originalSize`, as it becomes known. */
+export const useOriginalSize = (photoId: string): Size | null =>
+  usePhotoStore(useShallow((state) => originalSize(photoId, state)));
 
 /**
  * Waits until `layerFrame` is the photo's full-size canvas: at once, unless

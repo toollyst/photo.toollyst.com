@@ -33,6 +33,7 @@ import {
   type Photo,
   pictureAspect,
   stepHandles,
+  stepZone,
   usePhotoStore,
 } from '../../../entities/photo';
 import {
@@ -197,10 +198,17 @@ export function useStageEdit(
     !comparing &&
     !overInput &&
     (whole || (!!layerKindOf(node.step.toolId) && isStepOn(photo, node.step)));
+  // A canvas step with nothing to drag on the stage (Center subject, a
+  // size) is seen finished too, with the canvas steps and layers after it.
+  const finished =
+    composite &&
+    whole &&
+    stepZone(node.step) === 'canvas' &&
+    !stepHandles(node.step, lab, node.frame);
   // The frame shown, when it is a step's result: texts, images and shapes in
   // it can be picked by clicking them.
   const shownIndex =
-    node.kind === 'step'
+    node.kind === 'step' && !finished
       ? composite
         ? lastInFrame(photo, node.index)
         : node.index
