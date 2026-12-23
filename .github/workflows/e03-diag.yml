@@ -1,4 +1,4 @@
-# E-03's last measurement on the Mac runner: the layer goldens' letters.
+# E-03's last measurement on the Mac runner: the layer goldens' text.
 # Gone once read
 # (docs/build/items/E-03.md).
 name: E-03 diagnosis
@@ -28,16 +28,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
-      - run: pnpm exec turbo run build --filter=@photo/web
+      - run: node .github/diag/patch.mjs . && pnpm exec turbo run build --filter=@photo/web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: web-${{ matrix.name }}
           path: apps/web/out
           retention-days: 3
 
-  # The layers as the 8-bit engine draws them on this Mac at the commit
-  # the goldens were recorded at, held to the goldens; then the two text
-  # cases recorded again, twice, by today's 8-bit engine.
+  # The text layer drawn by the 8-bit engine at the commit the goldens were
+  # recorded at and now, each alone and after every other kind: whether what
+  # is left between them is the code or what was drawn before.
   golden:
     needs: build
     runs-on: macos-latest
@@ -45,48 +45,43 @@ jobs:
     env:
       OLD: 80502a46c083abb69c170c69388574cdba1bea2c
       FILE: apps/web/test-e2e/engine/goldens/g3/layers.json
+      G3_RECORD: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: web-now, path: apps/web/out }
-      - run: sw_vers; pnpm --filter @photo/web exec playwright install chromium
       - run: |
+          sw_vers
           git worktree add ../old "$OLD"
+          node .github/diag/patch.mjs .
+          node .github/diag/patch.mjs ../old
+          pnpm --filter @photo/web exec playwright install chromium
           cd ../old
-          # No model runs in these cases: their files need not be kept.
-          sed -i '' 's/await startWithModels(page);/await start(page);/' apps/web/test-e2e/engine/gpu-golden.spec.ts
           pnpm install --frozen-lockfile
           pnpm exec turbo run build --filter=@photo/web
           pnpm --filter @photo/web exec playwright install chromium
       - run: |
-          cp "$FILE" /tmp/committed.json
-          (cd ../old && G3_RECORD=1 pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "layers, frozen" --workers=1 --retries=0 --reporter=line) || true
-          cp "../old/$FILE" /tmp/old.json
-          head -2 /tmp/old.json
-          echo "The goldens against $OLD drawn here, without shape:"
-          node .github/diag/compare.mjs /tmp/committed.json /tmp/old.json shape
-      - if: always()
-        env:
-          G3_RECORD: '1'
-          G3_RECORD_CASES: 'text|text at half'
-          G3_RECORD_WHY: "macOS 26.7's system font: at the commit they were recorded at (80502a46) and in the same browser, the same engine draws these letters otherwise on it"
-        run: |
-          pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "frozen \(G3\)" --workers=1 --retries=0 --reporter=line
-          cp "$FILE" /tmp/first.json
-          git checkout "$FILE"
-          pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "frozen \(G3\)" --workers=1 --retries=0 --reporter=line
-          cmp /tmp/first.json "$FILE" && echo "Recorded twice, the same"
-          git diff --stat
-          echo "Recorded now against $OLD drawn here, without shape:"
-          node .github/diag/compare.mjs "$FILE" /tmp/old.json shape
-      - if: always()
-        run: pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts:312 engine/gpu-golden.spec.ts:351 engine/gpu-parity.spec.ts:55 --project=engine-gpu --workers=1 --retries=0 --reporter=line
+          mkdir -p /tmp/drawn
+          record() {
+            (cd "$1" && pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "layers, frozen" --workers=1 --retries=0 --reporter=line) || true
+            cp "$1/$FILE" "/tmp/drawn/$2.json"
+          }
+          for n in 1 2 3; do
+            G3_ONLY=1 record ../old "old-alone-$n"
+            G3_ONLY=1 record . "now-alone-$n"
+          done
+          for n in 1 2; do
+            record ../old "old-after-$n"
+            record . "now-after-$n"
+          done
+          for each in old-alone-2 old-alone-3 now-alone-1 now-alone-2 now-alone-3 old-after-1 old-after-2 now-after-1 now-after-2; do
+            echo "== old-alone-1 against $each"
+            node .github/diag/compare.mjs /tmp/drawn/old-alone-1.json "/tmp/drawn/$each.json"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: layers
-          path: |
-            apps/web/test-e2e/engine/goldens/g3/layers.json
-            /tmp/old.json
+          name: drawn
+          path: /tmp/drawn
