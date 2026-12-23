@@ -452,6 +452,15 @@ async function adapter() {
     architecture: info?.architecture ?? '',
     description: info?.description ?? '',
     fallback: info?.isFallbackAdapter ?? null,
+    // What it was opened with: the adapter's own.
+    limits: {
+      maxTextureDimension2D: device.limits.maxTextureDimension2D,
+      maxBufferSize: device.limits.maxBufferSize,
+      maxStorageBufferBindingSize: device.limits.maxStorageBufferBindingSize,
+    },
+    timestamps: await navigator.gpu
+      .requestAdapter()
+      .then((of) => of?.features.has('timestamp-query') ?? false),
   };
 }
 

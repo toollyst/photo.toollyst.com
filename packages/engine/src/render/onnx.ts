@@ -44,6 +44,11 @@ type Loaded = {
   model: string;
 };
 
+let runs = 0;
+
+/** How many times models were asked to run so far: for the bench. */
+export const modelRuns = () => runs;
+
 let post: ((message: WorkerMessage) => void) | null = null;
 /** The port to the model worker, asked of the main thread on first use. */
 const models = new GivenPorts<ModelPortRequest>(
@@ -119,6 +124,7 @@ export function onnxSession(
           inputNames,
           outputNames,
           async run(feeds) {
+            runs++;
             // Copies of the inputs, transferred: a layer may keep its arrays.
             const sent: Record<string, TensorData> = {};
             for (const [name, tensor] of Object.entries(feeds)) {
@@ -146,8 +152,10 @@ export function onnxSession(
  * The people in a picture (handed over: the caller no longer has it), as
  * the people model and the face model find them in the model worker.
  */
-export const findPeopleAt = (image: ImageBitmap) =>
-  ask<PeopleFound>((id) => ({ id, type: 'people', image }), [image]);
+export function findPeopleAt(image: ImageBitmap) {
+  runs++;
+  return ask<PeopleFound>((id) => ({ id, type: 'people', image }), [image]);
+}
 
 /** Forgets what an item's model takes: it was removed or updated. */
 export function forgetSessions(item: string) {

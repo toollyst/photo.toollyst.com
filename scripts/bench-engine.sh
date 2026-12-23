@@ -1,0 +1,36 @@
+#!/bin/bash
+# G5's answer in one command (docs/high-bit-pipeline.md §4), on a Mac left
+# alone meanwhile: installs, builds, measures the GPU engine's whole table
+# three times and judges it.
+#   pnpm bench:engine
+#   PERF_ROWS='transform 45° + fill; slider' pnpm bench:engine   only those
+# It needs the network: the packages, Chromium, and for one row the real
+# denoise model (about 91 MB, and ONNX Runtime); without it that row alone
+# fails. What it can be told is in apps/web/test-e2e/engine/
+# gpu-performance.spec.ts.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export NEXT_PUBLIC_E2E=true NEXT_PUBLIC_ADS_ENABLED=false NEXT_PUBLIC_ANALYTICS_ENABLED=false
+export PERF=1 PERF_ENGINES=gpu PERF_PASSES="${PERF_PASSES:-3}" PERF_SIZES="${PERF_SIZES:-24mp,preview}"
+export PERF_ONLY="${PERF_ONLY:-layers,gallery,chain,slider,export,denoise,screen}"
+export PERF_FILE="${PERF_FILE:-$PWD/bench-engine/results.json}"
+mkdir -p "$(dirname "$PERF_FILE")"
+awake=()
+project=engine-gpu-performance
+if [ "$(uname)" = Darwin ]; then
+  # The page is told the machine's memory, as the desktop app tells it.
+  export PERF_MEMORY="${PERF_MEMORY:-$(($(sysctl -n hw.memsize) / 1073741824))}"
+  awake=(caffeinate -dims)
+else
+  export SWIFTSHADER=1
+  project=engine-gpu-performance-swiftshader
+fi
+if [ -z "${NOBUILD:-}" ]; then
+  pnpm install --frozen-lockfile
+  pnpm --filter @photo/web exec playwright install chromium
+  pnpm --filter @photo/web build
+fi
+"${awake[@]+"${awake[@]}"}" pnpm --filter @photo/web exec playwright test engine/gpu-performance \
+  --project="$project" --workers=1 --retries=0 --reporter=line || echo "Some rows failed: they are in the table."
+echo "The numbers: $PERF_FILE"
+echo "The table:   ${PERF_FILE%.json}.md"

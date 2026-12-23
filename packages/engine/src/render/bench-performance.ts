@@ -1,19 +1,26 @@
 import { getLayerSpec, layerSpecs } from '../layers';
 import { fusedLayerOf } from '../layers/gpu-points';
+import { forgetUpscaled } from '../layers/upscale/gpu';
 import type { PropSchema } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
 import { canvasCopyOf } from './bench-canvas-step';
 import { DRAWING_CASES } from './bench-drawing';
 import { type GpuMemory, meterDevice } from './bench-memory';
+import { panoramaShot } from './bench-merge';
+import { watchPasses } from './bench-passes';
 import {
+  cutOutOf,
+  OTHER_PHOTO,
   otherPhotoOf,
   pictureOf,
+  redEyesOf,
   samePhotoOf,
   shotIds,
   shotOf,
   sizedShot,
   sizedShotIds,
   sizedShotOf,
+  softOf,
 } from './bench-pictures';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
@@ -21,7 +28,7 @@ import { createCanvas } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
 import { keepWarpsFound } from './files';
-import { gpuDevice } from './gpu/device';
+import { gpuDevice, openWith } from './gpu/device';
 import { type FusedLayer, fusedPicture } from './gpu/fused';
 import { forgetKeptDrawings } from './gpu/kept-drawings';
 import {
@@ -32,7 +39,10 @@ import {
   pooledPictureBytes,
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
-import { screenFrameOf } from './gpu/screen';
+import { screenFrame } from './gpu/screen';
+import { bandedMerges } from './merge-hold';
+import { forgetModelAnswers } from './model-answers';
+import { modelRuns } from './onnx';
 import { chainsOf, pixelsAt } from './pipeline';
 import { previewAt } from './previews';
 import { drop, openPhoto } from './sources';
@@ -52,7 +62,7 @@ import { pictureOf as surfacePicture } from './surface';
  * upload and no read back (a layer that bridges to the CPU, as most of the
  * Filter Gallery and the SVG filter do, pays its own). The photo's one
  * upload is timed apart (`upload`). A frame for the screen is drawn on the
- * GPU and handed over as a bitmap (`screenFrameOf`), never read back; the
+ * GPU and handed over as a bitmap (`screenFrame`), never read back; the
  * 8-bit side's frame is its copy (`canvasCopyOf`). An export reads the picture
  * back as its file takes it (`encodePicture`). Every time waits for the
  * GPU's queue to finish, and the 8-bit side for its canvas's drawing
@@ -286,6 +296,43 @@ export const HEAVY_SETTINGS: {
   },
 ];
 
+type Drawing = (width: number, height: number) => ImageBitmap;
+
+/**
+ * Layers the bench's photo and settings leave nothing to do, and what
+ * gives them work: settings over the bench's, a picture they change, or
+ * one under the layer they are on.
+ */
+const WITH_WORK: Record<
+  string,
+  {
+    given?: Props;
+    picture?: Drawing;
+    /** The other open photo, when not the bench's. */
+    other?: Drawing;
+    under?: Drawing;
+  }
+> = {
+  crop: { given: { area: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 } } },
+  trim: { picture: cutOutOf },
+  matting: { picture: cutOutOf },
+  'red-eye': { picture: redEyesOf },
+  'convert-profile': { given: { space: 'display-p3' } },
+  match: { given: { photos: [OTHER_PHOTO] } },
+  panorama: {
+    given: { photos: [OTHER_PHOTO] },
+    picture: (width, height) => panoramaShot(width, height, false),
+    other: (width, height) => panoramaShot(width, height, true),
+  },
+  'match-focus': { picture: cutOutOf, under: softOf },
+  ...Object.fromEntries(
+    ['light-wrap', 'harmonize', 'cast-shadow', 'match-grain'].map((kind) => [
+      kind,
+      { picture: cutOutOf, under: otherPhotoOf },
+    ]),
+  ),
+};
+
 /** The kinds the bench times: every layer, which have a GPU renderer, and the Filter Gallery's effects. */
 function plan() {
   const kinds = Object.keys(layerSpecs);
@@ -377,12 +424,20 @@ async function onGpu(
   { width, height, scale = 1 }: Sized,
   other = true,
   same: string[] = [],
+  /** What the layer has to work on (`WITH_WORK`). */
+  work: (typeof WITH_WORK)[string] = {},
 ) {
   const device = await gpuDevice();
-  const input = pictureOfBitmap(device, pictureOf(width, height));
-  const second = other
-    ? pictureOfBitmap(device, otherPhotoOf(width, height))
-    : null;
+  const upload = (draw: Drawing) => {
+    const bitmap = draw(width, height);
+    const picture = pictureOfBitmap(device, bitmap);
+    // The bench keeps its own two; the rest are drawn for this.
+    if (draw !== pictureOf && draw !== otherPhotoOf) bitmap.close();
+    return picture;
+  };
+  const input = upload(work.picture ?? pictureOf);
+  const second = other ? upload(work.other ?? otherPhotoOf) : null;
+  const under = work.under ? upload(work.under) : null;
   // Each shot its own picture, as many as `SHOTS_HELD` hold: past that
   // (80 of 24 MP, 30 GB, which the engine keeps on the disk's scratch, not
   // the GPU) the shots repeat, and a repeated one lines up as found.
@@ -412,10 +467,16 @@ async function onGpu(
   return {
     device,
     input,
-    context: gpuContext(device, second, scale, { width, height }, shots),
+    /** Shots of their own among those given, this photo's own with them. */
+    own: new Set(shots.values()).size + 1,
+    context: {
+      ...gpuContext(device, second, scale, { width, height }, shots),
+      ...(under ? { under } : {}),
+    },
     close() {
       closePicture(device, input);
       if (second) closePicture(device, second);
+      if (under) closePicture(device, under);
       for (const shot of drawn.values()) closePicture(device, shot);
     },
   };
@@ -450,6 +511,22 @@ type LayerInput = Sized & {
   again?: boolean;
 };
 
+type LayerTime = {
+  timing: Timing;
+  /** The layer gave its input back: it had nothing to do. */
+  passthrough: boolean;
+  /**
+   * How many times a model ran in the warm-up, then in each timed run: a
+   * model sees each run's picture as new (its answers are forgotten
+   * outside the time).
+   */
+  models?: number[];
+  /** A merge's shots, and how many are pictures of their own (`SHOTS_HELD`: the rest repeat them). */
+  shots?: { given: number; own: number };
+  /** The merge was past the memory budget, made a band at a time. */
+  banded?: boolean;
+};
+
 /** One layer's step, as the pipeline computes it (the layer, then its mask and blend). */
 async function layerTime({
   kind,
@@ -460,8 +537,9 @@ async function layerTime({
   height,
   scale = 1,
   again = false,
-}: LayerInput): Promise<{ timing: Timing; passthrough: boolean }> {
-  const props = { ...benchProps(kind), ...given };
+}: LayerInput): Promise<LayerTime> {
+  const work = WITH_WORK[kind];
+  const props = { ...benchProps(kind), ...work?.given, ...given };
   let passthrough = false;
   if (engine === 'canvas') {
     const bitmap = await canvasPhoto(width, height);
@@ -494,13 +572,21 @@ async function layerTime({
         (id) => shotOf(id) !== null || sizedShot(id) > 0,
       )
     : [];
-  const gpu = await onGpu({ width, height, scale }, true, same);
+  const gpu = await onGpu({ width, height, scale }, true, same, work);
+  const forget = () => {
+    // What it draws, drawn each run: not laid on again as kept.
+    forgetKeptDrawings();
+    if (!again) keepWarpsFound(false);
+    forgetModelAnswers();
+    forgetUpscaled(gpu.device);
+  };
+  const models: number[] = [];
+  const banded = bandedMerges();
   try {
+    forget();
+    let before = modelRuns();
     const timing = await timeRuns(
       async () => {
-        // What it draws, drawn each run: not laid on again as kept.
-        forgetKeptDrawings();
-        if (!again) keepWarpsFound(false);
         const out = await layer(gpu.input, gpu.context);
         await gpu.device.queue.onSubmittedWorkDone();
         return out;
@@ -511,13 +597,63 @@ async function layerTime({
         after: (out) => {
           passthrough = out === gpu.input;
           if (out !== gpu.input) closePicture(gpu.device, out);
+          models.push(modelRuns() - before);
+          before = modelRuns();
+          forget();
         },
       },
     );
-    return { timing, passthrough };
+    return {
+      timing,
+      passthrough,
+      ...(models.some(Boolean) ? { models } : {}),
+      ...(same.length
+        ? {
+            shots: { given: same.length + 1, own: gpu.own },
+            banded: bandedMerges() > banded,
+          }
+        : {}),
+    };
   } finally {
     keepWarpsFound(true);
     gpu.close();
+  }
+}
+
+/**
+ * One run of a layer looked into, after a warm-up: the GPU's time by pass
+ * and the CPU's gaps (`bench-passes.ts`). On a device of its own, opened
+ * with `timestamp-query`; null where the adapter has none.
+ */
+async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
+  const { kind, given, width, height, scale = 1 } = input;
+  openWith(['timestamp-query']);
+  try {
+    const old = await gpuDevice();
+    old.destroy();
+    await old.lost;
+    // Its loss is heard in a task of its own; the next one asked is new.
+    await new Promise((done) => setTimeout(done, 0));
+    const device = await gpuDevice();
+    if (!device.features.has('timestamp-query')) return null;
+    const layer = gpuLayer(kind, { ...benchProps(kind), ...given });
+    if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+    const gpu = await onGpu({ width, height, scale });
+    const run = async () => {
+      const out = await layer(gpu.input, gpu.context);
+      await device.queue.onSubmittedWorkDone();
+      if (out !== gpu.input) closePicture(device, out);
+    };
+    try {
+      await run();
+      const watch = watchPasses(device);
+      await run();
+      return await watch.stop();
+    } finally {
+      gpu.close();
+    }
+  } finally {
+    openWith([]);
   }
 }
 
@@ -664,7 +800,7 @@ async function pipelineTimes(
         ? await previewAt(photo, last, work)
         : await pixelsAt(photo, last, work);
       const frame = await reading([node.surface], async () =>
-        screenFrameOf(device, surfacePicture(node.surface), SCREEN_SIDE),
+        screenFrame(device, surfacePicture(node.surface), SCREEN_SIDE),
       );
       // The output waits for every step's report, as a run's does (`run`).
       await Promise.all(
@@ -742,7 +878,7 @@ async function settleBreakdown(
   await Promise.all(photo.jobs.map((job) => photo.steps.get(job.id)?.report));
   const thumbnails = lap();
   const frame = await reading([node.surface], async () =>
-    screenFrameOf(device, surfacePicture(node.surface), SCREEN_SIDE),
+    screenFrame(device, surfacePicture(node.surface), SCREEN_SIDE),
   );
   await device.queue.onSubmittedWorkDone();
   frame.close();
@@ -907,6 +1043,7 @@ async function exportTime({
 export const PERFORMANCE_GATES = {
   'performance-plan': async () => plan(),
   'performance-layer': layerTime,
+  'performance-passes': layerPasses,
   'performance-chain': chainTime,
   'performance-slider': sliderTime,
   'performance-export': exportTime,

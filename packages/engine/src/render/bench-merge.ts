@@ -140,6 +140,18 @@ function cutOf(
   return canvas.transferToImageBitmap();
 }
 
+/** One of a panorama's two shots, a photo's width of the scene each: its first, or its last. */
+export function panoramaShot(
+  width: number,
+  height: number,
+  last: boolean,
+): ImageBitmap {
+  const scene = sceneOf(width, height);
+  const shot = cutOf(scene, last ? scene.width - width : 0, width);
+  scene.close();
+  return shot;
+}
+
 /**
  * The shots each case merges, `width` × `height` this photo: for Merge
  * photos the bench's photo, and it moved 3 px across and 2 down (its own

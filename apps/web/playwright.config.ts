@@ -22,6 +22,12 @@ const WEBGPU = {
   },
 };
 
+/** The bench's look inside a run: the GPU's stamps to the nanosecond, not to 0.1 ms. */
+const FINE_STAMPS =
+  process.env.PERF_ONLY === 'passes'
+    ? ['--enable-webgpu-developer-features']
+    : [];
+
 /**
  * End-to-end tests run against the static export, like production.
  * Run `pnpm test:e2e` (it builds first). Two builds: the site as it ships
@@ -104,7 +110,11 @@ export default defineConfig<{ pageFonts: boolean }>({
               ...devices['Desktop Chrome'],
               viewport: { width: 1280, height: 800 },
               launchOptions: {
-                args: ['--enable-unsafe-webgpu', '--use-angle=metal'],
+                args: [
+                  '--enable-unsafe-webgpu',
+                  '--use-angle=metal',
+                  ...FINE_STAMPS,
+                ],
               },
             },
             timeout: 0,
@@ -121,6 +131,7 @@ export default defineConfig<{ pageFonts: boolean }>({
                       args: [
                         '--enable-unsafe-webgpu',
                         '--enable-unsafe-swiftshader',
+                        ...FINE_STAMPS,
                       ],
                     },
                   },

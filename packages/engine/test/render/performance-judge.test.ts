@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type BenchMeta,
+  type BenchResults,
+  type BenchRow,
+  compared,
+  isOpen,
+  judge,
+  type QUIET,
+  report,
+} from '../../testing/performance-judge';
+
+/*
+ * The G5 bench's verdicts (`testing/performance-judge.ts`): the user's
+ * numbers, the one exception, what errs and what did nothing never within,
+ * and a busy machine's rows not judged, by each machine's own rule.
+ */
+
+const calm = { load: 2, freeGB: 20, swapMB: 100 };
+const meta: BenchMeta = {
+  commit: 'abc1234',
+  date: '2026-12-24',
+  where: 'mac',
+  machine: {},
+  browser: 'chromium',
+  software: false,
+};
+
+/** Three passes of one row, `medians` theirs. */
+function results(
+  row: Partial<BenchRow>,
+  medians: number[] = [500, 500, 500],
+  more: Partial<BenchMeta> = {},
+): BenchResults {
+  return {
+    meta: { ...meta, ...more },
+    passes: 3,
+    rows: medians.map((median, pass) => ({
+      pass,
+      section: 'layers',
+      name: 'blur',
+      at: '24mp',
+      ms: [median],
+      median,
+      before: calm,
+      after: calm,
+      ...row,
+    })),
+  };
+}
+const verdictOf = (given: BenchResults, quiet?: typeof QUIET) => {
+  const [row] = judge(given, quiet);
+  return [row.verdict, row.why];
+};
+const three = (ms: number) => [ms, ms, ms];
+
+describe('a row’s verdict', () => {
+  it('is by G5’s numbers: just under, the same, over', () => {
+    const stack = (given: number) => ({
+      section: 'heavy' as const,
+      name: `stack × ${given} median`,
+      shots: { given, own: given },
+    });
+    for (const [row, budget] of [
+      [{}, 1000],
+      [{ section: 'heavy', name: 'transform 45° + fill' }, 1000],
+      [{ section: 'gallery', name: 'gallery cutout' }, 1000],
+      [{ section: 'live', name: 'exposure', at: 'preview' }, 16],
+      [{ section: 'settle', name: 'exposure' }, 250],
+      [{ section: 'denoise', name: 'denoise', at: 'preview' }, 1000],
+      [stack(16), 1000],
+      [stack(80), 5000],
+      [{ ...stack(300), at: 'preview' }, 1000],
+    ] as [Partial<BenchRow>, number][]) {
+      const at = (ms: number) => verdictOf(results(row, three(ms)))[0];
+      expect(at(budget - 0.1), `${row.name}`).toBe('기준 안');
+      expect(at(budget), `${row.name}`).toBe('기준 안');
+      expect(at(budget + 0.1), `${row.name}`).toBe('넘음');
+    }
+  });
+
+  it('is by the passes’ median, their least and most told', () => {
+    expect(judge(results({}, [1200, 900, 950]))[0]).toMatchObject({
+      median: 950,
+      min: 900,
+      max: 1200,
+      verdict: '기준 안',
+    });
+    expect(verdictOf(results({}, [1200, 900, 1100]))[0]).toBe('넘음');
+    expect(verdictOf(results({}, [500, 500]))[1]).toMatch(/세 번 재지 않음/);
+  });
+
+  it('excepts denoise alone, whose own part is held to the preview’s second', () => {
+    expect(verdictOf(results({ name: 'denoise' }, three(60000)))).toEqual([
+      '판정하지 않음',
+      '1초의 예외(사용자, 2026-10-26)',
+    ]);
+    expect(
+      verdictOf(results({ name: 'upscale', models: [1, 1] }, three(60000)))[0],
+    ).toBe('넘음');
+  });
+
+  it('of one that failed is an error, over or not, never over', () => {
+    const lost = results({}, three(2000));
+    lost.rows[1] = { ...lost.rows[1], error: 'The GPU was lost meanwhile.' };
+    expect(verdictOf(lost)).toEqual(['오류', 'The GPU was lost meanwhile.']);
+    expect(isOpen(judge(lost)[0])).toBe(true);
+  });
+
+  it('of one with nothing to do is none, told apart from those that never have', () => {
+    const idle = results({ passthrough: true }, three(0));
+    expect(verdictOf(idle)).toEqual(['판정하지 않음', '할 일이 없었음']);
+    expect(isOpen(judge(idle)[0])).toBe(true);
+    const output = results({ name: 'encode', passthrough: true }, three(0));
+    expect(verdictOf(output)[0]).toBe('판정하지 않음');
+    expect(isOpen(judge(output)[0])).toBe(false);
+  });
+
+  it('of a model’s layer is of our part, and only when the model ran each time', () => {
+    const [ran] = judge(results({ name: 'cutout', models: [1, 1, 1, 1] }));
+    expect(ran.verdict).toBe('기준 안');
+    expect(ran.notes).toContain('대역 모델, 우리 몫');
+    expect(
+      verdictOf(results({ name: 'cutout', models: [1, 0, 0, 0] })),
+    ).toEqual(['판정하지 않음', '모델이 다시 돌지 않은 실행이 있음']);
+  });
+
+  it('is not given for sizes and sections G5 says nothing of, nor the CPU’s WebGPU', () => {
+    for (const given of [
+      results({ at: '12mp' }),
+      results({ section: 'chain', name: 'chain' }),
+      results({ section: 'export', name: 'jpeg' }),
+      results({ section: 'screen', name: 'drag' }),
+      results({}, three(1), { software: true }),
+      results({}, three(1), { where: 'other' }),
+    ]) {
+      expect(verdictOf(given)[0]).toBe('판정하지 않음');
+      expect(isOpen(judge(given)[0])).toBe(false);
+    }
+  });
+});
+
+describe('a busy machine’s row is never within', () => {
+  const busy = (after: Partial<typeof calm>, where: 'mac' | 'runner') =>
+    results({ after: { ...calm, ...after } }, three(500), { where });
+
+  it('on the user’s Mac: load, memory free, any swap more', () => {
+    expect(verdictOf(busy({}, 'mac'))[0]).toBe('기준 안');
+    for (const after of [{ load: 20 }, { freeGB: 7.9 }, { swapMB: 101 }]) {
+      expect(verdictOf(busy(after, 'mac'))[0]).toBe('판정하지 않음');
+    }
+    // Nor over.
+    const slow = results({ after: { ...calm, load: 30 } }, three(5000));
+    expect(verdictOf(slow)[0]).toBe('판정하지 않음');
+  });
+
+  it('on a runner: none until its limits are set, then swap more and the passes’ spread', () => {
+    const quiet = { mac: { load: 20, freeGB: 8 }, runner: null };
+    expect(verdictOf(busy({}, 'runner'), quiet)).toEqual([
+      '판정하지 않음',
+      '러너의 문턱을 아직 정하지 않음',
+    ]);
+    const set = { ...quiet, runner: { swapMB: 50, spread: 1.3 } };
+    // Its memory is never 8 GB free.
+    expect(verdictOf(busy({ freeGB: 1 }, 'runner'), set)[0]).toBe('기준 안');
+    expect(verdictOf(busy({ swapMB: 150 }, 'runner'), set)[0]).toBe('기준 안');
+    expect(verdictOf(busy({ swapMB: 151 }, 'runner'), set)[0]).toBe(
+      '판정하지 않음',
+    );
+    const spread = (medians: number[]) =>
+      verdictOf(results({}, medians, { where: 'runner' }), set)[0];
+    expect(spread([500, 600, 650])).toBe('기준 안');
+    expect(spread([500, 600, 651])).toBe('판정하지 않음');
+    expect(spread([0.2, 0.4, 0.4])).toBe('기준 안');
+  });
+});
+
+describe('the report', () => {
+  it('gathers what is over, what failed and why the rest is not judged', () => {
+    const all = results({}, three(500));
+    for (const row of [
+      { name: 'transform', median: 4000 },
+      { name: 'grain', error: 'Out of memory.' },
+      { name: 'trim', passthrough: true },
+    ]) {
+      all.rows.push(...results(row).rows.map((each) => ({ ...each, ...row })));
+    }
+    const words = report(all);
+    expect(words).toMatch(/넘은 줄: 1[\s\S]*transform/);
+    expect(words).toMatch(
+      /오류\(있으면 끝나지 않은 것\): 1[\s\S]*Out of memory/,
+    );
+    expect(words).toContain('- 할 일이 없었음: trim (24mp)');
+  });
+
+  it('compares two builds by turns: quicker only past their spread', () => {
+    const file = (...medians: number[]) => results({}, medians);
+    const [sure] = compared([file(100), file(110)], [file(50), file(60)]);
+    expect(sure).toMatchObject({ before: [100, 110], quicker: true });
+    expect(sure.ratio).toBeCloseTo(105 / 55);
+    const [unsure] = compared([file(100), file(110)], [file(50), file(101)]);
+    expect(unsure.quicker).toBe(false);
+  });
+});

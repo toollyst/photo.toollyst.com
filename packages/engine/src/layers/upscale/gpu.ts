@@ -76,7 +76,18 @@ let last: { key: string; colors: Promise<Picture> } | null = null;
  * picture is never changed once made, so a look at the same one again
  * finds the last drawing without reading the picture back.
  */
-const seen = new WeakMap<Picture, string>();
+let seen = new WeakMap<Picture, string>();
+
+/** For a bench: the model draws again what it drew last. */
+export function forgetUpscaled(device: GPUDevice) {
+  seen = new WeakMap();
+  const before = last;
+  last = null;
+  before?.colors.then(
+    (colors) => closePicture(device, colors),
+    () => undefined,
+  );
+}
 
 onDeviceLost(() => {
   last = null;

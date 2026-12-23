@@ -374,9 +374,10 @@ export const HELD_RUN = 'https://held-run.test';
  * red, its right half blue. Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
- * ends (`HELD_RUN`).
+ * ends (`HELD_RUN`). `instant` answers at once, a denoised tile as it came:
+ * what is timed over it is ours alone.
  */
-async function standInOnnx(page: Page, delay = 0, hold = 0) {
+async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
   if (hold) {
     await page.context().route(`${HELD_RUN}/**`, (route) =>
       route.fulfill({
@@ -496,7 +497,9 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
                   running = true;
                   try {
                   // A real run takes a while (here a little), so runs overlap.
-                  await new Promise((done) => setTimeout(done, 25));
+                  if (${instant}) {
+                    if (id === 'scunet-real-gan-1') return { output: feeds.input };
+                  } else await new Promise((done) => setTimeout(done, 25));
                   if (${hold}) {
                     // Waited for: a worker sends it only once its thread is free.
                     await fetch('${HELD_RUN}/started').catch(() => {});
@@ -559,10 +562,11 @@ export async function stubUpscaleModel(page: Page) {
 /**
  * The denoise model, kept on the device, over the stand-in runtime: a box
  * blur of each tile. The model's host answers nothing, counted in
- * `downloads`, so a test can tell nothing was downloaded.
+ * `downloads`, so a test can tell nothing was downloaded. `instant`: it
+ * gives each tile back at once.
  */
-export async function stubDenoiseModel(page: Page) {
-  await standInOnnx(page);
+export async function stubDenoiseModel(page: Page, { instant = false } = {}) {
+  await standInOnnx(page, 0, 0, instant);
   const downloads = { count: 0 };
   await page.context().route('https://huggingface.co/deepghs/**', (route) => {
     downloads.count++;

@@ -254,6 +254,49 @@ export function layerOf(width: number, height: number): ImageBitmap {
   return canvas.transferToImageBitmap();
 }
 
+/** The bench's photo cut to a soft oval, clear round it: a cut-out to lay over another picture. */
+export function cutOutOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.fillStyle = '#000';
+  context.filter = `blur(${Math.max(1, width / 1500)}px)`;
+  context.beginPath();
+  context.ellipse(
+    width / 2,
+    height * 0.55,
+    width * 0.28,
+    height * 0.36,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  context.fill();
+  context.filter = 'none';
+  context.globalCompositeOperation = 'source-in';
+  context.drawImage(pictureOf(width, height), 0, 0);
+  return canvas.transferToImageBitmap();
+}
+
+/** The bench's other photo out of focus. */
+export function softOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.filter = `blur(${Math.max(1, width / 400)}px)`;
+  context.drawImage(otherPhotoOf(width, height), 0, 0);
+  return canvas.transferToImageBitmap();
+}
+
+/** The bench's photo with two red pupils in it. */
+export function redEyesOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  for (const x of [0.4, 0.6]) {
+    context.fillStyle = '#d8232a';
+    context.beginPath();
+    context.arc(width * x, height * 0.4, width / 60, 0, Math.PI * 2);
+    context.fill();
+  }
+  return canvas.transferToImageBitmap();
+}
+
 /** A mask fading from hidden at the top to shown at the bottom. */
 export function fadeMask(width: number, height: number): OffscreenCanvas {
   const [canvas, context] = createCanvas(width, height);

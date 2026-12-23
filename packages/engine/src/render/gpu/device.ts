@@ -17,6 +17,14 @@ const FEATURES: GPUFeatureName[] = [
   'shader-f16',
 ];
 
+/** What a bench asks of the next device besides (`openWith`). */
+let more: GPUFeatureName[] = [];
+
+/** For a bench: the next device opened has these too, where the adapter does. */
+export function openWith(features: GPUFeatureName[]) {
+  more = features;
+}
+
 let device: Promise<GPUDevice> | null = null;
 const lostListeners = new Set<(lost: GPUDevice) => void>();
 /** Devices lost: anything still holding their textures holds nothing. */
@@ -144,7 +152,7 @@ async function open(): Promise<GPUDevice> {
   if (!adapter) throw new Error('This device has no GPU the engine can use.');
   const { limits } = adapter;
   const opened = await adapter.requestDevice({
-    requiredFeatures: FEATURES.filter((feature) =>
+    requiredFeatures: [...FEATURES, ...more].filter((feature) =>
       adapter.features.has(feature),
     ),
     requiredLimits: {
