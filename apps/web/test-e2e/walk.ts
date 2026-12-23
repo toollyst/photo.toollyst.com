@@ -43,9 +43,14 @@ export async function everyPartOfTheEditor(
   await selectionBar.getByTitle(/^Font$|^글꼴$/).click();
   await check('font list');
   await page.keyboard.press('Escape');
+  // Open before Escape, gone after it: a menu still opening misses the key,
+  // and then covers everything under it.
+  const menu = page.getByRole('menu');
   await selectionBar.getByRole('button').last().click();
+  await expect(menu).toBeVisible();
   await check('more menu');
   await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 
   // A shape and its bar.
   await dock.getByRole('button', { name: /^Add|^추가/ }).click();
@@ -67,8 +72,10 @@ export async function everyPartOfTheEditor(
   await layers.getByRole('button').first().click();
   await check('layer names');
   await layerRows.first().click({ button: 'right' });
+  await expect(menu).toBeVisible();
   await check('layer menu');
   await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 
   // Export, as a picture and as a project.
   await topBar.getByRole('button', { name: /^(Export|내보내기)$/ }).click();
