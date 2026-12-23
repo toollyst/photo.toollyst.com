@@ -61,6 +61,10 @@ test('a blank canvas opens at its size, in its color or see-through', async ({
 test('photos the system opens the installed app with open as photos', async ({
   page,
 }) => {
+  // A browser's first picture starts its GPU (to 3 s on the Mac runner):
+  // done first, so what follows waits for the files alone.
+  await page.goto('/');
+  await output(page, [[0.5, 0.5]], await newCanvas(page, 80, 60));
   await standInLaunchQueue(page);
   await page.goto('/');
   // Handed over before the app listens, they wait for it.
