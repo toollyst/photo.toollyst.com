@@ -4,6 +4,7 @@ import { photoRefs } from '../layers/refs';
 import type {
   OutputReport,
   PreviewReport,
+  StepFailure,
   StepJob,
   StepReport,
 } from './protocol';
@@ -84,7 +85,11 @@ export type PhotoState = {
   /** The last run's result, for other photos that combine this one. */
   final: { chain: string; bitmap: ImageBitmap | null } | null;
   /** The last encoded output, reused while the result doesn't change. */
-  output: { chain: string; report: OutputReport } | null;
+  output: {
+    chain: string;
+    report: OutputReport;
+    failed: StepFailure[];
+  } | null;
   /**
    * Runs one at a time, in order. A run that is replaced stops waiting on
    * what it computes (`replaced`), so the next one starts right away and a
@@ -155,6 +160,8 @@ export type Work = {
    * (`RenderContext.check`): set for each step as it is computed.
    */
   check?: RenderContext['check'];
+  /** Hears each step that couldn't be drawn, and why: what is drawn is without it. */
+  failed?: (stepId: string, why: string) => void;
   /** Reports each step computed (or computed again) on the way. */
   report?: (report: StepReport) => void;
   /** Reports each preview computed for a step whose full-size result is out of date. */

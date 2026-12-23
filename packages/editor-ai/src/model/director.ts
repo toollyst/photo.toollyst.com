@@ -154,15 +154,9 @@ function failuresOf(photoId: string): {
   errors?: Record<string, string>;
   uncalculated?: string;
 } {
-  const { steps = {}, failed } =
-    usePhotoStore.getState().results[photoId] ?? {};
-  const errors = Object.fromEntries(
-    Object.entries(steps).flatMap(([id, result]) =>
-      result?.error ? [[id, result.error]] : [],
-    ),
-  );
+  const { undrawn, failed } = usePhotoStore.getState().results[photoId] ?? {};
   return {
-    ...(Object.keys(errors).length ? { errors } : {}),
+    ...(undrawn ? { errors: undrawn } : {}),
     ...(failed ? { uncalculated: failed } : {}),
   };
 }

@@ -1,10 +1,4 @@
-import {
-  groupChain,
-  isStepOn,
-  type PhotoDocument,
-  type Step,
-  stepRefs,
-} from '@photo/doc';
+import { isStepOn, type PhotoDocument, type Step, stepRefs } from '@photo/doc';
 import type { StepJob } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { useMemo } from 'react';
@@ -29,6 +23,8 @@ import type { Photo, PhotoResults } from '../model/types';
 /** A layer that is on but isn't in the picture, and why (as the worker says it, in English). */
 export type NotDrawn = {
   stepId: string;
+  /** The layer it is on, as the stack lists it: its group, or the step on its own. */
+  layerId: string;
   /** In English when it is a tool's name; a layer's own name as the person wrote it. */
   layer: string;
   why: string;
@@ -39,12 +35,6 @@ export type NotDrawn = {
 
 type Drawn = Pick<PhotoDocument, 'steps' | 'groups'>;
 
-/** The group a step is in that is in no other: the layer the stack lists first. */
-const outermost = (document: Drawn, step: Step) =>
-  step.groupId
-    ? (groupChain(document.groups, step.groupId).at(-1) ?? step.id)
-    : step.id;
-
 /** A step as the layer stack names it: its layer's name, or its tool's. */
 const nameOf = (document: Drawn, step: Step) =>
   (step.groupId && document.groups[step.groupId]?.name) ||
@@ -53,22 +43,25 @@ const nameOf = (document: Drawn, step: Step) =>
 
 /**
  * The layers of `document` that are on and weren't drawn, from what the
- * run said of each step (`whyOf`). The steps of a layer after one that
- * failed carry its failure with them (each reports the layer so far), so a
- * layer says each reason once, of the first step that has it.
+ * run said of each step (`whyOf`): every one, so none is lost to a merge.
+ * What is said of them says a layer's reason once (`eachOnce`).
  */
 export function undrawnOf(
   document: Drawn,
   whyOf: (stepId: string) => string | undefined,
-): Pick<NotDrawn, 'stepId' | 'layer' | 'why'>[] {
-  const said = new Set<string>();
+): Pick<NotDrawn, 'stepId' | 'layerId' | 'layer' | 'why'>[] {
   return document.steps.flatMap((step) => {
     const why = whyOf(step.id);
-    if (!why || !isStepOn(document, step)) return [];
-    const key = JSON.stringify([outermost(document, step), why]);
-    if (said.has(key)) return [];
-    said.add(key);
-    return [{ stepId: step.id, layer: nameOf(document, step), why }];
+    return why && isStepOn(document, step)
+      ? [
+          {
+            stepId: step.id,
+            layerId: step.groupId ?? step.id,
+            layer: nameOf(document, step),
+            why,
+          },
+        ]
+      : [];
   });
 }
 
@@ -76,7 +69,7 @@ export function undrawnOf(
 export const failureIn =
   (results: PhotoResults | undefined) =>
   (stepId: string): string | undefined =>
-    results?.steps[stepId]?.error;
+    results?.undrawn?.[stepId];
 
 /**
  * The layers missing from the open photos' pictures, those of the photos
@@ -144,14 +137,21 @@ export function retryWhenOnline(): () => void {
 }
 
 /**
- * The layers missing from the open photo's picture, as it changes: what
- * the export panel says before a file is made.
+ * The layers missing from the open photo's picture, as it changes, each
+ * once for each reason: what the export panel says before a file is made.
  */
 export function useNotDrawn(photoId: string): NotDrawn[] {
   const photos = usePhotoStore((s) => s.photos);
   const results = usePhotoStore((s) => s.results);
   return useMemo(
-    () => missingFrom([photoId], photos, results),
+    () => [
+      ...new Map(
+        missingFrom([photoId], photos, results).map((each) => [
+          JSON.stringify([each.photoId, each.layerId, each.why]),
+          each,
+        ]),
+      ).values(),
+    ],
     [photoId, photos, results],
   );
 }

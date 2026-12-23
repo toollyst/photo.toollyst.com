@@ -72,7 +72,7 @@ async function report(
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
   let output: OutputReport | null = null;
-  const failed = new Map<string, string>();
+  let failed = new Map<string, string>();
   let said: string | undefined;
   void renderEngine.open(id, source);
   try {
@@ -81,9 +81,9 @@ async function report(
       id,
       jobs,
       {
-        onStep: ({ stepId, error }) => {
-          if (error) failed.set(stepId, error);
-          else failed.delete(stepId);
+        onStep: () => {},
+        onUndrawn: (steps) => {
+          failed = new Map(steps.map(({ stepId, why }) => [stepId, why]));
         },
         onOutput: (report) => {
           output = report;
@@ -137,7 +137,7 @@ const runsNotDrawn = (
     const id = jobId(key, index);
     const why = failed.get(id);
     const layer = getTool(step.toolId)?.name ?? step.toolId;
-    return why ? [{ stepId: id, layer, why }] : [];
+    return why ? [{ stepId: id, layerId: id, layer, why }] : [];
   });
 
 /** Layers as the worker runs them, each with its layer's defaults. */

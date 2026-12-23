@@ -90,12 +90,12 @@ function open(
           passthrough: !!errors[each.id],
           summary: '',
           chain: each.id,
-          ...(errors[each.id] ? { error: errors[each.id] } : {}),
         },
       ]),
     ),
     [],
   );
+  store().setUndrawn(id, errors);
   store().setOutput(id, null, undefined, []);
   store().setComputing(id, false);
 }
@@ -118,6 +118,7 @@ describe('the layers a picture is missing', () => {
     expect(notDrawn('a')).toEqual([
       {
         stepId: 'failed',
+        layerId: 'Badge',
         layer: 'Badge',
         why: WHY,
         photoId: 'a',
@@ -126,21 +127,35 @@ describe('the layers a picture is missing', () => {
     ]);
   });
 
-  it('say a layer’s failure once, of the step that has it, not of those after it', () => {
+  it('are every one that failed, two on a layer and one in a layer in it', () => {
     const steps = [
       step('own', { groupId: 'Card' }),
       step('bad', { groupId: 'Inner' }),
-      step('after', { groupId: 'Card' }),
+      step('fine', { groupId: 'Card' }),
+      step('second', { groupId: 'Card' }),
+      step('third', { groupId: 'Card' }),
       step('other'),
     ];
     const groups = {
       Card: board('Card'),
       Inner: board('Inner', { parent: 'Card' }),
     };
-    const errors: Record<string, string> = { bad: WHY, after: WHY, other: WHY };
+    const errors: Record<string, string> = {
+      bad: WHY,
+      second: WHY,
+      third: 'No model.',
+      other: WHY,
+    };
     expect(undrawnOf({ steps, groups }, (id) => errors[id])).toEqual([
-      { stepId: 'bad', layer: 'Inner', why: WHY },
-      { stepId: 'other', layer: 'Pattern fill', why: WHY },
+      { stepId: 'bad', layerId: 'Inner', layer: 'Inner', why: WHY },
+      { stepId: 'second', layerId: 'Card', layer: 'Card', why: WHY },
+      { stepId: 'third', layerId: 'Card', layer: 'Card', why: 'No model.' },
+      {
+        stepId: 'other',
+        layerId: 'other',
+        layer: 'Pattern fill',
+        why: WHY,
+      },
     ]);
   });
 
@@ -160,6 +175,7 @@ describe('the layers a picture is missing', () => {
 describe('what is said of them', () => {
   const missing = (layer: string, photo = 'a') => ({
     stepId: layer,
+    layerId: layer,
     layer,
     why: WHY,
     photoId: photo,
@@ -213,7 +229,18 @@ describe('a photo that couldn’t be calculated', () => {
 
 describe('pixels made of layers', () => {
   it('are refused when one of them, or what it clips by, isn’t drawn', () => {
-    open('m', [step('fine'), step('bad'), step('else')], [], { bad: WHY });
+    const card = { groupId: 'Card' };
+    open(
+      'm',
+      [
+        step('fine', card),
+        step('first', card),
+        step('bad', card),
+        step('else'),
+      ],
+      [board('Card')],
+      { first: WHY, bad: WHY },
+    );
     const job = (id: string, clips = {}) => ({
       id,
       enabled: true,

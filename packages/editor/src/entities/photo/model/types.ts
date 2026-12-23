@@ -25,7 +25,6 @@ export type StepResult = {
   /** The step was bypassed or failed, so it hands its input through. */
   passthrough: boolean;
   summary: string;
-  error?: string;
   /** Identifies these pixels; changes whenever the step's result does. */
   chain: string;
 };
@@ -122,6 +121,11 @@ export type PhotoResults = {
    * here is of the edits before it. Unset once a run is done.
    */
   failed?: string;
+  /**
+   * The steps the last run couldn't draw, by id, and why (as the worker says
+   * it, in English): the output is without them.
+   */
+  undrawn?: Record<string, string>;
   /** Something to tell the user about the output, e.g. a missed target size. */
   note?: string;
   /** Separate files when the output is split (carousel slides) or has artboards. */

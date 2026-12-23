@@ -28,6 +28,7 @@ import type {
   PixelBytes,
   PreviewReport,
   SourceInfo,
+  StepFailure,
   StepJob,
   StepProgress,
   StepReport,
@@ -58,6 +59,8 @@ export type RunHandlers = {
    * the photo shows the same.
    */
   onOutput: (report: OutputReport, chain: string) => void;
+  /** Every step that couldn't be drawn (none, most often), once a run, before its output. */
+  onUndrawn?: (failed: StepFailure[]) => void;
   /** What a slow layer is doing right now, e.g. loading a model. */
   onStatus?: (message: string) => void;
   /** How far a long layer is (a model's tiles done of all of them). */
@@ -354,6 +357,8 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
   } else if (data.type === 'status') {
     if (data.message !== undefined) run.handlers.onStatus?.(data.message);
     if (data.progress) run.handlers.onProgress?.(data.progress);
+  } else if (data.type === 'undrawn') {
+    run.handlers.onUndrawn?.(data.failed);
   } else if (data.type === 'preview') {
     run.handlers.onPreview?.(data.report);
   } else if (data.type === 'failed') {

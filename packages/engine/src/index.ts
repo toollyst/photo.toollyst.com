@@ -1021,6 +1021,7 @@ export type {
   PreviewReport,
   SampledJob,
   SourceInfo,
+  StepFailure,
   StepJob,
   StepProgress,
   StepReport,

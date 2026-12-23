@@ -1,6 +1,6 @@
 import { forgetSpill, reading, retire } from './cache';
 import { encodeOutput } from './export/output';
-import { chainsOf, pixelsAt } from './pipeline';
+import { chainsOf, failuresOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import type { StepJob, WorkerMessage } from './protocol';
 import { type Node, type PhotoState, STALE, tick, type Work } from './state';
@@ -87,7 +87,7 @@ export async function run(
   });
 
   const chain = chains.at(-1) ?? 'source';
-  const cached = photo.output?.chain === chain ? photo.output.report : null;
+  const cached = photo.output?.chain === chain ? photo.output : null;
   const changed = steps.some(
     (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
   );
@@ -140,6 +140,8 @@ export async function run(
         }),
       );
   if (!live()) return;
+  const failed = cached?.failed ?? failuresOf(photo);
+  post({ type: 'undrawn', photoId, revision, failed });
   // Without a preview the steps above were quick; the encoding waits instead.
   if (node && preview && previewScale(photo) >= 1) {
     await settle(photo, settleMs);
@@ -153,11 +155,11 @@ export async function run(
     photo.final = { chain, bitmap: null };
   }
   const report =
-    cached ??
+    cached?.report ??
     (await reading([node?.bitmap], () =>
       encodeOutput(photo, node as Node, live),
     ));
   if (!live()) return;
-  photo.output = { chain, report };
+  photo.output = { chain, report, failed };
   post({ type: 'output', photoId, revision, report, chain });
 }

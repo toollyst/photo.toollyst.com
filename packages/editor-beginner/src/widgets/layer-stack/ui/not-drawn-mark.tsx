@@ -32,7 +32,7 @@ export function NotDrawnReason({
   why,
 }: {
   photoId: string;
-  why: string;
+  why: readonly string[];
 }) {
   const t = useT();
   const computing = usePhotoStore((s) => !!s.computing[photoId]);
@@ -42,9 +42,14 @@ export function NotDrawnReason({
         <p className="font-medium text-foreground">
           {t('This layer couldn’t be drawn')}
         </p>
-        <p className="text-muted-foreground [overflow-wrap:anywhere]">
-          {t(why)}
-        </p>
+        {why.map((each) => (
+          <p
+            key={each}
+            className="text-muted-foreground [overflow-wrap:anywhere]"
+          >
+            {t(each)}
+          </p>
+        ))}
       </div>
       <Button
         variant="outline"

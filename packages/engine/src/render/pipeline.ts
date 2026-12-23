@@ -33,7 +33,7 @@ import { cutToDrawn } from './drawn';
 import { thumbnailOf } from './encode';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { drawPlaced, partOf } from './placed';
-import type { StepJob, StepReport } from './protocol';
+import type { StepFailure, StepJob, StepReport } from './protocol';
 import { photoChain, sourceOf } from './sources';
 import {
   type Entry,
@@ -303,6 +303,18 @@ export async function computeWith(
   scale: number,
   under: ImageBitmap | null = null,
 ) {
+  const computed = await drawnWith(input, step, work, scale, under);
+  if (computed.error) work.failed?.(step.id, computed.error);
+  return computed;
+}
+
+async function drawnWith(
+  input: Node,
+  step: StepJob,
+  work: Work,
+  scale: number,
+  under: ImageBitmap | null,
+) {
   if (!work.live()) throw STALE;
   const refs = step.enabled ? photoRefs(step.layers) : [];
   const others = new Map<string, ImageBitmap | null>();
@@ -441,7 +453,12 @@ export async function drawOnClear(
 ): Promise<ImageBitmap> {
   const [blank] = createCanvas(under.width, under.height);
   const clear: Node = { bitmap: blank.transferToImageBitmap(), settings };
-  const alone: Work = { ...work, seen: work.seen ?? under };
+  const alone: Work = {
+    ...work,
+    seen: work.seen ?? under,
+    // Not the steps the work draws: what they read.
+    failed: undefined,
+  };
   try {
     const drawn = await reading([clear.bitmap], () =>
       compose(clear, jobs, alone, scale),
@@ -576,7 +593,6 @@ export async function computeBoard(
   // Made again each run, the same pixels: strokes drawn over the last one
   // that read it are found again (`stroke-cache.ts`).
   samePixels(buffer.bitmap, below ? pictureKey(base.bitmap) : 'clear');
-  let error: string | undefined;
   // What shows under the board: a board that starts as a copy of what is
   // under it already shows it; one in a board sees through that board's
   // buffer to what is under it.
@@ -614,7 +630,6 @@ export async function computeBoard(
             )
           : computeWith(input, job, inside, scale, under),
       );
-      error ??= computed.error;
       // Buffers belong to this computation alone: no photo holds them.
       if (computed.bitmap !== input.bitmap) input.bitmap.close();
       buffer = { bitmap: computed.bitmap, settings: computed.settings };
@@ -634,11 +649,11 @@ export async function computeBoard(
     // A mode only the GPU engine has: the board shows its error, not
     // itself drawn as Normal (RT-135).
     buffer.bitmap.close();
+    work.failed?.(first.id, refused);
     return {
       bitmap: base.bitmap,
       settings: base.settings,
       passthrough: true,
-      error: refused,
     };
   }
   // Moved, scaled or bent as one picture (a smart object's transform):
@@ -675,11 +690,11 @@ export async function computeBoard(
     // Replaced meanwhile, not failed: whoever still wants it takes it up.
     if (failed === STALE) throw STALE;
     // As a step whose mask fails: the board shows its error, not itself.
+    work.failed?.(first.id, message(failed));
     return {
       bitmap: base.bitmap,
       settings: base.settings,
       passthrough: true,
-      error: message(failed),
     };
   }
   let drawn = buffer.bitmap;
@@ -724,7 +739,7 @@ export async function computeBoard(
     const full = blendOver(backdrop, drawn, 100, String(props.blend), true);
     backdrop.close();
     const bitmap = mixedInto(base.bitmap, full, Number(props.opacity), mixMask);
-    return { bitmap, settings: buffer.settings, passthrough: false, error };
+    return { bitmap, settings: buffer.settings, passthrough: false };
   }
   const bitmap = blendOver(
     base.bitmap,
@@ -734,7 +749,7 @@ export async function computeBoard(
     true,
     mixMask,
   );
-  return { bitmap, settings: buffer.settings, passthrough: false, error };
+  return { bitmap, settings: buffer.settings, passthrough: false };
 }
 
 /**
@@ -782,6 +797,22 @@ export async function compose(
 }
 
 /* ---------- a photo's steps ---------- */
+
+/**
+ * Every step of the photo's last run that couldn't be drawn, in their
+ * order: what a step off a layer said, and what the last step of each layer
+ * did, which draws the whole layer.
+ */
+export function failuresOf(photo: PhotoState): StepFailure[] {
+  const { jobs, chains } = photo;
+  return jobs.flatMap((job, index) => {
+    if (job.board && jobs[index + 1]?.board === job.board) return [];
+    const kept = photo.steps.get(job.id)?.report;
+    const report =
+      kept?.chain === chains[index] ? kept : photo.reports.get(chains[index]);
+    return report?.failed ?? [];
+  });
+}
 
 /** Reports kept per photo for going back; the oldest go first. */
 const REPORTS_KEPT = 300;
@@ -841,8 +872,10 @@ async function computeAt(
   // A photo its steps read may not read it back (`shownPixels`): that would
   // wait on this very step.
   const id = [...photos].find(([, each]) => each === photo)?.[0];
+  const failed: StepFailure[] = [];
   const placed: Work = {
     ...stepWork(photo, index, chain, work),
+    failed: (stepId, why) => failed.push({ stepId, why }),
     place: { jobs: photo.jobs, under },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };
@@ -868,7 +901,7 @@ async function computeAt(
       height: bitmap.height,
       thumb: await thumbnailOf(bitmap),
       passthrough: computed.passthrough,
-      error: computed.error,
+      ...(failed.length ? { failed } : {}),
     };
     if (!belongs()) throw discard();
     const next: Entry = {

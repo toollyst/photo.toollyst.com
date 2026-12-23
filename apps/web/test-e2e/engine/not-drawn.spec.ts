@@ -18,6 +18,7 @@ import {
   openImage,
   photoOf,
   refused,
+  setValues,
   start,
 } from './agent';
 
@@ -224,6 +225,99 @@ test('merging, rasterizing or stamping a layer that can’t be drawn changes not
   ]);
   expect(left).toEqual([255, 0, 0]);
   expect(right).toEqual([0, 0, 255]);
+});
+
+test('several on one layer, and in a layer in it: each is said, and none is merged away', async ({
+  page,
+}) => {
+  await stubCutoutModel(page, { fail: true });
+  await start(page);
+  const photoId = await newCanvas(page, 200, 100, '#ffffff', 'Card');
+  const half = (x: number, fill: string) => ({
+    shape: 'rect',
+    fill,
+    placement: { x, y: 0, width: 0.5, height: 1, rotation: 0 },
+  });
+  const red = await addLayer(page, 'layer:shape', half(0, '#ff0000'));
+  const outer = red.layerId as string;
+  const pattern = () =>
+    addLayer(page, 'layer:pattern', { pattern: 'image' }, outer);
+  const first = await pattern();
+  const second = await pattern();
+  const cutout = await addLayer(page, 'layer:cutout', null, outer);
+  const inner = (await addLayer(page, 'layer:board', null, outer))
+    .layerId as string;
+  const deep = await addLayer(
+    page,
+    'layer:pattern',
+    { pattern: 'image' },
+    inner,
+  );
+  const green = await addLayer(
+    page,
+    'layer:shape',
+    half(0.5, '#00ff00'),
+    outer,
+  );
+  const names = { photoId, action: 'rename', with: null };
+  await call(page, 'layer', { ...names, id: outer, name: 'Outer' });
+  await call(page, 'layer', { ...names, id: inner, name: 'Inner' });
+
+  // Each by its own id, with its own reason; the ones drawn are not named.
+  const NO_MODEL =
+    'Couldn’t load the background remover. Check your connection and try again.';
+  await expect
+    .poll(async () => (await photoOf(page, photoId)).failed)
+    .toEqual([
+      { stepId: first.stepId, error: WHY },
+      { stepId: second.stepId, error: WHY },
+      { stepId: cutout.stepId, error: NO_MODEL },
+      { stepId: deep.stepId, error: WHY },
+    ]);
+  // The file's words: a layer's reason once, a layer in it by its own name.
+  const text = await saidOf(page, 'export', {
+    photoId,
+    saveFor: 'original',
+    format: null,
+  });
+  for (const said of [
+    `“Outer” couldn’t be drawn and isn’t in it: ${WHY}`,
+    `“Outer” couldn’t be drawn and isn’t in it: ${NO_MODEL}`,
+    `“Inner” couldn’t be drawn and isn’t in it: ${WHY}`,
+  ]) {
+    expect(text).toContain(said);
+  }
+
+  // None of them goes into another's pixels, whichever it is.
+  const before = await photoOf(page, photoId, 'layers');
+  for (const [action, id, others] of [
+    ['merge', green.stepId, [first.stepId]],
+    ['merge', green.stepId, [second.stepId]],
+    ['rasterize', inner, null],
+    ['rasterize', outer, null],
+  ] as const) {
+    const words = await refused(page, 'layer', {
+      photoId,
+      id,
+      action,
+      with: others,
+      name: null,
+    });
+    expect(words, `${action} ${id}`).toContain('the pixels would be without');
+  }
+  expect((await photoOf(page, photoId, 'layers')).layers).toEqual(
+    before.layers,
+  );
+
+  // One set right is no longer named, though a later step was drawn last.
+  await setValues(page, first.stepId as string, { pattern: 'stripes' });
+  await expect
+    .poll(async () =>
+      ((await photoOf(page, photoId)).failed as { stepId: string }[]).map(
+        (each) => each.stepId,
+      ),
+    )
+    .toEqual([second.stepId, cutout.stepId, deep.stepId]);
 });
 
 test('a layer that waited on the network is drawn once it is back', async ({

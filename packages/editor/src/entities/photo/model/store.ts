@@ -236,6 +236,8 @@ type PhotoActions = {
     tiles: TileAsset[],
     document?: DocumentReport,
   ) => void;
+  /** The steps the run couldn't draw, and why; undefined when it drew every one. */
+  setUndrawn: (photoId: string, undrawn: PhotoResults['undrawn']) => void;
   /** The run failed as a whole, and why: what it made before is out of date. */
   setFailed: (photoId: string, why: string) => void;
   setComputing: (photoId: string, computing: boolean) => void;
@@ -858,6 +860,16 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
               failed: undefined,
             },
           },
+        };
+      }),
+
+    setUndrawn: (photoId, undrawn) =>
+      set((state) => {
+        const results = state.results[photoId] ?? EMPTY_RESULTS;
+        // None before, none now, as most often: nothing to show again.
+        if (!undrawn && !results.undrawn) return state;
+        return {
+          results: { ...state.results, [photoId]: { ...results, undrawn } },
         };
       }),
 
