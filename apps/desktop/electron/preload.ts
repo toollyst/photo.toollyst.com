@@ -24,6 +24,15 @@ const command = (command: AppCommand) => {
 };
 ipcRenderer.on(CHANNELS.menuCommand, (_, sent: AppCommand) => command(sent));
 
+// The menu's Agents › Connections…, the same: asked for before the editor
+// listens, it waits.
+const connectionsListeners = new Set<() => void>();
+let earlyConnections = false;
+ipcRenderer.on(CHANNELS.agents.showConnections, () => {
+  if (!connectionsListeners.size) earlyConnections = true;
+  for (const listener of connectionsListeners) listener();
+});
+
 // A Mac mouse's side buttons reach the page as buttons 3 and 4: Back and
 // Forward, as in a browser. (Windows and Linux hand them to the window as
 // app commands, which main turns into the same.)
@@ -138,8 +147,16 @@ const bridge: DesktopBridge = {
     openClaudeDesktop: () =>
       ipcRenderer.invoke(CHANNELS.agents.openClaudeDesktop),
     onChange: (listener) => listen(CHANNELS.agents.changed, listener),
-    onShowConnections: (listener) =>
-      listen(CHANNELS.agents.showConnections, listener),
+    onShowConnections(listener) {
+      connectionsListeners.add(listener);
+      if (earlyConnections) {
+        earlyConnections = false;
+        listener();
+      }
+      return () => {
+        connectionsListeners.delete(listener);
+      };
+    },
     serve(sessions: AgentSessions) {
       const handler = async (_: unknown, call: SessionCall) => {
         let reply: SessionReply;
