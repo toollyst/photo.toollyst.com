@@ -25,6 +25,23 @@ import type { Photo, StepResult, TileAsset } from './types';
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const runs = new Map<string, number>();
+
+/**
+ * A value being dragged is drawn one picture at a time: the worker can't
+ * hear of a newer value in the middle of a layer, so what is sent
+ * meanwhile would be drawn one after another, long after the hand has
+ * stopped, and none of it shown on the way. The next run waits until the
+ * one before it has shown its picture, then goes with the latest value.
+ * At most this long: a slow layer's run is replaced instead, and it stops
+ * at its next piece.
+ */
+const SHOWN_WITHIN_MS = 1500;
+/** Once shown, room for the stage to fetch it before the worker is busy again. */
+const FETCH_MS = 16;
+/** Each photo's dragged value being drawn: its run, and since when. */
+const drawing = new Map<string, { token: number; since: number }>();
+/** Photos whose next run waits for that. */
+const held = new Set<string>();
 /** How long the queued run waits after its previews before computing at full size. */
 const settles = new Map<string, number>();
 /** Photos a queued run was triggered through, so combining photos never loop. */
@@ -141,16 +158,48 @@ export function schedulePipeline(
   } = {},
 ) {
   const timer = timers.get(photoId);
-  if (timer) clearTimeout(timer);
+  const dragged = settle > 0 && (settles.get(photoId) ?? 0) > 0;
   settles.set(photoId, settle);
   causes.set(photoId, new Set([...(causes.get(photoId) ?? []), ...via]));
+  // The run that waits takes the photo as it is then. Put off by each move,
+  // it would never start on a screen that moves faster than its delay.
+  if (timer && dragged) return;
+  if (timer) clearTimeout(timer);
   usePhotoStore.getState().setComputing(photoId, true);
   timers.set(
     photoId,
-    setTimeout(() => {
-      timers.delete(photoId);
-      void run(photoId);
-    }, delay),
+    setTimeout(() => start(photoId), delay),
+  );
+}
+
+/** Starts the photo's queued run, a dragged value's once the last is shown. */
+function start(photoId: string) {
+  const before = drawing.get(photoId);
+  const left =
+    before && (settles.get(photoId) ?? 0) > 0
+      ? before.since + SHOWN_WITHIN_MS - Date.now()
+      : 0;
+  if (left > 0) {
+    held.add(photoId);
+    timers.set(
+      photoId,
+      setTimeout(() => start(photoId), left),
+    );
+    return;
+  }
+  timers.delete(photoId);
+  void run(photoId);
+}
+
+/** The run's picture is on its way to the stage: the next one may start. */
+function shown(photoId: string, token: number) {
+  if (drawing.get(photoId)?.token !== token) return;
+  drawing.delete(photoId);
+  if (!held.delete(photoId)) return;
+  clearTimeout(timers.get(photoId));
+  timers.set(
+    photoId,
+    setTimeout(() => start(photoId), FETCH_MS),
   );
 }
 
@@ -173,6 +222,8 @@ export function cancelPipeline(photoId: string) {
   runs.delete(photoId);
   causes.delete(photoId);
   settles.delete(photoId);
+  drawing.delete(photoId);
+  held.delete(photoId);
   dropResults(photoId);
   forgetOutputMadeFrom(photoId);
   renderEngine.close(photoId);
@@ -191,6 +242,11 @@ async function run(photoId: string) {
   const via = causes.get(photoId) ?? new Set<string>();
   causes.delete(photoId);
   const settle = settles.get(photoId) ?? 0;
+  held.delete(photoId);
+  const jobs = jobsFor(photo);
+  const last = jobs.at(-1)?.id;
+  if (settle > 0) drawing.set(photoId, { token, since: Date.now() });
+  else drawing.delete(photoId);
 
   void renderEngine.open(photoId, photo.source.blob);
   const refs = stepRefs(photo.steps);
@@ -212,7 +268,7 @@ async function run(photoId: string) {
   try {
     const result = await renderEngine.run(
       photoId,
-      jobsFor(photo),
+      jobs,
       {
         onPreview: (report) => {
           if (!current()) return;
@@ -221,9 +277,11 @@ async function run(photoId: string) {
             width: report.width,
             height: report.height,
           });
+          if (report.stepId === last) shown(photoId, token);
         },
         onStep: (report) => {
           if (!current()) return;
+          if (report.stepId === last) shown(photoId, token);
           const waiting = waitingFor(photoId);
           if (store().results[photoId]?.previews?.[report.stepId]) {
             waiting.previews.add(report.stepId);
@@ -317,5 +375,6 @@ async function run(photoId: string) {
         : translate('The photo could not be processed.'),
     );
   }
+  shown(photoId, token);
   if (current() && !timers.has(photoId)) store().setComputing(photoId, false);
 }
