@@ -117,7 +117,10 @@ test('the photo’s own adjustment opens its settings in a sheet; the next one d
   await expect(
     selectionBar.getByRole('region', { name: 'Curves' }),
   ).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // By name: without a GPU, the notice that says so is a dialog too.
+  await expect(
+    page.getByRole('dialog', { name: /^(Vignette|Curves)$/ }),
+  ).toHaveCount(0);
 });
 
 test('over the keyboard: the search and the first results stay in sight', async ({

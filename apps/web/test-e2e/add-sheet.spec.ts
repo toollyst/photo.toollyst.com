@@ -225,7 +225,12 @@ test.describe('over a photo', () => {
     await expect(
       selectionBar.getByRole('region', { name: 'Curves' }),
     ).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // By name: without a GPU, the notice that says so is a dialog too.
+    await expect(
+      page.getByRole('dialog', {
+        name: /^(Brightness & color|Highlights & shadows|Vignette|Curves)$/,
+      }),
+    ).toHaveCount(0);
     await expect(layerRows).toHaveCount(5);
   });
 
