@@ -16,9 +16,9 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.
 
 - **PSD의 뼈대**: 깊은 PSD에서 ag-psd는 픽셀 없는 1 × 1 문서(`doc`의 `psd-skeleton.ts`: 레이어의 상자는 진짜, 채널은 비움, 경로의 점은 미리 문서 크기로 나눔)를 쓰고, `deepenPsd`가 진짜 크기(`size`)와 레이어·합친 그림·알파 채널을 띠로 넣습니다. 진짜 크기의 8비트 파일로 만든 것과 바이트까지 같습니다. 고급 개체에 담긴 파일은 아직 ag-psd의 한 버퍼에 있습니다.
 - **BigTIFF**: 디렉터리까지 더한 크기가 고전 TIFF(2³² − 1바이트)를 1바이트라도 넘으면 BigTIFF로 쓰고 말합니다(`BIG_TIFF_NOTE`: 사람의 토스트, 에이전트의 `note`). 디렉터리는 사람의 TIFF와 앱의 픽셀 파일이 같은 코드(`codecs/tiff-file.ts`)로 씁니다. 여는 쪽도 BigTIFF를 읽지만, 2 GB를 넘는 파일은 타일(E-07)까지 이 앱에서 열리지 않습니다.
-- **해상도와 사진 정보**: `withDensity`와 `withInfo`는 PNG의 청크 머리와 TIFF의 디렉터리만 읽고 고칩니다(픽셀은 읽지 않음, 그 밖의 깊은 파일은 그대로).
-- **저장의 끝**: `FileSaver.save`는 다 쓰면 true, 저장 대화상자를 취소하면 false, 못 쓰면 까닭(`FileNotSaved`: 디스크 자리, 쓸 수 없는 곳, 그 밖)과 함께 거절합니다. Export와 여러 장 내보내기는 그것을 기다린 뒤에 말하고, 실패하면 Export가 열린 채 까닭을 말합니다. 에이전트의 `export_photos`(`save`)는 취소해도 파일과 취소했다는 `note`를 받습니다.
-- 시험: `engine/test/codecs/deep-memory.test.ts`·`render/psd-memory.test.ts`(높이·레이어가 네 배여도 같은 메모리), `deep-golden.test.ts`(전과 같은 샘플), `big-tiff.test.ts`, `doc/test/psd-skeleton.test.ts`, 플랫폼 계약 `fileSaverContract`, E2E `engine/deep-files.spec.ts`·`export-fails.spec.ts`. 시간은 `scripts/bench-deep-export.sh`(전과 뒤를 짝으로).
+- **해상도와 사진 정보**: `withDensity`와 `withInfo`는 PNG의 청크 머리와 TIFF의 디렉터리만 읽고 고칩니다(픽셀은 읽지 않음). 그 밖의 형식(OpenEXR·PSD …)은 파일이 말하는 형식(`type`)만 보고 읽지 않은 채 그대로 돌려줍니다.
+- **저장의 끝**: `FileSaver.save`는 다 쓰면 true, 저장 대화상자를 취소하면 false, 못 쓰면 까닭(`FileNotSaved`: 디스크 자리, 쓸 수 없는 곳, 그 밖)과 함께 거절합니다. Export와 여러 장 내보내기는 그것을 기다린 뒤에 말하고, 실패하면 Export가 열린 채 까닭을 말합니다. 토스트는 시트·대화상자보다 위의 층이고, 폰의 시트가 열린 동안은 창의 맨 위에 떠 시트의 버튼을 가리지 않습니다(`editor.css`의 `toast-viewport`). 에이전트의 `export_photos`(`save`)는 취소해도 파일과 취소했다는 `note`를 받습니다.
+- 시험: `engine/test/codecs/deep-memory.test.ts`·`render/psd-memory.test.ts`(높이·레이어가 네 배여도 같은 메모리), `deep-golden.test.ts`(전과 같은 샘플), `big-tiff.test.ts`, `doc/test/psd-skeleton.test.ts`, 플랫폼 계약 `fileSaverContract`, 읽은 바이트를 세는 `editor/test/features/export-saves.test.ts`(한 장·여러 장), E2E `engine/deep-files.spec.ts`·`export-fails.spec.ts`. 시간은 `scripts/bench-deep-export.sh`(전과 뒤를 짝으로).
 
 ## 깊은 HEIC·AVIF(10·12비트)
 
