@@ -2,7 +2,7 @@ import { bytesOfFloats } from '../codecs/float-rows';
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { ColorSettings } from '../color/settings';
 import { toWorkingSpace, workingSpaceProgramOf } from '../color/working-space';
-import { fitScale } from './canvas';
+import { fitScale, limitOnGpu } from './canvas';
 import { colorsOfFile, type FileColors, floatsOfColors } from './files';
 import { programPicture } from './gpu/color-program';
 import { gpuDevice } from './gpu/device';
@@ -34,9 +34,10 @@ import type { SeparatedInk } from './protocol';
 const sizeOf = (colors: FileColors) => colors.floats ?? colors.ink;
 
 /** True when the picture fits on the GPU at once (as the photo's source does). */
-export const fitsOnGpu = (colors: FileColors): boolean => {
+export const fitsOnGpu = (device: GPUDevice, colors: FileColors): boolean => {
   const { width, height } = sizeOf(colors);
-  return fitScale(width, height) >= 1;
+  const limit = limitOnGpu(device.limits.maxTextureDimension2D);
+  return fitScale(width, height, limit) >= 1;
 };
 
 /** A value a pixel as a picture's alpha (its colors 0). */
@@ -103,13 +104,14 @@ export async function openedPictureBytes(file: Blob): Promise<OpenedBytes> {
   const bits = (colors.floats ?? colors.ink).bits ?? 32;
   const skipped = colors.floats?.skipped;
   const told = skipped ? { skipped } : {};
-  const gpu =
-    (colors.ink || workingSpaceProgramOf(colors.floats)) && fitsOnGpu(colors);
-  if (!gpu) {
+  const device =
+    colors.ink || workingSpaceProgramOf(colors.floats)
+      ? await gpuDevice()
+      : null;
+  if (!device || !fitsOnGpu(device, colors)) {
     const { data } = await floatsOfColors(colors);
     return { width, height, data: bytesOfFloats(data), bits, ...told };
   }
-  const device = await gpuDevice();
   const picture = pictureOfColors(device, colors);
   try {
     const data = await ditheredLevelsOf(device, picture);

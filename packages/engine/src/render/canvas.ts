@@ -27,6 +27,12 @@ export function fitScale(
   );
 }
 
+/** The canvas's limit, no wider than the `side` px a GPU texture holds (8192 where the GPU is worked out on the processor). */
+export const limitOnGpu = (side: number): CanvasLimit => ({
+  ...limit,
+  side: Math.min(limit.side, side),
+});
+
 const megapixels = (pixels: number) => Math.floor(pixels / 1e6);
 
 let onCpu = false;

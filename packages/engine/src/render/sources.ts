@@ -8,7 +8,7 @@ import {
   retire,
   unspill,
 } from './cache';
-import { fitScale, scaledCopy } from './canvas';
+import { fitScale, limitOnGpu, scaledCopy } from './canvas';
 import { colorsOfFile, floatsOfColors } from './files';
 import { gpuDevice } from './gpu/device';
 import { copyOfPicture, pictureOfBitmap } from './gpu/picture';
@@ -62,14 +62,16 @@ async function decode(photo: PhotoState): Promise<Surface> {
   const result = photo.from ? await resultOf(photo.from) : null;
   if (result) return result;
   const colors = await colorsOfFile(photo.blob);
-  if (colors && fitsOnGpu(colors)) {
+  if (colors && fitsOnGpu(device, colors)) {
     return surfaceOf(device, pictureOfColors(device, colors));
   }
   const floats = colors ? await floatsOfColors(colors) : null;
   const full = floats
     ? await bitmapOfFloats(floats)
     : await createImageBitmap(photo.blob, { premultiplyAlpha: 'none' });
-  const scale = fitScale(full.width, full.height);
+  // The GPU holds the photo at once: its side is a limit as the canvas's is.
+  const limit = limitOnGpu(device.limits.maxTextureDimension2D);
+  const scale = fitScale(full.width, full.height, limit);
   let shown = full;
   if (scale < 1) {
     photo.original = { width: full.width, height: full.height };
