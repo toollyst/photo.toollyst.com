@@ -88,7 +88,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: web, path: apps/web }
       - run: pnpm --filter @photo/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @photo/web exec playwright test ${{ matrix.part.args }} --workers=2
+      # The engine's one at a time: the software GPU takes every core, and
+      # two tests at once each have half of it.
+      - run: pnpm --filter @photo/web exec playwright test ${{ matrix.part.args }} --workers=${{ startsWith(matrix.part.name, 'engine') && 1 || 2 }}
 
   # Linux has no GPU: the app starts on the software one, or it would start
   # itself again and leave the test behind (apps/desktop/playwright.config.ts).
