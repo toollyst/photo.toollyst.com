@@ -42,6 +42,8 @@ const ICONS = [
   'De-interlace',
 ];
 
+type Box = { x: number; y: number; width: number; height: number };
+
 const search = (sheet: Locator) => sheet.getByRole('combobox');
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 const idle = (page: Page) =>
@@ -505,6 +507,59 @@ test.describe('over a photo', () => {
     await expect(
       sheet.getByText('Click to add', { exact: true }),
     ).toBeVisible();
+  });
+
+  test('dragged, a tile lands on a photo the sheet covers whole', async ({
+    page,
+  }) => {
+    const stage = page.getByRole('region', { name: 'Photo', exact: true });
+    const under = (await stage.boundingBox()) as Box;
+    const [x, y] = [under.x + under.width / 4, under.y + under.height * 0.7];
+    for (const [tab, name, toolId] of [
+      ['Shapes', 'Star', 'layer:shape'],
+      ['Text', 'Big title', 'layer:text'],
+    ]) {
+      const sheet = await openAdd(page);
+      // The premise, once the sheet has grown in: none of the photo shows.
+      await expect
+        .poll(async () => {
+          const over = (await sheet.boundingBox()) as Box;
+          return (
+            over.x <= under.x &&
+            over.y <= under.y &&
+            over.x + over.width >= under.x + under.width &&
+            over.y + over.height >= under.y + under.height
+          );
+        })
+        .toBe(true);
+      await sheet.getByRole('tab', { name: tab }).click();
+      await sheet.getByRole('button', { name, exact: true }).hover();
+      await page.mouse.down();
+
+      // Out of the way while it is dragged; let go off the photo, back as
+      // it was with nothing added.
+      await page.mouse.move(x, y, { steps: 5 });
+      await expect(sheet).toHaveCSS('opacity', '0');
+      await page.mouse.move(under.x - 40, under.y - 40, { steps: 5 });
+      await page.mouse.up();
+      await expect(sheet).toHaveCSS('opacity', '1');
+      expect(await toolIds(page)).toEqual([]);
+
+      await sheet.getByRole('button', { name, exact: true }).hover();
+      await page.mouse.down();
+      await page.mouse.move(x, y, { steps: 5 });
+      await expect(sheet).toHaveCSS('opacity', '0');
+      await page.mouse.up();
+      await expect(sheet).toBeHidden();
+      await expect.poll(() => toolIds(page)).toEqual([toolId]);
+      const [{ values }] = await steps(page);
+      const placed = values?.placement as Record<string, number>;
+      // Where it was let go, not in the middle.
+      expect(placed.x + placed.width / 2).toBeCloseTo(0.25, 1);
+      expect(placed.y + placed.height / 2).toBeCloseTo(0.7, 1);
+      await undo(page);
+      await expect.poll(() => toolIds(page)).toEqual([]);
+    }
   });
 });
 

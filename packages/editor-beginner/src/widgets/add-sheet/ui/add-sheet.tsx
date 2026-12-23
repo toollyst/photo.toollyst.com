@@ -84,7 +84,9 @@ function PhotoAddSheet({ photoId }: { photoId: string }) {
       open={open}
       onClose={close}
       // A tablet held upright: just over the dock, in reach (design 402-T).
-      className="top-1/2 max-h-[calc(100%-32px)] w-[640px] -translate-y-1/2 pointer-coarse:portrait:top-auto pointer-coarse:portrait:bottom-[92px] pointer-coarse:portrait:max-h-[calc(100%-108px)] pointer-coarse:portrait:translate-y-0"
+      // While a tile is dragged, gone from sight and from under the pointer:
+      // it can cover the whole photo the tile is for.
+      className="top-1/2 max-h-[calc(100%-32px)] w-[640px] -translate-y-1/2 pointer-coarse:portrait:top-auto pointer-coarse:portrait:bottom-[92px] pointer-coarse:portrait:max-h-[calc(100%-108px)] pointer-coarse:portrait:translate-y-0 transition-opacity has-data-dragged:pointer-events-none has-data-dragged:opacity-0 motion-reduce:transition-none"
     >
       {panel}
     </FloatingSheet>

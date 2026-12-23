@@ -3,7 +3,7 @@
 import { cn, useT } from '@photo/editor';
 import { fontFamilyOf } from '@photo/engine';
 import { Spinner } from '@photo/ui/components/spinner';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
   ADD_DRAG_TYPE,
@@ -123,6 +123,7 @@ export function Tile({
   onDropped: () => void;
 }) {
   const t = useT();
+  const [dragged, setDragged] = useState(false);
   const Icon = item.icon;
   const icon = busy ? (
     <Spinner aria-hidden className="size-6 motion-reduce:animate-none" />
@@ -144,12 +145,18 @@ export function Tile({
       })}
       aria-disabled={reason ? true : undefined}
       aria-busy={busy || undefined}
+      // The sheet gets out of the way while one is (`add-sheet.tsx`).
+      data-dragged={dragged || undefined}
       draggable={item.draggable && !reason}
       onDragStart={(event) => {
         event.dataTransfer.setData(ADD_DRAG_TYPE, item.id);
         event.dataTransfer.effectAllowed = 'copy';
+        // Once the drag is under way: a source that can't be pressed any
+        // more as it starts ends it in Chrome.
+        setTimeout(() => setDragged(true));
       }}
       onDragEnd={(event) => {
+        setDragged(false);
         if (event.dataTransfer.dropEffect !== 'none') onDropped();
       }}
       onClick={onAdd}
