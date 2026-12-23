@@ -105,6 +105,11 @@ const CAPABILITIES: {
     names: ['values', 'props'],
   },
   {
+    what: 'put fields, or all of a layer’s own, back to their defaults',
+    tool: 'set_values',
+    names: ['reset', '"all"'],
+  },
+  {
     what: 'set a layer’s style: shadows, glows, stroke, color overlay',
     tool: 'set_values',
     names: ['help("styles")'],

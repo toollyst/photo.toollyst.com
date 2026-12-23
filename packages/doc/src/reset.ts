@@ -197,6 +197,24 @@ function turnsOnly(
   );
 }
 
+/** How much of a step's box goes back: all of it, or its turn alone. Null for a step without one. */
+export function boxResets(
+  photo: PhotoDocument,
+  step: Step,
+): ChangedValue | null {
+  const tool = getTool(step.toolId);
+  const key =
+    tool &&
+    Object.keys(tool.fields).find(
+      (each) => fieldSpec(tool, each).type === 'transform',
+    );
+  if (!tool || !key) return null;
+  const { props } = materialize(tool, step)[0];
+  return turnsOnly(photo, step, props[key] as Placement, props.source)
+    ? 'turn'
+    : 'value';
+}
+
 /** What of a box differs from where it starts, and the box put back. */
 function boxChange(
   photo: PhotoDocument,

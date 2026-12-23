@@ -905,6 +905,7 @@ export {
 export { replaceContents } from './replace-contents';
 export {
   BOX_STARTS,
+  boxResets,
   type ChangedValue,
   changedValues,
   isResettable,

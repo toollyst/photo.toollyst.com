@@ -21,8 +21,10 @@ import {
   moveGroup,
   moveIntoBoard,
   moveStep,
+  type PhotoDocument,
   removeGroup,
   removeStep,
+  type Step,
   SYNC_PARTS,
   type SyncPart,
   settle,
@@ -43,6 +45,7 @@ import type {
   WorkSyncing,
 } from './deps';
 import { editHelpers } from './hand-over';
+import { Reset, resetEdit } from './reset';
 import {
   autoSettings,
   lensProfiles,
@@ -63,6 +66,19 @@ function madeLayer(photo: {
   return selection.kind === 'step'
     ? photo.steps.find((step) => step.id === selection.stepId)?.groupId
     : undefined;
+}
+
+/** A step by id; a layer stands for its own step, which holds its blend and mask. */
+function stepNamed(photo: PhotoDocument, stepId: string): Step {
+  const step =
+    photo.steps.find((each) => each.id === stepId) ??
+    photo.steps.find(
+      (each) => each.groupId === stepId && each.toolId === BOARD_TOOL,
+    );
+  if (!step) {
+    throw new Error(`The photo has no step ${stepId}. get_photo shows them.`);
+  }
+  return step;
 }
 
 export function changeTools(
@@ -181,7 +197,7 @@ export function changeTools(
       name: 'set_values',
       title: 'Change a step’s settings',
       description:
-        'Sets fields of a step already on a photo (get_photo gives ids and values; help("layer:<kind>") its fields). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend, mask and style (help("styles")); a shape’s or path’s outline its ends, corners and arrowheads (help("strokes")) and its brush (help("brushes")). props reaches any prop of the step’s engine layer by path ("layer.<prop>"), past what its fields offer. Returns what changed.',
+        'Sets fields of a step already on a photo (get_photo gives ids and values; help("layer:<kind>") its fields). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend, mask and style (help("styles")); a shape’s or path’s outline its ends, corners and arrowheads (help("strokes")) and its brush (help("brushes")). props reaches any prop of the step’s engine layer by path ("layer.<prop>"), past what its fields offer. reset puts fields back to their defaults. Returns what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -200,23 +216,15 @@ export function changeTools(
             .describe(
               'Props of the step’s engine layer by "layer.<prop>", set as they are; null for none.',
             ),
+          reset: Reset,
         })
         .describe('The step and the fields to change.'),
-      run: async ({ photoId, stepId, values, props }, context) => {
+      run: async ({ photoId, stepId, values, props, reset }, context) => {
         // The picture the layers draw on: a mask moved with a turned box.
         const { frame } = photoOf(deps, context, photoId).photo;
-        return edit(context, photoId, (photo) => {
-          // A layer stands for its own step, which holds its blend and mask.
-          const step =
-            photo.steps.find((each) => each.id === stepId) ??
-            photo.steps.find(
-              (each) => each.groupId === stepId && each.toolId === BOARD_TOOL,
-            );
-          if (!step) {
-            throw new Error(
-              `The photo has no step ${stepId}. get_photo shows them.`,
-            );
-          }
+        let note: string | undefined;
+        const make = (photo: PhotoDocument) => {
+          const step = stepNamed(photo, stepId);
           const found = toolOf(step.toolId);
           // A box set anew keeps its mirror, slant and bend, and another
           // picture comes in unbent: doc's updateStepValues, as for a person.
@@ -235,7 +243,30 @@ export function changeTools(
           const after = set ? settle(photo, set) : photo;
           const both = editStepProps(after, step.id, paths, frame);
           return both && set ? { ...both, label: set.label } : both;
-        });
+        };
+        return edit(
+          context,
+          photoId,
+          (photo) =>
+            reset
+              ? chained(photo, [
+                  (now) => {
+                    const step = stepNamed(now, stepId);
+                    const made = resetEdit(
+                      now,
+                      step,
+                      toolOf(step.toolId),
+                      reset,
+                      frame,
+                    );
+                    note = made.note;
+                    return made.edit;
+                  },
+                  make,
+                ])
+              : make(photo),
+          (): JsonObject => (note ? { note } : {}),
+        );
       },
     }),
     tool({
