@@ -645,91 +645,107 @@ async function parityBlend(
       brightLayer,
     );
     made.push(brightBelowPicture, brightLayerPicture);
-    for (const { value: mode } of BLEND_MODES) {
-      for (const opacity of [100, 60]) {
-        for (const masked of [false, true]) {
-          for (const overlay of [false, true]) {
-            const gpu = async (from: Picture, top: Picture, scale = 1) => {
-              const result = blendPictures(
-                device,
+    const ways = [100, 60].flatMap((opacity) =>
+      [false, true].flatMap((masked) =>
+        [false, true].map((overlay) => ({ opacity, masked, overlay })),
+      ),
+    );
+    /** A mode's GPU results every way, asked for together: the GPU works, and they are read back, while the exact ones are worked out. */
+    const blendedOf = (mode: string) =>
+      ways.map(({ opacity, masked, overlay }) => {
+        const gpu = async (from: Picture, top: Picture, scale = 1) => {
+          const result = blendPictures(
+            device,
+            from,
+            top,
+            opacity,
+            mode,
+            overlay,
+            masked ? maskPicture : null,
+            { seed: DISSOLVE_SEED, scale },
+          );
+          const floats = await floatsOf(device, result);
+          if (result !== top) closePicture(device, result);
+          return floats;
+        };
+        return Promise.all([
+          gpu(belowPicture, layerPicture),
+          gpu(brightBelowPicture, brightLayerPicture),
+          // These pictures as a preview of one twice their size.
+          mode === 'dissolve' && opacity < 100 && !overlay
+            ? gpu(belowPicture, layerPicture, 0.5)
+            : null,
+        ]);
+      });
+    let ahead: ReturnType<typeof blendedOf> = blendedOf(BLEND_MODES[0].value);
+    for (const [at, { value: mode }] of BLEND_MODES.entries()) {
+      const next = BLEND_MODES[at + 1];
+      const now = ahead;
+      if (next) ahead = blendedOf(next.value);
+      for (const [way, { opacity, masked, overlay }] of ways.entries()) {
+        const [floats, brightFloats, halfFloats] = await now[way];
+        const exact = (
+          from: Float32Array,
+          top: Float32Array,
+          clipped = false,
+          perPixel = 1,
+        ) =>
+          mode === 'dissolve'
+            ? exactDissolved(
                 from,
                 top,
+                masked ? maskFloats : null,
+                width,
+                height,
+                opacity,
+                perPixel,
+              )
+            : exactBlended(
+                from,
+                top,
+                masked ? maskFloats : null,
+                width,
+                height,
                 opacity,
                 mode,
                 overlay,
-                masked ? maskPicture : null,
-                { seed: DISSOLVE_SEED, scale },
+                clipped,
               );
-              const floats = await floatsOf(device, result);
-              if (result !== top) closePicture(device, result);
-              return floats;
-            };
-            const exact = (
-              from: Float32Array,
-              top: Float32Array,
-              clipped = false,
-              perPixel = 1,
-            ) =>
-              mode === 'dissolve'
-                ? exactDissolved(
-                    from,
-                    top,
-                    masked ? maskFloats : null,
-                    width,
-                    height,
-                    opacity,
-                    perPixel,
-                  )
-                : exactBlended(
-                    from,
-                    top,
-                    masked ? maskFloats : null,
-                    width,
-                    height,
-                    opacity,
-                    mode,
-                    overlay,
-                    clipped,
-                  );
-            const floats = await gpu(belowPicture, layerPicture);
-            const name = `${mode} ${opacity}${masked ? ' masked' : ''}${overlay ? ' overlay' : ''}`;
-            out[`exact ${name}`] = farthest(
-              floats,
-              exact(belowFloats, layerFloats),
-            );
-            out[`exact bright ${name}`] = farthest(
-              await gpu(brightBelowPicture, brightLayerPicture),
-              exact(brightBelow, brightLayer),
-            );
-            if (mode === 'dissolve' && opacity < 100 && !overlay) {
-              // These pictures as a preview of one twice their size.
-              out[`exact ${name} at half`] = farthest(
-                await gpu(belowPicture, layerPicture, 0.5),
-                exact(belowFloats, layerFloats, false, 2),
-              );
-            }
-            if (!isCanvasBlend(mode)) continue;
-            const copy = await createImageBitmap(layer);
-            const blended = blendOver(
-              below,
-              copy,
-              opacity,
-              mode,
-              overlay,
-              masked ? mask : null,
-            );
-            context.clearRect(0, 0, width, height);
-            context.drawImage(blended, 0, 0);
-            const bytes = context.getImageData(0, 0, width, height).data;
-            if (blended !== below) blended.close();
-            out[name] = apart(bytes, floats);
-            if (CLIPPED_ABOVE_ONE.has(mode)) {
-              out[`8-bit rule ${name}`] = apartFromExact(
-                bytes,
-                exact(belowFloats, layerFloats, true),
-              );
-            }
-          }
+        const name = `${mode} ${opacity}${masked ? ' masked' : ''}${overlay ? ' overlay' : ''}`;
+        out[`exact ${name}`] = farthest(
+          floats,
+          exact(belowFloats, layerFloats),
+        );
+        out[`exact bright ${name}`] = farthest(
+          brightFloats,
+          exact(brightBelow, brightLayer),
+        );
+        if (halfFloats) {
+          out[`exact ${name} at half`] = farthest(
+            halfFloats,
+            exact(belowFloats, layerFloats, false, 2),
+          );
+        }
+        if (!isCanvasBlend(mode)) continue;
+        const copy = await createImageBitmap(layer);
+        const blended = blendOver(
+          below,
+          copy,
+          opacity,
+          mode,
+          overlay,
+          masked ? mask : null,
+        );
+        context.clearRect(0, 0, width, height);
+        context.drawImage(blended, 0, 0);
+        const bytes = context.getImageData(0, 0, width, height).data;
+        if (blended !== below) blended.close();
+        out[name] = apart(bytes, floats);
+        if (CLIPPED_ABOVE_ONE.has(mode)) {
+          out[`8-bit rule ${name}`] = apartFromExact(
+            bytes,
+            exact(belowFloats, layerFloats, true),
+          );
         }
       }
     }
