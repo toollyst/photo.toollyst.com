@@ -8,6 +8,10 @@ export const editorPhoto: Messages = {
   'this tab': '이 탭',
 
   // entities/photo
+  '“{photo}” could not be calculated, so nothing was saved: {why}':
+    '“{photo}” 사진을 계산하지 못해 저장하지 않았습니다: {why}',
+  '“{layer}” couldn’t be drawn, so the pixels would be without it: {why}':
+    '“{layer}” 레이어를 그리지 못해 픽셀에서 빠지게 됩니다: {why}',
   'This tool is not available.': '이 도구는 사용할 수 없습니다.',
   'The photo could not be processed.': '사진을 처리하지 못했습니다.',
 
@@ -94,6 +98,13 @@ export const editorPhoto: Messages = {
   '{count} files are as large as {device} makes one for now, {most} px a side: smaller than asked.':
     '파일 {count}개는 지금 {device}에서 만들 수 있는 가장 큰 크기(한 변 {most} px)라 요청보다 작습니다.',
   // shared/lib/smaller
+  '“{layer}” couldn’t be drawn and isn’t in it: {why}':
+    '“{layer}” 레이어를 그리지 못해 빠졌습니다: {why}',
+  '“{layer}” of {photo} couldn’t be drawn and isn’t in it: {why}':
+    '{photo}의 “{layer}” 레이어를 그리지 못해 빠졌습니다: {why}',
+  '1 more layer couldn’t be drawn.': '그리지 못한 레이어가 1개 더 있습니다.',
+  '{count} more layers couldn’t be drawn.':
+    '그리지 못한 레이어가 {count}개 더 있습니다.',
   'A PDF/X page is at most {most} inches a side, so this {askedWidth} × {askedHeight} in page is drawn at {width} × {height} in. Its pixels are all there; a plain PDF keeps its size.':
     'PDF/X 쪽은 한 변이 최대 {most}인치라서 {askedWidth} × {askedHeight}인치 쪽을 {width} × {height}인치로 그렸습니다. 픽셀은 모두 그대로이고, 일반 PDF는 원래 크기를 지킵니다.',
   'The video is {width} × {height} px: {device} makes videos up to that size, not the {askedWidth} × {askedHeight} px asked.':

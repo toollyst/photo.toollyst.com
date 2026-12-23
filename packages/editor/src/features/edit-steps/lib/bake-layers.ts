@@ -1,5 +1,5 @@
 import { toast } from '@photo/ui/components/toast';
-import { type Bake, bakePhoto } from '../../../entities/photo';
+import { type Bake, bakePhoto, failureSaid } from '../../../entities/photo';
 import { msg, translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 
@@ -50,11 +50,11 @@ export async function bakeLayers(photoId: string, bake: Bake) {
                 )
               : translate('Pick text, a shape, an image or a layer.'),
     });
-  } catch {
+  } catch (error) {
     toast.add({
       type: 'error',
       title: translate('The layers could not be drawn.'),
-      description: translate('Try again.'),
+      description: failureSaid(error, translate('Try again.')),
     });
   } finally {
     clearTimeout(slow);

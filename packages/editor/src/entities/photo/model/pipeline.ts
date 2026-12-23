@@ -11,7 +11,7 @@ import {
 } from './made-from';
 
 import { usePhotoStore } from './store';
-import type { StepResult, TileAsset } from './types';
+import type { Photo, StepResult, TileAsset } from './types';
 
 /*
  * Sends a photo's steps to the render worker and keeps the store in step with
@@ -25,6 +25,25 @@ const runs = new Map<string, number>();
 const settles = new Map<string, number>();
 /** Photos a queued run was triggered through, so combining photos never loop. */
 const causes = new Map<string, Set<string>>();
+
+/**
+ * How many times a step that failed was tried again, by its id: part of its
+ * job, so the worker calculates it anew rather than answering with the
+ * failure it keeps, and what is drawn of it is known to be another picture.
+ */
+const attempts = new Map<string, number>();
+
+/** The step's next run calculates it again, though nothing of it changed. */
+export function tryAgain(stepId: string) {
+  attempts.set(stepId, (attempts.get(stepId) ?? 0) + 1);
+}
+
+/** The photo's jobs, those tried again saying so. */
+const jobsFor = (photo: Photo) =>
+  jobsOf(photo).map((job) => {
+    const attempt = attempts.get(job.id);
+    return attempt ? { ...job, attempt } : job;
+  });
 
 const UNAVAILABLE = msg('This tool is not available.');
 
@@ -175,7 +194,7 @@ async function run(photoId: string) {
   try {
     const result = await renderEngine.run(
       photoId,
-      jobsOf(photo),
+      jobsFor(photo),
       {
         onPreview: (report) => {
           if (!current()) return;
@@ -267,7 +286,9 @@ async function run(photoId: string) {
   } catch (error) {
     if (!current()) return;
     flushResults(photoId);
-    store().setOutputNote(
+    // What it made last is of older edits: no file is made of it.
+    forgetOutputMadeFrom(photoId);
+    store().setFailed(
       photoId,
       error instanceof Error
         ? error.message

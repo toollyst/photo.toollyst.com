@@ -12,6 +12,8 @@ import {
   fileWithoutPlace,
   followingProgress,
   galleryPhotos,
+  type NotDrawn,
+  notDrawnSaid,
   printPhotos,
   proofStep,
   type RenderTelling,
@@ -71,11 +73,16 @@ export const renderForAgent: RenderDeps['render'] = async (
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   runs += 1;
+  const notIn: NotDrawn[] = [];
   const full = await renderDocument(
     `look:${runs}`,
     photo.source.blob,
     document,
-    { photoId, tell: tellingAgent(context) },
+    {
+      photoId,
+      tell: tellingAgent(context),
+      missing: (layers) => notIn.push(...layers),
+    },
   );
   const small = await renderSteps(`look:${runs}:small`, full, [
     // As it prints, or what will not: a color table over the whole picture.
@@ -100,7 +107,14 @@ export const renderForAgent: RenderDeps['render'] = async (
   const bitmap = await createImageBitmap(small);
   const { width, height } = bitmap;
   bitmap.close();
-  return { data: await base64Of(small), mimeType: type, width, height };
+  const said = notDrawnSaid(notIn);
+  return {
+    data: await base64Of(small),
+    mimeType: type,
+    width,
+    height,
+    ...(said ? { note: said.note } : {}),
+  };
 };
 
 /**
@@ -251,6 +265,7 @@ export const galleryPhotosForAgent: RenderDeps['galleryPhotos'] = async (
     bytes: blob.size,
     photos: made.photos,
     files: made.files,
+    ...(made.smaller ? { smaller: made.smaller.note } : {}),
   };
 };
 

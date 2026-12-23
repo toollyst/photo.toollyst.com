@@ -16,6 +16,10 @@ export const editorBeginner: Messages = {
   '{level}, fit on screen': '{level}, 화면에 맞추기',
 
   // widgets/layer-stack
+  'This layer couldn’t be drawn': '이 레이어를 그리지 못했습니다',
+  '{layer} couldn’t be drawn: see why':
+    '{layer} 레이어를 그리지 못했습니다: 이유 보기',
+  '{layer}, couldn’t be drawn': '{layer}, 그리지 못함',
   'Show thumbnails only': '썸네일만 보기',
   'Show layer names': '레이어 이름 보기',
   Lock: '잠금',
@@ -69,6 +73,12 @@ export const editorBeginner: Messages = {
   Close: '닫기',
 
   // widgets/export-sheet
+  'This photo couldn’t be calculated': '사진을 계산하지 못했습니다',
+  'A layer couldn’t be drawn and won’t be in the file':
+    '그리지 못한 레이어 1개는 파일에서 빠집니다',
+  '{count} layers couldn’t be drawn and won’t be in the file':
+    '그리지 못한 레이어 {count}개는 파일에서 빠집니다',
+  '{layer} of {photo}': '{photo}의 {layer}',
   'For sharing and posting.': '공유하고 올리기에 좋습니다.',
   'Sharp edges, keeps transparency.': '가장자리가 선명하고 투명함을 지킵니다.',
   'Smaller files for the web.': '웹용으로 더 작은 파일입니다.',

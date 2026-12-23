@@ -1,5 +1,12 @@
 import { toast } from '@photo/ui/components/toast';
-import { outputOf, usePhotoStore } from '../../../entities/photo';
+import {
+  computedPhoto,
+  failureSaid,
+  notDrawn,
+  notDrawnSaid,
+  outputOf,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
@@ -53,7 +60,7 @@ async function filesOf(
 
 /** Runs every photo's steps and saves all the outputs in one ZIP, in Photos order. */
 export async function downloadAllPhotos(saveFor: SaveFor = 'original') {
-  const { order, computePhoto } = usePhotoStore.getState();
+  const { order } = usePhotoStore.getState();
   if (!order.length) return;
   const progress = toast.add({
     type: 'loading',
@@ -61,28 +68,36 @@ export async function downloadAllPhotos(saveFor: SaveFor = 'original') {
     timeout: 0,
   });
   try {
-    for (const photoId of order) await computePhoto(photoId);
+    for (const photoId of order) await computedPhoto(photoId);
     const used = new Set<string>();
     const entries: ZipEntry[] = [];
     for (const photoId of order) {
       entries.push(...(await filesOf(photoId, used, saveFor)));
     }
     saveBlob(await createZip(entries), 'photos.zip');
+    // A photo saved without one of its layers is never a surprise.
+    const missing = notDrawnSaid(notDrawn(order), {
+      photos: order.length > 1,
+    });
     toast.update(progress, {
-      type: 'success',
+      type: missing ? 'info' : 'success',
       title:
         entries.length === 1
           ? translate('1 file saved as a ZIP')
           : translate('{count} files saved as a ZIP', {
               count: entries.length,
             }),
-      timeout: 4000,
+      ...(missing ? { description: missing.said } : {}),
+      timeout: missing ? 8000 : 4000,
     });
-  } catch {
+  } catch (error) {
     toast.update(progress, {
       type: 'error',
       title: translate('Couldn’t make the ZIP'),
-      description: translate('Download the photos one by one instead.'),
+      description: failureSaid(
+        error,
+        translate('Download the photos one by one instead.'),
+      ),
       timeout: 6000,
     });
   }

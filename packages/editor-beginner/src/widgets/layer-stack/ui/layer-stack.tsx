@@ -38,6 +38,7 @@ import { GLASS } from '../../../shared/ui/glass';
 import { stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 import { LayerStrip } from './layer-strip';
+import { NotDrawnMark } from './not-drawn-mark';
 import { useRowWindow } from './use-row-window';
 
 /** A row's height (`h-11`) and the room between rows, in px. */
@@ -127,7 +128,7 @@ export function LayerStack({
               aria-current={row.selected || undefined}
               data-depth={row.depth || undefined}
               className={cn(
-                'group/row flex h-11 items-center gap-2 rounded-lg px-1 text-(length:--text-ui) text-muted-foreground',
+                'group/row relative flex h-11 items-center gap-2 rounded-lg px-1 text-(length:--text-ui) text-muted-foreground',
                 'hover:bg-accent aria-current:bg-accent aria-current:text-foreground',
                 // A layer in a layer sits in under it.
                 open && INDENT[Math.min(row.depth, INDENT.length - 1)],
@@ -166,6 +167,12 @@ export function LayerStack({
                   </span>
                 ) : null}
               </button>
+              {/* Over the thumbnail's corner (36 px in, 4 px from the edge). */}
+              <NotDrawnMark
+                photoId={photo.id}
+                row={row}
+                className="start-6 bottom-0"
+              />
               {open && row.hide && row.lock ? (
                 // Always there, seen on the selected row: nothing moves.
                 <span

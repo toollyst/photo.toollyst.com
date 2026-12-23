@@ -236,7 +236,8 @@ type PhotoActions = {
     tiles: TileAsset[],
     document?: DocumentReport,
   ) => void;
-  setOutputNote: (photoId: string, note: string) => void;
+  /** The run failed as a whole, and why: what it made before is out of date. */
+  setFailed: (photoId: string, why: string) => void;
   setComputing: (photoId: string, computing: boolean) => void;
   /** Cleared when computing ends. */
   setStatus: (photoId: string, message: string) => void;
@@ -848,16 +849,23 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             : {}),
           results: {
             ...state.results,
-            [photoId]: { ...results, output, note, tiles, document },
+            [photoId]: {
+              ...results,
+              output,
+              note,
+              tiles,
+              document,
+              failed: undefined,
+            },
           },
         };
       }),
 
-    setOutputNote: (photoId, note) =>
+    setFailed: (photoId, failed) =>
       set((state) => ({
         results: {
           ...state.results,
-          [photoId]: { ...(state.results[photoId] ?? EMPTY_RESULTS), note },
+          [photoId]: { ...(state.results[photoId] ?? EMPTY_RESULTS), failed },
         },
       })),
 

@@ -23,6 +23,18 @@ export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { frameSettled, layerFrame, pictureAspect } from './lib/frame';
 export { roomForFiles } from './lib/machine';
 export {
+  computedPhoto,
+  failureIn,
+  failureSaid,
+  type NotDrawn,
+  notDrawn,
+  notDrawnSaid,
+  retryNotDrawn,
+  retryWhenOnline,
+  undrawnOf,
+  useNotDrawn,
+} from './lib/not-drawn';
+export {
   type OpenedSmaller,
   openedSmallerNote,
   openedSmallerOf,

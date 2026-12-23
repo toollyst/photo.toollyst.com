@@ -84,6 +84,35 @@ const resultsOf = (photo: Photo): PhotoResults => ({
   ),
 });
 
+describe('a layer that couldn’t be drawn', () => {
+  it('is marked on its own row, with why, and only while it is on', () => {
+    const photo = photoOf(3);
+    const failing: PhotoResults = {
+      steps: {
+        'shape-1': {
+          width: 1,
+          height: 1,
+          thumbUrl: '',
+          passthrough: true,
+          summary: '',
+          chain: 'x',
+          error: 'No picture.',
+        },
+      },
+    };
+    const marked = (of: Photo) =>
+      stackRows(of, failing).flatMap((row) =>
+        row.failed ? [[row.key, row.failed]] : [],
+      );
+    expect(marked(photo)).toEqual([['layer-1', 'No picture.']]);
+    const hidden = {
+      ...photo.groups,
+      'layer-1': { ...photo.groups['layer-1'], enabled: false },
+    };
+    expect(marked({ ...photo, groups: hidden })).toEqual([]);
+  });
+});
+
 describe('the layer stack of 30,000 layers', () => {
   it('has a row for each, the picked one picked', { timeout: 300_000 }, () => {
     const photo = photoOf(30_000);

@@ -20,6 +20,10 @@ import { MAX_CANVAS, type Size, withDensity } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
+  computedPhoto,
+  failureSaid,
+  notDrawn,
+  notDrawnSaid,
   outputOf,
   renderStepsFiles,
   usePhotoStore,
@@ -29,6 +33,7 @@ import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import type { Smaller } from '../../../shared/lib/smaller';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { bringKeptLogo, rememberExportSettings } from '../model/export-presets';
@@ -108,13 +113,11 @@ async function pictureAspect(settings: ExportSettings) {
   }
   const id = settings.watermark?.picture;
   if (!id) return 1;
-  const store = usePhotoStore.getState();
-  if (!store.photos[id]) {
+  if (!usePhotoStore.getState().photos[id]) {
     throw new Error('The watermark’s picture is not open.');
   }
-  await store.computePhoto(id);
-  const { photos, results } = usePhotoStore.getState();
-  const logo = outputOf(photos[id], results[id]);
+  const { photo, results } = await computedPhoto(id);
+  const logo = outputOf(photo, results);
   return logo.width / Math.max(1, logo.height);
 }
 
@@ -128,6 +131,8 @@ export type ExportEntry = ZipEntry & {
   asked?: Size;
   /** What the file layer said of it: a size limit that shrank it. */
   note?: string;
+  /** The rest that isn't as asked: a layer that couldn't be drawn, a video made smaller. */
+  smaller?: Smaller;
 };
 
 /** One photo's files, made with the settings; `index` is its place in the export. */
@@ -137,13 +142,10 @@ async function filesOf(
   index: number,
   aspect: number,
   used: Set<string>,
+  several: boolean,
 ): Promise<ExportEntry[]> {
-  await usePhotoStore.getState().computePhoto(photoId);
-  const { photos, results } = usePhotoStore.getState();
-  const photo = photos[photoId];
-  if (!photo) throw new Error('This photo is not open.');
+  const { photo, results: result } = await computedPhoto(photoId);
   const record = await readWorkRecordOf(photoId).catch(() => null);
-  const result = results[photoId];
   const output = outputOf(photo, result);
   const facts = (width: number, height: number): NameFacts => ({
     name: stripExtension(photo.name),
@@ -182,9 +184,11 @@ async function filesOf(
         width: output.width,
         height: output.height,
         facts: facts(output.width, output.height),
+        ...(file.smaller ? { smaller: file.smaller } : {}),
       },
     ];
   }
+  const missing = notDrawnSaid(notDrawn(photoId), { photos: several });
   const own = outputSettingsOf(photo);
   const files: ExportEntry[] = [];
   for (const { settings: each, suffix } of screenRuns(settings)) {
@@ -231,6 +235,7 @@ async function filesOf(
         facts: facts(width, height),
         ...(asked ? { asked } : {}),
         ...(file.note ? { note: file.note } : {}),
+        ...(missing ? { smaller: missing } : {}),
       });
     }
   }
@@ -244,6 +249,7 @@ function noteOf(entry: ExportEntry): string | undefined {
       ? `Asked ${entry.asked.width} × ${entry.asked.height} px: made ${entry.width} × ${entry.height} px, as large as a canvas makes yet (${MAX_CANVAS} px a side).`
       : '',
     entry.note ?? '',
+    entry.smaller?.note ?? '',
   ].filter(Boolean);
   return said.length ? said.join(' ') : undefined;
 }
@@ -253,13 +259,18 @@ function noteOf(entry: ExportEntry): string | undefined {
  * (larger than a canvas makes, or what the size limit did); undefined
  * when every file is.
  */
-function exportedWords(
-  entries: readonly Pick<ExportEntry, 'asked' | 'note'>[],
+export function exportedWords(
+  entries: readonly Pick<ExportEntry, 'asked' | 'note' | 'smaller'>[],
 ): string | undefined {
   const large = entries.filter((entry) => entry.asked).length;
   // The file layer's own words (English, as the render worker writes them), once each.
   const notes = [
-    ...new Set(entries.flatMap((entry) => (entry.note ? [entry.note] : []))),
+    ...new Set(
+      entries.flatMap(({ smaller, note }) => [
+        ...(smaller ? [smaller.said] : []),
+        ...(note ? [note] : []),
+      ]),
+    ),
   ];
   const said = [
     large === 1
@@ -294,7 +305,16 @@ export async function exportEntries(
   const used = new Set<string>();
   const entries: ExportEntry[] = [];
   for (const [index, photoId] of photoIds.entries()) {
-    entries.push(...(await filesOf(photoId, settings, index, aspect, used)));
+    entries.push(
+      ...(await filesOf(
+        photoId,
+        settings,
+        index,
+        aspect,
+        used,
+        photoIds.length > 1,
+      )),
+    );
   }
   return entries;
 }
@@ -371,11 +391,14 @@ export async function downloadPhotos(
       timeout: exported.said ? 8000 : 4000,
     });
     return exported;
-  } catch {
+  } catch (error) {
     toast.update(progress, {
       type: 'error',
       title: translate('Couldn’t export the photos'),
-      description: translate('Check that they are open, then try again.'),
+      description: failureSaid(
+        error,
+        translate('Check that they are open, then try again.'),
+      ),
       timeout: 6000,
     });
     return null;

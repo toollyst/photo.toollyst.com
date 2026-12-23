@@ -4,7 +4,7 @@ import type { Lut, SwatchEntry } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { useEffect } from 'react';
 
-import { usePhotoStore } from '../../../entities/photo';
+import { retryWhenOnline, usePhotoStore } from '../../../entities/photo';
 import { downloadSvg } from '../../../features/download-image';
 import {
   FileDropArea,
@@ -97,6 +97,9 @@ export function StudioShell({
   useEffect(() => startCloseGuard(), []);
   // Each open photo's work is kept as it changes: Home's Recent.
   useEffect(() => startWorkSync(), []);
+
+  // Layers that waited on the network are drawn once it is back.
+  useEffect(() => retryWhenOnline(), []);
 
   const activeId = usePhotoStore((s) => s.activeId);
 

@@ -329,29 +329,36 @@ export async function stubVtracer(page: Page) {
  * as each page loads (before any photo is opened). Call before the page opens.
  */
 async function keepModelFiles(page: Page, files: KeptFile[]) {
-  await page.addInitScript((files) => {
-    void (async () => {
-      for (const { path, bytes, model } of files) {
-        let folder = await navigator.storage.getDirectory();
-        for (const name of path.slice(0, -1)) {
-          folder = await folder.getDirectoryHandle(name, { create: true });
-        }
-        const file = await folder.getFileHandle(path[path.length - 1], {
-          create: true,
-        });
-        const writable = await file.createWritable();
-        // Zeros without holding them: only the size is checked when read.
-        await writable.truncate(bytes);
-        // The model's id first, for the stand-in runtime (`standInOnnx`).
-        await writable.write({
-          type: 'write',
-          position: 0,
-          data: new TextEncoder().encode(model),
-        });
-        await writable.close();
-      }
-    })();
-  }, files);
+  await page.addInitScript(writeModelFiles, files);
+}
+
+/** In the page: writes the files where past downloads leave them. */
+async function writeModelFiles(files: KeptFile[]) {
+  for (const { path, bytes, model } of files) {
+    let folder = await navigator.storage.getDirectory();
+    for (const name of path.slice(0, -1)) {
+      folder = await folder.getDirectoryHandle(name, { create: true });
+    }
+    const file = await folder.getFileHandle(path[path.length - 1], {
+      create: true,
+    });
+    const writable = await file.createWritable();
+    // Zeros without holding them: only the size is checked when read.
+    await writable.truncate(bytes);
+    // The model's id first, for the stand-in runtime (`standInOnnx`).
+    await writable.write({
+      type: 'write',
+      position: 0,
+      data: new TextEncoder().encode(model),
+    });
+    await writable.close();
+  }
+}
+
+/** After `stubCutoutModel(page, { fail: true })`: the model can be had again, as when the network is back. */
+export async function bringCutoutModel(page: Page) {
+  await page.context().unroute('https://huggingface.co/**');
+  await page.evaluate(writeModelFiles, keptItem('cutout'));
 }
 
 /** Where a held model run says it started and ended (`/started`, `/ended`). */

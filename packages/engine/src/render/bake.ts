@@ -42,9 +42,14 @@ export async function underOf(
     };
   }
   const index = under.length - 1;
+  // The run's own steps say when they were tried again; a plan's don't.
+  const asRun = under.map((job, i) => {
+    const attempt = photo.jobs[i]?.attempt;
+    return attempt ? { ...job, attempt } : job;
+  });
   if (
     photo.jobs[index]?.id === under[index].id &&
-    photo.chains[index] === chainsOf(under)[index]
+    photo.chains[index] === chainsOf(asRun)[index]
   ) {
     return { node: await pixelsAt(photo, index, work), owned: false };
   }

@@ -29,6 +29,8 @@ export type WebGalleryDeps = PhotoAccess & {
     bytes: number;
     photos: number;
     files: number;
+    /** Set when its pictures aren't quite as asked (a layer couldn't be drawn), and why. */
+    smaller?: string;
   }>;
 };
 
@@ -123,6 +125,7 @@ export const webGalleryTools = (deps: WebGalleryDeps) => [
               bytes: file.bytes,
               photos: file.photos,
               files: file.files,
+              ...(file.smaller ? { smaller: file.smaller } : {}),
             }),
           },
         ],

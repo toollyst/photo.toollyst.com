@@ -32,6 +32,8 @@ export type RenderedPhoto = {
   mimeType: 'image/webp' | 'image/jpeg' | 'image/png';
   width: number;
   height: number;
+  /** Which layers couldn't be drawn and aren't in it, and why. */
+  note?: string;
 };
 
 export type RenderDeps = PhotoAccess &
@@ -299,6 +301,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
                 shown: { width: rendered.width, height: rendered.height },
                 ...(part ? { region: rounded(part) } : {}),
                 proposed: photo.proposed,
+                ...(rendered.note ? { note: rendered.note } : {}),
               }),
             },
           ],
