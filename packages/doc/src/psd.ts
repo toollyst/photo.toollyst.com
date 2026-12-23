@@ -269,6 +269,13 @@ export type PsdLayer = {
   /** A group (a folder of layers), bottom first. */
   children?: PsdLayer[];
   imageData?: PsdPixels;
+  /**
+   * In place of `imageData` when writing: its channels as the file holds
+   * them (−1 its transparency, 0–2 red, green, blue), the box as given.
+   */
+  rawData?: {
+    channels: { id: number; compression: number; data?: Uint8Array }[];
+  };
   mask?: PsdMask;
   vectorMask?: PsdVectorMask;
   text?: PsdText;

@@ -835,6 +835,12 @@ export {
   psdPixels,
 } from './psd-import';
 export { type PsdShape, shapeToPsd } from './psd-shape';
+export {
+  SKELETON_SIZE,
+  skeletonChannels,
+  skeletonPicture,
+  skeletonShape,
+} from './psd-skeleton';
 export { type PsdSmart, smartObjectOf, smartPlacement } from './psd-smart';
 export {
   blendIfFromPsd,

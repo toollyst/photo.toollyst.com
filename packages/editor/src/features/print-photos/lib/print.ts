@@ -97,10 +97,7 @@ export async function pagesFile(
   const files = await Promise.all(
     made.map(async (blob, index) => {
       const ppi = (pages[index].width / pages[index].points.width) * 72;
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      return new Blob([withDensity(bytes, blob.type, ppi)], {
-        type: blob.type,
-      });
+      return withDensity(blob, ppi);
     }),
   );
   if (files.length === 1) {

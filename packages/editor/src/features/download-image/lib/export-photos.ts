@@ -85,19 +85,6 @@ function unique(used: Set<string>, base: string, extension: string, keep = '') {
   return name;
 }
 
-/**
- * A JPEG, PNG or TIFF saying it is `ppi` pixels an inch, at its own depth
- * (a TIFF's strips untouched). The file layer has already embedded the
- * profile of the space its numbers are in.
- */
-async function withResolution(blob: Blob, ppi: number) {
-  if (!['image/jpeg', 'image/png', 'image/tiff'].includes(blob.type)) {
-    return blob;
-  }
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
-}
-
 let runs = 0;
 
 /** A picture watermark as an export draws it. */
@@ -229,7 +216,8 @@ async function filesOf(
       from: photoId,
     });
     for (const [k, file] of made.entries()) {
-      const blob = await withResolution(
+      // At its own depth, its pixels untouched.
+      const blob = await withDensity(
         await withInfo(
           file.blob,
           exportedInfo(photo.info, each.metadata),

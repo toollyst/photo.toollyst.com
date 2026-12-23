@@ -1,12 +1,24 @@
-import { type Deflate, deflate } from './deflate';
+import { type FilePart, sizeOf } from './blob-parts';
+import { type Deflater, platformDeflater } from './deflate';
+import {
+  type BandLimits,
+  type FloatRows,
+  placedRows,
+  rowsOf,
+} from './float-bands';
 import {
   type FloatPicture,
   linearOf,
   linearSrgbIcc,
   inflate as platformInflate,
-  sample16,
 } from './float-picture';
 import { packBitsDecode } from './packbits';
+import {
+  predictedPlane,
+  rawChannels,
+  rawPlaneOf,
+  zippedChannels,
+} from './psd-bands';
 import {
   eachImageRow,
   infoBlockAt,
@@ -16,7 +28,6 @@ import {
   layoutOf,
   resourceBlocks,
 } from './psd-channels';
-import { zipPredicted } from './psd-file';
 import { laidOut, PsdWriter } from './psd-writer';
 import type { Inflate } from './tiff';
 
@@ -45,21 +56,35 @@ import type { Inflate } from './tiff';
  * - A PSB when the 8-bit file is one or past what a PSD holds (2 GB, the
  *   file or any length in it, its channels as encoded): a PSD's long
  *   additional info blocks then widened as a PSB holds them.
- * Pure but for the platform's (De)compression streams, unless `pack` and
- * `inflate` are given.
+ * What is given is read a band of rows at a time and written as Blobs, so
+ * no picture is whole in memory; the 8-bit file may then be a skeleton, a
+ * 1 × 1 document with no pixels (`size` says the real one): everything a
+ * file says, in a few KB, whatever the document's size.
+ * Pure but for the platform's (De)compression streams, unless `deflater`
+ * and `inflate` are given.
  */
 
 /** A layer's pixels at full precision: straight RGBA in the working space, its top left on the canvas. */
-export type DeepPsdLayer = { picture: FloatPicture; left: number; top: number };
+export type DeepPsdLayer = {
+  picture: FloatPicture | FloatRows;
+  left: number;
+  top: number;
+};
 
 export type DeepPsdOptions = {
   depth: 16 | 32;
   /** Each layer record's pixels, by its layer id; a record not here keeps its own. */
   layers?: ReadonlyMap<number, DeepPsdLayer>;
   /** The document drawn together, the file's size, straight alpha. */
-  composite?: FloatPicture;
-  /** The alpha channels (saved selections), the file's size, 0–1, in order. */
-  alphas?: readonly Float32Array[];
+  composite?: FloatPicture | FloatRows;
+  /** The alpha channels (saved selections), the file's size, one float a pixel, 0–1, in order. */
+  alphas?: readonly (Float32Array | FloatRows)[];
+  /**
+   * The document's size when the 8-bit file is a skeleton of another:
+   * every layer with pixels, the composite and every alpha channel must
+   * then be given.
+   */
+  size?: { width: number; height: number };
   /** The ICC profile the samples are in: at 32 bits a linear one, linear sRGB when not given. */
   icc?: Uint8Array;
   /** A PSB even from a PSD; on its own when the 8-bit file is one or past 2 GB. */
@@ -231,24 +256,6 @@ async function eightBitPlane(
   return plane;
 }
 
-/** Channel `c` (0–3: R, G, B, alpha) of `layer` laid in `box` as 0–1 values (transparent outside it). */
-function planeOfLayer(layer: DeepPsdLayer, c: number, b: Box): Float32Array {
-  const w = width(b);
-  const h = height(b);
-  const plane = new Float32Array(w * h);
-  const { picture } = layer;
-  for (let y = 0; y < h; y++) {
-    const py = b.top + y - layer.top;
-    if (py < 0 || py >= picture.height) continue;
-    for (let x = 0; x < w; x++) {
-      const px = b.left + x - layer.left;
-      if (px < 0 || px >= picture.width) continue;
-      plane[y * w + x] = picture.data[(py * picture.width + px) * 4 + c];
-    }
-  }
-  return plane;
-}
-
 /** Colors as a 32-bit file holds them: linear light. */
 const toLinear = (plane: Float32Array) => {
   for (let i = 0; i < plane.length; i++) plane[i] = linearOf(plane[i]);
@@ -261,17 +268,51 @@ async function deepChannel(
   w: number,
   h: number,
   depth: 16 | 32,
-  pack: Deflate,
-): Promise<Uint8Array[]> {
+  deflater: Deflater,
+): Promise<FilePart[]> {
   if (!w || !h) return [Uint8Array.of(0, 0)];
-  return [Uint8Array.of(0, 3), await zipPredicted(plane, w, h, depth, pack)];
+  return [
+    Uint8Array.of(0, 3),
+    await deflater.pack(predictedPlane(plane, 0, 1, w, h, depth)),
+  ];
 }
 
 /** The layer records with their channels made deep: each channel's parts, in the record's order. */
 type DeepRecords = {
   count: number;
-  records: { record: RecordPart; made: Uint8Array[][] }[];
+  records: { record: RecordPart; made: FilePart[][] }[];
 };
+
+/** The color and transparency channels of a record: those a layer given holds. */
+const isDrawn = ({ id }: Channel) => id >= -1 && id < 3;
+
+/** A given layer's channels, by their ids, laid in the record's box (transparent outside it). */
+async function givenChannels(
+  layer: DeepPsdLayer,
+  { box, channels }: RecordPart,
+  depth: 16 | 32,
+  deflater: Deflater,
+  limits: BandLimits,
+): Promise<Map<number, FilePart[]>> {
+  const ids = channels.filter(isDrawn).map(({ id }) => id);
+  const size = { width: width(box), height: height(box) };
+  if (!size.width || !size.height) {
+    return new Map(ids.map((id) => [id, [Uint8Array.of(0, 0)]]));
+  }
+  const source = placedRows(rowsOf(layer.picture), size, {
+    x: layer.left - box.left,
+    y: layer.top - box.top,
+  });
+  const zipped = await zippedChannels(
+    source,
+    ids.map((id) => (id === -1 ? 3 : id)),
+    depth,
+    depth === 32,
+    deflater,
+    limits,
+  );
+  return new Map(ids.map((id, k) => [id, [Uint8Array.of(0, 3), ...zipped[k]]]));
+}
 
 /** Every layer record's channels at `options.depth`, encoded (what does not hang on PSD or PSB). */
 async function deepRecords(
@@ -279,8 +320,9 @@ async function deepRecords(
   layout: Layout,
   start: number,
   options: DeepPsdOptions,
-  pack: Deflate,
+  deflater: Deflater,
   inflate: Inflate,
+  limits: BandLimits,
 ): Promise<DeepRecords> {
   const { big } = layout;
   const { depth } = options;
@@ -289,29 +331,31 @@ async function deepRecords(
   const deep: DeepRecords['records'] = [];
   let at = data;
   for (const record of records) {
-    const given =
+    const layer =
       record.id === null ? undefined : options.layers?.get(record.id);
-    const made: Uint8Array[][] = [];
+    const given = layer
+      ? await givenChannels(layer, record, depth, deflater, limits)
+      : null;
+    const made: FilePart[][] = [];
     for (const { id, length } of record.channels) {
       const body = bytes.subarray(at + 2, at + length);
       const compression = length >= 2 ? view.getUint16(at) : 0;
       at += length;
+      const own = given?.get(id);
+      if (own) {
+        made.push(own);
+        continue;
+      }
       const b =
         id === -2 ? record.mask : id === -3 ? record.realMask : record.box;
       const w = b ? width(b) : 0;
       const h = b ? height(b) : 0;
-      const color = id >= 0 && id < 3;
-      let plane: Float32Array;
-      if (given && b && id >= -1 && id < 3) {
-        plane = planeOfLayer(given, id === -1 ? 3 : id, b);
-      } else {
-        plane =
-          w && h && length > 2
-            ? await eightBitPlane(body, compression, w, h, big, inflate)
-            : new Float32Array(w * h);
-      }
-      if (depth === 32 && color) toLinear(plane);
-      made.push(await deepChannel(plane, w, h, depth, pack));
+      const plane =
+        w && h && length > 2
+          ? await eightBitPlane(body, compression, w, h, big, inflate)
+          : new Float32Array(w * h);
+      if (depth === 32 && id >= 0 && id < 3) toLinear(plane);
+      made.push(await deepChannel(plane, w, h, depth, deflater));
     }
     deep.push({ record, made });
   }
@@ -339,7 +383,7 @@ function deepLayerInfo(
     recordBytes.i32(box.right);
     recordBytes.u16(record.channels.length);
     record.channels.forEach(({ id }, k) => {
-      const length = made[k].reduce((sum, part) => sum + part.length, 0);
+      const length = made[k].reduce((sum, part) => sum + sizeOf(part), 0);
       recordBytes.i16(id);
       recordBytes.size(length, big);
       for (const part of made[k]) channelBytes.push(part);
@@ -365,18 +409,9 @@ function deepLayerInfo(
   return out;
 }
 
-/**
- * The file's own image as planes, as the deep file holds them (colors
- * linear light at 32 bits, over white where see-through): from the
- * composite and alpha channels given, else its own 8-bit channels.
- */
-function ownPlanes(
-  bytes: Uint8Array,
-  layout: Layout,
-  options: DeepPsdOptions,
-): Float32Array[] {
+/** The file's own 8-bit image, a plane of 0–1 values a channel. */
+function eightBitImage(bytes: Uint8Array, layout: Layout): Float32Array[] {
   const { width: w, height: h, channels } = layout;
-  const { depth, composite } = options;
   const planes = Array.from(
     { length: channels },
     () => new Float32Array(w * h),
@@ -386,52 +421,93 @@ function ownPlanes(
     for (let x = 0; x < w; x++) plane[y * w + x] = row[x] / 255;
   });
   if (!read) throw new Error('This Photoshop file’s picture can’t be read.');
-  const alphaAt = layout.transparency ? 3 : -1;
-  if (composite && (composite.width !== w || composite.height !== h)) {
-    throw new Error('The picture is not the Photoshop file’s size.');
-  }
-  for (let p = 0; p < w * h; p++) {
-    if (composite && alphaAt >= 0) {
-      planes[alphaAt][p] = composite.data[p * 4 + 3];
-    }
-    const a = alphaAt >= 0 ? Math.min(1, Math.max(0, planes[alphaAt][p])) : 1;
-    for (let c = 0; c < 3; c++) {
-      let v = planes[c][p];
-      if (composite) v = composite.data[p * 4 + c];
-      // The 8-bit file's colors are over white already: taken off first.
-      else if (a > 0 && a < 1) v = (v - 1 + a) / a;
-      if (depth === 32) v = linearOf(v);
-      // The own image of a see-through document: colors over white.
-      planes[c][p] = a < 1 ? v * a + 1 - a : v;
-    }
-  }
-  const first = 3 + (alphaAt >= 0 ? 1 : 0);
-  for (const [k, alpha] of (options.alphas ?? []).entries()) {
-    if (first + k >= channels) {
-      throw new Error('There are more alpha channels than the file has.');
-    }
-    if (alpha.length !== w * h) {
-      throw new Error('An alpha channel is not the Photoshop file’s size.');
-    }
-    planes[first + k].set(alpha);
-  }
   return planes;
 }
 
-/** The own image, raw, at `depth`: its compression, then channel after channel, row by row (a part each). */
-function rawImage(planes: Float32Array[], depth: 16 | 32): Uint8Array[] {
-  const step = depth / 8;
-  const parts = [Uint8Array.of(0, 0)];
-  for (const plane of planes) {
-    const out = new Uint8Array(plane.length * step);
-    const view = new DataView(out.buffer);
-    for (let i = 0, at = 0; i < plane.length; i++, at += step) {
-      if (depth === 16) view.setUint16(at, sample16(plane[i]));
-      else view.setFloat32(at, plane[i]);
-    }
-    parts.push(out);
+/** One float a pixel in memory, given by rows. */
+const planeRows = (
+  plane: Float32Array,
+  { width, height }: { width: number; height: number },
+): FloatRows => ({
+  width,
+  height,
+  rows: (top, rows) => plane.slice(top * width, (top + rows) * width),
+});
+
+/**
+ * The file's own image as the deep file holds it, raw: its compression,
+ * then channel after channel (colors linear light at 32 bits, over white
+ * where see-through), from the composite and alpha channels given, else
+ * its own 8-bit channels.
+ */
+async function ownImage(
+  bytes: Uint8Array,
+  layout: Layout,
+  size: { width: number; height: number },
+  options: DeepPsdOptions,
+  limits: BandLimits,
+): Promise<FilePart[]> {
+  const { width: w, height: h } = size;
+  const { depth, alphas = [] } = options;
+  const composite = options.composite && rowsOf(options.composite);
+  if (composite && (composite.width !== w || composite.height !== h)) {
+    throw new Error('The picture is not the Photoshop file’s size.');
   }
-  return parts;
+  const seeThrough = layout.transparency;
+  const drawn = seeThrough ? 4 : 3;
+  const extra = layout.channels - drawn;
+  if (alphas.length > extra) {
+    throw new Error('There are more alpha channels than the file has.');
+  }
+  const given = alphas.map((alpha): FloatRows => {
+    const fits =
+      'rows' in alpha
+        ? alpha.width === w && alpha.height === h
+        : alpha.length === w * h;
+    if (!fits) {
+      throw new Error('An alpha channel is not the Photoshop file’s size.');
+    }
+    return 'rows' in alpha ? alpha : planeRows(alpha, size);
+  });
+  let kept: Float32Array[] | null = null;
+  if (!composite || alphas.length < extra) {
+    if (options.size) {
+      throw new Error('A skeleton’s picture and alpha channels must be given.');
+    }
+    kept = eightBitImage(bytes, layout);
+  }
+  const own = kept;
+  const source: FloatRows =
+    composite ??
+    ({
+      ...size,
+      rows(top, rows) {
+        const out = new Float32Array(w * rows * 4);
+        for (let c = 0; own && c < drawn; c++) {
+          for (let p = 0; p < w * rows; p++)
+            out[p * 4 + c] = own[c][top * w + p];
+        }
+        return out;
+      },
+    } satisfies FloatRows);
+  const parts = await rawChannels(source, drawn, depth, limits, (floats) => {
+    for (let p = 0; p < floats.length; p += 4) {
+      const a = seeThrough ? Math.min(1, Math.max(0, floats[p + 3])) : 1;
+      for (let c = 0; c < 3; c++) {
+        let v = floats[p + c];
+        // The 8-bit file's colors are over white already: taken off first.
+        if (!composite && a > 0 && a < 1) v = (v - 1 + a) / a;
+        if (depth === 32) v = linearOf(v);
+        // The own image of a see-through document: colors over white.
+        floats[p + c] = a < 1 ? v * a + 1 - a : v;
+      }
+    }
+  });
+  for (let k = 0; k < extra; k++) {
+    const plane = given[k] ?? (own && planeRows(own[drawn + k], size));
+    if (plane) parts.push(...(await rawPlaneOf(plane, depth, limits)));
+  }
+  return [Uint8Array.of(0, 0), ...parts];
 }
 
 /**
@@ -442,18 +518,20 @@ function rawImage(planes: Float32Array[], depth: 16 | 32): Uint8Array[] {
 export async function deepenPsd(
   bytes: Uint8Array,
   options: DeepPsdOptions,
-  pack: Deflate = deflate,
+  deflater: Deflater = platformDeflater,
   inflate: Inflate = platformInflate,
+  limits: BandLimits = {},
 ): Promise<Blob> {
-  return (await deepPsdParts(bytes, options, pack, inflate)).blob();
+  return (await deepPsdParts(bytes, options, deflater, inflate, limits)).blob();
 }
 
 /** `deepenPsd`'s file as its parts, laid out. */
 export async function deepPsdParts(
   bytes: Uint8Array,
   options: DeepPsdOptions,
-  pack: Deflate = deflate,
+  deflater: Deflater = platformDeflater,
   inflate: Inflate = platformInflate,
+  limits: BandLimits = {},
 ): Promise<PsdWriter> {
   const layout = layoutOf(bytes);
   if (!layout) throw new Error('This is not a Photoshop file.');
@@ -461,11 +539,15 @@ export async function deepPsdParts(
     throw new Error('Only an 8-bit RGB Photoshop file is made deeper.');
   }
   const { depth } = options;
+  const documentSize = options.size ?? layout;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-  // The header (its depth) and the color mode data, as they were.
+  // The header (its size and depth) and the color mode data, as they were.
   const head = bytes.slice(0, layout.resources[0] - 4);
-  new DataView(head.buffer).setUint16(22, depth);
+  const headView = new DataView(head.buffer);
+  headView.setUint32(14, documentSize.height);
+  headView.setUint32(18, documentSize.width);
+  headView.setUint16(22, depth);
 
   // The image resources, the profile set when there is one to set.
   const icc = options.icc ?? (depth === 32 ? linearSrgbIcc() : undefined);
@@ -507,11 +589,12 @@ export async function deepPsdParts(
           layout,
           sectionStart + size,
           options,
-          pack,
+          deflater,
           inflate,
+          limits,
         )
       : null;
-  const own = rawImage(ownPlanes(bytes, layout, options), depth);
+  const own = await ownImage(bytes, layout, documentSize, options, limits);
 
   const write = (big: boolean) => {
     // A PSD made a PSB: its additional info blocks widened.

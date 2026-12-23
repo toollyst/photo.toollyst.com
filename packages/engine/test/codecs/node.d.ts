@@ -30,3 +30,10 @@ declare module 'node:os' {
 declare module 'node:path' {
   export function join(...parts: string[]): string;
 }
+
+declare module 'node:crypto' {
+  export function createHash(name: string): {
+    update(data: Uint8Array): void;
+    digest(encoding: 'hex'): string;
+  };
+}

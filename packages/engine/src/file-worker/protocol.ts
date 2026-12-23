@@ -57,6 +57,23 @@ export type FilePortRequest =
   /** Bytes (handed over) compressed as zlib (`deflate`): answers with them. */
   | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> }
   /**
+   * One zlib stream made a piece at a time (`deflateStream`), named by
+   * `key` on this port: opened, then bytes (handed over) put in, each
+   * answered with what has come out by then, then finished with the rest.
+   * What is asked of a stream is done in order. `STREAM_GONE` for a key
+   * not open here (the worker was started again).
+   */
+  | { id: number; type: 'stream-open'; key: number }
+  | {
+      id: number;
+      type: 'stream-push';
+      key: number;
+      bytes: Uint8Array<ArrayBuffer>;
+    }
+  | { id: number; type: 'stream-finish'; key: number }
+  /** Let go unfinished; answers at once, whether it was open or not. */
+  | { id: number; type: 'stream-abort'; key: number }
+  /**
    * A reference photos are lined up with (gray, `width` × `height`), by
    * `key`: worked out at once (`stack/align.ts`'s `aligner`) and kept for
    * the `align` questions with that key (the newest `REFERENCES_KEPT`);
@@ -94,12 +111,15 @@ export const REFERENCES_KEPT = 4;
 /** What an `align` question for a reference not kept fails with: the reference is given again. */
 export const REFERENCE_GONE = 'That reference is not kept here.';
 
+/** What a question about a stream not open here fails with. */
+export const STREAM_GONE = 'Saving the pixels stopped. Try again.';
+
 /** The window tells a file worker. */
 export type FileWorkerRequest =
   /** A port the render worker asks on. */
   | { type: 'port'; port: MessagePort }
   /**
-   * For tests: the next band this worker deflates first holds its thread
+   * For tests: the next band or stream's bytes this worker deflates first hold its thread
    * `ms`, as a slow Deflate would, and says `holding` when it starts.
    */
   | { type: 'hold'; ms: number };

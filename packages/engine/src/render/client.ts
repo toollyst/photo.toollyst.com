@@ -1,3 +1,4 @@
+import type { Deflater, DeflateStream } from '../codecs/deflate';
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { ColorSettings } from '../color/settings';
 import type { Size } from '../core/types';
@@ -37,6 +38,7 @@ import type {
   StepJob,
   StepProgress,
   StepReport,
+  StreamStep,
   SvgPage,
   TraceJob,
   WorkerMessage,
@@ -442,6 +444,39 @@ function ask<T>(
     });
     post(request(id), transfer);
   });
+}
+
+/** Each stream's key (`deflate-stream`). */
+let streaming = 0;
+
+/** A zlib stream made on a file worker, for `renderEngine.deflater`. */
+function openStream(): DeflateStream {
+  const key = ++streaming;
+  const step = (step: StreamStep) =>
+    ask<Uint8Array>(
+      (id) => ({ type: 'deflate-stream', id, key, step }),
+      step.do === 'push' ? [step.bytes.buffer] : [],
+    );
+  // In order: the render worker has it open before the first bytes come.
+  const opened = step({ do: 'open' });
+  opened.catch(() => {});
+  return {
+    async push(bytes) {
+      await opened;
+      const own =
+        bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+          ? (bytes as Uint8Array<ArrayBuffer>)
+          : bytes.slice();
+      return step({ do: 'push', bytes: own });
+    },
+    async finish() {
+      await opened;
+      return step({ do: 'finish' });
+    },
+    abort() {
+      step({ do: 'abort' }).catch(() => {});
+    },
+  };
 }
 
 export const renderEngine = {
@@ -903,6 +938,16 @@ export const renderEngine = {
       [own.buffer],
     );
   },
+
+  /**
+   * Compresses as zlib on the file workers for an encoder in the window:
+   * `deflate`, and a stream a piece at a time for bytes too large to hold
+   * (a Photoshop file's channels).
+   */
+  deflater: {
+    pack: (bytes): Promise<Uint8Array> => renderEngine.deflate(bytes),
+    open: openStream,
+  } as Deflater,
 
   /**
    * A picture file the person opens that the browser can't decode (TIFF,

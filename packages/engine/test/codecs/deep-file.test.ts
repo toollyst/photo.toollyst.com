@@ -6,10 +6,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type DeepFile,
+  encodeDeepFile as deepFile,
   deepFileOf,
-  encodeDeepFile,
 } from '../../src/codecs/deep-file';
-import { deflate } from '../../src/codecs/deflate';
+import {
+  type Deflater,
+  deflate,
+  deflateStream,
+} from '../../src/codecs/deflate';
 import { decodeExr } from '../../src/codecs/exr-read';
 import { floatsOfBytes, linearIccOf } from '../../src/codecs/float-picture';
 import { decodePngFloat } from '../../src/codecs/png-float';
@@ -29,6 +33,10 @@ import {
  * 8-bit engine draws (its bytes / 255) read back by our own decoders as
  * those levels, deflated where the caller says.
  */
+
+/** `encodeDeepFile`'s file as bytes. */
+const encodeDeepFile = async (...args: Parameters<typeof deepFile>) =>
+  new Uint8Array(await (await deepFile(...args)).blob.arrayBuffer());
 
 /** Every byte level across, some see-through when `clear`: the 8-bit engine's RGBA. */
 function levels(clear: boolean) {
@@ -209,9 +217,15 @@ describe('the 8-bit engine’s bytes in a deep file', () => {
     const picture = { width, height, data: floatsOfBytes(data) };
     for (const file of FILES) {
       let asked = 0;
-      const elsewhere = async (bytes: Uint8Array) => {
-        asked += 1;
-        return deflate(bytes);
+      const elsewhere: Deflater = {
+        pack: async (bytes) => {
+          asked += 1;
+          return deflate(bytes);
+        },
+        open: () => {
+          asked += 1;
+          return deflateStream();
+        },
       };
       const made = await encodeDeepFile(picture, file, elsewhere);
       expect(asked).toBeGreaterThan(0);
@@ -228,7 +242,7 @@ describe('the 8-bit engine’s bytes in a deep file', () => {
     const { decode } = extendedCurve(curve);
     const seen: Float32Array[] = [];
     for (const file of FILES) {
-      const bytes = await encodeDeepFile(picture, file, deflate, 'adobe-rgb');
+      const bytes = await encodeDeepFile(picture, file, undefined, 'adobe-rgb');
       const back = await read(file, bytes);
       expect(back.bits).toBe(file.bits);
       if (file.type === 'image/x-exr') {
@@ -283,7 +297,7 @@ describe('the 8-bit engine’s bytes in a deep file', () => {
     const { width, height, data } = levels(false);
     const picture = { width, height, data: floatsOfBytes(data) };
     for (const file of FILES) {
-      const bytes = await encodeDeepFile(picture, file, deflate, 'srgb');
+      const bytes = await encodeDeepFile(picture, file, undefined, 'srgb');
       expect(bytes).toEqual(await encodeDeepFile(picture, file));
       const back = await read(file, bytes);
       if (file.type === 'image/x-exr') {

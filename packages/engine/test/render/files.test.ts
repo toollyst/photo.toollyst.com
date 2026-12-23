@@ -1,6 +1,9 @@
+import { inflateSync } from 'node:zlib';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
+import { type DeflateStream, deflateStream } from '../../src/codecs/deflate';
 import {
+  deflateBand,
   type FloatSamples,
   readFloatTiff,
   writeFloatTiff,
@@ -9,6 +12,7 @@ import { writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES } from '../../src/color/profiles';
 import { toWorkingSpace } from '../../src/color/working-space';
 import {
+  deflateStreamOnFiles,
   pixelBytesOf,
   pixelFileOfBytes,
   pixelFileOfFloats,
@@ -16,6 +20,7 @@ import {
   readPixelFileBands,
   writePixelFile,
 } from '../../src/render/files';
+import { GivenPorts } from '../../src/render/given-ports';
 import { fileWorkerCount } from '../../src/render/worker-pool';
 import { fileThreads } from './file-threads';
 
@@ -32,6 +37,7 @@ const calls = vi.hoisted(() => ({ deflate: 0, inflate: 0 }));
 vi.mock('../../src/codecs/deflate', async (original) => {
   const real = await original<typeof import('../../src/codecs/deflate')>();
   return {
+    ...real,
     deflate: (bytes: Uint8Array) => {
       calls.deflate++;
       return real.deflate(bytes);
@@ -77,6 +83,10 @@ function awkward(length: number): Float32Array {
   }
   return new Float32Array(words.buffer);
 }
+
+/** The pieces as one. */
+const joined = async (pieces: Uint8Array[]) =>
+  new Uint8Array(await new Blob(pieces as BlobPart[]).arrayBuffer());
 
 /** The bands of a picture, as the render worker reads them off its canvas: a buffer each. */
 const bandsOf =
@@ -226,6 +236,94 @@ describe('the file workers', () => {
     expect(threads.asked()).toBe(before + 1);
     expect(pool.running).toHaveLength(THREADS);
     expect(sameBits((await readPixelFile(file)).data, data)).toBe(true);
+  });
+
+  it('have no more floats out than allowed, a band behind a slow one counted', async () => {
+    const [width, height] = [100, 256 * 9];
+    const size = 100 * 256 * 16;
+    const kept: { band: Float32Array; top: number }[] = [];
+    let most = 0;
+    const data = awkward(width * height * 4);
+    const sync = bandsOf(data, width, 4);
+    const alone = await writeFloatTiff({ width, height, data });
+    // No answer comes for the first band until the others are asked for.
+    const answers: (() => void)[] = [];
+    const spied = vi
+      .spyOn(GivenPorts.prototype, 'ask')
+      .mockImplementation((_port, request) => {
+        const { band, rows } = request(0) as {
+          band: Float32Array;
+          rows: number;
+        };
+        return new Promise((resolve) => {
+          answers.push(() =>
+            resolve(deflateBand(band, width, rows, 4) as never),
+          );
+        });
+      });
+    try {
+      let done = false;
+      const written = writePixelFile(
+        { width, height, samples: 4 },
+        (top, rows) => {
+          const band = sync(top, rows);
+          kept.push({ band, top });
+          return band;
+        },
+        { held: 3 * size, part: 1000 },
+      ).finally(() => {
+        done = true;
+      });
+      let answered = 0;
+      while (!done) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        // Those out: read, not answered, or answered behind one that isn't.
+        most = Math.max(most, kept.length - answered);
+        expect(kept.length - answered).toBeLessThanOrEqual(3);
+        const waiting = answers.slice(answered, kept.length).reverse();
+        answered = kept.length;
+        for (const answer of waiting) answer();
+      }
+      expect(most).toBe(3);
+      expect(await sameBytes(await written, alone)).toBe(true);
+    } finally {
+      spied.mockRestore();
+    }
+  });
+
+  it('make one zlib stream a piece at a time, in order, the bytes this thread makes', async () => {
+    const pieces = [40_000, 1, 70_001, 3].map((length, k) =>
+      Uint8Array.from({ length }, (_, i) => (i * (k + 7)) % 253),
+    );
+    const make = async (stream: DeflateStream) => {
+      const out: Uint8Array[] = [];
+      for (const piece of pieces) out.push(await stream.push(piece.slice()));
+      out.push(await stream.finish());
+      return joined(out);
+    };
+    const [a, b] = await Promise.all([
+      make(deflateStreamOnFiles()),
+      make(deflateStreamOnFiles()),
+    ]);
+    expect([...inflateSync(a)]).toEqual([...(await joined(pieces))]);
+    expect(b).toEqual(a);
+    expect(await make(deflateStream())).toEqual(a);
+  });
+
+  it('do not know a stream let go, or one from before they stopped', async () => {
+    const piece = () => new Uint8Array(1000);
+    const gone = deflateStreamOnFiles();
+    await gone.push(piece());
+    gone.abort();
+    await expect(gone.push(piece())).rejects.toThrow(/stopped/);
+    const lost = deflateStreamOnFiles();
+    await lost.push(piece());
+    pool.fail(new Error('Killed.'));
+    await expect(lost.push(piece())).rejects.toThrow(/stopped/);
+    // The next one works.
+    const next = deflateStreamOnFiles();
+    await next.push(piece());
+    expect((await next.finish()).length).toBeGreaterThan(0);
   });
 
   it('give the window bytes both ways, deflating and inflating none here (RT-143)', async () => {

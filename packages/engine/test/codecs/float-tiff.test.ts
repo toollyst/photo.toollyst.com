@@ -16,6 +16,7 @@ import {
   writeFloatTiff,
 } from '../../src/codecs/float-tiff';
 import { decodeTiffFloat } from '../../src/codecs/tiff';
+import { TiffPieces } from '../../src/codecs/tiff-file';
 
 /*
  * The app's pixel assets as float TIFF (RT-129): every float's bits come
@@ -289,14 +290,16 @@ describe('float TIFF', () => {
       const data = awkward(width, height).subarray(0, width * height * samples);
       const whole = await writeFloatTiff({ width, height, data, samples });
       // Each band a buffer of its own, deflated apart, then put together.
-      const tiles: Uint8Array[] = [];
+      const tiles = new TiffPieces();
       let top = 0;
       for (const rows of floatTiffBandRows(height)) {
         const band = data.slice(
           top * width * samples,
           (top + rows) * width * samples,
         );
-        tiles.push(...(await deflateBand(band, width, rows, samples)));
+        for (const tile of await deflateBand(band, width, rows, samples)) {
+          tiles.add(tile);
+        }
         top += rows;
       }
       const parts = assembleFloatTiff({ width, height, samples }, tiles);

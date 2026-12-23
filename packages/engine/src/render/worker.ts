@@ -17,6 +17,7 @@ import {
   pixelFileOfBytes,
   pixelFileOfFloats,
   warmAligners,
+  windowStream,
 } from './files';
 import { copyOf, frameOf } from './frames';
 import {
@@ -355,6 +356,13 @@ scope.onmessage = ({ data }) => {
         data.id,
         () => deflateOnFiles(data.bytes),
         (value) => [(value as Uint8Array).buffer],
+      );
+      break;
+    case 'deflate-stream':
+      void reply(
+        data.id,
+        () => windowStream(data.key, data.step),
+        (value) => (value ? [(value as Uint8Array).buffer] : []),
       );
       break;
     case 'decode-picture':

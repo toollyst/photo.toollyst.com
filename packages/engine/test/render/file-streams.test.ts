@@ -3,7 +3,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { deflate, inflateFile } from '../../src/codecs/deflate';
 import { openedBytesOf } from '../../src/codecs/opened-file';
 import { encodePng8 } from '../../src/codecs/png8';
-import { decodeTiff, encodeDeepTiff, encodeTiff } from '../../src/codecs/tiff';
+import { decodeTiff, encodeTiff } from '../../src/codecs/tiff';
 import { pdfxFor } from '../../src/color/pdfx';
 import { writeCmykPdf } from '../../src/render/export/pdf-file';
 import {
@@ -11,6 +11,7 @@ import {
   inflateOnFiles,
   openedFileBytes,
 } from '../../src/render/files';
+import { encodeDeepTiff } from '../../testing/deep-files';
 import { fileThreads } from './file-threads';
 
 /*

@@ -5,9 +5,10 @@ import {
   SRGB_CURVE,
 } from '../color/profiles';
 import { extendedCurve } from '../color/working-space';
-import { type Deflate, deflate } from './deflate';
+import { type Deflater, platformDeflater } from './deflate';
 import { encodeExr } from './exr';
-import { type FloatPicture, linearIccOf } from './float-picture';
+import { type BandLimits, type FloatRows, rowsOf } from './float-bands';
+import { curveInPlace, type FloatPicture, linearIccOf } from './float-picture';
 import { spaceProfile } from './icc-embed';
 import { encodePng16 } from './png16';
 import { encodeDeepTiff } from './tiff';
@@ -21,12 +22,10 @@ import { encodeDeepTiff } from './tiff';
  * profile put them) and the file says so: that space's profile embedded
  * at 16 bits (none for sRGB, which a file without one means), its linear
  * one at 32, the samples taken out of its own tone curve; an OpenEXR
- * names the space's primaries (`chromaticities`). It takes the float
- * picture, so the GPU engine's readout (`floatPictureOf`) goes straight
- * in; until that engine replaces the 8-bit one (docs/high-bit-pipeline.md,
- * P7), the picture is the 8-bit engine's bytes / 255, a valid file of
- * those levels. `pack` deflates (the render worker's file workers). Pure
- * but for it.
+ * names the space's primaries (`chromaticities`). It takes the picture a
+ * band of rows at a time (`FloatRows`) and gives the file as a Blob of
+ * parts, so its memory does not grow with the picture's (E-06). `deflater`
+ * deflates (the render worker's file workers). Pure but for it.
  */
 
 /** A file type and the bits a sample it holds, deeper than 8. */
@@ -48,56 +47,69 @@ export function deepFileOf(type: string, bits: number): DeepFile | null {
 }
 
 /** The picture's colors as linear light in `space`'s primaries: its tone curve undone, any number. */
-function linearIn(picture: FloatPicture, space: RgbSpaceId): FloatPicture {
+function linearIn(source: FloatRows, space: RgbSpaceId): FloatRows {
   const curve = RGB_SPACES[space].shaper?.curves[0] ?? SRGB_CURVE;
   const { decode } = extendedCurve(curve);
-  const { data } = picture;
-  const out = new Float32Array(data.length);
-  for (let i = 0; i < data.length; i += 4) {
-    out[i] = decode(data[i]);
-    out[i + 1] = decode(data[i + 1]);
-    out[i + 2] = decode(data[i + 2]);
-    out[i + 3] = data[i + 3];
-  }
-  return { width: picture.width, height: picture.height, data: out };
+  return {
+    width: source.width,
+    height: source.height,
+    async rows(top, rows) {
+      const floats = await source.rows(top, rows);
+      curveInPlace(floats, decode);
+      return floats;
+    },
+  };
 }
 
-/** The picture, its numbers in `space`, as the deep file `file` names. */
-export function encodeDeepFile(
-  picture: FloatPicture,
+/** The picture, its numbers in `space`, as the deep file `file` names; `bigTiff` when that is a BigTIFF. */
+export async function encodeDeepFile(
+  picture: FloatPicture | FloatRows,
   file: DeepFile,
-  pack: Deflate = deflate,
+  deflater: Deflater = platformDeflater,
   space: RgbSpaceId = 'srgb',
-): Promise<Uint8Array> {
+  limits: BandLimits = {},
+): Promise<{ blob: Blob; bigTiff: boolean }> {
+  const source = rowsOf(picture);
   const own = spaceProfile(space);
+  const classic = (blob: Blob) => ({ blob, bigTiff: false });
   if (file.type === 'image/x-exr') {
     const pixelType = file.bits === 32 ? 'float' : 'half';
-    if (!own) return encodeExr(picture, { pixelType }, pack);
-    return encodeExr(
-      linearIn(picture, space),
-      {
-        pixelType,
-        transfer: 'as-given',
-        chromaticities: RGB_SPACE_XY[space],
-      },
-      pack,
+    if (!own) {
+      return classic(await encodeExr(source, { pixelType }, deflater, limits));
+    }
+    return classic(
+      await encodeExr(
+        linearIn(source, space),
+        {
+          pixelType,
+          transfer: 'as-given',
+          chromaticities: RGB_SPACE_XY[space],
+        },
+        deflater,
+        limits,
+      ),
     );
   }
   if (file.type === 'image/png') {
-    return encodePng16(
-      picture,
-      own ? { icc: own.icc, iccName: own.name } : {},
-      pack,
+    return classic(
+      await encodePng16(
+        source,
+        own ? { icc: own.icc, iccName: own.name } : {},
+        deflater,
+        limits,
+      ),
     );
   }
   if (file.bits === 16) {
-    return encodeDeepTiff(picture, { bits: 16, icc: own?.icc }, pack);
+    const options = { bits: 16, icc: own?.icc } as const;
+    return encodeDeepTiff(source, options, deflater, limits);
   }
   // sRGB: the writer's own linear light and profile.
-  if (!own) return encodeDeepTiff(picture, { bits: 32 }, pack);
+  if (!own) return encodeDeepTiff(source, { bits: 32 }, deflater, limits);
   return encodeDeepTiff(
-    linearIn(picture, space),
+    linearIn(source, space),
     { bits: 32, transfer: 'as-given', icc: linearIccOf(space) },
-    pack,
+    deflater,
+    limits,
   );
 }

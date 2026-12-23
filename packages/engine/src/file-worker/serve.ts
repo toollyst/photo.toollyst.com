@@ -1,4 +1,9 @@
-import { deflate, inflateFile } from '../codecs/deflate';
+import {
+  type DeflateStream,
+  deflate,
+  deflateStream,
+  inflateFile,
+} from '../codecs/deflate';
 import { deflateBand, inflateBand } from '../codecs/float-tiff';
 import type { PortReply } from '../render/given-ports';
 import { aligner, IDENTITY, type Warp, warmUpAligner } from '../stack/align';
@@ -6,6 +11,7 @@ import {
   type FilePortRequest,
   REFERENCE_GONE,
   REFERENCES_KEPT,
+  STREAM_GONE,
 } from './protocol';
 
 /*
@@ -23,10 +29,45 @@ let warmed = false;
 /** The references photos are lined up with, by their key, the newest last. */
 const references = new Map<number, (moving: Float32Array) => Warp>();
 
-/** Answers the render worker on `port`; `beforeDeflate` runs first on each band (a test's hold). */
+type StreamRequest = Extract<FilePortRequest, { type: `stream-${string}` }>;
+
+/** The streams one port has open, each doing what it is asked in order. */
+function streamsOf(beforeDeflate?: () => void) {
+  const open = new Map<
+    number,
+    { stream: DeflateStream; last: Promise<unknown> }
+  >();
+  return async (asked: StreamRequest): Promise<Uint8Array | null> => {
+    const { key } = asked;
+    if (asked.type === 'stream-open') {
+      open.set(key, { stream: deflateStream(), last: Promise.resolve() });
+      return null;
+    }
+    const kept = open.get(key);
+    if (asked.type === 'stream-abort') {
+      open.delete(key);
+      kept?.stream.abort();
+      return null;
+    }
+    if (!kept) throw new Error(STREAM_GONE);
+    const made = kept.last.then(() => {
+      if (asked.type === 'stream-finish') {
+        open.delete(key);
+        return kept.stream.finish();
+      }
+      beforeDeflate?.();
+      return kept.stream.push(asked.bytes);
+    });
+    kept.last = made;
+    return made;
+  };
+}
+
+/** Answers the render worker on `port`; `beforeDeflate` runs first on each band and each stream's bytes (a test's hold). */
 export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
   const reply = (answer: PortReply, transfer: Transferable[] = []) =>
     port.postMessage(answer, transfer);
+  const streams = streamsOf(beforeDeflate);
   port.onmessage = async ({ data }: MessageEvent<FilePortRequest>) => {
     try {
       if (data.type === 'deflate') {
@@ -72,6 +113,9 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
         if (!align) throw new Error(REFERENCE_GONE);
         const warp = align(data.moving);
         reply({ id: data.id, value: warp === IDENTITY ? null : warp });
+      } else if (data.type !== 'pack') {
+        const made = await streams(data);
+        reply({ id: data.id, value: made }, made ? [made.buffer] : []);
       } else {
         const packed = await deflate(data.bytes);
         reply({ id: data.id, value: packed }, [packed.buffer]);

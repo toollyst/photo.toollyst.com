@@ -12,7 +12,13 @@
 
 export { PHOTO_FILTERS } from './adjust/channels';
 export { encodeApng } from './codecs/apng';
+export type { Deflater } from './codecs/deflate';
 export { densityOf, withDensity } from './codecs/density';
+export {
+  type FloatRows,
+  placedRows,
+  rowsOf,
+} from './codecs/float-bands';
 export {
   bytesOfFloats,
   type FloatPicture,
@@ -21,6 +27,7 @@ export {
 export {
   FLOAT_TIFF_TYPE,
   type FloatPixels,
+  floatTiffRows,
   type InflateAtMost,
   isFloatTiff,
   readFloatTiff,
@@ -46,6 +53,7 @@ export {
 } from './codecs/opened-file';
 export { pictureSize, pngBits } from './codecs/picture-size';
 export { encodePng16 } from './codecs/png16';
+export { solidInBytes } from './codecs/psd-bands';
 export {
   type PsdChannel,
   type PsdPlanes,

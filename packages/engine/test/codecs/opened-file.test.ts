@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodeExr } from '../../src/codecs/exr';
 import type { FloatPicture } from '../../src/codecs/float-picture';
 import {
   decodeOpened,
   openedBytesOf,
   openedKindOf,
 } from '../../src/codecs/opened-file';
-import { encodePng16 } from '../../src/codecs/png16';
 import { encodePsd as psdFile } from '../../src/codecs/psd-file';
 import {
   decodeTiffInk,
   encodeCmykTiff,
-  encodeDeepTiff,
   encodeTiff,
   LowerPrecision,
 } from '../../src/codecs/tiff';
 import { writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES } from '../../src/color/profiles';
 import { toWorkingSpace } from '../../src/color/working-space';
+import {
+  encodeDeepTiff,
+  encodeExr,
+  encodePng16,
+} from '../../testing/deep-files';
 import { exrParts, NONE } from './exr-files';
 
 /** `encodePsd`'s file as bytes (it is a Blob of its parts). */

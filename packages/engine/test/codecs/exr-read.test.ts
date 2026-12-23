@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { encodeExr, halfOf } from '../../src/codecs/exr';
+import { halfOf } from '../../src/codecs/exr';
 import { decodeExr } from '../../src/codecs/exr-read';
 import { linearOf } from '../../src/codecs/float-picture';
 import { decodePngFloat } from '../../src/codecs/png-float';
-import { encodePng16 } from '../../src/codecs/png16';
 import { toWorkingSpace } from '../../src/color/working-space';
+import { encodeExr, encodePng16 } from '../../testing/deep-files';
 
 /*
  * OpenEXR read back at its own precision (docs/high-bit-pipeline.md, P2):

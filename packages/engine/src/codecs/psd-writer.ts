@@ -6,6 +6,8 @@
  * and a PSB can be far larger (RT-188). Pure.
  */
 
+import { type FilePart, sizeOf } from './blob-parts';
+
 /** Photoshop's media type. */
 export const PSD_TYPE = 'image/vnd.adobe.photoshop';
 
@@ -21,11 +23,12 @@ export class PsdTooLarge extends Error {
 
 /** Bytes written in order, as a list of parts joined only into a Blob. */
 export class PsdWriter {
-  readonly parts: Uint8Array[] = [];
+  readonly parts: FilePart[] = [];
   length = 0;
-  push(bytes: Uint8Array) {
-    this.parts.push(bytes);
-    this.length += bytes.length;
+  /** Bytes, or a Blob of them (a channel's, handed to the browser as it was made). */
+  push(part: FilePart) {
+    this.parts.push(part);
+    this.length += sizeOf(part);
   }
   private number(
     size: number,

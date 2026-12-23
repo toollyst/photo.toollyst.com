@@ -98,10 +98,8 @@ async function intoJpeg(
   );
 }
 
-async function intoPng(
-  bytes: Uint8Array<ArrayBuffer>,
-  packet: Uint8Array<ArrayBuffer>,
-) {
+/** A PNG with the packet in it, its pixels not read: they may be larger than a buffer. */
+async function intoPng(file: Blob, packet: Uint8Array<ArrayBuffer>) {
   // Keyword, no compression, no language or translated keyword: then the text.
   const body = new Uint8Array([
     ...ascii('iTXtXML:com.adobe.xmp\0'),
@@ -118,7 +116,7 @@ async function intoPng(
   view.setUint32(body.length + 4, await crc32(new Blob([body])));
   // Right after IHDR (8 + 25 bytes), before the pixels.
   const at = 33;
-  return new Blob([bytes.subarray(0, at), chunk, bytes.subarray(at)], {
+  return new Blob([file.slice(0, at), chunk, file.slice(at)], {
     type: 'image/png',
   });
 }
@@ -134,13 +132,10 @@ export async function withInfo(
 ): Promise<Blob> {
   const packet = xmpPacket(info, keywordList);
   if (!packet) return blob;
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const [first, second] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
   const xmp = new TextEncoder().encode(packet);
-  const made =
-    bytes[0] === 0xff && bytes[1] === 0xd8
-      ? await intoJpeg(bytes, xmp)
-      : bytes[0] === 0x89 && bytes[1] === 0x50
-        ? await intoPng(bytes, xmp)
-        : null;
-  return made ?? blob;
+  if (first === 0x89 && second === 0x50) return intoPng(blob, xmp);
+  if (first !== 0xff || second !== 0xd8) return blob;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return (await intoJpeg(bytes, xmp)) ?? blob;
 }

@@ -2,7 +2,8 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 import { linearOf, linearSrgbIcc } from '../../src/codecs/float-picture';
-import { decodeTiff, encodeDeepTiff, encodeTiff } from '../../src/codecs/tiff';
+import { decodeTiff, encodeTiff } from '../../src/codecs/tiff';
+import { encodeDeepTiff } from '../../testing/deep-files';
 
 /*
  * The 16- and 32-bit writer, read back by a small reader here that undoes

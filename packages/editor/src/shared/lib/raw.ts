@@ -95,13 +95,10 @@ export async function rawToPng(
   file: Blob,
 ): Promise<{ blob: Blob; bits: number; original?: undefined }> {
   const raw = await decode(new Uint8Array(await file.arrayBuffer()));
-  const bytes = await encodePng16(
+  const blob = await encodePng16(
     { width: raw.width, height: raw.height, data: developRawFloats(raw) },
     {},
-    renderEngine.deflate,
+    renderEngine.deflater,
   );
-  return {
-    blob: new Blob([bytes as BlobPart], { type: 'image/png' }),
-    bits: 16,
-  };
+  return { blob, bits: 16 };
 }

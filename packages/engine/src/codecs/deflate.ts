@@ -77,3 +77,86 @@ export async function inflateFile(
     throw error;
   }
 }
+
+/**
+ * One zlib stream made a piece at a time, for bytes too large to hold at
+ * once: the same bytes `deflate` makes of all of them. One piece at a
+ * time: the next goes in once `push` has answered.
+ */
+export type DeflateStream = {
+  /** Puts bytes in (they may be handed over, the caller's emptied); what has come out by then. */
+  push(bytes: Uint8Array): Promise<Uint8Array>;
+  /** Ends the stream; the rest of it. */
+  finish(): Promise<Uint8Array>;
+  /** Lets the stream go unfinished. */
+  abort(): void;
+};
+
+/** How bytes are compressed as zlib: all at once, and as a stream. */
+export type Deflater = { pack: Deflate; open: () => DeflateStream };
+
+/** `deflate` a piece at a time, on this thread. */
+export function deflateStream(): DeflateStream {
+  const { readable, writable } = new CompressionStream('deflate');
+  const writer = writable.getWriter();
+  const reader = readable.getReader();
+  let out: Uint8Array[] = [];
+  const read = (async () => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      out.push(value);
+    }
+  })();
+  // Heard at `finish`; a failure before it is the writer's too.
+  read.catch(() => {});
+  const taken = () => {
+    const bytes = new Uint8Array(out.reduce((sum, b) => sum + b.length, 0));
+    let at = 0;
+    for (const each of out) {
+      bytes.set(each, at);
+      at += each.length;
+    }
+    out = [];
+    return bytes;
+  };
+  return {
+    async push(bytes) {
+      await writer.write(bytes as BufferSource);
+      return taken();
+    },
+    async finish() {
+      await writer.close();
+      await read;
+      return taken();
+    },
+    abort() {
+      out = [];
+      writer.abort().catch(() => {});
+    },
+  };
+}
+
+/** Compresses on this thread. */
+export const platformDeflater: Deflater = {
+  pack: deflate,
+  open: deflateStream,
+};
+
+/**
+ * Runs `work` with streams opened by `open`; lets every one of them go
+ * when it fails, finished or not.
+ */
+export async function withStreams<T>(
+  count: number,
+  open: () => DeflateStream,
+  work: (streams: DeflateStream[]) => Promise<T>,
+): Promise<T> {
+  const streams = Array.from({ length: count }, open);
+  try {
+    return await work(streams);
+  } catch (error) {
+    for (const stream of streams) stream.abort();
+    throw error;
+  }
+}

@@ -2,7 +2,7 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 import { pngChunks } from '../../src/codecs/apng';
-import { encodePng16 } from '../../src/codecs/png16';
+import { encodePng16 } from '../../testing/deep-files';
 
 /** A 16-bit PNG read back by the book: any of the five filters, RGB or RGBA. */
 function readPng16(bytes: Uint8Array) {

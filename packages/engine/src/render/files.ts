@@ -1,3 +1,5 @@
+import type { Deflater, DeflateStream } from '../codecs/deflate';
+import { HELD_BYTES } from '../codecs/float-bands';
 import type { FloatPicture } from '../codecs/float-picture';
 import { floatsOfBytes } from '../codecs/float-rows';
 import {
@@ -26,12 +28,17 @@ import {
   type InkPicture,
   LowerPrecision,
 } from '../codecs/tiff';
+import { TiffPieces } from '../codecs/tiff-file';
 import { toWorkingSpace } from '../color/working-space';
-import { type FilePortRequest, REFERENCE_GONE } from '../file-worker/protocol';
+import {
+  type FilePortRequest,
+  REFERENCE_GONE,
+  STREAM_GONE,
+} from '../file-worker/protocol';
 import { aligner, IDENTITY, type Warp } from '../stack/align';
 import { GivenPorts } from './given-ports';
 import { decodeHeifSamples } from './heif-decode';
-import type { PixelBytes, WorkerMessage } from './protocol';
+import type { PixelBytes, StreamStep, WorkerMessage } from './protocol';
 
 /*
  * Worker only. The pixels the app keeps are written and read as float
@@ -76,41 +83,54 @@ export function filesLost() {
  * first (`rows` rows of `width` × `samples`), each a buffer of its own that
  * goes to a file worker as it is made. Bands go round the workers in turn.
  * A band may come later (read off the GPU, `floatsOf`): the next is asked
- * for once it has, while the workers deflate those before it.
+ * for once it has, while the workers deflate those before it. At most
+ * `held` bytes of floats are out at once (a band alone may be more): the
+ * next waits for the first of them. The tiles go into the file in order,
+ * a band behind one still being deflated counted as out, and are handed
+ * to the browser every `part` bytes, so neither the floats nor the tiles
+ * grow with the picture.
  */
 export async function writePixelFile(
   shape: FloatShape,
   band: (top: number, rows: number) => Float32Array | Promise<Float32Array>,
+  { held = HELD_BYTES, part }: { held?: number; part?: number } = {},
 ): Promise<Blob> {
   const { width, samples } = shape;
-  const ports = await files.get();
+  const tiles = new TiffPieces(part);
+  /** Each band out, in order: done once its tiles are in the file. */
+  const out: Promise<void>[] = [];
+  let bytesOut = 0;
+  let before: Promise<void> = Promise.resolve();
   let top = 0;
-  const bands: Promise<Uint8Array[]>[] = [];
-  try {
-    for (const [k, rows] of floatTiffBandRows(shape.height).entries()) {
-      const floats = await band(top, rows);
-      top += rows;
-      if (
-        floats.length !== width * rows * samples ||
-        floats.byteOffset !== 0 ||
-        floats.byteLength !== floats.buffer.byteLength
-      ) {
-        throw new Error('A band is a buffer of its own, the band’s size.');
-      }
-      bands.push(
-        files.ask<Uint8Array[]>(
-          ports[k % ports.length],
-          (id) => ({ id, type: 'deflate', band: floats, width, rows, samples }),
-          [floats.buffer],
-        ),
-      );
+  for (const [k, rows] of floatTiffBandRows(shape.height).entries()) {
+    const size = width * rows * samples * 4;
+    while (bytesOut && bytesOut + size > held) await out.shift();
+    const floats = await band(top, rows);
+    top += rows;
+    if (
+      floats.length !== width * rows * samples ||
+      floats.byteOffset !== 0 ||
+      floats.byteLength !== floats.buffer.byteLength
+    ) {
+      throw new Error('A band is a buffer of its own, the band’s size.');
     }
-  } catch (error) {
-    // The bands asked for already are let go unheard.
-    for (const asked of bands) asked.catch(() => {});
-    throw error;
+    const ports = await files.get();
+    const asked = files.ask<Uint8Array[]>(
+      ports[k % ports.length],
+      (id) => ({ id, type: 'deflate', band: floats, width, rows, samples }),
+      [floats.buffer],
+    );
+    bytesOut += size;
+    before = Promise.all([asked, before]).then(([made]) => {
+      for (const tile of made) tiles.add(tile);
+      bytesOut -= size;
+    });
+    // Heard when its turn comes, or let go when another fails first.
+    before.catch(() => {});
+    out.push(before);
   }
-  return assembleFloatTiff(shape, (await Promise.all(bands)).flat());
+  await before;
+  return assembleFloatTiff(shape, tiles);
 }
 
 /**
@@ -469,6 +489,89 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
     [own.buffer],
   );
 }
+
+/** Each stream's key: its worker's own name for it. */
+let streaming = 0;
+
+/**
+ * One zlib stream made by a file worker a piece at a time
+ * (`deflateStream` there), for a picture's stream too large to hold: every
+ * piece to the same worker, by its place among them, so a piece after the
+ * workers stopped finds a new worker, which says it does not know the
+ * stream.
+ */
+export function deflateStreamOnFiles(): DeflateStream {
+  const key = ++streaming;
+  const place = turn++;
+  const ask = async (
+    request:
+      | { type: 'stream-open' }
+      | { type: 'stream-push'; bytes: Uint8Array<ArrayBuffer> }
+      | { type: 'stream-finish' }
+      | { type: 'stream-abort' },
+  ) => {
+    const ports = await files.get();
+    return files.ask<Uint8Array>(
+      ports[place % ports.length],
+      (id) => ({ id, key, ...request }),
+      'bytes' in request ? [request.bytes.buffer] : [],
+    );
+  };
+  let opened: Promise<unknown> | null = null;
+  const open = () => {
+    opened ??= ask({ type: 'stream-open' });
+    return opened;
+  };
+  return {
+    async push(bytes) {
+      await open();
+      const own =
+        bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+          ? (bytes as Uint8Array<ArrayBuffer>)
+          : bytes.slice();
+      return ask({ type: 'stream-push', bytes: own });
+    },
+    async finish() {
+      await open();
+      return ask({ type: 'stream-finish' });
+    },
+    abort() {
+      // Never opened, or already gone with its worker: nothing to let go.
+      opened?.then(() => ask({ type: 'stream-abort' })).catch(() => {});
+    },
+  };
+}
+
+/** The window's streams on the file workers, by its keys (`deflate-stream`). */
+const windowStreams = new Map<number, DeflateStream>();
+
+/** One step of a stream of the window's; what came out, null when nothing can. */
+export async function windowStream(
+  key: number,
+  step: StreamStep,
+): Promise<Uint8Array | null> {
+  if (step.do === 'open') {
+    windowStreams.set(key, deflateStreamOnFiles());
+    return null;
+  }
+  const stream = windowStreams.get(key);
+  if (step.do === 'abort') {
+    windowStreams.delete(key);
+    stream?.abort();
+    return null;
+  }
+  // The render worker was started again since it was opened.
+  if (!stream) throw new Error(STREAM_GONE);
+  if (step.do === 'push') return stream.push(step.bytes);
+  windowStreams.delete(key);
+  return stream.finish();
+}
+
+/** Compresses on the file workers. */
+export const filesDeflater: Deflater = {
+  pack: deflateOnFiles,
+  open: deflateStreamOnFiles,
+};
 
 /**
  * A picture file the person opens that the platform can't decode (TIFF,

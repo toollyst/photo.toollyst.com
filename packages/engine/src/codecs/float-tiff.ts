@@ -1,5 +1,7 @@
 import { deflate, inflateAtMost } from './deflate';
+import type { FloatRows } from './float-bands';
 import { bytesOfFloats, floatRowWords, predictFloatRow } from './float-rows';
+import { LONG, LONG8, SHORT, TiffPieces, tiffEnds } from './tiff-file';
 
 /*
  * The pixels the app makes and keeps (an asset: merged, rasterized or
@@ -71,10 +73,7 @@ const TAG = {
   sampleFormat: 339,
 } as const;
 
-/** TIFF's types: their codes and bytes a value. */
-const SHORT = 3;
-const LONG = 4;
-const LONG8 = 16;
+/** The types this reads: bytes a value. */
 const SIZE: Record<number, number> = { [SHORT]: 2, [LONG]: 4, [LONG8]: 8 };
 
 /** Photometric interpretation: one sample, 0 black (a mask); RGB. */
@@ -159,42 +158,27 @@ export async function deflateBand(
   );
 }
 
-type Entry = { tag: number; type: number; values: number[] };
-
 /**
- * The file around its tiles, deflated (`deflateBand`), band by band, left
- * to right: the header, the tiles and the directory. `big` writes a BigTIFF
- * even when a classic one would hold it (one past 4 GiB always is).
+ * The file around its tiles, deflated (`deflateBand`) and added to
+ * `tiles` band by band, left to right: the header, the tiles and the
+ * directory. `big` writes a BigTIFF even when a classic one would hold it
+ * (one past 4 GiB always is).
  */
 export function assembleFloatTiff(
   shape: FloatShape,
-  tiles: Uint8Array[],
+  tiles: TiffPieces,
   options: { big?: boolean } = {},
 ): Blob {
   const { width, height, samples } = shape;
+  const { counts } = tiles;
   if (
-    tiles.length !== Math.ceil(width / TILE) * Math.ceil(height / TILE) ||
-    !tiles.length
+    counts.length !== Math.ceil(width / TILE) * Math.ceil(height / TILE) ||
+    !counts.length
   ) {
     throw new Error('These are not the tiles of a picture that size.');
   }
-  const tilesBytes = tiles.reduce(
-    (sum, t) => sum + t.length + (t.length & 1),
-    0,
-  );
-  // The directory and its values come to well under a kilobyte a tile.
-  const big =
-    options.big || 16 + tilesBytes + 24 * tiles.length + 1024 > 2 ** 32 - 1;
-  const header = big ? 16 : 8;
-  const offsets: number[] = [];
-  let at = header;
-  for (const tile of tiles) {
-    offsets.push(at);
-    at += tile.length + (tile.length & 1);
-  }
-  const offsetType = big ? LONG8 : LONG;
   const each = (value: number) => Array.from({ length: samples }, () => value);
-  const entries: Entry[] = [
+  const entries = (offsets: number[], offsetType: number) => [
     { tag: TAG.width, type: LONG, values: [width] },
     { tag: TAG.height, type: LONG, values: [height] },
     { tag: TAG.bits, type: SHORT, values: each(32) },
@@ -209,11 +193,7 @@ export function assembleFloatTiff(
     { tag: TAG.tileWidth, type: LONG, values: [TILE] },
     { tag: TAG.tileLength, type: LONG, values: [TILE] },
     { tag: TAG.tileOffsets, type: offsetType, values: offsets },
-    {
-      tag: TAG.tileBytes,
-      type: offsetType,
-      values: tiles.map((t) => t.length),
-    },
+    { tag: TAG.tileBytes, type: offsetType, values: counts },
     // Alpha, not multiplied into the colors (a mask has none).
     ...(samples === 4
       ? [{ tag: TAG.extraSamples, type: SHORT, values: [2] }]
@@ -221,26 +201,10 @@ export function assembleFloatTiff(
     // IEEE floats.
     { tag: TAG.sampleFormat, type: SHORT, values: each(3) },
   ];
-  const directory = directoryOf(entries, at, big);
-  const head = new Uint8Array(header);
-  const view = new DataView(head.buffer);
-  head.set([0x49, 0x49]);
-  if (big) {
-    view.setUint16(2, 43, true);
-    view.setUint16(4, 8, true);
-    view.setBigUint64(8, BigInt(at), true);
-  } else {
-    view.setUint16(2, 42, true);
-    view.setUint32(4, at, true);
-  }
-  const parts: BlobPart[] = [head];
-  const pad = new Uint8Array(1);
-  for (const tile of tiles) {
-    parts.push(tile as Uint8Array<ArrayBuffer>);
-    if (tile.length & 1) parts.push(pad);
-  }
-  parts.push(directory);
-  return new Blob(parts, { type: FLOAT_TIFF_TYPE });
+  const { head, directory } = tiffEnds(counts, entries, options.big);
+  return new Blob([head, ...tiles.parts.take(), directory], {
+    type: FLOAT_TIFF_TYPE,
+  });
 }
 
 /** The floats a pixel of a picture: four unless it says one. */
@@ -261,67 +225,20 @@ export async function writeFloatTiff(
   if (data.length !== width * height * samples || !width || !height) {
     throw new Error('These are not the pixels of a picture that size.');
   }
-  const tiles: Uint8Array[] = [];
+  const tiles = new TiffPieces();
   let top = 0;
   for (const rows of floatTiffBandRows(height)) {
     const from = top * width * samples;
-    tiles.push(
-      ...(await deflateBand(
-        data.subarray(from, from + rows * width * samples),
-        width,
-        rows,
-        samples,
-      )),
+    const made = await deflateBand(
+      data.subarray(from, from + rows * width * samples),
+      width,
+      rows,
+      samples,
     );
+    for (const tile of made) tiles.add(tile);
     top += rows;
   }
   return assembleFloatTiff({ width, height, samples }, tiles, options);
-}
-
-/** The directory at `at`, the values that don't fit in their entries after it. */
-function directoryOf(
-  entries: Entry[],
-  at: number,
-  big: boolean,
-): Uint8Array<ArrayBuffer> {
-  const entrySize = big ? 20 : 12;
-  const inline = big ? 8 : 4;
-  const fixed = (big ? 8 : 2) + entries.length * entrySize + (big ? 8 : 4);
-  let size = fixed;
-  for (const { type, values } of entries) {
-    const bytes = values.length * SIZE[type];
-    if (bytes > inline) size += bytes + (bytes & 1);
-  }
-  const out = new Uint8Array(size);
-  const view = new DataView(out.buffer);
-  const put = (where: number, type: number, value: number) => {
-    if (type === SHORT) view.setUint16(where, value, true);
-    else if (type === LONG) view.setUint32(where, value, true);
-    else view.setBigUint64(where, BigInt(value), true);
-  };
-  if (big) view.setBigUint64(0, BigInt(entries.length), true);
-  else view.setUint16(0, entries.length, true);
-  let far = fixed;
-  entries.forEach(({ tag, type, values }, k) => {
-    const entry = (big ? 8 : 2) + k * entrySize;
-    view.setUint16(entry, tag, true);
-    view.setUint16(entry + 2, type, true);
-    if (big) view.setBigUint64(entry + 4, BigInt(values.length), true);
-    else view.setUint32(entry + 4, values.length, true);
-    const valuesAt = entry + (big ? 12 : 8);
-    const bytes = values.length * SIZE[type];
-    let where = valuesAt;
-    if (bytes > inline) {
-      where = far;
-      put(valuesAt, big ? LONG8 : LONG, at + far);
-      far += bytes + (bytes & 1);
-    }
-    values.forEach((value, i) => {
-      put(where + i * SIZE[type], type, value);
-    });
-  });
-  // No next directory: the next offset stays 0.
-  return out;
 }
 
 /* ---------- reading ---------- */
@@ -564,6 +481,58 @@ export async function readFloatTiff(
     );
   }
   return { width, height, samples, data };
+}
+
+/**
+ * A float TIFF's rows as an encoder takes them (`FloatRows`, `samples`
+ * floats a pixel): inflated as they are asked for, top to bottom. A band
+ * of the file asked for in two goes is inflated once: what is left of the
+ * last one read is kept, nothing more. Throws "damaged" for a file this
+ * can't read.
+ */
+export async function floatTiffRows(
+  file: Blob,
+  inflate: InflateAtMost = inflateAtMost,
+): Promise<FloatRows & { samples: FloatSamples }> {
+  const layout = await floatTiffLayout(file);
+  const { width, height, samples, pieceHeight } = layout;
+  const bands = floatTiffBands(layout);
+  let kept: { k: number; floats: Float32Array } | null = null;
+  return {
+    width,
+    height,
+    samples,
+    async rows(top, rows) {
+      const line = width * samples;
+      const first = Math.floor(top / pieceHeight);
+      if (kept?.k !== first && top % pieceHeight === 0) {
+        const band = bands[first];
+        if (band?.rows === rows) {
+          // The band itself, the taker's own.
+          kept = null;
+          return inflateBand(file, layout, band, undefined, inflate);
+        }
+      }
+      const out = new Float32Array(line * rows);
+      for (let k = first; k * pieceHeight < top + rows; k++) {
+        const band = bands[k];
+        const last = kept;
+        kept = null;
+        const floats =
+          last?.k === k
+            ? last.floats
+            : await inflateBand(file, layout, band, undefined, inflate);
+        const from = Math.max(top, band.top);
+        const to = Math.min(top + rows, band.top + band.rows);
+        out.set(
+          floats.subarray((from - band.top) * line, (to - band.top) * line),
+          (from - top) * line,
+        );
+        if (to < band.top + band.rows) kept = { k, floats };
+      }
+      return out;
+    },
+  };
 }
 
 /**

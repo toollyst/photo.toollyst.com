@@ -1,8 +1,9 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
-import { encodeExr, halfOf } from '../../src/codecs/exr';
+import { halfOf } from '../../src/codecs/exr';
 import { linearOf } from '../../src/codecs/float-picture';
+import { encodeExr } from '../../testing/deep-files';
 
 /** A half float's 16 bits as a number. */
 function floatOfHalf(bits: number) {

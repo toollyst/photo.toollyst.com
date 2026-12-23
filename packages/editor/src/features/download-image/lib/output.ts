@@ -42,15 +42,6 @@ import { pieceFileName, tileFileName } from './tiles';
 import { timelineFile } from './timeline';
 import { withInfo } from './xmp';
 
-/** A JPEG, PNG or TIFF saying it is `ppi` pixels an inch; the file as it was otherwise. */
-async function withResolution(blob: Blob, ppi: number | undefined) {
-  if (!ppi || !['image/jpeg', 'image/png', 'image/tiff'].includes(blob.type)) {
-    return blob;
-  }
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
-}
-
 /**
  * Puts what the person said about the photo in a file (XMP), as Lightroom
  * does, and its resolution, as Photoshop's Image Size.
@@ -58,7 +49,7 @@ async function withResolution(blob: Blob, ppi: number | undefined) {
 async function finisherOf(photo: Photo) {
   const keywordList = await loadKeywordList();
   return async (blob: Blob) =>
-    withResolution(
+    withDensity(
       await withInfo(blob, photo.info, keywordList),
       photo.layout?.ppi,
     );
@@ -125,7 +116,7 @@ async function filesAtBits(
   saveFor: SaveFor,
   bits: FileBits,
   finished: (blob: Blob) => Promise<Blob>,
-): Promise<{ blob: Blob; name: string }> {
+): Promise<{ blob: Blob; name: string; smaller?: Smaller }> {
   const { photo, results } = latest;
   const not = timelineOf(photo)
     ? 'its video'
@@ -150,6 +141,11 @@ async function filesAtBits(
     }),
     { of: photo.id },
   );
+  // What the file layer said of them (a BigTIFF …), the same once.
+  const smaller = allSaid(
+    ...files.map(({ note }) => (note ? fileLayerSaid(note) : undefined)),
+  );
+  const said = smaller ? { smaller } : {};
   const base = stripExtension(photo.name);
   const named = (index: number) =>
     pieces
@@ -161,7 +157,7 @@ async function filesAtBits(
         )
       : `${base}-output.${extensionFor(files[index].blob.type)}`;
   if (files.length === 1) {
-    return { blob: await finished(files[0].blob), name: named(0) };
+    return { blob: await finished(files[0].blob), name: named(0), ...said };
   }
   const blob = await createZip(
     await Promise.all(
@@ -171,7 +167,7 @@ async function filesAtBits(
       })),
     ),
   );
-  return { blob, name: `${base}.zip` };
+  return { blob, name: `${base}.zip`, ...said };
 }
 
 /** Saves the photo as an SVG file, or a ZIP of one per artboard. */

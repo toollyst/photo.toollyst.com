@@ -20,7 +20,6 @@ import { PERSON_LANDMARKS } from '../src/selection/people';
  * written and embedded, colors read through it into the working space.
  */
 export { densityOf } from '../src/codecs/density';
-export { encodeExr } from '../src/codecs/exr';
 export { decodeExr } from '../src/codecs/exr-read';
 export { type FloatPicture, linearIccOf } from '../src/codecs/float-picture';
 /** The profile a file in an RGB space embeds: what an export in it must carry. */
@@ -29,7 +28,7 @@ export { openedBytesOf } from '../src/codecs/opened-file';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';
 export { readPsdComposite, readPsdLayers } from '../src/codecs/psd-float';
-export { decodeTiffFloat, encodeDeepTiff } from '../src/codecs/tiff';
+export { decodeTiffFloat } from '../src/codecs/tiff';
 export { writeIcc } from '../src/color/icc-file';
 export { RGB_SPACES, type RgbSpaceId } from '../src/color/profiles';
 export { toWorkingSpace } from '../src/color/working-space';
@@ -269,6 +268,7 @@ export function printerProfileFile(
  */
 export { layerSpecs } from '../src/layers';
 export { bodyAt } from './bodies';
+export { encodeDeepTiff, encodeExr } from './deep-files';
 export { type HeifTestFile, heifTestFile } from './heif';
 export { EN_US_EXCEPTIONS, EN_US_PATTERNS } from './hyphenation';
 export { LENSFUN_CONTAX } from './lensfun';

@@ -110,21 +110,16 @@ export function linearOf(value: number): number {
   return value < 0 ? -linear : linear;
 }
 
-/** The picture's samples as a 32-bit file holds them: colors through `transfer`, alpha as is. */
-export function floatSamples(
-  picture: FloatPicture,
-  transfer: FloatTransfer,
-): Float32Array {
-  if (transfer === 'as-given') return picture.data;
-  const out = new Float32Array(picture.data.length);
-  const { data } = picture;
+/** RGBA floats' colors through `curve` (linear light's by default), in place; alpha as is. */
+export function curveInPlace(
+  data: Float32Array,
+  curve: (value: number) => number = linearOf,
+) {
   for (let i = 0; i < data.length; i += 4) {
-    out[i] = linearOf(data[i]);
-    out[i + 1] = linearOf(data[i + 1]);
-    out[i + 2] = linearOf(data[i + 2]);
-    out[i + 3] = data[i + 3];
+    data[i] = curve(data[i]);
+    data[i + 1] = curve(data[i + 1]);
+    data[i + 2] = curve(data[i + 2]);
   }
-  return out;
 }
 
 const linearIccs = new Map<RgbSpaceId, Uint8Array>();

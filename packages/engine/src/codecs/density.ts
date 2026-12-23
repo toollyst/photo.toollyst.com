@@ -3,10 +3,12 @@
  * many pixels make an inch when it is printed or placed. A JPEG's JFIF
  * header, a PNG's pHYs chunk and a TIFF's resolution tags say it; the
  * pixels stay as they are (a TIFF's compressed strips too).
- * Pure, on the file's bytes.
+ * A PNG and a TIFF are changed where they say it, only those bytes read, so
+ * a file of any size is never in one buffer. Pure.
  */
 
 import { chunkBytes, pngChunks } from './apng';
+import { RATIONAL, SHORT } from './tiff-file';
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -54,119 +56,180 @@ function jpegDensity(bytes: Bytes, ppi: number): Bytes {
   return out;
 }
 
-/** A PNG's bytes saying `ppi`: its pHYs chunk, before its pixels. */
-function pngDensity(bytes: Bytes, ppi: number): Bytes {
-  if (!SIGNATURE.every((b, i) => bytes[i] === b)) return bytes;
+/** `length` of the file's bytes from `at`, fewer past its end. */
+const read = async (file: Blob, at: number, length: number): Promise<Bytes> =>
+  new Uint8Array(await file.slice(at, at + length).arrayBuffer());
+
+/** A PNG saying `ppi`: its pHYs chunk, before its pixels. Only the chunks' heads before them are read. */
+async function pngDensity(file: Blob, ppi: number): Promise<Blob> {
+  const start = await read(file, 0, 8);
+  if (!SIGNATURE.every((b, i) => start[i] === b)) return file;
   const perMeter = Math.round(ppi / INCH);
   const data = new Uint8Array(9);
   const view = new DataView(data.buffer);
   view.setUint32(0, perMeter);
   view.setUint32(4, perMeter);
   data[8] = 1;
-  const parts: Uint8Array[] = [Uint8Array.from(SIGNATURE)];
-  let placed = false;
-  for (const chunk of pngChunks(bytes)) {
-    if (chunk.type === 'pHYs') continue;
-    if (!placed && chunk.type === 'IDAT') {
-      parts.push(chunkBytes('pHYs', data));
-      placed = true;
-    }
-    parts.push(chunkBytes(chunk.type, chunk.data));
+  const parts: BlobPart[] = [start];
+  let at = 8;
+  for (;;) {
+    const head = await read(file, at, 8);
+    if (head.length < 8) return file;
+    const type = String.fromCharCode(...head.subarray(4));
+    if (type === 'IDAT') break;
+    const end = at + 12 + new DataView(head.buffer).getUint32(0);
+    if (type !== 'pHYs') parts.push(file.slice(at, end));
+    at = end;
   }
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
+  parts.push(chunkBytes('pHYs', data) as Bytes, file.slice(at));
+  return new Blob(parts, { type: file.type });
 }
 
 const TIFF_X = 282;
 const TIFF_Y = 283;
 const TIFF_UNIT = 296;
 
-/** A TIFF's first directory: its byte order and each entry's tag, type and where its value is. */
-function tiffEntries(bytes: Uint8Array) {
-  const little = bytes[0] === 0x49 && bytes[1] === 0x49;
-  const big = bytes[0] === 0x4d && bytes[1] === 0x4d;
-  if ((!little && !big) || bytes.length < 8) return null;
+/** How a TIFF starts: its byte order, whether it is a BigTIFF, and where its directory is. */
+function tiffStart(head: Uint8Array) {
+  const little = head[0] === 0x49 && head[1] === 0x49;
+  if ((!little && !(head[0] === 0x4d && head[1] === 0x4d)) || head.length < 8) {
+    return null;
+  }
+  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  const version = view.getUint16(2, little);
+  if (version === 42) {
+    return { little, big: false, at: view.getUint32(4, little) };
+  }
+  if (version !== 43 || head.length < 16) return null;
+  return { little, big: true, at: Number(view.getBigUint64(8, little)) };
+}
+
+type TiffStart = NonNullable<ReturnType<typeof tiffStart>>;
+
+/** How many bytes a TIFF's directory's count takes, and each entry. */
+const directoryShape = ({ big }: TiffStart) =>
+  big ? { count: 8, entry: 20 } : { count: 2, entry: 12 };
+
+/** How many entries, from the directory's first bytes. */
+function entryCount({ little, big }: TiffStart, bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint16(2, little) !== 42) return null;
-  const at = view.getUint32(4, little);
-  if (at + 2 > bytes.length) return null;
-  const count = view.getUint16(at, little);
-  if (at + 2 + count * 12 > bytes.length) return null;
-  const entries = new Map<number, { type: number; at: number }>();
-  for (let k = 0; k < count; k++) {
-    const entry = at + 2 + k * 12;
-    entries.set(view.getUint16(entry, little), {
-      type: view.getUint16(entry + 2, little),
-      at: entry,
+  return big ? Number(view.getBigUint64(0, little)) : view.getUint16(0, little);
+}
+
+/** Where a TIFF keeps its resolution: the two rationals and their unit, as places in the file; null when it has none. */
+function resolutionPlaces(start: TiffStart, entries: Uint8Array) {
+  const { little, big, at } = start;
+  const shape = directoryShape(start);
+  const view = new DataView(
+    entries.buffer,
+    entries.byteOffset,
+    entries.byteLength,
+  );
+  const places = new Map<number, { type: number; at: number }>();
+  for (let from = 0; from < entries.length; from += shape.entry) {
+    const type = view.getUint16(from + 2, little);
+    const inline = at + shape.count + from + (big ? 12 : 8);
+    places.set(view.getUint16(from, little), {
+      type,
+      // A rational is 8 bytes: in a BigTIFF's entry, elsewhere in a classic TIFF.
+      at: type === RATIONAL && !big ? view.getUint32(from + 8, little) : inline,
     });
   }
-  return { view, little, entries };
+  const x = places.get(TIFF_X);
+  const y = places.get(TIFF_Y);
+  const unit = places.get(TIFF_UNIT);
+  if (x?.type !== RATIONAL) return null;
+  return {
+    x: x.at,
+    y: y?.type === RATIONAL ? y.at : null,
+    unit: unit?.type === SHORT ? unit.at : null,
+  };
 }
 
 /**
- * A TIFF's bytes saying `ppi`: its X and Y resolution (rationals, where the
- * file keeps them) and their unit (inches) set in place; the strips or
- * tiles untouched. As it was when it has no resolution to set.
+ * A TIFF saying `ppi`: its X and Y resolution (rationals, where the file
+ * keeps them) and their unit (inches) set in place; the strips or tiles
+ * neither read nor changed. As it was when it has no resolution to set.
  */
-function tiffDensity(bytes: Bytes, ppi: number): Bytes {
-  const read = tiffEntries(bytes);
-  const x = read?.entries.get(TIFF_X);
-  const y = read?.entries.get(TIFF_Y);
-  if (!read || x?.type !== 5 || y?.type !== 5) return bytes;
-  const out = bytes.slice();
-  const view = new DataView(out.buffer);
-  const { little } = read;
+async function tiffDensity(file: Blob, ppi: number): Promise<Blob> {
+  const start = tiffStart(await read(file, 0, 16));
+  if (!start) return file;
+  const shape = directoryShape(start);
+  const first = await read(file, start.at, shape.count);
+  if (first.length < shape.count) return file;
+  const length = entryCount(start, first) * shape.entry;
+  if (start.at + shape.count + length > file.size) return file;
+  const entries = await read(file, start.at + shape.count, length);
+  const places = resolutionPlaces(start, entries);
+  if (!places || places.y === null) return file;
+  const { little } = start;
   // Whole pixels an inch as n / 1, else to a thousandth.
   const whole = Number.isInteger(ppi) && ppi <= 0xffffffff;
-  const [top, bottom] = whole ? [ppi, 1] : [Math.round(ppi * 1000), 1000];
-  for (const entry of [x, y]) {
-    const value = read.view.getUint32(entry.at + 8, little);
-    if (value + 8 > out.length) return bytes;
-    view.setUint32(value, top, little);
-    view.setUint32(value + 4, bottom, little);
+  const value = new Uint8Array(8);
+  const view = new DataView(value.buffer);
+  view.setUint32(0, whole ? ppi : Math.round(ppi * 1000), little);
+  view.setUint32(4, whole ? 1 : 1000, little);
+  const inches = new Uint8Array(2);
+  new DataView(inches.buffer).setUint16(0, 2, little);
+  const changes = new Map<number, Bytes>([
+    [places.x, value],
+    [places.y, value],
+    ...(places.unit === null ? [] : [[places.unit, inches] as const]),
+  ]);
+  const parts: BlobPart[] = [];
+  let at = 0;
+  for (const [place, bytes] of [...changes].sort(([a], [b]) => a - b)) {
+    if (place + bytes.length > file.size) return file;
+    parts.push(file.slice(at, place), bytes);
+    at = place + bytes.length;
   }
-  const unit = read.entries.get(TIFF_UNIT);
-  if (unit?.type === 3) view.setUint16(unit.at + 8, 2, little);
-  return out;
+  parts.push(file.slice(at));
+  return new Blob(parts, { type: file.type });
 }
 
 /** The pixels an inch a TIFF says, or null when it says none. */
-function tiffDensityOf(bytes: Uint8Array): number | null {
-  const read = tiffEntries(bytes);
-  const x = read?.entries.get(TIFF_X);
-  if (!read || x?.type !== 5) return null;
-  const { view, little } = read;
-  const value = view.getUint32(x.at + 8, little);
-  if (value + 8 > bytes.length) return null;
-  const top = view.getUint32(value, little);
-  const bottom = view.getUint32(value + 4, little);
+function tiffDensityOf(bytes: Uint8Array, start: TiffStart): number | null {
+  const shape = directoryShape(start);
+  const from = start.at + shape.count;
+  if (from > bytes.length) return null;
+  const count = entryCount(start, bytes.subarray(start.at));
+  const end = from + count * shape.entry;
+  if (end > bytes.length) return null;
+  const places = resolutionPlaces(start, bytes.subarray(from, end));
+  if (!places || places.x + 8 > bytes.length) return null;
+  const { little } = start;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const top = view.getUint32(places.x, little);
+  const bottom = view.getUint32(places.x + 4, little);
   if (!bottom) return null;
-  const unit = read.entries.get(TIFF_UNIT);
   // 2 (inches) when not said; 3 centimetres; 1 none.
-  const kind = unit?.type === 3 ? view.getUint16(unit.at + 8, little) : 2;
+  const kind = places.unit === null ? 2 : view.getUint16(places.unit, little);
   const per = top / bottom;
   if (kind === 2) return Math.round(per * 1000) / 1000;
   if (kind === 3) return Math.round(per * 2.54 * 100) / 100;
   return null;
 }
 
-/** A JPEG's, PNG's or TIFF's bytes saying it is `ppi` pixels an inch; others as they are. */
-export function withDensity(bytes: Bytes, type: string, ppi: number): Bytes {
-  if (!(ppi > 0)) return bytes;
-  if (type === 'image/jpeg') return jpegDensity(bytes, ppi);
-  if (type === 'image/png') return pngDensity(bytes, ppi);
-  if (type === 'image/tiff') return tiffDensity(bytes, ppi);
-  return bytes;
+/**
+ * A JPEG, PNG or TIFF saying it is `ppi` pixels an inch; any other file as
+ * it is, not read. Of a PNG and a TIFF only what says it is read.
+ */
+export async function withDensity(
+  file: Blob,
+  ppi: number | undefined,
+): Promise<Blob> {
+  if (!ppi || !(ppi > 0)) return file;
+  if (file.type === 'image/png') return pngDensity(file, ppi);
+  if (file.type === 'image/tiff') return tiffDensity(file, ppi);
+  if (file.type !== 'image/jpeg') return file;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return new Blob([jpegDensity(bytes, ppi)], { type: file.type });
 }
 
 /** The pixels an inch a JPEG, PNG or TIFF says, or null when it says none. */
 export function densityOf(bytes: Uint8Array): number | null {
-  if (tiffEntries(bytes)) return tiffDensityOf(bytes);
+  const start = tiffStart(bytes);
+  if (start) return tiffDensityOf(bytes, start);
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     if (
       bytes[3] !== 0xe0 ||

@@ -1,15 +1,22 @@
-import { type Deflate, deflate } from './deflate';
+import { BlobParts, type FilePart } from './blob-parts';
+import { type Deflater, platformDeflater } from './deflate';
 import { dither8 } from './dither';
 import {
+  type BandLimits,
+  eachBand,
+  type FloatRows,
+  partOf,
+  rowsOf,
+  rowsOpaque,
+} from './float-bands';
+import {
+  curveInPlace,
   type FloatPicture,
   type FloatTransfer,
-  floatSamples,
-  isOpaque,
   linearSrgbIcc,
-  predictFloatRow,
-  sample16,
 } from './float-picture';
 import { packBitsEncode } from './packbits';
+import { rawPlane, zippedChannels } from './psd-bands';
 import { laidOut, PsdWriter } from './psd-writer';
 
 /*
@@ -34,16 +41,16 @@ import { laidOut, PsdWriter } from './psd-writer';
  * - With anything see-through the own image has a fourth channel, its
  *   transparency (the layer count negative), and its colors are matted
  *   against white; with no layers given then, the picture is one layer.
- * The file is a Blob of its parts, never one buffer (a window's holds at
- * most about 2 GB). Pure but for the platform's CompressionStream, unless
- * `pack` is given.
+ * The pictures are read a band of rows at a time and the file is a Blob of
+ * its parts, never one buffer (a window's holds at most about 2 GB). Pure
+ * but for the platform's CompressionStream, unless `deflater` is given.
  */
 
 export type PsdLayerToWrite = {
   /** The layer's name in the Layers panel. */
   name: string;
   /** Its pixels, its own size, straight alpha. */
-  picture: FloatPicture;
+  picture: FloatPicture | FloatRows;
   /** Where its top left sits in the document, pixels. */
   left: number;
   top: number;
@@ -73,67 +80,27 @@ export type PsdOptions = {
   /** At 32 bits: linear light (the default) or the samples as given. */
   transfer?: FloatTransfer;
   /** Deflates the ZIP channels (the platform's by default; a window gives the file workers'). */
-  pack?: Deflate;
+  deflater?: Deflater;
+  limits?: BandLimits;
 };
 
 /** Photoshop's limits: a PSD's side, a PSB's. */
 export const PSD_SIDE = 30000;
 const PSB_SIDE = 300000;
 
-/** A picture's samples at the file's depth: bytes dithered at 8, else floats (cut at 16). */
-type Samples = {
-  width: number;
-  height: number;
-  depth: 8 | 16 | 32;
-  data: Uint8ClampedArray | Float32Array;
-};
-
-function samplesOf(
-  picture: FloatPicture,
-  depth: 8 | 16 | 32,
-  transfer: FloatTransfer,
-  matte: boolean,
-): Samples {
-  const { width, height } = picture;
-  let data = depth === 32 ? floatSamples(picture, transfer) : picture.data;
-  if (matte) {
-    // Photoshop's own image of a see-through document: colors over white.
-    data = data === picture.data ? data.slice() : data;
-    for (let i = 0; i < data.length; i += 4) {
-      const a = Math.min(1, Math.max(0, data[i + 3]));
-      for (let c = 0; c < 3; c++) data[i + c] = data[i + c] * a + 1 - a;
-    }
-  }
-  if (depth === 8) {
-    return { width, height, depth, data: dither8({ data, width, height }) };
-  }
-  return { width, height, depth, data };
+/** Channel `c` (0–3: R, G, B, alpha) of a band of dithered bytes. */
+function bytePlane(bytes: Uint8ClampedArray, c: number): Uint8Array {
+  const out = new Uint8Array(bytes.length / 4);
+  for (let p = 0, i = c; p < out.length; p++, i += 4) out[p] = bytes[i];
+  return out;
 }
 
-const word = new Float32Array(1);
-const wordBits = new Uint32Array(word.buffer);
-
-/** Channel `c` (0–3: R, G, B, alpha) of row `y` as the file's big-endian bytes. */
-function rowOf(s: Samples, c: number, y: number): Uint8Array {
-  const { width, depth, data } = s;
-  const out = new Uint8Array(width * (depth / 8));
-  let p = y * width * 4 + c;
-  for (let x = 0; x < width; x++, p += 4) {
-    if (depth === 8) out[x] = data[p];
-    else if (depth === 16) {
-      const v = sample16(data[p]);
-      out[x * 2] = v >> 8;
-      out[x * 2 + 1] = v & 255;
-    } else {
-      word[0] = data[p];
-      const b = wordBits[0];
-      out[x * 4] = b >>> 24;
-      out[x * 4 + 1] = (b >>> 16) & 255;
-      out[x * 4 + 2] = (b >>> 8) & 255;
-      out[x * 4 + 3] = b & 255;
-    }
+/** Photoshop's own image of a see-through document: colors over white. */
+function overWhite(data: Float32Array) {
+  for (let i = 0; i < data.length; i += 4) {
+    const a = Math.min(1, Math.max(0, data[i + 3]));
+    for (let c = 0; c < 3; c++) data[i + c] = data[i + c] * a + 1 - a;
   }
-  return out;
 }
 
 /** 0 raw, 1 RLE, 3 ZIP with prediction. */
@@ -141,92 +108,99 @@ type Method = 0 | 1 | 3;
 
 /**
  * Pixels as encoded, before the file is laid out (a PSD or a PSB, which
- * only the encoded sizes decide): the compression, then the data, RLE
- * rows apart since their counts take 2 bytes each in a PSD, 4 in a PSB.
+ * only the encoded sizes decide): the compression, then the data, the RLE
+ * rows' lengths apart since they take 2 bytes each in a PSD, 4 in a PSB.
  */
-type Encoded = { method: Method; parts: Uint8Array[] };
+type Encoded = { method: Method; counts: number[]; parts: FilePart[] };
 
 /** Encoded pixels as the file holds them: the compression, the RLE counts, the data. */
-function lay(w: PsdWriter, { method, parts }: Encoded, big: boolean) {
+function lay(w: PsdWriter, { method, counts, parts }: Encoded, big: boolean) {
   w.u16(method);
-  if (method === 1) {
-    for (const row of parts) {
-      if (big) w.u32(row.length);
-      else w.u16(row.length);
-    }
+  for (const count of counts) {
+    if (big) w.u32(count);
+    else w.u16(count);
   }
   for (const part of parts) w.push(part);
 }
 
-/** One layer channel, encoded. */
-async function layerChannel(
-  s: Samples,
-  c: number,
-  method: Method,
-  pack: Deflate,
-): Promise<Encoded> {
-  const { width, height } = s;
-  const used: Method = width && height ? method : 0;
-  if (used === 0) {
-    return {
-      method: used,
-      parts: Array.from({ length: height }, (_, y) => rowOf(s, c, y)),
-    };
-  }
-  if (used === 1) {
-    return {
-      method: used,
-      parts: Array.from({ length: height }, (_, y) =>
-        packBitsEncode(rowOf(s, c, y)),
-      ),
-    };
-  }
-  const plane = new Float32Array(width * height);
-  for (let p = 0; p < plane.length; p++) plane[p] = s.data[p * 4 + c];
-  return {
-    method: used,
-    parts: [await zipPredicted(plane, width, height, s.depth as 16 | 32, pack)],
-  };
+/** Everything a picture's channels are written with. */
+type Writing = {
+  depth: 8 | 16 | 32;
+  transfer: FloatTransfer;
+  deflater: Deflater;
+  limits: BandLimits;
+};
+
+/** The channels `order` (0–3: R, G, B, alpha) of `source`, raw or RLE; over white when `matte`. */
+async function plainChannels(
+  source: FloatRows,
+  order: readonly number[],
+  rle: boolean,
+  matte: boolean,
+  { depth, transfer, limits }: Writing,
+): Promise<Encoded[]> {
+  const { width } = source;
+  const rowBytes = width * (depth / 8);
+  const made = order.map(() => ({
+    counts: [] as number[],
+    parts: new BlobParts(partOf(limits)),
+  }));
+  await eachBand(source, 1, limits, async (data, top, rows) => {
+    if (transfer === 'linear') curveInPlace(data);
+    if (matte) overWhite(data);
+    const bytes =
+      depth === 8
+        ? dither8({ data, width, height: rows }, { x: 0, y: top })
+        : null;
+    order.forEach((c, k) => {
+      const plane = bytes
+        ? bytePlane(bytes, c)
+        : rawPlane(data, c, 4, depth as 16 | 32);
+      const { counts, parts } = made[k];
+      if (!rle) {
+        parts.push(plane);
+        return;
+      }
+      for (let y = 0; y < rows; y++) {
+        const row = packBitsEncode(
+          plane.subarray(y * rowBytes, (y + 1) * rowBytes),
+        );
+        counts.push(row.length);
+        parts.push(row);
+      }
+    });
+  });
+  return made.map(({ counts, parts }) => ({
+    method: rle ? 1 : 0,
+    counts,
+    parts: parts.take(),
+  }));
 }
 
-/**
- * One channel's plane (`width` × `height` samples: 0–1 at 16 bits, floats
- * as they are at 32) as Photoshop packs a deep layer channel, ZIP with
- * prediction: at 16 bits each sample the step from the one before it in
- * the row, at 32 each row's bytes as planes (most significant first),
- * then steps. `pack` deflates (the platform's by default).
- */
-export async function zipPredicted(
-  plane: Float32Array,
-  width: number,
-  height: number,
-  depth: 16 | 32,
-  pack: Deflate = deflate,
-): Promise<Uint8Array> {
-  if (depth === 16) {
-    const predicted = new Uint8Array(width * height * 2);
-    for (let y = 0; y < height; y++) {
-      let before = 0;
-      for (let x = 0; x < width; x++) {
-        const at = y * width + x;
-        const v = sample16(plane[at]);
-        const step = (v - before) & 65535;
-        before = v;
-        predicted[at * 2] = step >> 8;
-        predicted[at * 2 + 1] = step & 255;
-      }
-    }
-    return pack(predicted);
+/** A layer's channels, encoded: transparency, then red, green, blue. */
+async function layerChannels(
+  picture: FloatPicture | FloatRows,
+  method: Method,
+  writing: Writing,
+): Promise<Encoded[]> {
+  const source = rowsOf(picture);
+  const order = [3, 0, 1, 2];
+  if (!source.width || !source.height) {
+    return order.map(() => ({ method: 0, counts: [], parts: [] }));
   }
-  const predicted = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    predictFloatRow(
-      plane.subarray(y * width, (y + 1) * width),
-      predicted.subarray(y * width * 4),
-      1,
-    );
+  if (method !== 3) {
+    return plainChannels(source, order, method === 1, false, writing);
   }
-  return pack(predicted);
+  const { depth, transfer, deflater, limits } = writing;
+  const zipped = await zippedChannels(
+    source,
+    order,
+    depth as 16 | 32,
+    transfer === 'linear',
+    deflater,
+    limits,
+  );
+  return zipped.map((parts) => ({ method, counts: [], parts }));
 }
 
 /** A Pascal string of Latin-1 (others as '?'), padded to a multiple of `multiple` with its length byte. */
@@ -248,10 +222,8 @@ type EncodedLayer = { layer: PsdLayerToWrite; channels: Encoded[] };
 
 async function encodeLayers(
   layers: readonly PsdLayerToWrite[],
-  depth: 8 | 16 | 32,
-  transfer: FloatTransfer,
   method: Method,
-  pack: Deflate,
+  writing: Writing,
 ): Promise<EncodedLayer[]> {
   const encoded: EncodedLayer[] = [];
   for (const layer of layers) {
@@ -259,10 +231,7 @@ async function encodeLayers(
     if (!/^[\x20-\x7e]{4}$/.test(blend)) {
       throw new Error(`“${blend}” is not a Photoshop blend mode key.`);
     }
-    const s = samplesOf(layer.picture, depth, transfer, false);
-    const channels = await Promise.all(
-      [3, 0, 1, 2].map((c) => layerChannel(s, c, method, pack)),
-    );
+    const channels = await layerChannels(layer.picture, method, writing);
     encoded.push({ layer, channels });
   }
   return encoded;
@@ -327,18 +296,6 @@ function layerInfo(
   return info;
 }
 
-/** The file's own image, encoded: every channel's rows, RLE or raw. */
-function ownImage(s: Samples, channels: number, rle: boolean): Encoded {
-  const parts: Uint8Array[] = [];
-  for (let c = 0; c < channels; c++) {
-    for (let y = 0; y < s.height; y++) {
-      const row = rowOf(s, c, y);
-      parts.push(rle ? packBitsEncode(row) : row);
-    }
-  }
-  return { method: rle ? 1 : 0, parts };
-}
-
 /** An image resource block: 8BIM, its id, no name, its data padded to even. */
 function resource(w: PsdWriter, id: number, data: Uint8Array) {
   w.text('8BIM');
@@ -355,7 +312,7 @@ function resource(w: PsdWriter, id: number, data: Uint8Array) {
  * `layers` as its pixel layers: a Blob of its parts, never one buffer.
  */
 export async function encodePsd(
-  picture: FloatPicture,
+  picture: FloatPicture | FloatRows,
   options: PsdOptions,
 ): Promise<Blob> {
   return (await psdParts(picture, options)).blob();
@@ -363,10 +320,11 @@ export async function encodePsd(
 
 /** `encodePsd`'s file as its parts, laid out. */
 export async function psdParts(
-  picture: FloatPicture,
+  picture: FloatPicture | FloatRows,
   options: PsdOptions,
 ): Promise<PsdWriter> {
-  const { width, height } = picture;
+  const source = rowsOf(picture);
+  const { width, height } = source;
   const { depth, compression = 'compressed', dpi = 72 } = options;
   const side = Math.max(width, height);
   if (side > PSB_SIDE) {
@@ -381,7 +339,8 @@ export async function psdParts(
   const transfer = depth === 32 ? (options.transfer ?? 'linear') : 'as-given';
   const icc =
     options.icc ?? (transfer === 'linear' ? linearSrgbIcc() : undefined);
-  const transparency = !isOpaque(picture);
+  const limits = options.limits ?? {};
+  const transparency = !(await rowsOpaque(source, limits));
   const layers =
     options.layers ??
     (transparency ? [{ name: 'Layer 0', picture, left: 0, top: 0 }] : []);
@@ -402,18 +361,27 @@ export async function psdParts(
   if (icc) resource(resources, 1039, icc);
 
   // Every channel encoded first: their sizes say whether it is a PSB.
-  const encoded = await encodeLayers(
-    layers,
+  const writing: Writing = {
     depth,
     transfer,
-    method,
-    options.pack ?? deflate,
+    deflater: options.deflater ?? platformDeflater,
+    limits,
+  };
+  const encoded = await encodeLayers(layers, method, writing);
+  // One compression for the image: every channel's row lengths, then their data.
+  const rle = packed && depth === 8;
+  const planes = await plainChannels(
+    source,
+    [0, 1, 2, 3].slice(0, channels),
+    rle,
+    transparency,
+    writing,
   );
-  const own = ownImage(
-    samplesOf(picture, depth, transfer, transparency),
-    channels,
-    packed && depth === 8,
-  );
+  const own: Encoded = {
+    method: rle ? 1 : 0,
+    counts: planes.flatMap((plane) => plane.counts),
+    parts: planes.flatMap((plane) => plane.parts),
+  };
 
   const write = (big: boolean) => {
     const file = new PsdWriter();

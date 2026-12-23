@@ -291,6 +291,11 @@ export type DocumentReport = { blob: Blob; pages: number };
 /** One SVG file of a design: an artboard's (named), or the whole picture's. */
 export type SvgPage = { name?: string; blob: Blob };
 
+/** What is asked of a zlib stream (`deflate-stream`). */
+export type StreamStep =
+  | { do: 'open' | 'finish' | 'abort' }
+  | { do: 'push'; bytes: Uint8Array<ArrayBuffer> };
+
 /**
  * A step computed on a smaller copy while its full-size result is pending.
  * Fetch its pixels with `frame(…, { preview: true })`.
@@ -463,6 +468,12 @@ export type WorkerRequest =
    * them. The window deflates none of its files.
    */
   | { type: 'deflate'; id: number; bytes: Uint8Array<ArrayBuffer> }
+  /**
+   * A zlib stream made a piece at a time by a file worker, named by `key`:
+   * opened, then `push` (bytes handed over) and `finish`, each replied to
+   * with what has come out by then; `abort` lets it go.
+   */
+  | { type: 'deflate-stream'; id: number; key: number; step: StreamStep }
   /**
    * Reads a TIFF the person opens, its Deflate pieces inflated by the
    * file workers, and replies with its first picture's straight RGBA bytes

@@ -36,8 +36,10 @@ export type OpenedKind = 'tiff' | 'exr' | 'psd' | 'heif';
  */
 export function openedKindOf(bytes: Uint8Array): OpenedKind | null {
   const [a, b, c, d] = bytes;
-  if (a === 0x49 && b === 0x49 && c === 42 && d === 0) return 'tiff';
-  if (a === 0x4d && b === 0x4d && c === 0 && d === 42) return 'tiff';
+  // 42 a classic TIFF, 43 a BigTIFF.
+  const tiff = (version: number) => version === 42 || version === 43;
+  if (a === 0x49 && b === 0x49 && tiff(c) && d === 0) return 'tiff';
+  if (a === 0x4d && b === 0x4d && c === 0 && tiff(d)) return 'tiff';
   if (a === 0x76 && b === 0x2f && c === 0x31 && d === 0x01) return 'exr';
   if (a === 0x38 && b === 0x42 && c === 0x50 && d === 0x53) return 'psd';
   if ((heifInfoOf(bytes)?.bits ?? 0) > 8) return 'heif';

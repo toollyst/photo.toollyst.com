@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { type FilePart, sizeOf } from '../../src/codecs/blob-parts';
+import type { Deflater } from '../../src/codecs/deflate';
 import type { FloatPicture } from '../../src/codecs/float-picture';
 import { layoutOf } from '../../src/codecs/psd-channels';
 import { deepenPsd, deepPsdParts } from '../../src/codecs/psd-deep';
@@ -30,8 +32,36 @@ const gib = (n: number) => Math.round(n * GiB);
 const claimed = (length: number) =>
   Object.defineProperty(new Uint8Array(0), 'length', { value: length });
 
-/** A deflate whose every result says it is `length` bytes. */
-const packing = (length: number) => async () => claimed(length);
+/** A deflater whose every channel says it is `length` bytes. */
+const packing = (length: number): Deflater => ({
+  pack: async () => claimed(length),
+  open: () => ({
+    push: async () => new Uint8Array(0),
+    finish: async () => claimed(length),
+    abort: () => {},
+  }),
+});
+
+/** A Blob that is as large as its parts say they are. */
+class ClaimingBlob extends Blob {
+  constructor(parts: BlobPart[] = [], options?: BlobPropertyBag) {
+    super(parts, options);
+    const size = parts.reduce(
+      (sum, part) => sum + sizeOf(part as Uint8Array | Blob),
+      0,
+    );
+    Object.defineProperty(this, 'size', { value: size });
+  }
+}
+
+/** Makes every Blob a claiming one for the test. */
+const claimBlobs = () => vi.stubGlobal('Blob', ClaimingBlob);
+
+/** A part that is bytes. */
+const bytesOf = (part: FilePart) => {
+  if (part instanceof Blob) throw new Error('This part is a Blob.');
+  return part;
+};
 
 /** Long blocks of additional info in a PSB (the format's, and cinf). */
 const LONG = new Set(['LMsk', 'Lr16', 'Lr32', 'Layr', 'lnk2', 'FXid']);
@@ -45,7 +75,7 @@ function structureOf(file: PsdWriter) {
   let total = 0;
   for (const part of file.parts) {
     starts.push(total);
-    total += part.length;
+    total += sizeOf(part);
   }
   expect(total).toBe(file.length);
   /** `n` bytes at `at`, from real parts only. */
@@ -55,7 +85,7 @@ function structureOf(file: PsdWriter) {
     while (k + 1 < starts.length && starts[k + 1] <= at) k++;
     for (let got = 0; got < n; k++) {
       const part = file.parts[k];
-      if (part.byteLength !== part.length) {
+      if (part instanceof Blob || part.byteLength !== part.length) {
         throw new Error(`Read inside claimed bytes at ${at}.`);
       }
       const from = at + got - starts[k];
@@ -150,7 +180,7 @@ describe('the Photoshop writer’s numbers', () => {
     expect(() => w.u8(256)).toThrow(RangeError);
     expect(w.length).toBe(0);
     w.u32(2 ** 32 - 1);
-    expect([...w.parts[0]]).toEqual([255, 255, 255, 255]);
+    expect([...bytesOf(w.parts[0])]).toEqual([255, 255, 255, 255]);
   });
 
   it('writes a length in 4 bytes in a PSD up to 2 GB, in 8 in a PSB', () => {
@@ -159,7 +189,7 @@ describe('the Photoshop writer’s numbers', () => {
     expect(() => w.size(PSD_MOST + 1, false)).toThrow(PsdTooLarge);
     expect(() => w.size(2 ** 32 + 8, false)).toThrow(/PSB/);
     w.size(2 ** 32 + 8, true);
-    expect(w.parts.map((p) => [...p])).toEqual([
+    expect(w.parts.map((p) => [...bytesOf(p)])).toEqual([
       [0x7f, 255, 255, 255],
       [0, 0, 0, 1, 0, 0, 0, 8],
     ]);
@@ -173,7 +203,7 @@ describe('the Photoshop writer’s numbers', () => {
       file.push(claimed(length));
       return file;
     };
-    const version = (file: PsdWriter) => file.parts[0][1];
+    const version = (file: PsdWriter) => bytesOf(file.parts[0])[1];
     expect(version(laidOut(sized(GiB, GiB)))).toBe(1);
     // A length past 2 GB.
     expect(version(laidOut(sized(GiB, gib(3))))).toBe(2);
@@ -184,6 +214,8 @@ describe('the Photoshop writer’s numbers', () => {
   });
 });
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('encodePsd past 2 GB', () => {
   for (const [what, each, layers] of [
     ['past 4 GiB in all', gib(0.6), two],
@@ -191,10 +223,11 @@ describe('encodePsd past 2 GB', () => {
     ['one channel past 4 GiB', 2 ** 32 + 8, two.slice(0, 1)],
   ] as const) {
     it(`is a PSB with 8-byte lengths: ${what}`, async () => {
+      claimBlobs();
       const file = await psdParts(document, {
         depth: 32,
         layers,
-        pack: packing(each),
+        deflater: packing(each),
       });
       const read = structureOf(file);
       expect(read.version).toBe(2);
@@ -213,11 +246,12 @@ describe('encodePsd past 2 GB', () => {
   }
 
   it('stays a PSD below 2 GB, its lengths as they are', async () => {
+    claimBlobs();
     const each = gib(0.2);
     const file = await psdParts(document, {
       depth: 16,
       layers: two,
-      pack: packing(each),
+      deflater: packing(each),
     });
     const read = structureOf(file);
     expect(read.version).toBe(1);
@@ -231,12 +265,13 @@ describe('encodePsd past 2 GB', () => {
   });
 
   it('refuses a PSD past 2 GB when asked for one', async () => {
+    claimBlobs();
     await expect(
       psdParts(document, {
         depth: 32,
         layers: two,
         big: false,
-        pack: packing(GiB),
+        deflater: packing(GiB),
       }),
     ).rejects.toThrow(/PSB/);
   });
@@ -342,6 +377,7 @@ async function eightBit(): Promise<Uint8Array> {
 describe('deepenPsd past 2 GB', () => {
   it('makes a PSD a PSB with 8-byte lengths, its long blocks widened', async () => {
     const source = await eightBit();
+    claimBlobs();
     const file = await deepPsdParts(
       source,
       { depth: 32, layers: new Map(two.map((l) => [l.id, l])) },

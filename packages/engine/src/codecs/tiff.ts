@@ -8,16 +8,24 @@
  * side by side. Pure: bytes in, straight RGBA bytes out; or, for the
  * 32-bit engine, at full precision as floats, 32-bit floating point (and
  * its predictor) too, and written from its float picture at 16 bits or
- * 32-bit float (`encodeDeepTiff`).
+ * 32-bit float (`encodeDeepTiff`), read a band of rows at a time and the
+ * file a Blob of parts. Classic TIFF and BigTIFF, both read; one is written
+ * past 4 GiB only (`tiff-file.ts`).
  */
 
 import { inkToRgb } from '../color/separation';
-import { type Deflate, deflate, inflateAtMost } from './deflate';
+import { type Deflater, inflateAtMost, platformDeflater } from './deflate';
 import {
+  type BandLimits,
+  eachBand,
+  type FloatRows,
+  rowsOf,
+  rowsOpaque,
+} from './float-bands';
+import {
+  curveInPlace,
   type FloatPicture,
   type FloatTransfer,
-  floatSamples,
-  isOpaque,
   linearSrgbIcc,
   inflate as platformInflate,
   predictFloatRow,
@@ -25,6 +33,16 @@ import {
   undoFloatPredictor,
 } from './float-picture';
 import { packBitsDecode } from './packbits';
+import {
+  BYTES,
+  LONG,
+  LONG8,
+  RATIONAL,
+  SHORT,
+  type TiffEntry,
+  TiffPieces,
+  tiffEnds,
+} from './tiff-file';
 
 /** The platform's inflate, held to `most` bytes when given. */
 const boundedInflate: Inflate = (bytes, most) =>
@@ -199,7 +217,7 @@ type Raster = {
   alpha: boolean;
 };
 
-/** A TIFF's pixels ready to write: the strips already made, and how. */
+/** How a TIFF's strips were made. */
 type Strips = {
   width: number;
   height: number;
@@ -213,7 +231,8 @@ type Strips = {
   photometric: 2 | 5;
   alpha: boolean;
   rowsPerStrip: number;
-  strips: Uint8Array[];
+  dpi: number;
+  icc?: Uint8Array;
 };
 
 /** A TIFF of the raster: one strip set, LZW with the horizontal predictor, at `dpi`, its ICC profile embedded when given. */
@@ -237,114 +256,79 @@ function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
     }
     strips.push(lzwEncode(raw));
   }
-  return tiffFile(
-    {
-      width,
-      height,
-      samples,
-      bits: 8,
-      compression: 5,
-      predictor: 2,
-      photometric,
-      alpha,
-      rowsPerStrip,
-      strips,
-    },
-    dpi,
-    icc,
+  const counts = strips.map((strip) => strip.length);
+  const { head, directory, offsets } = tiffEnds(
+    counts,
+    tiffEntries(
+      {
+        width,
+        height,
+        samples,
+        bits: 8,
+        compression: 5,
+        predictor: 2,
+        photometric,
+        alpha,
+        rowsPerStrip,
+        dpi,
+        icc,
+      },
+      counts,
+    ),
   );
-}
-
-/** The file around strips made: header, the strips, then the directory and its values. */
-function tiffFile(made: Strips, dpi: number, icc?: Uint8Array): Uint8Array {
-  const { width, height, samples, bits, photometric, alpha } = made;
-  const { compression, predictor, rowsPerStrip, strips } = made;
-  const entries: [number, number, number, number[] | Uint8Array][] = [];
-  const header = 8;
-  let offset = header;
-  const stripOffsets: number[] = [];
-  for (const strip of strips) {
-    stripOffsets.push(offset);
-    offset += strip.length + (strip.length & 1);
-  }
-  const extra = new Map<number, number[]>();
-  // [tag, type (3 short, 4 long, 5 rational, 7 bytes), count, values]
-  entries.push([TAG.width, 4, 1, [width]]);
-  entries.push([TAG.height, 4, 1, [height]]);
-  entries.push([TAG.bits, 3, samples, new Array(samples).fill(bits)]);
-  entries.push([TAG.compression, 3, 1, [compression]]);
-  entries.push([TAG.photometric, 3, 1, [photometric]]);
-  entries.push([TAG.stripOffsets, 4, strips.length, stripOffsets]);
-  entries.push([TAG.samples, 3, 1, [samples]]);
-  entries.push([TAG.rowsPerStrip, 4, 1, [rowsPerStrip]]);
-  entries.push([
-    TAG.stripBytes,
-    4,
-    strips.length,
-    strips.map((strip) => strip.length),
-  ]);
-  entries.push([TAG.xResolution, 5, 1, [dpi, 1]]);
-  entries.push([TAG.yResolution, 5, 1, [dpi, 1]]);
-  entries.push([TAG.planar, 3, 1, [1]]);
-  entries.push([TAG.resolutionUnit, 3, 1, [2]]);
-  entries.push([TAG.predictor, 3, 1, [predictor]]);
-  if (photometric === 5) entries.push([TAG.inkSet, 3, 1, [1]]);
-  if (alpha) entries.push([TAG.extraSamples, 3, 1, [2]]);
-  if (bits > 8) {
-    // 1 unsigned integers, 3 IEEE floats.
-    const format = bits === 32 ? 3 : 1;
-    entries.push([
-      TAG.sampleFormat,
-      3,
-      samples,
-      new Array(samples).fill(format),
-    ]);
-  }
-  if (icc) entries.push([TAG.icc, 7, icc.length, icc]);
-  const directory = offset;
-  const directorySize = 2 + entries.length * 12 + 4;
-  let valuesAt = directory + directorySize;
-  const size = (type: number) =>
-    type === 3 ? 2 : type === 5 ? 8 : type === 7 ? 1 : 4;
-  for (const [tag, type, count] of entries) {
-    const bytes = count * size(type);
-    if (bytes > 4) {
-      extra.set(tag, [valuesAt]);
-      valuesAt += bytes + (bytes & 1);
-    }
-  }
-  const out = new Uint8Array(valuesAt);
-  const view = new DataView(out.buffer);
-  out.set([0x49, 0x49, 42, 0]);
-  view.setUint32(4, directory, true);
-  stripOffsets.forEach((at, k) => {
-    out.set(strips[k], at);
+  const last = strips.length - 1;
+  const end = offsets[last] + strips[last].length;
+  const at = end + (end & 1);
+  const out = new Uint8Array(at + directory.length);
+  out.set(head);
+  strips.forEach((strip, k) => {
+    out.set(strip, offsets[k]);
   });
-  view.setUint16(directory, entries.length, true);
-  const write = (at: number, type: number, values: number[] | Uint8Array) => {
-    if (type === 7) {
-      out.set(values, at);
-      return;
-    }
-    values.forEach((value, k) => {
-      if (type === 3) view.setUint16(at + k * 2, value, true);
-      else view.setUint32(at + k * 4, value, true);
-    });
-  };
-  entries.forEach(([tag, type, count, values], k) => {
-    const at = directory + 2 + k * 12;
-    view.setUint16(at, tag, true);
-    view.setUint16(at + 2, type, true);
-    view.setUint32(at + 4, count, true);
-    const far = extra.get(tag);
-    if (far) {
-      view.setUint32(at + 8, far[0], true);
-      write(far[0], type === 5 ? 4 : type, values);
-    } else write(at + 8, type === 5 ? 4 : type, values);
-  });
-  view.setUint32(directory + directorySize - 4, 0, true);
+  out.set(directory, at);
   return out;
 }
+
+/** The directory's entries for strips made as `made` says, wherever they are. */
+const tiffEntries =
+  (made: Strips, counts: readonly number[]) =>
+  (offsets: number[], offsetType: number): TiffEntry[] => {
+    const { width, height, samples, bits, photometric, alpha, icc } = made;
+    const { dpi, rowsPerStrip } = made;
+    const short = (tag: number, ...values: number[]) => ({
+      tag,
+      type: SHORT,
+      values,
+    });
+    const long = (tag: number, value: number) => ({
+      tag,
+      type: LONG,
+      values: [value],
+    });
+    const each = (value: number) => new Array(samples).fill(value) as number[];
+    return [
+      long(TAG.width, width),
+      long(TAG.height, height),
+      short(TAG.bits, ...each(bits)),
+      short(TAG.compression, made.compression),
+      short(TAG.photometric, photometric),
+      { tag: TAG.stripOffsets, type: offsetType, values: offsets },
+      short(TAG.samples, samples),
+      long(TAG.rowsPerStrip, rowsPerStrip),
+      { tag: TAG.stripBytes, type: offsetType, values: counts },
+      { tag: TAG.xResolution, type: RATIONAL, values: [dpi, 1] },
+      { tag: TAG.yResolution, type: RATIONAL, values: [dpi, 1] },
+      short(TAG.planar, 1),
+      short(TAG.resolutionUnit, 2),
+      short(TAG.predictor, made.predictor),
+      ...(photometric === 5 ? [short(TAG.inkSet, 1)] : []),
+      ...(alpha ? [short(TAG.extraSamples, 2)] : []),
+      // 1 unsigned integers, 3 IEEE floats.
+      ...(bits > 8
+        ? [short(TAG.sampleFormat, ...each(bits === 32 ? 3 : 1))]
+        : []),
+      ...(icc ? [{ tag: TAG.icc, type: BYTES, values: icc }] : []),
+    ];
+  };
 
 const hasAlpha = (data: Uint8ClampedArray | Uint8Array, stride: number) => {
   for (let p = stride - 1; p < data.length; p += stride) {
@@ -421,19 +405,20 @@ export type DeepTiffOptions = {
   icc?: Uint8Array;
   /** At 32 bits: linear light (the default) or the samples as given. */
   transfer?: FloatTransfer;
+  /** A BigTIFF even when a classic one holds it; one past 4 GiB always is. */
+  big?: boolean;
 };
 
-/** Each row of `samples` a pixel, from the float picture's four, as `bits` little-endian samples. */
+/** `rows` rows of `samples` a pixel, from a band's four from its row `top`, as `bits` little-endian samples. */
 function deepRows(
-  picture: FloatPicture,
   floats: Float32Array,
+  width: number,
   samples: number,
   bits: 16 | 32,
   predict: boolean,
   top: number,
   rows: number,
 ): Uint8Array {
-  const { width } = picture;
   const count = width * samples;
   const out = new Uint8Array(rows * count * (bits / 8));
   const row = new Float32Array(count);
@@ -477,95 +462,146 @@ function deepRows(
  * saves a 16 or 32 Bits/Channel document: RGB, or RGBA (unassociated
  * alpha) when any pixel is see-through; Deflate with the horizontal
  * predictor (16) or the floating-point one (32), or not compressed. Each
- * strip is deflated by `pack`: here, or on other threads, strips at once.
+ * strip is deflated by `deflater`: here, or on other threads, a band's
+ * strips at once. `bigTiff` when the file is a BigTIFF: past 4 GiB, or
+ * when `big` asks for one.
  */
 export async function encodeDeepTiff(
-  picture: FloatPicture,
+  picture: FloatPicture | FloatRows,
   options: DeepTiffOptions,
-  pack: Deflate = deflate,
-): Promise<Uint8Array> {
-  const { width, height } = picture;
+  deflater: Deflater = platformDeflater,
+  limits: BandLimits = {},
+): Promise<{ blob: Blob; bigTiff: boolean }> {
+  const source = rowsOf(picture);
+  const { width, height } = source;
   const { bits, compression = 'deflate', dpi = 72 } = options;
-  const transfer = bits === 32 ? (options.transfer ?? 'linear') : 'as-given';
-  const icc =
-    options.icc ?? (transfer === 'linear' ? linearSrgbIcc() : undefined);
-  const alpha = !isOpaque(picture);
+  const linear = bits === 32 && (options.transfer ?? 'linear') === 'linear';
+  const icc = options.icc ?? (linear ? linearSrgbIcc() : undefined);
+  const alpha = !(await rowsOpaque(source, limits));
   const samples = alpha ? 4 : 3;
-  const floats = floatSamples(picture, transfer);
   const deflated = compression === 'deflate';
   // About 256 KB a strip before compression.
   const rowBytes = width * samples * (bits / 8);
   const rowsPerStrip = Math.max(1, Math.floor(262144 / rowBytes));
-  const strips: Promise<Uint8Array>[] = [];
-  for (let top = 0; top < height; top += rowsPerStrip) {
-    const rows = Math.min(rowsPerStrip, height - top);
-    const raw = deepRows(picture, floats, samples, bits, deflated, top, rows);
-    strips.push(deflated ? pack(raw) : Promise.resolve(raw));
-  }
-  return tiffFile(
-    {
-      width,
-      height,
-      samples,
-      bits,
-      compression: deflated ? 8 : 1,
-      predictor: deflated ? (bits === 32 ? 3 : 2) : 1,
-      photometric: 2,
-      alpha,
-      rowsPerStrip,
-      strips: await Promise.all(strips),
-    },
-    dpi,
-    icc,
+  const pieces = new TiffPieces(limits.part);
+  await eachBand(source, rowsPerStrip, limits, async (floats, _top, rows) => {
+    if (linear) curveInPlace(floats);
+    const strips: (Uint8Array | Promise<Uint8Array>)[] = [];
+    for (let y = 0; y < rows; y += rowsPerStrip) {
+      const count = Math.min(rowsPerStrip, rows - y);
+      const raw = deepRows(floats, width, samples, bits, deflated, y, count);
+      strips.push(deflated ? deflater.pack(raw) : raw);
+    }
+    for (const strip of await Promise.all(strips)) pieces.add(strip);
+  });
+  const { head, directory, big } = tiffEnds(
+    pieces.counts,
+    tiffEntries(
+      {
+        width,
+        height,
+        samples,
+        bits,
+        compression: deflated ? 8 : 1,
+        predictor: deflated ? (bits === 32 ? 3 : 2) : 1,
+        photometric: 2,
+        alpha,
+        rowsPerStrip,
+        dpi,
+        icc,
+      },
+      pieces.counts,
+    ),
+    options.big,
   );
+  return {
+    blob: new Blob([head, ...pieces.parts.take(), directory], {
+      type: 'image/tiff',
+    }),
+    bigTiff: big,
+  };
 }
 
 // --- Reading ---
 
 type Entry = { type: number; count: number; values: number[] };
 
-function readDirectory(view: DataView, little: boolean, at: number) {
+/** Bytes a value of each TIFF type takes. */
+const SIZES: Record<number, number> = {
+  1: 1,
+  2: 1,
+  3: 2,
+  4: 4,
+  5: 8,
+  6: 1,
+  7: 1,
+  8: 2,
+  9: 4,
+  10: 8,
+  11: 4,
+  12: 8,
+  16: 8,
+};
+
+/** A view of `length` of a file's bytes from `at`. */
+export type TiffBytes = (at: number, length: number) => DataView;
+
+/**
+ * A TIFF's first directory, each tag's values: classic or BigTIFF, read
+ * from `bytes` where it lies, so a file larger than a buffer can be given
+ * a stretch at a time. Throws when it is not a TIFF.
+ */
+export function tiffDirectory(bytes: TiffBytes): {
+  little: boolean;
+  tags: Map<number, Entry>;
+} {
+  const head = bytes(0, 8);
+  const order = head.getUint16(0, false);
+  if (order !== 0x4949 && order !== 0x4d4d) throw new Error('Not a TIFF file.');
+  const little = order === 0x4949;
+  const version = head.getUint16(2, little);
+  const big = version === 43 && head.getUint16(4, little) === 8;
+  if (!big && version !== 42) throw new Error('Not a TIFF file.');
+  // Offsets and counts: 8 bytes in a BigTIFF, 4 in a classic one.
+  const word = big ? 8 : 4;
+  const wordOf = (view: DataView, at: number) =>
+    big ? Number(view.getBigUint64(at, little)) : view.getUint32(at, little);
+  const at = big ? wordOf(bytes(8, 8), 0) : head.getUint32(4, little);
+  const start = big ? 8 : 2;
+  const count = big
+    ? wordOf(bytes(at, 8), 0)
+    : bytes(at, 2).getUint16(0, little);
+  const entrySize = 4 + word * 2;
   const tags = new Map<number, Entry>();
-  const count = view.getUint16(at, little);
-  const size: Record<number, number> = {
-    1: 1,
-    2: 1,
-    3: 2,
-    4: 4,
-    5: 8,
-    6: 1,
-    7: 1,
-    8: 2,
-    9: 4,
-    10: 8,
-    11: 4,
-    12: 8,
-    16: 8,
-  };
   for (let k = 0; k < count; k++) {
-    const entry = at + 2 + k * 12;
-    const tag = view.getUint16(entry, little);
-    const type = view.getUint16(entry + 2, little);
-    const n = view.getUint32(entry + 4, little);
-    const bytes = (size[type] ?? 1) * n;
-    const where = bytes > 4 ? view.getUint32(entry + 8, little) : entry + 8;
-    const values: number[] = [];
+    const entry = bytes(at + start + k * entrySize, entrySize);
+    const tag = entry.getUint16(0, little);
+    const type = entry.getUint16(2, little);
+    const n = wordOf(entry, 4);
+    const size = SIZES[type] ?? 1;
     const most = Math.min(n, 1 << 20);
+    const far = size * n > word;
+    const view = far ? bytes(wordOf(entry, 4 + word), size * most) : entry;
+    const where = far ? 0 : 4 + word;
+    const values: number[] = [];
     for (let i = 0; i < most; i++) {
-      if (type === 3 || type === 8)
-        values.push(view.getUint16(where + i * 2, little));
-      else if (type === 4 || type === 9 || type === 16)
-        values.push(view.getUint32(where + i * (type === 16 ? 8 : 4), little));
-      else if (type === 5 || type === 10)
+      const from = where + i * size;
+      if (type === SHORT || type === 8) {
+        values.push(view.getUint16(from, little));
+      } else if (type === LONG || type === 9) {
+        values.push(view.getUint32(from, little));
+      } else if (type === LONG8) {
+        values.push(Number(view.getBigUint64(from, little)));
+      } else if (type === RATIONAL || type === 10) {
         values.push(
-          view.getUint32(where + i * 8, little) /
-            (view.getUint32(where + i * 8 + 4, little) || 1),
+          view.getUint32(from, little) /
+            (view.getUint32(from + 4, little) || 1),
         );
-      else values.push(view.getUint8(where + i));
+      } else values.push(view.getUint8(from));
     }
     tags.set(tag, { type, count: n, values });
   }
-  return tags;
+  return { little, tags };
 }
 
 /** A TIFF's first picture as its samples, before they become colors. */
@@ -597,12 +633,10 @@ async function readSamples(
   /** Looks at its colors before any piece is read; throws to stop. */
   before?: (photometric: number, samples: number) => void,
 ): Promise<Samples> {
-  const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
-  const order = view.getUint16(0, false);
-  if (order !== 0x4949 && order !== 0x4d4d) throw new Error('Not a TIFF file.');
-  const little = order === 0x4949;
-  if (view.getUint16(2, little) !== 42) throw new Error('Not a TIFF file.');
-  const tags = readDirectory(view, little, view.getUint32(4, little));
+  if (file.length < 8) throw new Error('Not a TIFF file.');
+  const { little, tags } = tiffDirectory(
+    (at, length) => new DataView(file.buffer, file.byteOffset + at, length),
+  );
   const one = (tag: number, fallback: number) =>
     tags.get(tag)?.values[0] ?? fallback;
   const width = one(TAG.width, 0);

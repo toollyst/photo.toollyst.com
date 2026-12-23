@@ -1,9 +1,17 @@
-import { type Deflate, deflate } from './deflate';
+import { BlobParts } from './blob-parts';
+import { type Deflate, type Deflater, platformDeflater } from './deflate';
 import {
+  type BandLimits,
+  eachBand,
+  type FloatRows,
+  partOf,
+  rowsOf,
+  rowsOpaque,
+} from './float-bands';
+import {
+  curveInPlace,
   type FloatPicture,
   type FloatTransfer,
-  floatSamples,
-  isOpaque,
 } from './float-picture';
 
 /*
@@ -14,8 +22,10 @@ import {
  * predictor) or ZIPS (the same a line a block). `exr-read.ts` reads it. OpenEXR holds linear light with color premultiplied by alpha
  * and sRGB's (Rec. 709) primaries when it names none, so the picture's
  * extended sRGB goes in linear and premultiplied, nothing cut. The header
- * has the attributes every reader needs, and nothing else. Pure but for the
- * Deflate, the platform's CompressionStream unless the caller gives one.
+ * has the attributes every reader needs, and nothing else. The picture is
+ * read a band of rows at a time and the file is a Blob of parts, so neither
+ * is whole in memory. Pure but for the Deflate, the platform's
+ * CompressionStream unless the caller gives one.
  */
 
 export type ExrOptions = {
@@ -134,16 +144,18 @@ async function zip(raw: Uint8Array, pack: Deflate): Promise<Uint8Array> {
   return pack(split);
 }
 
-/** The float picture as an OpenEXR file, its blocks deflated by `pack`. */
+/** The float picture as an OpenEXR file, its blocks deflated by `deflater`. */
 export async function encodeExr(
-  picture: FloatPicture,
+  picture: FloatPicture | FloatRows,
   options: ExrOptions = {},
-  pack: Deflate = deflate,
-): Promise<Uint8Array> {
-  const { width, height } = picture;
+  deflater: Deflater = platformDeflater,
+  limits: BandLimits = {},
+): Promise<Blob> {
+  const source = rowsOf(picture);
+  const { width, height } = source;
   const { pixelType = 'half', compression = 'zip' } = options;
-  const floats = floatSamples(picture, options.transfer ?? 'linear');
-  const alpha = !isOpaque(picture);
+  const linear = (options.transfer ?? 'linear') === 'linear';
+  const alpha = !(await rowsOpaque(source, limits));
   // Channels in the order the file lists them: by name. Their offset in a pixel.
   const channels: [string, number][] = alpha
     ? [
@@ -203,10 +215,8 @@ export async function encodeExr(
   const head = header.bytes();
 
   // Each block: its lines, each line a channel after another.
-  const blocks: Promise<Uint8Array>[] = [];
   const rowBytes = width * channels.length * size;
-  for (let top = 0; top < height; top += lines) {
-    const count = Math.min(lines, height - top);
+  const block = async (floats: Float32Array, top: number, count: number) => {
     const raw = new Uint8Array(count * rowBytes);
     const view = new DataView(raw.buffer);
     for (let y = 0; y < count; y++) {
@@ -223,29 +233,31 @@ export async function encodeExr(
         }
       });
     }
-    blocks.push(
-      compression !== 'none'
-        ? zip(raw, pack).then((packed) =>
-            packed.length < raw.length ? packed : raw,
-          )
-        : Promise.resolve(raw),
-    );
-  }
-  const data = await Promise.all(blocks);
+    if (compression === 'none') return raw;
+    const packed = await zip(raw, deflater.pack);
+    return packed.length < raw.length ? packed : raw;
+  };
 
-  const tableAt = head.length;
-  let at = tableAt + data.length * 8;
-  const out = new Uint8Array(
-    at + data.reduce((sum, block) => sum + 8 + block.length, 0),
-  );
-  const view = new DataView(out.buffer);
-  out.set(head);
-  data.forEach((block, k) => {
-    view.setBigUint64(tableAt + k * 8, BigInt(at), true);
-    view.setInt32(at, k * lines, true);
-    view.setInt32(at + 4, block.length, true);
-    out.set(block, at + 8);
-    at += 8 + block.length;
+  // Where each block is, 8 bytes each, then the blocks.
+  const count = Math.ceil(height / lines);
+  const table = new DataView(new ArrayBuffer(count * 8));
+  const data = new BlobParts(partOf(limits));
+  const start = head.length + table.byteLength;
+  await eachBand(source, lines, limits, async (floats, top, rows) => {
+    if (linear) curveInPlace(floats);
+    const made: Promise<Uint8Array>[] = [];
+    for (let y = 0; y < rows; y += lines) {
+      made.push(block(floats, y, Math.min(lines, rows - y)));
+    }
+    for (const [k, bytes] of (await Promise.all(made)).entries()) {
+      const y = top + k * lines;
+      table.setBigUint64((y / lines) * 8, BigInt(start + data.length), true);
+      const place = new DataView(new ArrayBuffer(8));
+      place.setInt32(0, y, true);
+      place.setInt32(4, bytes.length, true);
+      data.push(new Uint8Array(place.buffer));
+      data.push(bytes);
+    }
   });
-  return out;
+  return new Blob([head, table, ...data.take()], { type: 'image/x-exr' });
 }
