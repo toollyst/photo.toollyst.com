@@ -370,7 +370,7 @@ function Hero({
           WRAP,
           'relative grid grid-cols-1 gap-y-6 pt-6 pb-16 [grid-template-areas:"title"_"figure"_"layers"_"words"] max-sm:pt-4.5 max-sm:pb-10',
           'sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-7 sm:pb-8 sm:[grid-template-areas:"title_figure"_"words_figure"_"layers_layers"]',
-          'lg:grid-cols-[minmax(0,calc(min(70.5rem,100%_-_3rem)/2.04))_minmax(0,0.58fr)_minmax(0,0.46fr)] xl:grid-cols-[minmax(0,calc(min(70.5rem,100%_-_3rem)/2.06))_minmax(0,0.56fr)_minmax(0,0.5fr)] lg:items-center lg:gap-x-6 lg:gap-y-6 lg:pt-5 lg:pb-7 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
+          'lg:grid-cols-[minmax(0,calc(min(70.5rem,100%_-_3rem)/2.04))_minmax(0,0.58fr)_minmax(0,0.46fr)] xl:grid-cols-[minmax(0,calc(min(70.5rem,100%_-_3rem)/2.06))_minmax(0,0.56fr)_minmax(0,0.5fr)] lg:items-center lg:gap-x-6 lg:gap-y-6 lg:py-5 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
         )}
       >
         <h1
@@ -420,7 +420,7 @@ function Hero({
           sample={album}
           picks={HOME_SAMPLES.album.picks}
           asked={HOME_SAMPLES.album.asked}
-          figureClassName="[grid-area:figure] max-sm:mt-1 sm:justify-self-center sm:pop-fit-112 lg:pop-fit-82"
+          figureClassName="[grid-area:figure] max-sm:mt-1 sm:justify-self-center sm:pop-fit-112 lg:pop-fit-80"
           layersClassName="[grid-area:layers]"
         />
       </div>
