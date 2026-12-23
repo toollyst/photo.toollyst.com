@@ -24,6 +24,8 @@ const MAY_NOT_SHOW: Record<string, string> = {
   Fragment: 'E-13',
   Mezzotint: 'E-13',
   'Find edges': 'E-13',
+  // At its largest size and full strength already: 2.65.
+  'Sprayed strokes': 'E-13',
   'De-interlace': 'mends a video still’s torn lines alone',
   'NTSC colors': 'changes colors too strong for TV alone',
   'Custom filter': 'its kernel is written by hand',

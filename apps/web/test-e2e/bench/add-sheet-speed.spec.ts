@@ -23,6 +23,7 @@ const ROUNDS = 12;
 const PICTURES = '[data-tiles] img';
 /** The tiles that keep an icon. */
 const ICONS = [
+  'Colorize',
   'NTSC colors',
   'LUT',
   'Match color',
