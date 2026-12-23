@@ -89,7 +89,15 @@ export async function run(
     forgetStepSpill(photo, entry);
   }
   // Steps that didn't change report right away; the rest as they finish.
-  // Ones computed before (an undo) report as they were.
+  // Ones computed before (an undo) report as they were, `pending` where a
+  // large photo's preview is shown first, and again once they are made.
+  const chain = chains.at(-1) ?? 'source';
+  const cached = photo.output?.chain === chain ? photo.output : null;
+  const changed = steps.some(
+    (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
+  );
+  const previewed = !cached && changed && preview && previewScale(photo) < 1;
+  const gone = new Map<string, StepReport>();
   const told = new Set<string>();
   const tell = (report: StepReport) => {
     told.add(report.stepId);
@@ -97,12 +105,23 @@ export async function run(
   };
   steps.forEach((step, index) => {
     const entry = photo.steps.get(step.id);
-    const report =
-      entry?.chain === chains[index]
-        ? entry.report
-        : photo.reports.get(chains[index]);
-    if (!report) return;
-    Promise.resolve(report).then(
+    if (entry?.chain !== chains[index]) {
+      const report = photo.reports.get(chains[index]);
+      if (!report) return;
+      if (!previewed) {
+        tell(report);
+        return;
+      }
+      gone.set(step.id, report);
+      post({
+        type: 'step',
+        photoId,
+        revision,
+        report: { ...report, pending: true },
+      });
+      return;
+    }
+    entry.report.then(
       (each) => {
         if (live()) tell(each);
       },
@@ -111,11 +130,6 @@ export async function run(
     );
   });
 
-  const chain = chains.at(-1) ?? 'source';
-  const cached = photo.output?.chain === chain ? photo.output : null;
-  const changed = steps.some(
-    (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
-  );
   // What a step says goes to the run that wants it now: a long step this
   // run started may carry on for the next one (`stepWork`).
   const telling: Pick<Work, 'status' | 'progress'> = {
@@ -134,7 +148,7 @@ export async function run(
         progress: { done, total },
       }),
   };
-  if (!cached && changed && preview && previewScale(photo) < 1) {
+  if (previewed) {
     try {
       await unlessReplaced(
         photo,
@@ -184,8 +198,13 @@ export async function run(
       Promise.all(
         steps.map(async (step, index) => {
           const entry = photo.steps.get(step.id);
-          if (entry?.chain !== chains[index]) return;
-          const report = await entry.report;
+          // A step in the middle of a layer isn't made on its own: what it
+          // gave before stands, made at full size when it is asked for.
+          const report =
+            entry?.chain === chains[index]
+              ? await entry.report
+              : gone.get(step.id);
+          if (!report) return;
           if (live() && !told.has(step.id)) tell(report);
         }),
       ),

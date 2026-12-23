@@ -247,6 +247,13 @@ export type StepReport = {
    * middle may never report on its own).
    */
   failed?: StepFailure[];
+  /**
+   * What the step gave when it was last computed like this (an undo, a
+   * value gone back to): its thumbnail and size are right, its full-size
+   * pixels are being made again. Until it reports without this, its
+   * preview is what there is to show.
+   */
+  pending?: true;
 };
 
 /** A step that couldn't be drawn, and why: what was drawn is without it. */

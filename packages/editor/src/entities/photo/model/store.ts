@@ -806,7 +806,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         for (const stepId of Object.keys(steps)) {
           const previous = results.steps[stepId];
-          if (previous) URL.revokeObjectURL(previous.thumbUrl);
+          if (previous && previous.thumbUrl !== steps[stepId].thumbUrl) {
+            URL.revokeObjectURL(previous.thumbUrl);
+          }
         }
         let previews = results.previews;
         if (previews && donePreviews.some((id) => previews?.[id])) {

@@ -27,6 +27,8 @@ export type StepResult = {
   summary: string;
   /** Identifies these pixels; changes whenever the step's result does. */
   chain: string;
+  /** Its full-size pixels are being made again (`StepReport.pending`): its preview is shown meanwhile. */
+  pending?: true;
 };
 
 export type Photo = {

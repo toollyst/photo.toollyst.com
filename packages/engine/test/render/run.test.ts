@@ -173,3 +173,61 @@ it('a step the replaced run kept as it ended is told by the run that takes it up
   });
   expect(posted.at(-1)?.type).toBe('output');
 });
+
+it('a value gone back to reports at once without pixels, then once they are made', async () => {
+  const [width, height] = [3000, 20];
+  const photo = openStand(
+    photos,
+    'made',
+    1,
+    standSurface(device, new Float32Array(width * height * 4), width, height),
+  );
+  photo.proxy = standSurface(device, new Float32Array(2048 * 14 * 4), 2048, 14);
+  photo.revision = 1;
+  const [chain] = chainsOf([brighter]);
+  const before = {
+    stepId: brighter.id,
+    chain,
+    width,
+    height,
+    thumb: new Blob(['before']),
+    passthrough: false,
+  };
+  photo.reports.set(chain, before);
+  // The step as another value left it, its pixels made at full size.
+  photo.steps.set(brighter.id, {
+    chain: 'another value',
+    surface: standSurface(
+      device,
+      new Float32Array(width * height * 4),
+      width,
+      height,
+    ),
+    settings: NO_SETTINGS,
+    report: Promise.resolve({ ...before, chain: 'another value' }),
+    used: 0,
+  });
+  const posted: WorkerMessage[] = [];
+  const done = run('made', photo, 1, [brighter], 20, (message) => {
+    posted.push(message);
+  });
+  await task();
+  await task();
+  const told = () =>
+    posted
+      .filter((each) => each.type === 'step' || each.type === 'preview')
+      .map((each) => [each.type, 'pending' in each.report]);
+  expect(told()).toEqual([
+    ['step', true],
+    ['preview', false],
+  ]);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  gpu.thumbs();
+  await done;
+  expect(told()).toEqual([
+    ['step', true],
+    ['preview', false],
+    ['step', false],
+  ]);
+  expect(before).not.toHaveProperty('pending');
+});

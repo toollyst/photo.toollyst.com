@@ -130,8 +130,11 @@ function dropResults(photoId: string) {
   if (!waiting) return;
   clearTimeout(waiting.timer);
   pending.delete(photoId);
-  for (const result of Object.values(waiting.steps)) {
-    URL.revokeObjectURL(result.thumbUrl);
+  const shown = usePhotoStore.getState().results[photoId]?.steps;
+  for (const [id, result] of Object.entries(waiting.steps)) {
+    if (shown?.[id]?.thumbUrl !== result.thumbUrl) {
+      URL.revokeObjectURL(result.thumbUrl);
+    }
   }
 }
 
@@ -286,7 +289,10 @@ async function run(photoId: string) {
         onStep: (report) => {
           if (!current()) return;
           const waiting = waitingFor(photoId);
-          if (store().results[photoId]?.previews?.[report.stepId]) {
+          if (
+            !report.pending &&
+            store().results[photoId]?.previews?.[report.stepId]
+          ) {
             waiting.previews.add(report.stepId);
           }
           const step = stepById(store().photos[photoId]?.steps, report.stepId);
@@ -300,18 +306,24 @@ async function run(photoId: string) {
               : '';
           if (
             previous?.chain === report.chain &&
-            previous.summary === summary
+            previous.summary === summary &&
+            previous.pending === report.pending
           ) {
             return;
           }
-          if (queued) URL.revokeObjectURL(queued.thumbUrl);
+          // The same picture, its pixels now made: the thumbnail on screen
+          // stays, never fetched again.
+          const same =
+            previous?.chain === report.chain ? previous.thumbUrl : null;
+          if (queued && !same) URL.revokeObjectURL(queued.thumbUrl);
           waiting.steps[report.stepId] = {
             width: report.width,
             height: report.height,
-            thumbUrl: URL.createObjectURL(report.thumb),
+            thumbUrl: same ?? URL.createObjectURL(report.thumb),
             passthrough: report.passthrough,
             summary,
             chain: report.chain,
+            ...(report.pending ? { pending: true } : {}),
           };
         },
         onUndrawn: (failed) => {

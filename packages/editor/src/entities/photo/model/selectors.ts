@@ -33,13 +33,19 @@ export function inputAt(
     const step = photo.steps[i];
     const result = results?.steps[step.id];
     const preview = results?.previews?.[step.id];
-    if (preview && preview.chain !== result?.chain) {
+    // Its own preview, or what there is of a result whose pixels are being
+    // made again: the same frame before its preview is told and after.
+    const shown =
+      preview && preview.chain !== result?.chain
+        ? preview
+        : result?.pending && result;
+    if (shown) {
       return {
         key: step.id,
-        width: preview.width,
-        height: preview.height,
+        width: shown.width,
+        height: shown.height,
         thumbUrl: result?.thumbUrl ?? inputAt(photo, results, i).thumbUrl,
-        version: `${preview.chain}:preview`,
+        version: `${shown.chain}:preview`,
         preview: true,
       };
     }

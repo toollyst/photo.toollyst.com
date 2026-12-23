@@ -166,9 +166,13 @@ export function installTestClient() {
     },
     photoShown: (photoId) => {
       const results = usePhotoStore.getState().results[photoId];
+      const steps = Object.entries(results?.steps ?? {});
+      const pending = steps.flatMap(([id, step]) => (step.pending ? id : []));
       return {
-        previews: Object.keys(results?.previews ?? {}),
-        steps: Object.keys(results?.steps ?? {}),
+        previews: [
+          ...new Set([...Object.keys(results?.previews ?? {}), ...pending]),
+        ],
+        steps: steps.flatMap(([id, step]) => (step.pending ? [] : id)),
       };
     },
   };
