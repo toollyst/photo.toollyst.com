@@ -121,9 +121,12 @@ async function intoPng(file: Blob, packet: Uint8Array<ArrayBuffer>) {
   });
 }
 
+/** The formats it is put in, as their files say they are. */
+const HOLDS_XMP = new Set(['image/jpeg', 'image/png']);
+
 /**
  * The exported file with what was said about the photo in it, where its
- * format holds XMP (JPEG, PNG); the file as it was otherwise.
+ * format holds XMP (JPEG, PNG); the file as it was, not read, otherwise.
  */
 export async function withInfo(
   blob: Blob,
@@ -132,6 +135,8 @@ export async function withInfo(
 ): Promise<Blob> {
   const packet = xmpPacket(info, keywordList);
   if (!packet) return blob;
+  // Another format says it is one: not read at all.
+  if (blob.type && !HOLDS_XMP.has(blob.type)) return blob;
   const [first, second] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
   const xmp = new TextEncoder().encode(packet);
   if (first === 0x89 && second === 0x50) return intoPng(blob, xmp);

@@ -1,4 +1,5 @@
 import { DEFAULT_EXPORT, NO_INFO } from '@photo/doc';
+import { densityOf } from '@photo/engine';
 import { FileNotSaved, type Platform } from '@photo/platform';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +44,9 @@ const { failureSaid, usePhotoStore } = await import('../../src/entities/photo');
 const { useKeywordListStore } = await import('../../src/entities/work');
 const { downloadPhotos, exportedFile } = await import(
   '../../src/features/download-image'
+);
+const { exportEntries } = await import(
+  '../../src/features/download-image/lib/export-photos'
 );
 const { registerPlatform } = await import('../../src/shared/platform');
 
@@ -134,6 +138,129 @@ it('a file asked for at a bit depth says what the file layer did, once', async (
   const two = await exportedFile('a', 'original', null, 32);
   expect(two.name).toBe('a.zip');
   expect(two.smaller?.note).toBe(NOTE);
+});
+
+const LARGE = 1024 * 1024;
+
+/** A PNG that starts as one does, its pixels a megabyte. */
+function largePng() {
+  const head = new Uint8Array(41);
+  head.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const view = new DataView(head.buffer);
+  view.setUint32(8, 13);
+  head.set(new TextEncoder().encode('IHDR'), 12);
+  view.setUint32(33, LARGE);
+  head.set(new TextEncoder().encode('IDAT'), 37);
+  return new Blob([head, new Uint8Array(LARGE + 4)], { type: 'image/png' });
+}
+
+/** A TIFF whose strip is a megabyte, its directory (the resolution) after it. */
+function largeTiff() {
+  const at = 8 + LARGE;
+  const ends = new Uint8Array(2 + 3 * 12 + 4 + 16);
+  const view = new DataView(ends.buffer);
+  view.setUint16(0, 3, true);
+  const kept = at + 42;
+  for (const [i, [tag, type, value]] of [
+    [282, 5, kept],
+    [283, 5, kept + 8],
+    [296, 3, 2],
+  ].entries()) {
+    view.setUint16(2 + i * 12, tag, true);
+    view.setUint16(4 + i * 12, type, true);
+    view.setUint32(6 + i * 12, 1, true);
+    view.setUint32(10 + i * 12, value, true);
+  }
+  for (const [place, value] of [72, 1, 72, 1].entries()) {
+    view.setUint32(42 + place * 4, value, true);
+  }
+  const head = new Uint8Array(8);
+  head.set([0x49, 0x49, 42]);
+  new DataView(head.buffer).setUint32(4, at, true);
+  return new Blob([head, new Uint8Array(LARGE), ends], { type: 'image/tiff' });
+}
+
+/** Every byte read of any Blob while `run` runs. */
+async function bytesRead(run: () => Promise<unknown>) {
+  let bytes = 0;
+  const spies = (['arrayBuffer', 'text', 'stream', 'bytes'] as const).map(
+    (way) => {
+      const real = Blob.prototype[way] as () => unknown;
+      return vi.spyOn(Blob.prototype, way).mockImplementation(function (
+        this: Blob,
+      ) {
+        bytes += this.size;
+        return real.call(this) as never;
+      });
+    },
+  );
+  try {
+    await run();
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+  return bytes;
+}
+
+describe('the resolution and what was said, put in a deep file', () => {
+  const files = {
+    'image/png': { blob: largePng(), ppi: 240 },
+    'image/tiff': { blob: largeTiff(), ppi: 240 },
+    'image/x-exr': {
+      blob: new Blob([new Uint8Array(LARGE)], { type: 'image/x-exr' }),
+      ppi: null,
+    },
+  };
+
+  for (const [type, { blob, ppi }] of Object.entries(files)) {
+    const ways = {
+      'one photo': async () =>
+        (await exportedFile('a', 'original', null, 16)).blob,
+      'one photo as it saves': async () => (await exportedFile('a')).blob,
+      'several photos': async () => {
+        const entries = await exportEntries(['a', 'b'], {
+          ...DEFAULT_EXPORT,
+          ppi: 240,
+        });
+        expect(entries).toHaveLength(2);
+        return entries[1].blob;
+      },
+    };
+    for (const [way, exported] of Object.entries(ways)) {
+      it(`reads ${ppi ? 'only what says it' : 'nothing'}: ${type}, ${way}`, async () => {
+        const { photos, results } = usePhotoStore.getState();
+        const photo = {
+          ...photos.a,
+          source: { blob, width: 1, height: 1, type },
+          info: { ...NO_INFO, title: 'Beach' },
+          layout: { ppi: 240 },
+        };
+        usePhotoStore.setState({
+          photos: { a: photo, b: { ...photo, id: 'b' } },
+          results: { ...results, b: results.a },
+        } as never);
+        rendered.files = [{ blob, width: 1, height: 1 }];
+        let made = new Blob();
+        const read = await bytesRead(async () => {
+          made = await exported();
+        });
+        if (ppi === null) {
+          expect(read).toBe(0);
+          expect(made).toBe(blob);
+          return;
+        }
+        expect(read).toBeGreaterThan(0);
+        expect(read).toBeLessThan(2000);
+        const bytes = new Uint8Array(await made.arrayBuffer());
+        expect(densityOf(bytes)).toBeCloseTo(ppi, 0);
+        // The pixels all there; what was said, where the format holds it.
+        expect(made.size).toBeGreaterThanOrEqual(blob.size);
+        expect(new TextDecoder().decode(bytes).includes('Beach')).toBe(
+          type === 'image/png',
+        );
+      });
+    }
+  }
 });
 
 it('a failure says why when it is known', () => {
