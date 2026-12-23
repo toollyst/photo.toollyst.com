@@ -2,6 +2,7 @@ import { animationOf, framePlan } from '@photo/doc';
 import { encodeApng, encodeGif, renderEngine } from '@photo/engine';
 
 import {
+  drawBake,
   gatherNotDrawn,
   layerFrame,
   type NotDrawn,
@@ -33,7 +34,7 @@ export async function animationFile(
   const apart = gatherNotDrawn(photo);
   const frames: { pixels: ImageData; delay: number }[] = [];
   for (let index = 0; index < animation.frames.length; index++) {
-    const report = await renderEngine.bake(
+    const report = await drawBake(
       photoId,
       framePlan(photo, index),
       apart.failed,

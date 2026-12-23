@@ -31,6 +31,7 @@ import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
 import { photoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
+import { drawArea, drawable, drawBake } from './loops';
 import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
 import { documentPixels } from './render-steps';
 
@@ -57,7 +58,7 @@ async function bakePixels(
     draft: !!draft,
   });
   const apart = gatherNotDrawn({ ...photo, ...draft });
-  const report = await renderEngine.bake(photoId, plan, apart.failed);
+  const report = await drawBake(photoId, plan, apart.failed);
   const lost = apart.layers();
   if (lost.length) throw new LayersNotDrawn(lost, photoId);
   if (!report) return null;
@@ -105,7 +106,8 @@ async function tracePixels(
     });
   }, SLOW_TRACE_MS);
   try {
-    return await renderEngine.trace(photoId, job, settings, {
+    const under = drawable(photoId, job.under).jobs;
+    return await renderEngine.trace(photoId, { ...job, under }, settings, {
       status: (message) => {
         doing = translate(message);
         if (busy) toast.update(busy, { title: doing });
@@ -136,7 +138,7 @@ export async function areaPixels(
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
-  return renderEngine.area(photoId, job);
+  return drawArea(photoId, job);
 }
 
 /**
@@ -259,7 +261,7 @@ export function photoPorts(
     keep: async (picture) => addAsset(await pixelFileOf(picture)),
     // Drawn apart from the photo: a version of it, nothing about it changed.
     pixels: (document, longestSide) =>
-      documentPixels(photo.source.blob, document, longestSide),
+      documentPixels(photo.source.blob, document, longestSide, photoId),
   };
 }
 

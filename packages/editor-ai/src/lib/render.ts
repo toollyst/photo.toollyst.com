@@ -154,7 +154,7 @@ export const pixelsForAgent: CheckDeps['pixels'] = async (
     photo.source.blob,
     document,
     [{ area: all, longestSide }, ...parts],
-    tellingAgent(context),
+    { of: photoId, tell: tellingAgent(context) },
   );
   const [whole, ...rest] = read.map(measuredOf);
   return {

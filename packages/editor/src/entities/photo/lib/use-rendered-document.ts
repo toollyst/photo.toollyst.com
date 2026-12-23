@@ -27,7 +27,7 @@ export function useRenderedDocument(
     }
     let stale = false;
     runs += 1;
-    void renderDocument(`${kind}:${runs}`, source, document)
+    void renderDocument(`${kind}:${runs}`, source, document, { of: photoId })
       .then((blob) => {
         if (stale) return;
         setShown({ url: URL.createObjectURL(blob), of: document });
@@ -39,7 +39,7 @@ export function useRenderedDocument(
     return () => {
       stale = true;
     };
-  }, [document, source, kind]);
+  }, [photoId, document, source, kind]);
 
   // Let go of a picture once another replaces it, or it goes away.
   const url = shown?.url ?? null;

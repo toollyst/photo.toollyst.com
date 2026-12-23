@@ -126,7 +126,7 @@ export async function sliceFiles(
       `slices:${run}:${key}`,
       clear as Blob,
       sliceRender(photo, { scale, alone: of }),
-      { missing },
+      { of: photoId, missing },
     );
   // A layer's box is found once, at the largest size, so every size is
   // that box scaled: an icon at 0.5x is exactly half its 1x width even
@@ -155,7 +155,7 @@ export async function sliceFiles(
         `slices:${run}:${k}`,
         photo.source.blob,
         sliceRender(photo, { scale }),
-        { missing },
+        { of: photoId, missing },
       );
       return finished;
     };

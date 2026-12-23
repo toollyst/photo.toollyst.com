@@ -37,6 +37,7 @@ export {
   photoDocument,
   photoOrigin,
   photoPorts,
+  photosShowingIt,
   pictureAspect,
   projectFile,
   type RenderTelling,

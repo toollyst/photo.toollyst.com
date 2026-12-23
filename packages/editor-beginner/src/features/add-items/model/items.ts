@@ -3,6 +3,7 @@ import {
   layerFrame,
   msg,
   type Photo,
+  photosShowingIt,
   placePictureFromPicker,
   translate,
   usePhotoStore,
@@ -251,7 +252,10 @@ const imageItems: AddItem[] = [
     needs: 'photo',
     add: (photoId, at) => {
       const { order } = usePhotoStore.getState();
-      const other = order.find((id) => id !== photoId);
+      const others = order.filter((id) => id !== photoId);
+      // One that shows this photo can't be placed; with no other, that is said.
+      const showing = photosShowingIt(photoId);
+      const other = others.find((id) => !showing.has(id)) ?? others[0];
       return (
         !!other &&
         addPlaced(

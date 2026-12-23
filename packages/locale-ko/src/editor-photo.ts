@@ -23,6 +23,13 @@ export const editorPhoto: Messages = {
   'A photo it shows couldn’t be made: {why}':
     '보여 주는 사진을 만들지 못했습니다: {why}',
 
+  'It goes round in a circle: the photo it shows is this one, or shows this one. Remove the layer or choose another photo.':
+    '사진이 서로를 보여 주며 돌고 있습니다: 이 레이어가 보여 주는 사진이 이 사진이거나, 이 사진을 보여 줍니다. 레이어를 지우거나 다른 사진을 고르세요.',
+  '“{name}” can’t be placed here': '“{name}” 사진은 여기에 얹을 수 없습니다',
+  'A photo can’t show itself.': '사진은 자기 자신을 보여 줄 수 없습니다.',
+  'It already shows this photo, itself or through another one, so they would go round in a circle.':
+    '그 사진이 이미 이 사진을 바로 또는 다른 사진을 거쳐 보여 주고 있어 서로 돌게 됩니다.',
+
   // features/open-photo
   'Drop to open': '놓아서 열기',
   'Open a photo': '사진 열기',

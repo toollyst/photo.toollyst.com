@@ -21,6 +21,7 @@ export {
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { frameSettled, layerFrame, pictureAspect } from './lib/frame';
+export { drawArea, drawBake, photosShowingIt } from './lib/loops';
 export { roomForFiles, useEngineLosses } from './lib/machine';
 export {
   computedPhoto,

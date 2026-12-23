@@ -21,6 +21,7 @@ import {
 import {
   addAsset,
   assetBlob,
+  drawBake,
   forgetAssets,
   gatherNotDrawn,
   layerFrame,
@@ -114,9 +115,11 @@ function momentPainter(
     const key = momentKey(photo, t);
     if (drawn?.key === key) return drawn.picture;
     const stills = await stillsAt(photo, t);
-    const report = await renderEngine
-      .bake(photoId, timelinePlan(photo, t, frame, stills), onFailed)
-      .finally(() => forgetAssets(stills.values()));
+    const report = await drawBake(
+      photoId,
+      timelinePlan(photo, t, frame, stills),
+      onFailed,
+    ).finally(() => forgetAssets(stills.values()));
     const pixels = report
       ? await pixelsOf(report.blob, report.frame ?? frame, report)
       : new ImageData(frame.width, frame.height);

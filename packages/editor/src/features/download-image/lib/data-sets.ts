@@ -41,7 +41,7 @@ export async function dataSetFiles(
       `data-set:${photoId}:${set.id}`,
       photo.source.blob,
       document,
-      { missing: (layers) => missing.push(...layers) },
+      { of: photoId, missing: (layers) => missing.push(...layers) },
     );
     files.push({
       name: pieceFileName(base, index, extensionFor(blob.type), set.name),

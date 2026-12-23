@@ -17,6 +17,7 @@ import {
   moveGroupTo,
   moveIntoBoard,
   moveStep,
+  otherPhotosOf,
   removeGroup,
   removeStep,
   renameGroup,
@@ -40,6 +41,7 @@ import type {
 } from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
+import { toldLoop } from '../lib/loops';
 import { share } from '../lib/share';
 import { forgetAssets, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
@@ -319,12 +321,13 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
   /** The other open photos, in order: what a tool that combines photos starts with. */
   const othersOf = (photoId: string) =>
-    get().order.filter((id) => id !== photoId);
+    otherPhotosOf(get().order, get().photos, photoId);
 
   /**
    * Applies an edit (doc) to a photo: settles it, records it for
    * undo and recalculates. Returns the edit's result; undefined when there
-   * was nothing to do.
+   * was nothing to do, or it would make photos show each other in a loop
+   * (the person is told).
    */
   const commit = <Result>(
     photoId: string,
@@ -333,6 +336,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const { photos, undoStack, redoStack } = get();
     const photo = photos[photoId];
     if (!photo || !edit) return undefined;
+    // A crop that changes leaves the layers on their pixels.
+    const settled = settleOn(photo, edit, photo.source);
+    if (toldLoop(photoId, photo, settled)) return undefined;
     keepEditAssets(edit.assets);
     // The latest copy in the history: the photo as it was, most often.
     // The copy after it finds the parts the edit kept already copied.
@@ -347,8 +353,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       // What the edit leaves holds them, or they go.
       area: undefined,
       ...Object.fromEntries(KEPT.map((key) => [key, undefined])),
-      // A crop that changes leaves the layers on their pixels.
-      ...settleOn(photo, edit, photo.source),
+      ...settled,
       updatedAt: Date.now(),
     };
     const after = snapshotOf(updated, before, checked);

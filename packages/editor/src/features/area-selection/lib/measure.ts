@@ -29,6 +29,7 @@ export async function measureSelection(
     photo.source.blob,
     shown,
     Math.max(width, height),
+    photoId,
   );
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {

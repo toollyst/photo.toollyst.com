@@ -11,6 +11,7 @@ import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { createImageAsset } from '../../../shared/lib/image';
+import { drawable } from '../lib/loops';
 import { stepSummary } from '../lib/step-summary';
 import {
   forgetOutputMadeFrom,
@@ -243,12 +244,13 @@ async function run(photoId: string) {
   // What they show as this run reads them, so its output is known to be
   // of them (`outputIsOf`).
   const reads = photosRead(refs, (id) => !!store().computing[id]);
+  const drawn = drawable(photoId, jobsFor(photo));
   let output: OutputReport | null = null;
   let chain = '';
   try {
     const result = await renderEngine.run(
       photoId,
-      jobsFor(photo),
+      drawn.jobs,
       {
         onPreview: (report) => {
           if (!current()) return;
@@ -291,7 +293,10 @@ async function run(photoId: string) {
         },
         onUndrawn: (failed) => {
           if (current()) {
-            store().setUndrawn(photoId, undrawnIn(photo.steps, failed));
+            store().setUndrawn(
+              photoId,
+              undrawnIn(photo.steps, [...drawn.failed, ...failed]),
+            );
           }
         },
         onOutput: (report, made) => {

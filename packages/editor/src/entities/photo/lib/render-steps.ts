@@ -14,6 +14,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import { outputIsOf } from '../model/made-from';
 import { usePhotoStore } from '../model/store';
+import { drawable } from './loops';
 import { type NotDrawn, notDrawn, undrawnOf } from './not-drawn';
 
 /** A layer to run, with only the values that differ from its defaults. */
@@ -63,6 +64,8 @@ type RenderOptions = {
   missing?: (layers: NotDrawn[]) => void;
   /** The open photo whose result `source` is (`renderSteps`). */
   from?: string;
+  /** The open photo the document is a version of: its layers that show it back are left out. */
+  of?: string;
 };
 
 /**
@@ -77,6 +80,7 @@ async function report<T = OutputReport | null>(
   {
     read,
     from,
+    of,
     tell,
     onFailed,
   }: {
@@ -84,6 +88,8 @@ async function report<T = OutputReport | null>(
     read?: (id: string) => Promise<T>;
     /** The open photo whose result `source` is (`renderSteps`). */
     from?: string;
+    /** The open photo the jobs are a version of (`RenderOptions`). */
+    of?: string;
     /** Hears a long layer's progress. */
     tell?: RenderTelling;
     /** Hears why steps failed, when some did. */
@@ -93,6 +99,7 @@ async function report<T = OutputReport | null>(
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
   let output: OutputReport | null = null;
+  const drawn = of ? drawable(of, jobs) : { jobs, failed: [] };
   let failed = new Map<string, string>();
   let said: string | undefined;
   void renderEngine.open(id, source, undefined, from);
@@ -101,11 +108,13 @@ async function report<T = OutputReport | null>(
     // result stays till it closes, for what is read of it next.
     await renderEngine.run(
       id,
-      jobs,
+      drawn.jobs,
       {
         onStep: () => {},
         onUndrawn: (steps) => {
-          failed = new Map(steps.map(({ stepId, why }) => [stepId, why]));
+          failed = new Map(
+            [...drawn.failed, ...steps].map(({ stepId, why }) => [stepId, why]),
+          );
         },
         onOutput: (report) => {
           output = report;
@@ -146,6 +155,7 @@ function queued<T>(
   take: (made: OutputReport | null) => T,
   options: {
     from?: string;
+    of?: string;
     tell?: RenderTelling;
     onFailed?: (failed: ReadonlyMap<string, string>) => void;
   } = {},
@@ -355,7 +365,12 @@ export async function renderDocument(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  { photoId, tell, missing }: RenderOptions & { photoId?: string } = {},
+  {
+    photoId,
+    of = photoId,
+    tell,
+    missing,
+  }: RenderOptions & { photoId?: string } = {},
 ): Promise<Blob> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
@@ -372,6 +387,7 @@ export async function renderDocument(
     () => jobsOf(document),
     (made) => fileOf(made, source),
     {
+      of,
       tell,
       onFailed: (failed) =>
         missing?.(undrawnOf(document, (id) => failed.get(id))),
@@ -390,7 +406,7 @@ export async function measureDocument(
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
   parts: MeasurePart[],
-  tell?: RenderTelling,
+  { of, tell }: Pick<RenderOptions, 'of' | 'tell'> = {},
 ): Promise<MeasuredPixels> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
@@ -398,6 +414,7 @@ export async function measureDocument(
   const result = queue.then(() =>
     report(key, source, jobsOf(document), {
       read: (id) => renderEngine.measure(id, parts),
+      of,
       tell,
     }),
   );
@@ -416,9 +433,13 @@ export async function documentPixels(
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
   longestSide: number,
+  /** The open photo it is a version of (`RenderOptions`). */
+  of?: string,
 ): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
   measured += 1;
-  const file = await renderDocument(`measure:${measured}`, source, document);
+  const file = await renderDocument(`measure:${measured}`, source, document, {
+    of,
+  });
   const full = await createImageBitmap(file);
   const scale = Math.min(1, longestSide / Math.max(full.width, full.height));
   const width = Math.max(1, Math.round(full.width * scale));
@@ -452,7 +473,7 @@ export async function renderDocumentFiles(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  { missing }: Pick<RenderOptions, 'missing'> = {},
+  { missing, of }: Pick<RenderOptions, 'missing' | 'of'> = {},
 ): Promise<RenderedFile[]> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
@@ -464,6 +485,7 @@ export async function renderDocumentFiles(
     () => jobsOf(document),
     (made) => filesOf(made, source),
     {
+      of,
       onFailed: (failed) =>
         missing?.(undrawnOf(document, (id) => failed.get(id))),
     },

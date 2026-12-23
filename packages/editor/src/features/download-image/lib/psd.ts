@@ -32,6 +32,8 @@ import {
 } from '@photo/engine';
 
 import {
+  drawArea,
+  drawBake,
   gatherNotDrawn,
   layerFrame,
   type NotDrawn,
@@ -190,7 +192,7 @@ export async function psdFile(
     name: string,
     smart: PsdExportSmart,
   ): Promise<PsdPlaced | null> => {
-    const report = await renderEngine.bake(photoId, smart.plan, apart.failed);
+    const report = await drawBake(photoId, smart.plan, apart.failed);
     if (!report) return null;
     const crop = smartCrop(smart, report.frame, report);
     if (!crop) return null;
@@ -257,7 +259,7 @@ export async function psdFile(
         });
         continue;
       }
-      const report = await renderEngine.bake(photoId, layer.plan, apart.failed);
+      const report = await drawBake(photoId, layer.plan, apart.failed);
       if (!report) continue;
       frame = report.frame;
       const placedLayer = layer.smart
@@ -300,18 +302,14 @@ export async function psdFile(
     return written;
   };
   const children = await write(plan.layers);
-  const composite = await renderEngine.bake(
-    photoId,
-    plan.composite,
-    apart.failed,
-  );
+  const composite = await drawBake(photoId, plan.composite, apart.failed);
   const size = composite?.frame ?? frame ?? layerFrame(photo);
   const channels: PsdChannel[] = [];
   const alphas: Float32Array[] = [];
   for (const channel of plan.channels) {
     const data = new Uint8Array(size.width * size.height);
     const alpha = new Float32Array(size.width * size.height);
-    const mask = await renderEngine.area(photoId, channel.area);
+    const mask = await drawArea(photoId, channel.area);
     if (mask) {
       const { data: rgba } = await pixelsOf(mask.blob, size);
       for (let p = 0; p < data.length; p++) data[p] = rgba[p * 4 + 3];

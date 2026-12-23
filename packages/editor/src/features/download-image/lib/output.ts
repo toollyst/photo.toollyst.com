@@ -148,6 +148,7 @@ async function filesAtBits(
       sourceType: photo.source.blob.type,
       ...(resize ? { resize } : {}),
     }),
+    { of: photo.id },
   );
   const base = stripExtension(photo.name);
   const named = (index: number) =>
