@@ -1881,6 +1881,8 @@ export const engine: Messages = {
   Distort: '왜곡',
   'Bends the picture as Photoshop’s Distort filters do: spherize, pinch, twirl, wave, ripple, zigzag and polar coordinates.':
     '포토샵의 왜곡 필터처럼 그림을 휩니다: 구형화, 핀치, 돌리기, 파형, 잔물결, 지그재그, 극좌표.',
+  'What the effect is centered on, a share of the photo.':
+    '효과의 중심이 되는 자리이며, 사진에 대한 비율입니다.',
   Spherize: '구형화',
   Pinch: '핀치',
   Twirl: '돌리기',

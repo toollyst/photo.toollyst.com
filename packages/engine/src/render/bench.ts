@@ -1684,6 +1684,45 @@ async function parityRegion(width: number, height: number) {
   return out;
 }
 
+/**
+ * Distort round centers off the middle, a wide and a tall picture: the GPU
+ * against the filter's own floats (`filters/distort.ts`).
+ */
+async function parityDistortCenters(width: number, height: number) {
+  const out: Record<string, number> = {};
+  const exact = GEOMETRY_PICTURES.distort.picture;
+  for (const [w, h] of [
+    [width, height],
+    [height, width],
+  ]) {
+    await eachPicture(w, h, async (name, _picture, source, bitmap) => {
+      const other = { data: source, width: w, height: h };
+      for (const method of [
+        'spherize',
+        'pinch',
+        'twirl',
+        'zigzag',
+        'polar',
+        'rectangular',
+      ]) {
+        for (const [centerX, centerY] of [
+          [0, 25],
+          [25, 100],
+          [100, 0],
+          [33.3, 66.6],
+        ]) {
+          const props = propsWith('distort', { method, centerX, centerY });
+          out[`${name} ${w}×${h} ${method} ${centerX} ${centerY}`] = farthest(
+            await DRAWING_BENCH.gpu('distort', bitmap, props),
+            exact(props, source, w, h, other, 1),
+          );
+        }
+      }
+    });
+  }
+  return out;
+}
+
 /** The bench's steps for the drawing layers' cases (`bench-drawing.ts`). */
 const DRAWING_BENCH: DrawingBench = {
   async eightBit(kind, bitmap, props) {
@@ -1738,6 +1777,7 @@ const PARTS: Record<
   drawing: (width, height) => parityDrawing(DRAWING_BENCH, width, height),
   copies: parityCopies,
   empty: parityEmpty,
+  'distort-centers': parityDistortCenters,
   frame: parityFrame,
   readout: parityReadout,
   encode: parityEncode,

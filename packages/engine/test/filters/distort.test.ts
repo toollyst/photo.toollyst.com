@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { type DistortSettings, distort } from '../../src/filters/distort';
+import {
+  type DistortMethod,
+  type DistortSettings,
+  distort,
+  distortMap,
+} from '../../src/filters/distort';
 import type { Planes } from '../../src/filters/planes';
 
 const SIZE = 64;
@@ -81,5 +86,149 @@ describe('distort', () => {
     const [x, y] = at(back, 20, 40);
     expect(x).toBeCloseTo(20, -1);
     expect(y).toBeCloseTo(40, -1);
+  });
+});
+
+describe('distort round a center of its own', () => {
+  const METHODS: DistortMethod[] = [
+    'spherize',
+    'pinch',
+    'twirl',
+    'wave',
+    'ripple',
+    'zigzag',
+    'polar',
+    'rectangular',
+  ];
+  const ROUND: DistortMethod[] = ['spherize', 'pinch', 'twirl', 'zigzag'];
+  const hashOf = async (
+    method: DistortMethod,
+    over: Partial<DistortSettings>,
+  ) => {
+    const maps: number[] = [];
+    for (const [width, height] of [
+      [97, 64],
+      [64, 97],
+      [50, 50],
+    ]) {
+      const map = distortMap(
+        width,
+        height,
+        settings({ method, amount: 60, angle: 130, waves: 5, ...over }),
+        -1,
+      );
+      maps.push(...new Uint8Array(map.buffer));
+    }
+    const hash = await crypto.subtle.digest('SHA-256', Uint8Array.from(maps));
+    return Array.from(new Uint8Array(hash, 0, 8), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('');
+  };
+  /** Where each method read before it had a center (2026-12-23). */
+  const BEFORE: Record<DistortMethod, string> = {
+    spherize: 'bee567e6eab77627',
+    pinch: '556ebda5fa6922ae',
+    twirl: 'a04a86061a6bcac3',
+    wave: 'df1ddd775450d9a7',
+    ripple: '8ee6ce72edd8899d',
+    zigzag: '9e91465b25eb584b',
+    polar: '42fbfde8c0aab70b',
+    rectangular: '8a8ff2e091c8112b',
+  };
+
+  it.each(METHODS)(
+    '%s in the middle, or with none given, is as it was',
+    async (method) => {
+      expect(await hashOf(method, {})).toBe(BEFORE[method]);
+      expect(await hashOf(method, { centerX: 50, centerY: 50 })).toBe(
+        BEFORE[method],
+      );
+    },
+  );
+
+  it.each(ROUND)('%s works round the center it is given', (method) => {
+    const [width, height] = [80, 60];
+    const at = (over: Partial<DistortSettings>) =>
+      distortMap(
+        width,
+        height,
+        settings({ method, amount: 60, angle: 130, ...over }),
+        Number.NaN,
+      );
+    const middle = at({});
+    const moved = at({ centerX: 25, centerY: 75 });
+    // A quarter left and a quarter down: every pixel that both have reads
+    // from as far away as it did, only moved.
+    const [dx, dy] = [-20, 15];
+    let same = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const [tx, ty] = [x + dx, y + dy];
+        if (tx < 0 || ty >= height) continue;
+        const from = (y * width + x) * 2;
+        const to = (ty * width + tx) * 2;
+        if (Number.isNaN(middle[from])) {
+          expect(moved[to]).toBeNaN();
+          continue;
+        }
+        same++;
+        expect(moved[to]).toBeCloseTo(middle[from] + dx, 3);
+        expect(moved[to + 1]).toBeCloseTo(middle[from + 1] + dy, 3);
+      }
+    }
+    expect(same).toBeGreaterThan(1000);
+  });
+
+  it('polar puts the top edge where the center is, and back reads it from there', () => {
+    const [width, height] = [80, 60];
+    const mapOf = (method: DistortMethod) => {
+      const over = { method, centerX: 25, centerY: 75 };
+      const map = distortMap(width, height, settings(over), -1);
+      return (x: number, y: number) =>
+        map.subarray((y * width + x) * 2, (y * width + x) * 2 + 2);
+    };
+    const polar = mapOf('polar');
+    const back = mapOf('rectangular');
+    expect(polar(20, 45)[1]).toBeLessThan(2);
+    for (let x = 0; x < width; x++) {
+      expect(back(x, 0)[0]).toBeCloseTo(19.5, 5);
+      expect(back(x, 0)[1]).toBeCloseTo(44.5, 5);
+    }
+    // There and back: where polar reads for the pixel back reads.
+    let there = 0;
+    for (let y = 10; y < height; y += 5) {
+      for (let x = 5; x < width; x += 5) {
+        const [px, py] = back(x, y);
+        if (px < 0 || py < 0 || px > width - 1 || py > height - 1) continue;
+        there++;
+        const [rx, ry] = polar(Math.round(px), Math.round(py));
+        const across = Math.abs(rx - x);
+        expect(Math.min(across, width - across)).toBeLessThan(3);
+        expect(Math.abs(ry - y)).toBeLessThan(2);
+      }
+    }
+    expect(there).toBeGreaterThan(40);
+  });
+
+  it('holds the edge pixels where it reads off the picture, at its corners too', () => {
+    for (const method of METHODS) {
+      for (const [centerX, centerY] of [
+        [0, 0],
+        [100, 0],
+        [0, 100],
+        [100, 100],
+      ]) {
+        const { data } = distort(
+          ramp(),
+          settings({ method, amount: 80, angle: 200, centerX, centerY }),
+        );
+        for (let i = 0; i < data.length; i += 4) {
+          // Never clear, and nothing past the ramp's ends.
+          expect(data[i + 3]).toBe(255);
+          expect(data[i]).toBeGreaterThanOrEqual(0);
+          expect(data[i]).toBeLessThanOrEqual(SIZE - 1);
+        }
+      }
+    }
   });
 });

@@ -8,6 +8,19 @@ const method =
   (values: Values) =>
     methods.includes(String(values.method ?? 'spherize'));
 
+/** What a method works round, dragged on the photo; a wave has none. */
+const center = (label: string) =>
+  prop.number({
+    label,
+    hint: 'What the effect is centered on, a share of the photo.',
+    default: 50,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible: (values) => !method('wave', 'ripple')(values),
+  });
+
 export const distort = defineLayer({
   kind: 'distort',
   label: 'Distort',
@@ -76,5 +89,7 @@ export const distort = defineLayer({
       slider: true,
       visible: method('wave', 'ripple'),
     }),
+    centerX: center('Center across'),
+    centerY: center('Center down'),
   },
 });

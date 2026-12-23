@@ -3,8 +3,9 @@
  * zigzag and polar coordinates. Each says, for a pixel of the result,
  * where in the picture to read it (an inverse map); the picture is read
  * there with bilinear sampling. Round filters work in the ellipse the
- * picture's edges touch and leave the corners. Sizes are shares of the
- * picture, so previews match. Pure, on premultiplied float planes.
+ * picture's edges touch and leave the corners; moved off the middle, the
+ * ellipse keeps its size and reads the edge pixels where it leaves the
+ * picture. Sizes are shares of the picture, so previews match. Pure, on premultiplied float planes.
  */
 
 import { type Planes, sampleInto } from './planes';
@@ -29,7 +30,17 @@ export type DistortSettings = {
   waves: number;
   /** Wave, ripple: how far pixels move, a share of the short side (%). */
   height: number;
+  /** What all but wave and ripple work round, % of each side: 50 when none. */
+  centerX?: number;
+  centerY?: number;
 };
+
+/**
+ * Twice the center's place along a side of `size` pixels, a whole number,
+ * so both engines hold it alike, to half a pixel (`size` in the middle).
+ */
+export const twiceCenter = (size: number, percent = 50) =>
+  Math.round((2 * size * percent) / 100);
 
 const HALF_PI = Math.PI / 2;
 
@@ -41,8 +52,8 @@ function mapOf(
   height: number,
   settings: DistortSettings,
 ): InverseMap {
-  const cx = (width - 1) / 2;
-  const cy = (height - 1) / 2;
+  const cx = (twiceCenter(width, settings.centerX) - 1) / 2;
+  const cy = (twiceCenter(height, settings.centerY) - 1) / 2;
   const rx = width / 2;
   const ry = height / 2;
   const short = Math.min(width, height);

@@ -16,6 +16,8 @@ export const renderDistort: LayerRenderer<typeof distort.props> = (
         angle: props.angle,
         waves: props.waves,
         height: props.height,
+        centerX: props.centerX,
+        centerY: props.centerY,
       }),
       data,
     ),

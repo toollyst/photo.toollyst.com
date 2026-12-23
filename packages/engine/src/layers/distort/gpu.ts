@@ -1,4 +1,8 @@
-import type { DistortMethod, DistortSettings } from '../../filters/distort';
+import {
+  type DistortMethod,
+  type DistortSettings,
+  twiceCenter,
+} from '../../filters/distort';
 import { FIXED_LIMBS, fixedLimbs, WGSL_PHASE } from '../../render/gpu/phase';
 import { type MapPass, remappedByPass } from '../../render/gpu/remap';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -56,6 +60,8 @@ export function distortPassInputs(
       turn: settings.angle / 360,
       lift: (short * settings.height) / 100,
       ridges: Math.max(1, settings.waves),
+      midX: twiceCenter(width, settings.centerX),
+      midY: twiceCenter(height, settings.centerY),
     },
     table: Float32Array.from(
       phases.flatMap(([k, c]) => [...fixedLimbs(k), ...fixedLimbs(c)]),
@@ -65,7 +71,17 @@ export function distortPassInputs(
 
 const DISTORT: MapPass = {
   name: 'distort',
-  values: ['width', 'height', 'method', 'amount', 'turn', 'lift', 'ridges'],
+  values: [
+    'width',
+    'height',
+    'method',
+    'amount',
+    'turn',
+    'lift',
+    'ridges',
+    'midX',
+    'midY',
+  ],
   table: true,
   code: /* wgsl */ `
 ${WGSL_TRIG}
@@ -102,8 +118,8 @@ fn source_of() -> vec2f {
   let m = u32(values.method);
   let x = f32(here.x);
   let y = f32(here.y);
-  let cx = (w - 1.0) * 0.5;
-  let cy = (h - 1.0) * 0.5;
+  let cx = (values.midX - 1.0) * 0.5;
+  let cy = (values.midY - 1.0) * 0.5;
   if (m == 3u || m == 4u) {
     var dx = wave_at(here.y, 0u);
     var dy = wave_at(here.x, ${FIXED_LIMBS * 4}u);
@@ -118,11 +134,11 @@ fn source_of() -> vec2f {
     let r = y / max(h - 1.0, 1.0);
     return vec2f(cx + turned.x * r * w * 0.5, cy - turned.y * r * h * 0.5);
   }
-  // From the middle in half pixels (2x + 1 − w), whole numbers.
+  // From the center in half pixels (2x + 1 − 2c), whole numbers.
   let iw = i32(w);
   let ih = i32(h);
-  let ia = 2 * i32(here.x) + 1 - iw;
-  let ib = 2 * i32(here.y) + 1 - ih;
+  let ia = 2 * i32(here.x) + 1 - i32(values.midX);
+  let ib = 2 * i32(here.y) + 1 - i32(values.midY);
   let a = f32(ia);
   let b = f32(ib);
   let nx = a / w;
@@ -141,6 +157,9 @@ fn source_of() -> vec2f {
   let ub = u32(abs(ib));
   let uw = u32(iw);
   let uh = u32(ih);
+  // Off the middle a pixel can be past the radius on one side alone:
+  // outside, before the sums below run under zero.
+  if (ua >= uw || ub >= uh) { return vec2f(-1e30, 0.0); }
   let outer = wide_mul(ua * ua, uh * uh);
   let inner = wide_mul(uw * uw, (uh - ub) * (uh + ub));
   if (!wide_less(outer, inner)) { return vec2f(-1e30, 0.0); }
@@ -183,6 +202,8 @@ export const gpuDistort: GpuRenderer<typeof distort.props> = (
     angle: props.angle,
     waves: props.waves,
     height: props.height,
+    centerX: props.centerX,
+    centerY: props.centerY,
   });
   return remappedByPass(device, input, DISTORT, values, 'hold', { table });
 };

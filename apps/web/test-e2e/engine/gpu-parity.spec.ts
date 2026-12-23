@@ -828,3 +828,24 @@ test('the GPU engine runs the model layers round the same models (G2, G3)', asyn
     }
   }
 });
+
+test('the GPU engine distorts round any center as exactly as floats allow (G3)', async ({
+  page,
+}) => {
+  gpuTimeout(120_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart(
+      'distort-centers',
+      384,
+      256,
+    ),
+  );
+  // Six methods round four centers, at the picture's edges too, on a wide
+  // and a tall picture.
+  const cases = Object.entries(apart);
+  expect(cases.length).toBeGreaterThanOrEqual(6 * 4 * 2);
+  for (const [center, levels] of cases) {
+    expect.soft(levels, center).toBeLessThanOrEqual(255 / 4096);
+  }
+});
