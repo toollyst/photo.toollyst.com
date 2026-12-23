@@ -381,7 +381,9 @@ export const HELD_RUN = 'https://held-run.test';
  * subject models call the left half of the picture the subject; the remove
  * model fills the hole with the average color around it; the upscale models
  * draw each pixel as a block (nearest neighbour); the denoise model blurs
- * each tile. Like the real runtime, a session takes one run at a time.
+ * each tile; the colorize model refuses a copy that isn't gray, and colors
+ * the left half red (a 40, b 30) and the right half blue (a 20, b −60).
+ * Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
  * ends (`HELD_RUN`).
@@ -462,6 +464,24 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
             }
             return { output: { data, dims: input.dims } };
           };
+          // Colorize: a and b of Lab, 512 × 512 as the model takes.
+          const colorize = ({ input }) => {
+            const [, , h, w] = input.dims;
+            if (h !== 512 || w !== 512) throw new Error('not 512');
+            const plane = w * h;
+            for (let i = 0; i < plane; i++) {
+              if (input.data[i] !== input.data[plane + i] || input.data[i] !== input.data[2 * plane + i]) {
+                throw new Error('not gray');
+              }
+            }
+            const data = new Float32Array(2 * plane);
+            for (let i = 0; i < plane; i++) {
+              const left = i % w < w / 2;
+              data[i] = left ? 40 : 20;
+              data[plane + i] = left ? 30 : -60;
+            }
+            return { output: { data, dims: [1, 2, h, w] } };
+          };
           // Each model by its id, which keepModelFiles writes at the file's start.
           const MODELS = {
             'realesrgan-plus-x2-x4-f16-1#0': { inputNames: ['input'], outputNames: ['output'], run: larger(2) },
@@ -471,6 +491,7 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
             'u2netp-320-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
             'scunet-real-gan-1': { inputNames: ['input'], outputNames: ['output'], run: denoise },
+            'ddcolor-tiny-512-f16-1': { inputNames: ['input'], outputNames: ['output'], run: colorize },
           };
           export const InferenceSession = {
             async create(model) {
@@ -546,53 +567,11 @@ export async function bringUpscaleModel(page: Page) {
 }
 
 /**
- * A stand-in for ONNX Runtime Web with the colorize model: it refuses a
- * copy that isn't gray, and colors the left half red (a 40, b 30) and the
- * right half blue (a 20, b −60). The model's host answers nothing,
- * counted in `downloads`.
+ * The colorize model, kept on the device, over the stand-in runtime. The
+ * model's host answers nothing, counted in `downloads`.
  */
 export async function stubColorizeModel(page: Page) {
-  await page
-    .context()
-    .route('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: `
-export const env = { wasm: {} };
-export class Tensor {
-  constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
-}
-const colorize = ({ input }) => {
-  const [, , h, w] = input.dims;
-  if (h !== 512 || w !== 512) throw new Error('not 512');
-  const plane = w * h;
-  for (let i = 0; i < plane; i++) {
-    if (input.data[i] !== input.data[plane + i] || input.data[i] !== input.data[2 * plane + i]) {
-      throw new Error('not gray');
-    }
-  }
-  const data = new Float32Array(2 * plane);
-  for (let i = 0; i < plane; i++) {
-    const left = i % w < w / 2;
-    data[i] = left ? 40 : 20;
-    data[plane + i] = left ? 30 : -60;
-  }
-  return { output: { data, dims: [1, 2, h, w] } };
-};
-const MODELS = {
-  'ddcolor-tiny-512-f16-1': { inputNames: ['input'], outputNames: ['output'], run: colorize },
-};
-export const InferenceSession = {
-  async create(model) {
-    const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
-    const found = MODELS[id];
-    if (!found) throw new Error('no model');
-    return { ...found, run: async (feeds) => found.run(feeds) };
-  },
-};`,
-      }),
-    );
+  await standInOnnx(page);
   const downloads = { count: 0 };
   await page.context().route('https://huggingface.co/edgetools/**', (route) => {
     downloads.count++;
@@ -616,6 +595,24 @@ export async function stubDenoiseModel(page: Page) {
   });
   await keepModelFiles(page, keptItem('denoise'));
   return { downloads };
+}
+
+/**
+ * Every model a layer runs through ONNX Runtime, kept on the device, over
+ * the stand-in runtime. The models' host answers nothing: a model missing
+ * here fails the test by its console error, whatever the network.
+ */
+export async function stubEveryModel(page: Page) {
+  await standInOnnx(page);
+  await page
+    .context()
+    .route('https://huggingface.co/**', (route) =>
+      route.fulfill({ status: 404, body: '' }),
+    );
+  await keepModelFiles(
+    page,
+    ['cutout', 'erase', 'upscale', 'denoise', 'colorize'].flatMap(keptItem),
+  );
 }
 
 /**

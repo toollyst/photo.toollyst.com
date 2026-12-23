@@ -8,6 +8,7 @@ import {
   openWithPicker,
   photo,
   settle,
+  stubEveryModel,
   test,
   ui,
   wrappedLabels,
@@ -108,6 +109,42 @@ const misplaced = (panel: Locator) =>
     return out;
   });
 
+/**
+ * Values a box of the panel shows only in part, or not at all: its text is
+ * wider than the room inside it (`expectNoCutText` reads no input).
+ */
+const cutValues = (panel: Locator) =>
+  panel.evaluate((root) => {
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) return ['no canvas to measure with'];
+    const out: string[] = [];
+    for (const input of root.querySelectorAll('input')) {
+      if (!['number', 'text'].includes(input.type)) continue;
+      const style = getComputedStyle(input);
+      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const shown = input.value || input.placeholder;
+      const text =
+        input.value && style.textTransform === 'uppercase'
+          ? shown.toUpperCase()
+          : shown;
+      const needs = pen.measureText(text).width;
+      const room =
+        input.getBoundingClientRect().width -
+        Number.parseFloat(style.borderLeftWidth) -
+        Number.parseFloat(style.borderRightWidth) -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      // A number's own arrows take room too, where there is a mouse.
+      if (needs > room + 0.5 || input.scrollWidth > input.clientWidth + 1) {
+        const name = input.getAttribute('aria-label') ?? input.id;
+        out.push(
+          `${name}: "${shown}" needs ${Math.ceil(needs)} px of ${Math.floor(room)}`,
+        );
+      }
+    }
+    return out;
+  });
+
 /** Every kind of layer, as an agent's help lists them. */
 async function kindsOf(page: Page) {
   const { text } = await callTool(page, 'help', { topic: 'layers' }, 'ask');
@@ -140,6 +177,7 @@ export function everyPanel(where: string) {
           200,
           Array.from({ length: 300 * 200 * 3 }, () => 13_000),
         );
+        await stubEveryModel(page);
         await page.goto(path);
         await openWithPicker(page, [
           part === 0
@@ -172,6 +210,7 @@ export function everyPanel(where: string) {
           const look = async (state: string) => {
             const said = [
               ...(await misplaced(panel)),
+              ...(await cutValues(panel)),
               ...(await wrappedLabels(page)),
             ];
             problems.push(
