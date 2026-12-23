@@ -45,6 +45,21 @@ export default defineConfig<{ pageFonts: boolean }>({
     trace: 'on-first-retry',
   },
   projects: [
+    // E-03's diagnosis (test-e2e/diag), gone with it.
+    ...(process.env.DIAG
+      ? [
+          {
+            name: 'diag',
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1280, height: 800 },
+              ...WEBGPU,
+            },
+            timeout: 120_000,
+            testMatch: /diag\/.*\.spec\.ts/,
+          },
+        ]
+      : []),
     // The speed budget's bench, only when asked (`pnpm test:e2e:bench`):
     // the engine on the GPU, as the desktop app runs it.
     ...(process.env.BENCH
@@ -202,6 +217,7 @@ export default defineConfig<{ pageFonts: boolean }>({
         /engine\//,
         /site\//,
         /bench\//,
+        /diag\//,
         /(mobile|tablet)\.spec\.ts/,
       ],
     },
