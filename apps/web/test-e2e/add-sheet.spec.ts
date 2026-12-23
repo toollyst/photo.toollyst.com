@@ -8,6 +8,7 @@ import {
   tilePictures,
   tilesAsked,
   toolIds,
+  VARIED,
   watchTiles,
 } from './add-sheet';
 import { newCanvas, standInLibRaw } from './engine/agent';
@@ -82,8 +83,9 @@ for (const ratio of [1, 2]) {
           await sheet.getByRole('tab', { name: tab }).click();
           const { shown, plain } = await tilePictures(page, ICONS);
           expect(plain.filter((name) => !ICONS.includes(name))).toEqual([]);
-          for (const { name, apart, picture, box } of shown) {
+          for (const { name, apart, varied, picture, box } of shown) {
             expect(apart, `${tab} › ${name}`).toBeGreaterThanOrEqual(SEEN);
+            expect(varied, `${tab} › ${name}`).toBeGreaterThanOrEqual(VARIED);
             // Shown pixel for pixel, never scaled down again.
             expect(picture[0], name).toBeLessThanOrEqual(box[0]);
             expect(box[0] - picture[0], name).toBeLessThan(1);

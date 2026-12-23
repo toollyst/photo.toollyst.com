@@ -80,6 +80,8 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
   'lens-flare': { brightness: 200 },
   sharpen: { amount: 250, radius: 2 },
   grain: { amount: 60 },
+  // As it starts, its lines are thinner than a pixel here: all white.
+  sketch: { detail: 2, darkness: 70 },
   // Alone, or with other photos open: always by the picture under it.
   displace: { from: 'under' },
 };

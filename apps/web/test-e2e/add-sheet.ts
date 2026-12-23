@@ -136,6 +136,13 @@ export const watchTiles = (page: Page, { breakDisplace = false } = {}) =>
 /** How far a picture is from the photo's small copy, of 255, to be seen. */
 export const SEEN = 3;
 
+/**
+ * How much a picture's light varies (its standard deviation, of 255), at the
+ * least: less is one flat color, which shows nothing however far from the
+ * photo it is.
+ */
+export const VARIED = 5;
+
 /** How many tiles' pictures the worker was asked for so far. */
 export const tilesAsked = (page: Page) =>
   page.evaluate(
@@ -146,6 +153,8 @@ export type Shown = {
   name: string;
   /** How far the picture is from the photo's small copy, 0–255. */
   apart: number;
+  /** How much its light varies: the standard deviation, 0–255. */
+  varied: number;
   /** The picture's pixels, and its box's on this screen. */
   picture: [number, number];
   box: [number, number];
@@ -203,8 +212,19 @@ export async function tilePictures(page: Page, icons: readonly string[]) {
           }
         }
       }
+      const light: number[] = [];
+      for (let p = 0; p < now.data.length; p += 4) {
+        const [r, g, b, a] = now.data.subarray(p, p + 4);
+        const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        light.push(128 + ((luma - 128) * a) / 255);
+      }
+      const mean = light.reduce((all, one) => all + one, 0) / light.length;
+      const varied = Math.sqrt(
+        light.reduce((all, one) => all + (one - mean) ** 2, 0) / light.length,
+      );
       const { width, height } = getComputedStyle(picture);
       return {
+        varied,
         apart: same ? sum / ((now.data.length / 4) * 3) : -1,
         picture: [picture.naturalWidth, picture.naturalHeight],
         box: [

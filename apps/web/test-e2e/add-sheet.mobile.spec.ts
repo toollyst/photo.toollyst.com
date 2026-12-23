@@ -6,6 +6,7 @@ import {
   scene,
   tilePictures,
   toolIds,
+  VARIED,
   watchTiles,
 } from './add-sheet';
 import {
@@ -86,8 +87,9 @@ test('two tiles across, each picture no larger than the screen draws it', async 
   expect(tops[1]).toBe(tops[0]);
   expect(tops[2]).toBeGreaterThan(tops[0]);
   const { shown } = await tilePictures(page, ['NTSC colors', 'De-interlace']);
-  for (const { name, apart, picture, box } of shown) {
+  for (const { name, apart, varied, picture, box } of shown) {
     expect(apart, name).toBeGreaterThanOrEqual(SEEN);
+    expect(varied, name).toBeGreaterThanOrEqual(VARIED);
     expect(picture[0], name).toBeLessThanOrEqual(box[0]);
     expect(picture[1], name).toBeLessThanOrEqual(box[1]);
   }
