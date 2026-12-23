@@ -56,6 +56,7 @@
 - **바꾼 범위만, 끝에 전체**(사용자, 2026-10-19): 변경마다 영향받는 패키지의 시험만(`pnpm test:affected` = `turbo run test --affected`, E2E는 바뀐 화면·엔진의 것). 사이클·단계가 끝날 때 `pnpm verify`와 웹·desktop E2E 전체를 한 번.
 - 시험은 다른 패키지의 typecheck를 기다리지 않습니다(`turbo.json`의 `test`에 `^typecheck` 없음). typecheck는 따로 돌고 `verify`가 둘 다 봅니다.
 - **시험 파일은 그 패키지의 시험·typecheck에만 입력입니다**(2026-12-23): `turbo.json`의 `transit`·`build`·`build:site`의 `inputs`가 `test/`, `test-e2e/`, `bench/`와 시험 설정을 뺍니다. 그래서 `engine`의 시험 하나를 고치면 그 패키지의 시험과 typecheck만 다시 돌고, 기대는 패키지와 빌드는 캐시에서 나옵니다. 다른 패키지가 쓰는 도우미(`engine/testing`, `platform/contract`)는 입력으로 남습니다. 패키지끼리 이어지는 것은 `^transit` 하나이고, typecheck도 서로 기다리지 않습니다(소스를 그대로 읽으므로 앞선 결과가 필요 없음).
+- `doc`의 시험은 파일끼리 모듈을 나눠 씁니다(`isolate: false`): 순수 함수의 시험이고, 파일마다 엔진을 새로 불러오는 것이 시간의 절반을 넘었습니다. 그래서 `doc`의 시험은 전역이나 모듈의 상태를 바꾼 채 두지 않습니다.
 - 웹 E2E는 둘로 돕니다: `pnpm test:e2e:engine`(엔진 스펙 154개)과 `pnpm test:e2e:screens`(화면 119개: desktop·mobile·tablet 프로젝트). 화면만 바꿨으면 screens, 엔진·문서·도구만 바꿨으면 둘 다(화면도 엔진 위에 있음). turbo는 둘을 나누지 못하므로(둘 다 `@photo/web`) 고르는 것은 사람입니다.
 - 잰 시간은 §5에 적고, 늘어나면 까닭을 봅니다(조용한 때 재기: 기계가 바쁘면 2–3배).
 
@@ -72,6 +73,7 @@
 | 2026-10-19 | 웹 E2E 빌드(Next, E2E 값) | 16 s 처음, 9 s `.next` 캐시 | load 40 |
 | 2026-10-19 | `pnpm test:e2e:engine`(154, workers 4) | 58 s(빌드 포함 93 s) | load 30–55 |
 | 2026-10-19 | `pnpm test:e2e:screens`(119, workers 4) | 1.6 min(빌드 포함 106 s) | load 55 |
+| 2026-12-23 | `doc`의 시험(972), 파일마다 격리 → 나눠 씀 | 77 s → 32 s | 클라우드 CPU 4개, workers 2, 다른 시험과 함께 |
 
 ## 6. 바꾸는 순서
 
