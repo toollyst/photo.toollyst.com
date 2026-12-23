@@ -1,6 +1,7 @@
 import { type AnyTool, layerKindOf, layerSpecs } from '@photo/engine';
 import { manualLayerTool } from './layers';
 
+export { groupedKinds, type SettingGroup, settingGroups } from './groups';
 export { type LayerChoice, layerMenu } from './layers';
 export { type TextPreset, textPresets } from './text-presets';
 export { toolZone, ZONES, type Zone } from './zones';
