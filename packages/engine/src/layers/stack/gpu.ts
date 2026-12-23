@@ -23,7 +23,7 @@ import {
 } from '../../render/gpu/resample-filter';
 import { planeOfPicture } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
-import { mergeHeld } from '../../render/merge-hold';
+import { mergeHeld, tellBanded } from '../../render/merge-hold';
 import { scratchFree, spilling } from '../../render/spill-work';
 import type { Warp } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
@@ -239,6 +239,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
             shots.push({ image, warp: warps[shots.length - 1] });
           }
           await mergeOn(rows, shots, mode, gridOfPicture(output), merged);
+          tellBanded();
         } finally {
           for (const plane of planes) plane.close();
         }

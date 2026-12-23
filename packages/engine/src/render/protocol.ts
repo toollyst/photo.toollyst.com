@@ -525,6 +525,8 @@ export type WorkerRequest =
   | { type: 'gate'; id: number; gate: string; input: unknown }
   /** For tests: holds the next merge at full size before its first piece (`merge-hold.ts`); replies once one waits. */
   | { type: 'hold-merge'; id: number }
+  /** For tests: replies how many merges were made a band at a time. */
+  | { type: 'banded-merges'; id: number }
   | { type: 'release-merge' };
 
 /** The engine a bench times: today's 8-bit canvas one or the GPU one. */

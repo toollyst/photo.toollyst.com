@@ -53,6 +53,8 @@ export type TestClient = {
   holdMerge(): Promise<void>;
   /** Lets a merge held by `holdMerge` go on. */
   releaseMerge(): void;
+  /** How many merges were made a band at a time, past the memory budget. */
+  bandedMerges(): Promise<number>;
   /** Starts a call that `cancelCall` can cancel (`notifications/cancelled`); its number. */
   startCall(name: string, args: JsonObject, mode?: Mode): number;
   /** Cancels a started call, as an agent does. */
@@ -131,6 +133,7 @@ export function installTestClient() {
     holdTrace: (ms) => renderEngine.holdTrace(ms),
     holdMerge: () => renderEngine.holdMerge(),
     releaseMerge: () => renderEngine.releaseMerge(),
+    bandedMerges: () => renderEngine.bandedMerges(),
     startCall(name, args, mode = 'propose') {
       const stop = new AbortController();
       const progress: CallProgress[] = [];

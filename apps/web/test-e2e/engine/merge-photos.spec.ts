@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../fixtures';
+import { expect, onSoftwareAdapter, test } from '../fixtures';
 import {
   addLayer,
   box,
@@ -136,16 +136,46 @@ test('a median of eighty shots, some of another size, still clears what moves', 
   }
 });
 
+/** The shots merged past the budget: 24 MB each in floats. */
+const ON_GPU = { width: 1400, height: 1050 };
+
 /**
- * Seven shots of 1400 × 1050 (24 MB each in floats), a passer-by moving
- * across them, merged onto the last by `modes` in turn: each result as a
- * 16-bit PNG.
+ * Where there is no GPU the processor merges them for a minute and a
+ * half: half the pixels, and half the memory with them (`memoryFor`), so
+ * they are as far past the budget.
  */
-async function mergedMany(page: Page, modes: string[]) {
+const ON_SOFTWARE = { width: 1000, height: 735 };
+
+type Size = typeof ON_GPU;
+
+/** The memory of a device they don't fit, in GB: 128 MB for the full size, a budget of 94 MB. */
+const memoryFor = ({ width, height }: Size) =>
+  (0.125 * width * height) / (ON_GPU.width * ON_GPU.height);
+
+/** How many merges the engine made a band at a time so far. */
+const bandedMerges = (page: Page) =>
+  page.evaluate(() =>
+    (
+      window as unknown as { __photoE2E: { bandedMerges(): Promise<number> } }
+    ).__photoE2E.bandedMerges(),
+  );
+
+/**
+ * Seven shots, a passer-by moving across them, merged onto the last by
+ * `modes` in turn: each result as a 16-bit PNG, and whether each was made
+ * a band at a time.
+ */
+async function mergedMany(page: Page, modes: string[], size: Size) {
   await start(page);
   const shots: string[] = [];
   for (let k = 0; k < 7; k++) {
-    const photo = await newCanvas(page, 1400, 1050, GROUND, `Big ${k}`);
+    const photo = await newCanvas(
+      page,
+      size.width,
+      size.height,
+      GROUND,
+      `Big ${k}`,
+    );
     await addLayer(
       page,
       'layer:shape',
@@ -168,11 +198,14 @@ async function mergedMany(page: Page, modes: string[]) {
     photo,
   );
   const out: Buffer[] = [];
+  const banded: boolean[] = [];
   for (const mode of modes) {
+    const before = await bandedMerges(page);
     await setValues(page, stepId as string, { mode }, null, photo);
     out.push((await exported(page, { photoId: photo, bits: 16 })).bytes);
+    banded.push((await bandedMerges(page)) > before);
   }
-  return out;
+  return { out, banded };
 }
 
 test('past the memory budget a merge reads its shots a band at a time off the scratch, the same pixels', async ({
@@ -180,21 +213,25 @@ test('past the memory budget a merge reads its shots a band at a time off the sc
 }) => {
   test.slow();
   const modes = ['median', 'mean', 'hdr'];
-  // A 128 MB device: a budget of 94 MB. Seven shots of 24 MB: the shots
-  // the merge reads go to the disk's scratch, and the merge, past the
-  // budget too, reads a band of their rows at a time from there.
-  await page.addInitScript(() => {
+  // A budget of 94 MB, seven shots of 24 MB: the shots the merge reads go
+  // to the disk's scratch, and the merge, past the budget too, reads a
+  // band of their rows at a time from there.
+  await start(page);
+  const size = (await onSoftwareAdapter(page)) ? ON_SOFTWARE : ON_GPU;
+  await page.addInitScript((memory) => {
     Object.defineProperty(Navigator.prototype, 'deviceMemory', {
-      get: () => 0.125,
+      get: () => memory,
     });
-  });
-  const tight = await mergedMany(page, modes);
+  }, memoryFor(size));
+  const tight = await mergedMany(page, modes, size);
+  expect(tight.banded).toEqual(modes.map(() => true));
   // The same in memory, on a page with room for all of it.
   const roomy = await page.context().newPage();
   try {
-    const whole = await mergedMany(roomy, modes);
+    const whole = await mergedMany(roomy, modes, size);
+    expect(whole.banded).toEqual(modes.map(() => false));
     for (const [k, mode] of modes.entries()) {
-      expect(tight[k].equals(whole[k]), mode).toBe(true);
+      expect(tight.out[k].equals(whole.out[k]), mode).toBe(true);
     }
   } finally {
     await roomy.close();

@@ -578,6 +578,11 @@ export const renderEngine = {
     worker?.postMessage({ type: 'release-merge' });
   },
 
+  /** For tests: how many merges were made a band at a time, past the memory budget. */
+  bandedMerges(): Promise<number> {
+    return ask<number>((id) => ({ type: 'banded-merges', id }));
+  },
+
   /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {
     worker?.postMessage({ type: 'forget-model', item });
