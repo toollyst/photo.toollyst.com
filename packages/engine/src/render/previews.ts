@@ -59,8 +59,10 @@ export function previewScale(photo: PhotoState): number {
 export async function proxyOf(photo: PhotoState): Promise<Surface> {
   if (photo.proxy && !isGone(photo.proxy)) return photo.proxy;
   const source = await sourceOf(photo);
+  // Before the check: made between it and the device, a copy asked for
+  // twice at once would be made twice, the first never let go.
+  const device = await gpuDevice();
   if (!photo.proxy || isGone(photo.proxy)) {
-    const device = await gpuDevice();
     const size = scaledSize(source, previewScale(photo));
     photo.proxy = surfaceOf(
       device,
