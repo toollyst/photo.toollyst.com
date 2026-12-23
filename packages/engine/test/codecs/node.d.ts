@@ -14,6 +14,7 @@ declare module 'node:child_process' {
 }
 
 declare module 'node:fs' {
+  export function appendFileSync(path: string, data: Uint8Array): void;
   export function mkdtempSync(prefix: string): string;
   export function readFileSync(path: string): Uint8Array;
   export function rmSync(
@@ -37,3 +38,6 @@ declare module 'node:crypto' {
     digest(encoding: 'hex'): string;
   };
 }
+
+/** What a test run by hand is told (foreign-readers.test.ts). */
+declare const process: { env: Record<string, string | undefined> };
