@@ -70,7 +70,9 @@
         "PERF",
         "PERF_*",
         "G3_RECORD",
-        "G3_RECORD_KINDS"
+        "G3_RECORD_KINDS",
+        "G3_RECORD_CASES",
+        "G3_RECORD_WHY"
       ],
       "outputs": ["test-results/**", "playwright-report/**"]
     }

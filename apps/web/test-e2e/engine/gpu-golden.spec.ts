@@ -54,6 +54,9 @@ import {
  * changed no longer applies (`stale`), and says so. Only some kinds'
  * cases are recorded again, the rest of the file kept as it is, with
  * G3_RECORD_KINDS=shape,text (the layers and drawing sets; not the scenes).
+ * Only some drawing cases, by name, with G3_RECORD_CASES='text repeated|…'
+ * and why in G3_RECORD_WHY (a font the system drew otherwise): their lines
+ * alone change, and the file says which, when and why.
  */
 
 // The models' files are about 490 MB.
@@ -64,6 +67,11 @@ const RECORD = process.env.G3_RECORD === '1';
 const RECORD_KINDS = (process.env.G3_RECORD_KINDS ?? '')
   .split(',')
   .filter(Boolean);
+/** Only these drawing cases recorded again, by name (none: every case); a name may hold a comma. */
+const RECORD_CASES = (process.env.G3_RECORD_CASES ?? '')
+  .split('|')
+  .filter(Boolean);
+const RECORD_WHY = process.env.G3_RECORD_WHY ?? '';
 const DIR = join(__dirname, 'goldens', 'g3');
 /** As gpu-parity.spec.ts compares them. */
 const LAYER_SIZE = { width: 1536, height: 1024 };
@@ -99,7 +107,7 @@ type File<T> = { about: Record<string, unknown>; cases: T[] };
  * they were recorded again.
  */
 async function write<T extends { kind?: string }>(
-  page: Page,
+  browser: string,
   name: string,
   recorded: T[],
 ) {
@@ -107,7 +115,7 @@ async function write<T extends { kind?: string }>(
   const now = {
     engine: '8-bit',
     commit: execFileSync('git', ['rev-parse', 'HEAD']).toString().trim(),
-    browser: page.context().browser()?.version() ?? '',
+    browser,
     project: test.info().project.name,
   };
   let cases = recorded;
@@ -128,6 +136,11 @@ async function write<T extends { kind?: string }>(
     for (const kind of RECORD_KINDS) again[kind] = now;
     about = { ...before.about, recordedAgain: again };
   }
+  writeFile(name, { about, cases });
+}
+
+/** The file of a set: what it is, then a case a line. */
+function writeFile<T>(name: string, { about, cases }: File<T>) {
   const lines = cases.map((each) => JSON.stringify(each)).join(',\n');
   writeFileSync(
     join(DIR, `${name}.json`),
@@ -144,6 +157,36 @@ function read<T>(name: string): File<T> {
     );
   }
   return JSON.parse(readFileSync(file, 'utf8')) as File<T>;
+}
+
+/** Replaces the cases named `RECORD_CASES` in a set's file, each in its line, and says so. */
+function rewrite(name: string, recorded: Entry[], browser: string) {
+  if (!RECORD_WHY) throw new Error('Say why in G3_RECORD_WHY.');
+  if (RECORD_KINDS.length) {
+    throw new Error('G3_RECORD_CASES or G3_RECORD_KINDS, not both.');
+  }
+  const { about, cases } = read<Entry>(name);
+  const again = { ...(about.recordedAgain as object) } as Record<
+    string,
+    unknown
+  >;
+  for (const wanted of RECORD_CASES) {
+    const at = cases.findIndex((each) => each.name === wanted);
+    const made = recorded.find((each) => each.name === wanted);
+    if (at < 0 || !made?.golden) {
+      throw new Error(`No drawing case "${wanted}" with a golden.`);
+    }
+    cases[at] = made;
+    again[wanted] = {
+      engine: '8-bit',
+      commit: execFileSync('git', ['rev-parse', 'HEAD']).toString().trim(),
+      browser,
+      project: test.info().project.name,
+      date: new Date().toISOString().slice(0, 10),
+      why: RECORD_WHY,
+    };
+  }
+  writeFile(name, { about: { ...about, recordedAgain: again }, cases });
 }
 
 /** Each case held to its golden within a level, at the kept pixels and in the cells. */
@@ -166,7 +209,8 @@ function expectWithin(checks: Check[]) {
 test.describe('recording', () => {
   test.skip(!RECORD, 'Only with G3_RECORD=1, while the 8-bit engine runs.');
 
-  test('the 8-bit engine’s layers, frozen (G3)', async ({ page }) => {
+  test('the 8-bit engine’s layers, frozen (G3)', async ({ page, browser }) => {
+    test.skip(RECORD_CASES.length > 0, 'Only drawing cases are named.');
     gpuTimeout(900_000);
     await startWithModels(page);
     const cases = await gate<Entry[]>(page, 'golden-record', {
@@ -175,7 +219,7 @@ test.describe('recording', () => {
       ...LAYER_SIZE,
       ...(RECORD_KINDS.length ? { kinds: RECORD_KINDS } : {}),
     });
-    await write(page, 'layers', cases);
+    await write(browser.version(), 'layers', cases);
     // Every golden is one the live comparison passes now (G3), where the
     // layer has a GPU renderer.
     for (const each of cases) {
@@ -185,16 +229,33 @@ test.describe('recording', () => {
     }
   });
 
-  test('the 8-bit engine’s drawing cases, frozen (G3)', async ({ page }) => {
+  test('the 8-bit engine’s drawing cases, frozen (G3)', async ({
+    page,
+    browser,
+  }) => {
     gpuTimeout(300_000);
     await start(page);
-    const cases = await gate<Entry[]>(page, 'golden-record', {
+    // The kinds of the cases named, made whole, then picked by name.
+    const kinds = RECORD_CASES.length
+      ? [
+          ...new Set(
+            read<Entry>('drawing')
+              .cases.filter((each) => RECORD_CASES.includes(each.name))
+              .map((each) => each.kind ?? ''),
+          ),
+        ]
+      : RECORD_KINDS;
+    const made = await gate<Entry[]>(page, 'golden-record', {
       set: 'drawing',
       skip: Object.keys(DRAWN_OTHERWISE),
       ...DRAWING_SIZE,
-      ...(RECORD_KINDS.length ? { kinds: RECORD_KINDS } : {}),
+      ...(kinds.length ? { kinds } : {}),
     });
-    await write(page, 'drawing', cases);
+    const cases = RECORD_CASES.length
+      ? made.filter((each) => RECORD_CASES.includes(each.name))
+      : made;
+    if (RECORD_CASES.length) rewrite('drawing', cases, browser.version());
+    else await write(browser.version(), 'drawing', cases);
     for (const each of cases) {
       if (each.recorded !== undefined) {
         expect.soft(each.recorded, each.name).toBeLessThanOrEqual(1);
@@ -202,8 +263,14 @@ test.describe('recording', () => {
     }
   });
 
-  test('the 8-bit pipeline’s scenes, frozen (G3)', async ({ page }) => {
-    test.skip(RECORD_KINDS.length > 0, 'Scenes are not kinds: all or none.');
+  test('the 8-bit pipeline’s scenes, frozen (G3)', async ({
+    page,
+    browser,
+  }) => {
+    test.skip(
+      RECORD_KINDS.length + RECORD_CASES.length > 0,
+      'Scenes are not kinds: all or none.',
+    );
     gpuTimeout(300_000);
     await start(page);
     const cases: Entry[] = [];
@@ -213,7 +280,7 @@ test.describe('recording', () => {
         golden: goldenOf(picture.bytes, picture.width, picture.height),
       });
     }
-    await write(page, 'scenes', cases);
+    await write(browser.version(), 'scenes', cases);
   });
 });
 
