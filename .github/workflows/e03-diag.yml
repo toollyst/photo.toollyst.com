@@ -80,6 +80,14 @@ jobs:
             echo "== old-alone-1 against $each"
             node .github/diag/compare.mjs /tmp/drawn/old-alone-1.json "/tmp/drawn/$each.json"
           done
+      # What the first photos of a browser just opened wait for here.
+      - if: always()
+        env: { G3_RECORD: '' }
+        run: |
+          cp .github/diag/cold.spec.ts apps/web/test-e2e/engine/zz-cold.spec.ts
+          for n in 1 2 3; do
+            pnpm --filter @photo/web exec playwright test engine/zz-cold.spec.ts --project=engine --workers=1 --retries=0 --reporter=line || true
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
