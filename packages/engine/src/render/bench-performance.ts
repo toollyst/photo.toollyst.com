@@ -20,7 +20,7 @@ import { reading } from './cache';
 import { createCanvas } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
-import { forgetWarpsFound } from './files';
+import { keepWarpsFound } from './files';
 import { gpuDevice } from './gpu/device';
 import { type FusedLayer, fusedPicture } from './gpu/fused';
 import { forgetKeptDrawings } from './gpu/kept-drawings';
@@ -500,7 +500,7 @@ async function layerTime({
       async () => {
         // What it draws, drawn each run: not laid on again as kept.
         forgetKeptDrawings();
-        if (!again) forgetWarpsFound();
+        if (!again) keepWarpsFound(false);
         const out = await layer(gpu.input, gpu.context);
         await gpu.device.queue.onSubmittedWorkDone();
         return out;
@@ -516,6 +516,7 @@ async function layerTime({
     );
     return { timing, passthrough };
   } finally {
+    keepWarpsFound(true);
     gpu.close();
   }
 }

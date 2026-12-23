@@ -9,6 +9,10 @@ declare module 'node:fs' {
   ): { name: string; isDirectory(): boolean }[];
 }
 
+declare module 'node:url' {
+  export function fileURLToPath(url: URL): string;
+}
+
 declare module 'node:path' {
   export function relative(from: string, to: string): string;
 }

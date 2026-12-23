@@ -256,9 +256,62 @@ export function warmAligners() {
 const warpsFound = new Map<string, Promise<Warp | null>>();
 const WARPS_KEPT = 4096;
 
-/** Forgets the warps found: a bench's first alignment, each run. */
-export function forgetWarpsFound() {
+/**
+ * The gray keys of pictures whose small copies were lined up, by the
+ * copy's size: a picture is never changed once made, so its copy is read
+ * back and hashed once. One read back from the disk is another picture,
+ * hashed again.
+ */
+let grayKeys = new WeakMap<object, Map<string, string>>();
+
+/** The key of `picture`'s gray copy of that size, when it was hashed before. */
+export const knownGrayKey = (
+  picture: object,
+  width: number,
+  height: number,
+): string | null => grayKeys.get(picture)?.get(`${width}x${height}`) ?? null;
+
+/** The key of `picture`'s gray copy, known from now on. */
+export function keyGray(
+  picture: object,
+  gray: Float32Array,
+  width: number,
+  height: number,
+): string {
+  const key = grayKey(gray, width, height);
+  if (!keeping) return key;
+  const sizes = grayKeys.get(picture) ?? new Map<string, string>();
+  sizes.set(`${width}x${height}`, key);
+  grayKeys.set(picture, sizes);
+  return key;
+}
+
+let keeping = true;
+
+/**
+ * For a bench: with false, what was found is forgotten and nothing is
+ * kept from now on, so each alignment is a first one, a shot given twice
+ * too; with true, found once again.
+ */
+export function keepWarpsFound(keep: boolean) {
+  keeping = keep;
+  if (keep) return;
   warpsFound.clear();
+  grayKeys = new WeakMap();
+}
+
+/** The warp found before for these two grays' keys. */
+export function warpFound(
+  referenceKey: string,
+  key: string,
+): Promise<Warp | null> | null {
+  const both = `${referenceKey} ${key}`;
+  const found = warpsFound.get(both);
+  if (!found) return null;
+  // The newest again.
+  warpsFound.delete(both);
+  warpsFound.set(both, found);
+  return found;
 }
 
 /**
@@ -266,29 +319,27 @@ export function forgetWarpsFound() {
  * for each moving photo given (gray, its size), null where nothing moved:
  * `stack/align.ts`'s `aligner`, a photo a file worker, each sent as it is
  * given, as many at once as there are workers (each works the reference
- * out once). Where there are no workers to ask (a test's thread), here,
- * one after another; the warps are the same. Two grays lined up before
- * are not again (`warpsFound`).
+ * out once, faster than it could be handed the points another worked
+ * out). Where there are no workers to ask (a test's thread), here, one
+ * after another; the warps are the same. Two grays lined up before are
+ * not again (`warpsFound`); each one's key, when known, is not worked out
+ * again.
  */
 export function alignerOnFiles(
   reference: Float32Array,
   width: number,
   height: number,
-): (moving: Float32Array) => Promise<Warp | null> {
+  referenceKey = grayKey(reference, width, height),
+): (moving: Float32Array, key?: string) => Promise<Warp | null> {
   const align = lineUpOnFiles(reference, width, height);
-  let referenceKey: string | null = null;
-  return (moving) => {
-    referenceKey ??= grayKey(reference, width, height);
-    const key = `${referenceKey} ${grayKey(moving, width, height)}`;
-    const found = warpsFound.get(key);
-    if (found) {
-      warpsFound.delete(key);
-      warpsFound.set(key, found);
-      return found;
-    }
+  return (moving, key = grayKey(moving, width, height)) => {
+    const found = warpFound(referenceKey, key);
+    if (found) return found;
     const warp = align(moving);
-    warpsFound.set(key, warp);
-    warp.catch(() => warpsFound.delete(key));
+    if (!keeping) return warp;
+    const both = `${referenceKey} ${key}`;
+    warpsFound.set(both, warp);
+    warp.catch(() => warpsFound.delete(both));
     for (const old of warpsFound.keys()) {
       if (warpsFound.size <= WARPS_KEPT) break;
       warpsFound.delete(old);

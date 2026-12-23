@@ -541,6 +541,9 @@ importers:
       paper:
         specifier: 0.16.0
         version: 0.16.0
+      wabt:
+        specifier: 1.0.39
+        version: 1.0.39
 
   packages/engine-tools:
     dependencies:
@@ -4742,6 +4745,10 @@ packages:
       jsdom:
         optional: true
 
+  wabt@1.0.39:
+    resolution: {integrity: sha512-ba+dRL/75VQQY7RkU/CgriGbkoWAfS8TDyUlJfJhJ8KhtXgMl5dhNvoPNUcQ9IWRhW8u41glMSuZeTvsYq2rRg==}
+    hasBin: true
+
   webcrypto-core@1.9.2:
     resolution: {integrity: sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q==}
 
@@ -8616,6 +8623,8 @@ snapshots:
       '@types/node': 24.19.0
     transitivePeerDependencies:
       - msw
+
+  wabt@1.0.39: {}
 
   webcrypto-core@1.9.2:
     dependencies:

@@ -1,5 +1,4 @@
 import type { Plane } from '../../core/spill-plane';
-import { alignerOnFiles } from '../../render/files';
 import {
   gridOfPicture,
   gridOfPlane,
@@ -28,6 +27,7 @@ import { scratchFree, spilling } from '../../render/spill-work';
 import type { Warp } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
 import { ALIGN_SIDE, scaled } from './align-size';
+import { shotsLinedUp } from './line-up';
 import { type GpuShot, mergeOn, type ShotSizing } from './merge-gpu';
 import type { stack } from './spec';
 
@@ -141,15 +141,15 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   // scales up whole.
   let warps: Promise<Warp | null>[] = others.map(async () => null);
   if (props.align) {
-    const lineUp = grayAt(device, input, sw, sh).then((reference) =>
-      alignerOnFiles(reference, sw, sh),
+    const lineUp = shotsLinedUp(input, sw, sh, (picture) =>
+      grayAt(device, picture, sw, sh),
     );
     // Past the budget, one photo put up at a time to be made small.
     let turn: Promise<unknown> = Promise.resolve();
-    const grayOfOther = (other: OtherPhoto) => {
+    const readOther = (other: OtherPhoto) => {
       const made = async () => {
         try {
-          return await grayAt(device, await other.picture(), sw, sh);
+          return await lineUp(await other.picture());
         } finally {
           if (spill) other.letGo();
         }
@@ -160,8 +160,8 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       return mine;
     };
     warps = others.map(async (other) => {
-      const [align, moving] = await Promise.all([lineUp, grayOfOther(other)]);
-      const warp = await align(moving);
+      const lined = await readOther(other);
+      const warp = await lined();
       return warp && scaled(warp, width / sw);
     });
   }

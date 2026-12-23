@@ -45,15 +45,13 @@ describe('warps found', () => {
   it('are found once for the same two grays, the same bits', async () => {
     const reference = scene(0);
     const movings = [scene(2), scene(-1.5), scene(3)];
-    const first = await Promise.all(
-      movings.map(alignerOnFiles(reference, W, H)),
-    );
+    const lineUp = alignerOnFiles(reference, W, H);
+    const first = await Promise.all(movings.map((moving) => lineUp(moving)));
     expect(lined.count).toBe(3);
     // Another run: grays made again, equal to the floats.
+    const lineUpAgain = alignerOnFiles(reference.slice(), W, H);
     const again = await Promise.all(
-      movings
-        .map((moving) => moving.slice())
-        .map(alignerOnFiles(reference.slice(), W, H)),
+      movings.map((moving) => lineUpAgain(moving.slice())),
     );
     expect(lined.count).toBe(3);
     expect(again).toEqual(first);
