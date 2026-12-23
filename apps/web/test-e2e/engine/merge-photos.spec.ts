@@ -134,7 +134,7 @@ test('a median of eighty shots, some of another size, still clears what moves', 
 });
 
 /**
- * Seven shots of 2000 × 1500 (48 MB each in floats), a passer-by moving
+ * Seven shots of 1400 × 1050 (24 MB each in floats), a passer-by moving
  * across them, merged onto the last by `modes` in turn: each result as a
  * 16-bit PNG.
  */
@@ -142,7 +142,7 @@ async function mergedMany(page: Page, modes: string[]) {
   await start(page);
   const shots: string[] = [];
   for (let k = 0; k < 7; k++) {
-    const photo = await newCanvas(page, 2000, 1500, GROUND, `Big ${k}`);
+    const photo = await newCanvas(page, 1400, 1050, GROUND, `Big ${k}`);
     await addLayer(
       page,
       'layer:shape',
@@ -177,12 +177,14 @@ test('past the memory budget a merge reads its shots a band at a time off the sc
 }) => {
   test.slow();
   const modes = ['median', 'mean', 'hdr'];
-  // A 256 MB device: a budget of 179 MB. Seven shots of 48 MB: the shots
+  // A 128 MB device: a budget of 94 MB. Seven shots of 24 MB: the shots
   // the merge reads go to the disk's scratch, and the merge, past the
-  // budget too, reads a band of their rows at a time from there.
+  // budget too, reads a band of their rows at a time from there. No
+  // larger: a test's private window may hold only about 1 GB of files,
+  // whatever it says is free, and a merge to HDR writes the most.
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'deviceMemory', {
-      get: () => 0.25,
+      get: () => 0.125,
     });
   });
   const tight = await mergedMany(page, modes);
