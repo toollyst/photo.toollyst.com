@@ -311,8 +311,11 @@ describe('the GPU fill', () => {
   }
 
   it('declares in WGSL what each kernel binds, in its order', () => {
-    for (const name of Object.keys(KERNELS) as KernelName[]) {
-      const code = shaderOf(name);
+    const names = Object.keys(KERNELS) as KernelName[];
+    for (const [name, code] of [
+      ...names.map((name) => [name, shaderOf(name)] as const),
+      ...names.map((name) => [name, shaderOf(name, true)] as const),
+    ]) {
       const { reads, writes, uniforms } = KERNELS[name];
       [...reads, ...writes].forEach((grid, i) => {
         expect(code).toMatch(
@@ -320,6 +323,10 @@ describe('the GPU fill', () => {
         );
       });
       for (const field of uniforms) expect(code).toContain(`  ${field}: u32,`);
+    }
+    // On the software adapter no workgroup waits on its threads.
+    for (const name of names) {
+      expect(shaderOf(name, true)).not.toMatch(/var<workgroup>|Barrier/);
     }
   });
 });

@@ -10,6 +10,7 @@ import {
   WEIGHT_COUNT,
 } from '../../retouch/patch-match-parallel';
 import type { PixelBox } from '../../retouch/pixels';
+import { isSoftwareDevice } from './device';
 import { BUFFER, TEXTURE } from './flags';
 import { closePicture, newPicture, type Picture } from './picture';
 
@@ -224,6 +225,34 @@ fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
 }
 `;
 
+/** `copies_from` with nothing shared. */
+const WGSL_FOUND_DIRECT = /* wgsl */ `
+fn copies_from(level: u32, local: vec2u) -> bool {
+  return found[level] != 0u;
+}
+`;
+
+/** `distance_here` with nothing shared: the same sum in the same order. */
+const WGSL_TILE_DIRECT = /* wgsl */ `
+fn load_tile(origin: vec2i, local: vec2u) {}
+fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
+  let size = vec2i(textureDimensions(base));
+  let least = max(t - R, vec2i(0)) - t;
+  let most = min(t + R, size - 1) - t;
+  var sum = 0u;
+  for (var dy = least.y; dy <= most.y; dy++) {
+    for (var dx = least.x; dx <= most.x; dx++) {
+      let by = vec2i(dx, dy);
+      let d = min(floor(abs((fixed_float(t + by) - fixed_float(s + by)) * (1.0 / 64.0))), vec4f(4095.0));
+      let dd = vec4u(d * d);
+      sum += dd.x + dd.y + dd.z + dd.w;
+      if (sum > bound) { return sum; }
+    }
+  }
+  return sum;
+}
+`;
+
 /** Where patches may come from (`is_source`), and a random such place (`random_source`). */
 const WGSL_SOURCES = /* wgsl */ `
 fn is_source(p: vec2i) -> bool {
@@ -247,7 +276,70 @@ type Shader = {
   helpers: string[];
   /** The body of `main`, `id` the thread (vec2i). */
   main: string;
+  /** The same with no memory shared, for the software adapter (what differs of it). */
+  direct?: { helpers: string[]; main?: string };
 };
+
+/**
+ * `vote`'s main: the matches of the patches over each pixel, read once
+ * into the workgroup's memory (`shared`), or each as it is asked for.
+ */
+const voteMain = (shared: boolean) => /* wgsl */ `
+  if (!copies_from(u.level, local.xy)) {
+    if (id.x < i32(u.boxW) && id.y < i32(u.boxH)) {
+      textureStore(part, id, textureLoad(base, id + vec2i(i32(u.boxX), i32(u.boxY)), 0));
+    }
+    return;
+  }
+  let grown = vec2i(i32(u.grownX), i32(u.grownY));
+  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
+  let span = vec2i(textureDimensions(field));
+${
+  shared
+    ? `  for (var i = local.y * ${WORKGROUP}u + local.x; i < ${(WORKGROUP + 6) ** 2}u; i += ${WORKGROUP ** 2}u) {
+    let q = origin + vec2i(i32(i % ${WORKGROUP + 6}u), i32(i / ${WORKGROUP + 6}u));
+    var f = vec2u(NONE, NONE);
+    if (all(q >= vec2i(0)) && all(q < span)) { f = textureLoad(field, q, 0).rg; }
+    fields[i] = f;
+  }
+  workgroupBarrier();`
+    : ''
+}
+  if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
+  let p = id + vec2i(i32(u.boxX), i32(u.boxY));
+  if ((textureLoad(marks, p, 0).r & HOLE) == 0u || (u.uniform != 0u && found[u.coarserLevel] == 0u)) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  let size = vec2i(textureDimensions(base));
+  let unit = max(1u, (spread[0] >> 7u) * u.share);
+  var high = vec4i(0);
+  var low = vec4u(0u);
+  var weight = 0u;
+  for (var ty = max(0, p.y - R); ty <= min(size.y - 1, p.y + R); ty++) {
+    for (var tx = max(0, p.x - R); tx <= min(size.x - 1, p.x + R); tx++) {
+      let t = vec2i(tx, ty);
+${
+  shared
+    ? `      let at = t - grown - origin;
+      let f = fields[u32(at.y) * ${WORKGROUP + 6}u + u32(at.x)];`
+    : `      let q0 = t - grown;
+      if (any(q0 < vec2i(0)) || any(q0 >= span)) { continue; }
+      let f = textureLoad(field, q0, 0).rg;`
+}
+      if (f.r == NONE) { continue; }
+      let wt = select(weights[min(${WEIGHT_COUNT - 1}u, f.g / unit)], 1u, u.uniform != 0u);
+      let q = fixed_at(unpack(f.r) + p - t);
+      high += i32(wt) * (q >> vec4u(12u));
+      low += wt * vec4u(q & vec4i(4095));
+      weight += wt;
+    }
+  }
+  if (weight == 0u) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  textureStore(part, id, value_of(weighted_means(high, low, weight)));`;
 
 const SHADERS: Record<KernelName, Shader> = {
   flags: {
@@ -445,6 +537,7 @@ const SHADERS: Record<KernelName, Shader> = {
       next: 'field out',
     },
     helpers: [WGSL_BASE, WGSL_TILE, WGSL_FOUND],
+    direct: { helpers: [WGSL_BASE, WGSL_TILE_DIRECT, WGSL_FOUND_DIRECT] },
     main: /* wgsl */ `
   let inside = id.x < i32(u.grownW) && id.y < i32(u.grownH);
   if (!copies_from(u.level, local.xy)) {
@@ -471,6 +564,9 @@ const SHADERS: Record<KernelName, Shader> = {
       next: 'field out',
     },
     helpers: [WGSL_BASE, WGSL_TILE, WGSL_SOURCES, WGSL_FOUND],
+    direct: {
+      helpers: [WGSL_BASE, WGSL_TILE_DIRECT, WGSL_SOURCES, WGSL_FOUND_DIRECT],
+    },
     main: /* wgsl */ `
   let inside = id.x < i32(u.grownW) && id.y < i32(u.grownH);
   if (!copies_from(u.level, local.xy)) {
@@ -551,6 +647,17 @@ const SHADERS: Record<KernelName, Shader> = {
     let n = atomicLoad(&own[b]);
     if (n > 0u) { atomicAdd(&counts[b], n); }
   }`,
+    direct: {
+      helpers: [],
+      main: /* wgsl */ `
+  if (id.x < i32(u.grownW) && id.y < i32(u.grownH)) {
+    let cost = textureLoad(field, id, 0).g;
+    let p = id + vec2i(i32(u.grownX), i32(u.grownY));
+    if ((textureLoad(marks, p, 0).r & TARGET) != 0u && cost != NONE) {
+      atomicAdd(&counts[bucket_of(cost)], 1u);
+    }
+  }`,
+    },
   },
   spread: {
     bindings: { counts: 'counts', spread: 'spread out' },
@@ -588,59 +695,16 @@ const SHADERS: Record<KernelName, Shader> = {
       WGSL_FOUND,
       `var<workgroup> fields: array<vec2u, ${(WORKGROUP + 6) ** 2}>;`,
     ],
-    main: /* wgsl */ `
-  if (!copies_from(u.level, local.xy)) {
-    if (id.x < i32(u.boxW) && id.y < i32(u.boxH)) {
-      textureStore(part, id, textureLoad(base, id + vec2i(i32(u.boxX), i32(u.boxY)), 0));
-    }
-    return;
-  }
-  let grown = vec2i(i32(u.grownX), i32(u.grownY));
-  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
-  let span = vec2i(textureDimensions(field));
-  for (var i = local.y * ${WORKGROUP}u + local.x; i < ${(WORKGROUP + 6) ** 2}u; i += ${WORKGROUP ** 2}u) {
-    let q = origin + vec2i(i32(i % ${WORKGROUP + 6}u), i32(i / ${WORKGROUP + 6}u));
-    var f = vec2u(NONE, NONE);
-    if (all(q >= vec2i(0)) && all(q < span)) { f = textureLoad(field, q, 0).rg; }
-    fields[i] = f;
-  }
-  workgroupBarrier();
-  if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
-  let p = id + vec2i(i32(u.boxX), i32(u.boxY));
-  if ((textureLoad(marks, p, 0).r & HOLE) == 0u || (u.uniform != 0u && found[u.coarserLevel] == 0u)) {
-    textureStore(part, id, textureLoad(base, p, 0));
-    return;
-  }
-  let size = vec2i(textureDimensions(base));
-  let unit = max(1u, (spread[0] >> 7u) * u.share);
-  var high = vec4i(0);
-  var low = vec4u(0u);
-  var weight = 0u;
-  for (var ty = max(0, p.y - R); ty <= min(size.y - 1, p.y + R); ty++) {
-    for (var tx = max(0, p.x - R); tx <= min(size.x - 1, p.x + R); tx++) {
-      let t = vec2i(tx, ty);
-      let at = t - grown - origin;
-      let f = fields[u32(at.y) * ${WORKGROUP + 6}u + u32(at.x)];
-      if (f.r == NONE) { continue; }
-      let wt = select(weights[min(${WEIGHT_COUNT - 1}u, f.g / unit)], 1u, u.uniform != 0u);
-      let q = fixed_at(unpack(f.r) + p - t);
-      high += i32(wt) * (q >> vec4u(12u));
-      low += wt * vec4u(q & vec4i(4095));
-      weight += wt;
-    }
-  }
-  if (weight == 0u) {
-    textureStore(part, id, textureLoad(base, p, 0));
-    return;
-  }
-  textureStore(part, id, value_of(weighted_means(high, low, weight)));`,
+    main: voteMain(true),
+    direct: { helpers: [WGSL_BASE, WGSL_FOUND_DIRECT], main: voteMain(false) },
   },
 };
 
-/** A kernel's WGSL: its uniforms at binding 0, then what it reads and writes in `KERNELS`' order. */
-export function shaderOf(name: KernelName): string {
+/** A kernel's WGSL: its uniforms at binding 0, then what it reads and writes in `KERNELS`' order; its `direct` where asked. */
+export function shaderOf(name: KernelName, direct = false): string {
   const kernel = KERNELS[name];
-  const shader = SHADERS[name];
+  const own = SHADERS[name];
+  const shader = direct ? { ...own, ...own.direct } : own;
   const names = [...kernel.reads, ...kernel.writes] as string[];
   const fields = [...kernel.uniforms] as string[];
   const uniform = `struct Values {
@@ -701,7 +765,10 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
       label,
       layout: 'auto',
       compute: {
-        module: device.createShaderModule({ label, code: shaderOf(name) }),
+        module: device.createShaderModule({
+          label,
+          code: shaderOf(name, isSoftwareDevice(device)),
+        }),
         entryPoint: 'main',
         ...(below ? { constants: { exact_fixed: 1 } } : {}),
       },
