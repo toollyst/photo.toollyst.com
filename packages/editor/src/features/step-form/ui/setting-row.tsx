@@ -6,6 +6,7 @@ import { getTool } from '@photo/engine-tools';
 import { memo, useEffect, useRef } from 'react';
 
 import { useT } from '../../../shared/i18n';
+import { focusAfterEdit } from '../../../shared/lib/keyboard';
 import { changeSetting, resetSettings } from '../model/change';
 import { PropControl } from './prop-control';
 import { ResetButton } from './reset-button';
@@ -99,7 +100,8 @@ export const SettingRow = memo(
                 }
                 onClick={() => {
                   // The button goes: the keyboard stays with the setting.
-                  firstControl(row.current, id)?.focus();
+                  const control = firstControl(row.current, id);
+                  if (control) focusAfterEdit(control);
                   resetSettings(photoId, stepId, { keys: [field] });
                 }}
               />

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { usePhotoStore } from '../../../entities/photo';
 import { keyCommand, PHOTO_KEYS } from '../../../shared/keymap';
-import { behindModal, isTypingTarget } from '../../../shared/lib/keyboard';
+import { behindModal, undoesItself } from '../../../shared/lib/keyboard';
 
 /**
  * Undo and Redo on the active photo, by their keys in the keymap (⌘Z, and
@@ -12,7 +12,7 @@ import { behindModal, isTypingTarget } from '../../../shared/lib/keyboard';
 export function useUndoRedoShortcuts() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target) || behindModal()) return;
+      if (undoesItself(event.target) || behindModal()) return;
       const id = keyCommand(event);
       const redo = id === PHOTO_KEYS.redo.id;
       if (id !== PHOTO_KEYS.undo.id && !redo) return;

@@ -186,7 +186,8 @@ test('one value goes back right after a drag, as one undo of its own', async ({
   expect(await marks(panel)).toEqual([]);
   expect((await values(page, id)).exposure).toBeUndefined();
 
-  await page.keyboard.press('Escape');
+  // The keyboard is in its number box, where nothing was typed.
+  await expect(box).toBeFocused();
   await page.keyboard.press('ControlOrMeta+z');
   await expect
     .poll(async () => (await values(page, id)).exposure)

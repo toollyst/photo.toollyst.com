@@ -7,6 +7,24 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** Fields the app itself moved the keyboard to, until something is typed. */
+const untyped = new WeakSet<EventTarget>();
+
+/**
+ * Moves the keyboard to a field after an edit of the photo made beside it
+ * (its reset): until something is typed there, the field has nothing of its
+ * own to undo, and Undo is the photo's.
+ */
+export function focusAfterEdit(field: HTMLElement) {
+  field.focus();
+  untyped.add(field);
+  field.addEventListener('input', () => untyped.delete(field), { once: true });
+}
+
+/** True when Undo and Redo are the text field's own, not the photo's. */
+export const undoesItself = (target: EventTarget | null) =>
+  isTypingTarget(target) && !(target && untyped.has(target));
+
 export const isModKey = (event: KeyboardEvent) =>
   event.metaKey || event.ctrlKey;
 
