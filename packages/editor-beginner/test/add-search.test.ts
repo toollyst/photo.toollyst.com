@@ -1,0 +1,63 @@
+import { plainText, type Translate } from '@photo/engine';
+import { describe, expect, test } from 'vitest';
+
+import { ADD_ITEMS, findItems, moveIn } from '../src/features/add-items';
+
+/** A little of a language, as the screen would say it. */
+const KO: Record<string, string> = {
+  Curves: '커브',
+  'curves, tone curve, contrast curve': '곡선, 톤 곡선, 대비 곡선',
+  Shear: '기울이기 곡선',
+  'Black & white': '흑백',
+  Mosaic: '모자이크',
+};
+const ko: Translate = (text, vars) => plainText(KO[text] ?? text, vars);
+const en: Translate = plainText;
+
+const names = (typed: string, t = en) =>
+  findItems(ADD_ITEMS, typed, t).map((item) => item.name);
+
+describe('finding what to add', () => {
+  test('in the screen’s language and in English, the best fit first', () => {
+    expect(names('곡선', ko).slice(0, 2)).toEqual(['Curves', 'Shear']);
+    expect(names('curves', ko)[0]).toBe('Curves');
+    expect(names('흑백', ko)[0]).toBe('Black & white');
+    expect(names('black & white', ko)[0]).toBe('Black & white');
+  });
+
+  test('by its layer’s own choices, after names and words', () => {
+    expect(names('모자이크', ko)).toContain('Pixelate');
+    expect(names('mosaic')[0]).toBe('Pixelate');
+    expect(names('crystallize')).toEqual(['Pixelate']);
+  });
+
+  test('every word typed must be there, in any case and any order', () => {
+    expect(names('BLUR')[0]).toBe('Blur');
+    expect(names('white black')).toContain('Black & white');
+    expect(names('black zebra')).toEqual([]);
+    expect(names('  blur  ')[0]).toBe('Blur');
+    // Typed as separate letters (NFD), as some keyboards give.
+    expect(names('곡선'.normalize('NFD'), ko)[0]).toBe('Curves');
+  });
+
+  test('never what another screen adds', () => {
+    expect(names('matting')).not.toContain('Matting');
+    expect(names('repeat')).not.toContain('Repeat');
+  });
+});
+
+describe('the arrow keys in the results', () => {
+  test('a tile sideways, a row up or down, and stay at the ends', () => {
+    // Ten tiles, four across: 4, 4, 2.
+    const go = (key: string, from: number) => moveIn(key, from, 10, 4);
+    expect(go('ArrowRight', 0)).toBe(1);
+    expect(go('ArrowRight', 9)).toBe(9);
+    expect(go('ArrowLeft', 0)).toBe(0);
+    expect(go('ArrowLeft', 4)).toBe(3);
+    expect(go('ArrowDown', 1)).toBe(5);
+    expect(go('ArrowDown', 7)).toBe(9);
+    expect(go('ArrowDown', 8)).toBe(8);
+    expect(go('ArrowUp', 5)).toBe(1);
+    expect(go('ArrowUp', 2)).toBe(2);
+  });
+});

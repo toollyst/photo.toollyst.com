@@ -1,0 +1,44 @@
+/**
+ * The layers the Add sheet leaves out, by the plan's item whose screen adds
+ * them (docs/build): each needs a brush, a point, an area or a thing picked
+ * first, so laying it over the photo alone would do nothing. Every engine
+ * layer is here or in the sheet, never both (test/add-items.test.ts).
+ */
+export const ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
+  'S-14': ['denoise'],
+  'S-15': [
+    'crop',
+    'transform',
+    'trim',
+    'perspective-crop',
+    'content-aware-scale',
+  ],
+  'S-22': ['decontaminate', 'matting'],
+  'S-30': ['clone', 'heal', 'inpaint', 'patch', 'dodge'],
+  'S-31': ['liquify', 'puppet', 'perspective-warp'],
+  'S-32': ['face', 'body', 'red-eye'],
+  'S-33': [
+    'light-wrap',
+    'harmonize',
+    'cast-shadow',
+    'match-grain',
+    'match-focus',
+  ],
+  'S-34': ['upscale', 'resize', 'colorize', 'framing'],
+  'S-35': ['stack', 'panorama', 'collage'],
+  'S-45': ['encode', 'split', 'pdf', 'convert-profile'],
+  'S-50': ['path'],
+  'S-54': ['gradient-mesh'],
+  'S-55': ['live-paint'],
+  'S-56': ['instance', 'symbols', 'repeat'],
+  'S-59': ['graph', 'dimension'],
+  'S-70': ['bitmap'],
+  'S-80': ['canvas', 'artboards'],
+  'N-11': ['animation', 'timeline'],
+  'N-12': ['video', 'audio'],
+};
+
+const KINDS = new Set(Object.values(ELSEWHERE).flat());
+
+/** Whether another screen adds this layer, not the Add sheet. */
+export const isElsewhere = (kind: string) => KINDS.has(kind);

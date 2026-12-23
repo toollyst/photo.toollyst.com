@@ -1,107 +1,70 @@
 'use client';
 
-import { PhoneSheet, useIsPhone, useT } from '@photo/editor';
-import { ensureFont, fontFamilyOf } from '@photo/engine';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@photo/ui/components/tabs';
-import { useEffect } from 'react';
+import { PhoneSheet, useIsPhone, usePhotoStore, useT } from '@photo/editor';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import {
-  ADD_DRAG_TYPE,
-  ADD_TABS,
-  type AddItem,
-} from '../../../features/add-items';
+import { photoPictures, TilePictures } from '../../../features/add-items';
 import { useBeginner } from '../../../shared/model/beginner';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
+import { AddPanel } from './add-panel';
 
-function Tile({ item, photoId }: { item: AddItem; photoId: string }) {
-  const t = useT();
-  const close = () => useBeginner.getState().setSheet(null);
-  const Icon = item.icon;
-  const name = t(item.name);
-  return (
-    <button
-      type="button"
-      draggable={item.draggable}
-      onDragStart={(event) => {
-        event.dataTransfer.setData(ADD_DRAG_TYPE, item.id);
-        event.dataTransfer.effectAllowed = 'copy';
-      }}
-      onDragEnd={(event) => {
-        if (event.dataTransfer.dropEffect !== 'none') close();
-      }}
-      onClick={() => {
-        close();
-        item.add(photoId);
-      }}
-      className="flex h-[92px] flex-col items-center justify-center gap-2 rounded-xl bg-accent/50 px-2 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {item.font ? (
-        <span
-          aria-hidden="true"
-          className="leading-none whitespace-nowrap text-foreground"
-          style={{
-            fontFamily: fontFamilyOf(item.font.font),
-            fontWeight: Number(item.font.weight) || 400,
-            fontSize: item.font.size,
-            letterSpacing: `${item.font.letterSpacing / 100}em`,
-            textTransform: item.font.uppercase ? 'uppercase' : undefined,
-          }}
-        >
-          {item.font.text}
-        </span>
-      ) : Icon ? (
-        <Icon className="size-6 text-foreground" />
-      ) : null}
-      <span className="text-xs whitespace-nowrap">{name}</span>
-    </button>
-  );
+const close = () => useBeginner.getState().setSheet(null);
+
+/**
+ * The pictures on the tiles, for as long as the photo is this one: drawn
+ * while the sheet is open, and never while the photo is being computed.
+ */
+function usePictures(photoId: string, open: boolean) {
+  const [pictures] = useState(() => new TilePictures(photoPictures(photoId)));
+  useEffect(() => () => pictures.clear(), [pictures]);
+  // Before the paint: those kept show at once.
+  useLayoutEffect(() => {
+    if (!open) return;
+    pictures.open();
+    // An edit's run over: the ones that waited for it go on.
+    const stop = usePhotoStore.subscribe((state, before) => {
+      if (
+        state.computing[photoId] !== before.computing[photoId] ||
+        state.results[photoId] !== before.results[photoId]
+      ) {
+        pictures.next();
+      }
+    });
+    return () => {
+      stop();
+      pictures.close();
+    };
+  }, [pictures, photoId, open]);
+  return pictures;
 }
 
 /**
- * Add: text, shapes and pictures, four by two in tabs. A click puts one
- * on the photo, on a layer of its own; text and shapes can be dragged onto
- * the photo instead. On a phone, a
- * sheet from the bottom, a tap to add.
+ * Add: everything a layer can be, found by typing or in tabs. A click puts
+ * text, a shape or a picture on a layer of its own, and an adjustment or an
+ * effect right over what is selected; text and shapes can be dragged onto
+ * the photo instead. On a phone, a sheet from the bottom, a tap to add.
  */
 export function AddSheet({ photoId }: { photoId: string }) {
+  // Another photo: other pictures.
+  return <PhotoAddSheet key={photoId} photoId={photoId} />;
+}
+
+function PhotoAddSheet({ photoId }: { photoId: string }) {
   const t = useT();
   const open = useBeginner((s) => s.sheet === 'add');
   const phone = useIsPhone();
-  // The texts' fonts load when the sheet opens, so each tile shows its face.
+  const pictures = usePictures(photoId, open);
+  const search = useRef<HTMLInputElement>(null);
+  // Typing finds at once. Not under a finger: the keyboard would cover the
+  // sheet before anything was asked for.
   useEffect(() => {
-    if (!open) return;
-    for (const item of ADD_TABS[0].items) {
-      if (item.font) {
-        void ensureFont(item.font.font, item.font.weight, item.font.text);
-      }
-    }
-  }, [open]);
+    if (!open || phone) return;
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    search.current?.focus();
+  }, [open, phone]);
 
-  const close = () => useBeginner.getState().setSheet(null);
-  const tabs = (
-    <Tabs defaultValue={ADD_TABS[0].id}>
-      <TabsList>
-        {ADD_TABS.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id}>
-            {t(tab.name)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {ADD_TABS.map((tab) => (
-        <TabsContent key={tab.id} value={tab.id}>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2 max-sm:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))]">
-            {tab.items.map((item) => (
-              <Tile key={item.id} item={item} photoId={photoId} />
-            ))}
-          </div>
-        </TabsContent>
-      ))}
-    </Tabs>
+  const panel = (
+    <AddPanel photoId={photoId} pictures={pictures} inputRef={search} />
   );
   if (phone) {
     return (
@@ -109,8 +72,9 @@ export function AddSheet({ photoId }: { photoId: string }) {
         title={t('Add')}
         open={open}
         onOpenChange={(next) => !next && close()}
+        className="[--drawer-content-max-height:calc(100dvh-1rem)]!"
       >
-        {tabs}
+        {panel}
       </PhoneSheet>
     );
   }
@@ -120,12 +84,9 @@ export function AddSheet({ photoId }: { photoId: string }) {
       open={open}
       onClose={close}
       // A tablet held upright: just over the dock, in reach (design 402-T).
-      className="top-1/2 w-[640px] -translate-y-1/2 pointer-coarse:portrait:top-auto pointer-coarse:portrait:bottom-[92px] pointer-coarse:portrait:translate-y-0"
+      className="top-1/2 max-h-[calc(100%-32px)] w-[640px] -translate-y-1/2 pointer-coarse:portrait:top-auto pointer-coarse:portrait:bottom-[92px] pointer-coarse:portrait:max-h-[calc(100%-108px)] pointer-coarse:portrait:translate-y-0"
     >
-      {tabs}
-      <p className="text-center text-xs text-muted-foreground">
-        {t('Click to add · drag onto the photo')}
-      </p>
+      {panel}
     </FloatingSheet>
   );
 }
