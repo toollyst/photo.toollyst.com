@@ -12,5 +12,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   timeout: 60_000,
-  use: { trace: 'retain-on-failure' },
+  // As the web's: only a retry is recorded (CI's), and by hand a failure is
+  // run again with `--trace on`.
+  use: { trace: 'on-first-retry' },
 });
