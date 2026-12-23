@@ -490,6 +490,19 @@ export {
   statePicture,
 } from './history-brush';
 export {
+  enlarged,
+  type ImageSizePlan,
+  type ImageSizing,
+  imageSizePlan,
+  imageSizing,
+  insertBeforeSizing,
+  RESIZE_TOOL,
+  type SizeSet,
+  setImageSize,
+  UPSCALE_TOOL,
+  withoutSizing,
+} from './image-size';
+export {
   addInstance,
   breakInstance,
   INSTANCE_TOOL,
@@ -790,6 +803,12 @@ export {
   typeStyleOf,
 } from './print';
 export {
+  PAPER_NAMES,
+  type PrintCheck,
+  paperSize,
+  printCheck,
+} from './print-check';
+export {
   blendFromPsd,
   blendToPsd,
   canvasBlendFromPsd,
@@ -874,6 +893,7 @@ export { rebaseDraft } from './rebase';
 export { type ColorMap, type Recolor, recolor, recolorSteps } from './recolor';
 export {
   cropFrame,
+  hasPlacedLayers,
   keepLayersOnCrop,
   type Reframe,
   reframeArea,

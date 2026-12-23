@@ -1,6 +1,7 @@
-// Print check for `check`: how sharp the photo prints at a paper size, in
-// dots (pixels) per inch, and how much to upscale to print it sharply.
-// Pure: the size of the picture in, numbers out.
+// Print check: how sharp the photo prints at a paper size, in dots (pixels)
+// per inch, and how much to upscale to print it sharply. The agent's `check`
+// and Image size say the same numbers. Pure: the size of the picture in,
+// numbers out.
 
 import type { Size } from '@photo/engine';
 
@@ -28,6 +29,9 @@ const PAPERS: Record<string, [number, number]> = {
   '8x10': [203.2, 254],
   '11x14': [279.4, 355.6],
 };
+
+/** The papers known by name, in the order a list shows them. */
+export const PAPER_NAMES: readonly string[] = Object.keys(PAPERS);
 
 /** A paper's size in millimetres, from its name or "<w>x<h> <mm|cm|in>"; null when unknown. */
 export function paperSize(paper: string): [number, number] | null {

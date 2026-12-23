@@ -20,7 +20,9 @@ import {
   measureLine,
   type PhotoDocument,
   type PlacedItem,
+  paperSize,
   placedItems,
+  printCheck,
   stepZone,
   turnedBounds,
 } from '@photo/doc';
@@ -49,7 +51,6 @@ import {
   rgbOf,
   tone,
 } from './pixels';
-import { paperSize, printCheck } from './print';
 import { blankCanvas, NO_QUALITY, qualityOf } from './quality';
 import { averageColor, histogramOf } from './sample';
 
