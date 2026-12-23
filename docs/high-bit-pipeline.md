@@ -495,6 +495,25 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
     - G1–G6·G8–G10을 모두 통과한 뒤 사용자의 G7을 받습니다(G11은 P7 바로 다음).
     - G7에서 나온 지적은 고치고 다시 받습니다.
 
+### 시험이 도는 곳 (E-03, 2026-12-23)
+
+화면·엔진의 시험은 Linux(소프트웨어 GPU, SwiftShader)와 GitHub의 Mac 러너(실제 GPU)에서 모두 돕니다. 다시 돌려 통과한 것도 실패입니다(`failOnFlakyTests`). 아래는 한쪽에서만 도는 것입니다.
+
+| GPU 문턱(`apps/web/test-e2e/engine/`) | CI에서 도는 곳 | Linux에서 | 까닭 |
+| --- | --- | --- | --- |
+| `gpu-golden`의 셋 | Mac | 돌 수 없음 | 견주는 벤치 그림을 2D 캔버스가 그림. CPU 캔버스는 다르게 그려 골든이 맞지 않다고 말함(`stale`) |
+| `gpu-parity` | Mac | `SWIFTSHADER=1`의 `engine-gpu-swiftshader`로 돎 | 느려서(몇 개는 6–8분) CI는 Mac만. `blend`·`drawing`은 CPU 캔버스의 8비트와 1단계 넘게 달라 정확한 값과만 견줌(`EIGHT_BIT_ON_CPU_CANVAS`) |
+| `gpu-device` | Mac | `engine-gpu-swiftshader`로 돎 | 셋째 시험은 프로젝트가 바란 어댑터인지 보므로 `engine-gpu`로 Linux에서 돌리면 실패함 |
+| `gpu-extrude`, `gpu-files` | Mac | `engine-gpu`로 돎 | 정확한 값과 견주어 어느 GPU에서도 같음. CI는 문턱을 Mac에 모음 |
+| `gpu-pipeline` | Mac | `engine-gpu`로 돎(1.6분) | 레이어 전부를 두 크기로 견줌. CI는 문턱을 Mac에 모음 |
+| desktop `gpu.spec.ts`(프로젝트 `gpu`) | Mac | 다섯 중 셋은 참일 수 없음 | 앱의 기본 스위치에서 하드웨어 어댑터가 답해야 함 |
+| desktop의 나머지(프로젝트 `app`) | Linux, `PHOTO_DESKTOP_SOFTWARE_GPU=1` | — | GPU가 없으면 앱이 스스로 다시 떠서 Playwright가 붙지 못함. 처음부터 소프트웨어 GPU로 띄움 |
+
+- **디스크 프로필**(`test.use({ diskProfile: true })`): 모델 대역(490 MB)이나 합치기의 스크래치를 많이 쓰는 `gpu-golden`·`gpu-parity`·`gpu-pipeline`·`merge-photos`·`merge-long`, `effects`의 "every engine layer", `bake`의 프로젝트 파일. 시크릿 창은 파일을 메모리에 들고 메모리만큼만 받습니다.
+- **입력을 줄인 시험**: `merge-long`만, 소프트웨어 어댑터에서만. 12 MP 24장 대신 2600 × 1950 여섯 장입니다(미리보기보다 크고 조각이 여럿인 것은 그대로). 실제 GPU는 12 MP 24장입니다.
+- **건너뛰거나 실패로 표시한 시험**: `gpu-golden`의 recording 셋(기록할 때만, `G3_RECORD=1`)과 기록하는 동안의 checking, `gpu-performance`의 다섯(`PERF`로 부를 때만 도는 벤치, `PERF_ONLY`로 고름), `installed-fonts`의 Georgia(그 글꼴이 없는 기기), `large-document`의 16384 px 넘는 문서(`test.fail`: 타일 전까지, E-07), desktop `big-file`(2.2 GB를 써서 `PHOTO_DESKTOP_BIG=1`일 때만), 단위 시험의 `files-speed`(재기, `FILE_SPEED`), `float-tiff`의 libtiff(`tiffcp`가 있을 때), `exr-*`·`deep-file`의 macOS(`sips`가 있을 때).
+- **골든 몇 개만 다시 기록**: `G3_RECORD=1 G3_RECORD_CASES='이름|이름' G3_RECORD_WHY='까닭'`으로 `gpu-golden`의 drawing 기록을 돌리면 그 줄만 바뀌고 `about.recordedAgain`에 남습니다.
+
 ## 6. 위험
 
 - **메모리**
@@ -666,7 +685,7 @@ GPU 렌더러가 옛 결과와 1단계 넘게 다른 레이어는 어느 쪽이 
 
 첫 묶음을 잰 값(2026-10-25, 24 MP, 세 번의 중앙값, 옛 쪽 → GPU, ms): stack 11183 → 486, inpaint 2464 → 2152, content-aware-scale 2608 → 645, repeat 213 → 41.5, face 1769 → 128, body 2220 → 34.2, gradient-mesh 284 → 106, transform 8.6 → 10.2, collage 9 → 34.5, instance 32.7 → 39, upscale 279 → 31.3, red-eye 379 → 7.2, matting 532 → 7.2, trim 209 → 6.1, denoise 8692 → 9971(대역 모델). 엔진 E2E(engine, engine-gpu) 641개 통과. 아래 inpaint의 GPU PatchMatch, denoise, collage는 그 뒤의 둘째 묶음이고 아직 재지 않음.
 
-- **stack**(12.7초 → 추정 hdr 0.2–0.35초, focus 0.3–0.45초, 픽셀 모드 약 0.12초): 정렬(작은 사본의 아핀, `alignAffine`)만 CPU에 두고, 맞춤(`warpRows`와 같은 쌍선형, 덮는 곳은 행마다 CPU가 double로 `apply` 그대로 정한 표 `stack/band-rows.ts`), 노출 합성·초점 쌓기의 가중치, 정규화, 가우시안·라플라시안 피라미드(1-4-6-4-1 줄이기, 키우기의 자리는 정수로), 누적·접기·[least, most] 자르기, 중앙값·평균·밝게·어둡게를 WGSL 패스로 옮겼습니다(`render/gpu/bands.ts`·`pyramid.ts`, `layers/stack/merge-gpu.ts`). CPU 풀이와는 float 반올림만 다릅니다(가짜 GPU 시험에서 3e-6). 패스는 모두 "출력의 행 from–to를 입력의 그 둘레에서, 픽셀의 절대 자리로" 계산하므로, 예산을 넘으면 같은 셰이더가 띠마다(입력 행을 올리고 계산해 스필 풀의 평면으로 읽음) 돌아 메모리의 것과 비트까지 같습니다. CPU의 띠별 합치기(`mergeSpilled`·`warpSpilled`)는 지웠습니다. 남은 큰 몫은 다른 사진마다 CPU 정렬 약 90 ms라 사진이 많으면(16장 약 1.4초) 다음 일은 정렬입니다.
+- **stack**(12.7초 → 추정 hdr 0.2–0.35초, focus 0.3–0.45초, 픽셀 모드 약 0.12초): 정렬(작은 사본의 아핀, `alignAffine`: 찾은 값은 1/1024 px 자리로 반올림해 GPU와 CPU의 사본이 같은 값을 씀)만 CPU에 두고, 맞춤(`warpRows`와 같은 쌍선형, 덮는 곳은 행마다 CPU가 double로 `apply` 그대로 정한 표 `stack/band-rows.ts`), 노출 합성·초점 쌓기의 가중치, 정규화, 가우시안·라플라시안 피라미드(1-4-6-4-1 줄이기, 키우기의 자리는 정수로), 누적·접기·[least, most] 자르기, 중앙값·평균·밝게·어둡게를 WGSL 패스로 옮겼습니다(`render/gpu/bands.ts`·`pyramid.ts`, `layers/stack/merge-gpu.ts`). CPU 풀이와는 float 반올림만 다릅니다(가짜 GPU 시험에서 3e-6). 패스는 모두 "출력의 행 from–to를 입력의 그 둘레에서, 픽셀의 절대 자리로" 계산하므로, 예산을 넘으면 같은 셰이더가 띠마다(입력 행을 올리고 계산해 스필 풀의 평면으로 읽음) 돌아 메모리의 것과 비트까지 같습니다. CPU의 띠별 합치기(`mergeSpilled`·`warpSpilled`)는 지웠습니다. 남은 큰 몫은 다른 사진마다 CPU 정렬 약 90 ms라 사진이 많으면(16장 약 1.4초) 다음 일은 정렬입니다.
 - **inpaint**(6.9초 → 첫 묶음 뒤 잰 값 2.15초, 옛 쪽 2.46초): 6.9초 중 약 2.6초는 24 MP 마스크 전체를 클로저로 구멍으로 바꾸는 일(`holeOfAlpha`), 약 2.4초가 PatchMatch, 나머지는 넓이 전체를 다시 올리는 일이었습니다. 마스크는 그린 상자만 읽고(`drawnBoxOf`·`maskAlphaIn`), 구멍의 상자만 GPU로 돌려 붙입니다. 옛 순차 채우기(`retouch/patch-match.ts`, 8비트 엔진이 씀)는 결과를 한 비트도 바꾸지 않고 약 2.3배(패치 거리는 합이 최선을 넘는 픽셀에서 멈추고, 투표는 표적 순서로 더해 float32 합이 같음; 옛 코드 그대로의 오라클 `test/retouch/patch-match-oracle.ts`와 비트까지 같음).
   - **GPU PatchMatch**(사용자, 2026-10-25: "다른 채우기는 되지만 더 나쁜 것은 안 됨"; 2.15초 → 잰 값 1.38초로 아직 1초 예산 밖: 아래 "잰 시간"): 채우기를 병렬로 다시 정의했습니다(`retouch/patch-match-parallel.ts`). 레벨과 투표는 같고, PatchMatch는 점프 플러딩 전파(구멍 크기의 반쯤부터 1까지, 앞 패스의 필드를 읽음)와 시드·레벨·패스·픽셀·시도의 해시 난수(순서와 상관없고, Variation이 다른 채우기를 줌), 투표는 모으기 패스입니다. 커널 13개를 한 드라이버가 CPU(기준)와 GPU(`render/gpu/patch-match.ts`, 커널마다 WGSL)에서 같은 순서로 돌립니다. 가장 거친 레벨 20라운드(옛 10), 사이 8(옛 4: 사진의 두 가장자리에 걸친 구멍, 곧 기울기 보정 Fill의 귀퉁이에서 시드에 따라 구멍이 두 영역으로 나뉘어 각자 다른 곳에서 통째로 베껴지고 만나는 곳에서 막대가 어긋남. 이음매는 라운드의 투표가 그림을 다시 그릴 때만 조금씩 움직이므로 라운드가 들고, 라운드마다 먼 점프부터 다시 전파해야 함: 짧은 점프만 도는 라운드나 패스마다 투표는 이음매가 더 남음. 시드 24개 중 6은 셋, 순차 채우기는 다섯이 갈리고, 8은 72개 중 없음), 원본 크기 1이고 패스마다 무작위 시도(RT-192: 사이 셋·원본 0·시도는 라운드의 마지막 패스만으로 줄이면 아래 품질 시험이 실패해 되돌림). 패치를 가져올 곳이 없는 레벨(큰 구멍의 가장 거친 레벨)은 순차 채우기처럼 매끈하게만 채우고(시작·탐색은 짝을 찾지 않고 NONE을 그대로 넘겨 헛도는 시도가 없음, 출력은 찾다가 실패하던 때와 비트까지 같음), 그 위 레벨은 매끈하게 채운 그림에 무작위 짝을 견주며 시작함(전에는 무작위 짝을 먼저 투표해 수평선 아래 땅이 하늘이 됨, RT-192). 구멍 둘레까지 광선 여덟 개를 걷는 매끈한 채움은 가장 거친 레벨(구멍 16 px 안)에서만 하고, 그 위의 가져올 곳 없는 레벨은 위 레벨의 매끈한 그림을 쌍선형으로(부모 넷을 9·3·3·1/16, 정수) 키움: 표본 영역을 모두 칠해 막으면 원본 크기까지 가져올 곳이 없는데, 거기서 걸으면 광선이 구멍을 픽셀마다 가로질러 24 MP의 50% 구멍에서 약 10¹¹번 읽음. 24 MP에서 50% 구멍(타원·반쪽·테두리)과 벤치 구멍은 가져올 곳 없는 레벨이 많아야 가장 거친 24 × 16 하나이고 걷는 칸은 9만 아래, 시작·탐색이 헛돌던 시도는 타원 50%에서 약 480만 번이었음. 가져올 곳이 있는지는 순차처럼 실제 구멍과 avoid를 패치만큼 키운 곳 밖의 자리를 GPU가 셈(`sources` 커널, 레벨마다 한 단어 `found`): 업샘플과 첫 투표가 그 값을 읽으므로 CPU의 분기·읽어 오기가 없고, 구멍 상자가 그림 전체인 성긴 구멍(귀퉁이 넷, 그림을 가로지르는 획)도 그대로 찾음.
   - 모든 결정은 정수라 GPU가 기준과 비트까지 같습니다(가짜 장치에서 확인, `exact-layers`가 GPU를 이 기준과 견줌): 값은 1/65536 고정 소수점(±63에서 자름: 하양의 63배 넘는 빛), 패치 거리는 32비트를 넘지 않는 제곱합(1/1024 단위, 한 값의 차이를 4095에서 멈춤), 같으면 먼저 본 것, 투표는 가중치 표(512칸)와 정수 나눗셈. 거친 레벨의 투표 가중치는 두 배 빠르게 줄고 원본 크기는 Wexler 그대로입니다(모든 그림에 같이, 잰 뒤 고름).
