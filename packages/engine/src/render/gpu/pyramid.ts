@@ -41,6 +41,8 @@ const reduceOf = (channels: 1 | 4): BandKernel => {
   const across = width * 2 + 3;
   const down = height * 2 + 3;
   const type = channels === 4 ? 'vec4f' : 'f32';
+  const one = channels === 4 ? '' : '.r';
+  const sum = channels === 4 ? 'sum' : 'vec4f(sum, 0.0, 0.0, 0.0)';
   return {
     name: `reduce ${channels}`,
     inputs: 1,
@@ -59,7 +61,7 @@ fn main(
   let left = i32(group.x) * ${width};
   let first = band.size.z + i32(group.y) * ${height};
   for (var i = i32(index); i < ${across * down}; i += ${width * height}) {
-    tile[i] = load(in0, s, left * 2 - 2 + i % ${across}, first * 2 - 2 + i / ${across})${channels === 4 ? '' : '.r'};
+    tile[i] = load(in0, s, left * 2 - 2 + i % ${across}, first * 2 - 2 + i / ${across})${one};
   }
   workgroupBarrier();
   let x = left + i32(local.x);
@@ -74,7 +76,21 @@ fn main(
     }
     sum += row * KERNEL[k];
   }
-  textureStore(written, vec2i(x, y - band.size.z), ${channels === 4 ? 'sum' : 'vec4f(sum, 0.0, 0.0, 0.0)'});
+  textureStore(written, vec2i(x, y - band.size.z), ${sum});
+}
+`,
+    direct: /* wgsl */ `
+${KERNEL}
+fn pixel(x: i32, y: i32) -> vec4f {
+  var sum = ${type}(0.0);
+  for (var k = 0; k < 5; k++) {
+    var row = ${type}(0.0);
+    for (var j = 0; j < 5; j++) {
+      row += load(in0, band.inputs[0], x * 2 - 2 + j, y * 2 - 2 + k)${one} * KERNEL[j];
+    }
+    sum += row * KERNEL[k];
+  }
+  return ${sum};
 }
 `,
   };

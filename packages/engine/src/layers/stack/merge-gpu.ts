@@ -11,6 +11,7 @@ import {
   type Rows,
   sameInput,
 } from '../../render/gpu/bands';
+import { isSoftwareDevice } from '../../render/gpu/device';
 import { BUFFER } from '../../render/gpu/flags';
 import { pyramidBlendOn } from '../../render/gpu/pyramid';
 import type { Warp } from '../../stack/align';
@@ -118,6 +119,15 @@ fn gray_of(c: vec4f) -> f32 {
 }
 `;
 
+/** |Laplacian| (`contrastRows`) of the gray of shot `k` of the table (`t`, as bound at `s`) lined up at a pixel whose own is `own`. */
+const CONTRAST_LINED = /* wgsl */ `
+fn contrast_lined(t: texture_2d<f32>, s: vec4i, k: i32, x: i32, y: i32, own: f32) -> f32 {
+  return abs(4.0 * own
+    - gray_of(lined(t, s, k, x + 1, y)) - gray_of(lined(t, s, k, x - 1, y))
+    - gray_of(lined(t, s, k, x, y + 1)) - gray_of(lined(t, s, k, x, y - 1)));
+}
+`;
+
 /** Pixels a side a workgroup of a pass over the shots lined up works out. */
 const TILE = 16;
 /** Its pixels and one round them, each shot's lined up once. */
@@ -182,6 +192,14 @@ function weighing(how: Weighing, total: number, count: number) {
   };
 }
 
+/** How well exposed a channel is (`exposureWeight`). */
+const WELL = /* wgsl */ `
+fn well(v: f32) -> f32 {
+  let d = v - 0.5;
+  return exp(-(d * d) / (2.0 * 0.2 * 0.2));
+}
+`;
+
 /**
  * Each pixel's weight in exposure fusion (`exposureWeight`) of the shot
  * (in0, shot `band_value(0)` of the table) lined up, 0 where it does not
@@ -190,6 +208,17 @@ function weighing(how: Weighing, total: number, count: number) {
  */
 function fusionWeightOf(how: Weighing): BandKernel {
   const { inputs, output, value } = weighing(how, 1, 1);
+  /** The pixel's weight by its color `c` and its contrast, then what `how` makes of it. */
+  const weighed = (contrast: string) => /* wgsl */ `
+  note(c.rgb);
+  var w = 0.0;
+  if (c.a > 0.5) {
+    let mean = (c.r + c.g + c.b) / 3.0;
+    let d = c.rgb - vec3f(mean);
+    let saturation = sqrt((d.r * d.r + d.g * d.g + d.b * d.b) / 3.0);
+    w = (${contrast} + 1e-3) * (saturation + 1e-3) * well(c.r) * well(c.g) * well(c.b) + 1e-12;
+  }
+  return ${value};`;
   return {
     name: `fusion weight${how === 'weight' ? '' : ` ${how}`}`,
     inputs: 1 + inputs,
@@ -206,23 +235,20 @@ fn fill(i: i32, x: i32, y: i32) {
   held[i] = c;
   grays[i] = gray_of(c);
 }
-fn well(v: f32) -> f32 {
-  let d = v - 0.5;
-  return exp(-(d * d) / (2.0 * 0.2 * 0.2));
-}
+${WELL}
 fn pixel(x: i32, y: i32, i: i32) -> vec4f {
-  let c = held[i];
-  note(c.rgb);
-  var w = 0.0;
-  if (c.a > 0.5) {
-    let mean = (c.r + c.g + c.b) / 3.0;
-    let d = c.rgb - vec3f(mean);
-    let saturation = sqrt((d.r * d.r + d.g * d.g + d.b * d.b) / 3.0);
-    w = (${CONTRAST_HELD('grays')} + 1e-3) * (saturation + 1e-3) * well(c.r) * well(c.g) * well(c.b) + 1e-12;
-  }
-  return ${value};
+  let c = held[i];${weighed(CONTRAST_HELD('grays'))}
 }
 ${heldMain('fill', true)}
+`,
+    direct: /* wgsl */ `
+${LINED}
+${CONTRAST_LINED}
+${WELL}
+fn pixel(x: i32, y: i32) -> vec4f {
+  let k = i32(band_value(0u));
+  let c = lined(in0, band.inputs[0], k, x, y);${weighed('contrast_lined(in0, band.inputs[0], k, x, y, gray_of(c))')}
+}
 `,
   };
 }
@@ -251,6 +277,17 @@ fn pixel(x: i32, y: i32, i: i32) -> vec4f {
   return vec4f(${[0, 1, 2, 3].map((n) => (n < count ? CONTRAST_HELD(`grays${n}`) : '0.0')).join(', ')});
 }
 ${heldMain('fill', false)}
+`,
+    direct: /* wgsl */ `
+${LINED}
+${CONTRAST_LINED}
+fn contrast_of(t: texture_2d<f32>, s: vec4i, i: u32, x: i32, y: i32) -> f32 {
+  let k = i32(band_value(i));
+  return contrast_lined(t, s, k, x, y, gray_of(lined(t, s, k, x, y)));
+}
+fn pixel(x: i32, y: i32) -> vec4f {
+  return vec4f(${[0, 1, 2, 3].map((n) => (n < count ? `contrast_of(in${n}, band.inputs[${n}], ${n}u, x, y)` : '0.0')).join(', ')});
+}
 `,
   };
 }
@@ -397,6 +434,28 @@ ${boxes.join('\n')}
 `,
   };
 }
+
+/**
+ * One box of `boxesOf` in a pass of its own, each pixel's sum whole: the
+ * same floats, holding nothing a workgroup shares (for the software
+ * adapter, as `BandKernel.direct`). Radius `band_value(1)`, times
+ * `band_value(0)`.
+ */
+const boxAlone = (down: boolean): BandKernel => ({
+  name: `box alone ${down ? 'down' : 'across'}`,
+  inputs: 1,
+  output: 4,
+  code: /* wgsl */ `
+fn pixel(x: i32, y: i32) -> vec4f {
+  let r = i32(band_value(1u));
+  var sum = vec4f(0.0);
+  for (var j = -r; j <= r; j++) {
+    sum = sum + load(in0, band.inputs[0], ${down ? 'x, y + j' : 'x + j, y'});
+  }
+  return sum * band_value(0u);
+}
+`,
+});
 
 /** The rows a box pass down (`radius`) reads for rows `from`–`to`: its runs' whole, and `radius` round them. */
 const boxReads =
@@ -924,7 +983,27 @@ async function sharpnessOf(
     // A box of one pixel leaves each value as it is.
     const radii = boxRadii(focusRadius(width, height)).filter(Boolean);
     const reach = radii.reduce((sum, r) => sum + r, 0);
-    if (radii.length && reach <= FUSED_REACH) {
+    if (reach <= FUSED_REACH && isSoftwareDevice(rows.device)) {
+      const other = rows.grid(width, height, 4);
+      // From one grid to the other in turn; an even number of boxes in
+      // all ends in `sharp`.
+      let [now, next] = [sharp, other];
+      try {
+        for (const down of [false, true]) {
+          for (const radius of radii) {
+            await rows.run(
+              boxAlone(down),
+              [down ? around(now, radius) : sameInput(now)],
+              next,
+              [1 / (radius * 2 + 1), radius],
+            );
+            [now, next] = [next, now];
+          }
+        }
+      } finally {
+        rows.close(other);
+      }
+    } else if (radii.length && reach <= FUSED_REACH) {
       const across = rows.grid(width, height, 4);
       const values = radii.map((r) => 1 / (r * 2 + 1));
       try {

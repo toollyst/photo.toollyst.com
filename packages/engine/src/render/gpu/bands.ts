@@ -9,6 +9,7 @@ import {
   rowsAround,
   sameRows,
 } from '../../stack/band-rows';
+import { isSoftwareDevice } from './device';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
 import {
   closeFloats,
@@ -75,6 +76,12 @@ export type BandKernel = {
    * the same runs as the whole picture.
    */
   group?: { width: number; height: number; aligned?: boolean };
+  /**
+   * WGSL for the same floats with no memory shared (`fn pixel`, as `code`
+   * without a `group`), for the software adapter: there a workgroup that
+   * waits on its threads costs far more than reading a pixel again.
+   */
+  direct?: string;
   /** Its `pixel` tells `note(c: vec3f)` colors, kept in the `Noted` given with each run. */
   notes?: boolean;
   /** Its `pixel` reads the `Pile` given with each run, layer k by `pile_load(k, x, y)`. */
@@ -157,7 +164,13 @@ const PILE_PIXEL = 16;
 const formatOf = (channels: 1 | 4): GPUTextureFormat =>
   channels === 4 ? 'rgba32float' : 'r32float';
 
-function shaderOf(kernel: BandKernel): string {
+/** `kernel` as it runs on `device`: on the software adapter, its `direct` where it has one. */
+const kernelOn = (device: GPUDevice, kernel: BandKernel): BandKernel =>
+  kernel.direct !== undefined && isSoftwareDevice(device)
+    ? { ...kernel, code: kernel.direct, group: undefined }
+    : kernel;
+
+function shaderOf(kernel: BandKernel, software: boolean): string {
   const inputs = Array.from(
     { length: kernel.inputs },
     (_, k) =>
@@ -173,7 +186,7 @@ struct Band {
 @group(0) @binding(1) var written: texture_storage_2d<${formatOf(kernel.output)}, write>;
 ${kernel.table ? '@group(0) @binding(2) var<storage, read> table: array<f32>;' : ''}
 ${inputs}
-${kernel.notes ? NOTES : ''}
+${kernel.notes ? notesOf(software) : ''}
 ${kernel.pile ? PILE_LOAD : ''}
 fn band_value(i: u32) -> f32 {
   return band.values[i / 4u][i % 4u];
@@ -201,15 +214,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 
 /**
  * `note`: the least and most of the colors a thread was told, with 0 and
- * 1; each workgroup's gathered, then kept in `noted` as integers in the
- * floats' order (`ordered`).
+ * 1; each workgroup's gathered (on the software adapter each thread's own,
+ * no waiting), then kept in `noted` as integers in the floats' order
+ * (`ordered`).
  */
-const NOTES = /* wgsl */ `
+const notesOf = (software: boolean) => /* wgsl */ `
 @group(0) @binding(${NOTED}) var<storage, read_write> noted: array<atomic<i32>, 2>;
 var<private> noted_low: f32 = 0.0;
 var<private> noted_high: f32 = 1.0;
-var<workgroup> group_low: atomic<i32>;
-var<workgroup> group_high: atomic<i32>;
 fn note(c: vec3f) {
   noted_low = min(noted_low, min(c.r, min(c.g, c.b)));
   noted_high = max(noted_high, max(c.r, max(c.g, c.b)));
@@ -218,6 +230,16 @@ fn ordered(v: f32) -> i32 {
   let bits = bitcast<i32>(v);
   return select(bits, bits ^ 0x7fffffff, bits < 0);
 }
+${
+  software
+    ? `fn gather_notes(index: u32) {
+  let low = ordered(noted_low);
+  let high = ordered(noted_high);
+  if (low < atomicLoad(&noted[0])) { atomicMin(&noted[0], low); }
+  if (high > atomicLoad(&noted[1])) { atomicMax(&noted[1], high); }
+}`
+    : `var<workgroup> group_low: atomic<i32>;
+var<workgroup> group_high: atomic<i32>;
 // Every thread of the workgroup, once its notes are all told.
 fn gather_notes(index: u32) {
   atomicMin(&group_low, ordered(noted_low));
@@ -227,6 +249,7 @@ fn gather_notes(index: u32) {
     atomicMin(&noted[0], atomicLoad(&group_low));
     atomicMax(&noted[1], atomicLoad(&group_high));
   }
+}`
 }
 `;
 
@@ -407,7 +430,7 @@ function dispatch(
 
 function encode(
   device: GPUDevice,
-  kernel: BandKernel,
+  asked: BandKernel,
   bound: Bound[],
   target: GPUTextureView,
   size: { width: number; height: number; from: number; to: number },
@@ -416,6 +439,7 @@ function encode(
   noted?: Noted,
   pile?: GPUTexture,
 ) {
+  const kernel = kernelOn(device, asked);
   const data = new ArrayBuffer(UNIFORM_BYTES);
   const ints = new Int32Array(data);
   ints.set([size.width, size.height, size.from, size.to]);
@@ -428,7 +452,11 @@ function encode(
     usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
   });
   device.queue.writeBuffer(uniform, 0, data);
-  const pipeline = pipelineOf(device, shaderOf(kernel), kernel.name);
+  const pipeline = pipelineOf(
+    device,
+    shaderOf(kernel, isSoftwareDevice(device)),
+    kernel.name,
+  );
   const encoder = device.createCommandEncoder({ label: kernel.name });
   const compute = encoder.beginComputePass();
   compute.setPipeline(pipeline);
