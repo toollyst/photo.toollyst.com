@@ -15,7 +15,9 @@ export const meta = {
 }
 
 const ORDER = ['기획', '조사', '확정', '개발', '검증']
-const MOST_SETTLE = 4
+const MOST_SETTLE = 6
+// The whole list twice; from then on only what the last round changed, or it never ends.
+const WHOLE_LOOKS = 2
 const MOST_CHECKS = 3
 const MOST_BUILDS = 3
 
@@ -167,7 +169,11 @@ async function settle(because) {
   let told = because
   for (let round = 1; round <= MOST_SETTLE; round++) {
     const critic = await must(
-      `[확정: 비평] 너는 기획서를 쓰지 않은 사람이다. 기획서를 조사 표와 README의 "미비점 목록"에 한 줄씩 대어, 빠진 것·틀린 것·확인할 수 없는 완료 기준·근거 없는 결정을 찾는다. 이미 "3. 기획서 확정" 표에서 까닭을 들어 안 하기로 한 것은 다시 내지 않는다. 실제로 결과를 바꾸는 것만 낸다: 보통으로 쓰는 사람이 겪거나 작업을 잃는 것. 보태기만 하지 않고 넘치는 것을 빼라고도 낸다. ${SIZED} 파일을 고치지 않는다. 상태만 "확정"인지 본다.${told.length ? ` 뒤 단계에서 드러난 것: ${listed(told)}` : ''}`,
+      `[확정: 비평] 너는 기획서를 쓰지 않은 사람이다. ${
+        round <= WHOLE_LOOKS
+          ? '기획서를 조사 표와 README의 "미비점 목록"에 한 줄씩 대어, 빠진 것·틀린 것·확인할 수 없는 완료 기준·근거 없는 결정을 찾는다.'
+          : '기획서 전체는 앞 회차들이 이미 보았다. "3. 기획서 확정" 표의 마지막 회차가 고친 자리(git diff)만 보고, 제대로 들어갔는지와 그것이 만든 모순만 낸다. 개발하며 정하면 되는 세부는 내지 않는다.'
+      } 이미 "3. 기획서 확정" 표에서 까닭을 들어 안 하기로 한 것은 다시 내지 않는다. 실제로 결과를 바꾸는 것만 낸다: 보통으로 쓰는 사람이 겪거나 작업을 잃는 것. 보태기만 하지 않고 넘치는 것을 빼라고도 낸다. ${SIZED} 파일을 고치지 않는다. 상태만 "확정"인지 본다.${told.length ? ` 뒤 단계에서 드러난 것: ${listed(told)}` : ''}`,
       { label: `${id} 비평 ${round}`, phase: '확정', schema: GAPS },
     )
     asks.push(...critic.askUser)
