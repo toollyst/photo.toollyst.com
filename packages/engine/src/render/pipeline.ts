@@ -252,6 +252,10 @@ export function pixelsAt(
       // Started by a run that was replaced: it ends without the step, or
       // after keeping it. This work, still wanted, takes it from there.
       if (error === STALE && work.live() && !photo.dropped) {
+        // Kept, it is only read back from here on: reported now, or the
+        // window never hears of it (nor of its error).
+        const kept = photo.steps.get(step.id);
+        if (kept?.chain === chain && kept.bitmap) work.report?.(kept.report);
         return pixelsAt(photo, index, work);
       }
       throw error;
@@ -667,8 +671,10 @@ export async function computeBoard(
       }),
     );
   } catch (failed) {
-    // As a step whose mask fails: the board shows its error, not itself.
     buffer.bitmap.close();
+    // Replaced meanwhile, not failed: whoever still wants it takes it up.
+    if (failed === STALE) throw STALE;
+    // As a step whose mask fails: the board shows its error, not itself.
     return {
       bitmap: base.bitmap,
       settings: base.settings,
