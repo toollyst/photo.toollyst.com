@@ -133,12 +133,8 @@ export const watchTiles = (page: Page, { breakDisplace = false } = {}) =>
     } as typeof send;
   }, breakDisplace);
 
-/**
- * How far a picture is from the photo's small copy, of 255, to be seen.
- * De-interlace only redraws every other line from the one by it: with all
- * it can be set to, 2.7 on this scene (docs/build/items/S-02.md).
- */
-export const seen = (name: string) => (name === 'De-interlace' ? 2 : 3);
+/** How far a picture is from the photo's small copy, of 255, to be seen. */
+export const SEEN = 3;
 
 /** How many tiles' pictures the worker was asked for so far. */
 export const tilesAsked = (page: Page) =>

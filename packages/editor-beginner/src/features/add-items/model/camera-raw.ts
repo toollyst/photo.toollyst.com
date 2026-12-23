@@ -1,7 +1,9 @@
 import { rawStep } from '@photo/doc';
 import {
   type FlowOutcome,
+  isRaw,
   type Photo,
+  photoOrigin,
   runFeature,
   translate,
   usePhotoStore,
@@ -22,8 +24,14 @@ const setDeveloping = (photoId: string, on: boolean) =>
     ids: on ? [...ids, photoId] : ids.filter((id) => id !== photoId),
   }));
 
-/** Whether Camera RAW has something to work on: a photo it already develops. */
-export const canDevelop = (photo: Photo): boolean => !!rawStep(photo);
+/**
+ * Whether Camera RAW has something to work on: a photo it already develops,
+ * or one opened from a RAW file (what developing reads).
+ */
+export function canDevelop(photo: Photo): boolean {
+  const origin = photoOrigin(photo.id);
+  return !!rawStep(photo) || (origin?.kind === 'file' && isRaw(origin.file));
+}
 
 /** The Camera RAW step picked alone, its values in its bar. */
 function pickRaw(photoId: string, stepId: string) {

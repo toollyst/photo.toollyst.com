@@ -65,7 +65,6 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
     colorDetail: 0,
   },
   median: { radius: 4 },
-  deinterlace: { field: 'even', fill: 'duplication' },
   'lens-flare': { brightness: 200 },
   sharpen: { amount: 250, radius: 2 },
   grain: { amount: 60 },
@@ -76,10 +75,12 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
 /**
  * The layers whose tile keeps its icon: nothing can be shown truly before
  * they are set. NTSC changes only colors too strong for TV, a LUT needs its
- * file, Match color follows the photo picked.
+ * file, Match color follows the photo picked, De-interlace mends only the
+ * torn lines of a video still.
  */
 export const NO_PICTURE: ReadonlySet<string> = new Set([
   'ntsc',
   'lut',
   'match',
+  'deinterlace',
 ]);

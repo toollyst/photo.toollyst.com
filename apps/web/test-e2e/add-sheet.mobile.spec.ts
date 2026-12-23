@@ -2,8 +2,8 @@ import type { Locator } from '@playwright/test';
 
 import {
   openAdd,
+  SEEN,
   scene,
-  seen,
   tilePictures,
   toolIds,
   watchTiles,
@@ -85,9 +85,9 @@ test('two tiles across, each picture no larger than the screen draws it', async 
     .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top));
   expect(tops[1]).toBe(tops[0]);
   expect(tops[2]).toBeGreaterThan(tops[0]);
-  const { shown } = await tilePictures(page, ['NTSC colors']);
+  const { shown } = await tilePictures(page, ['NTSC colors', 'De-interlace']);
   for (const { name, apart, picture, box } of shown) {
-    expect(apart, name).toBeGreaterThanOrEqual(seen(name));
+    expect(apart, name).toBeGreaterThanOrEqual(SEEN);
     expect(picture[0], name).toBeLessThanOrEqual(box[0]);
     expect(picture[1], name).toBeLessThanOrEqual(box[1]);
   }

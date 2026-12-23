@@ -2,8 +2,8 @@ import type { Locator, Page } from '@playwright/test';
 
 import {
   openAdd,
+  SEEN,
   scene,
-  seen,
   steps,
   tilePictures,
   tilesAsked,
@@ -33,7 +33,13 @@ import {
  */
 
 /** The tiles that keep an icon: nothing true can be shown before they are set. */
-const ICONS = ['NTSC colors', 'LUT', 'Match color', 'Camera RAW'];
+const ICONS = [
+  'NTSC colors',
+  'LUT',
+  'Match color',
+  'Camera RAW',
+  'De-interlace',
+];
 
 const search = (sheet: Locator) => sheet.getByRole('combobox');
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
@@ -77,9 +83,7 @@ for (const ratio of [1, 2]) {
           const { shown, plain } = await tilePictures(page, ICONS);
           expect(plain.filter((name) => !ICONS.includes(name))).toEqual([]);
           for (const { name, apart, picture, box } of shown) {
-            expect(apart, `${tab} › ${name}`).toBeGreaterThanOrEqual(
-              seen(name),
-            );
+            expect(apart, `${tab} › ${name}`).toBeGreaterThanOrEqual(SEEN);
             // Shown pixel for pixel, never scaled down again.
             expect(picture[0], name).toBeLessThanOrEqual(box[0]);
             expect(box[0] - picture[0], name).toBeLessThan(1);
@@ -590,9 +594,8 @@ test('closed, the sheet draws nothing more', async ({ page }) => {
   expect(await tilesAsked(page)).toBeLessThanOrEqual(asked + 1);
 });
 
-test('Camera RAW there already: picked with its values, none added', async ({
-  page,
-}) => {
+/** Opens a photo from a camera RAW file, its decoder stood in for. */
+async function openRaw(page: Page) {
   await standInLibRaw(
     page,
     40,
@@ -607,6 +610,35 @@ test('Camera RAW there already: picked with its values, none added', async ({
       buffer: Buffer.from('not really a raw'),
     },
   ]);
+}
+
+test('Camera RAW on a photo opened from one: added, picked, one undo', async ({
+  page,
+}) => {
+  await openRaw(page);
+  expect(await toolIds(page)).toEqual([]);
+  const sheet = await openAdd(page);
+  await sheet.getByRole('tab', { name: 'Adjustments' }).click();
+  const tile = sheet.getByRole('button', { name: 'Camera RAW' });
+  await expect(tile).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(tile).toHaveText('Camera RAW');
+  await tile.click();
+  await expect(sheet).toBeHidden();
+  const bar = ui(page).selectionBar.getByRole('region', { name: 'Camera RAW' });
+  await expect(bar.getByRole('spinbutton', { name: 'Exposure' })).toBeVisible();
+  expect(await toolIds(page)).toEqual(['layer:raw']);
+  // Again: the one there, none added.
+  await addByTyping(page, 'camera raw');
+  await expect(bar).toBeVisible();
+  expect(await toolIds(page)).toEqual(['layer:raw']);
+  await undo(page);
+  expect(await toolIds(page)).toEqual([]);
+});
+
+test('Camera RAW there already: picked with its values, none added', async ({
+  page,
+}) => {
+  await openRaw(page);
   await callTool(
     page,
     'add_layer',

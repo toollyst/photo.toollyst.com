@@ -34,6 +34,7 @@ export {
   type Photo,
   type PhotoResults,
   photoDocument,
+  photoOrigin,
   photoPorts,
   pictureAspect,
   projectFile,
@@ -415,7 +416,7 @@ export {
 } from './shared/lib/format';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
 export { useIsPhone } from './shared/lib/hooks/use-phone';
-export { isSupportedImage } from './shared/lib/image';
+export { isRaw, isSupportedImage } from './shared/lib/image';
 export {
   isModKey,
   isTypingTarget,
