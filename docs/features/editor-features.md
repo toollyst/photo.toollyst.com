@@ -8,13 +8,24 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 
 얹기만 하면 되는 레이어는 모두 여기서 넣습니다(`packages/editor-beginner`의 `features/add-items`, 화면은 `widgets/add-sheet`). 붓·점·영역·대상을 먼저 정해야 하는 레이어는 다른 화면의 일이고, 어느 항목의 것인지는 `model/elsewhere.ts`의 표에 있습니다. `layerTools`의 모든 종류가 시트와 표 중 한 곳에만 있어야 시험(`test/add-items.test.ts`)이 통과합니다: **새 레이어는 `layerMenu`(보정·효과)나 그 표에 한 줄**, 그리고 찾는 말(`model/words.ts`)과 그 한국어.
 
-- **탭**: 최근(쓴 것이 있을 때만 맨 앞), 텍스트, 도형, 이미지, 보정, 효과. 보정·효과는 `layerMenu`의 Adjustment·Effect 그대로이고 `repeat`·`matting`만 빼며, 카메라 RAW는 보정의 첫 칸(`camera-raw` 기능을 부름, 이미 있으면 그 단계를 고르기만). 최근은 넣은 순서로 8개, id만 `settings()`의 `toollyst:add-recent`.
+- **탭**: 최근(쓴 것이 있을 때만 맨 앞), 텍스트, 도형, 이미지, 보정, 효과. 보정·효과는 `layerMenu`의 Adjustment·Effect 그대로이고 `repeat`·`matting`만 빼며, 카메라 RAW는 보정의 첫 칸(`camera-raw` 기능을 부름, 이미 있으면 그 단계를 고르기만), 색 입히기는 끝 칸. 이미지 크기와 상품 사진 틀은 이미지 탭의 끝(S-34, 아래). 최근은 넣은 순서로 8개, id만 `settings()`의 `toollyst:add-recent`.
 - **넣는 자리**: 글자·도형·이미지는 맨 위에 자기 레이어로. 보정·효과는 고른 것 바로 위(`model/over.ts`): 그룹에 든 것이면 맨 바깥 그룹 위, 사진이나 자르기·카메라 RAW를 골랐으면 사진의 보정들 바로 위, 고른 것이 없으면 맨 위. 어디에도 묶이지 않아 그 아래 전부에 걸립니다. 넣으면 함께 고른 것(`usePicked`)을 놓습니다.
 - **넣은 뒤**: 그 레이어의 막대가 뜹니다. `adjust`·`tone`·`vignette`는 사진 막대가 대신 뜨므로 모든 설정을 열고, 이미 있으면 새로 넣지 않고 그것을 고릅니다(숨겨져 있었으면 다시 보임).
 - **끌어 놓기**: 글자·도형·"다른 열린 사진" 칸은 사진 위로 끌어 놓은 자리에 들어갑니다. 시트가 사진을 다 덮을 수 있어, 끄는 동안(`data-dragged`인 칸이 있는 동안) 떠 있는 시트(폰 폭의 아래 시트는 아님)가 보이지 않고 누름도 받지 않습니다. 사진 밖에 놓거나 Escape를 누르면 그대로 돌아옵니다.
 - **찾기**(`model/search.ts`의 `findItems`): 화면의 언어와 영어로 이름, 찾는 말, 레이어의 `select` 옵션 이름을 찾습니다. 검색 칸에 포커스를 둔 채 화살표로 고르고 Enter로 넣습니다. 한글 조합 중의 키는 받지 않고, Escape는 친 것 → 시트 순서입니다.
 - **못 넣는 칸**: 다른 열린 사진과 색감 맞추기(다른 사진이 없을 때), 카메라 RAW(RAW 파일로 연 사진이 아니고 raw 단계도 없을 때). 흐리게 있고 까닭을 칸에 씁니다(`aria-disabled`). 변위는 혼자면 `from: 'under'`로 넣습니다.
 - **칸의 그림**(`lib/tile-picture.ts`의 `TilePictures`): 완성된 사진의 가운데를 칸의 기기 픽셀 크기로 자른 한 장에 레이어를 얹어 `renderSteps`로 그립니다. 하나씩, 열려 있고 보이는 칸만, 사진이 계산 중이면 쉬므로 편집과 내보내기는 많아야 한 칸을 기다립니다(PSD·SVG·PDF처럼 워커에 여러 번 묻는 내보내기는 물을 때마다 한 칸까지). 기본값으로 눈에 안 띄는 종류의 보기 값은 `model/samples.ts`이고 넣는 값과는 상관없습니다. NTSC·LUT·색감 맞추기·디인터레이스·카메라 RAW, 한 색이거나 투명한 사진, 그리지 못한 칸은 아이콘입니다.
+
+## 이미지 크기와 상품 사진 틀(S-34)
+
+추가 시트의 "이미지 크기"가 엽니다(`shared/model/image-size.ts`의 `openImageSize(photoId)` 하나, 화면은 `features/image-size`: 데스크톱·태블릿은 대화상자, 폰은 `PhoneSheet`). 계산은 모두 `packages/doc/src/image-size.ts`의 순수 함수입니다.
+
+- **결과 크기 하나**: 너비·높이(비율은 묶여 있고 풀 수 있음)와 배율이 같은 `ImageSizing.size`(`scale`·`width`·`height`·`free`)를 고칩니다. 기준은 크기 단계를 뺀 문서의 캔버스(`originalSize`, 그려야만 알면 다 그려질 때까지 적용이 꺼짐).
+- **만드는 단계**(`imageSizePlan`): 보통은 `resize` 하나, AI는 2배까지 `upscale` 2배·그 위는 4배에 나머지를 `resize`(Automatic)로. 픽셀로 정했거나 비율을 풀었으면 꼭 맞아도 `resize`를 남기고, 200%·400%만 `upscale` 하나. 마지막 크기와 AI의 중간 크기를 모두 `editableSize`로 보아 4배가 안 되면 2배, 2배도 안 되면 보통. 바탕이 앱이 만든 캔버스면(`blankBottom`) AI를 끕니다.
+- **적용**(`setImageSize`): 캔버스 자리의 끝에 잇달아 있는 `upscale`·`resize`(숨긴 것, 에이전트가 넣은 것까지)를 바꿔 넣고, 원래 크기면 없앱니다. 아트보드·안내선·분할 영역·세기 표시·원근 격자·도련도 같은 비율로 옮기는 Undo 하나. 다시 열면 `imageSizing`이 그대로 읽습니다. 키운 뒤에 잘라도 레이어는 사진의 같은 픽셀 위에 남습니다(`cropFrame`이 자르기 뒤의 크기 단계를 건너뜀).
+- **인쇄**: 종이는 결과 크기를 읽기만 합니다. dpi·판정·권하는 배율은 에이전트의 `check`와 같은 `printCheck`(`doc/src/print-check.ts`)이고, 권하는 배율을 누르면 결과 크기에 곱합니다. 종이를 골라 적용하면 문서의 해상도(`layout.ppi`)도 그 dpi가 됩니다.
+- **상품 사진 틀**(`features/add-items/model/framing.ts`): `framing`을 크기 단계 앞에 넣고(`insertBeforeSizing`) 효과 막대를 엽니다. 이미 있으면 그것을 고릅니다. 자리를 가진 레이어가 있으면(`hasPlacedLayers`) 자리가 달라질 수 있다고 toast로 말합니다. 무대에서 만질 것이 없는 캔버스 단계를 골라도 무대는 완성된 그림입니다(`use-stage-edit`의 `finished`).
+- **실패**: 셋(`upscale`·`resize`·`framing`)은 레이어 목록에 행이 없어, 그려지지 않으면 까닭과 다시 시도를 toast(`useTellSizesNotDrawn`)와 이미지 크기 화면(`NotMade`)이 말합니다.
 
 ## 그리지 못한 레이어(E-12)
 
