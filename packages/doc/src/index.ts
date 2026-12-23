@@ -884,6 +884,18 @@ export {
 } from './reframe';
 export { replaceContents } from './replace-contents';
 export {
+  BOX_STARTS,
+  type ChangedValue,
+  changedValues,
+  isResettable,
+  KEPT_NAMES,
+  KEPT_TYPES,
+  ownValues,
+  RESET_TEXTS,
+  RESET_TYPES,
+  resetStepValues,
+} from './reset';
+export {
   addRetouch,
   addStrokes,
   contentAwareFill,
