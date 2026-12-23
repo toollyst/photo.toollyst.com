@@ -132,20 +132,21 @@ export function LayerPicker({
           {picks.map((index, place) => {
             const each = sample.steps[index];
             return each ? (
-              <span
+              <div
                 key={index}
                 className={cn(
                   'grid content-start gap-1.5',
                   place === shown ? 'visible' : 'invisible',
                 )}
               >
-                <span className="font-mono text-xs tracking-wider text-pop-on-field-accent uppercase max-sm:text-(length:--pop-type-2xs)">
+                {/* A layer's tools can be many: they wrap, as its words do. */}
+                <p className="m-0 font-mono text-xs tracking-wider text-pop-on-field-accent uppercase [overflow-wrap:anywhere] max-sm:text-(length:--pop-type-2xs)">
                   {t('AI · {tool}', { tool: each.tool })}
-                </span>
-                <span className="text-(length:--pop-type-sm) text-pop-on-field-soft text-pretty [overflow-wrap:anywhere] sm:max-xl:text-sm">
+                </p>
+                <p className="m-0 text-(length:--pop-type-sm) text-pop-on-field-soft text-pretty [overflow-wrap:anywhere] sm:max-xl:text-sm">
                   {t(each.say)}
-                </span>
-              </span>
+                </p>
+              </div>
             ) : null;
           })}
         </figcaption>

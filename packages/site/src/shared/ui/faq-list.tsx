@@ -18,7 +18,7 @@ export function FaqList({
           className="group rounded-pop-lg border-3 border-pop-line bg-pop-card px-6 transition-shadow duration-150 open:shadow-pop-md open:pop-cast-accent motion-reduce:transition-none max-sm:px-4.5"
         >
           <summary className="flex min-h-18 cursor-pointer list-none items-center justify-between gap-4 text-(length:--pop-type-lg) font-semibold outline-none focus-visible:underline max-sm:min-h-16 max-sm:text-(length:--pop-type-md)">
-            {question}
+            <h3 className="m-0">{question}</h3>
             <PlusIcon
               aria-hidden
               strokeWidth={2.6}
