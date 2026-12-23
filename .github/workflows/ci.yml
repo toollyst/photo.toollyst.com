@@ -136,4 +136,6 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: web, path: apps/web }
       - run: pnpm --filter @photo/web exec playwright install chromium
-      - run: pnpm --filter @photo/web exec playwright test ${{ matrix.part.args }} --workers=2
+      # One at a time: they share one GPU and 7 GB, and a merge of large
+      # photos beside another test runs out of both.
+      - run: pnpm --filter @photo/web exec playwright test ${{ matrix.part.args }} --workers=1
