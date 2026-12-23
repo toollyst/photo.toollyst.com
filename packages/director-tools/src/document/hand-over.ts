@@ -28,7 +28,7 @@ import {
 import { takeHeldAssets } from '../assets';
 import type { Editing } from './deps';
 import { describeArea, describeDiff } from './describe';
-import { photoOf } from './target';
+import { mustNotLoop, photoOf } from './target';
 
 /** What else a tool says when it hands an edit over. */
 type HandOverOptions = {
@@ -93,6 +93,7 @@ export function editHelpers(deps: Editing): EditHelpers {
     ) {
       return jsonResult({ changed: false, photoId: photo.id, note: unchanged });
     }
+    mustNotLoop(deps, context, photo, others, after);
     // Files the input made (a .cube's table) go with the edit that names them.
     const files = takeHeldAssets(documentAssets(after));
     const handed = Object.keys(files).length

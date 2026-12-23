@@ -1,5 +1,11 @@
 import type { ToolContext } from '@photo/director-mcp';
-import { BOARD_TOOL, type PhotoDocument } from '@photo/doc';
+import {
+  BOARD_TOOL,
+  loopThrough,
+  type OtherPhotos,
+  otherPhotosOf,
+  type PhotoDocument,
+} from '@photo/doc';
 import { z } from 'zod';
 
 import type { PhotoAccess, PhotoView } from './deps';
@@ -22,7 +28,7 @@ export function photoOf(
   deps: PhotoAccess,
   context: ToolContext,
   photoId: string | null,
-): { photo: PhotoView; others: string[] } {
+): { photo: PhotoView; others: OtherPhotos } {
   const { photos, activeId } = deps.photos(context);
   if (!photos.length) {
     throw new Error('No photo is open. The person opens photos in the editor.');
@@ -39,8 +45,38 @@ export function photoOf(
   }
   return {
     photo,
-    others: photos.filter((each) => each.id !== id).map((each) => each.id),
+    others: otherPhotosOf(
+      photos.map((each) => each.id),
+      Object.fromEntries(photos.map((each) => [each.id, each.document])),
+      id,
+    ),
   };
+}
+
+/**
+ * Throws when an edit would make photos show each other in a loop, by the
+ * name of the photo it would show.
+ */
+export function mustNotLoop(
+  deps: PhotoAccess,
+  context: ToolContext,
+  photo: PhotoView,
+  { showing }: OtherPhotos,
+  after: PhotoDocument,
+) {
+  const through = showing && loopThrough(photo.document, after, showing);
+  if (!through) return;
+  if (through === photo.id) {
+    throw new Error(
+      `“${photo.name}” can’t show itself. Nothing changed. duplicate_photo makes a copy it can show.`,
+    );
+  }
+  const name = deps
+    .photos(context)
+    .photos.find((each) => each.id === through)?.name;
+  throw new Error(
+    `“${name}” already shows this photo, itself or through another one, so showing it here would go round in a circle. Nothing changed. duplicate_photo makes a copy of it that this photo can show.`,
+  );
 }
 
 /**
