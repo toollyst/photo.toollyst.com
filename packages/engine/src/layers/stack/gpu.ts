@@ -192,7 +192,6 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   let ahead: Promise<unknown> = Promise.resolve();
   const merged = async (done: number, of: number) => {
     check?.();
-    await mergeHeld(scale);
     const now = device.queue.onSubmittedWorkDone().then(
       () => {
         merging = (done / of) * (others.length + 1);
@@ -205,6 +204,8 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     ahead = now;
     check?.();
   };
+  await mergeHeld(scale);
+  check?.();
   const output = newPicture(device, width, height);
   try {
     if (spill) {
