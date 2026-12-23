@@ -420,7 +420,7 @@ function Hero({
           sample={album}
           picks={HOME_SAMPLES.album.picks}
           asked={HOME_SAMPLES.album.asked}
-          figureClassName="[grid-area:figure] max-sm:mt-1 sm:justify-self-center sm:pop-fit-112 lg:pop-fit-80"
+          figureClassName="[grid-area:figure] max-sm:mt-1 sm:justify-self-center sm:pop-fit-112 lg:pop-fit-82"
           layersClassName="[grid-area:layers]"
         />
       </div>
