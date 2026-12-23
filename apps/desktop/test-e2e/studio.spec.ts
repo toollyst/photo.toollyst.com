@@ -142,7 +142,10 @@ test('an opened photo shows in the Beginner editor, the AI at the dock’s end',
     page.getByRole('dialog', { name: 'Start with AI' }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // By name: a notice (no GPU here) is a dialog too, and may still show.
+  await expect(page.getByRole('dialog', { name: 'Start with AI' })).toHaveCount(
+    0,
+  );
 
   // Home again, with the photo on Recent.
   await page.getByRole('button', { name: 'Toollyst Photo' }).click();
