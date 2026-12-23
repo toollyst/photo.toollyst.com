@@ -110,10 +110,15 @@ export const QUIET = {
   mac: { load: 20, freeGB: 8 },
   /**
    * GitHub's runner (7 GB: never 8 free): the swap a row may add, and the
-   * passes' spread (most ÷ least). Set from the first run's values before
-   * any row is judged (docs/build/items/E-04.md); null: not yet.
+   * passes' spread (most ÷ least). Set on the first run's 314 rows, before
+   * any was judged (docs/build/items/E-04.md): 300 of them added no swap,
+   * three under 53 MB, and the rest 177 or more; 259 spread 1.5 times or
+   * less. Null: not set, no row judged.
    */
-  runner: null as { swapMB: number; spread: number } | null,
+  runner: { swapMB: 64, spread: 1.5 } as {
+    swapMB: number;
+    spread: number;
+  } | null,
 };
 
 /** The verdicts take three passes. */

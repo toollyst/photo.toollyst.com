@@ -267,7 +267,7 @@
 **G5 벤치**(P7 WP10, 판정은 E-04)
 - 두 엔진(8비트 캔버스 `canvas`, GPU float `gpu`)의 시간을 같은 가짜 사진(벤치의 `pictureOf`)에서 잽니다. 시험이 실패하는 것은 어느 경우가 오류를 낼 때뿐이고, 기준을 넘었는지는 끝에서 결과 파일만 읽어 말합니다(`packages/engine/testing/performance-judge.ts`, Vitest): 줄마다 `기준 안`·`넘음`·`오류`·`판정하지 않음`(까닭). 기준의 수는 거기 한 곳(1,000·16·250 ms, 합치기 원본 크기는 장 수 ÷ 16초, 예외는 노이즈 제거 하나). 아무 일도 하지 않은 줄, 세 번 재지 않은 줄, 바쁜 기계의 줄, 소프트웨어 GPU의 줄은 `기준 안`이 되지 않습니다. 이미 잰 파일은 `PERF_JUDGE=<파일>`로 다시 판정합니다.
 - 모델을 쓰는 레이어는 대역 모델로 잽니다: 실행마다(시간 밖에서) 기억한 답을 비워 모델이 처음 보는 그림의 시간이고, 표에 `대역 모델, 우리 몫`이라고 적습니다. 진짜 모델의 시간이 아닙니다. 합치기는 GPU에 8 GiB까지만 서로 다른 장을 두므로(24 MP 22장, 2048 px 192장) 서로 다른 장 수를 적고, `처음` 줄은 되풀이한 장의 회색 해시와 정렬도 새로 셉니다(2026-12-23 전의 80·300장 값은 되풀이한 장의 정렬을 재지 않은 것이라 뜻이 다름). 디스크는 재지 않습니다.
-- 조용함: 사용자의 Mac은 부하 20 아래, 여유 8 GB 이상, 그 줄에서 스왑이 늘지 않음. GitHub의 Mac 러너(7 GB)는 줄의 스왑 증가와 세 번의 퍼짐으로 가리고 문턱은 첫 실행을 보고 정합니다(`QUIET.runner`, 정하기 전에는 모두 `판정하지 않음`).
+- 조용함: 사용자의 Mac은 부하 20 아래, 여유 8 GB 이상, 그 줄에서 스왑이 늘지 않음. GitHub의 Mac 러너(7 GB)는 줄의 스왑 증가(64 MB까지)와 세 번의 퍼짐(최대 ÷ 최소 1.5배까지)으로 가립니다(`QUIET.runner`, 첫 실행의 314줄로 정함: 스왑이 300줄은 늘지 않고 셋은 53 MB 아래, 나머지는 177 MB 이상; 259줄이 1.5배 안).
 - 돌리는 법: G5의 답은 `pnpm bench:engine`(설치·빌드부터 새 엔진만 전체를 세 번 재고 판정한 표까지, `bench-engine/results.json`과 `.md`; 네트워크가 필요하고 노이즈 제거 모델 약 91 MB와 ONNX Runtime을 받음). 두 엔진은 `pnpm test:e2e:performance`(이 Mac의 GPU, Metal), `pnpm test:e2e:performance:swiftshader`(소프트웨어 WebGPU). 몇십 분 걸려 `PERF`가 있을 때만 생기는 Playwright 프로젝트(`engine-gpu-performance`, `…-swiftshader`)이고, 스펙은 `apps/web/test-e2e/engine/gpu-performance.spec.ts`, 재는 코드는 렌더 워커의 `render/bench-performance.ts`(gate `performance-…`)입니다. 고르는 것: `PERF_RUNS`(기본 3), `PERF_ONLY=layers,chain,slider,export,gallery,denoise`(이름을 부를 때만: 화면까지의 시간 `screen`, 패스마다의 GPU 시간 `passes`), `PERF_SIZES=24mp,12mp,preview`, `PERF_KINDS=exposure,blur`, 줄의 이름 `PERF_ROWS`·`PERF_SKIP`(`;`로 나눔, 없는 이름이면 실패), `PERF_ENGINES`, `PERF_PASSES`.
 - 숫자는 표로 찍고 `apps/web/test-results/gpu-performance-<프로젝트>.json`에 절마다 씁니다(날짜, 브라우저, 어댑터, 반복 수와 함께). 시간은 모두 한 번 데운 뒤(셰이더 컴파일, 레이어가 불러오는 것, 텍스처 풀) 반복의 중앙값이고 최소·최대·평균도 남깁니다(`render/bench-timing.ts`, Vitest). 데우기만 4초 넘게 걸린 레이어는 한 번만 잽니다(`enough`: 몇 초짜리를 세 번 더 돌리면 절이 몇십 분 늘고 예산에는 같은 말). 레이어 절은 레이어 하나를 잴 때마다 결과 파일에 써서 중간에 끊겨도 잰 것이 남습니다. 모델 대역(누끼·지우기·업스케일·노이즈)의 파일은 페이지가 시작할 때 기다리지 않고 쓰여서, 디스크가 차면 말 없이 빠지고 레이어가 내려받기를 물어 "Couldn’t load the … model"로 실패했습니다(2026-10-25 denoise). 이제 `startWithModels`가 파일이 제 크기로 있는지 보고 없으면 직접 쓰고, 못 쓰면 그 까닭으로 실패합니다(`gpu-gates.ts`의 `modelsKept`).
 - GPU 쪽의 시간은 바꾼 뒤의 파이프라인이 내는 그대로입니다: 레이어 사이의 그림은 GPU에 있어 레이어·체인의 시간에 올리기·읽어 오기가 없습니다(CPU 다리를 쓰는 레이어, 예를 들어 필터 갤러리 46개는 자기 읽어 오기·올리기를 냄). 사진을 처음 올리는 시간은 따로(`upload`) 잽니다. 화면의 프레임은 GPU에서 그려 비트맵으로 넘기고(`screenFrame`, 읽어 오지 않음), 8비트 쪽은 그 복사본(`copyOf`)입니다. 내보내기는 파일이 받는 대로 읽어 옵니다(`encodePicture`). 모든 시간은 GPU 큐가 끝날 때까지, 8비트 쪽은 캔버스의 그리기가 끝날 때까지(`settled`) 기다립니다.
@@ -705,7 +705,25 @@ G5의 값은 여기 하나에 모읍니다(다른 절의 시간은 그 고침의
 | 드래그(워커가 프레임을 낼 때까지) | 미리보기 | 29 ms(보정을 한 패스로 묶기 전) | 16 ms, **넘음** | 10-25, 커밋 안 적힘 |
 | 놓은 뒤 | 24 MP | 220 ms | 250 ms | 10-25, 커밋 안 적힘 |
 
-GitHub의 Mac 러너(M1 가상 머신, CPU 3개, 7 GB): 아직 재지 않음.
+GitHub의 Mac 러너(M1 가상 머신, CPU 3개, 7 GB, Chromium 153), 2026-12-23, `f307603b`, [실행 51455481546](https://github.com/toollyst/photo.toollyst.com/actions/runs/51455481546), 세 번. 314줄에서 기준 안 221, 넘음 12, 오류 0, 판정하지 않음 81. 메모리를 넘는 합치기 13줄은 재지 않음. 넘은 줄 모두와 채우기의 줄:
+
+| 줄 | 크기 | 중앙값 ms | 최소–최대 | 러너에서 |
+| --- | --- | --- | --- | --- |
+| transform 45° + fill | 미리보기 | 1,543 | 1,506–1,564 | 넘음 |
+| transform 45° + fill | 24 MP | 14,919 | 13,815–20,176 | 판정하지 않음(스왑 1,429 MB) |
+| transform angle + fill | 24 MP | 7,833 | 6,567–9,095 | 판정하지 않음(스왑 935 MB) |
+| inpaint large hole | 24 MP | 1,371 | 1,356–1,535 | 넘음 |
+| inpaint half the picture, nothing to sample | 24 MP | 1,583 | 923–2,804 | 판정하지 않음(3.04배로 퍼짐) |
+| panorama | 24 MP | 18,192 | 16,863–24,044 | 넘음 |
+| panorama | 미리보기 | 1,648 | 1,595–1,934 | 넘음 |
+| match-grain | 24 MP | 3,035 | 2,602–3,187 | 넘음 |
+| matting | 24 MP | 1,545 | 1,483–1,627 | 넘음 |
+| median | 24 MP | 1,506 | 1,423–1,619 | 넘음 |
+| sharpen lens 4 px | 24 MP | 1,525 | 1,473–1,534 | 넘음 |
+| sharpen lens | 24 MP | 1,051 | 1,008–1,055 | 넘음 |
+| extrude pyramids 2 px | 24 MP | 1,062 | 1,050–1,072 | 넘음 |
+| gallery cutout 30 | 24 MP | 1,715 | 1,652–1,932 | 넘음 |
+| gallery cutout | 24 MP | 1,166 | 1,103–1,203 | 넘음 |
 
 ### G5: 1초 넘던 레이어 (2026-10-25)
 
