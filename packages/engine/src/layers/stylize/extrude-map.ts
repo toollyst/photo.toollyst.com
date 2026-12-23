@@ -34,7 +34,8 @@ const LISTED = 1 << 22;
 /** Bytes ahead of the list's items: its count and padding. */
 const LIST_HEAD = 16;
 
-const WGSL = /* wgsl */ `
+/** What the passes share: their bindings, a tile, the order of painting. */
+const WGSL_TILES = /* wgsl */ `
 ${WGSL_F64}
 
 struct Info {
@@ -42,7 +43,7 @@ struct Info {
   rows: u32, pyramids: u32, solid: u32, most: u32,
   cx: f32, cy: f32, eye: f32, nearest: f32,
   cxd: vec2u, cyd: vec2u,
-  eyed: vec2u, pad: vec2u,
+  eyed: vec2u, whole: u32, pad: u32,
 }
 struct List { count: atomic<u32>, pad0: u32, pad1: u32, pad2: u32, items: array<u32> }
 
@@ -121,7 +122,10 @@ fn after(a: Key, b: Key) -> bool {
   if (u64_less(b.spread, a.spread)) { return false; }
   return a.at > b.at;
 }
+`;
 
+/** What a tile paints a pixel, in floats (`paints_f`). */
+const WGSL_FLOATS = /* wgsl */ `
 fn cross2(a: vec2f, b: vec2f) -> f32 { return a.x * b.y - a.y * b.x; }
 
 // A convex polygon, its corners \`a\` measured from the pixel's middle and
@@ -232,7 +236,14 @@ fn paints_f(t: Tile, rise: f32, p: vec2f) -> Look {
   }
   return Look(OUT, KEPT);
 }
+`;
 
+/**
+ * What a tile paints a pixel, in doubles (`paints_d`). Each sum is written
+ * once, in a loop: a GPU in software compiles every call in place, and ten
+ * copies of the doubles' division took it half a minute.
+ */
+const WGSL_DOUBLES = /* wgsl */ `
 fn d_i(i: i32) -> vec2u { return d_of_i32(i); }
 
 // The floor of \`v\`, a double near a float.
@@ -288,59 +299,72 @@ fn paints_d(t: Tile, rise: vec2u, px: i32, py: i32) -> u32 {
   if (d_less(m, ONE)) { m = ONE; }
   let lift = d_div(info.eyed, m);
   let code = COLOR | t.at;
-  var bx = array<vec2u, 4>(d_i(t.x), d_i(t.x + t.w), d_i(t.x + t.w), d_i(t.x));
-  var by = array<vec2u, 4>(d_i(t.y), d_i(t.y), d_i(t.y + t.h), d_i(t.y + t.h));
-  if (info.pyramids == 1u) {
-    let apexX = d_add(info.cxd, d_mul(d_sub(d_of_f32(f32(t.x) + f32(t.w) * 0.5), info.cxd), lift));
-    let apexY = d_add(info.cyd, d_mul(d_sub(d_of_f32(f32(t.y) + f32(t.h) * 0.5), info.cyd), lift));
-    for (var side = 3; side >= 0; side--) {
-      let next = u32(side + 1) % 4u;
-      let xs = array<vec2u, 4>(bx[side], bx[next], apexX, D_ZERO);
-      let ys = array<vec2u, 4>(by[side], by[next], apexY, D_ZERO);
-      if (fills_d(xs, ys, 3u, px, py)) { return code | (PYRAMID_LIGHTS[side] << 28u); }
-    }
-    return KEPT;
+  let pyramids = info.pyramids == 1u;
+  // The tile's corners and its middle, then where each is raised to.
+  var bx = array<vec2u, 5>(
+    d_i(t.x), d_i(t.x + t.w), d_i(t.x + t.w), d_i(t.x), d_of_f32(f32(t.x) + f32(t.w) * 0.5),
+  );
+  var by = array<vec2u, 5>(
+    d_i(t.y), d_i(t.y), d_i(t.y + t.h), d_i(t.y + t.h), d_of_f32(f32(t.y) + f32(t.h) * 0.5),
+  );
+  var fx: array<vec2u, 5>;
+  var fy: array<vec2u, 5>;
+  for (var k = 0u; k < 10u; k++) {
+    let i = k % 5u;
+    let down = k >= 5u;
+    let middle = select(info.cxd, info.cyd, down);
+    let raised = d_add(middle, d_mul(d_sub(select(bx[i], by[i], down), middle), lift));
+    if (down) { fy[i] = raised; } else { fx[i] = raised; }
   }
-  var fx: array<vec2u, 4>;
-  var fy: array<vec2u, 4>;
-  for (var k = 0u; k < 4u; k++) {
-    fx[k] = d_add(info.cxd, d_mul(d_sub(bx[k], info.cxd), lift));
-    fy[k] = d_add(info.cyd, d_mul(d_sub(by[k], info.cyd), lift));
-  }
-  if (info.solid == 1u) {
-    if (fills_d(fx, fy, 4u, px, py)) { return code; }
-  } else {
-    let ax = fx[0];
-    let ay = fy[0];
-    let cx2 = fx[2];
-    let cy2 = fy[2];
+  if (!pyramids && info.solid == 0u) {
     let x = d_i(px);
     let mid = d_add(d_i(py), HALF);
     if (
-      !d_less(x, d_sub(ax, HALF)) &&
-      !d_less(d_sub(cx2, HALF), x) &&
-      d_less(ay, d_i(py + 1)) &&
-      d_less(d_i(py - 1), cy2) &&
-      !d_less(mid, ay) &&
-      d_less(mid, cy2)
+      !d_less(x, d_sub(fx[0], HALF)) &&
+      !d_less(d_sub(fx[2], HALF), x) &&
+      d_less(fy[0], d_i(py + 1)) &&
+      d_less(d_i(py - 1), fy[2]) &&
+      !d_less(mid, fy[0]) &&
+      d_less(mid, fy[2])
     ) {
-      let across = d_add(x, HALF);
-      let u = clamp(floor_d(d_mul(d_div(d_sub(across, ax), d_sub(cx2, ax)), d_i(t.w))), 0, t.w - 1);
-      let v = clamp(floor_d(d_mul(d_div(d_sub(mid, ay), d_sub(cy2, ay)), d_i(t.h))), 0, t.h - 1);
-      return u32((t.y + v) * i32(info.width) + t.x + 1 + u);
+      // The tile's own pixel shown: across, then down.
+      var own = vec2i(0);
+      for (var k = 0; k < 2; k++) {
+        let down = k == 1;
+        let start = select(fx[0], fy[0], down);
+        let end = select(fx[2], fy[2], down);
+        let place = select(d_add(x, HALF), mid, down);
+        let n = select(t.w, t.h, down);
+        own[k] = clamp(floor_d(d_mul(d_div(d_sub(place, start), d_sub(end, start)), d_i(n))), 0, n - 1);
+      }
+      return u32((t.y + own.y) * i32(info.width) + t.x + 1 + own.x);
     }
   }
-  for (var side = 3; side >= 0; side--) {
+  // The faces, the last painted first: a solid block's own (4), then the
+  // four round it.
+  for (var side = select(3, 4, !pyramids && info.solid == 1u); side >= 0; side--) {
     let next = u32(side + 1) % 4u;
-    let xs = array<vec2u, 4>(bx[side], bx[next], fx[next], fx[side]);
-    let ys = array<vec2u, 4>(by[side], by[next], fy[next], fy[side]);
-    if (fills_d(xs, ys, 4u, px, py)) { return code | (SIDE_LIGHTS[side] << 28u); }
+    var xs = array<vec2u, 4>(fx[0], fx[1], fx[2], fx[3]);
+    var ys = array<vec2u, 4>(fy[0], fy[1], fy[2], fy[3]);
+    if (side < 4 && pyramids) {
+      xs = array<vec2u, 4>(bx[side], bx[next], fx[4], D_ZERO);
+      ys = array<vec2u, 4>(by[side], by[next], fy[4], D_ZERO);
+    } else if (side < 4) {
+      xs = array<vec2u, 4>(bx[side], bx[next], fx[next], fx[side]);
+      ys = array<vec2u, 4>(by[side], by[next], fy[next], fy[side]);
+    }
+    if (fills_d(xs, ys, select(4u, 3u, pyramids), px, py)) {
+      if (side == 4) { return code; }
+      return code | (select(SIDE_LIGHTS[side], PYRAMID_LIGHTS[side], pyramids) << 28u);
+    }
   }
   return KEPT;
 }
+`;
 
-// The pixel's code: in floats (DOUBT where they can't say), or in doubles.
-fn decide(px: u32, py: u32, exact: bool) -> u32 {
+/** The pixel's code: in floats (DOUBT where they can't say), or in doubles (`exact`). */
+const decideOf = (exact: boolean) => /* wgsl */ `
+fn decide(px: u32, py: u32) -> u32 {
   let p = vec2f(f32(px) + 0.5, f32(py) + 0.5);
   let dx = p.x - info.cx;
   let dy = p.y - info.cy;
@@ -348,8 +372,12 @@ fn decide(px: u32, py: u32, exact: bool) -> u32 {
   var found = false;
   var best = Key(vec2u(0u), vec2u(0u), 0u);
   var shown = KEPT;
-  var unsure = false;
-  var doubted = Key(vec2u(0u), vec2u(0u), 0u);
+${
+  exact
+    ? ''
+    : `  var unsure = false;
+  var doubted = Key(vec2u(0u), vec2u(0u), 0u);`
+}
   // The line from the pixel (share 1) toward the middle (share \`nearest\`).
   let xA = info.cx + dx * info.nearest;
   let first_column = max(0, i32(floor((min(xA, p.x) - SLACK) / size)));
@@ -394,16 +422,15 @@ fn decide(px: u32, py: u32, exact: bool) -> u32 {
       let key = key_of(t, tile.yz);
       // Only a tile painted after the one that shows so far can show.
       if (found && !after(key, best)) { continue; }
-      if (exact) {
-        let code = paints_d(t, tile.yz, i32(px), i32(py));
-        if (code != KEPT) {
-          found = true;
-          best = key;
-          shown = code;
-        }
-        continue;
-      }
-      let look = paints_f(t, rise, p);
+${
+  exact
+    ? `      let code = paints_d(t, tile.yz, i32(px), i32(py));
+      if (code != KEPT) {
+        found = true;
+        best = key;
+        shown = code;
+      }`
+    : `      let look = paints_f(t, rise, p);
       if (look.state == IN) {
         found = true;
         best = key;
@@ -411,18 +438,24 @@ fn decide(px: u32, py: u32, exact: bool) -> u32 {
       } else if (look.state == UNSURE && (!unsure || after(key, doubted))) {
         unsure = true;
         doubted = key;
-      }
+      }`
+}
     }
   }
-  if (unsure && (!found || after(doubted, best))) { return DOUBT; }
+${exact ? '' : '  if (unsure && (!found || after(doubted, best))) { return DOUBT; }'}
   return shown;
 }
+`;
 
+const FLOATS = /* wgsl */ `
+${WGSL_TILES}
+${WGSL_FLOATS}
+${decideOf(false)}
 @compute @workgroup_size(16, 16)
 fn floats(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= info.width || id.y >= info.height) { return; }
   let at = id.y * info.width + id.x;
-  let code = decide(id.x, id.y, false);
+  let code = decide(id.x, id.y);
   shows[at] = code;
   if (code == DOUBT) {
     let slot = atomicAdd(&list.count, 1u);
@@ -437,35 +470,43 @@ fn count() {
   dispatch[1] = 1u;
   dispatch[2] = 1u;
 }
+`;
 
+/**
+ * The pixels worked out in doubles: those listed, or (`info.whole`) each
+ * row's still marked, for those the list had no room for.
+ */
+const DOUBLES = /* wgsl */ `
+${WGSL_TILES}
+${WGSL_DOUBLES}
+${decideOf(true)}
 @compute @workgroup_size(64)
-fn listed(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= min(atomicLoad(&list.count), info.most)) { return; }
-  let at = list.items[id.x];
-  shows[at] = decide(at % info.width, at / info.width, true);
-}
-
-@compute @workgroup_size(16, 16)
-fn rest(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= info.width || id.y >= info.height) { return; }
-  let at = id.y * info.width + id.x;
-  if (shows[at] == DOUBT) { shows[at] = decide(id.x, id.y, true); }
+fn doubles(@builtin(global_invocation_id) id: vec3u) {
+  var at = id.y * info.width + id.x;
+  if (info.whole == 1u) {
+    if (id.x >= info.width || shows[at] != DOUBT) { return; }
+  } else {
+    if (id.x >= min(atomicLoad(&list.count), info.most)) { return; }
+    at = list.items[id.x];
+  }
+  shows[at] = decide(at % info.width, at / info.width);
 }
 `;
 
-type Pipelines = Record<
-  'floats' | 'count' | 'listed' | 'rest',
-  GPUComputePipeline
->;
+type Pipelines = Record<'floats' | 'count' | 'doubles', GPUComputePipeline>;
 
 const pipelines = new WeakMap<GPUDevice, Pipelines>();
 
 function pipelinesOf(device: GPUDevice): Pipelines {
   let made = pipelines.get(device);
   if (!made) {
-    const module = device.createShaderModule({
+    const floats = device.createShaderModule({
       label: 'extrude map',
-      code: WGSL,
+      code: FLOATS,
+    });
+    const doubles = device.createShaderModule({
+      label: 'extrude map doubles',
+      code: DOUBLES,
     });
     const layout = device.createBindGroupLayout({
       label: 'extrude map',
@@ -480,17 +521,20 @@ function pipelinesOf(device: GPUDevice): Pipelines {
       label: 'extrude map dispatch',
       entries: [{ binding: 0, visibility: 4, buffer: { type: 'storage' } }],
     });
-    const of = (entryPoint: string, groups: GPUBindGroupLayout[]) =>
+    const of = (
+      module: GPUShaderModule,
+      entryPoint: string,
+      groups: GPUBindGroupLayout[],
+    ) =>
       device.createComputePipeline({
         label: `extrude map ${entryPoint}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: groups }),
         compute: { module, entryPoint },
       });
     made = {
-      floats: of('floats', [layout]),
-      count: of('count', [layout, counts]),
-      listed: of('listed', [layout]),
-      rest: of('rest', [layout]),
+      floats: of(floats, 'floats', [layout]),
+      count: of(floats, 'count', [layout, counts]),
+      doubles: of(doubles, 'doubles', [layout]),
     };
     pipelines.set(device, made);
   }
@@ -587,12 +631,17 @@ export function extrudeMapOnGpu(
     0,
     0,
   ]);
-  const infoBuffer = device.createBuffer({
-    label: 'extrude map info',
-    size: info.byteLength,
-    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  // For the listed pixels, and for the last pass over every row (`whole`).
+  const [infoBuffer, wholeInfo] = [0, 1].map((whole) => {
+    new Uint32Array(info, 72, 1)[0] = whole;
+    const buffer = device.createBuffer({
+      label: 'extrude map info',
+      size: info.byteLength,
+      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+    });
+    device.queue.writeBuffer(buffer, 0, info);
+    return buffer;
   });
-  device.queue.writeBuffer(infoBuffer, 0, info);
 
   const shows = device.createBuffer({
     label: 'extrude map',
@@ -612,34 +661,36 @@ export function extrudeMapOnGpu(
   });
 
   const made = pipelinesOf(device);
-  const group = device.createBindGroup({
-    layout: made.floats.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: infoBuffer } },
-      { binding: 1, resource: { buffer: tiles.buffer } },
-      { binding: 2, resource: { buffer: shows } },
-      { binding: 3, resource: { buffer: list } },
-    ],
-  });
+  const groupOf = (buffer: GPUBuffer) =>
+    device.createBindGroup({
+      layout: made.floats.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer } },
+        { binding: 1, resource: { buffer: tiles.buffer } },
+        { binding: 2, resource: { buffer: shows } },
+        { binding: 3, resource: { buffer: list } },
+      ],
+    });
   const counted = device.createBindGroup({
     layout: made.count.getBindGroupLayout(1),
     entries: [{ binding: 0, resource: { buffer: dispatch } }],
   });
   const encoder = device.createCommandEncoder({ label: 'extrude map' });
   const pass = encoder.beginComputePass({ label: 'extrude map' });
-  pass.setBindGroup(0, group);
+  pass.setBindGroup(0, groupOf(infoBuffer));
   pass.setPipeline(made.floats);
   pass.dispatchWorkgroups(Math.ceil(width / 16), Math.ceil(height / 16));
   pass.setPipeline(made.count);
   pass.setBindGroup(1, counted);
   pass.dispatchWorkgroups(1);
-  pass.setPipeline(made.listed);
+  pass.setPipeline(made.doubles);
   pass.dispatchWorkgroupsIndirect(dispatch, 0);
-  pass.setPipeline(made.rest);
-  pass.dispatchWorkgroups(Math.ceil(width / 16), Math.ceil(height / 16));
+  pass.setBindGroup(0, groupOf(wholeInfo));
+  pass.dispatchWorkgroups(Math.ceil(width / 64), height);
   pass.end();
   device.queue.submit([encoder.finish()]);
   infoBuffer.destroy();
+  wholeInfo.destroy();
   list.destroy();
   dispatch.destroy();
   return shows;

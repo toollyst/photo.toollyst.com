@@ -40,27 +40,30 @@ struct Info {
 // A tile's mean color over 255, as a Float32Array holds it.
 @group(0) @binding(3) var means: texture_storage_2d<rgba32float, write>;
 
-const L299 = ${wgslDouble(0.299)};
-const L587 = ${wgslDouble(0.587)};
-const L114 = ${wgslDouble(0.114)};
+// The gray's share of each channel.
+const GRAY = array<vec2u, 3>(${[0.299, 0.587, 0.114].map(wgslDouble).join(', ')});
 const LEVELS = ${wgslDouble(255)};
 const SCALE32 = ${wgslDouble(2 ** -32)};
 
-struct Sum { r: vec2u, g: vec2u, b: vec2u }
+// A sum a channel. Each step on it is a loop over the channels: a GPU in
+// software compiles every call of the doubles' arithmetic in place.
+alias Sum = array<vec2u, 3>;
+const NOTHING = Sum(D_ZERO, D_ZERO, D_ZERO);
 
 fn row_sum(x: u32, y: u32, w: u32) -> Sum {
-  var s = Sum(D_ZERO, D_ZERO, D_ZERO);
+  var s = NOTHING;
   for (var i = x; i < x + w; i++) {
-    let c = textureLoad(picture, vec2u(i, y), 0);
-    s.r = d_add(s.r, d_of_f32(c.r * 255.0));
-    s.g = d_add(s.g, d_of_f32(c.g * 255.0));
-    s.b = d_add(s.b, d_of_f32(c.b * 255.0));
+    let c = textureLoad(picture, vec2u(i, y), 0).rgb * 255.0;
+    for (var k = 0; k < 3; k++) { s[k] = d_add(s[k], d_of_f32(c[k])); }
   }
   return s;
 }
 
 fn add(a: Sum, b: Sum) -> Sum {
-  return Sum(d_add(a.r, b.r), d_add(a.g, b.g), d_add(a.b, b.b));
+  var s = a;
+  var more = b;
+  for (var k = 0; k < 3; k++) { s[k] = d_add(s[k], more[k]); }
+  return s;
 }
 
 // The tile's width and height, 0 if the edge cuts it and it is left flat.
@@ -75,24 +78,25 @@ fn extent(tile: vec2u) -> vec2u {
 
 fn finish(tile: vec2u, extent: vec2u, sum: Sum) {
   let n = d_of_u32(extent.x * extent.y);
-  let r = d_div(sum.r, n);
-  let g = d_div(sum.g, n);
-  let b = d_div(sum.b, n);
-  var share: vec2u;
-  if (info.level == 1u) {
-    let gray = d_add(d_add(d_mul(L299, r), d_mul(L587, g)), d_mul(L114, b));
-    share = d_div(gray, LEVELS);
-  } else {
+  var shades = GRAY;
+  // The channels' means in levels, and their gray.
+  var levels = array<vec2u, 4>(D_ZERO, D_ZERO, D_ZERO, D_ZERO);
+  var sums = sum;
+  for (var k = 0; k < 3; k++) {
+    levels[k] = d_div(sums[k], n);
+    levels[3] = d_add(levels[3], d_mul(shades[k], levels[k]));
+  }
+  // All over 255.
+  for (var k = 0; k < 4; k++) { levels[k] = d_div(levels[k], LEVELS); }
+  var share = levels[3];
+  if (info.level == 0u) {
     share = d_mul(d_of_u32(hash_bits(tile.x, tile.y, 51u)), SCALE32);
   }
   let rise = d_mul(info.depth, share);
   tiles[tile.y * info.columns + tile.x] =
     vec4u(bitcast<u32>(f32_of_d(rise)), rise.x, rise.y, 0u);
   textureStore(means, tile, vec4f(
-    f32_of_d(d_div(r, LEVELS)),
-    f32_of_d(d_div(g, LEVELS)),
-    f32_of_d(d_div(b, LEVELS)),
-    0.0,
+    f32_of_d(levels[0]), f32_of_d(levels[1]), f32_of_d(levels[2]), 0.0,
   ));
 }
 
@@ -108,8 +112,8 @@ fn small(@builtin(global_invocation_id) id: vec3u) {
   if (e.x == 0u) { flat(id.xy); return; }
   let x = id.x * info.size;
   let y = id.y * info.size;
-  var sum = row_sum(x, y, e.x);
-  for (var j = 1u; j < e.y; j++) { sum = add(sum, row_sum(x, y + j, e.x)); }
+  var sum = NOTHING;
+  for (var j = 0u; j < e.y; j++) { sum = add(sum, row_sum(x, y + j, e.x)); }
   finish(id.xy, e, sum);
 }
 
@@ -137,28 +141,30 @@ fn large(
 }
 `;
 
+type EntryPoint = 'small' | 'large';
+
 const pipelines = new WeakMap<
   GPUDevice,
-  { small: GPUComputePipeline; large: GPUComputePipeline }
+  Partial<Record<EntryPoint, GPUComputePipeline>>
 >();
 
-function pipelinesOf(device: GPUDevice) {
+/** Either's pipeline, made when it is first used. */
+function pipelineOf(device: GPUDevice, entryPoint: EntryPoint) {
   let made = pipelines.get(device);
   if (!made) {
-    const module = device.createShaderModule({
-      label: 'extrude tiles',
-      code: WGSL,
-    });
-    const of = (entryPoint: string) =>
-      device.createComputePipeline({
-        label: `extrude tiles ${entryPoint}`,
-        layout: 'auto',
-        compute: { module, entryPoint },
-      });
-    made = { small: of('small'), large: of('large') };
+    made = {};
     pipelines.set(device, made);
   }
-  return made;
+  const label = `extrude tiles ${entryPoint}`;
+  made[entryPoint] ??= device.createComputePipeline({
+    label,
+    layout: 'auto',
+    compute: {
+      module: device.createShaderModule({ label, code: WGSL }),
+      entryPoint,
+    },
+  });
+  return made[entryPoint];
 }
 
 /**
@@ -202,8 +208,7 @@ export function extrudeTilesOnGpu(
   });
   const means = newPicture(device, columns, rows);
 
-  const made = pipelinesOf(device);
-  const pipeline = size <= SMALL ? made.small : made.large;
+  const pipeline = pipelineOf(device, size <= SMALL ? 'small' : 'large');
   const encoder = device.createCommandEncoder({ label: 'extrude tiles' });
   const pass = encoder.beginComputePass({ label: 'extrude tiles' });
   pass.setPipeline(pipeline);
