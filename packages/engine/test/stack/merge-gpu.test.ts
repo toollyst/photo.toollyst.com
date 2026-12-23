@@ -72,10 +72,11 @@ function raw(view: View, x: number, y: number): number[] {
   if (y < view.top || y > view.bottom) {
     throw new Error(`read row ${y} past ${view.top}–${view.bottom}`);
   }
-  const at = ((y - view.top) * view.width + x) * view.channels;
-  const out = [0, 0, 0, 1];
-  for (let c = 0; c < view.channels; c++) out[c] = view.data[at + c];
-  return out;
+  const { data, channels } = view;
+  const at = ((y - view.top) * view.width + x) * channels;
+  return channels === 1
+    ? [data[at], 0, 0, 1]
+    : [data[at], data[at + 1], data[at + 2], data[at + 3]];
 }
 
 /** `shot_at`. */
@@ -200,21 +201,22 @@ function stat(values: number[], mode: string): number {
  * their order, 8 at a time from the top, by counts.
  */
 function medianByBits(values: number[]): number {
-  const bits = new Uint32Array(Float32Array.from(values).buffer);
-  const ordered = Array.from(
-    bits,
-    (b) => (b & 0x80000000 ? ~b : b ^ 0x80000000) >>> 0,
-  );
+  const ordered = new Uint32Array(new Float32Array(values).buffer);
+  for (let k = 0; k < ordered.length; k++) {
+    const b = ordered[k];
+    ordered[k] = b & 0x80000000 ? ~b : b ^ 0x80000000;
+  }
   const floatOf = (o: number) =>
     new Float32Array(
       Uint32Array.of((o & 0x80000000 ? o ^ 0x80000000 : ~o) >>> 0).buffer,
     )[0];
+  const counts = new Uint32Array(256);
   const ranked = (rank: number) => {
     let found = 0;
     let mask = 0;
     let left = rank;
     for (let shift = 24; shift >= 0; shift -= 8) {
-      const counts = new Array(256).fill(0);
+      counts.fill(0);
       for (const o of ordered) {
         if ((o & mask) >>> 0 !== found) continue;
         counts[(o >>> shift) & 255]++;
@@ -373,11 +375,13 @@ function pixelOf(name: string): Pixel {
       // Read from the pile, or lined up straight from the shots.
       const straight = name.endsWith(' lined');
       return (x, y, ins, _values, table, size, _note, pile) => {
-        const lined = Array.from({ length: count }, (_, k) =>
-          straight
+        const lined: number[][] = [];
+        for (let k = 0; k < count; k++) {
+          const c = straight
             ? shotAt(ins[k], table, k, x, y, size.height)
-            : pile(k, x, y),
-        ).filter((c) => c[3] > 0.5);
+            : pile(k, x, y);
+          if (c[3] > 0.5) lined.push(c);
+        }
         return [0, 1, 2]
           .map((c) => {
             const values = lined.map((v) => v[c]);
@@ -517,11 +521,10 @@ function fakeGpu() {
    * pool's (let go, kept to be made again).
    */
   let peak = 0;
+  /** What is alive, kept as each is made and let go: a merge of 1400 shots makes thousands. */
+  let alive = 0;
   const sample = () => {
-    let bytes = -pooledPictureBytes();
-    for (const t of live) bytes += t.data.byteLength;
-    for (const b of buffers) bytes += b.size;
-    peak = Math.max(peak, bytes);
+    peak = Math.max(peak, alive - pooledPictureBytes());
   };
   const texture = (
     width: number,
@@ -541,9 +544,12 @@ function fakeGpu() {
         texture: out,
         layer: view?.baseArrayLayer ?? 0,
       }),
-      destroy: () => live.delete(out),
+      destroy: () => {
+        if (live.delete(out)) alive -= out.data.byteLength;
+      },
     };
     live.add(out);
+    alive += out.data.byteLength;
     sample();
     return out;
   };
@@ -556,10 +562,11 @@ function fakeGpu() {
       getMappedRange: () => bytes,
       unmap() {},
       destroy: () => {
-        buffers.delete(out);
+        if (buffers.delete(out)) alive -= size;
       },
     };
     buffers.add(out);
+    alive += size;
     sample();
     return out;
   };
@@ -596,19 +603,23 @@ function fakeGpu() {
       label === 'box down'
         ? Math.floor(from / groupHeight) * groupHeight
         : from;
-    expect(across * groupWidth).toBeGreaterThanOrEqual(width);
-    expect(down * groupHeight).toBeGreaterThanOrEqual(to - first);
-    expect(target.width).toBe(width);
-    expect(target.height).toBeGreaterThanOrEqual(to - from);
+    // Held in a function of its own, not `expect`: thousands of passes.
+    const held = (ok: boolean, what: string) => {
+      if (!ok) throw new Error(`${label}: ${what}`);
+    };
+    held(across * groupWidth >= width, 'columns not dispatched');
+    held(down * groupHeight >= to - first, 'rows not dispatched');
+    held(target.width === width, 'the target is of another width');
+    held(target.height >= to - from, 'the target holds too few rows');
     const table = at(2)
       ? new Float32Array((at(2) as { buffer: FakeBuffer }).buffer.bytes)
       : new Float32Array();
     const views: View[] = [];
     for (let k = 0; at(3 + k); k++) {
       const t = (at(3 + k) as { texture: FakeTexture }).texture;
-      expect(t).not.toBe(target);
+      held(t !== target, 'reads what it writes');
       const [w, h, top] = ints.subarray(4 + k * 4, 7 + k * 4);
-      expect(t.width).toBe(w);
+      held(t.width === w, `input ${k} is of another width`);
       views.push({
         data: t.data,
         width: w,
@@ -627,7 +638,8 @@ function fakeGpu() {
       if (!piled) throw new Error(`${label} reads a pile it was not given.`);
       const down = Math.floor(k / piled.layers) * (to - from);
       const o = spanOf(piled, x, y - from + down, k % piled.layers);
-      return Array.from(piled.data.subarray(o, o + 4));
+      const { data } = piled;
+      return [data[o], data[o + 1], data[o + 2], data[o + 3]];
     };
     // `note`: the least and most kept as integers in the floats' order.
     const noted = at(19)
