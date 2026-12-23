@@ -230,6 +230,10 @@ test('a snapshot to go back to, as one undo, kept when the work opens again', as
   ]);
   await chooser.setFiles([photo('beach.png')]);
   await expect(ask).toBeHidden();
+  // The question goes as the file is picked; the photo opens once it is read.
+  await expect
+    .poll(async () => (await photos(page)).map((each) => each.photoId))
+    .toEqual([id]);
   const again = await call(page, 'snapshots', {
     photoId: id,
     action: 'list',
