@@ -54,9 +54,10 @@ import {
  * changed no longer applies (`stale`), and says so. Only some kinds'
  * cases are recorded again, the rest of the file kept as it is, with
  * G3_RECORD_KINDS=shape,text (the layers and drawing sets; not the scenes).
- * Only some drawing cases, by name, with G3_RECORD_CASES='text repeated|…'
- * and why in G3_RECORD_WHY (a font the system drew otherwise): their lines
- * alone change, and the file says which, when and why.
+ * Only some layer or drawing cases, by name, with
+ * G3_RECORD_CASES='text repeated|text at half|…' and why in G3_RECORD_WHY
+ * (a font the system drew otherwise): their lines alone change, and their
+ * file says which, when and why.
  */
 
 // The models' files are about 490 MB.
@@ -67,7 +68,7 @@ const RECORD = process.env.G3_RECORD === '1';
 const RECORD_KINDS = (process.env.G3_RECORD_KINDS ?? '')
   .split(',')
   .filter(Boolean);
-/** Only these drawing cases recorded again, by name (none: every case); a name may hold a comma. */
+/** Only these layer and drawing cases recorded again, by name (none: every case); a name may hold a comma. */
 const RECORD_CASES = (process.env.G3_RECORD_CASES ?? '')
   .split('|')
   .filter(Boolean);
@@ -159,23 +160,42 @@ function read<T>(name: string): File<T> {
   return JSON.parse(readFileSync(file, 'utf8')) as File<T>;
 }
 
-/** Replaces the cases named `RECORD_CASES` in a set's file, each in its line, and says so. */
-function rewrite(name: string, recorded: Entry[], browser: string) {
+/** The cases of a set's file named in `RECORD_CASES`. One no file has is an error. */
+function namedIn(name: 'layers' | 'drawing'): Entry[] {
   if (!RECORD_WHY) throw new Error('Say why in G3_RECORD_WHY.');
   if (RECORD_KINDS.length) {
     throw new Error('G3_RECORD_CASES or G3_RECORD_KINDS, not both.');
   }
+  const all = [...read<Entry>('layers').cases, ...read<Entry>('drawing').cases];
+  for (const wanted of RECORD_CASES) {
+    if (!all.some((each) => each.name === wanted)) {
+      throw new Error(`No layer or drawing case "${wanted}".`);
+    }
+  }
+  return read<Entry>(name).cases.filter((each) =>
+    RECORD_CASES.includes(each.name),
+  );
+}
+
+const kindsOf = (cases: Entry[]) => [
+  ...new Set(cases.map((each) => each.kind ?? '')),
+];
+
+/** Replaces the cases named (`namedIn`) in a set's file, each in its line, and says so. */
+function rewrite(
+  name: 'layers' | 'drawing',
+  recorded: Entry[],
+  browser: string,
+) {
   const { about, cases } = read<Entry>(name);
   const again = { ...(about.recordedAgain as object) } as Record<
     string,
     unknown
   >;
-  for (const wanted of RECORD_CASES) {
+  for (const { name: wanted } of namedIn(name)) {
     const at = cases.findIndex((each) => each.name === wanted);
     const made = recorded.find((each) => each.name === wanted);
-    if (at < 0 || !made?.golden) {
-      throw new Error(`No drawing case "${wanted}" with a golden.`);
-    }
+    if (!made?.golden) throw new Error(`"${wanted}" made no golden.`);
     cases[at] = made;
     again[wanted] = {
       engine: '8-bit',
@@ -210,16 +230,25 @@ test.describe('recording', () => {
   test.skip(!RECORD, 'Only with G3_RECORD=1, while the 8-bit engine runs.');
 
   test('the 8-bit engine’s layers, frozen (G3)', async ({ page, browser }) => {
-    test.skip(RECORD_CASES.length > 0, 'Only drawing cases are named.');
+    const named = RECORD_CASES.length ? namedIn('layers') : null;
+    test.skip(named?.length === 0, 'Only drawing cases are named.');
     gpuTimeout(900_000);
-    await startWithModels(page);
-    const cases = await gate<Entry[]>(page, 'golden-record', {
+    // The cases recorded by name run no model.
+    if (named) await start(page);
+    else await startWithModels(page);
+    // The kinds of the cases named, made whole, then picked by name.
+    const kinds = named ? kindsOf(named) : RECORD_KINDS;
+    const made = await gate<Entry[]>(page, 'golden-record', {
       set: 'layers',
       skip: Object.keys(OLD_IS_WRONG),
       ...LAYER_SIZE,
-      ...(RECORD_KINDS.length ? { kinds: RECORD_KINDS } : {}),
+      ...(kinds.length ? { kinds } : {}),
     });
-    await write(browser.version(), 'layers', cases);
+    const cases = named
+      ? made.filter((each) => RECORD_CASES.includes(each.name))
+      : made;
+    if (named) rewrite('layers', cases, browser.version());
+    else await write(browser.version(), 'layers', cases);
     // Every golden is one the live comparison passes now (G3), where the
     // layer has a GPU renderer.
     for (const each of cases) {
@@ -233,28 +262,21 @@ test.describe('recording', () => {
     page,
     browser,
   }) => {
+    const named = RECORD_CASES.length ? namedIn('drawing') : null;
+    test.skip(named?.length === 0, 'Only layer cases are named.');
     gpuTimeout(300_000);
     await start(page);
-    // The kinds of the cases named, made whole, then picked by name.
-    const kinds = RECORD_CASES.length
-      ? [
-          ...new Set(
-            read<Entry>('drawing')
-              .cases.filter((each) => RECORD_CASES.includes(each.name))
-              .map((each) => each.kind ?? ''),
-          ),
-        ]
-      : RECORD_KINDS;
+    const kinds = named ? kindsOf(named) : RECORD_KINDS;
     const made = await gate<Entry[]>(page, 'golden-record', {
       set: 'drawing',
       skip: Object.keys(DRAWN_OTHERWISE),
       ...DRAWING_SIZE,
       ...(kinds.length ? { kinds } : {}),
     });
-    const cases = RECORD_CASES.length
+    const cases = named
       ? made.filter((each) => RECORD_CASES.includes(each.name))
       : made;
-    if (RECORD_CASES.length) rewrite('drawing', cases, browser.version());
+    if (named) rewrite('drawing', cases, browser.version());
     else await write(browser.version(), 'drawing', cases);
     for (const each of cases) {
       if (each.recorded !== undefined) {
