@@ -1,6 +1,6 @@
 'use client';
 
-import { snapSceneOf } from '@photo/doc';
+import { editStepProps, snapSceneOf } from '@photo/doc';
 import { fitAspect, type Placement } from '@photo/engine';
 
 import {
@@ -16,6 +16,7 @@ import {
   LineHandles,
   MaskTint,
   PathHandles,
+  PointHandles,
   RectHandles,
   TransformHandles,
 } from '../../../features/canvas-handles';
@@ -67,6 +68,30 @@ function placeStep(
 }
 
 /**
+ * Moves a place a step holds. A drag is one undo however long it rests on
+ * the way, and the next drag another.
+ */
+function movePoint(
+  photoId: string,
+  stepId: string,
+  paths: [x: string, y: string],
+  to: { x: number; y: number },
+  drag?: string,
+) {
+  // To a hundredth of a percent: under a pixel of a 24 MP photo zoomed in.
+  const percent = (share: number) => Math.round(share * 10_000) / 100;
+  usePhotoStore.getState().edit(photoId, (photo) => {
+    const edit = editStepProps(photo, stepId, [
+      [paths[0], percent(to.x)],
+      [paths[1], percent(to.y)],
+    ]);
+    return edit && drag
+      ? { ...edit, key: `point:${stepId}:${drag}`, mergeAnyTime: true }
+      : edit;
+  });
+}
+
+/**
  * What is dragged on the photo for the selection, over the picture in its
  * stage: items picked by clicking (and moved by dragging), several moving as
  * one box, the selected step's box, frame, mask or path points.
@@ -78,6 +103,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
     tool,
     picked,
     handles,
+    points,
     mask,
     editingBox,
     editingMask,
@@ -272,6 +298,21 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
             tool ? t('{name} frame', { name: t(tool.name) }) : handles.label
           }
           onChange={(rect) => editProp(handles.path, rect)}
+        />
+      ) : null}
+      {/* Over a mask's handles where they meet: both can be dragged. */}
+      {points.length && !group && step ? (
+        <PointHandles
+          points={points.map((point) => ({
+            ...point,
+            id: point.paths.join(),
+            label: t(point.label),
+          }))}
+          image={shownFrame}
+          onMove={(id, to, drag) => {
+            const point = points.find(({ paths }) => paths.join() === id);
+            if (point) movePoint(photo.id, step.id, point.paths, to, drag);
+          }}
         />
       ) : null}
     </>

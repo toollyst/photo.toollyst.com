@@ -15,6 +15,7 @@ import {
   getTool,
   layerMenu,
   layerTools,
+  layerVariants,
   textPresets,
 } from '@photo/engine-tools';
 import { ko } from '@photo/locale-ko';
@@ -158,6 +159,31 @@ describe('the Korean of the layers people add', () => {
         ]),
       ]),
     ).toEqual([]);
+  });
+
+  it('names everything one layer does, no two alike', () => {
+    const variants = layerTools.flatMap((tool) =>
+      layerVariants(tool.id.slice('layer:'.length)),
+    );
+    expect(variants.length).toBeGreaterThan(80);
+    expect(
+      missing(
+        variants.flatMap(({ kind, value, name }) =>
+          saidBy(`${kind}, ${value}`, [name]),
+        ),
+      ),
+    ).toEqual([]);
+    const said = [
+      ...variants.map(({ name }) => name),
+      ...new Set(
+        layerTools
+          .filter(
+            (tool) => !layerVariants(tool.id.slice('layer:'.length)).length,
+          )
+          .map(({ name }) => name),
+      ),
+    ].map((name) => ko[name] ?? name);
+    expect(said.filter((name, at) => said.indexOf(name) !== at)).toEqual([]);
   });
 
   it('names and describes every feature, and every group of them', () => {

@@ -12,6 +12,7 @@ export {
   useBrush,
   useMaskOverlay,
 } from './model/brush';
+export { usePointDrag } from './model/point-drag';
 export { BrushHandles } from './ui/brush-handles';
 export { CanvasPicker } from './ui/canvas-picker';
 export {
@@ -21,5 +22,6 @@ export {
 export { LineHandles } from './ui/line-handles';
 export { MaskTint } from './ui/mask-tint';
 export { PathHandles } from './ui/path-handles';
+export { PointHandles } from './ui/point-handles';
 export { RectHandles } from './ui/rect-handles';
 export { TransformHandles } from './ui/transform-handles';

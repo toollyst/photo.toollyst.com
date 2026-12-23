@@ -79,7 +79,9 @@ export {
 } from './lib/render-steps';
 export {
   freeWhereItWas,
+  type StepPoint,
   stepHandles,
+  stepPoints,
 } from './lib/step-handles';
 export { useRenderedDocument } from './lib/use-rendered-document';
 export {

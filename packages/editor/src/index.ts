@@ -125,6 +125,7 @@ export {
   boundsOf,
   groupBounds,
   useBrush,
+  usePointDrag,
 } from './features/canvas-handles';
 // Proof Colors and the gamut warning: a view's color table; no screen yet.
 export { proofStep, setPrinterProfile } from './features/color-proof';

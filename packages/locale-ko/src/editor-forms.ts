@@ -131,6 +131,8 @@ export const editorForms: Messages = {
     '{label} 효과가 모두 적용되는 점. 방향키로 이동합니다.',
   '{label} faded out point. Arrow keys move it.':
     '{label} 효과가 사라지는 점. 방향키로 이동합니다.',
+  '{label}: {x}% across, {y}% down. Arrow keys move it.':
+    '{label}: 가로 {x}%, 세로 {y}%. 방향키로 이동합니다.',
   'brush mask': '브러시 마스크',
   '{label}. Paint where the layer shows; Erase takes it back.':
     '{label}. 레이어가 보일 곳을 칠하고, 지우기로 되돌립니다.',

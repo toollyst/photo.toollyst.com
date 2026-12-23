@@ -9,6 +9,7 @@ import {
   FORMAT_OPTIONS,
   LAYOUT_OPTIONS,
   LAYOUTS,
+  type LayerSpec,
   layerSchema,
   layerSpecs,
   layerTool,
@@ -79,11 +80,21 @@ const propsOf = (where: string, schema: PropSchema): Said[] =>
     ];
   });
 
+/** What the places a layer lets be dragged on the photo are called. */
+const placesOf = ({ kind, handles }: LayerSpec): Said[] =>
+  handles?.type === 'points'
+    ? handles.points.map(({ label }) => ({
+        where: `${kind} point`,
+        text: label,
+      }))
+    : [];
+
 /** Every layer kind, with the props its role adds (opacity, blend, mask). */
 const layers: Said[] = Object.values(layerSpecs).flatMap((spec) => [
   { where: spec.kind, text: spec.label },
   { where: spec.kind, text: spec.description },
   ...propsOf(spec.kind, layerSchema(spec)),
+  ...placesOf(spec),
 ]);
 
 /** The lists tools and windows pick from on their own. */

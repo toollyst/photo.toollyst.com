@@ -32,7 +32,9 @@ import {
   outputOf,
   type Photo,
   pictureAspect,
+  type StepPoint,
   stepHandles,
+  stepPoints,
   stepZone,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -83,6 +85,7 @@ type Target = {
 };
 
 const NO_IDS: string[] = [];
+const NO_POINTS: StepPoint[] = [];
 
 /**
  * What the photo's stage shows and lets you drag, for the selection: the
@@ -118,6 +121,12 @@ export function useStageEdit(
     live && node.kind === 'step'
       ? stepHandles(node.step, lab, node.frame)
       : null;
+  // Places it holds (a light, a center), beside its mask's handles; not
+  // while several picked move as one.
+  const points =
+    live && !preview && picked.length < 2 && node.kind === 'step'
+      ? stepPoints(node.step)
+      : NO_POINTS;
   // A layer's mask is shaped on the canvas too: its frame or gradient points.
   const mask = live && node.kind === 'step' ? maskHandles(node.step) : null;
   const stepId = node.kind === 'step' ? node.step.id : null;
@@ -352,6 +361,7 @@ export function useStageEdit(
     tool,
     picked,
     handles,
+    points,
     mask,
     target,
     setTarget,

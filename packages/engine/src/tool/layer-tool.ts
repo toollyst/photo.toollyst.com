@@ -1,5 +1,5 @@
 import { getLayerSpec } from '../layers';
-import { layerSchema } from '../layers/define';
+import { type HandlePoint, layerSchema } from '../layers/define';
 import type { AnyTool, BoundField, ToolDefinition } from './define';
 import { boundKey } from './materialize';
 
@@ -47,7 +47,7 @@ export const layerKindOf = (toolId: string) =>
 export function toolHandles(tool: AnyTool) {
   const first = tool.layers[0];
   const handles = first ? getLayerSpec(first.kind)?.handles : undefined;
-  if (!first || !handles) return null;
+  if (!first || !handles || handles.type === 'points') return null;
   const path = `${first.id}.${handles.prop}`;
   return {
     type: handles.type,
@@ -76,4 +76,15 @@ export function toolHandles(tool: AnyTool) {
     /** A field owns the prop, so the user may drag it. */
     editable: boundKey(tool, path) !== undefined,
   };
+}
+
+/** The places a tool's first layer lets be dragged on the picture, if any. */
+export function toolPoints(
+  tool: AnyTool,
+): { layerId: string; points: readonly HandlePoint[] } | null {
+  const first = tool.layers[0];
+  const handles = first ? getLayerSpec(first.kind)?.handles : undefined;
+  return first && handles?.type === 'points'
+    ? { layerId: first.id, points: handles.points }
+    : null;
 }

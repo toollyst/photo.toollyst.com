@@ -61,6 +61,7 @@ export const gallery = defineLayer({
   description:
     'Photoshop’s Filter Gallery: painted, drawn, sketched, textured and distorted looks made from the picture’s light, edges and colors.',
   role: 'pixel',
+  variants: 'effect',
   props: {
     effect: prop.select({
       label: 'Effect',

@@ -13,6 +13,7 @@ export const stylize = defineLayer({
   description:
     'Photoshop’s Stylize filters: emboss, find edges, solarize, oil paint, diffuse, wind, tiles, trace contour and extrude.',
   role: 'pixel',
+  variants: 'method',
   props: {
     method: prop.select({
       label: 'Method',

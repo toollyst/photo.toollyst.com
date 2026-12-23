@@ -28,6 +28,7 @@ export const lighting = defineLayer({
   description:
     'Lights the photo with a lamp, as Photoshop’s Lighting Effects do: a spot, a point or the sun, its color and strength, and the photo’s brightness raised into a surface it falls on.',
   role: 'pixel',
+  variants: 'light',
   props: {
     light: prop.select({
       label: 'Light',
@@ -76,5 +77,30 @@ export const lighting = defineLayer({
       max: 100,
       slider: true,
     }),
+  },
+  handles: {
+    type: 'points',
+    points: [
+      {
+        x: 'x',
+        y: 'y',
+        label: 'Where the light is',
+        visible: kind('spot', 'point'),
+      },
+      {
+        x: 'toX',
+        y: 'toY',
+        label: 'Where the light aims',
+        visible: kind('spot'),
+        line: { x: 'x', y: 'y' },
+      },
+      {
+        x: 'x',
+        y: 'y',
+        label: 'Where the light comes from',
+        visible: kind('infinite'),
+        line: 'to-middle',
+      },
+    ],
   },
 });

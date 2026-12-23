@@ -27,6 +27,7 @@ export const distort = defineLayer({
   description:
     'Bends the picture as Photoshop’s Distort filters do: spherize, pinch, twirl, wave, ripple, zigzag and polar coordinates.',
   role: 'pixel',
+  variants: 'method',
   props: {
     method: prop.select({
       label: 'Method',
@@ -91,5 +92,18 @@ export const distort = defineLayer({
     }),
     centerX: center('Center across'),
     centerY: center('Center down'),
+  },
+  // Polar to rectangular has a center but no place for it on the result: it
+  // is where the picture under it is read from.
+  handles: {
+    type: 'points',
+    points: [
+      {
+        x: 'centerX',
+        y: 'centerY',
+        label: 'Center of the effect',
+        visible: method('spherize', 'pinch', 'twirl', 'zigzag', 'polar'),
+      },
+    ],
   },
 });

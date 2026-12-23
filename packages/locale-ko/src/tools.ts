@@ -226,6 +226,23 @@ export const tools: Messages = {
   Handwritten: '손글씨',
   'Outline title': '윤곽 제목',
 
+  // What one layer does, by its own name (engine-tools' variants.ts).
+  'Black & white look': '흑백 색감',
+  'Chrome look': '크롬 색감',
+  'Grain texture': '그레인 텍스처',
+  'Left mirror': '왼쪽 거울',
+  'Right mirror': '오른쪽 거울',
+  'Top mirror': '위쪽 거울',
+  'Bottom mirror': '아래쪽 거울',
+  'Four-way mirror': '네 곳 거울',
+  'Zoom lens flare': '줌 렌즈 플레어',
+  '35 mm lens flare': '35 mm 렌즈 플레어',
+  '105 mm lens flare': '105 mm 렌즈 플레어',
+  'Movie lens flare': '영화 렌즈 플레어',
+  Spotlight: '스포트라이트',
+  'Point light': '점 조명',
+  'Directional light': '방향 조명',
+
   // Base features that are not a tool (features.ts) and their groups.
   'Image trace': '이미지 추적',
   'Stamp visible': '보이는 것 합치기',

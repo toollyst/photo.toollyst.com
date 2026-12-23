@@ -163,6 +163,36 @@ describe('project files', () => {
     expect(await read.assets.get('asset-1')?.text()).toBe('png bytes');
   });
 
+  it('give back filters as they were, a center moved on the photo too', async () => {
+    const step = (
+      id: string,
+      kind: string,
+      values: Record<string, unknown>,
+    ) => ({
+      id,
+      toolId: `layer:${kind}`,
+      values,
+      enabled: true,
+    });
+    const document: PhotoDocument = {
+      steps: [
+        step('glass', 'gallery', { effect: 'stained-glass', size: 24 }),
+        step('pinch', 'distort', {
+          method: 'pinch',
+          centerX: 12.34,
+          centerY: 80,
+        }),
+        step('spot', 'lighting', { light: 'spot', x: 5, y: 6, toX: 70 }),
+      ],
+      groups: {},
+      selection: { kind: 'step', stepId: 'pinch' },
+    };
+    const read = await unpackProject(
+      await packProject({ ...project(), document }),
+    );
+    expect(read.document).toEqual(document);
+  });
+
   it('keep what the person said about the photo, and its snapshots with their pixels', async () => {
     const info = {
       ...NO_INFO,

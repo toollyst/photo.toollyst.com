@@ -4,6 +4,12 @@ import { manualLayerTool } from './layers';
 export { groupedKinds, type SettingGroup, settingGroups } from './groups';
 export { type LayerChoice, layerMenu } from './layers';
 export { type TextPreset, textPresets } from './text-presets';
+export {
+  type LayerVariant,
+  layerVariants,
+  startVariant,
+  stepName,
+} from './variants';
 export { toolZone, ZONES, type Zone } from './zones';
 
 /**

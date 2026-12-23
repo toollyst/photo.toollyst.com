@@ -1128,7 +1128,12 @@ export {
   type ToolField,
   type ToolRequest,
 } from './tool/define';
-export { layerKindOf, layerTool, toolHandles } from './tool/layer-tool';
+export {
+  layerKindOf,
+  layerTool,
+  toolHandles,
+  toolPoints,
+} from './tool/layer-tool';
 export {
   boundKey,
   defaultValues,

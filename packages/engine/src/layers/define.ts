@@ -13,12 +13,34 @@ import { WRAP_PROPS } from './wrap-props';
  */
 export type LayerRole = 'pixel' | 'geometry' | 'output';
 
+/** A place on the picture a layer holds as two props, % across and down. */
+export type HandlePoint = {
+  x: string;
+  y: string;
+  /** What is there, in English. */
+  label: string;
+  /** When it is there; always when left out. */
+  visible?: (props: Record<string, unknown>) => boolean;
+  /**
+   * A line shown with it: from another place (its two props) to this one,
+   * or an arrow from this one to the picture's middle, where only the
+   * direction counts.
+   */
+  line?: { x: string; y: string } | 'to-middle';
+};
+
 export type LayerSpec<S extends PropSchema = PropSchema> = {
   kind: string;
   label: string;
   description: string;
   role: LayerRole;
   props: S;
+  /**
+   * The select prop that says what the layer does, when each of its options
+   * is a thing of its own to people (Mosaic, Stained glass): the Add sheet
+   * offers one each, and a layer is called by the one it has.
+   */
+  variants?: string;
   /**
    * On-canvas editing. Offered when the layer is the first in its step, so its
    * input is the step's input.
@@ -51,7 +73,9 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
             image: Size,
           ) => Placement | null;
         };
-      };
+      }
+    /** Places on the picture held in pairs of % props, dragged over the result. */
+    | { type: 'points'; points: readonly HandlePoint[] };
   /**
    * The renderer draws only the overlay, on a transparent canvas the size of
    * its input; the engine puts it over the input with the layer's opacity and

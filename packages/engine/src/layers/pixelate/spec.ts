@@ -8,6 +8,7 @@ export const pixelate = defineLayer({
   description:
     'Photoshop’s Pixelate filters: big square pixels (Mosaic), flat cells (Crystallize), dots (Pointillize), dots or lines of pure color (Mezzotint), clumps of like color (Facet), four offset copies (Fragment).',
   role: 'pixel',
+  variants: 'method',
   props: {
     method: prop.select({
       label: 'Method',

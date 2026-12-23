@@ -11,7 +11,7 @@ import {
   undrawnOf,
   zoneSpans,
 } from '@photo/editor';
-import { getTool } from '@photo/engine-tools';
+import { stepName } from '@photo/engine-tools';
 
 /** One row of the layer stack, as people see their layers. */
 export type StackRow = {
@@ -100,7 +100,7 @@ export function stackRows(
         return [
           {
             key: step.id,
-            name: getTool(step.toolId)?.name ?? msg('Layer'),
+            name: stepName(step) ?? msg('Layer'),
             thumbUrl: thumbOf(row),
             select: { kind: 'step', stepId: step.id },
             selected: current === step.id,

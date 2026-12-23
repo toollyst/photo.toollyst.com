@@ -11,6 +11,7 @@ import {
   type Size,
   type ToolRequest,
   toolHandles,
+  toolPoints,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -71,6 +72,43 @@ export function stepHandles(step: ToolRequest, lab = false, image?: Size) {
       : 0,
     label: `${tool.name} frame`,
   };
+}
+
+/** A place a step holds in two of its props, dragged on the picture. */
+export type StepPoint = {
+  /** Its two props' paths, across then down: which point it is, too. */
+  paths: [x: string, y: string];
+  /** Where it is, 0–1 of the picture. */
+  x: number;
+  y: number;
+  /** What is there, in English. */
+  label: string;
+  /** A line from there to it, or an arrow from it to the picture's middle. */
+  line?: { x: number; y: number } | 'to-middle';
+};
+
+/** The places a step lets be dragged on the picture, as its values have them. */
+export function stepPoints(step: ToolRequest): StepPoint[] {
+  const tool = getTool(step.toolId);
+  const handles = tool ? toolPoints(tool) : null;
+  if (!tool || !handles) return [];
+  const props = materialize(tool, step).find(
+    ({ id }) => id === handles.layerId,
+  )?.props;
+  if (!props) return [];
+  const share = (prop: string) => Number(props[prop]) / 100;
+  return handles.points
+    .filter(({ visible }) => visible?.(props) ?? true)
+    .map(({ x, y, label, line }) => ({
+      paths: [`${handles.layerId}.${x}`, `${handles.layerId}.${y}`],
+      x: share(x),
+      y: share(y),
+      label,
+      line:
+        typeof line === 'object'
+          ? { x: share(line.x), y: share(line.y) }
+          : line,
+    }));
 }
 
 /**

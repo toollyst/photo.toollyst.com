@@ -1881,6 +1881,11 @@ export const engine: Messages = {
   Distort: '왜곡',
   'Bends the picture as Photoshop’s Distort filters do: spherize, pinch, twirl, wave, ripple, zigzag and polar coordinates.':
     '포토샵의 왜곡 필터처럼 그림을 휩니다: 구형화, 핀치, 돌리기, 파형, 잔물결, 지그재그, 극좌표.',
+  // On the photo, where a layer's place is dragged.
+  'Center of the effect': '효과의 중심',
+  'Where the light is': '빛이 있는 곳',
+  'Where the light aims': '빛이 겨누는 곳',
+  'Where the light comes from': '빛이 오는 쪽',
   'What the effect is centered on, a share of the photo.':
     '효과의 중심이 되는 자리이며, 사진에 대한 비율입니다.',
   Spherize: '구형화',

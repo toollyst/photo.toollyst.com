@@ -173,6 +173,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
 - `summarize`는 레이어의 한 줄 라벨입니다(레이어 스택의 이름 옆, 에이전트의 `get_photo`). 25자 정도만 들어가므로, 바뀐 슬라이더를 늘어놓을 때는 `packages/engine-tools/src/labels.ts`의 `listChanges`("… · 3 more")를 씁니다.
 - 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
 - 캔버스 핸들: 단계의 **첫 레이어**의 spec에 `handles`가 있고, 그 속성에 바인딩된 필드가 보이면 캔버스에 드래그 프레임이 나타납니다.
+  - `points` 핸들(조명·렌즈 플레어의 빛, 왜곡의 중심)은 % 속성 한 쌍마다 **결과** 위의 점 하나이고, 마스크 손잡이와 함께 나옵니다.
   - `rect` 핸들(crop, blur 영역)은 단계의 **입력** 위에 프레임을 그립니다. `transform` 핸들(오버레이)은 **결과** 위에 상자를 그리고 이동, 크기, 회전을 합니다(모서리는 비율 유지, Shift는 자유. 가운데와 가장자리에 스냅. 방향키 이동, Alt+방향키 크기, `[` `]` 회전). 상자는 뒤집기·기울이기를 그대로 지니고(기울인 상자는 기울어진 채로 그려지고 그 틀에서 크기가 바뀜), 그림(이미지·Pixels)은 모서리를 ⌘(Ctrl)-끌면 그 모서리만 옮겨 원근이 됩니다(`moveCorner`, 포토샵의 Distort). 원근이 된 그림은 네 모서리 점이 따로 보여 그대로 끌고, 구부러진 그림은 덮는 윤곽이 점선으로 보입니다(새 버튼은 없음).
 - **오버레이 레이어**(`overlay: true`): 렌더러는 투명한 캔버스에 자기만 그리고, 엔진이 입력 위에 불투명도와 블렌드 모드로 얹습니다. 위치는 `prop.transform`(이미지에 대한 % 상자와 회전, 가장자리 밖으로 나갈 수 있음)으로 받고 `placementBox()`로 픽셀로 바꿉니다. `image`(다른 열린 사진을 놓음. `selfFirst: false`인 `photos` 속성, `shapeOf`로 상자가 그림 모양을 따름), `shape`, `fill`(한 가지 색), `text`가 있습니다.
   - `text`는 `position: 'free'`("Anywhere")일 때 `placement` 상자를 씁니다. 글자가 상자를 꽉 채우고(크기는 상자가 정함), 상자는 `handles.aspect(props)`로 글자 모양을 따릅니다. 메인 스레드는 워커와 같은 `text/layout.ts`로 글자를 재므로 상자와 그려진 글자가 맞습니다.

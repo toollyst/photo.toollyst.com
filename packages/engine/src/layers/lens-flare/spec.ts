@@ -7,6 +7,7 @@ export const lensFlare = defineLayer({
   description:
     'The glare of a bright light in the lens, its ghosts strung across the picture, as Photoshop’s Lens Flare draws it.',
   role: 'pixel',
+  variants: 'lens',
   props: {
     x: prop.number({
       label: 'Light across',
@@ -43,5 +44,9 @@ export const lensFlare = defineLayer({
       ],
     }),
     color: prop.color({ label: 'Color', default: '#fff4e0' }),
+  },
+  handles: {
+    type: 'points',
+    points: [{ x: 'x', y: 'y', label: 'Where the light is' }],
   },
 });
