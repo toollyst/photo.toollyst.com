@@ -59,6 +59,12 @@ const relaunches = (log: string): string[][] =>
 
 const BLUE: [number, number, number] = [40, 60, 200];
 
+// Each launch here has its own switches: not the software GPU the rest of
+// the suite may be run on (playwright.config.ts).
+test.beforeAll(() => {
+  delete process.env.PHOTO_DESKTOP_SOFTWARE_GPU;
+});
+
 test('on the app’s own switches the blocklist holds: the GPU answers, no software adapter, no relaunch', async ({
   launch,
   dataFolder,

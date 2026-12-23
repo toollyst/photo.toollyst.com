@@ -34,6 +34,9 @@ export default defineConfig<{ pageFonts: boolean }>({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Run again only for the recording of how it failed: a test that passes
+  // the second time still fails the run.
+  failOnFlakyTests: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,

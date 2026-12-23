@@ -90,6 +90,8 @@ jobs:
       - run: pnpm --filter @photo/web exec playwright install --with-deps chromium
       - run: pnpm --filter @photo/web exec playwright test ${{ matrix.part.args }} --workers=2
 
+  # Linux has no GPU: the app starts on the software one, or it would start
+  # itself again and leave the test behind (apps/desktop/playwright.config.ts).
   desktop-e2e:
     name: Desktop E2E
     runs-on: ubuntu-latest
@@ -100,7 +102,19 @@ jobs:
       - run: pnpm exec turbo run build --filter=@photo/desktop
       # Electron's sandbox needs a setuid helper the runner's folder can't have.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: xvfb-run -a pnpm --filter @photo/desktop exec playwright test
+      - run: xvfb-run -a pnpm --filter @photo/desktop exec playwright test --project=app
+        env: { PHOTO_DESKTOP_SOFTWARE_GPU: '1' }
+
+  # Which GPU the app starts on: true only where one answers.
+  desktop-gpu:
+    name: Desktop E2E (Mac GPU)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@photo/desktop
+      - run: pnpm --filter @photo/desktop exec playwright test --project=gpu
 
   mac-gpu:
     name: Mac GPU (${{ matrix.part.name }})
