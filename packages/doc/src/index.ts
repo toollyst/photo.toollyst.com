@@ -632,6 +632,13 @@ export {
   strokeEdge,
 } from './live-paint';
 export {
+  loopThrough,
+  type OtherPhotos,
+  otherPhotosOf,
+  photosShowing,
+  withoutLoops,
+} from './loops';
+export {
   MAGNETIC_SIDE,
   type MagneticLassoInput,
   type MagneticPenInput,

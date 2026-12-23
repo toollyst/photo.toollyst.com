@@ -5,6 +5,8 @@ import {
   defaultValues,
   type FormValues,
   fieldSpec,
+  getLayerSpec,
+  layerKindOf,
   MASK_PROPS,
   sameData,
   stableStringify,
@@ -24,6 +26,7 @@ import type {
 } from './document';
 import { withGlobalLight } from './global-light';
 import { withLiveBlends } from './live-blend';
+import type { OtherPhotos } from './loops';
 import { withObjectsOnPath } from './objects-on-path';
 import {
   BOARD_TOOL,
@@ -367,14 +370,20 @@ export const photoFields = (tool: AnyTool) =>
 function initialValues(
   tool: AnyTool,
   values: FormValues | undefined,
-  candidates: string[],
+  candidates: OtherPhotos,
 ): FormValues {
   const form = { ...defaultValues(tool), ...values };
+  // A file's pages (a PDF) may be photos that show this one; its picture may not.
+  const kind = layerKindOf(tool.id);
+  const fit =
+    kind && getLayerSpec(kind)?.role === 'output'
+      ? candidates
+      : candidates.filter((id) => !candidates.showing?.has(id));
   for (const key of photoFields(tool)) {
     const spec = fieldSpec(tool, key);
     const current = form[key];
     if (spec.type === 'photos' && Array.isArray(current) && !current.length) {
-      form[key] = candidates.slice(0, spec.max);
+      form[key] = fit.slice(0, spec.max);
     }
   }
   return form;
@@ -382,12 +391,13 @@ function initialValues(
 
 /**
  * A new step of a layer, ready to add. `others` are the other open photos,
- * for layers that combine photos (a collage, a PDF).
+ * for layers that combine photos (a collage, a PDF): one that would make
+ * a loop (its `showing`) is left out.
  */
 export function toolStep(
   tool: AnyTool,
   values: FormValues | undefined,
-  others: string[],
+  others: OtherPhotos,
   groupId?: string,
 ): Step {
   return {
