@@ -316,6 +316,7 @@ export function describePhoto(
       : {}),
     ...variablesOf(document),
     ...problemsOf(document, photo.errors),
+    ...(photo.uncalculated ? { uncalculated: photo.uncalculated } : {}),
     proposed: photo.proposed,
   };
 }

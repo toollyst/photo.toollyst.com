@@ -171,7 +171,8 @@ export function LayerStack({
               <NotDrawnMark
                 photoId={photo.id}
                 row={row}
-                className="start-6 bottom-0"
+                onOpen={() => choose(row)}
+                className="start-6 bottom-0 pointer-coarse:start-0"
               />
               {open && row.hide && row.lock ? (
                 // Always there, seen on the selected row: nothing moves.

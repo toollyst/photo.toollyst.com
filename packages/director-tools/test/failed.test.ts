@@ -25,5 +25,8 @@ describe('get_photo', () => {
     expect((await read()).failed).toEqual([
       { stepId, error: 'This pattern’s picture is missing.' },
     ]);
+    expect((await read()).uncalculated).toBeUndefined();
+    window.uncalculated.set('beach.jpg', 'Out of memory.');
+    expect((await read()).uncalculated).toBe('Out of memory.');
   });
 });

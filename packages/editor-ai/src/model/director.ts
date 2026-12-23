@@ -149,15 +149,22 @@ const PAGE = Symbol('a credential made in this page');
  * itself another way (a pairing token, through the desktop app).
  */
 
-/** The steps of a photo the render worker could not draw, and why. */
-function failedSteps(photoId: string): { errors?: Record<string, string> } {
-  const steps = usePhotoStore.getState().results[photoId]?.steps ?? {};
+/** The steps of a photo the render worker could not draw, and why; why it couldn't calculate the photo at all. */
+function failuresOf(photoId: string): {
+  errors?: Record<string, string>;
+  uncalculated?: string;
+} {
+  const { steps = {}, failed } =
+    usePhotoStore.getState().results[photoId] ?? {};
   const errors = Object.fromEntries(
     Object.entries(steps).flatMap(([id, result]) =>
       result?.error ? [[id, result.error]] : [],
     ),
   );
-  return Object.keys(errors).length ? { errors } : {};
+  return {
+    ...(Object.keys(errors).length ? { errors } : {}),
+    ...(failed ? { uncalculated: failed } : {}),
+  };
 }
 
 export type PageCredential = {
@@ -227,7 +234,7 @@ const documentDeps: DocumentDeps = {
             frame: layerFrame(photo, document),
             document,
             proposed: !direct && seen.proposed,
-            ...failedSteps(id),
+            ...failuresOf(id),
           },
         ];
       }),

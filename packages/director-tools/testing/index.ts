@@ -325,6 +325,8 @@ export type MemoryWindow = DocumentDeps &
     renamed: Record<string, string>;
     /** Steps that failed to draw on each photo, by id, and why. */
     errors: Map<string, Record<string, string>>;
+    /** Why a photo couldn't be calculated at all, by its name. */
+    uncalculated: Map<string, string>;
     /**
      * Photos that opened smaller than their files, and what the window says
      * of it: a picture whose name starts "huge" opens so.
@@ -420,6 +422,7 @@ export function createMemoryWindow(
   let learned: string[] = [];
   const window: MemoryWindow = {
     errors: new Map(),
+    uncalculated: new Map(),
     openedSmaller: new Map(),
     committed,
     drafts,
@@ -1000,6 +1003,9 @@ export function createMemoryWindow(
           proposed: drafts.has(name),
           ...(window.errors.has(name)
             ? { errors: window.errors.get(name) }
+            : {}),
+          ...(window.uncalculated.has(name)
+            ? { uncalculated: window.uncalculated.get(name) }
             : {}),
           ...(window.openedSmaller.has(name)
             ? { openedSmaller: window.openedSmaller.get(name) }
