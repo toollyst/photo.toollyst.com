@@ -32,8 +32,22 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const runs = new Map<string, number>();
 /** How long the queued run waits after its previews before computing at full size. */
 const settles = new Map<string, number>();
-/** Photos a queued run was triggered through, so combining photos never loop. */
-const causes = new Map<string, Set<string>>();
+/**
+ * What a run was asked for, each cause by the photos it came through (an
+ * edit through none), so combining photos never loop. Causes are kept
+ * apart: a photo one came through still runs again for the others.
+ */
+type Causes = Set<string>[];
+/** The causes of a photo's queued run. */
+const causes = new Map<string, Causes>();
+/** The causes of a photo's run in progress, with those of the runs it replaced: none ended to answer them. */
+const answering = new Map<string, Causes>();
+
+/** The causes with one more, but those another covers (it came through fewer). */
+function withCause(list: Causes, via: Set<string>): Causes {
+  if (list.some((held) => held.isSubsetOf(via))) return list;
+  return [...list.filter((held) => !via.isSubsetOf(held)), via];
+}
 /**
  * The steps a photo's last run failed for: done for those, as a run with
  * an output is, so photos that combine it don't set it running again
@@ -151,18 +165,18 @@ export function schedulePipeline(
   {
     delay = 0,
     settle = 0,
-    via = new Set(),
+    vias = [new Set()],
   }: {
     delay?: number;
     /** Edits in a row (a slider drag) are previewed, then computed once they settle. */
     settle?: number;
-    via?: Set<string>;
+    vias?: Causes;
   } = {},
 ) {
   const timer = timers.get(photoId);
   if (timer) clearTimeout(timer);
   settles.set(photoId, settle);
-  causes.set(photoId, new Set([...(causes.get(photoId) ?? []), ...via]));
+  causes.set(photoId, vias.reduce(withCause, causes.get(photoId) ?? []));
   usePhotoStore.getState().setComputing(photoId, true);
   timers.set(
     photoId,
@@ -191,6 +205,7 @@ export function cancelPipeline(photoId: string) {
   timers.delete(photoId);
   runs.delete(photoId);
   causes.delete(photoId);
+  answering.delete(photoId);
   settles.delete(photoId);
   failedFor.delete(photoId);
   againFor.delete(photoId);
@@ -199,13 +214,16 @@ export function cancelPipeline(photoId: string) {
   renderEngine.close(photoId);
 }
 
-/** Runs again the photos that combine `photoId`, but those its run came through (`via`). */
-function rerunReaders(photoId: string, via: Set<string>) {
-  const through = new Set([...via, photoId]);
+/** Runs again the photos that combine `photoId`, for each cause of its run that ended but those it came through. */
+function rerunReaders(photoId: string) {
+  const through = (answering.get(photoId) ?? []).map((via) =>
+    new Set(via).add(photoId),
+  );
+  answering.delete(photoId);
   for (const other of Object.values(usePhotoStore.getState().photos)) {
-    if (through.has(other.id)) continue;
-    if (stepRefs(other.steps).includes(photoId)) {
-      schedulePipeline(other.id, { via: through });
+    const vias = through.filter((via) => !via.has(other.id));
+    if (vias.length && stepRefs(other.steps).includes(photoId)) {
+      schedulePipeline(other.id, { vias });
     }
   }
 }
@@ -220,8 +238,12 @@ async function run(photoId: string) {
   flushResults(photoId);
   const current = () => runs.get(photoId) === token;
 
-  const via = causes.get(photoId) ?? new Set<string>();
+  const vias = (causes.get(photoId) ?? []).reduce(
+    withCause,
+    answering.get(photoId) ?? [],
+  );
   causes.delete(photoId);
+  answering.set(photoId, vias);
   const settle = settles.get(photoId) ?? 0;
 
   void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
@@ -237,7 +259,8 @@ async function run(photoId: string) {
     // Not one queued or running, nor one whose run ended (failed) to rerun
     // this: it would rerun this again.
     const going = timers.has(refId) || store().computing[refId];
-    if (ref.steps.length && !done && !going && !via.has(refId)) {
+    const cause = vias.some((via) => via.has(refId));
+    if (ref.steps.length && !done && !going && !cause) {
       schedulePipeline(refId);
     }
   }
@@ -341,7 +364,7 @@ async function run(photoId: string) {
     store().setOutput(photoId, asset, report?.note, tiles, report?.document);
     noteOutputMadeFrom(photoId, photo, chain, reads);
     // Photos that combine this one pick up the new result.
-    rerunReaders(photoId, via);
+    rerunReaders(photoId);
   } catch (error) {
     if (!current()) return;
     flushResults(photoId);
@@ -352,7 +375,8 @@ async function run(photoId: string) {
     if (passing(error) && againFor.get(photoId) !== photo.steps) {
       if (timers.has(photoId)) return;
       againFor.set(photoId, photo.steps);
-      schedulePipeline(photoId, { delay: AGAIN_MS, via });
+      // For the causes this run leaves unanswered.
+      schedulePipeline(photoId, { delay: AGAIN_MS, vias: [] });
       return;
     }
     failedFor.set(photoId, photo.steps);
@@ -363,7 +387,7 @@ async function run(photoId: string) {
     store().setFailed(photoId, failedWhy(error));
     // Photos that combine this one may wait on its new result (the worker
     // ended their run for it): they run again, and read what it shows.
-    rerunReaders(photoId, via);
+    rerunReaders(photoId);
   }
   if (current() && !timers.has(photoId)) store().setComputing(photoId, false);
 }

@@ -177,6 +177,29 @@ test('the layers of a loop say they are not drawn and why, and are once it is br
   );
 });
 
+// The loop closes while the other photo still calculates, or once it has.
+for (const wait of [0, 30, 130, 600]) {
+  test(`the photos of a loop closed ${wait} ms after an edit of the other say so before any file is made`, async ({
+    page,
+  }) => {
+    await start(page);
+    const a = await openImage(page, solidPhoto('a.png', 500, 500, BLUE));
+    const b = await openImage(page, solidPhoto('b.png', 500, 500, PHOTO));
+    const values = { fit: 'stretch', placement: HALF };
+    await addLayer(page, 'layer:image', { ...values, photos: [b] }, null, a);
+    await page.waitForTimeout(800);
+    await undo(page, a);
+    await addLayer(page, 'layer:image', { ...values, photos: [a] }, null, b);
+    await page.waitForTimeout(wait);
+    await undo(page, a, true);
+    for (const id of [a, b]) {
+      await expect
+        .poll(async () => JSON.stringify(await photoOf(page, id)))
+        .toContain('goes round in a circle');
+    }
+  });
+}
+
 test('a photo can’t be placed on one it shows, but each can be a page of the other’s PDF', async ({
   page,
 }) => {
