@@ -3,12 +3,12 @@ export const meta = {
   description:
     'One item of docs/build taken through the loop: plan, look into code and web, settle the plan, build, check against the plan',
   whenToUse:
-    'Building the next item of docs/build/README.md. args: { id, dir, branch, from?, notes? }',
+    'Building the next item of docs/build/README.md. args: { id, dir, branch, from?, notes?, found?, detached?, until? }. Up to three items that touch no file of each other run at once, each a run of this with its own dir',
   phases: [
     { title: '기획', detail: 'the item’s written plan with criteria that can be checked' },
     { title: '조사', detail: 'code and web, side by side' },
     { title: '확정', detail: 'a critic holds the plan to what was found, again until nothing is new' },
-    { title: '개발', detail: 'built by the plan, a commit and push a unit' },
+    { title: '개발', detail: 'built by the plan, a commit and push a unit; what is said to be done comes with proof' },
     { title: '검증', detail: 'checked by one who did not build it, again until nothing is left' },
     { title: '마무리', detail: 'docs, the progress table, pushed' },
   ],
@@ -17,11 +17,15 @@ export const meta = {
 const ORDER = ['기획', '조사', '확정', '개발', '검증']
 const MOST_SETTLE = 4
 const MOST_CHECKS = 3
+const MOST_BUILDS = 3
 
 if (!args || !args.id || !args.dir || !args.branch) {
   throw new Error('args: { id, dir, branch, from?, notes? }')
 }
-const { id, dir, branch, notes = '' } = args
+// found: files holding what a research that was cut short had learnt, for from: '조사'.
+const { id, dir, branch, notes = '', found: kept = [] } = args
+// detached: dir is a worktree of its own beside others on the same branch. until: '확정' ends there (what the person must choose comes before building).
+const { detached = false, until = '' } = args
 const from = Math.max(0, ORDER.indexOf(args.from || '기획'))
 const runs = (name) => from <= ORDER.indexOf(name)
 
@@ -39,7 +43,11 @@ Claude-Session: https://claude.ai/code/session_01HxRo3PmhsyMMfVB3Fa9Y2M
 - 이 컴퓨터는 Linux, CPU 4개, GPU 없음(WebGPU는 소프트웨어). 무거운 시험을 함께 여러 개 돌리지 않는다. 웹 E2E는 bash scripts/e2e-web.sh <스펙 …> --project=engine|desktop|mobile|tablet(빌드 뒤 시험, NOBUILD=1이면 시험만). GitHub Actions(gh api repos/toollyst/photo.toollyst.com/actions/runs)가 push마다 전체 시험과 실제 Mac GPU의 시험을 돌린다: 여기서 못 하는 확인은 그 결과로 한다.
 - 범위는 기획서의 "할 것"과 완료 기준뿐이다. 그 밖에서 찾은 것(같은 빈틈이 있는 다른 기능, 더 드문 조합, 고치면 좋은 것)은 만들지 않고 기록의 "다음에 넘기는 것"에 한 줄로 적고 later로 돌려준다.
 - 정해진 시간만큼 기다리지 않는다(sleep 300 같은 것 금지). 시험은 앞에서 돌려 끝나면 바로 다음으로 간다. 10분을 넘을 것만 백그라운드로 돌리고 끝난 것을 2초마다 보아 바로 이어 간다.
-- 여기서는 바꾼 것의 시험만 돌린다. 전체는 GitHub Actions가 돌리고, 그 결과가 아직이면 기다리지 말고 waitsFor에 적는다.
+- 여기서는 바꾼 것의 시험만 돌린다. 전체는 GitHub Actions가 돌리고, 그 결과가 아직이면 기다리지 말고 waitsFor에 적는다.${
+  detached
+    ? `\n- 이 폴더는 브랜치 이름 없이 떨어진 작업 폴더이고, 같은 브랜치에 다른 항목의 담당도 올린다. 올릴 때는 git push origin ${branch} 대신 git fetch, git rebase origin/${branch}, git push origin HEAD:${branch}이고 밀리면 다시 맞춘다. 진행표에서 부딪치면 두 항목의 줄을 모두 살린다. 다른 항목의 파일은 고치지 않고, 꼭 고쳐야 하면 하지 말고 돌려준다. 빌드와 E2E는 어느 단계에서든 flock /tmp/photo-heavy.lock <명령>으로 차례를 받는다.`
+    : ''
+}
 ${notes ? `이 항목에서 알아 둘 것: ${notes}` : ''}`
 
 const text = { type: 'string' }
@@ -66,13 +74,6 @@ const GAPS = object({
   },
   askUser: texts,
 })
-const BUILT = object({
-  commits: texts,
-  notDone: texts,
-  planWrong: texts,
-  waitsFor: texts,
-  later: texts,
-})
 const CHECKED = object({
   met: texts,
   problems: {
@@ -84,6 +85,17 @@ const CHECKED = object({
       evidence: text,
     }),
   },
+  planWrong: texts,
+  waitsFor: texts,
+  later: texts,
+})
+
+const BUILT = object({
+  done: {
+    type: 'array',
+    items: object({ what: text, commit: text, command: text, output: text }),
+  },
+  notDone: texts,
   planWrong: texts,
   waitsFor: texts,
   later: texts,
@@ -102,7 +114,7 @@ const lookInto = (questions, label) =>
   parallel([
     () =>
       must(
-        `[조사: 코드] 기획서를 코드에 비춰 본다. 파일을 고치지 않는다. 이미 있는 함수·등록부·시험, docs/features의 그 절, 필요하면 실제로 돌려 본 결과. 문서와 코드가 다르면 코드를 믿는다. source는 \`파일:줄\`. 특히 볼 물음: ${listed(questions)}`,
+        `[조사: 코드] 기획서를 코드에 비춰 본다. 파일을 고치지 않는다. 20분 안에 답한다: 원인을 가를 만큼만 재고, 고침을 만들어 보거나 앱을 여러 벌 빌드하지 않는다(개발의 일). 못 밝힌 것은 notFound에 어디까지 봤고 무엇을 재면 되는지 적는다. 이미 있는 함수·등록부·시험, docs/features의 그 절, 필요하면 실제로 돌려 본 결과. 문서와 코드가 다르면 코드를 믿는다. source는 \`파일:줄\`. 특히 볼 물음: ${listed(questions)}`,
         { label: `${label}: 코드`, phase: '조사', schema: FOUND },
       ),
     () =>
@@ -134,6 +146,15 @@ if (runs('기획')) {
   await must(
     `[조사 기록] 아래 조사 결과를 기록의 "2. 조사" 표에 옮긴다(겹치면 하나로, 출처 그대로). 기획서는 고치지 않는다. 상태는 "조사". 커밋하고 올린다.\n${listed(found)}`,
     { label: `${id} 조사 기록`, phase: '조사', effort: 'low' },
+  )
+}
+
+if (args.from === '조사') {
+  phase('조사')
+  if (!kept.length) throw new Error("from: '조사'에는 found가 있어야 함")
+  await must(
+    `[조사 기록] 도중에 끊은 조사의 기록 파일이다: ${listed(kept)}. journal의 result(웹)와 agent 기록의 명령·출력(코드)을 읽어, 확인된 것만 기록의 "2. 조사" 표에 옮긴다(출처는 링크나 \`파일:줄\`, 잰 것은 명령과 값). 출력에 없는 원인을 짐작해 적지 않는다. 답이 안 난 물음은 "아직 모름: 무엇을 재면 되는지"로 적는다. 새로 재거나 돌리지 않고 기획서도 고치지 않는다. 상태는 "조사". 커밋하고 올린다.`,
+    { label: `${id} 조사 기록`, phase: '조사' },
   )
 }
 
@@ -174,38 +195,66 @@ if (runs('확정') && !(await settle([]))) {
   return stopped('확정', `${MOST_SETTLE}회차에도 새로 나오는 것이 있음`)
 }
 
-let todo = runs('개발') ? [] : null
-let fixed = []
-for (let round = 1; round <= MOST_CHECKS; round++) {
-  if (todo) {
-    phase('개발')
-    const built = await must(
-      `[개발 ${round}] ${
-        todo.length
-          ? `검증에서 나온 것만 고친다. 옆의 비슷한 것까지 넓히지 않는다: ${listed(todo)}`
-          : '확정한 기획서의 "할 것"을 모두 만든다.'
-      } 순서: 엔진·doc → 에디터 → 화면 → 에이전트 도구 → 한국어 → docs/features. 순수 계산과 버그는 시험을 먼저 만들고 실패하는지 본다. 바뀐 패키지의 lint·typecheck·시험이 통과한 단위마다 커밋하고 올리고 "4. 개발" 표에 적는다. 상태는 "개발". 기획서가 틀렸으면 멋대로 바꾸지 말고 planWrong으로 돌려준다. 완료 기준은 네가 체크하지 않는다.`,
-      { label: `${id} 개발 ${round}`, phase: '개발', schema: BUILT },
-    )
-    asks.push(...built.waitsFor)
-    later.push(...built.later)
-    fixed = todo
-    if (built.planWrong.length) {
-      if (!(await settle(built.planWrong))) return stopped('확정', '개발에서 드러난 것을 풀지 못함')
-      todo = built.notDone.map((what) => ({ criterion: '할 것', problem: what, evidence: '개발이 못 마쳤다고 함' }))
-      continue
-    }
-    if (built.notDone.length) log(`개발 ${round}: 못 마친 것 ${built.notDone.length}개, 검증이 확인`)
-  }
-  phase('검증')
-  const checked = await must(
+const HEAVY = `빌드와 E2E처럼 무거운 것은 한 번에 하나만 돈다: \`flock /tmp/photo-heavy.lock <명령>\`으로 감싸 차례를 받는다(백그라운드로 돌리고 끝나면 바로 이어 간다). 기다리는 동안은 다른 할 일을 한다. 다른 항목의 담당도 이 컴퓨터를 함께 쓴다. 단위 시험·lint·typecheck는 바뀐 패키지만, 잠그지 않고 돌린다.`
+
+const build = (round, todo, claimed) =>
+  must(
+    `[개발 ${round}] ${
+      todo.length
+        ? `검증에서 나온 것이나 못 마친 것만 만든다. 옆의 비슷한 것까지 넓히지 않는다: ${listed(todo)}`
+        : '확정한 기획서의 "할 것"을 모두 만든다.'
+    }${
+      claimed.length
+        ? ` 지난번에 개발이 됐다고 한 말은 이렇다: ${listed(claimed)}. 그런데 위의 것이 나왔다. 문제를 먼저 그대로 재현하고, 고친 뒤 같은 방법으로 사라진 것을 본다.`
+        : ''
+    } 작업 폴더에 이 항목의 커밋하지 않은 것이 있으면 확인하고 먼저 커밋한다. 순서: 엔진·doc → 에디터 → 화면 → 에이전트 도구 → 한국어 → docs/features. 순수 계산과 버그는 시험을 먼저 만들고 실패하는지 본다. 바뀐 패키지의 lint·typecheck·시험이 통과한 단위마다 커밋하고 올리고 "4. 개발" 표에 적는다. 상태는 "개발". 기획서가 틀렸으면 멋대로 바꾸지 말고 planWrong으로 돌려준다. 완료 기준은 네가 체크하지 않는다.
+done에는 정말 된 것만, 그것을 확인한 명령과 그 출력의 핵심 줄을 그대로 적는다. notDone은 기획서의 "할 것"인데 아직 안 만들었거나 일부만 된 것만이다: 하나라도 있으면 개발을 다시 시작한다. 만들었으나 여기서 볼 수 없는 확인(실제 기기, GitHub Actions)은 waitsFor, 돌리지 않은 전체 시험은 적지 않아도 된다(검증과 GitHub Actions의 일), 원인만 궁금한 것은 later. 검증이 그 명령을 다시 돌려 보고, 다르면 돌려보낸다.
+${HEAVY}`,
+    { label: `${id} 개발 ${round}`, phase: '개발', schema: BUILT },
+  )
+
+const check = (round, fixed, claimed) =>
+  must(
     `[검증 ${round}] 너는 이것을 만들지 않은 사람이고, 확정한 기획서대로 됐는지 보는 것이 일이다. ${
       round === 1
         ? '한 번에 다 찾는다: 완료 기준마다 관련된 경우를 먼저 적어 놓고 모두 본 뒤에 답한다. 다음 회차는 새로 찾는 자리가 아니다.'
         : `다시 처음부터 찾지 않는다. 지난 회차의 문제가 고쳐졌는지와 그 고침이 망가뜨린 것만 본다: ${listed(fixed)}`
-    } problems에는 kind의 셋만 낸다. 나머지는 later에 둔다. 코드를 고치지 않는다(시험 스펙을 임시로 만들었으면 지운다). 기획서의 완료 기준과 할 것을 하나씩, 커밋 글이나 기록의 말이 아니라 코드와 돌려 본 결과로 확인한다. 바뀐 화면이면 실제 앱을 띄워 라이트·다크, 데스크톱·태블릿·폰의 화면을 찍어 눈으로 본다. 바뀐 엔진·화면의 E2E와 이 커밋의 GitHub Actions 결과를 본다(이 항목과 상관없는 실패는 그렇다고 가려 적는다). README의 미비점 목록을 결과물에 댄다. 결과를 바꾸는 문제만 낸다. "5. 검증" 표에 이번 회차를 적고(고칠 것 칸은 문제가 없으면 정확히 0), 확인한 완료 기준만 [x]로 한다. 고칠 것이 0이면 "나란히 놓고 보면"에 가장 잘하는 제품보다 나은 점과 모자란 점을 쓴다. 상태는 "검증". 커밋하고 올린다. 이 기기에서 못 하는 확인은 waitsFor에, 기획서가 틀렸으면 planWrong에.`,
+    } 개발이 됐다고 한 말을 믿지 않는다. 그 가운데 중요한 명령을 다시 돌려, 증거가 없거나 다르거나 시험·허용치를 느슨하게 했으면 "됐다고 했으나 …"로 problems에 낸다: ${listed(claimed)}
+problems에는 kind의 셋만 낸다. 나머지는 later에 둔다. 코드를 고치지 않는다(시험 스펙을 임시로 만들었으면 지운다). 기획서의 완료 기준과 할 것을 하나씩, 커밋 글이나 기록의 말이 아니라 코드와 돌려 본 결과로 확인한다. 바뀐 화면이면 실제 앱을 띄워 라이트·다크, 데스크톱·태블릿·폰의 화면을 찍어 눈으로 본다. 바뀐 엔진·화면의 E2E와 이 커밋의 GitHub Actions 결과를 본다(이 항목과 상관없는 실패는 그렇다고 가려 적는다). README의 미비점 목록을 결과물에 댄다. "5. 검증" 표에 이번 회차를 적고(고칠 것 칸은 문제가 없으면 정확히 0), 확인한 완료 기준만 [x]로 한다. 고칠 것이 0이면 "나란히 놓고 보면"에 가장 잘하는 제품보다 나은 점과 모자란 점을 쓴다. 상태는 "검증". 커밋하고 올린다. 이 기기에서 못 하는 확인은 waitsFor에, 기획서가 틀렸으면 planWrong에.
+${HEAVY}`,
     { label: `${id} 검증 ${round}`, phase: '검증', schema: CHECKED },
   )
+
+if (until === '확정') return { id, done: false, where: '확정', why: '여기까지만 하기로 함', asks, later }
+
+let todo = runs('개발') ? [] : null
+let fixed = []
+let claimed = []
+let builds = 0
+const asTodo = (whats, evidence) => whats.map((what) => ({ criterion: '할 것', problem: what, evidence }))
+for (let round = 1; round <= MOST_CHECKS; round++) {
+  // Built until those who gather say nothing is left: what isn't done never reaches the check.
+  for (let tries = 1; todo; tries++) {
+    if (tries > MOST_BUILDS) return stopped('개발', `${MOST_BUILDS}번 만들어도 못 마친 것: ${listed(todo)}`)
+    phase('개발')
+    const built = await build(++builds, todo, claimed)
+    claimed = built.done
+    asks.push(...built.waitsFor)
+    later.push(...built.later)
+    fixed = [...fixed, ...todo]
+    if (built.planWrong.length && !(await settle(built.planWrong))) {
+      return stopped('확정', '개발에서 드러난 것을 풀지 못함')
+    }
+    const left = [
+      ...asTodo(built.notDone, '개발이 못 마쳤다고 함'),
+      ...asTodo(built.planWrong, '기획서를 고쳤음: 고친 대로 만든다'),
+    ]
+    if (left.length) log(`개발 ${builds}: 남은 것 ${left.length}개, 다시 개발`)
+    todo = left.length ? left : null
+  }
+  phase('검증')
+  const checked = await check(round, fixed, claimed)
+  fixed = []
   later.push(...checked.later)
   if (checked.planWrong.length && !(await settle(checked.planWrong))) {
     return stopped('확정', '검증에서 드러난 것을 풀지 못함')
@@ -222,6 +271,6 @@ for (let round = 1; round <= MOST_CHECKS; round++) {
     return { id, done: !waits.length, waits, asks, later, summary: end }
   }
   log(`검증 ${round}: 고칠 것 ${checked.problems.length}개`)
-  todo = checked.problems
+  todo = [...checked.problems, ...asTodo(checked.planWrong, '기획서를 고쳤음: 고친 대로 만든다')]
 }
 return stopped('검증', `${MOST_CHECKS}회차에도 고칠 것이 남음`)

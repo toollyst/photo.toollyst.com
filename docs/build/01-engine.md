@@ -62,6 +62,7 @@
   - 브랜치를 `main`에 합치고 8비트 렌더러(`layers/*/render.ts`, `renderers.ts`)와 비교용 코드를 지움
   - G3 골든이 옛 엔진 없이도 도는지 확인
   - AGENTS.md와 `docs/`의 엔진 설명을 새 엔진으로 고침
+  - `ci.yml`의 Mac GPU 작업을 main에서도 다시 돌림(E-03이 Mac을 쓰는 동안 `if`로 뺌, 2026-12-23)
 - **완료 기준**
   - G1–G6, G8–G10 통과, `pnpm verify`와 두 E2E 통과
 

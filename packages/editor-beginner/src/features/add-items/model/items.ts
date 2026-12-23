@@ -6,9 +6,20 @@ import {
   placePictureFromPicker,
   translate,
   usePhotoStore,
+  usePicked,
 } from '@photo/editor';
-import type { FormValues, Placement } from '@photo/engine';
-import { type LayerChoice, layerMenu, textPresets } from '@photo/engine-tools';
+import {
+  type FormValues,
+  getLayerSpec,
+  type Placement,
+  REGION_PROPS,
+} from '@photo/engine';
+import {
+  getTool,
+  type LayerChoice,
+  layerMenu,
+  textPresets,
+} from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 import {
   BrushIcon,
@@ -16,10 +27,8 @@ import {
   FrameIcon,
   ImageIcon,
   ImagePlusIcon,
-  PaintBucketIcon,
   ScissorsIcon,
   SquareIcon,
-  SwatchBookIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
@@ -28,12 +37,20 @@ import {
   PHOTO_LAYERS,
 } from '../../../shared/lib/photo-layers';
 import { useBeginner } from '../../../shared/model/beginner';
+import { addCameraRaw } from './camera-raw';
+import { isElsewhere } from './elsewhere';
+import { addOver } from './over';
+import { noteRecent } from './recent';
+import { NO_PICTURE, SAMPLES } from './samples';
+import { WORDS } from './words';
 
 /** A point on the photo, 0–1 of the picture: where a dragged item lands. */
 export type DropPoint = { x: number; y: number };
 
 export type AddItem = {
   id: string;
+  /** The engine layer it adds. None for what only tells how (Paste). */
+  kind?: string;
   /** In English, said where it is drawn. */
   name: string;
   icon?: ComponentType<{ className?: string }>;
@@ -50,7 +67,16 @@ export type AddItem = {
   };
   /** Whether it can be dragged onto the photo (to land where it drops). */
   draggable: boolean;
-  add: (photoId: string, at?: DropPoint) => void;
+  /** Other words it is found by, commas between, in English. */
+  words?: string;
+  /** Its layer's own choices, found too. */
+  options?: string[];
+  /** What must be there first: another open photo, a camera RAW original. */
+  needs?: 'photo' | 'raw';
+  /** What its tile's small picture is drawn with; its icon without. */
+  preview?: { toolId: string; values?: FormValues };
+  /** Adds it; whether something is there now. */
+  add: (photoId: string, at?: DropPoint) => boolean | Promise<boolean>;
 };
 
 export type AddTab = { id: string; name: string; items: AddItem[] };
@@ -63,6 +89,8 @@ export type AddTab = { id: string; name: string; items: AddItem[] };
 function fresh(photoId: string): Photo | undefined {
   const store = usePhotoStore.getState();
   store.select(photoId, { kind: 'output' });
+  // Those picked together go too: Delete is for what is added now.
+  usePicked.getState().clear();
   return usePhotoStore.getState().photos[photoId];
 }
 
@@ -84,14 +112,33 @@ function addPlaced(
   choice: { toolId: string; name: string; values?: FormValues },
   box: (photo: Photo) => Placement,
   at?: DropPoint,
-) {
+): boolean {
   const photo = fresh(photoId);
-  if (!photo) return;
-  addLayer(photo, {
-    ...choice,
-    values: { ...choice.values, placement: centeredAt(box(photo), at) },
-  });
+  return (
+    !!photo &&
+    !!addLayer(photo, {
+      ...choice,
+      values: { ...choice.values, placement: centeredAt(box(photo), at) },
+    })
+  );
 }
+
+/** Adds a menu's layer on top, on a layer of its own. */
+function addOnTop(
+  photoId: string,
+  choice: Pick<LayerChoice, 'toolId' | 'name' | 'values'>,
+): boolean {
+  const photo = fresh(photoId);
+  return !!photo && !!addLayer(photo, choice);
+}
+
+/** The names of a layer's own choices (Mosaic, Oil …), by its settings. */
+const optionsOf = (kind: string): string[] =>
+  Object.entries(getLayerSpec(kind)?.props ?? {}).flatMap(([key, prop]) =>
+    prop.type === 'select' && !(key in REGION_PROPS)
+      ? prop.options.map((option) => option.label)
+      : [],
+  );
 
 /** How big each text shows on its tile: a title big, a label small. */
 const TILE_SIZE: Record<string, number> = {
@@ -107,7 +154,9 @@ const TILE_SIZE: Record<string, number> = {
 
 const textItems: AddItem[] = textPresets.map((preset) => ({
   id: `text:${preset.id}`,
+  kind: 'text',
   name: preset.name,
+  words: WORDS.text,
   font: {
     text: String(preset.values.text ?? ''),
     font: preset.values.font,
@@ -143,7 +192,9 @@ const shapeChoices: LayerChoice[] = [
 
 const shapeItems: AddItem[] = shapeChoices.map((choice) => ({
   id: `shape:${choice.id}`,
+  kind: 'shape',
   name: choice.label,
+  words: WORDS.shape,
   icon: choice.icon,
   draggable: true,
   add: (photoId, at) =>
@@ -155,47 +206,64 @@ const shapeItems: AddItem[] = shapeChoices.map((choice) => ({
     ),
 }));
 
-const fill = (kind: 'fill' | 'gradient') =>
-  layerMenu
-    .find((group) => group.label === 'Fill')
-    ?.items.find((choice) => choice.toolId === `layer:${kind}`);
+/** The menu's groups the sheet takes as they are: Fill, Adjustment, Effect. */
+const menuItems = (group: string): LayerChoice[] =>
+  layerMenu.find(({ label }) => label === group)?.items ?? [];
+
+const kindOf = ({ toolId }: Pick<LayerChoice, 'toolId'>) =>
+  toolId.slice('layer:'.length);
+
+/** A tile of the Images tab that puts a menu's layer on top as it is. */
+const onTop = (choice: LayerChoice): AddItem => {
+  const kind = kindOf(choice);
+  return {
+    id: `image:${kind}`,
+    kind,
+    name: choice.name,
+    icon: choice.icon,
+    draggable: false,
+    words: WORDS[kind],
+    options: optionsOf(kind),
+    add: (photoId) => addOnTop(photoId, choice),
+  };
+};
 
 const imageItems: AddItem[] = [
   {
     id: 'image:file',
+    kind: 'image',
     name: msg('From your files'),
     icon: ImagePlusIcon,
     draggable: false,
-    add: (photoId) => {
+    words: WORDS.image,
+    add: async (photoId) => {
       const photo = fresh(photoId);
-      if (photo) void placePictureFromPicker(photo);
+      return !!photo && !!(await placePictureFromPicker(photo));
     },
   },
   {
     id: 'image:photo',
+    kind: 'image',
     name: msg('Another open photo'),
     icon: ImageIcon,
     draggable: true,
+    words: WORDS.image,
+    needs: 'photo',
     add: (photoId, at) => {
       const { order } = usePhotoStore.getState();
       const other = order.find((id) => id !== photoId);
-      if (!other) {
-        toast.add({
-          type: 'info',
-          title: translate('Open another photo first'),
-          description: translate('Then it can go on this one.'),
-        });
-        return;
-      }
-      addPlaced(
-        photoId,
-        {
-          toolId: 'layer:image',
-          name: msg('Image'),
-          values: { photos: [other] },
-        },
-        squareBox,
-        at,
+      return (
+        !!other &&
+        addPlaced(
+          photoId,
+          {
+            toolId: 'layer:image',
+            name: msg('Image'),
+            values: { photos: [other] },
+          },
+          squareBox,
+          at,
+        )
       );
     },
   },
@@ -204,91 +272,146 @@ const imageItems: AddItem[] = [
     name: msg('Paste'),
     icon: ClipboardPasteIcon,
     draggable: false,
-    add: () =>
+    add: () => {
       toast.add({
         type: 'info',
         title: translate('Press ⌘V to paste a picture'),
         description: translate('It goes on the photo as a layer.'),
-      }),
+      });
+      return false;
+    },
   },
   {
     id: 'image:cutout',
+    kind: 'cutout',
     name: msg('Cut out a person'),
     icon: ScissorsIcon,
     draggable: false,
-    add: (photoId) => {
-      ensurePhotoStep(photoId, PHOTO_LAYERS.cutout);
-    },
+    words: WORDS.cutout,
+    add: (photoId) => !!ensurePhotoStep(photoId, PHOTO_LAYERS.cutout),
   },
-  {
-    id: 'image:fill',
-    name: msg('Color fill'),
-    icon: PaintBucketIcon,
-    draggable: false,
-    add: (photoId) => {
-      const choice = fill('fill');
-      const photo = fresh(photoId);
-      if (photo && choice) addLayer(photo, choice);
-    },
-  },
-  {
-    id: 'image:gradient',
-    name: msg('Gradient'),
-    icon: SwatchBookIcon,
-    draggable: false,
-    add: (photoId) => {
-      const choice = fill('gradient');
-      const photo = fresh(photoId);
-      if (photo && choice) addLayer(photo, choice);
-    },
-  },
+  // By their full names: the menu says them under its Fill heading.
+  ...menuItems('Fill').map((choice) =>
+    onTop({ ...choice, name: getTool(choice.toolId)?.name ?? choice.name }),
+  ),
   {
     id: 'image:brush',
+    kind: 'paint',
     name: msg('Brush'),
     icon: BrushIcon,
     draggable: false,
+    words: WORDS.paint,
     add: (photoId) => {
-      const photo = fresh(photoId);
-      if (!photo) return;
-      addLayer(photo, {
+      const added = addOnTop(photoId, {
         toolId: 'layer:paint',
         name: msg('Paint'),
         values: { strokes: [] },
       });
-      useBeginner.getState().setPainting(true);
+      if (added) useBeginner.getState().setPainting(true);
+      return added;
     },
   },
   {
     id: 'image:frame',
+    kind: 'border',
     name: msg('Frame'),
     icon: FrameIcon,
     draggable: false,
-    add: (photoId) => {
-      const photo = fresh(photoId);
-      if (photo)
-        addLayer(photo, { toolId: 'layer:border', name: msg('Frame') });
-    },
+    words: WORDS.border,
+    add: (photoId) =>
+      addOnTop(photoId, { toolId: 'layer:border', name: msg('Frame') }),
   },
+  ...menuItems('Text & image')
+    .filter((choice) => kindOf(choice) === 'board')
+    .map(onTop),
 ];
 
-/** The Add sheet's tabs, four by two each. */
+/** Displace moves the photo by another one: alone, by the picture under it. */
+const startOf = (
+  photoId: string,
+  choice: LayerChoice,
+): FormValues | undefined =>
+  kindOf(choice) === 'displace' && !hasOther(photoId)
+    ? { ...choice.values, from: 'under' }
+    : choice.values;
+
+/** The menu's adjustments or effects, but those another screen adds. */
+const overItems = (group: 'Adjustment' | 'Effect'): AddItem[] =>
+  menuItems(group)
+    .filter((choice) => !isElsewhere(kindOf(choice)))
+    .map((choice) => {
+      const kind = kindOf(choice);
+      const { toolId, values } = choice;
+      return {
+        id: `${group.toLowerCase()}:${kind}`,
+        kind,
+        name: choice.name,
+        icon: choice.icon,
+        draggable: false,
+        words: WORDS[kind],
+        options: optionsOf(kind),
+        needs: kind === 'match' ? 'photo' : undefined,
+        preview: NO_PICTURE.has(kind)
+          ? undefined
+          : { toolId, values: { ...values, ...SAMPLES[kind] } },
+        add: (photoId) =>
+          addOver(photoId, { toolId, values: startOf(photoId, choice) }),
+      };
+    });
+
+/** The photo developed again from its camera data: a feature, not a menu's layer. */
+const rawItem: AddItem = {
+  id: 'adjustment:raw',
+  kind: 'raw',
+  name: msg('Camera RAW'),
+  icon: getTool('layer:raw')?.icon,
+  draggable: false,
+  words: WORDS.raw,
+  needs: 'raw',
+  add: addCameraRaw,
+};
+
+/** The Add sheet's tabs. */
 export const ADD_TABS: AddTab[] = [
   { id: 'text', name: msg('Text'), items: textItems },
   { id: 'shapes', name: msg('Shapes'), items: shapeItems },
   { id: 'images', name: msg('Images'), items: imageItems },
+  {
+    id: 'adjustments',
+    name: msg('Adjustments'),
+    items: [rawItem, ...overItems('Adjustment')],
+  },
+  { id: 'effects', name: msg('Effects'), items: overItems('Effect') },
 ];
+
+/** Whether another photo is open beside this one. */
+export const hasOther = (photoId: string) =>
+  usePhotoStore.getState().order.some((id) => id !== photoId);
 
 /** What a drag from the sheet carries. */
 export const ADD_DRAG_TYPE = 'application/x-toollyst-add';
 
+/** Every item, in the sheet's order: what the search looks through. */
+export const ADD_ITEMS: AddItem[] = ADD_TABS.flatMap((tab) => tab.items);
+
+const byId = new Map(ADD_ITEMS.map((item) => [item.id, item]));
+
+export const itemById = (id: string): AddItem | undefined => byId.get(id);
+
+/** Adds an item, and notes it as the last one used when something came of it. */
+export async function addItem(
+  photoId: string,
+  item: AddItem,
+  at?: DropPoint,
+): Promise<boolean> {
+  const added = await item.add(photoId, at);
+  if (added) noteRecent(item.id);
+  return added;
+}
+
 /** Adds an item by its id, e.g. dropped on the photo at `at`. */
 export function addItemById(photoId: string, id: string, at?: DropPoint) {
-  for (const tab of ADD_TABS) {
-    const item = tab.items.find((each) => each.id === id);
-    if (item) {
-      item.add(photoId, at);
-      return true;
-    }
-  }
-  return false;
+  const item = itemById(id);
+  if (item) void addItem(photoId, item, at);
+  return !!item;
 }

@@ -35,7 +35,7 @@ function photoStep(photoId: string, toolId: string): Step | undefined {
  * Where a photo's own layer goes: right on the photo, under every layer
  * with things on it (text, shapes, pictures), after the photo's others.
  */
-function onPhotoIndex(photo: Photo): number {
+export function onPhotoIndex(photo: Photo): number {
   const [start, end] = zoneSpans(photo).layer;
   for (let index = start; index < end; index++) {
     if (photo.groups[photo.steps[index].groupId ?? '']?.board) return index;

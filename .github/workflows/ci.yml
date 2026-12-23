@@ -120,6 +120,10 @@ jobs:
 
   mac-gpu:
     name: Mac GPU (${{ matrix.part.name }})
+    # GitHub has few Macs (jobs go unacquired): the branch where the GPU
+    # engine is worked on gets them all till it comes to main (E-05), whose
+    # own engine draws on the canvas.
+    if: github.ref_name != 'main'
     needs: web-build
     runs-on: macos-latest
     timeout-minutes: 90
