@@ -126,7 +126,11 @@ test('a character style redefined restyles the letters that follow it', async ({
     colors.filter((color) => near(color, target, 40)).length;
   expect(count(reds, [255, 0, 0])).toBeGreaterThan(5);
   expect(count(blues, [255, 0, 0])).toBe(0);
-  expect(count(blues, [0, 0, 255])).toBe(count(reds, [255, 0, 0]));
+  // Each point as blue as it was red: the same letters. Not how many are
+  // full, for the system draws a letter's edge a little by its color.
+  for (const [i, [r, g, b]] of reds.entries()) {
+    expect(near(blues[i], [b, g, r], 40), `${grid[i]}: ${blues[i]}`).toBe(true);
+  }
   const photo = await call(page, 'get_photo', { photoId: null, detail: null });
   expect(
     (photo.library as { characterStyles: unknown }).characterStyles,
