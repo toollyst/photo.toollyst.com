@@ -516,6 +516,8 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
 - **동시 실행**: 엔진 시험(Linux)과 Mac의 모든 웹 시험은 하나씩(`--workers=1`), 화면과 사이트는 둘씩. 소프트웨어 GPU는 한 시험이 코어를 모두 쓰고 Mac 러너는 GPU 하나와 7 GB를 나눠 써서, 함께 돌리면 옆 시험 때문에 한도를 넘습니다.
 - **건너뛰거나 실패로 표시한 시험**: `gpu-golden`의 recording 셋(기록할 때만, `G3_RECORD=1`)과 기록하는 동안의 checking, `gpu-performance`의 다섯(`PERF`로 부를 때만 도는 벤치, `PERF_ONLY`로 고름), `installed-fonts`의 Georgia(그 글꼴이 없는 기기), `large-document`의 16384 px 넘는 문서(`test.fail`: 타일 전까지, E-07), desktop `big-file`(2.2 GB를 써서 `PHOTO_DESKTOP_BIG=1`일 때만), 단위 시험의 `files-speed`(재기, `FILE_SPEED`), `float-tiff`의 libtiff(`tiffcp`가 있을 때), `exr-*`·`deep-file`의 macOS(`sips`가 있을 때).
 - **골든 몇 개만 다시 기록**: `G3_RECORD=1 G3_RECORD_CASES='이름|이름' G3_RECORD_WHY='까닭'`으로 `gpu-golden`의 기록을 돌리면 `layers.json`·`drawing.json`에서 그 이름의 줄만 바뀌고 `about.recordedAgain`에 남습니다. 모델 대역을 두지 않으므로 모델을 쓰지 않는 레이어만 됩니다.
+- **글자의 골든 넷은 기계에 매임**: `drawing.json`의 `text anywhere, turned, see-through`·`text repeated`와 `layers.json`의 `text`·`text at half`는 처음 기록한 Mac의 시스템 글꼴로 그려졌습니다. 기록한 커밋(`80502a46`)도 Mac 러너(macOS 26.7.3)에서는 다르게 그리고, 지금의 옛 엔진과는 그림 전체가 바이트까지 같아(`layers`의 나머지 140개는 커밋된 골든과 같음) 그 러너에서 다시 기록했습니다. 러너의 macOS가 바뀌면 다시 어긋날 수 있습니다.
+- **캔버스는 앞에 그린 것에 따라 한 픽셀이 다를 수 있음**: Mac의 GPU 캔버스에서 `text`를 혼자 그리면 다른 종류를 모두 그린 뒤와 한 픽셀(1295, 773)이 1단계 다릅니다(221·195와 220·194). 그래서 이름으로 고른 `text`만 다시 기록하면 전체를 기록한 것과 바이트까지 같지는 않습니다(허용 1 안).
 
 ## 6. 위험
 
