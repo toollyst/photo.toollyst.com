@@ -56,7 +56,7 @@ const OWN: Readonly<Record<string, Own>> = {
   'stylize:oil': { faster: 1.25 },
   // Longer strokes take longer to draw: the least that shows them.
   'gallery:colored-pencil': { most: 16 },
-  'gallery:crosshatch': { most: 12 },
+  'gallery:crosshatch': { most: 16 },
   // Its light is its ink: black, there is none.
   'gallery:neon-glow': { always: { ink: '#ff3fd2' } },
   'distort:zigzag': { always: { amount: 100 } },

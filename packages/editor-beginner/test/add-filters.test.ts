@@ -182,6 +182,8 @@ describe('the Filters tab', () => {
     expect(at(6000, 'gallery', 'watercolor')).toEqual({ size: 24 });
     expect(at(30_000, 'gallery', 'watercolor')).toEqual({ size: 30 });
     expect(at(6000, 'stylize', 'oil')).toEqual({ brush: 30 });
+    // Smaller, its strokes hardly show on 24 MP.
+    expect(at(6000, 'gallery', 'crosshatch')).toEqual({ size: 16 });
     expect(at(6000, 'stylize', 'edges')).toEqual({});
     expect(at(6000, 'displace')).toEqual({ horizontal: 60, vertical: 60 });
     // Weak at any size: stronger from the start.
