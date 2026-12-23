@@ -16,7 +16,7 @@ export const meta = {
 
 const ORDER = ['기획', '조사', '확정', '개발', '검증']
 const MOST_SETTLE = 4
-const MOST_CHECKS = 5
+const MOST_CHECKS = 3
 
 if (!args || !args.id || !args.dir || !args.branch) {
   throw new Error('args: { id, dir, branch, from?, notes? }')
@@ -37,7 +37,9 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01HxRo3PmhsyMMfVB3Fa9Y2M
   커밋마다 바로 git push origin ${branch}. PR은 만들지 않는다. 강제 push, 배포, pnpm assets:publish는 하지 않는다. 네가 바꾸지 않은 파일은 커밋하지 않고, 다른 사람의 바뀐 것을 되돌리지 않는다.
 - 이 컴퓨터는 Linux, CPU 4개, GPU 없음(WebGPU는 소프트웨어). 무거운 시험을 함께 여러 개 돌리지 않는다. 웹 E2E는 bash scripts/e2e-web.sh <스펙 …> --project=engine|desktop|mobile|tablet(빌드 뒤 시험, NOBUILD=1이면 시험만). GitHub Actions(gh api repos/toollyst/photo.toollyst.com/actions/runs)가 push마다 전체 시험과 실제 Mac GPU의 시험을 돌린다: 여기서 못 하는 확인은 그 결과로 한다.
-- 명령 하나가 10분을 넘으면 백그라운드로 돌리고 기다린다.
+- 범위는 기획서의 "할 것"과 완료 기준뿐이다. 그 밖에서 찾은 것(같은 빈틈이 있는 다른 기능, 더 드문 조합, 고치면 좋은 것)은 만들지 않고 기록의 "다음에 넘기는 것"에 한 줄로 적고 later로 돌려준다.
+- 정해진 시간만큼 기다리지 않는다(sleep 300 같은 것 금지). 시험은 앞에서 돌려 끝나면 바로 다음으로 간다. 10분을 넘을 것만 백그라운드로 돌리고 끝난 것을 2초마다 보아 바로 이어 간다.
+- 여기서는 바꾼 것의 시험만 돌린다. 전체는 GitHub Actions가 돌리고, 그 결과가 아직이면 기다리지 말고 waitsFor에 적는다.
 ${notes ? `이 항목에서 알아 둘 것: ${notes}` : ''}`
 
 const text = { type: 'string' }
@@ -64,15 +66,27 @@ const GAPS = object({
   },
   askUser: texts,
 })
-const BUILT = object({ commits: texts, notDone: texts, planWrong: texts, waitsFor: texts })
+const BUILT = object({
+  commits: texts,
+  notDone: texts,
+  planWrong: texts,
+  waitsFor: texts,
+  later: texts,
+})
 const CHECKED = object({
   met: texts,
   problems: {
     type: 'array',
-    items: object({ criterion: text, problem: text, evidence: text }),
+    items: object({
+      kind: { type: 'string', enum: ['기준에 어긋남', '고치다 망가뜨림', '사람의 작업을 잃음'] },
+      criterion: text,
+      problem: text,
+      evidence: text,
+    }),
   },
   planWrong: texts,
   waitsFor: texts,
+  later: texts,
 })
 
 /** An agent that must answer: a stage that never ran is not a stage passed. */
@@ -104,6 +118,7 @@ const checkedFacts = (found) => {
 }
 
 let asks = []
+const later = []
 
 if (runs('기획')) {
   phase('기획')
@@ -153,25 +168,28 @@ async function settle(because) {
   return false
 }
 
-const stopped = (where, why) => ({ id, done: false, where, why, asks })
+const stopped = (where, why) => ({ id, done: false, where, why, asks, later })
 
 if (runs('확정') && !(await settle([]))) {
   return stopped('확정', `${MOST_SETTLE}회차에도 새로 나오는 것이 있음`)
 }
 
 let todo = runs('개발') ? [] : null
+let fixed = []
 for (let round = 1; round <= MOST_CHECKS; round++) {
   if (todo) {
     phase('개발')
     const built = await must(
       `[개발 ${round}] ${
         todo.length
-          ? `검증에서 나온 것을 고친다: ${listed(todo)}`
+          ? `검증에서 나온 것만 고친다. 옆의 비슷한 것까지 넓히지 않는다: ${listed(todo)}`
           : '확정한 기획서의 "할 것"을 모두 만든다.'
       } 순서: 엔진·doc → 에디터 → 화면 → 에이전트 도구 → 한국어 → docs/features. 순수 계산과 버그는 시험을 먼저 만들고 실패하는지 본다. 바뀐 패키지의 lint·typecheck·시험이 통과한 단위마다 커밋하고 올리고 "4. 개발" 표에 적는다. 상태는 "개발". 기획서가 틀렸으면 멋대로 바꾸지 말고 planWrong으로 돌려준다. 완료 기준은 네가 체크하지 않는다.`,
       { label: `${id} 개발 ${round}`, phase: '개발', schema: BUILT },
     )
     asks.push(...built.waitsFor)
+    later.push(...built.later)
+    fixed = todo
     if (built.planWrong.length) {
       if (!(await settle(built.planWrong))) return stopped('확정', '개발에서 드러난 것을 풀지 못함')
       todo = built.notDone.map((what) => ({ criterion: '할 것', problem: what, evidence: '개발이 못 마쳤다고 함' }))
@@ -181,9 +199,14 @@ for (let round = 1; round <= MOST_CHECKS; round++) {
   }
   phase('검증')
   const checked = await must(
-    `[검증 ${round}] 너는 이것을 만들지 않은 사람이고, 틀린 곳을 찾는 것이 일이다. 코드를 고치지 않는다(시험 스펙을 임시로 만들었으면 지운다). 기획서의 완료 기준과 할 것을 하나씩, 커밋 글이나 기록의 말이 아니라 코드와 돌려 본 결과로 확인한다. 바뀐 화면이면 실제 앱을 띄워 라이트·다크, 데스크톱·태블릿·폰의 화면을 찍어 눈으로 본다. 바뀐 엔진·화면의 E2E와 이 커밋의 GitHub Actions 결과를 본다(이 항목과 상관없는 실패는 그렇다고 가려 적는다). README의 미비점 목록을 결과물에 댄다. 결과를 바꾸는 문제만 낸다. "5. 검증" 표에 이번 회차를 적고(고칠 것 칸은 문제가 없으면 정확히 0), 확인한 완료 기준만 [x]로 한다. 고칠 것이 0이면 "나란히 놓고 보면"에 가장 잘하는 제품보다 나은 점과 모자란 점을 쓴다. 상태는 "검증". 커밋하고 올린다. 이 기기에서 못 하는 확인은 waitsFor에, 기획서가 틀렸으면 planWrong에.`,
+    `[검증 ${round}] 너는 이것을 만들지 않은 사람이고, 확정한 기획서대로 됐는지 보는 것이 일이다. ${
+      round === 1
+        ? '한 번에 다 찾는다: 완료 기준마다 관련된 경우를 먼저 적어 놓고 모두 본 뒤에 답한다. 다음 회차는 새로 찾는 자리가 아니다.'
+        : `다시 처음부터 찾지 않는다. 지난 회차의 문제가 고쳐졌는지와 그 고침이 망가뜨린 것만 본다: ${listed(fixed)}`
+    } problems에는 kind의 셋만 낸다. 나머지는 later에 둔다. 코드를 고치지 않는다(시험 스펙을 임시로 만들었으면 지운다). 기획서의 완료 기준과 할 것을 하나씩, 커밋 글이나 기록의 말이 아니라 코드와 돌려 본 결과로 확인한다. 바뀐 화면이면 실제 앱을 띄워 라이트·다크, 데스크톱·태블릿·폰의 화면을 찍어 눈으로 본다. 바뀐 엔진·화면의 E2E와 이 커밋의 GitHub Actions 결과를 본다(이 항목과 상관없는 실패는 그렇다고 가려 적는다). README의 미비점 목록을 결과물에 댄다. 결과를 바꾸는 문제만 낸다. "5. 검증" 표에 이번 회차를 적고(고칠 것 칸은 문제가 없으면 정확히 0), 확인한 완료 기준만 [x]로 한다. 고칠 것이 0이면 "나란히 놓고 보면"에 가장 잘하는 제품보다 나은 점과 모자란 점을 쓴다. 상태는 "검증". 커밋하고 올린다. 이 기기에서 못 하는 확인은 waitsFor에, 기획서가 틀렸으면 planWrong에.`,
     { label: `${id} 검증 ${round}`, phase: '검증', schema: CHECKED },
   )
+  later.push(...checked.later)
   if (checked.planWrong.length && !(await settle(checked.planWrong))) {
     return stopped('확정', '검증에서 드러난 것을 풀지 못함')
   }
@@ -196,7 +219,7 @@ for (let round = 1; round <= MOST_CHECKS; round++) {
         : `[마무리] docs/features의 그 절이 지금 코드와 같은지 보고 고친다. 상태를 진행표와 기록 모두 "끝"으로, 끝난 날을 적는다. node scripts/check-build-loop.mjs가 통과하는지 본다. 통과하지 않으면 기록을 꾸미지 말고 무엇이 모자란지 돌려준다. 커밋하고 올린다. 사용자에게 보일 말로 무엇이 달라졌는지 세 문장으로 돌려준다.`,
       { label: `${id} 마무리`, phase: '마무리' },
     )
-    return { id, done: !waits.length, waits, asks, summary: end }
+    return { id, done: !waits.length, waits, asks, later, summary: end }
   }
   log(`검증 ${round}: 고칠 것 ${checked.problems.length}개`)
   todo = checked.problems
