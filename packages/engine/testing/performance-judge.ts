@@ -217,6 +217,9 @@ function judged(
     }
   }
   if (rows.some((row) => row.banded)) notes.push('띠로 나눔');
+  if (section === 'live' || section === 'settle') {
+    notes.push('값을 바꾼 뒤 워커가 프레임을 낼 때까지');
+  }
   const result = (verdict: Verdict, why = ''): JudgedRow => ({
     section,
     name,
