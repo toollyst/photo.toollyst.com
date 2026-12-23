@@ -1,0 +1,87 @@
+# E-04's bench on a Mac runner (docs/build/items/E-04.md): run only when
+# `.github/e04/run` changes, in a group of its own, so no CI run waits for it
+# or is dropped for it. Gone once its two runs are read.
+name: E-04 speed
+
+on:
+  push:
+    branches: [feat/gpu-engine]
+    paths: ['.github/e04/run']
+
+concurrency:
+  group: e04-speed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_ADS_ENABLED: 'false'
+  NEXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+  NEXT_PUBLIC_E2E: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build build:site --filter=@photo/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web
+          path: |
+            apps/web/out
+            apps/web/out-site
+          retention-days: 3
+
+  # Before the fill is mended: where its time goes by level and pass, then
+  # every row this machine can hold, three times over.
+  mac:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 180
+    env:
+      PERF: '1'
+      PERF_ENGINES: gpu
+      # Of its 7 GB: a budget of 3.5 GB, and room for the bench's own
+      # pictures and Chromium.
+      PERF_MEMORY: '5'
+      OUT_E04: ${{ github.workspace }}/e04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web, path: apps/web }
+      - run: mkdir -p "$OUT_E04"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage; vm_stat; system_profiler SPDisplaysDataType; df -h /tmp) | tee "$OUT_E04/machine.txt"
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - name: Where the fills' time goes
+        if: always()
+        continue-on-error: true
+        run: pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line | tee "$OUT_E04/passes.log"
+        env: { PERF_ONLY: passes, PERF_SIZES: 24mp, PERF_FILE: '${{ github.workspace }}/e04/passes.json' }
+      # Left out: merges past this machine's memory (the user's Mac has it).
+      - name: The table, three times
+        if: always()
+        continue-on-error: true
+        run: pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line | tee "$OUT_E04/table.log"
+        env:
+          PERF_PASSES: '3'
+          PERF_SIZES: 24mp,preview
+          PERF_ONLY: layers,gallery,chain,slider,denoise
+          PERF_FILE: ${{ github.workspace }}/e04/table.json
+          PERF_SKIP: >-
+            stack × 16 hdr; stack × 16 focus; stack × 16 median; stack × 16 mean;
+            stack × 16 lighten; stack × 16 darken; stack × 16 hdr, sized;
+            stack × 80 median; stack × 80 median, again;
+            stack × 160 median; stack × 160 median, again;
+            stack × 300 median; stack × 300 median, again
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: e04-first
+          path: e04
+          retention-days: 30
