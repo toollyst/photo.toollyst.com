@@ -11,7 +11,15 @@ const SITE_PORT = PORT + 1;
  * `--use-angle=metal` Chromium takes the software adapter (SwiftShader).
  */
 const WEBGPU = {
-  launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=metal'] },
+  launchOptions: {
+    args: [
+      '--enable-unsafe-webgpu',
+      // Linux (the cloud, CI) has no Metal: the software adapter there.
+      process.platform === 'darwin'
+        ? '--use-angle=metal'
+        : '--enable-unsafe-swiftshader',
+    ],
+  },
 };
 
 /**
