@@ -16,8 +16,8 @@ const both = (text: string, t: Translate) => [norm(t(text)), norm(text)];
 
 /**
  * How well an item fits what was typed (0 best), or null when a word of it
- * is nowhere: the whole name or word, the start of the name, the start of a
- * word, in the name, in a word, one of its layer's choices.
+ * is nowhere: the whole name, a whole word, the start of the name, the start
+ * of a word, in the name, in a word, one of its layer's choices.
  */
 function rank(item: Findable, typed: string, t: Translate): number | null {
   const query = norm(typed).replace(/\s+/g, ' ');
@@ -30,12 +30,13 @@ function rank(item: Findable, typed: string, t: Translate): number | null {
   const all = [...names, ...words, ...options].join('\n');
   if (!parts.every((part) => all.includes(part))) return null;
   const allIn = (text: string) => parts.every((part) => text.includes(part));
-  if ([...names, ...words].includes(query)) return 0;
-  if (names.some((name) => name.startsWith(query))) return 1;
-  if (words.some((word) => word.startsWith(query))) return 2;
-  if (names.some(allIn)) return 3;
-  if (words.some(allIn)) return 4;
-  return 5;
+  if (names.includes(query)) return 0;
+  if (words.includes(query)) return 1;
+  if (names.some((name) => name.startsWith(query))) return 2;
+  if (words.some((word) => word.startsWith(query))) return 3;
+  if (names.some(allIn)) return 4;
+  if (words.some(allIn)) return 5;
+  return 6;
 }
 
 /**

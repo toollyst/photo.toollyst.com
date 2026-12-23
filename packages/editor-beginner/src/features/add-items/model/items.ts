@@ -27,6 +27,7 @@ import {
   FrameIcon,
   ImageIcon,
   ImagePlusIcon,
+  ScalingIcon,
   ScissorsIcon,
   SquareIcon,
 } from 'lucide-react';
@@ -37,8 +38,10 @@ import {
   PHOTO_LAYERS,
 } from '../../../shared/lib/photo-layers';
 import { useBeginner } from '../../../shared/model/beginner';
+import { openImageSize } from '../../../shared/model/image-size';
 import { addCameraRaw } from './camera-raw';
 import { isElsewhere } from './elsewhere';
+import { addFraming } from './framing';
 import { addOver } from './over';
 import { noteRecent } from './recent';
 import { NO_PICTURE, SAMPLES } from './samples';
@@ -324,6 +327,28 @@ const imageItems: AddItem[] = [
   ...menuItems('Text & image')
     .filter((choice) => kindOf(choice) === 'board')
     .map(onTop),
+  {
+    // Opens a screen of its own: the resize, and the upscale in it.
+    id: 'image:size',
+    kind: 'resize',
+    name: msg('Image size'),
+    icon: ScalingIcon,
+    draggable: false,
+    words: WORDS.resize,
+    add: (photoId) => {
+      openImageSize(photoId);
+      return true;
+    },
+  },
+  {
+    id: 'image:framing',
+    kind: 'framing',
+    name: msg('Product photo frame'),
+    icon: getTool('layer:framing')?.icon,
+    draggable: false,
+    words: WORDS.framing,
+    add: addFraming,
+  },
 ];
 
 /** Displace moves the photo by another one: alone, by the picture under it. */
@@ -371,6 +396,20 @@ const rawItem: AddItem = {
   add: addCameraRaw,
 };
 
+/**
+ * Colors for a black-and-white photo. No small picture of it: drawing one
+ * would download its model for a look at the sheet.
+ */
+const colorizeItem: AddItem = {
+  id: 'adjustment:colorize',
+  kind: 'colorize',
+  name: msg('Colorize'),
+  icon: getTool('layer:colorize')?.icon,
+  draggable: false,
+  words: WORDS.colorize,
+  add: (photoId) => addOver(photoId, { toolId: 'layer:colorize' }),
+};
+
 /** The Add sheet's tabs. */
 export const ADD_TABS: AddTab[] = [
   { id: 'text', name: msg('Text'), items: textItems },
@@ -379,7 +418,7 @@ export const ADD_TABS: AddTab[] = [
   {
     id: 'adjustments',
     name: msg('Adjustments'),
-    items: [rawItem, ...overItems('Adjustment')],
+    items: [rawItem, ...overItems('Adjustment'), colorizeItem],
   },
   { id: 'effects', name: msg('Effects'), items: overItems('Effect') },
 ];

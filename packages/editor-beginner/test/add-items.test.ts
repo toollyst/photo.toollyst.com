@@ -45,8 +45,12 @@ describe('what the Add sheet offers', () => {
     expect(misplaced(sheetKinds, [...elsewhere, 'blur'])).toEqual(['blur']);
   });
 
-  test('adjustments and effects are the menu’s, but Repeat and Matting, with Camera RAW first', () => {
-    expect(kindsOn('adjustments')).toEqual(['raw', ...menuKinds('Adjustment')]);
+  test('adjustments and effects are the menu’s, but Repeat and Matting, between Camera RAW and Colorize', () => {
+    expect(kindsOn('adjustments')).toEqual([
+      'raw',
+      ...menuKinds('Adjustment'),
+      'colorize',
+    ]);
     expect(kindsOn('effects')).toEqual(
       menuKinds('Effect').filter(
         (kind) => kind !== 'repeat' && kind !== 'matting',
@@ -86,5 +90,18 @@ describe('what the Add sheet offers', () => {
       }
     }
     expect([...NO_PICTURE].filter((kind) => kinds.has(kind))).toEqual([]);
+  });
+
+  test('Image size, the frame and Colorize keep their icon: a picture would download a model', () => {
+    const items = ADD_ITEMS.filter((item) =>
+      ['resize', 'framing', 'colorize'].includes(item.kind ?? ''),
+    );
+    expect(items.map((item) => item.name)).toEqual([
+      'Image size',
+      'Product photo frame',
+      'Colorize',
+    ]);
+    expect(items.filter((item) => item.preview || !item.icon)).toEqual([]);
+    expect(ELSEWHERE['S-34']).toEqual(['upscale']);
   });
 });

@@ -31,6 +31,15 @@ describe('finding what to add', () => {
     expect(names('crystallize')).toEqual(['Pixelate']);
   });
 
+  test('its own name before another’s word for it', () => {
+    // Hue & saturation is found by "colorize" too, and is before it in the sheet.
+    expect(names('colorize')[0]).toBe('Colorize');
+    expect(names('colorize')).toContain('Hue & saturation');
+    for (const typed of ['size', 'upscale', 'print']) {
+      expect(names(typed)[0], typed).toBe('Image size');
+    }
+  });
+
   test('every word typed must be there, in any case and any order', () => {
     expect(names('BLUR')[0]).toBe('Blur');
     expect(names('white black')).toContain('Black & white');

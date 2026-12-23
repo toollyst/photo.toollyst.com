@@ -2,6 +2,7 @@
 
 import { cn, useLayerShortcuts, usePhotoStore } from '@photo/editor';
 import { AllSettingsSheet } from '../../../features/all-settings';
+import { ImageSizeDialog } from '../../../features/image-size';
 import { useZoomKeys, ZoomBar } from '../../../features/view-zoom';
 import { AddSheet } from '../../../widgets/add-sheet';
 import { BeginnerStage } from '../../../widgets/beginner-stage';
@@ -10,6 +11,7 @@ import { ExportButton } from '../../../widgets/export-sheet';
 import { LayerStack } from '../../../widgets/layer-stack';
 import { TopBar } from '../../../widgets/top-bar';
 import { useEditorKeys } from '../lib/use-editor-keys';
+import { useTellSizesNotDrawn } from '../lib/use-tell-sizes-not-drawn';
 import '../model/bars';
 
 export type BeginnerEditorProps = {
@@ -41,6 +43,7 @@ export function BeginnerEditor({
   useLayerShortcuts(photoId, true);
   useEditorKeys(photoId);
   useZoomKeys(photoId);
+  useTellSizesNotDrawn(photoId);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   if (!photo) return null;
 
@@ -89,6 +92,7 @@ export function BeginnerEditor({
         <AddSheet photoId={photoId} />
       </div>
       <AllSettingsSheet photo={photo} />
+      <ImageSizeDialog photoId={photoId} />
     </div>
   );
 }

@@ -17,6 +17,8 @@ export const WORDS: Readonly<Record<string, string>> = {
   paint: msg('draw, pen, pencil'),
   border: msg('border, outline, edge'),
   board: msg('new layer, blank layer'),
+  resize: msg('size, resize, upscale, enlarge, print, dpi, resolution'),
+  framing: msg('center subject, product, marketplace, square, margin'),
   // Adjustments.
   raw: msg('RAW, develop, DNG'),
   adjust: msg('brightness, contrast, saturation, temperature, warmth'),
@@ -48,6 +50,7 @@ export const WORDS: Readonly<Record<string, string>> = {
   'point-color': msg('pick a color, change one color'),
   filter: msg('preset look, sepia, vintage'),
   duotone: msg('two colors, two inks'),
+  colorize: msg('color a black and white photo, restore colors, old photo'),
   // Effects.
   blur: msg('soften, defocus, bokeh, tilt shift'),
   distort: msg('ripple, twirl, spherize, pinch, wave'),

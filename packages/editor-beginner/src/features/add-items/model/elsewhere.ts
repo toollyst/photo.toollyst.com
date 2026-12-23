@@ -24,7 +24,8 @@ export const ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
     'match-grain',
     'match-focus',
   ],
-  'S-34': ['upscale', 'resize', 'colorize', 'framing'],
+  // Inside Image size, beside the resize its tile stands for.
+  'S-34': ['upscale'],
   'S-35': ['stack', 'panorama', 'collage'],
   'S-45': ['encode', 'split', 'pdf', 'convert-profile'],
   'S-50': ['path'],

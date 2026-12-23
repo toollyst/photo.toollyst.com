@@ -217,4 +217,67 @@ export const editorBeginner: Messages = {
   'Take apart': '풀기',
   Before: '이전',
   After: '이후',
+
+  // features/image-size
+  'Image size': '이미지 크기',
+  'The size of the photo in pixels, and how it prints.':
+    '사진의 픽셀 크기와 인쇄했을 때의 선명함입니다.',
+  'Working out the photo’s size…': '사진의 크기를 재는 중…',
+  'Keep the ratio': '비율 유지',
+  'Original size': '원래 크기',
+  '{times}×': '{times}배',
+  Enlarging: '키우는 방법',
+  'About enlarging': '키우는 방법 도움말',
+  'AI detail draws in what a small photo lost, on this device. It can bend letters and lines, so standard is better for text, logos and drawings.':
+    'AI로 세부 살리기는 작은 사진이 잃은 세부를 이 기기에서 그려 넣습니다. 글자와 선은 휠 수 있어 글자, 로고, 그림은 보통이 낫습니다.',
+  'Standard {{enlarging}}': '보통',
+  'AI detail': 'AI로 세부 살리기',
+  'The bottom is a blank canvas, with no detail to bring back. Photos and text on it are drawn again at the new size.':
+    '바탕이 빈 캔버스라 살릴 세부가 없습니다. 얹은 사진과 글자는 키운 크기로 다시 그려집니다.',
+  'AI would need a picture larger than this device can edit on the way, so this is made the standard way.':
+    'AI로 키우는 도중의 크기가 이 기기의 한계를 넘어 보통으로 키웁니다.',
+  'At 4× the picture would be larger than this device can edit, so AI makes it 2× and the rest is standard.':
+    '4배는 이 기기의 한계를 넘어 AI로 2배까지 키우고 나머지는 보통으로 키웁니다.',
+  'AI makes it 4×, and the rest is standard.':
+    'AI로 4배까지 키우고 나머지는 보통으로 키웁니다.',
+  'The first time, its model downloads to this device: {size}.':
+    '처음 한 번 이 기기에 모델을 받습니다: {size}.',
+  'About printing': '인쇄 도움말',
+  'dpi is how many pixels print in an inch: 300 is sharp in the hand, and less will do for what is seen from further away.':
+    'dpi는 1인치에 찍히는 픽셀 수입니다. 손에 들고 보는 사진은 300이면 선명하고, 멀리서 보는 것은 더 낮아도 됩니다.',
+  Paper: '종이',
+  'None {{paper}}': '고르지 않음',
+  'US Tabloid': 'US 타블로이드',
+  'Paper width': '종이 너비',
+  'Paper height': '종이 높이',
+  'Good {{print}}': '좋음',
+  'Fine {{print}}': '괜찮음',
+  'Low {{print}}': '낮음',
+  Good: '좋음',
+  Fine: '괜찮음',
+  '{dpi} dpi · {verdict}': '{dpi} dpi · {verdict}',
+  '{times}× larger: {dpi} dpi': '{times}배로 키우면 {dpi} dpi',
+  '{times}× larger is more than this device can edit. Printed to fill the paper: what goes past its edges is cut.':
+    '{times}배는 이 기기의 한계를 넘습니다. 종이를 채워 인쇄하고, 넘치는 쪽은 잘립니다.',
+  'Printed to fill the paper: what goes past its edges is cut.':
+    '종이를 채워 인쇄하고, 넘치는 쪽은 잘립니다.',
+  '{from} becomes {to}': '{from} → {to}',
+  Apply: '적용',
+  'Type a size of at least 1 pixel.': '1픽셀 이상의 크기를 넣으세요.',
+  'This is larger than this device can edit. Make it smaller.':
+    '이 기기의 한계보다 큽니다. 더 작게 정하세요.',
+  'The photo isn’t this size yet': '아직 이 크기로 만들지 못했습니다',
+  'The photo couldn’t be made this size': '이 크기로 만들지 못했습니다',
+
+  // features/add-items: the product photo frame
+  'Product photo frame': '상품 사진 틀',
+  'What is on the photo may have moved': '얹은 것의 자리가 달라질 수 있습니다',
+  'The frame moves the photo under it. To keep things in place, undo, add the frame first, then the rest.':
+    '틀은 아래의 사진을 옮깁니다. 자리를 지키려면 되돌리고, 틀을 먼저 넣은 뒤 나머지를 얹으세요.',
+  'size, resize, upscale, enlarge, print, dpi, resolution':
+    '크기, 업스케일, 확대, 키우기, 줄이기, 인쇄, 해상도, 픽셀',
+  'center subject, product, marketplace, square, margin':
+    '상품, 제품, 쇼핑몰, 정사각형, 여백, 가운데',
+  'color a black and white photo, restore colors, old photo':
+    '흑백 사진, 색 되살리기, 컬러 복원, 오래된 사진',
 };
