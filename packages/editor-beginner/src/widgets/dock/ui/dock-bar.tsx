@@ -1,7 +1,7 @@
 'use client';
 
 import { cn, type Photo, useIsPhone, usePointDrag } from '@photo/editor';
-import { useRef } from 'react';
+import { type CSSProperties, useRef, useState } from 'react';
 
 import { SettingsBeside } from '../../../features/all-settings';
 import { barTarget, layerBarFor } from '../../../shared/lib/layer-bars';
@@ -16,7 +16,7 @@ import { useClearOfPoints } from '../lib/use-clear-of-points';
  * covers no place dragged on the photo, and is out of sight while one is.
  */
 export function DockBar({
-  photo,
+  photo: now,
   className,
 }: {
   photo: Photo;
@@ -24,12 +24,18 @@ export function DockBar({
 }) {
   const popped = useBeginner((s) => !!s.pop);
   const phone = useIsPhone();
-  const target = barTarget(photo);
   const ref = useRef<HTMLDivElement>(null);
   const dragging = usePointDrag((s) => s.dragging);
-  const by = useClearOfPoints(
+  // Out of sight, its settings wait: drawn at every move, they would take
+  // the better part of the time the point has to follow the hand.
+  const [before, setBefore] = useState(now);
+  if (!dragging && before !== now) setBefore(now);
+  const photo = dragging ? before : now;
+  const target = barTarget(photo);
+  const { by, most } = useClearOfPoints(
     ref,
-    phone || popped || !target ? null : `${target.id} ${target.enabled}`,
+    popped || !target ? null : `${target.id} ${target.enabled}`,
+    !phone,
   );
   if (popped || target === undefined) return null;
   const bar = layerBarFor(target, photo);
@@ -38,15 +44,20 @@ export function DockBar({
     <div
       ref={ref}
       data-bar={bar.id}
-      style={phone ? undefined : { marginLeft: by }}
+      style={
+        {
+          marginLeft: phone ? undefined : by,
+          '--most': most === undefined ? undefined : `${most}px`,
+        } as CSSProperties
+      }
       className={cn(
         'relative w-max max-w-[calc(100%-32px)] animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-spring motion-reduce:animate-none',
         // The bar takes the row, and slides sideways when it holds more.
         phone &&
           '[&>*]:w-full [&>*]:max-w-full [&>*]:overflow-x-auto [&>*]:scrollbar-none [&>[role=toolbar]>*]:shrink-0',
-        !phone &&
-          'transition-opacity duration-150 motion-reduce:transition-none',
-        !phone && dragging && 'pointer-events-none opacity-0',
+        'transition-opacity duration-150 motion-reduce:transition-none',
+        dragging && 'pointer-events-none opacity-0',
+        most !== undefined && '[&>section]:max-h-(--most)',
         className,
       )}
     >

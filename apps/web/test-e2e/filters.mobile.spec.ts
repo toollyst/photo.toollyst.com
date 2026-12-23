@@ -103,3 +103,41 @@ for (const [path, theme, tab, kinds, name] of [
       .toBeCloseTo(30, 0);
   });
 }
+
+test('the settings stay under the lowest point, and are out of sight while one is dragged', async ({
+  page,
+}) => {
+  const { selectionBar } = ui(page);
+  await page.goto('/ko');
+  await openWithPicker(page, [scene()]);
+  const sheet = await openAdd(page);
+  await sheet.getByRole('tab', { name: '필터' }).click();
+  await sheet.getByRole('button', { name: '스포트라이트' }).click();
+  await expect(sheet).toBeHidden();
+  await settle(page);
+  await expect(pointsOn(page)).toHaveCount(2);
+  const lowest = async () =>
+    Math.max(
+      ...(await pointsOn(page).evaluateAll((all) =>
+        all.map((each) => each.getBoundingClientRect().bottom),
+      )),
+    );
+  const bar = await selectionBar.boundingBox();
+  expect(await lowest()).toBeLessThanOrEqual(bar?.y ?? 0);
+  // Its settings scroll in what is left; its name stays.
+  await expect(selectionBar.getByRole('heading')).toBeInViewport({ ratio: 1 });
+  await expect(selectionBar.getByRole('spinbutton').first()).toBeInViewport();
+
+  const box = await pointsOn(page).last().boundingBox();
+  if (!box) throw new Error('no point');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 40, { steps: 4 });
+  await expect(selectionBar).toHaveCSS('opacity', '0');
+  await page.mouse.up();
+  await expect(selectionBar).toHaveCSS('opacity', '1');
+  await expect
+    .poll(async () => (await selectionBar.boundingBox())?.y ?? 0)
+    .toBeGreaterThanOrEqual((await lowest()) - 1);
+});
