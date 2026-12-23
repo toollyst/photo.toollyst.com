@@ -8,7 +8,11 @@ import { expect } from './fixtures';
  * is cancelled. Nothing goes to the network.
  */
 
-type Held = Window & { __sendModelBytes?: (bytes: number) => void };
+type Held = Window & {
+  __sendModelBytes?: (bytes: number) => void;
+  /** How many downloads are held. */
+  __heldDownloads?: () => number;
+};
 
 export async function holdModelDownloads(page: Page) {
   await page.addInitScript(() => {
@@ -17,6 +21,7 @@ export async function holdModelDownloads(page: Page) {
     (window as Held).__sendModelBytes = (bytes) => {
       for (const body of bodies) body.enqueue(new Uint8Array(bytes));
     };
+    (window as Held).__heldDownloads = () => bodies.length;
     window.fetch = (input, init) => {
       const url =
         typeof input === 'string'
@@ -37,9 +42,11 @@ export async function holdModelDownloads(page: Page) {
     };
   });
   return {
-    /** Lets `bytes` more of each held download come. */
-    send: (bytes: number) =>
-      page.evaluate((n) => (window as Held).__sendModelBytes?.(n), bytes),
+    /** Lets `bytes` more of each held download come, once one has been asked for. */
+    send: async (bytes: number) => {
+      await page.waitForFunction(() => (window as Held).__heldDownloads?.());
+      await page.evaluate((n) => (window as Held).__sendModelBytes?.(n), bytes);
+    },
   };
 }
 

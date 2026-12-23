@@ -348,13 +348,18 @@ export function startAgents({
     changed();
   });
 
-  // Claude Desktop on this Mac. Tests name where it is (or 'none').
+  // Claude Desktop on this Mac. Tests name where it is (or 'none'), and
+  // run as on a Mac new enough for it, whatever they run on.
   const claudeDesktop = () => {
     const place = testEnv('PHOTO_DESKTOP_CLAUDE_APP');
     return findClaudeDesktop(
       place === undefined
         ? {}
-        : { places: place && place !== 'none' ? [place] : [] },
+        : {
+            platform: 'darwin',
+            osRelease: '25.0.0',
+            places: place && place !== 'none' ? [place] : [],
+          },
     );
   };
   handle(CHANNELS.agents.findClaudeDesktop, (): ClaudeDesktopCheck => {

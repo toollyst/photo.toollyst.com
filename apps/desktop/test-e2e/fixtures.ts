@@ -13,9 +13,9 @@ import {
 
 /* ---------- a test image, made in code (test-assets) ---------- */
 
-import { solidPhoto } from '@photo/test-assets';
+import { keyShown, solidPhoto } from '@photo/test-assets';
 
-export { solidPhoto };
+export { keyShown, solidPhoto };
 
 /* ---------- folders a test makes ---------- */
 

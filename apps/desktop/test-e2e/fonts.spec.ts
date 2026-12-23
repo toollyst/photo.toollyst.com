@@ -9,7 +9,7 @@ import {
 } from './fixtures';
 
 /*
- * The fonts installed on this Mac, as Photoshop's font menu lists them: the
+ * The fonts installed on this computer, as Photoshop's font menu lists them: the
  * app's window reads them (Local Font Access), an agent finds one, and text
  * set in it goes into an SVG as the font's own letters, read from the
  * device by its name. A device font (Serif) outlines from the installed
@@ -29,11 +29,13 @@ test('lists the fonts installed here, and text in one outlines from its file', a
   expect(
     (all.structuredContent as { fonts: unknown[] }).fonts.length,
   ).toBeGreaterThan(0);
-  // Every Mac has Helvetica.
-  const { fonts } = (
-    await agent.callTool('installed_fonts', { query: 'helvetica' })
-  ).structuredContent as { fonts: { font: string; name: string }[] };
-  expect(fonts[0].font).toMatch(/^l:Helvetica/);
+  // One every such machine has.
+  const family =
+    { darwin: 'Helvetica', win32: 'Arial' }[process.platform as string] ??
+    'Liberation Sans';
+  const { fonts } = (await agent.callTool('installed_fonts', { query: family }))
+    .structuredContent as { fonts: { font: string; name: string }[] };
+  expect(fonts[0]?.font).toContain(`l:${family.replace(' ', '')}`);
 
   const added = await agent.callTool('add_layer', {
     photoId: null,
@@ -68,7 +70,7 @@ test('lists the fonts installed here, and text in one outlines from its file', a
   await agent.close();
 });
 
-test('text in the Serif device font outlines from the Mac’s own Georgia', async ({
+test('text in the Serif device font outlines from this computer’s own Georgia or Times', async ({
   launch,
 }) => {
   const { page } = await launch();
@@ -100,7 +102,17 @@ test('text in the Serif device font outlines from the Mac’s own Georgia', asyn
   ).find((item) => item.type === 'resource')?.resource;
   const markup =
     resource?.text ?? Buffer.from(resource?.blob ?? '', 'base64').toString();
-  expect(markup).toContain('<path');
-  expect(markup).not.toContain('<image');
+  // A Linux without either has no face to read: a picture of the letters.
+  const has = async (query: string) =>
+    (
+      (await agent.callTool('installed_fonts', { query }))
+        .structuredContent as {
+        fonts: { font: string }[];
+      }
+    ).fonts.some(({ font }) => /^l:(Georgia|Times)/.test(font));
+  const outlined = (await has('Georgia')) || (await has('Times'));
+  if (process.platform !== 'linux') expect(outlined).toBe(true);
+  expect(markup.includes('<path')).toBe(outlined);
+  expect(markup.includes('<image')).toBe(!outlined);
   await agent.close();
 });

@@ -510,10 +510,17 @@ export function watchVideo(
       if (!context) return null;
       const pixels: number[][][] = [];
       for (const at of moments) {
+        // `seeked` can come before the frame there is the one drawn: its
+        // own frame is waited for too (none comes for the frame shown now).
+        const shown = new Promise<void>((resolve) => {
+          video.requestVideoFrameCallback(() => resolve());
+          setTimeout(resolve, 1000);
+        });
         await new Promise<void>((resolve) => {
           video.onseeked = () => resolve();
           video.currentTime = at;
         });
+        await shown;
         context.drawImage(video, 0, 0);
         pixels.push(
           points.map(([x, y]) => {

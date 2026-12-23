@@ -127,15 +127,17 @@ test('the 8-bit engine says it lacks a mode only the GPU engine has, not drawing
   await setValues(page, red.stepId as string, { blend: 'linear-burn' });
   // Not drawn at all: as Normal it would be red.
   expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([255, 255, 255]);
-  const { failed } = await call(page, 'get_photo', {
-    photoId: null,
-    detail: null,
-  });
-  expect(failed).toEqual([
-    {
-      stepId: red.stepId,
-      error:
-        'Linear burn blends only in the 32-bit engine, which isn’t on yet.',
-    },
-  ]);
+  // Told once the photo's own run has come to it.
+  await expect
+    .poll(async () => {
+      const read = { photoId: null, detail: null };
+      return (await call(page, 'get_photo', read)).failed;
+    })
+    .toEqual([
+      {
+        stepId: red.stepId,
+        error:
+          'Linear burn blends only in the 32-bit engine, which isn’t on yet.',
+      },
+    ]);
 });

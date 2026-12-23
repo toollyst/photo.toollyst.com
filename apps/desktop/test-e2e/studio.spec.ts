@@ -1,5 +1,6 @@
 import {
   expect,
+  keyShown,
   layerRows,
   openPhotos,
   photoName,
@@ -38,10 +39,10 @@ test('the app opens on Home, light or dark as the system is', async ({
     home.getByRole('button', { name: 'Start with AI' }),
   ).toBeVisible();
   await expect(
-    home.getByRole('button', { name: 'Open a photo ⌘O' }),
+    home.getByRole('button', { name: `Open a photo ${keyShown('⌘O')}` }),
   ).toBeVisible();
   await expect(
-    home.getByRole('button', { name: 'New canvas ⌘N' }),
+    home.getByRole('button', { name: `New canvas ${keyShown('⌘N')}` }),
   ).toBeVisible();
   // Nothing made yet: Recent, empty.
   await expect(home.getByRole('heading', { name: /^Recent/ })).toBeVisible();
@@ -84,7 +85,9 @@ test('Start with AI offers Claude Desktop and Claude Code, and can wait', async 
 });
 
 test('New canvas makes a blank photo in the editor', async ({ page }) => {
-  await page.getByRole('button', { name: 'New canvas ⌘N' }).click();
+  await page
+    .getByRole('button', { name: `New canvas ${keyShown('⌘N')}` })
+    .click();
   const dialog = page.getByRole('dialog', { name: 'New canvas' });
   await dialog.getByRole('button', { name: /^Square/ }).click();
   await dialog.getByRole('button', { name: 'Black' }).click();
@@ -210,7 +213,7 @@ test('Settings… (⌘,) opens Settings with the app’s sections', async ({
   await expect(settings).toContainText('No AI is connected.');
   await settings.getByRole('tab', { name: 'Keys' }).click();
   await expect(settings.getByRole('tabpanel', { name: 'Keys' })).toContainText(
-    'Settings⌘,',
+    `Settings${keyShown('⌘,')}`,
   );
   await settings.getByRole('tab', { name: 'About' }).click();
   await expect(settings).toContainText(

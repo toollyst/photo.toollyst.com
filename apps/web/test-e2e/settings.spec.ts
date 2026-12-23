@@ -2,6 +2,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  keyShown,
   LONG_NAME,
   openWithPicker,
   photo,
@@ -70,10 +71,11 @@ test('opens from Home and the editor, with the web’s sections', async ({
     await expect(keys.getByRole('region', { name: group })).toBeVisible();
   }
   await expect(keys).toContainText('SelectV');
-  await expect(keys).toContainText('Duplicate⌘J');
+  await expect(keys).toContainText(`Duplicate${keyShown('⌘J')}`);
   // ⌘, is the app's menu: a browser keeps it.
-  await expect(keys).not.toContainText('⌘,');
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(keys).not.toContainText(keyShown('⌘,'));
+  // The section's own: the one before it may still be on its way out.
+  await keys.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
   await ui(page).topBar.getByRole('button', { name: 'Settings' }).click();
   await expect(dialog.getByRole('tab', { name: 'Keys' })).toHaveAttribute(
@@ -104,7 +106,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
     keys.getByRole('button', { name: new RegExp(`^${name} `) });
   await openKeys();
   await expect(keys.getByRole('button', { name: 'Reset all' })).toBeDisabled();
-  await expect(row('Duplicate')).toHaveText('⌘J');
+  await expect(row('Duplicate')).toHaveText(keyShown('⌘J'));
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'keys');
 
@@ -113,7 +115,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
   await expect(row('Duplicate')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Alt+d');
   await expect(row('Duplicate')).toHaveAttribute('aria-pressed', 'false');
-  await expect(row('Duplicate')).toHaveText('⌥D');
+  await expect(row('Duplicate')).toHaveText(keyShown('⌥D'));
   await expect(
     keys.getByRole('button', { name: 'Reset Duplicate' }),
   ).toBeVisible();
@@ -137,7 +139,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
   await layerRows.first().click({ button: 'right' });
   await expect(
     page.getByRole('menuitem', { name: /^Duplicate/ }),
-  ).toContainText('⌥D');
+  ).toContainText(keyShown('⌥D'));
   await page.keyboard.press('Escape');
 
   // A key another command has: it asks, and Use here takes it.
@@ -145,13 +147,13 @@ test('Keys binds every command again: it works, asks before taking a key, resets
   await row('Lock').click();
   await page.keyboard.press('Alt+d');
   const ask = page.getByRole('dialog').filter({ hasText: 'is used by' });
-  await expect(ask).toContainText('⌥D is used by Duplicate.');
+  await expect(ask).toContainText(`${keyShown('⌥D')} is used by Duplicate.`);
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(row('Lock')).toHaveText('/');
   await row('Lock').click();
   await page.keyboard.press('Alt+d');
   await ask.getByRole('button', { name: 'Use here' }).click();
-  await expect(row('Lock')).toHaveText('⌥D');
+  await expect(row('Lock')).toHaveText(keyShown('⌥D'));
   await expect(row('Duplicate')).toHaveText('None');
 
   // A fixed key is not taken.
@@ -177,19 +179,19 @@ test('Keys binds every command again: it works, asks before taking a key, resets
   // Kept on the device: the same after a reload, on Home too.
   await page.goto('/');
   await openSettings(page, 'Keys');
-  await expect(row('Lock')).toHaveText('⌥D');
+  await expect(row('Lock')).toHaveText(keyShown('⌥D'));
   await expect(row('Crop')).toHaveText('None');
 
   // One back, then all.
   await keys.getByRole('button', { name: 'Reset Lock' }).click();
   await expect(row('Lock')).toHaveText('/');
   await keys.getByRole('button', { name: 'Reset all' }).click();
-  await expect(row('Duplicate')).toHaveText('⌘J');
+  await expect(row('Duplicate')).toHaveText(keyShown('⌘J'));
   await expect(row('Crop')).toHaveText('C');
   await expect(keys.getByRole('button', { name: 'Reset all' })).toBeDisabled();
   await page.reload();
   await openSettings(page, 'Keys');
-  await expect(row('Duplicate')).toHaveText('⌘J');
+  await expect(row('Duplicate')).toHaveText(keyShown('⌘J'));
 });
 
 test('another language opens the page in it', async ({ page }) => {

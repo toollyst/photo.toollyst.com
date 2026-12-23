@@ -20,6 +20,7 @@ import {
 export {
   crc32,
   heicPhoto,
+  keyShown,
   makePng,
   photo,
   pixelPng,
@@ -1001,6 +1002,9 @@ export const test = base.extend<{
       await context.addInitScript(() => {
         delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
       });
+      // Heard from the start: Playwright turns the event on while it is
+      // listened to, and a key can open the picker before that is done.
+      context.on('page', (tab) => tab.on('filechooser', () => {}));
       await use(undefined);
     },
     { auto: true },

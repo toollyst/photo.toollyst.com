@@ -49,6 +49,8 @@ const TWO_UP = {
 const red = ([r, g, b]: number[]) => r > 200 && g < 60 && b < 60;
 const blue = ([r, g, b]: number[]) => r < 60 && g < 60 && b > 200;
 const white = ([r, g, b]: number[]) => r > 230 && g > 230 && b > 230;
+/** White letters on red: thin ones never reach full white, but only they have green and blue. */
+const lettered = ([r, g, b]: number[]) => r > 200 && g > 150 && b > 150;
 const dark = ([r]: number[]) => r < 128;
 
 async function photos(page: Page) {
@@ -243,7 +245,7 @@ test('makes a book: a cover with its title over the first photo, then layouts in
   expect([picture.width, picture.height]).toEqual([200, 200]);
   const [corner, ...letters] = picture.pixels;
   expect(red(corner)).toBe(true);
-  expect(letters.some(white)).toBe(true);
+  expect(letters.some(lettered)).toBe(true);
   // Set where it is put, larger, in a type of its own, with more words
   // on the cover as page text 0: white at the top and at the bottom now,
   // none where the title was.
@@ -287,9 +289,9 @@ test('makes a book: a cover with its title over the first photo, then layouts in
   const top = set.pixels.slice(0, 400);
   const was = set.pixels.slice(400, 600);
   const bottom = set.pixels.slice(600);
-  expect(top.filter(white).length).toBeGreaterThan(20);
-  expect(was.some(white)).toBe(false);
-  expect(bottom.some(white)).toBe(true);
+  expect(top.filter(lettered).length).toBeGreaterThan(20);
+  expect(was.some(lettered)).toBe(false);
+  expect(bottom.some(lettered)).toBe(true);
   // A page a photo, in their margins, as JPEG pages in a ZIP.
   const two = await book([wide, tall], {
     ...small,
