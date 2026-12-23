@@ -369,6 +369,28 @@
 }
 
 /*
+ * What a toast says is seen over whatever is open: sheets and dialogs share
+ * its layer (z-50) and, opened later, would cover it. While a phone's sheet
+ * is up it is said at the top of the window, off the sheet's buttons at the
+ * bottom (its height is the toast's own; until measured, about one's).
+ */
+[data-slot='toast-viewport'] {
+  z-index: 60;
+}
+body:has([data-slot='drawer-popup'][data-open]) [data-slot='toast-viewport'] {
+  bottom: calc(
+    100% -
+    max(1rem, env(safe-area-inset-top)) -
+    var(--toast-frontmost-height, 7rem)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='toast-viewport'] {
+    transition: bottom 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/*
  * A picture as wide as its column but no taller than a screen leaves it:
  * `pop-fit-40` keeps 40 spacing steps of the screen for the rest of the
  * section (padding, words above or below; the bar too in a first screen)
