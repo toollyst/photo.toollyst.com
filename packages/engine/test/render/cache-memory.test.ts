@@ -11,7 +11,7 @@ import {
 import { pixelsAt } from '../../src/render/pipeline';
 import type { StepJob, StepReport } from '../../src/render/protocol';
 import { openScratch } from '../../src/render/scratch';
-import { drop } from '../../src/render/sources';
+import { drop, sourceOf } from '../../src/render/sources';
 import {
   type Entry,
   NO_SETTINGS,
@@ -382,6 +382,44 @@ describe('a lost device', () => {
     expect(bitsOf(floatsOfStand(node.surface))).toEqual(bitsOf(step));
     expect(made.pictures).toBe(1);
     expect(node.surface.device).toBe(device);
+  });
+
+  it('is never what a photo’s source stays on, lost while the source is read back', async () => {
+    const { device: gpu } = standDevice();
+    const { folder } = scratchFolder();
+    const scratch = await openScratch(folder, 1 << 20);
+    const floats = ODD();
+    // Read back onto whichever device is open, the first time not at once.
+    let onto = gpu;
+    let read = () => {};
+    const waits = new Promise<void>((done) => {
+      read = done;
+    });
+    setScratch(scratch, {
+      ...codec,
+      device: async () => onto,
+      picture: async (...given) => {
+        await waits;
+        return codec.picture(...given);
+      },
+    });
+    const photo = openWith(photos, 'photo', 1, standSurface(gpu, floats));
+    // Let go to the scratch, then asked for again.
+    setMemoryBudget(1);
+    openWith(photos, 'newer', 2, standSurface(device, ODD()));
+    trim();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(photo.source).toBeNull();
+    const reading = sourceOf(photo);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    onto = device;
+    deviceWasLost(gpu);
+    read();
+    // Whoever asked meets the lost device, and asks again.
+    expect((await reading).device).toBe(gpu);
+    const again = await sourceOf(photo);
+    expect(again.device).toBe(device);
+    expect(bitsOf(floatsOfStand(again))).toEqual(bitsOf(floats));
   });
 
   it('is never spilled from: its pictures are gone', async () => {

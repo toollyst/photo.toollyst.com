@@ -17,7 +17,13 @@ import { fitsOnGpu, pictureOfColors } from './opened';
 import { shownPixels } from './pipeline';
 import type { SourceInfo } from './protocol';
 import { type PhotoState, photos, replaceRuns, tick } from './state';
-import { onDevice, pictureOf, type Surface, surfaceOf } from './surface';
+import {
+  isGone,
+  onDevice,
+  pictureOf,
+  type Surface,
+  surfaceOf,
+} from './surface';
 
 /*
  * Worker only. Each photo's file: decoded onto the GPU when it opens (at
@@ -90,9 +96,14 @@ async function restore(photo: PhotoState): Promise<Surface> {
   return decode(photo);
 }
 
-/** The decoded source, read back or decoded again if it was let go. */
+/**
+ * The decoded source, read back or decoded again if it was let go, or went
+ * with its device: one lost while it was being decoded or read back is
+ * kept after the photos let go of theirs (`forgetLost`).
+ */
 export function sourceOf(photo: PhotoState): Promise<Surface> {
-  if (photo.source) return Promise.resolve(photo.source);
+  const { source } = photo;
+  if (source && !isGone(source)) return Promise.resolve(source);
   photo.decoding ??= restore(photo).then(
     (surface) => {
       photo.decoding = null;
@@ -100,6 +111,7 @@ export function sourceOf(photo: PhotoState): Promise<Surface> {
         retire([surface]);
         throw new Error('This photo is not open.');
       }
+      if (photo.source) retire([photo.source]);
       photo.source = surface;
       photo.size = { width: surface.width, height: surface.height };
       return surface;
