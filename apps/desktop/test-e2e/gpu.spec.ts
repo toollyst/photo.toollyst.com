@@ -126,7 +126,7 @@ test('a machine whose GPU gives no adapter starts again once onto SwiftShader, i
   const stage = page.getByRole('region', { name: 'Photo' });
   await expect(stage).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.getByRole('img', { name: 'first.png' })).toBeVisible();
-  await expect(page.getByText('has no GPU the editor can use')).toHaveCount(1);
+  await expect(page.getByText('has no usable GPU')).toHaveCount(1);
   // Never a second relaunch.
   expect(relaunches(log)).toHaveLength(1);
 });
@@ -192,7 +192,7 @@ test('on SwiftShader from the start the photos are drawn, told once', async ({
   launch,
 }) => {
   const { page } = await launch({ env: { PHOTO_DESKTOP_SOFTWARE_GPU: '1' } });
-  const told = page.getByText('has no GPU the editor can use');
+  const told = page.getByText('has no usable GPU');
   await openPhotos(page, [solidPhoto('first.png', 320, 200, [200, 40, 40])]);
   await expect(told).toHaveCount(1);
   // Drawn: the stage has its picture and is not waiting on the engine.

@@ -261,7 +261,7 @@ export const editorPhoto: Messages = {
     '이 RAW 사진을 현상하지 못했습니다. 연결 상태를 확인하거나 Mac 앱에서 여세요.',
   'The file may be damaged. Try another photo.':
     '파일이 손상되었을 수 있습니다. 다른 사진으로 시도하세요.',
-  '{device} has no GPU the editor can use': '{device}에서 GPU를 쓸 수 없습니다',
+  '{device} has no usable GPU': '{device}에서 GPU를 쓸 수 없습니다',
   'Photos are drawn on the processor instead: the same result, more slowly.':
     '대신 프로세서로 사진을 그립니다. 결과는 같고, 더 느립니다.',
   'Opened at a smaller size': '더 작은 크기로 열었습니다',

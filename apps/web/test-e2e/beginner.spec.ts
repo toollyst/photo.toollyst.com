@@ -396,7 +396,7 @@ test('Export saves the format and size picked, and a project file', async ({
   // nothing, takes no focus, and everything below goes on under it.
   if (await onSoftwareAdapter(page)) {
     const notice = page.getByRole('dialog', {
-      name: 'This browser has no GPU the editor can use',
+      name: 'This browser has no usable GPU',
     });
     await expect(notice).toBeVisible();
     await expect(notice).not.toHaveAttribute('aria-modal', 'true');

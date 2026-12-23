@@ -107,7 +107,7 @@ function hearEngine() {
       if (!softwareNoticeDue()) return;
       toast.add({
         type: 'info',
-        title: translate('{device} has no GPU the editor can use', {
+        title: translate('{device} has no usable GPU', {
           device: translate(deviceTitle()),
         }),
         description: translate(
