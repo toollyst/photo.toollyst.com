@@ -31,7 +31,8 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle } from './edit';
-import { BOARD_TOOL, groupChain, isStepOn, zoneSpans } from './read';
+import { BOARD_TOOL, groupChain, isStepOn, stepZone, zoneSpans } from './read';
+import { stepLayers } from './step-layers';
 
 /**
  * The canvas changing size around what is on it (Canvas size, a new
@@ -430,9 +431,23 @@ export function reframeSteps(photo: PhotoDocument, how: Reframe): Step[] {
 }
 
 /**
+ * Whether a step only makes the whole picture larger or smaller, so a
+ * share of it is the same share after: an upscale, or a resize that
+ * neither cuts nor pads.
+ */
+const onlyScales = (step: Step) =>
+  step.toolId === 'layer:upscale' ||
+  (step.toolId === 'layer:resize' &&
+    (stepLayers(step) ?? []).every(
+      ({ props }) => props.mode !== 'exact' || props.fill === 'stretch',
+    ));
+
+/**
  * Where the picture the layers draw on is on the photo, in its pixels,
- * when crops alone change the canvas (`source` is the photo's size); null
- * when another canvas step does (a resize, a turn …).
+ * when crops alone change the canvas (`source` is the photo's size), or
+ * crops and then sizes (`onlyScales`: what is on it keeps its share of
+ * the crop's picture); null when another canvas step does (a turn, a
+ * border, a crop after a size …).
  */
 export function cropFrame(
   photo: PhotoDocument,
@@ -442,9 +457,14 @@ export function cropFrame(
   if (!tool) return null;
   const [start, end] = zoneSpans(photo).canvas;
   let frame = { x: 0, y: 0, width: source.width, height: source.height };
+  let sized = false;
   for (const step of photo.steps.slice(start, end)) {
     if (!isStepOn(photo, step)) continue;
-    if (step.toolId !== CROP_TOOL) return null;
+    if (onlyScales(step)) {
+      sized = true;
+      continue;
+    }
+    if (sized || step.toolId !== CROP_TOOL) return null;
     const { area, aspect } = valuesOf(tool, step);
     const size = { width: frame.width, height: frame.height };
     const kept = pixelRect(
@@ -460,6 +480,25 @@ export function cropFrame(
   }
   return frame;
 }
+
+/**
+ * Whether a layer of the photo has a place on the picture (a box, a
+ * stroke, a mask), so it would be somewhere else on it were the picture
+ * cut or padded under it: one `reframeStep` would move.
+ */
+export const hasPlacedLayers = (photo: Pick<PhotoDocument, 'steps'>): boolean =>
+  photo.steps.some(
+    (step) =>
+      stepZone(step) === 'layer' && reframeStep(step, SOME_REFRAME) !== step,
+  );
+
+/** The canvas a little smaller on each side, to see what would move. */
+const SOME_REFRAME: Reframe = {
+  from: { width: 1000, height: 1000 },
+  to: { width: 800, height: 900 },
+  at: { x: -70, y: -30 },
+  anchored: 'follow',
+};
 
 /**
  * The layers of `after` kept on the photo's pixels when its crops differ

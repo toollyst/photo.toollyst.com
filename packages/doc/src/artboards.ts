@@ -324,6 +324,102 @@ function shiftedLayout(
   };
 }
 
+/** How much wider and taller the canvas becomes, its picture scaled with it. */
+type Scale = { x: number; y: number };
+
+/** The steps with every page scaled with the picture, its edges on whole pixels. */
+export function scaledArtboards(steps: Step[], by: Scale): Step[] {
+  const tool = getTool(ARTBOARDS_TOOL);
+  if (!tool) return steps;
+  return steps.map((step) => {
+    if (step.toolId !== ARTBOARDS_TOOL) return step;
+    const boards = (valuesOf(tool, step).boards as Artboard[]).map((board) => {
+      const x = Math.round(board.x * by.x);
+      const y = Math.round(board.y * by.y);
+      return {
+        ...board,
+        x,
+        y,
+        width: Math.max(1, Math.round((board.x + board.width) * by.x) - x),
+        height: Math.max(1, Math.round((board.y + board.height) * by.y) - y),
+      };
+    });
+    return { ...step, values: { ...step.values, boards: cleanBoards(boards) } };
+  });
+}
+
+/**
+ * What the layout holds in the canvas's pixels scaled with the picture:
+ * guides, the slices' boxes, the counts, the perspective grid and the
+ * bleed. The grid's spacing is a measure of its own and stays.
+ */
+export function scaledLayout(
+  layout: DocumentLayout,
+  by: Scale,
+): DocumentLayout {
+  const { guides, perspective, counts, slices, bleed } = layout;
+  // One length for both ways: the ratio, or its middle when let go.
+  const both = by.x === by.y ? by.x : Math.sqrt(by.x * by.y);
+  const scale = <P extends { x: number; y: number }>(point: P): P => ({
+    ...point,
+    x: tidy(point.x * by.x),
+    y: tidy(point.y * by.y),
+  });
+  return {
+    ...layout,
+    ...(guides?.length
+      ? {
+          guides: guides.map((guide) => ({
+            ...guide,
+            at: tidy(guide.at * by[guide.axis]),
+          })),
+        }
+      : {}),
+    ...(slices?.length
+      ? {
+          slices: slices.map((slice) =>
+            slice.box
+              ? {
+                  ...slice,
+                  box: {
+                    ...scale(slice.box),
+                    width: tidy(slice.box.width * by.x),
+                    height: tidy(slice.box.height * by.y),
+                  },
+                }
+              : slice,
+          ),
+        }
+      : {}),
+    ...(counts?.length
+      ? {
+          counts: counts.map((group) => ({
+            ...group,
+            points: group.points.map(scale),
+          })),
+        }
+      : {}),
+    ...(bleed ? { bleed: tidy(bleed * both) } : {}),
+    ...(perspective
+      ? {
+          perspective: {
+            ...perspective,
+            left: scale(perspective.left),
+            origin: scale(perspective.origin),
+            ...(perspective.right ? { right: scale(perspective.right) } : {}),
+            ...(perspective.vertical
+              ? { vertical: scale(perspective.vertical) }
+              : {}),
+            cell: tidy(perspective.cell * both),
+          },
+        }
+      : {}),
+  };
+}
+
+/** A pixel place to a thousandth, as guides are kept. */
+const tidy = (n: number) => Math.round(n * 1000) / 1000;
+
 /** Where a page of `size` goes after the others: to the right, or in a new row when too wide. */
 function nextPlace(
   boards: readonly Artboard[],
