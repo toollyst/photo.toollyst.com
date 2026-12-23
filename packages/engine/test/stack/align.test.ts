@@ -105,3 +105,22 @@ describe('Aligning photos', () => {
     });
   }
 });
+
+describe('Aligning copies a float’s rounding apart', () => {
+  // The GPU's small copies and the CPU's differ by a float's last bit: the
+  // warp must be the same, or a pixel at the edge of what a photo covers
+  // is covered by one and not by the other (`stack 5`, gpu-parity.spec.ts).
+  it('finds the very same warp', () => {
+    const [width, height] = [200, 136];
+    for (const move of MOVES) {
+      const reference = scene(width, height, MOVES[0]);
+      const moving = scene(width, height, move, 0.55);
+      const nudged = moving.map((v, i) =>
+        Math.fround(v + ((i % 3) - 1) * 6e-8),
+      );
+      expect(alignAffine(reference, nudged, width, height)).toEqual(
+        alignAffine(reference, moving, width, height),
+      );
+    }
+  });
+});

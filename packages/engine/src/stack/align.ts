@@ -237,6 +237,28 @@ const edgeLayer = (gray: Float32Array, width: number, height: number) => ({
   data: edgesOf(gray, width, height),
 });
 
+/** A warp's places in 1/1024ths of a pixel, and its slopes as finely over 1024 pixels. */
+const PLACE = 2 ** 10;
+const SLOPE = 2 ** 20;
+
+/**
+ * `warp` on a grid far finer than an alignment tells apart, so copies a
+ * float's rounding apart (the GPU's and the CPU's) give the very same
+ * one: which pixels a photo covers turns on it.
+ */
+const settled = (warp: Warp): Warp => {
+  const [a, b, c, d, e, f] = warp;
+  const on = (v: number, grid: number) => Math.round(v * grid) / grid + 0;
+  return [
+    on(a, SLOPE),
+    on(b, SLOPE),
+    on(c, SLOPE),
+    on(d, SLOPE),
+    on(e, PLACE),
+    on(f, PLACE),
+  ];
+};
+
 /**
  * Lines photos up with `reference` (gray, `width` × `height`): what the
  * reference gives every alignment (its edges' pyramid, each level's
@@ -265,7 +287,7 @@ export function aligner(
       warp = refine(templates[level], moves[level], warp);
       if (!coarse) warp = refine(templates[level], moves[level], warp);
     }
-    return warp;
+    return settled(warp);
   };
 }
 
