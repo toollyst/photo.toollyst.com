@@ -54,6 +54,11 @@ export type Grid = {
   plane: PlaneReader | null;
   /** Its texture was made for it, and goes with it (`Rows.close`). */
   readonly owned: boolean;
+  /**
+   * For a grid read from elsewhere (`plane`): all of it as a texture where
+   * it is on the GPU now, held till `done`; null where it isn't.
+   */
+  onGpu?(): Promise<{ texture: GPUTexture; done(): void } | null>;
 };
 
 /** A pass: `inputs` grids in (`in0`…, at most `MOST_INPUTS`), one out. */
@@ -937,7 +942,8 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
       };
       /**
        * An input's rows that rows `from`–`to` read: a grid on the GPU
-       * whole, one in a plane put up, let go once it is used.
+       * whole, as is one kept elsewhere that is there now; one in a plane
+       * put up, let go once it is used.
        */
       const put = async (
         { grid, reads }: BandInput,
@@ -953,6 +959,14 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
               top: 0,
             },
             done: () => {},
+          };
+        }
+        const there = await grid.onGpu?.();
+        if (there) {
+          const { width, height } = grid;
+          return {
+            bound: { texture: there.texture, width, height, top: 0 },
+            done: there.done,
           };
         }
         if (!grid.plane) throw new Error(`${kernel.name}: a grid let go.`);

@@ -740,7 +740,7 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
   expect(
     Object.keys(apart).filter((key) => /^tiled panorama \d+$/.test(key)).length,
   ).toBeGreaterThan(2);
-  for (const kind of ['stack', 'panorama']) {
+  for (const kind of ['stack', 'read stack', 'panorama']) {
     expect(
       Object.keys(apart).filter((key) =>
         new RegExp(`^spilled ${kind} \\d+$`).test(key),

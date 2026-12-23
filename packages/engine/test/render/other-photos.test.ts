@@ -34,6 +34,7 @@ import {
   waitingOn,
 } from '../../src/render/state';
 import {
+  pictureOf,
   type Surface,
   spillSurface,
   surfaceBytes,
@@ -882,6 +883,35 @@ describe('another photo a long step reads', () => {
     await swept();
     expect(c.source).toBeNull();
     expect(isClosed(onGpu)).toBe(true);
+    expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(1)));
+    other.done();
+  });
+
+  it('is bound where it is on the GPU, held only while a band reads it', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    setScratch(scratch, standCodec(device).codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    const kept = c.source as Surface;
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    const there = await other.onGpu();
+    expect(there?.picture).toBe(pictureOf(kept));
+    // Memory is short: it stays while the band reads it, and goes after.
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(isClosed(kept)).toBe(false);
+    there?.done();
+    await swept();
+    trim();
+    await swept();
+    expect(isClosed(kept)).toBe(true);
+    // On the scratch now: its rows are read there, never all put up.
+    expect(await other.onGpu()).toBeNull();
     expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(1)));
     other.done();
   });

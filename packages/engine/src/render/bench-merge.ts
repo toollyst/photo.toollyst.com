@@ -341,13 +341,24 @@ async function rendered(
   input: Picture,
   other: Picture,
   scale: number,
+  /** The other photo read back a band at a time, as one on the scratch is, never bound as it is. */
+  read = false,
 ): Promise<Floats> {
   const render = gpuRenderers[entry.kind as LayerKind];
   if (!render) throw new Error(`"${entry.kind}" has no GPU renderer yet.`);
+  const context = contextOf(device, other, scale);
   const made = await render(
     input,
     props as never,
-    contextOf(device, other, scale),
+    read
+      ? {
+          ...context,
+          photo: (id) => {
+            const photo = context.photo(id);
+            return photo && { ...photo, onGpu: async () => null };
+          },
+        }
+      : context,
   );
   const out = await floatsWith(device, made);
   if (made !== input) closePicture(device, made);
@@ -923,7 +934,8 @@ function memoryScratch(): Scratch {
  * The case made past a budget far too small for it (`SPILLED_BUDGET`), a
  * band at a time through a scratch in memory (`stack/spilled.ts`),
  * against it made in memory: `spilled kind n`, the floats whose bits
- * differ (0: the same pixels); for a panorama whose edges are filled
+ * differ (0: the same pixels; a stack's other shot read back too, `spilled
+ * read stack n`); for a panorama whose edges are filled
  * (tile by tile there), `spilled fill kind n`, the largest difference in
  * levels (reported). A size apart is a NaN.
  */
@@ -936,32 +948,35 @@ async function spilledApart(
   other: Picture,
 ): Promise<Record<string, number>> {
   const whole = await rendered(device, entry, props, input, other, 1);
-  const budget = memoryBudget();
-  const scratch = scratchNow();
-  keepMemoryBudget(SPILLED_BUDGET);
-  keepScratch(memoryScratch());
-  let spilled: Floats;
-  try {
-    spilled = await rendered(device, entry, props, input, other, 1);
-  } finally {
-    keepMemoryBudget(budget);
-    keepScratch(scratch);
-  }
   const filled = entry.given.fillEdges === true;
-  const key = `spilled ${filled ? 'fill ' : ''}${entry.kind} ${n}`;
-  if (sizeApart(spilled, whole)) return { [key]: Number.NaN };
-  if (filled) return { [key]: farthest(spilled.data, whole.data) };
-  const a = new Uint32Array(
-    spilled.data.buffer,
-    spilled.data.byteOffset,
-    spilled.data.length,
-  );
-  const b = new Uint32Array(
-    whole.data.buffer,
-    whole.data.byteOffset,
-    whole.data.length,
-  );
+  const out: Record<string, number> = {};
+  // A stack's other shots bound as they are on the GPU, then read back a
+  // band at a time, as from the scratch.
+  for (const read of entry.kind === 'stack' ? [false, true] : [false]) {
+    const budget = memoryBudget();
+    const scratch = scratchNow();
+    keepMemoryBudget(SPILLED_BUDGET);
+    keepScratch(memoryScratch());
+    let spilled: Floats;
+    try {
+      spilled = await rendered(device, entry, props, input, other, 1, read);
+    } finally {
+      keepMemoryBudget(budget);
+      keepScratch(scratch);
+    }
+    const key = `spilled ${read ? 'read ' : ''}${filled ? 'fill ' : ''}${entry.kind} ${n}`;
+    if (sizeApart(spilled, whole)) out[key] = Number.NaN;
+    else if (filled) out[key] = farthest(spilled.data, whole.data);
+    else out[key] = bitsApart(spilled.data, whole.data);
+  }
+  return out;
+}
+
+/** How many of two pictures' floats differ in a bit. */
+function bitsApart(one: Float32Array, two: Float32Array): number {
+  const a = new Uint32Array(one.buffer, one.byteOffset, one.length);
+  const b = new Uint32Array(two.buffer, two.byteOffset, two.length);
   let apart = 0;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) apart++;
-  return { [key]: apart };
+  return apart;
 }

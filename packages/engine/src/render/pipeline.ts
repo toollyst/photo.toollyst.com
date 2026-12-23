@@ -285,6 +285,18 @@ function otherPhoto(
         }
       }
     },
+    async onGpu() {
+      const where = (await back) ?? (await now());
+      if (!where.device) return null;
+      pin([where]);
+      try {
+        onDevice(where, await gpuDevice());
+        return { picture: pictureOf(where), done: () => unpin([where]) };
+      } catch (error) {
+        unpin([where]);
+        throw error;
+      }
+    },
     letGo() {
       letBack();
       if (!at.device || stays()) return;

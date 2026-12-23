@@ -11,6 +11,7 @@ import {
   rowsInMemory,
   rowsSpilled,
 } from '../../src/render/gpu/bands';
+import { gridOfPhoto, type OtherPhoto } from '../../src/render/gpu/other-photo';
 import {
   emptyPool,
   newPicture,
@@ -1334,6 +1335,67 @@ describe('the GPU merge, pass by pass', () => {
           mode,
         ),
       ).rejects.toThrow(`${pass}: ${filter} error`);
+    }
+  });
+
+  it('past memory, binds shots on the GPU as they are, a pass’s at a time, the same floats', async () => {
+    const all = shots();
+    for (const mode of ['hdr', 'focus', 'mean', 'median']) {
+      const { warps, picks } = many(mode, 24);
+      const layers = picks.map((k) => all[k]);
+      const whole = await merged(
+        rowsInMemory(fakeGpu().device),
+        layers,
+        warps,
+        mode,
+      );
+      const { device } = fakeGpu();
+      const pool = new SpillPool(24 * 1024, memoryDisk());
+      const output = newPicture(device, W, H);
+      const holding = new Set<number>();
+      let most = 0;
+      let bound = 0;
+      let read = 0;
+      const given = layers.map((layer, k): GpuShot => {
+        const picture = pictureOf(device, layer);
+        if (!k) return { image: gridOfPicture(picture), warp: warps[k] };
+        const floats = floatsOn(picture);
+        const photo: OtherPhoto = {
+          width: W,
+          height: H,
+          picture: async () => {
+            throw new Error('Never put up whole.');
+          },
+          rows: async (top, bottom) => {
+            read++;
+            return floats.slice(top * W * 4, bottom * W * 4);
+          },
+          // Every fifth is on the scratch: read a band of rows at a time.
+          onGpu: async () => {
+            if (k % 5 === 0) return null;
+            expect(holding.has(k)).toBe(false);
+            holding.add(k);
+            most = Math.max(most, holding.size);
+            bound++;
+            return { picture, done: () => holding.delete(k) };
+          },
+          letGo() {},
+        };
+        return { image: gridOfPhoto(photo, pool), warp: warps[k] };
+      });
+      await mergeOn(
+        rowsSpilled(device, pool),
+        given,
+        mode,
+        gridOfPicture(output),
+      );
+      expect(sameBits(floatsOn(output), whole), mode).toBe(true);
+      expect(bound, mode).toBeGreaterThan(0);
+      expect(read, mode).toBeGreaterThan(0);
+      // Never all 24 held: what one pass binds, let go after it.
+      expect(most, mode).toBeLessThanOrEqual(4);
+      expect(holding.size, mode).toBe(0);
+      expect(pool.held, mode).toBe(0);
     }
   });
 

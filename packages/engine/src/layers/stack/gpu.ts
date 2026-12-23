@@ -7,7 +7,7 @@ import {
 } from '../../render/gpu/bands';
 import { WGSL_F64, WGSL_GRAY601_D } from '../../render/gpu/f64';
 import { BUFFER, MAP_READ } from '../../render/gpu/flags';
-import { type OtherPhoto, planeOfPhoto } from '../../render/gpu/other-photo';
+import { gridOfPhoto, type OtherPhoto } from '../../render/gpu/other-photo';
 import { computePipeline } from '../../render/gpu/pass';
 import {
   closePicture,
@@ -216,10 +216,10 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
         const planes: Plane[] = [];
         try {
           for (const other of others) {
-            // Read a band of rows at a time from where the engine keeps
-            // it, never all put up; a shot of another size is put up
+            // Read a band of rows at a time where the engine keeps it: on
+            // the GPU as it is, off the scratch only those rows; a shot of another size is put up
             // alone and sized in parts, into the pool.
-            let image = gridOfPlane(planeOfPhoto(other, pool));
+            let image = gridOfPhoto(other, pool);
             if (other.width !== width || other.height !== height) {
               try {
                 const plane = await planeOfPicture(

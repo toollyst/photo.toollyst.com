@@ -1,4 +1,5 @@
 import type { Box, PlaneReader, SpillPool } from '../../core/spill-plane';
+import { type Grid, gridOfPlane } from './bands';
 import { floatsOf, type Picture } from './picture';
 
 /*
@@ -27,6 +28,12 @@ export type OtherPhoto = {
    * caller's.
    */
   rows(top: number, bottom: number): Promise<Float32Array>;
+  /**
+   * Its picture where it is on the GPU now, held till `done`: for one
+   * pass over some of its rows, with nothing read back or put up. Null
+   * where it is on the scratch.
+   */
+  onGpu(): Promise<{ picture: Picture; done(): void } | null>;
   /** Done with its picture before the step is: the engine may let it go (to the scratch). */
   letGo(): void;
 };
@@ -47,6 +54,7 @@ export function otherOfPicture(
         width: picture.width,
         height: bottom - top,
       }),
+    onGpu: async () => ({ picture, done: () => {} }),
     letGo: () => {},
   };
 }
@@ -65,7 +73,7 @@ export async function pictureOfPhoto(
  * (`render/gpu/bands.ts`'s spilled passes): each part only its rows,
  * from wherever the engine keeps it, counted in the pool until given back.
  */
-export function planeOfPhoto(other: OtherPhoto, pool: SpillPool): PlaneReader {
+function planeOfPhoto(other: OtherPhoto, pool: SpillPool): PlaneReader {
   const { width, height } = other;
   return {
     width,
@@ -93,3 +101,17 @@ export function planeOfPhoto(other: OtherPhoto, pool: SpillPool): PlaneReader {
     },
   };
 }
+
+/**
+ * Another photo as a grid of a pass made a band at a time: bound as it is
+ * where the engine has it on the GPU, only while a band reads it (held to
+ * the end, 80 shots would be); its rows read and put up where it is on the
+ * scratch. The same pixels either way.
+ */
+export const gridOfPhoto = (other: OtherPhoto, pool: SpillPool): Grid => ({
+  ...gridOfPlane(planeOfPhoto(other, pool)),
+  async onGpu() {
+    const there = await other.onGpu();
+    return there && { texture: there.picture.texture, done: there.done };
+  },
+});
