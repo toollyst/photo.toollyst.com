@@ -17,3 +17,12 @@ runs:
         path: .turbo/cache
         key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
         restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+    # The system's own text in Inter, as on a designed desktop: the tests
+    # measure letters, and the runner's fallback (DejaVu) has others.
+    - if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq fonts-inter
+        sudo cp .github/actions/setup/prefer-inter.conf /etc/fonts/conf.d/56-prefer-inter.conf
+        fc-match system-ui | grep Inter
+      shell: bash
