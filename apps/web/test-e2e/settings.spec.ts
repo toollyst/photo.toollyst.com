@@ -281,6 +281,35 @@ test('a download’s count fits its column at the narrowest window, and holds it
   ).toBeVisible();
 });
 
+test('a section picked takes the last one’s place at once, never laid out beside it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const dialog = await openSettings(page, 'About');
+  await expect(dialog.getByRole('tabpanel')).toHaveCount(1);
+  // Every frame: how many sections show, and how wide each is.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    (window as unknown as { seen: Set<string> }).seen = seen;
+    const look = () => {
+      const widths = [...document.querySelectorAll('[role="tabpanel"]')]
+        .map((panel) => Math.round(panel.getBoundingClientRect().width))
+        .filter((width) => width > 0);
+      seen.add(widths.join(' and '));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (const section of ['Your work', 'Keys', 'General']) {
+    await dialog.getByRole('tab', { name: new RegExp(`^${section}`) }).click();
+    await expect(dialog.getByRole('tabpanel')).toHaveCount(1);
+  }
+  const seen = await page.evaluate(() => [
+    ...(window as unknown as { seen: Set<string> }).seen,
+  ]);
+  expect(seen).toHaveLength(1);
+});
+
 test('Your work keeps Recent, asking before it forgets', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png', 640, 400)]);

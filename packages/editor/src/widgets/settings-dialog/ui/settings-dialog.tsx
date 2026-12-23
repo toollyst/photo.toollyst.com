@@ -79,10 +79,11 @@ export function SettingsDialog() {
             </TabsList>
           </div>
           {sections.map(({ id, title, Pane }) => (
+            // Both in the one place while one goes for the other.
             <TabsContent
               key={id}
               value={id}
-              className="@container/settings flex min-h-0 min-w-0 flex-col gap-[22px] overflow-y-auto px-5 pt-[18px] pb-6 text-(length:--text-ui) scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent sm:px-7 sm:pt-[22px]"
+              className="@container/settings row-start-2 flex sm:col-start-2 sm:row-start-1 data-ending-style:hidden min-h-0 min-w-0 flex-col gap-[22px] overflow-y-auto px-5 pt-[18px] pb-6 text-(length:--text-ui) scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent sm:px-7 sm:pt-[22px]"
             >
               <div className="flex min-h-[34px] items-center gap-3">
                 <h3 className="m-0 flex-1 text-(length:--text-title) font-medium whitespace-nowrap">
