@@ -1,11 +1,12 @@
-# E-03's diagnosis, on the runners alone: what the font, paste, merge and
-# text golden failures come from. Gone once read (docs/build/items/E-03.md).
-name: E-03 diagnosis
+# E-03, once: two text goldens recorded again on this Mac, whose system
+# draws its font otherwise than the Mac they came from. Gone once the file
+# is committed (docs/build/items/E-03.md).
+name: E-03 goldens
 
 on:
   push:
     branches: [feat/gpu-engine]
-    paths: ['.github/workflows/e03-diag.yml', 'apps/web/test-e2e/diag/**']
+    paths: ['.github/workflows/e03-diag.yml']
 
 permissions:
   contents: read
@@ -16,91 +17,29 @@ env:
   NEXT_PUBLIC_ADS_ENABLED: 'false'
   NEXT_PUBLIC_ANALYTICS_ENABLED: 'false'
   NEXT_PUBLIC_E2E: 'true'
-  DIAG: '1'
+  G3_RECORD_CASES: 'text anywhere, turned, see-through|text repeated'
+  G3_RECORD_WHY: "macOS 26.7's system font: at the commit they were recorded at (80502a46) and in the same browser, the same engine draws these letters otherwise on it"
+  GOLDENS: apps/web/test-e2e/engine/goldens/g3
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: ./.github/actions/setup
-      - run: pnpm exec turbo run build build:site --filter=@photo/web
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: web
-          path: |
-            apps/web/out
-            apps/web/out-site
-          retention-days: 3
-
-  linux:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with: { name: web, path: apps/web }
-      - run: pnpm --filter @photo/web exec playwright install --with-deps chromium
-      - run: for f in sans-serif system-ui serif monospace Roboto Arial 'sans-serif:lang=ko'; do echo "$f -> $(fc-match "$f")"; done; fc-list | sed 's/:.*//' | xargs -n1 dirname | sort | uniq -c
-      - run: pnpm --filter @photo/web exec playwright test --project=diag diag/linux --workers=1 --retries=0 --reporter=line
-
-  mac:
-    needs: build
-    runs-on: macos-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        run:
-          - '--project=diag diag/mac -g photos'
-          - '--project=diag diag/mac -g long'
-          - '--project=engine-gpu'
-          - '--project=engine engine/library.spec.ts:195 engine/effects.spec.ts engine/merge-photos.spec.ts --repeat-each=3'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with: { name: web, path: apps/web }
-      - run: sw_vers; sysctl hw.memsize; df -h /tmp
-      - run: pnpm --filter @photo/web exec playwright install chromium
-      - run: pnpm --filter @photo/web exec playwright test ${{ matrix.run }} --workers=1 --retries=0 --reporter=line
-
-  # The goldens drawn on this Mac by the 8-bit engine, at the commit they
-  # were recorded at and now.
   golden:
     runs-on: macos-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: ['80502a46c083abb69c170c69388574cdba1bea2c', 'feat/gpu-engine']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: { ref: '${{ matrix.ref }}' }
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 22 }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run build --filter=@photo/web
-      - run: pnpm --filter @photo/web exec playwright install chromium
-      - run: G3_RECORD=1 pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "drawing cases, frozen" --workers=1 --retries=0 --reporter=line
-      - run: echo "name=drawing-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-        id: at
-        if: always()
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: ${{ steps.at.outputs.name }}
-          path: apps/web/test-e2e/engine/goldens/g3/drawing.json
-
-  desktop:
-    runs-on: macos-latest
-    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
-      - run: pnpm exec turbo run build --filter=@photo/desktop
-      - run: pnpm --filter @photo/desktop exec playwright test --project=gpu --workers=1 --retries=0 --reporter=line
+      - run: sw_vers
+      - run: pnpm exec turbo run build --filter=@photo/web
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - name: Record twice, the same
+        run: |
+          record() { G3_RECORD=1 pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "drawing cases, frozen" --workers=1 --retries=0 --reporter=line; }
+          record && cp $GOLDENS/drawing.json /tmp/first.json
+          git checkout $GOLDENS
+          record && cmp /tmp/first.json $GOLDENS/drawing.json
+          git diff --stat
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with: { name: drawing, path: apps/web/test-e2e/engine/goldens/g3/drawing.json }
+      - name: Held to them, and to the exact drawing
+        run: pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts engine/gpu-parity.spec.ts -g "drawing cases|draws shapes" --project=engine-gpu --workers=1 --retries=0 --reporter=line
