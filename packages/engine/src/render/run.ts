@@ -163,45 +163,46 @@ export async function run(
         }),
       );
   if (!live()) return;
-  // Every step reports before the output does (the main thread's run ends
-  // with it): their thumbnails were read back while the steps went on. A
-  // step a run this one replaced computed for it (a long one that carried
-  // on) told that run, so it tells this one now. A newer run does not wait
-  // for them.
-  await unlessReplaced(
-    photo,
-    live,
-    Promise.all(
-      steps.map(async (step, index) => {
-        const entry = photo.steps.get(step.id);
-        if (entry?.chain !== chains[index]) return;
-        const report = await entry.report;
-        if (live() && !told.has(step.id)) tell(report);
-      }),
-    ),
-  );
-  if (!live()) return;
-  // Without a preview the steps above were quick; the encoding waits instead.
-  if (node && preview && previewScale(photo) >= 1) {
-    await settle(photo, settleMs);
-    if (!live()) return;
-  }
-  // The result shown before goes, and where it went on the scratch.
-  if (node) {
-    if (photo.final?.surface !== node.surface) retire([photo.final?.surface]);
-    forgetSpill(photo.final?.spill);
-    photo.final = { chain, surface: node.surface };
-  } else if (photo.final?.chain !== chain) {
-    retire([photo.final?.surface]);
-    forgetSpill(photo.final?.spill);
-    photo.final = { chain, surface: null };
-  }
-  const report =
-    cached ??
-    (await reading([node?.surface], () =>
-      encodeOutput(photo, node as Node, live, telling),
-    ));
-  if (!live()) return;
+  // Held from here till its file is made: the waits below (thumbnails, a
+  // slider settling) are long enough for a sweep to let it go, its picture
+  // then another's, and the file made of that one's pixels.
+  const report = await reading([node?.surface], async () => {
+    // Every step reports before the output does (the main thread's run ends
+    // with it): their thumbnails were read back while the steps went on. A
+    // step a run this one replaced computed for it (a long one that carried
+    // on) told that run, so it tells this one now. A newer run does not wait
+    // for them.
+    await unlessReplaced(
+      photo,
+      live,
+      Promise.all(
+        steps.map(async (step, index) => {
+          const entry = photo.steps.get(step.id);
+          if (entry?.chain !== chains[index]) return;
+          const report = await entry.report;
+          if (live() && !told.has(step.id)) tell(report);
+        }),
+      ),
+    );
+    if (!live()) return null;
+    // Without a preview the steps above were quick; the encoding waits instead.
+    if (node && preview && previewScale(photo) >= 1) {
+      await settle(photo, settleMs);
+      if (!live()) return null;
+    }
+    // The result shown before goes, and where it went on the scratch.
+    if (node) {
+      if (photo.final?.surface !== node.surface) retire([photo.final?.surface]);
+      forgetSpill(photo.final?.spill);
+      photo.final = { chain, surface: node.surface };
+    } else if (photo.final?.chain !== chain) {
+      retire([photo.final?.surface]);
+      forgetSpill(photo.final?.spill);
+      photo.final = { chain, surface: null };
+    }
+    return cached ?? encodeOutput(photo, node as Node, live, telling);
+  });
+  if (!report || !live()) return;
   photo.output = { chain, report };
   post({ type: 'output', photoId, revision, report, chain });
 }

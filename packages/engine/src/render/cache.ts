@@ -294,7 +294,8 @@ const bytesOf = (all: Iterable<Held>) => {
 
 const close = (each: Held) => {
   if (isBitmap(each)) each.close();
-  else {
+  // Once only: closed again, the pool would give one picture to two.
+  else if (!closed.has(each)) {
     closeSurface(each);
     closed.add(each);
   }
