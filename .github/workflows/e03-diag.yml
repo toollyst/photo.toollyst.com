@@ -1,0 +1,117 @@
+# E-03's last measurements on the Mac runner: the layer goldens' letters,
+# the lost GPU and the library test. Gone once read
+# (docs/build/items/E-03.md).
+name: E-03 diagnosis
+
+on:
+  push:
+    branches: [feat/gpu-engine]
+    paths: ['.github/workflows/e03-diag.yml', '.github/diag/**']
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_ADS_ENABLED: 'false'
+  NEXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+  NEXT_PUBLIC_E2E: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        name: [now, before]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - if: matrix.name == 'before'
+        run: git apply .github/diag/lost.patch
+      - run: pnpm exec turbo run build --filter=@photo/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-${{ matrix.name }}
+          path: apps/web/out
+          retention-days: 3
+
+  # The lost GPU as it was, telling what it met; then as it is, and the
+  # library test.
+  lost:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web-now, path: apps/web/out }
+      - run: pnpm --filter @photo/web exec playwright test engine/gpu-device.spec.ts:68 --project=engine-gpu --repeat-each=10 --workers=1 --retries=0 --reporter=list
+      - if: always()
+        run: pnpm --filter @photo/web exec playwright test engine/library.spec.ts:195 --project=engine --repeat-each=3 --workers=1 --retries=0 --reporter=list
+      - if: always()
+        run: rm -rf apps/web/out
+      - if: always()
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web-before, path: apps/web/out }
+      - if: always()
+        run: pnpm --filter @photo/web exec playwright test engine/gpu-device.spec.ts:68 --project=engine-gpu --repeat-each=60 --workers=1 --retries=0 --reporter=line
+
+  # The layers as the 8-bit engine draws them on this Mac at the commit
+  # the goldens were recorded at, held to the goldens; then the two text
+  # cases recorded again, twice, by today's 8-bit engine.
+  golden:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      OLD: 80502a46c083abb69c170c69388574cdba1bea2c
+      FILE: apps/web/test-e2e/engine/goldens/g3/layers.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web-now, path: apps/web/out }
+      - run: sw_vers; pnpm --filter @photo/web exec playwright install chromium
+      - run: |
+          git worktree add ../old "$OLD"
+          cd ../old
+          # No model runs in these cases: their files need not be kept.
+          sed -i '' 's/await startWithModels(page);/await start(page);/' apps/web/test-e2e/engine/gpu-golden.spec.ts
+          pnpm install --frozen-lockfile
+          pnpm exec turbo run build --filter=@photo/web
+          pnpm --filter @photo/web exec playwright install chromium
+      - run: |
+          cp "$FILE" /tmp/committed.json
+          (cd ../old && G3_RECORD=1 pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "layers, frozen" --workers=1 --retries=0 --reporter=line) || true
+          cp "../old/$FILE" /tmp/old.json
+          head -2 /tmp/old.json
+          echo "The goldens against $OLD drawn here, without shape:"
+          node .github/diag/compare.mjs /tmp/committed.json /tmp/old.json shape
+      - if: always()
+        env:
+          G3_RECORD: '1'
+          G3_RECORD_CASES: 'text|text at half'
+          G3_RECORD_WHY: "macOS 26.7's system font: at the commit they were recorded at (80502a46) and in the same browser, the same engine draws these letters otherwise on it"
+        run: |
+          pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "frozen \(G3\)" --workers=1 --retries=0 --reporter=line
+          cp "$FILE" /tmp/first.json
+          git checkout "$FILE"
+          pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts --project=engine-gpu -g "frozen \(G3\)" --workers=1 --retries=0 --reporter=line
+          cmp /tmp/first.json "$FILE" && echo "Recorded twice, the same"
+          git diff --stat
+          echo "Recorded now against $OLD drawn here, without shape:"
+          node .github/diag/compare.mjs "$FILE" /tmp/old.json shape
+      - if: always()
+        run: pnpm --filter @photo/web exec playwright test engine/gpu-golden.spec.ts:312 engine/gpu-golden.spec.ts:351 engine/gpu-parity.spec.ts:55 --project=engine-gpu --workers=1 --retries=0 --reporter=line
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: layers
+          path: |
+            apps/web/test-e2e/engine/goldens/g3/layers.json
+            /tmp/old.json
