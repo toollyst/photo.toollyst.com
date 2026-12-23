@@ -12,6 +12,14 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.
 
 **큰 파일(PSB, RT-188)**: 한 변이 30,000 px를 넘거나 길이·파일이 2 GB를 넘으면 PSB(8바이트 길이)로 씁니다. 채널을 먼저 묶고 그 크기로 정하며, 모든 수는 그 칸에 맞는지 보고 넘치면 던집니다(조용히 돌지 않음, `codecs/psd-writer.ts`; `deepenPsd`도 같은 writer). 파일은 한 버퍼가 아니라 조각의 Blob입니다(Electron 창의 ArrayBuffer는 2 GiB − 2 MiB까지). desktop은 그것을 64 MB씩 main에 보내고 다 쓴 뒤에만 사람의 파일과 바꿉니다(`electron/part-writes.ts`, `platform-desktop/main`의 `startReplacing`; Export·에이전트의 `save_file`·프로젝트 저장).
 
+**깊은 파일을 나눠서 쓰기(E-06)**: 16비트 PNG, 16·32비트 TIFF·OpenEXR, 레이어 있는 16·32비트 PSD·PSB는 그림 전체를 쥐지 않습니다. 인코더는 그림을 `FloatRows`(`{ width, height, rows(top, rows) }`, `codecs/float-bands.ts`)로 받아 최대 64 MB의 띠로 읽고(떠 있는 띠는 둘), 압축된 바이트는 8 MB마다 Blob으로 바꿉니다(`codecs/blob-parts.ts`). GPU의 그림은 `floatsOf`의 상자로, 굽기의 float TIFF는 `floatTiffRows`로, 이미 있는 그림은 `rowsOf`로 줍니다. 한 줄기로 압축하는 것(PNG, PSD의 채널)은 파일 워커의 흐름(`Deflater.open`: 열기·넣기·끝내기·버리기)입니다. 굽기(`writePixelFile`)는 워커에 나가 있는 float를 256 MB까지로 합니다. 한도는 모두 그 파일들에 있고 그림 크기와 상관없습니다.
+
+- **PSD의 뼈대**: 깊은 PSD에서 ag-psd는 픽셀 없는 1 × 1 문서(`doc`의 `psd-skeleton.ts`: 레이어의 상자는 진짜, 채널은 비움, 경로의 점은 미리 문서 크기로 나눔)를 쓰고, `deepenPsd`가 진짜 크기(`size`)와 레이어·합친 그림·알파 채널을 띠로 넣습니다. 진짜 크기의 8비트 파일로 만든 것과 바이트까지 같습니다. 고급 개체에 담긴 파일은 아직 ag-psd의 한 버퍼에 있습니다.
+- **BigTIFF**: 디렉터리까지 더한 크기가 고전 TIFF(2³² − 1바이트)를 1바이트라도 넘으면 BigTIFF로 쓰고 말합니다(`BIG_TIFF_NOTE`: 사람의 토스트, 에이전트의 `note`). 디렉터리는 사람의 TIFF와 앱의 픽셀 파일이 같은 코드(`codecs/tiff-file.ts`)로 씁니다. 여는 쪽도 BigTIFF를 읽지만, 2 GB를 넘는 파일은 타일(E-07)까지 이 앱에서 열리지 않습니다.
+- **해상도와 사진 정보**: `withDensity`와 `withInfo`는 PNG의 청크 머리와 TIFF의 디렉터리만 읽고 고칩니다(픽셀은 읽지 않음, 그 밖의 깊은 파일은 그대로).
+- **저장의 끝**: `FileSaver.save`는 다 쓰면 true, 저장 대화상자를 취소하면 false, 못 쓰면 까닭(`FileNotSaved`: 디스크 자리, 쓸 수 없는 곳, 그 밖)과 함께 거절합니다. Export와 여러 장 내보내기는 그것을 기다린 뒤에 말하고, 실패하면 Export가 열린 채 까닭을 말합니다. 에이전트의 `export_photos`(`save`)는 취소해도 파일과 취소했다는 `note`를 받습니다.
+- 시험: `engine/test/codecs/deep-memory.test.ts`·`render/psd-memory.test.ts`(높이·레이어가 네 배여도 같은 메모리), `deep-golden.test.ts`(전과 같은 샘플), `big-tiff.test.ts`, `doc/test/psd-skeleton.test.ts`, 플랫폼 계약 `fileSaverContract`, E2E `engine/deep-files.spec.ts`·`export-fails.spec.ts`. 시간은 `scripts/bench-deep-export.sh`(전과 뒤를 짝으로).
+
 ## 깊은 HEIC·AVIF(10·12비트)
 
 **깊은 HEIC·AVIF**: 10·12비트 HEIC·AVIF(아이폰의 HDR 사진, HDR AVIF)는 그 깊이로 엽니다. 파일의 상자(`codecs/heif-file.ts`의 `heifInfoOf`)가 비트 수, 색(nclx의 CICP나 ICC), 회전·뒤집기를 말하고, 렌더 워커가 CDN의 디코더(HEVC는 libheif-js, AV1은 @jsquash/avif; `render/heif-decode.ts`, 버전 고정, desktop CSP의 `SCRIPT_PACKAGES`)로 16비트 샘플을 받아 float 그림으로 만듭니다(`heifPicture`). PQ·HLG는 기준 흰색 203 cd/m²에 대한 선형 빛이라 1을 넘는 하이라이트가 남고, BT.2020·P3 원색은 그 색 공간으로 작업 공간에 옮깁니다(`color/cicp.ts`). 사진은 원본의 비트 수(`Photo.sourceBits`)를 지닙니다. 8비트 파일과 디코더를 못 쓸 때는 전처럼 8비트(창의 `features/open-photo/lib/heic.ts`의 `heifToPicture`). 자세한 것은 [docs/high-bit-pipeline.md](../high-bit-pipeline.md) §5 P2.
