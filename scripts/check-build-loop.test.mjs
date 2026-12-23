@@ -97,12 +97,15 @@ test('a record in another state than the table, or gone, is said', () => {
   assert.match(missingIn('E-01', '기획', null)[0], /기록이 없음/);
 });
 
-test('one item at a time; waiting ones are beside it', () => {
+test('three items at once at most; waiting ones are beside them', () => {
   const records = (states) => (id) =>
     record({ state: states[Number(id.slice(-1)) - 1], waits: 'Mac' });
-  const two = ['개발', '검증'];
-  assert.match(problemsOf(readme(...two), records(two))[0], /한 번에 하나씩/);
-  const beside = ['기다림', '개발', '끝'];
+  const four = ['개발', '검증', '기획', '확정'];
+  assert.match(
+    problemsOf(readme(...four), records(four)).at(-1),
+    /한 번에 3개까지/,
+  );
+  const beside = ['기다림', '개발', '개발', '확정', '끝'];
   assert.deepEqual(problemsOf(readme(...beside), records(beside)), []);
   assert.match(problemsOf(readme('되는중'), () => null)[0], /모르는 상태/);
 });

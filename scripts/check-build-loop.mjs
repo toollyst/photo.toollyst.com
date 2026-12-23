@@ -2,7 +2,7 @@
 // plan → look into code and web → settle the plan (again while something is
 // missing) → build → check against the plan (again while something is).
 // Each item's record says how far it got; a state is allowed only when what
-// comes before it is written down, items go one at a time, and an item is
+// comes before it is written down, at most three items go at once, and an item is
 // done only when every criterion of its plan is checked off.
 //
 // `pnpm verify` and CI run this and its tests (check-build-loop.test.mjs).
@@ -14,6 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const STATES = ['대기', '기획', '조사', '확정', '개발', '검증', '끝'];
 export const WAITING = '기다림';
 const ACTIVE = STATES.slice(1, -1);
+/** Items that touch none of each other's files, going at once (the user, 2026-12-23). */
+const MOST_AT_ONCE = 3;
 
 const at = (state) => STATES.indexOf(state);
 
@@ -116,9 +118,9 @@ export function problemsOf(readme, records) {
     problems.push(...missingIn(id, state, records(id)));
   }
   const active = items.filter(({ state }) => ACTIVE.includes(state));
-  if (active.length > 1) {
+  if (active.length > MOST_AT_ONCE) {
     problems.push(
-      `한 번에 하나씩: ${active.map(({ id }) => id).join(', ')}이(가) 함께 진행 중`,
+      `한 번에 ${MOST_AT_ONCE}개까지: ${active.map(({ id }) => id).join(', ')}이(가) 함께 진행 중`,
     );
   }
   return problems;
