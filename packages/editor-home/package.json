@@ -17,7 +17,7 @@
     "@photo/ui-fields": "workspace:*",
     "@tanstack/react-virtual": "^3.14.13",
     "lucide-react": "^1.48.0",
-    "react": "19.3.0"
+    "react": "19.3.1"
   },
   "devDependencies": {
     "@photo/config": "workspace:*",
