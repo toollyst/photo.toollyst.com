@@ -94,7 +94,19 @@ test('the stage holds light past white as the engine has it, and follows an edit
   await near(1);
 });
 
+type Held = { peakTextureBytes: number; peakBufferBytes: number };
+const megabytes = (held: Held) =>
+  Math.round((held.peakTextureBytes + held.peakBufferBytes) / 2 ** 20);
+
 type Times = Record<string, { median: number; max: number; bytes?: number }>;
+/** Without each run's time. */
+const short = (rows: Times) =>
+  Object.fromEntries(
+    Object.entries(rows).map(([name, { median, max, bytes }]) => [
+      name,
+      { median, max, bytes },
+    ]),
+  );
 
 test('24 MP: a slider keeps up with the screen, its light past white shown', async ({
   page,
@@ -109,24 +121,15 @@ test('24 MP: a slider keeps up with the screen, its light past white shown', asy
     drag: Times;
     jpeg: Times;
     open: Times;
-    memory: { peakTextureBytes: number; peakBufferBytes: number };
+    memory: Held;
   }>(page, 'hdr-times', { width: 6000, height: 4000, runs: 5 });
-  const short = (rows: Times) =>
-    Object.fromEntries(
-      Object.entries(rows).map(([name, { median, max, bytes }]) => [
-        name,
-        { median, max, bytes },
-      ]),
-    );
   const { drag, jpeg, open, memory } = times;
   console.log(
     JSON.stringify({
       drag: short(drag),
       jpeg: short(jpeg),
       open: short(open),
-      peakMB: Math.round(
-        (memory.peakTextureBytes + memory.peakBufferBytes) / 2 ** 20,
-      ),
+      peakMB: megabytes(memory),
     }),
   );
   expect(drag.past.median).toBeLessThan(16);
@@ -191,6 +194,7 @@ test('24 MP: three RAWs merged, and the HDR JPEG and AVIF of them', async ({
     const made = await work();
     return { ms: Date.now() - from, made };
   };
+  await gate(page, 'gpu-held', true);
   const merge = await timed(async () => {
     await addLayer(
       page,
@@ -208,6 +212,13 @@ test('24 MP: three RAWs merged, and the HDR JPEG and AVIF of them', async ({
       upTo: null,
     });
   });
+  const peakMB = megabytes(await gate<Held>(page, 'gpu-held', false));
+  // A slider over the merge, and the RAW's own under it.
+  await addLayer(page, 'layer:exposure', { exposure: -1 }, null, photoId);
+  const drag: Times = {};
+  for (const kind of ['exposure', 'raw']) {
+    drag[kind] = await gate(page, 'drag-times', { photoId, kind, runs: 20 });
+  }
   const files: Record<string, { ms: number; bytes: number }> = {};
   for (const [name, format] of [
     ['jpeg', 'image/jpeg'],
@@ -224,5 +235,12 @@ test('24 MP: three RAWs merged, and the HDR JPEG and AVIF of them', async ({
     files[name] = { ms, bytes: made.bytes.length };
     await call(page, 'remove', { photoId, id: stepId });
   }
-  console.log(JSON.stringify({ merge: merge.ms, ...files }));
+  console.log(
+    JSON.stringify({
+      merge: { ms: merge.ms, peakMB },
+      drag: short(drag),
+      ...files,
+    }),
+  );
+  expect(drag.exposure.median).toBeLessThan(16);
 });

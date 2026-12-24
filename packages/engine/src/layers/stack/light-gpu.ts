@@ -1,6 +1,7 @@
 import type { RawDevelop } from '../../core/raw-develop';
 import type { Size } from '../../core/types';
 import type { BandKernel } from '../../render/gpu/bands';
+import { keepDrawing, keptDrawing } from '../../render/gpu/kept-drawings';
 import type { OtherPhoto } from '../../render/gpu/other-photo';
 import { WGSL_COLOR } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
@@ -131,7 +132,9 @@ export type CameraPhoto = OtherPhoto & { close(): void };
 /**
  * The shots of `cameras` (by photo) as photos to merge, `scale` of their
  * size, developed one at a time when asked for, off the same `input`.
- * Null where the camera data is not there.
+ * Null where the camera data is not there. A preview's are kept for the
+ * next (a value dragged under the merge changes none of them): the whole
+ * file's data is read and developed for each.
  */
 export function cameraPhotos(
   device: GPUDevice,
@@ -148,13 +151,22 @@ export function cameraPhotos(
       width: Math.max(1, Math.round(full.width * scale)),
       height: Math.max(1, Math.round(full.height * scale)),
     };
+    const key =
+      scale < 1 ? `camera ${data} ${size.width}x${size.height}` : null;
+    const developed = async () => {
+      const kept = key && keptDrawing(device, key);
+      if (kept) return kept;
+      const shot = await cameraPicture(device, input, data, size);
+      if (key) keepDrawing(device, key, shot);
+      return shot;
+    };
     let made: Promise<Picture> | null = null;
     /** How many asked for it and have not let it go: read once to line it up and once to merge it. */
     let held = 0;
     const picture = () => {
       held++;
       if (!made) {
-        made = turn.then(() => cameraPicture(device, input, data, size));
+        made = turn.then(developed);
         turn = made.catch(() => {});
       }
       return made;

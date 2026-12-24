@@ -6,7 +6,7 @@ import { benchProps, canvasStep, gpuContext, gpuLayer } from './bench';
 import { DRAWING_CASES } from './bench-drawing';
 import { benchLayerSources } from './bench-exact-copies';
 import { extrudeMapGate, extrudeTilesGate } from './bench-extrude';
-import { hdrTimes } from './bench-hdr';
+import { dragTimes, gpuHeld, hdrTimes } from './bench-hdr';
 import { PERFORMANCE_GATES } from './bench-performance';
 import {
   bytesOf,
@@ -499,6 +499,8 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'extrude-map': extrudeMapGate,
   'extrude-tiles': extrudeTilesGate,
   'hdr-times': hdrTimes,
+  'gpu-held': gpuHeld,
+  'drag-times': dragTimes,
   ...PERFORMANCE_GATES,
 };
 

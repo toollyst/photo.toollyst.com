@@ -21,6 +21,72 @@ import { pictureOf as surfacePicture } from './surface';
  * is looked for in it. For the GPU gates (`bench-gates.ts`) on a Mac's.
  */
 
+/** What meters the device between two calls of `gpuHeld`. */
+let meter: ReturnType<typeof meterDevice> | null = null;
+
+/** Starts metering what the GPU holds (`on`), or gives the most it held since. */
+export async function gpuHeld(on: boolean): Promise<GpuMemory | null> {
+  const held = meter?.read() ?? null;
+  meter?.stop();
+  meter = on ? meterDevice(await gpuDevice()) : null;
+  return held;
+}
+
+const work: Work = { live: () => true, status: () => {} };
+
+/**
+ * The exposure of `photoId`'s `kind` layer moved again and again (the
+ * layer has one: exposure, Camera RAW), each time to the frame a screen
+ * gets of the whole photo's preview, in `tone`.
+ */
+export async function dragTimes({
+  photoId,
+  kind,
+  runs,
+  tone = 'past',
+}: {
+  photoId: string;
+  kind: string;
+  runs: number;
+  tone?: ScreenTone;
+}): Promise<Timing> {
+  const device = await gpuDevice();
+  const photo = photos.get(photoId);
+  if (!photo) throw new Error(`No photo "${photoId}".`);
+  const { jobs, chains } = photo;
+  try {
+    return await timeRuns(
+      async (run) => {
+        photo.jobs = jobs.map((job) => ({
+          ...job,
+          layers: job.layers.map((layer) =>
+            layer.kind === kind
+              ? {
+                  ...layer,
+                  props: {
+                    ...layer.props,
+                    exposure: Number(layer.props.exposure) + (run % 97) / 1000,
+                  },
+                }
+              : layer,
+          ),
+        }));
+        photo.chains = chainsOf(photo.jobs);
+        const { surface } = await previewAt(photo, jobs.length - 1, work);
+        const frame = await reading([surface], () =>
+          copyOf(surface, SCREEN_SIDE, tone),
+        );
+        await device.queue.onSubmittedWorkDone();
+        return frame;
+      },
+      { runs, warmups: 3, after: (frame) => frame.close() },
+    );
+  } finally {
+    photo.jobs = jobs;
+    photo.chains = chains;
+  }
+}
+
 export type HdrTimes = {
   /** From an exposure changed to its frame for the screen, on the preview. */
   drag: Record<ScreenTone, Timing>;
@@ -46,7 +112,6 @@ export async function hdrTimes({
   context.drawImage(pictureOf(width, height), 0, 0);
   const file = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
   const id = 'bench hdr';
-  const work: Work = { live: () => true, status: () => {} };
 
   const opened = async (hdr: boolean) => {
     await openPhoto(id, file, undefined, undefined, hdr);
@@ -62,43 +127,29 @@ export async function hdrTimes({
 
   const photo = await opened(false);
   try {
-    /** The photo two stops brighter or near it: a fifth of it past white. */
-    const expose = (run: number) => {
-      photo.jobs = [
-        {
-          id: 'step',
-          enabled: true,
-          layers: [
-            {
-              id: 'layer',
-              kind: 'exposure',
-              props: { exposure: 2 + (run % 9) / 100, offset: 0, gamma: 1 },
-            },
-          ],
-        },
-      ];
-      photo.chains = chainsOf(photo.jobs);
-    };
+    // Two stops brighter: a fifth of it or so past white.
+    photo.jobs = [
+      {
+        id: 'step',
+        enabled: true,
+        layers: [
+          {
+            id: 'layer',
+            kind: 'exposure',
+            props: { exposure: 2, offset: 0, gamma: 1 },
+          },
+        ],
+      },
+    ];
+    photo.chains = chainsOf(photo.jobs);
     const dragged = (tone: ScreenTone) =>
-      timeRuns(
-        async (run) => {
-          expose(run);
-          const { surface } = await previewAt(photo, 0, work);
-          const frame = await reading([surface], () =>
-            copyOf(surface, SCREEN_SIDE, tone),
-          );
-          await device.queue.onSubmittedWorkDone();
-          return frame;
-        },
-        { runs: runs * 10, warmups: 5, after: (frame) => frame.close() },
-      );
+      dragTimes({ photoId: id, kind: 'exposure', runs: runs * 10, tone });
     const drag = {
       cut: await dragged('cut'),
       pressed: await dragged('pressed'),
       past: await dragged('past'),
     };
 
-    expose(0);
     const { surface } = await pixelsAt(photo, 0, work);
     const written = async (hdr: boolean, kept: boolean) => {
       let bytes = 0;
@@ -121,18 +172,10 @@ export async function hdrTimes({
     return await reading([surface], async () => {
       const ordinary = await written(false, false);
       const sdr = await written(true, false);
-      const meter = meterDevice(device);
-      try {
-        const hdr = await written(true, true);
-        return {
-          drag,
-          jpeg: { ordinary, sdr, hdr },
-          memory: meter.read(),
-          open,
-        };
-      } finally {
-        meter.stop();
-      }
+      await gpuHeld(true);
+      const hdr = await written(true, true);
+      const memory = (await gpuHeld(false)) as GpuMemory;
+      return { drag, jpeg: { ordinary, sdr, hdr }, memory, open };
     });
   } finally {
     drop(photo);
