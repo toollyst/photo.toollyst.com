@@ -18,6 +18,7 @@ import {
   letGoStrokeDrawings,
   strokeDrawingBytes,
   strokeKeys,
+  strokesPainted,
 } from '../../src/render/stroke-cache';
 import { normalizeProps } from '../../src/schema';
 
@@ -71,6 +72,7 @@ describe('the kept drawings', () => {
     const keys = strokeKeys('base', strokes);
     const closed: string[] = [];
     const close = (value: string) => closed.push(value);
+    const before = strokesPainted();
     expect(drawnSoFar(keys)).toBeNull();
     keepDrawn(keys.slice(0, 2), null, 'one', 10, close);
     expect(drawnSoFar(keys)).toEqual({ done: 1, value: 'one' });
@@ -86,6 +88,8 @@ describe('the kept drawings', () => {
     keepDrawn(keys.slice(0, 4), 3, 'again', 10, close);
     keepDrawn(keys.slice(0, 1), null, 'none', 10, close);
     expect(closed).toEqual(['one', 'again', 'none']);
+    // Each stroke counted as it was painted, once.
+    expect(strokesPainted() - before).toBe(3);
   });
 
   it('lets the least recently used go, the newest last, in the one budget', () => {

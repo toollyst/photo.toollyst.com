@@ -314,6 +314,20 @@ export function redEyesOf(width: number, height: number): ImageBitmap {
   return canvas.transferToImageBitmap();
 }
 
+/** The bench's photo with a band of pure yellow and one of pure red: more color than a video signal carries. */
+export function vividOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  for (const [color, y] of [
+    ['#ffff00', 0.2],
+    ['#ff0000', 0.7],
+  ] as const) {
+    context.fillStyle = color;
+    context.fillRect(0, height * y, width, height * 0.1);
+  }
+  return canvas.transferToImageBitmap();
+}
+
 /** A mask fading from hidden at the top to shown at the bottom. */
 export function fadeMask(width: number, height: number): OffscreenCanvas {
   const [canvas, context] = createCanvas(width, height);

@@ -1,0 +1,53 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures';
+import { start } from './agent';
+import { gate } from './gpu-gates';
+
+/*
+ * What a row of G5's bench times (`performance-layer`), on a small
+ * picture: a layer that changed no pixel is told as one with nothing to
+ * do, though it gives a new picture; and each run works all of it out
+ * again, not laid on as the warm-up left it.
+ */
+
+type Row = { passthrough: boolean; strokes?: number[] };
+
+const row = (page: Page, kind: string, given?: Record<string, unknown>) =>
+  gate<Row>(page, 'performance-layer', {
+    kind,
+    engine: 'gpu',
+    runs: 2,
+    given,
+    width: 240,
+    height: 160,
+  });
+
+test.beforeEach(async ({ page }) => {
+  await start(page);
+});
+
+test('a layer that changes no pixel had nothing to do', async ({ page }) => {
+  // Drawn over the picture, with nothing drawn: a new picture all the same.
+  expect((await row(page, 'heal', { strokes: [] })).passthrough).toBe(true);
+  for (const kind of [
+    'heal',
+    'clone',
+    'patch',
+    'dodge',
+    'ntsc',
+    'perspective-crop',
+  ]) {
+    expect((await row(page, kind)).passthrough, kind).toBe(false);
+  }
+});
+
+test('each run paints every stroke again', async ({ page }) => {
+  for (const kind of ['heal', 'clone', 'dodge', 'paint', 'liquify']) {
+    const { strokes, passthrough } = await row(page, kind);
+    expect(passthrough, kind).toBe(false);
+    // The warm-up's, then each timed run's.
+    const [first] = strokes ?? [];
+    expect(first, kind).toBeGreaterThan(0);
+    expect(strokes, kind).toEqual([first, first, first]);
+  }
+});

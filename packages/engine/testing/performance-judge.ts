@@ -72,6 +72,8 @@ export type BenchRow = {
   passthrough?: boolean;
   /** How many times a model ran in the warm-up, then in each timed run. */
   models?: number[];
+  /** How many strokes were painted in the warm-up, then in each timed run. */
+  strokes?: number[];
   shots?: { given: number; own: number };
   banded?: boolean;
   /** The share of the picture that was clear for the layer to fill, 0–1. */

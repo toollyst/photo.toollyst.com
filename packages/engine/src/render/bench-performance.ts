@@ -6,6 +6,8 @@ import type { PropSchema } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
 import { canvasCopyOf } from './bench-canvas-step';
 import { DRAWING_CASES } from './bench-drawing';
+import { EXACT_PICTURES } from './bench-exact';
+import { GEOMETRY_PICTURES } from './bench-exact-geometry';
 import { type GpuMemory, meterDevice } from './bench-memory';
 import { panoramaShot, turnedShot } from './bench-merge';
 import { watchPasses } from './bench-passes';
@@ -22,7 +24,10 @@ import {
   sizedShotIds,
   sizedShotOf,
   softOf,
+  vividOf,
 } from './bench-pictures';
+import { RETOUCH_CASES } from './bench-retouch';
+import { samePictures } from './bench-same';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
@@ -50,6 +55,7 @@ import { previewAt } from './previews';
 import { scratchNow } from './scratch';
 import { drop, openPhoto } from './sources';
 import { type PhotoState, photos, type Work } from './state';
+import { forgetStrokeDrawings, strokesPainted } from './stroke-cache';
 import { pictureOf as surfacePicture } from './surface';
 
 /*
@@ -358,6 +364,19 @@ const WITH_WORK: Record<
   trim: { picture: cutOutOf },
   matting: { picture: cutOutOf },
   'red-eye': { picture: redEyesOf },
+  ntsc: { picture: vividOf },
+  // Strokes, an area moved and a tilted frame: what each is held to the
+  // exact result with, its first case.
+  ...Object.fromEntries(
+    ['heal', 'clone', 'patch'].map((kind) => [
+      kind,
+      { given: RETOUCH_CASES[kind][0].given },
+    ]),
+  ),
+  dodge: { given: EXACT_PICTURES.dodge.cases[0] },
+  'perspective-crop': {
+    given: GEOMETRY_PICTURES['perspective-crop'].cases[0],
+  },
   'convert-profile': { given: { space: 'display-p3' } },
   match: { given: { photos: [OTHER_PHOTO] } },
   panorama: {
@@ -562,7 +581,7 @@ type LayerInput = Sized & {
 
 type LayerTime = {
   timing: Timing;
-  /** The layer gave its input back: it had nothing to do. */
+  /** The layer gave its input back, or a picture no pixel of which differs from it: it had nothing to do. */
   passthrough: boolean;
   /**
    * How many times a model ran in the warm-up, then in each timed run: a
@@ -570,6 +589,8 @@ type LayerTime = {
    * outside the time).
    */
   models?: number[];
+  /** Strokes painted in the warm-up, then in each timed run: every one again, none laid on as kept. */
+  strokes?: number[];
   /** A merge's shots, and how many are pictures of their own (`SHOTS_HELD`: the rest repeat them). */
   shots?: { given: number; own: number };
   /** Whether a merge was past the memory budget, made a band at a time (Merge photos, every row of it). */
@@ -591,6 +612,28 @@ const shotsAmong = ({ photos: given }: Props) =>
         (id) => shotOf(id) !== null || sizedShot(id) > 0,
       )
     : [];
+
+/** Lets go, outside the time, of what a run kept that the next would lay on instead of its own work: drawings, painted strokes, a model's answers. */
+function forgetRun(device: GPUDevice) {
+  forgetKeptDrawings();
+  forgetStrokeDrawings();
+  forgetModelAnswers();
+  forgetUpscaled(device);
+}
+
+/** How far `count` rose from lap to lap. */
+function lapsOf(count: () => number) {
+  let before = count();
+  const laps: number[] = [];
+  return {
+    laps,
+    lap() {
+      const now = count();
+      laps.push(now - before);
+      before = now;
+    },
+  };
+}
 
 /** One layer's step, as the pipeline computes it (the layer, then its mask and blend). */
 async function layerTime({
@@ -636,17 +679,15 @@ async function layerTime({
   const same = shotsAmong(props);
   const gpu = await onGpu({ width, height, scale }, true, same, work);
   const forget = () => {
-    // What it draws, drawn each run: not laid on again as kept.
-    forgetKeptDrawings();
     if (!again) keepWarpsFound(false);
-    forgetModelAnswers();
-    forgetUpscaled(gpu.device);
+    forgetRun(gpu.device);
   };
-  const models: number[] = [];
   const banded = bandedMerges();
   try {
     forget();
-    let before = modelRuns();
+    const models = lapsOf(modelRuns);
+    const strokes = lapsOf(strokesPainted);
+    let looked = false;
     const timing = await timeRuns(
       async () => {
         const out = await layer(gpu.input, gpu.context);
@@ -656,11 +697,15 @@ async function layerTime({
       {
         runs,
         enough: ENOUGH_MS,
-        after: (out) => {
-          passthrough = out === gpu.input;
+        after: async (out) => {
+          // Once, on the warm-up's.
+          if (!looked) {
+            looked = true;
+            passthrough = await samePictures(gpu.device, gpu.input, out);
+          }
           if (out !== gpu.input) closePicture(gpu.device, out);
-          models.push(modelRuns() - before);
-          before = modelRuns();
+          models.lap();
+          strokes.lap();
           forget();
         },
       },
@@ -677,7 +722,8 @@ async function layerTime({
     return {
       timing,
       passthrough,
-      ...(models.some(Boolean) ? { models } : {}),
+      ...(models.laps.some(Boolean) ? { models: models.laps } : {}),
+      ...(strokes.laps.some(Boolean) ? { strokes: strokes.laps } : {}),
       ...(same.length
         ? { shots: { given: same.length + 1, own: gpu.own } }
         : {}),
@@ -708,8 +754,8 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
     await new Promise((done) => setTimeout(done, 0));
     const device = await gpuDevice();
     if (!device.features.has('timestamp-query')) return null;
-    // The table's own row: the same picture and settings, a model's
-    // answers forgotten before each run.
+    // The table's own row: the same picture and settings, what a run kept
+    // forgotten before each.
     const work = workOf(kind, named);
     const props = { ...benchProps(kind), ...work?.given, ...given };
     const layer = gpuLayer(kind, props);
@@ -721,9 +767,7 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
       work,
     );
     const run = async () => {
-      forgetKeptDrawings();
-      forgetModelAnswers();
-      forgetUpscaled(device);
+      forgetRun(device);
       const out = await layer(gpu.input, gpu.context);
       await device.queue.onSubmittedWorkDone();
       if (out !== gpu.input) closePicture(device, out);

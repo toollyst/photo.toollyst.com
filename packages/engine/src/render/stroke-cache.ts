@@ -170,6 +170,7 @@ type Kept = {
 const kept = new Map<string, Kept>();
 let clock = 0;
 let bytesKept = 0;
+let painted = 0;
 const listeners: (() => void)[] = [];
 
 /** Calls `listener` whenever a drawing is kept: the budget may be past. */
@@ -222,6 +223,7 @@ export function keepDrawn<T>(
     close(value);
     return;
   }
+  painted += done - (from ?? 0);
   forget(key);
   const parent = from !== null && from > 0 ? keys[from] : null;
   const before = parent ? kept.get(parent)?.from : null;
@@ -236,6 +238,9 @@ export function keepDrawn<T>(
   bytesKept += bytes;
   for (const listener of listeners) listener();
 }
+
+/** How many strokes were painted so far, not laid on as kept: for a bench. */
+export const strokesPainted = () => painted;
 
 /** Bytes the kept drawings hold. */
 export const strokeDrawingBytes = () => bytesKept;

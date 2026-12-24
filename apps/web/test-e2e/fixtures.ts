@@ -374,10 +374,10 @@ export const HELD_RUN = 'https://held-run.test';
  * red, its right half blue. Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
- * ends (`HELD_RUN`). `instant` answers at once and works nothing out: a
- * denoised tile as it came, the subject still the left half, an enlarged
- * or filled tile black, of its right size. What is timed over it is ours
- * alone.
+ * ends (`HELD_RUN`). `instant` answers at once and works nothing out: the
+ * subject still the left half, a denoised, enlarged or filled tile black,
+ * of its right size (never as it came: a layer would have nothing to do).
+ * What is timed over it is ours alone.
  */
 async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
   if (hold) {
@@ -500,9 +500,8 @@ async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
                   try {
                   // A real run takes a while (here a little), so runs overlap.
                   if (${instant}) {
-                    if (found.run === denoise) return { output: feeds.input };
-                    if (found.run === remove) {
-                      const { data, dims } = feeds.image;
+                    if (found.run === denoise || found.run === remove) {
+                      const { data, dims } = feeds.input ?? feeds.image;
                       return { output: { data: new Float32Array(data.length), dims } };
                     }
                     if (found.scale) {
@@ -574,7 +573,7 @@ export async function stubUpscaleModel(page: Page, { instant = false } = {}) {
  * The denoise model, kept on the device, over the stand-in runtime: a box
  * blur of each tile. The model's host answers nothing, counted in
  * `downloads`, so a test can tell nothing was downloaded. `instant`: it
- * gives each tile back at once.
+ * answers each tile at once, black.
  */
 export async function stubDenoiseModel(page: Page, { instant = false } = {}) {
   await standInOnnx(page, 0, 0, instant);

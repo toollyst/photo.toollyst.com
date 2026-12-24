@@ -60,7 +60,9 @@ const startBench = (page: Page) => startWithModels(page, { instant: true });
  *   PERF_ONLY=layers,gallery,chain,slider,export,denoise,screen,passes
  *                                     (screen and passes only when named)
  *   PERF_SIZES=24mp,12mp,preview      the layers' and the chain's sizes
- *                                     (small: a look that it runs)
+ *                                     (small, small-preview: a look that
+ *                                     it runs, at a photo's scale and at a
+ *                                     24 MP photo's preview's)
  *   PERF_KINDS=exposure,blur          the layers (all by default)
  *   PERF_MEMORY=32                    GiB of memory the page is told, as
  *                                     the desktop app tells the machine's
@@ -85,11 +87,20 @@ const startBench = (page: Page) => startWithModels(page, { instant: true });
  * load, the memory free and the swap in use; a row taken on a busy machine
  * is kept, and never judged within its budget.
  *
- * A long-running layer (`LONG_RUNNING`: denoise, the user's 2026-10-26
- * exception to G5's 1 s) is told as such: its gate is the preview within
- * the layer budget, and full size reporting its tiles and completing
- * (denoise-long.spec.ts), not its 24 MP time. The preview's is measured
- * with a model that answers at once (`denoise our part`): the time is ours
+ * A row whose result is its input, pixel for pixel, had nothing to do: its
+ * time says nothing (`passthrough` in the file, not judged in the table).
+ * Before a table is asked of anyone, every row is looked at small, where
+ * the file is what to read:
+ *
+ *   PERF=1 PERF_ENGINES=gpu PERF_RUNS=1 PERF_ONLY=layers,gallery,denoise
+ *   PERF_SIZES=small,small-preview
+ *
+ * leaves `passthrough` on the kinds of `NOTHING_TO_DO` alone.
+ *
+ * A long-running layer (`LONG_RUNNING`: denoise and the AI upscale, the
+ * user's exceptions to G5's 1 s) is told as such: its gate is the preview
+ * within the layer budget, not its 24 MP time. Denoise's is measured with
+ * a model that answers at once (`denoise our part`): the time is ours
  * alone. `screen` is what a person waits, told and not judged: a drag to
  * the frame on the screen, and the real denoise model (downloaded: about
  * 91 MB, and ONNX Runtime) to its preview.
@@ -150,7 +161,10 @@ const SIZES = {
   '24mp': { width: 6000, height: 4000, scale: 1 },
   '12mp': { width: 4240, height: 2832, scale: 1 },
   preview: { width: 2048, height: 1365, scale: 2048 / 6000 },
-  small: { width: 480, height: 320, scale: 1 },
+  // Large enough that every row has work there: the least radius, 0.2 % of
+  // the shorter side (`blur lens 8 px`), is a pixel.
+  small: { width: 768, height: 512, scale: 1 },
+  'small-preview': { width: 768, height: 512, scale: 2048 / 6000 },
 };
 type SizeName = keyof typeof SIZES;
 
@@ -166,6 +180,11 @@ const TURNED_EMPTY: Partial<Record<SizeName, number>> = {
 const sizes = (process.env.PERF_SIZES ?? '24mp,12mp,preview')
   .split(',')
   .filter((name): name is SizeName => name in SIZES);
+/** The sizes of a section that has one of its own: that, or the small ones asked for. */
+const sizesOr = (own: SizeName): SizeName[] => {
+  const small = sizes.filter((name) => name.startsWith('small'));
+  return small.length ? small : [own];
+};
 
 /** A case's time on the Mac's GPU, before the project's slowdown (SwiftShader). */
 const CASE_MS = 180_000;
@@ -340,6 +359,7 @@ type Result = {
   timing?: Timing;
   passthrough?: boolean;
   models?: number[];
+  strokes?: number[];
   shots?: { given: number; own: number };
   banded?: boolean;
   empty?: number;
@@ -513,8 +533,7 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
             (each) => each?.error ?? (each?.passthrough ? 'nothing to do' : ''),
           ),
           row.gpu?.models ? `models ${row.gpu.models.join(' ')}` : '',
-          long &&
-            'long-running (G5 exception): its preview is `denoise our part`',
+          long && 'long-running (G5 exception): held to its preview alone',
         ]
           .filter(Boolean)
           .join('; ');
@@ -780,40 +799,47 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
     await startBench(page);
     const began = Date.now();
     const plan = await planOf(page);
-    const out: Record<string, Partial<Record<Engine, Result>>> = {};
+    const out: Record<
+      string,
+      Record<string, Partial<Record<Engine, Result>>>
+    > = {};
     const errors: Record<string, string> = {};
-    heading(
-      `gallery at 24 MP (ms, median of ${RUNS})   8-bit     GPU   8-bit/GPU`,
-    );
-    const at = sizes.includes('small') ? 'small' : '24mp';
-    for (const effect of plan.gallery) {
-      if (!asked(`gallery ${effect}`)) continue;
-      const row: Partial<Record<Engine, Result>> = {};
-      for (const engine of ENGINES) {
-        const before = machineState();
-        const result = await measuredRow(page, 'performance-layer', {
-          kind: 'gallery',
-          given: { effect },
-          engine,
-          runs: RUNS,
-          ...SIZES[at],
-        });
-        row[engine] = result;
-        if (isError(result))
-          errors[`gallery ${effect} ${engine}`] = result.error;
-        if (engine === 'gpu') {
-          await keepRow(page, pass, before, {
-            section: 'gallery',
-            name: `gallery ${effect}`,
-            at,
-            ...rowOf(result),
-          });
-        }
-      }
-      out[effect] = row;
-      console.log(
-        `${effect.padEnd(30)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${[row.canvas?.error, row.gpu?.error].filter(Boolean).join('; ')}`,
+    for (const at of sizesOr('24mp')) {
+      heading(
+        `gallery at ${at} (ms, median of ${RUNS})   8-bit     GPU   8-bit/GPU`,
       );
+      for (const effect of plan.gallery) {
+        if (!asked(`gallery ${effect}`)) continue;
+        const row: Partial<Record<Engine, Result>> = {};
+        for (const engine of ENGINES) {
+          const before = machineState();
+          const result = await measuredRow(page, 'performance-layer', {
+            kind: 'gallery',
+            given: { effect },
+            engine,
+            runs: RUNS,
+            ...SIZES[at],
+          });
+          row[engine] = result;
+          if (isError(result))
+            errors[`gallery ${effect} ${at} ${engine}`] = result.error;
+          if (engine === 'gpu') {
+            await keepRow(page, pass, before, {
+              section: 'gallery',
+              name: `gallery ${effect}`,
+              at,
+              ...rowOf(result),
+            });
+          }
+        }
+        out[effect] = { ...out[effect], [at]: row };
+        const flags = [row.canvas, row.gpu].map(
+          (each) => each?.error ?? (each?.passthrough ? 'nothing to do' : ''),
+        );
+        console.log(
+          `${effect.padEnd(30)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${flags.filter(Boolean).join('; ')}`,
+        );
+      }
     }
     await keep(page, pass, 'gallery', out, began);
     noErrors(errors);
@@ -827,23 +853,30 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
     await start(page);
     await openImage(page, photo('models.png', 64, 64));
     const began = Date.now();
-    const at = sizes.includes('small') ? 'small' : 'preview';
-    const before = machineState();
-    const result = await measuredRow(page, 'performance-layer', {
-      kind: 'denoise',
-      engine: 'gpu',
-      runs: RUNS,
-      ...SIZES[at],
-    });
-    await keepRow(page, pass, before, {
-      section: 'denoise',
-      name: 'denoise our part',
-      at,
-      ...rowOf(result),
-    });
-    heading(`denoise at ${at}, our part${passOf}: ${result.timing?.median} ms`);
-    await keep(page, pass, 'denoise', result, began);
-    noErrors(isError(result) ? { denoise: result.error } : {});
+    const out: Partial<Record<SizeName, Result>> = {};
+    const errors: Record<string, string> = {};
+    for (const at of sizesOr('preview')) {
+      const before = machineState();
+      const result = await measuredRow(page, 'performance-layer', {
+        kind: 'denoise',
+        engine: 'gpu',
+        runs: RUNS,
+        ...SIZES[at],
+      });
+      out[at] = result;
+      if (isError(result)) errors[`denoise ${at}`] = result.error;
+      await keepRow(page, pass, before, {
+        section: 'denoise',
+        name: 'denoise our part',
+        at,
+        ...rowOf(result),
+      });
+      heading(
+        `denoise at ${at}, our part${passOf}: ${result.timing?.median} ms${result.passthrough ? ', nothing to do' : ''}`,
+      );
+    }
+    await keep(page, pass, 'denoise', out, began);
+    noErrors(errors);
   });
 }
 
