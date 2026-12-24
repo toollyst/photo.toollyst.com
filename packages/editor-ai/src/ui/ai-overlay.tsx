@@ -201,7 +201,7 @@ function ClosedNotice({ by }: { by: string }) {
   return (
     <div
       role="status"
-      className="fixed bottom-[82px] left-[calc((100vw-var(--editor-column,0px))/2)] z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-xl border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-(length:--text-ui) shadow-2xl"
+      className="fixed bottom-[calc(82px+var(--editor-strip,0px))] left-[calc((100vw-var(--editor-column,0px))/2)] z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-xl border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-(length:--text-ui) shadow-2xl"
     >
       <StatusDot tone="warn" />
       <span className="min-w-0 [overflow-wrap:anywhere]">

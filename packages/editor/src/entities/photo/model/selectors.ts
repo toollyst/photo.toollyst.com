@@ -51,6 +51,12 @@ export function inputAt(
   return sourceFrame(photo);
 }
 
+/** The whole photo's small picture, as far as it is calculated. */
+export const photoThumbUrl = (
+  photo: Photo,
+  results: PhotoResults | undefined,
+): string => inputAt(photo, results, photo.steps.length).thumbUrl;
+
 /**
  * A layer row's small picture: the photo as it is once the row is drawn,
  * from its step's result (or what reaches it, until there is one), or from

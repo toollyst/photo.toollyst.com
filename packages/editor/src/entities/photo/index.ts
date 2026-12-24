@@ -106,6 +106,7 @@ export {
   inputAt,
   nodeOf,
   outputOf,
+  photoThumbUrl,
   rowThumbs,
   rowThumbUrl,
 } from './model/selectors';

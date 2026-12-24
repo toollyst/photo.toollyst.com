@@ -1,2 +1,2 @@
-export { goHome } from './model/navigation';
+export { closePhoto, goHome, switchPhoto } from './model/navigation';
 export { StudioShell } from './ui/studio-shell';

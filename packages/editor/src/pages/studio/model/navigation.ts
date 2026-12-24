@@ -22,7 +22,8 @@ import { askToLeave, homeRiskNow } from '../../../widgets/leave-guard';
  * a photo `/works/<id>`.
  * Opening a photo from Home pushes its address, so Back goes Home; a photo
  * opened elsewhere (a file, a paste, a new canvas, an agent) pushes its
- * own. Loading an address opens what it names, or Home with a word
+ * own, and one gone to from the open photos (`switchPhoto`) takes the place
+ * of the one before, so Back is still Home. Loading an address opens what it names, or Home with a word
  * when there is no such thing. The history is the browser's own
  * (pushState), never the router's: the studio and its photos stay as they
  * are, in the desktop app too.
@@ -51,6 +52,8 @@ let locale: Locale = 'en';
 let homeHref = '/';
 /** An address is opening: the store doesn't show it yet, and that's fine. */
 let opening = false;
+/** Going from one open photo to another: the address changes, Back does not. */
+let switching = false;
 /** Going back on purpose, already asked: the next Back leaves at once. */
 let leaving = false;
 
@@ -83,10 +86,37 @@ function follow() {
     if (!at) {
       homeHref = hereHref();
       push(want, { fromHome: true });
+    } else if (switching) {
+      replace(want, entryOf(window.history.state));
     } else {
       push(want, {});
     }
   }
+}
+
+/** Goes to another of the open photos. */
+export function switchPhoto(photoId: string) {
+  switching = true;
+  try {
+    usePhotoStore.getState().openPhoto(photoId);
+  } finally {
+    switching = false;
+  }
+}
+
+/**
+ * Closes one of the open photos, asked first when that would lose
+ * something: it leaves the open ones only, so photos that use it still
+ * have it, and its work is in Recent. The next one shows in its place (the
+ * one before when it was the last).
+ */
+export async function closePhoto(photoId: string) {
+  if (!(await askToLeave(photoId))) return;
+  const { activeId, tabs, closeTab } = usePhotoStore.getState();
+  const at = tabs.indexOf(photoId);
+  const next = tabs[at + 1] ?? tabs[at - 1];
+  if (activeId === photoId && next) switchPhoto(next);
+  closeTab(photoId);
 }
 
 /** Opens what an address names. False when it can't: said in a toast. */

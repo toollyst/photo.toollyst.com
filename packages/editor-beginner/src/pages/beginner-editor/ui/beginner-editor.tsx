@@ -16,9 +16,15 @@ import { Column, ColumnButton, useColumnShown } from '../../../widgets/column';
 import { Dock, DockBar } from '../../../widgets/dock';
 import { ExportButton } from '../../../widgets/export-sheet';
 import { LayerStack } from '../../../widgets/layer-stack';
+import {
+  PhotoStrip,
+  StripButton,
+  useStripShown,
+} from '../../../widgets/photo-strip';
 import { TopBar } from '../../../widgets/top-bar';
 import { useColumnRoom, useForgetShut } from '../lib/use-column-room';
 import { useEditorKeys } from '../lib/use-editor-keys';
+import { useSteadyPhoto } from '../lib/use-steady-photo';
 import { useTellSizesNotDrawn } from '../lib/use-tell-sizes-not-drawn';
 import '../model/bars';
 import '../model/parts';
@@ -49,20 +55,24 @@ export type BeginnerEditorProps = {
  * selection's bar over that (never beside the item, where a finger is).
  */
 export function BeginnerEditor({
-  photoId,
+  photoId: current,
   inset,
   className,
 }: BeginnerEditorProps) {
+  // On the way to another photo, all of it is still the one before.
+  const { shown: photoId, coming, drawn } = useSteadyPhoto(current);
   useLayerShortcuts(photoId, true);
   useEditorKeys(photoId);
   useZoomKeys(photoId);
   useTellSizesNotDrawn(photoId);
   const photo = usePhotoStore((s) => s.photos[photoId]);
+  const next = usePhotoStore((s) => (coming ? s.photos[coming] : undefined));
   const layout = useLayout();
   const windowWidth = useWindowWidth();
   const beside = layout === 'wide';
   const shown = useColumnShown(photoId, windowWidth) && beside;
-  useColumnRoom(shown ? windowWidth : null);
+  const strip = useStripShown() && beside;
+  useColumnRoom(shown ? windowWidth : null, strip);
   useForgetShut(photoId);
   if (!photo) return null;
 
@@ -82,10 +92,13 @@ export function BeginnerEditor({
           ? {
               tight: windowWidth < 800,
               view: (
-                <ZoomBar
-                  photoId={photoId}
-                  className="-mx-1.5 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none pointer-coarse:hidden"
-                />
+                <>
+                  <StripButton photoId={current} />
+                  <ZoomBar
+                    photoId={photoId}
+                    className="-mx-1.5 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none pointer-coarse:hidden"
+                  />
+                </>
               ),
               end: <ColumnButton photoId={photoId} windowWidth={windowWidth} />,
             }
@@ -93,16 +106,46 @@ export function BeginnerEditor({
       />
       <div className="flex min-h-0 flex-1">
         <div className="@container relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <BeginnerStage photo={photo} beside={beside} />
+          {/*
+           * The photo coming is drawn out of sight, in the same place, and
+           * keeps its element as it takes over.
+           */}
+          {(next ? [photo, next] : [photo]).map((each) => (
+            <div
+              key={each.id}
+              inert={each === next}
+              className={cn(
+                'flex min-h-0 flex-col',
+                each === next ? 'invisible absolute inset-0' : 'flex-1',
+              )}
+            >
+              <BeginnerStage
+                photo={each}
+                beside={beside}
+                still={!!next}
+                onDrawn={each === next ? drawn : undefined}
+                className={strip ? 'pb-42' : undefined}
+              />
+            </div>
+          ))}
           {beside ? (
             <Dock
               photoId={photoId}
               beside
-              className="absolute bottom-5 left-1/2 -translate-x-1/2"
+              className={cn(
+                'absolute left-1/2 -translate-x-1/2',
+                strip ? 'bottom-23' : 'bottom-5',
+              )}
             />
           ) : (
             <Around photo={photo} />
           )}
+          {strip ? (
+            <PhotoStrip
+              photoId={current}
+              className="absolute inset-x-0 bottom-0"
+            />
+          ) : null}
           <AddSheet photoId={photoId} />
         </div>
         {shown ? (

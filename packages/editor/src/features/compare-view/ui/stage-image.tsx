@@ -35,6 +35,8 @@ type StageLayerProps = {
   /** The part of it on the stage; only that is drawn. The whole of it if left out. */
   clip?: StageClip | null;
   className?: string;
+  /** Called once it shows, not a picture kept or standing in for it. */
+  onDrawn?: () => void;
 };
 
 /** The smallest frame fetched, in pixels on its long side. */
@@ -73,6 +75,7 @@ function FrameCanvas({
   alt,
   className,
   onReady,
+  onDrawn,
   hidden = false,
 }: {
   photoId: string;
@@ -88,6 +91,7 @@ function FrameCanvas({
   className?: string;
   /** Called once pixels are drawn. */
   onReady?: () => void;
+  onDrawn?: () => void;
   /** The last picture, kept under the next one: not announced. */
   hidden?: boolean;
 }) {
@@ -158,6 +162,7 @@ function FrameCanvas({
         );
       }
       onReady?.();
+      onDrawn?.();
     } catch {
       // Replaced while resizing; the new bitmap draws next.
     }
@@ -170,6 +175,7 @@ function FrameCanvas({
     part.width,
     part.height,
     onReady,
+    onDrawn,
   ]);
 
   return (
@@ -213,6 +219,7 @@ function Layer({
   clip,
   className,
   onReady,
+  onDrawn,
   hidden = false,
 }: StageLayerProps & { onReady?: () => void; hidden?: boolean }) {
   if (image.frame) {
@@ -229,6 +236,7 @@ function Layer({
         alt={alt}
         className={className}
         onReady={onReady}
+        onDrawn={onDrawn}
         hidden={hidden}
       />
     );
@@ -240,7 +248,12 @@ function Layer({
       aria-hidden={hidden || undefined}
       fill
       unoptimized
-      onLoad={onReady}
+      onLoad={(event) => {
+        onReady?.();
+        if (!onDrawn) return;
+        // Loaded is not drawn yet: a large one is still to be decoded.
+        event.currentTarget.decode().then(onDrawn, onDrawn);
+      }}
       className={cn('object-contain', className)}
     />
   );
@@ -257,6 +270,7 @@ export function StageLayer({
   size,
   clip,
   className,
+  onDrawn,
 }: StageLayerProps) {
   const slot = slotOf(image);
   const [settled, setSettled] = useState<{ slot: string; image: StageImage }>({
@@ -293,6 +307,7 @@ export function StageLayer({
       clip={clip}
       className={className}
       onReady={behind ? ready : undefined}
+      onDrawn={onDrawn}
     />,
   ];
   return <>{layers}</>;

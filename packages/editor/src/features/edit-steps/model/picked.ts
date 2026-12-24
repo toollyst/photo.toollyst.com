@@ -38,6 +38,32 @@ export const usePicked = create<PickedState>((set, get) => ({
   },
 }));
 
+/** What was picked on a photo as another came up, and what was selected with it. */
+const left = new Map<string, { ids: string[]; selected: string }>();
+
+// Each photo keeps its own while others are looked at. Not once something
+// else is selected there or one of them is gone (an agent's edit).
+usePhotoStore.subscribe(({ activeId, photos }, before) => {
+  if (activeId === before.activeId) return;
+  const { photoId, ids } = usePicked.getState();
+  const from = photoId ? photos[photoId] : undefined;
+  if (from && ids.length > 1) {
+    left.set(from.id, { ids, selected: JSON.stringify(from.selection) });
+  }
+  const photo = activeId ? photos[activeId] : undefined;
+  const back = photo && left.get(photo.id);
+  if (!photo || !back) return;
+  left.delete(photo.id);
+  const same =
+    back.selected === JSON.stringify(photo.selection) &&
+    back.ids.every(
+      (id) => photo.groups[id] || photo.steps.some((step) => step.id === id),
+    );
+  usePicked.setState(
+    same ? { photoId: photo.id, ids: back.ids } : { photoId: null, ids: [] },
+  );
+});
+
 /** The steps picked on a photo, when there are two or more. */
 export const pickedOn = (photoId: string) => {
   const { photoId: on, ids } = usePicked.getState();

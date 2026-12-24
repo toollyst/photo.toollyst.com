@@ -39,6 +39,7 @@ export {
   photoDocument,
   photoOrigin,
   photoPorts,
+  photoThumbUrl,
   pictureAspect,
   projectFile,
   type RenderTelling,
@@ -388,8 +389,10 @@ export {
 } from './features/works';
 // The shell and its panels.
 export {
+  closePhoto,
   goHome,
   StudioShell,
+  switchPhoto,
 } from './pages/studio';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';

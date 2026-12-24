@@ -1,0 +1,190 @@
+'use client';
+
+import {
+  closePhoto,
+  cn,
+  photoThumbUrl,
+  switchPhoto,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
+import { Image } from '@photo/editor/host';
+import { Button } from '@photo/ui/components/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@photo/ui/components/popover';
+import { IconButton } from '@photo/ui-fields';
+import { ChevronDownIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+import { useWindowHeight } from '../../../shared/lib/use-layout';
+import { foldStrip, LOW, useStrip } from '../../../shared/model/strip';
+
+/** One open photo: pressed, it shows; its × closes it. */
+function Thumb({
+  photoId,
+  shown,
+  onPick,
+}: {
+  photoId: string;
+  shown: boolean;
+  onPick?: () => void;
+}) {
+  const t = useT();
+  const name = usePhotoStore((s) => s.photos[photoId]?.name ?? '');
+  const picture = usePhotoStore((s) => {
+    const photo = s.photos[photoId];
+    return photo && photoThumbUrl(photo, s.results[photoId]);
+  });
+  const ref = useRef<HTMLLIElement>(null);
+  // Wherever it is told to show from, it is in sight here.
+  useEffect(() => {
+    if (shown)
+      ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [shown]);
+  return (
+    <li ref={ref} className="group relative shrink-0">
+      <button
+        type="button"
+        aria-label={name}
+        title={name}
+        data-open-photo={photoId}
+        aria-current={shown || undefined}
+        onClick={() => {
+          switchPhoto(photoId);
+          onPick?.();
+        }}
+        className="relative block h-13 w-17 overflow-hidden rounded-md bg-checkerboard opacity-70 ring-offset-2 ring-offset-sidebar outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring aria-current:opacity-100 aria-current:ring-2 aria-current:ring-brand"
+      >
+        {picture ? (
+          <Image
+            src={picture}
+            alt=""
+            fill
+            unoptimized
+            className="object-cover"
+          />
+        ) : null}
+      </button>
+      {/* Its place is always there; for a finger, only on the one that shows. */}
+      <button
+        type="button"
+        aria-label={t('Close {name}', { name })}
+        onClick={() => void closePhoto(photoId)}
+        className={cn(
+          'absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-white opacity-0 outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring',
+          // A finger's room round the same mark.
+          'pointer-coarse:invisible pointer-coarse:after:absolute pointer-coarse:after:-inset-3',
+          shown && 'pointer-coarse:visible pointer-coarse:opacity-100',
+        )}
+      >
+        <XIcon className="size-3" />
+      </button>
+    </li>
+  );
+}
+
+function Thumbs({ photoId, onPick }: { photoId: string; onPick?: () => void }) {
+  const t = useT();
+  const tabs = usePhotoStore((s) => s.tabs);
+  return (
+    <ul
+      aria-label={t('Open photos')}
+      className="m-0 flex h-full min-w-0 flex-1 list-none items-center gap-2 overflow-x-auto px-3 py-0 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
+    >
+      {tabs.map((id) => (
+        <Thumb key={id} photoId={id} shown={id === photoId} onPick={onPick} />
+      ))}
+    </ul>
+  );
+}
+
+/** Whether there is a strip of the open photos: two or more, room, not folded. */
+export function useStripShown(): boolean {
+  const several = usePhotoStore((s) => s.tabs.length > 1);
+  const folded = useStrip((s) => s.folded);
+  const height = useWindowHeight();
+  return several && !folded && height >= LOW;
+}
+
+/** The open photos along the bottom, to go between them and close them. */
+export function PhotoStrip({
+  photoId,
+  className,
+}: {
+  photoId: string;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <nav
+      data-strip
+      aria-label={t('Open photos')}
+      className={cn(
+        'flex h-18 shrink-0 items-center border-t bg-sidebar pr-2',
+        className,
+      )}
+    >
+      <Thumbs photoId={photoId} />
+      <IconButton
+        label={t('Hide the open photos')}
+        onClick={() => foldStrip(true)}
+        icon={<ChevronDownIcon className="size-4" />}
+      />
+    </nav>
+  );
+}
+
+/**
+ * Which of the open photos this is ("3/30"), on the top bar while they
+ * have no strip: it brings the strip back, or in a low window shows them
+ * over the photo until one is picked.
+ */
+export function StripButton({ photoId }: { photoId: string }) {
+  const t = useT();
+  const tabs = usePhotoStore((s) => s.tabs);
+  const shown = useStripShown();
+  const low = useWindowHeight() < LOW;
+  const [open, setOpen] = useState(false);
+  if (tabs.length < 2 || shown) return null;
+  const at = `${tabs.indexOf(photoId) + 1}/${tabs.length}`;
+  const label = t('Open photos, {at}', { at });
+  const look = 'px-2 whitespace-nowrap tabular-nums text-muted-foreground';
+  if (!low) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={label}
+        onClick={() => foldStrip(false)}
+        className={look}
+      >
+        {at}
+      </Button>
+    );
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={label}
+            className={look}
+          />
+        }
+      >
+        {at}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="h-18 w-[min(92vw,32rem)] flex-row p-0"
+      >
+        <Thumbs photoId={photoId} onPick={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}

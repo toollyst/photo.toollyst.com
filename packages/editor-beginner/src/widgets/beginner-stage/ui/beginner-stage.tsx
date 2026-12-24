@@ -36,11 +36,17 @@ const selectNothing = (photoId: string) =>
 export function BeginnerStage({
   photo,
   beside = false,
+  still = false,
+  onDrawn,
   className,
 }: {
   photo: Photo;
   /** The column is on the right: no bar floats beside the selection. */
   beside?: boolean;
+  /** Another photo is on its way here, or this one is: nothing on it is held. */
+  still?: boolean;
+  /** Called once its picture shows. */
+  onDrawn?: () => void;
   className?: string;
 }) {
   const t = useT();
@@ -58,7 +64,7 @@ export function BeginnerStage({
   const progress = usePhotoStore((s) => s.progress[photo.id]);
   const slow = useDelayed(computing);
   const edit = useStageEdit(photo, { lab: false, whole: true });
-  useNudgeKeys(photo, edit, true);
+  useNudgeKeys(photo, edit, !still);
   const frame = edit.shownFrame;
 
   /** Something dragged from the Add sheet, dropped where it should go. */
@@ -81,6 +87,7 @@ export function BeginnerStage({
       alt={photo.name}
       busy={computing}
       zoom={photo.id}
+      onDrawn={onDrawn}
       // The hand (H, or Space held) moves the view; presses reach nothing else.
       hand={(lent ?? held) === 'hand' ? 'pan' : null}
       // Its own layer: what floats over it (the dock, the layer stack, the
@@ -125,7 +132,7 @@ export function BeginnerStage({
               {frame.width} × {frame.height}
             </span>
           </p>
-          {cropping ? null : (
+          {cropping || still ? null : (
             // The photo itself, where nothing on it is pressed.
             <div
               aria-hidden="true"
@@ -133,7 +140,7 @@ export function BeginnerStage({
               onPointerDown={() => selectPhoto(photo.id)}
             />
           )}
-          {Tool ? (
+          {still ? null : Tool ? (
             <Tool photoId={photo.id} image={frame} />
           ) : (
             <StageHandles
@@ -143,7 +150,9 @@ export function BeginnerStage({
               onEmpty={() => selectPhoto(photo.id)}
             />
           )}
-          {popped || beside ? null : <SelectionBar photo={photo} edit={edit} />}
+          {popped || beside || still ? null : (
+            <SelectionBar photo={photo} edit={edit} />
+          )}
           {/* What an agent proposes. */}
           <ProposalPreview
             photoId={photo.id}

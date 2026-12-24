@@ -30,3 +30,10 @@ export const useWindowWidth = (): number =>
     () => window.innerWidth,
     () => 1280,
   );
+
+export const useWindowHeight = (): number =>
+  useSyncExternalStore(
+    subscribe,
+    () => window.innerHeight,
+    () => 800,
+  );

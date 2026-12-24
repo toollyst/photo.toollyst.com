@@ -159,3 +159,40 @@ for (const [index, [shape, width, height]] of SHAPES.entries()) {
     }
   });
 }
+
+test('the row of open photos takes its own room, and none from the photo it is not over', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto('/');
+  await openWithPicker(
+    page,
+    SHAPES.map(([, width, height], index) =>
+      photo(`${index}.png`, width, height),
+    ),
+  );
+  const { stage } = ui(page);
+  for (const [w, h, sizes] of [
+    [1440, 900, ['930×620', '1072×603', '413×620']],
+    [1280, 800, ['780×520', '912×513', '347×520']],
+    [1024, 768, ['696×464', '696×392', '325×488']],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const [index, size] of sizes.entries()) {
+      await page
+        .locator('[data-strip]')
+        .getByRole('button', { name: `${index}.png`, exact: true })
+        .click();
+      await expect(
+        stage.getByText(`${index}.png`, { exact: true }),
+      ).toBeVisible();
+      await settle(page);
+      const box = await stage.boundingBox();
+      const [wide, tall] = size.split('×').map(Number);
+      const where = `${w}×${h}, ${SHAPES[index][0]}`;
+      expect(Math.abs((box?.width ?? 0) - wide), where).toBeLessThanOrEqual(2);
+      expect(Math.abs((box?.height ?? 0) - tall), where).toBeLessThanOrEqual(2);
+      expect(await over(page), where).toEqual([]);
+    }
+  }
+});

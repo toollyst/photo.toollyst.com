@@ -10,20 +10,23 @@ import {
 
 /**
  * The room the column takes, for what lies over the editor (the AI's scene
- * stays off it): `--editor-column` on the page. `windowWidth` is null while
+ * stays off it): `--editor-column` on the page, and `--editor-strip` for the
+ * open photos' under it. `windowWidth` is null while
  * the column doesn't show. What rose over the dock in another layout goes
  * as the column comes.
  */
-export function useColumnRoom(windowWidth: number | null) {
+export function useColumnRoom(windowWidth: number | null, strip: boolean) {
   const kept = useColumn((s) => s.width);
   const width = windowWidth === null ? 0 : columnWidth(kept, windowWidth);
   useLayoutEffect(() => {
     const { style } = document.documentElement;
     style.setProperty('--editor-column', `${width}px`);
+    style.setProperty('--editor-strip', strip ? '72px' : '0px');
     return () => {
       style.removeProperty('--editor-column');
+      style.removeProperty('--editor-strip');
     };
-  }, [width]);
+  }, [width, strip]);
   const there = windowWidth !== null;
   useEffect(() => {
     if (!there) return;

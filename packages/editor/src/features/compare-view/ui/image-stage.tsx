@@ -55,6 +55,8 @@ type ImageStageProps = {
   zoom?: string;
   /** A press drags the picture (`pan`) or zooms it (`zoom`), as the hand and the magnifier do. */
   hand?: StageHand | null;
+  /** Called once the picture shows (a steady function). */
+  onDrawn?: () => void;
 };
 
 /** A press that moves less than this (in CSS px) is a click. */
@@ -91,6 +93,7 @@ export function ImageStage({
   busy = false,
   zoom,
   hand,
+  onDrawn,
 }: ImageStageProps) {
   const t = useT();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -336,6 +339,7 @@ export function ImageStage({
                 size={box}
                 clip={clip}
                 className="drop-shadow-lg"
+                onDrawn={onDrawn}
               />
               {overlay}
             </>
