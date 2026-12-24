@@ -85,91 +85,111 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
   const latency = latencyText(agent);
 
   return (
-    <div
-      data-ai-scene={review ? 'review' : working ? 'working' : 'hello'}
-      className={cn(
-        'fixed inset-x-0 top-12 bottom-0 z-30 font-studio text-(length:--text-ui) transition-opacity duration-500 motion-reduce:transition-none',
-        shown ? 'opacity-100' : 'pointer-events-none opacity-0',
-      )}
-    >
+    <>
+      {/*
+       * A press on the column goes back too, and changes nothing there: a
+       * value changed would drop the suggestion.
+       */}
       <button
         type="button"
-        aria-label="Back to the dock"
-        tabIndex={shown ? 0 : -1}
-        className="absolute inset-0 cursor-default bg-[linear-gradient(to_top,color-mix(in_oklab,var(--deep)_94%,transparent)_0%,color-mix(in_oklab,var(--deep)_86%,transparent)_22%,color-mix(in_oklab,var(--deep)_55%,transparent)_38%,transparent_54%)] outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
+        aria-label="Back to the editor"
+        tabIndex={-1}
+        data-scene-column
+        className={cn(
+          'fixed top-12 right-0 bottom-0 z-30 w-(--editor-column,0px) cursor-default bg-background/45 backdrop-blur-[2px] transition-opacity duration-500 motion-reduce:transition-none',
+          shown ? 'opacity-100' : 'pointer-events-none opacity-0',
+        )}
         onClick={hideScene}
       />
-      <DotWater
-        open={shown}
+      <div
+        data-ai-scene={review ? 'review' : working ? 'working' : 'hello'}
+        // Over the photo alone: the column beside it (`--editor-column`) is
+        // only put out of reach.
         className={cn(
-          'absolute inset-x-0 bottom-0 h-[56vh] w-full',
-          review && 'opacity-80',
+          '@container fixed top-12 right-(--editor-column,0px) bottom-0 left-0 z-30 font-studio text-(length:--text-ui) transition-opacity duration-500 motion-reduce:transition-none',
+          shown ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
-      />
-      <SceneWords
-        request={
-          turn?.asked ? { from: `You, in ${app}`, text: turn.asked } : null
-        }
-        say={say}
-        // What is still to come is in the dock's list, not over the photo;
-        // the last two done, so the sentence above them has room.
-        steps={steps.filter((step) => step.state !== 'pending').slice(-2)}
-        className="pointer-events-none absolute inset-x-0 bottom-16 h-[calc(38vh-40px)] px-4"
-      />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[60px]">
-        <p className="absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-xs text-faint">
-          {review
-            ? 'Click anywhere to go back. The suggestion waits.'
-            : working
-              ? `Click anywhere to go back. ${ai} keeps working.`
-              : 'Click anywhere to go back'}
-        </p>
-        <span
-          role="status"
-          className="absolute top-1/2 left-6 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap text-muted-foreground"
-        >
-          {review ? (
-            `Suggested · ${changesText(proposal?.labels.length ?? 0)}`
-          ) : working ? (
-            <>
-              <Spinner />
-              {turn?.told
-                ? `Working · ${finished} of ${steps.length}`
-                : 'Working'}
-            </>
-          ) : (
-            <>
-              <StatusDot tone="on" />
-              {`Connected to ${app}`}
-              {latency ? (
-                <>
-                  {' · '}
-                  <span className="font-mono">{latency}</span>
-                </>
-              ) : null}
-            </>
+      >
+        <button
+          type="button"
+          aria-label="Back to the dock"
+          tabIndex={shown ? 0 : -1}
+          className="absolute inset-0 cursor-default bg-[linear-gradient(to_top,color-mix(in_oklab,var(--deep)_94%,transparent)_0%,color-mix(in_oklab,var(--deep)_86%,transparent)_22%,color-mix(in_oklab,var(--deep)_55%,transparent)_38%,transparent_54%)] outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
+          onClick={hideScene}
+        />
+        <DotWater
+          open={shown}
+          className={cn(
+            'absolute inset-x-0 bottom-0 h-[56vh] w-full',
+            review && 'opacity-80',
           )}
-        </span>
-        {review ? (
-          <div className="pointer-events-auto absolute top-1/2 right-5 flex -translate-y-1/2 items-center gap-2">
-            <HoldBefore />
-            <Button
-              variant="outline"
-              className="h-9 rounded-lg px-4"
-              onClick={() => discardSuggestion(photoId)}
-            >
-              Discard
-            </Button>
-            <Button
-              className="h-9 rounded-lg px-4"
-              onClick={() => keepSuggestion(photoId)}
-            >
-              Keep all
-            </Button>
-          </div>
-        ) : null}
+        />
+        <SceneWords
+          request={
+            turn?.asked ? { from: `You, in ${app}`, text: turn.asked } : null
+          }
+          say={say}
+          // What is still to come is in the dock's list, not over the photo;
+          // the last two done, so the sentence above them has room.
+          steps={steps.filter((step) => step.state !== 'pending').slice(-2)}
+          className="pointer-events-none absolute inset-x-0 bottom-16 h-[calc(38vh-40px)] px-4"
+        />
+        {/* Narrow, without the words in the middle; narrower, in two rows. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[60px] @max-[640px]:h-24">
+          <p className="absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-xs text-faint @max-[900px]:hidden">
+            {review
+              ? 'Click anywhere to go back. The suggestion waits.'
+              : working
+                ? `Click anywhere to go back. ${ai} keeps working.`
+                : 'Click anywhere to go back'}
+          </p>
+          <span
+            role="status"
+            className="absolute top-1/2 left-6 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap text-muted-foreground @max-[640px]:top-1/4"
+          >
+            {review ? (
+              `Suggested · ${changesText(proposal?.labels.length ?? 0)}`
+            ) : working ? (
+              <>
+                <Spinner />
+                {turn?.told
+                  ? `Working · ${finished} of ${steps.length}`
+                  : 'Working'}
+              </>
+            ) : (
+              <>
+                <StatusDot tone="on" />
+                {`Connected to ${app}`}
+                {latency ? (
+                  <>
+                    {' · '}
+                    <span className="font-mono">{latency}</span>
+                  </>
+                ) : null}
+              </>
+            )}
+          </span>
+          {review ? (
+            <div className="pointer-events-auto absolute top-1/2 right-5 flex -translate-y-1/2 items-center gap-2 @max-[640px]:top-2/3">
+              <HoldBefore />
+              <Button
+                variant="outline"
+                className="h-9 rounded-lg px-4"
+                onClick={() => discardSuggestion(photoId)}
+              >
+                Discard
+              </Button>
+              <Button
+                className="h-9 rounded-lg px-4"
+                onClick={() => keepSuggestion(photoId)}
+              >
+                Keep all
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -181,7 +201,7 @@ function ClosedNotice({ by }: { by: string }) {
   return (
     <div
       role="status"
-      className="fixed bottom-[88px] left-1/2 z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-xl border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-(length:--text-ui) shadow-2xl"
+      className="fixed bottom-[82px] left-[calc((100vw-var(--editor-column,0px))/2)] z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-xl border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-(length:--text-ui) shadow-2xl"
     >
       <StatusDot tone="warn" />
       <span className="min-w-0 [overflow-wrap:anywhere]">

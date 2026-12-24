@@ -43,9 +43,16 @@ const signedDegrees = (value: number) =>
 /**
  * Cropping, over the dock: each ratio as its own shape, a quarter turn and
  * a mirror, and straightening on a ruler. The frame is on the photo. On a
- * phone the shapes take the row, the turn and the mirror go under them.
+ * phone the shapes take the row, the turn and the mirror go under them; in
+ * the column (`column`) the shapes take two.
  */
-export function CropPop({ photo }: { photo: Photo }) {
+export function CropPop({
+  photo,
+  column = false,
+}: {
+  photo: Photo;
+  column?: boolean;
+}) {
   const t = useT();
   const crop = ownStep(photo, PHOTO_LAYERS.crop);
   const turn = toolValues(ownStep(photo, PHOTO_LAYERS.turn));
@@ -73,12 +80,17 @@ export function CropPop({ photo }: { photo: Photo }) {
   );
 
   return (
-    <div className="flex w-[448px] max-w-full flex-col gap-2.5">
+    <div
+      className={cn('flex max-w-full flex-col gap-2.5', !column && 'w-[448px]')}
+    >
       <div className="flex flex-wrap items-center justify-center">
         <div
           role="toolbar"
           aria-label={t('Shape')}
-          className="flex gap-0.5 overflow-x-auto scrollbar-none max-sm:w-full max-sm:justify-between"
+          className={cn(
+            'flex gap-0.5 overflow-x-auto scrollbar-none max-sm:w-full max-sm:justify-between',
+            column && 'grid w-full grid-cols-3 justify-items-center',
+          )}
         >
           {ratios.map(({ id, name, shape }) => {
             const on = aspect === id;
@@ -116,7 +128,10 @@ export function CropPop({ photo }: { photo: Photo }) {
         </div>
         <span
           aria-hidden="true"
-          className="mx-2 h-[30px] w-px shrink-0 bg-foreground/15 max-sm:hidden"
+          className={cn(
+            'mx-2 h-[30px] w-px shrink-0 bg-foreground/15 max-sm:hidden',
+            column && 'mx-0 my-1.5 h-px w-full',
+          )}
         />
         <button
           type="button"
@@ -180,4 +195,10 @@ export function CropPop({ photo }: { photo: Photo }) {
       />
     </div>
   );
+}
+
+/** Crop's options in the column. */
+export function CropOptions({ photoId }: { photoId: string }) {
+  const photo = usePhotoStore((s) => s.photos[photoId]);
+  return photo ? <CropPop photo={photo} column /> : null;
 }

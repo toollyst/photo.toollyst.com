@@ -9,15 +9,15 @@ import {
   pasteOnly,
   photo,
   solidPhoto,
+  stubCutoutModel,
   test,
   ui,
 } from './fixtures';
 
 /*
- * The Beginner editor (designs 11–15): the photo on its dot grid, the
- * layer stack, the dock and what rises over it (Adjust, Crop), the
- * bar beside the selection, the Add and Export sheets, and All settings
- * in place beside the item.
+ * The Beginner editor: the photo on its dot grid, the small dock under it,
+ * the column with the layers, the tools and the values of what is selected,
+ * and the Add and Export sheets.
  */
 
 type Row = {
@@ -77,19 +77,21 @@ test('T puts text in the middle, and its bar changes the words, the font and the
   await dock.getByRole('button', { name: 'Text' }).click();
   await expect(layerRows).toHaveCount(2);
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
-  const bar = selectionBar.getByRole('toolbar', { name: 'Text' });
+  const bar = selectionBar;
   await bar.getByRole('textbox', { name: 'Text' }).fill('Hello there');
   await expect
     .poll(async () => (await textStep(page))?.values?.text)
     .toBe('Hello there');
 
-  await bar.getByTitle('Font').click();
-  await page.getByRole('option', { name: /Serif/ }).click();
+  await bar
+    .getByRole('toolbar', { name: 'Font' })
+    .getByRole('button', { name: /Serif/ })
+    .click();
   await expect
     .poll(async () => (await textStep(page))?.values?.font)
     .toBe('g:DM Serif Display');
 
-  const shadow = bar.getByRole('button', { name: 'Shadow' });
+  const shadow = bar.getByRole('button', { name: 'Shadow' }).first();
   await shadow.click();
   await expect(shadow).toHaveAttribute('aria-pressed', 'true');
   await expect(bar.getByRole('button', { name: 'Plain' })).toHaveAttribute(
@@ -100,59 +102,78 @@ test('T puts text in the middle, and its bar changes the words, the font and the
   await expectNoCutText(page, 'text bar');
 });
 
-test('Adjust rises over the dock: each setting on the ruler, and Reset in one undo', async ({
+test('the photo’s light and color, eight settings always there, and Reset in one undo', async ({
   page,
 }) => {
-  const { dock } = ui(page);
+  const { selectionBar, layerRows } = ui(page);
   /** The photo's own layer of a kind, as an agent reads it. */
   const own = async (toolId: string) =>
     stepsOf((await read(page)).layers).find((row) => row.toolId === toolId);
-  await dock.getByRole('button', { name: 'Adjust' }).click();
-  const pop = page.getByRole('dialog', { name: 'Adjust' });
-  await expect(pop).toBeVisible();
-  const reset = pop.getByRole('button', { name: 'Reset' });
-  await expect(reset).toBeHidden();
-
-  const brightness = pop.getByRole('button', { name: 'Brightness' });
-  await expect(brightness).toHaveAttribute('aria-pressed', 'true');
-  const ruler = pop.getByRole('slider');
-  await expect(ruler).toHaveAccessibleName('Brightness');
-  await pop.getByRole('button', { name: 'Contrast' }).click();
-  await expect(ruler).toHaveAttribute('aria-valuenow', '0');
-  await brightness.click();
-  await ruler.focus();
-  await page.keyboard.press('Shift+ArrowRight');
-  await expect(ruler).toHaveAttribute('aria-valuenow', '10');
+  await layerRows.last().getByRole('button').first().click();
+  const light = selectionBar.getByRole('region', { name: 'Light and color' });
+  const number = (name: string) =>
+    light.getByRole('spinbutton', { name, exact: true });
+  for (const name of [
+    'Brightness',
+    'Contrast',
+    'Highlights',
+    'Shadows',
+    'Warmth',
+    'Tint',
+    'Saturation',
+    'Vignette',
+  ]) {
+    await expect(number(name), name).toHaveValue('0');
+  }
+  await number('Brightness').fill('10');
   await expect
     .poll(async () => (await own('layer:adjust'))?.values?.brightness)
     .toBe(10);
-
-  // Another setting: its own value on the same ruler.
-  await pop.getByRole('button', { name: 'Vignette' }).click();
-  await expect(ruler).toHaveAccessibleName('Vignette');
-  await expect(ruler).toHaveAttribute('aria-valuenow', '0');
-  await ruler.focus();
+  await light
+    .getByRole('group', { name: 'Vignette' })
+    .getByRole('slider')
+    .focus();
   await page.keyboard.press('Home');
-  await expect(ruler).toHaveAttribute('aria-valuenow', '-100');
   await expect
     .poll(async () => (await own('layer:vignette'))?.values?.amount)
     .toBe(-100);
-  await expect(reset).toBeVisible();
-  await expectNoCutText(page, 'Adjust');
-  await expectNoHorizontalOverflow(page);
+  // The photo stays what it is about: its layers' rows are for themselves.
+  await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
 
-  await reset.click();
-  await expect(reset).toBeHidden();
-  await expect(ruler).toHaveAttribute('aria-valuenow', '0');
-  // Back to the photo alone.
-  expect((await read(page)).layers).toEqual([]);
-  // Reset was one edit: one undo brings it all back.
+  // One goes back on its own.
+  await light.getByRole('button', { name: 'Reset vignette' }).click();
+  await expect(number('Vignette')).toHaveValue('0');
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(ruler).toHaveAttribute('aria-valuenow', '-100');
-  expect((await own('layer:adjust'))?.values?.brightness).toBe(10);
+  await expect(number('Vignette')).toHaveValue('-100');
 
-  await page.keyboard.press('Escape');
-  await expect(pop).toBeHidden();
+  await light.getByRole('button', { name: 'Reset values' }).click();
+  await expect(number('Brightness')).toHaveValue('0');
+  // Back to the photo alone, in one edit: one undo brings it all back.
+  expect((await read(page)).layers).toEqual([]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(number('Brightness')).toHaveValue('10');
+  await expect(number('Vignette')).toHaveValue('-100');
+
+  // Its layer on its own, from the stack.
+  await layerRows.first().getByRole('button').first().click();
+  await expect(selectionBar).toHaveAttribute('data-bar', 'effect');
+});
+
+test('the person is cut out, and the background brought back, from the photo’s first button', async ({
+  page,
+}) => {
+  await stubCutoutModel(page);
+  const { selectionBar } = ui(page);
+  await selectionBar
+    .getByRole('button', { name: 'Cut out the person' })
+    .click();
+  const ids = async () =>
+    stepsOf((await read(page)).layers).map((row) => row.toolId);
+  await expect.poll(ids).toEqual(['layer:cutout']);
+  await selectionBar
+    .getByRole('button', { name: 'Bring the background back' })
+    .click();
+  await expect.poll(ids).toEqual([]);
 });
 
 test('Add: a shape goes on a layer of its own, with its bar', async ({
@@ -171,7 +192,7 @@ test('Add: a shape goes on a layer of its own, with its bar', async ({
   await expect(sheet).toBeHidden();
   await expect(layerRows).toHaveCount(2);
   await expect(selectionBar).toHaveAttribute('data-bar', 'shape');
-  const outline = selectionBar.getByRole('button', { name: 'Outline' });
+  const outline = selectionBar.getByRole('button', { name: 'Outline' }).first();
   await outline.click();
   await expect(outline).toHaveAttribute('aria-pressed', 'true');
   const shape = stepsOf((await read(page)).layers).find(
@@ -240,12 +261,9 @@ test('a shape on a moved smart object is picked where it shows', async ({
 test('the layer stack selects, names, hides and offers the layer keys on a right-click', async ({
   page,
 }) => {
-  const { layers, layerRows, selectionBar } = ui(page);
+  const { layerRows, selectionBar } = ui(page);
   await page.keyboard.press('t');
   await expect(layerRows).toHaveCount(2);
-
-  // Thumbnails only, then with names.
-  await layers.getByRole('button', { name: 'Show layer names' }).click();
   await expect(layerRows.last()).toContainText('Photo');
   await expectNoCutText(page, 'layer stack');
 
@@ -273,10 +291,10 @@ test('the layer stack selects, names, hides and offers the layer keys on a right
   await expect(layerRows).toHaveCount(2);
 });
 
-test('the dock: Select and the hand, then the tools, then Undo and Redo, each group apart', async ({
+test('the dock points, makes and undoes; the tools on the photo are in the column, the view on the top bar', async ({
   page,
 }) => {
-  const { dock } = ui(page);
+  const { dock, column, topBar } = ui(page);
   const row = await dock.evaluate((bar) =>
     [...bar.children].map((child) =>
       child.getAttribute('aria-hidden') === 'true'
@@ -288,22 +306,33 @@ test('the dock: Select and the hand, then the tools, then Undo and Redo, each gr
     'Select',
     'Hand tool',
     '|',
-    'Add',
+    'Brush',
     'Text',
-    'Adjust',
-    'Crop',
+    '|',
+    'Add',
     '|',
     'Undo',
     'Redo',
   ]);
+  const tiles = column.getByRole('toolbar', { name: 'Photo tools' });
+  expect(
+    await tiles
+      .getByRole('button')
+      .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label'))),
+  ).toEqual(['Erase', 'Crop']);
   // The view's bar only zooms.
-  await expect(viewBar(page).getByRole('button')).toHaveCount(3);
+  await expect(
+    topBar.getByRole('toolbar', { name: 'Zoom' }).getByRole('button'),
+  ).toHaveCount(3);
 });
 
-test('an effect’s settings rise over the dock and leave the photo clear', async ({
+test('the photo stays where it is whatever is taken, selected or set', async ({
   page,
 }) => {
-  const { dock, stage, selectionBar } = ui(page);
+  const { stage, selectionBar, layerRows, column } = ui(page);
+  const at = await stage.boundingBox();
+  const still = async (what: string) =>
+    expect(await stage.boundingBox(), what).toEqual(at);
   const { data } = await callTool(
     page,
     'add_layer',
@@ -313,21 +342,25 @@ test('an effect’s settings rise over the dock and leave the photo clear', asyn
   await callTool(page, 'select', { photoId: null, id: data.stepId }, 'auto');
   await expect(selectionBar).toHaveAttribute('data-bar', 'effect');
   await expect(selectionBar.getByRole('region', { name: 'LUT' })).toBeVisible();
-  const under = await dock.boundingBox();
-  const photo = await stage.boundingBox();
-  if (!under || !photo) throw new Error('not laid out');
-  // Right over the dock, once it has risen, as Adjust and Crop open…
-  await expect
-    .poll(async () => {
-      const box = await selectionBar.boundingBox();
-      return Math.round(under.y - (box?.y ?? 0) - (box?.height ?? 0));
-    })
-    .toBe(16);
-  const bar = await selectionBar.boundingBox();
-  if (!bar) throw new Error('no bar');
-  expect(bar.x + bar.width / 2).toBeCloseTo(under.x + under.width / 2, 0);
-  // …so the top of the photo is never under it.
-  expect(bar.y).toBeGreaterThan(photo.y + photo.height / 2);
+  await still('an effect');
+  for (const [key, bar] of [
+    ['t', 'text'],
+    ['b', 'brush'],
+    ['j', 'erase'],
+    ['c', 'crop'],
+    ['v', 'photo'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(selectionBar).toHaveAttribute('data-bar', bar);
+    await still(bar);
+  }
+  await layerRows.first().getByRole('button').first().click();
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+  await still('the text again');
+  // Nothing that is always there lies over it.
+  const beside = await column.boundingBox();
+  if (!at || !beside) throw new Error('not laid out');
+  expect(at.x + at.width).toBeLessThanOrEqual(beside.x);
 });
 
 test('Undo and Redo, on the dock and with the keys', async ({ page }) => {
@@ -344,14 +377,13 @@ test('Undo and Redo, on the dock and with the keys', async ({ page }) => {
   await expect(layerRows).toHaveCount(2);
 });
 
-test('Crop rises over the dock with the frame on the photo: a ratio, a turn, a flip and straightening', async ({
+test('Crop: the frame on the photo, and in the column a ratio, a turn, a flip and straightening', async ({
   page,
 }) => {
   const { selectionBar } = ui(page);
   await page.keyboard.press('c');
-  const pop = page.getByRole('dialog', { name: 'Crop' });
+  const pop = selectionBar.getByRole('region', { name: 'Crop' });
   await expect(pop).toBeVisible();
-  await expect(selectionBar).toHaveCount(0);
   const canvas = async () => JSON.stringify((await read(page)).canvas);
   await expect.poll(canvas).toContain('layer:crop');
   await expect(pop.getByRole('button', { name: 'Free' })).toHaveAttribute(
@@ -374,17 +406,16 @@ test('Crop rises over the dock with the frame on the photo: a ratio, a turn, a f
   await page.keyboard.press('ArrowRight');
   await expect(straighten).toHaveAttribute('aria-valuetext', '+1°');
   await expect.poll(canvas).toContain('"angle":1');
-  // Turning keeps the crop's frame on the photo: the popover stays.
+  // Turning keeps the crop's frame on the photo: its options stay.
   await expect(pop).toBeVisible();
   await expectNoCutText(page, 'Crop');
   await expectNoHorizontalOverflow(page);
 
-  // A press beside it leaves it open; Escape closes it.
-  await page.mouse.click(5, 5);
-  await expect(pop).toBeVisible();
+  // Escape puts it down, what was cropped kept.
   await page.keyboard.press('Escape');
   await expect(pop).toBeHidden();
   await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
+  expect(await canvas()).toContain('"aspect":"1:1"');
 });
 
 test('Export saves the format and size picked, and a project file', async ({
@@ -416,44 +447,66 @@ test('Export saves the format and size picked, and a project file', async ({
   expect(project.suggestedFilename()).toMatch(/\.toollyst$/);
 });
 
-test('All settings opens in place, beside the item, the photo still in view', async ({
+test('the column is as wide as it is dragged, folds, and is so again when the page is back', async ({
   page,
 }) => {
-  const { selectionBar, dock } = ui(page);
-  await page.keyboard.press('t');
-  await selectionBar.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitem', { name: 'All settings' }).click();
-  const panel = page.getByRole('dialog', { name: 'Text' });
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole('textbox').first()).toBeVisible();
-  const overlaps = (
-    a: { x: number; y: number; width: number; height: number },
-    b: { x: number; y: number; width: number; height: number },
-  ) =>
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height;
-  // Once it has settled (it opens with a short zoom).
-  await expect.poll(async () => (await panel.boundingBox())?.width).toBe(360);
-  const [box, bar, tools] = await Promise.all([
-    panel.boundingBox(),
-    selectionBar.boundingBox(),
-    dock.boundingBox(),
-  ]);
-  const view = page.viewportSize();
-  if (!box || !bar || !tools || !view) throw new Error('not laid out');
-  // Beside the item: the bar and the dock stay clear, all of it on screen.
-  expect(overlaps(box, bar)).toBe(false);
-  expect(box.y + box.height).toBeLessThanOrEqual(tools.y);
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
-  expect(box.height).toBeGreaterThan(300);
-  // Nothing dims the editor: no modal backdrop.
-  await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCount(0);
-  await expectNoCutText(page, 'All settings');
+  const { column, stage, topBar, layerRows } = ui(page);
+  const width = async () => (await column.boundingBox())?.width;
+  expect(await width()).toBe(320);
+  const edge = column.getByRole('separator', {
+    name: 'Width of the properties',
+  });
+  const box = await edge.boundingBox();
+  if (!box) throw new Error('no edge');
+  await page.mouse.move(box.x + box.width / 2, 400);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 60, 400, { steps: 4 });
+  await page.mouse.up();
+  expect(await width()).toBe(380);
+  // Never past its ends, by the arrows too.
+  await edge.focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
+  expect(await width()).toBe(480);
+  for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowRight');
+  expect(await width()).toBe(280);
+  await edge.dblclick();
+  expect(await width()).toBe(320);
+  await edge.press('ArrowLeft');
+  expect(await width()).toBe(336);
+
+  // Folded, the photo has its room; opened, it is where it was.
+  const before = await stage.boundingBox();
+  const button = topBar.getByRole('button', { name: /the properties/ });
+  await button.click();
+  await expect(column).toHaveCount(0);
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ControlOrMeta+.');
+  await expect(column).toBeVisible();
+  expect(await stage.boundingBox()).toEqual(before);
+  await page.keyboard.press('ControlOrMeta+.');
+  await expect(column).toHaveCount(0);
+
+  // Folded, a tool with options opens it, and folds it as it is put down.
+  await page.keyboard.press('c');
+  await expect(column).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  await expect(column).toHaveCount(0);
+  // Folded by hand while the tool is in hand, it stays so.
+  await page.keyboard.press('c');
+  await expect(column).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+.');
+  await expect(column).toHaveCount(0);
+  await page.keyboard.press('v');
+  await expect(column).toHaveCount(0);
+
+  // Kept on this device: width and folding.
+  await openAnother(page);
+  await expect(column).toHaveCount(0);
+  // A layer added shows what it can be set to.
+  await page.keyboard.press('t');
+  await expect(column).toBeVisible();
+  expect(await width()).toBe(336);
+  await expect(layerRows).toHaveCount(2);
 });
 
 test('a pasted picture goes on the photo as a layer of its own', async ({
@@ -469,7 +522,7 @@ test('a pasted picture goes on the photo as a layer of its own', async ({
   expect(JSON.stringify((await read(page)).layers)).toContain('layer:bitmap');
 });
 
-test('the top bar ends with Export, then the feedback and settings icons', async ({
+test('the top bar ends with Export, then the feedback, settings and column icons', async ({
   page,
 }) => {
   const { topBar } = ui(page);
@@ -478,19 +531,24 @@ test('the top bar ends with Export, then the feedback and settings icons', async
   const exportButton = topBar.getByRole('button', { name: 'Export' });
   const feedback = topBar.getByRole('button', { name: 'Send feedback' });
   const settings = topBar.getByRole('button', { name: 'Settings' });
-  const [exportBox, feedbackBox, settingsBox, barBox] = await Promise.all([
-    exportButton.boundingBox(),
-    feedback.boundingBox(),
-    settings.boundingBox(),
-    topBar.boundingBox(),
-  ]);
-  // Feedback past Export, the two never touching; Settings at the bar's end.
+  const fold = topBar.getByRole('button', { name: 'Hide the properties' });
+  const [exportBox, feedbackBox, settingsBox, foldBox, barBox] =
+    await Promise.all([
+      exportButton.boundingBox(),
+      feedback.boundingBox(),
+      settings.boundingBox(),
+      fold.boundingBox(),
+      topBar.boundingBox(),
+    ]);
+  // Feedback past Export, the two never touching; the column's own at the
+  // bar's end, over it.
   expect(feedbackBox?.x ?? 0).toBeGreaterThan(
     (exportBox?.x ?? 0) + (exportBox?.width ?? 0) + 8,
   );
   expect(settingsBox?.x ?? 0).toBeGreaterThan(feedbackBox?.x ?? 0);
+  expect(foldBox?.x ?? 0).toBeGreaterThan(settingsBox?.x ?? 0);
   expect(
-    (barBox?.x ?? 0) + (barBox?.width ?? 0) - (settingsBox?.x ?? 0),
+    (barBox?.x ?? 0) + (barBox?.width ?? 0) - (foldBox?.x ?? 0),
   ).toBeLessThan(56);
   await feedback.click();
   await expect(
@@ -501,8 +559,8 @@ test('the top bar ends with Export, then the feedback and settings icons', async
 test('the bar beside a selection near the photo’s side stays on the stage', async ({
   page,
 }) => {
-  // The photo as wide as the stage: its side is the stage's side.
-  await page.setViewportSize({ width: 1024, height: 720 });
+  // A window as a tablet held up, where bars still float beside things.
+  await page.setViewportSize({ width: 820, height: 1180 });
   const { selectionBar, dock } = ui(page);
   await dock.getByRole('button', { name: 'Text' }).click();
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
@@ -534,6 +592,12 @@ test('the bar beside a selection near the photo’s side stays on the stage', as
     })
     .toEqual({ left: true, right: true });
 });
+
+/** The page again, with a photo of its own. */
+async function openAnother(page: Page) {
+  await page.goto('/');
+  await openWithPicker(page, [photo('another.png', 640, 400)]);
+}
 
 /** Opens a photo larger than the stage, so it fits below 100%. */
 async function openLarge(page: Page) {
@@ -591,34 +655,6 @@ test('the view bar zooms in and out, shows the level, and fits again', async ({
   await expectNoHorizontalOverflow(page);
 });
 
-test('the view bar never meets the dock or the layer stack, at any width', async ({
-  page,
-}) => {
-  const { dock, layers } = ui(page);
-  const apart = (
-    a: { x: number; y: number; width: number; height: number } | null,
-    b: { x: number; y: number; width: number; height: number } | null,
-  ) =>
-    !!a &&
-    !!b &&
-    (a.x + a.width <= b.x ||
-      b.x + b.width <= a.x ||
-      a.y + a.height <= b.y ||
-      b.y + b.height <= a.y);
-  for (const width of [1280, 1024, 860, 700, 420]) {
-    await page.setViewportSize({ width, height: 700 });
-    await expect
-      .poll(async () => {
-        const bar = await viewBar(page).boundingBox();
-        return (
-          apart(bar, await dock.boundingBox()) &&
-          apart(bar, await layers.boundingBox())
-        );
-      }, `${width}px`)
-      .toBe(true);
-  }
-});
-
 test('in a short window the photo moves off the dock, a little at fit', async ({
   page,
 }) => {
@@ -628,14 +664,12 @@ test('in a short window the photo moves off the dock, a little at fit', async ({
   const dockTop = (await dock.boundingBox())?.y ?? 0;
   const fitted = await stage.boundingBox();
   if (!fitted) throw new Error('no photo');
-  // Fitted, it is clear of the dock and of the view's bar.
+  // Fitted, it is clear of the dock.
   expect(fitted.y + fitted.height).toBeLessThan(dockTop);
-  const barTop = (await viewBar(page).boundingBox())?.y ?? 0;
-  expect(fitted.y + fitted.height).toBeLessThan(barTop);
 
   // The hand moves a fitted photo a little, and no further.
   await page.keyboard.press('h');
-  const middle = { x: 512, y: 300 };
+  const middle = { x: 372, y: 300 };
   await dragBy(page, middle, 0, -400);
   const moved = await stage.boundingBox();
   expect(moved?.width).toBe(fitted.width);
@@ -726,9 +760,7 @@ test('the view keys: ⌘+, ⌘−, ⌘0, H and Space, never while typing', async
 
   // Typing: the keys are the words'.
   await page.keyboard.press('t');
-  const words = ui(page)
-    .selectionBar.getByRole('toolbar', { name: 'Text' })
-    .getByRole('textbox', { name: 'Text' });
+  const words = ui(page).selectionBar.getByRole('textbox', { name: 'Text' });
   await words.fill('');
   await words.press('h');
   await words.press('Space');

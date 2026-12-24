@@ -1,6 +1,7 @@
 import { BRUSH_KEYS, type KeyGroup, LAYER_KEYS, msg } from '@photo/editor';
 
 import { VIEW_KEYS } from '../../../features/view-zoom';
+import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { DOCK_KEYS } from '../../../widgets/dock';
 
 /**
@@ -14,7 +15,13 @@ export const BEGINNER_KEYS: KeyGroup[] = [
   },
   {
     name: msg('View'),
-    keys: [VIEW_KEYS.zoomIn, VIEW_KEYS.zoomOut, VIEW_KEYS.fit, VIEW_KEYS.hand],
+    keys: [
+      VIEW_KEYS.zoomIn,
+      VIEW_KEYS.zoomOut,
+      VIEW_KEYS.fit,
+      VIEW_KEYS.hand,
+      COLUMN_KEY,
+    ],
   },
   {
     name: msg('Layers'),

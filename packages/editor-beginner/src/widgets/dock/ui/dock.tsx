@@ -12,9 +12,11 @@ import {
   putDown,
   redoHere,
   SELECT,
+  type ToolGroup,
   toolCommand,
   toolOf,
   toolOfCommand,
+  tools,
   undoHere,
   useHeldTool,
   useKeyLabels,
@@ -39,7 +41,11 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { AdjustPop } from '../../../features/adjust-pop';
 import { CropPop } from '../../../features/crop-pop';
-import { pressTool, toggleAdjust } from '../../../shared/lib/photo-layers';
+import {
+  pressTool,
+  showPhotoValues,
+  toggleAdjust,
+} from '../../../shared/lib/photo-layers';
 import { useBeginner } from '../../../shared/model/beginner';
 import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 
@@ -57,7 +63,26 @@ const GROUPS = [
   ['add', 'text', 'adjust', 'crop'],
 ] as const;
 
-const tileOf = (id: (typeof GROUPS)[number][number]): Tile | null => {
+/** The groups that have a tile beside the photo's column: the rest are there. */
+const MAKING: ToolGroup[] = ['draw', 'type', 'measure'];
+
+/**
+ * The same beside the column: every tool that points, a tile for each group
+ * that makes something (the tool it last had in hand), then Add.
+ */
+function groupsBeside(last: Partial<Record<ToolGroup, string>>): string[][] {
+  const all = tools();
+  return [
+    all.filter(({ group }) => group === 'select').map(({ id }) => id),
+    MAKING.flatMap((group) => {
+      const own = all.filter((tool) => tool.group === group);
+      return (own.find(({ id }) => id === last[group]) ?? own[0])?.id ?? [];
+    }),
+    ['add'],
+  ].filter((group) => group.length);
+}
+
+const tileOf = (id: string): Tile | null => {
   if (id === 'add' || id === 'adjust') return OWN[id];
   const tool = toolOf(id);
   return tool ? { id, label: tool.name, icon: tool.icon } : null;
@@ -80,11 +105,18 @@ function toggleAdd(photoId: string) {
   });
 }
 
-function run(photoId: string, id: string) {
+function run(photoId: string, id: string, beside: boolean) {
   if (id === 'add') toggleAdd(photoId);
-  else if (id === 'adjust') toggleAdjust(photoId);
-  else pressTool(photoId, id);
+  else if (id !== 'adjust') pressTool(photoId, id);
+  else if (beside) showPhotoValues(photoId);
+  else toggleAdjust(photoId);
 }
+
+/** Whether a finger has another way (two fingers move the view). */
+const mouseOnly = (id: string) => {
+  const tool = toolOf(id);
+  return tool?.kind === 'held' && !!tool.mouseOnly;
+};
 
 /** What a key asks the dock for, if anything. */
 function askedFor(event: KeyboardEvent): string | null {
@@ -99,7 +131,7 @@ const POPS = { adjust: AdjustPop, crop: CropPop };
 
 /** A tool's tile: taller for a finger, and on a phone a share of the width. */
 const TILE =
-  'size-[38px] pointer-coarse:h-11 pointer-coarse:w-11 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1';
+  'size-[38px] min-w-7 shrink pointer-coarse:h-11 pointer-coarse:w-11 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1';
 
 /** The glass a popover over the dock is made of, rising from its icon. */
 const POP_GLASS =
@@ -158,13 +190,16 @@ function PopArrow({ pop }: { pop: keyof typeof POPS }) {
  * desktop). Each has its key in the keymap, as its tooltip says. Adjust and Crop
  * open a popover right above their icon, one at a time. A finger has no
  * hand tool: two fingers move and zoom the view. Taller tiles for a
- * finger; on a phone the tiles share the screen's width.
+ * finger; on a phone the tiles share the screen's width. `beside` the
+ * column: small, without what the column has (Adjust, Crop).
  */
 export function Dock({
   photoId,
+  beside = false,
   className,
 }: {
   photoId: string;
+  beside?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -174,6 +209,7 @@ export function Dock({
   const cutting = useBeginner((s) => s.cutting);
   const held = useHeldTool(photoId);
   const lent = useTools((s) => s.lent);
+  const last = useTools((s) => s.last);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const waiting = usePieces(photoId).length > 0;
   const undone = useUndonePieces(photoId);
@@ -189,11 +225,11 @@ export function Dock({
       event.preventDefault();
       // A held H would pick the hand up and put it down again and again.
       if (toolOf(id)?.kind === 'held' && event.repeat) return;
-      run(photoId, id);
+      run(photoId, id, beside);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [photoId]);
+  }, [photoId, beside]);
 
   const pressed = (id: string) =>
     id === 'add'
@@ -208,9 +244,14 @@ export function Dock({
     <GlassBar
       label={t('Tools')}
       data-dock
-      className={cn('h-[54px] gap-1 rounded-2xl px-2', className)}
+      className={cn(
+        'h-[54px] gap-1 rounded-2xl px-2',
+        // Beside the column the smallest windows leave less than it takes.
+        beside && 'max-w-[calc(100%-1rem)]',
+        className,
+      )}
     >
-      {GROUPS.map((group, index) => (
+      {(beside ? groupsBeside(last) : GROUPS).map((group, index) => (
         <Fragment key={group[0]}>
           {index > 0 ? <BarSeparator /> : null}
           {group.map((id) => {
@@ -225,12 +266,16 @@ export function Dock({
               className: cn(
                 TILE,
                 'aria-pressed:bg-brand/20 aria-pressed:text-foreground',
-                id === 'hand' && 'pointer-coarse:hidden',
+                mouseOnly(id) && 'pointer-coarse:hidden',
               ),
             };
             if (id !== 'adjust' && id !== 'crop') {
               return (
-                <BarTile key={id} {...tile} onClick={() => run(photoId, id)} />
+                <BarTile
+                  key={id}
+                  {...tile}
+                  onClick={() => run(photoId, id, beside)}
+                />
               );
             }
             const Pop = POPS[id];
@@ -244,7 +289,7 @@ export function Dock({
                   if (reason === 'outside-press' || reason === 'escape-key') {
                     return;
                   }
-                  if (open !== pressed(id)) run(photoId, id);
+                  if (open !== pressed(id)) run(photoId, id, beside);
                 }}
               >
                 <PopoverTrigger

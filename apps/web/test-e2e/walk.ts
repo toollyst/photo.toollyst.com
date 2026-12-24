@@ -23,8 +23,11 @@ export async function everyPartOfTheEditor(
   page: Page,
   check: (state: string) => Promise<void>,
 ) {
-  const { dock, layers, layerRows, selectionBar, topBar } = ui(page);
+  const { dock, layers, layerRows, selectionBar, topBar, column } = ui(page);
   await check('editor');
+  // The column beside the photo, or (a phone, an upright tablet) what
+  // floats round it.
+  const beside = await column.isVisible();
 
   // Add, each tab.
   await dock.getByRole('button', { name: /^Add|^추가/ }).click();
@@ -40,10 +43,14 @@ export async function everyPartOfTheEditor(
   await page.keyboard.press('t');
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   await check('text bar');
-  await selectionBar.getByTitle(/^Font$|^글꼴$/).click();
-  await check('font list');
-  await page.keyboard.press('Escape');
-  await selectionBar.getByRole('button').last().click();
+  if (beside) {
+    await column.getByRole('button', { name: /^(More|더 보기)$/ }).click();
+  } else {
+    await selectionBar.getByTitle(/^Font$|^글꼴$/).click();
+    await check('font list');
+    await page.keyboard.press('Escape');
+    await selectionBar.getByRole('button').last().click();
+  }
   await check('more menu');
   await page.keyboard.press('Escape');
 
@@ -54,9 +61,17 @@ export async function everyPartOfTheEditor(
   await expect(selectionBar).toHaveAttribute('data-bar', 'shape');
   await check('shape bar');
 
-  // Adjust and Crop over the dock, then the photo's bar.
-  await dock.getByRole('button', { name: /^(Adjust|보정)$/ }).click();
-  await check('adjust');
+  // Adjust and Crop over the dock, then the photo's bar; beside the column,
+  // every tool's options, then the photo's own values.
+  if (beside) {
+    for (const key of ['b', 'j']) {
+      await page.keyboard.press(key);
+      await check(`tool ${key}`);
+    }
+  } else {
+    await dock.getByRole('button', { name: /^(Adjust|보정)$/ }).click();
+    await check('adjust');
+  }
   await page.keyboard.press('c');
   await check('crop');
   await page.keyboard.press('Escape');
@@ -64,8 +79,10 @@ export async function everyPartOfTheEditor(
   await check('photo bar');
 
   // The stack with names, and its right-click menu.
-  await layers.getByRole('button').first().click();
-  await check('layer names');
+  if (!beside) {
+    await layers.getByRole('button').first().click();
+    await check('layer names');
+  }
   await layerRows.first().click({ button: 'right' });
   await check('layer menu');
   await page.keyboard.press('Escape');

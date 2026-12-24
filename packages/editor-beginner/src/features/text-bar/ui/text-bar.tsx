@@ -1,22 +1,15 @@
 'use client';
 
-import {
-  type Step,
-  setTextLook,
-  TEXT_LOOKS,
-  type TextLook,
-  textLookOf,
-} from '@photo/doc';
+import { type Step, setTextLook, TEXT_LOOKS, textLookOf } from '@photo/doc';
 import {
   cn,
-  msg,
   PhoneSheet,
   type Photo,
   useIsPhone,
   usePhotoStore,
   useT,
 } from '@photo/editor';
-import { ensureFont, fontFamilyOf, valuesOf } from '@photo/engine';
+import { fontFamilyOf, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { Input } from '@photo/ui/components/input';
 import {
@@ -24,7 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@photo/ui/components/popover';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
 import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
@@ -35,33 +28,13 @@ import {
   Swatch,
 } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
-
-/** The six fonts to pick from, each shown with a word in it. */
-const FONTS = [
-  { font: 'g:Bricolage Grotesque', weight: 700, name: msg('Bricolage') },
-  { font: 'g:DM Serif Display', weight: 400, name: msg('Serif') },
-  { font: 'g:Geist', weight: 400, name: msg('Clean') },
-  { font: 'g:Oswald', weight: 400, name: msg('Tall') },
-  { font: 'g:Caveat', weight: 700, name: msg('Hand') },
-  { font: 'g:Geist Mono', weight: 400, name: msg('Mono') },
-] as const;
-
-const SAMPLE = 'Rooftop';
-
-const LOOK_NAMES: Record<TextLook, string> = {
-  plain: msg('Plain'),
-  shadow: msg('Shadow'),
-  box: msg('Box'),
-  glow: msg('Glow'),
-};
-
-/** How each look's tile shows "Aa": the look itself, in the bar's colors. */
-const LOOK_CLASS: Record<TextLook, string> = {
-  plain: '',
-  shadow: '[text-shadow:0_2px_4px_var(--background)]',
-  box: 'rounded-sm bg-background px-1',
-  glow: '[text-shadow:0_0_8px_var(--warning)]',
-};
+import {
+  FONTS,
+  LOOK_CLASS,
+  LOOK_NAMES,
+  SAMPLE,
+  useFontFaces,
+} from '../lib/looks';
 
 function FontPicker({
   current,
@@ -80,20 +53,8 @@ function FontPicker({
   const t = useT();
   const phone = useIsPhone();
   const [open, setOpen] = useState(false);
-  const [, setReady] = useState(0);
   // The fonts load when the picker opens, so each tile shows its own face.
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    for (const { font, weight } of FONTS) {
-      void ensureFont(font, weight, SAMPLE).then(() => {
-        if (live) setReady((n) => n + 1);
-      });
-    }
-    return () => {
-      live = false;
-    };
-  }, [open]);
+  useFontFaces(open);
   const shown = FONTS.find((each) => each.font === current);
   const face = (
     <>

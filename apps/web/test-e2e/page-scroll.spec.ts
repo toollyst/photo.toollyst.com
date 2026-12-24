@@ -29,17 +29,20 @@ test('the editor and its sheets never make the page scroll', async ({
   await page.goto('/');
   await openWithPicker(page, [photo('one.png', 640, 400)]);
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
-  for (const [key, sheet] of [
-    ['+', 'Add'],
-    ['c', 'Crop'],
-  ]) {
-    await page.keyboard.press(key);
-    await expect(page.getByRole('dialog', { name: sheet })).toBeVisible();
-    expect(await pageOverflow(page), sheet).toEqual({ down: 0, across: 0 });
-    await page.keyboard.press('Escape');
-  }
+  await page.keyboard.press('+');
+  await expect(page.getByRole('dialog', { name: 'Add' })).toBeVisible();
+  expect(await pageOverflow(page), 'Add').toEqual({ down: 0, across: 0 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('c');
+  await expect(ui(page).selectionBar).toHaveAttribute('data-bar', 'crop');
+  expect(await pageOverflow(page), 'Crop').toEqual({ down: 0, across: 0 });
+  await page.keyboard.press('Escape');
   // A long stack of layers scrolls inside itself.
   for (let n = 0; n < 12; n++) await page.keyboard.press('t');
-  await expect(ui(page).layerRows).toHaveCount(13);
+  // Only the rows near the screen are there; each says how many there are.
+  await expect(ui(page).layerRows.first()).toHaveAttribute(
+    'aria-setsize',
+    '13',
+  );
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
 });

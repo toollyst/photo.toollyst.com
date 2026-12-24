@@ -35,9 +35,12 @@ const selectNothing = (photoId: string) =>
  */
 export function BeginnerStage({
   photo,
+  beside = false,
   className,
 }: {
   photo: Photo;
+  /** The column is on the right: no bar floats beside the selection. */
+  beside?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -85,7 +88,10 @@ export function BeginnerStage({
       // Held upright in a hand, the photo stands over the room the dock's
       // popovers rise into, so they never cover its edge (designs 405-T/M).
       className={cn(
-        'isolate bg-dots px-24 pt-16 pb-24 max-sm:px-4 max-sm:pt-10 max-sm:pb-[300px] sm:pointer-coarse:portrait:pb-[320px]',
+        'isolate bg-dots pt-16 pb-24',
+        beside
+          ? 'px-6'
+          : 'px-24 max-sm:px-4 max-sm:pt-10 max-sm:pb-[300px] sm:pointer-coarse:portrait:pb-[320px]',
         className,
       )}
       overlay={
@@ -137,7 +143,7 @@ export function BeginnerStage({
               onEmpty={() => selectPhoto(photo.id)}
             />
           )}
-          {popped ? null : <SelectionBar photo={photo} edit={edit} />}
+          {popped || beside ? null : <SelectionBar photo={photo} edit={edit} />}
           {/* What an agent proposes. */}
           <ProposalPreview
             photoId={photo.id}

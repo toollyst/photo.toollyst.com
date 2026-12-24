@@ -1,10 +1,12 @@
 'use client';
 
 import {
+  behindModal,
   dropPieces,
   heldTool,
   isSupportedImage,
   isTypingTarget,
+  keyCommand,
   placePictureFile,
   putDown,
   SELECT,
@@ -17,6 +19,8 @@ import {
 import { useEffect } from 'react';
 
 import { useBeginner } from '../../../shared/model/beginner';
+import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
+import { COLUMN_KEY } from '../../../shared/model/column-key';
 
 /**
  * Keys and pastes while the editor is open: a pasted picture (JPEG, PNG,
@@ -66,9 +70,16 @@ export function useEditorKeys(photoId: string) {
       event.preventDefault();
       event.stopImmediatePropagation();
       const photo = usePhotoStore.getState().photos[photoId];
-      if (photo) void placePictureFile(photo, file, file.name);
+      if (!photo) return;
+      void placePictureFile(photo, file, file.name);
+      showColumnForLayer();
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (keyCommand(event) === COLUMN_KEY.id && !behindModal()) {
+        event.preventDefault();
+        toggleColumn(photoId);
+        return;
+      }
       if (event.key !== 'Enter' || event.defaultPrevented) return;
       if (!waiting || isTypingTarget(event.target)) return;
       // A button's Enter presses it.

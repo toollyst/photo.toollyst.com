@@ -32,8 +32,17 @@ type TopBarProps = {
    * traffic lights), in CSS px. Also read from `--top-bar-inset`.
    */
   inset?: number;
-  /** On the right, after how fresh the edit is: Export. */
+  /** On the right, before how fresh the edit is: the view. */
+  view?: ReactNode;
+  /** After it: Export. */
   actions?: ReactNode;
+  /** At the very end: the column's own button. */
+  end?: ReactNode;
+  /**
+   * No room for how fresh the edit is (a narrow window with the view here):
+   * the name's tooltip says it.
+   */
+  tight?: boolean;
   className?: string;
 };
 
@@ -45,7 +54,15 @@ type TopBarProps = {
  * outgrows the bar. Taller for a finger; on a phone, only the studio's
  * mark, Export and the icons (the photo's name is over the photo).
  */
-export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
+export function TopBar({
+  photoId,
+  inset,
+  view,
+  actions,
+  end,
+  tight = false,
+  className,
+}: TopBarProps) {
   const t = useT();
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const edited = useEditedLabel(photo?.updatedAt);
@@ -77,15 +94,18 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
       </button>
       {/* A name people give wraps anywhere and is never cut. */}
       <h1
-        title={photo?.name}
+        title={tight ? [photo?.name, edited].join(' · ') : photo?.name}
         className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-snug font-normal [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:hidden"
       >
         {photo?.name}
       </h1>
       <div className="col-start-3 flex items-center justify-end gap-3.5 self-stretch">
-        <span className="min-w-[17ch] text-right whitespace-nowrap text-muted-foreground max-sm:hidden">
-          {edited}
-        </span>
+        {view}
+        {tight ? null : (
+          <span className="min-w-[17ch] text-right whitespace-nowrap text-muted-foreground max-sm:hidden">
+            {edited}
+          </span>
+        )}
         {actions}
         {/*
          * Feedback and Settings at the bar's very end: quiet icons past a
@@ -95,6 +115,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         <div className="-mx-1 flex gap-0.5">
           <FeedbackButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
           <SettingsButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
+          {end}
         </div>
       </div>
     </header>

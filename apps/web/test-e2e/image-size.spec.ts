@@ -386,7 +386,7 @@ test('the product photo frame makes a square with the product 85% of it, once, a
   await frame();
   await expect(bar).toBeVisible();
   expect(await toolIds(page)).toEqual(['layer:framing']);
-  await bar.getByRole('button', { name: /More/ }).click();
+  await ui(page).column.getByRole('button', { name: /More/ }).click();
   await page.getByRole('menuitem', { name: /Delete|Remove/ }).click();
   await expect.poll(() => toolIds(page)).toEqual([]);
   expect((await checked(page)).size).toEqual({ width: 640, height: 400 });

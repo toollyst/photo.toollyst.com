@@ -923,7 +923,9 @@ export function ui(page: Page) {
     layers,
     layerRows: layers.getByRole('listitem'),
     dock: editor.getByRole('toolbar', { name: /^(Tools|도구)$/ }),
-    /** The bar beside what is selected. */
+    /** On the right, all of what is selected; none on a phone or an upright tablet. */
+    column: editor.locator('[data-column]'),
+    /** The values of what is selected, in the column or in a bar beside it. */
     selectionBar: editor.locator('[data-bar]'),
     dropOverlay: page.getByText('Drop to open'),
   };

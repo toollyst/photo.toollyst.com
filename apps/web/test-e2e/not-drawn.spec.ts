@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
 });
 
-test('its row is marked, in both widths, with why and Try again, and nothing moves', async ({
+test('its row is marked, with why and Try again, and nothing moves', async ({
   page,
 }) => {
   const layers = page.getByRole('navigation', { name: 'Layers' });
@@ -54,9 +54,10 @@ test('its row is marked, in both widths, with why and Try again, and nothing mov
     .getByRole('listitem')
     .filter({ has: page.getByRole('button', { name: /couldn’t be drawn/ }) });
   const height = (await row.boundingBox())?.height;
-  await layers.getByRole('button', { name: 'Show layer names' }).click();
-  await expect(mark).toBeVisible();
-  expect((await row.boundingBox())?.height).toBe(height);
+  // As tall as the rows of what was drawn.
+  expect(height).toBe(
+    (await layers.getByRole('listitem').last().boundingBox())?.height,
+  );
   await mark.click();
   const why = page.getByRole('dialog', {
     name: 'This layer couldn’t be drawn',

@@ -139,7 +139,6 @@ test('an agent locks and duplicates a layer as the layer stack does, and undoes'
       },
       'auto',
     );
-  await layers.getByRole('button', { name: 'Show layer names' }).click();
   await act('lock');
   await expect(
     layers.getByRole('button', { name: 'Unlock', includeHidden: true }),

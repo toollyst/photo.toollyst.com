@@ -20,9 +20,9 @@ import {
 /** Rows, tabs, bars and buttons: the things whose size a person would see change. */
 const ITEMS = 'li, [role="tab"], [role="toolbar"], nav, header, button';
 
-/** A photo with text and a shape on it, the stack showing names. */
+/** A photo with text and a shape on it. */
 async function editor(page: Page) {
-  const { layers, layerRows, dock } = ui(page);
+  const { layerRows, dock } = ui(page);
   await page.goto('/');
   await openWithPicker(page, [photo(LONG_NAME, 640, 400)]);
   await page.keyboard.press('t');
@@ -31,7 +31,6 @@ async function editor(page: Page) {
   await add.getByRole('tab', { name: 'Shapes' }).click();
   await add.getByRole('button', { name: 'Rectangle', exact: true }).click();
   await expect(layerRows).toHaveCount(3);
-  await layers.getByRole('button', { name: 'Show layer names' }).click();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
     timeout: 20_000,
   });

@@ -674,10 +674,12 @@ test('no point on a layer hidden, locked, picked with another, or with no place 
   await none('two picked');
 });
 
-test('the settings cover no point, and are out of sight while one is dragged', async ({
+test('where the settings rise over the dock they cover no point, and are out of sight while one is dragged', async ({
   page,
 }) => {
   const { selectionBar, editor } = ui(page);
+  // A window as a tablet held up: beside the column nothing covers the photo.
+  await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto('/');
   await openWithPicker(page, [scene()]);
   const covered = async () => {

@@ -6,6 +6,7 @@ import {
   photoStep,
   selectPhoto,
 } from '../../../shared/lib/photo-layers';
+import { CropOptions } from '../ui/crop-pop';
 
 /** Whether the photo's crop is what is selected, its frame on the photo. */
 function onCrop(photoId: string) {
@@ -29,6 +30,7 @@ export const cropTool: HeldTool = {
   icon: CropIcon,
   keys: ['c'],
   on: 'photo',
+  Options: CropOptions,
   onTake: (photoId) => {
     const store = usePhotoStore.getState();
     const crop = photoStep(photoId, PHOTO_LAYERS.crop);

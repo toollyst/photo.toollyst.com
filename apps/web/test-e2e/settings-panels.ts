@@ -34,13 +34,19 @@ export const add = async (
 export const select = (page: Page, id: string) =>
   call(page, 'select', { photoId: null, id });
 
-/** The panel (a sheet on a phone), whatever layer it is of. */
+/**
+ * The settings, whatever layer they are of: the column's values, or the
+ * panel over the photo without one (a sheet on a phone).
+ */
 export const panelOf = (page: Page) =>
-  page.getByRole('dialog').filter({ has: page.locator('section') });
+  page
+    .locator('[data-column] [data-bar]')
+    .or(page.getByRole('dialog').filter({ has: page.locator('section') }));
 
-/** Opens All settings of what is selected, from its bar's ⋯. */
+/** Every setting of what is selected in view: from its bar's ⋯, or there already. */
 export async function openSettings(page: Page) {
-  const { selectionBar } = ui(page);
+  const { selectionBar, column } = ui(page);
+  if (await column.isVisible()) return settle(page);
   await selectionBar.getByRole('button', { name: /^(More|더 보기)$/ }).click();
   await page
     .getByRole(/** a menu, or a phone's sheet */ 'menuitem', {
@@ -56,7 +62,7 @@ export async function openSettings(page: Page) {
 /** What pokes out of the panel's own scroll, or over the control beside it. */
 const misplaced = (panel: Locator) =>
   panel.evaluate((root) => {
-    const scroller = [...root.querySelectorAll('div')].find((each) =>
+    const scroller = [root, ...root.querySelectorAll('div')].find((each) =>
       /auto|scroll/.test(getComputedStyle(each).overflowY),
     );
     if (!scroller) return ['the panel has no scroll of its own'];

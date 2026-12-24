@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  cn,
-  type Photo,
-  toolOf,
-  useHeldTool,
-  usePhotoStore,
-  useT,
-} from '@photo/editor';
-import { Button } from '@photo/ui/components/button';
-import { HelpTip } from '@photo/ui-fields';
+import { cn, type Photo, toolOf, useHeldTool, useT } from '@photo/editor';
 import {
   CropIcon,
   EraserIcon,
@@ -19,45 +10,14 @@ import {
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
 import {
-  ensurePhotoStep,
   isPhotoLayer,
-  PHOTO_LAYERS,
   pressTool,
   toggleAdjust,
   toggleCutting,
 } from '../../../shared/lib/photo-layers';
 import { useBeginner } from '../../../shared/model/beginner';
 import { BarChip, GLASS, GlassBar } from '../../../shared/ui/glass';
-
-function CutoutPanel({ photo }: { photo: Photo }) {
-  const t = useT();
-  const cut = photo.steps.find((step) => step.toolId === PHOTO_LAYERS.cutout);
-  return (
-    <div className="flex items-center gap-2">
-      <Button
-        size="sm"
-        variant={cut ? 'secondary' : 'default'}
-        onClick={() => {
-          if (cut) {
-            usePhotoStore
-              .getState()
-              .removeStep(photo.id, photo.steps.indexOf(cut));
-          } else {
-            ensurePhotoStep(photo.id, PHOTO_LAYERS.cutout);
-          }
-        }}
-      >
-        <ScissorsIcon />
-        {cut ? t('Bring the background back') : t('Cut out the person')}
-      </Button>
-      <HelpTip label={t('What Cut out does')}>
-        <p className="m-0">
-          {t('Keeps the person and clears the background.')}
-        </p>
-      </HelpTip>
-    </div>
-  );
-}
+import { CutOut } from './cut-out';
 
 /**
  * The photo's own bar: light and color, and crop open the dock's
@@ -100,7 +60,7 @@ function PhotoBar({ photo }: { photo: Photo }) {
           aria-label={cutting ? t('Cut out') : t('Erase')}
           className={cn(GLASS, 'w-80 rounded-xl p-4 text-foreground')}
         >
-          {cutting ? <CutoutPanel photo={photo} /> : null}
+          {cutting ? <CutOut photo={photo} /> : null}
           {Options ? <Options photoId={photo.id} /> : null}
         </section>
       ) : null}

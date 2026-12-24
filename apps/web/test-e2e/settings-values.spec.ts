@@ -93,6 +93,18 @@ test('opens on what people set first; the groups opened stay so, on another laye
   await expect(fold(page, 'Blues')).toHaveAttribute('aria-expanded', 'true');
   await expect(fold(page, 'Reds')).toHaveAttribute('aria-expanded', 'false');
 
+  // Kept before the page goes, as a person would wait for it to be.
+  await expect
+    .poll(async () => {
+      const { data } = await callTool(
+        page,
+        'list_recent',
+        { name: null, limit: null },
+        'ask',
+      );
+      return JSON.stringify(data);
+    })
+    .toContain('photo.png');
   await page.reload();
   const ask = page.getByRole('dialog', { name: 'Pick the photo again' });
   const [chooser] = await Promise.all([
@@ -106,7 +118,7 @@ test('opens on what people set first; the groups opened stay so, on another laye
   await expect(fold(page, 'Reds')).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('an option’s own settings never hide in a folded group, changed in the panel or in the bar', async ({
+test('an option’s own settings never hide in a folded group', async ({
   page,
 }) => {
   await opened(page, 'layer:gradient');
@@ -116,8 +128,7 @@ test('an option’s own settings never hide in a folded group, changed in the pa
     .click();
   await expect(group(page, 'Noise').getByLabel('Color model')).toBeVisible();
 
-  // From the bar, the panel closed: open when it is next looked at.
-  await page.keyboard.press('Escape');
+  // Of another layer, from the first group: open when it is next looked at.
   const { stepId } = await add(page, 'layer:path');
   await select(page, stepId);
   const { selectionBar } = ui(page);
@@ -241,49 +252,39 @@ test('Reset values puts back the radius the method hid too', async ({
   expect(left.method).toBeUndefined();
 });
 
-test('no setting shows twice: the bar has the first group, and its name alone while the panel is open, never both for a frame', async ({
+test('no setting shows twice: what a text and a shape show first is not in the form under it', async ({
   page,
 }) => {
-  const { stepId } = await add(page, 'layer:selective-color');
-  await select(page, stepId);
-  const { selectionBar } = ui(page);
-  const bar = selectionBar.getByRole('spinbutton');
-  await expect(bar).toHaveCount(4);
-  await expect(number(selectionBar, 'Reds cyan')).toBeVisible();
-  // Every frame from here: whether a tall bar and the panel are both there.
-  await page.evaluate(() => {
-    const seen = { both: 0, neither: 0, frames: 0 };
-    (window as unknown as { __seen: typeof seen }).__seen = seen;
-    const look = () => {
-      const panel = [
-        ...document.querySelectorAll('section[role="dialog"]'),
-      ].some((each) => each.querySelector('[data-step]'));
-      const tall =
-        (document.querySelector('[data-bar] > section:not([role])')
-          ?.clientHeight ?? 0) > 100;
-      seen.frames += 1;
-      if (panel && tall) seen.both += 1;
-      if (!panel && !tall) seen.neither += 1;
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  });
-  await openSettings(page);
-  await expect(
-    selectionBar.locator('> section:not([role])').getByRole('spinbutton'),
-  ).toHaveCount(0);
-  await expect(
-    selectionBar.getByRole('button', { name: 'More' }),
-  ).toBeVisible();
-  await expect(number(panelOf(page), 'Reds cyan')).toHaveCount(1);
-  await page.keyboard.press('Escape');
-  await expect(panelOf(page)).toHaveCount(0);
-  await expect(bar).toHaveCount(4);
-  const seen = await page.evaluate(
-    () => (window as unknown as { __seen: Record<string, number> }).__seen,
+  const panel = panelOf(page);
+  const names = () =>
+    panel
+      .locator('label')
+      .evaluateAll((all) => all.map((one) => one.textContent));
+  for (const [toolId, once] of [
+    ['layer:text', ['Text', 'Color']],
+    ['layer:shape', []],
+  ] as const) {
+    const { stepId } = await add(page, toolId);
+    await select(page, stepId);
+    await expect(panel.locator(`[data-step="${stepId}"]`)).toBeVisible();
+    const folded = panel.locator('h3 button[aria-expanded="false"]');
+    while (await folded.count()) await folded.first().click();
+    for (const name of once) {
+      expect(
+        (await names()).filter((each) => each === name),
+        `${toolId} ${name}`,
+      ).toHaveLength(1);
+    }
+  }
+  // Every shape there is, as a tile; the choice of it isn't in the form.
+  const shapes = panel.getByRole('toolbar', { name: 'Shape' });
+  await expect(shapes.getByRole('button')).toHaveCount(7);
+  await shapes.getByRole('button', { name: 'Arrow' }).click();
+  await expect(shapes.getByRole('button', { name: 'Arrow' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
-  expect(seen.frames).toBeGreaterThan(5);
-  expect(seen).toMatchObject({ both: 0, neither: 0 });
+  expect(await names()).not.toContain('Shape');
 });
 
 test('follows what is selected: its name and values, from the top, nothing half typed carried over', async ({
@@ -292,7 +293,8 @@ test('follows what is selected: its name and values, from the top, nothing half 
   const blur = await add(page, 'layer:blur', { radius: 7 });
   const id = await opened(page, 'layer:selective-color');
   const panel = panelOf(page);
-  const scroller = panel.locator('div.overflow-y-auto').first();
+  // The values scroll themselves.
+  const scroller = panel;
   await fold(page, 'Blues').click();
   await fold(page, 'Yellows').click();
   await scroller.evaluate((each) => {
@@ -303,22 +305,19 @@ test('follows what is selected: its name and values, from the top, nothing half 
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('-');
   await select(page, blur.stepId);
-  await expect(panel).toHaveAccessibleName('Blur');
+  const title = ui(page).column.getByRole('heading', { level: 2 });
+  await expect(title).toHaveText('Blur');
   await expect(number(panel, 'Strength')).toHaveValue('7');
   expect(await scroller.evaluate((each) => each.scrollTop)).toBe(0);
   expect(await marks(panel)).toEqual(['radius']);
 
-  // The photo has no settings: no panel, until a layer is selected again.
+  // The photo's own, until a layer is selected again.
   const { layers } = ui(page);
   await layers.getByRole('listitem').last().getByRole('button').first().click();
-  await expect(panelOf(page)).toHaveCount(0);
+  await expect(title).toHaveText('Photo');
   await select(page, id);
-  await expect(panel).toHaveAccessibleName('Selective color');
+  await expect(title).toHaveText('Selective color');
   expect(await marks(panel)).toEqual([]);
-  // Closed, it stays closed.
-  await page.keyboard.press('Escape');
-  await select(page, blur.stepId);
-  await expect(panelOf(page)).toHaveCount(0);
 });
 
 test('several layers picked at once show no one layer’s values', async ({
@@ -327,8 +326,11 @@ test('several layers picked at once show no one layer’s values', async ({
   const one = await opened(page, 'layer:path');
   const other = await add(page, 'layer:path', { fill: '#ff0000' });
   await call(page, 'select', { photoId: null, id: one, same: 'kind' });
-  await expect(panelOf(page)).toHaveCount(0);
-  await expect(ui(page).selectionBar.getByLabel('Fill type')).toHaveCount(0);
+  const { column, selectionBar } = ui(page);
+  await expect(column.getByRole('heading', { level: 2 })).toHaveText(
+    '2 selected',
+  );
+  await expect(selectionBar.getByLabel('Fill type')).toHaveCount(0);
   // One of them again: its own.
   await select(page, other.stepId);
   await expect(

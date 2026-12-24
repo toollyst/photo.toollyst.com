@@ -20,6 +20,7 @@ import {
   Swatch,
 } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
+import { FILLS, fillIn, OUTLINE, paintOf } from '../lib/fills';
 
 /** The shapes to switch between, and what each sets. */
 const KINDS = [
@@ -45,34 +46,6 @@ const KINDS = [
 ] as const;
 
 /**
- * The fills to pick from: the design's colors, set on the shape as data
- * (its own colors, not the app's), and one gradient.
- */
-const FILLS = [
-  { name: msg('Lavender'), values: { fillStyle: 'solid', fill: '#cfc7ff' } },
-  { name: msg('Clay'), values: { fillStyle: 'solid', fill: '#e8b49a' } },
-  { name: msg('Mint'), values: { fillStyle: 'solid', fill: '#6fd6b2' } },
-  { name: msg('Cream'), values: { fillStyle: 'solid', fill: '#fff7ee' } },
-  {
-    name: msg('Sunset'),
-    values: {
-      fillStyle: 'gradient',
-      fill: '#f2a27e',
-      fillEnd: '#9c8cff',
-      fillAngle: 135,
-    },
-  },
-] as const;
-
-/** What a fill looks like on its swatch: the same colors, as CSS. */
-const paintOf = (values: (typeof FILLS)[number]['values']) =>
-  values.fillStyle === 'gradient'
-    ? `linear-gradient(135deg, ${values.fill}, ${values.fillEnd})`
-    : values.fill;
-
-const OUTLINE = { strokeWidth: 1, stroke: '#ffffff' };
-
-/**
  * The bar beside a shape: its kind, its fill (a color or a gradient), an
  * outline, and the ⋯ menu.
  */
@@ -92,12 +65,7 @@ function ShapeBar({ photo, step }: { photo: Photo; step: Step }) {
       kind.values.shape === values.shape &&
       (kind.id !== 'rounded' || Number(values.radius) > 0),
   )?.id;
-  const fillOf = FILLS.find((fill) =>
-    Object.entries(fill.values).every(
-      ([key, value]) =>
-        String(values[key]).toLowerCase() === String(value).toLowerCase(),
-    ),
-  );
+  const fillOf = fillIn(values);
 
   return (
     <GlassBar label={t('Shape')}>

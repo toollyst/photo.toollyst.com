@@ -117,8 +117,15 @@ test('an opened photo shows in the Beginner editor, the AI at the dock’s end',
   );
   await expect(layerRows(page)).toHaveCount(1);
   const dock = page.getByRole('toolbar', { name: 'Tools' });
-  for (const name of ['Select', 'Hand tool', 'Add', 'Text', 'Adjust', 'Crop']) {
+  for (const name of ['Select', 'Hand tool', 'Brush', 'Text', 'Add']) {
     await expect(dock.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  // The tools on the photo are in the column.
+  const tools = page.getByRole('toolbar', { name: 'Photo tools' });
+  for (const name of ['Erase', 'Crop']) {
+    await expect(
+      tools.getByRole('button', { name, exact: true }),
+    ).toBeVisible();
   }
   await expect(dock.getByRole('button').last()).toHaveAccessibleName(
     'AI · not connected',

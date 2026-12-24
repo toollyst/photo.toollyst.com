@@ -89,7 +89,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
 }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('keys.png', 640, 400)]);
-  const { layerRows, topBar, dock } = ui(page);
+  const { layerRows, topBar, column } = ui(page);
   await page.keyboard.press('t');
   await expect(layerRows).toHaveCount(2);
   // The text, picked from its row: the keys are the editor's, not the words'.
@@ -171,7 +171,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.keyboard.press('c');
-  await expect(dock.getByRole('button', { name: 'Crop' })).toHaveAttribute(
+  await expect(column.getByRole('button', { name: 'Crop' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );

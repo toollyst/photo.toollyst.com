@@ -40,6 +40,7 @@ import {
   ensurePhotoStep,
   PHOTO_LAYERS,
 } from '../../../shared/lib/photo-layers';
+import { showColumnForLayer } from '../../../shared/model/column';
 import { openImageSize } from '../../../shared/model/image-size';
 import { addCameraRaw } from './camera-raw';
 import { isElsewhere } from './elsewhere';
@@ -541,7 +542,10 @@ export async function addItem(
   at?: DropPoint,
 ): Promise<boolean> {
   const added = await item.add(photoId, at);
-  if (added) noteRecent(item.id);
+  if (added) {
+    noteRecent(item.id);
+    showColumnForLayer();
+  }
   return added;
 }
 

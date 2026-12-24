@@ -176,7 +176,16 @@ function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
  * stack, duplicate or delete it (the layer keys' own actions, on the
  * selection), and every setting beside the bar. On a phone, in a sheet.
  */
-export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
+export function MoreMenu({
+  photo,
+  step,
+  settings = true,
+}: {
+  photo: Photo;
+  step: Step | null;
+  /** Offers every setting beside the bar; not where they show already. */
+  settings?: boolean;
+}) {
   const t = useT();
   const keyOf = useKeyLabels();
   const phone = useIsPhone();
@@ -193,6 +202,8 @@ export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
           <BarTile
             label={t('More')}
             icon={<EllipsisIcon className="size-4" />}
+            // In the column it has a finger's room.
+            className={settings ? undefined : 'pointer-coarse:size-11'}
           />
         }
       />
@@ -245,11 +256,15 @@ export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
             {keyOf(LAYER_KEYS.delete.id)}
           </DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => setSettings(true)}>
-          <SlidersHorizontalIcon />
-          {t('All settings')}
-        </DropdownMenuItem>
+        {settings ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setSettings(true)}>
+              <SlidersHorizontalIcon />
+              {t('All settings')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

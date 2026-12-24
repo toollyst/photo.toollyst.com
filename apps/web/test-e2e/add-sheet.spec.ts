@@ -178,15 +178,13 @@ test.describe('over a photo', () => {
     }
     // One already there, picked instead of added.
     await addByTyping(page, 'brightness');
-    await page.keyboard.press('Escape');
     await pickBoth();
     await addByTyping(page, 'brightness');
-    await page.keyboard.press('Escape');
     await page.keyboard.press('Delete');
     await expect.poll(() => toolIds(page)).toEqual(before);
   });
 
-  test('the photo’s own three open their settings, once each; the next closes them', async ({
+  test('the photo’s own three show their settings, once each, then the next one’s', async ({
     page,
   }) => {
     const { selectionBar, layerRows } = ui(page);
@@ -199,7 +197,7 @@ test.describe('over a photo', () => {
         const sheet = await openAdd(page);
         await search(sheet).fill(name);
         await sheet.getByRole('option', { name }).click();
-        await expect(page.getByRole('dialog', { name })).toBeVisible();
+        await expect(selectionBar.getByRole('region', { name })).toBeVisible();
       }
     }
     expect((await toolIds(page)).sort()).toEqual([
@@ -239,7 +237,7 @@ test.describe('over a photo', () => {
     await addByTyping(page, 'ntsc');
     const bar = selectionBar.getByRole('region', { name: 'NTSC colors' });
     await expect(bar).toBeVisible();
-    await bar.getByRole('button', { name: 'More' }).click();
+    await ui(page).column.getByRole('button', { name: 'More' }).click();
     await page.getByRole('menuitem', { name: /^Delete/ }).click();
     await expect.poll(() => toolIds(page)).toEqual([]);
   });

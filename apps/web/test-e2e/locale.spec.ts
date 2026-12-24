@@ -68,8 +68,9 @@ test('the editor works in Korean', async ({ page }) => {
   await expect(layerRows).toHaveCount(2);
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   await expect(
-    selectionBar.getByRole('toolbar', { name: '텍스트' }),
+    selectionBar.getByRole('region', { name: '텍스트', exact: true }).first(),
   ).toBeVisible();
+  await expect(page.getByRole('complementary', { name: '속성' })).toBeVisible();
   await expect(ko(page).topBar).toContainText('방금 수정함');
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'Korean editor');

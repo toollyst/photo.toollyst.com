@@ -75,26 +75,23 @@ test('RT-63: a slow layer says what it is doing on the canvas, without moving an
   await expect(status).toBeHidden({ timeout: 20_000 });
 });
 
-test('RT-88: Escape in the font search closes the search, not All settings', async ({
+test('RT-88: Escape in the font search closes the search alone', async ({
   page,
 }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
-  const { selectionBar } = ui(page);
+  const { selectionBar: panel } = ui(page);
   await page.keyboard.press('t');
-  await selectionBar.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitem', { name: 'All settings' }).click();
-  const panel = page.getByRole('dialog', { name: 'Text' });
-  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute('data-bar', 'text');
   await panel.getByRole('combobox', { name: /^Font:/ }).click();
   const search = page.getByPlaceholder('Search fonts');
   await expect(search).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(search).toBeHidden();
-  await expect(panel).toBeVisible();
-  // A second Escape is the panel's own.
+  // The text is still what the column is about; a second Escape lets go of it.
+  await expect(panel).toHaveAttribute('data-bar', 'text');
   await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  await expect(panel).toHaveAttribute('data-bar', 'photo');
 });
 
 test('RT-153: a long text grows its box to a cap, then scrolls inside', async ({
@@ -102,11 +99,8 @@ test('RT-153: a long text grows its box to a cap, then scrolls inside', async ({
 }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
-  const { selectionBar } = ui(page);
+  const { selectionBar: panel } = ui(page);
   await page.keyboard.press('t');
-  await selectionBar.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitem', { name: 'All settings' }).click();
-  const panel = page.getByRole('dialog', { name: 'Text' });
   const box = panel.getByRole('textbox', { name: 'Text', exact: true });
   // A story of 5,000 lines, pasted at once: in one go, not line by line
   // through the browser's editing (seconds that grow with the square).
@@ -168,6 +162,8 @@ test('RT-90: Export shows that it is working while the file is made', async ({
 test('RT-91: the ruler’s name stays put while its value changes', async ({
   page,
 }) => {
+  // A window as a tablet held up, where Adjust rises over the dock.
+  await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
   await ui(page).dock.getByRole('button', { name: 'Adjust' }).click();

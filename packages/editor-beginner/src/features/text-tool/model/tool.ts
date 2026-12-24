@@ -2,6 +2,7 @@ import { msg, type OnceTool } from '@photo/editor';
 import { TypeIcon } from 'lucide-react';
 
 import { addTextInMiddle } from '../../../shared/lib/photo-layers';
+import { showColumnForLayer } from '../../../shared/model/column';
 
 /** New text in the middle of the photo, on a layer of its own, selected. */
 export const textTool: OnceTool = {
@@ -11,5 +12,7 @@ export const textTool: OnceTool = {
   group: 'type',
   icon: TypeIcon,
   keys: ['t'],
-  run: addTextInMiddle,
+  run: (photoId) => {
+    if (addTextInMiddle(photoId)) showColumnForLayer();
+  },
 };

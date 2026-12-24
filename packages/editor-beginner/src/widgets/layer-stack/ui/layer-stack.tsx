@@ -54,19 +54,23 @@ const INDENT = ['', 'ms-3', 'ms-6', 'ms-9'];
  * beside the row's buttons). Newest on top, the photo at
  * the bottom. A right-click offers what the layer keys do. Only the rows
  * near the screen are mounted (`useRowWindow`), so thousands of layers
- * list at once. On a phone, a strip over the dock (`LayerStrip`).
+ * list at once. On a phone, a strip over the dock (`LayerStrip`); in the
+ * column (`column`), its top, always with their names.
  */
 export function LayerStack({
   photo,
+  column = false,
   className,
 }: {
   photo: Photo;
+  column?: boolean;
   className?: string;
 }) {
   const t = useT();
   const keyOf = useKeyLabels();
   const results = usePhotoStore((s) => s.results[photo.id]);
-  const open = useBeginner((s) => s.stackOpen);
+  const named = useBeginner((s) => s.stackOpen);
+  const open = column || named;
   const setOpen = useBeginner((s) => s.setStackOpen);
   const phone = useIsPhone();
   const rows = stackRows(photo, results);
@@ -85,27 +89,28 @@ export function LayerStack({
     <nav
       aria-label={t('Layers')}
       className={cn(
-        GLASS,
-        'flex max-h-full flex-col gap-1 overflow-y-auto rounded-xl p-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
-        open ? 'w-[264px]' : 'w-14',
+        'flex max-h-full flex-col gap-1 overflow-y-auto p-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
+        !column && [GLASS, 'rounded-xl', open ? 'w-[264px]' : 'w-14'],
         className,
       )}
     >
-      <IconButton
-        label={open ? t('Show thumbnails only') : t('Show layer names')}
-        onClick={() => setOpen(!open)}
-        icon={
-          open ? (
-            <PanelLeftCloseIcon className="size-4" />
-          ) : (
-            <PanelLeftOpenIcon className="size-4" />
-          )
-        }
-        className={cn(
-          'size-8 shrink-0 rounded-lg',
-          open ? 'self-end' : 'self-center',
-        )}
-      />
+      {column ? null : (
+        <IconButton
+          label={open ? t('Show thumbnails only') : t('Show layer names')}
+          onClick={() => setOpen(!open)}
+          icon={
+            open ? (
+              <PanelLeftCloseIcon className="size-4" />
+            ) : (
+              <PanelLeftOpenIcon className="size-4" />
+            )
+          }
+          className={cn(
+            'size-8 shrink-0 rounded-lg',
+            open ? 'self-end' : 'self-center',
+          )}
+        />
+      )}
       <ol
         ref={shown.ref}
         className="relative shrink-0"
@@ -159,7 +164,12 @@ export function LayerStack({
                 {open ? (
                   <span
                     className={cn(
-                      'min-w-0 flex-1 whitespace-nowrap',
+                      'min-w-0 flex-1',
+                      // A name a person gave is as long as they like: it
+                      // wraps in the row and scrolls there past two lines.
+                      column
+                        ? 'max-h-full overflow-y-auto leading-tight [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent'
+                        : 'whitespace-nowrap',
                       hidden && 'line-through opacity-60',
                     )}
                   >

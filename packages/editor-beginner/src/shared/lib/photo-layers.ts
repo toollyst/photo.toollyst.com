@@ -11,6 +11,7 @@ import {
 } from '@photo/editor';
 
 import { useBeginner } from '../model/beginner';
+import { showColumnForLayer } from '../model/column';
 
 /** The layers the photo's own bar works with: they belong to the photo. */
 export const PHOTO_LAYERS = {
@@ -92,6 +93,21 @@ export function setPhotoProp(
   );
 }
 
+/** Puts a prop of the photo's own layer back, one undo of its own right after a drag too. */
+export function resetPhotoProp(photoId: string, toolId: string, path: string) {
+  usePhotoStore.getState().edit(photoId, (photo, others) => {
+    if (!ownStep(photo, toolId)) return null;
+    const edit = setToolProp(photo, {
+      toolId,
+      path,
+      value: 0,
+      index: onPhotoIndex(photo),
+      others,
+    });
+    return edit && { ...edit, key: undefined, live: undefined };
+  });
+}
+
 /**
  * Turning the photo (quarter turns, a flip, straightening): first of all,
  * so the crop's frame is drawn over the turned photo. What is selected (the
@@ -127,6 +143,14 @@ export function toggleAdjust(photoId: string) {
   // What it adds is the photo's own, not a layer's.
   selectPhoto(photoId);
   useBeginner.getState().setAdjusting(true);
+}
+
+/** The photo's own values in the column, opened if it is folded. */
+export function showPhotoValues(photoId: string) {
+  closeAll();
+  putDown(photoId);
+  selectPhoto(photoId);
+  showColumnForLayer();
 }
 
 /** Cutting out the person, under the photo's bar, or closed again. */

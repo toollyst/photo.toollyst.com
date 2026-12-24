@@ -290,4 +290,18 @@ export const editorBeginner: Messages = {
   'This layer is hidden': '숨긴 레이어입니다',
   'Unlock it to paint on it.': '칠하려면 잠금을 푸세요.',
   'Show it to paint on it.': '칠하려면 레이어를 표시하세요.',
+  'Brush color': '브러시 색',
+
+  // the column: what is selected, its tools and values
+  Properties: '속성',
+  'Width of the properties': '속성의 폭',
+  'Height of the layers': '레이어 칸의 높이',
+  'Show or hide the properties': '속성 보기·숨기기',
+  'Show the properties': '속성 보기',
+  'Hide the properties': '속성 숨기기',
+  '{count} selected': '{count}개 고름',
+  'Photo tools': '사진 도구',
+  'Light and color': '빛과 색',
+  'What is on it': '안에 든 것',
+  'Paint on it': '여기에 칠하기',
 };
