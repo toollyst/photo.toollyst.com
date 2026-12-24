@@ -179,6 +179,13 @@ export type AreaReport = {
   bounds: PixelBox | null;
 };
 
+/** A mask in memory, no file of it: a byte a pixel, 0 none of it, 255 all of it. */
+export type MaskBytes = {
+  width: number;
+  height: number;
+  data: Uint8Array<ArrayBuffer>;
+};
+
 export type StepReport = {
   stepId: string;
   /** Changes whenever the step's pixels do, so unchanged steps can be skipped. */
@@ -369,6 +376,10 @@ export type WorkerRequest =
    * replies with an AreaReport, or null when the area is empty.
    */
   | { type: 'area'; id: number; photoId: string; area: AreaJob }
+  /** The same as bytes, no file made (`MaskBytes`, handed over): what the line round it is drawn from. */
+  | { type: 'area-mask'; id: number; photoId: string; area: AreaJob }
+  /** What the masks the selection worker keeps take: counted in the memory budget. */
+  | { type: 'selection-held'; bytes: number }
   /**
    * Reads a float TIFF (an asset's file) by the file workers and replies
    * with its straight RGBA bytes (`PixelBytes`, handed over): a mask's one

@@ -25,6 +25,7 @@ import type {
   CountReport,
   EngineConfig,
   FrameKey,
+  MaskBytes,
   OutputReport,
   ParityResult,
   PixelBytes,
@@ -39,6 +40,7 @@ import type {
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
+import { Selections } from './selections';
 import { type TraceOptions, Tracer } from './tracer';
 import { fileWorkerCount, WorkerPool } from './worker-pool';
 
@@ -261,6 +263,16 @@ const tracer = new Tracer(
     }),
 );
 
+/** The selection workers: the line round what is selected, and its masks. */
+const selections = new Selections(
+  (name) =>
+    new Worker(new URL('../selection-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name,
+    }),
+  (bytes) => worker?.postMessage({ type: 'selection-held', bytes }),
+);
+
 const MB = 1024 * 1024;
 
 /** iPhones and iPads (which may say they are a Mac) cap a canvas at 16.7 MP. */
@@ -391,6 +403,7 @@ function connect(): Worker {
   for (const [assetId, blob] of assets) {
     post({ type: 'asset', assetId, blob });
   }
+  selections.tellHeld();
   return next;
 }
 
@@ -735,6 +748,16 @@ export const renderEngine = {
    */
   area: (photoId: string, area: AreaJob) =>
     ask<AreaReport | null>((id) => ({ type: 'area', id, photoId, area })),
+
+  /**
+   * The same as bytes, no file made of it: for the line round a selection
+   * that looks at the photo (`selections.mask` keeps it).
+   */
+  areaMask: (photoId: string, area: AreaJob) =>
+    ask<MaskBytes>((id) => ({ type: 'area-mask', id, photoId, area })),
+
+  /** The line round what is selected, drawn off the window (`render/selections.ts`). */
+  selections,
 
   /**
    * A float TIFF's straight RGBA bytes, read by the file workers (a mask's

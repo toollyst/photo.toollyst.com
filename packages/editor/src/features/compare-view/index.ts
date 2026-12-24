@@ -1,6 +1,7 @@
 export { stageOf } from './lib/stage-of';
 export { ZOOM_LEVELS } from './lib/view';
 export {
+  panStage,
   useStageView,
   type ZoomTo,
   zoomStage,

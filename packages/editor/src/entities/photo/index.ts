@@ -51,6 +51,7 @@ export {
 } from './lib/opened-smaller';
 export { photoNamed } from './lib/photo-named';
 export {
+  areaBytes,
   areaPixels,
   commitFlow,
   type FlowOutcome,

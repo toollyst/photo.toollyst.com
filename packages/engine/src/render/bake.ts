@@ -171,7 +171,7 @@ function unionBox(a: PixelBox, b: PixelBox): PixelBox {
  * An area selection as a mask over its picture (the result of `area.under`),
  * at full size.
  */
-async function areaMask(
+export async function areaMask(
   photo: PhotoState,
   area: AreaJob,
   work: Work,

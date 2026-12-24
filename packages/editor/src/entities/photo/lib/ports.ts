@@ -1,4 +1,5 @@
 import {
+  areaJob,
   type Baked,
   type BakePlan,
   type Flow,
@@ -13,6 +14,7 @@ import {
   type AreaReport,
   combinePaths,
   isTraceStopped,
+  type MaskBytes,
   outlineText,
   PEOPLE_SIDE,
   renderEngine,
@@ -135,6 +137,22 @@ export async function areaPixels(
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
   return renderEngine.area(photoId, job);
+}
+
+/**
+ * What `document` has selected, drawn over the photo's picture in the
+ * render worker as bytes, no file made of it: what the line round it is
+ * drawn from.
+ */
+export async function areaBytes(
+  photoId: string,
+  document: Parameters<typeof areaJob>[0],
+): Promise<MaskBytes> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const job = areaJob(document);
+  if (!photo || !job) throw new Error('Nothing is selected.');
+  void renderEngine.open(photoId, photo.source.blob);
+  return renderEngine.areaMask(photoId, job);
 }
 
 /**

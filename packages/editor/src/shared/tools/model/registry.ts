@@ -62,6 +62,14 @@ export type HeldTool = ToolBase & {
    * painted before Done). Without one, each drag is an edit at once.
    */
   finish?: (photoId: string, pieces: readonly unknown[]) => void;
+  /**
+   * What is done with it is long work (the points of an outline): Enter and
+   * Done finish it and leave the tool in hand, and what was finished or
+   * dropped is given back, tool and all, by the next Undo (`keepBack`).
+   */
+  keeps?: true;
+  /** Whether what waits is enough to be finished (`finish`); it is when left out. */
+  ready?: (photoId: string, pieces: readonly unknown[]) => boolean;
 };
 
 /** One that does its thing once and is never in hand: new text. */

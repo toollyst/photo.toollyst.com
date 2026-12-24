@@ -1,4 +1,5 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
+import { areaBytes } from './area-bytes';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
@@ -19,10 +20,12 @@ import {
 } from './files';
 import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
+import { holdElsewhere } from './memory-budget';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type {
   CountReport,
   EngineConfig,
+  MaskBytes,
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
@@ -220,6 +223,21 @@ scope.onmessage = ({ data }) => {
         await photo.queue;
         return areaFile(photo, data.area);
       });
+      break;
+    case 'area-mask':
+      void reply(
+        data.id,
+        async () => {
+          const photo = photoFor(data.photoId);
+          await photo.queue;
+          return areaBytes(photo, data.area);
+        },
+        (value) => [(value as MaskBytes).data.buffer],
+      );
+      break;
+    case 'selection-held':
+      // The one on the screen: nothing of it is idle.
+      holdElsewhere('selection', { bytes: data.bytes, idle: 0 }, () => {});
       break;
     case 'read-pixel-file':
       void reply(

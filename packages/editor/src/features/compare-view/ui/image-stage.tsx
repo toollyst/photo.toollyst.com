@@ -20,7 +20,7 @@ import {
   scaleOf,
   zoomAt,
 } from '../lib/view';
-import { useStageView, viewOf } from '../model/view';
+import { noteLaidOut, useStageView, viewOf } from '../model/view';
 import { Rulers } from './rulers';
 import { type StageImage, StageLayer } from './stage-image';
 
@@ -224,7 +224,9 @@ export function ImageStage({
     geometry.current = area
       ? { area: area.inner, image: { width, height } }
       : null;
-    if (zoom && area) useStageView.getState().report(zoom, scale);
+    if (!zoom || !geometry.current) return;
+    noteLaidOut(zoom, geometry.current);
+    useStageView.getState().report(zoom, scale);
   }, [area, width, height, zoom, scale]);
   useStageGestures(stageRef, zoom, geometry);
 

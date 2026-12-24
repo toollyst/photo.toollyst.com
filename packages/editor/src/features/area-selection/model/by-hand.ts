@@ -1,0 +1,109 @@
+import {
+  type AreaChange,
+  clearArea,
+  type Edit,
+  invertArea,
+  nudgeArea,
+  selectArea as selectShape,
+} from '@photo/doc';
+import type { Area, AreaShape, SelectionMask } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
+
+import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import { translate } from '../../../shared/i18n';
+import { backOf, keepBack } from '../../../shared/tools';
+import { type By, notePush, pushOf } from './pushed';
+
+/*
+ * What a hand does to the selection: a shape drawn on the photo, all but
+ * it, a push. What a hand draws and leaves nothing of (a shape taken from
+ * itself, one off the photo) is no selection: once its mask tells, it is
+ * let go and said, as one undo with what was drawn. An agent's own is left
+ * as it is.
+ */
+
+const photoOf = (photoId: string): Photo | undefined =>
+  usePhotoStore.getState().photos[photoId];
+
+let drawnSoFar = 0;
+
+/** What a hand made last on each photo, until its mask tells whether anything is in it. */
+const drawn = new Map<string, { area: Area; key: string; had: boolean }>();
+
+/** Makes an edit of the selection by hand, one undo of its own; the undo's key, or null when nothing changed. */
+function byHand(
+  photoId: string,
+  make: (photo: Photo) => Edit<unknown> | null,
+): string | null {
+  const before = photoOf(photoId)?.area;
+  drawnSoFar += 1;
+  const own = `area:hand:${drawnSoFar}`;
+  usePhotoStore.getState().edit(photoId, (photo) => {
+    const edit = make(photo);
+    return edit && { ...edit, key: own, mergeAnyTime: true };
+  });
+  const area = photoOf(photoId)?.area;
+  if (!area || area === before) return null;
+  // In a drag it is the drag's.
+  const key = usePhotoStore.getState().undoStack[photoId]?.at(-1)?.key ?? own;
+  drawn.set(photoId, { area, key, had: !!before });
+  return key;
+}
+
+/** Selects a shape drawn on the photo, in place of the selection or combined with it. */
+export const selectByHand = (
+  photoId: string,
+  shape: AreaShape,
+  change: AreaChange,
+): string | null =>
+  byHand(photoId, (photo) => selectShape(photo, shape, change));
+
+/** Selects all but what is selected. */
+export const invertByHand = (photoId: string): boolean =>
+  byHand(photoId, invertArea) !== null;
+
+/** The mask of what is selected came: a hand's with nothing in it, by half or more, is let go. */
+export function settleDrawn(photoId: string, area: Area, mask: SelectionMask) {
+  const made = drawn.get(photoId);
+  if (!made) return;
+  const store = usePhotoStore.getState();
+  const last = store.undoStack[photoId]?.at(-1);
+  // Something else came meanwhile: it is not for this to undo.
+  if (photoOf(photoId)?.area !== made.area || last?.key !== made.key) {
+    drawn.delete(photoId);
+    return;
+  }
+  if (area !== made.area) return;
+  drawn.delete(photoId);
+  if (mask.bounds) return;
+  if (made.had) {
+    store.edit(photoId, (photo) => {
+      const edit = clearArea(photo);
+      return edit && { ...edit, key: made.key, mergeAnyTime: true };
+    });
+  } else {
+    // Nothing before it either: an undo of it would do nothing. The points
+    // it was closed from are still given back.
+    const back = backOf(photoId);
+    store.forgetEdit(photoId, made.key);
+    if (back?.key === made.key) keepBack(photoId, { ...back, key: null });
+  }
+  toast.add({
+    type: 'info',
+    title: translate('Nothing is selected'),
+    description: translate('No pixel is in it by half or more.'),
+  });
+}
+
+/** Pushes the selection's edge by whole pixels of the picture, not what is in it. */
+export function pushSelection(photoId: string, by: By) {
+  const photo = photoOf(photoId);
+  if (!photo?.area || (!by.x && !by.y)) return;
+  const at = pushOf(photo.area);
+  const to = { x: at.by.x + by.x, y: at.by.y + by.y };
+  usePhotoStore.getState().edit(photoId, (now) => {
+    const edit = nudgeArea(now, at.from, to, layerFrame(photo));
+    if (edit?.area) notePush(edit.area, at.from, to);
+    return edit;
+  });
+}

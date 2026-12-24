@@ -6,7 +6,7 @@ import {
   type ToolInfo,
   type ToolResult,
 } from '@photo/director-mcp';
-import { usePhotoStore } from '@photo/editor';
+import { areaBytes, usePhotoStore } from '@photo/editor';
 import {
   type BenchEngine,
   type BenchResult,
@@ -64,6 +64,17 @@ export type TestClient = {
   photoProgress(
     photoId: string,
   ): { done: number; total: number; message: string | null } | null;
+  /**
+   * What is selected on a photo (the one shown when not said) as its mask,
+   * a byte a pixel, drawn by the render worker once the photo is
+   * calculated: what a fill or a layer's mask is made of. Null with
+   * nothing selected.
+   */
+  selectionMask(photoId?: string): Promise<{
+    width: number;
+    height: number;
+    data: Uint8Array;
+  } | null>;
 };
 
 /** One progress notification of a call. */
@@ -148,6 +159,13 @@ export function installTestClient() {
       const { progress, status } = usePhotoStore.getState();
       const found = progress[photoId];
       return found ? { ...found, message: status[photoId] ?? null } : null;
+    },
+    selectionMask: async (photoId) => {
+      const store = usePhotoStore.getState();
+      const id = photoId ?? store.activeId ?? '';
+      await store.computePhoto(id);
+      const photo = usePhotoStore.getState().photos[id];
+      return photo?.area ? areaBytes(id, photo) : null;
     },
   };
 }

@@ -6,6 +6,9 @@ import { keyCommand, keyGroups } from '../../src/shared/keymap';
 import { registerPlatform } from '../../src/shared/platform';
 import {
   addPiece,
+  backOf,
+  dropPieces,
+  finishPieces,
   type HeldTool,
   heldTool,
   putDown,
@@ -43,7 +46,13 @@ const pieces = (photoId: string) =>
 
 beforeEach(() => {
   told.length = 0;
-  useTools.setState({ hands: {}, lent: null, dragging: false, last: {} });
+  useTools.setState({
+    hands: {},
+    backs: {},
+    lent: null,
+    dragging: false,
+    last: {},
+  });
   registerTools([
     held(SELECT, { onTake: undefined, group: 'select' }),
     held('pencil', { keys: ['p'] }),
@@ -52,6 +61,12 @@ beforeEach(() => {
       finish: (photoId, done) => told.push(`finish ${photoId} ${done.join()}`),
     }),
     held('crop', { group: 'crop', stays: () => false }),
+    held('outline', {
+      group: 'area',
+      keeps: true,
+      ready: (_, done) => done.length > 2,
+      finish: (photoId, done) => told.push(`close ${photoId} ${done.join()}`),
+    }),
     {
       kind: 'once',
       id: 'text',
@@ -116,6 +131,41 @@ describe('the tool in hand', () => {
     expect(redoPiece('a')).toBe(false);
   });
 
+  it('that keeps its pieces finishes with the tool in hand, once there is enough', () => {
+    takeTool('a', 'outline');
+    addPiece('a', 1);
+    addPiece('a', 2);
+    expect(finishPieces('a')).toBe(false);
+    expect(pieces('a')).toEqual([1, 2]);
+    addPiece('a', 3);
+    expect(finishPieces('a')).toBe(true);
+    expect(told).toContain('close a 1,2,3');
+    expect(heldTool('a')).toBe('outline');
+    expect(pieces('a')).toEqual([]);
+    // Nothing waits: it is not finished again. A brush never is this way.
+    expect(finishPieces('a')).toBe(false);
+    takeTool('a', 'erase');
+    addPiece('a', 1);
+    expect(finishPieces('a')).toBe(false);
+  });
+
+  it('that keeps its pieces gives back what was dropped, or was not enough, and no other tool does', () => {
+    takeTool('a', 'outline');
+    addPiece('a', 1);
+    dropPieces('a');
+    expect(backOf('a')).toEqual({ tool: 'outline', pieces: [1], key: null });
+    addPiece('a', 2);
+    // Another tool: two are no outline, so they are dropped, not finished.
+    addPiece('a', 3);
+    takeTool('a', 'pencil');
+    expect(backOf('a')?.pieces).toEqual([2, 3]);
+    expect(told.some((each) => each.startsWith('close'))).toBe(false);
+    takeTool('b', 'erase');
+    addPiece('b', 1);
+    dropPieces('b');
+    expect(backOf('b')).toBeUndefined();
+  });
+
   it('is put down when what is selected is not its own', () => {
     takeTool('a', 'pencil');
     selectionChanged('a');
@@ -135,6 +185,7 @@ describe('a tool’s key', () => {
       'tool.pencil',
       'tool.erase',
       'tool.crop',
+      'tool.outline',
       'tool.text',
     ]);
     const command = keyCommand({

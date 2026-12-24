@@ -191,6 +191,7 @@ export {
   type Sampled,
   VECTOR_AREA_KINDS,
 } from './core/area';
+export { areaHolds } from './core/area-holds';
 export {
   type AreaTransform,
   areaTransformMatrix,
@@ -1047,6 +1048,7 @@ export type {
   CountReport,
   DocumentReport,
   FrameKey,
+  MaskBytes,
   NestedBoard,
   OutputReport,
   ParityResult,
@@ -1062,6 +1064,7 @@ export type {
   TraceJob,
 } from './render/protocol';
 export { seededRandom } from './render/random';
+export type { SelectionMask, SelectionSurface } from './render/selections';
 export {
   isTraceStopped,
   type StopSignal,
@@ -1104,6 +1107,7 @@ export {
   type WrapObject,
 } from './schema';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
+export type { EdgeView } from './selection/edge';
 export {
   edgeStrength,
   type MagneticOptions,

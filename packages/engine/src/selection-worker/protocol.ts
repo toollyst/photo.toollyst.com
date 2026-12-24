@@ -1,0 +1,61 @@
+import type { AreaDraw } from '../render/protocol';
+import type { EdgeView, MaskLevels } from '../selection/edge';
+
+/*
+ * Messages of the selection workers: the same code twice
+ * (`render/selections.ts`). One only draws the line round a selection
+ * (marching ants) on the stage's own canvases, from masks it keeps; the
+ * other works out what takes a while (an outline's mask, a mask's levels,
+ * the way along an edge), so the line never stops for it. The window hands
+ * a mask from one to the other and says when the selection or the view
+ * changes; nothing of a frame is its work.
+ */
+
+/** The window asks a selection worker. */
+export type SelectionWorkerRequest =
+  /** An area no pixel tells of (`isAreaAlone`), drawn as a mask `width` × `height`: its levels. */
+  | {
+      type: 'outline';
+      id: number;
+      area: AreaDraw;
+      width: number;
+      height: number;
+    }
+  /** The levels of a mask drawn elsewhere, a byte a pixel (handed over). */
+  | {
+      type: 'levels';
+      id: number;
+      mask: Uint8Array;
+      width: number;
+      height: number;
+    }
+  /** A mask to draw lines of and to ask of, by a number of its own (handed over). */
+  | { type: 'keep'; mask: number; levels: MaskLevels }
+  | { type: 'let-go'; mask: number }
+  /** Whether the pixel at x, y is in a kept mask. */
+  | { type: 'inside'; id: number; mask: number; x: number; y: number }
+  /** Two canvases over the photo, one shown while the other is drawn (handed over). */
+  | { type: 'canvases'; surface: number; canvases: OffscreenCanvas[] }
+  | { type: 'close'; surface: number }
+  /**
+   * The line round a kept mask, for a view, on canvas `on`: `shown` once it
+   * is there. It marches from then on, unless it is to stand (`march`).
+   */
+  | {
+      type: 'show';
+      surface: number;
+      turn: number;
+      on: number;
+      mask: number;
+      view: EdgeView;
+      /** The screen's pixels to a CSS one: how long its dashes are. */
+      ratio: number;
+    }
+  /** Whether what is shown marches; still, it stays as it is and nothing is drawn. */
+  | { type: 'march'; surface: number; on: boolean };
+
+/** A selection worker tells the window. */
+export type SelectionWorkerMessage =
+  | { type: 'reply'; id: number; value?: unknown; error?: string }
+  /** `drawn`: false when the mask was let go before its turn, and nothing was. */
+  | { type: 'shown'; surface: number; turn: number; drawn: boolean };

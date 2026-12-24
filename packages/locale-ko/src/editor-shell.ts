@@ -113,6 +113,8 @@ export const editorShell: Messages = {
   // What a feature pressed by name says of itself (pressFeature).
   'Working on it…': '처리하는 중…',
   'There was nothing to change.': '바꿀 것이 없었습니다.',
+  'Nothing is selected': '선택된 곳이 없습니다',
+  'No pixel is in it by half or more.': '절반 넘게 든 픽셀이 하나도 없습니다.',
   'It can’t work on what is selected.': '고른 것에는 할 수 없습니다.',
   'Matched the exposure of 1 photo': '사진 1장의 노출을 맞췄습니다',
   'Matched the exposure of {count} photos':

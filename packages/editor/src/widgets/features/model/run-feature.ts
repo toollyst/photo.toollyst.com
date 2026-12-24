@@ -267,7 +267,7 @@ import {
   deselect,
   featherSelection,
   fillSelection,
-  invertSelection,
+  invertByHand,
   magneticLasso,
   maskFromSelection,
   measureSelection,
@@ -1649,7 +1649,7 @@ const RUNNERS: Runners = {
     featherSelection(photo.id, feather),
   'transform-selection': ({ photo }, transform) =>
     transformSelection(photo.id, transform),
-  'invert-area': ({ photo }) => invertSelection(photo.id),
+  'invert-area': ({ photo }) => invertByHand(photo.id),
   'crop-to-selection': ({ photo }) => cropToSelection(photo.id),
   'history-brush': ({ photo }, input) => historyBrush(photo.id, input),
   'visualize-spots': ({ photo }, input) => photoSpots(photo.id, input),

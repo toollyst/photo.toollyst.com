@@ -13,7 +13,6 @@ import {
   eraseFlow,
   featherArea,
   fillFlow,
-  invertArea,
   loadChannel,
   type MagneticLassoInput,
   magneticLassoFlow,
@@ -46,8 +45,8 @@ import {
 
 /*
  * Area selections and clipping masks on the photos in the store: what a
- * screen calls (a marquee drag, a lasso, a click with the wand, a menu's
- * Fill or Delete). Each is a pure edit of @photo/doc; the ones
+ * screen calls (a click with the wand, a menu's Fill or Delete; what a hand
+ * draws goes by `model/by-hand.ts`). Each is a pure edit of @photo/doc; the ones
  * that need pixels drawn first are its flows over this window's ports
  * (`photoPorts`), as the agent's tools are (editor-ai).
  */
@@ -57,8 +56,9 @@ const photoOf = (photoId: string): Photo | undefined =>
 
 /**
  * The selection of a photo as it is now, drawn as a mask over the picture
- * (opaque inside, soft edge and all): what a screen outlines with marching
- * ants. Null when nothing is selected or the area is empty.
+ * (opaque inside, soft edge and all), as a file: what is measured. The line
+ * round it on the screen is `useSelectionMask`'s. Null when nothing is
+ * selected or the area is empty.
  */
 export async function selectionMask(
   photoId: string,
@@ -107,10 +107,6 @@ export function transformSelection(photoId: string, transform: AreaTransform) {
     undefined
   );
 }
-
-/** Selects everything but the selection. */
-export const invertSelection = (photoId: string) =>
-  usePhotoStore.getState().edit(photoId, invertArea) !== undefined;
 
 /** Selects nothing. */
 export const deselect = (photoId: string) =>

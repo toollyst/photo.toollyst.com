@@ -10,6 +10,7 @@
 
 // The photos: what is open, each photo's document and its results.
 export {
+  areaBytes,
   autoSync,
   type Bake,
   type BakeOutcome,
@@ -106,9 +107,11 @@ export {
 } from './features/add-layer';
 // Illustrator's Appearance; no screen offers it yet.
 export { changeAppearance } from './features/appearance';
-// Area selections and clipping masks; no screen offers them yet.
+// Area selections (drawn by hand, their mask, what they are used for) and
+// clipping masks.
 export {
   type AreaOutcome,
+  type By,
   calculate,
   clipLayers,
   copySelection,
@@ -118,19 +121,24 @@ export {
   deselect,
   featherSelection,
   fillSelection,
-  invertSelection,
+  type HeldMask,
   loadSelection,
   maskFromSelection,
   measureSelection,
   modifySelection,
+  pushBetween,
+  pushSelection,
   releaseClips,
   renameChannel,
   retouchSelection,
   saveSelection,
   selectArea,
+  selectByHand,
+  selectionHolds,
   selectionMask,
   strokeSelection,
   transformSelection,
+  useSelectionMask,
 } from './features/area-selection';
 export {
   BRUSH_KEYS,
@@ -179,6 +187,7 @@ export {
 } from './features/combine-shapes';
 export {
   ImageStage,
+  panStage,
   useStageView,
   ZOOM_LEVELS,
   type ZoomTo,
@@ -497,10 +506,13 @@ export {
 // The tools a hand uses on the photo: each registered once, one in hand.
 export {
   addPiece,
+  changePieces,
   dropPieces,
   type EscapeOf,
+  finishPieces,
   type HeldTool,
   heldTool,
+  keepBack,
   lendTool,
   type OnceTool,
   putDown,
@@ -518,6 +530,7 @@ export {
   toolOfCommand,
   tools,
   useEscape,
+  useHasBack,
   useHeldTool,
   usePieces,
   useTools,

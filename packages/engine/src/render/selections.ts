@@ -1,0 +1,222 @@
+import type { Rect, Size } from '../core/types';
+import type { EdgeView, MaskLevels } from '../selection/edge';
+import type {
+  SelectionWorkerMessage,
+  SelectionWorkerRequest,
+} from '../selection-worker/protocol';
+import type { AreaDraw, MaskBytes } from './protocol';
+import { WorkerPool } from './worker-pool';
+
+/*
+ * Main thread. The line round a selection, and what is asked of its mask,
+ * off the window and off the render worker: two selection workers
+ * (`selection-worker/`), started on first use. One draws the line on the
+ * stage's own canvases and keeps the masks; the other works out masks (and
+ * the way along an edge), so the line goes on meanwhile. When one stops,
+ * the masks it kept are gone and its canvases draw no more: `whenLost`
+ * says so, and the stage starts over.
+ */
+
+/** A selection's mask, kept by the worker that draws the line round it, until let go. */
+export type SelectionMask = Size & {
+  id: number;
+  /** The box round what is in by half or more, in pixels; null when nothing is. */
+  bounds: Rect | null;
+};
+
+/** Two canvases over the photo the line is drawn on, in turn. */
+export type SelectionSurface = {
+  /**
+   * Draws the line round `mask` for a view on canvas `on` (0 or 1):
+   * resolves once it is there, false when the mask was let go before.
+   */
+  show(
+    on: number,
+    mask: SelectionMask,
+    view: EdgeView,
+    ratio: number,
+  ): Promise<boolean>;
+  /** Whether it marches; else what is shown stands still, and nothing is drawn. */
+  march(on: boolean): void;
+  close(): void;
+};
+
+type Pending = {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+};
+
+const STOPPED = 'The selection’s line stopped.';
+
+export class Selections {
+  private readonly pools: { line: WorkerPool; counting: WorkerPool };
+  private readonly pending = {
+    line: new Map<number, Pending>(),
+    counting: new Map<number, Pending>(),
+  };
+  /** Lines asked for and not shown yet, by turn. */
+  private readonly showing = new Map<number, (drawn: boolean) => void>();
+  /** Bytes the kept masks take, by mask. */
+  private readonly kept = new Map<number, number>();
+  private readonly lost = new Set<() => void>();
+  private nextId = 1;
+
+  /** `start` starts a selection worker by name; `held` hears the bytes its masks take. */
+  constructor(
+    start: (name: string) => Worker,
+    private readonly held: (bytes: number) => void,
+  ) {
+    const pool = (of: 'line' | 'counting', name: string) =>
+      new WorkerPool({
+        size: () => 1,
+        start: () => start(name),
+        receive: (data) => this.receive(of, data as SelectionWorkerMessage),
+        lost: (error) => this.stopped(of, error),
+        stopped: STOPPED,
+      });
+    this.pools = {
+      line: pool('line', 'photo-selection-line'),
+      counting: pool('counting', 'photo-selection'),
+    };
+  }
+
+  /** An area no pixel tells of (`isAreaAlone`), as a mask over a picture of `size`. */
+  outline(area: AreaDraw, { width, height }: Size): Promise<SelectionMask> {
+    return this.keep(
+      this.ask<MaskLevels>('counting', (id) => ({
+        type: 'outline',
+        id,
+        area,
+        width,
+        height,
+      })),
+    );
+  }
+
+  /** A mask drawn by the render worker, kept for the line; its bytes are handed over. */
+  mask({ width, height, data }: MaskBytes): Promise<SelectionMask> {
+    return this.keep(
+      this.ask<MaskLevels>(
+        'counting',
+        (id) => ({ type: 'levels', id, mask: data, width, height }),
+        [data.buffer],
+      ),
+    );
+  }
+
+  private async keep(made: Promise<MaskLevels>): Promise<SelectionMask> {
+    const levels = await made;
+    const id = this.nextId++;
+    const { width, height, bounds } = levels;
+    const bytes = levels.levels.reduce((sum, each) => sum + each.byteLength, 0);
+    this.post(
+      'line',
+      { type: 'keep', mask: id, levels },
+      levels.levels.map(({ buffer }) => buffer as ArrayBuffer),
+    );
+    this.kept.set(id, bytes);
+    this.tellHeld();
+    return { id, width, height, bounds };
+  }
+
+  letGo({ id }: SelectionMask) {
+    if (!this.kept.delete(id)) return;
+    this.post('line', { type: 'let-go', mask: id });
+    this.tellHeld();
+  }
+
+  /** Whether a pixel is in a kept mask, by half or more. */
+  inside({ id: mask }: SelectionMask, x: number, y: number): Promise<boolean> {
+    return this.ask<boolean>('line', (id) => ({
+      type: 'inside',
+      id,
+      mask,
+      x,
+      y,
+    }));
+  }
+
+  /** Two canvases (handed over: the page only places them) to draw lines on. */
+  surface(canvases: OffscreenCanvas[]): SelectionSurface {
+    const surface = this.nextId++;
+    this.post('line', { type: 'canvases', surface, canvases }, canvases);
+    return {
+      show: (on, { id: mask }, view, ratio) =>
+        new Promise((resolve) => {
+          const turn = this.nextId++;
+          this.showing.set(turn, resolve);
+          this.post('line', {
+            type: 'show',
+            surface,
+            turn,
+            on,
+            mask,
+            view,
+            ratio,
+          });
+        }),
+      march: (on) => this.post('line', { type: 'march', surface, on }),
+      close: () => this.post('line', { type: 'close', surface }),
+    };
+  }
+
+  /** Told when the worker that draws the line stopped: its masks and canvases are no more. */
+  whenLost(listener: () => void): () => void {
+    this.lost.add(listener);
+    return () => this.lost.delete(listener);
+  }
+
+  /** Says what the kept masks take (again, to a render worker just started). */
+  tellHeld() {
+    let bytes = 0;
+    for (const each of this.kept.values()) bytes += each;
+    this.held(bytes);
+  }
+
+  private post(
+    of: 'line' | 'counting',
+    request: SelectionWorkerRequest,
+    transfer: Transferable[] = [],
+  ) {
+    this.pools[of].start()[0].postMessage(request, transfer);
+  }
+
+  private ask<T>(
+    of: 'line' | 'counting',
+    request: (id: number) => SelectionWorkerRequest,
+    transfer: Transferable[] = [],
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const id = this.nextId++;
+      this.pending[of].set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      this.post(of, request(id), transfer);
+    });
+  }
+
+  private receive(of: 'line' | 'counting', data: SelectionWorkerMessage) {
+    if (data.type === 'shown') {
+      this.showing.get(data.turn)?.(data.drawn);
+      this.showing.delete(data.turn);
+      return;
+    }
+    const asked = this.pending[of].get(data.id);
+    if (!asked) return;
+    this.pending[of].delete(data.id);
+    if (data.error === undefined) asked.resolve(data.value);
+    else asked.reject(new Error(data.error));
+  }
+
+  private stopped(of: 'line' | 'counting', error: Error) {
+    for (const asked of this.pending[of].values()) asked.reject(error);
+    this.pending[of].clear();
+    if (of !== 'line') return;
+    for (const shown of this.showing.values()) shown(false);
+    this.showing.clear();
+    this.kept.clear();
+    this.tellHeld();
+    for (const listener of [...this.lost]) listener();
+  }
+}

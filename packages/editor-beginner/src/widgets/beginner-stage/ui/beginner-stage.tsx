@@ -22,6 +22,7 @@ import type { CSSProperties } from 'react';
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { ClippingMarks } from './clipping-marks';
+import { SelectionEdge } from './selection-edge';
 
 const selectNothing = (photoId: string) =>
   selectOne(photoId, { kind: 'output' });
@@ -128,6 +129,10 @@ export function BeginnerStage({
             </span>
           </p>
           <ClippingMarks
+            photo={photo}
+            away={still || cropping || edit.overInput || edit.firstLooking}
+          />
+          <SelectionEdge
             photo={photo}
             away={still || cropping || edit.overInput || edit.firstLooking}
           />

@@ -1,6 +1,8 @@
 import type { Size } from '@photo/engine';
 import { type RefObject, useEffect } from 'react';
 
+import { heldTool, toolOf } from '../../../shared/tools';
+
 import { useStageView, viewOf } from '../model/view';
 import { FIT_VIEW, panBy, type StageArea, scaleOf, zoomAt } from './view';
 
@@ -35,7 +37,7 @@ type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
  * trackpad pinch zoom toward the pointer, a plain scroll pans, a pinch with
  * two fingers zooms and pans, and the middle button drags the picture.
  * A double tap fits a zoomed picture on the screen again (a finger has no
- * zoom bar). Overlays never see a gesture: it is caught on the way down to
+ * zoom bar), but with a tool that taps out an outline. Overlays never see a gesture: it is caught on the way down to
  * them.
  */
 export function useStageGestures(
@@ -244,6 +246,8 @@ export function useStageGestures(
         event.timeStamp - lastTap.at < DOUBLE_TAP_MS &&
         Math.hypot(point.x - lastTap.x, point.y - lastTap.y) < DOUBLE_TAP_PX;
       lastTap = second ? null : { ...point, at: event.timeStamp };
+      // Two taps close an outline, or are two of its points.
+      if (toolOf(heldTool(id))?.group === 'area') return;
       if (second && viewOf(id).zoom !== null) set(id, FIT_VIEW);
     };
 
