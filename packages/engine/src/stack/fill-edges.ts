@@ -1,5 +1,10 @@
 import type { TileBox } from '../core/picture-tiles';
+import { cellsOf, markFilled, SHOWN_ALPHA } from '../retouch/fill-match';
 import { inpaint } from '../retouch/patch-match';
+import {
+  inpaintParallel,
+  matchParallel,
+} from '../retouch/patch-match-parallel';
 import type { LevelPixels } from '../retouch/pixels';
 import type { StitchPixels } from './panorama';
 
@@ -16,7 +21,7 @@ import type { StitchPixels } from './panorama';
 /** Alpha below which a pixel is clear, to be filled. */
 export const CLEAR = 128;
 /** The same of 0–1, the float a shader reads it as: the CPU and the GPU agree on every pixel. */
-export const CLEAR_ALPHA = Math.fround(CLEAR / 255);
+export const CLEAR_ALPHA = SHOWN_ALPHA;
 
 /**
  * The most the GPU's content-aware fill holds a pixel of the area it fills
@@ -156,28 +161,40 @@ export function fillPieces(
 
 /**
  * `picture` (RGBA, 0–1 floats) with its clear filled by `fill`, piece by
- * piece, and every pixel opaque: what the GPU's Fill Edges
- * (`layers/panorama/edges-gpu.ts`) is held to, with the parallel fill's
- * reference (`inpaintParallel`), and any other fill in the same pieces
- * and order. `fill` gives its area's floats with the hole (1) filled.
+ * piece, and every pixel opaque. `fill` gives its area's floats with the
+ * hole (1) filled, and is told whether the area is the whole picture;
+ * `match`, when it is not, brings all that was filled (`markFilled`'s
+ * bits) to what is round it, in place, once every piece is in.
  */
 export function filledInPieces(
   { data, width, height }: LevelPixels,
-  fill: (area: LevelPixels, hole: Uint8Array) => ArrayLike<number>,
+  fill: (
+    area: LevelPixels,
+    hole: Uint8Array,
+    whole: boolean,
+  ) => ArrayLike<number>,
   cut: FillCut = FILL_CUT,
+  match?: (picture: LevelPixels, holes: Uint32Array) => void,
 ): Float32Array {
   const out = data.slice();
   const isClear = (p: number) => out[p * 4 + 3] < CLEAR_ALPHA;
-  const clear = fillCores({ width, height }, cut).map((core) => {
+  const { cellsW, cellsH } = cellsOf(width, height);
+  const holes = new Uint32Array(cellsW * cellsH * 2);
+  const cores = fillCores({ width, height }, cut);
+  const whole = cores.length === 1;
+  const clear = cores.map((core) => {
     let count = 0;
     for (let y = core.y; y < core.y + core.height; y++) {
       for (let x = core.x; x < core.x + core.width; x++) {
-        if (isClear(y * width + x)) count++;
+        if (!isClear(y * width + x)) continue;
+        markFilled(holes, cellsW, x, y);
+        count++;
       }
     }
     return count;
   });
-  for (const { core, around } of fillPieces({ width, height }, clear, cut)) {
+  const pieces = fillPieces({ width, height }, clear, cut);
+  for (const { core, around } of pieces) {
     const area = new Float32Array(around.width * around.height * 4);
     const hole = new Uint8Array(around.width * around.height);
     for (let y = 0; y < around.height; y++) {
@@ -193,6 +210,7 @@ export function filledInPieces(
     const filled = fill(
       { data: area, width: around.width, height: around.height },
       hole,
+      whole,
     );
     for (let y = 0; y < core.height; y++) {
       for (let x = 0; x < core.width; x++) {
@@ -204,9 +222,28 @@ export function filledInPieces(
       }
     }
   }
+  if (!whole && pieces.length) match?.({ data: out, width, height }, holes);
   for (let i = 3; i < out.length; i += 4) out[i] = 1;
   return out;
 }
+
+/**
+ * `picture`'s clear filled by the parallel fill's reference: what the
+ * GPU's Fill Edges (`layers/panorama/edges-gpu.ts`) is held to, whole and
+ * in pieces.
+ */
+export const filledParallel = (
+  picture: LevelPixels,
+  cut: FillCut = FILL_CUT,
+  seed = 1,
+): Float32Array =>
+  filledInPieces(
+    picture,
+    ({ data, width, height }, hole, whole) =>
+      inpaintParallel(data, width, height, hole, { seed, match: whole }),
+    cut,
+    matchParallel,
+  );
 
 /**
  * `pixels` with its clear filled from the rest and every pixel opaque; or,

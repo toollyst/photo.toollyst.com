@@ -1,4 +1,21 @@
-import { boundsOf, type PixelBox } from './pixels';
+import {
+  cellsOf,
+  laidOn,
+  MATCH_KERNELS,
+  matchFilled,
+  surfaceOf,
+} from './fill-match';
+import * as kernels from './kernels';
+import {
+  type Grid,
+  type KernelSpec,
+  roundDiv,
+  storeAsIs,
+  storeFixed,
+  type U,
+  weightedMean,
+} from './kernels';
+import { boundsOf, type LevelPixels, type PixelBox } from './pixels';
 
 /*
  * Content-aware fill made parallel: the GPU engine's fill, and this its
@@ -32,9 +49,15 @@ import { boundsOf, type PixelBox } from './pixels';
  *
  * The steps are kernels (`KERNELS`): one thread a pixel, reading grids and
  * writing its own place in one, as `render/gpu/patch-match.ts` writes each
- * in WGSL, line for line. `FillDriver` runs them in order on a `Runner`:
+ * in WGSL, line for line; the last ones bring the whole fill to the light
+ * round it (`fill-match.ts`). `FillDriver` runs them in order on a `Runner`:
  * the CPU's here (`inpaintParallel`), the GPU's there.
  */
+
+// Used for every pixel of every patch tried: a binding of this module's
+// own, as an imported one is looked up each time where modules are run
+// unbundled (the tests, six times slower).
+const { fixedAt, HOLE, quantize, u32At } = kernels;
 
 /** Patch radius: 7 × 7 patches. */
 export const R = 3;
@@ -67,10 +90,6 @@ const ROUNDS = { coarsest: 20, middle: 8, finest: 1 };
 const FINEST_JUMP = 8;
 /** How far random tries reach above the coarsest level, in its pixels. */
 const NEAR = 32;
-/** Fixed point: this many to a unit (0–1). */
-export const FIXED = 65536;
-/** Values are held to ± this many units (white is 1). */
-export const FIXED_MOST = 63;
 /** No match (a field's match), or no cost. */
 export const NONE = 0xffffffff;
 /** Random places tried for a patch with no match yet. */
@@ -98,40 +117,6 @@ export const SHARE = { coarser: 2, finest: 4 };
 export const WEIGHTS = Uint32Array.from({ length: WEIGHT_COUNT }, (_, k) =>
   Math.max(1, Math.round(WEIGHT_MOST * Math.exp(-k / WEIGHT_STEPS))),
 );
-
-/** A value (0–1 floats) in fixed point. */
-export function quantize(v: number): number {
-  return Math.floor(
-    Math.min(FIXED_MOST, Math.max(-FIXED_MOST, v)) * FIXED + 0.5,
-  );
-}
-
-/** ⌊a / b⌋ of whole numbers, b > 0 (WGSL's i32 division truncates). */
-export function floorDiv(a: number, b: number): number {
-  let q = Math.trunc(a / b);
-  if (q * b > a) q -= 1;
-  return q;
-}
-
-/** a / n rounded to the nearest, halves up; n > 0. */
-export function roundDiv(a: number, n: number): number {
-  return floorDiv(2 * a + n, 2 * n);
-}
-
-/**
- * The weighted mean of fixed-point values whose weighted sums come in two
- * parts, Σ w·(v >> 12) and Σ w·(v & 4095), over Σ w: rounded to the
- * nearest, in whole numbers that fit 32 bits.
- */
-export function weightedMean(
-  high: number,
-  low: number,
-  weight: number,
-): number {
-  const a = floorDiv(high, weight);
-  const rest = (high - a * weight) * 4096 + low;
-  return a * 4096 + Math.floor((2 * rest + weight) / (2 * weight));
-}
 
 /** A 32-bit hash of three 32-bit numbers. */
 export function hash3(a: number, b: number, c: number): number {
@@ -301,10 +286,9 @@ export function scheduleOf(
   return { start, rounds };
 }
 
-/** Mark bits: near the hole (a target), not a source, in the hole. */
+/** Mark bits: near the hole (a target), not a source; and in it (`HOLE`). */
 const TARGET = 1;
 const BLOCKED = 2;
-const HOLE = 4;
 /** Flag bits of a level: in the hole, not sampled. */
 const IN_HOLE = 1;
 const AVOID = 2;
@@ -327,31 +311,6 @@ const DIRECTIONS = [
   [1, -1],
   [-1, 1],
 ] as const;
-
-/**
- * What kernels read and write: a level's picture (`channels` 4, RGBA
- * floats; `fixed` its values in fixed point when kept beside them), a
- * level's flags or marks (1, a u32), a field (2: a match and its cost), or
- * a list (1, height 1: the histogram, the spread, the weights).
- */
-export type Grid = {
-  width: number;
-  height: number;
-  channels: 1 | 2 | 4;
-  data: Float32Array | Uint32Array;
-  fixed?: Int32Array;
-};
-
-/** Value `i` of a picture (pixel × 4 + channel), in fixed point. */
-function fixedAt(grid: Grid, i: number): number {
-  return grid.fixed ? grid.fixed[i] : quantize(grid.data[i]);
-}
-
-const u32At = (grid: Grid, x: number, y: number) =>
-  grid.data[(y * grid.width + x) * grid.channels];
-
-type U = Record<string, number>;
-type IO = Record<string, Grid>;
 
 /** Whether a patch may come from (x, y): wholly inside, not near the hole or what is not sampled. */
 function isSource(marks: Grid, x: number, y: number): boolean {
@@ -412,35 +371,12 @@ function distance(
   return sum;
 }
 
-/** Writes a picture's pixel from fixed point. */
-function storeFixed(grid: Grid, i: number, q: number[]) {
-  for (let c = 0; c < 4; c++) grid.data[i * 4 + c] = q[c] / FIXED;
-}
-
-/** Copies pixel `from` of `source` to pixel `to` of a picture as it is. */
-function storeAsIs(grid: Grid, to: number, source: Grid, from: number) {
-  for (let c = 0; c < 4; c++) {
-    grid.data[to * 4 + c] = source.data[from * 4 + c];
-  }
-}
-
-/** One thread of a kernel: (x, y) its place, as WGSL's `global_invocation_id`. */
-export type Kernel = (x: number, y: number, io: IO, u: U) => void;
-
-type KernelSpec = {
-  /** Its uniforms, u32, in order. */
-  uniforms: readonly string[];
-  /** What it reads, then what it writes, in binding order after the uniforms. */
-  reads: readonly string[];
-  writes: readonly string[];
-  thread: Kernel;
-};
-
 /**
  * The kernels, as `render/gpu/patch-match.ts` writes each in WGSL. Threads
  * past what a kernel covers return at once.
  */
 export const KERNELS = {
+  ...MATCH_KERNELS,
   /** Level 0's flags: the hole (in its box) and what is not sampled. */
   flags: {
     uniforms: ['boxX', 'boxY', 'boxW', 'boxH', 'avoids'],
@@ -1261,13 +1197,40 @@ export class FillDriver<G> {
     this.runner.flush();
   }
 
-  /** Lets go of everything but level 0's picture and the result. */
-  close() {
+  /** Lets go of level 0's marks and fields: nothing is filled any more. */
+  private filledIn() {
     const first = this.levels[0];
     if (first.marks) this.runner.free(first.marks);
     for (const field of first.fields ?? []) this.runner.free(field);
     first.marks = null;
     first.fields = null;
+  }
+
+  /** The whole hole filled: brings it to what is round it (`fill-match.ts`). */
+  match() {
+    const { runner } = this;
+    const { plan, base, marks } = this.levels[0];
+    const { width, height, box } = plan;
+    const size = cellsOf(width, height);
+    const holes = runner.list(size.cellsW * size.cellsH * 2);
+    runner.run(
+      'holes',
+      [size.cellsW, size.cellsH],
+      { marks: marks as G, found: this.found, holes },
+      size,
+    );
+    this.filledIn();
+    runner.flush();
+    const surface = surfaceOf(runner, base, width, height, holes);
+    if (this.result) runner.free(this.result);
+    this.result = laidOn(runner, base, width, height, holes, surface, box);
+    runner.free(surface);
+    runner.free(holes);
+  }
+
+  /** Lets go of everything but level 0's picture and the result. */
+  close() {
+    this.filledIn();
     this.runner.free(this.counts);
     this.runner.free(this.spreadOut);
     this.runner.free(this.weights);
@@ -1276,11 +1239,12 @@ export class FillDriver<G> {
   }
 }
 
-/** A fill: every step in order, coarse to fine. */
+/** A fill: every step in order, coarse to fine; then, unless it is a piece of a larger one (`match`), brought to what is round it. */
 export function runFill<G>(
   driver: FillDriver<G>,
   levels: FillLevel[],
   seed: number,
+  match: boolean,
 ) {
   for (let i = 0; i + 1 < levels.length; i++) driver.halve(i);
   for (let index = levels.length - 1; index >= 0; index--) {
@@ -1300,6 +1264,7 @@ export function runFill<G>(
     });
     driver.done(index);
   }
+  if (match) driver.match();
   driver.close();
 }
 
@@ -1410,18 +1375,33 @@ export const cpuRunner: Runner<Grid> = {
   flush() {},
 };
 
+/** The floats of a picture as a grid the kernels read and write, its fixed point beside it. */
+const pictureIn = (
+  data: Float32Array,
+  width: number,
+  height: number,
+): Grid => ({
+  width,
+  height,
+  channels: 4,
+  data,
+  fixed: Int32Array.from(data, quantize),
+});
+
 /**
  * `picture` (RGBA, 0–1 floats, `width` × `height`) with the pixels where
  * `hole` is set (1) rebuilt from the rest of it, never from where `avoid`
  * is: a new array, the rest of the picture as it was, the hole in whole
- * steps of 1/`FIXED`. The same seed gives the same fill.
+ * steps of 1/`FIXED`. The same seed gives the same fill. With `match`
+ * off its light is not brought to what is round it: a piece of a fill
+ * that is, once it is all filled (`stack/fill-edges.ts`).
  */
 export function inpaintParallel(
   picture: Float32Array,
   width: number,
   height: number,
   hole: Uint8Array,
-  options: { seed?: number; avoid?: Uint8Array } = {},
+  options: { seed?: number; avoid?: Uint8Array; match?: boolean } = {},
 ): Float32Array {
   const box = boundsOf(hole, width, height);
   const out = picture.slice();
@@ -1434,13 +1414,7 @@ export function inpaintParallel(
     sampledBox(avoid, width, height),
     Boolean(avoid),
   );
-  const base: Grid = {
-    width,
-    height,
-    channels: 4,
-    data: out,
-    fixed: Int32Array.from(out, quantize),
-  };
+  const base = pictureIn(out, width, height);
   const driver = new FillDriver(
     cpuRunner,
     levels,
@@ -1448,6 +1422,25 @@ export function inpaintParallel(
     cpuRunner.bitsOf(holeIn(hole, width, box), box.width, box.height),
     avoid ? cpuRunner.bitsOf(avoid, width, height) : null,
   );
-  runFill(driver, levels, options.seed ?? 1);
+  runFill(driver, levels, options.seed ?? 1, options.match ?? true);
   return out;
+}
+
+/**
+ * What was filled of `picture` (RGBA, 0–1 floats; `holes` its bits,
+ * `markFilled`) brought to what is round it, where it lies: for a fill in
+ * pieces, once they are all in.
+ */
+export function matchParallel(
+  { data, width, height }: LevelPixels,
+  holes: Uint32Array,
+) {
+  matchFilled(
+    cpuRunner,
+    pictureIn(data, width, height),
+    width,
+    height,
+    cpuRunner.list(holes),
+    width * height,
+  );
 }

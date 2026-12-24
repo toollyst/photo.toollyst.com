@@ -19,9 +19,10 @@ import type { LevelPixels, Pixels } from './pixels';
  */
 
 /** Sweeps per level: the coarse answer is close, so a few settle it. */
-const SWEEPS = 8;
-/** At or below this side, a level is solved by sweeping alone. */
-const SMALLEST = 4;
+export const SWEEPS = 8;
+/** At or below this side, a level is solved by sweeping alone, this many times. */
+export const SMALLEST = 4;
+export const SMALLEST_SWEEPS = 60;
 
 /** Red–black Gauss–Seidel sweeps over the unknown entries. */
 function relax(
@@ -86,7 +87,7 @@ export function solveMembrane(
     return;
   }
   if (width <= SMALLEST && height <= SMALLEST) {
-    relax(values, unknown, width, height, channels, 60);
+    relax(values, unknown, width, height, channels, SMALLEST_SWEEPS);
     return;
   }
 

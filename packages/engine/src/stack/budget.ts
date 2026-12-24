@@ -1,8 +1,10 @@
 import { halvesFirst } from '../core/resample-filter';
+import { matchBytes } from '../retouch/fill-match';
 import { PILE_BYTES, ROW_FLOATS } from './band-rows';
 import { stretchTableBytes } from './boundary-warp';
 import {
   FILL_BYTES_A_PIXEL,
+  FILL_CUT,
   type FillCut,
   fillCores,
   fillPieces,
@@ -58,7 +60,8 @@ export type PanoramaParts = { stitch: number; warp: number; fill: number };
  * where each line reads from, on the GPU and as it is put up; its edges
  * filled, what the content-aware fill holds of the area it fills, which
  * past `FILL_CUT` is a piece beside the picture (`spilled`, a piece
- * alone). The shots are let go once it is stitched. (On the CPU, `cpu`, the warp's copies are counted beside
+ * alone), and once they are all in the picture and what bringing them to
+ * what is round them takes. The shots are let go once it is stitched. (On the CPU, `cpu`, the warp's copies are counted beside
  * all of that.)
  */
 export function panoramaParts(
@@ -69,7 +72,7 @@ export function panoramaParts(
     fill = false,
     cpu = false,
     spilled = false,
-    cut,
+    cut = FILL_CUT,
   }: PanoramaOptions = {},
 ): PanoramaParts {
   const each = shots.map(pixelsOf);
@@ -94,8 +97,13 @@ export function panoramaParts(
     stitch,
     warp: warp ? picture * 2 + table * 2 : 0,
     fill: fill
-      ? FILL_BYTES_A_PIXEL * Math.max(...areas) +
-        (cores.length > 1 && !spilled ? picture : 0)
+      ? Math.max(
+          FILL_BYTES_A_PIXEL * Math.max(...areas) +
+            (cores.length > 1 && !spilled ? picture : 0),
+          cores.length > 1
+            ? picture + matchBytes(out.width, out.height, cut.whole)
+            : 0,
+        )
       : 0,
   };
 }

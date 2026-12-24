@@ -116,6 +116,14 @@ describe('a panorama’s size', () => {
     expect(
       panoramaParts(shots, large, { fill: true, spilled: true }).fill,
     ).toBe(piece);
+    // Until, past about 200 MP, the picture it all comes back to holds
+    // more, brought to what is round what was filled (3 bytes a pixel, or
+    // 48 MP laid on at a time).
+    const most = { width: 16384, height: 16384 };
+    const picture = 16 * 16384 ** 2;
+    const last = panoramaParts(shots, most, { fill: true, spilled: true }).fill;
+    expect(last).toBeGreaterThan(picture + 16 * 47e6);
+    expect(last).toBeLessThan(picture * 1.25);
     // What isn't asked for holds nothing.
     expect(panoramaParts(shots, out)).toEqual({
       stitch: parts.stitch,

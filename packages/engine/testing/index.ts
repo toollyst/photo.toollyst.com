@@ -76,7 +76,11 @@ export {
 /** Content-aware fill both ways, to hold the GPU's parallel fill to the sequential one's quality. */
 export { inpaint } from '../src/retouch/patch-match';
 export { inpaintParallel } from '../src/retouch/patch-match-parallel';
-export { type FillCut, filledInPieces } from '../src/stack/fill-edges';
+export {
+  type FillCut,
+  filledInPieces,
+  filledParallel,
+} from '../src/stack/fill-edges';
 /** What the G5 bench's numbers say: its rows, their verdicts and the report. */
 export * from './performance-judge';
 

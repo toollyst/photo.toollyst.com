@@ -498,15 +498,18 @@ test('the GPU engine fills as its reference on the CPU does, to the bit (G3)', a
     (window as unknown as Hook).__photoE2E.parityPart('fill', 384, 256),
   );
   // A large hole, the corners a straighten leaves at 11.25° and 45°, a hole
-  // filled from one side alone and one with nothing to sample: the floats
-  // of each that differ from the same fill worked out on the CPU.
+  // filled from one side alone, one with nothing to sample and a dusk
+  // sky's top: the floats of each that differ from the same fill worked
+  // out on the CPU.
   console.log(JSON.stringify(apart));
   const fills = Object.keys(apart).filter((key) => key.startsWith('fill '));
-  expect(fills).toHaveLength(5);
+  expect(fills).toHaveLength(6);
   for (const fill of fills) {
     expect.soft(apart[fill], fill).toBe(0);
     expect(apart[fill.replace('fill ', 'filled ')]).toBeGreaterThan(0.1);
   }
+  // The sky's fill was brought to the light round it.
+  expect(apart['matched dusk sky']).toBeGreaterThan(1000);
 });
 
 test('the GPU engine proofs and warns of the gamut as the profiles do (G3)', async ({
@@ -843,6 +846,9 @@ test('a panorama’s edge is filled as its reference fills it, whatever the memo
     if (what.startsWith('empty ')) {
       // There is something to fill, after a warp half way too.
       expect.soft(value, what).toBeGreaterThan(0.01);
+    } else if (what.startsWith('matched ')) {
+      // The fill was brought to the light round it.
+      expect.soft(value, what).toBeGreaterThan(1000);
     } else if (what === 'pixels stitched') {
       expect.soft(value, what).toBeGreaterThan(1e6);
     } else if (what.startsWith('read back: ')) {

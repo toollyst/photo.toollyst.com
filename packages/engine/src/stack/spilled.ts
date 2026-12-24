@@ -1,4 +1,5 @@
 import type { Box, Plane, SpillPool, Values } from '../core/spill-plane';
+import { cellsOf, markFilled } from '../retouch/fill-match';
 import {
   COVERED,
   edgesOf,
@@ -329,14 +330,21 @@ export async function cropToFilledSpilled(
   return out;
 }
 
-/** How many pixels of each of `cores` (`fillCores`) are clear in `plane` (RGBA, 0–1), a band at a time. */
+/**
+ * How many pixels of each of `cores` (`fillCores`) are clear in `plane`
+ * (RGBA, 0–1), a band at a time; and which, a bit each (`markFilled`),
+ * given back to the pool when done with.
+ */
 export async function clearOf(
   plane: Plane,
   cores: readonly Box[],
   pool: SpillPool,
-): Promise<number[]> {
+): Promise<{ clear: number[]; holes: Uint32Array }> {
   const { width, height } = plane;
   const clear = cores.map(() => 0);
+  const { cellsW, cellsH } = cellsOf(width, height);
+  const holes = new Uint32Array(cellsW * cellsH * 2);
+  await pool.take(holes.byteLength);
   for (const band of bandsOf(height, rowsFor(pool, width * 16, 1))) {
     const data = await plane.read(rowsBox(plane, band.from, band.to));
     for (const [i, core] of cores.entries()) {
@@ -344,11 +352,13 @@ export async function clearOf(
       for (let y = Math.max(band.from, core.y); y < to; y++) {
         const row = (y - band.from) * width;
         for (let x = core.x; x < core.x + core.width; x++) {
-          if (data[(row + x) * 4 + 3] < CLEAR_ALPHA) clear[i]++;
+          if (data[(row + x) * 4 + 3] >= CLEAR_ALPHA) continue;
+          markFilled(holes, cellsW, x, y);
+          clear[i]++;
         }
       }
     }
     pool.done(data);
   }
-  return clear;
+  return { clear, holes };
 }

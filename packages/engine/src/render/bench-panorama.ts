@@ -1,9 +1,15 @@
 import { fillEdgesOf, warpedEdges } from '../layers/panorama/edges-gpu';
 import { panoramaTiles } from '../layers/panorama/gpu';
+import { inpaintParallel } from '../retouch/patch-match-parallel';
 import { boundaryWarp } from '../stack/boundary-warp';
 import { panoramaBytes } from '../stack/budget';
-import { type FillCut, filledInPieces } from '../stack/fill-edges';
+import {
+  type FillCut,
+  filledInPieces,
+  filledParallel,
+} from '../stack/fill-edges';
 import { type CompositeLayers, pictureOfBytes } from './bench-composite';
+import { duskSky } from './bench-fill';
 import { meterDevice } from './bench-memory';
 import {
   bitsApart,
@@ -12,7 +18,6 @@ import {
   type Floats,
   isClear,
   type Props,
-  parallelFill,
   pastBudget,
   turnedShot,
 } from './bench-merge';
@@ -86,12 +91,14 @@ const inTwo = ({ width, height }: Floats): FillCut => ({
  * Fill Edges and what a panorama's edge holds, on a turned camera's shots.
  * For each case that fills (`n`), in floats whose bits differ: the fill
  * against its reference on the CPU, given the very floats
- * (`filledInPieces`, `inpaintParallel`), whole (`filled n`) and in pieces
+ * (`filledParallel`), whole (`filled n`) and in pieces
  * (`filled in pieces n`), and in pieces past the budget against in memory
  * (`spilled in pieces n`); the colors changed where there was picture
  * (`kept n`), and the pixels left see-through (`see-through n`), as in a
  * picture with nothing clear but some of it see-through (`see-through
- * alone`, `kept alone`). Warped and cropped past one texture a side, in
+ * alone`, `kept alone`); and on a dusk sky, whole and in pieces, the fill
+ * against its reference (`filled dusk sky …`) and the floats bringing it
+ * to the sky round it changed (`matched dusk sky …`). Warped and cropped past one texture a side, in
  * levels from one that fits (`past one texture`, and past the budget).
  * And on shots twice the size (`pixels stitched`):
  * what is read off the GPU once it is stitched, a share of the picture
@@ -159,10 +166,7 @@ export async function parityPanoramaEdges(
       const before = await madeOf(small, { ...props, fillEdges: false });
       out[`empty ${n}`] = emptyOf(before);
       const whole = await madeOf(small, props);
-      out[`filled ${n}`] = bitsApart(
-        whole.data,
-        filledInPieces(before, parallelFill),
-      );
+      out[`filled ${n}`] = bitsApart(whole.data, filledParallel(before));
       const looked = lookedAt(whole.data, before.data);
       out[`kept ${n}`] = looked.kept;
       out[`see-through ${n}`] = looked.through;
@@ -170,7 +174,7 @@ export async function parityPanoramaEdges(
       const pieces = await madeOf(small, props, cut);
       out[`filled in pieces ${n}`] = bitsApart(
         pieces.data,
-        filledInPieces(before, parallelFill, cut),
+        filledParallel(before, cut),
       );
       const spilled = await pastBudget(() => madeOf(small, props, cut));
       out[`spilled in pieces ${n}`] = bitsApart(spilled.data, pieces.data);
@@ -206,6 +210,30 @@ export async function parityPanoramaEdges(
   closePicture(device, alone);
   out['kept alone'] = looked.kept;
   out['see-through alone'] = looked.through;
+
+  // A dusk sky, which the fill is brought to: its reference's floats, and
+  // those bringing it there changed.
+  const sky = { data: duskSky(w * 5, h * 4), width: w * 5, height: h * 4 };
+  for (const [name, cut] of [['whole'], ['in pieces', inTwo(sky)]] as [
+    string,
+    FillCut?,
+  ][]) {
+    const picture = pictureOfFloats(device, sky.width, sky.height, sky.data);
+    await fillEdgesOf(device, picture, cut);
+    const want = filledParallel(sky, cut);
+    out[`filled dusk sky ${name}`] = bitsApart(
+      await floatsOf(device, picture),
+      want,
+    );
+    closePicture(device, picture);
+    const before = filledInPieces(
+      sky,
+      ({ data, width, height }, hole) =>
+        inpaintParallel(data, width, height, hole, { match: false }),
+      cut,
+    );
+    out[`matched dusk sky ${name}`] = bitsApart(want, before);
+  }
 
   const large = shotsAt(width * 2, height * 2);
   const budget = memoryBudget();

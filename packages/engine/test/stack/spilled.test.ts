@@ -6,6 +6,7 @@ import {
   type Plane,
   SpillPool,
 } from '../../src/core/spill-plane';
+import { cellsOf, markFilled } from '../../src/retouch/fill-match';
 import { boundaryWarp, cropToFilled } from '../../src/stack/boundary-warp';
 import { fillCores } from '../../src/stack/fill-edges';
 import { planPanorama, stitch } from '../../src/stack/panorama';
@@ -168,20 +169,26 @@ describe('a panorama past memory', () => {
     );
     const cores = fillCores(plane, { whole: 22500, round: 30 });
     expect(cores.length).toBeGreaterThan(4);
-    const clear = await clearOf(plane, cores, pool);
+    const { clear, holes } = await clearOf(plane, cores, pool);
     expect(pool.peak).toBeLessThanOrEqual(LIMIT);
     let total = 0;
+    const { cellsW, cellsH } = cellsOf(width, height);
+    const marked = new Uint32Array(cellsW * cellsH * 2);
     for (const [i, core] of cores.entries()) {
       let count = 0;
       for (let y = core.y; y < core.y + core.height; y++) {
         for (let x = core.x; x < core.x + core.width; x++) {
-          if (data[(y * width + x) * 4 + 3] < 128) count++;
+          if (data[(y * width + x) * 4 + 3] >= 128) continue;
+          count++;
+          markFilled(marked, cellsW, x, y);
         }
       }
       expect(clear[i]).toBe(count);
       total += count;
     }
     expect(total).toBeGreaterThan(1000);
+    // And which they are, a bit each.
+    expect(holes).toEqual(marked);
   });
 
   it('reads a part again, wider, when the work asked for more than it was given', async () => {

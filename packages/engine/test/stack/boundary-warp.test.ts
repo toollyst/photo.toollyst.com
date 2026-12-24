@@ -320,6 +320,45 @@ describe('how a fill is divided', () => {
     }
   });
 
+  it('brings what was filled to what is round it once every piece is in, or lets a fill kept whole do it', () => {
+    const width = 30;
+    const height = 9;
+    const data = new Float32Array(width * height * 4).fill(1);
+    // One clear pixel in the first piece and one in the last.
+    for (const p of [1 * width + 2, 8 * width + 29]) data[p * 4 + 3] = 0;
+    const order: string[] = [];
+    const filled = (cut?: FillCut) =>
+      filledInPieces(
+        { data, width, height },
+        (part, hole, whole) => {
+          order.push(whole ? 'whole' : 'piece');
+          const out = part.data.slice();
+          hole.forEach((v, p) => {
+            if (v) out.set([0.5, 0.5, 0.5, 1], p * 4);
+          });
+          return out;
+        },
+        cut,
+        (picture, holes) => {
+          order.push('match');
+          expect(picture.data[(width + 2) * 4]).toBe(0.5);
+          expect(picture.data[(8 * width + 29) * 4]).toBe(0.5);
+          // A bit a pixel, 8 × 8 a cell, four cells across.
+          const bits = new Uint32Array(2 * 4 * 2);
+          bits[0] = 1 << (8 + 2);
+          bits[(4 + 3) * 2] = 1 << 5;
+          expect(holes).toEqual(bits);
+          picture.data[(width + 2) * 4] = 0.25;
+        },
+      );
+    const out = filled({ whole: 18 * height, round: 4 });
+    expect(order).toEqual(['piece', 'piece', 'match']);
+    expect(out[(width + 2) * 4]).toBe(0.25);
+    order.length = 0;
+    filled();
+    expect(order).toEqual(['whole']);
+  });
+
   it('makes a picture with nothing to fill opaque', () => {
     const data = new Float32Array(16).fill(0.75);
     const out = filledInPieces({ data, width: 2, height: 2 }, () => {

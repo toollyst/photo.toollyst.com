@@ -13,7 +13,7 @@ import { type PixelTest, testedBoxesOf } from '../../render/gpu/bounds';
 import { type CountPass, runCountPass } from '../../render/gpu/count';
 import { BUFFER, MAP_READ } from '../../render/gpu/flags';
 import { computePipeline } from '../../render/gpu/pass';
-import { gpuFill, holeOnGpu } from '../../render/gpu/patch-match';
+import { gpuFill, holeOnGpu, matchOnGpu } from '../../render/gpu/patch-match';
 import {
   boxOfPicture,
   closePicture,
@@ -22,6 +22,7 @@ import {
   type Picture,
 } from '../../render/gpu/picture';
 import { pictureOfBox } from '../../render/gpu/tiles';
+import { cellsOf, matchBytes } from '../../retouch/fill-match';
 import {
   CELL,
   type Edges,
@@ -46,7 +47,7 @@ import { clearOf, coverageOf } from '../../stack/spilled';
  * Worker only. A stitched panorama's edge on the GPU: warped out to its
  * rectangle (`stack/boundary-warp.ts`'s `boundaryWarp` and `cropToFilled`
  * are its reference) or filled from the picture
- * (`stack/fill-edges.ts`'s `filledInPieces`, with the parallel fill). The
+ * (`stack/fill-edges.ts`'s `filledParallel`). The
  * panorama is never read off the GPU: only where each line of it starts
  * and ends is, and which cells of a small grid have clear in them; the CPU
  * says from those how each line stretches and what box is kept, and the
@@ -413,6 +414,57 @@ export const CLEAR_PIXELS: CountPass = {
 fn count(color: vec4f) { if (is_clear(color.a)) { tally(0u); } }`,
 };
 
+/** Where the clear is, a bit a pixel, a cell of 8 × 8 a thread (`markFilled`). */
+const CLEAR_BITS = /* wgsl */ `
+@group(0) @binding(0) var input: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read_write> holes: array<vec2u>;
+${WGSL_CLEAR}
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let size = textureDimensions(input);
+  if (any(id.xy * 8u >= size)) { return; }
+  var bits = vec2u(0u);
+  for (var k = 0u; k < 64u; k++) {
+    let p = id.xy * 8u + vec2u(k & 7u, k >> 3u);
+    if (any(p >= size) || !is_clear(textureLoad(input, p, 0).a)) { continue; }
+    bits[k >> 5u] |= 1u << (k & 31u);
+  }
+  holes[id.y * ((size.x + 7u) / 8u) + id.x] = bits;
+}
+`;
+
+/** `bytes` of a list of bits (`markFilled`) on the GPU, the caller's to destroy. */
+const bitsBuffer = (device: GPUDevice, bytes: number) =>
+  device.createBuffer({
+    label: 'panorama clear bits',
+    size: Math.max(16, bytes),
+    usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+  });
+
+/** Where `picture` is clear, noted before it is filled (`CLEAR_BITS`). */
+function clearBitsOf(device: GPUDevice, picture: Picture): GPUBuffer {
+  const { cellsW, cellsH } = cellsOf(picture.width, picture.height);
+  const holes = bitsBuffer(device, cellsW * cellsH * 8);
+  const pipeline = computePipeline(device, 'panorama clear bits', CLEAR_BITS);
+  const encoder = device.createCommandEncoder({ label: 'panorama clear bits' });
+  const pass = encoder.beginComputePass({ label: 'panorama clear bits' });
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(
+    0,
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: picture.texture.createView() },
+        { binding: 1, resource: { buffer: holes } },
+      ],
+    }),
+  );
+  pass.dispatchWorkgroups(Math.ceil(cellsW / 16), Math.ceil(cellsH / 16));
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  return holes;
+}
+
 const OPAQUE = /* wgsl */ `
 @vertex
 fn corner(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -458,13 +510,17 @@ function makeOpaque(device: GPUDevice, picture: Picture) {
   device.queue.submit([encoder.finish()]);
 }
 
-/** Fills the clear of `area`, one picture, where it lies, from the rest of it, and makes it opaque; `box` holds the clear when it is known. */
+/**
+ * Fills the clear of `area`, one picture, where it lies, from the rest of
+ * it, and makes it opaque. The whole panorama's (`whole`, the box round its
+ * clear) is brought to what is round it too; a piece's is once all are in.
+ */
 async function fillArea(
   device: GPUDevice,
   area: Picture,
-  known?: TileBox,
+  whole?: TileBox,
 ): Promise<void> {
-  const box = known ?? (await testedBoxesOf(device, area, CLEAR_BOX)).sure;
+  const box = whole ?? (await testedBoxesOf(device, area, CLEAR_BOX)).sure;
   if (box) {
     const { width, height } = area;
     const hole = holeOnGpu(device, area, box, HOLE);
@@ -476,6 +532,7 @@ async function fillArea(
       undefined,
       { x: 0, y: 0, width, height },
       FILL_SEED,
+      Boolean(whole),
     );
     hole.destroy();
     closePicture(device, part);
@@ -511,21 +568,27 @@ export async function fillEdgesOf(
     clear.map(([count]) => count),
     cut,
   );
-  for (const { core, around } of pieces) {
-    const area = boxOfPicture(device, picture, around);
-    try {
-      await fillArea(device, area);
-      const { x, y } = within(core, around);
-      const encoder = device.createCommandEncoder({ label: 'fill piece' });
-      encoder.copyTextureToTexture(
-        { texture: area.texture, origin: [x, y] },
-        { texture: picture.texture, origin: [core.x, core.y] },
-        [core.width, core.height],
-      );
-      device.queue.submit([encoder.finish()]);
-    } finally {
-      closePicture(device, area);
+  const holes = clearBitsOf(device, picture);
+  try {
+    for (const { core, around } of pieces) {
+      const area = boxOfPicture(device, picture, around);
+      try {
+        await fillArea(device, area);
+        const { x, y } = within(core, around);
+        const encoder = device.createCommandEncoder({ label: 'fill piece' });
+        encoder.copyTextureToTexture(
+          { texture: area.texture, origin: [x, y] },
+          { texture: picture.texture, origin: [core.x, core.y] },
+          [core.width, core.height],
+        );
+        device.queue.submit([encoder.finish()]);
+      } finally {
+        closePicture(device, area);
+      }
     }
+    matchOnGpu(device, picture, holes, cut.whole);
+  } finally {
+    holes.destroy();
   }
   makeOpaque(device, picture);
 }
@@ -534,7 +597,8 @@ export async function fillEdgesOf(
  * `fillEdgesOf` past memory, the panorama in a plane of `pool`'s, let go:
  * one filled whole put up as one picture, everything else the pool holds
  * on the disk meanwhile; else each piece put up, filled and read back into
- * the plane. What a fill holds is taken from the pool, so the budget hears
+ * the plane, and all of it brought to what is round it once it is up as
+ * one picture. What a fill holds is taken from the pool, so the budget hears
  * of it. The panorama filled, as one picture.
  */
 export async function filledPlane(
@@ -568,7 +632,7 @@ export async function filledPlane(
       return picture;
     });
   }
-  const clear = await clearOf(plane, cores, pool);
+  const { clear, holes } = await clearOf(plane, cores, pool);
   for (const { core, around } of fillPieces(plane, clear, cut)) {
     await putUp(around, async (area) => {
       try {
@@ -584,6 +648,19 @@ export async function filledPlane(
   }
   const picture = await pictureOfBox(device, plane, all, pool);
   plane.close();
-  makeOpaque(device, picture);
+  const bytes = matchBytes(width, height, cut.whole);
+  await pool.take(bytes);
+  const bits = bitsBuffer(device, holes.byteLength);
+  try {
+    device.queue.writeBuffer(bits, 0, holes);
+    matchOnGpu(device, picture, bits, cut.whole);
+    makeOpaque(device, picture);
+  } catch (error) {
+    closePicture(device, picture);
+    throw error;
+  } finally {
+    bits.destroy();
+    pool.done(holes.byteLength, bytes);
+  }
   return picture;
 }

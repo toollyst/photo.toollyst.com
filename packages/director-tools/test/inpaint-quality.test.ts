@@ -1,6 +1,7 @@
 import {
   type FillCut,
   filledInPieces,
+  filledParallel,
   inpaint,
   inpaintParallel,
 } from '@photo/engine/testing';
@@ -516,19 +517,22 @@ function parallel({ picture, hole }: Case, seed: number): Bytes {
 /** The two pieces of a small picture (160 × 120): each three quarters of it, as 48 MP are of two 45 MP shots' 64 (`FILL_CUT`). */
 const PIECES: FillCut = { whole: 14400, round: 15 };
 
+/** `picture` as floats, clear where the hole is, as a stitched panorama is. */
+const clearIn = ({ picture: { width, height, data }, hole }: Case) => ({
+  width,
+  height,
+  data: Float32Array.from(data, (v, i) =>
+    i % 4 === 3 && hole[i >> 2] ? 0 : v / 255,
+  ),
+});
+
 /** `fill` in the pieces and order a large panorama is filled in. */
 const inPieces =
   (fill: (each: Case, seed: number) => Bytes) =>
-  ({ picture, hole }: Case, seed: number): Bytes => {
-    const { width, height, data } = picture;
+  (each: Case, seed: number): Bytes => {
+    const { width, height } = each.picture;
     const filled = filledInPieces(
-      {
-        width,
-        height,
-        data: Float32Array.from(data, (v, i) =>
-          i % 4 === 3 && hole[i >> 2] ? 0 : v / 255,
-        ),
-      },
+      clearIn(each),
       (area, clear) => {
         const bytes = {
           ...area,
@@ -545,6 +549,17 @@ const inPieces =
       data: Uint8ClampedArray.from(filled, (v) => Math.round(v * 255)),
     };
   };
+
+/** The parallel fill in them, all of it brought to what is round it once they are in, as the GPU's Fill Edges does. */
+function parallelInPieces(each: Case, seed: number): Bytes {
+  const { width, height } = each.picture;
+  const filled = filledParallel(clearIn(each), PIECES, seed);
+  return {
+    width,
+    height,
+    data: Uint8ClampedArray.from(filled, (v) => Math.round(v * 255)),
+  };
+}
 
 const SEEDS = [1, 2, 3, 4, 5];
 
@@ -630,7 +645,7 @@ describe('a panorama’s edges filled in pieces', () => {
       name,
       whole: old,
       old: scored(each, inPieces(sequential), seedsInPieces(name)),
-      now: scored(each, inPieces(parallel), seedsInPieces(name)),
+      now: scored(each, parallelInPieces, seedsInPieces(name)),
     }));
 
   test('prints the table', () => {

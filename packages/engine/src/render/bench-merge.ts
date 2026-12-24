@@ -8,11 +8,9 @@ import { MATCH_SIDE } from '../layers/panorama/match';
 import { ALIGN_SIDE, scaled } from '../layers/stack/align-size';
 import { gpuStack, grayAt } from '../layers/stack/gpu';
 import { mergeOn } from '../layers/stack/merge-gpu';
-import { inpaintParallel } from '../retouch/patch-match-parallel';
-import type { LevelPixels } from '../retouch/pixels';
 import { alignAffine, IDENTITY, type Warp, warpLayer } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
-import { CLEAR_ALPHA, filledInPieces } from '../stack/fill-edges';
+import { CLEAR_ALPHA, filledParallel } from '../stack/fill-edges';
 import {
   exposureFusion,
   focusStack,
@@ -379,12 +377,6 @@ function exactStack(props: Props, input: Floats, other: Floats): Float32Array {
   return out;
 }
 
-/** The parallel fill's reference on `area` (0–1 floats), as the GPU's Fill Edges runs it. */
-export const parallelFill = (
-  { data, width, height }: LevelPixels,
-  hole: Uint8Array,
-) => inpaintParallel(data, width, height, hole, { seed: 1 });
-
 /** Whether a picture's pixel `p` is clear for Fill Edges. */
 export const isClear = (data: Float32Array, p: number) =>
   data[p * 4 + 3] < CLEAR_ALPHA;
@@ -435,7 +427,7 @@ function exactPanorama(
   if (props.crop && warp && !unfilled) out = cropToFilled(out);
   const data = out.data.map((v) => v / 255);
   if (unfilled && !sizeApart(unfilled, out)) {
-    const filled = filledInPieces(unfilled, parallelFill);
+    const filled = filledParallel(unfilled);
     for (let p = 0; p < data.length / 4; p++) {
       if (isClear(unfilled.data, p)) {
         data.set(filled.subarray(p * 4, p * 4 + 4), p * 4);

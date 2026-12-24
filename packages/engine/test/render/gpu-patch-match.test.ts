@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gpuFill, shaderOf } from '../../src/render/gpu/patch-match';
+import type { Grid } from '../../src/retouch/kernels';
 import {
-  type Grid,
   holeIn,
   inpaintParallel,
   KERNELS,

@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FIXED,
+  floorDiv,
+  quantize,
+  roundDiv,
+  weightedMean,
+} from '../../src/retouch/kernels';
+import {
   bucketFloor,
   bucketOf,
   cpuRunner,
-  FIXED,
-  floorDiv,
   inpaintParallel,
   planFill,
-  quantize,
-  roundDiv,
   sampledBox,
   scheduleOf,
   WEIGHTS,
-  weightedMean,
 } from '../../src/retouch/patch-match-parallel';
 import { boundsOf } from '../../src/retouch/pixels';
 import { boxHole, discHole } from './helpers';

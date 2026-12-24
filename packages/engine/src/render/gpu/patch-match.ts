@@ -1,3 +1,4 @@
+import { matchFilled } from '../../retouch/fill-match';
 import {
   BUCKETS,
   FillDriver,
@@ -11,6 +12,7 @@ import {
 } from '../../retouch/patch-match-parallel';
 import type { PixelBox } from '../../retouch/pixels';
 import { isSoftwareDevice } from './device';
+import { MATCH_SHADERS } from './fill-match';
 import { BUFFER, TEXTURE } from './flags';
 import { closePicture, newPicture, type Picture } from './picture';
 
@@ -22,7 +24,8 @@ import { closePicture, newPicture, type Picture } from './picture';
  * read, its hole filled in place), flags and marks are r32uint, a field
  * (match, cost) rg32uint; the histogram, spread and weights are small
  * storage buffers. Nothing is read back: the hole's box comes out as a
- * picture.
+ * picture. The kernels that bring a fill to the light round it are in
+ * `fill-match.ts`.
  */
 
 /** How a kernel's grid is bound, by its name in `KERNELS`. */
@@ -38,7 +41,11 @@ type Binding =
   | 'spread'
   | 'weights'
   | 'found'
-  | 'found out';
+  | 'found out'
+  | 'holes'
+  | 'holes out'
+  | 'cells'
+  | 'cells out';
 
 const DECLARATIONS: Record<Binding, (name: string, at: number) => string> = {
   picture: (name, at) =>
@@ -64,6 +71,14 @@ const DECLARATIONS: Record<Binding, (name: string, at: number) => string> = {
     `@group(0) @binding(${at}) var<storage, read> ${name}: array<u32>;`,
   'found out': (name, at) =>
     `@group(0) @binding(${at}) var<storage, read_write> ${name}: array<u32>;`,
+  holes: (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read> ${name}: array<vec2u>;`,
+  'holes out': (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read_write> ${name}: array<vec2u>;`,
+  cells: (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read> ${name}: array<vec4i>;`,
+  'cells out': (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read_write> ${name}: array<vec4i>;`,
 };
 
 /** A workgroup's side, in threads. */
@@ -271,7 +286,7 @@ fn random_source(p: vec2i, key: u32) -> u32 {
 }
 `;
 
-type Shader = {
+export type Shader = {
   bindings: Record<string, Binding>;
   helpers: string[];
   /** The body of `main`, `id` the thread (vec2i). */
@@ -342,6 +357,7 @@ ${
   textureStore(part, id, value_of(weighted_means(high, low, weight)));`;
 
 const SHADERS: Record<KernelName, Shader> = {
+  ...MATCH_SHADERS,
   flags: {
     bindings: { hole: 'bits', avoid: 'bits', flags: 'bits out' },
     helpers: [],
@@ -826,6 +842,12 @@ export class GpuRunner implements Runner<GpuGrid> {
     return { width, height, texture, buffer: null, picture: null };
   }
 
+  /** The caller's buffer as a list the kernels read (never let go here). */
+  heldList(buffer: GPUBuffer): GpuGrid {
+    const width = buffer.size / 4;
+    return { width, height: 1, texture: null, buffer, picture: null };
+  }
+
   field(width: number, height: number) {
     return this.texture(width, height, 'rg32uint');
   }
@@ -1018,7 +1040,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
  * own: its hole is written): `hole` is 1 where to fill in `box` (its
  * size, on the area: bytes, or a texture `holeOnGpu` made), `avoid` 1
  * where patches may not come from (the area's size), `sampled` the box
- * round where they may. A new picture of the hole's box as filled.
+ * round where they may. A new picture of the hole's box as filled. With
+ * `match` off its light is not brought to what is round it: a piece of a
+ * fill that is, once it is all in (`matchOnGpu`).
  */
 export function gpuFill(
   device: GPUDevice,
@@ -1028,6 +1052,7 @@ export function gpuFill(
   avoid: Uint8Array | undefined,
   sampled: PixelBox | null,
   seed: number,
+  match = true,
 ): Picture {
   const runner = new GpuRunner(device);
   const levels = planFill(
@@ -1051,9 +1076,33 @@ export function gpuFill(
     holeGrid,
     avoidGrid,
   );
-  runFill(driver, levels, seed);
+  runFill(driver, levels, seed, match);
   if (hole instanceof Uint8Array) runner.free(holeGrid);
   if (avoidGrid) runner.free(avoidGrid);
   runner.flush();
   return (driver.result as GpuGrid).picture as Picture;
+}
+
+/**
+ * What was filled of `picture` brought to what is round it, where it lies
+ * (`matchParallel` is its reference): `holes` its bits (`markFilled`), a
+ * storage buffer the caller keeps; laid on at most `most` pixels at a time.
+ */
+export function matchOnGpu(
+  device: GPUDevice,
+  picture: Picture,
+  holes: GPUBuffer,
+  most: number,
+) {
+  const { width, height } = picture;
+  const runner = new GpuRunner(device);
+  matchFilled(
+    runner,
+    runner.given(picture),
+    width,
+    height,
+    runner.heldList(holes),
+    most,
+  );
+  runner.flush();
 }
