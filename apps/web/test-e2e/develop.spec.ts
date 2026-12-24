@@ -153,15 +153,16 @@ test.describe('the panel', () => {
         .evaluateAll((all) =>
           all.map((each) => each.getAttribute('aria-expanded') === 'true'),
         );
-    expect(await folds()).toEqual([true, true, false, false]);
-    // What is seen first, with nothing scrolled.
+    // Light, Color, Effects, Levels, Curves, Calibration.
+    expect(await folds()).toEqual([true, true, false, false, false, false]);
+    // What is seen first under the histogram, with nothing scrolled.
     expect(await inView(page, LIGHT)).toEqual(
-      expect.arrayContaining(LIGHT.slice(0, 6)),
+      expect.arrayContaining(LIGHT.slice(0, 5)),
     );
     await page.setViewportSize({ width: 1024, height: 768 });
     await settle(page);
     expect(await inView(page, LIGHT)).toEqual(
-      expect.arrayContaining(LIGHT.slice(0, 4)),
+      expect.arrayContaining(LIGHT.slice(0, 3)),
     );
     await page.setViewportSize({ width: 1280, height: 800 });
 
@@ -173,12 +174,12 @@ test.describe('the panel', () => {
     await heading(/^Color/).click();
     await expect(heading(/^Effects/)).toHaveAccessibleName(/2 changed/);
     await expect(numberOf(page, 'Clarity')).toHaveCount(0);
-    expect(await folds()).toEqual([true, false, false, false]);
+    expect(await folds()).toEqual([true, false, false, false, false, false]);
 
     await page.goto('/');
     await open(page, roomPhoto());
     await openValues(page);
-    expect(await folds()).toEqual([true, false, false, false]);
+    expect(await folds()).toEqual([true, false, false, false, false, false]);
   });
 
   test('puts back one value, a group or all of them, and a drag is one undo', async ({

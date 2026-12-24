@@ -9,16 +9,14 @@ import { expect, test } from './fixtures';
 test.describe('a phone of 390 × 844', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('every value once, in order, each on its layer, exposure and contrast first', async ({
+  test('every value once, in order, each on its layer, the histogram and exposure first', async ({
     page,
   }) => {
     test.setTimeout(60_000);
     await page.goto('/');
     await open(page, roomPhoto());
     await openValues(page);
-    for (const name of ['Exposure', 'Contrast']) {
-      await expect(numberOf(page, name)).toBeInViewport({ ratio: 1 });
-    }
+    await expect(numberOf(page, 'Exposure')).toBeInViewport({ ratio: 1 });
     await expectEveryValue(page, GROUPS);
     await closeValues(page);
   });

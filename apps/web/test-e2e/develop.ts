@@ -39,6 +39,15 @@ export const GROUPS: Record<string, Row[]> = {
     ['Vignette softness', 'layer:vignette', 'softness', 36],
     ['Vignette roundness', 'layer:vignette', 'roundness', 37],
   ],
+  Levels: [
+    ['Black point', 'layer:levels', 'black', 31],
+    ['Midtones', 'layer:levels', 'gamma', 1.25],
+    ['White point', 'layer:levels', 'white', 232],
+    ['Output black', 'layer:levels', 'outputBlack', 5],
+    ['Output white', 'layer:levels', 'outputWhite', 250],
+  ],
+  // Its points are a graph's; its ranges have a view of their own.
+  Curves: [],
   Calibration: [
     ['Shadows tint', 'layer:calibration', 'shadowsTint', 41],
     ['Red primary hue', 'layer:calibration', 'redHue', 42],
@@ -117,7 +126,7 @@ export async function dragSlider(
 /** Every group of the panel opened, the vignette's details too. */
 export async function openEvery(page: Page, korean = false) {
   for (const name of korean
-    ? ['빛', '색', '효과', '카메라 보정']
+    ? ['빛', '색', '효과', '레벨', '커브', '카메라 보정']
     : Object.keys(GROUPS)) {
     await openGroup(page, name);
   }
