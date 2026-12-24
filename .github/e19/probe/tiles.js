@@ -701,6 +701,234 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here:
   textureStore(output, pixel, made);
 }`;
   };
+  // Each lane gathers 32 of the listed values, no more and no fewer, turns
+  // them on their side in its registers and keeps only that. Tiles
+  // SX × 8 pixels.
+  const even = (r, B, how) => {
+    const SX = how.wide ?? 8;
+    const LANES = SX * 8;
+    const side = 2 * r + 1;
+    const LX = 2 * r + SX;
+    const LY = 2 * r + 8;
+    const spare = LX * LY - side * side;
+    const NW = Math.ceil((spare + 1) / 32);
+    const A = Math.ceil((LX + 31) / 32);
+    const m = Math.ceil((LY * A) / LANES);
+    const R = Math.ceil(B / 2);
+    const stop = how.stop ?? 99;
+    const upto = (k, text) => (k <= stop ? text : '');
+    // A word's planes: the key's 16, then who has it in sight by column, by row.
+    const WORDS = 16 + SX + 8;
+    const flips = (count, stages, name) =>
+      stages
+        .map(([j, mask]) =>
+          range(count)
+            .filter((i) => !(i & j))
+            .map(
+              (i) =>
+                `{ let t = ((${name}${i} >> ${j}u) ^ ${name}${i + j}) & ${mask}; ${name}${i + j} ^= t; ${name}${i} ^= t << ${j}u; }`,
+            )
+            .join('\n'),
+        )
+        .join('\n');
+    const HALVES = [
+      [8, '0x00ff00ffu'],
+      [4, '0x0f0f0f0fu'],
+      [2, '0x33333333u'],
+      [1, '0x55555555u'],
+    ];
+    return `
+${PARAMS}
+@group(0) @binding(0) var input: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> bits: array<u32>;
+@group(0) @binding(2) var<uniform> p: P;
+@group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(4) var<storage, read_write> list: array<u32>;
+@group(0) @binding(5) var<uniform> from_tile: vec4u;
+var<workgroup> total: array<atomic<u32>, ${3 * R * 4}>;
+var<workgroup> ties: array<atomic<u32>, 6>;
+var<workgroup> under: array<u32, ${LY * A}>;
+var<workgroup> on: array<u32, ${LY * A}>;
+var<workgroup> block: array<u32, ${LANES}>;
+var<workgroup> core: array<atomic<u32>, ${SX + 1}>;
+var<workgroup> ends: array<array<u32, ${SX / 8 + 1}>, 14>;
+fn place_of(mask: u32, n: u32) -> u32 {
+  var at = 0u; var left = n;
+  for (var half = 16u; half > 0u; half >>= 1u) {
+    let c = countOneBits((mask >> at) & ((1u << half) - 1u));
+    if (left >= c) { left -= c; at += half; }
+  }
+  return at;
+}
+fn first_of(mask: u32, n: i32) -> u32 {
+  if (n <= 0) { return 0u; }
+  if (n >= i32(countOneBits(mask))) { return mask; }
+  return mask & ((1u << place_of(mask, u32(n))) - 1u);
+}
+fn below_bits(n: i32) -> u32 { if (n <= 0) { return 0u; } if (n >= 32) { return 0xffffffffu; } return (1u << u32(n)) - 1u; }
+fn key_at(x: i32, y: i32, c: u32) -> u32 {
+  let v = i32(round(clamp(textureLoad(input, clamp(vec2i(x, y), vec2i(0), vec2i(p.width - 1, p.height - 1)), 0)[c] * 4080.0, -2e9, 2e9)));
+  return select(min(bitcast<u32>(v) - bitcast<u32>(p.low), ${2 ** B - 1}u), 0u, v < p.low);
+}
+fn seen_by(at: i32, count: i32) -> u32 {
+  return (((1u << u32(count)) - 1u) >> u32(max(0, count - 1 - at))) & (((1u << u32(count)) - 1u) << u32(max(0, at - ${2 * r})));
+}
+@compute @workgroup_size(${SX}, 8)
+fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here: vec3u, @builtin(local_invocation_index) lane: u32) {
+  let across = (u32(p.width) + ${SX - 1}u) / ${SX}u;
+  let index = from_tile.x + group.x;
+  let tile = vec2u(index % across, index / across);
+  if (tile.y * 8u >= u32(p.rows)) { return; }
+  let slab = group.x * ${NW * WORDS}u;
+  let x0 = i32(tile.x) * ${SX}; let y0 = i32(tile.y) * 8;
+  let left = x0 - ${r} + p.pad;
+  let off = left & 31;
+  let first = u32(left >> 5u);
+  let own = lane * ${m}u;
+  ${each(
+    m,
+    (
+      k,
+    ) => `let at${k} = own + ${k}u; let row${k} = at${k} / ${A}u; let w${k} = at${k} % ${A}u;
+  let mask${k} = select(0u, below_bits(off + ${LX} - i32(w${k}) * 32) & ~below_bits(off - i32(w${k}) * 32), at${k} < ${LY * A}u);
+  let home${k} = ((min(u32(y0) + row${k}, u32(p.rows) + ${2 * r + 7}u) * p.words + first + w${k}) * 3u) * ${B}u;`,
+  )}
+  var made = vec4f(0.0);
+  for (var c = 0u; c < 3u; c++) {
+    var rank = vec2u(p.goal, p.goal + ${spare}u);
+    var key = vec2u(0u);
+    ${each(m, (k) => `var is${k} = vec2u(mask${k}); var lt${k} = vec2u(0u);`)}
+    for (var round = 0u; round < ${R}u; round++) {
+      let b = ${2 * R - 2}u - 2u * round;
+      var few = vec2u(0u); var more = vec2u(0u); var half = vec2u(0u);
+      ${each(
+        m,
+        (
+          k,
+        ) => `let p${k} = ${B % 2 ? `select(bits[home${k} + c * ${B}u + b + 1u], 0u, round == 0u)` : `bits[home${k} + c * ${B}u + b + 1u]`};
+      let q${k} = bits[home${k} + c * ${B}u + b];
+      let l${k} = is${k} & vec2u(~p${k}); let h${k} = is${k} & vec2u(p${k});
+      few += countOneBits(l${k} & vec2u(~q${k})); half += countOneBits(l${k}); more += countOneBits(h${k} & vec2u(~q${k}));`,
+      )}
+      let slot = (c * ${R}u + round) * 4u;
+      atomicAdd(&total[slot], few.x | (half.x << 16u));
+      atomicAdd(&total[slot + 1u], few.y | (half.y << 16u));
+      atomicAdd(&total[slot + 2u], more.x | (more.y << 16u));
+      workgroupBarrier();
+      let one = vec2u(atomicLoad(&total[slot]), atomicLoad(&total[slot + 1u]));
+      let two = atomicLoad(&total[slot + 2u]);
+      let halves = one >> vec2u(16u);
+      let high = rank >= halves;
+      rank -= select(vec2u(0u), halves, high);
+      let next = select(one & vec2u(0xffffu), vec2u(two & 0xffffu, two >> 16u), high);
+      let odd = rank >= next;
+      rank -= select(vec2u(0u), next, odd);
+      key = (key << vec2u(2u)) | select(vec2u(0u), vec2u(2u), high) | select(vec2u(0u), vec2u(1u), odd);
+      let hs = select(vec2u(0u), vec2u(0xffffffffu), high);
+      let os = select(vec2u(0u), vec2u(0xffffffffu), odd);
+      ${each(m, (k) => `{ let part = select(l${k}, h${k}, high); lt${k} |= (l${k} & hs) | (part & vec2u(~q${k}) & os); is${k} = part & (vec2u(q${k}) ^ ~os); }`)}
+    }
+    let bound = vec2i(rank) + vec2i(0, 1);
+    let width = 32u - countLeadingZeros(key.y - key.x);
+    var mine = 0u;
+    ${each(
+      m,
+      (
+        k,
+      ) => `let even${k} = vec2i(vec2u(atomicAdd(&ties[c * 2u], countOneBits(is${k}.x)), atomicAdd(&ties[c * 2u + 1u], countOneBits(is${k}.y))));
+    let under${k} = lt${k}.x | first_of(is${k}.x, bound.x - even${k}.x);
+    let on${k} = (lt${k}.y | first_of(is${k}.y, bound.y - even${k}.y)) & ~under${k};
+    mine += countOneBits(on${k});
+    if (at${k} < ${LY * A}u) { under[at${k}] = under${k}; on[at${k}] = on${k}; }`,
+    )}
+    block[lane] = mine;
+    workgroupBarrier();
+    ${upto(
+      2,
+      `if (lane < ${NW}u) {
+      // From the lane whose words hold this one's first value on.
+      var skip = lane * 32u;
+      var l = 0u;
+      while (l < ${LANES - 1}u && skip >= block[l]) { skip -= block[l]; l++; }
+      var at = l * ${m}u;
+      var cur = on[at];
+      loop { let n = countOneBits(cur); if (skip < n) { break; } skip -= n; at++; if (at >= ${LY * A}u) { cur = 0u; break; } cur = on[at]; }
+      cur &= ~((1u << place_of(cur, skip)) - 1u);
+      ${SX === 8 ? 'var t = array<u32, 32>();' : 'var t = array<u32, 32>(); var s = array<u32, 32>();'}
+      for (var j = 0u; j < 32u;) {
+        if (cur == 0u) { at++; if (at >= ${LY * A}u) { break; } cur = on[at]; continue; }
+        let column = i32((at % ${A}u) * 32u + firstTrailingBit(cur)) - off;
+        cur &= cur - 1u;
+        let row = i32(at / ${A}u);
+        let v = key_at(x0 - ${r} + column, p.top + y0 - ${r} + row, c) - key.x;
+        ${SX === 8 ? 't[j] = v | (seen_by(column, 8) << 16u) | (seen_by(row, 8) << 24u);' : 't[j] = v | (seen_by(row, 8) << 16u); s[j] = seen_by(column, 16);'}
+        j++;
+      }
+      ${each(32, (j) => `var t${j} = t[${j}];`, ' ')}
+      ${flips(32, [[16, '0x0000ffffu'], ...HALVES], 't')}
+      let to = slab + lane * ${WORDS}u;
+      ${
+        SX === 8
+          ? each(32, (j) => `list[to + ${j}u] = t${j};`, ' ')
+          : `${each(16, (j) => `list[to + ${j}u] = t${j};`, ' ')} ${each(8, (j) => `list[to + ${32 + j}u] = t${16 + j};`, ' ')}
+      ${each(16, (j) => `var s${j} = s[${j}] | (s[${j + 16}] << 16u);`, ' ')}
+      ${flips(16, HALVES, 's')}
+      ${each(16, (j) => `list[to + ${16 + j}u] = s${j};`, ' ')}`
+      }
+    }`,
+    )}
+    ${upto(
+      3,
+      `for (var row = lane; row < ${LY}u; row += ${LANES}u) {
+      ${each(A, (w) => `let u${w} = under[row * ${A}u + ${w}u];`, ' ')}
+      let all = ${each(A, (w) => `countOneBits(u${w})`, ' + ')};
+      let words = array<u32, ${A + 2}>(${each(A, (w) => `u${w}`, ', ')}, 0u, 0u);
+      let l = u32(off); let e = u32(off + ${side});
+      let lefts = ((words[l >> 5u] >> (l & 31u)) | ((words[(l >> 5u) + 1u] << 1u) << (31u - (l & 31u)))) & ${2 ** (SX - 1) - 1}u;
+      let rights = ((words[e >> 5u] >> (e & 31u)) | ((words[(e >> 5u) + 1u] << 1u) << (31u - (e & 31u)))) & ${2 ** (SX - 1) - 1}u;
+      var out = array<u32, ${SX / 8}>();
+      for (var i = 0u; i < ${SX}u; i++) { out[i >> 3u] |= (countOneBits(lefts & ((1u << i) - 1u)) + countOneBits(rights >> i)) << ((i & 7u) * 4u); }
+      if (row < 7u || row > ${2 * r}u) {
+        let to = select(row, row - ${2 * r + 1 - 7}u, row > 6u);
+        ${each(SX / 8, (h) => `ends[to][${h}] = out[${h}];`, ' ')} ends[to][${SX / 8}] = all;
+      } else {
+        atomicAdd(&core[${SX}], all);
+        for (var i = 0u; i < ${SX}u; i++) { atomicAdd(&core[i], (out[i >> 3u] >> ((i & 7u) * 4u)) & 15u); }
+      }
+    }`,
+    )}
+    storageBarrier();
+    workgroupBarrier();
+    ${upto(
+      5,
+      `var passed = atomicLoad(&core[${SX}]) - atomicLoad(&core[here.x]);
+    for (var i = here.y; i < here.y + 7u; i++) { passed += ends[i][${SX / 8}] - ((ends[i][here.x >> 3u] >> ((here.x & 7u) * 4u)) & 15u); }
+    var place = p.goal - passed;
+    ${each(NW, (w) => `var a${w} = list[slab + ${w * WORDS + 16}u + here.x] & list[slab + ${w * WORDS + 16 + SX}u + here.y];`)}
+    var found = 0u;
+    for (var b = width; b > 0u; b--) {
+      let at = slab + b - 1u;
+      let n = ${each(NW, (w) => `countOneBits(a${w} & ~list[at + ${w * WORDS}u])`, ' + ')};
+      let one = place >= n;
+      place -= select(0u, n, one);
+      found = (found << 1u) | select(0u, 1u, one);
+      let turn = select(0xffffffffu, 0u, one);
+      ${each(NW, (w) => `a${w} &= list[at + ${w * WORDS}u] ^ turn;`)}
+    }
+    made[c] = f32(p.low + bitcast<i32>(key.x + found)) / 4080.0;
+    storageBarrier();
+    workgroupBarrier();`,
+    )}
+    ${stop < 5 ? 'made[c] = f32(key.x + key.y + under[lane]);' : ''}
+    if (lane < ${SX + 1}u) { atomicStore(&core[lane], 0u); }
+  }
+  let at = vec2i(x0 + i32(here.x), y0 + i32(here.y));
+  if (at.x >= p.width || at.y >= p.rows) { return; }
+  let pixel = at + vec2i(0, p.top);
+  made.a = textureLoad(input, pixel, 0).a;
+  textureStore(output, pixel, made);
+}`;
+  };
   const planeCode = (B) => `
 ${PARAMS}
 @group(0) @binding(0) var input: texture_2d<f32>;
@@ -758,11 +986,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     const one = make(d, planeCode(B)),
       two = make(
         d,
-        how.kept
-          ? kept(r, B, how)
-          : how.sorted
-            ? sorted(r, B, how)
-            : code(r, B),
+        how.even
+          ? even(r, B, how)
+          : how.kept
+            ? kept(r, B, how)
+            : how.sorted
+              ? sorted(r, B, how)
+              : code(r, B),
       );
     const goal = ((2 * r + 1) ** 2 - 1) / 2;
     const ru = d.createBuffer({ size: 16, usage: 64 | 8 });
@@ -803,11 +1033,17 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         Math.ceil(words / 64),
         rows + 2 * r + 8,
       );
-      if (how.kept) {
+      if (how.kept || how.even) {
         const chunk = how.chunk ?? 8192;
-        const count = Math.ceil(W / 8) * Math.ceil(rows / 8);
-        const NW = Math.ceil(((2 * r + 8) ** 2 - (2 * r + 1) ** 2 + 1) / 32);
-        const slabs = d.createBuffer({ size: chunk * NW * 128, usage: 128 });
+        const wide = how.even ? (how.wide ?? 8) : 8;
+        const count = Math.ceil(W / wide) * Math.ceil(rows / 8);
+        const NW = Math.ceil(
+          ((2 * r + wide) * (2 * r + 8) - (2 * r + 1) ** 2 + 1) / 32,
+        );
+        const slabs = d.createBuffer({
+          size: chunk * NW * 4 * (24 + wide),
+          usage: 128,
+        });
         for (let from = 0; from < count; from += chunk) {
           const f = d.createBuffer({ size: 16, usage: 64 | 8 });
           d.queue.writeBuffer(f, 0, new Uint32Array([from, 0, 0, 0]));
