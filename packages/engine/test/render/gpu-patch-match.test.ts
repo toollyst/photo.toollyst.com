@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gpuFill, shaderOf } from '../../src/render/gpu/patch-match';
+import { MATCH_KERNELS } from '../../src/retouch/fill-match';
 import type { Grid } from '../../src/retouch/kernels';
 import {
   holeIn,
@@ -17,8 +18,8 @@ import { boundsOf } from '../../src/retouch/pixels';
  * grids bound in the order the kernel lists them, with the uniforms read
  * from the buffer in the kernel's order, over the workgroups dispatched.
  * Work runs when it is submitted, a resource destroyed before then fails,
- * and the fill comes out bit for bit as the reference's
- * (`inpaintParallel`).
+ * as does anything asked of an encoder with a pass open, and the fill comes
+ * out bit for bit as the reference's (`inpaintParallel`).
  */
 
 type FakeTexture = {
@@ -58,7 +59,9 @@ const CHANNELS: Record<string, 1 | 2 | 4> = {
 };
 
 function fakeDevice() {
-  const dispatched: string[] = [];
+  const dispatched: KernelName[] = [];
+  /** The kernels each compute pass ran, in order. */
+  const passes: KernelName[][] = [];
   const texture = (width: number, height: number, format: string) => {
     const channels = CHANNELS[format];
     const made: FakeTexture = {
@@ -96,6 +99,7 @@ function fakeDevice() {
     const data = new Uint32Array(buffer.bytes);
     return { width: data.length, height: 1, channels: 1, data };
   };
+  const kernelOf = (label: string) => label.replace(/^fill /, '') as KernelName;
   const run = (command: Dispatch | Copy) => {
     if (command.kind === 'copy') {
       alive(command.from);
@@ -110,7 +114,7 @@ function fakeDevice() {
       }
       return;
     }
-    const name = command.label.replace(/^fill /, '') as KernelName;
+    const name = kernelOf(command.label);
     dispatched.push(name);
     const kernel = KERNELS[name];
     const names = [...kernel.reads, ...kernel.writes] as string[];
@@ -161,8 +165,16 @@ function fakeDevice() {
     createBindGroup: (group: { entries: Dispatch['entries'] }) => group,
     createCommandEncoder: () => {
       const commands: (Dispatch | Copy)[] = [];
+      let open = false;
+      const closed = () => {
+        if (open) throw new Error('a compute pass is open');
+      };
       return {
         beginComputePass: () => {
+          closed();
+          open = true;
+          const ran: KernelName[] = [];
+          passes.push(ran);
           let label = '';
           let entries: Dispatch['entries'] = [];
           return {
@@ -176,6 +188,7 @@ function fakeDevice() {
               entries = group.entries;
             },
             dispatchWorkgroups: (x: number, y: number) => {
+              ran.push(kernelOf(label));
               commands.push({
                 kind: 'dispatch',
                 label,
@@ -183,7 +196,9 @@ function fakeDevice() {
                 groups: [x, y],
               });
             },
-            end() {},
+            end() {
+              open = false;
+            },
           };
         },
         copyTextureToTexture: (
@@ -191,6 +206,7 @@ function fakeDevice() {
           to: { texture: FakeTexture; origin?: [number, number] },
           size: [number, number],
         ) => {
+          closed();
           if (from.origin) throw new Error('copies from a corner only');
           commands.push({
             kind: 'copy',
@@ -200,7 +216,10 @@ function fakeDevice() {
             size,
           });
         },
-        finish: () => commands,
+        finish: () => {
+          closed();
+          return commands;
+        },
       };
     },
     queue: {
@@ -224,7 +243,12 @@ function fakeDevice() {
       },
     },
   };
-  return { device: device as unknown as GPUDevice, dispatched, texture };
+  return {
+    device: device as unknown as GPUDevice,
+    dispatched,
+    passes,
+    texture,
+  };
 }
 
 /** A picture with texture, an edge and some see-through, 0–1 floats. */
@@ -290,7 +314,7 @@ describe('the GPU fill', () => {
         : undefined;
       const box = boundsOf(hole, width, height);
       if (!box) throw new Error('no hole');
-      const { device, dispatched, texture } = fakeDevice();
+      const { device, dispatched, passes, texture } = fakeDevice();
       const area = texture(width, height, 'rgba32float');
       area.data.set(floats);
       const part = gpuFill(
@@ -318,6 +342,13 @@ describe('the GPU fill', () => {
       // It did fill: every kernel ran, a few levels deep.
       expect(new Set(dispatched)).toEqual(new Set(Object.keys(KERNELS)));
       expect(dispatched.filter((k) => k === 'halve').length).toBeGreaterThan(1);
+      // The match's many small kernels take a pass a submit, not one each:
+      // on a Mac beginning them took longer than all they do.
+      const matching = passes.filter((ran) =>
+        ran.some((kernel) => kernel in MATCH_KERNELS),
+      );
+      expect(matching.flat().length).toBeGreaterThan(50);
+      expect(matching.length).toBeLessThanOrEqual(4);
       let changed = 0;
       for (let p = 0; p < width * height; p++) {
         if (hole[p] && want[p * 4] !== floats[p * 4]) changed++;
