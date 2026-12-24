@@ -99,7 +99,8 @@ async function placeFromFiles(page: Page, path: string) {
 
 /** The color in the middle of the picture the stage shows. */
 function middleColor(page: Page) {
-  return page.locator('canvas').evaluateAll((canvases) => {
+  // Its canvas alone: the ones the selection's line is drawn on aren't the window's to read.
+  return page.locator('canvas[role="img"]').evaluateAll((canvases) => {
     const [largest] = (canvases as HTMLCanvasElement[]).sort(
       (a, b) => b.width * b.height - a.width * a.height,
     );
