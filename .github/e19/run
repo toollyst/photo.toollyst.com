@@ -1,169 +1,187 @@
 [
  {
+  "r": 2,
+  "way": "old",
+  "runs": 1
+ },
+ {
+  "r": 2,
+  "way": "now",
+  "check": false
+ },
+ {
+  "r": 5,
+  "way": "old",
+  "runs": 1
+ },
+ {
+  "r": 5,
+  "way": "now",
+  "check": true
+ },
+ {
+  "r": 12,
+  "way": "old",
+  "runs": 1
+ },
+ {
+  "r": 12,
+  "way": "now",
+  "check": true
+ },
+ {
+  "r": 15,
+  "way": "old",
+  "runs": 1
+ },
+ {
+  "r": 15,
+  "way": "now",
+  "check": false
+ },
+ {
   "r": 40,
   "way": "old",
   "runs": 1
  },
  {
   "r": 40,
-  "way": "tiles",
-  "how": {
-   "passes": true
-  },
+  "way": "now",
   "check": true
  },
  {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "passes": true,
-   "stop": 1
-  }
+  "r": 3,
+  "way": "now"
  },
  {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "passes": true,
-   "stop": 2
-  }
+  "r": 7,
+  "way": "now"
  },
  {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "passes": true,
-   "chunk": 1024
-  }
+  "r": 10,
+  "way": "now"
  },
  {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "passes": true,
-   "chunk": 2048
-  }
- },
- {
-  "r": 34,
-  "way": "tiles",
-  "how": {
-   "passes": true
-  }
- },
- {
-  "r": 28,
-  "way": "tiles",
-  "how": {
-   "passes": true
-  }
+  "r": 20,
+  "way": "now"
  },
  {
   "r": 24,
-  "way": "tiles",
+  "way": "now"
+ },
+ {
+  "r": 28,
+  "way": "now"
+ },
+ {
+  "r": 34,
+  "way": "now"
+ },
+ {
+  "r": 5,
+  "way": "as",
   "how": {
-   "passes": true
+   "far": true
   }
  },
  {
-  "r": 20,
-  "way": "tiles",
+  "r": 8,
+  "way": "as",
   "how": {
-   "passes": true
+   "far": true
   }
  },
  {
-  "r": 16,
-  "way": "tiles",
+  "r": 10,
+  "way": "as",
   "how": {
-   "passes": true
-  }
- },
- {
-  "r": 15,
-  "way": "tiles",
-  "how": {
-   "passes": true
+   "far": true
   }
  },
  {
   "r": 12,
-  "way": "tiles",
+  "way": "as",
   "how": {
-   "passes": true
-  }
- },
- {
-  "r": 5,
-  "way": "tiles",
-  "how": {
-   "passes": true
-  }
- },
- {
-  "r": 20,
-  "way": "tiles",
-  "how": {
-   "passes": true,
-   "stop": 1
-  }
- },
- {
-  "r": 20,
-  "way": "tiles",
-  "how": {
-   "passes": true,
-   "stop": 2
+   "far": true
   }
  },
  {
   "r": 15,
-  "way": "planes",
+  "way": "as",
   "how": {
-   "across": 2,
-   "high": 4
+   "far": true
   }
  },
  {
   "r": 12,
-  "way": "planes",
-  "how": {
-   "across": 2,
-   "high": 4
-  }
- },
- {
-  "r": 5,
-  "way": "planes",
-  "how": {
-   "across": 2,
-   "high": 4
-  }
- },
- {
-  "r": 3,
-  "way": "planes",
-  "how": {
-   "across": 2,
-   "high": 4
-  }
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "passes": true
-  },
+  "way": "now",
   "picture": "salt",
   "runs": 2
  },
  {
   "r": 40,
-  "way": "tiles",
-  "how": {
-   "passes": true
-  },
+  "way": "now",
+  "picture": "salt",
+  "runs": 2
+ },
+ {
+  "r": 12,
+  "way": "now",
+  "picture": "one",
+  "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "now",
+  "picture": "one",
+  "runs": 2
+ },
+ {
+  "r": 12,
+  "way": "now",
+  "picture": "tiles",
+  "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "now",
+  "picture": "tiles",
+  "runs": 2
+ },
+ {
+  "r": 12,
+  "way": "now",
   "picture": "sky",
   "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "now",
+  "picture": "sky",
+  "runs": 2
+ },
+ {
+  "r": 4,
+  "way": "old",
+  "width": 2048,
+  "height": 1365
+ },
+ {
+  "r": 4,
+  "way": "now",
+  "width": 2048,
+  "height": 1365
+ },
+ {
+  "r": 14,
+  "way": "old",
+  "width": 2048,
+  "height": 1365
+ },
+ {
+  "r": 14,
+  "way": "now",
+  "width": 2048,
+  "height": 1365
  }
 ]

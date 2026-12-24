@@ -1,7 +1,15 @@
 // Each case timed, and its floats held to the filter's before E-19 where asked.
 (async () => {
-  const { gpuDevice, rankRows, newPicture, floatsOf, closePicture, old, rows } =
-    api;
+  const {
+    gpuDevice,
+    rankRows,
+    newPicture,
+    floatsOf,
+    closePicture,
+    rankPicture,
+    planesRank,
+    old,
+  } = api;
   const d = await gpuDevice();
   const drawn = (name, width, height) => {
     const out = newPicture(d, width, height);
@@ -18,14 +26,8 @@
   };
   const ways = {
     old: (pic, r) => old.rankPicture(d, pic, r, 0.5),
-    planes: (pic, r, how) => planes(d, pic, r, how),
-    tiles: (pic, r, how) => tiles(d, pic, r, how),
-    rows: (pic, r, how) =>
-      rows.histogramRank(d, pic, r, ((2 * r + 1) ** 2 - 1) / 2, {
-        ...rows.SWEEP,
-        counts: 1 << 30,
-        ...how,
-      }),
+    now: (pic, r) => rankPicture(d, pic, r, 0.5),
+    as: (pic, r, how) => planesRank(d, pic, r, ((2 * r + 1) ** 2 - 1) / 2, how),
   };
   let at = '',
     pic = null;
