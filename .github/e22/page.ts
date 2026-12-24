@@ -197,10 +197,20 @@ function drawCell(
     dy = ay - c.by;
   X.beginPath();
   if (floored) {
+    // In the canvas's own order and floats: from the box's corner, then 1/256 px, then the page's place.
+    const F = Math.fround;
     const at = (x: number, y: number) =>
       [
-        Math.floor((t[0] * x + t[2] * y + t[4]) * 256) / 256 + dx,
-        Math.floor((t[1] * x + t[3] * y + t[5]) * 256) / 256 + dy,
+        Math.floor(
+          F(F(F(t[0]) * F(x)) + F(F(F(t[2]) * F(y)) + F(t[4] - c.bx))) * 256,
+        ) /
+          256 +
+          ax,
+        Math.floor(
+          F(F(F(t[1]) * F(x)) + F(F(F(t[3]) * F(y)) + F(t[5] - c.by))) * 256,
+        ) /
+          256 +
+          ay,
       ] as const;
     c.m.trace({
       moveTo: (x: number, y: number) => X.moveTo(...at(x, y)),
