@@ -1,271 +1,180 @@
 [
  {
-  "r": 2,
-  "way": "old",
-  "runs": 1
- },
- {
-  "r": 2,
-  "way": "now",
-  "check": false
- },
- {
-  "r": 5,
-  "way": "old",
-  "runs": 1
- },
- {
-  "r": 5,
-  "way": "now",
-  "check": false
- },
- {
-  "r": 12,
-  "way": "old",
-  "runs": 1
- },
- {
-  "r": 12,
-  "way": "now",
-  "check": true
- },
- {
-  "r": 15,
-  "way": "old",
-  "runs": 1
- },
- {
-  "r": 15,
-  "way": "now",
-  "check": false
- },
- {
-  "r": 40,
-  "way": "old",
-  "runs": 1
- },
- {
-  "r": 40,
-  "way": "now",
-  "check": true
- },
- {
   "r": 3,
-  "way": "now"
+  "way": "as",
+  "how": {
+   "fixed": true
+  }
  },
  {
-  "r": 7,
-  "way": "now"
+  "r": 5,
+  "way": "as",
+  "how": {
+   "fixed": true
+  }
  },
  {
-  "r": 10,
-  "way": "now"
+  "r": 12,
+  "way": "as",
+  "how": {
+   "fixed": true
+  }
  },
  {
-  "r": 20,
-  "way": "now"
+  "r": 40,
+  "way": "as",
+  "how": {
+   "fixed": true
+  }
  },
  {
-  "r": 24,
-  "way": "now"
+  "r": 40,
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "stop": 0
+  }
  },
  {
-  "r": 28,
-  "way": "now"
+  "r": 40,
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "stop": 1
+  }
+ },
+ {
+  "r": 40,
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "stop": 2
+  }
+ },
+ {
+  "r": 40,
+  "way": "as",
+  "how": {
+   "stop": 0
+  }
+ },
+ {
+  "r": 40,
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "aligned": true
+  }
+ },
+ {
+  "r": 40,
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "aligned": true,
+   "stop": 1
+  }
+ },
+ {
+  "r": 40,
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "aligned": true,
+   "stop": 2
+  }
  },
  {
   "r": 34,
-  "way": "now"
- },
- {
-  "r": 5,
   "way": "as",
   "how": {
-   "far": true
+   "fixed": true
   }
  },
  {
-  "r": 8,
+  "r": 34,
   "way": "as",
   "how": {
-   "far": true
+   "fixed": true,
+   "stop": 1
   }
  },
  {
-  "r": 10,
+  "r": 34,
   "way": "as",
   "how": {
-   "far": true
+   "fixed": true,
+   "stop": 2
   }
  },
  {
-  "r": 12,
+  "r": 28,
   "way": "as",
   "how": {
-   "far": true
+   "fixed": true
   }
  },
  {
-  "r": 15,
+  "r": 28,
   "way": "as",
   "how": {
-   "far": true
+   "fixed": true,
+   "stop": 1
   }
  },
  {
-  "r": 3,
+  "r": 28,
   "way": "as",
   "how": {
-   "pair": 4
+   "fixed": true,
+   "stop": 2
   }
  },
  {
-  "r": 3,
+  "r": 20,
   "way": "as",
   "how": {
-   "pair": 2
+   "fixed": true
   }
  },
  {
-  "r": 5,
+  "r": 20,
   "way": "as",
   "how": {
-   "pair": 4
+   "fixed": true,
+   "stop": 1
   }
  },
  {
-  "r": 5,
+  "r": 20,
   "way": "as",
   "how": {
-   "pair": 2
+   "fixed": true,
+   "stop": 2
   }
- },
- {
-  "r": 8,
-  "way": "as",
-  "how": {
-   "pair": 4
-  }
- },
- {
-  "r": 8,
-  "way": "as",
-  "how": {
-   "pair": 2
-  }
- },
- {
-  "r": 12,
-  "way": "as",
-  "how": {
-   "pair": 4
-  }
- },
- {
-  "r": 12,
-  "way": "as",
-  "how": {
-   "pair": 2
-  }
- },
- {
-  "r": 14,
-  "way": "as",
-  "how": {
-   "pair": 4
-  }
- },
- {
-  "r": 14,
-  "way": "as",
-  "how": {
-   "pair": 2
-  }
- },
- {
-  "r": 12,
-  "way": "as",
-  "how": {
-   "pair": 1
-  }
- },
- {
-  "r": 15,
-  "way": "as",
-  "how": {
-   "pair": 1
-  }
- },
- {
-  "r": 12,
-  "way": "now",
-  "picture": "salt",
-  "runs": 2
  },
  {
   "r": 40,
-  "way": "now",
-  "picture": "salt",
-  "runs": 2
- },
- {
-  "r": 12,
-  "way": "now",
-  "picture": "one",
-  "runs": 2
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "run": 1024
+  }
  },
  {
   "r": 40,
-  "way": "now",
-  "picture": "one",
-  "runs": 2
- },
- {
-  "r": 12,
-  "way": "now",
-  "picture": "tiles",
-  "runs": 2
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "run": 2048
+  }
  },
  {
   "r": 40,
-  "way": "now",
-  "picture": "tiles",
-  "runs": 2
- },
- {
-  "r": 12,
-  "way": "now",
-  "picture": "sky",
-  "runs": 2
- },
- {
-  "r": 40,
-  "way": "now",
-  "picture": "sky",
-  "runs": 2
- },
- {
-  "r": 4,
-  "way": "old",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 4,
-  "way": "now",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 14,
-  "way": "old",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 14,
-  "way": "now",
-  "width": 2048,
-  "height": 1365
+  "way": "as",
+  "how": {
+   "fixed": true,
+   "run": 8192
+  }
  }
 ]
