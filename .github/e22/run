@@ -1,2 +1,2 @@
-# What the workflow E-22 speed runs, sourced.
+# What the workflow E-22 speed runs, sourced. Asked of macos-latest: macos-15 had none free for 20 minutes.
 node .github/e22/run.mjs
