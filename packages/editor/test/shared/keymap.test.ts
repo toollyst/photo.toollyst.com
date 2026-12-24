@@ -323,6 +323,8 @@ describe('the keymap', () => {
       'open-photos': 'mod+o',
       'new-canvas': 'mod+n',
       settings: 'mod+,',
+      // The panel with the photo's own has it; none is here.
+      'select-all': null,
       back: 'mod+arrowleft',
       forward: 'mod+arrowright',
     });

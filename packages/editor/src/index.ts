@@ -121,6 +121,8 @@ export {
   deleteChannel,
   deleteInSelection,
   deselect,
+  EdgeFinder,
+  type EdgeLook,
   featherSelection,
   fillSelection,
   type HeldMask,
@@ -133,14 +135,18 @@ export {
   releaseClips,
   renameChannel,
   retouchSelection,
+  type SelectionBox,
   saveSelection,
+  selectAllHere,
   selectArea,
   selectByHand,
   selectionHolds,
   selectionMask,
   strokeSelection,
   transformSelection,
+  useSelectionBox,
   useSelectionMask,
+  useShownPicture,
 } from './features/area-selection';
 export {
   BRUSH_KEYS,
@@ -449,6 +455,7 @@ export {
 // The keymap: a panel lists its keys in its definition; every handler asks
 // `keyCommand` for its commands, and labels follow the person's bindings.
 export {
+  AREA_KEYS,
   formatKey,
   type KeyCommand,
   type KeyGroup,
@@ -532,6 +539,7 @@ export {
   toolOf,
   toolOfCommand,
   tools,
+  undoPiece,
   useEscape,
   useHasBack,
   useHeldTool,

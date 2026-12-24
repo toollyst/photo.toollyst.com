@@ -9,6 +9,8 @@ import { type Selection, usePhotoStore } from '../../../entities/photo';
 type PickedState = {
   photoId: string | null;
   ids: string[];
+  /** The last thing a person selected alone, said each time: what is selected already may be pressed again. */
+  pressed: { photoId: string; selection: Selection } | null;
   /** Adds or takes away a step; the one selected before comes along. */
   toggle: (photoId: string, id: string, selected?: string) => void;
   /** Picks these, e.g. what a box dragged on the canvas touches. */
@@ -19,6 +21,7 @@ type PickedState = {
 export const usePicked = create<PickedState>((set, get) => ({
   photoId: null,
   ids: [],
+  pressed: null,
   toggle: (photoId, id, selected) => {
     const state = get();
     const start =
@@ -77,4 +80,5 @@ export const pickedOn = (photoId: string) => {
 export function selectOne(photoId: string, selection: Selection) {
   usePicked.getState().clear();
   usePhotoStore.getState().select(photoId, selection);
+  usePicked.setState({ pressed: { photoId, selection } });
 }

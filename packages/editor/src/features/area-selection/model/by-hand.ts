@@ -25,7 +25,8 @@ import { type By, notePush, pushOf } from './pushed';
 const photoOf = (photoId: string): Photo | undefined =>
   usePhotoStore.getState().photos[photoId];
 
-let drawnSoFar = 0;
+/** Counts what a hand did, for undos of their own. */
+let handsSoFar = 0;
 
 /** What a hand made last on each photo, until its mask tells whether anything is in it. */
 const drawn = new Map<string, { area: Area; key: string; had: boolean }>();
@@ -36,8 +37,8 @@ function byHand(
   make: (photo: Photo) => Edit<unknown> | null,
 ): string | null {
   const before = photoOf(photoId)?.area;
-  drawnSoFar += 1;
-  const own = `area:hand:${drawnSoFar}`;
+  handsSoFar += 1;
+  const own = `area:hand:${handsSoFar}`;
   usePhotoStore.getState().edit(photoId, (photo) => {
     const edit = make(photo);
     return edit && { ...edit, key: own, mergeAnyTime: true };
@@ -95,15 +96,25 @@ export function settleDrawn(photoId: string, area: Area, mask: SelectionMask) {
   });
 }
 
-/** Pushes the selection's edge by whole pixels of the picture, not what is in it. */
-export function pushSelection(photoId: string, by: By) {
+/**
+ * Pushes the selection's edge by whole pixels of the picture, not what is in
+ * it. One push after another is one undo (an arrow key held); `alone`: this
+ * one is its own.
+ */
+export function pushSelection(
+  photoId: string,
+  by: By,
+  { alone = false }: { alone?: boolean } = {},
+) {
   const photo = photoOf(photoId);
   if (!photo?.area || (!by.x && !by.y)) return;
   const at = pushOf(photo.area);
   const to = { x: at.by.x + by.x, y: at.by.y + by.y };
+  if (alone) handsSoFar += 1;
+  const key = alone ? `area:push:${handsSoFar}` : undefined;
   usePhotoStore.getState().edit(photoId, (now) => {
     const edit = nudgeArea(now, at.from, to, layerFrame(photo));
     if (edit?.area) notePush(edit.area, at.from, to);
-    return edit;
+    return edit && { ...edit, ...(key ? { key } : {}) };
   });
 }

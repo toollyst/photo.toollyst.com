@@ -323,6 +323,7 @@ let menuKeys: ReturnType<typeof menuAccelerators> = {
   'open-photos': 'CommandOrControl+O',
   'new-canvas': 'CommandOrControl+N',
   settings: 'CommandOrControl+,',
+  'select-all': 'CommandOrControl+A',
   back: 'CommandOrControl+Left',
   forward: 'CommandOrControl+Right',
 };
@@ -396,13 +397,25 @@ function buildMenu(chooseFiles: () => void) {
       ],
     },
     // Text editing only: the editor's own keys (⌘Z, ⌘R, ⌘J …) reach the page.
+    // Select All is the text's where the keyboard is in some, else the photo's.
     {
       label: 'Edit',
       submenu: [
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
-        { role: 'selectAll' },
+        {
+          id: 'select-all',
+          label: 'Select All',
+          accelerator: menuKeys['select-all'],
+          click: () =>
+            main?.webContents.send(CHANNELS.menuCommand, 'select-all'),
+        },
+        // Bound to another key, ⌘A is still a text's own: on a Mac it is
+        // only what the menu makes of it.
+        ...(menuKeys['select-all'] === 'CommandOrControl+A'
+          ? []
+          : [{ role: 'selectAll', visible: false } as const]),
       ],
     },
     {

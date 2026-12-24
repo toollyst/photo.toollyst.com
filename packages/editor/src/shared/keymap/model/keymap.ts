@@ -15,6 +15,7 @@ import {
   parseBinding,
   releases,
 } from '../lib/binding';
+import { AREA_KEYS } from './area-keys';
 import { PHOTO_KEYS } from './photo-keys';
 import type { KeyGroup, KeyRow } from './types';
 
@@ -234,6 +235,7 @@ const MENU: Record<MenuItemWithKey, string> = {
   'open-photos': PHOTO_KEYS.open.id,
   'new-canvas': PHOTO_KEYS.newCanvas.id,
   settings: PHOTO_KEYS.settings.id,
+  'select-all': AREA_KEYS['select-all'].id,
   back: PHOTO_KEYS.back.id,
   forward: PHOTO_KEYS.forward.id,
 };

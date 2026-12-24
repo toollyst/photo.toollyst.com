@@ -21,7 +21,7 @@ import {
   RectHandles,
   TransformHandles,
 } from '../../../features/canvas-handles';
-import { usePicked } from '../../../features/edit-steps';
+import { selectOne, usePicked } from '../../../features/edit-steps';
 import { msg, useT } from '../../../shared/i18n';
 
 import type { StageEdit } from '../lib/use-stage-edit';
@@ -186,8 +186,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
                 );
               return;
             }
-            usePicked.getState().clear();
-            usePhotoStore.getState().select(photo.id, { kind: 'step', stepId });
+            selectOne(photo.id, { kind: 'step', stepId });
           }}
           onDrag={(stepId, placement) =>
             placeStep(photo.id, stepId, lab, placement)

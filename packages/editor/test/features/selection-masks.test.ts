@@ -66,6 +66,9 @@ const { useHeldMasks, watchMask } = await import(
 const { invertByHand, pushSelection, selectByHand } = await import(
   '../../src/features/area-selection/model/by-hand'
 );
+const { selectEverything } = await import(
+  '../../src/features/area-selection/model/select-all'
+);
 const { selectionHolds } = await import(
   '../../src/features/area-selection/model/holds'
 );
@@ -269,6 +272,28 @@ describe('a selection made by hand', () => {
     // A press meanwhile goes by where it was, and how far it came.
     expect(selectionHolds(id, { x: 315, y: 200 })).toBe(true);
     expect(selectionHolds(id, { x: 115, y: 200 })).toBe(false);
+  });
+
+  it('dragged is an undo of its own, however soon after another', async () => {
+    select(BOX);
+    pushSelection(id, { x: 5, y: 0 }, { alone: true });
+    pushSelection(id, { x: 5, y: 0 }, { alone: true });
+    expect(undone()).toBe(3);
+    pushSelection(id, { x: 1, y: 0 });
+    pushSelection(id, { x: 1, y: 0 });
+    expect(undone()).toBe(4);
+  });
+
+  it('of all of the photo is one undo, however often it is asked for', () => {
+    expect(selectEverything(id)).toBe(true);
+    expect(selectEverything(id)).toBe(false);
+    expect(undone()).toBe(1);
+    // All but it, and part of it, are not all of it.
+    invertByHand(id);
+    expect(selectEverything(id)).toBe(true);
+    select(BOX);
+    expect(selectEverything(id)).toBe(true);
+    expect(undone()).toBe(5);
   });
 
   it('that looks at the photo is asked of its mask, once it is there', async () => {

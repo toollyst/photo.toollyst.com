@@ -117,6 +117,7 @@ export function CanvasPicker({
     <div
       aria-hidden="true"
       data-testid="canvas-picker"
+      data-canvas-picker
       className={cn('absolute inset-0 touch-none', shown && 'cursor-move')}
       onPointerMove={(event) => {
         if (event.pointerType !== 'mouse') return;

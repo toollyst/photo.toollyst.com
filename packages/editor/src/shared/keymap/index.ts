@@ -5,6 +5,7 @@ export {
   type KeyPress,
   normalizeBinding,
 } from './lib/binding';
+export { AREA_KEYS } from './model/area-keys';
 export {
   bindingChanged,
   bindingsOf,

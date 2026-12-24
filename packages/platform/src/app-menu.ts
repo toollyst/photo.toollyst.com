@@ -7,6 +7,8 @@ export type AppCommand =
   | 'feedback'
   /** Opens Settings. */
   | 'settings'
+  /** Selects the text of the field the keyboard is in, else the whole photo. */
+  | 'select-all'
   /** Back and Forward through what the studio showed (Home, photos). */
   | 'back'
   | 'forward';
@@ -30,5 +32,6 @@ export type MenuItemWithKey =
   | 'open-photos'
   | 'new-canvas'
   | 'settings'
+  | 'select-all'
   | 'back'
   | 'forward';

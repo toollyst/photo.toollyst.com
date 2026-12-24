@@ -274,6 +274,7 @@ import {
   releaseClips,
   retouchSelection,
   selectArea,
+  selectEverything,
   strokeSelection,
   transformSelection,
 } from '../../../features/area-selection';
@@ -1012,8 +1013,6 @@ function livePaintStepOf({ targets }: Context): string {
   return step;
 }
 
-const FULL: Box = { x: 0, y: 0, width: 1, height: 1 };
-
 type Runners = {
   [Id in keyof FeatureInputs]: (
     context: Context,
@@ -1239,8 +1238,7 @@ const RUNNERS: Runners = {
       { kind: 'color', tolerance, contiguous, ...at },
       change,
     ),
-  'select-all': ({ photo }) =>
-    selectArea(photo.id, { kind: 'rect', rect: FULL }),
+  'select-all': ({ photo }) => selectEverything(photo.id),
   perspective: (context, { corners, aspect }) => {
     const id = stepOf(context, 'picture');
     return edit(context.photo.id, (now) =>

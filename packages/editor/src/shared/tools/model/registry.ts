@@ -51,6 +51,8 @@ export type HeldTool = ToolBase & {
    * photo; without it they rise there in a sheet.
    */
   Row?: ComponentType<{ photoId: string }>;
+  /** What of that line stays beside Done; the rest slides when it is more than fits. */
+  RowEnd?: ComponentType<{ photoId: string }>;
   /** What it draws and does over the photo, its pointer with it. */
   Stage?: ComponentType<ToolStageProps>;
   onTake?: (photoId: string) => void;
