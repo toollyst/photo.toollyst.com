@@ -1,8 +1,12 @@
-import { BOARD_TOOL, type PhotoDocument, type Step } from '@photo/doc';
+import {
+  BOARD_TOOL,
+  type PhotoDocument,
+  type Step,
+  selectedThing,
+} from '@photo/doc';
 import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
 import { create } from 'zustand';
 
-import { selectedThing } from '../lib/target';
 import { useManyPicked } from '../lib/use-many';
 
 /**

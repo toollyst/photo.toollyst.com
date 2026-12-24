@@ -1,7 +1,6 @@
 export {
   buildShapes,
   combineShapes,
-  convertSelectedToPath,
 } from './lib/combine';
 export {
   drawBlob,

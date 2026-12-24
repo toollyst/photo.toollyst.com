@@ -57,6 +57,28 @@ describe('running a feature', () => {
     expect(after?.values.placement).not.toEqual(before?.values.placement);
   });
 
+  // A row of the layers selects the layer, not the one thing on it.
+  it('works on the one thing a selected layer holds', () => {
+    usePhotoStore.getState().addPhotos([photo('row')]);
+    const selectLayerOf = (id: unknown) => {
+      const groupId = now('row')?.steps.find((step) => step.id === id)?.groupId;
+      if (!groupId) throw new Error('on no layer');
+      usePhotoStore.getState().select('row', { kind: 'group', groupId });
+    };
+    const shape = runFeature('row', 'layer:shape', {
+      values: { shape: 'rect' },
+    });
+    selectLayerOf(shape);
+    runFeature('row', 'to-path');
+    const drawn = () =>
+      now('row')?.steps.find((step) => step.toolId === 'layer:path');
+    const path = drawn();
+    expect(path).toBeDefined();
+    selectLayerOf(path?.id);
+    runFeature('row', 'add-anchor-points');
+    expect(drawn()?.values.path).not.toEqual(path?.values.path);
+  });
+
   it('says why when it can’t', () => {
     // Nothing picked together.
     expect(() => runFeature('p', 'merge')).toThrow();

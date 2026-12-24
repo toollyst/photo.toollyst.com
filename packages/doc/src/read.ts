@@ -253,6 +253,40 @@ export function selectedBoard(photo: PhotoDocument): StepGroup | undefined {
   );
 }
 
+/** The only thing on a layer, if it holds just one (and no layer in it). */
+export function onlyThingOn(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  groupId: string,
+): Step | undefined {
+  const on = photo.steps.filter(
+    (step) => step.groupId === groupId && step.toolId !== BOARD_TOOL,
+  );
+  const holdsLayers = Object.values(photo.groups).some(
+    (group) => group.parent === groupId,
+  );
+  return on.length === 1 && !holdsLayers ? on[0] : undefined;
+}
+
+/**
+ * What is selected, as people see it: a step (a text, a shape, an effect…),
+ * `null` for the photo itself, `undefined` for nothing. A layer with one
+ * thing on it is that thing.
+ */
+export function selectedThing(photo: PhotoDocument): Step | null | undefined {
+  const { selection } = photo;
+  if (selection.kind === 'source') return null;
+  if (selection.kind === 'output') return undefined;
+  const step =
+    selection.kind === 'group'
+      ? photo.groups[selection.groupId]?.board
+        ? ownStepOf(photo, selection.groupId)
+        : undefined
+      : photo.steps.find((each) => each.id === selection.stepId);
+  return step?.toolId === BOARD_TOOL && step.groupId
+    ? (onlyThingOn(photo, step.groupId) ?? step)
+    : step;
+}
+
 /**
  * Each board's own step first in its group, wherever a drag put it: the
  * worker reads the board's settings from its first step. Outer boards go

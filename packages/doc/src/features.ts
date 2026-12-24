@@ -15,7 +15,7 @@ import { artboardsOf } from './artboards';
 import { BITMAP_TOOL, canBake } from './bake';
 import { clippedBy, maskStepOf } from './clip';
 import { isBendable } from './distort';
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument } from './document';
 import { photoFields } from './edit';
 import { canFrame, frameOf } from './frames';
 import { takesGraphicStyle } from './graphic-style';
@@ -33,7 +33,7 @@ import { isLivePaintStep } from './live-paint';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
-import { BOARD_TOOL } from './read';
+import { BOARD_TOOL, boardOf, onlyThingOn, selectedThing } from './read';
 import { SYMBOLS_TOOL } from './symbols';
 import { textStepProps } from './text-path';
 
@@ -79,7 +79,8 @@ export type FeatureTargets = {
   shape?: string;
   /**
    * The selected layer: a thing on the photo (its step), or a layer of
-   * things (its group, `id` is the group's).
+   * things (its group, `id` is the group's). `groupId` is the layer whole:
+   * that group, or the one a thing is alone on.
    */
   layer?: { id: string; stepId: string; groupId?: string };
   /** The photo has a selected area. */
@@ -220,6 +221,19 @@ const stepOf = (photo: PhotoDocument, id: string | undefined) =>
 
 /** The layer's id an edit takes: its group for a layer of things. */
 const layerId = (targets: FeatureTargets) => targets.layer?.id ?? '';
+
+/** The layer whole, for what works on all of it: with a thing alone on it, not the thing. */
+export const wholeLayerId = ({ layer }: FeatureTargets) =>
+  layer?.groupId ?? layer?.id ?? '';
+
+/** Which of the thing selected and the layer it is alone on are clipped. */
+export const clippedIds = (
+  photo: PhotoDocument,
+  targets: FeatureTargets,
+): string[] =>
+  [...new Set([layerId(targets), wholeLayerId(targets)])].filter(
+    (id) => clippedBy(photo, id) !== null,
+  );
 
 /** Picked together, or the one layer selected. */
 const placedIds = (targets: FeatureTargets): string[] =>
@@ -1216,7 +1230,7 @@ const EDITS: readonly Feature[] = [
     group: 'layer',
     use: 'edit',
     applies: (photo, targets) =>
-      canBake(photo, { kind: 'merge', ids: [layerId(targets)] }),
+      canBake(photo, { kind: 'merge', ids: [wholeLayerId(targets)] }),
   },
   {
     id: 'rasterize',
@@ -1377,7 +1391,7 @@ const EDITS: readonly Feature[] = [
     on: 'layer',
     group: 'layer',
     use: 'stage',
-    applies: (photo, targets) => !!photo.groups[layerId(targets)]?.board,
+    applies: (photo, targets) => !!photo.groups[wholeLayerId(targets)]?.board,
   },
   {
     id: 'pass-through',
@@ -1388,7 +1402,7 @@ const EDITS: readonly Feature[] = [
     group: 'layer',
     use: 'bar',
     applies: (photo, targets) => {
-      const group = photo.groups[layerId(targets)];
+      const group = photo.groups[wholeLayerId(targets)];
       return !!group?.board && !group.adjusts;
     },
   },
@@ -1399,7 +1413,7 @@ const EDITS: readonly Feature[] = [
     on: 'layer',
     group: 'layer',
     use: 'edit',
-    applies: (photo, targets) => clippedBy(photo, layerId(targets)) !== null,
+    applies: (photo, targets) => clippedIds(photo, targets).length > 0,
   },
   {
     id: 'flip',
@@ -1888,14 +1902,11 @@ export const FEATURES: readonly Feature[] = [
 export const getFeature = (id: string): Feature | undefined =>
   FEATURES.find((feature) => feature.id === id);
 
-/** What can be picked by itself: a thing on the photo, not a layer's own step. */
-const kindOf = (step: Step | undefined) =>
-  step && step.toolId !== BOARD_TOOL ? layerKindOf(step.toolId) : null;
-
 /**
- * What a photo holds to work on: what is selected (a thing, a layer), its
- * selected area, the steps picked together (`picked`, kept by the editor)
- * and how many photos are open.
+ * What a photo holds to work on: what is selected (a thing, a layer; one
+ * that holds a single thing is that thing, picked on the photo or as its
+ * layer), its selected area, the steps picked together (`picked`, kept by
+ * the editor) and how many photos are open.
  */
 export function featureTargets(
   photo: PhotoDocument,
@@ -1905,36 +1916,19 @@ export function featureTargets(
   }: { picked?: readonly string[]; photos?: number } = {},
 ): FeatureTargets {
   const targets: FeatureTargets = {};
-  const { selection } = photo;
-  if (selection.kind === 'group' && photo.groups[selection.groupId]) {
-    const own = photo.steps.find(
-      (step) =>
-        step.groupId === selection.groupId && step.toolId === BOARD_TOOL,
-    );
-    if (own) {
-      targets.layer = {
-        id: selection.groupId,
-        stepId: own.id,
-        groupId: selection.groupId,
-      };
-    }
-  }
-  if (selection.kind === 'step') {
-    const step = stepOf(photo, selection.stepId);
-    const kind = kindOf(step);
-    if (step?.toolId === BOARD_TOOL && step.groupId) {
-      targets.layer = {
-        id: step.groupId,
-        stepId: step.id,
-        groupId: step.groupId,
-      };
-    } else if (step && kind) {
-      const { id } = step;
-      targets.layer = { id, stepId: id };
-      if (kind === 'text') targets.text = id;
-      else if (isShapeStep(step) || kind === 'path') targets.shape = id;
-      else if (layerIs(kind, 'picture')) targets.picture = id;
-    }
+  const step = selectedThing(photo);
+  const kind = step ? layerKindOf(step.toolId) : null;
+  if (step?.toolId === BOARD_TOOL && step.groupId) {
+    const { id, groupId } = step;
+    targets.layer = { id: groupId, stepId: id, groupId };
+  } else if (step && kind) {
+    const { id } = step;
+    const board = boardOf(photo, step)?.id;
+    const alone = !!board && onlyThingOn(photo, board)?.id === id;
+    targets.layer = { id, stepId: id, ...(alone ? { groupId: board } : {}) };
+    if (kind === 'text') targets.text = id;
+    else if (isShapeStep(step) || kind === 'path') targets.shape = id;
+    else if (layerIs(kind, 'picture')) targets.picture = id;
   }
   if (photo.area) targets.area = true;
   const known = picked.filter((id) => stepOf(photo, id));

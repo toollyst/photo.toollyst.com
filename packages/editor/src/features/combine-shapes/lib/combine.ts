@@ -1,8 +1,6 @@
 import {
   combineFlow,
-  convertToPath,
   type Flow,
-  isShapeStep,
   pathfinderFlow,
   shapeBuilderFlow,
   shapeOutlines,
@@ -17,31 +15,12 @@ import { toast } from '@photo/ui/components/toast';
 
 import {
   commitFlow,
-  layerFrame,
   type Photo,
   photoPorts,
   toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
-
-/** The selected step, when it is a shape Convert to path works on. */
-function selectedShape(photo: Photo) {
-  const { selection } = photo;
-  if (selection.kind !== 'step') return undefined;
-  const step = photo.steps.find((each) => each.id === selection.stepId);
-  return isShapeStep(step) ? step : undefined;
-}
-
-/** Turns the selected shape into a path. False when no shape is selected. */
-export function convertSelectedToPath(photoId: string): boolean {
-  const store = usePhotoStore.getState();
-  const photo = store.photos[photoId];
-  const step = photo ? selectedShape(photo) : undefined;
-  if (!photo || !step) return false;
-  store.edit(photoId, (now) => convertToPath(now, step.id, layerFrame(now)));
-  return true;
-}
 
 /** How many of `ids` (steps, or what is on a layer) Combine shapes would take. */
 function combinableCount(photo: Photo, ids: readonly string[]) {

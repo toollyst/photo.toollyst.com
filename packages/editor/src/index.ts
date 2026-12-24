@@ -141,7 +141,6 @@ export {
   changeEffects,
   cleanUpPhoto,
   combineShapes,
-  convertSelectedToPath,
   convertTextToShapes,
   divideObjectsBelow,
   drawBlob,

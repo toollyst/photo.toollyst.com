@@ -93,15 +93,6 @@ test('lists what works on what is selected, and what else that could be', async 
   );
   expect(both).not.toContain('rasterize');
 
-  // An agent's area is no target: nothing here draws it yet.
-  await auto(page, 'select_area', {
-    photoId: null,
-    area: { kind: 'all' },
-  }).catch(() => {});
-  await expect(
-    column(page).getByText('Selection', { exact: true }),
-  ).toHaveCount(0);
-
   // The other targets from the title, what is selected staying selected.
   await column(page).getByRole('button', { name: '2 selected' }).click();
   await page.getByRole('menuitem', { name: '3 open photos' }).click();
@@ -112,6 +103,131 @@ test('lists what works on what is selected, and what else that could be', async 
   await column(page).getByRole('button', { name: '3 open photos' }).click();
   await page.getByRole('menuitem', { name: '2 selected' }).click();
   expect(await listed(page)).toEqual(both);
+});
+
+/** What is selected, by its place on the photo and by its row among the layers. */
+const onThePhoto = (page: Page, x: number, y: number) => pick(page, [x, y]);
+const byItsRow = (page: Page, row: number) =>
+  ui(page).layerRows.nth(row).getByRole('button').first().click();
+
+test('a layer with one thing on it lists that thing’s, picked on the photo or by its row', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [scene()]);
+  await add(page, 'layer:shape', box(0.1, 0.1));
+  await add(page, 'layer:text', {
+    text: 'Hello',
+    position: 'free',
+    ...box(0.6, 0.6, 0.3),
+  });
+  await add(page, 'layer:shape', box(0.6, 0.1));
+  const title = column(page).getByRole('heading', { level: 2 });
+  // Newest on top: the second shape, the text.
+  for (const [row, name, at, own] of [
+    [0, 'Rectangle', [0.7, 0.2], ['to-path', 'smooth-path']],
+    [1, 'Text', [0.75, 0.75], ['text-to-shapes']],
+  ] as const) {
+    await onThePhoto(page, 0.95, 0.95);
+    await expect(title).toHaveText('Photo');
+    await onThePhoto(page, at[0], at[1]);
+    const said = await title.textContent();
+    const picked = await listed(page);
+    expect(picked, name).toEqual(
+      expect.arrayContaining([...own, 'merge-down', 'rasterize']),
+    );
+    await onThePhoto(page, 0.95, 0.95);
+    await expect(title).toHaveText('Photo');
+    await byItsRow(page, row);
+    await expect(title).toHaveText(said ?? '');
+    expect(await listed(page), name).toEqual(picked);
+  }
+
+  // And what it lists works on it: the text's own from its row, its
+  // layer's from the photo.
+  await byItsRow(page, 0);
+  await feature(page, 'to-path').click();
+  await expect.poll(() => toolIds(page)).toContain('layer:path');
+  await undo(page);
+  await expect.poll(() => toolIds(page)).not.toContain('layer:path');
+  await onThePhoto(page, 0.7, 0.2);
+  await feature(page, 'merge-down').click();
+  await expect
+    .poll(() => toolIds(page))
+    .toEqual(['layer:shape', 'layer:bitmap']);
+  await undo(page);
+  await expect
+    .poll(() => toolIds(page))
+    .toEqual(['layer:shape', 'layer:text', 'layer:shape']);
+  await expect(toasts(page)).toHaveCount(0);
+});
+
+test('an area an agent selects is no target: nothing here draws it yet', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [scene()]);
+  await add(page, 'layer:shape', box(0.1, 0.1));
+  const onArea = async () => {
+    const { data } = await auto(page, 'get_features', {
+      photoId: null,
+      select: null,
+      picked: null,
+    });
+    return (data.on as Record<string, string[]>).area ?? [];
+  };
+  const title = column(page).getByRole('heading', { level: 2 });
+  const seen = async () => ({
+    title: await title.textContent(),
+    listed: await listed(page),
+  });
+  const shape = await seen();
+  await onThePhoto(page, 0.95, 0.95);
+  const photo = await seen();
+  expect(await onArea()).toEqual([]);
+
+  await auto(page, 'select_area', {
+    photoId: null,
+    kind: 'all',
+    how: 'replace',
+    xy: null,
+    tolerance: null,
+    contiguous: null,
+    layerId: null,
+    range: null,
+    colors: null,
+    strokes: null,
+    channel: null,
+    people: null,
+    mask: null,
+  });
+  // It is there, for the agent.
+  expect((await onArea()).join()).toContain('deselect');
+  expect(await seen()).toEqual(photo);
+  await onThePhoto(page, 0.2, 0.2);
+  expect(await seen()).toEqual(shape);
+  await expect(
+    column(page).getByText('Selection', { exact: true }),
+  ).toHaveCount(0);
+  // Nor is it among what else that could be, or behind All features.
+  await title.getByRole('button').click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Photo']);
+  await page.keyboard.press('Escape');
+  await onThePhoto(page, 0.95, 0.95);
+  await column(page).getByRole('button', { name: 'All features' }).click();
+  const all = await listed(page);
+  for (const id of [
+    'select-all',
+    'select-sky',
+    'deselect',
+    'invert-area',
+    'delete-area',
+    'mask-from-area',
+    'copy-area',
+    'crop-to-selection',
+  ]) {
+    expect(all).not.toContain(id);
+  }
 });
 
 test('a press does it, one undo each: the photo, a shape, a layer, several', async ({

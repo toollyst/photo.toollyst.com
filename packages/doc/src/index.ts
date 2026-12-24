@@ -369,6 +369,7 @@ export {
   SKIN_SETTINGS,
 } from './face';
 export {
+  clippedIds,
   FEATURE_GROUPS,
   FEATURES,
   type Feature,
@@ -378,6 +379,7 @@ export {
   featuresFor,
   featureTargets,
   getFeature,
+  wholeLayerId,
 } from './features';
 export {
   checkSpelling,
@@ -885,6 +887,7 @@ export {
   rowKey,
   type StepRow,
   selectedBoard,
+  selectedThing,
   stepRows,
   stepZone,
   zoneSpans,

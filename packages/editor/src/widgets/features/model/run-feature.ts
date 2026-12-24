@@ -42,6 +42,8 @@ import {
   changeMaskPart,
   changeSlice,
   clearCounts,
+  clippedIds,
+  convertToPath,
   createGradientMesh,
   createTrimMarks,
   decontaminateColors,
@@ -191,6 +193,7 @@ import {
   unthreadText,
   type VariableKind,
   warpStep,
+  wholeLayerId,
 } from '@photo/doc';
 import {
   type AreaModify,
@@ -286,7 +289,6 @@ import {
   changeEffects,
   cleanUpPhoto,
   combineShapes,
-  convertSelectedToPath,
   convertTextToShapes,
   divideObjectsBelow,
   drawBlob,
@@ -964,6 +966,12 @@ function layerOf({ targets }: Context): string {
   return targets.layer.id;
 }
 
+/** The selected layer whole: a thing alone on one stands for it. */
+function wholeLayerOf({ targets }: Context): string {
+  if (!targets.layer) throw new FeatureNeeds(msg('Select a layer first.'));
+  return wholeLayerId(targets);
+}
+
 /** What is picked together, or the one layer selected. */
 function placedOf({ targets }: Context): string[] {
   if (targets.several) return [...targets.several];
@@ -1268,8 +1276,10 @@ const RUNNERS: Runners = {
     );
   },
   'to-path': (context) => {
-    stepOf(context, 'shape');
-    return convertSelectedToPath(context.photo.id);
+    const shape = stepOf(context, 'shape');
+    return edit(context.photo.id, (now) =>
+      convertToPath(now, shape, layerFrame(now)),
+    );
   },
   'edit-points': (context, { edit: change }) =>
     editPath(context.photo.id, stepOf(context, 'shape'), change),
@@ -1314,7 +1324,7 @@ const RUNNERS: Runners = {
   'replace-contents': (context, { file, name }) =>
     replaceContentsWithFile(
       context.photo,
-      layerOf(context),
+      wholeLayerOf(context),
       file,
       name ?? (file instanceof File ? file.name : 'Picture'),
     ),
@@ -1423,7 +1433,10 @@ const RUNNERS: Runners = {
       return removeDataSet(now, input.remove);
     }),
   'merge-down': (context) =>
-    bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
+    bakeLayers(context.photo.id, {
+      kind: 'merge',
+      ids: [wholeLayerOf(context)],
+    }),
   rasterize: (context) =>
     bakeLayers(context.photo.id, { kind: 'rasterize', id: layerOf(context) }),
   'three-d': (context, change) => {
@@ -1491,13 +1504,21 @@ const RUNNERS: Runners = {
       decontaminateColors(now, layerOf(context), amount),
     ),
   'pass-through': (context, { on }) =>
-    edit(context.photo.id, (now) => setPassThrough(now, layerOf(context), on)),
+    edit(context.photo.id, (now) =>
+      setPassThrough(now, wholeLayerOf(context), on),
+    ),
   mockup: (context, { corners, strength }) =>
     edit(context.photo.id, (now) =>
-      makeMockup(now, layerOf(context), corners, layerFrame(now), strength),
+      makeMockup(
+        now,
+        wholeLayerOf(context),
+        corners,
+        layerFrame(now),
+        strength,
+      ),
     ),
   'release-clip': (context) =>
-    releaseClips(context.photo.id, [layerOf(context)]),
+    releaseClips(context.photo.id, clippedIds(context.photo, context.targets)),
   flip: (context, { axis }) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) =>

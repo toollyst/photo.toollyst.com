@@ -2,6 +2,10 @@ import { getTool } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
 
 import {
+  addBoard,
+  BOARD_TOOL,
+  clippedIds,
+  clipTo,
   FEATURE_GROUPS,
   FEATURES,
   featuresFor,
@@ -10,7 +14,7 @@ import {
   type PhotoDocument,
   setArtboards,
 } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { add, after, EMPTY, layered } from './fixtures';
 
 const ids = (photo: PhotoDocument, context = {}) =>
   featuresFor(photo, context).map((feature) => feature.id);
@@ -19,6 +23,23 @@ const selected = (photo: PhotoDocument, stepId: string): PhotoDocument => ({
   ...photo,
   selection: { kind: 'step', stepId },
 });
+
+/** A layer with a shape and a text on it. */
+function badge() {
+  const photo = after(
+    EMPTY,
+    addBoard(EMPTY, {
+      name: 'Badge',
+      contents: [
+        { toolId: 'layer:shape', values: { shape: 'rect' } },
+        { toolId: 'layer:text', values: { position: 'free' } },
+      ],
+      others: [],
+    }),
+  );
+  const own = photo.steps.find((step) => step.toolId === BOARD_TOOL);
+  return { photo, groupId: own?.groupId ?? '', stepId: own?.id ?? '' };
+}
 
 describe('the features', () => {
   it('are each there once, every one in a group of its target', () => {
@@ -116,14 +137,81 @@ describe('what a photo offers', () => {
   });
 
   it('with a layer of things selected: the layer, by its group', () => {
-    const { photo, id } = layered(EMPTY, 'layer:text');
-    const groupId = photo.steps.find((step) => step.id === id)?.groupId ?? '';
+    const { photo, groupId, stepId } = badge();
     const now: PhotoDocument = {
       ...photo,
       selection: { kind: 'group', groupId },
     };
-    expect(featureTargets(now).layer).toMatchObject({ id: groupId, groupId });
+    expect(featureTargets(now)).toEqual({
+      layer: { id: groupId, stepId, groupId },
+    });
     expect(ids(now)).not.toContain('text-to-shapes');
+    expect(ids(now)).toEqual(
+      expect.arrayContaining(['rasterize', 'pass-through']),
+    );
+  });
+
+  // The photo picks the thing, a row of the layers its layer: one thing.
+  it.each([
+    ['layer:text', 'text', 'text-to-shapes', { font: 'g:Inter' }],
+    ['layer:shape', 'shape', 'to-path', { shape: 'rect' }],
+    ['layer:image', 'picture', 'warp', {}],
+    ['layer:instance', 'layer', 'break-instance', {}],
+  ] as const)(
+    'with a layer that holds one thing, that thing, however it is selected: %s',
+    (toolId, on, feature, values) => {
+      const under = add(EMPTY, 'layer:shape', { values: { shape: 'rect' } });
+      const { photo, id } = layered(under, toolId, { values });
+      const groupId = photo.steps.find((step) => step.id === id)?.groupId ?? '';
+      const own = photo.steps.find(
+        (step) => step.groupId === groupId && step.toolId === BOARD_TOOL,
+      );
+      const thing = selected(photo, id);
+      expect(featureTargets(thing)).toEqual({
+        layer: { id, stepId: id, groupId },
+        ...(on === 'layer' ? {} : { [on]: id }),
+      });
+      const offered = ids(thing);
+      // Its own, and what its whole layer can: go into the one under it.
+      expect(offered).toContain(feature);
+      expect(offered).toContain('merge-down');
+      for (const selection of [
+        { kind: 'group', groupId },
+        { kind: 'step', stepId: own?.id ?? '' },
+      ] as const) {
+        const row = { ...photo, selection };
+        expect(featureTargets(row)).toEqual(featureTargets(thing));
+        expect(ids(row)).toEqual(offered);
+      }
+    },
+  );
+
+  it('with a thing among others on its layer: the thing alone', () => {
+    const { photo, groupId } = badge();
+    const text = photo.steps.find((step) => step.toolId === 'layer:text');
+    const id = text?.id ?? '';
+    expect(text?.groupId).toBe(groupId);
+    expect(featureTargets(selected(photo, id))).toEqual({
+      text: id,
+      layer: { id, stepId: id },
+    });
+  });
+
+  it('with the thing or its layer clipped: a way to release either', () => {
+    const under = layered(EMPTY, 'layer:shape', { values: { shape: 'rect' } });
+    const { photo, id } = layered(under.photo, 'layer:text');
+    const groupId = photo.steps.find((step) => step.id === id)?.groupId ?? '';
+    for (const clipped of [id, groupId]) {
+      const now = after(photo, clipTo(photo, { ids: [clipped], by: under.id }));
+      expect(ids(selected(now, id))).toContain('release-clip');
+      const row: PhotoDocument = {
+        ...now,
+        selection: { kind: 'group', groupId },
+      };
+      expect(ids(row)).toContain('release-clip');
+      expect(clippedIds(now, featureTargets(row))).toEqual([clipped]);
+    }
+    expect(ids(selected(photo, id))).not.toContain('release-clip');
   });
 
   it('with an area selected: what works on it', () => {

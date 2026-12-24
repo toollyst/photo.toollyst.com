@@ -1,25 +1,7 @@
-import {
-  addBoard,
-  addLayer,
-  BOARD_TOOL,
-  type Edit,
-  type PhotoDocument,
-  settle,
-} from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
-import { selectedThing } from '../src/shared/lib/target';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const after = (photo: PhotoDocument, edit: Edit<unknown> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
+import { addBoard, addLayer, BOARD_TOOL, selectedThing } from '../src';
+import { after, EMPTY } from './fixtures';
 
 const withText = after(
   EMPTY,
