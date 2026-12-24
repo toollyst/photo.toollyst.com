@@ -42,6 +42,16 @@ export const pixelAt = (
   y: number,
 ): number[] => [0, 1, 2].map((c) => data[(y * width + x) * 4 + c]);
 
+/**
+ * The most of these numbers, a whole picture's too: spread into `Math.max`,
+ * that many arguments are past the stack on a Mac.
+ */
+export const top = (light: ArrayLike<number>) => {
+  let most = -Infinity;
+  for (let i = 0; i < light.length; i++) most = Math.max(most, light[i]);
+  return most;
+};
+
 /** A JPEG (4:4:4, quality 100) of `level`s, 0–255 a channel, as its bytes. */
 export async function jpegBytes(
   page: Page,

@@ -238,12 +238,15 @@ const BROWSER_FILES: Record<string, OutputSettings> = {
   webp: output({ format: 'image/webp', quality: 90 }),
 };
 
-/** Settings whose note says the file isn't quite what was asked. */
+/**
+ * Settings whose note says the file isn't quite what was asked. Not AVIF:
+ * the 8-bit engine can't make one and saves a PNG, saying so, where this one
+ * makes it (`engine/hdr-files.spec.ts` holds it to the picture).
+ */
 const NOTED: Record<string, OutputSettings> = {
   'png at 32': output({ format: 'image/png', depth: 32 }),
   'png-8 at 16': output({ format: 'image/png', png8: true, depth: 16 }),
   'jpeg at 16': output({ format: 'image/jpeg', depth: 16 }),
-  avif: output({ format: 'image/avif' }),
 };
 
 /** The encoded files of `encodePicture` against `encodeBitmap` (WP4a). */

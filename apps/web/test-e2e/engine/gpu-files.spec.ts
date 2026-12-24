@@ -38,7 +38,7 @@ test('the GPU engine writes the files the 8-bit engine writes, by box (P7 WP4a)'
   // keeps every byte. Pieces, PDF pages and a vector file's pictures, a
   // box copied out each, the same as the 8-bit engine's.
   console.log(JSON.stringify(apart));
-  expect(Object.keys(apart)).toHaveLength(53);
+  expect(Object.keys(apart)).toHaveLength(51);
   for (const [what, value] of Object.entries(apart)) {
     if (
       what.startsWith('files differ ') ||

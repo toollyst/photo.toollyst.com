@@ -215,6 +215,8 @@ test('24 MP: three RAWs merged, and the HDR JPEG and AVIF of them', async ({
   const peakMB = megabytes(await gate<Held>(page, 'gpu-held', false));
   // A slider over the merge, and the RAW's own under it.
   await addLayer(page, 'layer:exposure', { exposure: -1 }, null, photoId);
+  // Its own run over first: under a drag it starts again and ends the drag's (`stale`).
+  await exported(page, { photoId, saveFor: 'small' });
   const drag: Times = {};
   for (const kind of ['exposure', 'raw']) {
     drag[kind] = await gate(page, 'drag-times', { photoId, kind, runs: 20 });

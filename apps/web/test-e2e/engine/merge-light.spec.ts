@@ -16,7 +16,7 @@ import {
   start,
   undo,
 } from './agent';
-import { encoded, lightPictureOf, linear } from './light';
+import { encoded, lightPictureOf, linear, top } from './light';
 
 /*
  * "HDR (keeps the light)" (E-09), as an agent merges it: light known
@@ -169,13 +169,6 @@ function deepestFall(data: Pixels, from = 1) {
   }
   return most;
 }
-
-// Not spread into `Math.max`: a picture's worth of arguments is past the stack on a Mac.
-const top = (light: ArrayLike<number>) => {
-  let most = -Infinity;
-  for (let i = 0; i < light.length; i++) most = Math.max(most, light[i]);
-  return most;
-};
 
 test('a bracket of 8-bit pictures: every light a shot kept comes back within 2 %, past white too, with no seam', async ({
   page,

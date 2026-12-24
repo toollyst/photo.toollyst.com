@@ -21,7 +21,13 @@ import {
   start,
 } from './agent';
 import { serveAvif } from './avif';
-import { encoded, type LightPicture, lightPictureOf, pixelAt } from './light';
+import {
+  encoded,
+  type LightPicture,
+  lightPictureOf,
+  pixelAt,
+  top,
+} from './light';
 
 /*
  * An HDR photo's files (E-09), as an agent makes them: a bracket merged so
@@ -130,7 +136,7 @@ for (const format of ['image/jpeg', 'image/avif'] as const) {
     expect(hdr.mimeType).toBe(format);
     const back = await lightPictureOf(page, await again(page, hdr));
     expect(stopsApart(back, light)).toBeLessThan(0.1);
-    expect(Math.max(...Array.from(back.data))).toBeGreaterThan(3.5);
+    expect(top(back.data)).toBeGreaterThan(3.5);
 
     // Whoever knows no gain maps sees the file saved without: one picture.
     const sdr = await fileOf(page, photo, values);
