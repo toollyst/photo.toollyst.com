@@ -11,6 +11,7 @@
  */
 
 export { PHOTO_FILTERS } from './adjust/channels';
+export { type Profile, profileColor } from './adjust/profile';
 export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
 export {
@@ -554,11 +555,13 @@ export {
 export {
   developRaw,
   developRawFloats,
+  highlightKnee,
   packRawPixels,
   type RawDevelop,
   type RawPixels,
   rawGain,
   unpackRawPixels,
+  whiteBalanceGains,
 } from './core/raw-develop';
 export { recognizeShape, type ShaperShape } from './core/shaper';
 export {
@@ -769,6 +772,7 @@ export {
   layerSize,
   layerSpecs,
 } from './layers';
+export { type AdjustSliders, adjustNumbers } from './layers/adjust/sliders';
 export { MAX_ARTBOARDS } from './layers/artboards/spec';
 export {
   type BodyShape,
