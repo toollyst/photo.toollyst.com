@@ -11,8 +11,10 @@ import { BUFFER } from './flags';
 import { computePipeline, WORKGROUP } from './pass';
 import {
   closePicture,
+  closeStorage,
   floatsOf,
   newPicture,
+  newStorage,
   type Picture,
   pictureOfFloats,
 } from './picture';
@@ -343,11 +345,7 @@ export function healOnGpu(
   const { width, height } = dest;
   const levels = levelsOf(width, height);
   const healed = newPicture(device, width, height);
-  const values = device.createBuffer({
-    label: 'membrane',
-    size: membraneBytes(width, height),
-    usage: BUFFER.STORAGE,
-  });
+  const values = newStorage(device, 'membrane', membraneBytes(width, height));
   const read = [dest.texture, copied.texture, hole];
   const threads: [number, number] = [width, height];
   try {
@@ -368,7 +366,7 @@ export function healOnGpu(
     closePicture(device, healed);
     throw error;
   } finally {
-    values.destroy();
+    closeStorage(device, values);
   }
 }
 

@@ -12,8 +12,8 @@ import { workingBytes } from '../../src/render/memory-budget';
  * (`gpu/membrane.ts`), on a stand-in device that counts what is made:
  * besides the two pictures and the one it gives, no more than a picture
  * and a half of the box, counted in the memory budget while it is made and
- * let go when it is done or fails; and no buffer asked for that the GPU
- * can't hold. What it works out is held on a real device
+ * after (what it worked in waits in the pool for the next, `newStorage`);
+ * and no buffer asked for that the GPU can't hold. What it works out is held on a real device
  * (gpu-retouch.spec.ts).
  */
 
@@ -130,8 +130,15 @@ describe('what a membrane holds', () => {
     expect(stand.seen.most - box).toBeLessThanOrEqual(1.5 * box);
     // The hole's bits are a sixteenth of one, its levels' numbers a few KB.
     expect(stand.seen.untold - box).toBeLessThan(box / 16 + 10_000);
-    expect(stand.left()).toBe(0);
     expect(workingBytes()).toBe(0);
+    // Its levels alone wait for the next box of the size, and are its.
+    expect(pooledPictureBytes()).toBe(membraneBytes(w, h));
+    expect(stand.left()).toBe(1);
+    await heal(stand, w, h);
+    const levels = stand.buffers.filter(({ label }) => label === 'membrane');
+    expect(levels).toHaveLength(1);
+    emptyPool();
+    expect(stand.left()).toBe(0);
   });
 
   it('is let go when a pass of it fails', async () => {
@@ -142,8 +149,8 @@ describe('what a membrane holds', () => {
         return null;
       });
       expect(workingBytes(), `pass ${nth}`).toBe(0);
-      expect(stand.left(), `pass ${nth}`).toBe(0);
       emptyPool();
+      expect(stand.left(), `pass ${nth}`).toBe(0);
       if (made) break;
       expect(nth).toBeLessThan(100);
     }
