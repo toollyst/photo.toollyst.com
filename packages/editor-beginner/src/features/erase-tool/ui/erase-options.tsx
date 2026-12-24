@@ -3,8 +3,10 @@
 import { dropPieces, putDown, usePieces, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { HelpTip } from '@photo/ui-fields';
+import { RotateCcwIcon } from 'lucide-react';
 
-import { BrushSize } from '../../../shared/ui/brush-size';
+import { BrushSize, BrushSlider } from '../../../shared/ui/brush-size';
+import { BarTile } from '../../../shared/ui/glass';
 
 /** Erase's options: the brush's size, starting over, and Done. */
 export function EraseOptions({ photoId }: { photoId: string }) {
@@ -27,6 +29,7 @@ export function EraseOptions({ photoId }: { photoId: string }) {
         <Button
           size="sm"
           variant="ghost"
+          className="pointer-coarse:h-11"
           disabled={!strokes.length}
           onClick={() => dropPieces(photoId)}
         >
@@ -34,6 +37,7 @@ export function EraseOptions({ photoId }: { photoId: string }) {
         </Button>
         <Button
           size="sm"
+          className="pointer-coarse:h-11"
           disabled={!strokes.length}
           onClick={() => putDown(photoId)}
         >
@@ -41,5 +45,23 @@ export function EraseOptions({ photoId }: { photoId: string }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** The same in a phone's row, which has its own Done. */
+export function EraseRow({ photoId }: { photoId: string }) {
+  const t = useT();
+  const strokes = usePieces(photoId);
+  return (
+    <>
+      <BrushSlider tool="erase" sized className="min-w-16 flex-1" />
+      <BarTile
+        label={t('Start over')}
+        disabled={!strokes.length}
+        onClick={() => dropPieces(photoId)}
+        icon={<RotateCcwIcon className="size-4" />}
+        className="shrink-0 pointer-coarse:size-11"
+      />
+    </>
   );
 }

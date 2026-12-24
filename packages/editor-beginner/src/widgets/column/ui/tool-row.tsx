@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  cn,
   type HeldTool,
   type ToolGroup,
   toolCommand,
@@ -12,10 +13,8 @@ import {
 } from '@photo/editor';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
+import { PHOTO_GROUPS } from '../../../shared/lib/tool-order';
 import { BarTile } from '../../../shared/ui/glass';
-
-/** The groups that have a tile here whatever is selected, in their order. */
-const GROUPS: ToolGroup[] = ['area', 'retouch', 'reshape', 'crop'];
 
 /** The tools of a group kept in hand. */
 export const toolsIn = (group: ToolGroup): HeldTool[] =>
@@ -27,7 +26,13 @@ export const toolsIn = (group: ToolGroup): HeldTool[] =>
  * The tools that work on the photo: a tile for each group that has any,
  * which takes the one it last had in hand.
  */
-export function ToolRow({ photoId }: { photoId: string }) {
+export function ToolRow({
+  photoId,
+  className,
+}: {
+  photoId: string;
+  className?: string;
+}) {
   const t = useT();
   const keyOf = useKeyLabels();
   const held = useHeldTool(photoId);
@@ -36,9 +41,9 @@ export function ToolRow({ photoId }: { photoId: string }) {
     <div
       role="toolbar"
       aria-label={t('Photo tools')}
-      className="flex h-13 shrink-0 items-center gap-1 px-2.5"
+      className={cn('flex h-13 shrink-0 items-center gap-1', className)}
     >
-      {GROUPS.map((group) => {
+      {PHOTO_GROUPS.map((group) => {
         const all = toolsIn(group);
         const tool = all.find(({ id }) => id === last[group]) ?? all[0];
         if (!tool) return null;
@@ -51,7 +56,7 @@ export function ToolRow({ photoId }: { photoId: string }) {
             pressed={all.some(({ id }) => id === held)}
             onClick={() => pressTool(photoId, tool.id)}
             icon={<Icon className="size-[18px]" />}
-            className="size-11 rounded-xl aria-pressed:bg-brand/20"
+            className="size-11 shrink-0 rounded-xl aria-pressed:bg-brand/20"
           />
         );
       })}

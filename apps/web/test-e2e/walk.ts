@@ -18,16 +18,13 @@ export function checker(page: Page) {
   return { problems, check };
 }
 
-/** Each sheet, bar and menu of the editor, checked as it shows. */
+/** Each sheet, menu and part of the column, checked as it shows. */
 export async function everyPartOfTheEditor(
   page: Page,
   check: (state: string) => Promise<void>,
 ) {
-  const { dock, layers, layerRows, selectionBar, topBar, column } = ui(page);
+  const { dock, layerRows, selectionBar, topBar, column } = ui(page);
   await check('editor');
-  // The column beside the photo, or (a phone, an upright tablet) what
-  // floats round it.
-  const beside = await column.isVisible();
 
   // Add, each tab.
   await dock.getByRole('button', { name: /^Add|^추가/ }).click();
@@ -39,18 +36,11 @@ export async function everyPartOfTheEditor(
   }
   await page.keyboard.press('Escape');
 
-  // Text and its bar, its font list and its ⋯ menu.
+  // Text, its values and its ⋯ menu.
   await page.keyboard.press('t');
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   await check('text bar');
-  if (beside) {
-    await column.getByRole('button', { name: /^(More|더 보기)$/ }).click();
-  } else {
-    await selectionBar.getByTitle(/^Font$|^글꼴$/).click();
-    await check('font list');
-    await page.keyboard.press('Escape');
-    await selectionBar.getByRole('button').last().click();
-  }
+  await column.getByRole('button', { name: /^(More|더 보기)$/ }).click();
   await check('more menu');
   await page.keyboard.press('Escape');
 
@@ -61,28 +51,22 @@ export async function everyPartOfTheEditor(
   await expect(selectionBar).toHaveAttribute('data-bar', 'shape');
   await check('shape bar');
 
-  // Adjust and Crop over the dock, then the photo's bar; beside the column,
-  // every tool's options, then the photo's own values.
-  if (beside) {
-    for (const key of ['b', 'j']) {
-      await page.keyboard.press(key);
-      await check(`tool ${key}`);
-    }
-  } else {
-    await dock.getByRole('button', { name: /^(Adjust|보정)$/ }).click();
-    await check('adjust');
+  // Every tool's options, then the photo's own values, and all it can do.
+  for (const key of ['b', 'j', 'c']) {
+    await page.keyboard.press(key);
+    await check(`tool ${key}`);
   }
-  await page.keyboard.press('c');
-  await check('crop');
   await page.keyboard.press('Escape');
   await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
   await check('photo bar');
 
-  // The stack with names, and its right-click menu.
-  if (!beside) {
-    await layers.getByRole('button').first().click();
-    await check('layer names');
-  }
+  await column
+    .getByRole('button', { name: /^(All features|모든 기능)$/ })
+    .click();
+  await check('all features');
+  await page.keyboard.press('Escape');
+
+  // The layers' right-click menu.
   await layerRows.first().click({ button: 'right' });
   await check('layer menu');
   await page.keyboard.press('Escape');

@@ -2,7 +2,7 @@ import { BOARD_TOOL, type PhotoDocument, type Step } from '@photo/doc';
 import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
 import { create } from 'zustand';
 
-import { barTarget } from '../lib/layer-bars';
+import { selectedThing } from '../lib/target';
 import { useManyPicked } from '../lib/use-many';
 
 /**
@@ -37,7 +37,7 @@ export function useTarget(photo: Photo): {
   const many = useManyPicked(photo.id);
   const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NONE));
   const looking = useLooking();
-  const step = barTarget(photo);
+  const step = selectedThing(photo);
   const selected: Target | null = many
     ? { kind: 'many', count: picked.length }
     : step

@@ -18,7 +18,6 @@ import {
 } from '@photo/editor';
 import { useEffect } from 'react';
 
-import { useBeginner } from '../../../shared/model/beginner';
 import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 
@@ -26,17 +25,11 @@ import { COLUMN_KEY } from '../../../shared/model/column-key';
  * Keys and pastes while the editor is open: a pasted picture (JPEG, PNG,
  * WebP) goes on the photo as a layer rather than opening as a photo of its
  * own; anything else (a Photoshop file, a drawing, a HEIC photo, a LUT, a
- * project) is the studio's to open, as on Home. Escape leaves
- * what is going on, one thing a press: a popover over the dock or a panel of
- * the photo's bar, what waits to be finished, the tool in hand, then what is
- * selected. Enter finishes what waits.
+ * project) is the studio's to open, as on Home. Escape leaves what is
+ * going on, one thing a press: what waits to be finished, the tool in hand,
+ * then what is selected. Enter finishes what waits.
  */
 export function useEditorKeys(photoId: string) {
-  useEscape('form', () => {
-    const { adjusting, cutting } = useBeginner.getState();
-    useBeginner.setState({ adjusting: false, cutting: false });
-    return adjusting || cutting;
-  });
   const waiting = usePieces(photoId).length > 0;
   useEscape('work', () => {
     if (waiting) dropPieces(photoId);

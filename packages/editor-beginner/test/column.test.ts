@@ -1,5 +1,6 @@
 import {
   type HeldTool,
+  heldTool,
   putDown,
   registerTools,
   SELECT,
@@ -19,8 +20,17 @@ registerPlatform({
     remove: (key: string) => void kept.delete(key),
   },
 } as unknown as Parameters<typeof registerPlatform>[0]);
-const { columnShown, columnWidth, forgetShut, toggleColumn, useColumn } =
-  await import('../src/shared/model/column');
+const {
+  closeSheet,
+  columnShown,
+  columnWidth,
+  sheetShown,
+  showColumnForLayer,
+  startsFolded,
+  toggleColumn,
+  toolChanged,
+  useColumn,
+} = await import('../src/shared/model/column');
 
 const held = (id: string, more: Partial<HeldTool> = {}): HeldTool => ({
   kind: 'held',
@@ -33,15 +43,27 @@ const held = (id: string, more: Partial<HeldTool> = {}): HeldTool => ({
   ...more,
 });
 
-const window = { innerWidth: 1280 };
+const window = { innerWidth: 1280, innerHeight: 800 };
 Object.assign(globalThis, { window });
 
 const shown = (tool: string) =>
-  columnShown(useColumn.getState(), window.innerWidth, tool);
+  columnShown(
+    useColumn.getState(),
+    startsFolded(
+      layoutOf(window.innerWidth, window.innerHeight),
+      window.innerWidth,
+    ),
+    tool,
+  );
+const sheet = () => sheetShown(useColumn.getState(), heldTool('a'));
 
 beforeEach(() => {
-  window.innerWidth = 1280;
-  registerTools([held(SELECT), held('crop', { Options: () => null })]);
+  Object.assign(window, { innerWidth: 1280, innerHeight: 800 });
+  registerTools([
+    held(SELECT),
+    held('crop', { Options: () => null }),
+    held('erase', { Options: () => null, Row: () => null }),
+  ]);
   putDown('a');
   useColumn.setState({
     width: null,
@@ -49,6 +71,7 @@ beforeEach(() => {
     foldedNarrow: true,
     forLayer: false,
     shutOn: null,
+    sheet: false,
   });
 });
 
@@ -97,7 +120,7 @@ describe('the column folded', () => {
     toggleColumn('a');
     expect(shown('crop')).toBe(false);
     putDown('a');
-    forgetShut(SELECT);
+    toolChanged(SELECT);
     expect(shown('crop')).toBe(true);
     // What is kept is as the person left it.
     expect(useColumn.getState().folded).toBe(true);
@@ -116,6 +139,53 @@ describe('the column folded', () => {
     expect(shown(SELECT)).toBe(false);
     toggleColumn('a');
     expect(shown(SELECT)).toBe(true);
+    expect(useColumn.getState().folded).toBe(false);
+  });
+
+  test('is not how a tall window starts, however narrow', () => {
+    Object.assign(window, { innerWidth: 760, innerHeight: 1000 });
+    expect(shown(SELECT)).toBe(true);
+  });
+});
+
+describe('the sheet a phone has for the column', () => {
+  beforeEach(() => {
+    Object.assign(window, { innerWidth: 390, innerHeight: 844 });
+  });
+
+  test('rises for a layer added, and goes when it is closed', () => {
+    expect(sheet()).toBe(false);
+    showColumnForLayer();
+    expect(sheet()).toBe(true);
+    // The column of a wider window is left as it was.
+    expect(useColumn.getState().forLayer).toBe(false);
+    closeSheet('a');
+    expect(sheet()).toBe(false);
+  });
+
+  test('makes way for a tool whose options are in the row', () => {
+    showColumnForLayer();
+    takeTool('a', 'erase');
+    toolChanged('erase');
+    expect(sheet()).toBe(false);
+    putDown('a');
+    expect(sheet()).toBe(false);
+  });
+
+  test('holds the options of a tool that has none for the row, put down as it closes', () => {
+    takeTool('a', 'crop');
+    toolChanged('crop');
+    expect(sheet()).toBe(true);
+    closeSheet('a');
+    expect(heldTool('a')).toBe(SELECT);
+    expect(sheet()).toBe(false);
+  });
+
+  test('opens and closes by the column’s own key', () => {
+    toggleColumn('a');
+    expect(sheet()).toBe(true);
+    toggleColumn('a');
+    expect(sheet()).toBe(false);
     expect(useColumn.getState().folded).toBe(false);
   });
 });

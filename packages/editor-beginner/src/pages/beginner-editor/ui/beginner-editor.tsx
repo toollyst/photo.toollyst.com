@@ -1,34 +1,55 @@
 'use client';
 
-import {
-  cn,
-  type Photo,
-  useLayerShortcuts,
-  usePhotoStore,
-} from '@photo/editor';
-import { AllSettingsSheet } from '../../../features/all-settings';
+import { cn, useLayerShortcuts, usePhotoStore } from '@photo/editor';
+import { useState } from 'react';
+
 import { ImageSizeDialog } from '../../../features/image-size';
-import { useZoomKeys, ZoomBar } from '../../../features/view-zoom';
+import {
+  BARE,
+  useZoomKeys,
+  ZoomBar,
+  ZoomButton,
+} from '../../../features/view-zoom';
 import { useLayout, useWindowWidth } from '../../../shared/lib/use-layout';
+import {
+  columnWidth,
+  startsFolded,
+  useColumn,
+} from '../../../shared/model/column';
 import { AddSheet } from '../../../widgets/add-sheet';
 import { BeginnerStage } from '../../../widgets/beginner-stage';
-import { Column, ColumnButton, useColumnShown } from '../../../widgets/column';
-import { Dock, DockBar } from '../../../widgets/dock';
+import {
+  BELOW,
+  Column,
+  ColumnBelow,
+  ColumnButton,
+  PhoneRow,
+  useColumnShown,
+  useSheetShown,
+  ValueSheet,
+} from '../../../widgets/column';
+import { Dock } from '../../../widgets/dock';
 import { ExportButton } from '../../../widgets/export-sheet';
-import { LayerStack } from '../../../widgets/layer-stack';
+import { LayerStack, LayersButton } from '../../../widgets/layer-stack';
 import {
   PhotoStrip,
   StripButton,
   useStripShown,
 } from '../../../widgets/photo-strip';
 import { TopBar } from '../../../widgets/top-bar';
-import { useColumnRoom, useForgetShut } from '../lib/use-column-room';
 import { useEditorKeys } from '../lib/use-editor-keys';
+import { useSaidRoom, useToolChanges } from '../lib/use-said-room';
 import { useSteadyPhoto } from '../lib/use-steady-photo';
 import { useTellSizesNotDrawn } from '../lib/use-tell-sizes-not-drawn';
-import '../model/bars';
 import '../model/parts';
 import '../model/tools';
+
+/** The photos' strip along the stage's bottom (`h-18`), in px. */
+const STRIP = 72;
+/** What stays under the photo on a phone: the dock (`h-20`), the row (`h-13`), and a little air. */
+const PHONE_FLOOR = 80 + 52 + 14;
+/** Between a phone's photo and its sheet. */
+const OVER_SHEET = 16;
 
 export type BeginnerEditorProps = {
   photoId: string;
@@ -42,17 +63,16 @@ export type BeginnerEditorProps = {
 
 /**
  * The Beginner editor for one photo: the top bar, the photo on its dot
- * grid over a small dock, and on the right the column with all of what is
- * selected (its layers, tools and values), so nothing covers the photo and
- * it never moves for what is set. Every change is the editor's own edit
+ * grid over a small dock, and the column with all of what is selected (its
+ * layers, tools and values) on the right, or under the photo in a window
+ * taller than wide. Nothing that is always there covers the photo, and it
+ * never moves for what is set. Every change is the editor's own edit
  * (`@photo/doc`), the one an agent makes too.
  *
- * On a tablet held up, what is set still rises over the dock or beside the
- * item (`Around`).
- *
- * On a phone, everything for the hand is at the bottom, under the photo:
- * the dock across the screen, the layers as a strip over it, and the
- * selection's bar over that (never beside the item, where a finger is).
+ * On a phone everything for the hand is at the bottom, under the photo: the
+ * dock across the screen, a row over it (the layers, what is selected, the
+ * photo's tools, or the options of the one in hand), and the values in a
+ * sheet that rises over both, the photo moving up out of its way.
  */
 export function BeginnerEditor({
   photoId: current,
@@ -65,15 +85,30 @@ export function BeginnerEditor({
   useEditorKeys(photoId);
   useZoomKeys(photoId);
   useTellSizesNotDrawn(photoId);
+  useToolChanges(photoId);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const next = usePhotoStore((s) => (coming ? s.photos[coming] : undefined));
   const layout = useLayout();
+  const phone = layout === 'phone';
   const windowWidth = useWindowWidth();
-  const beside = layout === 'wide';
-  const shown = useColumnShown(photoId, windowWidth) && beside;
-  const strip = useStripShown() && beside;
-  useColumnRoom(shown ? windowWidth : null, strip);
-  useForgetShut(photoId);
+  const column =
+    useColumnShown(photoId, startsFolded(layout, windowWidth)) && !phone;
+  const width = useColumn((s) => s.width);
+  const strip = useStripShown();
+  const sheet = useSheetShown(photoId) && phone;
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const floor = !phone
+    ? strip
+      ? STRIP
+      : 0
+    : sheet
+      ? sheetHeight + OVER_SHEET
+      : PHONE_FLOOR;
+  useSaidRoom({
+    right: column && layout === 'wide' ? columnWidth(width, windowWidth) : 0,
+    below: column && layout === 'upright' ? BELOW : 0,
+    floor,
+  });
   if (!photo) return null;
 
   return (
@@ -88,24 +123,38 @@ export function BeginnerEditor({
         photoId={photoId}
         inset={inset}
         actions={<ExportButton photoId={photoId} />}
-        {...(beside
-          ? {
-              tight: windowWidth < 800,
-              view: (
-                <>
-                  <StripButton photoId={current} />
-                  <ZoomBar
-                    photoId={photoId}
-                    className="-mx-1.5 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none pointer-coarse:hidden"
-                  />
-                </>
-              ),
-              end: <ColumnButton photoId={photoId} windowWidth={windowWidth} />,
-            }
-          : {})}
+        tight={windowWidth < 800}
+        view={
+          <>
+            <StripButton photoId={current} />
+            {phone ? (
+              <ZoomButton
+                photoId={photoId}
+                className="-mx-1.5 pointer-coarse:hidden"
+              />
+            ) : (
+              <ZoomBar
+                photoId={photoId}
+                className={cn(BARE, '-mx-1.5 p-0 pointer-coarse:hidden')}
+              />
+            )}
+          </>
+        }
+        end={phone ? null : <ColumnButton photoId={photoId} shown={column} />}
       />
-      <div className="flex min-h-0 flex-1">
-        <div className="@container relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        className={cn(
+          'flex min-h-0 flex-1',
+          layout === 'upright' && 'flex-col',
+        )}
+      >
+        <div
+          className={cn(
+            '@container relative flex min-h-0 min-w-0 flex-1 flex-col',
+            // The sheet goes under the screen's edge.
+            phone && 'overflow-hidden',
+          )}
+        >
           {/*
            * The photo coming is drawn out of sight, in the same place, and
            * keeps its element as it takes over.
@@ -121,77 +170,56 @@ export function BeginnerEditor({
             >
               <BeginnerStage
                 photo={each}
-                beside={beside}
                 still={!!next}
+                glides={phone}
                 onDrawn={each === next ? drawn : undefined}
-                className={strip ? 'pb-42' : undefined}
+                className={
+                  phone ? cn('px-4', strip ? 'pt-22' : 'pt-10') : 'px-6 pt-16'
+                }
+                style={{ paddingBottom: phone ? floor : 96 + floor }}
               />
             </div>
           ))}
-          {beside ? (
+          {strip ? (
+            <PhotoStrip
+              photoId={current}
+              at={phone ? 'top' : 'bottom'}
+              className={cn('absolute inset-x-0', phone ? 'top-0' : 'bottom-0')}
+            />
+          ) : null}
+          {phone ? (
+            <>
+              {/* Under the sheet, out of the keyboard's way too. */}
+              <div
+                inert={sheet}
+                className="absolute inset-x-0 bottom-0 flex flex-col"
+              >
+                <PhoneRow photo={photo} layers={LayersButton} />
+                <Dock
+                  photoId={photoId}
+                  className="h-20 max-w-none items-start rounded-none border-t bg-sidebar px-2.5 pt-2 shadow-none ring-0 backdrop-blur-none"
+                />
+              </div>
+              <ValueSheet photo={photo} onHeight={setSheetHeight} />
+            </>
+          ) : (
             <Dock
               photoId={photoId}
-              beside
               className={cn(
                 'absolute left-1/2 -translate-x-1/2',
                 strip ? 'bottom-23' : 'bottom-5',
               )}
             />
-          ) : (
-            <Around photo={photo} />
           )}
-          {strip ? (
-            <PhotoStrip
-              photoId={current}
-              className="absolute inset-x-0 bottom-0"
-            />
-          ) : null}
           <AddSheet photoId={photoId} />
         </div>
-        {shown ? (
+        {!column ? null : layout === 'wide' ? (
           <Column photo={photo} windowWidth={windowWidth} layers={LayerStack} />
-        ) : null}
+        ) : (
+          <ColumnBelow photo={photo} layers={LayerStack} />
+        )}
       </div>
-      {beside ? null : <AllSettingsSheet photo={photo} />}
       <ImageSizeDialog photoId={photoId} />
     </div>
-  );
-}
-
-/**
- * What stands round the photo without the column (a phone, a tablet held
- * up): the layers, the dock with what rises over it, and the view.
- */
-function Around({ photo }: { photo: Photo }) {
-  return (
-    <>
-      <LayerStack
-        photo={photo}
-        className="absolute top-4 left-4 max-h-[calc(100%-112px)] max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-[78px]"
-      />
-      <Dock
-        photoId={photo.id}
-        className="absolute bottom-5 left-1/2 -translate-x-1/2 max-sm:inset-x-4 max-sm:bottom-4 max-sm:translate-x-0 max-sm:justify-between"
-      />
-      {/*
-        A tool's settings, where Looks and Adjust rise: 16 px over the
-        dock. On a phone, every bar is here, over the layer strip.
-      */}
-      <DockBar
-        photo={photo}
-        className="absolute bottom-[90px] left-1/2 z-20 -translate-x-1/2 max-sm:bottom-[134px] max-sm:inset-x-4 max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0"
-      />
-      {/*
-        The view in the bottom-right corner, level with the dock; on a
-        stage too narrow for both side by side (the dock with the AI's
-        orb is about 430 px, this bar 190), just above its line; on a
-        phone-wide window, at the top, clear of the strip and the bars.
-        None for a finger: two fingers zoom.
-      */}
-      <ZoomBar
-        photoId={photo.id}
-        className="absolute right-5 bottom-[86px] @min-[56rem]:bottom-[25px] max-sm:top-3 max-sm:right-4 max-sm:bottom-auto pointer-coarse:hidden"
-      />
-    </>
   );
 }

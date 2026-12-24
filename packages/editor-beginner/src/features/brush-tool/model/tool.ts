@@ -1,7 +1,7 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { BrushIcon } from 'lucide-react';
 
-import { BrushOptions } from '../ui/brush-options';
+import { BrushOptions, BrushRow } from '../ui/brush-options';
 import { BrushStage } from '../ui/brush-stage';
 
 /**
@@ -17,5 +17,6 @@ export const brushTool: HeldTool = {
   keys: ['b'],
   on: 'selected',
   Options: BrushOptions,
+  Row: BrushRow,
   Stage: BrushStage,
 };

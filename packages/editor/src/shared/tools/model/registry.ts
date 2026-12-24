@@ -44,6 +44,11 @@ export type HeldTool = ToolBase & {
   mouseOnly?: boolean;
   /** Its options, in place of the values of what is selected. */
   Options?: ComponentType<{ photoId: string }>;
+  /**
+   * The same in one line, for a phone, where they stand in the row under the
+   * photo; without it they rise there in a sheet.
+   */
+  Row?: ComponentType<{ photoId: string }>;
   /** What it draws and does over the photo, its pointer with it. */
   Stage?: ComponentType<ToolStageProps>;
   onTake?: (photoId: string) => void;

@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test';
-
 import { expect, openWithPicker, photo, settle, test, ui } from './fixtures';
+import { expectRoom, onAPhone, openShapes, SHAPES, showShape } from './frame';
 
 /*
  * The editor's frame (docs/build/items/S-01.md): the room each window leaves
@@ -100,31 +99,6 @@ const SIZES: [
   ],
 ];
 
-const SHAPES = [
-  ['3:2', 3000, 2000],
-  ['16:9', 3200, 1800],
-  ['2:3', 2000, 3000],
-] as const;
-
-/** What is over the photo, looked at on a grid of places, whatever it is. */
-const over = (page: Page) =>
-  ui(page).stage.evaluate((photo) => {
-    const box = photo.getBoundingClientRect();
-    const found = new Set<string>();
-    for (let row = 0; row < 24; row++) {
-      for (let column = 0; column < 24; column++) {
-        const at = document.elementFromPoint(
-          box.left + ((column + 0.5) / 24) * box.width,
-          box.top + ((row + 0.5) / 24) * box.height,
-        );
-        if (at && !at.closest('[data-stage]')) {
-          found.add(at.outerHTML.slice(0, 120));
-        }
-      }
-    }
-    return [...found];
-  });
-
 for (const [index, [shape, width, height]] of SHAPES.entries()) {
   test(`a ${shape} photo has the room its window is meant to leave it, nothing over it`, async ({
     page,
@@ -132,7 +106,7 @@ for (const [index, [shape, width, height]] of SHAPES.entries()) {
     test.setTimeout(60_000);
     await page.goto('/');
     await openWithPicker(page, [photo('photo.png', width, height)]);
-    const { column, stage } = ui(page);
+    const { column } = ui(page);
     for (const [w, h, open, folded] of SIZES) {
       await page.setViewportSize({ width: w, height: h });
       for (const [state, sizes] of [
@@ -145,16 +119,7 @@ for (const [index, [shape, width, height]] of SHAPES.entries()) {
         }
         await expect(column).toHaveCount(state === 'open' ? 1 : 0);
         await settle(page);
-        const box = await stage.boundingBox();
-        const where = `${w}×${h}, ${state}`;
-        const [wide, tall] = sizes[index];
-        expect(Math.abs((box?.width ?? 0) - wide), where).toBeLessThanOrEqual(
-          2,
-        );
-        expect(Math.abs((box?.height ?? 0) - tall), where).toBeLessThanOrEqual(
-          2,
-        );
-        expect(await over(page), where).toEqual([]);
+        await expectRoom(page, sizes[index], `${w}×${h}, ${state}`);
       }
     }
   });
@@ -165,13 +130,7 @@ test('the row of open photos takes its own room, and none from the photo it is n
 }) => {
   test.setTimeout(60_000);
   await page.goto('/');
-  await openWithPicker(
-    page,
-    SHAPES.map(([, width, height], index) =>
-      photo(`${index}.png`, width, height),
-    ),
-  );
-  const { stage } = ui(page);
+  await openShapes(page);
   for (const [w, h, sizes] of [
     [1440, 900, ['930×620', '1072×603', '413×620']],
     [1280, 800, ['780×520', '912×513', '347×520']],
@@ -179,20 +138,15 @@ test('the row of open photos takes its own room, and none from the photo it is n
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     for (const [index, size] of sizes.entries()) {
-      await page
-        .locator('[data-strip]')
-        .getByRole('button', { name: `${index}.png`, exact: true })
-        .click();
-      await expect(
-        stage.getByText(`${index}.png`, { exact: true }),
-      ).toBeVisible();
-      await settle(page);
-      const box = await stage.boundingBox();
-      const [wide, tall] = size.split('×').map(Number);
-      const where = `${w}×${h}, ${SHAPES[index][0]}`;
-      expect(Math.abs((box?.width ?? 0) - wide), where).toBeLessThanOrEqual(2);
-      expect(Math.abs((box?.height ?? 0) - tall), where).toBeLessThanOrEqual(2);
-      expect(await over(page), where).toEqual([]);
+      await showShape(page, index);
+      await expectRoom(page, size, `${w}×${h}, ${SHAPES[index][0]}`);
     }
   }
 });
+
+// The smallest window the app has: a phone's, with a mouse.
+onAPhone(
+  [360, 560],
+  ['328×219', '328×184', '217×326'],
+  ['328×219', '328×184', '155×232'],
+);

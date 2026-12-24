@@ -162,13 +162,11 @@ test('RT-90: Export shows that it is working while the file is made', async ({
 test('RT-91: the ruler’s name stays put while its value changes', async ({
   page,
 }) => {
-  // A window as a tablet held up, where Adjust rises over the dock.
-  await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
-  await ui(page).dock.getByRole('button', { name: 'Adjust' }).click();
-  const pop = page.getByRole('dialog', { name: 'Adjust' });
-  const ruler = pop.getByRole('slider');
+  await page.keyboard.press('c');
+  const pop = ui(page).column.getByRole('region', { name: 'Crop' });
+  const ruler = pop.getByRole('slider', { name: 'Straighten' });
   await expect(ruler).toHaveAttribute('aria-valuenow', '0');
   await settle(page);
   // The name and value over the ruler, and the name's own words.
@@ -190,8 +188,8 @@ test('RT-91: the ruler’s name stays put while its value changes', async ({
   for (const [press, value] of [
     ['ArrowRight', '1'],
     ['Shift+ArrowRight', '11'],
-    ['End', '100'],
-    ['Home', '-100'],
+    ['End', '45'],
+    ['Home', '-45'],
   ]) {
     await page.keyboard.press(press);
     await expect(ruler).toHaveAttribute('aria-valuenow', value);

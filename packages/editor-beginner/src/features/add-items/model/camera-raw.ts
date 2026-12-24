@@ -12,8 +12,6 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
-import { useBeginner } from '../../../shared/model/beginner';
-
 /** The photos being developed now, for their tile's spinner. */
 export const useDeveloping = create<{ ids: readonly string[] }>(() => ({
   ids: [],
@@ -33,11 +31,10 @@ export function canDevelop(photo: Photo): boolean {
   return !!rawStep(photo) || (origin?.kind === 'file' && isRaw(origin.file));
 }
 
-/** The Camera RAW step picked alone, its values in its bar. */
+/** The Camera RAW step picked alone. */
 function pickRaw(photoId: string, stepId: string) {
   usePhotoStore.getState().select(photoId, { kind: 'step', stepId });
   usePicked.getState().clear();
-  useBeginner.getState().setSettings(false);
 }
 
 /** What is selected and picked now, to tell whether the person moved on. */

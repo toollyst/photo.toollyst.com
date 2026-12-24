@@ -3,7 +3,7 @@ import type { Stroke } from '@photo/engine';
 import { EraserIcon } from 'lucide-react';
 
 import { selectPhoto } from '../../../shared/lib/photo-layers';
-import { EraseOptions } from '../ui/erase-options';
+import { EraseOptions, EraseRow } from '../ui/erase-options';
 import { EraseStage } from '../ui/erase-stage';
 
 /**
@@ -19,6 +19,7 @@ export const eraseTool: HeldTool = {
   keys: ['j'],
   on: 'photo',
   Options: EraseOptions,
+  Row: EraseRow,
   Stage: EraseStage,
   onTake: selectPhoto,
   finish: (photoId, strokes) => {

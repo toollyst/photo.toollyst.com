@@ -38,12 +38,10 @@ import {
   ArrowUpIcon,
   CopyIcon,
   EllipsisIcon,
-  SlidersHorizontalIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { useBeginner } from '../model/beginner';
 import { BarTile } from './glass';
 
 const ALIGN: {
@@ -101,7 +99,6 @@ function SheetRow({
 function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const setSettings = useBeginner((s) => s.setSettings);
   const act = (action: Parameters<typeof runLayerAction>[1]) => {
     setOpen(false);
     runLayerAction(photo.id, action);
@@ -114,6 +111,7 @@ function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
         icon={<EllipsisIcon className="size-4" />}
+        className="pointer-coarse:size-11"
       />
       <PhoneSheet title={t('More')} open={open} onOpenChange={setOpen}>
         {movable ? (
@@ -158,38 +156,20 @@ function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
           destructive
           onClick={() => act('delete')}
         />
-        <SheetRow
-          icon={<SlidersHorizontalIcon />}
-          label={t('All settings')}
-          onClick={() => {
-            setOpen(false);
-            setSettings(true);
-          }}
-        />
       </PhoneSheet>
     </>
   );
 }
 
 /**
- * The bar's ⋯: line the item up on the photo, move it up or down the
- * stack, duplicate or delete it (the layer keys' own actions, on the
- * selection), and every setting beside the bar. On a phone, in a sheet.
+ * The ⋯ beside what is selected: line it up on the photo, move it up or
+ * down the stack, duplicate or delete it (the layer keys' own actions, on
+ * the selection). On a phone, in a sheet.
  */
-export function MoreMenu({
-  photo,
-  step,
-  settings = true,
-}: {
-  photo: Photo;
-  step: Step | null;
-  /** Offers every setting beside the bar; not where they show already. */
-  settings?: boolean;
-}) {
+export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
   const t = useT();
   const keyOf = useKeyLabels();
   const phone = useIsPhone();
-  const setSettings = useBeginner((s) => s.setSettings);
   if (phone) return <MoreSheet photo={photo} step={step} />;
   const act = (action: Parameters<typeof runLayerAction>[1]) =>
     runLayerAction(photo.id, action);
@@ -202,8 +182,7 @@ export function MoreMenu({
           <BarTile
             label={t('More')}
             icon={<EllipsisIcon className="size-4" />}
-            // In the column it has a finger's room.
-            className={settings ? undefined : 'pointer-coarse:size-11'}
+            className="pointer-coarse:size-11"
           />
         }
       />
@@ -256,15 +235,6 @@ export function MoreMenu({
             {keyOf(LAYER_KEYS.delete.id)}
           </DropdownMenuShortcut>
         </DropdownMenuItem>
-        {settings ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setSettings(true)}>
-              <SlidersHorizontalIcon />
-              {t('All settings')}
-            </DropdownMenuItem>
-          </>
-        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

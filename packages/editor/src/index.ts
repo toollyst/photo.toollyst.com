@@ -429,6 +429,7 @@ export {
   shortenMiddle,
 } from './shared/lib/format';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
+export { useLinger } from './shared/lib/hooks/use-linger';
 export { useIsPhone } from './shared/lib/hooks/use-phone';
 export { isRaw, isSupportedImage } from './shared/lib/image';
 export {

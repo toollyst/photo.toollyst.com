@@ -1,7 +1,7 @@
-import { boardPart } from '../../../features/board-bar';
-import { paintPart } from '../../../features/paint-bar';
-import { shapePart } from '../../../features/shape-bar';
-import { textPart } from '../../../features/text-bar';
+import { boardPart } from '../../../features/board-part';
+import { paintPart } from '../../../features/paint-part';
+import { shapePart } from '../../../features/shape-part';
+import { textPart } from '../../../features/text-part';
 import {
   type OwnPart,
   ownParts,

@@ -9,6 +9,7 @@ import {
   VARIED,
   watchTiles,
 } from './add-sheet';
+import { closeValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -95,30 +96,28 @@ test('two tiles across, each picture no larger than the screen draws it', async 
   }
 });
 
-test('the photo’s own adjustment opens its settings in a sheet; the next one doesn’t', async ({
+test('what is added shows its values in the sheet at once; the photo’s own adjustment only once', async ({
   page,
 }) => {
-  const { selectionBar } = ui(page);
+  const { column } = ui(page);
   await page.goto('/');
   await openWithPicker(page, [scene()]);
   for (let i = 0; i < 2; i++) {
     const sheet = await openAdd(page);
     await sheet.getByRole('combobox').fill('vignette');
     await sheet.getByRole('option', { name: 'Vignette' }).click();
-    const own = page.getByRole('dialog', { name: 'Vignette' });
-    await expect(own).toBeVisible();
     await expect(sheet).toBeHidden();
-    await expect(own.getByRole('slider').first()).toBeVisible();
-    await own.getByRole('button', { name: 'Done' }).click();
-    await expect(own).toBeHidden();
+    await expect(column.getByRole('heading', { level: 2 })).toHaveText(
+      'Vignette',
+    );
+    await expect(column.getByRole('slider').first()).toBeVisible();
+    await closeValues(page);
   }
   expect(await toolIds(page)).toEqual(['layer:vignette']);
   const sheet = await openAdd(page);
   await sheet.getByRole('combobox').fill('curves');
   await sheet.getByRole('option', { name: 'Curves' }).click();
-  await expect(
-    selectionBar.getByRole('region', { name: 'Curves' }),
-  ).toBeVisible();
+  await expect(column.getByRole('region', { name: 'Curves' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

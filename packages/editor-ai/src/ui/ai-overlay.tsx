@@ -2,6 +2,7 @@
 
 import {
   useEscape,
+  useLinger,
   usePhotoStore,
   useProposalCompare,
   useProposalStore,
@@ -13,7 +14,6 @@ import { DotWater, SceneWords } from '@photo/ui-scene';
 import { EyeIcon, XIcon } from 'lucide-react';
 import { useEffect } from 'react';
 
-import { useLinger } from '../lib/use-linger';
 import { changesText, shortName } from '../lib/words';
 import { latencyText } from '../model/agent-state';
 import { useAgents } from '../model/agents';
@@ -88,25 +88,32 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
     <>
       {/*
        * A press on the column goes back too, and changes nothing there: a
-       * value changed would drop the suggestion.
+       * value changed would drop the suggestion. The one of the two it is
+       * at: on the right, or under the photo.
        */}
-      <button
-        type="button"
-        aria-label="Back to the editor"
-        tabIndex={-1}
-        data-scene-column
-        className={cn(
-          'fixed top-12 right-0 bottom-0 z-30 w-(--editor-column,0px) cursor-default bg-background/45 backdrop-blur-[2px] transition-opacity duration-500 motion-reduce:transition-none',
-          shown ? 'opacity-100' : 'pointer-events-none opacity-0',
-        )}
-        onClick={hideScene}
-      />
+      {(['right', 'below'] as const).map((at) => (
+        <button
+          key={at}
+          type="button"
+          aria-label="Back to the editor"
+          tabIndex={-1}
+          data-scene-column={at}
+          className={cn(
+            'fixed right-0 bottom-0 z-30 cursor-default bg-background/45 backdrop-blur-[2px] transition-opacity duration-500 motion-reduce:transition-none',
+            at === 'right'
+              ? 'top-12 w-(--editor-column,0px)'
+              : 'left-0 h-(--editor-below,0px)',
+            shown ? 'opacity-100' : 'pointer-events-none opacity-0',
+          )}
+          onClick={hideScene}
+        />
+      ))}
       <div
         data-ai-scene={review ? 'review' : working ? 'working' : 'hello'}
         // Over the photo alone: the column beside it (`--editor-column`) is
         // only put out of reach.
         className={cn(
-          '@container fixed top-12 right-(--editor-column,0px) bottom-0 left-0 z-30 font-studio text-(length:--text-ui) transition-opacity duration-500 motion-reduce:transition-none',
+          '@container fixed top-12 right-(--editor-column,0px) bottom-(--editor-below,0px) left-0 z-30 font-studio text-(length:--text-ui) transition-opacity duration-500 motion-reduce:transition-none',
           shown ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       >
@@ -201,7 +208,7 @@ function ClosedNotice({ by }: { by: string }) {
   return (
     <div
       role="status"
-      className="fixed bottom-[calc(82px+var(--editor-strip,0px))] left-[calc((100vw-var(--editor-column,0px))/2)] z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-xl border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-(length:--text-ui) shadow-2xl"
+      className="fixed bottom-[calc(82px+var(--editor-floor,0px))] max-sm:bottom-(--editor-floor,82px) left-[calc((100vw-var(--editor-column,0px))/2)] z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-xl border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-(length:--text-ui) shadow-2xl"
     >
       <StatusDot tone="warn" />
       <span className="min-w-0 [overflow-wrap:anywhere]">

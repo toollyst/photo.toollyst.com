@@ -14,7 +14,7 @@ import {
 
 /*
  * The Filters tab on a phone (360 px wide, the narrowest), every heading of
- * it, and a point held by a finger, with every bar under the photo.
+ * it, and a point held by a finger, with its values under the photo.
  */
 
 test.use({ viewport: { width: 360, height: 740 } });
@@ -104,29 +104,26 @@ for (const [path, theme, tab, kinds, name] of [
   });
 }
 
-test('the settings stay under the lowest point, and are out of sight while one is dragged', async ({
+test('the settings cover no point, and stay while one is dragged', async ({
   page,
 }) => {
-  const { selectionBar } = ui(page);
+  const { column } = ui(page);
   await page.goto('/ko');
   await openWithPicker(page, [scene()]);
   const sheet = await openAdd(page);
   await sheet.getByRole('tab', { name: '필터' }).click();
   await sheet.getByRole('button', { name: '스포트라이트' }).click();
   await expect(sheet).toBeHidden();
+  // Up at once, the photo over it.
+  await expect(column).toBeVisible();
   await settle(page);
   await expect(pointsOn(page)).toHaveCount(2);
-  const lowest = async () =>
-    Math.max(
-      ...(await pointsOn(page).evaluateAll((all) =>
-        all.map((each) => each.getBoundingClientRect().bottom),
-      )),
-    );
-  const bar = await selectionBar.boundingBox();
-  expect(await lowest()).toBeLessThanOrEqual(bar?.y ?? 0);
-  // Its settings scroll in what is left; its name stays.
-  await expect(selectionBar.getByRole('heading')).toBeInViewport({ ratio: 1 });
-  await expect(selectionBar.getByRole('spinbutton').first()).toBeInViewport();
+  const up = await column.boundingBox();
+  const boxes = await pointsOn(page).evaluateAll((all) =>
+    all.map((each) => each.getBoundingClientRect().bottom),
+  );
+  expect(Math.max(...boxes)).toBeLessThanOrEqual(up?.y ?? 0);
+  await expect(column.getByRole('spinbutton').first()).toBeInViewport();
 
   const box = await pointsOn(page).last().boundingBox();
   if (!box) throw new Error('no point');
@@ -134,10 +131,7 @@ test('the settings stay under the lowest point, and are out of sight while one i
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 40, { steps: 4 });
-  await expect(selectionBar).toHaveCSS('opacity', '0');
+  expect(await column.boundingBox()).toEqual(up);
   await page.mouse.up();
-  await expect(selectionBar).toHaveCSS('opacity', '1');
-  await expect
-    .poll(async () => (await selectionBar.boundingBox())?.y ?? 0)
-    .toBeGreaterThanOrEqual((await lowest()) - 1);
+  expect(await column.boundingBox()).toEqual(up);
 });

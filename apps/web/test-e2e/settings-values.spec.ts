@@ -12,7 +12,7 @@ import {
 import { add, openSettings, panelOf, select } from './settings-panels';
 
 /*
- * All settings and an effect's bar: what people set first on top, the rest
+ * The settings of a layer, in the column: what people set first on top, the rest
  * folded; what differs from the layer's defaults marked, and put back one
  * at a time, by group or all.
  */

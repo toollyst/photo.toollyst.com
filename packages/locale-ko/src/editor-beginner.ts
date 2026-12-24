@@ -14,21 +14,21 @@ export const editorBeginner: Messages = {
   'Zoom in': '확대',
   'Fit on screen': '화면에 맞추기',
   '{level}, fit on screen': '{level}, 화면에 맞추기',
+  'Zoom, {level}': '확대/축소, {level}',
 
   // widgets/layer-stack
   'This layer couldn’t be drawn': '이 레이어를 그리지 못했습니다',
   '{layer} couldn’t be drawn: see why':
     '{layer} 레이어를 그리지 못했습니다: 이유 보기',
-  'Show thumbnails only': '썸네일만 보기',
-  'Show layer names': '레이어 이름 보기',
+  'Layers. {layer} couldn’t be drawn':
+    '레이어. {layer} 레이어를 그리지 못했습니다',
   Lock: '잠금',
   Unlock: '잠금 해제',
   Hide: '숨기기',
   'Bring forward': '앞으로 가져오기',
   'Send backward': '뒤로 보내기',
 
-  // features/text-bar
-  'From the photo': '사진의 색',
+  // features/text-part
   Bricolage: '브리콜라주',
   Clean: '고딕',
   Tall: '장체',
@@ -36,16 +36,15 @@ export const editorBeginner: Messages = {
   Plain: '기본',
   'Color {color}': '색 {color}',
 
-  // features/shape-bar
+  // features/shape-part
   Rounded: '둥근 사각형',
   Lavender: '라벤더',
   Clay: '클레이',
   Mint: '민트',
   Cream: '크림',
 
-  // features/photo-bar
+  // features/cut-out, features/crop-tool, features/erase-tool
   Square: '정사각형',
-  'Cut out': '오려내기',
   'Keeps the person and clears the background.':
     '인물은 남기고 배경을 지웁니다.',
   'What Cut out does': '오려내기 설명',
@@ -191,18 +190,14 @@ export const editorBeginner: Messages = {
   'Recalculating…': '다시 계산하는 중…',
   '{done} of {total}': '{done}/{total}',
 
-  // widgets/all-settings
-
   // pages/beginner-editor
   Editor: '편집기',
 
   // shared/ui/more-menu
   More: '더 보기',
   'Align on the photo': '사진에 정렬',
-  'All settings': '모든 설정',
 
-  // features/adjust-pop, features/crop-pop
-  Reset: '초기화',
+  // features/crop-tool
   'Rotate left 90°': '왼쪽으로 90° 회전',
   Flip: '뒤집기',
 
@@ -309,6 +304,8 @@ export const editorBeginner: Messages = {
   'Close {name}': '{name} 닫기',
   '{count} open photos': '열린 사진 {count}장',
   'All features': '모든 기능',
+  Values: '값',
+  Features: '기능',
   'Match the other photo’s exposure': '다른 사진의 노출 맞추기',
   'Match exposure on {count} photos': '다른 사진 {count}장의 노출 맞추기',
   'Back {{panel}}': '뒤로',

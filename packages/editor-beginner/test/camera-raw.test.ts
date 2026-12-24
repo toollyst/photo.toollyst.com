@@ -25,6 +25,9 @@ vi.mock('@photo/ui/components/toast', () => ({ toast: { add: told } }));
 const { addItem, canDevelop, itemById, recentIds, useDeveloping } =
   await import('../src/features/add-items');
 
+// What a layer added opens is by the window's size.
+Object.assign(globalThis, { window: { innerWidth: 1280, innerHeight: 800 } });
+
 const EMPTY: PhotoDocument = {
   steps: [],
   groups: {},

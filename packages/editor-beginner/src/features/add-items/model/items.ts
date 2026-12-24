@@ -85,6 +85,8 @@ export type AddItem = {
   needs?: 'photo' | 'raw';
   /** What its tile's small picture is drawn with; its icon without. */
   preview?: { toolId: string; values?: FormValues };
+  /** Opens a screen of its own: there are no values to show for it yet. */
+  screen?: boolean;
   /** Adds it; whether something is there now. */
   add: (photoId: string, at?: DropPoint) => boolean | Promise<boolean>;
 };
@@ -348,6 +350,7 @@ const imageItems: AddItem[] = [
     icon: ScalingIcon,
     draggable: false,
     words: WORDS.resize,
+    screen: true,
     add: (photoId) => {
       openImageSize(photoId);
       return true;
@@ -544,7 +547,7 @@ export async function addItem(
   const added = await item.add(photoId, at);
   if (added) {
     noteRecent(item.id);
-    showColumnForLayer();
+    if (!item.screen) showColumnForLayer();
   }
   return added;
 }

@@ -22,7 +22,7 @@ const waiting = new Map<EscapeOf, Set<Leave>>();
  */
 export const popupOpen = (page: ParentNode = document): boolean =>
   !!page.querySelector(
-    '[role="menu"]:not([data-closed]), [role="listbox"]:not([data-closed]), [role="dialog"]:not([data-closed], [data-tool-pop], [data-slot="toast"]), [role="alertdialog"]:not([data-closed], [data-slot="toast"])',
+    '[role="menu"]:not([data-closed]), [role="listbox"]:not([data-closed]), [role="dialog"]:not([data-closed], [data-slot="toast"]), [role="alertdialog"]:not([data-closed], [data-slot="toast"])',
   );
 
 function onKeyDown(event: KeyboardEvent) {

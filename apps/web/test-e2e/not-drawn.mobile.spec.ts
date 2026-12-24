@@ -10,11 +10,11 @@ import {
 import { expectFingerHit } from './polish';
 
 /*
- * On a phone, a tap on the thumbnail of a layer that couldn't be drawn
- * (E-12), in the strip over the dock, picks the layer and says why in a
- * sheet, with Try again.
+ * On a phone, the button of the layers is marked while one of them couldn't
+ * be drawn (E-12); the sheet it opens says why under that layer, picked,
+ * with Try again.
  */
-test('a tap on the marked thumbnail in the strip says why, and Try again', async ({
+test('the layers’ button is marked, and their sheet says why, and Try again', async ({
   page,
 }) => {
   await page.goto('/');
@@ -31,23 +31,26 @@ test('a tap on the marked thumbnail in the strip says why, and Try again', async
     'auto',
   );
   if (added.isError) throw new Error(added.text);
-  const layers = page.getByRole('navigation', { name: 'Layers' });
-  const mark = layers.getByRole('button', { name: /couldn’t be drawn/ });
-  // The photo picked: the tap picks the layer too.
-  await layers.getByRole('button', { name: 'Photo', exact: true }).tap();
+  const mark = page.getByRole('button', {
+    name: 'Layers. Pattern fill couldn’t be drawn',
+  });
   await expectFingerHit(mark);
   await mark.tap();
-  const why = page.getByRole('dialog', { name: 'Pattern fill' });
-  await expect(why).toContainText('This layer couldn’t be drawn');
-  await expect(why).toContainText('This pattern has no picture.');
+  const sheet = page.getByRole('dialog', { name: 'Layers' });
+  // The photo picked, then the marked one: only it says why.
+  await sheet.getByRole('button', { name: 'Photo', exact: true }).tap();
+  await expect(sheet).not.toContainText('This layer couldn’t be drawn');
+  await sheet.getByRole('button', { name: 'Pattern fill' }).tap();
+  await expect(sheet).toContainText('This layer couldn’t be drawn');
+  await expect(sheet).toContainText('This pattern has no picture.');
   await expectNoCutText(page, 'why a layer isn’t drawn');
   await expectNoHorizontalOverflow(page);
   // Tried again, it fails again, and says so still.
-  const again = why.getByRole('button', { name: 'Try again' });
+  const again = sheet.getByRole('button', { name: 'Try again' });
   await again.tap();
   await expect(again).toBeEnabled();
-  await expect(why).toContainText('This pattern has no picture.');
-  // Set right, there is nothing to say: the sheet and the mark go.
+  await expect(sheet).toContainText('This pattern has no picture.');
+  // Set right, there is nothing to say: the mark goes.
   await callTool(
     page,
     'set_values',
@@ -59,9 +62,10 @@ test('a tap on the marked thumbnail in the strip says why, and Try again', async
     },
     'auto',
   );
-  await expect(why).toBeHidden();
+  await expect(sheet).not.toContainText('This layer couldn’t be drawn');
+  await sheet.getByRole('button', { name: 'Done' }).tap();
   await expect(mark).toHaveCount(0);
   await expect(
-    layers.getByRole('button', { name: 'Pattern fill' }),
-  ).toHaveAttribute('aria-current', 'true');
+    page.getByRole('button', { name: 'Layers', exact: true }),
+  ).toBeVisible();
 });

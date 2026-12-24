@@ -1,22 +1,24 @@
 'use client';
 
-import { BRUSH_SIZE, setBrush, useBrush, useT } from '@photo/editor';
+import { BRUSH_SIZE, cn, setBrush, useBrush, useT } from '@photo/editor';
 import { Slider } from '@photo/ui/components/slider';
 import type { ReactNode } from 'react';
 
-/** The size of a tool's brush: its own, whatever the others' are. */
+/** The size of a tool's brush: its own, whatever the others' are. `sized`: with its number. */
 export function BrushSlider({
   tool,
   id,
+  sized = false,
   className,
 }: {
   tool: string;
   id?: string;
+  sized?: boolean;
   className?: string;
 }) {
   const t = useT();
   const { size } = useBrush(tool);
-  return (
+  const slider = (
     <Slider
       id={id}
       aria-label={t('Brush size')}
@@ -26,8 +28,21 @@ export function BrushSlider({
       onValueChange={(next) =>
         setBrush(tool, { size: Array.isArray(next) ? next[0] : Number(next) })
       }
-      className={className}
+      className={sized ? 'min-w-0 flex-1' : className}
     />
+  );
+  if (!sized) return slider;
+  return (
+    <div className={cn('flex items-center gap-2', className)}>
+      {slider}
+      {/* As wide as the largest, so the slider never moves for it. */}
+      <span
+        aria-hidden="true"
+        className="w-[3ch] shrink-0 text-right text-xs text-muted-foreground tabular-nums"
+      >
+        {Math.round(size)}
+      </span>
+    </div>
   );
 }
 

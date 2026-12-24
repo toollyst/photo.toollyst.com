@@ -22,7 +22,7 @@ for (const [held, width, height] of [
     test('its headings and points are for a finger, the settings clear of them', async ({
       page,
     }) => {
-      const { selectionBar } = ui(page);
+      const { column } = ui(page);
       await page.goto('/ko');
       await openWithPicker(page, [scene()]);
       const sheet = await openAdd(page);
@@ -42,7 +42,7 @@ for (const [held, width, height] of [
       await sheet.getByRole('button', { name: '스포트라이트' }).click();
       await expect(sheet).toBeHidden();
       await settle(page);
-      const bar = await selectionBar.boundingBox();
+      const bar = await column.boundingBox();
       const points = await page.locator('[data-point]').all();
       expect(points).toHaveLength(2);
       for (const point of points) {

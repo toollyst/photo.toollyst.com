@@ -36,6 +36,9 @@ const { ADD_TABS, addItem, itemById, recentItems } = await import(
   '../src/features/add-items'
 );
 
+// What a layer added opens is by the window's size.
+Object.assign(globalThis, { window: { innerWidth: 1280, innerHeight: 800 } });
+
 /** What docs/build/02-screens.md gives this tab. */
 const KINDS = [
   'clouds',

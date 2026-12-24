@@ -13,7 +13,7 @@ import {
 import { useBeginner } from '../model/beginner';
 import { showColumnForLayer } from '../model/column';
 
-/** The layers the photo's own bar works with: they belong to the photo. */
+/** The layers the photo's own values and tools work with: they belong to the photo. */
 export const PHOTO_LAYERS = {
   crop: 'layer:crop',
   adjust: 'layer:adjust',
@@ -22,12 +22,6 @@ export const PHOTO_LAYERS = {
   turn: 'layer:transform',
   cutout: 'layer:cutout',
 } as const;
-
-const PHOTO_LAYER_IDS: readonly string[] = Object.values(PHOTO_LAYERS);
-
-/** Whether a step is one of the photo's own layers (its bar is the photo's). */
-export const isPhotoLayer = (step: Step | null): boolean =>
-  !!step && PHOTO_LAYER_IDS.includes(step.toolId);
 
 /** The photo's own step of a layer kind, if it has one. */
 export function photoStep(photoId: string, toolId: string): Step | undefined {
@@ -121,46 +115,21 @@ export function setTurnProp(photoId: string, prop: string, value: unknown) {
 export const selectPhoto = (photoId: string) =>
   selectOne(photoId, { kind: 'source' });
 
-/** Everything over the photo closed, but the tool in hand. */
-const closeAll = () =>
-  useBeginner.setState({ sheet: null, adjusting: false, cutting: false });
-
 /**
  * A tool's tile or key: it is taken in hand, or put down when it was, and
- * what was open over the photo closes.
+ * the sheet open over the photo closes.
  */
 export function pressTool(photoId: string, id: string) {
-  closeAll();
+  useBeginner.getState().setSheet(null);
   toggleTool(photoId, id);
-}
-
-/** Adjusting, over the dock: the photo's own light and color, or closed again. */
-export function toggleAdjust(photoId: string) {
-  const open = !useBeginner.getState().adjusting;
-  closeAll();
-  if (!open) return;
-  putDown(photoId);
-  // What it adds is the photo's own, not a layer's.
-  selectPhoto(photoId);
-  useBeginner.getState().setAdjusting(true);
 }
 
 /** The photo's own values in the column, opened if it is folded. */
 export function showPhotoValues(photoId: string) {
-  closeAll();
+  useBeginner.getState().setSheet(null);
   putDown(photoId);
   selectPhoto(photoId);
   showColumnForLayer();
-}
-
-/** Cutting out the person, under the photo's bar, or closed again. */
-export function toggleCutting(photoId: string) {
-  const open = !useBeginner.getState().cutting;
-  closeAll();
-  if (!open) return;
-  putDown(photoId);
-  selectPhoto(photoId);
-  useBeginner.getState().setCutting(true);
 }
 
 /** New text in the middle of the photo, on a layer of its own, selected. */

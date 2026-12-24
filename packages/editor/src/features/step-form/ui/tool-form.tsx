@@ -43,21 +43,19 @@ const named = (
  * A layer's settings in groups (`settingGroups`): what people set first on
  * top, the rest folded until opened, each setting that differs from the
  * layer's default marked and put back on its own, with its group or with
- * all of the layer's own. `top`: only the first group, for a bar. `omit`:
- * the settings shown elsewhere beside it, each only once (`Setting`).
+ * all of the layer's own. `omit`: the settings shown elsewhere beside it,
+ * each only once (`Setting`).
  */
 export function ToolForm({
   photo,
   step,
   idPrefix,
-  top = false,
   omit = NONE,
 }: {
   photo: Photo;
   step: Step;
   /** Before the controls' ids, so two forms of one step don't clash. */
   idPrefix: string;
-  top?: boolean;
   omit?: readonly string[];
 }) {
   const t = useT();
@@ -82,7 +80,7 @@ export function ToolForm({
     isResettable(tool.id, key),
   );
 
-  if (top ? !groups[0]?.own : !groups.length) {
+  if (!groups.length) {
     return (
       <p className="text-sm text-muted-foreground">
         {t('Nothing to adjust. It applies as it is.')}
@@ -114,20 +112,6 @@ export function ToolForm({
         />
       );
     });
-
-  if (top) {
-    const [first] = groups;
-    return (
-      <section aria-label={t(first.label ?? topName(kind))}>
-        {first.label ? (
-          <h3 className="pb-2 text-xs font-medium whitespace-nowrap">
-            {t(first.label)}
-          </h3>
-        ) : null}
-        <SettingRows>{rows(first)}</SettingRows>
-      </section>
-    );
-  }
 
   const anyOwn = resettable.some((key) => changed.has(key));
   const resetAll = resettable.length ? (

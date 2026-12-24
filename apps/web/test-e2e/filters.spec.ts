@@ -674,54 +674,6 @@ test('no point on a layer hidden, locked, picked with another, or with no place 
   await none('two picked');
 });
 
-test('where the settings rise over the dock they cover no point, and are out of sight while one is dragged', async ({
-  page,
-}) => {
-  const { selectionBar, editor } = ui(page);
-  // A window as a tablet held up: beside the column nothing covers the photo.
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await page.goto('/');
-  await openWithPicker(page, [scene()]);
-  const covered = async () => {
-    const bar = await selectionBar.boundingBox();
-    if (!bar) throw new Error('no bar');
-    const boxes = await pointsOn(page).evaluateAll((all) =>
-      all.map((each) => each.getBoundingClientRect().toJSON()),
-    );
-    return boxes.filter(
-      (box) =>
-        box.right > bar.x &&
-        box.left < bar.x + bar.width &&
-        box.bottom > bar.y &&
-        box.top < bar.y + bar.height,
-    ).length;
-  };
-  for (const name of ['Pinch', 'Spotlight', 'Zoom lens flare']) {
-    await addFilter(page, name);
-    await settle(page);
-    expect(await covered(), name).toBe(0);
-    const zoom = await editor
-      .getByRole('toolbar', { name: 'Zoom' })
-      .boundingBox();
-    const bar = await selectionBar.boundingBox();
-    if (!zoom || !bar) throw new Error('not laid out');
-    expect(bar.y + bar.height <= zoom.y || bar.x + bar.width <= zoom.x).toBe(
-      true,
-    );
-  }
-  // Under where the settings are, and let go there.
-  const bar = await selectionBar.boundingBox();
-  const point = await pointsOn(page).boundingBox();
-  if (!bar || !point) throw new Error('not laid out');
-  await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(bar.x + bar.width / 2, bar.y + 60, { steps: 8 });
-  await expect(selectionBar).toHaveCSS('opacity', '0');
-  await page.mouse.up();
-  await expect(selectionBar).toHaveCSS('opacity', '1');
-  expect(await covered()).toBe(0);
-});
-
 test('on a 24 MP photo, Oil paint goes on with strokes to be seen', async ({
   page,
 }) => {

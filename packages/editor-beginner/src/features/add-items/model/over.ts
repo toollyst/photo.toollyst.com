@@ -13,7 +13,6 @@ import type { FormValues } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { onPhotoIndex, PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
-import { useBeginner } from '../../../shared/model/beginner';
 
 /*
  * Where an adjustment or an effect from the Add sheet goes: right over what
@@ -74,31 +73,28 @@ export const pickOwnEdit = (photo: Photo, own: Step): Edit<string> => ({
   result: own.id,
 });
 
-/**
- * The layers whose bar is the photo's: their own values open in All
- * settings, and there is one of each (Adjust changes the first).
- */
-const PHOTO_BAR: readonly string[] = [
+/** The photo's own layers: there is one of each (its light and color change the first). */
+const PHOTO_OWN: readonly string[] = [
   PHOTO_LAYERS.adjust,
   PHOTO_LAYERS.tone,
   PHOTO_LAYERS.vignette,
 ];
 
 /**
- * Lays an adjustment or effect over the selection, picks it alone, and
- * leaves its values in reach. One undo. Whether it is there.
+ * Lays an adjustment or effect over the selection and picks it alone. One
+ * undo. Whether it is there.
  */
 export function addOver(
   photoId: string,
   choice: { toolId: string; values?: FormValues },
 ): boolean {
-  const byPhoto = PHOTO_BAR.includes(choice.toolId);
   const added = usePhotoStore.getState().edit(photoId, (photo, others) => {
-    const own = byPhoto ? ownStep(photo, choice.toolId) : undefined;
+    const own = PHOTO_OWN.includes(choice.toolId)
+      ? ownStep(photo, choice.toolId)
+      : undefined;
     return own ? pickOwnEdit(photo, own) : addOverEdit(photo, choice, others);
   });
   if (!added) return false;
   usePicked.getState().clear();
-  useBeginner.getState().setSettings(byPhoto);
   return true;
 }

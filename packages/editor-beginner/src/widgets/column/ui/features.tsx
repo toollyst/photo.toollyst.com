@@ -2,11 +2,15 @@
 
 import type { Feature } from '@photo/doc';
 import {
+  cn,
   type FeatureId,
   type Photo,
   pressFeature,
   type Translate,
+  takeTool,
+  toolCommand,
   useFeatures,
+  useKeyLabels,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -18,12 +22,17 @@ import {
   type FeatureForm,
   featureFormOf,
 } from '../../../shared/lib/feature-forms';
+import { toolsInOrder } from '../../../shared/lib/tool-order';
 import {
   type FeatureGroup,
   featureGroups,
 } from '../../../shared/model/feature-list';
 import { useTarget } from '../../../shared/model/looking';
-import { closeView, openView } from '../../../shared/model/opened-view';
+import {
+  closeView,
+  leaveViews,
+  openView,
+} from '../../../shared/model/opened-view';
 
 /** Of the photo itself, before its values: not a second time under them. */
 const BEFORE = ['auto-settings'] as const;
@@ -53,8 +62,61 @@ const saidOf = ({ id, name }: Feature, others: number, t: Translate) =>
       : t('Match exposure on {count} photos', { count: others })
     : t(name);
 
-const HEADING =
-  'flex h-9 items-end pb-1.5 text-xs font-medium whitespace-nowrap';
+/** A group of rows under its name. */
+function Group({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    // Named by its heading, not a landmark: the editor has one of these names.
+    <fieldset className="m-0 grid min-w-0 grid-cols-1 border-0 p-0">
+      <legend className="contents">
+        <h3 className="flex h-9 items-end pb-1.5 text-xs font-medium whitespace-nowrap">
+          {name}
+        </h3>
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
+
+const ROW =
+  '-mx-2 h-auto min-h-8 rounded-md px-2 py-1.5 text-left text-(length:--text-ui) font-normal pointer-coarse:min-h-11';
+
+/** Every tool there is, in the order of their tiles; pressed, it is in hand. */
+function Tools({ photoId }: { photoId: string }) {
+  const t = useT();
+  const keyOf = useKeyLabels();
+  return (
+    <Group name={t('Tools')}>
+      {toolsInOrder().map((tool) => {
+        const Icon = tool.icon;
+        const shortcut = keyOf(toolCommand(tool.id));
+        return (
+          <Button
+            key={tool.id}
+            variant="ghost"
+            data-tool={tool.id}
+            onClick={() => {
+              leaveViews();
+              takeTool(photoId, tool.id);
+            }}
+            className={cn(
+              ROW,
+              'justify-start gap-2',
+              tool.kind === 'held' && tool.mouseOnly && 'pointer-coarse:hidden',
+            )}
+          >
+            <Icon className="size-4 text-muted-foreground" />
+            <span className="flex-1 whitespace-nowrap">{t(tool.name)}</span>
+            {shortcut ? (
+              <span className="text-xs text-muted-foreground pointer-coarse:hidden">
+                {shortcut}
+              </span>
+            ) : null}
+          </Button>
+        );
+      })}
+    </Group>
+  );
+}
 
 function Groups({
   photo,
@@ -69,11 +131,7 @@ function Groups({
   const t = useT();
   const { running, press, others } = usePress(photo.id);
   return groups.map(({ id, label, features }) => (
-    // Named by its heading, not a landmark: the editor has one of these names.
-    <fieldset key={id} className="m-0 grid min-w-0 grid-cols-1 border-0 p-0">
-      <legend className="contents">
-        <h3 className={HEADING}>{t(label)}</h3>
-      </legend>
+    <Group key={id} name={t(label)}>
       {features.map((feature) => (
         <Button
           key={feature.id}
@@ -81,7 +139,7 @@ function Groups({
           data-feature={feature.id}
           aria-busy={running === feature.id}
           onClick={() => press(feature.id as FeatureId)}
-          className="-mx-2 h-auto min-h-8 flex-col items-start justify-center gap-0.5 rounded-md px-2 py-1.5 text-left text-(length:--text-ui) font-normal pointer-coarse:min-h-11"
+          className={cn(ROW, 'flex-col items-start justify-center gap-0.5')}
         >
           <span className="whitespace-nowrap">
             {saidOf(feature, others, t)}
@@ -93,7 +151,7 @@ function Groups({
           ) : null}
         </Button>
       ))}
-    </fieldset>
+    </Group>
   ));
 }
 
@@ -110,6 +168,7 @@ export function AutoButton({ photo }: { photo: Photo }) {
       data-feature={auto.id}
       aria-busy={running !== null}
       onClick={() => press(BEFORE[0])}
+      className="pointer-coarse:h-11"
     >
       <WandSparklesIcon />
       {t(auto.name)}
@@ -117,12 +176,11 @@ export function AutoButton({ photo }: { photo: Photo }) {
   );
 }
 
-/** What else can be done with what the column is about, under its values. */
+/** What else can be done with what the column is about, under its values, and the way to it all. */
 export function FeatureList({ photo }: { photo: Photo }) {
   const t = useT();
   const { target } = useTarget(photo);
   const features = useFeatures(photo.id, photo);
-  if (!featureGroups(features, target.kind).length) return null;
   return (
     <div className="grid grid-cols-1 gap-1 pr-2 pb-2">
       <Groups
@@ -172,12 +230,13 @@ function Opened({
   );
 }
 
-/** Every feature of what the column is about, with what each does. */
+/** Every tool, then every feature of what the column is about, with what each does. */
 export function AllFeatures({ photo }: { photo: Photo }) {
   const { target } = useTarget(photo);
   const features = useFeatures(photo.id, photo);
   return (
     <Opened>
+      <Tools photoId={photo.id} />
       <Groups
         photo={photo}
         groups={featureGroups(features, target.kind)}

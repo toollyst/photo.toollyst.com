@@ -1,19 +1,18 @@
 'use client';
 
 import {
+  cn,
   type HeldTool,
   msg,
   type Photo,
   ToolForm,
-  toolOf,
   useEscape,
-  useHeldTool,
   useT,
 } from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
 
-import { LightAndColor } from '../../../features/adjust-pop';
-import { CutOut } from '../../../features/photo-bar';
+import { CutOut } from '../../../features/cut-out';
+import { LightAndColor } from '../../../features/light-and-color';
 import { ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { useTarget } from '../../../shared/model/looking';
@@ -27,29 +26,41 @@ import {
 } from './features';
 import { toolsIn } from './tool-row';
 
+/** The tools of the one in hand's group, to take another of them; nothing when it is alone. */
+export function GroupTools({
+  photoId,
+  tool,
+}: {
+  photoId: string;
+  tool: HeldTool;
+}) {
+  const t = useT();
+  const all = toolsIn(tool.group);
+  if (all.length < 2) return null;
+  return all.map((each) => (
+    <BarChip
+      key={each.id}
+      pressed={each.id === tool.id}
+      onClick={() => each.id !== tool.id && pressTool(photoId, each.id)}
+      className="shrink-0"
+    >
+      {t(each.name)}
+    </BarChip>
+  ));
+}
+
 /** A tool's options, in place of the values; its group's other tools over them. */
 function Options({ photoId, tool }: { photoId: string; tool: HeldTool }) {
   const t = useT();
-  const all = toolsIn(tool.group);
   const Own = tool.Options;
   return (
     <section
       aria-label={t(tool.name)}
       className="grid grid-cols-1 gap-4 pt-1 pr-2"
     >
-      {all.length > 1 ? (
-        <div className="flex flex-wrap gap-1">
-          {all.map((each) => (
-            <BarChip
-              key={each.id}
-              pressed={each.id === tool.id}
-              onClick={() => each.id !== tool.id && pressTool(photoId, each.id)}
-            >
-              {t(each.name)}
-            </BarChip>
-          ))}
-        </div>
-      ) : null}
+      <div className="flex flex-wrap gap-1 empty:hidden">
+        <GroupTools photoId={photoId} tool={tool} />
+      </div>
       {Own ? <Own photoId={photoId} /> : null}
     </section>
   );
@@ -98,17 +109,14 @@ function TargetValues({ photo }: { photo: Photo }) {
 }
 
 /**
- * What the column says of what it is about: the options of the tool in
- * hand; else every feature, or what one asks for, when opened; else its
- * values and what can be done with it.
+ * What the column says of what it is about: the options of the tool in hand
+ * (`tool`: one that has any); else every feature, or what one asks for,
+ * when opened; else its values and what can be done with it.
  */
-export function Values({ photo }: { photo: Photo }) {
-  const held = toolOf(useHeldTool(photo.id));
+function Shown({ photo, tool }: { photo: Photo; tool: HeldTool | null }) {
   const view = useOpenedView(photo.id);
   useEscape('form', () => view !== null && closeView());
-  if (held?.kind === 'held' && held.Options) {
-    return <Options photoId={photo.id} tool={held} />;
-  }
+  if (tool) return <Options photoId={photo.id} tool={tool} />;
   if (view === 'all') return <AllFeatures photo={photo} />;
   if (view) return <FeatureValues photo={photo} id={view} />;
   return (
@@ -116,5 +124,37 @@ export function Values({ photo }: { photo: Photo }) {
       <TargetValues photo={photo} />
       <FeatureList photo={photo} />
     </>
+  );
+}
+
+/** `Shown`, scrolling on its own; `data-bar` names what it is of, by kind. */
+export function Values({
+  photo,
+  tool,
+  className,
+}: {
+  photo: Photo;
+  tool: HeldTool | null;
+  className?: string;
+}) {
+  const { target } = useTarget(photo);
+  const view = useOpenedView(photo.id);
+  const of =
+    tool?.id ??
+    (target.kind === 'step'
+      ? (ownPartFor(target.step, photo)?.id ?? 'effect')
+      : target.kind);
+  return (
+    <div
+      data-bar={of}
+      // Another thing's values start at their top.
+      key={`${of} ${target.kind === 'step' ? target.step.id : ''} ${view}`}
+      className={cn(
+        'min-h-0 flex-1 overflow-y-auto px-4 pt-1 pr-2 pb-4 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
+        className,
+      )}
+    >
+      <Shown photo={photo} tool={tool} />
+    </div>
   );
 }

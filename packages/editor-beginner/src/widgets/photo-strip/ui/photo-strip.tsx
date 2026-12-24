@@ -56,7 +56,7 @@ function Thumb({
           switchPhoto(photoId);
           onPick?.();
         }}
-        className="relative block h-13 w-17 overflow-hidden rounded-md bg-checkerboard opacity-70 ring-offset-2 ring-offset-sidebar outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring aria-current:opacity-100 aria-current:ring-2 aria-current:ring-brand"
+        className="relative block h-13 w-17 overflow-hidden rounded-md bg-checkerboard opacity-70 outline-none after:absolute after:inset-0 after:rounded-md after:ring-inset hover:opacity-100 focus-visible:after:ring-2 focus-visible:after:ring-ring aria-current:opacity-100 aria-current:after:ring-2 aria-current:after:ring-brand in-data-[strip=top]:h-11 in-data-[strip=top]:w-15"
       >
         {picture ? (
           <Image
@@ -109,21 +109,27 @@ export function useStripShown(): boolean {
   return several && !folded && height >= LOW;
 }
 
-/** The open photos along the bottom, to go between them and close them. */
+/**
+ * The open photos along the bottom of the stage, or lower at its `top` (a
+ * phone, whose bottom is the hand's), to go between them and close them.
+ */
 export function PhotoStrip({
   photoId,
+  at = 'bottom',
   className,
 }: {
   photoId: string;
+  at?: 'top' | 'bottom';
   className?: string;
 }) {
   const t = useT();
   return (
     <nav
-      data-strip
+      data-strip={at}
       aria-label={t('Open photos')}
       className={cn(
-        'flex h-18 shrink-0 items-center border-t bg-sidebar pr-2',
+        'flex shrink-0 items-center bg-sidebar pr-2',
+        at === 'top' ? 'h-12 border-b' : 'h-18 border-t',
         className,
       )}
     >
@@ -131,7 +137,12 @@ export function PhotoStrip({
       <IconButton
         label={t('Hide the open photos')}
         onClick={() => foldStrip(true)}
-        icon={<ChevronDownIcon className="size-4" />}
+        icon={
+          <ChevronDownIcon
+            className={cn('size-4', at === 'top' && 'rotate-180')}
+          />
+        }
+        className="pointer-coarse:size-11"
       />
     </nav>
   );

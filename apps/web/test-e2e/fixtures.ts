@@ -923,10 +923,10 @@ export function ui(page: Page) {
     layers,
     layerRows: layers.getByRole('listitem'),
     dock: editor.getByRole('toolbar', { name: /^(Tools|도구)$/ }),
-    /** On the right, all of what is selected; none on a phone or an upright tablet. */
-    column: editor.locator('[data-column]'),
-    /** The values of what is selected, in the column or in a bar beside it. */
-    selectionBar: editor.locator('[data-bar]'),
+    /** All of what is selected: on the right, under an upright tablet's photo, or a phone's sheet while it is up. */
+    column: editor.locator('[data-column]:not([inert])'),
+    /** The values of what is selected or the options in hand: in the column, or on a phone its sheet or row (not what is on its way out). */
+    selectionBar: editor.locator('[data-bar]:not([inert] *)'),
     dropOverlay: page.getByText('Drop to open'),
   };
 }

@@ -124,14 +124,8 @@ test('one 24 MP photo after another', async ({ page }) => {
     .slice(-2)
     .map(({ photoId, name }) => ({ id: photoId, name }));
   expect(photos).toHaveLength(2);
-  for (const { id } of [...photos, ...photos]) {
-    await callTool(page, 'show', { what: 'photo', photoId: id }, 'auto');
-    await idle(page);
-  }
-  const times: number[] = [];
   const how = new Set<string>();
-  for (let i = 0; i < 20; i++) {
-    const { id, name } = photos[i % 2];
+  const switchTo = async ({ id, name }: (typeof photos)[number]) => {
     await settle(page);
     const took = await page.evaluate(
       async ({ id, name }) => {
@@ -189,23 +183,26 @@ test('one 24 MP photo after another', async ({ page }) => {
       },
       { id, name },
     );
-    times.push(took.time);
     how.add(took.how);
     await idle(page);
-  }
-  tell(`one 24 MP photo after another, by ${[...how].join()}`, times);
+    return took.time;
+  };
+  const go = async (count: number) => {
+    const times: number[] = [];
+    for (let i = 0; i < count; i++) times.push(await switchTo(photos[i % 2]));
+    return times;
+  };
+  // Its file is decoded the first time it shows, once: told apart from
+  // going back and forth between the two.
+  const first = await go(2);
+  const times = await go(20);
+  const by = [...how].join();
+  tell(`a 24 MP photo for the first time, by ${by}`, first);
+  tell(`one 24 MP photo after another, by ${by}`, times);
 });
 
 /** Every setting of the selected layer in view, none folded. */
 async function openValues(page: Page) {
-  const column = page.locator('[data-column]');
-  if (!(await column.count())) {
-    await ui(page)
-      .selectionBar.getByRole('button', { name: 'More', exact: true })
-      .first()
-      .click();
-    await page.getByRole('menuitem', { name: 'All settings' }).click();
-  }
   const folded = page.locator('[data-step] h3 [aria-expanded="false"]');
   for (let i = 0; i < 30 && (await folded.count()); i++) {
     await folded.first().click();
@@ -322,11 +319,7 @@ test('a box, a point and a brush on 24 MP, every setting in view', async ({
   );
   await idle(page);
   await openValues(page);
-  if (await page.locator('[data-column]').count()) {
-    await page.keyboard.press('b');
-  } else {
-    await ui(page).selectionBar.getByRole('button', { name: 'Brush' }).click();
-  }
+  await page.keyboard.press('b');
   await expect(page.getByTestId('brush-handles')).toBeVisible();
   // Where nothing lies over the photo, a stroke's reach round it.
   const start = await page.getByTestId('brush-handles').evaluate((area) => {

@@ -9,7 +9,7 @@ import type { ComponentProps, ReactNode } from 'react';
 export const GLASS =
   'bg-glass shadow-lg ring-1 ring-border backdrop-blur-[18px] backdrop-saturate-[1.3]';
 
-/** A row of controls on glass: a bar beside the selection, the dock. */
+/** A row of controls on glass: the dock, the view. */
 export function GlassBar({
   label,
   className,
@@ -64,7 +64,7 @@ export function BarTile({
   );
 }
 
-/** A tile with words: a chip of the photo's bar, Outline, Done. */
+/** A tile with words: a look, Outline. */
 export function BarChip({
   pressed,
   className,
@@ -77,7 +77,7 @@ export function BarChip({
       variant="ghost"
       aria-pressed={pressed}
       className={cn(
-        'h-[34px] gap-1.5 rounded-lg px-2.5 text-(length:--text-ui) whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
+        'h-[34px] gap-1.5 rounded-lg px-2.5 pointer-coarse:min-h-11 text-(length:--text-ui) whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
         className,
       )}
       {...props}
@@ -110,7 +110,8 @@ export function Swatch({
       onClick={onClick}
       style={{ background: paint }}
       className={cn(
-        'mx-[3px] size-[22px] shrink-0 rounded-full outline-none ring-1 ring-foreground/15 ring-inset transition-shadow focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+        // 44 px of a finger's room round each.
+        'relative mx-[3px] size-[22px] shrink-0 rounded-full pointer-coarse:mx-1.75 pointer-coarse:size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 outline-none ring-1 ring-foreground/15 ring-inset transition-shadow focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
         selected &&
           'ring-0 shadow-[0_0_0_2px_var(--card),0_0_0_3.5px_var(--brand)]',
       )}

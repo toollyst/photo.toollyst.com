@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
+import { openValues } from './column';
 import { call, standInLibRaw } from './engine/agent';
 import {
   callTool,
@@ -10,13 +11,13 @@ import {
   settle,
   stubEveryModel,
   test,
-  ui,
   wrappedLabels,
 } from './fixtures';
 
 /*
- * All settings of any layer, for its desktop, tablet and phone tests: every
- * kind put on by an agent and selected, so the panel left open shows it.
+ * Every setting of any layer, for its desktop, tablet and phone tests: each
+ * kind put on by an agent and selected, so the column (a phone's sheet, left
+ * up) shows it.
  */
 
 export const add = async (
@@ -34,30 +35,11 @@ export const add = async (
 export const select = (page: Page, id: string) =>
   call(page, 'select', { photoId: null, id });
 
-/**
- * The settings, whatever layer they are of: the column's values, or the
- * panel over the photo without one (a sheet on a phone).
- */
-export const panelOf = (page: Page) =>
-  page
-    .locator('[data-column] [data-bar]')
-    .or(page.getByRole('dialog').filter({ has: page.locator('section') }));
+/** The settings, whatever layer they are of: the column's values. */
+export const panelOf = (page: Page) => page.locator('[data-column] [data-bar]');
 
-/** Every setting of what is selected in view: from its bar's ⋯, or there already. */
-export async function openSettings(page: Page) {
-  const { selectionBar, column } = ui(page);
-  if (await column.isVisible()) return settle(page);
-  await selectionBar.getByRole('button', { name: /^(More|더 보기)$/ }).click();
-  await page
-    .getByRole(/** a menu, or a phone's sheet */ 'menuitem', {
-      name: /^(All settings|모든 설정)$/,
-    })
-    .or(page.getByRole('button', { name: /^(All settings|모든 설정)$/ }))
-    .click();
-  await expect(panelOf(page)).toBeVisible();
-  // The menu's own Escape and focus are over.
-  await settle(page);
-}
+/** Every setting of what is selected in view, on a phone from its row. */
+export const openSettings = (page: Page) => openValues(page);
 
 /** What pokes out of the panel's own scroll, or over the control beside it. */
 const misplaced = (panel: Locator) =>
@@ -211,7 +193,6 @@ export function everyPanel(where: string) {
           const panel = panelOf(page);
           // This layer's: every control's id has its step's.
           await expect(panel.locator(`[data-step="${stepId}"]`)).toBeVisible();
-          // On a phone the sheet closed with the layer before, and rises again.
           await settle(page);
           const look = async (state: string) => {
             const said = [

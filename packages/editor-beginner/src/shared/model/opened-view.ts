@@ -45,22 +45,25 @@ export function closeView(): boolean {
   return true;
 }
 
-// It was about what was selected: something else selected, picked or looked
-// at, or a tool taken, and it is gone. An edit of the photo leaves it.
-const drop = () => {
+/** Everything opened goes, nothing applied: the values show again. */
+export const leaveViews = () => {
   if (useOpened.getState()) useOpened.setState(null, true);
 };
+
+// It was about what was selected: something else selected, picked or looked
+// at, or a tool taken, and it is gone. An edit of the photo leaves it.
 usePhotoStore.subscribe(({ photos }, before) => {
   const id = useOpened.getState()?.photoId;
   if (!id || photos[id] === before.photos[id]) return;
   const [now, then] = [photos[id]?.selection, before.photos[id]?.selection];
-  if (now !== then && JSON.stringify(now) !== JSON.stringify(then)) drop();
+  if (now !== then && JSON.stringify(now) !== JSON.stringify(then))
+    leaveViews();
 });
 usePicked.subscribe(({ ids }, before) => {
-  if (ids !== before.ids) drop();
+  if (ids !== before.ids) leaveViews();
 });
 useTools.subscribe(({ hands }, before) => {
   const id = useOpened.getState()?.photoId;
-  if (id && hands[id]?.tool !== before.hands[id]?.tool) drop();
+  if (id && hands[id]?.tool !== before.hands[id]?.tool) leaveViews();
 });
-useLooking.subscribe(drop);
+useLooking.subscribe(leaveViews);

@@ -8,7 +8,6 @@ import { type Photo, translate, usePhotoStore, usePicked } from '@photo/editor';
 import { toast } from '@photo/ui/components/toast';
 
 import { FRAMING_TOOL } from '../../../shared/lib/size-steps';
-import { useBeginner } from '../../../shared/model/beginner';
 import { pickOwnEdit } from './over';
 
 /**
@@ -33,14 +32,13 @@ export const framingEdit = (
 export const framingMoves = (photo: Photo): boolean =>
   !ownStep(photo, FRAMING_TOOL)?.enabled && hasPlacedLayers(photo);
 
-/** Frames the photo round its subject, its bar open. One undo. */
+/** Frames the photo round its subject. One undo. */
 export function addFraming(photoId: string): boolean {
   const before = usePhotoStore.getState().photos[photoId];
   if (!before) return false;
   const moves = framingMoves(before);
   if (!usePhotoStore.getState().edit(photoId, framingEdit)) return false;
   usePicked.getState().clear();
-  useBeginner.getState().setSettings(false);
   if (moves) {
     toast.add({
       type: 'info',

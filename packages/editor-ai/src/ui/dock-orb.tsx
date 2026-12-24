@@ -228,7 +228,7 @@ export function DockOrb({ photoId }: { photoId: string }) {
         aria-label={LABELS[state]}
         title={LABELS[state]}
         data-ai={state}
-        className="grid h-[38px] w-[42px] shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30 data-[popup-open]:bg-accent"
+        className="grid h-[38px] w-[42px] shrink-0 cursor-pointer pointer-coarse:size-11 place-items-center rounded-lg outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30 data-[popup-open]:bg-accent"
       >
         <DotOrb variant="small" size={32} state={state} />
       </PopoverTrigger>

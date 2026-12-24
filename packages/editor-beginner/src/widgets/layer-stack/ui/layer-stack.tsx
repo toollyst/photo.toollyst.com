@@ -5,7 +5,6 @@ import {
   LAYER_KEYS,
   type Photo,
   runLayerAction,
-  useIsPhone,
   useKeyLabels,
   usePhotoStore,
   useT,
@@ -28,16 +27,11 @@ import {
   EyeOffIcon,
   LockIcon,
   LockOpenIcon,
-  PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
 
-import { useBeginner } from '../../../shared/model/beginner';
-import { GLASS } from '../../../shared/ui/glass';
 import { stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
-import { LayerStrip } from './layer-strip';
 import { NotDrawnMark } from './not-drawn-mark';
 import { useRowWindow } from './use-row-window';
 
@@ -49,40 +43,28 @@ const ROW_GAP = 2;
 const INDENT = ['', 'ms-3', 'ms-6', 'ms-9'];
 
 /**
- * The photo's layers, floating over the left of the stage: a thumbnail
- * each (56 px), or with their names (264 px: the longest look's name fits
- * beside the row's buttons). Newest on top, the photo at
- * the bottom. A right-click offers what the layer keys do. Only the rows
- * near the screen are mounted (`useRowWindow`), so thousands of layers
- * list at once. On a phone, a strip over the dock (`LayerStrip`); in the
- * column (`column`), its top, always with their names.
+ * The photo's layers with their names, newest on top, the photo at the
+ * bottom. A right-click offers what the layer keys do. Only the rows near
+ * the screen are mounted (`useRowWindow`), so thousands of layers list at
+ * once. A phone has them behind `LayersButton`.
  */
 export function LayerStack({
   photo,
-  column = false,
   className,
 }: {
   photo: Photo;
-  column?: boolean;
   className?: string;
 }) {
   const t = useT();
   const keyOf = useKeyLabels();
   const results = usePhotoStore((s) => s.results[photo.id]);
-  const named = useBeginner((s) => s.stackOpen);
-  const open = column || named;
-  const setOpen = useBeginner((s) => s.setStackOpen);
-  const phone = useIsPhone();
   const rows = stackRows(photo, results);
   const shown = useRowWindow({
-    count: phone ? 0 : rows.length,
+    count: rows.length,
     size: ROW,
     gap: ROW_GAP,
     keep: rows.findIndex((row) => row.selected),
   });
-  if (phone) {
-    return <LayerStrip photo={photo} rows={rows} className={className} />;
-  }
   const choose = (row: (typeof rows)[number]) => chooseRow(photo, row);
 
   return (
@@ -90,27 +72,9 @@ export function LayerStack({
       aria-label={t('Layers')}
       className={cn(
         'flex max-h-full flex-col gap-1 overflow-y-auto p-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
-        !column && [GLASS, 'rounded-xl', open ? 'w-[264px]' : 'w-14'],
         className,
       )}
     >
-      {column ? null : (
-        <IconButton
-          label={open ? t('Show thumbnails only') : t('Show layer names')}
-          onClick={() => setOpen(!open)}
-          icon={
-            open ? (
-              <PanelLeftCloseIcon className="size-4" />
-            ) : (
-              <PanelLeftOpenIcon className="size-4" />
-            )
-          }
-          className={cn(
-            'size-8 shrink-0 rounded-lg',
-            open ? 'self-end' : 'self-center',
-          )}
-        />
-      )}
       <ol
         ref={shown.ref}
         className="relative shrink-0"
@@ -136,14 +100,12 @@ export function LayerStack({
                 'group/row relative flex h-11 items-center gap-2 rounded-lg px-1 text-(length:--text-ui) text-muted-foreground',
                 'hover:bg-accent aria-current:bg-accent aria-current:text-foreground',
                 // A layer in a layer sits in under it.
-                open && INDENT[Math.min(row.depth, INDENT.length - 1)],
+                INDENT[Math.min(row.depth, INDENT.length - 1)],
               )}
             >
               <button
                 type="button"
                 onClick={() => choose(row)}
-                aria-label={open ? undefined : name}
-                title={open ? undefined : name}
                 className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
@@ -161,21 +123,16 @@ export function LayerStack({
                     className="object-cover"
                   />
                 </span>
-                {open ? (
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1',
-                      // A name a person gave is as long as they like: it
-                      // wraps in the row and scrolls there past two lines.
-                      column
-                        ? 'max-h-full overflow-y-auto leading-tight [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent'
-                        : 'whitespace-nowrap',
-                      hidden && 'line-through opacity-60',
-                    )}
-                  >
-                    {name}
-                  </span>
-                ) : null}
+                <span
+                  className={cn(
+                    // A name a person gave is as long as they like: it
+                    // wraps in the row and scrolls there past two lines.
+                    'max-h-full min-w-0 flex-1 overflow-y-auto leading-tight [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
+                    hidden && 'line-through opacity-60',
+                  )}
+                >
+                  {name}
+                </span>
               </button>
               {/* Over the thumbnail's corner (36 px in, 4 px from the edge). */}
               <NotDrawnMark
@@ -184,7 +141,7 @@ export function LayerStack({
                 onOpen={() => choose(row)}
                 className="start-6 bottom-0 pointer-coarse:start-0"
               />
-              {open && row.hide && row.lock ? (
+              {row.hide && row.lock ? (
                 // Always there, seen on the selected row: nothing moves.
                 <span
                   className={cn('flex shrink-0', !row.selected && 'invisible')}
@@ -205,7 +162,7 @@ export function LayerStack({
                         <LockOpenIcon className="size-3.5" />
                       )
                     }
-                    className="size-7 rounded-md"
+                    className="size-7 rounded-md pointer-coarse:size-11"
                   />
                   <IconButton
                     label={hidden ? t('Show') : t('Hide')}
@@ -217,7 +174,7 @@ export function LayerStack({
                         <EyeIcon className="size-3.5" />
                       )
                     }
-                    className="size-7 rounded-md"
+                    className="size-7 rounded-md pointer-coarse:size-11"
                   />
                 </span>
               ) : null}

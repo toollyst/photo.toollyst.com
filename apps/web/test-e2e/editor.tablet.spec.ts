@@ -1,88 +1,120 @@
+import { boxAt, openValues, put } from './column';
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  LONG_NAME,
   openWithPicker,
   photo,
+  settle,
   test,
   ui,
+  wrappedLabels,
 } from './fixtures';
+import { expectFingerSized } from './polish';
 
 /*
- * The editor on a tablet held upright (designs 4xx-T): the desktop's
- * layout for a finger. The layers on the left, the dock in the middle, the
- * bar beside the selection; no hand tool and no zoom bar (two fingers move
- * the view), taller tiles.
+ * The editor on a tablet held upright (docs/build/items/S-01.md): the
+ * column under the photo, its layers on the left and all of what is
+ * selected beside them, the small dock right over it; no hand tool and no
+ * zoom (two fingers move the view), and a finger's room everywhere.
  */
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await openWithPicker(page, [photo('photo.png', 640, 800)]);
-});
-
-test('the editor keeps the desktop’s layout, for a finger', async ({
+test('the column stands under the photo, the dock over it, for a finger', async ({
   page,
 }) => {
-  const { dock, topBar, layers, editor } = ui(page);
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 640, 800)]);
+  const { dock, topBar, layers, column } = ui(page);
   await expect(topBar.getByRole('heading', { level: 1 })).toHaveText(
     'photo.png',
   );
   await expect(dock.getByRole('button', { name: 'Hand tool' })).toBeHidden();
-  await expect(editor.getByRole('toolbar', { name: 'Zoom' })).toBeHidden();
-  // Tiles a finger can hit: 44 px tall.
-  const select = await dock
-    .getByRole('button', { name: 'Select' })
-    .boundingBox();
-  expect(select?.height).toBeGreaterThanOrEqual(44);
-  // The layers stand on the left, as on the desktop.
-  const stack = await layers.boundingBox();
-  const under = await dock.boundingBox();
-  expect(stack && under && stack.y + stack.height < under.y).toBe(true);
+  await expect(topBar.getByRole('toolbar', { name: 'Zoom' })).toBeHidden();
+  const [below, stack, over] = await Promise.all([
+    column.boundingBox(),
+    layers.boundingBox(),
+    dock.boundingBox(),
+  ]);
+  if (!below || !stack || !over) throw new Error('not laid out');
+  expect(below).toEqual({ x: 0, y: 1180 - 340, width: 820, height: 340 });
+  expect(stack.width).toBe(220);
+  expect(stack.x).toBe(0);
+  expect(over.y + over.height).toBe(below.y - 20);
+  // All eight of the photo's values in it, a little to scroll at the most.
+  for (const name of ['Brightness', 'Warmth', 'Contrast', 'Tint']) {
+    await expect(
+      column.getByRole('spinbutton', { name, exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+  }
+  await expectFingerSized({ dock: dock.getByRole('button') });
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'the editor on a tablet');
 });
 
-test('the bar floats beside the selection, and the popovers fit', async ({
-  page,
-}) => {
-  const { dock, selectionBar } = ui(page);
-  await dock.getByRole('button', { name: 'Text' }).click();
-  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
-  await expect(
-    selectionBar.getByRole('textbox', { name: 'Text' }),
-  ).toBeVisible();
-  for (const name of ['Adjust', 'Crop']) {
-    await dock.getByRole('button', { name, exact: true }).click();
-    await expect(page.getByRole('dialog', { name })).toBeVisible();
-    await expectNoHorizontalOverflow(page);
-    await expectNoCutText(page, `${name} on a tablet`);
-    await dock.getByRole('button', { name, exact: true }).click();
-  }
-});
+for (const [path, language] of [
+  ['/', 'English'],
+  ['/ko', 'Korean'],
+] as const) {
+  test(`whatever is taken or selected shows there, whole, the photo where it was, in ${language}`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto(path);
+    await openWithPicker(page, [photo(LONG_NAME, 640, 800)]);
+    const { selectionBar, stage, column } = ui(page);
+    await settle(page);
+    const at = await stage.boundingBox();
+    const check = async (what: string) => {
+      await settle(page);
+      expect(await stage.boundingBox(), what).toEqual(at);
+      await expectNoCutText(page, `${what}, ${language}`);
+      await expectNoHorizontalOverflow(page);
+      expect(await wrappedLabels(page), what).toEqual([]);
+      const buttons = column.locator(
+        'button:not([aria-label*="does"], [aria-label*="works"], [aria-label*="설명"], [aria-label*="help"], [aria-label*="도움말"], [data-slot="help-tip"]):visible',
+      );
+      expect(await buttons.count(), what).toBeGreaterThan(0);
+    };
+    for (const [key, bar] of [
+      ['b', 'brush'],
+      ['j', 'erase'],
+      ['c', 'crop'],
+      ['t', 'text'],
+    ]) {
+      await page.keyboard.press(key);
+      await expect(selectionBar).toHaveAttribute('data-bar', bar);
+      await check(bar);
+    }
+    await put(page, 'layer:shape', boxAt(0.1, 0.1));
+    await check('a shape');
+    await put(page, 'layer:selective-color');
+    await openValues(page);
+    await check('an effect');
+  });
+}
 
-test('All settings opens in place without covering the bar or the dock', async ({
+test('folded it leaves the dock alone, a tool with options opens it, and an effect too', async ({
   page,
 }) => {
-  const { selectionBar, dock } = ui(page);
-  await page.keyboard.press('t');
-  await selectionBar.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitem', { name: 'All settings' }).click();
-  const panel = page.getByRole('dialog', { name: 'Text' });
-  await expect(panel).toBeVisible();
-  await expect.poll(async () => (await panel.boundingBox())?.width).toBe(360);
-  const [box, bar, tools] = await Promise.all([
-    panel.boundingBox(),
-    selectionBar.boundingBox(),
-    dock.boundingBox(),
-  ]);
-  if (!box || !bar || !tools) throw new Error('not laid out');
-  const apart =
-    box.x >= bar.x + bar.width ||
-    bar.x >= box.x + box.width ||
-    box.y >= bar.y + bar.height ||
-    bar.y >= box.y + box.height;
-  expect(apart).toBe(true);
-  expect(box.y + box.height).toBeLessThanOrEqual(tools.y);
-  expect(box.height).toBeGreaterThan(200);
-  await expectNoCutText(page, 'All settings');
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 640, 800)]);
+  const { dock, column, topBar } = ui(page);
+  await topBar.getByRole('button', { name: 'Hide the properties' }).click();
+  await expect(column).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const box = await dock.boundingBox();
+      return box && box.y + box.height;
+    })
+    .toBe(1160);
+  await page.keyboard.press('c');
+  await expect(column.getByRole('region', { name: 'Crop' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(column).toHaveCount(0);
+  await dock.getByRole('button', { name: 'Add' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add' });
+  await sheet.getByRole('combobox').fill('curves');
+  await sheet.getByRole('option', { name: 'Curves' }).click();
+  await expect(column.getByRole('region', { name: 'Curves' })).toBeVisible();
 });

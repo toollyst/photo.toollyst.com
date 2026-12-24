@@ -11,24 +11,23 @@ import {
 } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 
-/** Whether the column shows in a window of this width. */
-export function useColumnShown(photoId: string, windowWidth: number): boolean {
+/** Whether the column shows; `narrow`: in a window it starts folded in. */
+export function useColumnShown(photoId: string, narrow: boolean): boolean {
   const held = useHeldTool(photoId);
   const state = useColumn();
-  return columnShown(state, windowWidth, held);
+  return columnShown(state, narrow, held);
 }
 
 /** Folds the column, or opens it: at the end of the top bar. */
 export function ColumnButton({
   photoId,
-  windowWidth,
+  shown,
 }: {
   photoId: string;
-  windowWidth: number;
+  shown: boolean;
 }) {
   const t = useT();
   const keyOf = useKeyLabels();
-  const shown = useColumnShown(photoId, windowWidth);
   return (
     <IconButton
       label={shown ? t('Hide the properties') : t('Show the properties')}

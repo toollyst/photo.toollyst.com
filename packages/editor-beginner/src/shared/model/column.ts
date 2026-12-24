@@ -1,6 +1,8 @@
-import { heldTool, toolOf } from '@photo/editor';
+import { type HeldTool, heldTool, putDown, toolOf } from '@photo/editor';
 import { settings } from '@photo/editor/platform';
 import { create } from 'zustand';
+
+import { type Layout, layoutOf } from '../lib/use-layout';
 
 /** The column's narrowest and widest, in px. */
 export const COLUMN = { min: 280, max: 480 } as const;
@@ -25,6 +27,8 @@ type ColumnState = Kept & {
   forLayer: boolean;
   /** The tool it was folded on: its options don't open it again. */
   shutOn: string | null;
+  /** On a phone, which has no column: its sheet, with the same in it, is up. */
+  sheet: boolean;
 };
 
 const KEY = 'toollyst:column';
@@ -55,6 +59,7 @@ export const useColumn = create<ColumnState>(() => ({
   ...(typeof window === 'undefined' ? {} : kept()),
   forLayer: false,
   shutOn: null,
+  sheet: false,
 }));
 
 /** Changes what is kept, and keeps it. */
@@ -74,8 +79,11 @@ function keep(change: Partial<Kept>) {
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
-/** Under this, the window starts with the column folded. */
-const NARROW = 800;
+/** Whether the window is one the column starts folded in: too narrow for both. */
+export const startsFolded = (layout: Layout, windowWidth: number) =>
+  layout === 'wide' && windowWidth < 800;
+
+const windowLayout = () => layoutOf(window.innerWidth, window.innerHeight);
 
 /** How wide the column is in a window: as dragged, the photo's least room first. */
 export const columnWidth = (kept: number | null, windowWidth: number) =>
@@ -92,37 +100,67 @@ export const setColumnWidth = (width: number | null) =>
 export const setLayersHeight = (height: number) =>
   keep({ layers: Math.max(LAYERS.min, Math.round(height)) });
 
-/** Whether a tool has something to set: the column opens for it. */
-const hasOptions = (id: string) => {
+/** A tool in hand that has something to set, shown in place of the values. */
+export const toolWithOptions = (id: string): HeldTool | null => {
   const tool = toolOf(id);
-  return tool?.kind === 'held' && !!tool.Options;
+  return tool?.kind === 'held' && tool.Options ? tool : null;
 };
 
 /** Whether the column shows, for the window and the tool in hand. */
 export const columnShown = (
   state: Pick<ColumnState, 'folded' | 'foldedNarrow' | 'forLayer' | 'shutOn'>,
-  windowWidth: number,
+  narrow: boolean,
   held: string,
 ) =>
-  !(windowWidth < NARROW ? state.foldedNarrow : state.folded) ||
+  !(narrow ? state.foldedNarrow : state.folded) ||
   state.forLayer ||
-  (hasOptions(held) && state.shutOn !== held);
+  (!!toolWithOptions(held) && state.shutOn !== held);
 
-/** Folds the column, or opens it: ⌘., or its button on the top bar. */
+/**
+ * Whether a phone's sheet is up: as it was opened, or for a tool whose
+ * options take more than the row under the photo. One whose options are
+ * that row has the sheet out of its way.
+ */
+export const sheetShown = (state: Pick<ColumnState, 'sheet'>, held: string) => {
+  const tool = toolWithOptions(held);
+  return tool ? !tool.Row : state.sheet;
+};
+
+export const openSheet = () => useColumn.setState({ sheet: true });
+
+/** The phone's sheet goes; a tool whose options it held is put down, what it did kept. */
+export function closeSheet(photoId: string) {
+  if (toolWithOptions(heldTool(photoId))) putDown(photoId);
+  useColumn.setState({ sheet: false });
+}
+
+/** Folds the column, or opens it: ⌘., or its button on the top bar; a phone's sheet the same. */
 export function toggleColumn(photoId: string) {
   const held = heldTool(photoId);
-  const shown = columnShown(useColumn.getState(), window.innerWidth, held);
+  const layout = windowLayout();
+  if (layout === 'phone') {
+    if (sheetShown(useColumn.getState(), held)) closeSheet(photoId);
+    else openSheet();
+    return;
+  }
+  const narrow = startsFolded(layout, window.innerWidth);
+  const shown = columnShown(useColumn.getState(), narrow, held);
   useColumn.setState({ forLayer: false, shutOn: shown ? held : null });
-  keep(
-    window.innerWidth < NARROW ? { foldedNarrow: shown } : { folded: shown },
-  );
+  keep(narrow ? { foldedNarrow: shown } : { folded: shown });
 }
 
 /** A layer was added: what it can be set to shows, folded or not. */
-export const showColumnForLayer = () => useColumn.setState({ forLayer: true });
+export const showColumnForLayer = () =>
+  windowLayout() === 'phone'
+    ? openSheet()
+    : useColumn.setState({ forLayer: true });
 
-/** Another tool is in hand: folded on the last one no longer counts. */
-export const forgetShut = (held: string) => {
-  const { shutOn } = useColumn.getState();
+/**
+ * Another tool is in hand: folded on the last one no longer counts, and a
+ * phone's sheet, up for the values, has gone for its options.
+ */
+export function toolChanged(held: string) {
+  const { shutOn, sheet } = useColumn.getState();
   if (shutOn && shutOn !== held) useColumn.setState({ shutOn: null });
-};
+  if (sheet && toolWithOptions(held)) useColumn.setState({ sheet: false });
+}

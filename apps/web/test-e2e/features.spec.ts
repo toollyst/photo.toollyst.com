@@ -7,7 +7,6 @@ import {
   expectNoCutText,
   openWithPicker,
   settle,
-  stubPaper,
   test,
   ui,
   wrappedLabels,
@@ -167,6 +166,31 @@ test('a press does it, one undo each: the photo, a shape, a layer, several', asy
   await expect(toasts(page)).toHaveCount(0);
 });
 
+test('a text becomes shapes, one undo', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [scene()]);
+  // A font of this device alone has no outlines to give, and that is said once.
+  await add(page, 'layer:text', { text: 'Hi', position: 'free' });
+  await feature(page, 'text-to-shapes').click();
+  await expect(toasts(page)).toContainText('Could not make shapes of the text');
+  expect(await toolIds(page)).toEqual(['layer:text']);
+  await expect(toasts(page)).toHaveCount(1);
+  await undo(page);
+  await expect(toasts(page)).toHaveCount(0, { timeout: 10_000 });
+
+  await add(page, 'layer:text', {
+    text: 'Hi',
+    position: 'free',
+    font: 'g:Inter',
+  });
+  await feature(page, 'text-to-shapes').click();
+  await expect.poll(() => toolIds(page)).toContain('layer:path');
+  expect(await toolIds(page)).not.toContain('layer:text');
+  await expect(toasts(page)).toHaveCount(0);
+  await undo(page);
+  await expect.poll(() => toolIds(page)).toEqual(['layer:text']);
+});
+
 test('Match exposure changes the other photos and no more', async ({
   page,
 }) => {
@@ -298,54 +322,3 @@ for (const [path, language, nothing, failed] of [
     await check('the photo');
   });
 }
-
-test('one that asks for something first: Back leaves the photo, Apply is one undo', async ({
-  page,
-}) => {
-  await page.addInitScript(() =>
-    Object.assign(globalThis, { __photoTestFeature: true }),
-  );
-  await stubPaper(page);
-  await page.goto('/');
-  await openWithPicker(page, [scene(640, 400)]);
-  const title = column(page).getByRole('heading', { level: 2 });
-  const width = async () => {
-    const { data } = await callTool(page, 'list_photos', {}, 'ask');
-    return (data.photos as { canvas?: { width: number }; width?: number }[])[0];
-  };
-  const first = await width();
-  const open = async () => {
-    await feature(page, 'canvas-size').click();
-    await expect(title).toHaveText(/^Canvas size/);
-    const slider = column(page)
-      .getByRole('group', { name: 'Test width' })
-      .getByRole('slider');
-    await slider.focus();
-    await page.keyboard.press('End');
-    await expect(slider).toHaveValue('2000');
-  };
-
-  await open();
-  expect(await toolIds(page)).toEqual([]);
-  await column(page).getByRole('button', { name: 'Back' }).click();
-  await expect(title).toHaveText('Photo');
-  await open();
-  await page.keyboard.press('Escape');
-  await expect(title).toHaveText('Photo');
-  // A tool in hand, and it is gone for good.
-  await open();
-  await page.keyboard.press('b');
-  await expect(title).toHaveText(/^Brush/);
-  await page.keyboard.press('Escape');
-  await expect(title).toHaveText('Photo');
-  expect(await toolIds(page)).toEqual([]);
-  expect(await width()).toEqual(first);
-
-  await open();
-  await column(page).getByRole('button', { name: 'Apply' }).click();
-  await expect(title).toHaveText('Photo');
-  await expect.poll(async () => (await toolIds(page)).length).toBe(1);
-  await undo(page);
-  await expect.poll(() => toolIds(page)).toEqual([]);
-  expect(await width()).toEqual(first);
-});
