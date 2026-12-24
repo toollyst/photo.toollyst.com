@@ -224,7 +224,11 @@ export const gpuCutout: GpuRenderer<typeof cutout.props> = async (
   mask = then(device, mask, EDGE, { ...edgeSpan(props.edge), red });
   let subject = runPixelPass(device, CUT, input, {}, { pictures: { mask } });
   if (props.defringe > 0) {
-    const clean = defringedPicture(device, subject, props.defringe * scale);
+    const clean = await defringedPicture(
+      device,
+      subject,
+      props.defringe * scale,
+    );
     closePicture(device, subject);
     subject = clean;
   }

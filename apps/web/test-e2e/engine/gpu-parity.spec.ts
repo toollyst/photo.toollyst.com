@@ -462,8 +462,14 @@ test('the GPU engine decontaminates colors as exactly as floats allow (G3)', asy
   // it is held to a level; on the see-through layer it reads colors back
   // from a canvas, so it is only reported.
   console.log(JSON.stringify(apart));
-  expect(Object.keys(apart)).toHaveLength(2 * 2 * 2);
+  // And stopped at the reach where every pixel on the edge has its color
+  // against every reach worked out: the same bits, however wide the edge.
+  expect(Object.keys(apart)).toHaveLength(2 * 2 * 2 + 2 * 4);
   for (const [cleaned, levels] of Object.entries(apart)) {
+    if (cleaned.startsWith('bits ')) {
+      expect.soft(levels, cleaned).toBe(0);
+      continue;
+    }
     if (cleaned.startsWith('8-bit ') && cleaned.endsWith(' opaque')) {
       expect.soft(levels, cleaned).toBeLessThanOrEqual(1);
     }

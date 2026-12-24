@@ -4,7 +4,8 @@ import {
   LAST_REACH,
   LEAST_WEIGHT,
 } from '../../selection/decontaminate';
-import { blurPicture, boxMeanPicture } from './blur';
+import { boxBlurPicture, boxMeanPicture } from './blur';
+import { type PixelTest, testedBoxesOf } from './bounds';
 import { type PixelPass, runPixelPass } from './pass';
 import { closePicture, type Picture } from './picture';
 
@@ -13,14 +14,14 @@ import { closePicture, type Picture } from './picture';
  * (`selection/decontaminate.ts` does it on the CPU in 8 bits): each pixel
  * on a mask's soft edge takes on the mean color of the fully shown pixels
  * nearest it, by how little of it shows. The mean over a reach is a blur
- * of the fully shown pixels weighted by their alpha (`blurPicture` blurs
- * premultiplied: what comes out is that mean, and the weight found as its
- * alpha). The CPU looks from the smallest reach out and stops at the
- * first that finds any; here every reach is blurred and laid from the
- * widest in, so the nearest that finds any is the one left.
+ * of the fully shown pixels weighted by their alpha (premultiplied: what
+ * comes out is that mean, and the weight found as its alpha). It looks
+ * from the smallest reach out, keeping for each pixel the first that
+ * finds any, and stops once every pixel on the edge has its color, as the
+ * CPU does: what a wider reach finds would not be used.
  */
 
-/** The fully shown pixels, weighted by their alpha; nothing elsewhere. */
+/** The fully shown pixels, premultiplied by their alpha; nothing elsewhere. */
 const INSIDE_PASS: PixelPass = {
   name: 'decontaminate: inside',
   values: ['inside'],
@@ -28,24 +29,60 @@ const INSIDE_PASS: PixelPass = {
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
   if (textureLoad(mask, here, 0).a < values.inside) { return vec4f(0.0); }
-  return color;
+  return vec4f(color.rgb * color.a, color.a);
 }
 `,
 };
 
-/** Recolored from the layer where the mask is partly shown and this reach finds a color. */
-const RECOLOR: PixelPass = {
-  name: 'decontaminate: recolor',
-  values: ['some', 'inside', 'least', 'strength'],
-  pictures: ['layer', 'mask', 'near'],
+/**
+ * The colors found so far: `input` is a reach's (premultiplied, blurred),
+ * `found` those of the reaches before it (none on the first). Off the
+ * edge nothing is looked for: marked found.
+ */
+const foundPass = (first: boolean): PixelPass => ({
+  name: 'decontaminate: found',
+  values: ['some', 'inside', 'least'],
+  pictures: first ? ['mask'] : ['mask', 'found'],
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
   let m = textureLoad(mask, here, 0).a;
-  let found = textureLoad(near, here, 0);
-  if (m < values.some || m >= values.inside || found.a < values.least) { return color; }
-  let own = textureLoad(layer, here, 0);
+  if (m < values.some || m >= values.inside) { return vec4f(0.0, 0.0, 0.0, 1.0); }
+  ${
+    first
+      ? ''
+      : `let before = textureLoad(found, here, 0);
+  if (!(before.a < values.least)) { return before; }`
+  }
+  if (color.a <= 0.0) { return vec4f(0.0); }
+  return vec4f(color.rgb / color.a, color.a);
+}
+`,
+});
+const FIRST_FOUND = foundPass(true);
+const NEXT_FOUND = foundPass(false);
+
+/** Pixels on the edge no reach has found a color for yet. */
+const NOT_FOUND: PixelTest = {
+  name: 'decontaminate: not found',
+  code: /* wgsl */ `
+fn test(c: vec4f, at: vec2u) -> u32 {
+  return select(0u, 2u, c.a < values.x);
+}
+`,
+};
+
+/** The layer recolored where its mask is partly shown and a color was found. */
+const RECOLOR: PixelPass = {
+  name: 'decontaminate: recolor',
+  values: ['some', 'inside', 'least', 'strength'],
+  pictures: ['mask', 'found'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  let m = textureLoad(mask, here, 0).a;
+  let near = textureLoad(found, here, 0);
+  if (m < values.some || m >= values.inside || near.a < values.least) { return color; }
   let t = values.strength * (1.0 - m);
-  return vec4f(own.rgb + (found.rgb - own.rgb) * t, own.a);
+  return vec4f(color.rgb + (near.rgb - color.rgb) * t, color.a);
 }
 `,
 };
@@ -57,18 +94,19 @@ fn pixel(color: vec4f) -> vec4f {
  * mask, the layer's size) are left to the caller. Returns `layer` itself
  * when the amount is none.
  */
-export function decontaminatedPicture(
+export async function decontaminatedPicture(
   device: GPUDevice,
   layer: Picture,
   mask: Picture,
   amount: number,
-): Picture {
+): Promise<Picture> {
   const strength = Math.max(0, Math.min(100, amount)) / 100;
   if (!strength) return layer;
   // Where a mask in floats would round to a level shown at all, and to
   // one counted as fully shown, as the 8-bit masks are.
   const some = 0.5 / 255;
   const inside = (INSIDE - 0.5) / 255;
+  const least = LEAST_WEIGHT;
   const shown = runPixelPass(
     device,
     INSIDE_PASS,
@@ -76,27 +114,41 @@ export function decontaminatedPicture(
     { inside },
     { pictures: { mask } },
   );
-  const reaches: number[] = [];
-  for (let reach = FIRST_REACH; reach <= LAST_REACH; reach *= 2) {
-    reaches.push(reach);
-  }
   const short = Math.min(layer.width, layer.height);
-  let current = layer;
-  for (const reach of reaches.reverse()) {
-    const near = blurPicture(device, shown, Math.max(1, (reach / 100) * short));
-    const next = runPixelPass(
+  let found: Picture | null = null;
+  try {
+    for (let reach = FIRST_REACH; reach <= LAST_REACH; reach *= 2) {
+      const near = boxBlurPicture(
+        device,
+        shown,
+        Math.max(1, (reach / 100) * short),
+      );
+      const next: Picture = runPixelPass(
+        device,
+        found ? NEXT_FOUND : FIRST_FOUND,
+        near,
+        { some, inside, least },
+        { pictures: { mask, ...(found ? { found } : {}) } },
+      );
+      closePicture(device, near);
+      if (found) closePicture(device, found);
+      found = next;
+      if (reach * 2 > LAST_REACH) break;
+      const { sure } = await testedBoxesOf(device, found, NOT_FOUND, [least]);
+      if (!sure) break;
+    }
+    if (!found) return layer;
+    return runPixelPass(
       device,
       RECOLOR,
-      current,
-      { some, inside, least: LEAST_WEIGHT, strength },
-      { pictures: { layer, mask, near } },
+      layer,
+      { some, inside, least, strength },
+      { pictures: { mask, found } },
     );
-    if (near !== shown) closePicture(device, near);
-    if (current !== layer) closePicture(device, current);
-    current = next;
+  } finally {
+    closePicture(device, shown);
+    if (found) closePicture(device, found);
   }
-  closePicture(device, shown);
-  return current;
 }
 
 /** The alpha under which Defringe takes a pixel as clear: it would round to no level. */
@@ -138,11 +190,11 @@ fn pixel(color: vec4f) -> vec4f {
  * picture is clear take the colors of the nearest ones farther in. A new
  * picture; `picture` is left to the caller.
  */
-export function defringedPicture(
+export async function defringedPicture(
   device: GPUDevice,
   picture: Picture,
   reach: number,
-): Picture {
+): Promise<Picture> {
   const clear = runPixelPass(device, CLEAR_PASS, picture, {
     clear: DEFRINGE_CLEAR,
   });
@@ -156,7 +208,9 @@ export function defringedPicture(
   );
   if (near !== clear) closePicture(device, near);
   closePicture(device, clear);
-  const out = decontaminatedPicture(device, picture, mask, 100);
-  closePicture(device, mask);
-  return out;
+  try {
+    return await decontaminatedPicture(device, picture, mask, 100);
+  } finally {
+    closePicture(device, mask);
+  }
 }

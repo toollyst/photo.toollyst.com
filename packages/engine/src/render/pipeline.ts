@@ -557,7 +557,7 @@ export async function computeStep(
             : null;
         try {
           if (mask && Number(props.maskDecontaminate) > 0) {
-            const clean = decontaminatedPicture(
+            const clean = await decontaminatedPicture(
               device,
               out,
               mask,
@@ -1308,7 +1308,7 @@ export async function computeBoard(
     let mixMask = mask;
     if (mask && Number(props.maskDecontaminate) > 0) {
       // Colors along the mask's soft edge from those fully inside.
-      drawn = decontaminatedPicture(
+      drawn = await decontaminatedPicture(
         device,
         drawn,
         mask,

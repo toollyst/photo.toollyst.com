@@ -291,7 +291,7 @@ export function gpuLayer(kind: string, given = benchProps(kind)) {
           )
         : null;
     if (mask && Number(props.maskDecontaminate) > 0) {
-      const clean = decontaminatedPicture(
+      const clean = await decontaminatedPicture(
         device,
         out,
         mask,

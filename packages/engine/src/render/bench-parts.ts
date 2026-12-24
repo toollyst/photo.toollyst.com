@@ -4,6 +4,12 @@ import type { Placement, Rect } from '../core/types';
 import { MASK_PROPS } from '../layers/mask';
 import { normalizeProps } from '../schema';
 import {
+  FIRST_REACH,
+  INSIDE,
+  LAST_REACH,
+  LEAST_WEIGHT,
+} from '../selection/decontaminate';
+import {
   alphaApart,
   bytesOf,
   fadeMask,
@@ -23,9 +29,11 @@ import {
 } from './exact';
 import { knockedOutPicture, mixedPictures } from './gpu/blend';
 import { blendIfPicture } from './gpu/blend-if';
+import { blurPicture } from './gpu/blur';
 import { decontaminatedPicture } from './gpu/decontaminate';
 import { gpuDevice } from './gpu/device';
 import { gpuMaskOf, keepInsidePicture } from './gpu/mask';
+import { type PixelPass, runPixelPass } from './gpu/pass';
 import {
   closePicture,
   floatsOf,
@@ -614,13 +622,102 @@ export async function parityBlendIf(
   return out;
 }
 
+/** The fully shown pixels of `everyReach`, their colors straight. */
+const REACHED: PixelPass = {
+  name: 'every reach: inside',
+  values: ['inside'],
+  pictures: ['mask'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  if (textureLoad(mask, here, 0).a < values.inside) { return vec4f(0.0); }
+  return color;
+}
+`,
+};
+const RECOLORED: PixelPass = {
+  name: 'every reach: recolor',
+  values: ['some', 'inside', 'least', 'strength'],
+  pictures: ['layer', 'mask', 'near'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  let m = textureLoad(mask, here, 0).a;
+  let found = textureLoad(near, here, 0);
+  if (m < values.some || m >= values.inside || found.a < values.least) { return color; }
+  let own = textureLoad(layer, here, 0);
+  let t = values.strength * (1.0 - m);
+  return vec4f(own.rgb + (found.rgb - own.rgb) * t, own.a);
+}
+`,
+};
+
+/**
+ * Decontaminate Colors with every reach blurred and laid from the widest
+ * in, so the nearest that finds any is the one left: what stopping at the
+ * reach where every pixel has its color (`decontaminatedPicture`) must be
+ * to the bit.
+ */
+function everyReach(
+  device: GPUDevice,
+  layer: Picture,
+  mask: Picture,
+  amount: number,
+): Picture {
+  const some = 0.5 / 255;
+  const inside = (INSIDE - 0.5) / 255;
+  const shown = runPixelPass(
+    device,
+    REACHED,
+    layer,
+    { inside },
+    { pictures: { mask } },
+  );
+  const short = Math.min(layer.width, layer.height);
+  let current = layer;
+  for (let reach = LAST_REACH; reach >= FIRST_REACH; reach /= 2) {
+    const near = blurPicture(device, shown, Math.max(1, (reach / 100) * short));
+    const next = runPixelPass(
+      device,
+      RECOLORED,
+      current,
+      { some, inside, least: LEAST_WEIGHT, strength: amount / 100 },
+      { pictures: { layer, mask, near } },
+    );
+    closePicture(device, near);
+    if (current !== layer) closePicture(device, current);
+    current = next;
+  }
+  closePicture(device, shown);
+  return current;
+}
+
+/** Masks (their alpha, by the row) whose edges are found colors for at the first reach, only farther out, not all of them, and never. */
+const EDGES: Record<string, (down: number) => number> = {
+  narrow: (down) => (down - 0.5) * 60,
+  wide: (down) => down * 1.02,
+  'past every reach': (down) => 0.3 + down * 0.4 + (down > 0.99 ? 1 : 0),
+  'nothing shown': () => 0.5,
+};
+
+/** How many of the picture's floats differ, by their bits. */
+async function bitsApart(device: GPUDevice, a: Picture, b: Picture) {
+  const [x, y] = [await floatsOf(device, a), await floatsOf(device, b)].map(
+    ({ buffer, byteOffset, length }) =>
+      new Uint32Array(buffer, byteOffset, length),
+  );
+  let apart = 0;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) apart++;
+  return apart;
+}
+
 /**
  * Decontaminate Colors on the GPU (`decontaminatedPicture`) against the
  * same steps in floats (`decontaminate` on unrounded levels), as they
  * show: an opaque photo and a see-through layer through a soft ellipse,
  * in full and part way. The 8-bit side reads a see-through layer back
  * from a canvas, so only on the opaque photo, where it rounds once, is it
- * held to a level (`8-bit … opaque`).
+ * held to a level (`8-bit … opaque`). And against every reach worked out
+ * (`everyReach`), to the bit, along edges of any width (`bits … `: how
+ * many floats differ).
  */
 export async function parityDecontaminate(
   width: number,
@@ -650,7 +747,7 @@ export async function parityDecontaminate(
           height,
           amount,
         );
-        const result = decontaminatedPicture(
+        const result = await decontaminatedPicture(
           device,
           gpu[name].picture,
           gpu.mask.picture,
@@ -665,6 +762,21 @@ export async function parityDecontaminate(
           bytesOf(decontaminated(pictures[name], soft, amount)),
           exact,
         );
+      }
+      for (const [edge, alphaAt] of Object.entries(EDGES)) {
+        const alpha = new Float32Array(width * height * 4);
+        for (let i = 0; i < width * height; i++) {
+          alpha[i * 4 + 3] = Math.min(
+            1,
+            Math.max(0, alphaAt(Math.floor(i / width) / (height - 1))),
+          );
+        }
+        const mask = pictureOfFloats(device, width, height, alpha);
+        const { picture } = gpu[name];
+        const stopped = await decontaminatedPicture(device, picture, mask, 70);
+        const all = everyReach(device, picture, mask, 70);
+        out[`bits ${edge} ${name}`] = await bitsApart(device, stopped, all);
+        for (const each of [mask, stopped, all]) closePicture(device, each);
       }
     }
   } finally {

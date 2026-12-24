@@ -27,7 +27,7 @@ export const gpuDecontaminate: GpuRenderer<typeof decontaminate.props> = async (
     context,
   );
   if (!mask) return input;
-  const out = decontaminatedPicture(device, input, mask, props.amount);
+  const out = await decontaminatedPicture(device, input, mask, props.amount);
   closePicture(device, mask);
   return out;
 };
