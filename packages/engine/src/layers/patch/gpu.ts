@@ -1,32 +1,54 @@
-import { layerMaskOf, maskAlphaOf } from '../../render/gpu/mask';
+import { drawnBoxOf } from '../../render/gpu/bounds';
+import { emptyPicture } from '../../render/gpu/empty';
 import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfLevels,
-} from '../../render/gpu/picture';
+  holeOfMask,
+  layerMaskOf,
+  maskAlphaIn,
+  shiftedMask,
+} from '../../render/gpu/mask';
+import { healedPicture } from '../../render/gpu/membrane';
+import { gpuFill } from '../../render/gpu/patch-match';
+import { closePicture, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { brushOfAlpha, GpuRetouch } from '../../render/gpu/retouch';
 import type { MaskValues } from '../../render/mask';
-import { healPatch } from '../../retouch/membrane';
 import {
-  cropOf,
-  filledBox,
-  landedBox,
-  patchPlan,
+  alongPlane,
+  aroundHole,
+  holeOf,
+  landedHole,
+  movedArea,
+  PATCHED,
+  patchOffset,
 } from '../../retouch/patch-area';
-import { inpaint } from '../../retouch/patch-match';
-import type { PixelBox } from '../../retouch/pixels';
+import { type PixelBox, valuesIn } from '../../retouch/pixels';
+import type { PropsOf } from '../../schema';
 import type { patch } from './spec';
 
 /*
  * Worker only. Patch and Content-Aware Move on the GPU (`render.ts`): the
  * area is the layer's mask in floats (`gpuMaskOf`), planned as the 8-bit
- * layer plans it (`retouch/patch-area.ts`); the picture is read where it
- * lands on the GPU, shifted or along the plane, and healed to meet it, or
- * filled where it was moved from, on the CPU on unrounded levels
- * (`healPatch`, `inpaint`); each part painted through the area's alpha.
+ * layer plans it but in the box it is drawn in alone
+ * (`retouch/patch-area.ts`): its alpha stays on the GPU, where it is
+ * patched is read a byte a pixel; along a plane its alpha is read, moved on
+ * the CPU. The picture is read where it lands on the GPU, shifted or along
+ * the plane, and bent to meet it (`render/gpu/membrane.ts`); where it was
+ * moved from is filled as Content-Aware Fill fills
+ * (`render/gpu/patch-match.ts`). Each part is painted through the area's
+ * alpha.
  */
+
+type Props = PropsOf<typeof patch.props>;
+
+/** The area moved along the plane of `props`, its alpha read off the GPU; null on the picture itself, and for a plane that can't be seen. */
+async function areaAlong(device: GPUDevice, mask: Picture, props: Props) {
+  if (!alongPlane(props)) return null;
+  const box = await drawnBoxOf(device, mask);
+  if (!box) return null;
+  const values = await maskAlphaIn(device, mask, box, box);
+  for (let i = 0; i < values.length; i++) values[i] *= 255;
+  return movedArea({ box, values }, mask.width, mask.height, props);
+}
 
 export const gpuPatch: GpuRenderer<typeof patch.props> = async (
   input,
@@ -43,52 +65,86 @@ export const gpuPatch: GpuRenderer<typeof patch.props> = async (
     status,
     context,
   );
-  if (!mask) return retouch.painted;
-  const area = await maskAlphaOf(device, mask);
+  const area = mask && (await holeOfMask(device, mask, PATCHED));
+  if (!area) {
+    if (mask) closePicture(device, mask);
+    return retouch.painted;
+  }
+  // Where it was, to fill, and where it lands: along the plane, or shifted.
+  const { moving, dx, dy, take } = patchOffset(props, width, height);
+  const around = props.mode === 'move' && aroundHole(area, width, height);
+  const along = await areaAlong(device, mask, props);
+  const shift = moving && !along ? { x: dx, y: dy } : { x: 0, y: 0 };
+  const landed = landedHole(
+    along
+      ? { ...along.landing, values: holeOf(along.landing.values) }
+      : {
+          box: {
+            ...area.box,
+            x: area.box.x + shift.x,
+            y: area.box.y + shift.y,
+          },
+          values: area.values,
+        },
+    width,
+    height,
+  );
+  // Each painted through the area's alpha: only the patch, fading in at the
+  // mask's soft edge. The mask is let go before anything as large is made.
+  const wasThere = around && shiftedMask(device, mask, area.box);
+  const lands =
+    landed &&
+    (along
+      ? brushOfAlpha(
+          device,
+          valuesIn(along.landing, landed.box),
+          landed.box.width,
+          landed.box.height,
+        )
+      : shiftedMask(device, mask, landed.box, shift));
   closePicture(device, mask);
-  const { landing, take, mover } = patchPlan(area, width, height, props);
-  /** `part` painted into `box` through `alpha` (the box's part of an area). */
-  const paint = (box: PixelBox, part: Picture, alpha: Float32Array) => {
-    const brush = brushOfAlpha(device, alpha, box.width, box.height);
+  const paint = (box: PixelBox, part: Picture, brush: Picture) => {
     retouch.paint(box, part, brush);
     closePicture(device, brush);
     closePicture(device, part);
   };
   // What the landed patch meets: the picture, filled where it was moved from.
-  const moved = props.mode === 'move' && filledBox(area, width, height);
-  if (moved) {
+  if (around && wasThere) {
     status('Filling where it was…');
-    const { hole, box } = moved;
-    const filled = inpaint(
-      await retouch.read(box, false),
-      cropOf(hole, width, box),
-      { seed: props.seed },
+    const seen = retouch.shown(around, false);
+    const filled = gpuFill(
+      device,
+      seen,
+      {
+        ...area.box,
+        x: area.box.x - around.x,
+        y: area.box.y - around.y,
+      },
+      area.values,
+      undefined,
+      { ...around, x: 0, y: 0 },
+      props.seed,
     );
-    paint(box, pictureOfLevels(device, filled), cropOf(area, width, box));
+    closePicture(device, seen);
+    paint(area.box, filled, wasThere);
   }
-  const landed = landedBox(landing, width, height);
-  if (!landed) return retouch.painted;
-  const { hole, box } = landed;
-  const source = mover
-    ? retouch.moved(box, mover, false)
-    : retouch.shown({ ...box, x: box.x + take.dx, y: box.y + take.dy }, false);
-  // Only the patch, fading in at the mask's soft edge.
-  const alpha = cropOf(landing, width, box);
+  if (!landed || !lands) return retouch.painted;
+  const { box, values: hole } = landed;
+  const copied =
+    (along
+      ? retouch.moved(box, along.mover, false)
+      : retouch.shown(
+          { ...box, x: box.x + take.dx, y: box.y + take.dy },
+          false,
+        )) ?? emptyPicture(device, box.width, box.height);
   if (props.adapt === 'copy') {
-    if (source) paint(box, source, alpha);
+    paint(box, copied, lands);
     return retouch.painted;
   }
-  const copied = new Float32Array(box.width * box.height * 4);
-  if (source) {
-    copied.set(await floatsOf(device, source));
-    closePicture(device, source);
-    for (let i = 0; i < copied.length; i++) copied[i] *= 255;
-  }
-  const healed = healPatch(
-    await retouch.read(box),
-    { width: box.width, height: box.height, data: copied },
-    cropOf(hole, width, box),
-  );
-  paint(box, pictureOfLevels(device, healed), alpha);
+  const met = retouch.shown(box);
+  const healed = await healedPicture(device, met, copied, hole);
+  closePicture(device, met);
+  closePicture(device, copied);
+  paint(box, healed, lands);
   return retouch.painted;
 };

@@ -783,9 +783,14 @@ test('the layers that copy match their strokes and areas worked out in floats', 
     ['heal', 3],
     ['patch', 6],
   ] as const) {
-    const cases = Object.keys(apart).filter((key) => key.startsWith(kind));
+    const cases = Object.keys(apart).filter((key) =>
+      new RegExp(`^${kind} \\d+( at half)?$`).test(key),
+    );
     expect(cases, kind).toHaveLength(2 * count);
   }
+  // Where a move filled, the parallel fill's very bits.
+  expect(apart['patch 5, its fill']).toBe(0);
+  expect(apart['patch 5 at half, its fill']).toBe(0);
   for (const [name, levels] of Object.entries(apart)) {
     expect.soft(levels, name).toBeLessThanOrEqual(255 / 4096);
   }

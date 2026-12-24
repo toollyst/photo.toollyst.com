@@ -28,7 +28,6 @@ import { REMOVE_SIZE, removeModel } from '../layers/inpaint/model-fill';
 import { fillParts, holeOfAlpha, holeOnSquare } from '../layers/inpaint/parts';
 import { upscaler } from '../layers/upscale/model';
 import { guidedFilter } from '../retouch/guided-filter';
-import { inpaintParallel } from '../retouch/patch-match-parallel';
 import type { LevelPixels } from '../retouch/pixels';
 import { smoothSkin } from '../retouch/skin';
 import { dilate } from '../retouch/spot';
@@ -46,7 +45,7 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { LevelCanvas } from './bench-retouch';
+import { exactTextureFill, LevelCanvas } from './bench-retouch';
 import { exactBlur, exactDecontaminated } from './exact';
 import { assetPictures } from './gpu/asset-pictures';
 import { rgbaOf } from './gpu/color';
@@ -549,31 +548,6 @@ async function maskFloats(props: Props, from: From) {
   const alpha = await maskAlphaOf(device, mask);
   closePicture(device, mask);
   return alpha;
-}
-
-/**
- * The texture fill of `area` of the picture (0–1 floats, `width` wide) by
- * the GPU's parallel fill's reference, on the picture's very floats, as
- * levels.
- */
-function exactTextureFill(
-  floats: Float32Array,
-  width: number,
-  area: { x: number; y: number; width: number; height: number },
-  own: Uint8Array,
-  seed: number,
-  avoid?: Uint8Array,
-): LevelPixels {
-  const crop = new Float32Array(area.width * area.height * 4);
-  for (let y = 0; y < area.height; y++) {
-    const from = ((y + area.y) * width + area.x) * 4;
-    crop.set(floats.subarray(from, from + area.width * 4), y * area.width * 4);
-  }
-  const filled = inpaintParallel(crop, area.width, area.height, own, {
-    seed,
-    avoid,
-  });
-  return { width: area.width, height: area.height, data: levelsIn(filled) };
 }
 
 /**

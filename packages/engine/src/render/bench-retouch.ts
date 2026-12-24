@@ -11,8 +11,14 @@ import {
   type PatchSettings,
   patchPlan,
 } from '../retouch/patch-area';
-import { inpaint } from '../retouch/patch-match';
-import { clipBox, type LevelPixels, type PixelBox } from '../retouch/pixels';
+import { inpaintParallel } from '../retouch/patch-match-parallel';
+import {
+  boundsOf,
+  clipBox,
+  type LevelPixels,
+  type PixelBox,
+  valuesIn,
+} from '../retouch/pixels';
 import {
   isFlatPlane,
   type PlaneEdges,
@@ -378,22 +384,81 @@ function exactHeal(props: Props, canvas: LevelCanvas) {
   }
 }
 
-/** The exact Patch, on the area the GPU's mask gives (the mask has its own checks). */
-function exactPatch(props: Props, canvas: LevelCanvas, area: Float32Array) {
+/**
+ * The texture fill of `area` of the picture (0–1 floats, `width` wide) by
+ * the GPU's parallel fill's reference, on the picture's very floats.
+ */
+function textureFill(
+  floats: Float32Array,
+  width: number,
+  area: { x: number; y: number; width: number; height: number },
+  own: Uint8Array,
+  seed: number,
+  avoid?: Uint8Array,
+): Float32Array {
+  const crop = new Float32Array(area.width * area.height * 4);
+  for (let y = 0; y < area.height; y++) {
+    const from = ((y + area.y) * width + area.x) * 4;
+    crop.set(floats.subarray(from, from + area.width * 4), y * area.width * 4);
+  }
+  return inpaintParallel(crop, area.width, area.height, own, { seed, avoid });
+}
+
+/** `textureFill` as levels. */
+export const exactTextureFill = (
+  ...[floats, width, area, ...how]: Parameters<typeof textureFill>
+): LevelPixels => ({
+  width: area.width,
+  height: area.height,
+  data: levelsIn(textureFill(floats, width, area, ...how)),
+});
+
+/**
+ * The exact Patch, on the area the GPU's mask gives (the mask has its own
+ * checks): planned over the whole picture (`patchPlan`), where the GPU
+ * plans in the area's own box; filled where it was moved from by the
+ * parallel fill from the picture's very `floats`. Gives that fill's floats
+ * where they show as they are (the area all in, nothing landed on them),
+ * NaN elsewhere.
+ */
+function exactPatch(
+  props: Props,
+  canvas: LevelCanvas,
+  area: Float32Array,
+  floats: Float32Array,
+) {
   const { width, height } = canvas;
   const settings = props as unknown as PatchSettings;
   const { landing, take, mover } = patchPlan(area, width, height, settings);
   const moving = props.mode === 'move' && filledBox(area, width, height);
+  const bare = new Float32Array(floats.length).fill(Number.NaN);
   if (moving) {
     const { hole, box } = moving;
-    const filled = inpaint(canvas.read(box, false), cropOf(hole, width, box), {
-      seed: Number(props.seed),
-    });
-    canvas.paint(box, filled, cropOf(area, width, box));
+    const own = cropOf(hole, width, box);
+    const seed = Number(props.seed);
+    const filled = textureFill(floats, width, box, own, seed);
+    // Only the hole's own box, as the GPU's fill gives it.
+    const bounds = boundsOf(hole, width, height) ?? box;
+    const drawn = { box: bounds, values: cropOf(area, width, bounds) };
+    canvas.paint(
+      box,
+      { width: box.width, height: box.height, data: levelsIn(filled) },
+      valuesIn(drawn, box),
+    );
+    for (let i = 0; i < own.length; i++) {
+      const x = (i % box.width) + box.x;
+      const p = (Math.floor(i / box.width) + box.y) * width + x;
+      if (area[p] < 255) continue;
+      bare.set(filled.subarray(i * 4, i * 4 + 4), p * 4);
+    }
   }
   const landed = landedBox(landing, width, height);
-  if (!landed) return;
+  if (!landed) return bare;
   const { hole, box } = landed;
+  for (let y = box.y; y < box.y + box.height; y++) {
+    const row = y * width + box.x;
+    bare.fill(Number.NaN, row * 4, (row + box.width) * 4);
+  }
   const source = (mover
     ? canvas.along(box, sourcesIn(box, mover), false)
     : canvas.read(
@@ -409,6 +474,17 @@ function exactPatch(props: Props, canvas: LevelCanvas, area: Float32Array) {
       ? source
       : healPatch(canvas.read(box), source, cropOf(hole, width, box));
   canvas.paint(box, made, cropOf(landing, width, box));
+  return bare;
+}
+
+/** How many of `bare`'s floats (`exactPatch`) `made` has other bits for. */
+function bitsApart(made: Float32Array, bare: Float32Array) {
+  const [a, b] = [made, bare].map((of) => new Uint32Array(of.buffer));
+  let count = 0;
+  for (let i = 0; i < bare.length; i++) {
+    if (!Number.isNaN(bare[i]) && a[i] !== b[i]) count++;
+  }
+  return count;
 }
 
 /** The bench's pictures at `width` × `height`, as bitmaps and on the GPU. */
@@ -444,7 +520,8 @@ function picturesOf(device: GPUDevice, width: number, height: number) {
  * Each case's GPU picture (what the layer paints, before it is laid over
  * its input) against the same strokes worked out on the CPU in unrounded
  * levels (`LevelCanvas`), as they show, at full size (`kind n`) and as a
- * preview (`kind n at half`), in levels of 255.
+ * preview (`kind n at half`), in levels of 255; where a move filled, the
+ * floats whose bits are not the parallel fill's (`kind n, its fill`).
  */
 export async function exactRetouches(
   width: number,
@@ -497,7 +574,15 @@ export async function exactRetouches(
               for (let i = 0; i < area.length; i++)
                 area[i] = alpha[i * 4 + 3] * 255;
             }
-            exactPatch(props, canvas, area);
+            const bare = exactPatch(
+              props,
+              canvas,
+              area,
+              await floatsOf(device, input),
+            );
+            if (!bare.every(Number.isNaN)) {
+              out[`${kind} ${n}${at}, its fill`] = bitsApart(floats, bare);
+            }
           }
           out[`${kind} ${n}${at}`] = shownApart(
             floats,
