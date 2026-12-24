@@ -123,7 +123,7 @@ test('an agent allowed to change the photos directly needs no Accept', async ({
 test('an agent locks and duplicates a layer as the layer stack does, and undoes', async ({
   page,
 }) => {
-  const { layers, layerRows } = ui(page);
+  const { layerRows } = ui(page);
   const added = await invert(page, 'auto');
   const stepId = added.data.stepId as string;
   const act = (action: string) =>
@@ -141,7 +141,7 @@ test('an agent locks and duplicates a layer as the layer stack does, and undoes'
     );
   await act('lock');
   await expect(
-    layers.getByRole('button', { name: 'Unlock', includeHidden: true }),
+    layerRows.getByRole('button', { name: 'Unlock', includeHidden: true }),
   ).toHaveCount(1);
   const copy = await act('duplicate');
   expect(copy.data.copyId).toEqual(expect.any(String));
