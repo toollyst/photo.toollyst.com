@@ -5,6 +5,7 @@
 # machine was too busy to judge by.
 #   pnpm bench:engine
 #   PERF_ROWS='transform 45° + fill; slider' pnpm bench:engine   only those
+#     (a name there is no row of fails, before anything is measured)
 # It needs the network: the packages, Chromium, and for one row the real
 # denoise model (about 91 MB, and ONNX Runtime); without it that row alone
 # fails. What it can be told is in apps/web/test-e2e/engine/
@@ -24,6 +25,7 @@ export NEXT_PUBLIC_E2E=true NEXT_PUBLIC_ADS_ENABLED=false NEXT_PUBLIC_ANALYTICS_
 export PERF=1 PERF_ENGINES=gpu PERF_PASSES="${PERF_PASSES:-3}" PERF_SIZES="${PERF_SIZES:-24mp,preview}"
 export PERF_ONLY="${PERF_ONLY:-layers,gallery,chain,slider,export,denoise,passes,screen}"
 export PERF_FILE="${PERF_FILE:-$PWD/bench-engine/results.json}"
+[[ "$PERF_FILE" = /* ]] || PERF_FILE="$PWD/$PERF_FILE"
 mkdir -p "$(dirname "$PERF_FILE")"
 awake=()
 project=engine-gpu-performance
@@ -40,14 +42,28 @@ if [ -z "${NOBUILD:-}" ]; then
   pnpm --filter @photo/web exec playwright install chromium
   pnpm --filter @photo/web build
 fi
-measure() {
+bench() {
   "${awake[@]+"${awake[@]}"}" pnpm --filter @photo/web exec playwright test engine/gpu-performance \
-    --project="$project" --workers=1 --retries=0 --reporter=line || echo "Some rows failed: they are in the table."
+    --project="$project" --workers=1 --retries=0 --reporter=line "$@"
 }
-# A round before this run's is not this run's.
-rm -f "$PERF_FILE"
+measure() {
+  bench && return
+  if [ -s "$PERF_FILE" ]; then echo "Some rows failed: they are in the table."; fi
+}
+# A name there is no row of ends the command here: the sections that read no
+# names would be measured all the same.
+if [ -n "${PERF_ROWS:-}${PERF_SKIP:-}" ]; then
+  bench --grep='the rows asked for are rows'
+fi
 again="${PERF_FILE%.json}.again"
+table="${PERF_FILE%.json}.md"
+# A round before this run's is not this run's.
+rm -f "$PERF_FILE" "$again" "$table"
 measure
+if [ ! -s "$PERF_FILE" ]; then
+  echo "Nothing was measured: why is above." >&2
+  exit 1
+fi
 for round in 1 2; do
   [ "$(uname)" = Darwin ] && [ -s "$again" ] || break
   echo "Too busy to judge, taken again: $(cat "$again")"
@@ -55,4 +71,4 @@ for round in 1 2; do
 done
 [ -s "$again" ] && echo "Still too busy to judge: $(cat "$again")"
 echo "The numbers: $PERF_FILE"
-echo "The table:   ${PERF_FILE%.json}.md"
+if [ -s "$table" ]; then echo "The table:   $table"; fi
