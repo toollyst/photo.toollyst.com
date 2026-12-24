@@ -2,8 +2,8 @@
  * HEIF files (HEIC, AVIF) put together here by the spec (ISO/IEC
  * 14496-12 and 23008-12) for tests: the boxes that say what the main
  * picture is (its codec's configuration with its bits, `pixi`, an nclx or
- * ICC `colr`, `irot`, `imir`), and no coded picture, which tests' stand-in
- * decoders give. Bytes in code, never files kept.
+ * ICC `colr`, `irot`, `imir`), and no coded picture (four bytes stand for
+ * it), which tests' stand-in decoders give. Bytes in code, never files kept.
  */
 
 export type HeifTestFile = {
@@ -135,16 +135,33 @@ export function heifTestFile(spec: HeifTestFile): Uint8Array {
   const infe = (id: number, type: string) =>
     fullBox('infe', 2, 0, u16(id), u16(0), ascii(type), [0]);
   const items = spec.grid ? [infe(1, 'grid'), infe(2, item)] : [infe(1, item)];
-  const meta = fullBox(
-    'meta',
-    0,
-    0,
-    fullBox('hdlr', 0, 0, u32(0), ascii('pict'), u32(0), u32(0), u32(0), [0]),
-    fullBox('pitm', 0, 0, u16(1)),
-    fullBox('iinf', 0, 0, u16(items.length), ...items),
-    box('iprp', box('ipco', ...properties), ipma),
-  );
   // An empty coded picture: the stand-in decoders give the samples.
   const mdat = box('mdat', [0, 0, 0, 0]);
-  return Uint8Array.from([...ftyp, ...meta, ...mdat]);
+  const meta = (at: number) =>
+    fullBox(
+      'meta',
+      0,
+      0,
+      fullBox('hdlr', 0, 0, u32(0), ascii('pict'), u32(0), u32(0), u32(0), [0]),
+      fullBox('pitm', 0, 0, u16(1)),
+      fullBox(
+        'iloc',
+        0,
+        0,
+        u16(0x4400),
+        u16(items.length),
+        items.flatMap((_, k) => [
+          ...[k + 1, 0, 1].flatMap(u16),
+          ...u32(at),
+          ...u32(4),
+        ]),
+      ),
+      fullBox('iinf', 0, 0, u16(items.length), ...items),
+      box('iprp', box('ipco', ...properties), ipma),
+    );
+  return Uint8Array.from([
+    ...ftyp,
+    ...meta(ftyp.length + meta(0).length + 8),
+    ...mdat,
+  ]);
 }

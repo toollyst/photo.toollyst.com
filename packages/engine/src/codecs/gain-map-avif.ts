@@ -5,6 +5,7 @@ import {
   isoMetadata,
   readIsoMetadata,
 } from './gain-map';
+import { box, full, u16, u32 } from './heif-boxes';
 import { type HeifTransform, heifInfoOf, isHeifFile } from './heif-file';
 import { boxText, type HeifItems, heifItemsOf } from './heif-items';
 import { joined, latin1 } from './jpeg-segments';
@@ -22,26 +23,6 @@ type Bytes = Uint8Array<ArrayBuffer>;
 
 /** What an AVIF's colors are said by: numbers, or a profile. */
 export type AvifColors = Cicp | { icc: Uint8Array };
-
-const u16 = (...values: number[]) =>
-  Uint8Array.from(values.flatMap((v) => [(v >> 8) & 255, v & 255]));
-const u32 = (...values: number[]) =>
-  Uint8Array.from(
-    values.flatMap((v) => [
-      (v >>> 24) & 255,
-      (v >>> 16) & 255,
-      (v >>> 8) & 255,
-      v & 255,
-    ]),
-  );
-
-const box = (type: string, ...parts: Uint8Array[]): Bytes => {
-  const size = parts.reduce((sum, part) => sum + part.length, 8);
-  return joined([u32(size), latin1(type), ...parts]);
-};
-/** A box that starts with its version and flags. */
-const full = (type: string, flags: number, ...parts: Uint8Array[]) =>
-  box(type, u32(flags), ...parts);
 
 const colorBox = (colors: AvifColors) =>
   'icc' in colors

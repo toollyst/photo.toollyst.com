@@ -47,7 +47,13 @@ export function boxesIn(
 /** A property an item has: its 1-based place in the file's list, and whether a reader must know it. */
 export type HeifProperty = { index: number; essential: boolean };
 
-export type HeifItem = { id: number; type: string; hidden: boolean };
+export type HeifItem = {
+  id: number;
+  type: string;
+  hidden: boolean;
+  /** What the data of a `mime` item is (XMP: `application/rdf+xml`). */
+  content?: string;
+};
 
 /** One item's word on others: `dimg` (made from them, in order), `auxl` (its alpha) … */
 export type HeifReference = { type: string; from: number; to: number[] };
@@ -125,21 +131,31 @@ function readPlaces(
   return places;
 }
 
+/** The text at `at`, up to its nul. */
+function textAt(bytes: Uint8Array, at: number, end: number): string {
+  const text = bytes.subarray(at, end);
+  const nul = text.indexOf(0);
+  return new TextDecoder().decode(nul < 0 ? text : text.subarray(0, nul));
+}
+
 /** The items' types (`iinf`). */
 function readItems(bytes: Uint8Array, view: DataView, iinf: Box): HeifItem[] {
   const short = bytes[iinf.start] === 0;
   const boxes = boxesIn(bytes, view, iinf.start + (short ? 6 : 8), iinf.end);
-  return (boxes ?? []).flatMap(({ type, start }) => {
+  return (boxes ?? []).flatMap(({ type, start, end }) => {
     const version = bytes[start];
     if (type !== 'infe' || version < 2) return [];
     const wide = version > 2;
-    return [
-      {
-        id: wide ? view.getUint32(start + 4) : view.getUint16(start + 4),
-        type: boxText(bytes, start + (wide ? 10 : 8)),
-        hidden: (bytes[start + 3] & 1) === 1,
-      },
-    ];
+    const at = start + (wide ? 10 : 8);
+    const item = {
+      id: wide ? view.getUint32(start + 4) : view.getUint16(start + 4),
+      type: boxText(bytes, at),
+      hidden: (bytes[start + 3] & 1) === 1,
+    };
+    if (item.type !== 'mime') return [item];
+    // Its name, then what it holds.
+    const name = textAt(bytes, at + 4, end);
+    return [{ ...item, content: textAt(bytes, at + 4 + name.length + 1, end) }];
   });
 }
 

@@ -12,6 +12,7 @@
 
 export { PHOTO_FILTERS } from './adjust/channels';
 export { encodeApng } from './codecs/apng';
+export { avifWithXmp } from './codecs/avif-xmp';
 export type { Deflater } from './codecs/deflate';
 export { densityOf, withDensity } from './codecs/density';
 export {

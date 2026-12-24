@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { avifWithXmp } from '../../src/codecs/avif-xmp';
 import { withDensity } from '../../src/codecs/density';
 import {
   type GainMapNumbers,
@@ -349,5 +350,125 @@ describe('an AVIF with a gain map', () => {
     const named = avifWithColors(base, { icc: profile });
     expect(heifInfoOf(named)?.icc).toEqual(profile);
     expect(dataOf(named, 1)).toEqual(Array(500).fill(1));
+  });
+});
+
+describe('what is said about a photo, in an AVIF', () => {
+  const xmpItem = (bytes: Uint8Array) => {
+    const file = heifItemsOf(bytes);
+    const items = (file?.items ?? []).filter(({ type }) => type === 'mime');
+    expect(items).toHaveLength(1);
+    const [item] = items;
+    expect(item.content).toBe('application/rdf+xml');
+    // About the picture the file opens as.
+    expect(file?.references.filter(({ from }) => from === item.id)).toEqual([
+      { type: 'cdsc', from: item.id, to: [file?.primary] },
+    ]);
+    return new TextDecoder().decode(Uint8Array.from(dataOf(bytes, item.id)));
+  };
+  const dataOf = (bytes: Uint8Array, id: number) =>
+    (heifItemsOf(bytes)?.placesOf.get(id) ?? []).flatMap(({ start, end }) => [
+      ...bytes.subarray(start, end),
+    ]);
+  const base = avif(new Uint8Array(500).fill(1), new Uint8Array(40).fill(2), 3);
+  const gained = gainMapAvif(base, avif(new Uint8Array(90).fill(7)), numbers, {
+    primaries: 12,
+    transfer: 13,
+  });
+
+  it('is put beside its pictures: every one of them, and its gain map, as it was', () => {
+    for (const file of [avif(new Uint8Array(300).fill(4)), base, gained]) {
+      let asked: string | null | undefined;
+      const said = avifWithXmp(file, (before) => {
+        asked = before;
+        return '<x>© Someone</x>';
+      }) as Uint8Array;
+      expect(asked).toBeNull();
+      expect(xmpItem(said)).toBe('<x>© Someone</x>');
+      for (const { id } of heifItemsOf(file)?.items ?? []) {
+        expect(dataOf(said, id)).toEqual(dataOf(file, id));
+      }
+      expect(heifInfoOf(said)).toEqual(heifInfoOf(file));
+      const [now, before] = [said, file].map((each) => heifItemsOf(each));
+      expect(now?.references.slice(0, -1)).toEqual(before?.references);
+      expect(now?.alternatives).toEqual(before?.alternatives);
+      // Before the pictures: a reader of the file's start finds it.
+      const [place] = now?.placesOf.get(now.items.at(-1)?.id ?? 0) ?? [];
+      const [picture] = now?.placesOf.get(now.primary) ?? [];
+      expect(place.end).toBeLessThanOrEqual(picture.start);
+    }
+    const found = avifGainMap(avifWithXmp(gained, () => '<x/>') as Uint8Array);
+    expect(found?.numbers).toEqual(numbers);
+    expect(dataOf(found?.gain as Uint8Array, 3)).toEqual(Array(90).fill(7));
+  });
+
+  it('takes the place of what it said before, handed over, none of it left', () => {
+    const once = avifWithXmp(gained, () => '<x>An older title</x>');
+    const twice = avifWithXmp(once as Uint8Array, (before) =>
+      `${before}`.replace('An older', 'A'),
+    ) as Uint8Array;
+    expect(xmpItem(twice)).toBe('<x>A title</x>');
+    expect(new TextDecoder('latin1').decode(twice)).not.toContain('older');
+    expect(dataOf(twice, 1)).toEqual(Array(500).fill(1));
+    expect(avifGainMap(twice)?.numbers).toEqual(numbers);
+  });
+
+  it('keeps an item whose data is in the list’s own box, ids of four bytes', () => {
+    // A grid of one picture, as libheif writes it: how it is laid out in `idat`.
+    const meta = (at: number) =>
+      box(
+        'meta',
+        word(0),
+        box('pitm', word(0), Uint8Array.of(0, 1)),
+        box(
+          'iloc',
+          word(0x01000000),
+          Uint8Array.of(0x44, 0, 0, 2),
+          joined([Uint8Array.of(0, 1, 0, 1, 0, 0, 0, 1), word(2), word(6)]),
+          joined([Uint8Array.of(0, 2, 0, 0, 0, 0, 0, 1), word(at), word(30)]),
+        ),
+        box(
+          'iinf',
+          word(0x01000000),
+          word(2),
+          ...['grid', 'av01'].map((type, k) =>
+            box(
+              'infe',
+              word(0x02000000),
+              Uint8Array.of(0, k + 1, 0, 0),
+              latin1(`${type}\0`),
+            ),
+          ),
+        ),
+        box(
+          'iref',
+          word(0x01000000),
+          box('dimg', word(1), Uint8Array.of(0, 1), word(2)),
+        ),
+        box('iprp', box('ipco'), box('ipma', word(0), word(0))),
+        box('idat', Uint8Array.of(9, 9, 5, 5, 5, 5, 5, 5)),
+      );
+    const brands = box('ftyp', latin1('avif'), word(0), latin1('mif1'));
+    const file = joined([
+      brands,
+      meta(brands.length + meta(0).length + 8),
+      box('mdat', new Uint8Array(30).fill(8)),
+    ]);
+    const said = avifWithXmp(file, () => '<x>words</x>') as Uint8Array;
+    expect(xmpItem(said)).toBe('<x>words</x>');
+    expect(dataOf(said, 1)).toEqual(Array(6).fill(5));
+    expect(dataOf(said, 2)).toEqual(Array(30).fill(8));
+    expect(heifItemsOf(said)?.references[0]).toEqual({
+      type: 'dimg',
+      from: 1,
+      to: [2],
+    });
+  });
+
+  it('is not put where the rest would be lost: a sequence, a broken file, another format', () => {
+    const say = () => '<x/>';
+    expect(avifWithXmp(joined([base, box('moov')]), say)).toBeNull();
+    expect(avifWithXmp(base.subarray(0, 100), say)).toBeNull();
+    expect(avifWithXmp(jpeg(1, 50), say)).toBeNull();
   });
 });
