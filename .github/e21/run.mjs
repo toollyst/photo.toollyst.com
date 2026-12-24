@@ -38,32 +38,12 @@ const browser = await chromium.launch({
 });
 const small = process.argv[2] === 'small';
 const jobs = small
-  ? [
-      ['info'],
-      ['finest', 304, 540, 1],
-      ['solve', 304, 540, [1e6, 1e8], 1],
-      ['small', 46, 46, 10, 1],
-      ['split', 600, 400],
-    ]
+  ? [['info'], ['finest', 304, 540, 1]]
   : [
       ['info'],
       ['finest', 904, 1604],
       ['finest', 5404, 3604],
       ['finest', 6000, 4000],
-      ['solve', 904, 1604, [25e6, 50e6, 100e6, 200e6, 1e12]],
-      ['solve', 5404, 3604, [25e6, 50e6, 100e6, 200e6, 1e12]],
-      ['solve', 6000, 4000, [25e6, 50e6, 100e6, 200e6, 1e12]],
-      ['small', 46, 46, 100],
-      ['small', 46, 46, 1],
-      ['small', 90, 90, 1],
-      ['small', 128, 128, 1],
-      ['small', 200, 200, 1],
-      ['small', 300, 300, 1],
-      ['small', 500, 500, 1],
-      ['small', 904, 1604, 1],
-      ['split', 2048, 1365],
-      ['split', 6000, 4000],
-      ['finest', 5404, 3604],
     ];
 const said = async () => {
   const page = await browser.newPage();
