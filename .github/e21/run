@@ -1,8 +1,12 @@
 # What the workflow E-21 speed runs, sourced: `use` a build, `perf` its rows.
-# Asked again: how long each submit holds the GPU, handed over alone.
+# Asked again: the membrane's buffer kept for the next box of its size.
 rows='patch;patch person;patch 81 %;heal;heal 100 spots;red-eye;red-eye pet;red-eye pet, bright sky;red-eye, red dress'
 use b
 for turn in 1 2 3; do
   echo "== asked of the GPU $turn"
   PERF_ONLY=asks PERF_RUNS=5 PERF_SIZES=24mp PERF_ROWS="$rows" PERF_FILE="$OUT_E21/asks$turn.json" perf
+  for size in 24mp preview; do
+    echo "== b$turn $size"
+    PERF_ONLY=layers PERF_RUNS=3 PERF_SIZES=$size PERF_ROWS="$rows;move person;move large hole;move person, plane" PERF_FILE="$OUT_E21/b$turn-$size.json" perf
+  done
 done
