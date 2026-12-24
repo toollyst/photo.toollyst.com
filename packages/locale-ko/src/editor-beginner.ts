@@ -171,6 +171,8 @@ export const editorBeginner: Messages = {
   'The smallest files. Takes longer to make.':
     '가장 작은 파일입니다. 만드는 데 더 걸립니다.',
   'Making the AVIF…': 'AVIF 만드는 중…',
+  'Show as on a screen without HDR': 'HDR이 아닌 화면처럼 보기',
+  'Show light brighter than white': '흰색보다 밝은 빛 보기',
   'Making the AVIF… {done} of {total}': 'AVIF 만드는 중… {total}개 중 {done}',
   'Brighter than white on an HDR screen, the ordinary picture elsewhere.':
     'HDR 화면에서는 흰색보다 밝게, 다른 곳에서는 보통 사진으로 보입니다.',

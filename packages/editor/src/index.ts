@@ -168,6 +168,8 @@ export {
 } from './features/combine-shapes';
 export {
   ImageStage,
+  setHdrView,
+  useHdrToggle,
   useStageView,
   ZOOM_LEVELS,
   type ZoomTo,

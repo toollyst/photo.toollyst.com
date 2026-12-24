@@ -11,6 +11,7 @@ import {
 import { useEngineLosses } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
+import { useShowsPastWhite } from '../model/hdr-view';
 
 /**
  * Something the stage can show: a file by URL, or pixels that live in the
@@ -57,25 +58,7 @@ const frameSide = (size: { width: number; height: number }, full: number) => {
 /** Device pixels per frame pixel past which pixels show as squares, as in an image editor. */
 const PIXELATED = 3;
 
-/**
- * Draws worker pixels at display resolution. The worker scales them down
- * first, so a 48 MP photo costs the page only what the screen shows. Keeps
- * the last picture until the next one is ready.
- */
-function FrameCanvas({
-  photoId,
-  frameKey,
-  version,
-  preview,
-  size,
-  clip,
-  full,
-  thumbUrl,
-  alt,
-  className,
-  onReady,
-  hidden = false,
-}: {
+type FrameProps = {
   photoId: string;
   frameKey: string;
   version: string;
@@ -91,13 +74,28 @@ function FrameCanvas({
   onReady?: () => void;
   /** The last picture, kept under the next one: not announced. */
   hidden?: boolean;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
-  /** The bitmap on screen, closed once the next one replaces it. */
-  const shown = useRef<ImageBitmap | null>(null);
+};
+
+/**
+ * Hands `take` the frame each time it changes, fetched at `side` pixels;
+ * `hdr` with its light past white. The bitmap is `take`'s to close.
+ */
+function useFrame(
+  {
+    photoId,
+    frameKey,
+    version,
+    preview,
+    size,
+    full,
+  }: Pick<
+    FrameProps,
+    'photoId' | 'frameKey' | 'version' | 'preview' | 'size' | 'full'
+  >,
+  hdr: boolean,
+  take: (bitmap: ImageBitmap) => void,
+) {
   const side = frameSide(size, full);
-  const part = clip ?? { x: 0, y: 0, width: size.width, height: size.height };
   // A lost GPU device: the frame is asked for again, drawn on the new one.
   const losses = useEngineLosses();
 
@@ -106,15 +104,10 @@ function FrameCanvas({
     if (!side) return;
     let cancelled = false;
     renderEngine
-      .frame(photoId, frameKey, { maxSide: side, preview })
+      .frame(photoId, frameKey, { maxSide: side, preview, hdr })
       .then((next) => {
-        if (cancelled) {
-          next.close();
-          return;
-        }
-        shown.current?.close();
-        shown.current = next;
-        setBitmap(next);
+        if (cancelled) next.close();
+        else take(next);
       })
       .catch(() => {
         // Not calculated yet; the next version brings it.
@@ -122,7 +115,42 @@ function FrameCanvas({
     return () => {
       cancelled = true;
     };
-  }, [photoId, frameKey, version, side, preview, losses]);
+  }, [photoId, frameKey, version, side, preview, hdr, take, losses]);
+}
+
+/** The thumbnail while there is no frame yet. */
+const Waiting = ({
+  thumbUrl,
+  className,
+}: Pick<FrameProps, 'thumbUrl' | 'className'>) =>
+  thumbUrl ? (
+    <Image
+      src={thumbUrl}
+      alt=""
+      fill
+      unoptimized
+      className={cn('object-contain blur-sm', className)}
+    />
+  ) : null;
+
+/**
+ * Draws worker pixels at display resolution. The worker scales them down
+ * first, so a 48 MP photo costs the page only what the screen shows. Keeps
+ * the last picture until the next one is ready.
+ */
+function FrameCanvas(props: FrameProps) {
+  const { size, clip, thumbUrl, alt, className, onReady, hidden } = props;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
+  /** The bitmap on screen, closed once the next one replaces it. */
+  const shown = useRef<ImageBitmap | null>(null);
+  const part = clip ?? { x: 0, y: 0, width: size.width, height: size.height };
+  const take = useCallback((next: ImageBitmap) => {
+    shown.current?.close();
+    shown.current = next;
+    setBitmap(next);
+  }, []);
+  useFrame(props, false, take);
 
   useEffect(
     () => () => {
@@ -177,14 +205,8 @@ function FrameCanvas({
 
   return (
     <>
-      {!bitmap && thumbUrl && !onReady ? (
-        <Image
-          src={thumbUrl}
-          alt=""
-          fill
-          unoptimized
-          className={cn('object-contain blur-sm', className)}
-        />
+      {!bitmap && !onReady ? (
+        <Waiting thumbUrl={thumbUrl} className={className} />
       ) : null}
       <canvas
         ref={canvasRef}
@@ -203,10 +225,64 @@ function FrameCanvas({
   );
 }
 
-/** Which element shows an image: worker frames of one node share it as they update. */
-const slotOf = (image: StageImage) =>
+/**
+ * The same with light past white (`useShowsPastWhite`): the worker's frame,
+ * in half floats, becomes the canvas itself, and the screen shows it as
+ * bright as it can. A 2D canvas would cut it at white. The whole picture is
+ * the canvas's, moved and zoomed as an element, so nothing is drawn as it
+ * moves.
+ */
+function HdrFrameCanvas(props: FrameProps) {
+  const { size, thumbUrl, alt, className, onReady, hidden } = props;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** The frame's width in its own pixels; null before the first. */
+  const [across, setAcross] = useState<number | null>(null);
+  const take = useCallback((next: ImageBitmap) => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('bitmaprenderer');
+    if (!canvas || !context) {
+      next.close();
+      return;
+    }
+    const { width, height } = next;
+    // A new size empties the canvas: filled again before it is painted.
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    context.transferFromImageBitmap(next);
+    setAcross(width);
+  }, []);
+  useFrame(props, true, take);
+  useLayoutEffect(() => {
+    if (across !== null) onReady?.();
+  }, [across, onReady]);
+  const ratio = typeof window === 'undefined' ? 1 : window.devicePixelRatio;
+  const squares = across && (size.width * ratio) / across >= PIXELATED;
+  return (
+    <>
+      {across === null && !onReady ? (
+        <Waiting thumbUrl={thumbUrl} className={className} />
+      ) : null}
+      <canvas
+        ref={canvasRef}
+        role={hidden ? undefined : 'img'}
+        aria-label={hidden ? undefined : alt}
+        aria-hidden={hidden || undefined}
+        data-hdr
+        className={cn(
+          'absolute top-0 left-0',
+          squares && '[image-rendering:pixelated]',
+          className,
+        )}
+        style={{ width: size.width, height: size.height }}
+      />
+    </>
+  );
+}
+
+/** Which element shows an image: worker frames of one node share it as they update, those with light past white another. */
+const slotOf = (image: StageImage, hdr: boolean) =>
   image.frame
-    ? `frame:${image.frame.photoId}:${image.frame.key}`
+    ? `frame:${image.frame.photoId}:${image.frame.key}${hdr ? ':hdr' : ''}`
     : `url:${image.url ?? image.thumbUrl ?? ''}`;
 
 function Layer({
@@ -217,10 +293,12 @@ function Layer({
   className,
   onReady,
   hidden = false,
-}: StageLayerProps & { onReady?: () => void; hidden?: boolean }) {
+  hdr,
+}: StageLayerProps & { onReady?: () => void; hidden?: boolean; hdr: boolean }) {
   if (image.frame) {
+    const Canvas = hdr ? HdrFrameCanvas : FrameCanvas;
     return (
-      <FrameCanvas
+      <Canvas
         photoId={image.frame.photoId}
         frameKey={image.frame.key}
         version={image.frame.version}
@@ -261,16 +339,14 @@ export function StageLayer({
   clip,
   className,
 }: StageLayerProps) {
-  const slot = slotOf(image);
-  const [settled, setSettled] = useState<{ slot: string; image: StageImage }>({
-    slot,
-    image,
-  });
+  const hdr = useShowsPastWhite(image.frame?.photoId);
+  const slot = slotOf(image, hdr);
+  const [settled, setSettled] = useState({ slot, image, hdr });
   const ready = useCallback(() => {
     setSettled((current) =>
-      current.slot === slot ? current : { slot, image },
+      current.slot === slot ? current : { slot, image, hdr },
     );
-  }, [slot, image]);
+  }, [slot, image, hdr]);
   const behind = settled.slot !== slot ? settled : null;
   // One keyed list, so the last picture keeps its element (and its pixels)
   // when it moves under the next one.
@@ -280,6 +356,7 @@ export function StageLayer({
           <Layer
             key={behind.slot}
             image={behind.image}
+            hdr={behind.hdr}
             alt=""
             size={size}
             clip={clip}
@@ -291,6 +368,7 @@ export function StageLayer({
     <Layer
       key={slot}
       image={image}
+      hdr={hdr}
       alt={alt}
       size={size}
       clip={clip}
