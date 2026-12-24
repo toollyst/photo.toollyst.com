@@ -13,129 +13,119 @@ import type { Planes } from './planes';
 /** The flow is worked out on a grid this many pixels apart, then eased between. */
 export const FLOW_GRID = 8;
 
-/** Pieces, or boxes, to a box of a line's tree. */
-const EACH = 4;
+/** A block of the grid this many points a side or fewer is found point by point. */
+const SMALL_BLOCK = 8;
 
-/**
- * A line's straight pieces, in boxes of four, those in boxes of four and so
- * on, so the piece nearest a place is found by looking only into the boxes
- * that may be nearer than the nearest so far. The boxes are in the order
- * they are looked into, each with where to go on when it is passed over.
- */
+/** A line's straight pieces: each from where, which way, and its length squared. */
 type Pieces = {
-  /** Each piece: from where, which way, and its length squared. */
   ax: Float64Array;
   ay: Float64Array;
   vx: Float64Array;
   vy: Float64Array;
   length2: Float64Array;
-  /** Each box's sides: left, top, right, bottom. */
-  sides: Float64Array;
-  /** The box after all of those inside it. */
-  past: Int32Array;
-  /** A box of pieces: its first and the one after its last (both 0: of boxes). */
-  first: Int32Array;
-  end: Int32Array;
 };
 
-/** The tree of the line through (`xs`, `ys`), pieces of no length left out; null when there are none. */
-function piecesOf(xs: readonly number[], ys: readonly number[]): Pieces | null {
+/** The pieces of the line through (`xs`, `ys`), those of no length left out. */
+function piecesOf(xs: readonly number[], ys: readonly number[]): Pieces {
   const kept: number[] = [];
   for (let k = 0; k + 1 < xs.length; k++) {
     if ((xs[k + 1] - xs[k]) ** 2 + (ys[k + 1] - ys[k]) ** 2) kept.push(k);
   }
-  if (!kept.length) return null;
   const of = (value: (k: number) => number) => Float64Array.from(kept, value);
-  const boxes: { sides: number[]; past: number; first: number; end: number }[] =
-    [];
-  /** Adds the box of the pieces from `first` to `end` and those inside it, `size` pieces to each of these. */
-  const add = (first: number, end: number, size: number) => {
-    const box = { sides: [0, 0, 0, 0], past: 0, first: 0, end: 0 };
-    boxes.push(box);
-    const over = kept.slice(first, end).flatMap((k) => [k, k + 1]);
-    const across = over.map((k) => xs[k]);
-    const down = over.map((k) => ys[k]);
-    box.sides = [
-      Math.min(...across),
-      Math.min(...down),
-      Math.max(...across),
-      Math.max(...down),
-    ];
-    if (end - first <= EACH) {
-      box.first = first;
-      box.end = end;
-    } else {
-      for (let at = first; at < end; at += size) {
-        add(at, Math.min(end, at + size), size / EACH);
-      }
-    }
-    box.past = boxes.length;
-  };
-  let size = EACH;
-  while (size * EACH < kept.length) size *= EACH;
-  add(0, kept.length, size);
   return {
     ax: of((k) => xs[k]),
     ay: of((k) => ys[k]),
     vx: of((k) => xs[k + 1] - xs[k]),
     vy: of((k) => ys[k + 1] - ys[k]),
     length2: of((k) => (xs[k + 1] - xs[k]) ** 2 + (ys[k + 1] - ys[k]) ** 2),
-    sides: Float64Array.from(boxes.flatMap((box) => box.sides)),
-    past: Int32Array.from(boxes, (box) => box.past),
-    first: Int32Array.from(boxes, (box) => box.first),
-    end: Int32Array.from(boxes, (box) => box.end),
   };
 }
 
-/** How far (`x`, `y`) is from the piece `k`, squared. */
-function away(pieces: Pieces, k: number, x: number, y: number): number {
-  const { ax, ay, vx, vy, length2 } = pieces;
-  const t = Math.min(
-    1,
-    Math.max(0, ((x - ax[k]) * vx[k] + (y - ay[k]) * vy[k]) / length2[k]),
-  );
-  return (ax[k] + vx[k] * t - x) ** 2 + (ay[k] + vy[k] * t - y) ** 2;
+/** How far along the piece `k` (0–1) its point nearest (`x`, `y`) is. */
+function along(
+  { ax, ay, vx, vy, length2 }: Pieces,
+  k: number,
+  x: number,
+  y: number,
+): number {
+  const t = ((x - ax[k]) * vx[k] + (y - ay[k]) * vy[k]) / length2[k];
+  return Math.min(1, Math.max(0, t));
 }
 
 /**
- * The piece nearest (`x`, `y`), the first of them where two are as near:
- * looked for from `guess`, which the nearer it is the fewer boxes are
- * looked into.
+ * How far (`x`, `y`) is from each of the pieces `left`, squared, into `far`;
+ * where in `left` the nearest is, the first of them where two are as near.
  */
-function nearestPiece(
+function measure(
   pieces: Pieces,
+  left: readonly number[],
   x: number,
   y: number,
-  guess: number,
-): { piece: number; away: number } {
-  const { sides, past, first, end } = pieces;
-  let piece = guess;
-  let best = away(pieces, guess, x, y);
-  for (let box = 0; box < past.length; ) {
-    const s = box * 4;
-    const dx = Math.max(sides[s] - x, 0, x - sides[s + 2]);
-    const dy = Math.max(sides[s + 1] - y, 0, y - sides[s + 3]);
-    // Past the nearest by more than either's rounding.
-    if (dx * dx + dy * dy > best * (1 + 1e-9) + 1e-9) {
-      box = past[box];
-      continue;
+  far: Float64Array,
+): number {
+  const { ax, ay, vx, vy } = pieces;
+  let nearest = 0;
+  let best = Number.POSITIVE_INFINITY;
+  for (let p = 0; p < left.length; p++) {
+    const k = left[p];
+    const t = along(pieces, k, x, y);
+    const d = (ax[k] + vx[k] * t - x) ** 2 + (ay[k] + vy[k] * t - y) ** 2;
+    far[p] = d;
+    if (d < best) {
+      best = d;
+      nearest = p;
     }
-    for (let k = first[box]; k < end[box]; k++) {
-      const d = away(pieces, k, x, y);
-      if (d < best || (d === best && k < piece)) {
-        best = d;
-        piece = k;
-      }
-    }
-    box++;
   }
-  return { piece, away: best };
+  return nearest;
+}
+
+/**
+ * Those of the pieces `left` that may be the nearest somewhere between four
+ * corners. How much farther one point is than another, both squared, changes
+ * evenly from place to place: a piece farther from every corner than some
+ * point of the line is so from everywhere between them, and is never the
+ * nearest there. The points tried are the line's nearest to each corner.
+ */
+function nearestBetween(
+  pieces: Pieces,
+  left: readonly number[],
+  corners: readonly (readonly [number, number])[],
+  far: readonly Float64Array[],
+): number[] {
+  const { ax, ay, vx, vy } = pieces;
+  // How far each point tried is from each corner, by more than rounding.
+  const reach = new Float64Array(16);
+  corners.forEach(([x, y], c) => {
+    const k = left[measure(pieces, left, x, y, far[c])];
+    const t = along(pieces, k, x, y);
+    const px = ax[k] + vx[k] * t;
+    const py = ay[k] + vy[k] * t;
+    corners.forEach(([u, v], o) => {
+      reach[c * 4 + o] = ((px - u) ** 2 + (py - v) ** 2) * (1 + 1e-9) + 1e-9;
+    });
+  });
+  const [a, b, c, d] = far;
+  const kept: number[] = [];
+  for (let p = 0; p < left.length; p++) {
+    let out = false;
+    for (let m = 0; m < 16 && !out; m += 4) {
+      out =
+        a[p] > reach[m] &&
+        b[p] > reach[m + 1] &&
+        c[p] > reach[m + 2] &&
+        d[p] > reach[m + 3];
+    }
+    if (!out) kept.push(left[p]);
+  }
+  return kept;
 }
 
 /**
  * The way (a unit vector) the picture moves at each grid point, from the
  * paths (0–1 of the picture). Each subpath counts with its nearest point's
- * way, weighed by the inverse square of the distance.
+ * way, weighed by the inverse square of the distance. A line's nearest
+ * pieces are found by halving the grid, block by block, each looking only
+ * at the pieces that may be the nearest somewhere in it.
  */
 export function flowField(
   width: number,
@@ -144,40 +134,67 @@ export function flowField(
 ): { dx: Float32Array; dy: Float32Array; columns: number; rows: number } {
   const columns = Math.ceil(width / FLOW_GRID) + 1;
   const rows = Math.ceil(height / FLOW_GRID) + 1;
-  const dx = new Float32Array(columns * rows);
-  const dy = new Float32Array(columns * rows);
-  const lines = paths.flatMap((subpath) => {
+  const near = (Math.min(width, height) * 0.002) ** 2;
+  const xOf = (i: number) => Math.min(width, i * FLOW_GRID);
+  const yOf = (j: number) => Math.min(height, j * FLOW_GRID);
+  const sx = new Float64Array(columns * rows);
+  const sy = new Float64Array(columns * rows);
+  for (const subpath of paths) {
     const line = polylineOf(subpath, (point) => ({
       x: point.x * width,
       y: point.y * height,
     }));
-    const pieces = line && piecesOf(line.xs, line.ys);
-    // Each line's nearest piece to the point before.
-    return pieces ? [{ pieces, piece: 0 }] : [];
-  });
-  if (!lines.length) return { dx, dy, columns, rows };
-  const short = Math.min(width, height);
-  const near = (short * 0.002) ** 2;
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < columns; i++) {
-      const x = Math.min(width, i * FLOW_GRID);
-      const y = Math.min(height, j * FLOW_GRID);
-      let sx = 0;
-      let sy = 0;
-      for (const line of lines) {
-        const { pieces } = line;
-        const found = nearestPiece(pieces, x, y, line.piece);
-        const k = found.piece;
-        line.piece = k;
-        const length = Math.sqrt(pieces.length2[k]);
-        const w = 1 / Math.max(near, found.away);
-        sx += (pieces.vx[k] / length) * w;
-        sy += (pieces.vy[k] / length) * w;
+    if (!line) continue;
+    const pieces = piecesOf(line.xs, line.ys);
+    const { vx, vy, length2 } = pieces;
+    const far = [0, 1, 2, 3].map(() => new Float64Array(vx.length));
+    /** Adds the line's way to the points from (`i0`, `j0`) up to (`i1`, `j1`), its nearest there among `given`. */
+    const add = (
+      given: readonly number[],
+      i0: number,
+      j0: number,
+      i1: number,
+      j1: number,
+    ) => {
+      const [x0, y0, x1, y1] = [xOf(i0), yOf(j0), xOf(i1 - 1), yOf(j1 - 1)];
+      const corners = [
+        [x0, y0],
+        [x1, y0],
+        [x0, y1],
+        [x1, y1],
+      ] as const;
+      const left =
+        given.length > 1 ? nearestBetween(pieces, given, corners, far) : given;
+      const wide = i1 - i0 > SMALL_BLOCK;
+      const tall = j1 - j0 > SMALL_BLOCK;
+      if (left.length > 1 && (wide || tall)) {
+        const i = wide ? (i0 + i1) >> 1 : i1;
+        const j = tall ? (j0 + j1) >> 1 : j1;
+        add(left, i0, j0, i, j);
+        if (wide) add(left, i, j0, i1, j);
+        if (tall) add(left, i0, j, i, j1);
+        if (wide && tall) add(left, i, j, i1, j1);
+        return;
       }
-      const length = Math.hypot(sx, sy) || 1;
-      dx[j * columns + i] = sx / length;
-      dy[j * columns + i] = sy / length;
-    }
+      for (let j = j0; j < j1; j++) {
+        for (let i = i0; i < i1; i++) {
+          const p = measure(pieces, left, xOf(i), yOf(j), far[0]);
+          const k = left[p];
+          const length = Math.sqrt(length2[k]);
+          const w = 1 / Math.max(near, far[0][p]);
+          sx[j * columns + i] += (vx[k] / length) * w;
+          sy[j * columns + i] += (vy[k] / length) * w;
+        }
+      }
+    };
+    if (vx.length) add(Array.from(vx.keys()), 0, 0, columns, rows);
+  }
+  const dx = new Float32Array(columns * rows);
+  const dy = new Float32Array(columns * rows);
+  for (let i = 0; i < dx.length; i++) {
+    const length = Math.hypot(sx[i], sy[i]) || 1;
+    dx[i] = sx[i] / length;
+    dy[i] = sy[i] / length;
   }
   return { dx, dy, columns, rows };
 }

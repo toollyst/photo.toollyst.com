@@ -183,6 +183,15 @@ describe('the flow of a path', () => {
     }
   });
 
+  it('is so of a long line of a pen too', () => {
+    // A quarter of a million pieces.
+    const path = [bent(1000)];
+    const made = flowField(2000, 1500, path);
+    const was = flowBefore(2000, 1500, path, 16);
+    expect(firstApart(made.dx, was.dx, made.columns, 16)).toBe(-1);
+    expect(firstApart(made.dy, was.dy, made.columns, 16)).toBe(-1);
+  });
+
   it('smears a picture as it did', () => {
     const size = { width: 90, height: 70 };
     const data = Float32Array.from(
