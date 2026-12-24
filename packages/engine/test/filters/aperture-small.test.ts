@@ -194,13 +194,15 @@ describe('an iris as a shader takes it', () => {
       for (const radius of [0.3, 0.7, 2.3, 3.99, 4, 7.7, 8]) {
         const of = iris({ blades: 5, rotation: 12, bokeh });
         const out = apertureBlur(point(31), radius, of);
-        const taps = irisTable(of, radius);
+        const runs = irisTable(of, radius);
         const made = new Float64Array(31 * 31);
-        for (let i = 0; i < taps.length; i += 4) {
-          const [dx, dy, weight] = taps.subarray(i, i + 4);
-          expect(Math.max(Math.abs(dx), Math.abs(dy))).toBeLessThanOrEqual(8);
-          // A tap reads the point from the other side of it.
-          made[(15 - dy) * 31 + 15 - dx] += weight * 1000;
+        for (let i = 0; i < runs.length; i += 4) {
+          const [dy, from, to, share] = runs.subarray(i, i + 4);
+          expect(Math.max(-from, to, Math.abs(dy))).toBeLessThanOrEqual(8);
+          // A pixel reads the point from the other side of it.
+          for (let dx = from; dx <= to; dx++) {
+            made[(15 - dy) * 31 + 15 - dx] += share * 1000;
+          }
         }
         let apart = 0;
         made.forEach((v, p) => {

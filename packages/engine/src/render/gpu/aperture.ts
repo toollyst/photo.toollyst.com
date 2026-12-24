@@ -23,9 +23,9 @@ import {
 /*
  * Worker only. A lens blur on the GPU (`filters/blurs.ts`'s `lensBlur`,
  * `filters/aperture.ts`), at full size and in floats, in light and
- * premultiplied: each pixel the mean of the iris round it, its taps worked
- * out on the CPU (`irisTable`); the cat's eye, another shape at every
- * pixel, cut from its strips here. An iris at most `MAX_RADIUS` round is
+ * premultiplied: each pixel the mean of the iris round it, whose pixels
+ * and shares are worked out on the CPU (`irisTable`); the cat's eye,
+ * another shape at every pixel, cut from its strips here. An iris at most `MAX_RADIUS` round is
  * gathered from the picture itself, a wider one from a copy shrunk so far
  * and grown back. By depth, each pixel is between the two of four such
  * blurs (and itself) its depth falls between, only those two worked out,
@@ -68,7 +68,7 @@ const WGSL_VALUES = /* wgsl */ `
 struct Values {
   // Highlights: from how bright on, their level, how fast they get there, how far.
   lights: vec4f,
-  // Each level's first tap (or strip) in the table, the one after its last, its radius, its highlights' gain.
+  // Each level's first run (or strip) in the table, the one after its last, its radius, its highlights' gain.
   iris: array<vec4f, ${LEVELS}>,
   // How each level is had, and how many times smaller a copy is (across, down, when it is shrunk).
   ways: vec4f,
@@ -138,8 +138,12 @@ fn ${name}(iris: vec4f) -> vec4f {
 fn ${name}(iris: vec4f) -> vec4f {
   var sum = vec4f(0.0);
   for (var i = u32(iris.x); i < u32(iris.y); i++) {
-    let tap = table[i];
-    sum += tap.z * ${taken}(vec2i(tap.xy));
+    let run = table[i];
+    let dy = i32(run.x);
+    let last = i32(run.z);
+    var row = vec4f(0.0);
+    for (var dx = i32(run.y); dx <= last; dx++) { row += ${taken}(vec2i(dx, dy)); }
+    sum += run.w * row;
   }
   return sum;
 }
@@ -484,7 +488,7 @@ class LensWork {
       gatherPass(of, catEye, this.direct),
       lit ?? from,
       to,
-      { reads: from.width * tapsOf(numbers, catEye), pixels: from.width },
+      { reads: from.width * takenBy(numbers), pixels: from.width },
       { gain, iris: [{ first: 0, end, radius, gain }] },
       [this.table(numbers)],
     );
@@ -529,14 +533,13 @@ class LensWork {
   }
 }
 
-/** About how many pixels a pixel takes by an iris's table. */
-const tapsOf = (numbers: Float32Array, catEye: boolean) => {
-  if (!catEye) return numbers.length / 4;
-  let taps = 0;
-  for (let i = 0; i < numbers.length; i += 4) {
-    taps += numbers[i + 2] - numbers[i + 1] + 1;
+/** About how many pixels a pixel takes by an iris's table: its runs', or its strips'. */
+const takenBy = (table: Float32Array) => {
+  let taken = 0;
+  for (let i = 0; i < table.length; i += 4) {
+    taken += table[i + 2] - table[i + 1] + 1;
   }
-  return taps;
+  return taken;
 };
 
 /** The bytes a copy `by` times smaller takes while it is made and blurred, and after. */
@@ -657,8 +660,10 @@ export async function lensByDepthPicture(
       return { first, end: next / 4, radius, gain };
     });
     // The two next to each other that take the most.
-    const taps = tables.map((table) => tapsOf(table, catEye));
-    const most = Math.max(...taps.map((each, k) => each + (taps[k - 1] ?? 0)));
+    const taken = tables.map(takenBy);
+    const most = Math.max(
+      ...taken.map((each, k) => each + (taken[k - 1] ?? 0)),
+    );
     work.run(
       depthPass(catEye, work.direct),
       input,

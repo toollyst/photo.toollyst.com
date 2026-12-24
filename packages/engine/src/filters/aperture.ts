@@ -299,10 +299,10 @@ function irisParts(iris: Iris, radius: number) {
 
 /**
  * What a pixel gathers through an iris at most `MAX_RADIUS` round, for a
- * shader, four numbers each: its taps (across, down, the share of the
- * whole, 0); or for the cat's eye, whose shape is another at every pixel,
- * its strips to be cut there (the middle down, from and to across, how
- * tall).
+ * shader, four numbers each: runs of pixels side by side that count alike
+ * (how far down, from and to across, each one's share of the whole); or
+ * for the cat's eye, whose shape is another at every pixel, its strips to
+ * be cut there (the middle down, from and to across, how tall).
  */
 export function irisTable(iris: Iris, radius: number): Float32Array {
   const { parts, area } = irisParts(iris, radius);
@@ -311,20 +311,27 @@ export function irisTable(iris: Iris, radius: number): Float32Array {
       parts[0].rows.flatMap(({ y, a, b, tall }) => [y, a, b, tall]),
     );
   }
-  const taps = new Map<string, [number, number, number]>();
-  for (const { weight, rows } of parts) {
-    for (const { dy, a, b, tall } of rows) {
-      for (let dx = Math.round(a); dx <= Math.round(b); dx++) {
-        const cover = Math.min(b, dx + 0.5) - Math.max(a, dx - 0.5);
-        if (cover <= 0) continue;
-        const key = `${dx} ${dy}`;
-        const tap = taps.get(key) ?? [dx, dy, 0];
-        tap[2] += (cover * tall * weight) / area;
-        taps.set(key, tap);
+  const runs: number[] = [];
+  const side = 2 * MAX_RADIUS + 1;
+  for (let dy = -MAX_RADIUS; dy <= MAX_RADIUS; dy++) {
+    const shares = new Float64Array(side);
+    for (const { weight, rows } of parts) {
+      for (const row of rows) {
+        if (row.dy !== dy) continue;
+        for (let dx = Math.round(row.a); dx <= Math.round(row.b); dx++) {
+          const cover = Math.min(row.b, dx + 0.5) - Math.max(row.a, dx - 0.5);
+          shares[dx + MAX_RADIUS] += (cover * row.tall * weight) / area;
+        }
+      }
+    }
+    for (let from = 0, to = 0; from < side; from = to) {
+      while (to < side && shares[to] === shares[from]) to++;
+      if (shares[from]) {
+        runs.push(dy, from - MAX_RADIUS, to - 1 - MAX_RADIUS, shares[from]);
       }
     }
   }
-  return Float32Array.from([...taps.values()].flatMap((tap) => [...tap, 0]));
+  return Float32Array.from(runs);
 }
 
 /** Each pixel the mean of the iris round it, at the planes' own size. */
