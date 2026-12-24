@@ -55,6 +55,34 @@ export function pointColorNumbers(point: PointColor) {
   };
 }
 
+/** How near a color in Oklab is to the picked one: 1 within the range, fading to 0 past it. */
+const nearness = (
+  lab: readonly number[],
+  { target, inner, outer }: ReturnType<typeof pointColorNumbers>,
+) =>
+  1 -
+  smooth(
+    inner,
+    outer,
+    Math.hypot(
+      (lab[0] - target[0]) * 0.5,
+      lab[1] - target[1],
+      lab[2] - target[2],
+    ),
+  );
+
+/** How much of the change a color in linear light takes (0–1), whatever the change is. */
+export function pointColorReach(
+  point: PointColor,
+): (r: number, g: number, b: number) => number {
+  const numbers = pointColorNumbers(point);
+  const lab = [0, 0, 0];
+  return (r, g, b) => {
+    oklabOf(r, g, b, lab);
+    return nearness(lab, numbers);
+  };
+}
+
 /**
  * The move as a function of a color in linear light: the moved color in
  * linear light, unclipped, or null where the color is out of range.
@@ -62,17 +90,12 @@ export function pointColorNumbers(point: PointColor) {
 export function pointColorMove(
   point: PointColor,
 ): (light: readonly number[]) => number[] | null {
-  const { target, inner, outer, turn, saturation, lightness } =
-    pointColorNumbers(point);
+  const numbers = pointColorNumbers(point);
+  const { turn, saturation, lightness } = numbers;
   const lab = [0, 0, 0];
   return ([r, g, b]) => {
     oklabOf(r, g, b, lab);
-    const dist = Math.hypot(
-      (lab[0] - target[0]) * 0.5,
-      lab[1] - target[1],
-      lab[2] - target[2],
-    );
-    const w = 1 - smooth(inner, outer, dist);
+    const w = nearness(lab, numbers);
     if (w <= 0) return null;
     const held = Math.hypot(lab[1], lab[2]);
     const chroma = held * Math.max(0, 1 + saturation * w);

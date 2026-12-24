@@ -2,6 +2,7 @@ import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { ClipView, LevelCounts } from '../core/histogram';
 import type { LayerData, Size } from '../core/types';
+import type { BandShare } from '../layers/mixer/bands';
 import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
 import type { CanvasLimit } from './canvas';
@@ -261,13 +262,18 @@ export type BakeReport = {
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});
 
-/** What is asked of a node's picture: its levels counted, where it is lost, or both. */
+/** Where one color reaches: one of the Color Mixer's, or a Point Color's within its range. */
+export type ReachView =
+  | { reach: 'band'; band: BandShare['id'] }
+  | { reach: 'point'; color: string; range: number };
+
+/** What is asked of a node's picture: its levels counted, where it is lost or a color reaches, or both. */
 export type CountAsk = {
   key: FrameKey;
   /** Counted at this many pixels on the long side; left out, not counted. */
   side?: number;
-  /** Where it is lost, as a picture this large on the long side. */
-  marks?: { view: ClipView; side: number };
+  /** Where it is lost, or a color reaches, as a picture this large on the long side. */
+  marks?: { view: ClipView | ReachView; side: number };
   /** Its full size, waited for; else its preview while that is all there is. */
   whole?: boolean;
 };

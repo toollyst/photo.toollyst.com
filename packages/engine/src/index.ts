@@ -10,7 +10,12 @@
  * it from anywhere, but never import the app (`@/src`) or `@photo/engine-tools` from here.
  */
 
-export { PHOTO_FILTERS } from './adjust/channels';
+export {
+  type GrayWeights,
+  grayShares,
+  PHOTO_FILTERS,
+} from './adjust/channels';
+export { tintOffsets } from './adjust/color-grading';
 export { clipRange } from './adjust/levels';
 export { type Profile, profileColor } from './adjust/profile';
 export { encodeApng } from './codecs/apng';
@@ -877,6 +882,11 @@ export {
 } from './layers/live-paint/graph';
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS, PICTURE_MASKS } from './layers/mask';
+export {
+  type BandShare,
+  bandShares,
+  colorIn,
+} from './layers/mixer/bands';
 export { MIXER_BANDS } from './layers/mixer/spec';
 export { NOISE_FILL_KEYS } from './layers/noise-gradient';
 export {

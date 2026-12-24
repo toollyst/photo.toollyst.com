@@ -1,6 +1,6 @@
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { bandsAt, isNeutralMixer } from './bands';
+import { bandsAt, clearness, isNeutralMixer } from './bands';
 import type { mixer } from './spec';
 
 /** Steps around the color wheel the band tables are sampled at. */
@@ -59,9 +59,7 @@ export const renderMixer: LayerRenderer<typeof mixer.props> = (
           : (r - g) / d + 4;
     h /= 6;
     const bin = Math.min(BINS - 1, Math.floor(h * BINS));
-    // Near-gray pixels have no clear color, so they move little.
-    const t = Math.min(1, Math.max(0, (d - 0.02) / 0.2));
-    const colorful = t * t * (3 - 2 * t);
+    const colorful = clearness(d);
     if (!colorful) continue;
 
     let nr = r;

@@ -102,6 +102,13 @@ const SECONDARY: Record<string, keyof GrayWeights> = {
   '20': 'magentas',
 };
 
+/** The two of the six colors a color's gray is made from: its channels in order, largest first, name them. */
+const graysOf = (largest: number, second: number) =>
+  [SECONDARY[`${largest}${second}`], PRIMARY[largest]] as const;
+
+const inOrder = (rgb: readonly number[]) =>
+  [0, 1, 2].sort((x, y) => rgb[y] - rgb[x]);
+
 /**
  * A pixel's gray: its smallest channel, plus the part it shares with its
  * second channel at the secondary color's weight, plus the rest of its
@@ -114,11 +121,35 @@ export function grayOf(
   weights: GrayWeights,
 ): number {
   const rgb = [r, g, b];
-  const order = [0, 1, 2].sort((x, y) => rgb[y] - rgb[x]);
+  const order = inOrder(rgb);
   const [max, mid, min] = order.map((c) => rgb[c]);
-  const primary = weights[PRIMARY[order[0]]];
-  const secondary = weights[SECONDARY[`${order[0]}${order[1]}`]];
-  return min + ((mid - min) * secondary) / 100 + ((max - mid) * primary) / 100;
+  const [secondary, primary] = graysOf(order[0], order[1]);
+  return (
+    min +
+    ((mid - min) * weights[secondary]) / 100 +
+    ((max - mid) * weights[primary]) / 100
+  );
+}
+
+/**
+ * How much of what `grayOf` weighs a color by is each of the two colors it
+ * is made from, together 1; the first of them all for a gray, which has
+ * none.
+ */
+export function grayShares(
+  r: number,
+  g: number,
+  b: number,
+): { id: keyof GrayWeights; share: number }[] {
+  const rgb = [r, g, b];
+  const order = inOrder(rgb);
+  const [max, mid, min] = order.map((c) => rgb[c]);
+  const [secondary, primary] = graysOf(order[0], order[1]);
+  const share = max > min ? (mid - min) / (max - min) : 1;
+  return [
+    { id: secondary, share },
+    { id: primary, share: 1 - share },
+  ];
 }
 
 /**

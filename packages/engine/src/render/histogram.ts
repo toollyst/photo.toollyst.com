@@ -2,14 +2,16 @@ import { clippedPicture, countLevels, pickedPixels } from '../core/histogram';
 import { reading } from './cache';
 import { frameOf } from './frames';
 import type { CountAsk, CountReport } from './protocol';
+import { reachPicture } from './reach';
 import type { PhotoState } from './state';
 
 /*
  * Worker only. One node's picture (the source's or a step's) counted level
- * by level, and where it is lost as a picture: what the histogram and the
- * clipping marks show, and an agent's `sample` says. It is the picture the
- * worker has already; nothing is drawn for it. This is the whole of what
- * another engine answers its own way (`gpu/count.ts` counts every pixel).
+ * by level, and where it is lost, or a color of it reaches (`reach.ts`), as
+ * a picture: what the histogram and the marks over the photo show, and an
+ * agent's `sample` says. It is the picture the worker has already; nothing
+ * is drawn for it. This is the whole of what another engine answers its own
+ * way (`gpu/count.ts` counts every pixel).
  */
 
 /** What the picture counted was made from, and whether it is a preview. */
@@ -36,8 +38,13 @@ export async function countedPicture(
     if (side) report.levels = countLevels(pickedPixels(picture, side).data);
     if (marks) {
       const { data, width, height } = pickedPixels(picture, marks.side);
+      const { view } = marks;
+      const drawn =
+        typeof view === 'object' && 'reach' in view
+          ? reachPicture(data, view)
+          : clippedPicture(data, view);
       report.marks = await createImageBitmap(
-        new ImageData(clippedPicture(data, marks.view), width, height),
+        new ImageData(drawn, width, height),
       );
     }
     return report;
