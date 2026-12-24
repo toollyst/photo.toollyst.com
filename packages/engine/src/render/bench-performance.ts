@@ -229,11 +229,13 @@ export const HEAVY_SETTINGS: {
   // little apart, each way to merge them; fifteen of other sizes, each
   // its own picture and size (each sized as it is merged); and a median of eighty, lined up the first time and
   // again.
-  ...['hdr', 'focus', 'median', 'mean', 'lighten', 'darken'].map((mode) => ({
-    name: `stack × 16 ${mode}`,
-    kind: 'stack',
-    given: { mode, photos: shotIds(15) },
-  })),
+  ...['hdr', 'light', 'focus', 'median', 'mean', 'lighten', 'darken'].map(
+    (mode) => ({
+      name: `stack × 16 ${mode}`,
+      kind: 'stack',
+      given: { mode, photos: shotIds(15) },
+    }),
+  ),
   {
     name: 'stack × 16 hdr, sized',
     kind: 'stack',
@@ -281,6 +283,23 @@ export const HEAVY_SETTINGS: {
     work: 'panorama turned',
   },
   { name: 'hdr-toning radius 50%', kind: 'hdr-toning', given: { radius: 50 } },
+  // As far as the slider goes: the rank filter takes longer the farther it looks.
+  { name: 'median radius 40', kind: 'median', given: { radius: 40 } },
+  // The blurs with work of their own. A radius is a share of the shorter
+  // side: the bench's (3.6 %), then on 24 MP the largest aperture worked
+  // out at full size, and the most pixels a smart blur reads for each.
+  { name: 'blur lens', kind: 'blur', given: { method: 'lens' } },
+  {
+    name: 'blur lens 8 px',
+    kind: 'blur',
+    given: { method: 'lens', radius: 0.2 },
+  },
+  { name: 'blur path', kind: 'blur', given: { method: 'path' } },
+  {
+    name: 'blur smart 11 px',
+    kind: 'blur',
+    given: { method: 'smart', radius: 0.275 },
+  },
   {
     name: 'inpaint large hole',
     kind: 'inpaint',

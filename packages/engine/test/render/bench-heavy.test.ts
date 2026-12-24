@@ -15,7 +15,15 @@ describe('the bench’s heavy settings', () => {
       const spec = getLayerSpec(kind);
       // Its own values and those every pixel layer has (blend, mask …).
       const props = (spec && layerSchema(spec)) as
-        | Record<string, { type: string; min?: number; max?: number }>
+        | Record<
+            string,
+            {
+              type: string;
+              min?: number;
+              max?: number;
+              options?: readonly { value: unknown }[];
+            }
+          >
         | undefined;
       expect(props, name).toBeDefined();
       for (const [key, value] of Object.entries(given)) {
@@ -29,7 +37,27 @@ describe('the bench’s heavy settings', () => {
             prop.max ?? Number.POSITIVE_INFINITY,
           );
         }
+        if (prop?.type === 'select') {
+          expect(
+            prop.options?.map((option) => option.value),
+            `${name}: ${key}`,
+          ).toContain(value);
+        }
       }
+    }
+  });
+
+  it('have the settings no other row times: the rank filter’s reach, blurs of their own, light kept', () => {
+    const names = HEAVY_SETTINGS.map(({ name }) => name);
+    for (const name of [
+      'median radius 40',
+      'blur lens',
+      'blur lens 8 px',
+      'blur path',
+      'blur smart 11 px',
+      'stack × 16 light',
+    ]) {
+      expect(names).toContain(name);
     }
   });
 });
