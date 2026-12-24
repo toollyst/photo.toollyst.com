@@ -7,7 +7,7 @@ import type { Planes } from '../../src/filters/planes';
 
 /*
  * The aperture blur as it was before small irises were mended (E-20),
- * kept to hold every iris of 4 px and more to it, bit for bit.
+ * kept to hold every iris of 4 px and more to it, bit for bit. Never changed.
  */
 
 /** The widest the iris is worked out at, in pixels round. */
