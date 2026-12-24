@@ -1,0 +1,124 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}canvas{position:absolute;left:0;top:0}</style>
+<script>
+/* E-09, unit D's first thing: how a frame with values past white gets on the screen. */
+const WORKER = `
+let device, canvas, context, pipeline, uniform, format;
+const W = {};
+async function start(size) {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('no adapter');
+  device = await adapter.requestDevice();
+  canvas = new OffscreenCanvas(size[0], size[1]);
+  context = canvas.getContext('webgpu');
+  uniform = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  return (adapter.info?.vendor ?? '') + ' ' + (adapter.info?.architecture ?? '');
+}
+function configure(hdr) {
+  format = hdr ? 'rgba16float' : 'rgba8unorm';
+  context.configure({ device, format, alphaMode: 'premultiplied', colorSpace: 'srgb', toneMapping: { mode: hdr ? 'extended' : 'standard' } });
+  const module = device.createShaderModule({ code: \`
+@group(0) @binding(0) var<uniform> v: vec4f;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); return vec4f(p * 2.0 - 1.0, 0.0, 1.0); }
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let band = u32(p.x * 4.0 / v.x);
+  var l = array<f32, 4>(0.5, 1.0, 2.0, 4.0);
+  let c = l[min(band, 3u)] + v.y;
+  return vec4f(c, c, c, 1.0); }\` });
+  pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format }] } });
+}
+function draw(shift) {
+  device.queue.writeBuffer(uniform, 0, new Float32Array([canvas.width, shift, 0, 0]));
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: uniform } }] }));
+  pass.draw(3); pass.end();
+  device.queue.submit([encoder.finish()]);
+  return canvas.transferToImageBitmap();
+}
+onmessage = async ({ data }) => {
+  try {
+    if (data.start) return postMessage({ id: data.id, value: await start(data.start) });
+    if (data.hdr !== undefined && data.hdr !== W.hdr) { configure(data.hdr); W.hdr = data.hdr; }
+    const bitmap = draw(data.shift ?? 0);
+    postMessage({ id: data.id, value: bitmap }, [bitmap]);
+  } catch (e) { postMessage({ id: data.id, error: String(e) }); }
+};`;
+const worker = new Worker(URL.createObjectURL(new Blob([WORKER])));
+const waits = new Map(); let next = 1;
+worker.onmessage = ({ data }) => { const w = waits.get(data.id); waits.delete(data.id); data.error ? w[1](new Error(data.error)) : w[0](data.value); };
+const ask = (m) => new Promise((ok, no) => { const id = next++; waits.set(id, [ok, no]); worker.postMessage({ id, ...m }); });
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+/** What is in `source`, at each band's middle, as floats. */
+function read(source, w, h) {
+  const c = new OffscreenCanvas(w, h).getContext('2d', { colorType: 'float16', willReadFrequently: true });
+  c.drawImage(source, 0, 0, w, h);
+  return [0, 1, 2, 3].map((k) => {
+    const x = Math.floor(((k + 0.5) * w) / 4);
+    let d;
+    try { d = c.getImageData(x, h >> 1, 1, 1, { pixelFormat: 'rgba-float16' }).data; } catch { d = c.getImageData(x, h >> 1, 1, 1).data; }
+    return +Number(d[0]).toFixed(3);
+  });
+}
+const median = (a) => { a = [...a].sort((x, y) => x - y); return [a[a.length >> 1], a[Math.floor(a.length * 0.95)]].map((v) => +v.toFixed(2)); };
+async function probe() {
+  const W = 2048, H = 1365, out = { agent: navigator.userAgent };
+  out.dynamicRangeHigh = matchMedia('(dynamic-range: high)').matches;
+  out.adapter = await ask({ start: [W, H] });
+  // 1: the bitmap itself, then through a bitmaprenderer canvas.
+  const one = await ask({ hdr: true });
+  out.bitmap = read(one, W, H);
+  const canvas = document.body.appendChild(document.createElement('canvas'));
+  canvas.width = W; canvas.height = H; canvas.style.width = '1024px';
+  const context = canvas.getContext('bitmaprenderer');
+  context.transferFromImageBitmap(one);
+  out.rendererAtOnce = read(canvas, W, H);
+  await frame(); await frame();
+  out.rendererShown = read(canvas, W, H);
+  // Another frame in its place: never blank between.
+  context.transferFromImageBitmap(await ask({ hdr: true, shift: 0.25 }));
+  out.rendererNext = read(canvas, W, H);
+  // Frames in a row, as a slider drags: ask, take over, next frame.
+  const run = async (show, hdr) => {
+    const whole = [], taken = [];
+    for (let i = 0; i < 90; i++) {
+      const t = performance.now();
+      const bitmap = await ask({ hdr, shift: i / 1000 });
+      const got = performance.now();
+      show(bitmap);
+      const after = performance.now();
+      await frame();
+      if (i >= 10) { whole.push(after - t); taken.push(after - got); }
+    }
+    return { askedToShown: median(whole), onTheWindow: median(taken) };
+  };
+  out.hdrRenderer = await run((b) => context.transferFromImageBitmap(b), true);
+  const flat = document.body.appendChild(document.createElement('canvas'));
+  flat.width = W; flat.height = H;
+  const two = flat.getContext('2d');
+  out.sdr2d = await run((b) => { two.drawImage(b, 0, 0, W, H); b.close(); }, false);
+  // The canvas moved and zoomed by CSS alone.
+  const gaps = []; let last = await frame();
+  for (let i = 0; i < 60; i++) {
+    canvas.style.left = `${-i * 7}px`; canvas.style.width = `${1024 + i * 60}px`;
+    const now = await frame(); gaps.push(now - last); last = now;
+  }
+  out.cssMoves = median(gaps);
+  // 2: a WebGPU canvas on the window, given the bitmap.
+  try {
+    const device = await (await navigator.gpu.requestAdapter()).requestDevice();
+    const own = document.body.appendChild(document.createElement('canvas'));
+    own.width = W; own.height = H;
+    const gpu = own.getContext('webgpu');
+    gpu.configure({ device, format: 'rgba16float', alphaMode: 'premultiplied', toneMapping: { mode: 'extended' }, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST });
+    out.windowGpuTone = gpu.getConfiguration?.()?.toneMapping?.mode;
+    const show = (b) => { device.queue.copyExternalImageToTexture({ source: b }, { texture: gpu.getCurrentTexture(), premultipliedAlpha: true }, [W, H]); b.close(); };
+    show(await ask({ hdr: true }));
+    out.windowGpu = read(own, W, H);
+    out.hdrWindowGpu = await run(show, true);
+  } catch (e) { out.windowGpuError = String(e); }
+  return out;
+}
+window.done = probe().catch((e) => ({ error: String(e?.stack ?? e) }));
+</script>
