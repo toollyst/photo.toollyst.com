@@ -42,7 +42,7 @@ jobs:
 
   mac:
     needs: build
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     defaults: { run: { shell: bash } }
     env:
