@@ -153,7 +153,12 @@ test('one 24 MP photo after another', async ({ page }) => {
         if (thumb) thumb.click();
         else void callTool('show', { what: 'photo', photoId: id }, 'auto');
         for (;;) {
-          await new Promise((next) => requestAnimationFrame(next));
+          // The frame's own time: the first look at a file by its pixels
+          // decodes all 24 MP of it, which is this test's work, not the
+          // editor's.
+          const at = await new Promise<number>((next) =>
+            requestAnimationFrame(() => next(performance.now())),
+          );
           // The worker's frame, or the file itself of a photo with no layers.
           const shown = document.querySelector<
             HTMLCanvasElement | HTMLImageElement
@@ -161,19 +166,23 @@ test('one 24 MP photo after another', async ({ page }) => {
             '[data-stage] :is(canvas[role="img"], img:not([aria-hidden], [alt=""]))',
           );
           const box = shown?.getBoundingClientRect();
-          if (shown?.width) reading.drawImage(shown, 0, 0, 1, 1);
-          const [r, , b, a] = reading.getImageData(0, 0, 1, 1).data;
           const seen = {
             name: [shown?.ariaLabel, shown?.getAttribute('alt')].includes(name),
             box: !!box && box.height > box.width === blue,
-            picture: a === 255 && (b > 250 && r < 5) === blue,
+            picture: false,
           };
+          // Its pixels only once the rest is its: not those of the one before.
+          if (shown?.width && seen.name && seen.box) {
+            reading.drawImage(shown, 0, 0, 1, 1);
+            const [r, , b, a] = reading.getImageData(0, 0, 1, 1).data;
+            seen.picture = a === 255 && (b > 250 && r < 5) === blue;
+          }
           if (performance.now() - start > 20_000) {
             throw new Error(`${name} never showed: ${JSON.stringify(seen)}`);
           }
           if (!seen.name || !seen.box || !seen.picture) continue;
           return {
-            time: performance.now() - start,
+            time: at - start,
             how: thumb ? 'the row' : 'show',
           };
         }
