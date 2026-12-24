@@ -204,12 +204,21 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   // Trim after a Resize finds the same box on floats (RT-106).
   expect(apart['trim after resize']).toBeDefined();
   expect(apart['trim after resize, one side']).toBeDefined();
+  // The panorama's edge has something to warp and fill, at both sizes.
+  expect(Object.keys(apart).filter(isEmptyShare)).toHaveLength(10);
   // The 8-bit results (`8-bit …`) are only reported: how far off they are.
   for (const [layer, levels] of Object.entries(apart)) {
     if (layer.startsWith('8-bit ')) continue;
+    if (isEmptyShare(layer)) {
+      expect.soft(levels, layer).toBeGreaterThan(0.01);
+      continue;
+    }
     expect.soft(levels, layer).toBeLessThanOrEqual(255 / 4096);
   }
 });
+
+/** The share clear in what a panorama's case warps or fills. */
+const isEmptyShare = (key: string) => key.startsWith('empty panorama ');
 
 /** Every tone and color layer the GPU engine computes (docs/high-bit-pipeline.md §5). */
 const TONE_LAYERS = [
@@ -758,8 +767,9 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
     (window as unknown as Hook).__photoE2E.parityPart('merge', 512, 384),
   );
   // Merge photos (HDR, focus, median, mean, lighten) and Panorama (blended,
-  // cut sharp and cropped, boundary warp, filled edges), this photo with
-  // another shot of it. Shots of the same size are held to a level of the
+  // cut sharp and cropped, boundary warp, filled edges; warped, cropped and
+  // filled again on a turned camera's shots, which leave clear round them),
+  // this photo with another shot of it. Shots of the same size are held to a level of the
   // 8-bit step; a smaller shot the 8-bit engine sizes by the canvas's own
   // smoothing, not bicubic, so there it is only reported (`8-bit sized …`,
   // `OLD_IS_WRONG`; its exact check is in `exact-layers`). The shots past
@@ -768,10 +778,12 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
   // the GPU's side is), its shots sized in tiles where they pass it: the
   // same pixels as made whole, no tile past 128. Each made again past a
   // budget far too small for it, a band at a time through a scratch
-  // (RT-154): the same float bits as made in memory (`spilled …` 0); a
-  // panorama whose edges are filled fills tile by tile there, so it is
-  // only reported (`spilled fill …`), never NaN.
+  // (RT-154): the same float bits as made in memory (`spilled …` 0), its
+  // edges filled or not.
   console.log(JSON.stringify(apart));
+  expect(
+    Object.keys(apart).filter((key) => /^spilled fill panorama \d+$/.test(key)),
+  ).toHaveLength(3);
   expect(
     Object.keys(apart).filter((key) => /^tiled panorama \d+$/.test(key)).length,
   ).toBeGreaterThan(2);
@@ -792,9 +804,7 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
     ).toBeGreaterThan(2);
   }
   for (const [what, value] of Object.entries(apart)) {
-    if (what.startsWith('spilled fill ')) {
-      expect.soft(Number.isNaN(value), what).toBe(false);
-    } else if (what.startsWith('spilled ')) {
+    if (what.startsWith('spilled ')) {
       expect.soft(value, what).toBe(0);
     } else if (what.startsWith('tiled ') && what.endsWith(' side')) {
       expect.soft(value, what).toBeLessThanOrEqual(128);
@@ -810,6 +820,40 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
       expect.soft(value, what).toBeGreaterThan(255);
     } else if (what.startsWith('exact bright ')) {
       expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
+});
+
+test('a panorama’s edge is filled as its reference fills it, whatever the memory, and never read off the GPU (G3, G7)', async ({
+  page,
+}) => {
+  gpuTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart(
+      'panorama edges',
+      512,
+      384,
+    ),
+  );
+  console.log(JSON.stringify(apart));
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.startsWith('empty ')) {
+      // There is something to fill, after a warp half way too.
+      expect.soft(value, what).toBeGreaterThan(0.01);
+    } else if (what === 'pixels stitched') {
+      expect.soft(value, what).toBeGreaterThan(1e6);
+    } else if (what.startsWith('read back: ')) {
+      // Where each line starts and ends, and the clear's box: numbers.
+      expect.soft(value, what).toBeLessThan(0.05);
+    } else if (what.startsWith('held: ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(1);
+    } else if (what.startsWith('past one texture')) {
+      expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    } else {
+      // Floats whose bits differ, colors changed where there was picture,
+      // pixels left see-through: none.
+      expect.soft(value, what).toBe(0);
     }
   }
 });

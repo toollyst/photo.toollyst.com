@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import { boundaryWarp, cropToFilled } from '../../src/stack/boundary-warp';
-import { fillEdges } from '../../src/stack/fill-edges';
+import {
+  boundaryWarp,
+  CELL,
+  cropToFilled,
+  FINE,
+  stretchedFrom,
+  stretchTable,
+} from '../../src/stack/boundary-warp';
+import {
+  CLEAR_ALPHA,
+  FILL_CUT,
+  type FillCut,
+  fillCores,
+  fillEdges,
+  filledInPieces,
+  fillPieces,
+} from '../../src/stack/fill-edges';
 import type { Pixels } from '../../src/stack/panorama';
 
 /** A panorama whose picture bows: its top and bottom curve in toward the ends, clear outside. */
@@ -110,6 +125,158 @@ describe('fill edges', () => {
       if (hole[p]) expect(a).toBe(255);
       else expect(a).toBe(pano.data[p * 4 + 3]);
     }
+  });
+});
+
+describe('where a line stretches from, as the GPU works it out', () => {
+  /** Pixel `k` of line `line`, by the table and the shader's whole numbers. */
+  const placeOf = (
+    table: Float32Array,
+    line: number,
+    k: number,
+    last: number,
+  ) => {
+    const cell = Math.floor(k / CELL);
+    const at = line * (Math.floor(last / CELL) * 2 + 3);
+    const part =
+      table[at + 2 + cell * 2] + Math.imul(table[at], k - cell * CELL);
+    expect(Math.abs(part)).toBeLessThan(2 ** 31);
+    return [
+      table[at + 1 + cell * 2] + (part >> 24),
+      (part & 0xffffff) / FINE,
+    ] as const;
+  };
+
+  it('is the double’s place to a hundredth of what a level of 4096 allows, however long the line', () => {
+    // Between black and white a pixel apart, 1/4096 of a level is 2.4e-4 px.
+    for (const length of [1, 33, 3278, 4000, 9600, 16384, 30000]) {
+      const last = length - 1;
+      const edges = {
+        start: Float64Array.of(0, 0.03 * last, 0.3 * last + 1 / 3, 0.6 * last),
+        // The last line's edges cross: it runs the other way.
+        end: Float64Array.of(last, 0.98 * last, 0.7 * last, 0.4 * last),
+      };
+      for (const amount of [0.01, 0.25, 0.6, 1]) {
+        const table = stretchTable(edges, last, amount);
+        let most = 0;
+        for (let line = 0; line < 4; line++) {
+          for (let k = 0; k < length; k++) {
+            const [whole, part] = placeOf(table, line, k, last);
+            const place = stretchedFrom(
+              edges.start[line],
+              edges.end[line],
+              last,
+              k,
+              amount,
+            );
+            most = Math.max(most, Math.abs(whole + part - place));
+          }
+        }
+        expect(most, `${length} px, ${amount}`).toBeLessThan(2.4e-6);
+      }
+    }
+  });
+});
+
+describe('how a fill is divided', () => {
+  const area = ({ width, height }: { width: number; height: number }) =>
+    width * height;
+
+  it('goes by the size alone: whole up to 48 MP, then pieces of 5120 px at most', () => {
+    // Two shots of 24 MP are filled whole.
+    const two = { width: 9600, height: 4000 };
+    expect(fillCores(two)).toEqual([{ x: 0, y: 0, ...two }]);
+    expect(fillPieces(two, [1])).toEqual([
+      { core: { x: 0, y: 0, ...two }, around: { x: 0, y: 0, ...two } },
+    ]);
+    expect(fillCores({ width: 8000, height: 6000 })).toHaveLength(1);
+    // Two of 45 MP are not.
+    const large = { width: 11100, height: 5740 };
+    const cores = fillCores(large);
+    expect(cores).toHaveLength(4 * 2);
+    expect(cores.reduce((sum, core) => sum + area(core), 0)).toBe(area(large));
+    const pieces = fillPieces(
+      large,
+      cores.map(() => 1),
+    );
+    expect(pieces).toHaveLength(cores.length);
+    for (const { core, around } of pieces) {
+      expect(around.width).toBeLessThanOrEqual(5120);
+      expect(around.height).toBeLessThanOrEqual(5120);
+      expect(around.x).toBe(Math.max(0, core.x - FILL_CUT.round));
+      expect(around.y).toBe(Math.max(0, core.y - FILL_CUT.round));
+      expect(around.x + around.width).toBe(
+        Math.min(large.width, core.x + core.width + FILL_CUT.round),
+      );
+    }
+  });
+
+  it('fills where the least round it is clear first, and nothing where nothing is', () => {
+    const size = { width: 40, height: 10 };
+    const cut: FillCut = { whole: 0, core: 10, round: 5 };
+    const order = (clear: number[]) =>
+      fillPieces(size, clear, cut).map(({ core }) => core.x / 10);
+    expect(order([0, 0, 0, 0])).toEqual([]);
+    // The third has the first two's clear beside it, the last only its own.
+    expect(order([90, 90, 10, 30])).toEqual([3, 2, 1, 0]);
+    expect(order([0, 50, 0, 0])).toEqual([1]);
+  });
+
+  it('gives each piece the picture as filled so far, and keeps its own part of what comes back', () => {
+    const width = 30;
+    const height = 8;
+    const cut: FillCut = { whole: 0, core: 10, round: 4 };
+    const data = new Float32Array(width * height * 4);
+    for (let p = 0; p < width * height; p++) {
+      const y = Math.floor(p / width);
+      // The top two rows clear; below them the edge is half there.
+      const alpha = y < 2 ? 0.2 : y === 2 ? CLEAR_ALPHA : 1;
+      data.set([0.1, 0.2, 1.5, alpha], p * 4);
+    }
+    const seen: number[] = [];
+    const out = filledInPieces(
+      { data, width, height },
+      (part, hole) => {
+        seen.push(hole.reduce((sum, v) => sum + v, 0));
+        const filled = part.data.slice();
+        hole.forEach((v, p) => {
+          if (v) filled.set([seen.length, 0, 0, 0.7], p * 4);
+        });
+        return filled;
+      },
+      cut,
+    );
+    // Two rows of each piece's area: 14, 18 and 14 px across; what an
+    // earlier one filled is clear no more.
+    expect(seen).toHaveLength(3);
+    expect(seen.reduce((a, b) => a + b, 0)).toBeLessThan((14 + 18 + 14) * 2);
+    for (let p = 0; p < width * height; p++) {
+      const clear = p < 2 * width;
+      expect(out[p * 4 + 3]).toBe(1);
+      if (clear) expect(out[p * 4]).toBeGreaterThanOrEqual(1);
+      else
+        expect(out.slice(p * 4, p * 4 + 3)).toEqual(
+          data.slice(p * 4, p * 4 + 3),
+        );
+    }
+    // Each core is one piece's.
+    for (const x of [0, 10, 20]) {
+      const own = new Set(
+        Array.from(
+          { length: 20 },
+          (_, i) => out[((i % 2) * width + x + (i >> 1)) * 4],
+        ),
+      );
+      expect(own.size).toBe(1);
+    }
+  });
+
+  it('makes a picture with nothing to fill opaque', () => {
+    const data = new Float32Array(16).fill(0.75);
+    const out = filledInPieces({ data, width: 2, height: 2 }, () => {
+      throw new Error('Nothing to fill.');
+    });
+    expect([...out]).toEqual([...data].map((v, i) => (i % 4 === 3 ? 1 : v)));
   });
 });
 

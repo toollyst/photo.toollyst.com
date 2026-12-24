@@ -1,15 +1,15 @@
 import { halvesFirst } from '../core/resample-filter';
 import { PILE_BYTES, ROW_FLOATS } from './band-rows';
-import { FILL_BYTES_A_PIXEL } from './fill-edges';
+import { stretchTableBytes } from './boundary-warp';
+import { FILL_BYTES_A_PIXEL, fillCores, fillPieces } from './fill-edges';
 import type { PanoramaPlan } from './panorama';
 import { stitchSize } from './panorama';
 import { halfOf, levelsFor } from './pyramid';
 
 /*
  * How much memory Panorama and Merge photos hold while the GPU engine
- * works them out (Panorama's solvers run on the CPU over every shot at
- * once, in floats: 16 bytes a pixel, `layers/panorama/gpu.ts`; Merge
- * photos on the GPU, `layers/stack/gpu.ts`), and the size they are made
+ * works them out (`layers/panorama/gpu.ts`, `layers/stack/gpu.ts`: floats,
+ * 16 bytes a pixel), and the size they are made
  * at: always their own, never shrunk to a canvas or a texture
  * (high-bit-pipeline.md §3: Photoshop is the floor). Within the engine's
  * memory budget (70 % of RAM, `render/memory-budget.ts`) they are made in
@@ -30,27 +30,66 @@ export const SPILL_SHARE = 0.5;
 
 const pixelsOf = ({ width, height }: Size) => width * height;
 
+/** What a panorama does past stitching it. */
+type PanoramaOptions = {
+  warp?: boolean;
+  fill?: boolean;
+  /** Past one texture a side: its edge is warped on the CPU, in levels. */
+  cpu?: boolean;
+};
+
+/** The bytes a panorama holds while it does each thing in turn; 0 for what it doesn't. */
+export type PanoramaParts = { stitch: number; warp: number; fill: number };
+
 /**
- * About the most bytes a panorama of `shots` holds while it is made at
- * `out` (before any crop): every shot as floats and the largest once more
- * on the GPU while it is sized, the stitched panorama and its picture on
- * the GPU, two more copies while its edge is warped, and what the
- * content-aware fill holds while its edges are filled.
+ * About the most bytes a panorama of `shots` holds at `out` (before any
+ * crop) while it does each thing: stitched, every shot as floats and the
+ * largest once more while it is sized, the stitched panorama and as much
+ * again for its sums; its edge warped, the picture before and after and
+ * where each line reads from, on the GPU and as it is put up; its edges
+ * filled, what the content-aware fill holds of the area it fills, which
+ * past `FILL_CUT` is a piece beside the picture. The shots are let go once
+ * it is stitched. (On the CPU, `cpu`, the warp's copies are counted beside
+ * all of that.)
  */
-export function panoramaBytes(
+export function panoramaParts(
   shots: Size[],
   out: Size,
-  { warp = false, fill = false }: { warp?: boolean; fill?: boolean } = {},
-): number {
+  { warp = false, fill = false, cpu = false }: PanoramaOptions = {},
+): PanoramaParts {
   const each = shots.map(pixelsOf);
-  const perOut =
-    FLOATS * 2 + (warp ? FLOATS * 2 : 0) + (fill ? FILL_BYTES_A_PIXEL : 0);
-  return (
+  const picture = FLOATS * pixelsOf(out);
+  const stitch =
     FLOATS * each.reduce((a, b) => a + b, 0) +
     FLOATS * Math.max(0, ...each) +
-    perOut * pixelsOf(out)
+    picture * 2;
+  if (cpu)
+    return { stitch: stitch + (warp ? picture * 2 : 0), warp: 0, fill: 0 };
+  const table = Math.max(
+    stretchTableBytes(out.width, out.height),
+    stretchTableBytes(out.height, out.width),
   );
+  const cores = fillCores(out);
+  const areas = fillPieces(
+    out,
+    cores.map(() => 1),
+  ).map(({ around }) => pixelsOf(around));
+  return {
+    stitch,
+    warp: warp ? picture * 2 + table * 2 : 0,
+    fill: fill
+      ? FILL_BYTES_A_PIXEL * Math.max(...areas) +
+        (cores.length > 1 ? picture : 0)
+      : 0,
+  };
 }
+
+/** The most bytes a panorama holds at once (`panoramaParts`). */
+export const panoramaBytes = (
+  shots: Size[],
+  out: Size,
+  options: PanoramaOptions = {},
+): number => Math.max(...Object.values(panoramaParts(shots, out, options)));
 
 /**
  * Sizing a shot (`shot`) to the result (`out`), as the GPU does
@@ -220,24 +259,26 @@ export const outOfDiskText = (what: string, size: Size) =>
 
 /**
  * The size a panorama planned at full size (`plan`) is made at, its own,
- * the bytes making it holds, and how it spills past `budget` (null: in
- * memory; `free`: the scratch's free bytes, null without one). Throws
- * when the disk has no room for what spills.
+ * the bytes making it holds (at most, and for each thing it does), and
+ * how it spills past `budget` (null: in memory; `free`: the scratch's
+ * free bytes, null without one). Throws when the disk has no room for
+ * what spills.
  */
 export function panoramaWork(
   plan: PanoramaPlan,
   budget: number | null,
-  options: { warp?: boolean; fill?: boolean } = {},
+  options: PanoramaOptions = {},
   free: number | null = null,
-): Size & { bytes: number; spill: Spill | null } {
+): Size & { bytes: number; parts: PanoramaParts; spill: Spill | null } {
   const size = stitchSize(plan);
   const shots = plan.sizes.map(({ width, height }) => ({
     width: Math.round(width),
     height: Math.round(height),
   }));
-  const bytes = panoramaBytes(shots, size, options);
+  const parts = panoramaParts(shots, size, options);
+  const bytes = Math.max(...Object.values(parts));
   const spill = spillFor('This panorama', size, bytes, budget, free);
-  return { ...size, bytes, spill };
+  return { ...size, bytes, parts, spill };
 }
 
 /**

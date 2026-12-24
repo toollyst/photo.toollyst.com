@@ -1,22 +1,181 @@
+import type { TileBox } from '../core/picture-tiles';
 import { inpaint } from '../retouch/patch-match';
+import type { LevelPixels } from '../retouch/pixels';
 import type { StitchPixels } from './panorama';
 
 /*
  * Lightroom's Fill Edges: the clear a stitched panorama leaves round its
  * edge filled from the picture itself (content-aware, the same PatchMatch
  * as Content-aware fill), so nothing is cropped off; Photoshop's
- * content-aware straightening fills its corners the same way. Pure.
+ * content-aware straightening fills its corners the same way. The GPU
+ * engine fills it by the parallel fill (`layers/panorama/edges-gpu.ts`),
+ * a large picture piece by piece: where the pieces lie and their order is
+ * worked out here (`fillPieces`), from the picture alone. Pure.
  */
 
 /** Alpha below which a pixel is clear, to be filled. */
 export const CLEAR = 128;
+/** The same of 0–1, the float a shader reads it as: the CPU and the GPU agree on every pixel. */
+export const CLEAR_ALPHA = Math.fround(CLEAR / 255);
 
 /**
- * About what the content-aware fill holds a pixel of the picture it fills
- * at: the picture twice more, its smaller levels, the patches' matches
- * and costs, and the votes (`retouch/patch-match.ts`).
+ * The most the GPU's content-aware fill holds a pixel of the area it fills
+ * (`render/gpu/patch-match.ts`, the hole's box all of it): the area, its
+ * smaller levels, the patches' matches and costs, and the pictures of the
+ * hole's box it writes in turn.
  */
-export const FILL_BYTES_A_PIXEL = 100;
+export const FILL_BYTES_A_PIXEL = 101;
+
+/** How a fill is divided: whole up to `whole` pixels, else in squares of `core` px a side, each filled with `round` px round it to take its texture from. */
+export type FillCut = { whole: number; core: number; round: number };
+
+/**
+ * By the picture's size alone, never by the memory a machine has, so the
+ * same document is filled alike everywhere. Whole, 48 MP holds 4.8 GB, and
+ * a piece (5,120 px a side at most) 2.6 GB: both within an 8 GB Mac's
+ * budget.
+ */
+export const FILL_CUT: FillCut = { whole: 48e6, core: 3072, round: 1024 };
+
+/** A piece of a fill: the part it fills, and the area it is filled in. */
+export type FillPiece = { core: TileBox; around: TileBox };
+
+type Size = { width: number; height: number };
+
+/** The squares across and down. */
+const squaresOf = ({ width, height }: Size, { whole, core }: FillCut) =>
+  width * height <= whole
+    ? { across: 1, down: 1, side: Math.max(width, height) }
+    : {
+        across: Math.ceil(width / core),
+        down: Math.ceil(height / core),
+        side: core,
+      };
+
+/** The parts of a picture filled one at a time, row by row: all of it when it is filled whole. */
+export function fillCores(size: Size, cut: FillCut = FILL_CUT): TileBox[] {
+  const { across, down, side } = squaresOf(size, cut);
+  return Array.from({ length: across * down }, (_, i) => {
+    const x = (i % across) * side;
+    const y = Math.floor(i / across) * side;
+    return {
+      x,
+      y,
+      width: Math.min(side, size.width - x),
+      height: Math.min(side, size.height - y),
+    };
+  });
+}
+
+/**
+ * The pieces to fill in order, given how many pixels of each core
+ * (`fillCores`) are clear: the one with the least clear on it and the
+ * cores round it first, as a filled one is picture for the next; none for
+ * a core with nothing clear.
+ */
+export function fillPieces(
+  size: Size,
+  clear: ArrayLike<number>,
+  cut: FillCut = FILL_CUT,
+): FillPiece[] {
+  const { across, down } = squaresOf(size, cut);
+  const cores = fillCores(size, cut);
+  const left = Float64Array.from(clear);
+  const share = (at: number) => {
+    const x = at % across;
+    const y = (at - x) / across;
+    let sum = 0;
+    let count = 0;
+    for (let j = Math.max(0, y - 1); j <= Math.min(down - 1, y + 1); j++) {
+      for (let i = Math.max(0, x - 1); i <= Math.min(across - 1, x + 1); i++) {
+        sum += left[j * across + i];
+        count++;
+      }
+    }
+    return sum / count;
+  };
+  const pieces: FillPiece[] = [];
+  for (;;) {
+    let next = -1;
+    let least = Number.POSITIVE_INFINITY;
+    for (let at = 0; at < left.length; at++) {
+      if (!left[at]) continue;
+      const s = share(at);
+      if (s < least) {
+        least = s;
+        next = at;
+      }
+    }
+    if (next < 0) return pieces;
+    left[next] = 0;
+    const core = cores[next];
+    const x = Math.max(0, core.x - cut.round);
+    const y = Math.max(0, core.y - cut.round);
+    pieces.push({
+      core,
+      around: {
+        x,
+        y,
+        width: Math.min(size.width, core.x + core.width + cut.round) - x,
+        height: Math.min(size.height, core.y + core.height + cut.round) - y,
+      },
+    });
+  }
+}
+
+/**
+ * `picture` (RGBA, 0–1 floats) with its clear filled by `fill`, piece by
+ * piece, and every pixel opaque: what the GPU's Fill Edges
+ * (`layers/panorama/edges-gpu.ts`) is held to, with the parallel fill's
+ * reference (`inpaintParallel`), and any other fill in the same pieces
+ * and order. `fill` gives its area's floats with the hole (1) filled.
+ */
+export function filledInPieces(
+  { data, width, height }: LevelPixels,
+  fill: (area: LevelPixels, hole: Uint8Array) => ArrayLike<number>,
+  cut: FillCut = FILL_CUT,
+): Float32Array {
+  const out = data.slice();
+  const isClear = (p: number) => out[p * 4 + 3] < CLEAR_ALPHA;
+  const clear = fillCores({ width, height }, cut).map((core) => {
+    let count = 0;
+    for (let y = core.y; y < core.y + core.height; y++) {
+      for (let x = core.x; x < core.x + core.width; x++) {
+        if (isClear(y * width + x)) count++;
+      }
+    }
+    return count;
+  });
+  for (const { core, around } of fillPieces({ width, height }, clear, cut)) {
+    const area = new Float32Array(around.width * around.height * 4);
+    const hole = new Uint8Array(around.width * around.height);
+    for (let y = 0; y < around.height; y++) {
+      const from = (around.y + y) * width + around.x;
+      area.set(
+        out.subarray(from * 4, (from + around.width) * 4),
+        y * around.width * 4,
+      );
+      for (let x = 0; x < around.width; x++) {
+        if (isClear(from + x)) hole[y * around.width + x] = 1;
+      }
+    }
+    const filled = fill(
+      { data: area, width: around.width, height: around.height },
+      hole,
+    );
+    for (let y = 0; y < core.height; y++) {
+      for (let x = 0; x < core.width; x++) {
+        const from =
+          ((core.y + y - around.y) * around.width + core.x + x - around.x) * 4;
+        const to = ((core.y + y) * width + core.x + x) * 4;
+        for (let c = 0; c < 3; c++) out[to + c] = filled[from + c];
+        out[to + 3] = 1;
+      }
+    }
+  }
+  for (let i = 3; i < out.length; i += 4) out[i] = 1;
+  return out;
+}
 
 /**
  * `pixels` with its clear filled from the rest and every pixel opaque; or,

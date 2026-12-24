@@ -1,0 +1,297 @@
+import { fillEdgesOf, warpedEdges } from '../layers/panorama/edges-gpu';
+import { panoramaTiles } from '../layers/panorama/gpu';
+import { boundaryWarp } from '../stack/boundary-warp';
+import { panoramaBytes } from '../stack/budget';
+import { type FillCut, filledInPieces } from '../stack/fill-edges';
+import { type CompositeLayers, pictureOfBytes } from './bench-composite';
+import { meterDevice } from './bench-memory';
+import {
+  bitsApart,
+  contextOf,
+  emptyOf,
+  type Floats,
+  isClear,
+  type Props,
+  parallelFill,
+  pastBudget,
+  turnedShot,
+} from './bench-merge';
+import { OTHER_PHOTO, shownApart } from './bench-pictures';
+import { gpuDevice } from './gpu/device';
+import { BUFFER } from './gpu/flags';
+import {
+  closePicture,
+  emptyPool,
+  floatsOf,
+  type Picture,
+  pictureOfFloats,
+} from './gpu/picture';
+import { closeTiled, floatsOfTiled } from './gpu/tiles';
+import { keepMemoryBudget, memoryBudget } from './memory-budget';
+
+/*
+ * Worker only. A panorama's edge on the GPU (`layers/panorama/edges-gpu.ts`)
+ * past what every merge is checked for (`bench-merge.ts`: against the
+ * CPU's, in tiles and past the budget): a long line's places, the fill
+ * against its reference bit for bit, whole and in pieces, and what the
+ * edge reads off the GPU and holds there.
+ */
+
+/**
+ * A long picture's edge warped on the GPU against the CPU
+ * (`panorama stripes <how far>`): stripes a pixel wide, black and white,
+ * across 8,000 px, its edges bowed, so a place 1/4096 of a pixel off at
+ * the far end shows.
+ */
+export async function exactStripes(): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const [width, height] = [8000, 96];
+  const data = new Float32Array(width * height * 4);
+  /** How far in the edge is, `depth` at the ends of a line and none in its middle. */
+  const bow = (at: number, length: number, depth: number) =>
+    depth * ((2 * at) / (length - 1) - 1) ** 2;
+  for (let y = 0; y < height; y++) {
+    const side = bow(y, height, 0.12 * width);
+    for (let x = 0; x < width; x++) {
+      const top = bow(x, width, 0.2 * height);
+      if (x < side || x > width - 1 - side * 0.7) continue;
+      if (y < top || y > height - 1 - top) continue;
+      const v = (x + y) % 2;
+      data.set([v, 1 - v, v, 1], (y * width + x) * 4);
+    }
+  }
+  const out: Record<string, number> = {};
+  for (const amount of [60, 100]) {
+    const warped = await warpedEdges(
+      device,
+      pictureOfFloats(device, width, height, data),
+      amount / 100,
+    );
+    const gpu = await floatsOf(device, warped);
+    closePicture(device, warped);
+    const levels = { data: data.map((v) => v * 255), width, height };
+    const exact = boundaryWarp(levels, amount / 100).data.map((v) => v / 255);
+    out[`panorama stripes ${amount}`] = shownApart(gpu, exact);
+  }
+  return out;
+}
+
+/** A fill in pieces where the bench's panorama is filled whole: 3 : 1 as `FILL_CUT` is. */
+const SMALL_CUT: FillCut = { whole: 0, core: 256, round: 85 };
+
+/**
+ * Fill Edges and what a panorama's edge holds, on a turned camera's shots.
+ * For each case that fills (`n`), in floats whose bits differ: the fill
+ * against its reference on the CPU, given the very floats
+ * (`filledInPieces`, `inpaintParallel`), whole (`filled n`) and in pieces
+ * (`filled in pieces n`), and in pieces past the budget against in memory
+ * (`spilled in pieces n`); the colors changed where there was picture
+ * (`kept n`), and the pixels left see-through (`see-through n`), as in a
+ * picture with nothing clear but some of it see-through (`see-through
+ * alone`, `kept alone`). Warped and cropped past one texture a side, in
+ * levels from one that fits (`past one texture`, and past the budget).
+ * And on shots twice the size (`pixels stitched`):
+ * what is read off the GPU once it is stitched, a share of the picture
+ * (`read back: …`), and the most the GPU held, a share of what the budget
+ * is told it holds (`held: …`, `panoramaBytes`), when that is all the
+ * budget there is.
+ */
+export async function parityPanoramaEdges(
+  width: number,
+  height: number,
+  layers: CompositeLayers,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const shotsAt = (w: number, h: number) => {
+    const [input, other] = [false, true].map((last) => {
+      const bitmap = turnedShot(w, h, last);
+      const picture = pictureOfBytes(device, bitmap);
+      bitmap.close();
+      return picture;
+    });
+    return {
+      input,
+      other,
+      close: () => {
+        for (const picture of [input, other]) closePicture(device, picture);
+      },
+    };
+  };
+  const propsOf = (given: Props) =>
+    layers.props('panorama', {
+      photos: [OTHER_PHOTO],
+      layout: 'cylindrical',
+      ...given,
+    });
+  /** The panorama's floats, made whole or in pieces. */
+  const madeOf = async (
+    shots: { input: Picture; other: Picture },
+    props: Props,
+    cut?: FillCut,
+  ): Promise<Floats> => {
+    const tiled = await panoramaTiles(
+      shots.input,
+      props as never,
+      contextOf(device, shots.other, 1),
+      { cut },
+    );
+    const { width, height } = tiled;
+    const data = await floatsOfTiled(device, tiled);
+    closeTiled(device, tiled);
+    return { data, width, height };
+  };
+  /** Colors changed where `before` had picture, and pixels not opaque. */
+  const lookedAt = (filled: Float32Array, before: Float32Array) => {
+    const colors = (data: Float32Array) =>
+      data.map((v, i) => (i % 4 === 3 || isClear(before, i >> 2) ? 0 : v));
+    let through = 0;
+    for (let i = 3; i < filled.length; i += 4) if (filled[i] !== 1) through++;
+    return { kept: bitsApart(colors(filled), colors(before)), through };
+  };
+  const small = shotsAt(width, height);
+  try {
+    for (const [n, given] of [{}, { boundaryWarp: 50 }].entries()) {
+      const props = propsOf({ ...given, fillEdges: true });
+      const before = await madeOf(small, { ...props, fillEdges: false });
+      out[`empty ${n}`] = emptyOf(before);
+      const whole = await madeOf(small, props);
+      out[`filled ${n}`] = bitsApart(
+        whole.data,
+        filledInPieces(before, parallelFill),
+      );
+      const looked = lookedAt(whole.data, before.data);
+      out[`kept ${n}`] = looked.kept;
+      out[`see-through ${n}`] = looked.through;
+      const pieces = await madeOf(small, props, SMALL_CUT);
+      out[`filled in pieces ${n}`] = bitsApart(
+        pieces.data,
+        filledInPieces(before, parallelFill, SMALL_CUT),
+      );
+      const spilled = await pastBudget(() => madeOf(small, props, SMALL_CUT));
+      out[`spilled in pieces ${n}`] = bitsApart(spilled.data, pieces.data);
+    }
+    // Past one texture a side its edge is warped and cropped on the CPU.
+    const props = propsOf({ boundaryWarp: 60, crop: true });
+    const one = await madeOf(small, props);
+    const past = () =>
+      withSide(device, one.width - 1, () => madeOf(small, props));
+    for (const [name, made] of [
+      ['past one texture', await past()],
+      ['past one texture, spilled', await pastBudget(past)],
+    ] as const) {
+      out[name] =
+        made.width === one.width && made.height === one.height
+          ? shownApart(made.data, one.data)
+          : Number.NaN;
+    }
+  } finally {
+    small.close();
+  }
+  // Half there round its edge, none of it clear.
+  const [w, h] = [64, 48];
+  const edged = new Float32Array(w * h * 4);
+  for (let p = 0; p < w * h; p++) {
+    const [x, y] = [p % w, Math.floor(p / w)];
+    const edge = Math.min(x, y, w - 1 - x, h - 1 - y);
+    edged.set([x / w, 1.5, y / h, edge < 2 ? 0.55 + edge * 0.2 : 1], p * 4);
+  }
+  const alone = pictureOfFloats(device, w, h, edged);
+  await fillEdgesOf(device, alone);
+  const looked = lookedAt(await floatsOf(device, alone), edged);
+  closePicture(device, alone);
+  out['kept alone'] = looked.kept;
+  out['see-through alone'] = looked.through;
+
+  const large = shotsAt(width * 2, height * 2);
+  const budget = memoryBudget();
+  try {
+    const size = await madeOf(large, propsOf({}));
+    const pixels = size.width * size.height;
+    out['pixels stitched'] = pixels;
+    for (const [name, given] of [
+      ['warp', { boundaryWarp: 60 }],
+      ['warp and crop', { boundaryWarp: 60, crop: true }],
+      ['fill', { fillEdges: true }],
+      ['warp and fill', { boundaryWarp: 50, fillEdges: true }],
+    ] as [string, Props][]) {
+      const told = panoramaBytes([large.input, large.other], size, {
+        warp: Boolean(given.boundaryWarp),
+        fill: Boolean(given.fillEdges),
+      });
+      emptyPool();
+      await device.queue.onSubmittedWorkDone();
+      const meter = meterDevice(device);
+      const read = readAfter(device);
+      keepMemoryBudget(told);
+      try {
+        const tiled = await panoramaTiles(
+          large.input,
+          propsOf(given) as never,
+          {
+            ...contextOf(device, large.other, 1),
+            // Told once it is stitched, before its edge is touched.
+            status: (words) => {
+              if (words.includes('edges')) read.start();
+            },
+          },
+        );
+        closeTiled(device, tiled);
+      } finally {
+        keepMemoryBudget(budget);
+        read.stop();
+        meter.stop();
+      }
+      out[`read back: ${name}`] = read.bytes() / (pixels * 16);
+      out[`held: ${name}`] = meter.read().peakBytes / told;
+    }
+  } finally {
+    large.close();
+  }
+  return out;
+}
+
+/** `work` on `device` as one whose textures hold `side` px a side. */
+async function withSide<T>(
+  device: GPUDevice,
+  side: number,
+  work: () => Promise<T>,
+): Promise<T> {
+  const { limits } = device;
+  Object.defineProperty(device, 'limits', {
+    configurable: true,
+    value: new Proxy(limits, {
+      get: (_, name) =>
+        name === 'maxTextureDimension2D'
+          ? side
+          : limits[name as keyof GPUSupportedLimits],
+    }),
+  });
+  try {
+    return await work();
+  } finally {
+    delete (device as { limits?: unknown }).limits;
+  }
+}
+
+/** Counts the bytes read off `device` from `start` on, by the buffers made to read them through. */
+function readAfter(device: GPUDevice) {
+  const { createBuffer } = device;
+  let counting = false;
+  let bytes = 0;
+  device.createBuffer = (descriptor) => {
+    if (counting && descriptor.usage & BUFFER.MAP_READ) {
+      bytes += descriptor.size;
+    }
+    return createBuffer.call(device, descriptor);
+  };
+  return {
+    start: () => {
+      counting = true;
+    },
+    stop: () => {
+      device.createBuffer = createBuffer;
+    },
+    bytes: () => bytes,
+  };
+}

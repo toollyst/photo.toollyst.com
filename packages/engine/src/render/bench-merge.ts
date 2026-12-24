@@ -8,9 +8,11 @@ import { MATCH_SIDE } from '../layers/panorama/match';
 import { ALIGN_SIDE, scaled } from '../layers/stack/align-size';
 import { gpuStack, grayAt } from '../layers/stack/gpu';
 import { mergeOn } from '../layers/stack/merge-gpu';
+import { inpaintParallel } from '../retouch/patch-match-parallel';
+import type { LevelPixels } from '../retouch/pixels';
 import { alignAffine, IDENTITY, type Warp, warpLayer } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
-import { fillEdges } from '../stack/fill-edges';
+import { CLEAR_ALPHA, filledInPieces } from '../stack/fill-edges';
 import {
   exposureFusion,
   focusStack,
@@ -79,12 +81,20 @@ import { NO_SETTINGS } from './state';
  * (`spilledApart`).
  */
 
-type Props = Record<string, unknown>;
+export type Props = Record<string, unknown>;
+
+type Size = { width: number; height: number };
 
 /** A shot as straight RGBA floats, 0–1, row by row. */
-type Floats = { data: Float32Array; width: number; height: number };
+export type Floats = { data: Float32Array; width: number; height: number };
 
-type Shot = 'moved' | 'moved small' | 'blurred' | 'along' | 'along small';
+type Shot =
+  | 'moved'
+  | 'moved small'
+  | 'blurred'
+  | 'along'
+  | 'along small'
+  | 'turned';
 
 type Case = { kind: 'stack' | 'panorama'; other: Shot; given: Props };
 
@@ -106,7 +116,28 @@ const CASES: Case[] = [
     other: 'along',
     given: { layout: 'reposition', crop: true },
   },
+  // A turned camera's shots, about 8 % clear round them (`turnedOf`): the
+  // cuts above leave nothing clear, so nothing to warp or fill.
+  ...[
+    { boundaryWarp: 60 },
+    { boundaryWarp: 100 },
+    { boundaryWarp: 60, crop: true },
+    { fillEdges: true },
+    { boundaryWarp: 50, fillEdges: true },
+  ].map(
+    (given): Case => ({
+      kind: 'panorama',
+      other: 'turned',
+      given: { layout: 'cylindrical', ...given },
+    }),
+  ),
 ];
+
+/** This photo in a case: the bench's, or a panorama's first shot. */
+const firstOf = ({ kind, other }: Case) => {
+  if (kind === 'stack') return 'photo';
+  return other === 'turned' ? 'turned first' : 'first';
+};
 
 /**
  * The wide scene a panorama's shots are cut from: 1.6 photos across, the
@@ -230,7 +261,8 @@ export function turnedShot(
  * The shots each case merges, `width` × `height` this photo: for Merge
  * photos the bench's photo, and it moved 3 px across and 2 down (its own
  * edge under it) and darker, or blurred; for Panorama the scene's first
- * photo's width, and its last, at this height or at three quarters of it.
+ * photo's width, and its last, at this height or at three quarters of it,
+ * and a turned camera's two.
  */
 function shotsOf(width: number, height: number) {
   // A copy of the bench's kept photo: the scene's own may push it out.
@@ -271,6 +303,8 @@ function shotsOf(width: number, height: number) {
       Math.round(width * 0.75),
       Math.round(height * 0.75),
     ),
+    'turned first': turnedShot(width, height, false),
+    turned: turnedShot(width, height, true),
   };
   scene.close();
   const close = () => {
@@ -345,8 +379,29 @@ function exactStack(props: Props, input: Floats, other: Floats): Float32Array {
   return out;
 }
 
-/** Panorama worked out on the CPU, as the GPU layer runs it (at its own size); with its size. */
-function exactPanorama(props: Props, input: Floats, other: Floats): Floats {
+/** The parallel fill's reference on `area` (0–1 floats), as the GPU's Fill Edges runs it. */
+export const parallelFill = (
+  { data, width, height }: LevelPixels,
+  hole: Uint8Array,
+) => inpaintParallel(data, width, height, hole, { seed: 1 });
+
+/** Whether a picture's pixel `p` is clear for Fill Edges. */
+export const isClear = (data: Float32Array, p: number) =>
+  data[p * 4 + 3] < CLEAR_ALPHA;
+
+/**
+ * Panorama worked out on the CPU, as the GPU layer runs it (at its own
+ * size); with its size. What Fill Edges makes is new content, a search a
+ * difference anywhere may send elsewhere, so it is found on the very
+ * floats the GPU found it on (`unfilled`), and the picture round it held
+ * as the rest is.
+ */
+function exactPanorama(
+  props: Props,
+  input: Floats,
+  other: Floats,
+  unfilled: Floats | null,
+): Floats {
   const shots = [input, other].map((shot) => ({
     shot,
     width: Math.round((shot.width * input.height) / shot.height),
@@ -377,21 +432,31 @@ function exactPanorama(props: Props, input: Floats, other: Floats): Floats {
     },
   );
   if (warp) out = boundaryWarp(out, warp);
-  if (props.fillEdges) out = fillEdges(out);
-  else if (props.crop && warp) out = cropToFilled(out);
-  return { ...out, data: out.data.map((v) => v / 255) };
+  if (props.crop && warp && !unfilled) out = cropToFilled(out);
+  const data = out.data.map((v) => v / 255);
+  if (unfilled && !sizeApart(unfilled, out)) {
+    const filled = filledInPieces(unfilled, parallelFill);
+    for (let p = 0; p < data.length / 4; p++) {
+      if (isClear(unfilled.data, p)) {
+        data.set(filled.subarray(p * 4, p * 4 + 4), p * 4);
+      }
+      data[p * 4 + 3] = 1;
+    }
+  }
+  return { ...out, data };
 }
 
-/** A case's exact result, worked out from its shots' floats. */
+/** A case's exact result, worked out from its shots' floats (and what the GPU filled, `unfilledOf`). */
 function exactOf(
   { kind }: Case,
   props: Props,
   input: Floats,
   other: Floats,
+  unfilled: Floats | null,
 ): Floats {
   return kind === 'stack'
     ? { ...input, data: exactStack(props, input, other) }
-    : exactPanorama(props, input, other);
+    : exactPanorama(props, input, other, unfilled);
 }
 
 /** A picture's floats with its size. */
@@ -406,7 +471,7 @@ async function floatsWith(
   };
 }
 
-const contextOf = (
+export const contextOf = (
   device: GPUDevice,
   other: Picture,
   scale: number,
@@ -451,8 +516,64 @@ async function rendered(
   return out;
 }
 
+/** What a case's Fill Edges is given, as the GPU has it: the same panorama with nothing filled; null for one that fills none. */
+const unfilledOf = async (
+  device: GPUDevice,
+  entry: Case,
+  props: Props,
+  input: Picture,
+  other: Picture,
+  scale: number,
+) =>
+  props.fillEdges
+    ? rendered(
+        device,
+        entry,
+        { ...props, fillEdges: false, crop: false },
+        input,
+        other,
+        scale,
+      )
+    : null;
+
+/** The share of a picture that is clear. */
+export function emptyOf({ data }: Floats): number {
+  let clear = 0;
+  for (let p = 0; p < data.length / 4; p++) if (isClear(data, p)) clear++;
+  return clear / (data.length / 4);
+}
+
+/**
+ * The share clear in what a turned camera's case warps or fills
+ * (`empty panorama n`): none, and its code would have nothing to do.
+ */
+async function emptyGiven(
+  device: GPUDevice,
+  entry: Case,
+  n: number,
+  props: Props,
+  input: Picture,
+  other: Picture,
+  scale: number,
+  unfilled: Floats | null,
+): Promise<Record<string, number>> {
+  if (entry.other !== 'turned') return {};
+  const given =
+    unfilled ??
+    (await rendered(
+      device,
+      entry,
+      { ...props, boundaryWarp: 0, crop: false },
+      input,
+      other,
+      scale,
+    ));
+  const at = scale === 1 ? '' : ' at half';
+  return { [`empty panorama ${n}${at}`]: emptyOf(given) };
+}
+
 /** The two pictures differ in size: a size each case has to agree on. */
-const sizeApart = (a: Floats, b: Floats) =>
+const sizeApart = (a: Size, b: Size) =>
   a.width !== b.width || a.height !== b.height;
 
 /**
@@ -487,14 +608,36 @@ export async function exactMerges(
           photos: [OTHER_PHOTO],
           ...entry.given,
         });
-        const input = pictures[entry.kind === 'stack' ? 'photo' : 'first'];
+        const input = pictures[firstOf(entry)];
         const other = pictures[entry.other];
         const gpu = await rendered(device, entry, props, input, other, scale);
+        const unfilled = await unfilledOf(
+          device,
+          entry,
+          props,
+          input,
+          other,
+          scale,
+        );
         const exact = exactOf(
           entry,
           props,
           await floatsWith(device, input),
           await floatsWith(device, other),
+          unfilled,
+        );
+        Object.assign(
+          out,
+          await emptyGiven(
+            device,
+            entry,
+            n,
+            props,
+            input,
+            other,
+            scale,
+            unfilled,
+          ),
         );
         out[`${entry.kind} ${n}${at}`] = sizeApart(gpu, exact)
           ? Number.NaN
@@ -803,8 +946,10 @@ function brightOf(device: GPUDevice, floats: Floats) {
 
 /**
  * Each case's step against the 8-bit step as they show (`8-bit kind n`,
- * G3, or `8-bit sized kind n`; a size apart is a NaN); and on its shots past 0–1 (the panorama's
- * cut from the scene past 0–1): none NaN (`bright kind n nonfinite`), the
+ * G3, or `8-bit sized kind n`; a size apart is a NaN; not a turned
+ * camera's, whose edges the 8-bit engine warps in bytes and fills one
+ * patch after another: its exact check is the measure); and on its shots
+ * past 0–1 (the panorama's cut from the scene past 0–1): none NaN (`bright kind n nonfinite`), the
  * brightest level kept (`bright kind n most`) and the GPU against the CPU
  * (`exact bright kind n`); and each panorama made in tiles against it made
  * whole (`tiledApart`).
@@ -840,6 +985,8 @@ export async function parityMerge(
     photo: brightOf(device, await floatsWith(device, pictures.photo)).floats,
     first: cut(0, width),
     along: cut(lit.floats.width - width, width),
+    'turned first': turnedOf(lit.floats, width, false),
+    turned: turnedOf(lit.floats, width, true),
   };
   for (const shot of ['moved', 'blurred'] as const) {
     brightShots[shot] = brightOf(
@@ -863,7 +1010,7 @@ export async function parityMerge(
       const n = counts[entry.kind]++;
       const given = { photos: [OTHER_PHOTO], ...entry.given };
       const props = layers.props(entry.kind, given);
-      const from = entry.kind === 'stack' ? 'photo' : 'first';
+      const from = firstOf(entry);
       const layer = layers.layer(entry.kind, given);
       if (!layer) throw new Error(`"${entry.kind}" has no GPU renderer yet.`);
       const shown = await layer(
@@ -872,19 +1019,21 @@ export async function parityMerge(
       );
       const gpu = await floatsWith(device, shown);
       if (shown !== pictures[from]) closePicture(device, shown);
-      const bytes = await eightBit(
-        entry.kind,
-        props,
-        bitmaps[from],
-        bitmaps[entry.other],
-        null,
-      );
-      // Shots of another size the 8-bit engine sizes by the canvas's smoothing.
-      const sized = entry.other.endsWith(' small') ? 'sized ' : '';
-      out[`8-bit ${sized}${entry.kind} ${n}`] =
-        bytes.length === gpu.data.length
-          ? layerApart(bytes, gpu.data).max
-          : Number.NaN;
+      if (entry.other !== 'turned') {
+        const bytes = await eightBit(
+          entry.kind,
+          props,
+          bitmaps[from],
+          bitmaps[entry.other],
+          null,
+        );
+        // Shots of another size the 8-bit engine sizes by the canvas's smoothing.
+        const sized = entry.other.endsWith(' small') ? 'sized ' : '';
+        out[`8-bit ${sized}${entry.kind} ${n}`] =
+          bytes.length === gpu.data.length
+            ? layerApart(bytes, gpu.data).max
+            : Number.NaN;
+      }
       Object.assign(
         out,
         await spilledApart(
@@ -918,6 +1067,14 @@ export async function parityMerge(
         otherPicture,
         1,
       );
+      const unfilled = await unfilledOf(
+        device,
+        entry,
+        props,
+        inputPicture,
+        otherPicture,
+        1,
+      );
       closePicture(device, inputPicture);
       closePicture(device, otherPicture);
       out[`bright ${entry.kind} ${n} nonfinite`] = bright.data.filter(
@@ -928,10 +1085,13 @@ export async function parityMerge(
         if (i % 4 !== 3) most = Math.max(most, bright.data[i]);
       }
       out[`bright ${entry.kind} ${n} most`] = Math.round(most * 25500) / 100;
-      const exact = exactOf(entry, props, input, other);
+      const exact = exactOf(entry, props, input, other, unfilled);
+      // Warped between picture and clear, a pixel a billionth there has a
+      // color on one side and none on the other: there as it shows.
+      const apart = entry.other === 'turned' ? shownApart : farthest;
       out[`exact bright ${entry.kind} ${n}`] = sizeApart(bright, exact)
         ? Number.NaN
-        : farthest(bright.data, exact.data);
+        : apart(bright.data, exact.data);
       if (entry.kind === 'panorama') {
         Object.assign(
           out,
@@ -1016,14 +1176,26 @@ function memoryScratch(): Scratch {
   };
 }
 
+/** `work` past a budget far too small for it (`SPILLED_BUDGET`), through a scratch in memory. */
+export async function pastBudget<T>(work: () => Promise<T>): Promise<T> {
+  const budget = memoryBudget();
+  const scratch = scratchNow();
+  keepMemoryBudget(SPILLED_BUDGET);
+  keepScratch(memoryScratch());
+  try {
+    return await work();
+  } finally {
+    keepMemoryBudget(budget);
+    keepScratch(scratch);
+  }
+}
+
 /**
- * The case made past a budget far too small for it (`SPILLED_BUDGET`), a
- * band at a time through a scratch in memory (`stack/spilled.ts`),
- * against it made in memory: `spilled kind n`, the floats whose bits
- * differ (0: the same pixels; a stack's other shot read back too, `spilled
- * read stack n`); for a panorama whose edges are filled
- * (tile by tile there), `spilled fill kind n`, the largest difference in
- * levels (reported). A size apart is a NaN.
+ * The case made past a budget far too small for it (`pastBudget`), a band
+ * at a time, against it made in memory: `spilled kind n`, the floats whose
+ * bits differ (0: the same pixels; a stack's other shot read back too,
+ * `spilled read stack n`; a panorama whose edges are filled, `spilled fill
+ * panorama n`). A size apart is a NaN.
  */
 async function spilledApart(
   device: GPUDevice,
@@ -1034,32 +1206,26 @@ async function spilledApart(
   other: Picture,
 ): Promise<Record<string, number>> {
   const whole = await rendered(device, entry, props, input, other, 1);
-  const filled = entry.given.fillEdges === true;
+  const fill = entry.given.fillEdges ? 'fill ' : '';
   const out: Record<string, number> = {};
   // A stack's other shots bound as they are on the GPU, then read back a
   // band at a time, as from the scratch.
   for (const read of entry.kind === 'stack' ? [false, true] : [false]) {
-    const budget = memoryBudget();
-    const scratch = scratchNow();
-    keepMemoryBudget(SPILLED_BUDGET);
-    keepScratch(memoryScratch());
-    let spilled: Floats;
-    try {
-      spilled = await rendered(device, entry, props, input, other, 1, read);
-    } finally {
-      keepMemoryBudget(budget);
-      keepScratch(scratch);
-    }
-    const key = `spilled ${read ? 'read ' : ''}${filled ? 'fill ' : ''}${entry.kind} ${n}`;
-    if (sizeApart(spilled, whole)) out[key] = Number.NaN;
-    else if (filled) out[key] = farthest(spilled.data, whole.data);
-    else out[key] = bitsApart(spilled.data, whole.data);
+    const spilled = await pastBudget(() =>
+      rendered(device, entry, props, input, other, 1, read),
+    );
+    out[`spilled ${read ? 'read ' : ''}${fill}${entry.kind} ${n}`] = sizeApart(
+      spilled,
+      whole,
+    )
+      ? Number.NaN
+      : bitsApart(spilled.data, whole.data);
   }
   return out;
 }
 
 /** How many of two pictures' floats differ in a bit. */
-function bitsApart(one: Float32Array, two: Float32Array): number {
+export function bitsApart(one: Float32Array, two: Float32Array): number {
   const a = new Uint32Array(one.buffer, one.byteOffset, one.length);
   const b = new Uint32Array(two.buffer, two.byteOffset, two.length);
   let apart = 0;

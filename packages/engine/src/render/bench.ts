@@ -82,6 +82,7 @@ import {
   stoppedMerges,
 } from './bench-merge';
 import { exactModels, MODEL_GIVEN, parityModels } from './bench-models';
+import { exactStripes, parityPanoramaEdges } from './bench-panorama';
 import {
   parityBlendIf,
   parityDecontaminate,
@@ -1165,6 +1166,8 @@ async function exactLayers(
   Object.assign(out, await exactRetouches(width, height, COMPOSITE_LAYERS));
   // And the layers that merge shots.
   Object.assign(out, await exactMerges(width, height, COMPOSITE_LAYERS));
+  // And a long panorama's edge.
+  Object.assign(out, await exactStripes());
   // And a median of many shots, each way its middle ones are found.
   Object.assign(out, await exactManyMedians(COMPOSITE_LAYERS));
   // And the grays a merge lines its shots up on.
@@ -1770,6 +1773,8 @@ const PARTS: Record<
   composite: parityComposites,
   retouch: parityRetouches,
   merge: parityMerges,
+  'panorama edges': (width, height) =>
+    parityPanoramaEdges(width, height, COMPOSITE_LAYERS),
   models: parityModelLayers,
   drawing: (width, height) => parityDrawing(DRAWING_BENCH, width, height),
   copies: parityCopies,

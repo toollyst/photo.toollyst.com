@@ -15,27 +15,32 @@ import {
   planeOfPicture,
   type TiledPicture,
   tiledOfLevels,
+  tiledOfPicture,
   tiledOfPlane,
 } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
-import { scratchFree, spilling } from '../../render/spill-work';
+import { holding, scratchFree, spilling } from '../../render/spill-work';
 import type { LevelPixels } from '../../retouch/pixels';
 import type { PropsOf } from '../../schema';
 import { boundaryWarp, cropToFilled } from '../../stack/boundary-warp';
 import { panoramaWork } from '../../stack/budget';
-import { fillEdges } from '../../stack/fill-edges';
+import { CLEAR_ALPHA, type FillCut } from '../../stack/fill-edges';
 import {
   grayOf,
   type PanoramaLayout,
   planPanorama,
   planSteps,
   scalePlan,
+  stitchSize,
 } from '../../stack/panorama';
+import { boundaryWarpSpilled, cropToFilledSpilled } from '../../stack/spilled';
 import {
-  boundaryWarpSpilled,
-  cropToFilledSpilled,
-  fillEdgesSpilled,
-} from '../../stack/spilled';
+  croppedEdges,
+  fillEdgesOf,
+  filledPlane,
+  warpedEdges,
+  warpedPlane,
+} from './edges-gpu';
 import { MATCH_SIDE } from './match';
 import type { panorama } from './spec';
 import { type ShotRead, Stitcher } from './stitch-gpu';
@@ -46,8 +51,10 @@ import { type ShotRead, Stitcher } from './stitch-gpu';
  * canvas draws it (Photoshop's bicubic), matched on small copies on the
  * CPU (`stack/panorama.ts`: a solver over every shot at once), stitched
  * with its seams blended and exposures evened out on the GPU
- * (`stitch-gpu.ts`), and its edge warped or filled on the CPU, in
- * unrounded levels, light past white kept.
+ * (`stitch-gpu.ts`), and its edge warped or filled there too
+ * (`edges-gpu.ts`), light past white kept. Only a panorama past one
+ * texture a side, warped and cropped, has its edge worked out on the CPU,
+ * in unrounded levels.
  *
  * Made at its own size, never shrunk to a canvas or a texture (the 8-bit
  * layer shrinks it to the canvas's 16384 px; high-bit-pipeline.md §3): a
@@ -55,8 +62,8 @@ import { type ShotRead, Stitcher } from './stitch-gpu';
  * out as tiles that each fit (`panoramaTiles`). What it holds meanwhile is
  * weighed against the engine's memory budget first (`stack/budget.ts`):
  * within it, in memory; past it, a band at a time with the rest on the
- * disk's scratch (`stack/spilled.ts`, the same pixels), and only a disk
- * without room for that says no.
+ * disk's scratch (the same pixels), and only a disk without room for that
+ * says no.
  */
 
 type Props = PropsOf<typeof panorama.props>;
@@ -113,12 +120,19 @@ export async function panoramaTiles(
   input: Picture,
   props: Props,
   { device, photo, status, progress }: GpuContext,
-  { side: asked, one = false }: { side?: number; one?: boolean } = {},
+  {
+    side: asked,
+    one = false,
+    cut: fillCut,
+  }: {
+    side?: number;
+    one?: boolean;
+    /** How a fill is divided (`FILL_CUT`): less for tests. */
+    cut?: FillCut;
+  } = {},
 ): Promise<TiledPicture> {
-  const side = Math.min(
-    device.limits.maxTextureDimension2D,
-    asked ?? Number.POSITIVE_INFINITY,
-  );
+  const texture = device.limits.maxTextureDimension2D;
+  const side = Math.min(texture, asked ?? Number.POSITIVE_INFINITY);
   const whole = (picture: Picture): TiledPicture => ({
     width: picture.width,
     height: picture.height,
@@ -196,32 +210,39 @@ export async function panoramaTiles(
     );
   }
   const full = scalePlan(plan, 1 / small);
+  // Its edge is warped and filled in one texture; past that (G11), warped
+  // and cropped to fit on the CPU, and never filled.
+  const stitched = stitchSize(full);
+  const past = passesSide(stitched.width, stitched.height, texture);
   // Its own size, never shrunk; past the memory budget, a band at a time
   // on the disk's scratch, and said so before any shot is read at full
   // size when the disk has no room.
   const size = panoramaWork(
     full,
     memoryBudget(),
-    { warp: warp > 0, fill: props.fillEdges },
+    { warp: warp > 0, fill: props.fillEdges, cpu: past },
     scratchFree(),
   );
-  const notOne = (width: number, height: number) =>
-    one && passesSide(width, height, side)
+  const notOne = (width: number, height: number, only = one) =>
+    only && passesSide(width, height, side)
       ? new Error(
           `This panorama is ${width} × ${height} px, over the ${side} px a side the GPU engine holds in one picture yet.`,
         )
       : null;
   // Uncropped, it comes out at that size: said before it is made.
   const cropped = props.crop && !props.fillEdges;
-  const early = cropped ? null : notOne(size.width, size.height);
+  const early = cropped
+    ? null
+    : notOne(size.width, size.height, one || (props.fillEdges && past));
   if (early) throw early;
   status('Stitching…');
   const cut = {
     blend: props.blend,
     crop: props.crop && !warp && !props.fillEdges,
   };
-  // The CPU parts after it (its edge warped or filled) work on levels.
   const after = warp > 0 || props.fillEdges;
+  // The CPU's parts after it work on levels.
+  const scale = after && past ? 255 : 1;
   if (size.spill) {
     return spilling('This panorama', size, size.spill, async (pool) => {
       const planes: Plane[] = [];
@@ -242,7 +263,7 @@ export async function panoramaTiles(
       );
       let made: Plane;
       try {
-        made = await stitcher.plane(pool, after ? 255 : 1);
+        made = await stitcher.plane(pool, scale);
       } finally {
         stitcher.close();
       }
@@ -254,20 +275,28 @@ export async function panoramaTiles(
       };
       if (warp) {
         status('Warping the edges…');
-        then(await boundaryWarpSpilled(made, warp, pool));
+        then(
+          past
+            ? await boundaryWarpSpilled(made, warp, pool)
+            : await warpedPlane(device, made, warp, pool),
+        );
         step();
       }
       if (props.fillEdges) {
         status('Filling the edges…');
-        then(await fillEdgesSpilled(made, pool));
+        const picture = await filledPlane(device, made, pool, fillCut);
         step();
-      } else if (props.crop && warp) {
-        then(await cropToFilledSpilled(made, pool));
+        return tiledOfPicture(device, picture, side);
+      }
+      if (props.crop && warp) {
+        then(
+          await cropToFilledSpilled(made, pool, past ? undefined : CLEAR_ALPHA),
+        );
         step();
       }
-      const past = notOne(made.width, made.height);
-      if (past) throw past;
-      return tiledOfPlane(device, made, side, pool, after ? 255 : 1);
+      const late = notOne(made.width, made.height);
+      if (late) throw late;
+      return tiledOfPlane(device, made, side, pool, scale);
     });
   }
   const sized: Picture[] = [];
@@ -309,7 +338,7 @@ export async function panoramaTiles(
     try {
       const late = notOne(stitcher.size.width, stitcher.size.height);
       if (late && !after) throw late;
-      tiled = await stitcher.tiles();
+      tiled = await stitcher.tiles(after && !past ? texture : side);
     } finally {
       stitcher.close();
     }
@@ -318,27 +347,49 @@ export async function panoramaTiles(
   }
   step();
   if (!after) return tiled;
-  const data = await floatsOfTiled(device, tiled).finally(() =>
-    closeTiled(device, tiled),
-  );
-  for (let i = 0; i < data.length; i++) data[i] *= 255;
-  let out: LevelPixels = { data, width: tiled.width, height: tiled.height };
-  if (warp) {
+  if (past) {
+    // Warped, and cropped or in tiles.
+    const data = await floatsOfTiled(device, tiled).finally(() =>
+      closeTiled(device, tiled),
+    );
+    for (let i = 0; i < data.length; i++) data[i] *= 255;
+    let out: LevelPixels = { data, width: tiled.width, height: tiled.height };
     status('Warping the edges…');
     out = boundaryWarp(out, warp);
     step();
+    if (props.crop) {
+      out = cropToFilled(out);
+      step();
+    }
+    const late = notOne(out.width, out.height);
+    if (late) throw late;
+    return tiledOfLevels(device, out, side);
+  }
+  let { picture } = tiled.tiles[0];
+  if (warp) {
+    status('Warping the edges…');
+    picture = await holding(size.parts.warp, async () => {
+      const warped = await warpedEdges(device, picture, warp);
+      step();
+      if (!cropped) return warped;
+      const kept = await croppedEdges(device, warped);
+      step();
+      return kept;
+    });
   }
   if (props.fillEdges) {
     status('Filling the edges…');
-    out = fillEdges(out);
-    step();
-  } else if (props.crop && warp) {
-    out = cropToFilled(out);
+    try {
+      await holding(size.parts.fill, () =>
+        fillEdgesOf(device, picture, fillCut),
+      );
+    } catch (error) {
+      closePicture(device, picture);
+      throw error;
+    }
     step();
   }
-  const late = notOne(out.width, out.height);
-  if (late) throw late;
-  return tiledOfLevels(device, out, side);
+  return tiledOfPicture(device, picture, side);
 }
 
 /**

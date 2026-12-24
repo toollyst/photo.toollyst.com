@@ -8,7 +8,8 @@ import { scratchNow } from './scratch';
  * photos, `stack/spilled.ts`; RT-154) in a pool of its own: the share of
  * the budget it may keep (`stack/budget.ts`'s `spillFor`), the worker's
  * scratch past it, and what it holds counted in the budget meanwhile so
- * the cache makes room (`memory-budget.ts`'s `holdWorking`).
+ * the cache makes room (`memory-budget.ts`'s `holdWorking`). Work within
+ * the budget that holds a good part of it counts so too (`holding`).
  */
 
 /** The bytes the worker's scratch may still take; null without one. */
@@ -32,5 +33,23 @@ export async function spilling<T>(
     throw error;
   } finally {
     pool.close();
+  }
+}
+
+/**
+ * `work` that holds up to `bytes` in memory while it runs, counted in the
+ * budget from before it starts till it is done or fails: the cache makes
+ * room in a task of its own (`cache.ts`'s sweep), which goes first.
+ */
+export async function holding<T>(
+  bytes: number,
+  work: () => Promise<T>,
+): Promise<T> {
+  holdWorking(bytes);
+  try {
+    await new Promise((done) => setTimeout(done, 0));
+    return await work();
+  } finally {
+    holdWorking(-bytes);
   }
 }

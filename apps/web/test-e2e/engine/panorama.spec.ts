@@ -166,6 +166,39 @@ test('boundary warp bends a wrapped panorama’s edge out to its rectangle, and 
   expect(await alphas()).toEqual([255, 255, 255, 255]);
 });
 
+test('a panorama warped half way has the rest filled, at its own size', async ({
+  page,
+}) => {
+  await start(page);
+  const all = scene();
+  const right = await openImage(page, shot(all, FROM, 1, 'right.png'));
+  const left = await openImage(page, shot(all, 0, 1, 'left.png'));
+  const stepId = (
+    await addLayer(
+      page,
+      'layer:panorama',
+      { photos: [right], layout: 'cylindrical', boundaryWarp: 50 },
+      null,
+      left,
+    )
+  ).stepId as string;
+  const corners: [number, number][] = [
+    [0.003, 0.003],
+    [0.997, 0.003],
+    [0.003, 0.997],
+    [0.997, 0.997],
+  ];
+  // Half way, some of the clear is left.
+  const half = await output(page, corners, left);
+  expect(half.pixels.some((pixel) => pixel[3] < 128)).toBe(true);
+
+  await setValues(page, stepId, { fillEdges: true }, null, left);
+  const filled = await output(page, corners, left);
+  expect(filled.width).toBe(half.width);
+  expect(filled.height).toBe(half.height);
+  expect(filled.pixels.map((pixel) => pixel[3])).toEqual([255, 255, 255, 255]);
+});
+
 test('straightening grows the canvas and fills its corners from the picture', async ({
   page,
 }) => {

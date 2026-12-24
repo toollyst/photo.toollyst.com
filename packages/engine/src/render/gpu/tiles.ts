@@ -1,6 +1,7 @@
 import { rowBands, type TileBox, tileBoxes } from '../../core/picture-tiles';
 import type { Plane, SpillPool } from '../../core/spill-plane';
 import {
+  boxOfPicture,
   closePicture,
   floatsOf,
   newPicture,
@@ -139,6 +140,43 @@ export async function planeOfPicture(
   return plane;
 }
 
+/** `box` of a plane of RGBA floats times `scale` as a picture, put up a band of rows at a time. */
+export async function pictureOfBox(
+  device: GPUDevice,
+  plane: Plane,
+  box: TileBox,
+  pool: SpillPool,
+  scale = 1,
+): Promise<Picture> {
+  const picture = newPicture(device, box.width, box.height);
+  const rowBytes = box.width * 16;
+  const most = Math.min(READ_BAND_BYTES, pool.bandRows(rowBytes) * rowBytes);
+  try {
+    for (const band of rowBands(box.height, rowBytes, most)) {
+      const floats = (await plane.read({
+        x: box.x,
+        y: box.y + band.y,
+        width: box.width,
+        height: band.rows,
+      })) as Float32Array;
+      if (scale !== 1) {
+        for (let i = 0; i < floats.length; i++) floats[i] /= scale;
+      }
+      device.queue.writeTexture(
+        { texture: picture.texture, origin: [0, band.y] },
+        floats,
+        { bytesPerRow: rowBytes, rowsPerImage: band.rows },
+        [box.width, band.rows],
+      );
+      pool.done(floats);
+    }
+  } catch (error) {
+    closePicture(device, picture);
+    throw error;
+  }
+  return picture;
+}
+
 /**
  * A plane of RGBA floats times `scale` (255: levels, what the CPU parts
  * work on) as tiles of at most `side` px a side, a band of rows at a
@@ -155,36 +193,32 @@ export async function tiledOfPlane(
   const tiles: TiledPicture['tiles'] = [];
   try {
     for (const box of tileBoxes(width, height, side)) {
-      const picture = newPicture(device, box.width, box.height);
+      const picture = await pictureOfBox(device, plane, box, pool, scale);
       tiles.push({ box, picture });
-      const rowBytes = box.width * 16;
-      const most = Math.min(
-        READ_BAND_BYTES,
-        pool.bandRows(rowBytes) * rowBytes,
-      );
-      for (const band of rowBands(box.height, rowBytes, most)) {
-        const floats = (await plane.read({
-          x: box.x,
-          y: box.y + band.y,
-          width: box.width,
-          height: band.rows,
-        })) as Float32Array;
-        if (scale !== 1) {
-          for (let i = 0; i < floats.length; i++) floats[i] /= scale;
-        }
-        device.queue.writeTexture(
-          { texture: picture.texture, origin: [0, band.y] },
-          floats,
-          { bytesPerRow: rowBytes, rowsPerImage: band.rows },
-          [box.width, band.rows],
-        );
-        pool.done(floats);
-      }
     }
   } catch (error) {
     for (const { picture } of tiles) closePicture(device, picture);
     throw error;
   }
+  return { width, height, tiles };
+}
+
+/** `picture` as tiles of at most `side` px a side: itself where it fits, else cut (it is let go). */
+export function tiledOfPicture(
+  device: GPUDevice,
+  picture: Picture,
+  side: number,
+): TiledPicture {
+  const { width, height } = picture;
+  const boxes = tileBoxes(width, height, side);
+  if (boxes.length === 1) {
+    return { width, height, tiles: [{ box: boxes[0], picture }] };
+  }
+  const tiles = boxes.map((box) => ({
+    box,
+    picture: boxOfPicture(device, picture, box),
+  }));
+  closePicture(device, picture);
   return { width, height, tiles };
 }
 

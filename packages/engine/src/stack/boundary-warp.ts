@@ -139,6 +139,50 @@ export function stretchedFrom(
   return Math.max(0, Math.min(last, k + (filled - k) * amount));
 }
 
+/** The pixels along a line whose places are worked out from one place in doubles (`stretchTable`). */
+export const CELL = 32;
+/** A pixel in the table's whole numbers: 24 bits, which a float holds exactly. */
+export const FINE = 2 ** 24;
+
+/**
+ * Where each line reads from (`stretchedFrom` between its `edges`, lines
+ * `last` + 1 long) as the GPU is told it (`layers/panorama/edges-gpu.ts`),
+ * line after line: how far a pixel along moves (in `FINE`ths), then for
+ * each `CELL` pixels of the line where the first of them reads, whole
+ * pixels and the rest (in `FINE`ths). Whole numbers all, in doubles until
+ * they are rounded, so the shader adds up a place exactly, however long
+ * the line: in floats it would be 1e-3 px off at 9,600 px, which shows
+ * between black and white. The cells are the picture's own, not a part's,
+ * so a picture made in parts reads the same places.
+ */
+export function stretchTable(
+  { start, end }: Edges,
+  last: number,
+  amount: number,
+): Float32Array {
+  const cells = Math.floor(last / CELL) + 1;
+  const table = new Float32Array(start.length * (1 + cells * 2));
+  let o = 0;
+  for (let line = 0; line < start.length; line++) {
+    const a = start[line];
+    const b = end[line];
+    table[o++] = Math.round(
+      (1 - amount + (last > 0 ? (amount * (b - a)) / last : 0)) * FINE,
+    );
+    for (let cell = 0; cell < cells; cell++) {
+      const place = stretchedFrom(a, b, last, cell * CELL, amount);
+      const whole = Math.floor(place);
+      table[o++] = whole;
+      table[o++] = Math.round((place - whole) * FINE);
+    }
+  }
+  return table;
+}
+
+/** The bytes of `stretchTable` for `lines` lines `length` long. */
+export const stretchTableBytes = (lines: number, length: number) =>
+  lines * (1 + (Math.floor((length - 1) / CELL) + 1) * 2) * 4;
+
 /**
  * Lines `lines` (from, to) of a picture stretched `amount` between their
  * `found` edges, pixels `ks` (from, to) along each, read through `from`
@@ -232,7 +276,7 @@ export function filledGrid(width: number, height: number) {
   };
 }
 
-/** Marks off (0) the grid cells of `on` that row `y`'s clear pixels (`data`, RGBA) lie in. */
+/** Marks off (0) the grid cells of `on` that row `y`'s clear pixels (`data`, RGBA, picture from alpha `covered`) lie in. */
 export function markClear(
   on: Uint8Array,
   grid: ReturnType<typeof filledGrid>,
@@ -240,12 +284,13 @@ export function markClear(
   width: number,
   y: number,
   height: number,
+  covered = COVERED,
 ) {
   const { g, gw, gh } = grid;
   for (let row = 0; row < height; row++) {
     const gy = Math.min(gh - 1, Math.floor((y + row) * g));
     for (let x = 0; x < width; x++) {
-      if (data[(row * width + x) * 4 + 3] >= COVERED) continue;
+      if (data[(row * width + x) * 4 + 3] >= covered) continue;
       on[gy * gw + Math.min(gw - 1, Math.floor(x * g))] = 0;
     }
   }

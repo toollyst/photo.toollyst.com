@@ -657,9 +657,9 @@ export class Stitcher {
     }
   }
 
-  /** The whole panorama as tiles of at most `side` px a side. */
-  async tiles(): Promise<TiledPicture> {
-    const { device, side } = this;
+  /** The whole panorama as tiles of at most `side` px a side (as its shots are read, unless given). */
+  async tiles(side = this.side): Promise<TiledPicture> {
+    const { device } = this;
     const { width, height } = this.size;
     const tiles: TiledPicture['tiles'] = [];
     try {

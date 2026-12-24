@@ -9,6 +9,8 @@
  */
 
 export type GpuMemory = {
+  /** The most bytes held at once, textures and buffers. */
+  peakBytes: number;
   /** The most texture bytes held at once. */
   peakTextureBytes: number;
   /** Texture bytes still held. */
@@ -24,11 +26,13 @@ export type GpuMemory = {
 /** Bytes a texel of the formats the engine makes (and a few near them). */
 const BYTES_PER_TEXEL: Record<string, number> = {
   r8unorm: 1,
+  r8uint: 1,
   r16float: 2,
   r32float: 4,
   r32uint: 4,
   rg16float: 4,
   rg32float: 8,
+  rg32uint: 8,
   rgba8unorm: 4,
   'rgba8unorm-srgb': 4,
   bgra8unorm: 4,
@@ -70,6 +74,7 @@ export function textureBytesOf(
 /** Meters what `device` makes until `stop`; `read` gives the bytes so far. */
 export function meterDevice(device: GPUDevice) {
   const memory: GpuMemory = {
+    peakBytes: 0,
     peakTextureBytes: 0,
     textureBytes: 0,
     texturesMade: 0,
@@ -89,6 +94,10 @@ export function meterDevice(device: GPUDevice) {
     const peak = kind === 'texture' ? 'peakTextureBytes' : 'peakBufferBytes';
     memory[key] += bytes;
     memory[peak] = Math.max(memory[peak], memory[key]);
+    memory.peakBytes = Math.max(
+      memory.peakBytes,
+      memory.textureBytes + memory.bufferBytes,
+    );
     const destroy = made.destroy;
     let gone = false;
     made.destroy = function (this: T) {

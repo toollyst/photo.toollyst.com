@@ -7,12 +7,12 @@ import {
   SpillPool,
 } from '../../src/core/spill-plane';
 import { boundaryWarp, cropToFilled } from '../../src/stack/boundary-warp';
-import { fillEdges } from '../../src/stack/fill-edges';
+import { fillCores } from '../../src/stack/fill-edges';
 import { planPanorama, stitch } from '../../src/stack/panorama';
 import {
   boundaryWarpSpilled,
+  clearOf,
   cropToFilledSpilled,
-  fillEdgesSpilled,
   stretchSpilled,
 } from '../../src/stack/spilled';
 
@@ -21,8 +21,9 @@ import {
  * on the GPU: `gpu-parity.spec.ts`; Merge photos: `merge-gpu.test.ts`): with
  * a pool a hundredth of what the work needs, every band but a few goes to
  * the disk and comes back, and the pixels are the in-memory ones bit for
- * bit (filling edges fills tile by tile: its fill is its own, the
- * picture kept). What the pool held stays within its limit.
+ * bit. What the pool held stays within its limit. (The edge of one a
+ * texture holds is warped, cropped and filled on the GPU, held to the
+ * same in `gpu-parity.spec.ts`.)
  */
 
 /** A pool far smaller than the work: 64 KiB in memory, a disk in memory past it. */
@@ -156,38 +157,31 @@ describe('a panorama past memory', () => {
     expect(await cropToFilledSpilled(full, pool)).toBe(full);
   });
 
-  it('fills its edges tile by tile: the picture kept, every pixel opaque', async () => {
+  it('counts the clear of each part to fill as reading it through does, spilling', async () => {
     const plan = planPanorama(shots, 'perspective');
-    const stitched = stitch(shots.map(levelsOf), plan);
-    // A fill needs room round each tile: a pool of 1 MiB, still a part of the 1.5 MB panorama.
-    const limit = 1024 * 1024;
-    const pool = new SpillPool(limit, memoryDisk());
-    const plane = await planeOf(pool, stitched, 4);
-    expect(stitched.data.byteLength).toBeGreaterThan(limit);
-    const filled = await fillEdgesSpilled(plane, pool);
-    expect(pool.peak).toBeLessThanOrEqual(limit);
-    expect(pool.written).toBeGreaterThan(0);
-    const data = await all(filled);
-    let holes = 0;
-    let most = 0;
-    for (let p = 0; p < data.length / 4; p++) {
-      expect(data[p * 4 + 3]).toBe(255);
-      if (stitched.data[p * 4 + 3] < 128) {
-        holes++;
-        most = Math.max(most, data[p * 4 + 1]);
-        continue;
+    const { data, width, height } = stitch(shots.map(levelsOf), plan);
+    const { pool } = smallPool();
+    const plane = await planeOf(
+      pool,
+      { data: data.map((v) => v / 255), width, height },
+      4,
+    );
+    const cores = fillCores(plane, { whole: 0, core: 90, round: 30 });
+    expect(cores.length).toBeGreaterThan(4);
+    const clear = await clearOf(plane, cores, pool);
+    expect(pool.peak).toBeLessThanOrEqual(LIMIT);
+    let total = 0;
+    for (const [i, core] of cores.entries()) {
+      let count = 0;
+      for (let y = core.y; y < core.y + core.height; y++) {
+        for (let x = core.x; x < core.x + core.width; x++) {
+          if (data[(y * width + x) * 4 + 3] < 128) count++;
+        }
       }
-      for (let c = 0; c < 3; c++) {
-        expect(data[p * 4 + c]).toBe(stitched.data[p * 4 + c]);
-      }
+      expect(clear[i]).toBe(count);
+      total += count;
     }
-    expect(holes).toBeGreaterThan(1000);
-    // Filled from the picture, not left black.
-    expect(most).toBeGreaterThan(100);
-    // In memory too every pixel ends opaque.
-    expect(
-      fillEdges(stitched).data.every((v, i) => i % 4 !== 3 || v === 255),
-    ).toBe(true);
+    expect(total).toBeGreaterThan(1000);
   });
 
   it('reads a part again, wider, when the work asked for more than it was given', async () => {

@@ -1,8 +1,8 @@
 import { getLayerSpec, layerSpecs } from '../layers';
 import { fusedLayerOf } from '../layers/gpu-points';
+import { CLEAR_PIXELS } from '../layers/panorama/edges-gpu';
 import { forgetUpscaled } from '../layers/upscale/gpu';
 import type { PropSchema } from '../schema';
-import { CLEAR } from '../stack/fill-edges';
 import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
 import { canvasCopyOf } from './bench-canvas-step';
 import { DRAWING_CASES } from './bench-drawing';
@@ -29,7 +29,7 @@ import { createCanvas } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
 import { keepWarpsFound } from './files';
-import { type CountPass, runCountPass } from './gpu/count';
+import { runCountPass } from './gpu/count';
 import { gpuDevice, openWith } from './gpu/device';
 import { type FusedLayer, fusedPicture } from './gpu/fused';
 import { forgetKeptDrawings } from './gpu/kept-drawings';
@@ -564,13 +564,6 @@ function workOf(kind: string, named?: string) {
   if (named && !WITH_WORK[named]) throw new Error(`No work "${named}".`);
   return WITH_WORK[named ?? kind];
 }
-
-/** Counts the pixels Fill Edges takes for clear. */
-const CLEAR_PIXELS: CountPass = {
-  name: 'clear pixels',
-  bins: 1,
-  code: `fn count(color: vec4f) { if (color.a < ${CLEAR / 255}) { tally(0u); } }`,
-};
 
 /** The shots of one scene a layer's settings name (`shotIds`, `sizedShotIds`). */
 const shotsAmong = ({ photos: given }: Props) =>

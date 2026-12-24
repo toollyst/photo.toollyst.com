@@ -91,6 +91,8 @@ describe('meterDevice', () => {
     device.createTexture(picture(10, 10));
     buffer.destroy();
     expect(meter.read()).toEqual({
+      // The two pictures: the buffer came when one was gone.
+      peakBytes: 320_000,
       peakTextureBytes: 320_000,
       textureBytes: 161_600,
       texturesMade: 3,

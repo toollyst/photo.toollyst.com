@@ -1,5 +1,4 @@
 import type { Box, Plane, SpillPool, Values } from '../core/spill-plane';
-import { inpaint } from '../retouch/patch-match';
 import {
   COVERED,
   edgesOf,
@@ -10,27 +9,25 @@ import {
   stretchedFrom,
   stretchLines,
 } from './boundary-warp';
-import { CLEAR, FILL_BYTES_A_PIXEL } from './fill-edges';
+import { CLEAR_ALPHA } from './fill-edges';
 
 /*
- * What follows a panorama larger than the memory it may hold, its edge
- * warped, cropped or filled (high-bit-pipeline.md §3, RT-154; the stitch
- * itself, and Merge photos, do the same on the GPU:
- * `layers/panorama/stitch-gpu.ts`, `render/gpu/bands.ts`): the panorama and
- * every picture in between in tiles (`core/spill-plane.ts`), the tiles not
- * used for the longest on the disk's scratch past the pool's limit, read
- * back when needed; the work goes through them a band of rows (or a
- * strip of columns) at a time. Each is made a part at a time by the same kernels the
- * in-memory solvers run on the whole picture (`stretchLines` …), each part read with the rows round it that the kernel reads, so the
- * pixels are the in-memory ones bit for bit; the memory limit only says
- * how many parts. What is worked out for the whole picture at once (the
- * edges a boundary warp stretches between, the filled box) is worked out on its small grids as it is in memory.
- *
- * The one exception is Fill Edges: its content-aware fill (PatchMatch)
- * looks for patches anywhere in the picture, so here it fills tile by
- * tile, each with room round it to take its texture from, the tile with
- * the most picture round it first (a filled tile is picture for the next).
- * Its fill is not the in-memory one's, the pixels kept are.
+ * What follows a panorama larger than the memory it may hold and wider
+ * than one texture: its edge warped and cropped on the CPU
+ * (high-bit-pipeline.md §3, RT-154). The stitch itself, Merge photos and
+ * the edge of a panorama one texture holds do the same on the GPU
+ * (`layers/panorama/stitch-gpu.ts`, `edges-gpu.ts`, `render/gpu/bands.ts`),
+ * and ask here only what is found by reading a plane through. The panorama
+ * and every picture in between are in tiles (`core/spill-plane.ts`), the
+ * tiles not used for the longest on the disk's scratch past the pool's
+ * limit, read back when needed; the work goes through them a band of rows
+ * (or a strip of columns) at a time. Each is made a part at a time by the
+ * same kernels the in-memory solvers run on the whole picture
+ * (`stretchLines` …), each part read with the rows round it that the
+ * kernel reads, so the pixels are the in-memory ones bit for bit; the
+ * memory limit only says how many parts. What is worked out for the whole
+ * picture at once (the edges a boundary warp stretches between, the filled
+ * box) is worked out on its small grids as it is in memory.
  */
 
 /** The share of the pool's limit the parts of one step may take at once; the rest is for tiles. */
@@ -141,8 +138,13 @@ const lineIn = (
     ? (line, k) => ((line - top) * cols + (k - left)) * 4
     : (line, k) => ((k - top) * cols + (line - left)) * 4;
 
-/** Where the picture starts and ends along each line of `plane` (`coverage`, a band at a time). */
-async function coverageOf(plane: Plane, across: boolean, pool: SpillPool) {
+/** Where the picture (alpha from `covered`) starts and ends along each line of `plane` (`coverage`, a band at a time). */
+export async function coverageOf(
+  plane: Plane,
+  across: boolean,
+  pool: SpillPool,
+  covered = COVERED,
+) {
   const { width, height } = plane;
   const count = across ? height : width;
   const first = new Int32Array(count).fill(-1);
@@ -153,7 +155,7 @@ async function coverageOf(plane: Plane, across: boolean, pool: SpillPool) {
       for (let y = band.from; y < band.to; y++) {
         const row = (y - band.from) * width;
         for (let x = 0; x < width; x++) {
-          if (data[(row + x) * 4 + 3] < COVERED) continue;
+          if (data[(row + x) * 4 + 3] < covered) continue;
           if (across) {
             if (first[y] < 0) first[y] = x;
             last[y] = x;
@@ -297,10 +299,11 @@ export async function boundaryWarpSpilled(
   return out;
 }
 
-/** `cropToFilled` a band at a time: the plane itself when nothing is cropped. */
+/** `cropToFilled` a band at a time (picture from alpha `covered`): the plane itself when nothing is cropped. */
 export async function cropToFilledSpilled(
   plane: Plane,
   pool: SpillPool,
+  covered = COVERED,
 ): Promise<Plane> {
   const { width, height } = plane;
   const grid = filledGrid(width, height);
@@ -308,7 +311,7 @@ export async function cropToFilledSpilled(
   const rows = rowsFor(pool, width * 16, 1);
   for (const band of bandsOf(height, rows)) {
     const data = await plane.read(rowsBox(plane, band.from, band.to));
-    markClear(on, grid, data, width, band.from, band.to - band.from);
+    markClear(on, grid, data, width, band.from, band.to - band.from, covered);
     pool.done(data);
   }
   const box = filledBox(on, grid, width, height);
@@ -326,121 +329,26 @@ export async function cropToFilledSpilled(
   return out;
 }
 
-/**
- * `fillEdges` for a plane larger than memory, in place: its clear filled
- * tile by tile from the picture round each tile, then every pixel
- * opaque. Not the in-memory fill (see above); the plane itself.
- */
-export async function fillEdgesSpilled(
+/** How many pixels of each of `cores` (`fillCores`) are clear in `plane` (RGBA, 0–1), a band at a time. */
+export async function clearOf(
   plane: Plane,
+  cores: readonly Box[],
   pool: SpillPool,
-): Promise<Plane> {
+): Promise<number[]> {
   const { width, height } = plane;
-  // Tiles whose context (the tile and half a tile round it) fits the room.
-  const side = Math.max(
-    32,
-    Math.min(
-      2048,
-      Math.floor(Math.sqrt(roomOf(pool) / FILL_BYTES_A_PIXEL) / 2),
-    ),
-  );
-  const across = Math.ceil(width / side);
-  const down = Math.ceil(height / side);
-  const holes = new Float64Array(across * down);
-  let total = 0;
+  const clear = cores.map(() => 0);
   for (const band of bandsOf(height, rowsFor(pool, width * 16, 1))) {
     const data = await plane.read(rowsBox(plane, band.from, band.to));
-    for (let y = band.from; y < band.to; y++) {
-      const row = (y - band.from) * width;
-      for (let x = 0; x < width; x++) {
-        if (data[(row + x) * 4 + 3] >= CLEAR) continue;
-        holes[Math.floor(y / side) * across + Math.floor(x / side)]++;
-        total++;
+    for (const [i, core] of cores.entries()) {
+      const to = Math.min(band.to, core.y + core.height);
+      for (let y = Math.max(band.from, core.y); y < to; y++) {
+        const row = (y - band.from) * width;
+        for (let x = core.x; x < core.x + core.width; x++) {
+          if (data[(row + x) * 4 + 3] < CLEAR_ALPHA) clear[i]++;
+        }
       }
     }
     pool.done(data);
   }
-  if (!total) return plane;
-  // How much of the tiles round a tile is still to fill: least first.
-  const share = (tile: number) => {
-    const tx = tile % across;
-    const ty = (tile - tx) / across;
-    let clear = 0;
-    let all = 0;
-    for (let y = Math.max(0, ty - 1); y <= Math.min(down - 1, ty + 1); y++) {
-      for (
-        let x = Math.max(0, tx - 1);
-        x <= Math.min(across - 1, tx + 1);
-        x++
-      ) {
-        clear += holes[y * across + x];
-        all += side * side;
-      }
-    }
-    return clear / all;
-  };
-  for (;;) {
-    let next = -1;
-    let best = Number.POSITIVE_INFINITY;
-    for (let tile = 0; tile < holes.length; tile++) {
-      if (!holes[tile]) continue;
-      const s = share(tile);
-      if (s < best) {
-        best = s;
-        next = tile;
-      }
-    }
-    if (next < 0) break;
-    holes[next] = 0;
-    const tx = next % across;
-    const ty = (next - tx) / across;
-    const core = {
-      x: tx * side,
-      y: ty * side,
-      width: Math.min(side, width - tx * side),
-      height: Math.min(side, height - ty * side),
-    };
-    const margin = Math.ceil(side / 2);
-    const x0 = Math.max(0, core.x - margin);
-    const y0 = Math.max(0, core.y - margin);
-    const context = {
-      x: x0,
-      y: y0,
-      width: Math.min(width, core.x + core.width + margin) - x0,
-      height: Math.min(height, core.y + core.height + margin) - y0,
-    };
-    const data = (await plane.read(context)) as Float32Array;
-    const count = context.width * context.height;
-    const hole = new Uint8Array(count);
-    for (let p = 0; p < count; p++) if (data[p * 4 + 3] < CLEAR) hole[p] = 1;
-    await pool.take(count * FILL_BYTES_A_PIXEL);
-    let filled: Float32Array;
-    try {
-      filled = inpaint(
-        { data, width: context.width, height: context.height },
-        hole,
-      ).data;
-    } finally {
-      pool.done(count * FILL_BYTES_A_PIXEL);
-    }
-    const kept = await partOf(pool, core.width * core.height * 4);
-    for (let y = 0; y < core.height; y++) {
-      for (let x = 0; x < core.width; x++) {
-        const from = (core.y + y - y0) * context.width + core.x + x - x0;
-        const to = (y * core.width + x) * 4;
-        for (let c = 0; c < 4; c++) kept[to + c] = filled[from * 4 + c];
-        if (hole[from]) kept[to + 3] = 255;
-      }
-    }
-    pool.done(data);
-    await put(pool, plane, kept, core);
-  }
-  // Every pixel opaque, as the fill leaves them.
-  for (const band of bandsOf(height, rowsFor(pool, width * 16, 1))) {
-    const box = rowsBox(plane, band.from, band.to);
-    const data = await plane.read(box);
-    for (let p = 3; p < data.length; p += 4) data[p] = 255;
-    await put(pool, plane, data, box);
-  }
-  return plane;
+  return clear;
 }

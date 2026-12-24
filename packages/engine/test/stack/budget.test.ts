@@ -5,11 +5,13 @@ import { memoryBudgetOf } from '../../src/render/memory-budget';
 import { ROW_FLOATS } from '../../src/stack/band-rows';
 import {
   panoramaBytes,
+  panoramaParts,
   panoramaWork,
   SPILL_SHARE,
   stackBytes,
   stackWork,
 } from '../../src/stack/budget';
+import { FILL_BYTES_A_PIXEL } from '../../src/stack/fill-edges';
 import type { PanoramaPlan } from '../../src/stack/panorama';
 
 /*
@@ -78,18 +80,69 @@ describe('a panorama’s size', () => {
     expect(panoramaBytes(plan.sizes, { width: 30000, height: 4000 })).toBe(
       16 * 24e6 * 7 + 32 * 120e6,
     );
-    // Warping the edge and filling them hold more.
-    const warped = panoramaBytes(
-      plan.sizes,
-      { width: 30000, height: 4000 },
-      { warp: true, fill: true },
+    // Warped on the CPU (it is past one texture), two pictures more.
+    expect(
+      panoramaBytes(
+        plan.sizes,
+        { width: 30000, height: 4000 },
+        { warp: true, cpu: true },
+      ),
+    ).toBe(16 * 24e6 * 7 + 64 * 120e6);
+  });
+
+  it('holds the most of what it does in turn, not all of it at once', () => {
+    // Two 24 MP shots: the shots are let go before its edge is warped
+    // (two pictures and where each line reads from) and filled.
+    const shots = [
+      { width: 6000, height: 4000 },
+      { width: 6000, height: 4000 },
+    ];
+    const out = { width: 9600, height: 4000 };
+    const parts = panoramaParts(shots, out, { warp: true, fill: true });
+    expect(parts.stitch).toBe(panoramaBytes(shots, out));
+    expect(parts.warp).toBeGreaterThan(32 * 38.4e6);
+    expect(parts.warp).toBeLessThan(32 * 38.4e6 * 1.05);
+    expect(parts.fill).toBe(FILL_BYTES_A_PIXEL * 38.4e6);
+    expect(panoramaBytes(shots, out, { warp: true, fill: true })).toBe(
+      parts.fill,
     );
-    expect(warped).toBeGreaterThan(16 * 24e6 * 7 + 32 * 120e6);
+    // Past 48 MP, the picture and one piece of the fill.
+    const large = { width: 12000, height: 10000 };
+    expect(panoramaParts(shots, large, { fill: true }).fill).toBe(
+      16 * large.width * large.height + FILL_BYTES_A_PIXEL * 5120 * 5120,
+    );
+    // What isn't asked for holds nothing.
+    expect(panoramaParts(shots, out)).toEqual({
+      stitch: parts.stitch,
+      warp: 0,
+      fill: 0,
+    });
+  });
+
+  it('warped and filled stays within an 8 GB Mac’s budget: two shots of 24 MP, two and three of 45', () => {
+    const budget = memoryBudgetOf(8 * GB);
+    for (const [count, width, height, step] of [
+      [2, 6000, 4000, 3600],
+      [2, 8192, 5464, 3522],
+      [3, 8192, 5464, 4048],
+    ]) {
+      const work = panoramaWork(
+        sweep(count, width, height, step),
+        budget,
+        { warp: true, fill: true },
+        6 * GB,
+      );
+      expect(work.parts.fill, `${count} × ${width}`).toBeLessThan(budget);
+      expect(work.parts.warp, `${count} × ${width}`).toBeLessThan(budget);
+      expect(work.bytes).toBe(
+        Math.max(work.parts.stitch, work.parts.warp, work.parts.fill),
+      );
+    }
   });
 
   it('past the memory budget goes to the disk, half the budget kept in memory', () => {
     // An 8 GB Mac keeps 6.0 GB: the 6.5 GB sweep spills, and so does it
-    // warped and filled (22 GB), when the disk has room.
+    // warped on the CPU (10 GB), when the disk has room.
     const budget = memoryBudgetOf(8 * GB);
     const plain = panoramaWork(plan, budget, {}, 500e9);
     expect(plain.bytes).toBeGreaterThan(budget);
@@ -97,9 +150,9 @@ describe('a panorama’s size', () => {
       limit: Math.floor(budget * SPILL_SHARE),
       disk: plain.bytes - Math.floor(budget * SPILL_SHARE),
     });
-    const all = panoramaWork(plan, budget, { warp: true, fill: true }, 500e9);
+    const all = panoramaWork(plan, budget, { warp: true, cpu: true }, 500e9);
     expect(all.spill?.limit).toBe(plain.spill?.limit);
-    expect(all.spill?.disk).toBeGreaterThan(15e9);
+    expect(all.spill?.disk).toBeGreaterThan(7e9);
   });
 
   it('says so, in words, only when the disk has no room for the rest', () => {
