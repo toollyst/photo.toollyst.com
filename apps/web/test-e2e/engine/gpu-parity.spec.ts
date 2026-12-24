@@ -764,6 +764,33 @@ test('the GPU engine retouches with real strokes and areas (G3)', async ({
   }
 });
 
+test('the layers that copy match their strokes and areas worked out in floats', async ({
+  page,
+}) => {
+  gpuTimeout(120_000);
+  await start(page);
+  // As `exact-layers` holds them among all the others, on their own.
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart(
+      'exact-retouches',
+      768,
+      512,
+    ),
+  );
+  console.log(JSON.stringify(apart));
+  for (const [kind, count] of [
+    ['clone', 4],
+    ['heal', 3],
+    ['patch', 6],
+  ] as const) {
+    const cases = Object.keys(apart).filter((key) => key.startsWith(kind));
+    expect(cases, kind).toHaveLength(2 * count);
+  }
+  for (const [name, levels] of Object.entries(apart)) {
+    expect.soft(levels, name).toBeLessThanOrEqual(255 / 4096);
+  }
+});
+
 test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
   page,
 }) => {

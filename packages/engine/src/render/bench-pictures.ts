@@ -301,16 +301,57 @@ export function softOf(
   return canvas.transferToImageBitmap();
 }
 
-/** The bench's photo with two red pupils in it. */
-export function redEyesOf(width: number, height: number): ImageBitmap {
-  const [canvas, context] = createCanvas(width, height);
-  context.drawImage(pictureOf(width, height), 0, 0);
+/** Two pupils of `color`, side by side, painted on `context`. */
+function paintEyes(
+  context: OffscreenCanvasRenderingContext2D,
+  width: number,
+  height: number,
+  color: string,
+) {
   for (const x of [0.4, 0.6]) {
-    context.fillStyle = '#d8232a';
+    context.fillStyle = color;
     context.beginPath();
     context.arc(width * x, height * 0.4, width / 60, 0, Math.PI * 2);
     context.fill();
   }
+}
+
+/** The bench's photo with two red pupils in it. */
+export function redEyesOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  paintEyes(context, width, height, '#d8232a');
+  return canvas.transferToImageBitmap();
+}
+
+/** `redEyesOf`, and red clothes over 35 % of the picture, its grain showing through. */
+export function redDressOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  context.fillStyle = 'rgb(192 31 46 / 0.9)';
+  context.fillRect(width * 0.15, height * 0.5, width * 0.7, height * 0.5);
+  paintEyes(context, width, height, '#d8232a');
+  return canvas.transferToImageBitmap();
+}
+
+/**
+ * The bench's photo as dark as fur, with two pupils a flash shines back
+ * from; `sky`: and a bright sky over 35 % of it.
+ */
+export function petEyesOf(
+  width: number,
+  height: number,
+  sky = false,
+): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  context.fillStyle = 'rgb(0 0 0 / 0.65)';
+  context.fillRect(0, 0, width, height);
+  if (sky) {
+    context.fillStyle = 'rgb(230 238 250 / 0.9)';
+    context.fillRect(0, 0, width, height * 0.35);
+  }
+  paintEyes(context, width, height, '#d8ffb0');
   return canvas.transferToImageBitmap();
 }
 

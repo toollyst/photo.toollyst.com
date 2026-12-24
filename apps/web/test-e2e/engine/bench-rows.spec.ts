@@ -41,6 +41,38 @@ test('a layer that changes no pixel had nothing to do', async ({ page }) => {
   }
 });
 
+test('the retouching rows each have something to do', async ({ page }) => {
+  type Heavy = { name: string; kind: string; given: object; work?: string };
+  const { heavy } = await gate<{ heavy: Heavy[] }>(
+    page,
+    'performance-plan',
+    {},
+  );
+  const rows = heavy.filter(({ kind }) =>
+    ['patch', 'heal', 'red-eye'].includes(kind),
+  );
+  expect(rows.map(({ name }) => name)).toEqual([
+    'patch person',
+    'patch 81 %',
+    'move person',
+    'move large hole',
+    'move person, plane',
+    'heal 100 spots',
+    'red-eye pet',
+    'red-eye pet, bright sky',
+    'red-eye, red dress',
+  ]);
+  for (const { name, kind, given, work } of rows) {
+    const { passthrough, strokes } = await gate<Row>(
+      page,
+      'performance-layer',
+      { kind, engine: 'gpu', runs: 1, given, work, width: 240, height: 160 },
+    );
+    expect(passthrough, name).toBe(false);
+    if (kind === 'heal') expect(strokes, name).toEqual([100, 100]);
+  }
+});
+
 test('each run paints every stroke again', async ({ page }) => {
   for (const kind of ['heal', 'clone', 'dodge', 'paint', 'liquify']) {
     const { strokes, passthrough } = await row(page, kind);

@@ -59,8 +59,11 @@ const startBench = (page: Page) =>
  *   PERF_SKIP='stack × 80 median'     every row but these, the same way
  *   PERF_RUNS=3                       runs timed after one warm-up (one
  *                                     run where the warm-up took 4 s)
- *   PERF_ONLY=layers,gallery,chain,slider,export,denoise,screen,passes
- *                                     (screen and passes only when named)
+ *   PERF_ONLY=layers,gallery,chain,slider,export,denoise,screen,passes,asks
+ *                                     (screen, passes and asks only when
+ *                                     named; asks: how long each row's
+ *                                     longest submit holds the GPU and how
+ *                                     much it reads back, PERF_ROWS alone)
  *   PERF_SIZES=24mp,12mp,preview      the layers' and the chain's sizes
  *                                     (small, small-preview: a look that
  *                                     it runs, at a photo's scale and at a
@@ -194,7 +197,7 @@ const CASE_MS = 180_000;
 test.describe.configure({ mode: 'default' });
 
 /** Sections only measured when named: a look inside, and what needs the real model. */
-const ASKED = ['screen', 'passes'];
+const ASKED = ['screen', 'passes', 'asks'];
 const measuring = !process.env.PERF_JUDGE && !process.env.PERF_COMPARE;
 const wanted = (section: string) =>
   measuring &&
@@ -904,6 +907,68 @@ function overRows(): { name: string; at: SizeName }[] {
   );
 }
 
+/** What each row that times one layer runs, by its name. */
+const layerRowsOf = (
+  plan: Plan,
+): {
+  name: string;
+  kind: string;
+  given?: Record<string, unknown>;
+  work?: string;
+}[] => [
+  ...plan.gpu.map((kind) => ({ name: kind, kind })),
+  ...plan.heavy,
+  ...plan.gallery.map((effect) => ({
+    name: `gallery ${effect}`,
+    kind: 'gallery',
+    given: { effect },
+  })),
+];
+
+if (wanted('asks')) {
+  test('what each row asks of the GPU: its longest submit, the bytes read back', async ({
+    page,
+  }) => {
+    await startBench(page);
+    const began = Date.now();
+    const rows = layerRowsOf(await planOf(page));
+    const out: Record<string, unknown> = {};
+    const errors: Record<string, string> = {};
+    for (const size of sizes) {
+      const { width, height } = SIZES[size];
+      for (const { name: row, kind, given, work } of rows) {
+        if (!ROWS.includes(row)) continue;
+        const name = `${row} ${size}`;
+        const before = machineState();
+        const result = await measure<{
+          longest: number[];
+          submits: number;
+          readBytes: number;
+        }>(page, 'performance-asks', {
+          kind,
+          given,
+          work,
+          runs: RUNS,
+          ...SIZES[size],
+        });
+        const after = machineState();
+        out[name] = { ...result, before, after };
+        if (isError(result)) {
+          errors[name] = result.error;
+          continue;
+        }
+        const { longest, submits, readBytes } = result;
+        const read = (100 * readBytes) / (width * height * 16);
+        console.log(
+          `${name.padEnd(34)} longest ${longest.join(' ')} ms of ${submits} submits, ${(readBytes / 1e6).toFixed(1)} MB read (${read.toFixed(1)} %); swap ${before.swapMB} → ${after.swapMB} MB`,
+        );
+      }
+    }
+    await keep(page, 0, 'asked of the GPU', out, began);
+    noErrors(errors);
+  });
+}
+
 if (wanted('passes')) {
   test('where a run goes: the GPU’s time by pass, the CPU’s between them', async ({
     page,
@@ -914,20 +979,7 @@ if (wanted('passes')) {
     const names = ROWS.length ? ROWS : LOOKED_INTO;
     const out: Record<string, unknown> = {};
     const errors: Record<string, string> = {};
-    const rows: {
-      name: string;
-      kind: string;
-      given?: Record<string, unknown>;
-      work?: string;
-    }[] = [
-      ...plan.gpu.map((kind) => ({ name: kind, kind })),
-      ...plan.heavy,
-      ...plan.gallery.map((effect) => ({
-        name: `gallery ${effect}`,
-        kind: 'gallery',
-        given: { effect },
-      })),
-    ];
+    const rows = layerRowsOf(plan);
     const looked = names.map((name) => ({ name, at: sizes[0] }));
     for (const over of ROWS.length ? [] : overRows()) {
       if (looked.some(({ name, at }) => name === over.name && at === over.at)) {

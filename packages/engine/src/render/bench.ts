@@ -1772,6 +1772,8 @@ const PARTS: Record<
   ink: parityInk,
   composite: parityComposites,
   retouch: parityRetouches,
+  'exact-retouches': (width, height) =>
+    exactRetouches(width, height, COMPOSITE_LAYERS),
   merge: parityMerges,
   'panorama edges': (width, height) =>
     parityPanoramaEdges(width, height, COMPOSITE_LAYERS),

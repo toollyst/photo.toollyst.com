@@ -15,7 +15,9 @@ import {
   cutOutOf,
   OTHER_PHOTO,
   otherPhotoOf,
+  petEyesOf,
   pictureOf,
+  redDressOf,
   redEyesOf,
   samePhotoOf,
   shotIds,
@@ -26,8 +28,9 @@ import {
   softOf,
   vividOf,
 } from './bench-pictures';
-import { RETOUCH_CASES } from './bench-retouch';
+import { FLOOR, RETOUCH_CASES } from './bench-retouch';
 import { samePictures } from './bench-same';
+import { type SubmitsSeen, watchSubmits } from './bench-submits';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
@@ -158,6 +161,13 @@ function slid(kind: string, props: Props, run: number): Props {
   }
   throw new Error(`"${kind}" has no slider the bench moved.`);
 }
+
+/** A person's size at 24 MP, 900 × 1600 px: an ellipse to patch or move. */
+const PERSON: Props = {
+  mask: 'ellipse',
+  maskArea: { x: 0.3, y: 0.4, width: 0.15, height: 0.4 },
+  maskFeather: 0,
+};
 
 /**
  * Settings that cost more than the bench's (G5 holds every setting to 1 s
@@ -334,6 +344,80 @@ export const HEAVY_SETTINGS: {
       samplingStrokes: [{ erase: false, size: 2, points: [0.5, 0.5] }],
     },
   },
+  // What is patched, or moved and filled where it was: a person's size
+  // (4.7 % of the picture), nearly all of it, the large hole's own, and
+  // along a plane.
+  {
+    name: 'patch person',
+    kind: 'patch',
+    given: { ...PERSON, byX: 40, byY: 0 },
+  },
+  {
+    name: 'patch 81 %',
+    kind: 'patch',
+    given: {
+      mask: 'rect',
+      maskArea: { x: 0.05, y: 0.05, width: 0.9, height: 0.9 },
+      maskFeather: 0,
+      byX: 5,
+      byY: 0,
+    },
+  },
+  {
+    name: 'move person',
+    kind: 'patch',
+    given: { ...PERSON, mode: 'move', byX: 40, byY: 0 },
+  },
+  {
+    name: 'move large hole',
+    kind: 'patch',
+    given: {
+      mode: 'move',
+      mask: 'ellipse',
+      maskArea: { x: 0.3, y: 0.25, width: 0.4, height: 0.5 },
+      maskFeather: 0,
+      byX: 20,
+      byY: 0,
+    },
+  },
+  {
+    name: 'move person, plane',
+    kind: 'patch',
+    given: { ...PERSON, ...FLOOR, mode: 'move', byX: 40, byY: 5 },
+  },
+  // A face's spots, each a brush 1 % of the shorter side.
+  {
+    name: 'heal 100 spots',
+    kind: 'heal',
+    given: {
+      strokes: Array.from({ length: 100 }, (_, k) => ({
+        erase: false,
+        size: 1,
+        soft: 30,
+        points: [((k % 10) + 0.5) / 10, (Math.floor(k / 10) + 0.5) / 10],
+      })),
+    },
+  },
+  // Eyes found in the whole picture, with nothing else bright (or red) in
+  // it, and with much that is.
+  {
+    name: 'red-eye pet',
+    kind: 'red-eye',
+    given: { type: 'pet' },
+    work: 'pet eyes',
+  },
+  {
+    name: 'red-eye pet, bright sky',
+    kind: 'red-eye',
+    given: { type: 'pet' },
+    work: 'pet eyes, sky',
+  },
+  {
+    name: 'red-eye, red dress',
+    kind: 'red-eye',
+    given: {},
+    work: 'red dress',
+  },
   {
     name: 'gallery cutout 30',
     kind: 'gallery',
@@ -370,6 +454,11 @@ const WITH_WORK: Record<
   trim: { picture: cutOutOf },
   matting: { picture: cutOutOf },
   'red-eye': { picture: redEyesOf },
+  'pet eyes': { picture: petEyesOf },
+  'pet eyes, sky': {
+    picture: (width, height) => petEyesOf(width, height, true),
+  },
+  'red dress': { picture: redDressOf },
   ntsc: { picture: vividOf },
   // Strokes, an area moved and a tilted frame: what each is held to the
   // exact result with, its first case.
@@ -788,6 +877,47 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
     }
   } finally {
     openWith([]);
+  }
+}
+
+/** What a row asks of the GPU (`bench-submits.ts`): the longest submit of each of its runs, and what one run submits and reads back. */
+type LayerAsks = Omit<SubmitsSeen, 'longest'> & { longest: number[] };
+
+/** `runs` runs of a layer watched, after a warm-up, nothing kept from one to the next. */
+async function layerAsks({
+  kind,
+  runs,
+  given,
+  work: named,
+  width,
+  height,
+  scale = 1,
+}: Omit<LayerInput, 'engine' | 'again'>): Promise<LayerAsks> {
+  const work = workOf(kind, named);
+  const props = { ...benchProps(kind), ...work?.given, ...given };
+  const layer = gpuLayer(kind, props);
+  if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+  const { device, input, context, close } = await onGpu(
+    { width, height, scale },
+    true,
+    shotsAmong(props),
+    work,
+  );
+  const out: LayerAsks = { longest: [], submits: 0, readBytes: 0 };
+  try {
+    for (let run = -1; run < runs; run++) {
+      forgetRun(device);
+      const watch = watchSubmits(device);
+      const made = await layer(input, context);
+      const { longest, ...seen } = await watch.stop();
+      if (made !== input) closePicture(device, made);
+      if (run < 0) continue;
+      out.longest.push(longest);
+      Object.assign(out, seen);
+    }
+    return out;
+  } finally {
+    close();
   }
 }
 
@@ -1229,6 +1359,7 @@ export const PERFORMANCE_GATES = {
   'performance-plan': async () => plan(),
   'performance-layer': layerTime,
   'performance-passes': layerPasses,
+  'performance-asks': layerAsks,
   'performance-chain': chainTime,
   'performance-slider': sliderTime,
   'performance-export': exportTime,

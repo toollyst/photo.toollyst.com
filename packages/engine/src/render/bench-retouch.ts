@@ -60,7 +60,7 @@ import { NO_SETTINGS } from './state';
 type Props = Record<string, unknown>;
 
 /** A floor seen from above it: the plane copies come along. */
-const FLOOR = {
+export const FLOOR = {
   planeTop: { x1: 0.25, y1: 0.35, x2: 0.75, y2: 0.35 },
   planeBottom: { x1: 0, y1: 0.95, x2: 1, y2: 0.95 },
 };
@@ -166,6 +166,30 @@ export const RETOUCH_CASES: Record<string, Case[]> = {
         mask: 'ellipse',
         maskArea: { x: 0.4, y: 0.45, width: 0.15, height: 0.12 },
         byY: 25,
+      },
+    },
+    // Large enough for the GPU's own membrane on every device, at full size.
+    {
+      input: 'photo',
+      given: {
+        mask: 'rect',
+        maskArea: { x: 0.05, y: 0.2, width: 0.6, height: 0.6 },
+        maskFeather: 2,
+        byX: 45,
+        byY: 0,
+      },
+    },
+    // Past the corner: about 40 % of the area lands on the picture.
+    {
+      input: 'photo',
+      given: {
+        mode: 'move',
+        mask: 'ellipse',
+        maskArea: { x: 0.7, y: 0.65, width: 0.2, height: 0.25 },
+        maskFeather: 3,
+        byX: 25,
+        byY: 20,
+        seed: 2,
       },
     },
   ],
