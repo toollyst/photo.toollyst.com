@@ -1089,7 +1089,11 @@ export const test = base.extend<{
       // Every tab counts, including ones a test opens next to `page`.
       const watch = (tab: Page) => {
         tab.on('console', (message) => {
-          if (message.type() === 'error') errors.push(message.text());
+          if (message.type() !== 'error') return;
+          // What failed to load is named only by the message's place.
+          const { url } = message.location();
+          const named = message.text().startsWith('Failed to load') && url;
+          errors.push(named ? `${message.text()} (${url})` : message.text());
         });
         tab.on('pageerror', (error) => errors.push(error.message));
       };

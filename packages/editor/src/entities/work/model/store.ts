@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { letGoOfUrl } from '../../../shared/lib/image';
 import { settings } from '../../../shared/platform';
 import { byEdited } from '../lib/record';
 import { listWorkRecords, readWorkThumb } from '../lib/repository';
@@ -50,7 +51,7 @@ const workOf = (record: WorkRecord, thumbUrl: string | null): Work => ({
 });
 
 const release = (work: Work | undefined) => {
-  if (work?.thumbUrl) URL.revokeObjectURL(work.thumbUrl);
+  if (work?.thumbUrl) letGoOfUrl(work.thumbUrl);
 };
 
 /** A change of the list in memory. */

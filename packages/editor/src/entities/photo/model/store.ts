@@ -40,7 +40,11 @@ import type {
   StepProgress,
 } from '@photo/engine';
 import { create } from 'zustand';
-import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
+import {
+  type ImageAsset,
+  letGoOfUrl,
+  releaseImageAsset,
+} from '../../../shared/lib/image';
 import { forgetHand } from '../../../shared/tools';
 import { share } from '../lib/share';
 import { forgetAssets, keepEditAssets } from './assets';
@@ -303,7 +307,7 @@ function assetsOf(state: PhotoState, photoId: string): Set<string> {
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
   if (!results) return;
   for (const [stepId, result] of Object.entries(results.steps)) {
-    if (!keep?.has(stepId)) URL.revokeObjectURL(result.thumbUrl);
+    if (!keep?.has(stepId)) letGoOfUrl(result.thumbUrl);
   }
   if (keep) return;
   if (results.output) releaseImageAsset(results.output);
@@ -632,7 +636,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       cancelPipeline(photoId);
       releaseImageAsset(photo.source);
       if (photo.savedOutput) releaseImageAsset(photo.savedOutput);
-      if (photo.firstLook?.owned) URL.revokeObjectURL(photo.firstLook.url);
+      if (photo.firstLook?.owned) letGoOfUrl(photo.firstLook.url);
       releaseResults(results[photoId]);
       const used = assetsOf(get(), photoId);
       set((state) => {
@@ -861,7 +865,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       set((state) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         const previous = results.steps[stepId];
-        if (previous) URL.revokeObjectURL(previous.thumbUrl);
+        if (previous) letGoOfUrl(previous.thumbUrl);
         return {
           results: {
             ...state.results,
@@ -878,7 +882,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         for (const stepId of Object.keys(steps)) {
           const previous = results.steps[stepId];
-          if (previous) URL.revokeObjectURL(previous.thumbUrl);
+          if (previous) letGoOfUrl(previous.thumbUrl);
         }
         let previews = results.previews;
         if (previews && donePreviews.some((id) => previews?.[id])) {
@@ -916,7 +920,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         // Its own result is in: the first look has done its job.
         const photo = state.photos[photoId];
         const look = photo?.firstLook;
-        if (look?.owned) URL.revokeObjectURL(look.url);
+        if (look?.owned) letGoOfUrl(look.url);
         return {
           ...(photo && look
             ? {
