@@ -22,16 +22,27 @@ const MOST_PIXELS = 12e6;
 /** What a pass does for each row it makes: the pixels it reads in all, and how many it goes over (made, or of its input). */
 export type RowWork = { reads: number; pixels: number };
 
-/** Rows `y` on, `rows` of them, each band whole workgroups of rows and no more work than one submit may be. */
-export const workBands = (height: number, { reads, pixels }: RowWork) =>
+/** Rows `y` on, `rows` of them, each band whole workgroups of rows and no more work than one submit may be (`most` reads, and a pixel gone over as so many). */
+export const workBands = (
+  height: number,
+  { reads, pixels }: RowWork,
+  most = MOST_READS,
+) =>
   rowBands(
     Math.ceil(height / WORKGROUP),
     WORKGROUP * Math.max(reads, pixels * (MOST_READS / MOST_PIXELS)),
-    MOST_READS,
+    most,
   ).map(({ y, rows }) => ({
     y: y * WORKGROUP,
     rows: Math.min(rows * WORKGROUP, height - y * WORKGROUP),
   }));
+
+let most = MOST_READS;
+
+/** For a test: a submit reads no more than this many pixels, so a small picture is cut as a large one is; null as it is. */
+export function readAtMost(reads: number | null) {
+  most = reads ?? MOST_READS;
+}
 
 export type WorkPass = {
   /** A name for errors and GPU debugging. */
@@ -76,7 +87,7 @@ export function runByWork(
         })),
       ],
     });
-    for (const { y, rows } of workBands(output.height, work)) {
+    for (const { y, rows } of workBands(output.height, work, most)) {
       queue.writeBuffer(band, 0, Uint32Array.of(y, 0, 0, 0));
       const encoder = device.createCommandEncoder({ label: name });
       const compute = encoder.beginComputePass();

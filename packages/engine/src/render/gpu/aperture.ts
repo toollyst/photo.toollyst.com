@@ -24,18 +24,18 @@ import {
  * Worker only. A lens blur on the GPU (`filters/blurs.ts`'s `lensBlur`,
  * `filters/aperture.ts`), at full size and in floats, in light and
  * premultiplied: each pixel the mean of the iris round it, whose pixels
- * and shares are worked out on the CPU (`irisTable`); the cat's eye,
- * another shape at every pixel, cut from its strips here. An iris at most `MAX_RADIUS` round is
- * gathered from the picture itself, a wider one from a copy shrunk so far
- * and grown back. By depth, each pixel is between the two of four such
- * blurs (and itself) its depth falls between, only those two worked out,
- * all in the one pass at full size.
+ * and their shares are worked out on the CPU (`irisTable`); the cat's eye,
+ * another shape at every pixel, is cut from its strips here. An iris at
+ * most `MAX_RADIUS` round is gathered from the picture itself, a wider one
+ * from a copy shrunk until it is, grown back after. By depth, each pixel
+ * lies between two of four such blurs and itself: only those two are
+ * worked out, all in one pass at full size.
  *
- * A workgroup first reads the pixels its own reach into shared memory,
- * made light there, and gathers from it: on an M1 109 ms for 8 px at
- * 24 MP, where a copy made light and read pixel by pixel took twice that.
- * The software adapter, where shared memory costs far more than a read,
- * reads such a copy.
+ * A workgroup first puts every pixel its own reach into shared memory,
+ * made light on the way, and gathers from there: 109 ms for 8 px at 24 MP
+ * on a Mac runner, where reading them one by one from a copy made light
+ * took three times that with the copy. The software adapter, where shared
+ * memory costs far more than a read, reads such a copy.
  */
 
 /** What a lens blur is of: sizes in pixels of the picture as given. */
@@ -172,7 +172,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) 
 }
 `;
 
-/** The same reading each pixel where it is taken, from the light at `binding`. */
+/** `taken` and `main` reading each pixel as it is taken, from the picture's light in `light`. */
 const directMain = (light: string) => /* wgsl */ `
 fn taken(d: vec2i) -> vec4f {
   return textureLoad(${light}, clamp(at + d, vec2i(0), size - 1), 0);

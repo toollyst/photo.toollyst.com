@@ -9,6 +9,7 @@ import { pictureOf } from './bench-pictures';
 import { watchSubmits } from './bench-submits';
 import { timeRuns } from './bench-timing';
 import { takePixels } from './gpu/aperture';
+import { readAtMost } from './gpu/by-work';
 import { gpuDevice } from './gpu/device';
 import { forgetKeptDrawings } from './gpu/kept-drawings';
 import { flowsWorked } from './gpu/path-blur';
@@ -101,6 +102,8 @@ export type LensCase = Drawn & {
   reach?: number;
   /** A lens's pixels taken so, whatever the adapter (`takePixels`): else as it does. */
   taking?: 'shared' | 'direct';
+  /** A submit's most reads (`readAtMost`), so it is cut in bands as a large picture is. */
+  reads?: number;
 };
 
 export type LensApart = {
@@ -174,12 +177,14 @@ async function onSteps(
 
 /** One case on the GPU against the CPU. */
 async function lensCheck(given: LensCase): Promise<LensApart> {
-  const { width, height, scale = 1, reach, taking = null } = given;
+  const { width, height, scale = 1, reach } = given;
   const device = await gpuDevice();
-  takePixels(taking);
-  const { source, made } = await blurred(device, given).finally(() =>
-    takePixels(null),
-  );
+  takePixels(given.taking ?? null);
+  readAtMost(given.reads ?? null);
+  const { source, made } = await blurred(device, given).finally(() => {
+    takePixels(null);
+    readAtMost(null);
+  });
   const props = propsOf(given.given);
   const without = { ...given, spots: 0 };
   const want = await EXACT_PICTURES.blur.picture(

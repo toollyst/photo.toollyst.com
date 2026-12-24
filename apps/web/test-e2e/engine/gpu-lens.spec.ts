@@ -28,6 +28,7 @@ type Case = {
   sky?: boolean;
   reach?: number;
   taking?: 'shared' | 'direct';
+  reads?: number;
   /** Some of it lies on a step, and stays on the side the CPU has it. */
   onStep?: boolean;
 };
@@ -334,6 +335,28 @@ test('previews are blurred as the CPU blurs them', async ({ page }) => {
           { scale, spots: 2.5 },
         ),
       ]),
+    ),
+  );
+});
+
+test('cut in bands of rows, as a large picture is, they are the same', async ({
+  page,
+}) => {
+  gpuTimeout(120_000);
+  await startWithModels(page, { items: ['depth'] });
+  // Bands of a workgroup's rows, and of a few.
+  await hold(
+    page,
+    [1, 1e7].flatMap((reads) =>
+      [
+        ...bothWays([
+          lens({ radius: px(8), highlights: 40 }, { spots: 2.5 }),
+          lens({ radius: px(9), bokeh: 'cat-eye' }, { spots: 2.5 }),
+          lens({ radius: 200 }, { width: 330, height: 200, spots: 2.5 }),
+          depth({ radius: px(11), depthFade: 60 }, { spots: 2.5 }),
+        ]),
+        along(PATHS.gentle, 30, { spots: 2.5 }),
+      ].map((each) => ({ ...each, reads })),
     ),
   );
 });
