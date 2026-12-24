@@ -11,6 +11,7 @@ export {
 } from './lib/output';
 export {
   fileFor,
+  holdsHdr,
   type ImageFormat,
   SAVE_FOR,
   type SaveFor,

@@ -168,6 +168,12 @@ export const editorBeginner: Messages = {
   'For sharing and posting.': '공유하고 올리기에 좋습니다.',
   'Sharp edges, keeps transparency.': '가장자리가 선명하고 투명함을 지킵니다.',
   'Smaller files for the web.': '웹용으로 더 작은 파일입니다.',
+  'The smallest files. Takes longer to make.':
+    '가장 작은 파일입니다. 만드는 데 더 걸립니다.',
+  'Making the AVIF…': 'AVIF 만드는 중…',
+  'Making the AVIF… {done} of {total}': 'AVIF 만드는 중… {total}개 중 {done}',
+  'Brighter than white on an HDR screen, the ordinary picture elsewhere.':
+    'HDR 화면에서는 흰색보다 밝게, 다른 곳에서는 보통 사진으로 보입니다.',
   'One page, ready to print.': '인쇄할 수 있는 한 쪽입니다.',
   'Opens in Photoshop with every layer.':
     '모든 레이어째 Photoshop에서 열립니다.',

@@ -1,4 +1,12 @@
 import { NO_INFO } from '@photo/doc';
+import {
+  type GainMapNumbers,
+  gainMapJpeg,
+  jpegGainMap,
+  jpegSegments,
+  startsWith,
+  XMP_MARK,
+} from '@photo/engine/testing';
 import { describe, expect, it } from 'vitest';
 
 import { withInfo, xmpPacket } from '../../src/features/download-image/lib/xmp';
@@ -48,6 +56,42 @@ describe('what was said, in the exported file', () => {
       await withInfo(new Blob([PNG], { type: 'image/png' }), INFO),
     );
     expect(readFileMetadata(png)).toEqual(said);
+  });
+
+  it('joins what a JPEG said already, in one XMP segment, and its gain map is still found', async () => {
+    const numbers = {
+      baseHeadroom: 0,
+      alternateHeadroom: 2,
+      min: [0, 0, 0],
+      max: [2, 2, 2],
+      gamma: [1, 1, 1],
+      baseOffset: [0, 0, 0],
+      alternateOffset: [0, 0, 0],
+      baseColors: true,
+    } satisfies GainMapNumbers;
+    const gained = gainMapJpeg(JPEG, JPEG, numbers);
+    const once = await withInfo(new Blob([gained], { type: 'image/jpeg' }), {
+      ...INFO,
+      title: 'An older title',
+    });
+    const file = await withInfo(once, INFO);
+    const bytes = await bytesOf(file);
+    const xmps = (jpegSegments(bytes)?.segments ?? []).filter((segment) =>
+      startsWith(bytes, segment, XMP_MARK),
+    );
+    expect(xmps).toHaveLength(1);
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toContain('Item:Semantic="GainMap"');
+    expect(text).not.toContain('An older title');
+    expect(readFileMetadata(bytes)).toMatchObject({
+      title: 'Beach <morning>',
+      copyright: '© 2026 Sangwon',
+    });
+    const found = await jpegGainMap(file);
+    expect(found?.numbers).toEqual(numbers);
+    expect(await bytesOf(found?.gain as Blob)).toEqual(
+      await bytesOf((await jpegGainMap(new Blob([gained])))?.gain as Blob),
+    );
   });
 
   it('says the parents and synonyms the Keyword List gives, and the paths', async () => {

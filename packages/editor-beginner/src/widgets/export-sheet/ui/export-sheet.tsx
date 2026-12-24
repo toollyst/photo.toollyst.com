@@ -6,14 +6,17 @@ import {
   failureSaid,
   formatBytes,
   holdingLeave,
+  holdsHdr,
   type ImageFormat,
   msg,
   type NotDrawn,
   PhoneSheet,
+  RenderStopped,
   retryNotDrawn,
   SAVE_FOR,
   type SaveFor,
   saveProject,
+  showsLight,
   translate,
   useDelayed,
   useExportRequest,
@@ -31,6 +34,7 @@ import {
 } from '@photo/ui/components/popover';
 import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
 import { Spinner } from '@photo/ui/components/spinner';
+import { Switch } from '@photo/ui/components/switch';
 import { toast } from '@photo/ui/components/toast';
 import {
   ToggleGroup,
@@ -41,6 +45,7 @@ import {
   DownloadIcon,
   RotateCwIcon,
   TriangleAlertIcon,
+  XIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -54,6 +59,11 @@ const FORMATS: { id: Format; name: string; hint: string }[] = [
     hint: msg('Sharp edges, keeps transparency.'),
   },
   { id: 'image/webp', name: 'WebP', hint: msg('Smaller files for the web.') },
+  {
+    id: 'image/avif',
+    name: 'AVIF',
+    hint: msg('The smallest files. Takes longer to make.'),
+  },
   { id: 'pdf', name: 'PDF', hint: msg('One page, ready to print.') },
   {
     id: 'psd',
@@ -75,20 +85,24 @@ function useWeight(
   photoId: string,
   format: Format,
   size: SaveFor,
+  hdr: boolean,
   on: boolean,
 ) {
   const updatedAt = usePhotoStore((s) => s.photos[photoId]?.updatedAt);
   const [weight, setWeight] = useState<{ key: string; bytes: number } | null>(
     null,
   );
-  const key = `${photoId}|${format}|${size}|${updatedAt}`;
-  // A PSD or a project file is built only when saved: no guess for them.
-  const measured = on && (isImage(format) || format === 'pdf');
+  const key = `${photoId}|${format}|${size}|${hdr}|${updatedAt}`;
+  // A PSD, a project file or an AVIF is built only when saved: no guess for them.
+  const measured =
+    on && ((isImage(format) && format !== 'image/avif') || format === 'pdf');
   useEffect(() => {
     if (!measured) return;
     let live = true;
     const timer = window.setTimeout(() => {
-      exportedFile(photoId, size, format as ImageFormat | 'pdf')
+      exportedFile(photoId, size, format as ImageFormat | 'pdf', undefined, {
+        hdr,
+      })
         .then(({ blob }) => live && setWeight({ key, bytes: blob.size }))
         .catch(() => {});
     }, 300);
@@ -96,7 +110,7 @@ function useWeight(
       live = false;
       window.clearTimeout(timer);
     };
-  }, [measured, photoId, format, size, key]);
+  }, [measured, photoId, format, size, hdr, key]);
   return measured && weight?.key === key ? weight.bytes : null;
 }
 
@@ -195,7 +209,20 @@ function ExportPanel({
   const [busy, setBusy] = useState<'copy' | 'save' | null>(null);
   // Said once it takes a while: a spinner where the button's icon is.
   const slow = useDelayed(busy !== null);
-  const weight = useWeight(photoId, format, size, open);
+  // An HDR photo's light past white, in the formats that hold it.
+  const light = usePhotoStore((s) => {
+    const photo = s.photos[photoId];
+    return !!photo && showsLight(photo, s.results[photoId]);
+  });
+  const [wantsHdr, setWantsHdr] = useState(true);
+  const hdr = light && wantsHdr && holdsHdr(format);
+  const weight = useWeight(photoId, format, size, hdr, open);
+  // An AVIF takes seconds to make: how far it is, and what stops it.
+  const [making, setMaking] = useState<{
+    done: number;
+    total: number;
+    stop: () => void;
+  } | null>(null);
   const sized = isImage(format);
   // A project file keeps every layer, drawn or not.
   const whole = format === 'project';
@@ -206,6 +233,10 @@ function ExportPanel({
 
   const save = async () => {
     setBusy('save');
+    const stop = new AbortController();
+    if (format === 'image/avif') {
+      setMaking({ done: 0, total: 0, stop: () => stop.abort() });
+    }
     try {
       if (format === 'project') {
         const saved = await holdingLeave('export', () =>
@@ -219,7 +250,16 @@ function ExportPanel({
           photoId,
           sized ? size : 'original',
           format,
+          undefined,
+          {
+            hdr,
+            signal: stop.signal,
+            tell: ({ done, total }) =>
+              setMaking((now) => now && { ...now, done, total }),
+          },
         );
+        // Made: what is left is the person's, in the save dialog.
+        setMaking(null);
         return { saved: await saver().save(blob, name), smaller };
       });
       // Cancelled in the save dialog: Export stays as it is.
@@ -235,6 +275,7 @@ function ExportPanel({
       }
       onDone();
     } catch (error) {
+      if (error instanceof RenderStopped) return;
       toast.add({
         type: 'error',
         title: translate('Couldn’t export the photo'),
@@ -242,6 +283,7 @@ function ExportPanel({
       });
     } finally {
       setBusy(null);
+      setMaking(null);
     }
   };
 
@@ -327,12 +369,48 @@ function ExportPanel({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <p className="min-h-4 text-xs text-muted-foreground">
-          {weight === null
-            ? ''
-            : t('About {size}', { size: formatBytes(weight) })}
+        <p
+          role="status"
+          className="min-h-4 text-xs whitespace-nowrap text-muted-foreground"
+        >
+          {making && slow
+            ? making.total > 1
+              ? t('Making the AVIF… {done} of {total}', {
+                  done: Math.min(making.done + 1, making.total),
+                  total: making.total,
+                })
+              : t('Making the AVIF…')
+            : weight === null
+              ? ''
+              : t('About {size}', { size: formatBytes(weight) })}
         </p>
       </div>
+      {light ? (
+        // biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is its control.
+        <label
+          className={cn(
+            'flex cursor-pointer items-center gap-3',
+            // Its place stays, so the buttons under it don't move.
+            !holdsHdr(format) && 'invisible',
+          )}
+        >
+          <span className="grid min-w-0 flex-1 grid-cols-1">
+            <span className="text-(length:--text-ui) font-medium whitespace-nowrap">
+              HDR
+            </span>
+            <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              {t(
+                'Brighter than white on an HDR screen, the ordinary picture elsewhere.',
+              )}
+            </span>
+          </span>
+          <Switch
+            aria-label="HDR"
+            checked={wantsHdr}
+            onCheckedChange={setWantsHdr}
+          />
+        </label>
+      ) : null}
       {whole ? null : (
         <NotInFile
           layers={layers}
@@ -342,19 +420,30 @@ function ExportPanel({
         />
       )}
       <div className="flex gap-2">
-        <Button
-          variant="secondary"
-          className="flex-1"
-          disabled={busy !== null || !sized || unmade}
-          onClick={() => void copy()}
-        >
-          {slow && busy === 'copy' ? (
-            <Spinner aria-hidden className="motion-reduce:animate-none" />
-          ) : (
-            <CopyIcon />
-          )}
-          {t('Copy')}
-        </Button>
+        {making ? (
+          <Button
+            variant="secondary"
+            className="flex-1"
+            onClick={() => making.stop()}
+          >
+            <XIcon />
+            {t('Cancel')}
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            className="flex-1"
+            disabled={busy !== null || !sized || unmade}
+            onClick={() => void copy()}
+          >
+            {slow && busy === 'copy' ? (
+              <Spinner aria-hidden className="motion-reduce:animate-none" />
+            ) : (
+              <CopyIcon />
+            )}
+            {t('Copy')}
+          </Button>
+        )}
         <Button
           className="flex-1"
           disabled={busy !== null || unmade}

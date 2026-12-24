@@ -3,6 +3,7 @@ import {
   type KeywordEntry,
   type PhotoInfo,
 } from '@photo/doc';
+import { jpegSegment, jpegSegments, jpegSpliced, jpegXmp } from '@photo/engine';
 
 import { crc32 } from '../../../shared/lib/zip';
 
@@ -73,27 +74,59 @@ const ascii = (text: string) =>
 /** The longest XMP a JPEG segment holds. */
 const JPEG_ROOM = 65_533 - 29;
 
-async function intoJpeg(
-  bytes: Uint8Array<ArrayBuffer>,
-  packet: Uint8Array<ArrayBuffer>,
-) {
-  if (packet.length > JPEG_ROOM) return null;
-  const head = ascii('http://ns.adobe.com/xap/1.0/\0');
-  const length = 2 + head.length + packet.length;
-  const segment = new Uint8Array([
-    0xff,
-    0xe1,
-    length >> 8,
-    length & 0xff,
-    ...head,
-  ]);
-  // After the JFIF segment when there is one, as cameras write it.
-  let at = 2;
-  if (bytes[2] === 0xff && bytes[3] === 0xe0) {
-    at = 4 + ((bytes[4] << 8) | bytes[5]);
-  }
+/** What the packet says: gone from what a file said before, so it says each once. */
+const SAID = [
+  'dc:title',
+  'dc:description',
+  'dc:creator',
+  'dc:rights',
+  'dc:subject',
+  'lr:hierarchicalSubject',
+];
+
+/**
+ * A file's XMP with the packet's description put in: what the file says
+ * besides (that a gain map follows, a camera's words) stays. The packet
+ * alone when the file's can't be read.
+ */
+function mergedXmp(before: string, packet: string): string {
+  const end = before.lastIndexOf('</rdf:RDF>');
+  const own = /<rdf:Description[\s\S]*<\/rdf:Description>/.exec(packet)?.[0];
+  if (end < 0 || !own) return packet;
+  const kept = SAID.filter((name) => own.includes(`<${name}>`)).reduce(
+    (text, name) =>
+      text
+        .replace(
+          new RegExp(`<${name}\\b[^>]*?(?:/>|>[\\s\\S]*?</${name}>)`, 'g'),
+          '',
+        )
+        .replace(new RegExp(`\\s${name}\\s*=\\s*(?:"[^"]*"|'[^']*')`, 'g'), ''),
+    before.slice(0, end),
+  );
+  return `${kept}${own}${before.slice(end)}`;
+}
+
+/** The JPEG with the packet in its one XMP segment; a picture kept after it (a gain map) is still found. */
+function intoJpeg(bytes: Uint8Array<ArrayBuffer>, packet: string) {
+  const segments = jpegSegments(bytes)?.segments ?? [];
+  const before = jpegXmp(bytes, segments);
+  const xmp = new TextEncoder().encode(
+    before ? mergedXmp(before.text, packet) : packet,
+  );
+  if (xmp.length > JPEG_ROOM) return null;
+  // Where it was; else after the JFIF segment when there is one, as cameras write it.
+  const [first] = segments;
+  const after = first?.marker === 0xe0 ? first.end : 2;
+  const { start, end } = before?.segment ?? { start: after, end: after };
   return new Blob(
-    [bytes.subarray(0, at), segment, packet, bytes.subarray(at)],
+    [
+      jpegSpliced(
+        bytes,
+        start,
+        end,
+        jpegSegment(0xe1, ascii('http://ns.adobe.com/xap/1.0/\0'), xmp),
+      ),
+    ],
     { type: 'image/jpeg' },
   );
 }
@@ -138,9 +171,10 @@ export async function withInfo(
   // Another format says it is one: not read at all.
   if (blob.type && !HOLDS_XMP.has(blob.type)) return blob;
   const [first, second] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-  const xmp = new TextEncoder().encode(packet);
-  if (first === 0x89 && second === 0x50) return intoPng(blob, xmp);
+  if (first === 0x89 && second === 0x50) {
+    return intoPng(blob, new TextEncoder().encode(packet));
+  }
   if (first !== 0xff || second !== 0xd8) return blob;
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  return (await intoJpeg(bytes, xmp)) ?? blob;
+  return intoJpeg(bytes, packet) ?? blob;
 }

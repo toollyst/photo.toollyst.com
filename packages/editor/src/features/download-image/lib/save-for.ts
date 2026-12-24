@@ -2,11 +2,14 @@ import { type FormValues, materialize } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import {
+  isHdrPhoto,
   isStepOn,
   type LayerRun,
   type Photo,
   type RenderedFile,
+  type RenderOptions,
   renderStepsFiles,
+  usePhotoStore,
 } from '../../../entities/photo';
 import { msg } from '../../../shared/i18n';
 
@@ -70,7 +73,23 @@ export function bitsSettingsFor(
 }
 
 /** An image format a photo can be saved as, whatever its steps chose. */
-export type ImageFormat = 'image/jpeg' | 'image/png' | 'image/webp';
+export type ImageFormat =
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/webp'
+  | 'image/avif';
+
+/** The formats an HDR photo's light past white can be saved in, as a gain map. */
+export const holdsHdr = (type: string): boolean =>
+  type === 'image/jpeg' || type === 'image/avif';
+
+/** How a file is asked for besides its format and size. */
+export type FileAsk = {
+  /** An HDR photo's JPEG or AVIF: with its light past white. As its layers chose when not said. */
+  hdr?: boolean;
+  /** Bytes a size limit keeps free for what is said in the file afterwards. */
+  spare?: number;
+} & Pick<RenderOptions, 'signal' | 'tell'>;
 
 /** Quality for a format asked for at full size. */
 const FULL_QUALITY = 92;
@@ -79,6 +98,7 @@ function stepsFor(
   target: Target | null,
   settings: FormValues | null,
   type: ImageFormat | undefined,
+  hdr: boolean,
 ): LayerRun[] {
   return [
     ...(target
@@ -95,6 +115,7 @@ function stepsFor(
           values: {
             format: type,
             quality: target?.quality ?? FULL_QUALITY,
+            ...(hdr && holdsHdr(type) ? { hdr } : {}),
           },
         }
       : settings
@@ -107,6 +128,12 @@ function stepsFor(
             },
           },
   ];
+}
+
+/** The size limit the photo's layers chose, in bytes; null when they chose none. */
+export function sizeLimitOf(photo: Photo): number | null {
+  const own = outputSettingsOf(photo);
+  return own?.mode === 'size' ? Number(own.targetKB) * 1000 : null;
 }
 
 const made = new WeakMap<Blob, Map<string, Promise<RenderedFile>>>();
@@ -129,20 +156,32 @@ export const fileFor = (
  * The file `fileFor` makes, with what its file layer said of it (`note`:
  * a size limit that shrank the picture or wasn't reached). The output
  * itself, when that is the file, has no note here: its photo's result has.
+ * An HDR photo's file in a format asked for is always made here: its
+ * output may be the file it was opened from, whose front picture is
+ * another's.
  */
 export function madeFileFor(
   photo: Photo,
   output: Blob,
   saveFor: SaveFor,
   type?: ImageFormat,
+  { hdr = false, spare = 0, signal, tell }: FileAsk = {},
 ): Promise<{ blob: Blob; note?: string }> {
-  if (saveFor === 'original' && (!type || output.type === type)) {
-    return Promise.resolve({ blob: output });
+  const own = !type || (output.type === type && !isHdrPhoto(photo));
+  if (saveFor === 'original' && own && !spare) {
+    const { unmade } = usePhotoStore.getState().results[photo.id] ?? {};
+    return unmade
+      ? Promise.reject(new Error(unmade))
+      : Promise.resolve({ blob: output });
   }
+  const settings = outputSettingsOf(photo);
   const steps = stepsFor(
     saveFor === 'original' ? null : TARGETS[saveFor],
-    outputSettingsOf(photo),
+    settings && spare
+      ? { ...settings, targetKB: Number(settings.targetKB) - spare / 1000 }
+      : settings,
     type,
+    hdr && isHdrPhoto(photo),
   );
   const key = `${saveFor}:${JSON.stringify(steps)}`;
   let files = made.get(output);
@@ -156,6 +195,8 @@ export function madeFileFor(
     // On the photo's finished picture as the engine has it, not its file.
     file = renderStepsFiles(`save-for:${runs}`, output, steps, {
       from: photo.id,
+      signal,
+      tell,
     }).then(([first]) => first);
     files.set(key, file);
     file.catch(() => files.delete(key));

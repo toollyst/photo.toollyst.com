@@ -187,6 +187,7 @@ export {
   exportPresets,
   fileFor,
   galleryPhotos,
+  holdsHdr,
   type ImageFormat,
   lastExportSettings,
   removeExportPreset,

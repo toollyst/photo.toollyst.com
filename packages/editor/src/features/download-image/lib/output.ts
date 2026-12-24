@@ -3,6 +3,7 @@ import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import {
   computedPhoto,
+  isHdrPhoto,
   type NotDrawn,
   notDrawn,
   notDrawnSaid,
@@ -10,6 +11,7 @@ import {
   type Photo,
   projectFile,
   renderDocumentFiles,
+  retryNotDrawn,
   usePhotoStore,
 } from '../../../entities/photo';
 import { loadKeywordList } from '../../../entities/work';
@@ -32,9 +34,11 @@ import { dataSetFiles } from './data-sets';
 import { psdFile } from './psd';
 import {
   bitsSettingsFor,
+  type FileAsk,
   type ImageFormat,
   madeFileFor,
   type SaveFor,
+  sizeLimitOf,
 } from './save-for';
 import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
@@ -215,7 +219,9 @@ export async function downloadSvg(photoId: string) {
  * carries, and every other file (each file of a ZIP) has it blanked
  * (`fileWithoutPlace`). Most are drawn and carry none, but an unedited
  * photo's file is the one the person opened, and a PSD carries the files
- * placed on it.
+ * placed on it. `hdr`: an HDR photo's JPEG or AVIF holds its light past
+ * white. `signal` gives an image file up while it is made (an AVIF takes
+ * seconds: `RenderStopped`), `tell` hears how far it is.
  */
 export async function exportedFile(
   photoId: string,
@@ -225,11 +231,12 @@ export async function exportedFile(
   {
     place = true,
     several = false,
+    ...ask
   }: {
     place?: boolean;
     /** One of several photos' files: what is said names the photo. */
     several?: boolean;
-  } = {},
+  } & FileAsk = {},
 ): Promise<ExportedFile> {
   if (bits !== undefined && format && format !== 'psd') {
     throw new Error(
@@ -242,6 +249,7 @@ export async function exportedFile(
     saveFor,
     format,
     bits,
+    ask,
   );
   // Layer comps, data sets and slices draw their own; swatches draw nothing.
   const smaller = ['comps', 'sets', 'slices', 'ase'].includes(format ?? '')
@@ -285,6 +293,7 @@ async function madeFile(
   saveFor: SaveFor,
   format: Exclude<ExportFormat, 'project'> | null,
   bits: FileBits | undefined,
+  ask: FileAsk,
 ): Promise<ExportedFile & { notIn?: NotDrawn[] }> {
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     const file = await vectorFileOf(photoId, format);
@@ -305,7 +314,12 @@ async function madeFile(
     }
     return animationFile(photoId, format);
   }
-  const latest = await computedPhoto(photoId);
+  let latest = await computedPhoto(photoId);
+  if (latest.results?.unmade && !format) {
+    // No file could be made of it (an AVIF's encoder not downloaded): once more.
+    retryNotDrawn(photoId);
+    latest = await computedPhoto(photoId);
+  }
   if (bits !== undefined) {
     return filesAtBits(latest, saveFor, bits, await finisherOf(latest.photo));
   }
@@ -374,8 +388,19 @@ async function madeFile(
     output,
     saveFor,
     format ?? undefined,
+    ask,
   );
-  const blob = await finished(made.blob);
+  let blob = await finished(made.blob);
+  const limit =
+    !format && isHdrPhoto(latest.photo) && sizeLimitOf(latest.photo);
+  if (limit && blob.size > limit && made.blob.size <= limit) {
+    // What was said about it took it past its limit: made again with room for it.
+    const less = await madeFileFor(latest.photo, output, saveFor, undefined, {
+      ...ask,
+      spare: blob.size - made.blob.size,
+    });
+    blob = await finished(less.blob);
+  }
   return {
     blob,
     name: `${base}-output.${extensionFor(blob.type)}`,
