@@ -1,0 +1,237 @@
+import type { FeatureId } from '@photo/editor';
+
+/*
+ * Which features the editor offers by name. One that needs nothing but a
+ * press is on; the rest wait for the screen their item of docs/build makes
+ * (what to type, a brush, a page to look at), and none of them shows until
+ * then. Every feature that is not a layer of its own is here once: a new
+ * one doesn't compile until it says which.
+ */
+
+/** What a feature waits for: the item of docs/build that gives it a screen. */
+type Item = `${'S' | 'A' | 'N'}-${number}`;
+
+type NamedFeature = Exclude<FeatureId, `layer:${string}`>;
+
+export const FEATURE_STATE = {
+  // Done by a press.
+  stamp: 'on',
+  'smart-punctuation': 'on',
+  'clean-up': 'on',
+  'reveal-all': 'on',
+  'add-artboard': 'on',
+  'auto-settings': 'on',
+  'lens-profile': 'on',
+  'text-to-shapes': 'on',
+  'to-path': 'on',
+  'outline-stroke': 'on',
+  'smooth-path': 'on',
+  'add-anchor-points': 'on',
+  'divide-objects-below': 'on',
+  'expand-appearance': 'on',
+  'create-gradient-mesh': 'on',
+  'break-instance': 'on',
+  'expand-live-paint': 'on',
+  'release-live-paint': 'on',
+  'release-compound-path': 'on',
+  'merge-down': 'on',
+  rasterize: 'on',
+  'release-clip': 'on',
+  'transform-again': 'on',
+  'make-with-top-object': 'on',
+  'make-live-paint': 'on',
+  'compound-path': 'on',
+  merge: 'on',
+  'live-blend': 'on',
+  'auto-align-layers': 'on',
+  'auto-blend-layers': 'on',
+  'match-exposure': 'on',
+
+  'camera-raw': 'S-10',
+
+  straighten: 'S-15',
+
+  'history-brush': 'S-18',
+
+  'select-rect': 'S-20',
+  'select-ellipse': 'S-20',
+  'select-lasso': 'S-20',
+  'magnetic-lasso': 'S-20',
+  'select-all': 'S-20',
+  deselect: 'S-20',
+  'invert-area': 'S-20',
+
+  'select-subject': 'S-21',
+  'select-sky': 'S-21',
+  'select-people': 'S-21',
+  'select-object': 'S-21',
+  'select-color': 'S-21',
+  'depth-range': 'S-21',
+
+  'feather-area': 'S-22',
+  'transform-selection': 'S-22',
+  decontaminate: 'S-22',
+
+  'fill-area': 'S-23',
+  'stroke-area': 'S-23',
+  'retouch-area': 'S-23',
+  'delete-area': 'S-23',
+  'mask-from-area': 'S-23',
+  'copy-area': 'S-23',
+  'crop-to-selection': 'S-23',
+
+  'live-mask': 'S-24',
+  clip: 'S-24',
+  'opacity-mask': 'S-24',
+
+  'visualize-spots': 'S-30',
+
+  perspective: 'S-31',
+  warp: 'S-31',
+  'straighten-warp': 'S-31',
+
+  face: 'S-32',
+  body: 'S-32',
+
+  'sky-replacement': 'S-33',
+
+  'assisted-culling': 'S-41',
+
+  'keyword-list': 'S-42',
+  'metadata-presets': 'S-42',
+  'capture-time': 'S-42',
+  people: 'S-42',
+
+  'copy-to-all': 'S-43',
+  'sync-settings': 'S-43',
+  'auto-sync': 'S-43',
+  'develop-presets': 'S-43',
+
+  actions: 'S-44',
+
+  'export-photos': 'S-45',
+  'export-all': 'S-45',
+
+  print: 'S-46',
+  book: 'S-46',
+  'web-gallery': 'S-46',
+  slideshow: 'S-46',
+
+  pen: 'S-50',
+  curvature: 'S-50',
+  'edit-points': 'S-50',
+  'average-points': 'S-50',
+
+  pencil: 'S-51',
+  shaper: 'S-51',
+  'smooth-tool': 'S-51',
+  'path-eraser': 'S-51',
+  'join-tool': 'S-51',
+  'blob-brush': 'S-51',
+  'magnetic-pen': 'S-51',
+  'erase-shapes': 'S-51',
+
+  combine: 'S-52',
+  knife: 'S-52',
+  intertwine: 'S-52',
+  'split-into-grid': 'S-52',
+  'line-tools': 'S-52',
+
+  'stroke-path': 'S-53',
+  'offset-path': 'S-53',
+  'simplify-path': 'S-53',
+
+  appearance: 'S-54',
+  'live-effects': 'S-54',
+  'graphic-style': 'S-54',
+  'color-guide': 'S-54',
+
+  'live-paint-bucket': 'S-55',
+  'live-paint-gaps': 'S-55',
+
+  'make-pattern': 'S-56',
+  'spray-symbols': 'S-56',
+  symbolism: 'S-56',
+  'symbol-overrides': 'S-56',
+  'replace-contents': 'S-56',
+  'nine-slice': 'S-56',
+  'objects-on-path': 'S-56',
+
+  trace: 'S-57',
+
+  'three-d': 'S-58',
+  'perspective-grid': 'S-58',
+  'attach-to-perspective': 'S-58',
+  'envelope-distort': 'S-58',
+  'vector-puppet-warp': 'S-58',
+  'liquify-tools': 'S-58',
+
+  'variable-font': 'S-60',
+  'installed-fonts': 'S-60',
+  'font-files': 'S-60',
+  'tab-stops': 'S-60',
+  'touch-type': 'S-60',
+
+  'text-on-path': 'S-61',
+  'area-type': 'S-61',
+  'area-type-options': 'S-61',
+  'thread-text': 'S-61',
+  'text-wrap': 'S-61',
+  'text-effects': 'S-61',
+
+  'find-replace': 'S-62',
+  'check-spelling': 'S-62',
+  'change-case': 'S-62',
+  'find-font': 'S-62',
+
+  'pass-through': 'S-70',
+  'select-same': 'S-70',
+  flip: 'S-70',
+  skew: 'S-70',
+  frame: 'S-70',
+
+  'global-light': 'S-71',
+
+  'layer-comps': 'S-72',
+  variables: 'S-72',
+  'data-sets': 'S-72',
+
+  align: 'S-73',
+  'transform-each': 'S-73',
+  arrange: 'S-73',
+
+  'brush-presets': 'S-74',
+  'custom-shapes': 'S-74',
+
+  'canvas-size': 'S-80',
+  'change-artboard': 'S-80',
+  'fit-artboard': 'S-80',
+  'remove-artboard': 'S-80',
+  'trim-marks': 'S-80',
+
+  guides: 'S-81',
+  grid: 'S-81',
+  'document-settings': 'S-81',
+  count: 'S-81',
+  'record-measurements': 'S-81',
+
+  slices: 'S-82',
+
+  'color-settings': 'S-83',
+
+  libraries: 'S-84',
+
+  mockup: 'N-05',
+
+  keyframe: 'N-11',
+  motion: 'N-11',
+  'pan-and-zoom': 'N-11',
+  transition: 'N-11',
+
+  'video-clip': 'N-12',
+  'clip-speed': 'N-12',
+} as const satisfies Record<NamedFeature, 'on' | Item>;
+
+/** Whether a press on the feature's name does it. */
+export const isOn = (id: string): boolean =>
+  (FEATURE_STATE as Record<string, string>)[id] === 'on';
