@@ -23,29 +23,34 @@ type Case = {
   height: number;
   radius: number;
   rank?: number;
+  /** The histograms gone over otherwise than the engine does (`Sweep`); with it, each go's jobs are told. */
+  by?: Record<string, number>;
 };
-type Checked = { apart: number; alpha: number; hash: string };
+type Checked = { apart: number; alpha: number; hash: string; goes: number[] };
 
 /** The reaches: the sliders' defaults and ends, the bench's, and what 12 and 40 px are on a 24 MP photo's preview. */
 const REACHES = [2, 3, 5, 12, 15, 40, 12 * (2048 / 6000), 40 * (2048 / 6000)];
 
-/** Holds each case to the CPU's order of its windows; the results' hashes, told. */
+/** Holds each case to the CPU's order of its windows; the results' hashes, told. The jobs each took, over all its goes. */
 async function hold(page: Page, cases: Case[]) {
   gpuTimeout(120_000);
   await start(page);
   const hashes: string[] = [];
+  const jobs: number[] = [];
   for (const each of cases) {
     const { picture, width, height, radius, rank } = each;
     const name = `${picture} ${width}×${height}, ${radius.toFixed(1)} px${rank ? `, rank ${rank}` : ''}`;
-    const { apart, alpha, hash } = await gate<Checked>(
+    const { apart, alpha, hash, goes } = await gate<Checked>(
       page,
       'rank-check',
       each,
     );
     expect.soft({ apart, alpha }, name).toEqual({ apart: 0, alpha: 0 });
     hashes.push(`${name}: ${hash}`);
+    jobs.push((goes ?? []).reduce((sum, each) => sum + each, 0));
   }
   console.log(`rank hashes ${JSON.stringify(hashes)}`);
+  return jobs;
 }
 
 for (const picture of ['photo', 'checks', 'salt', 'past', 'bright', 'clear']) {
@@ -91,6 +96,76 @@ test('any rank between the least and the greatest, as the median', async ({
     ),
   );
 });
+
+// Half a step up from an even one, the darkest there is: once left black.
+test('the darkest value of a picture, wherever between two steps it lies', async ({
+  page,
+}) => {
+  await hold(
+    page,
+    ['flat 3/32', 'flat 7/32', 'flat -1/32', 'half 3/32'].flatMap((picture) =>
+      [2, 5, 40].map((radius) => ({ picture, width: 90, height: 60, radius })),
+    ),
+  );
+});
+
+test('values past the farthest step there is', async ({ page }) => {
+  await hold(
+    page,
+    ['flat million', 'million'].flatMap((picture) =>
+      [2, 3, 12, 40].map((radius) => ({
+        picture,
+        width: 150,
+        height: 100,
+        radius,
+      })),
+    ),
+  );
+});
+
+test('a picture larger than the band its floats are kept in', async ({
+  page,
+}) => {
+  // 35 rows a band: six of them, some of whose rows go again.
+  const by = { band: 35 * 4864, threads: 256 };
+  await hold(
+    page,
+    ['photo', 'tiles'].flatMap((picture) =>
+      [3, 12, 40].map((radius) => ({
+        picture,
+        width: 300,
+        height: 200,
+        radius,
+        by,
+      })),
+    ),
+  );
+});
+
+/** Rows gone over, in an ordinary photo's: at the most, for each bright picture. */
+const BRIGHT = { one: 1, tiles: 2.5, sky: 3 };
+
+for (const [picture, most] of Object.entries(BRIGHT)) {
+  test(`bright places have few rows gone over again: ${picture}`, async ({
+    page,
+  }) => {
+    const jobs = await hold(
+      page,
+      ['photo', picture].flatMap((picture) =>
+        [12, 40].map((radius) => ({
+          picture,
+          width: 512,
+          height: 512,
+          radius,
+          by: {},
+        })),
+      ),
+    );
+    const times = [jobs[2] / jobs[0], jobs[3] / jobs[1]];
+    console.log(`rank jobs ${picture}: ${times.map((x) => x.toFixed(2))}`);
+    expect(Math.max(...times)).toBeLessThanOrEqual(most);
+  });
+}
 
 const { RANK_TIMES, RANK_TIMES_OUT } = process.env;
 if (RANK_TIMES) {

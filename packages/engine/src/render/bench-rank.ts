@@ -1,6 +1,7 @@
 import { timeRuns } from './bench-timing';
 import { bytesHash } from './golden';
 import { gpuDevice } from './gpu/device';
+import { runPixelPass } from './gpu/pass';
 import {
   closePicture,
   floatsOf,
@@ -8,7 +9,8 @@ import {
   type Picture,
   pictureOfFloats,
 } from './gpu/picture';
-import { rankPicture } from './gpu/rank';
+import { medianPass, rankPicture } from './gpu/rank';
+import { histogramRank, SWEEP, type Sweep } from './gpu/rank-histogram';
 
 /*
  * Worker only. The rank filter (`gpu/rank.ts`) held to the values of each
@@ -226,6 +228,8 @@ export type RankCase = {
   height: number;
   radius: number;
   rank?: number;
+  /** The histograms, gone over otherwise than the engine does (`Sweep`), or the median by comparisons, whatever the radius. */
+  by?: Partial<Sweep> | 'comparisons';
 };
 
 /** The place in a window's order `rankPicture` takes. */
@@ -234,23 +238,35 @@ const targetOf = (radius: number, rank: number) => {
   return Math.min(all - 1, Math.floor(rank * all));
 };
 
+/** `input` filtered as the case says; `told` hears the jobs of each go of the histograms. */
+function ranked(
+  device: GPUDevice,
+  input: Picture,
+  { radius, rank = 0.5, by }: RankCase,
+  told?: (jobs: number) => void,
+): Promise<Picture> | Picture {
+  if (!by) return rankPicture(device, input, radius, rank);
+  const r = Math.max(1, Math.round(radius));
+  if (by === 'comparisons') {
+    return runPixelPass(device, medianPass(r), input, {});
+  }
+  const sweep = { ...SWEEP, ...by };
+  return histogramRank(device, input, r, targetOf(r, rank), sweep, told);
+}
+
 /**
  * The filter's result against the CPU's order of each window: how many
- * colors are another step, how many alphas are not the input's, and the
+ * colors are another step, how many alphas are not the input's, the
  * result's floats hashed, for a build to be held to another on the same
- * machine.
+ * machine, and the jobs of each go (told only where `by` is given).
  */
-async function rankCheck({
-  picture,
-  width,
-  height,
-  radius,
-  rank = 0.5,
-}: RankCase) {
+async function rankCheck(given: RankCase) {
+  const { picture, width, height, radius, rank = 0.5 } = given;
+  const goes: number[] = [];
   const device = await gpuDevice();
   const floats = rankRows(picture, width, 0, height);
   const input = pictureOfFloats(device, width, height, floats);
-  const output = await rankPicture(device, input, radius, rank);
+  const output = await ranked(device, input, given, (jobs) => goes.push(jobs));
   const made = await floatsOf(device, output);
   closePicture(device, output);
   closePicture(device, input);
@@ -266,7 +282,8 @@ async function rankCheck({
     }
   }
   for (let i = 3; i < made.length; i += 4) if (made[i] !== floats[i]) alpha++;
-  return { apart, alpha, hash: bytesHash(new Uint8Array(made.buffer)) };
+  const hash = bytesHash(new Uint8Array(made.buffer));
+  return { apart, alpha, hash, goes };
 }
 
 /** Rows drawn and put on the GPU at once: 64 MB of a 6,000 px wide picture. */
@@ -331,11 +348,11 @@ async function rankTime({
   submits = true,
   ...given
 }: RankCase & { runs?: number; warmups?: number; submits?: boolean }) {
-  const { picture, width, height, radius, rank = 0.5 } = given;
+  const { picture, width, height } = given;
   const device = await gpuDevice();
   const input = pictureNamed(device, picture, width, height);
   const run = async () => {
-    const out = await rankPicture(device, input, radius, rank);
+    const out = await ranked(device, input, given);
     await device.queue.onSubmittedWorkDone();
     return out;
   };
