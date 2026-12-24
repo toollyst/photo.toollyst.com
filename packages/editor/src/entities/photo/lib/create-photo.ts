@@ -29,6 +29,11 @@ export type CreatePhotoOptions = {
    * converted first (a 16-bit TIFF drawn in 8 bits). A PNG says its own.
    */
   bits?: number;
+  /**
+   * Read the light past white the file has, if it has some
+   * (`Photo.sourceHdr`): a file opened now, or one that was opened so.
+   */
+  hdr?: boolean;
 };
 
 /** Bits a sample the picture's file says it has, past the 8 the browser decodes. */
@@ -50,7 +55,12 @@ export async function createPhoto(
   name: string,
   /** Its id when it has one already: a work opened again keeps its own. */
   id: string = crypto.randomUUID(),
-  { original: before, quiet = false, bits: given }: CreatePhotoOptions = {},
+  {
+    original: before,
+    quiet = false,
+    bits: given,
+    hdr = false,
+  }: CreatePhotoOptions = {},
 ): Promise<CreatedPhoto> {
   // The machine's memory (the engine's one budget) and the disk's scratch.
   void provideMachineToEngine();
@@ -63,7 +73,7 @@ export async function createPhoto(
   const deep = await bitsOf(blob, given);
   let info: Awaited<ReturnType<typeof renderEngine.open>>;
   try {
-    info = await renderEngine.open(id, blob, deep);
+    info = await renderEngine.open(id, blob, deep, undefined, hdr);
   } catch (error) {
     renderEngine.close(id);
     throw error;
@@ -90,6 +100,7 @@ export async function createPhoto(
       name,
       source,
       ...(bits ? { sourceBits: bits } : {}),
+      ...(info.hdr ? { sourceHdr: true as const } : {}),
       steps: [],
       groups: {},
       selection: { kind: 'output' },

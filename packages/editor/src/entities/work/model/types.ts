@@ -80,6 +80,11 @@ export type WorkRecord = {
    * keeps them; a file read again says its own.
    */
   bits?: number;
+  /**
+   * Its file is read with its light past white (`Photo.sourceHdr`); a work
+   * from before that was read has none, and stays as it was edited.
+   */
+  hdr?: true;
 };
 
 /** The layout of a work's record this version writes, and the only one it reads. */

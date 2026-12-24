@@ -79,6 +79,16 @@ const project = () => ({
   ]),
 });
 
+describe('a project’s picture', () => {
+  it('keeps that it is read with its light past white; one from before says nothing', async () => {
+    const plain = project();
+    const lit = { ...plain, source: { ...plain.source, hdr: true as const } };
+    expect((await unpackProject(await packProject(lit))).source.hdr).toBe(true);
+    const before = await unpackProject(await packProject(plain));
+    expect(before.source).not.toHaveProperty('hdr');
+  });
+});
+
 describe('zip', () => {
   it('reads back what it writes, by name', async () => {
     const zip = await createZip([

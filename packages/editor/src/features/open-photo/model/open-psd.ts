@@ -4,6 +4,7 @@ import {
   psdLayers,
   psdPixels,
   stepAssets,
+  withLightPixels,
 } from '@photo/doc';
 import {
   psdAlphaCount,
@@ -28,6 +29,7 @@ import {
   channelFile,
   channelKey,
   compositeFile,
+  holdsLight,
   pictureFile,
   planesFile,
   readPsdFile,
@@ -106,7 +108,8 @@ export async function openPsd(file: {
       await picture,
       `${name}.png`,
       undefined,
-      { bits: deep },
+      // 32 bits hold light past white.
+      { bits: deep, hdr: depth === 32 },
     );
     const saved = addPixelChannels(photo, channels);
     usePhotoStore
@@ -116,11 +119,13 @@ export async function openPsd(file: {
   }
   const photo = await openClearPhoto(psd, name, deep);
   const assets: Record<string, string> = {};
+  const light = new Set<string>();
   for (const picture of psdPixels(psd)) {
     const blob = await pictureFile(psd, picture, library, profile);
     if (!blob) continue;
     const id = addAsset(blob);
     assets[picture.key] = id;
+    if (holdsLight(picture)) light.add(id);
     if (file.from) {
       setAssetOrigin(id, {
         file: file.from,
@@ -131,10 +136,13 @@ export async function openPsd(file: {
   const layers = psdLayers(psd, { name, assets });
   const made = usePhotoStore.getState().edit(photo.id, (now) => {
     const imported = importPsdLayers(now, layers, name);
+    if (!imported) return imported;
     const saved = addPixelChannels(now, channels);
-    return imported && saved
-      ? { ...imported, channels: saved.channels }
-      : imported;
+    return {
+      ...imported,
+      steps: withLightPixels(imported.steps, light),
+      ...(saved ? { channels: saved.channels } : {}),
+    };
   });
   // Pixels nothing came to draw (a group's mask inside a group …) go.
   const used = new Set(made ? stepAssets(layers.steps) : []);

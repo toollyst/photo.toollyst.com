@@ -353,6 +353,7 @@ export async function readPhotoFile(
       quiet: true,
       original: converted.original,
       bits: converted.bits,
+      hdr: true,
     },
   );
   announceSkipped(name, converted.skipped ?? []);

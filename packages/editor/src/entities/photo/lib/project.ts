@@ -89,6 +89,7 @@ async function projectPhoto(
       width: photo.source.width,
       height: photo.source.height,
       ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
+      ...(photo.sourceHdr ? { hdr: true as const } : {}),
     },
     document: photo,
     info: place ? photo.info : photo.info && withoutLocation(photo.info),
@@ -195,6 +196,7 @@ export async function openProject(
   for (const [id, other] of Object.entries(project.photos ?? {})) {
     const made = await createPhoto(other.source.blob, other.name, undefined, {
       bits: other.source.bits,
+      hdr: other.source.hdr,
     });
     opened.push([id, other, made.photo]);
   }
@@ -202,7 +204,7 @@ export async function openProject(
     project.source.blob,
     project.name,
     undefined,
-    { bits: project.source.bits },
+    { bits: project.source.bits, hdr: project.source.hdr },
   );
   const to: Record<string, string> = Object.fromEntries(
     opened.map(([id, , made]) => [id, made.id]),

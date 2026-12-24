@@ -314,6 +314,7 @@ async function putRecordOn(
     original: was?.original,
     // A canvas made again keeps the bits of the file its layers came from.
     bits: was?.bits ?? (origin.kind === 'canvas' ? record.bits : undefined),
+    hdr: record.hdr,
   });
   setPhotoOrigin(photo.id, origin);
   const store = usePhotoStore.getState();

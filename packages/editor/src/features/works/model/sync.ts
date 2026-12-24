@@ -284,6 +284,7 @@ async function saveWork(
     info: photo.info ?? before?.info ?? NO_INFO,
     file,
     ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
+    ...(photo.sourceHdr ? { hdr: true } : {}),
   };
   await writeWork({
     record,

@@ -130,6 +130,7 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
     ...(isNumber(raw.bits) && raw.bits > 8 && raw.bits <= 32
       ? { bits: raw.bits }
       : {}),
+    ...(raw.hdr === true ? { hdr: true } : {}),
   };
 }
 

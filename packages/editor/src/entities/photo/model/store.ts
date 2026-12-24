@@ -237,6 +237,7 @@ type PhotoActions = {
     note: string | undefined,
     tiles: TileAsset[],
     document?: DocumentReport,
+    said?: Pick<PhotoResults, 'light' | 'unmade'>,
   ) => void;
   /** The steps the run couldn't draw, and why; undefined when it drew every one. */
   setUndrawn: (photoId: string, undrawn: PhotoResults['undrawn']) => void;
@@ -838,7 +839,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       }),
 
-    setOutput: (photoId, output, note, tiles, document) =>
+    setOutput: (photoId, output, note, tiles, document, said) =>
       set((state) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         if (results.output) releaseImageAsset(results.output);
@@ -864,6 +865,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
               note,
               tiles,
               document,
+              light: said?.light,
+              unmade: said?.unmade,
               failed: undefined,
             },
           },

@@ -51,13 +51,14 @@ type PhotoEntry = {
   name: string;
   createdAt: number;
   updatedAt: number;
-  /** `bits`: the bits a sample of the file it opened from, when more than 8. */
+  /** `bits`: the bits a sample of the file it opened from, when more than 8; `hdr`: it is read with its light past white. */
   source: {
     file: string;
     type: string;
     width: number;
     height: number;
     bits?: number;
+    hdr?: true;
   };
   document: SavedDocument;
   /** What the person said about it (stars, keywords, title …); left out when nothing. */
@@ -82,8 +83,14 @@ export type ProjectPhoto = {
   name: string;
   createdAt: number;
   updatedAt: number;
-  /** `bits`: the bits a sample of the file it opened from, when more than 8 (`Photo.sourceBits`). */
-  source: { blob: Blob; width: number; height: number; bits?: number };
+  /** `bits`: the bits a sample of the file it opened from, when more than 8 (`Photo.sourceBits`); `hdr`: `Photo.sourceHdr`. */
+  source: {
+    blob: Blob;
+    width: number;
+    height: number;
+    bits?: number;
+    hdr?: true;
+  };
   document: PhotoDocument;
   info?: PhotoInfo;
   snapshots?: Snapshot[];
@@ -126,6 +133,7 @@ function entryOf(photo: ProjectPhoto, file: string): PhotoEntry {
       width: photo.source.width,
       height: photo.source.height,
       ...(photo.source.bits ? { bits: photo.source.bits } : {}),
+      ...(photo.source.hdr ? { hdr: true } : {}),
     },
     document: savedDocument(photo.document),
     ...(photo.info && !isEmptyInfo(photo.info) ? { info: photo.info } : {}),
@@ -242,6 +250,7 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
       width: Number(source.width) || 0,
       height: Number(source.height) || 0,
       ...(bits > 8 && bits <= 32 ? { bits } : {}),
+      ...(source.hdr === true ? { hdr: true } : {}),
     },
     document,
     info: readInfo(entry.info),

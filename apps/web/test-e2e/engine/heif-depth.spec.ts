@@ -1,4 +1,4 @@
-import { decodePngFloat, heifTestFile } from '@photo/engine/testing';
+import { decodePngFloat, heifTestFile, sdrLight } from '@photo/engine/testing';
 import { expect, stubHeicDecoder, test } from '../fixtures';
 import {
   addLayer,
@@ -8,6 +8,7 @@ import {
   standInHeifDecoders,
   start,
 } from './agent';
+import { encoded } from './light';
 
 /*
  * HEIC and AVIF at 10 and 12 bits (docs/high-bit-pipeline.md, P2): a
@@ -60,7 +61,7 @@ for (const [codec, name, mimeType] of [
   ['hevc', 'IMG_0001.HEIC', 'image/heic'],
   ['av1', 'hdr.avif', 'image/avif'],
 ] as const) {
-  test(`a 10-bit PQ ${name.split('.')[1]} opens at its depth, white at white and brighter light kept to the last byte (P2)`, async ({
+  test(`a 10-bit PQ ${name.split('.')[1]} opens at its depth, an HDR photo: an 8-bit file of it is its SDR picture, the brighter light told apart from white (P2, E-09)`, async ({
     page,
   }) => {
     const asked = await standInHeifDecoders(page, PQ_PICTURE);
@@ -75,12 +76,16 @@ for (const [codec, name, mimeType] of [
     expect([photo.width, photo.height]).toEqual([4, 1]);
     const bytes = await savedBytes(page);
     const near = (got: number[], meant: number[]) =>
-      got.every((v, i) => Math.abs(v - meant[i]) <= 1);
-    // 203 cd/m² is white; 1000 is past it, cut only by the 8-bit engine.
-    expect(near(bytes.slice(0, 4), [255, 255, 255, 255])).toBe(true);
-    expect(near(bytes.slice(4, 8), [255, 255, 255, 255])).toBe(true);
+      got.every((v, i) => Math.abs(v - meant[i]) <= 1.5);
+    /** A light's level in the SDR picture. */
+    const sdr = (light: number) => encoded(sdrLight(light)) * 255;
+    const [white, bright, red] = [1, 1000 / 203, 1.6605].map(sdr);
+    // 203 cd/m² is white; 1000 is past it.
+    expect(Math.round(white)).toBe(237);
+    expect(near(bytes.slice(0, 4), [white, white, white, 255])).toBe(true);
+    expect(near(bytes.slice(4, 8), [bright, bright, bright, 255])).toBe(true);
     // BT.2020's red is redder than sRGB's: green and blue below 0, cut.
-    expect(near(bytes.slice(8, 12), [255, 0, 0, 255])).toBe(true);
+    expect(near(bytes.slice(8, 12), [red, 0, 0, 255])).toBe(true);
     // 100 cd/m², about half white's light: sRGB's 186.
     expect(Math.abs(bytes[12] - 186)).toBeLessThanOrEqual(2);
   });

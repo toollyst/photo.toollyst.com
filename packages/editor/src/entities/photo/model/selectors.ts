@@ -8,15 +8,16 @@ import type { Frame, Photo, PhotoNode, PhotoResults } from './types';
 
 /*
  * A source deeper than 8 bits (a 16-bit PNG, a TIFF, an OpenEXR, a RAW's
- * develop) is shown as the engine has it, not as the browser decodes its
- * file (which it can't for most of them).
+ * develop), or with light past white (a gain map's), is shown as the engine
+ * has it, not as the browser decodes its file (which it can't for most of
+ * them).
  */
 const sourceFrame = (photo: Photo): Frame => ({
   key: 'source',
   width: photo.source.width,
   height: photo.source.height,
   thumbUrl: photo.source.thumbUrl,
-  ...(photo.sourceBits ? {} : { url: photo.source.url }),
+  ...(photo.sourceBits || photo.sourceHdr ? {} : { url: photo.source.url }),
   version: 'source',
 });
 

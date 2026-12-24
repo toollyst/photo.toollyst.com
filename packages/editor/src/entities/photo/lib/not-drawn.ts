@@ -125,7 +125,7 @@ export function retryNotDrawn(photoId: string): boolean {
   }
   const shown = photos[photoId] ? stepRefs(photos[photoId].steps) : [];
   for (const id of [photoId, ...shown]) {
-    if (results[id]?.failed) again.add(id);
+    if (results[id]?.failed || results[id]?.unmade) again.add(id);
   }
   for (const id of again) schedulePipeline(id);
   return again.size > 0;
@@ -314,6 +314,12 @@ const NOT_SAVED: Record<NotSavedWhy, string> = {
 const STOPPED: readonly string[] = [
   msg('Saving the pixels stopped. Try again.'),
   msg('The file could not be compressed. Try again.'),
+  msg(
+    'AVIF files are made with an encoder downloaded the first time, and it couldn’t be. Check the connection, then try again.',
+  ),
+  msg(
+    'The AVIF encoder stopped before it was done: the picture may be too large for it.',
+  ),
 ];
 
 /** What the person is told of a failure: its own words, or `otherwise`. */

@@ -68,6 +68,13 @@ const link = (ref: string, part: AssetLink['part']): AssetLink => ({
 });
 
 describe('work records', () => {
+  it('say their file is read with its light past white, and nothing when they are from before', () => {
+    expect(readWorkRecord({ ...RECORD, hdr: true })?.hdr).toBe(true);
+    for (const raw of [RECORD, { ...RECORD, hdr: 'yes' }]) {
+      expect(readWorkRecord(raw)).not.toHaveProperty('hdr');
+    }
+  });
+
   it('read back as written', () => {
     expect(readWorkRecord(JSON.parse(JSON.stringify(RECORD)))).toEqual(RECORD);
   });

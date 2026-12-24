@@ -1,4 +1,3 @@
-import { decodeTiffFloat } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import {
@@ -10,7 +9,6 @@ import {
 } from '../fixtures';
 import {
   addLayer,
-  call,
   exported,
   openImage,
   photoOf,
@@ -18,6 +16,7 @@ import {
   start,
   undo,
 } from './agent';
+import { encoded, lightPictureOf, linear } from './light';
 
 /*
  * "HDR (keeps the light)" (E-09), as an agent merges it: light known
@@ -45,11 +44,6 @@ const lightAt =
     const light = 2 ** (-6 + ((6 + Math.log2(most)) * x) / (WIDTH - 1));
     return TINTS[Math.floor((y * 3) / HEIGHT)].map((t) => light * t);
   };
-
-const encoded = (l: number) =>
-  l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
-const linear = (v: number) =>
-  v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 
 type Light = (x: number, y: number) => number[];
 
@@ -113,20 +107,11 @@ const rawFile = (stops: number, most: number, by = [1, 1, 1]): TestFile => ({
   buffer: Buffer.from(JSON.stringify({ stops, by, most })),
 });
 
-/** The photo's light, RGBA row by row, from a 32-bit TIFF of it. */
+/** The photo's light, RGBA row by row. */
 async function lightOf(page: Page, photoId: string) {
-  const { stepId } = await addLayer(
-    page,
-    'layer:encode',
-    { format: 'image/tiff', depth: 32 },
-    null,
-    photoId,
-  );
-  const { bytes } = await exported(page, { photoId });
-  await call(page, 'remove', { photoId, id: stepId });
-  const picture = await decodeTiffFloat(new Uint8Array(bytes));
-  expect([picture.width, picture.height]).toEqual([WIDTH, HEIGHT]);
-  return picture.linear ? picture.data : picture.data.map(linear);
+  const { width, height, data } = await lightPictureOf(page, photoId);
+  expect([width, height]).toEqual([WIDTH, HEIGHT]);
+  return Array.from(data);
 }
 
 /** Opens `files` (the first the reference) and merges their light onto the first. */

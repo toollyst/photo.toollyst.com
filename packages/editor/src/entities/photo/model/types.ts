@@ -43,6 +43,13 @@ export type Photo = {
    * them where the output asks for Auto (docs/high-bit-pipeline.md, P2).
    */
   sourceBits?: number;
+  /**
+   * Its file has light brighter than white (a gain map's, a float file's),
+   * and is read with it: an HDR photo. Set when the file is opened. One of
+   * a work or project from before it was read has none: its light stays cut
+   * at white, as it was edited.
+   */
+  sourceHdr?: true;
   steps: Step[];
   groups: Record<string, StepGroup>;
   selection: Selection;
@@ -130,6 +137,10 @@ export type PhotoResults = {
   undrawn?: Record<string, string>;
   /** Something to tell the user about the output, e.g. a missed target size. */
   note?: string;
+  /** Why no file could be made of it (`output` is null): an AVIF whose encoder couldn't be downloaded. In English. */
+  unmade?: string;
+  /** An HDR photo's: it has light past white as it is now. */
+  light?: true;
   /** Separate files when the output is split (carousel slides) or has artboards. */
   tiles?: TileAsset[];
   /** The output saved as a PDF, when a step asks for one. */

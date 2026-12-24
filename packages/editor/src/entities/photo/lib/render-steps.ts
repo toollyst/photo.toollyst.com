@@ -55,9 +55,11 @@ export async function followingProgress<T>(
 
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
+/** The renders that take long after their pixels are made (an AVIF's encoding), in a line of their own. */
+let longQueue: Promise<unknown> = Promise.resolve();
 
 /** What else a render apart is told and tells. */
-type RenderOptions = {
+export type RenderOptions = {
   /** Hears a long layer's progress. */
   tell?: RenderTelling;
   /** Hears which layers the file is made without, when some couldn't be drawn. */
@@ -66,7 +68,35 @@ type RenderOptions = {
   from?: string;
   /** The open photo the document is a version of: its layers that show it back are left out. */
   of?: string;
+  /** `source` is an HDR photo's finished file (`isHdrPhoto`): any light past white in it is read. */
+  hdr?: boolean;
+  /** Gives it up: it rejects with `RenderStopped` at once, and what the worker was making of it ends. */
+  signal?: AbortSignal;
 };
+
+/** A render given up (`RenderOptions.signal`): nothing came of it. */
+export class RenderStopped extends Error {
+  constructor() {
+    super('This was stopped.');
+    this.name = 'RenderStopped';
+  }
+}
+
+/** `work`, or `RenderStopped` as soon as `signal` fires. */
+function untilStopped<T>(
+  work: Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new RenderStopped());
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+    work
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', stop));
+  });
+}
 
 /**
  * Runs `jobs` on `source` under its own id in the worker, apart from any
@@ -81,6 +111,8 @@ async function report<T = OutputReport | null>(
     read,
     from,
     of,
+    hdr,
+    signal,
     tell,
     onFailed,
   }: {
@@ -90,19 +122,24 @@ async function report<T = OutputReport | null>(
     from?: string;
     /** The open photo the jobs are a version of (`RenderOptions`). */
     of?: string;
+    /** `source` is read with its light past white (`RenderOptions`). */
+    hdr?: boolean;
+    /** Gives it up (`RenderOptions`). */
+    signal?: AbortSignal;
     /** Hears a long layer's progress. */
     tell?: RenderTelling;
     /** Hears why steps failed, when some did. */
     onFailed?: (failed: ReadonlyMap<string, string>) => void;
   } = {},
 ): Promise<T> {
+  if (signal?.aborted) throw new RenderStopped();
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
   let output: OutputReport | null = null;
   const drawn = of ? drawable(of, jobs) : { jobs, failed: [] };
   let failed = new Map<string, string>();
   let said: string | undefined;
-  void renderEngine.open(id, source, undefined, from);
+  void renderEngine.open(id, source, undefined, from, hdr);
   const once = async () => {
     // Only the file: no preview first, which only a screen shows. Its
     // result stays till it closes, for what is read of it next.
@@ -127,16 +164,18 @@ async function report<T = OutputReport | null>(
       { preview: false, keep: true },
     );
     if (failed.size) onFailed?.(failed);
+    const { unmade } = (output as OutputReport | null) ?? {};
+    if (!read && unmade) throw new Error(unmade);
     return read ? await read(id) : (output as T);
   };
   try {
     try {
-      return await once();
+      return await untilStopped(once(), signal);
     } catch (error) {
       // A photo it reads changed while it was worked out: once more, as
       // the photos show now; a second time, it fails as it says.
       if (!changedMeanwhile(error)) throw error;
-      return await once();
+      return await untilStopped(once(), signal);
     }
   } finally {
     // Only what was read is kept; the worker can let go of the pixels.
@@ -156,15 +195,22 @@ function queued<T>(
   options: {
     from?: string;
     of?: string;
+    hdr?: boolean;
+    signal?: AbortSignal;
+    /** Its AVIF takes seconds: other renders don't wait on it. */
+    long?: boolean;
     tell?: RenderTelling;
     onFailed?: (failed: ReadonlyMap<string, string>) => void;
   } = {},
 ): Promise<T> {
-  const result = queue.then(async () =>
+  const { long = false } = options;
+  const result = (long ? longQueue : queue).then(async () =>
     take(await report(key, source, jobs(), options)),
   );
-  queue = result.catch(() => {});
-  return result;
+  const done = result.catch(() => {});
+  if (long) longQueue = done;
+  else queue = done;
+  return untilStopped(result, options.signal);
 }
 
 /** The id of a layer run's job, by its place in the run's order. */
@@ -213,7 +259,7 @@ export const renderSteps = (
   key: string,
   source: Blob,
   steps: LayerRun[],
-  { missing, from }: Pick<RenderOptions, 'missing' | 'from'> = {},
+  { missing, from, hdr }: Pick<RenderOptions, 'missing' | 'from' | 'hdr'> = {},
 ): Promise<Blob> =>
   queued(
     key,
@@ -222,6 +268,7 @@ export const renderSteps = (
     (made) => fileOf(made, source),
     {
       from,
+      hdr,
       onFailed: (failed) => missing?.(runsNotDrawn(key, steps, failed)),
     },
   );
@@ -269,7 +316,12 @@ export const renderStepsFiles = (
   key: string,
   source: Blob,
   steps: LayerRun[],
-  { missing, from }: Pick<RenderOptions, 'missing' | 'from'> = {},
+  {
+    missing,
+    from,
+    signal,
+    tell,
+  }: Pick<RenderOptions, 'missing' | 'from' | 'signal' | 'tell'> = {},
 ): Promise<RenderedFile[]> =>
   queued(
     key,
@@ -278,6 +330,9 @@ export const renderStepsFiles = (
     (made) => filesOf(made, source),
     {
       from,
+      signal,
+      tell,
+      long: steps.some(({ values }) => values?.format === 'image/avif'),
       onFailed: (failed) => missing?.(runsNotDrawn(key, steps, failed)),
     },
   );
@@ -315,6 +370,8 @@ export function ownOutputFile(
     return null;
   }
   const made = results[photoId];
+  // No file could be made of it: rendered apart, it says why.
+  if (made?.unmade) return null;
   // `null` output: the steps change nothing, so the file is the source.
   if (made?.output === undefined) return null;
   return (

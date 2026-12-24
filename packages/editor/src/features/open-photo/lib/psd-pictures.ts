@@ -12,6 +12,7 @@ import {
 } from '@photo/doc';
 import {
   LUT_FILE_TYPE,
+  PAST_WHITE,
   type PsdPlanes,
   psdDepth,
   renderEngine,
@@ -76,6 +77,18 @@ function png(
     at.y,
   );
   return canvas.convertToBlob({ type: 'image/png' });
+}
+
+/** Whether a layer's own pixels (32 bits: linear light) are brighter than white anywhere. */
+export function holdsLight(picture: PsdPicture): boolean {
+  if (picture.kind !== 'layer') return false;
+  const pixels = picture.layer.imageData as PsdPixels;
+  if (psdPixelBits(pixels) !== 32) return false;
+  const { data } = pixels;
+  for (let i = 0; i < data.length; i += 4) {
+    if (Math.max(data[i], data[i + 1], data[i + 2]) > PAST_WHITE) return true;
+  }
+  return false;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   fileWithoutPlace,
   followingProgress,
   galleryPhotos,
+  isHdrPhoto,
   measureDocument,
   type NotDrawn,
   notDrawnSaid,
@@ -85,7 +86,7 @@ export const renderForAgent: RenderDeps['render'] = async (
       missing: (layers) => notIn.push(...layers),
     },
   );
-  const small = await renderSteps(`look:${runs}:small`, full, [
+  const steps = [
     // As it prints, or what will not: a color table over the whole picture.
     ...(proof ? [proofStep(document.layout?.color, proof)] : []),
     // A part of it: cut out at full size, so it shows in more detail.
@@ -100,7 +101,11 @@ export const renderForAgent: RenderDeps['render'] = async (
       toolId: 'layer:encode',
       values: { format: 'image/webp', quality: 80 },
     },
-  ]);
+  ];
+  const small = await renderSteps(`look:${runs}:small`, full, steps, {
+    // A 32-bit file of an HDR photo: its light pressed in, not cut.
+    hdr: isHdrPhoto({ ...photo, ...document }),
+  });
   const type = READABLE.find((each) => each === small.type);
   if (!type) {
     throw new Error('The photo could not be saved as a picture to look at.');

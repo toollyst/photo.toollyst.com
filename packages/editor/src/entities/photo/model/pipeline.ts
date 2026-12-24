@@ -373,7 +373,10 @@ async function run(photoId: string) {
     if (!current()) return;
     failedFor.delete(photoId);
     againFor.delete(photoId);
-    store().setOutput(photoId, asset, report?.note, tiles, report?.document);
+    store().setOutput(photoId, asset, report?.note, tiles, report?.document, {
+      light: report?.light,
+      unmade: report?.unmade,
+    });
     noteOutputMadeFrom(photoId, photo, chain, reads);
     // Photos that combine this one pick up the new result.
     rerunReaders(photoId);

@@ -21,6 +21,7 @@ export {
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { frameSettled, layerFrame, pictureAspect } from './lib/frame';
+export { isHdrPhoto, showsLight } from './lib/hdr';
 export { drawArea, drawBake, photosShowingIt } from './lib/loops';
 export { roomForFiles, useEngineLosses } from './lib/machine';
 export {
@@ -69,6 +70,8 @@ export {
   type LayerRun,
   measureDocument,
   type RenderedFile,
+  type RenderOptions,
+  RenderStopped,
   type RenderTelling,
   renderDocument,
   renderDocumentFiles,
