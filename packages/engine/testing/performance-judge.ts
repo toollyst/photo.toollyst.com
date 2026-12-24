@@ -28,6 +28,16 @@ export const NOTHING_TO_DO: Record<string, string> = {
   audio: '그림을 바꾸지 않음: 소리의 정보',
 };
 
+/**
+ * Kinds G5's second does not hold at 24 MP, and when the user said so
+ * (`LONG_RUNNING` in the web's gates says why): their time there is told,
+ * their previews are held to it.
+ */
+const EXCEPTED: Record<string, string> = {
+  denoise: '2026-10-26',
+  upscale: '2026-12-24',
+};
+
 /** The machine as a row starts or ends. */
 export type MachineState = {
   load: number;
@@ -145,12 +155,10 @@ export function budgetOf(
   if (section === 'chain' || section === 'export') {
     return 'G5에 기준이 없음(§3의 제안)';
   }
-  if (name === 'denoise') {
-    return at === 'preview'
-      ? '우리 몫은 `denoise` 절의 줄'
-      : '1초의 예외(사용자, 2026-10-26)';
+  if (at === 'preview') {
+    return name === 'denoise' ? '우리 몫은 `denoise` 절의 줄' : BUDGET.layer;
   }
-  if (at === 'preview') return BUDGET.layer;
+  if (EXCEPTED[name]) return `1초의 예외(사용자, ${EXCEPTED[name]})`;
   if (at !== '24mp') return '24 MP가 아님';
   return Math.max(
     BUDGET.layer,

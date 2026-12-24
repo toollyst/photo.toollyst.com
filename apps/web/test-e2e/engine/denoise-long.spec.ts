@@ -4,8 +4,8 @@ import { addLayer, newCanvas, setValues, start } from './agent';
 import { LONG_RUNNING } from './gpu-gates';
 
 /*
- * Denoise is a long layer (the user, 2026-10-26: "긴 작업으로"; G5's one
- * exception, `LONG_RUNNING`): on a 24 MP photo the 2048 px preview comes
+ * Denoise is a long layer (the user, 2026-10-26: "긴 작업으로"; one of
+ * G5's exceptions, `LONG_RUNNING`): on a 24 MP photo the 2048 px preview comes
  * first, then full size in the background, its tiles told as they are done
  * to the stage and to an agent waiting on it. A value change stops the
  * full-size pass and starts it again; a layer added above lets it carry

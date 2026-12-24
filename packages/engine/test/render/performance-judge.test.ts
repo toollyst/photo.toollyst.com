@@ -13,7 +13,7 @@ import {
 
 /*
  * The G5 bench's verdicts (`testing/performance-judge.ts`): the user's
- * numbers, the one exception, what errs and what did nothing never within,
+ * numbers, the two exceptions, what errs and what did nothing never within,
  * and a busy machine's rows not judged, by each machine's own rule.
  */
 
@@ -91,13 +91,27 @@ describe('a row’s verdict', () => {
     expect(verdictOf(results({}, [500, 500]))[1]).toMatch(/세 번 재지 않음/);
   });
 
-  it('excepts denoise alone, whose own part is held to the preview’s second', () => {
-    expect(verdictOf(results({ name: 'denoise' }, three(60000)))).toEqual([
-      '판정하지 않음',
-      '1초의 예외(사용자, 2026-10-26)',
-    ]);
+  it('excepts denoise and the AI upscale at 24 MP alone: their previews are held to a second', () => {
+    for (const [name, decided] of [
+      ['denoise', '2026-10-26'],
+      ['upscale', '2026-12-24'],
+    ]) {
+      const [row] = judge(results({ name, models: [1, 1] }, three(60000)));
+      expect([row.verdict, row.why]).toEqual([
+        '판정하지 않음',
+        `1초의 예외(사용자, ${decided})`,
+      ]);
+      // Our part of it is still told, and nothing is left to do.
+      expect(row.median).toBe(60000);
+      expect(isOpen(row)).toBe(false);
+    }
+    const preview = (ms: number) =>
+      verdictOf(results({ name: 'upscale', at: 'preview' }, three(ms)))[0];
+    expect(preview(1000)).toBe('기준 안');
+    expect(preview(1000.1)).toBe('넘음');
+    // Another model's layer is held at 24 MP as any.
     expect(
-      verdictOf(results({ name: 'upscale', models: [1, 1] }, three(60000)))[0],
+      verdictOf(results({ name: 'cutout', models: [1, 1] }, three(60000)))[0],
     ).toBe('넘음');
   });
 
