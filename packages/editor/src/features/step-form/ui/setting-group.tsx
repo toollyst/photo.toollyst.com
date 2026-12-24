@@ -14,10 +14,19 @@ import { cn } from '../../../shared/lib/utils';
 import { FORM_GRID } from './prop-control';
 import { RESET_ROOM, ResetButton } from './reset-button';
 
-/** Settings in their two columns, as wide as the room beside the resets. */
-export function SettingRows({ children }: { children: ReactNode }) {
+/**
+ * Settings in their two columns, as wide as the room beside the resets;
+ * `inset`: where what holds them keeps that room already.
+ */
+export function SettingRows({
+  inset = false,
+  children,
+}: {
+  inset?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className={cn('@container', RESET_ROOM)}>
+    <div className={cn('@container', !inset && RESET_ROOM)}>
       <div className={FORM_GRID}>{children}</div>
     </div>
   );

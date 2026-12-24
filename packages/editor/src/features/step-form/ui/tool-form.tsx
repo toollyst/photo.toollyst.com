@@ -33,6 +33,8 @@ function topName(kind: string) {
       : msg('Settings');
 }
 
+const NONE: readonly string[] = [];
+
 const named = (
   group: SettingGroup,
 ): group is SettingGroup & { label: string } => !!group.label;
@@ -41,19 +43,22 @@ const named = (
  * A layer's settings in groups (`settingGroups`): what people set first on
  * top, the rest folded until opened, each setting that differs from the
  * layer's default marked and put back on its own, with its group or with
- * all of the layer's own. `top`: only the first group, for a bar.
+ * all of the layer's own. `top`: only the first group, for a bar. `omit`:
+ * the settings shown elsewhere beside it, each only once (`Setting`).
  */
 export function ToolForm({
   photo,
   step,
   idPrefix,
   top = false,
+  omit = NONE,
 }: {
   photo: Photo;
   step: Step;
   /** Before the controls' ids, so two forms of one step don't clash. */
   idPrefix: string;
   top?: boolean;
+  omit?: readonly string[];
 }) {
   const t = useT();
   const kind = layerKindOf(step.toolId) ?? '';
@@ -65,7 +70,12 @@ export function ToolForm({
   const changed = changedValues(photo, step);
   // What an override of an old document sets shows by the layer itself.
   const props = { ...values, ...layers[0].props };
-  const groups = shownGroups(tool, props);
+  const groups = shownGroups(tool, props)
+    .map((group) => ({
+      ...group,
+      keys: group.keys.filter((key) => !omit.includes(key)),
+    }))
+    .filter((group) => group.keys.length);
   const own = groups.filter((group) => group.own);
   const lastOwn = own.at(-1);
   const resettable = ownValues(tool.id).filter((key) =>

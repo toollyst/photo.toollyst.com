@@ -297,7 +297,12 @@ export {
   takePhotoSnapshot,
 } from './features/snapshots';
 export { photoSpots, spotView } from './features/spots';
-export { ToolForm } from './features/step-form';
+export {
+  Setting,
+  SettingRows,
+  ToolForm,
+  ValueRow,
+} from './features/step-form';
 export {
   deleteSwatch,
   editSwatch,
@@ -423,6 +428,7 @@ export { useDelayed } from './shared/lib/hooks/use-delayed';
 export { useIsPhone } from './shared/lib/hooks/use-phone';
 export { isRaw, isSupportedImage } from './shared/lib/image';
 export {
+  behindModal,
   isModKey,
   isTypingTarget,
 } from './shared/lib/keyboard';

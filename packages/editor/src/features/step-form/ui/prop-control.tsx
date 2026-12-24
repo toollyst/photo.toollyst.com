@@ -104,7 +104,8 @@ function NumberSlider({
       max={spec.sliderMax ?? spec.max}
       step={spec.step ?? 1}
       onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
-      className="col-span-2"
+      // Beside its number in the narrowest form, else the form's width.
+      className="col-span-2 min-w-0 flex-1"
     />
   );
 }
@@ -931,7 +932,8 @@ const BESIDE = new Set<PropSpec['type']>(['number', 'boolean', 'color']);
  * (a curve, the photos, a gradient's stops, segments with long names) under
  * its name. In a form narrower than 304 px (a bar, a phone) only numbers,
  * switches and colors stay beside their name, and a color goes under it
- * where the two don't fit in one line whole.
+ * where the two don't fit in one line whole. In one narrower still (240 px:
+ * the column at its narrowest) a slider's number stands beside the slider.
  */
 export function PropControl({
   id,
@@ -1022,15 +1024,18 @@ export function PropControl({
   }
   if (spec.type === 'number' && spec.slider) {
     return (
-      <div ref={ref} className={row}>
-        {label}
+      <div
+        ref={ref}
+        className={cn(row, 'flex flex-wrap gap-x-2 @min-[240px]:grid')}
+      >
+        <div className="contents *:basis-full">{label}</div>
         <NumberControl
           id={id}
           spec={spec}
           value={Number(value)}
           onChange={onChange}
           label={whole}
-          className="w-20 justify-self-end"
+          className="order-1 w-20 shrink-0 justify-self-end @min-[240px]:order-none"
         />
         <NumberSlider spec={spec} value={Number(value)} onChange={onChange} />
         {aside}
