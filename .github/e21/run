@@ -1,4 +1,5 @@
 # What the workflow E-21 speed runs, sourced: `use` a build, `perf` its rows.
+# Asked again: each pass set up once a box.
 echo '== how the membrane is kept'; node .github/e21/run.mjs
 copied='patch person;patch 81 %;heal 100 spots;patch;heal'
 eyes='red-eye;red-eye pet;red-eye pet, bright sky;red-eye, red dress'
