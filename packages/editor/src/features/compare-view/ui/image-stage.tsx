@@ -2,11 +2,11 @@
 
 import type { Rect } from '@photo/engine';
 import { ArrowLeftRightIcon } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
-
+import { canGlide, glide, seenAt } from '../lib/glide';
 import {
   type StageGeometry,
   useStageGestures,
@@ -35,6 +35,8 @@ type ImageStageProps = {
   labels: { before: string; after: string };
   alt: string;
   className?: string;
+  /** For room round the picture that is measured (padding). */
+  style?: React.CSSProperties;
   /** Overlays such as status chips. */
   children?: React.ReactNode;
   /** Drawn over the image itself, in its box, e.g. crop handles. */
@@ -57,12 +59,29 @@ type ImageStageProps = {
   hand?: StageHand | null;
   /** Called once the picture shows (a steady function). */
   onDrawn?: () => void;
+  /**
+   * More or less room round the picture (a phone's sheet comes and goes):
+   * it moves there by transform alone, and is laid out and drawn once, as
+   * it arrives.
+   */
+  glides?: boolean;
 };
 
 /** A press that moves less than this (in CSS px) is a click. */
 const CLICK = 3;
 
 type StageSize = { width: number; height: number };
+
+/** The stage's size, and the part inside its padding that pictures fit. */
+type Room = { stage: StageSize; inner: StageArea };
+
+const sameRoom = (a: Room, b: Room) =>
+  a.stage.width === b.stage.width &&
+  a.stage.height === b.stage.height &&
+  a.inner.left === b.inner.left &&
+  a.inner.top === b.inner.top &&
+  a.inner.width === b.inner.width &&
+  a.inner.height === b.inner.height;
 
 /** The part of a box (stage pixels) that is on a stage of `stage` size, in the box's own pixels. */
 function visiblePart(box: StageArea, stage: StageSize) {
@@ -87,6 +106,7 @@ export function ImageStage({
   labels,
   alt,
   className,
+  style,
   children,
   overlay,
   rulers,
@@ -94,19 +114,57 @@ export function ImageStage({
   zoom,
   hand,
   onDrawn,
+  glides = false,
 }: ImageStageProps) {
   const t = useT();
   const stageRef = useRef<HTMLDivElement>(null);
-  /** The stage's size, and the part inside its padding that pictures fit. */
-  const [area, setArea] = useState<{
-    stage: StageSize;
-    inner: StageArea;
-  } | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState<Room | null>(null);
+  /** On its way to another room by transform, laid out in the one before. */
+  const gliding = useRef<{ to: Room; motion: Animation } | null>(null);
+  /** Laid out in its new room already: where it is seen to come from. */
+  const comingFrom = useRef<StageArea | null>(null);
   const [position, setPosition] = useState(50);
   const { width, height } = image;
   const view = useStageView((s) =>
     zoom ? (s.views[zoom] ?? FIT_VIEW) : FIT_VIEW,
   );
+
+  const arrange = useEffectEvent((next: Room) => {
+    const there = gliding.current?.to ?? area;
+    if (there && sameRoom(there, next)) return;
+    const picture = boxRef.current;
+    if (
+      !glides ||
+      !area ||
+      !picture ||
+      area.stage.width !== next.stage.width ||
+      area.stage.height !== next.stage.height ||
+      !canGlide()
+    ) {
+      setArea(next);
+      return;
+    }
+    const laid = boxOf(view, area.inner, image);
+    const from = seenAt(picture);
+    // Zoomed past the stage, only what is on it is drawn. With more room
+    // below, the picture comes down from under the top: laid out and drawn
+    // first, then it moves, so nothing of it is missing on the way.
+    const part = visiblePart(laid, area.stage);
+    if (part.height < laid.height && next.inner.height > area.inner.height) {
+      comingFrom.current = from;
+      setArea(next);
+      return;
+    }
+    const motion = glide(picture, laid, from, boxOf(view, next.inner, image));
+    if (!motion) {
+      setArea(next);
+      return;
+    }
+    gliding.current?.motion.cancel();
+    gliding.current = { to: next, motion };
+    motion.onfinish = () => setArea(next);
+  });
 
   // Before paint, so a new picture never shows an empty stage for a frame.
   useLayoutEffect(() => {
@@ -123,26 +181,35 @@ export function ImageStage({
       const h =
         stage.clientHeight - padY - Number.parseFloat(style.paddingBottom);
       if (w <= 0 || h <= 0) return;
-      setArea((now) =>
-        now &&
-        now.stage.width === stage.clientWidth &&
-        now.stage.height === stage.clientHeight &&
-        now.inner.left === padX &&
-        now.inner.top === padY &&
-        now.inner.width === w &&
-        now.inner.height === h
-          ? now
-          : {
-              stage: { width: stage.clientWidth, height: stage.clientHeight },
-              inner: { left: padX, top: padY, width: w, height: h },
-            },
-      );
+      arrange({
+        stage: { width: stage.clientWidth, height: stage.clientHeight },
+        inner: { left: padX, top: padY, width: w, height: h },
+      });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
     return () => observer.disconnect();
   }, []);
+
+  // Laid out where it glided to: the transform goes in the same frame.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as it is laid out again
+  useLayoutEffect(() => {
+    gliding.current?.motion.cancel();
+    gliding.current = null;
+    const from = comingFrom.current;
+    comingFrom.current = null;
+    if (!from || !area || !boxRef.current) return;
+    const laid = boxOf(view, area.inner, image);
+    const motion = glide(boxRef.current, laid, from, laid);
+    // Its last place is its own: nothing is left on it.
+    if (motion) motion.onfinish = () => motion.cancel();
+  }, [area]);
+  // Another picture or view on the way: it is there at once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what the way was worked out for
+  useLayoutEffect(() => {
+    if (gliding.current) setArea(gliding.current.to);
+  }, [width, height, view]);
 
   // Where the picture is, fitted or zoomed and panned. Every overlay is
   // drawn in this box, so they all follow it at any zoom.
@@ -271,6 +338,7 @@ export function ImageStage({
         zoom && 'touch-none',
         className,
       )}
+      style={style}
     >
       {children}
       {box && area && rulers && !active ? (
@@ -284,6 +352,7 @@ export function ImageStage({
       ) : null}
       {box ? (
         <div
+          ref={boxRef}
           className={cn('absolute', active && 'cursor-ew-resize touch-none')}
           style={box}
           onPointerDown={onPointerDown}
