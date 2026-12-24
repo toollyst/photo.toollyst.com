@@ -8,6 +8,7 @@ import {
   matchColors,
 } from '../core/color-match';
 import { linearOfOklab, oklabOf } from '../core/color-space';
+import { valueAtPlace } from '../core/select';
 
 /*
  * A cut-out made to sit in a new background, no model: light wrap (the
@@ -151,13 +152,18 @@ export function noiseLevel(
 
 /**
  * `noiseLevel` from its mask's sizes (levels) at the pixels it reads: the
- * smallest size a quarter of them reach, as a σ. 0 with too few. Sorts
- * `sizes` in place.
+ * smallest size a quarter of them reach, as a σ. 0 with too few. The GPU
+ * engine's floats (six million a channel at 24 MP) are counted to it, the
+ * same value sorting gives; doubles are sorted, in place.
  */
 export function noiseOfSizes(sizes: Float64Array | Float32Array): number {
   if (sizes.length < 64) return 0;
-  sizes.sort();
-  return sizes[Math.ceil(sizes.length / 4) - 1] / 6 / QUARTER;
+  const place = Math.ceil(sizes.length / 4) - 1;
+  const size =
+    sizes instanceof Float32Array
+      ? valueAtPlace(sizes, place)
+      : sizes.sort()[place];
+  return size / 6 / QUARTER;
 }
 
 /**

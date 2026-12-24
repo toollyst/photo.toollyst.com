@@ -66,7 +66,7 @@ async function noiseOf(device: GPUDevice, picture: Picture) {
   let count = 0;
   for (let i = 3; i < data.length; i += 4) if (data[i] === 1) count++;
   return [0, 1, 2].map((c) => {
-    const read = new Float64Array(count);
+    const read = new Float32Array(count);
     let k = 0;
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] === 1) read[k++] = data[i + c];

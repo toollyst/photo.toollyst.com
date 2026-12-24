@@ -364,6 +364,12 @@ describe('on the GPU engine’s floats (levels)', () => {
     // The 25th smallest of 0–99.
     expect(noiseOfSizes(sizes) * 6 * 0.318639).toBeCloseTo(24, 9);
     expect(noiseOfSizes(new Float64Array(63).fill(5))).toBe(0);
+    // Floats, not sorted, the same.
+    const noise = Float32Array.from(
+      { length: 5001 },
+      (_, i) => ((i * 7919) % 5003) / 7,
+    );
+    expect(noiseOfSizes(noise)).toBe(noiseOfSizes(Float64Array.from(noise)));
   });
 
   it('says what grain matching does to each channel', () => {
