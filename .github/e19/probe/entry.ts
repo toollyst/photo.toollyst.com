@@ -9,6 +9,7 @@ import {
   newPicture,
 } from '../../../packages/engine/src/render/gpu/picture';
 import { rankPicture } from '../../../packages/engine/src/render/gpu/rank';
+import * as old from './old';
 
 Object.assign(globalThis, {
   api: {
@@ -19,5 +20,6 @@ Object.assign(globalThis, {
     closePicture,
     newPicture,
     rankPicture,
+    old,
   },
 });

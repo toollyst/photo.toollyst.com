@@ -3,8 +3,8 @@
 // when the page heard it was done), and one at a time, each handed over
 // only when the one before it is done.
 (async () => {
-  const { gpuDevice, rankRows, newPicture, closePicture, rankPicture } = api;
-  const { watchSubmits } = api;
+  const { gpuDevice, rankRows, newPicture, closePicture } = api;
+  const { watchSubmits, old } = api;
   const d = await gpuDevice();
   const q = d.queue;
   const now = () => performance.now();
@@ -98,7 +98,13 @@
 
   let at = '';
   let pic = null;
-  for (const { picture = 'photo', width = 6000, height = 4000, r } of ARGS) {
+  for (const {
+    picture = 'photo',
+    width = 6000,
+    height = 4000,
+    r,
+    way,
+  } of ARGS) {
     const key = [picture, width, height].join(' ');
     if (key !== at) {
       if (pic) closePicture(d, pic);
@@ -106,7 +112,7 @@
       at = key;
       await q.onSubmittedWorkDone();
     }
-    const run = () => rankPicture(d, pic, r, 0.5);
+    const run = () => (way === 'old' ? old : api).rankPicture(d, pic, r, 0.5);
     const timed = async () => {
       const start = now();
       const out = await run();
@@ -114,7 +120,7 @@
       closePicture(d, out);
       return tenth(now() - start);
     };
-    const name = `${key} r${r}`;
+    const name = `${self.document ? 'page' : 'worker'}, ${way ?? 'now'}: ${key} r${r}`;
     await timed();
     console.log(
       `${name}: whole ${await timed()} ${await timed()} ${await timed()}`,
