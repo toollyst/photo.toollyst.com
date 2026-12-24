@@ -1,0 +1,121 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures';
+import { start } from './agent';
+import { gate, gpuTimeout } from './gpu-gates';
+
+/*
+ * The rank filter (`render/gpu/rank.ts`: Median, Dust & Scratches, the
+ * Filter Gallery's Paper cutout) gives each pixel the very step its
+ * window's values put in order give, on every picture and reach it is
+ * asked for: the render worker works both out (`bench-rank.ts`). Each
+ * result's floats are hashed and told, so a build is held to another on
+ * the same machine, bit for bit.
+ *
+ * It is timed only when asked: `RANK_TIMES` a JSON file of the cases, each
+ * with a name and what `rank-time` takes, `first` for the first run of a
+ * browser just opened. The times go into the file `RANK_TIMES_OUT` names.
+ */
+
+type Case = {
+  picture: string;
+  width: number;
+  height: number;
+  radius: number;
+  rank?: number;
+};
+type Checked = { apart: number; alpha: number; hash: string };
+
+/** The reaches: the sliders' defaults and ends, the bench's, and what 12 and 40 px are on a 24 MP photo's preview. */
+const REACHES = [2, 3, 5, 12, 15, 40, 12 * (2048 / 6000), 40 * (2048 / 6000)];
+
+/** Holds each case to the CPU's order of its windows; the results' hashes, told. */
+async function hold(page: Page, cases: Case[]) {
+  gpuTimeout(120_000);
+  await start(page);
+  const hashes: string[] = [];
+  for (const each of cases) {
+    const { picture, width, height, radius, rank } = each;
+    const name = `${picture} ${width}×${height}, ${radius.toFixed(1)} px${rank ? `, rank ${rank}` : ''}`;
+    const { apart, alpha, hash } = await gate<Checked>(
+      page,
+      'rank-check',
+      each,
+    );
+    expect.soft({ apart, alpha }, name).toEqual({ apart: 0, alpha: 0 });
+    hashes.push(`${name}: ${hash}`);
+  }
+  console.log(`rank hashes ${JSON.stringify(hashes)}`);
+}
+
+for (const picture of ['photo', 'checks', 'salt', 'past', 'bright', 'clear']) {
+  test(`each pixel’s rank is its window’s, on ${picture}`, async ({ page }) => {
+    await hold(
+      page,
+      REACHES.map((radius) => ({ picture, width: 300, height: 200, radius })),
+    );
+  });
+}
+
+test('each pixel’s rank is its window’s, on pictures smaller than it and past a thread’s width', async ({
+  page,
+}) => {
+  const sizes = [
+    [1, 1],
+    [1, 200],
+    [200, 1],
+    [40, 30],
+    [1100, 60],
+  ];
+  await hold(
+    page,
+    sizes.flatMap(([width, height]) =>
+      [2, 5, 40].map((radius) => ({ picture: 'photo', width, height, radius })),
+    ),
+  );
+});
+
+test('any rank between the least and the greatest, as the median', async ({
+  page,
+}) => {
+  await hold(
+    page,
+    [2, 5].flatMap((radius) =>
+      [0.1, 0.9].map((rank) => ({
+        picture: 'photo',
+        width: 300,
+        height: 200,
+        radius,
+        rank,
+      })),
+    ),
+  );
+});
+
+const { RANK_TIMES, RANK_TIMES_OUT } = process.env;
+if (RANK_TIMES) {
+  type Timed = Case & { name: string; first?: boolean };
+  test('the filter timed', async ({ page, playwright }) => {
+    test.setTimeout(0);
+    await start(page);
+    const timed: Record<string, unknown> = {};
+    for (const each of JSON.parse(readFileSync(RANK_TIMES, 'utf8'))) {
+      const { name, first, ...given } = each as Timed;
+      const time = (on: Page, how = {}) =>
+        gate(on, 'rank-time', { ...given, ...how }).catch(String);
+      if (first) {
+        const fresh = await playwright.chromium.launch();
+        const own = await fresh.newPage();
+        await start(own);
+        timed[name] = await time(own, { runs: 1, warmups: 0, submits: false });
+        await fresh.close();
+      } else {
+        timed[name] = await time(page);
+      }
+      console.log(`${name}: ${JSON.stringify(timed[name])}`);
+      if (RANK_TIMES_OUT) {
+        writeFileSync(RANK_TIMES_OUT, `${JSON.stringify(timed, null, 1)}\n`);
+      }
+    }
+  });
+}

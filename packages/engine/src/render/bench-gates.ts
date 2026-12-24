@@ -17,6 +17,7 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
+import { RANK_GATES } from './bench-rank';
 import { reading } from './cache';
 import { bytesHash, type Golden, goldenApart, goldenOf } from './golden';
 import { gpuDevice } from './gpu/device';
@@ -501,6 +502,7 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'hdr-times': hdrTimes,
   'gpu-held': gpuHeld,
   'drag-times': dragTimes,
+  ...RANK_GATES,
   ...PERFORMANCE_GATES,
 };
 

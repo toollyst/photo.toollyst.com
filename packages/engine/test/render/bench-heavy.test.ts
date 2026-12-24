@@ -50,6 +50,7 @@ describe('the bench’s heavy settings', () => {
   it('have the settings no other row times: the rank filter’s reach, blurs of their own, light kept', () => {
     const names = HEAVY_SETTINGS.map(({ name }) => name);
     for (const name of [
+      'median radius 2',
       'median radius 40',
       'blur lens',
       'blur lens 8 px',
