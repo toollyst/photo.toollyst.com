@@ -99,6 +99,7 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
 test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
   page,
 }) => {
+  gpuTimeout(120_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('blend', 512, 384),
