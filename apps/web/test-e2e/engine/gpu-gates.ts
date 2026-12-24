@@ -90,7 +90,8 @@ export const OLD_IS_WRONG: Record<string, string> = {
   paint:
     "lays brush strokes on bytes, and holds a soft stroke's blurred color premultiplied in them",
   panorama: "sizes shots of another height by the canvas's smoothing",
-  patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
+  patch:
+    'heals clipped to bytes, feathers by the 8-bit blur, fills where it was moved from by the sequential fill on bytes, where the GPU fills by the parallel one (another fill, as good)',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
