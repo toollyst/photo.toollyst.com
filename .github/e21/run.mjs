@@ -1,4 +1,4 @@
-// Bundles and opens E-21's page (page.ts) and prints what each question answers: node .github/e21/run.mjs [small]
+// Bundles and opens E-21's page (page.ts) and prints what each question answers: node .github/e21/run.mjs <width>x<height> <row>…
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -19,6 +19,7 @@ execFileSync(`${store}${esbuild}/node_modules/esbuild/bin/esbuild`, [
   '--format=esm',
   `--outfile=${out}`,
   '--log-level=error',
+  '--loader:.wasm=dataurl',
 ]);
 const js = readFileSync(out);
 const server = createServer((request, answer) => {
@@ -36,15 +37,9 @@ const browser = await chromium.launch({
     mac ? '--use-angle=metal' : '--enable-unsafe-swiftshader',
   ],
 });
-const small = process.argv[2] === 'small';
-const jobs = small
-  ? [['info'], ['finest', 304, 540, 1]]
-  : [
-      ['info'],
-      ['finest', 904, 1604],
-      ['finest', 5404, 3604],
-      ['finest', 6000, 4000],
-    ];
+const [size, ...names] = process.argv.slice(2);
+const [width, height] = size.split('x').map(Number);
+const jobs = names.map((name) => ['submits', name, width, height, 2]);
 const said = async () => {
   const page = await browser.newPage();
   page.on('console', (m) => console.log('page:', m.text().slice(0, 300)));
@@ -64,7 +59,7 @@ for (const [name, ...args] of jobs) {
         setTimeout(() => no(new Error('over 5 minutes')), 300_000),
       ),
     ]);
-    console.log(name, JSON.stringify(value), `${Date.now() - from} ms`);
+    console.log(`${args[0]} ${value}\n  ${Date.now() - from} ms`);
   } catch (error) {
     console.log(
       name,

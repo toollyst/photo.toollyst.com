@@ -1,23 +1,11 @@
 # What the workflow E-21 speed runs, sourced: `use` a build, `perf` its rows.
-# Asked again: each pass set up once a box.
-echo '== how the membrane is kept'; node .github/e21/run.mjs
-copied='patch person;patch 81 %;heal 100 spots;patch;heal'
-eyes='red-eye;red-eye pet;red-eye pet, bright sky;red-eye, red dress'
-moved='move person;move large hole;move person, plane'
-timed() { # a file, its build, how many runs, the size, the rows
-  use "$2"
-  echo "== $1: $4"
-  PERF_ONLY=layers PERF_RUNS="$3" PERF_SIZES="$4" PERF_ROWS="$5" PERF_FILE="$OUT_E21/$1.json" PERF_COMMIT="$2" perf
-}
-for turn in 1 2 3; do
-  for build in a b; do timed "$build$turn-preview" $build 3 preview "$copied;$eyes;$moved"; done
-done
-timed a1-24mp a 1 24mp "$copied;$eyes;$moved"
-timed b1-24mp b 3 24mp "$copied;$eyes;$moved"
-for turn in 2 3; do
-  timed "a$turn-spots" a 3 24mp 'heal 100 spots;patch;heal;red-eye'
-  timed "b$turn-24mp" b 3 24mp "$copied;$eyes"
-done
+# Asked again: which submit is past 100 ms, a blur's passes each its own.
+echo '== what is submitted'
+node .github/e21/run.mjs 6000x4000 'patch' 'patch 81 %' 'heal 100 spots' 'red-eye pet, bright sky'
+rows='patch;patch person;patch 81 %;heal;heal 100 spots;red-eye;red-eye pet;red-eye pet, bright sky;red-eye, red dress'
 use b
 echo '== asked of the GPU'
-PERF_ONLY=asks PERF_RUNS=3 PERF_SIZES=24mp PERF_ROWS="$copied;$eyes" PERF_FILE="$OUT_E21/asks.json" perf
+PERF_ONLY=asks PERF_RUNS=5 PERF_SIZES=24mp PERF_ROWS="$rows" PERF_FILE="$OUT_E21/asks.json" perf
+for size in 24mp preview; do
+  PERF_ONLY=layers PERF_RUNS=5 PERF_SIZES=$size PERF_ROWS="$rows" PERF_FILE="$OUT_E21/b-$size.json" perf
+done
