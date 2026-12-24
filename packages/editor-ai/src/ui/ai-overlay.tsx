@@ -139,7 +139,8 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
           // What is still to come is in the dock's list, not over the photo;
           // the last two done, so the sentence above them has room.
           steps={steps.filter((step) => step.state !== 'pending').slice(-2)}
-          className="pointer-events-none absolute inset-x-0 bottom-16 h-[calc(38vh-40px)] px-4"
+          // Over the row at the bottom, or the two of a narrow window.
+          className="pointer-events-none absolute inset-x-0 bottom-16 h-[calc(38vh-40px)] px-4 @max-[640px]:bottom-24"
         />
         {/* Narrow, without the words in the middle; narrower, in two rows. */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[60px] @max-[640px]:h-24">

@@ -158,6 +158,82 @@ test('its scene is over the photo alone; the column pressed closes it, and the s
   await agent.close();
 });
 
+/** Every word of the scene in sight and its buttons, by what they say, where they stand. */
+const wordsOf = (page: Page) =>
+  scene(page).evaluate((root) => {
+    const found: { said: string; box: [number, number, number, number] }[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const said = node.textContent?.trim();
+      const parent = node.parentElement;
+      if (!said || !parent || parent.closest('button, [aria-hidden="true"]')) {
+        continue;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { left, top, right, bottom } = range.getBoundingClientRect();
+      if (right > left) found.push({ said, box: [left, top, right, bottom] });
+    }
+    for (const button of root.querySelectorAll('button')) {
+      if (!button.textContent?.trim()) continue;
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      found.push({ said: button.innerText, box: [left, top, right, bottom] });
+    }
+    return found;
+  });
+
+test('in a narrow window the scene’s words and buttons run into none of each other', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await openPhotos(page, [solidPhoto('red.png', 300, 200, RED)]);
+  const { url, token } = await connectClaudeCode(page);
+  const agent = await connectHttp(url, token);
+  await expect(scene(page)).toBeVisible();
+  await agent.callTool('add_layer', add);
+  await expect(review(page)).toHaveText('Suggested · 1 change');
+  // From two rows at the bottom to one, and with the words in the middle.
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+    [639, 800],
+    [660, 800],
+    [1280, 800],
+  ] as const) {
+    await resize(app, page, width, height);
+    await expect(scene(page)).toHaveCSS('opacity', '1');
+    const where = `${width}×${height}`;
+    await expect
+      .poll(async () => {
+        const words = await wordsOf(page);
+        const seen = words.map(({ said }) => said).join(' ');
+        const into = words.flatMap((a, index) =>
+          words
+            .slice(index + 1)
+            .filter(
+              (b) =>
+                a.box[0] < b.box[2] - 1 &&
+                b.box[0] < a.box[2] - 1 &&
+                a.box[1] < b.box[3] - 1 &&
+                b.box[1] < a.box[3] - 1,
+            )
+            .map((b) => `"${a.said}" into "${b.said}"`),
+        );
+        const outside = words
+          .filter(({ box }) => box[0] < -1 || box[2] > width + 1)
+          .map(({ said }) => `"${said}" past the window`);
+        return {
+          said: ['Suggested', 'Add Filter', 'Keep all', 'Discard'].filter(
+            (each) => !seen.includes(each),
+          ),
+          wrong: [...into, ...outside],
+        };
+      }, where)
+      .toEqual({ said: [], wrong: [] });
+  }
+  await agent.close();
+});
+
 test('Escape closes the scene and leaves what is painted; the next one drops it', async ({
   launch,
 }) => {
