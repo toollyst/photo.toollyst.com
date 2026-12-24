@@ -1,6 +1,7 @@
 import { boxSizesFor } from '../../core/box-blur';
+import { blurPlan, CELL, type Cells, type RunBlur } from '../../core/cells';
 import { BUFFER } from './flags';
-import { type PixelPass, runPixelPass } from './pass';
+import { computePipeline, type PixelPass, runPixelPass } from './pass';
 import { closePicture, newPicture, type Picture } from './picture';
 
 /*
@@ -11,7 +12,7 @@ import { closePicture, newPicture, type Picture } from './picture';
  * hardly grows with the radius.
  */
 
-const WORKGROUP = 64;
+const WORKGROUP = CELL;
 
 const WGSL = /* wgsl */ `
 struct Values {
@@ -71,14 +72,10 @@ fn value_at(line: u32, k: i32, last: i32) -> vec4f {
 
 // One thread a piece of a line: the sum over the window at the piece's
 // start, then slid along it.
-@compute @workgroup_size(${WORKGROUP})
-fn main(@builtin(global_invocation_id) id: vec3u) {
-  let line = id.x;
-  let start = id.y * values.piece;
+fn blur(line: u32, start: u32, end: u32) {
   if (line >= values.lines || start >= values.length) { return; }
   let r = i32(values.radius);
   let last = i32(values.length) - 1;
-  let end = min(start + values.piece, values.length);
   let scale = 1.0 / f32(r * 2 + 1);
   var sum = Exact(vec4i(0), vec4u(0u));
   for (var k = i32(start) - r; k <= i32(start) + r; k++) {
@@ -94,6 +91,30 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
 
+/** Whole lines, a thread a piece of each. */
+const LINES = /* wgsl */ `
+${WGSL}
+@compute @workgroup_size(${WORKGROUP})
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let start = id.y * values.piece;
+  blur(id.x, start, min(start + values.piece, values.length));
+}
+`;
+
+/** The runs it is given alone (`core/cells.ts`), a workgroup each: its first line, its start and its end. */
+const RUNS = /* wgsl */ `
+${WGSL}
+@group(0) @binding(3) var<storage, read> runs: array<vec4u>;
+@compute @workgroup_size(${WORKGROUP})
+fn main(
+  @builtin(local_invocation_index) i: u32,
+  @builtin(workgroup_id) group: vec3u,
+) {
+  let run = runs[group.x];
+  blur(run.x + i, run.y, run.z);
+}
+`;
+
 const PREMULTIPLY: PixelPass = {
   name: 'premultiply',
   values: [],
@@ -102,7 +123,8 @@ fn pixel(color: vec4f) -> vec4f { return vec4f(color.rgb * color.a, color.a); }
 `,
 };
 
-const UNPREMULTIPLY: PixelPass = {
+/** Premultiplied color made straight; nothing where nothing shows. */
+export const UNPREMULTIPLY: PixelPass = {
   name: 'unpremultiply',
   values: [],
   code: /* wgsl */ `
@@ -113,25 +135,15 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-const pipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
+/**
+ * How long a line's piece is: long enough that summing the window at its
+ * start costs little next to sliding it, short enough that there are many
+ * to keep the GPU busy.
+ */
+export const pieceOf = (length: number, radius: number) =>
+  Math.min(length, Math.max(256, radius * 4));
 
-function pipelineOf(device: GPUDevice): GPUComputePipeline {
-  let pipeline = pipelines.get(device);
-  if (!pipeline) {
-    pipeline = device.createComputePipeline({
-      label: 'box blur',
-      layout: 'auto',
-      compute: {
-        module: device.createShaderModule({ label: 'box blur', code: WGSL }),
-        entryPoint: 'main',
-      },
-    });
-    pipelines.set(device, pipeline);
-  }
-  return pipeline;
-}
-
-/** One box blur `radius` pixels round, along rows or columns, into `output`. */
+/** One box blur `radius` pixels round, along rows or columns, into `output`; in the `runs` given alone. */
 function boxPass(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -141,12 +153,11 @@ function boxPass(
   horizontal: boolean,
   uniforms: GPUBuffer[],
   clear = false,
+  runs?: RunBlur['runs'],
 ) {
   const length = horizontal ? input.width : input.height;
   const lines = horizontal ? input.height : input.width;
-  // Pieces long enough that summing the window at each start costs little
-  // next to sliding it, and many enough to keep the GPU busy.
-  const piece = Math.min(length, Math.max(256, radius * 4));
+  const piece = pieceOf(length, radius);
   const uniform = device.createBuffer({
     size: 32,
     usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
@@ -166,8 +177,23 @@ function boxPass(
     ]),
   );
   uniforms.push(uniform);
-  const pipeline = pipelineOf(device);
-  const pass = encoder.beginComputePass({ label: 'box blur' });
+  const list = runs
+    ? device.createBuffer({
+        size: runs.length * 16,
+        usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+      })
+    : null;
+  if (runs && list) {
+    device.queue.writeBuffer(
+      list,
+      0,
+      new Uint32Array(runs.flatMap((run) => [...run, 0])),
+    );
+    uniforms.push(list);
+  }
+  const label = runs ? 'box blur in runs' : 'box blur';
+  const pipeline = computePipeline(device, label, runs ? RUNS : LINES);
+  const pass = encoder.beginComputePass({ label });
   pass.setPipeline(pipeline);
   pass.setBindGroup(
     0,
@@ -177,13 +203,17 @@ function boxPass(
         { binding: 0, resource: input.texture.createView() },
         { binding: 1, resource: output.texture.createView() },
         { binding: 2, resource: { buffer: uniform } },
+        ...(list ? [{ binding: 3, resource: { buffer: list } }] : []),
       ],
     }),
   );
-  pass.dispatchWorkgroups(
-    Math.ceil(lines / WORKGROUP),
-    Math.ceil(length / piece),
-  );
+  if (runs) pass.dispatchWorkgroups(runs.length);
+  else {
+    pass.dispatchWorkgroups(
+      Math.ceil(lines / WORKGROUP),
+      Math.ceil(length / piece),
+    );
+  }
   pass.end();
 }
 
@@ -211,6 +241,10 @@ function boxPasses(
   return out;
 }
 
+/** How far round the three box blurs that make a Gaussian of `sigma` each read. */
+const boxRadii = (sigma: number) =>
+  boxSizesFor(sigma).map((size) => Math.max(0, (size - 1) / 2));
+
 /**
  * `picture`'s values blurred like a Gaussian of `sx` pixels across and
  * `sy` down, each as three box blurs (`boxSizesFor`; an axis below 0.3 is
@@ -225,10 +259,7 @@ export function clearEdgeBlurPicture(
   sx: number,
   sy: number,
 ): Picture {
-  const radii = (sigma: number) =>
-    sigma < 0.3
-      ? []
-      : boxSizesFor(sigma).map((size) => Math.max(0, (size - 1) / 2));
+  const radii = (sigma: number) => (sigma < 0.3 ? [] : boxRadii(sigma));
   const passes = [
     ...radii(sx).map((radius) => ({ radius, horizontal: true })),
     ...radii(sy).map((radius) => ({ radius, horizontal: false })),
@@ -288,11 +319,55 @@ export function boxBlurPicture(
   sigma: number,
 ): Picture {
   if (sigma < 0.3) return picture;
-  return boxPasses(
-    device,
-    picture,
-    boxSizesFor(sigma).map((size) => Math.max(0, (size - 1) / 2)),
-  );
+  return boxPasses(device, picture, boxRadii(sigma));
+}
+
+/**
+ * What `boxBlurPicture` with `sigma` (0.3 or more) takes to work out only
+ * the cells `asked` of a `width` × `height` picture: its blurs, for
+ * `boxBlurCells`, and the cells of the picture they read.
+ */
+export const cellsBlurPlan = (
+  asked: Cells,
+  width: number,
+  height: number,
+  sigma: number,
+) => blurPlan(asked, width, height, boxRadii(sigma), pieceOf);
+
+/**
+ * `boxBlurPicture` in the cells it was planned for alone (`cellsBlurPlan`),
+ * the same bits there: every sum is exact, wherever it begins. Elsewhere
+ * the new picture holds anything.
+ */
+export function boxBlurCells(
+  device: GPUDevice,
+  picture: Picture,
+  blurs: readonly RunBlur[],
+): Picture {
+  const { width, height } = picture;
+  const across = newPicture(device, width, height);
+  const out = newPicture(device, width, height);
+  const encoder = device.createCommandEncoder({ label: 'box blurs in runs' });
+  const buffers: GPUBuffer[] = [];
+  blurs.forEach(({ radius, horizontal, runs }, i) => {
+    const from = horizontal ? (i ? out : picture) : across;
+    const to = horizontal ? across : out;
+    boxPass(
+      device,
+      encoder,
+      from,
+      to,
+      radius,
+      horizontal,
+      buffers,
+      false,
+      runs,
+    );
+  });
+  device.queue.submit([encoder.finish()]);
+  for (const buffer of buffers) buffer.destroy();
+  closePicture(device, across);
+  return out;
 }
 
 /**

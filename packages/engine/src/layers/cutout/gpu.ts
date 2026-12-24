@@ -4,7 +4,7 @@ import { blurPicture, boxBlurPicture } from '../../render/gpu/blur';
 import { rgbaOf } from '../../render/gpu/color';
 import { defringedPicture } from '../../render/gpu/decontaminate';
 import { emptyPicture } from '../../render/gpu/empty';
-import { guidedPicture } from '../../render/gpu/guided';
+import { guidedLine, WGSL_GUIDED_PLANE } from '../../render/gpu/guided';
 import { subjectMaskOf } from '../../render/gpu/model-input';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import {
@@ -31,54 +31,45 @@ import type { cutout } from './spec';
  * between. The subject keeps the picture's colors past 0–1.
  */
 
-/** The mask (alpha) as the plane to refine (red), its guide the picture's gray (alpha). */
+/** The mask (alpha) as the plane to refine, its guide the picture's gray. */
 const REFINE_PLANES: PixelPass = {
   name: 'cutout: refine planes',
   values: [],
   pictures: ['mask'],
   code: /* wgsl */ `
+${WGSL_GUIDED_PLANE}
 fn pixel(color: vec4f) -> vec4f {
-  return vec4f(textureLoad(mask, here, 0).a, 0.0, 0.0, gray601_of(color.rgb));
+  return guided_plane(textureLoad(mask, here, 0).a, gray601_of(color.rgb));
 }
 `,
 };
 
-/** The mask's soft edge pushed toward a clean cut (`edgeCurve`), from its alpha or a refined red. */
-const EDGE: PixelPass = {
-  name: 'cutout: edge',
-  values: ['low', 'high', 'red'],
-  code: /* wgsl */ `
-fn pixel(color: vec4f) -> vec4f {
-  let m = select(color.a, clamp(color.r, 0.0, 1.0), values.red == 1.0);
-  let t = clamp((m - values.low) / (values.high - values.low), 0.0, 1.0);
-  return vec4f(0.0, 0.0, 0.0, t * t * (3.0 - 2.0 * t));
-}
-`,
-};
+/** What the picture is shown through: the mask (source-in), or what it leaves, for the background's blur. */
+const THROUGH = { subject: 'm', background: '1.0 - m' };
 
-/** The picture shown through the mask (source-in). */
-const CUT: PixelPass = {
-  name: 'cutout: cut',
-  values: [],
-  pictures: ['mask'],
+/**
+ * The picture through its mask, whose soft edge is pushed toward a clean
+ * cut (`edgeCurve`): `soft` is the mask as the model gave it (alpha), or
+ * where it is `refined` the line that gives it from the picture's gray
+ * (`guidedLine`).
+ */
+const throughMask = (
+  shown: keyof typeof THROUGH,
+  refined: boolean,
+): PixelPass => ({
+  name: `cutout: ${shown}`,
+  values: ['low', 'high'],
+  pictures: ['soft'],
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
-  return vec4f(color.rgb, color.a * textureLoad(mask, here, 0).a);
+  let s = textureLoad(soft, here, 0);
+  let own = ${refined ? 'clamp(s.r * gray601_of(color.rgb) + s.g, 0.0, 1.0)' : 's.a'};
+  let t = clamp((own - values.low) / (values.high - values.low), 0.0, 1.0);
+  let m = t * t * (3.0 - 2.0 * t);
+  return vec4f(color.rgb, color.a * (${THROUGH[shown]}));
 }
 `,
-};
-
-/** The picture weighted by how much background each pixel is, for its blur. */
-const BEHIND: PixelPass = {
-  name: 'cutout: behind',
-  values: [],
-  pictures: ['mask'],
-  code: /* wgsl */ `
-fn pixel(color: vec4f) -> vec4f {
-  return vec4f(color.rgb, color.a * (1.0 - textureLoad(mask, here, 0).a));
-}
-`,
-};
+});
 
 /**
  * The blurred background (`blurredBackground`): each pixel the mean of its
@@ -116,18 +107,6 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-/** `picture` through a pass, the old one let go. */
-function then(
-  device: GPUDevice,
-  picture: Picture,
-  pass: PixelPass,
-  values: Record<string, number> = {},
-): Picture {
-  const out = runPixelPass(device, pass, picture, values);
-  closePicture(device, picture);
-  return out;
-}
-
 /** `blurPicture`, the picture itself let go unless it is what comes back. */
 function blurredOf(device: GPUDevice, picture: Picture, sigma: number) {
   const out = blurPicture(device, picture, sigma);
@@ -135,20 +114,13 @@ function blurredOf(device: GPUDevice, picture: Picture, sigma: number) {
   return out;
 }
 
-/** The background blurred behind the subject (`mask`), `radius` px. */
+/** The background blurred behind the subject, `radius` px: `behind` is the picture without it, let go. */
 function blurredBackground(
   device: GPUDevice,
   input: Picture,
-  mask: Picture,
+  behind: Picture,
   radius: number,
 ): Picture {
-  const behind = runPixelPass(
-    device,
-    BEHIND,
-    input,
-    {},
-    { pictures: { mask } },
-  );
   const own = blurredOf(device, behind, radius);
   const plain = blurPicture(device, input, radius);
   const out = runPixelPass(
@@ -198,41 +170,43 @@ export const gpuCutout: GpuRenderer<typeof cutout.props> = async (
   // Changing the background or edges reuses the model's mask.
   const grid = await subjectMaskOf(device, input, status);
   const { width, height } = input;
+  const refined = props.refine > 0;
+  const blurs = props.background === 'blur';
   // The model's grid over the photo, then its edge shaped at full size.
-  let mask = subjectPicture(device, grid, input);
-  let red = 0;
-  if (props.refine > 0) {
+  let soft = subjectPicture(device, grid, input);
+  if (refined) {
     const planes = runPixelPass(
       device,
       REFINE_PLANES,
       input,
       {},
-      {
-        pictures: { mask },
-      },
+      { pictures: { mask: soft } },
     );
-    closePicture(device, mask);
-    mask = guidedPicture(
-      device,
-      planes,
-      refineRadius(width, height, props.refine),
-      [REFINE_EPS, REFINE_EPS, REFINE_EPS],
-    );
-    closePicture(device, planes);
-    red = 1;
+    closePicture(device, soft);
+    const radius = refineRadius(width, height, props.refine);
+    soft = guidedLine(device, planes, radius, REFINE_EPS);
   }
-  mask = then(device, mask, EDGE, { ...edgeSpan(props.edge), red });
-  let subject = runPixelPass(device, CUT, input, {}, { pictures: { mask } });
+  const through = (shown: keyof typeof THROUGH) =>
+    runPixelPass(
+      device,
+      throughMask(shown, refined),
+      input,
+      edgeSpan(props.edge),
+      { pictures: { soft } },
+    );
+  let subject = through('subject');
+  const behind = blurs ? through('background') : null;
+  closePicture(device, soft);
   if (props.defringe > 0) {
     const clean = await defringedPicture(
       device,
       subject,
       props.defringe * scale,
     );
-    closePicture(device, subject);
+    if (clean !== subject) closePicture(device, subject);
     subject = clean;
   }
-  const box = props.background === 'blur' ? null : subjectBox(grid);
+  const box = blurs ? null : subjectBox(grid);
   const shadow = box
     ? contactShadow(
         {
@@ -249,27 +223,20 @@ export const gpuCutout: GpuRenderer<typeof cutout.props> = async (
         height,
       )
     : [];
-  if (props.background === 'transparent' && !shadow.length) {
-    closePicture(device, mask);
-    return subject;
-  }
-  let ground: Picture;
-  if (props.background === 'blur') {
-    ground = blurredBackground(
-      device,
-      input,
-      mask,
-      backgroundBlur(width, height, props.blur),
-    );
-  } else {
-    ground = emptyPicture(
-      device,
-      width,
-      height,
-      props.background === 'color' ? rgbaOf(props.color) : undefined,
-    );
-  }
-  closePicture(device, mask);
+  if (props.background === 'transparent' && !shadow.length) return subject;
+  let ground = behind
+    ? blurredBackground(
+        device,
+        input,
+        behind,
+        backgroundBlur(width, height, props.blur),
+      )
+    : emptyPicture(
+        device,
+        width,
+        height,
+        props.background === 'color' ? rgbaOf(props.color) : undefined,
+      );
   ground = withShadow(device, ground, shadow);
   const out = blendPictures(device, ground, subject, 100, 'source-over', true);
   closePicture(device, ground);

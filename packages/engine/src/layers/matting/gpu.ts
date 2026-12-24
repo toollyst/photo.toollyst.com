@@ -1,8 +1,4 @@
-import { type PixelTest, testedBoxesOf } from '../../render/gpu/bounds';
-import {
-  DEFRINGE_CLEAR,
-  defringedPicture,
-} from '../../render/gpu/decontaminate';
+import { defringedPicture } from '../../render/gpu/decontaminate';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { matting } from './spec';
@@ -27,20 +23,6 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-/**
- * Clear to Defringe: alpha under half a level, as `defringedPicture`
- * reads it. A picture with none has no edge to clean: every pixel is
- * fully shown in its mask and keeps its color.
- */
-const CLEAR: PixelTest = {
-  name: 'matting: clear',
-  code: /* wgsl */ `
-fn test(c: vec4f, at: vec2u) -> u32 {
-  return select(0u, 2u, c.a < values.x);
-}
-`,
-};
-
 /* Defringe's width is in the picture's pixels: scaled for a preview. */
 export const gpuMatting: GpuRenderer<typeof matting.props> = async (
   input,
@@ -52,7 +34,5 @@ export const gpuMatting: GpuRenderer<typeof matting.props> = async (
       matte: props.method === 'white' ? 1 : 0,
     });
   }
-  const { sure } = await testedBoxesOf(device, input, CLEAR, [DEFRINGE_CLEAR]);
-  if (!sure) return input;
   return defringedPicture(device, input, props.width * scale);
 };

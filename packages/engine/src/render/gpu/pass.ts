@@ -1,4 +1,6 @@
+import { CELL, type Cells } from '../../core/cells';
 import { checkTableFits, uploadTable } from './asset-tables';
+import { type CellList, cellList, WGSL_CELL } from './cells';
 import { BUFFER } from './flags';
 import { newPicture, type Picture } from './picture';
 
@@ -130,13 +132,37 @@ export type PassInputs = {
   /** The new picture's size, when not the input's; `color` is then the input's nearest pixel. */
   width?: number;
   height?: number;
+  /** A picture already there to write to instead of a new one, in these cells of it alone (one at the least). */
+  into?: { picture: Picture; cells: Cells };
 };
 
 export const WORKGROUP = 16;
 /** Where a pass's `pictures` are bound, one after another. */
 const FIRST_PICTURE = 4;
 
-function shaderOf(pass: PixelPass): string {
+/** How `main` begins, `id` a thread's pixel: over the whole picture. */
+const OVER_ALL = /* wgsl */ `
+@compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
+fn main(@builtin(global_invocation_id) id: vec3u) {`;
+
+/** Workgroups along a cell's side. */
+const CELL_GROUPS = CELL / WORKGROUP;
+
+/** Or over the cells listed alone (`into`), bound at `binding`. */
+const overCells = (binding: number) => /* wgsl */ `
+@group(0) @binding(${binding}) var<storage, read> cells: array<u32>;
+${WGSL_CELL}
+@compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
+fn main(
+  @builtin(local_invocation_id) local: vec3u,
+  @builtin(workgroup_id) group: vec3u,
+) {
+  let cell = cell_of(group);
+  if (cell.x == NO_CELL.x) { return; }
+  let part = vec2u(group.z % ${CELL_GROUPS}u, group.z / ${CELL_GROUPS}u);
+  let id = cell * ${CELL}u + part * ${WORKGROUP}u + local.xy;`;
+
+function shaderOf(pass: PixelPass, inCells: boolean): string {
   // A pass without values has no uniform. One with values keeps it in the
   // layout even if it reads none of them: a layout made from the shader
   // leaves out what it never reads.
@@ -162,8 +188,7 @@ ${WGSL_COLOR}
 ${WGSL_SAMPLE}
 ${pass.table ? WGSL_TABLE : ''}
 ${pass.code}
-@compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
-fn main(@builtin(global_invocation_id) id: vec3u) {
+${inCells ? overCells(FIRST_PICTURE + (pass.pictures?.length ?? 0)) : OVER_ALL}
   ${pass.values.length ? '_ = values;' : ''}
   let size = textureDimensions(output);
   if (id.x >= size.x || id.y >= size.y) { return; }
@@ -204,7 +229,8 @@ export function computePipeline(
 
 /**
  * `input` through the pass, as a new picture the same size (or the size
- * given). `table` is the pass's table, or everything else it reads.
+ * given), or `into` one already there. `table` is the pass's table, or
+ * everything else it reads.
  */
 export function runPixelPass(
   device: GPUDevice,
@@ -223,11 +249,16 @@ export function runPixelPass(
     if (!picture) throw new Error(`${pass.name} needs the picture "${name}".`);
     return picture;
   });
-  const output = newPicture(
-    device,
-    given.width ?? input.width,
-    given.height ?? input.height,
-  );
+  const output =
+    given.into?.picture ??
+    newPicture(
+      device,
+      given.width ?? input.width,
+      given.height ?? input.height,
+    );
+  const cells: CellList | null = given.into
+    ? cellList(device, given.into.cells)
+    : null;
   // A uniform struct of f32 is padded to 16 bytes.
   const numbers = new Float32Array(Math.ceil(pass.values.length / 4) * 4);
   pass.values.forEach((name, i) => {
@@ -244,7 +275,7 @@ export function runPixelPass(
   const made =
     table instanceof Float32Array ? uploadTable(device, table) : null;
   const tableBuffer = table instanceof Float32Array ? made : (table ?? null);
-  const pipeline = computePipeline(device, pass.name, shaderOf(pass));
+  const pipeline = computePipeline(device, pass.name, shaderOf(pass, !!cells));
   const encoder = device.createCommandEncoder({ label: pass.name });
   const compute = encoder.beginComputePass();
   compute.setPipeline(pipeline);
@@ -263,17 +294,29 @@ export function runPixelPass(
           binding: FIRST_PICTURE + i,
           resource: picture.texture.createView(),
         })),
+        ...(cells
+          ? [
+              {
+                binding: FIRST_PICTURE + pictures.length,
+                resource: { buffer: cells.buffer },
+              },
+            ]
+          : []),
       ],
     }),
   );
-  compute.dispatchWorkgroups(
-    Math.ceil(output.width / WORKGROUP),
-    Math.ceil(output.height / WORKGROUP),
-  );
+  if (cells) compute.dispatchWorkgroups(...cells.groups, CELL_GROUPS ** 2);
+  else {
+    compute.dispatchWorkgroups(
+      Math.ceil(output.width / WORKGROUP),
+      Math.ceil(output.height / WORKGROUP),
+    );
+  }
   compute.end();
   device.queue.submit([encoder.finish()]);
   uniform?.destroy();
   made?.destroy();
+  cells?.buffer.destroy();
   return output;
 }
 

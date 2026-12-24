@@ -130,6 +130,46 @@ export function guidedPicture(
   return filtered(device, 'gray', planes, radius, eps);
 }
 
+/** One plane (red), its gray guide (green), their product (blue) and the guide squared (alpha): all a guided filter averages, for `guidedLine`. */
+export const WGSL_GUIDED_PLANE = /* wgsl */ `
+fn guided_plane(plane: f32, guide: f32) -> vec4f {
+  return vec4f(plane, guide, plane * guide, guide * guide);
+}
+`;
+
+/** Each box's line from those four's means: its slope (red) and offset (green). */
+const LINE: PixelPass = {
+  name: 'guided line',
+  values: ['eps'],
+  code: /* wgsl */ `
+fn pixel(m: vec4f) -> vec4f {
+  let a = (m.b - m.r * m.g) / (m.a - m.g * m.g + values.eps);
+  return vec4f(a, m.r - a * m.g, 0.0, 1.0);
+}
+`,
+};
+
+/**
+ * `guidedPicture` of one plane, half its box means: `planes` as
+ * `guided_plane` packs them, let go. The mean line of each pixel, so the
+ * plane filtered there is its slope (red) × the guide + its offset
+ * (green).
+ */
+export function guidedLine(
+  device: GPUDevice,
+  planes: Picture,
+  radius: number,
+  eps: number,
+): Picture {
+  const means = boxMeanPicture(device, planes, radius);
+  if (means !== planes) closePicture(device, planes);
+  const lines = runPixelPass(device, LINE, means, { eps });
+  closePicture(device, means);
+  const line = boxMeanPicture(device, lines, radius);
+  if (line !== lines) closePicture(device, lines);
+  return line;
+}
+
 /**
  * Red, green and blue each filtered with itself as its guide (the surface
  * blur's `guidedFilter(plane, [plane], …)`); alpha kept.

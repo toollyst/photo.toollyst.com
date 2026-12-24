@@ -690,9 +690,13 @@ function everyReach(
   return current;
 }
 
-/** Masks (their alpha, by the row) whose edges are found colors for at the first reach, only farther out, not all of them, and never. */
-const EDGES: Record<string, (down: number) => number> = {
+/** Masks (their alpha, by the place, 0–1) whose edges are found colors for at the first reach, round spots far apart, only farther out, not all of them, and never. */
+const EDGES: Record<string, (down: number, along: number) => number> = {
   narrow: (down) => (down - 0.5) * 60,
+  spots: (down, along) =>
+    Math.max(
+      ...[0.06, 0.94].map((at) => 3 - Math.hypot(along - at, down - at) * 90),
+    ),
   wide: (down) => down * 1.02,
   'past every reach': (down) => 0.3 + down * 0.4 + (down > 0.99 ? 1 : 0),
   'nothing shown': () => 0.5,
@@ -768,7 +772,13 @@ export async function parityDecontaminate(
         for (let i = 0; i < width * height; i++) {
           alpha[i * 4 + 3] = Math.min(
             1,
-            Math.max(0, alphaAt(Math.floor(i / width) / (height - 1))),
+            Math.max(
+              0,
+              alphaAt(
+                Math.floor(i / width) / (height - 1),
+                (i % width) / (width - 1),
+              ),
+            ),
           );
         }
         const mask = pictureOfFloats(device, width, height, alpha);
