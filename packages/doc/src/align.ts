@@ -1,9 +1,4 @@
-import {
-  getLayerSpec,
-  materialize,
-  type Placement,
-  type Size,
-} from '@photo/engine';
+import { getLayerSpec, type Placement, type Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
@@ -11,6 +6,7 @@ import type { Edit } from './edit';
 import { drawnPlacement, type PictureAspect } from './layout';
 import { placeBox } from './linked-mask';
 import { inGroup, isStepLocked } from './read';
+import { stepLayers } from './step-layers';
 
 /** Lining items up, as Illustrator's Align does. */
 export type Alignment =
@@ -68,9 +64,7 @@ export type Placed = { step: Step; path: string; box: Placement };
  * (bottom right …) has no box of its own and is left as it is.
  */
 export function placedBox(step: Step): Omit<Placed, 'step'> | null {
-  const tool = getTool(step.toolId);
-  if (!tool) return null;
-  const [first] = materialize(tool, step);
+  const [first] = stepLayers(step) ?? [];
   if (!first) return null;
   const handles = getLayerSpec(first.kind)?.handles;
   if (handles?.type !== 'transform') return null;

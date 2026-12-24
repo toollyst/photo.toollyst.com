@@ -5,7 +5,6 @@ import {
   invertAffine,
   type Line,
   mapPath,
-  materialize,
   type PathData,
   type PathXY,
   type Placement,
@@ -18,6 +17,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { Step } from './document';
+import { stepLayers } from './step-layers';
 
 /*
  * Photoshop's linked masks: a mask drawn over the whole picture (a frame,
@@ -172,7 +172,7 @@ export function withMovedMasks(
   const tool = getTool(step.toolId);
   if (!tool) return step;
   let next = step;
-  for (const layer of materialize(tool, step)) {
+  for (const layer of stepLayers(step) ?? []) {
     if (layerIds && !layerIds.has(layer.id)) continue;
     if (!getLayerSpec(layer.kind)) continue;
     for (const [prop, value] of movedMask(layer.props, map, frame)) {

@@ -1012,6 +1012,7 @@ export {
   stackWorks,
   unstack,
 } from './stacks';
+export { stepLayers } from './step-layers';
 export {
   pathStrokes,
   type StrokePathInput,

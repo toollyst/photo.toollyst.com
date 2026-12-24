@@ -11,7 +11,6 @@ import {
   getLayerSpec,
   isDistorted,
   type LayerData,
-  materialize,
   movesPicture,
   type Placement,
   pathTextFit,
@@ -28,6 +27,7 @@ import { placedBox } from './align';
 import { artboardAt } from './artboards';
 import type { PhotoDocument, Step } from './document';
 import { BOARD_TOOL, groupChain, isStepOn, ownStepOf, zoneSpans } from './read';
+import { stepLayers } from './step-layers';
 import { withWraps } from './text-wrap';
 import { turnedBounds } from './transform';
 
@@ -67,8 +67,7 @@ export function drawnPlacement(
   frame: Size,
   pictureAspect?: PictureAspect,
 ): Placement {
-  const tool = getTool(step.toolId);
-  const [layer] = tool ? materialize(tool, step) : [];
+  const [layer] = stepLayers(step) ?? [];
   const aspect = layer ? drawnAspect(layer, pictureAspect) : 0;
   return aspect > 0 && !isDistorted(box)
     ? { ...box, ...fitAspect(box, aspect, frame) }
@@ -211,9 +210,7 @@ export function placedItems(
   const [start, end] = zoneSpans(photo).layer;
   return photo.steps.slice(start, end).flatMap((step): PlacedItem[] => {
     if (!isStepOn(photo, step)) return [];
-    const tool = getTool(step.toolId);
-    if (!tool) return [];
-    const [layer] = withWraps(photo, step, materialize(tool, step));
+    const [layer] = withWraps(photo, step, stepLayers(step) ?? []);
     if (!layer) return [];
     const handles = getLayerSpec(layer.kind)?.handles;
     const stored =

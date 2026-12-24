@@ -2,10 +2,10 @@ import {
   drawnPlacement as drawnBox,
   shownPlacement,
   showsThrough,
+  stepLayers,
 } from '@photo/doc';
 import {
   getLayerSpec,
-  materialize,
   type Placement,
   placementBounds,
   placementHits,
@@ -41,12 +41,10 @@ export function drawnPlacement(
 
 /** Whether a step changes the frame (crop, resize), so boxes before it move. */
 function reframes(step: Photo['steps'][number]) {
-  const tool = getTool(step.toolId);
+  const layers = stepLayers(step);
   return (
-    !tool ||
-    materialize(tool, step).some(
-      (layer) => getLayerSpec(layer.kind)?.role === 'geometry',
-    )
+    !layers ||
+    layers.some((layer) => getLayerSpec(layer.kind)?.role === 'geometry')
   );
 }
 

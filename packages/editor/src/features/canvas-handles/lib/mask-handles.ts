@@ -1,10 +1,10 @@
+import { stepLayers } from '@photo/doc';
 import {
   boundKey,
   getLayerSpec,
   isFieldVisible,
   isMaskable,
   type Line,
-  materialize,
   type Rect,
   readPath,
   type Stroke,
@@ -40,7 +40,7 @@ export function maskHandles(step: ToolRequest): MaskHandles | null {
   const first = tool?.layers[0];
   const spec = first ? getLayerSpec(first.kind) : undefined;
   if (!tool || !first || !spec || !isMaskable(spec)) return null;
-  const layers = materialize(tool, step);
+  const layers = stepLayers(step) ?? [];
   const kind = String(readPath(layers, `${first.id}.mask`));
   const prop = SHAPED_BY[kind];
   if (!prop) return null;

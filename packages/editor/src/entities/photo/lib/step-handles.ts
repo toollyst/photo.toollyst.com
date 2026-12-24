@@ -1,3 +1,4 @@
+import { stepLayers } from '@photo/doc';
 import {
   boundKey,
   type FormValues,
@@ -25,7 +26,7 @@ export function stepHandles(step: ToolRequest, lab = false, image?: Size) {
   const tool = getTool(step.toolId);
   const handles = tool ? toolHandles(tool) : null;
   if (!tool || !handles) return null;
-  const layers = materialize(tool, step);
+  const layers = stepLayers(step) ?? [];
   const values = valuesOf(tool, step);
   const key = boundKey(tool, handles.path);
   const visible =
@@ -92,7 +93,7 @@ export function stepPoints(step: ToolRequest): StepPoint[] {
   const tool = getTool(step.toolId);
   const handles = tool ? toolPoints(tool) : null;
   if (!tool || !handles) return [];
-  const props = materialize(tool, step).find(
+  const props = stepLayers(step)?.find(
     ({ id }) => id === handles.layerId,
   )?.props;
   if (!props) return [];
