@@ -1,871 +1,237 @@
 [
  {
-  "name": "r3 5x512",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 2,
+  "way": "old",
+  "runs": 2
  },
  {
-  "name": "r3 5x1024",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 5,
+  "way": "old",
+  "runs": 2
  },
  {
-  "name": "r3 5x2048",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 12,
+  "way": "old",
+  "runs": 2
  },
  {
-  "name": "r3 5x4096",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 15,
+  "way": "old",
+  "runs": 2
  },
  {
-  "name": "r3 7x512",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 40,
+  "way": "old",
+  "runs": 2
  },
  {
-  "name": "r3 7x1024",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 3,
+  "way": "planes",
+  "check": false
  },
  {
-  "name": "r3 7x2048",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 2048,
-   "counts": 1073741824
+  "r": 4,
+  "way": "planes",
+  "check": false
+ },
+ {
+  "r": 5,
+  "way": "planes",
+  "check": true
+ },
+ {
+  "r": 7,
+  "way": "planes",
+  "check": false
+ },
+ {
+  "r": 10,
+  "way": "planes",
+  "check": false
+ },
+ {
+  "r": 12,
+  "way": "planes",
+  "check": true
+ },
+ {
+  "r": 15,
+  "way": "planes",
+  "check": false
+ },
+ {
+  "r": 3,
+  "way": "planes",
+  "how": {
+   "two": true
   }
  },
  {
-  "name": "r3 7x4096",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r3 9x512",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r3 9x1024",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r3 9x2048",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r3 9x4096",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 5x512",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 5x1024",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 5x2048",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 5x4096",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 7x512",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 7x1024",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 7x2048",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 2048,
-   "counts": 1073741824
+  "r": 5,
+  "way": "planes",
+  "how": {
+   "two": true
   }
  },
  {
-  "name": "r5 7x4096",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 9x512",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 9x1024",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 9x2048",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r5 9x4096",
-  "picture": "photo",
-  "radius": 5,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 5x512",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 5x1024",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 5x2048",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 5x4096",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 7x512",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 7x1024",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 7x2048",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 2048,
-   "counts": 1073741824
+  "r": 7,
+  "way": "planes",
+  "how": {
+   "two": true
   }
  },
  {
-  "name": "r12 7x4096",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 9x512",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 9x1024",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 9x2048",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r12 9x4096",
-  "picture": "photo",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 5x512",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 5x1024",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 5x2048",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 5x4096",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 7x512",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 7x1024",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 7x2048",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 2048,
-   "counts": 1073741824
+  "r": 5,
+  "way": "planes",
+  "how": {
+   "high": 1
   }
  },
  {
-  "name": "r15 7x4096",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 9x512",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 9x1024",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 9x2048",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r15 9x4096",
-  "picture": "photo",
-  "radius": 15,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r40 5x512",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r40 5x1024",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r40 5x2048",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 2048,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r40 5x4096",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 5,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r40 7x512",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r40 7x1024",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 1024,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r40 7x2048",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 2048,
-   "counts": 1073741824
+  "r": 5,
+  "way": "planes",
+  "how": {
+   "high": 8
   }
  },
  {
-  "name": "r40 7x4096",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 7,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 12,
+  "way": "planes",
+  "how": {
+   "high": 1
+  }
  },
  {
-  "name": "r40 9x512",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 512,
-   "counts": 1073741824
-  },
-  "submits": false
+  "r": 12,
+  "way": "planes",
+  "how": {
+   "high": 8
+  }
  },
  {
-  "name": "r40 9x1024",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 1024,
-   "counts": 1073741824
+  "r": 5,
+  "way": "rows",
+  "how": {
+   "rows": 3,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "r40 9x2048",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 2048,
-   "counts": 1073741824
+  "r": 5,
+  "way": "rows",
+  "how": {
+   "rows": 5,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "r40 9x4096",
-  "picture": "photo",
-  "radius": 40,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "rows": 9,
-   "threads": 4096,
-   "counts": 1073741824
-  },
-  "submits": false
- },
- {
-  "name": "r2 7x2048",
-  "picture": "photo",
-  "radius": 2,
-  "width": 6000,
-  "height": 4000,
-  "by": {
+  "r": 5,
+  "way": "rows",
+  "how": {
    "rows": 7,
    "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "r2 comparisons",
-  "picture": "photo",
-  "radius": 2,
-  "width": 6000,
-  "height": 4000,
-  "by": "comparisons"
- },
- {
-  "name": "r3 comparisons",
-  "picture": "photo",
-  "radius": 3,
-  "width": 6000,
-  "height": 4000,
-  "by": "comparisons"
- },
- {
-  "name": "tiles r12 wide 1",
-  "picture": "tiles",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "wide": 1
+  "r": 12,
+  "way": "rows",
+  "how": {
+   "rows": 3,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "tiles r12 wide 2",
-  "picture": "tiles",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "wide": 2
+  "r": 12,
+  "way": "rows",
+  "how": {
+   "rows": 5,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "tiles r12 wide 4",
-  "picture": "tiles",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "wide": 4
+  "r": 12,
+  "way": "rows",
+  "how": {
+   "rows": 7,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "sky r12 wide 1",
-  "picture": "sky",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "wide": 1
+  "r": 15,
+  "way": "rows",
+  "how": {
+   "rows": 3,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "sky r12 wide 2",
-  "picture": "sky",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "wide": 2
+  "r": 15,
+  "way": "rows",
+  "how": {
+   "rows": 5,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
  },
  {
-  "name": "sky r12 wide 4",
-  "picture": "sky",
-  "radius": 12,
-  "width": 6000,
-  "height": 4000,
-  "by": {
-   "wide": 4
+  "r": 15,
+  "way": "rows",
+  "how": {
+   "rows": 7,
+   "threads": 2048
   },
-  "submits": false
+  "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "rows",
+  "how": {
+   "rows": 3,
+   "threads": 2048
+  },
+  "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "rows",
+  "how": {
+   "rows": 5,
+   "threads": 2048
+  },
+  "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "rows",
+  "how": {
+   "rows": 7,
+   "threads": 2048
+  },
+  "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "rows",
+  "how": {
+   "rows": 7,
+   "threads": 1024
+  },
+  "runs": 2
+ },
+ {
+  "r": 40,
+  "way": "rows",
+  "how": {
+   "rows": 7,
+   "threads": 4096
+  },
+  "runs": 2
  }
 ]
