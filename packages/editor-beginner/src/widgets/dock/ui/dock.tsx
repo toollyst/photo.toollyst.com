@@ -16,6 +16,7 @@ import {
   toolOf,
   toolOfCommand,
   undoHere,
+  useHasBack,
   useHeldTool,
   useKeyLabels,
   usePhotoStore,
@@ -88,6 +89,8 @@ export function Dock({
   const lent = useTools((s) => s.lent);
   const last = useTools((s) => s.last);
   const waiting = usePieces(photoId).length > 0;
+  // Points just closed or dropped, which Undo gives back.
+  const back = useHasBack(photoId);
   const undone = useUndonePieces(photoId);
   const canUndo = usePhotoStore((s) => !!s.undoStack[photoId]?.length);
   const canRedo = usePhotoStore((s) => !!s.redoStack[photoId]?.length);
@@ -162,7 +165,7 @@ export function Dock({
       <BarTile
         label={t('Undo')}
         shortcut={keyOf(PHOTO_KEYS.undo.id)}
-        disabled={!canUndo && !waiting}
+        disabled={!canUndo && !waiting && !back}
         onClick={() => undoHere(photoId)}
         icon={<Undo2Icon className="size-[18px]" />}
         className={TILE}

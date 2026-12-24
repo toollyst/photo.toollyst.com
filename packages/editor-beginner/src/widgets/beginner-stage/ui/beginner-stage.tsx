@@ -21,8 +21,10 @@ import type { CSSProperties } from 'react';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
+import { lookAt } from '../../../shared/model/looking';
 import { ClippingMarks } from './clipping-marks';
 import { SelectionEdge } from './selection-edge';
+import { SelectionSaid } from './selection-said';
 
 const selectNothing = (photoId: string) =>
   selectOne(photoId, { kind: 'output' });
@@ -59,14 +61,21 @@ export function BeginnerStage({
   const tool = toolOf(held);
   const Tool = tool?.kind === 'held' ? tool.Stage : undefined;
   const cropping = held === 'crop';
+  // Drawing a selection is about the picture: the layer selected has no
+  // handles on it, and the arrows are not that layer's.
+  const selecting = tool?.group === 'area';
   const computing = usePhotoStore((s) => !!s.computing[photo.id]);
   // What a slow layer says it is doing; shown only once it takes a while.
   const status = usePhotoStore((s) => s.status[photo.id]);
   // How far a long layer is (denoise at full size): its tiles done.
   const progress = usePhotoStore((s) => s.progress[photo.id]);
   const slow = useDelayed(computing);
-  const edit = useStageEdit(photo, { lab: false, whole: true });
-  useNudgeKeys(photo, edit, !still);
+  const edit = useStageEdit(photo, {
+    lab: false,
+    whole: true,
+    preview: selecting,
+  });
+  useNudgeKeys(photo, edit, !still && !selecting);
   const frame = edit.shownFrame;
 
   /** Something dragged from the Add sheet, dropped where it should go. */
@@ -136,6 +145,7 @@ export function BeginnerStage({
             photo={photo}
             away={still || cropping || edit.overInput || edit.firstLooking}
           />
+          {still ? null : <SelectionSaid photo={photo} />}
           {cropping || still ? null : (
             // The photo itself, where nothing on it is pressed.
             <div
@@ -147,12 +157,27 @@ export function BeginnerStage({
           {still ? null : Tool ? (
             <Tool photoId={photo.id} image={frame} />
           ) : (
-            <StageHandles
-              photo={photo}
-              edit={edit}
-              lab={false}
-              onEmpty={() => selectPhoto(photo.id)}
-            />
+            <div
+              className="contents"
+              // A handle of the layer selected: it is what is worked on, though
+              // a part of the picture is selected too.
+              onPointerDownCapture={({ target }) => {
+                const { selection } = photo;
+                const other =
+                  target instanceof Element &&
+                  target.closest('[data-canvas-picker]');
+                if (selection.kind === 'step' && !other) {
+                  lookAt(photo.id, { kind: 'step' });
+                }
+              }}
+            >
+              <StageHandles
+                photo={photo}
+                edit={edit}
+                lab={false}
+                onEmpty={() => selectPhoto(photo.id)}
+              />
+            </div>
           )}
           {/* What an agent proposes. */}
           <ProposalPreview

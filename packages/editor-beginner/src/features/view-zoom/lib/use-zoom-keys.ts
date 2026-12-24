@@ -4,7 +4,6 @@ import {
   isTypingTarget,
   keyCommand,
   keyReleases,
-  lendTool,
   usePhotoStore,
   useTools,
   type ZoomTo,
@@ -12,6 +11,11 @@ import {
 } from '@photo/editor';
 import { useEffect } from 'react';
 
+import {
+  giveHandBack,
+  holdHand,
+  letHandGo,
+} from '../../../shared/lib/lent-hand';
 import { VIEW_KEYS } from '../model/keys';
 
 /** What each view command does to the view. */
@@ -48,23 +52,23 @@ export function useZoomKeys(photoId: string) {
       const { lent } = useTools.getState();
       if (!lent && !spaceIsFree(event.target)) return;
       event.preventDefault();
-      if (!lent) lendTool('hand');
+      holdHand();
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (!keyReleases(event, VIEW_KEYS.hand.id)) return;
       if (!useTools.getState().lent) return;
       event.preventDefault();
-      lendTool(null);
+      letHandGo();
     };
-    const letGo = () => lendTool(null);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', letGo);
+    window.addEventListener('blur', letHandGo);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', letGo);
-      letGo();
+      window.removeEventListener('blur', letHandGo);
+      // Lent over this photo's tool, not the next one's.
+      giveHandBack();
     };
   }, [photoId]);
 }

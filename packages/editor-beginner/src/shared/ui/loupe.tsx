@@ -1,9 +1,17 @@
 'use client';
 
 import { useT } from '@photo/editor';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Size } from '@photo/engine';
+import {
+  type ReactNode,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { meanOf, REACH } from '../lib/mean-color';
+import { DrawnLine } from './drawn-line';
 
 /** Pixels across it, each this many CSS px. */
 const ACROSS = 11;
@@ -59,38 +67,51 @@ export function loupePlace(
   return { left: beside(FROM_FINGER), top: EDGE };
 }
 
-/**
- * The photo's own pixels round a place, large, and their color in numbers
- * (the mean of those in the square), so whether it is gray can be read.
- */
-export function Loupe({ picture, at }: { picture: ImageBitmap; at: LoupeAt }) {
-  const t = useT();
+/** What is being drawn there: a path in pixels of a picture `frame` big. */
+export type LoupeLine = { d: string; frame: Size };
+
+const HALF = (ACROSS - 1) / 2;
+
+/** The photo's own pixels round a place, large, over everything; `under` them, what they say. */
+function Glass({
+  picture,
+  x,
+  y,
+  at,
+  mark,
+  under,
+  onDrawn,
+}: {
+  picture: ImageBitmap;
+  /** The pixel in the middle. */
+  x: number;
+  y: number;
+  at: LoupeAt;
+  /** What marks it. */
+  mark: ReactNode;
+  under?: ReactNode;
+  /** Told once the pixels round it are drawn. */
+  onDrawn?: (context: CanvasRenderingContext2D) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [color, setColor] = useState<readonly number[] | null>(null);
-  const x = Math.min(picture.width - 1, Math.floor(at.x * picture.width));
-  const y = Math.min(picture.height - 1, Math.floor(at.y * picture.height));
+  const drawn = useEffectEvent((context: CanvasRenderingContext2D) =>
+    onDrawn?.(context),
+  );
 
   // Over everything: the stage it stands in clips and moves what is inside.
   useLayoutEffect(() => box.current?.showPopover(), []);
 
-  useEffect(() => {
+  // Before it is painted: nothing else shows in it first.
+  useLayoutEffect(() => {
     const context = canvas.current?.getContext('2d', {
       willReadFrequently: true,
     });
     if (!context) return;
-    const half = (ACROSS - 1) / 2;
     context.imageSmoothingEnabled = false;
     context.clearRect(0, 0, ACROSS, ACROSS);
-    context.drawImage(picture, half - x, half - y);
-    const side = 2 * REACH + 1;
-    const { data } = context.getImageData(
-      half - REACH,
-      half - REACH,
-      side,
-      side,
-    );
-    setColor(meanOf(data));
+    context.drawImage(picture, HALF - x, HALF - y);
+    drawn(context);
   }, [picture, x, y]);
 
   return (
@@ -112,18 +133,96 @@ export function Loupe({ picture, at }: { picture: ImageBitmap; at: LoupeAt }) {
           style={{ width: SIDE, height: SIDE }}
           className="block [image-rendering:pixelated]"
         />
-        <span
-          aria-hidden
-          style={{ inset: (ACROSS / 2 - REACH - 0.5) * ZOOM }}
-          className="absolute rounded-xs shadow-[0_0_0_1px_black] ring-1 ring-white ring-inset"
-        />
+        {mark}
       </div>
-      <p
-        style={{ height: WORDS }}
-        className="m-0 flex items-center justify-center gap-2 font-mono text-2xs tabular-nums"
-      >
-        {color ? color.join(' ') : t('Nothing here')}
-      </p>
+      {under}
     </div>
+  );
+}
+
+/** A square round the pixels in the middle, so many each way. */
+const Square = ({ reach }: { reach: number }) => (
+  <span
+    aria-hidden
+    style={{ inset: (ACROSS / 2 - reach - 0.5) * ZOOM }}
+    className="absolute rounded-xs shadow-[0_0_0_1px_black] ring-1 ring-white ring-inset"
+  />
+);
+
+/**
+ * The photo's own pixels round a place, large, and their color in numbers
+ * (the mean of those in the square), so whether it is gray can be read.
+ */
+export function Loupe({ picture, at }: { picture: ImageBitmap; at: LoupeAt }) {
+  const t = useT();
+  const [color, setColor] = useState<readonly number[] | null>(null);
+  return (
+    <Glass
+      picture={picture}
+      x={Math.min(picture.width - 1, Math.floor(at.x * picture.width))}
+      y={Math.min(picture.height - 1, Math.floor(at.y * picture.height))}
+      at={at}
+      mark={<Square reach={REACH} />}
+      under={
+        <p
+          style={{ height: WORDS }}
+          className="m-0 flex items-center justify-center gap-2 font-mono text-2xs tabular-nums"
+        >
+          {color ? color.join(' ') : t('Nothing here')}
+        </p>
+      }
+      onDrawn={(context) => {
+        const side = 2 * REACH + 1;
+        const { data } = context.getImageData(
+          HALF - REACH,
+          HALF - REACH,
+          side,
+          side,
+        );
+        setColor(meanOf(data));
+      }}
+    />
+  );
+}
+
+/**
+ * The same over a finger that draws: the pixel under it marked, and the
+ * line it draws there. Past the photo's edge there are no pixels.
+ */
+export function LineLoupe({
+  picture,
+  at,
+  line: { d, frame },
+}: {
+  picture: ImageBitmap;
+  at: LoupeAt;
+  line: LoupeLine;
+}) {
+  const x = Math.floor(at.x * picture.width);
+  const y = Math.floor(at.y * picture.height);
+  return (
+    <Glass
+      picture={picture}
+      x={x}
+      y={y}
+      at={at}
+      mark={
+        <>
+          <svg
+            aria-hidden="true"
+            data-loupe-pixel={`${x} ${y}`}
+            viewBox={`${x - HALF} ${y - HALF} ${ACROSS} ${ACROSS}`}
+            className="absolute inset-0 size-full"
+          >
+            <g
+              transform={`scale(${picture.width / frame.width} ${picture.height / frame.height})`}
+            >
+              <DrawnLine d={d} />
+            </g>
+          </svg>
+          <Square reach={0} />
+        </>
+      }
+    />
   );
 }

@@ -12,6 +12,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import type { CSSProperties } from 'react';
 
+import { AreaSize } from '../../../features/area-tools';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
 import { ownPartFor } from '../../../shared/lib/own-parts';
@@ -26,6 +27,7 @@ import {
   AutoButton,
   AutoWhiteBalance,
   FeatureList,
+  FeatureRows,
   FeatureValues,
 } from './features';
 import { toolsIn } from './tool-row';
@@ -56,20 +58,35 @@ export function GroupTools({
   ));
 }
 
-/** A tool's options, in place of the values; its group's other tools over them. */
-function Options({ photoId, tool }: { photoId: string; tool: HeldTool }) {
+/**
+ * A tool's options, in place of the values; its group's other tools over
+ * them. Under those that select a part of the photo, what is selected and
+ * what can be done with it, so what comes next is at hand.
+ */
+function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
   const t = useT();
   const Own = tool.Options;
   return (
-    <section
-      aria-label={t(tool.name)}
-      className="grid grid-cols-1 gap-4 pt-1 pr-2"
-    >
-      <div className="flex flex-wrap gap-1 empty:hidden">
-        <GroupTools photoId={photoId} tool={tool} />
-      </div>
-      {Own ? <Own photoId={photoId} /> : null}
-    </section>
+    <>
+      <section
+        aria-label={t(tool.name)}
+        className="grid grid-cols-1 gap-4 pt-1 pr-2"
+      >
+        <div className="flex flex-wrap gap-1 empty:hidden">
+          <GroupTools photoId={photo.id} tool={tool} />
+        </div>
+        {Own ? <Own photoId={photo.id} /> : null}
+      </section>
+      {tool.group === 'area' && photo.area ? (
+        <section
+          aria-label={t('Selection', undefined, 'title')}
+          className="mt-3 border-t pt-2 pr-2"
+        >
+          <AreaSize photoId={photo.id} />
+          <FeatureRows photo={photo} of="area" />
+        </section>
+      ) : null}
+    </>
   );
 }
 
@@ -100,6 +117,13 @@ function TargetValues({ photo }: { photo: Photo }) {
           autoWhiteBalance={<AutoWhiteBalance photo={photo} />}
         />
       </>
+    );
+  }
+  if (target.kind === 'area') {
+    return (
+      <div className="pr-2">
+        <AreaSize photoId={photo.id} />
+      </div>
     );
   }
   if (target.kind !== 'step') return null;
@@ -137,7 +161,7 @@ function TargetValues({ photo }: { photo: Photo }) {
 function Shown({ photo, tool }: { photo: Photo; tool: HeldTool | null }) {
   const view = useOpenedView(photo.id);
   useEscape('form', () => view !== null && closeView());
-  if (tool) return <Options photoId={photo.id} tool={tool} />;
+  if (tool) return <Options photo={photo} tool={tool} />;
   if (view === 'all') return <AllFeatures photo={photo} />;
   if (view) return <FeatureValues photo={photo} id={view} />;
   return (
@@ -172,8 +196,13 @@ export function Values({
   return (
     <div
       data-bar={of}
-      // Another thing's values start at their top.
-      key={`${of} ${target.kind === 'step' ? target.step.id : ''} ${view}`}
+      // Another thing's values start at their top; a tool for the photo has
+      // the same whatever is selected.
+      key={
+        tool?.on === 'photo'
+          ? of
+          : `${of} ${target.kind === 'step' ? target.step.id : ''} ${view}`
+      }
       style={{ '--over': over ? HISTOGRAM : '0px' } as CSSProperties}
       onPointerDownCapture={pressedValue}
       className={cn(

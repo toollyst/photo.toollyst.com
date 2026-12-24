@@ -56,6 +56,32 @@ export const editorBeginner: Messages = {
     '지울 곳을 칠하세요. 빈 곳은 주변 모습으로 채워집니다.',
   'Start over': '다시 칠하기',
 
+  // features/area-tools, what is selected of the photo
+  'Draw on the photo': '사진 위에 그리기',
+  'Enter puts a cross on the photo and draws with it. The arrow keys move it.':
+    'Enter를 누르면 사진에 십자가 놓이고, 그 십자로 그립니다. 방향키로 옮깁니다.',
+  'What the next shape does': '다음 모양이 할 일',
+  'New selection': '새로 선택',
+  'Add to the selection': '선택에 더하기',
+  'Take from the selection': '선택에서 빼기',
+  'Keep where they cross': '겹친 곳만 남기기',
+  'Its shape': '모양 정하기',
+  Ratio: '비율',
+  'Width {{edge}}': '폭',
+  'Contrast {{edge}}': '대비',
+  'Smooth edge': '매끄러운 가장자리',
+  'Discard points': '점 버리기',
+  Options: '옵션',
+  'Tool: {name}': '도구: {name}',
+  'Selection {{title}}': '영역',
+  'Selection · {shape}': '영역 · {shape}',
+  Everything: '전체',
+  '{name}, {width} × {height} pixels': '{name}, {width} × {height}픽셀',
+  'What it was selected by is gone, so no line shows round it.':
+    '고를 때 본 것이 없어져 경계가 보이지 않습니다.',
+  'No pixel of the photo is in it by half or more, so no line shows round it.':
+    '절반 넘게 고른 픽셀이 사진에 없어 경계가 보이지 않습니다.',
+
   // features/add-items, widgets/add-sheet
   Shapes: '도형',
   Images: '이미지',

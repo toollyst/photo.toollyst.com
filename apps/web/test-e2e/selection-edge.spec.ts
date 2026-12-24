@@ -520,3 +520,41 @@ test('what an agent proposes to select is round its picture before it is accepte
   });
   expect(over).toBeGreaterThan(0);
 });
+
+test('until something is selected there is no canvas for the line, and no worker', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const names: string[] = [];
+    Object.assign(window, { __workers: names });
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        names.push(options?.name ?? '');
+      }
+    };
+  });
+  const selecting = () =>
+    page.evaluate(() =>
+      (window as unknown as { __workers: string[] }).__workers.filter((name) =>
+        name.startsWith('photo-selection'),
+      ),
+    );
+  await start(page);
+  await canvas(page, 600, 400);
+  const edge = edgeOf(page);
+  await expect(edge).toHaveAttribute('data-selection-edge', 'none');
+  // A tool that selects is no selection.
+  await page.keyboard.press('m');
+  await expect(page.locator('[data-area-stage]')).toBeVisible();
+  await expect(edge.locator('canvas')).toHaveCount(0);
+  expect(await selecting()).toEqual([]);
+
+  await selectArea(page, { kind: 'rect', xy: [0.2, 0.2, 0.4, 0.4] });
+  await edgeThere(page);
+  await expect(edge.locator('canvas')).toHaveCount(2);
+  expect((await selecting()).sort()).toEqual([
+    'photo-selection',
+    'photo-selection-line',
+  ]);
+});

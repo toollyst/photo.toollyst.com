@@ -1,25 +1,42 @@
 'use client';
 
 import {
+  AREA_KEYS,
   behindModal,
   dropPieces,
+  finishPieces,
   heldTool,
   isSupportedImage,
   isTypingTarget,
   keyCommand,
+  LAYER_KEYS,
   placePictureFile,
+  pressFeature,
   putDown,
   SELECT,
+  selectAllHere,
   selectionChanged,
   selectOne,
+  toolOf,
+  undoPiece,
   useEscape,
   usePhotoStore,
   usePieces,
 } from '@photo/editor';
 import { useEffect } from 'react';
 
+import { pointsGone } from '../../../shared/lib/lent-hand';
 import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
+import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
+
+/** What the keys for what is selected of the photo run, by their command. */
+const AREA_FEATURES = new Map(
+  (Object.keys(AREA_KEYS) as (keyof typeof AREA_KEYS)[]).map((feature) => [
+    AREA_KEYS[feature].id,
+    feature,
+  ]),
+);
 
 /**
  * Keys and pastes while the editor is open: a pasted picture (JPEG, PNG,
@@ -27,7 +44,9 @@ import { COLUMN_KEY } from '../../../shared/model/column-key';
  * own; anything else (a Photoshop file, a drawing, a HEIC photo, a LUT, a
  * project) is the studio's to open, as on Home. Escape leaves what is
  * going on, one thing a press: what waits to be finished, the tool in hand,
- * then what is selected. Enter finishes what waits.
+ * then the layer selected; what is selected of the picture stays (⌘D lets
+ * it go). Enter finishes what waits. With that, or a tool that selects it,
+ * in the column, Delete is never the layer's: it takes back the last point.
  */
 export function useEditorKeys(photoId: string) {
   const waiting = usePieces(photoId).length > 0;
@@ -44,8 +63,15 @@ export function useEditorKeys(photoId: string) {
     const selection = usePhotoStore.getState().photos[photoId]?.selection;
     if (!selection || selection.kind === 'output') return false;
     selectOne(photoId, { kind: 'output' });
+    // Not the photo pressed: what is selected of the picture is still there.
+    lookAtNearest(photoId);
     return true;
   });
+
+  // The hand was lent to come back to those points.
+  useEffect(() => {
+    if (!waiting) pointsGone();
+  }, [waiting]);
 
   // Something else selected: a tool that is for one thing (Crop) is put down.
   const selection = usePhotoStore((s) => s.photos[photoId]?.selection);
@@ -73,18 +99,46 @@ export function useEditorKeys(photoId: string) {
         toggleColumn(photoId);
         return;
       }
-      if (event.key !== 'Enter' || event.defaultPrevented) return;
-      if (!waiting || isTypingTarget(event.target)) return;
-      // A button's Enter presses it.
-      if (event.target instanceof Element && event.target.closest('button, a'))
+      if (event.defaultPrevented || isTypingTarget(event.target)) return;
+      const feature = AREA_FEATURES.get(keyCommand(event) ?? '');
+      if (feature && !behindModal()) {
+        event.preventDefault();
+        // The app's menu asks for all of it the same way, by the same key.
+        if (feature === 'select-all') selectAllHere();
+        else if (usePhotoStore.getState().photos[photoId]?.area) {
+          void pressFeature(photoId, feature);
+        }
         return;
+      }
+      if (event.key !== 'Enter' || !waiting) return;
+      // A button's Enter presses it; the stage's own is none.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('button, a')?.matches(':not([data-area-stage])')
+      ) {
+        return;
+      }
       event.preventDefault();
-      putDown(photoId);
+      const tool = toolOf(heldTool(photoId));
+      if (tool?.kind === 'held' && tool.keeps) finishPieces(photoId);
+      else putDown(photoId);
+    };
+    // Before the layers' own keys: it isn't the layer that is worked on.
+    const onDelete = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target) || behindModal()) return;
+      const back = event.key === 'Backspace' || event.key === 'Delete';
+      if (!back && keyCommand(event) !== LAYER_KEYS.delete.id) return;
+      const selecting = toolOf(heldTool(photoId))?.group === 'area';
+      if (!selecting && !isAboutArea(photoId)) return;
+      event.preventDefault();
+      if (selecting && back && waiting) undoPiece(photoId);
     };
     document.addEventListener('paste', onPaste, true);
+    document.addEventListener('keydown', onDelete, true);
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('paste', onPaste, true);
+      document.removeEventListener('keydown', onDelete, true);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [photoId, waiting]);

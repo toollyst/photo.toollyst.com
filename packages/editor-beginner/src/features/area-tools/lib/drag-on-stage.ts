@@ -1,0 +1,192 @@
+import { follow, panStage } from '@photo/editor';
+import type { Size } from '@photo/engine';
+
+import type { XY } from './box';
+import type { Held } from './keys';
+
+/** Where the pointer is on the photo, in the picture's pixels, past its edges too. */
+export type Where = {
+  at: XY;
+  keys: Held;
+  /** On the screen. */
+  client: XY;
+};
+
+/** A press on its way, as `dragOnStage` tells of it. */
+export type Moved = Where & {
+  /** Every place it went by since it was last told of; none when only a key changed. */
+  trail: XY[];
+  /** Gone far enough to be a drag. */
+  dragged: boolean;
+  /** Space is held: what is drawn moves with the hand. */
+  space: boolean;
+};
+
+export const keysOf = (event: {
+  shiftKey: boolean;
+  altKey: boolean;
+}): Held => ({ shift: event.shiftKey, alt: event.altKey });
+
+/** The pixel of a picture `frame` big, shown in `box`, under a point of the screen. */
+export const pixelAt = (box: DOMRect, frame: Size, { x, y }: XY): XY => ({
+  x: (x - box.left) * (frame.width / box.width),
+  y: (y - box.top) * (frame.height / box.height),
+});
+
+/** The photo as shown that a tool's part on the stage is on. */
+export const pictureUnder = (part: Element) =>
+  part.closest('[data-photo-shown]') ?? part;
+
+/** Nearer the stage's edge than this (CSS px), a drag moves the photo along. */
+const EDGE = 24;
+/** So fast at the edge itself, in CSS px a second, and up to twice past it. */
+const SPEED = 600;
+
+/** How far past the start of the stage's edge zone, 0 before it, 1 at the edge, 2 at the most. */
+const into = (distance: number) =>
+  Math.min(2, Math.max(0, (EDGE - distance) / EDGE));
+
+/**
+ * Follows a press on a tool's part of the stage in the picture's pixels:
+ * told anew when the photo moves under the hand (the wheel, a zoom) or ⇧, ⌥
+ * or Space changes. Near the stage's edge the photo comes along, as far as
+ * there is more of it. Escape, a call and a second finger call it off
+ * (`follow`); no edit is made on the way. False when another drag is on.
+ */
+export function dragOnStage(
+  event: React.PointerEvent<HTMLElement>,
+  {
+    photoId,
+    frame,
+    slop,
+    move,
+    end,
+  }: {
+    photoId: string;
+    frame: Size;
+    /** How far (CSS px) a press goes before it is a drag. */
+    slop: number;
+    move: (now: Moved) => void;
+    end: (done: boolean) => void;
+  },
+): boolean {
+  const { pointerId } = event;
+  const picture = pictureUnder(event.currentTarget);
+  const stage = event.currentTarget.closest('[data-stage]');
+  const press = { x: event.clientX, y: event.clientY };
+  let client = press;
+  let keys = keysOf(event);
+  let space = false;
+  let dragged = false;
+  let begun = false;
+  let box = picture.getBoundingClientRect();
+  let ticking = 0;
+
+  const tell = (places: readonly XY[] = [client]) => {
+    box = picture.getBoundingClientRect();
+    const trail = places.map((place) => pixelAt(box, frame, place));
+    const at = pixelAt(box, frame, client);
+    move({ at, trail, keys, client, dragged, space });
+  };
+
+  const onPointer = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    const now = { x: e.clientX, y: e.clientY };
+    const still = now.x === client.x && now.y === client.y;
+    client = now;
+    keys = keysOf(e);
+    dragged ||= Math.hypot(now.x - press.x, now.y - press.y) >= slop;
+    // Let go of where it was told of already.
+    if (e.type === 'pointerup' && still) return;
+    // A fast hand goes by more places than there are frames.
+    const all = e.getCoalescedEvents?.() ?? [];
+    tell(all.length ? all.map((c) => ({ x: c.clientX, y: c.clientY })) : [now]);
+  };
+
+  // Before the hand (Space) and the menu bar (⌥): the keys are the drag's.
+  const onKey = (e: KeyboardEvent) => {
+    const down = e.type === 'keydown';
+    if (e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (space === down) return;
+      space = down;
+    } else if (e.key === 'Shift' || e.key === 'Alt') {
+      if (e.key === 'Alt') e.preventDefault();
+      keys = keysOf(e);
+    } else return;
+    tell([]);
+  };
+
+  let last = performance.now();
+  const tick = (now: number) => {
+    ticking = requestAnimationFrame(tick);
+    const seconds = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const before = box;
+    box = picture.getBoundingClientRect();
+    if (dragged && stage) {
+      const room = stage.getBoundingClientRect();
+      // Toward an edge, not where it was pressed near one.
+      const pull = (
+        [from, to]: readonly [number, number],
+        [start, stop]: readonly [number, number],
+        [pressed, at]: readonly [number, number],
+      ) =>
+        from < start && at < pressed
+          ? into(at - start)
+          : to > stop && at > pressed
+            ? -into(stop - at)
+            : 0;
+      const x = pull(
+        [box.left, box.right],
+        [room.left, room.right],
+        [press.x, client.x],
+      );
+      const y = pull(
+        [box.top, box.bottom],
+        [room.top, room.bottom],
+        [press.y, client.y],
+      );
+      if (x || y) {
+        const by = SPEED * seconds;
+        panStage(photoId, x * by, y * by);
+      }
+    }
+    const moved =
+      box.left !== before.left ||
+      box.top !== before.top ||
+      box.width !== before.width;
+    if (moved && dragged) tell();
+  };
+
+  const POINTER = ['pointermove', 'pointerup'] as const;
+  const KEYS = ['keydown', 'keyup'] as const;
+  for (const type of POINTER) window.addEventListener(type, onPointer, true);
+  for (const type of KEYS) window.addEventListener(type, onKey, true);
+  const stop = () => {
+    cancelAnimationFrame(ticking);
+    for (const type of POINTER) {
+      window.removeEventListener(type, onPointer, true);
+    }
+    for (const type of KEYS) window.removeEventListener(type, onKey, true);
+  };
+
+  follow(event, {
+    // An area is no layer's: none of them going away ends it.
+    of: [],
+    slop,
+    start: () => {
+      begun = true;
+      ticking = requestAnimationFrame(tick);
+      tell();
+    },
+    move: () => {},
+    end: (done) => {
+      stop();
+      end(done);
+    },
+  });
+  if (!begun) stop();
+  return begun;
+}

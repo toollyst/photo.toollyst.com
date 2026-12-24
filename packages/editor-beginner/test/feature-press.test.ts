@@ -20,12 +20,18 @@ const using = (word: RegExp) =>
  * A feature pressed by name goes one way, which says how it went once:
  * `pressFeature` (its own tests are the editor's), from the one place that
  * draws the features' buttons. So a feature turned on later is pressed the
- * same way with nothing more to write.
+ * same way with nothing more to write. What is selected of the photo has
+ * keys for its features (⌘A, ⌘D, ⇧⌘I) and tiles in a phone's row: they
+ * press them the same way.
  */
-test('every feature’s button is drawn, and pressed, in one place', () => {
+test('every feature’s button is drawn in one place, and pressed one way', () => {
   expect(Object.keys(sources).length).toBeGreaterThan(80);
   const features = 'widgets/column/ui/features.tsx';
   expect(using(/data-feature/)).toEqual([features]);
-  expect(using(/pressFeature\(/)).toEqual([features]);
+  expect(using(/pressFeature\(/).sort()).toEqual([
+    'features/area-tools/ui/area-options.tsx',
+    'pages/beginner-editor/lib/use-editor-keys.ts',
+    features,
+  ]);
   expect(using(/runFeature\(/)).toEqual([]);
 });

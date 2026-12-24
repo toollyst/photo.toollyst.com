@@ -29,7 +29,7 @@ import {
   featureGroups,
 } from '../../../shared/model/feature-list';
 import { triedHeld } from '../../../shared/model/held';
-import { useTarget } from '../../../shared/model/looking';
+import { type Target, useTarget } from '../../../shared/model/looking';
 import {
   closeView,
   leaveViews,
@@ -220,21 +220,30 @@ export function AutoWhiteBalance({ photo }: { photo: Photo }) {
   );
 }
 
+/** What else can be done with one kind of thing: a row each. */
+export function FeatureRows({
+  photo,
+  of,
+}: {
+  photo: Photo;
+  of: Target['kind'];
+}) {
+  const features = useFeatures(photo.id, photo);
+  return (
+    <Groups
+      photo={photo}
+      groups={featureGroups(features, of, of === 'photo' ? BEFORE : [])}
+    />
+  );
+}
+
 /** What else can be done with what the column is about, under its values, and the way to it all. */
 export function FeatureList({ photo }: { photo: Photo }) {
   const t = useT();
   const { target } = useTarget(photo);
-  const features = useFeatures(photo.id, photo);
   return (
     <div className="grid grid-cols-1 gap-1 pr-2 pb-2">
-      <Groups
-        photo={photo}
-        groups={featureGroups(
-          features,
-          target.kind,
-          target.kind === 'photo' ? BEFORE : [],
-        )}
-      />
+      <FeatureRows photo={photo} of={target.kind} />
       <Button
         variant="outline"
         size="sm"

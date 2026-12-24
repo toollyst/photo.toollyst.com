@@ -12,6 +12,7 @@ import {
 import { ChevronDownIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { areaName } from '../../../shared/lib/area-name';
 import {
   boardName,
   lookAt,
@@ -33,9 +34,11 @@ function useNameOf(photo: Photo) {
               getTool(target.step.toolId)?.name ??
               'Layer',
           )
-        : target.kind === 'photos'
-          ? t('{count} open photos', { count: target.count })
-          : t('Photo');
+        : target.kind === 'area'
+          ? areaName(target.area, t)
+          : target.kind === 'photos'
+            ? t('{count} open photos', { count: target.count })
+            : t('Photo');
 }
 
 const WORDS = 'text-(length:--text-ui)/4 font-medium';
@@ -133,6 +136,9 @@ export function Title({
     : view === 'all'
       ? msg('All features')
       : view && getFeature(view)?.name;
+  // A tool that selects a part of the picture is about that part alone,
+  // whatever layer is selected.
+  const selects = tool?.group === 'area';
   const about = tool?.on === 'photo' ? ({ kind: 'photo' } as const) : target;
   const step = target.kind === 'step' ? target.step : null;
   return (
@@ -143,7 +149,11 @@ export function Title({
       )}
     >
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5">
-        {using ? (
+        {using && selects ? (
+          <span className={cn(WORDS, 'whitespace-nowrap')}>
+            {photo.area ? nameOf({ kind: 'area', area: photo.area }) : t(using)}
+          </span>
+        ) : using ? (
           <>
             {/* Whole, whatever it works on is called. */}
             <span className={cn(WORDS, 'shrink-0 whitespace-nowrap')}>

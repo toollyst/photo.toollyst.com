@@ -70,6 +70,7 @@ test('lists what works on what is selected, and what else that could be', async 
   expect(await listed(page)).toEqual([
     'auto-settings',
     'lens-profile',
+    'select-all',
     'add-artboard',
     'stamp',
   ]);
@@ -162,35 +163,25 @@ test('a layer with one thing on it lists that thing’s, picked on the photo or 
   await expect(toasts(page)).toHaveCount(0);
 });
 
-test('an area an agent selects is no target: nothing here draws it yet', async ({
+test('a part of the photo selected: all but it, and nothing, and nothing yet that uses one', async ({
   page,
 }) => {
   await page.goto('/');
   await openWithPicker(page, [scene()]);
   await add(page, 'layer:shape', box(0.1, 0.1));
-  const onArea = async () => {
-    const { data } = await auto(page, 'get_features', {
-      photoId: null,
-      select: null,
-      picked: null,
-    });
-    return (data.on as Record<string, string[]>).area ?? [];
-  };
   const title = column(page).getByRole('heading', { level: 2 });
-  const seen = async () => ({
-    title: await title.textContent(),
-    listed: await listed(page),
-  });
-  const shape = await seen();
   await onThePhoto(page, 0.95, 0.95);
-  const photo = await seen();
-  expect(await onArea()).toEqual([]);
+  expect(await listed(page)).toContain('select-all');
+  await feature(page, 'select-all').click();
+  await expect(title).toHaveText('Selection · Everything');
+  expect(await listed(page)).toEqual(['invert-area', 'deselect']);
 
+  // An agent's is a target the same way.
   await auto(page, 'select_area', {
     photoId: null,
-    kind: 'all',
+    kind: 'ellipse',
     how: 'replace',
-    xy: null,
+    xy: [0.4, 0.4, 0.3, 0.3],
     tolerance: null,
     contiguous: null,
     layerId: null,
@@ -201,26 +192,30 @@ test('an area an agent selects is no target: nothing here draws it yet', async (
     people: null,
     mask: null,
   });
-  // It is there, for the agent.
-  expect((await onArea()).join()).toContain('deselect');
-  expect(await seen()).toEqual(photo);
+  await expect(title).toHaveText('Selection · Ellipse');
+  await feature(page, 'invert-area').click();
+  await expect(title).toHaveText('Selection');
+
+  // The layer pressed, the photo pressed, and the area again from the list.
   await onThePhoto(page, 0.2, 0.2);
-  expect(await seen()).toEqual(shape);
-  await expect(
-    column(page).getByText('Selection', { exact: true }),
-  ).toHaveCount(0);
-  // Nor is it among what else that could be, or behind All features.
+  await expect(title).toHaveText('Shape');
+  await onThePhoto(page, 0.95, 0.95);
+  await expect(title).toHaveText('Photo');
+  await onThePhoto(page, 0.2, 0.2);
   await title.getByRole('button').click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Photo']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Selection', 'Photo']);
+  await page.getByRole('menuitem', { name: 'Selection' }).click();
+  await expect(title).toHaveText('Selection');
+
+  // What finds an area and what uses one come with their own items.
+  await column(page).getByRole('button', { name: 'All features' }).click();
+  expect(await listed(page)).toEqual(['invert-area', 'deselect']);
   await page.keyboard.press('Escape');
   await onThePhoto(page, 0.95, 0.95);
   await column(page).getByRole('button', { name: 'All features' }).click();
   const all = await listed(page);
   for (const id of [
-    'select-all',
     'select-sky',
-    'deselect',
-    'invert-area',
     'delete-area',
     'mask-from-area',
     'copy-area',
@@ -228,6 +223,12 @@ test('an area an agent selects is no target: nothing here draws it yet', async (
   ]) {
     expect(all).not.toContain(id);
   }
+  await page.keyboard.press('Escape');
+  await onThePhoto(page, 0.2, 0.2);
+  await title.getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Selection' }).click();
+  await feature(page, 'deselect').click();
+  await expect(title).toHaveText('Shape');
 });
 
 test('a press does it, one undo each: the photo, a shape, a layer, several', async ({

@@ -1,4 +1,10 @@
-import { type HeldTool, heldTool, putDown, toolOf } from '@photo/editor';
+import {
+  type HeldTool,
+  heldTool,
+  putDown,
+  type ToolGroup,
+  toolOf,
+} from '@photo/editor';
 import { settings } from '@photo/editor/platform';
 import { create } from 'zustand';
 
@@ -29,6 +35,8 @@ type ColumnState = Kept & {
   shutOn: string | null;
   /** On a phone, which has no column: its sheet, with the same in it, is up. */
   sheet: boolean;
+  /** There, the rest of the options of a group's tools, past their row, are up in it. */
+  options: ToolGroup | null;
 };
 
 const KEY = 'toollyst:column';
@@ -60,6 +68,7 @@ export const useColumn = create<ColumnState>(() => ({
   forLayer: false,
   shutOn: null,
   sheet: false,
+  options: null,
 }));
 
 /** Changes what is kept, and keeps it. */
@@ -119,18 +128,37 @@ export const columnShown = (
 /**
  * Whether a phone's sheet is up: as it was opened, or for a tool whose
  * options take more than the row under the photo. One whose options are
- * that row has the sheet out of its way.
+ * that row has the sheet out of its way, until the rest of them are asked
+ * for.
  */
-export const sheetShown = (state: Pick<ColumnState, 'sheet'>, held: string) => {
+export const sheetShown = (
+  state: Pick<ColumnState, 'sheet' | 'options'>,
+  held: string,
+) => {
   const tool = toolWithOptions(held);
-  return tool ? !tool.Row : state.sheet;
+  if (!tool) return state.sheet;
+  return !tool.Row || state.options === tool.group;
 };
 
 export const openSheet = () => useColumn.setState({ sheet: true });
 
-/** The phone's sheet goes; a tool whose options it held is put down, what it did kept. */
+/** All the options of the tool in hand, in the phone's sheet. */
+export function openOptions(photoId: string) {
+  const tool = toolWithOptions(heldTool(photoId));
+  if (tool) useColumn.setState({ options: tool.group });
+}
+
+/**
+ * The phone's sheet goes. A tool whose options are all in it is put down,
+ * what it did kept; one with a row is in hand there still.
+ */
 export function closeSheet(photoId: string) {
-  if (toolWithOptions(heldTool(photoId))) putDown(photoId);
+  const tool = toolWithOptions(heldTool(photoId));
+  if (tool?.Row) {
+    useColumn.setState({ options: null });
+    return;
+  }
+  if (tool) putDown(photoId);
   useColumn.setState({ sheet: false });
 }
 
@@ -140,6 +168,7 @@ export function toggleColumn(photoId: string) {
   const layout = windowLayout();
   if (layout === 'phone') {
     if (sheetShown(useColumn.getState(), held)) closeSheet(photoId);
+    else if (toolWithOptions(held)) openOptions(photoId);
     else openSheet();
     return;
   }
@@ -160,7 +189,10 @@ export const showColumnForLayer = () =>
  * phone's sheet, up for the values, has gone for its options.
  */
 export function toolChanged(held: string) {
-  const { shutOn, sheet } = useColumn.getState();
+  const { shutOn, sheet, options } = useColumn.getState();
+  const tool = toolWithOptions(held);
   if (shutOn && shutOn !== held) useColumn.setState({ shutOn: null });
-  if (sheet && toolWithOptions(held)) useColumn.setState({ sheet: false });
+  if (sheet && tool) useColumn.setState({ sheet: false });
+  // Another tool of the same group: its own options are up there now.
+  if (options && options !== tool?.group) useColumn.setState({ options: null });
 }

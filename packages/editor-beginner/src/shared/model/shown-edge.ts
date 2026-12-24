@@ -1,4 +1,4 @@
-import type { Area } from '@photo/engine';
+import type { Area, Size } from '@photo/engine';
 import { create } from 'zustand';
 
 /*
@@ -7,16 +7,28 @@ import { create } from 'zustand';
  * hand has pushed it and not let go.
  */
 
+/** A shape just drawn and selected: its own line, until the selection's is there. */
+export type JustDrawn = {
+  photoId: string;
+  /** The selection it made. */
+  area: Area;
+  /** Its line, in pixels of a picture `frame` big. */
+  d: string;
+  frame: Size;
+};
+
 type ShownEdge = {
   /** By photo: the selection the line on the stage is round. */
   round: Readonly<Record<string, Area | undefined>>;
   /** The selection being dragged, in the picture's pixels. */
   dragged: { photoId: string; x: number; y: number } | null;
+  drawn: JustDrawn | null;
 };
 
 export const useShownEdge = create<ShownEdge>(() => ({
   round: {},
   dragged: null,
+  drawn: null,
 }));
 
 export const noteEdge = (photoId: string, area: Area | undefined) => {
@@ -29,3 +41,6 @@ export const noteEdge = (photoId: string, area: Area | undefined) => {
 /** Moves the line with the hand; null: let go, it is where the selection is. */
 export const dragEdge = (dragged: ShownEdge['dragged']) =>
   useShownEdge.setState({ dragged });
+
+/** Keeps the line just drawn where it is until the selection it made has its own. */
+export const noteDrawn = (drawn: JustDrawn) => useShownEdge.setState({ drawn });

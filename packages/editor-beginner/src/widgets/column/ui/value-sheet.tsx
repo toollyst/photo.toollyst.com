@@ -118,7 +118,10 @@ export function ValueSheet({
   const { by, onPointerDown } = usePull(close);
 
   useEscape('form', () => {
-    if (!shown || tool) return false;
+    if (!shown) return false;
+    // The rest of a tool's options goes before the tool does.
+    if (tool?.Row) close();
+    if (tool) return !!tool.Row;
     // What is open in it goes back first.
     if (!closeView()) close();
     return true;
@@ -149,6 +152,7 @@ export function ValueSheet({
       inert={!shown}
       style={{
         height: tool ? undefined : share,
+        maxHeight: tool?.Row ? share : undefined,
         translate: by === null ? undefined : `0 ${by}px`,
       }}
       className={cn(

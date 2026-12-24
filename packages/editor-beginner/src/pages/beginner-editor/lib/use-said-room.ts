@@ -41,7 +41,8 @@ export function useToolChanges(photoId: string) {
   useEffect(
     () =>
       useTools.subscribe(() => {
-        toolChanged(heldTool(photoId));
+        // Taken for another, one is down for a moment: what is in hand after.
+        queueMicrotask(() => toolChanged(heldTool(photoId)));
       }),
     [photoId],
   );

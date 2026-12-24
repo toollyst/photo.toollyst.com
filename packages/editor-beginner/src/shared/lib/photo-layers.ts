@@ -20,6 +20,7 @@ import {
 
 import { useBeginner } from '../model/beginner';
 import { showColumnForLayer } from '../model/column';
+import { giveHandBack, pressHand } from './lent-hand';
 
 /** The layers the photo's own values and tools work with: they belong to the photo. */
 export const PHOTO_LAYERS = {
@@ -102,10 +103,13 @@ export const selectPhoto = (photoId: string) =>
 
 /**
  * A tool's tile or key: it is taken in hand, or put down when it was, and
- * the sheet open over the photo closes.
+ * the sheet open over the photo closes. The hand is only lent while an
+ * outline's points wait: they, and their tool, are still there after.
  */
 export function pressTool(photoId: string, id: string) {
   useBeginner.getState().setSheet(null);
+  if (id === 'hand' && pressHand(photoId)) return;
+  giveHandBack();
   toggleTool(photoId, id);
 }
 

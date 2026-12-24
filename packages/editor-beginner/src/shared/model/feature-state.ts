@@ -53,21 +53,21 @@ export const FEATURE_STATE = {
   'auto-align-layers': 'on',
   'auto-blend-layers': 'on',
   'match-exposure': 'on',
+  'select-all': 'on',
+  'invert-area': 'on',
+  deselect: 'on',
 
   'camera-raw': 'screen',
   'pick-white-balance': 'screen',
+  // The tools that draw a selection.
+  'select-rect': 'screen',
+  'select-ellipse': 'screen',
+  'select-lasso': 'screen',
+  'magnetic-lasso': 'screen',
 
   straighten: 'S-15',
 
   'history-brush': 'S-18',
-
-  'select-rect': 'S-20',
-  'select-ellipse': 'S-20',
-  'select-lasso': 'S-20',
-  'magnetic-lasso': 'S-20',
-  'select-all': 'S-20',
-  deselect: 'S-20',
-  'invert-area': 'S-20',
 
   'select-subject': 'S-21',
   'select-sky': 'S-21',

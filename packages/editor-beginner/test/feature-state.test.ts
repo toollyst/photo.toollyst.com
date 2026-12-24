@@ -13,13 +13,21 @@ describe('which features the editor offers', () => {
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
-    expect(on).toHaveLength(31);
-    // The photo's values and their dropper: not a line in the lists too.
+    expect(on).toHaveLength(34);
+    // The photo's values and their dropper, and the tools that draw a
+    // selection: not a line in the lists too.
     expect(
       Object.entries(FEATURE_STATE).flatMap(([id, state]) =>
         state === 'screen' ? [id] : [],
       ),
-    ).toEqual(['camera-raw', 'pick-white-balance']);
+    ).toEqual([
+      'camera-raw',
+      'pick-white-balance',
+      'select-rect',
+      'select-ellipse',
+      'select-lasso',
+      'magnetic-lasso',
+    ]);
   });
 
   test('those on, by what they are for', () => {
@@ -32,22 +40,21 @@ describe('which features the editor offers', () => {
       layer: on('layer'),
       several: on('several'),
       photos: on('photos'),
+      area: on('area'),
     }).toEqual({
-      photo: 7,
+      photo: 8,
       text: 1,
       shape: 7,
       layer: 8,
       several: 7,
       photos: 1,
+      area: 2,
     });
   });
 
-  test('none that works on an area: the area isn’t drawn yet', () => {
+  test('none yet that finds an area, or uses one', () => {
     for (const id of [
-      'select-all',
       'select-sky',
-      'deselect',
-      'invert-area',
       'delete-area',
       'mask-from-area',
       'copy-area',

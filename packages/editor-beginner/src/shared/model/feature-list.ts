@@ -10,6 +10,7 @@ const ON: Record<Target['kind'], readonly FeatureTarget[]> = {
   photos: ['photos'],
   many: ['several', 'layer'],
   step: ['picture', 'text', 'shape', 'layer'],
+  area: ['area'],
 };
 
 /** A layer's features that take all that is picked, not the one selected. */

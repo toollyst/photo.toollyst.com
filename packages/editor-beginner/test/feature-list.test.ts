@@ -120,6 +120,7 @@ describe('the features the column lists', () => {
     const groups = featureGroups(all, 'photo');
     expect(groups.map(({ id }) => id)).toEqual([
       'adjust',
+      'select',
       'canvas',
       'convert',
       'words',
@@ -128,6 +129,16 @@ describe('the features the column lists', () => {
     expect(ids(featureGroups(all, 'photo', ['auto-settings']))).not.toContain(
       'auto-settings',
     );
+  });
+
+  test('of a part of the picture: all but it, and nothing', () => {
+    const photo = withOne('layer:text');
+    expect(ids(featureGroups(featuresFor(photo), 'area'))).toEqual([]);
+    runFeature('p', 'select-all');
+    expect(ids(featureGroups(featuresFor(now()), 'area'))).toEqual([
+      'invert-area',
+      'deselect',
+    ]);
   });
 
   test('one that asks for something first shows once its form is registered', () => {
@@ -143,7 +154,8 @@ describe('the features the column lists', () => {
   test('is short of nothing: every feature on shows for what it is on', () => {
     const on = FEATURES.filter(({ id }) => isOn(id));
     for (const [target, count] of [
-      ['photo', 7],
+      ['photo', 8],
+      ['area', 2],
       ['photos', 1],
       ['many', 8],
       ['step', 16],

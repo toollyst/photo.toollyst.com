@@ -1,4 +1,10 @@
-import { BRUSH_KEYS, type KeyGroup, LAYER_KEYS, msg } from '@photo/editor';
+import {
+  AREA_KEYS,
+  BRUSH_KEYS,
+  type KeyGroup,
+  LAYER_KEYS,
+  msg,
+} from '@photo/editor';
 
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
@@ -22,6 +28,10 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       VIEW_KEYS.hand,
       COLUMN_KEY,
     ],
+  },
+  {
+    name: msg('Selection'),
+    keys: Object.values(AREA_KEYS),
   },
   {
     name: msg('Layers'),

@@ -322,7 +322,7 @@ test('the dock points, makes and undoes; the tools on the photo are in the colum
     await tiles
       .getByRole('button')
       .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label'))),
-  ).toEqual(['Erase', 'Crop']);
+  ).toEqual(['Rectangle', 'Erase', 'Crop']);
   // The view's bar only zooms.
   await expect(
     topBar.getByRole('toolbar', { name: 'Zoom' }).getByRole('button'),

@@ -19,6 +19,7 @@ import {
 } from 'react';
 
 import { noteEdge, useShownEdge } from '../../../shared/model/shown-edge';
+import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
 import { EdgeLine } from '../lib/edge-line';
 
 const CALM = '(prefers-reduced-motion: reduce)';
@@ -59,16 +60,27 @@ export function SelectionEdge({
   const line = useRef<EdgeLine | null>(null);
   /** Counts the workers that stopped: their canvases draw no more. */
   const [lives, setLives] = useState(0);
+  /** Something was selected: until then there is no line, nor canvas or worker for one. */
+  const [needed, setNeeded] = useState(false);
   const draft = useProposalStore((s) => s.proposals[photo.id]?.draft) ?? null;
   const looking = useProposalCompare((s) => s.holding);
   const own = useSelectionMask(photo.id, 'photo', photo);
   const proposed = useSelectionMask(photo.id, 'proposal', draft);
   const overDraft = !!draft && !looking;
   const { area } = overDraft ? draft : photo;
+  if (area && !needed) setNeeded(true);
   const held = area ? (overDraft ? proposed : own) : null;
   const view = useStageView((s) => s.views[photo.id]);
   const dragged = useShownEdge((s) =>
     s.dragged?.photoId === photo.id ? s.dragged : null,
+  );
+  // What was just drawn, until the line of the selection it made is there.
+  const drawn = useShownEdge((s) =>
+    s.drawn?.photoId === photo.id &&
+    s.drawn.area === photo.area &&
+    s.round[photo.id] !== s.drawn.area
+      ? s.drawn
+      : null,
   );
   const marches = useMarches();
   const photoId = photo.id;
@@ -81,7 +93,7 @@ export function SelectionEdge({
   // biome-ignore lint/correctness/useExhaustiveDependencies: anew once its worker stopped
   useLayoutEffect(() => {
     const element = box.current;
-    if (!element) return;
+    if (!element || !needed) return;
     const made = new EdgeLine(element, (area) => noteEdge(photoId, area));
     line.current = made;
     const sizes = new ResizeObserver(() => made.look());
@@ -94,7 +106,7 @@ export function SelectionEdge({
       line.current = null;
       noteEdge(photoId, undefined);
     };
-  }, [photoId, lives]);
+  }, [photoId, lives, needed]);
 
   const pushed = (held && area && pushBetween(held.area, area)) || NOWHERE;
   const x = pushed.x + (dragged?.x ?? 0);
@@ -113,24 +125,33 @@ export function SelectionEdge({
         !away,
       );
     }
-  }, [photoId, lives, area, held, x, y, away, view]);
+  }, [photoId, lives, needed, area, held, x, y, away, view]);
 
   const shows = !!area && !away;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the new worker is told too
   useEffect(() => {
     line.current?.march(marches && shows);
-  }, [lives, marches, shows]);
+  }, [lives, needed, marches, shows]);
 
   return (
-    <div
-      ref={box}
-      aria-hidden="true"
-      className={cn(
-        'pointer-events-none absolute inset-0',
-        // Over the picture proposed, which is over all else on the photo.
-        overDraft && 'z-11',
-        !shows && 'invisible',
-      )}
-    />
+    <>
+      <div
+        ref={box}
+        aria-hidden="true"
+        // What it is now, `EdgeLine` says from then on.
+        data-selection-edge="none"
+        className={cn(
+          'pointer-events-none absolute inset-0',
+          // Over the picture proposed, which is over all else on the photo.
+          overDraft && 'z-11',
+          !shows && 'invisible',
+        )}
+      />
+      {drawn && shows && !overDraft ? (
+        <OnPicture frame={drawn.frame}>
+          <DrawnLine d={drawn.d} />
+        </OnPicture>
+      ) : null}
+    </>
   );
 }

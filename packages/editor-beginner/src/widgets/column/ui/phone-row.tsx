@@ -1,17 +1,74 @@
 'use client';
 
-import { cn, type Photo, putDown, useHeldTool, useT } from '@photo/editor';
+import {
+  cn,
+  finishPieces,
+  type HeldTool,
+  type Photo,
+  putDown,
+  useHeldTool,
+  useT,
+} from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@photo/ui/components/dropdown-menu';
+import { ChevronDownIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
+
+import { pressTool } from '../../../shared/lib/photo-layers';
 
 import { useStill } from '../../../shared/lib/use-still';
 import { openSheet, toolWithOptions } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
 import { TargetName } from './title';
-import { ToolRow } from './tool-row';
-import { GroupTools } from './values';
+import { ToolRow, toolsIn } from './tool-row';
 
 const ROW = 'flex h-13 items-center gap-2 px-3';
+
+/** The name of the tool in hand; one of several in its group is picked from here. */
+function ToolName({ photoId, tool }: { photoId: string; tool: HeldTool }) {
+  const t = useT();
+  const all = toolsIn(tool.group);
+  if (all.length < 2) {
+    return (
+      <h2 className="shrink-0 text-(length:--text-ui) font-medium whitespace-nowrap">
+        {t(tool.name)}
+      </h2>
+    );
+  }
+  const Icon = tool.icon;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={t('Tool: {name}', { name: t(tool.name) })}
+        className="flex h-9 shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+      >
+        <Icon className="size-4" />
+        <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top" className="w-max">
+        {all.map((each) => {
+          const Own = each.icon;
+          return (
+            <DropdownMenuItem
+              key={each.id}
+              data-tool={each.id}
+              onClick={() => each.id !== tool.id && pressTool(photoId, each.id)}
+              className="pointer-coarse:min-h-11"
+            >
+              <Own />
+              {t(each.name)}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /**
  * On a phone, the one line over the dock: the layers, what is selected and
@@ -36,17 +93,25 @@ export function PhoneRow({
   const opens = target.kind === 'photo' ? 0 : target.kind === 'step' ? 1 : 2;
 
   if (tool?.Row) {
+    const End = tool.RowEnd;
     return (
       <div className={className}>
         <section data-bar={tool.id} aria-label={t(tool.name)} className={ROW}>
-          <h2 className="shrink-0 text-(length:--text-ui) font-medium whitespace-nowrap">
-            {t(tool.name)}
-          </h2>
-          <GroupTools photoId={photo.id} tool={tool} />
-          <tool.Row photoId={photo.id} />
+          <ToolName photoId={photo.id} tool={tool} />
+          {End ? (
+            <>
+              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 scrollbar-none">
+                <tool.Row photoId={photo.id} />
+              </div>
+              <End photoId={photo.id} />
+            </>
+          ) : (
+            <tool.Row photoId={photo.id} />
+          )}
           <Button
             size="sm"
-            onClick={() => putDown(photo.id)}
+            // An outline is closed, and its tool stays for the next one.
+            onClick={() => finishPieces(photo.id) || putDown(photo.id)}
             className="shrink-0 pointer-coarse:h-11"
           >
             {t('Done')}

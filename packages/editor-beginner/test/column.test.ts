@@ -24,6 +24,7 @@ const {
   closeSheet,
   columnShown,
   columnWidth,
+  openOptions,
   sheetShown,
   showColumnForLayer,
   startsFolded,
@@ -72,6 +73,7 @@ beforeEach(() => {
     forLayer: false,
     shutOn: null,
     sheet: false,
+    options: null,
   });
 });
 
@@ -178,6 +180,40 @@ describe('the sheet a phone has for the column', () => {
     expect(sheet()).toBe(true);
     closeSheet('a');
     expect(heldTool('a')).toBe(SELECT);
+    expect(sheet()).toBe(false);
+  });
+
+  test('holds the rest of a row’s options until it closes, the tool still in hand', () => {
+    const area = {
+      Options: () => null,
+      Row: () => null,
+      group: 'area',
+    } as const;
+    registerTools([
+      held(SELECT),
+      held('rect', area),
+      held('ellipse', area),
+      held('erase', { Options: () => null, Row: () => null }),
+    ]);
+    takeTool('a', 'rect');
+    toolChanged('rect');
+    expect(sheet()).toBe(false);
+    openOptions('a');
+    expect(sheet()).toBe(true);
+    // Another tool of its group is picked in it.
+    takeTool('a', 'ellipse');
+    toolChanged('ellipse');
+    expect(sheet()).toBe(true);
+    closeSheet('a');
+    expect(sheet()).toBe(false);
+    expect(heldTool('a')).toBe('ellipse');
+    // One of another group has its own.
+    openOptions('a');
+    takeTool('a', 'erase');
+    toolChanged('erase');
+    expect(sheet()).toBe(false);
+    takeTool('a', 'rect');
+    toolChanged('rect');
     expect(sheet()).toBe(false);
   });
 

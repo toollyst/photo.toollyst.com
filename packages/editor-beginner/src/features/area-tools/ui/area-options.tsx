@@ -1,0 +1,259 @@
+'use client';
+
+import {
+  dropPieces,
+  finishPieces,
+  msg,
+  pressFeature,
+  usePhotoStore,
+  usePieces,
+  useT,
+} from '@photo/editor';
+import { Button } from '@photo/ui/components/button';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@photo/ui/components/native-select';
+import { Switch } from '@photo/ui/components/switch';
+import { NumberInput } from '@photo/ui-fields';
+import {
+  ContrastIcon,
+  RotateCcwIcon,
+  SlidersHorizontalIcon,
+  SquareXIcon,
+} from 'lucide-react';
+import { useId, useMemo } from 'react';
+
+import { openOptions } from '../../../shared/model/column';
+import { BarTile } from '../../../shared/ui/glass';
+import { type Fit, setAreaOptions, useAreaTools } from '../model/options';
+import { canClose } from '../model/select';
+import { ChangeButtons } from './change-buttons';
+
+/** What a tool draws with: a box, or an outline bit by bit. */
+export type Way = 'rect' | 'ellipse' | 'lasso' | 'polygon' | 'magnetic';
+
+const isBox = (way: Way) => way === 'rect' || way === 'ellipse';
+
+const FITS: { fit: Fit; label: string }[] = [
+  { fit: 'free', label: msg('Free') },
+  { fit: 'ratio', label: msg('Ratio') },
+  { fit: 'size', label: msg('Pixels') },
+];
+
+const NUMBER =
+  'min-w-0 flex-1 [&>input]:pointer-coarse:h-11 [&>input]:disabled:opacity-50';
+
+/** How a box is held: to a ratio, or in a size of its own. */
+function FitRow() {
+  const t = useT();
+  const { fit, ratio, size } = useAreaTools();
+  const at = fit === 'ratio' ? ratio : size;
+  const least = fit === 'ratio' ? 0.01 : 1;
+  const set = (change: Partial<typeof at>) =>
+    setAreaOptions({
+      [fit === 'ratio' ? 'ratio' : 'size']: { ...at, ...change },
+    });
+  return (
+    <div className="flex items-center gap-1.5">
+      <NativeSelect
+        size="sm"
+        aria-label={t('Its shape')}
+        value={fit}
+        onChange={(event) => setAreaOptions({ fit: event.target.value as Fit })}
+        className="shrink-0 [&>select]:text-xs pointer-coarse:[&>select]:h-11!"
+      >
+        {FITS.map((each) => (
+          <NativeSelectOption key={each.fit} value={each.fit}>
+            {t(each.label)}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <fieldset disabled={fit === 'free'} className="contents">
+        <NumberInput
+          key={`${fit} width`}
+          label={t('Width')}
+          value={at.width}
+          min={least}
+          max={300000}
+          onChange={(width) => set({ width })}
+          className={NUMBER}
+        />
+        <span
+          aria-hidden="true"
+          className="shrink-0 text-xs text-muted-foreground"
+        >
+          {fit === 'ratio' ? ':' : '×'}
+        </span>
+        <NumberInput
+          key={`${fit} height`}
+          label={t('Height')}
+          value={at.height}
+          min={least}
+          max={300000}
+          onChange={(height) => set({ height })}
+          className={NUMBER}
+        />
+      </fieldset>
+    </div>
+  );
+}
+
+/** How the magnetic lasso looks for an edge. */
+function EdgeRow() {
+  const t = useT();
+  const { width, contrast } = useAreaTools();
+  const id = useId();
+  const fields = [
+    {
+      name: t('Width', undefined, 'edge'),
+      value: width,
+      min: 0.1,
+      max: 10,
+      step: 0.1,
+      set: (next: number) => setAreaOptions({ width: next }),
+    },
+    {
+      name: t('Contrast', undefined, 'edge'),
+      value: contrast,
+      min: 0,
+      max: 100,
+      step: 1,
+      set: (next: number) => setAreaOptions({ contrast: next }),
+    },
+  ];
+  return (
+    <div className="flex items-center gap-1.5">
+      {fields.map(({ name, value, min, max, step, set }, index) => (
+        <div key={name} className="flex min-w-0 flex-1 items-center gap-1.5">
+          <label
+            htmlFor={`${id}-${index}`}
+            className="text-xs whitespace-nowrap text-muted-foreground"
+          >
+            {name}
+          </label>
+          <NumberInput
+            id={`${id}-${index}`}
+            value={value}
+            min={min}
+            max={max}
+            step={step}
+            unit="%"
+            onChange={set}
+            className={NUMBER}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Lets the points go, or closes them. */
+function OutlineRow({ photoId }: { photoId: string }) {
+  const t = useT();
+  const pieces = usePieces(photoId);
+  const ready = useMemo(() => canClose(photoId, pieces), [photoId, pieces]);
+  return (
+    <div className="flex justify-end gap-2">
+      <Button
+        size="sm"
+        variant="ghost"
+        className="pointer-coarse:h-11"
+        disabled={!pieces.length}
+        onClick={() => dropPieces(photoId)}
+      >
+        {t('Discard points')}
+      </Button>
+      <Button
+        size="sm"
+        className="pointer-coarse:h-11"
+        disabled={!ready}
+        onClick={() => finishPieces(photoId)}
+      >
+        {t('Done')}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * An area tool's options: what the next shape does to the selection, its
+ * edge, then what is the tool's own, in as much room whichever tool it is.
+ */
+export function AreaOptions({ photoId, way }: { photoId: string; way: Way }) {
+  const t = useT();
+  const smooth = useAreaTools((s) => s.smooth);
+  const id = useId();
+  return (
+    <div className="grid grid-cols-1 gap-3">
+      <ChangeButtons photoId={photoId} />
+      <div className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11">
+        <label
+          htmlFor={id}
+          className="flex-1 text-(length:--text-ui) whitespace-nowrap"
+        >
+          {t('Smooth edge')}
+        </label>
+        <Switch
+          id={id}
+          checked={smooth}
+          // Its sides lie between pixels: there is nothing to smooth.
+          disabled={way === 'rect'}
+          onCheckedChange={(on) => setAreaOptions({ smooth: on })}
+        />
+      </div>
+      <div className="grid min-h-19 grid-cols-1 content-start gap-3 pointer-coarse:min-h-25">
+        {isBox(way) ? <FitRow /> : null}
+        {way === 'magnetic' ? <EdgeRow /> : null}
+        {isBox(way) ? null : <OutlineRow photoId={photoId} />}
+      </div>
+    </div>
+  );
+}
+
+/** The same in a phone's row, the rest of its options in a sheet. */
+export function AreaRow({ photoId }: { photoId: string }) {
+  const t = useT();
+  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const tile = 'shrink-0 pointer-coarse:size-11';
+  return (
+    <>
+      <ChangeButtons photoId={photoId} />
+      <BarTile
+        label={t('Options')}
+        onClick={() => openOptions(photoId)}
+        icon={<SlidersHorizontalIcon className="size-4" />}
+        className={tile}
+      />
+      <BarTile
+        label={t('Invert selection')}
+        disabled={!selected}
+        onClick={() => pressFeature(photoId, 'invert-area')}
+        icon={<ContrastIcon className="size-4" />}
+        className={tile}
+      />
+      <BarTile
+        label={t('Deselect')}
+        disabled={!selected}
+        onClick={() => pressFeature(photoId, 'deselect')}
+        icon={<SquareXIcon className="size-4" />}
+        className={tile}
+      />
+    </>
+  );
+}
+
+/** What of the row stays beside Done: a finger has no Escape. */
+export function AreaRowEnd({ photoId }: { photoId: string }) {
+  const t = useT();
+  const waiting = usePieces(photoId).length > 0;
+  return (
+    <BarTile
+      label={t('Discard points')}
+      disabled={!waiting}
+      onClick={() => dropPieces(photoId)}
+      icon={<RotateCcwIcon className="size-4" />}
+      className="shrink-0 pointer-coarse:size-11"
+    />
+  );
+}

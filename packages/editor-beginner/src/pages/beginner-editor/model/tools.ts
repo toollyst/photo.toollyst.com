@@ -1,5 +1,6 @@
 import { registerTools, type Tool, tools } from '@photo/editor';
 
+import { AREA_TOOLS } from '../../../features/area-tools';
 import { brushTool } from '../../../features/brush-tool';
 import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
@@ -19,6 +20,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   handTool,
   brushTool,
   textTool,
+  ...AREA_TOOLS,
   eraseTool,
   cropTool,
   whiteBalanceTool,
