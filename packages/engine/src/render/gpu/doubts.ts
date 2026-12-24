@@ -1,50 +1,50 @@
 import { BUFFER, MAP_READ } from './flags';
-import type { Picture } from './picture';
+import { computePipeline } from './pass';
+import type { Picture, PictureBox } from './picture';
 
 /*
  * Worker only. The pixels a pass could not decide in floats, for the CPU
  * to decide as its own function does: a pass marks one by a negative
- * red, and this lists each such pixel's place and values, up to `most`.
- * For a decision the GPU can't work out to the bit (a V8 `Math.hypot`),
- * where floats decide all but a few pixels.
+ * red (or a test of its own picks them), and this lists each such pixel's
+ * place and values, up to `most`. For a decision the GPU can't work out to
+ * the bit (a V8 `Math.hypot`), where floats decide all but a few pixels.
  */
 
-const WGSL = /* wgsl */ `
+/**
+ * Which pixels are listed: WGSL `fn doubtful(c: vec4f, at: vec2u) -> bool`,
+ * a pixel's color `c` at `at`. It may read four numbers (`values`).
+ */
+export type DoubtTest = { name: string; code: string };
+
+const NEGATIVE: DoubtTest = {
+  name: 'doubts',
+  code: 'fn doubtful(c: vec4f, at: vec2u) -> bool { return c.r < 0.0; }',
+};
+
+const shaderOf = ({ code }: DoubtTest) => /* wgsl */ `
 struct Found { count: atomic<u32>, most: u32, items: array<vec4f> }
 @group(0) @binding(0) var input: texture_2d<f32>;
 @group(0) @binding(1) var<storage, read_write> found: Found;
+struct Given { corner: vec2u, size: vec2u, values: vec4f }
+@group(0) @binding(2) var<uniform> given: Given;
+var<private> values: vec4f;
+
+${code}
 
 @compute @workgroup_size(16, 16)
 fn main(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(input);
-  if (id.x >= size.x || id.y >= size.y) { return; }
-  let v = textureLoad(input, id.xy, 0);
-  if (!(v.r < 0.0)) { return; }
+  if (id.x >= given.size.x || id.y >= given.size.y) { return; }
+  values = given.values;
+  let p = given.corner + id.xy;
+  let v = textureLoad(input, p, 0);
+  if (!doubtful(v, p)) { return; }
   let at = atomicAdd(&found.count, 1u);
   if (at < found.most) {
-    found.items[at * 2u] = vec4f(f32(id.x), f32(id.y), 0.0, 0.0);
+    found.items[at * 2u] = vec4f(f32(p.x), f32(p.y), 0.0, 0.0);
     found.items[at * 2u + 1u] = v;
   }
 }
 `;
-
-const pipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
-
-function pipelineOf(device: GPUDevice): GPUComputePipeline {
-  let pipeline = pipelines.get(device);
-  if (!pipeline) {
-    pipeline = device.createComputePipeline({
-      label: 'doubts',
-      layout: 'auto',
-      compute: {
-        module: device.createShaderModule({ label: 'doubts', code: WGSL }),
-        entryPoint: 'main',
-      },
-    });
-    pipelines.set(device, pipeline);
-  }
-  return pipeline;
-}
 
 /** A pixel left to the CPU: its place and its four values. */
 export interface Doubt {
@@ -54,13 +54,22 @@ export interface Doubt {
 }
 
 /**
- * The pixels of `picture` whose red is negative, in no order; null if
+ * The pixels of `picture` whose red is negative, or that `test` picks by
+ * its four `values`, in `box` (all of it by default), in no order; null if
  * there are more than `most`.
  */
 export async function doubtsOf(
   device: GPUDevice,
   picture: Picture,
   most: number,
+  test: DoubtTest = NEGATIVE,
+  values: readonly number[] = [],
+  box: PictureBox = {
+    x: 0,
+    y: 0,
+    width: picture.width,
+    height: picture.height,
+  },
 ): Promise<Doubt[] | null> {
   // 16 bytes ahead of the items (count, most, padding), 32 an item.
   const bytes = 16 + most * 32;
@@ -73,7 +82,15 @@ export async function doubtsOf(
     size: bytes,
     usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
   });
-  const pipeline = pipelineOf(device);
+  const given = device.createBuffer({
+    size: 32,
+    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  });
+  const numbers = new ArrayBuffer(32);
+  new Uint32Array(numbers, 0, 4).set([box.x, box.y, box.width, box.height]);
+  new Float32Array(numbers, 16, 4).set(values);
+  device.queue.writeBuffer(given, 0, numbers);
+  const pipeline = computePipeline(device, test.name, shaderOf(test));
   const encoder = device.createCommandEncoder({ label: 'doubts' });
   const compute = encoder.beginComputePass();
   compute.setPipeline(pipeline);
@@ -84,12 +101,13 @@ export async function doubtsOf(
       entries: [
         { binding: 0, resource: picture.texture.createView() },
         { binding: 1, resource: { buffer: found } },
+        { binding: 2, resource: { buffer: given } },
       ],
     }),
   );
   compute.dispatchWorkgroups(
-    Math.ceil(picture.width / 16),
-    Math.ceil(picture.height / 16),
+    Math.ceil(box.width / 16),
+    Math.ceil(box.height / 16),
   );
   compute.end();
   encoder.copyBufferToBuffer(found, 0, read, 0, bytes);
@@ -103,6 +121,7 @@ export async function doubtsOf(
   read.unmap();
   read.destroy();
   found.destroy();
+  given.destroy();
   if (count > most) return null;
   const doubts: Doubt[] = [];
   for (let i = 0; i < count; i++) {

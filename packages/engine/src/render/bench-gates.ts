@@ -20,6 +20,7 @@ import {
   shownApart,
 } from './bench-pictures';
 import { RANK_GATES } from './bench-rank';
+import { RED_EYE_GATES } from './bench-red-eye';
 import { reading } from './cache';
 import { bytesHash, type Golden, goldenApart, goldenOf } from './golden';
 import { gpuDevice } from './gpu/device';
@@ -506,6 +507,7 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'drag-times': dragTimes,
   ...LENS_GATES,
   ...MEMBRANE_GATES,
+  ...RED_EYE_GATES,
   ...RANK_GATES,
   ...PERFORMANCE_GATES,
 };

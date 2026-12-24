@@ -883,16 +883,19 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
 /** What a row asks of the GPU (`bench-submits.ts`): the longest submit of each of its runs, and what one run submits and reads back. */
 type LayerAsks = Omit<SubmitsSeen, 'longest'> & { longest: number[] };
 
-/** `runs` runs of a layer watched, after a warm-up, nothing kept from one to the next. */
+/** `runs` runs of a layer watched, after `warmups`, nothing kept from one to the next. */
 async function layerAsks({
   kind,
   runs,
+  warmups = 1,
   given,
   work: named,
   width,
   height,
   scale = 1,
-}: Omit<LayerInput, 'engine' | 'again'>): Promise<LayerAsks> {
+}: Omit<LayerInput, 'engine' | 'again'> & {
+  warmups?: number;
+}): Promise<LayerAsks> {
   const work = workOf(kind, named);
   const props = { ...benchProps(kind), ...work?.given, ...given };
   const layer = gpuLayer(kind, props);
@@ -905,7 +908,7 @@ async function layerAsks({
   );
   const out: LayerAsks = { longest: [], submits: 0, readBytes: 0 };
   try {
-    for (let run = -1; run < runs; run++) {
+    for (let run = -warmups; run < runs; run++) {
       forgetRun(device);
       const watch = watchSubmits(device);
       const made = await layer(input, context);

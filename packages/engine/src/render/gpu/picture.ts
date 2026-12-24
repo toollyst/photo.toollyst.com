@@ -391,31 +391,81 @@ export function copyOfPicture(device: GPUDevice, picture: Picture): Picture {
 export const pictureBytes = (picture: Picture) =>
   picture.width * picture.height * BYTES_PER_PIXEL;
 
-/**
- * A copy of `picture` with `box` of it replaced by RGBA floats (row by
- * row, straight alpha, `box`'s size): a part worked out on the CPU put
- * back. A new picture; `picture` is left to the caller.
- */
-export function withPart(
+/** Bytes a row of `width` pixels takes in a buffer textures are copied to and from. */
+const rowStride = (width: number) =>
+  Math.ceil((width * BYTES_PER_PIXEL) / 256) * 256;
+
+/** Bytes `boxes` take in one buffer, their rows as copies need them: what `floatsOfBoxes` reads. */
+export const boxesBytes = (boxes: readonly PictureBox[]) =>
+  boxes.reduce((sum, { width, height }) => sum + rowStride(width) * height, 0);
+
+/** `floatsOf` each of `boxes`, all read off the GPU at once. */
+export async function floatsOfBoxes(
   device: GPUDevice,
   picture: Picture,
-  box: PictureBox,
-  data: Float32Array,
+  boxes: readonly PictureBox[],
+): Promise<Float32Array[]> {
+  const size = boxesBytes(boxes);
+  if (!size) return [];
+  if (size > device.limits.maxBufferSize) {
+    const out: Float32Array[] = [];
+    for (const box of boxes) out.push(await floatsOf(device, picture, box));
+    return out;
+  }
+  const buffer = device.createBuffer({
+    size,
+    usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+  });
+  try {
+    const encoder = device.createCommandEncoder({ label: 'boxes read' });
+    let offset = 0;
+    const starts = boxes.map(({ x, y, width, height }) => {
+      const start = offset;
+      const bytesPerRow = rowStride(width);
+      encoder.copyTextureToBuffer(
+        { texture: picture.texture, origin: [x, y] },
+        { buffer, offset, bytesPerRow, rowsPerImage: height },
+        [width, height],
+      );
+      offset += bytesPerRow * height;
+      return start / 4;
+    });
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(MAP_READ);
+    const all = new Float32Array(buffer.getMappedRange());
+    return boxes.map(({ width, height }, i) => {
+      const floats = new Float32Array(width * height * 4);
+      const row = rowStride(width) / 4;
+      for (let y = 0; y < height; y++) {
+        const from = starts[i] + y * row;
+        floats.set(all.subarray(from, from + width * 4), y * width * 4);
+      }
+      return floats;
+    });
+  } finally {
+    buffer.destroy();
+  }
+}
+
+/**
+ * A copy of `picture` with `parts` of it replaced by RGBA floats (row by
+ * row, straight alpha, each its box's size): what was worked out on the
+ * CPU put back. A new picture; `picture` is left to the caller.
+ */
+export function withParts(
+  device: GPUDevice,
+  picture: Picture,
+  parts: readonly { box: PictureBox; data: Float32Array }[],
 ): Picture {
-  const out = newPicture(device, picture.width, picture.height);
-  const encoder = device.createCommandEncoder({ label: 'with part' });
-  encoder.copyTextureToTexture(
-    { texture: picture.texture },
-    { texture: out.texture },
-    [picture.width, picture.height],
-  );
-  device.queue.submit([encoder.finish()]);
-  device.queue.writeTexture(
-    { texture: out.texture, origin: [box.x, box.y] },
-    data,
-    { bytesPerRow: box.width * BYTES_PER_PIXEL, rowsPerImage: box.height },
-    [box.width, box.height],
-  );
+  const out = copyOfPicture(device, picture);
+  for (const { box, data } of parts) {
+    device.queue.writeTexture(
+      { texture: out.texture, origin: [box.x, box.y] },
+      data,
+      { bytesPerRow: box.width * BYTES_PER_PIXEL, rowsPerImage: box.height },
+      [box.width, box.height],
+    );
+  }
   return out;
 }
 
