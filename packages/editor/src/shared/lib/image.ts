@@ -157,7 +157,18 @@ export async function createImageAsset(
   };
 }
 
+/** How long an address stays good after what it showed left the screen. */
+const LET_GO_AFTER_MS = 1000;
+
+/**
+ * Lets go of an address an `<img>` may have only just begun to read: at
+ * once, it would read nothing and show broken for a moment.
+ */
+export function letGoOfUrl(url: string): void {
+  setTimeout(() => URL.revokeObjectURL(url), LET_GO_AFTER_MS);
+}
+
 export function releaseImageAsset(asset: ImageAsset): void {
-  URL.revokeObjectURL(asset.url);
-  URL.revokeObjectURL(asset.thumbUrl);
+  letGoOfUrl(asset.url);
+  letGoOfUrl(asset.thumbUrl);
 }
