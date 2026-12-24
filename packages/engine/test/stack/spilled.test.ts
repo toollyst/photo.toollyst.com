@@ -8,27 +8,17 @@ import {
 } from '../../src/core/spill-plane';
 import { boundaryWarp, cropToFilled } from '../../src/stack/boundary-warp';
 import { fillEdges } from '../../src/stack/fill-edges';
-import {
-  gridRows,
-  type PanoramaLayout,
-  planPanorama,
-  stitch,
-  stitchLayout,
-  stitchRows,
-  stitchSeams,
-} from '../../src/stack/panorama';
+import { planPanorama, stitch } from '../../src/stack/panorama';
 import {
   boundaryWarpSpilled,
   cropToFilledSpilled,
   fillEdgesSpilled,
-  onShots,
-  stitchSpilled,
   stretchSpilled,
 } from '../../src/stack/spilled';
 
 /*
- * Panoramas past the memory they may hold (RT-154; Merge photos:
- * `merge-gpu.test.ts`): with
+ * Panoramas past the memory they may hold (RT-154; the stitch itself runs
+ * on the GPU: `gpu-parity.spec.ts`; Merge photos: `merge-gpu.test.ts`): with
  * a pool a hundredth of what the work needs, every band but a few goes to
  * the disk and comes back, and the pixels are the in-memory ones bit for
  * bit (filling edges fills tile by tile: its fill is its own, the
@@ -131,35 +121,6 @@ describe('a panorama past memory', () => {
     cut(scenery, 420, 0, 260, 210),
     cut(scenery, 420, 150, 260, 210, { gain: 0.85, down: 14 }),
   ];
-  const cases: [PanoramaLayout, { blend?: boolean; crop?: boolean }][] = [
-    ['perspective', {}],
-    ['perspective', { blend: false }],
-    ['reposition', { crop: true }],
-    ['cylindrical', {}],
-  ];
-
-  for (const [layout, options] of cases) {
-    it(`stitches the same pixels (${layout}, ${JSON.stringify(options)}), spilling`, async () => {
-      const plan = planPanorama(shots, layout);
-      expect(plan.placed.length).toBe(2);
-      const photos = shots.map(levelsOf);
-      const inMemory = stitch(photos, plan, options);
-      const { pool, disk } = smallPool();
-      const planes = [];
-      for (const photo of photos) planes.push(await planeOf(pool, photo, 4));
-      const out = await stitchSpilled(planes, plan, options, pool);
-      expect(pool.peak).toBeLessThanOrEqual(LIMIT);
-      expect(pool.written).toBeGreaterThan(inMemory.data.byteLength);
-      expect(disk.files.size).toBeGreaterThan(0);
-      expect([out.width, out.height]).toEqual([
-        inMemory.width,
-        inMemory.height,
-      ]);
-      expect(bitsApart(await all(out), inMemory.data)).toBe(0);
-      pool.close();
-      expect(disk.files.size).toBe(0);
-    });
-  }
 
   it('warps the edge and crops it as in memory, spilling', async () => {
     const plan = planPanorama(shots, 'perspective');
@@ -231,40 +192,8 @@ describe('a panorama past memory', () => {
 
   it('reads a part again, wider, when the work asked for more than it was given', async () => {
     const plan = planPanorama(shots, 'cylindrical');
-    const photos = shots.map(levelsOf);
-    const inMemory = stitch(photos, plan);
+    const inMemory = stitch(shots.map(levelsOf), plan);
     const { pool } = smallPool();
-    const planes: Plane[] = [];
-    for (const photo of photos) planes.push(await planeOf(pool, photo, 4));
-    const placed = plan.placed.map(({ index }) => planes[index]);
-    const layout = stitchLayout(plan);
-    const reach = placed.map(() => new Float32Array(layout.gw * layout.gh));
-    const light = placed.map(() => new Float32Array(layout.gw * layout.gh));
-    let runs = 0;
-    // Nothing read at first: every pixel asked for is past what was given.
-    await onShots(
-      pool,
-      placed,
-      placed.map(() => null),
-      (parts) => {
-        runs++;
-        gridRows(layout, parts, reach, light, 0, layout.gh);
-      },
-    );
-    expect(runs).toBe(2);
-    const seams = stitchSeams(layout, plan, reach, light);
-    const { width, height } = seams.box;
-    const out = new Float32Array(width * height * 4);
-    await onShots(
-      pool,
-      placed,
-      placed.map(() => ({ x: 0, y: 0, width: 1, height: 1 })),
-      (parts) => {
-        out.fill(0);
-        stitchRows(layout, parts, seams, { x: 0, y: 0, width, height }, out);
-      },
-    );
-    expect(bitsApart(out, inMemory.data)).toBe(0);
     // A column given only its own rows reads the rows it stretches from again.
     const stretched = boundaryWarp(inMemory, 1);
     const plane = await planeOf(pool, inMemory, 4);
@@ -278,11 +207,8 @@ describe('a panorama past memory', () => {
     const { pool } = smallPool(LIMIT);
     await expect(
       (async () => {
-        const planes = [];
-        for (const photo of shots.map(levelsOf)) {
-          planes.push(await planeOf(pool, photo, 4));
-        }
-        await stitchSpilled(planes, plan, {}, pool);
+        const stitched = stitch(shots.map(levelsOf), plan);
+        await boundaryWarpSpilled(await planeOf(pool, stitched, 4), 1, pool);
       })(),
     ).rejects.toBeInstanceOf(OutOfDisk);
   });

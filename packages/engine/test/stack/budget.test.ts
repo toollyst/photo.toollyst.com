@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { tileBoxes } from '../../src/core/picture-tiles';
-import { memoryDisk, SpillPool } from '../../src/core/spill-plane';
 import { memoryBudgetOf } from '../../src/render/memory-budget';
 import { ROW_FLOATS } from '../../src/stack/band-rows';
 import {
@@ -12,8 +11,6 @@ import {
   stackWork,
 } from '../../src/stack/budget';
 import type { PanoramaPlan } from '../../src/stack/panorama';
-import { stitch } from '../../src/stack/panorama';
-import { stitchSpilled } from '../../src/stack/spilled';
 
 /*
  * Panorama and Merge photos are made at their own size, never shrunk to
@@ -117,45 +114,6 @@ describe('a panorama’s size', () => {
     expect(
       panoramaWork(plan, memoryBudgetOf(64 * GB), {}, null).spill,
     ).toBeNull();
-  });
-
-  it('with a budget far too small, comes out the same through the disk', async () => {
-    const scenery = (x: number, y: number) =>
-      (Math.sin(x * 0.07) * Math.cos(y * 0.05) + 1) * 140;
-    const shot = (from: number) => {
-      const data = new Float32Array(160 * 90 * 4);
-      for (let y = 0; y < 90; y++) {
-        for (let x = 0; x < 160; x++) {
-          const v = scenery(from + x, y);
-          data.set([v * 1.2, v, 255 - v, 255], (y * 160 + x) * 4);
-        }
-      }
-      return { data, width: 160, height: 90 };
-    };
-    const small = sweep(3, 160, 90, 110);
-    const shots = [0, 110, 220].map(shot);
-    const budget = 128 * 1024;
-    const work = panoramaWork(small, budget, {}, 1e9);
-    expect(work.spill).not.toBeNull();
-    const disk = memoryDisk();
-    const pool = new SpillPool(work.spill?.limit ?? 0, disk);
-    const planes = [];
-    for (const { data, width, height } of shots) {
-      const plane = pool.plane(width, height, 4);
-      await plane.write(data);
-      planes.push(plane);
-    }
-    const out = await stitchSpilled(planes, small, {}, pool);
-    expect(pool.peak).toBeLessThanOrEqual(budget * SPILL_SHARE);
-    expect(pool.peakOnDisk).toBeGreaterThan(0);
-    const made = await out.read();
-    const inMemory = stitch(shots, small);
-    expect([out.width, out.height]).toEqual([inMemory.width, inMemory.height]);
-    expect(
-      new Uint32Array(Float32Array.from(made).buffer).every(
-        (bits, i) => bits === new Uint32Array(inMemory.data.buffer)[i],
-      ),
-    ).toBe(true);
   });
 });
 

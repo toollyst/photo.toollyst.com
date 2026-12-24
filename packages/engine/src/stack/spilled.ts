@@ -11,34 +11,20 @@ import {
   stretchLines,
 } from './boundary-warp';
 import { CLEAR, FILL_BYTES_A_PIXEL } from './fill-edges';
-import {
-  gridPixel,
-  gridRows,
-  type PanoramaPlan,
-  type Seen,
-  type ShotPart,
-  type StitchLayout,
-  stitchLayout,
-  stitchRows,
-  stitchSeams,
-  toPanorama,
-} from './panorama';
 
 /*
- * Panoramas larger than the memory they may hold (high-bit-pipeline.md
- * §3, RT-154; Merge photos does the same on the GPU, `render/gpu/bands.ts`):
- * the shots, the panorama and every
- * picture in between in tiles (`core/spill-plane.ts`), the tiles not
+ * What follows a panorama larger than the memory it may hold, its edge
+ * warped, cropped or filled (high-bit-pipeline.md §3, RT-154; the stitch
+ * itself, and Merge photos, do the same on the GPU:
+ * `layers/panorama/stitch-gpu.ts`, `render/gpu/bands.ts`): the panorama and
+ * every picture in between in tiles (`core/spill-plane.ts`), the tiles not
  * used for the longest on the disk's scratch past the pool's limit, read
  * back when needed; the work goes through them a band of rows (or a
  * strip of columns) at a time. Each is made a part at a time by the same kernels the
- * in-memory solvers run on the whole picture (`stitchRows`, `gridRows`,
- * `stretchLines` …),
- * each part read with the rows round it that the kernel reads, so the
+ * in-memory solvers run on the whole picture (`stretchLines` …), each part read with the rows round it that the kernel reads, so the
  * pixels are the in-memory ones bit for bit; the memory limit only says
  * how many parts. What is worked out for the whole picture at once (the
- * seams and exposures, the edges a boundary warp stretches between, the
- * filled box) is worked out on its small grids as it is in memory.
+ * edges a boundary warp stretches between, the filled box) is worked out on its small grids as it is in memory.
  *
  * The one exception is Fill Edges: its content-aware fill (PatchMatch)
  * looks for patches anywhere in the picture, so here it fills tile by
@@ -92,16 +78,6 @@ const rowsBox = (plane: Plane, from: number, to: number): Box => ({
   height: to - from,
 });
 
-/* ---------- reading parts of shots ---------- */
-
-const unseen = (): Seen => ({
-  x0: Number.POSITIVE_INFINITY,
-  y0: Number.POSITIVE_INFINITY,
-  x1: Number.NEGATIVE_INFINITY,
-  y1: Number.NEGATIVE_INFINITY,
-  out: false,
-});
-
 /** The smallest box holding `a` and `b` (null: none). */
 function union(a: Box | null, b: Box | null): Box | null {
   if (!a) return b;
@@ -115,111 +91,6 @@ function union(a: Box | null, b: Box | null): Box | null {
     height: Math.max(a.y + a.height, b.y + b.height) - y,
   };
 }
-
-/**
- * Runs `kernel` on the parts `boxes` of `planes` (RGBA; null: none),
- * each a `ShotPart` that notes what the kernel asks of it past it. When
- * it asked for a pixel outside a part, the parts are read again to hold
- * that too and it runs again: what it writes is the same either way.
- */
-export async function onShots(
-  pool: SpillPool,
-  planes: Plane[],
-  boxes: (Box | null)[],
-  kernel: (parts: ShotPart[]) => void,
-) {
-  let asked = boxes;
-  for (let round = 0; ; round++) {
-    const parts: ShotPart[] = [];
-    try {
-      for (const [k, plane] of planes.entries()) {
-        const box = asked[k];
-        parts.push({
-          data: box ? await plane.read(box) : new Float32Array(0),
-          width: plane.width,
-          height: plane.height,
-          left: box?.x ?? 0,
-          top: box?.y ?? 0,
-          cols: box?.width ?? 0,
-          rows: box?.height ?? 0,
-          seen: unseen(),
-        });
-      }
-      kernel(parts);
-    } finally {
-      pool.done(...parts.map((part) => part.data as Values));
-    }
-    if (!parts.some((part) => part.seen?.out)) return;
-    if (round > 1) throw new Error('A part of a shot moved while it was read.');
-    asked = parts.map((part, k) => {
-      const seen = part.seen as Seen;
-      return seen.out
-        ? union(asked[k], {
-            x: seen.x0,
-            y: seen.y0,
-            width: seen.x1 - seen.x0 + 1,
-            height: seen.y1 - seen.y0 + 1,
-          })
-        : asked[k];
-    });
-  }
-}
-
-/**
- * The part of each placed shot the output pixels on `box`'s edge (as
- * `pixel` places them) read, and two pixels round: a part of a
- * perspective or cylindrical panorama reads no further than its edge does
- * (`onShots` reads more when it does).
- */
-function shotBoxes(
-  layout: StitchLayout,
-  shots: Plane[],
-  box: Box,
-  pixel: (x: number, y: number) => [number, number],
-): (Box | null)[] {
-  const out: (Box | null)[] = shots.map(() => null);
-  const near = shots.map(() => unseen());
-  const visit = (x: number, y: number) => {
-    const [px, py] = toPanorama(layout, ...pixel(x, y));
-    for (let k = 0; k < shots.length; k++) {
-      const at = layout.maps[k](px, py);
-      if (!at) continue;
-      const seen = near[k];
-      seen.x0 = Math.min(seen.x0, at[0]);
-      seen.y0 = Math.min(seen.y0, at[1]);
-      seen.x1 = Math.max(seen.x1, at[0]);
-      seen.y1 = Math.max(seen.y1, at[1]);
-      seen.out = true;
-    }
-  };
-  const right = box.x + box.width - 1;
-  const bottom = box.y + box.height - 1;
-  for (let x = box.x; x <= right; x++) {
-    visit(x, box.y);
-    visit(x, bottom);
-  }
-  for (let y = box.y; y <= bottom; y++) {
-    visit(box.x, y);
-    visit(right, y);
-  }
-  shots.forEach((shot, k) => {
-    const seen = near[k];
-    if (!seen.out) return;
-    const x0 = Math.max(0, Math.floor(seen.x0) - 2);
-    const y0 = Math.max(0, Math.floor(seen.y0) - 2);
-    const x1 = Math.min(shot.width - 1, Math.floor(seen.x1) + 3);
-    const y1 = Math.min(shot.height - 1, Math.floor(seen.y1) + 3);
-    if (x1 < x0 || y1 < y0) return;
-    out[k] = { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
-  });
-  return out;
-}
-
-const bytesOf = (boxes: (Box | null)[], channels = 4) =>
-  boxes.reduce(
-    (sum, box) => sum + (box ? box.width * box.height * channels * 4 : 0),
-    0,
-  );
 
 /**
  * `box` cut until each part's reads (`reads`, bytes) fit the room for
@@ -258,72 +129,6 @@ async function inParts(
 }
 
 /* ---------- Panorama ---------- */
-
-/**
- * `stitch` of the shots in `shots` (RGBA levels, by photo, at the sizes
- * `plan` placed them at) a part at a time: the same pixels, in a plane of
- * `pool`'s.
- */
-export async function stitchSpilled(
-  shots: Plane[],
-  plan: PanoramaPlan,
-  { blend = true, crop = false } = {},
-  pool: SpillPool,
-): Promise<Plane> {
-  const layout = stitchLayout(plan, 1);
-  const placed = plan.placed.map(({ index }) => shots[index]);
-  const { gw, gh } = layout;
-  const reach = placed.map(() => new Float32Array(gw * gh));
-  const light = placed.map(() => new Float32Array(gw * gh));
-  // The grid, a few of its rows at a time (each its own pixels).
-  const grid = (box: Box) =>
-    shotBoxes(layout, placed, box, (x, y) => gridPixel(layout, x, y));
-  await inParts(
-    pool,
-    { x: 0, y: 0, width: gw, height: gh },
-    (box) => bytesOf(grid(box)),
-    (box) =>
-      onShots(pool, placed, grid(box), (parts) =>
-        gridRows(
-          layout,
-          parts,
-          reach,
-          light,
-          box.y,
-          box.y + box.height,
-          box.x,
-          box.x + box.width,
-        ),
-      ),
-  );
-  const seams = stitchSeams(layout, plan, reach, light, { blend, crop });
-  const { box } = seams;
-  const out = pool.plane(box.width, box.height, 4);
-  const reads = (part: Box) =>
-    shotBoxes(layout, placed, part, (x, y) => [box.x + x, box.y + y]);
-  const rows = rowsFor(pool, box.width * 16 * (placed.length + 1), 1);
-  for (const band of bandsOf(box.height, rows)) {
-    await inParts(
-      pool,
-      { x: 0, y: band.from, width: box.width, height: band.to - band.from },
-      (part) => bytesOf(reads(part)) + part.width * part.height * 16,
-      async (part) => {
-        const data = await partOf(pool, part.width * part.height * 4);
-        try {
-          await onShots(pool, placed, reads(part), (parts) => {
-            data.fill(0);
-            stitchRows(layout, parts, seams, part, data);
-          });
-        } catch (error) {
-          pool.done(data);
-          throw error;
-        }
-        await put(pool, out, data, part);
-      },
-    );
-  }
-  return out;
-}
 
 /** `pixels`' lines across (rows) or down (columns), read in a part from (`left`, `top`), `cols` wide. */
 const lineIn = (

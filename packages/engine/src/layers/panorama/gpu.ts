@@ -1,10 +1,17 @@
-import { passesSide, tileBoxes } from '../../core/picture-tiles';
-import type { Plane } from '../../core/spill-plane';
+import { passesSide } from '../../core/picture-tiles';
+import type { Plane, SpillPool } from '../../core/spill-plane';
 import { type OtherPhoto, otherOfPicture } from '../../render/gpu/other-photo';
-import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfFloats,
+} from '../../render/gpu/picture';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import { sizedParts, sizedPicture } from '../../render/gpu/resample-filter';
 import {
+  closeTiled,
+  floatsOfTiled,
   planeOfPicture,
   type TiledPicture,
   tiledOfLevels,
@@ -23,24 +30,24 @@ import {
   planPanorama,
   planSteps,
   scalePlan,
-  stitch,
 } from '../../stack/panorama';
 import {
   boundaryWarpSpilled,
   cropToFilledSpilled,
   fillEdgesSpilled,
-  stitchSpilled,
 } from '../../stack/spilled';
 import { MATCH_SIDE } from './match';
 import type { panorama } from './spec';
+import { type ShotRead, Stitcher } from './stitch-gpu';
 
 /*
  * Worker only. Photomerge on the GPU engine (`render.ts`): each shot read
  * from its unrounded floats at this photo's height as the 8-bit layer's
- * canvas draws it (Photoshop's bicubic), matched on small copies, stitched
- * with its seams blended and exposures evened out, its edge warped or
- * filled, on the CPU (`stack/panorama.ts`: a solver over every shot at
- * once), in unrounded levels, light past white kept.
+ * canvas draws it (Photoshop's bicubic), matched on small copies on the
+ * CPU (`stack/panorama.ts`: a solver over every shot at once), stitched
+ * with its seams blended and exposures evened out on the GPU
+ * (`stitch-gpu.ts`), and its edge warped or filled on the CPU, in
+ * unrounded levels, light past white kept.
  *
  * Made at its own size, never shrunk to a canvas or a texture (the 8-bit
  * layer shrinks it to the canvas's 16384 px; high-bit-pipeline.md §3): a
@@ -55,47 +62,45 @@ import type { panorama } from './spec';
 type Props = PropsOf<typeof panorama.props>;
 
 /**
- * `picture` at `width` × `height` as levels (0–255, unrounded): sized in
- * tiles of at most `side` when that size passes it.
+ * `picture` at `width` × `height` (a small copy, to match on) as levels
+ * (0–255, unrounded).
  */
 async function levelsAt(
   device: GPUDevice,
   picture: Picture,
   width: number,
   height: number,
-  side: number,
 ): Promise<LevelPixels> {
-  let data: Float32Array;
-  if (
-    (picture.width === width && picture.height === height) ||
-    !passesSide(width, height, side)
-  ) {
-    const sized = sizedPicture(device, picture, width, height);
-    data = await floatsOf(device, sized);
-    if (sized !== picture) closePicture(device, sized);
-  } else {
-    const all = new Float32Array(width * height * 4);
-    await sizedParts(
-      device,
-      picture,
-      width,
-      height,
-      tileBoxes(width, height, side),
-      async (part, box) => {
-        const floats = await floatsOf(device, part);
-        for (let y = 0; y < box.height; y++) {
-          all.set(
-            floats.subarray(y * box.width * 4, (y + 1) * box.width * 4),
-            ((box.y + y) * width + box.x) * 4,
-          );
-        }
-      },
-    );
-    data = all;
-  }
+  const sized = sizedPicture(device, picture, width, height);
+  const data = await floatsOf(device, sized);
+  if (sized !== picture) closePicture(device, sized);
   for (let i = 0; i < data.length; i++) data[i] *= 255;
   return { data, width, height };
 }
+
+/** A shot kept in a plane (floats, 0–1) read a box at a time, each put up for that. */
+const shotOfPlane = (
+  device: GPUDevice,
+  plane: Plane,
+  pool: SpillPool,
+): ShotRead => ({
+  width: plane.width,
+  height: plane.height,
+  read: async (box, use) => {
+    const floats = (await plane.read(box)) as Float32Array;
+    let picture: Picture;
+    try {
+      picture = pictureOfFloats(device, box.width, box.height, floats);
+    } finally {
+      pool.done(floats);
+    }
+    try {
+      await use(picture, box.x, box.y);
+    } finally {
+      closePicture(device, picture);
+    }
+  },
+});
 
 /**
  * The panorama at its own size as tiles of at most `side` px a side (the
@@ -170,7 +175,6 @@ export async function panoramaTiles(
             picture,
             Math.max(8, Math.round(width * small)),
             Math.max(8, Math.round(height * small)),
-            side,
           ),
         ),
       ),
@@ -212,26 +216,36 @@ export async function panoramaTiles(
   const early = cropped ? null : notOne(size.width, size.height);
   if (early) throw early;
   status('Stitching…');
+  const cut = {
+    blend: props.blend,
+    crop: props.crop && !warp && !props.fillEdges,
+  };
+  // The CPU parts after it (its edge warped or filled) work on levels.
+  const after = warp > 0 || props.fillEdges;
   if (size.spill) {
     return spilling('This panorama', size, size.spill, async (pool) => {
-      const planes = [];
+      const planes: Plane[] = [];
       for (const { shot, width, height } of shots) {
         planes.push(
           await withPicture(shot, (picture) =>
-            planeOfPicture(device, picture, width, height, pool, {
-              side,
-              scale: 255,
-            }),
+            planeOfPicture(device, picture, width, height, pool, { side }),
           ),
         );
-        step();
       }
-      let made: Plane = await stitchSpilled(
-        planes,
+      const stitcher = await Stitcher.of(
+        device,
         full,
-        { blend: props.blend, crop: props.crop && !warp && !props.fillEdges },
-        pool,
+        planes.map((plane) => shotOfPlane(device, plane, pool)),
+        cut,
+        side,
+        step,
       );
+      let made: Plane;
+      try {
+        made = await stitcher.plane(pool, after ? 255 : 1);
+      } finally {
+        stitcher.close();
+      }
       step();
       for (const plane of planes) plane.close();
       const then = (next: Plane) => {
@@ -253,23 +267,62 @@ export async function panoramaTiles(
       }
       const past = notOne(made.width, made.height);
       if (past) throw past;
-      return tiledOfPlane(device, made, side, pool);
+      return tiledOfPlane(device, made, side, pool, after ? 255 : 1);
     });
   }
-  const photos = [];
-  for (const { shot, width, height } of shots) {
-    photos.push(
-      await withPicture(shot, (picture) =>
-        levelsAt(device, picture, width, height, side),
-      ),
-    );
-    step();
+  const sized: Picture[] = [];
+  let tiled: TiledPicture;
+  try {
+    const reads: ShotRead[] = [];
+    for (const { shot, width, height } of shots) {
+      if (shot.width === width && shot.height === height) {
+        reads.push({
+          width,
+          height,
+          read: (_, use) => withPicture(shot, async (it) => use(it, 0, 0)),
+        });
+      } else if (passesSide(width, height, side)) {
+        // Past one texture at this size: sized a box at a time.
+        reads.push({
+          width,
+          height,
+          read: (box, use) =>
+            withPicture(shot, (it) =>
+              sizedParts(device, it, width, height, [box], async (part) =>
+                use(part, box.x, box.y),
+              ),
+            ),
+        });
+      } else {
+        const picture = await withPicture(shot, async (it) =>
+          sizedPicture(device, it, width, height),
+        );
+        sized.push(picture);
+        reads.push({
+          width,
+          height,
+          read: async (_, use) => use(picture, 0, 0),
+        });
+      }
+    }
+    const stitcher = await Stitcher.of(device, full, reads, cut, side, step);
+    try {
+      const late = notOne(stitcher.size.width, stitcher.size.height);
+      if (late && !after) throw late;
+      tiled = await stitcher.tiles();
+    } finally {
+      stitcher.close();
+    }
+  } finally {
+    for (const picture of sized) closePicture(device, picture);
   }
-  let out = stitch(photos, full, {
-    blend: props.blend,
-    crop: props.crop && !warp && !props.fillEdges,
-  });
   step();
+  if (!after) return tiled;
+  const data = await floatsOfTiled(device, tiled).finally(() =>
+    closeTiled(device, tiled),
+  );
+  for (let i = 0; i < data.length; i++) data[i] *= 255;
+  let out: LevelPixels = { data, width: tiled.width, height: tiled.height };
   if (warp) {
     status('Warping the edges…');
     out = boundaryWarp(out, warp);

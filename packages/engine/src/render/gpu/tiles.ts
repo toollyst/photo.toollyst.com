@@ -140,14 +140,16 @@ export async function planeOfPicture(
 }
 
 /**
- * A plane of levels (RGBA, 0–255: what the CPU parts work on) as tiles of
- * at most `side` px a side, a band of rows at a time, as `tiledOfLevels`.
+ * A plane of RGBA floats times `scale` (255: levels, what the CPU parts
+ * work on) as tiles of at most `side` px a side, a band of rows at a
+ * time, as `tiledOfLevels`.
  */
 export async function tiledOfPlane(
   device: GPUDevice,
   plane: Plane,
   side: number,
   pool: SpillPool,
+  scale: number,
 ): Promise<TiledPicture> {
   const { width, height } = plane;
   const tiles: TiledPicture['tiles'] = [];
@@ -167,7 +169,9 @@ export async function tiledOfPlane(
           width: box.width,
           height: band.rows,
         })) as Float32Array;
-        for (let i = 0; i < floats.length; i++) floats[i] = floats[i] / 255;
+        if (scale !== 1) {
+          for (let i = 0; i < floats.length; i++) floats[i] /= scale;
+        }
         device.queue.writeTexture(
           { texture: picture.texture, origin: [0, band.y] },
           floats,

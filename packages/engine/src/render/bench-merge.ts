@@ -97,6 +97,12 @@ const CASES: Case[] = [
   { kind: 'panorama', other: 'along small', given: {} },
   { kind: 'panorama', other: 'along', given: { boundaryWarp: 100 } },
   { kind: 'panorama', other: 'along', given: { fillEdges: true } },
+  { kind: 'panorama', other: 'along', given: { layout: 'cylindrical' } },
+  {
+    kind: 'panorama',
+    other: 'along',
+    given: { layout: 'reposition', crop: true },
+  },
 ];
 
 /**
