@@ -10,7 +10,9 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, photoFields } from './edit';
 import { copySteps } from './edits';
-import { maskOf } from './own';
+import { maskOf, ownStep } from './own';
+import { ownValue } from './own-values';
+import { RAW_TOOL } from './read';
 
 /*
  * Copying chosen settings from one photo to others, as Lightroom's Sync
@@ -108,9 +110,38 @@ const PART_OF: Record<string, SyncPart> = {
 
 /**
  * Settings found on this photo only, never copied: a face's points are where
- * this photo's face is.
+ * this photo's face is, a RAW is developed from its own camera data.
  */
-const OWN = new Set(['face']);
+const OWN = new Set(['face', 'raw']);
+
+/** What Camera RAW sets, by the part Adjust and Tone have the same in. */
+const RAW_PARTS: Record<string, SyncPart> = {
+  exposure: 'tone',
+  auto: 'tone',
+  highlights: 'tone',
+  temperature: 'white-balance',
+  tint: 'white-balance',
+};
+
+/**
+ * The values set on a photo's camera data that syncing `parts` of it (every
+ * step when null) leaves behind: whoever asked is told, as they would take
+ * them for copied.
+ */
+export function rawLeftBehind(
+  source: Pick<PhotoDocument, 'steps' | 'groups'>,
+  parts: readonly SyncPart[] | null,
+): string[] {
+  const tool = getTool(RAW_TOOL);
+  if (!tool || !ownStep(source, RAW_TOOL)?.enabled) return [];
+  const defaults = defaultValues(tool);
+  return Object.entries(RAW_PARTS).flatMap(([key, part]) =>
+    (!parts || parts.includes(part)) &&
+    ownValue(source, RAW_TOOL, key) !== defaults[key]
+      ? [key]
+      : [],
+  );
+}
 
 const kindOf = (step: Step) =>
   step.toolId.startsWith('layer:') ? step.toolId.slice(6) : null;

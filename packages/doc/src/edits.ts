@@ -26,6 +26,7 @@ import {
   insertionIndex,
   levelOf,
   parentOf,
+  RAW_TOOL,
   selectedBoard,
   stepRows,
   stepZone,
@@ -228,14 +229,21 @@ export function renamedGroups(
 }
 
 /**
- * Another photo's steps in place of this one's, as fresh copies. Steps that
- * combine photos (collages) are left out. `name` is the photo they come from.
+ * A photo's steps as fresh copies, for a copy of that photo, or `onto`
+ * another in place of what it had. Steps that combine photos (collages) are
+ * left out, and so is Camera RAW on another photo, which keeps its own: it
+ * draws one photo's camera data. `name` is the photo they come from.
  */
-export function copySteps(from: PhotoDocument, name: string): Edit {
+export function copySteps(
+  from: PhotoDocument,
+  name: string,
+  onto?: Pick<PhotoDocument, 'steps'>,
+): Edit {
   const groupIds = new Map<string, string>();
-  const steps = from.steps.flatMap((step): Step[] => {
+  const copied = from.steps.flatMap((step): Step[] => {
     const tool = getTool(step.toolId);
     if (tool && photoFields(tool).length) return [];
+    if (onto && step.toolId === RAW_TOOL) return [];
     const { groupId: oldGroup, ...rest } = structuredClone(step);
     const copy: Step = { ...rest, id: crypto.randomUUID() };
     if (oldGroup && from.groups[oldGroup]) {
@@ -248,6 +256,10 @@ export function copySteps(from: PhotoDocument, name: string): Edit {
     return [copy];
   });
   const groups = renamedGroups(from.groups, groupIds);
+  const steps = [
+    ...(onto?.steps.filter((step) => step.toolId === RAW_TOOL) ?? []),
+    ...copied,
+  ];
   return {
     label: `Copy steps from ${name}`,
     steps,

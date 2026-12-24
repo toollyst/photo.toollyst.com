@@ -1742,4 +1742,45 @@ describe('Camera RAW', () => {
       values: { linear: 'camera-beach.jpg', exposure: -1, temperature: 20 },
     });
   });
+
+  test('stays with its photo when its settings go to others, which is said', async () => {
+    const window = createMemoryWindow(['a.arw', 'b.jpg']);
+    const { call } = await connect(window, 'auto');
+    await call('add_layer', {
+      photoId: 'a.arw',
+      toolId: 'layer:raw',
+      values: { exposure: -1, tint: 5 },
+      layerId: null,
+    });
+    await call('add_layer', {
+      photoId: 'a.arw',
+      toolId: 'layer:adjust',
+      values: { contrast: 10 },
+      layerId: null,
+    });
+    const every = await call('copy_to_all_photos', { photoId: 'a.arw' });
+    expect(every.data).toMatchObject({
+      notCopied: ['exposure', 'tint'],
+      rawNote: expect.stringContaining('camera data'),
+    });
+    expect(toolsOf(window, 'b.jpg')).toEqual(['layer:adjust']);
+    const tone = await call('copy_to_all_photos', {
+      photoId: 'a.arw',
+      only: ['tone'],
+    });
+    expect(tone.data.notCopied).toEqual(['exposure']);
+    const kept = await call('copy_to_all_photos', {
+      photoId: 'a.arw',
+      only: ['white-balance'],
+      action: 'save_preset',
+      preset: { name: 'Mine' },
+    });
+    expect(kept.data.notCopied).toEqual(['tint']);
+    const on = await call('copy_to_all_photos', {
+      photoId: 'a.arw',
+      only: ['presence'],
+      action: 'auto_sync_on',
+    });
+    expect(on.data.notCopied).toBeUndefined();
+  });
 });

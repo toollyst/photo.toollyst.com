@@ -1069,6 +1069,7 @@ export {
   type CarriedChange,
   carriedChanges,
   carryChanges,
+  rawLeftBehind,
   SYNC_PART_NAMES,
   SYNC_PARTS,
   type SyncPart,

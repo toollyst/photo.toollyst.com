@@ -140,8 +140,9 @@ type PhotoActions = {
   ) => string | null;
   /**
    * Gives other photos a copy of this photo's steps, replacing theirs. Each
-   * photo can undo it. Steps that combine photos (collages) stay put. Returns
-   * the ids of the photos that got the steps.
+   * photo can undo it. Steps that combine photos (collages) stay put, and a
+   * RAW's camera data with its photo. Returns the ids of the photos that got
+   * the steps.
    */
   copySteps: (fromId: string, toIds: string[]) => string[];
   /** Resolves once the photo's output is up to date, running its steps if needed. */
@@ -748,8 +749,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       if (!from) return [];
       const copied: string[] = [];
       for (const photoId of toIds) {
-        if (photoId === fromId || !get().photos[photoId]) continue;
-        commit(photoId, copySteps(from, from.name));
+        const onto = get().photos[photoId];
+        if (photoId === fromId || !onto) continue;
+        commit(photoId, copySteps(from, from.name, onto));
         copied.push(photoId);
       }
       return copied;
