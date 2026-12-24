@@ -3,16 +3,22 @@ import {
   type KeywordEntry,
   type PhotoInfo,
 } from '@photo/doc';
-import { jpegSegment, jpegSegments, jpegSpliced, jpegXmp } from '@photo/engine';
+import {
+  avifWithXmp,
+  jpegSegment,
+  jpegSegments,
+  jpegSpliced,
+  jpegXmp,
+} from '@photo/engine';
 
 import { crc32 } from '../../../shared/lib/zip';
 
 /*
  * What the person said about a photo, carried in the file it exports as
  * Lightroom does: title, caption, creator, copyright and keywords as XMP
- * (Dublin Core) in a JPEG's APP1 segment or a PNG's iTXt chunk, the
- * keywords with what the Keyword List puts them under and their synonyms,
- * and their paths as Lightroom's hierarchical subject. Only what
+ * (Dublin Core) in a JPEG's APP1 segment, a PNG's iTXt chunk or an AVIF's
+ * item, the keywords with what the Keyword List puts them under and their
+ * synonyms, and their paths as Lightroom's hierarchical subject. Only what
  * they wrote; never the camera, date or place (a file we draw has none;
  * an unedited photo's is the file it was opened from, with its own, kept
  * from an AI told none by `fileWithoutPlace`). Other formats are saved as
@@ -154,12 +160,30 @@ async function intoPng(file: Blob, packet: Uint8Array<ArrayBuffer>) {
   });
 }
 
+/** An AVIF with the packet as its one XMP item; its pictures, and a gain map, as they were. */
+function intoAvif(bytes: Uint8Array, packet: string) {
+  const file = avifWithXmp(bytes, (before) =>
+    before === null ? packet : mergedXmp(before, packet),
+  );
+  return file && new Blob([file], { type: 'image/avif' });
+}
+
+/** The bytes `withInfo` puts in an AVIF, or a few more: the packet, and that it is there. */
+export function avifInfoBytes(
+  info: PhotoInfo | undefined,
+  keywordList: readonly KeywordEntry[],
+): number {
+  const packet = xmpPacket(info, keywordList);
+  return packet ? new TextEncoder().encode(packet).length + 200 : 0;
+}
+
 /** The formats it is put in, as their files say they are. */
-const HOLDS_XMP = new Set(['image/jpeg', 'image/png']);
+const HOLDS_XMP = new Set(['image/jpeg', 'image/png', 'image/avif']);
 
 /**
  * The exported file with what was said about the photo in it, where its
- * format holds XMP (JPEG, PNG); the file as it was, not read, otherwise.
+ * format holds XMP (JPEG, PNG, AVIF); the file as it was, not read,
+ * otherwise.
  */
 export async function withInfo(
   blob: Blob,
@@ -170,6 +194,9 @@ export async function withInfo(
   if (!packet) return blob;
   // Another format says it is one: not read at all.
   if (blob.type && !HOLDS_XMP.has(blob.type)) return blob;
+  if (blob.type === 'image/avif') {
+    return intoAvif(new Uint8Array(await blob.arrayBuffer()), packet) ?? blob;
+  }
   const [first, second] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
   if (first === 0x89 && second === 0x50) {
     return intoPng(blob, new TextEncoder().encode(packet));

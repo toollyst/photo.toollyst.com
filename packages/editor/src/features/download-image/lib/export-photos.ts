@@ -39,7 +39,7 @@ import { saver } from '../../../shared/platform';
 import { bringKeptLogo, rememberExportSettings } from '../model/export-presets';
 import { exportedFile } from './output';
 import { outputSettingsOf } from './save-for';
-import { withInfo } from './xmp';
+import { avifInfoBytes, withInfo } from './xmp';
 
 /*
  * Lightroom's Export: several photos at once, each made from its finished
@@ -195,6 +195,8 @@ async function filesOf(
   ].flat();
   const own = outputSettingsOf(photo);
   const files: ExportEntry[] = [];
+  const info = exportedInfo(photo.info, settings.metadata);
+  const keywordList = await loadKeywordList();
   for (const { settings: each, suffix } of screenRuns(settings)) {
     // Past a canvas's largest, as large as one makes, and said.
     const { size, asked } = exportSizing(each, output);
@@ -203,6 +205,12 @@ async function filesOf(
       own,
       pictureAspect: mark.aspect,
     });
+    const { values } = steps[steps.length - 1];
+    if (values.format === 'image/avif' && values.mode === 'size') {
+      // Its limit counts what is said in it.
+      const room = avifInfoBytes(info, keywordList) / 1000;
+      values.targetKB = Number(values.targetKB) - room;
+    }
     // Each artboard on its own, its box scaled as the picture came out.
     if (screens && boards) {
       steps.push({
@@ -218,11 +226,7 @@ async function filesOf(
     for (const [k, file] of made.entries()) {
       // At its own depth, its pixels untouched.
       const blob = await withDensity(
-        await withInfo(
-          file.blob,
-          exportedInfo(photo.info, each.metadata),
-          await loadKeywordList(),
-        ),
+        await withInfo(file.blob, info, keywordList),
         each.ppi,
       );
       const width = file.width || size.width;

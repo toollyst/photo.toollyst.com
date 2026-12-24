@@ -391,8 +391,9 @@ async function madeFile(
     ask,
   );
   let blob = await finished(made.blob);
-  const limit =
-    !format && isHdrPhoto(latest.photo) && sizeLimitOf(latest.photo);
+  // An ordinary photo's other files are as they always were, a few bytes past it.
+  const kept = isHdrPhoto(latest.photo) || made.blob.type === 'image/avif';
+  const limit = !format && kept && sizeLimitOf(latest.photo);
   if (limit && blob.size > limit && made.blob.size <= limit) {
     // What was said about it took it past its limit: made again with room for it.
     const less = await madeFileFor(latest.photo, output, saveFor, undefined, {

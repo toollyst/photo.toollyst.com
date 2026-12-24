@@ -1,7 +1,10 @@
 import { NO_INFO } from '@photo/doc';
 import {
+  avifGainMap,
   type GainMapNumbers,
+  gainMapAvif,
   gainMapJpeg,
+  heifTestFile,
   jpegGainMap,
   jpegSegments,
   startsWith,
@@ -9,7 +12,11 @@ import {
 } from '@photo/engine/testing';
 import { describe, expect, it } from 'vitest';
 
-import { withInfo, xmpPacket } from '../../src/features/download-image/lib/xmp';
+import {
+  avifInfoBytes,
+  withInfo,
+  xmpPacket,
+} from '../../src/features/download-image/lib/xmp';
 import { readFileMetadata } from '../../src/shared/lib/file-metadata';
 
 const INFO = {
@@ -20,6 +27,26 @@ const INFO = {
   caption: 'Line one\nline two',
   creator: 'Sangwon',
   copyright: '© 2026 Sangwon',
+};
+
+/** What a file says of it, read back. */
+const SAID = {
+  title: 'Beach <morning>',
+  caption: 'Line one\nline two',
+  creator: 'Sangwon',
+  copyright: '© 2026 Sangwon',
+  keywords: ['sea', 'R&D'],
+};
+
+const NUMBERS: GainMapNumbers = {
+  baseHeadroom: 0,
+  alternateHeadroom: 2,
+  min: [0, 0, 0],
+  max: [2, 2, 2],
+  gamma: [1, 1, 1],
+  baseOffset: [0, 0, 0],
+  alternateOffset: [0, 0, 0],
+  baseColors: true,
 };
 
 const JPEG = new Uint8Array([
@@ -39,37 +66,46 @@ const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
 describe('what was said, in the exported file', () => {
   it('goes in a JPEG and a PNG as XMP, read back as written', async () => {
-    const said = {
-      title: 'Beach <morning>',
-      caption: 'Line one\nline two',
-      creator: 'Sangwon',
-      copyright: '© 2026 Sangwon',
-      keywords: ['sea', 'R&D'],
-    };
     const jpeg = await withInfo(new Blob([JPEG], { type: 'image/jpeg' }), INFO);
     expect(jpeg.type).toBe('image/jpeg');
     const jpegBytes = await bytesOf(jpeg);
     // After the JFIF segment, before the picture.
     expect([...jpegBytes.subarray(10, 12)]).toEqual([0xff, 0xe1]);
-    expect(readFileMetadata(jpegBytes)).toEqual(said);
+    expect(readFileMetadata(jpegBytes)).toEqual(SAID);
     const png = await bytesOf(
       await withInfo(new Blob([PNG], { type: 'image/png' }), INFO),
     );
-    expect(readFileMetadata(png)).toEqual(said);
+    expect(readFileMetadata(png)).toEqual(SAID);
+  });
+
+  it('goes in an AVIF too, joined to what it said, and its gain map is still found', async () => {
+    const picture = heifTestFile({ codec: 'av1', bits: 10 });
+    const colors = { primaries: 1, transfer: 13 };
+    const gained = gainMapAvif(picture, picture, NUMBERS, colors);
+    for (const plain of [Uint8Array.from(picture), gained]) {
+      const older = { ...INFO, title: 'An older title' };
+      const once = await withInfo(
+        new Blob([plain], { type: 'image/avif' }),
+        older,
+      );
+      // A size limit leaves this much room for it.
+      const room = avifInfoBytes(older, []) - (once.size - plain.length);
+      expect(room).toBeGreaterThanOrEqual(0);
+      expect(room).toBeLessThan(150);
+      const file = await withInfo(once, INFO);
+      expect(file.type).toBe('image/avif');
+      const bytes = await bytesOf(file);
+      expect(readFileMetadata(bytes)).toEqual(SAID);
+      const text = new TextDecoder().decode(bytes);
+      expect(text).not.toContain('An older title');
+      expect(text.split('<x:xmpmeta')).toHaveLength(2);
+      expect(avifGainMap(bytes)?.numbers).toEqual(avifGainMap(plain)?.numbers);
+    }
+    expect(avifGainMap(gained)?.numbers).toEqual(NUMBERS);
   });
 
   it('joins what a JPEG said already, in one XMP segment, and its gain map is still found', async () => {
-    const numbers = {
-      baseHeadroom: 0,
-      alternateHeadroom: 2,
-      min: [0, 0, 0],
-      max: [2, 2, 2],
-      gamma: [1, 1, 1],
-      baseOffset: [0, 0, 0],
-      alternateOffset: [0, 0, 0],
-      baseColors: true,
-    } satisfies GainMapNumbers;
-    const gained = gainMapJpeg(JPEG, JPEG, numbers);
+    const gained = gainMapJpeg(JPEG, JPEG, NUMBERS);
     const once = await withInfo(new Blob([gained], { type: 'image/jpeg' }), {
       ...INFO,
       title: 'An older title',
@@ -88,7 +124,7 @@ describe('what was said, in the exported file', () => {
       copyright: '© 2026 Sangwon',
     });
     const found = await jpegGainMap(file);
-    expect(found?.numbers).toEqual(numbers);
+    expect(found?.numbers).toEqual(NUMBERS);
     expect(await bytesOf(found?.gain as Blob)).toEqual(
       await bytesOf((await jpegGainMap(new Blob([gained])))?.gain as Blob),
     );

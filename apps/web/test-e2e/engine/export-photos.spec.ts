@@ -7,8 +7,17 @@ import {
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
-import { call, decode, near, newCanvas, type Point, start } from './agent';
+import { callTool, expect, pixelPng, test } from '../fixtures';
+import {
+  call,
+  decode,
+  near,
+  newCanvas,
+  openImage,
+  type Point,
+  start,
+} from './agent';
+import { serveAvif } from './avif';
 
 /*
  * Lightroom's Export: several photos made into files the same way (size,
@@ -314,6 +323,39 @@ test('what the person wrote goes in as asked; a preset kept and used', async ({
     name: 'Harbour.webp',
   });
   expect(small.files[0]).toMatchObject({ width: 120, height: 80 });
+});
+
+test('an AVIF kept under a size counts what the person wrote in it', async ({
+  page,
+}) => {
+  await serveAvif(page);
+  await start(page);
+  // Grain: how good it is decides how large the file is.
+  const photo = await openImage(page, {
+    name: 'grain.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(240, 160, (x, y) => {
+      const v = 90 + ((x * 7919 + y * 104729) % 61);
+      return [v, v, 255 - v];
+    }),
+  });
+  await call(page, 'set_metadata', {
+    ids: [photo],
+    title: 'Grain',
+    caption: 'A long story of it. '.repeat(60),
+  });
+  const under = (limitKB: number, metadata: 'all' | 'none') =>
+    exportPhotos(page, {
+      photoIds: [photo],
+      settings: { format: 'avif', limitKB, metadata },
+    });
+  const bare = await under(20, 'none');
+  // A limit it would be past with its 1,200 letters added.
+  const limit = Math.ceil(bare.bytes.length / 1000);
+  const said = await under(limit, 'all');
+  expect(said.mimeType).toBe('image/avif');
+  expect(said.bytes.toString('utf8')).toContain('A long story of it.');
+  expect(said.bytes.length).toBeLessThanOrEqual(limit * 1000);
 });
 
 /** A picture's first pixel as its numbers say (no color management) and as shown (managed). */
