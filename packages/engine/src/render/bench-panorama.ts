@@ -2,7 +2,10 @@ import { layerSpecs } from '../layers';
 import { layerSchema } from '../layers/define';
 import { fillEdgesOf, warpedEdges } from '../layers/panorama/edges-gpu';
 import { panoramaTiles } from '../layers/panorama/gpu';
-import { inpaintParallel } from '../retouch/patch-match-parallel';
+import {
+  inpaintParallel,
+  matchParallel,
+} from '../retouch/patch-match-parallel';
 import { normalizeProps } from '../schema';
 import { boundaryWarp } from '../stack/boundary-warp';
 import { panoramaBytes } from '../stack/budget';
@@ -95,24 +98,36 @@ const inTwo = ({
   round: Math.floor(width / 11),
 });
 
+/** `picture` filled in pieces by the reference but each taking patches from all of its area, an earlier piece's rim (`stack/fill-edges.ts`) too. */
+const withRims = (picture: Floats, cut: FillCut) =>
+  filledInPieces(
+    picture,
+    ({ data, width, height }, hole) =>
+      inpaintParallel(data, width, height, hole),
+    cut,
+    matchParallel,
+  );
+
 /**
  * Fill Edges and what a panorama's edge holds, on a turned camera's shots.
  * For each case that fills (`n`), in floats whose bits differ: the fill
  * against its reference on the CPU, given the very floats
  * (`filledParallel`), whole (`filled n`) and in pieces
  * (`filled in pieces n`), and in pieces past the budget against in memory
- * (`spilled in pieces n`); the colors changed where there was picture
- * (`kept n`), and the pixels left see-through (`see-through n`), as in a
- * picture with nothing clear but some of it see-through (`see-through
- * alone`, `kept alone`); and on a dusk sky, whole and in pieces, the fill
- * against its reference (`filled dusk sky …`) and the floats bringing it
- * to the sky round it changed (`matched dusk sky …`). Warped and cropped past one texture a side, in
- * levels from one that fits (`past one texture`, and past the budget).
- * And on shots twice the size (`pixels stitched`):
- * what is read off the GPU once it is stitched, a share of the picture
- * (`read back: …`), and the most the GPU held, a share of what the budget
- * is told it holds (`held: …`, `panoramaBytes`), when that is all the
- * budget there is.
+ * (`spilled in pieces n`); the floats changed as each piece leaves out the
+ * rim of what is filled beside it (`rims left out n`); the colors changed
+ * where there was picture (`kept n`), and the pixels left see-through
+ * (`see-through n`), as in a picture with nothing clear but some of it
+ * see-through (`see-through alone`, `kept alone`); and on a dusk sky, whole
+ * and in pieces, the fill against its reference (`filled dusk sky …`), the
+ * floats bringing it to the sky round it changed (`matched dusk sky …`)
+ * and those the rims did (`rims left out dusk sky`). Warped and cropped
+ * past one texture a side, in levels from one that fits (`past one
+ * texture`, and past the budget). And on shots twice the size (`pixels
+ * stitched`): what is read off the GPU once it is stitched, a share of the
+ * picture (`read back: …`), and the most the GPU held, a share of what the
+ * budget is told it holds (`held: …`, `panoramaBytes`), when that is all
+ * the budget there is.
  */
 export async function parityPanoramaEdges(
   width: number,
@@ -180,10 +195,9 @@ export async function parityPanoramaEdges(
       out[`see-through ${n}`] = looked.through;
       const cut = inTwo(before);
       const pieces = await madeOf(small, props, cut);
-      out[`filled in pieces ${n}`] = bitsApart(
-        pieces.data,
-        filledParallel(before, cut),
-      );
+      const want = filledParallel(before, cut);
+      out[`filled in pieces ${n}`] = bitsApart(pieces.data, want);
+      out[`rims left out ${n}`] = bitsApart(want, withRims(before, cut));
       const spilled = await pastBudget(() => madeOf(small, props, cut));
       out[`spilled in pieces ${n}`] = bitsApart(spilled.data, pieces.data);
     }
@@ -236,11 +250,14 @@ export async function parityPanoramaEdges(
     closePicture(device, picture);
     const before = filledInPieces(
       sky,
-      ({ data, width, height }, hole) =>
-        inpaintParallel(data, width, height, hole, { match: false }),
+      ({ data, width, height }, hole, avoid) =>
+        inpaintParallel(data, width, height, hole, { avoid, match: false }),
       cut,
     );
     out[`matched dusk sky ${name}`] = bitsApart(want, before);
+    if (cut) {
+      out['rims left out dusk sky'] = bitsApart(want, withRims(sky, cut));
+    }
   }
 
   const large = shotsAt(width * 2, height * 2);

@@ -270,7 +270,7 @@ describe('how a fill is divided', () => {
     expect(order([0, 50, 0, 0])).toEqual([1]);
   });
 
-  it('gives each piece the picture as filled so far, and keeps its own part of what comes back', () => {
+  it('gives each piece the picture as filled so far, what that is beside the picture to be left out, and keeps its own part of what comes back', () => {
     const width = 30;
     const height = 8;
     // Three pieces of 10 px, each in 18 px of the picture.
@@ -285,7 +285,14 @@ describe('how a fill is divided', () => {
     const seen: number[] = [];
     const out = filledInPieces(
       { data, width, height },
-      (part, hole) => {
+      (part, hole, avoid) => {
+        // The row an earlier piece filled that touches the picture below;
+        // the first has none before it.
+        expect(avoid).toEqual(
+          seen.length
+            ? hole.map((v, p) => (Math.floor(p / part.width) === 1 ? 1 - v : 0))
+            : undefined,
+        );
         seen.push(hole.reduce((sum, v) => sum + v, 0));
         const filled = part.data.slice();
         hole.forEach((v, p) => {
@@ -320,7 +327,7 @@ describe('how a fill is divided', () => {
     }
   });
 
-  it('brings what was filled to what is round it once every piece is in, or lets a fill kept whole do it', () => {
+  it('brings what was filled to what is round it once more when every piece is in, not a fill kept whole', () => {
     const width = 30;
     const height = 9;
     const data = new Float32Array(width * height * 4).fill(1);
@@ -330,8 +337,8 @@ describe('how a fill is divided', () => {
     const filled = (cut?: FillCut) =>
       filledInPieces(
         { data, width, height },
-        (part, hole, whole) => {
-          order.push(whole ? 'whole' : 'piece');
+        (part, hole) => {
+          order.push('fill');
           const out = part.data.slice();
           hole.forEach((v, p) => {
             if (v) out.set([0.5, 0.5, 0.5, 1], p * 4);
@@ -352,11 +359,11 @@ describe('how a fill is divided', () => {
         },
       );
     const out = filled({ whole: 18 * height, round: 4 });
-    expect(order).toEqual(['piece', 'piece', 'match']);
+    expect(order).toEqual(['fill', 'fill', 'match']);
     expect(out[(width + 2) * 4]).toBe(0.25);
     order.length = 0;
     filled();
-    expect(order).toEqual(['whole']);
+    expect(order).toEqual(['fill']);
   });
 
   it('makes a picture with nothing to fill opaque', () => {

@@ -1239,7 +1239,7 @@ export class FillDriver<G> {
   }
 }
 
-/** A fill: every step in order, coarse to fine; then, unless it is a piece of a larger one (`match`), brought to what is round it. */
+/** A fill: every step in order, coarse to fine; then, with `match`, brought to what is round it. */
 export function runFill<G>(
   driver: FillDriver<G>,
   levels: FillLevel[],
@@ -1393,8 +1393,7 @@ const pictureIn = (
  * `hole` is set (1) rebuilt from the rest of it, never from where `avoid`
  * is: a new array, the rest of the picture as it was, the hole in whole
  * steps of 1/`FIXED`. The same seed gives the same fill. With `match`
- * off its light is not brought to what is round it: a piece of a fill
- * that is, once it is all filled (`stack/fill-edges.ts`).
+ * off its light is not brought to what is round it, to see what that does.
  */
 export function inpaintParallel(
   picture: Float32Array,
@@ -1429,7 +1428,7 @@ export function inpaintParallel(
 /**
  * What was filled of `picture` (RGBA, 0–1 floats; `holes` its bits,
  * `markFilled`) brought to what is round it, where it lies: for a fill in
- * pieces, once they are all in.
+ * pieces, once more when they are all in.
  */
 export function matchParallel(
   { data, width, height }: LevelPixels,

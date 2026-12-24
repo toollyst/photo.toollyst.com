@@ -11,7 +11,7 @@ import {
 } from '../../render/gpu/bands';
 import { type PixelTest, testedBoxesOf } from '../../render/gpu/bounds';
 import { type CountPass, runCountPass } from '../../render/gpu/count';
-import { BUFFER, MAP_READ } from '../../render/gpu/flags';
+import { BUFFER, MAP_READ, TEXTURE } from '../../render/gpu/flags';
 import { computePipeline } from '../../render/gpu/pass';
 import { gpuFill, holeOnGpu, matchOnGpu } from '../../render/gpu/patch-match';
 import {
@@ -22,7 +22,7 @@ import {
   type Picture,
 } from '../../render/gpu/picture';
 import { pictureOfBox } from '../../render/gpu/tiles';
-import { cellsOf, matchBytes } from '../../retouch/fill-match';
+import { cellsOf, markedIn, matchBytes } from '../../retouch/fill-match';
 import {
   CELL,
   type Edges,
@@ -38,8 +38,10 @@ import {
   FILL_BYTES_A_PIXEL,
   FILL_CUT,
   type FillCut,
+  type FillPiece,
   fillCores,
   fillPieces,
+  leavesRim,
 } from '../../stack/fill-edges';
 import { clearOf, coverageOf } from '../../stack/spilled';
 
@@ -465,6 +467,79 @@ function clearBitsOf(device: GPUDevice, picture: Picture): GPUBuffer {
   return holes;
 }
 
+/** The rim of what is filled so far (`rimIn` is its reference) in an area of the picture: `holes` what was clear of all of it, `markFilled`'s bits. */
+const RIM = /* wgsl */ `
+struct Place { corner: vec2i, size: vec2i }
+@group(0) @binding(0) var area: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> holes: array<vec2u>;
+@group(0) @binding(2) var rim: texture_storage_2d<r32uint, write>;
+@group(0) @binding(3) var<uniform> place: Place;
+${WGSL_CLEAR}
+fn was_clear(p: vec2i) -> bool {
+  let word = holes[(p.y >> 3u) * ((place.size.x + 7) / 8) + (p.x >> 3u)][(p.y >> 2u) & 1];
+  return ((word >> u32((p.y & 3) * 8 + (p.x & 7))) & 1u) != 0u;
+}
+fn is_stitched(p: vec2i) -> bool {
+  return all(p >= vec2i(0)) && all(p < place.size) && !was_clear(p);
+}
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= textureDimensions(rim))) { return; }
+  let p = vec2i(id.xy) + place.corner;
+  let on = was_clear(p) && !is_clear(textureLoad(area, id.xy, 0).a)
+    && (is_stitched(p - vec2i(1, 0)) || is_stitched(p + vec2i(1, 0))
+      || is_stitched(p - vec2i(0, 1)) || is_stitched(p + vec2i(0, 1)));
+  textureStore(rim, id.xy, vec4u(select(0u, 1u, on)));
+}
+`;
+
+/** The rim in `area`, a picture of `size` as filled so far in the box `around`: 1 a pixel of it, the caller's to destroy. */
+function rimOf(
+  device: GPUDevice,
+  area: Picture,
+  around: TileBox,
+  size: { width: number; height: number },
+  holes: GPUBuffer,
+): GPUTexture {
+  const { width, height } = area;
+  const rim = device.createTexture({
+    label: 'panorama fill rim',
+    size: [width, height],
+    format: 'r32uint',
+    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.STORAGE_BINDING,
+  });
+  const place = device.createBuffer({
+    size: 16,
+    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(
+    place,
+    0,
+    new Int32Array([around.x, around.y, size.width, size.height]),
+  );
+  const pipeline = computePipeline(device, 'panorama fill rim', RIM);
+  const encoder = device.createCommandEncoder({ label: 'panorama fill rim' });
+  const pass = encoder.beginComputePass({ label: 'panorama fill rim' });
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(
+    0,
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: area.texture.createView() },
+        { binding: 1, resource: { buffer: holes } },
+        { binding: 2, resource: rim.createView() },
+        { binding: 3, resource: { buffer: place } },
+      ],
+    }),
+  );
+  pass.dispatchWorkgroups(Math.ceil(width / 16), Math.ceil(height / 16));
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  place.destroy();
+  return rim;
+}
+
 const OPAQUE = /* wgsl */ `
 @vertex
 fn corner(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -511,33 +586,50 @@ function makeOpaque(device: GPUDevice, picture: Picture) {
 }
 
 /**
- * Fills the clear of `area`, one picture, where it lies, from the rest of
- * it, and makes it opaque. The whole panorama's (`whole`, the box round its
- * clear) is brought to what is round it too; a piece's is once all are in.
+ * Fills the clear of `area` (`box` round it, looked for when not given),
+ * one picture, where it lies, from the rest of it but where `avoid` is,
+ * brings it to what is round it, and makes the area opaque.
  */
 async function fillArea(
   device: GPUDevice,
   area: Picture,
-  whole?: TileBox,
+  { box, avoid }: { box?: TileBox; avoid?: GPUTexture } = {},
 ): Promise<void> {
-  const box = whole ?? (await testedBoxesOf(device, area, CLEAR_BOX)).sure;
-  if (box) {
+  const clear = box ?? (await testedBoxesOf(device, area, CLEAR_BOX)).sure;
+  if (clear) {
     const { width, height } = area;
-    const hole = holeOnGpu(device, area, box, HOLE);
+    const hole = holeOnGpu(device, area, clear, HOLE);
     const part = gpuFill(
       device,
       area,
-      box,
+      clear,
       hole,
-      undefined,
+      avoid,
+      // All of it, `avoid` or not: a rim fills no line of pixels but the
+      // two at an edge, where no patch has its middle.
       { x: 0, y: 0, width, height },
       FILL_SEED,
-      Boolean(whole),
     );
     hole.destroy();
     closePicture(device, part);
   }
   makeOpaque(device, area);
+}
+
+/** Fills a piece's `area`, a picture of `size` as filled so far in the box `around`: with `leaves` (`leavesRim`), no patch of it from the rim. */
+async function fillPiece(
+  device: GPUDevice,
+  area: Picture,
+  { around, leaves }: FillPiece & { leaves: boolean },
+  size: { width: number; height: number },
+  holes: GPUBuffer,
+) {
+  const rim = leaves ? rimOf(device, area, around, size, holes) : undefined;
+  try {
+    await fillArea(device, area, { avoid: rim });
+  } finally {
+    rim?.destroy();
+  }
 }
 
 /** `core` of the panorama in the area of it round there. */
@@ -559,21 +651,24 @@ export async function fillEdgesOf(
     return;
   }
   const cores = fillCores(picture, cut);
-  if (cores.length === 1) return fillArea(device, picture, sure);
-  const clear = await Promise.all(
-    cores.map((core) => runCountPass(device, CLEAR_PIXELS, picture, core)),
-  );
-  const pieces = fillPieces(
-    picture,
-    clear.map(([count]) => count),
-    cut,
-  );
+  if (cores.length === 1) return fillArea(device, picture, { box: sure });
+  const clearIn = (boxes: TileBox[]) =>
+    Promise.all(
+      boxes.map(async (box) => {
+        const [count] = await runCountPass(device, CLEAR_PIXELS, picture, box);
+        return count;
+      }),
+    );
+  const pieces = fillPieces(picture, await clearIn(cores), cut);
+  const clear = await clearIn(pieces.map(({ around }) => around));
   const holes = clearBitsOf(device, picture);
   try {
-    for (const { core, around } of pieces) {
+    for (const [i, piece] of pieces.entries()) {
+      const { core, around } = piece;
       const area = boxOfPicture(device, picture, around);
       try {
-        await fillArea(device, area);
+        const leaves = leavesRim(piece, i, clear[i]);
+        await fillPiece(device, area, { ...piece, leaves }, picture, holes);
         const { x, y } = within(core, around);
         const encoder = device.createCommandEncoder({ label: 'fill piece' });
         encoder.copyTextureToTexture(
@@ -597,9 +692,9 @@ export async function fillEdgesOf(
  * `fillEdgesOf` past memory, the panorama in a plane of `pool`'s, let go:
  * one filled whole put up as one picture, everything else the pool holds
  * on the disk meanwhile; else each piece put up, filled and read back into
- * the plane, and all of it brought to what is round it once it is up as
- * one picture. What a fill holds is taken from the pool, so the budget hears
- * of it. The panorama filled, as one picture.
+ * the plane, and all of it brought to what is round it once more when it
+ * is up as one picture. What a fill holds is taken from the pool, so the
+ * budget hears of it. The panorama filled, as one picture.
  */
 export async function filledPlane(
   device: GPUDevice,
@@ -633,34 +728,44 @@ export async function filledPlane(
     });
   }
   const { clear, holes } = await clearOf(plane, cores, pool);
-  for (const { core, around } of fillPieces(plane, clear, cut)) {
-    await putUp(around, async (area) => {
-      try {
-        await fillArea(device, area);
-        await plane.write(
-          await floatsOf(device, area, within(core, around)),
-          core,
-        );
-      } finally {
-        closePicture(device, area);
-      }
-    });
-  }
-  const picture = await pictureOfBox(device, plane, all, pool);
-  plane.close();
-  const bytes = matchBytes(width, height, cut.whole);
-  await pool.take(bytes);
+  const { cellsW } = cellsOf(width, height);
+  const pieces = fillPieces(plane, clear, cut).map((piece, i) => ({
+    ...piece,
+    leaves: leavesRim(piece, i, markedIn(holes, cellsW, piece.around)),
+  }));
   const bits = bitsBuffer(device, holes.byteLength);
   try {
     device.queue.writeBuffer(bits, 0, holes);
-    matchOnGpu(device, picture, bits, cut.whole);
-    makeOpaque(device, picture);
-  } catch (error) {
-    closePicture(device, picture);
-    throw error;
+    for (const piece of pieces) {
+      const { core, around } = piece;
+      await putUp(around, async (area) => {
+        try {
+          await fillPiece(device, area, piece, plane, bits);
+          await plane.write(
+            await floatsOf(device, area, within(core, around)),
+            core,
+          );
+        } finally {
+          closePicture(device, area);
+        }
+      });
+    }
+    const picture = await pictureOfBox(device, plane, all, pool);
+    plane.close();
+    const bytes = matchBytes(width, height, cut.whole);
+    await pool.take(bytes);
+    try {
+      matchOnGpu(device, picture, bits, cut.whole);
+      makeOpaque(device, picture);
+    } catch (error) {
+      closePicture(device, picture);
+      throw error;
+    } finally {
+      pool.done(bytes);
+    }
+    return picture;
   } finally {
     bits.destroy();
-    pool.done(holes.byteLength, bytes);
+    pool.done(holes.byteLength);
   }
-  return picture;
 }

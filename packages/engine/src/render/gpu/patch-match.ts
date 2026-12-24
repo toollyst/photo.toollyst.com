@@ -1063,20 +1063,18 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
  * Fills the hole in `area` on the GPU, in place (`area` is the caller's
  * own: its hole is written): `hole` is 1 where to fill in `box` (its
  * size, on the area: bytes, or a texture `holeOnGpu` made), `avoid` 1
- * where patches may not come from (the area's size), `sampled` the box
- * round where they may. A new picture of the hole's box as filled. With
- * `match` off its light is not brought to what is round it: a piece of a
- * fill that is, once it is all in (`matchOnGpu`).
+ * where patches may not come from (the area's size: bytes, or an r32uint
+ * texture), `sampled` the box round where they may. A new picture of the
+ * hole's box as filled.
  */
 export function gpuFill(
   device: GPUDevice,
   area: Picture,
   box: PixelBox,
   hole: Uint8Array | GPUTexture,
-  avoid: Uint8Array | undefined,
+  avoid: Uint8Array | GPUTexture | undefined,
   sampled: PixelBox | null,
   seed: number,
-  match = true,
 ): Picture {
   const runner = new GpuRunner(device);
   const levels = planFill(
@@ -1086,13 +1084,15 @@ export function gpuFill(
     sampled,
     Boolean(avoid),
   );
-  const holeGrid =
-    hole instanceof Uint8Array
-      ? runner.bitsOf(hole, box.width, box.height)
-      : runner.held(hole, box.width, box.height);
-  const avoidGrid = avoid
-    ? runner.bitsOf(avoid, area.width, area.height)
-    : null;
+  const gridOf = (
+    bits: Uint8Array | GPUTexture,
+    { width, height }: { width: number; height: number },
+  ) =>
+    bits instanceof Uint8Array
+      ? runner.bitsOf(bits, width, height)
+      : runner.held(bits, width, height);
+  const holeGrid = gridOf(hole, box);
+  const avoidGrid = avoid ? gridOf(avoid, area) : null;
   const driver = new FillDriver(
     runner,
     levels,
@@ -1100,9 +1100,9 @@ export function gpuFill(
     holeGrid,
     avoidGrid,
   );
-  runFill(driver, levels, seed, match);
+  runFill(driver, levels, seed, true);
   if (hole instanceof Uint8Array) runner.free(holeGrid);
-  if (avoidGrid) runner.free(avoidGrid);
+  if (avoid instanceof Uint8Array) runner.free(avoidGrid as GpuGrid);
   runner.flush();
   return (driver.result as GpuGrid).picture as Picture;
 }

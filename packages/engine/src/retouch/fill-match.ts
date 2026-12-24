@@ -45,9 +45,9 @@ import type { PixelBox } from './pixels';
  *
  * Kernels as the fill's own (`patch-match-parallel.ts`), whole numbers
  * that fit 32 bits: `render/gpu/fill-match.ts` writes each in WGSL, to the
- * bit the same. A fill kept whole does this at its end (`runFill`); one in
- * pieces once, over the whole picture, when all are filled
- * (`stack/fill-edges.ts`): piece by piece leaves new steps between them.
+ * bit the same. A fill does this at its end (`runFill`); one in pieces
+ * once more, over the whole picture, when all are filled
+ * (`stack/fill-edges.ts`): the pieces step from each other a little.
  */
 
 /** A cell's side in pixels, and a small cell's. */
@@ -151,6 +151,11 @@ const filledIn = (holes: Grid, c: number) =>
 /** Number `i` of a list of signed ones. */
 const signedAt = (grid: Grid, i: number) => grid.data[i] | 0;
 
+/** Where pixel (x, y) is in `holes`, 64 bits a cell, `cellsW` cells across: its word, eight columns of four rows, and its bit there. */
+const wordOf = (cellsW: number, x: number, y: number) =>
+  ((y >> 3) * cellsW + (x >> 3)) * 2 + ((y >> 2) & 1);
+const bitOf = (x: number, y: number) => (y & 3) * 8 + (x & 7);
+
 /** Marks pixel (x, y) as filled in `holes`, 64 bits a cell, `cellsW` cells across. */
 export function markFilled(
   holes: Uint32Array,
@@ -158,8 +163,39 @@ export function markFilled(
   x: number,
   y: number,
 ) {
-  const word = ((y >> 3) * cellsW + (x >> 3)) * 2 + ((y >> 2) & 1);
-  holes[word] |= 1 << ((y & 3) * 8 + (x & 7));
+  holes[wordOf(cellsW, x, y)] |= 1 << bitOf(x, y);
+}
+
+/** Whether pixel (x, y) is marked in `holes` (`markFilled`). */
+export const isMarked = (
+  holes: Uint32Array,
+  cellsW: number,
+  x: number,
+  y: number,
+) => ((holes[wordOf(cellsW, x, y)] >>> bitOf(x, y)) & 1) === 1;
+
+/** How many pixels of `box` are marked in `holes`, a word at a time. */
+export function markedIn(
+  holes: Uint32Array,
+  cellsW: number,
+  box: PixelBox,
+): number {
+  const [right, bottom] = [box.x + box.width, box.y + box.height];
+  let count = 0;
+  for (let y = box.y & ~3; y < bottom; y += 4) {
+    let rows = 0;
+    for (let row = 0; row < 4; row++) {
+      if (y + row >= box.y && y + row < bottom) rows |= 0xff << (row * 8);
+    }
+    for (let x = box.x & ~7; x < right; x += 8) {
+      const word = holes[wordOf(cellsW, x, y)];
+      if (!word) continue;
+      const from = 0xff << Math.max(0, box.x - x);
+      const to = 0xff >> Math.max(0, x + 8 - right);
+      count += bitsIn(word & rows & Math.imul(from & to & 0xff, 0x01010101));
+    }
+  }
+  return count;
 }
 
 /** Where small cell `i` of the `ROUND` in a row lies from the cell's middle, in half small cells: odd, ±11. */

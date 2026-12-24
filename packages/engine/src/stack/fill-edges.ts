@@ -1,5 +1,11 @@
 import type { TileBox } from '../core/picture-tiles';
-import { cellsOf, markFilled, SHOWN_ALPHA } from '../retouch/fill-match';
+import {
+  cellsOf,
+  isMarked,
+  markedIn,
+  markFilled,
+  SHOWN_ALPHA,
+} from '../retouch/fill-match';
 import { inpaint } from '../retouch/patch-match';
 import {
   inpaintParallel,
@@ -160,18 +166,68 @@ export function fillPieces(
 }
 
 /**
+ * The least of a piece's area that is stitched picture, one in this many
+ * pixels, for its patches to be kept off the rim of what is filled beside
+ * it: with less left to copy the fill is a smear, worse than a line.
+ */
+const LEAST_PICTURE = 8;
+
+/**
+ * Whether piece `index` of them, `clear` pixels of its area clear before
+ * any was filled, takes no patches from the rim (`rimIn`) of what the
+ * pieces before it filled. Whole numbers: the same wherever it is asked.
+ */
+export const leavesRim = (
+  { around: { width, height } }: FillPiece,
+  index: number,
+  clear: number,
+) => index > 0 && (width * height - clear) * LEAST_PICTURE >= width * height;
+
+/**
+ * The rim, in `around`, of what is filled so far of `picture` (`holes` what
+ * was clear before, `markFilled`): 1 at each filled pixel that touches the
+ * stitched picture, left, right, up or down. There a little step of light
+ * is left, and a patch copied from over it would draw it as a sharp line
+ * across the next piece's sky.
+ */
+function rimIn(
+  { data, width, height }: LevelPixels,
+  holes: Uint32Array,
+  around: TileBox,
+): Uint8Array {
+  const { cellsW } = cellsOf(width, height);
+  const wasClear = (x: number, y: number) => isMarked(holes, cellsW, x, y);
+  const isStitched = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < width && y < height && !wasClear(x, y);
+  return Uint8Array.from({ length: around.width * around.height }, (_, i) => {
+    const x = around.x + (i % around.width);
+    const y = around.y + Math.floor(i / around.width);
+    if (!wasClear(x, y) || data[(y * width + x) * 4 + 3] < CLEAR_ALPHA) {
+      return 0;
+    }
+    return isStitched(x - 1, y) ||
+      isStitched(x + 1, y) ||
+      isStitched(x, y - 1) ||
+      isStitched(x, y + 1)
+      ? 1
+      : 0;
+  });
+}
+
+/**
  * `picture` (RGBA, 0–1 floats) with its clear filled by `fill`, piece by
  * piece, and every pixel opaque. `fill` gives its area's floats with the
- * hole (1) filled, and is told whether the area is the whole picture;
- * `match`, when it is not, brings all that was filled (`markFilled`'s
- * bits) to what is round it, in place, once every piece is in.
+ * hole (1) filled and brought to what is round it, no patch of it from
+ * where `avoid` is (1); `match`, when the picture is not one piece, brings
+ * all that was filled (`markFilled`'s bits) to what is round it, in place,
+ * once every piece is in.
  */
 export function filledInPieces(
   { data, width, height }: LevelPixels,
   fill: (
     area: LevelPixels,
     hole: Uint8Array,
-    whole: boolean,
+    avoid?: Uint8Array,
   ) => ArrayLike<number>,
   cut: FillCut = FILL_CUT,
   match?: (picture: LevelPixels, holes: Uint32Array) => void,
@@ -181,7 +237,6 @@ export function filledInPieces(
   const { cellsW, cellsH } = cellsOf(width, height);
   const holes = new Uint32Array(cellsW * cellsH * 2);
   const cores = fillCores({ width, height }, cut);
-  const whole = cores.length === 1;
   const clear = cores.map((core) => {
     let count = 0;
     for (let y = core.y; y < core.y + core.height; y++) {
@@ -194,7 +249,11 @@ export function filledInPieces(
     return count;
   });
   const pieces = fillPieces({ width, height }, clear, cut);
-  for (const { core, around } of pieces) {
+  const clearAround = pieces.map(({ around }) =>
+    markedIn(holes, cellsW, around),
+  );
+  for (const [i, piece] of pieces.entries()) {
+    const { core, around } = piece;
     const area = new Float32Array(around.width * around.height * 4);
     const hole = new Uint8Array(around.width * around.height);
     for (let y = 0; y < around.height; y++) {
@@ -210,7 +269,9 @@ export function filledInPieces(
     const filled = fill(
       { data: area, width: around.width, height: around.height },
       hole,
-      whole,
+      leavesRim(piece, i, clearAround[i])
+        ? rimIn({ data: out, width, height }, holes, around)
+        : undefined,
     );
     for (let y = 0; y < core.height; y++) {
       for (let x = 0; x < core.width; x++) {
@@ -222,7 +283,9 @@ export function filledInPieces(
       }
     }
   }
-  if (!whole && pieces.length) match?.({ data: out, width, height }, holes);
+  if (cores.length > 1 && pieces.length) {
+    match?.({ data: out, width, height }, holes);
+  }
   for (let i = 3; i < out.length; i += 4) out[i] = 1;
   return out;
 }
@@ -239,8 +302,8 @@ export const filledParallel = (
 ): Float32Array =>
   filledInPieces(
     picture,
-    ({ data, width, height }, hole, whole) =>
-      inpaintParallel(data, width, height, hole, { seed, match: whole }),
+    ({ data, width, height }, hole, avoid) =>
+      inpaintParallel(data, width, height, hole, { seed, avoid }),
     cut,
     matchParallel,
   );

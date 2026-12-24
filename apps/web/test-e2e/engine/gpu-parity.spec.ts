@@ -850,6 +850,9 @@ test('a panorama’s edge is filled as its reference fills it, whatever the memo
     } else if (what.startsWith('matched ')) {
       // The fill was brought to the light round it.
       expect.soft(value, what).toBeGreaterThan(1000);
+    } else if (what.startsWith('rims left out ')) {
+      // A piece took no patches from the rim of what is filled beside it.
+      expect.soft(value, what).toBeGreaterThan(0);
     } else if (what === 'pixels stitched') {
       expect.soft(value, what).toBeGreaterThan(1e6);
     } else if (what.startsWith('read back: ')) {
