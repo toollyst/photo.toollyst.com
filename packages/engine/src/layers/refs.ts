@@ -6,6 +6,7 @@ import {
 } from '../core/area';
 import { patternArtId } from '../core/pattern-tiling';
 import type { LayerData } from '../core/types';
+import type { CameraShot } from '../schema';
 import { brushArtIds, threeDArtId } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
@@ -57,6 +58,9 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
       const value = layer.props[key];
       if (prop.type === 'asset' && typeof value === 'string' && value) {
         ids.add(value);
+      }
+      if (prop.type === 'cameras' && Array.isArray(value)) {
+        for (const { data } of value as CameraShot[]) ids.add(data);
       }
       if (prop.type === 'area') {
         for (const id of areaAssets(value as Area | null)) ids.add(id);

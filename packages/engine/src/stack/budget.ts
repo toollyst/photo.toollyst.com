@@ -250,6 +250,8 @@ export function stackWork(
   mode: string,
   budget: number | null,
   free: number | null = null,
+  /** Those of `shots` the engine keeps nowhere (made for the merge): they go to the disk too. */
+  made: readonly Size[] = [],
 ): { bytes: number; spill: Spill | null; kept: boolean } {
   // Focus stacking keeps each group's sharpness for its second pass when
   // that fits; else it works it out again.
@@ -269,7 +271,10 @@ export function stackWork(
     shots
       .slice(1)
       .filter(
-        (shot) => shot.width === size.width && shot.height === size.height,
+        (shot) =>
+          shot.width === size.width &&
+          shot.height === size.height &&
+          !made.includes(shot),
       )
       .reduce((sum, shot) => sum + pixelsOf(shot), 0);
   const spill = spillFor(

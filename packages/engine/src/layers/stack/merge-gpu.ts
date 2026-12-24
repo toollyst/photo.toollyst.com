@@ -22,7 +22,10 @@ import {
   warpTable,
 } from '../../stack/band-rows';
 import { BLENDED_AT_ONCE } from '../../stack/budget';
+import type { LightPlan } from '../../stack/light';
 import { focusRadius } from '../../stack/merge';
+import { LIGHT_OUT, lightOf } from './light-gpu';
+import { SHOT_AT } from './shot-at';
 
 /*
  * Worker only. Merge photos on the GPU (`stack/merge.ts`'s solvers, pass
@@ -55,40 +58,6 @@ export type GpuShot = {
   image: Grid | ShotSizing;
   warp: Warp | null | Promise<Warp | null>;
 };
-
-/**
- * Shot k's pixel (`x`, `y`) lined up (`warpRows`): its four pixels round
- * the place its row of `table` says (a shot's own table holds it alone,
- * as shot 0; a group's, its shots in turn), mixed; alpha 1 where it covers, all
- * 0 where it does not. The place is held to the picture (a float may
- * round just past its edge where the doubles are on it).
- */
-const SHOT_AT = /* wgsl */ `
-fn shot_at(t: texture_2d<f32>, s: vec4i, k: i32, x: i32, y: i32) -> vec4f {
-  let o = u32(k * band.size.y + y) * ${ROW_FLOATS}u;
-  if (x < i32(table[o]) || x >= i32(table[o + 1u])) { return vec4f(0.0); }
-  let u = table[o + 4u] + table[o + 6u] * f32(x);
-  let v = table[o + 5u] + table[o + 7u] * f32(x);
-  let fu = floor(u);
-  let fv = floor(v);
-  var x0 = i32(table[o + 2u]) + x + i32(fu);
-  var y0 = i32(table[o + 3u]) + i32(fv);
-  var tx = u - fu;
-  var ty = v - fv;
-  if (x0 < 0) { x0 = 0; tx = 0.0; }
-  if (x0 > s.x - 1) { x0 = s.x - 1; tx = 0.0; }
-  if (y0 < 0) { y0 = 0; ty = 0.0; }
-  if (y0 > s.y - 1) { y0 = s.y - 1; ty = 0.0; }
-  let x1 = min(s.x - 1, x0 + 1);
-  let y1 = min(s.y - 1, y0 + 1);
-  let a = textureLoad(t, vec2i(x0, y0 - s.z), 0).rgb;
-  let b = textureLoad(t, vec2i(x1, y0 - s.z), 0).rgb;
-  let d = textureLoad(t, vec2i(x0, y1 - s.z), 0).rgb;
-  let e = textureLoad(t, vec2i(x1, y1 - s.z), 0).rgb;
-  let upper = a + (b - a) * tx;
-  return vec4f(upper + (d + (e - d) * tx - upper) * ty, 1.0);
-}
-`;
 
 /** A shot (in0) lined up: shot `band_value(0)` of the table. */
 const WARP: BandKernel = {
@@ -1079,6 +1048,8 @@ export async function mergeOn(
   merged: (done: number, of: number) => void | Promise<void> = () => {},
   /** Focus stacking keeps each group's sharpness from its first pass to its second (`stackWork`'s `kept`). */
   kept = false,
+  /** `light`: how each shot is merged, once their light is measured. */
+  light: Promise<LightPlan> | null = null,
 ) {
   const { device } = rows;
   const { width, height } = output;
@@ -1088,10 +1059,13 @@ export async function mergeOn(
    * Each shot's table once its warp is found: a shot is merged as soon as
    * its own is, while the others are found.
    */
-  const tables = shots.map(async ({ warp }): Promise<Table> => {
+  const tables = shots.map(async ({ warp }, k): Promise<Table> => {
     const found = await warp;
-    const floats = new Float32Array(height * ROW_FLOATS);
+    // What a shot's light is merged by goes after its rows.
+    const numbers = (await light)?.numbers[k] ?? [];
+    const floats = new Float32Array(height * ROW_FLOATS + numbers.length);
     warpTable(found, width, height, floats, 0);
+    floats.set(numbers, height * ROW_FLOATS);
     const buffer = device.createBuffer({
       size: floats.byteLength,
       usage: BUFFER.STORAGE | BUFFER.COPY_DST,
@@ -1126,6 +1100,32 @@ export async function mergeOn(
   try {
     if (mode === 'median') {
       await mergeMedian(rows, shots, tables, lining, output, merged);
+    } else if (light) {
+      // As the per-pixel modes, the shot that holds the most light first.
+      const { order } = await light;
+      const reference = sameInput(shots[0].image as Grid);
+      const stack = rows.grid(width, height, 4);
+      try {
+        for (const [done, k] of order.entries()) {
+          const shot = await open(k);
+          try {
+            await rows.run(
+              lightOf(done ? (k ? 'other' : 'reference') : 'first'),
+              [...(done ? [sameInput(stack), reference] : []), lining(shot)],
+              stack,
+              [],
+              shot.table.buffer,
+            );
+          } finally {
+            shut(k, shot.image);
+          }
+          await merged(done + 1, order.length + 1);
+        }
+        await rows.run(LIGHT_OUT, [sameInput(stack)], output);
+      } finally {
+        rows.close(stack);
+      }
+      await merged(order.length + 1, order.length + 1);
     } else if (mode !== 'hdr' && mode !== 'focus') {
       // One shot at a time onto the stack, then out.
       const stack = rows.grid(width, height, 4);

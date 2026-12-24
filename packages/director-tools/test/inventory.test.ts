@@ -1334,8 +1334,10 @@ describe('every engine layer', () => {
           continue;
         // A video's or a sound's file comes from opening it.
         if (each.id === 'layer:video' || each.id === 'layer:audio') continue;
-        // A RAW's camera data, from its file (add_layer's layer:raw).
+        // A RAW's camera data, from its file (add_layer's layer:raw; for the
+        // photos merged, layer:stack's light).
         if (each.id === 'layer:raw') continue;
+        if (key === 'cameras' && each.id === 'layer:stack') continue;
         // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
         if (key === 'profile' && each.id === 'layer:lens-correction') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
@@ -1345,7 +1347,9 @@ describe('every engine layer', () => {
       const spec = getLayerSpec(kind);
       if (!spec) continue;
       for (const [key, prop] of Object.entries(layerSchema(spec))) {
-        if (['asset', 'landmarks', 'wraps', 'lens'].includes(prop.type)) {
+        if (
+          ['asset', 'cameras', 'landmarks', 'wraps', 'lens'].includes(prop.type)
+        ) {
           continue;
         }
         expect(propInput(prop), `${kind}.${key}`).not.toBeNull();

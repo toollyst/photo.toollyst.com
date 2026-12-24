@@ -1065,6 +1065,7 @@ export {
   type ArtboardsProp,
   type AssetProp,
   type BooleanProp,
+  type CameraShot,
   type ColorProp,
   type CurveProp,
   defaultsOf,

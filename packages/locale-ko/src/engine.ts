@@ -1486,6 +1486,9 @@ export const engine: Messages = {
   'Develops the photo again from its camera RAW data: exposure, highlights and white balance with the light the sensor saw, before any other setting.':
     '카메라 RAW 데이터에서 사진을 다시 현상합니다. 노출, 하이라이트, 화이트 밸런스를 센서가 받은 빛 그대로 다루고, 다른 모든 설정보다 먼저 겁니다.',
   'Camera data': '카메라 데이터',
+  'Keep light past white': '흰색보다 밝은 빛 남기기',
+  'On while the photo is merged with other exposures by a merge that keeps the light.':
+    '빛을 남기는 방식으로 다른 노출과 합치는 동안 켜집니다.',
   'Auto exposure': '자동 노출',
   'Brings the brightest ordinary light near white first.':
     '먼저 보통의 가장 밝은 빛을 흰색 가까이로 올립니다.',
@@ -2420,13 +2423,16 @@ export const engine: Messages = {
   'Where what is under this layer is brighter, this layer is hidden.':
     '이 레이어 아래가 이보다 밝은 곳에서는 이 레이어가 숨습니다.',
   'Merge photos': '사진 합치기',
-  'Merges this photo with other shots of the same scene, lined up first: HDR from a bracket of exposures, focus stacking, or a stack that clears passers-by (median), smooths noise or makes a long exposure (mean), or keeps the lights (lighten) or the shadows (darken).':
-    '같은 장면을 찍은 다른 사진들을 먼저 맞춘 뒤 이 사진과 합칩니다: 노출을 달리 찍은 사진으로 HDR, 초점 합성, 또는 지나가는 사람을 지우는(중앙값) 합성, 노이즈를 줄이거나 장노출을 만드는(평균) 합성, 밝은 빛만(밝게) 또는 어두운 곳만(어둡게) 남기는 합성을 합니다.',
+  'Merges this photo with other shots of the same scene, lined up first: HDR from a bracket of exposures (one mode evens them out, one keeps the light past white; camera RAW files are the most exact), focus stacking, or a stack that clears passers-by (median), smooths noise or makes a long exposure (mean), or keeps the lights (lighten) or the shadows (darken).':
+    '같은 장면을 찍은 다른 사진들을 먼저 맞춘 뒤 이 사진과 합칩니다: 노출을 달리 찍은 사진으로 HDR(한 방식은 노출을 고르게 하고, 한 방식은 흰색보다 밝은 빛을 남깁니다. 카메라 RAW 파일이 가장 정확합니다), 초점 합성, 또는 지나가는 사람을 지우는(중앙값) 합성, 노이즈를 줄이거나 장노출을 만드는(평균) 합성, 밝은 빛만(밝게) 또는 어두운 곳만(어둡게) 남기는 합성을 합니다.',
   'Other shots': '다른 사진',
   'This photo is the reference the others line up to. Pick the other open shots of the same scene.':
     '이 사진이 기준이고 다른 사진이 여기에 맞춰집니다. 같은 장면을 찍은 다른 열린 사진을 고르세요.',
   Merge: '합치기',
   'HDR (exposure fusion)': 'HDR(노출 합성)',
+  'HDR (keeps the light)': 'HDR(빛을 남김)',
+  'HDR (keeps the light) puts the light of a bracket back together, past white too: lower the exposure to see it. RAW is the most exact, read from the camera’s data without the other photos’ edits; past white a JPEG’s is a guess.':
+    'HDR(빛을 남김)은 노출을 달리 찍은 사진의 빛을 흰색보다 밝은 곳까지 되살립니다. 노출을 내리면 보입니다. RAW가 가장 정확하고, 다른 사진에 한 보정은 쓰지 않고 카메라 데이터에서 읽습니다. JPEG는 흰색보다 밝은 곳이 어림입니다.',
   'Focus stack': '초점 합성',
   Mean: '평균',
   'Lines the shots up first, for photos taken by hand.':

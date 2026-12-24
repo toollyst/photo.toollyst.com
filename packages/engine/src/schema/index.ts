@@ -24,6 +24,7 @@ import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { normalizePenSamples, type PenSample } from '../core/pen-data';
 import { type FieldPin, normalizePins } from '../core/pins';
 import { normalizeWarp } from '../core/placement';
+import type { RawDevelop } from '../core/raw-develop';
 import { normalizeStroke } from '../core/stroke';
 import { normalizeSymbols, type SymbolInstance } from '../core/symbols';
 import { normalizeRuns, type TextRun } from '../core/text-runs';
@@ -289,6 +290,22 @@ export type PhotosProp = Base<string[]> & {
  */
 export type AssetProp = Base<string> & { type: 'asset' };
 
+/** A camera RAW's own data (linear pixels, an asset) for one of the photos a layer reads. */
+export type CameraShot = {
+  /** The photo it is of; '' for this photo. */
+  photo: string;
+  /** The asset. */
+  data: string;
+  /** This photo's: how its Camera RAW layer develops it. */
+  develop?: RawDevelop;
+};
+
+/**
+ * The camera data of the photos a layer reads (Merge photos), where they
+ * were opened from camera RAW files. Set by the editor, never typed.
+ */
+export type CamerasProp = Base<CameraShot[]> & { type: 'cameras' };
+
 /**
  * An area (`Area`: shapes added, taken away and intersected), kept as the
  * shapes it is made of, drawn when used: a live mask. Null for none.
@@ -391,6 +408,7 @@ export type PropSpec =
   | TextProp
   | PhotosProp
   | AssetProp
+  | CamerasProp
   | AreaProp
   | LandmarksProp
   | LensProp
@@ -454,19 +472,21 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                     ? string[]
                                                     : P extends AssetProp
                                                       ? string
-                                                      : P extends AreaProp
-                                                        ? Area | null
-                                                        : P extends LandmarksProp
-                                                          ? number[]
-                                                          : P extends LensProp
-                                                            ? LensProfile | null
-                                                            : P extends ArtboardsProp
-                                                              ? Artboard[]
-                                                              : P extends PlacementsProp
-                                                                ? Placement[]
-                                                                : P extends WrapsProp
-                                                                  ? WrapObject[]
-                                                                  : never;
+                                                      : P extends CamerasProp
+                                                        ? CameraShot[]
+                                                        : P extends AreaProp
+                                                          ? Area | null
+                                                          : P extends LandmarksProp
+                                                            ? number[]
+                                                            : P extends LensProp
+                                                              ? LensProfile | null
+                                                              : P extends ArtboardsProp
+                                                                ? Artboard[]
+                                                                : P extends PlacementsProp
+                                                                  ? Placement[]
+                                                                  : P extends WrapsProp
+                                                                    ? WrapObject[]
+                                                                    : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -576,6 +596,10 @@ export const prop = {
     type: 'asset',
     ...spec,
   }),
+  cameras: (spec: Omit<CamerasProp, 'type'>): CamerasProp => ({
+    type: 'cameras',
+    ...spec,
+  }),
   area: (spec: Omit<AreaProp, 'type'>): AreaProp => ({
     type: 'area',
     ...spec,
@@ -602,6 +626,14 @@ export const prop = {
 const HEX = /^#[0-9a-f]{6}$/i;
 /** An asset's id: letters, digits and dashes, as ids are made. */
 const ASSET_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+/** A `CameraShot` as kept, or nothing when it is not one. */
+function cameraShot(value: unknown): CameraShot[] {
+  const { photo, data, develop } = (value ?? {}) as Partial<CameraShot>;
+  if (typeof photo !== 'string') return [];
+  if (typeof data !== 'string' || !ASSET_ID.test(data)) return [];
+  return [{ photo, data, ...(develop ? { develop } : {}) }];
+}
 
 const isRect = (value: unknown): value is Rect =>
   typeof value === 'object' &&
@@ -758,6 +790,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return typeof value === 'string' && ASSET_ID.test(value)
         ? value
         : spec.default;
+    case 'cameras':
+      return Array.isArray(value) ? value.flatMap(cameraShot) : spec.default;
     case 'area':
       return normalizeArea(value) ?? spec.default;
     case 'landmarks':

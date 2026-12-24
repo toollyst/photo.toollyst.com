@@ -108,6 +108,7 @@ const settings = {
   highlights: 0,
   temperature: 0,
   tint: 0,
+  pastWhite: false,
 };
 
 const run = (

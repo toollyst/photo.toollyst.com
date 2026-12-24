@@ -1,15 +1,19 @@
 import {
   developRawFloats,
+  type RawDevelop,
   type RawPixels,
   rawDevelopPlan,
   rawGain,
+  rawWhite,
   unpackRawPixels,
 } from '../../core/raw-develop';
+import type { Size } from '../../core/types';
 import { assetBytes } from '../../render/assets';
-import { assetTable } from '../../render/gpu/asset-tables';
+import { assetTable, uploadTable } from '../../render/gpu/asset-tables';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import { pictureOfFloats } from '../../render/gpu/picture';
+import { type Picture, pictureOfFloats } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import { assets } from '../../render/state';
 import type { raw } from './spec';
 
 /*
@@ -68,14 +72,102 @@ fn pixel(color: vec4f) -> vec4f {
 /** The last RAW read, kept for a RAW developed on the CPU. */
 let kept: { id: string; pixels: RawPixels } | null = null;
 
-async function pixelsOf(id: string): Promise<RawPixels> {
+async function readPixels(id: string): Promise<RawPixels> {
   if (kept?.id === id) return kept.pixels;
   const bytes = await assetBytes(id);
   const pixels = bytes ? unpackRawPixels(bytes) : null;
   if (!pixels) throw new Error('This RAW’s camera data is missing.');
+  return pixels;
+}
+
+async function pixelsOf(id: string): Promise<RawPixels> {
+  const pixels = await readPixels(id);
   kept = { id, pixels };
   return pixels;
 }
+
+/** The size of a RAW's camera data, from the start of its file; null when there is none. */
+export async function rawSize(id: string): Promise<Size | null> {
+  const head = await assets.get(id)?.blob.slice(0, 12).arrayBuffer();
+  if (head?.byteLength !== 12) return null;
+  const view = new DataView(head);
+  return { width: view.getUint32(4, true), height: view.getUint32(8, true) };
+}
+
+/** The automatic gain (`rawGain`) of the RAWs read, by asset: the same file, the same gain. */
+const gains = new Map<string, number>();
+
+function gainOf(id: string, pixels: RawPixels): number {
+  const gain = gains.get(id) ?? rawGain(pixels);
+  gains.set(id, gain);
+  return gain;
+}
+
+/** The linear light a RAW's channels are clipped at as `develop` develops it (`rawWhite`). */
+export async function rawWhiteOf(id: string, develop: RawDevelop) {
+  const auto = develop.auto ?? true;
+  const known = auto ? gains.get(id) : 1;
+  return rawWhite(develop, known ?? gainOf(id, await readPixels(id)));
+}
+
+/**
+ * The picture of a RAW's camera data as it is (white at 1, nothing rolled
+ * off), `size` big, the caller's: its values on the GPU only meanwhile, so
+ * RAWs developed one after another hold one's. `input`: any picture.
+ */
+export async function cameraPicture(
+  device: GPUDevice,
+  input: Picture,
+  id: string,
+  size: Size,
+): Promise<Picture> {
+  const pixels = await readPixels(id);
+  const settings = { auto: false, pastWhite: true };
+  if (pixels.data.length * 4 > device.limits.maxStorageBufferBindingSize) {
+    return pictureOfFloats(
+      device,
+      size.width,
+      size.height,
+      developRawFloats(pixels, settings, size),
+    );
+  }
+  const plan = rawDevelopPlan(pixels, settings, size, () => 1);
+  const table = uploadTable(device, Float32Array.from(pixels.data));
+  try {
+    return developed(device, input, table, pixels, plan);
+  } finally {
+    // What was handed to the GPU keeps it until it is done.
+    table.destroy();
+  }
+}
+
+/** A RAW's values (`table`, `raw` big) developed as `plan` says. */
+const developed = (
+  device: GPUDevice,
+  input: Picture,
+  table: GPUBuffer,
+  raw: Size,
+  plan: ReturnType<typeof rawDevelopPlan>,
+) =>
+  runPixelPass(
+    device,
+    DEVELOP,
+    input,
+    {
+      raw_width: raw.width,
+      raw_height: raw.height,
+      sx: plan.sx,
+      sy: plan.sy,
+      across: plan.across,
+      down: plan.down,
+      per: plan.per,
+      wr: plan.wr,
+      wg: plan.wg,
+      wb: plan.wb,
+      knee: plan.knee,
+    },
+    { table, width: plan.width, height: plan.height },
+  );
 
 /** RAWs whose values are past the GPU's buffer limit, by device. */
 const tooLarge = new WeakMap<GPUDevice, Set<string>>();
@@ -113,30 +205,12 @@ export const gpuRaw: GpuRenderer<typeof raw.props> = async (
           info: {
             width: pixels.width,
             height: pixels.height,
-            gain: rawGain(pixels),
+            gain: gainOf(id, pixels),
           },
         };
       });
       const plan = rawDevelopPlan(info, props, input, () => info.gain);
-      return runPixelPass(
-        device,
-        DEVELOP,
-        input,
-        {
-          raw_width: info.width,
-          raw_height: info.height,
-          sx: plan.sx,
-          sy: plan.sy,
-          across: plan.across,
-          down: plan.down,
-          per: plan.per,
-          wr: plan.wr,
-          wg: plan.wg,
-          wb: plan.wb,
-          knee: plan.knee,
-        },
-        { table: buffer, width: plan.width, height: plan.height },
-      );
+      return developed(device, input, buffer, info, plan);
     } catch (error) {
       if (!(error instanceof PastLimit)) throw error;
       let known = tooLarge.get(device);

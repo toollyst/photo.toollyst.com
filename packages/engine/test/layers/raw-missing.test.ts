@@ -19,6 +19,7 @@ const props = {
   highlights: 0,
   temperature: 0,
   tint: 0,
+  pastWhite: false,
 };
 
 describe('Camera RAW without its camera data', () => {

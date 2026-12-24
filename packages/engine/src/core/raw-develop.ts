@@ -24,6 +24,9 @@ const MAX_GAIN = 8;
 /** Where the highlights start to roll off, in linear light. */
 const KNEE = 0.8;
 
+/** A knee no light reaches (32-bit floats, on the GPU). */
+const NO_KNEE = 1e30;
+
 /** The gain that brings all but the brightest half percent to `TARGET`. */
 export function rawGain({ data }: RawPixels): number {
   const bins = new Uint32Array(4096);
@@ -60,6 +63,8 @@ export type RawDevelop = {
   tint?: number;
   /** −100–100: down brings back what was bright, rolling off from lower; up rolls off later. */
   highlights?: number;
+  /** Light past white kept as it is, not rolled off below it (a merge that keeps the light). */
+  pastWhite?: boolean;
 };
 
 /** Each channel's gain for a white balance, the light kept (Rec. 709 weights). */
@@ -96,6 +101,7 @@ export function rawDevelopPlan(
     temperature = 0,
     tint = 0,
     highlights = 0,
+    pastWhite = false,
   }: RawDevelop,
   size: { width: number; height: number },
   gain: () => number,
@@ -120,8 +126,18 @@ export function rawDevelopPlan(
     wr,
     wg,
     wb,
-    knee: highlightKnee(highlights),
+    knee: pastWhite ? NO_KNEE : highlightKnee(highlights),
   };
+}
+
+/** The linear light each channel is clipped at, developed past white: the camera's own white, `gain` its `rawGain`. */
+export function rawWhite(
+  { exposure = 0, auto = true, temperature = 0, tint = 0 }: RawDevelop,
+  gain: number,
+): [number, number, number] {
+  const by = (auto ? gain : 1) * 2 ** exposure;
+  const [r, g, b] = whiteBalanceGains(temperature, tint);
+  return [by * r, by * g, by * b];
 }
 
 /** Develops into a new RGBA array, each channel's linear light through `encode`. */

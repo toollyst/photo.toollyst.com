@@ -43,6 +43,13 @@ export const raw = defineLayer({
       'Cooler (blue) or warmer (yellow) than the camera’s white balance.',
     ),
     tint: amount('Tint', 'Green or magenta.'),
+    // Filled in as the photo's jobs are made (doc's `jobOf`), never kept.
+    pastWhite: prop.boolean({
+      label: 'Keep light past white',
+      hint: 'On while the photo is merged with other exposures by a merge that keeps the light.',
+      default: false,
+      visible: () => false,
+    }),
   },
   // Developed again at the size of the picture it is given.
   size: (input): Size => ({ width: input.width, height: input.height }),

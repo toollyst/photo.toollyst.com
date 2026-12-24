@@ -14,7 +14,7 @@ import {
   newPicture,
   type Picture,
 } from '../../render/gpu/picture';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import {
   type Sizer,
   sizedPicture,
@@ -24,9 +24,17 @@ import { planeOfPicture } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
 import { mergeHeld, tellBanded } from '../../render/merge-hold';
 import { scratchFree, spilling } from '../../render/spill-work';
+import type { PropsOf } from '../../schema';
 import type { Warp } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
 import { ALIGN_SIDE, scaled } from './align-size';
+import {
+  type CameraPhoto,
+  cameraPhotos,
+  LIGHT,
+  lightMeasured,
+  smallCopy,
+} from './light-gpu';
 import { shotsLinedUp } from './line-up';
 import { type GpuShot, mergeOn, type ShotSizing } from './merge-gpu';
 import type { stack } from './spec';
@@ -112,12 +120,45 @@ export async function grayAt(
 export const gpuStack: GpuRenderer<typeof stack.props> = async (
   input,
   props,
-  { device, photo, status, progress, check, scale },
+  context,
 ) => {
+  if (props.mode !== LIGHT) {
+    const others = props.photos
+      .map((id) => context.photo(id))
+      .filter((shot) => shot !== null);
+    return mergedOf(input, props, context, others);
+  }
+  // The light of a RAW is in the camera's data, not in the picture it opened as.
+  const cameraOf = cameraPhotos(
+    context.device,
+    input,
+    props.cameras,
+    context.scale,
+  );
+  const cameras = new Set<CameraPhoto>();
+  const others: OtherPhoto[] = [];
+  try {
+    for (const id of props.photos) {
+      const camera = await cameraOf(id);
+      if (camera) cameras.add(camera);
+      const shot = camera ?? context.photo(id);
+      if (shot) others.push(shot);
+    }
+    return await mergedOf(input, props, context, others, cameras);
+  } finally {
+    for (const camera of cameras) camera.close();
+  }
+};
+
+/** The merge of `input` and `others`; `cameras`: those of them read from camera data. */
+async function mergedOf(
+  input: Picture,
+  props: PropsOf<typeof stack.props>,
+  { device, status, progress, check, scale }: GpuContext,
+  others: OtherPhoto[],
+  cameras: ReadonlySet<OtherPhoto> = new Set(),
+): Promise<Picture> {
   const { width, height } = input;
-  const others = props.photos
-    .map((id) => photo(id))
-    .filter((shot): shot is OtherPhoto => shot !== null);
   if (!others.length) return input;
   const mode = String(props.mode);
   // At this photo's size, never shrunk; past the memory budget, a band at
@@ -129,6 +170,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     mode,
     memoryBudget(),
     scratchFree(),
+    others.filter((other) => cameras.has(other)),
   );
   status('Merging photos…');
   const small = Math.min(1, ALIGN_SIDE / Math.max(width, height));
@@ -140,16 +182,23 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   // those already lined up; found on copies of the same size, so each
   // scales up whole.
   let warps: Promise<Warp | null>[] = others.map(async () => null);
-  if (props.align) {
-    const lineUp = shotsLinedUp(input, sw, sh, (picture) =>
-      grayAt(device, picture, sw, sh),
-    );
+  let light: ReturnType<typeof lightMeasured> | null = null;
+  if (props.align || mode === LIGHT) {
+    const lineUp = props.align
+      ? shotsLinedUp(input, sw, sh, (picture) =>
+          grayAt(device, picture, sw, sh),
+        )
+      : async () => async () => null;
+    /** Merging their light: each shot's small copy, to measure it. */
+    const copy = async (picture: Picture) =>
+      mode === LIGHT ? smallCopy(device, picture, sw, sh) : new Float32Array(0);
     // Past the budget, one photo put up at a time to be made small.
     let turn: Promise<unknown> = Promise.resolve();
     const readOther = (other: OtherPhoto) => {
       const made = async () => {
         try {
-          return await lineUp(await other.picture());
+          const picture = await other.picture();
+          return { copied: await copy(picture), lined: await lineUp(picture) };
         } finally {
           if (spill) other.letGo();
         }
@@ -159,11 +208,23 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       turn = mine.catch(() => {});
       return mine;
     };
-    warps = others.map(async (other) => {
-      const lined = await readOther(other);
-      const warp = await lined();
-      return warp && scaled(warp, width / sw);
+    const read = others.map(readOther);
+    const found = read.map(async (other) => (await other).lined());
+    warps = found.map(async (warp) => {
+      const small = await warp;
+      return small && scaled(small, width / sw);
     });
+    if (mode === LIGHT) {
+      light = lightMeasured(
+        [copy(input), ...read.map(async (other) => (await other).copied)],
+        found,
+        others.map((other) => cameras.has(other)),
+        props.cameras.find((camera) => camera.photo === ''),
+        sw,
+        sh,
+      );
+      light.catch(() => {});
+    }
   }
   // Waited on in the merge; a failure is told there, never unheard.
   for (const warp of warps) warp.catch(() => {});
@@ -220,7 +281,11 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
             // the GPU as it is, off the scratch only those rows; a shot of another size is put up
             // alone and sized in parts, into the pool.
             let image = gridOfPhoto(other, pool);
-            if (other.width !== width || other.height !== height) {
+            if (
+              other.width !== width ||
+              other.height !== height ||
+              cameras.has(other)
+            ) {
               try {
                 const plane = await planeOfPicture(
                   device,
@@ -238,7 +303,15 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
             }
             shots.push({ image, warp: warps[shots.length - 1] });
           }
-          await mergeOn(rows, shots, mode, gridOfPicture(output), merged);
+          await mergeOn(
+            rows,
+            shots,
+            mode,
+            gridOfPicture(output),
+            merged,
+            false,
+            light,
+          );
           tellBanded();
         } finally {
           for (const plane of planes) plane.close();
@@ -280,7 +353,15 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       shots.push({ image, warp });
     }
     try {
-      await mergeOn(rows, shots, mode, gridOfPicture(output), merged, kept);
+      await mergeOn(
+        rows,
+        shots,
+        mode,
+        gridOfPicture(output),
+        merged,
+        kept,
+        light,
+      );
     } finally {
       for (const bands of sizers) bands.close();
     }
@@ -289,4 +370,4 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     closePicture(device, output);
     throw error;
   }
-};
+}
