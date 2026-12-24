@@ -1,7 +1,8 @@
-# The fill's match (E-18) on a Mac runner, the build before it and the one
-# with it by turns: a large hole at 24 MP, which the user's Mac is to judge
-# once (docs/build/items/E-18.md, 9), many times over: the machine is busy
-# (the least of them says most) and its adapter times no passes. Run only when
+# The fill's match (E-18) on a Mac runner, where its time at 24 MP goes: one
+# build with `.github/e18/probe.patch` (a bench of its own, never the app's),
+# a large hole filled without the match, with it, and with a submit a pass,
+# by turns in one page (docs/build/items/E-18.md, 9). The runner's adapter
+# times no passes: each submit's end is what is timed. Run only when
 # `.github/e18/run` changes, in a group of its own. Gone once it is read.
 name: E-18 by turns
 
@@ -25,23 +26,17 @@ env:
   NEXT_PUBLIC_E2E: 'true'
 
 jobs:
-  # A: before E-18. B: with it.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      matrix:
-        include:
-          - { build: a, ref: a5ae5b1b72b96ddd6db64f706ac3155e7708bf60 }
-          - { build: b, ref: b7aa9a8c6e136ecef7a143c17e89a8b033d516a1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: { ref: '${{ matrix.ref }}', fetch-depth: 0 }
+      - run: git apply .github/e18/probe.patch
       - uses: ./.github/actions/setup
       - run: pnpm exec turbo run build --filter=@photo/web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: web-${{ matrix.build }}
+          name: web
           path: apps/web/out
           retention-days: 3
 
@@ -49,39 +44,32 @@ jobs:
     needs: build
     runs-on: macos-latest
     timeout-minutes: 40
-    # A step piped into its log fails as what is piped does.
     defaults: { run: { shell: bash } }
     env:
       PERF: '1'
       PERF_ENGINES: gpu
-      # Of its 7 GB: a budget of 3.5 GB, and room for the bench's own
-      # pictures and Chromium.
+      PERF_ONLY: turns
       PERF_MEMORY: '5'
       OUT_E18: ${{ github.workspace }}/e18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: git apply .github/e18/probe.patch
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with: { name: web-a, path: apps/web/out-a }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with: { name: web-b, path: apps/web/out-b }
+        with: { name: web, path: apps/web/out }
       - run: mkdir -p "$OUT_E18"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage; vm_stat) | tee "$OUT_E18/machine.txt"
       - run: pnpm --filter @photo/web exec playwright install chromium
-      - name: Before and with it, by turns
+      - name: By turns
         if: always()
         continue-on-error: true
         run: |
-          for turn in 1 2; do for build in a b; do
-            OUT=out-$build PERF_COMMIT=$build PERF_FILE="$OUT_E18/hole-$build$turn.json" pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line || true
-          done; done | tee -a "$OUT_E18/turns.log"
-        env:
-          PERF_ONLY: layers
-          PERF_PASSES: '8'
-          PERF_SIZES: 24mp
-          PERF_ROWS: inpaint large hole
+          source .github/e18/run
+          for turn in $(seq "$TURNS"); do
+            PERF_FILE="$OUT_E18/turns-$turn.json" pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line || true
+          done | tee -a "$OUT_E18/turns.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: e18-runs
+          name: e18-turns
           path: e18
           retention-days: 30

@@ -1,0 +1,172 @@
+diff --git a/apps/web/test-e2e/engine/gpu-performance.spec.ts b/apps/web/test-e2e/engine/gpu-performance.spec.ts
+index 7aefa4d0..bbeaea34 100644
+--- a/apps/web/test-e2e/engine/gpu-performance.spec.ts
++++ b/apps/web/test-e2e/engine/gpu-performance.spec.ts
+@@ -477,6 +477,34 @@ if (measuring) {
+   });
+ }
+ 
++if (ONLY.includes('turns')) {
++  test('a large hole by turns', async ({ page }) => {
++    await startBench(page);
++    const modes = (process.env.PERF_MODES ?? 'off,on,each').split(',');
++    const rounds = Number(process.env.PERF_TURNS ?? 8);
++    const out: Record<string, unknown> = {};
++    for (const size of sizes) {
++      const before = machineState();
++      const rows = await gate<{ mode: string; ms: number; round: number }[]>(
++        page,
++        'performance-fill-turns',
++        { rounds, modes, ...SIZES[size] },
++      );
++      out[size] = { before, after: machineState(), rows };
++      for (const mode of modes) {
++        const ms = rows
++          .filter((row) => row.mode === mode && row.round >= 0)
++          .map((row) => row.ms)
++          .sort((a, b) => a - b);
++        console.log(
++          `${size} ${mode.padEnd(6)} median ${ms[ms.length >> 1]?.toFixed(0)} least ${ms[0]?.toFixed(0)}: ${ms.map((each) => each.toFixed(0)).join(' ')}`,
++        );
++      }
++      writeFileSync(resultsFile(), JSON.stringify(out));
++    }
++  });
++}
++
+ for (let pass = 0; pass < PASSES && measuring; pass++) {
+   const passOf = PASSES > 1 ? ` (pass ${pass + 1} of ${PASSES})` : '';
+ 
+diff --git a/packages/engine/src/render/bench-performance.ts b/packages/engine/src/render/bench-performance.ts
+index 6aa5c49b..8e198eed 100644
+--- a/packages/engine/src/render/bench-performance.ts
++++ b/packages/engine/src/render/bench-performance.ts
+@@ -38,6 +38,7 @@ import { runCountPass } from './gpu/count';
+ import { gpuDevice, openWith } from './gpu/device';
+ import { type FusedLayer, fusedPicture } from './gpu/fused';
+ import { forgetKeptDrawings } from './gpu/kept-drawings';
++import { type FillProbe, fillProbe } from './gpu/patch-match';
+ import {
+   closePicture,
+   emptyPool,
+@@ -1219,7 +1220,57 @@ async function exportTime({
+ }
+ 
+ /** G5's hooks, by name, for `bench-gates.ts`. */
++/** A large hole filled without the match, with it, and with it a pass a submit: by turns, over and over. */
++async function fillTurns({
++  rounds,
++  modes,
++  width,
++  height,
++  scale = 1,
++}: Sized & { rounds: number; modes: string[] }) {
++  const row = HEAVY_SETTINGS.find(({ name }) => name === 'inpaint large hole');
++  const props = { ...benchProps('inpaint'), ...row?.given };
++  const layer = gpuLayer('inpaint', props);
++  if (!layer) throw new Error('no layer');
++  const gpu = await onGpu({ width, height, scale }, false);
++  const out: unknown[] = [];
++  try {
++    for (let round = -2; round < rounds; round++) {
++      for (let k = 0; k < modes.length; k++) {
++        const mode = modes[(k + Math.max(0, round)) % modes.length];
++        forgetRun(gpu.device);
++        const probe: FillProbe = { mode, log: [], waits: [] };
++        fillProbe.now = probe;
++        const start = performance.now();
++        const made = await layer(gpu.input, gpu.context);
++        const encoded = performance.now();
++        await gpu.device.queue.onSubmittedWorkDone();
++        const end = performance.now();
++        await Promise.all(probe.waits);
++        fillProbe.now = null;
++        if (made !== gpu.input) closePicture(gpu.device, made);
++        out.push({
++          round,
++          mode,
++          ms: end - start,
++          encoded: encoded - start,
++          pooled: pooledPictureBytes(),
++          log: probe.log.map((each) => [
++            each.ran,
++            +(each.sent - start).toFixed(1),
++            +(each.done - start).toFixed(1),
++          ]),
++        });
++      }
++    }
++    return out;
++  } finally {
++    gpu.close();
++  }
++}
++
+ export const PERFORMANCE_GATES = {
++  'performance-fill-turns': fillTurns,
+   'performance-plan': async () => plan(),
+   'performance-layer': layerTime,
+   'performance-passes': layerPasses,
+diff --git a/packages/engine/src/render/gpu/patch-match.ts b/packages/engine/src/render/gpu/patch-match.ts
+index 611bfe05..37adcef7 100644
+--- a/packages/engine/src/render/gpu/patch-match.ts
++++ b/packages/engine/src/render/gpu/patch-match.ts
+@@ -799,8 +799,17 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
+  * (`submit` sends it), its uniforms a small buffer of their own. What is
+  * let go is destroyed once the work using it is sent.
+  */
++export type FillProbe = {
++  mode: string;
++  /** What each submit held, and when the GPU was done with it. */
++  log: { ran: string; sent: number; done: number }[];
++  waits: Promise<unknown>[];
++};
++export const fillProbe: { now: FillProbe | null } = { now: null };
++
+ export class GpuRunner implements Runner<GpuGrid> {
+   private encoder: GPUCommandEncoder;
++  private ran: string[] = [];
+   private readonly spent: { destroy(): void }[] = [];
+ 
+   constructor(private readonly device: GPUDevice) {
+@@ -934,6 +943,9 @@ export class GpuRunner implements Runner<GpuGrid> {
+       Math.ceil(height / WORKGROUP),
+     );
+     compute.end();
++    const at = fillProbe.now;
++    this.ran.push(name);
++    if (at?.mode === 'each' && name in MATCH_SHADERS) this.flush();
+   }
+ 
+   copy(part: GpuGrid, picture: GpuGrid, x: number, y: number) {
+@@ -953,6 +965,21 @@ export class GpuRunner implements Runner<GpuGrid> {
+   /** Sends the work encoded so far; what was let go goes once it is sent. */
+   flush() {
+     this.device.queue.submit([this.encoder.finish()]);
++    const at = fillProbe.now;
++    if (at) {
++      const names = this.ran.splice(0);
++      const row = {
++        ran: `${names.at(-1) ?? ''} ${names.length}`,
++        sent: performance.now(),
++        done: 0,
++      };
++      at.log.push(row);
++      at.waits.push(
++        this.device.queue.onSubmittedWorkDone().then(() => {
++          row.done = performance.now();
++        }),
++      );
++    }
+     for (const spent of this.spent.splice(0)) spent.destroy();
+     this.encoder = this.device.createCommandEncoder({ label: 'fill' });
+   }
+@@ -1076,7 +1103,7 @@ export function gpuFill(
+     holeGrid,
+     avoidGrid,
+   );
+-  runFill(driver, levels, seed, match);
++  runFill(driver, levels, seed, match && fillProbe.now?.mode !== 'off');
+   if (hole instanceof Uint8Array) runner.free(holeGrid);
+   if (avoidGrid) runner.free(avoidGrid);
+   runner.flush();
