@@ -37,8 +37,30 @@ index 7aefa4d0..bbeaea34 100644
  for (let pass = 0; pass < PASSES && measuring; pass++) {
    const passOf = PASSES > 1 ? ` (pass ${pass + 1} of ${PASSES})` : '';
  
+diff --git a/packages/engine/src/layers/inpaint/gpu.ts b/packages/engine/src/layers/inpaint/gpu.ts
+index b5a0af62..f46d9b7a 100644
+--- a/packages/engine/src/layers/inpaint/gpu.ts
++++ b/packages/engine/src/layers/inpaint/gpu.ts
+@@ -1,6 +1,6 @@
+ import { drawnBoxOf } from '../../render/gpu/bounds';
+ import { layerMaskOf, maskAboveIn } from '../../render/gpu/mask';
+-import { gpuFill } from '../../render/gpu/patch-match';
++import { gpuFill, stamp } from '../../render/gpu/patch-match';
+ import {
+   boxOfPicture,
+   closePicture,
+@@ -179,7 +179,9 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
+         filled,
+         props.seed,
+       );
++      stamp(device, 'filled 0');
+       retouch.paint(filled.box, part, brush);
++      stamp(device, 'painted 0');
+       closePicture(device, brush);
+       closePicture(device, part);
+       continue;
 diff --git a/packages/engine/src/render/bench-performance.ts b/packages/engine/src/render/bench-performance.ts
-index 6aa5c49b..8e198eed 100644
+index 6aa5c49b..3c8c181b 100644
 --- a/packages/engine/src/render/bench-performance.ts
 +++ b/packages/engine/src/render/bench-performance.ts
 @@ -38,6 +38,7 @@ import { runCountPass } from './gpu/count';
@@ -49,7 +71,7 @@ index 6aa5c49b..8e198eed 100644
  import {
    closePicture,
    emptyPool,
-@@ -1219,7 +1220,57 @@ async function exportTime({
+@@ -1219,7 +1220,60 @@ async function exportTime({
  }
  
  /** G5's hooks, by name, for `bench-gates.ts`. */
@@ -70,7 +92,9 @@ index 6aa5c49b..8e198eed 100644
 +  try {
 +    for (let round = -2; round < rounds; round++) {
 +      for (let k = 0; k < modes.length; k++) {
-+        const mode = modes[(k + Math.max(0, round)) % modes.length];
++        // Eight modes, never the same one before another.
++        const turn = Math.max(0, round);
++        const mode = modes[(k * [1, 3, 5, 7][turn % 4] + turn) % modes.length];
 +        forgetRun(gpu.device);
 +        const probe: FillProbe = { mode, log: [], waits: [] };
 +        fillProbe.now = probe;
@@ -91,6 +115,7 @@ index 6aa5c49b..8e198eed 100644
 +          log: probe.log.map((each) => [
 +            each.ran,
 +            +(each.sent - start).toFixed(1),
++            +(each.read - start).toFixed(1),
 +            +(each.done - start).toFixed(1),
 +          ]),
 +        });
@@ -108,20 +133,39 @@ index 6aa5c49b..8e198eed 100644
    'performance-layer': layerTime,
    'performance-passes': layerPasses,
 diff --git a/packages/engine/src/render/gpu/patch-match.ts b/packages/engine/src/render/gpu/patch-match.ts
-index 611bfe05..37adcef7 100644
+index 611bfe05..876ced17 100644
 --- a/packages/engine/src/render/gpu/patch-match.ts
 +++ b/packages/engine/src/render/gpu/patch-match.ts
-@@ -799,8 +799,17 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
+@@ -799,8 +799,36 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
   * (`submit` sends it), its uniforms a small buffer of their own. What is
   * let go is destroyed once the work using it is sent.
   */
 +export type FillProbe = {
 +  mode: string;
-+  /** What each submit held, and when the GPU was done with it. */
-+  log: { ran: string; sent: number; done: number }[];
++  /** What each submit held, when it was sent, when the GPU process had read it, and when the GPU was done with it. */
++  log: { ran: string; sent: number; read: number; done: number }[];
 +  waits: Promise<unknown>[];
 +};
-+export const fillProbe: { now: FillProbe | null } = { now: null };
++export const fillProbe = globalThis as unknown as { now: FillProbe | null };
++
++/** Buffers kept for the next of their size ("held"). */
++const heldBuffers = new Map<string, GPUBuffer[]>();
++
++export function stamp(device: GPUDevice, ran: string) {
++  const at = fillProbe.now;
++  if (!at) return;
++  const row = { ran, sent: performance.now(), read: 0, done: 0 };
++  at.log.push(row);
++  device.pushErrorScope('validation');
++  at.waits.push(
++    device.popErrorScope().then(() => {
++      row.read = performance.now();
++    }),
++    device.queue.onSubmittedWorkDone().then(() => {
++      row.done = performance.now();
++    }),
++  );
++}
 +
  export class GpuRunner implements Runner<GpuGrid> {
    private encoder: GPUCommandEncoder;
@@ -129,7 +173,45 @@ index 611bfe05..37adcef7 100644
    private readonly spent: { destroy(): void }[] = [];
  
    constructor(private readonly device: GPUDevice) {
-@@ -934,6 +943,9 @@ export class GpuRunner implements Runner<GpuGrid> {
+@@ -854,11 +882,12 @@ export class GpuRunner implements Runner<GpuGrid> {
+ 
+   list(values: Uint32Array | number): GpuGrid {
+     const length = typeof values === 'number' ? values : values.length;
+-    const buffer = this.device.createBuffer({
+-      label: 'fill list',
+-      size: Math.ceil((length * 4) / 16) * 16,
+-      usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+-    });
++    const size = Math.ceil((length * 4) / 16) * 16;
++    const usage = BUFFER.STORAGE | BUFFER.COPY_DST;
++    const held = heldBuffers.get(`${size} ${usage}`)?.pop();
++    if (held && typeof values === 'number') this.encoder.clearBuffer(held);
++    const buffer =
++      held ?? this.device.createBuffer({ label: 'fill list', size, usage });
+     if (typeof values !== 'number') {
+       this.device.queue.writeBuffer(buffer, 0, values);
+     }
+@@ -896,11 +925,14 @@ export class GpuRunner implements Runner<GpuGrid> {
+     fields.forEach((field, i) => {
+       numbers[i] = uniforms[field];
+     });
+-    const uniform = device.createBuffer({
+-      label: `fill ${name} values`,
+-      size: numbers.byteLength,
+-      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+-    });
++    const values = BUFFER.UNIFORM | BUFFER.COPY_DST;
++    const uniform =
++      heldBuffers.get(`${numbers.byteLength} ${values}`)?.pop() ??
++      device.createBuffer({
++        label: `fill ${name} values`,
++        size: numbers.byteLength,
++        usage: values,
++      });
+     device.queue.writeBuffer(uniform, 0, numbers);
+     this.spent.push(uniform);
+     const pipeline = pipelineOf(
+@@ -934,6 +966,9 @@ export class GpuRunner implements Runner<GpuGrid> {
        Math.ceil(height / WORKGROUP),
      );
      compute.end();
@@ -139,29 +221,32 @@ index 611bfe05..37adcef7 100644
    }
  
    copy(part: GpuGrid, picture: GpuGrid, x: number, y: number) {
-@@ -953,6 +965,21 @@ export class GpuRunner implements Runner<GpuGrid> {
+@@ -953,7 +988,23 @@ export class GpuRunner implements Runner<GpuGrid> {
    /** Sends the work encoded so far; what was let go goes once it is sent. */
    flush() {
      this.device.queue.submit([this.encoder.finish()]);
-+    const at = fillProbe.now;
-+    if (at) {
-+      const names = this.ran.splice(0);
-+      const row = {
-+        ran: `${names.at(-1) ?? ''} ${names.length}`,
-+        sent: performance.now(),
-+        done: 0,
-+      };
-+      at.log.push(row);
-+      at.waits.push(
-+        this.device.queue.onSubmittedWorkDone().then(() => {
-+          row.done = performance.now();
-+        }),
-+      );
+-    for (const spent of this.spent.splice(0)) spent.destroy();
++    const names = this.ran.splice(0);
++    stamp(this.device, `${names.at(-1) ?? ''} ${names.length}`);
++    for (const spent of this.spent.splice(0)) {
++      const kept = spent as GPUBuffer;
++      const mode = fillProbe.now?.mode ?? '';
++      const list = kept.label === 'fill list';
++      const values = kept.label.endsWith(' values');
++      if (
++        (list && /held|unspent/.test(mode)) ||
++        (values && mode.includes('unspent'))
++      ) {
++        const key = `${kept.size} ${kept.usage}`;
++        heldBuffers.set(key, [...(heldBuffers.get(key) ?? []), kept]);
++        continue;
++      }
++      spent.destroy();
 +    }
-     for (const spent of this.spent.splice(0)) spent.destroy();
      this.encoder = this.device.createCommandEncoder({ label: 'fill' });
    }
-@@ -1076,7 +1103,7 @@ export function gpuFill(
+ }
+@@ -1076,7 +1127,7 @@ export function gpuFill(
      holeGrid,
      avoidGrid,
    );
@@ -170,3 +255,45 @@ index 611bfe05..37adcef7 100644
    if (hole instanceof Uint8Array) runner.free(holeGrid);
    if (avoidGrid) runner.free(avoidGrid);
    runner.flush();
+diff --git a/packages/engine/src/retouch/fill-match.ts b/packages/engine/src/retouch/fill-match.ts
+index b685efab..fcac9b67 100644
+--- a/packages/engine/src/retouch/fill-match.ts
++++ b/packages/engine/src/retouch/fill-match.ts
+@@ -905,6 +905,13 @@ export function surfaceOf<G>(
+   runner.free(inner);
+   runner.free(outer);
+   runner.flush();
++  if (
++    (globalThis as unknown as { now: { mode: string } | null }).now?.mode ===
++    'edges'
++  ) {
++    for (const grid of [inside, outside, measured]) runner.free(grid);
++    return surface;
++  }
+   const slopes = list();
+   const levels = surfaceLevels(runner, cellsW, cellsH);
+   runner.run(
+diff --git a/packages/engine/src/retouch/patch-match-parallel.ts b/packages/engine/src/retouch/patch-match-parallel.ts
+index 446c4689..91677696 100644
+--- a/packages/engine/src/retouch/patch-match-parallel.ts
++++ b/packages/engine/src/retouch/patch-match-parallel.ts
+@@ -1219,9 +1219,18 @@ export class FillDriver<G> {
+       { marks: marks as G, found: this.found, holes },
+       size,
+     );
+-    this.filledIn();
++    const mode =
++      (globalThis as unknown as { now: { mode: string } | null }).now?.mode ??
++      '';
++    if (!mode.includes('keep')) this.filledIn();
+     runner.flush();
++    if (mode === 'holes') return;
+     const surface = surfaceOf(runner, base, width, height, holes);
++    if (mode === 'nolay' || mode === 'edges') {
++      if (surface) runner.free(surface);
++      runner.free(holes);
++      return;
++    }
+     if (this.result) runner.free(this.result);
+     this.result = laidOn(runner, base, width, height, holes, surface, box);
+     runner.free(surface);
