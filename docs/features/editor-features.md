@@ -73,7 +73,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - 워커: 한 레이어(판)의 단계는 함께 그리므로 실패도 단계마다 자기 id와 까닭으로 모읍니다(`Work.failed`, `StepReport.failed`: 그 레이어의 지금까지 모두). 계산 하나의 실패 목록은 픽셀이 나온 뒤 출력보다 먼저 `undrawn`으로 오고(`failuresOf`), 창은 `PhotoResults.undrawn`에 둡니다.
 - 찾기: `notDrawn(사진 id들)`(그 사진이 보여 주는 사진까지), 화면은 `useNotDrawn(photoId)`. 따로 그리는 렌더(`renderSteps`·`renderStepsFiles`·`renderDocument`·`renderDocumentFiles`)는 `missing` 콜백으로 알립니다.
 - 말하기: 파일을 만드는 함수는 `notDrawnSaid(…)`를 `smaller`에 합쳐(`allSaid`) 돌려줍니다. 사람은 toast로, 에이전트는 결과의 `note`·`smaller`로 받습니다. 파일에 들어간 다른 사진(워터마크, 책·슬라이드쇼의 `backdrop`)의 것도 말하고, 여러 장이면 사진 이름도 말합니다(`exportedFile`의 `several`). **파일을 만드는 새 길은 이것을 꼭 합칩니다.**
-- 화면: 레이어 목록의 표시(까닭 모두와 Try again; 폰은 띠의 썸네일을 누르면 시트로), Export 패널의 안내(저장 전). 프로젝트 파일은 레이어를 그대로 담으므로 말하지 않습니다.
+- 화면: 레이어 목록의 표시(까닭 모두와 Try again; 폰은 한 줄의 레이어 단추에 표시가 붙고, 누르면 나오는 레이어 시트에서 그 레이어를 고르면 까닭), Export 패널의 안내(저장 전). 프로젝트 파일은 레이어를 그대로 담으므로 말하지 않습니다.
 - 다시 하기: `retryNotDrawn(photoId)`가 실패한 단계의 `StepJob.attempt`를 올려 워커가 기억한 실패 대신 새로 계산합니다. 네트워크가 돌아오면(`online`) 스스로 합니다.
 - 계산 전체의 실패는 `PhotoResults.failed`이고, 파일을 만드는 쪽은 `computedPhoto(photoId)`로 읽어 옛 그림을 내지 않고 `PhotoNotMade`를 던집니다. 사람에게 할 말은 `failureSaid(error, …)`.
 - 픽셀로 만들기(병합·래스터화·스탬프·복사)는 막습니다(`LayersNotDrawn`): 그리지 못한 레이어가 그대로 사라지지 않게. 그리기 전에 `mustDraw`가 마지막 계산의 실패와, 굽는 레이어가 보여 주는 다른 사진의 실패를 보고, 그린 뒤에는 워커가 그 굽기에서 못 그린 단계를 말합니다(`renderEngine.bake`의 `onFailed`, `gatherNotDrawn`: 에이전트의 초안에만 있는 단계, 숨긴 레이어까지). 추리지 않은 목록(`undrawnOf`)을 봅니다. 프리셋에 두는 로고도 같습니다. 이미지 추적은 그리기 전에만 봅니다(에이전트의 초안에만 있는 단계의 실패는 아직 말하지 않음). 한 번씩만 말하는 것은 말하는 쪽(`eachOnce`)의 일입니다.
