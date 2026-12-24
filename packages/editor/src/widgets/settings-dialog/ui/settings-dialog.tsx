@@ -82,7 +82,9 @@ export function SettingsDialog() {
             <TabsContent
               key={id}
               value={id}
-              className="@container/settings flex min-h-0 min-w-0 flex-col gap-[22px] overflow-y-auto px-5 pt-[18px] pb-6 text-(length:--text-ui) scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent sm:px-7 sm:pt-[22px]"
+              // The one left stays a frame or two more, inert: beside it the
+              // picked one would show in the list's narrow column first.
+              className="@container/settings flex min-h-0 min-w-0 flex-col gap-[22px] overflow-y-auto px-5 pt-[18px] pb-6 text-(length:--text-ui) scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent sm:px-7 sm:pt-[22px] inert:hidden"
             >
               <div className="flex min-h-[34px] items-center gap-3">
                 <h3 className="m-0 flex-1 text-(length:--text-title) font-medium whitespace-nowrap">

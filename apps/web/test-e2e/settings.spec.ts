@@ -281,6 +281,42 @@ test('a download’s count fits its column at the narrowest window, and holds it
   ).toBeVisible();
 });
 
+test('a section picked shows in its place from the first frame', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const dialog = await openSettings(page);
+  await page.evaluate(() => {
+    const places = new Set<string>();
+    Object.assign(window, { places });
+    const look = () => {
+      const shown = [...document.querySelectorAll('[role="tabpanel"]')]
+        .map((panel) => panel as HTMLElement)
+        .filter(({ offsetWidth }) => offsetWidth > 0);
+      // In the dialog's own measure: it may still be growing into place.
+      places.add(
+        shown
+          .map(({ offsetLeft, offsetTop, offsetWidth }) => [
+            offsetLeft,
+            offsetTop,
+            offsetWidth,
+          ])
+          .join(' and '),
+      );
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (const tab of await dialog.getByRole('tab').all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
+  const places = await page.evaluate(() => [
+    ...(window as unknown as { places: Set<string> }).places,
+  ]);
+  expect(places).toHaveLength(1);
+});
+
 test('Your work keeps Recent, asking before it forgets', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png', 640, 400)]);
