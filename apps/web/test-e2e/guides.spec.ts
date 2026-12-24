@@ -81,3 +81,69 @@ test('a dragged shape lands on a guide near it, the guide shown while it moves',
   );
   expect(Number(placement?.[1])).toBeCloseTo(0.25, 3);
 });
+
+test('two lines at one place, a shape’s edge on the canvas’s middle, both go once the drag has left them', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await callTool(page, 'new_canvas', {
+    width: 400,
+    height: 400,
+    background: '#ffffff',
+    name: 'snap',
+    pages: null,
+    gap: null,
+  });
+  const rect = (x: number, y: number) =>
+    callTool(
+      page,
+      'add_layer',
+      {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: {
+          shape: 'rect',
+          fill: '#ff0000',
+          placement: { x, y, width: 0.2, height: 0.2, rotation: 0 },
+        },
+        layerId: null,
+      },
+      'auto',
+    );
+  // The first one's bottom is the canvas's middle; the second is dragged.
+  await rect(0.6, 0.3);
+  await rect(0.1, 0.15);
+  const { stage } = ui(page);
+  const picture = await stage.boundingBox();
+  if (!picture) throw new Error('no picture');
+  const at = (x: number, y: number) =>
+    [picture.x + picture.width * x, picture.y + picture.height * y] as const;
+  await page.mouse.move(...at(0.2, 0.25));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.2, 0.35));
+  // Its bottom on the middle: the canvas's line and the shape's.
+  await page.mouse.move(...at(0.2, 0.402));
+  const marks = stage.locator('[data-snap]');
+  const tops = () =>
+    marks.evaluateAll((all) =>
+      all.map((mark) => (mark as HTMLElement).style.top),
+    );
+  await expect
+    .poll(async () => (await tops()).filter((top) => top === '50%').length)
+    .toBeGreaterThan(1);
+  // Then the upright middle too, those lines still there, and away.
+  await page.mouse.move(...at(0.35, 0.402));
+  await page.mouse.move(...at(0.5, 0.402));
+  await expect
+    .poll(() =>
+      marks.evaluateAll(
+        (all) =>
+          all.filter((mark) => (mark as HTMLElement).style.left === '50%')
+            .length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await page.mouse.move(...at(0.23, 0.76));
+  await page.mouse.up();
+  await expect(marks).toHaveCount(0);
+});

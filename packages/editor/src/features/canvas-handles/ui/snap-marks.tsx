@@ -23,9 +23,10 @@ export function SnapMarks({ marks }: { marks: SnapMarksState | null }) {
   const other = (axis: 'x' | 'y') => (axis === 'x' ? 'y' : 'x');
   return (
     <>
-      {marks.lines.map((line) => (
+      {marks.lines.map((line, index) => (
         <span
-          key={`${line.axis}${line.at}`}
+          // biome-ignore lint/suspicious/noArrayIndexKey: two may lie at one place (a shape's edge on the canvas's middle), and a mark keeps nothing
+          key={`line ${index}`}
           aria-hidden="true"
           data-snap={line.kind}
           className={cn(
@@ -47,9 +48,10 @@ export function SnapMarks({ marks }: { marks: SnapMarksState | null }) {
           }
         />
       ))}
-      {marks.gaps.map((gap) => (
+      {marks.gaps.map((gap, index) => (
         <span
-          key={`${gap.axis}${gap.from}`}
+          // biome-ignore lint/suspicious/noArrayIndexKey: as the lines
+          key={`gap ${index}`}
           aria-hidden="true"
           data-snap="spacing"
           className={cn(
