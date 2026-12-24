@@ -1,5 +1,6 @@
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
+import type { ClipView, LevelCounts } from '../core/histogram';
 import type { LayerData, Size } from '../core/types';
 import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
@@ -260,6 +261,29 @@ export type BakeReport = {
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});
 
+/** What is asked of a node's picture: its levels counted, where it is lost, or both. */
+export type CountAsk = {
+  key: FrameKey;
+  /** Counted at this many pixels on the long side; left out, not counted. */
+  side?: number;
+  /** Where it is lost, as a picture this large on the long side. */
+  marks?: { view: ClipView; side: number };
+  /** Its full size, waited for; else its preview while that is all there is. */
+  whole?: boolean;
+};
+
+export type CountReport = {
+  /** The picture counted, by what it was made from (`StepReport.chain`), or `source`. */
+  chain: string;
+  /** It was the preview, a smaller copy. */
+  preview: boolean;
+  /** The picture's own size. */
+  width: number;
+  height: number;
+  levels?: LevelCounts;
+  marks?: ImageBitmap;
+};
+
 export type WorkerRequest =
   | { type: 'config'; config: EngineConfig }
   /** Replies with a SourceInfo when `id` is set. */
@@ -400,6 +424,8 @@ export type WorkerRequest =
   | { type: 'files-lost' }
   /** Drops an item's model (removed or updated): the next use asks again. */
   | { type: 'forget-model'; item: string }
+  /** Counts a node's picture as the worker has it (`histogram.ts`): replies with a CountReport. */
+  | { type: 'count'; id: number; photoId: string; ask: CountAsk }
   /**
    * The picture a trace looks at (`job`), after the run in progress:
    * replies with its RGBA bytes (`PixelBytes`, handed over), which the

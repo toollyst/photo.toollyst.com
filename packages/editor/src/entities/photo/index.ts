@@ -28,6 +28,7 @@ export {
   useOriginalSize,
 } from './lib/frame';
 export { roomForFiles } from './lib/machine';
+export { levelsOf } from './lib/measure';
 export {
   computedPhoto,
   failureIn,

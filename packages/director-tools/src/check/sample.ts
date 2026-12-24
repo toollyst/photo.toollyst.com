@@ -1,8 +1,15 @@
 // The color sampler and the histogram's numbers (Photoshop's Info and
 // Histogram panels, Lightroom's clipping): pure functions over RGBA bytes
-// read at the picture's own size, so the numbers are the file's.
+// read at the picture's own size, and over its levels counted as the
+// person's histogram counts them (the engine's `countLevels`).
 
-import { type ColorSettings, cmykOf, hsbOf, labOf } from '@photo/engine';
+import {
+  type ColorSettings,
+  cmykOf,
+  hsbOf,
+  type LevelCounts,
+  labOf,
+} from '@photo/engine';
 
 import type { Pixels } from './pixels';
 
@@ -99,49 +106,28 @@ function numbersOf(counts: Uint32Array, total: number): ChannelNumbers {
   };
 }
 
-/** The histogram of the pixels that show (alpha over half). Null when none does. */
-export function histogramOf(pixels: Pixels): Histogram | null {
-  const { data } = pixels;
-  const counts = [0, 1, 2, 3].map(() => new Uint32Array(256));
-  let shown = 0;
-  let shadows = 0;
-  let highlights = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue;
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-    shown++;
-    counts[0][Math.round(0.3 * r + 0.59 * g + 0.11 * b)]++;
-    counts[1][r]++;
-    counts[2][g]++;
-    counts[3][b]++;
-    if (r === 0 || g === 0 || b === 0) shadows++;
-    if (r === 255 || g === 255 || b === 255) highlights++;
-  }
+/** The histogram's numbers from its counts (`countLevels`). Null when nothing shows. */
+export function histogramOf(counts: LevelCounts): Histogram | null {
+  const { luma, red, green, blue, shown, read, shadows, highlights } = counts;
   if (!shown) return null;
-  const all = data.length / 4;
   const bins = Array.from({ length: BINS }, (_, bin) => {
     let n = 0;
     for (let v = bin * (256 / BINS); v < (bin + 1) * (256 / BINS); v++) {
-      n += counts[0][v];
+      n += luma[v];
     }
     return one((n / shown) * 100);
   });
-  const [luminosity, red, green, blue] = counts.map((each) =>
-    numbersOf(each, shown),
-  );
   return {
     pixels: shown,
-    luminosity,
-    red,
-    green,
-    blue,
+    luminosity: numbersOf(luma, shown),
+    red: numbersOf(red, shown),
+    green: numbersOf(green, shown),
+    blue: numbersOf(blue, shown),
     clipped: {
       shadows: one((shadows / shown) * 100),
       highlights: one((highlights / shown) * 100),
     },
     bins,
-    ...(shown < all ? { clear: one(((all - shown) / all) * 100) } : {}),
+    ...(shown < read ? { clear: one(((read - shown) / read) * 100) } : {}),
   };
 }

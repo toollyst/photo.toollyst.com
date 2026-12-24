@@ -8,7 +8,7 @@ import {
   stepRefs,
   stepZone,
 } from '@photo/doc';
-import { renderEngine } from '@photo/engine';
+import { type LevelCounts, renderEngine, type Size } from '@photo/engine';
 
 import { canvasToBlob } from '../../../shared/lib/image';
 import { usePhotoStore } from '../model/store';
@@ -17,10 +17,11 @@ import { documentPixels } from './render-steps';
 
 /*
  * What a photo shows, in numbers, without drawing it at full size: its
- * light and color on a small copy (Auto, matching exposures) and a few
- * pixels at a place (the white balance dropper). The copy is made once per
- * flow and drawn by the render worker as a photo of its own; the pixels are
- * the ones the worker has already.
+ * light and color on a small copy (Auto, matching exposures), a few
+ * pixels at a place (the white balance dropper) and its levels counted (an
+ * agent's `sample`). The copy is made once per flow and drawn by the render
+ * worker as a photo of its own; the pixels are the ones the worker has
+ * already.
  */
 
 type Pixels = Awaited<ReturnType<PhotoPorts['measure']>>;
@@ -284,4 +285,25 @@ export async function patchOf(
     const box = place(picture.width, picture.height);
     return pixelsOf(picture, box.width, box.height, [box.x, box.y]);
   });
+}
+
+/**
+ * The levels of an open photo's picture as step `after` leaves it (its id;
+ * `source`: the photo as opened), counted from the one the worker has:
+ * what the histogram shows once the photo is at rest. What was edited is
+ * calculated first, and a preview isn't counted.
+ */
+export async function levelsOf(
+  photoId: string,
+  after: string,
+  longestSide: number,
+): Promise<{ frame: Size; levels: LevelCounts }> {
+  await shownPhoto(photoId);
+  const { levels, width, height } = await renderEngine.count(photoId, {
+    key: after,
+    side: longestSide,
+    whole: true,
+  });
+  if (!levels) throw new Error('The photo could not be counted.');
+  return { frame: { width, height }, levels };
 }

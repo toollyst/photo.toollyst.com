@@ -11,6 +11,7 @@
  */
 
 export { PHOTO_FILTERS } from './adjust/channels';
+export { clipRange } from './adjust/levels';
 export { type Profile, profileColor } from './adjust/profile';
 export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
@@ -244,12 +245,16 @@ export { type CurvaturePoint, curvaturePath } from './core/curvature';
 export {
   CURVE_CHANNELS,
   curveFunction,
+  curveTable,
+  isFlatParametric,
   isLinearCurve,
   LINEAR_CURVE,
   LINEAR_POINTS,
   MAX_CURVE_POINTS,
   MIN_CURVE_GAP,
   normalizeCurve,
+  type ParametricCurve,
+  parametricTable,
 } from './core/curve';
 export {
   cornersMap,
@@ -313,6 +318,13 @@ export {
 } from './core/gradient-mesh';
 export { parseTable } from './core/graph-data';
 export { sameData, stableStringify } from './core/hash';
+export {
+  type ClipView,
+  countLevels,
+  type LevelCounts,
+  lumaOf,
+  pickedPixels,
+} from './core/histogram';
 export {
   type InstanceOverride,
   normalizeInstanceOverrides,
@@ -1018,6 +1030,8 @@ export type {
   BakeReport,
   BenchEngine,
   BenchResult,
+  CountAsk,
+  CountReport,
   DocumentReport,
   FrameKey,
   NestedBoard,

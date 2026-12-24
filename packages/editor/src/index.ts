@@ -30,6 +30,7 @@ export {
   isStepLocked,
   isStepOn,
   layerFrame,
+  levelsOf,
   lookAtCameraData,
   type NotDrawn,
   notDrawnSaid,

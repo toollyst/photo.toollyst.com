@@ -1,5 +1,5 @@
 import type { ToolContext } from '@photo/director-mcp';
-import type { CheckDeps, RenderDeps } from '@photo/director-tools';
+import type { CheckDeps, PixelPart, RenderDeps } from '@photo/director-tools';
 import {
   bookPhotos,
   downloadBook,
@@ -22,6 +22,7 @@ import {
   slideshowPhotos,
   usePhotoStore,
 } from '@photo/editor';
+import { pickedPixels } from '@photo/engine';
 
 import { sharesLocation } from '../model/agents';
 
@@ -137,9 +138,13 @@ export const pixelsForAgent: CheckDeps['pixels'] = async (
   );
   const frame = await createImageBitmap(full);
   try {
-    const all = { x: 0, y: 0, width: 1, height: 1 };
-    const [whole, ...read] = [{ area: all, longestSide }, ...parts].map(
-      ({ area, longestSide: most }) => {
+    const all: PixelPart = {
+      area: { x: 0, y: 0, width: 1, height: 1 },
+      longestSide,
+    };
+    const [whole, ...read] = [all, ...parts].map(
+      ({ area, longestSide: most, picked }) => {
+        if (picked) return pickedPixels(frame, most, area);
         // On whole pixels, so a part at its own size is the file's pixels.
         const left = Math.round(area.x * frame.width);
         const top = Math.round(area.y * frame.height);

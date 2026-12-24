@@ -1,3 +1,5 @@
+import type { JsonObject } from '@photo/director-mcp';
+import { countLevels } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
 import { averageColor, histogramOf } from '../src/check/sample';
@@ -28,14 +30,14 @@ describe('the color sampler', () => {
 
 describe('the histogram', () => {
   test('gives each channel’s mean, median and spread, and what is clipped', () => {
-    const histogram = histogramOf(
-      pixels(
-        [0, 0, 0, 255],
-        [255, 255, 255, 255],
-        [128, 128, 128, 255],
-        [255, 0, 0, 255],
-        [1, 2, 3, 0],
-      ),
+    const counted = (...colors: number[][]) =>
+      histogramOf(countLevels(pixels(...colors).data));
+    const histogram = counted(
+      [0, 0, 0, 255],
+      [255, 255, 255, 255],
+      [128, 128, 128, 255],
+      [255, 0, 0, 255],
+      [1, 2, 3, 0],
     );
     expect(histogram).toMatchObject({
       pixels: 4,
@@ -48,7 +50,7 @@ describe('the histogram', () => {
     expect(histogram?.bins).toHaveLength(16);
     expect(histogram?.bins[0]).toBe(25);
     expect(histogram?.bins[15]).toBe(25);
-    expect(histogramOf(pixels([0, 0, 0, 0]))).toBeNull();
+    expect(counted([0, 0, 0, 0])).toBeNull();
   });
 });
 
@@ -131,6 +133,77 @@ describe('sample', () => {
     expect((await attempt('sample', { ...args, upTo: 'nope' })).text).toContain(
       'no step or layer nope',
     );
+  });
+
+  test('counts the whole picture where the person’s histogram does, and draws only what isn’t there', async () => {
+    const window = createMemoryWindow([]);
+    const { call } = await connectAgent(window, 'auto');
+    const args = {
+      photoId: null,
+      points: null,
+      size: null,
+      region: null,
+      upTo: null,
+    };
+    await call('new_canvas', {
+      width: 400,
+      height: 200,
+      background: '#808080',
+      name: null,
+      pages: null,
+      gap: null,
+    });
+    const add = (toolId: string, values: JsonObject) =>
+      call('add_layer', { photoId: null, toolId, values, layerId: null });
+    const own = (await add('layer:adjust', { exposure: 10 })).data.stepId;
+    const text = (
+      await add('layer:shape', {
+        shape: 'rect',
+        fill: '#ffffff',
+        placement: { x: 0, y: 0, width: 0.5, height: 1, rotation: 0 },
+      })
+    ).data.stepId;
+    const highlights = async (upTo: string | null, more = {}) =>
+      (await call('sample', { ...args, upTo, ...more })).data.histogram.clipped
+        .highlights;
+    const asked = () => window.counted.splice(0).map(({ after }) => after);
+
+    expect(await highlights(null)).toBe(50);
+    expect(await highlights(own)).toBe(0);
+    expect(await highlights('source')).toBe(0);
+    // All of it said as a part is all of it.
+    const all = { x: 0, y: 0, width: 1, height: 1 };
+    expect(await highlights(null, { region: all })).toBe(50);
+    expect(asked()).toEqual([text, own, 'source', text]);
+
+    // A layer's, and a part: drawn on their own.
+    expect(await highlights(text)).toBe(50);
+    const half = { x: 0, y: 0, width: 0.5, height: 1 };
+    expect(await highlights(null, { region: half })).toBe(100);
+    expect(asked()).toEqual([]);
+  });
+
+  test('of a proposal, is drawn on its own', async () => {
+    const window = createMemoryWindow(['a.jpg']);
+    const { call } = await connectAgent(window, 'propose');
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:fill',
+      values: { color: '#ffffff' },
+      layerId: null,
+    });
+    const { data } = await call('sample', {
+      photoId: null,
+      points: null,
+      size: null,
+      region: null,
+      upTo: null,
+    });
+    expect(data).toMatchObject({
+      proposed: true,
+      histogram: { luminosity: { mean: 255 } },
+    });
+    expect(window.counted).toEqual([]);
   });
 });
 

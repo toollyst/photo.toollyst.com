@@ -56,6 +56,7 @@ import {
   layerFrame,
   learnedWords,
   learnWord,
+  levelsOf,
   loadWorks,
   measureSelection,
   metadataPresets,
@@ -659,6 +660,7 @@ export function windowDirector(): DirectorServer {
       createCheckProvider({
         photos: documentDeps.photos,
         pixels: pixelsForAgent,
+        levels: levelsOf,
         measureSelection: (_context, photoId) => measureSelection(photoId),
       }),
       createWorkspaceProvider(workspaceDeps(documentDeps.photos)),

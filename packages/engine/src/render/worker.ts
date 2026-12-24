@@ -18,8 +18,14 @@ import {
   pixelFileOfFloats,
 } from './files';
 import { copyOf, frameOf } from './frames';
+import { countedPicture } from './histogram';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
-import type { EngineConfig, WorkerMessage, WorkerRequest } from './protocol';
+import type {
+  CountReport,
+  EngineConfig,
+  WorkerMessage,
+  WorkerRequest,
+} from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
 import { drop, openPhoto } from './sources';
@@ -50,7 +56,7 @@ const gates = () => import('./bench-gates');
  * models, run in the model worker over a port, `onnx.ts`; pixel files,
  * written and read by the file workers over ports, and every other
  * Deflate on a file (the window's TIFFs, ZIPs and PDFs), `files.ts`; the
- * picture Image Trace looks at, `trace.ts` (the trace worker traces it).
+ * histogram, `histogram.ts`; the picture Image Trace looks at, `trace.ts` (the trace worker traces it).
  */
 
 const scope = self as unknown as {
@@ -263,6 +269,16 @@ scope.onmessage = ({ data }) => {
       break;
     case 'forget-model':
       forgetSessions(data.item);
+      break;
+    case 'count':
+      void reply(
+        data.id,
+        async () => countedPicture(photoFor(data.photoId), data.ask),
+        (value) => {
+          const { marks } = value as CountReport;
+          return marks ? [marks] : [];
+        },
+      );
       break;
     case 'trace-picture':
       void reply(

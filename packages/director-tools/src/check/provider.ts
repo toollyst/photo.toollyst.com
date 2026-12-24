@@ -18,6 +18,7 @@ import {
   type LayoutFinding,
   layoutFindings,
   measureLine,
+  ownSteps,
   type PhotoDocument,
   type PlacedItem,
   paperSize,
@@ -28,7 +29,9 @@ import {
 } from '@photo/doc';
 import {
   type AreaMeasure,
+  countLevels,
   findSpots,
+  type LevelCounts,
   placementOutline,
   plainText,
   type Rect,
@@ -66,7 +69,12 @@ export type PhotoPixels = Pixels & {
  * A part of the picture read on its own: `area` (0–1, on whole pixels of
  * the frame) at its own size, its longer side at most `longestSide`.
  */
-export type PixelPart = { area: Rect; longestSide: number };
+export type PixelPart = {
+  area: Rect;
+  longestSide: number;
+  /** Made smaller by picking its pixels, none mixed, so what is lost stays so. */
+  picked?: true;
+};
 
 export type CheckDeps = PhotoAccess & {
   /**
@@ -82,6 +90,17 @@ export type CheckDeps = PhotoAccess & {
     },
     context: ToolContext,
   ): Promise<PhotoPixels>;
+  /**
+   * The levels of an open photo (not a proposal), counted once what was
+   * edited is calculated, from the picture the window has of it: the one
+   * step `after` leaves, or `source`, the photo as opened. The count the
+   * person's histogram shows, and the size of that picture.
+   */
+  levels(
+    photoId: string,
+    after: string,
+    longestSide: number,
+  ): Promise<{ frame: Size; levels: LevelCounts }>;
   /**
    * The photo's selection measured (Record Measurements) in its units;
    * null when nothing is selected.
@@ -163,6 +182,9 @@ const SPOTS_SIDE = 2048;
 const Unit = (what: string) =>
   z.number().min(0).max(1).describe(`${what}, 0–1.`);
 
+/** The photo as opened, before any step. */
+const SOURCE = 'source';
+
 /**
  * The picture as drawn up to a step or a layer (group), and what is
  * below it: Photoshop's "Current & Below". Null when there is no such id.
@@ -172,7 +194,7 @@ function drawnUpTo(document: PhotoDocument, id: string): PhotoDocument | null {
   document.steps.forEach((step, i) => {
     if (step.id === id || inGroup(document, step, id)) last = i;
   });
-  if (last < 0) return null;
+  if (last < 0 && id !== SOURCE) return null;
   return {
     ...document,
     steps: document.steps.map((step, i) =>
@@ -180,6 +202,24 @@ function drawnUpTo(document: PhotoDocument, id: string): PhotoDocument | null {
     ),
   };
 }
+
+/**
+ * The step whose picture the window has already, wholly drawn, for a
+ * histogram up to `upTo`: the last one, or one of the photo's own. Null
+ * for one on a layer, which is drawn with those over it left out.
+ */
+function pictureUpTo(
+  document: PhotoDocument,
+  upTo: string | null,
+): string | null {
+  if (!upTo) return document.steps.at(-1)?.id ?? SOURCE;
+  return upTo === SOURCE || ownSteps(document).some(({ id }) => id === upTo)
+    ? upTo
+    : null;
+}
+
+const isWhole = ({ x, y, width, height }: Rect) =>
+  x === 0 && y === 0 && width === 1 && height === 1;
 
 /** The square a sampler of `size` pixels reads around a point, on whole pixels. */
 function squareAt(x: number, y: number, size: number, frame: Size) {
@@ -435,7 +475,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'sample',
       title: 'Sample colors',
       description:
-        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, CMYK, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins. At full size.',
+        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, CMYK, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins: the whole photo’s are the ones its histogram shows. A part, a proposal or a layer `upTo` is read from its file, so a JPEG’s may be a little off. At full size.',
       scope: 'read',
       readOnly: true,
       input: z.object({
@@ -469,7 +509,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           .string()
           .nullable()
           .describe(
-            'A stepId or groupId: sample that layer and what is below it; null for everything.',
+            'A stepId or groupId: sample that layer and what is below it; "source": the photo as opened; null for everything.',
           ),
       }),
       run: async ({ photoId, points, size, region, upTo }, context) => {
@@ -489,20 +529,34 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           squareAt(x, y, side, frame),
         );
         const area = region ?? (points?.length ? null : FULL);
+        // The whole of a picture the window has already is counted there.
+        const drawn =
+          area && isWhole(area) && !photo.proposed
+            ? pictureUpTo(photo.document, upTo)
+            : null;
+        const counted = drawn
+          ? await deps.levels(photo.id, drawn, HISTOGRAM_SIDE)
+          : null;
         const parts: PixelPart[] = [
           ...squares.map(({ part }) => part),
-          ...(area ? [{ area, longestSide: HISTOGRAM_SIDE }] : []),
+          ...(area && !counted
+            ? [{ area, longestSide: HISTOGRAM_SIDE, picked: true } as const]
+            : []),
         ];
-        const read = await deps.pixels(
-          { photoId: photo.id, document, longestSide: 1, parts },
-          context,
-        );
-        const got = read.parts ?? [];
-        const histogram =
-          area && got[squares.length] && histogramOf(got[squares.length]);
+        const read = parts.length
+          ? await deps.pixels(
+              { photoId: photo.id, document, longestSide: 1, parts },
+              context,
+            )
+          : null;
+        const got = read?.parts ?? [];
+        const part = got[squares.length];
+        const levels = counted?.levels ?? (part && countLevels(part.data));
+        const histogram = levels && histogramOf(levels);
+        const picture = counted?.frame ?? read?.frame ?? frame;
         return jsonResult({
           photoId: photo.id,
-          size: { width: read.frame.width, height: read.frame.height },
+          size: { width: picture.width, height: picture.height },
           ...(photo.proposed ? { proposed: true } : {}),
           ...(squares.length
             ? {

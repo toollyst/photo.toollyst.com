@@ -21,6 +21,8 @@ import type {
   BakeReport,
   BenchEngine,
   BenchResult,
+  CountAsk,
+  CountReport,
   EngineConfig,
   FrameKey,
   OutputReport,
@@ -521,6 +523,15 @@ export const renderEngine = {
    */
   holdTrace(ms: number): Promise<void> {
     return tracer.hold(ms);
+  },
+
+  /**
+   * A node's picture, as the worker has it, counted level by level and
+   * where it is lost: the histogram and the clipping marks. Rejects when
+   * the step hasn't been calculated yet. Close the marks when done.
+   */
+  count(photoId: string, asked: CountAsk): Promise<CountReport> {
+    return ask((id) => ({ type: 'count', id, photoId, ask: asked }));
   },
 
   /** The item's model was removed or updated: the workers let their copies go. */

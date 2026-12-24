@@ -75,6 +75,7 @@ import type {
 import {
   BODY_POINT_COUNT,
   combinePaths,
+  countLevels,
   isOutlinable,
   JOINTS,
   type OutlineProblem,
@@ -354,6 +355,8 @@ export type MemoryWindow = DocumentDeps &
     shareLocation_: boolean;
     /** Every picture a flow measured, by photo. */
     measured: string[];
+    /** Every picture whose levels were counted as the window has it, by the step before it. */
+    counted: { photoId: string; after: string }[];
     /**
      * Works edited before, newest first; one whose photo the device can't
      * find (`lost`) makes the app ask the person.
@@ -499,6 +502,7 @@ export function createMemoryWindow(
     shareLocation_: true,
     sharesLocation: () => window.shareLocation_,
     measured: [],
+    counted: [],
     autoSync: () => window.autoSync_,
     setAutoSync(_context, sync) {
       window.autoSync_ = sync;
@@ -1234,6 +1238,26 @@ export function createMemoryWindow(
         Math.max(canvas.width, canvas.height),
       );
       return { ...whole, parts: parts.map((part) => cut(full, part)) };
+    },
+    async levels(photoId, after, longestSide) {
+      const document = committed.get(photoId) ?? EMPTY;
+      const last = document.steps.findIndex((step) => step.id === after);
+      const canvas = canvases.get(photoId) ?? {
+        width: 1600,
+        height: 1200,
+        color: '#808080',
+      };
+      window.counted.push({ photoId, after });
+      const drawn = paint(
+        { ...document, steps: document.steps.slice(0, last + 1) },
+        canvas,
+        Math.max(canvas.width, canvas.height),
+      );
+      const whole = { x: 0, y: 0, width: 1, height: 1 };
+      return {
+        frame: { width: canvas.width, height: canvas.height },
+        levels: countLevels(cut(drawn, { area: whole, longestSide }).data),
+      };
     },
     async exportFile(_context, photoId, saveFor, format, bits) {
       window.exported.push({
