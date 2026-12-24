@@ -4,6 +4,7 @@ import type {
   SelectionWorkerMessage,
   SelectionWorkerRequest,
 } from '../selection-worker/protocol';
+import type { WireAsk } from '../selection-worker/wires';
 import type { AreaDraw, MaskBytes } from './protocol';
 import { WorkerPool } from './worker-pool';
 
@@ -23,6 +24,16 @@ export type SelectionMask = Size & {
   /** The box round what is in by half or more, in pixels; null when nothing is. */
   bounds: Rect | null;
 };
+
+/** A part of a photo's picture kept to find ways along its edges in, until let go. */
+export type EdgePart = Size & {
+  id: number;
+  /** Its strongest edge, as `WireAsk.most` counts. */
+  most: number;
+};
+
+/** What a part keeps of a pixel: how its brightness changes, its strength and its cost. */
+const PART_BYTES = 12;
 
 /** Two canvases over the photo the line is drawn on, in turn. */
 export type SelectionSurface = {
@@ -58,6 +69,8 @@ export class Selections {
   private readonly showing = new Map<number, (drawn: boolean) => void>();
   /** Bytes the kept masks take, by mask. */
   private readonly kept = new Map<number, number>();
+  /** The same of the parts of pictures, which the other worker keeps. */
+  private readonly parts = new Map<number, number>();
   private readonly lost = new Set<() => void>();
   private nextId = 1;
 
@@ -136,6 +149,34 @@ export class Selections {
     }));
   }
 
+  /** Keeps a part of a photo's picture to find ways along its edges in; it is handed over. */
+  async edges(bitmap: ImageBitmap): Promise<EdgePart> {
+    const { width, height } = bitmap;
+    const part = this.nextId++;
+    const most = await this.ask<number>(
+      'counting',
+      (id) => ({ type: 'part', id, part, bitmap }),
+      [bitmap],
+    );
+    this.parts.set(part, width * height * PART_BYTES);
+    this.tellHeld();
+    return { id: part, width, height, most };
+  }
+
+  /** A stretch of the way along an edge of a kept part, pixel by pixel, both ends with it. */
+  wire(
+    { id: part }: EdgePart,
+    ask: WireAsk,
+  ): Promise<{ x: number; y: number }[]> {
+    return this.ask('counting', (id) => ({ type: 'wire', id, part, ask }));
+  }
+
+  letPartGo({ id: part }: EdgePart) {
+    if (!this.parts.delete(part)) return;
+    this.post('counting', { type: 'forget-part', part });
+    this.tellHeld();
+  }
+
   /** Two canvases (handed over: the page only places them) to draw lines on. */
   surface(canvases: OffscreenCanvas[]): SelectionSurface {
     const surface = this.nextId++;
@@ -170,6 +211,7 @@ export class Selections {
   tellHeld() {
     let bytes = 0;
     for (const each of this.kept.values()) bytes += each;
+    for (const each of this.parts.values()) bytes += each;
     this.held(bytes);
   }
 
@@ -212,7 +254,11 @@ export class Selections {
   private stopped(of: 'line' | 'counting', error: Error) {
     for (const asked of this.pending[of].values()) asked.reject(error);
     this.pending[of].clear();
-    if (of !== 'line') return;
+    if (of === 'counting') {
+      this.parts.clear();
+      this.tellHeld();
+      return;
+    }
     for (const shown of this.showing.values()) shown(false);
     this.showing.clear();
     this.kept.clear();

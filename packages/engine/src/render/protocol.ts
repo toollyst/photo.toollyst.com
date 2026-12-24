@@ -1,7 +1,7 @@
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { ClipView, LevelCounts } from '../core/histogram';
-import type { LayerData, Size } from '../core/types';
+import type { LayerData, Rect, Size } from '../core/types';
 import type { BandShare } from '../layers/mixer/bands';
 import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
@@ -326,6 +326,8 @@ export type WorkerRequest =
       maxSide?: number;
       /** Give a step's preview while its full-size result isn't ready. */
       preview?: boolean;
+      /** Only this part of it, as shares of its size. */
+      part?: Rect;
     }
   | {
       type: 'export';

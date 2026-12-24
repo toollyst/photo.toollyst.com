@@ -1,5 +1,6 @@
 import type { AreaDraw } from '../render/protocol';
 import type { EdgeView, MaskLevels } from '../selection/edge';
+import type { WireAsk } from './wires';
 
 /*
  * Messages of the selection workers: the same code twice
@@ -29,6 +30,11 @@ export type SelectionWorkerRequest =
       width: number;
       height: number;
     }
+  /** A part of a photo's picture to find ways along its edges in, kept by a number of its own (handed over): its strongest edge. */
+  | { type: 'part'; id: number; part: number; bitmap: ImageBitmap }
+  | { type: 'forget-part'; part: number }
+  /** A stretch of the way along an edge of a kept part. */
+  | { type: 'wire'; id: number; part: number; ask: WireAsk }
   /** A mask to draw lines of and to ask of, by a number of its own (handed over). */
   | { type: 'keep'; mask: number; levels: MaskLevels }
   | { type: 'let-go'; mask: number }

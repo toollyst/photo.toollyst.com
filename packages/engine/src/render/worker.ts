@@ -172,7 +172,7 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
         const bitmap = await frameOf(photo, data.key, data.preview);
-        return reading([bitmap], () => copyOf(bitmap, data.maxSide));
+        return reading([bitmap], () => copyOf(bitmap, data.maxSide, data.part));
       });
       break;
     case 'export':

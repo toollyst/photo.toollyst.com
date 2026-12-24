@@ -1,4 +1,4 @@
-import { drawOutline } from './outline';
+import { drawOutline, pixelsOf } from './outline';
 import type {
   SelectionWorkerMessage,
   SelectionWorkerRequest,
@@ -20,6 +20,7 @@ const scope = self as unknown as {
 const answer = serveSelections(
   (message, transfer) => scope.postMessage(message, transfer),
   drawOutline,
+  pixelsOf,
 );
 
 scope.onmessage = ({ data }) => answer(data);

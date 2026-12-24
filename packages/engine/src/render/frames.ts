@@ -1,3 +1,4 @@
+import type { Rect } from '../core/types';
 import { scaledCopy } from './canvas';
 import { fitSide } from './copy-sizes';
 import { pixelsAt } from './pipeline';
@@ -42,11 +43,43 @@ export async function frameOf(
   return node.bitmap;
 }
 
-/** A copy to hand to the main thread, scaled down to `maxSide` if it is larger. */
-export function copyOf(bitmap: ImageBitmap, maxSide = 0): Promise<ImageBitmap> {
+/**
+ * A copy to hand to the main thread, of a `part` of it (shares of its size,
+ * out to whole pixels) when only that is wanted, scaled down to `maxSide`
+ * if it is larger.
+ */
+export async function copyOf(
+  bitmap: ImageBitmap,
+  maxSide = 0,
+  part?: Rect,
+): Promise<ImageBitmap> {
+  if (part) {
+    const left = Math.max(0, Math.floor(part.x * bitmap.width));
+    const top = Math.max(0, Math.floor(part.y * bitmap.height));
+    const right = Math.min(
+      bitmap.width,
+      Math.ceil((part.x + part.width) * bitmap.width),
+    );
+    const bottom = Math.min(
+      bitmap.height,
+      Math.ceil((part.y + part.height) * bitmap.height),
+    );
+    const cut = await createImageBitmap(
+      bitmap,
+      left,
+      top,
+      Math.max(1, right - left),
+      Math.max(1, bottom - top),
+    );
+    const { width, height } = fitSide(cut, maxSide);
+    if (width === cut.width && height === cut.height) return cut;
+    const small = scaledCopy(cut, width, height);
+    cut.close();
+    return small;
+  }
   const { width, height } = fitSide(bitmap, maxSide);
   if (width === bitmap.width && height === bitmap.height) {
     return createImageBitmap(bitmap);
   }
-  return Promise.resolve(scaledCopy(bitmap, width, height));
+  return scaledCopy(bitmap, width, height);
 }

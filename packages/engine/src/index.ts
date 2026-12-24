@@ -1066,7 +1066,11 @@ export type {
   TraceJob,
 } from './render/protocol';
 export { seededRandom } from './render/random';
-export type { SelectionMask, SelectionSurface } from './render/selections';
+export type {
+  EdgePart,
+  SelectionMask,
+  SelectionSurface,
+} from './render/selections';
 export {
   isTraceStopped,
   type StopSignal,
@@ -1110,6 +1114,8 @@ export {
 } from './schema';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
 export type { EdgeView } from './selection/edge';
+export { thinLine } from './selection/line';
+export { type FindWay, Magnet } from './selection/magnet';
 export {
   edgeStrength,
   type MagneticOptions,

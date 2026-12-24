@@ -3,8 +3,12 @@
  * the path that keeps to the strongest edges (a live wire: the cheapest
  * way across the picture, cheap where the brightness changes most),
  * looked for only within `width` pixels of the straight line between
- * them. Pure: Vitest checks it in Node.
+ * them. `magneticPath` finds all of it at once; a hand drawing gets the
+ * picture ready once (`edgesOf`, `wiringOf`) and one stretch at a time
+ * (`snapped`, `wireBetween`). Pure: Vitest checks it in Node.
  */
+
+import { fromSegment, thinRing } from './line';
 
 export type MagneticOptions = {
   /** How far from the line between two points an edge is looked for, in pixels. */
@@ -17,12 +21,19 @@ export type MagneticOptions = {
 
 type XY = { x: number; y: number };
 
-/** How much the brightness changes at each pixel (Sobel), 0–1 of the most. */
-export function edgeStrength(
+/** How much a picture's brightness changes at each of its pixels (Sobel), and the most it does. */
+export type Edges = {
+  width: number;
+  height: number;
+  change: Float32Array;
+  most: number;
+};
+
+export function edgesOf(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
-): Float32Array {
+): Edges {
   const gray = new Float32Array(width * height);
   for (let p = 0; p < gray.length; p++) {
     const a = rgba[p * 4 + 3] / 255;
@@ -37,7 +48,7 @@ export function edgeStrength(
       Math.min(height - 1, Math.max(0, y)) * width +
         Math.min(width - 1, Math.max(0, x))
     ];
-  const strength = new Float32Array(width * height);
+  const change = new Float32Array(width * height);
   let most = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -56,12 +67,56 @@ export function edgeStrength(
         2 * at(x, y - 1) -
         at(x + 1, y - 1);
       const g = Math.hypot(gx, gy);
-      strength[y * width + x] = g;
+      change[y * width + x] = g;
       if (g > most) most = g;
     }
   }
-  if (most > 0) for (let p = 0; p < strength.length; p++) strength[p] /= most;
-  return strength;
+  return { width, height, change, most };
+}
+
+/** `edgesOf` as shares of the most. */
+export function edgeStrength(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Float32Array {
+  const { change, most } = edgesOf(rgba, width, height);
+  if (most > 0) for (let p = 0; p < change.length; p++) change[p] /= most;
+  return change;
+}
+
+/** A picture's edges ready for the live wire: what a way across each pixel costs. */
+export type Wiring = {
+  width: number;
+  height: number;
+  /** 0–1 of the strongest. */
+  strength: Float32Array;
+  cost: Float32Array;
+  /** The weakest edge followed, 0–1. */
+  floor: number;
+};
+
+/**
+ * Gets `edges` ready: those fainter than `contrast` % of the strongest pull
+ * nothing. `most`: the strongest they are measured by, a whole photo's when
+ * these are a part of it.
+ */
+export function wiringOf(
+  { width, height, change, most: own }: Edges,
+  contrast = 10,
+  most = own,
+): Wiring {
+  const floor = Math.max(0, Math.min(100, contrast)) / 100;
+  const strength = new Float32Array(change.length);
+  // Cheap along strong edges, dear across flat ground; never free, so
+  // the way stays short where nothing pulls.
+  const cost = new Float32Array(change.length);
+  for (let p = 0; p < change.length; p++) {
+    if (most > 0) strength[p] = Math.min(1, change[p] / most);
+    const g = strength[p] >= floor ? strength[p] : 0;
+    cost[p] = 1 - g + 0.05;
+  }
+  return { width, height, strength, cost, floor };
 }
 
 /** A min-heap of pixel indices by cost. */
@@ -109,18 +164,6 @@ class Heap {
   }
 }
 
-/** How far `p` is from the segment `a`–`b`. */
-function fromSegment(p: XY, a: XY, b: XY): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const length = dx * dx + dy * dy;
-  const t =
-    length > 0
-      ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length))
-      : 0;
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
 const STEPS = [
   [1, 0, 1],
   [-1, 0, 1],
@@ -133,10 +176,8 @@ const STEPS = [
 ] as const;
 
 /** The cheapest way from `a` to `b` (pixels) within `band` of their line; its pixels from `a` on. */
-function wire(
-  cost: Float32Array,
-  width: number,
-  height: number,
+export function wireBetween(
+  { cost, width, height }: Wiring,
   a: XY,
   b: XY,
   band: number,
@@ -207,25 +248,15 @@ export function magneticPath(
     y: Math.min(height - 1, Math.max(0, point.y)),
   }));
   if (inside.length < 2) return inside;
-  const strength = edgeStrength(rgba, width, height);
-  const floor = Math.max(0, Math.min(100, contrast)) / 100;
-  // Cheap along strong edges, dear across flat ground; never free, so
-  // the way stays short where nothing pulls.
-  const cost = new Float32Array(strength.length);
-  for (let p = 0; p < cost.length; p++) {
-    const g = strength[p] >= floor ? strength[p] : 0;
-    cost[p] = 1 - g + 0.05;
-  }
+  const wiring = wiringOf(edgesOf(rgba, width, height), contrast);
   const reach = Math.max(1, band);
-  const anchors = inside.map((point) =>
-    snapped(strength, width, height, point, reach, floor),
-  );
+  const anchors = inside.map((point) => snapped(wiring, point, reach));
   const outline: XY[] = [];
   const parts = closed ? anchors.length : anchors.length - 1;
   for (let i = 0; i < parts; i++) {
     const a = anchors[i];
     const b = anchors[(i + 1) % anchors.length];
-    const part = wire(cost, width, height, a, b, reach);
+    const part = wireBetween(wiring, a, b, reach);
     outline.push(...part.slice(0, -1));
   }
   if (!closed) {
@@ -233,7 +264,7 @@ export function magneticPath(
     outline.push(anchors[anchors.length - 1]);
     return outline;
   }
-  return simplified(outline, 0.75);
+  return thinRing(outline, 0.75);
 }
 
 /**
@@ -241,13 +272,10 @@ export function magneticPath(
  * Photoshop's fastening points), the nearer of equal ones; where it is
  * when none is as strong as `floor`.
  */
-function snapped(
-  strength: Float32Array,
-  width: number,
-  height: number,
+export function snapped(
+  { strength, width, height, floor }: Wiring,
   point: XY,
   reach: number,
-  floor: number,
 ): XY {
   const cx = Math.round(point.x);
   const cy = Math.round(point.y);
@@ -269,45 +297,4 @@ function snapped(
     }
   }
   return best;
-}
-
-/** A closed line with the points that bend it less than `tolerance` pixels dropped (Douglas–Peucker). */
-function simplified(points: XY[], tolerance: number): XY[] {
-  if (points.length < 4) return points;
-  const keep = new Uint8Array(points.length + 1);
-  const ring = [...points, points[0]];
-  keep[0] = 1;
-  keep[ring.length - 1] = 1;
-  // The farthest point from the first splits the ring in two.
-  let far = 1;
-  for (let i = 1; i < points.length; i++) {
-    if (
-      Math.hypot(ring[i].x - ring[0].x, ring[i].y - ring[0].y) >
-      Math.hypot(ring[far].x - ring[0].x, ring[far].y - ring[0].y)
-    ) {
-      far = i;
-    }
-  }
-  keep[far] = 1;
-  const spans: [number, number][] = [
-    [0, far],
-    [far, ring.length - 1],
-  ];
-  while (spans.length) {
-    const [from, to] = spans.pop() as [number, number];
-    let most = 0;
-    let at = -1;
-    for (let i = from + 1; i < to; i++) {
-      const d = fromSegment(ring[i], ring[from], ring[to]);
-      if (d > most) {
-        most = d;
-        at = i;
-      }
-    }
-    if (at >= 0 && most > tolerance) {
-      keep[at] = 1;
-      spans.push([from, at], [at, to]);
-    }
-  }
-  return points.filter((_, i) => keep[i]);
 }

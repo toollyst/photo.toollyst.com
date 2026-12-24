@@ -1,5 +1,5 @@
 import type { OpenedBytes } from '../codecs/opened-file';
-import type { Size } from '../core/types';
+import type { Rect, Size } from '../core/types';
 import type { FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
 import type {
@@ -658,13 +658,17 @@ export const renderEngine = {
   /**
    * The pixels of the source or a step, scaled down to `maxSide` on the long
    * side when given (e.g. for the screen). With `preview`, a step whose
-   * full-size result is pending gives its preview. The caller owns (and
-   * closes) the bitmap.
+   * full-size result is pending gives its preview. `part`: only that, as
+   * shares of its size. The caller owns (and closes) the bitmap.
    */
   frame: (
     photoId: string,
     key: FrameKey,
-    { maxSide, preview }: { maxSide?: number; preview?: boolean } = {},
+    {
+      maxSide,
+      preview,
+      part,
+    }: { maxSide?: number; preview?: boolean; part?: Rect } = {},
   ) =>
     ask<ImageBitmap>((id) => ({
       type: 'frame',
@@ -673,6 +677,7 @@ export const renderEngine = {
       key,
       maxSide,
       preview,
+      part,
     })),
 
   /** Encodes the source or a step as a file. `quality` is 1–100. */

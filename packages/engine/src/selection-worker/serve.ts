@@ -1,15 +1,17 @@
 import type { Size } from '../core/types';
+import type { PixelBytes } from '../render/protocol';
 import { type MaskLevels, maskHolds, maskLevels } from '../selection/edge';
 import { Marching } from './marching';
 import type {
   SelectionWorkerMessage,
   SelectionWorkerRequest,
 } from './protocol';
+import { Wires } from './wires';
 
 /*
  * A selection worker's answers. `outline` draws an area no pixel tells of
- * as a mask, a byte a pixel: the worker gives the engine's own drawing
- * (`outline.ts`), tests their own.
+ * as a mask, a byte a pixel, and `pixels` reads a picture's: the worker
+ * gives the engine's own (`outline.ts`), tests their own.
  */
 
 type Post = (
@@ -29,8 +31,10 @@ const message = (error: unknown) =>
 export function serveSelections(
   post: Post,
   outline: DrawOutline,
+  pixels: (bitmap: ImageBitmap) => PixelBytes,
 ): (request: SelectionWorkerRequest) => void {
   const masks = new Map<number, MaskLevels>();
+  const wires = new Wires(pixels);
   const surfaces = new Map<number, Marching>();
 
   const reply = async (
@@ -63,6 +67,19 @@ export function serveSelections(
       case 'levels': {
         const { id, mask, width, height } = request;
         void reply(id, () => maskLevels(mask, width, height), levels);
+        break;
+      }
+      case 'part': {
+        const { id, part, bitmap } = request;
+        void reply(id, () => wires.take(part, bitmap));
+        break;
+      }
+      case 'forget-part':
+        wires.forget(request.part);
+        break;
+      case 'wire': {
+        const { id, part, ask } = request;
+        void reply(id, () => wires.find(part, ask));
         break;
       }
       case 'keep':
