@@ -110,6 +110,22 @@ export const editorShell: Messages = {
     '글자, 도형, 이미지 또는 레이어를 고르세요.',
   'The layers could not be drawn.': '레이어를 그리지 못했습니다.',
   'Try again.': '다시 시도하세요.',
+  // What a feature pressed by name says of itself (pressFeature).
+  'Working on it…': '처리하는 중…',
+  'There was nothing to change.': '바꿀 것이 없었습니다.',
+  'It can’t work on what is selected.': '고른 것에는 할 수 없습니다.',
+  'Select a layer first.': '먼저 레이어를 고르세요.',
+  'Select something first.': '먼저 바꿀 것을 고르세요.',
+  'Pick two or more things first.': '먼저 두 개 이상 고르세요.',
+  'Select a picture first.': '먼저 그림을 고르세요.',
+  'Select a text first.': '먼저 글자를 고르세요.',
+  'Select a shape first.': '먼저 도형을 고르세요.',
+  'Select a live paint first.': '먼저 라이브 페인트를 고르세요.',
+  'Select a compound path first.': '먼저 컴파운드 패스를 고르세요.',
+  'Move, scale or turn something first.':
+    '먼저 무언가를 옮기거나, 크기를 바꾸거나, 돌리세요.',
+  'Select the two shapes to blend first.':
+    '먼저 블렌드할 도형 두 개를 고르세요.',
   'Use these layers on all photos': '이 레이어를 모든 사진에 사용',
   // Search words, not shown: the English ones stay so either language finds it.
   History: '기록',

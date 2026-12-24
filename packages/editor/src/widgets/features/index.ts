@@ -1,4 +1,5 @@
 export { playActionOn } from './model/play-action';
+export { pressFeature } from './model/press-feature';
 export {
   type FeatureId,
   type FeatureInput,

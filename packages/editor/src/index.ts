@@ -501,6 +501,7 @@ export {
   isRunnable,
   type LayerFeatureInput,
   playActionOn,
+  pressFeature,
   runFeature,
   useFeatures,
 } from './widgets/features';

@@ -376,7 +376,7 @@ import {
   unnamePeopleFaces,
 } from '../../../features/works';
 
-import { translate } from '../../../shared/i18n';
+import { msg, translate } from '../../../shared/i18n';
 import { canvasSmaller } from '../../../shared/lib/smaller';
 import { playActionOn } from './play-action';
 
@@ -937,6 +937,9 @@ export type FeatureInput<Id extends FeatureId> = Id extends keyof FeatureInputs
 
 type Context = { photo: Photo; targets: FeatureTargets };
 
+/** Why a feature can't run now, in words for the person: what it needs first. */
+export class FeatureNeeds extends Error {}
+
 const edit = (
   photoId: string,
   make: Parameters<ReturnType<typeof usePhotoStore.getState>['edit']>[1],
@@ -957,7 +960,7 @@ function toldCanvas(made: CanvasSize | undefined) {
 
 /** The selected layer's id an edit takes, said when there is none. */
 function layerOf({ targets }: Context): string {
-  if (!targets.layer) throw new Error('Select a layer first.');
+  if (!targets.layer) throw new FeatureNeeds(msg('Select a layer first.'));
   return targets.layer.id;
 }
 
@@ -965,27 +968,35 @@ function layerOf({ targets }: Context): string {
 function placedOf({ targets }: Context): string[] {
   if (targets.several) return [...targets.several];
   if (targets.layer) return [targets.layer.id];
-  throw new Error('Select something first.');
+  throw new FeatureNeeds(msg('Select something first.'));
 }
 
 function severalOf({ targets }: Context): string[] {
-  if (!targets.several) throw new Error('Pick two or more things first.');
+  if (!targets.several) {
+    throw new FeatureNeeds(msg('Pick two or more things first.'));
+  }
   return [...targets.several];
 }
+
+const NEEDS_ONE = {
+  picture: msg('Select a picture first.'),
+  text: msg('Select a text first.'),
+  shape: msg('Select a shape first.'),
+};
 
 function stepOf(
   { targets }: Context,
   on: 'picture' | 'text' | 'shape',
 ): string {
   const id = targets[on];
-  if (!id) throw new Error(`Select a ${on} first.`);
+  if (!id) throw new FeatureNeeds(NEEDS_ONE[on]);
   return id;
 }
 
 /** The selected Live Paint's step, said when it is none. */
 function livePaintStepOf({ targets }: Context): string {
   const step = targets.layer?.stepId;
-  if (!step) throw new Error('Select a live paint first.');
+  if (!step) throw new FeatureNeeds(msg('Select a live paint first.'));
   return step;
 }
 
@@ -1337,7 +1348,7 @@ const RUNNERS: Runners = {
   },
   'release-compound-path': (context) => {
     const step = context.targets.layer?.stepId;
-    if (!step) throw new Error('Select a compound path first.');
+    if (!step) throw new FeatureNeeds(msg('Select a compound path first.'));
     return edit(context.photo.id, (now) =>
       releaseCompoundPath(now, step, layerFrame(now)),
     );
@@ -1641,7 +1652,7 @@ const RUNNERS: Runners = {
     autoBlendLayers(context.photo.id, severalOf(context), input?.method),
   'transform-again': (context, input) => {
     if (!transformAgain(context.photo.id, placedOf(context), input)) {
-      throw new Error('Move, scale or turn something first.');
+      throw new FeatureNeeds(msg('Move, scale or turn something first.'));
     }
   },
   arrange: (context, { how, options }) => {
@@ -1675,7 +1686,8 @@ const RUNNERS: Runners = {
   'live-blend': (context, input) => {
     const [from, to] = severalOf(context);
     const given = input ?? { from, to };
-    if (!given.from) throw new Error('Select the two shapes to blend first.');
+    if (!given.from)
+      throw new FeatureNeeds(msg('Select the two shapes to blend first.'));
     return liveBlend(context.photo.id, given);
   },
   'compound-path': (context) => {
@@ -1844,7 +1856,7 @@ export function runFeature<Id extends FeatureId>(
     }),
   };
   if (feature.applies && !feature.applies(photo, context.targets)) {
-    throw new Error(`${feature.name} can’t work on what is selected.`);
+    throw new FeatureNeeds(msg('It can’t work on what is selected.'));
   }
   if (id.startsWith('layer:')) {
     return runLayer(context, id, feature.name, input as LayerFeatureInput);
