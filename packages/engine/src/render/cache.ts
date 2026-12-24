@@ -104,6 +104,9 @@ let fullSince: number | null = null;
 const FULL_FOR_MS = 30_000;
 const isFull = () => fullSince !== null && Date.now() - fullSince < FULL_FOR_MS;
 
+/** Pixels let go that only their own write to the scratch keeps open (`spill`). */
+const writing = new Set<Held>();
+
 /**
  * Writes `surface` to the scratch, keeping it open until it is written;
  * null without one, or while it is full. A write that fails leaves the
@@ -113,8 +116,10 @@ function spill(surface: Surface): Surface | null {
   const to = scratch;
   if (!to || isFull() || isGone(surface)) return null;
   pin([surface]);
+  writing.add(surface);
   const { spilled, written } = spillSurface(surface, to, codec);
   void written.then((how) => {
+    writing.delete(surface);
     unpin([surface]);
     if (how === 'all') return;
     forgetUnreadable(spilled);
@@ -399,12 +404,18 @@ export function trim() {
   const decoded = [...assets.values()].filter((asset) => asset.bitmap);
   // What the photos hold, and what work reads or holds besides (a result
   // let go that a step still reads, `otherPhoto`): pinned, it stays open.
+  // Not what only its own write to the scratch keeps open: it was let go
+  // for these bytes already, and counted again would send more after it on
+  // every sweep till it is written (a chain of twelve 24 MP steps, nine of
+  // them at once, for one past the budget).
   let total =
     bytesOf(
       new Set<Held>([
         ...all.flatMap((photo) => [...held(photo)]),
         ...decoded.map((asset) => asset.bitmap as ImageBitmap),
-        ...pins.keys(),
+        ...[...pins]
+          .filter(([each, readers]) => readers > 1 || !writing.has(each))
+          .map(([each]) => each),
       ]),
     ) +
     assetTableBytes() +

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { setMemoryBudget, setScratch, trim } from '../../src/render/cache';
+import {
+  pin,
+  setMemoryBudget,
+  setScratch,
+  trim,
+  unpin,
+} from '../../src/render/cache';
 import { deviceWasLost } from '../../src/render/gpu/device';
 import {
   closePicture,
@@ -226,6 +232,76 @@ describe('pixels past the budget', () => {
     trim();
     expect(await fileOf(entry.spill)).toBeNull();
     expect(files.size).toBe(0);
+  });
+
+  /** A scratch whose writes end only when told. */
+  async function slowScratch() {
+    const { folder } = scratchFolder();
+    const scratch = await openScratch(folder, 1 << 20);
+    const waiting: (() => void)[] = [];
+    const { write } = scratch;
+    scratch.write = async (data) => {
+      await new Promise<void>((done) => waiting.push(done));
+      return write(data);
+    };
+    setScratch(scratch, codec);
+    return { waiting };
+  }
+  const aTask = () => new Promise((done) => setTimeout(done, 0));
+
+  it('go one at a time however slowly the scratch writes', async () => {
+    const { waiting } = await slowScratch();
+    // A 32-byte source and six 32-byte steps: one past the budget.
+    const photo = open('photo', 1, pixels(ODD()));
+    const steps = Array.from({ length: 6 }, (_, k) => {
+      const entry = withStep(photo, pixels(ODD()));
+      photo.steps.delete(STEP.id);
+      photo.steps.set(`step ${k}`, { ...entry, used: k });
+      return photo.steps.get(`step ${k}`) as Entry;
+    });
+    setMemoryBudget(6 * 32);
+    // The sweep that lets it go, then others while it is written.
+    for (let sweep = 0; sweep < 4; sweep++) {
+      trim();
+      await aTask();
+    }
+    expect(waiting).toHaveLength(1);
+    expect(steps.map(({ surface }) => surface !== null)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    waiting[0]();
+    expect(await fileOf(steps[0].spill)).toBeTruthy();
+    trim();
+    await aTask();
+    expect(waiting).toHaveLength(1);
+  });
+
+  it('still count while another step reads them, written or not', async () => {
+    const { waiting } = await slowScratch();
+    const photo = open('photo', 1, pixels(ODD()));
+    const [first, second] = [0, 1].map((k) => {
+      const entry = withStep(photo, pixels(ODD()));
+      photo.steps.delete(STEP.id);
+      photo.steps.set(`step ${k}`, { ...entry, used: k });
+      return photo.steps.get(`step ${k}`) as Entry;
+    });
+    const read = first.surface as Surface;
+    pin([read]);
+    setMemoryBudget(2 * 32);
+    trim();
+    await aTask();
+    expect(first.surface).toBeNull();
+    // Read, it stays open: its 32 bytes are still held.
+    trim();
+    await aTask();
+    expect(second.surface).toBeNull();
+    unpin([read]);
+    for (const done of waiting) done();
   });
 
   it('leave the scratch when their photo closes', async () => {
