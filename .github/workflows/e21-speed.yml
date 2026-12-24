@@ -1,0 +1,41 @@
+# E-21's questions for a Mac's GPU (docs/build/items/E-21.md, 할 것 1): a
+# sweep of the membrane in one buffer or two, how much one submit may be
+# asked, up to what box the CPU is faster, and where a patch's time goes
+# today. No build of the app: a page of the engine's own functions
+# (.github/e21). Run only when `.github/e21/run` changes, in a group of
+# its own, so no CI run waits for it. Gone once it is read.
+name: E-21 speed
+
+on:
+  push:
+    branches: [feat/gpu-engine]
+    paths: ['.github/e21/run']
+
+concurrency:
+  group: e21-speed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    env:
+      OUT_E21: ${{ github.workspace }}/e21
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: mkdir -p "$OUT_E21"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage) | tee "$OUT_E21/machine.txt"
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - name: Measure
+        continue-on-error: true
+        run: source .github/e21/run 2>&1 | tee -a "$OUT_E21/look.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: e21-look
+          path: e21
+          retention-days: 30

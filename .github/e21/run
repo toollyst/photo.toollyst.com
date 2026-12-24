@@ -1,0 +1,2 @@
+# What the workflow E-21 speed runs, sourced.
+node .github/e21/run.mjs
