@@ -66,7 +66,13 @@ export const test = base.extend<{
       const folders = made.splice(0);
       if (testInfo.status !== testInfo.expectedStatus) return;
       for (const folder of folders) {
-        rmSync(folder, { recursive: true, force: true });
+        // Chromium may still be writing its cache as the app goes.
+        rmSync(folder, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        });
       }
     },
     { auto: true },
