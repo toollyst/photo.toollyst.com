@@ -1,4 +1,3 @@
-export { follow } from './lib/follow';
 export { maskHandles } from './lib/mask-handles';
 export {
   boundsOf,

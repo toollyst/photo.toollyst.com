@@ -8,9 +8,9 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { BrushIcon, EraserIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { keyCommand, useKeyLabels } from '../../../shared/keymap';
-import { follow } from '../lib/follow';
 import {
   BRUSH_KEYS,
   BRUSH_SIZE,

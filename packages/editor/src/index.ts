@@ -22,6 +22,7 @@ export {
   type FlowOutcome,
   failureIn,
   failureSaid,
+  follow,
   followingProgress,
   frameSettled,
   freeWhereItWas,
@@ -38,12 +39,14 @@ export {
   openedSmallerOf,
   openProject,
   originalSize,
+  ownPictureOf,
   type Photo,
   type PhotoResults,
   photoDocument,
   photoOrigin,
   photoPorts,
   photoThumbUrl,
+  pictureAfter,
   pictureAspect,
   projectFile,
   type RenderTelling,
@@ -62,6 +65,7 @@ export {
   useOriginalSize,
   useOwnPicture,
   usePhotoStore,
+  useStepPicture,
   zoneSpans,
 } from './entities/photo';
 // Works: what was done to each photo, kept without the photo (Home's Recent).
@@ -305,15 +309,26 @@ export {
 } from './features/snapshots';
 export { photoSpots, spotView } from './features/spots';
 export {
+  CHANNEL_NAMES,
+  CurveBox,
+  CurveGraph,
+  CurvePointFields,
+  type Points,
+  pointOf,
   RESET_ROOM,
   ResetButton,
+  resetSettings,
   Setting,
   SettingGroupSection,
   SettingRows,
   setGroupsOpen,
   ToolForm,
+  tablesBefore,
   useOpenGroups,
   ValueRow,
+  withChannel,
+  withPointAt,
+  withPointMoved,
 } from './features/step-form';
 export {
   deleteSwatch,

@@ -8,10 +8,10 @@ import {
   type SnapScene,
 } from '@photo/engine';
 import { useState } from 'react';
+import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
-import { follow } from '../lib/follow';
 import { boundsOf, hits, type PlacedItem } from '../lib/placed-items';
 import { snapPlacement } from '../lib/snap';
 import { SnapMarks, type SnapMarksState } from './snap-marks';

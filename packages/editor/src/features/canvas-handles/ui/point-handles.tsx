@@ -2,9 +2,9 @@
 
 import { clamp, type Size } from '@photo/engine';
 import { useRef } from 'react';
+import { follow } from '../../../entities/photo';
 
 import { useT } from '../../../shared/i18n';
-import { follow } from '../lib/follow';
 
 /** A place on the picture, 0–1 across and down. */
 type Place = { x: number; y: number };

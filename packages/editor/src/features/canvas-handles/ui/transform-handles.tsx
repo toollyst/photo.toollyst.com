@@ -14,9 +14,9 @@ import {
   type SnapScene,
 } from '@photo/engine';
 import { useRef, useState } from 'react';
+import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
-import { follow } from '../lib/follow';
 import { snapPlacement } from '../lib/snap';
 import { SnapMarks, type SnapMarksState } from './snap-marks';
 

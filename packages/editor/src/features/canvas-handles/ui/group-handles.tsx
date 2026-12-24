@@ -2,9 +2,9 @@
 
 import type { Placement, Rect, Size } from '@photo/engine';
 import { useRef, useState } from 'react';
+import { follow } from '../../../entities/photo';
 import { cn } from '../../../shared/lib/utils';
 
-import { follow } from '../lib/follow';
 import { boundsOf } from '../lib/placed-items';
 
 type Resize = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';

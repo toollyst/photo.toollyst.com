@@ -112,7 +112,11 @@ export const editorForms: Messages = {
   'movable point': '이동 가능한 점',
   '{channel} curve point {index} of {count}: in {in}, out {out}':
     '{channel} 커브 점 {index}/{count}: 입력 {in}, 출력 {out}',
-  'In {in} · Out {out}': '입력 {in} · 출력 {out}',
+  'No point picked': '고른 점 없음',
+  Input: '입력',
+  Output: '출력',
+  'Point input': '점 입력',
+  'Point output': '점 출력',
 
   // features/step-form: the searchable list
   'Search {name}s': '{name} 검색',

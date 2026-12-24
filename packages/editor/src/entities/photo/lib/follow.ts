@@ -1,10 +1,13 @@
 import { toast } from '@photo/ui/components/toast';
 
-import { inDrag, usePhotoStore } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { onEscape, useTools } from '../../../shared/tools';
+import { inDrag } from '../model/drag';
+import { usePhotoStore } from '../model/store';
 
 type Follow = {
+  /** The press itself: an edit made in it (a point put there) is the drag's. */
+  start?: () => void;
   /** The pointer moved; an edit made in it is the drag's. */
   move: (event: PointerEvent) => void;
   /**
@@ -19,6 +22,12 @@ type Follow = {
    * it ends and says so. The selected one when left out.
    */
   of?: readonly string[];
+  /**
+   * What is dragged is in the column or a sheet, or is read there as it
+   * moves, so they go on showing the photo as it is. Left out, they stay
+   * as they were until it ends (`useStill`, `useAside`).
+   */
+  live?: boolean;
 };
 
 /** The drag on now: one at a time, whatever a second pointer does. */
@@ -30,14 +39,15 @@ const selectedStep = (photoId: string): readonly string[] => {
 };
 
 /**
- * Follows a press on the stage until it ends: the one way every handle, box,
- * point and brush is dragged. What it changes is one undo however long it
- * rests; Escape, a call that takes the pointer or a second finger puts it
- * all back, and leaves what an agent did meanwhile.
+ * Follows a press until it ends: the one way every handle, box, point and
+ * brush on the stage is dragged, and those of levels and curves beside it.
+ * What it changes is one undo however long it rests; Escape, a call that
+ * takes the pointer or a second finger puts it all back, and leaves what an
+ * agent did meanwhile.
  */
 export function follow(
   event: React.PointerEvent,
-  { move, end, slop = 0, of }: Follow,
+  { start, move, end, slop = 0, of, live = false }: Follow,
 ) {
   const photoId = usePhotoStore.getState().activeId;
   if (on || !photoId) return;
@@ -78,7 +88,7 @@ export function follow(
       if (!moved) {
         if (Math.hypot(e.clientX - clientX, e.clientY - clientY) < slop) return;
         moved = true;
-        useTools.setState({ dragging: true });
+        if (!live) useTools.setState({ dragging: true });
       }
       inDrag(drag, () => move(e));
     },
@@ -116,4 +126,5 @@ export function follow(
       stop('gone');
     }
   });
+  if (start) inDrag(drag, start);
 }

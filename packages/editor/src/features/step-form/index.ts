@@ -1,4 +1,19 @@
+export {
+  type Points,
+  pointOf,
+  tablesBefore,
+  withChannel,
+  withPointAt,
+  withPointMoved,
+} from './lib/curve-points';
+export { resetSettings } from './model/change';
 export { setGroupsOpen, useOpenGroups } from './model/folds';
+export {
+  CHANNEL_NAMES,
+  CurveBox,
+  CurveGraph,
+  CurvePointFields,
+} from './ui/curve-graph';
 export { RESET_ROOM, ResetButton } from './ui/reset-button';
 export { Setting } from './ui/setting';
 export { SettingGroupSection, SettingRows } from './ui/setting-group';

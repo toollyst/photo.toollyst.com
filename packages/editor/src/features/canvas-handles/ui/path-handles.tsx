@@ -14,9 +14,9 @@ import {
   segmentOf,
 } from '@photo/engine';
 import { useRef } from 'react';
+import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
-import { follow } from '../lib/follow';
 
 type Grip = { subpath: number; point: number; part: 'anchor' | 'in' | 'out' };
 

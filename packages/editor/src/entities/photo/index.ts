@@ -20,6 +20,7 @@ export {
 } from './lib/create-photo';
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
+export { follow } from './lib/follow';
 export {
   frameSettled,
   layerFrame,
@@ -85,7 +86,12 @@ export {
   stepHandles,
   stepPoints,
 } from './lib/step-handles';
-export { useOwnPicture } from './lib/use-own-picture';
+export {
+  ownPictureOf,
+  pictureAfter,
+  useOwnPicture,
+  useStepPicture,
+} from './lib/step-picture';
 export { useRenderedDocument } from './lib/use-rendered-document';
 export {
   type AssetOrigin,
