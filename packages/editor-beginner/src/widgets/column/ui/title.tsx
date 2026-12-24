@@ -38,10 +38,34 @@ function useNameOf(photo: Photo) {
           : t('Photo');
 }
 
-const NAME =
-  'min-w-0 text-(length:--text-ui) font-medium [overflow-wrap:anywhere]';
+const WORDS = 'text-(length:--text-ui)/4 font-medium';
 
-/** What the column is about; pressed, it offers what else it could be about. */
+/**
+ * A name a person gave is as long as they like: it wraps where it stands,
+ * and past two lines scrolls there.
+ */
+const Name = ({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) => (
+  <span
+    className={cn(
+      WORDS,
+      'max-h-9 min-w-0 py-0.5 overflow-y-auto [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
+      className,
+    )}
+  >
+    {children}
+  </span>
+);
+
+/**
+ * What the column is about; pressed, it offers what else it could be about.
+ * As tall whatever it says.
+ */
 export function TargetName({
   photo,
   className,
@@ -53,18 +77,21 @@ export function TargetName({
   const nameOf = useNameOf(photo);
   const name = nameOf(target);
   if (!others.length) {
-    return <span className={cn(NAME, 'px-2', className)}>{name}</span>;
+    return (
+      <span className={cn('flex px-2', className)}>
+        <Name>{name}</Name>
+      </span>
+    );
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          NAME,
-          'flex max-h-11 items-center gap-1 overflow-y-auto rounded-md px-2 py-1 text-left leading-tight outline-none scrollbar-thin hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11',
+          'flex h-9 items-center gap-1 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11',
           className,
         )}
       >
-        {name}
+        <Name>{name}</Name>
         <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-max">
@@ -118,22 +145,30 @@ export function Title({
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5">
         {using ? (
           <>
-            <span className={cn(NAME, 'whitespace-nowrap')}>{t(using)}</span>
-            <span aria-hidden="true" className="text-muted-foreground">
+            {/* Whole, whatever it works on is called. */}
+            <span className={cn(WORDS, 'shrink-0 whitespace-nowrap')}>
+              {t(using)}
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-muted-foreground">
               ·
             </span>
-            <span className={cn(NAME, 'font-normal text-muted-foreground')}>
+            <Name className="font-normal text-muted-foreground">
               {nameOf(about)}
-            </span>
+            </Name>
           </>
         ) : (
           // As wide whatever it says: nothing changes size with it.
           <TargetName photo={photo} className="-ml-2 w-full" />
         )}
       </h2>
-      {!using && (step || target.kind === 'many') ? (
-        <MoreMenu photo={photo} step={step} />
-      ) : null}
+      {using ? null : (
+        // Its place is always there, so the name is as wide without it.
+        <span className="flex size-[34px] shrink-0 pointer-coarse:size-11">
+          {step || target.kind === 'many' ? (
+            <MoreMenu photo={photo} step={step} />
+          ) : null}
+        </span>
+      )}
       {end}
     </header>
   );

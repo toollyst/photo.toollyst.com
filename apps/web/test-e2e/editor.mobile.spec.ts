@@ -87,7 +87,7 @@ test.describe('a photo open', () => {
       expect(box.y + box.height).toBeLessThanOrEqual((await boxOf(dock)).y);
       left = box.x + box.width;
     }
-    await expect(valuesButton(page)).toHaveText('Adjust');
+    await expect(valuesButton(page)).toHaveAccessibleName('Adjust');
     await expectNoHorizontalOverflow(page);
     await expectNoCutText(page, 'the editor on a phone');
   });
@@ -109,7 +109,7 @@ test.describe('a photo open', () => {
     await expect(selectionBar).toHaveAttribute('data-bar', 'shape');
     await expectAcross(page, column);
     await closeValues(page);
-    await expect(valuesButton(page)).toHaveText('Values');
+    await expect(valuesButton(page)).toHaveAccessibleName('Values');
     await put(page, 'layer:shape', boxAt(0.4, 0.6));
     await settle(page);
     // Where they are with the sheet away.
@@ -121,7 +121,7 @@ test.describe('a photo open', () => {
     await page.keyboard.down('Shift');
     await page.mouse.click(other.x, other.y);
     await page.keyboard.up('Shift');
-    await expect(valuesButton(page)).toHaveText('Features');
+    await expect(valuesButton(page)).toHaveAccessibleName('Features');
     await openValues(page);
     await expect(column.getByRole('heading', { level: 2 })).toHaveText(
       '2 selected',

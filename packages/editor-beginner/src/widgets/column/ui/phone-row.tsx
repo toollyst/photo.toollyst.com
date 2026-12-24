@@ -1,6 +1,6 @@
 'use client';
 
-import { type Photo, putDown, useHeldTool, useT } from '@photo/editor';
+import { cn, type Photo, putDown, useHeldTool, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import type { ComponentType } from 'react';
 
@@ -32,6 +32,8 @@ export function PhoneRow({
   const photo = useStill(now);
   const { target } = useTarget(photo);
   const tool = toolWithOptions(useHeldTool(photo.id));
+  /** Which of its words the values' button says. */
+  const opens = target.kind === 'photo' ? 0 : target.kind === 'step' ? 1 : 2;
 
   if (tool?.Row) {
     return (
@@ -57,21 +59,34 @@ export function PhoneRow({
     <div className={className}>
       <div className={ROW}>
         <Layers photo={photo} />
-        <TargetName photo={photo} className="max-w-32 shrink-0" />
+        {/*
+         * What the rest leaves it, so nothing moves with what it says; up
+         * to one line of the longest name the app gives, which pushes the
+         * tools to where they slide.
+         */}
+        <TargetName photo={photo} className="max-w-42 shrink-0 grow" />
         <Button
           variant="outline"
           onClick={openSheet}
-          className="h-10 shrink-0 rounded-lg px-3 text-(length:--text-ui) whitespace-nowrap pointer-coarse:h-11"
+          className="grid h-10 shrink-0 rounded-lg px-3 text-(length:--text-ui) whitespace-nowrap pointer-coarse:h-11"
         >
-          {target.kind === 'photo'
-            ? t('Adjust')
-            : target.kind === 'step'
-              ? t('Values')
-              : t('Features')}
+          {/* As wide as the longest of the three. */}
+          {[t('Adjust'), t('Values'), t('Features')].map((word, index) => (
+            <span
+              key={word}
+              aria-hidden={index !== opens}
+              className={cn(
+                'col-start-1 row-start-1',
+                index !== opens && 'invisible',
+              )}
+            >
+              {word}
+            </span>
+          ))}
         </Button>
         <ToolRow
           photoId={photo.id}
-          className="min-w-0 flex-1 overflow-x-auto scrollbar-none"
+          className="min-w-0 shrink overflow-x-auto scrollbar-none"
         />
       </div>
     </div>

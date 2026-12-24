@@ -31,7 +31,8 @@ test('a finger on the thumbnail of a layer that isn’t drawn picks it and says 
   );
   if (added.isError) throw new Error(added.text);
   const layers = page.getByRole('navigation', { name: 'Layers' });
-  await layers.locator('button').filter({ visible: true }).last().tap();
+  // The photo's own row: the pattern isn't the one selected.
+  await layers.getByRole('listitem').last().getByRole('button').first().tap();
   const mark = layers.getByRole('button', { name: /couldn’t be drawn/ });
   await expectFingerHit(mark);
   await mark.tap();
