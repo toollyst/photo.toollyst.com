@@ -1,6 +1,7 @@
 import { getLayerSpec } from '../layers';
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
+import { avifMade, connectAvif } from './avif-asks';
 import { areaFile, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, setScratch } from './cache';
 import { setCanvasLimit } from './canvas';
@@ -45,6 +46,7 @@ import {
   assets,
   changed,
   failureOf,
+  isHdr,
   message,
   OtherFailed,
   type PhotoState,
@@ -86,6 +88,7 @@ const scope = self as unknown as {
 const post = (msg: WorkerMessage) => scope.postMessage(msg);
 connectModels(post);
 connectFiles(post);
+connectAvif((msg, transfer) => scope.postMessage(msg, transfer));
 // Told once when there is no GPU the engine can use: it runs on the
 // software adapter, the same, slower.
 onDeviceNotice((notice) => post({ type: 'notice', notice }));
@@ -196,7 +199,13 @@ scope.onmessage = ({ data }) => {
       gpuDevice().catch(() => undefined);
       break;
     case 'open': {
-      const info = openPhoto(data.photoId, data.blob, data.bits, data.from);
+      const info = openPhoto(
+        data.photoId,
+        data.blob,
+        data.bits,
+        data.from,
+        data.hdr,
+      );
       // A large photo's smaller copy made while its source is up, for the
       // previews that read it.
       info
@@ -275,7 +284,13 @@ scope.onmessage = ({ data }) => {
       void replyOf(data.photoId, data.id, async () => {
         const photo = photoFor(data.photoId);
         const surface = await frameOf(photo, data.key, data.preview);
-        return reading([surface], () => copyOf(surface, data.maxSide));
+        return reading([surface], () =>
+          copyOf(
+            surface,
+            data.maxSide,
+            isHdr(photo) ? (data.hdr ? 'past' : 'pressed') : 'cut',
+          ),
+        );
       });
       break;
     case 'export':
@@ -291,6 +306,7 @@ scope.onmessage = ({ data }) => {
             { ...DEFAULT_OUTPUT, format: data.format, quality: data.quality },
             photo.sourceType,
             photo.sourceBits,
+            isHdr(photo),
           );
           return encoded.blob;
         });
@@ -427,6 +443,9 @@ scope.onmessage = ({ data }) => {
         },
         (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
       );
+      break;
+    case 'avif':
+      avifMade(data.id, data.file, data.error);
       break;
     case 'font':
       fontAsks.get(data.id)?.(data.blob);

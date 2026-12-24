@@ -9,6 +9,7 @@ import type { Rect } from '../../core/types';
 import { canvasOfLevels } from '../canvas';
 import { areaPixels, fitSide } from '../copy-sizes';
 import { scaledPicture, thumbnailPicture } from './copies';
+import { sdrPicture } from './gain-map';
 import {
   closePicture,
   floatsOf,
@@ -158,14 +159,18 @@ export async function measuredFloatsOf(
 
 /**
  * The picture's thumbnail as a PNG (`encode.ts`'s `thumbnailOf`): fit to
- * 176 px, over `matte` when given, dithered to 8 bits.
+ * 176 px, over `matte` when given, dithered to 8 bits; an HDR photo's
+ * (`light`) of its SDR picture.
  */
 export async function thumbnailFileOf(
   device: GPUDevice,
   picture: Picture,
   matte?: string,
+  light = false,
 ): Promise<Blob> {
-  const thumbnail = thumbnailPicture(device, picture, matte);
+  const small = thumbnailPicture(device, picture, matte);
+  const thumbnail = light ? sdrPicture(device, small) : small;
+  if (thumbnail !== small) closePicture(device, small);
   try {
     const { canvas } = await ditheredCanvasOf(device, thumbnail);
     return await canvas.convertToBlob({ type: 'image/png' });

@@ -22,8 +22,30 @@ import { PERSON_LANDMARKS } from '../src/selection/people';
 export { densityOf } from '../src/codecs/density';
 export { decodeExr } from '../src/codecs/exr-read';
 export { type FloatPicture, linearIccOf } from '../src/codecs/float-picture';
+/** Files with a gain map, made and read (E-09). */
+export {
+  type GainMapNumbers,
+  gainedLight,
+  gainMapXmp,
+  isoMetadata,
+} from '../src/codecs/gain-map';
+export { avifGainMap, gainMapAvif } from '../src/codecs/gain-map-avif';
+export {
+  containerDescription,
+  gainMapJpeg,
+  ISO_MARK,
+  jpegGainMap,
+  XMP_MARK,
+} from '../src/codecs/gain-map-jpeg';
 /** The profile a file in an RGB space embeds: what an export in it must carry. */
 export { spaceProfile, withIcc } from '../src/codecs/icc-embed';
+export {
+  joined,
+  jpegSegment,
+  jpegSegments,
+  latin1,
+  startsWith,
+} from '../src/codecs/jpeg-segments';
 export { openedBytesOf } from '../src/codecs/opened-file';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';
@@ -34,6 +56,8 @@ export { RGB_SPACES, type RgbSpaceId } from '../src/color/profiles';
 export { toWorkingSpace } from '../src/color/working-space';
 /** The curve a `prop.curve` channel's points draw: float64 references (G1). */
 export { curveFunction } from '../src/core/curve';
+/** An HDR photo's SDR picture (E-09). */
+export { HDR_CEILING, sdrLight } from '../src/core/sdr-curve';
 /** Hue's float math and the HSL it shares with Color Balance: float64 references (G1). */
 export {
   chromaAt,

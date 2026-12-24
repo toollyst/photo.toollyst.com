@@ -1,3 +1,4 @@
+import type { AvifJob } from '../avif-worker/protocol';
 import type { ColorSettings } from '../color/settings';
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
@@ -83,6 +84,8 @@ export type SourceInfo = Size & {
   original?: Size;
   /** The scaled-down photo as a file, used in place of the original from then on. */
   file?: Blob;
+  /** Its light past white was asked for, and the file has some. */
+  hdr?: true;
 };
 
 /** A board inside another, as a step on it carries it (`StepJob.nested`). */
@@ -277,6 +280,10 @@ export type OutputReport = {
   thumb: Blob | null;
   /** Something the user should know, e.g. a target size that wasn't reached. */
   note?: string;
+  /** Why no file could be made of it (`blob` is null): an AVIF whose encoder couldn't be downloaded. */
+  unmade?: string;
+  /** An HDR photo's: the result has light past white (an HDR file of it is brighter than an ordinary one). */
+  light?: true;
   /**
    * Separate files when artboards or a `split` layer cut the output;
    * empty otherwise.
@@ -342,6 +349,8 @@ export type WorkerRequest =
       blob: Blob;
       bits?: number;
       from?: string;
+      /** Read the light past white the file has, if it has some. */
+      hdr?: boolean;
     }
   | {
       type: 'run';
@@ -373,6 +382,8 @@ export type WorkerRequest =
       maxSide?: number;
       /** Give a step's preview while its full-size result isn't ready. */
       preview?: boolean;
+      /** An HDR photo's with its light past white, for a screen that shows it; else its SDR picture. */
+      hdr?: boolean;
     }
   | {
       type: 'export';
@@ -514,6 +525,13 @@ export type WorkerRequest =
    * window hands the trace worker.
    */
   | { type: 'trace-picture'; id: number; photoId: string; job: TraceJob }
+  /** An AVIF the worker asked for (`avif`): its file, or why there is none. */
+  | {
+      type: 'avif';
+      id: number;
+      file?: Uint8Array<ArrayBuffer>;
+      error?: string;
+    }
   /** An installed font's bytes the worker asked for (`font`); null when the device has none. */
   | { type: 'font'; id: number; blob: Blob | null }
   /** Stops waiting to settle and computes at full size now. */
@@ -638,6 +656,10 @@ export type WorkerMessage =
    * request.
    */
   | { type: 'file-ports' }
+  /** A picture to encode as an AVIF, by the AVIF worker the window holds: answered with `avif`. */
+  | { type: 'avif'; id: number; job: AvifJob }
+  /** An AVIF asked for is not wanted any more: no answer comes. */
+  | { type: 'avif-stop'; id: number }
   /** Text needs an installed font: the main thread answers with its bytes. */
   | { type: 'font'; id: number; name: string }
   /**

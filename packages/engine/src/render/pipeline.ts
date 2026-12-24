@@ -54,6 +54,7 @@ import { photoChain, sourceOf } from './sources';
 import {
   type BoardSoFar,
   type Entry,
+  isHdr,
   jobRefs,
   keepsNothing,
   message,
@@ -1586,7 +1587,12 @@ async function computeAlone(
       if (!belongs()) throw discard();
       // The thumbnail's picture is made now, from the step's; it is read
       // back and encoded while the steps after this one are computed.
-      const thumb = thumbnailFileOf(device, pictureOf(surface));
+      const thumb = thumbnailFileOf(
+        device,
+        pictureOf(surface),
+        undefined,
+        isHdr(photo),
+      );
       report = thumb.then((blob) => ({
         stepId: step.id,
         chain,
@@ -1717,7 +1723,7 @@ async function fusedAt(
       if (!report) {
         let thumb: Promise<Blob>;
         if (last) {
-          thumb = thumbnailFileOf(device, out);
+          thumb = thumbnailFileOf(device, out, undefined, isHdr(photo));
         } else {
           const base = smallOf();
           const upTo = jobs
@@ -1725,7 +1731,7 @@ async function fusedAt(
             .flatMap((each) => pointsOf(each, base) ?? []);
           const made = upTo.length ? fusedPicture(device, base, upTo) : base;
           // Its thumbnail's picture is made now; the rest is read back later.
-          thumb = thumbnailFileOf(device, made);
+          thumb = thumbnailFileOf(device, made, undefined, isHdr(photo));
           if (made !== base) closePicture(device, made);
         }
         report = thumb.then((blob) => ({

@@ -138,6 +138,13 @@ export const encode = defineLayer({
       options: RGB_SPACE_OPTIONS,
       visible: () => false,
     }),
+    hdr: prop.boolean({
+      label: 'HDR',
+      hint: 'A JPEG or AVIF of a photo with light brighter than white holds that light too (a gain map): brighter than white on an HDR screen, its SDR picture everywhere else. Any other photo’s file is as without it.',
+      default: false,
+      visible: (values) =>
+        values.format === 'image/jpeg' || values.format === 'image/avif',
+    }),
     colors: prop.number({
       label: 'Colors',
       hint: 'At most this many colors in the file.',

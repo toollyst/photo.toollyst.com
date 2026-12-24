@@ -3,6 +3,7 @@ import type { PdfSettings } from '../../layers/define';
 import { PAGE_SIZES } from '../../layers/pdf/spec';
 import { reading } from '../cache';
 import { createCanvas } from '../canvas';
+import { sdrPicture } from '../gpu/gain-map';
 import { closePicture, type Picture } from '../gpu/picture';
 import { ditheredCanvasOf } from '../gpu/readout';
 import type { DocumentReport } from '../protocol';
@@ -153,11 +154,11 @@ export function encodeDocument(
 
 /**
  * Another open photo's shown picture, held while `use` runs; null when the
- * photo was closed since.
+ * photo was closed since. `light`: it is an HDR photo's (`isHdr`).
  */
 export type ShownPicture = <T>(
   photoId: string,
-  use: (picture: Picture) => Promise<T>,
+  use: (picture: Picture, light: boolean) => Promise<T>,
 ) => Promise<T | null>;
 
 const WHITE = [1, 1, 1, 1] as const;
@@ -167,8 +168,12 @@ async function overWhite(
   device: GPUDevice,
   picture: Picture,
   box: Piece,
+  /** An HDR photo's: its SDR picture. */
+  light = false,
 ): Promise<OffscreenCanvas> {
-  const page = cutPiecePicture(device, picture, box, WHITE);
+  const cut = cutPiecePicture(device, picture, box, WHITE);
+  const page = light ? sdrPicture(device, cut) : cut;
+  if (page !== cut) closePicture(device, cut);
   try {
     return (await ditheredCanvasOf(device, page)).canvas;
   } finally {
@@ -190,6 +195,7 @@ export function encodeDocumentOfPicture(
   live: () => boolean,
   shown: ShownPicture,
   told?: Told,
+  light = false,
 ): Promise<DocumentReport> {
   const whole = (picture: Picture): Piece => ({
     x: 0,
@@ -203,10 +209,10 @@ export function encodeDocumentOfPicture(
     live,
     (source) =>
       'photoId' in source
-        ? shown(source.photoId, (picture) =>
-            overWhite(device, picture, whole(picture)),
+        ? shown(source.photoId, (picture, itsLight) =>
+            overWhite(device, picture, whole(picture), itsLight),
           )
-        : overWhite(device, first, source.piece ?? whole(first)),
+        : overWhite(device, first, source.piece ?? whole(first), light),
     told,
   );
 }

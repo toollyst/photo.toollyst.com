@@ -4,6 +4,7 @@ import { createCanvas } from '../canvas';
 import {
   DEFAULT_OUTPUT,
   type Encoded,
+  type EncodeWork,
   encodeBitmap,
   encodePicture,
   thumbnailOf,
@@ -112,6 +113,8 @@ export function encodePiecesOfPicture(
   sourceType: string,
   live: () => boolean,
   sourceBits?: number,
+  light = false,
+  work?: EncodeWork,
 ): Promise<TileReport[]> {
   return encodeEach(pieces, settings, live, async (piece, output) => {
     const tile = cutPiecePicture(device, picture, piece);
@@ -123,8 +126,10 @@ export function encodePiecesOfPicture(
           output,
           sourceType,
           sourceBits,
+          light,
+          work,
         ),
-        thumb: await thumbnailFileOf(device, tile),
+        thumb: await thumbnailFileOf(device, tile, undefined, light),
       };
     } finally {
       closePicture(device, tile);

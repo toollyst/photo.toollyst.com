@@ -5,9 +5,10 @@ import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
 import { type CutPicture, cutPictureOfPicture } from '../drawn';
 import { gpuDevice } from '../gpu/device';
-import { closePicture } from '../gpu/picture';
+import { sdrPicture } from '../gpu/gain-map';
+import { closePicture, type Picture } from '../gpu/picture';
 import { drawOnClear, pixelsAt } from '../pipeline';
-import type { PhotoState, Work } from '../state';
+import { isHdr, type PhotoState, type Work } from '../state';
 import { onDevice, pictureOf } from '../surface';
 import { type BasePicture, basePictureOfPicture } from './base-picture';
 
@@ -81,6 +82,18 @@ export async function writeVectorFile<Mark, File>(
   onDevice(base.surface, device);
   return reading([base.surface], async () => {
     const image = { width: base.surface.width, height: base.surface.height };
+    /** A picture as a file of 8 bits shows it: an HDR photo's pressed in under white. */
+    const shownIn = async <T>(
+      picture: Picture,
+      use: (shown: Picture) => Promise<T>,
+    ) => {
+      const shown = isHdr(photo) ? sdrPicture(device, picture) : picture;
+      try {
+        return await use(shown);
+      } finally {
+        if (shown !== picture) closePicture(device, shown);
+      }
+    };
     /** Steps `start`–`end` (one step or a whole board) on a clear picture. */
     const picture = async (start: number, end: number) => {
       const jobs = photo.jobs.slice(start, end + 1);
@@ -90,7 +103,9 @@ export async function writeVectorFile<Mark, File>(
         drawOnClear(jobs, pictureOf(under.surface), work, 1),
       );
       try {
-        return await writer.picture(await cutPictureOfPicture(device, drawn));
+        return await shownIn(drawn, async (shown) =>
+          writer.picture(await cutPictureOfPicture(device, shown)),
+        );
       } finally {
         closePicture(device, drawn);
       }
@@ -100,10 +115,8 @@ export async function writeVectorFile<Mark, File>(
       ? []
       : [
           await writer.base(
-            await basePictureOfPicture(
-              device,
-              pictureOf(base.surface),
-              photo.sourceType,
+            await shownIn(pictureOf(base.surface), (shown) =>
+              basePictureOfPicture(device, shown, photo.sourceType),
             ),
             image,
           ),

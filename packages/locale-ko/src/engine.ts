@@ -1489,6 +1489,9 @@ export const engine: Messages = {
   'Keep light past white': '흰색보다 밝은 빛 남기기',
   'On while the photo is merged with other exposures by a merge that keeps the light.':
     '빛을 남기는 방식으로 다른 노출과 합치는 동안 켜집니다.',
+  'Holds light past white': '흰색보다 밝은 빛이 있음',
+  'Made from a photo with light brighter than white.':
+    '흰색보다 밝은 빛이 있는 사진에서 만들었습니다.',
   'Auto exposure': '자동 노출',
   'Brings the brightest ordinary light near white first.':
     '먼저 보통의 가장 밝은 빛을 흰색 가까이로 올립니다.',
@@ -1567,6 +1570,9 @@ export const engine: Messages = {
   'Embedded profile': '포함할 프로파일',
   'The RGB space the numbers are in, its profile embedded in a JPEG, PNG or TIFF (none for sRGB); a 32-bit TIFF holds its linear light. Convert to profile puts the numbers in it; Export’s color space sets both.':
     '숫자가 속한 RGB 공간입니다. JPEG·PNG·TIFF에 그 프로파일을 넣습니다(sRGB는 넣지 않음). 32비트 TIFF는 그 공간의 선형 빛을 담습니다. 숫자는 프로파일로 변환이 바꾸고, 내보내기의 색 공간은 둘 다 정합니다.',
+  HDR: 'HDR',
+  'A JPEG or AVIF of a photo with light brighter than white holds that light too (a gain map): brighter than white on an HDR screen, its SDR picture everywhere else. Any other photo’s file is as without it.':
+    '흰색보다 밝은 빛이 있는 사진의 JPEG·AVIF에 그 빛도 담습니다(게인 맵). HDR 화면에서는 흰색보다 밝게, 다른 곳에서는 SDR 그림으로 보입니다. 그 밖의 사진은 켜도 파일이 같습니다.',
   Colors: '색 수',
   'At most 256 colors: smaller for flat art, logos and icons.':
     '최대 256색입니다. 단색 그림, 로고, 아이콘이 더 작아집니다.',
@@ -1630,6 +1636,10 @@ export const engine: Messages = {
     '픽셀 저장이 멈췄습니다. 다시 시도하세요.',
   'The file could not be compressed. Try again.':
     '파일을 압축하지 못했습니다. 다시 시도하세요.',
+  'AVIF files are made with an encoder downloaded the first time, and it couldn’t be. Check the connection, then try again.':
+    'AVIF를 만드는 인코더는 처음 쓸 때 내려받는데, 받지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+  'The AVIF encoder stopped before it was done: the picture may be too large for it.':
+    'AVIF 인코더가 끝나기 전에 멈췄습니다. 그림이 너무 클 수 있습니다.',
   'Another photo’s pixels could not be read back.':
     '다른 사진의 픽셀을 다시 읽을 수 없습니다.',
   'These photos show each other in a circle.':

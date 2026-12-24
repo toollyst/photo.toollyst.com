@@ -1,5 +1,6 @@
 import type { FloatPicture } from '../codecs/float-picture';
 import { bytesOfFloats } from '../codecs/float-rows';
+import { brightens, PAST_WHITE } from '../codecs/gain-map';
 import {
   forgetSpill,
   forgetSpills,
@@ -9,14 +10,20 @@ import {
   unspill,
 } from './cache';
 import { fitScale, limitOnGpu, scaledCopy } from './canvas';
-import { colorsOfFile, floatsOfColors } from './files';
+import { colorsOfFile, type FileColors, floatsOfColors } from './files';
+import { gainMapOf } from './gain-map-file';
 import { gpuDevice } from './gpu/device';
-import { copyOfPicture, pictureOfBitmap } from './gpu/picture';
+import {
+  closePicture,
+  copyOfPicture,
+  type Picture,
+  pictureOfBitmap,
+} from './gpu/picture';
 import { ditheredCanvasOf, thumbnailFileOf } from './gpu/readout';
 import { fitsOnGpu, pictureOfColors } from './opened';
 import { shownPixels } from './pipeline';
 import type { SourceInfo } from './protocol';
-import { type PhotoState, photos, replaceRuns, tick } from './state';
+import { isHdr, type PhotoState, photos, replaceRuns, tick } from './state';
 import {
   isGone,
   onDevice,
@@ -30,7 +37,8 @@ import {
  * its own depth when the engine reads it: a 16-bit PNG, a TIFF, an
  * OpenEXR, a Photoshop file, a CMYK TIFF's ink, in the working space on
  * the GPU: `render/opened.ts`; else as the platform
- * decodes it), read back from the disk's scratch or decoded again when its
+ * decodes it; its gain map put on it, when its light past white is asked
+ * for), read back from the disk's scratch or decoded again when its
  * pixels were let go, and what other photos read of it.
  */
 
@@ -57,13 +65,50 @@ async function resultOf(from: string): Promise<Surface | null> {
   );
 }
 
+/** Whether a float file (32 bits, OpenEXR, HDR HEIF) has light past white, in its own colors. */
+function hasLight({ floats }: FileColors): boolean {
+  if (!floats || !(floats.linear || floats.bits === 32)) return false;
+  const { data } = floats;
+  for (let i = 0; i < data.length; i += 4) {
+    if (Math.max(data[i], data[i + 1], data[i + 2]) > PAST_WHITE) return true;
+  }
+  return false;
+}
+
+/** `front` with its file's gain map put on, when its light is read and it has one: then an HDR photo's. `front` is closed for it. */
+async function withGains(
+  photo: PhotoState,
+  device: GPUDevice,
+  front: Picture,
+): Promise<Picture> {
+  if (!photo.readsLight) return front;
+  try {
+    const map = await gainMapOf(photo.blob);
+    if (!map || !brightens(map.numbers)) return front;
+    const made = await map.on(device, front);
+    closePicture(device, front);
+    photo.sourceHdr = true;
+    return made;
+  } catch {
+    // A gain map that can't be decoded: the front picture, as other viewers show it.
+    return front;
+  }
+}
+
 async function decode(photo: PhotoState): Promise<Surface> {
   const device = await gpuDevice();
   const result = photo.from ? await resultOf(photo.from) : null;
   if (result) return result;
+  // Made from a photo that is gone since: its file is a finished one.
+  if (photo.from) photo.sourceHdr = false;
   const colors = await colorsOfFile(photo.blob);
   if (colors && fitsOnGpu(device, colors)) {
-    return surfaceOf(device, pictureOfColors(device, colors));
+    const front = pictureOfColors(device, colors);
+    if (photo.readsLight && hasLight(colors)) {
+      photo.sourceHdr = true;
+      return surfaceOf(device, front);
+    }
+    return surfaceOf(device, await withGains(photo, device, front));
   }
   const floats = colors ? await floatsOfColors(colors) : null;
   const full = floats
@@ -83,7 +128,12 @@ async function decode(photo: PhotoState): Promise<Surface> {
     full.close();
   }
   try {
-    return surfaceOf(device, pictureOfBitmap(device, shown));
+    const front = pictureOfBitmap(device, shown);
+    // One made smaller for this device becomes an 8-bit file.
+    return surfaceOf(
+      device,
+      scale < 1 || floats ? front : await withGains(photo, device, front),
+    );
   } finally {
     shown.close();
   }
@@ -132,14 +182,20 @@ export function openPhoto(
   blob: Blob,
   bits?: number,
   from?: string,
+  /** Read the light past white its file has. */
+  hdr?: boolean,
 ): Promise<SourceInfo> {
   const previous = photos.get(photoId);
   if (previous) drop(previous);
-  const own = bits ?? (from ? photos.get(from)?.sourceBits : undefined);
+  const read = from ? photos.get(from) : undefined;
+  const own = bits ?? read?.sourceBits;
   const photo: PhotoState = {
     blob,
     sourceType: blob.type,
     ...(own && own > 8 ? { sourceBits: own } : {}),
+    // One made from a finished HDR photo is one.
+    ...(read && isHdr(read) ? { sourceHdr: true } : {}),
+    ...(hdr ? { readsLight: true } : {}),
     ...(from ? { from } : {}),
     source: null,
     decoding: null,
@@ -178,9 +234,10 @@ export function openPhoto(
       return {
         width: surface.width,
         height: surface.height,
-        thumb: await thumbnailFileOf(device, picture),
+        thumb: await thumbnailFileOf(device, picture, undefined, isHdr(photo)),
         original: photo.original,
         file: file ?? undefined,
+        ...(photo.sourceHdr ? { hdr: true as const } : {}),
       };
     }),
   );

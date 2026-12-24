@@ -11,7 +11,7 @@ export const renderVideo: LayerRenderer<typeof video.props> = (
   if (!props.asset) throw new Error('This video has no frame yet.');
   return renderBitmap(
     input,
-    { asset: props.asset, placement: props.placement },
+    { asset: props.asset, placement: props.placement, hdr: false },
     context,
   );
 };

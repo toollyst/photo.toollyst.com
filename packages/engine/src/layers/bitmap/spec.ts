@@ -22,5 +22,12 @@ export const bitmap = defineLayer({
       hint: 'Drag it on the photo. The corners resize it, the round handle turns it.',
       default: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
     }),
+    // Set where a photo's pixels are kept (`doc`'s `withBakedLight`).
+    hdr: prop.boolean({
+      label: 'Holds light past white',
+      hint: 'Made from a photo with light brighter than white.',
+      default: false,
+      visible: () => false,
+    }),
   },
 });

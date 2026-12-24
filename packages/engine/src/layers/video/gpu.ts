@@ -11,7 +11,7 @@ export const gpuVideo: GpuRenderer<typeof video.props> = (
   if (!props.asset) throw new Error('This video has no frame yet.');
   return gpuBitmap(
     input,
-    { asset: props.asset, placement: props.placement },
+    { asset: props.asset, placement: props.placement, hdr: false },
     context,
   );
 };

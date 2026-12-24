@@ -1,5 +1,5 @@
 import { gpuDevice } from './gpu/device';
-import { screenFrame } from './gpu/screen';
+import { type ScreenTone, screenFrame } from './gpu/screen';
 import { pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import { sourceOf } from './sources';
@@ -56,8 +56,9 @@ export async function frameOf(
 export async function copyOf(
   surface: Surface,
   maxSide = 0,
+  tone: ScreenTone = 'cut',
 ): Promise<ImageBitmap> {
   const device = await gpuDevice();
   onDevice(surface, device);
-  return screenFrame(device, pictureOf(surface), maxSide);
+  return screenFrame(device, pictureOf(surface), maxSide, tone);
 }

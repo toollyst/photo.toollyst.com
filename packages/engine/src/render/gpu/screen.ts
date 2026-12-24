@@ -1,7 +1,9 @@
+import { WGSL_SDR_LIGHT } from '../../core/sdr-curve';
 import { fitSide } from '../copy-sizes';
 import { scaledPicture } from './copies';
 import { isSoftwareDevice } from './device';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
+import { WGSL_COLOR } from './pass';
 import { closePicture, type Picture } from './picture';
 import { WGSL_DITHER } from './readout';
 
@@ -13,27 +15,40 @@ import { WGSL_DITHER } from './readout';
  * so its double buffer (`StageLayer`) and everything after it stay as
  * they are.
  *
- * For an SDR display values past white are clipped there, and only there;
- * the frame is 8 bits, dithered at each pixel as an 8-bit file is
+ * For an SDR display values past white are clipped there, and only there
+ * (an HDR photo's pressed in under white: its SDR picture); the frame is
+ * 8 bits, dithered at each pixel as an 8-bit file is
  * (`readout.ts`), so a smooth sky shows on screen as it saves, without
  * bands. Premultiplied, as a canvas holds it: color and alpha each
  * dithered with the pixel's one threshold, so color never exceeds alpha.
  *
- * `SCREEN_HDR` (P9, docs/high-bit-pipeline.md) shows values past white
- * on a display that can (`toneMapping: 'extended'`, half floats, no
- * dither). Off until P9.
+ * `past` (docs/high-bit-pipeline.md, P9) shows values past white on a
+ * display that can (`toneMapping: 'extended'`, half floats, no dither).
  */
 
-/** Values past white on an HDR display (P9). Off: SDR, clipped at white. */
-export const SCREEN_HDR = false;
+/** What becomes of light past white: cut at it, pressed in under it (`sdrLight`), or shown past it. */
+export type ScreenTone = 'cut' | 'pressed' | 'past';
+
+const TONES: Record<ScreenTone, number> = { cut: 0, past: 1, pressed: 2 };
 
 const SCREEN_WGSL = /* wgsl */ `
 struct Values {
-  hdr: u32,
+  tone: u32,
 }
 @group(0) @binding(0) var input: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> values: Values;
 ${WGSL_DITHER}
+${WGSL_COLOR}
+${WGSL_SDR_LIGHT}
+// As sdrPicture gives it.
+fn pressed(c: vec3f) -> vec3f {
+  let l = vec3f(linear_of(c.r), linear_of(c.g), linear_of(c.b));
+  let most = max(l.r, max(l.g, l.b));
+  let shown = sdr_light(most);
+  if (shown == most) { return c; }
+  let s = l * (shown / most);
+  return vec3f(encoded_of(s.r), encoded_of(s.g), encoded_of(s.b));
+}
 
 @vertex
 fn corner(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -45,11 +60,12 @@ fn corner(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
 @fragment
 fn shade(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let p = vec2u(floor(position.xy));
-  let c = textureLoad(input, p, 0);
-  if (values.hdr == 1u) {
+  var c = textureLoad(input, p, 0);
+  if (values.tone == 1u) {
     let a = clamp(c.a, 0.0, 1.0);
     return vec4f(max(c.rgb, vec3f(0.0)) * a, a);
   }
+  if (values.tone == 2u) { c = vec4f(pressed(c.rgb), c.a); }
   let a = clamp(c.a, 0.0, 1.0);
   let shown = vec4f(clamp(c.rgb, vec3f(0.0), vec3f(1.0)) * a, a);
   return vec4f(dither_levels(shown, p)) / 255.0;
@@ -113,14 +129,14 @@ function drawFrame(
   encoder: GPUCommandEncoder,
   target: GPUTextureView,
   shown: Picture,
-  hdr: boolean,
+  tone: ScreenTone,
 ): GPUBuffer {
-  const pipeline = pipelineOf(device, hdr);
+  const pipeline = pipelineOf(device, tone === 'past');
   const uniform = device.createBuffer({
     size: 16,
     usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
   });
-  device.queue.writeBuffer(uniform, 0, new Uint32Array([hdr ? 1 : 0, 0, 0, 0]));
+  device.queue.writeBuffer(uniform, 0, new Uint32Array([TONES[tone], 0, 0, 0]));
   const pass = encoder.beginRenderPass({
     colorAttachments: [
       {
@@ -158,11 +174,11 @@ export function screenFrame(
   device: GPUDevice,
   picture: Picture,
   maxSide = 0,
-  hdr = SCREEN_HDR,
+  tone: ScreenTone = 'cut',
 ): Promise<ImageBitmap> {
   return isSoftwareDevice(device)
-    ? readFrame(device, picture, maxSide)
-    : Promise.resolve(screenFrameOf(device, picture, maxSide, hdr));
+    ? readFrame(device, picture, maxSide, tone)
+    : Promise.resolve(screenFrameOf(device, picture, maxSide, tone));
 }
 
 /**
@@ -173,8 +189,9 @@ export function screenFrameOf(
   device: GPUDevice,
   picture: Picture,
   maxSide = 0,
-  hdr = SCREEN_HDR,
+  tone: ScreenTone = 'cut',
 ): ImageBitmap {
+  const hdr = tone === 'past';
   const size = fitSide(picture, maxSide);
   const shrunk = size.width !== picture.width || size.height !== picture.height;
   const shown = shrunk ? scaledPicture(device, picture, size) : picture;
@@ -198,7 +215,7 @@ export function screenFrameOf(
     encoder,
     context.getCurrentTexture().createView(),
     shown,
-    hdr,
+    tone,
   );
   device.queue.submit([encoder.finish()]);
   uniform.destroy();
@@ -219,6 +236,7 @@ async function readFrame(
   device: GPUDevice,
   picture: Picture,
   maxSide: number,
+  tone: ScreenTone,
 ): Promise<ImageBitmap> {
   const size = fitSide(picture, maxSide);
   const shrunk = size.width !== picture.width || size.height !== picture.height;
@@ -237,7 +255,14 @@ async function readFrame(
     usage: BUFFER.MAP_READ | BUFFER.COPY_DST,
   });
   const encoder = device.createCommandEncoder({ label: 'screen frame' });
-  const uniform = drawFrame(device, encoder, target.createView(), shown, false);
+  const uniform = drawFrame(
+    device,
+    encoder,
+    target.createView(),
+    shown,
+    // Eight bits to read back: never past white.
+    tone === 'past' ? 'pressed' : tone,
+  );
   encoder.copyTextureToBuffer(
     { texture: target },
     { buffer, bytesPerRow: stride, rowsPerImage: height },

@@ -34,8 +34,15 @@ export {
   rgbaBytesOf,
   writeFloatTiff,
 } from './codecs/float-tiff';
+export { PAST_WHITE } from './codecs/gain-map';
+export { jpegXmp } from './codecs/gain-map-jpeg';
 export { encodeGif } from './codecs/gif';
 export { withIcc } from './codecs/icc-embed';
+export {
+  jpegSegment,
+  jpegSegments,
+  jpegSpliced,
+} from './codecs/jpeg-segments';
 export {
   type Mp4Audio,
   type Mp4AudioCodec,
@@ -856,6 +863,7 @@ export {
   lensFilesFor,
   loadLensDatabase,
 } from './layers/lens-correction/database';
+export { bringsLight } from './layers/light';
 export {
   bentStrokeBoxOutline,
   envelopeOf,

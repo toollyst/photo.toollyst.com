@@ -232,9 +232,16 @@ export async function run(
       forgetSpill(photo.final?.spill);
       photo.final = { chain, surface: null };
     }
-    return cached?.report ?? encodeOutput(photo, node as Node, live, telling);
+    return (
+      cached?.report ??
+      encodeOutput(photo, node as Node, live, {
+        ...telling,
+        wanted: (work) => unlessReplaced(photo, live, work),
+      })
+    );
   });
   if (!report || !live()) return;
-  photo.output = { chain, report, failed };
+  // One no file could be made of is made again when it is asked for.
+  photo.output = report.unmade ? null : { chain, report, failed };
   post({ type: 'output', photoId, revision, report, chain });
 }

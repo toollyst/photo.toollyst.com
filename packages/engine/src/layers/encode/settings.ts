@@ -19,5 +19,6 @@ export function outputOf(props: PropsOf<typeof encode.props>): OutputSettings {
     dither: props.dither,
     depth: props.depth,
     profile: props.profile,
+    hdr: props.hdr,
   };
 }

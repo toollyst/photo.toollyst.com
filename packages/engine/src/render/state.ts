@@ -1,5 +1,6 @@
 import type { Size } from '../core/types';
 import type { RenderContext } from '../layers/define';
+import { bringsLight } from '../layers/light';
 import { photoRefs } from '../layers/refs';
 import type { Picture } from './gpu/picture';
 import type { GpuSettings } from './gpu/renderer';
@@ -79,6 +80,10 @@ export type PhotoState = {
   sourceType: string;
   /** Bits a sample of the file the photo came from, when more than 8: what an output's Auto depth writes. */
   sourceBits?: number;
+  /** Its file's light past white is read (a gain map's, a float file's). */
+  readsLight?: boolean;
+  /** That file has some: an HDR photo (`isHdr`). */
+  sourceHdr?: boolean;
   /**
    * Another photo whose last result is this one's source, as the engine
    * has it (floats, past white and outside sRGB): a file made from a
@@ -153,6 +158,16 @@ export type PhotoState = {
 };
 
 export const photos = new Map<string, PhotoState>();
+
+/**
+ * Whether the photo brought in light past white, from its file or by a
+ * layer of its last run that shows: an 8-bit screen, a thumbnail and every
+ * file of up to 16 bits then show its SDR picture (`sdrPicture`), where
+ * any other photo's is cut at white.
+ */
+export const isHdr = (photo: PhotoState): boolean =>
+  photo.sourceHdr === true ||
+  photo.jobs.some((job) => job.enabled && job.layers.some(bringsLight));
 
 /**
  * Assets (pixels kept apart from the steps), by id. An id always means the

@@ -340,4 +340,9 @@ export type OutputSettings = {
    * embedded in a JPEG, PNG or TIFF; sRGB (no profile) when not given.
    */
   profile?: string;
+  /**
+   * An HDR photo's JPEG or AVIF holds its light past white too, as a gain
+   * map beside its SDR picture; any other photo's, or file, is as without.
+   */
+  hdr?: boolean;
 };

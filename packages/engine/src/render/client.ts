@@ -14,6 +14,7 @@ import type {
 import { type ModelAbilities, modelById } from '../models/catalog';
 import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
+import { AvifEncoder } from './avif-encoder';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
@@ -56,7 +57,9 @@ import { fileWorkerCount, WorkerPool } from './worker-pool';
  * layers reach it over a port of their own; the pixel files the render
  * worker writes and reads are deflated and inflated by the file workers,
  * over a port to each; Image Trace runs in the trace worker, which the
- * window holds itself so it can end a trace that is stopped (`tracer.ts`).
+ * window holds itself so it can end a trace that is stopped (`tracer.ts`),
+ * and an AVIF is encoded in the AVIF worker, held so too
+ * (`avif-encoder.ts`).
  */
 
 export type RunHandlers = {
@@ -100,6 +103,8 @@ const pending = new Map<number, Pending>();
 const runs = new Map<string, Run>();
 const revisions = new Map<string, number>();
 const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
+/** Files opened with their light past white read, and found to have some: read so whenever they are opened again (`open`). */
+const withLight = new WeakSet<Blob>();
 /** Assets the worker has, sent again if it starts over. */
 const assets = new Map<string, Blob>();
 
@@ -258,6 +263,15 @@ function connectFilePorts() {
   worker?.postMessage({ type: 'file-ports', ports }, ports);
 }
 
+/** The AVIF worker: the encoder no browser has, on a thread of its own. */
+const avifEncoder = new AvifEncoder(
+  () =>
+    new Worker(new URL('../avif-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'photo-avif',
+    }),
+);
+
 /** The trace worker: Image Trace's VTracer, on a thread of its own. */
 const tracer = new Tracer(
   () =>
@@ -353,6 +367,20 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     void answerFont(data.id, data.name);
     return;
   }
+  if (data.type === 'avif') {
+    const { id, job } = data;
+    avifEncoder.encode(id, job, ({ file, error }) =>
+      worker?.postMessage(
+        { type: 'avif', id, file, error },
+        file ? [file.buffer] : [],
+      ),
+    );
+    return;
+  }
+  if (data.type === 'avif-stop') {
+    avifEncoder.stop(data.id);
+    return;
+  }
   if (data.type === 'model-port') {
     connectModelPort();
     return;
@@ -418,7 +446,8 @@ function connect(): Worker {
   next.postMessage({ type: 'config', config: deviceConfig() });
   // A fresh worker has no pixels yet; send every open photo again.
   for (const [photoId, { blob }] of sources) {
-    post({ type: 'open', photoId, blob });
+    const hdr = withLight.has(blob) ? { hdr: true } : {};
+    post({ type: 'open', photoId, blob, ...hdr });
   }
   for (const [assetId, blob] of assets) {
     post({ type: 'asset', assetId, blob });
@@ -684,12 +713,17 @@ export const renderEngine = {
    * result is the source as the engine has it, in floats (`source` that
    * result's file): the layers that make a file from a finished picture
    * (Export, a smaller copy) lose nothing its file cut; its bits too.
+   * `hdr`: read the light past white the file has (a gain map's, a float
+   * file's); the info says whether it had some (`hdr`), and this file is
+   * read so from then on, whoever opens it. Without it a file is read as
+   * its front picture, its light cut at white, as before E-09.
    */
   open(
     photoId: string,
     source: Blob,
     bits?: number,
     from?: string,
+    hdr = withLight.has(source),
   ): Promise<SourceInfo> {
     const known = sources.get(photoId);
     if (known?.blob === source && !from) return known.info;
@@ -700,13 +734,15 @@ export const renderEngine = {
       blob: source,
       ...(bits && bits > 8 ? { bits } : {}),
       ...(from ? { from } : {}),
+      ...(hdr ? { hdr } : {}),
     }));
     const entry = { blob: source, info };
     sources.set(photoId, entry);
     info.then(
       // Scaled down: the photo's file is now the smaller one.
-      ({ file }) => {
+      ({ file, hdr: found }) => {
         if (file) entry.blob = file;
+        else if (hdr && found) withLight.add(source);
       },
       // Callers that only register the file don't wait; a later open retries.
       () => {
@@ -747,13 +783,18 @@ export const renderEngine = {
   /**
    * The pixels of the source or a step, scaled down to `maxSide` on the long
    * side when given (e.g. for the screen). With `preview`, a step whose
-   * full-size result is pending gives its preview. The caller owns (and
-   * closes) the bitmap.
+   * full-size result is pending gives its preview. With `hdr`, an HDR
+   * photo's comes in half floats with its light past white, for a
+   * `bitmaprenderer` canvas. The caller owns (and closes) the bitmap.
    */
   frame: (
     photoId: string,
     key: FrameKey,
-    { maxSide, preview }: { maxSide?: number; preview?: boolean } = {},
+    {
+      maxSide,
+      preview,
+      hdr,
+    }: { maxSide?: number; preview?: boolean; hdr?: boolean } = {},
   ) =>
     ask<ImageBitmap>((id) => ({
       type: 'frame',
@@ -762,6 +803,7 @@ export const renderEngine = {
       key,
       maxSide,
       preview,
+      hdr,
     })),
 
   /** Encodes the source or a step as a file. `quality` is 1–100. */
