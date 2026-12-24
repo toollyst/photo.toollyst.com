@@ -60,7 +60,7 @@ index b5a0af62..f46d9b7a 100644
        closePicture(device, part);
        continue;
 diff --git a/packages/engine/src/render/bench-performance.ts b/packages/engine/src/render/bench-performance.ts
-index 6aa5c49b..3c8c181b 100644
+index 6aa5c49b..8bf6381d 100644
 --- a/packages/engine/src/render/bench-performance.ts
 +++ b/packages/engine/src/render/bench-performance.ts
 @@ -38,6 +38,7 @@ import { runCountPass } from './gpu/count';
@@ -71,7 +71,7 @@ index 6aa5c49b..3c8c181b 100644
  import {
    closePicture,
    emptyPool,
-@@ -1219,7 +1220,60 @@ async function exportTime({
+@@ -1219,7 +1220,61 @@ async function exportTime({
  }
  
  /** G5's hooks, by name, for `bench-gates.ts`. */
@@ -92,9 +92,10 @@ index 6aa5c49b..3c8c181b 100644
 +  try {
 +    for (let round = -2; round < rounds; round++) {
 +      for (let k = 0; k < modes.length; k++) {
-+        // Eight modes, never the same one before another.
++        // A prime number of modes: never the same one before another.
 +        const turn = Math.max(0, round);
-+        const mode = modes[(k * [1, 3, 5, 7][turn % 4] + turn) % modes.length];
++        const step = 1 + (turn % (modes.length - 1));
++        const mode = modes[(k * step + turn) % modes.length];
 +        forgetRun(gpu.device);
 +        const probe: FillProbe = { mode, log: [], waits: [] };
 +        fillProbe.now = probe;
@@ -133,10 +134,10 @@ index 6aa5c49b..3c8c181b 100644
    'performance-layer': layerTime,
    'performance-passes': layerPasses,
 diff --git a/packages/engine/src/render/gpu/patch-match.ts b/packages/engine/src/render/gpu/patch-match.ts
-index 611bfe05..876ced17 100644
+index 611bfe05..9720a6c5 100644
 --- a/packages/engine/src/render/gpu/patch-match.ts
 +++ b/packages/engine/src/render/gpu/patch-match.ts
-@@ -799,8 +799,36 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
+@@ -799,8 +799,41 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
   * (`submit` sends it), its uniforms a small buffer of their own. What is
   * let go is destroyed once the work using it is sent.
   */
@@ -170,10 +171,15 @@ index 611bfe05..876ced17 100644
  export class GpuRunner implements Runner<GpuGrid> {
    private encoder: GPUCommandEncoder;
 +  private ran: string[] = [];
++  private pass: GPUComputePassEncoder | null = null;
++  private ended() {
++    this.pass?.end();
++    this.pass = null;
++  }
    private readonly spent: { destroy(): void }[] = [];
  
    constructor(private readonly device: GPUDevice) {
-@@ -854,11 +882,12 @@ export class GpuRunner implements Runner<GpuGrid> {
+@@ -854,11 +887,13 @@ export class GpuRunner implements Runner<GpuGrid> {
  
    list(values: Uint32Array | number): GpuGrid {
      const length = typeof values === 'number' ? values : values.length;
@@ -185,13 +191,14 @@ index 611bfe05..876ced17 100644
 +    const size = Math.ceil((length * 4) / 16) * 16;
 +    const usage = BUFFER.STORAGE | BUFFER.COPY_DST;
 +    const held = heldBuffers.get(`${size} ${usage}`)?.pop();
++    if (held && typeof values === 'number') this.ended();
 +    if (held && typeof values === 'number') this.encoder.clearBuffer(held);
 +    const buffer =
 +      held ?? this.device.createBuffer({ label: 'fill list', size, usage });
      if (typeof values !== 'number') {
        this.device.queue.writeBuffer(buffer, 0, values);
      }
-@@ -896,11 +925,14 @@ export class GpuRunner implements Runner<GpuGrid> {
+@@ -896,11 +931,14 @@ export class GpuRunner implements Runner<GpuGrid> {
      fields.forEach((field, i) => {
        numbers[i] = uniforms[field];
      });
@@ -211,19 +218,49 @@ index 611bfe05..876ced17 100644
      device.queue.writeBuffer(uniform, 0, numbers);
      this.spent.push(uniform);
      const pipeline = pipelineOf(
-@@ -934,6 +966,9 @@ export class GpuRunner implements Runner<GpuGrid> {
-       Math.ceil(height / WORKGROUP),
+@@ -909,7 +947,13 @@ export class GpuRunner implements Runner<GpuGrid> {
+       EXACT_LEVELS.has(name) && uniforms.level > 0,
      );
-     compute.end();
+     const names = [...kernel.reads, ...kernel.writes] as string[];
+-    const compute = this.encoder.beginComputePass({ label: `fill ${name}` });
++    const mode = fillProbe.now?.mode ?? '';
++    const shares =
++      mode === 'oneall' || (mode === 'one' && name in MATCH_SHADERS);
++    if (!shares) this.ended();
++    const compute =
++      this.pass ?? this.encoder.beginComputePass({ label: `fill ${name}` });
++    if (shares) this.pass = compute;
+     compute.setPipeline(pipeline);
+     compute.setBindGroup(
+       0,
+@@ -929,14 +973,19 @@ export class GpuRunner implements Runner<GpuGrid> {
+         ],
+       }),
+     );
++    const idle = mode === 'idle' && name === 'relax';
+     compute.dispatchWorkgroups(
+-      Math.ceil(width / WORKGROUP),
+-      Math.ceil(height / WORKGROUP),
++      idle ? 1 : Math.ceil(width / WORKGROUP),
++      idle ? 1 : Math.ceil(height / WORKGROUP),
+     );
+-    compute.end();
++    if (!shares) compute.end();
 +    const at = fillProbe.now;
 +    this.ran.push(name);
 +    if (at?.mode === 'each' && name in MATCH_SHADERS) this.flush();
    }
  
    copy(part: GpuGrid, picture: GpuGrid, x: number, y: number) {
-@@ -953,7 +988,23 @@ export class GpuRunner implements Runner<GpuGrid> {
++    this.ended();
+     this.encoder.copyTextureToTexture(
+       { texture: part.texture as GPUTexture },
+       { texture: picture.texture as GPUTexture, origin: [x, y] },
+@@ -952,8 +1001,25 @@ export class GpuRunner implements Runner<GpuGrid> {
+ 
    /** Sends the work encoded so far; what was let go goes once it is sent. */
    flush() {
++    this.ended();
      this.device.queue.submit([this.encoder.finish()]);
 -    for (const spent of this.spent.splice(0)) spent.destroy();
 +    const names = this.ran.splice(0);
@@ -246,7 +283,7 @@ index 611bfe05..876ced17 100644
      this.encoder = this.device.createCommandEncoder({ label: 'fill' });
    }
  }
-@@ -1076,7 +1127,7 @@ export function gpuFill(
+@@ -1076,7 +1142,7 @@ export function gpuFill(
      holeGrid,
      avoidGrid,
    );
@@ -256,7 +293,7 @@ index 611bfe05..876ced17 100644
    if (avoidGrid) runner.free(avoidGrid);
    runner.flush();
 diff --git a/packages/engine/src/retouch/fill-match.ts b/packages/engine/src/retouch/fill-match.ts
-index b685efab..fcac9b67 100644
+index b685efab..ec7b4978 100644
 --- a/packages/engine/src/retouch/fill-match.ts
 +++ b/packages/engine/src/retouch/fill-match.ts
 @@ -905,6 +905,13 @@ export function surfaceOf<G>(
@@ -273,6 +310,17 @@ index b685efab..fcac9b67 100644
    const slopes = list();
    const levels = surfaceLevels(runner, cellsW, cellsH);
    runner.run(
+@@ -916,7 +923,9 @@ export function surfaceOf<G>(
+   solveSurface(runner, levels, slopes, SLOPE_SWEEPS);
+   const { across, down } = levels[0];
+   runner.run('jumps', cells, { inside, slopes, measured, across, down }, size);
+-  solveSurface(runner, levels, surface, SWEEPS);
++  const mode = (globalThis as unknown as { now: { mode: string } | null }).now
++    ?.mode;
++  solveSurface(runner, levels, surface, mode === 'sweep1' ? 1 : SWEEPS);
+   for (const grid of [inside, outside, slopes, measured]) runner.free(grid);
+   for (const level of levels) {
+     for (const grid of [level.surface, level.across, level.down]) {
 diff --git a/packages/engine/src/retouch/patch-match-parallel.ts b/packages/engine/src/retouch/patch-match-parallel.ts
 index 446c4689..91677696 100644
 --- a/packages/engine/src/retouch/patch-match-parallel.ts
