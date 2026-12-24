@@ -380,7 +380,7 @@ function PathControl({ id, value }: { id: string; value: PathData }) {
   return (
     <output
       id={id}
-      className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+      className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
     >
       {parts > 1
         ? points === 1
@@ -1044,9 +1044,24 @@ export function PropControl({
   }
 
   return (
-    <div ref={ref} className={row}>
+    <div
+      ref={ref}
+      className={cn(
+        row,
+        // In the narrowest form a long name leaves a number too little: it
+        // goes under it.
+        spec.type === 'number' && 'flex flex-wrap gap-x-2 @min-[240px]:grid',
+      )}
+    >
       {label}
-      <div className={cn('grid min-w-0 grid-cols-1 gap-1.5', span)}>
+      <div
+        className={cn(
+          'grid min-w-0 grid-cols-1 gap-1.5',
+          span,
+          spec.type === 'number' &&
+            'ml-auto w-24 @min-[240px]:ml-0 @min-[240px]:w-auto',
+        )}
+      >
         {spec.type === 'number' ? (
           <NumberControl
             id={id}
