@@ -333,6 +333,40 @@ export const editorBeginner: Messages = {
     '이 커브는 빈 캔버스에 걸려 있습니다. 위에 얹은 것을 고르고 그 위에 커브를 추가하세요.',
   // color: the mixer, black & white, picked colors, grading
   'The color there couldn’t be read': '그곳의 색을 읽지 못했습니다',
+  'Black & white mixer': '흑백 혼합',
+  'Drag a color on the photo': '사진에서 색 끌기',
+  'What dragging on the photo changes': '사진에서 끌면 바뀌는 것',
+  'Color of the mixer': '혼합할 색',
+  '{name}, changed': '{name}, 바뀜',
+  'Show where it reaches': '걸리는 곳 보기',
+  'There is hardly any color there': '색이 거의 없는 곳입니다',
+  'Press on a color of the photo.': '사진에서 색이 있는 곳을 누르세요.',
+  'The profile is black and white, so there is no color.':
+    '프로필이 흑백이라 색이 없습니다.',
+  'Pick another profile, on the line of Light.':
+    '빛의 이름 줄에서 다른 프로필을 고르세요.',
+  'Use the Standard profile': '표준 프로필로 바꾸기',
+  'The photo is in black and white: there is no color to change here.':
+    '사진이 흑백이라 여기서 바꿀 색이 없습니다.',
+  'The photo’s color is of the empty canvas. Select what is on it and add Color mixer over it.':
+    '사진의 색은 빈 캔버스에 걸려 있습니다. 위에 얹은 것을 고르고 그 위에 색 혼합을 추가하세요.',
+  'The photo’s color is of the empty canvas. Select what is on it and add Point color over it.':
+    '사진의 색은 빈 캔버스에 걸려 있습니다. 위에 얹은 것을 고르고 그 위에 포인트 색상을 추가하세요.',
+  'Pick a color on the photo': '사진에서 색 찍기',
+  'Pick another color on the photo': '사진에서 색 더 찍기',
+  'Pick this color again on the photo': '사진에서 이 색 다시 찍기',
+  'Picked colors': '찍은 색',
+  'Picked color {number}': '찍은 색 {number}',
+  'Picked color {number}, off': '찍은 색 {number}, 꺼짐',
+  'Hide this color': '이 색 끄기',
+  'Show this color': '이 색 켜기',
+  'Remove this color': '이 색 지우기',
+  'What is graded': '색을 줄 곳',
+  'Color wheel': '색상환',
+  'Midtones color': '중간 톤 색',
+  'Global color': '전체 색',
+  'Hue {hue}°, saturation {saturation}': '색상 {hue}°, 채도 {saturation}',
+  'These two don’t change Global.': '전체 색에는 듣지 않습니다',
   // features/white-balance-tool
   'Pick what should be gray': '회색이어야 할 곳 고르기',
   'Nothing here': '비어 있음',

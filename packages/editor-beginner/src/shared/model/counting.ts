@@ -3,6 +3,7 @@ import {
   type ClipView,
   type CountReport,
   type LevelCounts,
+  type ReachView,
   renderEngine,
 } from '@photo/engine';
 import { useEffect, useState } from 'react';
@@ -17,7 +18,15 @@ import { useEffect, useState } from 'react';
  * over the photo's values, what is marked as lost), small, from the picture
  * as it is then. Once everything asked of the photo is calculated, all that
  * shows is counted again from the photo at full size.
+ *
+ * What is looked for can move too (how far a color reaches, its range
+ * dragged): an answer already asked for is shown, and then the newest asked,
+ * so the picture follows the hand instead of waiting for it to stop.
  */
+
+/** What a picture of a photo's shows: what of it is lost, or where a color reaches. */
+export type MarkView = ClipView | ReachView;
+const nameOf = (view: MarkView | undefined) => JSON.stringify(view ?? null);
 
 /** Long sides read: while the photo is still being calculated, and once it rests. */
 const LEVELS = { moving: 512, resting: 1024 } as const;
@@ -32,13 +41,13 @@ type Want = {
   /** The step whose picture is counted, or `source`. */
   step: string;
   live: boolean;
-  /** Where it is lost, as a picture; its levels alone when left out. */
-  view?: ClipView;
+  /** What is looked for, as a picture; its levels alone when left out. */
+  view?: MarkView;
   /** With that picture, its levels too: whether there is anything to show. */
   levels?: boolean;
-  give: (report: CountReport) => void;
-  /** The picture last given, and how large it was read. */
-  has: { chain: string; preview: boolean; side: number } | null;
+  give: (report: CountReport, view: MarkView | undefined) => void;
+  /** The picture last given, what was looked for in it, and how large it was read. */
+  has: { chain: string; preview: boolean; view: string; side: number } | null;
   /** What was asked last, by name: not again until there is another picture. */
   spent: string | null;
   /** Nothing came of it (not drawn yet, not open): again once the photo has changed. */
@@ -61,14 +70,16 @@ function lacking(want: Want) {
     step !== SOURCE && !!usePhotoStore.getState().computing[photoId];
   if (moving && !live) return null;
   const side = (view ? MARKS : LEVELS)[moving ? 'moving' : 'resting'];
+  const of = nameOf(view);
   if (
     has?.chain === now.chain &&
     has.preview === now.preview &&
+    has.view === of &&
     (moving || has.side === side)
   ) {
     return null;
   }
-  const name = `${now.chain} ${now.preview} ${side}`;
+  const name = `${now.chain} ${now.preview} ${side} ${of}`;
   return name === spent ? null : { side, moving, name };
 }
 
@@ -128,11 +139,11 @@ async function ask(want: Want, side: number, name: string) {
     report.marks?.close();
     return;
   }
-  want.has = { chain, preview, side };
-  want.give(report);
+  want.has = { chain, preview, view: nameOf(view), side };
+  want.give(report, view);
 }
 
-/** Counts a picture for as long as it is wanted; what is given back stops it. */
+/** Counts a picture for as long as it is wanted. */
 function wantCount(
   asked: Pick<Want, 'photoId' | 'step' | 'live' | 'view' | 'levels' | 'give'>,
 ) {
@@ -145,9 +156,7 @@ function wantCount(
   };
   wants.add(want);
   pump();
-  return () => {
-    wants.delete(want);
-  };
+  return want;
 }
 
 usePhotoStore.subscribe(({ results, computing }, before) => {
@@ -183,33 +192,47 @@ export function useLevels(
   } | null>(null);
   useEffect(() => {
     if (!on || !step) return;
-    return wantCount({
+    const want = wantCount({
       photoId,
       step,
       live,
       give: ({ levels }) => levels && setGiven({ photoId, levels }),
     });
+    return () => {
+      wants.delete(want);
+    };
   }, [photoId, step, live, on]);
   return given?.photoId === photoId ? given.levels : null;
 }
 
 /**
- * Gives a picture of where a photo's is lost, now and as it changes, until
- * stopped; with its levels when `levels` asks for them.
+ * Gives a picture of where a photo's is lost, or a color reaches, now and
+ * as it changes, until stopped; with its levels when `levels` asks for them.
+ * `look`: something else is looked for in it from here.
  */
-export const watchMarks = (
+export function watchMarks(
   photoId: string,
   step: string,
-  { view, levels = false }: { view: ClipView; levels?: boolean },
-  give: (marks: ImageBitmap, levels?: LevelCounts) => void,
-) =>
-  wantCount({
+  { view, levels = false }: { view: MarkView; levels?: boolean },
+  give: (marks: ImageBitmap, view: MarkView, levels?: LevelCounts) => void,
+): { look: (view: MarkView) => void; stop: () => void } {
+  const want = wantCount({
     photoId,
     step,
     live: true,
     view,
     levels,
-    give: ({ marks, levels }) => {
-      if (marks) give(marks, levels);
+    give: ({ marks, levels }, view) => {
+      if (marks && view) give(marks, view, levels);
     },
   });
+  return {
+    look(view) {
+      want.view = view;
+      pump();
+    },
+    stop() {
+      wants.delete(want);
+    },
+  };
+}

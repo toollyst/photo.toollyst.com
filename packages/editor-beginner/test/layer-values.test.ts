@@ -89,6 +89,27 @@ describe('the photo’s own layer', () => {
     expect(ownLayer(now(), LEVELS, STARTS).changed('white')).toBe(true);
   });
 
+  test('several dragged together are drawn as they move; set at once, they aren’t held for more', () => {
+    show(step('l', LEVELS, STARTS));
+    const ran = vi.spyOn(globalThis, 'setTimeout');
+    /** How long the photo waits to be drawn: a moved value's next frame, or not at all. */
+    const delay = () => ran.mock.calls.at(-1)?.[1];
+    ownLayer(now(), LEVELS, STARTS).set({ black: 9, white: 200 });
+    expect(delay()).toBe(0);
+    ownLayer(now(), LEVELS, STARTS).set(
+      { black: 10, white: 201 },
+      { dragging: true },
+    );
+    expect(delay()).toBeGreaterThan(0);
+    // The next of that drag is the same undo.
+    ownLayer(now(), LEVELS, STARTS).set(
+      { black: 11, white: 202 },
+      { dragging: true },
+    );
+    expect(undos()).toBe(2);
+    ran.mockRestore();
+  });
+
   test('hidden, stays as it is', () => {
     show(step('l', LEVELS, { auto: false, black: 5 }, { enabled: false }));
     expect(heldOwn(now(), [LEVELS])).toHaveLength(1);

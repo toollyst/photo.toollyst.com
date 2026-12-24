@@ -18,6 +18,11 @@ import { triedHeld } from './held';
 export type Starts = Readonly<Record<string, unknown>>;
 export const NO_STARTS: Starts = {};
 
+export type SetOptions = {
+  /** They are under the hand: the next are about to come. */
+  dragging?: boolean;
+};
+
 /** Where a value of a layer kind starts here. */
 export const startingAt = (toolId: string, key: string, starts: Starts) => {
   if (key in starts) return starts[key];
@@ -29,13 +34,18 @@ export const startingAt = (toolId: string, key: string, starts: Starts) => {
  * Sets values of the photo's own layer of a kind, together one edit, the
  * layer added by the first of them; a drag of one is one undo. Nothing
  * while the layer is hidden or locked, or where they are so already (a
- * number's box that was only passed through).
+ * number's box that was only passed through). `dragging`: several that are
+ * dragged together (a wheel's hue and saturation) are drawn as one is, a
+ * preview at each move; else several are set once, like Auto's.
  */
 export function setOwn(
   photoId: string,
   toolId: string,
   values: Readonly<Record<string, unknown>>,
-  starts: Starts = NO_STARTS,
+  {
+    starts = NO_STARTS,
+    dragging = false,
+  }: SetOptions & { starts?: Starts } = {},
 ) {
   const entries = Object.entries(values);
   usePhotoStore.getState().edit(photoId, (photo, others) => {
@@ -53,7 +63,13 @@ export function setOwn(
         step.id,
         entries.map(([key, value]) => [`layer.${key}`, value]),
       );
-      return edit && { ...edit, result: step.id, key: undefined, live: false };
+      return (
+        edit && {
+          ...edit,
+          result: step.id,
+          ...(dragging ? {} : { key: undefined, live: false }),
+        }
+      );
     }
     const [[key, value]] = entries;
     return setToolProp(photo, {

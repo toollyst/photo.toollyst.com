@@ -1,0 +1,51 @@
+'use client';
+
+import { isGrayedOut, type Step } from '@photo/doc';
+import type { Photo } from '@photo/editor';
+import type { ComponentType } from 'react';
+
+import type { OwnPart } from '../../../shared/lib/own-parts';
+import {
+  GRADING_TOOL,
+  GRAY_TOOL,
+  MIXER_TOOL,
+  POINT_COLOR_TOOL,
+} from '../../../shared/model/color-view';
+import {
+  type LayerValues,
+  selectedLayer,
+} from '../../../shared/model/layer-values';
+import { GrayedNote } from '../../../shared/ui/color-notes';
+import {
+  GRADING_SHOWN,
+  GradingEditor,
+} from '../../../shared/ui/grading-editor';
+import { GRAY_SHOWN, GrayEditor } from '../../../shared/ui/gray-editor';
+import { MIXER_SHOWN, MixerEditor } from '../../../shared/ui/mixer-editor';
+import { POINT_SHOWN, PointEditor } from '../../../shared/ui/point-editor';
+
+/** A layer of color that is selected, set as the photo's own is in its panel. */
+const colorPart = (
+  toolId: string,
+  Editor: ComponentType<{ of: LayerValues; step: string }>,
+  omit: readonly string[],
+): OwnPart => ({
+  id: toolId.slice('layer:'.length),
+  when: (step) => step.toolId === toolId,
+  Part: ({ photo, step }: { photo: Photo; step: Step }) =>
+    isGrayedOut(photo, step) ? (
+      <GrayedNote />
+    ) : (
+      <Editor of={selectedLayer(photo, step)} step={step.id} />
+    ),
+  omit,
+});
+
+export const mixerPart = colorPart(MIXER_TOOL, MixerEditor, MIXER_SHOWN);
+export const pointPart = colorPart(POINT_COLOR_TOOL, PointEditor, POINT_SHOWN);
+export const gradingPart = colorPart(
+  GRADING_TOOL,
+  GradingEditor,
+  GRADING_SHOWN,
+);
+export const grayPart = colorPart(GRAY_TOOL, GrayEditor, GRAY_SHOWN);

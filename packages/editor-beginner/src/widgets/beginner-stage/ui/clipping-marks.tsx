@@ -2,29 +2,31 @@
 
 import { holdsPhotos } from '@photo/doc';
 import { cn, type Photo, useHeldTool, useProposalStore } from '@photo/editor';
-import type { ClipView } from '@photo/engine';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { isEmpty } from '../../../shared/lib/histogram';
 import { markedView, useClipping } from '../../../shared/model/clipping';
+import { useColorView, useReachView } from '../../../shared/model/color-view';
 import { toolWithOptions } from '../../../shared/model/column';
 import {
   countedStep,
   useBlankBottom,
 } from '../../../shared/model/counted-picture';
-import { watchMarks } from '../../../shared/model/counting';
+import { type MarkView, watchMarks } from '../../../shared/model/counting';
 import { useTarget } from '../../../shared/model/looking';
 
 /**
- * Where the photo is lost, over it: highlights red and shadows blue while
- * they are marked, as long as the column is about the photo; or, while ⌥
- * is held in a drag, what is lost alone in the photo's place. A layer of
- * its own over the photo, which stays under it, so nothing ever blinks;
- * the photo and its files know nothing of it.
+ * What is marked over the photo: highlights lost in red and shadows in
+ * blue, as long as the column is about the photo; where a color reaches, all
+ * else gray; or, while ⌥ is held in a drag, what is lost alone in the
+ * photo's place. The last goes first, then the color's reach. A layer of its
+ * own over the photo, which stays under it, so nothing ever blinks; the
+ * photo and its files know nothing of it.
  */
 export function ClippingMarks(props: MarksProps) {
-  const any = useClipping((s) => s.shadows || s.highlights || !!s.alone);
-  return any ? <Marks {...props} /> : null;
+  const clipping = useClipping((s) => s.shadows || s.highlights || !!s.alone);
+  const reaching = useColorView((s) => s.reach?.photoId === props.photo.id);
+  return clipping || reaching ? <Marks {...props} /> : null;
 }
 
 type MarksProps = {
@@ -32,6 +34,10 @@ type MarksProps = {
   /** Another picture than the photo's stands on the stage. */
   away: boolean;
 };
+
+/** How a view is shown: one kind isn't taken for another while the next is drawn. */
+const kindOf = (view: MarkView) =>
+  typeof view === 'string' ? view : 'reach' in view ? 'reach' : 'marks';
 
 function Marks({ photo, away }: MarksProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -42,56 +48,70 @@ function Marks({ photo, away }: MarksProps) {
   const alone = useClipping((s) =>
     s.alone?.photoId === photo.id ? s.alone : null,
   );
-  const view: ClipView | null = away
+  const reached = useReachView(photo);
+  const reach = proposed || tool ? null : reached;
+  const view: MarkView | null = away
     ? null
     : (alone?.view ??
+      reach?.view ??
       (target.kind === 'photo' && !tool && !proposed ? marked : null));
+  const kind = view && kindOf(view);
 
   const blank = useBlankBottom(photo.id, holdsPhotos(photo), !!view);
-  const step = alone?.after ? alone.after(photo) : countedStep(photo, blank);
+  const step =
+    kind === 'reach' && reach
+      ? reach.step
+      : alone?.after
+        ? alone.after(photo)
+        : countedStep(photo, blank);
   /** What the canvas has now: whose, and how it is shown. */
-  const [drawn, setDrawn] = useState<{
-    photoId: string;
-    view: ClipView;
-  } | null>(null);
+  const [drawn, setDrawn] = useState<{ photoId: string; kind: string } | null>(
+    null,
+  );
 
+  const watched = useRef<ReturnType<typeof watchMarks> | null>(null);
+  const latest = useRef(view);
+  // Another view of the same kind (a range dragged) is looked for from
+  // where it is, without a stop.
+  const name = JSON.stringify(view);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `name` is the view's
+  useLayoutEffect(() => {
+    latest.current = view;
+    if (view) watched.current?.look(view);
+  }, [name]);
   useEffect(() => {
-    if (!view || !step) return;
+    const { current: view } = latest;
+    if (!kind || !view || !step) return;
     const photoId = photo.id;
     // On a canvas with no photo, black and white alone are nothing lost.
-    const levels = !!blank;
-    const stop = watchMarks(
+    const levels = !!blank && kind !== 'reach';
+    const watch = watchMarks(
       photoId,
       step,
       { view, levels },
-      (marks, counted) => {
+      (marks, of, counted) => {
         const nothing = counted && isEmpty(counted, true);
         canvas.current
           ?.getContext('bitmaprenderer')
           ?.transferFromImageBitmap(nothing ? null : marks);
         if (nothing) marks.close();
-        setDrawn({ photoId, view });
+        setDrawn({ photoId, kind: kindOf(of) });
       },
     );
-    return stop;
-  }, [photo.id, step, view, blank]);
+    watched.current = watch;
+    return () => {
+      watch.stop();
+      watched.current = null;
+    };
+  }, [photo.id, step, kind, blank]);
 
   // What stands alone goes the moment it isn't asked for; marks stay until
   // the next are there.
-  const shown =
-    !!view &&
-    drawn?.photoId === photo.id &&
-    (drawn.view === view || typeof drawn.view === 'object');
+  const shown = !!kind && drawn?.photoId === photo.id && drawn.kind === kind;
   return (
     <canvas
       ref={canvas}
-      data-clipping-marks={
-        shown && drawn
-          ? typeof drawn.view === 'object'
-            ? 'marks'
-            : drawn.view
-          : undefined
-      }
+      data-clipping-marks={shown ? kind : undefined}
       className={cn(
         'pointer-events-none absolute inset-0 size-full',
         !shown && 'invisible',

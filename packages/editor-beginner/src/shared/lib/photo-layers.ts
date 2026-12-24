@@ -1,7 +1,11 @@
 import {
+  GRADING_TOOL,
+  GRAY_TOOL,
   insertStep,
+  MIXER_TOOL,
   ownIndex,
   ownStep,
+  POINT_COLOR_TOOL,
   type Step,
   setToolProp,
 } from '@photo/doc';
@@ -24,6 +28,10 @@ export const PHOTO_LAYERS = {
   tone: 'layer:tone',
   presence: 'layer:presence',
   calibration: 'layer:calibration',
+  gray: GRAY_TOOL,
+  mixer: MIXER_TOOL,
+  point: POINT_COLOR_TOOL,
+  grading: GRADING_TOOL,
   levels: 'layer:levels',
   curve: 'layer:curve',
   vignette: 'layer:vignette',

@@ -26,7 +26,7 @@ export function setValue(
 ) {
   const { toolId, key } = row;
   if (toolId !== RAW_TOOL) {
-    setOwn(photoId, toolId, { [key]: value }, startsOf(toolId));
+    setOwn(photoId, toolId, { [key]: value }, { starts: startsOf(toolId) });
     return;
   }
   usePhotoStore.getState().edit(photoId, (photo) => {

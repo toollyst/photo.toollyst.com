@@ -48,6 +48,21 @@ export const GROUPS: Record<string, Row[]> = {
   ],
   // Its points are a graph's; its ranges have a view of their own.
   Curves: [],
+  // One of its eight colors at a time; the others are color.spec.ts's.
+  'Color mixer': [
+    ['Red hue', 'layer:mixer', 'redHue', 51],
+    ['Red saturation', 'layer:mixer', 'redSaturation', 52],
+    ['Red luminance', 'layer:mixer', 'redLuminance', 53],
+  ],
+  // None until a color is picked.
+  'Point color': [],
+  'Color grading': [
+    ['Shadows hue', 'layer:color-grading', 'shadowsHue', 61],
+    ['Shadows saturation', 'layer:color-grading', 'shadowsSaturation', 62],
+    ['Shadows luminance', 'layer:color-grading', 'shadowsLuminance', 63],
+    ['Blending', 'layer:color-grading', 'blending', 64],
+    ['Balance', 'layer:color-grading', 'balance', 65],
+  ],
   Calibration: [
     ['Shadows tint', 'layer:calibration', 'shadowsTint', 41],
     ['Red primary hue', 'layer:calibration', 'redHue', 42],
@@ -126,7 +141,17 @@ export async function dragSlider(
 /** Every group of the panel opened, the vignette's details too. */
 export async function openEvery(page: Page, korean = false) {
   for (const name of korean
-    ? ['빛', '색', '효과', '레벨', '커브', '카메라 보정']
+    ? [
+        '빛',
+        '색',
+        '효과',
+        '레벨',
+        '커브',
+        '색 혼합',
+        '포인트 색상',
+        '컬러 그레이딩',
+        '카메라 보정',
+      ]
     : Object.keys(GROUPS)) {
     await openGroup(page, name);
   }

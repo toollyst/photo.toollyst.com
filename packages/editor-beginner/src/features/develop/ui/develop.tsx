@@ -1,6 +1,13 @@
 'use client';
 
-import { type OwnValue, ownStepsByTool, RAW_TOOL, type Step } from '@photo/doc';
+import {
+  GRAY_TOOL,
+  isGrayedOut,
+  type OwnValue,
+  ownStepsByTool,
+  RAW_TOOL,
+  type Step,
+} from '@photo/doc';
 import {
   cn,
   lookAtCameraData,
@@ -27,9 +34,14 @@ import { ChevronDownIcon, RotateCcwIcon } from 'lucide-react';
 import { memo, type ReactNode, useEffect } from 'react';
 
 import { aloneWhileAlt } from '../../../shared/model/clipping';
+import {
+  isColorlessProfile,
+  isPickGrayed,
+} from '../../../shared/model/color-view';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import { ownLayer, sameOwnLayer } from '../../../shared/model/layer-values';
 import { putBack } from '../../../shared/model/own-values';
+import { ColorlessNote } from '../../../shared/ui/color-notes';
 import {
   allRows,
   type DevelopGroup,
@@ -49,7 +61,9 @@ import {
 } from '../lib/groups';
 import { setValue } from '../model/change';
 import { useRawWait } from '../model/raw-wait';
+import { GrayButton } from './gray-button';
 import { HeldNote } from './held-note';
+import { pointsOf } from './point-colors';
 import { ProfilePick } from './profile-pick';
 import { RawNote, RawReading } from './raw-note';
 import { WhiteBalance } from './white-balance';
@@ -279,6 +293,21 @@ type GroupProps = {
   moreOpen: boolean;
   /** Auto for the white balance alone, in the group that has it. */
   autoWhiteBalance: ReactNode;
+  /** The photo is in black and white, in the group that says so. */
+  inGray: boolean;
+  /** Its profile leaves the group's values no color. */
+  colorless: boolean;
+};
+
+/** Whether the photo's picked colors are the same, and whether they are drawn. */
+const samePoints = (a: Photo, b: Photo): boolean => {
+  const [before, now] = [pointsOf(a), pointsOf(b)];
+  return (
+    before.length === now.length &&
+    before.every((step, i) => step === now[i]) &&
+    isPickGrayed(a) === isPickGrayed(b) &&
+    before.every((step) => isGrayedOut(a, step) === isGrayedOut(b, step))
+  );
 };
 
 /** Whether a group would be drawn the same: none of its layers is another. */
@@ -288,6 +317,8 @@ const sameGroup = (a: GroupProps, b: GroupProps): boolean =>
   a.open === b.open &&
   a.moreOpen === b.moreOpen &&
   a.autoWhiteBalance === b.autoWhiteBalance &&
+  a.inGray === b.inGray &&
+  a.colorless === b.colorless &&
   a.shown.waiting === b.shown.waiting &&
   a.shown.linear === b.shown.linear &&
   shownIn(a.group).every(
@@ -295,7 +326,8 @@ const sameGroup = (a: GroupProps, b: GroupProps): boolean =>
       a.shown.values.get(toolId) === b.shown.values.get(toolId) &&
       sameData(a.shown.seconds.get(key), b.shown.seconds.get(key)),
   ) &&
-  (!a.group.Own || sameOwnLayer(a.photo, b.photo, a.group.rows[0].toolId));
+  (!a.group.Own || sameOwnLayer(a.photo, b.photo, a.group.rows[0].toolId)) &&
+  (!a.group.Many || samePoints(a.photo, b.photo));
 
 /** One group, folded or open. Drawn again only when a layer of its own changes, so a drag leaves the others. */
 const Group = memo(function Group({
@@ -305,6 +337,8 @@ const Group = memo(function Group({
   open,
   moreOpen,
   autoWhiteBalance,
+  inGray,
+  colorless,
 }: GroupProps) {
   const { values, seconds } = shown;
   const light = group.id === 'light';
@@ -320,24 +354,38 @@ const Group = memo(function Group({
       group={group}
       own
       open={open}
-      changed={changedIn(rows, values) + second.length}
+      changed={
+        group.Many
+          ? pointsOf(photo).length
+          : changedIn(rows, values) + second.length
+      }
       onOpenChange={(open) => setGroupsOpen(DEVELOP_FOLDS, [group.id], open)}
-      onReset={() => putBack(photo.id, back)}
+      onReset={() => putBack(photo.id, back, { over: !!group.Many })}
       aside={
         light ? (
           <ProfilePick
             value={String(valueAt(values, PROFILE))}
             onChange={(next) => setValue(photo.id, PROFILE, next, null)}
           />
+        ) : group.id === 'color' ? (
+          <GrayButton photoId={photo.id} on={inGray} />
         ) : null
       }
     >
       {group.id === 'color' ? (
         <WhiteBalance photoId={photo.id} auto={autoWhiteBalance} />
       ) : null}
-      {group.Own ? (
+      {colorless ? (
         <div className={RESET_ROOM}>
-          <group.Own of={ownLayer(photo, own, startsOf(own))} />
+          <ColorlessNote photoId={photo.id} />
+        </div>
+      ) : null}
+      {group.Own || group.Many ? (
+        <div className={RESET_ROOM}>
+          {group.Own ? (
+            <group.Own of={ownLayer(photo, own, startsOf(own))} />
+          ) : null}
+          {group.Many ? <group.Many photo={photo} /> : null}
         </div>
       ) : (
         <Grid>
@@ -401,6 +449,8 @@ export function Develop({
     ...(raw ? [{ toolId: RAW_TOOL, key: 'highlights', value: 0 }] : []),
   ];
   const tools = developTools(raw);
+  const inGray = !!steps.get(GRAY_TOOL)?.enabled;
+  const colorless = isColorlessProfile(photo);
   // A layer of theirs goes too, moved back by hand or not.
   const changed =
     seconds.size > 0 ||
@@ -413,7 +463,7 @@ export function Develop({
       {camera?.state === 'failed' ? (
         <RawNote photoId={photo.id} why={camera.why} />
       ) : null}
-      {developGroups(raw).map((group) => (
+      {developGroups(raw, inGray).map((group) => (
         <Group
           key={group.id}
           photo={photo}
@@ -422,6 +472,8 @@ export function Develop({
           open={opened[group.id] ?? group.open}
           moreOpen={!!group.more && (opened[group.more.id] ?? false)}
           autoWhiteBalance={group.id === 'color' ? autoWhiteBalance : null}
+          inGray={group.id === 'color' && inGray}
+          colorless={!!group.needsColor && colorless}
         />
       ))}
       <div className={RESET_ROOM}>

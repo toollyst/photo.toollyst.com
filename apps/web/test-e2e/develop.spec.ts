@@ -154,8 +154,10 @@ test.describe('the panel', () => {
         .evaluateAll((all) =>
           all.map((each) => each.getAttribute('aria-expanded') === 'true'),
         );
-    // Light, Color, Effects, Levels, Curves, Calibration.
-    expect(await folds()).toEqual([true, true, false, false, false, false]);
+    // Light and Color, of all nine.
+    const opened = (...first: boolean[]) =>
+      Object.keys(GROUPS).map((_, i) => first[i] ?? false);
+    expect(await folds()).toEqual(opened(true, true));
     // What is seen first under the histogram, with nothing scrolled.
     expect(await inView(page, LIGHT)).toEqual(
       expect.arrayContaining(LIGHT.slice(0, 5)),
@@ -172,15 +174,15 @@ test.describe('the panel', () => {
     await fill(page, 'Vignette', -30);
     const heading = (name: RegExp) => panel.getByRole('button', { name });
     await heading(/^Effects/).click();
-    await heading(/^Color/).click();
+    await heading(/^Color( \d+ changed)?$/).click();
     await expect(heading(/^Effects/)).toHaveAccessibleName(/2 changed/);
     await expect(numberOf(page, 'Clarity')).toHaveCount(0);
-    expect(await folds()).toEqual([true, false, false, false, false, false]);
+    expect(await folds()).toEqual(opened(true));
 
     await page.goto('/');
     await open(page, roomPhoto());
     await openValues(page);
-    expect(await folds()).toEqual([true, false, false, false, false, false]);
+    expect(await folds()).toEqual(opened(true));
   });
 
   test('puts back one value, a group or all of them, and a drag is one undo', async ({
@@ -1006,7 +1008,10 @@ test('what stands out of a group’s box shows whole: a changed value’s line, 
   await open(page, roomPhoto());
   await openValues(page);
   await fill(page, 'Temperature', 20);
-  const color = panelOf(page).getByRole('region', { name: 'Color' });
+  const color = panelOf(page).getByRole('region', {
+    name: 'Color',
+    exact: true,
+  });
   /** Colors on the screen, `by` px from the top left of what is looked at. */
   const drawnAt = async (what: Locator, by: Point[]) => {
     const box = await what.boundingBox();

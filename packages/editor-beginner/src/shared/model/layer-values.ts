@@ -3,9 +3,11 @@ import { type Photo, resetSettings, usePhotoStore } from '@photo/editor';
 import { defaultValues, sameData, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { triedHeld } from './held';
 import {
   NO_STARTS,
   putBack,
+  type SetOptions,
   type Starts,
   setOwn,
   startingAt,
@@ -18,6 +20,8 @@ import {
  */
 export type LayerValues = {
   photoId: string;
+  /** The step selected; null: the photo's own. */
+  laid: string | null;
   /** As they are, or where they start. */
   values: Readonly<Record<string, unknown>>;
   /** The step whose picture comes into the layer (`source`: the photo as opened). */
@@ -25,7 +29,7 @@ export type LayerValues = {
   /** The step whose picture is the layer's result, on a photo as it is then. */
   after: (photo: Photo) => string;
   /** Sets values, together one edit; those of a drag are one undo. */
-  set: (values: Readonly<Record<string, unknown>>) => void;
+  set: (values: Readonly<Record<string, unknown>>, how?: SetOptions) => void;
   /** Puts values back to where they start, one undo. */
   reset: (keys: readonly string[]) => void;
   /** Whether a value is anywhere else than where it starts. */
@@ -55,11 +59,12 @@ export function ownLayer(
   const at = step ? photo.steps.indexOf(step) : ownIndex(photo, toolId);
   return {
     photoId: photo.id,
+    laid: null,
     values,
     into: before(photo, at),
     after: (now) =>
       ownStep(now, toolId)?.id ?? before(now, ownIndex(now, toolId)),
-    set: (next) => setOwn(photo.id, toolId, next, starts),
+    set: (next, how) => setOwn(photo.id, toolId, next, { starts, ...how }),
     reset: (keys) =>
       putBack(
         photo.id,
@@ -90,6 +95,7 @@ export function selectedLayer(photo: Photo, step: Step): LayerValues {
   const defaults = defaultsOf(step.toolId);
   return {
     photoId: photo.id,
+    laid: step.id,
     values,
     into: before(photo, photo.steps.indexOf(step)),
     after: () => step.id,
@@ -104,5 +110,25 @@ export function selectedLayer(photo: Photo, step: Step): LayerValues {
     },
     reset: (keys) => resetSettings(photo.id, step.id, { keys: [...keys] }),
     changed: (key) => !sameData(values[key], defaults[key]),
+  };
+}
+
+/**
+ * One of the photo's own picked colors, each a layer, its values set like
+ * the photo's others: not while it is locked. One turned off by its eye
+ * can still be set.
+ */
+export function ownPoint(photo: Photo, step: Step): LayerValues {
+  const layer = selectedLayer(photo, step);
+  const unlocked = (change: () => void) => {
+    const now = usePhotoStore.getState().photos[photo.id];
+    if (now?.steps.find(({ id }) => id === step.id)?.locked) triedHeld();
+    else change();
+  };
+  return {
+    ...layer,
+    laid: null,
+    set: (next) => unlocked(() => layer.set(next)),
+    reset: (keys) => unlocked(() => layer.reset(keys)),
   };
 }

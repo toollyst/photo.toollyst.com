@@ -24,8 +24,8 @@ export function HeldNote({
   const tries = useHeldTries((s) => s.tries);
   const held = heldOwn(photo, tools);
   if (!held.length) return null;
-  const layers = held
-    .map(({ toolId }) => t(getTool(toolId)?.name ?? toolId))
+  const layers = [...new Set(held.map(({ toolId }) => toolId))]
+    .map((toolId) => t(getTool(toolId)?.name ?? toolId))
     .join(', ');
   return (
     <div

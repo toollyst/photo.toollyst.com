@@ -244,6 +244,7 @@ export {
   wheelOfHue,
 } from './core/color-harmony';
 export {
+  hexOfRgb,
   hsbOf,
   labOf,
   oklabOf,
@@ -1053,6 +1054,7 @@ export type {
   OutputReport,
   ParityResult,
   PreviewReport,
+  ReachView,
   SampledJob,
   SourceInfo,
   StepFailure,

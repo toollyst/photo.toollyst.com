@@ -1,9 +1,11 @@
 import { registerTools, type Tool, tools } from '@photo/editor';
 
 import { brushTool } from '../../../features/brush-tool';
+import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
 import { eraseTool } from '../../../features/erase-tool';
+import { pointColorTool } from '../../../features/point-color-tool';
 import { handTool, selectTool } from '../../../features/point-tools';
 import { textTool } from '../../../features/text-tool';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
@@ -21,6 +23,8 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   cropTool,
   whiteBalanceTool,
   curvePickTool,
+  colorPullTool,
+  pointColorTool,
 ];
 
 // These, unless the distribution registered its own first.

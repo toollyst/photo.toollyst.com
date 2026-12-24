@@ -19,6 +19,7 @@ import { pressTool } from '../../../shared/lib/photo-layers';
 import { useLayout } from '../../../shared/lib/use-layout';
 import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
+import { pressedValue } from '../../../shared/model/value-press';
 import { BarChip } from '../../../shared/ui/glass';
 import {
   AllFeatures,
@@ -174,6 +175,7 @@ export function Values({
       // Another thing's values start at their top.
       key={`${of} ${target.kind === 'step' ? target.step.id : ''} ${view}`}
       style={{ '--over': over ? HISTOGRAM : '0px' } as CSSProperties}
+      onPointerDownCapture={pressedValue}
       className={cn(
         // Its own height is what the curve in it is made to fit; a tool's
         // sheet on a phone is as tall as its options.

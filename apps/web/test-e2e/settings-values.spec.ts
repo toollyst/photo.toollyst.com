@@ -86,9 +86,12 @@ test('opens on what people set first; the groups opened stay so, on another laye
   await fold(page, 'Reds').click();
   await expect(number(group(page, 'Blues'), 'Blues cyan')).toBeVisible();
 
-  const other = await add(page, 'layer:mixer');
+  const other = await add(page, 'layer:channel-mixer');
   await select(page, other.stepId);
-  await expect(fold(page, 'Red')).toHaveAttribute('aria-expanded', 'true');
+  await expect(fold(page, 'Red output')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await select(page, id);
   await expect(fold(page, 'Blues')).toHaveAttribute('aria-expanded', 'true');
   await expect(fold(page, 'Reds')).toHaveAttribute('aria-expanded', 'false');

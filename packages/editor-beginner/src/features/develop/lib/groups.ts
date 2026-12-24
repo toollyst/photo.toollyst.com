@@ -6,7 +6,7 @@ import {
   RAW_TOOL,
   toolOfValue,
 } from '@photo/doc';
-import { msg } from '@photo/editor';
+import { msg, type Photo } from '@photo/editor';
 import {
   defaultValues,
   fieldSpec,
@@ -20,13 +20,21 @@ import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
 import type { End } from '../../../shared/model/clipping';
 import type { LayerValues } from '../../../shared/model/layer-values';
 import { CURVE_SHOWN, CurveEditor } from '../../../shared/ui/curve-editor';
+import {
+  GRADING_SHOWN,
+  GradingEditor,
+} from '../../../shared/ui/grading-editor';
+import { GRAY_SHOWN, GrayEditor } from '../../../shared/ui/gray-editor';
 import { LEVELS_SHOWN, LevelsEditor } from '../../../shared/ui/levels-editor';
+import { MIXER_SHOWN, MixerEditor } from '../../../shared/ui/mixer-editor';
+import { POINT_SHOWN } from '../../../shared/ui/point-editor';
+import { PointColors } from '../ui/point-colors';
 
 /*
  * What the develop panel has, in order: groups of the photo's own values,
- * each in one place. A new group, or a value in one, is a line here: color
- * mixing, detail and noise, then the lens go between Curve and
- * Calibration; the grain after the vignette.
+ * each in one place. A new group, or a value in one, is a line here: detail
+ * and noise, then the lens go between Color grading and Calibration; the
+ * grain after the vignette.
  */
 
 /** One value of the panel. */
@@ -57,11 +65,30 @@ export type DevelopGroup = {
    * changed, put back and held.
    */
   Own?: ComponentType<{ of: LayerValues }>;
+  /**
+   * As many layers as were picked, each with the values of its rows, in
+   * place of one: how many there are is what is changed, and put back they
+   * go.
+   */
+  Many?: ComponentType<{ photo: Photo }>;
+  /** Of nothing on a photo whose profile leaves it no color. */
+  needsColor?: true;
   /** More of its last value, folded under it. */
   more?: { id: string; label: string; rows: readonly DevelopRow[] };
 };
 
-const { adjust, presence, calibration, levels, curve, vignette } = PHOTO_LAYERS;
+const {
+  adjust,
+  presence,
+  calibration,
+  gray,
+  mixer,
+  point,
+  levels,
+  curve,
+  grading,
+  vignette,
+} = PHOTO_LAYERS;
 
 /** The look under every value, on Light's own line, and how much of it. */
 export const PROFILE: DevelopRow = { toolId: adjust, key: 'profile' };
@@ -71,6 +98,25 @@ export const PROFILE_AMOUNT: DevelopRow = {
   name: msg('Profile amount'),
 };
 
+const rowsIn = (toolId: string, keys: readonly string[]): DevelopRow[] =>
+  keys.map((key) => ({ toolId, key }));
+
+/** Each color moved on its own: in black and white, how light it becomes, in the same place. */
+const MIXER: DevelopGroup = {
+  id: 'mixer',
+  label: msg('Color mixer'),
+  open: false,
+  rows: rowsIn(mixer, MIXER_SHOWN),
+  Own: MixerEditor,
+  needsColor: true,
+};
+const GRAY_MIXER: DevelopGroup = {
+  ...MIXER,
+  label: msg('Black & white mixer'),
+  rows: rowsIn(gray, GRAY_SHOWN),
+  Own: GrayEditor,
+};
+
 /** A value that a RAW has on its camera's data. */
 const placed = (
   key: DevelopKey,
@@ -78,7 +124,7 @@ const placed = (
   more: Partial<DevelopRow> = {},
 ): DevelopRow => ({ toolId: toolOfValue(key, raw), key, ...more });
 
-const groupsFor = (raw: boolean): readonly DevelopGroup[] => [
+const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
   {
     id: 'light',
     label: msg('Light'),
@@ -169,14 +215,30 @@ const groupsFor = (raw: boolean): readonly DevelopGroup[] => [
     id: 'curve',
     label: msg('Curves'),
     open: false,
-    rows: CURVE_SHOWN.map((key) => ({ toolId: curve, key })),
+    rows: rowsIn(curve, CURVE_SHOWN),
     Own: CurveEditor,
+  },
+  inGray ? GRAY_MIXER : MIXER,
+  {
+    id: 'point-color',
+    label: msg('Point color'),
+    open: false,
+    rows: rowsIn(point, POINT_SHOWN),
+    Many: PointColors,
+    needsColor: true,
+  },
+  {
+    id: 'color-grading',
+    label: msg('Color grading'),
+    open: false,
+    rows: rowsIn(grading, GRADING_SHOWN),
+    Own: GradingEditor,
   },
   {
     id: 'calibration',
     label: msg('Calibration'),
     open: false,
-    rows: [
+    rows: rowsIn(calibration, [
       'shadowsTint',
       'redHue',
       'redSaturation',
@@ -184,25 +246,29 @@ const groupsFor = (raw: boolean): readonly DevelopGroup[] => [
       'greenSaturation',
       'blueHue',
       'blueSaturation',
-    ].map((key) => ({ toolId: calibration, key })),
+    ]),
   },
 ];
 
-const GROUPS = { raw: groupsFor(true), photo: groupsFor(false) };
+const GROUPS = [false, true].map((raw) => ({
+  color: groupsFor(raw, false),
+  gray: groupsFor(raw, true),
+}));
 
-/** The panel's groups, for a photo opened from a RAW file or any other. */
-export const developGroups = (raw: boolean) =>
-  raw ? GROUPS.raw : GROUPS.photo;
+/** The panel's groups, for a photo opened from a RAW file or any other, in color or in black and white. */
+export const developGroups = (raw: boolean, inGray = false) =>
+  GROUPS[raw ? 1 : 0][inGray ? 'gray' : 'color'];
 
 /** A group's values, those folded under its last with them. */
 export const rowsOf = ({ rows, more }: DevelopGroup): readonly DevelopRow[] =>
   more ? [...rows, ...more.rows] : rows;
 
-/** Every value of the panel. */
+/** Every value of the panel, those of black and white too whether it is on or not. */
 export const allRows = (raw: boolean): DevelopRow[] => [
   PROFILE,
   PROFILE_AMOUNT,
   ...developGroups(raw).flatMap(rowsOf),
+  ...GRAY_MIXER.rows,
 ];
 
 /** The layers the panel's values are on. */

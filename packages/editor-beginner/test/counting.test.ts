@@ -53,11 +53,19 @@ const picture = (chain: string | null, computing = false, preview = false) =>
 const VIEW = 'highlights' as const;
 let given: string[] = [];
 let stop = () => {};
-const watch = () => {
-  stop = watchMarks('p', 's', { view: VIEW }, (marks) =>
-    given.push((marks as unknown as { chain: string }).chain),
+const watch = (view: Parameters<typeof watchMarks>[2]['view'] = VIEW) => {
+  const watched = watchMarks('p', 's', { view }, (marks, of) =>
+    given.push(
+      typeof of === 'object' && 'range' in of
+        ? `${(marks as unknown as { chain: string }).chain} ${of.range}`
+        : (marks as unknown as { chain: string }).chain,
+    ),
   );
+  stop = watched.stop;
+  return watched;
 };
+const reach = (range: number) =>
+  ({ reach: 'point', color: '#336699', range }) as const;
 
 beforeEach(async () => {
   stop();
@@ -117,6 +125,26 @@ describe('counting what is shown', () => {
     expect(asked).toHaveLength(2);
     await asked[1].answer('a', true);
     expect(given).toEqual(['a']);
+  });
+
+  test('what is looked for moves without a stop: each answer is shown, then the newest asked', async () => {
+    picture('a', true, true);
+    const { look } = watch(reach(50));
+    look(reach(51));
+    look(reach(52));
+    // The hand moves on before the first is in: it is shown all the same.
+    expect(asked).toHaveLength(1);
+    await asked[0].answer('a', true);
+    expect(given).toEqual(['a 50']);
+    expect(asked).toHaveLength(2);
+    expect(asked[1].ask.marks?.view).toEqual(reach(52));
+    look(reach(53));
+    await asked[1].answer('a', true);
+    await asked[2].answer('a', true);
+    expect(given).toEqual(['a 50', 'a 52', 'a 53']);
+    // The same again: it is there.
+    look(reach(53));
+    expect(asked).toHaveLength(3);
   });
 
   test('stopped, asks for nothing', async () => {

@@ -41,7 +41,8 @@ export async function openGroup(page: Page, name: string) {
   });
   const button = group.locator('h3 button');
   if ((await button.getAttribute('aria-expanded')) !== 'true') {
-    await button.click();
+    // On its name: a button of the group's own can stand on the line.
+    await button.click({ position: { x: 8, y: 12 } });
     await settle(page);
   }
   return group;
