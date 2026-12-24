@@ -1,3 +1,4 @@
+import { watchSubmits } from './bench-submits';
 import { timeRuns } from './bench-timing';
 import { bytesHash } from './golden';
 import { gpuDevice } from './gpu/device';
@@ -311,37 +312,10 @@ function pictureNamed(
 }
 
 /**
- * How long the GPU goes on at a time while `run` runs: each submit's end
- * (`onSubmittedWorkDone`: a runner's GPU stamps no passes), the longest
- * time between two of them, and how many there were.
- */
-async function longestSubmit(device: GPUDevice, run: () => Promise<unknown>) {
-  const { queue } = device;
-  const submit = queue.submit;
-  const ends: Promise<number>[] = [];
-  const began = performance.now();
-  queue.submit = (buffers) => {
-    submit.call(queue, buffers);
-    ends.push(queue.onSubmittedWorkDone().then(() => performance.now()));
-  };
-  try {
-    await run();
-  } finally {
-    queue.submit = submit;
-  }
-  let last = began;
-  let longest = 0;
-  for (const end of await Promise.all(ends)) {
-    longest = Math.max(longest, end - last);
-    last = Math.max(last, end);
-  }
-  return { submits: ends.length, longest: Math.round(longest * 10) / 10 };
-}
-
-/**
  * The filter timed on the GPU, its picture there already: `runs` after
  * `warmups` that aren't counted (none of them, in a browser just opened,
- * times the first with its shaders made), then its longest submit.
+ * times the first with its shaders made), then its longest submit
+ * (`bench-submits.ts`).
  */
 async function rankTime({
   runs = 3,
@@ -360,11 +334,11 @@ async function rankTime({
   const after = (out: Picture) => closePicture(device, out);
   await device.queue.onSubmittedWorkDone();
   const timing = await timeRuns(run, { runs, warmups, after });
-  const longest = submits
-    ? await longestSubmit(device, async () => after(await run()))
-    : null;
+  const watch = submits ? watchSubmits(device) : null;
+  if (watch) after(await run());
+  const seen = await watch?.stop();
   closePicture(device, input);
-  return { timing, ...longest };
+  return { timing, ...seen };
 }
 
 /** The rank filter's hooks, by name, for `bench-gates.ts`. */
