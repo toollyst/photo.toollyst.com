@@ -7,6 +7,9 @@ name: CI
 on:
   push:
     branches: [main, feat/gpu-engine]
+    # An item's timing pages for a Mac are none of the app's: a run of
+    # everything for them would hold the few Macs they wait for.
+    paths-ignore: ['.github/e[0-9]*/**', '.github/workflows/e[0-9]*-speed.yml']
   pull_request:
   workflow_dispatch:
 
