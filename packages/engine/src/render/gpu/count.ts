@@ -1,3 +1,4 @@
+import { isSoftwareDevice } from './device';
 import { BUFFER, MAP_READ } from './flags';
 import type { Picture, PictureBox } from './picture';
 
@@ -10,7 +11,9 @@ import type { Picture, PictureBox } from './picture';
  * levels match the 8-bit engine's. A pass may count a part of the
  * picture only (`box`) and read numbers (`values`, f32 fields as a
  * `PixelPass` has them). Each workgroup counts its share in its own memory
- * first, then adds it to the whole once.
+ * first, then adds it to the whole once; on the software adapter, where
+ * threads that wait for each other cost a third of a second a pass, each
+ * adds to the whole as it goes.
  */
 
 export type CountPass = {
@@ -28,7 +31,7 @@ const WORKGROUP = 256;
 /** Enough workgroups to fill a GPU; each walks the picture in strides. */
 const MOST_WORKGROUPS = 512;
 
-function shaderOf(pass: CountPass): string {
+function shaderOf(pass: CountPass, direct: boolean): string {
   const values = pass.values ?? [];
   const uniform = values.length
     ? `struct Values {
@@ -42,9 +45,9 @@ struct Box { x: u32, y: u32, width: u32, height: u32 }
 @group(0) @binding(1) var<storage, read_write> counts: array<atomic<u32>>;
 @group(0) @binding(2) var<uniform> box: Box;
 ${uniform}
-var<workgroup> local: array<atomic<u32>, ${pass.bins}>;
+${direct ? '' : `var<workgroup> local: array<atomic<u32>, ${pass.bins}>;`}
 fn tally(bin: u32) {
-  atomicAdd(&local[bin], 1u);
+  atomicAdd(&${direct ? 'counts' : 'local'}[bin], 1u);
 }
 // The nearest 8-bit level, halves up as Math.round (WGSL's round goes to even).
 fn byte_of(v: f32) -> u32 {
@@ -63,11 +66,15 @@ fn main(
     let at = vec2u(box.x + p % box.width, box.y + p / box.width);
     count(textureLoad(input, at, 0));
   }
-  workgroupBarrier();
+${
+  direct
+    ? ''
+    : `  workgroupBarrier();
   for (var bin = index; bin < ${pass.bins}u; bin += ${WORKGROUP}u) {
     let seen = atomicLoad(&local[bin]);
     if (seen > 0u) { atomicAdd(&counts[bin], seen); }
-  }
+  }`
+}
 }
 `;
 }
@@ -80,7 +87,7 @@ function pipelineOf(device: GPUDevice, pass: CountPass): GPUComputePipeline {
     made = new Map();
     pipelines.set(device, made);
   }
-  const code = shaderOf(pass);
+  const code = shaderOf(pass, isSoftwareDevice(device));
   let pipeline = made.get(code);
   if (!pipeline) {
     pipeline = device.createComputePipeline({

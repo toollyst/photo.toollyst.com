@@ -674,10 +674,19 @@ test('the GPU engine puts one picture with another as floats allow (G2, G3)', as
       kind,
     ).toBeGreaterThan(1);
   }
+  // It does blur where the background is softer, and not where it is sharp.
+  expect(apart['focus σ soft']).toBeGreaterThan(1);
+  expect(apart['focus σ softer']).toBeGreaterThan(apart['focus σ soft']);
+  expect(apart['focus σ sharp']).toBe(0);
   for (const [what, value] of Object.entries(apart)) {
     const kind = what.match(/^8-bit (.+) \d+$/)?.[1];
     if (kind) {
       if (!OLD_IS_WRONG[kind]) expect.soft(value, what).toBeLessThanOrEqual(1);
+    } else if (what.startsWith('focus blur ')) {
+      // What Match Focus blurs by, read on the GPU and on the CPU: pixels.
+      expect.soft(value, what).toBeLessThanOrEqual(0.001);
+    } else if (what.startsWith('focus boxes ')) {
+      expect.soft(value, what).toBe(0);
     } else if (what.endsWith(' nonfinite')) {
       expect.soft(value, what).toBe(0);
     } else if (what.endsWith(' unsteady')) {

@@ -414,18 +414,31 @@ export function castShadow(
   }
 }
 
-/** Fewer strong edges than this and a picture's blur is not read. */
-const MIN_EDGES = 30;
-/** A blur read past this is as good as no edge: pixels. */
-const MOST_BLUR = 64;
+/*
+ * How blurred a picture's edges are (`edgeBlur`), the numbers the GPU's
+ * reading (`render/gpu/edge-blur.ts`) shares.
+ */
 
-/** `plane` (one float a pixel) blurred by a true Gaussian of `sigma`, edges clamped. */
-function gaussianPlane(
-  plane: Float32Array,
-  width: number,
-  height: number,
-  sigma: number,
-): Float32Array {
+/** Fewer strong edges than this and a picture's blur is not read. */
+export const MIN_EDGES = 30;
+/** A blur read past this is as good as no edge: pixels. */
+export const MOST_BLUR = 64;
+/** Levels a pixel an edge slopes by at least. */
+export const LEAST_SLOPE = 3;
+/** A strong edge: as steep as `LEAST_SLOPE`, and as the steepest (all but 0.5 %) this much. */
+export const strongEdge = (steepest: number) =>
+  Math.max(LEAST_SLOPE, 0.3 * steepest);
+/** Where the steepest is among `count` slopes in order. */
+export const steepestPlace = (count: number) => Math.floor((count - 1) * 0.995);
+/** The blur a picture's edges are first read by, and the second time, by about as much as was read: where the reading is steadiest. */
+export const FIRST_READ = 1.5;
+export const secondRead = (first: number) =>
+  Math.min(16, Math.max(FIRST_READ, first));
+/** How far round a pixel a reading by `sigma` looks. */
+export const readReach = (sigma: number) => Math.ceil(sigma * 3) + 1;
+
+/** A true Gaussian of `sigma`, its weights summing to 1. */
+export function gaussianKernel(sigma: number) {
   const radius = Math.ceil(sigma * 3);
   const kernel = new Float32Array(radius * 2 + 1);
   let total = 0;
@@ -434,6 +447,17 @@ function gaussianPlane(
     total += kernel[k + radius];
   }
   for (let k = 0; k < kernel.length; k++) kernel[k] /= total;
+  return { kernel, radius };
+}
+
+/** `plane` (one float a pixel) blurred by a true Gaussian of `sigma`, edges clamped. */
+function gaussianPlane(
+  plane: Float32Array,
+  width: number,
+  height: number,
+  sigma: number,
+): Float32Array {
+  const { kernel, radius } = gaussianKernel(sigma);
   const across = new Float32Array(plane.length);
   for (let y = 0; y < height; y++) {
     const row = y * width;
@@ -474,7 +498,7 @@ function blurAt(
   sigma0: number,
 ): number | null {
   const soft = gaussianPlane(light, width, height, sigma0);
-  const reach = Math.ceil(sigma0 * 3) + 1;
+  const reach = readReach(sigma0);
   const slope = (plane: Float32Array, x: number, y: number) => {
     const i = y * width + x;
     const gx = (plane[i + 1] - plane[i - 1]) / 2;
@@ -489,15 +513,12 @@ function blurAt(
       if (!use(i, reach)) continue;
       const [gx, gy] = slope(light, x, y);
       const size = Math.hypot(gx, gy);
-      if (size >= 3) slopes.push(size);
+      if (size >= LEAST_SLOPE) slopes.push(size);
     }
   }
   if (slopes.length < MIN_EDGES) return null;
   slopes.sort((a, b) => a - b);
-  const strong = Math.max(
-    3,
-    0.3 * slopes[Math.floor((slopes.length - 1) * 0.995)],
-  );
+  const strong = strongEdge(slopes[steepestPlace(slopes.length)]);
   const blurs: number[] = [];
   for (let y = 2; y < height - 2; y++) {
     for (let x = 2; x < width - 2; x++) {
@@ -542,9 +563,9 @@ export function edgeBlur(
     light[i] =
       0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
   }
-  const first = blurAt(light, width, height, use, 1.5);
+  const first = blurAt(light, width, height, use, FIRST_READ);
   if (first === null) return null;
-  return blurAt(light, width, height, use, Math.min(16, Math.max(1.5, first)));
+  return blurAt(light, width, height, use, secondRead(first));
 }
 
 /** A box in whole pixels: its first and last column and row. */
@@ -612,6 +633,15 @@ export function focusBlur(
   };
   const theirs = edgeBlur(background, w, h);
   const mine = edgeBlur(own, w, h, inside);
+  return focusMove(mine, theirs, amount);
+}
+
+/** What focus matching blurs by, from how blurred the subject's edges and the background's are (`edgeBlur`): `focusBlur`. */
+export function focusMove(
+  mine: number | null,
+  theirs: number | null,
+  amount: number,
+): number {
   if (theirs === null || mine === null || theirs <= mine) return 0;
   const sigma = Math.sqrt(theirs * theirs - mine * mine) * amount;
   return sigma < 0.3 ? 0 : sigma;

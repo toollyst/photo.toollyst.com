@@ -1,8 +1,9 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur, boxSizesFor } from '../core/box-blur';
 import { colorStats, matchColors } from '../core/color-match';
 import { resamplePixels } from '../core/resample-filter';
 import type { Rect } from '../core/types';
 import {
+  focusBlur,
   harmonize,
   harmonyStats,
   matchFocus,
@@ -10,17 +11,21 @@ import {
 } from '../filters/composite';
 import type { LayerKind } from '../layers';
 import { gpuRenderers } from '../layers/gpu-renderers';
+import { focusSigmaOf } from '../layers/match-focus/gpu';
 import { assetPixels } from './assets';
 import { brightPicture } from './bench-bright';
 import { canvasComputeStep } from './bench-canvas-step';
 import {
   bytesOf,
+  cutOutOf,
   farthest,
   layerApart,
   OTHER_PHOTO,
   otherPhotoOf,
   pictureOf,
+  samePhotoOf,
   shownApart,
+  softOf,
 } from './bench-pictures';
 import { createCanvas } from './canvas';
 import { gpuDevice } from './gpu/device';
@@ -29,6 +34,7 @@ import {
   closePicture,
   floatsOf,
   type Picture,
+  pictureOfBitmap,
   pictureOfFloats,
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
@@ -627,9 +633,54 @@ export async function parityComposite(
         out[`exact bright ${kind} ${n} unsteady`] = held.unsteady;
       }
     }
+    await focusApart(device, width, height, out);
   } finally {
     closePicture(device, bright);
     close();
   }
   return out;
+}
+
+/** Cut-outs and what is under them, for how much Match Focus blurs by: a soft background, a softer one, a sharp and a noisy one. */
+const FOCUSED: Record<string, (w: number, h: number) => ImageBitmap[]> = {
+  soft: (w, h) => [cutOutOf(w, h), softOf(w, h)],
+  softer: (w, h) => [cutOutOf(w, h), softOf(w, h, 100)],
+  'part way': (w, h) => [subjectOf(w, h), softOf(w, h, 250)],
+  sharp: (w, h) => [cutOutOf(w, h), samePhotoOf(w, h, 1)],
+};
+
+/**
+ * What Match Focus blurs by on the GPU (`focusSigmaOf`) against the walk
+ * on the CPU over the same floats (`focusBlur`), in pixels (`focus blur
+ * …`), how many of the three boxes that sets are of another size (`focus
+ * boxes …`), and the blur itself (`focus σ …`).
+ */
+async function focusApart(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  out: Record<string, number>,
+) {
+  for (const [name, draw] of Object.entries(FOCUSED)) {
+    const pictures = draw(width * 2, height * 2).map((bitmap) => {
+      const picture = pictureOfBitmap(device, bitmap);
+      bitmap.close();
+      return picture;
+    });
+    const [own, under] = pictures;
+    const area = { x: 7, y: 5, width: width * 2 - 20, height: height * 2 - 9 };
+    const [mine, theirs] = [
+      await floatsOf(device, own, area),
+      await floatsOf(device, under, area),
+    ].map((floats) => floats.map((v) => v * 255));
+    const exact = focusBlur(mine, theirs, area.width, area.height, 0.9);
+    const gpu = await focusSigmaOf(device, own, under, area, 0.9);
+    out[`focus blur ${name}`] = Math.abs(gpu - exact);
+    const boxes = boxSizesFor(exact);
+    out[`focus boxes ${name}`] = boxSizesFor(gpu).filter(
+      (size, i) => size !== boxes[i],
+    ).length;
+    out[`focus σ ${name}`] = exact;
+    for (const picture of pictures) closePicture(device, picture);
+  }
 }

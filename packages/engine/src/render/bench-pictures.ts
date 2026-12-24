@@ -281,9 +281,14 @@ export function cutOutOf(width: number, height: number): ImageBitmap {
  * its edges, where the blur would fade it to clear and that edge would
  * read as a sharp one (Match focus found nothing to do on it).
  */
-export function softOf(width: number, height: number): ImageBitmap {
+export function softOf(
+  width: number,
+  height: number,
+  /** The blur's share of the width, one in this many. */
+  share = 400,
+): ImageBitmap {
   const [canvas, context] = createCanvas(width, height);
-  const sigma = Math.max(1, width / 400);
+  const sigma = Math.max(1, width / share);
   const past = Math.ceil(sigma * 4);
   context.filter = `blur(${sigma}px)`;
   context.drawImage(
