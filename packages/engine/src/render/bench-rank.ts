@@ -10,7 +10,7 @@ import {
   pictureOfFloats,
 } from './gpu/picture';
 import { medianPass, rankPicture } from './gpu/rank';
-import { histogramRank, SWEEP, type Sweep } from './gpu/rank-histogram';
+import { planesRank, type RankHow } from './gpu/rank-planes';
 
 /*
  * Worker only. The rank filter (`gpu/rank.ts`) held to the values of each
@@ -228,8 +228,8 @@ export type RankCase = {
   height: number;
   radius: number;
   rank?: number;
-  /** The histograms, gone over otherwise than the engine does (`Sweep`), or the median by comparisons, whatever the radius. */
-  by?: Partial<Sweep> | 'comparisons';
+  /** Otherwise than the engine finds it: bit by bit as `RankHow` says, or the median by comparisons, whatever the radius. */
+  by?: RankHow | 'comparisons';
 };
 
 /** The place in a window's order `rankPicture` takes. */
@@ -238,27 +238,26 @@ const targetOf = (radius: number, rank: number) => {
   return Math.min(all - 1, Math.floor(rank * all));
 };
 
-/** `input` filtered as the case says; `told` hears the jobs of each go of the histograms. */
+/** `input` filtered as the case says; `told` hears the cells of each go. */
 function ranked(
   device: GPUDevice,
   input: Picture,
   { radius, rank = 0.5, by }: RankCase,
-  told?: (jobs: number) => void,
+  told?: (cells: number) => void,
 ): Promise<Picture> | Picture {
   if (!by) return rankPicture(device, input, radius, rank);
   const r = Math.max(1, Math.round(radius));
   if (by === 'comparisons') {
     return runPixelPass(device, medianPass(r), input, {});
   }
-  const sweep = { ...SWEEP, ...by };
-  return histogramRank(device, input, r, targetOf(r, rank), sweep, told);
+  return planesRank(device, input, r, targetOf(r, rank), by, told);
 }
 
 /**
  * The filter's result against the CPU's order of each window: how many
  * colors are another step, how many alphas are not the input's, the
  * result's floats hashed, for a build to be held to another on the same
- * machine, and the jobs of each go (told only where `by` is given).
+ * machine, and the cells of each go (told only where `by` is given).
  */
 async function rankCheck(given: RankCase) {
   const { picture, width, height, radius, rank = 0.5 } = given;
@@ -266,7 +265,9 @@ async function rankCheck(given: RankCase) {
   const device = await gpuDevice();
   const floats = rankRows(picture, width, 0, height);
   const input = pictureOfFloats(device, width, height, floats);
-  const output = await ranked(device, input, given, (jobs) => goes.push(jobs));
+  const output = await ranked(device, input, given, (cells) =>
+    goes.push(cells),
+  );
   const made = await floatsOf(device, output);
   closePicture(device, output);
   closePicture(device, input);

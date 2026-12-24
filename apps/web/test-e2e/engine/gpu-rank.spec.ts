@@ -23,20 +23,20 @@ type Case = {
   height: number;
   radius: number;
   rank?: number;
-  /** The histograms gone over otherwise than the engine does (`Sweep`); with it, each go's jobs are told. */
-  by?: Record<string, number>;
+  /** Otherwise than the engine does (`RankHow`); with it, each go's cells are told. */
+  by?: { bytes?: number; far?: boolean };
 };
 type Checked = { apart: number; alpha: number; hash: string; goes: number[] };
 
 /** The reaches: the sliders' defaults and ends, the bench's, and what 12 and 40 px are on a 24 MP photo's preview. */
 const REACHES = [2, 3, 5, 12, 15, 40, 12 * (2048 / 6000), 40 * (2048 / 6000)];
 
-/** Holds each case to the CPU's order of its windows; the results' hashes, told. The jobs each took, over all its goes. */
+/** Holds each case to the CPU's order of its windows; the results' hashes, told. The cells each took, over all its goes. */
 async function hold(page: Page, cases: Case[]) {
   gpuTimeout(120_000);
   await start(page);
   const hashes: string[] = [];
-  const jobs: number[] = [];
+  const cells: number[] = [];
   for (const each of cases) {
     const { picture, width, height, radius, rank } = each;
     const name = `${picture} ${width}×${height}, ${radius.toFixed(1)} px${rank ? `, rank ${rank}` : ''}`;
@@ -47,10 +47,10 @@ async function hold(page: Page, cases: Case[]) {
     );
     expect.soft({ apart, alpha }, name).toEqual({ apart: 0, alpha: 0 });
     hashes.push(`${name}: ${hash}`);
-    jobs.push((goes ?? []).reduce((sum, each) => sum + each, 0));
+    cells.push((goes ?? []).reduce((sum, each) => sum + each, 0));
   }
   console.log(`rank hashes ${JSON.stringify(hashes)}`);
-  return jobs;
+  return cells;
 }
 
 for (const picture of ['photo', 'checks', 'salt', 'past', 'bright', 'clear']) {
@@ -62,7 +62,7 @@ for (const picture of ['photo', 'checks', 'salt', 'past', 'bright', 'clear']) {
   });
 }
 
-test('each pixel’s rank is its window’s, on pictures smaller than it and past a thread’s width', async ({
+test('each pixel’s rank is its window’s, on pictures smaller than it and wider than one', async ({
   page,
 }) => {
   const sizes = [
@@ -126,8 +126,9 @@ test('values past the farthest step there is', async ({ page }) => {
 test('a picture larger than the band its floats are kept in', async ({
   page,
 }) => {
-  // 35 rows a band: six of them, some of whose rows go again.
-  const by = { band: 35 * 4864, threads: 256 };
+  // Bands of 80 rows at 3 px, 64 at 12 and 8 at 40, fewer in the second go,
+  // whose keys take more bits.
+  const by = { bytes: 210_000 };
   await hold(
     page,
     ['photo', 'tiles'].flatMap((picture) =>
@@ -142,14 +143,32 @@ test('a picture larger than the band its floats are kept in', async ({
   );
 });
 
-/** Rows gone over, in an ordinary photo's: at the most, for each bright picture. */
+// The far radii's way gives what the near ones' does.
+test('a tile’s pixels sharing the work, at the radii they do without it', async ({
+  page,
+}) => {
+  await hold(
+    page,
+    ['photo', 'salt', 'sky'].flatMap((picture) =>
+      [3, 5, 15].map((radius) => ({
+        picture,
+        width: 300,
+        height: 200,
+        radius,
+        by: { far: true },
+      })),
+    ),
+  );
+});
+
+/** Cells gone over, in an ordinary photo's: at the most, for each bright picture. */
 const BRIGHT = { one: 1, tiles: 2.5, sky: 3 };
 
 for (const [picture, most] of Object.entries(BRIGHT)) {
-  test(`bright places have few rows gone over again: ${picture}`, async ({
+  test(`bright places have few cells gone over again: ${picture}`, async ({
     page,
   }) => {
-    const jobs = await hold(
+    const cells = await hold(
       page,
       ['photo', picture].flatMap((picture) =>
         [12, 40].map((radius) => ({
@@ -161,8 +180,8 @@ for (const [picture, most] of Object.entries(BRIGHT)) {
         })),
       ),
     );
-    const times = [jobs[2] / jobs[0], jobs[3] / jobs[1]];
-    console.log(`rank jobs ${picture}: ${times.map((x) => x.toFixed(2))}`);
+    const times = [cells[2] / cells[0], cells[3] / cells[1]];
+    console.log(`rank cells ${picture}: ${times.map((x) => x.toFixed(2))}`);
     expect(Math.max(...times)).toBeLessThanOrEqual(most);
   });
 }

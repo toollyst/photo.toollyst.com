@@ -1,7 +1,8 @@
 import { medianNetwork } from './median-network';
 import { type PixelPass, runPixelPass } from './pass';
 import { closePicture, type Picture } from './picture';
-import { histogramRank, STEPS } from './rank-histogram';
+import { planesRank } from './rank-planes';
+import { STEPS } from './rank-wgsl';
 
 /*
  * Worker only. A rank filter on the GPU (`filters/stylize.ts`'s
@@ -10,8 +11,8 @@ import { histogramRank, STEPS } from './rank-histogram';
  * are separable (a line across, then down). In a 3 × 3 window each pixel
  * picks its value out exactly. In a larger one values are counted in steps
  * of a sixteenth of a level: a 5 × 5 window's median by comparisons
- * (`medianPass`), any other rank by histograms (`rank-histogram.ts`).
- * Values past 0–1 are ranked as they are.
+ * (`medianPass`), any other rank bit by bit (`rank-planes.ts`). Values
+ * past 0–1 are ranked as they are.
  */
 
 /** The minimum or maximum along a line, rows or columns, edges held. */
@@ -78,9 +79,8 @@ fn pixel(color: vec4f) -> vec4f {
 
 /**
  * The median of a window `r` px round each pixel by comparisons alone
- * (`median-network.ts`), three channels at once, in the steps the
- * histogram counts: a window of 5 × 5 is quicker so whatever is in it.
- * Whole numbers throughout, so −0 comes out as the histogram's 0 does.
+ * (`median-network.ts`), three channels at once, in the steps the other
+ * ranks count. Whole numbers throughout, so −0 comes out as 0.
  */
 export function medianPass(r: number): PixelPass {
   const side = 2 * r + 1;
@@ -108,7 +108,7 @@ fn pixel(color: vec4f) -> vec4f {
   };
 }
 
-/** The largest radius whose median is found so; past it the histogram is quicker. */
+/** The largest radius whose median is found so. */
 const NETWORK = 2;
 
 /**
@@ -146,5 +146,5 @@ export async function rankPicture(
   if (r <= NETWORK && target === (side * side - 1) / 2) {
     return runPixelPass(device, medianPass(r), picture, {});
   }
-  return histogramRank(device, picture, r, target);
+  return planesRank(device, picture, r, target);
 }
