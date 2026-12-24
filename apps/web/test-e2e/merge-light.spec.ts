@@ -1,3 +1,5 @@
+import { sdrLight } from '@photo/engine/testing';
+
 import {
   colorsAt,
   newCanvas,
@@ -71,12 +73,16 @@ test('a merge set by hand to keep the light reads the RAWs, one undo', async ({
   await expect(mode).toHaveValue('light');
   await expectNoCutText(page, 'the merge’s settings');
   expect(await wrappedLabels(page)).toEqual([]);
-  // The RAW opened at 0.9 of white rolled off to 0.88; merged, its light is whole.
+  // The RAW opened at 0.9 of white rolled off to 0.88; merged, its light is
+  // whole, seen here as an HDR photo's SDR picture.
   const [merged] = await colorsAt(page, [[0.5, 0.5]], scene);
   const linear = (v: number) => ((v / 255 + 0.055) / 1.055) ** 2.4;
   expect(linear(opened[0])).toBeCloseTo(0.88, 1);
   for (const [c, light] of [0.9, 0.6, 0.3].entries()) {
-    expect(linear(merged[c]) / light).toBeCloseTo(1, 1);
+    expect(linear(merged[c]) / ((light * sdrLight(0.9)) / 0.9)).toBeCloseTo(
+      1,
+      1,
+    );
   }
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(kinds).toEqual(['layer:stack']);

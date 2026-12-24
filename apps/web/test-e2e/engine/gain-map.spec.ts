@@ -403,40 +403,46 @@ function zipWith(zip: Buffer, from: string, to: string): Buffer {
   return out;
 }
 
-test('a copy, a project file and a merged layer keep the light; a project from before reads the front picture', async ({
-  page,
-}) => {
-  await start(page);
-  const { base, gain } = await pictures(page);
-  const photo = await openImage(
-    page,
-    jpegFile('light.jpg', gainMapJpeg(base, gain, numbers)),
-  );
-  const { photoId: copy } = await call(page, 'duplicate_photo', {
-    photoId: photo,
-  });
-  await expectLight(page, copy as string);
-  await expectSdr(page, copy as string);
+test.describe('with a project file', () => {
+  // The app opens one only where its files fit: not in the memory a
+  // private window has on a small machine.
+  test.use({ diskProfile: true });
 
-  const project = await exported(page, { photoId: photo, format: 'project' });
-  const again = await pasteFile(page, {
-    name: 'light.toollyst',
-    mimeType: project.mimeType,
-    buffer: project.bytes,
+  test('a copy, a project file and a merged layer keep the light; a project from before reads the front picture', async ({
+    page,
+  }) => {
+    await start(page);
+    const { base, gain } = await pictures(page);
+    const photo = await openImage(
+      page,
+      jpegFile('light.jpg', gainMapJpeg(base, gain, numbers)),
+    );
+    const { photoId: copy } = await call(page, 'duplicate_photo', {
+      photoId: photo,
+    });
+    await expectLight(page, copy as string);
+    await expectSdr(page, copy as string);
+
+    const project = await exported(page, { photoId: photo, format: 'project' });
+    const again = await pasteFile(page, {
+      name: 'light.toollyst',
+      mimeType: project.mimeType,
+      buffer: project.bytes,
+    });
+    await expectLight(page, again);
+    await expectSdr(page, again);
+    // As one written before the light was read: it says nothing of it.
+    const old = await pasteFile(page, {
+      name: 'old.toollyst',
+      mimeType: project.mimeType,
+      buffer: zipWith(project.bytes, '"hdr":true', '"hrd":true'),
+    });
+    const picture = await lightPictureOf(page, old);
+    for (const { light, x } of middles) {
+      const [r] = pixelAt(picture, x, 32);
+      expect(Math.abs(r / frontOf(light) - 1)).toBeLessThan(0.04);
+    }
   });
-  await expectLight(page, again);
-  await expectSdr(page, again);
-  // As one written before the light was read: it says nothing of it.
-  const old = await pasteFile(page, {
-    name: 'old.toollyst',
-    mimeType: project.mimeType,
-    buffer: zipWith(project.bytes, '"hdr":true', '"hrd":true'),
-  });
-  const picture = await lightPictureOf(page, old);
-  for (const { light, x } of middles) {
-    const [r] = pixelAt(picture, x, 32);
-    expect(Math.abs(r / frontOf(light) - 1)).toBeLessThan(0.04);
-  }
 });
 
 test('white laid on an HDR photo is 237 as its own white is; a photo made brighter by hand is cut at white', async ({
