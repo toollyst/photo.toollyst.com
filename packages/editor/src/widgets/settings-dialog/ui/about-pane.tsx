@@ -6,7 +6,7 @@ import { ChevronRightIcon } from 'lucide-react';
 import { useFeedbackStore } from '../../../features/send-feedback';
 import { appConfig } from '../../../shared/config/app';
 import { hostVersion, hostWords } from '../../../shared/host';
-import { useT } from '../../../shared/i18n';
+import { rich, useT } from '../../../shared/i18n';
 import { closeSettings, SettingsNote } from '../../../shared/settings';
 
 /** The app's mark: four white dots on violet, as its icon in any theme. */
@@ -21,7 +21,23 @@ const AppMark = () => (
   </span>
 );
 
-/** About: the app, its version, feedback, and where photos stay. */
+/** Whose notice Adobe's specification of gain maps asks for, in its own words in every language. */
+const GAIN_MAP_NOTICE =
+  'This product includes Gain Map technology under license by Adobe.';
+
+/** The full text of a license, outside the app. */
+const License = ({ name, href }: { name: string; href: string }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noreferrer"
+    className="rounded-sm underline underline-offset-2 hover:text-foreground"
+  >
+    {name}
+  </a>
+);
+
+/** About: the app, its version, feedback, where photos stay, and whose work it is made with. */
 export function AboutPane() {
   const t = useT();
   const version = hostVersion();
@@ -58,6 +74,40 @@ export function AboutPane() {
         {t(
           'Your photos are edited on {device} and never uploaded. Only an AI you connect sees them, and only when it asks.',
           { device: t(hostWords().device) },
+        )}
+      </SettingsNote>
+      <SettingsNote>{GAIN_MAP_NOTICE}</SettingsNote>
+      <SettingsNote>
+        {rich(
+          t(
+            'AVIF files are made with {jsquash}, {libavif} and {libaom}, under the {patent}.',
+          ),
+          {
+            jsquash: (
+              <License
+                name="jSquash (Apache 2.0)"
+                href="https://raw.githubusercontent.com/jamsinclair/jSquash/main/LICENSE"
+              />
+            ),
+            libavif: (
+              <License
+                name="libavif (BSD)"
+                href="https://raw.githubusercontent.com/AOMediaCodec/libavif/main/LICENSE"
+              />
+            ),
+            libaom: (
+              <License
+                name="libaom (BSD)"
+                href="https://aomedia.googlesource.com/aom/+/refs/heads/main/LICENSE"
+              />
+            ),
+            patent: (
+              <License
+                name="AOM Patent License 1.0"
+                href="https://aomedia.org/license/patent-license/"
+              />
+            ),
+          },
         )}
       </SettingsNote>
     </>

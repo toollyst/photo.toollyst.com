@@ -1,6 +1,6 @@
 # 파일
 
-AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.toollyst), PSD, 깊은 HEIC·AVIF, OpenEXR). 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
+AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.toollyst), PSD, 깊은 HEIC·AVIF, 게인 맵과 AVIF 내보내기, OpenEXR). 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
 
 ## 프로젝트 파일(`.toollyst`)
 
@@ -24,6 +24,18 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.
 ## 깊은 HEIC·AVIF(10·12비트)
 
 **깊은 HEIC·AVIF**: 10·12비트 HEIC·AVIF(아이폰의 HDR 사진, HDR AVIF)는 그 깊이로 엽니다. 파일의 상자(`codecs/heif-file.ts`의 `heifInfoOf`)가 비트 수, 색(nclx의 CICP나 ICC), 회전·뒤집기를 말하고, 렌더 워커가 CDN의 디코더(HEVC는 libheif-js, AV1은 @jsquash/avif; `render/heif-decode.ts`, 버전 고정, desktop CSP의 `SCRIPT_PACKAGES`)로 16비트 샘플을 받아 float 그림으로 만듭니다(`heifPicture`). PQ·HLG는 기준 흰색 203 cd/m²에 대한 선형 빛이라 1을 넘는 하이라이트가 남고, BT.2020·P3 원색은 그 색 공간으로 작업 공간에 옮깁니다(`color/cicp.ts`). 사진은 원본의 비트 수(`Photo.sourceBits`)를 지닙니다. 8비트 파일과 디코더를 못 쓸 때는 전처럼 8비트(창의 `features/open-photo/lib/heic.ts`의 `heifToPicture`). 자세한 것은 [docs/high-bit-pipeline.md](../high-bit-pipeline.md) §5 P2.
+
+## 게인 맵과 AVIF 내보내기(E-09)
+
+**게인 맵**은 보통(SDR) 그림 하나와 "여기를 몇 배 밝게"를 적은 그림 하나를 한 파일에 담는 것입니다. 모르는 뷰어는 앞의 것만 보여 줍니다. HDR 사진과 SDR 그림은 [photo.md](photo.md).
+
+- **숫자**(`codecs/gain-map.ts`): 한 채널, 앞 그림과 같은 크기, 오프셋 0, 감마 1. 게인의 범위와 headroom은 양 끝에서 0.05%씩 뺀 나머지로 정합니다(반짝이는 점 하나가 그림 전체를 어둡게 하지 않게). 빼면 하양 위가 하나도 남지 않는 그림은 빼지 않습니다. 천장은 6.5스톱이고 더 밝은 빛은 32비트 파일에만 남습니다. GPU 패스는 `render/gpu/gain-map.ts`.
+- **JPEG**(`gain-map-jpeg.ts`): 앞 그림 뒤에 게인 맵 JPEG(MPF). ISO 21496-1과 Ultra HDR(XMP) 표시를 둘 다 씁니다. 파일을 고치는 것(제목·저작권 `withInfo`, ppi `withDensity`)은 `jpegSpliced`로 MPF의 크기와 자리를 다시 맞추고, XMP는 하나뿐이라 있는 것에 합칩니다.
+- **AVIF**(`gain-map-avif.ts`): 앞 그림은 10비트 4:4:4, 게인 맵은 8비트 `tmap`. 색은 CICP로 적습니다. 상자는 우리가 묶고, 그림은 `@jsquash/avif` 2.1.1의 인코더(libavif·libaom, WASM 3.5 MB)가 만듭니다. AVIF를 처음 만들 때만 CDN에서 받아 SHA-256을 확인합니다.
+- **AVIF 워커**(`avif-worker/`): 창이 쥐는 자기 워커입니다(`render/avif-encoder.ts`, 한 번에 하나). 렌더 워커는 창에 맡기고 기다리므로(`avif-asks.ts`) 다른 사진과 편집은 멈추지 않고, 취소하면 워커를 끝냅니다. 인코더를 받지 못하면 PNG로 바꾸지 않고 까닭을 말하며 파일을 만들지 않습니다(`UnmadeError`, 결과의 `unmade`).
+- **열기**(`render/gain-map-file.ts`): `renderEngine.open`의 `hdr`일 때만 게인 맵(ISO가 먼저, 다음 XMP)을 읽습니다. 앞 그림의 EXIF 회전이나 `irot`·`imir`를 게인 맵에도 겁니다(`gain-map-place.ts`). 표시가 깨졌거나 모르는 판이면 앞 그림을 엽니다. 이미 HDR인 AVIF는 앞 그림만 읽습니다. 파일에 빛이 있었으면 `Photo.sourceHdr`가 되고 작업·프로젝트·복제에 `sourceBits` 옆에 남습니다. 그 값이 없는 전의 작업은 파일을 다시 풀 때도 앞 그림을 읽어 그림이 같습니다.
+- **내보내기**: 출력 레이어의 `hdr`(Export의 HDR 스위치, 에이전트도 같은 속성)가 HDR 사진의 JPEG·AVIF에 게인 맵을 넣습니다. 용량 맞춤은 게인 맵까지 센 크기이고, AVIF는 한 크기에 네 번까지만 만듭니다.
+- **고지**(설정의 About에도 같은 줄): This product includes Gain Map technology under license by Adobe. AVIF 인코더는 jSquash([Apache-2.0](https://raw.githubusercontent.com/jamsinclair/jSquash/main/LICENSE)), libavif([BSD](https://raw.githubusercontent.com/AOMediaCodec/libavif/main/LICENSE)), libaom([BSD](https://aomedia.googlesource.com/aom/+/refs/heads/main/LICENSE)과 [AOM Patent License 1.0](https://aomedia.org/license/patent-license/)).
 
 ## OpenEXR
 

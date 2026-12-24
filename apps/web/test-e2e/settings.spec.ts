@@ -359,6 +359,17 @@ test('About says the version and hands over to Send feedback', async ({
   await expect(dialog).toContainText(
     'Your photos are edited on this browser and never uploaded.',
   );
+  // Whose work it is made with, their licenses a link away.
+  await expect(dialog).toContainText(
+    'This product includes Gain Map technology under license by Adobe.',
+  );
+  await expect(dialog.getByRole('link')).toHaveText([
+    'jSquash (Apache 2.0)',
+    'libavif (BSD)',
+    'libaom (BSD)',
+    'AOM Patent License 1.0',
+  ]);
+  await expectNoCutText(page, 'About');
   await dialog.getByRole('button', { name: 'Send feedback' }).click();
   await expect(dialog).toBeHidden();
   await expect(

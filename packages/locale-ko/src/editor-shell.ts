@@ -203,6 +203,8 @@ export const editorShell: Messages = {
   'Web · updates with the page': '웹 · 페이지와 함께 업데이트',
   'Your photos are edited on {device} and never uploaded. Only an AI you connect sees them, and only when it asks.':
     '사진은 {device}에서 편집되고 업로드되지 않습니다. 연결한 AI만, 그것도 요청할 때만 사진을 봅니다.',
+  'AVIF files are made with {jsquash}, {libavif} and {libaom}, under the {patent}.':
+    'AVIF 파일은 {jsquash}, {libavif}, {libaom}으로 만듭니다. {patent}을 따릅니다.',
   'Check the connection and try again.': '연결을 확인하고 다시 시도하세요.',
   'Couldn’t download it': '받지 못했습니다',
   Download: '받기',

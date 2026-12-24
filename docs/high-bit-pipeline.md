@@ -488,10 +488,11 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
    - 무거운 것(사람이 기다리는 동안 1초를 넘거나, 같은 일을 네이티브가 두 배 넘게 빨리 함)은 Rust로 빌드한 네이티브 타깃으로 바꿉니다: ONNX Runtime + CoreML(Windows는 DirectML), LibRaw, libheif.
      - 같은 인터페이스 뒤라서 바꿔도 부르는 쪽은 그대로입니다.
      - Mac arm64·x64와 Windows로 빌드하고 앱과 함께 서명·공증합니다.
-10. **P9 HDR**
+10. **P9 HDR** ([E-09](build/items/E-09.md); 하는 일은 [features/photo.md](features/photo.md)의 HDR 사진, [features/files.md](features/files.md)의 게인 맵)
    - XDR처럼 밝은 화면에서는 하양보다 밝은 값을 그대로 보여 줍니다(WebGPU 캔버스의 `toneMapping: 'extended'`).
-   - HDR로 내보냅니다(AVIF·JPEG 게인 맵).
-   - HDR 병합(`stack`)의 결과를 자르지 않고 남깁니다.
+     워커가 half float 캔버스에 그린 프레임을 창의 `bitmaprenderer` 캔버스가 받습니다. 하양 위의 빛을 가져온 사진(HDR 사진)만이고, 다른 화면·파일에는 곡선 하나로 누른 SDR 그림입니다.
+   - HDR로 내보냅니다(AVIF·JPEG 게인 맵). 게인 맵 파일을 열면 그 빛이 돌아옵니다. AVIF 인코더(@jsquash/avif)는 창이 쥐는 자기 워커에서 돕니다.
+   - HDR 병합(`stack`의 `mode: "light"`)의 결과를 자르지 않고 남깁니다.
    - 32비트 톤 매핑(포토샵의 HDR Toning, 노출·감마)을 둡니다.
 11. **P10 문턱**
     - G1–G6·G8–G10을 모두 통과한 뒤 사용자의 G7을 받습니다(G11은 P7 바로 다음).
