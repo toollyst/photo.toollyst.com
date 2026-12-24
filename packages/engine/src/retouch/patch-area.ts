@@ -45,9 +45,16 @@ export function shiftedAlpha<T extends Uint8Array | Float32Array>(
   return out;
 }
 
-/** Where the area is patched, as 1s. */
-export const holeOf = (alpha: Uint8Array | Float32Array) =>
-  Uint8Array.from(alpha, (a) => (a > PATCHED ? 1 : 0));
+/**
+ * Where the area is patched, as 1s. A loop, not `Uint8Array.from` with a
+ * function, which calls it for each of a whole picture's pixels from a
+ * plain array it makes first: 3 s at 24 MP.
+ */
+export function holeOf(alpha: Uint8Array | Float32Array): Uint8Array {
+  const hole = new Uint8Array(alpha.length);
+  for (let i = 0; i < hole.length; i++) hole[i] = alpha[i] > PATCHED ? 1 : 0;
+  return hole;
+}
 
 /** The part of a whole-picture array in a box. */
 export function cropOf<T extends Uint8Array | Float32Array>(
