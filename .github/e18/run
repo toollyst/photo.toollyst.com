@@ -1,3 +1,9 @@
-# 3: the match's passes sharing one compute pass, doing nothing, a sweep a level
-TURNS=2
-export PERF_SIZES=24mp,preview PERF_TURNS=7 PERF_MODES=off,on,one,oneall,idle,sweep1,holes
+# 4: the match's kernels in one pass: by turns in one page, then the three builds by turns
+for turn in 1 2; do
+  OUT=out-p PERF_ONLY=turns PERF_ROWS='inpaint large hole' PERF_SIZES=24mp,preview PERF_TURNS=8 PERF_MODES=off,on,apart PERF_FILE="$OUT_E18/page-hole-$turn.json" bench
+done
+OUT=out-p PERF_ONLY=turns PERF_ROWS='panorama fill edges' PERF_SIZES=24mp,preview PERF_TURNS=3 PERF_MODES=off,on,apart PERF_FILE="$OUT_E18/page-panorama.json" bench
+for turn in 1 2; do for build in a b c; do
+  OUT=out-$build PERF_COMMIT=$build PERF_ONLY=layers PERF_PASSES=8 PERF_SIZES=24mp PERF_ROWS='inpaint large hole' PERF_FILE="$OUT_E18/hole-$build$turn.json" bench
+done; done
+OUT=out-c PERF_COMMIT=c PERF_ONLY=layers PERF_PASSES=3 PERF_SIZES=preview PERF_ROWS='panorama fill edges;transform 45° + fill;inpaint large hole' PERF_FILE="$OUT_E18/preview-c.json" bench
