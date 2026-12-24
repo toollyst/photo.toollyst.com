@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   longestByMedian,
   longestSubmit,
@@ -98,5 +98,74 @@ describe('a device watched', () => {
     const [short, long] = watch.holds();
     expect(short.of).toBe('short');
     expect(long).toEqual({ ms: longest, of: 'long' });
+  });
+
+  describe('with its submits apart', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('hands each over once the one before is done, and lets nothing go before its turn', async () => {
+      const said: string[] = [];
+      class GPUBuffer {
+        destroy() {
+          said.push('destroyed');
+        }
+        async mapAsync() {
+          said.push('mapped');
+        }
+      }
+      class GPUTexture {
+        destroy() {}
+      }
+      vi.stubGlobal('GPUBuffer', GPUBuffer);
+      vi.stubGlobal('GPUTexture', GPUTexture);
+      const done: (() => void)[] = [];
+      const numbers = new Uint32Array([1]);
+      const device = {
+        createBuffer: () => new GPUBuffer(),
+        createCommandEncoder: ({ label = '' } = {}) => ({
+          label,
+          finish: () => ({ label }),
+        }),
+        queue: {
+          submit: ([{ label }]: { label: string }[]) => {
+            said.push(label);
+          },
+          writeBuffer: (_: unknown, __: number, [value]: Uint32Array) => {
+            said.push(`wrote ${value}`);
+          },
+          writeTexture: () => {},
+          onSubmittedWorkDone: () =>
+            new Promise<void>((resolve) => done.push(resolve)),
+        },
+      } as unknown as GPUDevice;
+      const { submit, writeBuffer, onSubmittedWorkDone } = device.queue;
+      const { destroy } = GPUBuffer.prototype;
+
+      const watch = watchSubmits(device, true);
+      const buffer = device.createBuffer({ size: 4, usage: BUFFER.STORAGE });
+      const ask = (label: string) =>
+        device.queue.submit([device.createCommandEncoder({ label }).finish()]);
+      ask('first');
+      device.queue.writeBuffer(buffer, 0, numbers);
+      numbers[0] = 2;
+      ask('second');
+      buffer.destroy();
+      const settled = () => new Promise((later) => setTimeout(later));
+      await settled();
+      expect(said).toEqual(['first']);
+      done[0]();
+      await settled();
+      expect(said).toEqual(['first', 'wrote 1', 'second']);
+      done[1]();
+      expect(await watch.stop()).toMatchObject({ submits: 2 });
+      expect(watch.holds().map(({ of }) => of)).toEqual(['first', 'second']);
+      expect(said).toEqual(['first', 'wrote 1', 'second', 'destroyed']);
+      expect(device.queue).toMatchObject({
+        submit,
+        writeBuffer,
+        onSubmittedWorkDone,
+      });
+      expect(GPUBuffer.prototype.destroy).toBe(destroy);
+    });
   });
 });

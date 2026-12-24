@@ -64,11 +64,78 @@ export type SubmitsSeen = {
   readBytes: number;
 };
 
-/** Watches `device` until `stop`, which waits for the GPU to be done. */
-export function watchSubmits(device: GPUDevice) {
+/**
+ * Keeps what is asked of `queue` in order and hands it over one thing at a
+ * time, a submit once the one before is done: handed over together, the
+ * GPU says several are done at once, and the first is taken for as long as
+ * all of them. Buffers and textures live until their turn to be let go.
+ * (A canvas is copied at once: its picture may be gone later.)
+ */
+function oneAtATime(queue: GPUQueue) {
+  const { submit, writeBuffer, writeTexture, onSubmittedWorkDone } = queue;
+  const buffers = GPUBuffer.prototype;
+  const textures = GPUTexture.prototype;
+  const { mapAsync, destroy: destroyBuffer } = buffers;
+  const { destroy: destroyTexture } = textures;
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => T | Promise<T>): Promise<T> => {
+    const next = last.then(work);
+    last = next;
+    return next;
+  };
+  // What is written later is as it is now: its writer may change it meanwhile.
+  queue.writeBuffer = (buffer, offset, data, ...rest) => {
+    const kept = structuredClone(data);
+    inTurn(() => writeBuffer.call(queue, buffer, offset, kept, ...rest));
+  };
+  queue.writeTexture = (
+    to,
+    data,
+    layout,
+    size: GPUExtent3D | Iterable<number>,
+  ) => {
+    const kept = structuredClone(data);
+    inTurn(() =>
+      writeTexture.call(queue, to, kept, layout, size as Iterable<number>),
+    );
+  };
+  queue.onSubmittedWorkDone = () => inTurn(() => undefined);
+  buffers.mapAsync = function (...given) {
+    return inTurn(() => mapAsync.apply(this, given));
+  };
+  buffers.destroy = function () {
+    inTurn(() => destroyBuffer.call(this));
+  };
+  textures.destroy = function () {
+    inTurn(() => destroyTexture.call(this));
+  };
+  return {
+    submit: (commands: Iterable<GPUCommandBuffer>) =>
+      inTurn(async () => {
+        const asked = performance.now();
+        submit.call(queue, commands);
+        await onSubmittedWorkDone.call(queue);
+        return { asked, done: performance.now() };
+      }),
+    async stop() {
+      await last;
+      Object.assign(queue, { writeBuffer, writeTexture, onSubmittedWorkDone });
+      Object.assign(buffers, { mapAsync, destroy: destroyBuffer });
+      textures.destroy = destroyTexture;
+    },
+  };
+}
+
+/**
+ * Watches `device` until `stop`, which waits for the GPU to be done.
+ * `apart`: each submit handed over once the one before is done, so its time
+ * is its own (`oneAtATime`); a whole run then takes longer than it does.
+ */
+export function watchSubmits(device: GPUDevice, apart = false) {
   const { queue } = device;
   const { submit, onSubmittedWorkDone } = queue;
   const { createBuffer, createCommandEncoder } = device;
+  const turns = apart ? oneAtATime(queue) : null;
   const ends: Promise<Submitted>[] = [];
   let readBytes = 0;
   let holds: Hold[] = [];
@@ -83,15 +150,16 @@ export function watchSubmits(device: GPUDevice) {
     };
     return encoder;
   };
+  const together = async (commands: Iterable<GPUCommandBuffer>) => {
+    const asked = performance.now();
+    submit.call(queue, commands);
+    await onSubmittedWorkDone.call(queue);
+    return { asked, done: performance.now() };
+  };
   queue.submit = (buffers) => {
     const of = [...buffers].map((each) => labels.get(each)).join(', ');
-    const asked = performance.now();
-    submit.call(queue, buffers);
-    ends.push(
-      onSubmittedWorkDone
-        .call(queue)
-        .then(() => ({ asked, done: performance.now(), of })),
-    );
+    const timed = turns ? turns.submit(buffers) : together(buffers);
+    ends.push(timed.then((each) => ({ ...each, of })));
   };
   device.createBuffer = (descriptor) => {
     const buffer = createBuffer.call(device, descriptor);
@@ -106,6 +174,7 @@ export function watchSubmits(device: GPUDevice) {
   };
   return {
     async stop(): Promise<SubmitsSeen> {
+      await turns?.stop();
       queue.submit = submit;
       device.createBuffer = createBuffer;
       device.createCommandEncoder = createCommandEncoder;

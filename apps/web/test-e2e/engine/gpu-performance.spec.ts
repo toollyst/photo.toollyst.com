@@ -942,6 +942,7 @@ if (wanted('asks')) {
         const before = machineState();
         const result = await measure<{
           longest: number[];
+          apart: number[];
           byMedian: { ms: number; of: string } | null;
           submits: number;
           readBytes: number;
@@ -958,10 +959,10 @@ if (wanted('asks')) {
           errors[name] = result.error;
           continue;
         }
-        const { longest, byMedian, submits, readBytes } = result;
+        const { longest, apart, byMedian, submits, readBytes } = result;
         const read = (100 * readBytes) / (width * height * 16);
         console.log(
-          `${name.padEnd(34)} longest ${longest.join(' ')} ms, by median ${byMedian ? `${byMedian.ms} ms (${byMedian.of})` : 'not the same submits'} of ${submits} submits, ${(readBytes / 1e6).toFixed(1)} MB read (${read.toFixed(1)} %); swap ${before.swapMB} → ${after.swapMB} MB`,
+          `${name.padEnd(34)} longest ${longest.join(' ')} ms, each alone ${apart.join(' ')} ms, by median ${byMedian ? `${byMedian.ms} ms (${byMedian.of})` : 'not the same submits'} of ${submits} submits, ${(readBytes / 1e6).toFixed(1)} MB read (${read.toFixed(1)} %); swap ${before.swapMB} → ${after.swapMB} MB`,
         );
       }
     }

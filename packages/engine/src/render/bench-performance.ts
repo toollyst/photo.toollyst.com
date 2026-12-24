@@ -885,13 +885,19 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
   }
 }
 
-/** What a row asks of the GPU (`bench-submits.ts`): the longest submit of each of its runs, the longest by its median over them, and what one run submits and reads back. */
+/**
+ * What a row asks of the GPU (`bench-submits.ts`): the longest submit of
+ * each of its runs as the layer hands them over, and with each handed over
+ * once the one before is done (`apart`: its own time alone); of these the
+ * longest by its median over the runs; and what a run submits and reads back.
+ */
 type LayerAsks = Omit<SubmitsSeen, 'longest'> & {
   longest: number[];
+  apart: number[];
   byMedian: Hold | null;
 };
 
-/** `runs` runs of a layer watched, after `warmups`, nothing kept from one to the next. */
+/** `runs` runs of a layer watched each way, after `warmups`, nothing kept from one to the next. */
 async function layerAsks({
   kind,
   runs,
@@ -914,22 +920,34 @@ async function layerAsks({
     shotsAmong(props),
     work,
   );
-  const longests: number[] = [];
+  const longest: number[] = [];
+  const longestApart: number[] = [];
   const holds: Hold[][] = [];
-  let seen = { submits: 0, readBytes: 0 };
+  const watched = async (apart: boolean) => {
+    forgetRun(device);
+    const watch = watchSubmits(device, apart);
+    const made = await layer(input, context);
+    const seen = await watch.stop();
+    if (made !== input) closePicture(device, made);
+    return { ...seen, holds: watch.holds() };
+  };
   try {
-    for (let run = -warmups; run < runs; run++) {
-      forgetRun(device);
-      const watch = watchSubmits(device);
-      const made = await layer(input, context);
-      const { longest, ...rest } = await watch.stop();
-      if (made !== input) closePicture(device, made);
-      if (run < 0) continue;
-      longests.push(longest);
-      holds.push(watch.holds());
-      seen = rest;
+    for (let run = 0; run < warmups; run++) await watched(false);
+    let seen = { submits: 0, readBytes: 0 };
+    for (let run = 0; run < runs; run++) {
+      const { submits, readBytes, ...together } = await watched(false);
+      const alone = await watched(true);
+      longest.push(together.longest);
+      longestApart.push(alone.longest);
+      holds.push(alone.holds);
+      seen = { submits, readBytes };
     }
-    return { longest: longests, byMedian: longestByMedian(holds), ...seen };
+    return {
+      longest,
+      apart: longestApart,
+      byMedian: longestByMedian(holds),
+      ...seen,
+    };
   } finally {
     close();
   }
