@@ -261,3 +261,37 @@ describe('the photo’s own settings from the sheet', () => {
     ]);
   });
 });
+
+test('colors picked on the photo go one after another, under what comes after them', () => {
+  let photo = after(
+    EMPTY,
+    addOverEdit(EMPTY as Photo, { toolId: 'layer:color-grading' }, []),
+  );
+  for (const color of ['#111111', '#222222', '#333333']) {
+    // The one just added is selected: the next is still the photo's own.
+    photo = after(
+      photo,
+      addOverEdit(
+        photo as Photo,
+        { toolId: 'layer:point-color', values: { color } },
+        [],
+      ),
+    );
+  }
+  expect(photo.steps.map(({ values }) => values.color)).toEqual([
+    '#111111',
+    '#222222',
+    '#333333',
+    undefined,
+  ]);
+  // One with a mask is laid over what is selected.
+  const masked = after(
+    photo,
+    addOverEdit(
+      { ...photo, selection: { kind: 'output' } } as Photo,
+      { toolId: 'layer:black-white', values: { mask: 'ellipse' } },
+      [],
+    ),
+  );
+  expect(masked.steps.at(-1)?.toolId).toBe('layer:black-white');
+});

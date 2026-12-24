@@ -1,5 +1,6 @@
 // Adding to a photo: an element (one engine layer) on a layer of its own or
-// the one given. It goes on top unless told where, as an agent means it.
+// the one given. It goes on top unless told where, as an agent means it,
+// but the photo's own settings, which have an order of their own.
 
 import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
 import {
@@ -16,11 +17,13 @@ import {
   type Edit,
   erasePaths,
   eraseShapesFlow,
+  insertStep,
   joinAlong,
   type LineToolInput,
   liquifyPaths,
   magneticPenFlow,
   nextLayerName,
+  ownPlace,
   type PhotoDocument,
   pencilFlow,
   RAW_TOOL,
@@ -64,6 +67,23 @@ function onLayer(photo: PhotoDocument, layerId: string): PhotoDocument {
   return { ...photo, selection: { kind: 'group', groupId: layerId } };
 }
 
+/**
+ * Where one of the photo's own settings goes (`ownPlace`), so the photo is
+ * the same whichever is added first: Black & white under the colors that
+ * tint it. Null for anything else, and once there are layers: on top it
+ * changes them too.
+ */
+function placeInPhoto(
+  photo: PhotoDocument,
+  toolId: string,
+  values: FormValues,
+): number | null {
+  const layered = photo.steps.some(
+    ({ groupId }) => groupId && photo.groups[groupId]?.board,
+  );
+  return layered ? null : ownPlace(photo, toolId, values);
+}
+
 export function addTools(deps: Editing & WindowPorts): Tool[] {
   const { edit, added } = editHelpers(deps);
   return [
@@ -71,7 +91,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
       name: 'add_layer',
       title: 'Add an element on a layer',
       description:
-        'Adds an element (help("elements"): text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change everything under them unless put on a layer. "layer:board" adds an empty layer (with layerId, a layer in that layer); "layer:raw" develops a RAW again from its camera data. Returns its stepId, its layerId and what changed.',
+        'Adds an element (help("elements"): text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change all under them: on top, or in develop order with no layers yet. "layer:board" adds an empty layer (with layerId, a layer in that layer); "layer:raw" develops a RAW again from its camera data. Returns its stepId, its layerId and what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -126,20 +146,30 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
         return edit(
           context,
           photoId,
-          (photo, others) =>
+          (photo, others) => {
             // An empty layer on a layer is a layer in it, on top.
-            toolId === BOARD_TOOL && layerId
-              ? addBoard(onLayer(photo, layerId), {
-                  name: nextLayerName(photo),
-                  values: given,
-                  others,
-                  parent: layerId,
-                })
-              : addLayer(
+            if (toolId === BOARD_TOOL && layerId) {
+              return addBoard(onLayer(photo, layerId), {
+                name: nextLayerName(photo),
+                values: given,
+                others,
+                parent: layerId,
+              });
+            }
+            const index = layerId ? null : placeInPhoto(photo, toolId, given);
+            return index === null
+              ? addLayer(
                   layerId ? onLayer(photo, layerId) : unselected(photo),
                   { toolId, values: given, name: item?.name ?? found.name },
                   others,
-                ),
+                )
+              : insertStep(unselected(photo), {
+                  toolId,
+                  index,
+                  values: given,
+                  others,
+                });
+          },
           added,
         );
       },

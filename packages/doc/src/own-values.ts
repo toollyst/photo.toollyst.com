@@ -4,7 +4,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { editStepProps } from './edits';
-import { heldOwn, ownStep } from './own';
+import { heldOwn, isSwitched, ownStep, ownStepsOf } from './own';
 import { RAW_TOOL } from './read';
 import { ownValues } from './reset';
 import { stepLayers } from './step-layers';
@@ -65,7 +65,7 @@ export const resetOwnValues = (
 
 /**
  * The photo's own layers of these values back as if never touched, one
- * undo: each goes, but Camera RAW, whose camera data the photo is drawn
+ * undo: each goes (every picked color), but Camera RAW, whose camera data the photo is drawn
  * from, and one with another of its kind over it, which would become the
  * photo's: those stay with their values at the start.
  */
@@ -75,9 +75,9 @@ export function startOver(
 ): Edit | null {
   let now = photo;
   for (const toolId of new Set(values.map((each) => each.toolId))) {
-    const step = ownStep(now, toolId);
-    if (!step) continue;
-    const without = now.steps.filter((each) => each !== step);
+    const own = ownStepsOf(now, toolId);
+    if (!own.length) continue;
+    const without = now.steps.filter((each) => !own.includes(each));
     if (toolId !== RAW_TOOL && !ownStep({ ...now, steps: without }, toolId)) {
       now = { ...now, steps: without };
       continue;
@@ -102,7 +102,10 @@ export function startOver(
   return gone ? { ...edit, selection: { kind: 'source' } } : edit;
 }
 
-/** Shows and unlocks the photo's own layers of `toolIds`, one undo; null when none was hidden or locked. */
+/**
+ * Shows and unlocks the photo's own layers of `toolIds`, one undo; null
+ * when nothing held one. One that is off by its own button stays off.
+ */
 export function releaseOwn(
   photo: PhotoDocument,
   toolIds: readonly string[],
@@ -114,7 +117,7 @@ export function releaseOwn(
     steps: photo.steps.map((step) => {
       if (!held.has(step.id)) return step;
       const { locked: _locked, ...rest } = step;
-      return { ...rest, enabled: true };
+      return isSwitched(step.toolId) ? rest : { ...rest, enabled: true };
     }),
     selection: photo.selection,
     result: undefined,

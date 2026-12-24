@@ -27,7 +27,7 @@ import {
   strokeSelectionFlow,
   toPathFlow,
 } from '../src';
-import { after, EMPTY, layered, tools } from './fixtures';
+import { after, EMPTY, layered, levelsAt, tools } from './fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 
@@ -104,6 +104,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
     measure: async () => {
       asked.push('measure');
       return { width: 1, height: 1, data: new Uint8ClampedArray(4) };
+    },
+    openedLevels: async () => {
+      asked.push('openedLevels');
+      return levelsAt({ 90: 1, 91: 1 });
     },
     patch: async () => {
       asked.push('patch');

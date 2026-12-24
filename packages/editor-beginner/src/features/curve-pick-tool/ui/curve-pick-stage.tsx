@@ -1,6 +1,6 @@
 'use client';
 
-import { heldOwn } from '@photo/doc';
+import { heldOwn, holdsPhotos } from '@photo/doc';
 import {
   follow,
   type Photo,
@@ -19,7 +19,6 @@ import { toast } from '@photo/ui/components/toast';
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
 
 import { meanAt } from '../../../shared/lib/mean-color';
-import { holdsPhotos } from '../../../shared/lib/other-photos';
 import {
   type Place,
   placeByKey,

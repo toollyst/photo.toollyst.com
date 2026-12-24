@@ -17,7 +17,7 @@ import {
   type WhiteBalancePorts,
   whiteBalanceFlow,
 } from '../src';
-import { after, EMPTY } from './fixtures';
+import { after, EMPTY, levelsAt } from './fixtures';
 
 /*
  * The white balance dropper: what it is told of the color there, and the
@@ -53,6 +53,7 @@ const spread = (color: readonly number[]) =>
 function windowOf(color: readonly number[], alpha?: number) {
   const read: (string | null)[] = [];
   const ports: WhiteBalancePorts = {
+    openedLevels: async () => levelsAt({ 80: 1, 90: 1 }),
     patch: async (at, step) => {
       expect(at).toEqual(AT);
       read.push(step);
@@ -198,6 +199,8 @@ describe('the white balance dropper on a RAW', () => {
     raw: RawPixels,
     photo: PhotoDocument,
   ): WhiteBalancePorts => ({
+    // A black frame is a photo still: its light is the camera's.
+    openedLevels: async () => levelsAt({ 0: 1 }),
     patch: async () => patchOf(developed(raw, photo)),
     cameraData: async () => 'camera',
     cameraGain: async (linear) => {
@@ -278,5 +281,34 @@ describe('the white balance dropper on a RAW', () => {
     const photo = of();
     const { picked } = await pick(photo, windowFor(raw, photo));
     expect(picked).toMatchObject({ temperature: -100, short: true });
+  });
+});
+
+describe('on a canvas with no photo under its layers', () => {
+  const bare = (levels: Record<number, number>) => {
+    const { ports, read } = windowOf([208, 176, 128]);
+    return {
+      ports: { ...ports, openedLevels: async () => levelsAt(levels) },
+      read,
+    };
+  };
+
+  it('says so and reads nothing: it would color the canvas, not what is pressed', async () => {
+    const blanks: Record<number, number>[] = [{ 208: 900 }, {}];
+    for (const levels of blanks) {
+      const { ports, read } = bare(levels);
+      expect(await whiteBalanceFlow(of(step('layer:fill')), AT, ports)).toEqual(
+        { problem: 'blank' },
+      );
+      expect(read).toEqual([]);
+    }
+  });
+
+  it('works where other photos make the bottom', async () => {
+    const { ports } = bare({ 255: 900 });
+    const collage = of(step('layer:collage', { photos: ['a', 'b'] }));
+    expect(await whiteBalanceFlow(collage, AT, ports)).toMatchObject({
+      picked: { short: false },
+    });
   });
 });

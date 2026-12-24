@@ -181,7 +181,7 @@ export function LayerStack({
                     className={cn(
                       'relative size-9 shrink-0 overflow-hidden rounded-md bg-checkerboard',
                       row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
-                      hidden && 'opacity-40',
+                      (hidden || row.grayed) && 'opacity-40',
                     )}
                   >
                     <Image
@@ -198,9 +198,15 @@ export function LayerStack({
                       // wraps in the row and scrolls there past two lines.
                       'max-h-9 min-w-0 flex-1 overflow-y-auto py-0.5 leading-4 [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
                       hidden && 'line-through opacity-60',
+                      row.grayed && 'opacity-60',
                     )}
                   >
                     {name}
+                    {row.grayed ? (
+                      <span className="block text-2xs whitespace-nowrap">
+                        {t('Off in black & white')}
+                      </span>
+                    ) : null}
                   </span>
                 </button>
                 {/* Over the thumbnail's corner (36 px in, 4 px from the edge). */}

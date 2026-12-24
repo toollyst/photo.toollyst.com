@@ -5,8 +5,8 @@ import {
   insertStep,
   isOwnTool,
   ownEnd,
-  ownIndex,
-  ownStep,
+  ownPlace,
+  ownStepsOf,
   type PhotoDocument,
   stepZone,
 } from '@photo/doc';
@@ -53,21 +53,23 @@ function onLaid(photo: Photo): boolean {
   if (selection.kind !== 'step') return false;
   const step = photo.steps.find(({ id }) => id === selection.stepId);
   if (!step || stepZone(step) === 'canvas') return false;
-  return !isOwnTool(step.toolId) || ownStep(photo, step.toolId) !== step;
+  return (
+    !isOwnTool(step.toolId) || !ownStepsOf(photo, step.toolId).includes(step)
+  );
 }
 
 /**
- * The index an adjustment of `toolId` goes at: over the selection, but the
- * photo's first of its own settings goes where the develop panel puts it.
+ * The index an adjustment goes at: over the selection, but the photo's
+ * first of its own settings goes where the develop panel puts it
+ * (`ownPlace`, an agent's too).
  */
-function indexOf(photo: Photo, toolId: string): number {
+function indexOf(
+  photo: Photo,
+  { toolId, values }: { toolId: string; values?: FormValues },
+): number {
   const over = overIndex(photo);
-  const own =
-    isOwnTool(toolId) &&
-    over <= ownEnd(photo) &&
-    !ownStep(photo, toolId) &&
-    !onLaid(photo);
-  return own ? ownIndex(photo, toolId) : over;
+  const own = over <= ownEnd(photo) && !onLaid(photo);
+  return (own ? ownPlace(photo, toolId, values) : null) ?? over;
 }
 
 /**
@@ -82,7 +84,7 @@ export const addOverEdit = (
 ): Edit<string> | null =>
   insertStep(
     { ...photo, selection: { kind: 'output' } },
-    { ...choice, index: indexOf(photo, choice.toolId), others },
+    { ...choice, index: indexOf(photo, choice), others },
   );
 
 /**

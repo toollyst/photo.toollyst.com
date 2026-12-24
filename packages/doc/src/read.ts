@@ -1,14 +1,12 @@
-import { getTool, toolZone, type Zone } from '@photo/engine-tools';
+import type { Zone } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
+import { isGrayedOut } from './own-steps';
+import { stepZone } from './zone';
+
+export { stepZone } from './zone';
 
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
-
-/** Where a step sits: canvas operations, a layer in the stack, or export settings. */
-export function stepZone(step: Pick<Step, 'toolId'>): Zone {
-  const tool = getTool(step.toolId);
-  return tool ? toolZone(tool) : 'layer';
-}
 
 /** The tool of a board's own step, which holds its opacity, blend and mask. */
 export const BOARD_TOOL = 'layer:board';
@@ -420,15 +418,21 @@ export function isStepLocked(
 /**
  * A step runs only when it, its group and every layer that group is in are
  * on. `below` counts only the layers inside that one, as when it is drawn
- * alone.
+ * alone. With the photo's `steps`, the photo's own colors over its Black &
+ * white don't run either (`isGrayedOut`).
  */
 export function isStepOn(
-  photo: Pick<PhotoDocument, 'groups'>,
+  photo: Pick<PhotoDocument, 'groups'> & Partial<Pick<PhotoDocument, 'steps'>>,
   step: Step,
   below?: string,
 ): boolean {
   if (!step.enabled) return false;
-  if (!step.groupId) return true;
+  if (!step.groupId) {
+    return !(
+      photo.steps &&
+      isGrayedOut({ steps: photo.steps, groups: photo.groups }, step)
+    );
+  }
   if (!photo.groups[step.groupId]) return true;
   for (const id of groupChain(photo.groups, step.groupId)) {
     if (id === below) break;

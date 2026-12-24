@@ -28,7 +28,7 @@ import { addAsset, forgetAssets } from '../model/assets';
 import { cameraData, cameraGain } from '../model/camera-data';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
-import { measurerOf, patchOf } from './measure';
+import { measurerOf, openedLevelsOf, patchOf } from './measure';
 import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
 import { documentPixels } from './render-steps';
 
@@ -184,6 +184,7 @@ export function photoPorts(
     cameraGain,
     measure: measurerOf(photoId),
     patch: (at, after) => patchOf(photoId, at, after, document),
+    openedLevels: () => openedLevelsOf(photoId),
     async maskAsset(job) {
       await computed();
       const report = await areaPixels(photoId, job);

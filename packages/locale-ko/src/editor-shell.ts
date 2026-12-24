@@ -128,6 +128,8 @@ export const editorShell: Messages = {
     '사진의 빛과 색이 숨겨졌거나 잠겨 있습니다',
   'Turn it back on first. Nothing changed.':
     '먼저 다시 켜세요. 바뀐 것은 없습니다.',
+  'The white balance is of the empty canvas. Select what is on it and add White balance over it.':
+    '화이트 밸런스는 빈 캔버스에 걸려 있습니다. 위에 얹은 것을 고르고 그 위에 화이트 밸런스를 추가하세요.',
   'Too bright to read its color': '너무 밝아 색을 읽을 수 없습니다',
   'Pick a gray that isn’t blown out to white.':
     '하얗게 날아가지 않은 회색을 고르세요.',

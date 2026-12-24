@@ -1,6 +1,6 @@
 'use client';
 
-import { ownValue, RAW_TOOL } from '@photo/doc';
+import { holdsPhotos, ownValue, RAW_TOOL } from '@photo/doc';
 import {
   cn,
   follow,
@@ -14,7 +14,6 @@ import { IconButton } from '@photo/ui-fields';
 import { memo, type PointerEvent, useRef, useState } from 'react';
 
 import { type Channel, isEmpty, lostIn } from '../../../shared/lib/histogram';
-import { holdsPhotos } from '../../../shared/lib/other-photos';
 import { useSeen } from '../../../shared/lib/use-seen';
 import {
   type End,

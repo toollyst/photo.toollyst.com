@@ -1,9 +1,8 @@
-import type { PhotoDocument } from '@photo/doc';
+import { isOneColor, type PhotoDocument } from '@photo/doc';
 import { ownPictureOf } from '@photo/editor';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-import { isOneColor } from '../lib/histogram';
 import { useLevels } from './counting';
 
 /**

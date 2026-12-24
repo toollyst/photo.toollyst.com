@@ -6,7 +6,6 @@ import {
   areaPath,
   heightFor,
   isEmpty,
-  isOneColor,
   lostIn,
   lowest,
   movedBy,
@@ -111,12 +110,6 @@ describe('what is lost', () => {
 });
 
 describe('a picture with nothing of a photo in it', () => {
-  test('is one color, or clear', () => {
-    expect(isOneColor(counted({ 255: 900 }))).toBe(true);
-    expect(isOneColor(counted({}))).toBe(true);
-    expect(isOneColor(counted({ 255: 900, 254: 1 }))).toBe(false);
-  });
-
   test('has nothing to show where nothing shows, or all of a blank bottom is black or white', () => {
     expect(isEmpty(counted({}), false)).toBe(true);
     expect(isEmpty(counted({ 255: 900 }), true)).toBe(true);

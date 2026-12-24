@@ -181,6 +181,10 @@ export const TRACED_SVG = `<?xml version="1.0" encoding="UTF-8"?>
 <path d="M120,40L180,40L180,100L120,100Z" fill="#1428DC"/>
 </svg>`;
 
+/** A photo's levels: more than one of them. */
+const BINS = Uint32Array.from({ length: 256 }, (_, v) =>
+  v % 100 === 9 ? 1 : 0,
+);
 const EMPTY: PhotoDocument = {
   steps: [],
   groups: {},
@@ -1174,6 +1178,16 @@ export function createMemoryWindow(
           ports.pixels(document, longestSide),
         // The photo is one color, wherever it is read.
         patch: async () => ports.pixels(EMPTY, 8),
+        openedLevels: async () => ({
+          luma: BINS,
+          red: BINS,
+          green: BINS,
+          blue: BINS,
+          shown: 3,
+          read: 3,
+          shadows: 0,
+          highlights: 0,
+        }),
         async pixels(document, longestSide) {
           window.measured.push(photoId);
           const drawn = paint(

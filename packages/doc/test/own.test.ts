@@ -4,13 +4,19 @@ import { describe, expect, test } from 'vitest';
 import {
   type AutoValues,
   heldOwn,
+  isGrayedOut,
+  isStepOn,
+  jobsOf,
   type OwnValue,
   ownEnd,
   ownIndex,
+  ownPlace,
   ownStep,
   ownStepsByTool,
+  ownStepsOf,
   ownValue,
   type PhotoDocument,
+  pickPointColor,
   releaseOwn,
   resetOwnValues,
   runsModel,
@@ -19,6 +25,7 @@ import {
   setToolProp,
   startOver,
   straightenAlong,
+  switchGray,
   waitsForModel,
 } from '../src';
 import { after, EMPTY, layered, tools } from './fixtures';
@@ -89,16 +96,20 @@ describe('the photo’s own steps', () => {
       [TONE, 'highlights'],
       ['layer:presence', 'clarity'],
       ['layer:calibration', 'redHue'],
+      ['layer:black-white', 'blues'],
+      ['layer:mixer', 'blueHue'],
+      ['layer:point-color', 'hue'],
       ['layer:levels', 'gamma'],
       ['layer:curve', 'darks'],
+      ['layer:color-grading', 'shadowsHue'],
       ['layer:vignette', 'amount'],
     ];
     const kinds = order.map(([tool]) => tool);
     for (const sequence of [
       order,
       [...order].reverse(),
-      [2, 5, 6, 4, 0, 3, 1].map((at) => order[at]),
-      [5, 4, 0].map((at) => order[at]),
+      [2, 8, 5, 10, 4, 0, 9, 7, 3, 6, 1].map((at) => order[at]),
+      [9, 6, 4, 0].map((at) => order[at]),
     ]) {
       const photo = sequence.reduce(
         (now, [tool, key]) => moved(now, tool, key, 10),
@@ -200,6 +211,145 @@ describe('the photo’s own steps', () => {
     expect(heldOwn(back, [ADJUST, TONE])).toEqual([]);
     expect(releaseOwn(back, [ADJUST, TONE])).toBeNull();
   });
+});
+
+const GRAY = 'layer:black-white';
+const MIXER = 'layer:mixer';
+const POINT = 'layer:point-color';
+
+describe('colors picked on the photo: as many as there are', () => {
+  test('all under the first layer without a mask are its own, a new one after them', () => {
+    const [one, two] = [step(POINT), step(POINT)];
+    const masked = step(POINT, { mask: 'ellipse' });
+    const curve = step('layer:curve');
+    const photo = boarded(of(one, masked, two, curve), step(POINT));
+    expect(ownStepsOf(photo, POINT)).toEqual([one, two]);
+    expect(ownStepsOf(of(step(MIXER), step(MIXER)), MIXER)).toHaveLength(1);
+    const more = after(photo, pickPointColor(photo, '#336699', { others: [] }));
+    expect(more.steps[3]).toMatchObject({
+      toolId: POINT,
+      values: { color: '#336699' },
+    });
+    expect(more.selection).toEqual(photo.selection);
+    // Black & white goes under every one of them, but over a model.
+    expect(ownIndex(more, GRAY)).toBe(0);
+    const cut = of(one, step('layer:cutout'), two);
+    expect(ownIndex(cut, GRAY)).toBe(2);
+  });
+
+  test('one picked again keeps all it is set to', () => {
+    const own = step(POINT, { color: '#ff0000', hue: 20, range: 10 });
+    const photo = of(own, step(POINT, { color: '#00ff00' }));
+    const edit = pickPointColor(photo, '#0000ff', {
+      into: own.id,
+      others: [],
+    });
+    expect(edit?.key).toBeUndefined();
+    expect(edit?.live).toBeUndefined();
+    expect(after(photo, edit).steps.map(({ values }) => values)).toEqual([
+      { color: '#0000ff', hue: 20, range: 10 },
+      { color: '#00ff00' },
+    ]);
+  });
+
+  test('held by a lock alone, each of them: off by its eye is as it is meant to be', () => {
+    const photo = of(
+      step(POINT, {}, { enabled: false }),
+      step(POINT, {}, { locked: true, enabled: false }),
+      step(POINT, {}, { locked: true }),
+      step(GRAY, {}, { enabled: false }),
+    );
+    const held = heldOwn(photo, [GRAY, POINT]);
+    expect(held.map(({ stepId, by }) => [stepId, by])).toEqual([
+      [photo.steps[1].id, 'locked'],
+      [photo.steps[2].id, 'locked'],
+    ]);
+    const back = after(photo, releaseOwn(photo, [GRAY, POINT]));
+    expect(back.steps.map(({ enabled, locked }) => [enabled, locked])).toEqual([
+      [false, undefined],
+      [false, undefined],
+      [true, undefined],
+      [false, undefined],
+    ]);
+  });
+
+  test('all go when the photo’s values start over, Black & white with them, one undo', () => {
+    const laid = step(POINT, MASKED);
+    const photo = of(step(GRAY), step(POINT), step(POINT), laid, step(MIXER));
+    const values: OwnValue[] = [
+      { toolId: POINT, key: 'hue', value: 0 },
+      { toolId: GRAY, key: 'blues', value: 20 },
+      { toolId: MIXER, key: 'redHue', value: 0 },
+    ];
+    expect(after(photo, startOver(photo, values)).steps).toEqual([laid]);
+    // The colors alone, as their group is put back.
+    const colors = after(photo, startOver(photo, values.slice(0, 1)));
+    expect(tools(colors)).toEqual([GRAY, POINT, MIXER]);
+  });
+});
+
+describe('the photo in black and white', () => {
+  const on = (photo: PhotoDocument) =>
+    photo.steps.map((each) => isStepOn(photo, each));
+
+  test('is its own layer, added once and then only hidden, what was set in it kept', () => {
+    const photo = of(step(ADJUST), step(MIXER), step('layer:curve'));
+    const gray = after(photo, switchGray(photo, []));
+    expect(tools(gray)).toEqual([ADJUST, GRAY, MIXER, 'layer:curve']);
+    expect(gray.selection).toEqual(photo.selection);
+    const set = moved(gray, GRAY, 'blues', -40);
+    const color = after(set, switchGray(set, []));
+    expect(color.steps[1]).toMatchObject({ enabled: false });
+    const again = after(color, switchGray(color, []));
+    expect(again.steps).toEqual(set.steps);
+  });
+
+  test('leaves the photo’s own colors over it nothing: they aren’t drawn, nor hidden', () => {
+    const photo = of(
+      step(GRAY),
+      step(MIXER, { blueSaturation: 50 }),
+      step(POINT, { lightness: -60 }),
+      step(POINT),
+      step('layer:color-grading', { shadowsSaturation: 40 }),
+    );
+    expect(on(photo)).toEqual([true, false, false, false, true]);
+    expect(photo.steps.map((each) => isGrayedOut(photo, each))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(jobsOf(photo).map(({ enabled }) => enabled)).toEqual(on(photo));
+    const color = after(photo, switchGray(photo, []));
+    expect(on(color)).toEqual([false, true, true, true, true]);
+  });
+
+  test('not those under it, laid over the photo, masked or on a layer', () => {
+    const under = of(step(MIXER), step(GRAY), step(MIXER), step(POINT, MASKED));
+    expect(on(under)).toEqual([true, true, true, true]);
+    const board = boarded(of(step(GRAY)), step(MIXER), step(POINT));
+    expect(on(board)).toEqual([true, true, true, true]);
+  });
+
+  test('only where it takes the color out: not faded, nor blended another way', () => {
+    for (const values of [{ opacity: 60 }, { blend: 'luminosity' }, MASKED]) {
+      expect(on(of(step(GRAY, values), step(MIXER)))).toEqual([true, true]);
+    }
+  });
+});
+
+test('a new setting of the photo’s own has its place; a second one, or one with a mask, is laid over', () => {
+  const photo = of(step(MIXER), step('layer:color-grading'));
+  expect(ownPlace(photo, GRAY)).toBe(0);
+  expect(ownPlace(photo, 'layer:curve')).toBe(1);
+  expect(ownPlace(photo, GRAY, { mask: 'subject' })).toBeNull();
+  expect(ownPlace(photo, GRAY, { mask: 'none' })).toBe(0);
+  expect(ownPlace(photo, MIXER)).toBeNull();
+  expect(ownPlace(photo, 'layer:grain')).toBeNull();
+  // Picked colors go one after another.
+  const picked = of(step(POINT), step('layer:levels'));
+  expect(ownPlace(picked, POINT)).toBe(1);
 });
 
 describe('a drag under a step that runs a model', () => {

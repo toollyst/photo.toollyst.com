@@ -8,6 +8,7 @@ import {
   whiteBalanceGains,
 } from '@photo/engine';
 
+import { hasBlankBottom } from './bottom';
 import {
   ADJUST_TOOL,
   type DevelopOn,
@@ -47,7 +48,7 @@ export type PickedWhiteBalance = WhiteBalance & {
 /** What the dropper takes from the window. */
 export type WhiteBalancePorts = Pick<
   PhotoPorts,
-  'patch' | 'cameraData' | 'cameraGain'
+  'patch' | 'openedLevels' | 'cameraData' | 'cameraGain'
 >;
 
 /** Of the pixels read, how many may have a channel at its end. */
@@ -249,8 +250,9 @@ async function fromAdjust(
 
 /**
  * The white balance that makes the place `at` points to gray, and the edit
- * that sets it: one undo. Not where the photo is clear, clipped or black:
- * a color read there says nothing of the light.
+ * that sets it: one undo. Not where the photo is clear, clipped or black: a
+ * color read there says nothing of the light. Nor where there is no photo
+ * under the layers.
  */
 export async function whiteBalanceFlow(
   photo: PhotoDocument,
@@ -259,10 +261,14 @@ export async function whiteBalanceFlow(
 ): Promise<
   (Prepared<PickedWhiteBalance> & { picked: PickedWhiteBalance }) | FlowProblem
 > {
+  const on = await developOn(photo, ports);
+  // It would read the canvas under what is pressed, and color only that.
+  if (!on.raw && (await hasBlankBottom(photo, ports))) {
+    return { problem: 'blank' };
+  }
   // What is cut away over it is no place of the photo any more.
   const shown = meanOf(await ports.patch(at, under(photo, ownEnd(photo))));
   if (!shown) return { problem: 'clear' };
-  const on = await developOn(photo, ports);
   const held = heldFor(photo, ['temperature', 'tint'], on.raw);
   if (held.length) return { problem: 'held', held };
   const found = on.raw

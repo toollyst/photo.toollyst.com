@@ -11,6 +11,7 @@ import {
   type Brush,
   encodeTip,
   isOutlineProblem,
+  type LevelCounts,
   type OutlineProblem,
   type Paper,
   type PathOp,
@@ -138,6 +139,8 @@ export type PhotoPorts = {
     at: { x: number; y: number },
     after: string | null,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
+  /** The levels of the photo as it was opened, counted as the histogram counts them. */
+  openedLevels(): Promise<LevelCounts>;
   /**
    * Bytes worked out here kept as an asset (a float TIFF); its id. RGBA,
    * or one a pixel when `samples` is 1: a mask's alpha.
@@ -183,6 +186,8 @@ export type FlowProblem =
   | { problem: 'too-dark' }
   /** Nothing of the photo shows there. */
   | { problem: 'clear' }
+  /** There is no photo under the layers, whose color it would set. */
+  | { problem: 'blank' }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 

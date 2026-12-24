@@ -25,6 +25,8 @@ function problemOf(problem: FlowProblem): string {
       return 'It is too dark there to read a color: pick a lighter gray.';
     case 'clear':
       return 'Nothing of the photo shows there: pick a place on it.';
+    case 'blank':
+      return 'There is no photo under the layers, only an empty canvas, and that is all these values would change. To correct a picture on a layer, add layer:adjust or layer:balance with its layerId.';
     case 'held':
       return heldSaid(problem.held);
     default:

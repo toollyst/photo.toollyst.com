@@ -45,6 +45,13 @@ function tellProblem(problem: FlowProblem | { problem: 'changed' }): boolean {
         translate('Nothing of the photo is there'),
         translate('Pick a gray on the photo.'),
       );
+    case 'blank':
+      return say(
+        translate('There is no photo under what you see'),
+        translate(
+          'The white balance is of the empty canvas. Select what is on it and add White balance over it.',
+        ),
+      );
     case 'held':
       return tellHeld();
     case 'nothing':

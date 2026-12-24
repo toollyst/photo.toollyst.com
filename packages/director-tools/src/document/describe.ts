@@ -4,6 +4,7 @@ import {
   BOARD_TOOL,
   canvasSize,
   type DocumentDiff,
+  isGrayedOut,
   isStepLocked,
   isStepOn,
   type PhotoDocument,
@@ -127,6 +128,10 @@ function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   );
 }
 
+/** Why a step that isn't hidden isn't drawn either. */
+const GRAYED =
+  'Not drawn: the photo is in black and white (its own layer:black-white, under this). Hide that for color, or tint the gray with layer:color-grading.';
+
 /** A step in one line: its id, element and summary; hidden or locked only when so. */
 function stepLine(photo: PhotoDocument, step: Step): JsonObject {
   const tool = getTool(step.toolId);
@@ -137,6 +142,7 @@ function stepLine(photo: PhotoDocument, step: Step): JsonObject {
       ? { summary: tool.summarize(valuesOf(tool, step), plainText) }
       : { note: 'This element is not available.' }),
     ...(isStepOn(photo, step) ? {} : { hidden: true }),
+    ...(step.enabled && isGrayedOut(photo, step) ? { note: GRAYED } : {}),
     ...(isStepLocked(photo, step) ? { locked: true } : {}),
   };
 }

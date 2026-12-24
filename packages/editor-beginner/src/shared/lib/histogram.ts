@@ -90,13 +90,6 @@ export const lostIn = (
 ): Channel[] =>
   CHANNELS.filter((channel) => counts[channel][end === 'shadows' ? 0 : 255]);
 
-const filled = (bins: Uint32Array) =>
-  bins.reduce((sum, count) => sum + (count ? 1 : 0), 0);
-
-/** Whether a picture is one color all over, or clear: no photo. */
-export const isOneColor = (counts: LevelCounts): boolean =>
-  !counts.shown || CHANNELS.every((channel) => filled(counts[channel]) === 1);
-
 /**
  * Whether there is nothing to draw: nothing shows, or (`blank`: on a
  * canvas with no photo under its layers) all of it is still black or white.

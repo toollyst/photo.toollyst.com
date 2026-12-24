@@ -1,4 +1,5 @@
 import {
+  holdsPhotos,
   type ImageSizePlan,
   type ImageSizing,
   imageSizing,
@@ -8,8 +9,6 @@ import {
 } from '@photo/doc';
 import { type Photo, photoOrigin } from '@photo/editor';
 import { editableSize, type Size } from '@photo/engine';
-
-import { holdsPhotos } from '../../../shared/lib/other-photos';
 
 /** Whether this device edits a picture this large as it is. */
 export function fits(size: Size): boolean {

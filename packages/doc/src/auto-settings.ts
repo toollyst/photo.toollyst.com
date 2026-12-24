@@ -24,7 +24,7 @@ import type { Edit } from './edit';
 import { type ExposurePorts, MEASURE_SIDE } from './exposure';
 import { guarded } from './flow-reads';
 import type { FlowProblem, Prepared } from './flows';
-import { type HeldOwn, ownSettings } from './own';
+import { type HeldOwn, ownSettings, withoutOwnColor } from './own';
 import { stepZone } from './read';
 import { cameraWhiteBalance } from './white-balance';
 
@@ -34,8 +34,8 @@ import { cameraWhiteBalance } from './white-balance';
  * hand, where that slider is (on a RAW exposure and white balance are its
  * camera data's: `develop-values.ts`). The picture is measured as the
  * photo's own settings show it with what Auto sets back at zero (so Auto
- * twice is Auto once, and syncing Auto to other photos measures each), on a
- * small copy the window renders (`measure`); exposure is found by rendering
+ * twice is Auto once, and syncing Auto to other photos measures each) and
+ * without its own color steps (Black & white, the mixer …), on a small copy the window renders (`measure`); exposure is found by rendering
  * a few times, as Match Total Exposures does. The values are the engine's
  * (`autoWhiteBalance`, `autoTone`); the edit is pure and one undo.
  */
@@ -110,8 +110,10 @@ export async function autoSettingsFlow(
   const on = await developOn(photo, ports);
   const held = autoHeld(photo, on.raw, parts);
   if (held.length) return { problem: 'held', held };
+  // Without its own color steps: Black & white has no cast to read, a
+  // tint would be read as one, and Auto is the same in gray and in color.
   const drawn = (set: AutoValues) =>
-    ownSettings(withDevelopValues(photo, set, on));
+    withoutOwnColor(ownSettings(withDevelopValues(photo, set, on)));
   const statsOf = async (document: ReturnType<typeof drawn>) =>
     pictureStats((await ports.measure(document, MEASURE_SIDE)).data);
   const measure = (set: AutoValues) => statsOf(drawn(set));

@@ -1,4 +1,9 @@
-import { BODY_POINT_COUNT, type FormValues, JOINTS } from '@photo/engine';
+import {
+  BODY_POINT_COUNT,
+  type FormValues,
+  JOINTS,
+  type LevelCounts,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { addLayer, type Edit, type PhotoDocument, settle } from '../src';
@@ -109,4 +114,21 @@ export function bodyAt(x: number, top: number, height: number): number[] {
     points[i * 2 + 1] = py;
   }
   return points.map((n) => Math.round(n * 10000) / 10000);
+}
+
+/** A picture's counted levels, every channel the same, from the pixels at each level. */
+export function levelsAt(at: Record<number, number>): LevelCounts {
+  const bins = new Uint32Array(256);
+  for (const [level, count] of Object.entries(at)) bins[Number(level)] = count;
+  const shown = Object.values(at).reduce((sum, count) => sum + count, 0);
+  return {
+    luma: bins,
+    red: bins,
+    green: bins,
+    blue: bins,
+    shown,
+    read: shown,
+    shadows: at[0] ?? 0,
+    highlights: at[255] ?? 0,
+  };
 }

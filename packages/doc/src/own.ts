@@ -1,6 +1,30 @@
 import type { PhotoDocument, Step } from './document';
 import { runsModel } from './jobs';
-import { stepZone } from './read';
+import {
+  GRAY_TOOL,
+  hasMany,
+  MIXER_TOOL,
+  maskOf,
+  ownEnd,
+  ownStep,
+  ownSteps,
+  ownStepsOf,
+  POINT_COLOR_TOOL,
+} from './own-steps';
+
+export {
+  GRAY_TOOL,
+  grayStep,
+  isGrayedOut,
+  MIXER_TOOL,
+  maskOf,
+  ownEnd,
+  ownStep,
+  ownSteps,
+  ownStepsByTool,
+  ownStepsOf,
+  POINT_COLOR_TOOL,
+} from './own-steps';
 
 /*
  * The photo's own settings: what its develop panel, Auto, the white balance
@@ -13,6 +37,8 @@ import { stepZone } from './read';
 
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
+export const GRADING_TOOL = 'layer:color-grading';
+
 /**
  * The order the photo's own settings are drawn in, over Camera RAW and the
  * canvas steps, whatever was moved first: the same values are the same
@@ -23,50 +49,35 @@ const OWN_ORDER: readonly string[] = [
   'layer:tone',
   'layer:presence',
   'layer:calibration',
+  // Gray first: the mixer then has no color to move, and the grading still tints.
+  GRAY_TOOL,
+  MIXER_TOOL,
+  POINT_COLOR_TOOL,
   'layer:levels',
   'layer:curve',
+  GRADING_TOOL,
   'layer:vignette',
 ];
 
-/** Whether a tool is one of the photo's own settings, which have an order. */
-export const isOwnTool = (toolId: string) => OWN_ORDER.includes(toolId);
-
-/** A step's mask, when it has one. */
-export const maskOf = (step: Step): string | null => {
-  const mask = step.values.mask;
-  return typeof mask === 'string' && mask !== 'none' ? mask : null;
-};
+/** What the photo's own color is made of, over its white balance. */
+const COLOR_TOOLS: readonly string[] = [
+  GRAY_TOOL,
+  MIXER_TOOL,
+  POINT_COLOR_TOOL,
+  GRADING_TOOL,
+];
 
 /**
- * Where the photo's own steps end: at its first layer (board), else at its
- * export's. Read from the bottom up to there, so what is over it, however
- * much, costs nothing.
+ * Kinds turned on and off by a button of their own (Black & white, the eye
+ * of a picked color): one that is off is as it is meant to be, not held.
  */
-export function ownEnd({ steps, groups }: Steps): number {
-  const end = steps.findIndex(
-    (step) =>
-      (step.groupId && groups[step.groupId]?.board) ||
-      stepZone(step) === 'export',
-  );
-  return end < 0 ? steps.length : end;
-}
+const SWITCHED: ReadonlySet<string> = new Set([GRAY_TOOL, POINT_COLOR_TOOL]);
 
-/** The photo's own steps, those with a mask and further ones of a kind with them. */
-export const ownSteps = (photo: Steps): Step[] =>
-  photo.steps.slice(0, ownEnd(photo)).filter((step) => !step.groupId);
+/** Whether a kind is turned on and off by a button of its own. */
+export const isSwitched = (toolId: string) => SWITCHED.has(toolId);
 
-/** The photo's own step of a tool: the values people set for the photo as a whole. */
-export const ownStep = (photo: Steps, toolId: string): Step | undefined =>
-  ownSteps(photo).find((step) => step.toolId === toolId && !maskOf(step));
-
-/** The photo's own step of every tool it has one of, read once: for a screen with many of their values. */
-export function ownStepsByTool(photo: Steps): Map<string, Step> {
-  const found = new Map<string, Step>();
-  for (const step of ownSteps(photo)) {
-    if (!found.has(step.toolId) && !maskOf(step)) found.set(step.toolId, step);
-  }
-  return found;
-}
+/** Whether a tool is one of the photo's own settings, which have an order. */
+export const isOwnTool = (toolId: string) => OWN_ORDER.includes(toolId);
 
 /**
  * Where a new step of the photo's own goes: before the lowest of those
@@ -80,11 +91,30 @@ export function ownIndex(photo: Steps, toolId: string): number {
   if (rank < 0) return end;
   let from = end;
   while (from > 0 && !runsModel(photo, photo.steps[from - 1])) from--;
-  const later = OWN_ORDER.slice(rank + 1).map((id) => ownStep(photo, id));
+  const later = new Set(
+    OWN_ORDER.slice(rank + 1).flatMap((id) => ownStepsOf(photo, id)),
+  );
   const at = photo.steps.findIndex(
-    (step, index) => index >= from && later.includes(step),
+    (step, index) => index >= from && later.has(step),
   );
   return at < 0 ? end : at;
+}
+
+/**
+ * Where a new step goes when it is one of the photo's own settings, the
+ * first of its kind and without a mask (a picked color: any): its place
+ * among them. Null for any other, which is laid over what there is.
+ */
+export function ownPlace(
+  photo: Steps,
+  toolId: string,
+  values: Step['values'] = {},
+): number | null {
+  const own =
+    isOwnTool(toolId) &&
+    !maskOf({ values }) &&
+    (hasMany(toolId) || !ownStep(photo, toolId));
+  return own ? ownIndex(photo, toolId) : null;
 }
 
 /** One of the photo's own steps nothing may move: it is hidden, or locked. */
@@ -96,15 +126,21 @@ export type HeldOwn = {
 
 /**
  * Of the photo's own steps of `toolIds`, those hidden or locked: a value
- * moved there would change nothing, or what was to stay.
+ * moved there would change nothing, or what was to stay. One that has a
+ * button to be off by is held by its lock alone.
  */
 export const heldOwn = (photo: Steps, toolIds: readonly string[]): HeldOwn[] =>
-  toolIds.flatMap((toolId) => {
-    const step = ownStep(photo, toolId);
-    const by =
-      step && !step.enabled ? 'hidden' : step?.locked ? 'locked' : null;
-    return step && by ? [{ toolId, stepId: step.id, by }] : [];
-  });
+  toolIds.flatMap((toolId) =>
+    ownStepsOf(photo, toolId).flatMap((step): HeldOwn[] => {
+      const by =
+        !step.enabled && !isSwitched(toolId)
+          ? 'hidden'
+          : step.locked
+            ? 'locked'
+            : null;
+      return by ? [{ toolId, stepId: step.id, by }] : [];
+    }),
+  );
 
 /**
  * The photo's own settings only: its develop settings, without what is on
@@ -115,3 +151,9 @@ export const ownSettings = (photo: Steps): Steps => ({
   steps: ownSteps(photo),
   groups: {},
 });
+
+/** The same without the photo's own color steps: what is under them, for measuring its light and its cast. */
+export const withoutOwnColor = (photo: Steps): Steps => {
+  const color = new Set(COLOR_TOOLS.flatMap((id) => ownStepsOf(photo, id)));
+  return { ...photo, steps: photo.steps.filter((step) => !color.has(step)) };
+};

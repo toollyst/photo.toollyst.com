@@ -79,6 +79,47 @@ describe('Auto', () => {
     expect(again.make(done, [])).toBeNull();
   });
 
+  it('finds the same in gray and in color: the photo’s own color steps aren’t measured', async () => {
+    const { ports } = windowFor();
+    const drawn: string[][] = [];
+    const watched: ExposurePorts = {
+      measure: async (document, side) => {
+        drawn.push(document.steps.map(({ toolId }) => toolId));
+        return ports.measure(document, side);
+      },
+    };
+    const own = (toolId: string, values = {}) => ({
+      id: `${toolId}-${Object.keys(values)}`,
+      toolId,
+      values,
+      enabled: true,
+    });
+    const photo: PhotoDocument = {
+      ...EMPTY,
+      steps: [
+        own('layer:black-white'),
+        own('layer:mixer'),
+        own('layer:point-color'),
+        own('layer:point-color', { hue: 9 }),
+        own('layer:color-grading', { mask: 'subject' }),
+        own('layer:curve'),
+        own('layer:color-grading'),
+      ],
+    };
+    const gray = await autoSettingsFlow(photo, watched);
+    const color = await autoSettingsFlow(EMPTY, ports);
+    if (isFlowProblem(gray) || isFlowProblem(color)) throw new Error('no Auto');
+    expect(gray.values).toEqual(color.values);
+    for (const tools of drawn) {
+      // What is on a part of the photo is drawn: it isn't the photo's own.
+      const set = ['layer:adjust', 'layer:tone'];
+      expect(tools.filter((tool) => !set.includes(tool))).toEqual([
+        'layer:color-grading',
+        'layer:curve',
+      ]);
+    }
+  });
+
   it('sets only the white balance when asked', async () => {
     const { ports } = windowFor();
     const flow = await autoSettingsFlow(EMPTY, ports, ['white-balance']);

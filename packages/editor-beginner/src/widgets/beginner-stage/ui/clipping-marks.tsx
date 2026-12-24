@@ -1,11 +1,11 @@
 'use client';
 
+import { holdsPhotos } from '@photo/doc';
 import { cn, type Photo, useHeldTool, useProposalStore } from '@photo/editor';
 import type { ClipView } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
 import { isEmpty } from '../../../shared/lib/histogram';
-import { holdsPhotos } from '../../../shared/lib/other-photos';
 import { markedView, useClipping } from '../../../shared/model/clipping';
 import { toolWithOptions } from '../../../shared/model/column';
 import {

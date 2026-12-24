@@ -307,3 +307,20 @@ export async function levelsOf(
   if (!levels) throw new Error('The photo could not be counted.');
   return { frame: { width, height }, levels };
 }
+
+/** Read this large on the long side, to tell whether the photo as opened is one color. */
+const OPENED_SIDE = 1024;
+
+/** The levels of the photo as it was opened (`PhotoPorts.openedLevels`): none of its steps are waited for. */
+export async function openedLevelsOf(photoId: string): Promise<LevelCounts> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  void renderEngine.open(photoId, photo.source.blob);
+  const { levels } = await renderEngine.count(photoId, {
+    key: 'source',
+    side: OPENED_SIDE,
+    whole: true,
+  });
+  if (!levels) throw new Error('The photo could not be counted.');
+  return levels;
+}

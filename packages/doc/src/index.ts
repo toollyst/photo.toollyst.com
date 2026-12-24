@@ -154,6 +154,7 @@ export {
   DEFAULT_BOOK,
   normalizeBookSettings,
 } from './book';
+export { hasBlankBottom, holdsPhotos, isOneColor } from './bottom';
 export {
   type BrushPreset,
   brushesOf,
@@ -703,16 +704,25 @@ export {
   releaseFromPath,
 } from './objects-on-path';
 export {
+  GRADING_TOOL,
+  GRAY_TOOL,
+  grayStep,
   type HeldOwn,
   heldOwn,
+  isGrayedOut,
   isOwnTool,
+  MIXER_TOOL,
   ownEnd,
   ownIndex,
+  ownPlace,
   ownSettings,
   ownStep,
   ownSteps,
   ownStepsByTool,
+  ownStepsOf,
+  POINT_COLOR_TOOL,
 } from './own';
+export { pickPointColor, switchGray } from './own-color';
 export {
   type OwnValue,
   ownValue,

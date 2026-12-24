@@ -137,3 +137,33 @@ describe('the layer stack of 30,000 layers', () => {
     );
   });
 });
+
+it('marks a color the photo’s Black & white leaves nothing: it isn’t hidden', () => {
+  const photo = photoOf(1);
+  const own = (toolId: string, enabled = true): Step => ({
+    id: toolId,
+    toolId,
+    values: {},
+    enabled,
+  });
+  const rows = (gray: boolean) =>
+    stackRows(
+      {
+        ...photo,
+        steps: [
+          own('layer:black-white', gray),
+          own('layer:mixer'),
+          own('layer:point-color', false),
+          ...photo.steps,
+        ],
+      },
+      undefined,
+    ).map(({ key, hide, grayed }) => [key, hide?.enabled, grayed]);
+  expect(rows(true).slice(1)).toEqual([
+    ['layer:point-color', false, undefined],
+    ['layer:mixer', true, true],
+    ['layer:black-white', true, undefined],
+    ['source', undefined, undefined],
+  ]);
+  expect(rows(false)[2]).toEqual(['layer:mixer', true, undefined]);
+});

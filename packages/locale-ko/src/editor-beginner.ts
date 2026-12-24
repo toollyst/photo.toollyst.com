@@ -18,6 +18,7 @@ export const editorBeginner: Messages = {
 
   // widgets/layer-stack
   'This layer couldn’t be drawn': '이 레이어를 그리지 못했습니다',
+  'Off in black & white': '흑백이라 걸리지 않음',
   '{layer} couldn’t be drawn: see why':
     '{layer} 레이어를 그리지 못했습니다: 이유 보기',
   'Layers. {layer} couldn’t be drawn':

@@ -1,4 +1,4 @@
-import { groupChain } from '@photo/doc';
+import { groupChain, isGrayedOut } from '@photo/doc';
 import {
   BOARD_TOOL,
   failureIn,
@@ -28,6 +28,8 @@ export type StackRow = {
   lock?: { locked: boolean; target: { stepId: string } | { groupId: string } };
   /** Why it, or what is on it, couldn't be drawn (as the engine says it), each once: that isn't in the picture. */
   failed?: string[];
+  /** It isn't drawn, though it isn't hidden: the photo's Black & white left it no color. */
+  grayed?: boolean;
   /** How many layers it is in: a layer in a layer is listed under it. */
   depth: number;
 };
@@ -107,6 +109,9 @@ export function stackRows(
             hide: { enabled: step.enabled, index },
             lock: { locked: !!step.locked, target: { stepId: step.id } },
             ...failedAs(failed.get(step.id)),
+            ...(step.enabled && isGrayedOut(photo, step)
+              ? { grayed: true }
+              : {}),
             depth,
           },
         ];
