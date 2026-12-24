@@ -453,7 +453,9 @@ export function describeArea(area: Area): JsonObject {
         ? 'earlier selection'
         : shape.kind === 'moved'
           ? 'transformed selection'
-          : shape.kind;
+          : 'antialias' in shape
+            ? `${shape.kind} (no antialias)`
+            : shape.kind;
     return op === 'add' ? what : `${op} ${what}`;
   };
   return {

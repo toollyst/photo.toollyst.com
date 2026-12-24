@@ -254,6 +254,30 @@ export function transformSelection(
   return area ? areaEdit(photo, 'Transform selection', area) : null;
 }
 
+/**
+ * The selection pushed by `by` pixels (whole ones) of a picture `frame`
+ * big, counted from where it was, `from`: an arrow key pressed on is one
+ * undo, and shapes that touch stay together however many times. Null
+ * without a selection.
+ */
+export function nudgeArea(
+  photo: PhotoDocument,
+  from: Area,
+  by: { x: number; y: number },
+  frame: Size,
+): Edit<true> | null {
+  if (!photo.area) return null;
+  const moved = transformArea(
+    from,
+    { x: by.x / frame.width, y: by.y / frame.height },
+    frame,
+  );
+  return {
+    ...areaEdit(photo, 'Move selection', moved ?? from),
+    key: 'area:nudge',
+  };
+}
+
 /** Selects nothing. */
 export const clearArea = (photo: PhotoDocument): Edit<true> | null =>
   photo.area ? areaEdit(photo, 'Deselect', null) : null;
@@ -372,6 +396,58 @@ export function areaJob(
   area: Area | undefined = photo.area,
 ): AreaJob | null {
   return area ? { ...drawOf(photo, area), under: visibleJobs(photo) } : null;
+}
+
+/**
+ * What a picture of `area` is made of: its shapes, and what they look at
+ * with the values it has now, by what it is (a layer alone, the picture
+ * up to a step, all that shows). The same, the picture is the same (on a
+ * canvas of the same size); layers it doesn't look at may change.
+ */
+export function areaLooks(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  area: Area,
+): { area: Area; at: Record<string, StepJob[]> } {
+  const at: Record<string, StepJob[]> = {};
+  const end = zoneSpans(photo).layer[1];
+  const alone = (id: string) => {
+    at[`layer ${id}`] ??= aloneJobs(photo, id);
+  };
+  const look = (each: AreaShape | AreaModify) => {
+    if (!LOOKING.has(each.kind)) return;
+    const { from, upTo } = each as { from?: string; upTo?: string };
+    if (from) return alone(from);
+    const top = photo.steps.findIndex((step) => step.id === upTo);
+    // Its step gone, or an export's: all that shows, as `lookingJob`.
+    if (top < 0 || top >= end) at.all ??= visibleJobs(photo);
+    else {
+      at[`up to ${upTo}`] ??= photo.steps
+        .slice(0, top + 1)
+        .map((step) => jobOf(photo, step));
+    }
+  };
+  const visit = (each: Area) => {
+    each.modify?.forEach(look);
+    for (const { shape } of each.parts) {
+      switch (shape.kind) {
+        case 'layer':
+          alone(shape.id);
+          break;
+        case 'area':
+        case 'moved':
+          visit(shape.area);
+          break;
+        case 'calc':
+          visit(shape.source);
+          visit(shape.onto);
+          break;
+        default:
+          look(shape);
+      }
+    }
+  };
+  visit(area);
+  return { area, at };
 }
 
 /*
@@ -525,7 +601,10 @@ export function simpleAreaMask(area: Area): AreaMask | null {
   if (op !== 'add') return null;
   const { feather, invert } = area;
   if (shape.kind === 'rect' || shape.kind === 'ellipse') {
-    return { kind: shape.kind, rect: shape.rect, feather, invert };
+    // A mask of its own kind is always smooth.
+    return isVectorArea(area)
+      ? { kind: shape.kind, rect: shape.rect, feather, invert }
+      : null;
   }
   // A selection painted by hand is a brush mask.
   if (shape.kind === 'paint') {
@@ -549,14 +628,13 @@ export async function areaMaskFor(
   const { area } = photo;
   if (!area) return null;
   const simple = simpleAreaMask(area);
-  if (simple) return simple;
+  if (simple)
+    return 'rect' in simple && isOff(simple.rect) ? rest(area) : simple;
   const path = await areaPath(area, tools.frame, tools.combine);
   if (path) {
     return path.length
       ? { kind: 'path', path, feather: area.feather, invert: area.invert }
-      : area.invert
-        ? { kind: 'rect', rect: FULL, feather: 0, invert: false }
-        : null;
+      : rest(area);
   }
   const job = areaJob(photo, area);
   const assetId = job ? await tools.maskAsset(job) : null;
@@ -564,6 +642,14 @@ export async function areaMaskFor(
 }
 
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
+
+/** Whether a box is wholly off the picture. */
+const isOff = ({ x, y, width, height }: Rect) =>
+  x >= 1 || y >= 1 || x + width <= 0 || y + height <= 0;
+
+/** The mask of an area whose shapes hold nothing: all of the picture when it is inverted. */
+const rest = ({ invert }: Area): AreaMask | null =>
+  invert ? { kind: 'rect', rect: FULL, feather: 0, invert: false } : null;
 
 /** The picture in its own 0–1 units: what a path in them is placed on. */
 const PICTURE = { width: 1, height: 1 };

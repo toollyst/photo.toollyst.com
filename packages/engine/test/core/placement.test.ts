@@ -26,6 +26,7 @@ import {
 } from '../../src/core/placement';
 import type { Placement } from '../../src/core/types';
 import { boxToImage, imageToBox } from '../../src/core/vector-path';
+import { MASK_PROPS } from '../../src/layers/mask';
 import { normalizeValue, prop } from '../../src/schema';
 
 const image = { width: 800, height: 500 };
@@ -65,6 +66,21 @@ describe('rect: size', () => {
     for (const kind of ['rect', 'ellipse', 'radial']) {
       const area = normalizeAreaShape({ kind, rect: row, feather: 0 });
       expect(area && 'rect' in area && area.rect.height).toBe(8 / 8100);
+    }
+  });
+});
+
+describe('rect: a mask’s', () => {
+  it('is where the selection it was made of is, past the picture too', () => {
+    const { maskArea } = MASK_PROPS;
+    for (const rect of [
+      { x: -0.2, y: 0.1, width: 0.5, height: 0.5 },
+      // A sliver of it left on the picture, and none.
+      { x: -0.497, y: 0, width: 0.5, height: 1 },
+      { x: 1.2, y: 0, width: 0.5, height: 1 },
+      { x: -10, y: -10, width: 30, height: 30 },
+    ]) {
+      expect(normalizeValue(maskArea, rect)).toEqual(rect);
     }
   });
 });

@@ -119,17 +119,14 @@ const everyPoint = (path: PathData) =>
 
 /** The box around a path's points and handles (a curve stays inside it). */
 export function pathExtent(path: PathData): Rect {
-  const all = everyPoint(path);
-  const xs = all.map((point) => point.x);
-  const ys = all.map((point) => point.y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return {
-    x,
-    y,
-    width: Math.max(...xs) - x,
-    height: Math.max(...ys) - y,
-  };
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y } of everyPoint(path)) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x);
+    bottom = Math.max(bottom, y);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /** A point moved by `map`, its curve handles with it. */

@@ -919,25 +919,38 @@ export function propInput(spec: PropSpec): z.ZodType | null {
       ).describe(describe(spec));
     }
     case 'rect':
-      return spec.free
+      return spec.free === 'anywhere'
         ? z
             .object({
-              x: unit(-16, 1, 'Left edge'),
-              y: unit(-16, 1, 'Top edge'),
-              width: unit(MIN_PLACEMENT, 16, 'Width'),
-              height: unit(MIN_PLACEMENT, 16, 'Height'),
+              x: z.number().describe('Left edge, 0–1 of the image.'),
+              y: z.number().describe('Top edge, 0–1 of the image.'),
+              width: z.number().positive().describe('Width, 0–1.'),
+              height: z.number().positive().describe('Height, 0–1.'),
             })
             .describe(
               describe(spec, 'An area of the image; it may reach past it.'),
             )
-        : z
-            .object({
-              x: unit(0, 1, 'Left edge'),
-              y: unit(0, 1, 'Top edge'),
-              width: unit(MIN_PLACEMENT, 1, 'Width'),
-              height: unit(MIN_PLACEMENT, 1, 'Height'),
-            })
-            .describe(describe(spec, 'An area of the image, kept inside it.'));
+        : spec.free
+          ? z
+              .object({
+                x: unit(-16, 1, 'Left edge'),
+                y: unit(-16, 1, 'Top edge'),
+                width: unit(MIN_PLACEMENT, 16, 'Width'),
+                height: unit(MIN_PLACEMENT, 16, 'Height'),
+              })
+              .describe(
+                describe(spec, 'An area of the image; it may reach past it.'),
+              )
+          : z
+              .object({
+                x: unit(0, 1, 'Left edge'),
+                y: unit(0, 1, 'Top edge'),
+                width: unit(MIN_PLACEMENT, 1, 'Width'),
+                height: unit(MIN_PLACEMENT, 1, 'Height'),
+              })
+              .describe(
+                describe(spec, 'An area of the image, kept inside it.'),
+              );
     case 'transform':
       return z
         .object({

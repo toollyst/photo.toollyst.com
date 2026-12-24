@@ -1,6 +1,6 @@
 import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
 import { type Affine, invertAffine } from './affine';
-import { clamp, clampRect, MIN_PLACEMENT } from './geometry';
+import { anywhereRect, clamp, clampRect, MIN_PLACEMENT } from './geometry';
 import { normalizeStroke } from './stroke';
 import type { Line, Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
@@ -20,9 +20,16 @@ export const AREA_OPS = ['add', 'subtract', 'intersect'] as const;
 /** Add: also this. Subtract: not this. Intersect: only where this is too. */
 export type AreaOp = (typeof AREA_OPS)[number];
 
+/**
+ * An outline's edge: smooth, or, with `antialias` false, each pixel all in
+ * or all out (Photoshop's Anti-alias off). Said only by a shape without it.
+ */
+export type Edged = { antialias?: false };
+
 export type AreaShape =
+  /** A box, which may reach past the picture; so may an ellipse. */
   | { kind: 'rect'; rect: Rect }
-  | { kind: 'ellipse'; rect: Rect }
+  | ({ kind: 'ellipse'; rect: Rect } & Edged)
   /**
    * Lightroom's Linear Gradient: all in at the first point, fading to out
    * at the second, straight across the picture.
@@ -34,7 +41,7 @@ export type AreaShape =
    */
   | { kind: 'radial'; rect: Rect; feather: number }
   /** A freehand or polygon outline, closed, filled nonzero. */
-  | { kind: 'lasso'; path: PathData }
+  | ({ kind: 'lasso'; path: PathData } & Edged)
   /**
    * The main subject, as the cutout model finds it, in what it looks at
    * (`Sampled`).
@@ -233,16 +240,59 @@ export const VECTOR_AREA_KINDS: readonly AreaShape['kind'][] = [
 
 /**
  * Whether the area's shapes are all outlines (an earlier selection in it
- * hard-edged too), so it can be one vector path. Its own soft edge and
- * inversion a vector mask keeps as they are.
+ * without a soft edge too), so it moves point by point.
+ */
+export const isOutlineArea = (area: Area): boolean =>
+  everyOutline(area, () => true);
+
+/**
+ * Whether it can be one vector path: all outlines, every one smooth (a
+ * path's edge always is). Its own soft edge and inversion a vector mask
+ * keeps as they are.
  */
 export const isVectorArea = (area: Area): boolean =>
+  everyOutline(area, (shape) => (shape as Edged).antialias !== false);
+
+const everyOutline = (
+  area: Area,
+  take: (shape: AreaShape) => boolean,
+): boolean =>
   !area.modify?.length &&
   area.parts.every(({ shape }) =>
     shape.kind === 'area'
-      ? shape.area.feather === 0 && isVectorArea(shape.area)
-      : VECTOR_AREA_KINDS.includes(shape.kind),
+      ? shape.area.feather === 0 && everyOutline(shape.area, take)
+      : VECTOR_AREA_KINDS.includes(shape.kind) && take(shape),
   );
+
+/** Shapes and changes drawn from the picture's size alone, looking at nothing on it. */
+const ALONE: ReadonlySet<string> = new Set<
+  AreaShape['kind'] | AreaModify['kind']
+>([
+  'rect',
+  'ellipse',
+  'lasso',
+  'linear',
+  'radial',
+  'expand',
+  'contract',
+  'border',
+  'smooth',
+]);
+
+/** Whether the area is drawn from the picture's size alone, whatever is on it. */
+export const isAreaAlone = (area: Area): boolean =>
+  (area.modify ?? []).every(({ kind }) => ALONE.has(kind)) &&
+  area.parts.every(({ shape }) => {
+    switch (shape.kind) {
+      case 'area':
+      case 'moved':
+        return isAreaAlone(shape.area);
+      case 'calc':
+        return isAreaAlone(shape.source) && isAreaAlone(shape.onto);
+      default:
+        return ALONE.has(shape.kind);
+    }
+  });
 
 export const MAX_AREA_FEATHER = 50;
 export const DEFAULT_TOLERANCE = 32;
@@ -274,11 +324,15 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
     ...(isId(raw.from) ? { from: raw.from } : {}),
     ...(isId(raw.upTo) ? { upTo: raw.upTo } : {}),
   };
+  const edged: Edged = raw.antialias === false ? { antialias: false } : {};
   switch (raw.kind) {
     case 'rect':
+      return isRect(raw.rect)
+        ? { kind: 'rect', rect: anywhereRect(raw.rect) }
+        : null;
     case 'ellipse':
       return isRect(raw.rect)
-        ? { kind: raw.kind, rect: clampRect(raw.rect) }
+        ? { kind: 'ellipse', rect: anywhereRect(raw.rect), ...edged }
         : null;
     case 'linear': {
       const line = raw.line as Record<string, unknown> | null;
@@ -312,7 +366,7 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
       const closed = (path ?? [])
         .filter((subpath) => subpath.points.length >= 3)
         .map((subpath) => ({ ...subpath, closed: true }));
-      return closed.length ? { kind: 'lasso', path: closed } : null;
+      return closed.length ? { kind: 'lasso', path: closed, ...edged } : null;
     }
     case 'subject':
       return { kind: 'subject', ...sampled };

@@ -44,6 +44,8 @@ export const MASK_PROPS = {
     label: 'Mask frame',
     hint: 'Drag the frame on the photo.',
     default: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+    // A selection's may be past the picture, and what it hides with it.
+    free: 'anywhere',
     visible: maskIs('rect', 'ellipse'),
   }),
   maskLine: prop.line({

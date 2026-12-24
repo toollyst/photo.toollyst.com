@@ -35,6 +35,8 @@ export type MagneticLassoInput = {
   contrast?: number;
   /** The layer (or board) whose edges are followed alone; what shows when none. */
   from?: string;
+  /** Its edge not smoothed: each pixel all in or all out. */
+  antialias?: false;
   change?: AreaChange;
 };
 
@@ -51,7 +53,7 @@ async function edgeLine(
     width = 1,
     contrast = 10,
     from,
-  }: Omit<MagneticLassoInput, 'change'>,
+  }: Omit<MagneticLassoInput, 'change' | 'antialias'>,
   ports: Pick<PhotoPorts, 'pixels'>,
   closed: boolean,
 ): Promise<{ x: number; y: number }[] | null> {
@@ -102,7 +104,7 @@ const edgesRead = (from: string | undefined) => ({
  */
 export async function magneticLassoFlow(
   photo: PhotoDocument,
-  { change, ...input }: MagneticLassoInput,
+  { change, antialias, ...input }: MagneticLassoInput,
   ports: Pick<PhotoPorts, 'pixels'>,
 ): Promise<Flow<true>> {
   const outline = await edgeLine(photo, input, ports, true);
@@ -110,11 +112,18 @@ export async function magneticLassoFlow(
   if (outline.length < 3) return { problem: 'empty' };
   const path = [{ closed: true, points: outline }];
   return guarded(photo, edgesRead(input.from), (now) =>
-    selectArea(now, { kind: 'lasso', path }, change),
+    selectArea(
+      now,
+      { kind: 'lasso', path, ...(antialias === false ? { antialias } : {}) },
+      change,
+    ),
   );
 }
 
-export type MagneticPenInput = Omit<MagneticLassoInput, 'change'> & {
+export type MagneticPenInput = Omit<
+  MagneticLassoInput,
+  'change' | 'antialias'
+> & {
   /** Its outline's color and width (% of the picture's shorter side). */
   color: string;
   stroke: number;

@@ -56,6 +56,7 @@ export const savedDocument = (document: PhotoDocument): SavedDocument => ({
   steps: structuredClone(document.steps),
   groups: structuredClone(document.groups),
   selection: structuredClone(document.selection),
+  ...(document.area ? { area: structuredClone(document.area) } : {}),
   ...structuredClone(keptOf(document)),
 });
 
@@ -516,10 +517,13 @@ export function readDocument(kept: unknown): PhotoDocument {
       ),
     ),
   );
+  // What is selected on the picture; documents kept before had none.
+  const area = normalizeArea(document.area);
   return {
     steps,
     groups: typedGroups,
     selection: validSelection(picked, steps, typedGroups),
+    ...(area ? { area } : {}),
     ...keptOf({
       channels: channelsOf(document.channels),
       library: libraryOf(document.library),

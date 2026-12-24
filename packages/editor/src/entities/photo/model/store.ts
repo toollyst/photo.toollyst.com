@@ -226,6 +226,8 @@ type PhotoActions = {
   startDrag: (photoId: string) => Drag;
   /** A drag's changes undone without a trace; what others changed stays. */
   takeBack: (drag: Drag) => void;
+  /** The edit of `key` (one no other edit has) undone without a trace: it came to nothing. */
+  forgetEdit: (photoId: string, key: string) => void;
   setStepResult: (photoId: string, stepId: string, result: StepResult) => void;
   /**
    * Several steps' results at once, and their previews gone: a run of a
@@ -487,6 +489,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         },
       },
     }));
+    // Only what is selected on the picture goes back: the picture is the same.
+    if (samePicture(photo, snapshot)) return;
     pruneResults(photoId, steps);
     schedulePipeline(photoId);
   };
@@ -870,6 +874,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         else takeBackOn(id, syncedKey(drag.key), null);
       }
     },
+
+    forgetEdit: (photoId, key) => takeBackOn(photoId, key, null),
 
     setStepResult: (photoId, stepId, result) =>
       set((state) => {

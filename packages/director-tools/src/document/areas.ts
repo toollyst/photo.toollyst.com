@@ -95,6 +95,10 @@ const StrokeInput = strokeInput({
   erase: z.boolean().nullable().describe('paint: true takes away.'),
 }).describe('A stroke.');
 
+/** An outline's edge from the input: smooth unless it says not. */
+const edgeOf = (antialias: boolean | null | undefined) =>
+  antialias === false ? ({ antialias } as const) : {};
+
 /** A shape from select_area's flat input; throws saying what is missing. */
 function shapeOf(input: {
   kind: string;
@@ -107,19 +111,24 @@ function shapeOf(input: {
   strokes: { points: number[]; size: number; erase: boolean | null }[] | null;
   channel: (typeof AREA_CHANNELS)[number] | null;
   people: { person: number | null; parts: PersonPart[] | null } | null;
+  antialias?: boolean | null;
 }): AreaShape {
   const xy = (least: number): number[] => {
     if (input.xy && input.xy.length >= least) return input.xy;
     throw new Error(`A ${input.kind} selection needs xy (${least}+ numbers).`);
   };
   const from = input.layerId ? { from: input.layerId } : {};
+  const edge = edgeOf(input.antialias);
   switch (input.kind) {
     case 'all':
       return { kind: 'rect', rect: { x: 0, y: 0, width: 1, height: 1 } };
-    case 'rect':
+    case 'rect': {
+      const [x, y, width, height] = xy(4);
+      return { kind: 'rect', rect: { x, y, width, height } };
+    }
     case 'ellipse': {
       const [x, y, width, height] = xy(4);
-      return { kind: input.kind, rect: { x, y, width, height } };
+      return { kind: 'ellipse', rect: { x, y, width, height }, ...edge };
     }
     case 'linear': {
       const [x1, y1, x2, y2] = xy(4);
@@ -139,7 +148,7 @@ function shapeOf(input: {
       for (let i = 0; i + 1 < flat.length; i += 2) {
         points.push({ x: flat[i], y: flat[i + 1] });
       }
-      return { kind: 'lasso', path: [{ closed: true, points }] };
+      return { kind: 'lasso', path: [{ closed: true, points }], ...edge };
     }
     case 'subject':
       return { kind: 'subject', ...from };
@@ -386,6 +395,13 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             })
             .nullable()
             .describe('people: who, and which parts.'),
+          antialias: z
+            .boolean()
+            .nullable()
+            .optional()
+            .describe(
+              'ellipse, lasso, magnetic: false for a hard edge, each pixel all in or all out; null for a smooth one.',
+            ),
           mask: z
             .string()
             .min(1)
@@ -418,6 +434,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
                 points,
                 ...(input.tolerance !== null ? { width: input.tolerance } : {}),
                 ...(input.layerId ? { from: input.layerId } : {}),
+                ...edgeOf(input.antialias),
                 change: how,
               },
               deps.ports(context, photo.id),

@@ -59,6 +59,17 @@ export function clampFreeRect(rect: Rect): Rect {
   };
 }
 
+/**
+ * A box anywhere, past the image or wholly off it, as it was drawn (a
+ * selection, the mask made of one): only never flat.
+ */
+export const anywhereRect = (rect: Rect): Rect => ({
+  x: rect.x,
+  y: rect.y,
+  width: Math.max(rect.width, MIN_PLACEMENT),
+  height: Math.max(rect.height, MIN_PLACEMENT),
+});
+
 /** The longest canvas side, in pixels. */
 export const MAX_CANVAS = 16384;
 

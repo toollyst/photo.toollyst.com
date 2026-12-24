@@ -87,12 +87,45 @@ describe('Transform Selection', () => {
     expect(part.shape.path[0].points[0].in).toBeTruthy();
   });
 
-  it('a box moved off the picture becomes an outline that reaches past it', () => {
-    const moved = transformArea(box(0.5, 0.5, 0.5, 0.5), { x: 0.25 }, FRAME);
-    const [part] = moved?.parts ?? [];
-    expect(part.shape.kind).toBe('lasso');
-    if (part.shape.kind !== 'lasso') return;
-    expect(Math.max(...part.shape.path[0].points.map((p) => p.x))).toBe(1.25);
+  it('a box moved off the picture is still that box, and comes back as it was', () => {
+    const start = box(0.5, 0.5, 0.5, 0.5);
+    const moved = transformArea(start, { x: 0.75 }, FRAME);
+    expect(moved?.parts[0].shape).toEqual({
+      kind: 'rect',
+      rect: { x: 1.25, y: 0.5, width: 0.5, height: 0.5 },
+    });
+    expect(transformArea(moved as Area, { x: -0.75 }, FRAME)).toEqual(start);
+    // As thin as a pixel, too.
+    const row = transformArea(box(0, 0.5, 1, 0.001), { y: 0.25 }, FRAME);
+    expect(row?.parts[0].shape.kind).toBe('rect');
+  });
+
+  it('moves the points of a shape without a smooth edge, which stays without one', () => {
+    const hard: Area = {
+      parts: [
+        {
+          op: 'add',
+          shape: {
+            kind: 'ellipse',
+            antialias: false,
+            rect: { x: 0.25, y: 0, width: 0.5, height: 1 },
+          },
+        },
+      ],
+      feather: 0,
+      invert: false,
+    };
+    const moved = transformArea(hard, { x: 0.1 }, FRAME);
+    expect(moved?.parts[0].shape).toMatchObject({
+      kind: 'ellipse',
+      antialias: false,
+      rect: { width: 0.5 },
+    });
+    const turned = transformArea(hard, { rotate: 30 }, FRAME);
+    expect(turned?.parts[0].shape).toMatchObject({
+      kind: 'lasso',
+      antialias: false,
+    });
   });
 
   it('moves a selection that is not outlines as a whole, and again into one map', () => {

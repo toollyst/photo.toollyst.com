@@ -274,12 +274,20 @@ function reframeStrokes(strokes: Stroke[], how: Reframe): Stroke[] {
   });
 }
 
+/** A selection's box on its pixels, not rounded: its edges are pixels' own, and a share cut short falls between them. */
+const pixelBox = ({ from, to, at }: Reframe, value: Rect): Rect => ({
+  x: (value.x * from.width + at.x) / to.width,
+  y: (value.y * from.height + at.y) / to.height,
+  width: (value.width * from.width) / to.width,
+  height: (value.height * from.height) / to.height,
+});
+
 /** A selection's shape after the canvas changes size around it, on its pixels. */
 function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
   switch (shape.kind) {
     case 'rect':
     case 'ellipse':
-      return { ...shape, rect: box(how, shape.rect) };
+      return { ...shape, rect: pixelBox(how, shape.rect) };
     case 'lasso':
       return {
         ...shape,
@@ -513,21 +521,33 @@ export function keepLayersOnCrop(
   after: PhotoDocument,
   source: Size,
 ): Step[] {
+  const how = cropReframe(before, after, source);
+  return how ? reframeSteps(after, how) : after.steps;
+}
+
+/** How the canvas moves when only crops change it; null when they are the same, or another canvas step is on. */
+function cropReframe(
+  before: PhotoDocument,
+  after: PhotoDocument,
+  source: Size,
+): Reframe | null {
   const from = cropFrame(before, source);
   const to = cropFrame(after, source);
-  if (!from || !to) return after.steps;
-  return reframeSteps(after, {
+  if (!from || !to) return null;
+  const how: Reframe = {
     from: { width: from.width, height: from.height },
     to: { width: to.width, height: to.height },
     at: { x: from.x - to.x, y: from.y - to.y },
     anchored: 'follow',
-  });
+  };
+  return unchanged(how) ? null : how;
 }
 
 /**
- * The document an edit leaves (`settle`), its layers kept on the photo's
- * pixels when the edit changes the crops (`keepLayersOnCrop`; `source` is
- * the photo's size). An edit already `placed` stays as it is.
+ * The document an edit leaves (`settle`), its layers and its selection
+ * kept on the photo's pixels when the edit changes the crops
+ * (`keepLayersOnCrop`; `source` is the photo's size). A selection the edit
+ * sets is where it says; an edit already `placed` stays as it is.
  */
 export function settleOn(
   photo: PhotoDocument,
@@ -535,7 +555,14 @@ export function settleOn(
   source: Size,
 ): PhotoDocument {
   const settled = settle(photo, edit);
-  return edit.placed
-    ? settled
-    : { ...settled, steps: keepLayersOnCrop(photo, settled, source) };
+  const how = edit.placed ? null : cropReframe(photo, settled, source);
+  if (!how) return settled;
+  const { area } = settled;
+  return {
+    ...settled,
+    steps: reframeSteps(settled, how),
+    ...(area && edit.area === undefined
+      ? { area: reframeArea(area, how) }
+      : {}),
+  };
 }

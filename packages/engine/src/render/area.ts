@@ -1,6 +1,7 @@
 import type { Area, AreaShape, Sampled } from '../core/area';
 import { areaMatrixPixels } from '../core/area-transform';
 import type { Rect } from '../core/types';
+import { pathExtent } from '../core/vector-path';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
@@ -174,6 +175,22 @@ function gridCanvas(
   return canvas;
 }
 
+/** A shape drawn without a smooth edge: each pixel in `within` (0–1) all in, from half on, or all out. */
+function harden(context: OffscreenCanvasRenderingContext2D, within: Rect) {
+  const { width, height } = context.canvas;
+  const x = Math.max(0, Math.floor(within.x * width) - 1);
+  const y = Math.max(0, Math.floor(within.y * height) - 1);
+  const w =
+    Math.min(width, Math.ceil((within.x + within.width) * width) + 1) - x;
+  const h =
+    Math.min(height, Math.ceil((within.y + within.height) * height) + 1) - y;
+  if (w <= 0 || h <= 0) return;
+  const pixels = context.getImageData(x, y, w, h);
+  const { data } = pixels;
+  for (let i = 3; i < data.length; i += 4) data[i] = data[i] >= 128 ? 255 : 0;
+  context.putImageData(pixels, x, y);
+}
+
 /** One shape, opaque where it is, on a canvas the picture's size. */
 async function shapeCanvas(
   shape: AreaShapeJob,
@@ -185,12 +202,17 @@ async function shapeCanvas(
   context.fillStyle = '#000';
   switch (shape.kind) {
     case 'rect':
-    case 'ellipse': {
+    case 'ellipse':
       fillBox(context, shape.kind, shape.rect, width, height);
+      if (shape.kind === 'ellipse' && shape.antialias === false) {
+        harden(context, shape.rect);
+      }
       return canvas;
-    }
     case 'lasso':
       fillPath(context, shape.path, width, height);
+      if (shape.antialias === false) {
+        harden(context, pathExtent(shape.path));
+      }
       return canvas;
     case 'linear':
       fillLinear(context, shape.line, width, height);

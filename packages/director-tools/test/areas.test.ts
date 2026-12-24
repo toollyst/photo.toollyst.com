@@ -90,6 +90,36 @@ describe('selecting an area', () => {
     ).rejects.toThrow('amount');
   });
 
+  test('draws a hard edge when asked, and says which shapes have one', async () => {
+    const { window, call } = await setUp();
+    await call('select_area', {
+      ...SELECT,
+      kind: 'ellipse',
+      how: 'replace',
+      xy: [-0.2, 0.1, 0.5, 0.5],
+      antialias: false,
+    });
+    await call('select_area', {
+      ...SELECT,
+      kind: 'lasso',
+      how: 'add',
+      xy: [0.5, 0.5, 0.9, 0.5, 0.9, 0.9],
+      antialias: true,
+    });
+    expect(documentOf(window)?.area?.parts.map((part) => part.shape)).toEqual([
+      {
+        kind: 'ellipse',
+        rect: { x: -0.2, y: 0.1, width: 0.5, height: 0.5 },
+        antialias: false,
+      },
+      { kind: 'lasso', path: [expect.objectContaining({ closed: true })] },
+    ]);
+    const photo = await call('get_photo', { photoId: null, detail: null });
+    expect(photo.data.area).toEqual({
+      shapes: 'ellipse (no antialias), lasso',
+    });
+  });
+
   test('makes, combines and changes the selection, which get_photo shows', async () => {
     const { window, call } = await setUp();
     const made = await call('select_area', {

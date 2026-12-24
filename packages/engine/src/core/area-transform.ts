@@ -9,7 +9,12 @@ import {
   skewYAffine,
   translateAffine,
 } from './affine';
-import { type Area, type AreaShape, isVectorArea, normalizeArea } from './area';
+import {
+  type Area,
+  type AreaShape,
+  isOutlineArea,
+  normalizeArea,
+} from './area';
 import { MAX_SKEW } from './placement';
 import type { Rect, Size } from './types';
 import { mapPath, type PathData, type PathXY } from './vector-path';
@@ -173,27 +178,20 @@ function movedShape(shape: AreaShape, matrix: Affine): AreaShape {
         width: Math.abs(b.x - a.x),
         height: Math.abs(b.y - a.y),
       };
-      // Still a box on the picture: still a box (else an outline, which may reach past it).
-      if (
-        square &&
-        rect.x >= 0 &&
-        rect.y >= 0 &&
-        rect.x + rect.width <= 1 + EPSILON &&
-        rect.y + rect.height <= 1 + EPSILON &&
-        Math.min(rect.width, rect.height) >= 0.01
-      ) {
-        return { kind: shape.kind, rect };
-      }
+      // Neither turned nor slanted, it is a box still, wherever it is.
+      if (square) return { ...shape, rect };
+      const { rect: _, ...kept } = shape;
       const path =
         shape.kind === 'rect' ? boxPath(shape.rect) : ellipsePath(shape.rect);
       return {
+        ...kept,
         kind: 'lasso',
         path: mapPath(path, (p) => affinePoint(matrix, p)),
       };
     }
     case 'lasso':
       return {
-        kind: 'lasso',
+        ...shape,
         path: mapPath(shape.path, (p) => affinePoint(matrix, p)),
       };
     case 'area':
@@ -256,8 +254,8 @@ export function transformArea(
   transform: AreaTransform,
   frame: Size,
 ): Area | null {
-  const vector = isVectorArea(area);
-  const box = vector ? outlineBox(area) : null;
+  const outlines = isOutlineArea(area);
+  const box = outlines ? outlineBox(area) : null;
   const origin =
     transform.origin ??
     (box
@@ -265,7 +263,7 @@ export function transformArea(
       : { x: 0.5, y: 0.5 });
   const matrix = areaTransformMatrix(transform, frame, origin);
   if (!matrix) return null;
-  if (vector) return normalizeArea(movedOutlines(area, matrix));
+  if (outlines) return normalizeArea(movedOutlines(area, matrix));
   // Moved again: one map after the other, not one inside another.
   const [only] = area.parts;
   if (

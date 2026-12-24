@@ -7,6 +7,7 @@ import {
   normalizeFreeformPoints,
 } from '../core/freeform-gradient';
 import {
+  anywhereRect,
   clamp,
   clampFreeRect,
   clampPlacement,
@@ -111,8 +112,11 @@ export type ColorProp = Base<string> & {
 
 export type RectProp = Base<Rect> & {
   type: 'rect';
-  /** May reach past the image (`clampFreeRect`), else kept inside it. */
-  free?: boolean;
+  /**
+   * May reach past the image, a part of it always on it (`clampFreeRect`),
+   * or be `anywhere` (`anywhereRect`); else kept inside it.
+   */
+  free?: boolean | 'anywhere';
 };
 
 /** Where an overlay sits and how it is turned. Dragged on the canvas. */
@@ -665,9 +669,11 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
     case 'rect':
       return isRect(value)
-        ? spec.free
-          ? clampFreeRect(value)
-          : clampRect(value)
+        ? spec.free === 'anywhere'
+          ? anywhereRect(value)
+          : spec.free
+            ? clampFreeRect(value)
+            : clampRect(value)
         : spec.default;
     case 'transform':
       // Any size and anywhere (clampPlacement), so only a number that is one.

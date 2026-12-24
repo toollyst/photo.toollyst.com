@@ -467,6 +467,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Photoshop’s Anti-alias, off: an ellipse’s or a lasso’s edge all in or all out',
+    tool: 'select_area',
+    names: ['antialias'],
+  },
+  {
     what: 'Photoshop’s Magnetic Lasso: along the edges near the points',
     tool: 'select_area',
     names: ['"magnetic"'],

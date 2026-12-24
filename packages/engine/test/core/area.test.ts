@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   areaAssets,
   areaUsesModel,
+  isOutlineArea,
   isVectorArea,
   normalizeArea,
   normalizeAreaModify,
@@ -129,7 +130,7 @@ describe('the area model', () => {
       parts: [
         {
           op: 'add',
-          shape: { kind: 'rect', rect: { x: 0, y: 0, width: 1, height: 0.5 } },
+          shape: { kind: 'rect', rect: { x: -1, y: 0, width: 2, height: 0.5 } },
         },
         {
           op: 'add',
@@ -143,6 +144,82 @@ describe('the area model', () => {
       invert: false,
     });
     expect(normalizeArea({ parts: [] })).toBeNull();
+  });
+
+  it('keeps a rectangle or ellipse past the picture as it was drawn', () => {
+    // Partly off, larger than the picture, wholly off it, a pixel thin.
+    const boxes = [
+      { x: -0.2, y: 0.1, width: 0.5, height: 0.5 },
+      { x: -0.5, y: -0.5, width: 2, height: 2 },
+      { x: 1.5, y: 0, width: 0.5, height: 0.5 },
+      { x: 0.99999, y: 0.5, width: 1 / 8100, height: 0.2 },
+    ];
+    for (const kind of ['rect', 'ellipse'] as const) {
+      for (const rect of boxes) {
+        const area = normalizeArea({
+          parts: [{ op: 'add', shape: { kind, rect } }],
+        });
+        expect(area?.parts[0].shape).toEqual({ kind, rect });
+      }
+    }
+    // As an agent may send it: never flat.
+    const flat = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'rect', rect: { x: 0, y: 0, width: -1, height: 0 } },
+        },
+      ],
+    });
+    expect(flat?.parts[0].shape).toEqual({
+      kind: 'rect',
+      rect: { x: 0, y: 0, width: 1 / 16384, height: 1 / 16384 },
+    });
+  });
+
+  it('keeps a shape drawn without a smooth edge so: outlines still, but no vector path', () => {
+    const lasso = {
+      kind: 'lasso',
+      antialias: false,
+      path: [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 0, y: 1 },
+          ],
+        },
+      ],
+    };
+    const hard = normalizeArea({ parts: [{ op: 'add', shape: lasso }] });
+    expect(hard?.parts[0].shape).toEqual(lasso);
+    expect(hard && isOutlineArea(hard)).toBe(true);
+    expect(hard && isVectorArea(hard)).toBe(false);
+    // Smooth is what a shape is unless it says so, as before; a rectangle has none.
+    const smooth = normalizeArea({
+      parts: [
+        { op: 'add', shape: { ...lasso, antialias: true } },
+        {
+          op: 'add',
+          shape: {
+            kind: 'rect',
+            antialias: false,
+            rect: { x: 0, y: 0, width: 1, height: 1 },
+          },
+        },
+      ],
+    });
+    for (const part of smooth?.parts ?? []) {
+      expect('antialias' in part.shape).toBe(false);
+    }
+    expect(smooth && isVectorArea(smooth)).toBe(true);
+    // Inside an earlier selection too.
+    const kept = normalizeArea({
+      parts: [{ op: 'add', shape: { kind: 'area', area: hard } }],
+    });
+    expect(kept && isOutlineArea(kept)).toBe(true);
+    expect(kept && isVectorArea(kept)).toBe(false);
   });
 
   it('says whether it is all outlines', () => {
