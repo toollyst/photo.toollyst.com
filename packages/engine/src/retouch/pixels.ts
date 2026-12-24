@@ -25,6 +25,35 @@ export type LevelPixels = {
 /** A box in whole pixels. */
 export type PixelBox = { x: number; y: number; width: number; height: number };
 
+/** A value a pixel in `box` of a picture (it may hang over the edge), row by row: past the box, 0. */
+export type BoxValues<T extends Uint8Array | Float32Array> = {
+  box: PixelBox;
+  values: T;
+};
+
+/** What `part` holds in `box`, 0 where it does not reach. */
+export function valuesIn<T extends Uint8Array | Float32Array>(
+  { box: from, values }: BoxValues<T>,
+  box: PixelBox,
+): T {
+  const out = new (values.constructor as new (length: number) => T)(
+    box.width * box.height,
+  );
+  const left = Math.max(from.x, box.x);
+  const right = Math.min(from.x + from.width, box.x + box.width);
+  const top = Math.max(from.y, box.y);
+  const bottom = Math.min(from.y + from.height, box.y + box.height);
+  if (right <= left) return out;
+  for (let y = top; y < bottom; y++) {
+    const row = (y - from.y) * from.width - from.x;
+    out.set(
+      values.subarray(row + left, row + right),
+      (y - box.y) * box.width + left - box.x,
+    );
+  }
+  return out;
+}
+
 export const blankPixels = (width: number, height: number): Pixels => ({
   width,
   height,

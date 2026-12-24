@@ -6,6 +6,7 @@ import {
   holeOfAlpha,
   holeOnSquare,
 } from '../../src/layers/inpaint/parts';
+import { valuesIn } from '../../src/retouch/pixels';
 import { boxHole } from '../retouch/helpers';
 
 /*
@@ -74,13 +75,15 @@ describe('fillParts', () => {
     expect(count(parts[0].own) + count(parts[1].own)).toBe(count(hole));
   });
 
-  it('gives the same parts looking only in a box the hole is in', () => {
+  it('gives the same parts of a hole told only in a box it is in', () => {
     const hole = boxHole(200, 160, { x: 40, y: 30, width: 10, height: 8 });
     const extra = boxHole(200, 160, { x: 150, y: 120, width: 6, height: 6 });
     for (let i = 0; i < hole.length; i++) hole[i] |= extra[i];
+    const whole = { x: 0, y: 0, width: 200, height: 160 };
     const within = { x: 30, y: 20, width: 140, height: 120 };
+    const told = valuesIn({ box: whole, values: hole }, within);
     for (const settings of [TEXTURE, MODEL]) {
-      expect(fillParts(hole, 200, 160, settings, within)).toEqual(
+      expect(fillParts(told, 200, 160, settings, within)).toEqual(
         fillParts(hole, 200, 160, settings),
       );
     }
@@ -98,7 +101,7 @@ describe('fillParts', () => {
       }
     }
     expect(
-      fillParts(new Uint8Array(200 * 160), 200, 160, TEXTURE, within),
+      fillParts(new Uint8Array(140 * 120), 200, 160, TEXTURE, within),
     ).toEqual([]);
   });
 });

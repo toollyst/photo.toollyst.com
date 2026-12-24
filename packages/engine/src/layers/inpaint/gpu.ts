@@ -1,5 +1,4 @@
-import { drawnBoxOf } from '../../render/gpu/bounds';
-import { layerMaskOf, maskAboveIn } from '../../render/gpu/mask';
+import { holeOfMask, layerMaskOf } from '../../render/gpu/mask';
 import { gpuFill } from '../../render/gpu/patch-match';
 import {
   boxOfPicture,
@@ -69,39 +68,6 @@ async function removed(
 }
 
 /**
- * The largest float whose 255 times, as a float, is `FILLED` or less: a
- * mask alpha (0–1) is filled above it, as `holeOfAlpha` reads the 0–255
- * floats `maskAlphaOf` makes of it (the product is monotone).
- */
-const FILLED_ABOVE = (() => {
-  const bits = new Uint32Array([0]);
-  const value = new Float32Array(bits.buffer);
-  value[0] = FILLED / 255;
-  while (Math.fround(value[0] * 255) > FILLED) bits[0]--;
-  while (Math.fround(value[0] * 255) <= FILLED) bits[0]++;
-  bits[0]--;
-  return value[0];
-})();
-
-/**
- * Where `mask` is filled (1s) and the box round it, found and read off the
- * GPU only there, a byte a pixel. Null when nothing is filled.
- */
-async function holeOfMask(device: GPUDevice, mask: Picture) {
-  const drawn = await drawnBoxOf(device, mask, FILLED_ABOVE);
-  if (!drawn) return null;
-  const bytes = await maskAboveIn(device, mask, drawn, FILLED_ABOVE);
-  const hole = new Uint8Array(mask.width * mask.height);
-  for (let y = 0; y < drawn.height; y++) {
-    hole.set(
-      bytes.subarray(y * drawn.width, (y + 1) * drawn.width),
-      (y + drawn.y) * mask.width + drawn.x,
-    );
-  }
-  return { hole, drawn };
-}
-
-/**
  * The texture fill of `part` from what shows, on the GPU: the area read
  * (the input's own pixels, to the bit, when nothing else shows), its hole
  * filled there, and its box (where its pixels are) painted through the
@@ -161,10 +127,10 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
     context,
   );
   if (!mask) return retouch.painted;
-  const found = await holeOfMask(device, mask);
+  const hole = await holeOfMask(device, mask, FILLED);
   closePicture(device, mask);
-  if (!found) return retouch.painted;
-  const parts = fillParts(found.hole, width, height, props, found.drawn);
+  if (!hole) return retouch.painted;
+  const parts = fillParts(hole.values, width, height, props, hole.box);
   const byModel = props.fill === 'model';
   if (parts.length && !byModel) status('Filling the area…');
   // The fill reads the input as it is when only it shows (nothing painted

@@ -1,4 +1,5 @@
 import type { RenderContext } from '../../layers/define';
+import { type BoxValues, valuesIn } from '../../retouch/pixels';
 import {
   type MaskValues,
   MISSING_LAYER,
@@ -8,14 +9,13 @@ import {
 import { valueKey } from '../stroke-cache';
 import { blurPicture } from './blur';
 import { drawnBoxOf } from './bounds';
-import { BUFFER, MAP_READ } from './flags';
 import { keepDrawing, keptDrawing } from './kept-drawings';
 import { modelViewOf, subjectMaskOf } from './model-input';
+import { type PackedPass, packedIn } from './packed';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   bitmapOf,
   closePicture,
-  floatsOf,
   type Picture,
   type PictureBox,
   pictureOfBitmap,
@@ -118,6 +118,20 @@ const KEEP_INSIDE: PixelPass = {
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
   return vec4f(color.rgb, color.a * textureLoad(mask, here, 0).a);
+}
+`,
+};
+
+/** A mask's alpha read `x`, `y` away, clear past its edges. */
+const SHIFTED: PixelPass = {
+  name: 'mask: shifted',
+  values: ['x', 'y'],
+  pictures: ['mask'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  let at = vec2i(here) + vec2i(i32(values.x), i32(values.y));
+  if (any(at < vec2i(0)) || any(at >= vec2i(textureDimensions(mask)))) { return vec4f(0.0); }
+  return vec4f(0.0, 0.0, 0.0, textureLoad(mask, at, 0).a);
 }
 `,
 };
@@ -344,145 +358,83 @@ export async function maskAlphaIn(
   box: PictureBox,
   drawn: PictureBox | null,
 ): Promise<Float32Array> {
-  const out = new Float32Array(box.width * box.height);
-  if (!drawn) return out;
+  const none = () => new Float32Array(box.width * box.height);
+  if (!drawn) return none();
   const left = Math.max(box.x, drawn.x);
   const top = Math.max(box.y, drawn.y);
   const right = Math.min(box.x + box.width, drawn.x + drawn.width);
   const bottom = Math.min(box.y + box.height, drawn.y + drawn.height);
-  if (right <= left || bottom <= top) return out;
+  if (right <= left || bottom <= top) return none();
   const part = { x: left, y: top, width: right - left, height: bottom - top };
-  const floats = await floatsOf(device, mask, part);
-  for (let y = 0; y < part.height; y++) {
-    const row = (y + top - box.y) * box.width + left - box.x;
-    for (let x = 0; x < part.width; x++) {
-      out[row + x] = floats[(y * part.width + x) * 4 + 3];
-    }
-  }
-  return out;
+  const { words } = await packedIn(device, mask, part, ALPHA_BITS);
+  return valuesIn({ box: part, values: new Float32Array(words.buffer) }, box);
 }
 
-const ABOVE_WGSL = /* wgsl */ `
-struct U { x: u32, y: u32, width: u32, words: u32, rows: u32, above: f32 }
-@group(0) @binding(0) var mask: texture_2d<f32>;
-@group(0) @binding(1) var<storage, read_write> out: array<u32>;
-@group(0) @binding(2) var<uniform> u: U;
+/** A mask's alpha, every bit: a fourth of what reading its pixels brings. */
+const ALPHA_BITS: PackedPass = {
+  name: 'mask alpha',
+  each: 1,
+  code: /* wgsl */ `
+fn packed(c: vec4f, at: vec2u) -> u32 { return bitcast<u32>(c.a); }
+`,
+};
 
-// Four pixels of a row a thread, a byte each.
-@compute @workgroup_size(64, 4)
-fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= u.words || id.y >= u.rows) { return; }
-  var word = 0u;
-  for (var i = 0u; i < 4u; i++) {
-    let x = id.x * 4u + i;
-    if (x < u.width && textureLoad(mask, vec2u(u.x + x, u.y + id.y), 0).a > u.above) {
-      word |= 1u << (i * 8u);
-    }
-  }
-  out[id.y * u.words + id.x] = word;
-}
-`;
-
-const abovePipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
+const ABOVE: PackedPass = {
+  name: 'mask above',
+  each: 4,
+  code: /* wgsl */ `
+fn packed(c: vec4f, at: vec2u) -> u32 { return select(0u, 1u, c.a > values.x); }
+`,
+};
 
 /**
- * Where `mask`'s alpha is above `above` in `box`: a byte a pixel, 1 there
- * and 0 elsewhere, `box.width` to a row. Only those bytes are read off the
- * GPU, a band of rows at a time as a buffer may hold them.
+ * The largest float whose 255 times, as a float, is `level` or less: an
+ * alpha (0–1) is past it when its 0–255 float is past `level` (the product
+ * is monotone).
  */
-export async function maskAboveIn(
+function lastWithin(level: number): number {
+  const bits = new Uint32Array(1);
+  const value = new Float32Array(bits.buffer);
+  value[0] = level / 255;
+  while (Math.fround(value[0] * 255) > level) bits[0]--;
+  while (Math.fround(value[0] * 255) <= level) bits[0]++;
+  bits[0]--;
+  return value[0];
+}
+
+/**
+ * Where `mask` is past `faint` (0–255, as `maskAlphaOf`'s floats are), 1s
+ * in the smallest box round it: found and read off the GPU only there, a
+ * byte a pixel. Null when nothing is.
+ */
+export async function holeOfMask(
+  device: GPUDevice,
+  mask: Picture,
+  faint: number,
+): Promise<BoxValues<Uint8Array> | null> {
+  const above = lastWithin(faint);
+  const box = await drawnBoxOf(device, mask, above);
+  if (!box) return null;
+  const { words, stride } = await packedIn(device, mask, box, ABOVE, [above]);
+  const bytes = new Uint8Array(words.buffer);
+  const rows = { box: { ...box, width: stride * 4 }, values: bytes };
+  return { box, values: valuesIn(rows, box) };
+}
+
+/** `mask`'s alpha in `box`, moved by `shift` whole pixels, as a brush: a new picture the box's size. */
+export function shiftedMask(
   device: GPUDevice,
   mask: Picture,
   box: PictureBox,
-  above: number,
-): Promise<Uint8Array> {
-  let pipeline = abovePipelines.get(device);
-  if (!pipeline) {
-    pipeline = device.createComputePipeline({
-      label: 'mask above',
-      layout: 'auto',
-      compute: {
-        module: device.createShaderModule({
-          label: 'mask above',
-          code: ABOVE_WGSL,
-        }),
-        entryPoint: 'main',
-      },
-    });
-    abovePipelines.set(device, pipeline);
-  }
-  const words = Math.ceil(box.width / 4);
-  const most = Math.min(
-    device.limits.maxStorageBufferBindingSize,
-    device.limits.maxBufferSize,
+  shift: { x: number; y: number } = { x: 0, y: 0 },
+): Picture {
+  return runPixelPass(
+    device,
+    SHIFTED,
+    mask,
+    { x: box.x - shift.x, y: box.y - shift.y },
+    { pictures: { mask }, width: box.width, height: box.height },
   );
-  const bandRows = Math.max(1, Math.floor(most / (words * 4)));
-  const encoder = device.createCommandEncoder({ label: 'mask above' });
-  const bands: { y: number; rows: number; read: GPUBuffer }[] = [];
-  const made: GPUBuffer[] = [];
-  for (let y = 0; y < box.height; y += bandRows) {
-    const rows = Math.min(bandRows, box.height - y);
-    const size = words * 4 * rows;
-    const out = device.createBuffer({
-      size,
-      usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
-    });
-    const read = device.createBuffer({
-      size,
-      usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
-    });
-    const numbers = device.createBuffer({
-      size: 32,
-      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
-    });
-    const values = new ArrayBuffer(32);
-    new Uint32Array(values, 0, 5).set([
-      box.x,
-      box.y + y,
-      box.width,
-      words,
-      rows,
-    ]);
-    new Float32Array(values, 20, 1)[0] = above;
-    device.queue.writeBuffer(numbers, 0, values);
-    const pass = encoder.beginComputePass();
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(
-      0,
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: mask.texture.createView() },
-          { binding: 1, resource: { buffer: out } },
-          { binding: 2, resource: { buffer: numbers } },
-        ],
-      }),
-    );
-    pass.dispatchWorkgroups(Math.ceil(words / 64), Math.ceil(rows / 4));
-    pass.end();
-    encoder.copyBufferToBuffer(out, 0, read, 0, size);
-    bands.push({ y, rows, read });
-    made.push(out, numbers);
-  }
-  device.queue.submit([encoder.finish()]);
-  const bytes = new Uint8Array(box.width * box.height);
-  try {
-    await Promise.all(bands.map(({ read }) => read.mapAsync(MAP_READ)));
-    for (const { y, rows, read } of bands) {
-      const band = new Uint8Array(read.getMappedRange());
-      for (let row = 0; row < rows; row++) {
-        bytes.set(
-          band.subarray(row * words * 4, row * words * 4 + box.width),
-          (y + row) * box.width,
-        );
-      }
-      read.unmap();
-    }
-  } finally {
-    for (const { read } of bands) read.destroy();
-    for (const buffer of made) buffer.destroy();
-  }
-  return bytes;
 }
 
 /**

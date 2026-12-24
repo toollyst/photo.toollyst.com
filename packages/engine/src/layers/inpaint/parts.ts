@@ -1,6 +1,11 @@
 import { createCanvas } from '../../render/canvas';
 import { paintStrokes } from '../../render/mask-shapes';
-import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
+import {
+  boundsOf,
+  clipBox,
+  type PixelBox,
+  valuesIn,
+} from '../../retouch/pixels';
 import { holeRegions } from '../../retouch/regions';
 import { strokeBounds } from '../../retouch/strokes';
 import type { PropsOf } from '../../schema';
@@ -54,13 +59,11 @@ export function holeOfAlpha(alpha: ArrayLike<number>): Uint8Array {
 }
 
 /**
- * The box round the hole (1 = fill) on a `width`-wide picture and how many
- * pixels it has, looked for only in `within` (every pixel of it is there);
- * null for none. One pass over the rows, nothing copied.
+ * The box round the hole (1 = fill, over `within`) on the picture and how
+ * many pixels it has; null for none. One pass over the rows, nothing copied.
  */
 function holeIn(
   hole: Uint8Array,
-  width: number,
   within: PixelBox,
 ): { bounds: PixelBox; count: number } | null {
   let left = within.width;
@@ -68,8 +71,8 @@ function holeIn(
   let right = -1;
   let bottom = -1;
   let count = 0;
-  for (let y = within.y; y < within.y + within.height; y++) {
-    const row = y * width + within.x;
+  for (let y = 0; y < within.height; y++) {
+    const row = y * within.width;
     let first = -1;
     let last = -1;
     for (let x = 0; x < within.width; x++) {
@@ -89,7 +92,7 @@ function holeIn(
     : {
         bounds: {
           x: within.x + left,
-          y: top,
+          y: within.y + top,
           width: right - left + 1,
           height: bottom - top + 1,
         },
@@ -101,17 +104,18 @@ function holeIn(
  * The parts of `hole` (1 = fill) on a `width` × `height` picture, in the
  * order they are filled: the model fills each separate thing from what is
  * round it, at its own size; the texture fill fills the whole hole at
- * once. None when there is no hole; too large a hole is refused. With
- * `within` (a box every pixel of the hole is in), only it is looked at.
+ * once. None when there is no hole; too large a hole is refused. `within`:
+ * the box `hole` is of (all of the picture unless given), all of the hole
+ * in it.
  */
 export function fillParts(
   hole: Uint8Array,
   width: number,
   height: number,
   props: Props,
-  within?: PixelBox,
+  within: PixelBox = { x: 0, y: 0, width, height },
 ): FillPart[] {
-  const found = holeIn(hole, width, within ?? { x: 0, y: 0, width, height });
+  const found = holeIn(hole, within);
   if (!found) return [];
   const { bounds, count } = found;
   if (count > width * height * MOST) {
@@ -120,9 +124,14 @@ export function fillParts(
     );
   }
   const byModel = props.fill === 'model';
-  const regions = byModel ? holeRegions(hole, width, height) : null;
+  const regions = byModel
+    ? holeRegions(hole, within.width, within.height)
+    : null;
   const parts = regions
-    ? regions.boxes.map((box, i) => ({ box, label: i + 1 }))
+    ? regions.boxes.map(({ x, y, ...size }, i) => ({
+        box: { x: x + within.x, y: y + within.y, ...size },
+        label: i + 1,
+      }))
     : [{ box: bounds, label: 0 }];
   // Photoshop's sampling area: where the texture fill may take texture.
   const sampled =
@@ -160,17 +169,17 @@ export function fillParts(
       height,
     );
     if (!area) continue;
-    const own = new Uint8Array(area.width * area.height);
-    for (let y = 0; y < area.height; y++) {
-      const from: number = (y + area.y) * width + area.x;
-      if (!regions) {
-        own.set(hole.subarray(from, from + area.width), y * area.width);
-        continue;
-      }
-      for (let x = 0; x < area.width; x++) {
-        const at = from + x;
-        own[y * area.width + x] =
-          hole[at] && regions.labels[at] === label ? 1 : 0;
+    const own = regions
+      ? new Uint8Array(area.width * area.height)
+      : valuesIn({ box: within, values: hole }, area);
+    if (regions) {
+      // Its own pixels of the hole, all of them in its box.
+      for (let y = box.y; y < box.y + box.height; y++) {
+        const row = (y - within.y) * within.width - within.x;
+        const to = (y - area.y) * area.width - area.x;
+        for (let x = box.x; x < box.x + box.width; x++) {
+          if (regions.labels[row + x] === label) own[to + x] = 1;
+        }
       }
     }
     const avoid = sampled ? avoidIn(painted, area, props.sampling) : undefined;
