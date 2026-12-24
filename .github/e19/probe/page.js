@@ -1,21 +1,19 @@
-// Each case timed, and its floats held to the filter's before E-19 where asked.
+// How long each submit of the filter holds the GPU, told two ways: as the
+// engine hands them over, all of them at once (when each was asked, and
+// when the page heard it was done), and one at a time, each handed over
+// only when the one before it is done.
 (async () => {
-  const {
-    gpuDevice,
-    rankRows,
-    newPicture,
-    floatsOf,
-    closePicture,
-    rankPicture,
-    planesRank,
-    old,
-  } = api;
+  const { gpuDevice, rankRows, newPicture, closePicture, rankPicture } = api;
+  const { watchSubmits } = api;
   const d = await gpuDevice();
+  const q = d.queue;
+  const now = () => performance.now();
+  const tenth = (ms) => Math.round(ms * 10) / 10;
   const drawn = (name, width, height) => {
     const out = newPicture(d, width, height);
     for (let top = 0; top < height; top += 640) {
       const n = Math.min(640, height - top);
-      d.queue.writeTexture(
+      q.writeTexture(
         { texture: out.texture, origin: [0, top] },
         rankRows(name, width, top, n),
         { bytesPerRow: width * 16, rowsPerImage: n },
@@ -24,58 +22,118 @@
     }
     return out;
   };
-  const ways = {
-    old: (pic, r) => old.rankPicture(d, pic, r, 0.5),
-    now: (pic, r) => rankPicture(d, pic, r, 0.5),
-    as: (pic, r, how) => planesRank(d, pic, r, ((2 * r + 1) ** 2 - 1) / 2, how),
+  const own = {
+    submit: q.submit,
+    writeBuffer: q.writeBuffer,
+    onSubmittedWorkDone: q.onSubmittedWorkDone,
+    createBuffer: d.createBuffer,
   };
-  let at = '',
-    pic = null;
-  for (const c of ARGS) {
-    const {
-      picture = 'photo',
-      width = 6000,
-      height = 4000,
-      r,
-      way,
-      how = {},
-      runs = 3,
-      check,
-    } = c;
+
+  /** `run` as it is: each submit's [asked, done] from its start, and when its own code let go of the page. */
+  const atOnce = async (run) => {
+    const began = now();
+    const ends = [];
+    q.submit = (buffers) => {
+      const asked = now();
+      own.submit.call(q, buffers);
+      ends.push(
+        own.onSubmittedWorkDone
+          .call(q)
+          .then(() => [tenth(asked - began), tenth(now() - began)]),
+      );
+    };
+    let beats = 0;
+    let gap = 0;
+    let last = began;
+    const beat = setInterval(() => {
+      beats++;
+      gap = Math.max(gap, now() - last);
+      last = now();
+    }, 1);
+    const out = await run();
+    q.submit = own.submit;
+    const told = await Promise.all(ends);
+    clearInterval(beat);
+    closePicture(d, out);
+    return { told, beats, gap: tenth(gap) };
+  };
+
+  /** `run` with all it asks of the GPU done in order, a submit only once the one before is done: each one's ms. */
+  const oneByOne = async (run) => {
+    const ms = [];
+    let turn = Promise.resolve();
+    const then = (work) => {
+      turn = turn.then(work);
+      return turn;
+    };
+    q.submit = (buffers) => {
+      then(async () => {
+        const start = now();
+        own.submit.call(q, buffers);
+        await own.onSubmittedWorkDone.call(q);
+        ms.push(tenth(now() - start));
+      });
+    };
+    q.writeBuffer = (buffer, at, data) => {
+      const kept = data.slice();
+      then(() => own.writeBuffer.call(q, buffer, at, kept));
+    };
+    d.createBuffer = (descriptor) => {
+      const buffer = own.createBuffer.call(d, descriptor);
+      const { destroy, mapAsync } = buffer;
+      buffer.destroy = () => {
+        then(() => destroy.call(buffer));
+      };
+      buffer.mapAsync = (...given) => then(() => mapAsync.apply(buffer, given));
+      return buffer;
+    };
+    const out = await run();
+    q.submit = own.submit;
+    q.writeBuffer = own.writeBuffer;
+    d.createBuffer = own.createBuffer;
+    await turn;
+    closePicture(d, out);
+    return ms;
+  };
+
+  let at = '';
+  let pic = null;
+  for (const { picture = 'photo', width = 6000, height = 4000, r } of ARGS) {
     const key = [picture, width, height].join(' ');
     if (key !== at) {
-      if (pic) pic.texture.destroy();
+      if (pic) closePicture(d, pic);
       pic = drawn(picture, width, height);
       at = key;
-      await d.queue.onSubmittedWorkDone();
+      await q.onSubmittedWorkDone();
     }
-    const ms = [];
-    let out;
-    try {
-      for (let i = 0; i <= runs; i++) {
-        const s = performance.now();
-        out = await ways[way](pic, r, how);
-        await d.queue.onSubmittedWorkDone();
-        ms.push(Math.round(performance.now() - s));
-        if (i < runs) closePicture(d, out);
-      }
-      let apart = '';
-      if (check) {
-        const a = new Uint32Array((await floatsOf(d, out)).buffer);
-        const q = await ways.old(pic, r);
-        const b = new Uint32Array((await floatsOf(d, q)).buffer);
-        closePicture(d, q);
-        let n = 0;
-        for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++;
-        apart = `, floats apart ${n}`;
-      }
+    const run = () => rankPicture(d, pic, r, 0.5);
+    const timed = async () => {
+      const start = now();
+      const out = await run();
+      await q.onSubmittedWorkDone();
       closePicture(d, out);
+      return tenth(now() - start);
+    };
+    const name = `${key} r${r}`;
+    await timed();
+    console.log(
+      `${name}: whole ${await timed()} ${await timed()} ${await timed()}`,
+    );
+    for (let k = 0; k < 3; k++) {
+      const watch = watchSubmits(d);
+      closePicture(d, await run());
+      const { submits, longest } = await watch.stop();
+      const each = await oneByOne(run);
+      const sorted = [...each].sort((a, b) => b - a);
       console.log(
-        `${key} r${r} ${way} ${JSON.stringify(how)}: first ${ms[0]}, then ${ms.slice(1).join(' ')}${apart}`,
+        `${name}: watched ${submits} submits, longest ${longest}; one at a time ${each.length}, longest ${sorted.slice(0, 5).join(' ')}, middle ${sorted[each.length >> 1]}, together ${tenth(each.reduce((a, b) => a + b, 0))}`,
       );
-    } catch (error) {
-      console.log(`${key} r${r} ${way} ${JSON.stringify(how)}: ${error}`);
+      if (k === 0) console.log(`${name}: each ${each.join(' ')}`);
     }
+    const { told, beats, gap } = await atOnce(run);
+    console.log(
+      `${name}: asked–done ${told.map((t) => t.join('–')).join(' ')}; the page's beats ${beats}, farthest apart ${gap}`,
+    );
   }
   return 'done';
 })();

@@ -1,0 +1,10 @@
+[
+  {
+    "name": "first r5",
+    "first": true,
+    "picture": "photo",
+    "radius": 5,
+    "width": 6000,
+    "height": 4000
+  }
+]

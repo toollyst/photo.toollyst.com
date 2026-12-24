@@ -1,8 +1,8 @@
-# The rank filter (E-19, docs/build/items/E-19.md) on a Mac runner, before
-# its mend and after, by turns: its results held bit for bit, its rows of
-# G5's bench, the first run of a browser just opened and bright pictures.
-# Run only when `.github/e19/run` changes, in a group of its own, so no CI
-# run waits for it. Gone once it is read.
+# The rank filter (E-19, docs/build/items/E-19.md) as it is now, on a Mac
+# runner: how long each of its submits holds the GPU, the first run of a
+# browser just opened, and its rows of G5's bench. Run only when
+# `.github/e19/run` changes, in a group of its own, so no CI run waits for
+# it. Gone once it is read.
 name: E-19 speed
 
 on:
@@ -25,24 +25,67 @@ env:
   NEXT_PUBLIC_E2E: 'true'
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@photo/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-after
+          path: apps/web/out
+          retention-days: 3
+
   mac:
+    needs: build
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 30
     defaults: { run: { shell: bash } }
     env:
       OUT_E19: ${{ github.workspace }}/e19
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web-after, path: apps/web/out-after }
       - run: mkdir -p "$OUT_E19"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage; vm_stat) | tee "$OUT_E19/machine.txt"
       - run: pnpm --filter @photo/web exec playwright install chromium
-      - name: Tiles, threads and planes
+      - name: Each submit
+        if: always()
+        continue-on-error: true
+        run: node .github/e19/probe/run.mjs .github/e19/probe.json | tee "$OUT_E19/probe.log"
+      - name: The bench’s rows
+        if: always()
+        continue-on-error: true
+        env:
+          PERF: '1'
+          PERF_ENGINES: gpu
+          PERF_ONLY: layers,gallery
+          PERF_SIZES: 24mp,preview
+          PERF_ROWS: median radius 2; gallery cutout; median; gallery cutout 30; median radius 40
+          PERF_MEMORY: '5'
         run: |
-          git apply .github/e19/probe.patch
-          node .github/e19/probe/run.mjs .github/e19/probe.json | tee "$OUT_E19/probe.log"
+          for turn in 1 2 3; do
+            OUT=out-after PERF_COMMIT=after PERF_FILE="$OUT_E19/rows-after-$turn.json" pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line || true
+          done | tee "$OUT_E19/rows.log"
+      - name: Timed alone
+        if: always()
+        continue-on-error: true
+        run: |
+          timed() {
+            OUT=out-after RANK_TIMES="$PWD/.github/e19/$1.json" RANK_TIMES_OUT="$OUT_E19/$1-$2.json" pnpm --filter @photo/web exec playwright test engine/gpu-rank -g 'the filter timed' --project=engine-gpu --workers=1 --retries=0 --reporter=line || true
+          }
+          for turn in 1 2; do
+            timed timed $turn
+            # Metal keeps the shaders it made: none for a first run.
+            find "$(getconf DARWIN_USER_CACHE_DIR)" -maxdepth 3 -name 'com.apple.metal*' -exec rm -rf {} + 2>/dev/null || true
+            timed first $turn
+          done | tee "$OUT_E19/times.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: e19-tiles
+          name: e19-submits
           path: e19
           retention-days: 30

@@ -1,10 +1,23 @@
-import * as bench from '../../../packages/engine/src/render/bench-rank';
+import {
+  RANK_PICTURES,
+  rankRows,
+} from '../../../packages/engine/src/render/bench-rank';
+import { watchSubmits } from '../../../packages/engine/src/render/bench-submits';
 import { gpuDevice } from '../../../packages/engine/src/render/gpu/device';
-import * as pictures from '../../../packages/engine/src/render/gpu/picture';
-import * as rank from '../../../packages/engine/src/render/gpu/rank';
-import * as planes from '../../../packages/engine/src/render/gpu/rank-planes';
-import * as old from './old';
+import {
+  closePicture,
+  newPicture,
+} from '../../../packages/engine/src/render/gpu/picture';
+import { rankPicture } from '../../../packages/engine/src/render/gpu/rank';
 
 Object.assign(globalThis, {
-  api: { ...bench, ...pictures, ...rank, ...planes, gpuDevice, old },
+  api: {
+    rankRows,
+    RANK_PICTURES,
+    watchSubmits,
+    gpuDevice,
+    closePicture,
+    newPicture,
+    rankPicture,
+  },
 });
