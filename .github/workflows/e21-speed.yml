@@ -1,9 +1,8 @@
-# E-21 on a Mac runner (docs/build/items/E-21.md): a page of the engine's
-# own functions (.github/e21) for how the membrane is best solved, then the
-# build before patching, moving, healing and red eyes were on the GPU (a) and
-# the one they are (b) timed by turns in one job (`gpu-performance.spec.ts`'s
-# rows). Run only when `.github/e21/run` changes, in a group of its own, so
-# no CI run waits for it. Gone once it is read.
+# E-21 on a Mac runner (docs/build/items/E-21.md): the build before
+# patching, moving, healing and red eyes were on the GPU (a) and the one they
+# are (b) timed by turns in one job (`gpu-performance.spec.ts`'s rows). Run
+# only when `.github/e21/run` changes, in a group of its own, so no CI run
+# waits for it. Gone once it is read.
 name: E-21 speed
 
 on:

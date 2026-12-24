@@ -1,11 +1,17 @@
 # What the workflow E-21 speed runs, sourced: `use` a build, `perf` its rows.
-# Asked again: which submit is past 100 ms, a blur's passes each its own.
-echo '== what is submitted'
-node .github/e21/run.mjs 6000x4000 'patch' 'patch 81 %' 'heal 100 spots' 'red-eye pet, bright sky'
+# Asked again: a hundred spots before and after by turns, and how long each
+# submit holds the GPU, by its median.
 rows='patch;patch person;patch 81 %;heal;heal 100 spots;red-eye;red-eye pet;red-eye pet, bright sky;red-eye, red dress'
-use b
-echo '== asked of the GPU'
-PERF_ONLY=asks PERF_RUNS=5 PERF_SIZES=24mp PERF_ROWS="$rows" PERF_FILE="$OUT_E21/asks.json" perf
-for size in 24mp preview; do
-  PERF_ONLY=layers PERF_RUNS=5 PERF_SIZES=$size PERF_ROWS="$rows" PERF_FILE="$OUT_E21/b-$size.json" perf
+for turn in 1 2 3 4 5; do
+  for build in a b; do
+    use $build
+    echo "== spots $build$turn"
+    PERF_ONLY=layers PERF_RUNS=1 PERF_SIZES=24mp PERF_ROWS='heal 100 spots' PERF_FILE="$OUT_E21/$build$turn-spots.json" perf
+  done
+done
+for turn in 1 2; do
+  echo "== b$turn"
+  PERF_ONLY=layers PERF_RUNS=3 PERF_SIZES=24mp PERF_ROWS="$rows" PERF_FILE="$OUT_E21/b$turn-24mp.json" perf
+  echo "== asked of the GPU $turn"
+  PERF_ONLY=asks PERF_RUNS=9 PERF_SIZES=24mp PERF_ROWS="$rows" PERF_FILE="$OUT_E21/asks$turn.json" perf
 done
