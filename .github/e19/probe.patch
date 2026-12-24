@@ -1,0 +1,62 @@
+diff --git a/packages/engine/src/render/gpu/rank-planes.ts b/packages/engine/src/render/gpu/rank-planes.ts
+index d7c53810..402f674b 100644
+--- a/packages/engine/src/render/gpu/rank-planes.ts
++++ b/packages/engine/src/render/gpu/rank-planes.ts
+@@ -58,7 +58,7 @@ const NEAR = [4, 6, 8, 10, 12, 14, 15];
+ const FAR = [20, 24, 28, 34, MOST_RADIUS];
+ 
+ /** What a check or a bench may set: the bytes of a band, and the way of the far radii at any. */
+-export type RankHow = { bytes?: number; far?: boolean };
++export type RankHow = { bytes?: number; far?: boolean; pair?: number };
+ 
+ type Buffers = 'bits' | 'found' | 'cells' | 'heads' | 'lists' | 'keys';
+ /** Where each is bound, the picture at 0, the numbers at 1 and the result at 5. */
+@@ -92,7 +92,7 @@ type Way = {
+   lists: (keys: KeyBits) => number;
+ };
+ 
+-function wayOf(r: number, far: boolean): Way {
++function wayOf(r: number, far: boolean, pair?: number): Way {
+   const reach = (far ? FAR : NEAR).find((most) => r <= most);
+   if (!reach) {
+     throw new Error(
+@@ -107,7 +107,7 @@ function wayOf(r: number, far: boolean): Way {
+       keyed: false,
+       passes: () => [
+         {
+-          code: nearCode(reach),
++          code: nearCode(reach, pair),
+           uses: ['input', 'bits', 'found', 'cells', 'output'],
+           groups: (cells) => cells,
+         },
+@@ -210,7 +210,7 @@ export async function planesRank(
+ ): Promise<Picture> {
+   const { width, height } = picture;
+   const { limits, queue } = device;
+-  const way = wayOf(r, how.far ?? r > NEAR[NEAR.length - 1]);
++  const way = wayOf(r, how.far ?? r > NEAR[NEAR.length - 1], how.pair);
+   const [wide, tall] = way.cell;
+   const across = Math.ceil(width / wide);
+   const down = Math.ceil(height / tall);
+diff --git a/packages/engine/src/render/gpu/rank-wgsl.ts b/packages/engine/src/render/gpu/rank-wgsl.ts
+index c3a804c8..b937f77b 100644
+--- a/packages/engine/src/render/gpu/rank-wgsl.ts
++++ b/packages/engine/src/render/gpu/rank-wgsl.ts
+@@ -117,8 +117,6 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
+ }
+ `;
+ 
+-/** Pixels one thread takes side by side: both windows lie in the same word. */
+-const PAIR = 2;
+ /** Pixels of a cell: 32 across, a SIMD group's words the same. */
+ export const NEAR_CELL = [32, 4] as const;
+ 
+@@ -127,7 +125,7 @@ export const NEAR_CELL = [32, 4] as const;
+  * From the highest bit down, the values with a 0 there are counted; the
+  * rank says which half it is in, and the other half's bits go.
+  */
+-export const nearCode = (reach: number) => {
++export const nearCode = (reach: number, PAIR = 2) => {
+   const rows = 2 * reach + 1;
+   return /* wgsl */ `
+ ${PARAMS}${FOUND}

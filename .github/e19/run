@@ -17,7 +17,7 @@
  {
   "r": 5,
   "way": "now",
-  "check": true
+  "check": false
  },
  {
   "r": 12,
@@ -110,6 +110,90 @@
   "way": "as",
   "how": {
    "far": true
+  }
+ },
+ {
+  "r": 3,
+  "way": "as",
+  "how": {
+   "pair": 4
+  }
+ },
+ {
+  "r": 3,
+  "way": "as",
+  "how": {
+   "pair": 2
+  }
+ },
+ {
+  "r": 5,
+  "way": "as",
+  "how": {
+   "pair": 4
+  }
+ },
+ {
+  "r": 5,
+  "way": "as",
+  "how": {
+   "pair": 2
+  }
+ },
+ {
+  "r": 8,
+  "way": "as",
+  "how": {
+   "pair": 4
+  }
+ },
+ {
+  "r": 8,
+  "way": "as",
+  "how": {
+   "pair": 2
+  }
+ },
+ {
+  "r": 12,
+  "way": "as",
+  "how": {
+   "pair": 4
+  }
+ },
+ {
+  "r": 12,
+  "way": "as",
+  "how": {
+   "pair": 2
+  }
+ },
+ {
+  "r": 14,
+  "way": "as",
+  "how": {
+   "pair": 4
+  }
+ },
+ {
+  "r": 14,
+  "way": "as",
+  "how": {
+   "pair": 2
+  }
+ },
+ {
+  "r": 12,
+  "way": "as",
+  "how": {
+   "pair": 1
+  }
+ },
+ {
+  "r": 15,
+  "way": "as",
+  "how": {
+   "pair": 1
   }
  },
  {

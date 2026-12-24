@@ -19,11 +19,12 @@ permissions:
 
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 25
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: git apply .github/e19/probe.patch
       - uses: ./.github/actions/setup
       - run: pnpm --filter @photo/web exec playwright install chromium
       - run: node .github/e19/probe/run.mjs .github/e19/run | tee probe.log
