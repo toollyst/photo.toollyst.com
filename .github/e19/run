@@ -6,13 +6,10 @@
  },
  {
   "r": 40,
-  "way": "tiles"
- },
- {
-  "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
   },
   "check": true
  },
@@ -20,7 +17,15 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true,
+   "kept": true
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "kept": true,
+   "twice": true,
    "stop": 1
   }
  },
@@ -28,7 +33,8 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true,
+   "kept": true,
+   "twice": true,
    "stop": 2
   }
  },
@@ -36,7 +42,8 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true,
+   "kept": true,
+   "twice": true,
    "stop": 3
   }
  },
@@ -44,7 +51,8 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true,
+   "kept": true,
+   "twice": true,
    "stop": 4
   }
  },
@@ -52,51 +60,97 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true,
-   "stop": 5
+   "kept": true,
+   "twice": true,
+   "chunk": 1024
   }
  },
  {
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true,
-   "stop": 6
+   "kept": true,
+   "twice": true,
+   "chunk": 4096
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "kept": true,
+   "twice": true,
+   "chunk": 32768
   }
  },
  {
   "r": 30,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
   }
  },
  {
   "r": 20,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
   }
  },
  {
   "r": 16,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
+  }
+ },
+ {
+  "r": 14,
+  "way": "tiles",
+  "how": {
+   "kept": true,
+   "twice": true
   }
  },
  {
   "r": 12,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
+  }
+ },
+ {
+  "r": 8,
+  "way": "tiles",
+  "how": {
+   "kept": true,
+   "twice": true
   }
  },
  {
   "r": 5,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
+  }
+ },
+ {
+  "r": 16,
+  "way": "tiles",
+  "how": {
+   "kept": true
+  }
+ },
+ {
+  "r": 20,
+  "way": "tiles",
+  "how": {
+   "kept": true
   }
  },
  {
@@ -128,21 +182,14 @@
   }
  },
  {
-  "r": 14,
-  "way": "planes",
-  "how": {
-   "across": 4
-  }
- },
- {
-  "r": 12,
+  "r": 13,
   "way": "planes",
   "how": {
    "across": 1
   }
  },
  {
-  "r": 12,
+  "r": 13,
   "way": "planes",
   "how": {
    "across": 2
@@ -152,14 +199,7 @@
   "r": 12,
   "way": "planes",
   "how": {
-   "across": 4
-  }
- },
- {
-  "r": 10,
-  "way": "planes",
-  "how": {
-   "across": 1
+   "across": 2
   }
  },
  {
@@ -170,38 +210,10 @@
   }
  },
  {
-  "r": 10,
-  "way": "planes",
-  "how": {
-   "across": 4
-  }
- },
- {
-  "r": 7,
-  "way": "planes",
-  "how": {
-   "across": 1
-  }
- },
- {
   "r": 7,
   "way": "planes",
   "how": {
    "across": 2
-  }
- },
- {
-  "r": 7,
-  "way": "planes",
-  "how": {
-   "across": 4
-  }
- },
- {
-  "r": 5,
-  "way": "planes",
-  "how": {
-   "across": 1
   }
  },
  {
@@ -212,52 +224,18 @@
   }
  },
  {
-  "r": 5,
-  "way": "planes",
-  "how": {
-   "across": 4
-  }
- },
- {
-  "r": 3,
-  "way": "planes",
-  "how": {
-   "across": 1
-  }
- },
- {
   "r": 3,
   "way": "planes",
   "how": {
    "across": 2
-  }
- },
- {
-  "r": 3,
-  "way": "planes",
-  "how": {
-   "across": 4
-  }
- },
- {
-  "r": 5,
-  "way": "planes",
-  "how": {
-   "across": 8
-  }
- },
- {
-  "r": 3,
-  "way": "planes",
-  "how": {
-   "across": 8
   }
  },
  {
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
   },
   "picture": "salt",
   "runs": 2
@@ -266,7 +244,8 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "sorted": true
+   "kept": true,
+   "twice": true
   },
   "picture": "sky",
   "runs": 2

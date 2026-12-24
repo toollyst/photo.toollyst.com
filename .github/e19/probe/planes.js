@@ -68,12 +68,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       ${lines(
         across,
         (n) => `{
-      ${lines(count, (j) => `let z${j} = a${n}_${j} & w${j};`)}
-      let n = ${lines(count, (j) => `countOneBits(z${j})`, ' + ')};
+      let n = ${lines(count, (j) => `countOneBits(a${n}_${j} & w${j})`, ' + ')};
       let one = rank${n} >= n;
       rank${n} -= select(0u, n, one);
       key${n} = (key${n} << 1u) | select(0u, 1u, one);
-      ${lines(count, (j) => `a${n}_${j} = select(z${j}, a${n}_${j} ^ z${j}, one);`)}
+      let turn = select(0u, 0xffffffffu, one);
+      ${lines(count, (j) => `a${n}_${j} &= w${j} ^ turn;`)}
       }`,
       )}
     }
