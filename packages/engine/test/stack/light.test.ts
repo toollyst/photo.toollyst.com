@@ -166,6 +166,41 @@ describe('light put back together from a bracket', () => {
     expect(deepestFall(got)).toBeLessThan(HALF);
   });
 
+  it('JPEGs whose tone curve lies flat before white: the reference’s last levels keep its look too', () => {
+    // Clipped at 0.87 of its white, and slow to get there.
+    const curve = (v: number) => {
+      const x = Math.min(1, v * 1.15);
+      return 0.8 * x * x * (3 - 2 * x) + 0.2 * x;
+    };
+    for (const stops of [
+      [0, -3],
+      [0, 2, -2],
+      [2, 0, -2],
+      [0, -1, 1],
+    ]) {
+      const shots = stops.map((each) => jpeg(each, curve));
+      const got = merged(shots);
+      const level = (p: number) =>
+        Array.from(shots[0].data.subarray(p * 4, p * 4 + 3), (v) => v * 255);
+      // From 200 on: darker, 8 bits themselves round away more than 2 %.
+      const bright = (p: number) =>
+        Math.max(...level(p)) < 254.5 && Math.min(...level(p)) > 200;
+      const light = (rgb: number[]) => [luminanceOf(rgb)];
+      expect(
+        farthest(
+          got.map(light),
+          (p) => light(level(p).map((v) => toLinearSigned(v / 255))),
+          bright,
+        ),
+        `${stops}`,
+      ).toBeLessThan(0.02);
+      expect(Math.max(...got.map((c) => c[0])), `${stops}`).toBeGreaterThan(
+        1.5,
+      );
+      expect(deepestFall(got), `${stops}`).toBeLessThan(HALF);
+    }
+  });
+
   it('ringing round a blown sky and a passer-by do not show in it', () => {
     const shots = [jpeg(0), jpeg(-2)];
     // Two stops past white, but one pixel of the reference says 250.

@@ -40,9 +40,10 @@ export type LightPlan = {
  * for how much it was exposed, 10–11 the share of its white its trust ends
  * between, 12 whether it is a finished picture, 13 whether it has to agree
  * with the reference (the reference: with the others), 14–16 the
- * reference's 10–12.
+ * reference's 10–12, 17–19 how many times its white the darker shots say
+ * its channels' last levels are (`lastLevels`).
  */
-export const LIGHT_NUMBERS = 17;
+export const LIGHT_NUMBERS = 20;
 
 /**
  * Between which shares of its white a shot's trust ends: camera data's
@@ -56,7 +57,8 @@ export const trustOf = (camera: boolean) =>
 /**
  * Past how many times its white the darker shots must say a finished
  * picture's light is for it to be clipped whatever it shows (the ringing
- * round a JPEG's blown sky): all of it, from none.
+ * round a JPEG's blown sky): all of it, from none. The reference's
+ * counts from its last levels (`lastLevels`).
  */
 export const PAST = [1.15, 1.6] as const;
 
@@ -148,6 +150,43 @@ function gainsBetween(a: Lined, b: Lined, width: number): Triple | null {
   return gains.map((gain) => Math.exp(gain ?? mean)) as Triple;
 }
 
+/** The last levels before white, encoded, and the fewest pixels at them to measure by. */
+const LAST = { from: 252.5 / 255, to: 254.5 / 255, least: 8 } as const;
+
+/**
+ * How many times white the darker shots say each channel's last levels
+ * before it are: 1 where its values are the light, more where a camera's
+ * tone curve lies flat before white. The lower quarter of what they say:
+ * ringing round a blown sky only ever says more.
+ */
+function lastLevels(
+  data: Float32Array,
+  shots: readonly Lined[],
+  gains: readonly (Triple | null)[],
+): Triple {
+  const most: Triple = [1, 1, 1];
+  for (const [k, gain] of gains.entries()) {
+    if (!k || !gain) continue;
+    const { light, covered, white, camera } = shots[k];
+    const [end] = trustOf(camera);
+    const says: number[][] = [[], [], []];
+    for (let p = 0; p < covered.length; p++) {
+      if (!covered[p] || mostOf(light, p * 3, white) > end) continue;
+      for (let c = 0; c < 3; c++) {
+        const level = data[p * 4 + c];
+        if (level < LAST.from || level > LAST.to) continue;
+        says[c].push(light[p * 3 + c] * gain[c]);
+      }
+    }
+    for (const [c, said] of says.entries()) {
+      if (said.length < LAST.least) continue;
+      said.sort((a, b) => a - b);
+      most[c] = Math.max(most[c], said[Math.floor(said.length / 4)]);
+    }
+  }
+  return most;
+}
+
 const times = (a: Triple, b: Triple): Triple => [
   a[0] * b[0],
   a[1] * b[1],
@@ -201,6 +240,9 @@ export function lightPlan(
   );
   const [reference] = shots;
   const allCamera = shots.every(({ camera }) => camera);
+  const last = reference.camera
+    ? [1, 1, 1]
+    : lastLevels(reference.data, lined, gains);
   return {
     order: known.sort((a, b) => holds[b] - holds[a] || a - b),
     numbers: shots.map(({ white, camera }, k) =>
@@ -214,6 +256,7 @@ export function lightPlan(
         (k ? camera && reference.camera : allCamera) ? 0 : 1,
         ...trustOf(reference.camera),
         reference.camera ? 0 : 1,
+        ...last,
       ]),
     ),
   };
@@ -278,11 +321,17 @@ export function lightAdded(
   const its = reference.map(toLinearSigned);
   const itsWhite = [n[6], n[7], n[8]];
   const itsTrust = trusted(its, itsWhite, n[16] < 0.5, n[14], n[15]);
+  const last = [n[17], n[18], n[19]];
   const moved = light.map((v, c) => {
     // Darker shots say it is past this one's white, whatever it shows.
     const t = camera
       ? trust[c]
-      : trust[c] * ends(PAST[0], PAST[1], sum[c] / (n[c] * white[c]));
+      : trust[c] *
+        ends(
+          PAST[0],
+          PAST[1],
+          sum[c] / (n[c] * white[c] * (isReference ? last[c] : 1)),
+        );
     let share = (weight * t) / (weight * t + sum[3]);
     if (n[13]) {
       const by = isReference ? sum[c] : v;
@@ -293,7 +342,7 @@ export function lightAdded(
         : share *
           (1 -
             itsTrust[c] *
-              ends(PAST[0], PAST[1], v / itsWhite[c]) *
+              ends(PAST[0], PAST[1], v / (itsWhite[c] * last[c])) *
               (1 - agrees));
     }
     return sum[c] + (v - sum[c]) * share;

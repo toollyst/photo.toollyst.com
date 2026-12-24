@@ -242,56 +242,79 @@ test('a bracket of camera RAWs is merged from the camera data, one undo, and the
   expect(JSON.stringify(await steps())).toContain('layer:raw');
 });
 
-test('JPEGs with a camera’s tone curve: the reference keeps its look, light past white is kept, with no seam', async ({
-  page,
-}) => {
-  await start(page);
-  const curve = (v: number) => 0.5 * v + 0.5 * v * v * (3 - 2 * v);
-  // Even steps of light, so a JPEG's own noise is told from a seam.
-  const STEP = 16;
-  const light: Light = (x, y) =>
-    lightAt(8)(Math.floor(x / STEP) * STEP, Math.floor(y / 32) * 32);
-  const files: TestFile[] = [];
-  for (const stops of [0, 2, -2]) {
-    const png = shot(light, stops, curve);
-    const data = await page.evaluate(async (base64) => {
-      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes]));
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
-      const blob = await canvas.convertToBlob({
-        type: 'image/jpeg',
-        quality: 1,
+/** Cameras' tone curves over sRGB, and the darkest level their 8 bits hold to 2 %. */
+const CURVES = [
+  {
+    name: 'a camera’s tone curve',
+    curve: (v: number) => 0.5 * v + 0.5 * v * v * (3 - 2 * v),
+    from: 0,
+  },
+  {
+    // Clipped at 0.87 of its white, and slow to get there.
+    name: 'a tone curve flat before white',
+    curve: (v: number) => {
+      const x = Math.min(1, v * 1.15);
+      return 0.8 * x * x * (3 - 2 * x) + 0.2 * x;
+    },
+    from: 60,
+  },
+];
+
+for (const { name, curve, from } of CURVES)
+  test(`JPEGs with ${name}: the reference keeps its look, light past white is kept, with no seam`, async ({
+    page,
+  }) => {
+    await start(page);
+    // Even steps of light, so a JPEG's own noise is told from a seam, one of
+    // them at the flat curve's last level before white.
+    const STEP = 16;
+    const light: Light = (x, y) =>
+      lightAt(8)(Math.floor(x / STEP) * STEP, Math.floor(y / 32) * 32).map(
+        (l) => l * 0.965,
+      );
+    const files: TestFile[] = [];
+    for (const stops of [0, 2, -2]) {
+      const png = shot(light, stops, curve);
+      const data = await page.evaluate(async (base64) => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes]));
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+        const blob = await canvas.convertToBlob({
+          type: 'image/jpeg',
+          quality: 1,
+        });
+        return Array.from(new Uint8Array(await blob.arrayBuffer()));
+      }, png.buffer.toString('base64'));
+      files.push({
+        name: `shot ${stops}.jpg`,
+        mimeType: 'image/jpeg',
+        buffer: Buffer.from(data),
       });
-      return Array.from(new Uint8Array(await blob.arrayBuffer()));
-    }, png.buffer.toString('base64'));
-    files.push({
-      name: `shot ${stops}.jpg`,
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(data),
-    });
-  }
-  const alone = await openImage(page, files[0]);
-  const opened = await lightOf(page, alone);
-  const { photo } = await merged(page, files);
-  const data = await lightOf(page, photo);
-  const bright = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  let inside = 0;
-  for (let y = 16; y < HEIGHT; y += 32) {
-    let before = 0;
-    for (let x = STEP / 2; x < WIDTH; x += STEP) {
-      const now = bright(rgb(data, x, y));
-      expect(encoded(now) - encoded(before)).toBeGreaterThan(-0.5 / 255);
-      before = now;
-      const look = rgb(opened, x, y);
-      if (top(look) >= linear(254.5 / 255)) continue;
-      inside++;
-      expect(Math.abs(now / bright(look) - 1)).toBeLessThan(0.02);
     }
-    expect(before).toBeGreaterThan(2);
-  }
-  expect(inside).toBeGreaterThan(30);
-});
+    const alone = await openImage(page, files[0]);
+    const opened = await lightOf(page, alone);
+    const { photo } = await merged(page, files);
+    const data = await lightOf(page, photo);
+    const bright = ([r, g, b]: number[]) =>
+      0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let inside = 0;
+    for (let y = 16; y < HEIGHT; y += 32) {
+      let before = 0;
+      for (let x = STEP / 2; x < WIDTH; x += STEP) {
+        const now = bright(rgb(data, x, y));
+        expect(encoded(now) - encoded(before)).toBeGreaterThan(-0.5 / 255);
+        before = now;
+        const look = rgb(opened, x, y);
+        if (top(look) >= linear(254.5 / 255)) continue;
+        if (Math.min(...look) < linear(from / 255)) continue;
+        inside++;
+        expect(Math.abs(now / bright(look) - 1)).toBeLessThan(0.02);
+      }
+      expect(before).toBeGreaterThan(2);
+    }
+    expect(inside).toBeGreaterThan(from ? 15 : 30);
+  });
 
 test('a hand-held bracket is lined up first', async ({ page }) => {
   await start(page);

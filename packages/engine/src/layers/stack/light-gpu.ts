@@ -55,7 +55,7 @@ export function lightOf(added: Added): BandKernel {
   let its = light(its_encoded);
   let its_white = numbers(6);
   var t = trust;
-  if (!camera) { t *= ends(${PAST[0]}, ${PAST[1]}, sum.rgb / (gains * white)); }
+  if (!camera) { t *= ends(${PAST[0]}, ${PAST[1]}, sum.rgb / (gains * white${reference ? ' * numbers(17)' : ''})); }
   var share = weight * t / (weight * t + sum.a);
   if (number(13) > 0.5) {
     let rounding = max(its, vec3f(0.0)) * (${(2.4 * 0.5) / 255} / (max(its_encoded, vec3f(0.0)) + 0.055)) + 0.00015;
@@ -65,7 +65,7 @@ export function lightOf(added: Added): BandKernel {
       reference
         ? 'share = t * (1.0 - (1.0 - weight / (weight + sum.a)) * agrees);'
         : `share *= 1.0 - trusted(its / its_white, number(16) < 0.5, number(14), number(15))
-      * ends(${PAST[0]}, ${PAST[1]}, lit / its_white) * (1.0 - agrees);`
+      * ends(${PAST[0]}, ${PAST[1]}, lit / (its_white * numbers(17))) * (1.0 - agrees);`
     }
   }
   return vec4f(sum.rgb + (lit - sum.rgb) * share, sum.a + known);`;
