@@ -12,7 +12,6 @@ import {
 import type { PixelBox } from '../../retouch/pixels';
 import { isSoftwareDevice } from './device';
 import { BUFFER, TEXTURE } from './flags';
-import { computePipeline } from './pass';
 import { closePicture, newPicture, type Picture } from './picture';
 
 /*
@@ -24,14 +23,6 @@ import { closePicture, newPicture, type Picture } from './picture';
  * (match, cost) rg32uint; the histogram, spread and weights are small
  * storage buffers. Nothing is read back: the hole's box comes out as a
  * picture.
- *
- * Two things are not in the reference, and change no bit. A search pass
- * runs only the workgroups that hold a target (`GROUPS`): the rest would
- * pass their field on as it is, no match and no cost, which both fields
- * hold there since the level's start and measure. And nearly every place
- * it tries loses, so each is first measured on a picture of a quarter the
- * bytes (`LOW`), which never says more than the distance is: one that
- * loses there already is not measured in floats (`loses`).
  */
 
 /** How a kernel's grid is bound, by its name in `KERNELS`. */
@@ -234,42 +225,6 @@ fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
 }
 `;
 
-/**
- * Whether the patch at `s` cannot be nearer to the target at `t` than
- * `bound`, from the picture in fewer bits (`LOW`): its red, green and
- * blue in 1/1024ths of a unit, each held to 0–1023. Two of those differ
- * by at most one more than the 1/1024ths their values differ by (each
- * rounds down), and holding both to a range only brings them nearer, so
- * the sum of squares of one less than they differ by is never more than
- * `distance_here`'s: past `bound`, the patch would lose. `target` reads
- * the target's pixel as `distance_here` has it.
- */
-const losesOf = (target: string) => /* wgsl */ `
-fn loses(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> bool {
-  if (bound == NONE) { return false; }
-  let size = vec2i(textureDimensions(base));
-  let least = max(t - R, vec2i(0)) - t;
-  let most = min(t + R, size - 1) - t;
-  var sum = 0u;
-  for (var dy = least.y; dy <= most.y; dy++) {
-    for (var dx = least.x; dx <= most.x; dx++) {
-      let by = vec2i(dx, dy);
-      let a = floor(clamp(${target}, vec3f(0.0), vec3f(1023.0)));
-      let v = textureLoad(low, s + by, 0).r;
-      let b = vec3f(vec3u(v, v >> 10u, v >> 20u) & vec3u(1023u));
-      let d = max(abs(a - b) - 1.0, vec3f(0.0));
-      sum += u32(dot(d, d));
-      if (sum >= bound) { return true; }
-    }
-  }
-  return false;
-}
-`;
-const WGSL_LOSES = losesOf(
-  'tile[u32(t.y + dy - origin.y) * TILE + u32(t.x + dx - origin.x)].rgb',
-);
-const WGSL_LOSES_DIRECT = losesOf('fixed_float(t + by).rgb * (1.0 / 64.0)');
-
 /** `copies_from` with nothing shared. */
 const WGSL_FOUND_DIRECT = /* wgsl */ `
 fn copies_from(level: u32, local: vec2u) -> bool {
@@ -337,7 +292,7 @@ const voteMain = (shared: boolean) => /* wgsl */ `
     return;
   }
   let grown = vec2i(i32(u.grownX), i32(u.grownY));
-  let origin = vec2i(group * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
+  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
   let span = vec2i(textureDimensions(field));
 ${
   shared
@@ -589,7 +544,7 @@ const SHADERS: Record<KernelName, Shader> = {
     if (inside) { textureStore(next, id, vec4u(textureLoad(field, id, 0).r, NONE, 0u, 0u)); }
     return;
   }
-  let origin = vec2i(group * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
+  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
   load_tile(origin, local.xy);
   if (!inside) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
@@ -608,15 +563,9 @@ const SHADERS: Record<KernelName, Shader> = {
       found: 'found',
       next: 'field out',
     },
-    helpers: [WGSL_BASE, WGSL_TILE, WGSL_LOSES, WGSL_SOURCES, WGSL_FOUND],
+    helpers: [WGSL_BASE, WGSL_TILE, WGSL_SOURCES, WGSL_FOUND],
     direct: {
-      helpers: [
-        WGSL_BASE,
-        WGSL_TILE_DIRECT,
-        WGSL_LOSES_DIRECT,
-        WGSL_SOURCES,
-        WGSL_FOUND_DIRECT,
-      ],
+      helpers: [WGSL_BASE, WGSL_TILE_DIRECT, WGSL_SOURCES, WGSL_FOUND_DIRECT],
     },
     main: /* wgsl */ `
   let inside = id.x < i32(u.grownW) && id.y < i32(u.grownH);
@@ -624,7 +573,7 @@ const SHADERS: Record<KernelName, Shader> = {
     if (inside) { textureStore(next, id, textureLoad(field, id, 0)); }
     return;
   }
-  let origin = vec2i(group * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
+  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
   load_tile(origin, local.xy);
   if (!inside) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
@@ -647,7 +596,6 @@ const SHADERS: Record<KernelName, Shader> = {
       let s = pack(c);
       if (s == best || s == tried[0] || s == tried[1] || s == tried[2]) { continue; }
       if (n < 3) { tried[n] = s; }
-      if (loses(p, origin, c, cost)) { continue; }
       let e = distance_here(p, origin, c, cost);
       if (e < cost) {
         best = s;
@@ -670,7 +618,6 @@ const SHADERS: Record<KernelName, Shader> = {
         s = pack(c);
         if (s == best) { continue; }
       }
-      if (loses(p, origin, unpack(s), cost)) { continue; }
       let e = distance_here(p, origin, unpack(s), cost);
       if (e < cost) {
         best = s;
@@ -753,55 +700,6 @@ const SHADERS: Record<KernelName, Shader> = {
   },
 };
 
-/** Workgroups across a dispatch of those that hold a target: a long list goes over 65,535 in one row. */
-const LISTED = 256;
-/** Words before the list: what is dispatched (x, y, z), then how many there are. */
-const LIST_HEAD = 4;
-
-/**
- * The workgroups of a level's field that hold a target, one thread each:
- * their places into `groups`, and how many rows of `LISTED` they are.
- */
-const GROUPS = /* wgsl */ `
-struct Values { grownX: u32, grownY: u32, grownW: u32, grownH: u32 }
-@group(0) @binding(0) var<uniform> u: Values;
-@group(0) @binding(1) var marks: texture_2d<u32>;
-@group(0) @binding(2) var<storage, read_write> groups: array<atomic<u32>>;
-@compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) at: vec3u) {
-  let start = at.xy * ${WORKGROUP}u;
-  let span = vec2u(u.grownW, u.grownH);
-  if (any(start >= span)) { return; }
-  let end = min(start + ${WORKGROUP}u, span);
-  for (var y = start.y; y < end.y; y++) {
-    for (var x = start.x; x < end.x; x++) {
-      if ((textureLoad(marks, vec2u(x + u.grownX, y + u.grownY), 0).r & 1u) == 0u) { continue; }
-      let k = atomicAdd(&groups[3], 1u);
-      atomicStore(&groups[${LIST_HEAD}u + k], (at.y << 16u) | at.x);
-      atomicMax(&groups[1], k / ${LISTED}u + 1u);
-      return;
-    }
-  }
-}
-`;
-
-/** A level's picture in fewer bits, for `loses`: red, green and blue, 10 bits each. */
-const LOW = /* wgsl */ `
-@group(0) @binding(0) var base: texture_2d<f32>;
-@group(0) @binding(1) var low: texture_storage_2d<r32uint, write>;
-@compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
-fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy >= textureDimensions(low))) { return; }
-  // In fixed point first, as \`fixed_float\`, then its 1/1024ths.
-  let q = floor(clamp(textureLoad(base, id.xy, 0).rgb, vec3f(-63.0), vec3f(63.0)) * 65536.0 + 0.5);
-  let v = vec3u(clamp(floor(q * (1.0 / 64.0)), vec3f(0.0), vec3f(1023.0)));
-  textureStore(low, id.xy, vec4u(v.r | (v.g << 10u) | (v.b << 20u), 0u, 0u, 0u));
-}
-`;
-
-/** The kernel run on the listed workgroups alone (`GROUPS`), the list and the picture in fewer bits (`LOW`) bound after its grids. */
-const isListed = (name: KernelName) => name === 'search';
-
 /** A kernel's WGSL: its uniforms at binding 0, then what it reads and writes in `KERNELS`' order; its `direct` where asked. */
 export function shaderOf(name: KernelName, direct = false): string {
   const kernel = KERNELS[name];
@@ -816,32 +714,19 @@ ${(fields.length ? fields : ['unused']).map((field) => `  ${field}: u32,`).join(
   const bindings = names
     .map((grid, i) => DECLARATIONS[shader.bindings[grid]](grid, i + 1))
     .join('\n');
-  const listed = isListed(name);
   return /* wgsl */ `
 ${uniform}
 ${bindings}
-${
-  listed
-    ? `@group(0) @binding(${names.length + 1}) var<storage, read> groups: array<u32>;
-@group(0) @binding(${names.length + 2}) var low: texture_2d<u32>;`
-    : ''
-}
 ${WGSL_COMMON}
 ${shader.helpers.join('\n')}
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
 fn main(
+  @builtin(global_invocation_id) thread: vec3u,
   @builtin(local_invocation_id) local: vec3u,
-  @builtin(workgroup_id) dispatched: vec3u,
+  @builtin(workgroup_id) group: vec3u,
 ) {
   _ = u;
-${
-  listed
-    ? `  let listed = dispatched.y * ${LISTED}u + dispatched.x;
-  if (listed >= groups[3]) { return; }
-  let group = vec2u(unpack(groups[${LIST_HEAD}u + listed]));`
-    : '  let group = dispatched.xy;'
-}
-  let id = vec2i(group * ${WORKGROUP}u + local.xy);
+  let id = vec2i(thread.xy);
 ${shader.main}
 }
 `;
@@ -901,11 +786,6 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
 export class GpuRunner implements Runner<GpuGrid> {
   private encoder: GPUCommandEncoder;
   private readonly spent: { destroy(): void }[] = [];
-  /** What a level's searches read beside its grids, by its marks: the workgroups that hold a target (`GROUPS`) and its picture in fewer bits (`LOW`). Let go with them. */
-  private readonly beside = new Map<
-    GpuGrid,
-    { list: GPUBuffer; low: GPUTexture }
-  >();
 
   constructor(private readonly device: GPUDevice) {
     this.encoder = device.createCommandEncoder({ label: 'fill' });
@@ -979,91 +859,6 @@ export class GpuRunner implements Runner<GpuGrid> {
     return grid;
   }
 
-  /**
-   * What a level's searches read beside its grids (`beside`), made as the
-   * first asks. The picture's hole changes with every vote, but no patch
-   * a search tries has a pixel of it: read once.
-   */
-  private besideOf(
-    { base, marks }: Record<string, GpuGrid>,
-    uniforms: Record<string, number>,
-  ) {
-    const known = this.beside.get(marks);
-    if (known) return known;
-    const made = { list: this.listOf(marks, uniforms), low: this.lowOf(base) };
-    this.beside.set(marks, made);
-    return made;
-  }
-
-  /** One compute pass of `code` over `groups` workgroups, what it reads and writes bound in order. */
-  private pass(
-    label: string,
-    code: string,
-    resources: GPUBindingResource[],
-    groups: [number, number],
-  ) {
-    const { device } = this;
-    const pipeline = computePipeline(device, label, code);
-    const pass = this.encoder.beginComputePass({ label });
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(
-      0,
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: resources.map((resource, binding) => ({ binding, resource })),
-      }),
-    );
-    pass.dispatchWorkgroups(...groups);
-    pass.end();
-  }
-
-  private listOf(marks: GpuGrid, uniforms: Record<string, number>) {
-    const { device } = this;
-    const { grownX, grownY, grownW, grownH } = uniforms;
-    const across = Math.ceil(grownW / WORKGROUP);
-    const down = Math.ceil(grownH / WORKGROUP);
-    const list = device.createBuffer({
-      label: 'fill groups',
-      size: (LIST_HEAD + across * down) * 4,
-      usage: BUFFER.STORAGE | BUFFER.COPY_DST | BUFFER.INDIRECT,
-    });
-    device.queue.writeBuffer(list, 0, new Uint32Array([LISTED, 0, 1, 0]));
-    const box = device.createBuffer({
-      label: 'fill groups values',
-      size: 16,
-      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
-    });
-    device.queue.writeBuffer(
-      box,
-      0,
-      new Uint32Array([grownX, grownY, grownW, grownH]),
-    );
-    this.spent.push(box);
-    this.pass(
-      'fill groups',
-      GROUPS,
-      [
-        { buffer: box },
-        (marks.texture as GPUTexture).createView(),
-        { buffer: list },
-      ],
-      [Math.ceil(across / 8), Math.ceil(down / 8)],
-    );
-    return list;
-  }
-
-  private lowOf(base: GpuGrid) {
-    const { width, height } = base;
-    const low = this.bits(width, height).texture as GPUTexture;
-    this.pass(
-      'fill low',
-      LOW,
-      [(base.texture as GPUTexture).createView(), low.createView()],
-      [Math.ceil(width / WORKGROUP), Math.ceil(height / WORKGROUP)],
-    );
-    return low;
-  }
-
   run(
     name: KernelName,
     [width, height]: [number, number],
@@ -1092,13 +887,7 @@ export class GpuRunner implements Runner<GpuGrid> {
       EXACT_LEVELS.has(name) && uniforms.level > 0,
     );
     const names = [...kernel.reads, ...kernel.writes] as string[];
-    const beside = isListed(name) ? this.besideOf(grids, uniforms) : null;
-    // How large a listed one is can't be read off its dispatch (the G5
-    // bench tells a fill's levels apart by it): said here.
-    const across = `${Math.ceil(width / WORKGROUP)}×${Math.ceil(height / WORKGROUP)}`;
-    const compute = this.encoder.beginComputePass({
-      label: `fill ${name}${beside ? ` ${across}` : ''}`,
-    });
+    const compute = this.encoder.beginComputePass({ label: `fill ${name}` });
     compute.setPipeline(pipeline);
     compute.setBindGroup(
       0,
@@ -1115,28 +904,13 @@ export class GpuRunner implements Runner<GpuGrid> {
                 : { buffer: buffer as GPUBuffer },
             };
           }),
-          ...(beside
-            ? [
-                {
-                  binding: names.length + 1,
-                  resource: { buffer: beside.list },
-                },
-                {
-                  binding: names.length + 2,
-                  resource: beside.low.createView(),
-                },
-              ]
-            : []),
         ],
       }),
     );
-    if (beside) compute.dispatchWorkgroupsIndirect(beside.list, 0);
-    else {
-      compute.dispatchWorkgroups(
-        Math.ceil(width / WORKGROUP),
-        Math.ceil(height / WORKGROUP),
-      );
-    }
+    compute.dispatchWorkgroups(
+      Math.ceil(width / WORKGROUP),
+      Math.ceil(height / WORKGROUP),
+    );
     compute.end();
   }
 
@@ -1149,11 +923,6 @@ export class GpuRunner implements Runner<GpuGrid> {
   }
 
   free(grid: GpuGrid) {
-    const beside = this.beside.get(grid);
-    if (beside) {
-      this.beside.delete(grid);
-      this.spent.push(beside.list, beside.low);
-    }
     if (grid.picture) closePicture(this.device, grid.picture);
     else if (grid.texture) this.spent.push(grid.texture);
     else if (grid.buffer) this.spent.push(grid.buffer);
