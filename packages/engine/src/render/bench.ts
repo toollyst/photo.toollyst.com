@@ -72,6 +72,7 @@ import {
 } from './bench-exact-geometry';
 import { SVG_PICTURES } from './bench-exact-svg';
 import { parityBake, parityEncode } from './bench-files';
+import { parityFill } from './bench-fill';
 import { parityInk } from './bench-ink';
 import {
   exactAlignGrays,
@@ -1763,6 +1764,7 @@ const PARTS: Record<
   mask: parityMask,
   'blend-if': parityBlendIf,
   decontaminate: parityDecontaminate,
+  fill: parityFill,
   'color-view': parityColorView,
   ink: parityInk,
   composite: parityComposites,

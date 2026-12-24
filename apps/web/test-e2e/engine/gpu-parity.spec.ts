@@ -478,6 +478,26 @@ test('the GPU engine decontaminates colors as exactly as floats allow (G3)', asy
   }
 });
 
+test('the GPU engine fills as its reference on the CPU does, to the bit (G3)', async ({
+  page,
+}) => {
+  gpuTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('fill', 384, 256),
+  );
+  // A large hole, the corners a straighten leaves at 11.25° and 45°, a hole
+  // filled from one side alone and one with nothing to sample: the floats
+  // of each that differ from the same fill worked out on the CPU.
+  console.log(JSON.stringify(apart));
+  const fills = Object.keys(apart).filter((key) => key.startsWith('fill '));
+  expect(fills).toHaveLength(5);
+  for (const fill of fills) {
+    expect.soft(apart[fill], fill).toBe(0);
+    expect(apart[fill.replace('fill ', 'filled ')]).toBeGreaterThan(0.1);
+  }
+});
+
 test('the GPU engine proofs and warns of the gamut as the profiles do (G3)', async ({
   page,
 }) => {
