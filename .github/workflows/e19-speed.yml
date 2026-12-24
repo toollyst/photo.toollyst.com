@@ -1,0 +1,68 @@
+# The rank filter (E-19, docs/build/items/E-19.md) on a Mac runner: how many
+# rows share a histogram, how many threads slide one, and how wide rows are
+# gone over again, chosen on a real GPU (a software one shows no cost of
+# threads). Run only when `.github/e19/run` changes, in a group of its own,
+# so no CI run waits for it. Gone once it is read.
+name: E-19 speed
+
+on:
+  push:
+    branches: [feat/gpu-engine]
+    paths: ['.github/e19/run']
+
+concurrency:
+  group: e19-speed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_ADS_ENABLED: 'false'
+  NEXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+  NEXT_PUBLIC_E2E: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@photo/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-e19
+          path: apps/web/out
+          retention-days: 3
+
+  mac:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    env:
+      OUT_E19: ${{ github.workspace }}/e19
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web-e19, path: apps/web/out }
+      - run: mkdir -p "$OUT_E19"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage; vm_stat) | tee "$OUT_E19/machine.txt"
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - name: Every rank its window's
+        run: pnpm --filter @photo/web exec playwright test engine/gpu-rank --project=engine-gpu --workers=1 --retries=0 --reporter=list | tee "$OUT_E19/held.log"
+      - name: Timed
+        if: always()
+        run: |
+          for turn in 1 2; do
+            RANK_TIMES="$GITHUB_WORKSPACE/.github/e19/run" RANK_TIMES_OUT="$OUT_E19/times-$turn.json" pnpm --filter @photo/web exec playwright test engine/gpu-rank -g 'the filter timed' --project=engine-gpu --workers=1 --retries=0 --reporter=line | tee -a "$OUT_E19/times.log"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: e19
+          path: e19
+          retention-days: 30
