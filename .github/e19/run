@@ -8,7 +8,7 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "even": true
+   "passes": true
   },
   "check": true
  },
@@ -16,24 +16,7 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "even": true,
-   "wide": 16
-  },
-  "check": true
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "kept": true,
-   "twice": true
-  }
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "even": true,
+   "passes": true,
    "stop": 1
   }
  },
@@ -41,7 +24,7 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "even": true,
+   "passes": true,
    "stop": 2
   }
  },
@@ -49,167 +32,116 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "even": true,
-   "stop": 3
+   "passes": true,
+   "chunk": 1024
   }
  },
  {
   "r": 40,
   "way": "tiles",
   "how": {
-   "even": true,
-   "wide": 16,
-   "stop": 1
-  }
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "even": true,
-   "wide": 16,
-   "stop": 2
-  }
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "even": true,
-   "wide": 16,
-   "stop": 3
-  }
- },
- {
-  "r": 34,
-  "way": "tiles",
-  "how": {
-   "even": true
-  }
- },
- {
-  "r": 34,
-  "way": "tiles",
-  "how": {
-   "even": true,
-   "wide": 16
-  }
- },
- {
-  "r": 28,
-  "way": "tiles",
-  "how": {
-   "even": true
-  }
- },
- {
-  "r": 28,
-  "way": "tiles",
-  "how": {
-   "even": true,
-   "wide": 16
-  }
- },
- {
-  "r": 24,
-  "way": "tiles",
-  "how": {
-   "even": true
-  }
- },
- {
-  "r": 24,
-  "way": "tiles",
-  "how": {
-   "even": true,
-   "wide": 16
-  }
- },
- {
-  "r": 20,
-  "way": "tiles",
-  "how": {
-   "even": true
-  }
- },
- {
-  "r": 20,
-  "way": "tiles",
-  "how": {
-   "even": true,
-   "wide": 16
-  }
- },
- {
-  "r": 16,
-  "way": "tiles",
-  "how": {
-   "even": true
-  }
- },
- {
-  "r": 16,
-  "way": "tiles",
-  "how": {
-   "even": true,
-   "wide": 16
-  }
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "even": true,
+   "passes": true,
    "chunk": 2048
   }
  },
  {
-  "r": 40,
+  "r": 34,
   "way": "tiles",
   "how": {
-   "even": true,
-   "chunk": 16384
+   "passes": true
+  }
+ },
+ {
+  "r": 28,
+  "way": "tiles",
+  "how": {
+   "passes": true
+  }
+ },
+ {
+  "r": 24,
+  "way": "tiles",
+  "how": {
+   "passes": true
+  }
+ },
+ {
+  "r": 20,
+  "way": "tiles",
+  "how": {
+   "passes": true
+  }
+ },
+ {
+  "r": 16,
+  "way": "tiles",
+  "how": {
+   "passes": true
+  }
+ },
+ {
+  "r": 15,
+  "way": "tiles",
+  "how": {
+   "passes": true
+  }
+ },
+ {
+  "r": 12,
+  "way": "tiles",
+  "how": {
+   "passes": true
+  }
+ },
+ {
+  "r": 5,
+  "way": "tiles",
+  "how": {
+   "passes": true
+  }
+ },
+ {
+  "r": 20,
+  "way": "tiles",
+  "how": {
+   "passes": true,
+   "stop": 1
+  }
+ },
+ {
+  "r": 20,
+  "way": "tiles",
+  "how": {
+   "passes": true,
+   "stop": 2
   }
  },
  {
   "r": 15,
   "way": "planes",
   "how": {
-   "across": 2
+   "across": 2,
+   "high": 4
   }
  },
  {
   "r": 12,
   "way": "planes",
   "how": {
-   "across": 2
+   "across": 2,
+   "high": 4
   }
  },
  {
   "r": 5,
   "way": "planes",
   "how": {
-   "across": 2
-  }
- },
- {
-  "r": 12,
-  "way": "planes",
-  "how": {
-   "across": 2,
-   "high": 1
-  }
- },
- {
-  "r": 12,
-  "way": "planes",
-  "how": {
    "across": 2,
    "high": 4
   }
  },
  {
-  "r": 15,
+  "r": 3,
   "way": "planes",
   "how": {
    "across": 2,
@@ -220,7 +152,7 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "even": true
+   "passes": true
   },
   "picture": "salt",
   "runs": 2
@@ -229,7 +161,7 @@
   "r": 40,
   "way": "tiles",
   "how": {
-   "even": true
+   "passes": true
   },
   "picture": "sky",
   "runs": 2
