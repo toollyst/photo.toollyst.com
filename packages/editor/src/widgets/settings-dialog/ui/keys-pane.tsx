@@ -111,7 +111,12 @@ function KeyRecorder({
   };
 
   return (
-    <Popover open={asking !== null} onOpenChange={(open) => !open && close()}>
+    <Popover
+      open={asking !== null}
+      // Answered, it hears the next press while it fades: that press is
+      // another row's, and its focus stays there.
+      onOpenChange={(open) => !open && asking && close()}
+    >
       <PopoverTrigger
         render={
           <button
