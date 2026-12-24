@@ -606,49 +606,55 @@ test.describe('picking a tone on the photo', () => {
 });
 
 test.describe('levels and curves as the photo’s own', () => {
-  test('are the file an agent’s same values make, and the same opened again', async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    await open(page, roomPhoto());
-    // Whatever is moved first.
-    await openGroup(page, 'Curves');
-    await showCurve(page, 'Ranges');
-    await numberIn(page, 'Curve lights').fill('25');
-    await openGroup(page, 'Levels');
-    await numberIn(page, 'Black point').fill('20');
-    await numberIn(page, 'White point').fill('230');
-    await numberOf(page, 'Exposure').fill('10');
-    await expect
-      .poll(async () => (await stepsOf(page)).map(({ toolId }) => toolId))
-      .toEqual(['layer:adjust', 'layer:levels', 'layer:curve']);
-    const mine = await exported(page);
-    const project = await exported(page, { format: 'project' });
-    await call(page, 'close_photo', { photoId: null });
-    await pasteFile(page, {
-      name: 'room.toollyst',
-      mimeType: '',
-      buffer: project.bytes,
-    });
-    expect((await exported(page)).base64).toBe(mine.base64);
+  test.describe('on a disk', () => {
+    // A private window's room follows the machine's memory: on a small one it
+    // is less than the system keeps free, and no project file opens.
+    test.use({ diskProfile: true });
 
-    await openValues(page);
-    await lookAtPhoto(page);
-    await panelOf(page).getByRole('button', { name: 'Reset values' }).click();
-    await expect.poll(() => stepsOf(page)).toEqual([]);
-    await undoOnce(page);
-    await expect.poll(async () => (await stepsOf(page)).length).toBe(3);
-    await panelOf(page).getByRole('button', { name: 'Reset values' }).click();
-    await expect.poll(() => stepsOf(page)).toEqual([]);
-    await addLayer(page, 'layer:adjust', { exposure: 10 });
-    await addLayer(page, 'layer:levels', {
-      auto: false,
-      black: 20,
-      white: 230,
+    test('are the file an agent’s same values make, and the same opened again', async ({
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      await open(page, roomPhoto());
+      // Whatever is moved first.
+      await openGroup(page, 'Curves');
+      await showCurve(page, 'Ranges');
+      await numberIn(page, 'Curve lights').fill('25');
+      await openGroup(page, 'Levels');
+      await numberIn(page, 'Black point').fill('20');
+      await numberIn(page, 'White point').fill('230');
+      await numberOf(page, 'Exposure').fill('10');
+      await expect
+        .poll(async () => (await stepsOf(page)).map(({ toolId }) => toolId))
+        .toEqual(['layer:adjust', 'layer:levels', 'layer:curve']);
+      const mine = await exported(page);
+      const project = await exported(page, { format: 'project' });
+      await call(page, 'close_photo', { photoId: null });
+      await pasteFile(page, {
+        name: 'room.toollyst',
+        mimeType: '',
+        buffer: project.bytes,
+      });
+      expect((await exported(page)).base64).toBe(mine.base64);
+
+      await openValues(page);
+      await lookAtPhoto(page);
+      await panelOf(page).getByRole('button', { name: 'Reset values' }).click();
+      await expect.poll(() => stepsOf(page)).toEqual([]);
+      await undoOnce(page);
+      await expect.poll(async () => (await stepsOf(page)).length).toBe(3);
+      await panelOf(page).getByRole('button', { name: 'Reset values' }).click();
+      await expect.poll(() => stepsOf(page)).toEqual([]);
+      await addLayer(page, 'layer:adjust', { exposure: 10 });
+      await addLayer(page, 'layer:levels', {
+        auto: false,
+        black: 20,
+        white: 230,
+      });
+      await addLayer(page, 'layer:curve', { lights: 25 });
+      expect((await exported(page)).base64).toBe(mine.base64);
+      expect((await photos(page)).length).toBe(1);
     });
-    await addLayer(page, 'layer:curve', { lights: 25 });
-    expect((await exported(page)).base64).toBe(mine.base64);
-    expect((await photos(page)).length).toBe(1);
   });
 
   test('a layer of either selected, or of threshold, has the same controls, no value twice', async ({

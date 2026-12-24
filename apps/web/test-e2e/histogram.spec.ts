@@ -222,46 +222,52 @@ test.describe('the histogram', () => {
     );
   });
 
-  test('on a canvas with a photo laid on it, says the finished picture’s, saved and opened again too', async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    const room = await openImage(page, roomPhoto());
-    await newCanvas(page, 400, 300, '#ffffff');
-    // Nothing on the paper yet: nothing to show, and nothing is lost.
-    await openValues(page);
-    await rests(page);
-    expect(await shapeOf(histogramOf(page))).toBe('');
-    await expect(cornerOf(page, 'highlights')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await addLayer(page, 'layer:image', {
-      photos: [room],
-      placement: { x: 0.1, y: 0.1, width: 0.6, height: 0.6, rotation: 0 },
-    });
-    await lookAtPhoto(page);
-    await rests(page);
-    const agent = await sampled(page);
-    expect(numbersOf(await lastLevels(page))).toEqual(agent);
-    // The values here would only move the paper.
-    await expect(zonesOf(page)).toHaveCount(0);
+  test.describe('on a disk', () => {
+    // A private window's room follows the machine's memory: on a small one it
+    // is less than the system keeps free, and no project file opens.
+    test.use({ diskProfile: true });
 
-    const file = await exported(page, { format: 'project' });
-    const project = {
-      name: 'poster.toollyst',
-      mimeType: '',
-      buffer: Buffer.from(file.base64, 'base64'),
-    };
-    await call(page, 'close_photo', { photoId: null });
-    await pasteFile(page, project);
-    await expect
-      .poll(async () => (await photos(page)).length)
-      .toBeGreaterThan(0);
-    await lookAtPhoto(page);
-    await expect.poll(() => shapeOf(histogramOf(page))).not.toBe('');
-    expect(numbersOf(await lastLevels(page))).toEqual(await sampled(page));
-    await expect(zonesOf(page)).toHaveCount(0);
+    test('on a canvas with a photo laid on it, says the finished picture’s, saved and opened again too', async ({
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      const room = await openImage(page, roomPhoto());
+      await newCanvas(page, 400, 300, '#ffffff');
+      // Nothing on the paper yet: nothing to show, and nothing is lost.
+      await openValues(page);
+      await rests(page);
+      expect(await shapeOf(histogramOf(page))).toBe('');
+      await expect(cornerOf(page, 'highlights')).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await addLayer(page, 'layer:image', {
+        photos: [room],
+        placement: { x: 0.1, y: 0.1, width: 0.6, height: 0.6, rotation: 0 },
+      });
+      await lookAtPhoto(page);
+      await rests(page);
+      const agent = await sampled(page);
+      expect(numbersOf(await lastLevels(page))).toEqual(agent);
+      // The values here would only move the paper.
+      await expect(zonesOf(page)).toHaveCount(0);
+
+      const file = await exported(page, { format: 'project' });
+      const project = {
+        name: 'poster.toollyst',
+        mimeType: '',
+        buffer: Buffer.from(file.base64, 'base64'),
+      };
+      await call(page, 'close_photo', { photoId: null });
+      await pasteFile(page, project);
+      await expect
+        .poll(async () => (await photos(page)).length)
+        .toBeGreaterThan(0);
+      await lookAtPhoto(page);
+      await expect.poll(() => shapeOf(histogramOf(page))).not.toBe('');
+      expect(numbersOf(await lastLevels(page))).toEqual(await sampled(page));
+      await expect(zonesOf(page)).toHaveCount(0);
+    });
   });
 });
 
