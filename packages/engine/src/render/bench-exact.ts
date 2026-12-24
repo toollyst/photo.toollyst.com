@@ -1,13 +1,23 @@
 import { applyPresence } from '../adjust/presence';
 import { boxBlur } from '../core/box-blur';
-import { rgbOfHex, toLinear, toSrgb } from '../core/color-space';
+import {
+  rgbOfHex,
+  toLinear,
+  toLinearSigned,
+  toSrgb,
+  toSrgbSigned,
+} from '../core/color-space';
 import { noiseRamp } from '../core/noise-gradient';
 import { type ColorStop, gradientStops } from '../core/paint-geometry';
 import { type PatternName, patternTile } from '../core/pattern';
 import type { Stroke } from '../core/types';
+import type { PathData } from '../core/vector-path';
+import type { Iris } from '../filters/aperture';
+import { depthBlurMask } from '../filters/blur-gallery';
 import {
   averageBlur,
   boxBlurPlanes,
+  lensBlur,
   motionBlur,
   smartBlur,
   spinBlur,
@@ -27,6 +37,7 @@ import { sharpenPixels } from '../filters/detail';
 import { convolveInto, readKernel } from '../filters/displace';
 import { type GalleryEffect, galleryEffect } from '../filters/gallery';
 import { grainLevels } from '../filters/grain';
+import { pathBlur } from '../filters/path-blur';
 import type { Planes } from '../filters/planes';
 import { gallerySettings } from '../layers/gallery/settings';
 import { gradientLayerField } from '../layers/gradient/field';
@@ -36,6 +47,7 @@ import { clipBox } from '../retouch/pixels';
 import { strokeBounds } from '../retouch/strokes';
 import { type ToneMode, type ToneRange, toneBrush } from '../retouch/tone';
 import { patternPlace } from '../style/paint';
+import { cachedDepth } from './depth';
 import { exactBlur } from './exact';
 import { CURVE_SAMPLES } from './gpu/tables';
 import { strokeCoverage } from './retouch';
@@ -52,14 +64,16 @@ import { exactGradient, exactPattern, over } from './style-exact';
  */
 
 type Props = Record<string, unknown>;
-type Picture = (
+type Picture<Made = Float32Array> = (
   props: Props,
   source: Float32Array,
   width: number,
   height: number,
   other: unknown,
   scale: number,
-) => Float32Array;
+) => Made;
+/** A picture a model has a say in. */
+type AskedPicture = Picture<Float32Array | Promise<Float32Array>>;
 
 const n = (props: Props, name: string) => Number(props[name]);
 
@@ -127,7 +141,77 @@ export function exactShrink(
 const luma = (f: ArrayLike<number>, i: number) =>
   0.2126 * f[i] + 0.7152 * f[i + 1] + 0.0722 * f[i + 2];
 
-const blur: Picture = (props, source, width, height) => {
+/** The picture lens-blurred, in light: what `lens` and each copy of `depth` is. */
+export function exactLens(
+  props: Props,
+  source: Float32Array,
+  width: number,
+  height: number,
+  radius: number,
+): Float32Array {
+  const light = source.map((v, i) => (i % 4 === 3 ? v : toLinearSigned(v)));
+  const out = floatsOfPlanes(
+    lensBlur(
+      planesOfFloats(light, width, height),
+      radius,
+      n(props, 'highlights'),
+      n(props, 'highlightLevel'),
+      {
+        blades: n(props, 'blades'),
+        curvature: n(props, 'curvature'),
+        rotation: n(props, 'rotation'),
+        bokeh: props.bokeh as Iris['bokeh'],
+      },
+    ),
+  );
+  return out.map((v, i) => (i % 4 === 3 ? v : toSrgbSigned(v)));
+}
+
+/** The depth model's map of the picture, as it is given it: in 8 bits. */
+export async function depthOfFloats(
+  source: Float32Array,
+  width: number,
+  height: number,
+) {
+  const bytes = Uint8ClampedArray.from(source, (v) => v * 255);
+  const view = await createImageBitmap(new ImageData(bytes, width, height), {
+    premultiplyAlpha: 'none',
+  });
+  try {
+    return await cachedDepth(view, () => {});
+  } finally {
+    view.close();
+  }
+}
+
+/** Lens by depth: each pixel between the two of its four lens blurs (and itself) its depth falls between, in straight color. */
+const lensByDepth: AskedPicture = async (props, source, width, height) => {
+  const radius = (Math.min(width, height) * n(props, 'radius')) / 100;
+  const levels = [source];
+  for (let k = 1; k <= 4; k++) {
+    levels.push(exactLens(props, source, width, height, (radius * k) / 4));
+  }
+  const mask = depthBlurMask(
+    await depthOfFloats(source, width, height),
+    width,
+    height,
+    {
+      focus: n(props, 'focalDepth'),
+      range: n(props, 'depthRange'),
+      fade: n(props, 'depthFade'),
+    },
+  );
+  const out = new Float32Array(source.length);
+  for (let i = 0; i < out.length; i++) {
+    const at = mask[i >> 2] * 4;
+    const lo = Math.min(3, Math.floor(at));
+    const t = at - lo;
+    out[i] = levels[lo][i] * (1 - t) + levels[lo + 1][i] * t;
+  }
+  return out;
+};
+
+const blur: AskedPicture = (props, source, width, height, other, scale) => {
   const short = Math.min(width, height);
   const radius = (short * n(props, 'radius')) / 100;
   const cx = (width * n(props, 'centerX')) / 100;
@@ -164,6 +248,19 @@ const blur: Picture = (props, source, width, height) => {
       );
     case 'average':
       return floatsOfPlanes(averageBlur(planes));
+    case 'lens':
+      return exactLens(props, source, width, height, radius);
+    case 'depth':
+      return lensByDepth(props, source, width, height, other, scale);
+    case 'path':
+      return floatsOfPlanes(
+        pathBlur(
+          planes,
+          props.path as PathData,
+          (short * n(props, 'distance')) / 100,
+          props.centered as boolean,
+        ),
+      );
     default:
       return exactBlur(source, width, height, radius);
   }
@@ -633,7 +730,7 @@ const colorize: Picture = (props, source, width, height) => {
  */
 export const EXACT_PICTURES: Record<
   string,
-  { cases: Props[]; picture: Picture }
+  { cases: Props[]; picture: AskedPicture }
 > = {
   blur: {
     cases: [
@@ -645,6 +742,11 @@ export const EXACT_PICTURES: Record<
       { method: 'surface' },
       { method: 'smart' },
       { method: 'average' },
+      // More of each in gpu-lens.spec.ts (`bench-lens.ts`).
+      { method: 'lens' },
+      { method: 'lens', radius: 1.2, bokeh: 'ring' },
+      { method: 'depth' },
+      { method: 'path' },
     ],
     picture: blur,
   },

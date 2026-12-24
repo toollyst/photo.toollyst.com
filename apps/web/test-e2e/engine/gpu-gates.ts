@@ -4,6 +4,7 @@ import {
   photo,
   stubCutoutModel,
   stubDenoiseModel,
+  stubDepthModel,
   stubEraseModel,
   stubUpscaleModel,
   test,
@@ -143,25 +144,38 @@ export const LONG_RUNNING: Record<string, LongRunning> = {
 /**
  * The stand-ins for the models the model layers run (no CDN): the subject
  * is the picture's left half, Remove fills with the mean color round the
- * hole, the upscaler copies each pixel, the denoiser takes a 5×5 mean.
+ * hole, the upscaler copies each pixel, the denoiser takes a 5×5 mean, and
+ * (where `items` name it) the picture is nearer down and to the right.
  * Both engines run the same one, so what is round the model is compared.
  * `instant`: they answer at once and work nothing out, for timing what is
  * round them.
  */
-export async function startWithModels(page: Page, { instant = false } = {}) {
-  await stubCutoutModel(page, { instant });
-  await stubEraseModel(page, { instant });
-  await stubUpscaleModel(page, { instant });
-  await stubDenoiseModel(page, { instant });
+export async function startWithModels(
+  page: Page,
+  {
+    instant = false,
+    items = ['cutout', 'erase', 'upscale', 'denoise'],
+  }: { instant?: boolean; items?: (keyof typeof STAND_INS)[] } = {},
+) {
+  for (const item of items) await STAND_INS[item](page, { instant });
   await start(page);
-  await modelsKept(page);
+  await modelsKept(page, items);
   // The window hands the model worker its kept models once a photo is
   // open, as a model layer always has one.
   await openImage(page, photo('models.png', 64, 64));
 }
 
-/** The items whose stand-ins `startWithModels` keeps. */
-const STAND_INS = ['cutout', 'erase', 'upscale', 'denoise'];
+/** The items `startWithModels` has stand-ins for. */
+const STAND_INS = {
+  cutout: stubCutoutModel,
+  erase: stubEraseModel,
+  upscale: stubUpscaleModel,
+  denoise: stubDenoiseModel,
+  depth: stubDepthModel,
+};
+
+/** Every item the layers of the parity checks and the bench ask a model of: the depth of a Lens blur by depth too. */
+export const EVERY_MODEL = Object.keys(STAND_INS) as (keyof typeof STAND_INS)[];
 
 /**
  * Waits until the stand-ins' files are kept on the device. The stubs keep
@@ -171,8 +185,8 @@ const STAND_INS = ['cutout', 'erase', 'upscale', 'denoise'];
  * full disk) is never told. So each file is looked for, written here
  * where it is still missing, and a write that fails says why.
  */
-async function modelsKept(page: Page) {
-  const files = STAND_INS.flatMap(keptItem);
+async function modelsKept(page: Page, items: string[]) {
+  const files = items.flatMap(keptItem);
   const failed = await page.evaluate(async (files) => {
     const folderOf = async (path: string[], create: boolean) => {
       let folder = await navigator.storage.getDirectory();

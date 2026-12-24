@@ -54,6 +54,7 @@ describe('the bench’s heavy settings', () => {
       'median radius 40',
       'blur lens',
       'blur lens 8 px',
+      'blur lens by depth',
       'blur path',
       'blur smart 11 px',
       'stack × 16 light',

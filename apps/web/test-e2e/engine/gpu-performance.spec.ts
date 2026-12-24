@@ -15,6 +15,7 @@ import type { Page } from '@playwright/test';
 import { expect, photo, stubDenoiseModel, test, ui } from '../fixtures';
 import { addLayer, call, openImage, start } from './agent';
 import {
+  EVERY_MODEL,
   gate,
   LONG_RUNNING,
   type LongRunning,
@@ -22,7 +23,8 @@ import {
 } from './gpu-gates';
 
 /** The bench's page: its models answer at once, so a model layer's time is our part of it. */
-const startBench = (page: Page) => startWithModels(page, { instant: true });
+const startBench = (page: Page) =>
+  startWithModels(page, { instant: true, items: EVERY_MODEL });
 
 /*
  * G5's bench (docs/high-bit-pipeline.md §4, §5 P7 WP10): how long the
@@ -106,7 +108,7 @@ const startBench = (page: Page) => startWithModels(page, { instant: true });
  * 91 MB, and ONNX Runtime) to its preview.
  */
 
-// The models' files are about 490 MB.
+// The models' files are about 590 MB.
 test.use({ diskProfile: true });
 
 type Timing = {

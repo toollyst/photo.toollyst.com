@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures';
 import { start } from './agent';
 import {
   DRAWN_OTHERWISE,
+  EVERY_MODEL,
   gpuTimeout,
   heldToEightBit,
   OLD_IS_WRONG,
@@ -19,7 +20,7 @@ import {
  * its results frozen beforehand.
  */
 
-// The models' files are about 490 MB.
+// The models' files are about 590 MB.
 test.use({ diskProfile: true });
 
 type Parity = {
@@ -159,7 +160,7 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   // Each case twice: at full size and as a preview, the model layers over
   // their stand-ins.
   gpuTimeout(360_000);
-  await startWithModels(page);
+  await startWithModels(page, { items: EVERY_MODEL });
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
   );

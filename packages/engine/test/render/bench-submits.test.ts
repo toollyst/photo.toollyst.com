@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { longestSubmit, watchSubmits } from '../../src/render/bench-submits';
+import { BUFFER } from '../../src/render/gpu/flags';
+
+describe('how long a submit holds the GPU', () => {
+  it('is from when it was asked, or the one before was done, to its end', () => {
+    expect(longestSubmit([])).toBe(0);
+    // Asked at once, done one after another: 30, 20 and 45 ms.
+    expect(
+      longestSubmit([
+        { asked: 0, done: 30 },
+        { asked: 1, done: 50 },
+        { asked: 2, done: 95 },
+      ]),
+    ).toBe(45);
+    // The GPU idle for a second while the CPU works: no submit's time.
+    expect(
+      longestSubmit([
+        { asked: 0, done: 10 },
+        { asked: 1010, done: 1035 },
+      ]),
+    ).toBe(25);
+  });
+});
+
+describe('a device watched', () => {
+  const stand = () => {
+    const done: (() => void)[] = [];
+    const queue = {
+      submit: () => {},
+      onSubmittedWorkDone: () =>
+        new Promise<void>((resolve) => done.push(resolve)),
+    };
+    const device = {
+      queue,
+      createBuffer: ({ size }: { size: number }) => ({
+        size,
+        mapAsync: async () => {},
+      }),
+    } as unknown as GPUDevice;
+    return { device, done };
+  };
+
+  it('tells its submits and the bytes read back, and is left as it was', async () => {
+    const { device, done } = stand();
+    const { submit } = device.queue;
+    const { createBuffer } = device;
+    const watch = watchSubmits(device);
+    device.queue.submit([]);
+    device.queue.submit([]);
+    const read = device.createBuffer({ size: 64, usage: BUFFER.MAP_READ });
+    await read.mapAsync(1);
+    await read.mapAsync(1, 16);
+    // A buffer that isn't read back counts for nothing.
+    await device
+      .createBuffer({ size: 4096, usage: BUFFER.STORAGE })
+      .mapAsync(2);
+    for (const each of done) each();
+    expect(await watch.stop()).toMatchObject({
+      submits: 2,
+      readBytes: 64 + 48,
+    });
+    expect(device.queue.submit).toBe(submit);
+    expect(device.createBuffer).toBe(createBuffer);
+  });
+});

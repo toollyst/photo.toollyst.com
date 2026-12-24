@@ -371,7 +371,8 @@ export const HELD_RUN = 'https://held-run.test';
  * model fills the hole with the average color around it; the upscale models
  * draw each pixel as a block (nearest neighbour); the denoise model blurs
  * each tile; the colorize model takes a gray copy and gives its left half
- * red, its right half blue. Like the real runtime, a session takes one run at a time.
+ * red, its right half blue; the depth model finds the picture nearer down
+ * and to the right. Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
  * ends (`HELD_RUN`). `instant` answers at once and works nothing out: the
@@ -473,6 +474,15 @@ async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
             }
             return { output: { data, dims: [1, 2, h, w] } };
           };
+          // Depth: a slope, so every depth there is lies somewhere.
+          const depth = ({ pixel_values }) => {
+            const [, , h, w] = pixel_values.dims;
+            const data = new Float32Array(w * h);
+            for (let y = 0, i = 0; y < h; y++) {
+              for (let x = 0; x < w; x++) data[i++] = y / h + (0.37 * x) / w;
+            }
+            return { predicted_depth: { data, dims: [1, h, w] } };
+          };
           // Each model by its id, which keepModelFiles writes at the file's start.
           const MODELS = {
             'realesrgan-plus-x2-x4-f16-1#0': { inputNames: ['input'], outputNames: ['output'], run: larger(2), scale: 2 },
@@ -483,6 +493,7 @@ async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
             'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
             'scunet-real-gan-1': { inputNames: ['input'], outputNames: ['output'], run: denoise },
             'ddcolor-tiny-512-f16-1': { inputNames: ['input'], outputNames: ['output'], run: colorize },
+            'depth-anything-v2-small-f32-1': { inputNames: ['pixel_values'], outputNames: ['predicted_depth'], run: depth },
           };
           export const InferenceSession = {
             async create(model) {
@@ -584,6 +595,12 @@ export async function stubDenoiseModel(page: Page, { instant = false } = {}) {
   });
   await keepModelFiles(page, keptItem('denoise'));
   return { downloads };
+}
+
+/** The depth model, kept on the device, over the stand-in runtime. */
+export async function stubDepthModel(page: Page, { instant = false } = {}) {
+  await standInOnnx(page, 0, 0, instant);
+  await keepModelFiles(page, keptItem('depth'));
 }
 
 /**

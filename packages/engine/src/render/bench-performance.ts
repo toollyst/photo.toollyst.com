@@ -302,6 +302,9 @@ export const HEAVY_SETTINGS: {
     kind: 'blur',
     given: { method: 'lens', radius: 0.2 },
   },
+  // Its depth model answers at once in the bench, and is asked again each
+  // run: a picture's first time, our part of it.
+  { name: 'blur lens by depth', kind: 'blur', given: { method: 'depth' } },
   { name: 'blur path', kind: 'blur', given: { method: 'path' } },
   {
     name: 'blur smart 11 px',
