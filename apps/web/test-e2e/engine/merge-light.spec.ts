@@ -185,7 +185,12 @@ function deepestFall(data: Pixels, from = 1) {
   return most;
 }
 
-const top = (light: number[]) => Math.max(...light);
+// Not spread into `Math.max`: a picture's worth of arguments is past the stack on a Mac.
+const top = (light: ArrayLike<number>) => {
+  let most = -Infinity;
+  for (let i = 0; i < light.length; i++) most = Math.max(most, light[i]);
+  return most;
+};
 
 test('a bracket of 8-bit pictures: every light a shot kept comes back within 2 %, past white too, with no seam', async ({
   page,
@@ -231,7 +236,7 @@ test('a bracket of camera RAWs is merged from the camera data, one undo, and the
 
   // Another way of merging, or none, and the RAW rolls its highlights off below white again.
   await setValues(page, stepId, { mode: 'darken' }, null, photo);
-  expect(Math.max(...(await lightOf(page, photo)))).toBeLessThanOrEqual(1);
+  expect(top(await lightOf(page, photo))).toBeLessThanOrEqual(1);
   await undo(page, photo);
   const steps = () => photoOf(page, photo);
   expect(JSON.stringify(await steps())).toContain('layer:raw');
