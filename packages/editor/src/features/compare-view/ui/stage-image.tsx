@@ -248,11 +248,11 @@ function Layer({
       aria-hidden={hidden || undefined}
       fill
       unoptimized
-      onLoad={(event) => {
+      // Loaded is not decoded yet: the frame waits for it, never shows without.
+      decoding="sync"
+      onLoad={() => {
         onReady?.();
-        if (!onDrawn) return;
-        // Loaded is not drawn yet: a large one is still to be decoded.
-        event.currentTarget.decode().then(onDrawn, onDrawn);
+        onDrawn?.();
       }}
       className={cn('object-contain', className)}
     />

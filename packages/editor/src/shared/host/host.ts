@@ -31,6 +31,8 @@ export type HostImageProps = {
   loading?: 'eager' | 'lazy';
   /** `high` for the first screen's main picture, ahead of the others. */
   fetchPriority?: 'high' | 'low' | 'auto';
+  /** `sync` where it must not show a frame later than what is round it. */
+  decoding?: 'sync' | 'async';
   onLoad?: ReactEventHandler<HTMLImageElement>;
   onError?: ReactEventHandler<HTMLImageElement>;
 };
