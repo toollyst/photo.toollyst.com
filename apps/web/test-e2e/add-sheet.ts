@@ -16,6 +16,14 @@ export async function openAdd(page: Page) {
   return sheet;
 }
 
+/** Opens the sheet and adds the first result for `typed`, by the keys. */
+export async function addByTyping(page: Page, typed: string) {
+  const sheet = await openAdd(page);
+  await page.keyboard.type(typed);
+  await page.keyboard.press('Enter');
+  await expect(sheet).toBeHidden();
+}
+
 export type Row = {
   stepId?: string;
   toolId?: string;

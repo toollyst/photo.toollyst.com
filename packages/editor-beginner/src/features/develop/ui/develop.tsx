@@ -171,10 +171,21 @@ function Rows({
     if (!isShown(row, values.get(row.toolId) ?? defaultsOf(row))) return null;
     const second = seconds.get(row.key);
     const off = !!waiting && row.toolId === RAW_TOOL;
+    const reading = off && waiting === 'reading' && row.key === 'exposure';
     return (
       <SettingRows key={`${row.toolId} ${row.key}`}>
         <div className="relative col-span-2 grid grid-cols-subgrid">
-          <div inert={off} className={cn('contents', off && '*:opacity-50')}>
+          <div
+            inert={off}
+            className={cn(
+              'contents',
+              off && '*:opacity-50',
+              // What is said stands where the slider is, and in the
+              // narrowest form its number.
+              reading &&
+                '**:data-[slot=slider]:invisible @max-[240px]:[&_input]:invisible',
+            )}
+          >
             <Value
               photoId={photoId}
               row={row}
@@ -182,9 +193,7 @@ function Rows({
               linear={linear}
             />
           </div>
-          {off && waiting === 'reading' && row.key === 'exposure' ? (
-            <RawReading />
-          ) : null}
+          {reading ? <RawReading /> : null}
         </div>
         {second && second.toolId !== row.toolId ? (
           <Second photoId={photoId} second={second} />

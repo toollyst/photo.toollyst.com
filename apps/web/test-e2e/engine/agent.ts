@@ -59,21 +59,29 @@ export async function openImage(page: Page, file: TestFile) {
 
 /**
  * LibRaw from the CDN stood in for: whatever RAW file is opened, the camera
- * gives `values`, 16-bit RGB row by row, `width` × `height`.
+ * gives `values`, 16-bit RGB row by row, `width` × `height`. A file is
+ * decoded as it opens and once more for its camera data; `before` is told
+ * which decode it is (from 1), holds it until it is done, and fails it with
+ * `'fail'`. The last one set answers.
  */
 export async function standInLibRaw(
   page: Page,
   width: number,
   height: number,
   values: readonly number[],
+  before: (decode: number) => Promise<'fail' | undefined> = async () =>
+    undefined,
 ) {
+  let decode = 0;
   await page
     .context()
-    .route('https://cdn.jsdelivr.net/npm/libraw-wasm@*/**', (route) =>
-      route.fulfill({
+    .route('https://cdn.jsdelivr.net/npm/libraw-wasm@*/**', async (route) => {
+      const fails = (await before(++decode)) === 'fail';
+      await route.fulfill({
         contentType: 'text/javascript',
         headers: { 'Access-Control-Allow-Origin': '*' },
         body: `export default async function create() {
+  if (${fails}) throw new Error('The decoder did not do it.');
   return {
     LibRaw: class {
       open() {}
@@ -84,8 +92,8 @@ export async function standInLibRaw(
     },
   };
 }`,
-      }),
-    );
+      });
+    });
 }
 
 /**

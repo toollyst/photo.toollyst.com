@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import {
+  addByTyping,
   openAdd,
   SEEN,
   scene,
@@ -48,14 +49,6 @@ const idle = (page: Page) =>
   expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
     timeout: 20_000,
   });
-
-/** Opens the sheet and adds the first result for `typed`, by the keys. */
-async function addByTyping(page: Page, typed: string) {
-  const sheet = await openAdd(page);
-  await page.keyboard.type(typed);
-  await page.keyboard.press('Enter');
-  await expect(sheet).toBeHidden();
-}
 
 for (const ratio of [1, 2]) {
   test.describe(`at ${ratio} device pixels a pixel`, () => {

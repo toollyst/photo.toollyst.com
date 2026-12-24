@@ -142,7 +142,8 @@ function SelectControl({
   spec,
   value,
   onChange,
-}: ControlProps<SelectProp, string | number>) {
+  label,
+}: ControlProps<SelectProp, string | number> & { label?: string }) {
   const t = useT();
   const options = spec.options;
   const known = options.some((option) => option.value === value);
@@ -181,6 +182,7 @@ function SelectControl({
   return (
     <NativeSelect
       id={id}
+      aria-label={label}
       size="sm"
       className="w-full"
       value={String(value)}
@@ -1101,6 +1103,7 @@ export function PropControl({
             spec={spec}
             value={value as string | number}
             onChange={onChange}
+            label={whole}
           />
         ) : spec.type === 'photos' ? (
           <PhotosControl

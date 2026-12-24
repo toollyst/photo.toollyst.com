@@ -42,7 +42,7 @@ export const panelOf = (page: Page) => page.locator('[data-column] [data-bar]');
 export const openSettings = (page: Page) => openValues(page);
 
 /** What pokes out of the panel's own scroll, or over the control beside it. */
-const misplaced = (panel: Locator) =>
+export const misplaced = (panel: Locator) =>
   panel.evaluate((root) => {
     const scroller = [root, ...root.querySelectorAll('div')].find((each) =>
       /auto|scroll/.test(getComputedStyle(each).overflowY),
@@ -101,7 +101,7 @@ const misplaced = (panel: Locator) =>
  * Values a box of the panel shows only in part, or not at all: its text is
  * wider than the room inside it (`expectNoCutText` reads no input).
  */
-const cutValues = (panel: Locator) =>
+export const cutValues = (panel: Locator) =>
   panel.evaluate((root) => {
     const pen = document.createElement('canvas').getContext('2d');
     if (!pen) return ['no canvas to measure with'];
