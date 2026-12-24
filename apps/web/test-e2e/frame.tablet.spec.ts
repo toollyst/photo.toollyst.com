@@ -1,5 +1,11 @@
 import { expect, openWithPicker, photo, settle, test, ui } from './fixtures';
-import { expectRoom, openShapes, SHAPES, showShape } from './frame';
+import {
+  expectAside,
+  expectRoom,
+  openShapes,
+  SHAPES,
+  showShape,
+} from './frame';
 
 /* The room a tablet leaves the photo, held either way (docs/build/items/S-01.md). */
 
@@ -51,3 +57,13 @@ for (const [width, height, sizes, folded, withStrip] of [
     });
   });
 }
+
+test('zoomed in, the dock and the open photos are out of the way of what is dragged', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expectAside(page, (page) => ({
+    dock: ui(page).dock,
+    strip: page.locator('[data-strip]'),
+  }));
+});

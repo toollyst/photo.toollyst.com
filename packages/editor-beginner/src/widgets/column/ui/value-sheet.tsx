@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react';
 
+import { useAside } from '../../../shared/lib/use-aside';
 import { useWindowHeight } from '../../../shared/lib/use-layout';
 import { useStill } from '../../../shared/lib/use-still';
 import {
@@ -112,6 +113,7 @@ export function ValueSheet({
   const tool = shown ? held : was;
   const share = Math.round(useWindowHeight() * SHARE);
   const sheet = useRef<HTMLElement>(null);
+  const aside = useAside(sheet);
   const close = () => closeSheet(photo.id);
   const { by, onPointerDown } = usePull(close);
 
@@ -152,8 +154,9 @@ export function ValueSheet({
       className={cn(
         'absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-3xl border-t bg-sidebar shadow-panel outline-none',
         by === null &&
-          'transition-[translate] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none starting:translate-y-full',
+          'transition-[translate,opacity] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none starting:translate-y-full',
         !shown && 'translate-y-full',
+        aside && 'pointer-events-none opacity-0',
       )}
     >
       <div

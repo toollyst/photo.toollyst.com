@@ -98,6 +98,7 @@ export function BeginnerStage({
         // Where things dragged from the Add sheet land.
         <section
           aria-label={t('Photo')}
+          data-photo-shown
           className="absolute inset-0"
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes(ADD_DRAG_TYPE)) return;

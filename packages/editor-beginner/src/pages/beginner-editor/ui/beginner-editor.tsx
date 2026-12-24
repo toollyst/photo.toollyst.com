@@ -1,7 +1,7 @@
 'use client';
 
 import { cn, useLayerShortcuts, usePhotoStore } from '@photo/editor';
-import { useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { ImageSizeDialog } from '../../../features/image-size';
 import {
@@ -10,6 +10,7 @@ import {
   ZoomBar,
   ZoomButton,
 } from '../../../features/view-zoom';
+import { fading, useAside } from '../../../shared/lib/use-aside';
 import { useLayout, useWindowWidth } from '../../../shared/lib/use-layout';
 import {
   columnWidth,
@@ -50,6 +51,28 @@ const STRIP = 72;
 const PHONE_FLOOR = 80 + 52 + 14;
 /** Between a phone's photo and its sheet. */
 const OVER_SHEET = 16;
+
+/** A phone's row and dock over the stage's bottom, out of the way of a drag there. */
+function PhoneFloor({
+  inert,
+  children,
+}: {
+  inert: boolean;
+  children: ReactNode;
+}) {
+  const floor = useRef<HTMLDivElement>(null);
+  const aside = useAside(floor);
+  return (
+    <div
+      ref={floor}
+      data-phone-floor
+      inert={inert}
+      className={cn('absolute inset-x-0 bottom-0 flex flex-col', fading(aside))}
+    >
+      {children}
+    </div>
+  );
+}
 
 export type BeginnerEditorProps = {
   photoId: string;
@@ -190,16 +213,13 @@ export function BeginnerEditor({
           {phone ? (
             <>
               {/* Under the sheet, out of the keyboard's way too. */}
-              <div
-                inert={sheet}
-                className="absolute inset-x-0 bottom-0 flex flex-col"
-              >
+              <PhoneFloor inert={sheet}>
                 <PhoneRow photo={photo} layers={LayersButton} />
                 <Dock
                   photoId={photoId}
                   className="h-20 max-w-none items-start rounded-none border-t bg-sidebar px-2.5 pt-2 shadow-none ring-0 backdrop-blur-none"
                 />
-              </div>
+              </PhoneFloor>
               <ValueSheet photo={photo} onHeight={setSheetHeight} />
             </>
           ) : (

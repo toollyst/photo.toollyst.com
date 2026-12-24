@@ -1,6 +1,13 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-import { boxAt, closeValues, openValues, put, takePhotoTool } from './column';
+import {
+  boxAt,
+  closeValues,
+  onPhoto,
+  openValues,
+  put,
+  takePhotoTool,
+} from './column';
 import { expect, openWithPicker, photo, settle, test, ui } from './fixtures';
 
 /*
@@ -149,4 +156,85 @@ export function onAPhone(
       });
     }
   });
+}
+
+/** What stands over the stage's part of the photo and would take a press. */
+const inTheWay = (page: Page) =>
+  page.locator('[data-stage]').evaluate((stage) => {
+    const box = stage.getBoundingClientRect();
+    const found = new Set<string>();
+    for (let row = 0; row < 24; row++) {
+      for (let column = 0; column < 24; column++) {
+        const at = document.elementFromPoint(
+          box.left + ((column + 0.5) / 24) * box.width,
+          box.top + ((row + 0.5) / 24) * box.height,
+        );
+        if (at && !stage.contains(at)) found.add(at.outerHTML.slice(0, 120));
+      }
+    }
+    return [...found];
+  });
+
+/**
+ * Zoomed in, the photo runs under what always stands over the stage:
+ * `parts` of it, and whatever else is there, are out of its way for as long
+ * as something on it is dragged, then back where they were. Fitted, nothing
+ * lies over it, and nothing leaves.
+ */
+export async function expectAside(
+  page: Page,
+  parts: (page: Page) => Record<string, Locator>,
+) {
+  await openShapes(page);
+  await showShape(page, 0);
+  await put(page, 'layer:shape', boxAt(0.45, 0.45, 0.1));
+  await settle(page);
+  const all = Object.entries(parts(page));
+  const seen = async () => {
+    await settle(page);
+    const out: Record<string, unknown> = {};
+    for (const [name, part] of all) {
+      out[name] = {
+        box: await part.boundingBox(),
+        opacity: await part.evaluate((each) => getComputedStyle(each).opacity),
+      };
+    }
+    return out;
+  };
+  const drag = async (during: () => Promise<void>) => {
+    const at = await onPhoto(page, 0.5, 0.5);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 12, at.y + 8, { steps: 4 });
+    await during();
+    await page.mouse.move(at.x, at.y, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  const there = await seen();
+  await drag(async () => expect(await seen()).toEqual(there));
+  expect(await seen()).toEqual(there);
+
+  const view = ui(page).editor.locator('[data-zoom]');
+  const fitted = Number(await view.getAttribute('data-zoom'));
+  for (let step = 0; step < 6; step++) {
+    await page.keyboard.press('ControlOrMeta+=');
+  }
+  await expect
+    .poll(async () => Number(await view.getAttribute('data-zoom')))
+    .toBeGreaterThan(fitted * 2);
+  // Under all of it, it would take the press.
+  expect((await inTheWay(page)).length).toBeGreaterThan(0);
+  expect(await seen()).toEqual(there);
+  await drag(async () => {
+    await settle(page);
+    for (const [name, part] of all) {
+      await expect(part, name).toHaveCSS('opacity', '0');
+    }
+    expect(await inTheWay(page)).toEqual([]);
+  });
+  for (const [name, part] of all) {
+    await expect(part, name).toHaveCSS('opacity', '1');
+  }
+  expect(await seen()).toEqual(there);
 }

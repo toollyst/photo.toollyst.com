@@ -19,6 +19,7 @@ import { IconButton } from '@photo/ui-fields';
 import { ChevronDownIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { fading, useAside } from '../../../shared/lib/use-aside';
 import { useWindowHeight } from '../../../shared/lib/use-layout';
 import { foldStrip, LOW, useStrip } from '../../../shared/model/strip';
 
@@ -123,13 +124,17 @@ export function PhotoStrip({
   className?: string;
 }) {
   const t = useT();
+  const bar = useRef<HTMLElement>(null);
+  const aside = useAside(bar);
   return (
     <nav
+      ref={bar}
       data-strip={at}
       aria-label={t('Open photos')}
       className={cn(
         'flex shrink-0 items-center bg-sidebar pr-2',
         at === 'top' ? 'h-12 border-b' : 'h-18 border-t',
+        fading(aside),
         className,
       )}
     >

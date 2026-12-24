@@ -25,10 +25,11 @@ import {
   useUndonePieces,
 } from '@photo/editor';
 import { PlusIcon, Redo2Icon, Undo2Icon } from 'lucide-react';
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 
 import { pressTool, showPhotoValues } from '../../../shared/lib/photo-layers';
 import { dockGroups } from '../../../shared/lib/tool-order';
+import { fading, useAside } from '../../../shared/lib/use-aside';
 import { useBeginner } from '../../../shared/model/beginner';
 import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 
@@ -90,6 +91,8 @@ export function Dock({
   const undone = useUndonePieces(photoId);
   const canUndo = usePhotoStore((s) => !!s.undoStack[photoId]?.length);
   const canRedo = usePhotoStore((s) => !!s.redoStack[photoId]?.length);
+  const bar = useRef<HTMLDivElement>(null);
+  const aside = useAside(bar);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -117,11 +120,13 @@ export function Dock({
 
   return (
     <GlassBar
+      ref={bar}
       label={t('Tools')}
       data-dock
       className={cn(
         // The smallest windows leave less than it takes.
         'h-[54px] max-w-[calc(100%-1rem)] gap-1 rounded-2xl px-2',
+        fading(aside),
         className,
       )}
     >

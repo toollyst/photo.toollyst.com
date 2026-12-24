@@ -1,5 +1,12 @@
 import { expect, openWithPicker, photo, settle, test, ui } from './fixtures';
-import { expectRoom, onAPhone, openShapes, SHAPES, showShape } from './frame';
+import {
+  expectAside,
+  expectRoom,
+  onAPhone,
+  openShapes,
+  SHAPES,
+  showShape,
+} from './frame';
 
 /*
  * The editor's frame (docs/build/items/S-01.md): the room each window leaves
@@ -150,3 +157,13 @@ onAPhone(
   ['328×219', '328×184', '217×326'],
   ['328×219', '328×184', '155×232'],
 );
+
+test('zoomed in, the dock and the open photos are out of the way of what is dragged', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expectAside(page, (page) => ({
+    dock: ui(page).dock,
+    strip: page.locator('[data-strip]'),
+  }));
+});

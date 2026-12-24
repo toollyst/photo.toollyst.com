@@ -1,6 +1,7 @@
-import { closeValues, openValues } from './column';
+import { closeValues, onPhoto, openValues } from './column';
 import { expect, settle, test, ui } from './fixtures';
 import {
+  expectAside,
   expectRoom,
   onAPhone,
   openShapes,
@@ -68,4 +69,25 @@ test.describe('the open photos', () => {
     await settle(page);
     await expectRoom(page, '328×219', SHAPES[0][0]);
   });
+});
+
+test('zoomed in, the dock, the row over it and the open photos are out of the way of what is dragged', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expectAside(page, (page) => ({
+    dock: ui(page).dock,
+    row: page.locator('[data-phone-floor]'),
+    strip: page.locator('[data-strip]'),
+  }));
+  // So is the sheet of values, and it comes back up.
+  await openValues(page);
+  const { column } = ui(page);
+  const at = await onPhoto(page, 0.5, 0.5);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 12, at.y + 8, { steps: 4 });
+  await expect(column).toHaveCSS('opacity', '0');
+  await page.mouse.up();
+  await expect(column).toHaveCSS('opacity', '1');
 });
