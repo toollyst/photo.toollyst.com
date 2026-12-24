@@ -535,3 +535,18 @@ test('Crop ends when a layer is selected, what was cropped kept', async ({
   await expect(crop).toHaveAttribute('aria-pressed', 'false');
   expect(await toolIds(page)).toContain('layer:crop');
 });
+
+test('Escape puts the tool down while a toast is saying something', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [scene()]);
+  const { column, selectionBar } = ui(page);
+  await column.locator('[data-feature="lens-profile"]').click();
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(1);
+  await page.locator('body').press('b');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'brush');
+  await page.keyboard.press('Escape');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(1);
+});

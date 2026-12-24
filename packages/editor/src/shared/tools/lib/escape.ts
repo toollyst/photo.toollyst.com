@@ -15,10 +15,14 @@ type Leave = () => boolean;
 
 const waiting = new Map<EscapeOf, Set<Leave>>();
 
-/** A list, a menu, a sheet or a dialog is open: it closes itself first. */
+/**
+ * A list, a menu, a sheet or a dialog is open: it closes itself first. A
+ * toast is none of them, though it has the role: it says something and
+ * goes, and what is in the hand is left with it there.
+ */
 export const popupOpen = (page: ParentNode = document): boolean =>
   !!page.querySelector(
-    '[role="menu"]:not([data-closed]), [role="listbox"]:not([data-closed]), [role="dialog"]:not([data-closed], [data-tool-pop]), [role="alertdialog"]:not([data-closed])',
+    '[role="menu"]:not([data-closed]), [role="listbox"]:not([data-closed]), [role="dialog"]:not([data-closed], [data-tool-pop], [data-slot="toast"]), [role="alertdialog"]:not([data-closed], [data-slot="toast"])',
   );
 
 function onKeyDown(event: KeyboardEvent) {
