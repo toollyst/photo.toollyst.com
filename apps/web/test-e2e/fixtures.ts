@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 // The face model's kept landmarks, from the engine, to stand in for the model.
 import {
@@ -1017,6 +1018,14 @@ export const test = base.extend<{
    * engine's tests look at no screen, and each would wait for them.
    */
   pageFonts: boolean;
+  /**
+   * The browser on a profile of its own on the disk, as a person's window,
+   * new for each test and gone after it (`test.use({ diskProfile: true })`),
+   * for tests that keep hundreds of megabytes: a private window holds its
+   * files in memory, and only as many as the machine's memory allows (about
+   * 400 MB on a 7 GB one).
+   */
+  diskProfile: boolean;
   consoleErrors: string[];
   /** Google Fonts for text, stood in for; the families asked for. */
   googleFonts: string[];
@@ -1035,6 +1044,23 @@ export const test = base.extend<{
   leavePrompts: string[];
 }>({
   pageFonts: [true, { option: true }],
+  diskProfile: [false, { option: true }],
+  context: async ({ context, diskProfile, playwright }, use) => {
+    if (!diskProfile) {
+      await use(context);
+      return;
+    }
+    const folder = mkdtempSync(join(tmpdir(), 'photo-profile-'));
+    // The project's own options (its window, switches and address) come
+    // from Playwright, as for the browser it opens itself.
+    const kept = await playwright.chromium.launchPersistentContext(folder);
+    try {
+      await use(kept);
+    } finally {
+      await kept.close();
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+    }
+  },
   leavePrompts: [
     async ({ context }, use) => {
       const prompts: string[] = [];
