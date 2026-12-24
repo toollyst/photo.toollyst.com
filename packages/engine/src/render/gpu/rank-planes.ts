@@ -179,16 +179,48 @@ function layoutOf(
   const tall = way.cell[1];
   // What a window reads above and below the band.
   const more = 2 * way.reach;
-  const each = Math.max(1, Math.floor((rows - more) / tall)) * tall;
-  const bands = rowBands(height, 1, each);
+  // Rows of cells a band has.
+  const each = Math.max(1, Math.floor((rows - more) / tall));
+  const bands = rowBands(height, 1, each * tall);
+  const high = Math.min(each, Math.ceil(height / tall)) * tall + more;
   return {
     keys,
     words,
+    each,
     bands,
-    bits: rowOfBits * (Math.min(each, Math.ceil(height / tall) * tall) + more),
-    keyed: rowOfKeys * (Math.min(each, Math.ceil(height / tall) * tall) + more),
+    bits: rowOfBits * high,
+    keyed: rowOfKeys * high,
     lists: way.lists(keys),
   };
+}
+
+/** Pixels across a block of cells: gone down before the next, so the planes a run reads are still in the GPU's caches. */
+const BLOCK = 128;
+
+/**
+ * `cells` (x and y of each in a word) by their band, `each` rows of cells
+ * of it, then by their block, otherwise as they come; and where each band
+ * starts, the end of the last one last.
+ */
+export function inBlocks(
+  cells: Uint32Array,
+  each: number,
+  bands: number,
+  wide: number,
+) {
+  const of = Math.max(1, Math.floor(BLOCK / wide));
+  const blocks = cells.reduce((most, cell) => Math.max(most, cell & 0xffff), 0);
+  const across = Math.floor(blocks / of) + 1;
+  const placeOf = (cell: number) =>
+    Math.floor((cell >>> 16) / each) * across +
+    Math.floor((cell & 0xffff) / of);
+  const next = new Uint32Array(bands * across + 1);
+  for (const cell of cells) next[placeOf(cell) + 1]++;
+  for (let i = 1; i < next.length; i++) next[i] += next[i - 1];
+  const starts = Array.from({ length: bands + 1 }, (_, i) => next[i * across]);
+  const list = new Uint32Array(cells.length);
+  for (const cell of cells) list[next[placeOf(cell)]++] = cell;
+  return { list, starts };
 }
 
 /** The bits that hold every step from `-least` to `most`. */
@@ -249,16 +281,17 @@ export async function planesRank(
     const heads = way.heads ? buffer(way.heads, STORAGE) : undefined;
     const result = newPicture(device, width, height);
 
-    /** The cells of `list` (x and y of each in a word, in the order of their rows) worked out with keys of `planes` bits from `low` on. */
+    /** `some` cells (x and y of each in a word) worked out with keys of `planes` bits from `low` on, in the order they are given back. */
     const goOver = (
-      list: Uint32Array<ArrayBuffer>,
+      some: Uint32Array,
       planes: number,
       low: number,
       clamped: boolean,
     ) => {
-      told?.(list.length);
+      told?.(some.length);
+      const { keys, words, each, bands, bits, keyed, lists } = layout(planes);
+      const { list, starts } = inBlocks(some, each, bands.length, wide);
       queue.writeBuffer(cells, 0, list);
-      const { keys, words, bands, bits, keyed, lists } = layout(planes);
       const kept: Partial<Record<Buffers, GPUBuffer>> = {
         bits: buffer(bits, STORAGE),
         keys: keyed ? buffer(keyed, STORAGE) : undefined,
@@ -285,7 +318,7 @@ export async function planesRank(
         });
         return { pipeline, group };
       };
-      const laid = passOf(planesCode(way.keyed ? keys : null), [
+      const laid = passOf(planesCode(planes, way.keyed ? keys : null), [
         'input',
         'bits',
         'found',
@@ -324,12 +357,9 @@ export async function planesRank(
         compute.end();
         queue.submit([encoder.finish()]);
       };
-      let first = 0;
-      for (const { y: top, rows } of bands) {
-        let last = first;
-        while (last < list.length && (list[last] >>> 16) * tall < top + rows) {
-          last++;
-        }
+      for (const [i, { y: top, rows }] of bands.entries()) {
+        const first = starts[i];
+        const last = starts[i + 1];
         if (last === first) continue;
         submit(top, 0, 0, (compute) => {
           compute.setPipeline(laid.pipeline);
@@ -349,9 +379,9 @@ export async function planesRank(
             }
           });
         }
-        first = last;
       }
       letGo(kept.bits, kept.keys, kept.lists);
+      return list;
     };
 
     try {
@@ -359,14 +389,14 @@ export async function planesRank(
       for (let y = 0, i = 0; y < down; y++) {
         for (let x = 0; x < across; x++) all[i++] = x | (y << 16);
       }
-      goOver(all, PLANES, FIRST_STEP, true);
+      const gone = goOver(all, PLANES, FIRST_STEP, true);
       const encoder = device.createCommandEncoder({ label: 'rank found' });
       encoder.copyBufferToBuffer(found, 0, read, 0, foundBytes);
       queue.submit([encoder.finish()]);
       await read.mapAsync(MAP_READ);
       const words = new Uint32Array(read.getMappedRange());
       const [most, least] = words;
-      const again = all.filter(
+      const again = gone.filter(
         (_, i) => (words[2 + (i >> 5)] >>> (i & 31)) & 1,
       );
       if (again.length) goOver(again, bitsOf(most, least), -least, false);

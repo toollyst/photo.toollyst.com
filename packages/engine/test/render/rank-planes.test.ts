@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { emptyPool, type Picture } from '../../src/render/gpu/picture';
-import { planesRank } from '../../src/render/gpu/rank-planes';
+import { inBlocks, planesRank } from '../../src/render/gpu/rank-planes';
 import { NEAR_CELL, TILE } from '../../src/render/gpu/rank-wgsl';
 import { workingBytes } from '../../src/render/memory-budget';
 
@@ -164,19 +164,24 @@ const SIZES = [
 
 afterEach(() => emptyPool());
 
-/** Every cell of a picture, and each in a band whose planes reach it and a window round it. */
+/** Every one of the cells once, in whatever order, and each in a band whose planes reach it and a window round it. */
 function holdRuns(runs: Run[], cells: Uint32Array, tall: number, r: number) {
+  const all = new Uint32Array(
+    runs.reduce((sum, run) => sum + run.cells.length, 0),
+  );
   let at = 0;
-  let wrong = 0;
   for (const run of runs) {
-    for (const cell of run.cells) if (cell !== cells[at++]) wrong++;
-    for (const cell of [run.cells[0], run.cells[run.cells.length - 1]]) {
-      const y = (cell >>> 16) * tall;
-      expect(y).toBeGreaterThanOrEqual(run.top);
-      expect(y + tall + 2 * r).toBeLessThanOrEqual(run.top + run.rows);
-    }
+    all.set(run.cells, at);
+    at += run.cells.length;
+    const ys = run.cells.map((cell) => (cell >>> 16) * tall);
+    const least = ys.reduce((a, b) => Math.min(a, b));
+    const most = ys.reduce((a, b) => Math.max(a, b));
+    expect(least).toBeGreaterThanOrEqual(run.top);
+    expect(most + tall + 2 * r).toBeLessThanOrEqual(run.top + run.rows);
   }
-  expect([wrong, at]).toEqual([0, cells.length]);
+  expect(all.length).toBe(cells.length);
+  all.sort();
+  expect(cells.findIndex((cell, i) => cell !== all[i])).toBe(-1);
 }
 function cellsOf(
   width: number,
@@ -231,8 +236,17 @@ describe('the rank filter’s memory', () => {
             const first = seen.runs.filter(({ planes }) => planes === 13);
             const second = seen.runs.filter(({ planes }) => planes === 32);
             holdRuns(first, cells, cell[1], r);
-            const again = new Set([cells[0], cells[cells.length - 1]]);
-            holdRuns(second, Uint32Array.from(bright ? again : []), cell[1], r);
+            const ran = first.flatMap((run) => [
+              ...run.cells.slice(0, 1),
+              ...run.cells.slice(-1),
+            ]);
+            const again = new Set([ran[0], ran[ran.length - 1]]);
+            holdRuns(
+              second,
+              Uint32Array.from(bright ? again : []).sort(),
+              cell[1],
+              r,
+            );
             expect(goes).toEqual([
               cells.length,
               ...(bright ? [again.size] : []),
@@ -271,6 +285,21 @@ describe('the rank filter’s memory', () => {
     expect(new Set(seen.runs.map(({ planes }) => planes))).toEqual(
       new Set([13, 18]),
     );
+  });
+
+  it('goes down a block of cells before the next, a band at a time', () => {
+    // 20 cells of 8 px across (blocks of 16) and 6 down, in bands of 4.
+    const cells = cellsOf(160, 48, [8, 8]);
+    const { list, starts } = inBlocks(cells, 4, 2, 8);
+    expect(starts).toEqual([0, 80, 120]);
+    const xy = Array.from(list, (cell) => [cell & 0xffff, cell >>> 16]);
+    expect(xy.slice(0, 17)).toEqual([
+      ...Array.from({ length: 16 }, (_, x) => [x, 0]),
+      [0, 1],
+    ]);
+    expect(xy[64]).toEqual([16, 0]);
+    expect(xy[80]).toEqual([0, 4]);
+    expect([...list].sort((a, b) => a - b)).toEqual([...cells]);
   });
 
   it('says how far it looks at the most', async () => {

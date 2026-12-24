@@ -57,8 +57,11 @@ struct Found {
 /** How a pass over tiles keeps the keys themselves too: 16 bits each, two to a word, or 32. */
 export type KeyBits = 16 | 32;
 
-/** Rows of planes at once: a word of 32 pixels, all three channels, a thread. */
-export const planesCode = (keys: KeyBits | null) => /* wgsl */ `
+/**
+ * Rows of planes at once: a word of 32 pixels, all three channels, a
+ * thread. How many planes is written into it, so they are in registers.
+ */
+export const planesCode = (planes: number, keys: KeyBits | null) => /* wgsl */ `
 ${PARAMS}${FOUND}
 @group(0) @binding(0) var input: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> params: Params;
@@ -73,7 +76,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
   let row = (id.y * params.words + id.x) * 3u;
   let y = clamp(params.top - params.radius + i32(id.y), 0, params.height - 1);
   if (id.x < params.words) {
-    var planes = array<vec3u, 32>();
+    var planes = array<vec3u, ${planes}>();
     var held = vec3u(0u);
     var high = vec3i(0);
     var low = vec3i(0);
@@ -84,7 +87,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
       high = max(high, step);
       low = max(low, -step);
       let key = vec3u(key_of(step.r), key_of(step.g), key_of(step.b));
-      for (var b = 0u; b < params.planes; b++) {
+      for (var b = 0u; b < ${planes}u; b++) {
         planes[b] |= ((key >> vec3u(b)) & vec3u(1u)) << vec3u(i);
       }
       ${
@@ -102,8 +105,8 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
       }
     }
     for (var c = 0u; c < 3u; c++) {
-      for (var b = 0u; b < params.planes; b++) {
-        bits[(row + c) * params.planes + b] = planes[b][c];
+      for (var b = 0u; b < ${planes}u; b++) {
+        bits[(row + c) * ${planes}u + b] = planes[b][c];
       }
     }
     atomicMax(&most, max(high.r, max(high.g, high.b)));
@@ -229,8 +232,8 @@ export function tileLayout(reach: number) {
     side,
     across,
     own,
-    /** Words of a plane of the listed values. */
-    words: Math.ceil(listed / 32),
+    /** Words of a plane of the listed values, read four at a time. */
+    words: Math.ceil(listed / 128) * 4,
     /** The head: the least listed key and the bits of the rest, the values listed before each row, the region's words of them, and each pixel's values passed over. */
     rowsAt,
     wordsAt,
@@ -490,6 +493,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   ${each(planes, (b) => `lists[to + ${b * words}u] = ${b < 32 ? `t${b}` : `u${b - 32}`};`)}
 }
 `;
+  const fours = words / 4;
   /** Each pixel's own among the values listed that its window has, bit by bit. */
   const pick = /* wgsl */ `
 ${PARAMS}${FOUND}
@@ -499,7 +503,7 @@ ${PARAMS}${FOUND}
 @group(0) @binding(4) var<storage, read> cells: array<u32>;
 @group(0) @binding(5) var output: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(6) var<storage, read> heads: array<u32>;
-@group(0) @binding(7) var<storage, read> lists: array<u32>;
+@group(0) @binding(7) var<storage, read> lists: array<vec4u>;
 @compute @workgroup_size(${TILE}, ${TILE})
 fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here: vec3u, @builtin(local_invocation_index) lane: u32) {
   let cell = cells[params.first + group.x];
@@ -510,20 +514,21 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here:
   var past = false;
   for (var c = 0u; c < 3u; c++) {
     let which = group.x * 3u + c;
-    let home = which * ${words * planes}u;
-    let columns = home + (${keyBits}u + here.x) * ${words}u;
-    let rows = home + (${keyBits + TILE}u + here.y) * ${words}u;
+    let home = which * ${fours * planes}u;
+    let columns = home + (${keyBits}u + here.x) * ${fours}u;
+    let rows = home + (${keyBits + TILE}u + here.y) * ${fours}u;
     var place = params.goal - heads[which * ${head}u + ${passedAt}u + lane];
-    ${each(words, (w) => `var a${w} = lists[columns + ${w}u] & lists[rows + ${w}u];`, '\n    ')}
+    ${each(fours, (w) => `var a${w} = lists[columns + ${w}u] & lists[rows + ${w}u];`, '\n    ')}
     var key = 0u;
     for (var b = heads[which * ${head}u + 1u]; b > 0u; b--) {
-      let at = home + (b - 1u) * ${words}u;
-      let below = ${each(words, (w) => `countOneBits(a${w} & ~lists[at + ${w}u])`, ' + ')};
+      let at = home + (b - 1u) * ${fours}u;
+      ${each(fours, (w) => `let w${w} = ~lists[at + ${w}u];`, ' ')}
+      let below = dot(${each(fours, (w) => `countOneBits(a${w} & w${w})`, ' + ')}, vec4u(1u));
       let one = place >= below;
       place -= select(0u, below, one);
       key = (key << 1u) | select(0u, 1u, one);
-      let turn = select(0xffffffffu, 0u, one);
-      ${each(words, (w) => `a${w} &= lists[at + ${w}u] ^ turn;`, ' ')}
+      let turn = select(vec4u(0u), vec4u(0xffffffffu), one);
+      ${each(fours, (w) => `a${w} &= w${w} ^ turn;`, ' ')}
     }
     key += heads[which * ${head}u];
     past |= key == 0u || key == last;
