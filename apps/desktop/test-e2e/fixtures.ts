@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -66,8 +67,9 @@ export const test = base.extend<{
       const folders = made.splice(0);
       if (testInfo.status !== testInfo.expectedStatus) return;
       for (const folder of folders) {
-        // Chromium may still be writing its cache as the app goes.
-        rmSync(folder, {
+        // Chromium may still be writing its cache as the app goes. `rm` lists
+        // the folder again each time; `rmSync` only removes what it first saw.
+        await rm(folder, {
           recursive: true,
           force: true,
           maxRetries: 10,
