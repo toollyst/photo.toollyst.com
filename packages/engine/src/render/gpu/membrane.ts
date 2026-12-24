@@ -265,13 +265,19 @@ function runSteps(
     usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
   });
   device.queue.writeBuffer(uniforms, 0, numbers);
-  const groups = new Map<string, GPUBindGroup>();
-  const groupOf = (kernel: KernelName, place: number) => {
+  // Each kernel at a level and half, set up once: a level is swept many times.
+  type Ready = { pipeline: GPUComputePipeline; group: GPUBindGroup };
+  const ready = new Map<string, Ready>();
+  const readyOf = (kernel: KernelName, place: number): Ready => {
     const key = `${kernel} ${place}`;
-    let group = groups.get(key);
-    if (!group) {
-      const pipeline = pipelineOf(device, kernel);
-      group = device.createBindGroup({
+    let made = ready.get(key);
+    if (!made) {
+      const pipeline = computePipeline(
+        device,
+        `membrane ${kernel}`,
+        `${WGSL_LEVEL}${KERNELS[kernel]}`,
+      );
+      const group = device.createBindGroup({
         label: `membrane ${kernel}`,
         layout: pipeline.getBindGroupLayout(0),
         entries: [
@@ -286,9 +292,10 @@ function runSteps(
           })),
         ],
       });
-      groups.set(key, group);
+      made = { pipeline, group };
+      ready.set(key, made);
     }
-    return group;
+    return made;
   };
   let encoder: GPUCommandEncoder | null = null;
   let pass: GPUComputePassEncoder | null = null;
@@ -306,8 +313,9 @@ function runSteps(
       if (asked && asked + pixels > most) submit();
       encoder ??= device.createCommandEncoder({ label: 'membrane' });
       pass ??= encoder.beginComputePass({ label: 'membrane' });
-      pass.setPipeline(pipelineOf(device, kernel));
-      pass.setBindGroup(0, groupOf(kernel, 2 * level + half));
+      const { pipeline, group } = readyOf(kernel, 2 * level + half);
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, group);
       pass.dispatchWorkgroups(
         Math.ceil(threads[0] / WORKGROUP),
         Math.ceil(threads[1] / WORKGROUP),
@@ -319,13 +327,6 @@ function runSteps(
     uniforms.destroy();
   }
 }
-
-const pipelineOf = (device: GPUDevice, kernel: KernelName) =>
-  computePipeline(
-    device,
-    `membrane ${kernel}`,
-    `${WGSL_LEVEL}${KERNELS[kernel]}`,
-  );
 
 /**
  * `copied` where `hole` (nonzero) is, bent to meet `dest` round it, on the
