@@ -20,8 +20,11 @@ import {
 } from '../stack/merge';
 import {
   grayOf,
+  likeData,
   type PanoramaLayout,
+  type Pixels,
   planPanorama,
+  type StitchPixels,
   scalePlan,
   stitch,
 } from '../stack/panorama';
@@ -156,6 +159,71 @@ export function panoramaShot(
   const shot = cutOf(scene, last ? scene.width - width : 0, width);
   scene.close();
   return shot;
+}
+
+/**
+ * How the turned camera's two shots are taken: the lens's focal length and
+ * how far it turns between them (along the cylinder round it), in photo
+ * widths, and how much lower the second is, in photo heights, as a hand
+ * holds it.
+ */
+const TURNED = { focal: 0.8, turn: 0.46, drop: 0.05 };
+
+/**
+ * One of two shots, `width` wide, of a camera turned where it stands
+ * (`TURNED`), `scene` on the cylinder round it: the first, or the last.
+ * Wrapped back round the cylinder their edges bow, so the panorama has
+ * clear round it, about 8 %: something to warp and to fill (the scene's
+ * own cuts, `panoramaShot`, leave none).
+ */
+function turnedOf<T extends StitchPixels>(
+  scene: T,
+  width: number,
+  last: boolean,
+): T {
+  const { height } = scene;
+  const focal = TURNED.focal * width;
+  const middle = scene.width / 2 + (last ? 0.5 : -0.5) * TURNED.turn * width;
+  const level = height / 2 + (last ? TURNED.drop * height : 0);
+  const data = likeData(scene, width * height * 4);
+  const within = (v: number, most: number) =>
+    Math.max(0, Math.min(most - 1, Math.round(v - 0.5)));
+  for (let x = 0; x < width; x++) {
+    const turn = Math.atan((x + 0.5 - width / 2) / focal);
+    const u = within(middle + focal * turn, scene.width);
+    for (let y = 0; y < height; y++) {
+      const v = within(level + (y + 0.5 - height / 2) * Math.cos(turn), height);
+      const from = (v * scene.width + u) * 4;
+      const to = (y * width + x) * 4;
+      for (let c = 0; c < 4; c++) data[to + c] = scene.data[from + c];
+    }
+  }
+  return { data, width, height } as T;
+}
+
+/** The scene's own pixels. */
+function scenePixels(width: number, height: number): Pixels {
+  const scene = sceneOf(width, height);
+  const [, context] = createCanvas(scene.width, height);
+  context.drawImage(scene, 0, 0);
+  const { data } = context.getImageData(0, 0, scene.width, height);
+  const pixels = { data, width: scene.width, height };
+  scene.close();
+  return pixels;
+}
+
+/** One of a turned camera's two shots of the scene (`turnedOf`): its first, or its last. */
+export function turnedShot(
+  width: number,
+  height: number,
+  last: boolean,
+): ImageBitmap {
+  const { data } = turnedOf(scenePixels(width, height), width, last);
+  const [canvas, context] = createCanvas(width, height);
+  const image = context.createImageData(width, height);
+  image.data.set(data);
+  context.putImageData(image, 0, 0);
+  return canvas.transferToImageBitmap();
 }
 
 /**

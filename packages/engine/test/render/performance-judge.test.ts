@@ -148,6 +148,12 @@ describe('a row’s verdict', () => {
     expect(judge(results({ name: 'cutout' }))[0].notes[0]).toMatch(/Defringe/);
   });
 
+  it('tells how far the panorama’s row warps, and how much a filling row had clear', () => {
+    expect(judge(results({ name: 'panorama' }))[0].notes).toEqual(['펴기 25%']);
+    const filled = results({ name: 'panorama fill edges', empty: 0.07961 });
+    expect(judge(filled)[0].notes).toEqual(['빈 곳 7.96%']);
+  });
+
   it('of a merge made a band at a time is none on the runner, whose budget is small', () => {
     const banded = { name: 'stack', banded: true };
     expect(verdictOf(results(banded))[0]).toBe('기준 안');

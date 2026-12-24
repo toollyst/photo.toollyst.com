@@ -2,11 +2,12 @@ import { getLayerSpec, layerSpecs } from '../layers';
 import { fusedLayerOf } from '../layers/gpu-points';
 import { forgetUpscaled } from '../layers/upscale/gpu';
 import type { PropSchema } from '../schema';
+import { CLEAR } from '../stack/fill-edges';
 import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
 import { canvasCopyOf } from './bench-canvas-step';
 import { DRAWING_CASES } from './bench-drawing';
 import { type GpuMemory, meterDevice } from './bench-memory';
-import { panoramaShot } from './bench-merge';
+import { panoramaShot, turnedShot } from './bench-merge';
 import { watchPasses } from './bench-passes';
 import {
   cutOutOf,
@@ -28,6 +29,7 @@ import { createCanvas } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
 import { keepWarpsFound } from './files';
+import { type CountPass, runCountPass } from './gpu/count';
 import { gpuDevice, openWith } from './gpu/device';
 import { type FusedLayer, fusedPicture } from './gpu/fused';
 import { forgetKeptDrawings } from './gpu/kept-drawings';
@@ -165,6 +167,8 @@ export const HEAVY_SETTINGS: {
   again?: boolean;
   /** Timed on the preview alone: at full size it is worked out after it, past the budget. */
   previewOnly?: boolean;
+  /** What it works on (`WITH_WORK`), when not its kind's. */
+  work?: string;
 }[] = [
   { name: 'extrude', kind: 'stylize', given: { method: 'extrude' } },
   {
@@ -262,6 +266,20 @@ export const HEAVY_SETTINGS: {
       previewOnly: true,
     })),
   ),
+  // Two shots of a turned camera, about 8 % clear round them. The layer's
+  // own row is on shots with none, its warp at the bench's 25 %.
+  {
+    name: 'panorama boundary warp',
+    kind: 'panorama',
+    given: { layout: 'cylindrical', boundaryWarp: 100 },
+    work: 'panorama turned',
+  },
+  {
+    name: 'panorama fill edges',
+    kind: 'panorama',
+    given: { layout: 'cylindrical', boundaryWarp: 0, fillEdges: true },
+    work: 'panorama turned',
+  },
   { name: 'hdr-toning radius 50%', kind: 'hdr-toning', given: { radius: 50 } },
   {
     name: 'inpaint large hole',
@@ -302,7 +320,8 @@ type Drawing = (width: number, height: number) => ImageBitmap;
 /**
  * Layers the bench's photo and settings leave nothing to do, and what
  * gives them work: settings over the bench's, a picture they change, or
- * one under the layer they are on.
+ * one under the layer they are on. A heavy setting may name its own
+ * (`work`).
  */
 const WITH_WORK: Record<
   string,
@@ -312,6 +331,8 @@ const WITH_WORK: Record<
     /** The other open photo, when not the bench's. */
     other?: Drawing;
     under?: Drawing;
+    /** Settings that leave clear what the timed ones fill: how much of the picture that is, is told (`LayerTime`'s `empty`). */
+    empty?: Props;
   }
 > = {
   crop: { given: { area: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 } } },
@@ -324,6 +345,12 @@ const WITH_WORK: Record<
     given: { photos: [OTHER_PHOTO] },
     picture: (width, height) => panoramaShot(width, height, false),
     other: (width, height) => panoramaShot(width, height, true),
+  },
+  'panorama turned': {
+    given: { photos: [OTHER_PHOTO] },
+    picture: (width, height) => turnedShot(width, height, false),
+    other: (width, height) => turnedShot(width, height, true),
+    empty: { boundaryWarp: 0, fillEdges: false },
   },
   'match-focus': { picture: cutOutOf, under: softOf },
   ...Object.fromEntries(
@@ -504,6 +531,8 @@ type LayerInput = Sized & {
   runs: number;
   /** Settings over the bench's (a Filter Gallery effect). */
   given?: Props;
+  /** What it works on (`WITH_WORK`), when not its kind's. */
+  work?: string;
   /**
    * Each run after the first keeps what the first found (a merge's
    * warps, `files.ts`'s `warpsFound`); else each run finds it again, as
@@ -526,6 +555,21 @@ type LayerTime = {
   shots?: { given: number; own: number };
   /** Whether a merge was past the memory budget, made a band at a time (Merge photos, every row of it). */
   banded?: boolean;
+  /** The share of the picture that was clear for the layer to fill (`WITH_WORK`'s `empty`), 0–1. */
+  empty?: number;
+};
+
+/** What the layer works on: `named`, else its kind's. */
+function workOf(kind: string, named?: string) {
+  if (named && !WITH_WORK[named]) throw new Error(`No work "${named}".`);
+  return WITH_WORK[named ?? kind];
+}
+
+/** Counts the pixels Fill Edges takes for clear. */
+const CLEAR_PIXELS: CountPass = {
+  name: 'clear pixels',
+  bins: 1,
+  code: `fn count(color: vec4f) { if (color.a < ${CLEAR / 255}) { tally(0u); } }`,
 };
 
 /** The shots of one scene a layer's settings name (`shotIds`, `sizedShotIds`). */
@@ -542,12 +586,13 @@ async function layerTime({
   engine,
   runs,
   given,
+  work: named,
   width,
   height,
   scale = 1,
   again = false,
 }: LayerInput): Promise<LayerTime> {
-  const work = WITH_WORK[kind];
+  const work = workOf(kind, named);
   const props = { ...benchProps(kind), ...work?.given, ...given };
   let passthrough = false;
   if (engine === 'canvas') {
@@ -608,6 +653,15 @@ async function layerTime({
         },
       },
     );
+    let empty: number | undefined;
+    if (work?.empty) {
+      const left = gpuLayer(kind, { ...props, ...work.empty });
+      const out = await left?.(gpu.input, gpu.context);
+      if (!out) throw new Error(`"${kind}" has no GPU renderer yet.`);
+      const [clear] = await runCountPass(gpu.device, CLEAR_PIXELS, out);
+      empty = clear / (out.width * out.height);
+      if (out !== gpu.input) closePicture(gpu.device, out);
+    }
     return {
       timing,
       passthrough,
@@ -616,6 +670,7 @@ async function layerTime({
         ? { shots: { given: same.length + 1, own: gpu.own } }
         : {}),
       ...(kind === 'stack' ? { banded: bandedMerges() > banded } : {}),
+      ...(empty === undefined ? {} : { empty }),
     };
   } finally {
     keepWarpsFound(true);
@@ -631,7 +686,7 @@ async function layerTime({
  * with `timestamp-query`; null where the adapter has none.
  */
 async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
-  const { kind, given, width, height, scale = 1 } = input;
+  const { kind, given, work: named, width, height, scale = 1 } = input;
   openWith(['timestamp-query']);
   try {
     const old = await gpuDevice();
@@ -643,7 +698,7 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
     if (!device.features.has('timestamp-query')) return null;
     // The table's own row: the same picture and settings, a model's
     // answers forgotten before each run.
-    const work = WITH_WORK[kind];
+    const work = workOf(kind, named);
     const props = { ...benchProps(kind), ...work?.given, ...given };
     const layer = gpuLayer(kind, props);
     if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);

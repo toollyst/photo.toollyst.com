@@ -119,6 +119,7 @@ type Plan = {
     given: Record<string, unknown>;
     again?: boolean;
     previewOnly?: boolean;
+    work?: string;
   }[];
 };
 
@@ -152,6 +153,16 @@ const SIZES = {
   small: { width: 480, height: 320, scale: 1 },
 };
 type SizeName = keyof typeof SIZES;
+
+/**
+ * How much of a panorama of the bench's turned camera (`turnedShot`) is
+ * clear, set before its rows were first timed (docs/build/items/E-17.md):
+ * its rows warp and fill that much.
+ */
+const TURNED_EMPTY: Partial<Record<SizeName, number>> = {
+  '24mp': 0.0796,
+  preview: 0.0795,
+};
 const sizes = (process.env.PERF_SIZES ?? '24mp,12mp,preview')
   .split(',')
   .filter((name): name is SizeName => name in SIZES);
@@ -331,6 +342,7 @@ type Result = {
   models?: number[];
   shots?: { given: number; own: number };
   banded?: boolean;
+  empty?: number;
   error?: string;
 };
 const rowOf = ({
@@ -510,7 +522,8 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
           `${kind.padEnd(24)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${flags}`,
         );
       }
-      for (const { name, kind, given, again, previewOnly } of plan.heavy) {
+      for (const heavy of plan.heavy) {
+        const { name, kind, given, again, previewOnly, work } = heavy;
         if (!asked(name)) continue;
         if (KINDS.length && !KINDS.includes(kind)) continue;
         if (previewOnly && size !== 'preview') continue;
@@ -524,9 +537,19 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
           runs: RUNS,
           given,
           again,
+          work,
           ...SIZES[size],
         });
         if (isError(result)) errors[`${name} ${size} gpu`] = result.error;
+        // There was something to fill; at the sizes G5 judges, as much as
+        // the shots were made to leave.
+        if (result.empty !== undefined) {
+          expect.soft(result.empty, name).toBeGreaterThan(0);
+          const set = TURNED_EMPTY[size];
+          if (set) {
+            expect.soft(Math.abs(result.empty - set), name).toBeLessThan(0.005);
+          }
+        }
         await keepRow(page, pass, before, {
           section: 'heavy',
           name,
@@ -544,6 +567,8 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
           result.shots &&
             `${result.shots.given} shots, ${result.shots.own} of their own`,
           result.banded && 'a band at a time',
+          result.empty !== undefined &&
+            `${(result.empty * 100).toFixed(2)} % clear`,
           `load ${before.load}, ${before.freeGB} GB free → load ${after.load}, ${after.freeGB} GB free`,
         ]
           .filter(Boolean)
@@ -858,6 +883,7 @@ if (wanted('passes')) {
       name: string;
       kind: string;
       given?: Record<string, unknown>;
+      work?: string;
     }[] = [
       ...plan.gpu.map((kind) => ({ name: kind, kind })),
       ...plan.heavy,
@@ -877,7 +903,7 @@ if (wanted('passes')) {
     for (const { name: row, at: size } of looked) {
       const found = rows.find((each) => each.name === row);
       if (!found) continue;
-      const { kind, given } = found;
+      const { kind, given, work } = found;
       const name = `${row} ${size}`;
       type Watched = {
         ms: number;
@@ -888,6 +914,7 @@ if (wanted('passes')) {
       const result = await measure<Watched | null>(page, 'performance-passes', {
         kind,
         given,
+        work,
         ...SIZES[size],
       });
       out[name] = result;

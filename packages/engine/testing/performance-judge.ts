@@ -64,6 +64,8 @@ export type BenchRow = {
   models?: number[];
   shots?: { given: number; own: number };
   banded?: boolean;
+  /** The share of the picture that was clear for the layer to fill, 0–1. */
+  empty?: number;
   before: MachineState;
   after: MachineState;
 };
@@ -206,6 +208,7 @@ export function noiseOf(
 /** What a row's settings are, where its name does not say. */
 const SET: Record<string, string> = {
   cutout: 'Refine edge·Defringe·Shadow를 모두 켠 누끼',
+  panorama: '펴기 25%',
 };
 
 /** One row's passes judged. */
@@ -232,6 +235,9 @@ function judged(
     }
   }
   if (rows.some((row) => row.banded)) notes.push('띠로 나눔');
+  if (first.empty !== undefined) {
+    notes.push(`빈 곳 ${(first.empty * 100).toFixed(2)}%`);
+  }
   if (section === 'live' || section === 'settle') {
     notes.push('값을 바꾼 뒤 워커가 프레임을 낼 때까지');
   }
