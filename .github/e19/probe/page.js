@@ -1,14 +1,7 @@
 // Each case timed, and its floats held to the filter's before E-19 where asked.
 (async () => {
-  const {
-    gpuDevice,
-    rankRows,
-    newPicture,
-    floatsOf,
-    closePicture,
-    old,
-    rows,
-  } = api;
+  const { gpuDevice, rankRows, newPicture, floatsOf, closePicture, old, rows } =
+    api;
   const d = await gpuDevice();
   const drawn = (name, width, height) => {
     const out = newPicture(d, width, height);
