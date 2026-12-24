@@ -38,7 +38,7 @@ type TraceEvent = {
   args?: { data?: { type?: string }; name?: string };
 };
 
-/** The tasks of the page's own thread while `act` runs, and when the pointer moved, in ms. */
+/** The tasks of the page's own thread while `act` runs, and when the pointer moved or a key went down, in ms. */
 async function traced(browser: Browser, page: Page, act: () => Promise<void>) {
   await browser.startTracing(page, {
     categories: ['toplevel', 'devtools.timeline', '__metadata'],
@@ -49,7 +49,8 @@ async function traced(browser: Browser, page: Page, act: () => Promise<void>) {
   ) as { traceEvents: TraceEvent[] };
   const moves = traceEvents.filter(
     ({ name, args }) =>
-      name === 'EventDispatch' && args?.data?.type === 'pointermove',
+      name === 'EventDispatch' &&
+      /^(pointermove|keydown)$/.test(args?.data?.type ?? ''),
   );
   const main = new Set(
     traceEvents
@@ -59,7 +60,7 @@ async function traced(browser: Browser, page: Page, act: () => Promise<void>) {
       )
       .map(({ pid, tid }) => `${pid} ${tid}`),
   );
-  // The page's own process: where the pointer moved, or the busiest.
+  // The page's own process: where those came.
   const mine = moves[0] ? `${moves[0].pid} ${moves[0].tid}` : null;
   const tasks = traceEvents
     .filter(
@@ -150,19 +151,15 @@ test('drawing and moving a selection on 24 MP', async ({ page, browser }) => {
   await edgeThere(page);
 
   // An arrow held: a key every 30 ms.
-  const { tasks } = await traced(browser, page, async () => {
-    for (let i = 0; i < 100; i++) {
-      await page.keyboard.press('ArrowRight');
-      await page.waitForTimeout(30);
-    }
-  });
-  const longest = Math.max(...tasks.map(({ took }) => took));
-  const spent = tasks.reduce((sum, { took }) => sum + took, 0) / 100;
-  console.log(
-    `S-20 an arrow held, 24 MP: ${spent.toFixed(1)} ms a press, longest task ${longest.toFixed(1)} ms`,
+  tellMoves(
+    'an arrow held, 24 MP',
+    await traced(browser, page, async () => {
+      for (let i = 0; i < 100; i++) {
+        await page.keyboard.press('ArrowRight');
+        await page.waitForTimeout(30);
+      }
+    }),
   );
-  expect.soft(spent).toBeLessThan(16);
-  expect.soft(longest).toBeLessThan(50);
 });
 
 test('a lasso of 5,000 points on 24 MP', async ({ page, browser }) => {
@@ -243,37 +240,67 @@ async function resting(browser: Browser, page: Page) {
   };
 }
 
-for (const large of [false, true]) {
-  test(`ten seconds of the line on ${large ? 101 : 24} MP`, async ({
-    page,
-    browser,
-  }) => {
-    if (large) {
-      await page.goto('/');
-      await page.waitForFunction(() => '__photoE2E' in window);
-      await blank(page, 8700, 11600);
-      await idle(page);
-    } else await open24(page);
+/** 24 MP of gray with 100,000 dark squares on it, 5 px across, each apart. */
+async function specks(page: Page) {
+  const base64 = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(6000, 4000);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    context.fillStyle = '#c0c0c0';
+    context.fillRect(0, 0, 6000, 4000);
+    context.fillStyle = '#203040';
+    for (let y = 0; y < 250; y++) {
+      for (let x = 0; x < 400; x++) {
+        context.fillRect(x * 15 + 5, y * 16 + 5, 5, 5);
+      }
+    }
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    let text = '';
+    for (const byte of new Uint8Array(await blob.arrayBuffer())) {
+      text += String.fromCharCode(byte);
+    }
+    return btoa(text);
+  });
+  return {
+    name: 'specks.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(base64, 'base64'),
+  };
+}
+
+const LINES = [
+  { what: 'a rectangle, 24 MP', of: 'rect', large: false },
+  { what: 'a rectangle, 101 MP', of: 'rect', large: true },
+  { what: 'a color in 100,000 pieces, 24 MP', of: 'color', large: false },
+] as const;
+for (const { what, of, large } of LINES) {
+  test(`ten seconds of the line round ${what}`, async ({ page, browser }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => '__photoE2E' in window);
+    if (large) await blank(page, 8700, 11600);
+    else if (of === 'color') await openWithPicker(page, [await specks(page)]);
+    else await openWithPicker(page, [await largeScene(page)]);
+    await idle(page);
+    await settle(page);
     const none = await resting(browser, page);
-    const tell = async (what: string) => {
-      await edgeThere(page);
-      const now = await resting(browser, page);
-      console.log(
-        `S-20 ${what}: ${now.sum.toFixed(0)} ms of 10 s (${none.sum.toFixed(0)} without), ${now.long} over 50 ms`,
-      );
-      expect.soft(now.sum - none.sum, what).toBeLessThan(100);
-      expect.soft(now.long, what).toBe(0);
-    };
-    await selectArea(page, { kind: 'rect', xy: [0.2, 0.2, 0.5, 0.5] });
-    await tell(`the line round a rectangle, ${large ? 101 : 24} MP`);
-    if (large) return;
-    // The leaves in the scene's dark: specks by the ten thousand.
-    await selectArea(page, {
-      kind: 'color',
-      xy: [0.1, 0.7],
-      tolerance: 8,
-      contiguous: false,
-    });
-    await tell('the line round a color in many pieces, 24 MP');
+    await selectArea(
+      page,
+      of === 'rect'
+        ? { kind: 'rect', xy: [0.2, 0.2, 0.5, 0.5] }
+        : {
+            kind: 'color',
+            // The middle of the first of them.
+            xy: [7.5 / 6000, 7.5 / 4000],
+            tolerance: 8,
+            contiguous: false,
+          },
+    );
+    await edgeThere(page);
+    const now = await resting(browser, page);
+    console.log(
+      `S-20 the line round ${what}: ${now.sum.toFixed(0)} ms of 10 s (${none.sum.toFixed(0)} without), ${now.long} over 50 ms`,
+    );
+    expect.soft(now.sum - none.sum).toBeLessThan(100);
+    expect.soft(now.long).toBe(0);
   });
 }
