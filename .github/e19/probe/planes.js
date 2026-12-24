@@ -23,19 +23,22 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   for (var b = 0; b < ${B}; b++) { for (var c = 0; c < 3; c++) { bits[at + u32(c * ${B} + b)] = out[b][c]; } }
 }`;
   const range = (n) => Array.from({ length: n }, (_, i) => i);
+  // One thread takes `across` pixels side by side: their windows lie in the same word.
   const pickCode = (r, B, how) => {
     const rows = 2 * r + 1;
-    const two = how.two && r <= 7;
+    const across = how.across ?? 1;
+    const two = how.two && r <= 7 && across === 1;
     const count = two ? Math.ceil(rows / 2) : rows;
-    const full = ((1 << rows) - 1) >>> 0;
-    const start = (j) =>
-      two ? (2 * j + 1 < rows ? (full | (full << 16)) >>> 0 : full) : full;
+    const full = 2 ** rows - 1;
+    const start = (j, n) =>
+      two && 2 * j + 1 < rows ? full * 65537 : full * 2 ** n;
     const word = (j) =>
       two
         ? 2 * j + 1 < rows
           ? `(row(at, ${2 * j}u, s) & ${full}u) | (row(at, ${2 * j + 1}u, s) << 16u)`
           : `row(at, ${2 * j}u, s)`
         : `row(at, ${j}u, s)`;
+    const lines = (n, f, by = '\n      ') => range(n).map(f).join(by);
     return `
 struct P { width:i32, height:i32, top:i32, rows:i32, words:u32, planes:u32, goal:u32, low:i32, pad:i32, radius:i32, a:u32, b:u32 }
 @group(0) @binding(0) var input: texture_2d<f32>;
@@ -47,40 +50,36 @@ fn row(at: u32, j: u32, s: u32) -> u32 {
   let i = at + j * stride;
   return (bits[i] >> s) | ((bits[i + ${3 * B}u] << 1u) << (31u - s));
 }
-@compute @workgroup_size(${WG}, ${how.high ?? 2})
+@compute @workgroup_size(${WG / across}, ${how.high ?? 2})
 fn main(@builtin(global_invocation_id) id: vec3u) {
-  let x = i32(id.x); let y = i32(id.y);
+  let x = i32(id.x) * ${across}; let y = i32(id.y);
   if (x >= p.width || y >= p.rows) { return; }
   stride = p.words * ${3 * B}u;
   let left = u32(x + p.pad - ${r});
   let s = left & 31u;
   let here = vec2i(x, y + p.top);
-  var made = vec4f(0.0, 0.0, 0.0, textureLoad(input, here, 0).a);
+  ${lines(across, (n) => `var made${n} = vec4f(0.0);`)}
   for (var c = 0u; c < 3u; c++) {
     let home = u32(y) * stride + (left >> 5u) * ${3 * B}u + c * ${B}u;
-    var rank = p.goal;
-    var key = 0u;
-    ${range(count)
-      .map((j) => `var a${j} = ${start(j)}u;`)
-      .join(' ')}
+    ${lines(across, (n) => `var rank${n} = p.goal; var key${n} = 0u; ${lines(count, (j) => `var a${n}_${j} = ${start(j, n)}u;`, ' ')}`)}
     for (var b = ${B}; b > 0; b--) {
       let at = home + u32(b - 1);
-      ${range(count)
-        .map((j) => `let z${j} = a${j} & ~(${word(j)});`)
-        .join('\n      ')}
-      let n = ${range(count)
-        .map((j) => `countOneBits(z${j})`)
-        .join(' + ')};
-      let one = rank >= n;
-      rank -= select(0u, n, one);
-      key = (key << 1u) | select(0u, 1u, one);
-      ${range(count)
-        .map((j) => `a${j} = select(z${j}, a${j} ^ z${j}, one);`)
-        .join('\n      ')}
+      ${lines(count, (j) => `let w${j} = ~(${word(j)});`)}
+      ${lines(
+        across,
+        (n) => `{
+      ${lines(count, (j) => `let z${j} = a${n}_${j} & w${j};`)}
+      let n = ${lines(count, (j) => `countOneBits(z${j})`, ' + ')};
+      let one = rank${n} >= n;
+      rank${n} -= select(0u, n, one);
+      key${n} = (key${n} << 1u) | select(0u, 1u, one);
+      ${lines(count, (j) => `a${n}_${j} = select(z${j}, a${n}_${j} ^ z${j}, one);`)}
+      }`,
+      )}
     }
-    made[c] = f32(p.low + i32(key)) / 4080.0;
+    ${lines(across, (n) => `made${n}[c] = f32(p.low + i32(key${n})) / 4080.0;`)}
   }
-  textureStore(output, here, made);
+  ${lines(across, (n) => `if (x + ${n} < p.width) { let to = here + vec2i(${n}, 0); made${n}.a = textureLoad(input, to, 0).a; textureStore(output, to, made${n}); }`)}
 }`;
   };
   const cache = new Map();

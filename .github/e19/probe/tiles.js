@@ -229,6 +229,259 @@ fn main(@builtin(workgroup_id) tile: vec3u, @builtin(local_invocation_id) here: 
   textureStore(output, pixel, made);
 }`;
   };
+  // The same with the listed values in order: a pixel walks the ones in its
+  // window up to its own.
+  const sorted = (r, B, how) => {
+    const side = 2 * r + 1;
+    const L = 2 * r + S;
+    const spare = L * L - side * side;
+    const NW = Math.ceil((spare + 1) / 32);
+    const A = Math.ceil((L + 31) / 32);
+    const m = Math.ceil((L * A) / 64);
+    const R = Math.ceil(B / 2);
+    const BINS = how.bins ?? 1024;
+    const stop = how.stop ?? 99;
+    const upto = (k, text) => (k <= stop ? text : '');
+    const flip = (j, mask, count) =>
+      range(count)
+        .filter((i) => !(i & j))
+        .map(
+          (i) =>
+            `{ let t = ((t${i} >> ${j}u) ^ t${i + j}) & ${mask}; t${i + j} ^= t; t${i} ^= t << ${j}u; }`,
+        )
+        .join('\n');
+    return `
+${PARAMS}
+@group(0) @binding(0) var input: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> bits: array<u32>;
+@group(0) @binding(2) var<uniform> p: P;
+@group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
+var<workgroup> total: array<atomic<u32>, ${3 * R * 4}>;
+var<workgroup> ties: array<atomic<u32>, 6>;
+var<workgroup> under: array<u32, ${L * A}>;
+var<workgroup> bin: array<atomic<u32>, ${BINS}>;
+var<workgroup> block: array<u32, 64>;
+var<workgroup> list: array<u32, ${NW * 32}>;
+var<workgroup> seen: array<atomic<u32>, ${NW * 16}>;
+var<workgroup> core: array<atomic<u32>, 5>;
+var<workgroup> ends: array<vec2u, 14>;
+var<private> alive: array<u32, ${NW}>;
+fn first_of(mask: u32, n: i32) -> u32 {
+  if (n <= 0) { return 0u; }
+  if (n >= i32(countOneBits(mask))) { return mask; }
+  return mask & ((1u << place_of(mask, u32(n))) - 1u);
+}
+// Where the bit of place n is.
+fn place_of(mask: u32, n: u32) -> u32 {
+  var at = 0u; var left = n;
+  for (var half = 16u; half > 0u; half >>= 1u) {
+    let c = countOneBits((mask >> at) & ((1u << half) - 1u));
+    if (left >= c) { left -= c; at += half; }
+  }
+  return at;
+}
+fn below_bits(n: i32) -> u32 { if (n <= 0) { return 0u; } if (n >= 32) { return 0xffffffffu; } return (1u << u32(n)) - 1u; }
+fn key_at(x: i32, y: i32, c: u32) -> u32 {
+  let v = i32(round(clamp(textureLoad(input, clamp(vec2i(x, y), vec2i(0), vec2i(p.width - 1, p.height - 1)), 0)[c] * 4080.0, -2e9, 2e9)));
+  return select(min(bitcast<u32>(v) - bitcast<u32>(p.low), ${B === 32 ? '0xffffffffu' : `${2 ** B - 1}u`}), 0u, v < p.low);
+}
+// Which of the tile's pixels along a side have this column (or row) in their windows.
+fn seen_by(at: i32) -> u32 {
+  return (0xffu >> u32(max(0, 7 - at))) & (0xffu << u32(max(0, at - ${2 * r})));
+}
+@compute @workgroup_size(8, 8)
+fn main(@builtin(workgroup_id) tile: vec3u, @builtin(local_invocation_id) here: vec3u, @builtin(local_invocation_index) lane: u32) {
+  let x0 = i32(tile.x) * 8; let y0 = i32(tile.y) * 8;
+  let left = x0 - ${r} + p.pad;
+  let off = left & 31;
+  let first = u32(left >> 5u);
+  let own = lane * ${m}u;
+  ${each(
+    m,
+    (
+      k,
+    ) => `let at${k} = own + ${k}u; let row${k} = at${k} / ${A}u; let w${k} = at${k} % ${A}u;
+  let mask${k} = select(0u, below_bits(off + ${L} - i32(w${k}) * 32) & ~below_bits(off - i32(w${k}) * 32), at${k} < ${L * A}u);
+  let home${k} = ((min(u32(y0) + row${k}, u32(p.rows) + ${2 * r + 7}u) * p.words + first + w${k}) * 3u) * ${B}u;`,
+  )}
+  var made = vec4f(0.0);
+  for (var c = 0u; c < 3u; c++) {
+    var rank = vec2u(p.goal, p.goal + ${spare}u);
+    var key = vec2u(0u);
+    ${each(m, (k) => `var is${k} = vec2u(mask${k}); var lt${k} = vec2u(0u);`)}
+    for (var round = 0u; round < ${R}u; round++) {
+      let b = ${2 * R - 2}u - 2u * round;
+      var few = vec2u(0u); var more = vec2u(0u); var half = vec2u(0u);
+      ${each(
+        m,
+        (
+          k,
+        ) => `let p${k} = ${B % 2 ? `select(bits[home${k} + c * ${B}u + b + 1u], 0u, round == 0u)` : `bits[home${k} + c * ${B}u + b + 1u]`};
+      let q${k} = bits[home${k} + c * ${B}u + b];
+      let l${k} = is${k} & vec2u(~p${k}); let h${k} = is${k} & vec2u(p${k});
+      few += countOneBits(l${k} & vec2u(~q${k})); half += countOneBits(l${k}); more += countOneBits(h${k} & vec2u(~q${k}));`,
+      )}
+      let slot = (c * ${R}u + round) * 4u;
+      atomicAdd(&total[slot], few.x | (half.x << 16u));
+      atomicAdd(&total[slot + 1u], few.y | (half.y << 16u));
+      atomicAdd(&total[slot + 2u], more.x | (more.y << 16u));
+      workgroupBarrier();
+      let one = vec2u(atomicLoad(&total[slot]), atomicLoad(&total[slot + 1u]));
+      let two = atomicLoad(&total[slot + 2u]);
+      let halves = one >> vec2u(16u);
+      let high = rank >= halves;
+      rank -= select(vec2u(0u), halves, high);
+      let next = select(one & vec2u(0xffffu), vec2u(two & 0xffffu, two >> 16u), high);
+      let odd = rank >= next;
+      rank -= select(vec2u(0u), next, odd);
+      key = (key << vec2u(2u)) | select(vec2u(0u), vec2u(2u), high) | select(vec2u(0u), vec2u(1u), odd);
+      let hs = select(vec2u(0u), vec2u(0xffffffffu), high);
+      let os = select(vec2u(0u), vec2u(0xffffffffu), odd);
+      ${each(m, (k) => `{ let part = select(l${k}, h${k}, high); lt${k} |= (l${k} & hs) | (part & vec2u(~q${k}) & os); is${k} = part & (vec2u(q${k}) ^ ~os); }`)}
+    }
+    // Among the same values any order will do: the one they come in.
+    let bound = vec2i(rank) + vec2i(0, 1);
+    let width = 32u - countLeadingZeros(key.y - key.x);
+    ${each(
+      m,
+      (
+        k,
+      ) => `let even${k} = vec2i(vec2u(atomicAdd(&ties[c * 2u], countOneBits(is${k}.x)), atomicAdd(&ties[c * 2u + 1u], countOneBits(is${k}.y))));
+    let under${k} = lt${k}.x | first_of(is${k}.x, bound.x - even${k}.x);
+    let on${k} = (lt${k}.y | first_of(is${k}.y, bound.y - even${k}.y)) & ~under${k};
+    if (at${k} < ${L * A}u) { under[at${k}] = under${k}; }`,
+    )}
+    ${upto(
+      2,
+      `if (width <= ${Math.log2(BINS)}u) {
+      ${each(m, (k) =>
+        `{ var set = on${k}; while (set != 0u) { let t = firstTrailingBit(set); set &= set - 1u;
+        atomicAdd(&bin[key_at(x0 - ${r} + i32(w${k} * 32u + t) - off, p.top + y0 - ${r} + i32(row${k}), c) - key.x], 1u); } }`.replaceAll(
+          'set',
+          'left_on',
+        ),
+      )}
+    }`,
+    )}
+    workgroupBarrier();
+    ${upto(
+      3,
+      `for (var row = lane; row < ${L}u; row += 64u) {
+      ${each(A, (w) => `let u${w} = under[row * ${A}u + ${w}u];`, ' ')}
+      let all = ${each(A, (w) => `countOneBits(u${w})`, ' + ')};
+      let words = array<u32, ${A + 1}>(${each(A, (w) => `u${w}`, ', ')}, 0u);
+      let l = u32(off); let e = u32(off + ${side});
+      let lefts = ((words[l >> 5u] >> (l & 31u)) | ((words[(l >> 5u) + 1u] << 1u) << (31u - (l & 31u)))) & 127u;
+      let rights = ((words[e >> 5u] >> (e & 31u)) | ((words[min((e >> 5u) + 1u, ${A}u)] << 1u) << (31u - (e & 31u)))) & 127u;
+      var out = 0u;
+      for (var i = 0u; i < 8u; i++) { out |= (countOneBits(lefts & ((1u << i) - 1u)) + countOneBits(rights >> i)) << (i * 4u); }
+      if (row < 7u) { ends[row] = vec2u(all, out); }
+      else if (row > ${2 * r}u) { ends[row - ${2 * r + 1 - 7}u] = vec2u(all, out); }
+      else {
+        atomicAdd(&core[4], all);
+        for (var i = 0u; i < 4u; i++) { atomicAdd(&core[i], ((out >> (i * 8u)) & 15u) | (((out >> (i * 8u + 4u)) & 15u) << 16u)); }
+      }
+    }`,
+    )}
+    ${upto(
+      4,
+      `var sum = 0u;
+    for (var i = lane * ${BINS / 64}u; i < lane * ${BINS / 64}u + ${BINS / 64}u; i++) { sum += atomicLoad(&bin[i]); }
+    block[lane] = sum;
+    workgroupBarrier();
+    sum = 0u;
+    for (var i = 0u; i < lane; i++) { sum += block[i]; }
+    for (var i = lane * ${BINS / 64}u; i < lane * ${BINS / 64}u + ${BINS / 64}u; i++) { let n = atomicLoad(&bin[i]); atomicStore(&bin[i], sum); sum += n; }
+    workgroupBarrier();`,
+    )}
+    ${upto(
+      5,
+      `${each(m, (k) =>
+        `{ var set = on${k}; while (set != 0u) { let t = firstTrailingBit(set); set &= set - 1u;
+      let column = i32(w${k} * 32u + t) - off;
+      let v = key_at(x0 - ${r} + column, p.top + y0 - ${r} + i32(row${k}), c) - key.x;
+      let q = atomicAdd(&bin[select(${BINS - 1}u, v, width <= ${Math.log2(BINS)}u)], 1u);
+      list[q] = v;
+      atomicOr(&seen[(q >> 5u) * 16u + (q & 15u)], (seen_by(column) | (seen_by(i32(row${k})) << 8u)) << (q & 16u)); } }`.replaceAll(
+          'set',
+          'left_on',
+        ),
+      )}
+    workgroupBarrier();`,
+    )}
+    ${upto(
+      6,
+      `if (lane < ${NW}u) {
+      { ${each(16, (j) => `var t${j} = atomicLoad(&seen[lane * 16u + ${j}u]);`)}
+        ${[
+          [8, '0x00ff00ffu'],
+          [4, '0x0f0f0f0fu'],
+          [2, '0x33333333u'],
+          [1, '0x55555555u'],
+        ]
+          .map(([j, mask]) => flip(j, mask, 16))
+          .join('\n')}
+        ${each(16, (j) => `atomicStore(&seen[lane * 16u + ${j}u], t${j});`)} }
+      if (width > ${Math.log2(BINS)}u) {
+        // Too far apart to put in order: their bits on their side.
+        var g: array<u32, 32>;
+        for (var j = 0u; j < 32u; j++) { g[j] = list[lane * 32u + j]; }
+        var mask = 0x0000ffffu;
+        for (var j = 16u; j > 0u; j >>= 1u) {
+          for (var i = 0u; i < 32u; i = ((i | j) + 1u) & ~j) { let t = ((g[i] >> j) ^ g[i | j]) & mask; g[i | j] ^= t; g[i] ^= t << j; }
+          mask ^= mask << (j >> 1u);
+        }
+        for (var j = 0u; j < 32u; j++) { list[lane * 32u + j] = g[j]; }
+      }
+    }
+    workgroupBarrier();`,
+    )}
+    ${upto(
+      7,
+      `let packed = atomicLoad(&core[here.x >> 1u]);
+    var passed = atomicLoad(&core[4]) - ((packed >> ((here.x & 1u) * 16u)) & 0xffffu);
+    for (var i = here.y; i < here.y + 7u; i++) {
+      let row = ends[i];
+      passed += row.x - ((row.y >> (here.x * 4u)) & 15u);
+    }
+    var place = p.goal - passed;
+    var found = 0u;
+    if (width <= ${Math.log2(BINS)}u) {
+      var mine = 0u; var w = 0u;
+      for (; w < ${NW}u; w++) {
+        mine = atomicLoad(&seen[w * 16u + here.x]) & atomicLoad(&seen[w * 16u + 8u + here.y]);
+        let n = countOneBits(mine);
+        if (place < n) { break; }
+        place -= n;
+      }
+      found = list[w * 32u + place_of(mine, place)];
+    } else {
+      for (var w = 0u; w < ${NW}u; w++) { alive[w] = atomicLoad(&seen[w * 16u + here.x]) & atomicLoad(&seen[w * 16u + 8u + here.y]); }
+      for (var b = width; b > 0u; b--) {
+        var n = 0u;
+        for (var w = 0u; w < ${NW}u; w++) { n += countOneBits(alive[w] & ~list[w * 32u + b - 1u]); }
+        let one = place >= n;
+        place -= select(0u, n, one);
+        found = (found << 1u) | select(0u, 1u, one);
+        let turn = select(0xffffffffu, 0u, one);
+        for (var w = 0u; w < ${NW}u; w++) { alive[w] &= list[w * 32u + b - 1u] ^ turn; }
+      }
+    }
+    made[c] = f32(p.low + bitcast<i32>(key.x + found)) / 4080.0;
+    workgroupBarrier();
+    for (var i = lane; i < ${NW * 16}u; i += 64u) { atomicStore(&seen[i], 0u); }`,
+    )}
+    ${stop < 7 ? 'made[c] = f32(key.x + key.y + under[lane]);' : ''}
+    ${upto(2, `for (var i = lane; i < ${BINS}u; i += 64u) { atomicStore(&bin[i], 0u); }`)}
+    if (lane < 5u) { atomicStore(&core[lane], 0u); }
+  }
+  let at = vec2i(x0 + i32(here.x), y0 + i32(here.y));
+  if (at.x >= p.width || at.y >= p.rows) { return; }
+  let pixel = at + vec2i(0, p.top);
+  made.a = textureLoad(input, pixel, 0).a;
+  textureStore(output, pixel, made);
+}`;
+  };
   const planeCode = (B) => `
 ${PARAMS}
 @group(0) @binding(0) var input: texture_2d<f32>;
@@ -284,7 +537,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     });
     const out = newPicture(d, W, H);
     const one = make(d, planeCode(B)),
-      two = make(d, code(r, B));
+      two = make(d, how.sorted ? sorted(r, B, how) : code(r, B));
     const goal = ((2 * r + 1) ** 2 - 1) / 2;
     const ru = d.createBuffer({ size: 16, usage: 64 | 8 });
     d.queue.writeBuffer(ru, 0, new Int32Array([r, 0, 0, 0]));

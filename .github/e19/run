@@ -1,129 +1,274 @@
 [
  {
-  "r": 12,
+  "r": 40,
   "way": "old",
+  "runs": 1
+ },
+ {
+  "r": 40,
+  "way": "tiles"
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true
+  },
+  "check": true
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true,
+   "stop": 1
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true,
+   "stop": 2
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true,
+   "stop": 3
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true,
+   "stop": 4
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true,
+   "stop": 5
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true,
+   "stop": 6
+  }
+ },
+ {
+  "r": 30,
+  "way": "tiles",
+  "how": {
+   "sorted": true
+  }
+ },
+ {
+  "r": 20,
+  "way": "tiles",
+  "how": {
+   "sorted": true
+  }
+ },
+ {
+  "r": 16,
+  "way": "tiles",
+  "how": {
+   "sorted": true
+  }
+ },
+ {
+  "r": 12,
+  "way": "tiles",
+  "how": {
+   "sorted": true
+  }
+ },
+ {
+  "r": 5,
+  "way": "tiles",
+  "how": {
+   "sorted": true
+  }
+ },
+ {
+  "r": 15,
+  "way": "planes",
+  "how": {
+   "across": 1
+  }
+ },
+ {
+  "r": 15,
+  "way": "planes",
+  "how": {
+   "across": 2
+  }
+ },
+ {
+  "r": 14,
+  "way": "planes",
+  "how": {
+   "across": 1
+  }
+ },
+ {
+  "r": 14,
+  "way": "planes",
+  "how": {
+   "across": 2
+  }
+ },
+ {
+  "r": 14,
+  "way": "planes",
+  "how": {
+   "across": 4
+  }
+ },
+ {
+  "r": 12,
+  "way": "planes",
+  "how": {
+   "across": 1
+  }
+ },
+ {
+  "r": 12,
+  "way": "planes",
+  "how": {
+   "across": 2
+  }
+ },
+ {
+  "r": 12,
+  "way": "planes",
+  "how": {
+   "across": 4
+  }
+ },
+ {
+  "r": 10,
+  "way": "planes",
+  "how": {
+   "across": 1
+  }
+ },
+ {
+  "r": 10,
+  "way": "planes",
+  "how": {
+   "across": 2
+  }
+ },
+ {
+  "r": 10,
+  "way": "planes",
+  "how": {
+   "across": 4
+  }
+ },
+ {
+  "r": 7,
+  "way": "planes",
+  "how": {
+   "across": 1
+  }
+ },
+ {
+  "r": 7,
+  "way": "planes",
+  "how": {
+   "across": 2
+  }
+ },
+ {
+  "r": 7,
+  "way": "planes",
+  "how": {
+   "across": 4
+  }
+ },
+ {
+  "r": 5,
+  "way": "planes",
+  "how": {
+   "across": 1
+  }
+ },
+ {
+  "r": 5,
+  "way": "planes",
+  "how": {
+   "across": 2
+  }
+ },
+ {
+  "r": 5,
+  "way": "planes",
+  "how": {
+   "across": 4
+  }
+ },
+ {
+  "r": 3,
+  "way": "planes",
+  "how": {
+   "across": 1
+  }
+ },
+ {
+  "r": 3,
+  "way": "planes",
+  "how": {
+   "across": 2
+  }
+ },
+ {
+  "r": 3,
+  "way": "planes",
+  "how": {
+   "across": 4
+  }
+ },
+ {
+  "r": 5,
+  "way": "planes",
+  "how": {
+   "across": 8
+  }
+ },
+ {
+  "r": 3,
+  "way": "planes",
+  "how": {
+   "across": 8
+  }
+ },
+ {
+  "r": 40,
+  "way": "tiles",
+  "how": {
+   "sorted": true
+  },
+  "picture": "salt",
   "runs": 2
  },
  {
   "r": 40,
   "way": "tiles",
-  "check": true
- },
- {
-  "r": 30,
-  "way": "tiles",
-  "check": false
- },
- {
-  "r": 20,
-  "way": "tiles",
-  "check": false
- },
- {
-  "r": 15,
-  "way": "tiles",
-  "check": false
- },
- {
-  "r": 12,
-  "way": "tiles",
-  "check": true
- },
- {
-  "r": 10,
-  "way": "tiles",
-  "check": false
- },
- {
-  "r": 7,
-  "way": "tiles",
-  "check": false
- },
- {
-  "r": 5,
-  "way": "tiles",
-  "check": false
- },
- {
-  "r": 3,
-  "way": "tiles",
-  "check": false
- },
- {
-  "r": 3,
-  "way": "planes"
- },
- {
-  "r": 5,
-  "way": "planes"
- },
- {
-  "r": 7,
-  "way": "planes"
- },
- {
-  "r": 12,
-  "way": "planes"
- },
- {
-  "r": 15,
-  "way": "planes"
- },
- {
-  "r": 12,
-  "way": "tiles",
   "how": {
-   "B": 32
-  }
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "B": 32
-  }
- },
- {
-  "r": 40,
-  "way": "tiles",
-  "how": {
-   "bytes": 30000000
-  }
- },
- {
-  "r": 4,
-  "way": "old",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 4,
-  "way": "planes",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 4,
-  "way": "tiles",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 14,
-  "way": "old",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 14,
-  "way": "planes",
-  "width": 2048,
-  "height": 1365
- },
- {
-  "r": 14,
-  "way": "tiles",
-  "width": 2048,
-  "height": 1365
+   "sorted": true
+  },
+  "picture": "sky",
+  "runs": 2
  }
 ]
