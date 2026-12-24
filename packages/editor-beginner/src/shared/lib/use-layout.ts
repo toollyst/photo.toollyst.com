@@ -10,7 +10,25 @@ export type Layout = 'phone' | 'upright' | 'wide';
 export const layoutOf = (width: number, height: number): Layout =>
   width < 640 ? 'phone' : height > width && height >= 900 ? 'upright' : 'wide';
 
-/** The window's size, changing with it. */
+/**
+ * The window's size, read once until it changes: reading it lays the page
+ * out, and every part drawn asks for it.
+ */
+let size: { width: number; height: number } | null = null;
+let heard = false;
+
+function windowSize() {
+  if (!heard) {
+    heard = true;
+    // Before those that draw by it, who listen once they are drawn.
+    window.addEventListener('resize', () => {
+      size = null;
+    });
+  }
+  size ??= { width: window.innerWidth, height: window.innerHeight };
+  return size;
+}
+
 const subscribe = (onChange: () => void) => {
   window.addEventListener('resize', onChange);
   return () => window.removeEventListener('resize', onChange);
@@ -20,20 +38,20 @@ const subscribe = (onChange: () => void) => {
 export const useLayout = (): Layout =>
   useSyncExternalStore(
     subscribe,
-    () => layoutOf(window.innerWidth, window.innerHeight),
+    () => layoutOf(windowSize().width, windowSize().height),
     () => 'wide',
   );
 
 export const useWindowWidth = (): number =>
   useSyncExternalStore(
     subscribe,
-    () => window.innerWidth,
+    () => windowSize().width,
     () => 1280,
   );
 
 export const useWindowHeight = (): number =>
   useSyncExternalStore(
     subscribe,
-    () => window.innerHeight,
+    () => windowSize().height,
     () => 800,
   );

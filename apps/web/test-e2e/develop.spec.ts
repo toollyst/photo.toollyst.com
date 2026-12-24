@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { addByTyping, steps, scene as strongScene } from './add-sheet';
 import { boxAt, onPhoto, openGroup, openValues, pickStep, put } from './column';
@@ -27,6 +27,7 @@ import {
   addLayer,
   call,
   colorsAt,
+  decode,
   exported,
   type Point,
   photos,
@@ -997,6 +998,46 @@ for (const [language, path] of [
     });
   }
 }
+
+test('what stands out of a group’s box shows whole: a changed value’s line, the ring of its name', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await open(page, roomPhoto());
+  await openValues(page);
+  await fill(page, 'Temperature', 20);
+  const color = panelOf(page).getByRole('region', { name: 'Color' });
+  /** Colors on the screen, `by` px from the top left of what is looked at. */
+  const drawnAt = async (what: Locator, by: Point[]) => {
+    const box = await what.boundingBox();
+    const size = page.viewportSize();
+    if (!box || !size) throw new Error('not laid out');
+    const base64 = (await page.screenshot()).toString('base64');
+    const places = by.map(
+      ([x, y]): Point => [(box.x + x) / size.width, (box.y + y) / size.height],
+    );
+    const file = { base64, mimeType: 'image/png' };
+    return (await decode(page, file, places)).pixels;
+  };
+  const line = panelOf(page).locator('[data-changed="temperature"]');
+  await line.scrollIntoViewIfNeeded();
+  // 8 px to the left of the row: blue, not the column's own gray.
+  const [on, beside] = await drawnAt(line, [
+    [1, 10],
+    [6, 10],
+  ]);
+  expect(spread(on.slice(0, 3))).toBeGreaterThan(100);
+  expect(spread(beside.slice(0, 3))).toBeLessThan(10);
+  // The keyboard on the name: its ring stands 3 px out on every side.
+  const name = color.locator('h3 button');
+  const beforeRing = await drawnAt(name, [[-2, 20]]);
+  await name.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(name).toBeFocused();
+  await settle(page);
+  expect(await drawnAt(name, [[-2, 20]])).not.toEqual(beforeRing);
+});
 
 test('the bands of color run the way their values do, in both themes', async ({
   page,
