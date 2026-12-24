@@ -1,12 +1,9 @@
-import { layerSpecs } from '../layers';
-import { layerSchema } from '../layers/define';
 import { fillEdgesOf, warpedEdges } from '../layers/panorama/edges-gpu';
 import { panoramaTiles } from '../layers/panorama/gpu';
 import {
   inpaintParallel,
   matchParallel,
 } from '../retouch/patch-match-parallel';
-import { normalizeProps } from '../schema';
 import { boundaryWarp } from '../stack/boundary-warp';
 import { panoramaBytes } from '../stack/budget';
 import {
@@ -28,12 +25,10 @@ import {
   turnedShot,
 } from './bench-merge';
 import { OTHER_PHOTO, shownApart } from './bench-pictures';
-import { timeRuns } from './bench-timing';
 import { gpuDevice } from './gpu/device';
 import { BUFFER } from './gpu/flags';
 import {
   closePicture,
-  copyOfPicture,
   emptyPool,
   floatsOf,
   type Picture,
@@ -90,10 +85,7 @@ export async function exactStripes(): Promise<Record<string, number>> {
 }
 
 /** `picture` filled in two pieces where `FILL_CUT` fills it whole: each three quarters of it, as 48 MP are of two 45 MP shots' 64. */
-const inTwo = ({
-  width,
-  height,
-}: Pick<Floats, 'width' | 'height'>): FillCut => ({
+const inTwo = ({ width, height }: Floats): FillCut => ({
   whole: Math.floor((width * height * 3) / 4),
   round: Math.floor(width / 11),
 });
@@ -354,66 +346,4 @@ function readAfter(device: GPUDevice) {
     },
     bytes: () => bytes,
   };
-}
-
-/**
- * Fill Edges in two pieces (`inTwo`) timed alone, on a turned camera's two
- * shots of `width` × `height`: stitched once, a copy of it filled each run.
- * What gpu-fill-times.spec.ts runs, by name (`bench-gates.ts`).
- */
-export async function panoramaFillTimes({
-  width,
-  height,
-  runs,
-}: {
-  width: number;
-  height: number;
-  runs: number;
-}) {
-  const device = await gpuDevice();
-  const [input, other] = [false, true].map((last) => {
-    const bitmap = turnedShot(width, height, last);
-    const picture = pictureOfBytes(device, bitmap);
-    bitmap.close();
-    return picture;
-  });
-  const stitched = await panoramaTiles(
-    input,
-    normalizeProps(layerSchema(layerSpecs.panorama), {
-      photos: [OTHER_PHOTO],
-      layout: 'cylindrical',
-    }) as never,
-    contextOf(device, other, 1),
-  );
-  for (const picture of [input, other]) closePicture(device, picture);
-  const [{ picture }] = stitched.tiles;
-  const cut = inTwo(picture);
-  // Copied before the clock starts: each run fills its own.
-  const copies: Picture[] = [];
-  const copied = async () => {
-    copies.push(copyOfPicture(device, picture));
-    await device.queue.onSubmittedWorkDone();
-  };
-  try {
-    await copied();
-    const timing = await timeRuns(
-      async () => {
-        const [copy] = copies;
-        await fillEdgesOf(device, copy, cut);
-        await device.queue.onSubmittedWorkDone();
-        return copy;
-      },
-      {
-        runs,
-        after: async (copy) => {
-          closePicture(device, copy);
-          copies.length = 0;
-          await copied();
-        },
-      },
-    );
-    return { width: picture.width, height: picture.height, cut, timing };
-  } finally {
-    for (const each of [picture, ...copies]) closePicture(device, each);
-  }
 }
