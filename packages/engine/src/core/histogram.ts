@@ -26,17 +26,27 @@ export type LevelCounts = {
   highlights: number;
 };
 
-/** A picture's luminosity as Photoshop's histogram counts it, 0–255. */
+/** Each level's share of the luminosity, by channel: read, not worked out for every pixel. */
+const SHARES = [0.3, 0.59, 0.11].map((share) =>
+  Float64Array.from({ length: 256 }, (_, level) => share * level),
+);
+const [OF_RED, OF_GREEN, OF_BLUE] = SHARES;
+
+/** A picture's luminosity as Photoshop's histogram counts it, 0–255, to the nearest level. */
 export const lumaOf = (r: number, g: number, b: number) =>
-  Math.round(0.3 * r + 0.59 * g + 0.11 * b);
+  Math.floor(OF_RED[r] + OF_GREEN[g] + OF_BLUE[b] + 0.5);
 
 /** The levels of straight RGBA bytes. */
 export function countLevels(data: Uint8ClampedArray | Uint8Array): LevelCounts {
-  const [luma, red, green, blue] = [0, 1, 2, 3].map(() => new Uint32Array(256));
+  const luma = new Uint32Array(256);
+  const red = new Uint32Array(256);
+  const green = new Uint32Array(256);
+  const blue = new Uint32Array(256);
+  const end = data.length;
   let shown = 0;
   let shadows = 0;
   let highlights = 0;
-  for (let i = 0; i < data.length; i += 4) {
+  for (let i = 0; i < end; i += 4) {
     if (data[i + 3] < 128) continue;
     const r = data[i];
     const g = data[i + 1];
