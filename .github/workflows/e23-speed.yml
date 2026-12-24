@@ -1,0 +1,76 @@
+# A panorama's edges filled in two pieces (E-23, docs/build/items/E-23.md)
+# on a Mac runner: the build before each piece was brought to what is round
+# it and kept off the last one's rim (a) and after (b), timed by turns in
+# one job (`gpu-fill-times.spec.ts`). Run only when `.github/e23/run`
+# changes, in a group of its own, so no CI run waits for it. Gone once it
+# is read.
+name: E-23 speed
+
+on:
+  push:
+    branches: [feat/gpu-engine]
+    paths: ['.github/e23/run']
+
+concurrency:
+  group: e23-speed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_ADS_ENABLED: 'false'
+  NEXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+  NEXT_PUBLIC_E2E: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { build: a, ref: a44648ea }
+          - { build: b, ref: '' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      - if: matrix.ref != ''
+        run: git checkout ${{ matrix.ref }}
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@photo/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-${{ matrix.build }}
+          path: apps/web/out
+          retention-days: 3
+
+  mac:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    env:
+      OUT_E23: ${{ github.workspace }}/e23
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { path: builds }
+      - run: for b in a b; do mv builds/web-$b apps/web/out-$b; done
+      - run: mkdir -p "$OUT_E23"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage) | tee "$OUT_E23/machine.txt"
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - name: Measure
+        continue-on-error: true
+        run: |
+          use() { rm -rf apps/web/out; cp -R apps/web/out-$1 apps/web/out; }
+          fill() { pnpm --filter @photo/web exec playwright test engine/gpu-fill-times --project=engine-gpu --workers=1 --retries=0 --reporter=list "$@" || true; }
+          source .github/e23/run 2>&1 | tee -a "$OUT_E23/turns.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: e23-turns
+          path: e23
+          retention-days: 30

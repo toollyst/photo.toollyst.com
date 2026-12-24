@@ -1,0 +1,9 @@
+# What the workflow E-23 speed runs, sourced: `use` a build, `fill` its test.
+# Two shots of 3,880 x 2,910 stitch to about 16 MP; each turn three fills after one not counted.
+for turn in 1 2 3; do
+  for build in a b; do
+    use $build
+    echo "== $build, turn $turn"
+    FILL_TIMES=3880x2910 FILL_RUNS=3 FILL_TIMES_OUT="$OUT_E23/$build$turn.json" fill
+  done
+done
