@@ -1,4 +1,9 @@
-import { inpaint, inpaintParallel } from '@photo/engine/testing';
+import {
+  type FillCut,
+  filledInPieces,
+  inpaint,
+  inpaintParallel,
+} from '@photo/engine/testing';
 import { describe, expect, test } from 'vitest';
 
 import { qualityOf } from '../src/check/quality';
@@ -29,7 +34,8 @@ import { qualityOf } from '../src/check/quality';
  * against 21.73) and the bricks at the left edge (11.59 against 12.03);
  * error 7.50 against 7.91; findings the same (one halo in three of five
  * noise fills at the top edge and in each large noise fill, both ways).
- * The table prints with the test.
+ * The table prints with the test. A panorama's edges (E-17) are among the
+ * holes, and filled again in pieces, as a panorama past 48 MP is.
  */
 
 type Bytes = { width: number; height: number; data: Uint8ClampedArray };
@@ -315,7 +321,66 @@ function cases(): Case[] {
     }
   }
   punched('sparse: four corners of the photo', benchPhoto(160, 120), corners);
+  out.push(...edgeCases());
   return out;
+}
+
+/** What a panorama's cases are named by. */
+const PANORAMA = 'panorama: ';
+
+/**
+ * What stitching leaves clear (E-17): the bowed band two shots wrapped
+ * round a cylinder leave along the top and bottom, the step where the
+ * second was held lower, and the wedge perspective opens at an end; of the
+ * bench's photo and of bricks.
+ */
+function edgeCases(): Case[] {
+  const [width, height] = [160, 120];
+  const holeWhere = (clear: (x: number, y: number) => boolean) => {
+    const hole = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (clear(x, y)) hole[y * width + x] = 1;
+      }
+    }
+    return hole;
+  };
+  // Two shots 100 px wide, 60 apart, the lens 0.8 of a width.
+  const half = Math.atan(1 / 1.6);
+  const band = (x: number) =>
+    Math.min(
+      ...[0, 60].map((left) => {
+        const u = (x - left - 50) / 50;
+        return Math.abs(u) > 1
+          ? Number.POSITIVE_INFINITY
+          : ((1 - Math.cos(u * half)) / (1 - Math.cos(half))) * 14;
+      }),
+    );
+  const wedge = (x: number) => (x < 70 ? ((70 - x) / 70) * 24 : 0);
+  const random = stream(23);
+  const bricks = painted(width, height, (x, y) => {
+    const n = (random() - 0.5) * 20;
+    const row = Math.floor(y / 8);
+    return y % 8 === 0 || (x + (row % 2) * 8) % 16 === 0
+      ? [200 + n, 195 + n, 185 + n]
+      : [150 + n, 60 + n / 2, 45 + n / 2];
+  });
+  const holes = {
+    'bowed band': holeWhere((x, y) => y < band(x) || y >= height - band(x)),
+    steps: holeWhere((x, y) => (x >= 88 ? y < 10 : y >= height - 10)),
+    wedge: holeWhere((x, y) => y < wedge(x) || y >= height - wedge(x)),
+  };
+  return Object.entries({
+    photo: benchPhoto(width, height),
+    bricks,
+  }).flatMap(([name, picture]) =>
+    Object.entries(holes).map(([shape, hole]) => ({
+      name: `${PANORAMA}${name}, ${shape}`,
+      picture,
+      truth: picture,
+      hole,
+    })),
+  );
 }
 
 const R = 3;
@@ -448,6 +513,39 @@ function parallel({ picture, hole }: Case, seed: number): Bytes {
   };
 }
 
+/** The pieces of a small picture, 3 : 1 as a large panorama's are (`FILL_CUT`). */
+const PIECES: FillCut = { whole: 0, core: 96, round: 32 };
+
+/** `fill` in the pieces and order a large panorama is filled in. */
+const inPieces =
+  (fill: (each: Case, seed: number) => Bytes) =>
+  ({ picture, hole }: Case, seed: number): Bytes => {
+    const { width, height, data } = picture;
+    const filled = filledInPieces(
+      {
+        width,
+        height,
+        data: Float32Array.from(data, (v, i) =>
+          i % 4 === 3 && hole[i >> 2] ? 0 : v / 255,
+        ),
+      },
+      (area, clear) => {
+        const bytes = {
+          ...area,
+          data: Uint8ClampedArray.from(area.data, (v) => Math.round(v * 255)),
+        };
+        const part = { name: '', picture: bytes, truth: bytes, hole: clear };
+        return Float32Array.from(fill(part, seed).data, (v) => v / 255);
+      },
+      PIECES,
+    );
+    return {
+      width,
+      height,
+      data: Uint8ClampedArray.from(filled, (v) => Math.round(v * 255)),
+    };
+  };
+
 const SEEDS = [1, 2, 3, 4, 5];
 
 type Score = { energy: number; error: number; findings: number };
@@ -467,14 +565,14 @@ function scored(each: Case, fill: (c: Case, seed: number) => Bytes): Score {
   };
 }
 
-describe('content-aware fill: parallel against sequential', () => {
-  const all = cases();
-  const results = all.map((each) => ({
-    name: each.name,
-    old: scored(each, sequential),
-    now: scored(each, parallel),
-  }));
+const results = cases().map((each) => ({
+  each,
+  name: each.name,
+  old: scored(each, sequential),
+  now: scored(each, parallel),
+}));
 
+describe('content-aware fill: parallel against sequential', () => {
   test('prints the table', () => {
     const f = (n: number) => n.toFixed(2).padStart(8);
     const lines = [
@@ -509,6 +607,46 @@ describe('content-aware fill: parallel against sequential', () => {
     const old = results.reduce((s, r) => s + r.old.findings, 0);
     const now = results.reduce((s, r) => s + r.now.findings, 0);
     expect(now).toBeLessThanOrEqual(old);
+  });
+});
+
+describe('a panorama’s edges filled in pieces', () => {
+  const edges = results
+    .filter(({ name }) => name.startsWith(PANORAMA))
+    .map(({ each, name, old }) => ({
+      name,
+      whole: old,
+      old: scored(each, inPieces(sequential)),
+      now: scored(each, inPieces(parallel)),
+    }));
+
+  test('prints the table', () => {
+    const f = (n: number) => n.toFixed(2).padStart(8);
+    const row = (key: keyof Score, { whole, old, now }: (typeof edges)[0]) =>
+      `${f(whole[key])}${f(old[key])}${f(now[key])}`;
+    console.log(
+      [
+        `${'sequential whole, in pieces; parallel in pieces'.padEnd(48)}energy / error / findings`,
+        ...edges.map(
+          (each) =>
+            `${each.name.padEnd(30)}${row('energy', each)}  ${row('error', each)}  ${row('findings', each)}`,
+        ),
+      ].join('\n'),
+    );
+  });
+
+  test.each(edges.map((r) => [r.name, r] as const))(
+    '%s: not worse than the sequential fill in the same pieces',
+    (_, { old, now }) => {
+      expect(now.energy).toBeLessThanOrEqual(old.energy);
+    },
+  );
+
+  test('is better, over all pictures, than the sequential fill of the whole', () => {
+    const sum = (side: 'whole' | 'old' | 'now', key: keyof Score) =>
+      edges.reduce((s, r) => s + r[side][key], 0);
+    expect(sum('now', 'energy')).toBeLessThanOrEqual(sum('whole', 'energy'));
+    expect(sum('now', 'findings')).toBeLessThanOrEqual(sum('old', 'findings'));
   });
 });
 
