@@ -106,15 +106,44 @@ test('in boxes a pixel wide, and one cut into many submits', async ({
   expect(cut.submits).toBeGreaterThan(whole.submits + 16);
 });
 
+test('a large patch is bent on the GPU: neither it nor the picture is read', async ({
+  page,
+}) => {
+  gpuTimeout(60_000);
+  await start(page);
+  // As gpu-parity.spec.ts holds it to its floats (`patch 4`): 487 × 334 px,
+  // past the boxes left to the CPU where there is no GPU.
+  const { readBytes } = await gate<{ readBytes: number }>(
+    page,
+    'performance-asks',
+    {
+      kind: 'patch',
+      given: {
+        mask: 'rect',
+        maskArea: { x: 0.05, y: 0.2, width: 0.6, height: 0.6 },
+        maskFeather: 2,
+        byX: 45,
+        byY: 0,
+      },
+      runs: 1,
+      warmups: 0,
+      width: 768,
+      height: 512,
+    },
+  );
+  expect(readBytes).toBeLessThan(487 * 334 * 2);
+});
+
 test('past what a buffer holds, the CPU’s own is given', async ({ page }) => {
   gpuTimeout(60_000);
   await start(page);
   const box = { hole: 'ellipse', width: 400, height: 300 };
-  const levels = 400 * 300 * 16 * 1.34;
-  const fits = await membrane(page, { ...box, bytes: levels });
+  // Its levels take a third more than its pixels.
+  const pixels = 400 * 300 * 16;
+  const fits = await membrane(page, { ...box, bytes: pixels * 1.34 });
   expect(fits.readBytes).toBe(0);
   expect(fits.worst).toBeLessThanOrEqual(1);
-  const past = await membrane(page, { ...box, bytes: 400 * 300 * 16 });
+  const past = await membrane(page, { ...box, bytes: pixels });
   // Read off the GPU, both pictures, and worked out there: the very floats.
   expect(past.readBytes).toBeGreaterThanOrEqual(2 * 400 * 300 * 16);
   expect(past.worst).toBe(0);
