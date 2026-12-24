@@ -1,8 +1,9 @@
 # The lens, depth and path blurs (E-20, docs/build/items/E-20.md) on a Mac
-# runner: held to the CPU's floats on its GPU, then the build before they
-# were on the GPU (a) and the one they are (b) timed by turns in one job
-# (`gpu-lens.spec.ts`'s rows). Run only when `.github/e20/run` changes, in
-# a group of its own, so no CI run waits for it. Gone once it is read.
+# runner: held to the CPU's floats on its GPU, then the build before a path's
+# flow was found block by block (a) and after (b) timed by turns in one job
+# (`gpu-lens.spec.ts`'s rows of a path). Run only when `.github/e20/run`
+# changes, in a group of its own, so no CI run waits for it. Gone once it
+# is read.
 name: E-20 speed
 
 on:
@@ -31,7 +32,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { build: a, ref: f91570aa }
+          - { build: a, ref: 33eea4bc }
           - { build: b, ref: '' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

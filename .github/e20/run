@@ -1,12 +1,19 @@
 # What the workflow E-20 speed runs, sourced: `use` a build, `lens` its tests.
-# Third try: no Mac was free in 15 minutes, then none there is was asked.
-rows='blur lens;blur lens 8 px;blur lens by depth;blur path'
-previews='blur lens, preview;blur lens 8 px, preview;blur lens by depth, preview;blur path, preview'
+# The four rows of a path, then the flow alone (Node, one thread): a, b, a, b.
+rows='blur path;path of twenty points 3%;path of twenty points 30%;path of five lines 3%'
 timed() { LENS_TIMES="$1" LENS_TIMES_OUT="$OUT_E20/$2.json" LENS_RUNS="$3" lens -g 'the blurs timed'; }
 use b
-echo '== held'; lens
-echo '== b, all of them'; timed all b1 3
-use a
-echo '== a, before'; timed "$previews" a1-previews 3; timed "$rows" a1 1
-use b
-echo '== b again'; timed all b2 3
+echo '== held'; lens -g 'path'
+for turn in 1 2; do
+  use a
+  echo "== a, turn $turn"; timed "$rows" a$turn 3
+  use b
+  echo "== b, turn $turn"; timed "$rows;blur path, preview" b$turn 3
+done
+echo '== the flow alone'
+git fetch -q --depth 1 origin 33eea4bca04fc9678cc94ceff76f00af2f5bc06c
+flow=packages/engine/src/filters
+git show 33eea4bca04fc9678cc94ceff76f00af2f5bc06c:$flow/path-blur.ts > $flow/path-blur-a.ts
+cp .github/e20/flow.ts $flow/flow-times.ts
+$(ls -d node_modules/.pnpm/esbuild@*/node_modules/esbuild/bin/esbuild | head -1) $flow/flow-times.ts --bundle --platform=node --format=esm --outfile="$OUT_E20/flow.mjs" --log-level=warning
+node "$OUT_E20/flow.mjs"
