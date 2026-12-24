@@ -23,6 +23,8 @@ const OWN_ORDER: readonly string[] = [
   'layer:tone',
   'layer:presence',
   'layer:calibration',
+  'layer:levels',
+  'layer:curve',
   'layer:vignette',
 ];
 

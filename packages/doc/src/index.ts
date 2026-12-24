@@ -710,6 +710,7 @@ export {
   ownIndex,
   ownSettings,
   ownStep,
+  ownSteps,
   ownStepsByTool,
 } from './own';
 export {

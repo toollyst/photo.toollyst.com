@@ -89,19 +89,23 @@ describe('the photo’s own steps', () => {
       [TONE, 'highlights'],
       ['layer:presence', 'clarity'],
       ['layer:calibration', 'redHue'],
+      ['layer:levels', 'gamma'],
+      ['layer:curve', 'darks'],
       ['layer:vignette', 'amount'],
     ];
     const kinds = order.map(([tool]) => tool);
     for (const sequence of [
       order,
       [...order].reverse(),
-      [order[2], order[4], order[0], order[3], order[1]],
+      [2, 5, 6, 4, 0, 3, 1].map((at) => order[at]),
+      [5, 4, 0].map((at) => order[at]),
     ]) {
       const photo = sequence.reduce(
         (now, [tool, key]) => moved(now, tool, key, 10),
         EMPTY,
       );
-      expect(tools(photo)).toEqual(kinds);
+      const used = sequence.map(([tool]) => tool);
+      expect(tools(photo)).toEqual(kinds.filter((tool) => used.includes(tool)));
     }
     // Auto puts what it adds there too.
     const shadowed = moved(EMPTY, TONE, 'shadows', 20);
@@ -117,6 +121,12 @@ describe('the photo’s own steps', () => {
     expect(ownEnd(photo)).toBe(2);
     expect(ownIndex(photo, 'layer:cutout')).toBe(2);
     expect(ownIndex(photo, TONE)).toBe(2);
+  });
+
+  test('a document made before keeps its order: curves under levels stay there', () => {
+    const before = of(step('layer:curve'), step('layer:levels'));
+    const now = moved(before, 'layer:levels', 'gamma', 2);
+    expect(tools(now)).toEqual(['layer:curve', 'layer:levels']);
   });
 
   test('never under a step that runs a model, so a slider moved doesn’t run it', () => {
