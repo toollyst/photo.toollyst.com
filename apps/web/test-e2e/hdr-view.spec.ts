@@ -40,14 +40,13 @@ test.use({
   },
 });
 
-/** Counts the frames painted with no picture on the stage, from now on. */
+/** Counts the frames painted with no picture on the stage, from the first that shows it on. */
 async function watchBlanks(page: Page) {
   await picture(page).evaluate((shown) => {
     const stage = shown.parentElement as HTMLElement;
     const seen = { frames: 0, blanks: 0 };
     Object.assign(window, { stageSeen: seen });
     const look = () => {
-      seen.frames++;
       const drawn = [...stage.querySelectorAll('canvas')].some((canvas) => {
         if (!canvas.width || !canvas.height) return false;
         const copy = new OffscreenCanvas(8, 8);
@@ -55,11 +54,18 @@ async function watchBlanks(page: Page) {
         context?.drawImage(canvas, 0, 0, 8, 8);
         return (context?.getImageData(4, 4, 1, 1).data[3] ?? 0) > 0;
       });
-      if (!drawn) seen.blanks++;
+      if (drawn || seen.frames) seen.frames++;
+      if (seen.frames && !drawn) seen.blanks++;
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });
+  // A photo just opened may still be on its way to the screen.
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { stageSeen: { frames: number } }).stageSeen
+        .frames > 0,
+  );
   return () =>
     page.evaluate(
       () =>
