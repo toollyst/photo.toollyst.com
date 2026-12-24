@@ -64,6 +64,7 @@ function open(id: string, used: number, source: Stand): PhotoState {
     chains: [],
     steps: new Map(),
     reports: new Map(),
+    tell: null,
     computing: new Map(),
     previewing: new Map(),
     final: null,

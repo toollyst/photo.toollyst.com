@@ -99,6 +99,7 @@ export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
     chains: [],
     steps: new Map(),
     reports: new Map(),
+    tell: null,
     computing: new Map(),
     previewing: new Map(),
     final: null,

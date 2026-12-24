@@ -80,6 +80,11 @@ export type PhotoState = {
    * pixels the output cache still has reports each step as it was then.
    */
   reports: Map<string, StepReport>;
+  /**
+   * Tells the last run's window of a step as its pixels are kept, whoever
+   * computed it: this run, one it replaced, or a frame. `null` until a run.
+   */
+  tell: ((report: StepReport) => void) | null;
   /** Steps being computed, by chain, so a run and a frame never compute one twice. */
   computing: Map<string, Promise<Node>>;
   /** The last run's result, for other photos that combine this one. */
@@ -166,8 +171,6 @@ export type Work = {
    * step's own failure.
    */
   failed?: (stepId: string, why: string) => void;
-  /** Reports each step computed (or computed again) on the way. */
-  report?: (report: StepReport) => void;
   /** Reports each preview computed for a step whose full-size result is out of date. */
   preview?: (report: PreviewReport) => void;
   /**

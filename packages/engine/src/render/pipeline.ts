@@ -204,7 +204,8 @@ export function chainsOf(steps: StepJob[]): string[] {
 /**
  * The pixels after step `index` (−1 is the source) of the photo's last run,
  * computed from the closest step still kept. Steps already computed for this
- * chain keep their report; only the pixels come back.
+ * chain keep their report; only the pixels come back. The window hears of a
+ * step as it is first kept (`computeAt`), not of its being read here.
  */
 export function pixelsAt(
   photo: PhotoState,
@@ -239,28 +240,14 @@ export function pixelsAt(
     photo.computing.set(chain, started);
     job = started;
   }
-  // Whoever started the computation, this work reports the step.
-  return job.then(
-    (node) => {
-      const done = photo.steps.get(step.id);
-      if (work.report && done?.chain === chain && work.live()) {
-        work.report(done.report);
-      }
-      return node;
-    },
-    (error) => {
-      // Started by a run that was replaced: it ends without the step, or
-      // after keeping it. This work, still wanted, takes it from there.
-      if (error === STALE && work.live() && !photo.dropped) {
-        // Kept, it is only read back from here on: reported now, or the
-        // window never hears of it (nor of its error).
-        const kept = photo.steps.get(step.id);
-        if (kept?.chain === chain && kept.bitmap) work.report?.(kept.report);
-        return pixelsAt(photo, index, work);
-      }
-      throw error;
-    },
-  );
+  return job.catch((error) => {
+    // Started by a run that was replaced: it ends without the step, or
+    // after keeping it. This work, still wanted, takes it from there.
+    if (error === STALE && work.live() && !photo.dropped) {
+      return pixelsAt(photo, index, work);
+    }
+    throw error;
+  });
 }
 
 /**
@@ -915,6 +902,9 @@ async function computeAt(
     forgetSpill(previous?.spill);
     photo.steps.set(step.id, next);
     remember(photo, report);
+    // The last run may not be what computed it, nor ever ask for it (it is
+    // under a step it joined, or read back): told here, once.
+    if (!kept) photo.tell?.(report);
     // Keep memory in check between the steps of a long run.
     scheduleSweep();
     if (!work.live()) throw STALE;

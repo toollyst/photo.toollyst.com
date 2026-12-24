@@ -62,6 +62,7 @@ export async function run(
   const chains = chainsOf(steps);
   photo.jobs = steps;
   photo.chains = chains;
+  photo.tell = (report) => post({ type: 'step', photoId, revision, report });
   const ids = new Set(steps.map((step) => step.id));
   for (const [id, entry] of photo.previews) {
     if (ids.has(id)) continue;
@@ -75,7 +76,7 @@ export async function run(
     retire([entry.bitmap]);
     forgetSpill(entry.spill);
   }
-  // Steps that didn't change report right away; the rest as they finish.
+  // Steps that didn't change report right away; the rest as they are kept.
   // Ones computed before (an undo) report as they were.
   steps.forEach((step, index) => {
     const entry = photo.steps.get(step.id);
@@ -83,7 +84,7 @@ export async function run(
       entry?.chain === chains[index]
         ? entry.report
         : photo.reports.get(chains[index]);
-    if (report) post({ type: 'step', photoId, revision, report });
+    if (report) photo.tell?.(report);
   });
 
   const chain = chains.at(-1) ?? 'source';
@@ -133,11 +134,7 @@ export async function run(
     : await unlessReplaced(
         photo,
         live,
-        pixelsAt(photo, steps.length - 1, {
-          live,
-          ...telling,
-          report: (report) => post({ type: 'step', photoId, revision, report }),
-        }),
+        pixelsAt(photo, steps.length - 1, { live, ...telling }),
       );
   if (!live()) return;
   const failed = cached?.failed ?? failuresOf(photo);

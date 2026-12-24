@@ -29,14 +29,14 @@ const GRID = [
   ['sky', 'skin', 'green'],
 ] as const;
 
-/** The six fields as a photo. */
-export const fields = (name = 'fields.png'): TestFile => ({
+/** The six fields as a photo, each `side` pixels wide and high. */
+export const fields = (name = 'fields.png', side = 120): TestFile => ({
   name,
   mimeType: 'image/png',
   buffer: pixelPng(
-    360,
-    240,
-    (x, y) => FIELDS[GRID[y < 120 ? 0 : 1][Math.floor(x / 120)]].color,
+    side * 3,
+    side * 2,
+    (x, y) => FIELDS[GRID[y < side ? 0 : 1][Math.floor(x / side)]].color,
   ),
 });
 

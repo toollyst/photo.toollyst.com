@@ -44,6 +44,7 @@ function open(id: string, used: number, bytes: number): PhotoState {
     chains: [],
     steps: new Map(),
     reports: new Map(),
+    tell: null,
     computing: new Map(),
     previewing: new Map(),
     final: null,

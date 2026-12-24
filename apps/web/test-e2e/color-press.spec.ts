@@ -14,6 +14,8 @@ import {
   pointDropper,
   pointsOf,
   pull,
+  reachButton,
+  reachOf,
   takePull,
 } from './color';
 import { onPhoto, openGroup, put } from './column';
@@ -144,6 +146,67 @@ test.describe('pressed as soon as the tool is taken, its picture still on its wa
     await expect(pointDropper(page)).toHaveCount(0);
     await page.waitForTimeout(900);
     expect(await pointsOf(page)).toEqual([]);
+  });
+});
+
+test.describe('on layers an agent puts on all at once, each in the middle of drawing the last', () => {
+  /** Puts the layers on in one script, and waits until they are drawn. */
+  const putAll = async (page: Page, layers: Record<string, object>) => {
+    // Small enough to go without a preview, large enough to take a while.
+    await open(page, fields('fields.png', 540));
+    await call(page, 'run', {
+      code: Object.entries(layers)
+        .map(
+          ([kind, values]) =>
+            `await photo.addLayer(${JSON.stringify({ toolId: `layer:${kind}`, values })});`,
+        )
+        .join('\n'),
+      timeoutSeconds: null,
+    });
+    await lookAtPhoto(page);
+    await rests(page);
+  };
+  const UNDER = { adjust: { contrast: 5 }, tone: { shadows: 10 } };
+  const GRADED = { shadowsHue: 200, shadowsSaturation: 20 };
+
+  test.beforeEach(async ({ page }) => {
+    await watchCounts(page);
+    await page.goto('/');
+  });
+
+  test('a color is dragged, and where it reaches shows', async ({ page }) => {
+    await putAll(page, {
+      ...UNDER,
+      mixer: { redHue: 1 },
+      'color-grading': GRADED,
+    });
+    await openGroup(page, 'Color mixer');
+    await takePull(page);
+    await dragUp(page, FIELDS.blue.at, 30);
+    await expect
+      .poll(async () => (await valuesOf(page, 'layer:mixer'))?.blueSaturation)
+      .toBe(30);
+    await page.keyboard.press('Escape');
+    await reachButton(page).click();
+    await expect(reachOf(page)).toBeVisible();
+  });
+
+  test('a color is picked', async ({ page }) => {
+    await putAll(page, { ...UNDER, 'color-grading': GRADED });
+    await pickPoint(page, FIELDS.green.at);
+    await expect.poll(async () => (await pointsOf(page)).length).toBe(1);
+  });
+
+  test('a tone is dragged', async ({ page }) => {
+    await putAll(page, {
+      ...UNDER,
+      curve: {},
+      vignette: { amount: -20 },
+    });
+    await openGroup(page, 'Curves');
+    await takePicker(page);
+    await dragUp(page, FIELDS.blue.at, 30);
+    await expect.poll(async () => (await pointsIn(page)).length).toBe(3);
   });
 });
 

@@ -2,12 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { levelSink, runTiles, type TileModel } from '../../src/core/tiles';
 import type { LayerRenderer } from '../../src/layers/define';
 import { renderers } from '../../src/layers/renderers';
-import {
-  computeBoard,
-  computeWith,
-  pixelsAt,
-  stepWork,
-} from '../../src/render/pipeline';
+import { computeBoard, computeWith, stepWork } from '../../src/render/pipeline';
 import type { StepJob } from '../../src/render/protocol';
 import { unlessReplaced } from '../../src/render/run';
 import {
@@ -231,46 +226,6 @@ describe('a run that is replaced', () => {
     await expect(
       unlessReplaced(photo, () => false, new Promise(() => {})),
     ).rejects.toBe(STALE);
-  });
-});
-
-describe('a step the run before kept as it was replaced', () => {
-  it('is reported by the run that takes it up, its error with it', async () => {
-    const photo = photoWith('denoise at 100');
-    const report = {
-      stepId: step.id,
-      chain: 'denoise at 100',
-      width: 400,
-      height: 40,
-      thumb: new Blob(),
-      passthrough: true,
-      error: 'It could not be drawn.',
-    };
-    // The replaced run: it keeps the step, then ends as stale.
-    let end = () => {};
-    const replaced = new Promise<never>((_, reject) => {
-      end = () => {
-        photo.steps.set(step.id, {
-          chain: report.chain,
-          bitmap: new StandInBitmap(400, 40) as unknown as ImageBitmap,
-          settings: NO_SETTINGS,
-          report,
-          used: 0,
-        });
-        photo.computing.delete(report.chain);
-        reject(STALE);
-      };
-    });
-    photo.computing.set(report.chain, replaced);
-    const told: unknown[] = [];
-    const taken = pixelsAt(photo, 0, {
-      live: () => true,
-      status: () => {},
-      report: (each) => told.push(each),
-    });
-    end();
-    await taken;
-    expect(told).toEqual([report]);
   });
 });
 
