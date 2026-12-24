@@ -1,8 +1,8 @@
 diff --git a/packages/engine/src/render/gpu/rank-planes.ts b/packages/engine/src/render/gpu/rank-planes.ts
-index d7c53810..81e143ee 100644
+index cd6da130..3bf3a536 100644
 --- a/packages/engine/src/render/gpu/rank-planes.ts
 +++ b/packages/engine/src/render/gpu/rank-planes.ts
-@@ -58,7 +58,14 @@ const NEAR = [4, 6, 8, 10, 12, 14, 15];
+@@ -58,7 +58,12 @@ const NEAR = [4, 6, 8, 10, 12, 14, 15];
  const FAR = [20, 24, 28, 34, MOST_RADIUS];
  
  /** What a check or a bench may set: the bytes of a band, and the way of the far radii at any. */
@@ -11,68 +11,38 @@ index d7c53810..81e143ee 100644
 +  bytes?: number;
 +  far?: boolean;
 +  stop?: number;
-+  run?: number;
-+  aligned?: boolean;
-+  fixed?: boolean;
++  block?: number;
 +};
  
  type Buffers = 'bits' | 'found' | 'cells' | 'heads' | 'lists' | 'keys';
  /** Where each is bound, the picture at 0, the numbers at 1 and the result at 5. */
-@@ -92,7 +99,7 @@ type Way = {
-   lists: (keys: KeyBits) => number;
- };
- 
--function wayOf(r: number, far: boolean): Way {
-+function wayOf(r: number, far: boolean, how: RankHow = {}): Way {
-   const reach = (far ? FAR : NEAR).find((most) => r <= most);
-   if (!reach) {
-     throw new Error(
-@@ -116,15 +123,15 @@ function wayOf(r: number, far: boolean): Way {
-       lists: () => 0,
-     };
-   }
--  const run = 4096;
--  const { words, head } = tileLayout(reach);
-+  const run = how.run ?? 4096;
-+  const { words, head } = tileLayout(reach, how.aligned);
-   return {
-     cell: [TILE, TILE],
-     reach,
-     run,
-     keyed: true,
-     passes: (keys) => {
--      const { search, gather, pick } = tileCode(reach, keys);
-+      const { search, gather, pick } = tileCode(reach, keys, how.aligned);
-       return [
-         {
-           code: search,
-@@ -210,7 +217,7 @@ export async function planesRank(
- ): Promise<Picture> {
-   const { width, height } = picture;
-   const { limits, queue } = device;
--  const way = wayOf(r, how.far ?? r > NEAR[NEAR.length - 1]);
-+  const way = wayOf(r, how.far ?? r > NEAR[NEAR.length - 1], how);
-   const [wide, tall] = way.cell;
-   const across = Math.ceil(width / wide);
-   const down = Math.ceil(height / tall);
-@@ -285,12 +292,10 @@ export async function planesRank(
-         });
-         return { pipeline, group };
-       };
--      const laid = passOf(planesCode(way.keyed ? keys : null), [
--        'input',
--        'bits',
--        'found',
--        ...(way.keyed ? (['keys'] as const) : []),
--      ]);
-+      const laid = passOf(
-+        planesCode(way.keyed ? keys : null, how.fixed ? planes : null),
-+        ['input', 'bits', 'found', ...(way.keyed ? (['keys'] as const) : [])],
+@@ -207,8 +212,9 @@ export function inBlocks(
+   each: number,
+   bands: number,
+   wide: number,
++  block = BLOCK,
+ ) {
+-  const of = Math.max(1, Math.floor(BLOCK / wide));
++  const of = Math.max(1, Math.floor(block / wide));
+   const blocks = cells.reduce((most, cell) => Math.max(most, cell & 0xffff), 0);
+   const across = Math.floor(blocks / of) + 1;
+   const placeOf = (cell: number) =>
+@@ -290,7 +296,13 @@ export async function planesRank(
+     ) => {
+       told?.(some.length);
+       const { keys, words, each, bands, bits, keyed, lists } = layout(planes);
+-      const { list, starts } = inBlocks(some, each, bands.length, wide);
++      const { list, starts } = inBlocks(
++        some,
++        each,
++        bands.length,
++        wide,
++        how.block,
 +      );
-       const passes = way
-         .passes(keys)
-         .map((pass) => ({ ...pass, ...passOf(pass.code, pass.uses) }));
-@@ -342,7 +347,10 @@ export async function planesRank(
+       queue.writeBuffer(cells, 0, list);
+       const kept: Partial<Record<Buffers, GPUBuffer>> = {
+         bits: buffer(bits, STORAGE),
+@@ -372,7 +384,10 @@ export async function planesRank(
          for (let from = first; from < last; from += way.run) {
            const count = Math.min(way.run, last - from);
            submit(top, from, count, (compute) => {
@@ -84,106 +54,3 @@ index d7c53810..81e143ee 100644
                compute.setPipeline(pipeline);
                compute.setBindGroup(0, group);
                compute.dispatchWorkgroups(groups(count));
-diff --git a/packages/engine/src/render/gpu/rank-wgsl.ts b/packages/engine/src/render/gpu/rank-wgsl.ts
-index c3a804c8..b9ffee4b 100644
---- a/packages/engine/src/render/gpu/rank-wgsl.ts
-+++ b/packages/engine/src/render/gpu/rank-wgsl.ts
-@@ -58,7 +58,10 @@ struct Found {
- export type KeyBits = 16 | 32;
- 
- /** Rows of planes at once: a word of 32 pixels, all three channels, a thread. */
--export const planesCode = (keys: KeyBits | null) => /* wgsl */ `
-+export const planesCode = (
-+  keys: KeyBits | null,
-+  fixed: number | null = null,
-+) => /* wgsl */ `
- ${PARAMS}${FOUND}
- @group(0) @binding(0) var input: texture_2d<f32>;
- @group(0) @binding(1) var<uniform> params: Params;
-@@ -73,7 +76,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
-   let row = (id.y * params.words + id.x) * 3u;
-   let y = clamp(params.top - params.radius + i32(id.y), 0, params.height - 1);
-   if (id.x < params.words) {
--    var planes = array<vec3u, 32>();
-+    var planes = array<vec3u, ${fixed ?? 32}>();
-     var held = vec3u(0u);
-     var high = vec3i(0);
-     var low = vec3i(0);
-@@ -84,7 +87,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
-       high = max(high, step);
-       low = max(low, -step);
-       let key = vec3u(key_of(step.r), key_of(step.g), key_of(step.b));
--      for (var b = 0u; b < params.planes; b++) {
-+      for (var b = 0u; b < ${fixed ? `${fixed}u` : 'params.planes'}; b++) {
-         planes[b] |= ((key >> vec3u(b)) & vec3u(1u)) << vec3u(i);
-       }
-       ${
-@@ -102,7 +105,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
-       }
-     }
-     for (var c = 0u; c < 3u; c++) {
--      for (var b = 0u; b < params.planes; b++) {
-+      for (var b = 0u; b < ${fixed ? `${fixed}u` : 'params.planes'}; b++) {
-         bits[(row + c) * params.planes + b] = planes[b][c];
-       }
-     }
-@@ -215,7 +218,7 @@ export const TILE = 8;
-  * tile's windows together cover a region of \`side\` × \`side\`; an answer
-  * is one of \`listed\` middle ranks of it.
-  */
--export function tileLayout(reach: number) {
-+export function tileLayout(reach: number, aligned = false) {
-   const side = 2 * reach + TILE;
-   const listed = side * side - (2 * reach + 1) ** 2 + 1;
-   /** Words a row of the region touches, wherever it starts. */
-@@ -230,7 +233,8 @@ export function tileLayout(reach: number) {
-     across,
-     own,
-     /** Words of a plane of the listed values. */
--    words: Math.ceil(listed / 32),
-+    words: aligned ? Math.ceil(listed / 1024) * 32 : Math.ceil(listed / 32),
-+    used: Math.ceil(listed / 32),
-     /** The head: the least listed key and the bits of the rest, the values listed before each row, the region's words of them, and each pixel's values passed over. */
-     rowsAt,
-     wordsAt,
-@@ -285,9 +289,9 @@ const turned = (name: string, count: 16 | 32) =>
-     )
-     .join('\n  ');
- 
--export function tileCode(reach: number, keyBits: KeyBits) {
--  const { side, across, own, words, rowsAt, wordsAt, passedAt, head } =
--    tileLayout(reach);
-+export function tileCode(reach: number, keyBits: KeyBits, aligned = false) {
-+  const { side, across, own, words, used, rowsAt, wordsAt, passedAt, head } =
-+    tileLayout(reach, aligned);
-   const all = side * across;
-   const planes = listedPlanes(keyBits);
-   /**
-@@ -430,6 +434,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
-   if (one >= params.count * ${3 * words}u) { return; }
-   let which = one / ${words}u;
-   let word = one % ${words}u;
-+  if (word >= ${used}u) { return; }
-   let cell = cells[params.first + which / 3u];
-   let left = u32(i32((cell & 0xffffu) * ${TILE}u) + params.pad - params.radius);
-   let off = i32(left & 31u);
-@@ -514,16 +519,16 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here:
-     let columns = home + (${keyBits}u + here.x) * ${words}u;
-     let rows = home + (${keyBits + TILE}u + here.y) * ${words}u;
-     var place = params.goal - heads[which * ${head}u + ${passedAt}u + lane];
--    ${each(words, (w) => `var a${w} = lists[columns + ${w}u] & lists[rows + ${w}u];`, '\n    ')}
-+    ${each(used, (w) => `var a${w} = lists[columns + ${w}u] & lists[rows + ${w}u];`, '\n    ')}
-     var key = 0u;
-     for (var b = heads[which * ${head}u + 1u]; b > 0u; b--) {
-       let at = home + (b - 1u) * ${words}u;
--      let below = ${each(words, (w) => `countOneBits(a${w} & ~lists[at + ${w}u])`, ' + ')};
-+      let below = ${each(used, (w) => `countOneBits(a${w} & ~lists[at + ${w}u])`, ' + ')};
-       let one = place >= below;
-       place -= select(0u, below, one);
-       key = (key << 1u) | select(0u, 1u, one);
-       let turn = select(0xffffffffu, 0u, one);
--      ${each(words, (w) => `a${w} &= lists[at + ${w}u] ^ turn;`, ' ')}
-+      ${each(used, (w) => `a${w} &= lists[at + ${w}u] ^ turn;`, ' ')}
-     }
-     key += heads[which * ${head}u];
-     past |= key == 0u || key == last;
