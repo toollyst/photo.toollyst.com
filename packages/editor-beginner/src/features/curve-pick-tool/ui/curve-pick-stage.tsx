@@ -1,22 +1,27 @@
 'use client';
 
-import { heldOwn, holdsPhotos } from '@photo/doc';
+import { heldOwn } from '@photo/doc';
 import {
-  follow,
+  cn,
   type Photo,
+  type Points,
   pointOf,
   putDown,
   type ToolStageProps,
   translate,
   usePhotoStore,
-  useStepPicture,
   useT,
   withChannel,
   withPointAt,
   withPointMoved,
 } from '@photo/editor';
-import { toast } from '@photo/ui/components/toast';
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { meanAt } from '../../../shared/lib/mean-color';
 import {
@@ -25,8 +30,13 @@ import {
   placeOn,
   useStageFocus,
 } from '../../../shared/lib/stage-places';
+import {
+  colorRead,
+  followColor,
+  type Read,
+  useStepColor,
+} from '../../../shared/lib/step-color';
 import { showColumnForLayer } from '../../../shared/model/column';
-import { useBlankBottom } from '../../../shared/model/counted-picture';
 import {
   CURVE_LAYER,
   type CurveValues,
@@ -37,9 +47,6 @@ import { triedHeld } from '../../../shared/model/held';
 import { ownLayer, selectedLayer } from '../../../shared/model/layer-values';
 import { useTarget } from '../../../shared/model/looking';
 import { toneOn } from '../lib/tone';
-
-const say = (title: string, description?: string) =>
-  toast.add({ type: 'info', title, description });
 
 /**
  * Picking a tone of the photo on its curve: over the photo the graph shows
@@ -64,82 +71,87 @@ function Stage({ photo }: { photo: Photo }) {
   const layer = step
     ? selectedLayer(photo, step)
     : ownLayer(photo, CURVE_LAYER);
-  const picture = useStepPicture(photo.id, layer.into);
   // The photo's own curve is under its layers: with no photo there, it has
   // nothing of what is seen.
-  const blank = useBlankBottom(photo.id, holdsPhotos(photo), !step) && !step;
+  const color = useStepColor(photo, layer.into, !step);
+  const [busy, setBusy] = useState(false);
   const [at, setAt] = useState<Place | null>(null);
   useStageFocus(stage);
+  // As they are when the color is here: a press can wait for it.
+  const latest = useRef(layer);
+  useLayoutEffect(() => {
+    latest.current = layer;
+  });
 
-  const values = layer.values as CurveValues;
-  const toneAt = (place: Place | null) => {
-    const color = place && picture && meanAt(picture, place);
-    return color
-      ? toneOn(values, channelOf(useCurveView.getState().view), color)
-      : null;
+  const point = (place: Place | null) => {
+    const seen =
+      !color.blank && place && color.picture && meanAt(color.picture, place);
+    const channel = channelOf(useCurveView.getState().view);
+    useCurveView.setState({
+      mark: seen ? toneOn(layer.values as CurveValues, channel, seen) : null,
+    });
   };
-  const point = (place: Place | null) =>
-    useCurveView.setState({ mark: blank ? null : toneAt(place) });
 
-  /** The point for a place, found or new, and the points with it; null, and why is said, where there is none. */
-  const take = (place: Place) => {
-    if (blank) {
-      say(
-        translate('There is no photo under what you see'),
-        translate(
-          'This curve is on the empty canvas. Select what is on it and add Curves over it.',
-        ),
-      );
-      return null;
-    }
+  /** Nothing can be taken now, whatever is under the pointer; why is said. */
+  const refused = (): boolean => {
+    if (busy) return true;
     if (!step && heldOwn(photo, [CURVE_LAYER]).length) {
       // The photo's values say why, and turn it back on.
       showColumnForLayer();
       triedHeld();
       putDown(photo.id);
-      return null;
+      return true;
     }
-    if (!picture) return null;
-    const tone = toneAt(place);
-    if (tone === null) {
-      say(translate('Nothing of the photo is there'));
-      return null;
-    }
+    return false;
+  };
+
+  /** The point for a color, found or new, and the points with it; null, and why is said, where there is none. */
+  const take = (read: Read) => {
+    const seen = colorRead(
+      read,
+      translate(
+        'This curve is on the empty canvas. Select what is on it and add Curves over it.',
+      ),
+    );
+    if (!seen) return null;
+    const values = latest.current.values as CurveValues;
     const channel = channelOf(useCurveView.getState().view);
-    return { channel, ...withPointAt(values.curve[channel], tone) };
+    const { points, index } = withPointAt(
+      values.curve[channel],
+      toneOn(values, channel, seen),
+    );
+    const write = (next: Points) =>
+      latest.current.set({ curve: withChannel(values.curve, channel, next) });
+    useCurveView.setState({ mark: null, active: index });
+    return { points, index, write, isNew: points !== values.curve[channel] };
   };
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary) return;
     const place = placeOn(stage.current, event.clientX, event.clientY);
-    const taken = place && take(place);
-    if (!taken) return;
-    const { channel, points, index } = taken;
-    const from = pointOf(points, index);
+    if (!place || refused()) return;
     const { clientY } = event;
-    const write = (next: typeof points) =>
-      layer.set({ curve: withChannel(values.curve, channel, next) });
-    useCurveView.setState({ mark: null, active: index });
-    follow(event, {
-      live: true,
+    followColor(event, color.read(place), {
+      take,
+      busy: setBusy,
       of: step ? [step.id] : [],
-      start: () => {
-        if (points !== values.curve[channel]) write(points);
-      },
-      move: (moved) =>
+      start: ({ points, write, isNew }) => isNew && write(points),
+      move: ({ points, index, write }, moved) => {
+        const from = pointOf(points, index);
         write(
           withPointMoved(points, index, {
             x: from.x,
             y: from.y + (clientY - moved.clientY) / 255,
           }),
-        ),
+        );
+      },
       end: (done) => {
         if (!done) useCurveView.setState({ active: null });
       },
     });
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
+  const onKeyDown = async (event: KeyboardEvent) => {
     const place = placeByKey(event, at);
     if (place) {
       setAt(place);
@@ -149,11 +161,14 @@ function Stage({ photo }: { photo: Photo }) {
     if ((event.key !== 'Enter' && event.key !== ' ') || !at) return;
     event.preventDefault();
     event.stopPropagation();
-    const taken = take(at);
+    if (refused()) return;
+    const read = color.read(at);
+    setBusy(true);
+    const taken = take(await read);
+    setBusy(false);
     if (!taken) return;
-    const { channel, points, index } = taken;
-    layer.set({ curve: withChannel(values.curve, channel, points) });
-    useCurveView.setState({ mark: null, active: index });
+    const { index } = taken;
+    taken.write(taken.points);
     showColumnForLayer();
     // The point once it is drawn: the arrows are its from here.
     requestAnimationFrame(() =>
@@ -171,7 +186,11 @@ function Stage({ photo }: { photo: Photo }) {
       type="button"
       data-curve-pick
       aria-label={t('Pick a tone on the photo')}
-      className="absolute inset-0 h-full w-full cursor-ns-resize touch-none appearance-none bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-busy={busy}
+      className={cn(
+        'absolute inset-0 h-full w-full touch-none appearance-none bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        busy ? 'cursor-progress' : 'cursor-ns-resize',
+      )}
       onPointerDown={onPointerDown}
       onPointerMove={(event) => {
         if (event.buttons || event.pointerType === 'touch') return;

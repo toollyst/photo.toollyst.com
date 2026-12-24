@@ -59,6 +59,7 @@ export {
   rowThumbUrl,
   type Selection,
   setAutoSync,
+  stepPictureSoon,
   stepRows,
   undrawnOf,
   useCameraData,
@@ -67,6 +68,7 @@ export {
   useOwnPicture,
   usePhotoStore,
   useStepPicture,
+  useStepPictureNow,
   zoneSpans,
 } from './entities/photo';
 // Works: what was done to each photo, kept without the photo (Home's Recent).
@@ -322,6 +324,7 @@ export {
   CurveBox,
   CurveGraph,
   CurvePointFields,
+  HexInput,
   type Points,
   pointOf,
   RESET_ROOM,

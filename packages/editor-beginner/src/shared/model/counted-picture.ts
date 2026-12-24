@@ -1,5 +1,5 @@
-import { isOneColor, type PhotoDocument } from '@photo/doc';
-import { ownPictureOf } from '@photo/editor';
+import { hasBlankBottom, isOneColor, type PhotoDocument } from '@photo/doc';
+import { ownPictureOf, type Photo, photoPorts } from '@photo/editor';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
@@ -33,6 +33,13 @@ export function useBlankBottom(
   }, [photoId, counts]);
   if (placed) return false;
   return known ?? (counts ? isOneColor(counts) : null);
+}
+
+/** The same for a press, which can't wait for a screen to be drawn again. */
+export async function isBlankBottom(photo: Photo): Promise<boolean> {
+  const known = useBlank.getState()[photo.id];
+  if (known === false) return false;
+  return hasBlankBottom(photo, photoPorts(photo.id));
 }
 
 /**

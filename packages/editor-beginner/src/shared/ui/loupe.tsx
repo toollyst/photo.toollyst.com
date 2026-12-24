@@ -3,7 +3,7 @@
 import { useT } from '@photo/editor';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { meanOf, REACH } from '../../../shared/lib/mean-color';
+import { meanOf, REACH } from '../lib/mean-color';
 
 /** Pixels across it, each this many CSS px. */
 const ACROSS = 11;

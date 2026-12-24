@@ -6,7 +6,9 @@ import {
   clipTo,
   jobsOf,
   type PhotoDocument,
+  type Step,
   samePicture,
+  samePictureUpTo,
   stepsAreHeavy,
 } from '../src';
 import { after as commit, EMPTY, layered } from './fixtures';
@@ -128,4 +130,39 @@ describe("the document's resolution", () => {
       samePicture(printed, { ...photo, layout: { ppi: 300, units: 'mm' } }),
     ).toBe(true);
   });
+});
+
+it('two documents draw the same up to a step, whatever is over it', () => {
+  const step = (id: string, more: Partial<Step> = {}): Step => ({
+    id,
+    toolId: 'layer:adjust',
+    values: {},
+    enabled: true,
+    ...more,
+  });
+  const group = (name: string) => ({
+    id: 'g',
+    name,
+    enabled: true,
+    board: true,
+  });
+  const [a, b, c] = [step('a'), step('b', { groupId: 'g' }), step('c')];
+  const made = { steps: [a, b, c], groups: { g: group('One') } };
+  // The slider over it moves: the same up to there, not at it.
+  const over = { ...made, steps: [a, b, { ...c }] };
+  expect(samePictureUpTo(made, over, 'b')).toBe(true);
+  expect(samePictureUpTo(made, over, 'c')).toBe(false);
+  // One under it changed, came or went.
+  expect(samePictureUpTo(made, { ...made, steps: [{ ...a }, b] }, 'b')).toBe(
+    false,
+  );
+  expect(samePictureUpTo(made, { ...made, steps: [b, c] }, 'b')).toBe(false);
+  // The layer one is on changed.
+  const hidden = {
+    ...made,
+    groups: { g: { ...group('One'), enabled: false } },
+  };
+  expect(samePictureUpTo(made, hidden, 'b')).toBe(false);
+  expect(samePictureUpTo(made, hidden, 'a')).toBe(true);
+  expect(samePictureUpTo(made, made, 'gone')).toBe(false);
 });

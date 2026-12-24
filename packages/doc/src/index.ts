@@ -531,6 +531,7 @@ export {
   jobsOf,
   runsModel,
   samePicture,
+  samePictureUpTo,
   stepRefs,
   stepsAreHeavy,
   waitsForModel,

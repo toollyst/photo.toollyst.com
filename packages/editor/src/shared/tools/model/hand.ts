@@ -30,6 +30,11 @@ type ToolsState = {
   lent: string | null;
   /** Something is dragged on the photo right now. */
   dragging: boolean;
+  /**
+   * A press is followed, from the moment it is down: what `dragging` says,
+   * and a value dragged beside the photo or read there as it moves.
+   */
+  following: boolean;
   /** The tool each group last had in hand. */
   last: Readonly<Partial<Record<ToolGroup, string>>>;
 };
@@ -43,6 +48,7 @@ export const useTools = create<ToolsState>(() => ({
   backs: {},
   lent: null,
   dragging: false,
+  following: false,
   last: {},
 }));
 

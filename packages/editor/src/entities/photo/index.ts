@@ -90,8 +90,11 @@ export {
 export {
   ownPictureOf,
   pictureAfter,
+  type StepPicture,
+  stepPictureSoon,
   useOwnPicture,
   useStepPicture,
+  useStepPictureNow,
 } from './lib/step-picture';
 export { useRenderedDocument } from './lib/use-rendered-document';
 export {

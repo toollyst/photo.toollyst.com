@@ -7,6 +7,42 @@ import { useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
+/** A color's hex, typed; anything else is left as it was. */
+export function HexInput({
+  label,
+  value,
+  placeholder,
+  onChange,
+  className,
+}: {
+  label: string;
+  value: string;
+  placeholder?: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      aria-label={label}
+      className={cn(
+        inputClass,
+        'w-18.5 min-w-18.5 grow uppercase placeholder:normal-case',
+        className,
+      )}
+      placeholder={placeholder}
+      value={draft ?? value}
+      onChange={(event) => {
+        const text = event.target.value.trim();
+        setDraft(text);
+        const hex = text.startsWith('#') ? text : `#${text}`;
+        if (/^#[0-9a-f]{6}$/i.test(hex)) onChange(hex.toLowerCase());
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
 /**
  * A color: a swatch that opens the picker, its hex, and None when it may be
  * clear. The hex is never narrower than a whole one: None goes under it.
@@ -26,7 +62,6 @@ export function ColorControl({
 }) {
   const t = useT();
   const transparent = value === 'transparent';
-  const [draft, setDraft] = useState<string | null>(null);
   return (
     <div
       className={cn('flex min-w-0 flex-wrap items-center gap-1.5', className)}
@@ -50,21 +85,11 @@ export function ColorControl({
             )}
           />
         </span>
-        <input
-          aria-label={t('{name} hex', { name: t(spec.label) })}
-          className={cn(
-            inputClass,
-            'w-18.5 min-w-18.5 grow uppercase placeholder:normal-case',
-          )}
+        <HexInput
+          label={t('{name} hex', { name: t(spec.label) })}
           placeholder={transparent ? t('None') : undefined}
-          value={draft ?? (transparent ? '' : value)}
-          onChange={(event) => {
-            const text = event.target.value.trim();
-            setDraft(text);
-            const hex = text.startsWith('#') ? text : `#${text}`;
-            if (/^#[0-9a-f]{6}$/i.test(hex)) onChange(hex.toLowerCase());
-          }}
-          onBlur={() => setDraft(null)}
+          value={transparent ? '' : value}
+          onChange={onChange}
         />
       </div>
       {spec.alpha ? (

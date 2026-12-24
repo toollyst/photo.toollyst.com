@@ -10,7 +10,9 @@ import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
 import {
   forgetOutputMadeFrom,
+  forgetStepsMadeFrom,
   noteOutputMadeFrom,
+  noteStepsMadeFrom,
   photosRead,
 } from './made-from';
 
@@ -90,6 +92,8 @@ function undrawnIn(
 const RESULTS_EVERY_MS = 50;
 
 type Pending = {
+  /** The run's document: what they are the pictures of. */
+  of: Photo;
   steps: Record<string, StepResult>;
   /** Steps whose full-size result is in: their previews go. */
   previews: Set<string>;
@@ -106,6 +110,7 @@ function flushResults(photoId: string) {
   usePhotoStore
     .getState()
     .setStepResults(photoId, waiting.steps, [...waiting.previews]);
+  noteStepsMadeFrom(photoId, waiting.of, Object.keys(waiting.steps));
 }
 
 /** Forgets the photo's waiting results (a newer run replaces them). */
@@ -119,10 +124,11 @@ function dropResults(photoId: string) {
   }
 }
 
-function waitingFor(photoId: string): Pending {
+function waitingFor(photoId: string, of: Photo): Pending {
   let waiting = pending.get(photoId);
   if (!waiting) {
     waiting = {
+      of,
       steps: {},
       previews: new Set(),
       timer: setTimeout(() => flushResults(photoId), RESULTS_EVERY_MS),
@@ -226,6 +232,7 @@ export function cancelPipeline(photoId: string) {
   held.delete(photoId);
   dropResults(photoId);
   forgetOutputMadeFrom(photoId);
+  forgetStepsMadeFrom(photoId);
   renderEngine.close(photoId);
 }
 
@@ -277,12 +284,13 @@ async function run(photoId: string) {
             width: report.width,
             height: report.height,
           });
+          noteStepsMadeFrom(photoId, photo, [report.stepId]);
           if (report.stepId === last) shown(photoId, token);
         },
         onStep: (report) => {
           if (!current()) return;
           if (report.stepId === last) shown(photoId, token);
-          const waiting = waitingFor(photoId);
+          const waiting = waitingFor(photoId, photo);
           if (store().results[photoId]?.previews?.[report.stepId]) {
             waiting.previews.add(report.stepId);
           }
@@ -299,6 +307,8 @@ async function run(photoId: string) {
             previous?.chain === report.chain &&
             previous.summary === summary
           ) {
+            // The store has it already: only what it is of may be another.
+            if (!queued) noteStepsMadeFrom(photoId, photo, [report.stepId]);
             return;
           }
           if (queued) URL.revokeObjectURL(queued.thumbUrl);

@@ -331,6 +331,8 @@ export const editorBeginner: Messages = {
   'There is no photo under what you see': '보이는 것 밑에 사진이 없습니다',
   'This curve is on the empty canvas. Select what is on it and add Curves over it.':
     '이 커브는 빈 캔버스에 걸려 있습니다. 위에 얹은 것을 고르고 그 위에 커브를 추가하세요.',
+  // color: the mixer, black & white, picked colors, grading
+  'The color there couldn’t be read': '그곳의 색을 읽지 못했습니다',
   // features/white-balance-tool
   'Pick what should be gray': '회색이어야 할 곳 고르기',
   'Nothing here': '비어 있음',

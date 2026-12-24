@@ -1,4 +1,4 @@
-import type { PhotoDocument } from '@photo/doc';
+import { type PhotoDocument, samePictureUpTo } from '@photo/doc';
 
 /*
  * What each open photo's output file was last made from: its steps and
@@ -59,6 +59,51 @@ export function noteOutputMadeFrom(
 /** Forgets what the photo's output was made from (it closed). */
 export function forgetOutputMadeFrom(photoId: string) {
   madeFrom.delete(photoId);
+}
+
+type Document = Pick<PhotoDocument, 'steps' | 'groups'>;
+
+/** The document whose run last reported each step's picture, by photo and step. */
+const stepsMadeFrom = new Map<string, Map<string, Document>>();
+const waiting = new Set<() => void>();
+
+/** Steps' pictures, as the store has them now, are of `document`. */
+export function noteStepsMadeFrom(
+  photoId: string,
+  document: Document,
+  stepIds: Iterable<string>,
+) {
+  let made = stepsMadeFrom.get(photoId);
+  if (!made) {
+    made = new Map();
+    stepsMadeFrom.set(photoId, made);
+  }
+  for (const id of stepIds) made.set(id, document);
+  for (const look of waiting) look();
+}
+
+/** Forgets what the photo's pictures were made from (it closed). */
+export function forgetStepsMadeFrom(photoId: string) {
+  stepsMadeFrom.delete(photoId);
+  for (const look of waiting) look();
+}
+
+/** Whether the picture the store has after a step is that step's as `document` is, a preview or not. */
+export function stepIsOf(
+  photoId: string,
+  document: Document,
+  stepId: string,
+): boolean {
+  const made = stepsMadeFrom.get(photoId)?.get(stepId);
+  return !!made && samePictureUpTo(document, made, stepId);
+}
+
+/** Calls `look` as steps' pictures come in, until what it returns is called. */
+export function onStepsMade(look: () => void): () => void {
+  waiting.add(look);
+  return () => {
+    waiting.delete(look);
+  };
 }
 
 /**

@@ -8,6 +8,13 @@ import { usePhotoStore } from '../model/store';
 type Follow = {
   /** The press itself: an edit made in it (a point put there) is the drag's. */
   start?: () => void;
+  /**
+   * What the press has to know first (the color under it, still being
+   * drawn). Until then its moves are kept, the last of them followed after
+   * `start`; let go meanwhile, it is made and done all the same, one undo,
+   * and Escape drops it. False: there is nothing to do.
+   */
+  until?: Promise<boolean>;
   /** The pointer moved; an edit made in it is the drag's. */
   move: (event: PointerEvent) => void;
   /**
@@ -47,7 +54,7 @@ const selectedStep = (photoId: string): readonly string[] => {
  */
 export function follow(
   event: React.PointerEvent,
-  { start, move, end, slop = 0, of, live = false }: Follow,
+  { start, until, move, end, slop = 0, of, live = false }: Follow,
 ) {
   const photoId = usePhotoStore.getState().activeId;
   if (on || !photoId) return;
@@ -58,9 +65,16 @@ export function follow(
   const drag = usePhotoStore.getState().startDrag(photoId);
   const layers = of ?? selectedStep(photoId);
   let moved = false;
+  /** What waits for `until`: the last place, and whether it was let go there. */
+  let kept: { at: PointerEvent | null; released: boolean } | null = until
+    ? { at: null, released: false }
+    : null;
+  useTools.setState({ following: true });
 
+  let over = false;
   const stop = (how: 'done' | 'off' | 'gone') => {
-    if (!on) return;
+    if (over) return;
+    over = true;
     on = false;
     for (const type of ['pointermove', 'pointerup', 'pointerdown'] as const) {
       window.removeEventListener(type, HEARD[type], true);
@@ -70,7 +84,7 @@ export function follow(
     }
     stopEscape();
     stopWatching();
-    useTools.setState({ dragging: false });
+    useTools.setState({ dragging: false, following: false });
     if (how === 'off') usePhotoStore.getState().takeBack(drag);
     if (how === 'done') inDrag(drag, () => end?.(true, moved));
     else end?.(false, moved);
@@ -85,6 +99,10 @@ export function follow(
   const HEARD = {
     pointermove: (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
+      if (kept) {
+        if (!kept.released) kept.at = e;
+        return;
+      }
       if (!moved) {
         if (Math.hypot(e.clientX - clientX, e.clientY - clientY) < slop) return;
         moved = true;
@@ -93,7 +111,9 @@ export function follow(
       inDrag(drag, () => move(e));
     },
     pointerup: (e: PointerEvent) => {
-      if (e.pointerId === pointerId) stop('done');
+      if (e.pointerId !== pointerId) return;
+      if (kept) kept.released = true;
+      else stop('done');
     },
     // A second finger zooms: what the first was dragging is put back.
     pointerdown: (e: PointerEvent) => {
@@ -103,7 +123,8 @@ export function follow(
   // A call, the system's own gesture, or another that took the pointer.
   const taken = (e: PointerEvent) => {
     // A handle redrawn away gives its pointer back too: the drag goes on.
-    if (e.pointerId === pointerId && e.target !== document) stop('off');
+    if (e.pointerId !== pointerId || e.target === document) return;
+    if (!kept?.released) stop('off');
   };
   for (const type of ['pointermove', 'pointerup', 'pointerdown'] as const) {
     window.addEventListener(type, HEARD[type], true);
@@ -126,5 +147,17 @@ export function follow(
       stop('gone');
     }
   });
-  if (start) inDrag(drag, start);
+  if (!until) {
+    if (start) inDrag(drag, start);
+    return;
+  }
+  void until.then((go) => {
+    if (over) return;
+    if (!go) return stop('off');
+    const { at, released } = kept ?? {};
+    kept = null;
+    if (start) inDrag(drag, start);
+    if (at) HEARD.pointermove(at);
+    if (released) stop('done');
+  });
 }

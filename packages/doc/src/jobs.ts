@@ -13,7 +13,14 @@ import {
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
-import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
+import {
+  BOARD_TOOL,
+  boardPath,
+  groupChain,
+  groupSteps,
+  isStepOn,
+  parentOf,
+} from './read';
 import { stepLayers } from './step-layers';
 import { overriddenSteps } from './symbol-overrides';
 import { withWraps } from './text-wrap';
@@ -47,6 +54,28 @@ export const samePicture = (
   b: Pick<PhotoDocument, 'steps' | 'groups'> &
     Partial<Pick<PhotoDocument, 'layout'>>,
 ) => sameSteps(a, b) && (a.layout?.ppi ?? 0) === (b.layout?.ppi ?? 0);
+
+/**
+ * Whether two documents draw the same up to a step, whatever is over it: a
+ * picture made of one is the other's too. What a layer reads of those over
+ * it (a clip) isn't looked at.
+ */
+export function samePictureUpTo(
+  a: Pick<PhotoDocument, 'steps' | 'groups'>,
+  b: Pick<PhotoDocument, 'steps' | 'groups'>,
+  stepId: string,
+): boolean {
+  const last = a.steps.findIndex((step) => step.id === stepId);
+  if (last < 0) return false;
+  if (a.steps === b.steps && a.groups === b.groups) return true;
+  for (let i = 0; i <= last; i++) {
+    const step = a.steps[i];
+    if (step !== b.steps[i]) return false;
+    const chain = groupChain(a.groups, step.groupId);
+    if (chain.some((id) => a.groups[id] !== b.groups[id])) return false;
+  }
+  return true;
+}
 
 /**
  * Whether a layer's board starts as what is under it: an adjustment layer,

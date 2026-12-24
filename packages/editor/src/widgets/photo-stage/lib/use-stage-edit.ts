@@ -85,6 +85,8 @@ type Target = {
   points: boolean;
 };
 
+/** White balance by a frame on what should be gray. */
+const BALANCE_TOOL = 'layer:balance';
 const NO_IDS: string[] = [];
 const NO_POINTS: StepPoint[] = [];
 
@@ -198,8 +200,11 @@ export function useStageEdit(
     return size.height ? size.width / size.height : 0;
   });
   // A frame (crop, blur area) is drawn over the step's input; an overlay's
-  // box sits over the result, so you see it as you move it.
-  const overInput = editingBox && handles?.type === 'rect';
+  // box sits over the result, so you see it as you move it. So does the
+  // frame of what should be gray: whether it is, is what is looked for.
+  const framed = editingBox && handles?.type === 'rect';
+  const overInput =
+    framed && node.kind === 'step' && node.step.toolId !== BALANCE_TOOL;
   // A layer added by hand is edited over the whole picture, as in an image
   // editor: the layers above it stay in view. A tool shows its own result,
   // unless the whole picture is always shown.
@@ -347,7 +352,7 @@ export function useStageEdit(
         ? mask.value
         : drawn
           ? boundsOf(drawn, node.frame)
-          : overInput && handles && node.input
+          : framed && node.input
             ? fitAspect(handles.rect, handles.aspect, node.input)
             : null;
 
