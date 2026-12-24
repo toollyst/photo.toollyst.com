@@ -210,10 +210,20 @@ export function surfaceBlur(
 }
 
 /**
+ * How many times brighter the brightest highlights are through an iris
+ * `radius` pixels round at full size: `brightness` (0–100) of ten times
+ * from a pixel on, none of it at half a pixel, where nothing is blurred,
+ * so they don't light up at once as a slider passes it.
+ */
+export const highlightGain = (brightness: number, radius: number) =>
+  1 + (brightness / 100) * 9 * Math.min(1, Math.max(0, (radius - 0.5) / 0.5));
+
+/**
  * Out of focus through `iris` (a hexagon unless said), `radius` pixels from
  * its middle to a corner (`apertureBlur`). Pixels brighter than
  * `threshold` (0–255, in linear light the planes should be) bloom by
- * `brightness` (0–100), as specular highlights do through a real lens.
+ * `brightness` (0–100), as specular highlights do through a real lens; on
+ * a preview (`scale` below 1) as much as they do at full size.
  */
 export function lensBlur(
   planes: Planes,
@@ -221,11 +231,11 @@ export function lensBlur(
   brightness: number,
   threshold: number,
   iris: Iris = SIX_BLADES,
+  scale = 1,
 ): Planes {
-  if (radius < 1) return planes;
   let data = planes.data;
-  const gain = 1 + (brightness / 100) * 9;
-  if (brightness > 0) {
+  const gain = highlightGain(brightness, radius / scale);
+  if (gain > 1) {
     data = Float32Array.from(data);
     const level = threshold;
     for (let i = 0; i < data.length; i += 4) {
@@ -240,6 +250,7 @@ export function lensBlur(
       }
     }
   }
+  if (data === planes.data && radius < 0.5) return planes;
   return apertureBlur({ ...planes, data }, radius, iris);
 }
 

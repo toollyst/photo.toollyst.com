@@ -148,6 +148,7 @@ export function exactLens(
   width: number,
   height: number,
   radius: number,
+  scale: number,
 ): Float32Array {
   const light = source.map((v, i) => (i % 4 === 3 ? v : toLinearSigned(v)));
   const out = floatsOfPlanes(
@@ -162,6 +163,7 @@ export function exactLens(
         rotation: n(props, 'rotation'),
         bokeh: props.bokeh as Iris['bokeh'],
       },
+      scale,
     ),
   );
   return out.map((v, i) => (i % 4 === 3 ? v : toSrgbSigned(v)));
@@ -185,11 +187,20 @@ export async function depthOfFloats(
 }
 
 /** Lens by depth: each pixel between the two of its four lens blurs (and itself) its depth falls between, in straight color. */
-const lensByDepth: AskedPicture = async (props, source, width, height) => {
+const lensByDepth: AskedPicture = async (
+  props,
+  source,
+  width,
+  height,
+  _other,
+  scale,
+) => {
   const radius = (Math.min(width, height) * n(props, 'radius')) / 100;
   const levels = [source];
   for (let k = 1; k <= 4; k++) {
-    levels.push(exactLens(props, source, width, height, (radius * k) / 4));
+    levels.push(
+      exactLens(props, source, width, height, (radius * k) / 4, scale),
+    );
   }
   const mask = depthBlurMask(
     await depthOfFloats(source, width, height),
@@ -249,7 +260,7 @@ const blur: AskedPicture = (props, source, width, height, other, scale) => {
     case 'average':
       return floatsOfPlanes(averageBlur(planes));
     case 'lens':
-      return exactLens(props, source, width, height, radius);
+      return exactLens(props, source, width, height, radius, scale);
     case 'depth':
       return lensByDepth(props, source, width, height, other, scale);
     case 'path':

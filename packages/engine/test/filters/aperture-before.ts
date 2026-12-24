@@ -1,0 +1,331 @@
+import {
+  type BokehStyle,
+  type Iris,
+  irisEdge,
+} from '../../src/filters/aperture';
+import type { Planes } from '../../src/filters/planes';
+
+/*
+ * The aperture blur as it was before small irises were mended (E-20),
+ * kept to hold every iris of 4 px and more to it, bit for bit.
+ */
+
+/** The widest the iris is worked out at, in pixels round. */
+const MAX_RADIUS = 8;
+
+/** Points round the iris's edge, to find its rows. */
+const EDGE_POINTS = 360;
+
+/** The parts of each bokeh: shapes scaled, weighted; the rest is the shape. */
+const PARTS: Record<BokehStyle, { scale: number; weight: number }[]> = {
+  plain: [{ scale: 1, weight: 1 }],
+  // A bright rim round a dimmer middle.
+  bubble: [
+    { scale: 1, weight: 1 },
+    { scale: 0.8, weight: -0.55 },
+  ],
+  // Almost hollow: a mirror lens's ring.
+  ring: [
+    { scale: 1, weight: 1 },
+    { scale: 0.6, weight: -0.9 },
+  ],
+  'cat-eye': [{ scale: 1, weight: 1 }],
+};
+
+/** How far the cat's eye cut moves at a corner, of the iris's radius. */
+const CAT_EYE = 1.2;
+
+/** One row of a shape: from `a` to `b` pixels across, `dy` down. */
+type Span = { dy: number; a: number; b: number };
+
+/**
+ * The rows of the iris `radius` pixels round, scaled by `scale`, turned
+ * half round: a pixel gathers from where light would spread onto it, so
+ * a bright point comes out the iris's own way up.
+ */
+function irisRows(iris: Iris, radius: number, scale = 1): Span[] {
+  const r = radius * scale;
+  const edge: [number, number][] = [];
+  for (let i = 0; i < EDGE_POINTS; i++) {
+    const theta = (i / EDGE_POINTS) * 2 * Math.PI;
+    const rho = r * irisEdge(iris, theta);
+    // Counter-clockwise on the picture as Photoshop turns (down is y), then
+    // half round.
+    edge.push([-rho * Math.cos(theta), rho * Math.sin(theta)]);
+  }
+  const rows: Span[] = [];
+  const reach = Math.ceil(r);
+  for (let dy = -reach; dy <= reach; dy++) {
+    let a = Number.POSITIVE_INFINITY;
+    let b = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < edge.length; i++) {
+      const [x0, y0] = edge[i];
+      const [x1, y1] = edge[(i + 1) % edge.length];
+      if ((y0 - dy) * (y1 - dy) > 0 || y0 === y1) continue;
+      const x = x0 + ((dy - y0) / (y1 - y0)) * (x1 - x0);
+      a = Math.min(a, x);
+      b = Math.max(b, x);
+    }
+    if (b > a) rows.push({ dy, a, b });
+  }
+  // Too small to have a row: one pixel.
+  return rows.length ? rows : [{ dy: 0, a: -0.5, b: 0.5 }];
+}
+
+/** Running sums of one row of the planes, each channel: `(width + 1) × 4`. */
+function sumsOf(planes: Planes, y: number, into: Float64Array) {
+  const { width, data } = planes;
+  const from = y * width * 4;
+  into[0] = into[1] = into[2] = into[3] = 0;
+  for (let x = 0; x < width; x++) {
+    for (let c = 0; c < 4; c++) {
+      into[(x + 1) * 4 + c] = into[x * 4 + c] + data[from + x * 4 + c];
+    }
+  }
+}
+
+/**
+ * Adds the row's sum from `t0` to `t1` (pixel x covers x − ½ to x + ½,
+ * the edge pixels held beyond) times `weight` into `out`, each channel.
+ */
+function addSpan(
+  sums: Float64Array,
+  row: Float32Array,
+  from: number,
+  width: number,
+  t0: number,
+  t1: number,
+  weight: number,
+  out: Float64Array,
+) {
+  // Each end as a whole pixel and how far into the next.
+  const u0 = t0 + 0.5;
+  const u1 = t1 + 0.5;
+  let i0: number;
+  let f0: number;
+  let i1: number;
+  let f1: number;
+  if (u0 <= 0) {
+    i0 = 0;
+    f0 = u0;
+  } else if (u0 >= width) {
+    i0 = width;
+    f0 = u0 - width;
+  } else {
+    i0 = Math.floor(u0);
+    f0 = u0 - i0;
+  }
+  if (u1 <= 0) {
+    i1 = 0;
+    f1 = u1;
+  } else if (u1 >= width) {
+    i1 = width;
+    f1 = u1 - width;
+  } else {
+    i1 = Math.floor(u1);
+    f1 = u1 - i1;
+  }
+  // Past an edge the edge pixel is held: its value goes on.
+  const p0 = from + Math.min(i0, width - 1) * 4;
+  const p1 = from + Math.min(i1, width - 1) * 4;
+  const s0 = i0 * 4;
+  const s1 = i1 * 4;
+  out[0] += weight * (sums[s1] + f1 * row[p1] - sums[s0] - f0 * row[p0]);
+  out[1] +=
+    weight *
+    (sums[s1 + 1] + f1 * row[p1 + 1] - sums[s0 + 1] - f0 * row[p0 + 1]);
+  out[2] +=
+    weight *
+    (sums[s1 + 2] + f1 * row[p1 + 2] - sums[s0 + 2] - f0 * row[p0 + 2]);
+  out[3] +=
+    weight *
+    (sums[s1 + 3] + f1 * row[p1 + 3] - sums[s0 + 3] - f0 * row[p0 + 3]);
+}
+
+/** The planes shrunk `factor` times, each pixel the mean of its block. */
+function shrink(planes: Planes, factor: number): Planes {
+  const { width, height, data } = planes;
+  const w = Math.ceil(width / factor);
+  const h = Math.ceil(height / factor);
+  const out = new Float32Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const y1 = Math.min(height, (y + 1) * factor);
+    for (let x = 0; x < w; x++) {
+      const x1 = Math.min(width, (x + 1) * factor);
+      let n = 0;
+      const o = (y * w + x) * 4;
+      for (let sy = y * factor; sy < y1; sy++) {
+        for (let sx = x * factor; sx < x1; sx++) {
+          const i = (sy * width + sx) * 4;
+          out[o] += data[i];
+          out[o + 1] += data[i + 1];
+          out[o + 2] += data[i + 2];
+          out[o + 3] += data[i + 3];
+          n++;
+        }
+      }
+      for (let c = 0; c < 4; c++) out[o + c] /= n;
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+
+/** The small planes grown back to `width` × `height`, mixed between pixels. */
+function grow(small: Planes, factor: number, width: number, height: number) {
+  const out = new Float32Array(width * height * 4);
+  const { width: w, height: h, data } = small;
+  for (let y = 0; y < height; y++) {
+    const fy = Math.min(h - 1, Math.max(0, (y + 0.5) / factor - 0.5));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(h - 1, y0 + 1);
+    const ty = fy - y0;
+    for (let x = 0; x < width; x++) {
+      const fx = Math.min(w - 1, Math.max(0, (x + 0.5) / factor - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(w - 1, x0 + 1);
+      const tx = fx - x0;
+      const o = (y * width + x) * 4;
+      for (let c = 0; c < 4; c++) {
+        const top =
+          data[(y0 * w + x0) * 4 + c] * (1 - tx) +
+          data[(y0 * w + x1) * 4 + c] * tx;
+        const bottom =
+          data[(y1 * w + x0) * 4 + c] * (1 - tx) +
+          data[(y1 * w + x1) * 4 + c] * tx;
+        out[o + c] = top * (1 - ty) + bottom * ty;
+      }
+    }
+  }
+  return { width, height, data: out };
+}
+
+/** Each pixel the mean of the iris round it, at the planes' own size. */
+function gather(planes: Planes, iris: Iris, radius: number): Planes {
+  const { width, height, data } = planes;
+  const parts = PARTS[iris.bokeh].map((part) => ({
+    ...part,
+    rows: irisRows(iris, radius, part.scale),
+  }));
+  const area = parts.reduce(
+    (sum, part) =>
+      sum + part.weight * part.rows.reduce((s, row) => s + row.b - row.a, 0),
+    0,
+  );
+  const reach = Math.ceil(radius);
+  // The running sums of the rows in reach, kept round as rows go by.
+  const window = 2 * reach + 1;
+  const sums = Array.from(
+    { length: window },
+    () => new Float64Array((width + 1) * 4),
+  );
+  const held = new Int32Array(window).fill(-1);
+  const sumsAt = (y: number) => {
+    const at = Math.min(height - 1, Math.max(0, y));
+    const slot = ((at % window) + window) % window;
+    if (held[slot] !== at) {
+      sumsOf(planes, at, sums[slot]);
+      held[slot] = at;
+    }
+    return { sums: sums[slot], from: at * width * 4 };
+  };
+  const catEye = iris.bokeh === 'cat-eye';
+  const half = Math.hypot(width, height) / 2 || 1;
+  const out = new Float32Array(data.length);
+  const pixel = new Float64Array(4);
+  for (let y = 0; y < height; y++) {
+    // Each part's rows' running sums; rows past an edge are the edge's.
+    const reads = parts.map((part) =>
+      part.rows.map((row) => sumsAt(y + row.dy)),
+    );
+    for (let x = 0; x < width; x++) {
+      pixel.fill(0);
+      let weight = area;
+      if (catEye) {
+        // The cut: a circle moved out from the middle, more the farther out.
+        const ox = ((x + 0.5 - width / 2) / half) * CAT_EYE * radius;
+        const oy = ((y + 0.5 - height / 2) / half) * CAT_EYE * radius;
+        weight = 0;
+        for (const [i, row] of parts[0].rows.entries()) {
+          const across = row.dy - oy;
+          if (Math.abs(across) >= radius) continue;
+          const wide = Math.sqrt(radius * radius - across * across);
+          const a = Math.max(row.a, ox - wide);
+          const b = Math.min(row.b, ox + wide);
+          if (b <= a) continue;
+          const { sums: s, from } = reads[0][i];
+          addSpan(s, data, from, width, x + a, x + b, 1, pixel);
+          weight += b - a;
+        }
+      } else {
+        for (const [p, part] of parts.entries()) {
+          for (const [i, row] of part.rows.entries()) {
+            const { sums: s, from } = reads[p][i];
+            addSpan(
+              s,
+              data,
+              from,
+              width,
+              x + row.a,
+              x + row.b,
+              part.weight,
+              pixel,
+            );
+          }
+        }
+      }
+      const o = (y * width + x) * 4;
+      if (weight <= 0) {
+        for (let c = 0; c < 4; c++) out[o + c] = data[o + c];
+        continue;
+      }
+      for (let c = 0; c < 4; c++) out[o + c] = pixel[c] / weight;
+    }
+  }
+  return { width, height, data: out };
+}
+
+/**
+ * The planes out of focus through `iris`, `radius` pixels from its middle
+ * to a corner. Highlights are the caller's: bright spots, boosted first,
+ * bloom into the iris's shape.
+ */
+export function apertureBefore(
+  planes: Planes,
+  radius: number,
+  iris: Iris,
+): Planes {
+  if (radius < 0.5) return planes;
+  const factor = Math.max(1, Math.ceil(radius / MAX_RADIUS));
+  if (factor === 1) return gather(planes, iris, radius);
+  const small = gather(shrink(planes, factor), iris, radius / factor);
+  return grow(small, factor, planes.width, planes.height);
+}
+
+/** `lensBlur` as it was: highlights boosted, then the aperture. */
+export function lensBefore(
+  planes: Planes,
+  radius: number,
+  brightness: number,
+  threshold: number,
+  iris: Iris,
+): Planes {
+  if (radius < 1) return planes;
+  let data = planes.data;
+  const gain = 1 + (brightness / 100) * 9;
+  if (brightness > 0) {
+    data = Float32Array.from(data);
+    const level = threshold;
+    for (let i = 0; i < data.length; i += 4) {
+      const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      if (y >= level && data[i + 3] > 0) {
+        // Boost by how far over the level, up to `gain`.
+        const over = Math.min(1, (y - level) / Math.max(1, 255 - level) + 0.2);
+        const k = 1 + (gain - 1) * over;
+        data[i] *= k;
+        data[i + 1] *= k;
+        data[i + 2] *= k;
+      }
+    }
+  }
+  return apertureBefore({ ...planes, data }, radius, iris);
+}

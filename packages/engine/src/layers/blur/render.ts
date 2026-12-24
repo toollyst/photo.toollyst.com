@@ -37,7 +37,7 @@ const irisOf = (props: Props): Iris => ({
 });
 
 /** Every blur but the Gaussian, on floats; sizes from shares of the short side. */
-function blurPlanes(planes: Planes, props: Props): Planes {
+function blurPlanes(planes: Planes, props: Props, scale: number): Planes {
   const short = Math.min(planes.width, planes.height);
   const radius = (short * props.radius) / 100;
   const cx = (planes.width * props.centerX) / 100;
@@ -77,6 +77,7 @@ function blurPlanes(planes: Planes, props: Props): Planes {
         props.highlights,
         props.highlightLevel,
         irisOf(props),
+        scale,
       );
     default:
       return planes;
@@ -145,6 +146,7 @@ async function blurByDepth(
         props.highlights,
         props.highlightLevel,
         irisOf(props),
+        context.scale,
       ),
       data,
       true,
@@ -187,7 +189,7 @@ export const renderBlur: LayerRenderer<typeof blur.props> = async (
   const linear = props.method === 'lens';
   const blurred = withPixels(input, (data, width, height) =>
     fromPlanes(
-      blurPlanes(toPlanes(data, width, height, linear), props),
+      blurPlanes(toPlanes(data, width, height, linear), props, context.scale),
       data,
       linear,
     ),

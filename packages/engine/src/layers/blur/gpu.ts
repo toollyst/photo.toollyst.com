@@ -224,7 +224,7 @@ async function byDepth(
   device: GPUDevice,
   input: Picture,
   props: Props,
-  status: GpuContext['status'],
+  { status, scale }: GpuContext,
 ): Promise<Picture> {
   const { width, height } = input;
   const view = await modelViewOf(device, input);
@@ -250,6 +250,7 @@ async function byDepth(
               props.highlights,
               props.highlightLevel,
               irisOf(props),
+              scale,
             ),
           true,
         ),
@@ -298,8 +299,9 @@ const irisOf = (props: Props): Iris => ({
 async function blurred(
   input: Picture,
   props: Props,
-  { device, status }: GpuContext,
+  context: GpuContext,
 ): Promise<Picture> {
+  const { device } = context;
   const { width, height } = input;
   const short = Math.min(width, height);
   const radius = (short * props.radius) / 100;
@@ -368,6 +370,7 @@ async function blurred(
             props.highlights,
             props.highlightLevel,
             irisOf(props),
+            context.scale,
           ),
         true,
       );
@@ -385,7 +388,7 @@ async function blurred(
     case 'field':
       return gallery(device, input, props);
     case 'depth':
-      return byDepth(device, input, props, status);
+      return byDepth(device, input, props, context);
     default:
       return blurPicture(device, input, radius);
   }

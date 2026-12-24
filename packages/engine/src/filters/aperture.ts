@@ -4,7 +4,8 @@
  * (plain, bubble, ring, cat's eye). The iris is a convex shape of even
  * weight, so each of its rows is one span: with a row of running sums any
  * span's sum is two reads, and a pixel costs two reads a row, not one a
- * tap. Bubble and ring are the shape less a smaller one (a bright rim, a
+ * tap. An iris of a few pixels has more strips than rows, or it would be
+ * as wide as its middle and nothing tall (`SMALL_RADIUS`). Bubble and ring are the shape less a smaller one (a bright rim, a
  * hollow middle); cat's eye cuts the shape with a circle moved out from
  * the middle of the picture, more the farther out, as a lens's barrel
  * does. A wide blur works on a copy shrunk until the iris is at most
@@ -40,6 +41,14 @@ export const SIX_BLADES: Iris = {
 /** The widest the iris is worked out at, in pixels round. */
 const MAX_RADIUS = 8;
 
+/**
+ * Under this many pixels round, each pixel row's share of the iris is cut
+ * in `STRIPS` between where the iris begins and ends in it; from here on a
+ * row is its middle line alone.
+ */
+const SMALL_RADIUS = 4;
+const STRIPS = 8;
+
 /** Points round the iris's edge, to find its rows. */
 const EDGE_POINTS = 360;
 
@@ -74,8 +83,47 @@ export function irisEdge(iris: Iris, theta: number): number {
   return straight * (1 - c) + c;
 }
 
-/** One row of a shape: from `a` to `b` pixels across, `dy` down. */
-type Span = { dy: number; a: number; b: number };
+/**
+ * One strip of a shape: from `a` to `b` pixels across, its middle `y` down
+ * in the pixel row `dy`, `tall` of a pixel high.
+ */
+export type Span = {
+  dy: number;
+  y: number;
+  a: number;
+  b: number;
+  tall: number;
+};
+
+/** The shape's edge as points, clockwise or not, in pixels from its middle. */
+type Edge = [number, number][];
+
+/** From where to where the shape is wide at `y` down (`b` not past `a`: nowhere). */
+function widthAt(edge: Edge, y: number): { a: number; b: number } {
+  let a = Number.POSITIVE_INFINITY;
+  let b = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < edge.length; i++) {
+    const [x0, y0] = edge[i];
+    const [x1, y1] = edge[(i + 1) % edge.length];
+    if ((y0 - y) * (y1 - y) > 0 || y0 === y1) continue;
+    const x = x0 + ((y - y0) / (y1 - y0)) * (x1 - x0);
+    a = Math.min(a, x);
+    b = Math.max(b, x);
+  }
+  return { a, b };
+}
+
+/** The pixel row `dy`'s strips of a small shape, between its top and its bottom. */
+function stripsOf(edge: Edge, dy: number): { y: number; tall: number }[] {
+  const down = edge.map(([, y]) => y);
+  const top = Math.max(dy - 0.5, Math.min(...down));
+  const tall = (Math.min(dy + 0.5, Math.max(...down)) - top) / STRIPS;
+  if (tall <= 0) return [];
+  return Array.from({ length: STRIPS }, (_, k) => ({
+    y: top + (k + 0.5) * tall,
+    tall,
+  }));
+}
 
 /**
  * The rows of the iris `radius` pixels round, scaled by `scale`, turned
@@ -84,7 +132,7 @@ type Span = { dy: number; a: number; b: number };
  */
 export function irisRows(iris: Iris, radius: number, scale = 1): Span[] {
   const r = radius * scale;
-  const edge: [number, number][] = [];
+  const edge: Edge = [];
   for (let i = 0; i < EDGE_POINTS; i++) {
     const theta = (i / EDGE_POINTS) * 2 * Math.PI;
     const rho = r * irisEdge(iris, theta);
@@ -95,20 +143,15 @@ export function irisRows(iris: Iris, radius: number, scale = 1): Span[] {
   const rows: Span[] = [];
   const reach = Math.ceil(r);
   for (let dy = -reach; dy <= reach; dy++) {
-    let a = Number.POSITIVE_INFINITY;
-    let b = Number.NEGATIVE_INFINITY;
-    for (let i = 0; i < edge.length; i++) {
-      const [x0, y0] = edge[i];
-      const [x1, y1] = edge[(i + 1) % edge.length];
-      if ((y0 - dy) * (y1 - dy) > 0 || y0 === y1) continue;
-      const x = x0 + ((dy - y0) / (y1 - y0)) * (x1 - x0);
-      a = Math.min(a, x);
-      b = Math.max(b, x);
+    const strips =
+      radius < SMALL_RADIUS ? stripsOf(edge, dy) : [{ y: dy, tall: 1 }];
+    for (const { y, tall } of strips) {
+      const { a, b } = widthAt(edge, y);
+      if (b > a) rows.push({ dy, y, a, b, tall });
     }
-    if (b > a) rows.push({ dy, a, b });
   }
   // Too small to have a row: one pixel.
-  return rows.length ? rows : [{ dy: 0, a: -0.5, b: 0.5 }];
+  return rows.length ? rows : [{ dy: 0, y: 0, a: -0.5, b: 0.5, tall: 1 }];
 }
 
 /** Running sums of one row of the planes, each channel: `(width + 1) × 4`. */
@@ -247,7 +290,9 @@ function gather(planes: Planes, iris: Iris, radius: number): Planes {
   }));
   const area = parts.reduce(
     (sum, part) =>
-      sum + part.weight * part.rows.reduce((s, row) => s + row.b - row.a, 0),
+      sum +
+      part.weight *
+        part.rows.reduce((s, { a, b, tall }) => s + tall * b - tall * a, 0),
     0,
   );
   const reach = Math.ceil(radius);
@@ -285,15 +330,15 @@ function gather(planes: Planes, iris: Iris, radius: number): Planes {
         const oy = ((y + 0.5 - height / 2) / half) * CAT_EYE * radius;
         weight = 0;
         for (const [i, row] of parts[0].rows.entries()) {
-          const across = row.dy - oy;
+          const across = row.y - oy;
           if (Math.abs(across) >= radius) continue;
           const wide = Math.sqrt(radius * radius - across * across);
           const a = Math.max(row.a, ox - wide);
           const b = Math.min(row.b, ox + wide);
           if (b <= a) continue;
           const { sums: s, from } = reads[0][i];
-          addSpan(s, data, from, width, x + a, x + b, 1, pixel);
-          weight += b - a;
+          addSpan(s, data, from, width, x + a, x + b, row.tall, pixel);
+          weight += row.tall * (b - a);
         }
       } else {
         for (const [p, part] of parts.entries()) {
@@ -306,7 +351,7 @@ function gather(planes: Planes, iris: Iris, radius: number): Planes {
               width,
               x + row.a,
               x + row.b,
-              part.weight,
+              part.weight * row.tall,
               pixel,
             );
           }
