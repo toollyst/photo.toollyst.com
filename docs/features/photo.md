@@ -46,7 +46,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(리터치 레이어, 
 
 ## 프로필
 
-**프로필**(라이트룸의 Adobe Color·Vivid 같은 것, 우리 것): Adjust(`adjust`)의 `profile`(standard·vivid·portrait·landscape·neutral·monochrome; 화면 이름 Standard·Vivid·Portraits·Landscapes·Neutral·Monochrome)과 `profileAmount`(0–200, 100이 그대로). 슬라이더 앞에 걸립니다. 프로필마다 숫자 몇 개(톤 곡선의 대비, 색 전체, 색조마다 색·밝기·색조 돌리기, 흑백은 색조마다 밝기가 필터)를 Oklab·선형 빛에서 계산합니다(`adjust/profile.ts`의 `lookOf`, 순수 함수, Vitest). GPU 엔진은 픽셀마다 그 식 그대로(`layers/adjust/gpu.ts`), 8비트 엔진은 `lutFromFunction`으로 만든 17³ 표(바이트로 반올림하지 않은 함수의 float)를 슬라이더 전에 `applyLut`. Standard는 그대로이고 흰색·검정은 늘 그대로. 동기화의 부분 `profile`(Treatment and profile). 화면은 아직(All settings에는 스키마로 나옴).
+**프로필**(라이트룸의 Adobe Color·Vivid 같은 것, 우리 것): Adjust(`adjust`)의 `profile`(standard·vivid·portrait·landscape·neutral·monochrome; 화면 이름 Standard·Vivid·Portraits·Landscapes·Neutral·Monochrome)과 `profileAmount`(0–200, 100이 그대로). 슬라이더 앞에 걸립니다. 프로필마다 숫자 몇 개(톤 곡선의 대비, 색 전체, 색조마다 색·밝기·색조 돌리기, 흑백은 색조마다 밝기가 필터)를 Oklab·선형 빛에서 계산합니다(`adjust/profile.ts`의 `lookOf`, 순수 함수, Vitest). GPU 엔진은 픽셀마다 그 식 그대로(`layers/adjust/gpu.ts`), 8비트 엔진은 `lutFromFunction`으로 만든 17³ 표(바이트로 반올림하지 않은 함수의 float)를 슬라이더 전에 `applyLut`. Standard는 그대로이고 흰색·검정은 늘 그대로. 동기화의 부분 `profile`(Treatment and profile). 화면은 아직(기둥의 값에는 스키마로 나옴).
 
 ## 색 맞추기
 
