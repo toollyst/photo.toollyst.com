@@ -1,0 +1,269 @@
+'use client';
+
+import { ownValue, RAW_TOOL } from '@photo/doc';
+import {
+  cn,
+  follow,
+  type Photo,
+  RESET_ROOM,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
+import type { LevelCounts, NumberProp } from '@photo/engine';
+import { IconButton } from '@photo/ui-fields';
+import { memo, type PointerEvent, useRef, useState } from 'react';
+
+import { type Channel, isEmpty, lostIn } from '../../../shared/lib/histogram';
+import { holdsPhotos } from '../../../shared/lib/other-photos';
+import { useSeen } from '../../../shared/lib/use-seen';
+import {
+  type End,
+  toggleClipping,
+  useClipping,
+} from '../../../shared/model/clipping';
+import {
+  countedStep,
+  useBlankBottom,
+} from '../../../shared/model/counted-picture';
+import { useLevels } from '../../../shared/model/counting';
+import { ColorHistogram, inkOf } from '../../../shared/ui/histogram';
+import { type DevelopRow, developGroups, specOf, startOf } from '../lib/groups';
+import { setValue } from '../model/change';
+import { useRawWait } from '../model/raw-wait';
+
+/**
+ * The value each part of the histogram moves, by where the part ends
+ * across it. Lightroom's five; where exactly they part there isn't said
+ * anywhere we could read, so these places are ours.
+ */
+const ZONES = [
+  { key: 'blacks', until: 0.1 },
+  { key: 'shadows', until: 0.3 },
+  { key: 'exposure', until: 0.7 },
+  { key: 'highlights', until: 0.9 },
+  { key: 'whites', until: 1 },
+] as const;
+type ZoneKey = (typeof ZONES)[number]['key'];
+
+/** Moved less than this, in px, the pointer only passed over it. */
+const SLOP = 4;
+
+const rowOf = (key: ZoneKey, raw: boolean): DevelopRow | undefined =>
+  developGroups(raw)
+    .find(({ id }) => id === 'light')
+    ?.rows.find((row) => row.key === key);
+
+/** Where a pointer is across the box, 0–1. */
+const across = (event: PointerEvent<HTMLElement>) => {
+  const { left, width } = event.currentTarget.getBoundingClientRect();
+  return { at: (event.clientX - left) / width, width };
+};
+
+/**
+ * The parts of the histogram that drag the photo's light: a mouse's and a
+ * pen's. A finger has the same values in the sliders right under it, and
+ * scrolls here; so do the keys.
+ */
+const Zones = memo(function Zones({ photoId }: { photoId: string }) {
+  const t = useT();
+  const { raw, linear, waiting } = useRawWait(photoId);
+  const [over, setOver] = useState<ZoneKey | null>(null);
+  const [dragged, setDragged] = useState<ZoneKey | null>(null);
+  const key = dragged ?? over;
+  const index = ZONES.findIndex((zone) => zone.key === key);
+  const row = key && rowOf(key, raw);
+  const spec = row && specOf(row);
+  const waits = (each: DevelopRow) => !!waiting && each.toolId === RAW_TOOL;
+
+  const zoneAt = (event: PointerEvent<HTMLElement>) => {
+    const { at } = across(event);
+    return ZONES.find(({ until }) => at < until)?.key ?? 'whites';
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    const zone = zoneAt(event);
+    const row = rowOf(zone, raw);
+    const spec = row && (specOf(row) as NumberProp | null);
+    if (!row || !spec || waits(row)) return;
+    event.preventDefault();
+    const { width } = across(event);
+    const { clientX } = event;
+    const now = usePhotoStore.getState().photos[photoId];
+    const from = Number(
+      (now && ownValue(now, row.toolId, row.key)) ?? startOf(row),
+    );
+    const step = spec.step ?? 1;
+    // The whole width is the whole slider.
+    const range = (spec.sliderMax ?? spec.max) - (spec.sliderMin ?? spec.min);
+    setDragged(zone);
+    follow(event, {
+      live: true,
+      of: [],
+      slop: SLOP,
+      move: (moved) => {
+        const to = from + ((moved.clientX - clientX) / width) * range;
+        const whole = Number((Math.round(to / step) * step).toFixed(4));
+        setValue(
+          photoId,
+          row,
+          Math.min(spec.max, Math.max(spec.min, whole)),
+          linear,
+        );
+      },
+      end: () => setDragged(null),
+    });
+  };
+
+  const from = index > 0 ? ZONES[index - 1].until : 0;
+  return (
+    <div
+      aria-hidden="true"
+      data-histogram-zones
+      className="absolute inset-0 cursor-ew-resize touch-pan-y pointer-coarse:cursor-auto"
+      onPointerDown={onPointerDown}
+      onPointerMove={(event) => {
+        if (event.pointerType !== 'touch') setOver(zoneAt(event));
+      }}
+      onPointerLeave={() => setOver(null)}
+    >
+      {row && spec ? (
+        <>
+          <span
+            data-zone={key}
+            style={{
+              left: `${from * 100}%`,
+              right: `${(1 - ZONES[index].until) * 100}%`,
+            }}
+            className="absolute inset-y-0 bg-foreground/10"
+          />
+          <span className="absolute inset-x-7 top-0.5 flex justify-center">
+            <span className="rounded-md bg-background/70 px-1.5 text-2xs leading-4 whitespace-nowrap text-foreground tabular-nums">
+              {waits(row) && waiting === 'reading'
+                ? t('Reading the camera’s data…')
+                : t(spec.label)}
+            </span>
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+});
+
+/** How much is lost at an end, as it is said; never as none when there is some. */
+function percentOf(counts: LevelCounts, end: End): string {
+  const share = (counts[end] / counts.shown) * 100;
+  return share < 0.1 && lostIn(counts, end).length
+    ? '<0.1'
+    : String(Math.round(share * 10) / 10);
+}
+
+/**
+ * One upper corner: whether that end of the tones is lost, in which
+ * channels (`lost`, by name), and the mark over the photo turned on and
+ * off. `percent`: null while nothing is counted. Most counts change neither.
+ */
+const Corner = memo(function Corner({
+  end,
+  lost,
+  percent,
+  className,
+}: {
+  end: End;
+  lost: string;
+  percent: string | null;
+  className?: string;
+}) {
+  const t = useT();
+  const on = useClipping((s) => s[end]);
+  const what = end === 'shadows' ? t('Lost shadows') : t('Lost highlights');
+  const counted = percent !== null;
+  return (
+    <IconButton
+      label={counted ? t('{name}: {percent}%', { name: what, percent }) : what}
+      size="icon-xs"
+      aria-pressed={on}
+      // Not `disabled`: it keeps the focus while another photo comes.
+      aria-disabled={!counted}
+      data-clipping={end}
+      data-lost={lost}
+      onClick={() => counted && toggleClipping(end)}
+      className={cn(
+        'absolute top-0 size-5 rounded-md aria-disabled:opacity-50 pointer-coarse:size-11',
+        'aria-pressed:ring-1 aria-pressed:ring-foreground aria-pressed:ring-inset',
+        className,
+      )}
+      icon={
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 10 10"
+          className="size-2.5!"
+          style={{
+            color: lost ? inkOf(lost.split(' ') as Channel[]) : undefined,
+          }}
+        >
+          <path
+            d="M5 1.5 9 8.5H1Z"
+            fill={lost ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeLinejoin="round"
+          />
+        </svg>
+      }
+    />
+  );
+});
+
+/**
+ * The photo's levels over its values, on dark in either theme, as every
+ * photo editor has it: what is lost shows white there. It follows a value
+ * being dragged; a part of it dragged moves the light it is of; its upper
+ * corners say what is lost and mark it on the photo. What is counted is
+ * the photo's own picture; on a canvas with no photo under it, all of it,
+ * and then nothing here is dragged: the values would only move the canvas.
+ */
+export const PhotoHistogram = memo(
+  function PhotoHistogram({ photo }: { photo: Photo }) {
+    const t = useT();
+    const box = useRef<HTMLDivElement>(null);
+    const seen = useSeen(box);
+    const blank = useBlankBottom(photo.id, holdsPhotos(photo), seen);
+    const levels = useLevels(photo.id, countedStep(photo, blank), {
+      live: true,
+      on: seen,
+    });
+    const counts =
+      levels && blank !== null && !isEmpty(levels, blank) ? levels : null;
+    return (
+      <section aria-label={t('Histogram')} className={RESET_ROOM}>
+        <div
+          ref={box}
+          data-photo-histogram
+          className="dark relative h-20 overflow-hidden rounded-lg border bg-background text-foreground"
+        >
+          {counts ? (
+            <ColorHistogram channels={counts} shown={counts.shown} />
+          ) : null}
+          {counts && !blank ? <Zones photoId={photo.id} /> : null}
+          {(['shadows', 'highlights'] as const).map((end) => (
+            <Corner
+              key={end}
+              end={end}
+              lost={counts ? lostIn(counts, end).join(' ') : ''}
+              percent={counts && percentOf(counts, end)}
+              className={end === 'shadows' ? 'left-0' : 'right-0'}
+            />
+          ))}
+        </div>
+      </section>
+    );
+  },
+  // A value moved is the same steps: only its picture is another, and that
+  // is heard of where it is counted.
+  (a, b) =>
+    a.photo.id === b.photo.id &&
+    holdsPhotos(a.photo) === holdsPhotos(b.photo) &&
+    [true, false].every(
+      (blank) => countedStep(a.photo, blank) === countedStep(b.photo, blank),
+    ),
+);

@@ -24,6 +24,8 @@ export const PHOTO_LAYERS = {
   tone: 'layer:tone',
   presence: 'layer:presence',
   calibration: 'layer:calibration',
+  levels: 'layer:levels',
+  curve: 'layer:curve',
   vignette: 'layer:vignette',
   turn: 'layer:transform',
   cutout: 'layer:cutout',

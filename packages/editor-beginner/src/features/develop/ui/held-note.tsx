@@ -30,7 +30,7 @@ export function HeldNote({
   return (
     <div
       data-held
-      className="sticky top-0 z-10 mt-2 -ml-2 flex flex-wrap items-center gap-2 rounded-lg bg-sidebar p-2 shadow-sm ring-1 ring-border"
+      className="sticky top-(--over,0px) z-10 mt-2 -ml-2 flex flex-wrap items-center gap-2 rounded-lg bg-sidebar p-2 shadow-sm ring-1 ring-border"
     >
       <p
         role="status"

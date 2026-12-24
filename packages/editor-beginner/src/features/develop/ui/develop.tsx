@@ -3,7 +3,6 @@
 import { type OwnValue, ownStepsByTool, RAW_TOOL, type Step } from '@photo/doc';
 import {
   cn,
-  isRawPhoto,
   lookAtCameraData,
   type Photo,
   RESET_ROOM,
@@ -27,6 +26,10 @@ import {
 import { ChevronDownIcon, RotateCcwIcon } from 'lucide-react';
 import { memo, type ReactNode, useEffect } from 'react';
 
+import { aloneWhileAlt } from '../../../shared/model/clipping';
+import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
+import { ownLayer, sameOwnLayer } from '../../../shared/model/layer-values';
+import { putBack } from '../../../shared/model/own-values';
 import {
   allRows,
   type DevelopGroup,
@@ -41,16 +44,15 @@ import {
   secondsOf,
   specOf,
   startOf,
+  startsOf,
   startValues,
 } from '../lib/groups';
-import { putBack, setValue } from '../model/change';
+import { setValue } from '../model/change';
+import { useRawWait } from '../model/raw-wait';
 import { HeldNote } from './held-note';
 import { ProfilePick } from './profile-pick';
 import { RawNote, RawReading } from './raw-note';
 import { WhiteBalance } from './white-balance';
-
-/** What the panel's folds are kept under on this device. */
-const FOLDS = 'develop';
 
 /** The values each of the photo's own layers has, by layer. */
 type Values = ReadonlyMap<string, Readonly<Record<string, unknown>>>;
@@ -181,7 +183,16 @@ function Rows({
     const reading = off && waiting === 'reading' && row.key === 'exposure';
     return (
       <SettingRows key={`${row.toolId} ${row.key}`}>
-        <div className="relative col-span-2 grid grid-cols-subgrid">
+        <div
+          className="relative col-span-2 grid grid-cols-subgrid"
+          onPointerDownCapture={(event) => {
+            const slider =
+              event.target instanceof Element &&
+              event.target.closest('[data-slot="slider"]');
+            if (!row.loses || !slider || event.button !== 0) return;
+            aloneWhileAlt(event.nativeEvent, { photoId, view: row.loses });
+          }}
+        >
           <div
             inert={off}
             className={cn(
@@ -254,6 +265,104 @@ function More({
   );
 }
 
+/** Every value a group shows; Light has the look under them all on its own line. */
+const shownIn = (group: DevelopGroup): readonly DevelopRow[] =>
+  group.id === 'light'
+    ? [PROFILE, PROFILE_AMOUNT, ...rowsOf(group)]
+    : rowsOf(group);
+
+type GroupProps = {
+  photo: Photo;
+  group: DevelopGroup;
+  shown: Shown;
+  open: boolean;
+  moreOpen: boolean;
+  /** Auto for the white balance alone, in the group that has it. */
+  autoWhiteBalance: ReactNode;
+};
+
+/** Whether a group would be drawn the same: none of its layers is another. */
+const sameGroup = (a: GroupProps, b: GroupProps): boolean =>
+  a.photo.id === b.photo.id &&
+  a.group === b.group &&
+  a.open === b.open &&
+  a.moreOpen === b.moreOpen &&
+  a.autoWhiteBalance === b.autoWhiteBalance &&
+  a.shown.waiting === b.shown.waiting &&
+  a.shown.linear === b.shown.linear &&
+  shownIn(a.group).every(
+    ({ toolId, key }) =>
+      a.shown.values.get(toolId) === b.shown.values.get(toolId) &&
+      sameData(a.shown.seconds.get(key), b.shown.seconds.get(key)),
+  ) &&
+  (!a.group.Own || sameOwnLayer(a.photo, b.photo, a.group.rows[0].toolId));
+
+/** One group, folded or open. Drawn again only when a layer of its own changes, so a drag leaves the others. */
+const Group = memo(function Group({
+  photo,
+  group,
+  shown,
+  open,
+  moreOpen,
+  autoWhiteBalance,
+}: GroupProps) {
+  const { values, seconds } = shown;
+  const light = group.id === 'light';
+  const rows = shownIn(group);
+  const second = rows.flatMap(({ key }) => {
+    const each = seconds.get(key);
+    return each ? [{ ...each, value: 0 }] : [];
+  });
+  const back = [...startValues(rows), ...second];
+  const own = group.rows[0].toolId;
+  return (
+    <SettingGroupSection
+      group={group}
+      own
+      open={open}
+      changed={changedIn(rows, values) + second.length}
+      onOpenChange={(open) => setGroupsOpen(DEVELOP_FOLDS, [group.id], open)}
+      onReset={() => putBack(photo.id, back)}
+      aside={
+        light ? (
+          <ProfilePick
+            value={String(valueAt(values, PROFILE))}
+            onChange={(next) => setValue(photo.id, PROFILE, next, null)}
+          />
+        ) : null
+      }
+    >
+      {group.id === 'color' ? (
+        <WhiteBalance photoId={photo.id} auto={autoWhiteBalance} />
+      ) : null}
+      {group.Own ? (
+        <div className={RESET_ROOM}>
+          <group.Own of={ownLayer(photo, own, startsOf(own))} />
+        </div>
+      ) : (
+        <Grid>
+          {light ? <Rows rows={[PROFILE_AMOUNT]} shown={shown} /> : null}
+          <Rows rows={group.rows} shown={shown} />
+        </Grid>
+      )}
+      {group.more ? (
+        <More
+          more={group.more}
+          open={moreOpen}
+          onOpenChange={(open) =>
+            setGroupsOpen(DEVELOP_FOLDS, [group.more?.id ?? ''], open)
+          }
+          changed={changedIn(group.more.rows, values)}
+        >
+          <Grid>
+            <Rows rows={group.more.rows} shown={shown} />
+          </Grid>
+        </More>
+      ) : null}
+    </SettingGroupSection>
+  );
+}, sameGroup);
+
 /**
  * The photo's own light and color, in Lightroom's order: every value in one
  * place, the one Auto, the white balance dropper and an agent set too. Each
@@ -270,20 +379,18 @@ export function Develop({
   autoWhiteBalance: ReactNode;
 }) {
   const t = useT();
-  const raw = isRawPhoto(photo.id);
+  const { raw, linear, waiting } = useRawWait(photo.id);
   const camera = useCameraData(photo.id);
   useEffect(() => lookAtCameraData(photo.id), [photo.id]);
-  const opened = useOpenGroups(FOLDS);
+  const opened = useOpenGroups(DEVELOP_FOLDS);
 
   const steps = ownStepsByTool(photo);
   const values = valuesByTool(steps);
-  const linear = camera?.state === 'ready' ? camera.linear : null;
   const seconds = secondsOf(photo, raw);
   const shown: Shown = {
     photoId: photo.id,
     values,
-    waiting:
-      !raw || linear ? null : camera?.state === 'failed' ? 'failed' : 'reading',
+    waiting,
     linear,
     seconds,
   };
@@ -306,59 +413,17 @@ export function Develop({
       {camera?.state === 'failed' ? (
         <RawNote photoId={photo.id} why={camera.why} />
       ) : null}
-      {developGroups(raw).map((group) => {
-        const light = group.id === 'light';
-        const rows = [
-          ...(light ? [PROFILE, PROFILE_AMOUNT] : []),
-          ...rowsOf(group),
-        ];
-        const second = rows.flatMap(({ key }) => {
-          const each = seconds.get(key);
-          return each ? [{ ...each, value: 0 }] : [];
-        });
-        const back = [...startValues(rows), ...second];
-        return (
-          <SettingGroupSection
-            key={group.id}
-            group={group}
-            own
-            open={opened[group.id] ?? group.open}
-            changed={changedIn(rows, values) + second.length}
-            onOpenChange={(open) => setGroupsOpen(FOLDS, [group.id], open)}
-            onReset={() => putBack(photo.id, back)}
-            aside={
-              light ? (
-                <ProfilePick
-                  value={String(valueAt(values, PROFILE))}
-                  onChange={(next) => setValue(photo.id, PROFILE, next, null)}
-                />
-              ) : null
-            }
-          >
-            {group.id === 'color' ? (
-              <WhiteBalance photoId={photo.id} auto={autoWhiteBalance} />
-            ) : null}
-            <Grid>
-              {light ? <Rows rows={[PROFILE_AMOUNT]} shown={shown} /> : null}
-              <Rows rows={group.rows} shown={shown} />
-            </Grid>
-            {group.more ? (
-              <More
-                more={group.more}
-                open={opened[group.more.id] ?? false}
-                onOpenChange={(open) =>
-                  setGroupsOpen(FOLDS, [group.more?.id ?? ''], open)
-                }
-                changed={changedIn(group.more.rows, values)}
-              >
-                <Grid>
-                  <Rows rows={group.more.rows} shown={shown} />
-                </Grid>
-              </More>
-            ) : null}
-          </SettingGroupSection>
-        );
-      })}
+      {developGroups(raw).map((group) => (
+        <Group
+          key={group.id}
+          photo={photo}
+          group={group}
+          shown={shown}
+          open={opened[group.id] ?? group.open}
+          moreOpen={!!group.more && (opened[group.more.id] ?? false)}
+          autoWhiteBalance={group.id === 'color' ? autoWhiteBalance : null}
+        />
+      ))}
       <div className={RESET_ROOM}>
         <Button
           type="button"

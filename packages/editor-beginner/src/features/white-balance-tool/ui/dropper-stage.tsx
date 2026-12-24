@@ -19,20 +19,15 @@ import {
   useState,
 } from 'react';
 
+import {
+  inside,
+  placeByKey,
+  placeOn,
+  useStageFocus,
+} from '../../../shared/lib/stage-places';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { triedHeld } from '../../../shared/model/held';
 import { Loupe, type LoupeAt } from './loupe';
-
-/** A key moves the place this far (a share of the photo), with ⇧ ten times. */
-const STEP = 0.002;
-const ARROWS: Record<string, readonly [number, number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
-
-const inside = (value: number) => Math.min(1, Math.max(0, value));
 
 /**
  * The white balance dropper over the photo: a loupe beside the pointer, over
@@ -48,20 +43,7 @@ export function DropperStage({ photoId }: ToolStageProps) {
   /** The finger or button that is down. */
   const pressed = useRef<number | null>(null);
 
-  // The keyboard goes to the photo, and back to what it was on after.
-  useEffect(() => {
-    const before = document.activeElement;
-    const own = stage.current;
-    own?.focus({ preventScroll: true });
-    return () => {
-      const lost =
-        document.activeElement === own ||
-        document.activeElement === document.body;
-      if (lost && before instanceof HTMLElement && before.isConnected) {
-        before.focus({ preventScroll: true });
-      }
-    };
-  }, []);
+  useStageFocus(stage);
 
   // A second finger zooms: what the first was on is not picked.
   useEffect(() => {
@@ -83,13 +65,8 @@ export function DropperStage({ photoId }: ToolStageProps) {
     top: number,
     finger = false,
   ): LoupeAt | null => {
-    const box = stage.current?.getBoundingClientRect();
-    if (!box?.width || !box.height) return null;
-    const x = (left - box.left) / box.width;
-    const y = (top - box.top) / box.height;
-    return x < 0 || y < 0 || x > 1 || y > 1
-      ? null
-      : { x, y, left, top, finger };
+    const place = placeOn(stage.current, left, top);
+    return place && { ...place, left, top, finger };
   };
   const placeAt = (event: PointerEvent) =>
     placeOf(event.clientX, event.clientY, event.pointerType !== 'mouse');
@@ -122,20 +99,14 @@ export function DropperStage({ photoId }: ToolStageProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const arrow = ARROWS[event.key];
-    if (arrow) {
-      event.preventDefault();
-      event.stopPropagation();
-      const box = stage.current?.getBoundingClientRect();
+    const place = placeByKey(event, at);
+    const box = stage.current?.getBoundingClientRect();
+    if (place) {
       if (!box) return;
-      const by = STEP * (event.shiftKey ? 10 : 1);
-      const x = inside((at?.x ?? 0.5) + (at ? arrow[0] * by : 0));
-      const y = inside((at?.y ?? 0.5) + (at ? arrow[1] * by : 0));
       setAt({
-        x,
-        y,
-        left: box.left + x * box.width,
-        top: box.top + y * box.height,
+        ...place,
+        left: box.left + place.x * box.width,
+        top: box.top + place.y * box.height,
         finger: false,
       });
     } else if ((event.key === 'Enter' || event.key === ' ') && at) {

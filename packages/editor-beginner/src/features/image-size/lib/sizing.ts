@@ -2,23 +2,20 @@ import {
   type ImageSizePlan,
   type ImageSizing,
   imageSizing,
-  isStepOn,
   type PhotoDocument,
   type PrintCheck,
   printCheck,
-  withoutSizing,
 } from '@photo/doc';
 import { type Photo, photoOrigin } from '@photo/editor';
 import { editableSize, type Size } from '@photo/engine';
+
+import { holdsPhotos } from '../../../shared/lib/other-photos';
 
 /** Whether this device edits a picture this large as it is. */
 export function fits(size: Size): boolean {
   const kept = editableSize(size);
   return kept.width === size.width && kept.height === size.height;
 }
-
-/** The canvas steps that put other photos on the bottom. */
-const PICTURES: readonly string[] = ['layer:collage', 'layer:panorama'];
 
 /**
  * Whether what is enlarged is a canvas this app made (a new canvas, a
@@ -28,11 +25,7 @@ const PICTURES: readonly string[] = ['layer:collage', 'layer:panorama'];
 export const isBlankBottom = (
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   origin: string | undefined,
-): boolean =>
-  origin === 'canvas' &&
-  !withoutSizing(photo).steps.some(
-    (step) => PICTURES.includes(step.toolId) && isStepOn(photo, step),
-  );
+): boolean => origin === 'canvas' && !holdsPhotos(photo);
 
 export const blankBottom = (photo: Photo) =>
   isBlankBottom(photo, photoOrigin(photo.id)?.kind);

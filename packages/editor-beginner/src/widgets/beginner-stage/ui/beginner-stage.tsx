@@ -21,6 +21,7 @@ import type { CSSProperties } from 'react';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
+import { ClippingMarks } from './clipping-marks';
 
 const selectNothing = (photoId: string) =>
   selectOne(photoId, { kind: 'output' });
@@ -126,6 +127,10 @@ export function BeginnerStage({
               {frame.width} × {frame.height}
             </span>
           </p>
+          <ClippingMarks
+            photo={photo}
+            away={still || cropping || edit.overInput || edit.firstLooking}
+          />
           {cropping || still ? null : (
             // The photo itself, where nothing on it is pressed.
             <div

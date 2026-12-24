@@ -10,11 +10,13 @@ import {
   useT,
 } from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
+import type { CSSProperties } from 'react';
 
 import { CutOut } from '../../../features/cut-out';
-import { Develop } from '../../../features/develop';
+import { Develop, PhotoHistogram } from '../../../features/develop';
 import { ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
+import { useLayout } from '../../../shared/lib/use-layout';
 import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
 import { BarChip } from '../../../shared/ui/glass';
@@ -26,6 +28,9 @@ import {
   FeatureValues,
 } from './features';
 import { toolsIn } from './tool-row';
+
+/** The histogram over the photo's values, with the room round it. */
+const HISTOGRAM = '5.75rem';
 
 /** The tools of the one in hand's group, to take another of them; nothing when it is alone. */
 export function GroupTools({
@@ -71,9 +76,20 @@ function Options({ photoId, tool }: { photoId: string; tool: HeldTool }) {
 function TargetValues({ photo }: { photo: Photo }) {
   const t = useT();
   const { target } = useTarget(photo);
+  const beside = useLayout() === 'wide';
   if (target.kind === 'photo') {
     return (
       <>
+        <div
+          className={cn(
+            'pb-2',
+            // Over what scrolls under it, to the column's edges.
+            beside &&
+              'sticky -top-1 z-20 -mt-1 -mr-2 -ml-4 bg-sidebar pt-1 pr-2 pl-4',
+          )}
+        >
+          <PhotoHistogram photo={photo} />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <AutoButton photo={photo} />
           <CutOut photo={photo} />
@@ -143,6 +159,10 @@ export function Values({
 }) {
   const { target } = useTarget(photo);
   const view = useOpenedView(photo.id);
+  // The histogram stays on top beside the photo; where the values have
+  // little height, under it, it scrolls with them.
+  const over =
+    useLayout() === 'wide' && !tool && !view && target.kind === 'photo';
   const of =
     tool?.id ??
     (target.kind === 'step'
@@ -153,8 +173,13 @@ export function Values({
       data-bar={of}
       // Another thing's values start at their top.
       key={`${of} ${target.kind === 'step' ? target.step.id : ''} ${view}`}
+      style={{ '--over': over ? HISTOGRAM : '0px' } as CSSProperties}
       className={cn(
-        'min-h-0 flex-1 overflow-y-auto px-4 pt-1 pr-2 pb-4 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
+        // Its own height is what the curve in it is made to fit; a tool's
+        // sheet on a phone is as tall as its options.
+        !tool && '[container-type:size]',
+        // What stays on top in it is under the column's own edge.
+        'isolate min-h-0 flex-1 scroll-pt-(--over) overflow-y-auto px-4 pt-1 pr-2 pb-4 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
         className,
       )}
     >

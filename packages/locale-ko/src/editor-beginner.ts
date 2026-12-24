@@ -308,6 +308,28 @@ export const editorBeginner: Messages = {
   'Reading the camera’s data…': '카메라 데이터 읽는 중…',
   'Exposure, temperature and tint wait for it.':
     '노출, 색온도, 틴트는 그때까지 움직일 수 없습니다.',
+  Histogram: '히스토그램',
+  'Lost shadows': '잘린 섀도',
+  'Lost highlights': '잘린 하이라이트',
+  '{name}: {percent}%': '{name}: {percent}%',
+  // shared/ui: levels, curves
+  'Auto levels': '자동 레벨',
+  'Reset input levels': '입력 레벨 처음으로',
+  'Reset output levels': '출력 레벨 처음으로',
+  'What the curve shows': '커브에 보일 것',
+  Ranges: '구간',
+  'Curve of the ranges': '구간 커브',
+  'Curve highlights': '커브 하이라이트',
+  'Curve lights': '커브 밝은 톤',
+  'Curve darks': '커브 어두운 톤',
+  'Curve shadows': '커브 섀도',
+  'Reset the ranges': '구간 처음으로',
+  'Reset where the ranges part': '구간 경계 처음으로',
+  // features/curve-pick-tool
+  'Pick a tone on the photo': '사진에서 톤 찍기',
+  'There is no photo under what you see': '보이는 것 밑에 사진이 없습니다',
+  'This curve is on the empty canvas. Select what is on it and add Curves over it.':
+    '이 커브는 빈 캔버스에 걸려 있습니다. 위에 얹은 것을 고르고 그 위에 커브를 추가하세요.',
   // features/white-balance-tool
   'Pick what should be gray': '회색이어야 할 곳 고르기',
   'Nothing here': '비어 있음',

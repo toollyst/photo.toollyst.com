@@ -3,6 +3,11 @@ import { paintPart } from '../../../features/paint-part';
 import { shapePart } from '../../../features/shape-part';
 import { textPart } from '../../../features/text-part';
 import {
+  curvePart,
+  levelsPart,
+  thresholdPart,
+} from '../../../features/tone-parts';
+import {
   type OwnPart,
   ownParts,
   registerOwnParts,
@@ -14,6 +19,9 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   shapePart,
   paintPart,
   boardPart,
+  levelsPart,
+  curvePart,
+  thresholdPart,
 ];
 
 // These, unless the distribution registered its own first.

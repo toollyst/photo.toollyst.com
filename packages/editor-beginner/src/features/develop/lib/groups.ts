@@ -14,14 +14,19 @@ import {
   sameData,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import type { ComponentType } from 'react';
 
 import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
+import type { End } from '../../../shared/model/clipping';
+import type { LayerValues } from '../../../shared/model/layer-values';
+import { CURVE_SHOWN, CurveEditor } from '../../../shared/ui/curve-editor';
+import { LEVELS_SHOWN, LevelsEditor } from '../../../shared/ui/levels-editor';
 
 /*
  * What the develop panel has, in order: groups of the photo's own values,
- * each in one place. A new group, or a value in one, is a line here: the
- * curve and levels, then color mixing, detail and noise, then the lens go
- * between Effects and Calibration; the grain after the vignette.
+ * each in one place. A new group, or a value in one, is a line here: color
+ * mixing, detail and noise, then the lens go between Curve and
+ * Calibration; the grain after the vignette.
  */
 
 /** One value of the panel. */
@@ -36,6 +41,8 @@ export type DevelopRow = {
   start?: unknown;
   /** Its slider's band of color. */
   track?: string;
+  /** The end of the tones it can push out: shown alone while ⌥ is held in a drag of it. */
+  loses?: End;
 };
 
 export type DevelopGroup = {
@@ -44,11 +51,17 @@ export type DevelopGroup = {
   /** Open until folded by hand. */
   open: boolean;
   rows: readonly DevelopRow[];
+  /**
+   * What shows its values in place of a row each: one layer's, with the
+   * histogram they are set by. They are still its rows, for what is
+   * changed, put back and held.
+   */
+  Own?: ComponentType<{ of: LayerValues }>;
   /** More of its last value, folded under it. */
   more?: { id: string; label: string; rows: readonly DevelopRow[] };
 };
 
-const { adjust, presence, calibration, vignette } = PHOTO_LAYERS;
+const { adjust, presence, calibration, levels, curve, vignette } = PHOTO_LAYERS;
 
 /** The look under every value, on Light's own line, and how much of it. */
 export const PROFILE: DevelopRow = { toolId: adjust, key: 'profile' };
@@ -71,12 +84,12 @@ const groupsFor = (raw: boolean): readonly DevelopGroup[] => [
     label: msg('Light'),
     open: true,
     rows: [
-      placed('exposure', raw),
+      placed('exposure', raw, { loses: 'highlights' }),
       placed('contrast', raw),
-      placed('highlights', raw),
-      placed('shadows', raw),
-      placed('whites', raw),
-      placed('blacks', raw),
+      placed('highlights', raw, { loses: 'highlights' }),
+      placed('shadows', raw, { loses: 'shadows' }),
+      placed('whites', raw, { loses: 'highlights' }),
+      placed('blacks', raw, { loses: 'shadows' }),
       { toolId: adjust, key: 'brightness' },
       ...(raw ? [{ toolId: RAW_TOOL, key: 'auto' }] : []),
     ],
@@ -139,6 +152,25 @@ const groupsFor = (raw: boolean): readonly DevelopGroup[] => [
         },
       ],
     },
+  },
+  {
+    id: 'levels',
+    label: msg('Levels'),
+    open: false,
+    rows: LEVELS_SHOWN.map((key) => ({
+      toolId: levels,
+      key,
+      // The points found are to be seen, so its layer's Automatic starts off.
+      ...(key === 'auto' ? { start: false } : {}),
+    })),
+    Own: LevelsEditor,
+  },
+  {
+    id: 'curve',
+    label: msg('Curves'),
+    open: false,
+    rows: CURVE_SHOWN.map((key) => ({ toolId: curve, key })),
+    Own: CurveEditor,
   },
   {
     id: 'calibration',
@@ -222,7 +254,7 @@ export const specOf = onceARow(({ toolId, key, name }): PropSpec | null => {
   } as PropSpec;
 });
 
-/** Whether a value stands in the panel now, beside the others of its layer (none yet: its defaults): some do only with another (a profile's amount). */
+/** Whether a value stands in the panel now, beside the others of its layer (none yet: where they start): some do only with another (a profile's amount). */
 export function isShown(
   row: DevelopRow,
   values: Readonly<Record<string, unknown>> | undefined,
@@ -230,7 +262,10 @@ export function isShown(
   const spec = specOf(row);
   if (!spec?.visible) return !!spec;
   const tool = getTool(row.toolId);
-  return !!tool && spec.visible(values ?? defaultValues(tool));
+  return (
+    !!tool &&
+    spec.visible(values ?? { ...defaultValues(tool), ...startsOf(row.toolId) })
+  );
 }
 
 /** The values of rows put back to where the panel starts them, for doc's resets. */

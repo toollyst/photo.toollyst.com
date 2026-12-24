@@ -3,12 +3,12 @@
 import { useT } from '@photo/editor';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { meanOf, REACH } from '../../../shared/lib/mean-color';
+
 /** Pixels across it, each this many CSS px. */
 const ACROSS = 11;
 const ZOOM = 10;
 const SIDE = ACROSS * ZOOM;
-/** The pixels read round the middle, each way: what the dropper takes. */
-const REACH = 2;
 /** Under the picture, its color in numbers. */
 const WORDS = 26;
 /** From the pointer: a mouse's is in the way of nothing, a finger hides what is under it. */
@@ -90,14 +90,7 @@ export function Loupe({ picture, at }: { picture: ImageBitmap; at: LoupeAt }) {
       side,
       side,
     );
-    const sum = [0, 0, 0];
-    let weight = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const alpha = data[i + 3] / 255;
-      for (let c = 0; c < 3; c++) sum[c] += data[i + c] * alpha;
-      weight += alpha;
-    }
-    setColor(weight ? sum.map((v) => Math.round(v / weight)) : null);
+    setColor(meanOf(data));
   }, [picture, x, y]);
 
   return (
