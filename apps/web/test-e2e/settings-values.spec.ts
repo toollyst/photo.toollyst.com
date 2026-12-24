@@ -320,6 +320,30 @@ test('follows what is selected: its name and values, from the top, nothing half 
   expect(await marks(panel)).toEqual([]);
 });
 
+test('a number only passed through stays as it is: a box shows it rounded', async ({
+  page,
+}) => {
+  const placement = {
+    x: 0.12345,
+    y: 0.23456,
+    width: 0.34567,
+    height: 0.45678,
+    rotation: 12.3456,
+  };
+  const id = await opened(page, 'layer:shape', { placement });
+  const before = (await values(page, id)).placement;
+  expect(before).toMatchObject(placement);
+  await fold(page, 'Placement').click();
+  for (const side of ['left', 'top', 'width', 'height', 'rotation']) {
+    const box = number(panelOf(page), `Placement ${side}`);
+    await box.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(box).not.toBeFocused();
+  }
+  expect((await values(page, id)).placement).toEqual(before);
+});
+
 test('several layers picked at once show no one layer’s values', async ({
   page,
 }) => {

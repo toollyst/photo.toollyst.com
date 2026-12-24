@@ -31,9 +31,9 @@ export function NumberInput({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = (text: string) => {
-    const n = Number(text);
-    if (text.trim() !== '' && Number.isFinite(n))
-      onChange(Math.max(min, Math.min(max, n)));
+    const n = Math.max(min, Math.min(max, Number(text)));
+    // Only passed through: `value` may be a rounded look at the real one.
+    if (text.trim() !== '' && Number.isFinite(n) && n !== value) onChange(n);
     setDraft(null);
   };
   return (
