@@ -1,0 +1,9 @@
+name: Mac queue
+on: { push: { branches: [mac-queue-test] } }
+permissions: { contents: read }
+jobs:
+  free:
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps: [{ run: 'sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu' }]
