@@ -116,7 +116,7 @@ test('an opened photo shows in the Beginner editor, the AI at the dock’s end',
     '80 × 60',
   );
   await expect(layerRows(page)).toHaveCount(1);
-  const dock = page.getByRole('toolbar', { name: 'Tools' });
+  const dock = page.getByRole('toolbar', { name: 'Tools', exact: true });
   for (const name of ['Select', 'Hand tool', 'Brush', 'Text', 'Add']) {
     await expect(dock.getByRole('button', { name, exact: true })).toBeVisible();
   }

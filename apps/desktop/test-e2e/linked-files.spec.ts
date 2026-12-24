@@ -85,7 +85,7 @@ async function keptWork(
 /** Puts a picture file on the photo with Add › Images › From your files. */
 async function placeFromFiles(page: Page, path: string) {
   await page
-    .getByRole('toolbar', { name: 'Tools' })
+    .getByRole('toolbar', { name: 'Tools', exact: true })
     .getByRole('button', { name: 'Add' })
     .click();
   const sheet = page.getByRole('dialog', { name: 'Add' });

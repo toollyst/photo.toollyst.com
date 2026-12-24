@@ -36,9 +36,11 @@ const INVERT = {
 
 /** The AI's orb at the dock's end, named by its state. */
 const orb = (page: import('@playwright/test').Page) =>
-  page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', {
-    name: /^AI · /,
-  });
+  page
+    .getByRole('toolbar', { name: 'Tools', exact: true })
+    .getByRole('button', {
+      name: /^AI · /,
+    });
 
 test('Claude Code connects with the line Start with AI gives, and its suggestion waits for Keep all', async ({
   launch,
