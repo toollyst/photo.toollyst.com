@@ -1,7 +1,7 @@
 # The fill's match (E-18) on a Mac runner, the build before it and the one
-# with it by turns: the GPU's own time by pass over a large hole at 24 MP,
-# which the user's Mac is to judge once (docs/build/items/E-18.md, 9); the
-# whole's time says little on a machine this busy. Run only when
+# with it by turns: a large hole at 24 MP, which the user's Mac is to judge
+# once (docs/build/items/E-18.md, 9), many times over: the machine is busy
+# (the least of them says most) and its adapter times no passes. Run only when
 # `.github/e18/run` changes, in a group of its own. Gone once it is read.
 name: E-18 by turns
 
@@ -71,16 +71,17 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          for turn in 1 2 3; do for build in a b; do
-            OUT=out-$build PERF_COMMIT=$build PERF_FILE="$OUT_E18/passes-$build$turn.json" pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line || true
+          for turn in 1 2; do for build in a b; do
+            OUT=out-$build PERF_COMMIT=$build PERF_FILE="$OUT_E18/hole-$build$turn.json" pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line || true
           done; done | tee -a "$OUT_E18/turns.log"
         env:
-          PERF_ONLY: passes
+          PERF_ONLY: layers
+          PERF_PASSES: '8'
           PERF_SIZES: 24mp
           PERF_ROWS: inpaint large hole
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: e18-passes
+          name: e18-runs
           path: e18
           retention-days: 30
