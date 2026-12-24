@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import type { JsonObject } from '@photo/director-mcp';
 import { connectHttp } from '@photo/director-mcp-http/testing';
 import { decodeTiffFloat } from '@photo/engine/testing';
 import { pixelPng } from '@photo/test-assets';
@@ -70,7 +71,7 @@ test('an HDR photo saved as a JPEG and an AVIF opens again with its light past w
   await closeSettings(page);
   const agent = await connectHttp(url, token);
 
-  const call = async (name: string, args: Record<string, unknown>) => {
+  const call = async (name: string, args: JsonObject) => {
     const result = await agent.callTool(name, args);
     expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
     const [{ text }] = result.content as { text: string }[];
