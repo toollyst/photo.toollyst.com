@@ -11,16 +11,11 @@ import {
 
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
-import { ownStep, setToolProp } from './edits';
-import {
-  ADJUST_TOOL,
-  type ExposurePorts,
-  MEASURE_SIDE,
-  ownIndex,
-  ownSettings,
-} from './exposure';
+import { setToolProp } from './edits';
+import { ADJUST_TOOL, type ExposurePorts, MEASURE_SIDE } from './exposure';
 import { guarded } from './flow-reads';
 import type { FlowProblem, Prepared } from './flows';
+import { ownSettings, ownStep } from './own';
 
 /*
  * Lightroom's Auto (Basic › Auto, and White Balance › Auto): the photo's own
@@ -112,7 +107,6 @@ export function setAutoValues(
       toolId,
       path: `layer.${key}`,
       value,
-      index: ownIndex(now),
       others,
     });
     if (!set) continue;

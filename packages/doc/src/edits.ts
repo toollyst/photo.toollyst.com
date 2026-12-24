@@ -15,6 +15,7 @@ import { placedBox } from './align';
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
 import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
 import { placeBox } from './linked-mask';
+import { ownIndex, ownStep } from './own';
 import {
   BOARD_TOOL,
   groupChain,
@@ -882,20 +883,11 @@ export function editStepProp(
 }
 
 /**
- * The photo's own step of a tool: one of its own, not in a look, a recipe
- * or a layer.
- */
-export const ownStep = (
-  photo: Pick<PhotoDocument, 'steps'>,
-  toolId: string,
-): Step | undefined =>
-  photo.steps.find((step) => step.toolId === toolId && !step.groupId);
-
-/**
  * Sets a layer prop of the photo's own step of a tool (`ownStep`), adding
- * the step at `index` (with the value) when the photo has none: a slider
- * that adds its tool on the first move, the selection as it was. Adding and
- * moving share a key, so one drag is one undo.
+ * the step (with the value) when the photo has none, in its place among
+ * the photo's own (`ownIndex`) or at `index`: a slider that adds its tool
+ * on the first move, the selection as it was. Adding and moving share a
+ * key, so one drag is one undo.
  */
 export function setToolProp(
   photo: PhotoDocument,
@@ -903,13 +895,13 @@ export function setToolProp(
     toolId,
     path,
     value,
-    index,
+    index = ownIndex(photo, toolId),
     others,
   }: {
     toolId: string;
     path: string;
     value: unknown;
-    index: number;
+    index?: number;
     others: string[];
   },
 ): Edit<string> | null {
@@ -1043,34 +1035,6 @@ export function removeStep(photo: PhotoDocument, index: number): Edit | null {
     label: `Remove ${toolName(step.toolId)}`,
     steps,
     selection,
-    result: undefined,
-  };
-}
-
-/**
- * Removes the photo's own steps of these tools at once (one undo), reset
- * together; a look's or a layer's are left. The selection goes to the photo
- * when it was on one.
- */
-export function removeTools(
-  photo: PhotoDocument,
-  toolIds: readonly string[],
-  label = 'Reset',
-): Edit | null {
-  const steps = photo.steps.filter(
-    (step) => step.groupId || !toolIds.includes(step.toolId),
-  );
-  if (steps.length === photo.steps.length) return null;
-  const wasSelected =
-    photo.selection.kind === 'step' &&
-    !steps.some(
-      (step) =>
-        photo.selection.kind === 'step' && step.id === photo.selection.stepId,
-    );
-  return {
-    label,
-    steps,
-    selection: wasSelected ? { kind: 'source' } : photo.selection,
     result: undefined,
   };
 }

@@ -6,6 +6,7 @@ import { type Edit, toolStep } from './edit';
 import { editStepProps } from './edits';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
+import { RAW_TOOL } from './read';
 
 /*
  * Lightroom's Basic panel on a camera RAW: the photo developed again from
@@ -13,8 +14,6 @@ import type { Flow, PhotoPorts } from './flows';
  * the file) by one Camera RAW step, first of all the steps, so crops and
  * every layer start from it.
  */
-
-export const RAW_TOOL = 'layer:raw';
 
 /** What Camera RAW sets; left out, a setting stays. */
 export type RawSettings = RawDevelop;
@@ -38,13 +37,19 @@ export function developRawEdit(
   const given = KEYS.filter((key) => settings[key] !== undefined).map(
     (key): [string, unknown] => [`layer.${key}`, settings[key]],
   );
+  // A slider that adds the step on its first move: one drag, one undo.
+  const live = given.length
+    ? { key: `raw:${given.map(([path]) => path).join(',')}`, live: true }
+    : {};
   const step = rawStep(photo);
   if (step) {
     const edits = linear
       ? [...given, ['layer.linear', linear] as [string, unknown]]
       : given;
     const changed = edits.length ? editStepProps(photo, step.id, edits) : null;
-    return changed && { ...changed, label: 'Camera RAW', result: step.id };
+    return (
+      changed && { ...changed, ...live, label: 'Camera RAW', result: step.id }
+    );
   }
   const tool = getTool(RAW_TOOL);
   if (!linear || !tool) return null;
@@ -60,6 +65,7 @@ export function developRawEdit(
     label: 'Camera RAW',
     steps: [added, ...photo.steps],
     selection: photo.selection,
+    ...live,
     result: added.id,
   };
 }

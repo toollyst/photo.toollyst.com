@@ -3,6 +3,7 @@ import {
   groupChain,
   groupSpan,
   insertStep,
+  ownEnd,
   ownStep,
   type PhotoDocument,
   type Step,
@@ -12,7 +13,7 @@ import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
 import type { FormValues } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { onPhotoIndex, PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
+import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
 
 /*
  * Where an adjustment or an effect from the Add sheet goes: right over what
@@ -35,7 +36,7 @@ function overOutermost(
 /** The index an adjustment goes at, by what is selected. */
 export function overIndex(photo: Photo): number {
   const { selection, steps } = photo;
-  if (selection.kind === 'source') return onPhotoIndex(photo);
+  if (selection.kind === 'source') return ownEnd(photo);
   if (selection.kind === 'group') {
     return overOutermost(photo, selection.groupId) ?? steps.length;
   }
@@ -43,7 +44,7 @@ export function overIndex(photo: Photo): number {
   const index = steps.findIndex((step) => step.id === selection.stepId);
   if (index < 0) return steps.length;
   // A crop, a turn, Camera RAW: the photo's own, under every adjustment.
-  if (stepZone(steps[index]) === 'canvas') return onPhotoIndex(photo);
+  if (stepZone(steps[index]) === 'canvas') return ownEnd(photo);
   return overOutermost(photo, steps[index].groupId) ?? index + 1;
 }
 

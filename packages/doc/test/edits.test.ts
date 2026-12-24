@@ -15,7 +15,6 @@ import {
   type PhotoDocument,
   removeGroup,
   removeStep,
-  removeTools,
   sameSteps,
   setToolProp,
   settle,
@@ -210,21 +209,6 @@ describe('steps', () => {
     photo = after(photo, removeStep(photo, 0));
     expect(photo.selection).toEqual({ kind: 'output' });
     expect(tools(photo)).toEqual(['layer:blur']);
-  });
-
-  it('removes every step of some tools in one edit, and the selection with them', () => {
-    // Each on its own (with a tool selected, the next would join it).
-    const apart = (doc: PhotoDocument) =>
-      frozen({ ...doc, selection: { kind: 'output' } as const });
-    let photo = add(apart(add(frozen(EMPTY), 'layer:blur')), 'layer:adjust');
-    photo = add(apart(photo), 'layer:vignette');
-    // [blur, adjust, vignette (selected)]
-    const edit = removeTools(photo, ['layer:adjust', 'layer:vignette']);
-    expect(edit?.label).toBe('Reset');
-    photo = after(photo, edit);
-    expect(tools(photo)).toEqual(['layer:blur']);
-    expect(photo.selection).toEqual({ kind: 'source' });
-    expect(removeTools(photo, ['layer:adjust'])).toBeNull();
   });
 
   it('moves a step, and not at all onto itself', () => {

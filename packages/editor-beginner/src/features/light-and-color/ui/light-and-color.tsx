@@ -1,6 +1,6 @@
 'use client';
 
-import { ownStep, removeTools } from '@photo/doc';
+import { startOver } from '@photo/doc';
 import {
   type Photo,
   SettingRows,
@@ -23,7 +23,7 @@ import { RESET, SETTINGS, settingValue } from '../lib/settings';
  */
 export function LightAndColor({ photo }: { photo: Photo }) {
   const t = useT();
-  const changed = RESET.some((tool) => ownStep(photo, tool));
+  const changed = startOver(photo, RESET) !== null;
   return (
     <section aria-label={t('Light and color')}>
       <h3 className="flex h-10 items-center text-xs font-medium whitespace-nowrap">
@@ -72,7 +72,7 @@ export function LightAndColor({ photo }: { photo: Photo }) {
           if (!changed) return;
           usePhotoStore
             .getState()
-            .edit(photo.id, (now) => removeTools(now, RESET));
+            .edit(photo.id, (now) => startOver(now, RESET));
         }}
       >
         <RotateCcwIcon />

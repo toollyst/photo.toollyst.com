@@ -1,13 +1,17 @@
-import { insertStep, ownStep, type Step, setToolProp } from '@photo/doc';
+import {
+  insertStep,
+  ownIndex,
+  ownStep,
+  type Step,
+  setToolProp,
+} from '@photo/doc';
 import {
   layerFrame,
-  type Photo,
   placeText,
   putDown,
   selectOne,
   toggleTool,
   usePhotoStore,
-  zoneSpans,
 } from '@photo/editor';
 
 import { useBeginner } from '../model/beginner';
@@ -30,18 +34,6 @@ export function photoStep(photoId: string, toolId: string): Step | undefined {
 }
 
 /**
- * Where a photo's own layer goes: right on the photo, under every layer
- * with things on it (text, shapes, pictures), after the photo's others.
- */
-export function onPhotoIndex(photo: Photo): number {
-  const [start, end] = zoneSpans(photo).layer;
-  for (let index = start; index < end; index++) {
-    if (photo.groups[photo.steps[index].groupId ?? '']?.board) return index;
-  }
-  return end;
-}
-
-/**
  * The photo's own step of a layer kind, added right on the photo when it
  * has none (what is selected stays, so the next is its own too). Returns
  * its id.
@@ -56,7 +48,7 @@ export function ensurePhotoStep(
     usePhotoStore.getState().edit(photoId, (photo, others) => {
       const added = insertStep(photo, {
         toolId,
-        index: onPhotoIndex(photo),
+        index: ownIndex(photo, toolId),
         others,
       });
       return added && { ...added, selection: photo.selection };
@@ -73,18 +65,14 @@ export function setPhotoProp(
   toolId: string,
   path: string,
   value: unknown,
-  /** Where the layer goes when it is new; right on the photo by default. */
-  at: (photo: Photo) => number = onPhotoIndex,
+  /** Where the layer goes when it is new; its place among the photo's own by default. */
+  index?: number,
 ) {
-  usePhotoStore.getState().edit(photoId, (photo, others) =>
-    setToolProp(photo, {
-      toolId,
-      path,
-      value,
-      index: at(photo),
-      others,
-    }),
-  );
+  usePhotoStore
+    .getState()
+    .edit(photoId, (photo, others) =>
+      setToolProp(photo, { toolId, path, value, index, others }),
+    );
 }
 
 /** Puts a prop of the photo's own layer back, one undo of its own right after a drag too. */
@@ -95,7 +83,6 @@ export function resetPhotoProp(photoId: string, toolId: string, path: string) {
       toolId,
       path,
       value: 0,
-      index: onPhotoIndex(photo),
       others,
     });
     return edit && { ...edit, key: undefined, live: undefined };
@@ -108,7 +95,7 @@ export function resetPhotoProp(photoId: string, toolId: string, path: string) {
  * crop, its frame on the photo) stays selected, as with every photo layer.
  */
 export function setTurnProp(photoId: string, prop: string, value: unknown) {
-  setPhotoProp(photoId, PHOTO_LAYERS.turn, `layer.${prop}`, value, () => 0);
+  setPhotoProp(photoId, PHOTO_LAYERS.turn, `layer.${prop}`, value, 0);
 }
 
 /** The photo (its bottom layer) selected alone. */

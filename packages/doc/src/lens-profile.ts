@@ -2,8 +2,8 @@ import type { LensProfile } from '@photo/engine';
 
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
-import { ownStep, setToolProp } from './edits';
-import { ownIndex } from './exposure';
+import { setToolProp } from './edits';
+import { ownStep } from './own';
 
 /*
  * Lightroom's Enable Profile Corrections: the photo's own Lens correction
@@ -20,7 +20,7 @@ export type ProfileAmounts = { distortion?: number; vignetting?: number };
 
 /** The photo's lens profile, null when it has none on. */
 export const lensProfileOf = (
-  photo: Pick<PhotoDocument, 'steps'>,
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
 ): LensProfile | null =>
   (ownStep(photo, LENS_TOOL)?.values.profile as LensProfile | null) ?? null;
 
@@ -56,7 +56,6 @@ export function setLensProfile(
       toolId: LENS_TOOL,
       path: `layer.${key}`,
       value,
-      index: ownIndex(now),
       others,
     });
     if (!set) continue;

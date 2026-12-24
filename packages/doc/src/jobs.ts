@@ -3,6 +3,7 @@ import {
   getLayerSpec,
   hasHeavyLayer,
   type InstanceOverride,
+  isHeavyLayer,
   type LayerData,
   layerKindOf,
   layerReads,
@@ -252,4 +253,70 @@ export function stepsAreHeavy(
           },
   );
   return jobsOf({ steps: full, groups }).some(isHeavyJob);
+}
+
+/** Fills the area from a model, which its spec doesn't say (`heavy`) yet. */
+const fillsByModel = ({ kind, props }: LayerData) =>
+  kind === 'inpaint' && props.fill === 'model';
+
+/**
+ * Whether a layer runs a model, or other work of seconds, again each time
+ * what is under it changes. Not an enlarging: over 2560 px its preview is
+ * the copy scaled up, without the model.
+ */
+const runsAgain = (layer: LayerData) =>
+  layer.kind !== 'upscale' && (isHeavyLayer(layer) || fillsByModel(layer));
+
+const runsAgainIn = (job: StepJob): boolean =>
+  job.enabled &&
+  (job.layers.some(runsAgain) ||
+    Object.values(job.clips ?? {}).some((jobs) => jobs.some(runsAgainIn)));
+
+/** What a step's layers do on their own, asked at every move of a slider: found once per step (`stepLayers`). */
+const known = new WeakMap<LayerData[], 'runs' | 'reads' | 'neither'>();
+
+function doingOf(layers: LayerData[]) {
+  let doing = known.get(layers);
+  if (!doing) {
+    doing = layers.some(runsAgain)
+      ? 'runs'
+      : layers.some((layer) => layerReads(layer).length > 0)
+        ? 'reads'
+        : 'neither';
+    known.set(layers, doing);
+  }
+  return doing;
+}
+
+/**
+ * Whether a step runs a model (or a merge, edges filled: seconds) again
+ * each time what is under it changes: itself, its mask, or a layer it
+ * draws. Any step of the photo, on a layer or masked too; a hidden one
+ * runs nothing.
+ */
+export function runsModel(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  step: Step,
+): boolean {
+  const layers = stepLayers(step);
+  const doing = layers ? doingOf(layers) : 'neither';
+  if (doing === 'neither' || !isStepOn(photo, step)) return false;
+  // Its job, with what it draws, only where it draws other layers.
+  return doing === 'runs' || runsAgainIn(jobOf(photo, step));
+}
+
+/**
+ * Whether an edit under way (a slider dragged) changed one of the photo's
+ * own settings under a step that runs a model: each move would start the
+ * model for a picture nobody waits for, so the picture waits for the hand
+ * to stop. What is over the model, and the values of a step whose own mask
+ * the model finds, are drawn as they move.
+ */
+export function waitsForModel(
+  before: Pick<PhotoDocument, 'steps'>,
+  after: Pick<PhotoDocument, 'steps' | 'groups'>,
+): boolean {
+  const at = after.steps.findIndex((step, i) => step !== before.steps[i]);
+  if (at < 0 || after.steps[at].groupId) return false;
+  return after.steps.slice(at + 1).some((step) => runsModel(after, step));
 }

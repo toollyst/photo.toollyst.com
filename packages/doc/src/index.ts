@@ -288,10 +288,8 @@ export {
   moveGroupTo,
   moveIntoBoard,
   moveStep,
-  ownStep,
   removeGroup,
   removeStep,
-  removeTools,
   renameGroup,
   setPassThrough,
   setToolProp,
@@ -347,7 +345,6 @@ export {
   type MatchedExposure,
   MEASURE_SIDE,
   matchExposureFlow,
-  ownSettings,
   photoLight,
   setExposure,
 } from './exposure';
@@ -518,9 +515,11 @@ export {
   isHeavyJob,
   jobOf,
   jobsOf,
+  runsModel,
   samePicture,
   stepRefs,
   stepsAreHeavy,
+  waitsForModel,
 } from './jobs';
 export {
   broaderKeywords,
@@ -693,6 +692,21 @@ export {
   releaseFromPath,
 } from './objects-on-path';
 export {
+  type HeldOwn,
+  heldOwn,
+  ownEnd,
+  ownIndex,
+  ownSettings,
+  ownStep,
+} from './own';
+export {
+  type OwnValue,
+  ownValue,
+  releaseOwn,
+  resetOwnValues,
+  startOver,
+} from './own-values';
+export {
   type CleanUpParts,
   cleanUp,
   divideBelowFlow,
@@ -859,7 +873,6 @@ export {
 export {
   cameraRawFlow,
   developRawEdit,
-  RAW_TOOL,
   type RawSettings,
   rawStep,
 } from './raw';
@@ -884,6 +897,7 @@ export {
   levelOf,
   ownStepOf,
   parentOf,
+  RAW_TOOL,
   rowKey,
   type StepRow,
   selectedBoard,

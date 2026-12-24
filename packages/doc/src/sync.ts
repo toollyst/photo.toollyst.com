@@ -10,6 +10,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, photoFields } from './edit';
 import { copySteps } from './edits';
+import { maskOf } from './own';
 
 /*
  * Copying chosen settings from one photo to others, as Lightroom's Sync
@@ -119,12 +120,6 @@ const kindOf = (step: Step) =>
  * a setting with one is this photo's, never copied.
  */
 const HELD_MASKS = new Set(['pixels', 'layer']);
-
-/** A step's mask, when it has one. */
-const maskOf = (step: Step) => {
-  const mask = step.values.mask;
-  return typeof mask === 'string' && mask !== 'none' ? mask : null;
-};
 
 /**
  * Whether a step's mask is this photo's own: a pixel mask, a clip, or an

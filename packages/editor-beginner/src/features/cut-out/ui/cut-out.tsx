@@ -1,5 +1,6 @@
 'use client';
 
+import { ownStep } from '@photo/doc';
 import { type Photo, usePhotoStore, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { HelpTip } from '@photo/ui-fields';
@@ -13,7 +14,7 @@ import {
 /** Keeps the person of the photo alone, or brings the background back. */
 export function CutOut({ photo }: { photo: Photo }) {
   const t = useT();
-  const cut = photo.steps.find((step) => step.toolId === PHOTO_LAYERS.cutout);
+  const cut = ownStep(photo, PHOTO_LAYERS.cutout);
   return (
     <div className="flex items-center gap-2">
       <Button

@@ -1,4 +1,4 @@
-import { ownStep } from '@photo/doc';
+import { type OwnValue, ownStep } from '@photo/doc';
 import { msg, type Photo } from '@photo/editor';
 import { valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -57,12 +57,12 @@ export const SETTINGS = [
   },
 ] as const;
 
-/** The photo's layers these settings belong to, reset together. */
-export const RESET = [
-  PHOTO_LAYERS.adjust,
-  PHOTO_LAYERS.tone,
-  PHOTO_LAYERS.vignette,
-];
+/** What the settings start at, reset together. */
+export const RESET: OwnValue[] = SETTINGS.map(({ id, layer }) => ({
+  toolId: layer,
+  key: id,
+  value: 0,
+}));
 
 /** A setting's value: the photo's own layer's, or nothing changed while there is none. */
 export function settingValue(photo: Photo, layer: string, id: string): number {

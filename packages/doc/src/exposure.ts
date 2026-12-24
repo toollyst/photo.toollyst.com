@@ -6,11 +6,11 @@ import {
 } from '@photo/engine';
 
 import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { ownStep, setToolProp } from './edits';
+import { type Edit, settle } from './edit';
+import { setToolProp } from './edits';
 import { guarded } from './flow-reads';
 import type { FlowProblem, PhotoPorts, Prepared } from './flows';
-import { stepZone, zoneSpans } from './read';
+import { ownSettings, ownStep } from './own';
 
 /*
  * Lightroom's Match Total Exposures: the other photos' exposure set so each
@@ -35,42 +35,21 @@ const RETRIES = 3;
 export type ExposurePorts = Pick<PhotoPorts, 'pixels'>;
 
 /**
- * The photo's own settings only: its develop settings, without what is on
- * layers and without its export (a PDF or tiles are no picture to measure).
- */
-export const ownSettings = (
-  photo: Pick<PhotoDocument, 'steps'>,
-): Pick<PhotoDocument, 'steps' | 'groups'> => ({
-  steps: photo.steps.filter(
-    (step) => !step.groupId && stepZone(step) !== 'export',
-  ),
-  groups: {},
-});
-
-/**
  * How bright a photo comes out with its own settings (`lightKey`: stops of
  * mean light), or null when nothing shows.
  */
 export async function photoLight(
-  photo: Pick<PhotoDocument, 'steps'>,
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   ports: ExposurePorts,
 ): Promise<number | null> {
   const { data } = await ports.pixels(ownSettings(photo), MEASURE_SIDE);
   return lightKey(data);
 }
 
-/**
- * Where the photo's own Adjust goes when it has none: on the photo, under
- * every layer with things on it.
- */
-export function ownIndex(photo: PhotoDocument): number {
-  const at = photo.steps.findIndex((step) => step.groupId);
-  return at < 0 ? zoneSpans(photo).layer[1] : at;
-}
-
 /** The photo's own exposure (Adjust's), 0 when it has none. */
-export const exposureOf = (photo: Pick<PhotoDocument, 'steps'>): number =>
-  Number(ownStep(photo, ADJUST_TOOL)?.values.exposure ?? 0);
+export const exposureOf = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+): number => Number(ownStep(photo, ADJUST_TOOL)?.values.exposure ?? 0);
 
 /**
  * The photo's own exposure set (Adjust's, added under its layers when it
@@ -86,7 +65,6 @@ export function setExposure(
     toolId: ADJUST_TOOL,
     path: 'layer.exposure',
     value: exposure,
-    index: ownIndex(photo),
     others,
   });
   return (
@@ -125,7 +103,10 @@ export async function matchExposureFlow(
   const tries: ExposureTry[] = [];
   const measure = async (exposure: number) => {
     const draft = setExposure(photo, exposure);
-    const measured = await photoLight(draft ?? photo, ports);
+    const measured = await photoLight(
+      draft ? settle(photo, draft) : photo,
+      ports,
+    );
     if (measured !== null) tries.push({ exposure, light: measured });
     return measured;
   };

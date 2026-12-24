@@ -19,6 +19,9 @@ export const PATH_TOOL = 'layer:path';
 /** The shape layer's tool. */
 export const SHAPE_TOOL = 'layer:shape';
 
+/** Camera RAW's tool: the photo developed from its camera data, under everything. */
+export const RAW_TOOL = 'layer:raw';
+
 /** Where step `id` is in the photo's steps; −1 when it is not there. */
 export const stepIndex = (photo: Pick<PhotoDocument, 'steps'>, id: string) =>
   photo.steps.findIndex((step) => step.id === id);
@@ -41,11 +44,16 @@ const ZONE_ORDER: Record<Zone, number> = { canvas: 0, layer: 1, export: 2 };
 
 /**
  * Steps in zone order, canvas first and export last, each zone keeping its
- * own order. A group's steps in one zone stay next to each other.
+ * own order, Camera RAW before all: it draws the picture a turn or a crop
+ * starts from. A group's steps in one zone stay next to each other.
  */
 export const inZoneOrder = <T extends Pick<Step, 'toolId'>>(steps: T[]): T[] =>
   steps
-    .map((step, index) => ({ step, index, zone: ZONE_ORDER[stepZone(step)] }))
+    .map((step, index) => ({
+      step,
+      index,
+      zone: step.toolId === RAW_TOOL ? -1 : ZONE_ORDER[stepZone(step)],
+    }))
     .sort((a, b) => a.zone - b.zone || a.index - b.index)
     .map(({ step }) => step);
 
