@@ -282,4 +282,7 @@ export const editorPhoto: Messages = {
 
   // features/compare-view
   'Compare position': '비교 위치',
+
+  // features/canvas-handles
+  'The layer you were moving was removed': '옮기던 레이어가 삭제되었습니다',
 };

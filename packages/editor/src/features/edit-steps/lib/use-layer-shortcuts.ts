@@ -5,7 +5,7 @@ import { msg } from '../../../shared/i18n';
 import { type KeyCommand, keyCommand } from '../../../shared/keymap';
 import { isTypingTarget } from '../../../shared/lib/keyboard';
 
-import { pickedOn, usePicked } from '../model/picked';
+import { pickedOn, selectOne, usePicked } from '../model/picked';
 
 /** `Layer 3` for a photo with two layers already. */
 const nextLayerName = (photo: Photo) =>
@@ -167,7 +167,7 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
               ? -1
               : photo.steps.length;
       const next = photo.steps[from + by];
-      store.select(
+      selectOne(
         photoId,
         next
           ? { kind: 'step', stepId: next.id }

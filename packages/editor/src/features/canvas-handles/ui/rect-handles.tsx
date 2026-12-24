@@ -4,6 +4,7 @@ import { clamp, type Rect, type Size } from '@photo/engine';
 import { useRef } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { follow } from '../lib/follow';
 
 type Handle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -123,8 +124,6 @@ export function RectHandles({
     if (!area || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture(event.pointerId);
     const bounds = area.getBoundingClientRect();
     const start = rect;
     const origin = {
@@ -146,12 +145,7 @@ export function RectHandles({
         onChange(resizeFrom(handle, start, point, ratio));
       }
     };
-    target.addEventListener('pointermove', move);
-    target.addEventListener(
-      'pointerup',
-      () => target.removeEventListener('pointermove', move),
-      { once: true },
-    );
+    follow(event, { move });
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {

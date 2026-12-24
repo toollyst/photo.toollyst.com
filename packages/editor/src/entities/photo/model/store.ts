@@ -20,6 +20,7 @@ import {
   removeGroup,
   removeStep,
   renameGroup,
+  replayChange,
   sameArea,
   sameKept,
   samePicture,
@@ -40,9 +41,11 @@ import type {
 } from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
+import { forgetHand } from '../../../shared/tools';
 import { share } from '../lib/share';
 import { forgetAssets, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
+import { type Drag, dragOn } from './drag';
 import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
@@ -212,6 +215,10 @@ type PhotoActions = {
   /** Returns the label of what was undone. */
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
+  /** A drag on the photo begins (`inDrag` makes its changes). */
+  startDrag: (photoId: string) => Drag;
+  /** A drag's changes undone without a trace; what others changed stays. */
+  takeBack: (drag: Drag) => void;
   setStepResult: (photoId: string, stepId: string, result: StepResult) => void;
   /**
    * Several steps' results at once, and their previews gone: a run of a
@@ -272,6 +279,9 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
   delete next[key];
   return next;
 }
+
+/** The undo entry of what Auto Sync carried from an entry. */
+const syncedKey = (key: string) => `auto-sync:${key}`;
 
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
 
@@ -368,19 +378,22 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       return edit.result;
     }
     const now = Date.now();
+    // A drag's edits are its own entry, whatever each is.
+    const drag = dragOn(photoId);
+    const key = drag?.key ?? edit.key;
+    const mergeAnyTime = edit.mergeAnyTime || !!drag;
     set((state) => {
       const stack = state.undoStack[photoId] ?? [];
       const last = stack.at(-1);
       const merge =
-        edit.key !== undefined &&
-        last?.key === edit.key &&
-        (edit.mergeAnyTime || now - last.at < MERGE_WINDOW_MS);
+        key !== undefined &&
+        last?.key === key &&
+        (mergeAnyTime || now - last.at < MERGE_WINDOW_MS);
       const undoStack = merge
         ? [...stack.slice(0, -1), { ...last, after, at: now }]
-        : [
-            ...stack,
-            { label: edit.label, before, after, key: edit.key, at: now },
-          ].slice(-UNDO_LIMIT);
+        : [...stack, { label: edit.label, before, after, key, at: now }].slice(
+            -UNDO_LIMIT,
+          );
       return {
         photos: { ...state.photos, [photoId]: updated },
         undoStack: { ...state.undoStack, [photoId]: undoStack },
@@ -394,7 +407,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       photoId,
       edit.live ? { delay: EDIT_DELAY_MS, settle: EDIT_SETTLE_MS } : {},
     );
-    carryOnto(photoId, photo, updated, edit);
+    carryOnto(photoId, photo, updated, {
+      ...edit,
+      key,
+      ...(mergeAnyTime ? { mergeAnyTime } : {}),
+    });
     return edit.result;
   };
 
@@ -421,7 +438,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         id,
         made && {
           ...made,
-          key: edit.key === undefined ? undefined : `auto-sync:${edit.key}`,
+          key: edit.key === undefined ? undefined : syncedKey(edit.key),
+          mergeAnyTime: edit.mergeAnyTime,
           live: edit.live,
         },
       );
@@ -522,6 +540,50 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     return entry.label;
   };
 
+  /** One photo's part of a drag undone: its own, or what Auto Sync carried. */
+  const takeBackOn = (photoId: string, key: string, drag: Drag | null) => {
+    const { photos, undoStack, redoStack } = get();
+    const photo = photos[photoId];
+    const stack = undoStack[photoId] ?? [];
+    const first = stack.findIndex((entry) => entry.key === key);
+    if (!photo || first < 0) return;
+    const since = stack.slice(first);
+    const mine = since.filter((entry) => entry.key === key);
+    const others = since.filter((entry) => entry.key !== key);
+    /** A document without what the drag changed in it, the last first. */
+    const without = <Document extends PipelineSnapshot>(from: Document) => {
+      let left = from;
+      for (const { before, after } of [...mine].reverse()) {
+        left = { ...left, ...replayChange(after, before, left) };
+      }
+      return left;
+    };
+    // Nothing else since: the history is as it was, what could be redone too.
+    const asItWas =
+      drag && !others.length && drag.undo.at(-1) === stack[first - 1];
+    const left = others.length ? without(photo) : mine[0].before;
+    set({
+      undoStack: {
+        ...undoStack,
+        [photoId]: asItWas
+          ? [...drag.undo]
+          : [
+              ...stack.slice(0, first),
+              ...others.map((entry) => ({
+                ...entry,
+                before: without(entry.before),
+                after: without(entry.after),
+              })),
+            ],
+      },
+      redoStack: {
+        ...redoStack,
+        [photoId]: asItWas ? [...drag.redo] : (redoStack[photoId] ?? []),
+      },
+    });
+    restore(photoId, left);
+  };
+
   return {
     photos: {},
     order: [],
@@ -602,6 +664,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       }
       forgetPhotoOrigin(photoId);
       forgetOpened(photoId);
+      forgetHand(photoId);
     },
 
     renamePhoto: (photoId, name) => {
@@ -779,6 +842,20 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       }),
     undo: (photoId) => travel(photoId, 'undo'),
     redo: (photoId) => travel(photoId, 'redo'),
+
+    startDrag: (photoId) => ({
+      photoId,
+      key: `drag:${crypto.randomUUID()}`,
+      undo: get().undoStack[photoId] ?? [],
+      redo: get().redoStack[photoId] ?? [],
+    }),
+
+    takeBack: (drag) => {
+      for (const id of Object.keys(get().undoStack)) {
+        if (id === drag.photoId) takeBackOn(id, drag.key, drag);
+        else takeBackOn(id, syncedKey(drag.key), null);
+      }
+    },
 
     setStepResult: (photoId, stepId, result) =>
       set((state) => {

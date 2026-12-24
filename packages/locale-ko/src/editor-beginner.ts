@@ -284,4 +284,10 @@ export const editorBeginner: Messages = {
     '상품, 제품, 쇼핑몰, 정사각형, 여백, 가운데',
   'color a black and white photo, restore colors, old photo':
     '흑백 사진, 색 되살리기, 컬러 복원, 오래된 사진',
+
+  // features/brush-tool
+  'This layer is locked': '잠긴 레이어입니다',
+  'This layer is hidden': '숨긴 레이어입니다',
+  'Unlock it to paint on it.': '칠하려면 잠금을 푸세요.',
+  'Show it to paint on it.': '칠하려면 레이어를 표시하세요.',
 };

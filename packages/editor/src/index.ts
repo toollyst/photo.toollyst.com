@@ -25,6 +25,8 @@ export {
   frameSettled,
   freeWhereItWas,
   groupSpan,
+  isStepLocked,
+  isStepOn,
   layerFrame,
   type NotDrawn,
   notDrawnSaid,
@@ -124,8 +126,8 @@ export {
   BrushHandles,
   boundsOf,
   groupBounds,
+  setBrush,
   useBrush,
-  usePointDrag,
 } from './features/canvas-handles';
 // Proof Colors and the gamut warning: a view's color table; no screen yet.
 export { proofStep, setPrinterProfile } from './features/color-proof';
@@ -199,6 +201,7 @@ export {
   LAYER_KEYS,
   pickSame,
   runLayerAction,
+  selectOne,
   useLayerShortcuts,
   usePicked,
 } from './features/edit-steps';
@@ -319,6 +322,8 @@ export {
   typeInText,
   variableFontAxes,
 } from './features/text-style';
+// Undo and Redo as a person means them: what is still being done first.
+export { redoHere, undoHere } from './features/undo-redo';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
 // file's metadata, finding photos, collections, stacks, virtual copies,
 // settings synced into works that aren't open, People view. No screen yet.
@@ -451,6 +456,35 @@ export {
   SettingsRow,
   type SettingsSection,
 } from './shared/settings';
+// The tools a hand uses on the photo: each registered once, one in hand.
+export {
+  addPiece,
+  dropPieces,
+  type EscapeOf,
+  type HeldTool,
+  heldTool,
+  lendTool,
+  type OnceTool,
+  putDown,
+  registerTools,
+  SELECT,
+  selectionChanged,
+  type Tool,
+  type ToolGroup,
+  type ToolStageProps,
+  takeTool,
+  toggleTool,
+  toolCommand,
+  toolKeys,
+  toolOf,
+  toolOfCommand,
+  tools,
+  useEscape,
+  useHeldTool,
+  usePieces,
+  useTools,
+  useUndonePieces,
+} from './shared/tools';
 // A sheet from the bottom of a phone, for what floats on a larger screen.
 export { PhoneSheet } from './shared/ui/phone-sheet';
 // What the photo offers now (doc's featuresFor) and running one by id.

@@ -4,6 +4,7 @@ import type { Placement, Rect, Size } from '@photo/engine';
 import { useRef, useState } from 'react';
 import { cn } from '../../../shared/lib/utils';
 
+import { follow } from '../lib/follow';
 import { boundsOf } from '../lib/placed-items';
 
 type Resize = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -94,6 +95,8 @@ function scaled(
 type GroupHandlesProps = {
   /** The boxes moved together, as drawn, in 0–1 units of the image. */
   items: Placement[];
+  /** Their steps. */
+  ids: readonly string[];
   image: Size;
   /** A drag begins: what it changes is measured from here. */
   onStart: () => void;
@@ -108,6 +111,7 @@ type GroupHandlesProps = {
  */
 export function GroupHandles({
   items,
+  ids,
   image,
   onStart,
   onChange,
@@ -134,8 +138,6 @@ export function GroupHandles({
       if (!area || event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const target = event.currentTarget as HTMLElement;
-      target.setPointerCapture(event.pointerId);
       const rect = area.getBoundingClientRect();
       const size = { width: rect.width || 1, height: rect.height || 1 };
       const start: Box = {
@@ -144,12 +146,8 @@ export function GroupHandles({
         w: bounds.width * size.width,
         h: bounds.height * size.height,
       };
-      let begun = false;
-      const onMove = (e: PointerEvent) => {
-        if (!begun) {
-          begun = true;
-          onStart();
-        }
+      onStart();
+      const move = (e: PointerEvent) => {
         const change = update(
           start,
           { x: e.clientX - rect.left, y: e.clientY - rect.top },
@@ -158,13 +156,7 @@ export function GroupHandles({
         if (turns) setTurning({ box: bounds, angle: change.rotation });
         onChange(change);
       };
-      const end = () => {
-        target.removeEventListener('pointermove', onMove);
-        setTurning(null);
-      };
-      target.addEventListener('pointermove', onMove);
-      target.addEventListener('pointerup', end, { once: true });
-      target.addEventListener('pointercancel', end, { once: true });
+      follow(event, { of: ids, move, end: () => setTurning(null) });
     };
 
   const toUnits = (box: Box, size: Size): Rect => ({

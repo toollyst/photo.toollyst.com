@@ -1,13 +1,7 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import {
-  BOARD_TOOL,
-  msg,
-  type Photo,
-  usePhotoStore,
-  useT,
-} from '@photo/editor';
+import { BOARD_TOOL, msg, type Photo, selectOne, useT } from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
 import { LayersIcon } from 'lucide-react';
 
@@ -41,9 +35,7 @@ function BoardBar({ photo, step }: { photo: Photo; step: Step }) {
           <BarChip
             key={item.id}
             onClick={() =>
-              usePhotoStore
-                .getState()
-                .select(photo.id, { kind: 'step', stepId: item.id })
+              selectOne(photo.id, { kind: 'step', stepId: item.id })
             }
           >
             <Icon />

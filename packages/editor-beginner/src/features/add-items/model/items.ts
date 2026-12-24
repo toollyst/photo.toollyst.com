@@ -4,6 +4,7 @@ import {
   msg,
   type Photo,
   placePictureFromPicker,
+  takeTool,
   translate,
   usePhotoStore,
   usePicked,
@@ -39,7 +40,6 @@ import {
   ensurePhotoStep,
   PHOTO_LAYERS,
 } from '../../../shared/lib/photo-layers';
-import { useBeginner } from '../../../shared/model/beginner';
 import { openImageSize } from '../../../shared/model/image-size';
 import { addCameraRaw } from './camera-raw';
 import { isElsewhere } from './elsewhere';
@@ -322,7 +322,7 @@ const imageItems: AddItem[] = [
         name: msg('Paint'),
         values: { strokes: [] },
       });
-      if (added) useBeginner.getState().setPainting(true);
+      if (added) takeTool(photoId, 'brush');
       return added;
     },
   },

@@ -1,13 +1,21 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import { BRUSH_SIZE, msg, type Photo, useBrush, useT } from '@photo/editor';
-import { Slider } from '@photo/ui/components/slider';
+import {
+  msg,
+  type Photo,
+  setBrush,
+  takeTool,
+  toggleTool,
+  useHeldTool,
+  useT,
+} from '@photo/editor';
 import { BrushIcon } from 'lucide-react';
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
 import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
-import { useBeginner } from '../../../shared/model/beginner';
+import { usePaint } from '../../../shared/model/paint';
+import { BrushSlider } from '../../../shared/ui/brush-size';
 import {
   BarChip,
   BarSeparator,
@@ -29,20 +37,16 @@ const BASICS = [
 function PaintBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const colors = usePhotoPalette(photo, 4);
-  const painting = useBeginner((s) => s.painting);
-  const color = useBeginner((s) => s.paintColor);
-  const size = useBrush((s) => s.size);
+  const painting = useHeldTool(photo.id) === 'brush';
+  const color = usePaint((s) => s.color);
   const pick = (next: string) => {
-    useBeginner.getState().setPaintColor(next);
-    useBrush.getState().setErase(false);
-    useBeginner.getState().setPainting(true);
+    usePaint.setState({ color: next });
+    setBrush('brush', { erase: false });
+    takeTool(photo.id, 'brush');
   };
   return (
     <GlassBar label={t('Brush')}>
-      <BarChip
-        pressed={painting}
-        onClick={() => useBeginner.getState().setPainting(!painting)}
-      >
+      <BarChip pressed={painting} onClick={() => toggleTool(photo.id, 'brush')}>
         <BrushIcon />
         {t('Brush')}
       </BarChip>
@@ -66,18 +70,7 @@ function PaintBar({ photo, step }: { photo: Photo; step: Step }) {
         />
       ))}
       <BarSeparator />
-      <Slider
-        aria-label={t('Brush size')}
-        min={BRUSH_SIZE.min}
-        max={BRUSH_SIZE.max}
-        value={[size]}
-        onValueChange={(next) =>
-          useBrush
-            .getState()
-            .setSize(Array.isArray(next) ? next[0] : Number(next))
-        }
-        className="mx-2 w-24"
-      />
+      <BrushSlider tool="brush" className="mx-2 w-24" />
       <BarSeparator />
       <MoreMenu photo={photo} step={step} />
     </GlassBar>

@@ -1,0 +1,23 @@
+import { registerTools, type Tool, tools } from '@photo/editor';
+
+import { brushTool } from '../../../features/brush-tool';
+import { cropTool } from '../../../features/crop-pop';
+import { eraseTool } from '../../../features/erase-tool';
+import { handTool, selectTool } from '../../../features/point-tools';
+import { textTool } from '../../../features/text-tool';
+
+/**
+ * The tools of the editor, in the order their tiles and keys show. A new
+ * tool is one line here.
+ */
+export const EDITOR_TOOLS: readonly Tool[] = [
+  selectTool,
+  handTool,
+  brushTool,
+  textTool,
+  eraseTool,
+  cropTool,
+];
+
+// These, unless the distribution registered its own first.
+if (!tools().length) registerTools(EDITOR_TOOLS);

@@ -1,0 +1,100 @@
+import type { LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
+
+import type { KeyCommand } from '../../keymap/model/types';
+
+// The tools a hand uses on the photo. A tool is registered once: its group,
+// name, icon, key, options and what it does on the stage. The screens draw
+// their tiles, options and keys from here, so a new tool is one more line.
+
+/** Where a tool belongs: a screen keeps a group's tools in one place. */
+export type ToolGroup =
+  | 'select'
+  | 'draw'
+  | 'type'
+  | 'measure'
+  | 'area'
+  | 'retouch'
+  | 'reshape'
+  | 'crop';
+
+type ToolBase = {
+  id: string;
+  /** Its name, in English (`msg('Crop')`). */
+  name: string;
+  group: ToolGroup;
+  icon: LucideIcon;
+  /** Its keys by default (Settings › Keys binds them again). */
+  keys: readonly string[];
+};
+
+/** What a tool's part on the stage is handed: the picture it is drawn over. */
+export type ToolStageProps = {
+  photoId: string;
+  /** The picture as shown, in pixels. */
+  image: { width: number; height: number };
+};
+
+/** A tool kept in hand until another is taken, or it is put down. */
+export type HeldTool = ToolBase & {
+  kind: 'held';
+  /** What it works on: the photo itself, or what is selected. */
+  on: 'photo' | 'selected';
+  /** Not for a finger, which has another way (two fingers move the view). */
+  mouseOnly?: boolean;
+  /** Its options, in place of the values of what is selected. */
+  Options?: ComponentType<{ photoId: string }>;
+  /** What it draws and does over the photo, its pointer with it. */
+  Stage?: ComponentType<ToolStageProps>;
+  onTake?: (photoId: string) => void;
+  onPutDown?: (photoId: string) => void;
+  /** Whether it stays in hand now that something else is selected; it does when left out. */
+  stays?: (photoId: string) => boolean;
+  /**
+   * Makes an edit of what was done with it and waits (`addPiece`: strokes
+   * painted before Done). Without one, each drag is an edit at once.
+   */
+  finish?: (photoId: string, pieces: readonly unknown[]) => void;
+};
+
+/** One that does its thing once and is never in hand: new text. */
+export type OnceTool = ToolBase & {
+  kind: 'once';
+  run: (photoId: string) => void;
+};
+
+export type Tool = HeldTool | OnceTool;
+
+/** What is in hand when nothing else is: every screen registers it. */
+export const SELECT = 'select';
+
+let registered: readonly Tool[] = [];
+
+/** Sets the tools, in the order they show and their keys are listed. */
+export function registerTools(tools: readonly Tool[]) {
+  registered = tools;
+}
+
+export const tools = (): readonly Tool[] => registered;
+
+export const toolOf = (id: string): Tool | undefined =>
+  registered.find((tool) => tool.id === id);
+
+const COMMAND = 'tool.';
+
+/** The keymap's command for a tool. */
+export const toolCommand = (id: string) => `${COMMAND}${id}`;
+
+/** The tool a command of the keymap takes, if it is one's. */
+export const toolOfCommand = (command: string | null): Tool | undefined =>
+  command?.startsWith(COMMAND)
+    ? toolOf(command.slice(COMMAND.length))
+    : undefined;
+
+/** The tools' rows of the keymap. */
+export const toolKeys = (): KeyCommand[] =>
+  registered.map(({ id, name, keys }) => ({
+    id: toolCommand(id),
+    what: name,
+    keys,
+  }));

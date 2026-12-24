@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { msg } from '../../i18n';
 import { panels } from '../../panels';
 import { appMenu, settings } from '../../platform';
+import { toolKeys } from '../../tools/model/registry';
 import {
   type Bound,
   commandFor,
@@ -38,7 +39,7 @@ export const useKeymap = create<KeymapState>()(() => ({
 const SETTING = 'toollyst:keymap';
 
 /**
- * Every key the studio answers, by kind: the panels' first, then the
+ * Every key the studio answers, by kind: the tools' first, the panels', the
  * photo's own (opening, Undo, and Settings where the app's menu has it).
  * Two panels' keys of one kind show as one group.
  */
@@ -57,7 +58,9 @@ export function keyGroups(): KeyGroup[] {
   };
   const groups: { name: string; keys: KeyRow[] }[] = [];
   const seen = new Set<string>();
+  const own = toolKeys();
   for (const group of [
+    ...(own.length ? [{ name: msg('Tools'), keys: own }] : []),
     ...panels().flatMap((panel) => panel.keys ?? []),
     photo,
   ]) {

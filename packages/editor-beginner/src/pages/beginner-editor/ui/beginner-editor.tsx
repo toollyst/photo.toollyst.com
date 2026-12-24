@@ -13,6 +13,7 @@ import { TopBar } from '../../../widgets/top-bar';
 import { useEditorKeys } from '../lib/use-editor-keys';
 import { useTellSizesNotDrawn } from '../lib/use-tell-sizes-not-drawn';
 import '../model/bars';
+import '../model/tools';
 
 export type BeginnerEditorProps = {
   photoId: string;

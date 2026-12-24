@@ -3,11 +3,14 @@ import {
   layerFrame,
   type Photo,
   placeText,
+  putDown,
+  selectOne,
+  toggleTool,
   usePhotoStore,
   zoneSpans,
 } from '@photo/editor';
 
-import { type DockPop, type PhotoPanel, useBeginner } from '../model/beginner';
+import { useBeginner } from '../model/beginner';
 
 /** The layers the photo's own bar works with: they belong to the photo. */
 export const PHOTO_LAYERS = {
@@ -26,7 +29,7 @@ export const isPhotoLayer = (step: Step | null): boolean =>
   !!step && PHOTO_LAYER_IDS.includes(step.toolId);
 
 /** The photo's own step of a layer kind, if it has one. */
-function photoStep(photoId: string, toolId: string): Step | undefined {
+export function photoStep(photoId: string, toolId: string): Step | undefined {
   const photo = usePhotoStore.getState().photos[photoId];
   return photo && ownStep(photo, toolId);
 }
@@ -98,57 +101,42 @@ export function setTurnProp(photoId: string, prop: string, value: unknown) {
   setPhotoProp(photoId, PHOTO_LAYERS.turn, `layer.${prop}`, value, () => 0);
 }
 
-/** The photo (its bottom layer) selected, its bar open at `panel`. */
-export function openPhotoPanel(photoId: string, panel: PhotoPanel | null) {
-  usePhotoStore.getState().select(photoId, { kind: 'source' });
-  useBeginner.getState().setPanel(panel);
-}
+/** The photo (its bottom layer) selected alone. */
+export const selectPhoto = (photoId: string) =>
+  selectOne(photoId, { kind: 'source' });
+
+/** Everything over the photo closed, but the tool in hand. */
+const closeAll = () =>
+  useBeginner.setState({ sheet: null, adjusting: false, cutting: false });
 
 /**
- * Cropping: the photo's crop selected, so its frame shows over the picture
- * (added, uncropped, when there is none yet).
+ * A tool's tile or key: it is taken in hand, or put down when it was, and
+ * what was open over the photo closes.
  */
-function startCrop(photoId: string) {
-  const store = usePhotoStore.getState();
-  const crop = photoStep(photoId, PHOTO_LAYERS.crop);
-  // A crop is a canvas step: the store keeps it before every layer.
-  const id = crop?.id ?? store.insertStep(photoId, PHOTO_LAYERS.crop, 0);
-  if (id) store.select(photoId, { kind: 'step', stepId: id });
-  useBeginner.getState().setPanel('crop');
+export function pressTool(photoId: string, id: string) {
+  closeAll();
+  toggleTool(photoId, id);
 }
 
-/** Done cropping: back to the photo, its bar closed. */
-export function endCrop(photoId: string) {
-  openPhotoPanel(photoId, null);
+/** Adjusting, over the dock: the photo's own light and color, or closed again. */
+export function toggleAdjust(photoId: string) {
+  const open = !useBeginner.getState().adjusting;
+  closeAll();
+  if (!open) return;
+  putDown(photoId);
+  // What it adds is the photo's own, not a layer's.
+  selectPhoto(photoId);
+  useBeginner.getState().setAdjusting(true);
 }
 
-/**
- * A dock button's popover opened above its icon (the others closed): Crop
- * also shows its frame on the photo.
- */
-export function openPop(photoId: string, pop: DockPop) {
-  const view = useBeginner.getState();
-  view.setHand(false);
-  view.setSheet(null);
-  // Adjusting is the photo's: what it adds is the photo's own, not a layer's.
-  if (pop === 'adjust') openPhotoPanel(photoId, null);
-  else if (pop === 'crop') startCrop(photoId);
-  else if (view.panel === 'crop') endCrop(photoId);
-  else if (view.panel) view.setPanel(null);
-  view.setPop(pop);
-}
-
-/** The open popover closed; closing Crop ends cropping. */
-export function closePop(photoId: string) {
-  const view = useBeginner.getState();
-  if (view.pop === 'crop') endCrop(photoId);
-  view.setPop(null);
-}
-
-/** A dock tool pressed again closes its popover. */
-export function togglePop(photoId: string, pop: DockPop) {
-  if (useBeginner.getState().pop === pop) closePop(photoId);
-  else openPop(photoId, pop);
+/** Cutting out the person, under the photo's bar, or closed again. */
+export function toggleCutting(photoId: string) {
+  const open = !useBeginner.getState().cutting;
+  closeAll();
+  if (!open) return;
+  putDown(photoId);
+  selectPhoto(photoId);
+  useBeginner.getState().setCutting(true);
 }
 
 /** New text in the middle of the photo, on a layer of its own, selected. */

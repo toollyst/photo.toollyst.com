@@ -13,23 +13,33 @@ export const BRUSH_KEYS = {
   swap: { id: 'brush.swap', what: msg('Paint or erase'), keys: ['x'] },
 } satisfies Record<string, KeyCommand>;
 
-type BrushState = {
-  erase: boolean;
-  size: number;
-  setErase: (erase: boolean) => void;
-  setSize: (size: number) => void;
-};
+type Brush = { erase: boolean; size: number };
 
-/** The mask brush, kept while you move between layers. */
-export const useBrush = create<BrushState>((set) => ({
-  erase: false,
-  size: BRUSH_SIZE.default,
-  setErase: (erase) => set({ erase }),
-  setSize: (size) =>
-    set({
-      size: Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, size)),
-    }),
-}));
+const FRESH: Brush = { erase: false, size: BRUSH_SIZE.default };
+
+/** Every tool's own brush, by its id, kept while others are in hand. */
+const useBrushes = create<Record<string, Brush>>(() => ({}));
+
+export const brushOf = (tool: string): Brush =>
+  useBrushes.getState()[tool] ?? FRESH;
+
+/** `brushOf` while rendering. */
+export const useBrush = (tool: string): Brush =>
+  useBrushes((s) => s[tool] ?? FRESH);
+
+/** Changes a tool's brush: its size, or whether it paints or erases. */
+export const setBrush = (tool: string, { erase, size }: Partial<Brush>) => {
+  const now = brushOf(tool);
+  useBrushes.setState({
+    [tool]: {
+      erase: erase ?? now.erase,
+      size: Math.min(
+        BRUSH_SIZE.max,
+        Math.max(BRUSH_SIZE.min, size ?? now.size),
+      ),
+    },
+  });
+};
 
 type MaskOverlayState = {
   /** `null` until the user picks: then brush masks show, others don't. */

@@ -1,4 +1,4 @@
-import { usePointDrag } from '@photo/editor';
+import { useTools } from '@photo/editor';
 import { type RefObject, useLayoutEffect, useState } from 'react';
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -46,7 +46,7 @@ export function useClearOfPoints(
   what: string | null,
   aside: boolean,
 ): ClearPlace {
-  const dragging = usePointDrag((s) => s.dragging);
+  const dragging = useTools((s) => s.dragging);
   const [place, setPlace] = useState(MIDDLE);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another layer has other places
   useLayoutEffect(() => {

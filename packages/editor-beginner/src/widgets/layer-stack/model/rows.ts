@@ -1,4 +1,4 @@
-import { type Photo, usePhotoStore } from '@photo/editor';
+import { type Photo, selectOne, usePhotoStore } from '@photo/editor';
 
 import type { StackRow } from '../lib/stack-rows';
 
@@ -12,7 +12,7 @@ export function toggleHidden(
   else if (hide.index !== undefined) store.toggleStep(photoId, hide.index);
 }
 
-/** Picks a row: its layer. */
+/** Picks a row: its layer, alone. */
 export function chooseRow(photo: Photo, row: StackRow) {
-  usePhotoStore.getState().select(photo.id, row.select);
+  selectOne(photo.id, row.select);
 }

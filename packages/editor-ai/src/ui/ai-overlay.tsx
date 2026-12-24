@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useEscape,
   usePhotoStore,
   useProposalCompare,
   useProposalStore,
@@ -70,14 +71,11 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
   const working = turn !== null && !turn.ended;
   const review = !working && proposal !== undefined && proposal.by === app;
 
-  useEffect(() => {
-    if (!shown) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') hideScene();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [shown]);
+  // The scene alone: what was going on under it stays.
+  useEscape('scene', () => {
+    if (shown) hideScene();
+    return shown;
+  });
 
   const say = hello
     ? `Connected. I can see ${name}. What should we make?`

@@ -7,12 +7,22 @@ import {
   keyCommand,
   msg,
   PHOTO_KEYS,
-  type Photo,
   Place,
   placeFilled,
+  putDown,
+  redoHere,
+  SELECT,
+  toolCommand,
+  toolOf,
+  toolOfCommand,
+  undoHere,
+  useHeldTool,
   useKeyLabels,
   usePhotoStore,
+  usePieces,
   useT,
+  useTools,
+  useUndonePieces,
 } from '@photo/editor';
 import {
   Popover,
@@ -20,123 +30,72 @@ import {
   PopoverTrigger,
 } from '@photo/ui/components/popover';
 import {
-  CropIcon,
-  HandIcon,
-  MousePointer2Icon,
   PlusIcon,
   Redo2Icon,
   SlidersHorizontalIcon,
-  TypeIcon,
   Undo2Icon,
 } from 'lucide-react';
-import {
-  type ComponentType,
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { AdjustPop } from '../../../features/adjust-pop';
 import { CropPop } from '../../../features/crop-pop';
-import {
-  addTextInMiddle,
-  closePop,
-  openPop,
-  togglePop,
-} from '../../../shared/lib/photo-layers';
-import { type DockPop, useBeginner } from '../../../shared/model/beginner';
+import { pressTool, toggleAdjust } from '../../../shared/lib/photo-layers';
+import { useBeginner } from '../../../shared/model/beginner';
 import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 
-type DockAction = {
-  id: 'select' | 'hand' | 'add' | 'text' | 'adjust' | 'crop';
-  label: string;
-  icon: typeof PlusIcon;
+type Tile = { id: string; label: string; icon: typeof PlusIcon };
+
+/** What the dock has besides the tools: the Add sheet and the photo's light and color. */
+const OWN = {
+  add: { id: 'add', label: msg('Add'), icon: PlusIcon },
+  adjust: { id: 'adjust', label: msg('Adjust'), icon: SlidersHorizontalIcon },
+} satisfies Record<string, Tile>;
+
+/** The dock's tiles, in groups apart: pointing (select, the hand), then making. */
+const GROUPS = [
+  ['select', 'hand'],
+  ['add', 'text', 'adjust', 'crop'],
+] as const;
+
+const tileOf = (id: (typeof GROUPS)[number][number]): Tile | null => {
+  if (id === 'add' || id === 'adjust') return OWN[id];
+  const tool = toolOf(id);
+  return tool ? { id, label: tool.name, icon: tool.icon } : null;
 };
 
-/** The dock's tools, in groups apart: pointing (select, the hand), then making. */
-const GROUPS: DockAction[][] = [
-  [
-    { id: 'select', label: msg('Select'), icon: MousePointer2Icon },
-    { id: 'hand', label: msg('Hand tool'), icon: HandIcon },
-  ],
-  [
-    { id: 'add', label: msg('Add'), icon: PlusIcon },
-    { id: 'text', label: msg('Text'), icon: TypeIcon },
-    { id: 'adjust', label: msg('Adjust'), icon: SlidersHorizontalIcon },
-    { id: 'crop', label: msg('Crop'), icon: CropIcon },
-  ],
+/** Its own rows of the keymap, beside the tools'; Adjust waits for a key. */
+export const DOCK_KEYS: KeyCommand[] = [
+  { id: toolCommand('add'), what: OWN.add.label, keys: ['='] },
+  { id: toolCommand('adjust'), what: OWN.adjust.label, keys: [] },
 ];
 
-const ACTIONS = GROUPS.flat();
+function toggleAdd(photoId: string) {
+  const open = useBeginner.getState().sheet !== 'add';
+  // What is going on is finished first: something else comes next.
+  putDown(photoId);
+  useBeginner.setState({
+    sheet: open ? 'add' : null,
+    adjusting: false,
+    cutting: false,
+  });
+}
 
-/** The keys each tool has by default, without ⌘; Adjust waits for one. */
-const DEFAULT_KEYS: Record<DockAction['id'], string[]> = {
-  select: ['v'],
-  hand: ['h'],
-  add: ['='],
-  text: ['t'],
-  adjust: [],
-  crop: ['c'],
-};
-
-/** The dock's tools as commands in the keymap (Settings › Keys), in its order. */
-export const DOCK_KEYS: KeyCommand[] = ACTIONS.map(({ id, label }) => ({
-  id: `tool.${id}`,
-  what: label,
-  keys: DEFAULT_KEYS[id],
-}));
-
-/** The tool of each command. */
-const TOOL_OF = new Map(ACTIONS.map(({ id }) => [`tool.${id}`, id]));
+function run(photoId: string, id: string) {
+  if (id === 'add') toggleAdd(photoId);
+  else if (id === 'adjust') toggleAdjust(photoId);
+  else pressTool(photoId, id);
+}
 
 /** What a key asks the dock for, if anything. */
-function actionOf(event: KeyboardEvent): DockAction['id'] | null {
-  const id = keyCommand(event);
-  return (id && TOOL_OF.get(id)) || null;
+function askedFor(event: KeyboardEvent): string | null {
+  const command = keyCommand(event);
+  const own = DOCK_KEYS.find((each) => each.id === command);
+  if (own) return own.id === toolCommand('add') ? 'add' : 'adjust';
+  return toolOfCommand(command)?.id ?? null;
 }
 
-function run(photoId: string, id: DockAction['id']) {
-  const view = useBeginner.getState();
-  // The hand is picked up or put down, and leaves the rest as it is.
-  if (id === 'hand') {
-    view.setHand(!view.hand);
-    return;
-  }
-  // Every other tool puts the hand down.
-  view.setHand(false);
-  if (isPop(id)) {
-    togglePop(photoId, id);
-    return;
-  }
-  // Any other tool closes what is open over the dock.
-  closePop(photoId);
-  switch (id) {
-    case 'select':
-      view.setSheet(null);
-      view.setPanel(null);
-      return;
-    case 'add':
-      view.setPanel(null);
-      view.setSheet(view.sheet === id ? null : id);
-      return;
-    case 'text':
-      view.setSheet(null);
-      view.setPanel(null);
-      addTextInMiddle(photoId);
-      return;
-  }
-}
-
-const isPop = (id: DockAction['id']): id is DockPop =>
-  id === 'adjust' || id === 'crop';
-
-/** What each tool opens over the dock. */
-const POPS: Record<DockPop, ComponentType<{ photo: Photo }>> = {
-  adjust: AdjustPop,
-  crop: CropPop,
-};
+/** What opens over the dock from a tile. */
+const POPS = { adjust: AdjustPop, crop: CropPop };
 
 /** A tool's tile: taller for a finger, and on a phone a share of the width. */
 const TILE =
@@ -150,7 +109,7 @@ const POP_GLASS =
  * The popover's point, down to the icon it rises from: in the middle, or
  * over the icon when the popover moved over to stay on a narrow screen.
  */
-function PopArrow({ pop }: { pop: DockPop }) {
+function PopArrow({ pop }: { pop: keyof typeof POPS }) {
   const ref = useRef<SVGSVGElement>(null);
   const [left, setLeft] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -211,10 +170,13 @@ export function Dock({
   const t = useT();
   const keyOf = useKeyLabels();
   const sheet = useBeginner((s) => s.sheet);
-  const panel = useBeginner((s) => s.panel);
-  const pop = useBeginner((s) => s.pop);
-  const hand = useBeginner((s) => s.hand || s.spaceHand);
+  const adjusting = useBeginner((s) => s.adjusting);
+  const cutting = useBeginner((s) => s.cutting);
+  const held = useHeldTool(photoId);
+  const lent = useTools((s) => s.lent);
   const photo = usePhotoStore((s) => s.photos[photoId]);
+  const waiting = usePieces(photoId).length > 0;
+  const undone = useUndonePieces(photoId);
   const canUndo = usePhotoStore((s) => !!s.undoStack[photoId]?.length);
   const canRedo = usePhotoStore((s) => !!s.redoStack[photoId]?.length);
 
@@ -222,27 +184,25 @@ export function Dock({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
       if (usePhotoStore.getState().activeId !== photoId) return;
-      const id = actionOf(event);
+      const id = askedFor(event);
       if (!id) return;
       event.preventDefault();
       // A held H would pick the hand up and put it down again and again.
-      if (id === 'hand' && event.repeat) return;
+      if (toolOf(id)?.kind === 'held' && event.repeat) return;
       run(photoId, id);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [photoId]);
 
-  const pressed = (id: DockAction['id']) =>
-    id === 'select'
-      ? !sheet && !panel && !pop && !hand
-      : id === 'hand'
-        ? hand
-        : id === 'add'
-          ? sheet === id
-          : isPop(id)
-            ? pop === id
-            : false;
+  const pressed = (id: string) =>
+    id === 'add'
+      ? sheet === 'add'
+      : id === 'adjust'
+        ? adjusting
+        : id === SELECT
+          ? !sheet && !adjusting && !cutting && !lent && held === SELECT
+          : (lent ?? held) === id;
 
   return (
     <GlassBar
@@ -251,12 +211,15 @@ export function Dock({
       className={cn('h-[54px] gap-1 rounded-2xl px-2', className)}
     >
       {GROUPS.map((group, index) => (
-        <Fragment key={group[0]?.id}>
+        <Fragment key={group[0]}>
           {index > 0 ? <BarSeparator /> : null}
-          {group.map(({ id, label, icon: Icon }) => {
+          {group.map((id) => {
+            const own = tileOf(id);
+            if (!own) return null;
+            const { label, icon: Icon } = own;
             const tile = {
               label: t(label),
-              shortcut: keyOf(`tool.${id}`),
+              shortcut: keyOf(toolCommand(id)),
               pressed: pressed(id),
               icon: <Icon className="size-[18px]" />,
               className: cn(
@@ -265,7 +228,7 @@ export function Dock({
                 id === 'hand' && 'pointer-coarse:hidden',
               ),
             };
-            if (!isPop(id)) {
+            if (id !== 'adjust' && id !== 'crop') {
               return (
                 <BarTile key={id} {...tile} onClick={() => run(photoId, id)} />
               );
@@ -274,13 +237,14 @@ export function Dock({
             return (
               <Popover
                 key={id}
-                open={pop === id}
-                onOpenChange={(open, details) => {
-                  // It stays while the photo is worked on: its icon, Escape or
-                  // another tool closes it.
-                  if (details.reason === 'outside-press') return;
-                  if (open) openPop(photoId, id);
-                  else closePop(photoId);
+                open={pressed(id)}
+                onOpenChange={(open, { reason }) => {
+                  // It stays while the photo is worked on: its icon, Escape
+                  // (the editor's, `useEscape`) or another tool closes it.
+                  if (reason === 'outside-press' || reason === 'escape-key') {
+                    return;
+                  }
+                  if (open !== pressed(id)) run(photoId, id);
                 }}
               >
                 <PopoverTrigger
@@ -290,6 +254,7 @@ export function Dock({
                   side="top"
                   sideOffset={16}
                   aria-label={t(label)}
+                  data-tool-pop
                   className={POP_GLASS}
                 >
                   {photo ? <Pop photo={photo} /> : null}
@@ -304,16 +269,16 @@ export function Dock({
       <BarTile
         label={t('Undo')}
         shortcut={keyOf(PHOTO_KEYS.undo.id)}
-        disabled={!canUndo}
-        onClick={() => usePhotoStore.getState().undo(photoId)}
+        disabled={!canUndo && !waiting}
+        onClick={() => undoHere(photoId)}
         icon={<Undo2Icon className="size-[18px]" />}
         className={TILE}
       />
       <BarTile
         label={t('Redo')}
         shortcut={keyOf(PHOTO_KEYS.redo.id)}
-        disabled={!canRedo}
-        onClick={() => usePhotoStore.getState().redo(photoId)}
+        disabled={!canRedo && !undone}
+        onClick={() => redoHere(photoId)}
         icon={<Redo2Icon className="size-[18px]" />}
         className={TILE}
       />

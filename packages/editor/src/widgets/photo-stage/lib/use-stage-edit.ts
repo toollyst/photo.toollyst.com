@@ -4,6 +4,7 @@ import {
   inGroup,
   type PhotoDocument,
   placedBox,
+  replayChange,
   showsThrough,
   transformSteps,
   zoneSpans,
@@ -293,23 +294,40 @@ export function useStageEdit(
     togetherItems.length > 1 || (named.length === 1 && togetherItems.length)
       ? { ids: togetherItems.map((item) => item.stepId), items: togetherItems }
       : null;
-  // What a drag measures from: the photo as it was when the drag began.
-  const dragStart = useRef<PhotoDocument | null>(null);
+  // What a drag measures from: the photo as it was when the drag began, and
+  // what the drag has made of it so far.
+  const dragStart = useRef<{
+    start: PhotoDocument;
+    so: Pick<PhotoDocument, 'steps' | 'groups'>;
+  } | null>(null);
   const moveTogether = (how: GroupTransform, first: boolean) => {
-    const store = usePhotoStore.getState();
-    const now = store.photos[photo.id];
-    if (!group || !now) return;
-    if (first || !dragStart.current) {
-      dragStart.current = {
-        steps: now.steps,
-        groups: now.groups,
-        selection: now.selection,
+    if (!group) return;
+    usePhotoStore.getState().edit(photo.id, (now) => {
+      if (first || !dragStart.current) {
+        const { steps, groups, selection } = now;
+        const start = { steps, groups, selection };
+        dragStart.current = { start, so: start };
+      }
+      const { start, so } = dragStart.current;
+      const made = transformSteps(start, group.ids, {
+        ...how,
+        size: shownFrame,
+      });
+      const next = {
+        steps: made?.steps ?? start.steps,
+        groups: made?.groups ?? start.groups,
       };
-    }
-    const start = dragStart.current;
-    store.edit(photo.id, () =>
-      transformSteps(start, group.ids, { ...how, size: shownFrame }),
-    );
+      dragStart.current = { start, so: next };
+      // Onto the photo as it is now: an agent may have changed it meanwhile.
+      const without = replayChange(so, start, now);
+      return {
+        label: made?.label ?? 'Move items',
+        selection: now.selection,
+        live: true,
+        result: undefined,
+        ...replayChange(start, next, without),
+      };
+    });
   };
   /** A new drag of the group's box starts from the photo as it is then. */
   const startTogether = () => {

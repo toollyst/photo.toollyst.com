@@ -1,10 +1,10 @@
 'use client';
 
 import { clamp, type Size } from '@photo/engine';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import { useT } from '../../../shared/i18n';
-import { usePointDrag } from '../model/point-drag';
+import { follow } from '../lib/follow';
 
 /** A place on the picture, 0–1 across and down. */
 type Place = { x: number; y: number };
@@ -42,46 +42,26 @@ export function PointHandles({
   points: PointHandle[];
   /** The picture they are on, in pixels: its shape for the arrow's head. */
   image: Size;
-  /** `drag`: which drag moves it, one undo each; none for a key's step. */
-  onMove: (id: string, to: Place, drag?: string) => void;
+  onMove: (id: string, to: Place) => void;
 }) {
   const t = useT();
   const area = useRef<HTMLDivElement>(null);
-  // Gone in the middle of a drag (an undo): nothing is dragged any more.
-  useEffect(() => () => usePointDrag.setState({ dragging: false }), []);
 
   const startDrag =
     (point: PointHandle) => (event: React.PointerEvent<HTMLButtonElement>) => {
       if (!area.current || event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const target = event.currentTarget;
-      const { pointerId } = event;
-      target.setPointerCapture(pointerId);
-      target.focus({ preventScroll: true });
+      event.currentTarget.focus({ preventScroll: true });
       const from = { x: event.clientX, y: event.clientY };
       const bounds = area.current.getBoundingClientRect();
-      const drag = crypto.randomUUID();
-      const move = (e: PointerEvent) => {
-        if (e.pointerId !== pointerId) return;
-        usePointDrag.setState({ dragging: true });
-        onMove(
-          point.id,
-          {
+      follow(event, {
+        move: (e) =>
+          onMove(point.id, {
             x: inside(point.x + (e.clientX - from.x) / bounds.width),
             y: inside(point.y + (e.clientY - from.y) / bounds.height),
-          },
-          drag,
-        );
-      };
-      const stop = () => {
-        target.removeEventListener('pointermove', move);
-        target.removeEventListener('lostpointercapture', stop);
-        usePointDrag.setState({ dragging: false });
-      };
-      target.addEventListener('pointermove', move);
-      // Let go, or taken by a second finger that zooms.
-      target.addEventListener('lostpointercapture', stop);
+          }),
+      });
     };
 
   const onKeyDown =

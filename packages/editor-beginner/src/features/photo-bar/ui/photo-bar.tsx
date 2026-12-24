@@ -1,17 +1,14 @@
 'use client';
 
 import {
-  BRUSH_SIZE,
   cn,
-  msg,
   type Photo,
-  removeArea,
-  useBrush,
+  toolOf,
+  useHeldTool,
   usePhotoStore,
   useT,
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
-import { Slider } from '@photo/ui/components/slider';
 import { HelpTip } from '@photo/ui-fields';
 import {
   CropIcon,
@@ -24,15 +21,12 @@ import { defineLayerBar } from '../../../shared/lib/layer-bars';
 import {
   ensurePhotoStep,
   isPhotoLayer,
-  openPhotoPanel,
-  openPop,
   PHOTO_LAYERS,
+  pressTool,
+  toggleAdjust,
+  toggleCutting,
 } from '../../../shared/lib/photo-layers';
-import {
-  type DockPop,
-  type PhotoPanel,
-  useBeginner,
-} from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/beginner';
 import { BarChip, GLASS, GlassBar } from '../../../shared/ui/glass';
 
 function CutoutPanel({ photo }: { photo: Photo }) {
@@ -65,92 +59,6 @@ function CutoutPanel({ photo }: { photo: Photo }) {
   );
 }
 
-function ErasePanel({ photo }: { photo: Photo }) {
-  const t = useT();
-  const strokes = useBeginner((s) => s.erase);
-  const size = useBrush((s) => s.size);
-  return (
-    <div className="grid grid-cols-1 gap-3">
-      <div className="grid grid-cols-1 gap-2">
-        <div className="flex items-center gap-1.5">
-          <label
-            htmlFor={`${photo.id}-brush`}
-            className="text-(length:--text-ui) whitespace-nowrap"
-          >
-            {t('Brush size')}
-          </label>
-          <HelpTip label={t('How Erase works')}>
-            <p className="m-0">
-              {t('Paint over what should go. The gap fills in from around it.')}
-            </p>
-          </HelpTip>
-        </div>
-        <Slider
-          id={`${photo.id}-brush`}
-          aria-label={t('Brush size')}
-          min={BRUSH_SIZE.min}
-          max={BRUSH_SIZE.max}
-          value={[size]}
-          onValueChange={(next) =>
-            useBrush
-              .getState()
-              .setSize(Array.isArray(next) ? next[0] : Number(next))
-          }
-        />
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!strokes.length}
-          onClick={() => useBeginner.getState().setErase([])}
-        >
-          {t('Start over')}
-        </Button>
-        <Button
-          size="sm"
-          disabled={!strokes.length}
-          onClick={() => {
-            const now = usePhotoStore.getState().photos[photo.id];
-            if (now) {
-              removeArea(now, {
-                kind: 'brush',
-                strokes,
-                feather: 0,
-                invert: false,
-              });
-            }
-            openPhotoPanel(photo.id, null);
-          }}
-        >
-          {t('Done')}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** What opens over the dock, from its icon there. */
-const POPS: { id: DockPop; name: string; icon: typeof CropIcon }[] = [
-  { id: 'adjust', name: msg('Adjust'), icon: SlidersHorizontalIcon },
-  { id: 'crop', name: msg('Crop'), icon: CropIcon },
-];
-
-/** What opens its panel under the chips. */
-const CHIPS: {
-  id: Exclude<PhotoPanel, 'crop'>;
-  name: string;
-  icon: typeof CropIcon;
-}[] = [
-  { id: 'cutout', name: msg('Cut out'), icon: ScissorsIcon },
-  { id: 'erase', name: msg('Erase'), icon: EraserIcon },
-];
-
-const PANELS: Record<Exclude<PhotoPanel, 'crop'>, typeof CutoutPanel> = {
-  cutout: CutoutPanel,
-  erase: ErasePanel,
-};
-
 /**
  * The photo's own bar: light and color, and crop open the dock's
  * popovers; cutting out the person and erasing open their panel under the
@@ -158,35 +66,42 @@ const PANELS: Record<Exclude<PhotoPanel, 'crop'>, typeof CutoutPanel> = {
  */
 function PhotoBar({ photo }: { photo: Photo }) {
   const t = useT();
-  const panel = useBeginner((s) => s.panel);
-  const Panel = panel && panel !== 'crop' ? PANELS[panel] : null;
-  const open = (id: Exclude<PhotoPanel, 'crop'>) => {
-    if (panel === id) useBeginner.getState().setPanel(null);
-    else openPhotoPanel(photo.id, id);
-  };
+  const cutting = useBeginner((s) => s.cutting);
+  const held = toolOf(useHeldTool(photo.id));
+  const erase = toolOf('erase');
+  const Options =
+    held?.kind === 'held' && held.id === erase?.id ? held.Options : undefined;
 
   return (
     <div className="flex flex-col items-center gap-2">
       <GlassBar label={t('Photo')}>
-        {POPS.map(({ id, name, icon: Icon }) => (
-          <BarChip key={id} onClick={() => openPop(photo.id, id)}>
-            <Icon />
-            {t(name)}
-          </BarChip>
-        ))}
-        {CHIPS.map(({ id, name, icon: Icon }) => (
-          <BarChip key={id} pressed={panel === id} onClick={() => open(id)}>
-            <Icon />
-            {t(name)}
-          </BarChip>
-        ))}
+        <BarChip onClick={() => toggleAdjust(photo.id)}>
+          <SlidersHorizontalIcon />
+          {t('Adjust')}
+        </BarChip>
+        <BarChip onClick={() => pressTool(photo.id, 'crop')}>
+          <CropIcon />
+          {t('Crop')}
+        </BarChip>
+        <BarChip pressed={cutting} onClick={() => toggleCutting(photo.id)}>
+          <ScissorsIcon />
+          {t('Cut out')}
+        </BarChip>
+        <BarChip
+          pressed={!!Options}
+          onClick={() => pressTool(photo.id, 'erase')}
+        >
+          <EraserIcon />
+          {t('Erase')}
+        </BarChip>
       </GlassBar>
-      {Panel ? (
+      {cutting || Options ? (
         <section
-          aria-label={t(CHIPS.find((chip) => chip.id === panel)?.name ?? '')}
+          aria-label={cutting ? t('Cut out') : t('Erase')}
           className={cn(GLASS, 'w-80 rounded-xl p-4 text-foreground')}
         >
-          <Panel photo={photo} />
+          {cutting ? <CutoutPanel photo={photo} /> : null}
+          {Options ? <Options photoId={photo.id} /> : null}
         </section>
       ) : null}
     </div>

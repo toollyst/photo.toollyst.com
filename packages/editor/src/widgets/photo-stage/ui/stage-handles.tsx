@@ -1,7 +1,7 @@
 'use client';
 
 import { editStepProps, snapSceneOf } from '@photo/doc';
-import { fitAspect, type Placement } from '@photo/engine';
+import { fitAspect, type Placement, type Stroke } from '@photo/engine';
 
 import {
   inputAt,
@@ -15,6 +15,7 @@ import {
   GroupHandles,
   LineHandles,
   MaskTint,
+  maskHandles,
   PathHandles,
   PointHandles,
   RectHandles,
@@ -67,28 +68,21 @@ function placeStep(
   }
 }
 
-/**
- * Moves a place a step holds. A drag is one undo however long it rests on
- * the way, and the next drag another.
- */
+/** Moves a place a step holds. */
 function movePoint(
   photoId: string,
   stepId: string,
   paths: [x: string, y: string],
   to: { x: number; y: number },
-  drag?: string,
 ) {
   // To a hundredth of a percent: under a pixel of a 24 MP photo zoomed in.
   const percent = (share: number) => Math.round(share * 10_000) / 100;
-  usePhotoStore.getState().edit(photoId, (photo) => {
-    const edit = editStepProps(photo, stepId, [
+  usePhotoStore.getState().edit(photoId, (photo) =>
+    editStepProps(photo, stepId, [
       [paths[0], percent(to.x)],
       [paths[1], percent(to.y)],
-    ]);
-    return edit && drag
-      ? { ...edit, key: `point:${stepId}:${drag}`, mergeAnyTime: true }
-      : edit;
-  });
+    ]),
+  );
 }
 
 /**
@@ -128,6 +122,15 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
       separate,
       frame: shownFrame,
     });
+  };
+  /** Adds a stroke to the mask's as they are now: an agent may have added some. */
+  const addStroke = (path: string, stroke: Stroke) => {
+    const now = usePhotoStore
+      .getState()
+      .photos[photo.id]?.steps.find((each) => each.id === step?.id);
+    const strokes = now ? maskHandles(now) : null;
+    if (strokes?.kind !== 'brush') return;
+    editProp(path, [...strokes.value, stroke], true);
   };
 
   return (
@@ -205,6 +208,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
       {group ? (
         <GroupHandles
           items={group.items.map((item) => item.placement)}
+          ids={group.ids}
           image={shownFrame}
           onStart={startTogether}
           onChange={(change) => moveTogether(change, false)}
@@ -232,13 +236,14 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           />
         ) : mask.kind === 'brush' ? (
           <BrushHandles
+            tool="mask"
             strokes={mask.value}
             feather={mask.feather}
             invert={mask.invert}
             tinted={tinted}
             image={node.frame}
             label={t('{name} mask', { name })}
-            onStroke={(strokes) => editProp(mask.path, strokes, true)}
+            onStroke={(stroke) => addStroke(mask.path, stroke)}
           />
         ) : mask.kind === 'rect' || mask.kind === 'ellipse' ? (
           <RectHandles
@@ -309,9 +314,9 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
             label: t(point.label),
           }))}
           image={shownFrame}
-          onMove={(id, to, drag) => {
+          onMove={(id, to) => {
             const point = points.find(({ paths }) => paths.join() === id);
-            if (point) movePoint(photo.id, step.id, point.paths, to, drag);
+            if (point) movePoint(photo.id, step.id, point.paths, to);
           }}
         />
       ) : null}

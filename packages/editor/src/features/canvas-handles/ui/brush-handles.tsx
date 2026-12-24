@@ -10,11 +10,20 @@ import { BrushIcon, EraserIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { keyCommand, useKeyLabels } from '../../../shared/keymap';
-import { BRUSH_KEYS, BRUSH_SIZE, useBrush } from '../model/brush';
+import { follow } from '../lib/follow';
+import {
+  BRUSH_KEYS,
+  BRUSH_SIZE,
+  brushOf,
+  setBrush,
+  useBrush,
+} from '../model/brush';
 import { MaskTint } from './mask-tint';
 
 type BrushHandlesProps = {
-  strokes: Stroke[];
+  /** Whose brush it is: each tool keeps its own size. */
+  tool: string;
+  strokes: readonly Stroke[];
   /** The mask's soft edge and invert, for the tint. */
   feather: number;
   invert: boolean;
@@ -23,8 +32,10 @@ type BrushHandlesProps = {
   /** The image painted on, in pixels. */
   image: Size;
   label: string;
-  /** Called once per stroke, when the pointer lifts. */
-  onStroke: (strokes: Stroke[]) => void;
+  /** One stroke more, when the pointer lifts; none for one called off. */
+  onStroke: (stroke: Stroke) => void;
+  /** Whether a press paints; asked as it goes down (it can say why not). */
+  onPress?: () => boolean;
   /**
    * The brush's own bar (paint or erase, size) at the bottom. Left out, it
    * shows; a screen that sets the brush elsewhere hides it.
@@ -42,6 +53,7 @@ const round = (n: number) => Math.round(n * 10000) / 10000;
  * area shows tinted; each stroke is one undo.
  */
 export function BrushHandles({
+  tool,
   strokes,
   feather,
   invert,
@@ -49,11 +61,12 @@ export function BrushHandles({
   image,
   label,
   onStroke,
+  onPress,
   bar = true,
 }: BrushHandlesProps) {
   const t = useT();
   const areaRef = useRef<HTMLDivElement>(null);
-  const { erase, size, setErase, setSize } = useBrush();
+  const { erase, size } = useBrush(tool);
   const [live, setLive] = useState<Stroke | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const shorter = Math.min(image.width, image.height);
@@ -75,18 +88,21 @@ export function BrushHandles({
       ) {
         return;
       }
-      const brush = useBrush.getState();
+      const brush = brushOf(tool);
       const step = event.shiftKey ? 5 : 1;
       const id = keyCommand(event);
-      if (id === BRUSH_KEYS.smaller.id) brush.setSize(brush.size - step);
-      else if (id === BRUSH_KEYS.larger.id) brush.setSize(brush.size + step);
-      else if (id === BRUSH_KEYS.swap.id) brush.setErase(!brush.erase);
-      else return;
+      if (id === BRUSH_KEYS.smaller.id) {
+        setBrush(tool, { size: brush.size - step });
+      } else if (id === BRUSH_KEYS.larger.id) {
+        setBrush(tool, { size: brush.size + step });
+      } else if (id === BRUSH_KEYS.swap.id) {
+        setBrush(tool, { erase: !brush.erase });
+      } else return;
       event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [tool]);
 
   const at = (event: { clientX: number; clientY: number }) => {
     const bounds = areaRef.current?.getBoundingClientRect();
@@ -103,8 +119,7 @@ export function BrushHandles({
     if (!p) return;
     event.preventDefault();
     event.stopPropagation();
-    const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture(event.pointerId);
+    if (onPress && !onPress()) return;
     const points = [round(p.x), round(p.y)];
     const stroke: Stroke = { erase, size, points };
     setLive({ ...stroke });
@@ -122,22 +137,14 @@ export function BrushHandles({
       points.push(round(q.x), round(q.y));
       setLive({ ...stroke, points: [...points] });
     };
-    const end = () => {
-      target.removeEventListener('pointermove', move);
-      setLive(null);
-      onStroke([...strokes, { ...stroke, points: [...points] }]);
-    };
-    target.addEventListener('pointermove', move);
-    target.addEventListener('pointerup', end, { once: true });
-    target.addEventListener(
-      'pointercancel',
-      () => {
-        target.removeEventListener('pointermove', move);
-        target.removeEventListener('pointerup', end);
+    follow(event, {
+      of: [],
+      move,
+      end: (done) => {
         setLive(null);
+        if (done) onStroke({ ...stroke, points: [...points] });
       },
-      { once: true },
-    );
+    });
   };
 
   // The brush circle, as a share of the shown photo's width.
@@ -174,7 +181,7 @@ export function BrushHandles({
     >
       {tinted ? (
         <MaskTint
-          mask={{ kind: 'brush', value: shown }}
+          mask={{ kind: 'brush', value: [...shown] }}
           feather={feather}
           invert={invert}
           image={image}
@@ -208,7 +215,7 @@ export function BrushHandles({
             spacing={0}
             value={[erase ? 'erase' : 'paint']}
             onValueChange={(next) => {
-              if (next[0]) setErase(next[0] === 'erase');
+              if (next[0]) setBrush(tool, { erase: next[0] === 'erase' });
             }}
           >
             <ToggleGroupItem
@@ -251,7 +258,7 @@ export function BrushHandles({
             max={BRUSH_SIZE.max}
             step={1}
             onValueChange={(next) =>
-              setSize(Array.isArray(next) ? next[0] : next)
+              setBrush(tool, { size: Array.isArray(next) ? next[0] : next })
             }
             className="shrink-0 data-horizontal:w-20"
           />

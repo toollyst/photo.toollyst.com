@@ -16,6 +16,7 @@ import {
 import { useRef } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { follow } from '../lib/follow';
 
 type Grip = { subpath: number; point: number; part: 'anchor' | 'in' | 'out' };
 
@@ -105,9 +106,7 @@ export function PathHandles({
       );
       return;
     }
-    const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture(event.pointerId);
-    target.focus();
+    (event.currentTarget as HTMLElement).focus();
     const bounds = area.getBoundingClientRect();
     const at = (e: { clientX: number; clientY: number }) =>
       toBox({
@@ -143,12 +142,7 @@ export function PathHandles({
         })),
       );
     };
-    target.addEventListener('pointermove', move);
-    target.addEventListener(
-      'pointerup',
-      () => target.removeEventListener('pointermove', move),
-      { once: true },
-    );
+    follow(event, { move });
   };
 
   const onKeyDown = (grip: Grip) => (event: React.KeyboardEvent) => {

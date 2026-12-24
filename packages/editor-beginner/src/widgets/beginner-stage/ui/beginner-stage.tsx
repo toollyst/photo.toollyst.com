@@ -1,42 +1,37 @@
 'use client';
 
 import {
-  BrushHandles,
   cn,
   ImageStage,
   type Photo,
   ProposalPreview,
   StageHandles,
+  selectOne,
+  toolOf,
   useDelayed,
+  useHeldTool,
   useNudgeKeys,
   usePhotoStore,
-  usePicked,
   useStageEdit,
   useT,
+  useTools,
 } from '@photo/editor';
-import type { Stroke } from '@photo/engine';
 import { Spinner } from '@photo/ui/components/spinner';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
+import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useBeginner } from '../../../shared/model/beginner';
 import { SelectionBar } from './selection-bar';
 
-const selectPhoto = (photoId: string) => {
-  usePicked.getState().clear();
-  usePhotoStore.getState().select(photoId, { kind: 'source' });
-};
-
-const selectNothing = (photoId: string) => {
-  usePicked.getState().clear();
-  usePhotoStore.getState().select(photoId, { kind: 'output' });
-};
+const selectNothing = (photoId: string) =>
+  selectOne(photoId, { kind: 'output' });
 
 /**
  * The photo on the dot grid, always the whole picture, its name and size
  * above it. A click on a text, shape or picture picks it (and drags it); on
  * the rest of the photo, the photo; off the photo, nothing. Crop shows its
- * frame over the uncropped photo; Erase paints what should go. The bar for
- * the selection floats beside it.
+ * frame over the uncropped photo; a tool with a part on the stage (Erase, the
+ * brush) has the presses to itself. The bar for the selection floats beside it.
  */
 export function BeginnerStage({
   photo,
@@ -46,10 +41,13 @@ export function BeginnerStage({
   className?: string;
 }) {
   const t = useT();
-  const panel = useBeginner((s) => s.panel);
+  const held = useHeldTool(photo.id);
+  const lent = useTools((s) => s.lent);
+  const tool = toolOf(held);
+  const Tool = tool?.kind === 'held' ? tool.Stage : undefined;
+  const cropping = held === 'crop';
   // A popover over the dock is the bar for now: the one beside goes.
-  const popped = useBeginner((s) => !!s.pop);
-  const strokes = useBeginner((s) => s.erase);
+  const popped = useBeginner((s) => s.adjusting) || cropping;
   const computing = usePhotoStore((s) => !!s.computing[photo.id]);
   // What a slow layer says it is doing; shown only once it takes a while.
   const status = usePhotoStore((s) => s.status[photo.id]);
@@ -58,21 +56,7 @@ export function BeginnerStage({
   const slow = useDelayed(computing);
   const edit = useStageEdit(photo, { lab: false, whole: true });
   useNudgeKeys(photo, edit, true);
-  const erasing = panel === 'erase';
   const frame = edit.shownFrame;
-  // The brush paints on the selected paint layer, while painting is on.
-  const painting = useBeginner((s) => s.painting);
-  // The hand (H, or Space held) moves the view; presses reach nothing else.
-  const hand = useBeginner((s) => s.hand || s.spaceHand);
-  const paint =
-    painting &&
-    edit.node.kind === 'step' &&
-    edit.node.step.toolId === 'layer:paint'
-      ? edit.node.step
-      : null;
-  const paintStrokes = paint
-    ? ((paint.values.strokes as Stroke[] | undefined) ?? [])
-    : [];
 
   /** Something dragged from the Add sheet, dropped where it should go. */
   const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -94,7 +78,8 @@ export function BeginnerStage({
       alt={photo.name}
       busy={computing}
       zoom={photo.id}
-      hand={hand ? 'pan' : null}
+      // The hand (H, or Space held) moves the view; presses reach nothing else.
+      hand={(lent ?? held) === 'hand' ? 'pan' : null}
       // Its own layer: what floats over it (the dock, the layer stack, the
       // view's bar) stays over the hand and the bar beside the selection.
       // Held upright in a hand, the photo stands over the room the dock's
@@ -134,7 +119,7 @@ export function BeginnerStage({
               {frame.width} × {frame.height}
             </span>
           </p>
-          {panel === 'crop' ? null : (
+          {cropping ? null : (
             // The photo itself, where nothing on it is pressed.
             <div
               aria-hidden="true"
@@ -142,39 +127,8 @@ export function BeginnerStage({
               onPointerDown={() => selectPhoto(photo.id)}
             />
           )}
-          {paint ? (
-            <BrushHandles
-              strokes={paintStrokes}
-              feather={0}
-              invert={false}
-              tinted={false}
-              image={frame}
-              label={t('Brush')}
-              bar={false}
-              onStroke={(next) => {
-                const color = useBeginner.getState().paintColor;
-                usePhotoStore.getState().editStepProp(
-                  photo.id,
-                  paint.id,
-                  'layer.strokes',
-                  next.map((stroke) =>
-                    stroke.color ? stroke : { ...stroke, color, soft: 20 },
-                  ),
-                  { separate: true },
-                );
-              }}
-            />
-          ) : erasing ? (
-            <BrushHandles
-              strokes={strokes}
-              feather={0}
-              invert={false}
-              tinted
-              image={frame}
-              label={t('Erase')}
-              bar={false}
-              onStroke={(next) => useBeginner.getState().setErase(next)}
-            />
+          {Tool ? (
+            <Tool photoId={photo.id} image={frame} />
           ) : (
             <StageHandles
               photo={photo}
@@ -227,7 +181,7 @@ export function BeginnerStage({
         aria-hidden="true"
         className="absolute inset-0"
         onPointerDown={() => {
-          if (panel !== 'erase' && !paint) selectNothing(photo.id);
+          if (!Tool) selectNothing(photo.id);
         }}
       />
     </ImageStage>

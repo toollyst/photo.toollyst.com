@@ -16,6 +16,7 @@ import {
 import { useRef, useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { follow } from '../lib/follow';
 import { snapPlacement } from '../lib/snap';
 import { SnapMarks, type SnapMarksState } from './snap-marks';
 
@@ -268,8 +269,6 @@ export function TransformHandles({
       if (!areaElement || event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const target = event.currentTarget as HTMLElement;
-      target.setPointerCapture(event.pointerId);
       const bounds = areaElement.getBoundingClientRect();
       const area = { width: bounds.width, height: bounds.height };
       const start = toBox(placement, area);
@@ -287,16 +286,13 @@ export function TransformHandles({
         setReadout({ gesture, placement, at: point });
         onChange(placement);
       };
-      target.addEventListener('pointermove', onMove);
-      target.addEventListener(
-        'pointerup',
-        () => {
-          target.removeEventListener('pointermove', onMove);
+      follow(event, {
+        move: onMove,
+        end: () => {
           setGuides(null);
           setReadout(null);
         },
-        { once: true },
-      );
+      });
     };
 
   const area = () => {
@@ -331,8 +327,6 @@ export function TransformHandles({
     if (!areaElement || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture(event.pointerId);
     const bounds = areaElement.getBoundingClientRect();
     const size = image ?? { width: bounds.width, height: bounds.height };
     // Bending starts from the box as drawn: a picture kept whole is its box.
@@ -357,15 +351,7 @@ export function TransformHandles({
       });
       onChange(clampPlacement(next));
     };
-    target.addEventListener('pointermove', onMove);
-    target.addEventListener(
-      'pointerup',
-      () => {
-        target.removeEventListener('pointermove', onMove);
-        setReadout(null);
-      },
-      { once: true },
-    );
+    follow(event, { move: onMove, end: () => setReadout(null) });
   };
 
   /** The picture corner nearest a box corner handle, for ⌘-dragging it. */

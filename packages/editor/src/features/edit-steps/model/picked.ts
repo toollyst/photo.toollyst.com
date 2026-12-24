@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import { type Selection, usePhotoStore } from '../../../entities/photo';
+
 /**
  * Steps picked together with ⇧- or ⌘-click (the stage, the layer stack), for
  * actions on several at once (⌘G, Delete, ⌘J). View state: never saved.
@@ -41,3 +43,12 @@ export const pickedOn = (photoId: string) => {
   const { photoId: on, ids } = usePicked.getState();
   return on === photoId && ids.length > 1 ? ids : null;
 };
+
+/**
+ * Selects one thing on a photo, as a person does: what was picked together
+ * is let go, so what shows is what Delete and the others act on.
+ */
+export function selectOne(photoId: string, selection: Selection) {
+  usePicked.getState().clear();
+  usePhotoStore.getState().select(photoId, selection);
+}

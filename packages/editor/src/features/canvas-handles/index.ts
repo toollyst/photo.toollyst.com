@@ -1,3 +1,4 @@
+export { follow } from './lib/follow';
 export { maskHandles } from './lib/mask-handles';
 export {
   boundsOf,
@@ -9,10 +10,10 @@ export {
   BRUSH_KEYS,
   BRUSH_SIZE,
   maskOverlayShown,
+  setBrush,
   useBrush,
   useMaskOverlay,
 } from './model/brush';
-export { usePointDrag } from './model/point-drag';
 export { BrushHandles } from './ui/brush-handles';
 export { CanvasPicker } from './ui/canvas-picker';
 export {

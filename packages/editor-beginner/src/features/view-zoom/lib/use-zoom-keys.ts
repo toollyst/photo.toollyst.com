@@ -4,13 +4,14 @@ import {
   isTypingTarget,
   keyCommand,
   keyReleases,
+  lendTool,
   usePhotoStore,
+  useTools,
   type ZoomTo,
   zoomStage,
 } from '@photo/editor';
 import { useEffect } from 'react';
 
-import { useBeginner } from '../../../shared/model/beginner';
 import { VIEW_KEYS } from '../model/keys';
 
 /** What each view command does to the view. */
@@ -44,18 +45,18 @@ export function useZoomKeys(photoId: string) {
         return;
       }
       if (id !== VIEW_KEYS.hand.id) return;
-      const view = useBeginner.getState();
-      if (!view.spaceHand && !spaceIsFree(event.target)) return;
+      const { lent } = useTools.getState();
+      if (!lent && !spaceIsFree(event.target)) return;
       event.preventDefault();
-      if (!view.spaceHand) view.setSpaceHand(true);
+      if (!lent) lendTool('hand');
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (!keyReleases(event, VIEW_KEYS.hand.id)) return;
-      if (!useBeginner.getState().spaceHand) return;
+      if (!useTools.getState().lent) return;
       event.preventDefault();
-      useBeginner.getState().setSpaceHand(false);
+      lendTool(null);
     };
-    const letGo = () => useBeginner.getState().setSpaceHand(false);
+    const letGo = () => lendTool(null);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', letGo);

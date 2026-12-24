@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
+import { follow } from '../lib/follow';
 import { boundsOf, hits, type PlacedItem } from '../lib/placed-items';
 import { snapPlacement } from '../lib/snap';
 import { SnapMarks, type SnapMarksState } from './snap-marks';
@@ -93,33 +94,23 @@ export function CanvasPicker({
 
   const shown = hovered && hovered.stepId !== selectedId ? hovered : null;
 
-  /** Follows a press until it lets go: `move` with how far it went (CSS px), `up` with whether it moved. */
-  const follow = (
+  /** Follows a press: `move` with how far it went (CSS px), `end` as `follow`'s. */
+  const pull = (
     event: React.PointerEvent<HTMLDivElement>,
-    move: (dx: number, dy: number, e: PointerEvent) => void,
-    up: (moved: boolean, e: PointerEvent) => void,
+    of: readonly string[],
+    move: (dx: number, dy: number) => void,
+    end: (done: boolean, moved: boolean) => void,
   ) => {
-    const target = event.currentTarget;
-    target.setPointerCapture(event.pointerId);
     const start = { x: event.clientX, y: event.clientY };
-    let moved = false;
-    const onMove = (e: PointerEvent) => {
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      if (!moved && Math.hypot(dx, dy) < CLICK) return;
-      moved = true;
-      setHovered(null);
-      move(dx, dy, e);
-    };
-    const onUp = (e: PointerEvent) => {
-      target.removeEventListener('pointermove', onMove);
-      target.removeEventListener('pointerup', onUp);
-      target.removeEventListener('pointercancel', onUp);
-      up(moved && e.type === 'pointerup', e);
-    };
-    target.addEventListener('pointermove', onMove);
-    target.addEventListener('pointerup', onUp);
-    target.addEventListener('pointercancel', onUp);
+    follow(event, {
+      of,
+      slop: CLICK,
+      move: (e) => {
+        setHovered(null);
+        move(e.clientX - start.x, e.clientY - start.y);
+      },
+      end,
+    });
   };
 
   return (
@@ -150,8 +141,9 @@ export function CanvasPicker({
             y: (event.clientY - bounds.top) / bounds.height,
           };
           let rect: Rect | null = null;
-          follow(
+          pull(
             event,
+            [],
             (dx, dy) => {
               const to = {
                 x: from.x + dx / bounds.width,
@@ -165,8 +157,9 @@ export function CanvasPicker({
               };
               setMarquee(rect);
             },
-            (moved) => {
+            (done, moved) => {
               setMarquee(null);
+              if (!done) return;
               if (moved && rect) {
                 onMarquee(
                   touchedBy(items, rect, image).map((item) => item.stepId),
@@ -191,8 +184,9 @@ export function CanvasPicker({
         if (onDragTogether && together.includes(hit.stepId)) {
           // One of several that go together: they all move; a click picks it alone.
           let first = true;
-          follow(
+          pull(
             event,
+            together,
             (dx, dy) => {
               onDragTogether(
                 { x: dx / bounds.width, y: dy / bounds.height },
@@ -200,8 +194,8 @@ export function CanvasPicker({
               );
               first = false;
             },
-            (moved) => {
-              if (!moved) onPick(hit.stepId);
+            (done, moved) => {
+              if (done && !moved) onPick(hit.stepId);
             },
           );
           return;
@@ -210,8 +204,9 @@ export function CanvasPicker({
         if (!onDrag) return;
         // Picked and moved in one go, like an image editor's auto-select.
         const scene = snapFor?.(hit.stepId) ?? null;
-        follow(
+        pull(
           event,
+          [hit.stepId],
           (dx, dy) => {
             const moved = {
               ...hit.placement,

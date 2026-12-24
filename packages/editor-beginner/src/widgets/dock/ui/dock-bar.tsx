@@ -1,6 +1,12 @@
 'use client';
 
-import { cn, type Photo, useIsPhone, usePointDrag } from '@photo/editor';
+import {
+  cn,
+  type Photo,
+  useHeldTool,
+  useIsPhone,
+  useTools,
+} from '@photo/editor';
 import { type CSSProperties, useRef, useState } from 'react';
 
 import { SettingsBeside } from '../../../features/all-settings';
@@ -22,10 +28,11 @@ export function DockBar({
   photo: Photo;
   className?: string;
 }) {
-  const popped = useBeginner((s) => !!s.pop);
+  const cropping = useHeldTool(now.id) === 'crop';
+  const popped = useBeginner((s) => s.adjusting) || cropping;
   const phone = useIsPhone();
   const ref = useRef<HTMLDivElement>(null);
-  const dragging = usePointDrag((s) => s.dragging);
+  const dragging = useTools((s) => s.dragging);
   // Out of sight, its settings wait: drawn at every move, they would take
   // the better part of the time the point has to follow the hand.
   const [before, setBefore] = useState(now);
