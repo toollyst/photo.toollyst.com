@@ -587,6 +587,7 @@ export {
   uniqueKeywords,
   withoutWorks,
 } from './library';
+export { bringsLightIn, withLightPixels } from './light';
 export { drawLines, type LineToolInput } from './line-tools';
 export { changeList, type ListChange } from './list-change';
 export {
