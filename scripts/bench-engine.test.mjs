@@ -23,8 +23,9 @@ beforeEach(() => {
     writeFileSync(join(folder, name), `#!/bin/bash\n${body}\n`);
     chmodSync(join(folder, name), 0o755);
   };
-  // A name there is no row of fails every test that reads the names, and
-  // the sections that do not are measured all the same.
+  // Asked for the names, it only answers; else it measures (`MEASURES`), and
+  // ends as told (`ENDS`): a wrong name fails what reads the names, and
+  // denoise's rows, which do not, are measured all the same.
   program(
     'pnpm',
     `echo "$*" >>"${folder}/calls"
@@ -63,7 +64,7 @@ test('a name there is no row of fails, whatever else could be measured, and the 
     const { status, words } = bench({
       ends: 1,
       measures: '1',
-      [name]: 'slider; no such row',
+      [name]: 'denoise our part; no such row',
     });
     assert.equal(status, 1, name);
     assert.doesNotMatch(words, /The table/);

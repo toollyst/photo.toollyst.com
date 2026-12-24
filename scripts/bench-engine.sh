@@ -50,8 +50,8 @@ measure() {
   bench && return
   if [ -s "$PERF_FILE" ]; then echo "Some rows failed: they are in the table."; fi
 }
-# A name there is no row of ends the command here: the sections that read no
-# names would be measured all the same.
+# A name there is no row of ends the command here: denoise's rows are taken
+# without reading the names, and would leave a table all the same.
 if [ -n "${PERF_ROWS:-}${PERF_SKIP:-}" ]; then
   bench --grep='the rows asked for are rows'
 fi
