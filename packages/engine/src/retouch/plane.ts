@@ -7,6 +7,7 @@ import {
 } from '../core/placement';
 import type { Line, Stroke } from '../core/types';
 import {
+  type BoxValues,
   clipBox,
   type LevelPixels,
   type PixelBox,
@@ -74,6 +75,12 @@ export function planeHomography(
 /** A point of the picture, in pixels. */
 export type PixelPoint = [number, number];
 
+/** A step along a plane: a point's place on it (`back`) moved by (`du`, `dv`), back on the picture (`map`). */
+type PlaneStep = { map: Homography; back: Homography; du: number; dv: number };
+
+/** Where a point of the picture comes from; one along a plane says its step, for whole rows of points. */
+export type Mover = ((point: PixelPoint) => PixelPoint) & { step?: PlaneStep };
+
 /**
  * Along the plane, from `to` back to `from` (pixels): where any point
  * comes from when what is at `from` goes to `to`. Its place on the plane
@@ -86,7 +93,7 @@ export function planeMover(
   to: PixelPoint,
   width: number,
   height: number,
-): ((point: PixelPoint) => PixelPoint) | null {
+): Mover | null {
   const map = planeHomography(plane, width, height);
   const back = map && invertHomography(map);
   if (!map || !back) return null;
@@ -94,25 +101,49 @@ export function planeMover(
   const [tu, tv] = applyHomography(back, to[0], to[1]);
   const du = fu - tu;
   const dv = fv - tv;
-  return ([x, y]) => {
+  const mover = ([x, y]: PixelPoint) => {
     const [u, v] = applyHomography(back, x, y);
     return applyHomography(map, u + du, v + dv);
   };
+  return Object.assign(mover, { step: { map, back, du, dv } });
+}
+
+/**
+ * Where the pixels of a row, from (`x`, `y`) on, come from, into `out`
+ * (x, y each): `mover` at each pixel's center. A plane's own step is
+ * worked out here as `applyHomography` does, to the bit, with no array
+ * made for each pixel: a second and a half of them at 24 MP.
+ */
+function rowSources(mover: Mover, x: number, y: number, out: Float64Array) {
+  const py = y + 0.5;
+  if (!mover.step) {
+    for (let i = 0; i < out.length; i += 2) {
+      const [sx, sy] = mover([x + i / 2 + 0.5, py]);
+      out[i] = sx;
+      out[i + 1] = sy;
+    }
+    return;
+  }
+  const { map: m, back: b, du, dv } = mover.step;
+  for (let i = 0; i < out.length; i += 2) {
+    const px = x + i / 2 + 0.5;
+    const bw = b[6] * px + b[7] * py + b[8];
+    const bk = Math.abs(bw) < 1e-12 ? 1e12 : 1 / bw;
+    const u = (b[0] * px + b[1] * py + b[2]) * bk + du;
+    const v = (b[3] * px + b[4] * py + b[5]) * bk + dv;
+    const mw = m[6] * u + m[7] * v + m[8];
+    const mk = Math.abs(mw) < 1e-12 ? 1e12 : 1 / mw;
+    out[i] = (m[0] * u + m[1] * v + m[2]) * mk;
+    out[i + 1] = (m[3] * u + m[4] * v + m[5]) * mk;
+  }
 }
 
 /** Where each pixel in `box` comes from, by `mover`: pixel centers, x, y each. */
-export function sourcesIn(
-  box: PixelBox,
-  mover: (point: PixelPoint) => PixelPoint,
-): Float64Array {
-  const out = new Float64Array(box.width * box.height * 2);
+export function sourcesIn(box: PixelBox, mover: Mover): Float64Array {
+  const row = box.width * 2;
+  const out = new Float64Array(row * box.height);
   for (let y = 0; y < box.height; y++) {
-    for (let x = 0; x < box.width; x++) {
-      const [px, py] = mover([box.x + x + 0.5, box.y + y + 0.5]);
-      const i = (y * box.width + x) * 2;
-      out[i] = px;
-      out[i + 1] = py;
-    }
+    rowSources(mover, box.x, box.y + y, out.subarray(y * row, (y + 1) * row));
   }
   return out;
 }
@@ -229,10 +260,11 @@ export function readAt<T extends Pixels | LevelPixels>(
   return out;
 }
 
-/** The middle of an alpha (0–255) over a `width`-wide picture, weighed by it; null when clear. */
+/** The middle of an alpha (0–255) in rows `width` long, the first pixel at `from`, weighed by it; null when clear. */
 export function alphaMiddle(
   alpha: Uint8Array | Float32Array,
   width: number,
+  from: { x: number; y: number } = { x: 0, y: 0 },
 ): PixelPoint | null {
   let sum = 0;
   let sx = 0;
@@ -241,8 +273,8 @@ export function alphaMiddle(
     const a = alpha[i];
     if (!a) continue;
     sum += a;
-    sx += a * ((i % width) + 0.5);
-    sy += a * (Math.floor(i / width) + 0.5);
+    sx += a * (from.x + (i % width) + 0.5);
+    sy += a * (from.y + Math.floor(i / width) + 0.5);
   }
   return sum ? [sx / sum, sy / sum] : null;
 }
@@ -256,31 +288,105 @@ export function movedAlpha<T extends Uint8Array | Float32Array>(
   alpha: T,
   width: number,
   height: number,
-  mover: (point: PixelPoint) => PixelPoint,
+  mover: Mover,
 ): T {
-  const out = new (alpha.constructor as new (length: number) => T)(
-    alpha.length,
+  const whole = { x: 0, y: 0, width, height };
+  return movedInto({ box: whole, values: alpha }, whole, mover);
+}
+
+/** `movedAlpha` over `to` alone, of an alpha held in its box. */
+function movedInto<T extends Uint8Array | Float32Array>(
+  { box, values }: BoxValues<T>,
+  to: PixelBox,
+  mover: Mover,
+): T {
+  const { width, height } = box;
+  const out = new (values.constructor as new (length: number) => T)(
+    to.width * to.height,
   );
-  const round = alpha instanceof Float32Array ? (v: number) => v : Math.round;
+  const round = values instanceof Float32Array ? (v: number) => v : Math.round;
   const at = (x: number, y: number) =>
-    x < 0 || y < 0 || x >= width || y >= height ? 0 : alpha[y * width + x];
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const [sx, sy] = mover([x + 0.5, y + 0.5]);
-      const fx = sx - 0.5;
-      const fy = sy - 0.5;
-      if (!(fx > -1 && fy > -1 && fx < width && fy < height)) continue;
+    x < 0 || y < 0 || x >= width || y >= height ? 0 : values[y * width + x];
+  const sources = new Float64Array(to.width * 2);
+  for (let y = 0; y < to.height; y++) {
+    rowSources(mover, to.x, to.y + y, sources);
+    for (let x = 0; x < to.width; x++) {
+      const fx = sources[x * 2] - 0.5;
+      const fy = sources[x * 2 + 1] - 0.5;
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
+      const left = x0 - box.x;
+      const top = y0 - box.y;
+      if (!(left >= -1 && top >= -1 && left < width && top < height)) continue;
       const u = fx - x0;
       const v = fy - y0;
-      out[y * width + x] = round(
-        at(x0, y0) * (1 - u) * (1 - v) +
-          at(x0 + 1, y0) * u * (1 - v) +
-          at(x0, y0 + 1) * (1 - u) * v +
-          at(x0 + 1, y0 + 1) * u * v,
+      out[y * to.width + x] = round(
+        at(left, top) * (1 - u) * (1 - v) +
+          at(left + 1, top) * u * (1 - v) +
+          at(left, top + 1) * (1 - u) * v +
+          at(left + 1, top + 1) * u * v,
       );
     }
   }
   return out;
+}
+
+/**
+ * An alpha held in its box moved along a plane (`movedAlpha`), over the
+ * part of a `width` × `height` picture it can land on: the box round the
+ * area's corners moved, or all of the picture when the plane's horizon
+ * runs through them.
+ */
+export function movedAlphaIn(
+  area: BoxValues<Float32Array>,
+  width: number,
+  height: number,
+  mover: Mover,
+): BoxValues<Float32Array> {
+  const whole = { x: 0, y: 0, width, height };
+  const reach = mover.step ? landingOf(area.box, mover.step) : whole;
+  // Nothing of it on the picture: a pixel, clear.
+  const box = clipBox(reach ?? whole, width, height) ?? {
+    ...whole,
+    width: 1,
+    height: 1,
+  };
+  return { box, values: movedInto(area, box, mover) };
+}
+
+/** Where what is in `box`, read between pixels, lands by a step along a plane: a box; null when the horizon runs through it. */
+function landingOf(box: PixelBox, step: PlaneStep): PixelBox | null {
+  const { map, back, du, dv } = step;
+  let side = 0;
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  // A pixel past its edges is read there too; the way back, step undone.
+  for (const x of [box.x - 1, box.x + box.width + 1]) {
+    for (const y of [box.y - 1, box.y + box.height + 1]) {
+      const w = back[6] * x + back[7] * y + back[8];
+      const u = back[0] * x + back[1] * y + back[2] - du * w;
+      const v = back[3] * x + back[4] * y + back[5] - dv * w;
+      const z = map[6] * u + map[7] * v + map[8] * w;
+      if (!z || (side && Math.sign(z) !== side)) return null;
+      side = Math.sign(z);
+      const lx = (map[0] * u + map[1] * v + map[2] * w) / z;
+      const ly = (map[3] * u + map[4] * v + map[5] * w) / z;
+      left = Math.min(left, lx);
+      top = Math.min(top, ly);
+      right = Math.max(right, lx);
+      bottom = Math.max(bottom, ly);
+    }
+  }
+  if (![left, top, right, bottom].every(Number.isFinite)) return null;
+  // A pixel more each way, for rounding.
+  const x = Math.floor(left) - 1;
+  const y = Math.floor(top) - 1;
+  return {
+    x,
+    y,
+    width: Math.ceil(right) + 1 - x,
+    height: Math.ceil(bottom) + 1 - y,
+  };
 }

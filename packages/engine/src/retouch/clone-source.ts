@@ -1,5 +1,5 @@
 import type { Stroke } from '../core/types';
-import type { PixelPoint } from './plane';
+import type { Mover } from './plane';
 
 /*
  * Photoshop's Clone Source panel for the copying retouch layers (clone
@@ -16,7 +16,7 @@ export function cloneSourceMover(
   stroke: Stroke,
   width: number,
   height: number,
-): ((point: PixelPoint) => PixelPoint) | null {
+): Mover | null {
   const { from, fromTransform } = stroke;
   if (!from || !fromTransform || stroke.points.length < 2) return null;
   const source = [from.x * width, from.y * height];
