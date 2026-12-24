@@ -903,6 +903,7 @@ export {
   settleOn,
 } from './reframe';
 export { replaceContents } from './replace-contents';
+export { replayChange } from './replay';
 export {
   BOX_STARTS,
   boxResets,
