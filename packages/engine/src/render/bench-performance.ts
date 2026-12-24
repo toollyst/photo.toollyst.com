@@ -45,6 +45,7 @@ import { forgetModelAnswers } from './model-answers';
 import { modelRuns } from './onnx';
 import { chainsOf, pixelsAt } from './pipeline';
 import { previewAt } from './previews';
+import { scratchNow } from './scratch';
 import { drop, openPhoto } from './sources';
 import { type PhotoState, photos, type Work } from './state';
 import { pictureOf as surfacePicture } from './surface';
@@ -523,9 +524,17 @@ type LayerTime = {
   models?: number[];
   /** A merge's shots, and how many are pictures of their own (`SHOTS_HELD`: the rest repeat them). */
   shots?: { given: number; own: number };
-  /** The merge was past the memory budget, made a band at a time. */
+  /** Whether a merge was past the memory budget, made a band at a time (Merge photos, every row of it). */
   banded?: boolean;
 };
+
+/** The shots of one scene a layer's settings name (`shotIds`, `sizedShotIds`). */
+const shotsAmong = ({ photos: given }: Props) =>
+  Array.isArray(given)
+    ? (given as string[]).filter(
+        (id) => shotOf(id) !== null || sizedShot(id) > 0,
+      )
+    : [];
 
 /** One layer's step, as the pipeline computes it (the layer, then its mask and blend). */
 async function layerTime({
@@ -567,11 +576,7 @@ async function layerTime({
   }
   const layer = gpuLayer(kind, props);
   if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-  const same = Array.isArray(props.photos)
-    ? (props.photos as string[]).filter(
-        (id) => shotOf(id) !== null || sizedShot(id) > 0,
-      )
-    : [];
+  const same = shotsAmong(props);
   const gpu = await onGpu({ width, height, scale }, true, same, work);
   const forget = () => {
     // What it draws, drawn each run: not laid on again as kept.
@@ -608,15 +613,15 @@ async function layerTime({
       passthrough,
       ...(models.some(Boolean) ? { models } : {}),
       ...(same.length
-        ? {
-            shots: { given: same.length + 1, own: gpu.own },
-            banded: bandedMerges() > banded,
-          }
+        ? { shots: { given: same.length + 1, own: gpu.own } }
         : {}),
+      ...(kind === 'stack' ? { banded: bandedMerges() > banded } : {}),
     };
   } finally {
     keepWarpsFound(true);
     gpu.close();
+    // Up to 8 GiB of shots: not left in the pool for the next row's time.
+    if (kind === 'stack') emptyPool();
   }
 }
 
@@ -636,10 +641,22 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
     await new Promise((done) => setTimeout(done, 0));
     const device = await gpuDevice();
     if (!device.features.has('timestamp-query')) return null;
-    const layer = gpuLayer(kind, { ...benchProps(kind), ...given });
+    // The table's own row: the same picture and settings, a model's
+    // answers forgotten before each run.
+    const work = WITH_WORK[kind];
+    const props = { ...benchProps(kind), ...work?.given, ...given };
+    const layer = gpuLayer(kind, props);
     if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-    const gpu = await onGpu({ width, height, scale });
+    const gpu = await onGpu(
+      { width, height, scale },
+      true,
+      shotsAmong(props),
+      work,
+    );
     const run = async () => {
+      forgetKeptDrawings();
+      forgetModelAnswers();
+      forgetUpscaled(device);
       const out = await layer(gpu.input, gpu.context);
       await device.queue.onSubmittedWorkDone();
       if (out !== gpu.input) closePicture(device, out);
@@ -815,7 +832,7 @@ async function pipelineTimes(
 
 /** Where a settle's time goes, in ms (`settleBreakdown`). */
 type SettleBreakdown = {
-  /** One settle after the timed ones, waited on part by part. */
+  /** One run after the timed ones, waited on part by part. */
   parts: {
     /** The steps computed, the GPU done with them (their thumbnails' pictures too). */
     steps: number;
@@ -826,32 +843,79 @@ type SettleBreakdown = {
   };
   /**
    * Each step computed on its own on the one under it, kept: its layer's
-   * pass, mask, blend and thumbnail picture at full size, waited on.
-   * Adjustments in a row are one pass in a settle, so these sum to more
-   * than it.
+   * pass, mask, blend and thumbnail picture at full size, waited on, and
+   * what of the photo went to the scratch meanwhile. Adjustments in a row
+   * are one pass in a settle, so these sum to more than it. A settle's
+   * from the bottom alone.
    */
-  each: { kind: string; ms: number }[];
+  each?: ({ kind: string; ms: number } & Written)[];
 };
+
+/** What went to the scratch, begun while a step was computed: files, how long their writes took together, and those refused. */
+type Written = { writes: number; writeMs: number; refused: number };
+
+/** Counts the worker's writes to its scratch until `stop`; `lap` gives those begun since the last, filled in as they end. */
+function watchScratch() {
+  const scratch = scratchNow();
+  let now: Written = { writes: 0, writeMs: 0, refused: 0 };
+  const lap = () => {
+    const last = now;
+    now = { writes: 0, writeMs: 0, refused: 0 };
+    return last;
+  };
+  if (!scratch) return { lap, stop: async () => {} };
+  const { write } = scratch;
+  const going = new Set<Promise<unknown>>();
+  scratch.write = (data) => {
+    const into = now;
+    const began = performance.now();
+    into.writes++;
+    const done = write.call(scratch, data).then((name) => {
+      going.delete(done);
+      into.writeMs += Math.round(performance.now() - began);
+      if (name === null) into.refused++;
+      return name;
+    });
+    going.add(done);
+    return done;
+  };
+  return {
+    lap,
+    async stop() {
+      scratch.write = write;
+      await Promise.all(going);
+    },
+  };
+}
+
+type Dragged = keyof typeof DRAGGED;
 
 type SliderResult = {
   /** The preview the drag computes on: the photo's 2048 px copy, the scale its layers see. */
   preview: { width: number; height: number; scale: number };
-  dragged: { bottom: string; top: string };
-  /** From a value changed to a frame for the screen, on the preview (the live path). */
-  live: { bottom: Timing; top: Timing };
-  /** The same at full size, once the drag stops (the frame shrunk to `SCREEN_SIDE`). */
-  settle: { bottom: Timing; top: Timing };
-  /** The GPU's settle of the lowest adjustment, part by part. */
+  /** The layer moved. */
+  dragged: string;
+  /**
+   * From a value changed to a frame for the screen: on the preview (the
+   * live path), or at full size, once the drag stops (the frame shrunk to
+   * `SCREEN_SIDE`).
+   */
+  timing: Timing;
+  /** The GPU's, one more run part by part. */
   breakdown?: SettleBreakdown;
 };
 
 /**
- * Where a full-size settle of `layers` goes (`SettleBreakdown`), on the
- * photo as the timed runs left it (what is drawn from values kept).
+ * Where a run of `layers` goes (`SettleBreakdown`): a drag's frame on the
+ * preview (`live`) or a settle at full size, on the photo as the timed
+ * runs left it (what is drawn from values kept); `stepwise`, each step on
+ * its own too.
  */
-async function settleBreakdown(
+async function runBreakdown(
   photo: PhotoState,
   layers: ChainLayer[],
+  live: boolean,
+  stepwise: boolean,
 ): Promise<SettleBreakdown> {
   const device = await gpuDevice();
   const work: Work = { live: () => !photo.dropped, status: () => {} };
@@ -872,7 +936,9 @@ async function settleBreakdown(
     at = now;
     return ms;
   };
-  const node = await pixelsAt(photo, last, work);
+  const node = live
+    ? await previewAt(photo, last, work)
+    : await pixelsAt(photo, last, work);
   await device.queue.onSubmittedWorkDone();
   const steps = lap();
   await Promise.all(photo.jobs.map((job) => photo.steps.get(job.id)?.report));
@@ -883,20 +949,33 @@ async function settleBreakdown(
   await device.queue.onSubmittedWorkDone();
   frame.close();
   const parts = { steps, thumbnails, frame: lap() };
+  if (!stepwise) return { parts };
   // Each on its own: the bottom changed again, then step by step up.
   set([
     { ...layers[0], props: slid(layers[0].kind, layers[0].props, 99) },
     ...layers.slice(1),
   ]);
-  const each: SettleBreakdown['each'] = [];
-  for (let index = 0; index <= last; index++) {
-    lap();
-    await pixelsAt(photo, index, work);
-    await device.queue.onSubmittedWorkDone();
-    each.push({ kind: layers[index].kind, ms: lap() });
+  const each: { kind: string; ms: number; written: Written }[] = [];
+  const scratch = watchScratch();
+  try {
+    for (let index = 0; index <= last; index++) {
+      lap();
+      await pixelsAt(photo, index, work);
+      await device.queue.onSubmittedWorkDone();
+      each.push({
+        kind: layers[index].kind,
+        ms: lap(),
+        written: scratch.lap(),
+      });
+    }
+    await Promise.all(photo.jobs.map((job) => photo.steps.get(job.id)?.report));
+  } finally {
+    await scratch.stop();
   }
-  await Promise.all(photo.jobs.map((job) => photo.steps.get(job.id)?.report));
-  return { parts, each };
+  return {
+    parts,
+    each: each.map(({ written, ...step }) => ({ ...step, ...written })),
+  };
 }
 
 /**
@@ -905,84 +984,73 @@ async function settleBreakdown(
  * with a new value and every layer above it, and a frame for the screen.
  * What a layer or mask draws from its values alone is drawn on the first
  * run and laid on again after, as the pipeline keeps it
- * (`gpu/kept-drawings.ts`).
+ * (`gpu/kept-drawings.ts`). One of the four rows a call (the lowest or the
+ * highest, dragged or let go), so each has the machine as it was then.
  */
 async function sliderTime({
   engine,
   runs,
   width,
   height,
+  live,
+  at: end,
 }: {
   engine: Engine;
   runs: number;
   width: number;
   height: number;
+  live: boolean;
+  at: Dragged;
 }): Promise<SliderResult> {
   const scale = previewScaleOf({ width, height });
   const preview = { ...scaledSize({ width, height }, scale), scale };
   const chain = chainOf();
-  let breakdown: SettleBreakdown | undefined;
-  const times = async (at: Sized, from: number) => {
-    const below = chain.slice(0, from);
-    const above = chain.slice(from + 1);
-    const { kind, props } = chain[from];
-    const runOf = (run: number) => [
-      { kind, props: slid(kind, props, run) },
-      ...above,
-    ];
-    if (engine === 'gpu') {
-      const opened = await openedPhoto(width, height);
-      try {
-        const timing = await pipelineTimes(
-          opened.photo,
-          (run) => [...below, ...runOf(run)],
-          runs,
-          at.scale !== undefined,
-        );
-        if (at.scale === undefined && from === DRAGGED.bottom) {
-          breakdown = await settleBreakdown(opened.photo, [
-            ...below,
-            ...runOf(runs + 1),
-          ]);
-        }
-        return timing;
-      } finally {
-        opened.close();
-      }
-    }
-    const bitmap = await canvasPhoto(at.width, at.height);
-    const under = await canvasChain(bitmap, below, at.scale ?? 1);
+  const from = DRAGGED[end];
+  const below = chain.slice(0, from);
+  const above = chain.slice(from + 1);
+  const { kind, props } = chain[from];
+  const runOf = (run: number) => [
+    { kind, props: slid(kind, props, run) },
+    ...above,
+  ];
+  if (engine === 'gpu') {
+    const opened = await openedPhoto(width, height);
     try {
-      return await timeRuns(
-        async (run) => {
-          const done = await canvasChain(under, runOf(run), at.scale ?? 1);
-          const frame = await canvasCopyOf(done, SCREEN_SIDE);
-          if (done !== under) done.close();
-          return frame;
-        },
-        { runs, after: (frame) => frame.close() },
+      const timing = await pipelineTimes(
+        opened.photo,
+        (run) => [...below, ...runOf(run)],
+        runs,
+        live,
       );
+      const breakdown = await runBreakdown(
+        opened.photo,
+        [...below, ...runOf(runs + 1)],
+        live,
+        !live && end === 'bottom',
+      );
+      return { preview, dragged: kind, timing, breakdown };
     } finally {
-      if (under !== bitmap) under.close();
-      bitmap.close();
+      opened.close();
     }
-  };
-  return {
-    preview,
-    dragged: {
-      bottom: chain[DRAGGED.bottom].kind,
-      top: chain[DRAGGED.top].kind,
-    },
-    live: {
-      bottom: await times(preview, DRAGGED.bottom),
-      top: await times(preview, DRAGGED.top),
-    },
-    settle: {
-      bottom: await times({ width, height }, DRAGGED.bottom),
-      top: await times({ width, height }, DRAGGED.top),
-    },
-    ...(breakdown ? { breakdown } : {}),
-  };
+  }
+  const at: Sized = live ? preview : { width, height };
+  const bitmap = await canvasPhoto(at.width, at.height);
+  const under = await canvasChain(bitmap, below, at.scale ?? 1);
+  try {
+    const timing = await timeRuns(
+      async (run) => {
+        const done = await canvasChain(under, runOf(run), at.scale ?? 1);
+        const frame = await canvasCopyOf(done, SCREEN_SIDE);
+        if (done !== under) done.close();
+        return frame;
+      },
+      { runs, after: (frame) => frame.close() },
+    );
+    return { preview, dragged: kind, timing };
+  } finally {
+    if (under !== bitmap) under.close();
+    bitmap.close();
+  }
 }
 
 /** The files an export writes: an 8-bit JPEG at the default quality, a 16-bit TIFF. */

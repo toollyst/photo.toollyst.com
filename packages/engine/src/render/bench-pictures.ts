@@ -276,11 +276,23 @@ export function cutOutOf(width: number, height: number): ImageBitmap {
   return canvas.transferToImageBitmap();
 }
 
-/** The bench's other photo out of focus. */
+/**
+ * The bench's other photo out of focus, covering the whole picture: past
+ * its edges, where the blur would fade it to clear and that edge would
+ * read as a sharp one (Match focus found nothing to do on it).
+ */
 export function softOf(width: number, height: number): ImageBitmap {
   const [canvas, context] = createCanvas(width, height);
-  context.filter = `blur(${Math.max(1, width / 400)}px)`;
-  context.drawImage(otherPhotoOf(width, height), 0, 0);
+  const sigma = Math.max(1, width / 400);
+  const past = Math.ceil(sigma * 4);
+  context.filter = `blur(${sigma}px)`;
+  context.drawImage(
+    samePhotoOf(width, height),
+    -past,
+    -past,
+    width + past * 2,
+    height + past * 2,
+  );
   return canvas.transferToImageBitmap();
 }
 

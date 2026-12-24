@@ -374,8 +374,10 @@ export const HELD_RUN = 'https://held-run.test';
  * red, its right half blue. Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
- * ends (`HELD_RUN`). `instant` answers at once, a denoised tile as it came:
- * what is timed over it is ours alone.
+ * ends (`HELD_RUN`). `instant` answers at once and works nothing out: a
+ * denoised tile as it came, the subject still the left half, an enlarged
+ * or filled tile black, of its right size. What is timed over it is ours
+ * alone.
  */
 async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
   if (hold) {
@@ -473,9 +475,9 @@ async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
           };
           // Each model by its id, which keepModelFiles writes at the file's start.
           const MODELS = {
-            'realesrgan-plus-x2-x4-f16-1#0': { inputNames: ['input'], outputNames: ['output'], run: larger(2) },
-            'realesrgan-plus-x2-x4-f16-1#1': { inputNames: ['input'], outputNames: ['output'], run: larger(4) },
-            'realesr-general-x4v3-1': { inputNames: ['input'], outputNames: ['output'], run: larger(4) },
+            'realesrgan-plus-x2-x4-f16-1#0': { inputNames: ['input'], outputNames: ['output'], run: larger(2), scale: 2 },
+            'realesrgan-plus-x2-x4-f16-1#1': { inputNames: ['input'], outputNames: ['output'], run: larger(4), scale: 4 },
+            'realesr-general-x4v3-1': { inputNames: ['input'], outputNames: ['output'], run: larger(4), scale: 4 },
             'birefnet-lite-1024-f16-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'u2netp-320-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
@@ -498,7 +500,16 @@ async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
                   try {
                   // A real run takes a while (here a little), so runs overlap.
                   if (${instant}) {
-                    if (id === 'scunet-real-gan-1') return { output: feeds.input };
+                    if (found.run === denoise) return { output: feeds.input };
+                    if (found.run === remove) {
+                      const { data, dims } = feeds.image;
+                      return { output: { data: new Float32Array(data.length), dims } };
+                    }
+                    if (found.scale) {
+                      const [, , h, w] = feeds.input.dims;
+                      const dims = [1, 3, h * found.scale, w * found.scale];
+                      return { output: { data: new Float32Array(3 * dims[2] * dims[3]), dims } };
+                    }
                   } else await new Promise((done) => setTimeout(done, 25));
                   if (${hold}) {
                     // Waited for: a worker sends it only once its thread is free.
@@ -527,9 +538,9 @@ async function standInOnnx(page: Page, delay = 0, hold = 0, instant = false) {
  */
 export async function stubCutoutModel(
   page: Page,
-  { delay = 0, fail = false, hold = 0 } = {},
+  { delay = 0, fail = false, hold = 0, instant = false } = {},
 ) {
-  await standInOnnx(page, delay, hold);
+  await standInOnnx(page, delay, hold, instant);
   if (fail) {
     // A download that arrives broken (not the file the catalog names): it
     // fails the check, as a dropped connection does, without the browser's
@@ -545,8 +556,8 @@ export async function stubCutoutModel(
 }
 
 /** The remove model, kept on the device, over the stand-in runtime. */
-export async function stubEraseModel(page: Page) {
-  await standInOnnx(page);
+export async function stubEraseModel(page: Page, { instant = false } = {}) {
+  await standInOnnx(page, 0, 0, instant);
   await keepModelFiles(page, keptItem('erase'));
 }
 
@@ -554,8 +565,8 @@ export async function stubEraseModel(page: Page) {
  * The upscale models (each device's own), kept on the device, over the
  * stand-in runtime: nearest neighbour, so an edge stays where it was.
  */
-export async function stubUpscaleModel(page: Page) {
-  await standInOnnx(page);
+export async function stubUpscaleModel(page: Page, { instant = false } = {}) {
+  await standInOnnx(page, 0, 0, instant);
   await keepModelFiles(page, keptItem('upscale'));
 }
 

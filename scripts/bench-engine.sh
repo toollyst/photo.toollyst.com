@@ -1,7 +1,8 @@
 #!/bin/bash
 # G5's answer in one command (docs/high-bit-pipeline.md §4), on a Mac left
 # alone meanwhile: installs, builds, measures the GPU engine's whole table
-# three times and judges it.
+# three times and judges it, then takes again (up to twice) the rows the
+# machine was too busy to judge by.
 #   pnpm bench:engine
 #   PERF_ROWS='transform 45° + fill; slider' pnpm bench:engine   only those
 # It needs the network: the packages, Chromium, and for one row the real
@@ -10,9 +11,18 @@
 # gpu-performance.spec.ts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [ "$(uname)" = Darwin ]; then
+  # Looked at once, before anything: with less, the bench's own 8 GiB of
+  # shots would go to the swap.
+  free=$(vm_stat | awk '/page size of/ { page = $8 } /^Pages (free|inactive|speculative):/ { pages += $3 } END { print int(pages * page / 1000000000) }')
+  if [ "$free" -lt 8 ]; then
+    echo "Only $free GB of memory is free: 8 GB is needed. Close other apps and run this again." >&2
+    exit 1
+  fi
+fi
 export NEXT_PUBLIC_E2E=true NEXT_PUBLIC_ADS_ENABLED=false NEXT_PUBLIC_ANALYTICS_ENABLED=false
 export PERF=1 PERF_ENGINES=gpu PERF_PASSES="${PERF_PASSES:-3}" PERF_SIZES="${PERF_SIZES:-24mp,preview}"
-export PERF_ONLY="${PERF_ONLY:-layers,gallery,chain,slider,export,denoise,screen}"
+export PERF_ONLY="${PERF_ONLY:-layers,gallery,chain,slider,export,denoise,passes,screen}"
 export PERF_FILE="${PERF_FILE:-$PWD/bench-engine/results.json}"
 mkdir -p "$(dirname "$PERF_FILE")"
 awake=()
@@ -30,7 +40,19 @@ if [ -z "${NOBUILD:-}" ]; then
   pnpm --filter @photo/web exec playwright install chromium
   pnpm --filter @photo/web build
 fi
-"${awake[@]+"${awake[@]}"}" pnpm --filter @photo/web exec playwright test engine/gpu-performance \
-  --project="$project" --workers=1 --retries=0 --reporter=line || echo "Some rows failed: they are in the table."
+measure() {
+  "${awake[@]+"${awake[@]}"}" pnpm --filter @photo/web exec playwright test engine/gpu-performance \
+    --project="$project" --workers=1 --retries=0 --reporter=line || echo "Some rows failed: they are in the table."
+}
+# A round before this run's is not this run's.
+rm -f "$PERF_FILE"
+again="${PERF_FILE%.json}.again"
+measure
+for round in 1 2; do
+  [ "$(uname)" = Darwin ] && [ -s "$again" ] || break
+  echo "Too busy to judge, taken again: $(cat "$again")"
+  PERF_ROUND=$round PERF_ROWS="$(cat "$again")" PERF_SKIP='' PERF_ONLY=layers,gallery,slider,denoise measure
+done
+[ -s "$again" ] && echo "Still too busy to judge: $(cat "$again")"
 echo "The numbers: $PERF_FILE"
 echo "The table:   ${PERF_FILE%.json}.md"

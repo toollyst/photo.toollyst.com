@@ -6,6 +6,7 @@ import {
   compared,
   isOpen,
   judge,
+  noisyRows,
   type QUIET,
   report,
 } from '../../testing/performance-judge';
@@ -131,12 +132,28 @@ describe('a row’s verdict', () => {
       results({ section: 'chain', name: 'chain' }),
       results({ section: 'export', name: 'jpeg' }),
       results({ section: 'screen', name: 'drag' }),
-      results({}, three(1), { software: true }),
-      results({}, three(1), { where: 'other' }),
     ]) {
       expect(verdictOf(given)[0]).toBe('판정하지 않음');
       expect(isOpen(judge(given)[0])).toBe(false);
     }
+    // One G5 has a number for, taken where it can't be judged, is left to do.
+    for (const more of [{ software: true }, { where: 'other' as const }]) {
+      const given = results({}, three(1), more);
+      expect(verdictOf(given)[0]).toBe('판정하지 않음');
+      expect(isOpen(judge(given)[0])).toBe(true);
+    }
+  });
+
+  it('tells a cut-out’s settings, which its name does not', () => {
+    expect(judge(results({ name: 'cutout' }))[0].notes[0]).toMatch(/Defringe/);
+  });
+
+  it('of a merge made a band at a time is none on the runner, whose budget is small', () => {
+    const banded = { name: 'stack', banded: true };
+    expect(verdictOf(results(banded))[0]).toBe('기준 안');
+    expect(
+      verdictOf(results(banded, three(18000), { where: 'runner' })),
+    ).toEqual(['판정하지 않음', '띠로 나눔: 러너의 작은 예산']);
   });
 });
 
@@ -144,10 +161,13 @@ describe('a busy machine’s row is never within', () => {
   const busy = (after: Partial<typeof calm>, where: 'mac' | 'runner') =>
     results({ after: { ...calm, ...after } }, three(500), { where });
 
-  it('on the user’s Mac: load, memory free, any swap more', () => {
+  it('on the user’s Mac: load, any swap more, never the memory free', () => {
     expect(verdictOf(busy({}, 'mac'))[0]).toBe('기준 안');
-    for (const after of [{ load: 20 }, { freeGB: 7.9 }, { swapMB: 101 }]) {
+    // The bench itself puts 8 GiB of shots on the GPU.
+    expect(verdictOf(busy({ freeGB: 0.5 }, 'mac'))[0]).toBe('기준 안');
+    for (const after of [{ load: 20 }, { swapMB: 101 }]) {
       expect(verdictOf(busy(after, 'mac'))[0]).toBe('판정하지 않음');
+      expect(isOpen(judge(busy(after, 'mac'))[0])).toBe(true);
     }
     // Nor over.
     const slow = results({ after: { ...calm, load: 30 } }, three(5000));
@@ -155,7 +175,7 @@ describe('a busy machine’s row is never within', () => {
   });
 
   it('on a runner: none until its limits are set, then swap more and the passes’ spread', () => {
-    const quiet = { mac: { load: 20, freeGB: 8 }, runner: null };
+    const quiet = { mac: { load: 20 }, runner: null };
     expect(verdictOf(busy({}, 'runner'), quiet)).toEqual([
       '판정하지 않음',
       '러너의 문턱을 아직 정하지 않음',
@@ -172,6 +192,46 @@ describe('a busy machine’s row is never within', () => {
     expect(spread([500, 600, 650])).toBe('기준 안');
     expect(spread([500, 600, 651])).toBe('판정하지 않음');
     expect(spread([0.2, 0.4, 0.4])).toBe('기준 안');
+  });
+});
+
+describe('a noisy row taken again', () => {
+  const swapped = { after: { ...calm, swapMB: 300 } };
+  const taken = (...rounds: BenchResults[]): BenchResults => ({
+    ...rounds[0],
+    rows: rounds.flatMap(({ rows }, round) =>
+      rows.map((row) => ({ ...row, round })),
+    ),
+  });
+
+  it('is asked for by its row’s name, once, and only where G5 has a number', () => {
+    const all = taken(results(swapped));
+    for (const row of [
+      { ...swapped, at: 'preview' },
+      { ...swapped, section: 'live', name: 'adjust (bottom)', at: 'preview' },
+      { ...swapped, section: 'settle', name: 'adjust (top)' },
+      { ...swapped, section: 'export', name: 'jpeg' },
+      { ...swapped, name: 'trim', passthrough: true },
+      { name: 'grain' },
+    ] as Partial<BenchRow>[]) {
+      all.rows.push(...results(row).rows);
+    }
+    expect(noisyRows(all)).toEqual(['blur', 'slider']);
+  });
+
+  it('is judged by its new numbers; one judged before keeps its own', () => {
+    const again = taken(results(swapped, three(3000)), results({}, three(800)));
+    expect(judge(again)[0]).toMatchObject({ verdict: '기준 안', median: 800 });
+    expect(noisyRows(again)).toEqual([]);
+    // Over when quiet: another round does not mend it.
+    const over = taken(results({}, three(3000)), results({}, three(800)));
+    expect(verdictOf(over)[0]).toBe('넘음');
+    // Noisy each time: left to do, told by name.
+    const never = taken(results(swapped), results(swapped));
+    expect(noisyRows(never)).toEqual(['blur']);
+    expect(report(never)).toMatch(
+      /남은 것.*: 1\n\n- blur \(24mp\): 판정하지 않음, 스왑/,
+    );
   });
 });
 

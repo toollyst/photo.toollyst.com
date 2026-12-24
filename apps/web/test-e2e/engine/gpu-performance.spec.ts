@@ -6,7 +6,9 @@ import {
   type BenchResults,
   type BenchRow,
   compared,
+  judge,
   type MachineState,
+  noisyRows,
   report,
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
@@ -18,6 +20,9 @@ import {
   type LongRunning,
   startWithModels,
 } from './gpu-gates';
+
+/** The bench's page: its models answer at once, so a model layer's time is our part of it. */
+const startBench = (page: Page) => startWithModels(page, { instant: true });
 
 /*
  * G5's bench (docs/high-bit-pipeline.md §4, §5 P7 WP10): how long the
@@ -62,6 +67,10 @@ import {
  *                                     (unset: the browser's, so the
  *                                     engine's budget is the web's)
  *   PERF_FILE=path                    the results file
+ *   PERF_ROUND=1                      adds to that file rather than
+ *                                     starting it anew: rows too noisy to
+ *                                     judge by, taken again (their names
+ *                                     are left beside it, `.again`)
  *   PERF_JUDGE=path                   judges a file measured before and
  *                                     measures nothing
  *   PERF_COMPARE=a1,b1,a2,b2          compares files measured by turns
@@ -115,6 +124,7 @@ type Plan = {
 
 const RUNS = Number(process.env.PERF_RUNS ?? 3);
 const PASSES = Number(process.env.PERF_PASSES ?? 1);
+const ROUND = Number(process.env.PERF_ROUND ?? 0);
 const ENGINES = (process.env.PERF_ENGINES ?? 'canvas,gpu')
   .split(',')
   .filter((name): name is Engine => name === 'canvas' || name === 'gpu');
@@ -226,7 +236,7 @@ function machineState(): MachineState {
   };
 }
 
-type Row = Omit<BenchRow, 'pass' | 'before' | 'after'>;
+type Row = Omit<BenchRow, 'pass' | 'round' | 'before' | 'after'>;
 /** This run's file: written by one Playwright run, whichever of its workers. */
 type File = BenchResults & { run: number; [section: string]: unknown };
 
@@ -272,7 +282,7 @@ async function change(page: Page, make: (file: File) => void) {
     ? (JSON.parse(readFileSync(path, 'utf8')) as File)
     : null;
   const file =
-    kept?.run === process.ppid
+    kept && (ROUND || kept.run === process.ppid)
       ? kept
       : {
           run: process.ppid,
@@ -288,7 +298,13 @@ async function change(page: Page, make: (file: File) => void) {
 /** Keeps the GPU engine's row, with the machine it was taken on. */
 const keepRow = (page: Page, pass: number, before: MachineState, row: Row) =>
   change(page, (file) => {
-    file.rows.push({ ...row, pass, before, after: machineState() });
+    file.rows.push({
+      ...row,
+      pass,
+      ...(ROUND ? { round: ROUND } : {}),
+      before,
+      after: machineState(),
+    });
   });
 
 /** Writes a section into the results file, and how long it took. */
@@ -300,7 +316,11 @@ const keep = (
   began: number,
 ) =>
   change(page, (file) => {
-    file[pass ? `${section} (pass ${pass + 1})` : section] = value;
+    const of = [
+      ROUND ? `round ${ROUND + 1}` : '',
+      pass ? `pass ${pass + 1}` : '',
+    ].filter(Boolean);
+    file[of.length ? `${section} (${of.join(', ')})` : section] = value;
     file.sections?.push({ pass, section, ms: Date.now() - began });
   });
 
@@ -347,7 +367,7 @@ async function measure<T>(
   ]);
   clearTimeout(timer);
   if (result && typeof result === 'object' && 'over' in result) {
-    await startWithModels(page);
+    await startBench(page);
   }
   return result;
 }
@@ -420,7 +440,7 @@ test.beforeEach(async ({ page }) => {
 
 if (measuring) {
   test('the rows asked for are rows (PERF_ROWS)', async ({ page }) => {
-    await startWithModels(page);
+    await startBench(page);
     await planOf(page);
   });
 }
@@ -430,7 +450,7 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
 
   test(`each layer on both engines (G5)${passOf}`, async ({ page }) => {
     test.skip(!wanted('layers'), 'PERF_ONLY leaves it out');
-    await startWithModels(page);
+    await startBench(page);
     const began = Date.now();
     const plan = await planOf(page);
     const kinds = (KINDS.length ? KINDS : plan.kinds).filter(asked);
@@ -541,7 +561,7 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
     page,
   }) => {
     test.skip(!wanted('chain') || !asked('chain'), 'left out');
-    await startWithModels(page);
+    await startBench(page);
     const began = Date.now();
     const plan = await planOf(page);
     heading(`chain: ${plan.chain.join(' → ')}`);
@@ -594,7 +614,7 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
     page,
   }) => {
     test.skip(!wanted('slider') || !asked('slider'), 'left out');
-    await startWithModels(page);
+    await startBench(page);
     const began = Date.now();
     await planOf(page);
     const out: Record<string, unknown> = {};
@@ -603,69 +623,73 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
       'slider on the 24 MP photo (ms)          8-bit     GPU   8-bit/GPU',
     );
     type Slider = {
-      dragged: { bottom: string; top: string };
-      live: { bottom: Timing; top: Timing };
-      settle: { bottom: Timing; top: Timing };
+      dragged: string;
+      timing: Timing;
       breakdown?: {
         parts: { steps: number; thumbnails: number; frame: number };
-        each: { kind: string; ms: number }[];
+        each?: {
+          kind: string;
+          ms: number;
+          writes: number;
+          writeMs: number;
+          refused: number;
+        }[];
       };
     };
-    const results: Partial<Record<Engine, Slider | { error: string }>> = {};
     const from = sizes.includes('small') ? SIZES.small : SIZES['24mp'];
-    for (const engine of ENGINES) {
-      const before = machineState();
-      const result = await measure<Slider>(page, 'performance-slider', {
-        engine,
-        runs: RUNS,
-        width: from.width,
-        height: from.height,
-      });
-      results[engine] = result;
-      out[engine] = result;
-      if (isError(result)) errors[`slider ${engine}`] = result.error;
-      if (engine !== 'gpu') continue;
-      for (const section of ['live', 'settle'] as const) {
-        for (const at of ['bottom', 'top'] as const) {
+    // Each of the four on its own, with the machine as it was then: what
+    // full size leaves behind is not the drag's.
+    for (const section of ['live', 'settle'] as const) {
+      for (const at of ['bottom', 'top'] as const) {
+        const row: Partial<Record<Engine, Slider | { error: string }>> = {};
+        for (const engine of ENGINES) {
+          const before = machineState();
+          const result = await measure<Slider>(page, 'performance-slider', {
+            engine,
+            runs: RUNS,
+            width: from.width,
+            height: from.height,
+            live: section === 'live',
+            at,
+          });
+          row[engine] = result;
+          if (isError(result)) {
+            errors[`slider ${section} ${at} ${engine}`] = result.error;
+          }
+          if (engine !== 'gpu') continue;
           await keepRow(page, pass, before, {
             section,
             name: isError(result)
               ? `slider (${at})`
-              : `${result.dragged[at]} (${at})`,
+              : `${result.dragged} (${at})`,
             at:
               from === SIZES.small
                 ? 'small'
                 : section === 'live'
                   ? 'preview'
                   : '24mp',
-            ...rowOf(
-              isError(result) ? result : { timing: result[section][at] },
-            ),
+            ...rowOf(isError(result) ? result : { timing: result.timing }),
           });
         }
-      }
-    }
-    const canvas = isError(results.canvas) ? undefined : results.canvas;
-    const gpu = isError(results.gpu) ? undefined : results.gpu;
-    const dragged = canvas?.dragged ?? gpu?.dragged;
-    for (const phase of ['live', 'settle'] as const) {
-      for (const at of ['bottom', 'top'] as const) {
-        const words = `${phase === 'live' ? 'live, preview' : 'settle, full'}: ${dragged?.[at] ?? at} (${at})`;
+        out[`${section} ${at}`] = row;
+        const canvas = isError(row.canvas) ? undefined : row.canvas;
+        const gpu = isError(row.gpu) ? undefined : row.gpu;
+        const words = `${section === 'live' ? 'live, preview' : 'settle, full'}: ${canvas?.dragged ?? gpu?.dragged} (${at})`;
         console.log(
-          `${words.padEnd(38)}${ms(canvas?.[phase][at])}${ms(gpu?.[phase][at])}${ratio(canvas?.[phase][at], gpu?.[phase][at])}`,
+          `${words.padEnd(38)}${ms(canvas?.timing)}${ms(gpu?.timing)}${ratio(canvas?.timing, gpu?.timing)}`,
+        );
+        // Where the GPU's goes: one more run part by part, then (a settle
+        // from the bottom) each step on its own on the one under it.
+        if (!gpu?.breakdown) continue;
+        const { parts, each } = gpu.breakdown;
+        console.log(
+          `  one run: steps ${parts.steps} ms, then thumbnails ${parts.thumbnails} ms, then frame ${parts.frame} ms`,
+        );
+        if (!each) continue;
+        console.log(
+          `  each step on its own: ${each.map(({ kind, ms: took, writes, writeMs, refused }) => `${kind} ${took}${writes ? ` (${writes} written to the scratch in ${writeMs} ms, ${refused} refused)` : ''}`).join(', ')} (ms)`,
         );
       }
-    }
-    // Where the GPU's settle at the bottom goes: one more settle part by
-    // part, then each step on its own on the one under it.
-    if (gpu?.breakdown) {
-      const { parts, each } = gpu.breakdown;
-      console.log(
-        `  GPU settle (bottom), one run: steps ${parts.steps} ms, then thumbnails ${parts.thumbnails} ms, then frame ${parts.frame} ms`,
-      );
-      console.log(
-        `  each step on its own: ${each.map(({ kind, ms: took }) => `${kind} ${took}`).join(', ')} (ms)`,
-      );
     }
     await keep(page, pass, 'slider', out, began);
     noErrors(errors);
@@ -675,7 +699,7 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
     page,
   }) => {
     test.skip(!wanted('export') || !asked('export'), 'left out');
-    await startWithModels(page);
+    await startBench(page);
     const began = Date.now();
     await planOf(page);
     const out: Record<string, unknown> = {};
@@ -728,7 +752,7 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
     page,
   }) => {
     test.skip(!wanted('gallery'), 'PERF_ONLY leaves it out');
-    await startWithModels(page);
+    await startBench(page);
     const began = Date.now();
     const plan = await planOf(page);
     const out: Record<string, Partial<Record<Engine, Result>>> = {};
@@ -798,7 +822,7 @@ for (let pass = 0; pass < PASSES && measuring; pass++) {
   });
 }
 
-/** The rows looked into (`passes`): what E-04 mends. */
+/** The rows looked into (`passes`), with what the table has over its budget: what E-04 mends. */
 const LOOKED_INTO = [
   'transform angle + fill',
   'transform 45° + fill',
@@ -806,19 +830,55 @@ const LOOKED_INTO = [
   'inpaint half the picture, nothing to sample',
 ];
 
+/** The rows over their budget in this run's table, each at its size. */
+function overRows(): { name: string; at: SizeName }[] {
+  const path = resultsFile();
+  if (!existsSync(path)) return [];
+  const results = JSON.parse(readFileSync(path, 'utf8')) as BenchResults;
+  return judge(results).flatMap(({ verdict, section, name, at }) =>
+    verdict === '넘음' &&
+    at in SIZES &&
+    ['layers', 'heavy', 'gallery'].includes(section)
+      ? [{ name, at: at as SizeName }]
+      : [],
+  );
+}
+
 if (wanted('passes')) {
   test('where a run goes: the GPU’s time by pass, the CPU’s between them', async ({
     page,
   }) => {
-    await startWithModels(page);
+    await startBench(page);
     const began = Date.now();
     const plan = await planOf(page);
-    const size = sizes[0];
     const names = ROWS.length ? ROWS : LOOKED_INTO;
     const out: Record<string, unknown> = {};
     const errors: Record<string, string> = {};
-    for (const { name, kind, given } of plan.heavy) {
-      if (!names.includes(name)) continue;
+    const rows: {
+      name: string;
+      kind: string;
+      given?: Record<string, unknown>;
+    }[] = [
+      ...plan.gpu.map((kind) => ({ name: kind, kind })),
+      ...plan.heavy,
+      ...plan.gallery.map((effect) => ({
+        name: `gallery ${effect}`,
+        kind: 'gallery',
+        given: { effect },
+      })),
+    ];
+    const looked = names.map((name) => ({ name, at: sizes[0] }));
+    for (const over of ROWS.length ? [] : overRows()) {
+      if (looked.some(({ name, at }) => name === over.name && at === over.at)) {
+        continue;
+      }
+      looked.push(over);
+    }
+    for (const { name: row, at: size } of looked) {
+      const found = rows.find((each) => each.name === row);
+      if (!found) continue;
+      const { kind, given } = found;
+      const name = `${row} ${size}`;
       type Watched = {
         ms: number;
         untimed: number;
@@ -841,7 +901,7 @@ if (wanted('passes')) {
       }
       const timed = result.passes.reduce((sum, { ms }) => sum + ms, 0);
       heading(
-        `${name} at ${size}: ${result.ms} ms, ${timed.toFixed(1)} of them the GPU's in ${result.passes.reduce((sum, { count }) => sum + count, 0)} passes (${result.untimed} untimed)`,
+        `${name}: ${result.ms} ms, ${timed.toFixed(1)} of them the GPU's in ${result.passes.reduce((sum, { count }) => sum + count, 0)} passes (${result.untimed} untimed)`,
       );
       for (const { pass, count, ms } of result.passes.slice(0, 40)) {
         console.log(`  ${pass.padEnd(44)}${`${ms}`.padStart(9)}  × ${count}`);
@@ -850,7 +910,7 @@ if (wanted('passes')) {
         console.log(`  CPU at ${at}: ${ms} ms, ${from} → ${to}`);
       }
     }
-    await keep(page, 0, 'passes', out, began);
+    await keep(page, 0, 'time by pass', out, began);
     noErrors(errors);
   });
 }
@@ -1009,5 +1069,12 @@ test('what the numbers say (G5)', async () => {
   test.skip(!results.rows?.length, 'the GPU engine was not measured');
   const words = report(results);
   writeFileSync(path.replace(/\.json$/, '.md'), words);
+  // What the command takes again (`scripts/bench-engine.sh`).
+  if (measuring) {
+    writeFileSync(
+      path.replace(/\.json$/, '.again'),
+      noisyRows(results).join('; '),
+    );
+  }
   console.log(words);
 });

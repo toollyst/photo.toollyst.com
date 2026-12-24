@@ -39,6 +39,8 @@ export type MachineState = {
 /** One row of one pass over the table. */
 export type BenchRow = {
   pass: number;
+  /** 0 as the table was first taken; 1 and 2: the row taken again, as it was too noisy to judge by. */
+  round?: number;
   section:
     | 'layers'
     | 'heavy'
@@ -106,8 +108,13 @@ export type JudgedRow = {
 
 /** When a machine was quiet enough to judge by. */
 export const QUIET = {
-  /** The user's Mac: load, memory free, and no swap more by the row's end. */
-  mac: { load: 20, freeGB: 8 },
+  /**
+   * The user's Mac: the load, and no swap more by the row's end. The
+   * memory free is told, never judged by: the merges' rows put 8 GiB on
+   * the GPU themselves, and too little of it only makes a row slower
+   * (`scripts/bench-engine.sh` looks once, before anything).
+   */
+  mac: { load: 20 },
   /**
    * GitHub's runner (7 GB: never 8 free): the swap a row may add, and the
    * passes' spread (most ÷ least). Set on the first run's 314 rows, before
@@ -138,7 +145,7 @@ export function budgetOf(
   }
   if (name === 'denoise') {
     return at === 'preview'
-      ? '느린 대역이 섞인 값: 우리 몫은 `denoise` 절의 줄'
+      ? '우리 몫은 `denoise` 절의 줄'
       : '1초의 예외(사용자, 2026-10-26)';
   }
   if (at === 'preview') return BUDGET.layer;
@@ -174,8 +181,6 @@ export function noiseOf(
     const states = rows.flatMap(({ before, after }) => [before, after]);
     const load = Math.max(...states.map((state) => state.load));
     if (load >= quiet.mac.load) return `바쁨: 부하 ${load}`;
-    const free = Math.min(...states.map((state) => state.freeGB));
-    if (free < quiet.mac.freeGB) return `바쁨: 여유 메모리 ${free} GB`;
     if (grown > 0) return `스왑이 ${Math.round(grown)} MB 늘어남`;
     return null;
   }
@@ -198,6 +203,11 @@ export function noiseOf(
   return '사용자의 Mac도 러너도 아님';
 }
 
+/** What a row's settings are, where its name does not say. */
+const SET: Record<string, string> = {
+  cutout: 'Refine edge·Defringe·Shadow를 모두 켠 누끼',
+};
+
 /** One row's passes judged. */
 function judged(
   rows: BenchRow[],
@@ -210,7 +220,7 @@ function judged(
     median === undefined ? [] : [median],
   );
   const budget = budgetOf(first);
-  const notes: string[] = [];
+  const notes: string[] = SET[name] ? [SET[name]] : [];
   const shots = rows.find((row) => row.shots)?.shots;
   if (rows.some((row) => row.models?.some(Boolean))) {
     notes.push('대역 모델, 우리 몫');
@@ -250,6 +260,10 @@ function judged(
     return result('판정하지 않음', `세 번 재지 않음(${rows.length}번)`);
   }
   if (meta.software) return result('판정하지 않음', '소프트웨어 GPU');
+  // The runner's budget is 3.8 GB: the user's Mac holds in memory what is banded there.
+  if (meta.where === 'runner' && rows.some((row) => row.banded)) {
+    return result('판정하지 않음', '띠로 나눔: 러너의 작은 예산');
+  }
   const noise = noiseOf(rows, meta.where, quiet);
   if (noise) return result('판정하지 않음', noise);
   return result(middleOf(medians) <= budget ? '기준 안' : '넘음');
@@ -258,19 +272,68 @@ function judged(
 /** Why a row that did nothing is not judged, where no reason is written (`NOTHING_TO_DO`). */
 const NO_WORK = '할 일이 없었음';
 
-/** Every row of the file, in the order first measured. */
-export function judge(results: BenchResults, quiet = QUIET): JudgedRow[] {
-  const byRow = new Map<string, BenchRow[]>();
+/** The file's rows by what they are of, in the order first measured. */
+function byName(results: BenchResults) {
+  const all = new Map<string, BenchRow[]>();
   for (const row of results.rows) {
     const key = `${row.section} ${row.name} ${row.at}`;
-    byRow.set(key, [...(byRow.get(key) ?? []), row]);
+    all.set(key, [...(all.get(key) ?? []), row]);
   }
-  return [...byRow.values()].map((rows) => judged(rows, results, quiet));
+  return [...all.values()];
 }
 
-/** A row not judged for no written reason: work still to do before the table counts. */
+/**
+ * The passes a row is judged by: the first round's quiet enough, else the
+ * last one's. A row judged once is never judged again by a later round.
+ */
+function roundOf(rows: BenchRow[], { meta }: BenchResults, quiet = QUIET) {
+  const rounds = [...new Set(rows.map((row) => row.round ?? 0))].map((round) =>
+    rows.filter((row) => (row.round ?? 0) === round),
+  );
+  return (
+    rounds.find((each) => !noiseOf(each, meta.where, quiet)) ??
+    rounds[rounds.length - 1]
+  );
+}
+
+/** Every row of the file, in the order first measured. */
+export const judge = (results: BenchResults, quiet = QUIET): JudgedRow[] =>
+  byName(results).map((rows) =>
+    judged(roundOf(rows, results, quiet), results, quiet),
+  );
+
+/** What `PERF_ROWS` calls a row. */
+export function askedAs({ section, name }: Pick<BenchRow, 'section' | 'name'>) {
+  if (section === 'live' || section === 'settle') return 'slider';
+  return section === 'export' ? 'export' : name;
+}
+
+/** The rows with a budget that were too noisy to judge by, as `PERF_ROWS` calls them: to be taken again. */
+export function noisyRows(results: BenchResults, quiet = QUIET): string[] {
+  return [
+    ...new Set(
+      byName(results).flatMap((all) => {
+        const rows = roundOf(all, results, quiet);
+        const noisy =
+          typeof budgetOf(rows[0]) === 'number' &&
+          !rows.some((row) => row.error || row.passthrough) &&
+          noiseOf(rows, results.meta.where, quiet) !== null;
+        return noisy ? [askedAs(rows[0])] : [];
+      }),
+    ),
+  ];
+}
+
+/**
+ * Work still to do before the table counts: a row with a budget that is
+ * not within it, whatever the reason, but one that gives the picture back
+ * on purpose (`NOTHING_TO_DO`); and any that failed.
+ */
 export const isOpen = (row: JudgedRow) =>
-  row.verdict === '넘음' || row.verdict === '오류' || row.why === NO_WORK;
+  row.verdict === '오류' ||
+  (row.budget !== null &&
+    row.verdict !== '기준 안' &&
+    !(row.why && row.why === NOTHING_TO_DO[row.name]));
 
 const cell = (ms: number | null) => (ms === null ? '—' : ms.toFixed(1));
 const line = (row: JudgedRow) =>
@@ -281,6 +344,7 @@ const HEAD =
 /** The table in Markdown, then what is over, what failed and what was not judged, each apart. */
 export function report(results: BenchResults, quiet = QUIET): string {
   const rows = judge(results, quiet);
+  const open = rows.filter(isOpen);
   const { meta } = results;
   const listed = (title: string, of: JudgedRow[]) =>
     `\n## ${title}: ${of.length}\n${of.length ? `\n${HEAD}\n${of.map(line).join('\n')}\n` : ''}`;
@@ -306,6 +370,11 @@ export function report(results: BenchResults, quiet = QUIET): string {
     ),
     `\n## 판정하지 않은 줄: ${[...reasons.values()].flat().length}\n`,
     ...[...reasons].map(([why, names]) => `- ${why}: ${names.join(', ')}`),
+    `\n## 남은 것(기준 안이 아닌데 까닭이 적혀 있지 않은 줄): ${open.length}\n`,
+    ...open.map(
+      (row) =>
+        `- ${row.name} (${row.at}): ${[row.verdict, row.why].filter(Boolean).join(', ')}`,
+    ),
     '',
   ].join('\n');
 }

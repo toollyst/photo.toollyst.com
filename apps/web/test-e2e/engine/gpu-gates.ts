@@ -143,12 +143,14 @@ export const LONG_RUNNING: Record<string, LongRunning> = {
  * is the picture's left half, Remove fills with the mean color round the
  * hole, the upscaler copies each pixel, the denoiser takes a 5×5 mean.
  * Both engines run the same one, so what is round the model is compared.
+ * `instant`: they answer at once and work nothing out, for timing what is
+ * round them.
  */
-export async function startWithModels(page: Page) {
-  await stubCutoutModel(page);
-  await stubEraseModel(page);
-  await stubUpscaleModel(page);
-  await stubDenoiseModel(page);
+export async function startWithModels(page: Page, { instant = false } = {}) {
+  await stubCutoutModel(page, { instant });
+  await stubEraseModel(page, { instant });
+  await stubUpscaleModel(page, { instant });
+  await stubDenoiseModel(page, { instant });
   await start(page);
   await modelsKept(page);
   // The window hands the model worker its kept models once a photo is
