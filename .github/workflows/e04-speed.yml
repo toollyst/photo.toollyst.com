@@ -23,23 +23,30 @@ env:
   NEXT_PUBLIC_E2E: 'true'
 
 jobs:
+  # A: before any of E-04's mends. B: the fill's first one (the workgroups
+  # that hold a pixel to fill). C: all of them.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { build: a, ref: eba319bc6ae40cf84235cedf794fd023209e92e8 }
+          - { build: b, ref: 5d5af9065490a203e829d1f64cdd9e2d1b6a93e9 }
+          - { build: c, ref: '' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { ref: '${{ matrix.ref }}', fetch-depth: 0 }
       - uses: ./.github/actions/setup
-      - run: pnpm exec turbo run build build:site --filter=@photo/web
+      - run: pnpm exec turbo run build --filter=@photo/web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: web
-          path: |
-            apps/web/out
-            apps/web/out-site
+          name: web-${{ matrix.build }}
+          path: apps/web/out
           retention-days: 3
 
-  # Before the fill is mended: where its time goes by level and pass, then
-  # every row this machine can hold, three times over.
+  # This checkout's spec on each build (`OUT`): the fills and a banded merge
+  # by turns, then every row this machine can hold, three times over.
   mac:
     needs: build
     runs-on: macos-latest
@@ -55,20 +62,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with: { name: web, path: apps/web }
+        with: { name: web-a, path: apps/web/out-a }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web-b, path: apps/web/out-b }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: web-c, path: apps/web/out-c }
       - run: mkdir -p "$OUT_E04"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage; vm_stat; system_profiler SPDisplaysDataType; df -h /tmp) | tee "$OUT_E04/machine.txt"
       - run: pnpm --filter @photo/web exec playwright install chromium
-      - name: Where the fills' time goes
+      - name: Before and after, by turns
         if: always()
         continue-on-error: true
-        run: pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line | tee "$OUT_E04/passes.log"
-        env: { PERF_ONLY: passes, PERF_SIZES: 24mp, PERF_FILE: '${{ github.workspace }}/e04/passes.json' }
+        env: { PERF_ONLY: layers }
+        run: |
+          bench() { pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line; }
+          turns() {
+            name=$1; shift
+            for turn in 1 2; do for build in "$@"; do
+              OUT=out-$build PERF_COMMIT=$build PERF_FILE="$OUT_E04/$name-$build$turn.json" bench || true
+            done; done | tee -a "$OUT_E04/turns.log"
+          }
+          compare() { PERF_COMPARE="$OUT_E04/$1-${2}1.json,$OUT_E04/$1-${3}1.json,$OUT_E04/$1-${2}2.json,$OUT_E04/$1-${3}2.json" bench | tee -a "$OUT_E04/compared.log"; }
+          export PERF_SIZES=preview PERF_ROWS='transform 45° + fill; transform angle + fill'
+          turns fill a b c
+          export PERF_SIZES=24mp PERF_ROWS='inpaint large hole'
+          turns hole a b c
+          export PERF_SIZES=12mp PERF_ROWS='stack × 16 median, not lined up' PERF_MEMORY=2
+          turns bands a c
+          unset PERF_ROWS
+          for name in fill hole; do for pair in 'a b' 'b c' 'a c'; do compare $name $pair; done; done
+          compare bands a c
       # Left out: merges past this machine's memory (the user's Mac has it).
       - name: The table, three times
         if: always()
         continue-on-error: true
         run: pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line | tee "$OUT_E04/table.log"
         env:
+          OUT: out-c
           PERF_PASSES: '3'
           PERF_SIZES: 24mp,preview
           PERF_ONLY: layers,gallery,chain,slider,denoise
@@ -79,21 +108,9 @@ jobs:
             stack × 80 median; stack × 80 median, again;
             stack × 160 median; stack × 160 median, again;
             stack × 300 median; stack × 300 median, again
-      # E-01's fifth criterion: another photo laid on, by the old engine too.
-      - name: Another photo laid on, on both engines
-        if: always()
-        continue-on-error: true
-        run: pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=line | tee "$OUT_E04/image.log"
-        env:
-          PERF_ENGINES: canvas,gpu
-          PERF_PASSES: '3'
-          PERF_SIZES: 24mp,preview
-          PERF_ONLY: layers
-          PERF_KINDS: image
-          PERF_FILE: ${{ github.workspace }}/e04/image.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: e04-first
+          name: e04-second
           path: e04
           retention-days: 30
