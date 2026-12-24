@@ -179,10 +179,13 @@ describe('where a line stretches from, as the GPU works it out', () => {
 });
 
 describe('how a fill is divided', () => {
-  const area = ({ width, height }: { width: number; height: number }) =>
-    width * height;
+  const all = ({ width, height }: { width: number; height: number }) =>
+    fillPieces(
+      { width, height },
+      fillCores({ width, height }).map(() => 1),
+    );
 
-  it('goes by the size alone: whole up to 48 MP, then pieces of 5120 px at most', () => {
+  it('goes by the size alone: whole up to 48 MP, then in the fewest pieces that each fit it', () => {
     // Two shots of 24 MP are filled whole.
     const two = { width: 9600, height: 4000 };
     expect(fillCores(two)).toEqual([{ x: 0, y: 0, ...two }]);
@@ -190,30 +193,75 @@ describe('how a fill is divided', () => {
       { core: { x: 0, y: 0, ...two }, around: { x: 0, y: 0, ...two } },
     ]);
     expect(fillCores({ width: 8000, height: 6000 })).toHaveLength(1);
-    // Two of 45 MP are not.
+    // Two of 45 MP (64 MP) in two, each as large as 48 MP goes: its height
+    // whole, and 2,812 px of the other half beside its own.
     const large = { width: 11100, height: 5740 };
-    const cores = fillCores(large);
-    expect(cores).toHaveLength(4 * 2);
-    expect(cores.reduce((sum, core) => sum + area(core), 0)).toBe(area(large));
-    const pieces = fillPieces(
-      large,
-      cores.map(() => 1),
-    );
-    expect(pieces).toHaveLength(cores.length);
-    for (const { core, around } of pieces) {
-      expect(around.width).toBeLessThanOrEqual(5120);
-      expect(around.height).toBeLessThanOrEqual(5120);
-      expect(around.x).toBe(Math.max(0, core.x - FILL_CUT.round));
-      expect(around.y).toBe(Math.max(0, core.y - FILL_CUT.round));
-      expect(around.x + around.width).toBe(
-        Math.min(large.width, core.x + core.width + FILL_CUT.round),
-      );
+    const half = { y: 0, width: 5550, height: 5740 };
+    const area = { y: 0, width: 8362, height: 5740 };
+    expect(all(large)).toEqual([
+      { core: { x: 0, ...half }, around: { x: 0, ...area } },
+      { core: { x: 5550, ...half }, around: { x: 2738, ...area } },
+    ]);
+    // Upright, the same the other way.
+    expect(
+      all({ width: 5740, height: 11100 }).map(({ around }) => around),
+    ).toEqual([
+      { x: 0, y: 0, width: 5740, height: 8362 },
+      { x: 0, y: 2738, width: 5740, height: 8362 },
+    ]);
+    // Three of 45 MP in three; a square too large for a few across is cut both ways.
+    expect(all({ width: 16288, height: 5464 })).toHaveLength(3);
+    expect(all({ width: 12000, height: 12000 })).toHaveLength(3 * 2);
+  });
+
+  it('leaves each piece 1,024 px round it or the picture’s own edge, whatever the size', () => {
+    const sides = [1, 2929, 4000, 5740, 8193, 11111, 16384];
+    for (const width of sides) {
+      for (const height of sides) {
+        const pieces = all({ width, height });
+        const said = `${width} × ${height}`;
+        let covered = 0;
+        for (const { core, around } of pieces) {
+          covered += core.width * core.height;
+          expect(core.width * core.height, said).toBeGreaterThan(0);
+          expect(around.width * around.height, said).toBeLessThanOrEqual(
+            FILL_CUT.whole,
+          );
+          for (const [at, end, from, to, length] of [
+            [
+              core.x,
+              core.x + core.width,
+              around.x,
+              around.x + around.width,
+              width,
+            ],
+            [
+              core.y,
+              core.y + core.height,
+              around.y,
+              around.y + around.height,
+              height,
+            ],
+          ]) {
+            expect(from, said).toBeGreaterThanOrEqual(0);
+            expect(to, said).toBeLessThanOrEqual(length);
+            expect(from, said).toBeLessThanOrEqual(
+              Math.max(0, at - FILL_CUT.round),
+            );
+            expect(to, said).toBeGreaterThanOrEqual(
+              Math.min(length, end + FILL_CUT.round),
+            );
+          }
+        }
+        expect(covered, said).toBe(width * height);
+      }
     }
   });
 
   it('fills where the least round it is clear first, and nothing where nothing is', () => {
+    // Four pieces of 10 px, each with 5 px round it at least.
     const size = { width: 40, height: 10 };
-    const cut: FillCut = { whole: 0, core: 10, round: 5 };
+    const cut: FillCut = { whole: 200, round: 5 };
     const order = (clear: number[]) =>
       fillPieces(size, clear, cut).map(({ core }) => core.x / 10);
     expect(order([0, 0, 0, 0])).toEqual([]);
@@ -225,7 +273,8 @@ describe('how a fill is divided', () => {
   it('gives each piece the picture as filled so far, and keeps its own part of what comes back', () => {
     const width = 30;
     const height = 8;
-    const cut: FillCut = { whole: 0, core: 10, round: 4 };
+    // Three pieces of 10 px, each in 18 px of the picture.
+    const cut: FillCut = { whole: 18 * height, round: 4 };
     const data = new Float32Array(width * height * 4);
     for (let p = 0; p < width * height; p++) {
       const y = Math.floor(p / width);
@@ -246,10 +295,10 @@ describe('how a fill is divided', () => {
       },
       cut,
     );
-    // Two rows of each piece's area: 14, 18 and 14 px across; what an
-    // earlier one filled is clear no more.
+    // Two rows of each piece's area; what an earlier one filled is clear no
+    // more.
     expect(seen).toHaveLength(3);
-    expect(seen.reduce((a, b) => a + b, 0)).toBeLessThan((14 + 18 + 14) * 2);
+    expect(seen.reduce((a, b) => a + b, 0)).toBeLessThan(18 * 3 * 2);
     for (let p = 0; p < width * height; p++) {
       const clear = p < 2 * width;
       expect(out[p * 4 + 3]).toBe(1);

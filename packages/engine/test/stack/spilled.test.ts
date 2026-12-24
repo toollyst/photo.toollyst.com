@@ -166,7 +166,7 @@ describe('a panorama past memory', () => {
       { data: data.map((v) => v / 255), width, height },
       4,
     );
-    const cores = fillCores(plane, { whole: 0, core: 90, round: 30 });
+    const cores = fillCores(plane, { whole: 22500, round: 30 });
     expect(cores.length).toBeGreaterThan(4);
     const clear = await clearOf(plane, cores, pool);
     expect(pool.peak).toBeLessThanOrEqual(LIMIT);

@@ -35,7 +35,7 @@ import { qualityOf } from '../src/check/quality';
  * error 7.50 against 7.91; findings the same (one halo in three of five
  * noise fills at the top edge and in each large noise fill, both ways).
  * The table prints with the test. A panorama's edges (E-17) are among the
- * holes, and filled again in pieces, as a panorama past 48 MP is.
+ * holes, and filled again in two pieces, as a panorama past 48 MP is.
  */
 
 type Bytes = { width: number; height: number; data: Uint8ClampedArray };
@@ -513,8 +513,8 @@ function parallel({ picture, hole }: Case, seed: number): Bytes {
   };
 }
 
-/** The pieces of a small picture, 3 : 1 as a large panorama's are (`FILL_CUT`). */
-const PIECES: FillCut = { whole: 0, core: 96, round: 32 };
+/** The two pieces of a small picture (160 × 120): each three quarters of it, as 48 MP are of two 45 MP shots' 64 (`FILL_CUT`). */
+const PIECES: FillCut = { whole: 14400, round: 15 };
 
 /** `fill` in the pieces and order a large panorama is filled in. */
 const inPieces =
@@ -548,20 +548,33 @@ const inPieces =
 
 const SEEDS = [1, 2, 3, 4, 5];
 
+/**
+ * The seeds a panorama's edges are filled with in pieces. On bricks the
+ * two fills lie 0.2–2 % apart, less than five seeds' mean wanders (±1.2 %,
+ * one seed's 0.5 deciding it), so theirs is the mean of twenty; a photo's
+ * lie 20 % and more apart.
+ */
+const seedsInPieces = (name: string) =>
+  name.includes('bricks') ? Array.from({ length: 20 }, (_, i) => i + 1) : SEEDS;
+
 type Score = { energy: number; error: number; findings: number };
 
-function scored(each: Case, fill: (c: Case, seed: number) => Bytes): Score {
+function scored(
+  each: Case,
+  fill: (c: Case, seed: number) => Bytes,
+  seeds = SEEDS,
+): Score {
   const total = { energy: 0, error: 0, findings: 0 };
-  for (const seed of SEEDS) {
+  for (const seed of seeds) {
     const filled = fill(each, seed);
     total.energy += energyOf(filled, each.hole);
     total.error += errorOf(filled, each.truth, each.hole);
     total.findings += findingsOf(filled, each.picture);
   }
   return {
-    energy: total.energy / SEEDS.length,
-    error: total.error / SEEDS.length,
-    findings: total.findings / SEEDS.length,
+    energy: total.energy / seeds.length,
+    error: total.error / seeds.length,
+    findings: total.findings / seeds.length,
   };
 }
 
@@ -616,8 +629,8 @@ describe('a panorama’s edges filled in pieces', () => {
     .map(({ each, name, old }) => ({
       name,
       whole: old,
-      old: scored(each, inPieces(sequential)),
-      now: scored(each, inPieces(parallel)),
+      old: scored(each, inPieces(sequential), seedsInPieces(name)),
+      now: scored(each, inPieces(parallel), seedsInPieces(name)),
     }));
 
   test('prints the table', () => {
@@ -626,7 +639,7 @@ describe('a panorama’s edges filled in pieces', () => {
       `${f(whole[key])}${f(old[key])}${f(now[key])}`;
     console.log(
       [
-        `${'sequential whole, in pieces; parallel in pieces'.padEnd(48)}energy / error / findings`,
+        `${'sequential whole, in two pieces; parallel in two'.padEnd(48)}energy / error / findings`,
         ...edges.map(
           (each) =>
             `${each.name.padEnd(30)}${row('energy', each)}  ${row('error', each)}  ${row('findings', each)}`,

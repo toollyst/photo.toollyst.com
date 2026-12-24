@@ -220,7 +220,7 @@ export async function panoramaTiles(
   const size = panoramaWork(
     full,
     memoryBudget(),
-    { warp: warp > 0, fill: props.fillEdges, cpu: past },
+    { warp: warp > 0, fill: props.fillEdges, cpu: past, cut: fillCut },
     scratchFree(),
   );
   const notOne = (width: number, height: number, only = one) =>

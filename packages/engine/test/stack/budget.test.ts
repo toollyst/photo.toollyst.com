@@ -106,11 +106,16 @@ describe('a panorama’s size', () => {
     expect(panoramaBytes(shots, out, { warp: true, fill: true })).toBe(
       parts.fill,
     );
-    // Past 48 MP, the picture and one piece of the fill.
-    const large = { width: 12000, height: 10000 };
+    // Past 48 MP, the picture and one piece of the fill; past the budget
+    // the picture is on the disk, and the piece alone is held.
+    const large = { width: 11100, height: 5740 };
+    const piece = FILL_BYTES_A_PIXEL * 8362 * 5740;
     expect(panoramaParts(shots, large, { fill: true }).fill).toBe(
-      16 * large.width * large.height + FILL_BYTES_A_PIXEL * 5120 * 5120,
+      16 * large.width * large.height + piece,
     );
+    expect(
+      panoramaParts(shots, large, { fill: true, spilled: true }).fill,
+    ).toBe(piece);
     // What isn't asked for holds nothing.
     expect(panoramaParts(shots, out)).toEqual({
       stitch: parts.stitch,
@@ -121,22 +126,23 @@ describe('a panorama’s size', () => {
 
   it('warped and filled stays within an 8 GB Mac’s budget: two shots of 24 MP, two and three of 45', () => {
     const budget = memoryBudgetOf(8 * GB);
-    for (const [count, width, height, step] of [
-      [2, 6000, 4000, 3600],
-      [2, 8192, 5464, 3522],
-      [3, 8192, 5464, 4048],
-    ]) {
+    for (const [count, width, height, step, spills] of [
+      [2, 6000, 4000, 3600, false],
+      [2, 8192, 5464, 3522, false],
+      [3, 8192, 5464, 4048, true],
+    ] as const) {
+      const said = `${count} × ${width}`;
       const work = panoramaWork(
         sweep(count, width, height, step),
         budget,
         { warp: true, fill: true },
         6 * GB,
       );
-      expect(work.parts.fill, `${count} × ${width}`).toBeLessThan(budget);
-      expect(work.parts.warp, `${count} × ${width}`).toBeLessThan(budget);
-      expect(work.bytes).toBe(
-        Math.max(work.parts.stitch, work.parts.warp, work.parts.fill),
-      );
+      expect(work.parts.fill, said).toBeLessThan(budget);
+      expect(work.parts.warp, said).toBeLessThan(budget);
+      // Three are filled a piece at a time with the panorama on the disk.
+      expect(work.spill !== null, said).toBe(spills);
+      expect(work.bytes > budget, said).toBe(spills);
     }
   });
 

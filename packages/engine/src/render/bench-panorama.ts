@@ -76,8 +76,11 @@ export async function exactStripes(): Promise<Record<string, number>> {
   return out;
 }
 
-/** A fill in pieces where the bench's panorama is filled whole: 3 : 1 as `FILL_CUT` is. */
-const SMALL_CUT: FillCut = { whole: 0, core: 256, round: 85 };
+/** `picture` filled in two pieces where `FILL_CUT` fills it whole: each three quarters of it, as 48 MP are of two 45 MP shots' 64. */
+const inTwo = ({ width, height }: Floats): FillCut => ({
+  whole: Math.floor((width * height * 3) / 4),
+  round: Math.floor(width / 11),
+});
 
 /**
  * Fill Edges and what a panorama's edge holds, on a turned camera's shots.
@@ -163,12 +166,13 @@ export async function parityPanoramaEdges(
       const looked = lookedAt(whole.data, before.data);
       out[`kept ${n}`] = looked.kept;
       out[`see-through ${n}`] = looked.through;
-      const pieces = await madeOf(small, props, SMALL_CUT);
+      const cut = inTwo(before);
+      const pieces = await madeOf(small, props, cut);
       out[`filled in pieces ${n}`] = bitsApart(
         pieces.data,
-        filledInPieces(before, parallelFill, SMALL_CUT),
+        filledInPieces(before, parallelFill, cut),
       );
-      const spilled = await pastBudget(() => madeOf(small, props, SMALL_CUT));
+      const spilled = await pastBudget(() => madeOf(small, props, cut));
       out[`spilled in pieces ${n}`] = bitsApart(spilled.data, pieces.data);
     }
     // Past one texture a side its edge is warped and cropped on the CPU.
@@ -209,15 +213,17 @@ export async function parityPanoramaEdges(
     const size = await madeOf(large, propsOf({}));
     const pixels = size.width * size.height;
     out['pixels stitched'] = pixels;
-    for (const [name, given] of [
+    for (const [name, given, cut] of [
       ['warp', { boundaryWarp: 60 }],
       ['warp and crop', { boundaryWarp: 60, crop: true }],
       ['fill', { fillEdges: true }],
+      ['fill in pieces', { fillEdges: true }, inTwo(size)],
       ['warp and fill', { boundaryWarp: 50, fillEdges: true }],
-    ] as [string, Props][]) {
+    ] as [string, Props, FillCut?][]) {
       const told = panoramaBytes([large.input, large.other], size, {
         warp: Boolean(given.boundaryWarp),
         fill: Boolean(given.fillEdges),
+        cut,
       });
       emptyPool();
       await device.queue.onSubmittedWorkDone();
@@ -235,6 +241,7 @@ export async function parityPanoramaEdges(
               if (words.includes('edges')) read.start();
             },
           },
+          { cut },
         );
         closeTiled(device, tiled);
       } finally {

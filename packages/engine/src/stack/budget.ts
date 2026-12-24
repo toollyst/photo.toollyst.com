@@ -1,7 +1,12 @@
 import { halvesFirst } from '../core/resample-filter';
 import { PILE_BYTES, ROW_FLOATS } from './band-rows';
 import { stretchTableBytes } from './boundary-warp';
-import { FILL_BYTES_A_PIXEL, fillCores, fillPieces } from './fill-edges';
+import {
+  FILL_BYTES_A_PIXEL,
+  type FillCut,
+  fillCores,
+  fillPieces,
+} from './fill-edges';
 import type { PanoramaPlan } from './panorama';
 import { stitchSize } from './panorama';
 import { halfOf, levelsFor } from './pyramid';
@@ -36,6 +41,10 @@ type PanoramaOptions = {
   fill?: boolean;
   /** Past one texture a side: its edge is warped on the CPU, in levels. */
   cpu?: boolean;
+  /** Past the budget: the stitched panorama is on the disk while a piece of it is filled. */
+  spilled?: boolean;
+  /** How a fill is divided (`FILL_CUT`): less for tests. */
+  cut?: FillCut;
 };
 
 /** The bytes a panorama holds while it does each thing in turn; 0 for what it doesn't. */
@@ -48,14 +57,20 @@ export type PanoramaParts = { stitch: number; warp: number; fill: number };
  * again for its sums; its edge warped, the picture before and after and
  * where each line reads from, on the GPU and as it is put up; its edges
  * filled, what the content-aware fill holds of the area it fills, which
- * past `FILL_CUT` is a piece beside the picture. The shots are let go once
- * it is stitched. (On the CPU, `cpu`, the warp's copies are counted beside
+ * past `FILL_CUT` is a piece beside the picture (`spilled`, a piece
+ * alone). The shots are let go once it is stitched. (On the CPU, `cpu`, the warp's copies are counted beside
  * all of that.)
  */
 export function panoramaParts(
   shots: Size[],
   out: Size,
-  { warp = false, fill = false, cpu = false }: PanoramaOptions = {},
+  {
+    warp = false,
+    fill = false,
+    cpu = false,
+    spilled = false,
+    cut,
+  }: PanoramaOptions = {},
 ): PanoramaParts {
   const each = shots.map(pixelsOf);
   const picture = FLOATS * pixelsOf(out);
@@ -69,17 +84,18 @@ export function panoramaParts(
     stretchTableBytes(out.width, out.height),
     stretchTableBytes(out.height, out.width),
   );
-  const cores = fillCores(out);
+  const cores = fillCores(out, cut);
   const areas = fillPieces(
     out,
     cores.map(() => 1),
+    cut,
   ).map(({ around }) => pixelsOf(around));
   return {
     stitch,
     warp: warp ? picture * 2 + table * 2 : 0,
     fill: fill
       ? FILL_BYTES_A_PIXEL * Math.max(...areas) +
-        (cores.length > 1 ? picture : 0)
+        (cores.length > 1 && !spilled ? picture : 0)
       : 0,
   };
 }
@@ -259,10 +275,10 @@ export const outOfDiskText = (what: string, size: Size) =>
 
 /**
  * The size a panorama planned at full size (`plan`) is made at, its own,
- * the bytes making it holds (at most, and for each thing it does), and
- * how it spills past `budget` (null: in memory; `free`: the scratch's
- * free bytes, null without one). Throws when the disk has no room for
- * what spills.
+ * the bytes making it in memory holds at most, how it spills past
+ * `budget` (null: in memory; `free`: the scratch's
+ * free bytes, null without one), and what each thing it does holds that
+ * way. Throws when the disk has no room for what spills.
  */
 export function panoramaWork(
   plan: PanoramaPlan,
@@ -275,9 +291,9 @@ export function panoramaWork(
     width: Math.round(width),
     height: Math.round(height),
   }));
-  const parts = panoramaParts(shots, size, options);
-  const bytes = Math.max(...Object.values(parts));
+  const bytes = panoramaBytes(shots, size, options);
   const spill = spillFor('This panorama', size, bytes, budget, free);
+  const parts = panoramaParts(shots, size, { ...options, spilled: !!spill });
   return { ...size, bytes, parts, spill };
 }
 

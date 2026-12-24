@@ -26,46 +26,80 @@ export const CLEAR_ALPHA = Math.fround(CLEAR / 255);
  */
 export const FILL_BYTES_A_PIXEL = 101;
 
-/** How a fill is divided: whole up to `whole` pixels, else in squares of `core` px a side, each filled with `round` px round it to take its texture from. */
-export type FillCut = { whole: number; core: number; round: number };
+/** How a fill is divided: in the fewest pieces of at most `whole` pixels that each have `round` px round the part they fill to take its texture from (or the picture's own edge). */
+export type FillCut = { whole: number; round: number };
 
 /**
  * By the picture's size alone, never by the memory a machine has, so the
- * same document is filled alike everywhere. Whole, 48 MP holds 4.8 GB, and
- * a piece (5,120 px a side at most) 2.6 GB: both within an 8 GB Mac's
- * budget.
+ * same document is filled alike everywhere. 48 MP holds 4.8 GB, within an
+ * 8 GB Mac's budget; a larger piece keeps a pattern in step farther than
+ * a smaller one.
  */
-export const FILL_CUT: FillCut = { whole: 48e6, core: 3072, round: 1024 };
+export const FILL_CUT: FillCut = { whole: 48e6, round: 1024 };
 
 /** A piece of a fill: the part it fills, and the area it is filled in. */
 export type FillPiece = { core: TileBox; around: TileBox };
 
 type Size = { width: number; height: number };
 
-/** The squares across and down. */
-const squaresOf = ({ width, height }: Size, { whole, core }: FillCut) =>
-  width * height <= whole
-    ? { across: 1, down: 1, side: Math.max(width, height) }
-    : {
-        across: Math.ceil(width / core),
-        down: Math.ceil(height / core),
-        side: core,
-      };
+/** The least a piece takes of a side `length` px long divided in `count`: its part, and `round` px each way that has more of the picture. */
+const sideOf = (length: number, count: number, round: number) =>
+  Math.min(length, Math.ceil(length / count) + Math.min(count - 1, 2) * round);
+
+/** The fewest parts of a side `length` px long whose pieces take at most `most` px of it. */
+function fewestParts(length: number, most: number, round: number): number {
+  for (const count of [1, 2]) {
+    if (sideOf(length, count, round) <= most) return count;
+  }
+  const part = most - 2 * round;
+  return part > 0 ? Math.ceil(length / part) : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * How many parts a picture is filled in across and down, and the size of
+ * a piece: along its long side in the fewest that fit `whole`, each as
+ * long as that lets it be, its short side whole unless dividing that too
+ * makes fewer.
+ */
+function layoutOf({ width, height }: Size, { whole, round }: FillCut) {
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  let least = Number.POSITIVE_INFINITY;
+  let [along, by, reach, side] = [1, 1, long, short];
+  for (let parts = 1; parts < least; parts++) {
+    const taken = sideOf(short, parts, round);
+    const most = Math.min(long, Math.floor(whole / taken));
+    const count = fewestParts(long, most, round);
+    if (count * parts < least) {
+      least = count * parts;
+      [along, by, reach, side] = [count, parts, most, taken];
+    }
+  }
+  return width >= height
+    ? { across: along, down: by, piece: { width: reach, height: side } }
+    : { across: by, down: along, piece: { width: side, height: reach } };
+}
 
 /** The parts of a picture filled one at a time, row by row: all of it when it is filled whole. */
 export function fillCores(size: Size, cut: FillCut = FILL_CUT): TileBox[] {
-  const { across, down, side } = squaresOf(size, cut);
+  const { across, down } = layoutOf(size, cut);
+  const width = Math.ceil(size.width / across);
+  const height = Math.ceil(size.height / down);
   return Array.from({ length: across * down }, (_, i) => {
-    const x = (i % across) * side;
-    const y = Math.floor(i / across) * side;
+    const x = (i % across) * width;
+    const y = Math.floor(i / across) * height;
     return {
       x,
       y,
-      width: Math.min(side, size.width - x),
-      height: Math.min(side, size.height - y),
+      width: Math.min(width, size.width - x),
+      height: Math.min(height, size.height - y),
     };
   });
 }
+
+/** Where a piece `size` px long starts, its part of the side (`length` px) in its middle where the picture goes on both ways. */
+const startOf = (from: number, part: number, size: number, length: number) =>
+  Math.max(0, Math.min(length - size, from + Math.floor((part - size) / 2)));
 
 /**
  * The pieces to fill in order, given how many pixels of each core
@@ -78,7 +112,7 @@ export function fillPieces(
   clear: ArrayLike<number>,
   cut: FillCut = FILL_CUT,
 ): FillPiece[] {
-  const { across, down } = squaresOf(size, cut);
+  const { across, down, piece } = layoutOf(size, cut);
   const cores = fillCores(size, cut);
   const left = Float64Array.from(clear);
   const share = (at: number) => {
@@ -109,15 +143,12 @@ export function fillPieces(
     if (next < 0) return pieces;
     left[next] = 0;
     const core = cores[next];
-    const x = Math.max(0, core.x - cut.round);
-    const y = Math.max(0, core.y - cut.round);
     pieces.push({
       core,
       around: {
-        x,
-        y,
-        width: Math.min(size.width, core.x + core.width + cut.round) - x,
-        height: Math.min(size.height, core.y + core.height + cut.round) - y,
+        x: startOf(core.x, core.width, piece.width, size.width),
+        y: startOf(core.y, core.height, piece.height, size.height),
+        ...piece,
       },
     });
   }
