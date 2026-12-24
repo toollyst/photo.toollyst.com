@@ -1,5 +1,5 @@
 # What the workflow E-20 speed runs, sourced: `use` a build, `lens` its tests.
-# Second try: the first found no Mac free in 15 minutes.
+# Third try: no Mac was free in 15 minutes, then none there is was asked.
 rows='blur lens;blur lens 8 px;blur lens by depth;blur path'
 previews='blur lens, preview;blur lens 8 px, preview;blur lens by depth, preview;blur path, preview'
 timed() { LENS_TIMES="$1" LENS_TIMES_OUT="$OUT_E20/$2.json" LENS_RUNS="$3" lens -g 'the blurs timed'; }
