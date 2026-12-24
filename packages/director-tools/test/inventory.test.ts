@@ -209,6 +209,11 @@ const CAPABILITIES: {
     names: ['"auto"'],
   },
   {
+    what: 'the white balance dropper: a place that should be gray, a RAW’s on its camera data',
+    tool: 'pick_white_balance',
+    names: ['at', 'camera data'],
+  },
+  {
     what: 'auto sync a photo’s changes onto others, as Lightroom does',
     tool: 'copy_to_all_photos',
     names: ['"auto_sync_on"', '"auto_sync_off"', '"profile"'],
@@ -1540,6 +1545,7 @@ describe('every engine layer', () => {
 
   test('every engine layer goes on a photo as an element', async () => {
     const window = createMemoryWindow(['beach.jpg', 'logo.png']);
+    window.raws.add('beach.jpg');
     const { run } = await connect(window);
     const ids = layerTools.map((each) => each.id);
     expect(ids).toHaveLength(Object.keys(layerSpecs).length);

@@ -146,4 +146,38 @@ describe('a value dragged on a slow photo', () => {
     expect(runs).toHaveLength(before + 1);
     expect(runs.at(-1)?.settle).toBe(0);
   });
+
+  it('under a step that runs a model waits for the hand to stop, then is drawn once', async () => {
+    const cutout = {
+      id: 'cut',
+      toolId: 'layer:cutout',
+      values: {},
+      enabled: true,
+    };
+    const over = (enabled: boolean) =>
+      store().edit('p', (photo) => ({
+        label: 'Cut out',
+        steps: [photo.steps[0], { ...cutout, enabled }],
+        selection: photo.selection,
+        result: undefined,
+      }));
+    over(true);
+    await vi.advanceTimersByTimeAsync(20);
+    runs.at(-1)?.finish('stale');
+    runs.length = 0;
+    // Near a second of moves: no model started, though it shows it is at work.
+    await drag(1, 100);
+    expect(runs).toHaveLength(0);
+    expect(store().computing.p).toBe(true);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ x: 100, settle: 0 });
+    runs[0].finish('stale');
+    // Hidden, it runs nothing: the picture follows again.
+    over(false);
+    await vi.advanceTimersByTimeAsync(20);
+    runs.length = 0;
+    await drag(1, 5);
+    expect(runs.length).toBeGreaterThan(0);
+  });
 });

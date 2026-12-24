@@ -37,6 +37,7 @@ import { textTools } from './text';
 import { timelineTools } from './timeline';
 import { variableTools } from './variables';
 import { vectorTools } from './vectors';
+import { whiteBalanceTools } from './white-balance';
 
 /**
  * The document provider: the open photos and their layers to read, and
@@ -55,6 +56,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...readTools(deps),
         ...addTools(deps),
         ...changeTools(deps),
+        ...whiteBalanceTools(deps),
         ...layerTools(deps),
         ...placeTools(deps),
         ...vectorTools(deps),

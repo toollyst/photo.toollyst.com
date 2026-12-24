@@ -26,7 +26,7 @@ const adjustOf = (document: Pick<PhotoDocument, 'steps'>, key: string) =>
 function windowFor() {
   let drawn = 0;
   const ports: ExposurePorts = {
-    pixels: async (document) => {
+    measure: async (document) => {
       drawn++;
       const gain = 2 ** (adjustOf(document, 'exposure') / 50);
       const warm = adjustOf(document, 'temperature') * 0.4;
@@ -64,7 +64,7 @@ describe('Auto', () => {
       'layer:text',
     ]);
     expect(done.selection).toEqual(photo.selection);
-    const drawn = await ports.pixels(done, 256);
+    const drawn = await ports.measure(done, 256);
     expect(Math.abs((lightKey(drawn.data) ?? 0) - AUTO_LIGHT)).toBeLessThan(
       0.3,
     );
@@ -89,7 +89,7 @@ describe('Auto', () => {
 
   it('says so when nothing shows', async () => {
     const ports: ExposurePorts = {
-      pixels: async () => ({
+      measure: async () => ({
         width: 1,
         height: 1,
         data: new Uint8ClampedArray(4),

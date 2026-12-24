@@ -230,6 +230,8 @@ export type MemoryWindow = DocumentDeps &
       /** A document drawn in place of the photo's own (a view): its layers. */
       layers?: string[];
     }[];
+    /** The photos opened from a camera RAW file. */
+    raws: Set<string>;
     /** Each photo's size and background, as opened. */
     canvases: Map<string, { width: number; height: number; color: string }>;
     exported: {
@@ -453,6 +455,7 @@ export function createMemoryWindow(
     faces: new Map(),
     bodies: new Map(),
     people: new Map(),
+    raws: new Set(),
     traced: [],
     tracedSvg: TRACED_SVG,
     holdTrace: false,
@@ -1100,7 +1103,7 @@ export function createMemoryWindow(
     // written down as it is asked.
     ports: (context, photoId) => {
       const canvas = canvases.get(photoId);
-      return {
+      const ports: ReturnType<MemoryWindow['ports']> = {
         frame: frameOf(photoId),
         // The window loads paper.js from a CDN; here it is the copy in node_modules.
         combine: async (op, outlines) =>
@@ -1141,8 +1144,9 @@ export function createMemoryWindow(
         faces: async () => window.faces.get(photoId) ?? [],
         bodies: async () => window.bodies.get(photoId) ?? [],
         people: async () => window.people.get(photoId) ?? [],
-        // Every photo here stands for one opened from a RAW file.
-        cameraData: async () => `camera-${photoId}`,
+        cameraData: async () =>
+          window.raws.has(photoId) ? `camera-${photoId}` : null,
+        cameraGain: async () => 1,
         async trace(job, settings) {
           window.traced.push({ photoId, job, settings });
           if (window.holdTrace) {
@@ -1162,6 +1166,10 @@ export function createMemoryWindow(
         },
         // The photo's color, brighter or darker by its own Adjust's
         // exposure as the engine's (doubled every 50), clipped.
+        measure: async (document, longestSide) =>
+          ports.pixels(document, longestSide),
+        // The photo is one color, wherever it is read.
+        patch: async () => ports.pixels(EMPTY, 8),
         async pixels(document, longestSide) {
           window.measured.push(photoId);
           const drawn = paint(
@@ -1176,6 +1184,7 @@ export function createMemoryWindow(
           return { width: drawn.width, height: drawn.height, data };
         },
       };
+      return ports;
     },
     history(_context, photoId, action) {
       const history = historyOf(photoId);

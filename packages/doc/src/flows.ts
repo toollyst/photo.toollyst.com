@@ -55,6 +55,7 @@ import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { guarded } from './flow-reads';
 import { aloneJobs } from './jobs';
+import type { HeldOwn } from './own';
 import {
   convertToPath,
   isShapeStep,
@@ -118,6 +119,26 @@ export type PhotoPorts = {
     longestSide: number,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
   /**
+   * The photo's own settings (`document`: `ownSettings`, as they are or
+   * would be) drawn on a small copy, `longestSide` pixels on its long side,
+   * nothing about the photo changed: RGBA bytes to measure its light and
+   * color by. What a cutout took away or painted, and what a model filled,
+   * says nothing of them: it is clear here, and no such model runs again.
+   */
+  measure(
+    document: Pick<PhotoDocument, 'steps' | 'groups'>,
+    longestSide: number,
+  ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
+  /**
+   * A few pixels round a point (0–1 of the picture), at least 5 × 5 of the
+   * photo's own size, of the picture step `after` leaves (null: of the
+   * photo as opened): RGBA bytes, those past its edges left out.
+   */
+  patch(
+    at: { x: number; y: number },
+    after: string | null,
+  ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
+  /**
    * Bytes worked out here kept as an asset (a float TIFF); its id. RGBA,
    * or one a pixel when `samples` is 1: a mask's alpha.
    */
@@ -129,9 +150,12 @@ export type PhotoPorts = {
   }): Promise<string>;
   /**
    * The camera data (linear pixels) of the RAW file the photo was opened
-   * from, kept as an asset; null when it wasn't a RAW this device can read.
+   * from, as an asset the window keeps itself (never the flow's to let go);
+   * null when it wasn't opened from one. Throws when that can't be read.
    */
   cameraData?(): Promise<string | null>;
+  /** The automatic gain (`rawGain`) of camera data, by its asset. */
+  cameraGain?(linear: string): Promise<number>;
 };
 
 /** Why a flow has nothing to give. */
@@ -152,6 +176,13 @@ export type FlowProblem =
   | { problem: 'reframed' }
   /** Camera RAW needs a photo opened from a camera RAW file. */
   | { problem: 'not-raw' }
+  /** Layers of the photo's own it would change are hidden or locked. */
+  | { problem: 'held'; held: HeldOwn[] }
+  /** The color there can't be read: a channel is clipped, or rolled off to white. */
+  | { problem: 'too-bright' }
+  | { problem: 'too-dark' }
+  /** Nothing of the photo shows there. */
+  | { problem: 'clear' }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 

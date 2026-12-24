@@ -9,61 +9,43 @@ import {
   pictureStats,
 } from '@photo/engine';
 
+import {
+  type DevelopKey,
+  type DevelopOn,
+  type DevelopValues,
+  developOn,
+  exposureOfUnits,
+  heldFor,
+  setDevelopValues,
+  withDevelopValues,
+} from './develop-values';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
-import { setToolProp } from './edits';
-import { ADJUST_TOOL, type ExposurePorts, MEASURE_SIDE } from './exposure';
+import { type ExposurePorts, MEASURE_SIDE } from './exposure';
 import { guarded } from './flow-reads';
 import type { FlowProblem, Prepared } from './flows';
-import { ownSettings, ownStep } from './own';
+import { type HeldOwn, ownSettings } from './own';
+import { stepZone } from './read';
+import { cameraWhiteBalance } from './white-balance';
 
 /*
  * Lightroom's Auto (Basic › Auto, and White Balance › Auto): the photo's own
- * Adjust and Tone set from what it shows, each value a slider to change by
- * hand. The picture is measured as the photo's own settings show it with
- * what Auto sets back at zero (so Auto twice is Auto once, and syncing Auto
- * to other photos measures each), on a small copy the window renders
- * (`pixels`); exposure is found by rendering a few times, as Match Total
- * Exposures does. The values are the engine's (`autoWhiteBalance`,
- * `autoTone`); the edit is pure and one undo.
+ * light and color set from what it shows, each value a slider to change by
+ * hand, where that slider is (on a RAW exposure and white balance are its
+ * camera data's: `develop-values.ts`). The picture is measured as the
+ * photo's own settings show it with what Auto sets back at zero (so Auto
+ * twice is Auto once, and syncing Auto to other photos measures each), on a
+ * small copy the window renders (`measure`); exposure is found by rendering
+ * a few times, as Match Total Exposures does. The values are the engine's
+ * (`autoWhiteBalance`, `autoTone`); the edit is pure and one undo.
  */
-
-export const TONE_TOOL = 'layer:tone';
 
 /** What Auto sets: white balance, and tone (exposure and color too). */
 export const AUTO_PARTS = ['white-balance', 'tone'] as const;
 export type AutoPart = (typeof AUTO_PARTS)[number];
 
-/** The values Auto sets, each a slider of Adjust or Tone. */
-export type AutoValues = Partial<
-  Record<
-    | 'temperature'
-    | 'tint'
-    | 'exposure'
-    | 'contrast'
-    | 'vibrance'
-    | 'saturation'
-    | 'highlights'
-    | 'shadows'
-    | 'whites'
-    | 'blacks',
-    number
-  >
->;
-
-/** Which layer holds each value. */
-const TOOL_OF: Record<keyof AutoValues, string> = {
-  temperature: ADJUST_TOOL,
-  tint: ADJUST_TOOL,
-  exposure: ADJUST_TOOL,
-  contrast: ADJUST_TOOL,
-  vibrance: ADJUST_TOOL,
-  saturation: ADJUST_TOOL,
-  highlights: TONE_TOOL,
-  shadows: TONE_TOOL,
-  whites: TONE_TOOL,
-  blacks: TONE_TOOL,
-};
+/** The values Auto sets, each a slider. On a RAW exposure is in stops. */
+export type AutoValues = DevelopValues;
 
 /** What each part sets, at zero. */
 const ZEROS: Record<AutoPart, AutoValues> = {
@@ -80,86 +62,78 @@ const ZEROS: Record<AutoPart, AutoValues> = {
   },
 };
 
-/** Auto's exposure stays this far from the ends, as Lightroom's does. */
+/** What Auto for `parts` (both when none) sets, all at zero. */
+const zerosOf = (parts: readonly AutoPart[]): AutoValues =>
+  Object.assign({}, ...parts.map((part) => ZEROS[part]));
+
+/** The photo's own layers Auto would change that are hidden or locked: it then does nothing. */
+export const autoHeld = (
+  photo: PhotoDocument,
+  raw: boolean,
+  parts: readonly AutoPart[] = AUTO_PARTS,
+): HeldOwn[] =>
+  heldFor(photo, Object.keys(zerosOf(parts)) as DevelopKey[], raw);
+
+/** Auto's exposure stays this far from the ends, as Lightroom's does: 3.75 stops on a RAW. */
 const MOST_EXPOSURE = 75;
 
 /** Renders after the first ones, at most, to find the exposure. */
 const RETRIES = 3;
 
-/**
- * The photo's own Adjust and Tone set to `values` (each added under its
- * layers when it has none), as one edit; null when they already are.
- */
+/** A cast smaller than this, in the slider's units, is noise. */
+const NOISE = 2;
+
+/** The photo's light and color set to what Auto found, as one edit; null when they already are. */
 export function setAutoValues(
   photo: PhotoDocument,
   values: AutoValues,
   others: string[] = [],
+  on?: DevelopOn,
 ): Edit<AutoValues> | null {
-  let now = photo;
-  let changed = false;
-  for (const [key, value] of Object.entries(values) as [
-    keyof AutoValues,
-    number,
-  ][]) {
-    const toolId = TOOL_OF[key];
-    if (Number(ownStep(now, toolId)?.values[key] ?? 0) === value) continue;
-    const set = setToolProp(now, {
-      toolId,
-      path: `layer.${key}`,
-      value,
-      others,
-    });
-    if (!set) continue;
-    changed = true;
-    now = {
-      ...now,
-      steps: set.steps,
-      groups: set.groups ?? now.groups,
-      selection: set.selection,
-    };
-  }
-  if (!changed) return null;
-  return {
-    label: 'Auto',
-    steps: now.steps,
-    ...(now.groups !== photo.groups ? { groups: now.groups } : {}),
-    selection: photo.selection,
-    result: values,
-  };
+  const set = setDevelopValues(photo, values, on, others);
+  return set && { ...set, label: 'Auto' };
 }
-
-/** The photo with `values` set, to measure. */
-const withValues = (photo: PhotoDocument, values: AutoValues) => {
-  const set = setAutoValues(photo, values);
-  return set
-    ? { ...photo, steps: set.steps, groups: set.groups ?? photo.groups }
-    : photo;
-};
 
 /**
  * Auto for `parts` (both when none): the values measured on the photo, and
- * the edit that sets them.
+ * the edit that sets them. `raw`: they are of its camera data, exposure in
+ * stops.
  */
 export async function autoSettingsFlow(
   photo: PhotoDocument,
   ports: ExposurePorts,
   parts: readonly AutoPart[] = AUTO_PARTS,
-): Promise<(Prepared<AutoValues> & { values: AutoValues }) | FlowProblem> {
-  const values: AutoValues = Object.assign(
-    {},
-    ...parts.map((part) => ZEROS[part]),
-  );
-  const measure = async (set: AutoValues) => {
-    const { data } = await ports.pixels(
-      ownSettings(withValues(photo, set)),
-      MEASURE_SIDE,
-    );
-    return pictureStats(data);
-  };
-  const stats = await measure(values);
-  if (!stats) return { problem: 'nothing' };
+): Promise<
+  (Prepared<AutoValues> & { values: AutoValues; raw: boolean }) | FlowProblem
+> {
+  const values = zerosOf(parts);
+  const on = await developOn(photo, ports);
+  const held = autoHeld(photo, on.raw, parts);
+  if (held.length) return { problem: 'held', held };
+  const drawn = (set: AutoValues) =>
+    ownSettings(withDevelopValues(photo, set, on));
+  const statsOf = async (document: ReturnType<typeof drawn>) =>
+    pictureStats((await ports.measure(document, MEASURE_SIDE)).data);
+  const measure = (set: AutoValues) => statsOf(drawn(set));
+  // A RAW's cast is in its camera's light, before anything else is set.
+  if (on.raw && parts.includes('white-balance')) {
+    const { steps } = drawn(values);
+    const camera = await statsOf({
+      steps: steps.filter((step) => stepZone(step) === 'canvas'),
+      groups: {},
+    });
+    if (!camera) return { problem: 'nothing' };
+    const { temperature, tint } = cameraWhiteBalance(camera.gray);
+    Object.assign(values, {
+      temperature: Math.abs(temperature) < NOISE ? 0 : temperature,
+      tint: Math.abs(tint) < NOISE ? 0 : tint,
+    });
+  }
+  const only = on.raw && !parts.includes('tone');
+  const stats = only ? null : await measure(values);
+  if (!stats && !only) return { problem: 'nothing' };
   let last = stats;
-  if (parts.includes('tone')) {
+  if (stats && parts.includes('tone')) {
     const tries: (ExposureTry & { stats: PictureStats })[] = [
       { exposure: 0, light: stats.light, stats },
     ];
@@ -171,27 +145,35 @@ export async function autoSettingsFlow(
         Math.min(MOST_EXPOSURE, nextExposure(tries, AUTO_LIGHT)),
       );
       if (tries.some((each) => each.exposure === next)) break;
-      const measured = await measure({ ...values, exposure: next });
+      const measured = await measure({
+        ...values,
+        exposure: exposureOfUnits(next, on.raw),
+      });
       if (!measured) break;
       tries.push({ exposure: next, light: measured.light, stats: measured });
     }
     const best = tries.reduce((a, b) =>
       Math.abs(AUTO_LIGHT - b.light) < Math.abs(AUTO_LIGHT - a.light) ? b : a,
     );
-    Object.assign(values, { exposure: best.exposure }, autoTone(best.stats));
+    Object.assign(
+      values,
+      { exposure: exposureOfUnits(best.exposure, on.raw) },
+      autoTone(best.stats),
+    );
     last = best.stats;
   }
   // Last: Adjust moves red and blue after exposure and contrast, so the
   // cast is read as they leave it.
-  if (parts.includes('white-balance')) {
+  if (!on.raw && last && parts.includes('white-balance')) {
     const toned = parts.includes('tone') ? await measure(values) : last;
     Object.assign(values, autoWhiteBalance(toned ?? last));
   }
   // Measured on the photo's own settings as they were.
   return {
     values,
+    raw: on.raw,
     ...guarded(photo, { also: ownSettings }, (now, others) =>
-      setAutoValues(now, values, others),
+      setAutoValues(now, values, others, on),
     ),
   };
 }

@@ -907,12 +907,15 @@ export function setToolProp(
     toolId,
     path,
     value,
+    values,
     index = ownIndex(photo, toolId),
     others,
   }: {
     toolId: string;
     path: string;
     value: unknown;
+    /** What a new step has besides, where it isn't its layer's default. */
+    values?: FormValues;
     index?: number;
     others: string[];
   },
@@ -926,7 +929,7 @@ export function setToolProp(
   // The photo's own: never joining a layer that is selected.
   const added = insertStep(
     { ...photo, selection: { kind: 'output' } },
-    { toolId, index, others },
+    { toolId, values, index, others },
   );
   if (!added) return null;
   const now = {

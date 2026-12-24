@@ -21,15 +21,14 @@ import {
 import { toast } from '@photo/ui/components/toast';
 
 import { translate } from '../../../shared/i18n';
-import { isRaw } from '../../../shared/lib/image';
 import { loadPaper } from '../../../shared/lib/paper';
 import { pixelFileOf } from '../../../shared/lib/pixel-file';
-import { rawCameraData } from '../../../shared/lib/raw';
 import { findBodies, findFaces, findPeople } from '../../../shared/models';
-import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
-import { photoOrigin } from '../model/origins';
+import { addAsset, forgetAssets } from '../model/assets';
+import { cameraData, cameraGain } from '../model/camera-data';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
+import { measurerOf, patchOf } from './measure';
 import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
 import { documentPixels } from './render-steps';
 
@@ -181,14 +180,10 @@ export function photoPorts(
       await computed();
       return bakePixels(photoId, plan, document);
     },
-    async cameraData() {
-      const origin = photoOrigin(photoId);
-      const file = origin?.kind === 'file' ? origin.file : null;
-      if (!file || !isRaw(file)) return null;
-      const linear = addAsset(await rawCameraData(file));
-      setAssetOrigin(linear, { file, part: { kind: 'raw' } });
-      return linear;
-    },
+    cameraData: () => cameraData(photoId),
+    cameraGain,
+    measure: measurerOf(photoId),
+    patch: (at, after) => patchOf(photoId, at, after, document),
     async maskAsset(job) {
       await computed();
       const report = await areaPixels(photoId, job);

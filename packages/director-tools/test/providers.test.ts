@@ -1717,6 +1717,7 @@ describe('shapes as paths', () => {
 describe('Camera RAW', () => {
   test('develops a RAW photo from its camera data, first of all, and changes that layer again', async () => {
     const window = createMemoryWindow();
+    window.raws.add('beach.jpg');
     const { call } = await connect(window);
     const first = await call('add_layer', {
       photoId: null,
@@ -1745,6 +1746,7 @@ describe('Camera RAW', () => {
 
   test('stays with its photo when its settings go to others, which is said', async () => {
     const window = createMemoryWindow(['a.arw', 'b.jpg']);
+    window.raws.add('a.arw');
     const { call } = await connect(window, 'auto');
     await call('add_layer', {
       photoId: 'a.arw',

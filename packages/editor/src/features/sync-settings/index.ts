@@ -4,3 +4,4 @@ export {
   matchTotalExposures,
 } from './model/match-exposure';
 export { syncPhotoSettings } from './model/sync-settings';
+export { pickWhiteBalance } from './model/white-balance';

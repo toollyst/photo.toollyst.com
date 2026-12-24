@@ -1046,7 +1046,7 @@ describe('syncing settings', () => {
       const given = ports(context, photoId);
       return {
         ...given,
-        pixels: async (document, side) => {
+        measure: async (document, side) => {
           const now = window.committed.get(photoId);
           if (photoId === 'b.jpg' && now && !touched) {
             touched = true;
@@ -1063,7 +1063,7 @@ describe('syncing settings', () => {
               ],
             });
           }
-          return given.pixels(document, side);
+          return given.measure(document, side);
         },
       };
     };

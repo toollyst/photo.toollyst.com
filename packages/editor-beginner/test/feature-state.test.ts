@@ -7,13 +7,19 @@ import { FEATURE_STATE, isOn } from '../src/shared/model/feature-state';
 const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
 
 describe('which features the editor offers', () => {
-  test('every one is on or waits for its item, once', () => {
-    expect(named).toHaveLength(172);
+  test('every one is on, has a screen of its own or waits for its item, once', () => {
+    expect(named).toHaveLength(173);
     expect(Object.keys(FEATURE_STATE).sort()).toEqual(
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
     expect(on).toHaveLength(31);
+    // The photo's values and their dropper: not a line in the lists too.
+    expect(
+      Object.entries(FEATURE_STATE).flatMap(([id, state]) =>
+        state === 'screen' ? [id] : [],
+      ),
+    ).toEqual(['camera-raw', 'pick-white-balance']);
   });
 
   test('those on, by what they are for', () => {

@@ -97,6 +97,7 @@ const ports = {
   faces: async () => [faceAt(0.5, 0.5)],
   bodies: async () => [bodyAt(0.5, 0.1, 0.8)],
   pixels: async () => disc(),
+  measure: async () => disc(),
   keep: async () => 'kept',
   cameraData: async () => 'linear',
 };
@@ -508,13 +509,18 @@ describe('a pixel or selection flow’s edit of a document that changed meanwhil
     });
   });
 
-  it('Camera RAW: the photo developed as it was', async () => {
+  it('Camera RAW: nothing, so a photo cropped while its RAW was read (seconds) is developed all the same', async () => {
     const photo = square(EMPTY, 0.1).photo;
     const flow = await preparedOf(cameraRawFlow(photo, ports, { exposure: 1 }));
-    expectReads(flow, photo, {
-      stale: { cropped: cropped(photo) },
-      fine: { unrelated: unrelated(photo) },
-    });
+    const now = cropped(photo);
+    expect(flow.still).toBeUndefined();
+    const made = after(now, flow.make(now, []));
+    expect(made.steps.slice(0, 2).map(({ toolId }) => toolId)).toEqual([
+      'layer:raw',
+      'layer:crop',
+    ]);
+    // The window's own: never let go for a flow that made nothing.
+    expect(flow.assets).toEqual([]);
   });
 
   it('History Brush: the state drawn on the canvas as it was', async () => {
@@ -629,7 +635,7 @@ describe('a pixel or selection flow’s edit of a document that changed meanwhil
     });
     // A picture as bright as its exposure, matched to a brighter one.
     const lit = {
-      pixels: async (document: Pick<PhotoDocument, 'steps'>) => {
+      measure: async (document: Pick<PhotoDocument, 'steps'>) => {
         const adjust = document.steps.find(
           (step) => step.toolId === ADJUST_TOOL,
         );

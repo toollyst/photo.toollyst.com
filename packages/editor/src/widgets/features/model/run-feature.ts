@@ -113,6 +113,7 @@ import {
   type PatternFill,
   type PencilInput,
   type PerspectiveChange,
+  type PickedPoint,
   type PlaceShapeInput,
   type PlanePlacement,
   PRINT_TEMPLATES,
@@ -355,6 +356,7 @@ import { photoSpots } from '../../../features/spots';
 import {
   autoPhotoSettings,
   matchTotalExposures,
+  pickWhiteBalance,
   syncPhotoSettings,
 } from '../../../features/sync-settings';
 import { transformAgain } from '../../../features/transform-again';
@@ -882,6 +884,8 @@ export type FeatureInputs = {
   'match-exposure': { to?: string[] } | undefined;
   /** Lightroom's Auto: this photo, or each of `photos`; `parts` both when none. */
   'auto-settings': { photos?: string[]; parts?: AutoPart[] } | undefined;
+  /** The place (0–1 of the picture) that should be gray. */
+  'pick-white-balance': PickedPoint;
   /** The lens its file names, or `lens`; `off` takes it off. Amounts 0–200 %. */
   'lens-profile':
     | { lens?: string; distortion?: number; vignetting?: number; off?: boolean }
@@ -1755,6 +1759,7 @@ const RUNNERS: Runners = {
     ),
   'auto-settings': ({ photo }, input) =>
     autoPhotoSettings(input?.photos ?? [photo.id], input?.parts),
+  'pick-white-balance': ({ photo }, at) => pickWhiteBalance(photo.id, at),
   'lens-profile': ({ photo }, input) => applyLensProfile(photo.id, input ?? {}),
   'auto-sync': ({ photo }, { on, to, parts }) =>
     setAutoSync(

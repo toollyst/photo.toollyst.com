@@ -8,6 +8,7 @@ import {
   ownEnd,
   ownIndex,
   ownStep,
+  ownStepsByTool,
   ownValue,
   type PhotoDocument,
   releaseOwn,
@@ -72,6 +73,7 @@ describe('the photo’s own steps', () => {
     const second = step(ADJUST);
     const photo = boarded(of(masked, own, second), step(ADJUST));
     expect(ownStep(photo, ADJUST)).toBe(own);
+    expect([...ownStepsByTool(photo).values()]).toEqual([own]);
     // Over a text it changes the text too: a layer of its own.
     const over = { ...boarded(of(), step('layer:text')) };
     const laid = { ...over, steps: [...over.steps, step(ADJUST)] };

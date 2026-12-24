@@ -1821,6 +1821,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'pick-white-balance',
+    name: 'White balance dropper',
+    description:
+      'A place that should be gray made gray: the photo’s temperature and tint set from the color there, a RAW’s from its camera data.',
+    on: 'photo',
+    group: 'adjust',
+    use: 'stage',
+  },
+  {
     id: 'lens-profile',
     name: 'Lens profile',
     description:

@@ -23,7 +23,7 @@ import { add, after, EMPTY, tools } from './fixtures';
 function windowFor(level: number, bright = level) {
   const drawn: Pick<PhotoDocument, 'steps' | 'groups'>[] = [];
   const ports: ExposurePorts = {
-    pixels: async (document, longestSide) => {
+    measure: async (document, longestSide) => {
       drawn.push(document);
       expect(longestSide).toBe(MEASURE_SIDE);
       const exposure = exposureOf(document);
@@ -126,7 +126,7 @@ describe('matching total exposures', () => {
     expect(setExposure(EMPTY, 0)).toBeNull();
 
     const clear: ExposurePorts = {
-      pixels: async () => ({
+      measure: async () => ({
         width: 1,
         height: 1,
         data: new Uint8ClampedArray(4),

@@ -32,38 +32,56 @@ const base = ${JSON.stringify(base)};
 const thread = URL.createObjectURL(
   new Blob(["import '" + base + "libraw.js';"], { type: 'text/javascript' }),
 );
-self.onmessage = async ({ data }) => {
+self.onmessage = async ({ data: { bytes, asFile } }) => {
   try {
     const { default: create } = await import(base + 'libraw.js');
     const { LibRaw } = await create({ mainScriptUrlOrBlob: thread });
     const raw = new LibRaw();
-    raw.open(data, ${JSON.stringify(SETTINGS)});
+    raw.open(bytes, ${JSON.stringify(SETTINGS)});
     const image = raw.imageData();
     if (!image || image.colors !== 3 || image.bits !== 16) {
       throw new Error('LibRaw gave no 16-bit RGB picture.');
     }
+    const { width, height } = image;
     const pixels = new Uint16Array(image.data);
-    self.postMessage({ width: image.width, height: image.height, data: pixels }, [pixels.buffer]);
+    if (asFile) self.postMessage({ width, height, data: new Blob([pixels]) });
+    else self.postMessage({ width, height, data: pixels }, [pixels.buffer]);
   } catch (error) {
     self.postMessage({ error: String((error && error.message) || error) });
   }
 };
 `;
 
+/** The RAW file isn't where it was, or the device won't read it any more. */
+export class RawFileGone extends Error {}
+
+/** What the worker gives: the pixels, or (`asFile`) them as a file, which only the worker's thread made. */
+type Decoded<Data> = { width: number; height: number; data: Data };
+
 /** The RAW's linear pixels, decoded in a worker that ends with it. */
-function decode(bytes: Uint8Array): Promise<RawPixels> {
+async function decode(file: Blob): Promise<RawPixels>;
+async function decode(file: Blob, asFile: true): Promise<Decoded<Blob>>;
+async function decode(
+  file: Blob,
+  asFile = false,
+): Promise<Decoded<Blob | Uint16Array>> {
+  const bytes = new Uint8Array(
+    await file.arrayBuffer().catch((error) => {
+      throw new RawFileGone(String(error));
+    }),
+  );
   const url = URL.createObjectURL(
     new Blob([workerSource(cdnConfig.libraw)], { type: 'text/javascript' }),
   );
   const worker = new Worker(url, { type: 'module' });
-  return new Promise<RawPixels>((resolve, reject) => {
+  return new Promise<Decoded<Blob | Uint16Array>>((resolve, reject) => {
     worker.onmessage = ({ data }) =>
       data.error ? reject(new Error(data.error)) : resolve(data);
     worker.onerror = (event) => {
       event.preventDefault();
       reject(new Error(event.message || 'The RAW decoder did not load.'));
     };
-    worker.postMessage(bytes, [bytes.buffer]);
+    worker.postMessage({ bytes, asFile }, [bytes.buffer]);
   }).finally(() => {
     worker.terminate();
     URL.revokeObjectURL(url);
@@ -72,11 +90,14 @@ function decode(bytes: Uint8Array): Promise<RawPixels> {
 
 /**
  * A RAW file's camera data: its linear 16-bit pixels as a file to keep
- * (`packRawPixels`), which Camera RAW develops again.
+ * (`packRawPixels`), which Camera RAW develops again. The worker makes the
+ * file of them (24 MP: 145 MB); the window only puts its start before it,
+ * so it never stops. Throws `RawFileGone` when the file can't be read.
  */
 export async function rawCameraData(file: Blob): Promise<Blob> {
-  const raw = await decode(new Uint8Array(await file.arrayBuffer()));
-  return new Blob([packRawPixels(raw)], { type: 'application/octet-stream' });
+  const { width, height, data } = await decode(file, true);
+  const head = packRawPixels({ width, height, data: new Uint16Array(0) });
+  return new Blob([head, data], { type: 'application/octet-stream' });
 }
 
 /**
@@ -87,7 +108,7 @@ export async function rawCameraData(file: Blob): Promise<Blob> {
 export async function rawToPng(
   file: Blob,
 ): Promise<{ blob: Blob; bits: number; original?: undefined }> {
-  const raw = await decode(new Uint8Array(await file.arrayBuffer()));
+  const raw = await decode(file);
   const canvas = new OffscreenCanvas(raw.width, raw.height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No canvas to develop the RAW onto.');

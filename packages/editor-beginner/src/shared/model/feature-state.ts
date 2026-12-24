@@ -8,6 +8,13 @@ import type { FeatureId } from '@photo/editor';
  * one doesn't compile until it says which.
  */
 
+/**
+ * Neither a press nor waiting: it has a screen of its own (Camera RAW is
+ * the photo's values, the white balance dropper their tool), so it is not
+ * in the lists.
+ */
+type OwnScreen = 'screen';
+
 /** What a feature waits for: the item of docs/build that gives it a screen. */
 type Item = `${'S' | 'A' | 'N'}-${number}`;
 
@@ -47,7 +54,8 @@ export const FEATURE_STATE = {
   'auto-blend-layers': 'on',
   'match-exposure': 'on',
 
-  'camera-raw': 'S-10',
+  'camera-raw': 'screen',
+  'pick-white-balance': 'screen',
 
   straighten: 'S-15',
 
@@ -230,7 +238,7 @@ export const FEATURE_STATE = {
 
   'video-clip': 'N-12',
   'clip-speed': 'N-12',
-} as const satisfies Record<NamedFeature, 'on' | Item>;
+} as const satisfies Record<NamedFeature, 'on' | OwnScreen | Item>;
 
 /** Whether a press on the feature's name does it. */
 export const isOn = (id: string): boolean =>

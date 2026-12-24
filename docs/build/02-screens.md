@@ -53,7 +53,7 @@
 크기: 큼 · 먼저 끝나야 하는 것: S-01, S-03
 
 - **담는 레이어**: `adjust`, `tone`, `presence`, `exposure`, `vignette`, `raw`, `calibration`, `balance`
-- **담는 기능**: `camera-raw`, `auto-settings`
+- **담는 기능**: `camera-raw`, `auto-settings`, `pick-white-balance`
 - **지금**: 조정 팝오버는 8개 값. RAW 다시 현상과 화이트 밸런스 스포이트는 화면 없음
 - **만들 것**
   - 빛, 색, 효과 순서의 현상 패널. RAW면 원본 데이터에서 다시 현상

@@ -260,6 +260,16 @@ const fillsByModel = ({ kind, props }: LayerData) =>
   kind === 'inpaint' && props.fill === 'model';
 
 /**
+ * Whether a step keeps only part of the photo, or draws part of it anew,
+ * by a model: a cutout, a fill. Where it did, the photo's own light and
+ * color no longer show.
+ */
+export const cutOrFilled = (step: Step): boolean =>
+  !!stepLayers(step)?.some(
+    (layer) => layer.kind === 'cutout' || fillsByModel(layer),
+  );
+
+/**
  * Whether a layer runs a model, or other work of seconds, again each time
  * what is under it changes. Not an enlarging: over 2560 px its preview is
  * the copy scaled up, without the model.

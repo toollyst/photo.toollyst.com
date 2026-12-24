@@ -4,7 +4,6 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { editStepProps } from './edits';
-import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { RAW_TOOL } from './read';
 
@@ -21,8 +20,9 @@ export type RawSettings = RawDevelop;
 const KEYS = ['exposure', 'auto', 'highlights', 'temperature', 'tint'] as const;
 
 /** The photo's Camera RAW step, if it has one. */
-export const rawStep = (photo: PhotoDocument): Step | undefined =>
-  photo.steps.find((step) => step.toolId === RAW_TOOL);
+export const rawStep = (
+  photo: Pick<PhotoDocument, 'steps'>,
+): Step | undefined => photo.steps.find((step) => step.toolId === RAW_TOOL);
 
 /**
  * The photo developed from its camera data with `settings`: its Camera RAW
@@ -84,8 +84,7 @@ export async function cameraRawFlow(
   }
   const linear = (await ports.cameraData?.()) ?? null;
   if (!linear) return { problem: 'not-raw' };
-  // Without a Camera RAW step, and the canvas steps it goes before.
-  return guarded(photo, {}, (now) => developRawEdit(now, linear, settings), [
-    linear,
-  ]);
+  // First of all the steps whatever was done meanwhile: a crop or a turn
+  // starts from it. The window keeps the camera data itself.
+  return { make: (now) => developRawEdit(now, linear, settings), assets: [] };
 }

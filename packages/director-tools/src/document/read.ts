@@ -165,6 +165,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'touch-type': 'text_style',
   'assisted-culling': 'cull',
   'camera-raw': 'add_layer',
+  'pick-white-balance': 'pick_white_balance',
   actions: 'actions',
   'capture-time': 'set_metadata',
   people: 'people',

@@ -32,6 +32,7 @@ import {
   ungroup,
   updateStepValues,
   validSelection,
+  waitsForModel,
 } from '@photo/doc';
 import type {
   DocumentReport,
@@ -49,6 +50,7 @@ import { forgetHand } from '../../../shared/tools';
 import { share } from '../lib/share';
 import { forgetAssets, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
+import { forgetCameraData } from './camera-data';
 import { type Drag, dragOn } from './drag';
 import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
@@ -291,7 +293,7 @@ const syncedKey = (key: string) => `auto-sync:${key}`;
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
 
 /** Assets a photo uses: in its steps and channels, and in what undo and redo bring back. */
-function assetsOf(state: PhotoState, photoId: string): Set<string> {
+export function photoAssets(state: PhotoState, photoId: string): Set<string> {
   const photo = state.photos[photoId];
   const entries = [
     ...(state.undoStack[photoId] ?? []),
@@ -410,7 +412,12 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     pruneResults(photoId, updated.steps);
     schedulePipeline(
       photoId,
-      edit.live ? { delay: EDIT_DELAY_MS, settle: EDIT_SETTLE_MS } : {},
+      !edit.live
+        ? {}
+        : waitsForModel(photo, updated)
+          ? // A model over it runs anew for each picture: once, when it stops.
+            { delay: EDIT_SETTLE_MS }
+          : { delay: EDIT_DELAY_MS, settle: EDIT_SETTLE_MS },
     );
     carryOnto(photoId, photo, updated, {
       ...edit,
@@ -639,7 +646,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       if (photo.savedOutput) releaseImageAsset(photo.savedOutput);
       if (photo.firstLook?.owned) letGoOfUrl(photo.firstLook.url);
       releaseResults(results[photoId]);
-      const used = assetsOf(get(), photoId);
+      const used = photoAssets(get(), photoId);
       set((state) => {
         const tabs = state.tabs.filter((id) => id !== photoId);
         return {
@@ -659,7 +666,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       // Its assets go, unless another photo uses them too (a copy of it).
       if (used.size) {
         for (const other of get().order) {
-          for (const id of assetsOf(get(), other)) used.delete(id);
+          for (const id of photoAssets(get(), other)) used.delete(id);
         }
         forgetAssets(used);
       }
@@ -667,6 +674,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       for (const other of Object.values(get().photos)) {
         if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);
       }
+      forgetCameraData(photoId);
       forgetPhotoOrigin(photoId);
       forgetOpened(photoId);
       forgetHand(photoId);

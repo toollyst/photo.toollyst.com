@@ -15,6 +15,7 @@ import {
   notDrawnLayers,
   type Smaller,
 } from '../../../shared/lib/smaller';
+import { CameraDataNotRead } from '../model/camera-data';
 import { schedulePipeline, tryAgain } from '../model/pipeline';
 import { usePhotoStore } from '../model/store';
 import type { Photo, PhotoResults } from '../model/types';
@@ -300,7 +301,9 @@ export function gatherNotDrawn(photo: Drawn & Pick<Photo, 'id' | 'name'>): {
 
 /** What the person is told of a failure: its own words, or `otherwise`. */
 export const failureSaid = (error: unknown, otherwise: string): string =>
-  error instanceof PhotoNotMade || error instanceof LayersNotDrawn
+  error instanceof PhotoNotMade ||
+  error instanceof LayersNotDrawn ||
+  error instanceof CameraDataNotRead
     ? error.said
     : otherwise;
 

@@ -1,6 +1,6 @@
 import type { PhotoDocument, Step } from './document';
 import { runsModel } from './jobs';
-import { zoneSpans } from './read';
+import { stepZone } from './read';
 
 /*
  * The photo's own settings: what its develop panel, Auto, the white balance
@@ -26,19 +26,27 @@ const OWN_ORDER: readonly string[] = [
   'layer:vignette',
 ];
 
+/** Whether a tool is one of the photo's own settings, which have an order. */
+export const isOwnTool = (toolId: string) => OWN_ORDER.includes(toolId);
+
 /** A step's mask, when it has one. */
 export const maskOf = (step: Step): string | null => {
   const mask = step.values.mask;
   return typeof mask === 'string' && mask !== 'none' ? mask : null;
 };
 
-/** Where the photo's own steps end: under its first layer (board), else over its last step but the export's. */
-export function ownEnd(photo: Steps): number {
-  const end = zoneSpans(photo).layer[1];
-  const board = photo.steps.findIndex(
-    (step) => step.groupId && photo.groups[step.groupId]?.board,
+/**
+ * Where the photo's own steps end: at its first layer (board), else at its
+ * export's. Read from the bottom up to there, so what is over it, however
+ * much, costs nothing.
+ */
+export function ownEnd({ steps, groups }: Steps): number {
+  const end = steps.findIndex(
+    (step) =>
+      (step.groupId && groups[step.groupId]?.board) ||
+      stepZone(step) === 'export',
   );
-  return board < 0 ? end : Math.min(board, end);
+  return end < 0 ? steps.length : end;
 }
 
 /** The photo's own steps, those with a mask and further ones of a kind with them. */
@@ -48,6 +56,15 @@ export const ownSteps = (photo: Steps): Step[] =>
 /** The photo's own step of a tool: the values people set for the photo as a whole. */
 export const ownStep = (photo: Steps, toolId: string): Step | undefined =>
   ownSteps(photo).find((step) => step.toolId === toolId && !maskOf(step));
+
+/** The photo's own step of every tool it has one of, read once: for a screen with many of their values. */
+export function ownStepsByTool(photo: Steps): Map<string, Step> {
+  const found = new Map<string, Step>();
+  for (const step of ownSteps(photo)) {
+    if (!found.has(step.toolId) && !maskOf(step)) found.set(step.toolId, step);
+  }
+  return found;
+}
 
 /**
  * Where a new step of the photo's own goes: before the lowest of those

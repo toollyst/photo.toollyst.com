@@ -84,6 +84,7 @@ export {
   stepHandles,
   stepPoints,
 } from './lib/step-handles';
+export { useOwnPicture } from './lib/use-own-picture';
 export { useRenderedDocument } from './lib/use-rendered-document';
 export {
   type AssetOrigin,
@@ -95,6 +96,16 @@ export {
   setAssetOrigin,
 } from './model/assets';
 export { autoSync, setAutoSync, useAutoSync } from './model/auto-sync';
+export {
+  type CameraData,
+  cameraData,
+  cameraGain,
+  isRawPhoto,
+  lookAtCameraData,
+  readCameraDataAgain,
+  useCameraData,
+  withCameraData,
+} from './model/camera-data';
 export { type Drag, inDrag } from './model/drag';
 export { setPhotoInfo, setPhotoSnapshots } from './model/library';
 export { editedSinceOpen } from './model/opened';

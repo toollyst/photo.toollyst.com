@@ -110,9 +110,9 @@ export {
   AUTO_PARTS,
   type AutoPart,
   type AutoValues,
+  autoHeld,
   autoSettingsFlow,
   setAutoValues,
-  TONE_TOOL,
 } from './auto-settings';
 export {
   type Bake,
@@ -221,6 +221,17 @@ export {
   PRESET_PARTS,
   readDevelopPreset,
 } from './develop-presets';
+export {
+  ADJUST_TOOL,
+  type DevelopKey,
+  type DevelopOn,
+  type DevelopValues,
+  heldFor,
+  leftOvers,
+  setDevelopValues,
+  TONE_TOOL,
+  toolOfValue,
+} from './develop-values';
 export {
   type DocumentDiff,
   diffDocuments,
@@ -339,7 +350,6 @@ export {
   withKeptLogo,
 } from './export-settings';
 export {
-  ADJUST_TOOL,
   type ExposurePorts,
   exposureOf,
   type MatchedExposure,
@@ -510,6 +520,7 @@ export {
 export { intertwineFlow } from './intertwine';
 export {
   aloneJobs,
+  cutOrFilled,
   drawsVectors,
   fromBelow,
   isHeavyJob,
@@ -694,10 +705,12 @@ export {
 export {
   type HeldOwn,
   heldOwn,
+  isOwnTool,
   ownEnd,
   ownIndex,
   ownSettings,
   ownStep,
+  ownStepsByTool,
 } from './own';
 export {
   type OwnValue,
@@ -1212,3 +1225,9 @@ export {
   webGalleryExports,
   webGalleryPages,
 } from './web-gallery';
+export {
+  type PickedPoint,
+  type PickedWhiteBalance,
+  type WhiteBalancePorts,
+  whiteBalanceFlow,
+} from './white-balance';

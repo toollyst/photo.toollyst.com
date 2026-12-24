@@ -123,6 +123,27 @@ export const editorShell: Messages = {
   '{count} photos were changed since, and stay as they are':
     '그 뒤에 고친 사진 {count}장은 그대로 두었습니다',
   'Select a layer first.': '먼저 레이어를 고르세요.',
+  // Auto, matching exposures and the white balance dropper.
+  'The photo’s light and color is hidden or locked':
+    '사진의 빛과 색이 숨겨졌거나 잠겨 있습니다',
+  'Turn it back on first. Nothing changed.':
+    '먼저 다시 켜세요. 바뀐 것은 없습니다.',
+  'Too bright to read its color': '너무 밝아 색을 읽을 수 없습니다',
+  'Pick a gray that isn’t blown out to white.':
+    '하얗게 날아가지 않은 회색을 고르세요.',
+  'Too dark to read its color': '너무 어두워 색을 읽을 수 없습니다',
+  'Pick a lighter gray.': '더 밝은 회색을 고르세요.',
+  'Nothing of the photo is there': '그곳에는 사진이 없습니다',
+  'Pick a gray on the photo.': '사진 위의 회색을 고르세요.',
+  'It is gray there already': '그곳은 이미 회색입니다',
+  'Some of the color cast is left': '색 치우침이 조금 남았습니다',
+  'Temperature and tint went as far as they go.':
+    '색온도와 틴트를 갈 수 있는 데까지 옮겼습니다.',
+  // A RAW's camera data.
+  'The RAW file isn’t where it was, so its camera data can’t be read.':
+    'RAW 파일이 원래 자리에 없어 카메라 데이터를 읽을 수 없습니다.',
+  'The camera data couldn’t be read. Check your connection, then try again.':
+    '카메라 데이터를 읽지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'Select something first.': '먼저 바꿀 것을 고르세요.',
   'Pick two or more things first.': '먼저 두 개 이상 고르세요.',
   'Select a picture first.': '먼저 그림을 고르세요.',

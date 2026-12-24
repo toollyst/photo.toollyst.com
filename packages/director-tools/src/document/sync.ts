@@ -10,6 +10,7 @@ import {
   type AutoPart,
   type AutoSync,
   autoSettingsFlow,
+  type FlowProblem,
   isFlowProblem,
   matchExposureFlow,
   type Prepared,
@@ -26,6 +27,7 @@ import type {
   WindowPorts,
 } from './deps';
 import { CHANGED_MEANWHILE, type HandOver } from './hand-over';
+import { heldSaid } from './held';
 import { photoOf } from './target';
 
 /** What `copy_to_all_photos` does: copy (the default), or keep photos alike. */
@@ -59,8 +61,8 @@ export const takenOf = (result: ToolResult) => {
 };
 
 /**
- * Match Total Exposures: each of `targets`' exposure (Adjust's) set so it
- * comes out as bright as `photo`, measured as the window draws them; each
+ * Match Total Exposures: each of `targets`' exposure (Adjust's, a RAW's on
+ * its camera data) set so it comes out as bright as `photo`, measured as the window draws them; each
  * its own change. What each got.
  */
 export async function matchExposures(
@@ -83,18 +85,19 @@ export async function matchExposures(
       deps.ports(context, id),
     );
     if (isFlowProblem(ready)) {
-      results.push({ photoId: id, skipped: NOTHING_TO_MEASURE });
+      results.push({ photoId: id, skipped: skippedFor(ready) });
       continue;
     }
     if (changedMeanwhile(deps, context, id, ready)) {
       results.push({ photoId: id, skipped: CHANGED_MEANWHILE });
       continue;
     }
-    const { from, exposure, off } = ready.matched;
+    const { from, exposure, stops, off } = ready.matched;
     results.push({
       photoId: id,
       exposure,
       was: from,
+      ...(stops ? { exposureIn: STOPS } : {}),
       // Stops it is still off: Adjust's range ran out.
       ...(off ? { off } : {}),
       ...takenOf(await edit(context, id, ready.make)),
@@ -105,6 +108,12 @@ export async function matchExposures(
 
 /** What a photo with nothing drawn (all clear) is left out with. */
 const NOTHING_TO_MEASURE = 'It shows nothing to measure.';
+
+const skippedFor = (problem: FlowProblem) =>
+  problem.problem === 'held' ? heldSaid(problem.held) : NOTHING_TO_MEASURE;
+
+/** How a RAW's exposure is said: not Adjust's −100–100. */
+const STOPS = 'stops of its camera data (layer:raw)';
 
 /**
  * Whether photo `id`'s settings, as measured for `ready`, changed while
@@ -138,8 +147,8 @@ function measured(results: JsonObject[]): JsonObject[] {
 
 /**
  * Lightroom's Auto on each of `photoIds`, measured on its own picture:
- * white balance and tone (`only` those of them) on its own Adjust and
- * Tone, each its own change. What each got.
+ * white balance and tone (`only` those of them) where its own values are,
+ * each its own change. What each got.
  */
 export async function autoSettings(
   deps: Editing & WindowPorts,
@@ -162,7 +171,7 @@ export async function autoSettings(
       parts,
     );
     if (isFlowProblem(ready)) {
-      results.push({ photoId: id, skipped: NOTHING_TO_MEASURE });
+      results.push({ photoId: id, skipped: skippedFor(ready) });
       continue;
     }
     if (changedMeanwhile(deps, context, id, ready)) {
@@ -172,6 +181,9 @@ export async function autoSettings(
     results.push({
       photoId: id,
       set: ready.values,
+      ...(ready.raw && ready.values.exposure !== undefined
+        ? { exposureIn: STOPS }
+        : {}),
       ...takenOf(await edit(context, id, ready.make)),
     });
   }
