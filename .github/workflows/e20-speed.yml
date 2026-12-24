@@ -48,7 +48,8 @@ jobs:
 
   mac:
     needs: build
-    runs-on: macos-15
+    # Tried where none of the CI’s Macs are asked for: they wait in line.
+    runs-on: macos-14
     timeout-minutes: 60
     defaults: { run: { shell: bash } }
     env:
