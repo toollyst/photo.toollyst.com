@@ -154,7 +154,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
 
 **엔진을 WebGPU 32비트로 옮기는 중입니다**(사용자, 2026-10-23, [docs/high-bit-pipeline.md](docs/high-bit-pipeline.md)): 그동안 옛 엔진(8비트 캔버스)에 새 레이어를 더하지 않고 책 기능 채우기를 멈춥니다. 새 엔진은 `render/gpu/`에서 자라고, 모든 레이어가 그 문서의 기준 G1–G10을 넘으면 한 번에 바꿉니다(섞인 채로 내놓지 않음; 사용자, 2026-10-25: 타일이 들어갈 자리는 바꾸는 안에서 만들고, G11 타일은 바로 다음). GPU를 쓸 수 없는 기기는 소프트웨어 WebGPU(SwiftShader)로 같은 엔진을 돌리고 느리다고 한 번 알립니다.
 
-캔버스(엔진)가 모든 능력을 가집니다. 엔진은 할 수 있는 일을 레이어 종류로 추상적으로 갖고, 사진의 단계는 그 레이어 하나와 값입니다(`{ toolId: 'layer:<kind>', values }`; `toolId`라는 이름은 아직 남음). **툴 카탈로그·룩·레시피·준비된 레이어·동반 레이어·도구 페이지는 없습니다**(사용자, 2026-10-19: 나중에 새로 만듦). 기능은 대상(사진·글자·모양·레이어·영역·여러 사진)에 붙고, 편집기가 문서와 선택에 맞게 조합합니다([docs/features-by-object.md](docs/features-by-object.md)): `doc`의 `FEATURES`(엔진 레이어마다 하나 `layer:<kind>`와 레이어가 아닌 편집, 대상·쓰는 법 `use`)·`featuresFor(문서, { picked, photos })`, 에디터의 `widgets/features`(`useFeatures(photoId)`, `runFeature(photoId, id, input)`: 기능마다 있는 편집 하나에 묶음), 에이전트의 `get_features`(대상마다 기능과 그것을 하는 MCP 도구). 새 엔진 레이어는 저절로 기능이고, 레이어가 아닌 편집은 `FEATURES` 한 줄 + `runFeature`의 `RUNNERS` 한 줄 + director-tools의 `FEATURE_TOOLS` 한 줄(테스트가 셋이 맞는지 봄) + 한국어(`locale-ko/src/features.ts`). 화면은 비기너 편집기의 기둥과 폰의 시트가 `useFeatures`를 받아 켠 것만 보이고(S-01), 레이어가 아닌 새 편집은 `editor-beginner`의 `shared/model/feature-state.ts`에도 한 줄(켬, 또는 화면을 만들 항목 번호)입니다.
+캔버스(엔진)가 모든 능력을 가집니다. 엔진은 할 수 있는 일을 레이어 종류로 추상적으로 갖고, 사진의 단계는 그 레이어 하나와 값입니다(`{ toolId: 'layer:<kind>', values }`; `toolId`라는 이름은 아직 남음). **툴 카탈로그·룩·레시피·준비된 레이어·동반 레이어·도구 페이지는 없습니다**(사용자, 2026-10-19: 나중에 새로 만듦). 기능은 대상(사진·글자·모양·레이어·영역·여러 사진)에 붙고, 편집기가 문서와 선택에 맞게 조합합니다([docs/features-by-object.md](docs/features-by-object.md)): `doc`의 `FEATURES`(엔진 레이어마다 하나 `layer:<kind>`와 레이어가 아닌 편집, 대상·쓰는 법 `use`)·`featuresFor(문서, { picked, photos })`, 에디터의 `widgets/features`(`useFeatures(photoId)`, `runFeature(photoId, id, input)`: 기능마다 있는 편집 하나에 묶음), 에이전트의 `get_features`(대상마다 기능과 그것을 하는 MCP 도구). 새 엔진 레이어는 저절로 기능이고, 레이어가 아닌 편집은 `FEATURES` 한 줄 + `runFeature`의 `RUNNERS` 한 줄 + director-tools의 `FEATURE_TOOLS` 한 줄(테스트가 셋이 맞는지 봄) + 한국어(`locale-ko/src/features.ts`). 화면은 비기너 편집기의 기둥과 폰의 시트가 `useFeatures`를 받아 켠 것만 보이고(S-01), 레이어가 아닌 새 편집은 `editor-beginner`의 `shared/model/feature-state.ts`에도 한 줄(켬, 전용 화면이 있음(`screen`), 또는 화면을 만들 항목 번호)입니다.
 
 > 엔진의 능력, `doc`의 편집, 에디터의 함수, 에이전트 도구 중 비기너 편집기에 화면이 없는 것은 `docs/build`의 맡은 항목이 이 틀에 둡니다(버튼을 기능마다 따로 붙이지 않음). 아래에 "화면은 아직"이라고 쓴 것이 그것입니다.
 
@@ -186,7 +186,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
   - [drawing.md](docs/features/drawing.md): 글자·브러시 엔진·혼합 브러시·브러시 프리셋·패스 획·채우기·선 도구·손 도구·유동화 도구
   - [canvas.md](docs/features/canvas.md): 키보드와 선택, 안내선·격자·붙기·단위·해상도, 측정, 분할 영역과 에셋, 확대·이동, 여러 개 함께, 고정 위치 글자의 상자
   - [selection.md](docs/features/selection.md): 영역 선택, AI 마스크, 저장한 선택(알파 채널), 레이어 구성, 변수와 데이터 세트, 채널 계산
-  - [photo.md](docs/features/photo.md): 리터치 레이어, 조정 레이어, SVG 필터·필터·응용 광각·렌즈 교정, 세부, 효과, 매팅, 적목 현상, Camera RAW, 카메라 보정, 프로필, 색 맞추기, 합성 마무리, 색 관리, 이미지 적용, 사진 합치기·파노라마·자동 정렬·혼합
+  - [photo.md](docs/features/photo.md): 리터치 레이어, 조정 레이어, SVG 필터·필터·응용 광각·렌즈 교정, 세부, 효과, 매팅, 적목 현상, Camera RAW, 화이트 밸런스 스포이트, 카메라 보정, 프로필, 색 맞추기, 합성 마무리, 색 관리, 이미지 적용, 사진 합치기·파노라마·자동 정렬·혼합
   - [models.md](docs/features/models.md): 얼굴·몸 다듬기, 누끼(cutout), 제품 사진(framing), 업스케일, 노이즈 제거, 색 입히기
   - [automation.md](docs/features/automation.md): 액션과 일괄 처리, 여러 장 맞추기(노출·자동 동기화·Auto·현상 사전 설정)
   - [motion.md](docs/features/motion.md): 프레임 애니메이션, 비디오 타임라인, 비디오 클립, 오디오, 클립 속도, 전환
