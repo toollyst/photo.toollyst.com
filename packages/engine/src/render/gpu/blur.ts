@@ -218,6 +218,13 @@ function boxPass(
 }
 
 /**
+ * The most pixels one submit blurs, about 50 ms of a small GPU's time: a
+ * large picture is asked for pass by pass, so whatever else is drawn does
+ * not wait for all of them (docs/build/items/E-21.md).
+ */
+const MOST_PIXELS = 25e6;
+
+/**
  * Box blurs one after another, each `radius` pixels round along rows then
  * columns, on `picture`'s values as they are; a new picture.
  */
@@ -229,13 +236,22 @@ function boxPasses(
   const { width, height } = picture;
   const across = newPicture(device, width, height);
   const out = newPicture(device, width, height);
-  const encoder = device.createCommandEncoder({ label: 'box blurs' });
+  const passes = radii.flatMap((radius, i) => [
+    { from: i ? out : picture, to: across, radius, horizontal: true },
+    { from: across, to: out, radius, horizontal: false },
+  ]);
+  const together = Math.max(1, Math.floor(MOST_PIXELS / (width * height)));
   const uniforms: GPUBuffer[] = [];
-  radii.forEach((radius, i) => {
-    boxPass(device, encoder, i ? out : picture, across, radius, true, uniforms);
-    boxPass(device, encoder, across, out, radius, false, uniforms);
-  });
-  device.queue.submit([encoder.finish()]);
+  for (let i = 0; i < passes.length; i += together) {
+    const encoder = device.createCommandEncoder({ label: 'box blurs' });
+    for (const { from, to, radius, horizontal } of passes.slice(
+      i,
+      i + together,
+    )) {
+      boxPass(device, encoder, from, to, radius, horizontal, uniforms);
+    }
+    device.queue.submit([encoder.finish()]);
+  }
   for (const uniform of uniforms) uniform.destroy();
   closePicture(device, across);
   return out;
