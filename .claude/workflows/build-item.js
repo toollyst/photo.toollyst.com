@@ -23,7 +23,7 @@ const MOST_CHECKS = 5
 const MOST_BUILDS = 12
 
 if (!args || !args.id || !args.dir || !args.branch) {
-  throw new Error('args: { id, dir, branch, from?, notes? }')
+  throw new Error('args: { id, dir, branch, from?, notes?, hints? }')
 }
 // found: files holding what a research that was cut short had learnt, for from: '조사'.
 const { id, dir, branch, notes = '', found: kept = [] } = args
@@ -106,7 +106,9 @@ const BUILT = object({
 
 /** An agent that must answer: a stage that never ran is not a stage passed. */
 async function must(prompt, opts) {
-  const answer = await agent(`${COMMON}\n\n${prompt}`, opts)
+  // hints: what the main session tells one stage by its label, when a stopped run is resumed; the stages before it keep their answers.
+  const hint = args.hints?.[opts.label]
+  const answer = await agent(`${COMMON}\n\n${prompt}${hint ? `\n\n메인 세션이 이 단계에 더하는 것: ${hint}` : ''}`, opts)
   if (!answer) throw new Error(`${opts.label}: 답이 없어 멈춤`)
   return answer
 }
