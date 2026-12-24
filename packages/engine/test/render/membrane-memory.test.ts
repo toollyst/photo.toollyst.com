@@ -1,0 +1,164 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { healedPicture, membraneBytes } from '../../src/render/gpu/membrane';
+import {
+  emptyPool,
+  type Picture,
+  pooledPictureBytes,
+} from '../../src/render/gpu/picture';
+import { workingBytes } from '../../src/render/memory-budget';
+
+/*
+ * What bending a copy to meet the picture round it holds
+ * (`gpu/membrane.ts`), on a stand-in device that counts what is made:
+ * besides the two pictures and the one it gives, no more than a picture
+ * and a half of the box, counted in the memory budget while it is made and
+ * let go when it is done or fails; and no buffer asked for that the GPU
+ * can't hold. What it works out is held on a real device
+ * (gpu-retouch.spec.ts).
+ */
+
+type Made = { label?: string; size: number; destroyed: boolean };
+
+/** A device that counts; `fails` makes its nth pass throw, `most` is the largest buffer. */
+function standIn({ fails = Number.POSITIVE_INFINITY, most = 2 ** 31 } = {}) {
+  const buffers: Made[] = [];
+  const textures: Made[] = [];
+  const held = (of: Made[]) =>
+    of.reduce((sum, { size, destroyed }) => sum + (destroyed ? 0 : size), 0);
+  const seen = { most: 0, untold: 0, passes: 0, submits: 0 };
+  const made = (of: Made[], size: number, label?: string) => {
+    const entry: Made = { label, size, destroyed: false };
+    of.push(entry);
+    return Object.assign(entry, {
+      destroy() {
+        entry.destroyed = true;
+      },
+    });
+  };
+  const device = {
+    limits: {
+      maxTextureDimension2D: 16384,
+      maxBufferSize: most,
+      maxStorageBufferBindingSize: most,
+    },
+    queue: {
+      writeBuffer() {},
+      writeTexture() {},
+      submit: () => seen.submits++,
+    },
+    createBuffer: ({ size, label }: { size: number; label?: string }) =>
+      Object.assign(made(buffers, size, label), {
+        mapAsync: async () => {},
+        getMappedRange: () => new ArrayBuffer(size),
+        unmap() {},
+      }),
+    createTexture({
+      size: [width, height],
+      format,
+    }: {
+      size: number[];
+      format: string;
+    }) {
+      const texel = format === 'r8uint' ? 1 : 16;
+      return Object.assign(made(textures, width * height * texel), {
+        width,
+        height,
+        format,
+        createView: () => ({}),
+      });
+    },
+    createShaderModule: () => ({}),
+    createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createBindGroup() {
+      const now = held(buffers) + held(textures);
+      seen.most = Math.max(seen.most, now);
+      seen.untold = Math.max(
+        seen.untold,
+        now - workingBytes() - pooledPictureBytes(),
+      );
+      seen.passes++;
+      if (seen.passes === fails) throw new Error('refused');
+      return {};
+    },
+    createCommandEncoder: () => ({
+      beginComputePass: () => ({
+        setPipeline() {},
+        setBindGroup() {},
+        dispatchWorkgroups() {},
+        end() {},
+      }),
+      copyTextureToBuffer() {},
+      finish: () => ({}),
+    }),
+  } as unknown as GPUDevice;
+  const left = () => buffers.filter(({ destroyed }) => !destroyed).length;
+  return { device, seen, buffers, left };
+}
+
+const pictureOf = (width: number, height: number) =>
+  ({
+    width,
+    height,
+    texture: { width, height, createView: () => ({}) },
+  }) as unknown as Picture;
+
+const heal = (
+  { device }: ReturnType<typeof standIn>,
+  width: number,
+  height: number,
+) =>
+  healedPicture(
+    device,
+    pictureOf(width, height),
+    pictureOf(width, height),
+    new Uint8Array(width * height).fill(1, width, width * 2),
+  );
+
+afterEach(() => emptyPool());
+
+describe('what a membrane holds', () => {
+  it.each([
+    [904, 1604],
+    [5404, 3604],
+    [6000, 4000],
+    [16000, 9],
+  ])('is at most a picture and a half of its box: %i × %i', async (w, h) => {
+    const stand = standIn();
+    const box = w * h * 16;
+    expect(await heal(stand, w, h)).toMatchObject({ width: w, height: h });
+    // The one it gives is a picture more.
+    expect(stand.seen.most - box).toBeLessThanOrEqual(1.5 * box);
+    // The hole's bits are a sixteenth of one, its levels' numbers a few KB.
+    expect(stand.seen.untold - box).toBeLessThan(box / 16 + 10_000);
+    expect(stand.left()).toBe(0);
+    expect(workingBytes()).toBe(0);
+  });
+
+  it('is let go when a pass of it fails', async () => {
+    for (let nth = 1; ; nth++) {
+      const stand = standIn({ fails: nth });
+      const made = await heal(stand, 640, 400).catch((error) => {
+        expect(String(error)).toContain('refused');
+        return null;
+      });
+      expect(workingBytes(), `pass ${nth}`).toBe(0);
+      expect(stand.left(), `pass ${nth}`).toBe(0);
+      emptyPool();
+      if (made) break;
+      expect(nth).toBeLessThan(100);
+    }
+  });
+
+  it('is asked of no GPU whose buffers hold less', async () => {
+    const [w, h] = [640, 400];
+    const levels = membraneBytes(w, h);
+    const fits = standIn({ most: levels });
+    await heal(fits, w, h);
+    expect(fits.buffers.map(({ size }) => size)).toContain(levels);
+    const past = standIn({ most: levels - 1 });
+    await heal(past, w, h);
+    expect(past.buffers.every(({ size }) => size < levels)).toBe(true);
+    expect(past.seen.passes).toBe(0);
+    expect(past.left()).toBe(0);
+  });
+});

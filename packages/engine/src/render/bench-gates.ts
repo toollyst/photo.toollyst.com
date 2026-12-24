@@ -8,6 +8,7 @@ import { benchLayerSources } from './bench-exact-copies';
 import { extrudeMapGate, extrudeTilesGate } from './bench-extrude';
 import { dragTimes, gpuHeld, hdrTimes } from './bench-hdr';
 import { LENS_GATES } from './bench-lens';
+import { MEMBRANE_GATES } from './bench-membrane';
 import { PERFORMANCE_GATES } from './bench-performance';
 import {
   bytesOf,
@@ -504,6 +505,7 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'gpu-held': gpuHeld,
   'drag-times': dragTimes,
   ...LENS_GATES,
+  ...MEMBRANE_GATES,
   ...RANK_GATES,
   ...PERFORMANCE_GATES,
 };

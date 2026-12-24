@@ -124,17 +124,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 
 const brushPipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
 
-/**
- * Bits (a byte a pixel, nonzero inside) as a brush picture, made on the
- * GPU: `brushOfAlpha` of 255 inside and 0 out. The bits' texture comes
- * back too, for more GPU work: the caller's to destroy.
- */
-export function brushOfBits(
+/** Bits (a byte a pixel, nonzero inside) on the GPU, the caller's to destroy. */
+export function bitsTexture(
   device: GPUDevice,
   values: Uint8Array,
   width: number,
   height: number,
-): { brush: Picture; bits: GPUTexture } {
+): GPUTexture {
   const bits = device.createTexture({
     label: 'brush bits',
     size: [width, height],
@@ -147,6 +143,21 @@ export function brushOfBits(
     { bytesPerRow: width, rowsPerImage: height },
     [width, height],
   );
+  return bits;
+}
+
+/**
+ * Bits (a byte a pixel, nonzero inside) as a brush picture, made on the
+ * GPU: `brushOfAlpha` of 255 inside and 0 out. The bits' texture comes
+ * back too, for more GPU work: the caller's to destroy.
+ */
+export function brushOfBits(
+  device: GPUDevice,
+  values: Uint8Array,
+  width: number,
+  height: number,
+): { brush: Picture; bits: GPUTexture } {
+  const bits = bitsTexture(device, values, width, height);
   let pipeline = brushPipelines.get(device);
   if (!pipeline) {
     pipeline = device.createComputePipeline({
