@@ -1,0 +1,72 @@
+import { FEATURE_GROUPS, type Feature, type FeatureTarget } from '@photo/doc';
+
+import { featureFormOf } from '../lib/feature-forms';
+import { isOn } from './feature-state';
+import type { Target } from './looking';
+
+/** What the features of each target of the column are on. */
+const ON: Record<Target['kind'], readonly FeatureTarget[]> = {
+  photo: ['photo'],
+  photos: ['photos'],
+  many: ['several', 'layer'],
+  step: ['picture', 'text', 'shape', 'layer'],
+};
+
+/** A layer's features that take all that is picked, not the one selected. */
+const TOGETHER: ReadonlySet<string> = new Set(['transform-again']);
+
+/** The photo's groups, what is done most first; the rest as they are listed. */
+const PHOTO_ORDER = [
+  'adjust',
+  'effects',
+  'retouch',
+  'select',
+  'canvas',
+  'convert',
+  'words',
+  'versions',
+  'automate',
+  'library',
+  'export',
+  'add',
+];
+
+export type FeatureGroup = { id: string; label: string; features: Feature[] };
+
+/** Whether a press does something: it needs no more, or has its form. */
+const offered = ({ id }: Feature) => isOn(id) || !!featureFormOf(id);
+
+/**
+ * Of what the photo offers now (`useFeatures`), what the column lists for
+ * what it is about, by group. `but` leaves out what already stands there.
+ */
+export function featureGroups(
+  features: readonly Feature[],
+  target: Target['kind'],
+  but: readonly string[] = [],
+): FeatureGroup[] {
+  const on = ON[target];
+  const listed = features.filter(
+    (feature) =>
+      offered(feature) &&
+      !but.includes(feature.id) &&
+      on.includes(feature.on) &&
+      (target !== 'many' ||
+        feature.on === 'several' ||
+        TOGETHER.has(feature.id)),
+  );
+  // What is its own before what every layer has.
+  const groups = FEATURE_GROUPS.filter((group) => on.includes(group.on)).sort(
+    (a, b) =>
+      target === 'photo'
+        ? PHOTO_ORDER.indexOf(a.id) - PHOTO_ORDER.indexOf(b.id)
+        : on.indexOf(a.on) - on.indexOf(b.on),
+  );
+  return groups
+    .map(({ id, label }) => ({
+      id,
+      label,
+      features: listed.filter(({ group }) => group === id),
+    }))
+    .filter((group) => group.features.length);
+}

@@ -1,6 +1,7 @@
 'use client';
 
-import { cn, type Photo, toolOf, useHeldTool, useT } from '@photo/editor';
+import { getFeature } from '@photo/doc';
+import { cn, msg, type Photo, toolOf, useHeldTool, useT } from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
 import {
   DropdownMenu,
@@ -16,6 +17,7 @@ import {
   type Target,
   useTarget,
 } from '../../../shared/model/looking';
+import { useOpenedView } from '../../../shared/model/opened-view';
 import { MoreMenu } from '../../../shared/ui/more-menu';
 
 /** What a target is called. */
@@ -30,7 +32,9 @@ function useNameOf(photo: Photo) {
               getTool(target.step.toolId)?.name ??
               'Layer',
           )
-        : t('Photo');
+        : target.kind === 'photos'
+          ? t('{count} open photos', { count: target.count })
+          : t('Photo');
 }
 
 const NAME =
@@ -45,8 +49,14 @@ export function Title({ photo }: { photo: Photo }) {
   const { target, others } = useTarget(photo);
   const nameOf = useNameOf(photo);
   const tool = toolOf(useHeldTool(photo.id));
-  const using = tool?.kind === 'held' && tool.Options ? tool : null;
-  const about = using?.on === 'photo' ? ({ kind: 'photo' } as const) : target;
+  const held = tool?.kind === 'held' && tool.Options ? tool : null;
+  const view = useOpenedView(photo.id);
+  const using = held
+    ? held.name
+    : view === 'all'
+      ? msg('All features')
+      : view && getFeature(view)?.name;
+  const about = held?.on === 'photo' ? ({ kind: 'photo' } as const) : target;
   const name = nameOf(about);
   const step = target.kind === 'step' ? target.step : null;
   return (
@@ -54,9 +64,7 @@ export function Title({ photo }: { photo: Photo }) {
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5">
         {using ? (
           <>
-            <span className={cn(NAME, 'whitespace-nowrap')}>
-              {t(using.name)}
-            </span>
+            <span className={cn(NAME, 'whitespace-nowrap')}>{t(using)}</span>
             <span aria-hidden="true" className="text-muted-foreground">
               ·
             </span>
@@ -91,7 +99,7 @@ export function Title({ photo }: { photo: Photo }) {
           <span className={NAME}>{name}</span>
         )}
       </h2>
-      {!using && target.kind !== 'photo' ? (
+      {!using && (step || target.kind === 'many') ? (
         <MoreMenu photo={photo} step={step} settings={false} />
       ) : null}
     </header>

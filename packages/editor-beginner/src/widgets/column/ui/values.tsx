@@ -6,6 +6,7 @@ import {
   type Photo,
   ToolForm,
   toolOf,
+  useEscape,
   useHeldTool,
   useT,
 } from '@photo/editor';
@@ -16,7 +17,14 @@ import { CutOut } from '../../../features/photo-bar';
 import { ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { useTarget } from '../../../shared/model/looking';
+import { closeView, useOpenedView } from '../../../shared/model/opened-view';
 import { BarChip } from '../../../shared/ui/glass';
+import {
+  AllFeatures,
+  AutoButton,
+  FeatureList,
+  FeatureValues,
+} from './features';
 import { toolsIn } from './tool-row';
 
 /** A tool's options, in place of the values; its group's other tools over them. */
@@ -47,26 +55,22 @@ function Options({ photoId, tool }: { photoId: string; tool: HeldTool }) {
   );
 }
 
-/**
- * The values of what the column is about: the options of the tool in hand,
- * the photo's light and color, or a layer's own part and its whole form.
- */
-export function Values({ photo }: { photo: Photo }) {
+/** The values a target has: the photo's light and color, or a layer's own part and its whole form. */
+function TargetValues({ photo }: { photo: Photo }) {
   const t = useT();
-  const held = toolOf(useHeldTool(photo.id));
   const { target } = useTarget(photo);
-  if (held?.kind === 'held' && held.Options) {
-    return <Options photoId={photo.id} tool={held} />;
-  }
   if (target.kind === 'photo') {
     return (
       <>
-        <CutOut photo={photo} />
+        <div className="flex flex-wrap items-center gap-2">
+          <AutoButton photo={photo} />
+          <CutOut photo={photo} />
+        </div>
         <LightAndColor photo={photo} />
       </>
     );
   }
-  if (target.kind === 'many') return null;
+  if (target.kind !== 'step') return null;
   const { step } = target;
   const own = ownPartFor(step, photo);
   return (
@@ -90,5 +94,27 @@ export function Values({ photo }: { photo: Photo }) {
         omit={own?.omit}
       />
     </section>
+  );
+}
+
+/**
+ * What the column says of what it is about: the options of the tool in
+ * hand; else every feature, or what one asks for, when opened; else its
+ * values and what can be done with it.
+ */
+export function Values({ photo }: { photo: Photo }) {
+  const held = toolOf(useHeldTool(photo.id));
+  const view = useOpenedView(photo.id);
+  useEscape('form', () => view !== null && closeView());
+  if (held?.kind === 'held' && held.Options) {
+    return <Options photoId={photo.id} tool={held} />;
+  }
+  if (view === 'all') return <AllFeatures photo={photo} />;
+  if (view) return <FeatureValues photo={photo} id={view} />;
+  return (
+    <>
+      <TargetValues photo={photo} />
+      <FeatureList photo={photo} />
+    </>
   );
 }

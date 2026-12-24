@@ -304,4 +304,9 @@ export const editorBeginner: Messages = {
   'Light and color': '빛과 색',
   'What is on it': '안에 든 것',
   'Paint on it': '여기에 칠하기',
+  '{count} open photos': '열린 사진 {count}장',
+  'All features': '모든 기능',
+  'Match the other photo’s exposure': '다른 사진의 노출 맞추기',
+  'Match exposure on {count} photos': '다른 사진 {count}장의 노출 맞추기',
+  'Back {{panel}}': '뒤로',
 };

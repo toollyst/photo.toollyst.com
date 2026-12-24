@@ -13,6 +13,7 @@ import {
   useColumn,
 } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
+import { useOpenedView } from '../../../shared/model/opened-view';
 import { Edge } from './edges';
 import { Title } from './title';
 import { ToolRow } from './tool-row';
@@ -50,6 +51,7 @@ export function Column({
   const held = useHeldTool(photo.id);
   const { target } = useTarget(photo);
   const tool = toolOf(held);
+  const view = useOpenedView(photo.id);
   // What its values are of, by kind.
   const bar =
     tool?.kind === 'held' && tool.Options
@@ -96,7 +98,7 @@ export function Column({
       <div
         data-bar={bar}
         // Another thing's values start at their top.
-        key={`${bar} ${target.kind === 'step' ? target.step.id : ''}`}
+        key={`${bar} ${target.kind === 'step' ? target.step.id : ''} ${view}`}
         className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4 pr-2 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
       >
         <Values photo={photo} />

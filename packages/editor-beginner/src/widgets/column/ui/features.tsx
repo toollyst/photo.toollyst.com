@@ -1,0 +1,231 @@
+'use client';
+
+import type { Feature } from '@photo/doc';
+import {
+  type FeatureId,
+  type Photo,
+  pressFeature,
+  type Translate,
+  useFeatures,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
+import { Button } from '@photo/ui/components/button';
+import { WandSparklesIcon } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
+
+import {
+  type FeatureForm,
+  featureFormOf,
+} from '../../../shared/lib/feature-forms';
+import {
+  type FeatureGroup,
+  featureGroups,
+} from '../../../shared/model/feature-list';
+import { useTarget } from '../../../shared/model/looking';
+import { closeView, openView } from '../../../shared/model/opened-view';
+
+/** Of the photo itself, before its values: not a second time under them. */
+const BEFORE = ['auto-settings'] as const;
+
+/** Runs features one at a time: a press while one runs does nothing. */
+function usePress(photoId: string) {
+  const [running, setRunning] = useState<string | null>(null);
+  const others = usePhotoStore((s) => s.tabs).filter((id) => id !== photoId);
+  const press = async (id: FeatureId) => {
+    if (running) return;
+    const form = featureFormOf(id);
+    if (form) return openView(photoId, id);
+    setRunning(id);
+    await (id === 'match-exposure'
+      ? pressFeature(photoId, id, { to: others })
+      : pressFeature(photoId, id));
+    setRunning(null);
+  };
+  return { running, press, others: others.length };
+}
+
+/** What its button says: how many photos change, where that isn’t this one alone. */
+const saidOf = ({ id, name }: Feature, others: number, t: Translate) =>
+  id === 'match-exposure'
+    ? others === 1
+      ? t('Match the other photo’s exposure')
+      : t('Match exposure on {count} photos', { count: others })
+    : t(name);
+
+const HEADING =
+  'flex h-9 items-end pb-1.5 text-xs font-medium whitespace-nowrap';
+
+function Groups({
+  photo,
+  groups,
+  described,
+}: {
+  photo: Photo;
+  groups: FeatureGroup[];
+  /** What each does, under its name. */
+  described?: boolean;
+}) {
+  const t = useT();
+  const { running, press, others } = usePress(photo.id);
+  return groups.map(({ id, label, features }) => (
+    // Named by its heading, not a landmark: the editor has one of these names.
+    <fieldset key={id} className="m-0 grid min-w-0 grid-cols-1 border-0 p-0">
+      <legend className="contents">
+        <h3 className={HEADING}>{t(label)}</h3>
+      </legend>
+      {features.map((feature) => (
+        <Button
+          key={feature.id}
+          variant="ghost"
+          data-feature={feature.id}
+          aria-busy={running === feature.id}
+          onClick={() => press(feature.id as FeatureId)}
+          className="-mx-2 h-auto min-h-8 flex-col items-start justify-center gap-0.5 rounded-md px-2 py-1.5 text-left text-(length:--text-ui) font-normal pointer-coarse:min-h-11"
+        >
+          <span className="whitespace-nowrap">
+            {saidOf(feature, others, t)}
+          </span>
+          {described ? (
+            <p className="m-0 text-xs whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">
+              {t(feature.description)}
+            </p>
+          ) : null}
+        </Button>
+      ))}
+    </fieldset>
+  ));
+}
+
+/** Auto, before the photo's values; nothing where it can't work. */
+export function AutoButton({ photo }: { photo: Photo }) {
+  const t = useT();
+  const { running, press } = usePress(photo.id);
+  const auto = useFeatures(photo.id, photo).find(({ id }) => id === BEFORE[0]);
+  if (!auto) return null;
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      data-feature={auto.id}
+      aria-busy={running !== null}
+      onClick={() => press(BEFORE[0])}
+    >
+      <WandSparklesIcon />
+      {t(auto.name)}
+    </Button>
+  );
+}
+
+/** What else can be done with what the column is about, under its values. */
+export function FeatureList({ photo }: { photo: Photo }) {
+  const t = useT();
+  const { target } = useTarget(photo);
+  const features = useFeatures(photo.id, photo);
+  if (!featureGroups(features, target.kind).length) return null;
+  return (
+    <div className="grid grid-cols-1 gap-1 pr-2 pb-2">
+      <Groups
+        photo={photo}
+        groups={featureGroups(
+          features,
+          target.kind,
+          target.kind === 'photo' ? BEFORE : [],
+        )}
+      />
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => openView(photo.id, 'all')}
+        className="mt-3 w-full pointer-coarse:h-11"
+      >
+        {t('All features')}
+      </Button>
+    </div>
+  );
+}
+
+/** Back, and Apply where there is something to apply, over what it is of. */
+function Opened({
+  children,
+  apply,
+}: {
+  children: ReactNode;
+  apply?: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <div className="grid grid-cols-1 gap-3 pt-1 pr-2">
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={closeView}
+          className="flex-1 pointer-coarse:h-11"
+        >
+          {t('Back', undefined, 'panel')}
+        </Button>
+        {apply}
+      </div>
+      <div className="grid grid-cols-1 gap-1">{children}</div>
+    </div>
+  );
+}
+
+/** Every feature of what the column is about, with what each does. */
+export function AllFeatures({ photo }: { photo: Photo }) {
+  const { target } = useTarget(photo);
+  const features = useFeatures(photo.id, photo);
+  return (
+    <Opened>
+      <Groups
+        photo={photo}
+        groups={featureGroups(features, target.kind)}
+        described
+      />
+    </Opened>
+  );
+}
+
+function FormOf({ photo, form }: { photo: Photo; form: FeatureForm }) {
+  const t = useT();
+  const [value, setValue] = useState(() => form.start(photo));
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    if (busy) return;
+    setBusy(true);
+    // What didn't work can be changed and tried again.
+    if (await pressFeature(photo.id, form.id, value)) closeView();
+    setBusy(false);
+  };
+  return (
+    <Opened
+      apply={
+        <Button
+          size="sm"
+          aria-busy={busy}
+          onClick={apply}
+          className="flex-1 pointer-coarse:h-11"
+        >
+          {t('Apply')}
+        </Button>
+      }
+    >
+      <form.Form photo={photo} value={value} onChange={setValue} />
+    </Opened>
+  );
+}
+
+/** What feature `id` asks for before it does its work, or the list it keeps. */
+export function FeatureValues({ photo, id }: { photo: Photo; id: FeatureId }) {
+  const form = featureFormOf(id);
+  if (!form) return null;
+  if ('Screen' in form) {
+    return (
+      <Opened>
+        <form.Screen photo={photo} />
+      </Opened>
+    );
+  }
+  return <FormOf key={id} photo={photo} form={form} />;
+}

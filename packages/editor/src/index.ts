@@ -398,6 +398,7 @@ export {
   LocaleProvider,
   msg,
   rich,
+  type Translate,
   translate,
   useLocale,
   useLocalePath,

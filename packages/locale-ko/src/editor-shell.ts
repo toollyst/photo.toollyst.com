@@ -114,6 +114,14 @@ export const editorShell: Messages = {
   'Working on it…': '처리하는 중…',
   'There was nothing to change.': '바꿀 것이 없었습니다.',
   'It can’t work on what is selected.': '고른 것에는 할 수 없습니다.',
+  'Matched the exposure of 1 photo': '사진 1장의 노출을 맞췄습니다',
+  'Matched the exposure of {count} photos':
+    '사진 {count}장의 노출을 맞췄습니다',
+  'Undo all': '모두 되돌리기',
+  '1 photo was changed since, and stays as it is':
+    '그 뒤에 고친 사진 1장은 그대로 두었습니다',
+  '{count} photos were changed since, and stay as they are':
+    '그 뒤에 고친 사진 {count}장은 그대로 두었습니다',
   'Select a layer first.': '먼저 레이어를 고르세요.',
   'Select something first.': '먼저 바꿀 것을 고르세요.',
   'Pick two or more things first.': '먼저 두 개 이상 고르세요.',

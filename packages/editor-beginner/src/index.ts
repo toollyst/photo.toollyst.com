@@ -21,6 +21,13 @@ export {
   type BeginnerEditorProps,
   beginnerPanel,
 } from './pages/beginner-editor';
+// A feature that asks for something first: its form in the column, one line each.
+export {
+  type FeatureForm,
+  type FeatureScreen,
+  featureForm,
+  registerFeatureForms,
+} from './shared/lib/feature-forms';
 export {
   type BarTarget,
   barTarget,

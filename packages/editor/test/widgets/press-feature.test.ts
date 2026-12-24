@@ -9,10 +9,12 @@ vi.mock('../../src/entities/photo/model/pipeline', () => ({
 
 // The flows that ask the window (a model, paper.js, the worker): each test says how theirs ends.
 const auto = vi.hoisted(() => vi.fn());
+const match = vi.hoisted(() => vi.fn());
 const bake = vi.hoisted(() => vi.fn());
 vi.mock('../../src/features/sync-settings', async (original) => ({
   ...(await original<object>()),
   autoPhotoSettings: auto,
+  matchTotalExposures: match,
 }));
 vi.mock('../../src/features/edit-steps', async (original) => ({
   ...(await original<object>()),
@@ -43,7 +45,13 @@ const photo = (id: string) => ({
 });
 
 /** What the person is told, each while it shows. */
-let said: { id: string; type?: string; title: string; description?: string }[];
+let said: {
+  id: string;
+  type?: string;
+  title: string;
+  description?: string;
+  actionProps?: { onClick: () => void };
+}[];
 let closed: string[];
 let stop: () => void;
 
@@ -160,5 +168,35 @@ describe('pressing a feature', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(await pressed).toBe(true);
     expect(said.map(({ title }) => title)).toEqual(['Own']);
+  });
+
+  it('says how many other photos were matched, and takes back those not changed since', async () => {
+    const { addPhotos } = usePhotoStore.getState();
+    addPhotos([photo('q'), photo('r'), photo('s')]);
+    const change = (id: string, brightness: number) =>
+      runFeature(id, 'layer:adjust', { values: { brightness } });
+    match.mockImplementation(async (_from: string, to: string[]) =>
+      to.map((photoId) => {
+        // One is as bright already.
+        if (photoId !== 's') change(photoId, 10);
+        return { photoId, changed: photoId !== 's' };
+      }),
+    );
+    const steps = (id: string) =>
+      usePhotoStore
+        .getState()
+        .photos[id]?.steps.filter(({ toolId }) => toolId === 'layer:adjust')
+        .length;
+    expect(await pressFeature('p', 'match-exposure')).toBe(true);
+    expect(said.map(({ title }) => title)).toEqual([
+      'Matched the exposure of 2 photos',
+    ]);
+    expect(['q', 'r', 's'].map(steps)).toEqual([1, 1, 0]);
+    change('r', 30);
+    said[0].actionProps?.onClick();
+    expect(['q', 'r', 's'].map(steps)).toEqual([0, 2, 0]);
+    expect(said.at(-1)?.title).toBe(
+      '1 photo was changed since, and stays as it is',
+    );
   });
 });

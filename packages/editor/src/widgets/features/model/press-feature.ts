@@ -2,6 +2,7 @@ import { getFeature } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import { failureSaid, usePhotoStore } from '../../../entities/photo';
+import type { ExposureMatch } from '../../../features/sync-settings';
 import { translate } from '../../../shared/i18n';
 import {
   type FeatureId,
@@ -14,10 +15,55 @@ import {
 const SLOW_MS = 450;
 
 /**
+ * Says how many other photos were matched, with the way back: each has the
+ * edit in its own undo, not in that of the photo shown.
+ */
+function toldMatched(made: readonly ExposureMatch[]) {
+  const { undoStack } = usePhotoStore.getState();
+  const edits = made
+    .filter(({ changed }) => changed)
+    .map(({ photoId }) => ({ photoId, edit: undoStack[photoId]?.at(-1) }));
+  const undoAll = () => {
+    const now = usePhotoStore.getState();
+    const left = edits.filter(
+      ({ photoId, edit }) => now.undoStack[photoId]?.at(-1) !== edit,
+    );
+    for (const each of edits) {
+      if (!left.includes(each)) now.undo(each.photoId);
+    }
+    if (left.length) {
+      toast.add({
+        type: 'info',
+        title:
+          left.length === 1
+            ? translate('1 photo was changed since, and stays as it is')
+            : translate(
+                '{count} photos were changed since, and stay as they are',
+                {
+                  count: left.length,
+                },
+              ),
+      });
+    }
+  };
+  toast.add({
+    type: 'success',
+    title:
+      edits.length === 1
+        ? translate('Matched the exposure of 1 photo')
+        : translate('Matched the exposure of {count} photos', {
+            count: edits.length,
+          }),
+    timeout: 20_000,
+    actionProps: { children: translate('Undo all'), onClick: undoAll },
+  });
+}
+
+/**
  * Runs feature `id` for the person who pressed it, and says how it went: it
  * is working (when that takes a while), there was nothing to change, what
- * it needs first, that it failed. What it did itself is seen on the photo,
- * so that is not said. One that speaks for itself (a path's flow, a bake)
+ * it needs first, that it failed. What it did is seen on the photo, so that
+ * is not said, but for what it did to others. One that speaks for itself (a path's flow, a bake)
  * is left at its own words. True when it changed something.
  */
 export async function pressFeature<Id extends FeatureId>(
@@ -56,6 +102,9 @@ export async function pressFeature<Id extends FeatureId>(
         title,
         description: translate('There was nothing to change.'),
       });
+    }
+    if (changed && id === 'match-exposure') {
+      toldMatched(made as ExposureMatch[]);
     }
     return changed;
   } catch (error) {

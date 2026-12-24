@@ -12,14 +12,20 @@ import { useManyPicked } from '../lib/use-many';
 export type Target =
   | { kind: 'many'; count: number }
   | { kind: 'step'; step: Step }
-  | { kind: 'photo' };
+  | { kind: 'photo' }
+  /** The photos open, this one with them. */
+  | { kind: 'photos'; count: number };
 
 /** What is selected and picked now, to tell when it is something else. */
 const madeOf = (photo: PhotoDocument, picked: readonly string[]) =>
   JSON.stringify([photo.selection, picked]);
 
-/** The photo looked at with something else selected, until that changes. */
-const useLooking = create<{ photoId: string; of: string } | null>(() => null);
+/** Looked at with something else selected, until that changes. */
+export const useLooking = create<{
+  photoId: string;
+  of: string;
+  at: 'photo' | 'photos';
+} | null>(() => null);
 
 const NONE: readonly string[] = [];
 
@@ -37,11 +43,18 @@ export function useTarget(photo: Photo): {
     : step
       ? { kind: 'step', step }
       : null;
-  const whole: Target = { kind: 'photo' };
-  if (!selected) return { target: whole, others: [] };
-  return looking?.photoId === photo.id && looking.of === madeOf(photo, picked)
-    ? { target: whole, others: [selected] }
-    : { target: selected, others: [whole] };
+  const open = usePhotoStore((s) => s.tabs.length);
+  const all: Target[] = [
+    ...(selected ? [selected] : []),
+    { kind: 'photo' },
+    ...(open > 1 ? [{ kind: 'photos', count: open } as const] : []),
+  ];
+  const at =
+    looking?.photoId === photo.id && looking.of === madeOf(photo, picked)
+      ? looking.at
+      : null;
+  const target = all.find(({ kind }) => kind === at) ?? all[0];
+  return { target, others: all.filter((other) => other !== target) };
 }
 
 /** Looks at another of the targets; what is selected stays selected. */
@@ -49,10 +62,11 @@ export function lookAt(photoId: string, target: Target) {
   const photo = usePhotoStore.getState().photos[photoId];
   const picked = usePicked.getState();
   useLooking.setState(
-    photo && target.kind === 'photo'
+    photo && (target.kind === 'photo' || target.kind === 'photos')
       ? {
           photoId,
           of: madeOf(photo, picked.photoId === photoId ? picked.ids : NONE),
+          at: target.kind,
         }
       : null,
     true,
