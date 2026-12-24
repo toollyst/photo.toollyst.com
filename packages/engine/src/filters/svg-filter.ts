@@ -30,7 +30,7 @@ type Size = { width: number; height: number };
 
 /**
  * sRGB's curve both ways, odd round 0 and the formula on past 1, as the
- * GPU's bridge has it (`render/gpu/planes.ts`, `WGSL_COLOR`): nothing past
+ * GPU's passes have it (`WGSL_COLOR`): nothing past
  * 0–1 is clipped (RT-124).
  */
 const toLight = (v: number) => {

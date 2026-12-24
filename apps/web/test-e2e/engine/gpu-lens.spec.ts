@@ -10,7 +10,9 @@ import { gate, gpuTimeout, startWithModels } from './gpu-gates';
  * `pathBlur`), within 1/4096 (as much of a value past 1): every iris and
  * bokeh, light far past white, see-through pixels, the ends of their
  * ranges, previews, and pictures a pixel wide or as wide as the GPU takes.
- * The render worker works both out (`bench-lens.ts`).
+ * The render worker works both out (`bench-lens.ts`). A lens gathers its
+ * pixels another way on the software adapter: both ways are held here,
+ * whichever adapter there is.
  *
  * They are timed only when asked: `LENS_TIMES` the names of the rows, `;`
  * between (`all` for every one), into the file `LENS_TIMES_OUT` names.
@@ -25,6 +27,9 @@ type Case = {
   spots?: number;
   sky?: boolean;
   reach?: number;
+  taking?: 'shared' | 'direct';
+  /** Some of it lies on a step, and stays on the side the CPU has it. */
+  onStep?: boolean;
 };
 type Apart = {
   worst: number;
@@ -49,13 +54,13 @@ const lens = (given: Given, more: Omit<Case, 'given'> = {}): Case => ({
 /** Holds each case to the CPU's floats; the farthest of each, told. */
 async function hold(page: Page, cases: Case[]) {
   const told: string[] = [];
-  for (const each of cases) {
+  for (const { onStep = false, ...each } of cases) {
     const name = JSON.stringify(each).slice(0, 300);
     const apart = await gate<Apart>(page, 'lens-check', { ...SIZE, ...each });
     const { worst, past, at, finite, steps } = apart;
     expect.soft(finite, name).toBe(true);
-    // No pixel where a float's rounding picks a side of a step.
-    expect.soft(steps, name).toBe(0);
+    // No pixel where a float's rounding picks a side of a step, unless asked.
+    expect.soft(steps > 0, name).toBe(onStep);
     expect
       .soft({ past }, `${name}: ${JSON.stringify(at)}`)
       .toEqual({ past: 0 });
@@ -63,6 +68,12 @@ async function hold(page: Page, cases: Case[]) {
   }
   console.log(`of the limit:\n${told.join('\n')}`);
 }
+
+/** Each case both ways a lens's pixels are gathered. */
+const bothWays = (cases: Case[]): Case[] =>
+  (['shared', 'direct'] as const).flatMap((taking) =>
+    cases.map((each) => ({ ...each, taking })),
+  );
 
 const BLADES = ['0', '3', '6', '8'];
 const BOKEHS = ['plain', 'bubble', 'ring', 'cat-eye'];
@@ -74,17 +85,19 @@ test('a lens blur is its iris round each pixel: every shape', async ({
   await start(page);
   await hold(
     page,
-    BLADES.flatMap((blades, k) =>
-      BOKEHS.map((bokeh, j) =>
-        lens(
-          {
-            blades,
-            bokeh,
-            radius: px(5 + k + j / 2),
-            curvature: 25 * k,
-            rotation: 17 * j,
-          },
-          { spots: 2.5 },
+    bothWays(
+      BLADES.flatMap((blades, k) =>
+        BOKEHS.map((bokeh, j) =>
+          lens(
+            {
+              blades,
+              bokeh,
+              radius: px(5 + k + j / 2),
+              curvature: 25 * k,
+              rotation: 17 * j,
+            },
+            { spots: 2.5 },
+          ),
         ),
       ),
     ),
@@ -99,16 +112,19 @@ test('a lens blur from under a pixel to as wide as the picture', async ({
   // The largest worked out at full size, and just past it on a copy half
   // as large; then ever smaller copies.
   const radii = [0.4, 0.6, 0.99, 1, 1.7, 2, 3.99, 4, 8, 8.01, 16.5, 31, 120];
-  await hold(page, [
-    ...radii.map((radius) => lens({ radius: px(radius) }, { spots: 2.5 })),
-    ...['bubble', 'ring', 'cat-eye'].flatMap((bokeh) =>
-      [0.7, 1.3, 3.2, 8, 23].map((radius) =>
-        lens({ radius: px(radius), bokeh, blades: '3' }, { spots: 2.5 }),
+  await hold(
+    page,
+    bothWays([
+      ...radii.map((radius) => lens({ radius: px(radius) }, { spots: 2.5 })),
+      ...['bubble', 'ring', 'cat-eye'].flatMap((bokeh) =>
+        [0.7, 1.3, 3.2, 8, 23].map((radius) =>
+          lens({ radius: px(radius), bokeh, blades: '3' }, { spots: 2.5 }),
+        ),
       ),
-    ),
-    // 200% of the shorter side, on a copy 50 times smaller.
-    lens({ radius: 200 }, { width: 330, height: 200, spots: 2.5 }),
-  ]);
+      // 200% of the shorter side, on a copy 50 times smaller.
+      lens({ radius: 200 }, { width: 330, height: 200, spots: 2.5 }),
+    ]),
+  );
 });
 
 test('highlights bloom as they do on the CPU, light past white too', async ({
@@ -116,29 +132,32 @@ test('highlights bloom as they do on the CPU, light past white too', async ({
 }) => {
   gpuTimeout(180_000);
   await start(page);
-  await hold(page, [
-    ...[0.7, 6, 20].flatMap((radius) => [
-      lens({ radius: px(radius), highlights: 100 }),
-      // A sky white all over, which its level at white leaves as it is.
-      lens(
-        { radius: px(radius), highlights: 100, highlightLevel: 255 },
-        { sky: true },
+  await hold(
+    page,
+    bothWays([
+      ...[0.7, 6, 20].flatMap((radius) => [
+        lens({ radius: px(radius), highlights: 100 }),
+        // A sky white all over, which its level at white leaves as it is.
+        lens(
+          { radius: px(radius), highlights: 100, highlightLevel: 255 },
+          { sky: true },
+        ),
+        lens(
+          { radius: px(radius), highlights: 60, highlightLevel: 230 },
+          { sky: true, spots: 60 },
+        ),
+        lens({ radius: px(radius), highlights: 40, highlightLevel: 0 }),
+      ]),
+      ...[2.5, 60, 65504].flatMap((spots) =>
+        BOKEHS.map((bokeh) =>
+          lens({ radius: px(7.3), bokeh, highlights: 30 }, { spots }),
+        ),
       ),
-      lens(
-        { radius: px(radius), highlights: 60, highlightLevel: 230 },
-        { sky: true, spots: 60 },
+      ...[60, 65504].map((spots) =>
+        lens({ radius: px(40), highlights: 30 }, { spots }),
       ),
-      lens({ radius: px(radius), highlights: 40, highlightLevel: 0 }),
     ]),
-    ...[2.5, 60, 65504].flatMap((spots) =>
-      BOKEHS.map((bokeh) =>
-        lens({ radius: px(7.3), bokeh, highlights: 30 }, { spots }),
-      ),
-    ),
-    ...[60, 65504].map((spots) =>
-      lens({ radius: px(40), highlights: 30 }, { spots }),
-    ),
-  ]);
+  );
 });
 
 /** Lens by depth, over the stand-in's slope of depths. */
@@ -152,30 +171,41 @@ test('a lens blur by depth is the four blurs of it, mixed by the depth', async (
 }) => {
   gpuTimeout(240_000);
   await startWithModels(page, { items: ['depth'] });
-  await hold(page, [
-    // Its four copies all at full size, some of them, none of them.
-    ...[2.1, 8, 13, 40].flatMap((radius) => [
-      depth({ radius: px(radius) }, { spots: 2.5 }),
+  await hold(
+    page,
+    bothWays([
+      // Its four copies all at full size, some of them, none of them.
+      ...[2.1, 8, 13, 40].flatMap((radius) => [
+        depth({ radius: px(radius) }, { spots: 2.5 }),
+        depth(
+          {
+            radius: px(radius),
+            focalDepth: 60,
+            depthRange: 0,
+            depthFade: 100,
+            bokeh: 'cat-eye',
+            highlights: 50,
+          },
+          { spots: 60 },
+        ),
+      ]),
+      // No transition; and with the farthest of it, all of one depth, just
+      // at the end of what is sharp.
+      depth({ radius: px(9), depthFade: 0, focalDepth: 33, highlights: 30 }),
       depth(
-        {
-          radius: px(radius),
-          focalDepth: 60,
-          depthRange: 0,
-          depthFade: 100,
-          bokeh: 'cat-eye',
-          highlights: 50,
-        },
-        { spots: 60 },
+        { radius: px(9), depthFade: 0, depthRange: 0, focalDepth: 100 },
+        { onStep: true },
       ),
+      depth(
+        { radius: px(9), depthFade: 0, depthRange: 66.7, focalDepth: 33.3 },
+        { onStep: true },
+      ),
+      depth({ radius: px(9), depthRange: 100 }),
+      depth({ radius: px(9), bokeh: 'ring', blades: '0', depthFade: 5 }),
+      // Copies whose highlights bloom less than others'.
+      depth({ radius: px(2.4), highlights: 100, depthFade: 90 }, { sky: true }),
     ]),
-    // No transition, all of it, nothing sharp but a depth, all sharp.
-    depth({ radius: px(9), depthFade: 0, focalDepth: 33.3, highlights: 30 }),
-    depth({ radius: px(9), depthFade: 0, depthRange: 0, focalDepth: 100 }),
-    depth({ radius: px(9), depthRange: 100 }),
-    depth({ radius: px(9), bokeh: 'ring', blades: '0', depthFade: 5 }),
-    // Copies whose highlights bloom less than others'.
-    depth({ radius: px(2.4), highlights: 100, depthFade: 90 }, { sky: true }),
-  ]);
+  );
 });
 
 type Point = { x: number; y: number; in?: Point; out?: Point };
@@ -287,13 +317,24 @@ test('previews are blurred as the CPU blurs them', async ({ page }) => {
   // blur, but the highlights bloom.
   await hold(
     page,
-    [0.2, 0.3, 0.45, 1.1, 12].flatMap((radius) => [
-      lens({ radius: px(radius), highlights: 100 }, { scale, spots: 2.5 }),
-      depth(
-        { radius: px(radius), highlights: 100, depthFade: 80 },
-        { scale, spots: 2.5 },
-      ),
-    ]),
+    bothWays(
+      [0.2, 0.3, 0.45, 1.1, 12].flatMap((radius) => [
+        lens({ radius: px(radius), highlights: 100 }, { scale, spots: 2.5 }),
+        depth(
+          { radius: px(radius), highlights: 100, depthFade: 80 },
+          { scale, spots: 2.5 },
+        ),
+        depth(
+          {
+            radius: px(radius),
+            highlights: 100,
+            bokeh: 'cat-eye',
+            focalDepth: 50,
+          },
+          { scale, spots: 2.5 },
+        ),
+      ]),
+    ),
   );
 });
 
@@ -324,6 +365,54 @@ test('pictures a pixel wide, and as wide as the GPU takes', async ({
       ];
     }),
   );
+});
+
+test('nothing of the picture is read back, and a path’s flow is worked out once', async ({
+  page,
+}) => {
+  gpuTimeout(60_000);
+  await startWithModels(page, { items: ['depth'] });
+  const again = (steps: (Given & { size?: object })[]) =>
+    gate<{ readBytes: number; flows: number }[]>(
+      page,
+      'lens-again',
+      steps.map(({ size, ...given }) => ({ given, ...SIZE, ...size })),
+    );
+  const lenses = await again([
+    { method: 'lens', radius: 3 },
+    { method: 'lens', radius: 30, bokeh: 'cat-eye' },
+  ]);
+  expect(lenses.map(({ readBytes }) => readBytes)).toEqual([0, 0]);
+  // The depth model is given the picture in 8 bits, once.
+  const [first, ...rest] = await again([
+    { method: 'depth', radius: 3 },
+    { method: 'depth', radius: 3, focalDepth: 40 },
+    { method: 'depth', radius: 9, bokeh: 'ring', highlights: 40 },
+  ]);
+  expect(first.readBytes).toBeGreaterThan(0);
+  expect(first.readBytes).toBeLessThan(SIZE.width * SIZE.height * 4 * 1.1);
+  expect(rest.map(({ readBytes }) => readBytes)).toEqual([0, 0]);
+  // A drag of the distance follows the flow there is; another line's, or
+  // another size's, is worked out, and 32 bytes read to keep it.
+  const path = { method: 'path', path: TWENTY, distance: 3 };
+  const larger = { width: 500, height: 300 };
+  expect(
+    await again([
+      path,
+      { ...path, distance: 12 },
+      { ...path, centered: false },
+      { ...path, path: PATHS.corner },
+      { ...path, size: larger },
+      { ...path, distance: 8 },
+    ]),
+  ).toEqual([
+    { readBytes: 32, flows: 1 },
+    { readBytes: 0, flows: 0 },
+    { readBytes: 0, flows: 0 },
+    { readBytes: 32, flows: 1 },
+    { readBytes: 32, flows: 1 },
+    { readBytes: 0, flows: 0 },
+  ]);
 });
 
 /* ---- Timed, when asked ---- */

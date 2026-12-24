@@ -88,3 +88,6 @@ export function cachedDepth(
   }
   return pending;
 }
+
+/** The answer `cachedDepth` keeps for this picture, if the model has looked at it. */
+export const keptDepth = (picture: object) => maps.get(answerKey(picture));

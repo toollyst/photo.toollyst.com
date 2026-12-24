@@ -1,24 +1,24 @@
-import type { Iris } from '../../filters/aperture';
-import { depthBlurMask } from '../../filters/blur-gallery';
 import {
-  lensBlur,
   motionSteps,
   type SmearStep,
   spinSteps,
   zoomSteps,
 } from '../../filters/blurs';
-import { pathBlur } from '../../filters/path-blur';
-import { cachedDepth } from '../../render/depth';
+import {
+  type Lens,
+  lensByDepthPicture,
+  lensPicture,
+} from '../../render/gpu/aperture';
 import {
   blurPicture,
   boxMeanPicture,
   premultiplied,
 } from '../../render/gpu/blur';
 import { selfGuidedPicture } from '../../render/gpu/guided';
-import { modelViewOf } from '../../render/gpu/model-input';
+import { depthOf } from '../../render/gpu/model-input';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
+import { pathBlurPicture } from '../../render/gpu/path-blur';
 import { closePicture, type Picture } from '../../render/gpu/picture';
-import { onPlanes } from '../../render/gpu/planes';
 import { regionPicture } from '../../render/gpu/region';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import { smearPicture } from '../../render/gpu/smear';
@@ -28,10 +28,9 @@ import type { blur } from './spec';
 
 /*
  * Worker only. The blurs on the GPU (`render.ts` says what each is), at
- * full size and in floats on premultiplied color. Lens and path blur
- * still work on the CPU, in floats (`onPlanes`); by depth mixes lens
- * blurs by the depth model's map of the picture in 8 bits (a model's
- * input, `modelViewOf`).
+ * full size and in floats on premultiplied color; a lens blur in light.
+ * By depth mixes lens blurs by the depth model's map of the picture, which
+ * it looks at in 8 bits, once (`depthOf`).
  */
 
 type Props = PropsOf<typeof blur.props>;
@@ -102,7 +101,6 @@ fn pixel(color: vec4f) -> vec4f {
  * (sharp, then blurred to a quarter … all of the strength) its blur falls
  * between (`tiltShiftMask`, `irisMask`, `fieldMask`, `mixByMask`). The
  * field's pins are in the table: x and y in pixels and the blur, 0–1.
- * By depth (method 3), the table is each pixel's blur, 0–1, `cols` wide.
  */
 const GALLERY: PixelPass = {
   name: 'blur gallery',
@@ -117,14 +115,12 @@ const GALLERY: PixelPass = {
     'wide',
     'pins',
     'near',
-    'cols',
   ],
   table: true,
   pictures: ['l1', 'l2', 'l3', 'l4'],
   code: /* wgsl */ `
 fn ease(t: f32) -> f32 { return t * t * (3.0 - 2.0 * t); }
 fn blurred_by() -> f32 {
-  if (values.method == 3.0) { return table[here.y * u32(values.cols) + here.x]; }
   let p = vec2f(here) + 0.5;
   if (values.method == 2.0) {
     let count = u32(values.pins);
@@ -203,7 +199,6 @@ function gallery(device: GPUDevice, input: Picture, props: Props): Picture {
       wide: Math.sqrt(Math.max(0.01, props.stretch / 100)),
       pins: pins.length,
       near: (short * 0.002) ** 2,
-      cols: width,
     },
     {
       table,
@@ -214,94 +209,29 @@ function gallery(device: GPUDevice, input: Picture, props: Props): Picture {
   return out;
 }
 
-/**
- * Lens Blur by depth: copies lens-blurred to a quarter, half, three
- * quarters and all of the strength (in light, on the CPU as `lens` is),
- * mixed by how far each pixel's depth is from the focal depth
- * (`depthBlurMask`), as the 8-bit engine's `blurByDepth`.
- */
-async function byDepth(
-  device: GPUDevice,
-  input: Picture,
+/** The lens the layer's values say, for a picture of this size at this scale. */
+const lensOf = (
+  { width, height }: Picture,
   props: Props,
-  { status, scale }: GpuContext,
-): Promise<Picture> {
-  const { width, height } = input;
-  const view = await modelViewOf(device, input);
-  let depth: Awaited<ReturnType<typeof cachedDepth>>;
-  try {
-    depth = await cachedDepth(view, status);
-  } finally {
-    view.close();
-  }
-  status('Blurring by depth…');
-  const radius = (Math.min(width, height) * props.radius) / 100;
-  const levels: Picture[] = [];
-  try {
-    for (let k = 1; k <= GALLERY_LEVELS; k++) {
-      levels.push(
-        await onPlanes(
-          device,
-          input,
-          (planes) =>
-            lensBlur(
-              planes,
-              (radius * k) / GALLERY_LEVELS,
-              props.highlights,
-              props.highlightLevel,
-              irisOf(props),
-              scale,
-            ),
-          true,
-        ),
-      );
-    }
-    const mask = depthBlurMask(depth, width, height, {
-      focus: props.focalDepth,
-      range: props.depthRange,
-      fade: props.depthFade,
-    });
-    return runPixelPass(
-      device,
-      GALLERY,
-      input,
-      {
-        method: 3,
-        cx: 0,
-        cy: 0,
-        sharp: 0,
-        fade: 1,
-        cos: 1,
-        sin: 0,
-        wide: 1,
-        pins: 0,
-        near: 1,
-        cols: width,
-      },
-      {
-        table: mask,
-        pictures: Object.fromEntries(levels.map((l, k) => [`l${k + 1}`, l])),
-      },
-    );
-  } finally {
-    for (const level of levels) closePicture(device, level);
-  }
-}
-
-/** The lens blur's iris, as the layer's values say it. */
-const irisOf = (props: Props): Iris => ({
-  blades: Number(props.blades),
-  curvature: props.curvature,
-  rotation: props.rotation,
-  bokeh: props.bokeh,
+  scale: number,
+): Lens => ({
+  radius: (Math.min(width, height) * props.radius) / 100,
+  scale,
+  highlights: props.highlights,
+  highlightLevel: props.highlightLevel,
+  iris: {
+    blades: Number(props.blades),
+    curvature: props.curvature,
+    rotation: props.rotation,
+    bokeh: props.bokeh,
+  },
 });
 
 async function blurred(
   input: Picture,
   props: Props,
-  context: GpuContext,
+  { device, status, scale }: GpuContext,
 ): Promise<Picture> {
-  const { device } = context;
   const { width, height } = input;
   const short = Math.min(width, height);
   const radius = (short * props.radius) / 100;
@@ -359,36 +289,34 @@ async function blurred(
       });
     }
     case 'lens':
-      // A lens mixes light as light does.
-      return onPlanes(
+      return lensPicture(device, input, lensOf(input, props, scale));
+    case 'path':
+      return pathBlurPicture(
         device,
         input,
-        (planes) =>
-          lensBlur(
-            planes,
-            radius,
-            props.highlights,
-            props.highlightLevel,
-            irisOf(props),
-            context.scale,
-          ),
-        true,
-      );
-    case 'path':
-      return onPlanes(device, input, (planes) =>
-        pathBlur(
-          planes,
-          props.path,
-          (short * props.distance) / 100,
-          props.centered,
-        ),
+        props.path,
+        (short * props.distance) / 100,
+        props.centered,
       );
     case 'tilt-shift':
     case 'iris':
     case 'field':
       return gallery(device, input, props);
-    case 'depth':
-      return byDepth(device, input, props, context);
+    case 'depth': {
+      const depth = await depthOf(device, input, status);
+      status('Blurring by depth…');
+      return lensByDepthPicture(
+        device,
+        input,
+        lensOf(input, props, scale),
+        depth,
+        {
+          focus: props.focalDepth,
+          range: props.depthRange,
+          fade: props.depthFade,
+        },
+      );
+    }
     default:
       return blurPicture(device, input, radius);
   }

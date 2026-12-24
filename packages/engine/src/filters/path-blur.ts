@@ -11,7 +11,7 @@ import type { Planes } from './planes';
  */
 
 /** The flow is worked out on a grid this many pixels apart, then eased between. */
-const GRID = 8;
+export const FLOW_GRID = 8;
 
 /** Pieces, or boxes, to a box of a line's tree. */
 const EACH = 4;
@@ -142,8 +142,8 @@ export function flowField(
   height: number,
   paths: PathData,
 ): { dx: Float32Array; dy: Float32Array; columns: number; rows: number } {
-  const columns = Math.ceil(width / GRID) + 1;
-  const rows = Math.ceil(height / GRID) + 1;
+  const columns = Math.ceil(width / FLOW_GRID) + 1;
+  const rows = Math.ceil(height / FLOW_GRID) + 1;
   const dx = new Float32Array(columns * rows);
   const dy = new Float32Array(columns * rows);
   const lines = paths.flatMap((subpath) => {
@@ -160,8 +160,8 @@ export function flowField(
   const near = (short * 0.002) ** 2;
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < columns; i++) {
-      const x = Math.min(width, i * GRID);
-      const y = Math.min(height, j * GRID);
+      const x = Math.min(width, i * FLOW_GRID);
+      const y = Math.min(height, j * FLOW_GRID);
       let sx = 0;
       let sy = 0;
       for (const line of lines) {
@@ -182,6 +182,15 @@ export function flowField(
   return { dx, dy, columns, rows };
 }
 
+/** How a smear `distance` pixels long is walked: steps each way (one way, unless `centered`), and how far each goes. */
+export function pathSteps(distance: number, centered: boolean) {
+  const steps = Math.min(32, Math.ceil(distance));
+  return {
+    steps: centered ? Math.round(steps / 2) : steps,
+    step: distance / steps,
+  };
+}
+
 /**
  * `planes` smeared `distance` pixels along the paths' flow: from the pixel
  * back against it (the motion's trail), or half each way when `centered`.
@@ -197,8 +206,8 @@ export function pathBlur(
   if (distance < 1) return planes;
   const flow = flowField(width, height, paths);
   const wayAt = (x: number, y: number) => {
-    const gx = Math.min(flow.columns - 1.001, Math.max(0, x / GRID));
-    const gy = Math.min(flow.rows - 1.001, Math.max(0, y / GRID));
+    const gx = Math.min(flow.columns - 1.001, Math.max(0, x / FLOW_GRID));
+    const gy = Math.min(flow.rows - 1.001, Math.max(0, y / FLOW_GRID));
     const i = Math.floor(gx);
     const j = Math.floor(gy);
     const ax = gx - i;
@@ -214,8 +223,7 @@ export function pathBlur(
   };
   const channels = data.length / (width * height);
   const out = new Float32Array(data.length);
-  const steps = Math.min(32, Math.ceil(distance));
-  const step = distance / steps;
+  const { steps, step } = pathSteps(distance, centered);
   const sum = new Float64Array(channels);
   const read = (x: number, y: number, weight: number) => {
     const fx = Math.min(width - 1, Math.max(0, x));
@@ -253,10 +261,9 @@ export function pathBlur(
       read(x, y, 1);
       let taps = 1;
       if (centered) {
-        const half = Math.round(steps / 2);
-        walk(x, y, half, 1);
-        walk(x, y, half, -1);
-        taps += half * 2;
+        walk(x, y, steps, 1);
+        walk(x, y, steps, -1);
+        taps += steps * 2;
       } else {
         walk(x, y, steps, -1);
         taps += steps;

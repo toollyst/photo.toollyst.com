@@ -8,8 +8,10 @@ import { meterDevice } from './bench-memory';
 import { pictureOf } from './bench-pictures';
 import { watchSubmits } from './bench-submits';
 import { timeRuns } from './bench-timing';
+import { takePixels } from './gpu/aperture';
 import { gpuDevice } from './gpu/device';
 import { forgetKeptDrawings } from './gpu/kept-drawings';
+import { flowsWorked } from './gpu/path-blur';
 import {
   closePicture,
   emptyPool,
@@ -97,6 +99,8 @@ export type LensCase = Drawn & {
    * many pixels from every bright point nothing of it.
    */
   reach?: number;
+  /** A lens's pixels taken so, whatever the adapter (`takePixels`): else as it does. */
+  taking?: 'shared' | 'direct';
 };
 
 export type LensApart = {
@@ -170,9 +174,12 @@ async function onSteps(
 
 /** One case on the GPU against the CPU. */
 async function lensCheck(given: LensCase): Promise<LensApart> {
-  const { width, height, scale = 1, reach } = given;
+  const { width, height, scale = 1, reach, taking = null } = given;
   const device = await gpuDevice();
-  const { source, made } = await blurred(device, given);
+  takePixels(taking);
+  const { source, made } = await blurred(device, given).finally(() =>
+    takePixels(null),
+  );
   const props = propsOf(given.given);
   const without = { ...given, spots: 0 };
   const want = await EXACT_PICTURES.blur.picture(
@@ -197,7 +204,9 @@ async function lensCheck(given: LensCase): Promise<LensApart> {
   for (let i = 0; i < made.length; i++) {
     const x = (i >> 2) % width;
     const y = Math.floor((i >> 2) / width);
-    if (near(x, y)) continue;
+    // A clear pixel has no color to tell: a picture given back keeps its own.
+    const alpha = i | 3;
+    if (near(x, y) || (i < alpha && !made[alpha] && !want[alpha])) continue;
     const apart =
       (Math.abs(made[i] - want[i]) / Math.max(1, Math.abs(want[i]))) * 4096;
     if (!(apart <= 1)) out.past++;
@@ -282,10 +291,49 @@ async function lensTime({
   }
 }
 
+/**
+ * Blurs one after another of one picture (or, where a step says so,
+ * another size of it), nothing forgotten between them, as while a slider
+ * is dragged: the bytes each reads back and the flows it works out.
+ */
+async function lensAgain(
+  steps: { given: Props; width: number; height: number }[],
+) {
+  const device = await gpuDevice();
+  forget();
+  const inputs = new Map<string, Picture>();
+  const out: { readBytes: number; flows: number }[] = [];
+  try {
+    for (const { given, width, height } of steps) {
+      const size = `${width}x${height}`;
+      const input =
+        inputs.get(size) ??
+        pictureOfFloats(device, width, height, draw({ width, height }));
+      inputs.set(size, input);
+      const layer = gpuLayer('blur', propsOf(given));
+      if (!layer) throw new Error('The blur has no GPU renderer.');
+      const flows = flowsWorked();
+      const watch = watchSubmits(device);
+      const made = await layer(
+        input,
+        gpuContext(device, null, 1, { width, height }),
+      );
+      const { readBytes } = await watch.stop();
+      if (made !== input) closePicture(device, made);
+      out.push({ readBytes, flows: flowsWorked() - flows });
+    }
+    return out;
+  } finally {
+    for (const input of inputs.values()) closePicture(device, input);
+    forget();
+  }
+}
+
 /** The lens and path blurs' hooks, by name, for `bench-gates.ts`. */
 export const LENS_GATES = {
   /** The most pixels a side a picture on this GPU has. */
   'lens-side': async () => (await gpuDevice()).limits.maxTextureDimension2D,
   'lens-check': lensCheck,
+  'lens-again': lensAgain,
   'lens-time': lensTime,
 };

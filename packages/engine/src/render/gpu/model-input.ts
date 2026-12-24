@@ -4,6 +4,7 @@ import {
   type SubjectMask,
 } from '../../layers/cutout/segment';
 import type { RenderContext } from '../../layers/define';
+import { cachedDepth, type DepthMap, keptDepth } from '../depth';
 import { viewOf } from '../model-answers';
 import { pictureKey, samePixels } from '../stroke-cache';
 import { bitmapOf, type Picture } from './picture';
@@ -15,7 +16,8 @@ import { bitmapOf, type Picture } from './picture';
  * so it is made for one run and let go there (RT-155); what a model said
  * is kept by the picture (`model-answers.ts`), so the subject model runs
  * once per picture whether a mask, a cutout or center subject asks, and
- * a second run of it reads nothing off the GPU (`subjectMaskOf`).
+ * a second run of it reads nothing off the GPU (`subjectMaskOf`); nor of
+ * the depth model (`depthOf`).
  */
 
 /**
@@ -39,17 +41,33 @@ export function subjectMaskOf(
   picture: Picture,
   status: RenderContext['status'],
 ): Promise<SubjectMask> {
-  return keptSubjectMask(picture) ?? looked(device, picture, status);
+  return (
+    keptSubjectMask(picture) ??
+    looked(device, picture, (view) => cachedSubjectMask(view, status))
+  );
 }
 
-async function looked(
+/** The depth model's map of the picture, read in 8 bits only while the model hasn't looked at it. */
+export function depthOf(
   device: GPUDevice,
   picture: Picture,
   status: RenderContext['status'],
-): Promise<SubjectMask> {
+): Promise<DepthMap> {
+  return (
+    keptDepth(picture) ??
+    looked(device, picture, (view) => cachedDepth(view, status))
+  );
+}
+
+/** What `ask` says of the picture in 8 bits, let go after. */
+async function looked<T>(
+  device: GPUDevice,
+  picture: Picture,
+  ask: (view: ImageBitmap) => Promise<T>,
+): Promise<T> {
   const view = await modelViewOf(device, picture);
   try {
-    return await cachedSubjectMask(view, status);
+    return await ask(view);
   } finally {
     view.close();
   }

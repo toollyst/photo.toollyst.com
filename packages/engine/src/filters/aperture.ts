@@ -39,7 +39,7 @@ export const SIX_BLADES: Iris = {
 };
 
 /** The widest the iris is worked out at, in pixels round. */
-const MAX_RADIUS = 8;
+export const MAX_RADIUS = 8;
 
 /**
  * Under this many pixels round, each pixel row's share of the iris is cut
@@ -69,7 +69,7 @@ const PARTS: Record<BokehStyle, { scale: number; weight: number }[]> = {
 };
 
 /** How far the cat's eye cut moves at a corner, of the iris's radius. */
-const CAT_EYE = 1.2;
+export const CAT_EYE = 1.2;
 
 /** The iris's edge at `theta` (radians), 1 at a corner. */
 export function irisEdge(iris: Iris, theta: number): number {
@@ -87,7 +87,7 @@ export function irisEdge(iris: Iris, theta: number): number {
  * One strip of a shape: from `a` to `b` pixels across, its middle `y` down
  * in the pixel row `dy`, `tall` of a pixel high.
  */
-export type Span = {
+type Span = {
   dy: number;
   y: number;
   a: number;
@@ -281,9 +281,8 @@ function grow(small: Planes, factor: number, width: number, height: number) {
   return { width, height, data: out };
 }
 
-/** Each pixel the mean of the iris round it, at the planes' own size. */
-function gather(planes: Planes, iris: Iris, radius: number): Planes {
-  const { width, height, data } = planes;
+/** The shapes that make the iris, each with its rows and weight, and the area they weigh together. */
+function irisParts(iris: Iris, radius: number) {
   const parts = PARTS[iris.bokeh].map((part) => ({
     ...part,
     rows: irisRows(iris, radius, part.scale),
@@ -295,6 +294,43 @@ function gather(planes: Planes, iris: Iris, radius: number): Planes {
         part.rows.reduce((s, { a, b, tall }) => s + tall * b - tall * a, 0),
     0,
   );
+  return { parts, area };
+}
+
+/**
+ * What a pixel gathers through an iris at most `MAX_RADIUS` round, for a
+ * shader, four numbers each: its taps (across, down, the share of the
+ * whole, 0); or for the cat's eye, whose shape is another at every pixel,
+ * its strips to be cut there (the middle down, from and to across, how
+ * tall).
+ */
+export function irisTable(iris: Iris, radius: number): Float32Array {
+  const { parts, area } = irisParts(iris, radius);
+  if (iris.bokeh === 'cat-eye') {
+    return Float32Array.from(
+      parts[0].rows.flatMap(({ y, a, b, tall }) => [y, a, b, tall]),
+    );
+  }
+  const taps = new Map<string, [number, number, number]>();
+  for (const { weight, rows } of parts) {
+    for (const { dy, a, b, tall } of rows) {
+      for (let dx = Math.round(a); dx <= Math.round(b); dx++) {
+        const cover = Math.min(b, dx + 0.5) - Math.max(a, dx - 0.5);
+        if (cover <= 0) continue;
+        const key = `${dx} ${dy}`;
+        const tap = taps.get(key) ?? [dx, dy, 0];
+        tap[2] += (cover * tall * weight) / area;
+        taps.set(key, tap);
+      }
+    }
+  }
+  return Float32Array.from([...taps.values()].flatMap((tap) => [...tap, 0]));
+}
+
+/** Each pixel the mean of the iris round it, at the planes' own size. */
+function gather(planes: Planes, iris: Iris, radius: number): Planes {
+  const { width, height, data } = planes;
+  const { parts, area } = irisParts(iris, radius);
   const reach = Math.ceil(radius);
   // The running sums of the rows in reach, kept round as rows go by.
   const window = 2 * reach + 1;
@@ -368,6 +404,10 @@ function gather(planes: Planes, iris: Iris, radius: number): Planes {
   return { width, height, data: out };
 }
 
+/** How many times smaller a copy an iris `radius` pixels round is worked out on. */
+export const shrinkFor = (radius: number) =>
+  Math.max(1, Math.ceil(radius / MAX_RADIUS));
+
 /**
  * The planes out of focus through `iris`, `radius` pixels from its middle
  * to a corner. Highlights are the caller's: bright spots, boosted first,
@@ -379,7 +419,7 @@ export function apertureBlur(
   iris: Iris = SIX_BLADES,
 ): Planes {
   if (radius < 0.5) return planes;
-  const factor = Math.max(1, Math.ceil(radius / MAX_RADIUS));
+  const factor = shrinkFor(radius);
   if (factor === 1) return gather(planes, iris, radius);
   const small = gather(shrink(planes, factor), iris, radius / factor);
   return grow(small, factor, planes.width, planes.height);
