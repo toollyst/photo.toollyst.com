@@ -1093,7 +1093,12 @@ export class GpuRunner implements Runner<GpuGrid> {
     );
     const names = [...kernel.reads, ...kernel.writes] as string[];
     const beside = isListed(name) ? this.besideOf(grids, uniforms) : null;
-    const compute = this.encoder.beginComputePass({ label: `fill ${name}` });
+    // How large a listed one is can't be read off its dispatch (the G5
+    // bench tells a fill's levels apart by it): said here.
+    const across = `${Math.ceil(width / WORKGROUP)}×${Math.ceil(height / WORKGROUP)}`;
+    const compute = this.encoder.beginComputePass({
+      label: `fill ${name}${beside ? ` ${across}` : ''}`,
+    });
     compute.setPipeline(pipeline);
     compute.setBindGroup(
       0,
