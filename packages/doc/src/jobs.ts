@@ -1,4 +1,5 @@
 import {
+  type CameraShot,
   type FormValues,
   getLayerSpec,
   hasHeavyLayer,
@@ -12,6 +13,8 @@ import {
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
+import { keepsLight } from './merge-light';
+import { RAW_TOOL } from './raw';
 import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
 import { stepLayers } from './step-layers';
 import { overriddenSteps } from './symbol-overrides';
@@ -35,6 +38,36 @@ const withResolution = (
       ? { ...layer, props: { ...layer.props, ppi: photo.layout?.ppi ?? 0 } }
       : layer,
   );
+
+/**
+ * The layers of a photo merged with other shots by their light: its Camera
+ * RAW keeps light past white while the merge is on, and the merge knows
+ * the camera data its own photo is developed from.
+ */
+const withLight = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  layers: LayerData[],
+): LayerData[] =>
+  layers.map((layer) => {
+    if (layer.kind === 'raw') {
+      return keepsLight(photo)
+        ? { ...layer, props: { ...layer.props, pastWhite: true } }
+        : layer;
+    }
+    if (layer.kind !== 'stack') return layer;
+    const own = photo.steps.find((step) => step.toolId === RAW_TOOL);
+    const develop =
+      own && isStepOn(photo, own) ? stepLayers(own)?.[0]?.props : undefined;
+    if (!develop?.linear) return layer;
+    const { linear, exposure, auto, temperature, tint } = develop;
+    const camera = {
+      photo: '',
+      data: linear,
+      develop: { exposure, auto, temperature, tint },
+    };
+    const cameras = [...(layer.props.cameras as CameraShot[]), camera];
+    return { ...layer, props: { ...layer.props, cameras } };
+  });
 
 /**
  * Whether two documents draw the same: their steps and groups, and what
@@ -74,7 +107,10 @@ export function jobOf(
   const made = withResolution(photo, drawn);
   // What its text wraps around, as the layers above it are now.
   const layers = photo.steps
-    ? withWraps({ steps: photo.steps, groups: photo.groups }, step, made)
+    ? withLight(
+        { steps: photo.steps, groups: photo.groups },
+        withWraps({ steps: photo.steps, groups: photo.groups }, step, made),
+      )
     : made;
   const [board = null, ...inner] = boardPath(photo, step, below);
   const clips: Record<string, StepJob[]> = {};

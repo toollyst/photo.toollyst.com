@@ -18,11 +18,14 @@ import {
   developPresetOf,
   editStepProps,
   groupIntoBoard,
+  mergeLightFlow,
   moveGroup,
   moveIntoBoard,
   moveStep,
+  needsLight,
   removeGroup,
   removeStep,
+  STACK_TOOL,
   SYNC_PARTS,
   type SyncPart,
   settle,
@@ -42,7 +45,7 @@ import type {
   WindowPorts,
   WorkSyncing,
 } from './deps';
-import { editHelpers } from './hand-over';
+import { editHelpers, noLight, preparedOr } from './hand-over';
 import {
   autoSettings,
   lensProfiles,
@@ -204,7 +207,31 @@ export function changeTools(
         .describe('The step and the fields to change.'),
       run: async ({ photoId, stepId, values, props }, context) => {
         // The picture the layers draw on: a mask moved with a turned box.
-        const { frame } = photoOf(deps, context, photoId).photo;
+        const { id, frame, document } = photoOf(deps, context, photoId).photo;
+        // Merging the light of a bracket: its RAWs' camera data is read first.
+        const merge = document.steps.find((each) => each.id === stepId);
+        if (merge?.toolId === STACK_TOOL) {
+          const found = toolOf(merge.toolId);
+          const set = checkedProps(found, props ?? {}).map(([path, value]) => [
+            path.replace(/^layer\./, ''),
+            value,
+          ]);
+          const next = {
+            ...merge.values,
+            ...checked(found, values),
+            ...Object.fromEntries(set),
+          };
+          if (needsLight(merge.toolId, merge, next)) {
+            const ready = preparedOr(
+              await mergeLightFlow(document, deps.ports(context, id), {
+                stepId,
+                values: next,
+              }),
+              noLight,
+            );
+            return edit(context, id, ready.make);
+          }
+        }
         return edit(context, photoId, (photo) => {
           // A layer stands for its own step, which holds its blend and mask.
           const step =

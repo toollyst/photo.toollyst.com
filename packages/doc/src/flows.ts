@@ -130,8 +130,12 @@ export type PhotoPorts = {
   /**
    * The camera data (linear pixels) of the RAW file the photo was opened
    * from, kept as an asset; null when it wasn't a RAW this device can read.
+   * Given an open photo (`''`: this one), its own, throwing when it was a
+   * RAW whose file can't be read again.
    */
-  cameraData?(): Promise<string | null>;
+  cameraData?(photoId?: string): Promise<string | null>;
+  /** Lets assets made for an edit go that will not be made. */
+  forget?(assets: string[]): void;
 };
 
 /** Why a flow has nothing to give. */
@@ -152,6 +156,8 @@ export type FlowProblem =
   | { problem: 'reframed' }
   /** Camera RAW needs a photo opened from a camera RAW file. */
   | { problem: 'not-raw' }
+  /** A camera RAW's file can't be read again: this photo's (null), or another's. */
+  | { problem: 'raw-gone'; photo: string | null }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 

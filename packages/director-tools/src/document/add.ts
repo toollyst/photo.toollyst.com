@@ -20,6 +20,8 @@ import {
   type LineToolInput,
   liquifyPaths,
   magneticPenFlow,
+  mergeLightFlow,
+  needsLight,
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
@@ -48,7 +50,7 @@ import {
   strokeInput,
 } from '../schema';
 import type { Editing, WindowPorts } from './deps';
-import { editHelpers, preparedOr } from './hand-over';
+import { editHelpers, noLight, preparedOr } from './hand-over';
 import { PhotoId, photoOf, unselected } from './target';
 import { checked, toolOf, Values } from './values';
 
@@ -104,6 +106,33 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             ),
             () =>
               'layer:raw needs a photo opened from a camera RAW file this device can read again.',
+          );
+          return edit(context, photo.id, ready.make, added);
+        }
+        // Merging the light of a bracket: its RAWs' camera data is read first.
+        if (needsLight(toolId, null, given)) {
+          const { photo, others } = photoOf(deps, context, photoId);
+          const ready = preparedOr(
+            await mergeLightFlow(
+              photo.document,
+              deps.ports(context, photo.id),
+              {
+                values: given,
+                others,
+                // Under the other layers, unless a layer to put it on is given.
+                ...(layerId
+                  ? {
+                      add: (now, all, open) =>
+                        addLayer(
+                          onLayer(now, layerId),
+                          { toolId, values: all, name: found.name },
+                          open,
+                        ),
+                    }
+                  : {}),
+              },
+            ),
+            noLight,
           );
           return edit(context, photo.id, ready.make, added);
         }

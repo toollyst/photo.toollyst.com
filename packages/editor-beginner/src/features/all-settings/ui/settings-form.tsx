@@ -4,6 +4,7 @@ import {
   freeWhereItWas,
   layerFrame,
   type Photo,
+  setStepValues,
   ToolForm,
   usePhotoStore,
   useT,
@@ -36,13 +37,11 @@ export function useSettingsForm(photo: Photo): {
           onChange={(values) => {
             const now = usePhotoStore.getState().photos[photo.id];
             if (!now) return;
-            usePhotoStore
-              .getState()
-              .updateStepValues(
-                photo.id,
-                step.id,
-                freeWhereItWas(step, values, layerFrame(now)),
-              );
+            void setStepValues(
+              photo.id,
+              step.id,
+              freeWhereItWas(step, values, layerFrame(now)),
+            );
           }}
         />
       ) : null,

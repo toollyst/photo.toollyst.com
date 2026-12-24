@@ -136,6 +136,12 @@ export function editHelpers(deps: Editing): EditHelpers {
 export const CHANGED_MEANWHILE =
   'The layers this works on changed while it was being worked out (another call, or the person). Nothing changed: read the photo again and try again.';
 
+/** Why a merge that keeps the light did not happen, in the agent's words. */
+export const noLight = (problem: FlowProblem) =>
+  problem.problem === 'raw-gone'
+    ? `The camera RAW file of ${problem.photo ? `photo ${problem.photo}` : 'this photo'} can't be read again on this device, so its light can't be merged. Nothing changed. Open the RAW file again, or leave that photo out.`
+    : 'There is nothing to merge.';
+
 /**
  * What a flow of doc prepared (an edit that needed the window
  * first), to hand over; throws its problem in the agent's words, and

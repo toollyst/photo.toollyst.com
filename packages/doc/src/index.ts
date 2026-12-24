@@ -668,6 +668,7 @@ export {
   removeCount,
   straightenAlong,
 } from './measure';
+export { mergeLightFlow, needsLight, STACK_TOOL } from './merge-light';
 export {
   type MetadataPreset,
   presetChange,

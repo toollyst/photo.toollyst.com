@@ -7,6 +7,7 @@ import {
   KnobForm,
   layerFrame,
   type Photo,
+  setStepValues,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -54,17 +55,15 @@ function EffectBar({ photo, step }: { photo: Photo; step: Step }) {
             const now = usePhotoStore.getState().photos[photo.id];
             const current = now?.steps.find((each) => each.id === step.id);
             if (!now || !current) return;
-            usePhotoStore
-              .getState()
-              .updateStepValues(
-                photo.id,
-                step.id,
-                freeWhereItWas(
-                  current,
-                  { ...current.values, ...changes },
-                  layerFrame(now),
-                ),
-              );
+            void setStepValues(
+              photo.id,
+              step.id,
+              freeWhereItWas(
+                current,
+                { ...current.values, ...changes },
+                layerFrame(now),
+              ),
+            );
           }}
         />
       </div>

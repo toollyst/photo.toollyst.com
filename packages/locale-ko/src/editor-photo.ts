@@ -71,6 +71,9 @@ export const editorPhoto: Messages = {
   '1 swatch added': '견본 색 1개를 추가했습니다',
   '{count} swatches added': '견본 색 {count}개를 추가했습니다',
   'Couldn’t read {name}': '{name} 파일을 읽지 못했습니다',
+  'Reading the RAW files…': 'RAW 파일을 읽는 중…',
+  'Its RAW file can’t be read on this device. Nothing changed.':
+    '이 기기에서 RAW 파일을 읽을 수 없습니다. 바뀐 것은 없습니다.',
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',

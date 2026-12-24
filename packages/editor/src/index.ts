@@ -261,6 +261,7 @@ export {
   pickPhotoFiles,
   pickPhotoFolder,
   putSvgOnPhoto,
+  setStepValues,
   svgAssets,
   useNewCanvasStore,
 } from './features/open-photo';

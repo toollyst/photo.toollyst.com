@@ -301,6 +301,8 @@ export type MemoryWindow = DocumentDeps &
     kept: number;
     /** The faces the face model finds on each photo (`faceAt`); none if not set. */
     faces: Map<string, number[][]>;
+    /** The photos whose camera RAW file can't be read again. */
+    rawGone: Set<string>;
     /** The bodies the pose model finds on each photo (`bodyAt`); none if not set. */
     bodies: Map<string, number[][]>;
     /** The people the people model finds on each photo, left to right; none if not set. */
@@ -451,6 +453,7 @@ export function createMemoryWindow(
     areas: [],
     kept: 0,
     faces: new Map(),
+    rawGone: new Set(),
     bodies: new Map(),
     people: new Map(),
     traced: [],
@@ -1141,8 +1144,13 @@ export function createMemoryWindow(
         faces: async () => window.faces.get(photoId) ?? [],
         bodies: async () => window.bodies.get(photoId) ?? [],
         people: async () => window.people.get(photoId) ?? [],
-        // Every photo here stands for one opened from a RAW file.
-        cameraData: async () => `camera-${photoId}`,
+        // Every photo here stands for one opened from a RAW file, its file
+        // here still but for those in `rawGone`.
+        async cameraData(asked) {
+          const id = asked || photoId;
+          if (window.rawGone.has(id)) throw new Error('gone');
+          return `camera-${id}`;
+        },
         async trace(job, settings) {
           window.traced.push({ photoId, job, settings });
           if (window.holdTrace) {

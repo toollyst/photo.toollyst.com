@@ -195,14 +195,23 @@ export function photoPorts(
     outlineText: (props, frame) => outlineText(props, frame),
     // The worker draws on the photo's latest pixels.
     bake: (plan) => fresh(() => bakePixels(photoId, plan, document)),
-    async cameraData() {
-      const origin = photoOrigin(photoId);
+    async cameraData(asked) {
+      const id = asked || photoId;
+      const origin = photoOrigin(id);
       const file = origin?.kind === 'file' ? origin.file : null;
-      if (!file || !isRaw(file)) return null;
+      if (!file || !isRaw(file)) {
+        // Opened from a RAW once, but what is here is not its file (a project).
+        const { name = '' } = usePhotoStore.getState().photos[id] ?? {};
+        if (asked !== undefined && isRaw(new File([], name))) {
+          throw new Error(`The camera RAW file of ${name} is not here.`);
+        }
+        return null;
+      }
       const linear = addAsset(await rawCameraData(file));
       setAssetOrigin(linear, { file, part: { kind: 'raw' } });
       return linear;
     },
+    forget: forgetAssets,
     async maskAsset(job) {
       const report = await fresh(() => areaPixels(photoId, job));
       return report ? addAsset(report.blob) : null;
