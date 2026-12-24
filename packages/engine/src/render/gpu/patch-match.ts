@@ -12,6 +12,7 @@ import {
 import type { PixelBox } from '../../retouch/pixels';
 import { isSoftwareDevice } from './device';
 import { BUFFER, TEXTURE } from './flags';
+import { computePipeline } from './pass';
 import { closePicture, newPicture, type Picture } from './picture';
 
 /*
@@ -23,6 +24,11 @@ import { closePicture, newPicture, type Picture } from './picture';
  * (match, cost) rg32uint; the histogram, spread and weights are small
  * storage buffers. Nothing is read back: the hole's box comes out as a
  * picture.
+ *
+ * One thing is not in the reference, and changes no bit: a search pass
+ * runs only the workgroups that hold a target (`GROUPS`). The rest would
+ * pass their field on as it is, no match and no cost, which both fields
+ * hold there since the level's start and measure.
  */
 
 /** How a kernel's grid is bound, by its name in `KERNELS`. */
@@ -292,7 +298,7 @@ const voteMain = (shared: boolean) => /* wgsl */ `
     return;
   }
   let grown = vec2i(i32(u.grownX), i32(u.grownY));
-  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
+  let origin = vec2i(group * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
   let span = vec2i(textureDimensions(field));
 ${
   shared
@@ -544,7 +550,7 @@ const SHADERS: Record<KernelName, Shader> = {
     if (inside) { textureStore(next, id, vec4u(textureLoad(field, id, 0).r, NONE, 0u, 0u)); }
     return;
   }
-  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
+  let origin = vec2i(group * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
   load_tile(origin, local.xy);
   if (!inside) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
@@ -573,7 +579,7 @@ const SHADERS: Record<KernelName, Shader> = {
     if (inside) { textureStore(next, id, textureLoad(field, id, 0)); }
     return;
   }
-  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
+  let origin = vec2i(group * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
   load_tile(origin, local.xy);
   if (!inside) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
@@ -700,6 +706,41 @@ const SHADERS: Record<KernelName, Shader> = {
   },
 };
 
+/** Workgroups across a dispatch of those that hold a target: a long list goes over 65,535 in one row. */
+const LISTED = 256;
+/** Words before the list: what is dispatched (x, y, z), then how many there are. */
+const LIST_HEAD = 4;
+
+/**
+ * The workgroups of a level's field that hold a target, one thread each:
+ * their places into `groups`, and how many rows of `LISTED` they are.
+ */
+const GROUPS = /* wgsl */ `
+struct Values { grownX: u32, grownY: u32, grownW: u32, grownH: u32 }
+@group(0) @binding(0) var<uniform> u: Values;
+@group(0) @binding(1) var marks: texture_2d<u32>;
+@group(0) @binding(2) var<storage, read_write> groups: array<atomic<u32>>;
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) at: vec3u) {
+  let start = at.xy * ${WORKGROUP}u;
+  let span = vec2u(u.grownW, u.grownH);
+  if (any(start >= span)) { return; }
+  let end = min(start + ${WORKGROUP}u, span);
+  for (var y = start.y; y < end.y; y++) {
+    for (var x = start.x; x < end.x; x++) {
+      if ((textureLoad(marks, vec2u(x + u.grownX, y + u.grownY), 0).r & 1u) == 0u) { continue; }
+      let k = atomicAdd(&groups[3], 1u);
+      atomicStore(&groups[${LIST_HEAD}u + k], (at.y << 16u) | at.x);
+      atomicMax(&groups[1], k / ${LISTED}u + 1u);
+      return;
+    }
+  }
+}
+`;
+
+/** The kernel run on the listed workgroups alone (`GROUPS`), the list bound after its grids. */
+const isListed = (name: KernelName) => name === 'search';
+
 /** A kernel's WGSL: its uniforms at binding 0, then what it reads and writes in `KERNELS`' order; its `direct` where asked. */
 export function shaderOf(name: KernelName, direct = false): string {
   const kernel = KERNELS[name];
@@ -714,19 +755,27 @@ ${(fields.length ? fields : ['unused']).map((field) => `  ${field}: u32,`).join(
   const bindings = names
     .map((grid, i) => DECLARATIONS[shader.bindings[grid]](grid, i + 1))
     .join('\n');
+  const listed = isListed(name);
   return /* wgsl */ `
 ${uniform}
 ${bindings}
+${listed ? `@group(0) @binding(${names.length + 1}) var<storage, read> groups: array<u32>;` : ''}
 ${WGSL_COMMON}
 ${shader.helpers.join('\n')}
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
 fn main(
-  @builtin(global_invocation_id) thread: vec3u,
   @builtin(local_invocation_id) local: vec3u,
-  @builtin(workgroup_id) group: vec3u,
+  @builtin(workgroup_id) dispatched: vec3u,
 ) {
   _ = u;
-  let id = vec2i(thread.xy);
+${
+  listed
+    ? `  let listed = dispatched.y * ${LISTED}u + dispatched.x;
+  if (listed >= groups[3]) { return; }
+  let group = vec2u(unpack(groups[${LIST_HEAD}u + listed]));`
+    : '  let group = dispatched.xy;'
+}
+  let id = vec2i(group * ${WORKGROUP}u + local.xy);
 ${shader.main}
 }
 `;
@@ -786,6 +835,8 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
 export class GpuRunner implements Runner<GpuGrid> {
   private encoder: GPUCommandEncoder;
   private readonly spent: { destroy(): void }[] = [];
+  /** The workgroups that hold a target (`GROUPS`), by their level's marks: let go with them. */
+  private readonly groups = new Map<GpuGrid, GPUBuffer>();
 
   constructor(private readonly device: GPUDevice) {
     this.encoder = device.createCommandEncoder({ label: 'fill' });
@@ -859,6 +910,54 @@ export class GpuRunner implements Runner<GpuGrid> {
     return grid;
   }
 
+  /** The list of a level's workgroups that hold a target, made as it is first asked for. */
+  private groupsOf(marks: GpuGrid, uniforms: Record<string, number>) {
+    const known = this.groups.get(marks);
+    if (known) return known;
+    const { device } = this;
+    const { grownX, grownY, grownW, grownH } = uniforms;
+    const across = Math.ceil(grownW / WORKGROUP);
+    const down = Math.ceil(grownH / WORKGROUP);
+    const list = device.createBuffer({
+      label: 'fill groups',
+      size: (LIST_HEAD + across * down) * 4,
+      usage: BUFFER.STORAGE | BUFFER.COPY_DST | BUFFER.INDIRECT,
+    });
+    device.queue.writeBuffer(list, 0, new Uint32Array([LISTED, 0, 1, 0]));
+    const box = device.createBuffer({
+      label: 'fill groups values',
+      size: 16,
+      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+    });
+    device.queue.writeBuffer(
+      box,
+      0,
+      new Uint32Array([grownX, grownY, grownW, grownH]),
+    );
+    this.spent.push(box);
+    const pipeline = computePipeline(device, 'fill groups', GROUPS);
+    const pass = this.encoder.beginComputePass({ label: 'fill groups' });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: box } },
+          {
+            binding: 1,
+            resource: (marks.texture as GPUTexture).createView(),
+          },
+          { binding: 2, resource: { buffer: list } },
+        ],
+      }),
+    );
+    pass.dispatchWorkgroups(Math.ceil(across / 8), Math.ceil(down / 8));
+    pass.end();
+    this.groups.set(marks, list);
+    return list;
+  }
+
   run(
     name: KernelName,
     [width, height]: [number, number],
@@ -887,6 +986,7 @@ export class GpuRunner implements Runner<GpuGrid> {
       EXACT_LEVELS.has(name) && uniforms.level > 0,
     );
     const names = [...kernel.reads, ...kernel.writes] as string[];
+    const list = isListed(name) ? this.groupsOf(grids.marks, uniforms) : null;
     const compute = this.encoder.beginComputePass({ label: `fill ${name}` });
     compute.setPipeline(pipeline);
     compute.setBindGroup(
@@ -904,13 +1004,19 @@ export class GpuRunner implements Runner<GpuGrid> {
                 : { buffer: buffer as GPUBuffer },
             };
           }),
+          ...(list
+            ? [{ binding: names.length + 1, resource: { buffer: list } }]
+            : []),
         ],
       }),
     );
-    compute.dispatchWorkgroups(
-      Math.ceil(width / WORKGROUP),
-      Math.ceil(height / WORKGROUP),
-    );
+    if (list) compute.dispatchWorkgroupsIndirect(list, 0);
+    else {
+      compute.dispatchWorkgroups(
+        Math.ceil(width / WORKGROUP),
+        Math.ceil(height / WORKGROUP),
+      );
+    }
     compute.end();
   }
 
@@ -923,6 +1029,11 @@ export class GpuRunner implements Runner<GpuGrid> {
   }
 
   free(grid: GpuGrid) {
+    const list = this.groups.get(grid);
+    if (list) {
+      this.groups.delete(grid);
+      this.spent.push(list);
+    }
     if (grid.picture) closePicture(this.device, grid.picture);
     else if (grid.texture) this.spent.push(grid.texture);
     else if (grid.buffer) this.spent.push(grid.buffer);

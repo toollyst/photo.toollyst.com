@@ -15,7 +15,8 @@ import { boundsOf } from '../../src/retouch/pixels';
  * the device runs each pass it is sent as the kernel its pipeline is
  * named for (`KERNELS`, which its WGSL writes line for line), on the
  * grids bound in the order the kernel lists them, with the uniforms read
- * from the buffer in the kernel's order, over the workgroups dispatched.
+ * from the buffer in the kernel's order, over the workgroups dispatched
+ * (a search's: those its own pass listed, `GROUPS`).
  * Work runs when it is submitted, a resource destroyed before then fails,
  * and the fill comes out bit for bit as the reference's
  * (`inpaintParallel`).
@@ -40,7 +41,7 @@ type Dispatch = {
   kind: 'dispatch';
   label: string;
   entries: { binding: number; resource: unknown }[];
-  groups: [number, number];
+  groups: [number, number] | FakeBuffer;
 };
 type Copy = {
   kind: 'copy';
@@ -59,6 +60,8 @@ const CHANNELS: Record<string, 1 | 2 | 4> = {
 
 function fakeDevice() {
   const dispatched: string[] = [];
+  /** How many workgroups each search ran. */
+  const listed: number[] = [];
   const texture = (width: number, height: number, format: string) => {
     const channels = CHANNELS[format];
     const made: FakeTexture = {
@@ -110,6 +113,10 @@ function fakeDevice() {
       }
       return;
     }
+    if (command.label === 'fill groups') {
+      listGroups(command);
+      return;
+    }
     const name = command.label.replace(/^fill /, '') as KernelName;
     dispatched.push(name);
     const kernel = KERNELS[name];
@@ -127,12 +134,49 @@ function fakeDevice() {
       if (!entry) throw new Error(`${name}: nothing bound for ${grid}`);
       grids[grid] = gridOf(entry.resource);
     });
+    const over = (gx: number, gy: number) => {
+      for (let i = 0; i < 256; i++) {
+        kernel.thread(
+          gx * 16 + (i % 16),
+          gy * 16 + Math.floor(i / 16),
+          grids,
+          uniforms,
+        );
+      }
+    };
+    if (!Array.isArray(command.groups)) {
+      // As many as the list says, each at its place.
+      const list = new Uint32Array(command.groups.bytes);
+      const [across, down, deep, count] = list;
+      expect([across, deep]).toEqual([256, 1]);
+      expect(down).toBe(Math.ceil(count / 256));
+      for (const at of list.subarray(4, 4 + count)) {
+        over(at & 0xffff, at >>> 16);
+      }
+      listed.push(count);
+      return;
+    }
     const [gx, gy] = command.groups;
-    for (let y = 0; y < gy * 16; y++) {
-      for (let x = 0; x < gx * 16; x++) {
-        kernel.thread(x, y, grids, uniforms);
+    for (let y = 0; y < gy; y++) for (let x = 0; x < gx; x++) over(x, y);
+  };
+  /** What `GROUPS` does: the workgroups with a target, in any order (here the last first). */
+  const listGroups = ({ entries }: Dispatch) => {
+    const [x, y, w, h] = gridOf(entries[0].resource).data;
+    const marks = gridOf(entries[1].resource);
+    const list = gridOf(entries[2].resource).data;
+    for (let gy = Math.ceil(h / 16) - 1; gy >= 0; gy--) {
+      for (let gx = Math.ceil(w / 16) - 1; gx >= 0; gx--) {
+        let any = 0;
+        for (let i = 0; i < 256; i++) {
+          const px = gx * 16 + (i % 16);
+          const py = gy * 16 + Math.floor(i / 16);
+          if (px >= w || py >= h) continue;
+          any |= marks.data[(py + y) * marks.width + px + x] & 1;
+        }
+        if (any) list[4 + list[3]++] = gy * 65536 + gx;
       }
     }
+    list[1] = Math.ceil(list[3] / 256);
   };
   const device = {
     limits: {
@@ -183,6 +227,14 @@ function fakeDevice() {
                 groups: [x, y],
               });
             },
+            dispatchWorkgroupsIndirect: (buffer: FakeBuffer) => {
+              commands.push({
+                kind: 'dispatch',
+                label,
+                entries,
+                groups: buffer,
+              });
+            },
             end() {},
           };
         },
@@ -224,7 +276,12 @@ function fakeDevice() {
       },
     },
   };
-  return { device: device as unknown as GPUDevice, dispatched, texture };
+  return {
+    device: device as unknown as GPUDevice,
+    dispatched,
+    listed,
+    texture,
+  };
 }
 
 /** A picture with texture, an edge and some see-through, 0–1 floats. */
@@ -258,15 +315,31 @@ function holeOf(width: number, height: number) {
   return hole;
 }
 
+/** The corners a picture tilted 45° leaves empty: its box's four triangles. */
+function cornersOf(width: number, height: number) {
+  const hole = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [dx, dy] = [
+        Math.min(x, width - 1 - x),
+        Math.min(y, height - 1 - y),
+      ];
+      if (dx / width + dy / height < 0.45) hole[y * width + x] = 1;
+    }
+  }
+  return hole;
+}
+
 describe('the GPU fill', () => {
-  for (const [name, avoids, seed] of [
-    ['all round it', false, 1],
-    ['not where avoided', true, 4],
+  for (const [name, avoids, seed, shape] of [
+    ['all round it', false, 1, holeOf],
+    ['not where avoided', true, 4, holeOf],
+    ['between empty corners', false, 2, cornersOf],
   ] as const) {
     it(`gives the reference's fill to the bit, sampling ${name}`, () => {
       const [width, height] = [176, 136];
       const floats = pictureOf(width, height);
-      const hole = holeOf(width, height);
+      const hole = shape(width, height);
       const avoid = avoids
         ? Uint8Array.from({ length: width * height }, (_, i) =>
             i % width > 130 ? 1 : 0,
@@ -274,7 +347,7 @@ describe('the GPU fill', () => {
         : undefined;
       const box = boundsOf(hole, width, height);
       if (!box) throw new Error('no hole');
-      const { device, dispatched, texture } = fakeDevice();
+      const { device, dispatched, listed, texture } = fakeDevice();
       const area = texture(width, height, 'rgba32float');
       area.data.set(floats);
       const part = gpuFill(
@@ -307,6 +380,13 @@ describe('the GPU fill', () => {
         if (hole[p] && want[p * 4] !== floats[p * 4]) changed++;
       }
       expect(changed).toBeGreaterThan(100);
+      // At full size a search ran only the workgroups that hold a target.
+      const full =
+        Math.ceil(Math.min(width, box.width + 6) / 16) *
+        Math.ceil(Math.min(height, box.height + 6) / 16);
+      expect(listed.at(-1)).toBeGreaterThan(0);
+      expect(listed.at(-1)).toBeLessThanOrEqual(full);
+      if (shape === cornersOf) expect(listed.at(-1)).toBeLessThan(full * 0.95);
     });
   }
 
