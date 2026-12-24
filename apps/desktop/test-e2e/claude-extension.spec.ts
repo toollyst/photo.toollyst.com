@@ -186,6 +186,18 @@ test('Start with AI hands Claude Desktop an extension that reaches the app', asy
     .filter({ hasText: 'Claude Desktop closed.' });
   await expect(closed).toContainText('Your photo and edits are safe here.');
   await expect(orb).toHaveAccessibleName('AI · its app is closed');
+  // In the middle of the stage, over the photo's bottom edge, off the column
+  // and the dock (docs/build/items/S-01.md, 지킬 것 6).
+  const [notice, beside, dock] = await Promise.all([
+    closed.boundingBox(),
+    page.locator('aside[data-column]').boundingBox(),
+    page.getByRole('toolbar', { name: 'Tools', exact: true }).boundingBox(),
+  ]);
+  if (!notice || !beside || !dock) throw new Error('not laid out');
+  expect(notice.height).toBe(48);
+  expect(beside.y + beside.height - (notice.y + notice.height)).toBe(82);
+  expect(notice.x + notice.width / 2).toBeCloseTo(beside.x / 2, 0);
+  expect(notice.y + notice.height).toBeLessThanOrEqual(dock.y);
   await closed.getByRole('button', { name: 'Open Claude Desktop' }).click();
   await expect.poll(opened).toEqual([file, claudeApp]);
 
