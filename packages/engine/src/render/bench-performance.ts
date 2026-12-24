@@ -880,8 +880,11 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
   }
 }
 
-/** What a row asks of the GPU (`bench-submits.ts`): the longest submit of each of its runs, and what one run submits and reads back. */
-type LayerAsks = Omit<SubmitsSeen, 'longest'> & { longest: number[] };
+/** What a row asks of the GPU (`bench-submits.ts`): the longest submit of each of its runs and what it was for, and what one run submits and reads back. */
+type LayerAsks = Omit<SubmitsSeen, 'longest' | 'of'> & {
+  longest: number[];
+  of: string[];
+};
 
 /** `runs` runs of a layer watched, after `warmups`, nothing kept from one to the next. */
 async function layerAsks({
@@ -906,16 +909,17 @@ async function layerAsks({
     shotsAmong(props),
     work,
   );
-  const out: LayerAsks = { longest: [], submits: 0, readBytes: 0 };
+  const out: LayerAsks = { longest: [], of: [], submits: 0, readBytes: 0 };
   try {
     for (let run = -warmups; run < runs; run++) {
       forgetRun(device);
       const watch = watchSubmits(device);
       const made = await layer(input, context);
-      const { longest, ...seen } = await watch.stop();
+      const { longest, of, ...seen } = await watch.stop();
       if (made !== input) closePicture(device, made);
       if (run < 0) continue;
       out.longest.push(longest);
+      out.of.push(of);
       Object.assign(out, seen);
     }
     return out;

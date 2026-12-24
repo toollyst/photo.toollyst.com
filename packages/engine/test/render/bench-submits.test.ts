@@ -25,6 +25,10 @@ describe('how long a submit holds the GPU', () => {
 
 describe('a device watched', () => {
   const stand = () => {
+    const createCommandEncoder = ({ label = '' } = {}) => ({
+      label,
+      finish: () => ({}),
+    });
     const done: (() => void)[] = [];
     const queue = {
       submit: () => {},
@@ -33,6 +37,7 @@ describe('a device watched', () => {
     };
     const device = {
       queue,
+      createCommandEncoder,
       createBuffer: ({ size }: { size: number }) => ({
         size,
         mapAsync: async () => {},
@@ -44,7 +49,7 @@ describe('a device watched', () => {
   it('tells its submits and the bytes read back, and is left as it was', async () => {
     const { device, done } = stand();
     const { submit } = device.queue;
-    const { createBuffer } = device;
+    const { createBuffer, createCommandEncoder } = device;
     const watch = watchSubmits(device);
     device.queue.submit([]);
     device.queue.submit([]);
@@ -62,5 +67,19 @@ describe('a device watched', () => {
     });
     expect(device.queue.submit).toBe(submit);
     expect(device.createBuffer).toBe(createBuffer);
+    expect(device.createCommandEncoder).toBe(createCommandEncoder);
+  });
+
+  it('says what the longest submit was for', async () => {
+    const { device, done } = stand();
+    const watch = watchSubmits(device);
+    for (const label of ['short', 'long']) {
+      const encoder = device.createCommandEncoder({ label });
+      device.queue.submit([encoder.finish()]);
+    }
+    done[0]();
+    await new Promise((later) => setTimeout(later, 5));
+    done[1]();
+    expect(await watch.stop()).toMatchObject({ submits: 2, of: 'long' });
   });
 });

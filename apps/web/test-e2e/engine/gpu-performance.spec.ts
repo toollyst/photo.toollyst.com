@@ -942,6 +942,7 @@ if (wanted('asks')) {
         const before = machineState();
         const result = await measure<{
           longest: number[];
+          of: string[];
           submits: number;
           readBytes: number;
         }>(page, 'performance-asks', {
@@ -957,10 +958,10 @@ if (wanted('asks')) {
           errors[name] = result.error;
           continue;
         }
-        const { longest, submits, readBytes } = result;
+        const { longest, of, submits, readBytes } = result;
         const read = (100 * readBytes) / (width * height * 16);
         console.log(
-          `${name.padEnd(34)} longest ${longest.join(' ')} ms of ${submits} submits, ${(readBytes / 1e6).toFixed(1)} MB read (${read.toFixed(1)} %); swap ${before.swapMB} → ${after.swapMB} MB`,
+          `${name.padEnd(34)} longest ${longest.join(' ')} ms (${[...new Set(of)].join('; ')}) of ${submits} submits, ${(readBytes / 1e6).toFixed(1)} MB read (${read.toFixed(1)} %); swap ${before.swapMB} → ${after.swapMB} MB`,
         );
       }
     }

@@ -8,8 +8,8 @@ import { BUFFER } from './gpu/flags';
  * the time it watches, so nothing in the engine changes for it.
  */
 
-/** A submit: when it was handed over, and when the GPU was done with it (ms). */
-export type Submitted = { asked: number; done: number };
+/** A submit: when it was handed over, when the GPU was done with it (ms), and what it was for (its encoders' labels). */
+export type Submitted = { asked: number; done: number; label?: string };
 
 /**
  * How long the longest submit held the GPU, in ms to a tenth: each from
@@ -17,20 +17,31 @@ export type Submitted = { asked: number; done: number };
  * GPU left idle while the CPU works is no submit's time), to when it was
  * done. In the order asked.
  */
-export function longestSubmit(submits: readonly Submitted[]): number {
+export const longestSubmit = (submits: readonly Submitted[]): number =>
+  longestOf(submits).ms;
+
+/** `longestSubmit`, and what it was for. */
+function longestOf(submits: readonly Submitted[]) {
   let before = Number.NEGATIVE_INFINITY;
   let longest = 0;
-  for (const { asked, done } of submits) {
-    longest = Math.max(longest, done - Math.max(asked, before));
+  let of = '';
+  for (const { asked, done, label = '' } of submits) {
+    const ms = done - Math.max(asked, before);
+    if (ms > longest) {
+      longest = ms;
+      of = label;
+    }
     before = Math.max(before, done);
   }
-  return Math.round(longest * 10) / 10;
+  return { ms: Math.round(longest * 10) / 10, of };
 }
 
 export type SubmitsSeen = {
   submits: number;
   /** The longest submit (`longestSubmit`). */
   longest: number;
+  /** What it was for: its encoders' labels. */
+  of: string;
   /** Bytes of the buffers read back, all of them together. */
   readBytes: number;
 };
@@ -39,16 +50,28 @@ export type SubmitsSeen = {
 export function watchSubmits(device: GPUDevice) {
   const { queue } = device;
   const { submit, onSubmittedWorkDone } = queue;
-  const { createBuffer } = device;
+  const { createBuffer, createCommandEncoder } = device;
   const ends: Promise<Submitted>[] = [];
   let readBytes = 0;
+  const labels = new WeakMap<GPUCommandBuffer, string>();
+  device.createCommandEncoder = (descriptor) => {
+    const encoder = createCommandEncoder.call(device, descriptor);
+    const { finish } = encoder;
+    encoder.finish = (given) => {
+      const buffer = finish.call(encoder, given);
+      labels.set(buffer, encoder.label);
+      return buffer;
+    };
+    return encoder;
+  };
   queue.submit = (buffers) => {
+    const label = [...buffers].map((each) => labels.get(each)).join(', ');
     const asked = performance.now();
     submit.call(queue, buffers);
     ends.push(
       onSubmittedWorkDone
         .call(queue)
-        .then(() => ({ asked, done: performance.now() })),
+        .then(() => ({ asked, done: performance.now(), label })),
     );
   };
   device.createBuffer = (descriptor) => {
@@ -66,10 +89,13 @@ export function watchSubmits(device: GPUDevice) {
     async stop(): Promise<SubmitsSeen> {
       queue.submit = submit;
       device.createBuffer = createBuffer;
+      device.createCommandEncoder = createCommandEncoder;
       const submits = await Promise.all(ends);
+      const { ms, of } = longestOf(submits);
       return {
         submits: submits.length,
-        longest: longestSubmit(submits),
+        longest: ms,
+        of,
         readBytes,
       };
     },
