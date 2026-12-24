@@ -296,7 +296,6 @@ export const editorBeginner: Messages = {
   Properties: '속성',
   'Width of the properties': '속성의 폭',
   'Height of the layers': '레이어 칸의 높이',
-  'Show or hide the properties': '속성 보기·숨기기',
   'Show the properties': '속성 보기',
   'Hide the properties': '속성 숨기기',
   '{count} selected': '{count}개 고름',
