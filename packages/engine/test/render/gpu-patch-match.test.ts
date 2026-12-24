@@ -117,6 +117,11 @@ function fakeDevice() {
       listGroups(command);
       return;
     }
+    // The picture in fewer bits: read by the WGSL alone.
+    if (command.label === 'fill low') {
+      for (const { resource } of command.entries) gridOf(resource);
+      return;
+    }
     const name = command.label.replace(/^fill /, '') as KernelName;
     dispatched.push(name);
     const kernel = KERNELS[name];
