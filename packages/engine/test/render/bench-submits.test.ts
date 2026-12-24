@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { longestSubmit, watchSubmits } from '../../src/render/bench-submits';
+import {
+  longestByMedian,
+  longestSubmit,
+  watchSubmits,
+} from '../../src/render/bench-submits';
 import { BUFFER } from '../../src/render/gpu/flags';
 
 describe('how long a submit holds the GPU', () => {
@@ -20,6 +24,16 @@ describe('how long a submit holds the GPU', () => {
         { asked: 1010, done: 1035 },
       ]),
     ).toBe(25);
+  });
+
+  it('is told by the median of each over the runs, so a pause is none’s', () => {
+    const run = (...ms: number[]) =>
+      ms.map((each, i) => ({ ms: each, of: `submit ${i}` }));
+    expect(
+      longestByMedian([run(9, 40, 300), run(200, 42, 3), run(8, 41, 4)]),
+    ).toEqual({ ms: 41, of: 'submit 1' });
+    expect(longestByMedian([run(9, 40), run(9)])).toBeNull();
+    expect(longestByMedian([])).toBeNull();
   });
 });
 
@@ -70,7 +84,7 @@ describe('a device watched', () => {
     expect(device.createCommandEncoder).toBe(createCommandEncoder);
   });
 
-  it('says what the longest submit was for', async () => {
+  it('says what each submit was for', async () => {
     const { device, done } = stand();
     const watch = watchSubmits(device);
     for (const label of ['short', 'long']) {
@@ -80,6 +94,9 @@ describe('a device watched', () => {
     done[0]();
     await new Promise((later) => setTimeout(later, 5));
     done[1]();
-    expect(await watch.stop()).toMatchObject({ submits: 2, of: 'long' });
+    const { longest } = await watch.stop();
+    const [short, long] = watch.holds();
+    expect(short.of).toBe('short');
+    expect(long).toEqual({ ms: longest, of: 'long' });
   });
 });

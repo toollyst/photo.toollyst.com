@@ -30,7 +30,12 @@ import {
 } from './bench-pictures';
 import { FLOOR, RETOUCH_CASES } from './bench-retouch';
 import { samePictures } from './bench-same';
-import { type SubmitsSeen, watchSubmits } from './bench-submits';
+import {
+  type Hold,
+  longestByMedian,
+  type SubmitsSeen,
+  watchSubmits,
+} from './bench-submits';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
@@ -880,10 +885,10 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
   }
 }
 
-/** What a row asks of the GPU (`bench-submits.ts`): the longest submit of each of its runs and what it was for, and what one run submits and reads back. */
-type LayerAsks = Omit<SubmitsSeen, 'longest' | 'of'> & {
+/** What a row asks of the GPU (`bench-submits.ts`): the longest submit of each of its runs, the longest by its median over them, and what one run submits and reads back. */
+type LayerAsks = Omit<SubmitsSeen, 'longest'> & {
   longest: number[];
-  of: string[];
+  byMedian: Hold | null;
 };
 
 /** `runs` runs of a layer watched, after `warmups`, nothing kept from one to the next. */
@@ -909,20 +914,22 @@ async function layerAsks({
     shotsAmong(props),
     work,
   );
-  const out: LayerAsks = { longest: [], of: [], submits: 0, readBytes: 0 };
+  const longests: number[] = [];
+  const holds: Hold[][] = [];
+  let seen = { submits: 0, readBytes: 0 };
   try {
     for (let run = -warmups; run < runs; run++) {
       forgetRun(device);
       const watch = watchSubmits(device);
       const made = await layer(input, context);
-      const { longest, of, ...seen } = await watch.stop();
+      const { longest, ...rest } = await watch.stop();
       if (made !== input) closePicture(device, made);
       if (run < 0) continue;
-      out.longest.push(longest);
-      out.of.push(of);
-      Object.assign(out, seen);
+      longests.push(longest);
+      holds.push(watch.holds());
+      seen = rest;
     }
-    return out;
+    return { longest: longests, byMedian: longestByMedian(holds), ...seen };
   } finally {
     close();
   }

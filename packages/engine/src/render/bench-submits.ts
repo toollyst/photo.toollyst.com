@@ -9,39 +9,57 @@ import { BUFFER } from './gpu/flags';
  */
 
 /** A submit: when it was handed over, when the GPU was done with it (ms), and what it was for (its encoders' labels). */
-export type Submitted = { asked: number; done: number; label?: string };
+export type Submitted = { asked: number; done: number; of?: string };
+
+/** How long a submit held the GPU, in ms to a tenth, and what it was for. */
+export type Hold = { ms: number; of: string };
 
 /**
- * How long the longest submit held the GPU, in ms to a tenth: each from
- * when it was asked or the one before it was done, whichever is later (a
- * GPU left idle while the CPU works is no submit's time), to when it was
- * done. In the order asked.
+ * How long each submit held the GPU: from when it was asked or the one
+ * before it was done, whichever is later (a GPU left idle while the CPU
+ * works is no submit's time), to when it was done. In the order asked.
  */
-export const longestSubmit = (submits: readonly Submitted[]): number =>
-  longestOf(submits).ms;
-
-/** `longestSubmit`, and what it was for. */
-function longestOf(submits: readonly Submitted[]) {
+function holdsOf(submits: readonly Submitted[]): Hold[] {
   let before = Number.NEGATIVE_INFINITY;
-  let longest = 0;
-  let of = '';
-  for (const { asked, done, label = '' } of submits) {
-    const ms = done - Math.max(asked, before);
-    if (ms > longest) {
-      longest = ms;
-      of = label;
-    }
+  return submits.map(({ asked, done, of = '' }) => {
+    const ms = Math.max(0, done - Math.max(asked, before));
     before = Math.max(before, done);
-  }
-  return { ms: Math.round(longest * 10) / 10, of };
+    return { ms: Math.round(ms * 10) / 10, of };
+  });
+}
+
+/** The longest of `holds`; nothing held when there are none. */
+const longestOf = (holds: readonly Hold[]): Hold =>
+  holds.reduce((most, hold) => (hold.ms > most.ms ? hold : most), {
+    ms: 0,
+    of: '',
+  });
+
+/** How long the longest submit held the GPU, in ms to a tenth (`holdsOf`). */
+export const longestSubmit = (submits: readonly Submitted[]): number =>
+  longestOf(holdsOf(submits)).ms;
+
+/**
+ * The submit that holds the GPU longest when each is timed once a run and
+ * its median taken: among hundreds of submits a machine's own pause falls
+ * on another one each run, and is no submit's work. Null when the runs did
+ * not submit the same.
+ */
+export function longestByMedian(runs: readonly Hold[][]): Hold | null {
+  const [first] = runs;
+  if (!first || runs.some(({ length }) => length !== first.length)) return null;
+  return longestOf(
+    first.map(({ of }, i) => {
+      const each = runs.map((holds) => holds[i].ms).sort((a, b) => a - b);
+      return { ms: each[each.length >> 1], of };
+    }),
+  );
 }
 
 export type SubmitsSeen = {
   submits: number;
   /** The longest submit (`longestSubmit`). */
   longest: number;
-  /** What it was for: its encoders' labels. */
-  of: string;
   /** Bytes of the buffers read back, all of them together. */
   readBytes: number;
 };
@@ -53,6 +71,7 @@ export function watchSubmits(device: GPUDevice) {
   const { createBuffer, createCommandEncoder } = device;
   const ends: Promise<Submitted>[] = [];
   let readBytes = 0;
+  let holds: Hold[] = [];
   const labels = new WeakMap<GPUCommandBuffer, string>();
   device.createCommandEncoder = (descriptor) => {
     const encoder = createCommandEncoder.call(device, descriptor);
@@ -65,13 +84,13 @@ export function watchSubmits(device: GPUDevice) {
     return encoder;
   };
   queue.submit = (buffers) => {
-    const label = [...buffers].map((each) => labels.get(each)).join(', ');
+    const of = [...buffers].map((each) => labels.get(each)).join(', ');
     const asked = performance.now();
     submit.call(queue, buffers);
     ends.push(
       onSubmittedWorkDone
         .call(queue)
-        .then(() => ({ asked, done: performance.now(), label })),
+        .then(() => ({ asked, done: performance.now(), of })),
     );
   };
   device.createBuffer = (descriptor) => {
@@ -90,14 +109,14 @@ export function watchSubmits(device: GPUDevice) {
       queue.submit = submit;
       device.createBuffer = createBuffer;
       device.createCommandEncoder = createCommandEncoder;
-      const submits = await Promise.all(ends);
-      const { ms, of } = longestOf(submits);
+      holds = holdsOf(await Promise.all(ends));
       return {
-        submits: submits.length,
-        longest: ms,
-        of,
+        submits: holds.length,
+        longest: longestOf(holds).ms,
         readBytes,
       };
     },
+    /** How long each submit held the GPU, once stopped. */
+    holds: () => holds,
   };
 }
