@@ -1,5 +1,6 @@
 import { rowBands } from '../../core/picture-tiles';
 import { holding } from '../spill-work';
+import { isSoftwareDevice } from './device';
 import { BUFFER, MAP_READ } from './flags';
 import { computePipeline } from './pass';
 import { closePicture, newPicture, type Picture } from './picture';
@@ -57,8 +58,8 @@ const MOST_RADIUS = 40;
 const NEAR = [4, 6, 8, 10, 12, 14, 15];
 const FAR = [20, 24, 28, 34, MOST_RADIUS];
 
-/** What a check or a bench may set: the bytes of a band, and the way of the far radii at any. */
-export type RankHow = { bytes?: number; far?: boolean };
+/** What a check or a bench may set: the bytes of a band, the way of the far radii at any, and the pixels a thread takes. */
+export type RankHow = { bytes?: number; far?: boolean; abreast?: 2 | 4 };
 
 type Buffers = 'bits' | 'found' | 'cells' | 'heads' | 'lists' | 'keys';
 /** Where each is bound, the picture at 0, the numbers at 1 and the result at 5. */
@@ -92,7 +93,25 @@ type Way = {
   lists: (keys: KeyBits) => number;
 };
 
-function wayOf(r: number, far: boolean): Way {
+/** Registers a thread may have: past them a GPU keeps the rest in memory, and is three times as slow (a Mac's, E-19). */
+const REGISTERS = 96;
+
+/**
+ * Pixels a thread takes side by side: four where a window's row and three
+ * pixels more are in a word, and its words and theirs in registers, which
+ * the software adapter has no end of; else two.
+ */
+const abreastOf = (device: GPUDevice, reach: number) =>
+  2 * reach + 4 <= 32 &&
+  (isSoftwareDevice(device) || 5 * (2 * reach + 1) <= REGISTERS)
+    ? 4
+    : 2;
+
+function wayOf(
+  r: number,
+  far: boolean,
+  abreast: (reach: number) => number,
+): Way {
   const reach = (far ? FAR : NEAR).find((most) => r <= most);
   if (!reach) {
     throw new Error(
@@ -107,7 +126,7 @@ function wayOf(r: number, far: boolean): Way {
       keyed: false,
       passes: () => [
         {
-          code: nearCode(reach),
+          code: nearCode(reach, abreast(reach)),
           uses: ['input', 'bits', 'found', 'cells', 'output'],
           groups: (cells) => cells,
         },
@@ -242,7 +261,11 @@ export async function planesRank(
 ): Promise<Picture> {
   const { width, height } = picture;
   const { limits, queue } = device;
-  const way = wayOf(r, how.far ?? r > NEAR[NEAR.length - 1]);
+  const way = wayOf(
+    r,
+    how.far ?? r > NEAR[NEAR.length - 1],
+    (reach) => how.abreast ?? abreastOf(device, reach),
+  );
   const [wide, tall] = way.cell;
   const across = Math.ceil(width / wide);
   const down = Math.ceil(height / tall);

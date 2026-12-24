@@ -290,7 +290,8 @@ export const HEAVY_SETTINGS: {
   },
   { name: 'hdr-toning radius 50%', kind: 'hdr-toning', given: { radius: 50 } },
   // The slider's default, which the bench's moved settings never time, and
-  // as far as it goes: the rank filter takes longer the farther it looks.
+  // as far as it goes, where a tile's pixels share the work
+  // (`gpu/rank-planes.ts`).
   { name: 'median radius 2', kind: 'median', given: { radius: 2 } },
   { name: 'median radius 40', kind: 'median', given: { radius: 40 } },
   // The blurs with work of their own. A radius is a share of the shorter

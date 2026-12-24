@@ -120,17 +120,16 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
 }
 `;
 
-/** Pixels one thread takes side by side: both windows lie in the same word. */
-const PAIR = 2;
 /** Pixels of a cell: 32 across, a SIMD group's words the same. */
 export const NEAR_CELL = [32, 4] as const;
 
 /**
  * A window of up to 31 rows of 31: its bits a word a row, in registers.
  * From the highest bit down, the values with a 0 there are counted; the
- * rank says which half it is in, and the other half's bits go.
+ * rank says which half it is in, and the other half's bits go. A thread
+ * takes `abreast` pixels side by side, whose windows lie in the same word.
  */
-export const nearCode = (reach: number) => {
+export const nearCode = (reach: number, abreast: number) => {
   const rows = 2 * reach + 1;
   return /* wgsl */ `
 ${PARAMS}${FOUND}
@@ -147,10 +146,10 @@ fn row_of(at: u32, j: u32, shift: u32) -> u32 {
   let i = at + j * stride;
   return (bits[i] >> shift) | ((bits[i + next] << 1u) << (31u - shift));
 }
-@compute @workgroup_size(${NEAR_CELL[0] / PAIR}, ${NEAR_CELL[1]})
+@compute @workgroup_size(${NEAR_CELL[0] / abreast}, ${NEAR_CELL[1]})
 fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here: vec3u) {
   let cell = cells[params.first + group.x];
-  let x = i32((cell & 0xffffu) * ${NEAR_CELL[0]}u + here.x * ${PAIR}u);
+  let x = i32((cell & 0xffffu) * ${NEAR_CELL[0]}u + here.x * ${abreast}u);
   let y = i32((cell >> 16u) * ${NEAR_CELL[1]}u + here.y);
   if (x >= params.width || y >= params.height) { return; }
   let side = u32(2 * params.radius + 1);
@@ -161,11 +160,11 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here:
   let last = 0xffffffffu >> (32u - params.planes);
   let row = (1u << side) - 1u;
   var past = false;
-  ${each(PAIR, (n) => `var made${n} = vec4f(0.0);`)}
+  ${each(abreast, (n) => `var made${n} = vec4f(0.0);`)}
   for (var c = 0u; c < 3u; c++) {
     let home = u32(y - params.top) * stride + ((left >> 5u) * 3u + c) * params.planes;
     ${each(
-      PAIR,
+      abreast,
       (n) => `var rank${n} = params.goal;
     var key${n} = 0u;
     ${each(rows, (j) => `var a${n}_${j} = select(0u, row << ${n}u, ${j}u < side);`, '\n    ')}`,
@@ -175,7 +174,7 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here:
       let at = home + b - 1u;
       ${each(rows, (j) => `let w${j} = ~row_of(at, ${j}u, shift);`, '\n      ')}
       ${each(
-        PAIR,
+        abreast,
         (n) => `{
         let zeros = ${each(rows, (j) => `countOneBits(a${n}_${j} & w${j})`, ' + ')};
         let one = rank${n} >= zeros;
@@ -188,14 +187,14 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) here:
       )}
     }
     ${each(
-      PAIR,
+      abreast,
       (n) => `past |= key${n} == 0u || key${n} == last;
     made${n}[c] = f32(params.low + bitcast<i32>(key${n})) / ${STEPS}.0;`,
       '\n    ',
     )}
   }
   ${each(
-    PAIR,
+    abreast,
     (n) => `if (x + ${n} < params.width) {
     let to = vec2i(x + ${n}, y);
     made${n}.a = textureLoad(input, to, 0).a;

@@ -24,7 +24,7 @@ type Case = {
   radius: number;
   rank?: number;
   /** Otherwise than the engine does (`RankHow`); with it, each go's cells are told. */
-  by?: { bytes?: number; far?: boolean };
+  by?: { bytes?: number; far?: boolean; abreast?: 2 | 4 };
 };
 type Checked = { apart: number; alpha: number; hash: string; goes: number[] };
 
@@ -156,6 +156,23 @@ test('a tile’s pixels sharing the work, at the radii they do without it', asyn
         height: 200,
         radius,
         by: { far: true },
+      })),
+    ),
+  );
+});
+
+// The software adapter takes four where a GPU takes two.
+test('however many pixels a thread takes', async ({ page }) => {
+  await hold(
+    page,
+    [2, 4].flatMap((abreast) =>
+      [4, 7, 10, 12, 14].map((radius) => ({
+        picture: 'photo',
+        // Odd, so a thread's last pixels are past the side.
+        width: 301,
+        height: 200,
+        radius,
+        by: { abreast: abreast as 2 | 4 },
       })),
     ),
   );
