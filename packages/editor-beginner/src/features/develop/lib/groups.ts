@@ -181,11 +181,24 @@ export const developTools = (raw: boolean): string[] => [
   ]),
 ];
 
-export const startOf = ({ toolId, key, start }: DevelopRow): unknown => {
+/** Worked out once a row: the panel asks for each of them at every move of a slider. */
+function onceARow<T>(make: (row: DevelopRow) => T): (row: DevelopRow) => T {
+  const known = new WeakMap<DevelopRow, { made: T }>();
+  return (row) => {
+    let found = known.get(row);
+    if (!found) {
+      found = { made: make(row) };
+      known.set(row, found);
+    }
+    return found.made;
+  };
+}
+
+export const startOf = onceARow(({ toolId, key, start }): unknown => {
   if (start !== undefined) return start;
   const tool = getTool(toolId);
   return tool && defaultValues(tool)[key];
-};
+});
 
 /** What a new layer of `toolId` has besides the value that brings it, where the panel starts it otherwise. */
 export const startsOf = (toolId: string): Record<string, unknown> =>
@@ -196,7 +209,7 @@ export const startsOf = (toolId: string): Record<string, unknown> =>
   );
 
 /** A value's control: its layer's, always a slider for a number, its words the panel's. */
-export function specOf({ toolId, key, name }: DevelopRow): PropSpec | null {
+export const specOf = onceARow(({ toolId, key, name }): PropSpec | null => {
   const tool = getTool(toolId);
   const spec = tool && fieldSpec(tool, key);
   if (!spec) return null;
@@ -207,15 +220,17 @@ export function specOf({ toolId, key, name }: DevelopRow): PropSpec | null {
     hint: spec.type === 'boolean' ? spec.hint : undefined,
     ...(spec.type === 'number' ? { slider: true } : {}),
   } as PropSpec;
-}
+});
 
-/** Whether a value stands in the panel now: some do only beside another (a profile's amount). */
+/** Whether a value stands in the panel now, beside the others of its layer (none yet: its defaults): some do only with another (a profile's amount). */
 export function isShown(
   row: DevelopRow,
-  values: Readonly<Record<string, unknown>>,
+  values: Readonly<Record<string, unknown>> | undefined,
 ): boolean {
   const spec = specOf(row);
-  return !!spec && (!spec.visible || spec.visible(values));
+  if (!spec?.visible) return !!spec;
+  const tool = getTool(row.toolId);
+  return !!tool && spec.visible(values ?? defaultValues(tool));
 }
 
 /** The values of rows put back to where the panel starts them, for doc's resets. */

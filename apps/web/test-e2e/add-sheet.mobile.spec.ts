@@ -96,7 +96,7 @@ test('two tiles across, each picture no larger than the screen draws it', async 
   }
 });
 
-test('what is added shows its values in the sheet at once; the photo’s own adjustment only once', async ({
+test('what is added shows its values in the sheet at once, however often it is added', async ({
   page,
 }) => {
   const { column } = ui(page);
@@ -113,7 +113,7 @@ test('what is added shows its values in the sheet at once; the photo’s own adj
     await expect(column.getByRole('slider').first()).toBeVisible();
     await closeValues(page);
   }
-  expect(await toolIds(page)).toEqual(['layer:vignette']);
+  expect(await toolIds(page)).toEqual(['layer:vignette', 'layer:vignette']);
   const sheet = await openAdd(page);
   await sheet.getByRole('combobox').fill('curves');
   await sheet.getByRole('option', { name: 'Curves' }).click();

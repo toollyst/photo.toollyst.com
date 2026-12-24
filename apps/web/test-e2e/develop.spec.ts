@@ -53,6 +53,7 @@ import {
   photo,
   pixelPng,
   settle,
+  stubCutoutModel,
   test,
   ui,
   wrappedLabels,
@@ -597,6 +598,53 @@ test.describe('a RAW', () => {
   /** Shows an open photo, as its thumbnail does. */
   const show = (page: Page, photoId: string) =>
     call(page, 'show', { what: 'photo', photoId });
+  test('under a cutout, no model runs while a value is dragged; once it rests, as for one value typed', async ({
+    page,
+  }) => {
+    // Each run of the model holds its thread, and says when it starts.
+    await stubCutoutModel(page, { hold: 20 });
+    let runs = 0;
+    page.context().on('request', (request) => {
+      if (request.url().endsWith('/started')) runs++;
+    });
+    await standInLibRaw(page, W, H, values16(light));
+    await page.goto('/');
+    await open(page, RAW);
+    await openValues(page);
+    await ready(page);
+    await fill(page, 'Exposure', -0.5);
+    await becomes(page, 'layer:raw', 'exposure').toBe(-0.5);
+    await addLayer(page, 'layer:cutout');
+    await pickStep(page, 'source');
+    await exported(page);
+    let before = runs;
+    await fill(page, 'Exposure', -0.6);
+    await becomes(page, 'layer:raw', 'exposure').toBe(-0.6);
+    await exported(page);
+    const once = runs - before;
+    expect(once).toBeGreaterThan(0);
+
+    before = runs;
+    await dragSlider(page, 'Exposure', 0.7, { up: false, steps: 20 });
+    expect(runs).toBe(before);
+    await page.mouse.up();
+    await expect.poll(() => runs).toBeGreaterThan(before);
+    await exported(page);
+    expect(runs - before).toBe(once);
+
+    // What is over the cutout follows, and runs nothing.
+    before = runs;
+    await fill(page, 'Contrast', 20);
+    await becomes(page, 'layer:adjust', 'contrast').toBe(20);
+    await exported(page);
+    expect((await stepsOf(page)).map(({ toolId }) => toolId)).toEqual([
+      'layer:raw',
+      'layer:cutout',
+      'layer:adjust',
+    ]);
+    expect(runs).toBe(before);
+  });
+
   const raws = (count: number) =>
     Array.from({ length: count }, (_, i) => ({
       ...RAW,

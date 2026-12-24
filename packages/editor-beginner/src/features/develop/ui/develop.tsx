@@ -16,7 +16,7 @@ import {
   useT,
   ValueRow,
 } from '@photo/editor';
-import { defaultValues, sameData, valuesOf } from '@photo/engine';
+import { sameData, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
 import {
@@ -55,13 +55,20 @@ const FOLDS = 'develop';
 /** The values each of the photo's own layers has, by layer. */
 type Values = ReadonlyMap<string, Readonly<Record<string, unknown>>>;
 
+const known = new WeakMap<Step, Record<string, unknown>>();
+/** A step's values with its layer's defaults; a step never changes, a move makes another. */
+function valuesIn(step: Step): Record<string, unknown> {
+  let values = known.get(step);
+  if (!values) {
+    const tool = getTool(step.toolId);
+    values = tool ? valuesOf(tool, step) : {};
+    known.set(step, values);
+  }
+  return values;
+}
+
 const valuesByTool = (steps: ReadonlyMap<string, Step>): Values =>
-  new Map(
-    [...steps].flatMap(([toolId, step]) => {
-      const tool = getTool(toolId);
-      return tool ? [[toolId, valuesOf(tool, step)] as const] : [];
-    }),
-  );
+  new Map([...steps].map(([toolId, step]) => [toolId, valuesIn(step)]));
 
 /** A value as the photo has it, or where it starts. */
 const valueAt = (values: Values, row: DevelopRow): unknown => {
@@ -168,7 +175,7 @@ function Rows({
   shown: Shown;
 }) {
   return rows.map((row) => {
-    if (!isShown(row, values.get(row.toolId) ?? defaultsOf(row))) return null;
+    if (!isShown(row, values.get(row.toolId))) return null;
     const second = seconds.get(row.key);
     const off = !!waiting && row.toolId === RAW_TOOL;
     const reading = off && waiting === 'reading' && row.key === 'exposure';
@@ -202,12 +209,6 @@ function Rows({
     );
   });
 }
-
-/** The values beside a row while its layer isn't there. */
-const defaultsOf = ({ toolId }: DevelopRow): Record<string, unknown> => {
-  const tool = getTool(toolId);
-  return tool ? defaultValues(tool) : {};
-};
 
 /** How many of the rows are not where they start. */
 const changedIn = (rows: readonly DevelopRow[], values: Values) =>
