@@ -8,6 +8,7 @@
  */
 
 import { chunkBytes, pngChunks } from './apng';
+import { jpegSpliced } from './jpeg-segments';
 import { RATIONAL, SHORT } from './tiff-file';
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -49,11 +50,8 @@ function jpegDensity(bytes: Bytes, ppi: number): Bytes {
     0,
     0,
   );
-  const out = new Uint8Array(bytes.length + app0.length);
-  out.set(bytes.subarray(0, 2));
-  out.set(app0, 2);
-  out.set(bytes.subarray(2), 2 + app0.length);
-  return out;
+  // A gain map after the picture is still found where it goes.
+  return jpegSpliced(bytes, 2, 2, app0);
 }
 
 /** `length` of the file's bytes from `at`, fewer past its end. */

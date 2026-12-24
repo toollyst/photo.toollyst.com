@@ -124,6 +124,12 @@ function shaperOf(spec: ProfileSpec): Shaper | null {
   };
 }
 
+/** Linear sRGB brought to a space's own linear light; null for one without primaries (gray, tables). */
+export function linearToSpace(spec: ProfileSpec): Mat3 | null {
+  const matrix = shaperOf(spec)?.matrix;
+  return matrix ? inverse(matrix) : null;
+}
+
 /** sRGB's own primaries, within what a profile's fixed-point numbers keep of them. */
 function hasSrgbPrimaries(spec: ProfileSpec): boolean {
   const { shaper } = spec;
