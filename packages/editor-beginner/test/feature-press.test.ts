@@ -27,8 +27,5 @@ test('every feature’s button is drawn, and pressed, in one place', () => {
   const features = 'widgets/column/ui/features.tsx';
   expect(using(/data-feature/)).toEqual([features]);
   expect(using(/pressFeature\(/)).toEqual([features]);
-  // Camera RAW alone is run from the Add sheet, whose tile waits for it.
-  expect(using(/runFeature\(/)).toEqual([
-    'features/add-items/model/camera-raw.ts',
-  ]);
+  expect(using(/runFeature\(/)).toEqual([]);
 });

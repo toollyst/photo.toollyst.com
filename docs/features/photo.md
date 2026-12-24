@@ -38,15 +38,29 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(리터치 레이어, 
 
 ## Camera RAW
 
-**Camera RAW**(라이트룸의 기본 패널을 RAW에서, 모델 없음): RAW로 연 사진을 카메라 데이터에서 다시 현상하는 `raw` 레이어(geometry라 캔버스 자리의 맨 앞, `layer:raw`, `doc`의 `RAW_TOOL`). 카메라 데이터는 RAW의 선형 16비트 픽셀을 엔진의 `packRawPixels`로 담은 에셋(`linear`)이고, 처음 쓸 때 창이 사진을 연 RAW 파일에서 읽음(`PhotoPorts.cameraData`, 에디터는 `entities/photo`의 포트가 `shared/lib/raw.ts`의 `rawCameraData`로; 에셋 부분 `raw`라 작업은 그 파일을 참조하고 다시 열 때 다시 읽음). 엔진 `core/raw-develop.ts`의 `developRaw`(자동 노출 `auto`, 노출(스톱, 데이터에서라 8비트 그림이 굴려 없앤 하이라이트가 돌아옴), 하이라이트(굴리기 시작점 `highlightKnee`), 색온도·색조(빛을 지키는 채널 이득 `whiteBalanceGains`), 미리보기는 작게(픽셀마다 아래 2 × 2의 평균))를 워커가 그 입력 크기로 그림(`layers/raw/render.ts`, 에셋 바이트는 `render/assets.ts`의 `assetBytes`). GPU 엔진(`layers/raw/gpu.ts`)은 카메라 값을 한 번 GPU 표로 올려 같은 현상을 float로 하는 패스이고(버퍼 한도를 넘으면 CPU의 `developRawFloats`), 두 엔진이 같은 계획(`rawDevelopPlan`)을 읽음(docs/high-bit-pipeline.md §5 P2). 편집은 `doc`의 `developRawEdit`(맨 앞에 하나, 있으면 그것을 고침)·`cameraRawFlow`(RAW가 아니면 `not-raw`), 에디터 `developRawPhoto`(`features/open-photo`), 기능 `camera-raw`, MCP `add_layer`의 `layer:raw`(그 뒤로는 `set_values`). Add 메뉴에는 없음(`BY_EDIT`), 화면은 아직. 사진마다 데이터가 따로라 동기화는 아직.
+**Camera RAW**(라이트룸의 기본 패널을 RAW에서, 모델 없음): RAW로 연 사진을 카메라 데이터에서 다시 현상하는 `raw` 레이어(geometry라 캔버스 자리의 맨 앞, `layer:raw`, `doc`의 `RAW_TOOL`). 카메라 데이터는 RAW의 선형 16비트 픽셀을 엔진의 `packRawPixels`로 담은 에셋(`linear`)이고, 창이 사진을 연 RAW 파일에서 읽음(`PhotoPorts.cameraData`, 에디터는 `entities/photo/model/camera-data.ts`가 `shared/lib/raw.ts`의 `rawCameraData`로; 에셋 부분 `raw`라 작업은 그 파일을 참조하고 다시 열 때 다시 읽음). 현상 패널이 그 사진을 보이면 뒤에서 읽어 둠(`lookAtCameraData`): 한 번에 하나, 시작 전에 떠난 사진은 건너뛰고 자동·스포이트처럼 기다리는 일이 있으면(`withCameraData`) 먼저 읽고 끝날 때까지 놓지 않음. 쓰지 않은 데이터는 마지막에 본 세 장만 남김. 푼 픽셀은 푸는 워커가 Blob으로 만들어 창은 머리 12바이트만 붙임. 엔진 `core/raw-develop.ts`의 `developRaw`(자동 노출 `auto`, 노출(스톱, 데이터에서라 8비트 그림이 굴려 없앤 하이라이트가 돌아옴), 하이라이트(굴리기 시작점 `highlightKnee`), 색온도·색조(빛을 지키는 채널 이득 `whiteBalanceGains`), 미리보기는 작게(픽셀마다 아래 2 × 2의 평균))를 워커가 그 입력 크기로 그림(`layers/raw/render.ts`, 에셋 바이트는 `render/assets.ts`의 `assetBytes`; 자동 노출의 배수 `rawGain`은 카메라 데이터마다 한 번만 셈). GPU 엔진(`layers/raw/gpu.ts`)은 카메라 값을 한 번 GPU 표로 올려 같은 현상을 float로 하는 패스이고(버퍼 한도를 넘으면 CPU의 `developRawFloats`), 두 엔진이 같은 계획(`rawDevelopPlan`)을 읽음(docs/high-bit-pipeline.md §5 P2). 편집은 `doc`의 `developRawEdit`(맨 앞에 하나, 있으면 그것을 고침; 끌기 하나가 Undo 하나)·`cameraRawFlow`(RAW가 아니면 `not-raw`), 에디터 `developRawPhoto`(`features/open-photo`), 기능 `camera-raw`, MCP `add_layer`의 `layer:raw`(그 뒤로는 `set_values`).
+
+- **화면**: 현상 패널([editor-features.md](editor-features.md)의 "현상 패널"). RAW로 연 사진은 노출(스톱)·색온도·틴트의 자리가 `raw`이고 하이라이트를 비롯한 나머지는 JPEG와 같은 레이어(`doc`의 `toolOfValue`). 자동·스포이트·노출 맞추기도 같은 자리에 씀. 예전 문서나 에이전트가 두 번째 자리(`adjust`의 노출·색온도·틴트, `raw`의 하이라이트)에 남긴 값은 그 줄 아래에 보이고, 자동·스포이트·노출 맞추기는 자기가 정하는 것과 같은 뜻의 값을 같은 Undo에서 0으로 돌림(`leftOvers`). 카메라 데이터 줄(`linear`)은 어떤 폼에도 나오지 않음(`engine-tools`의 `hiddenSettings`).
+- **언제나 맨 앞**: `raw`는 돌리기·자르기를 먼저 했어도 모든 단계보다 앞(`inZoneOrder`): 카메라 데이터는 돌리기 전의 그림이라서.
+- **다른 사진으로 가지 않음**: 동기화·모두 복사·자동 동기화·현상 사전 설정은 `raw`를 넣지도 지우지도 않고(`syncPartOf`가 null), 빠진 값이 있으면 결과가 말함(`rawLeftBehind`, 에이전트의 `notCopied`). 값만 옮기는 규칙은 S-43.
+- **그 위에 모델이 도는 단계가 있으면**(누끼, 노이즈 제거, 피사체 마스크를 단 보정, 모델로 채운 지우기 …: `doc`의 `runsModel`) 끄는 동안 계산을 시작하지 않고 손이 0.25초 멈추거나 놓은 뒤 한 번만 함(`waitsForModel`, 사진 자신의 다른 값도 같음).
+
+## 화이트 밸런스 스포이트
+
+**화이트 밸런스 스포이트**(라이트룸의 W): 회색이어야 할 곳을 누르면 그곳이 회색이 되게 사진 자신의 색온도·틴트를 정함. `doc`의 `whiteBalanceFlow(photo, at, ports)`(`white-balance.ts`)가 사람과 에이전트의 한 길이고 Undo 하나.
+
+- **읽는 것은 색온도가 걸리기 앞의 색**: 창의 포트 `patch`가 워커가 이미 가진 그 단계 앞의 그림에서 원본 화소 5 × 5를 읽음(다시 그리지 않음). JPEG는 `adjust`의 앞이고 프로필·노출·밝기·대비까지 엔진의 식으로 셈해 한 번에 맞춤. RAW는 현상한 그림을 `raw`의 식으로 되돌려 카메라 데이터의 빛을 얻음(자동 노출의 배수는 포트 `cameraGain`이 데이터를 건너뛰며 한 번 셈). 자르고 돌렸어도, 위에 글자·도형이 있어도 누른 자리의 사진.
+- **바꾸지 않고 까닭을 말함**: 잘린 흰색(RAW는 카메라 데이터가 한 채널이라도 97% 이상), 너무 어두운 곳, 투명한 곳, 그 레이어를 숨기거나 잠갔을 때. 범위를 넘는 치우침은 갈 수 있는 데까지 가고 다 없애지 못했다고 말함(`short`).
+- **화면**: 도구 하나(`editor-beginner`의 `features/white-balance-tool`, 키 W). 단추는 현상 패널의 색 묶음에 있고 독이나 도구 줄에 타일이 없음(묶음 `color`). 확대경은 지금 값까지 걸린 사진 자신의 그림(`useOwnPicture`)의 11 × 11 화소와 가운데 5 × 5의 평균 RGB이고, 손가락이면 손가락 위에 떠 떼는 곳을 읽음. 방향키로 옮기고(⇧ 열 배) Enter로 고름. 맞추면 놓이고, 못 맞추면 다른 곳을 고르게 그대로 쥠.
+- 기능 `pick-white-balance`, 에디터 `pickWhiteBalance(photoId, at)`, MCP `pick_white_balance`(`{ photoId, at: { x, y } }`).
 
 ## 카메라 보정
 
-**카메라 보정**(라이트룸의 Calibration, 모델 없음): `calibration` 레이어(화면 이름 Calibration)는 빨강·초록·파랑 원색을 Oklab에서 색조(±30°)와 채도(¼–1¾배)로 옮긴 3×3 행렬을 선형 빛에 걸고, 흰색이 흰색으로 나오게 열마다 크기를 맞춥니다(DNG 카메라 행렬처럼, 회색에 색이 끼지 않음). `shadowsTint`는 어두운 곳일수록 초록·마젠타. 계산은 `core/calibration.ts`(순수 함수, Vitest).
+**카메라 보정**(라이트룸의 Calibration, 모델 없음): `calibration` 레이어(화면 이름 Calibration)는 빨강·초록·파랑 원색을 Oklab에서 색조(±30°)와 채도(¼–1¾배)로 옮긴 3×3 행렬을 선형 빛에 걸고, 흰색이 흰색으로 나오게 열마다 크기를 맞춥니다(DNG 카메라 행렬처럼, 회색에 색이 끼지 않음). `shadowsTint`는 어두운 곳일수록 초록·마젠타. 계산은 `core/calibration.ts`(순수 함수, Vitest). 화면은 현상 패널의 카메라 보정 묶음.
 
 ## 프로필
 
-**프로필**(라이트룸의 Adobe Color·Vivid 같은 것, 우리 것): Adjust(`adjust`)의 `profile`(standard·vivid·portrait·landscape·neutral·monochrome; 화면 이름 Standard·Vivid·Portraits·Landscapes·Neutral·Monochrome)과 `profileAmount`(0–200, 100이 그대로). 슬라이더 앞에 걸립니다. 프로필마다 숫자 몇 개(톤 곡선의 대비, 색 전체, 색조마다 색·밝기·색조 돌리기, 흑백은 색조마다 밝기가 필터)를 Oklab·선형 빛에서 계산합니다(`adjust/profile.ts`의 `lookOf`, 순수 함수, Vitest). GPU 엔진은 픽셀마다 그 식 그대로(`layers/adjust/gpu.ts`), 8비트 엔진은 `lutFromFunction`으로 만든 17³ 표(바이트로 반올림하지 않은 함수의 float)를 슬라이더 전에 `applyLut`. Standard는 그대로이고 흰색·검정은 늘 그대로. 동기화의 부분 `profile`(Treatment and profile). 화면은 아직(기둥의 값에는 스키마로 나옴).
+**프로필**(라이트룸의 Adobe Color·Vivid 같은 것, 우리 것): Adjust(`adjust`)의 `profile`(standard·vivid·portrait·landscape·neutral·monochrome; 화면 이름 Standard·Vivid·Portraits·Landscapes·Neutral·Monochrome)과 `profileAmount`(0–200, 100이 그대로). 슬라이더 앞에 걸립니다. 프로필마다 숫자 몇 개(톤 곡선의 대비, 색 전체, 색조마다 색·밝기·색조 돌리기, 흑백은 색조마다 밝기가 필터)를 Oklab·선형 빛에서 계산합니다(`adjust/profile.ts`의 `lookOf`, 순수 함수, Vitest). GPU 엔진은 픽셀마다 그 식 그대로(`layers/adjust/gpu.ts`), 8비트 엔진은 `lutFromFunction`으로 만든 17³ 표(바이트로 반올림하지 않은 함수의 float)를 슬라이더 전에 `applyLut`. Standard는 그대로이고 흰색·검정은 늘 그대로. 동기화의 부분 `profile`(Treatment and profile). 화면은 현상 패널의 빛 이름 줄에서 고르고, Standard가 아니면 첫 줄에 양.
 
 ## 색 맞추기
 

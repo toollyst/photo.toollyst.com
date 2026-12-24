@@ -5,6 +5,7 @@ import { cropTool } from '../../../features/crop-tool';
 import { eraseTool } from '../../../features/erase-tool';
 import { handTool, selectTool } from '../../../features/point-tools';
 import { textTool } from '../../../features/text-tool';
+import { whiteBalanceTool } from '../../../features/white-balance-tool';
 
 /**
  * The tools of the editor, in the order their tiles and keys show. A new
@@ -17,6 +18,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   textTool,
   eraseTool,
   cropTool,
+  whiteBalanceTool,
 ];
 
 // These, unless the distribution registered its own first.

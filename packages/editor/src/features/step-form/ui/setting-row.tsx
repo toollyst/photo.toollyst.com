@@ -49,6 +49,7 @@ export function ValueRow({
   value,
   values,
   changed,
+  track,
   onChange,
   onReset,
 }: {
@@ -63,6 +64,8 @@ export function ValueRow({
   values?: Record<string, unknown>;
   /** How it differs from what it starts at, when it does. */
   changed?: ChangedValue;
+  /** A slider's band of color (`band-*`). */
+  track?: string;
   onChange: (value: unknown) => void;
   onReset: () => void;
 }) {
@@ -84,6 +87,7 @@ export function ValueRow({
       short={short}
       value={value}
       values={values}
+      track={track}
       onChange={onChange}
       aside={
         changed ? (

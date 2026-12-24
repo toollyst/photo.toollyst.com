@@ -3,17 +3,15 @@ import {
   groupChain,
   groupSpan,
   insertStep,
+  isOwnTool,
   ownEnd,
+  ownIndex,
   ownStep,
   type PhotoDocument,
-  type Step,
   stepZone,
 } from '@photo/doc';
 import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
 import type { FormValues } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
-
-import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
 
 /*
  * Where an adjustment or an effect from the Add sheet goes: right over what
@@ -48,9 +46,34 @@ export function overIndex(photo: Photo): number {
   return overOutermost(photo, steps[index].groupId) ?? index + 1;
 }
 
+/** Whether what is selected was laid over the photo: not the photo, nor one of its own settings. */
+function onLaid(photo: Photo): boolean {
+  const { selection } = photo;
+  if (selection.kind === 'group') return true;
+  if (selection.kind !== 'step') return false;
+  const step = photo.steps.find(({ id }) => id === selection.stepId);
+  if (!step || stepZone(step) === 'canvas') return false;
+  return !isOwnTool(step.toolId) || ownStep(photo, step.toolId) !== step;
+}
+
 /**
- * Adds an adjustment or effect right over the selection. Nothing counts as
- * selected while it goes in, so it neither joins a layer nor makes one.
+ * The index an adjustment of `toolId` goes at: over the selection, but the
+ * photo's first of its own settings goes where the develop panel puts it.
+ */
+function indexOf(photo: Photo, toolId: string): number {
+  const over = overIndex(photo);
+  const own =
+    isOwnTool(toolId) &&
+    over <= ownEnd(photo) &&
+    !ownStep(photo, toolId) &&
+    !onLaid(photo);
+  return own ? ownIndex(photo, toolId) : over;
+}
+
+/**
+ * Adds an adjustment or effect right over the selection, however many of
+ * its kind there are. Nothing counts as selected while it goes in, so it
+ * neither joins a layer nor makes one.
  */
 export const addOverEdit = (
   photo: Photo,
@@ -59,27 +82,8 @@ export const addOverEdit = (
 ): Edit<string> | null =>
   insertStep(
     { ...photo, selection: { kind: 'output' } },
-    { ...choice, index: overIndex(photo), others },
+    { ...choice, index: indexOf(photo, choice.toolId), others },
   );
-
-/** The photo's own step, selected, and shown again if it was hidden. */
-export const pickOwnEdit = (photo: Photo, own: Step): Edit<string> => ({
-  label: `Show ${getTool(own.toolId)?.name ?? own.toolId}`,
-  steps: own.enabled
-    ? photo.steps
-    : photo.steps.map((step) =>
-        step.id === own.id ? { ...step, enabled: true } : step,
-      ),
-  selection: { kind: 'step', stepId: own.id },
-  result: own.id,
-});
-
-/** The photo's own layers: there is one of each (its light and color change the first). */
-const PHOTO_OWN: readonly string[] = [
-  PHOTO_LAYERS.adjust,
-  PHOTO_LAYERS.tone,
-  PHOTO_LAYERS.vignette,
-];
 
 /**
  * Lays an adjustment or effect over the selection and picks it alone. One
@@ -89,12 +93,9 @@ export function addOver(
   photoId: string,
   choice: { toolId: string; values?: FormValues },
 ): boolean {
-  const added = usePhotoStore.getState().edit(photoId, (photo, others) => {
-    const own = PHOTO_OWN.includes(choice.toolId)
-      ? ownStep(photo, choice.toolId)
-      : undefined;
-    return own ? pickOwnEdit(photo, own) : addOverEdit(photo, choice, others);
-  });
+  const added = usePhotoStore
+    .getState()
+    .edit(photoId, (photo, others) => addOverEdit(photo, choice, others));
   if (!added) return false;
   usePicked.getState().clear();
   return true;

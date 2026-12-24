@@ -5,6 +5,7 @@ import {
   developRawEdit,
   type Edit,
   groupChain,
+  ownStep,
   type PhotoDocument,
   type Selection,
   settle,
@@ -14,11 +15,7 @@ import {
 import type { Photo } from '@photo/editor';
 import { describe, expect, test } from 'vitest';
 
-import {
-  addOverEdit,
-  overIndex,
-  pickOwnEdit,
-} from '../src/features/add-items/model/over';
+import { addOverEdit, overIndex } from '../src/features/add-items/model/over';
 
 const EMPTY: PhotoDocument = {
   steps: [],
@@ -209,14 +206,58 @@ describe('where an adjustment goes', () => {
   });
 });
 
-describe('the photo’s own adjustment, there already', () => {
-  test('is picked, shown again, and nothing is added', () => {
-    const photo = made();
-    const at = photo.steps.findIndex((each) => each.toolId === 'layer:adjust');
-    const hidden = after(photo, toggleStep(photo, at));
-    expect(hidden.steps[at].enabled).toBe(false);
-    const now = after(hidden, pickOwnEdit(hidden as Photo, hidden.steps[at]));
-    expect(now.steps).toEqual(photo.steps);
-    expect(now.selection).toEqual(step(photo, 'layer:adjust'));
+describe('the photo’s own settings from the sheet', () => {
+  const lays = (photo: PhotoDocument, toolId: string, selection: Selection) => {
+    const before = { ...photo, selection };
+    return after(before, addOverEdit(before as Photo, { toolId }, []));
+  };
+  const tools = (photo: PhotoDocument) => photo.steps.map((s) => s.toolId);
+  const OWN = ['layer:adjust', 'layer:tone', 'layer:vignette'];
+
+  test('the first of each goes where the panel puts it, whatever came first', () => {
+    for (const selection of ['photo', 'last added', 'nothing'] as const) {
+      let photo = add(EMPTY, 'layer:crop');
+      for (const toolId of ['layer:vignette', 'layer:tone', 'layer:adjust']) {
+        photo = lays(
+          photo,
+          toolId,
+          selection === 'photo'
+            ? { kind: 'source' }
+            : selection === 'nothing'
+              ? { kind: 'output' }
+              : photo.selection,
+        );
+      }
+      expect(tools(photo), selection).toEqual(['layer:crop', ...OWN]);
+    }
+  });
+
+  test('another of each is laid over, the photo’s own as it was', () => {
+    let photo = add(EMPTY, 'layer:text', 'Text');
+    const text = photo.steps.map((s) => s.toolId);
+    for (const toolId of OWN) photo = lays(photo, toolId, { kind: 'source' });
+    const first = OWN.map((toolId) => ownStep(photo, toolId)?.id);
+    expect(tools(photo)).toEqual([...OWN, ...text]);
+    for (const toolId of OWN) {
+      photo = lays(photo, toolId, step(photo, 'layer:text'));
+    }
+    expect(tools(photo).filter((id) => OWN.includes(id))).toHaveLength(6);
+    expect(tools(photo).slice(0, 3)).toEqual(OWN);
+    for (const toolId of OWN) photo = lays(photo, toolId, { kind: 'source' });
+    expect(tools(photo).filter((id) => OWN.includes(id))).toHaveLength(9);
+    expect(OWN.map((toolId) => ownStep(photo, toolId)?.id)).toEqual(first);
+  });
+
+  test('over what was laid on the photo by hand: right over that', () => {
+    let photo = add(EMPTY, 'layer:vignette');
+    photo = add(photo, 'layer:blur');
+    expect(
+      tools(lays(photo, 'layer:adjust', step(photo, 'layer:blur'))),
+    ).toEqual(['layer:vignette', 'layer:blur', 'layer:adjust']);
+    expect(tools(lays(photo, 'layer:adjust', { kind: 'source' }))).toEqual([
+      'layer:adjust',
+      'layer:vignette',
+      'layer:blur',
+    ]);
   });
 });

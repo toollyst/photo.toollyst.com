@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { openGroup } from './column';
 import {
   callTool,
   expect,
@@ -102,7 +103,7 @@ test('T puts text in the middle, and its bar changes the words, the font and the
   await expectNoCutText(page, 'text bar');
 });
 
-test('the photo’s light and color, eight settings always there, and Reset in one undo', async ({
+test('the photo’s light and color, its settings always there, and Reset in one undo', async ({
   page,
 }) => {
   const { selectionBar, layerRows } = ui(page);
@@ -113,12 +114,14 @@ test('the photo’s light and color, eight settings always there, and Reset in o
   const light = selectionBar.getByRole('region', { name: 'Light and color' });
   const number = (name: string) =>
     light.getByRole('spinbutton', { name, exact: true });
+  await openGroup(page, 'Effects');
   for (const name of [
+    'Exposure',
     'Brightness',
     'Contrast',
     'Highlights',
     'Shadows',
-    'Warmth',
+    'Temperature',
     'Tint',
     'Saturation',
     'Vignette',

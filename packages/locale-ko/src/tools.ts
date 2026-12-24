@@ -35,7 +35,6 @@ export const tools: Messages = {
   Gray: '회색',
   Vivid: '비비드',
   'Vivid {{slider-end}}': '생생하게',
-  Warmth: '따뜻함',
   Cooler: '차갑게',
   Warmer: '따뜻하게',
   Adjust: '보정',

@@ -1,0 +1,237 @@
+import {
+  type DevelopKey,
+  leftOvers,
+  type OwnValue,
+  type PhotoDocument,
+  RAW_TOOL,
+  toolOfValue,
+} from '@photo/doc';
+import { msg } from '@photo/editor';
+import {
+  defaultValues,
+  fieldSpec,
+  type PropSpec,
+  sameData,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
+
+/*
+ * What the develop panel has, in order: groups of the photo's own values,
+ * each in one place. A new group, or a value in one, is a line here: the
+ * curve and levels, then color mixing, detail and noise, then the lens go
+ * between Effects and Calibration; the grain after the vignette.
+ */
+
+/** One value of the panel. */
+export type DevelopRow = {
+  toolId: string;
+  key: string;
+  /** Its name, in English, where its layer's own says too little here. */
+  name?: string;
+  /** The shorter one shown in its group; the whole one is read. */
+  short?: string;
+  /** What it starts at here; its layer's default when left out. */
+  start?: unknown;
+  /** Its slider's band of color. */
+  track?: string;
+};
+
+export type DevelopGroup = {
+  id: string;
+  label: string;
+  /** Open until folded by hand. */
+  open: boolean;
+  rows: readonly DevelopRow[];
+  /** More of its last value, folded under it. */
+  more?: { id: string; label: string; rows: readonly DevelopRow[] };
+};
+
+const { adjust, presence, calibration, vignette } = PHOTO_LAYERS;
+
+/** The look under every value, on Light's own line, and how much of it. */
+export const PROFILE: DevelopRow = { toolId: adjust, key: 'profile' };
+export const PROFILE_AMOUNT: DevelopRow = {
+  toolId: adjust,
+  key: 'profileAmount',
+  name: msg('Profile amount'),
+};
+
+/** A value that a RAW has on its camera's data. */
+const placed = (
+  key: DevelopKey,
+  raw: boolean,
+  more: Partial<DevelopRow> = {},
+): DevelopRow => ({ toolId: toolOfValue(key, raw), key, ...more });
+
+const groupsFor = (raw: boolean): readonly DevelopGroup[] => [
+  {
+    id: 'light',
+    label: msg('Light'),
+    open: true,
+    rows: [
+      placed('exposure', raw),
+      placed('contrast', raw),
+      placed('highlights', raw),
+      placed('shadows', raw),
+      placed('whites', raw),
+      placed('blacks', raw),
+      { toolId: adjust, key: 'brightness' },
+      ...(raw ? [{ toolId: RAW_TOOL, key: 'auto' }] : []),
+    ],
+  },
+  {
+    id: 'color',
+    label: msg('Color'),
+    open: true,
+    rows: [
+      placed('temperature', raw, { track: 'band-temperature' }),
+      placed('tint', raw, { track: 'band-tint' }),
+      placed('vibrance', raw, { track: 'band-color' }),
+      placed('saturation', raw, { track: 'band-color' }),
+    ],
+  },
+  {
+    id: 'effects',
+    label: msg('Effects'),
+    open: false,
+    rows: [
+      { toolId: presence, key: 'texture' },
+      { toolId: presence, key: 'clarity' },
+      { toolId: presence, key: 'dehaze' },
+      // None until it is moved, though its layer starts with some.
+      { toolId: vignette, key: 'amount', name: msg('Vignette'), start: 0 },
+    ],
+    more: {
+      id: 'vignette',
+      label: msg('Vignette details'),
+      rows: [
+        {
+          toolId: vignette,
+          key: 'style',
+          name: msg('Vignette style'),
+          short: msg('Style'),
+        },
+        {
+          toolId: vignette,
+          key: 'size',
+          name: msg('Vignette size'),
+          short: msg('Size'),
+        },
+        {
+          toolId: vignette,
+          key: 'softness',
+          name: msg('Vignette softness'),
+          short: msg('Softness'),
+        },
+        {
+          toolId: vignette,
+          key: 'roundness',
+          name: msg('Vignette roundness'),
+          short: msg('Roundness'),
+        },
+        {
+          toolId: vignette,
+          key: 'highlights',
+          name: msg('Vignette highlights'),
+          short: msg('Highlights'),
+        },
+      ],
+    },
+  },
+  {
+    id: 'calibration',
+    label: msg('Calibration'),
+    open: false,
+    rows: [
+      'shadowsTint',
+      'redHue',
+      'redSaturation',
+      'greenHue',
+      'greenSaturation',
+      'blueHue',
+      'blueSaturation',
+    ].map((key) => ({ toolId: calibration, key })),
+  },
+];
+
+const GROUPS = { raw: groupsFor(true), photo: groupsFor(false) };
+
+/** The panel's groups, for a photo opened from a RAW file or any other. */
+export const developGroups = (raw: boolean) =>
+  raw ? GROUPS.raw : GROUPS.photo;
+
+/** A group's values, those folded under its last with them. */
+export const rowsOf = ({ rows, more }: DevelopGroup): readonly DevelopRow[] =>
+  more ? [...rows, ...more.rows] : rows;
+
+/** Every value of the panel. */
+export const allRows = (raw: boolean): DevelopRow[] => [
+  PROFILE,
+  PROFILE_AMOUNT,
+  ...developGroups(raw).flatMap(rowsOf),
+];
+
+/** The layers the panel's values are on. */
+export const developTools = (raw: boolean): string[] => [
+  ...new Set([
+    ...allRows(raw).map(({ toolId }) => toolId),
+    ...(raw ? [adjust] : []),
+  ]),
+];
+
+export const startOf = ({ toolId, key, start }: DevelopRow): unknown => {
+  if (start !== undefined) return start;
+  const tool = getTool(toolId);
+  return tool && defaultValues(tool)[key];
+};
+
+/** What a new layer of `toolId` has besides the value that brings it, where the panel starts it otherwise. */
+export const startsOf = (toolId: string): Record<string, unknown> =>
+  Object.fromEntries(
+    allRows(false).flatMap(({ toolId: of, key, start }) =>
+      of === toolId && start !== undefined ? [[key, start]] : [],
+    ),
+  );
+
+/** A value's control: its layer's, always a slider for a number, its words the panel's. */
+export function specOf({ toolId, key, name }: DevelopRow): PropSpec | null {
+  const tool = getTool(toolId);
+  const spec = tool && fieldSpec(tool, key);
+  if (!spec) return null;
+  return {
+    ...spec,
+    ...(name ? { label: name } : {}),
+    // The switch alone needs a word on what it does.
+    hint: spec.type === 'boolean' ? spec.hint : undefined,
+    ...(spec.type === 'number' ? { slider: true } : {}),
+  } as PropSpec;
+}
+
+/** Whether a value stands in the panel now: some do only beside another (a profile's amount). */
+export function isShown(
+  row: DevelopRow,
+  values: Readonly<Record<string, unknown>>,
+): boolean {
+  const spec = specOf(row);
+  return !!spec && (!spec.visible || spec.visible(values));
+}
+
+/** The values of rows put back to where the panel starts them, for doc's resets. */
+export const startValues = (rows: readonly DevelopRow[]): OwnValue[] =>
+  rows.map((row) => ({
+    toolId: row.toolId,
+    key: row.key,
+    value: startOf(row),
+  }));
+
+/** The second places of a RAW's values that have something in them, by the row they stand under. */
+export const secondsOf = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  raw: boolean,
+): ReadonlyMap<string, OwnValue> =>
+  new Map(raw ? leftOvers(photo).map((each) => [each.key, each]) : []);
+
+export const isChanged = (row: DevelopRow, value: unknown): boolean =>
+  !sameData(value, startOf(row));

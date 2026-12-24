@@ -3,12 +3,25 @@ import {
   hasPlacedLayers,
   insertBeforeSizing,
   ownStep,
+  type Step,
 } from '@photo/doc';
 import { type Photo, translate, usePhotoStore, usePicked } from '@photo/editor';
+import { getTool } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 
 import { FRAMING_TOOL } from '../../../shared/lib/size-steps';
-import { pickOwnEdit } from './over';
+
+/** The photo's own step, selected, and shown again if it was hidden. */
+const pickOwnEdit = (photo: Photo, own: Step): Edit<string> => ({
+  label: `Show ${getTool(own.toolId)?.name ?? own.toolId}`,
+  steps: own.enabled
+    ? photo.steps
+    : photo.steps.map((step) =>
+        step.id === own.id ? { ...step, enabled: true } : step,
+      ),
+  selection: { kind: 'step', stepId: own.id },
+  result: own.id,
+});
 
 /**
  * The photo framed round its subject: before its image size, so the size

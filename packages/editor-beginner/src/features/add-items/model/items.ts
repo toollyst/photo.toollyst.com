@@ -39,10 +39,10 @@ import type { ComponentType } from 'react';
 import {
   ensurePhotoStep,
   PHOTO_LAYERS,
+  showPhotoValues,
 } from '../../../shared/lib/photo-layers';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { openImageSize } from '../../../shared/model/image-size';
-import { addCameraRaw } from './camera-raw';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
 import { addFraming } from './framing';
@@ -81,7 +81,7 @@ export type AddItem = {
   options?: string[];
   /** The layer it is one choice of, found by its name too: Filter gallery. */
   of?: string;
-  /** What must be there first: another open photo, a camera RAW original. */
+  /** What must be there first: another open photo, a photo from a RAW file. */
   needs?: 'photo' | 'raw';
   /** What its tile's small picture is drawn with; its icon without. */
   preview?: { toolId: string; values?: FormValues };
@@ -465,7 +465,7 @@ const filterGroups = FILTER_GROUPS.map((group) => ({
   items: tilesOf(group).map(({ kind, variant }) => filterItem(kind, variant)),
 }));
 
-/** The photo developed again from its camera data: a feature, not a menu's layer. */
+/** The way to a RAW photo's settings by their name: nothing is added. */
 const rawItem: AddItem = {
   id: 'adjustment:raw',
   kind: 'raw',
@@ -474,7 +474,10 @@ const rawItem: AddItem = {
   draggable: false,
   words: WORDS.raw,
   needs: 'raw',
-  add: addCameraRaw,
+  add: (photoId) => {
+    showPhotoValues(photoId);
+    return true;
+  },
 };
 
 /**

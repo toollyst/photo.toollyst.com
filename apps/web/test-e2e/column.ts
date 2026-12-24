@@ -33,6 +33,20 @@ export async function closeValues(page: Page) {
   await expect(column).toHaveCount(0);
 }
 
+/** A group of the photo's own values (Light, Effects …), opened if it is folded. */
+export async function openGroup(page: Page, name: string) {
+  const group = (await openValues(page)).getByRole('region', {
+    name,
+    exact: true,
+  });
+  const button = group.locator('h3 button');
+  if ((await button.getAttribute('aria-expanded')) !== 'true') {
+    await button.click();
+    await settle(page);
+  }
+  return group;
+}
+
 /** One of the photo's own tools, from its tile. */
 export async function takePhotoTool(page: Page, name: string) {
   await closeValues(page);

@@ -22,6 +22,8 @@ export const PHOTO_LAYERS = {
   crop: 'layer:crop',
   adjust: 'layer:adjust',
   tone: 'layer:tone',
+  presence: 'layer:presence',
+  calibration: 'layer:calibration',
   vignette: 'layer:vignette',
   turn: 'layer:transform',
   cutout: 'layer:cutout',
@@ -73,20 +75,6 @@ export function setPhotoProp(
     .edit(photoId, (photo, others) =>
       setToolProp(photo, { toolId, path, value, index, others }),
     );
-}
-
-/** Puts a prop of the photo's own layer back, one undo of its own right after a drag too. */
-export function resetPhotoProp(photoId: string, toolId: string, path: string) {
-  usePhotoStore.getState().edit(photoId, (photo, others) => {
-    if (!ownStep(photo, toolId)) return null;
-    const edit = setToolProp(photo, {
-      toolId,
-      path,
-      value: 0,
-      others,
-    });
-    return edit && { ...edit, key: undefined, live: undefined };
-  });
 }
 
 /**

@@ -1,6 +1,5 @@
 export { photoPictures } from './lib/photo-pictures';
 export { TilePictures } from './lib/tile-picture';
-export { canDevelop, useDeveloping } from './model/camera-raw';
 export {
   ADD_DRAG_TYPE,
   ADD_ITEMS,

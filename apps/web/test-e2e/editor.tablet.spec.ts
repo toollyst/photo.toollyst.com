@@ -41,8 +41,8 @@ test('the column stands under the photo, the dock over it, for a finger', async 
   expect(stack.width).toBe(220);
   expect(stack.x).toBe(0);
   expect(over.y + over.height).toBe(below.y - 20);
-  // All eight of the photo's values in it, a little to scroll at the most.
-  for (const name of ['Brightness', 'Warmth', 'Contrast', 'Tint']) {
+  // The first of the photo's values in it, two by two, nothing to scroll.
+  for (const name of ['Exposure', 'Contrast', 'Highlights', 'Shadows']) {
     await expect(
       column.getByRole('spinbutton', { name, exact: true }),
     ).toBeInViewport({ ratio: 1 });

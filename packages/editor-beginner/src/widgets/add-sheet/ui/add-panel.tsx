@@ -1,6 +1,13 @@
 'use client';
 
-import { cn, msg, useIsPhone, usePhotoStore, useT } from '@photo/editor';
+import {
+  cn,
+  isRawPhoto,
+  msg,
+  useIsPhone,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
 import { ensureFont } from '@photo/engine';
 import { Input } from '@photo/ui/components/input';
 import {
@@ -27,12 +34,10 @@ import {
   ADD_TABS,
   type AddItem,
   addItem,
-  canDevelop,
   findItems,
   moveIn,
   recentItems,
   type TilePictures,
-  useDeveloping,
 } from '../../../features/add-items';
 import { useBeginner } from '../../../shared/model/beginner';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
@@ -101,8 +106,6 @@ export function AddPanel({
   const [said, setSaid] = useState('');
 
   const alone = usePhotoStore((s) => !s.order.some((id) => id !== photoId));
-  const photo = usePhotoStore((s) => s.photos[photoId]);
-  const developing = useDeveloping((s) => s.ids.includes(photoId));
 
   const tabs = [
     ...(recent.length
@@ -150,7 +153,7 @@ export function AddPanel({
 
   const reasonOf = (item: AddItem): string | null => {
     if (item.needs === 'photo' && alone) return t('Open another photo first');
-    if (item.needs === 'raw' && !(photo && canDevelop(photo))) {
+    if (item.needs === 'raw' && !isRawPhoto(photoId)) {
       return t('Open a RAW photo first');
     }
     return null;
@@ -160,13 +163,6 @@ export function AddPanel({
     const reason = reasonOf(item);
     if (reason) {
       setSaid(reason);
-      return;
-    }
-    if (item.needs === 'raw') {
-      // Developing takes a while: the sheet stays, and says so if it fails.
-      void addItem(photoId, item).then((added) => {
-        if (added) closeSheet(photoId);
-      });
       return;
     }
     // From a tab with headings, the next time opens there; else as ever.
@@ -240,7 +236,6 @@ export function AddPanel({
         item={item}
         pictures={pictures}
         reason={reasonOf(item)}
-        busy={item.needs === 'raw' && developing}
         option={
           finding
             ? { id: optionId(index), selected: index === active }

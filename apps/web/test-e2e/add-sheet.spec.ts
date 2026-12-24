@@ -176,58 +176,45 @@ test.describe('over a photo', () => {
       await page.keyboard.press('Delete');
       await expect.poll(() => toolIds(page), typed).toEqual(before);
     }
-    // One already there, picked instead of added.
+    // A second of the photo's own kind: laid over, and Delete takes that one.
     await addByTyping(page, 'brightness');
+    const withOne = await steps(page);
     await pickBoth();
     await addByTyping(page, 'brightness');
+    await expect
+      .poll(async () => (await steps(page)).length)
+      .toBe(withOne.length + 1);
     await page.keyboard.press('Delete');
-    await expect.poll(() => toolIds(page)).toEqual(before);
+    await expect.poll(() => steps(page)).toEqual(withOne);
   });
 
-  test('the photo’s own three show their settings, once each, then the next one’s', async ({
+  test('the photo’s own three go on again and again, each picked with its settings', async ({
     page,
   }) => {
     const { selectionBar, layerRows } = ui(page);
-    for (const name of [
-      'Brightness & color',
-      'Highlights & shadows',
-      'Vignette',
-    ]) {
-      for (const _ of ['added', 'there already']) {
+    const three = {
+      'Brightness & color': 'layer:adjust',
+      'Highlights & shadows': 'layer:tone',
+      Vignette: 'layer:vignette',
+    };
+    for (const name of Object.keys(three)) {
+      for (const _ of ['the photo’s own', 'over it']) {
         const sheet = await openAdd(page);
         await search(sheet).fill(name);
         await sheet.getByRole('option', { name }).click();
         await expect(selectionBar.getByRole('region', { name })).toBeVisible();
       }
     }
-    expect((await toolIds(page)).sort()).toEqual([
-      'layer:adjust',
-      'layer:tone',
-      'layer:vignette',
-    ]);
-    // Hidden, it is shown again, in one undo.
-    const { stepId } =
-      (await steps(page)).find((row) => row.toolId === 'layer:tone') ?? {};
-    await callTool(
-      page,
-      'set_hidden',
-      { photoId: null, id: stepId, hidden: true },
-      'auto',
+    expect((await toolIds(page)).sort()).toEqual(
+      Object.values(three).flatMap((toolId) => [toolId, toolId]),
     );
-    const isHidden = async () =>
-      (await steps(page)).find((row) => row.stepId === stepId)?.hidden === true;
-    expect(await isHidden()).toBe(true);
-    await addByTyping(page, 'highlights & shadows');
-    expect(await isHidden()).toBe(false);
-    await undo(page);
-    await expect.poll(isHidden).toBe(true);
 
     await addByTyping(page, 'curves');
     await expect(
       selectionBar.getByRole('region', { name: 'Curves' }),
     ).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(layerRows).toHaveCount(5);
+    await expect(layerRows).toHaveCount(8);
   });
 
   test('a layer with nothing to set shows its name and ⋯, and goes from there', async ({
@@ -674,11 +661,11 @@ async function openRaw(page: Page) {
   ]);
 }
 
-test('Camera RAW on a photo opened from one: added, picked, one undo', async ({
+test('Camera RAW on a photo opened from one: the photo’s values, no layer', async ({
   page,
 }) => {
   await openRaw(page);
-  expect(await toolIds(page)).toEqual([]);
+  await addByTyping(page, 'curves');
   const sheet = await openAdd(page);
   await sheet.getByRole('tab', { name: 'Adjustments' }).click();
   const tile = sheet.getByRole('button', { name: 'Camera RAW' });
@@ -686,33 +673,27 @@ test('Camera RAW on a photo opened from one: added, picked, one undo', async ({
   await expect(tile).toHaveText('Camera RAW');
   await tile.click();
   await expect(sheet).toBeHidden();
-  const bar = ui(page).selectionBar.getByRole('region', { name: 'Camera RAW' });
-  await expect(bar.getByRole('spinbutton', { name: 'Exposure' })).toBeVisible();
-  expect(await toolIds(page)).toEqual(['layer:raw']);
-  // Again: the one there, none added.
-  await addByTyping(page, 'camera raw');
-  await expect(bar).toBeVisible();
-  expect(await toolIds(page)).toEqual(['layer:raw']);
-  await undo(page);
-  expect(await toolIds(page)).toEqual([]);
-});
+  const { selectionBar } = ui(page);
+  await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
+  const exposure = selectionBar.getByRole('spinbutton', { name: 'Exposure' });
+  await expect(exposure).toBeVisible();
+  expect(await toolIds(page)).toEqual(['layer:curve']);
+  await exposure.fill('-1');
+  await expect.poll(() => toolIds(page)).toEqual(['layer:raw', 'layer:curve']);
 
-test('Camera RAW there already: picked with its values, none added', async ({
-  page,
-}) => {
-  await openRaw(page);
+  // Its step picked by an agent: its values, and not the data they are on.
+  const { stepId } = (await steps(page))[0];
   await callTool(
     page,
-    'add_layer',
-    { photoId: null, toolId: 'layer:raw', values: null, layerId: null },
+    'select',
+    { photoId: null, id: stepId, same: null },
     'auto',
   );
-  await addByTyping(page, 'curves');
-  await addByTyping(page, 'camera raw');
-  const bar = ui(page).selectionBar.getByRole('region', { name: 'Camera RAW' });
-  await expect(bar).toBeVisible();
-  await expect(bar.getByRole('spinbutton', { name: 'Exposure' })).toBeVisible();
-  expect(await toolIds(page)).toEqual(['layer:raw', 'layer:curve']);
+  const raw = selectionBar.getByRole('region', { name: 'Camera RAW' });
+  await expect(raw.getByRole('spinbutton', { name: 'Exposure' })).toHaveValue(
+    '-1',
+  );
+  await expect(raw).not.toContainText('Camera data');
 });
 
 for (const [language, path, add] of [

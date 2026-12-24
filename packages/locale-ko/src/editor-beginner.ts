@@ -79,11 +79,6 @@ export const editorBeginner: Messages = {
   'Search what to add': '추가할 것 검색',
   'What to add': '추가할 것',
   'Open a RAW photo first': '먼저 RAW 사진을 여세요',
-  'Couldn’t develop the RAW photo': 'RAW 사진을 현상하지 못했습니다',
-  'Its RAW file can’t be read on this device.':
-    '이 기기에서 RAW 파일을 읽을 수 없습니다.',
-  'Check your connection and that the file is still there.':
-    '연결을 확인하고 파일이 그대로 있는지 확인하세요.',
   Close: '닫기',
 
   // features/add-items: other words a layer is found by, commas between.
@@ -296,6 +291,26 @@ export const editorBeginner: Messages = {
   '{count} selected': '{count}개 고름',
   'Photo tools': '사진 도구',
   'Light and color': '빛과 색',
+  // features/develop: the photo's own values
+  'Light {{group}}': '빛',
+  'Profile amount': '프로필 양',
+  'Auto white balance': '자동 화이트 밸런스',
+  'Vignette details': '비네팅 자세히',
+  'Vignette style': '비네팅 스타일',
+  'Vignette size': '비네팅 크기',
+  'Vignette softness': '비네팅 부드러움',
+  'Vignette roundness': '비네팅 둥글기',
+  'Vignette highlights': '비네팅 하이라이트',
+  '{name} in {layer}': '{layer}의 {name}',
+  'Hidden or locked: {layers}. The values stay as they are.':
+    '숨기거나 잠근 레이어: {layers}. 값은 그대로입니다.',
+  'Turn back on': '다시 켜기',
+  'Reading the camera’s data…': '카메라 데이터 읽는 중…',
+  'Exposure, temperature and tint wait for it.':
+    '노출, 색온도, 틴트는 그때까지 움직일 수 없습니다.',
+  // features/white-balance-tool
+  'Pick what should be gray': '회색이어야 할 곳 고르기',
+  'Nothing here': '비어 있음',
   'What is on it': '안에 든 것',
   'Paint on it': '여기에 칠하기',
   'Open photos': '열린 사진',

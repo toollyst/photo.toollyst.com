@@ -304,9 +304,14 @@ export {
 } from './features/snapshots';
 export { photoSpots, spotView } from './features/spots';
 export {
+  RESET_ROOM,
+  ResetButton,
   Setting,
+  SettingGroupSection,
   SettingRows,
+  setGroupsOpen,
   ToolForm,
+  useOpenGroups,
   ValueRow,
 } from './features/step-form';
 export {

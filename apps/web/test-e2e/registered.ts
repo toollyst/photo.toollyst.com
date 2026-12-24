@@ -96,7 +96,16 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       await listed.evaluateAll((all) =>
         all.map((each) => each.getAttribute('data-tool')),
       ),
-    ).toEqual(['select', 'hand', 'brush', 'text', 'test', 'erase', 'crop']);
+    ).toEqual([
+      'select',
+      'hand',
+      'brush',
+      'text',
+      'test',
+      'erase',
+      'crop',
+      'white-balance',
+    ]);
     await expect(column.getByRole('heading', { level: 3 }).first()).toHaveText(
       'Tools',
     );

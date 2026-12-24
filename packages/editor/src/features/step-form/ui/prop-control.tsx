@@ -82,12 +82,17 @@ function NumberControl({
   );
 }
 
-/** A number's slider, the full width of the form under its name and value. */
+/**
+ * A number's slider, the full width of the form under its name and value.
+ * `track`: a band of color that says which way it goes (`band-*`), in place
+ * of how far it is from its end.
+ */
 function NumberSlider({
   spec,
   value,
   onChange,
-}: Omit<ControlProps<NumberProp, number>, 'id'>) {
+  track,
+}: Omit<ControlProps<NumberProp, number>, 'id'> & { track?: string }) {
   const t = useT();
   return (
     <Slider
@@ -105,7 +110,12 @@ function NumberSlider({
       step={spec.step ?? 1}
       onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
       // Beside its number in the narrowest form, else the form's width.
-      className="col-span-2 min-w-0 flex-1"
+      className={cn(
+        'col-span-2 min-w-0 flex-1',
+        track &&
+          '**:data-[slot=slider-range]:bg-transparent **:data-[slot=slider-track]:bg-(image:--band)',
+        track,
+      )}
     />
   );
 }
@@ -870,6 +880,8 @@ type PropControlProps = {
    * props): a control that shows them reads them, e.g. a gradient's ends.
    */
   values?: Record<string, unknown>;
+  /** A slider's band of color (`NumberSlider`). */
+  track?: string;
 };
 
 /** The sibling colors a gradient's stops run between, when both are given. */
@@ -944,6 +956,7 @@ export function PropControl({
   aside,
   ref,
   values,
+  track,
 }: PropControlProps) {
   const t = useT();
   // Segments with long names need the form's width to stay on one line.
@@ -1037,7 +1050,12 @@ export function PropControl({
           label={whole}
           className="order-1 w-20 shrink-0 justify-self-end @min-[240px]:order-none"
         />
-        <NumberSlider spec={spec} value={Number(value)} onChange={onChange} />
+        <NumberSlider
+          spec={spec}
+          value={Number(value)}
+          onChange={onChange}
+          track={track}
+        />
         {aside}
       </div>
     );

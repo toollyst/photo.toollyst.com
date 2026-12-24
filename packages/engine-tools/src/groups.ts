@@ -43,6 +43,8 @@ type Layout = {
   more?: readonly Named[];
   /** Settings that say where it is, with its box. */
   placement?: readonly string[];
+  /** What the app made and no one sets by hand: in no group. */
+  hidden?: readonly string[];
 };
 
 /** Every setting of the kind that starts with one of these and is not in `but`. */
@@ -140,6 +142,8 @@ const drawn = (kind: string): Named[] => [
 
 /** The layouts: docs/features/editor-features.md has where each comes from. */
 const GROUPS: Readonly<Record<string, () => Layout>> = {
+  // Its camera data is read from the photo's file, not picked.
+  raw: () => ({ top: starting('raw', [''], ['linear']), hidden: ['linear'] }),
   'selective-color': () => ({
     top: { ...reds, keys: ['method', ...reds.keys] },
     more: [
@@ -494,6 +498,10 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
 
 /** The kinds that say their groups. */
 export const groupedKinds: readonly string[] = Object.keys(GROUPS);
+
+/** The settings of a kind that are in no group: no form shows them. */
+export const hiddenSettings = (kind: string): readonly string[] =>
+  GROUPS[kind]?.().hidden ?? [];
 
 const known = new Map<string, readonly SettingGroup[]>();
 

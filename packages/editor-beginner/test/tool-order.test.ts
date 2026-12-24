@@ -27,6 +27,7 @@ beforeEach(() =>
     held('erase', 'retouch'),
     held('pen', 'draw'),
     held('hand', 'select'),
+    held('dropper', 'color'),
   ]),
 );
 
@@ -38,7 +39,7 @@ test('the dock has all that points, and of what makes the last in hand', () => {
   expect(dock({ draw: 'pen' })).toEqual([[SELECT, 'hand'], ['pen']]);
 });
 
-test('every tool is listed once, as their tiles stand', () => {
+test('every tool is listed once, as their tiles stand, those without one last', () => {
   expect(toolsInOrder().map(({ id }) => id)).toEqual([
     SELECT,
     'hand',
@@ -46,5 +47,6 @@ test('every tool is listed once, as their tiles stand', () => {
     'pen',
     'erase',
     'crop',
+    'dropper',
   ]);
 });

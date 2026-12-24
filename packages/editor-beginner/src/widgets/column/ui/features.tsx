@@ -1,9 +1,10 @@
 'use client';
 
-import type { Feature } from '@photo/doc';
+import { type AutoPart, autoHeld, type Feature } from '@photo/doc';
 import {
   cn,
   type FeatureId,
+  isRawPhoto,
   type Photo,
   pressFeature,
   type Translate,
@@ -16,7 +17,7 @@ import {
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { WandSparklesIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import {
   type FeatureForm,
@@ -27,6 +28,7 @@ import {
   type FeatureGroup,
   featureGroups,
 } from '../../../shared/model/feature-list';
+import { triedHeld } from '../../../shared/model/held';
 import { useTarget } from '../../../shared/model/looking';
 import {
   closeView,
@@ -41,14 +43,17 @@ const BEFORE = ['auto-settings'] as const;
 function usePress(photoId: string) {
   const [running, setRunning] = useState<string | null>(null);
   const others = usePhotoStore((s) => s.tabs).filter((id) => id !== photoId);
-  const press = async (id: FeatureId) => {
+  /** `parts`: what of Auto; all of it when left out. */
+  const press = async (id: FeatureId, parts?: readonly AutoPart[]) => {
     if (running) return;
     const form = featureFormOf(id);
     if (form) return openView(photoId, id);
     setRunning(id);
     await (id === 'match-exposure'
       ? pressFeature(photoId, id, { to: others })
-      : pressFeature(photoId, id));
+      : id === 'auto-settings'
+        ? pressFeature(photoId, id, parts && { parts: [...parts] })
+        : pressFeature(photoId, id));
     setRunning(null);
   };
   return { running, press, others: others.length };
@@ -155,24 +160,63 @@ function Groups({
   ));
 }
 
-/** Auto, before the photo's values; nothing where it can't work. */
-export function AutoButton({ photo }: { photo: Photo }) {
-  const t = useT();
+/**
+ * Auto beside the values it sets, all of them or the `parts` given; nothing
+ * where it can't work. While a layer they are on is hidden or locked the
+ * panel says so, and it does nothing more.
+ */
+function Auto({
+  photo,
+  parts,
+  children,
+  ...button
+}: {
+  photo: Photo;
+  parts?: readonly AutoPart[];
+} & Pick<ComponentProps<typeof Button>, 'aria-label' | 'children'>) {
   const { running, press } = usePress(photo.id);
   const auto = useFeatures(photo.id, photo).find(({ id }) => id === BEFORE[0]);
   if (!auto) return null;
   return (
     <Button
+      {...button}
       size="sm"
       variant="secondary"
-      data-feature={auto.id}
+      // The feature's own button; a part of it is with its values.
+      data-feature={parts ? undefined : auto.id}
       aria-busy={running !== null}
-      onClick={() => press(BEFORE[0])}
+      onClick={() => {
+        const held = autoHeld(photo, isRawPhoto(photo.id), parts);
+        if (held.length) triedHeld();
+        else press(BEFORE[0], parts);
+      }}
       className="pointer-coarse:h-11"
     >
       <WandSparklesIcon />
-      {t(auto.name)}
+      {children}
     </Button>
+  );
+}
+
+/** Auto, before the photo's values. */
+export function AutoButton({ photo }: { photo: Photo }) {
+  const t = useT();
+  return <Auto photo={photo}>{t('Auto')}</Auto>;
+}
+
+const WHITE_BALANCE = ['white-balance'] as const;
+
+/** Auto for the white balance alone, on its line. */
+export function AutoWhiteBalance({ photo }: { photo: Photo }) {
+  const t = useT();
+  return (
+    <Auto
+      photo={photo}
+      parts={WHITE_BALANCE}
+      aria-label={t('Auto white balance')}
+    >
+      {t('Auto')}
+    </Auto>
   );
 }
 

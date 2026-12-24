@@ -35,6 +35,8 @@ export function SettingRows({
 /**
  * A named group of settings: its name folds and opens it, with how many
  * in it differ while it is folded, and beside it a reset of them all.
+ * `aside`: a pick of its own on the name's line, there folded too. `own`:
+ * its settings lay out their rows themselves.
  */
 export function SettingGroupSection({
   group,
@@ -42,24 +44,28 @@ export function SettingGroupSection({
   changed,
   onOpenChange,
   onReset,
+  aside,
+  own = false,
   children,
 }: {
-  group: SettingGroup & { label: string };
+  group: Pick<SettingGroup, 'id'> & { label: string };
   open: boolean;
   /** How many of its settings differ from the defaults. */
   changed: number;
   onOpenChange: (open: boolean) => void;
   onReset: () => void;
+  aside?: ReactNode;
+  own?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
   const trigger = useRef<HTMLButtonElement>(null);
-  const name = t(group.label);
+  const name = t(group.label, undefined, 'group');
   return (
     <section aria-label={name} className="border-t first:border-t-0">
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <div className={RESET_ROOM}>
-          <div className="relative grid grid-rows-[auto]">
+          <div className="@container relative grid grid-rows-[auto]">
             <h3>
               <CollapsibleTrigger
                 ref={trigger}
@@ -87,6 +93,12 @@ export function SettingGroupSection({
                 />
               </CollapsibleTrigger>
             </h3>
+            {aside ? (
+              // Over the name's button, which it can't be in, clear of its arrow.
+              <div className="pointer-events-none absolute inset-y-0 right-6 flex items-center *:pointer-events-auto">
+                {aside}
+              </div>
+            ) : null}
             {changed ? (
               <ResetButton
                 label={t('Reset {name} settings', { name: name.toLowerCase() })}
@@ -99,7 +111,7 @@ export function SettingGroupSection({
           </div>
         </div>
         <CollapsibleContent className="pt-1 pb-3">
-          <SettingRows>{children}</SettingRows>
+          {own ? children : <SettingRows>{children}</SettingRows>}
         </CollapsibleContent>
       </Collapsible>
     </section>

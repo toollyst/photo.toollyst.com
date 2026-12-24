@@ -2,7 +2,6 @@
 
 import { cn, useT } from '@photo/editor';
 import { fontFamilyOf } from '@photo/engine';
-import { Spinner } from '@photo/ui/components/spinner';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
@@ -106,7 +105,6 @@ export function Tile({
   item,
   pictures,
   reason,
-  busy,
   option,
   onAdd,
   onDropped,
@@ -115,8 +113,6 @@ export function Tile({
   pictures: TilePictures;
   /** Why it can't be added now, said already. */
   reason: string | null;
-  /** Being made now (a RAW developing). */
-  busy: boolean;
   /** In the search's results: picked by the arrow keys, not by Tab. */
   option?: { id: string; selected: boolean };
   onAdd: () => void;
@@ -125,9 +121,7 @@ export function Tile({
   const t = useT();
   const [dragged, setDragged] = useState(false);
   const Icon = item.icon;
-  const icon = busy ? (
-    <Spinner aria-hidden className="size-6 motion-reduce:animate-none" />
-  ) : item.font ? (
+  const icon = item.font ? (
     <FontLook font={item.font} />
   ) : Icon ? (
     <Icon
@@ -144,7 +138,6 @@ export function Tile({
         tabIndex: -1,
       })}
       aria-disabled={reason ? true : undefined}
-      aria-busy={busy || undefined}
       // The sheet gets out of the way while one is (`add-sheet.tsx`).
       data-dragged={dragged || undefined}
       draggable={item.draggable && !reason}

@@ -7,7 +7,12 @@ import {
 } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { groupedKinds, layerTools, settingGroups } from '../src';
+import {
+  groupedKinds,
+  hiddenSettings,
+  layerTools,
+  settingGroups,
+} from '../src';
 
 const kindOf = (tool: AnyTool) => tool.id.slice('layer:'.length);
 
@@ -38,9 +43,11 @@ const own = (kind: string) =>
 describe.each(layerTools.map((tool) => [kindOf(tool), tool] as const))(
   '%s',
   (kind, tool) => {
-    test('has every setting in one group, once', () => {
+    test('has every setting in one group, once, or says it is hidden', () => {
       const keys = settingGroups(kind).flatMap((group) => group.keys);
-      expect([...keys].sort()).toEqual(Object.keys(tool.fields).sort());
+      expect([...keys, ...hiddenSettings(kind)].sort()).toEqual(
+        Object.keys(tool.fields).sort(),
+      );
     });
 
     test('shortens only the names of its own settings', () => {
@@ -97,4 +104,17 @@ test('orders the groups: its own, then where it is, how it blends, its area, mas
   expect(labels('blur').slice(-2)).toEqual(['Blend', 'Area']);
   expect(labels('board').slice(-2)).toEqual(['Mask', 'Style']);
   expect(labels('selective-color')[0]).toBe('Reds');
+});
+
+test('hides a RAW’s camera data, which its file gives, and nothing else', () => {
+  expect(layerTools.flatMap((tool) => hiddenSettings(kindOf(tool)))).toEqual([
+    'linear',
+  ]);
+  expect(settingGroups('raw')[0].keys).toEqual([
+    'auto',
+    'exposure',
+    'highlights',
+    'temperature',
+    'tint',
+  ]);
 });

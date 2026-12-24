@@ -13,6 +13,13 @@
   --histogram-red: oklch(0.63 0.22 27);
   --histogram-green: oklch(0.65 0.18 145);
   --histogram-blue: oklch(0.55 0.2 260);
+  /* The ends of a color slider's track, by what each adds to the photo. */
+  --cast-blue: oklch(0.6 0.15 255);
+  --cast-yellow: oklch(0.8 0.15 85);
+  --cast-green: oklch(0.66 0.15 145);
+  --cast-magenta: oklch(0.62 0.19 335);
+  --cast-red: oklch(0.63 0.2 25);
+  --cast-none: oklch(0.78 0.004 264);
   /*
    * The studio's own tokens in light; `.dark` below sets the design's dark.
    * Faint is text too (counts, keys, notes): 4.5:1 or more on the page and
@@ -83,6 +90,12 @@
   --histogram-red: oklch(0.7 0.19 25);
   --histogram-green: oklch(0.75 0.17 145);
   --histogram-blue: oklch(0.68 0.16 255);
+  --cast-blue: oklch(0.58 0.14 255);
+  --cast-yellow: oklch(0.76 0.14 85);
+  --cast-green: oklch(0.62 0.14 145);
+  --cast-magenta: oklch(0.6 0.18 335);
+  --cast-red: oklch(0.6 0.19 25);
+  --cast-none: oklch(0.42 0.004 264);
 }
 
 /*
@@ -407,6 +420,40 @@
   background-color: var(--background);
   background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
   background-size: 22px 22px;
+}
+
+/*
+ * The track of a slider that moves color, from what its left end makes of
+ * the photo to its right one: cooler to warmer, greener to more magenta,
+ * gray to every color.
+ */
+@utility band-temperature {
+  --band: linear-gradient(
+    in oklab to right,
+    var(--cast-blue),
+    var(--cast-none),
+    var(--cast-yellow)
+  );
+}
+@utility band-tint {
+  --band: linear-gradient(
+    in oklab to right,
+    var(--cast-green),
+    var(--cast-none),
+    var(--cast-magenta)
+  );
+}
+@utility band-color {
+  --band:
+    linear-gradient(to right, var(--cast-none), transparent),
+    linear-gradient(
+      in oklab to right,
+      var(--cast-blue),
+      var(--cast-green),
+      var(--cast-yellow),
+      var(--cast-red),
+      var(--cast-magenta)
+    );
 }
 
 @theme inline {

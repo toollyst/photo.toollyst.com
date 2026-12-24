@@ -1,0 +1,370 @@
+'use client';
+
+import { type OwnValue, ownStepsByTool, RAW_TOOL, type Step } from '@photo/doc';
+import {
+  cn,
+  isRawPhoto,
+  lookAtCameraData,
+  type Photo,
+  RESET_ROOM,
+  ResetButton,
+  SettingGroupSection,
+  SettingRows,
+  setGroupsOpen,
+  useCameraData,
+  useOpenGroups,
+  useT,
+  ValueRow,
+} from '@photo/editor';
+import { defaultValues, sameData, valuesOf } from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+import { Button } from '@photo/ui/components/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@photo/ui/components/collapsible';
+import { ChevronDownIcon, RotateCcwIcon } from 'lucide-react';
+import { memo, type ReactNode, useEffect } from 'react';
+
+import {
+  allRows,
+  type DevelopGroup,
+  type DevelopRow,
+  developGroups,
+  developTools,
+  isChanged,
+  isShown,
+  PROFILE,
+  PROFILE_AMOUNT,
+  rowsOf,
+  secondsOf,
+  specOf,
+  startOf,
+  startValues,
+} from '../lib/groups';
+import { putBack, setValue } from '../model/change';
+import { HeldNote } from './held-note';
+import { ProfilePick } from './profile-pick';
+import { RawNote, RawReading } from './raw-note';
+import { WhiteBalance } from './white-balance';
+
+/** What the panel's folds are kept under on this device. */
+const FOLDS = 'develop';
+
+/** The values each of the photo's own layers has, by layer. */
+type Values = ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+
+const valuesByTool = (steps: ReadonlyMap<string, Step>): Values =>
+  new Map(
+    [...steps].flatMap(([toolId, step]) => {
+      const tool = getTool(toolId);
+      return tool ? [[toolId, valuesOf(tool, step)] as const] : [];
+    }),
+  );
+
+/** A value as the photo has it, or where it starts. */
+const valueAt = (values: Values, row: DevelopRow): unknown => {
+  const own = values.get(row.toolId);
+  return own ? own[row.key] : startOf(row);
+};
+
+/**
+ * One of the photo's own values: its slider, a mark and a reset while it is
+ * moved. Drawn again only when it changes, so a drag draws one row.
+ */
+const Value = memo(
+  function Value({
+    photoId,
+    row,
+    value,
+    linear,
+  }: {
+    photoId: string;
+    row: DevelopRow;
+    value: unknown;
+    /** The camera data a RAW's own are set on. */
+    linear: string | null;
+  }) {
+    const spec = specOf(row);
+    if (!spec) return null;
+    return (
+      <ValueRow
+        id={`photo-${photoId}-${row.toolId.slice('layer:'.length)}-${row.key}`}
+        field={row.key}
+        spec={spec}
+        short={row.short}
+        track={row.track}
+        value={value}
+        changed={isChanged(row, value) ? 'value' : undefined}
+        onChange={(next) => setValue(photoId, row, next, linear)}
+        onReset={() => putBack(photoId, startValues([row]))}
+      />
+    );
+  },
+  (a, b) =>
+    a.photoId === b.photoId &&
+    a.row === b.row &&
+    a.linear === b.linear &&
+    sameData(a.value, b.value),
+);
+
+/** The same value a second time, on the layer it isn't set on any more: what it is, to put back. */
+function Second({ photoId, second }: { photoId: string; second: OwnValue }) {
+  const t = useT();
+  const spec = specOf(second);
+  const tool = getTool(second.toolId);
+  if (!spec || !tool) return null;
+  const name = t('{name} in {layer}', {
+    name: t(spec.label),
+    layer: t(tool.name),
+  });
+  return (
+    <div
+      data-second={second.key}
+      className="relative col-span-2 grid grid-rows-[auto]"
+    >
+      <p className="m-0 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+        <span className="[overflow-wrap:anywhere]">{name}</span>
+        <output className="tabular-nums">{String(second.value)}</output>
+      </p>
+      <ResetButton
+        label={t('Reset {name}', { name: name.toLowerCase() }, 'setting')}
+        onClick={() => putBack(photoId, [{ ...second, value: 0 }])}
+      />
+    </div>
+  );
+}
+
+/**
+ * Values two by two where there is the width for it (under an upright
+ * tablet's photo), read line by line, the room of the resets between them.
+ */
+function Grid({ children }: { children: ReactNode }) {
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-y-2.5 @min-[32rem]:grid-cols-2">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** What the rows of a panel are drawn from. */
+type Shown = {
+  photoId: string;
+  values: Values;
+  /** Rows on camera data that isn't here can't be moved: it is read now, or wasn't. */
+  waiting: 'reading' | 'failed' | null;
+  linear: string | null;
+  seconds: ReturnType<typeof secondsOf>;
+};
+
+function Rows({
+  rows,
+  shown: { photoId, values, waiting, linear, seconds },
+}: {
+  rows: readonly DevelopRow[];
+  shown: Shown;
+}) {
+  return rows.map((row) => {
+    if (!isShown(row, values.get(row.toolId) ?? defaultsOf(row))) return null;
+    const second = seconds.get(row.key);
+    const off = !!waiting && row.toolId === RAW_TOOL;
+    return (
+      <SettingRows key={`${row.toolId} ${row.key}`}>
+        <div className="relative col-span-2 grid grid-cols-subgrid">
+          <div inert={off} className={cn('contents', off && '*:opacity-50')}>
+            <Value
+              photoId={photoId}
+              row={row}
+              value={valueAt(values, row)}
+              linear={linear}
+            />
+          </div>
+          {off && waiting === 'reading' && row.key === 'exposure' ? (
+            <RawReading />
+          ) : null}
+        </div>
+        {second && second.toolId !== row.toolId ? (
+          <Second photoId={photoId} second={second} />
+        ) : null}
+      </SettingRows>
+    );
+  });
+}
+
+/** The values beside a row while its layer isn't there. */
+const defaultsOf = ({ toolId }: DevelopRow): Record<string, unknown> => {
+  const tool = getTool(toolId);
+  return tool ? defaultValues(tool) : {};
+};
+
+/** How many of the rows are not where they start. */
+const changedIn = (rows: readonly DevelopRow[], values: Values) =>
+  rows.filter(
+    (row) => values.has(row.toolId) && isChanged(row, valueAt(values, row)),
+  ).length;
+
+/** More of a group's last value, folded under it. */
+function More({
+  more,
+  open,
+  onOpenChange,
+  changed,
+  children,
+}: {
+  more: NonNullable<DevelopGroup['more']>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  changed: number;
+  children: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange} className={RESET_ROOM}>
+      <CollapsibleTrigger className="mt-1.5 -ml-1.5 flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 pointer-coarse:h-11">
+        {t(more.label)}
+        {changed && !open ? (
+          <span className="sr-only">
+            {t('{count} changed', { count: changed })}
+          </span>
+        ) : null}
+        <ChevronDownIcon
+          className={cn(
+            'size-3.5 transition-transform motion-reduce:transition-none',
+            open && 'rotate-180',
+          )}
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="-mr-6 pt-2 pointer-coarse:-mr-11">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/**
+ * The photo's own light and color, in Lightroom's order: every value in one
+ * place, the one Auto, the white balance dropper and an agent set too. Each
+ * belongs to a layer of the photo's own, added as it is first moved. A photo
+ * opened from a RAW file has the same, its exposure and white balance on
+ * its camera's data, which is read as the panel shows it.
+ */
+export function Develop({
+  photo,
+  autoWhiteBalance,
+}: {
+  photo: Photo;
+  /** Auto for the white balance alone, where it can work. */
+  autoWhiteBalance: ReactNode;
+}) {
+  const t = useT();
+  const raw = isRawPhoto(photo.id);
+  const camera = useCameraData(photo.id);
+  useEffect(() => lookAtCameraData(photo.id), [photo.id]);
+  const opened = useOpenGroups(FOLDS);
+
+  const steps = ownStepsByTool(photo);
+  const values = valuesByTool(steps);
+  const linear = camera?.state === 'ready' ? camera.linear : null;
+  const seconds = secondsOf(photo, raw);
+  const shown: Shown = {
+    photoId: photo.id,
+    values,
+    waiting:
+      !raw || linear ? null : camera?.state === 'failed' ? 'failed' : 'reading',
+    linear,
+    seconds,
+  };
+  const rows = allRows(raw);
+  const all: OwnValue[] = [
+    ...startValues(rows),
+    // A RAW's second Highlights: Adjust's go with the layer.
+    ...(raw ? [{ toolId: RAW_TOOL, key: 'highlights', value: 0 }] : []),
+  ];
+  const tools = developTools(raw);
+  // A layer of theirs goes too, moved back by hand or not.
+  const changed =
+    seconds.size > 0 ||
+    changedIn(rows, values) > 0 ||
+    tools.some((toolId) => toolId !== RAW_TOOL && steps.has(toolId));
+
+  return (
+    <section aria-label={t('Light and color')} className="relative">
+      <HeldNote photo={photo} tools={tools} />
+      {camera?.state === 'failed' ? (
+        <RawNote photoId={photo.id} why={camera.why} />
+      ) : null}
+      {developGroups(raw).map((group) => {
+        const light = group.id === 'light';
+        const rows = [
+          ...(light ? [PROFILE, PROFILE_AMOUNT] : []),
+          ...rowsOf(group),
+        ];
+        const second = rows.flatMap(({ key }) => {
+          const each = seconds.get(key);
+          return each ? [{ ...each, value: 0 }] : [];
+        });
+        const back = [...startValues(rows), ...second];
+        return (
+          <SettingGroupSection
+            key={group.id}
+            group={group}
+            own
+            open={opened[group.id] ?? group.open}
+            changed={changedIn(rows, values) + second.length}
+            onOpenChange={(open) => setGroupsOpen(FOLDS, [group.id], open)}
+            onReset={() => putBack(photo.id, back)}
+            aside={
+              light ? (
+                <ProfilePick
+                  value={String(valueAt(values, PROFILE))}
+                  onChange={(next) => setValue(photo.id, PROFILE, next, null)}
+                />
+              ) : null
+            }
+          >
+            {group.id === 'color' ? (
+              <WhiteBalance photoId={photo.id} auto={autoWhiteBalance} />
+            ) : null}
+            <Grid>
+              {light ? <Rows rows={[PROFILE_AMOUNT]} shown={shown} /> : null}
+              <Rows rows={group.rows} shown={shown} />
+            </Grid>
+            {group.more ? (
+              <More
+                more={group.more}
+                open={opened[group.more.id] ?? false}
+                onOpenChange={(open) =>
+                  setGroupsOpen(FOLDS, [group.more?.id ?? ''], open)
+                }
+                changed={changedIn(group.more.rows, values)}
+              >
+                <Grid>
+                  <Rows rows={group.more.rows} shown={shown} />
+                </Grid>
+              </More>
+            ) : null}
+          </SettingGroupSection>
+        );
+      })}
+      <div className={RESET_ROOM}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          // Not `disabled`: it keeps the focus after it is used.
+          aria-disabled={!changed}
+          className="my-3 w-full aria-disabled:opacity-50 pointer-coarse:h-11"
+          onClick={() => {
+            if (changed) putBack(photo.id, all, { over: true });
+          }}
+        >
+          <RotateCcwIcon />
+          {t('Reset values')}
+        </Button>
+      </div>
+    </section>
+  );
+}

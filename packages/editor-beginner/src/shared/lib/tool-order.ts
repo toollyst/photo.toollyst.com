@@ -26,6 +26,11 @@ export function dockGroups(last: Partial<Record<ToolGroup, string>>): Tool[][] {
   return [inGroup(SELECT), making].filter((group) => group.length);
 }
 
-/** Every tool there is, in the order their tiles stand: the dock's, then the photo's. */
+/** Those whose button is with the photo's values: no tile. */
+const WITH_VALUES: readonly ToolGroup[] = ['color'];
+
+/** Every tool there is, in the order their tiles stand: the dock's, the photo's, then those without one. */
 export const toolsInOrder = (): Tool[] =>
-  ([SELECT, ...MAKING, ...PHOTO_GROUPS] as const).flatMap(inGroup);
+  ([SELECT, ...MAKING, ...PHOTO_GROUPS, ...WITH_VALUES] as const).flatMap(
+    inGroup,
+  );

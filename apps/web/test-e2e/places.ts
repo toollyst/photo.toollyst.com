@@ -6,6 +6,7 @@ import {
   closeValues,
   dragOn,
   onPhoto,
+  openGroup,
   openValues,
   pickStep,
   put,
@@ -35,7 +36,7 @@ import { sizeDialog } from './image-size';
 
 /** The table's rows, by number. */
 export const PLACES = {
-  1: 'the photo’s eight values and their reset',
+  1: 'the photo’s own values and their reset',
   2: 'Crop’s six ratios, turn, flip, straightening and frame',
   3: 'the person cut out, and the background brought back',
   4: 'Erase: painting, its size, starting over and Done',
@@ -132,13 +133,14 @@ async function more(page: Page, phone: boolean, action: string) {
 const CHECKS: Record<Place, Check> = {
   1: async (page) => {
     const column = await openValues(page);
+    await openGroup(page, 'Effects');
     const light = column.getByRole('region', { name: 'Light and color' });
     const values = [
       ['Brightness', 'layer:adjust', 'brightness', 11],
       ['Contrast', 'layer:adjust', 'contrast', 12],
       ['Highlights', 'layer:tone', 'highlights', 13],
       ['Shadows', 'layer:tone', 'shadows', 14],
-      ['Warmth', 'layer:adjust', 'temperature', 15],
+      ['Temperature', 'layer:adjust', 'temperature', 15],
       ['Tint', 'layer:adjust', 'tint', 16],
       ['Saturation', 'layer:adjust', 'saturation', 17],
       ['Vignette', 'layer:vignette', 'amount', -18],

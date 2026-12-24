@@ -12,7 +12,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { CutOut } from '../../../features/cut-out';
-import { LightAndColor } from '../../../features/light-and-color';
+import { Develop } from '../../../features/develop';
 import { ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { useTarget } from '../../../shared/model/looking';
@@ -21,6 +21,7 @@ import { BarChip } from '../../../shared/ui/glass';
 import {
   AllFeatures,
   AutoButton,
+  AutoWhiteBalance,
   FeatureList,
   FeatureValues,
 } from './features';
@@ -77,7 +78,10 @@ function TargetValues({ photo }: { photo: Photo }) {
           <AutoButton photo={photo} />
           <CutOut photo={photo} />
         </div>
-        <LightAndColor photo={photo} />
+        <Develop
+          photo={photo}
+          autoWhiteBalance={<AutoWhiteBalance photo={photo} />}
+        />
       </>
     );
   }

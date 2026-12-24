@@ -4,7 +4,13 @@ import {
   type Step,
   selectedThing,
 } from '@photo/doc';
-import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
+import {
+  type Photo,
+  toolOf,
+  useHeldTool,
+  usePhotoStore,
+  usePicked,
+} from '@photo/editor';
 import { create } from 'zustand';
 
 import { useManyPicked } from '../lib/use-many';
@@ -42,11 +48,17 @@ export function useTarget(photo: Photo): {
   const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NONE));
   const looking = useLooking();
   const step = selectedThing(photo);
-  const selected: Target | null = many
-    ? { kind: 'many', count: picked.length }
-    : step
-      ? { kind: 'step', step }
-      : null;
+  // A tool that sets the photo's values (the dropper) shows them, whatever
+  // is selected; it stays selected.
+  const held = toolOf(useHeldTool(photo.id));
+  const onPhoto = held?.kind === 'held' && held.on === 'photo' && !held.Options;
+  const selected: Target | null = onPhoto
+    ? null
+    : many
+      ? { kind: 'many', count: picked.length }
+      : step
+        ? { kind: 'step', step }
+        : null;
   const open = usePhotoStore((s) => s.tabs.length);
   const all: Target[] = [
     ...(selected ? [selected] : []),
@@ -57,7 +69,7 @@ export function useTarget(photo: Photo): {
     looking?.photoId === photo.id && looking.of === madeOf(photo, picked)
       ? looking.at
       : null;
-  const target = all.find(({ kind }) => kind === at) ?? all[0];
+  const target = (!onPhoto && all.find(({ kind }) => kind === at)) || all[0];
   return { target, others: all.filter((other) => other !== target) };
 }
 

@@ -16,7 +16,9 @@ export type ToolGroup =
   | 'area'
   | 'retouch'
   | 'reshape'
-  | 'crop';
+  | 'crop'
+  /** Of the photo's values: its button is beside them, not a tile. */
+  | 'color';
 
 type ToolBase = {
   id: string;
