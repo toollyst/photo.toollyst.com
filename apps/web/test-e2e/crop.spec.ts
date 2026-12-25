@@ -453,7 +453,7 @@ test('it is leveled by its own horizon, by a line drawn, or by the ruler, one un
   await button(page, 'Draw a line that should be level').click();
   await pull(page, along(0.1), along(0.9));
   await expect.poll(() => angleOf(page)).not.toBe(0);
-  expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.2);
+  expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.1);
   await expect(
     button(page, 'Draw a line that should be level'),
   ).toHaveAttribute('aria-pressed', 'false');
@@ -465,7 +465,7 @@ test('it is leveled by its own horizon, by a line drawn, or by the ruler, one un
   await pull(page, along(0.2), along(0.8));
   await page.keyboard.up('Control');
   await expect.poll(() => angleOf(page)).not.toBe(0);
-  expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.2);
+  expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.1);
   await undoOnce(page);
   await expect.poll(() => canvas(page)).toEqual([]);
 
@@ -474,6 +474,7 @@ test('it is leveled by its own horizon, by a line drawn, or by the ruler, one un
   await page.mouse.click(...(await onStage(page, along(0.15))));
   await page.mouse.click(...(await onStage(page, along(0.85))));
   await expect.poll(() => angleOf(page)).not.toBe(0);
+  expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.1);
   await undoOnce(page);
 
   // The ruler: the photo leans with it, a grid over it, and is set once.

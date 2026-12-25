@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
 
+import { addByTyping } from './add-sheet';
 import { openGroup, openValues } from './column';
 import { undoOnce } from './develop';
 import { addLayer, call, openImage, setValues, start } from './engine/agent';
 import { expect, photo, settle, test, ui } from './fixtures';
+import { chooseDistagon, lensProfile, serveLenses } from './lens';
 
 /*
  * What is laid over a photo goes with it; where it can't, the person is
@@ -33,13 +35,15 @@ async function said(page: Page, what = moved(page)) {
   }).toPass();
 }
 
+const lookAtPhoto = (page: Page) =>
+  call(page, 'select', { photoId: null, id: 'source', same: null });
 const shape = (page: Page) =>
   addLayer(page, 'layer:shape', {
     shape: 'rect',
     placement: { x: 0.6, y: 0.2, width: 0.2, height: 0.2, rotation: 0 },
   });
 
-test('it says so once, as it comes on and as it goes: a perspective crop, a trim, a squeeze, a lens, a wide angle', async ({
+test('it says so once, as it comes on and as it goes: a perspective crop, a trim, a squeeze, a product frame', async ({
   page,
 }) => {
   await start(page);
@@ -71,13 +75,51 @@ test('it says so once, as it comes on and as it goes: a perspective crop, a trim
   }
 });
 
+test('so do the lens’s profile, its row and the panel put back, and a wide angle from the Add sheet', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await serveLenses(page);
+  await start(page);
+  await openImage(page, photo('photo.png', 900, 600));
+  await shape(page);
+  await lookAtPhoto(page);
+  await quiet(page);
+  await chooseDistagon(page);
+  await said(page);
+  await lensProfile(page).click();
+  await said(page);
+
+  await chooseDistagon(page);
+  await said(page);
+  const { layerRows, column } = ui(page);
+  /** The eye of a step's row: off, then on. */
+  const eye = async (name: string) => {
+    const row = layerRows.filter({ hasText: name });
+    await row.getByRole('button').first().click();
+    for (const press of ['Hide', 'Show']) {
+      await row.getByRole('button', { name: press, exact: true }).click();
+      await said(page);
+    }
+  };
+  await eye('Lens correction');
+  await lookAtPhoto(page);
+  await column.getByRole('button', { name: 'Reset values' }).click();
+  await said(page);
+
+  await addByTyping(page, 'Adaptive wide angle');
+  await said(page);
+  await eye('Adaptive wide angle');
+  await quiet(page);
+});
+
 test('a slider of the lens says it once as it leaves 0, and its group as it goes back', async ({
   page,
 }) => {
   await start(page);
   await openImage(page, photo('photo.png', 900, 600));
   await shape(page);
-  await call(page, 'select', { photoId: null, id: 'source', same: null });
+  await lookAtPhoto(page);
   await openValues(page);
   await openGroup(page, 'Perspective');
   const vertical = ui(page).column.getByRole('spinbutton', {

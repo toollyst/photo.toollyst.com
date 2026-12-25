@@ -1,10 +1,3 @@
-import {
-  findLens,
-  LENSFUN_CONTAX,
-  lensProfileFor,
-  profileStretch,
-  readLensDatabase,
-} from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import type { XY } from './area-draw';
@@ -15,6 +8,7 @@ import {
   leansOf,
 } from './building-photo';
 import { openGroup, pickStep } from './column';
+import { dropper, pickAt, press } from './develop';
 import {
   addLayer,
   colorsAt,
@@ -24,7 +18,23 @@ import {
   photoOf,
   start,
 } from './engine/agent';
-import { expect, expectNoCutText, settle, test, ui } from './fixtures';
+import { spread } from './engine/develop';
+import {
+  expect,
+  expectNoCutText,
+  pixelPng,
+  settle,
+  test,
+  ui,
+} from './fixtures';
+import {
+  chooseDistagon,
+  DISTAGON,
+  distagon,
+  lensFinder,
+  lensProfile,
+  serveLenses,
+} from './lens';
 
 /*
  * The photo's lens and its perspective by hand (docs/build/items/S-15.md):
@@ -45,81 +55,108 @@ const keystone = async (page: Page) => {
   return Math.abs(Number(vertical)) + Math.abs(Number(horizontal));
 };
 
-/** lensfun's files: Contax's as served, the rest broken; or all of them (as when offline). */
-const serve = (page: Page, there: () => boolean = () => true) =>
-  page.route('https://cdn.jsdelivr.net/gh/lensfun/**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/xml',
-      body:
-        there() && route.request().url().endsWith('/contax.xml')
-          ? LENSFUN_CONTAX
-          : '',
-    }),
-  );
-
 /** Places all over the photo. */
 const GRID = [...Array(15).keys()].flatMap((i) =>
   [...Array(10).keys()].map((j): XY => [(i + 0.5) / 15, (j + 0.5) / 10]),
 );
 
-const DISTAGON = 'Contax Zeiss 21mm f/2.8 Distagon';
-/** What that lens does, on a photo that says nothing of how it was taken. */
-function distagon() {
-  const [found] = findLens(readLensDatabase(LENSFUN_CONTAX), {
-    lens: DISTAGON,
-  });
-  const profile = lensProfileFor(found.lens, {
-    focal: 0,
-    crop: found.lens.crop,
-  });
-  if (!profile) throw new Error('no profile');
-  return (r: number) => profileStretch(profile, r);
-}
-
-const profile = (page: Page) =>
-  ui(page).column.getByRole('switch', { name: 'Lens profile' });
-const finder = (page: Page) =>
-  ui(page).column.getByRole('region', { name: 'Choose the lens' });
-
 test('a photo that doesn’t say its lens: it is chosen right there by a part of its name, and off again', async ({
   page,
 }) => {
   let online = false;
-  await serve(page, () => online);
+  await serveLenses(page, () => online);
   await start(page);
   await openImage(page, buildingPhoto({ width: 600, height: 450 }));
   const group = await openGroup(page, 'Lens');
   const before = await colorsAt(page, GRID);
-  await profile(page).click();
+  await lensProfile(page).click();
   // Not connected: it says so there, and is tried again there.
-  await finder(page).getByRole('searchbox').fill('con');
-  await expect(finder(page)).toContainText('The lens profiles did not load.');
+  await lensFinder(page).getByRole('searchbox').fill('con');
+  await expect(lensFinder(page)).toContainText(
+    'The lens profiles did not load.',
+  );
   online = true;
-  await finder(page).getByRole('button', { name: 'Try again' }).click();
-  await expect(finder(page).locator('[data-lens]').first()).toBeVisible();
-  const names = await finder(page).locator('[data-lens]').allTextContents();
+  await lensFinder(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(lensFinder(page).locator('[data-lens]').first()).toBeVisible();
+  const names = await lensFinder(page).locator('[data-lens]').allTextContents();
   expect(new Set(names).size).toBe(names.length);
   await expect(
-    finder(page).getByRole('link', { name: 'lensfun' }),
+    lensFinder(page).getByRole('link', { name: 'lensfun' }),
   ).toBeVisible();
-  await expect(finder(page)).toContainText('CC BY-SA 3.0');
+  await expect(lensFinder(page)).toContainText('CC BY-SA 3.0');
   await expectNoCutText(page, 'Lens');
-  await finder(page).getByRole('searchbox').press('ArrowDown');
-  await expect(finder(page).locator('[data-lens]').first()).toBeFocused();
-  await finder(page).getByRole('button', { name: DISTAGON }).click();
-  await expect(finder(page)).toHaveCount(0);
-  await expect(profile(page)).toBeChecked();
+  await lensFinder(page).getByRole('searchbox').press('ArrowDown');
+  await expect(lensFinder(page).locator('[data-lens]').first()).toBeFocused();
+  await lensFinder(page).getByRole('button', { name: DISTAGON }).click();
+  await expect(lensFinder(page)).toHaveCount(0);
+  await expect(lensProfile(page)).toBeChecked();
   await expect(group).toContainText(DISTAGON);
   expect((await lensOf(page))?.profile).toBe(DISTAGON);
   expect(await colorsAt(page, GRID)).not.toEqual(before);
 
   // Off, the photo is as it was.
-  await profile(page).click();
+  await lensProfile(page).click();
   await expect
     .poll(async () => (await lensOf(page))?.profile ?? null)
     .toBeNull();
   expect(await colorsAt(page, GRID)).toEqual(before);
+});
+
+test('at the edges of a photo its lens bent far, the dropper reads what is pressed', async ({
+  page,
+}) => {
+  const [width, height, cell] = [960, 640, 40];
+  /** Fields of color casts, no two alike side by side. */
+  const cast = (x: number, y: number): [number, number, number] => {
+    const [i, j] = [Math.floor(x / cell), Math.floor(y / cell)];
+    const [warm, green] = [((i * 3 + j) % 5) - 2, ((i + j * 2) % 5) - 2];
+    return [140 + warm * 9, 140 + green * 5, 140 - warm * 9];
+  };
+  await start(page);
+  await openImage(page, {
+    name: 'casts.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(width, height, cast),
+  });
+  const group = await openGroup(page, 'Lens');
+  await group.getByRole('button', { name: 'Lens details' }).click();
+  await group
+    .getByRole('spinbutton', { name: 'Distortion', exact: true })
+    .fill('90');
+  await expect.poll(async () => (await lensOf(page))?.distortion).toBe(90);
+
+  // Down both sides: well within a field, and one the photo as it was taken
+  // has elsewhere.
+  const down = Array.from({ length: 60 }, (_, k) => (k + 0.5) / 60);
+  const near = [-4, 0, 4];
+  const places = [0.03, 0.97].flatMap((x) => down.map((y): XY => [x, y]));
+  const round = places.flatMap(([x, y]) =>
+    near.flatMap((i) => near.map((j): XY => [x + i / width, y + j / height])),
+  );
+  const { pixels } = await decode(page, await exported(page), round);
+  const fields = places.filter(([x, y], k) => {
+    const seen = pixels.slice(k * 9, k * 9 + 9);
+    const was = cast(x * width, y * height);
+    const off = (a: number[], b: number[]) =>
+      Math.max(...b.map((n, i) => Math.abs(a[i] - n)));
+    return (
+      seen.every((at) => at[3] === 255 && off(at, seen[4].slice(0, 3)) < 2) &&
+      spread(seen[4].slice(0, 3)) > 10 &&
+      off(seen[4], was) > 10
+    );
+  });
+  const chosen = [0, 0.33, 0.66, 1].map(
+    (at) => fields[Math.round(at * (fields.length - 1))],
+  );
+  expect(new Set(chosen.map(String)).size, String(fields)).toBe(4);
+  for (const place of chosen) {
+    await press(page, 'w');
+    await expect(dropper(page)).toBeVisible();
+    await pickAt(page, place);
+    await expect(dropper(page)).toHaveCount(0);
+    const [gray] = await colorsAt(page, [place]);
+    expect(spread(gray), String(place)).toBeLessThanOrEqual(3);
+  }
 });
 
 /** A place of the photo as it shows, on the screen. */
@@ -187,19 +224,13 @@ const CASES: Case[] = [
   {
     name: 'with its lens profile on',
     photo: () => buildingPhoto({ lens: distagon() }),
-    prepare: async (page) => {
-      await openGroup(page, 'Lens');
-      await profile(page).click();
-      await finder(page).getByRole('searchbox').fill('distagon');
-      await finder(page).getByRole('button', { name: DISTAGON }).click();
-      await expect(profile(page)).toBeChecked();
-    },
+    prepare: chooseDistagon,
   },
 ];
 
 /** The photo of a case, as it is before its walls are stood up; its own values in the column. */
 async function openCase(page: Page, { photo, prepare }: Case) {
-  await serve(page);
+  await serveLenses(page);
   await start(page);
   await openImage(page, photo());
   await prepare?.(page);

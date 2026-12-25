@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import {
   call,
+  decode,
   exported,
   openImage,
   photoOf,
@@ -9,7 +10,7 @@ import {
   start,
 } from './engine/agent';
 import { expect, expectNoCutText, settle, test, ui } from './fixtures';
-import { sheetPhoto, type XY } from './sheet-photo';
+import { DOTS, sheetPhoto, type XY } from './sheet-photo';
 
 /*
  * The perspective crop (docs/build/items/S-15.md): four corners put on a
@@ -48,6 +49,41 @@ const canvas = async (page: Page): Promise<Step[]> =>
   ((await photoOf(page, null, 'layers')) as { canvas?: Step[] }).canvas ?? [];
 const tools = async (page: Page) =>
   (await canvas(page)).map(({ toolId }) => toolId);
+
+/** How far each dot of the finished sheet is from its place on it, in pixels. */
+async function dotsOff(page: Page): Promise<number[]> {
+  const file = await exported(page);
+  const { width, height } = pngSize(file.bytes);
+  // A dot is a 36th of the sheet across: twice that round its place.
+  const reach = Math.ceil(width / 18);
+  const span = Array.from({ length: reach * 2 + 1 }, (_, i) => i - reach);
+  const off: number[] = [];
+  for (const { at, color } of DOTS) {
+    const [x, y] = [Math.floor(at[0] * width), Math.floor(at[1] * height)];
+    const round = span.flatMap((j) => span.map((i): XY => [x + i, y + j]));
+    const { pixels } = await decode(
+      page,
+      file,
+      round.map(([u, v]): XY => [(u + 0.5) / width, (v + 0.5) / height]),
+    );
+    let [sum, sx, sy] = [0, 0, 0];
+    for (const [k, pixel] of pixels.entries()) {
+      // How much of the pixel is dot, between it and the paper.
+      const paper = [235, 232, 225];
+      const part = paper.reduce(
+        (all, p, i) => all + (p - pixel[i]) * (p - color[i]),
+        0,
+      );
+      const full = paper.reduce((all, p, i) => all + (p - color[i]) ** 2, 0);
+      const by = Math.max(0, Math.min(1, part / full));
+      sum += by;
+      sx += by * (round[k][0] + 0.5);
+      sy += by * (round[k][1] + 0.5);
+    }
+    off.push(Math.hypot(sx / sum - at[0] * width, sy / sum - at[1] * height));
+  }
+  return off;
+}
 
 async function take(page: Page) {
   await page.keyboard.press('Shift+c');
@@ -116,6 +152,10 @@ test('without a lens in the file, a sheet leaning one way is a guess, and says s
   await expect(stage(page)).toHaveCount(0);
   const { width, height } = pngSize((await exported(page)).bytes);
   expect(Math.abs(width - (height * 210) / 297)).toBeLessThanOrEqual(1);
+  // What is on it is where it is on the paper.
+  const off = await dotsOff(page);
+  expect(off).toHaveLength(DOTS.length);
+  expect(Math.max(...off)).toBeLessThan(2);
 });
 
 test('corners that cross or meet are not put, and it says why; Escape drops, and Undo gives it back', async ({
