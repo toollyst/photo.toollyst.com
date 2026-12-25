@@ -29,7 +29,7 @@ import { share, tellMoves as tell, traced } from './traced';
  *   BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench
  */
 
-test.beforeEach(() => test.setTimeout(170_000));
+test.beforeEach(() => test.setTimeout(240_000));
 
 const SIZE: XY = [6000, 4000];
 const BIG: XY = [8700, 11600];
@@ -94,14 +94,16 @@ const follow = (page: Page) =>
     };
   });
 
-/** Each place after the last is shown; how late each was, told. */
-async function followed(page: Page, what: string, places: XY[]) {
+/** Each place after the last is shown; how late each was, told. `pause`: how long the hand stands still before each, in ms. */
+async function followed(page: Page, what: string, places: XY[], pause = 0) {
   await follow(page);
   const count = () =>
     page.evaluate(
       () => (window as unknown as { __late: number[] }).__late.length,
     );
-  for (const place of places) {
+  for (const [i, place] of places.entries()) {
+    // Not as long each time: what it does as it stands still is met anywhere.
+    if (pause) await page.waitForTimeout(pause * (1 + i / places.length));
     const before = await count();
     await page.mouse.move(...place);
     await expect
@@ -229,17 +231,23 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
     await from(page);
     await edgeSlider(page, 'Radius').scrollIntoViewIfNeeded();
     for (const name of VALUES) {
-      const moves = await places(page, name, 80);
+      const moves = await places(page, name, 100);
+      await followed(page, `${name}, ${zoom}`, moves.slice(0, 40));
+      await followed(
+        page,
+        `${name}, ${zoom}, each after a pause`,
+        moves.slice(40, 60),
+        150,
+      );
       tell(
         `S-22 ${name}, ${zoom}`,
         await traced(browser, page, async () => {
-          for (const place of moves.slice(0, 40)) {
+          for (const place of moves.slice(60)) {
             await page.mouse.move(...place);
             await page.waitForTimeout(16);
           }
         }),
       );
-      await followed(page, `${name}, ${zoom}`, moves.slice(40));
       // Evened out, every stroke is found again: that is told, not held to it.
       await rested(
         page,
@@ -260,19 +268,25 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
     const at = (i: number): XY => [420 + i * 2.5, 180 + 30 * Math.sin(i / 9)];
     await page.mouse.move(...at(0));
     await page.mouse.down();
+    await followed(
+      page,
+      `the brush, ${zoom}`,
+      Array.from({ length: 40 }, (_, i) => at(1 + i)),
+    );
+    await followed(
+      page,
+      `the brush, ${zoom}, each after a pause`,
+      Array.from({ length: 20 }, (_, i) => at(41 + i)),
+      150,
+    );
     tell(
       `S-22 the brush, ${zoom}`,
       await traced(browser, page, async () => {
-        for (let i = 1; i < 60; i++) {
+        for (let i = 61; i < 120; i++) {
           await page.mouse.move(...at(i));
           await page.waitForTimeout(16);
         }
       }),
-    );
-    await followed(
-      page,
-      `the brush, ${zoom}`,
-      Array.from({ length: 40 }, (_, i) => at(60 + i)),
     );
     await rested(page, `a stroke more, ${zoom}`, 1000);
 
@@ -419,16 +433,16 @@ test('101 MP fitted: the brush, the radius, and the widest of it', async ({
   await refineIt(page);
   await lookAs(page, 'white');
   const moves = await places(page, 'Radius', 60);
+  await followed(page, 'Radius, 101 MP', moves.slice(0, 20));
   tell(
     'S-22 Radius, 101 MP',
     await traced(browser, page, async () => {
-      for (const place of moves.slice(0, 40)) {
+      for (const place of moves.slice(20)) {
         await page.mouse.move(...place);
         await page.waitForTimeout(16);
       }
     }),
   );
-  await followed(page, 'Radius, 101 MP', moves.slice(40));
   await rested(page, 'Radius, 101 MP', 3000);
   const from = Date.now();
   await changeSelection(page, {
