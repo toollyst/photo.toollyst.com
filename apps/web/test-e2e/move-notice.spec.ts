@@ -46,6 +46,8 @@ const shape = (page: Page) =>
 test('it says so once, as it comes on and as it goes: a perspective crop, a trim, a squeeze, a product frame', async ({
   page,
 }) => {
+  // Each notice is waited out before the next.
+  test.setTimeout(60_000);
   await start(page);
   await openImage(page, photo('photo.png', 900, 600));
   await shape(page);
