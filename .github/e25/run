@@ -1,0 +1,18 @@
+# What the workflow E-25 speed runs, sourced: the bench's rows by turns, the
+# build before (a) and after (b), nothing else in the way; then both builds'
+# pictures and where a run's time goes; then how long a submit holds the GPU.
+rows='heal 100 spots;heal spot 20 %;heal'
+turn=0
+for order in 'a b' 'b a' 'a b' 'b a'; do
+  turn=$((turn + 1))
+  for build in $order; do
+    use $build
+    echo "== $build$turn"
+    PERF_ONLY=layers PERF_RUNS=5 PERF_SIZES=24mp,preview PERF_ROWS="$rows" PERF_FILE="$OUT_E25/$build$turn.json" perf
+  done
+done
+echo '== pictures and parts'
+node .github/e25/run.mjs before/packages/engine/src all
+use b
+echo '== asks'
+PERF_ONLY=asks PERF_RUNS=3 PERF_SIZES=24mp,preview PERF_ROWS="$rows" PERF_FILE="$OUT_E25/asks.json" perf
