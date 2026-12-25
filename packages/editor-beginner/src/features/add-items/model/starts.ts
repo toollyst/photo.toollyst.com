@@ -1,7 +1,7 @@
 import { type FormValues, getLayerSpec, normalizeValue } from '@photo/engine';
 
 /*
- * What a filter from the sheet starts with where its layer's own start
+ * What a filter or an effect from the sheet starts with where its layer's own start
  * would hardly show: sizes in pixels grown with the photo (4 px on 24 MP
  * is nothing once the photo fits the window), and the few that are weak
  * at any size. Only what the sheet adds: the layers' own starts, which
@@ -24,12 +24,16 @@ const SIZES: Readonly<Record<string, readonly string[]>> = {
   // Its reach: 128 px at 100%.
   displace: ['horizontal', 'vertical'],
   'svg-filter': ['unit'],
+  // Detail and specks: about half as fast as the photo (docs/build/items/S-14.md).
+  sharpen: ['radius'],
+  'high-pass': ['radius'],
+  median: ['radius'],
 };
 
 type Own = {
   /** The most a size grows to: past it the effect falls apart or drags. */
   most?: number;
-  /** How much faster than the photo it grows, where it hardly shows. */
+  /** How much faster than the photo it grows, where it hardly shows; under 1, slower. */
   faster?: number;
   /** Values of its own from the start, whatever the photo's size. */
   always?: FormValues;
@@ -65,6 +69,10 @@ const OWN: Readonly<Record<string, Own>> = {
   'lens-flare:prime35': { always: { brightness: 200 } },
   'lens-flare:prime105': { always: { brightness: 300 } },
   'lens-flare:movie': { always: { brightness: 200 } },
+  sharpen: { faster: 0.5 },
+  // Gray over the photo by itself: mixed in, it is the sharpening it is for.
+  'high-pass': { faster: 0.5, always: { blend: 'overlay' } },
+  median: { faster: 0.5 },
   // With no surface to catch it, light from one side is the same anywhere.
   'lighting:infinite': { always: { height: 40 } },
 };

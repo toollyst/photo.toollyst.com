@@ -17,6 +17,7 @@ import { getTool } from '@photo/engine-tools';
 import type { ComponentType } from 'react';
 
 import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
+import { AI_NOISE_STRENGTH } from '../../../shared/model/ai-noise';
 import type { End } from '../../../shared/model/clipping';
 import type { LayerValues } from '../../../shared/model/layer-values';
 import { CURVE_SHOWN, CurveEditor } from '../../../shared/ui/curve-editor';
@@ -29,13 +30,13 @@ import { LEVELS_SHOWN, LevelsEditor } from '../../../shared/ui/levels-editor';
 import { LUT_SHOWN, LutEditor } from '../../../shared/ui/lut-editor';
 import { MIXER_SHOWN, MixerEditor } from '../../../shared/ui/mixer-editor';
 import { POINT_SHOWN } from '../../../shared/ui/point-editor';
+import { NoiseLead, OwnEdges, SharpnessLead } from '../ui/detail-parts';
 import { PointColors } from '../ui/point-colors';
 
 /*
  * What the develop panel has, in order: groups of the photo's own values,
- * each in one place. A new group, or a value in one, is a line here: detail
- * and noise, then the lens go between Color grading and Calibration; the
- * grain after the vignette.
+ * each in one place. A new group, or a value in one, is a line here: the
+ * lens goes between Noise and Calibration.
  */
 
 /** One value of the panel. */
@@ -50,8 +51,14 @@ export type DevelopRow = {
   start?: unknown;
   /** Its slider's band of color. */
   track?: string;
-  /** The end of the tones it can push out: shown alone while ⌥ is held in a drag of it. */
-  loses?: End;
+  /** What ⌥ held in a drag of it shows alone: the end of the tones it can push out, or the edges it keeps to. */
+  loses?: End | 'edges';
+  /** Only while its group's switch is on (`DevelopGroup.switched`). */
+  switched?: true;
+  /** What stands under it, about it alone. */
+  Under?: ComponentType<{ photoId: string }>;
+  /** More about it, folded under it. */
+  more?: { id: string; label: string; rows: readonly DevelopRow[] };
 };
 
 export type DevelopGroup = {
@@ -72,12 +79,14 @@ export type DevelopGroup = {
    * go.
    */
   Many?: ComponentType<{ photo: Photo }>;
-  /** Put back, its layer goes too: with nothing in it, it does nothing. */
+  /** What stands over its values. */
+  Lead?: ComponentType<{ photoId: string }>;
+  /** A layer of its own that is turned on and off by a switch over its values. */
+  switched?: string;
+  /** Put back, its layers go too: with nothing in them, they do nothing. */
   goes?: true;
   /** Of nothing on a photo whose profile leaves it no color. */
   needsColor?: true;
-  /** More of its last value, folded under it. */
-  more?: { id: string; label: string; rows: readonly DevelopRow[] };
 };
 
 const {
@@ -91,7 +100,11 @@ const {
   curve,
   grading,
   lut,
+  denoise,
+  noise,
+  sharpen,
   vignette,
+  grain,
 } = PHOTO_LAYERS;
 
 /** The look under every value, on Light's own line, and how much of it. */
@@ -172,44 +185,69 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
       { toolId: presence, key: 'clarity' },
       { toolId: presence, key: 'dehaze' },
       // None until it is moved, though its layer starts with some.
-      { toolId: vignette, key: 'amount', name: msg('Vignette'), start: 0 },
+      {
+        toolId: vignette,
+        key: 'amount',
+        name: msg('Vignette'),
+        start: 0,
+        more: {
+          id: 'vignette',
+          label: msg('Vignette details'),
+          rows: [
+            {
+              toolId: vignette,
+              key: 'style',
+              name: msg('Vignette style'),
+              short: msg('Style'),
+            },
+            {
+              toolId: vignette,
+              key: 'size',
+              name: msg('Vignette size'),
+              short: msg('Size'),
+            },
+            {
+              toolId: vignette,
+              key: 'softness',
+              name: msg('Vignette softness'),
+              short: msg('Softness'),
+            },
+            {
+              toolId: vignette,
+              key: 'roundness',
+              name: msg('Vignette roundness'),
+              short: msg('Roundness'),
+            },
+            {
+              toolId: vignette,
+              key: 'highlights',
+              name: msg('Vignette highlights'),
+              short: msg('Highlights'),
+            },
+          ],
+        },
+      },
+      {
+        toolId: grain,
+        key: 'amount',
+        name: msg('Grain'),
+        start: 0,
+        more: {
+          id: 'grain',
+          label: msg('Grain details'),
+          rows: [
+            { toolId: grain, key: 'size', short: msg('Size') },
+            {
+              toolId: grain,
+              key: 'roughness',
+              name: msg('Grain roughness'),
+              short: msg('Roughness'),
+            },
+            { toolId: grain, key: 'color' },
+          ],
+        },
+      },
     ],
-    more: {
-      id: 'vignette',
-      label: msg('Vignette details'),
-      rows: [
-        {
-          toolId: vignette,
-          key: 'style',
-          name: msg('Vignette style'),
-          short: msg('Style'),
-        },
-        {
-          toolId: vignette,
-          key: 'size',
-          name: msg('Vignette size'),
-          short: msg('Size'),
-        },
-        {
-          toolId: vignette,
-          key: 'softness',
-          name: msg('Vignette softness'),
-          short: msg('Softness'),
-        },
-        {
-          toolId: vignette,
-          key: 'roundness',
-          name: msg('Vignette roundness'),
-          short: msg('Roundness'),
-        },
-        {
-          toolId: vignette,
-          key: 'highlights',
-          name: msg('Vignette highlights'),
-          short: msg('Highlights'),
-        },
-      ],
-    },
   },
   {
     id: 'levels',
@@ -247,6 +285,74 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
     Own: GradingEditor,
   },
   {
+    id: 'sharpness',
+    label: msg('Sharpness'),
+    open: false,
+    Lead: SharpnessLead,
+    rows: [
+      // None until it is moved, though its layer starts with some.
+      {
+        toolId: sharpen,
+        key: 'amount',
+        name: msg('Sharpening'),
+        short: msg('Amount'),
+        start: 0,
+        more: {
+          id: 'sharpness-details',
+          label: msg('Sharpening details'),
+          rows: [
+            { toolId: sharpen, key: 'radius' },
+            // Halos held back, as Lightroom starts it.
+            { toolId: sharpen, key: 'detail', start: 25 },
+            {
+              toolId: sharpen,
+              key: 'masking',
+              loses: 'edges',
+              Under: OwnEdges,
+            },
+            { toolId: sharpen, key: 'threshold' },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: 'noise',
+    label: msg('Noise'),
+    open: false,
+    Lead: NoiseLead,
+    switched: denoise,
+    goes: true,
+    rows: [
+      {
+        toolId: denoise,
+        key: 'strength',
+        name: msg('AI noise reduction strength'),
+        short: msg('Strength'),
+        start: AI_NOISE_STRENGTH,
+        switched: true,
+      },
+      { toolId: noise, key: 'luminance' },
+      // None either, so what one slider does is all that happens.
+      {
+        toolId: noise,
+        key: 'color',
+        start: 0,
+        more: {
+          id: 'noise-details',
+          label: msg('Noise details'),
+          rows: rowsIn(noise, [
+            'luminanceDetail',
+            'luminanceContrast',
+            'colorDetail',
+            'colorSmoothness',
+            'jpeg',
+          ]),
+        },
+      },
+    ],
+  },
+  {
     id: 'calibration',
     label: msg('Calibration'),
     open: false,
@@ -271,9 +377,16 @@ const GROUPS = [false, true].map((raw) => ({
 export const developGroups = (raw: boolean, inGray = false) =>
   GROUPS[raw ? 1 : 0][inGray ? 'gray' : 'color'];
 
-/** A group's values, those folded under its last with them. */
-export const rowsOf = ({ rows, more }: DevelopGroup): readonly DevelopRow[] =>
-  more ? [...rows, ...more.rows] : rows;
+/** A group's values, those folded under one of them after it. */
+const allOf = new WeakMap<DevelopGroup, readonly DevelopRow[]>();
+export function rowsOf(group: DevelopGroup): readonly DevelopRow[] {
+  let all = allOf.get(group);
+  if (!all) {
+    all = group.rows.flatMap((row) => [row, ...(row.more?.rows ?? [])]);
+    allOf.set(group, all);
+  }
+  return all;
+}
 
 /** Every value of the panel, those of black and white too whether it is on or not. */
 export const allRows = (raw: boolean): DevelopRow[] => [

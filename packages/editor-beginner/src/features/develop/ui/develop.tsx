@@ -31,7 +31,7 @@ import {
   CollapsibleTrigger,
 } from '@photo/ui/components/collapsible';
 import { ChevronDownIcon, RotateCcwIcon } from 'lucide-react';
-import { memo, type ReactNode, useEffect } from 'react';
+import { Fragment, memo, type ReactNode, useEffect } from 'react';
 
 import { aloneWhileAlt } from '../../../shared/model/clipping';
 import {
@@ -186,11 +186,15 @@ type Shown = {
 function Rows({
   rows,
   shown: { photoId, values, waiting, linear, seconds },
+  on = false,
 }: {
   rows: readonly DevelopRow[];
   shown: Shown;
+  /** The group's switch is on. */
+  on?: boolean;
 }) {
   return rows.map((row) => {
+    if (row.switched && !on) return null;
     if (!isShown(row, values.get(row.toolId))) return null;
     const second = seconds.get(row.key);
     const off = !!waiting && row.toolId === RAW_TOOL;
@@ -230,6 +234,11 @@ function Rows({
         {second && second.toolId !== row.toolId ? (
           <Second photoId={photoId} second={second} />
         ) : null}
+        {row.Under ? (
+          <div className="col-span-2">
+            <row.Under photoId={photoId} />
+          </div>
+        ) : null}
       </SettingRows>
     );
   });
@@ -241,7 +250,7 @@ const changedIn = (rows: readonly DevelopRow[], values: Values) =>
     (row) => values.has(row.toolId) && isChanged(row, valueAt(values, row)),
   ).length;
 
-/** More of a group's last value, folded under it. */
+/** More of a value, folded under it. */
 function More({
   more,
   open,
@@ -249,7 +258,7 @@ function More({
   changed,
   children,
 }: {
-  more: NonNullable<DevelopGroup['more']>;
+  more: NonNullable<DevelopRow['more']>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   changed: number;
@@ -279,6 +288,19 @@ function More({
   );
 }
 
+/** A group's values in runs, each up to one that has more folded under it. */
+function foldsOf(group: DevelopGroup) {
+  const runs: { rows: DevelopRow[]; more?: DevelopRow['more'] }[] = [];
+  for (const row of group.rows) {
+    const last = runs.at(-1);
+    if (last && !last.more) last.rows.push(row);
+    else runs.push({ rows: [row] });
+    const run = runs.at(-1);
+    if (run && row.more) run.more = row.more;
+  }
+  return runs;
+}
+
 /** Every value a group shows; Light has the look under them all on its own line. */
 const shownIn = (group: DevelopGroup): readonly DevelopRow[] =>
   group.id === 'light'
@@ -290,11 +312,14 @@ type GroupProps = {
   group: DevelopGroup;
   shown: Shown;
   open: boolean;
-  moreOpen: boolean;
+  /** Which of its values' folds are open, by id, said as one text. */
+  moreOpen: string;
   /** Auto for the white balance alone, in the group that has it. */
   autoWhiteBalance: ReactNode;
   /** The photo is in black and white, in the group that says so. */
   inGray: boolean;
+  /** Its switch is on. */
+  on: boolean;
   /** Its profile leaves the group's values no color. */
   colorless: boolean;
 };
@@ -318,6 +343,7 @@ const sameGroup = (a: GroupProps, b: GroupProps): boolean =>
   a.moreOpen === b.moreOpen &&
   a.autoWhiteBalance === b.autoWhiteBalance &&
   a.inGray === b.inGray &&
+  a.on === b.on &&
   a.colorless === b.colorless &&
   a.shown.waiting === b.shown.waiting &&
   a.shown.linear === b.shown.linear &&
@@ -338,6 +364,7 @@ const Group = memo(function Group({
   moreOpen,
   autoWhiteBalance,
   inGray,
+  on,
   colorless,
 }: GroupProps) {
   const { values, seconds } = shown;
@@ -357,7 +384,7 @@ const Group = memo(function Group({
       changed={
         group.Many
           ? pointsOf(photo).length
-          : changedIn(rows, values) + second.length
+          : changedIn(rows, values) + second.length + (on ? 1 : 0)
       }
       onOpenChange={(open) => setGroupsOpen(DEVELOP_FOLDS, [group.id], open)}
       onReset={() =>
@@ -390,25 +417,38 @@ const Group = memo(function Group({
           {group.Many ? <group.Many photo={photo} /> : null}
         </div>
       ) : (
-        <Grid>
-          {light ? <Rows rows={[PROFILE_AMOUNT]} shown={shown} /> : null}
-          <Rows rows={group.rows} shown={shown} />
-        </Grid>
+        <>
+          {group.Lead ? (
+            <div className={RESET_ROOM}>
+              <group.Lead photoId={photo.id} />
+            </div>
+          ) : null}
+          {foldsOf(group).map(({ rows, more }, at) => (
+            <Fragment key={rows[0].key}>
+              <Grid>
+                {light && !at ? (
+                  <Rows rows={[PROFILE_AMOUNT]} shown={shown} />
+                ) : null}
+                <Rows rows={rows} shown={shown} on={on} />
+              </Grid>
+              {more ? (
+                <More
+                  more={more}
+                  open={moreOpen.split(' ').includes(more.id)}
+                  onOpenChange={(open) =>
+                    setGroupsOpen(DEVELOP_FOLDS, [more.id], open)
+                  }
+                  changed={changedIn(more.rows, values)}
+                >
+                  <Grid>
+                    <Rows rows={more.rows} shown={shown} />
+                  </Grid>
+                </More>
+              ) : null}
+            </Fragment>
+          ))}
+        </>
       )}
-      {group.more ? (
-        <More
-          more={group.more}
-          open={moreOpen}
-          onOpenChange={(open) =>
-            setGroupsOpen(DEVELOP_FOLDS, [group.more?.id ?? ''], open)
-          }
-          changed={changedIn(group.more.rows, values)}
-        >
-          <Grid>
-            <Rows rows={group.more.rows} shown={shown} />
-          </Grid>
-        </More>
-      ) : null}
     </SettingGroupSection>
   );
 }, sameGroup);
@@ -472,9 +512,12 @@ export function Develop({
           group={group}
           shown={shown}
           open={opened[group.id] ?? group.open}
-          moreOpen={!!group.more && (opened[group.more.id] ?? false)}
+          moreOpen={group.rows
+            .flatMap(({ more }) => (more && opened[more.id] ? [more.id] : []))
+            .join(' ')}
           autoWhiteBalance={group.id === 'color' ? autoWhiteBalance : null}
           inGray={group.id === 'color' && inGray}
+          on={!!group.switched && !!steps.get(group.switched)?.enabled}
           colorless={!!group.needsColor && colorless}
         />
       ))}

@@ -227,6 +227,8 @@ export const editorBeginner: Messages = {
   'spotlight, light, lamp': '스포트라이트, 빛, 조명',
   'unsharp mask, crisp, detail': '언샵 마스크, 또렷하게, 디테일',
   'denoise, smooth noise, clean up': '노이즈 제거, 잡티, 매끄럽게',
+  'denoise, high ISO, night, grain, clean up':
+    '노이즈 제거, 고감도, 야간, 잡티, 매끄럽게',
   'edges, sharpen with overlay': '가장자리, 오버레이로 선명하게',
   'film grain, noise, add noise': '필름 입자, 노이즈, 노이즈 추가',
   'dark corners, darken edges': '어두운 모서리, 가장자리 어둡게',
@@ -414,6 +416,35 @@ export const editorBeginner: Messages = {
   'Profile amount': '프로필 양',
   'Auto white balance': '자동 화이트 밸런스',
   'Vignette details': '비네팅 자세히',
+  'Grain details': '그레인 자세히',
+  'Grain roughness': '그레인 거칠기',
+  Sharpness: '선명도',
+  Sharpening: '선명도 양',
+  'Sharpening details': '선명도 자세히',
+  'Noise details': '노이즈 자세히',
+  'AI noise reduction strength': 'AI 노이즈 제거 세기',
+  'View at 100%': '100%로 보기',
+  'A little soft while you drag, sharp when you let go: {layer} is over it.':
+    '끄는 동안 조금 흐리고, 놓으면 또렷해집니다: 위에 {layer} 레이어가 있습니다.',
+  'A little soft while you drag, sharp when you let go: {layer} has a mask.':
+    '끄는 동안 조금 흐리고, 놓으면 또렷해집니다: {layer} 레이어에 마스크가 있습니다.',
+  'A little soft while you drag, sharp when you let go: {layer} is on with {value}.':
+    '끄는 동안 조금 흐리고, 놓으면 또렷해집니다: {layer}의 {value} 값이 있습니다.',
+  'Show the edges': '가장자리 보기',
+  'It needs a model on this device: {size}, once.':
+    '이 기기에 모델이 있어야 합니다. {size}이고 한 번만 받습니다.',
+  'Set the crop and size first, and you won’t wait again.':
+    '자르기와 크기를 먼저 맞추면 다시 기다리지 않습니다.',
+  'Set the crop, size, exposure and white balance first, and you won’t wait again.':
+    '자르기, 크기, 노출과 색온도를 먼저 맞추면 다시 기다리지 않습니다.',
+  'There is no photo under the layers to take noise out of.':
+    '레이어 아래에 노이즈를 뺄 사진이 없습니다.',
+  'This device has no GPU the model can use, so it takes long: over an hour for a large photo.':
+    '이 기기에는 모델이 쓸 GPU가 없어 오래 걸립니다. 큰 사진은 한 시간이 넘습니다.',
+  'How far it is': '진행',
+  'under a minute left': '1분 안에 끝남',
+  'about {count} min left': '약 {count}분 남음',
+  'about {count} h left': '약 {count}시간 남음',
   'Vignette style': '비네팅 스타일',
   'Vignette size': '비네팅 크기',
   'Vignette softness': '비네팅 부드러움',

@@ -5,10 +5,12 @@ import { create } from 'zustand';
 /** An end of the tones where detail is lost: black, or white. */
 export type End = 'shadows' | 'highlights';
 
-/** What is lost shown alone, in the photo's place, for as long as ⌥ is held in a drag. */
+/** What is lost, or the edges a sharpening keeps to, shown alone in the photo's place for as long as ⌥ is held in a drag. */
 type Alone = {
   photoId: string;
-  view: End;
+  view: End | 'edges';
+  /** The step whose edges; the photo's own when left out. */
+  laid?: string | null;
   /** The step whose picture is looked at; the one the histogram counts when left out. */
   after?: (photo: Photo) => string;
 };

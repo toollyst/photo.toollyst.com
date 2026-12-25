@@ -1,12 +1,16 @@
 import {
+  DENOISE_TOOL,
   GRADING_TOOL,
+  GRAIN_TOOL,
   GRAY_TOOL,
   insertStep,
   LUT_TOOL,
   MIXER_TOOL,
+  NOISE_TOOL,
   ownIndex,
   ownStep,
   POINT_COLOR_TOOL,
+  SHARPEN_TOOL,
   type Step,
   setToolProp,
 } from '@photo/doc';
@@ -37,7 +41,11 @@ export const PHOTO_LAYERS = {
   lut: LUT_TOOL,
   levels: 'layer:levels',
   curve: 'layer:curve',
+  denoise: DENOISE_TOOL,
+  noise: NOISE_TOOL,
+  sharpen: SHARPEN_TOOL,
   vignette: 'layer:vignette',
+  grain: GRAIN_TOOL,
   turn: 'layer:transform',
   cutout: 'layer:cutout',
 } as const;

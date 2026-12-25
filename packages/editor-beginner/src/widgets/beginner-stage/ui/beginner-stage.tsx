@@ -68,8 +68,8 @@ export function BeginnerStage({
   const computing = usePhotoStore((s) => !!s.computing[photo.id]);
   // What a slow layer says it is doing; shown only once it takes a while.
   const status = usePhotoStore((s) => s.status[photo.id]);
-  // How far a long layer is (denoise at full size): its tiles done.
-  const progress = usePhotoStore((s) => s.progress[photo.id]);
+  // A long layer says itself how far it is, off the photo (`LongLayerPill`).
+  const long = usePhotoStore((s) => photo.id in s.progress);
   const slow = useDelayed(computing);
   const edit = useStageEdit(photo, {
     lab: false,
@@ -190,7 +190,7 @@ export function BeginnerStage({
             pictureClassName="absolute inset-0"
           />
           {/* Over the photo, out of the flow: nothing moves when it shows. */}
-          {slow ? (
+          {slow && !long ? (
             <p
               role="status"
               className="pointer-events-none absolute top-1/2 left-1/2 z-10 m-0 flex -translate-1/2 items-center gap-2 rounded-full bg-glass px-3 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg ring-1 ring-border backdrop-blur-xl"
@@ -200,23 +200,6 @@ export function BeginnerStage({
                 className="size-3.5 motion-reduce:animate-none"
               />
               {status ? t(status) : t('Recalculating…')}
-              {progress ? (
-                // As wide as the most it can say, so the count never moves the words.
-                <span className="grid text-muted-foreground tabular-nums">
-                  <span
-                    aria-hidden
-                    className="invisible col-start-1 row-start-1"
-                  >
-                    {t('{done} of {total}', {
-                      done: progress.total,
-                      total: progress.total,
-                    })}
-                  </span>
-                  <span className="col-start-1 row-start-1 text-end">
-                    {t('{done} of {total}', progress)}
-                  </span>
-                </span>
-              ) : null}
             </p>
           ) : null}
         </section>

@@ -17,6 +17,7 @@ import {
   startsFolded,
   useColumn,
 } from '../../../shared/model/column';
+import { LongLayerPill } from '../../../shared/ui/long-layer';
 import { AddSheet } from '../../../widgets/add-sheet';
 import { BeginnerStage, FindingPill } from '../../../widgets/beginner-stage';
 import {
@@ -210,13 +211,16 @@ export function BeginnerEditor({
               className={cn('absolute inset-x-0', phone ? 'top-0' : 'bottom-0')}
             />
           ) : null}
-          <FindingPill
-            photoId={photoId}
+          {/* What goes on, off the photo at any zoom: one over the other when both do. */}
+          <div
             className={cn(
-              'absolute left-1/2 -translate-x-1/2',
+              'absolute left-1/2 grid -translate-x-1/2 justify-items-center gap-1',
               phone && strip ? 'top-14' : 'top-2',
             )}
-          />
+          >
+            <FindingPill photoId={photoId} />
+            <LongLayerPill photoId={photoId} />
+          </div>
           {phone ? (
             <>
               {/* Under the sheet, out of the keyboard's way too. */}

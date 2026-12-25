@@ -9,6 +9,7 @@ import {
 import { matchPart } from '../../../features/match-part';
 import { paintPart } from '../../../features/paint-part';
 import { shapePart } from '../../../features/shape-part';
+import { sharpenPart } from '../../../features/sharpen-part';
 import { textPart } from '../../../features/text-part';
 import {
   curvePart,
@@ -36,6 +37,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   grayPart,
   lutPart,
   matchPart,
+  sharpenPart,
 ];
 
 // These, unless the distribution registered its own first.

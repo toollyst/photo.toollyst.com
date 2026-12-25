@@ -40,6 +40,9 @@ export const GROUPS: Record<string, Row[]> = {
     ['Vignette size', 'layer:vignette', 'size', 35],
     ['Vignette softness', 'layer:vignette', 'softness', 36],
     ['Vignette roundness', 'layer:vignette', 'roundness', 37],
+    ['Grain', 'layer:grain', 'amount', 38],
+    ['Grain size', 'layer:grain', 'size', 2.5],
+    ['Grain roughness', 'layer:grain', 'roughness', 39],
   ],
   Levels: [
     ['Black point', 'layer:levels', 'black', 31],
@@ -64,6 +67,22 @@ export const GROUPS: Record<string, Row[]> = {
     ['Shadows luminance', 'layer:color-grading', 'shadowsLuminance', 63],
     ['Blending', 'layer:color-grading', 'blending', 64],
     ['Balance', 'layer:color-grading', 'balance', 65],
+  ],
+  Sharpness: [
+    ['Sharpening', 'layer:sharpen', 'amount', 71],
+    ['Radius', 'layer:sharpen', 'radius', 1.5],
+    ['Detail', 'layer:sharpen', 'detail', 72],
+    ['Masking', 'layer:sharpen', 'masking', 13],
+    ['Threshold', 'layer:sharpen', 'threshold', 5],
+  ],
+  // The strength of AI noise reduction comes with its switch: noise.spec.ts's.
+  Noise: [
+    ['Luminance', 'layer:noise-reduction', 'luminance', 73],
+    ['Color', 'layer:noise-reduction', 'color', 74],
+    ['Luminance detail', 'layer:noise-reduction', 'luminanceDetail', 75],
+    ['Luminance contrast', 'layer:noise-reduction', 'luminanceContrast', 76],
+    ['Color detail', 'layer:noise-reduction', 'colorDetail', 77],
+    ['Color smoothness', 'layer:noise-reduction', 'colorSmoothness', 78],
   ],
   Calibration: [
     ['Shadows tint', 'layer:calibration', 'shadowsTint', 41],
@@ -151,7 +170,7 @@ export async function dragSlider(
   if (up) await page.mouse.up();
 }
 
-/** Every group of the panel opened, the vignette's details too. */
+/** Every group of the panel opened, and what is folded in them. */
 export async function openEvery(page: Page, korean = false) {
   for (const name of korean
     ? [
@@ -164,16 +183,18 @@ export async function openEvery(page: Page, korean = false) {
         '색 혼합',
         '포인트 색상',
         '컬러 그레이딩',
+        '선명도',
+        '노이즈',
         '카메라 보정',
       ]
     : Object.keys(GROUPS)) {
     await openGroup(page, name);
   }
-  const more = panelOf(page).getByRole('button', {
-    name: /^(Vignette details|비네팅 자세히)/,
-  });
-  if ((await more.getAttribute('aria-expanded')) !== 'true') {
-    await more.click();
+  const folded = panelOf(page)
+    .getByRole('button', { name: /^.+ (details|자세히)( |$)/, expanded: false })
+    .first();
+  while (await folded.count()) {
+    await folded.click();
     await settle(page);
   }
 }

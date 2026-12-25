@@ -1,9 +1,9 @@
 import { pictureAfter, usePhotoStore } from '@photo/editor';
 import {
-  type ClipView,
   type CountReport,
   type LevelCounts,
-  type ReachView,
+  type MarkedView,
+  type Rect,
   renderEngine,
 } from '@photo/engine';
 import { useEffect, useState } from 'react';
@@ -24,8 +24,8 @@ import { useEffect, useState } from 'react';
  * so the picture follows the hand instead of waiting for it to stop.
  */
 
-/** What a picture of a photo's shows: what of it is lost, or where a color reaches. */
-export type MarkView = ClipView | ReachView;
+/** What a picture of a photo's shows: what of it is lost, where a color reaches, or the edges a sharpening keeps to. */
+export type MarkView = MarkedView;
 const nameOf = (view: MarkView | undefined) => JSON.stringify(view ?? null);
 
 /** Long sides read: while the photo is still being calculated, and once it rests. */
@@ -33,6 +33,8 @@ const LEVELS = { moving: 512, resting: 1024 } as const;
 const MARKS = { moving: 1024, resting: 2048 } as const;
 /** Between one count of the levels and the next, while a value is dragged. */
 const EVERY_MS = 100;
+/** After one that says a better one is on its way. */
+const AGAIN_MS = 300;
 
 const SOURCE = 'source';
 
@@ -141,6 +143,13 @@ async function ask(want: Want, side: number, name: string) {
   }
   want.has = { chain, preview, view: nameOf(view), side };
   want.give(report, view);
+  if (report.unfinished) {
+    setTimeout(() => {
+      want.has = null;
+      want.spent = null;
+      pump();
+    }, AGAIN_MS);
+  }
 }
 
 /** Counts a picture for as long as it is wanted. */
@@ -206,15 +215,21 @@ export function useLevels(
 }
 
 /**
- * Gives a picture of where a photo's is lost, or a color reaches, now and
- * as it changes, until stopped; with its levels when `levels` asks for them.
+ * Gives a picture of where a photo's is lost, a color reaches or a
+ * sharpening keeps to, now and as it changes, until stopped; where it lies
+ * in the photo when it is only a part, and with its levels when `levels`
+ * asks for them.
  * `look`: something else is looked for in it from here.
  */
 export function watchMarks(
   photoId: string,
   step: string,
   { view, levels = false }: { view: MarkView; levels?: boolean },
-  give: (marks: ImageBitmap, view: MarkView, levels?: LevelCounts) => void,
+  give: (
+    marks: ImageBitmap,
+    view: MarkView,
+    more: { levels?: LevelCounts; box?: Rect },
+  ) => void,
 ): { look: (view: MarkView) => void; stop: () => void } {
   const want = wantCount({
     photoId,
@@ -222,8 +237,8 @@ export function watchMarks(
     live: true,
     view,
     levels,
-    give: ({ marks, levels }, view) => {
-      if (marks && view) give(marks, view, levels);
+    give: ({ marks, levels, box }, view) => {
+      if (marks && view) give(marks, view, { levels, box });
     },
   });
   return {

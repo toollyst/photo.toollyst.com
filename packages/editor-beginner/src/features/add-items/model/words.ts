@@ -74,6 +74,7 @@ export const WORDS: Readonly<Record<string, string>> = {
   lighting: msg('spotlight, light, lamp'),
   sharpen: msg('unsharp mask, crisp, detail'),
   'noise-reduction': msg('denoise, smooth noise, clean up'),
+  denoise: msg('denoise, high ISO, night, grain, clean up'),
   'high-pass': msg('edges, sharpen with overlay'),
   grain: msg('film grain, noise, add noise'),
   vignette: msg('dark corners, darken edges'),

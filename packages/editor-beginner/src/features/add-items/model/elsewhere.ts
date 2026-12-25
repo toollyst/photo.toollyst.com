@@ -5,7 +5,6 @@
  * layer is here or in the sheet, never both (test/add-items.test.ts).
  */
 export const ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
-  'S-14': ['denoise'],
   'S-15': [
     'crop',
     'transform',

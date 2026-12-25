@@ -1,10 +1,12 @@
-import { MATCH_TOOL } from '@photo/doc';
+import { DENOISE_TOOL, MATCH_TOOL, ownStep } from '@photo/doc';
 import {
   addLayer,
   layerFrame,
+  modelsHere,
   msg,
   type Photo,
   placePictureFromPicker,
+  setGroupsOpen,
   takeTool,
   translate,
   usePhotoStore,
@@ -42,14 +44,20 @@ import {
   PHOTO_LAYERS,
   showPhotoValues,
 } from '../../../shared/lib/photo-layers';
+import {
+  AI_NOISE_STRENGTH,
+  NOISE_MODELS,
+  pressAiNoise,
+} from '../../../shared/model/ai-noise';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { isBlankBottom } from '../../../shared/model/counted-picture';
+import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import { openImageSize } from '../../../shared/model/image-size';
 import { pickLutFor } from '../../../shared/model/lut-pick';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
 import { addFraming } from './framing';
-import { addOver, lutTarget } from './over';
+import { addOver, addOwn, lutTarget } from './over';
 import { noteRecent, recentIds } from './recent';
 import { sampleOf } from './samples';
 import { startValues } from './starts';
@@ -436,7 +444,11 @@ const overItems = (group: OverGroup): AddItem[] =>
         words: WORDS[kind],
         options: optionsOf(kind),
         preview: sample && { toolId, values: { ...values, ...sample } },
-        add: (photoId) => addOver(photoId, { toolId, values }),
+        add: (photoId) =>
+          addOver(photoId, {
+            toolId,
+            values: { ...values, ...filterValues(photoId, kind) },
+          }),
         ...OWN_WAY[kind],
       };
     });
@@ -537,6 +549,37 @@ const colorizeItem: AddItem = {
   add: (photoId) => addOver(photoId, { toolId: 'layer:colorize' }),
 };
 
+/**
+ * The photo's noise taken out by a model: the photo's own when it has none,
+ * under everything, else over what is selected as any other. Without the
+ * model on this device, the photo's values open where it is to be got. No
+ * small picture of it either.
+ */
+const aiNoiseItem: AddItem = {
+  id: 'adjustment:denoise',
+  kind: 'denoise',
+  name: msg('AI noise reduction'),
+  icon: getTool(DENOISE_TOOL)?.icon,
+  draggable: false,
+  words: WORDS.denoise,
+  async add(photoId) {
+    const photo = usePhotoStore.getState().photos[photoId];
+    if (!photo) return false;
+    const choice = {
+      toolId: DENOISE_TOOL,
+      values: { strength: AI_NOISE_STRENGTH },
+    };
+    if (ownStep(photo, DENOISE_TOOL) || (await isBlankBottom(photo))) {
+      return addOver(photoId, choice);
+    }
+    if (await modelsHere(NOISE_MODELS)) return addOwn(photoId, choice);
+    showPhotoValues(photoId);
+    setGroupsOpen(DEVELOP_FOLDS, ['noise'], true);
+    pressAiNoise(photoId, false);
+    return true;
+  },
+};
+
 /** The Add sheet's tabs. */
 export const ADD_TABS: AddTab[] = [
   { id: 'text', name: msg('Text'), items: textItems },
@@ -545,7 +588,7 @@ export const ADD_TABS: AddTab[] = [
   {
     id: 'adjustments',
     name: msg('Adjustments'),
-    items: [rawItem, ...overItems('Adjustment'), colorizeItem],
+    items: [rawItem, ...overItems('Adjustment'), colorizeItem, aiNoiseItem],
   },
   { id: 'effects', name: msg('Effects'), items: overItems('Effect') },
   {

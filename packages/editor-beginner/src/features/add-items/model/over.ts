@@ -6,6 +6,7 @@ import {
   isOwnTool,
   LUT_TOOL,
   ownEnd,
+  ownIndex,
   ownPlace,
   ownStepsOf,
   type PhotoDocument,
@@ -106,18 +107,27 @@ export const addOverEdit = (
     { ...choice, index: indexOf(photo, choice), others },
   );
 
-/**
- * Lays an adjustment or effect over the selection and picks it alone. One
- * undo. Whether it is there.
- */
-export function addOver(
+type Choice = { toolId: string; values?: FormValues };
+
+/** Adds what `make` makes and picks it alone. One undo. Whether it is there. */
+function add(
   photoId: string,
-  choice: { toolId: string; values?: FormValues },
+  make: (photo: Photo, others: string[]) => Edit<string> | null,
 ): boolean {
-  const added = usePhotoStore
-    .getState()
-    .edit(photoId, (photo, others) => addOverEdit(photo, choice, others));
-  if (!added) return false;
+  if (!usePhotoStore.getState().edit(photoId, make)) return false;
   usePicked.getState().clear();
   return true;
 }
+
+/** Lays an adjustment or effect over the selection. */
+export const addOver = (photoId: string, choice: Choice): boolean =>
+  add(photoId, (photo, others) => addOverEdit(photo, choice, others));
+
+/** Adds one as the photo's own, whatever is selected: where the photo's settings have it. */
+export const addOwn = (photoId: string, choice: Choice): boolean =>
+  add(photoId, (photo, others) =>
+    insertStep(
+      { ...photo, selection: { kind: 'output' } },
+      { ...choice, index: ownIndex(photo, choice.toolId), others },
+    ),
+  );

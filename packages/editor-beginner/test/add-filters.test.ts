@@ -194,9 +194,10 @@ describe('the Filters tab', () => {
     expect(at(6000, 'custom')).toEqual({});
   });
 
-  test('the starts name only what is on the tab', () => {
+  test('the starts name only what is on the tab, and the detail effects', () => {
+    const detail = ['sharpen', 'high-pass', 'median'];
     const keys = new Set(
-      KINDS.flatMap((kind) => [
+      [...KINDS, ...detail].flatMap((kind) => [
         kind,
         ...layerVariants(kind).map(({ value }) => `${kind}:${value}`),
       ]),
@@ -225,6 +226,24 @@ describe('the Filters tab', () => {
     }));
     await addItem('p', oil);
     expect(now().steps[2].values).toMatchObject({ method: 'oil', brush: 15 });
+  });
+
+  test('sharpening and specks start as far as a large photo needs; High pass sharpens at once', async () => {
+    const at = async (id: string, side: number) => {
+      open(side, side / 2);
+      const item = itemById(`effect:${id}`);
+      if (!item) throw new Error(`no ${id}`);
+      await addItem('p', item);
+      return now().steps.find(({ toolId }) => toolId === `layer:${id}`)?.values;
+    };
+    expect(await at('sharpen', 6000)).toMatchObject({ radius: 3 });
+    expect(await at('high-pass', 6000)).toMatchObject({
+      radius: 9,
+      blend: 'overlay',
+    });
+    expect(await at('median', 6000)).toMatchObject({ radius: 6 });
+    expect(await at('sharpen', 1000)).toMatchObject({ radius: 1 });
+    expect(await at('high-pass', 1000)).toMatchObject({ blend: 'overlay' });
   });
 
   test('what was one tile, kept as used last, is what its layer starts as', () => {

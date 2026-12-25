@@ -153,7 +153,7 @@ test.describe('the panel', () => {
         .evaluateAll((all) =>
           all.map((each) => each.getAttribute('aria-expanded') === 'true'),
         );
-    // Light and Color, of all nine.
+    // Light and Color, of all of them.
     const opened = (...first: boolean[]) =>
       Object.keys(GROUPS).map((_, i) => first[i] ?? false);
     expect(await folds()).toEqual(opened(true, true));

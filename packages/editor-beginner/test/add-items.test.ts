@@ -45,7 +45,7 @@ describe('what the Add sheet offers', () => {
     expect(misplaced(sheetKinds, [...elsewhere, 'blur'])).toEqual(['blur']);
   });
 
-  test('adjustments, effects and filters are the menu’s, but Repeat and Matting, beside Camera RAW and Colorize', () => {
+  test('adjustments, effects and filters are the menu’s, but Repeat and Matting, beside Camera RAW and what a model does', () => {
     const onFilters = new Set(kindsOn('filters'));
     const rest = (label: string) =>
       menuKinds(label).filter((kind) => !onFilters.has(kind));
@@ -53,6 +53,7 @@ describe('what the Add sheet offers', () => {
       'raw',
       ...rest('Adjustment'),
       'colorize',
+      'denoise',
     ]);
     expect(kindsOn('effects')).toEqual(
       rest('Effect').filter((kind) => kind !== 'repeat' && kind !== 'matting'),
@@ -71,6 +72,7 @@ describe('what the Add sheet offers', () => {
         ...menuKinds('Effect'),
         'raw',
         'colorize',
+        'denoise',
       ].sort(),
     );
     expect(menuKinds('Effect')).toEqual(
@@ -117,14 +119,15 @@ describe('what the Add sheet offers', () => {
     expect([...NO_PICTURE].filter((kind) => kinds.has(kind))).toEqual([]);
   });
 
-  test('Image size, the frame and Colorize keep their icon: a picture would download a model', () => {
+  test('Image size, the frame, Colorize and AI noise reduction keep their icon: a picture would download a model', () => {
     const items = ADD_ITEMS.filter((item) =>
-      ['resize', 'framing', 'colorize'].includes(item.kind ?? ''),
+      ['resize', 'framing', 'colorize', 'denoise'].includes(item.kind ?? ''),
     );
     expect(items.map((item) => item.name)).toEqual([
       'Image size',
       'Product photo frame',
       'Colorize',
+      'AI noise reduction',
     ]);
     expect(items.filter((item) => item.preview || !item.icon)).toEqual([]);
     expect(ELSEWHERE['S-34']).toEqual(['upscale']);
