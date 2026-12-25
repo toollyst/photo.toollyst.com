@@ -419,7 +419,8 @@ test('a rectangle selected while the photo is calculated shows before it is', as
   await addLayer(page, 'layer:oil', { radius: 12 }).catch(() => null);
   const slow = addLayer(page, 'layer:median', { radius: 40 }).catch(() => null);
   await selectArea(page, { kind: 'rect', xy: [0.1, 0.1, 0.5, 0.5] });
-  await edgeThere(page);
+  // Not `edgeThere`: that waits for the photo.
+  await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'there');
   await slow;
 });
 
