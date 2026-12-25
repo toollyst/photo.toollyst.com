@@ -282,12 +282,12 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
       .click();
     const box = page.locator('[data-transform-area]');
     await expect(box).toBeVisible();
-    const handle = await areaStage(page).boundingBox();
-    if (!handle) throw new Error('no stage');
+    const stage = await page.locator('[data-stage]').first().boundingBox();
+    if (!stage) throw new Error('no stage');
     const [x, y] =
       zoom === 'fitted'
         ? await onScreen(page, SIZE, [3000, 2100])
-        : [handle.x + handle.width / 2, handle.y + handle.height / 2];
+        : [stage.x + stage.width / 2, stage.y + stage.height / 2];
     await page.mouse.move(x, y);
     await page.mouse.down();
     tell(
