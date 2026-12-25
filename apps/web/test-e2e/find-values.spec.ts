@@ -348,9 +348,20 @@ test('from one thing to the next there is no frame without paint, and it touches
   page,
 }) => {
   await openThings(page);
+  // As an agent looks at it.
+  const looked = async () =>
+    (
+      await callTool(
+        page,
+        'render_photo',
+        { photoId: null, longestSide: null, region: null, channel: null },
+        'ask',
+      )
+    ).content;
   const before = {
     photo: await call(page, 'get_photo', { photoId: null, detail: 'layers' }),
     file: (await exported(page)).base64,
+    looked: await looked(),
   };
   await takeFinder(page, 'select-object');
   await readThere(page);
@@ -393,6 +404,7 @@ test('from one thing to the next there is no frame without paint, and it touches
   // Painted now, and in no file.
   await paintedThere(page);
   expect((await exported(page)).base64).toBe(before.file);
+  expect(await looked()).toEqual(before.looked);
 
   // Off the photo, with the switch off and on another photo, there is none.
   const [left, top] = await onScreen(page, THINGS_SIZE, [-30, 200]);
