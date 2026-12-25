@@ -1,9 +1,14 @@
 import type { Page } from '@playwright/test';
 
-import { areaStage, onScreen, photoBox, type XY } from './area-draw';
-import { openImage, start } from './engine/agent';
-import { expect, ui } from './fixtures';
-import { selectArea } from './selection';
+import { areaStage, onScreen, type XY } from './area-draw';
+import { call, openImage, start } from './engine/agent';
+import { expect, test, ui } from './fixtures';
+import {
+  useSelection as changeSelection,
+  edgeOf,
+  edgeThere,
+  selectArea,
+} from './selection';
 
 /*
  * A hand that refines the edge of what is selected (docs/build/items/
@@ -196,28 +201,96 @@ export async function paint(
   if (!hold) await page.mouse.up();
 }
 
-/** What of the photo is on the screen clear of the dock, in whole CSS px, and a picture of it. */
+/**
+ * Where the photo is on the screen, in the screen's own pixels: along each
+ * side what the stage shows of it (`from`, `to`), and where all of it would
+ * begin (`start`) and how long it is. It is laid out between pixels and put
+ * on whole ones: the screen's, or, where a test has a page play a screen of
+ * more pixels, whole CSS px.
+ */
+const putAt = (page: Page) =>
+  ui(page).stage.evaluate((photo) => {
+    const stage = photo.closest('[data-stage]')?.getBoundingClientRect();
+    if (!stage) throw new Error('no stage');
+    const box = photo.getBoundingClientRect();
+    const ratio = window.devicePixelRatio;
+    // A length under the least a page is laid out by, but not in its pixels.
+    const probe = document.createElement('div');
+    probe.style.cssText = `position: fixed; width: ${1.01 / 64 / ratio}px`;
+    document.body.append(probe);
+    const own = ratio === 1 || probe.getBoundingClientRect().width > 0;
+    probe.remove();
+    const whole = own ? ratio : 1;
+    const along = (start: number, end: number, room: [number, number]) => {
+      const [a, b] = [Math.max(start, room[0]), Math.min(end, room[1])];
+      const [from, to] = [a, b].map(
+        (at) => (Math.round(at * whole) / whole) * ratio,
+      );
+      const scale = (to - from) / (b - a);
+      return {
+        from,
+        to,
+        start: from - (a - start) * scale,
+        long: (end - start) * scale,
+      };
+    };
+    return {
+      ratio,
+      across: along(box.left, box.right, [stage.left, stage.right]),
+      down: along(box.top, box.bottom, [stage.top, stage.bottom]),
+    };
+  });
+
+/** What of the photo is on the screen clear of the dock, out to the last pixel that is all its own, in the screen's pixels, and a picture of it. */
 export async function shot(page: Page) {
-  const box = await photoBox(page);
+  const { ratio, across, down } = await putAt(page);
   const dock = await ui(page).dock.boundingBox();
-  const column = await ui(page).column.boundingBox();
+  // A phone has none.
+  const column =
+    (await ui(page).column.count()) && (await ui(page).column.boundingBox());
   const bar = await ui(page).topBar.boundingBox();
-  const left = Math.ceil(Math.max(box.left, 0));
-  const top = Math.ceil(Math.max(box.top, (bar?.y ?? 0) + (bar?.height ?? 0)));
+  const left = Math.ceil(Math.max(across.from, 0));
+  const top = Math.ceil(
+    Math.max(down.from, ((bar?.y ?? 0) + (bar?.height ?? 0)) * ratio),
+  );
   // Clear of what was said, in the corner.
   const told = await page
     .locator('[data-slot="toast"]')
     .evaluateAll((all) =>
       all.map((toast) => toast.getBoundingClientRect().top - 8),
     );
-  const right = Math.floor(Math.min(box.left + box.width, column?.x ?? 1e9));
+  // Beside the photo, or under it as an upright tablet has them.
+  const beside = column && column.x > 0 ? column.x : 1e9;
+  const under = column && !column.x ? column.y : 1e9;
+  const right = Math.floor(Math.min(across.to, beside * ratio));
   const bottom = Math.floor(
-    // Clear of the dock's own edge, which is drawn on whole pixels.
-    Math.min(box.top + box.height, (dock?.y ?? 1e9) - 2, ...told),
+    Math.min(
+      down.to,
+      // Clear of the dock's own edge, which is drawn on whole pixels.
+      ...[(dock?.y ?? 1e9) - 2, under, ...told].map((y) => y * ratio),
+    ),
   );
   const clip = { x: left, y: top, width: right - left, height: bottom - top };
-  const png = await page.screenshot({ clip });
-  return { clip, box, png: png.toString('base64') };
+  const all = (await page.screenshot()).toString('base64');
+  const png = await page.evaluate(
+    async ({ all, clip: { x, y, width, height } }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${all}`)).blob(),
+      );
+      const canvas = new OffscreenCanvas(width, height);
+      canvas.getContext('2d')?.drawImage(bitmap, -x, -y);
+      const bytes = new Uint8Array(
+        await (await canvas.convertToBlob()).arrayBuffer(),
+      );
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 32768) {
+        text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      }
+      return btoa(text);
+    },
+    { all, clip },
+  );
+  return { clip, across, down, ratio, png };
 }
 
 type Shot = Awaited<ReturnType<typeof shot>>;
@@ -266,27 +339,34 @@ export function offFrom(
         return context.getImageData(0, 0, 1, 1).data;
       })();
       const [was, is] = [await pixels(plain.png), await pixels(view.png)];
-      const { box } = view;
+      const { across, down, ratio } = view;
       // What was said in the corner may be gone since.
       const clip = {
         ...view.clip,
         width: Math.min(plain.clip.width, view.clip.width),
         height: Math.min(plain.clip.height, view.clip.height),
       };
-      const [sx, sy] = [mask.width / box.width, mask.height / box.height];
-      /** How much of the mask is under a screen's pixel: the mean of what it covers. */
-      const under = (x: number, y: number) => {
-        const place = (at: number, from: number, by: number, most: number) =>
-          Math.min(most, Math.max(0, (at - from) * by));
-        const l = place(clip.x + x, box.left, sx, mask.width);
-        const r = place(clip.x + x + 1, box.left, sx, mask.width);
-        const t = place(clip.y + y, box.top, sy, mask.height);
-        const b = place(clip.y + y + 1, box.top, sy, mask.height);
-        if (sx <= 1.0001 && sy <= 1.0001) {
-          const px = Math.min(mask.width - 1, Math.floor((l + r) / 2));
-          const py = Math.min(mask.height - 1, Math.floor((t + b) / 2));
-          return mask.data[py * mask.width + px] / 255;
-        }
+      /** What of the mask is under each pixel of the screen, from one on: right between two of its own, either is. */
+      const under = (
+        { start, long }: typeof across,
+        first: number,
+        count: number,
+        most: number,
+      ) =>
+        Array.from({ length: count }, (_, i) => {
+          const by = most / long;
+          const from = Math.max(0, (first + i - start) * by);
+          const to = Math.min(most, (first + i + 1 - start) * by);
+          if (by > 1.0001) return [[from, to]];
+          const middle = (from + to) / 2;
+          return [...new Set([middle - 1e-6, middle + 1e-6].map(Math.floor))]
+            .filter((own) => own >= 0 && own < most)
+            .map((own) => [own, own + 1]);
+        });
+      const columns = under(across, clip.x, clip.width, mask.width);
+      const rows = under(down, clip.y, clip.height, mask.height);
+      /** How much of the mask is there: the mean of what it covers. */
+      const mean = ([t, b]: number[], [l, r]: number[]) => {
         let sum = 0;
         for (let j = Math.floor(t); j < b; j++) {
           for (let i = Math.floor(l); i < r; i++) {
@@ -300,13 +380,17 @@ export function offFrom(
       };
       const shares = new Float64Array(clip.width * clip.height);
       for (let y = 0, p = 0; y < clip.height; y++) {
-        for (let x = 0; x < clip.width; x++, p++) shares[p] = under(x, y);
+        for (let x = 0; x < clip.width; x++, p++) {
+          shares[p] = mean(rows[y][0], columns[x][0]);
+        }
       }
       /** Whether the line round it is there, which a cover leaves on. */
+      const near = Math.ceil(3 * ratio);
       const lined = (x: number, y: number) => {
         let [some, none] = [false, false];
-        for (let j = Math.max(0, y - 3); j <= y + 3 && j < clip.height; j++) {
-          for (let i = Math.max(0, x - 3); i <= x + 3 && i < clip.width; i++) {
+        const [y1, x1] = [y + near, x + near];
+        for (let j = Math.max(0, y - near); j <= y1 && j < clip.height; j++) {
+          for (let i = Math.max(0, x - near); i <= x1 && i < clip.width; i++) {
             if (shares[j * clip.width + i] >= 0.5) some = true;
             else none = true;
           }
@@ -320,18 +404,26 @@ export function offFrom(
       for (let y = 0; y < clip.height; y++) {
         for (let x = 0; x < clip.width; x++) {
           const at = (of: typeof plain) => (y * of.clip.width + x) * 4;
-          const share = shares[y * clip.width + x];
           if (as === 'cover' && lined(x, y)) continue;
           count++;
+          const one = rows[y].length * columns[x].length === 1;
+          const either = one
+            ? [shares[y * clip.width + x]]
+            : rows[y].flatMap((row) =>
+                columns[x].map((column) => mean(row, column)),
+              );
           for (let c = 0; c < 3; c++) {
             const photo = was.data[at(plain) + c];
-            const want =
+            const now = is.data[at(view) + c];
+            const want = (share: number) =>
               as === 'mask'
                 ? share * 255
                 : as === 'cover'
                   ? photo + (color[c] - photo) * 0.5 * (1 - share)
                   : photo * share + (as === 'white' ? 255 : 0) * (1 - share);
-            const off = Math.abs(is.data[at(view) + c] - want);
+            const off = Math.min(
+              ...either.map((share) => Math.abs(now - want(share))),
+            );
             if (off > 2) {
               over++;
               where[0] = Math.min(where[0], x);
@@ -341,7 +433,7 @@ export function offFrom(
             }
             if (off > most) {
               most = off;
-              worst = [x, y, c, photo, is.data[at(view) + c], want, share];
+              worst = [x, y, c, photo, now, either.map(want), either];
             }
           }
         }
@@ -350,4 +442,56 @@ export function offFrom(
     },
     { plain, view, as },
   );
+}
+
+/** The photo as it is on the screen, no line round anything; what was selected is again after. */
+export async function photoAlone(page: Page) {
+  await changeSelection(page, { action: 'deselect' });
+  await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'none');
+  const plain = await shot(page);
+  await call(page, 'undo', { photoId: null, redo: false });
+  return plain;
+}
+
+/**
+ * Every view is the photo (`plain`) with the mask over it, to two levels,
+ * out to the last of the photo's pixels on each side: `lookAt` shows one.
+ */
+export async function expectViewsTrue(
+  page: Page,
+  plain: Shot,
+  lookAt: (look: Exclude<Look, 'line'>) => Promise<void>,
+  what: string,
+) {
+  for (const as of ['cover', 'mask', 'white', 'black'] as const) {
+    await lookAt(as);
+    await page.mouse.move(2, 2);
+    const off = await offFrom(page, plain, await shot(page), as);
+    expect(off, `${as}, ${what}: ${JSON.stringify(off)}`).toMatchObject({
+      over: 0,
+    });
+  }
+}
+
+/** The test of that by the column, on whatever screen the file or its group has. */
+export function viewsShowTrue() {
+  test('show the photo with the mask over it, to two levels and to its edges, fitted, smaller and at 100%', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await hairy(page);
+    await selectDisc(page);
+    await changeSelection(page, { action: 'feather', amount: 1 });
+    await edgeThere(page);
+    await refineIt(page);
+    const look = (as: Look) => lookAs(page, as);
+    const seen = async (what: string) =>
+      expectViewsTrue(page, await photoAlone(page), look, what);
+    await seen('fitted');
+    await page.keyboard.press('ControlOrMeta+-');
+    await page.waitForTimeout(250);
+    await seen('smaller');
+    await at100(page);
+    await seen('at 100%');
+  });
 }

@@ -82,12 +82,13 @@ export type Point = [x: number, y: number];
 /**
  * Where the line crosses a level or upright walk over the photo, from one
  * place to another (0–1 of the picture): each crossing's middle, and how
- * thick it is, in CSS px from the picture's top left.
+ * thick it is, in CSS px from the picture's top left. `beside`: how far
+ * down, or across, the middle of the row of pixels walked is, 0–1.
  */
 export function crossings(
   page: Page,
   walks: [from: Point, to: Point][],
-): Promise<{ at: number; thick: number }[][]> {
+): Promise<{ at: number; thick: number; beside: number }[][]> {
   return edgeOf(page).evaluate((box, walks) => {
     const shown = [...box.querySelectorAll('canvas')].find(
       (canvas) => canvas.style.opacity === '1',
@@ -105,29 +106,32 @@ export function crossings(
     );
     const picture = box.getBoundingClientRect();
     const on = shown.getBoundingClientRect();
-    const ratio = width / on.width;
     return walks.map(([from, to]) => {
       const across = from[1] === to[1];
       const axis = across ? 0 : 1;
       const size = across ? picture.width : picture.height;
       const [start, end] = [from[axis] * size, to[axis] * size];
-      const beside =
-        (across ? picture.top - on.top : picture.left - on.left) +
-        (across ? from[1] * picture.height : from[0] * picture.width);
-      const line = Math.floor(beside * ratio);
+      const [before, wide] = across
+        ? [picture.top - on.top, picture.height]
+        : [picture.left - on.left, picture.width];
+      // Its pixels to a CSS px: laid out between the screen's, it is not as wide and as high in them alike.
+      const ratios = [width / on.width, height / on.height];
+      const ratio = ratios[1 - axis];
+      const line = Math.floor((before + from[1 - axis] * wide) * ratio);
+      const beside = ((line + 0.5) / ratio - before) / wide;
       const offset = across ? picture.left - on.left : picture.top - on.top;
       const lit = (at: number) => {
-        const along = Math.floor((at + offset) * ratio);
+        const along = Math.floor((at + offset) * ratios[axis]);
         const [x, y] = across ? [along, line] : [line, along];
         if (x < 0 || y < 0 || x >= width || y >= height) return false;
         return data[(y * width + x) * 4 + 3] > 0;
       };
-      const found: { at: number; thick: number }[] = [];
+      const found: { at: number; thick: number; beside: number }[] = [];
       let since: number | null = null;
       for (let at = start; at <= end; at += 1 / 8) {
         if (lit(at) && since === null) since = at;
         if (since !== null && (!lit(at) || at + 1 / 8 > end)) {
-          found.push({ at: (since + at) / 2, thick: at - since });
+          found.push({ at: (since + at) / 2, thick: at - since, beside });
           since = null;
         }
       }

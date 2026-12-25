@@ -180,7 +180,7 @@ test('a line one pixel high shows on a large photo fitted, and all of it at the 
   ]);
 });
 
-/** Where the finished picture turns from one color to another along a walk, in 0–1 of it. */
+/** Where the finished picture turns from one color to another along a walk, in 0–1 of it: between the middles of its rows as it is in the two. */
 async function turnsIn(page: Page, walk: [Point, Point]) {
   const file = await exported(page);
   return page.evaluate(
@@ -194,21 +194,25 @@ async function turnsIn(page: Page, walk: [Point, Point]) {
       const pixels = context.getImageData(0, 0, width, height).data;
       const across = from[1] === to[1];
       const size = across ? width : height;
-      const line = Math.floor(
-        (across ? from[1] : from[0]) * (across ? height : width),
-      );
-      const red = (at: number) =>
-        pixels[(across ? line * width + at : at * width + line) * 4] > 128;
+      const place =
+        (across ? from[1] : from[0]) * (across ? height : width) - 0.5;
       const axis = across ? 0 : 1;
-      const found: number[] = [];
-      for (
-        let at = Math.floor(from[axis] * size) + 1;
-        at < Math.floor(to[axis] * size);
-        at++
-      ) {
-        if (red(at) !== red(at - 1)) found.push(at / size);
-      }
-      return found;
+      const turnsOn = (line: number) => {
+        const red = (at: number) =>
+          pixels[(across ? line * width + at : at * width + line) * 4] > 128;
+        const found: number[] = [];
+        for (
+          let at = Math.floor(from[axis] * size) + 1;
+          at < Math.floor(to[axis] * size);
+          at++
+        ) {
+          if (red(at) !== red(at - 1)) found.push(at / size);
+        }
+        return found;
+      };
+      const row = Math.floor(place);
+      const next = turnsOn(row + 1);
+      return turnsOn(row).map((at, i) => at + (next[i] - at) * (place - row));
     },
     { data: file.base64, type: file.mimeType, walk },
   );
@@ -239,12 +243,17 @@ test('on a photo turned, leveled and cropped, and round a turned layer, it is wh
     await edgeThere(page);
     const { width, height } = await shownSize(page);
     const lines = await crossings(page, walks);
-    for (const [i, walk] of walks.entries()) {
-      const should = (await turnsIn(page, walk)).map(
-        (at) => at * (i ? height : width),
-      );
-      expect(should).toHaveLength(2);
+    for (const [i, [from, to]] of walks.entries()) {
       expect(lines[i]).toHaveLength(2);
+      // Along the very row the line was looked for in: its sides are slanted.
+      const [{ beside }] = lines[i];
+      const should = (
+        await turnsIn(page, [
+          i ? [beside, from[1]] : [from[0], beside],
+          i ? [beside, to[1]] : [to[0], beside],
+        ])
+      ).map((at) => at * (i ? height : width));
+      expect(should).toHaveLength(2);
       for (const [k, at] of should.entries()) {
         expect(Math.abs(lines[i][k].at - at)).toBeLessThanOrEqual(1);
       }

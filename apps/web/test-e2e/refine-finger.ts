@@ -12,8 +12,13 @@ import {
   ui,
 } from './fixtures';
 import { expectFingerSized } from './polish';
-import { viewThere } from './refined';
-import { edgeThere, maskOf, selectArea } from './selection';
+import { expectViewsTrue, photoAlone, viewThere } from './refined';
+import {
+  useSelection as changeSelection,
+  edgeThere,
+  maskOf,
+  selectArea,
+} from './selection';
 
 /*
  * What is selected refined, sent out and transformed by a finger, for the
@@ -24,7 +29,7 @@ import { edgeThere, maskOf, selectArea } from './selection';
 const SIZE: XY = [600, 400];
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 640;
 
-export function refinedByFinger() {
+const selectedByAgent = () =>
   test.beforeEach(async ({ page }) => {
     await start(page);
     await blank(page, ...SIZE);
@@ -35,6 +40,9 @@ export function refinedByFinger() {
     await edgeThere(page);
     await settle(page);
   });
+
+export function refinedByFinger() {
+  selectedByAgent();
 
   test('a finger paints, looks another way, sets a value and sends it out', async ({
     page,
@@ -175,5 +183,45 @@ export function refinedByFinger() {
       await on(editor.getByRole('button', { name: 'Done', exact: true }));
     } else await page.keyboard.press('Escape');
     await expect(box).toHaveCount(0);
+  });
+}
+
+/** Its views, on a screen as the file has it. */
+export function viewsTrueByFinger() {
+  selectedByAgent();
+
+  test('each view is the photo with the mask over it, to two levels and to the photo’s edges', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await changeSelection(page, { action: 'feather', amount: 2 });
+    await edgeThere(page);
+    // Before the tool: with nothing selected a phone's asks for that first.
+    const plain = await photoAlone(page);
+    const finger = await hand(page);
+    await pick(page, finger, 'Rectangle');
+    if (isPhone(page)) await pick(page, finger, 'Refine selection');
+    else {
+      await finger.on(
+        ui(page).column.getByRole('button', { name: 'Refine', exact: true }),
+      );
+    }
+    await expect(areaStage(page)).toBeVisible();
+    await settle(page);
+    const { editor, column } = ui(page);
+    await expectViewsTrue(
+      page,
+      plain,
+      async (as) => {
+        // A phone's row goes on by one, a tablet has them all.
+        await finger.on(
+          isPhone(page)
+            ? editor.getByRole('button', { name: /^View: / })
+            : column.locator(`[data-look="${as}"]`),
+        );
+        await viewThere(page, as);
+      },
+      'fitted',
+    );
   });
 }

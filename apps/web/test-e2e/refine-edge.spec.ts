@@ -4,20 +4,18 @@ import { areaStage, onScreen, take, title, undoOn } from './area-draw';
 import { call } from './engine/agent';
 import { expect, test, ui } from './fixtures';
 import {
-  at100,
   DISC,
   edgeSlider,
   edgeValue,
   HAIR,
   hairy,
   lookAs,
-  offFrom,
   paint,
   refineIt,
   selectDisc,
   setEdge,
-  shot,
   viewOf,
+  viewsShowTrue,
   viewThere,
 } from './refined';
 import {
@@ -130,31 +128,11 @@ test.describe('the two values beside its size', () => {
 });
 
 test.describe('the views', () => {
-  test('show the photo with the mask over it, to two levels, fitted and at 100%', async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    await hairy(page);
-    await selectDisc(page);
-    await changeSelection(page, { action: 'feather', amount: 1 });
-    await edgeThere(page);
-    await refineIt(page);
-    // Down again: the photo as it is, no line round anything.
-    for (const zoom of ['fit', '100%'] as const) {
-      if (zoom === '100%') await at100(page);
-      await changeSelection(page, { action: 'deselect' });
-      await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'none');
-      const plain = await shot(page);
-      await undo(page);
-      for (const as of ['cover', 'mask', 'white', 'black'] as const) {
-        await lookAs(page, as);
-        await page.mouse.move(2, 2);
-        const off = await offFrom(page, plain, await shot(page), as);
-        expect(off, `${as}, ${zoom}: ${JSON.stringify(off)}`).toMatchObject({
-          over: 0,
-        });
-      }
-    }
+  viewsShowTrue();
+
+  test.describe('where the photo is laid out between pixels', () => {
+    test.use({ viewport: { width: 1283, height: 811 } });
+    viewsShowTrue();
   });
 
   test('are of the whole mask once it is there, with nothing changed of the edge', async ({

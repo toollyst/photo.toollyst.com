@@ -1,15 +1,19 @@
 import type { By } from '@photo/editor';
 import type { EdgeView, Size } from '@photo/engine';
 
-/** How thick a line along what is drawn is, in CSS px. */
-const LINE = 2;
+import {
+  type Geometry,
+  type Place,
+  type PlacedView,
+  placedView,
+  roundOf,
+  styleOf,
+} from './over-place';
+
 /** Frames the picture has to stand still for it to be in its place. */
 const STILL_FRAMES = 3;
 /** Nothing else wanted for this long (ms), what was drawn roughly is drawn as it is. */
 const RESTED = 150;
-
-/** Where the picture and the stage are on the screen, in CSS px. */
-type Geometry = { picture: DOMRect; stage: DOMRect; ratio: number };
 
 /** What is drawn over the picture now. */
 export type Over = {
@@ -23,14 +27,8 @@ export type Over = {
   current: boolean;
 };
 
-/** What a canvas was drawn for. */
-type Drawn = Pick<Over, 'name' | 'size' | 'by'> & {
-  /** Where it is, as shares of the picture's box. */
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-};
+/** What a canvas was drawn for, and where it is. */
+type Drawn = Pick<Over, 'name' | 'size' | 'by'> & { place: Place };
 
 /** `near`: there, but drawn roughly while the hand moves. */
 export type OverState = 'none' | 'away' | 'coming' | 'near' | 'there';
@@ -164,7 +162,7 @@ export class OverPicture<Wanted extends Over> {
     const at = wanted && this.on && this.geometry();
     if (!wanted || !at) return '';
     if (front !== null) this.lay(front);
-    const view = viewOf(at, wanted);
+    const view = placedView(at, wanted.size, wanted.by);
     if (!view) return '';
     const name = nameOf(wanted, view.edge);
     if (name !== this.name) {
@@ -172,23 +170,26 @@ export class OverPicture<Wanted extends Over> {
       else void this.draw(wanted, view, name);
     }
     this.say();
-    return name;
+    // Moved with the picture it may be drawn the same: that still moves.
+    return `${name} ${at.picture.left} ${at.picture.top}`;
   }
 
   private geometry(): Geometry | null {
     const stage = this.box.closest('[data-stage]');
     const picture = this.box.getBoundingClientRect();
     if (!stage || !picture.width || !picture.height) return null;
+    const { left, top } = stage.getBoundingClientRect();
+    const { clientWidth: width, clientHeight: height } = stage;
     return {
       picture,
-      stage: stage.getBoundingClientRect(),
+      stage: { left, top, width, height },
       ratio: window.devicePixelRatio || 1,
     };
   }
 
   private async draw(
     wanted: Wanted,
-    view: NonNullable<ReturnType<typeof viewOf>>,
+    view: PlacedView,
     name: string,
     rested: AbortController | null = null,
   ) {
@@ -221,7 +222,7 @@ export class OverPicture<Wanted extends Over> {
       (now.name === wanted.name || this.drawing.late?.(wanted))
     ) {
       const { name: which, size, by } = wanted;
-      this.drawn[on] = { name: which, size, by, ...view.place };
+      this.drawn[on] = { name: which, size, by, place: view.place };
       this.lay(on);
       this.canvases[on].style.opacity = '1';
       this.canvases[1 - on].style.opacity = '0';
@@ -243,7 +244,8 @@ export class OverPicture<Wanted extends Over> {
       if (this.busy || !this.rough || this.name !== name) return;
       const { wanted } = this;
       const at = this.geometry();
-      const view = wanted && this.on && at && viewOf(at, wanted);
+      const view =
+        wanted && this.on && at && placedView(at, wanted.size, wanted.by);
       if (wanted && view && nameOf(wanted, view.edge) === name) {
         void this.draw(wanted, view, name, new AbortController());
         this.say();
@@ -255,15 +257,17 @@ export class OverPicture<Wanted extends Over> {
   private lay(index: number) {
     const drawn = this.drawn[index];
     if (!drawn) return;
-    const { name, size, by } = drawn;
+    const { name, size, by, place } = drawn;
     const now = this.wanted?.name === name ? this.wanted.by : by;
-    const { style } = this.canvases[index];
-    const percent = (share: number) => `${share * 100}%`;
-    style.left = percent(drawn.left + (now.x - by.x) / size.width);
-    style.top = percent(drawn.top + (now.y - by.y) / size.height);
-    style.width = percent(drawn.width);
-    style.height = percent(drawn.height);
-    if (this.under) this.under.style.clipPath = roundOf(drawn);
+    Object.assign(
+      this.canvases[index].style,
+      styleOf({
+        ...place,
+        left: place.left + (now.x - by.x) / size.width,
+        top: place.top + (now.y - by.y) / size.height,
+      }),
+    );
+    if (this.under) this.under.style.clipPath = roundOf(place);
   }
 
   private say() {
@@ -290,59 +294,3 @@ const givenUp = (signal: AbortSignal) =>
 
 const nameOf = (wanted: Over, view: EdgeView) =>
   `${wanted.name} ${JSON.stringify(view)}`;
-
-/** All of the picture but where something is drawn over it: that has it itself. */
-function roundOf({ left, top, width, height }: Drawn): string {
-  const at = (x: number, y: number) => `${x * 100}% ${y * 100}%`;
-  const [right, bottom] = [left + width, top + height];
-  return `polygon(evenodd, ${[
-    at(0, 0),
-    at(1, 0),
-    at(1, 1),
-    at(0, 1),
-    at(0, 0),
-    at(left, top),
-    at(right, top),
-    at(right, bottom),
-    at(left, bottom),
-    at(left, top),
-  ].join(', ')})`;
-}
-
-/** The part of the picture on the stage, in whole pixels of the screen, with room for the line along its edge. */
-function viewOf(
-  { picture, stage, ratio }: Geometry,
-  { size, by }: Over,
-): {
-  edge: EdgeView;
-  ratio: number;
-  place: Pick<Drawn, 'left' | 'top' | 'width' | 'height'>;
-} | null {
-  const left = Math.floor(Math.max(stage.left, picture.left - LINE) * ratio);
-  const top = Math.floor(Math.max(stage.top, picture.top - LINE) * ratio);
-  const right = Math.ceil(Math.min(stage.right, picture.right + LINE) * ratio);
-  const bottom = Math.ceil(
-    Math.min(stage.bottom, picture.bottom + LINE) * ratio,
-  );
-  const [width, height] = [right - left, bottom - top];
-  if (width <= 0 || height <= 0) return null;
-  return {
-    ratio,
-    edge: {
-      width,
-      height,
-      left: picture.left * ratio - left,
-      top: picture.top * ratio - top,
-      scaleX: (picture.width * ratio) / size.width,
-      scaleY: (picture.height * ratio) / size.height,
-      line: Math.max(2, 2 * Math.round((LINE * ratio) / 2)),
-      by,
-    },
-    place: {
-      left: (left / ratio - picture.left) / picture.width,
-      top: (top / ratio - picture.top) / picture.height,
-      width: width / ratio / picture.width,
-      height: height / ratio / picture.height,
-    },
-  };
-}

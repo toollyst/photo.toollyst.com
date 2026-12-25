@@ -254,22 +254,75 @@ describe('a mask in a view', () => {
     }
   });
 
-  it('is painted black, white, covered or as it is, and never off the picture', () => {
-    const view = { ...viewOf(1, 0, 0), left: 2, top: 0, width: 4, height: 1 };
+  it('is painted black, white, covered or as it is, past the picture as its edge is', () => {
+    const view = { ...viewOf(1, 0, 0), left: 1, top: 0, width: 4, height: 1 };
     const mask = Uint8Array.of(0, 128);
     const size = { width: 2, height: 1 };
     const now = seenWhole(mask, size, view);
-    expect([...now.across]).toEqual([0, 0, 1, 1]);
-    const painted = (as: Parameters<typeof paintSeen>[1]) =>
-      [...paintSeen(now, as, [200, 10, 20])].slice(8);
-    expect([...paintSeen(now, 'black', [0, 0, 0])].slice(0, 8)).toEqual(
-      Array(8).fill(0),
-    );
+    expect([...now.across]).toEqual([0, 1, 1, 0]);
+    const painted = (as: Parameters<typeof paintSeen>[1]) => {
+      const paint = [...paintSeen(now, as, [200, 10, 20])];
+      expect(paint.slice(0, 4)).toEqual(paint.slice(4, 8));
+      expect(paint.slice(12)).toEqual(paint.slice(8, 12));
+      return paint.slice(4, 12);
+    };
     expect(painted('black')).toEqual([0, 0, 0, 255, 0, 0, 0, 127]);
     expect(painted('white')).toEqual([255, 255, 255, 255, 255, 255, 255, 127]);
     expect(painted('cover')).toEqual([200, 10, 20, 128, 200, 10, 20, 64]);
     expect(painted('mask')).toEqual([0, 0, 0, 255, 128, 128, 128, 255]);
   });
+
+  it.each([
+    ['fitted', 0.7371],
+    ['at 100%', 1],
+    ['larger', 2.625],
+  ])(
+    'leaves none of the photo bare along its edge, wherever that falls between the view’s pixels: %s',
+    (_, scale) => {
+      const size = { width: 60, height: 40 };
+      const pixels = size.width * size.height;
+      // Nothing selected, all of it is black; all of it selected, none is.
+      for (const [off, value] of [0, 0.06, 0.31, 0.5, 0.94].flatMap((off) =>
+        [0, 255].map((value) => [off, value]),
+      )) {
+        const first = new Uint8Array(pixels).fill(value);
+        const view: EdgeView = {
+          width: Math.ceil(size.width * scale) + 9,
+          height: Math.ceil(size.height * scale) + 9,
+          left: 4 + off,
+          top: 4 + off,
+          scaleX: scale,
+          scaleY: scale,
+          line: 4,
+        };
+        const edging = new Edging();
+        const at = { x: 0, y: 0 };
+        const [tiles, names] = [new Map(), new Map()];
+        const all = { tiles, names, laid: 0, at, ...size };
+        edging.keep(1, { name: 'one', first, ...all });
+        edging.whole(1, first);
+        const look = { ...PLAIN, feather: 0, invert: false };
+        // Roughly too, as a hand has it while a value is dragged.
+        for (const shown of [
+          { kind: 'whole' },
+          { kind: 'look', look, times: 0 },
+          { kind: 'look', look, times: 1 },
+          { kind: 'look', look, times: 2 },
+        ] as const) {
+          const seen = shown.kind === 'look' ? halved(view, shown.times) : view;
+          const paint = finish(
+            edging.paint(1, { shown, view: seen, as: 'black' }, [0, 0, 0]),
+          );
+          if (!paint) throw new Error('nothing painted');
+          let wrong = 0;
+          for (let o = 3; o < paint.length; o += 4) {
+            if (paint[o] !== 255 - value) wrong++;
+          }
+          expect(wrong, `${off} ${value} ${JSON.stringify(shown)}`).toBe(0);
+        }
+      }
+    },
+  );
 
   it('its colors changed, it is worked out in the picture handed over for the view, whatever the view’s size', () => {
     const look = {

@@ -180,7 +180,8 @@ export function RefinedView({
       className={
         away
           ? 'invisible'
-          : 'pointer-events-none absolute inset-0 text-destructive'
+          : // Painted past the photo, it is cut where that ends.
+            'pointer-events-none absolute inset-0 overflow-hidden text-destructive'
       }
     />
   );

@@ -137,7 +137,7 @@ describe('a view on white or black with the old color gone', () => {
       ];
     expect(alphaAt(1200, 800)).toBe(0);
     expect(alphaAt(200, 200)).toBe(255);
-    // Off the picture there is no paint.
-    expect(paint[(200 * 800 + 20) * 4 + 3]).toBe(0);
+    // Past the picture it goes on as its edge is: the stage cuts it.
+    expect(paint[(200 * 800 + 20) * 4 + 3]).toBe(255);
   });
 });

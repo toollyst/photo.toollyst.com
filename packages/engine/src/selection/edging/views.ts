@@ -19,7 +19,7 @@ export const COVER = 0.5;
 
 /** How much of a mask is under each of the screen's pixels. */
 export type SeenMask = {
-  /** 0–255, of what of the pixel is on the picture. */
+  /** 0–255, of what of the pixel is on the picture; past the picture, as its edge is. */
   data: Uint8Array<ArrayBuffer>;
   /** How much of each column, and of each row, is on the picture, 0–1. */
   across: Float32Array;
@@ -47,6 +47,31 @@ function under(count: number, start: number, scale: number, size: number) {
   return Int32Array.from({ length: count }, (_, i) =>
     Math.min(size - 1, Math.max(0, Math.floor((i + 0.5 - start) / scale))),
   );
+}
+
+/** Goes on past the picture as its edge is. */
+function pastEdges({ data, across, down }: SeenMask) {
+  const wide = across.length;
+  /** The first and the last on it: they are one after another. */
+  const ends = (on: Float32Array) => {
+    const first = on.findIndex(Boolean);
+    let last = first;
+    while (on[last + 1]) last++;
+    return [first, last];
+  };
+  const [left, right] = ends(across);
+  const [top, bottom] = ends(down);
+  if (left < 0 || top < 0) return;
+  for (let y = top; y <= bottom; y++) {
+    const from = y * wide;
+    data.fill(data[from + left], from, from + left);
+    data.fill(data[from + right], from + right + 1, from + wide);
+  }
+  for (let y = 0; y < down.length; y++) {
+    if (y >= top && y <= bottom) continue;
+    const from = (y < top ? top : bottom) * wide;
+    data.copyWithin(y * wide, from, from + wide);
+  }
 }
 
 /** A whole picture's mask, a byte a pixel, in a view: the mean of all under each of its pixels. */
@@ -117,6 +142,7 @@ export function seenWhole(
       if (wide > 1e-6) data[to + i] = sums[i] / (wide * (bottom - top)) + 0.5;
     }
   }
+  pastEdges({ data, ...sides });
   return { data, ...sides };
 }
 
@@ -157,13 +183,9 @@ export function seenPart(part: MaskPart, size: Size, view: EdgeView): SeenMask {
     const columns = under(view.width, view.left, scaleX, of.width);
     const rows = under(view.height, view.top, scaleY, of.height);
     for (let y = 0, p = 0; y < view.height; y++) {
-      if (!sides.down[y]) {
-        p += view.width;
-        continue;
-      }
       const from = (rows[y] - part.y) * part.width - part.x;
       for (let x = 0; x < view.width; x++, p++) {
-        if (sides.across[x]) data[p] = part.data[from + columns[x]];
+        data[p] = part.data[from + columns[x]];
       }
     }
     return { data, ...sides };
@@ -186,8 +208,8 @@ export function seenPart(part: MaskPart, size: Size, view: EdgeView): SeenMask {
 
 /**
  * Paint of a part of a picture (premultiplied RGBA) as a view shows it,
- * straight RGBA: its own pixels as they are, else read between them;
- * nothing off the picture.
+ * straight RGBA: its own pixels as they are, else read between them; past
+ * the picture, as its edge is.
  */
 export function sampled(
   paint: Uint8ClampedArray,
@@ -196,7 +218,6 @@ export function sampled(
   view: EdgeView,
 ): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(view.width * view.height * 4);
-  const { across: columns, down: rows } = sidesOf(size, view);
   const own =
     of.width === size.width &&
     of.height === size.height &&
@@ -233,16 +254,10 @@ export function sampled(
     of.height,
   );
   for (let y = 0, o = 0; y < view.height; y++) {
-    if (!rows[y]) {
-      o += view.width * 4;
-      continue;
-    }
     const upper = down.at[y] * box.width;
     const lower = down.next[y] * box.width;
     const v = down.share[y];
     for (let x = 0; x < view.width; x++, o += 4) {
-      const on = columns[x] * rows[y];
-      if (!on) continue;
       const u = across.share[x];
       const a = (upper + across.at[x]) * 4;
       const b = (upper + across.next[x]) * 4;
@@ -258,15 +273,20 @@ export function sampled(
           (paint[c + k] * (1 - u) + paint[d + k] * u) * v;
         out[o + k] = (sum * 255) / alpha;
       }
-      out[o + 3] = alpha * on;
+      out[o + 3] = alpha;
     }
   }
   return out;
 }
 
-/** The paint that shows a mask over the photo, straight RGBA; nothing off the picture. */
+/**
+ * The paint that shows a mask over the photo, straight RGBA, all over the
+ * view: where the picture ends the stage cuts it, as it does the photo.
+ * Were it cut here, some of the photo would show along its edge wherever
+ * that is not one of the view's pixels'.
+ */
 export function paintSeen(
-  { data, across, down }: SeenMask,
+  { data }: Pick<SeenMask, 'data'>,
   as: EdgePaint,
   color: readonly [red: number, green: number, blue: number],
 ): Uint8ClampedArray<ArrayBuffer> {
@@ -274,24 +294,19 @@ export function paintSeen(
   const [red, green, blue] =
     as === 'cover' ? color : as === 'white' ? [255, 255, 255] : [0, 0, 0];
   const strength = as === 'cover' ? COVER : 1;
-  for (let y = 0, p = 0; y < down.length; y++) {
-    for (let x = 0; x < across.length; x++, p++) {
-      const on = down[y] * across[x];
-      if (!on) continue;
-      const o = p * 4;
-      if (as === 'mask') {
-        const value = data[p];
-        out[o] = value;
-        out[o + 1] = value;
-        out[o + 2] = value;
-        out[o + 3] = 255 * on;
-        continue;
-      }
-      out[o] = red;
-      out[o + 1] = green;
-      out[o + 2] = blue;
-      out[o + 3] = (255 - data[p]) * strength * on;
+  for (let p = 0, o = 0; p < data.length; p++, o += 4) {
+    if (as === 'mask') {
+      const value = data[p];
+      out[o] = value;
+      out[o + 1] = value;
+      out[o + 2] = value;
+      out[o + 3] = 255;
+      continue;
     }
+    out[o] = red;
+    out[o + 1] = green;
+    out[o + 2] = blue;
+    out[o + 3] = (255 - data[p]) * strength;
   }
   return out;
 }
