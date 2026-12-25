@@ -1,12 +1,19 @@
 import { type Homography, invertHomography } from '../core/placement';
 import { SAME_PLACE } from '../layers/canvas-map';
-import type { AnswerJob, AreaAnswer, AreaAsk } from '../selection/answers';
+import type {
+  AnswerJob,
+  AnswerTo,
+  AreaAnswer,
+  AreaAsk,
+} from '../selection/answers';
 import { type DepthMap, depthOn } from '../selection/depth';
 import { type Asker, UNDER } from './answering';
+import { noiseIn } from './area-edge';
 import { onUnder, underOf } from './bake';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
 import { cachedDepth, depthSize } from './depth';
+import { noiseSeen } from './noise';
 import { cachedObjectAt, lookedAtForThings, passedObjectAt } from './objects';
 import { cachedPeople } from './people';
 import { drawOnClear } from './pipeline';
@@ -91,6 +98,8 @@ async function answered(
       return { kind: 'depth', map: await cachedDepth(picture, status, asker) };
     case 'pixels':
       return pixelsOf(picture);
+    case 'noise':
+      return { kind: 'noise', noise: await noiseIn(picture) };
     case 'color': {
       const { width, height } = picture;
       const x = Math.min(width - 1, Math.max(0, Math.floor(ask.x * width)));
@@ -158,9 +167,18 @@ export async function areaAnswer(
     const map = await sceneDepth(photo, look.under ?? shown, work, asker);
     if (map) return { kind: 'depth', map };
   }
-  return lookedAt(photo, look, shown, work, (picture) =>
-    answered(picture, ask, passing, status, asker),
-  );
+  const says = () =>
+    lookedAt(photo, look, shown, work, (picture) =>
+      answered(picture, ask, passing, status, asker),
+    );
+  if (ask.kind !== 'noise') return says();
+  // Kept, and as a selection's edge is found with it.
+  const read = async () => ((await says()) as AnswerTo<'noise'>).noise;
+  const { from } = ask;
+  return {
+    kind: 'noise',
+    noise: await noiseSeen(photo, { from, look, shown }, work, read),
+  };
 }
 
 /** What of an answer is handed over, not copied: what nothing here keeps. */

@@ -118,6 +118,7 @@ export {
   isEdgeReshaped,
   paintEdge,
 } from './area-edge';
+export { askNoise, noiseJob, type PhotoSize, withNoise } from './area-noise';
 export {
   CLEAN_ALL,
   cleanEdge,

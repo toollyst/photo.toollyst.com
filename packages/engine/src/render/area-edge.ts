@@ -2,8 +2,10 @@ import { stableStringify } from '../core/hash';
 import type { Size } from '../core/types';
 import type { PixelBox } from '../retouch/pixels';
 import { EdgeWork, laidSize } from '../selection/edging/edged';
+import { noiseOf, type PhotoNoise } from '../selection/edging/noise';
 import { onlyIn, PixelBlocks } from '../selection/edging/pixels';
 import type { Laying, PaintedTile } from '../selection/edging/strokes';
+import { taken } from './breath';
 import { createCanvas } from './canvas';
 import { holdElsewhere } from './memory-budget';
 import type {
@@ -44,6 +46,10 @@ export function boxReader(
     return canvas.getImageData(0, 0, box.width, box.height).data;
   };
 }
+
+/** How much of a picture is only noise. */
+export const noiseIn = (picture: ImageBitmap): Promise<PhotoNoise> =>
+  taken(noiseOf(picture, boxReader(picture)));
 
 /**
  * Where a picture lies in the one its edge was first refined on: a crop took
@@ -128,8 +134,10 @@ export const edgeName = (
 ) => `${picture} ${stableStringify([parts, modify, corner])}`;
 
 /** The picture an edge is found again in, by name. */
-export const lookName = ({ jobs, under, clip, own }: EdgeJob, picture = '') =>
-  `${picture} ${stableStringify([jobs, under, clip, own])}`;
+export const lookName = (
+  { jobs, under, clip, own, noise }: EdgeJob,
+  picture = '',
+) => `${picture} ${stableStringify([jobs, under, clip, own, noise])}`;
 
 /** A copy of what a work holds of its first mask and its strokes, but for what is `known`: to be handed over. */
 export function paintedOf(

@@ -3,6 +3,7 @@ import {
   isStepOn,
   layerCanvas,
   type PhotoDocument,
+  type PhotoSize,
   type PictureOn,
   pictureOn,
   type Step,
@@ -78,6 +79,12 @@ export function originalSize(
     drawnStep(state, photoId),
   );
 }
+
+/** How large a photo is, and what only drawing told of its steps' (`PhotoSize`). */
+export const photoSize = (photo: Photo): PhotoSize => ({
+  source: photo.source,
+  drawn: drawnStep(usePhotoStore.getState(), photo.id),
+});
 
 /** The whole photo a frame (`under`) is put on (`wholeOf`): null when that is the photo as it shows. */
 export const wholePhoto = (photo: Photo, under: WholeUnder) =>

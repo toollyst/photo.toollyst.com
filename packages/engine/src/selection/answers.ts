@@ -1,8 +1,9 @@
 import type { ObjectTake, PersonPart } from '../core/area';
 import type { Size } from '../core/types';
-import type { SampledJob, StepJob } from '../render/protocol';
+import type { NoiseJob, SampledJob, StepJob } from '../render/protocol';
 import type { DepthMap } from './depth';
 import type { EdgeView } from './edge';
+import type { PhotoNoise } from './edging/noise';
 import type { ObjectAnswers } from './objects';
 import type { People, PeopleFound } from './people';
 
@@ -32,6 +33,8 @@ export type AreaAsk =
   | { kind: 'depth'; scene?: true; step?: string }
   /** Its pixels, all of them, straight RGBA. */
   | { kind: 'pixels' }
+  /** How much of it is only noise; `from`: read from another than what is looked at. */
+  | { kind: 'noise'; from?: NoiseJob }
   /** The color of the pixel at a point (0–1). */
   | { kind: 'color'; x: number; y: number };
 
@@ -46,6 +49,7 @@ export type AreaAnswer =
       height: number;
       data: Uint8ClampedArray<ArrayBuffer>;
     }
+  | { kind: 'noise'; noise: PhotoNoise }
   | { kind: 'color'; color: string };
 
 /** The answer to an ask, by its kind. */

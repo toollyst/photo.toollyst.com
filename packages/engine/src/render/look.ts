@@ -33,18 +33,21 @@ function sameSteps(photo: PhotoState, steps: StepJob[]): number {
     : same;
 }
 
-/** The picture `steps` make of the photo: new pixels, the caller's. */
+/** The picture `steps` make of the photo: new pixels, the caller's. As large as it is when it is for some other `asked` work, which says whether it is still wanted. */
 export async function lookOf(
   photo: PhotoState,
   steps: StepJob[],
+  asked?: Work,
 ): Promise<ImageBitmap> {
   await sourceOf(photo);
   const { revision } = photo;
-  const work: Work = {
-    live: () => photo.revision === revision && !photo.dropped,
-    status: () => {},
-  };
-  const scale = previewScale(photo);
+  const work: Work = asked
+    ? { ...asked }
+    : {
+        live: () => photo.revision === revision && !photo.dropped,
+        status: () => {},
+      };
+  const scale = asked ? 1 : previewScale(photo);
   const same = sameSteps(photo, steps);
   /** The picture under job `index`, of those the run has. */
   const under = (index: number): Promise<Node> =>

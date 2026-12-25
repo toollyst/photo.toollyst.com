@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
+import { maskOf, selectArea, useSelection } from '../selection';
 import {
   addLayer,
   box,
@@ -213,5 +214,34 @@ for (const [said, each] of Object.entries(CASES)) {
     const again = await exported(page);
     expect(model.runs).toEqual(runs);
     expect(Buffer.compare(again.bytes, bytes)).toBe(0);
+  });
+}
+
+/** What lies under a selection whose edge is found again, on a photo then cropped. */
+const UNDER: Record<string, (page: Page) => Promise<unknown>> = {
+  'a layer a model masks': (page) =>
+    addLayer(page, 'layer:adjust', { exposure: 40, mask: 'subject' }),
+  'noise a model took out': (page) =>
+    addLayer(page, 'layer:denoise', { strength: 80 }),
+};
+for (const [said, under] of Object.entries(UNDER)) {
+  test(`a selection found again over ${said}, the photo cropped, runs no model when its work is opened again`, async ({
+    page,
+  }) => {
+    const model = await startWithEveryModel(page);
+    const { photoId } = await drawn(page, model, SMALL, async (page) => {
+      await under(page);
+      const area = box(0.15, 0.1, 0.7, 0.8);
+      await addLayer(page, 'layer:crop', { aspect: 'free', area });
+    });
+    await selectArea(page, { kind: 'ellipse', xy: [0.3, 0.2, 0.5, 0.6] });
+    await useSelection(page, { action: 'refine', refine: { radius: 3 } });
+    const first = await maskOf(page);
+    const runs = { ...model.runs };
+    expect(Object.keys(runs).length).toBeGreaterThan(0);
+    await answersSaved(page, photoId, 1);
+    await reopened(page);
+    expect((await maskOf(page))?.digest).toBe(first?.digest);
+    expect(model.runs).toEqual(runs);
   });
 }

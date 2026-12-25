@@ -1,7 +1,9 @@
 import type { PixelBox } from '../../retouch/pixels';
 import { type Cells, FULL, PER_CELL, SIDE } from './cells';
-import { type PixelBlocks, READ } from './pixels';
-import { byte } from './plane';
+import type { NoiseTable } from './noise';
+import type { PixelBlocks } from './pixels';
+import { isLoud, type NoisyRows, quietly, quietReach, straysOf } from './quiet';
+import { putOn } from './rows';
 
 /*
  * The guided filter (He, Sun and Tang), its guide the picture's color, set
@@ -267,10 +269,6 @@ function meanLines(
   return out;
 }
 
-/** A value 0–255 as cells hold it: a word. */
-const word = (value: number) =>
-  value <= 0 ? 0 : value >= 255 ? FULL : (value * 256 + 0.5) | 0;
-
 /** The cells whose lines the pixels of a box are read between. */
 export function cellsRound(
   { x, y, width, height }: PixelBox,
@@ -290,76 +288,164 @@ export function cellsRound(
   };
 }
 
-/**
- * How much of each pixel of `box` its color says is in, read between the
- * lines of the cells round it: a byte into `out` (the box's own rows) where
- * `where` isn't 0; or, into words, as finely as cells hold it (`FULL`).
- */
-export function ontoPixels(
-  { data, x, y, width, cell, across, down }: Lines,
-  pixels: PixelBlocks,
-  box: PixelBox,
-  where: Uint8Array,
-  out: Uint8Array | Uint16Array,
-): void {
-  const words = out instanceof Uint16Array;
-  const wide = box.width;
-  const near = new Int32Array(wide);
-  const next = new Int32Array(wide);
-  const share = new Float64Array(wide);
-  for (let i = 0; i < wide; i++) {
-    const at = Math.min(
-      across - 1,
-      Math.max(0, (box.x + i + 0.5) / cell - 0.5),
-    );
-    const c = Math.floor(at);
-    near[i] = (c - x) * 4;
-    next[i] = (Math.min(across - 1, c + 1) - x) * 4;
-    share[i] = at - c;
+/** `lines` at the pixels of a box, read between the cells round each; `own`, their noise by cell. */
+class Between implements NoisyRows {
+  readonly cell: number;
+  private readonly near: Int32Array;
+  private readonly next: Int32Array;
+  private readonly share: Float64Array;
+  private readonly line: Float64Array;
+
+  constructor(
+    private readonly lines: Lines,
+    /** The first pixel across, and how many. */
+    private readonly left: number,
+    width: number,
+    private readonly own: Float64Array = NONE,
+  ) {
+    const { x, cell, across } = lines;
+    this.cell = cell;
+    this.near = new Int32Array(width);
+    this.next = new Int32Array(width);
+    this.share = new Float64Array(width);
+    for (let i = 0; i < width; i++) {
+      const at = Math.min(
+        across - 1,
+        Math.max(0, (left + i + 0.5) / cell - 0.5),
+      );
+      const c = Math.floor(at);
+      this.near[i] = (c - x) * 4;
+      this.next[i] = (Math.min(across - 1, c + 1) - x) * 4;
+      this.share[i] = at - c;
+    }
+    this.line = new Float64Array(lines.width * 4);
   }
-  const line = new Float64Array(width * 4);
-  const span = width * 4;
-  for (let j = 0; j < box.height; j++) {
-    const row = j * wide;
-    let begin = 0;
-    while (begin < wide && !where[row + begin]) begin++;
-    if (begin === wide) continue;
-    let end = wide;
-    while (!where[row + end - 1]) end--;
-    const py = box.y + j;
+
+  row(py: number, from: number, to: number, out: Float64Array) {
+    const { near, next, share, line, left } = this;
+    const { data, y, width, cell, down } = this.lines;
+    const span = width * 4;
     const at = Math.min(down - 1, Math.max(0, (py + 0.5) / cell - 0.5));
     const cy = Math.floor(at);
     const v = at - cy;
     const upper = (cy - y) * span;
     const lower = (Math.min(down - 1, cy + 1) - y) * span;
+    const [begin, end] = [from - left, to - left];
     for (let k = near[begin]; k < next[end - 1] + 4; k++) {
       line[k] = data[upper + k] + (data[lower + k] - data[upper + k]) * v;
     }
-    const blockRow = Math.floor(py / READ);
-    for (let i = begin; i < end; ) {
-      const column = Math.floor((box.x + i) / READ);
-      const block = pixels.at(column, blockRow);
-      const stop = Math.min(end, (column + 1) * READ - box.x);
-      let p =
-        ((py - blockRow * READ) * pixels.wide(column) +
-          box.x +
-          i -
-          column * READ) *
-        4;
-      for (; i < stop; i++, p += 4) {
-        if (!where[row + i]) continue;
-        const [a, b, u] = [near[i], next[i], share[i]];
-        const red = line[a] + (line[b] - line[a]) * u;
-        const green = line[a + 1] + (line[b + 1] - line[a + 1]) * u;
-        const blue = line[a + 2] + (line[b + 2] - line[a + 2]) * u;
-        const more = line[a + 3] + (line[b + 3] - line[a + 3]) * u;
-        const value =
-          red * block[p] +
-          green * block[p + 1] +
-          blue * block[p + 2] +
-          more * 255;
-        out[row + i] = words ? word(value) : byte(value);
-      }
+    for (let i = begin, o = 0; i < end; i++, o += 4) {
+      const [a, b, u] = [near[i], next[i], share[i]];
+      out[o] = line[a] + (line[b] - line[a]) * u;
+      out[o + 1] = line[a + 1] + (line[b + 1] - line[a + 1]) * u;
+      out[o + 2] = line[a + 2] + (line[b + 2] - line[a + 2]) * u;
+      out[o + 3] = line[a + 3] + (line[b + 3] - line[a + 3]) * u;
+    }
+  }
+
+  strays(py: number, from: number, to: number, out: Float64Array) {
+    const { near, next, share, line, left, own } = this;
+    const { y, width, cell, down } = this.lines;
+    const at = Math.min(down - 1, Math.max(0, (py + 0.5) / cell - 0.5));
+    const cy = Math.floor(at);
+    const v = at - cy;
+    const upper = (cy - y) * width;
+    const lower = (Math.min(down - 1, cy + 1) - y) * width;
+    const [begin, end] = [from - left, to - left];
+    const last = next[end - 1] / 4;
+    for (let k = near[begin] / 4; k <= last; k++) {
+      line[k] = own[upper + k] + (own[lower + k] - own[upper + k]) * v;
+    }
+    for (let i = begin, o = 0; i < end; i++, o++) {
+      const [a, b] = [near[i] / 4, next[i] / 4];
+      out[o] = line[a] + (line[b] - line[a]) * share[i];
     }
   }
 }
+
+const NONE = new Float64Array(0);
+
+/** The noise in what the lines say of their own cells' colors. */
+function noiseIn(
+  { x, y, width, data }: Lines,
+  cells: CellGrid,
+  by: NoiseTable,
+) {
+  return straysOf(data.length / 4, by, (i, into) => {
+    const [cx, cy] = [x + (i % width), y + Math.floor(i / width)];
+    const block = cells.block(Math.floor(cx / SIDE), Math.floor(cy / SIDE));
+    const at = ((cy % SIDE) * SIDE + (cx % SIDE)) * PER_CELL;
+    for (let c = 0; c < 3; c++) {
+      into[c] = data[i * 4 + c];
+      into[3 + c] = block[at + c] / FULL;
+    }
+  });
+}
+
+/**
+ * The lines of the cells the pixels of a box are read between: with room
+ * round it, where the photo's noise is to be taken out of what they say.
+ */
+export function linesFor(
+  cells: CellGrid,
+  box: PixelBox,
+  reach: number,
+  eps: number,
+  room: number,
+): Lines {
+  return guidedLines(
+    cells,
+    cellsRound(
+      {
+        x: Math.max(0, box.x - room),
+        y: Math.max(0, box.y - room),
+        width: box.width + 2 * room,
+        height: box.height + 2 * room,
+      },
+      cells.cell,
+      cells,
+    ),
+    reach,
+    eps,
+  );
+}
+
+/**
+ * How much of each pixel of `box` its color says is in, a byte into `out`
+ * (the box's own rows) where `where` isn't 0, the photo's noise taken out of
+ * it; where much was, `where` is made less (`quiet.ts`). The lines are to
+ * reach `quietReach` past the box.
+ */
+export function ontoNoisyPixels(
+  lines: Lines,
+  cells: CellGrid,
+  pixels: PixelBlocks,
+  noise: NoiseTable | null,
+  box: PixelBox,
+  where: Uint8Array,
+  out: Uint8Array,
+): void {
+  const found = noise && noiseIn(lines, cells, noise);
+  if (!found || !isLoud(found.most)) {
+    ontoPixels(lines, pixels, box, where, out);
+    return;
+  }
+  const room = quietReach(lines.cell);
+  const left = Math.max(0, box.x - room);
+  const right = Math.min(pixels.size.width, box.x + box.width + room);
+  const rows = new Between(lines, left, right - left, found.strays);
+  quietly(rows, pixels, box, where, out);
+}
+
+/**
+ * How much of each pixel of `box` its color says is in, read between the
+ * lines of the cells round it: a byte into `out` (the box's own rows) where
+ * `where` isn't 0; or, into words, as finely as cells hold it (`FULL`).
+ */
+export const ontoPixels = (
+  lines: Lines,
+  pixels: PixelBlocks,
+  box: PixelBox,
+  where: Uint8Array,
+  out: Uint8Array | Uint16Array,
+): void => putOn(new Between(lines, box.x, box.width), pixels, box, where, out);

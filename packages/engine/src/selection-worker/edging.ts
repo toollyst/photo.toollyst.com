@@ -2,6 +2,7 @@ import type { PaintedEdge } from '../render/protocol';
 import type { EdgeView } from '../selection/edge';
 import { HALVINGS, type MaskLevels, maskLevels } from '../selection/edge';
 import { clothAt, paintCleaned, viewOfPart } from '../selection/edging/fringe';
+import type { PhotoNoise } from '../selection/edging/noise';
 import { finish, type Steps } from '../selection/edging/plane';
 import { SeenEdge } from '../selection/edging/seen';
 import {
@@ -151,6 +152,14 @@ export class Edging {
   looksAtAll(id: number, data: Uint8ClampedArray) {
     for (const { seen } of this.edges.get(id)?.works ?? []) {
       seen.looksAtAll(data);
+    }
+  }
+
+  /** How much of the picture it is found again in is only noise, from now on. */
+  noisy(id: number, noise: PhotoNoise) {
+    for (const work of this.edges.get(id)?.works ?? []) {
+      work.seen.noisy(noise);
+      work.last = null;
     }
   }
 

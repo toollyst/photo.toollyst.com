@@ -8,6 +8,7 @@ import {
   areaEdge,
   isEmptyMask,
 } from './area';
+import { noiseIn } from './area-edge';
 import { reading } from './cache';
 import { cutToDrawn, grownBox } from './drawn';
 import { writePixelFile } from './files';
@@ -15,6 +16,7 @@ import { drawnBoxOf } from './gpu/bounds';
 import { keepInsidePicture, maskAlphaIn } from './gpu/mask';
 import { closePicture, floatsOf, type Picture } from './gpu/picture';
 import { keepInside } from './mask';
+import { noiseSeen } from './noise';
 import {
   chainsOf,
   compose,
@@ -237,6 +239,13 @@ async function onArea<T>(
             if (sample.owned) sample.node.bitmap.close();
           }
         },
+        noise: (job, pixels) =>
+          noiseSeen(
+            photo,
+            { from: job.noise, look: job, shown: area.under },
+            work,
+            () => noiseIn(pixels),
+          ),
       }),
     );
   } finally {

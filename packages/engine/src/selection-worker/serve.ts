@@ -160,6 +160,9 @@ export function serveSelections(
         });
         break;
       }
+      case 'edge-noise':
+        void edges.take(() => edging.noisy(request.edge, request.noise));
+        break;
       case 'edge-cloth': {
         const { edge, at, times, bitmap } = request;
         void edges.take(() => {

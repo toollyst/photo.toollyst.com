@@ -4,6 +4,7 @@ import type { EdgeBrush, EdgeStroke } from './brushes';
 import { coverOf, type Swath, swathOf, tilesUnder } from './capsules';
 import type { ReadMask } from './cells';
 import { type Found, findFade, findReach, findUnder } from './find';
+import type { NoiseTable } from './noise';
 import type { PixelBlocks } from './pixels';
 import { byte, type MaskPart, type Steps } from './plane';
 import { readMask } from './radius';
@@ -267,6 +268,8 @@ export class Strokes {
     private readonly pixels: PixelBlocks,
     mask: Uint8Array | Uint8ClampedArray,
     private readonly at: Laying = { x: 0, y: 0 },
+    /** The picture's. */
+    private readonly noise: NoiseTable | null = null,
   ) {
     this.mask = { data: mask, width: size.width };
   }
@@ -403,6 +406,7 @@ export class Strokes {
         readPainted(this.part(), this.size, this.at, tileOf),
         tiredAt(this.size, this.at, tileOf),
         this.pixels,
+        this.noise,
       );
       this.keep(names[i], found);
       done?.(++foundNow, toFind);

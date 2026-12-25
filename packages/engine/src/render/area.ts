@@ -17,6 +17,7 @@ import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
 import { depthRange } from '../selection/depth';
 import { type EdgeWork, softened } from '../selection/edging/edged';
+import { noiseTable, type PhotoNoise } from '../selection/edging/noise';
 import type { MaskPart } from '../selection/edging/plane';
 import { edgeInPixels, featherInPixels } from '../selection/edging/seen-at';
 import { focusArea } from '../selection/focus';
@@ -36,6 +37,7 @@ import {
   laidReader,
   lookName,
   newEdgeWork,
+  noiseIn,
   paintedOf,
 } from './area-edge';
 import { assetPixels } from './assets';
@@ -110,6 +112,8 @@ export type AreaSources = {
   picture?: string;
   /** Whether it is still wanted: work on an edge is left when it isn't. */
   live?(): boolean;
+  /** How much of what an edge is found again in is only noise, kept; left out: it is read each time. */
+  noise?(job: EdgeJob, pixels: ImageBitmap): Promise<PhotoNoise>;
   /** How many strokes on its edge were found again, of how many it takes. */
   finding?(found: number, of: number): void;
 };
@@ -572,10 +576,12 @@ async function refined(
     data: await taken(work.refined(settings, sources.finding), sources.live),
   });
   const made = changeLooks(job as AreaEdge)
-    ? await sampled(job, picture, sources, (pixels) => {
+    ? await sampled(job, picture, sources, async (pixels) => {
+        const noise = await (sources.noise?.(job, pixels) ?? noiseIn(pixels));
         work.looksAt(
           lookName(job, sources.picture),
           laidReader(pixels, size, work.at),
+          noiseTable(noise, size.width / pixels.width),
         );
         return done();
       })

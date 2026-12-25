@@ -1111,6 +1111,7 @@ export type {
   MarkedView,
   MaskBytes,
   NestedBoard,
+  NoiseJob,
   OutputReport,
   PaintedEdge,
   ParityResult,
@@ -1202,6 +1203,7 @@ export {
   type EdgeStroke,
 } from './selection/edging/brushes';
 export { clothAt } from './selection/edging/fringe';
+export type { PhotoNoise } from './selection/edging/noise';
 export {
   type EdgeLook,
   edgeInPixels,

@@ -8,6 +8,7 @@ import {
   type PhotoDocument,
   type PhotoPorts,
   stepRefs,
+  withNoise,
 } from '@photo/doc';
 import {
   type AnswerJob,
@@ -32,7 +33,7 @@ import { findBodies, findFaces, findPeople } from '../../../shared/models';
 import { addAsset, forgetAssets } from '../model/assets';
 import { cameraData, cameraGain } from '../model/camera-data';
 import { usePhotoStore } from '../model/store';
-import { layerFrame, layerFrameKey } from './frame';
+import { layerFrame, layerFrameKey, photoSize } from './frame';
 import { measurerOf, openedLevelsOf, patchOf } from './measure';
 import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
 import { documentPixels } from './render-steps';
@@ -60,7 +61,11 @@ async function bakePixels(
     draft: !!draft,
   });
   const apart = gatherNotDrawn({ ...photo, ...draft });
-  const report = await renderEngine.bake(photoId, plan, apart.failed);
+  const drawn = plan.area && {
+    ...plan,
+    area: withNoise({ ...photo, ...draft }, plan.area, photoSize(photo)),
+  };
+  const report = await renderEngine.bake(photoId, drawn ?? plan, apart.failed);
   const lost = apart.layers();
   if (lost.length) throw new LayersNotDrawn(lost, photoId);
   if (!report) return null;
@@ -130,16 +135,20 @@ async function tracePixels(
   }
 }
 
-/** An area drawn as a mask over its picture (a float TIFF) in the render worker. */
+/** An area of a photo (of `document`, when not its own) drawn as a mask over its picture (a float TIFF) in the render worker. */
 export async function areaPixels(
   photoId: string,
   job: AreaJob,
+  document?: Pick<PhotoDocument, 'steps' | 'groups'>,
 ): Promise<AreaReport | null> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
-  return renderEngine.area(photoId, job);
+  return renderEngine.area(
+    photoId,
+    withNoise({ ...photo, ...document }, job, photoSize(photo)),
+  );
 }
 
 /**
@@ -156,7 +165,11 @@ export async function areaBytes(
   const job = areaJob(document);
   if (!photo || !job) throw new Error('Nothing is selected.');
   void renderEngine.open(photoId, photo.source.blob);
-  return renderEngine.areaMask(photoId, job, options);
+  return renderEngine.areaMask(
+    photoId,
+    withNoise({ ...photo, ...document }, job, photoSize(photo)),
+    options,
+  );
 }
 
 /**
@@ -173,7 +186,11 @@ export async function areaEdge(
   const job = areaJob(document);
   if (!photo || !job) throw new Error('Nothing is selected.');
   void renderEngine.open(photoId, photo.source.blob);
-  return renderEngine.areaEdge(photoId, job, known);
+  return renderEngine.areaEdge(
+    photoId,
+    withNoise({ ...photo, ...document }, job, photoSize(photo)),
+    known,
+  );
 }
 
 /** What the photo's picture says of a place on it (`renderEngine.answer`), as it is calculated now. */
@@ -238,7 +255,7 @@ export function photoPorts(
     openedLevels: () => openedLevelsOf(photoId),
     async maskAsset(job) {
       await computed();
-      const report = await areaPixels(photoId, job);
+      const report = await areaPixels(photoId, job, document);
       return report ? addAsset(report.blob) : null;
     },
     async answer(job) {
@@ -247,7 +264,7 @@ export function photoPorts(
     },
     async areaBounds(job) {
       await computed();
-      const report = await areaPixels(photoId, job);
+      const report = await areaPixels(photoId, job, document);
       // Measured by the render worker as it wrote the mask: not read here.
       const box = report?.bounds;
       if (!report || !box) return null;

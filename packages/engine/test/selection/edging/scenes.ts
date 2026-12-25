@@ -158,6 +158,61 @@ export function hair(ground: Ground): Scene {
   return { width, height, truth, pixels };
 }
 
+/** Bell-shaped noise whose neighbors are alike, as a camera's is once it is a picture: a spread of 1, one a pixel. */
+export function filmGrain(next: () => number, width: number, height: number) {
+  const sigma = 0.7;
+  const weights = [-3, -2, -1, 0, 1, 2, 3].map((d) =>
+    Math.exp((-d * d) / (2 * sigma * sigma)),
+  );
+  // What is left of a spread of 1, each value being weighed twice over.
+  const sum = weights.reduce((all, w) => all + w, 0);
+  const spread = weights.reduce((all, w) => all + (w / sum) ** 2, 0);
+  let from = Float32Array.from({ length: width * height }, () => bell(next));
+  for (const step of [1, width]) {
+    const to = new Float32Array(from.length);
+    for (let p = 0; p < to.length; p++) {
+      let value = 0;
+      for (let k = -3; k <= 3; k++) {
+        const at = Math.min(to.length - 1, Math.max(0, p + k * step));
+        value += weights[k + 3] * from[at];
+      }
+      to[p] = value / sum;
+    }
+    from = to;
+  }
+  for (let p = 0; p < from.length; p++) from[p] /= spread;
+  return from;
+}
+
+/**
+ * A round thing with lobes on a ground hardly lighter than it, photographed
+ * in the dark: `apart` (0–255) between their colors, `grain` the spread of
+ * the noise of each color.
+ */
+export function faint(apart: number, grain: number): Scene {
+  const [width, height] = [1200, 900];
+  const truth = new Float32Array(width * height);
+  const pixels = new Uint8ClampedArray(width * height * 4).fill(255);
+  const next = numbers(29);
+  const noises = [0, 1, 2].map(() => filmGrain(next, width, height));
+  const way = [0.7, 0.55, 0.45];
+  const long = Math.hypot(...way);
+  for (let y = 0, p = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, p++) {
+      const t = Math.atan2(y - 460, x - 600);
+      const r = 300 * (1 + 0.16 * Math.sin(5 * t) + 0.05 * Math.sin(17 * t));
+      const off = r - Math.hypot(x - 600, y - 460);
+      const a = Math.max(0, Math.min(1, off / 1.5 + 0.5));
+      truth[p] = a;
+      for (let c = 0; c < 3; c++) {
+        pixels[p * 4 + c] =
+          [45, 38, 34][c] + (a * apart * way[c]) / long + grain * noises[c][p];
+      }
+    }
+  }
+  return { width, height, truth, pixels };
+}
+
 /** What a model that sees 256 cells along the longer side answers: cells all in or all out, smoothly scaled. */
 export function inCells(
   truth: ArrayLike<number>,

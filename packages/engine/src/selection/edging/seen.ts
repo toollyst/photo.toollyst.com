@@ -8,6 +8,12 @@ import { evened, evenReach } from './even';
 import { feathered } from './feather';
 import { findUnder } from './find';
 import { edgeMoved } from './move';
+import {
+  NO_NOISE,
+  type NoiseTable,
+  noiseTable,
+  type PhotoNoise,
+} from './noise';
 import { onlyIn, PixelBlocks } from './pixels';
 import { finish, type MaskPart, type ReadPixels, type Steps } from './plane';
 import { foundAgain } from './radius';
@@ -96,6 +102,9 @@ export class SeenEdge {
     names: string[];
     after: Map<number, PaintedTile>[];
   } | null = null;
+  /** The noise of the picture, as large as that is; and in one made smaller. */
+  private noise: PhotoNoise = NO_NOISE;
+  private readonly tables = new Map<number, NoiseTable | null>();
   /** Counts what is painted, and the pictures. */
   private paintedAt = 0;
   private pictureAt = 0;
@@ -145,9 +154,28 @@ export class SeenEdge {
   }
 
   /** The picture another looks at, from now on: the same photo's edge, refined on another mask. */
-  looksAs({ wholePicture, picture }: SeenEdge) {
+  looksAs({ wholePicture, picture, noise }: SeenEdge) {
     this.wholePicture = wholePicture;
+    this.noise = noise;
+    this.tables.clear();
     this.see(picture);
+  }
+
+  /** The noise of the picture it is found again in, from now on. */
+  noisy(noise: PhotoNoise) {
+    this.noise = noise;
+    this.tables.clear();
+    this.pictureAt++;
+  }
+
+  /** The noise of the picture made `by` its size. */
+  private noiseAt(by: number): NoiseTable | null {
+    let table = this.tables.get(by);
+    if (table === undefined) {
+      table = noiseTable(this.noise, by);
+      this.tables.set(by, table);
+    }
+    return table;
   }
 
   private see(picture: SeenPicture | null) {
@@ -293,6 +321,7 @@ export class SeenEdge {
           readPainted(lies, size, at, tileOf),
           tiredAt(size, at, tileOf),
           pixels,
+          this.noiseAt(size.width / this.size.width),
         )
       : null;
     if (finds && !found) return;
@@ -387,9 +416,10 @@ export class SeenEdge {
     const radius = look.radius * by;
     const foundOf = `${smoothOf} ${radius} ${this.pictureAt}`;
     const pixels = radius ? this.pixels(of, laid) : null;
+    const noise = this.noiseAt(by);
     const again = pixels
       ? yield* this.stage('radius', foundOf, boxes.laid, function* () {
-          const out = yield* foundAgain(lying(smooth), pixels, radius, {
+          const out = yield* foundAgain(lying(smooth), pixels, radius, noise, {
             ...boxes.laid,
             x: boxes.laid.x + laid.x,
             y: boxes.laid.y + laid.y,

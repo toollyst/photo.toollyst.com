@@ -1,7 +1,8 @@
 import type { PixelBox } from '../../retouch/pixels';
 import { Cells } from './cells';
-import { cellsRound, guidedLines, ontoPixels } from './guided';
+import { linesFor, ontoNoisyPixels } from './guided';
 import { nearest } from './nearest';
+import type { NoiseTable } from './noise';
 import type { PixelBlocks } from './pixels';
 import {
   byte,
@@ -11,6 +12,7 @@ import {
   type Steps,
   squaresOf,
 } from './plane';
+import { quietReach } from './quiet';
 
 /*
  * The edge of a selection found again from the picture, `radius` pixels
@@ -42,7 +44,7 @@ export function cellsFor(radius: number, window = WINDOW) {
 
 /** Pixels past the edge's radius that are looked at too: what a part has to have round it. */
 export const radiusReach = (radius: number) =>
-  radius > 0 ? Math.ceil(radius * 3.5) + 6 : 0;
+  radius > 0 ? Math.ceil(radius * 3.5) + 8 : 0;
 
 const [IN, OUT] = [1, 2];
 const BOTH = IN | OUT;
@@ -80,14 +82,32 @@ class EdgeGrid {
   constructor(
     private readonly mask: MaskPart,
     readonly side: number,
+    squares = squaresOf(mask),
   ) {
     const { x, y, width, height } = mask;
     this.x = Math.floor(x / side);
     this.y = Math.floor(y / side);
     this.width = Math.ceil((x + width) / side) - this.x;
     this.height = Math.ceil((y + height) / side) - this.y;
-    this.squares = squaresOf(mask);
+    this.squares = squares;
     if (side > 1) this.seen = this.look();
+  }
+
+  /** Whether it is this one: the same bytes at the same place. */
+  is({ x, y, width, height }: MaskPart, side: number): boolean {
+    const { mask } = this;
+    return (
+      side === this.side &&
+      x === mask.x &&
+      y === mask.y &&
+      width === mask.width &&
+      height === mask.height
+    );
+  }
+
+  /** The squares of the same bytes, laid with another side. */
+  squaresOf({ width }: MaskPart): Squares | undefined {
+    return width === this.mask.width ? this.squares : undefined;
   }
 
   private look(): Uint8Array {
@@ -157,6 +177,17 @@ class EdgeGrid {
   }
 }
 
+/** The grid last laid over each mask: a radius dragged goes over the same again and again. */
+const laid = new WeakMap<object, EdgeGrid>();
+
+function gridOver(mask: MaskPart, side: number): EdgeGrid {
+  const known = laid.get(mask.data);
+  if (known?.is(mask, side)) return known;
+  const grid = new EdgeGrid(mask, side, known?.squaresOf(mask));
+  laid.set(mask.data, grid);
+  return grid;
+}
+
 /** How much of what is found counts at each pixel of a box: 255 along the edge, down to 0 at the radius. False when nothing does. */
 function countsIn(
   grid: EdgeGrid,
@@ -203,41 +234,80 @@ function countsIn(
     }
     return some;
   }
-  const ways = Float32Array.from(squared, (each) => Math.sqrt(each) * side);
+  const wayOf = Float32Array.from(
+    { length: past + 1 },
+    (_, each) => Math.sqrt(each) * side,
+  );
+  // From where to where of each row of squares any is within the radius.
+  const begins = new Int32Array(height).fill(width);
+  const ends = new Int32Array(height);
+  for (let j = 0, p = 0; j < height; j++) {
+    for (let i = 0; i < width; i++, p++) {
+      if (wayOf[squared[p]] >= radius) continue;
+      if (begins[j] > i) begins[j] = i;
+      ends[j] = i + 1;
+    }
+  }
   // Between the middles of the squares, a row of pixels at a time.
   const near = new Int32Array(box.width);
   const next = new Int32Array(box.width);
   const shares = new Float32Array(box.width);
-  for (let i = 0; i < box.width; i++) {
+  /** The first pixel each square's way counts at, and the first past them. */
+  const firsts = new Int32Array(width + 1).fill(box.width);
+  const lasts = new Int32Array(width + 1).fill(box.width);
+  for (let i = box.width - 1; i >= 0; i--) {
     const at = (box.x + i + 0.5) / side - 0.5 - left;
     const k = Math.floor(at);
     near[i] = Math.min(width - 1, Math.max(0, k));
     next[i] = Math.min(width - 1, Math.max(0, k + 1));
     shares[i] = at - k;
+    firsts[next[i]] = i;
+    lasts[near[i]] = i;
+  }
+  for (let k = width - 1; k >= 0; k--) {
+    firsts[k] = Math.min(firsts[k], firsts[k + 1]);
+    lasts[k] = Math.min(lasts[k], lasts[k + 1]);
   }
   const line = new Float32Array(width);
   for (let j = 0; j < box.height; j++) {
+    const row = j * box.width;
     const at = (box.y + j + 0.5) / side - 0.5 - top;
     const k = Math.floor(at);
-    const upper = Math.min(height - 1, Math.max(0, k)) * width;
-    const lower = Math.min(height - 1, Math.max(0, k + 1)) * width;
-    const v = at - k;
-    let least = radius;
-    for (let i = 0; i < width; i++) {
-      const way = ways[upper + i] + (ways[lower + i] - ways[upper + i]) * v;
-      line[i] = way;
-      if (way < least) least = way;
-    }
-    const row = j * box.width;
-    if (least >= radius) {
+    const over = Math.min(height - 1, Math.max(0, k));
+    const under = Math.min(height - 1, Math.max(0, k + 1));
+    const begin = Math.min(begins[over], begins[under]);
+    const end = Math.max(ends[over], ends[under]);
+    if (begin >= end) {
       out.fill(0, row, row + box.width);
       continue;
     }
-    for (let i = 0; i < box.width; i++) {
-      const way = line[near[i]] + (line[next[i]] - line[near[i]]) * shares[i];
-      const count = way >= radius ? 0 : way <= inner ? 255 : countAt(way);
-      out[row + i] = count;
-      if (count) some = true;
+    const v = at - k;
+    const last = Math.min(width - 1, end);
+    for (let i = Math.max(0, begin - 1); i <= last; i++) {
+      const way = wayOf[squared[over * width + i]];
+      line[i] = way + (wayOf[squared[under * width + i]] - way) * v;
+    }
+    const from = firsts[begin];
+    const to = Math.max(from, lasts[end]);
+    out.fill(0, row, row + from);
+    out.fill(0, row + to, row + box.width);
+    // Between two middles both past it, or both well within, all of it is.
+    for (let i = from; i < to; ) {
+      const [a, b] = [line[near[i]], line[next[i]]];
+      let stop = i + 1;
+      while (stop < to && near[stop] === near[i] && next[stop] === next[i]) {
+        stop++;
+      }
+      if (a >= radius && b >= radius) out.fill(0, row + i, row + stop);
+      else if (a <= inner && b <= inner) out.fill(255, row + i, row + stop);
+      else {
+        for (let p = i; p < stop; p++) {
+          const way = a + (b - a) * shares[p];
+          out[row + p] = way >= radius ? 0 : way <= inner ? 255 : countAt(way);
+        }
+      }
+      some ||= a < radius || b < radius;
+      i = stop;
     }
   }
   return some;
@@ -269,23 +339,26 @@ export const readMask =
 
 /**
  * The mask with its edge found again, `radius` pixels each side; a tile at a
- * time. `only`: the box (of the whole) it is wanted in.
+ * time. `noise`: the picture's, not to be taken for any of the thing.
+ * `only`: the box (of the whole) it is wanted in.
  */
 export function* foundAgain(
   mask: MaskPart,
   pixels: PixelBlocks,
   radius: number,
+  noise: NoiseTable | null = null,
   only: PixelBox = mask,
 ): Steps<Uint8Array> {
   const out = new Uint8Array(mask.data);
   if (!(radius > 0)) return out;
   const { cell, reach } = cellsFor(radius);
   const cells = new Cells(pixels, readMask(mask), cell);
-  const grid = new EdgeGrid(
+  const grid = gridOver(
     mask,
     radius <= TO_THE_PIXEL ? 1 : Math.round(radius / STEPS_TO_EDGE),
   );
   yield;
+  const room = noise ? quietReach(cell) : 0;
   const side =
     cell * TILE_CELLS <= TILE
       ? cell * TILE_CELLS
@@ -295,7 +368,7 @@ export function* foundAgain(
   const counts = new Uint8Array(side * side);
   const found = new Uint8Array(side * side);
   for (let y = Math.floor(only.y / side) * side; y < bottom; y += side) {
-    cells.forgetOver(Math.floor(y / cell) - 2 * reach - 2);
+    cells.forgetOver(Math.floor((y - room) / cell) - 2 * reach - 2);
     for (let x = Math.floor(only.x / side) * side; x < right; x += side) {
       const left = Math.max(x, only.x);
       const top = Math.max(y, only.y);
@@ -306,13 +379,8 @@ export function* foundAgain(
         height: Math.min(bottom, y + side) - top,
       };
       if (!countsIn(grid, radius, box, counts)) continue;
-      const lines = guidedLines(
-        cells,
-        cellsRound(box, cell, cells),
-        reach,
-        EPS,
-      );
-      ontoPixels(lines, pixels, box, counts, found);
+      const lines = linesFor(cells, box, reach, EPS, room);
+      ontoNoisyPixels(lines, cells, pixels, noise, box, counts, found);
       for (let j = 0, p = 0; j < box.height; j++) {
         let at = (box.y + j - mask.y) * mask.width + box.x - mask.x;
         for (let i = 0; i < box.width; i++, p++, at++) {

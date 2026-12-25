@@ -1,6 +1,7 @@
 import type { AreaDraw, KnownEdge, PaintedEdge } from '../render/protocol';
 import type { PaintedAnswer, PaintJob } from '../selection/answers';
 import type { EdgeView, MaskLevels } from '../selection/edge';
+import type { PhotoNoise } from '../selection/edging/noise';
 import type { SeenAt } from '../selection/edging/seen-at';
 import type { EdgePaintJob, EdgeShown } from './edging';
 import type { WireAsk } from './wires';
@@ -64,6 +65,8 @@ export type SelectionWorkerRequest =
       bitmap: ImageBitmap | null;
       data?: Uint8ClampedArray;
     }
+  /** How much of the picture an edge is found again in is only noise. */
+  | { type: 'edge-noise'; edge: number; noise: PhotoNoise }
   /** The part of the picture that shows, to paint views from that change its colors; handed over. */
   | {
       type: 'edge-cloth';

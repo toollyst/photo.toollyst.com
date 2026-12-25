@@ -31,7 +31,12 @@ import {
   withPsdChannels,
 } from '@photo/engine';
 
-import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import {
+  areaPixels,
+  layerFrame,
+  type Photo,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { stripExtension } from '../../../shared/lib/format';
 import { type Smaller, sixteenBitCut } from '../../../shared/lib/smaller';
@@ -289,7 +294,7 @@ export async function psdFile(
   for (const channel of plan.channels) {
     const data = new Uint8Array(size.width * size.height);
     const alpha = new Float32Array(size.width * size.height);
-    const mask = await renderEngine.area(photoId, channel.area);
+    const mask = await areaPixels(photoId, channel.area);
     if (mask) {
       const { data: rgba } = await pixelsOf(mask.blob, size);
       for (let p = 0; p < data.length; p++) data[p] = rgba[p * 4 + 3];

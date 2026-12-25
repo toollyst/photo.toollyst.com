@@ -1,4 +1,5 @@
 import {
+  askNoise,
   beforeEdge,
   edgeKept,
   edgePicture,
@@ -38,6 +39,7 @@ import {
   areaEdge,
   layerFrame,
   type Photo,
+  photoSize,
   usePhotoStore,
 } from '../../../entities/photo';
 import { useModelsHere } from '../../../shared/models';
@@ -143,6 +145,8 @@ class EdgeHold {
   private reading: Promise<void> | null = null;
   /** The part of the photo that shows at hand there, by the same. */
   private cloth: (AtHand | null)[] = [];
+  /** The picture whose noise is known there, or on its way. */
+  private noisy: string | null = null;
   /** What is worked out ahead of a hand, until one is there. */
   private ahead: AbortController | null = null;
   private closed = false;
@@ -185,6 +189,7 @@ class EdgeHold {
     this.laid = [];
     this.seen = [];
     this.cloth = [];
+    this.noisy = null;
     this.tell();
   }
 
@@ -201,6 +206,36 @@ class EdgeHold {
     return !!this.edge && this.first === firstName(photo, area, frame);
   }
 
+  /**
+   * Has how much of the picture its edge is found again in is only noise
+   * known there, read ahead of the hand that will need it. Until it is, the
+   * edge shows by the noise of the one before, or as if there were none;
+   * its whole mask waits for it by itself.
+   */
+  private hears(photo: Photo) {
+    const { edge } = this;
+    if (!edge) return;
+    if (!this.viewers && !edgeKept(photo.area as Area)?.radius) return;
+    const other = edgePicture(photo);
+    const of = `${edge.id} ${other ? stableStringify(other.look) : shownName(photo)}`;
+    if (of === this.noisy) return;
+    this.noisy = of;
+    areaAnswer(this.photoId, askNoise(photo, photoSize(photo))).then(
+      (said) => {
+        const { edge: now } = this;
+        if (this.closed || this.noisy !== of || !now) return;
+        if (said.kind !== 'noise') return;
+        this.edge = renderEngine.selections.edgeNoise(now, said.noise);
+        this.tell();
+      },
+      (error: unknown) => {
+        // The photo isn't drawn yet, or changed meanwhile: asked again then.
+        console.warn(error);
+        if (this.noisy === of) this.noisy = null;
+      },
+    );
+  }
+
   /** Keeps what is refined now, unless it is kept, or its photo still changes; once it is there. */
   look(): Promise<void> {
     if (this.asking) return this.asking.then(() => this.look());
@@ -210,13 +245,12 @@ class EdgeHold {
     if (this.closed || !photo || !area) return Promise.resolve();
     const frame = layerFrame(photo);
     const first = firstName(photo, area, frame);
-    if (this.edge && first === this.first) return Promise.resolve();
-    if (
-      !isAreaAlone(area) &&
-      (computing[this.photoId] || useTools.getState().following)
-    ) {
+    const moves = computing[this.photoId] || useTools.getState().following;
+    if (this.edge && first === this.first) {
+      if (!moves) this.hears(photo);
       return Promise.resolve();
     }
+    if (!isAreaAlone(area) && moves) return Promise.resolve();
     // Not downloaded only to refine it: its line isn't there either.
     if (!modelsHere(area)) return Promise.resolve();
     return this.ask(photo, area, frame, first);
@@ -258,6 +292,8 @@ class EdgeHold {
         this.first = first;
         this.laid = strokes.slice(0, edge.laid);
         this.tell();
+        // Its noise is asked for with it, unless its photo still changes.
+        void this.look();
       },
       (error: unknown) => {
         // Its line is the whole's then, as before a hand was on it.
@@ -461,6 +497,7 @@ export function keepEdge(photoId: string, views = false): () => void {
   const own = hold;
   own.users += 1;
   if (views) own.viewers += 1;
+  void own.look();
   return () => {
     own.users -= 1;
     if (views) own.viewers -= 1;
@@ -534,7 +571,7 @@ export function liveEdge(
     invert: area.invert,
   };
   return {
-    name: `${kept.id} ${hold.laid.length} ${stableStringify(look)}`,
+    name: `${kept.id} ${kept.noise} ${hold.laid.length} ${stableStringify(look)}`,
     photoId: photo.id,
     area,
     size,

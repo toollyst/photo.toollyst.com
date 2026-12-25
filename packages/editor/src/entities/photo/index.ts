@@ -28,6 +28,7 @@ export {
   layerFrame,
   originalSize,
   perspectiveGround,
+  photoSize,
   pictureAspect,
   pictureOnPhoto,
   useOriginalSize,

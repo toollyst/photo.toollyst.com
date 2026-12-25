@@ -2,9 +2,12 @@ import type { PixelBox } from '../../retouch/pixels';
 import { cellsUnder, type Swath } from './capsules';
 import { Cells, FULL, PER_CELL, type ReadMask, SIDE } from './cells';
 import { cellsRound, guidedLines } from './guided';
-import { type PixelBlocks, READ } from './pixels';
-import { byte, type Steps } from './plane';
+import type { NoiseTable } from './noise';
+import type { PixelBlocks } from './pixels';
+import type { Steps } from './plane';
+import { isLoud, type NoisyRows, quietly, straysOf } from './quiet';
 import { EPS } from './radius';
+import { putOn } from './rows';
 
 /*
  * What is under a brush found again from the picture (Levin, Lischinski and
@@ -14,8 +17,10 @@ import { EPS } from './radius';
  * guided filter says of the same place, so that where the mask was about
  * right it stays so. The way it was found is lines from color to how much
  * is in, one a cell: put on the picture's own pixels when they are asked
- * for. It is the one place that says what is under a brush: a model that
- * tells hair could stand here instead.
+ * for, the photo's noise taken out of what they say. Never by the mask as it
+ * was, however much that is: under a brush it is the mask without the hair.
+ * It is the one place that says what is under a brush: a model that tells
+ * hair could stand here instead.
  */
 
 /** What was found under a brush: how much of each pixel is in. */
@@ -117,14 +122,15 @@ class CellList {
 
 /**
  * What is under a brush, from the mask as it was before it (`kept`: what is
- * outside the brush stays that) and the picture. `tired`: a pixel it is not
- * to be found at again. Null when there is nothing to find.
+ * outside the brush stays that) and the picture, with its `noise`. `tired`:
+ * a pixel it is not to be found at again. Null when there is nothing to find.
  */
 export function* findUnder(
   swath: Swath,
   kept: ReadMask,
   tired: (x: number, y: number) => boolean,
   pixels: PixelBlocks,
+  noise: NoiseTable | null = null,
 ): Steps<Found | null> {
   const { reach, size } = swath;
   const cell = findCell(reach);
@@ -165,7 +171,7 @@ export function* findUnder(
   yield* solve(list, open, colors, held, hold);
   const lines = linesOf(list, colors, held);
   yield;
-  return new Under(list, lines, cell);
+  return new Under(list, lines, cell, noise && noiseIn(lines, colors, noise));
 }
 
 /** What the guided filter, its windows as wide as the brush, says of the cells to be found. */
@@ -513,77 +519,157 @@ function linesOf(
   return lines;
 }
 
+/** The noise in what the lines say of their own cells' colors; null where none of it is worth taking out. */
+function noiseIn(
+  lines: Float64Array,
+  colors: Float64Array,
+  noise: NoiseTable,
+): Float64Array | null {
+  const { strays, most } = straysOf(lines.length / 4, noise, (i, into) => {
+    for (let c = 0; c < 3; c++) {
+      into[c] = lines[i * 4 + c];
+      into[3 + c] = colors[i * 3 + c];
+    }
+  });
+  return isLoud(most) ? strays : null;
+}
+
 /** What was found, as lines by cell. */
 class Under implements Found {
   constructor(
     private readonly list: CellList,
     private readonly lines: Float64Array,
     private readonly cell: number,
+    /** The photo's noise in them. */
+    private readonly noise: Float64Array | null,
   ) {}
 
   get bytes(): number {
-    return this.list.bytes + this.lines.byteLength;
+    const { list, lines, noise } = this;
+    return list.bytes + lines.byteLength + (noise?.byteLength ?? 0);
   }
 
   onto(pixels: PixelBlocks, box: PixelBox, where: Uint8Array, out: Uint8Array) {
-    const { list, lines, cell } = this;
+    const { list, lines, cell, noise } = this;
+    if (noise) {
+      const rows = new BetweenCells(list, lines, cell, noise);
+      quietly(rows, pixels, box, where, out, true);
+    } else {
+      putOn(new BetweenCells(list, lines, cell), pixels, box, where, out);
+    }
+  }
+}
+
+/** The lines at each pixel, between the middles of four cells; nothing where one of them isn't there. */
+class BetweenCells implements NoisyRows {
+  /** The row of middles over the last row asked, and from which column on they were looked up. */
+  private over = Number.NaN;
+  private first = 0;
+  private found = new Int32Array(0);
+
+  constructor(
+    private readonly list: CellList,
+    private readonly lines: Float64Array,
+    readonly cell: number,
+    private readonly own: Float64Array | null = null,
+  ) {}
+
+  /** The four cells round each stretch between two middles, from column `first` to `last`. */
+  private look(cy: number, first: number, last: number) {
+    const many = (last - first + 1) * 4;
+    if (
+      cy === this.over &&
+      first >= this.first &&
+      (last - this.first + 1) * 4 <= this.found.length
+    ) {
+      return;
+    }
+    const { list } = this;
     const { across, down } = list;
-    // Between the middles of four cells at a time.
-    const first = (at: number) => Math.floor((at + 0.5) / cell - 0.5);
+    const found = new Int32Array(many);
+    const [upper, lower] = [Math.max(0, cy), Math.min(down - 1, cy + 1)];
+    for (let cx = first, o = 0; cx <= last; cx++, o += 4) {
+      const [l, r] = [Math.max(0, cx), Math.min(across - 1, cx + 1)];
+      found[o] = list.at(l, upper);
+      found[o + 1] = list.at(r, upper);
+      found[o + 2] = list.at(l, lower);
+      found[o + 3] = list.at(r, lower);
+    }
+    this.over = cy;
+    this.first = first;
+    this.found = found;
+  }
+
+  /** The stretches between two middles along part of a row: which pixels, the cells round them (`found` from `at`), and how far down between those. */
+  private stretches(
+    y: number,
+    from: number,
+    to: number,
+    use: (cx: number, x0: number, x1: number, at: number, v: number) => void,
+  ) {
+    const { cell } = this;
+    const over = (at: number) => Math.floor((at + 0.5) / cell - 0.5);
     /** The first pixel past middle `k`. */
     const begin = (k: number) => Math.ceil((k + 0.5) * cell - 0.5);
-    const right = box.x + box.width;
-    const bottom = box.y + box.height;
-    const corners = new Float64Array(16);
-    const along = new Float64Array(8);
-    for (let cy = first(box.y); cy <= first(bottom - 1); cy++) {
-      const y0 = Math.max(box.y, begin(cy));
-      const y1 = Math.min(bottom, begin(cy + 1));
-      const [upper, lower] = [Math.max(0, cy), Math.min(down - 1, cy + 1)];
-      for (let cx = first(box.x); cx <= first(right - 1); cx++) {
-        const x0 = Math.max(box.x, begin(cx));
-        const x1 = Math.min(right, begin(cx + 1));
-        const [l, r] = [Math.max(0, cx), Math.min(across - 1, cx + 1)];
-        const [a, b, c, d] = [
-          list.at(l, upper),
-          list.at(r, upper),
-          list.at(l, lower),
-          list.at(r, lower),
-        ];
-        if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-        for (let n = 0; n < 4; n++) {
-          corners[n] = lines[a * 4 + n];
-          corners[4 + n] = lines[b * 4 + n] - lines[a * 4 + n];
-          corners[8 + n] = lines[c * 4 + n];
-          corners[12 + n] = lines[d * 4 + n] - lines[c * 4 + n];
-        }
-        for (let y = y0; y < y1; y++) {
-          const v = (y + 0.5) / cell - 0.5 - cy;
-          const row = (y - box.y) * box.width - box.x;
-          const blockRow = Math.floor(y / READ);
-          // This row's lines: at the left middles, and how they change to the right.
-          for (let n = 0; n < 8; n++) {
-            along[n] = corners[n] + (corners[8 + n] - corners[n]) * v;
-          }
-          for (let x = x0; x < x1; x++) {
-            if (!where[row + x]) continue;
-            const u = (x + 0.5) / cell - 0.5 - cx;
-            const column = Math.floor(x / READ);
-            const block = pixels.at(column, blockRow);
-            const p =
-              ((y - blockRow * READ) * pixels.wide(column) +
-                x -
-                column * READ) *
-              4;
-            out[row + x] = byte(
-              (along[0] + along[4] * u) * block[p] +
-                (along[1] + along[5] * u) * block[p + 1] +
-                (along[2] + along[6] * u) * block[p + 2] +
-                (along[3] + along[7] * u) * 255,
-            );
-          }
-        }
-      }
+    const cy = over(y);
+    const [first, last] = [over(from), over(to - 1)];
+    this.look(cy, first, last);
+    const v = (y + 0.5) / cell - 0.5 - cy;
+    for (let cx = first; cx <= last; cx++) {
+      const x0 = Math.max(from, begin(cx));
+      const x1 = Math.min(to, begin(cx + 1));
+      use(cx, x0, x1, (cx - this.first) * 4, v);
     }
+  }
+
+  row(y: number, from: number, to: number, out: Float64Array) {
+    const { lines, cell } = this;
+    const along = new Float64Array(8);
+    this.stretches(y, from, to, (cx, x0, x1, at, v) => {
+      const { found } = this;
+      const a = found[at];
+      const b = found[at + 1];
+      const c = found[at + 2];
+      const d = found[at + 3];
+      if (a < 0 || b < 0 || c < 0 || d < 0) {
+        out.fill(0, (x0 - from) * 4, (x1 - from) * 4);
+        return;
+      }
+      // At the left middles, and how they change to the right.
+      for (let n = 0; n < 4; n++) {
+        const [up, down] = [lines[a * 4 + n], lines[c * 4 + n]];
+        along[n] = up + (down - up) * v;
+        const right = lines[b * 4 + n] - up;
+        along[4 + n] = right + (lines[d * 4 + n] - down - right) * v;
+      }
+      for (let x = x0, o = (x0 - from) * 4; x < x1; x++, o += 4) {
+        const u = (x + 0.5) / cell - 0.5 - cx;
+        out[o] = along[0] + along[4] * u;
+        out[o + 1] = along[1] + along[5] * u;
+        out[o + 2] = along[2] + along[6] * u;
+        out[o + 3] = along[3] + along[7] * u;
+      }
+    });
+  }
+
+  strays(y: number, from: number, to: number, out: Float64Array) {
+    const { own, cell } = this;
+    this.stretches(y, from, to, (cx, x0, x1, at, v) => {
+      const { found } = this;
+      const a = found[at];
+      const b = found[at + 1];
+      const c = found[at + 2];
+      const d = found[at + 3];
+      if (!own || a < 0 || b < 0 || c < 0 || d < 0) {
+        out.fill(0, x0 - from, x1 - from);
+        return;
+      }
+      const left = own[a] + (own[c] - own[a]) * v;
+      const right = own[b] + (own[d] - own[b]) * v;
+      for (let x = x0; x < x1; x++) {
+        const u = (x + 0.5) / cell - 0.5 - cx;
+        out[x - from] = left + (right - left) * u;
+      }
+    });
   }
 }

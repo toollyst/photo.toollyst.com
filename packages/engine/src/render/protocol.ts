@@ -132,12 +132,21 @@ export type AreaShapeJob =
   | { kind: 'area'; area: AreaDraw }
   | { kind: 'moved'; area: AreaDraw; matrix: Affine };
 
+/**
+ * Where a picture's noise is read from when it was cropped or turned: the
+ * steps that make it with nothing cut off, so it is the same however it is
+ * cropped, and how much smaller than that the picture was made (1 or less).
+ */
+export type NoiseJob = { under: StepJob[]; by: number };
+
 /** A change of the selection so far, as the worker makes it (`AreaModify`). */
 export type AreaModifyJob =
   | Extract<AreaModify, { amount: number }>
-  | Looking<
-      Extract<AreaModify, { kind: 'grow' | 'similar' | 'refine' | 'edge' }>
-    >;
+  | Looking<Extract<AreaModify, { kind: 'grow' | 'similar' | 'refine' }>>
+  | (Looking<Extract<AreaModify, { kind: 'edge' }>> & {
+      /** Left out: from the picture its edge is found in. */
+      noise?: NoiseJob;
+    });
 
 /** An area selection's shapes, soft edge and inversion, as the worker draws them. */
 export type AreaDraw = {

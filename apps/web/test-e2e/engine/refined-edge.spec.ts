@@ -19,10 +19,13 @@ const px = (pixels: number) => (100 * pixels) / H;
 const refine = (page: Page, refine: Record<string, unknown> | null = null) =>
   useSelection(page, { action: 'refine', refine });
 
-/** A photo with a dark disc, a hair every few degrees round it, on a lighter ground. */
-async function open(page: Page) {
+/**
+ * A photo with a dark disc, a hair every few degrees round it, on a lighter
+ * ground; or taken in the dark, all of it a quarter as bright, with noise.
+ */
+async function open(page: Page, dark = false) {
   await start(page);
-  const data = await page.evaluate(async () => {
+  const data = await page.evaluate(async (dark) => {
     const canvas = new OffscreenCanvas(1200, 800);
     const context = canvas.getContext('2d');
     if (!context) throw new Error('no canvas');
@@ -45,12 +48,27 @@ async function open(page: Page) {
       context.lineTo(600 + long * Math.cos(a), 420 + long * Math.sin(a));
       context.stroke();
     }
+    if (dark) {
+      const picture = context.getImageData(0, 0, 1200, 800);
+      let s = 7;
+      const next = () => {
+        s = (Math.imul(s, 1664525) + 1013904223) | 0;
+        return ((s ^ (s >>> 15)) >>> 0) / 4294967296;
+      };
+      for (let i = 0; i < picture.data.length; i++) {
+        if (i % 4 === 3) continue;
+        // Three of them are about bell-shaped, a spread of 6.
+        const noise = (next() + next() + next() - 1.5) * 12;
+        picture.data[i] = picture.data[i] / 4 + noise;
+      }
+      context.putImageData(picture, 0, 0);
+    }
     const blob = await canvas.convertToBlob({ type: 'image/png' });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let text = '';
     for (const byte of bytes) text += String.fromCharCode(byte);
     return btoa(text);
-  });
+  }, dark);
   await openImage(page, {
     name: 'hair.png',
     mimeType: 'image/png',
@@ -132,6 +150,36 @@ test('found again from the photo it was first found in, whatever is laid on it s
   await refine(page, { strokes: [HEAD] });
   await call(page, 'undo', { photoId: null, redo: false });
   expect((await maskOf(page))?.digest).toBe(without?.digest);
+});
+
+test('its photo made brighter or cleaner under it, it is found again as if it were just selected', async ({
+  page,
+}) => {
+  await open(page, true);
+  const { stepId } = await addLayer(page, 'layer:adjust', { exposure: 10 });
+  await disc(page);
+  const values = { radius: px(24), strokes: [HEAD] };
+  await refine(page, values);
+  const first = await maskOf(page);
+  // Three times as bright: so is its noise.
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId,
+    values: { exposure: 75 },
+    props: null,
+  });
+  const now = await maskOf(page);
+  expect(now?.digest).not.toBe(first?.digest);
+  await refine(page, { clear: true });
+  await refine(page, values);
+  expect((await maskOf(page))?.digest).toBe(now?.digest);
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId,
+    values: { exposure: 10 },
+    props: null,
+  });
+  expect((await maskOf(page))?.digest).toBe(first?.digest);
 });
 
 test('nothing said, it is what suits how it was selected: the same as saying that', async ({
@@ -256,43 +304,75 @@ const against = (page: Page, at: [number, number], room: number) =>
     { at, room },
   );
 
-test('a crop leaves it on its pixels, and gone it is the very same, refined in a box too', async ({
+/** Crops the photo to a box in its pixels. */
+const crop = async (page: Page, [x, y, width, height]: number[]) => {
+  const { stepId } = (await call(page, 'add_layer', {
+    photoId: null,
+    toolId: 'layer:crop',
+    values: {
+      aspect: 'free',
+      area: { x: x / W, y: y / H, width: width / W, height: height / H },
+    },
+    layerId: null,
+  })) as { stepId: string };
+  return stepId;
+};
+
+/** What is drawn round the disc, whole in a frame of 61% of the width and cut by the next. */
+const DRAWN = {
+  rect: { kind: 'rect', xy: [400 / W, 230 / H, 410 / W, 400 / H] },
+  ellipse: { kind: 'ellipse', xy: [375 / W, 195 / H, 450 / W, 450 / H] },
+  lasso: {
+    kind: 'lasso',
+    xy: Array.from({ length: 23 }, (_, k) => {
+      const a = (k * Math.PI * 2) / 23;
+      const r = 222 + 26 * Math.sin(3 * a) + 9 * Math.sin(8 * a + 1);
+      return [(601.3 + r * Math.cos(a)) / W, (418.7 + r * Math.sin(a)) / H];
+    }).flat(),
+  },
+};
+const FRAMES = [
+  [231, 77, 732, 660],
+  [431, 57, 732, 600],
+  [500, 150, 180, 240],
+];
+
+for (const [name, shape] of Object.entries(DRAWN)) {
+  test(`a crop leaves what was found round a ${name} on its pixels, whole in it or cut by it, and gone it is the very same`, async ({
+    page,
+  }) => {
+    // In the dark, its noise is read from the photo before it was cropped.
+    await open(page, true);
+    await selectArea(page, shape);
+    await refine(page, {
+      radius: px(12),
+      even: px(5),
+      move: px(-3),
+      strokes: [{ ...HEAD, brush: 'add', size: px(14) }],
+    });
+    // A slanted or a round side is drawn some levels off by the browser
+    // itself on another canvas: softened, none of it is left.
+    await useSelection(page, { action: 'feather', amount: px(6) });
+    const first = await maskOf(page);
+    await kept(page);
+    for (const frame of FRAMES) {
+      const stepId = await crop(page, frame);
+      // As far as a radius of 12, evening by 5 and a feather of 6 px look.
+      const off = await against(page, [frame[0], frame[1]], 70);
+      expect(off, `${frame}`).toBeLessThanOrEqual(2);
+      await call(page, 'remove', { photoId: null, id: stepId });
+      expect((await maskOf(page))?.digest).toBe(first?.digest);
+    }
+  });
+}
+
+test('refined in a box, it is the very same once a crop is gone', async ({
   page,
 }) => {
   await open(page);
-  // On whole pixels: a slanted side cut by the crop is drawn some levels off
-  // by the browser itself.
-  await selectArea(page, {
-    kind: 'rect',
-    xy: [400 / W, 230 / H, 410 / W, 400 / H],
-  });
-  await refine(page, {
-    radius: px(12),
-    even: px(5),
-    move: px(-3),
-    strokes: [{ ...HEAD, brush: 'add', size: px(14) }],
-  });
-  await useSelection(page, { action: 'feather', amount: px(6) });
+  await selectArea(page, DRAWN.rect);
+  await refine(page, { radius: px(12), move: px(-3) });
   const first = await maskOf(page);
-  await kept(page);
-  for (const [x, y, width, height] of [
-    [231, 77, 732, 560],
-    [500, 150, 180, 240],
-  ]) {
-    const { stepId } = (await call(page, 'add_layer', {
-      photoId: null,
-      toolId: 'layer:crop',
-      values: {
-        aspect: 'free',
-        area: { x: x / W, y: y / H, width: width / W, height: height / H },
-      },
-      layerId: null,
-    })) as { stepId: string };
-    // As far as a radius of 12, evening by 5 and a feather of 6 px look.
-    expect(await against(page, [x, y], 70)).toBeLessThanOrEqual(2);
-    await call(page, 'remove', { photoId: null, id: stepId });
-    expect((await maskOf(page))?.digest).toBe(first?.digest);
-  }
   await useSelection(page, {
     action: 'refine',
     refine: { radius: px(20), move: px(2) },
@@ -300,15 +380,7 @@ test('a crop leaves it on its pixels, and gone it is the very same, refined in a
   });
   const boxed = await maskOf(page);
   expect(boxed?.digest).not.toBe(first?.digest);
-  const { stepId } = (await call(page, 'add_layer', {
-    photoId: null,
-    toolId: 'layer:crop',
-    values: {
-      aspect: 'free',
-      area: { x: 231 / W, y: 77 / H, width: 732 / W, height: 560 / H },
-    },
-    layerId: null,
-  })) as { stepId: string };
+  const stepId = await crop(page, [231, 77, 732, 560]);
   await call(page, 'remove', { photoId: null, id: stepId });
   expect((await maskOf(page))?.digest).toBe(boxed?.digest);
 });

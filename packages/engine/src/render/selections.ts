@@ -6,6 +6,7 @@ import {
 } from '../selection/answers';
 import type { EdgeView, MaskLevels } from '../selection/edge';
 import { paintedBuffers } from '../selection/edging/handed';
+import type { PhotoNoise } from '../selection/edging/noise';
 import type { SeenAt } from '../selection/edging/seen-at';
 import type { EdgePaintJob, EdgeShown } from '../selection-worker/edging';
 import type {
@@ -98,6 +99,8 @@ export type KeptEdge = Size & {
   known: KnownEdge;
   /** How many of its strokes, from the first, are on it. */
   laid: number;
+  /** How often what of its picture is only noise was told anew: another time, and it is found again. */
+  noise: number;
 };
 
 type Pending = {
@@ -234,7 +237,7 @@ export class Selections {
       (id) => ({ type: 'edge-keep', id, edge, said }),
       paintedBuffers(said),
     );
-    return keptOf(edge, said);
+    return keptOf(edge, said, now);
   }
 
   /** The same of an area no pixel tells of, drawn where it is kept. */
@@ -253,7 +256,7 @@ export class Selections {
       height,
       known: now?.known,
     }));
-    return keptOf(edge, said);
+    return keptOf(edge, said, now);
   }
 
   /** The part of the picture (of any size) an edge is found again in from now on, for views whose pixels were halved `times`; handed over. */
@@ -275,6 +278,12 @@ export class Selections {
       { type: 'edge-picture', edge, at: null, bitmap: null, data },
       [data.buffer],
     );
+  }
+
+  /** How much of the picture an edge is found again in is only noise, from now on: the same edge, to be shown anew. */
+  edgeNoise(edge: KeptEdge, noise: PhotoNoise): KeptEdge {
+    this.post('counting', { type: 'edge-noise', edge: edge.id, noise });
+    return { ...edge, noise: edge.noise + 1 };
   }
 
   /** The part of the picture that shows, for views of an edge that change its colors (`EdgePaintJob.fringe`); handed over. */
@@ -547,7 +556,15 @@ export class Selections {
 const keptOf = (
   id: number,
   { name, names, laid, width, height }: PaintedEdge,
-): KeptEdge => ({ id, width, height, laid, known: { name, tiles: names } });
+  now?: KeptEdge,
+): KeptEdge => ({
+  id,
+  width,
+  height,
+  laid,
+  known: { name, tiles: names },
+  noise: now?.noise ?? 0,
+});
 
 /** The large arrays of an answer: handed over, not copied. */
 function buffersOf(said: PaintedAnswer): ArrayBuffer[] {

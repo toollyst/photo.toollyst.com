@@ -1,5 +1,5 @@
 import type { Size } from '../../core/types';
-import { type PixelBlocks, READ } from './pixels';
+import { eachRun, type PixelBlocks } from './pixels';
 
 /*
  * A picture and a mask of it by cells: the mean color of each cell and how
@@ -76,38 +76,27 @@ export class Cells {
     const across = Math.ceil(width / cell);
     const sums = new Float64Array(SIDE * SIDE * PER_CELL);
     for (let y = 0; y < height; y++) {
-      const line = top + y;
-      const blockRow = Math.floor(line / READ);
-      const inBlock = line - blockRow * READ;
       const to = Math.floor(y / cell) * SIDE * PER_CELL;
-      let from = -1;
-      let block = pixels.at(0, blockRow);
-      let base = 0;
-      for (let k = 0; k < across; k++) {
-        let [red, green, blue, held] = [0, 0, 0, 0];
-        const end = Math.min(width, (k + 1) * cell);
-        for (let x = k * cell; x < end; ) {
-          const at = left + x;
-          const which = Math.floor(at / READ);
-          if (which !== from) {
-            from = which;
-            block = pixels.at(which, blockRow);
-            base = inBlock * pixels.wide(which) - which * READ;
+      eachRun(pixels, top + y, left, left + width, (square, p, from, end) => {
+        let i = p;
+        let at = y * width + from - left;
+        for (let x = from; x < end; ) {
+          const k = Math.floor((x - left) / cell);
+          const stop = Math.min(end, left + (k + 1) * cell);
+          let [red, green, blue, held] = [0, 0, 0, 0];
+          for (; x < stop; x++, i += 4, at++) {
+            red += square[i];
+            green += square[i + 1];
+            blue += square[i + 2];
+            held += bytes[at];
           }
-          const stop = Math.min(end, (which + 1) * READ - left);
-          for (let i = (base + at) * 4; x < stop; x++, i += 4) {
-            red += block[i];
-            green += block[i + 1];
-            blue += block[i + 2];
-            held += bytes[y * width + x];
-          }
+          const o = to + k * PER_CELL;
+          sums[o] += red;
+          sums[o + 1] += green;
+          sums[o + 2] += blue;
+          sums[o + 3] += held;
         }
-        const o = to + k * PER_CELL;
-        sums[o] += red;
-        sums[o + 1] += green;
-        sums[o + 2] += blue;
-        sums[o + 3] += held;
-      }
+      });
     }
     const out = new Uint16Array(SIDE * SIDE * PER_CELL);
     for (let j = 0; j * cell < height; j++) {

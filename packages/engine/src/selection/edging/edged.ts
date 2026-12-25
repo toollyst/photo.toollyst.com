@@ -4,6 +4,7 @@ import { firmer } from './contrast';
 import { evened } from './even';
 import { feathered } from './feather';
 import { edgeMoved } from './move';
+import type { NoiseTable } from './noise';
 import type { PixelBlocks } from './pixels';
 import type { MaskPart, ReadPixels, Steps } from './plane';
 import { foundAgain } from './radius';
@@ -51,8 +52,9 @@ export class EdgeWork {
   private readonly specks: Specks;
   private readonly made = new Map<string, Made>();
   private strokes: Strokes | null = null;
-  /** What picture it was last found again in, by name. */
+  /** What picture it was last found again in, by name, and the noise in it. */
   private seen: string | null = null;
+  private noise: NoiseTable | null = null;
 
   constructor(
     readonly size: Size,
@@ -70,14 +72,15 @@ export class EdgeWork {
     return { data, ...this.at, ...this.size, of: laidSize(this.size, this.at) };
   }
 
-  /** The picture it is found again in from now on, by name: another than before, and what was found in that goes. */
-  looksAt(name: string, read: ReadPixels) {
+  /** The picture it is found again in from now on, by name, with its noise: another than before, and what was found in that goes. */
+  looksAt(name: string, read: ReadPixels, noise: NoiseTable | null = null) {
     if (this.seen !== null && this.seen !== name) {
       this.pixels.clear();
       this.made.delete('radius');
       this.strokes = null;
     }
     this.seen = name;
+    this.noise = noise;
     this.pixels.readFrom(read);
   }
 
@@ -137,11 +140,17 @@ export class EdgeWork {
     );
     yield;
     const again = yield* this.step('radius', radius, smooth, () =>
-      foundAgain(this.part(smooth), this.pixels, radius),
+      foundAgain(this.part(smooth), this.pixels, radius, this.noise),
     );
     yield;
     if (strokes.length || this.strokes) {
-      this.strokes ??= new Strokes(this.size, this.pixels, smooth, this.at);
+      this.strokes ??= new Strokes(
+        this.size,
+        this.pixels,
+        smooth,
+        this.at,
+        this.noise,
+      );
       yield* this.strokes.lays(strokes, smooth, done);
       if (!strokes.length) this.strokes = null;
     }

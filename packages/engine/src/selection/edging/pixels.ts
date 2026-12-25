@@ -71,6 +71,29 @@ export class PixelBlocks {
   }
 }
 
+/** The pixels `from` to `to` of row `y` as a picture is read, a square of it at a time: the square, where in it the first of them is, and which they are. */
+export function eachRun(
+  pixels: PixelBlocks,
+  y: number,
+  from: number,
+  to: number,
+  use: (
+    square: Uint8Array | Uint8ClampedArray,
+    p: number,
+    from: number,
+    to: number,
+  ) => void,
+): void {
+  const row = Math.floor(y / READ);
+  for (let x = from; x < to; ) {
+    const column = Math.floor(x / READ);
+    const end = Math.min(to, (column + 1) * READ);
+    const p = ((y - row * READ) * pixels.wide(column) + x - column * READ) * 4;
+    use(pixels.at(column, row), p, x, end);
+    x = end;
+  }
+}
+
 /**
  * Reads a picture of which a box alone is at hand: `read` hands over what is
  * in it, counted from its own corner, and past its sides they go on.
