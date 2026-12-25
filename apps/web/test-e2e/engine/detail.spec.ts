@@ -34,8 +34,17 @@ const spread = (values: number[]) => {
 
 test('noise reduction smooths grain and color speckle', async ({ page }) => {
   await start(page);
-  await newCanvas(page, 400, 200, '#808080');
-  await addLayer(page, 'layer:grain', { amount: 80, size: 1, color: true });
+  // Taken with its noise: grain put on the photo goes over noise reduction.
+  let seed = 7;
+  const speck = () => {
+    seed = (seed * 48271) % 2147483647;
+    return 128 + ((seed % 101) - 50);
+  };
+  await openImage(page, {
+    name: 'grainy.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(400, 200, () => [speck(), speck(), speck()]),
+  });
   const grainy = await colorsAt(page, ROW);
   const { stepId } = await addLayer(page, 'layer:noise-reduction', {
     luminance: 100,
