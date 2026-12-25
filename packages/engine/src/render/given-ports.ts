@@ -84,6 +84,16 @@ export class GivenPorts<Request> {
     return this.ports;
   }
 
+  /** Tells the workers something they don't answer, when there are any. */
+  tell(note: Request) {
+    this.ports?.then(
+      (ports) => {
+        for (const port of ports) port.postMessage(note);
+      },
+      () => undefined,
+    );
+  }
+
   /** Asks one of the ports; `transfer` is handed over with the question. */
   ask<T>(
     port: MessagePort,

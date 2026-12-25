@@ -35,7 +35,11 @@ class LocalTensor {
 type Session = {
   inputNames: readonly string[];
   outputNames: readonly string[];
-  run(feeds: Record<string, unknown>): Promise<Record<string, Tensor>>;
+  /** `patient`: it takes seconds nobody waits on alone, and rests while a hand moves a value. */
+  run(
+    feeds: Record<string, unknown>,
+    options?: { patient?: boolean },
+  ): Promise<Record<string, Tensor>>;
 };
 
 type Loaded = {
@@ -75,6 +79,9 @@ export function connectModels(send: (message: WorkerMessage) => void) {
 export function modelPort(given: MessagePort) {
   models.given([given]);
 }
+
+/** A hand moves a value now (`hand.ts`): what may wait for it there does. */
+export const handMovedToModels = () => models.tell({ type: 'hand' });
 
 /** The model worker stopped: what was asked of it fails, the next use starts it again. */
 export function modelsLost() {
@@ -118,7 +125,7 @@ export function onnxSession(
         session: {
           inputNames,
           outputNames,
-          async run(feeds) {
+          async run(feeds, { patient = false } = {}) {
             // Copies of the inputs, transferred: a layer may keep its arrays.
             const sent: Record<string, TensorData> = {};
             for (const [name, tensor] of Object.entries(feeds)) {
@@ -129,7 +136,7 @@ export function onnxSession(
                   : { data: data.slice(), dims };
             }
             return ask<Record<string, Tensor>>(
-              (id) => ({ id, type: 'run', item, file, feeds: sent }),
+              (id) => ({ id, type: 'run', item, file, feeds: sent, patient }),
               Object.values(sent).map(({ data }) => data.buffer),
             );
           },

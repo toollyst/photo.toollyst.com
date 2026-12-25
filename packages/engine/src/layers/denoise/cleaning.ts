@@ -3,7 +3,7 @@ import type { Size } from '../../core/types';
 import { breath } from '../../render/breath';
 import { pin, unpin } from '../../render/cache';
 import { createCanvas } from '../../render/canvas';
-import { handStill } from '../../render/hand';
+import { handStill, handTime } from '../../render/hand';
 import {
   isWhole,
   keepPiece,
@@ -179,12 +179,13 @@ async function send(ask: Ask, tile: Tile, index: number) {
     const { clean, opened } = await openDenoiser(say);
     if (opened) pace.opened();
     const drawing = atModel.then(async () => {
-      // It holds the GPU for seconds: not while a hand moves a value.
+      // It holds the GPU for seconds: not while a hand moves a value. One
+      // that moves meanwhile, the model rests for (`patient`).
       await handStill();
       if (!isWanted(picture)) return null;
-      const started = performance.now();
+      const started = performance.now() - handTime();
       const drawn = await clean(planes);
-      pace.landed(started, performance.now());
+      pace.landed(started + handTime(), performance.now());
       return drawn;
     });
     atModel = drawing.catch(() => {});

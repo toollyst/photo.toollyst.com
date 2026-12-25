@@ -1,3 +1,4 @@
+import { handMoved } from '../render/hand';
 import { findBodies } from './bodies';
 import { findFaces } from './faces';
 import { answerModel, connectModels, forgetModel, modelOf } from './files';
@@ -66,6 +67,7 @@ function serve(port: MessagePort) {
   told = port;
   tell(port);
   port.onmessage = async ({ data }: MessageEvent<ModelPortRequest>) => {
+    if (data.type === 'hand') return handMoved();
     try {
       if (data.type === 'open') {
         reply({ id: data.id, value: await openModel(data.item, data.file) });
@@ -78,7 +80,12 @@ function serve(port: MessagePort) {
         const value = await people(data.image);
         reply({ id: data.id, value }, [value.classes.buffer]);
       } else {
-        const outputs = await runModel(data.item, data.file, data.feeds);
+        const outputs = await runModel(
+          data.item,
+          data.file,
+          data.feeds,
+          data.patient,
+        );
         reply(
           { id: data.id, value: outputs },
           Object.values(outputs).map(({ data }) => data.buffer),

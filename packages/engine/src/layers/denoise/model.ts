@@ -63,9 +63,10 @@ export async function openDenoiser(status: RenderContext['status']): Promise<{
   return {
     opened,
     async clean(planes) {
-      const outputs = await session.run({
-        [input]: new ort.Tensor('float32', planes, [1, 3, TILE, TILE]),
-      });
+      const outputs = await session.run(
+        { [input]: new ort.Tensor('float32', planes, [1, 3, TILE, TILE]) },
+        { patient: true },
+      );
       const drawn = outputs[output].data;
       keepBroadColor(planes, drawn, TILE, TILE);
       return drawn;

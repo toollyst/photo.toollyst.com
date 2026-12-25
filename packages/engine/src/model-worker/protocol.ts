@@ -31,13 +31,18 @@ export type FaceRuntime = { module: string; wasm: string };
 export type ModelPortRequest =
   /** Loads the item's model (its `file`th graph) and says what it takes. */
   | { id: number; type: 'open'; item: string; file: number }
-  /** Runs the item's loaded model on these inputs. */
+  /**
+   * Runs the item's loaded model on these inputs. `patient`: it takes
+   * seconds nobody waits on alone, and rests while a hand moves a value
+   * (`gpu-line.ts`).
+   */
   | {
       id: number;
       type: 'run';
       item: string;
       file: number;
       feeds: Record<string, TensorData>;
+      patient: boolean;
     }
   /** Which model the item runs with on this device, by id. */
   | { id: number; type: 'model-of'; item: string }
@@ -47,7 +52,9 @@ export type ModelPortRequest =
    * The memory budget is short: let go of idle models, the least recently
    * used first, until about `bytes` come back (`held.ts`).
    */
-  | { id: number; type: 'make-room'; bytes: number };
+  | { id: number; type: 'make-room'; bytes: number }
+  /** A hand moves a value on the screen now: said as it does, not answered. */
+  | { type: 'hand' };
 
 /** The model worker answers, over the same port. */
 export type ModelPortReply = { id: number; value?: unknown; error?: string };

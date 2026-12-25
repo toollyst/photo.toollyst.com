@@ -1,6 +1,7 @@
 import { deviceAbilities } from '../models/abilities';
 import { modelById, onWebgpu } from '../models/catalog';
 import { modelFiles } from './files';
+import { inLine } from './gpu-line';
 import {
   type Footprint,
   loadedModels,
@@ -152,12 +153,14 @@ export function openModel(item: string, file: number): Promise<OpenedModel> {
 /**
  * Runs the item's model on these inputs, in turn (`turns.ts`). The outputs
  * are copies of their own, ready to transfer: a runtime may give views into
- * its memory.
+ * its memory. A `patient` one leaves the GPU to the screen while a hand
+ * moves a value.
  */
 export function runModel(
   item: string,
   file: number,
   feeds: Record<string, TensorData>,
+  patient = false,
 ): Promise<Record<string, TensorData>> {
   return withSession(item, file, async ({ ort, session }, ran) => {
     const inputs: Record<string, unknown> = {};
@@ -168,7 +171,8 @@ export function runModel(
     }
     // Copied before the next call into the runtime can touch its memory.
     const copies = await inTurn(async () => {
-      const outputs = await session.run(inputs);
+      const run = () => session.run(inputs);
+      const outputs = await (patient ? inLine(run) : run());
       const copies: Record<string, TensorData> = {};
       for (const [name, tensor] of Object.entries(outputs)) {
         copies[name] =
