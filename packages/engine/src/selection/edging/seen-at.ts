@@ -151,6 +151,8 @@ export type SeenPicture = SeenAt & {
 /** The radius, and how far out or in, a slider goes to: the picture is read once for all of a drag. */
 export const FARTHEST = 250;
 const FARTHEST_MOVE = 100;
+/** Softened up to this the picture at hand does; farther there would be much more of it for what is seldom asked. */
+const SOFTENED = 40;
 
 /**
  * The part of the picture that has to be at hand for a look; null when it
@@ -166,7 +168,8 @@ export function pictureFor(
   const finds = look.strokes.some(({ brush }) => brush === 'find');
   if (!look.radius && !finds) return null;
   const move = Math.max(Math.abs(look.move), FARTHEST_MOVE);
-  const { laid } = boxesOf(size, at, { ...look, move });
+  const feather = Math.max(look.feather, SOFTENED);
+  const { laid } = boxesOf(size, at, { ...look, move, feather });
   const by = at.of.width / size.width;
   const radius = Math.max(look.radius, look.radius ? most : 0) * by;
   return { of: at.of, box: grown(laid, radiusReach(radius) || ROOM, at.of) };

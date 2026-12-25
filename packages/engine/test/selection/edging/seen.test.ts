@@ -195,7 +195,7 @@ describe('an edge as a hand refines it', () => {
     expect(before.part.data).not.toEqual(after.part.data);
   });
 
-  it('asks for the picture once for a drag of its radius, and for none when it looks at none', () => {
+  it('asks for the picture once for a drag of its radius, of how far it moves and how soft it goes, and for none when it looks at none', () => {
     const view = viewOf(1, 330, 120);
     const look = { ...PLAIN, radius: 5, feather: 0, invert: false };
     const at = seenAt(SIZE, view, 0);
@@ -203,6 +203,16 @@ describe('an edge as a hand refines it', () => {
     expect(
       pictureWillDo(have, pictureFor(SIZE, at, { ...look, radius: 90 })),
     ).toBe(true);
+    // On a photo with much more of it than shows.
+    const size = { width: 6000, height: 4000 };
+    const needed = (own: Partial<EdgeLook>) =>
+      pictureFor(size, seenAt(size, viewOf(1, 2500, 1500), own.feather ?? 0), {
+        ...look,
+        ...own,
+      });
+    for (const own of [{ move: -90 }, { move: 90 }, { feather: 38 }]) {
+      expect(pictureWillDo(needed({}), needed(own))).toBe(true);
+    }
     expect(pictureWillDo(null, pictureFor(SIZE, at, look))).toBe(false);
     expect(pictureFor(SIZE, at, { ...look, radius: 0 }, 100)).toBeNull();
   });
