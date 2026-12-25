@@ -348,8 +348,9 @@ test.describe('while it is looked for', () => {
     await finder(page, 'sky').click();
     await expect.poll(() => runs.sky).toBe(1);
     await addLayer(page, 'layer:adjust', { exposure: 1 });
+    // Again, in the photo as it was changed, once the first is over.
+    await expect.poll(() => runs.sky, { timeout: 15_000 }).toBe(2);
     await expectTitle(page, 'Sky');
-    // Again, in the photo as it was changed.
     expect(runs.sky).toBe(2);
     await expect(finding(page)).toHaveCount(0);
   });
