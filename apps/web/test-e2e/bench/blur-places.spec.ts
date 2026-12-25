@@ -5,7 +5,6 @@ import { blurred, grip, middle } from '../blur';
 import { startWithEveryModel } from '../engine/every-model';
 import { openWithPicker, test, ui } from '../fixtures';
 import { followed, idle } from './followed';
-import { tellMoves, traced } from './traced';
 
 /*
  * A blur's places dragged on a 24 MP photo (docs/build/items/S-16.md,
@@ -70,27 +69,17 @@ for (const [method, { values, handle }] of Object.entries(WAYS)) {
   });
 }
 
-test('depth: its bar and what it shows on 24 MP', async ({ page, browser }) => {
+test('depth: its bar and what it shows on 24 MP', async ({ page }) => {
   await startWithEveryModel(page, { items: ['depth'], nearness: 'b' });
   await openWithPicker(page, [await largeScene(page)]);
   await idle(page);
   await blurred(page, null, { method: 'depth', radius: 2, focalDepth: 30 });
   await idle(page, WAIT);
-  const end = page.locator('[data-handle="focus-high"]');
-  const box = await end.boundingBox();
-  if (!box) throw new Error('no bar');
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  const moves = await traced(browser, page, async () => {
-    for (let i = 1; i <= 90; i++) {
-      await page.mouse.move(x + Math.sin(i / 14) * 60, y);
-      await page.waitForTimeout(16);
-    }
-  });
-  const stopped = Date.now();
-  await page.mouse.up();
-  await idle(page, WAIT);
-  tellMoves('S-16 the range of a blur by depth, 24 MP', moves);
-  console.log(`depth: at full size ${Date.now() - stopped} ms after`);
+  await followed(
+    page,
+    'the range of a blur by depth',
+    page.locator('[data-handle="focus-high"]'),
+    (share) => [Math.sin(share * 6) * 60, 0],
+    { wait: WAIT },
+  );
 });

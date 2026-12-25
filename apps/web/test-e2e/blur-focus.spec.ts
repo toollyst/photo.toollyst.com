@@ -536,58 +536,53 @@ test.describe('its model, the photo closed and opened again', () => {
   // The file is as real as a person's (`on-disk.ts`).
   test.use({ diskProfile: true });
 
-  test.describe('of a photo opened again', () => {
-    // As every test that finds a file of the person's again (engine/on-disk.ts).
-    test.use({ diskProfile: true });
-
-    test('is not run again for another focus, a stronger blur or the photo opened again, nor asked for without it', async ({
-      page,
-    }) => {
-      const models = await startWithEveryModel(page, {
-        items: ['depth'],
-        nearness: DEPTH_IS_BLUE,
-      });
-      // Of a file the device finds again.
-      const photoId = await openFromDisk(page, depths());
-      await settle(page);
-      const id = await added(page);
-      expect(models.all()).toBe(1);
-      await picked(page, id, () => pressOn(page, ON.near));
-      await partButton(page, 'Show depth').click();
-      await expect(painted(page)).toHaveAttribute('data-painted', 'there');
-      await call(page, 'set_values', {
-        photoId: null,
-        stepId: id,
-        values: { radius: 3, depthFade: 20 },
-        props: null,
-      });
-      await drawn(page);
-      await partButton(page, 'Paint focus').click();
-      await stroke(page, [0.76, 0.1], [0.84, 0.1]);
-      await drawn(page);
-      const { focusStrokes } = await held(page, id);
-      expect(focusStrokes).toHaveLength(1);
-      expect(models.all()).toBe(1);
-      await answersSaved(page, photoId, 1);
-
-      await models.without();
-      await ui(page).recent.getByRole('button').first().click();
-      await settle(page);
-      await drawn(page);
-      await ui(page)
-        .layers.getByRole('button', { name: 'Blur by depth' })
-        .first()
-        .click();
-      await partButton(page, 'Show depth').click();
-      await expect(painted(page)).toHaveAttribute('data-painted', 'there');
-      await partButton(page, 'Pick focus').click();
-      await picked(page, id, () => pressOn(page, ON.middle));
-      expect(await offAt(page, [ON.middle])).toEqual([SHARP]);
-      // What was painted is as it was too.
-      expect((await held(page, id)).focusStrokes).toEqual(focusStrokes);
-      expect(await offAt(page, [ON.wall], { reach: 4 })).toEqual([SHARP]);
-      expect(models.all()).toBe(1);
-      expect(models.asked.filter((url) => /huggingface/.test(url))).toEqual([]);
+  test('is not run again for another focus, a stronger blur or the photo opened again, nor asked for without it', async ({
+    page,
+  }) => {
+    const models = await startWithEveryModel(page, {
+      items: ['depth'],
+      nearness: DEPTH_IS_BLUE,
     });
+    // Of a file the device finds again.
+    const photoId = await openFromDisk(page, depths());
+    await settle(page);
+    const id = await added(page);
+    expect(models.all()).toBe(1);
+    await picked(page, id, () => pressOn(page, ON.near));
+    await partButton(page, 'Show depth').click();
+    await expect(painted(page)).toHaveAttribute('data-painted', 'there');
+    await call(page, 'set_values', {
+      photoId: null,
+      stepId: id,
+      values: { radius: 3, depthFade: 20 },
+      props: null,
+    });
+    await drawn(page);
+    await partButton(page, 'Paint focus').click();
+    await stroke(page, [0.76, 0.1], [0.84, 0.1]);
+    await drawn(page);
+    const { focusStrokes } = await held(page, id);
+    expect(focusStrokes).toHaveLength(1);
+    expect(models.all()).toBe(1);
+    await answersSaved(page, photoId, 1);
+
+    await models.without();
+    await ui(page).recent.getByRole('button').first().click();
+    await settle(page);
+    await drawn(page);
+    await ui(page)
+      .layers.getByRole('button', { name: 'Blur by depth' })
+      .first()
+      .click();
+    await partButton(page, 'Show depth').click();
+    await expect(painted(page)).toHaveAttribute('data-painted', 'there');
+    await partButton(page, 'Pick focus').click();
+    await picked(page, id, () => pressOn(page, ON.middle));
+    expect(await offAt(page, [ON.middle])).toEqual([SHARP]);
+    // What was painted is as it was too.
+    expect((await held(page, id)).focusStrokes).toEqual(focusStrokes);
+    expect(await offAt(page, [ON.wall], { reach: 4 })).toEqual([SHARP]);
+    expect(models.all()).toBe(1);
+    expect(models.asked.filter((url) => /huggingface/.test(url))).toEqual([]);
   });
 });
