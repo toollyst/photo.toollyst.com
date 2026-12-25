@@ -1021,13 +1021,24 @@ type LayerAsks = Omit<SubmitsSeen, 'longest'> & {
   longest: number[];
   apart: number[];
   byMedian: Hold | null;
+  /**
+   * As many runs again, each submit apart, each run once the GPU was asked
+   * nothing for `ms`: macOS may have taken back the memory of a picture
+   * left alone, which the next submit to write it then waits for. Runs one
+   * after another leave none alone.
+   */
+  rested?: { ms: number; apart: number[]; byMedian: Hold | null };
 };
 
-/** `runs` runs of a layer watched each way, after `warmups`, nothing kept from one to the next. */
+/**
+ * `runs` runs of a layer watched each way, after `warmups`, nothing kept
+ * from one to the next; then as many again, each after `rest` ms.
+ */
 async function layerAsks({
   kind,
   runs,
   warmups = 1,
+  rest = 0,
   given,
   work: named,
   width,
@@ -1035,6 +1046,7 @@ async function layerAsks({
   scale = 1,
 }: Omit<LayerInput, 'engine' | 'again'> & {
   warmups?: number;
+  rest?: number;
 }): Promise<LayerAsks> {
   const work = workOf(kind, named);
   const { props, layer } = layerOf(kind, work, given);
@@ -1066,11 +1078,26 @@ async function layerAsks({
       holds.push(alone.holds);
       seen = counted;
     }
+    const rested: Awaited<ReturnType<typeof watched>>[] = [];
+    for (let run = 0; rest && run < runs; run++) {
+      await device.queue.onSubmittedWorkDone();
+      await new Promise((done) => setTimeout(done, rest));
+      rested.push(await watched(true));
+    }
     return {
       longest,
       apart: longestApart,
       byMedian: longestByMedian(holds),
       ...seen,
+      ...(rest
+        ? {
+            rested: {
+              ms: rest,
+              apart: rested.map(({ longest: most }) => most),
+              byMedian: longestByMedian(rested.map((each) => each.holds)),
+            },
+          }
+        : {}),
     };
   } finally {
     close();

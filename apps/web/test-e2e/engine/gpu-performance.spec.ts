@@ -62,8 +62,10 @@ const startBench = (page: Page) =>
  *   PERF_ONLY=layers,gallery,chain,slider,export,denoise,screen,passes,asks
  *                                     (screen, passes and asks only when
  *                                     named; asks: how long each row's
- *                                     longest submit holds the GPU and how
- *                                     much it reads back, PERF_ROWS alone)
+ *                                     longest submit holds the GPU, its
+ *                                     runs one after another and each
+ *                                     after 4 s of rest, and how much it
+ *                                     reads back, PERF_ROWS alone)
  *   PERF_SIZES=24mp,12mp,preview      the layers' and the chain's sizes
  *                                     (small, small-preview: a look that
  *                                     it runs, at a photo's scale and at a
@@ -925,6 +927,17 @@ const layerRowsOf = (
   })),
 ];
 
+/**
+ * How long the GPU is asked nothing before the last runs of `asks`: past
+ * the 1–3 s after which a runner's Mac was slow to write a picture again,
+ * and the 3 s the pool keeps its buffers (docs/build/items/E-24.md).
+ */
+const REST_MS = 4000;
+
+type Hold = { ms: number; of: string };
+const heldBy = (hold: Hold | null) =>
+  hold ? `${hold.ms} ms (${hold.of})` : 'not the same submits';
+
 if (wanted('asks')) {
   test('what each row asks of the GPU: its longest submit, the bytes read back', async ({
     page,
@@ -943,7 +956,8 @@ if (wanted('asks')) {
         const result = await measure<{
           longest: number[];
           apart: number[];
-          byMedian: { ms: number; of: string } | null;
+          byMedian: Hold | null;
+          rested: { apart: number[]; byMedian: Hold | null };
           submits: number;
           readBytes: number;
           reads: number;
@@ -953,6 +967,7 @@ if (wanted('asks')) {
           given,
           work,
           runs: RUNS,
+          rest: REST_MS,
           ...SIZES[size],
         });
         const after = machineState();
@@ -961,11 +976,11 @@ if (wanted('asks')) {
           errors[name] = result.error;
           continue;
         }
-        const { longest, apart, byMedian, submits, readBytes } = result;
-        const { reads, largestRead } = result;
+        const { longest, apart, byMedian, rested } = result;
+        const { submits, readBytes, reads, largestRead } = result;
         const read = (100 * readBytes) / (width * height * 16);
         console.log(
-          `${name.padEnd(34)} longest ${longest.join(' ')} ms, each alone ${apart.join(' ')} ms, by median ${byMedian ? `${byMedian.ms} ms (${byMedian.of})` : 'not the same submits'} of ${submits} submits, ${(readBytes / 1e6).toFixed(1)} MB read (${read.toFixed(1)} %) in ${reads}, ${(largestRead / 1e6).toFixed(1)} MB the largest; swap ${before.swapMB} → ${after.swapMB} MB`,
+          `${name.padEnd(34)} longest ${longest.join(' ')} ms, each alone ${apart.join(' ')} ms, by median ${heldBy(byMedian)}, after ${REST_MS / 1000} s of rest ${rested.apart.join(' ')} ms, by median ${heldBy(rested.byMedian)} of ${submits} submits, ${(readBytes / 1e6).toFixed(1)} MB read (${read.toFixed(1)} %) in ${reads}, ${(largestRead / 1e6).toFixed(1)} MB the largest; swap ${before.swapMB} → ${after.swapMB} MB`,
         );
       }
     }
