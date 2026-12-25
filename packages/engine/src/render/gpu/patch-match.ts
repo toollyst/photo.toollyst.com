@@ -799,7 +799,7 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
  * each one's uniforms a small buffer of their own. They share a compute
  * pass until a copy or a submit: a fill runs up to a thousand of them, many
  * with little to do, and on macOS 15 beginning a pass for each takes
- * longer than that (on 26 no longer; docs/build/items/E-18.md, E-24.md).
+ * longer than that (on 26 it was not seen to; docs/build/items/E-24.md).
  * A kernel still sees all that the ones before it wrote: WebGPU orders a
  * pass's dispatches as it does passes. What is let go is destroyed once
  * the work using it is sent.
