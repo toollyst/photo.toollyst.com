@@ -210,7 +210,14 @@ export class Painting {
     if (!paint) return false;
     put(canvas, paint, view);
     const small = canvases[2];
-    if (small && under && this.under.get(surface) !== under.name) {
+    // With all of it in the view there is nothing beside that for the small
+    // one to cover: it is painted with the first view that leaves some out.
+    if (
+      small &&
+      under &&
+      this.under.get(surface) !== under.name &&
+      !edging.showsAll(edge, view)
+    ) {
       const all = edging.paintAll(edge, job, channels);
       if (all) {
         put(small, all, under);

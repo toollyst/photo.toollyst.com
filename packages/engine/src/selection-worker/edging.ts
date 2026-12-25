@@ -208,6 +208,20 @@ export class Edging {
     return maskLevels(insideSeen(mask), view.width, view.height);
   }
 
+  /** Whether a view shows all of its picture. */
+  showsAll(id: number, view: EdgeView): boolean {
+    const size = this.edges.get(id)?.works[0].seen.size;
+    if (!size) return false;
+    const { left, top, width, height, scaleX, scaleY } = view;
+    // A hair of a pixel is how its place was counted.
+    return (
+      left > -0.01 &&
+      top > -0.01 &&
+      left + size.width * scaleX < width + 0.01 &&
+      top + size.height * scaleY < height + 0.01
+    );
+  }
+
   /** The paint of a view of it, straight RGBA; null when it isn't there. */
   paint(
     id: number,

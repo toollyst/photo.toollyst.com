@@ -75,6 +75,8 @@ export const isUndrawn = (photoId: string, area: Area) =>
 
 /** A selection being pushed is drawn anew once it has rested this long: its line moves meanwhile. */
 const REST_MS = 200;
+/** An edit this soon after a hand let go of its edge is that hand's: nothing more of it is waited for. */
+const LET_GO_MS = 50;
 
 type Watch = {
   photoId: string;
@@ -83,6 +85,8 @@ type Watch = {
   document: Document | null;
   /** Since when its selection is this one. */
   since: number;
+  /** When a hand last let go of its edge. */
+  letGo: number;
   /** What the mask held was drawn from. */
   drawn: string | null;
   /** What couldn't be drawn, and why: not asked again until the person says so, or it is let go. */
@@ -350,7 +354,10 @@ function hearLost() {
   useEdgeHand.subscribe(({ on }, before) => {
     if (!before.on || on === before.on) return;
     const watch = watches.get(maskKey(before.on, 'photo'));
-    if (watch) look(watch);
+    if (!watch) return;
+    watch.letGo = performance.now();
+    watch.since = 0;
+    look(watch);
   });
   renderEngine.selections.whenLost(() => {
     for (const watch of watches.values()) {
@@ -369,6 +376,7 @@ export function watchMask(photoId: string, of: MaskOf) {
     of,
     document: null,
     since: 0,
+    letGo: 0,
     drawn: null,
     failed: null,
     why: 'failed',
@@ -383,7 +391,8 @@ export function watchMask(photoId: string, of: MaskOf) {
     /** What is on the screen now, or that the photo came to rest. */
     see(document: Document | null) {
       if (watch.document?.area !== document?.area) {
-        watch.since = performance.now();
+        const now = performance.now();
+        watch.since = now - watch.letGo < LET_GO_MS ? 0 : now;
         // What its edge is refined to is not waited for any more.
         leave(watch);
       }
