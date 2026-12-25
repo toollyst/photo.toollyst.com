@@ -496,46 +496,131 @@ async function grid(name: string, w: number, h: number, runs: number) {
   return { name, w, ...out };
 }
 
-/** One page of a row on its own: its canvas drawn and copied, waited for (criterion 7: the copies the engine asks for are timed with no submit). */
-async function pageAlone(name: string, w: number, h: number) {
+/**
+ * The largest canvas a row takes up (`copyExternalImageToTexture`), taken up
+ * again on its own, the GPU done with everything else (criterion 7: no
+ * submit's time says it): a pixel of it drawn anew each time, as the engine
+ * draws a canvas anew between two copies. And how many copies the row makes.
+ */
+async function copies(name: string, w: number, h: number, runs: number) {
+  const device = await gpuDevice();
+  const queue: any = device.queue;
+  const row = HEAVY_SETTINGS.find((each) => each.name === name);
+  const kind = row?.kind ?? name;
+  const image = { width: w, height: h };
+  const input = pictureOfBitmap(device, pictureOf(w, h));
+  const own = async () => {
+    forgetKeptDrawings();
+    if (row?.kind === 'style' || (row as any)?.work) return null;
+    const layer = gpuLayer(kind, { ...benchProps(kind), ...row?.given })!;
+    return layer(input, gpuContext(device, null, 1, image));
+  };
+  const up = queue.copyExternalImageToTexture;
+  let kept: any = null;
+  let count = 0;
+  let pixels = 0;
+  queue.copyExternalImageToTexture = (from: any, to: any, size: any) => {
+    const [cw, ch] = size;
+    count++;
+    pixels += cw * ch;
+    if (!kept || cw * ch > kept.w * kept.h) {
+      if (kept) kept.canvas.width = 0;
+      const canvas = new OffscreenCanvas(cw, ch);
+      const [x, y] = from.origin ?? [0, 0];
+      canvas.getContext('2d')!.drawImage(from.source, -x, -y);
+      kept = {
+        canvas,
+        w: cw,
+        h: ch,
+        format: to.texture.format,
+        premultipliedAlpha: !!to.premultipliedAlpha,
+      };
+    }
+    return up.call(queue, from, to, size);
+  };
+  const made = await own();
+  queue.copyExternalImageToTexture = up;
+  if (made) closePicture(device, made);
+  await queue.onSubmittedWorkDone();
+  if (!kept) return { name, w, copies: count };
+  const texture = device.createTexture({
+    size: [kept.w, kept.h],
+    format: kept.format,
+    usage: 2 | 4 | 16,
+  });
+  const context = kept.canvas.getContext('2d');
+  const alone: number[] = [];
+  const said: number[] = [];
+  for (let run = 0; run < runs; run++) {
+    context.fillRect(run, 0, 1, 1);
+    await queue.onSubmittedWorkDone();
+    const s = now();
+    up.call(
+      queue,
+      { source: kept.canvas },
+      { texture, premultipliedAlpha: kept.premultipliedAlpha },
+      [kept.w, kept.h],
+    );
+    said.push(tenth(now() - s));
+    await queue.onSubmittedWorkDone();
+    alone.push(tenth(now() - s));
+  }
+  texture.destroy();
+  const { canvas: _, ...of } = kept;
+  const median = [...alone].sort((a, b) => a - b)[runs >> 1];
+  return {
+    name,
+    w,
+    copies: count,
+    'MP in all': Math.round(pixels / 1e6),
+    largest: of,
+    median,
+    alone,
+    said,
+  };
+}
+
+/** Criterion 2 ① by where the cells happen to fall: the faces alone once, against pages of other sides, tiles and boxes. */
+async function layouts(name: string, w: number, h: number) {
   const device = await gpuDevice();
   const draw = await drawingOf(name, w, h);
-  const took: number[] = [];
-  let pages = 1;
-  for (let page = 0; page < Math.min(pages, 12); page++) {
-    let from = 0;
-    let texture: any = null;
-    draw(
-      {
-        faces(faces: any, t: any) {
-          let k = 0;
-          drawFacePages(faces, t, { width: w, height: h }, (drawn) => {
-            if (k++ !== page) return;
-            texture = device.createTexture({
-              size: [drawn.width, drawn.height],
-              format: 'rgba8unorm',
-              usage: 2 | 4 | 16,
-            });
-            from = now();
-            device.queue.copyExternalImageToTexture(
-              { source: drawn.canvas },
-              { texture, premultipliedAlpha: true },
-              [drawn.width, drawn.height],
-            );
-          });
-          pages = k;
-          return true;
-        },
-        picture() {},
-        paint() {},
-      } as any,
-      new CoverCanvas(w, h),
-    );
-    await device.queue.onSubmittedWorkDone();
-    took.push(tenth(now() - from));
-    texture?.destroy();
+  const drawn = async (alone: boolean) => {
+    const p = picture(device, w, h, draw, alone);
+    const floats = await floatsOf(device, p);
+    closePicture(device, p);
+    return floats;
+  };
+  const a = await drawn(true);
+  const out: Record<string, number[]> = {};
+  const ways = [
+    {},
+    { side: 4080 },
+    { side: 4064 },
+    { join: 2048 },
+    { join: 8192 },
+    { tile: 16 },
+    { tile: 16, side: 4080 },
+    { tile: 16, side: 4064 },
+    { tile: 16, join: 2048 },
+    { tile: 1 << 20 },
+  ];
+  for (const way of ways) {
+    pageFaces(way);
+    const b = await drawn(false);
+    let differ = 0;
+    let most = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      let e = Math.abs(a[i + 3] - b[i + 3]);
+      for (let k = 0; k < 3; k++)
+        e = Math.max(e, Math.abs(a[i + k] * a[i + 3] - b[i + k] * b[i + 3]));
+      e *= 255;
+      if (e > 1e-3) differ++;
+      most = Math.max(most, e);
+    }
+    out[JSON.stringify(way)] = [differ, tenth(most)];
   }
-  return { name, w, pages, 'each alone, ms': took };
+  pageFaces(null);
+  return { name, w, ...out };
 }
 
 /**
@@ -630,6 +715,7 @@ Object.assign(globalThis, {
   held,
   grid,
   asksOf,
-  pageAlone,
+  copies,
+  layouts,
   patterned,
 });

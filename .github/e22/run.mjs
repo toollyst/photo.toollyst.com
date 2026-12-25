@@ -48,59 +48,38 @@ const ROWS = [
   'extruded, artwork on it',
 ];
 const LAST = 'star 1000 revolved';
-const jobs =
-  process.argv[2] === 'grid'
-    ? [
-        ['info'],
-        ['grid', LAST, ...F, 3],
-        ['grid', LAST, ...P, 3],
-        ...ROWS.slice(0, 5).flatMap((row) => [
-          ['grid', row, ...F, 5],
-          ['grid', row, ...P, 5],
-        ]),
-        ['held', ROWS[5], ...F, 3],
-        ['held', ROWS[3], ...F, 3],
-        ['held', LAST, ...F, 3],
-        ...ROWS.map((row) => ['pageAlone', row, ...F]),
-        ['pageAlone', LAST, ...F],
-      ]
-    : small
-      ? [
-          ['info'],
-          ['pictures', ROWS[0], 512, 341],
-          ['splits', ROWS[0], 512, 341, 2],
-          ['splits', ROWS[3], 512, 341, 2],
-          ['held', ROWS[3], 512, 341, 2],
-          ['asksOf', '3D star 50 revolved', 512, 341, 2],
-          ['patterned', 1024, 683],
-        ]
-      : [
-          ['info'],
-          ...ROWS.map((row) => ['held', row, ...F, 3]),
-          ['held', LAST, ...F, 3],
-          ['patterned', ...F],
-          ...[
-            '3D star 1000 revolved',
-            '3D extruded, artwork on it',
-            'symbols',
-            '3D star 50 revolved',
-          ].map((row) => ['asksOf', row, ...F, 3]),
-          ...ROWS.map((row) => ['pictures', row, ...P]),
-          ...ROWS.slice(0, 4).map((row) => ['splits', row, ...P, 8]),
-          ...[ROWS[1], ROWS[2], ROWS[5], ROWS[4]].map((row) => [
-            'before',
-            row,
-            ...F,
-          ]),
-          ['splits', ROWS[0], ...F, 6],
-          ['splits', ROWS[3], ...F, 6],
-        ];
+const COPIED = [
+  ...ROWS.map((row) => `3D ${row}`),
+  `3D ${LAST}`,
+  'symbols',
+  'graph',
+  'graph stacked columns',
+  'pattern waves 100%',
+  'shape pattern fill 100%',
+];
+const jobs = small
+  ? [
+      ['info'],
+      ['copies', '3D star 50 revolved', 512, 341, 3],
+      ['copies', '3D extruded, artwork on it', 512, 341, 3],
+      ['copies', 'symbols', 512, 341, 3],
+      ['layouts', ROWS[0], 512, 341],
+      ['held', ROWS[5], 512, 341, 2],
+    ]
+  : [
+      ['info'],
+      ...ROWS.map((row) => ['held', row, ...F, 3]),
+      ['held', LAST, ...F, 3],
+      ...COPIED.map((row) => ['copies', row, ...F, 7]),
+      ...ROWS.map((row) => ['pictures', row, ...P]),
+      ...ROWS.slice(0, 4).map((row) => ['layouts', row, ...P]),
+    ];
 const said = async () => {
   const page = await browser.newPage();
   page.on('console', (m) => console.log('page:', m.text().slice(0, 300)));
   page.on('pageerror', (e) => console.log('error:', e.message));
   await page.goto(`http://localhost:${server.address().port}/`);
-  await page.waitForFunction(() => 'splits' in globalThis);
+  await page.waitForFunction(() => 'copies' in globalThis);
   return page;
 };
 for (const [name, ...args] of jobs) {

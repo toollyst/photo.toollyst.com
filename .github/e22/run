@@ -1,7 +1,7 @@
-# What the workflow E-22 speed runs, sourced. The third time, the code as it
-# stays (16 px tiles, cells about as high share a row of a page): the page
-# first (criteria 2, 7, 8 and 11), then the bench's rows by turns, the build
-# before (a) and after (b).
+# What the workflow E-22 speed runs, sourced. The fourth time, a picture on a
+# 3D front bent on the GPU and the small tiles kept for very many faces: the
+# page first (criteria 2 ①, 7's canvas copies, 8 and 11), then the bench's
+# rows by turns, the build before (a) and after (b).
 node .github/e22/run.mjs all "$OUT_E22"
 rows='shape;path;pattern;text;graph;symbols;pattern waves 100%;pattern bricks 100%;pattern crosshatch 100%;shape pattern fill 100%;style pattern overlay 100%;graph stacked columns'
 solid='3D ellipse revolved;3D star 50 revolved;3D ellipse beveled, twisted;3D leaf revolved;3D extruded, artwork on it;3D star 50 revolved, whole picture;3D star 1000 revolved'
