@@ -111,6 +111,8 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'select-object',
       'select-color',
       'depth-range',
+      'refine-edge',
+      'transform-area',
       'erase',
       'crop',
       'white-balance',

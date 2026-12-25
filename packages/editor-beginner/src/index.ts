@@ -10,6 +10,7 @@ export {
   BeginnerEditor,
   type BeginnerEditorProps,
   beginnerPanel,
+  EDITOR_FORMS,
   EDITOR_PARTS,
   EDITOR_TOOLS,
 } from './pages/beginner-editor';

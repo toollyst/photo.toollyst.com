@@ -41,8 +41,10 @@ vi.mock('@photo/engine', async (actual) => {
       asset: () => {},
       open: async () => ({}),
       areaMask: (_: string, area: AreaDraw) => ask('photo', area),
+      leaveAreaMask: () => {},
       selections: {
         whenLost: () => {},
+        leaveOutline: () => {},
         outline: (area: AreaDraw) => ask('outline', area),
         mask: async (mask: unknown) => {
           kept.push((mask as { id: number }).id);

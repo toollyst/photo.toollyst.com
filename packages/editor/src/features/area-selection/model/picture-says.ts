@@ -8,7 +8,7 @@ import {
 
 import { areaAnswer, usePhotoStore } from '../../../entities/photo';
 import { useTools } from '../../../shared/tools';
-import { runs } from './find';
+import { onWorked, runs } from './find';
 import { shownFrameOf } from './shown-picture';
 import { itemsOf, type Thing } from './things';
 
@@ -72,6 +72,12 @@ export class PictureSays {
       }),
       useTools.subscribe((state, before) => {
         if (state.following !== before.following) this.look();
+      }),
+      // Its model works again, for what was pressed: for what is painted too.
+      onWorked((on, of) => {
+        if (on === photoId && of === thing && this.now.state === 'failed') {
+          this.again();
+        }
       }),
       renderEngine.selections.whenPaintLost(() => {
         this.kept = null;

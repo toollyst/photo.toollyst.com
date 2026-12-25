@@ -12,7 +12,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import type { CSSProperties } from 'react';
 
-import { AreaSize } from '../../../features/area-tools';
+import { EdgeGroup } from '../../../features/area-tools';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
 import { ownPartFor } from '../../../shared/lib/own-parts';
@@ -69,6 +69,7 @@ export function GroupTools({
  */
 function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
   const t = useT();
+  const beside = useLayout() === 'wide';
   const Own = tool.Options;
   return (
     <>
@@ -81,13 +82,27 @@ function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
         </div>
         {Own ? <Own photoId={photo.id} /> : null}
       </section>
-      {tool.group === 'area' && photo.area ? (
+      {tool.group === 'area' && !tool.onArea ? (
         <section
           aria-label={t('Selection', undefined, 'title')}
-          className="mt-3 border-t pt-2 pr-2"
+          className="contents"
         >
-          <AreaSize photoId={photo.id} />
-          <FeatureRows photo={photo} of="area" />
+          <div
+            className={cn(
+              'mt-3 border-t bg-sidebar pt-1 pr-2',
+              // Where its options are longer than the column it stands at
+              // the column's foot, and they scroll over it: selecting moves
+              // nothing.
+              beside && 'sticky -bottom-4 z-20 -mr-2 -ml-4 pr-4 pb-2 pl-4',
+            )}
+          >
+            <EdgeGroup photo={photo} />
+          </div>
+          {photo.area ? (
+            <div className="pr-2">
+              <FeatureRows photo={photo} of="area" />
+            </div>
+          ) : null}
         </section>
       ) : null}
     </>
@@ -126,7 +141,7 @@ function TargetValues({ photo }: { photo: Photo }) {
   if (target.kind === 'area') {
     return (
       <div className="pr-2">
-        <AreaSize photoId={photo.id} />
+        <EdgeGroup photo={photo} />
       </div>
     );
   }

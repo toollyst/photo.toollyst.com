@@ -1,6 +1,8 @@
-import type { By } from '@photo/editor';
+import { type By, type LiveEdge, lineOfEdge } from '@photo/editor';
 import {
+  type Affine,
   type Area,
+  onScreen,
   renderEngine,
   type SelectionMask,
   type SelectionSurface,
@@ -9,14 +11,19 @@ import {
 import { type Over, OverPicture } from './over-picture';
 
 export type EdgeWanted = {
-  /** The selection its mask was made of. */
+  /** The selection it is round. */
   area: Area;
-  mask: SelectionMask;
+  /** Its mask; or its edge as a hand has it now, worked out for each view. */
+  from: SelectionMask | LiveEdge;
   /** How far the selection was pushed since the mask was made. */
   by: By;
+  /** Or how it was moved, sized and turned since. */
+  map?: Affine;
   /** Whether it is of what is selected now, not of what was until its own is drawn. */
   current: boolean;
 };
+
+const isLive = (from: EdgeWanted['from']): from is LiveEdge => 'shown' in from;
 
 /** The line round a selection on the stage, over the picture (`OverPicture`), as a worker draws and moves it. */
 export class EdgeLine {
@@ -29,8 +36,17 @@ export class EdgeLine {
       const surface = renderEngine.selections.surface(canvases);
       this.surface = surface;
       return {
-        draw: (on, { mask }, view, ratio) =>
-          surface.show(on, mask, view, ratio),
+        draw: async (on, { from, map }, view, ratio) => {
+          if (!isLive(from)) {
+            return surface.show(on, from, map ? { ...view, map } : view, ratio);
+          }
+          const mask = await lineOfEdge(from, view);
+          if (!mask) return false;
+          const drawn = surface.show(on, mask, onScreen(view), ratio);
+          renderEngine.selections.letGo(mask);
+          return drawn;
+        },
+        late: ({ from, map }) => isLive(from) || !!map,
         shown: ({ area }) => shown(area),
         say: (state) => {
           box.dataset.selectionEdge = state;
@@ -44,8 +60,10 @@ export class EdgeLine {
     this.over.want(
       wanted && {
         ...wanted,
-        name: `${wanted.mask.id}`,
-        size: wanted.mask,
+        name: isLive(wanted.from)
+          ? wanted.from.name
+          : `${wanted.from.id} ${wanted.map?.join(' ') ?? ''}`,
+        size: isLive(wanted.from) ? wanted.from.size : wanted.from,
       },
       on,
     );

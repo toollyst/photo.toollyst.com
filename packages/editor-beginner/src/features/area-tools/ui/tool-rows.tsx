@@ -53,7 +53,7 @@ export function ToolRows({
   const busy = useFinding(({ now }) =>
     now?.photoId === photoId ? now.thing : null,
   );
-  const all = toolsIn('area');
+  const all = toolsIn('area').filter((tool) => !tool.onArea);
   const take = (id: string) => id !== held && pressTool(photoId, id);
   return (
     <div className="grid grid-cols-1 gap-1.5">

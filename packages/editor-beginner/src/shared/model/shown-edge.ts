@@ -1,4 +1,4 @@
-import type { Area, Size } from '@photo/engine';
+import type { Affine, Area, Size } from '@photo/engine';
 import { create } from 'zustand';
 
 /*
@@ -20,8 +20,8 @@ export type JustDrawn = {
 type ShownEdge = {
   /** By photo: the selection the line on the stage is round. */
   round: Readonly<Record<string, Area | undefined>>;
-  /** The selection being dragged, in the picture's pixels. */
-  dragged: { photoId: string; x: number; y: number } | null;
+  /** The selection being dragged, in the picture's pixels; `map`: sized and turned too. */
+  dragged: { photoId: string; x: number; y: number; map?: Affine } | null;
   drawn: JustDrawn | null;
 };
 

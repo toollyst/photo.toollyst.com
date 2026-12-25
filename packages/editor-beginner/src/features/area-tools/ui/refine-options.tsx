@@ -1,0 +1,463 @@
+'use client';
+
+import {
+  type AreaOutput,
+  clearRefined,
+  cn,
+  heldTool,
+  isAutoAlready,
+  maskGoesOn,
+  msg,
+  type Photo,
+  putDown,
+  refineByItself,
+  refineEdge,
+  sendSelection,
+  useEdgeHand,
+  useKeepEdge,
+  useKeyLabels,
+  usePhotoStore,
+  useSelectionBox,
+  useT,
+} from '@photo/editor';
+import { Button } from '@photo/ui/components/button';
+import { HelpTip } from '@photo/ui-fields';
+import {
+  ContrastIcon,
+  EraserIcon,
+  EyeIcon,
+  MinusIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  SquareDashedIcon,
+  SquareIcon,
+  SunIcon,
+} from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+
+import { openOptions } from '../../../shared/model/column';
+import {
+  EDGE_LOOKS,
+  type EdgeLookAs,
+  nextEdgeLook,
+  REFINE_TOOL,
+  setEdgeLook,
+  showBefore,
+  useEdgeLook,
+} from '../../../shared/model/edge-look';
+import {
+  brushFromSlider,
+  brushToSlider,
+  PX_BRUSH,
+  setPxBrush,
+  usePxBrush,
+} from '../../../shared/model/px-brush';
+import { pressName } from '../../../shared/model/value-press';
+import { BarTile } from '../../../shared/ui/glass';
+import { ValueLine } from '../../../shared/ui/px-slider';
+import { useFrame } from '../lib/use-frame';
+import { edgeOf, holdEdge } from '../model/edge-values';
+import {
+  REFINE_KEYS,
+  type RefineWith,
+  strokeDoes,
+  useRefineBrush,
+} from '../model/refine';
+import { EdgeLength } from './edge-line';
+import { SelectFirst } from './select-first';
+
+const LOOKS: Record<EdgeLookAs, { name: string; icon: typeof SunIcon }> = {
+  line: { name: msg('Its line'), icon: SquareDashedIcon },
+  cover: { name: msg('The rest covered'), icon: ContrastIcon },
+  mask: { name: msg('The mask'), icon: SquareIcon },
+  white: { name: msg('On white'), icon: SunIcon },
+  black: { name: msg('On black'), icon: SquareIcon },
+};
+
+/** How a view looks, small: what is in it, on what the rest is. */
+const FACE: Record<EdgeLookAs, string> = {
+  line: 'border border-dashed border-current',
+  cover: 'bg-destructive/50 ring-1 ring-border',
+  mask: 'bg-linear-to-r from-black from-50% to-white to-50% ring-1 ring-border',
+  white: 'bg-white ring-1 ring-border',
+  black: 'bg-black ring-1 ring-border',
+};
+
+const TILE = 'shrink-0 pointer-coarse:size-11';
+
+/** How what is selected shows, and the edge before refining while held. */
+export function LookButtons({ className }: { className?: string }) {
+  const t = useT();
+  const keyOf = useKeyLabels();
+  const { as, before } = useEdgeLook();
+  const hold = {
+    onPointerDown: () => showBefore(true),
+    onPointerUp: () => showBefore(false),
+    onPointerCancel: () => showBefore(false),
+    onPointerLeave: () => showBefore(false),
+    onBlur: () => showBefore(false),
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (event.key === ' ' || event.key === 'Enter') showBefore(true);
+    },
+    onKeyUp: () => showBefore(false),
+  };
+  return (
+    <div className={cn('flex gap-1', className)}>
+      <div
+        role="toolbar"
+        aria-label={t('View of the edge')}
+        className="flex flex-1 gap-1"
+      >
+        {EDGE_LOOKS.map((each) => (
+          <BarTile
+            key={each}
+            data-look={each}
+            label={t(LOOKS[each].name)}
+            shortcut={keyOf(REFINE_KEYS.look.id)}
+            pressed={as === each}
+            onClick={() => setEdgeLook(each)}
+            icon={
+              <span
+                aria-hidden="true"
+                className={cn('block size-4 rounded-xs', FACE[each])}
+              />
+            }
+            className={TILE}
+          />
+        ))}
+      </div>
+      <BarTile
+        label={t('Before refining, while held')}
+        shortcut={keyOf(REFINE_KEYS.before.id)}
+        pressed={before}
+        data-before=""
+        icon={<EyeIcon className="size-4" />}
+        className={cn(TILE, 'touch-none select-none')}
+        {...hold}
+      />
+    </div>
+  );
+}
+
+const BRUSHES: { brush: RefineWith; name: string; icon: typeof PlusIcon }[] = [
+  { brush: 'find', name: msg('Find the edge again'), icon: SparklesIcon },
+  { brush: 'add', name: msg('Add to the selection'), icon: PlusIcon },
+  { brush: 'take', name: msg('Take from the selection'), icon: MinusIcon },
+];
+
+/** What a stroke does; with ⌥ held, the other way round. */
+export function BrushButtons({
+  photoId,
+  words = false,
+}: {
+  photoId: string;
+  /** Named, not only pictured. */
+  words?: boolean;
+}) {
+  const t = useT();
+  const { brush, turned } = useRefineBrush();
+  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const does = strokeDoes(brush, turned);
+  return (
+    <div
+      role="toolbar"
+      aria-label={t('What the brush does')}
+      className={cn('flex gap-1', words ? 'flex-1' : 'shrink-0')}
+    >
+      {BRUSHES.map(({ brush: each, name, icon: Icon }) => {
+        const back = each === 'find' && does === 'back';
+        return (
+          <BarTile
+            key={each}
+            data-brush={each}
+            label={back ? t('Put the first edge back') : t(name)}
+            disabled={!selected}
+            pressed={does === each || back}
+            onClick={() => useRefineBrush.setState({ brush: each })}
+            icon={
+              back ? (
+                <EraserIcon className="size-4" />
+              ) : (
+                <Icon className="size-4" />
+              )
+            }
+            className={TILE}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** The brush's size in the photo's pixels, finer the smaller it is. */
+export function RefineBrushSize({
+  photo,
+  className,
+}: {
+  photo: Photo;
+  className?: string;
+}) {
+  const t = useT();
+  const id = useId();
+  const { width, height } = useFrame(photo.id);
+  const size = usePxBrush(REFINE_TOOL, Math.min(width, height));
+  return (
+    <div data-edge="brush" className={className}>
+      <ValueLine
+        id={id}
+        name={t('Brush size')}
+        value={size}
+        unit="px"
+        least={PX_BRUSH.min}
+        most={PX_BRUSH.max}
+        toSlider={brushToSlider}
+        fromSlider={brushFromSlider}
+        disabled={!photo.area}
+        onChange={(next) => setPxBrush(REFINE_TOOL, next)}
+      />
+    </div>
+  );
+}
+
+/** One of the edge's values from 0 to 100. */
+function EdgeShare({
+  photo,
+  of,
+  name,
+}: {
+  photo: Photo;
+  of: 'contrast' | 'decontaminate';
+  name: string;
+}) {
+  const id = useId();
+  return (
+    <div data-edge={of}>
+      <ValueLine
+        id={id}
+        name={name}
+        value={Math.round(edgeOf(photo)?.[of] ?? 0)}
+        unit="%"
+        least={0}
+        most={100}
+        toSlider={(value) => value / 100}
+        fromSlider={(at) => Math.round(at * 100)}
+        disabled={!photo.area}
+        onPress={holdEdge(photo.id)}
+        onChange={(value) => refineEdge(photo.id, { [of]: value }, pressName())}
+      />
+    </div>
+  );
+}
+
+/** How many strokes are found again by now, while the whole of it is worked out. */
+function Finding({ photoId }: { photoId: string }) {
+  const t = useT();
+  const finding = useEdgeHand((s) => s.finding[photoId]);
+  if (!finding) return null;
+  const { found, of } = finding;
+  return (
+    <div role="status" data-finding-strokes="" className="grid gap-1 py-1">
+      <p className="m-0 text-xs text-muted-foreground">
+        {t('Finding the edge under strokes: {found} of {count}', {
+          found,
+          count: of,
+        })}
+      </p>
+      <div className="h-1 overflow-hidden rounded-full bg-input">
+        <div
+          style={{ width: `${(100 * found) / Math.max(1, of)}%` }}
+          className="h-full bg-primary"
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Where the color fringe goes and shows: a selection has no colors of its own. */
+function FringeSaid() {
+  const t = useT();
+  const { as } = useEdgeLook();
+  return (
+    <p className="m-0 pb-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      {t('A selection has no colors, so this goes in where it is sent.')}{' '}
+      {as === 'white' || as === 'black' ? null : (
+        <Button
+          variant="link"
+          onClick={() => setEdgeLook('white')}
+          className="h-auto p-0 text-xs font-normal pointer-coarse:min-h-11"
+        >
+          {t('It shows on white and on black.')}
+        </Button>
+      )}
+    </p>
+  );
+}
+
+const SENDS: { to: AreaOutput; name: string }[] = [
+  { to: 'mask', name: msg('As mask') },
+  { to: 'layer', name: msg('As new layer') },
+  { to: 'clean', name: msg('Fringe only') },
+];
+
+/** Where the refined selection goes, each done by its press; what is made is selected, and the tool put down. */
+function SendButtons({ photo }: { photo: Photo }) {
+  const t = useT();
+  const id = useId();
+  const box = useSelectionBox(photo.id);
+  const [sending, setSending] = useState<AreaOutput | null>(null);
+  // Nothing is left of it, by its values: there is nothing to send.
+  const some = !!photo.area && !(box?.current && !box.selected);
+  const masks = maskGoesOn(photo) !== null;
+  const send = async (to: AreaOutput) => {
+    if (sending) return;
+    setSending(to);
+    const made = await sendSelection(photo.id, to);
+    setSending(null);
+    if (made && heldTool(photo.id) === REFINE_TOOL) putDown(photo.id);
+  };
+  return (
+    <fieldset
+      aria-label={t('Where it goes')}
+      aria-describedby={some && !masks ? id : undefined}
+      className="m-0 grid min-w-0 grid-cols-1 gap-1.5 border-0 p-0"
+    >
+      <div className="flex flex-wrap gap-1.5">
+        {SENDS.map(({ to, name }) => (
+          <Button
+            key={to}
+            variant="secondary"
+            size="sm"
+            data-send={to}
+            aria-busy={sending === to}
+            disabled={!some || (to === 'mask' && !masks)}
+            onClick={() => void send(to)}
+            className="h-8 flex-auto px-2 text-xs pointer-coarse:h-11"
+          >
+            {t(name)}
+          </Button>
+        ))}
+      </div>
+      {some && !masks ? (
+        <p
+          id={id}
+          className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+        >
+          {t('Select a layer to make this its mask.')}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Keeps the edge at hand, with views of all of it, while it is refined. */
+function KeepEdge({ photoId }: { photoId: string }) {
+  useKeepEdge(photoId, true);
+  return null;
+}
+
+/** The values past the row or the first of the column: what the picture decides of the edge, then the rest. */
+export function RefineOptions({ photoId }: { photoId: string }) {
+  const t = useT();
+  const photo = usePhotoStore((s) => s.photos[photoId]);
+  const frame = useFrame(photoId);
+  useEffect(() => () => showBefore(false), []);
+  if (!photo) return null;
+  const { area } = photo;
+  return (
+    <div className="grid grid-cols-1">
+      {area ? <KeepEdge photoId={photoId} /> : null}
+      <LookButtons className="pb-2" />
+      <div className="flex items-center gap-2">
+        <BrushButtons photoId={photoId} words />
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!area || isAutoAlready(photoId)}
+          onClick={() => refineByItself(photoId)}
+          className="h-8 px-3 text-xs pointer-coarse:h-11"
+        >
+          {t('Auto')}
+        </Button>
+        <HelpTip label={t('Refining by itself')}>
+          {t(
+            'Looks as far round the edge as it can be off, by how it was selected, and clears specks. Paint over hair it missed; hold ⌥ to put the first edge back.',
+          )}
+        </HelpTip>
+      </div>
+      {area ? null : (
+        <div className="pt-2">
+          <SelectFirst photoId={photoId} />
+        </div>
+      )}
+      <RefineBrushSize photo={photo} />
+      <EdgeLength photo={photo} of="radius" name={t('Radius')} frame={frame} />
+      <EdgeLength photo={photo} of="even" name={t('Even out')} frame={frame} />
+      <EdgeShare photo={photo} of="contrast" name={t('Contrast')} />
+      <EdgeLength
+        photo={photo}
+        of="feather"
+        name={t('Soften edge')}
+        frame={frame}
+      />
+      <EdgeLength photo={photo} of="move" name={t('Move edge')} frame={frame} />
+      <Finding photoId={photoId} />
+      <div className="mt-2 grid grid-cols-1 border-t pt-2">
+        <EdgeLength
+          photo={photo}
+          of="specks"
+          name={t('Clear specks')}
+          frame={frame}
+        />
+        <EdgeShare photo={photo} of="decontaminate" name={t('Color fringe')} />
+        <FringeSaid />
+        <SendButtons photo={photo} />
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!area}
+          onClick={() => clearRefined(photoId)}
+          className="mt-1 justify-self-start pointer-coarse:h-11"
+        >
+          {t('Clear refining')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The same in a phone's row: the brush, its size and the views; the values are in the sheet. */
+export function RefineRow({ photoId }: { photoId: string }) {
+  const t = useT();
+  const photo = usePhotoStore((s) => s.photos[photoId]);
+  const { as } = useEdgeLook();
+  const selected = !!photo?.area;
+  // Nothing to refine: the sheet says so, with the ways to select.
+  useEffect(() => {
+    if (!selected) openOptions(photoId);
+  }, [selected, photoId]);
+  if (!photo) return null;
+  return (
+    <>
+      <BrushButtons photoId={photoId} />
+      <BarTile
+        label={t('View: {name}', { name: t(LOOKS[as].name) })}
+        onClick={nextEdgeLook}
+        icon={
+          <span
+            aria-hidden="true"
+            className={cn('block size-4 rounded-xs', FACE[as])}
+          />
+        }
+        className={TILE}
+      />
+      <BarTile
+        label={t('Options')}
+        onClick={() => openOptions(photoId)}
+        icon={<SlidersHorizontalIcon className="size-4" />}
+        className={TILE}
+      />
+      <RefineBrushSize photo={photo} className="w-64 shrink-0" />
+    </>
+  );
+}

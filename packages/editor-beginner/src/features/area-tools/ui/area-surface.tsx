@@ -77,6 +77,7 @@ export function AreaSurface({
   onHover,
   onEnter,
   finds = false,
+  paints = false,
   cursor,
   children,
 }: {
@@ -90,6 +91,8 @@ export function AreaSurface({
   onEnter: (at: XY) => void;
   /** The tool finds what is pressed: on what is selected too, which a drag never pushes. */
   finds?: boolean;
+  /** The tool paints on what is selected: a press never pushes it, nor do the arrows. */
+  paints?: boolean;
   /** The pointer, in place of the cross that says how the next shape combines. */
   cursor?: string;
   /** What it draws, over the photo. */
@@ -109,7 +112,8 @@ export function AreaSurface({
   const area = usePhotoStore((s) => s.photos[photoId]?.area);
   const view = useStageView((s) => s.views[photoId]);
   const change = useShownChange(photoId);
-  const pushes = !finds && !!area && !waiting && change === 'replace';
+  const pushes =
+    !finds && !paints && !!area && !waiting && change === 'replace';
 
   useStageFocus(surface);
 
@@ -187,7 +191,7 @@ export function AreaSurface({
       return;
     }
     event.preventDefault();
-    if (waiting || cross) return;
+    if (waiting || cross || paints) return;
     const step = event.shiftKey ? FAR.selection : 1;
     pushSelection(photoId, { x: by.x * step, y: by.y * step });
   });
@@ -265,7 +269,13 @@ export function AreaSurface({
         ref={surface}
         type="button"
         data-area-stage
-        aria-label={finds ? t('Pick on the photo') : t('Draw on the photo')}
+        aria-label={
+          finds
+            ? t('Pick on the photo')
+            : paints
+              ? t('Paint on the photo')
+              : t('Draw on the photo')
+        }
         aria-description={
           finds
             ? t(

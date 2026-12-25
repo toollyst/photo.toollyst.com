@@ -16,11 +16,11 @@ export function SelectionSaid({ photo }: { photo: Photo }) {
   const { area } = photo;
   const words = !area
     ? said && t('Nothing is selected')
-    : now?.current && now.box
+    : now?.current && now.selected
       ? t('{name}, {width} × {height} pixels', {
           name: areaName(area, t),
-          width: now.box.width,
-          height: now.box.height,
+          width: now.selected.width,
+          height: now.selected.height,
         })
       : // Not known yet.
         said;

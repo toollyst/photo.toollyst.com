@@ -10,6 +10,7 @@ import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
 import {
+  areaAnswer,
   areaBytes,
   type Photo,
   photoPorts,
@@ -25,7 +26,7 @@ import {
 import { heldTool, onEscape, SELECT, useTools } from '../../../shared/tools';
 import { pickByHand } from './by-hand';
 import { offerMask } from './masks';
-import { itemsOf, THINGS, type Thing } from './things';
+import { itemsOf, PART_MISSING, THINGS, type Thing } from './things';
 
 /*
  * One way to what a hand has found in the photo, whichever button, tool or
@@ -219,6 +220,16 @@ export function runs<T>(work: Promise<T>, of: string): Promise<T> {
   return work;
 }
 
+const worked = new Set<(photoId: string, thing: Thing) => void>();
+
+/** Hears each time a model did what it was asked for: what failed of it before may be asked for again. */
+export function onWorked(listener: (photoId: string, thing: Thing) => void) {
+  worked.add(listener);
+  return () => {
+    worked.delete(listener);
+  };
+}
+
 const alone = (shape: AreaShape): Area => ({
   parts: [{ op: 'add', shape }],
   feather: 0,
@@ -233,9 +244,16 @@ const isNone = (shape: AreaShape, { bounds, full }: SelectionMask) =>
 const isSamePicture = (then: Photo, now: Photo) =>
   sameData(askNow(then, { kind: 'things' }), askNow(now, { kind: 'things' }));
 
-/** Says nothing of it is there; the selection is as it was. */
-function sayNone(thing: Thing) {
-  const { none, instead } = THINGS[thing];
+/** Whether what was looked for is a part of people who are there: only the part isn't. */
+async function isPartMissing(photo: Photo, shape: AreaShape | null) {
+  if (shape?.kind !== 'people' || shape.parts.includes('person')) return false;
+  const answer = await areaAnswer(photo.id, askNow(photo, { kind: 'people' }));
+  return answer.kind === 'people' && answer.people.persons.length > 0;
+}
+
+/** Says nothing of it is there; the selection is as it was. `part`: they are, without the part asked for. */
+function sayNone(thing: Thing, part = false) {
+  const { none, instead } = part ? PART_MISSING : THINGS[thing];
   toast.add({
     type: 'info',
     title: translate(none),
@@ -266,8 +284,10 @@ async function look(
   const made = await pickFlow(photo, shape, change, photoPorts(photoId));
   if (!now.live) return null;
   if ('problem' in made) {
+    const part =
+      made.problem === 'empty' && (await isPartMissing(photo, shape));
     now.drop();
-    if (made.problem === 'empty') sayNone(thing);
+    if (made.problem === 'empty') sayNone(thing, part);
     return null;
   }
   // A color has the pixel it was picked at: only what a model finds may be nowhere.
@@ -283,11 +303,13 @@ async function look(
     if (mask) selections.letGo(mask);
     return now.live ? 'again' : null;
   }
+  const none = !!mask && isNone(made.shape, mask);
+  const part = none && (await isPartMissing(photo, made.shape));
   // Its own edit is no reason to drop it.
   now.drop();
-  if (mask && isNone(made.shape, mask)) {
+  if (mask && none) {
     selections.letGo(mask);
-    sayNone(thing);
+    sayNone(thing, part);
     return null;
   }
   const key = pickByHand(photoId, made.make);
@@ -320,6 +342,7 @@ export async function findArea(
       if (!(await atRest(now)) || !(await turn(now, of))) return null;
       say(now, 'finding');
       const made = await runs(look(now, shape, change), of);
+      for (const each of worked) each(photoId, thing);
       if (made !== 'again') return made;
     }
   } catch (error) {

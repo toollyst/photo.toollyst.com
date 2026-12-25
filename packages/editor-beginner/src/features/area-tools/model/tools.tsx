@@ -1,5 +1,6 @@
 import { stepZone } from '@photo/doc';
 import {
+  forgetBoxes,
   type HeldTool,
   msg,
   type ReadThing,
@@ -9,16 +10,18 @@ import {
 } from '@photo/editor';
 import {
   BoxIcon,
+  BrushIcon,
   CircleDashedIcon,
   LassoIcon,
   MagnetIcon,
   MountainIcon,
   PentagonIcon,
+  ScalingIcon,
   SquareDashedIcon,
   UsersIcon,
   WandIcon,
 } from 'lucide-react';
-
+import { REFINE_TOOL, TRANSFORM_TOOL } from '../../../shared/model/edge-look';
 import {
   AreaOptions,
   AreaRow,
@@ -28,7 +31,11 @@ import {
 } from '../ui/area-options';
 import { FindStage } from '../ui/find-stage';
 import { OutlineStage } from '../ui/outline-stage';
+import { RefineOptions, RefineRow } from '../ui/refine-options';
+import { RefineStage } from '../ui/refine-stage';
 import { ShapeStage } from '../ui/shape-stage';
+import { TransformOptions } from '../ui/transform-options';
+import { TransformStage } from '../ui/transform-stage';
 import { canClose, closeOutline } from './select';
 
 /**
@@ -148,4 +155,32 @@ export const AREA_TOOLS: readonly HeldTool[] = [
     icon: MountainIcon,
     keys: [],
   }),
+  {
+    id: REFINE_TOOL,
+    name: msg('Refine selection'),
+    icon: BrushIcon,
+    keys: [],
+    kind: 'held',
+    group: 'area',
+    on: 'photo',
+    onArea: true,
+    Options: RefineOptions,
+    Row: RefineRow,
+    Stage: RefineStage,
+    onTake: showPhoto,
+  },
+  {
+    id: TRANSFORM_TOOL,
+    name: msg('Transform selection'),
+    icon: ScalingIcon,
+    keys: [],
+    kind: 'held',
+    group: 'area',
+    on: 'photo',
+    onArea: true,
+    Options: TransformOptions,
+    Stage: TransformStage,
+    onTake: showPhoto,
+    onPutDown: forgetBoxes,
+  },
 ];

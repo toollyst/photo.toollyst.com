@@ -128,8 +128,26 @@ function resize(
   point: Point,
   free: boolean,
   extras: Extras,
+  middle = false,
 ): Box {
   const [sx, sy] = SIGNS[handle];
+  if (middle) {
+    // Both sides go: as far from the middle, which stays put.
+    const half = turn(
+      { x: point.x - start.cx, y: point.y - start.cy },
+      start.angle,
+      extras,
+      true,
+    );
+    let w = sx ? Math.max(MIN_SIDE, 2 * sx * half.x) : start.w;
+    let h = sy ? Math.max(MIN_SIDE, 2 * sy * half.y) : start.h;
+    if (sx && sy && !free) {
+      const scale = Math.max(w / start.w, h / start.h);
+      w = start.w * scale;
+      h = start.h * scale;
+    }
+    return { ...start, w, h };
+  }
   const anchorOffset = turn(
     { x: (-sx * start.w) / 2, y: (-sy * start.h) / 2 },
     start.angle,
@@ -214,7 +232,22 @@ type TransformHandlesProps = {
   snap?: SnapScene | null;
   label: string;
   onChange: (placement: Placement) => void;
+  /**
+   * It is the edge of what is selected, not a layer: ⌥ sizes it from its
+   * middle, ⇧ moves it level, upright or at 45°, and the arrow keys go by a
+   * pixel, with ⇧ by ten.
+   */
+  edge?: boolean;
+  /** A drag began, or ended (`done` false: called off). */
+  onDrag?: (on: boolean, done: boolean) => void;
 };
+
+/** The nearest of level, upright and the two slants. */
+function straight(dx: number, dy: number): [number, number] {
+  const way = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+  const far = dx * Math.cos(way) + dy * Math.sin(way);
+  return [far * Math.cos(way), far * Math.sin(way)];
+}
 
 /**
  * A box to move, resize and turn an overlay on the canvas, drawn over the
@@ -230,6 +263,8 @@ export function TransformHandles({
   snap,
   label,
   onChange,
+  edge = false,
+  onDrag,
 }: TransformHandlesProps) {
   const t = useT();
   const bent = isDistorted(stored);
@@ -286,11 +321,14 @@ export function TransformHandles({
         setReadout({ gesture, placement, at: point });
         onChange(placement);
       };
+      onDrag?.(true, false);
       follow(event, {
+        of: edge ? [] : undefined,
         move: onMove,
-        end: () => {
+        end: (done) => {
           setGuides(null);
           setReadout(null);
+          onDrag?.(false, done);
         },
       });
     };
@@ -300,22 +338,31 @@ export function TransformHandles({
     return { width: bounds?.width || 1, height: bounds?.height || 1 };
   };
 
-  const startMove = drag('move', (start, point, origin) => {
+  const startMove = drag('move', (start, point, origin, e) => {
     const shown = area();
     const size = image ?? shown;
+    const by = [point.x - origin.x, point.y - origin.y] as const;
+    const [dx, dy] = edge && e.shiftKey ? straight(...by) : by;
     return move(
       start,
-      point.x - origin.x,
-      point.y - origin.y,
+      dx,
+      dy,
       shown,
       size,
-      snap === undefined ? { canvas: size } : snap,
+      edge && e.shiftKey ? null : snap === undefined ? { canvas: size } : snap,
       extras,
     );
   });
   const startResize = (handle: Resize) =>
     drag('resize', (start, point, _origin, e) =>
-      resize(handle, start, point, !keepShape && e.shiftKey, extras),
+      resize(
+        handle,
+        start,
+        point,
+        !keepShape && e.shiftKey,
+        extras,
+        edge && e.altKey,
+      ),
     );
 
   /**
@@ -400,10 +447,16 @@ export function TransformHandles({
       );
       return;
     }
+    const stepX = edge ? (event.shiftKey ? 10 : 1) / frame.width : step;
+    const stepY = edge ? (event.shiftKey ? 10 : 1) / frame.height : step;
     const dx =
-      event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+      event.key === 'ArrowRight'
+        ? stepX
+        : event.key === 'ArrowLeft'
+          ? -stepX
+          : 0;
     const dy =
-      event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+      event.key === 'ArrowDown' ? stepY : event.key === 'ArrowUp' ? -stepY : 0;
     if (!dx && !dy) return;
     event.preventDefault();
     onChange(

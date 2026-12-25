@@ -3,20 +3,31 @@ import type { Size } from '@photo/engine';
 
 import { dragEdge } from '../../../shared/model/shown-edge';
 import type { XY } from './box';
-import { dragOnStage, type Moved } from './drag-on-stage';
+import { dragOnStage, keysOf, type Moved } from './drag-on-stage';
+import { KeysHeld } from './keys';
 
 /** Pressed where it isn't known yet whether that is selected: until it is. */
 let late: (() => void) | null = null;
 
-const between = (from: XY, to: XY): By => ({
-  x: Math.round(to.x - from.x),
-  y: Math.round(to.y - from.y),
-});
+/** From one place to another in whole pixels; `straight`: level, upright or at 45°, whichever is nearest. */
+export function between(from: XY, to: XY, straight = false): By {
+  const [x, y] = [to.x - from.x, to.y - from.y];
+  if (!straight) return { x: Math.round(x), y: Math.round(y) };
+  const turn = Math.PI / 4;
+  const way = Math.round(Math.atan2(y, x) / turn);
+  const [dx, dy] = [
+    Math.sign(Math.round(Math.cos(way * turn))),
+    Math.sign(Math.round(Math.sin(way * turn))),
+  ];
+  // As far along that way as the hand is: at 45° as many pixels each way.
+  const far = Math.round((x * dx + y * dy) / (dx * dx + dy * dy));
+  return { x: dx * far || 0, y: dy * far || 0 };
+}
 
 /**
  * A press on the photo with an area tool: a drag on what is selected
- * pushes it (`pushes`: when the tool draws a new selection), any other
- * draws. Whether it is on it may only be told a moment later (the mask is
+ * pushes it (`pushes`: when the tool draws a new selection), level, upright
+ * or at 45° while ⇧ is pressed anew, any other draws. Whether it is on it may only be told a moment later (the mask is
  * on its way): the press waits, let go of too, and goes on from there.
  * Nothing, `off` told, when another drag is on.
  */
@@ -54,16 +65,22 @@ export function pressOnPhoto(
   let on: boolean | null = false;
   let over: 'dropped' | 'off' | null = null;
   const queue: Moved[] = [];
+  const keys = new KeysHeld();
+  keys.press(keysOf(event), true);
+  /** How far it pushes what is selected by now. */
+  let by: By = { x: 0, y: 0 };
 
   const go = (to: Moved) => {
-    if (!on) draw(to);
-    else if (to.dragged && from) dragEdge({ photoId, ...between(from, to.at) });
+    if (!on) return draw(to);
+    if (!to.dragged || !from) return;
+    by = between(from, to.at, keys.shaping(to.keys).shift);
+    dragEdge({ photoId, ...by });
   };
   const finish = () => {
     if (!now || !from) return;
     if (on && now.dragged) {
       // In one go: the line is where the hand left it, then the selection's.
-      pushSelection(photoId, between(from, now.at), { alone: true });
+      pushSelection(photoId, by, { alone: true });
       dragEdge(null);
     } else drop(now, !!on);
   };

@@ -16,6 +16,7 @@ export function NumberInput({
   step,
   unit,
   label,
+  disabled,
   onChange,
   className,
 }: {
@@ -26,6 +27,7 @@ export function NumberInput({
   step?: number;
   unit?: string;
   label?: string;
+  disabled?: boolean;
   onChange: (value: number) => void;
   className?: string;
 }) {
@@ -43,6 +45,7 @@ export function NumberInput({
         type="number"
         inputMode="decimal"
         aria-label={label}
+        disabled={disabled}
         className={cn(inputClass, unit && 'pr-8')}
         value={draft ?? String(value)}
         min={min}

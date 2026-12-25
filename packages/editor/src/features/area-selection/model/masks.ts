@@ -1,4 +1,4 @@
-import { areaLooks, type PhotoDocument } from '@photo/doc';
+import type { PhotoDocument } from '@photo/doc';
 import {
   type Area,
   type AreaDraw,
@@ -8,7 +8,6 @@ import {
   renderEngine,
   type SelectionMask,
   type Size,
-  stableStringify,
 } from '@photo/engine';
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
@@ -22,6 +21,8 @@ import {
 import { modelHere, useModelsHere } from '../../../shared/models';
 import { useTools } from '../../../shared/tools';
 import { settleDrawn } from './by-hand';
+import { edgeForWhole, liveEdge, useEdgeHand, wholeDrawn } from './edging';
+import { madeOf, modelsHere } from './made-of';
 import { pushBetween } from './pushed';
 
 /*
@@ -40,8 +41,8 @@ type Document = Pick<PhotoDocument, 'steps' | 'groups' | 'area'>;
 /** Of the photo as it is, or as an agent proposes it. */
 export type MaskOf = 'photo' | 'proposal';
 
-/** A mask, and the selection it is of. */
-export type HeldMask = { area: Area; mask: SelectionMask };
+/** A mask, and the selection it is of; `views`: the edge kept (its id) that views of it can be painted from too. */
+export type HeldMask = { area: Area; mask: SelectionMask; views?: number };
 
 /** The masks there are now, by what they are of (`maskKey`). */
 export const useHeldMasks = create<Record<string, HeldMask | undefined>>(
@@ -88,6 +89,8 @@ type Watch = {
   failed: string | null;
   why: Undrawn['why'];
   asking: boolean;
+  /** What is asked is not wanted any more, and the worker was told so. */
+  left: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
   closed: boolean;
 };
@@ -112,10 +115,6 @@ let offered: {
   wanted: string;
   mask: SelectionMask;
 } | null = null;
-
-/** Everything a selection's mask is drawn from, by name: another name, another mask. */
-const madeOf = (document: Document, area: Area, { width, height }: Size) =>
-  `${width}×${height} ${stableStringify(isAreaAlone(area) ? area : areaLooks(document, area))}`;
 
 /** The mask of what is selected now is this one, handed over: it isn't drawn again. */
 export function offerMask(photoId: string, area: Area, mask: SelectionMask) {
@@ -162,14 +161,6 @@ function isGone({ steps, groups }: Document, area: Area) {
   );
 }
 
-/** Whether the models it takes are on this device; undefined until that is known. */
-function modelsHere(area: Area): boolean | undefined {
-  const here = areaModelItems(area).map(
-    (item) => useModelsHere.getState()[item]?.here,
-  );
-  return here.includes(undefined) ? undefined : !here.includes(false);
-}
-
 function hold(watch: Watch, held: HeldMask | undefined, drawn: string | null) {
   const key = maskKey(watch.photoId, watch.of);
   if (useUndrawn.getState()[key]) useUndrawn.setState({ [key]: undefined });
@@ -184,14 +175,38 @@ function hold(watch: Watch, held: HeldMask | undefined, drawn: string | null) {
 
 async function draw(
   photo: Photo,
+  of: MaskOf,
   document: Document,
   area: Area,
   frame: Size,
-): Promise<SelectionMask> {
+): Promise<{ mask: SelectionMask; views?: number }> {
   const { selections } = renderEngine;
+  const looked = of === 'photo' ? edgeForWhole(photo.id) : null;
+  const edge = (looked && (await looked)) || undefined;
+  const views = edge?.id;
   // Such an area is drawn as it is written: it looks at nothing.
-  if (isAreaAlone(area)) return selections.outline(area as AreaDraw, frame);
-  return selections.mask(await areaBytes(photo.id, { ...document, area }));
+  if (isAreaAlone(area)) {
+    const mask = await selections.outline(area as AreaDraw, frame, {
+      edge,
+      of: maskKey(photo.id, of),
+    });
+    return { mask, views };
+  }
+  const say = (finding?: { found: number; of: number }) =>
+    of === 'photo' &&
+    useEdgeHand.setState((s) => ({
+      finding: { ...s.finding, [photo.id]: finding },
+    }));
+  try {
+    const bytes = await areaBytes(
+      photo.id,
+      { ...document, area },
+      { of, finding: (found, many) => say({ found, of: many }) },
+    );
+    return { mask: await selections.mask(bytes, edge), views };
+  } finally {
+    if (useEdgeHand.getState().finding[photo.id]) say();
+  }
 }
 
 /** Asks for the mask of what is selected now, unless it is there, on its way or has to wait. */
@@ -213,6 +228,8 @@ function look(watch: Watch) {
     if (of === 'photo' && computing[photoId]) return;
     if (useTools.getState().dragging) return;
   }
+  // A hand is on its edge: the stage has its own meanwhile.
+  if (of === 'photo' && useEdgeHand.getState().on === photoId) return;
   const frame = layerFrame(photo, document);
   const wanted = madeOf(document, area, frame);
   const held = useHeldMasks.getState()[maskKey(photoId, of)];
@@ -239,14 +256,18 @@ function look(watch: Watch) {
   }
   if (!here) return lose(watch, area, 'models');
   const rest = watch.since + REST_MS - performance.now();
-  if (held && rest > 0 && pushBetween(held.area, area)) {
+  const moves =
+    held &&
+    (pushBetween(held.area, area) || (of === 'photo' && liveEdge(photo)));
+  if (moves && rest > 0) {
     watch.timer = setTimeout(() => look(watch), rest);
     return;
   }
   watch.asking = true;
-  draw(photo, document, area, frame)
+  watch.left = false;
+  draw(photo, of, document, area, frame)
     .then(
-      (mask) => {
+      ({ mask, views }) => {
         const now = watch.document;
         const still =
           !watch.closed &&
@@ -264,10 +285,14 @@ function look(watch: Watch) {
           lose(watch, area, 'gone');
           return;
         }
-        hold(watch, { area, mask }, wanted);
-        if (of === 'photo') settleDrawn(photoId, area, mask);
+        hold(watch, { area, mask, views }, wanted);
+        if (of !== 'photo') return;
+        settleDrawn(photoId, area, mask);
+        wholeDrawn(photoId, area);
       },
       (error: unknown) => {
+        // Not failed: left where it was.
+        if (watch.left) return;
         console.warn(error);
         const now = watch.document;
         watch.failed = wanted;
@@ -283,11 +308,30 @@ function look(watch: Watch) {
     });
 }
 
+/** What is asked is not waited for any more: work on its edge stops where it is. */
+function leave(watch: Watch) {
+  if (!watch.asking) return;
+  watch.left = true;
+  renderEngine.leaveAreaMask(watch.photoId, watch.of);
+  renderEngine.selections.leaveOutline(maskKey(watch.photoId, watch.of));
+}
+
 /** Asks again for what couldn't be drawn: Try again. */
 export function drawAgain(photoId: string) {
   const watch = watches.get(maskKey(photoId, 'photo'));
   if (!watch) return;
   watch.failed = null;
+  look(watch);
+}
+
+/** Draws it again with its views: something shows them now. */
+export function drawWithViews(photoId: string) {
+  const key = maskKey(photoId, 'photo');
+  const watch = watches.get(key);
+  const { views } = useHeldMasks.getState()[key] ?? {};
+  const edge = useEdgeHand.getState().kept[photoId];
+  if (!watch || (views !== undefined && views === edge?.id)) return;
+  watch.drawn = null;
   look(watch);
 }
 
@@ -302,6 +346,11 @@ function hearLost() {
       const undrawn = useUndrawn.getState()[maskKey(watch.photoId, watch.of)];
       if (undrawn?.why === 'models') look(watch);
     }
+  });
+  useEdgeHand.subscribe(({ on }, before) => {
+    if (!before.on || on === before.on) return;
+    const watch = watches.get(maskKey(before.on, 'photo'));
+    if (watch) look(watch);
   });
   renderEngine.selections.whenLost(() => {
     for (const watch of watches.values()) {
@@ -324,6 +373,7 @@ export function watchMask(photoId: string, of: MaskOf) {
     failed: null,
     why: 'failed',
     asking: false,
+    left: false,
     timer: undefined,
     closed: false,
   };
@@ -334,12 +384,15 @@ export function watchMask(photoId: string, of: MaskOf) {
     see(document: Document | null) {
       if (watch.document?.area !== document?.area) {
         watch.since = performance.now();
+        // What its edge is refined to is not waited for any more.
+        leave(watch);
       }
       watch.document = document;
       look(watch);
     },
     close() {
       watch.closed = true;
+      leave(watch);
       clearTimeout(watch.timer);
       hold(watch, undefined, null);
       if (watches.get(key) === watch) watches.delete(key);

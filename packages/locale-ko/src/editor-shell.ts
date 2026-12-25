@@ -336,6 +336,24 @@ export const editorShell: Messages = {
   'Models find people and their faces. They download once, {size}. The photo stays on this device.':
     '사람과 얼굴을 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
   'Ready to find people': '사람을 찾을 준비가 됐습니다',
+  'Making the mask…': '마스크 만드는 중…',
+  'Making the layer…': '레이어 만드는 중…',
+  'Taking the color from the edge…': '가장자리의 색 빼는 중…',
+  'What is selected is the layer’s mask now':
+    '고른 곳을 레이어의 마스크로 만들었습니다',
+  'It took the place of the mask it had.': '있던 마스크를 바꾸었습니다.',
+  'Made a layer of what is selected': '고른 곳으로 레이어를 만들었습니다',
+  'The photo under it is as it was, so nothing looks different.':
+    '아래 사진이 그대로 있어 화면은 같습니다.',
+  'Took the old background’s color from the edge':
+    '가장자리에서 옛 배경의 색을 뺐습니다',
+  'Color fringe was 0, so all of it went: {amount}%. Change it on its layer.':
+    '색 번짐이 0이라 {amount}%로 올려 모두 뺐습니다. 그 레이어에서 바꿀 수 있습니다.',
+  'Nothing is left of what is selected.': '고른 곳이 남아 있지 않습니다.',
+  'What is selected couldn’t be drawn.': '고른 곳을 그리지 못했습니다.',
+  'That part of them was not found': '그 부위를 찾지 못했습니다',
+  'Pick another part, or draw round it.':
+    '다른 부위를 고르거나 둘레를 그리세요.',
   'No person was found there': '사람을 찾지 못했습니다',
   'Press them with Object, or drag a box round them.':
     '물체 도구로 누르거나 상자로 두르세요.',

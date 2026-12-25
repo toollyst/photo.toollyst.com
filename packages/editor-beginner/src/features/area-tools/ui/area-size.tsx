@@ -1,14 +1,23 @@
 'use client';
 
+import { isEdgeReshaped } from '@photo/doc';
 import {
   drawAgain,
   msg,
+  placeSelection,
   type Undrawn,
+  usePhotoStore,
   useSelectionBox,
   useT,
 } from '@photo/editor';
 
+import type { Rect } from '@photo/engine';
+import { IconButton } from '@photo/ui-fields';
+import { LinkIcon, UnlinkIcon } from 'lucide-react';
+import { useState } from 'react';
+
 import { FailedCard, ModelsCard } from '../../../shared/ui/models-card';
+import { SettledNumber } from '../../../shared/ui/settled-number';
 
 const NO_MODEL = msg(
   'The model that finds it is not on this device ({size}), so no line shows round it.',
@@ -47,45 +56,82 @@ function NoLine({ photoId, undrawn }: { photoId: string; undrawn: Undrawn }) {
   );
 }
 
+const MOST = 300_000;
+
 /**
- * How large what is selected is and where, in the photo's pixels, or why no
- * line shows round it. To read: the edge itself is drawn and moved on the
- * photo.
+ * How large what is selected is and where, in the photo's pixels, each to
+ * be typed (of an inverted one, what it leaves out), or why no line shows
+ * round it. As tall, and faint, while nothing is selected.
  */
 export function AreaSize({ photoId }: { photoId: string }) {
   const t = useT();
   const now = useSelectionBox(photoId);
+  const [locked, setLocked] = useState(true);
+  const refined = usePhotoStore((s) => {
+    const area = s.photos[photoId]?.area;
+    return !!area && isEdgeReshaped(area);
+  });
   const { box, undrawn } = now ?? {};
   if (undrawn) return <NoLine photoId={photoId} undrawn={undrawn} />;
   if (now && !box) {
     return (
       <p data-area-size="" className={WORDS}>
-        {t(
-          'No pixel of the photo is in it by half or more, so no line shows round it.',
-        )}
+        {refined
+          ? t(
+              'Its edge as refined leaves nothing selected. Change a value back, or undo.',
+            )
+          : t(
+              'No pixel of the photo is in it by half or more, so no line shows round it.',
+            )}
       </p>
     );
   }
-  const rows = [
-    [t('Size'), box && `${box.width} × ${box.height} px`],
-    [t('Position'), box && `${box.x}, ${box.y} px`],
-  ] as const;
+  const place = (to: Partial<Rect>) => {
+    if (!box) return;
+    const next = { ...box, ...to };
+    // Held to its shape: the other side goes along.
+    if (locked && to.width) next.height = (box.height * to.width) / box.width;
+    if (locked && to.height) next.width = (box.width * to.height) / box.height;
+    placeSelection(photoId, box, next);
+  };
+  const side = (
+    key: 'x' | 'y' | 'width' | 'height',
+    mark: string,
+    label: string,
+  ) => (
+    <SettledNumber
+      label={label}
+      mark={mark}
+      value={box ? box[key] : null}
+      min={key === 'x' || key === 'y' ? -MOST : 1}
+      max={MOST}
+      onChange={(value) => place({ [key]: value })}
+      className="flex-1"
+    />
+  );
   return (
-    <dl
+    <div
       data-area-size={box ? `${box.x} ${box.y} ${box.width} ${box.height}` : ''}
-      className="m-0 grid min-h-14 grid-cols-1"
+      className="flex h-9 items-center gap-1 pointer-coarse:h-11"
     >
-      {rows.map(([name, value]) => (
-        <div
-          key={name}
-          className="flex h-7 items-center justify-between gap-2 text-xs"
-        >
-          <dt className="whitespace-nowrap text-muted-foreground">{name}</dt>
-          <dd className="m-0 font-mono whitespace-nowrap tabular-nums">
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
+      {side('width', 'W', t('Width'))}
+      <IconButton
+        label={t('Keep its shape')}
+        aria-pressed={locked}
+        disabled={!box}
+        onClick={() => setLocked(!locked)}
+        icon={
+          locked ? (
+            <LinkIcon className="size-3" />
+          ) : (
+            <UnlinkIcon className="size-3" />
+          )
+        }
+        className="size-5 shrink-0 pointer-coarse:size-11"
+      />
+      {side('height', 'H', t('Height'))}
+      {side('x', 'X', t('From the left'))}
+      {side('y', 'Y', t('From the top'))}
+    </div>
   );
 }

@@ -40,3 +40,6 @@ export function registerFeatureForms(forms: readonly Registered[]) {
 
 export const featureFormOf = (id: string): Registered | undefined =>
   registered.find((form) => form.id === id);
+
+/** Those there are. */
+export const featureForms = () => registered;

@@ -11,7 +11,7 @@ import { settings } from '@photo/editor/platform';
 import type { Area, AreaShape, PersonPart } from '@photo/engine';
 import { create } from 'zustand';
 
-import { useValuePress } from '../../../shared/model/value-press';
+import { pressName } from '../../../shared/model/value-press';
 
 /*
  * How the tools that find take what they find. The values shown are those
@@ -125,12 +125,6 @@ export function useLastPick<Kind extends AreaShape['kind']>(
     : null;
 }
 
-/** Counts the drags of a value: each is one undo, however long it rests. */
-let presses = 0;
-useValuePress.subscribe(({ on }, before) => {
-  if (on && !before.on) presses += 1;
-});
-
 /** Sets values for what is picked from now on, and of what is being looked for, or was picked last, when it is of their kind; false when there is neither. */
 export function setFindValues<Kind extends FindKind>(
   photoId: string,
@@ -146,8 +140,7 @@ export function setFindValues<Kind extends FindKind>(
   if (lastPick(usePhotoStore.getState().photos[photoId]?.area)?.kind !== kind) {
     return false;
   }
-  const { on } = useValuePress.getState();
-  changePicked(photoId, values, on ? `values:${presses}` : undefined);
+  changePicked(photoId, values, pressName());
   return true;
 }
 

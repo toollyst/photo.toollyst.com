@@ -44,8 +44,8 @@ type Drawing<Wanted> = {
   shown?: (wanted: Wanted) => void;
   /** Whether it is there as wanted: what a test of the stage waits for. */
   say: (state: OverState) => void;
-  /** What another came after meanwhile is shown all the same: the hand is followed, a little behind. */
-  late?: boolean;
+  /** Whether what another came after meanwhile is shown all the same: the hand is followed, a little behind. */
+  late?: (wanted: Wanted) => boolean;
 };
 
 /**
@@ -67,22 +67,35 @@ export class OverPicture<Wanted extends Over> {
   private busy = false;
   private frame = 0;
   private closed = false;
+  /** All of the picture, small, under the two: what of it is newly on the stage has this until they are drawn there. */
+  private readonly under: HTMLCanvasElement | null;
 
   constructor(
     private readonly box: HTMLElement,
-    /** Handed the two canvases to draw on. */
+    /** Handed the two canvases to draw on, and the one under them. */
     make: (canvases: OffscreenCanvas[]) => Drawing<Wanted>,
+    { whole = false }: { whole?: boolean } = {},
   ) {
-    this.canvases = [0, 1].map(() => {
+    const canvasIn = () => {
       const canvas = document.createElement('canvas');
       canvas.style.position = 'absolute';
       // Drawn on all the same: one not displayed at all may not be.
       canvas.style.opacity = '0';
       box.append(canvas);
       return canvas;
-    });
+    };
+    this.under = whole ? canvasIn() : null;
+    if (this.under) {
+      const { style } = this.under;
+      style.inset = '0';
+      style.width = '100%';
+      style.height = '100%';
+    }
+    this.canvases = [canvasIn(), canvasIn()];
     this.drawing = make(
-      this.canvases.map((canvas) => canvas.transferControlToOffscreen()),
+      [...this.canvases, ...(this.under ? [this.under] : [])].map((canvas) =>
+        canvas.transferControlToOffscreen(),
+      ),
     );
   }
 
@@ -94,6 +107,7 @@ export class OverPicture<Wanted extends Over> {
       this.front = null;
       this.name = '';
       for (const canvas of this.canvases) canvas.style.opacity = '0';
+      if (this.under) this.under.style.opacity = '0';
       this.say();
       return;
     }
@@ -124,6 +138,7 @@ export class OverPicture<Wanted extends Over> {
     this.closed = true;
     cancelAnimationFrame(this.frame);
     for (const canvas of this.canvases) canvas.remove();
+    this.under?.remove();
   }
 
   /** Puts what is shown where the picture and the hand are, and asks for one drawn for there; where that is. */
@@ -165,12 +180,16 @@ export class OverPicture<Wanted extends Over> {
     if (!there) {
       // Gone before its turn: not asked for again.
       this.name = name;
-    } else if (now && (now.name === wanted.name || this.drawing.late)) {
+    } else if (
+      now &&
+      (now.name === wanted.name || this.drawing.late?.(wanted))
+    ) {
       const { name: which, size, by } = wanted;
       this.drawn[on] = { name: which, size, by, ...view.place };
       this.lay(on);
       this.canvases[on].style.opacity = '1';
       this.canvases[1 - on].style.opacity = '0';
+      if (this.under) this.under.style.opacity = '1';
       this.front = on;
       this.name = name;
       if (now.name === wanted.name) this.drawing.shown?.(now);
@@ -191,6 +210,7 @@ export class OverPicture<Wanted extends Over> {
     style.top = percent(drawn.top + (now.y - by.y) / size.height);
     style.width = percent(drawn.width);
     style.height = percent(drawn.height);
+    if (this.under) this.under.style.clipPath = roundOf(drawn);
   }
 
   private say() {
@@ -203,11 +223,30 @@ export class OverPicture<Wanted extends Over> {
           : this.busy ||
               front === null ||
               !wanted.current ||
-              (this.drawing.late && this.drawn[front]?.name !== wanted.name)
+              (this.drawing.late?.(wanted) &&
+                this.drawn[front]?.name !== wanted.name)
             ? 'coming'
             : 'there',
     );
   }
+}
+
+/** All of the picture but where something is drawn over it: that has it itself. */
+function roundOf({ left, top, width, height }: Drawn): string {
+  const at = (x: number, y: number) => `${x * 100}% ${y * 100}%`;
+  const [right, bottom] = [left + width, top + height];
+  return `polygon(evenodd, ${[
+    at(0, 0),
+    at(1, 0),
+    at(1, 1),
+    at(0, 1),
+    at(0, 0),
+    at(left, top),
+    at(right, top),
+    at(right, bottom),
+    at(left, bottom),
+    at(left, top),
+  ].join(', ')})`;
 }
 
 /** The part of the picture on the stage, in whole pixels of the screen, with room for the line along its edge. */

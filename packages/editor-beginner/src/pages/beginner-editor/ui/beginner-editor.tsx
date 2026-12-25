@@ -43,6 +43,7 @@ import { useEditorKeys } from '../lib/use-editor-keys';
 import { useSaidRoom, useToolChanges } from '../lib/use-said-room';
 import { useSteadyPhoto } from '../lib/use-steady-photo';
 import { useTellSizesNotDrawn } from '../lib/use-tell-sizes-not-drawn';
+import '../model/forms';
 import '../model/parts';
 import '../model/tools';
 

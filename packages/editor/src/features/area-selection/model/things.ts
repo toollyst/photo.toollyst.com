@@ -89,6 +89,12 @@ export const THINGS: Record<Thing, Words> = {
   },
 };
 
+/** People are there, but not the part of them asked for. */
+export const PART_MISSING = {
+  none: msg('That part of them was not found'),
+  instead: msg('Pick another part, or draw round it.'),
+};
+
 const KIND: Record<Exclude<Thing, 'color'>, AreaShape['kind']> = {
   subject: 'subject',
   background: 'subject',

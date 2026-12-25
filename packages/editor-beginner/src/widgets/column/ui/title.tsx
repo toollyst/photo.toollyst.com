@@ -137,7 +137,7 @@ export function Title({
       ? msg('All features')
       : view && getFeature(view)?.name;
   // A tool that selects a part of the picture is about that part alone,
-  // whatever layer is selected.
+  // whatever layer is selected; one that works on it is what it does.
   const selects = tool?.group === 'area';
   const about = tool?.on === 'photo' ? ({ kind: 'photo' } as const) : target;
   const step = target.kind === 'step' ? target.step : null;
@@ -151,7 +151,9 @@ export function Title({
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5">
         {using && selects ? (
           <span className={cn(WORDS, 'whitespace-nowrap')}>
-            {photo.area ? nameOf({ kind: 'area', area: photo.area }) : t(using)}
+            {photo.area && !tool?.onArea
+              ? nameOf({ kind: 'area', area: photo.area })
+              : t(using)}
           </span>
         ) : using ? (
           <>

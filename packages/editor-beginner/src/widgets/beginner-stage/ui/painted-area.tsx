@@ -61,7 +61,7 @@ export function PaintedArea({
         say: (state) => {
           element.dataset.painted = state;
         },
-        late: true,
+        late: () => true,
       };
     });
     over.current = made;

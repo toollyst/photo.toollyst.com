@@ -2,7 +2,9 @@
 
 import {
   cn,
+  type Photo,
   toolCommand,
+  toolOf,
   useHeldTool,
   useKeyLabels,
   useT,
@@ -11,6 +13,8 @@ import {
 
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { PHOTO_GROUPS, toolsIn } from '../../../shared/lib/tool-order';
+import { TRANSFORM_TOOL } from '../../../shared/model/edge-look';
+import { useTarget } from '../../../shared/model/looking';
 import { BarTile } from '../../../shared/ui/glass';
 
 /**
@@ -18,16 +22,24 @@ import { BarTile } from '../../../shared/ui/glass';
  * which takes the one it last had in hand.
  */
 export function ToolRow({
-  photoId,
+  photo,
   className,
 }: {
-  photoId: string;
+  photo: Photo;
   className?: string;
 }) {
+  const photoId = photo.id;
   const t = useT();
   const keyOf = useKeyLabels();
   const held = useHeldTool(photoId);
   const last = useTools((s) => s.last);
+  const { target } = useTarget(photo);
+  // What moves the selection itself stands last, where a selection is what
+  // is worked on.
+  const onArea =
+    target.kind === 'area' || toolOf(held)?.group === 'area'
+      ? toolsIn('area').filter(({ id }) => id === TRANSFORM_TOOL)
+      : [];
   return (
     <div
       role="toolbar"
@@ -35,7 +47,7 @@ export function ToolRow({
       className={cn('flex h-13 shrink-0 items-center gap-1', className)}
     >
       {PHOTO_GROUPS.map((group) => {
-        const all = toolsIn(group);
+        const all = toolsIn(group).filter((tool) => !tool.onArea);
         const tool = all.find(({ id }) => id === last[group]) ?? all[0];
         if (!tool) return null;
         const Icon = tool.icon;
@@ -46,6 +58,21 @@ export function ToolRow({
             shortcut={keyOf(toolCommand(tool.id))}
             pressed={all.some(({ id }) => id === held)}
             onClick={() => pressTool(photoId, tool.id)}
+            icon={<Icon className="size-[18px]" />}
+            className="size-11 shrink-0 rounded-xl aria-pressed:bg-brand/20"
+          />
+        );
+      })}
+      {onArea.map((tool) => {
+        const Icon = tool.icon;
+        return (
+          <BarTile
+            key={tool.id}
+            data-on-area={tool.id}
+            label={t(tool.name)}
+            shortcut={keyOf(toolCommand(tool.id))}
+            pressed={tool.id === held}
+            onClick={() => pressTool(photo.id, tool.id)}
             icon={<Icon className="size-[18px]" />}
             className="size-11 shrink-0 rounded-xl aria-pressed:bg-brand/20"
           />

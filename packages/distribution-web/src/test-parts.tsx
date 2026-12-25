@@ -7,6 +7,7 @@ import {
   usePieces,
 } from '@photo/editor';
 import {
+  EDITOR_FORMS,
   EDITOR_PARTS,
   EDITOR_TOOLS,
   featureForm,
@@ -85,6 +86,7 @@ export function registerTestParts() {
   registerTools([...EDITOR_TOOLS, testTool]);
   registerOwnParts([testPart, ...EDITOR_PARTS]);
   registerFeatureForms([
+    ...EDITOR_FORMS,
     featureForm({
       id: 'canvas-size',
       start: ({ source }) => ({ width: source.width, height: source.height }),

@@ -31,6 +31,9 @@ describe('which features the editor offers', () => {
       'select-object',
       'select-color',
       'depth-range',
+      'feather-area',
+      'transform-selection',
+      'decontaminate',
     ]);
   });
 
@@ -56,11 +59,16 @@ describe('which features the editor offers', () => {
     });
   });
 
-  test('none yet that refines an area, or uses one', () => {
+  test('matting is put on a layer by a press, not laid over the photo', () => {
+    expect(isOn('layer:matting')).toBe(true);
+    expect(isOn('layer:decontaminate')).toBe(false);
+    expect(FEATURES.find(({ id }) => id === 'layer:matting')).toMatchObject({
+      on: 'layer',
+    });
+  });
+
+  test('none yet that uses an area', () => {
     for (const id of [
-      'feather-area',
-      'transform-selection',
-      'decontaminate',
       'fill-area',
       'stroke-area',
       'retouch-area',

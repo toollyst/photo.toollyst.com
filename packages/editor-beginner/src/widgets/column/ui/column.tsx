@@ -113,7 +113,7 @@ export function Column({
         end={<BackToValues photoId={photo.id} tool={tool} />}
         className="border-t"
       />
-      <ToolRow photoId={photo.id} className="px-2.5" />
+      <ToolRow photo={photo} className="px-2.5" />
       <Values photo={photo} tool={tool} />
     </aside>
   );
@@ -147,7 +147,7 @@ export function ColumnBelow({ photo: now, layers: Layers }: ColumnProps) {
             end={<BackToValues photoId={photo.id} tool={tool} />}
             className="min-w-0 flex-1"
           />
-          <ToolRow photoId={photo.id} />
+          <ToolRow photo={photo} />
         </div>
         <Values photo={photo} tool={tool} />
       </div>

@@ -6,6 +6,7 @@ import {
   msg,
 } from '@photo/editor';
 
+import { REFINE_KEYS } from '../../../features/area-tools';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { DOCK_KEYS } from '../../../widgets/dock';
@@ -31,7 +32,7 @@ export const BEGINNER_KEYS: KeyGroup[] = [
   },
   {
     name: msg('Selection'),
-    keys: Object.values(AREA_KEYS),
+    keys: [...Object.values(AREA_KEYS), ...Object.values(REFINE_KEYS)],
   },
   {
     name: msg('Layers'),

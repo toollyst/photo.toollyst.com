@@ -10,6 +10,16 @@ export const useValuePress = create<{ on: 'reach' | 'other' | null }>(() => ({
   on: null,
 }));
 
+/** Counts the drags of a value: each is one undo, however long it rests. */
+let presses = 0;
+useValuePress.subscribe(({ on }, before) => {
+  if (on && !before.on) presses += 1;
+});
+
+/** The drag of a value on now, by a name of its own; undefined when none is. */
+export const pressName = (): string | undefined =>
+  useValuePress.getState().on ? `values:${presses}` : undefined;
+
 /** On what holds a slider that moves how far a color reaches. */
 export const REACH_SLIDER = { 'data-moves-reach': '' } as const;
 

@@ -76,9 +76,11 @@ export const FEATURE_STATE = {
 
   'history-brush': 'S-18',
 
-  'feather-area': 'S-22',
-  'transform-selection': 'S-22',
-  decontaminate: 'S-22',
+  // What is selected: its softness beside its size, its box a tool.
+  'feather-area': 'screen',
+  'transform-selection': 'screen',
+  // A slider of its own, listed with what the layer has (`EDITOR_FORMS`).
+  decontaminate: 'screen',
 
   'fill-area': 'S-23',
   'stroke-area': 'S-23',
@@ -240,6 +242,9 @@ export const FEATURE_STATE = {
   'clip-speed': 'N-12',
 } as const satisfies Record<NamedFeature, 'on' | OwnScreen | Item>;
 
+/** Layers put on what is on another layer, by a press on that layer: not in the Add sheet, which lays a layer over the photo. */
+const ON_LAYERS: ReadonlySet<string> = new Set(['layer:matting']);
+
 /** Whether a press on the feature's name does it. */
 export const isOn = (id: string): boolean =>
-  (FEATURE_STATE as Record<string, string>)[id] === 'on';
+  ON_LAYERS.has(id) || (FEATURE_STATE as Record<string, string>)[id] === 'on';

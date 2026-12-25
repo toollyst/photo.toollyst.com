@@ -22,7 +22,16 @@ export {
   strokeSelection,
   transformSelection,
 } from './lib/area';
+export { layerFringe, setLayerFringe } from './lib/fringe';
 export { measureSelection } from './lib/measure';
+export { type AreaOutput, maskGoesOn, sendSelection } from './lib/out';
+export {
+  clearRefined,
+  isAutoAlready,
+  refineByItself,
+  refineEdge,
+  strokeEdge,
+} from './lib/refine';
 export {
   changePicked,
   invertByHand,
@@ -31,6 +40,17 @@ export {
   selectByHand,
 } from './model/by-hand';
 export { EdgeFinder, type EdgeLook } from './model/edges';
+export {
+  handOnEdge,
+  type LiveEdge,
+  lineOfEdge,
+  liveEdge,
+  paintEdgeView,
+  strokeOnEdge,
+  useEdgeHand,
+  useKeepEdge,
+  useShownName,
+} from './model/edging';
 export {
   type Finding,
   findAgain,
@@ -44,6 +64,7 @@ export {
 export { selectionHolds } from './model/holds';
 export {
   drawAgain,
+  drawWithViews,
   type HeldMask,
   type MaskOf,
   type Undrawn,
@@ -59,5 +80,14 @@ export {
 export { type By, pushBetween } from './model/pushed';
 export { selectAllHere, selectEverything } from './model/select-all';
 export { type SelectionBox, useSelectionBox } from './model/selection-box';
+export {
+  boxOf,
+  forgetBoxes,
+  mapBetween,
+  placeSelection,
+  shapeBetween,
+  shapeSelection,
+  type TurnedBox,
+} from './model/shaped';
 export { useShownPicture } from './model/shown-picture';
 export { itemsOf, THINGS, type Thing } from './model/things';

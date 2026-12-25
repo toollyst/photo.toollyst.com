@@ -2,26 +2,34 @@
 
 import {
   cn,
+  type HeldMask,
+  type LiveEdge,
+  liveEdge,
   type Photo,
   pushBetween,
+  shapeBetween,
+  useEdgeHand,
   useProposalCompare,
   useProposalStore,
   useSelectionMask,
   useStageView,
   useUndrawnOf,
 } from '@photo/editor';
-import { renderEngine } from '@photo/engine';
+import { multiplyAffine, renderEngine } from '@photo/engine';
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 
+import { useShownLook } from '../../../shared/model/edge-look';
 import { noteEdge, useShownEdge } from '../../../shared/model/shown-edge';
 import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
 import { EdgeLine } from '../lib/edge-line';
+import { RefinedView } from './refined-view';
 
 const CALM = '(prefers-reduced-motion: reduce)';
 const NOWHERE = { x: 0, y: 0 };
@@ -42,6 +50,27 @@ const useMarches = () =>
     () => !document.hidden && !window.matchMedia(CALM).matches,
     () => false,
   );
+
+/**
+ * The edge of a photo's selection as a hand has it, until its whole mask is
+ * of it; null when that is there, or nothing keeps it to refine.
+ */
+function useLiveEdge(
+  photo: Photo,
+  held: HeldMask | null,
+  before: boolean,
+): LiveEdge | null {
+  const kept = useEdgeHand((s) => s.kept[photo.id]);
+  const stroke = useEdgeHand((s) =>
+    s.stroke?.photoId === photo.id ? s.stroke : null,
+  );
+  const there = held?.area === photo.area && !stroke && !before;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another as what is kept, or the stroke, is
+  return useMemo(
+    () => (there || !photo.area ? null : liveEdge(photo, before)),
+    [there, photo, before, kept, stroke],
+  );
+}
 
 /**
  * The line round what is selected, over the photo: marching dashes where
@@ -77,6 +106,9 @@ export function SelectionEdge({
     overDraft ? 'proposal' : 'photo',
     area,
   );
+  const { as, before } = useShownLook(photo.id);
+  const live = useLiveEdge(photo, own, before);
+  const painted = as !== 'line' && !!photo.area && !overDraft && !undrawn;
   const view = useStageView((s) => s.views[photo.id]);
   const dragged = useShownEdge((s) =>
     s.dragged?.photoId === photo.id ? s.dragged : null,
@@ -118,23 +150,55 @@ export function SelectionEdge({
   const pushed = (held && area && pushBetween(held.area, area)) || NOWHERE;
   const x = pushed.x + (dragged?.x ?? 0);
   const y = pushed.y + (dragged?.y ?? 0);
+  const shaped =
+    held && area && held.area !== area ? shapeBetween(held.area, area) : null;
+  const mapped =
+    dragged?.map && shaped
+      ? multiplyAffine(dragged.map, shaped)
+      : (dragged?.map ?? shaped);
+  const mapName = mapped?.join(' ');
+  // On the mask itself, or on black or white, the edge is what shows.
+  const shows = !!area && !away && !undrawn && (!painted || as === 'cover');
   // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, too
   useLayoutEffect(() => {
     if (!area || undrawn) {
       line.current?.want(null, false);
       noteEdge(photoId, undefined);
+    } else if (live && !overDraft) {
+      line.current?.want(
+        { area, from: live, by: dragged ?? NOWHERE, current: true },
+        shows,
+      );
     } else if (held) {
-      // On its way, the line before it stays.
+      // On its way, the line before it stays, where a hand has moved it since.
       const { mask } = held;
       const current = held.area === area;
       line.current?.want(
-        { area: held.area, mask, by: { x, y }, current },
-        !away,
+        {
+          area: held.area,
+          from: mask,
+          by: { x, y },
+          map: mapped ?? undefined,
+          current,
+        },
+        shows,
       );
     }
-  }, [photoId, lives, needed, area, held, undrawn, x, y, away, view]);
+  }, [
+    photoId,
+    lives,
+    needed,
+    area,
+    held,
+    live,
+    undrawn,
+    x,
+    y,
+    mapName,
+    shows,
+    view,
+  ]);
 
-  const shows = !!area && !away && !undrawn;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the new worker is told too
   useEffect(() => {
     line.current?.march(marches && shows);
@@ -142,6 +206,16 @@ export function SelectionEdge({
 
   return (
     <>
+      {painted ? (
+        <RefinedView
+          photo={photo}
+          as={as}
+          held={own}
+          live={live}
+          before={before}
+          away={away}
+        />
+      ) : null}
       <div
         ref={box}
         aria-hidden="true"

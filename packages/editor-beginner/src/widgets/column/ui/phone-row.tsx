@@ -160,7 +160,7 @@ export function PhoneRow({
           ))}
         </Button>
         <ToolRow
-          photoId={photo.id}
+          photo={photo}
           className="min-w-0 shrink overflow-x-auto scrollbar-none"
         />
       </div>

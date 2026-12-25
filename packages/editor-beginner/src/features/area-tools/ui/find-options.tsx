@@ -492,6 +492,7 @@ function DepthOptions({ photoId }: { photoId: string }) {
     : set;
   useEffect(() => () => paint(null), []);
 
+  const reading = useReadingOf(photoId, 'depth');
   const under = useRef<{ low: number; high: number } | null>(null);
   const change = (range: { low: number; high: number }) => {
     under.current = range;
@@ -520,6 +521,12 @@ function DepthOptions({ photoId }: { photoId: string }) {
   };
   return (
     <div className="grid grid-cols-1 gap-3">
+      {reading?.state === 'failed' ? (
+        <FailedCard
+          words={t('It couldn’t be found on this device.')}
+          onAgain={() => saysOf(photoId, 'depth')?.again()}
+        />
+      ) : null}
       <RangeTrack
         of="depth"
         low={near}

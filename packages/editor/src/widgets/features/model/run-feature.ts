@@ -17,6 +17,7 @@ import {
   addGuides,
   addHarmony,
   addLiquifyStrokes,
+  addMatting,
   addMotion,
   addSlice,
   addTransition,
@@ -83,6 +84,7 @@ import {
   type LibraryKind,
   type LineToolInput,
   type LiquifyDrag,
+  layerHolding,
   layoutGuides,
   liveMaskFromSelection,
   type MagneticLassoInput,
@@ -95,6 +97,7 @@ import {
   makeMockup,
   makePattern,
   makeWithTopObject,
+  maskIdOf,
   maskShape,
   modifyMask,
   moveGuide,
@@ -383,6 +386,7 @@ import {
 
 import { msg, translate } from '../../../shared/i18n';
 import { canvasSmaller } from '../../../shared/lib/smaller';
+import { canBeClear } from './can-be-clear';
 import { playActionOn } from './play-action';
 
 /*
@@ -971,6 +975,12 @@ function layerOf({ targets }: Context): string {
   return targets.layer.id;
 }
 
+/** What the selected layer's mask is on: the thing, or the layer it is alone on. */
+function maskOnOf(context: Context): string {
+  const { photo, targets } = context;
+  return (targets.layer && maskIdOf(photo, targets.layer)) ?? layerOf(context);
+}
+
 /** The selected layer whole: a thing alone on one stands for it. */
 function wholeLayerOf({ targets }: Context): string {
   if (!targets.layer) throw new FeatureNeeds(msg('Select a layer first.'));
@@ -1503,7 +1513,7 @@ const RUNNERS: Runners = {
     ),
   decontaminate: (context, { amount }) =>
     edit(context.photo.id, (now) =>
-      decontaminateColors(now, layerOf(context), amount),
+      decontaminateColors(now, maskOnOf(context), amount),
     ),
   'pass-through': (context, { on }) =>
     edit(context.photo.id, (now) =>
@@ -1627,7 +1637,7 @@ const RUNNERS: Runners = {
     return deleteInSelection(context.photo.id, step);
   },
   'mask-from-area': (context) =>
-    maskFromSelection(context.photo.id, [layerOf(context)]),
+    maskFromSelection(context.photo.id, [maskOnOf(context)]),
   'live-mask': (context, input) => {
     const id = layerOf(context);
     return edit(context.photo.id, (now) =>
@@ -1817,12 +1827,16 @@ export const isRunnable = (id: string) =>
 
 /** A layer put on the photo; a brush's first stroke makes its layer. */
 function runLayer(
-  { photo }: Context,
+  { photo, targets }: Context,
   toolId: string,
   name: string,
   input: LayerFeatureInput,
 ) {
   const kind = layerKindOf(toolId);
+  if (kind === 'matting') {
+    const on = layerHolding(photo, targets);
+    return on ? (edit(photo.id, (now) => addMatting(now, on)) ?? null) : null;
+  }
   if (kind === 'clone' || kind === 'heal' || kind === 'dodge') {
     if (!input?.stroke) throw new Error('Paint a stroke first.');
     return retouchStroke(photo, kind, input.stroke, input.values);
@@ -1877,6 +1891,7 @@ export function runFeature<Id extends FeatureId>(
     targets: featureTargets(photo, {
       picked: on === photoId ? ids : [],
       photos: usePhotoStore.getState().order.length,
+      clear: canBeClear,
     }),
   };
   if (feature.applies && !feature.applies(photo, context.targets)) {
