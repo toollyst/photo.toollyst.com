@@ -43,12 +43,21 @@ export type FacePage = {
 };
 
 /**
- * A page's side in pixels, the side of the tiles hidden faces are found
- * by, and the pixels a cell of its own costs (a box's drawing against the
- * blending of its pixels, on a Mac: the same record, 2).
+ * A page's side in pixels, the pixels a cell of its own costs (a box's
+ * drawing against the blending of its pixels, on a Mac: the same record,
+ * 2), and the side of the tiles hidden faces are found by (null: by how
+ * many faces there are, `tileFor`).
  */
-const USUAL = { side: 4096, tile: 16, join: 4096 };
-export type FacePaging = typeof USUAL;
+export type FacePaging = { side: number; join: number; tile: number | null };
+const USUAL: FacePaging = { side: 4096, join: 4096, tile: null };
+
+/**
+ * The side of the tiles hidden faces are found by, in pixels. Smaller ones
+ * find more hidden and cut what shows into more cells: with tens of
+ * thousands of faces, nearly all behind others and few pixels across, that
+ * is a quarter of the time less (96,000 at 24 MP on a Mac).
+ */
+const tileFor = (faces: number) => (faces > 20_000 ? 16 : 32);
 
 let paging: FacePaging = USUAL;
 
@@ -102,10 +111,10 @@ export function drawFacePages(
   size: Size,
   lay: (page: FacePage) => void,
 ) {
-  const { side, tile, join } = paging;
+  const { side, join, tile } = paging;
   const hair = faces.reduce((most, face) => Math.max(most, face.hair), 0);
   const shown = shownCells(flatFaces(faces, transform), size, {
-    tile,
+    tile: tile ?? tileFor(faces.length),
     join,
     reach: (hair / 2) * affineStretch(transform),
   });

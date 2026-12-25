@@ -251,6 +251,7 @@ export function shownCells(
       const r = Math.min(above[1], below[1]) - INSIDE;
       const a = Math.max(0, Math.ceil(l / tile));
       const b = r >= width ? columns - 1 : Math.floor(r / tile) - 1;
+      if (b < a) continue;
       const at = row * stride + 1;
       for (let i = clear(ahead, at + a); i <= at + b; i = clear(ahead, i + 1)) {
         ahead[i] = i + 1;
