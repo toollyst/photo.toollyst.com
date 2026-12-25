@@ -93,6 +93,7 @@ import {
 import {
   apart,
   apartFromExact,
+  BENCH_CLIPS,
   BENCH_LAYER,
   benchLayerOf,
   bytesOf,
@@ -235,6 +236,7 @@ export async function canvasStep(
     id: 'bench',
     enabled: true,
     layers: [{ id: 'layer', kind, props }],
+    clips: BENCH_CLIPS,
   };
   const others = new Map([
     [OTHER_PHOTO, otherPhotoOf(input.width, input.height)],
@@ -1737,7 +1739,7 @@ const DRAWING_BENCH: DrawingBench = {
     const device = await gpuDevice();
     const input = pictureOfBitmap(device, bitmap);
     try {
-      const output = await layer(input, gpuContext(device));
+      const output = await layer(input, gpuContext(device, null, 1, bitmap));
       const floats = await floatsOf(device, output);
       if (output !== input) closePicture(device, output);
       return floats;

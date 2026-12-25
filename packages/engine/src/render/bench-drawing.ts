@@ -17,6 +17,7 @@ import { assetPixels, setAsset } from './assets';
 import { bmpOf } from './bench-bmp';
 import type { Floats } from './bench-exact-geometry';
 import {
+  BENCH_SHAPES,
   benchArtOf,
   layerApart,
   OTHER_PHOTO,
@@ -574,6 +575,17 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       placement: MOVED,
     },
   ],
+  // Its background see-through, as a pattern fill's is by default.
+  'shape pattern, see-through': [
+    'shape',
+    {
+      fillStyle: 'pattern',
+      fillPattern: 'waves',
+      fill: '#d04020',
+      fillPatternSize: 6.25,
+      placement: MOVED,
+    },
+  ],
   'shape gradient outline': [
     'shape',
     {
@@ -651,6 +663,77 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
         },
         { type: 'fill', color: '#2080ff', opacity: 50, behind: true, x: -3 },
       ],
+    },
+  ],
+  // 3D: what its faces ask of the way they are laid (E-22). Many faces,
+  // most of them behind others.
+  'shape 3D star revolved': [
+    'shape',
+    { shape: 'star', points: 50, threeD: 'revolve', fill: '#e0a030' },
+  ],
+  'shape 3D beveled both sides, twisted': [
+    'shape',
+    {
+      shape: 'ellipse',
+      threeD: 'extrude',
+      threeDTwist: 360,
+      threeDBevel: 'round',
+      threeDBevelBoth: true,
+      fill: '#40a0e0',
+    },
+  ],
+  // Faces under a pixel each way.
+  'shape 3D inflated, small': [
+    'shape',
+    {
+      shape: 'ellipse',
+      threeD: 'inflate',
+      threeDBothSides: true,
+      fill: '#c04060',
+      placement: { x: 0.45, y: 0.45, width: 0.04, height: 0.05, rotation: 0 },
+    },
+  ],
+  // A front with a hole: two loops, never wholly over what is behind it.
+  'path 3D extruded, a hole': [
+    'path',
+    { path: HOLED, threeD: 'extrude', threeDDepth: 40, fill: '#50b070' },
+  ],
+  'shape 3D extruded, turned, slanted, flipped': [
+    'shape',
+    {
+      shape: 'star',
+      threeD: 'extrude',
+      threeDDepth: 30,
+      threeDPerspective: 60,
+      fill: '#8060d0',
+      placement: { ...MOVED, skewX: 15, flipX: true },
+    },
+  ],
+  'shape 3D revolved past the edges': [
+    'shape',
+    {
+      shape: 'ellipse',
+      threeD: 'revolve',
+      fill: '#d07040',
+      placement: { x: -0.15, y: -0.2, width: 0.7, height: 1.1, rotation: 10 },
+    },
+  ],
+  'shape 3D extruded, a front larger than a page': [
+    'shape',
+    {
+      threeD: 'extrude',
+      threeDDepth: 25,
+      fill: '#30b0a0',
+      placement: { x: 0.1, y: 0.15, width: 0.75, height: 0.6, rotation: 0 },
+    },
+  ],
+  'shape 3D extruded, artwork on its front': [
+    'shape',
+    {
+      threeD: 'extrude',
+      threeDDepth: 20,
+      threeDArt: BENCH_SHAPES,
+      fill: '#a04070',
     },
   ],
   'path leaf': ['path', {}],
@@ -909,7 +992,7 @@ export async function parityDrawing(
       const drawing = await draw(
         size,
         props as never,
-        { picture: assetPixels },
+        { picture: assetPixels, art: (id) => benchArtOf(id, size) },
         async () => source,
       );
       const sink = new ExactDrawing(width, height);

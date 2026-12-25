@@ -283,6 +283,24 @@ export const DRAWN_OTHERWISE: Record<string, string> = {
   // and the GPU engine read the paint at the pixel's middle.
   'shape pattern':
     "reads the pattern where an edge pixel's covered samples are, not at its middle",
+  'shape pattern, see-through':
+    'holds the see-through tile premultiplied in bytes, and reads the pattern as `shape pattern` does',
+  // 3D: every face and the hair of its color round it laid on one canvas in
+  // bytes, each over the rounded edges of those behind it, thousands of
+  // times over (docs/build/items/E-22.md: 2.8–12 levels drawn on the CPU).
+  'shape 3D star revolved': 'lays 4,800 faces on one canvas in bytes',
+  'shape 3D beveled both sides, twisted':
+    'lays its faces on one canvas in bytes',
+  'shape 3D inflated, small':
+    'lays its faces, many to a pixel, on one canvas in bytes',
+  'path 3D extruded, a hole': 'lays its faces on one canvas in bytes',
+  'shape 3D extruded, turned, slanted, flipped':
+    'lays its faces on one canvas in bytes',
+  'shape 3D revolved past the edges': 'lays its faces on one canvas in bytes',
+  'shape 3D extruded, a front larger than a page':
+    'lays its faces on one canvas in bytes',
+  'shape 3D extruded, artwork on its front':
+    "lays its faces on one canvas in bytes, and clips the artwork at the front's edge as the picture's canvas clips a path",
   'path leaf outlined, flipped, turned':
     "rasterises the outline's sharp tip by the canvas's size: one pixel 1.0 covered, the coverage canvas 0.75, the true area 0.63",
   // The 8-bit engine works a freeform gradient out in bytes on a grid at

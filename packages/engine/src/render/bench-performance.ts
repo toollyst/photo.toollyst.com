@@ -1,6 +1,7 @@
 import { getLayerSpec, layerSpecs } from '../layers';
 import { fusedLayerOf } from '../layers/gpu-points';
 import { CLEAR_PIXELS } from '../layers/panorama/edges-gpu';
+import { layerStyle } from '../layers/style';
 import { forgetUpscaled } from '../layers/upscale/gpu';
 import type { PropSchema } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
@@ -12,6 +13,7 @@ import { type GpuMemory, meterDevice } from './bench-memory';
 import { panoramaShot, turnedShot } from './bench-merge';
 import { watchPasses } from './bench-passes';
 import {
+  BENCH_LAYER,
   cutOutOf,
   OTHER_PHOTO,
   otherPhotoOf,
@@ -55,6 +57,7 @@ import {
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
 import { screenFrame } from './gpu/screen';
+import { styledPicture } from './gpu/style';
 import { bandedMerges } from './merge-hold';
 import { forgetModelAnswers } from './model-answers';
 import { modelRuns } from './onnx';
@@ -174,6 +177,17 @@ const PERSON: Props = {
   maskFeather: 0,
 };
 
+/** A heavy setting's kind that is no layer's: a layer style (its values, `STYLE_PROPS`) put on what a layer draws (`styledPicture`). */
+export const STYLE_ROW = 'style';
+
+/** A kind's own numbers at their defaults, not where the bench moves them: rows that say what they are of whole (a star of 50 points is 4,800 faces revolved, 35,280 with the bench's round corners). */
+const unmoved = (kind: string): Props =>
+  Object.fromEntries(
+    Object.entries((getLayerSpec(kind)?.props ?? {}) as PropSchema).flatMap(
+      ([name, prop]) => (prop.type === 'number' ? [[name, prop.default]] : []),
+    ),
+  );
+
 /**
  * Settings that cost more than the bench's (G5 holds every setting to 1 s
  * at 24 MP, not only the defaults): a row each in the layers' table, over
@@ -182,6 +196,7 @@ const PERSON: Props = {
  */
 export const HEAVY_SETTINGS: {
   name: string;
+  /** A layer's kind, or `STYLE_ROW`. */
   kind: string;
   given: Props;
   /** Timed as a run after the first: what the first found kept (a merge's warps, `again` of `LayerInput`). */
@@ -433,6 +448,82 @@ export const HEAVY_SETTINGS: {
     kind: 'gallery',
     given: { effect: 'paint-daubs', size: 30 },
   },
+  // A 3D object's faces (docs/build/items/E-22.md): 4,608 of them small,
+  // 4,800 long and slanted, twisted sides behind a front, a path's, few
+  // with artwork on the front, the star's as large as the picture, and as
+  // many as a star's points go (96,000).
+  ...(
+    [
+      ['shape', 'ellipse revolved', { shape: 'ellipse', threeD: 'revolve' }],
+      [
+        'shape',
+        'star 50 revolved',
+        { shape: 'star', points: 50, threeD: 'revolve' },
+      ],
+      [
+        'shape',
+        'ellipse beveled, twisted',
+        {
+          shape: 'ellipse',
+          threeD: 'extrude',
+          threeDTwist: 360,
+          threeDBevel: 'round',
+          threeDBevelBoth: true,
+        },
+      ],
+      ['path', 'leaf revolved', { threeD: 'revolve' }],
+      [
+        'shape',
+        'extruded, artwork on it',
+        { threeD: 'extrude', threeDArt: BENCH_LAYER },
+      ],
+      [
+        'shape',
+        'star 50 revolved, whole picture',
+        {
+          shape: 'star',
+          points: 50,
+          threeD: 'revolve',
+          placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+        },
+      ],
+      [
+        'shape',
+        'star 1000 revolved',
+        { shape: 'star', points: 1000, threeD: 'revolve' },
+      ],
+    ] as [string, string, Props][]
+  ).map(([kind, name, given]) => ({
+    name: `3D ${name}`,
+    kind,
+    given: { ...unmoved(kind), ...given },
+  })),
+  // A built-in pattern's largest repeat, a tile as large as the picture's
+  // shorter side: a fill layer's, a shape's, a layer style's.
+  ...['waves', 'bricks', 'crosshatch'].map((pattern) => ({
+    name: `pattern ${pattern} 100%`,
+    kind: 'pattern',
+    given: { pattern, size: 100 },
+  })),
+  {
+    name: 'shape pattern fill 100%',
+    kind: 'shape',
+    given: { fillStyle: 'pattern', fillPattern: 'waves', fillPatternSize: 100 },
+  },
+  {
+    name: 'style pattern overlay 100%',
+    kind: STYLE_ROW,
+    given: {
+      stylePattern: true,
+      stylePatternName: 'waves',
+      stylePatternSize: 100,
+    },
+  },
+  {
+    name: 'graph stacked columns',
+    kind: 'graph',
+    given: { graph: 'stacked-column' },
+  },
 ];
 
 type Drawing = (width: number, height: number) => ImageBitmap;
@@ -491,6 +582,7 @@ const WITH_WORK: Record<
     empty: { boundaryWarp: 0, fillEdges: false },
   },
   'match-focus': { picture: cutOutOf, under: softOf },
+  [STYLE_ROW]: { picture: cutOutOf },
   ...Object.fromEntries(
     ['light-wrap', 'harmonize', 'cast-shadow', 'match-grain'].map((kind) => [
       kind,
@@ -506,7 +598,7 @@ function plan() {
     ?.effect;
   return {
     kinds,
-    gpu: kinds.filter((kind) => gpuLayer(kind) !== null),
+    gpu: [...kinds.filter((kind) => gpuLayer(kind) !== null), STYLE_ROW],
     gallery:
       effect?.type === 'select'
         ? effect.options.map((option) => String(option.value))
@@ -705,6 +797,35 @@ function workOf(kind: string, named?: string) {
   return WITH_WORK[named ?? kind];
 }
 
+/**
+ * A row's settings (the bench's, what gives the layer work, the row's own
+ * over them) and its layer with them, on the GPU: a layer style on the
+ * picture for `STYLE_ROW`.
+ */
+function layerOf(
+  kind: string,
+  work: (typeof WITH_WORK)[string],
+  given?: Props,
+) {
+  const style = kind === STYLE_ROW;
+  const props = {
+    ...(style ? {} : benchProps(kind)),
+    ...work?.given,
+    ...given,
+  };
+  const layer = style ? styleLayer(props) : gpuLayer(kind, props);
+  if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+  return { props, layer };
+}
+
+/** The layer style `values` say, put on a picture as the pipeline puts it on what a layer draws, nothing under it. */
+function styleLayer(values: Props) {
+  const style = layerStyle(values);
+  if (!style) throw new Error('These values draw no layer style.');
+  return (input: Picture, { device }: GpuContext) =>
+    styledPicture(device, input, style, null);
+}
+
 /** The shots of one scene a layer's settings name (`shotIds`, `sizedShotIds`). */
 const shotsAmong = ({ photos: given }: Props) =>
   Array.isArray(given)
@@ -748,9 +869,9 @@ async function layerTime({
   again = false,
 }: LayerInput): Promise<LayerTime> {
   const work = workOf(kind, named);
-  const props = { ...benchProps(kind), ...work?.given, ...given };
   let passthrough = false;
   if (engine === 'canvas') {
+    const props = { ...benchProps(kind), ...work?.given, ...given };
     const bitmap = await canvasPhoto(width, height);
     try {
       const timing = await timeRuns(
@@ -774,8 +895,7 @@ async function layerTime({
       bitmap.close();
     }
   }
-  const layer = gpuLayer(kind, props);
-  if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+  const { props, layer } = layerOf(kind, work, given);
   const same = shotsAmong(props);
   const gpu = await onGpu({ width, height, scale }, true, same, work);
   const forget = () => {
@@ -857,9 +977,7 @@ async function layerPasses(input: Omit<LayerInput, 'engine' | 'runs'>) {
     // The table's own row: the same picture and settings, what a run kept
     // forgotten before each.
     const work = workOf(kind, named);
-    const props = { ...benchProps(kind), ...work?.given, ...given };
-    const layer = gpuLayer(kind, props);
-    if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+    const { props, layer } = layerOf(kind, work, given);
     const gpu = await onGpu(
       { width, height, scale },
       true,
@@ -911,9 +1029,7 @@ async function layerAsks({
   warmups?: number;
 }): Promise<LayerAsks> {
   const work = workOf(kind, named);
-  const props = { ...benchProps(kind), ...work?.given, ...given };
-  const layer = gpuLayer(kind, props);
-  if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+  const { props, layer } = layerOf(kind, work, given);
   const { device, input, context, close } = await onGpu(
     { width, height, scale },
     true,

@@ -1,6 +1,8 @@
 import type { BrushArt } from '../layers/brushes';
+import { vectorArt } from '../vector/drawing';
 import { createCanvas } from './canvas';
 import { cutToDrawn } from './drawn';
+import type { StepJob } from './protocol';
 
 /*
  * Worker only. The made-up pictures the engine's benches and GPU parity
@@ -113,11 +115,37 @@ export function benchLayerOf(width: number, height: number): ImageBitmap {
   return canvas.transferToImageBitmap();
 }
 
-/** The bench's other layer as a brush or a symbol set draws it (`BENCH_LAYER`, cut as the pipeline's `brushArt` cuts it); null for any other id. */
+/** The id the benches give a layer of the photo that is shapes alone (`BENCH_CLIPS`): vector artwork. */
+export const BENCH_SHAPES = 'bench-shapes';
+
+/** The layers a benched step names by id, as a step carries them (`StepJob.clips`): a star with an outline (`BENCH_SHAPES`). */
+export const BENCH_CLIPS: Record<string, StepJob[]> = {
+  [BENCH_SHAPES]: [
+    {
+      id: BENCH_SHAPES,
+      enabled: true,
+      layers: [
+        {
+          id: 'star',
+          kind: 'shape',
+          props: {
+            shape: 'star',
+            fill: '#f0e040',
+            stroke: '#203080',
+            strokeWidth: 1.5,
+          },
+        },
+      ],
+    },
+  ],
+};
+
+/** The bench's other layer as a brush, a symbol set or a 3D front draws it (`BENCH_LAYER`, cut as the pipeline's `brushArt` cuts it; `BENCH_SHAPES` as vectors); null for any other id. */
 export async function benchArtOf(
   id: string,
   size: { width: number; height: number },
 ): Promise<BrushArt | null> {
+  if (id === BENCH_SHAPES) return vectorArt(BENCH_CLIPS[id], size);
   if (id !== BENCH_LAYER) return null;
   const drawn = benchLayerOf(size.width, size.height);
   try {
