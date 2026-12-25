@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import type { StepPlace } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import {
@@ -10,6 +12,7 @@ import {
   hundredths,
   onCircle,
   type Pixels,
+  reachOf,
   turnTo,
   within180,
 } from '../lib/place-geometry';
@@ -50,8 +53,21 @@ export function WayHandles({
     x: middle.x + Math.cos(angle) * by,
     y: middle.y + Math.sin(angle) * by,
   });
-  const write = (to: Pixels) => {
-    const next = arrowTo(to, at);
+  /** How far its grips stand from the middle: past the end of a short one. */
+  const stands = Math.max(OFF, half);
+  /** As far as the one in hand is pulled, whatever the arrow makes of it. */
+  const [pulled, setPulled] = useState(stands);
+  const standsAs = (id: string) => (held === id ? pulled : stands);
+  /** One grip pulled by so much: `side` 1 at its end, -1 at its tail. */
+  const pull = (side: 1 | -1, by: Pixels) => {
+    const grip = along(side * stands);
+    const x = side * (grip.x + by.x - middle.x);
+    const y = side * (grip.y + by.y - middle.y);
+    const far = Math.hypot(x, y);
+    if (!far) return;
+    setPulled(far);
+    const share = reachOf(far, half, OFF) / far;
+    const next = arrowTo({ x: x * share, y: y * share }, at);
     set([
       [way.props.angle, hundredths(next.angle)],
       [
@@ -62,15 +78,16 @@ export function WayHandles({
   };
   const name = t(way.label);
   const [from, to] = [along(-half), along(half)];
+  const past = along(standsAs('way'));
   return (
     <>
       <svg
         aria-hidden="true"
         className="absolute inset-0 size-full overflow-visible"
       >
-        {half < OFF ? (
+        {half < standsAs('way') ? (
           <LightLine
-            d={`M ${to.x} ${to.y} L ${along(OFF).x} ${along(OFF).y}`}
+            d={`M ${to.x} ${to.y} L ${past.x} ${past.y}`}
             dashed
             className="opacity-50"
           />
@@ -80,7 +97,7 @@ export function WayHandles({
         />
       </svg>
       <Grip
-        at={heldIn(along(Math.max(OFF, half)), at.room)}
+        at={heldIn(along(standsAs('way')), at.room)}
         value={{
           label: t('{name}: way and distance', { name }),
           now: Math.round(way.length),
@@ -92,7 +109,7 @@ export function WayHandles({
           }),
         }}
         onPress={hold('way', (start, now) =>
-          write({ x: end.x + now.x - start.x, y: end.y + now.y - start.y }),
+          pull(1, { x: now.x - start.x, y: now.y - start.y }),
         )}
         // The keys pull its end: longer and shorter, and round.
         onStep={(by) =>
@@ -106,7 +123,7 @@ export function WayHandles({
         className={aside(held, 'way')}
       />
       <Grip
-        at={heldIn(along(-Math.max(OFF, half)), at.room)}
+        at={heldIn(along(-standsAs('tail')), at.room)}
         value={{
           label: t('{name}: turn', { name }),
           now: Math.round(way.angle),
@@ -115,7 +132,7 @@ export function WayHandles({
           text: `${Math.round(way.angle * 10) / 10}°`,
         }}
         onPress={hold('tail', (start, now) =>
-          write({ x: end.x - now.x + start.x, y: end.y - now.y + start.y }),
+          pull(-1, { x: now.x - start.x, y: now.y - start.y }),
         )}
         onStep={(by) =>
           set([[way.props.angle, hundredths(within180(way.angle + by))]])

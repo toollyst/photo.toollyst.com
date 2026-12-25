@@ -204,9 +204,17 @@ test('a motion’s arrow holds its way and how far, a spin’s arc how far, a zo
   const end = grip(page, 'Motion: way and distance');
   const from = await centerOf(end);
   const was = await held(page, id);
-  const half = ((was.distance / 100) * box.height) / 2;
   const by = 0.1 * box.height;
-  await dragBy(page, end, by - half, -by);
+  // A short arrow's grip stands past its end: it is under the hand all the
+  // way, and the end under it by where it is let go of.
+  const toX = middleOf.x + by - from.x;
+  await dragBy(page, end, toX / 3, -by / 3, { letGo: false });
+  const under = await centerOf(end);
+  expect(
+    Math.hypot(under.x - from.x - toX / 3, under.y - from.y + by / 3),
+  ).toBeLessThan(1.5);
+  await page.mouse.move(from.x + 3 + toX, from.y - 2 - by, { steps: 6 });
+  await page.mouse.up();
   let now = await held(page, id);
   expect(from.y).toBeCloseTo(middleOf.y, 0);
   near(now.angle, 45, 1);

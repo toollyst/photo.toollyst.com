@@ -107,6 +107,19 @@ export const arrowTo = (end: Pixels, box: Size) => ({
 });
 
 /**
+ * How far an arrow reaches from its middle, its grip pulled `to` far from
+ * there. A short one's grip stands `off` from the middle, past its end:
+ * from there the end catches up, and is under the grip from twice `off` on.
+ * `was`: how far it reached as it was taken.
+ */
+export function reachOf(to: number, was: number, off: number): number {
+  if (was >= off || to >= 2 * off) return to;
+  return to <= off
+    ? (was * to) / off
+    : was + ((to - off) * (2 * off - was)) / off;
+}
+
+/**
  * The turn, in all, whose arc ends the way a place lies: evenly to both
  * sides of up. Past all the way round it is that, short of any it is `least`.
  */

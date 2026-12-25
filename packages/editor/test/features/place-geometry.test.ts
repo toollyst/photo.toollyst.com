@@ -7,6 +7,7 @@ import {
   farOf,
   heldIn,
   radiiOf,
+  reachOf,
   ringTo,
   turnTo,
   withRadius,
@@ -66,6 +67,25 @@ describe('a way', () => {
     expect(to.length).toBeCloseTo(25);
     const { x, y } = arrowEnd(to.angle, to.length, BOX);
     expect([x, y].map(Math.round)).toEqual([30, -40]);
+  });
+
+  it('short, starts from how far it was, and ends where its grip is pulled', () => {
+    // Its grip stands 36 off, its end 10.
+    expect(reachOf(36, 10, 36)).toBe(10);
+    expect(reachOf(72, 10, 36)).toBe(72);
+    expect(reachOf(200, 10, 36)).toBe(200);
+    expect(reachOf(18, 10, 36)).toBe(5);
+    expect(reachOf(0, 10, 36)).toBe(0);
+    let last = -1;
+    for (let to = 0; to < 100; to++) {
+      const reach = reachOf(to, 10, 36);
+      expect(reach).toBeGreaterThan(last);
+      expect(reach - last).toBeLessThan(2);
+      last = reach;
+    }
+    // As long as its grip stands off, or longer: it is its end.
+    expect(reachOf(40, 36, 36)).toBe(40);
+    expect(reachOf(12, 80, 36)).toBe(12);
   });
 });
 
