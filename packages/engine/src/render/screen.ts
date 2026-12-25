@@ -1,6 +1,6 @@
 import type { PixelBox } from '../retouch/pixels';
 import { showPart, wantsPart } from './part';
-import { previewAt } from './previews';
+import { previewAt, previewScale } from './previews';
 import { type PhotoState, screenOf } from './state';
 
 /*
@@ -21,8 +21,13 @@ const isDone = (photo: PhotoState) => {
   );
 };
 
-/** The view moved (or the photo is shown smaller, or in its own pixels, from now on). */
+/**
+ * The view moved (or the photo is shown smaller, or in its own pixels, from
+ * now on). A small photo is drawn whole, wherever the view is: only a long
+ * layer at work has its copy drawn (`cameMore`), a step at a time.
+ */
 export function seenMoved(photo: PhotoState) {
+  if (previewScale(photo) >= 1) return;
   redraw(photo, { part: true, copy: false });
 }
 
