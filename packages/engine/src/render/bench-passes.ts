@@ -2,18 +2,21 @@ import { BUFFER, MAP_READ } from './gpu/flags';
 
 /*
  * The G5 bench's look inside one run (E-04): how long the GPU takes over
- * each pass, by its label and the workgroups it runs (a fill's levels are
- * told apart by them), and where the CPU goes between what it asks of the
- * device. It wraps the device's own calls for the time it watches, so
- * nothing in the engine changes for it. The device has to be opened with
- * `timestamp-query` (`gpu/device.ts`'s `openWith`).
+ * each kernel, by its pipeline's label and the workgroups it runs (a
+ * fill's levels are told apart by them), and where the CPU goes between
+ * what it asks of the device. A GPU stamps passes, not what is in them: a
+ * pass begun while it watches is one of its own for every kernel, so a run
+ * watched takes longer than it does (E-24). It wraps the device's own
+ * calls for the time it watches, so nothing in the engine changes for it.
+ * The device has to be opened with `timestamp-query` (`gpu/device.ts`'s
+ * `openWith`).
  */
 
 /** `GPUBufferUsage.QUERY_RESOLVE`. */
 const QUERY_RESOLVE = 0x200;
 
 export type PassTime = {
-  /** The pass's label, and its workgroups across and down. */
+  /** The kernel's label, and its workgroups across and down. */
   pass: string;
   count: number;
   /** GPU milliseconds, all of them together. */
@@ -29,16 +32,54 @@ export type Gap = {
   ms: number;
 };
 
-/** The most passes timed: a query set holds 4096 stamps. */
-const MOST = 2048;
+/** The kernels a query set times: it holds 4096 stamps. */
+const EACH = 2048;
 /** Gaps told, in ms, at least. */
 const LEAST_GAP = 2;
 
-/** Watches `device` until `stop`, which gives the passes (the longest first) and the CPU's gaps in order. */
+/**
+ * A pass of `begin`'s encoder as its caller sees it, and to the GPU one
+ * for each kernel (`begin`), the pipeline and the groups set before it set
+ * again.
+ */
+function passPerKernel(
+  begin: (kernel: string, x?: number, y?: number) => GPUComputePassEncoder,
+): GPUComputePassEncoder {
+  let pipeline: GPUComputePipeline | null = null;
+  const groups = new Map<number, unknown[]>();
+  const run = (
+    work: (pass: GPUComputePassEncoder) => void,
+    x?: number,
+    y?: number,
+  ) => {
+    const pass = begin(pipeline?.label ?? '', x, y);
+    if (pipeline) pass.setPipeline(pipeline);
+    for (const [at, given] of groups) {
+      pass.setBindGroup(at, ...(given as [GPUBindGroup]));
+    }
+    work(pass);
+    pass.end();
+  };
+  const seen: Partial<GPUComputePassEncoder> = {
+    setPipeline: (given) => {
+      pipeline = given;
+    },
+    setBindGroup: (at: number, ...given: unknown[]) => {
+      groups.set(at, given);
+    },
+    dispatchWorkgroups: (...size) =>
+      run((pass) => pass.dispatchWorkgroups(...size), size[0], size[1] ?? 1),
+    dispatchWorkgroupsIndirect: (buffer, offset) =>
+      run((pass) => pass.dispatchWorkgroupsIndirect(buffer, offset)),
+    end: () => undefined,
+  };
+  return seen as GPUComputePassEncoder;
+}
+
+/** Watches `device` until `stop`, which gives the kernels' times (the longest first) and the CPU's gaps in order. */
 export function watchPasses(device: GPUDevice) {
-  const query = device.createQuerySet({ type: 'timestamp', count: MOST * 2 });
+  const queries: GPUQuerySet[] = [];
   const labels: string[] = [];
-  let untimed = 0;
   const events: { what: string; at: number }[] = [];
   const began = performance.now();
   const tell = (what: string) =>
@@ -52,29 +93,25 @@ export function watchPasses(device: GPUDevice) {
     tell(`encode ${descriptor?.label ?? ''}`);
     const encoder = createCommandEncoder.call(device, descriptor);
     const begin = encoder.beginComputePass;
-    encoder.beginComputePass = (given) => {
-      const k = labels.length;
-      if (k >= MOST) {
-        untimed++;
-        return begin.call(encoder, given);
-      }
-      const label = given?.label || descriptor?.label || 'pass';
-      labels.push(label);
-      const pass = begin.call(encoder, {
-        ...given,
-        timestampWrites: {
-          querySet: query,
-          beginningOfPassWriteIndex: k * 2,
-          endOfPassWriteIndex: k * 2 + 1,
-        },
+    encoder.beginComputePass = (given) =>
+      passPerKernel((kernel, x, y) => {
+        const k = labels.length;
+        const label = kernel || given?.label || descriptor?.label || 'pass';
+        labels.push(x === undefined ? label : `${label} ${x}×${y}`);
+        if (k % EACH === 0) {
+          queries.push(
+            device.createQuerySet({ type: 'timestamp', count: EACH * 2 }),
+          );
+        }
+        return begin.call(encoder, {
+          ...given,
+          timestampWrites: {
+            querySet: queries[queries.length - 1],
+            beginningOfPassWriteIndex: (k % EACH) * 2,
+            endOfPassWriteIndex: (k % EACH) * 2 + 1,
+          },
+        });
       });
-      const dispatch = pass.dispatchWorkgroups;
-      pass.dispatchWorkgroups = (x, y, z) => {
-        labels[k] = `${label} ${x}×${y ?? 1}`;
-        return dispatch.call(pass, x, y, z);
-      };
-      return pass;
-    };
     return encoder;
   };
   device.queue.submit = (buffers) => {
@@ -107,20 +144,23 @@ export function watchPasses(device: GPUDevice) {
         createBuffer,
       });
       Object.assign(device.queue, { submit, writeTexture });
-      const times = await stampsOf(device, query, labels.length);
-      query.destroy();
+      const times = await stampsOf(device, queries, labels.length);
+      for (const query of queries) query.destroy();
       return {
         passes: passTimes(labels, times),
         gaps: gapsOf(events),
-        untimed,
         ms: events[events.length - 1].at,
       };
     },
   };
 }
 
-/** The query set's first `count` pairs, read back: nanoseconds. */
-async function stampsOf(device: GPUDevice, query: GPUQuerySet, count: number) {
+/** The query sets' first `count` pairs, read back: nanoseconds. */
+async function stampsOf(
+  device: GPUDevice,
+  queries: readonly GPUQuerySet[],
+  count: number,
+) {
   if (!count) return new BigUint64Array();
   const bytes = count * 16;
   const resolved = device.createBuffer({
@@ -132,7 +172,10 @@ async function stampsOf(device: GPUDevice, query: GPUQuerySet, count: number) {
     usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
   });
   const encoder = device.createCommandEncoder();
-  encoder.resolveQuerySet(query, 0, count * 2, resolved, 0);
+  queries.forEach((query, i) => {
+    const pairs = Math.min(count - i * EACH, EACH);
+    encoder.resolveQuerySet(query, 0, pairs * 2, resolved, i * EACH * 16);
+  });
   encoder.copyBufferToBuffer(resolved, 0, read, 0, bytes);
   device.queue.submit([encoder.finish()]);
   await read.mapAsync(MAP_READ);

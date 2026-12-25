@@ -967,7 +967,7 @@ async function layerTime({
 }
 
 /**
- * One run of a layer looked into, after a warm-up: the GPU's time by pass
+ * One run of a layer looked into, after a warm-up: the GPU's time by kernel
  * and the CPU's gaps (`bench-passes.ts`). On a device of its own, opened
  * with `timestamp-query`; null where the adapter has none.
  */

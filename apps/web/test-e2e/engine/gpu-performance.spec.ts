@@ -999,7 +999,6 @@ if (wanted('passes')) {
       const name = `${row} ${size}`;
       type Watched = {
         ms: number;
-        untimed: number;
         passes: { pass: string; count: number; ms: number }[];
         gaps: { from: string; to: string; at: number; ms: number }[];
       };
@@ -1020,7 +1019,7 @@ if (wanted('passes')) {
       }
       const timed = result.passes.reduce((sum, { ms }) => sum + ms, 0);
       heading(
-        `${name}: ${result.ms} ms, ${timed.toFixed(1)} of them the GPU's in ${result.passes.reduce((sum, { count }) => sum + count, 0)} passes (${result.untimed} untimed)`,
+        `${name}: ${result.ms} ms, ${timed.toFixed(1)} of them the GPU's in ${result.passes.reduce((sum, { count }) => sum + count, 0)} kernels`,
       );
       for (const { pass, count, ms } of result.passes.slice(0, 40)) {
         console.log(`  ${pass.padEnd(44)}${`${ms}`.padStart(9)}  × ${count}`);
