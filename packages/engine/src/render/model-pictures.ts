@@ -1,16 +1,25 @@
+import {
+  type AnswerHead,
+  type AnswerPlanes,
+  joinPlanes,
+  planesIn,
+} from '../codecs/answer-file';
 import type { RgbPicture } from '../codecs/packed-picture';
 import type { Size } from '../core/types';
+import type { Keeping } from './answering';
 import { createCanvas } from './canvas';
-import { packPicture, unpackPicture } from './files';
+import { packAnswer, packPicture, unpackAnswer, unpackPicture } from './files';
 import { type Scratch, scratchNow } from './scratch';
 
 /*
- * Worker only. What models drew of whole pictures, kept by what they were
+ * Worker only. What models answered of pictures, kept by what they were
  * given: the kind of work, the model, and the SHA-256 of the picture's own
- * pixels. The same picture is never drawn twice, whoever asks: a strength
- * moved, a layer turned off and on, an undo, a proposal looked at, a
- * photo's copy. A model that works in pieces keeps each as it comes
- * (`layers/denoise`), so one that is stopped goes on where it was.
+ * pixels. The same is never asked twice, whoever asks: a strength moved, a
+ * layer turned off and on, an undo, a proposal looked at, a photo's copy.
+ * An answer is a picture (noise taken out, a hole filled, more pixels), or
+ * planes of numbers (a mask, a depth, colors: `codecs/answer-file.ts`). A
+ * model that draws in pieces keeps each as it comes (`layers/denoise`), so
+ * one that is stopped goes on where it was.
  *
  * They are pixels in the worker's one memory budget (`cache.ts`): the least
  * recently used go to the disk's scratch, as steps' pixels do, since they
@@ -33,8 +42,14 @@ export type ModelPicture = Size & {
   key: string;
   /** Its pieces while the model is at work, by their place in its order (RGB bytes). */
   pieces: Map<number, Kept>;
-  /** The whole of it, once it is all there (RGB bytes). */
+  /** The whole of it, once it is all there (RGB bytes, or its planes joined). */
   whole: Kept | null;
+  /** What its planes are, when it is no picture (its size is 0 then). */
+  head: AnswerHead | null;
+  /** Its planes as they lie in memory. */
+  planes: AnswerPlanes | null;
+  /** Whoever asked for it holds its bytes until it is drawn (`Keeping`): it may go here any time. */
+  isHeld: boolean;
   /** The file it came in, or was packed into. */
   file: Blob | null;
   /** The open photos whose layers used it. */
@@ -65,6 +80,9 @@ export function modelPicture(
       height,
       pieces: new Map(),
       whole: null,
+      head: null,
+      planes: null,
+      isHeld: false,
       // Given before its size was known: read once it is asked for.
       file: picture?.width === 0 ? picture.file : null,
       photos: picture?.photos ?? new Set(),
@@ -105,6 +123,9 @@ export function givePicture(key: string, file: Blob, photo: object) {
     height: 0,
     pieces: new Map(),
     whole: null,
+    head: null,
+    planes: null,
+    isHeld: false,
     file,
     photos: new Set([photo]),
     used: ++clock,
@@ -211,11 +232,134 @@ export async function wholeOf(
   }
 }
 
-/** The picture by `key` as a file nothing is lost in; null when it isn't all here. */
+/* ---------- answers that are no pictures ---------- */
+
+/** Keeps planes of numbers a model gave, as `key`, for `photo`. */
+export function keepPlanes(key: string, planes: AnswerPlanes, photo?: object) {
+  const known = pictures.get(key);
+  if (known?.whole || known?.file) {
+    if (photo) known.photos.add(photo);
+    return;
+  }
+  const { head, bytes } = joinPlanes(planes);
+  pictures.set(key, {
+    key,
+    width: 0,
+    height: 0,
+    pieces: new Map(),
+    whole: keptOf(bytes),
+    head,
+    planes: null,
+    isHeld: true,
+    file: null,
+    photos: new Set([...(known?.photos ?? []), ...(photo ? [photo] : [])]),
+    used: ++clock,
+  });
+  onKept();
+}
+
+/** The planes kept as `key`, `photo` holding them from now on; null when they aren't there, or can't be read. */
+async function keptPlanes(
+  key: string,
+  photo?: object,
+): Promise<AnswerPlanes | null> {
+  const known = pictures.get(key);
+  if (!known || known.width || !isWhole(known)) return null;
+  if (photo) known.photos.add(photo);
+  known.used = ++clock;
+  let bytes = known.whole && (await bytesOf(known.whole));
+  if (!bytes) {
+    known.whole = null;
+    if (!known.file) return null;
+    try {
+      const read = await unpackAnswer(known.file);
+      known.head = read.head;
+      bytes = read.bytes;
+      known.whole = keptOf(bytes);
+      onKept();
+    } catch {
+      known.file = null;
+      return null;
+    }
+  }
+  if (!known.head) return null;
+  // Read where they lie: again only once they were let go and came back.
+  const [first] = Object.values(known.planes?.planes ?? {});
+  if (first?.buffer !== bytes.buffer)
+    known.planes = planesIn(known.head, bytes);
+  return known.planes;
+}
+
+/** How a kind of answer that is planes of numbers is kept: `to` them, and `from` them again (throwing when they are of something else). */
+export function planesKept<T>({
+  to,
+  from,
+}: {
+  to: (value: T) => AnswerPlanes;
+  from: (planes: AnswerPlanes) => T;
+}): Keeping<T> {
+  const made = new WeakMap<AnswerPlanes, T>();
+  return {
+    async read(key, photo) {
+      const planes = await keptPlanes(key, photo);
+      if (!planes) return null;
+      let value = made.get(planes);
+      if (value === undefined) {
+        try {
+          value = from(planes);
+        } catch {
+          // A file of something else: it is asked again.
+          pictures.delete(key);
+          return null;
+        }
+        made.set(planes, value);
+      }
+      return value;
+    },
+    keep: (key, value, photo) => keepPlanes(key, to(value), photo),
+  };
+}
+
+/** How a kind of answer that is a picture `size` big is kept: its RGB bytes. */
+export const pictureKept = (
+  size: Size,
+): Keeping<Uint8ClampedArray<ArrayBuffer>> => ({
+  async read(key, photo) {
+    const picture = await keptPicture(key, size, photo);
+    return (
+      picture && ((await wholeOf(picture)) as Uint8ClampedArray<ArrayBuffer>)
+    );
+  },
+  keep(key, value, photo) {
+    const picture = modelPicture(key, size, photo);
+    picture.isHeld = true;
+    if (!isWhole(picture)) keepWhole(picture, value);
+  },
+});
+
+/** Whether a file is there to read: one in a work's folder goes once the work doesn't use it. */
+const isThere = (file: Blob) =>
+  file
+    .slice(0, 1)
+    .arrayBuffer()
+    .then(
+      () => true,
+      () => false,
+    );
+
+/** The answer by `key` as a file nothing is lost in; null when it isn't all here. */
 export async function pictureFile(key: string): Promise<Blob | null> {
   const picture = pictures.get(key);
   if (!picture) return null;
-  if (picture.file) return picture.file;
+  if (picture.file && (await isThere(picture.file))) return picture.file;
+  picture.file = null;
+  if (!picture.whole) return null;
+  if (picture.head) {
+    const bytes = await bytesOf(picture.whole);
+    if (!bytes) return null;
+    picture.file ??= await packAnswer(picture.head, bytes);
+    return picture.file;
+  }
   const data = await wholeOf(picture);
   if (!data) return null;
   const { width, height } = picture;
@@ -266,7 +410,9 @@ const AT_HAND = 2;
 
 /** The pictures each photo used last, whose layers may be about to read them. */
 function atHand(): Set<ModelPicture> {
-  const latest = [...pictures.values()].sort((a, b) => b.used - a.used);
+  const latest = [...pictures.values()]
+    .filter(({ isHeld }) => !isHeld)
+    .sort((a, b) => b.used - a.used);
   const left = new Map<object, number>();
   return new Set(
     latest.filter(({ photos }) =>
@@ -335,7 +481,7 @@ function toScratch(kept: Kept, scratch: Scratch) {
 const HASHED_ROWS = 512;
 const hashes = new WeakMap<ImageBitmap, Promise<string>>();
 
-const hex = (bytes: ArrayBuffer) =>
+export const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), (b) =>
     b.toString(16).padStart(2, '0'),
   ).join('');

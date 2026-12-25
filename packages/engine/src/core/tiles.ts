@@ -205,7 +205,7 @@ export function halve<T extends Pixels | LevelPixels>(pixels: T): T {
 }
 
 /** Whether any pixel is less than opaque. */
-function hasTransparency({ data }: Pixels): boolean {
+export function hasTransparency({ data }: Pixels): boolean {
   for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return true;
   return false;
 }
@@ -384,6 +384,42 @@ export function pixelSink(
     },
   };
 }
+
+/**
+ * A sink over RGB bytes `width` across: a picture's colors alone, as the
+ * model gives them, and opaque; the picture's alpha is its owner's to give
+ * it (`withAlpha` over the whole of it).
+ */
+export const colorSink = (
+  colors: Uint8ClampedArray,
+  width: number,
+): TileSink => ({
+  read: (box) => {
+    const data = new Uint8ClampedArray(box.width * box.height * 4);
+    for (let y = 0; y < box.height; y++) {
+      let from = ((box.y + y) * width + box.x) * 3;
+      let to = y * box.width * 4;
+      for (let x = 0; x < box.width; x++, from += 3, to += 4) {
+        data[to] = colors[from];
+        data[to + 1] = colors[from + 1];
+        data[to + 2] = colors[from + 2];
+        data[to + 3] = 255;
+      }
+    }
+    return { width: box.width, height: box.height, data };
+  },
+  write: (tile, x, y) => {
+    for (let row = 0; row < tile.height; row++) {
+      let from = row * tile.width * 4;
+      let to = ((y + row) * width + x) * 3;
+      for (let k = 0; k < tile.width; k++, from += 4, to += 3) {
+        colors[to] = tile.data[from];
+        colors[to + 1] = tile.data[from + 1];
+        colors[to + 2] = tile.data[from + 2];
+      }
+    }
+  },
+});
 
 /**
  * A sink over unrounded levels, `width` × `height`, clear: tiles laid as

@@ -36,7 +36,7 @@ export const renderColorize: LayerRenderer<typeof colorize.props> = async (
   canvasContext.drawImage(input, 0, 0);
   const picture = canvasContext.getImageData(0, 0, width, height);
   const pixels = { width, height, data: picture.data };
-  const ab = settings.auto ? await colorsOf(pixels, context.status) : null;
+  const ab = settings.auto ? await colorsOf(input, pixels, context) : null;
   const colored = colorizePixels(pixels, ab, settings);
   picture.data.set(colored.data);
   canvasContext.putImageData(picture, 0, 0);

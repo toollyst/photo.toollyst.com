@@ -20,6 +20,9 @@ import type { RenderContext } from '../define';
 /** Overlap of neighbouring tiles, in pixels of the photo. */
 const OVERLAP = 16;
 
+export const MISSING_MODEL =
+  'Couldn’t load the upscaler. Check your connection and try again.';
+
 /** How each model runs at each factor: which of its files, and its tiles. */
 const RUNS: Record<
   string,
@@ -74,9 +77,7 @@ export function upscaledSize(
 /** The model this device upscales with, loaded, and how it runs at `factor`. */
 export async function upscaler(factor: 2 | 4, status: RenderContext['status']) {
   const failed = () => {
-    throw new Error(
-      'Couldn’t load the upscaler. Check your connection and try again.',
-    );
+    throw new Error(MISSING_MODEL);
   };
   status('Loading the upscaler…');
   const model = await modelOf('upscale').catch(failed);

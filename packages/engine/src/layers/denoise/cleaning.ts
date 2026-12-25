@@ -23,7 +23,7 @@ import {
 import { STALE } from '../../render/state';
 import type { PixelBox } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
-import { MISSING, OVERLAP, openDenoiser, REDUCING, TILE } from './model';
+import { MISSING_MODEL, OVERLAP, openDenoiser, REDUCING, TILE } from './model';
 import { nextTile, TilePace } from './tile-order';
 
 /*
@@ -94,7 +94,7 @@ const questionOf = (input: ImageBitmap): Question => ({
   item: 'denoise',
   on: input,
   hash: () => pixelsHash(input),
-  missing: MISSING,
+  missing: MISSING_MODEL,
 });
 
 /**

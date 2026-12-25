@@ -4,6 +4,7 @@ import {
   givePicture,
   isWhole,
   keepPiece,
+  keepPlanes,
   keepWhole,
   letGoModelPictures,
   letGoOfPictures,
@@ -11,7 +12,9 @@ import {
   modelPicture,
   modelPictureBytes,
   pictureFile,
+  pictureKept,
   pieceOf,
+  planesKept,
   wholeOf,
 } from '../../src/render/model-pictures';
 import type { Scratch } from '../../src/render/scratch';
@@ -144,5 +147,110 @@ describe('what a model drew of a picture', () => {
     const lost = modelPicture(other, SIZE, photo);
     expect(await wholeOf(lost)).toBeNull();
     expect(isWhole(lost)).toBe(false);
+  });
+});
+
+describe('an answer that is no picture', () => {
+  const MASK = planesKept<Float32Array>({
+    to: (mask) => ({ about: { size: 20 }, planes: { mask } }),
+    from: ({ planes: { mask } }) => {
+      if (!(mask instanceof Float32Array) || mask.length !== 400) {
+        throw new Error('This is no mask.');
+      }
+      return mask;
+    },
+  });
+  const mask = Float32Array.from({ length: 400 }, (_, i) => Math.sin(i));
+
+  it('is read as it was given, from memory, the disk’s scratch and its file', async () => {
+    const { scratch } = disk();
+    useScratch(scratch);
+    const mine = key();
+    expect(await MASK.read(mine, photo)).toBeNull();
+    MASK.keep(mine, mask, photo);
+    const first = await MASK.read(mine, photo);
+    expect(first).toEqual(mask);
+    // The same object while it is in memory: what is made of it is kept by it.
+    expect(await MASK.read(mine, photo)).toBe(first);
+    letGoModelPictures(1e6);
+    await settle();
+    expect(modelPictureBytes()).toBe(0);
+    expect(await MASK.read(mine, photo)).toEqual(mask);
+
+    const file = (await pictureFile(mine)) as Blob;
+    letGoOfPictures(photo);
+    letGoSparePictures();
+    expect(await MASK.read(mine, photo)).toBeNull();
+    givePicture(mine, file, photo);
+    expect(await MASK.read(mine, photo)).toEqual(mask);
+    // Packed once.
+    expect(await pictureFile(mine)).toBe(file);
+  });
+
+  it('is asked again when its file is broken, empty, or of something else', async () => {
+    const other = key();
+    keepPlanes(other, { about: null, planes: { other: mask } }, photo);
+    const files = [
+      new Blob([]),
+      new Blob(['nothing of the kind']),
+      (await pictureFile(other)) as Blob,
+    ];
+    for (const file of files) {
+      const mine = key();
+      givePicture(mine, file, photo);
+      expect(await MASK.read(mine, photo)).toBeNull();
+      MASK.keep(mine, mask, photo);
+      expect(await MASK.read(mine, photo)).toEqual(mask);
+      expect(await pictureFile(mine)).not.toBe(file);
+    }
+  });
+
+  it('is packed again when the file it came in is gone from the disk', async () => {
+    const mine = key();
+    MASK.keep(mine, mask, photo);
+    const file = (await pictureFile(mine)) as Blob;
+    letGoOfPictures(photo);
+    letGoSparePictures();
+    const lost = async () => {
+      throw new Error('Gone.');
+    };
+    const part = { arrayBuffer: lost, text: lost };
+    const gone = { size: file.size, slice: () => part } as unknown as Blob;
+    // With neither its file nor its numbers there is nothing to give.
+    givePicture(mine, gone, photo);
+    expect(await pictureFile(mine)).toBeNull();
+    // Its numbers alone are enough.
+    MASK.keep(mine, mask, photo);
+    expect((await pictureFile(mine))?.size).toBe(file.size);
+  });
+
+  it('goes for good, when neither memory nor the disk has room, unless a layer shows it', async () => {
+    useScratch(disk(10).scratch);
+    const [shown, before] = [key(), key()];
+    MASK.keep(shown, mask, photo);
+    MASK.keep(before, mask, photo);
+    letGoModelPictures(1e9);
+    expect(await MASK.read(before, photo)).toEqual(mask);
+    letGoModelPictures(1e9, { inUse: new Set([shown]) });
+    expect(await MASK.read(before, photo)).toBeNull();
+    expect(await MASK.read(shown, photo)).toEqual(mask);
+    // The model says it again.
+    MASK.keep(before, mask, photo);
+    expect(await MASK.read(before, photo)).toEqual(mask);
+  });
+});
+
+describe('an answer that is a picture', () => {
+  it('is given back whole, at its size alone', async () => {
+    const mine = key();
+    const kept = pictureKept(SIZE);
+    expect(await kept.read(mine, photo)).toBeNull();
+    kept.keep(mine, bytes(3), photo);
+    expect(await kept.read(mine, photo)).toEqual(bytes(3));
+    // A photo shown smaller on this device: another picture.
+    expect(
+      await pictureKept({ width: 20, height: 15 }).read(mine, photo),
+    ).toBeNull();
+    expect(await kept.read(mine, photo)).toEqual(bytes(3));
   });
 });

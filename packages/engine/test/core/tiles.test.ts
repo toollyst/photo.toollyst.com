@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   blendTile,
+  colorSink,
   halve,
   levelSink,
   pixelSink,
@@ -201,6 +202,25 @@ describe('upscaling in tiles', () => {
     expect(alpha(64)).toBeGreaterThan(0);
     expect(alpha(64)).toBeLessThan(255);
     expect(alpha(127)).toBe(255);
+  });
+
+  it('gives the colors alone the same, the transparency put over the whole of them', async () => {
+    const picture = noise(200, 90);
+    for (let i = 3; i < picture.data.length; i += 4) {
+      picture.data[i] = (i / 4) % 200 < 120 ? 255 : (i * 7) % 256;
+    }
+    const plan = { tile: 64, overlap: 16, scale: 2, factor: 2 };
+    const whole = pixelSink(400, 180);
+    await runTiles(picture, plan, standIn(2), whole);
+    const colors = new Uint8ClampedArray(400 * 180 * 3);
+    await runTiles(picture, plan, standIn(2), colorSink(colors, 400));
+    const data = new Uint8ClampedArray(400 * 180 * 4);
+    for (let i = 0; i < 400 * 180; i++) {
+      data.set(colors.subarray(i * 3, i * 3 + 3), i * 4);
+    }
+    const laid = { width: 400, height: 180, data };
+    withAlpha(laid, picture, { x: 0, y: 0 }, 2);
+    expect(data).toEqual(whole.pixels.data);
   });
 
   it('says how far along it is: the tiles laid of all of them', async () => {

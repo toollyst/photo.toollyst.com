@@ -1,3 +1,4 @@
+import { stableStringify } from '../core/hash';
 import type { Size } from '../core/types';
 import {
   type AnswerLook,
@@ -5,6 +6,7 @@ import {
   type StepAnswer,
   slotOf,
 } from './kept-answer';
+import { hex } from './model-pictures';
 import { modelOf } from './onnx';
 
 /*
@@ -69,6 +71,12 @@ export type Question = {
   /** What the step's failure says when the device can't have the model. */
   missing: string;
 };
+
+/** Values of the document, whatever they are, as a question names them: short, and never two alike. */
+export async function digestOf(values: unknown): Promise<string> {
+  const text = new TextEncoder().encode(stableStringify(values));
+  return hex(await crypto.subtle.digest('SHA-256', text)).slice(0, 32);
+}
 
 const slotFor = (
   { kind, ask }: Question,

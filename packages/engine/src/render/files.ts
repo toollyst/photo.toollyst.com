@@ -1,4 +1,9 @@
 import {
+  type AnswerHead,
+  answerFile,
+  readAnswerFile,
+} from '../codecs/answer-file';
+import {
   assembleFloatTiff,
   type FloatPixels,
   type FloatSamples,
@@ -274,6 +279,13 @@ export async function unpackPicture(file: Blob): Promise<RgbPicture> {
   );
   return { width, height, data };
 }
+
+/** Planes a model gave, joined (`codecs/answer-file.ts`), as a file that keeps every bit, packed by a file worker. The bytes stay the caller's. */
+export const packAnswer = (head: AnswerHead, bytes: Uint8ClampedArray) =>
+  answerFile(head, bytes, deflateOnFiles);
+
+/** Such a file's planes, joined; throws when it is broken. */
+export const unpackAnswer = (file: Blob) => readAnswerFile(file, inflatedBytes);
 
 /**
  * A picture file the person opens that the platform can't decode (TIFF,

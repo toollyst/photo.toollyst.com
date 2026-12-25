@@ -1,4 +1,7 @@
+import type { Size } from '../../core/types';
+import { type Asker, answered } from '../../render/answering';
 import { createCanvas } from '../../render/canvas';
+import { hex, pictureKept } from '../../render/model-pictures';
 import { onnxSession } from '../../render/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
@@ -14,6 +17,9 @@ import type { RenderContext } from '../define';
 
 /** The model's fixed input size. */
 export const REMOVE_SIZE = 512;
+
+const MISSING_MODEL =
+  'Couldn’t load the remove model. Check your connection and try again.';
 
 /**
  * The remove model on a `REMOVE_SIZE` square: `seen` (RGB, 0–1, row by row,
@@ -31,9 +37,7 @@ export async function removeModel(
     status,
     'Loading the remove model…',
   ).catch(() => {
-    throw new Error(
-      'Couldn’t load the remove model. Check your connection and try again.',
-    );
+    throw new Error(MISSING_MODEL);
   });
   status('Removing…');
   const count = REMOVE_SIZE * REMOVE_SIZE;
@@ -66,11 +70,65 @@ export async function removeModel(
   return levels;
 }
 
-/** `picture` with the hole (1 = fill) drawn in by the model; the same size. */
+const COUNT = REMOVE_SIZE * REMOVE_SIZE;
+
+/** What the model is given: the picture (RGBA) with the hole in it clear, 512 px square. */
+type Given = Uint8ClampedArray<ArrayBuffer>;
+
+/** `picture` (a canvas) and its hole (1 = fill) as the model is given them. */
+function givenOf(picture: OffscreenCanvas, hole: Uint8Array): Given {
+  const SIZE = REMOVE_SIZE;
+  const { width, height } = picture;
+  const [, small] = createCanvas(SIZE, SIZE);
+  small.imageSmoothingQuality = 'high';
+  small.drawImage(picture, 0, 0, SIZE, SIZE);
+  const given = small.getImageData(0, 0, SIZE, SIZE).data;
+
+  // The hole at 512, grown to every pixel it touches, so none of what is
+  // removed bleeds back in from the edge.
+  const [holes, holesContext] = createCanvas(width, height);
+  const holeImage = holesContext.createImageData(width, height);
+  for (let i = 0; i < hole.length; i++)
+    holeImage.data[i * 4 + 3] = hole[i] * 255;
+  holesContext.putImageData(holeImage, 0, 0);
+  small.clearRect(0, 0, SIZE, SIZE);
+  small.drawImage(holes, 0, 0, SIZE, SIZE);
+  const inside = small.getImageData(0, 0, SIZE, SIZE).data;
+  holes.width = 0;
+  for (let i = 0; i < given.length; i += 4) {
+    if (inside[i + 3] > 0) given.fill(0, i, i + 4);
+    else given[i + 3] = 255;
+  }
+  return given;
+}
+
+/** What the model draws for that, RGB bytes. */
+async function drawnFor(
+  given: Given,
+  status: RenderContext['status'],
+): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const seen = new Float32Array(3 * COUNT);
+  const inside = new Uint8Array(COUNT);
+  for (let i = 0; i < COUNT; i++) {
+    inside[i] = given[i * 4 + 3] ? 0 : 1;
+    for (let c = 0; c < 3; c++) seen[i * 3 + c] = given[i * 4 + c] / 255;
+  }
+  return Uint8ClampedArray.from(await removeModel(seen, inside, status));
+}
+
+const KEPT = pictureKept({ width: REMOVE_SIZE, height: REMOVE_SIZE });
+
+/**
+ * `picture` with the hole (1 = fill) drawn in by the model; the same size.
+ * What the model draws is kept by what it is given: the rest of the photo
+ * may change. `ask` says which hole it is in the document's words, on a
+ * photo (or its copy) `on` big.
+ */
 export async function modelFill(
   picture: Pixels,
   hole: Uint8Array,
   status: RenderContext['status'],
+  { ask, on, asker }: { ask: string; on: Size; asker: Asker | undefined },
 ): Promise<Pixels> {
   const SIZE = REMOVE_SIZE;
   const { width, height } = picture;
@@ -80,32 +138,30 @@ export async function modelFill(
     0,
     0,
   );
+  let given: Given | null = null;
+  const giving = () => {
+    given ??= givenOf(full, hole);
+    return given;
+  };
+  const drawn = await answered(
+    {
+      kind: 'erase',
+      item: 'erase',
+      ask,
+      on,
+      hash: async () => {
+        const digest = await crypto.subtle.digest('SHA-256', giving());
+        return `${SIZE}x${SIZE}-${hex(digest)}`;
+      },
+      missing: MISSING_MODEL,
+    },
+    asker,
+    KEPT,
+    () => drawnFor(giving(), status),
+  );
   const [small, smallContext] = createCanvas(SIZE, SIZE);
-  smallContext.imageSmoothingQuality = 'high';
-  smallContext.drawImage(full, 0, 0, SIZE, SIZE);
-  const seenBytes = smallContext.getImageData(0, 0, SIZE, SIZE).data;
-
-  // The hole at 512, grown to every pixel it touches, so none of what is
-  // removed bleeds back in from the edge.
-  const [holes, holesContext] = createCanvas(width, height);
-  const holeImage = holesContext.createImageData(width, height);
-  for (let i = 0; i < hole.length; i++)
-    holeImage.data[i * 4 + 3] = hole[i] * 255;
-  holesContext.putImageData(holeImage, 0, 0);
-  smallContext.clearRect(0, 0, SIZE, SIZE);
-  smallContext.drawImage(holes, 0, 0, SIZE, SIZE);
-  const holeSeen = smallContext.getImageData(0, 0, SIZE, SIZE).data;
-
-  const count = SIZE * SIZE;
-  const seen = new Float32Array(3 * count);
-  const inside = new Uint8Array(count);
-  for (let i = 0; i < count; i++) {
-    inside[i] = holeSeen[i * 4 + 3] > 0 ? 1 : 0;
-    for (let c = 0; c < 3; c++) seen[i * 3 + c] = seenBytes[i * 4 + c] / 255;
-  }
-  const drawn = await removeModel(seen, inside, status);
   const filled = smallContext.createImageData(SIZE, SIZE);
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < COUNT; i++) {
     for (let c = 0; c < 3; c++) filled.data[i * 4 + c] = drawn[i * 3 + c];
     filled.data[i * 4 + 3] = 255;
   }
@@ -114,6 +170,5 @@ export async function modelFill(
   fullContext.drawImage(small, 0, 0, width, height);
   const back = fullContext.getImageData(0, 0, width, height);
   full.width = 0;
-  holes.width = 0;
   return { width, height, data: back.data };
 }
