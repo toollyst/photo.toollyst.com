@@ -172,7 +172,11 @@ const documents = createDocumentWriter({
 function handleBridge() {
   handlePartWrites();
   const files = createDiskFiles(join(app.getPath('userData'), 'files'));
-  handle(CHANNELS.files.read, (_, path: string) => files.read(path));
+  handle(CHANNELS.files.open, (_, path: string) => files.open(path));
+  handle(CHANNELS.files.read, (_, path: string, at: number, modified: number) =>
+    files.read(path, at, modified),
+  );
+  handle(CHANNELS.files.size, (_, path: string) => files.size(path));
   handle(CHANNELS.files.write, (_, path: string, data: Uint8Array | string) =>
     files.write(path, data),
   );

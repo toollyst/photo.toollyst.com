@@ -4,7 +4,10 @@
 
 export const CHANNELS = {
   files: {
+    open: 'files:open',
+    /** window → main: the next part of a file it opened. */
     read: 'files:read',
+    size: 'files:size',
     write: 'files:write',
     /** window → main: start writing a large file, its parts sent after. */
     startWrite: 'files:start-write',

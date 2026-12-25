@@ -26,7 +26,7 @@ import {
 } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
-import { type DesktopFiles, type DiskPhoto, PART } from '../src/bridge';
+import { type DesktopFiles, type DiskFile, PART } from '../src/bridge';
 
 export {
   CLAUDE_BUNDLE_ID,
@@ -35,6 +35,53 @@ export {
 } from './claude-desktop';
 export { createMachineInfo } from './machine';
 export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
+
+/**
+ * A file as it is now with at most a part of it, from byte `from`: what is
+ * read is of the very file told of, though another is put in its place
+ * meanwhile. Null when it is not the one asked for (`modified`).
+ */
+async function readPart(
+  full: string,
+  from: number,
+  modified?: number,
+): Promise<DiskFile | null> {
+  const handle = await open(full, 'r');
+  try {
+    const { size, mtimeMs } = await handle.stat();
+    if (modified !== undefined && mtimeMs !== modified) return null;
+    const data = new Uint8Array(Math.max(0, Math.min(PART, size - from)));
+    let read = 0;
+    while (read < data.length) {
+      const { bytesRead } = await handle.read(
+        data,
+        read,
+        data.length - read,
+        from + read,
+      );
+      if (!bytesRead) break;
+      read += bytesRead;
+    }
+    return {
+      name: basename(full),
+      size,
+      modified: mtimeMs,
+      data: read === data.length ? data : data.slice(0, read),
+    };
+  } finally {
+    await handle.close();
+  }
+}
+
+/** The next part of a file opened, from byte `at`; null when it is another by now, or no more of it is there. */
+async function nextPart(
+  full: string,
+  at: number,
+  modified: number,
+): Promise<Uint8Array | null> {
+  const part = await readPart(full, Number(at), modified).catch(() => null);
+  return part?.data.length ? part.data : null;
+}
 
 export function createDiskFiles(root: string): Omit<
   DesktopFiles,
@@ -70,16 +117,23 @@ export function createDiskFiles(root: string): Omit<
   };
 
   return {
-    async read(path) {
+    async open(path) {
+      const full = at(path);
       try {
-        return new Uint8Array(await readFile(at(path)));
+        return (await stat(full)).isFile() ? await readPart(full, 0) : null;
       } catch (error) {
-        if (
-          missing(error) ||
-          (error as NodeJS.ErrnoException).code === 'EISDIR'
-        ) {
-          return null;
-        }
+        if (missing(error)) return null;
+        throw error;
+      }
+    },
+    read: async (path, from, modified) => nextPart(at(path), from, modified),
+    async size(path) {
+      const full = at(path);
+      try {
+        const info = await stat(full);
+        return info.isFile() ? info.size : null;
+      } catch (error) {
+        if (missing(error)) return null;
         throw error;
       }
     },
@@ -370,34 +424,12 @@ export function createPhotoKeeper(listFile: string) {
     });
     return waiting;
   };
-  /** The file remembered at `path`; null when it is gone or never was. */
+  /** Where the file remembered at `path` is; null when it is gone or never was. */
   const found = async (path: string) => {
     const full = resolve(String(path));
     if (!(await load()).has(full)) return null;
     const info = await stat(full).catch(() => null);
-    return info?.isFile() ? { full, info } : null;
-  };
-  /** At most a part of a file, from byte `from`. */
-  const partOf = async (full: string, from: number) => {
-    const handle = await open(full, 'r');
-    try {
-      const { size } = await handle.stat();
-      const data = new Uint8Array(Math.max(0, Math.min(PART, size - from)));
-      let read = 0;
-      while (read < data.length) {
-        const { bytesRead } = await handle.read(
-          data,
-          read,
-          data.length - read,
-          from + read,
-        );
-        if (!bytesRead) break;
-        read += bytesRead;
-      }
-      return read === data.length ? data : data.slice(0, read);
-    } finally {
-      await handle.close();
-    }
+    return info?.isFile() ? full : null;
   };
   return {
     /** A photo the app was asked to open: the window may remember it. */
@@ -420,19 +452,9 @@ export function createPhotoKeeper(listFile: string) {
       return full;
     },
     /** The photo as it is now, or null when it is gone or not remembered. */
-    async open(path: string): Promise<DiskPhoto | null> {
-      const photo = await found(path);
-      if (!photo) return null;
-      const { full, info } = photo;
-      const data = await partOf(full, 0).catch(() => null);
-      return (
-        data && {
-          name: basename(full),
-          size: info.size,
-          modified: info.mtimeMs,
-          data,
-        }
-      );
+    async open(path: string): Promise<DiskFile | null> {
+      const full = await found(path);
+      return full ? readPart(full, 0).catch(() => null) : null;
     },
     /** Its next part, from byte `at`; null when it is no longer the file opened. */
     async read(
@@ -440,10 +462,8 @@ export function createPhotoKeeper(listFile: string) {
       at: number,
       modified: number,
     ): Promise<Uint8Array | null> {
-      const photo = await found(path);
-      if (photo?.info.mtimeMs !== modified) return null;
-      const data = await partOf(photo.full, Number(at)).catch(() => null);
-      return data?.length ? data : null;
+      const full = await found(path);
+      return full ? nextPart(full, at, modified) : null;
     },
     /** Whether it is still there. */
     has: async (path: string) => !!(await found(path)),

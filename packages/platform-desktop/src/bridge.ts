@@ -9,8 +9,12 @@ import type {
 
 /** The app's data folder, by path with `/` between folders. */
 export type DesktopFiles = {
-  /** The file's bytes, or null when there is none. */
-  read(path: string): Promise<Uint8Array | null>;
+  /** The file as it is now, its first part with it; null when there is none. */
+  open(path: string): Promise<DiskFile | null>;
+  /** The next part of it, from byte `at`; null when it is no longer the file opened (`modified`). */
+  read(path: string, at: number, modified: number): Promise<Uint8Array | null>;
+  /** Bytes it takes, none of it read; null when there is none. */
+  size(path: string): Promise<number | null>;
   /** Writes the whole file, making its folders. */
   write(path: string, data: Uint8Array | string): Promise<void>;
   /**
@@ -119,10 +123,10 @@ export type OpenedFile = {
 };
 
 /**
- * A photo on disk as the app opened it: the file's size and its first part.
- * The rest is read a part at a time (`DesktopPhotos.read`).
+ * A file on disk as the app opened it: its size and its first part. The
+ * rest is read a part at a time (`DesktopFiles.read`, `DesktopPhotos.read`).
  */
-export type DiskPhoto = {
+export type DiskFile = {
   name: string;
   size: number;
   modified: number;
@@ -142,7 +146,7 @@ export type DesktopPhotos = {
    */
   remember(file: File, openedPath: string | null): Promise<string | null>;
   /** The photo as it is now; null when it is gone or not remembered. */
-  open(path: string): Promise<DiskPhoto | null>;
+  open(path: string): Promise<DiskFile | null>;
   /**
    * The next part of it, from byte `at`; null when it is no longer the file
    * opened (`modified`).

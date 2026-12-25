@@ -43,6 +43,7 @@ export function createMemoryFileStore(): FileStore {
     async read(path) {
       return files.get(join(path)) ?? null;
     },
+    size: async (path) => files.get(join(path))?.size ?? null,
     async write(path, data) {
       const key = join(path);
       const name = parts(path).at(-1) ?? '';

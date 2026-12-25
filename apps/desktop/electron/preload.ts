@@ -62,7 +62,10 @@ const errorText = (error: unknown) =>
 
 const bridge: DesktopBridge = {
   files: {
-    read: (path) => ipcRenderer.invoke(CHANNELS.files.read, path),
+    open: (path) => ipcRenderer.invoke(CHANNELS.files.open, path),
+    read: (path, at, modified) =>
+      ipcRenderer.invoke(CHANNELS.files.read, path, at, modified),
+    size: (path) => ipcRenderer.invoke(CHANNELS.files.size, path),
     write: (path, data) => ipcRenderer.invoke(CHANNELS.files.write, path, data),
     startWrite: (path) => ipcRenderer.invoke(CHANNELS.files.startWrite, path),
     remove: (path) => ipcRenderer.invoke(CHANNELS.files.remove, path),

@@ -135,6 +135,10 @@ export async function readOpfsFile(path: string): Promise<File | null> {
   }
 }
 
+/** Bytes a file takes; null when there is none (nothing of it is read). */
+export const opfsFileSize = async (path: string): Promise<number | null> =>
+  (await readOpfsFile(path))?.size ?? null;
+
 export async function removeOpfsEntry(path: string): Promise<void> {
   const parts = split(path);
   const dir = await getDirectory(parts.slice(0, -1), false);

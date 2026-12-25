@@ -61,6 +61,7 @@ const store: FileStore = {
     const blob = kept.get(path);
     return blob ? new File([blob], path) : null;
   },
+  size: async (path) => kept.get(path)?.size ?? null,
   write: async (path, data) => {
     const holding = held;
     holding?.began();

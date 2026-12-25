@@ -10,6 +10,8 @@ export interface FileStore {
   /** Asks the device not to clear the files under storage pressure. */
   persist(): Promise<boolean>;
   read(path: string): Promise<File | null>;
+  /** Bytes a file takes, none of it read; null when there is none there. */
+  size(path: string): Promise<number | null>;
   /** Writes the whole file (text is UTF-8), making its folders. */
   write(path: string, data: Blob | string): Promise<void>;
   /** Removes a file or a folder with everything in it; fine when missing. */

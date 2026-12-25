@@ -97,6 +97,55 @@ it('writes a large file a part at a time, a small one at once', async () => {
   expect(readdirSync(join(root, 'luts')).sort()).toEqual(['large', 'small']);
 });
 
+it('reads a large file a part at a time, and again when another is put in its place', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'photo-files-'));
+  const files = createDiskFiles(root);
+  /** The size of every part that crossed. */
+  const crossed: number[] = [];
+  let change: (() => Promise<void>) | null = null;
+  const store = createDesktopFileStore(
+    {
+      ...files,
+      open: async (path) => {
+        const file = await files.open(path);
+        crossed.push(file?.data.length ?? 0);
+        return file;
+      },
+      read: async (path, at, modified) => {
+        await change?.();
+        change = null;
+        const part = await files.read(path, at, modified);
+        crossed.push(part?.length ?? 0);
+        return part;
+      },
+      startWrite: async () => 0,
+    },
+    partWrites().parts,
+  );
+  const size = PART * 2 + 7;
+  await files.write(
+    'models/sky/model.onnx',
+    new Uint8Array(size).map((_, i) => i % 251),
+  );
+  const file = await store.read('models/sky/model.onnx');
+  expect(crossed).toEqual([PART, PART, 7]);
+  expect([file?.name, file?.size]).toEqual(['model.onnx', size]);
+  expect(new Uint8Array((await file?.arrayBuffer()) ?? [])[size - 1]).toBe(
+    (size - 1) % 251,
+  );
+
+  change = () =>
+    files.write('models/sky/model.onnx', new Uint8Array(3).fill(9));
+  const now = await store.read('models/sky/model.onnx');
+  expect([...new Uint8Array((await now?.arrayBuffer()) ?? [])]).toEqual([
+    9, 9, 9,
+  ]);
+  // What it takes is told without a byte of it.
+  crossed.length = 0;
+  expect(await store.size('models/sky/model.onnx')).toBe(3);
+  expect(crossed).toEqual([]);
+});
+
 it('leaves the file there was when a part of the new one fails', async () => {
   const root = mkdtempSync(join(tmpdir(), 'photo-files-'));
   const files = createDiskFiles(root);
@@ -124,7 +173,9 @@ it('leaves the file there was when a part of the new one fails', async () => {
 
 it('names nothing outside the data folder', async () => {
   const files = createDiskFiles(mkdtempSync(join(tmpdir(), 'photo-files-')));
-  await expect(files.read('../secret')).rejects.toThrow(/Not a path/);
+  await expect(files.open('../secret')).rejects.toThrow(/Not a path/);
+  await expect(files.read('../secret', 0, 0)).rejects.toThrow(/Not a path/);
+  await expect(files.size('../secret')).rejects.toThrow(/Not a path/);
   await expect(files.write('a/../../b', 'x')).rejects.toThrow(/Not a path/);
   await expect(files.remove('..')).rejects.toThrow(/Not a path/);
 });

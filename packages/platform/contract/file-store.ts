@@ -61,6 +61,19 @@ export function fileStoreContract(name: string, make: () => FileStore) {
       expect(await make().read('missing/file')).toBeNull();
     });
 
+    it('tells the size of a file, as it is now, and null for none', async () => {
+      const files = make();
+      expect(await files.size('models/sky/model.onnx')).toBeNull();
+      await files.write('models/sky/model.onnx', new Blob(['12345']));
+      expect(await files.size('models/sky/model.onnx')).toBe(5);
+      await files.write('models/sky/model.onnx', '');
+      expect(await files.size('models/sky/model.onnx')).toBe(0);
+      // A folder is no file.
+      expect(await files.size('models/sky')).toBeNull();
+      await files.remove('models');
+      expect(await files.size('models/sky/model.onnx')).toBeNull();
+    });
+
     it('lists the folders in a folder, not its files', async () => {
       const files = make();
       await files.write('photos/b/meta.json', new Blob(['b']));

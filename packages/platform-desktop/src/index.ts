@@ -12,7 +12,12 @@ import {
   type Settings,
 } from '@photo/platform';
 
-import { type DesktopBridge, type DesktopPartWrites, PART } from './bridge';
+import {
+  type DesktopBridge,
+  type DesktopPartWrites,
+  type DiskFile,
+  PART,
+} from './bridge';
 import { createDesktopLocalFonts } from './local-fonts';
 import { createDesktopMachine } from './machine';
 
@@ -22,7 +27,7 @@ export type {
   DesktopMachine,
   DesktopPartWrites,
   DesktopPhotos,
-  DiskPhoto,
+  DiskFile,
   OpenedFile,
 } from './bridge';
 export { PART } from './bridge';
@@ -61,9 +66,35 @@ async function sendParts(parts: DesktopPartWrites, id: number, data: Blob) {
 }
 
 /**
+ * A file on disk, read a part at a time (never held in one buffer of the
+ * window); again from the start when it changed on the way, a few times at
+ * most. Null when it is gone.
+ */
+async function wholeFile(
+  open: () => Promise<DiskFile | null>,
+  read: (at: number, modified: number) => Promise<Uint8Array | null>,
+): Promise<File | null> {
+  for (let tries = 0; tries < 5; tries++) {
+    const file = await open();
+    if (!file) return null;
+    const { name, size, modified } = file;
+    const parts: Blob[] = [];
+    let part: Uint8Array | null = file.data;
+    let at = 0;
+    while (part) {
+      parts.push(new Blob([part as Uint8Array<ArrayBuffer>]));
+      at += part.length;
+      if (at >= size) return new File(parts, name, { lastModified: modified });
+      part = await read(at, modified);
+    }
+  }
+  return null;
+}
+
+/**
  * Files in the app's data folder: a large one (a LUT's table, a baked
- * layer) in parts, so writing it holds the window no longer than a part
- * takes to cross. Writes of one file land in the order they were asked,
+ * layer, a model) in parts, so writing or reading it holds the window no
+ * longer than a part takes to cross. Writes of one file land in the order they were asked,
  * whatever their sizes.
  */
 export function createDesktopFileStore(
@@ -85,12 +116,12 @@ export function createDesktopFileStore(
     available: async () => true,
     // Nothing clears an app's data folder under pressure.
     persist: async () => true,
-    async read(path) {
-      const data = await files.read(path);
-      if (!data) return null;
-      const name = path.split('/').filter(Boolean).at(-1) ?? '';
-      return new File([data as Uint8Array<ArrayBuffer>], name);
-    },
+    read: (path) =>
+      wholeFile(
+        () => files.open(path),
+        (at, modified) => files.read(path, at, modified),
+      ),
+    size: (path) => files.size(path),
     write: (path, data) =>
       inOrder(path, async () =>
         typeof data !== 'string' && data.size > PART
@@ -121,7 +152,9 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     return started.path;
   };
   const files: DesktopBridge['files'] = {
-    read: (path) => bridge().files.read(path),
+    open: (path) => bridge().files.open(path),
+    read: (path, at, modified) => bridge().files.read(path, at, modified),
+    size: (path) => bridge().files.size(path),
     write: (path, data) => bridge().files.write(path, data),
     startWrite: (path) => bridge().files.startWrite(path),
     remove: (path) => bridge().files.remove(path),
@@ -132,28 +165,6 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     write: (id, part) => bridge().parts.write(id, part),
     finish: (id) => bridge().parts.finish(id),
     abort: (id) => bridge().parts.abort(id),
-  };
-  /**
-   * A remembered photo's file, read a part at a time (never held in one
-   * buffer of the window); again from the start when it changed on the way,
-   * a few times at most.
-   */
-  const openPhoto = async (path: string): Promise<File | null> => {
-    for (let tries = 0; tries < 5; tries++) {
-      const photo = await bridge().photos.open(path);
-      if (!photo) return null;
-      const { name, size, modified } = photo;
-      const read: Blob[] = [];
-      let part: Uint8Array | null = photo.data;
-      let at = 0;
-      while (part) {
-        read.push(new Blob([part as Uint8Array<ArrayBuffer>]));
-        at += part.length;
-        if (at >= size) return new File(read, name, { lastModified: modified });
-        part = await bridge().photos.read(path, at, modified);
-      }
-    }
-    return null;
   };
   const opened = openedFilesQueue();
   let listening = false;
@@ -196,7 +207,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       remember: (file) =>
         bridge().photos.remember(file, paths.get(file) ?? null),
       async open(ref) {
-        return (await openPhoto(ref)) ?? 'missing';
+        const file = await wholeFile(
+          () => bridge().photos.open(ref),
+          (at, modified) => bridge().photos.read(ref, at, modified),
+        );
+        return file ?? 'missing';
       },
       has: (ref) => bridge().photos.has(ref),
       // An app reads what the person let it, without asking again.
