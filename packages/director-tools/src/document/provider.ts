@@ -20,6 +20,7 @@ import { geotagTools } from './geotag';
 import { guideTools } from './guides';
 import { layerTools } from './layer';
 import { libraryTools } from './library';
+import { lutTools } from './luts';
 import { measureTools } from './measure';
 import { peopleTools } from './people';
 import { photoTools } from './photos';
@@ -79,6 +80,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...textTools(deps),
         ...swatchTools(deps),
         ...sharedLibraryTools(deps),
+        ...lutTools(deps),
         ...fontTools(deps),
         ...findTextTools(deps),
         ...cullingTools(deps),

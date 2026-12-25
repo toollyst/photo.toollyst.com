@@ -32,7 +32,7 @@ import type {
   Speller,
   SyncPart,
 } from '@photo/doc';
-import type { CullReading, FontAxes, LensProfile } from '@photo/engine';
+import type { CullReading, FontAxes, LensProfile, Lut } from '@photo/engine';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -461,6 +461,30 @@ export type SharedLibrary = {
   removeFromSharedLibrary(ids: readonly string[]): Promise<boolean>;
 };
 
+/** A LUT the person keeps on the device: where its file is, never a copy of it. */
+export type KeptLutView = {
+  id: string;
+  /** Its file's name. */
+  name: string;
+  /** Its file's TITLE, when it has one. */
+  title?: string;
+  /** The folders it was in, from the one picked down; empty for one added on its own. */
+  folder: string;
+  star?: boolean;
+};
+
+/** The LUTs the person keeps, to put on photos (`lutPlace`, `putLut`). */
+export type KeptLuts = {
+  keptLuts(): Promise<KeptLutView[]>;
+  /** One whole, from its file; null when that isn't where it was. Throws what is wrong with it, or when the call is canceled. */
+  openKeptLut(
+    context: ToolContext,
+    id: string,
+  ): Promise<{ lut: Lut; assets: Record<string, Blob> } | null>;
+  /** One was put on: it is among those used last. */
+  lutUsed(id: string): void;
+};
+
 /** A font installed on the device, as the window lists it. */
 export type InstalledFontView = {
   /** Its PostScript name. */
@@ -567,6 +591,7 @@ export type DocumentDeps = Editing &
   RecentWorks &
   Library &
   SharedLibrary &
+  KeptLuts &
   InstalledFonts &
   LensProfiles &
   TextChecking &

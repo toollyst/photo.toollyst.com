@@ -1,5 +1,5 @@
 import type { WorkspaceDeps } from '@photo/director-tools';
-import { usePhotoStore, usePicked } from '@photo/editor';
+import { isReference, usePhotoStore, usePicked } from '@photo/editor';
 import { windowCapture } from '@photo/editor/platform';
 
 import { base64OfBytes } from '../lib/render';
@@ -33,7 +33,11 @@ export function workspaceDeps(photos: WorkspaceDeps['photos']): WorkspaceDeps {
       store.openPhoto(photoId);
     },
     close(_context, photoId) {
-      usePhotoStore.getState().removePhoto(photoId);
+      const { closeTab, removePhoto } = usePhotoStore.getState();
+      // Another open photo takes its colors: it stays for that one, out of
+      // sight, as a person's close leaves it.
+      if (isReference(photoId)) closeTab(photoId);
+      else removePhoto(photoId);
     },
     ...(capture
       ? {

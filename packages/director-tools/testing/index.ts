@@ -100,6 +100,7 @@ import type {
   WorkspaceDeps,
   WorkspaceView,
 } from '../src';
+import type { KeptLutView } from '../src/document/deps';
 
 /**
  * A face's kept points (`facePoints`) for a face centred at `x`, `y` (0–1),
@@ -184,6 +185,10 @@ export const TRACED_SVG = `<?xml version="1.0" encoding="UTF-8"?>
 /** A photo's levels: more than one of them. */
 const BINS = Uint32Array.from({ length: 256 }, (_, v) =>
   v % 100 === 9 ? 1 : 0,
+);
+/** An empty canvas's: one. */
+const ONE_BIN = Uint32Array.from({ length: 256 }, (_, v) =>
+  v === 255 ? 3 : 0,
 );
 const EMPTY: PhotoDocument = {
   steps: [],
@@ -281,6 +286,12 @@ export type MemoryWindow = DocumentDeps &
     exportLogos: Map<string, string>;
     /** Why keeping export presets fails, as a full disk; null when it doesn't. */
     exportPresetsFailing: string | null;
+    /** The LUTs kept on the device; `gone`: its file isn't where it was. */
+    luts: (KeptLutView & { gone?: boolean })[];
+    /** Those used, by id, in order. */
+    lutsUsed: string[];
+    /** Photos with no photo at their bottom: an empty canvas. */
+    blanks: Set<string>;
     /** The library kept on the device. */
     library: DocumentLibrary;
     /** The files its styles name, by asset id (and a font's name). */
@@ -448,6 +459,9 @@ export function createMemoryWindow(
     presets: [],
     exportLogos: new Map(),
     exportPresetsFailing: null,
+    luts: [],
+    lutsUsed: [],
+    blanks: new Set(),
     library: {},
     libraryFiles: new Map(),
     developPresets_: [],
@@ -715,6 +729,17 @@ export function createMemoryWindow(
     forgetWord(word) {
       learned = learned.filter((each) => each !== word);
     },
+    keptLuts: async () => window.luts.map(({ gone: _, ...lut }) => lut),
+    async openKeptLut(_context, id) {
+      const lut = window.luts.find((each) => each.id === id);
+      if (!lut || lut.gone) return null;
+      const asset = `lut-${id}`;
+      return {
+        lut: { name: lut.name, asset },
+        assets: { [asset]: new Blob([id]) },
+      };
+    },
+    lutUsed: (id) => void window.lutsUsed.push(id),
     sharedLibrary: async () => libraryEntries(window.library),
     async sharedLibraryItems(ids) {
       const items = structuredClone(libraryPart(window.library, ids));
@@ -1179,10 +1204,10 @@ export function createMemoryWindow(
         // The photo is one color, wherever it is read.
         patch: async () => ports.pixels(EMPTY, 8),
         openedLevels: async () => ({
-          luma: BINS,
-          red: BINS,
-          green: BINS,
-          blue: BINS,
+          luma: window.blanks.has(photoId) ? ONE_BIN : BINS,
+          red: window.blanks.has(photoId) ? ONE_BIN : BINS,
+          green: window.blanks.has(photoId) ? ONE_BIN : BINS,
+          blue: window.blanks.has(photoId) ? ONE_BIN : BINS,
           shown: 3,
           read: 3,
           shadows: 0,

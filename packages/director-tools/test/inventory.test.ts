@@ -716,6 +716,11 @@ const CAPABILITIES: {
     names: ['"save"', '"use"', 'kinds'],
   },
   {
+    what: 'the LUTs kept on the device, found and put on by name',
+    tool: 'luts',
+    names: ['"list"', '"use"', 'find', 'folder'],
+  },
+  {
     what: 'a lens’s measured profile: distortion, fringes and vignetting undone',
     tool: 'copy_to_all_photos',
     names: [

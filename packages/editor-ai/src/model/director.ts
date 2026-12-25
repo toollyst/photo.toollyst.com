@@ -41,6 +41,7 @@ import {
   findPeopleInPhotos,
   forgetWord,
   frameSettled,
+  groupName,
   importPhotos,
   installedFonts,
   isAudioFile,
@@ -52,17 +53,21 @@ import {
   keepInSharedLibrary,
   keepMetadataPresets,
   keepPhotoSnapshots,
+  keptLuts,
   keywordList,
   layerFrame,
   learnedWords,
   learnWord,
   levelsOf,
+  loadLutLibrary,
   loadWorks,
   measureSelection,
   metadataPresets,
   newCanvas,
+  noteLutUsed,
   openAudio,
   openFont,
+  openLut,
   openPdfFiles,
   openPhotoFiles,
   openPsd,
@@ -396,6 +401,25 @@ const documentDeps: DocumentDeps = {
   sharedLibraryItems,
   keepInSharedLibrary,
   removeFromSharedLibrary,
+  async keptLuts() {
+    await loadLutLibrary();
+    return keptLuts().map((lut) => ({
+      id: lut.id,
+      name: lut.name,
+      ...(lut.title ? { title: lut.title } : {}),
+      folder: groupName(lut),
+      ...(lut.star ? { star: true } : {}),
+    }));
+  },
+  openKeptLut(context, id) {
+    const stop = new AbortController();
+    const canceled = () => stop.abort();
+    context.signal.addEventListener('abort', canceled, { once: true });
+    return openLut(id, stop.signal).finally(() =>
+      context.signal.removeEventListener('abort', canceled),
+    );
+  },
+  lutUsed: noteLutUsed,
   installedFonts,
   fontAxes: variableFontAxes,
   async lensProfile(photoId, lens) {
