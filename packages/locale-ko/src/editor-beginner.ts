@@ -59,8 +59,8 @@ export const editorBeginner: Messages = {
   Now: '지금',
   'Compare: hold to see before, press for both':
     '비교: 누르고 있으면 전, 누르면 함께',
-  'Before, while held': '누르고 있는 동안 전',
-  'Without the value you are on, while held': '누르고 있는 동안 그 값 빼고',
+  'Before, while held': '누르는 동안 전',
+  'Without a value, while held': '누르는 동안 그 값 빼고',
   'Before and after, side by side': '전후 나란히',
   'In one, by a line': '선으로 나누기',
   'Side by side': '좌우 나란히',

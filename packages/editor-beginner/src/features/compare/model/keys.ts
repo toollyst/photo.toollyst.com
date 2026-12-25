@@ -11,7 +11,7 @@ export const COMPARE_KEYS = {
   /** Held on a value: the photo without it. */
   without: {
     id: 'view.without',
-    what: msg('Without the value you are on, while held'),
+    what: msg('Without a value, while held'),
     keys: ['alt+\\'],
   },
   beside: {
