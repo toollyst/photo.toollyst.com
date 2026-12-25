@@ -7,7 +7,7 @@ import { edgeMoved } from '../../../src/selection/edging/move';
 import { finish } from '../../../src/selection/edging/plane';
 import { Specks } from '../../../src/selection/edging/specks';
 import { smooth } from '../../../src/selection/modify';
-import { edgeAlong, inCells, partOf, whole } from './scenes';
+import { edgeAlong, inCells, partOf, unlike, whole } from './scenes';
 
 const [W, H] = [1300, 900];
 
@@ -72,9 +72,9 @@ describe('an edge moved', () => {
 
   it('by nothing, and all in or all out, is as it was', () => {
     const mask = shape(round, 40);
-    expect(finish(edgeMoved(mask, 0))).toEqual(new Uint8Array(mask.data));
+    expect(unlike(finish(edgeMoved(mask, 0)), mask.data)).toBe(0);
     const all = whole(new Uint8Array(W * H).fill(255), W, H);
-    expect(finish(edgeMoved(all, -30))).toEqual(all.data);
+    expect(unlike(finish(edgeMoved(all, -30)), all.data)).toBe(0);
   });
 
   it('says the same of a part as of the whole', () => {
@@ -296,7 +296,7 @@ describe('specks', () => {
 
   it('none asked for, the mask is as it was', () => {
     const mask = cells([[5, 5, 1, 1]]);
-    expect(new Specks(mask).without(0)).toEqual(new Uint8Array(mask.data));
+    expect(unlike(new Specks(mask).without(0), mask.data)).toBe(0);
   });
 });
 
@@ -308,8 +308,7 @@ describe('contrast', () => {
     const now = across(out, 120);
     expect(now.width).toBeLessThan(was.width / 5);
     expect(Math.abs(now.half - was.half)).toBeLessThan(0.3);
-    expect(firmer(new Uint8Array(mask.data), 0)).toEqual(
-      new Uint8Array(mask.data),
-    );
+    const as = firmer(new Uint8Array(mask.data), 0);
+    expect(unlike(as, mask.data)).toBe(0);
   });
 });

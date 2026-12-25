@@ -227,6 +227,13 @@ export function partOf(
   return { data, ...box, of: mask.of };
 }
 
+/** How many bytes two masks differ in: `toEqual` takes seconds over a million. */
+export function unlike(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  let many = Math.abs(a.length - b.length);
+  for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) many++;
+  return many;
+}
+
 /** How far a mask is from the truth, on average, over some pixels (0–1). */
 export function errorOver(
   mask: ArrayLike<number>,

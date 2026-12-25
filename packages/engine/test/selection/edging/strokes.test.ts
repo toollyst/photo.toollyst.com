@@ -18,6 +18,7 @@ import {
   inCells,
   readerOf,
   type Scene,
+  unlike,
 } from './scenes';
 
 const { width: W, height: H } = HAIR;
@@ -101,9 +102,8 @@ describe('an edge found again under a brush', () => {
       expect(off(once)).toBeLessThan(before);
       expect(off(thrice)).toBeLessThan(before * 0.4);
       // Another time finds no more.
-      expect(painted(scene, bare, [stroke, stroke, stroke, stroke])).toEqual(
-        thrice,
-      );
+      const again = painted(scene, bare, [stroke, stroke, stroke, stroke]);
+      expect(unlike(again, thrice)).toBe(0);
       // Where the mask was about right it is better still.
       expect(off(painted(scene, cells, [stroke]))).toBeLessThan(off(cells) / 2);
     },
@@ -114,10 +114,10 @@ describe('an edge found again under a brush', () => {
     const stroke = arc('find', 38, 28);
     const over = arc('back', 60, 28, 0.02, 0.98);
     const once = painted(scene, bare, [stroke]);
-    expect(painted(scene, bare, [stroke, stroke, stroke, over])).toEqual(
-      new Uint8Array(bare),
-    );
-    expect(painted(scene, bare, [stroke, stroke, over, stroke])).toEqual(once);
+    const back = painted(scene, bare, [stroke, stroke, stroke, over]);
+    expect(unlike(back, bare)).toBe(0);
+    const anew = painted(scene, bare, [stroke, stroke, over, stroke]);
+    expect(unlike(anew, once)).toBe(0);
   });
 
   it('six strokes one after another do about what one does', () => {
@@ -240,13 +240,12 @@ describe('an edge painted', () => {
     };
     for (let k = 1; k <= strokes.length; k++) lay(strokes.slice(0, k));
     const whole = painted(scene, cells, strokes);
-    expect(laid(all, cells)).toEqual(whole);
+    expect(unlike(laid(all, cells), whole)).toBe(0);
     // One found for each that finds; none for an undo, a redo, or the same read again.
     expect(founds).toEqual([1, 0, 1, 0, 1]);
-    expect(lay(strokes.slice(0, 2))).toEqual(
-      painted(scene, cells, strokes.slice(0, 2)),
-    );
-    expect(lay(structuredClone(strokes))).toEqual(whole);
+    const two = strokes.slice(0, 2);
+    expect(unlike(lay(two), painted(scene, cells, two))).toBe(0);
+    expect(unlike(lay(structuredClone(strokes)), whole)).toBe(0);
     expect(founds.slice(5)).toEqual([0, 0]);
     // The mask changed far from all but the last: that one alone.
     const other = new Uint8ClampedArray(cells);
@@ -254,7 +253,7 @@ describe('an edge painted', () => {
       other.fill(0, y * W + 330, y * W + 360);
     }
     const now = lay(strokes, other);
-    expect(now).toEqual(painted(scene, other, strokes));
+    expect(unlike(now, painted(scene, other, strokes))).toBe(0);
     expect(founds.at(-1)).toBeLessThan(3);
   });
 });
