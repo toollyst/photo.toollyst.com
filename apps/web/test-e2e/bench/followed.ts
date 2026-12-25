@@ -90,17 +90,27 @@ export async function followed(
   }
   const stopped = await page.evaluate(() => performance.now());
   await page.mouse.up();
+  // On to the end: the small copy of the last values, then all of its pixels.
+  const looking = await page.evaluateHandle(() =>
+    window.setInterval(
+      (window as unknown as { __look: () => void }).__look,
+      50,
+    ),
+  );
   await idle(page, wait);
   const done = await page.evaluate(() => performance.now());
+  await looking.evaluate((id) => window.clearInterval(id));
   await look();
   const seen = await page.evaluate(
     () => (window as unknown as { __seen: number[] }).__seen,
   );
   const sorted = [...each].sort((a, b) => a - b);
   const at95 = sorted[Math.ceil(sorted.length * 0.95) - 1];
-  const gaps = seen.slice(1).map((time, i) => Math.round(time - seen[i]));
+  // The first look is at what was there.
+  const during = seen.filter((time) => time <= stopped).slice(1);
+  const after = seen.filter((time) => time > stopped);
   console.log(
-    `drag ${name}: a move's work, median ${sorted[STEPS / 2].toFixed(1)}, 95% ${at95.toFixed(1)}, most ${sorted[STEPS - 1].toFixed(1)} ms; ${clings ? `off the pointer at most ${Math.max(...off).toFixed(1)} px; ` : ''}new pictures ${seen.length}, apart ${gaps.join(' ')} ms; the last one at full size ${Math.round(done - stopped)} ms after`,
+    `drag ${name}: a move's work, median ${sorted[STEPS / 2].toFixed(1)}, 95% ${at95.toFixed(1)}, most ${sorted[STEPS - 1].toFixed(1)} ms; ${clings ? `off the pointer at most ${Math.max(...off).toFixed(1)} px; ` : ''}new pictures as it is dragged ${during.length}, at ${during.map((time) => Math.round(time - seen[0])).join(' ')} ms; let go of, at ${after.map((time) => Math.round(time - stopped)).join(' ')} ms, all of it by ${Math.round(done - stopped)} ms`,
   );
   expect.soft(at95, name).toBeLessThanOrEqual(16);
   if (clings) expect.soft(Math.max(...off), name).toBeLessThanOrEqual(1.5);

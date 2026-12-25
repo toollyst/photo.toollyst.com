@@ -530,6 +530,11 @@ test.describe('its model', () => {
     expect((await held(page, id)).method).toBe('iris');
     expect(await steps(page)).toHaveLength(1);
   });
+});
+
+test.describe('its model, the photo closed and opened again', () => {
+  // The file is as real as a person's (`on-disk.ts`).
+  test.use({ diskProfile: true });
 
   test.describe('of a photo opened again', () => {
     // As every test that finds a file of the person's again (engine/on-disk.ts).
