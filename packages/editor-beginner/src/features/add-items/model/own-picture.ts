@@ -8,13 +8,14 @@ import {
   type Step,
 } from '@photo/doc';
 import { type Photo, translate, usePhotoStore, usePicked } from '@photo/editor';
+import type { FormValues } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 
 /*
  * What is done to the picture itself, under everything on it, that the Add
- * sheet has a tile for: the photo framed round its subject, its lens
- * corrected. The photo has one of each, so the tile is also the way back to
+ * sheet has a tile for: the photo framed round its subject, trimmed or
+ * squeezed, its lens corrected. The photo has one of each, so the tile is also the way back to
  * it.
  */
 
@@ -39,15 +40,17 @@ export function ownPictureEdit(
   photo: Photo,
   toolId: string,
   others: string[],
+  /** What a new one starts with here, where that isn't its default. */
+  values?: FormValues,
 ): Edit<string> | null {
   const own = ownStep(photo, toolId);
   if (own) return pickOwnEdit(photo, own);
   return isPhotoSideTool(toolId)
     ? insertStep(
         { ...photo, selection: { kind: 'output' } },
-        { toolId, index: 0, others },
+        { toolId, index: 0, values, others },
       )
-    : insertBeforeSizing(photo, toolId, others);
+    : insertBeforeSizing(photo, toolId, others, values);
 }
 
 /**
@@ -60,13 +63,19 @@ export const ownPictureMoves = (photo: Photo, toolId: string): boolean =>
   hasPlacedLayers(photo);
 
 /** Adds the photo's own step of a kind, or picks it. One undo. */
-export function addOwnPicture(photoId: string, toolId: string): boolean {
+export function addOwnPicture(
+  photoId: string,
+  toolId: string,
+  values?: FormValues,
+): boolean {
   const before = usePhotoStore.getState().photos[photoId];
   if (!before) return false;
   const moves = ownPictureMoves(before, toolId);
   const edited = usePhotoStore
     .getState()
-    .edit(photoId, (photo, others) => ownPictureEdit(photo, toolId, others));
+    .edit(photoId, (photo, others) =>
+      ownPictureEdit(photo, toolId, others, values),
+    );
   if (!edited) return false;
   usePicked.getState().clear();
   if (moves) {
@@ -74,7 +83,7 @@ export function addOwnPicture(photoId: string, toolId: string): boolean {
       type: 'info',
       title: translate('What is on the photo may have moved'),
       description: translate(
-        'The frame moves the photo under it. To keep things in place, undo, add the frame first, then the rest.',
+        'This moves the photo under them. To keep things in place, undo, do this first, then add the rest.',
       ),
       timeout: 10_000,
     });

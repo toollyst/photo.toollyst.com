@@ -5,13 +5,8 @@
  * layer is here or in the sheet, never both (test/add-items.test.ts).
  */
 export const ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
-  'S-15': [
-    'crop',
-    'transform',
-    'trim',
-    'perspective-crop',
-    'content-aware-scale',
-  ],
+  // The crop's tools: the frame, the turn beside it, the four corners.
+  'S-15': ['crop', 'transform', 'perspective-crop'],
   'S-22': ['decontaminate', 'matting'],
   'S-30': ['clone', 'heal', 'inpaint', 'patch', 'dodge'],
   'S-31': ['liquify', 'puppet', 'perspective-warp'],

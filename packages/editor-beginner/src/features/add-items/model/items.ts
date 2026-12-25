@@ -386,6 +386,34 @@ const imageItems: AddItem[] = [
     words: WORDS.framing,
     add: (photoId) => addOwnPicture(photoId, FRAMING_TOOL),
   },
+  {
+    id: 'image:trim',
+    kind: 'trim',
+    name: msg('Trim'),
+    icon: getTool('layer:trim')?.icon,
+    draggable: false,
+    words: WORDS.trim,
+    options: optionsOf('trim'),
+    // A JPEG has nothing clear to trim: its edges are one color.
+    add: (photoId) =>
+      addOwnPicture(
+        photoId,
+        'layer:trim',
+        usePhotoStore.getState().photos[photoId]?.source.blob.type ===
+          'image/jpeg'
+          ? { by: 'top-left' }
+          : undefined,
+      ),
+  },
+  {
+    id: 'image:content-aware-scale',
+    kind: 'content-aware-scale',
+    name: msg('Content-aware scale'),
+    icon: getTool('layer:content-aware-scale')?.icon,
+    draggable: false,
+    words: WORDS['content-aware-scale'],
+    add: (photoId) => addOwnPicture(photoId, 'layer:content-aware-scale'),
+  },
 ];
 
 type OverGroup = 'Adjustment' | 'Effect';

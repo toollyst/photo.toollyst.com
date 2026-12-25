@@ -119,13 +119,22 @@ describe('what the Add sheet offers', () => {
     expect([...NO_PICTURE].filter((kind) => kinds.has(kind))).toEqual([]);
   });
 
-  test('Image size, the frame, Colorize and AI noise reduction keep their icon: a picture would download a model', () => {
+  test('Image size, what frames, trims or squeezes the photo, Colorize and AI noise reduction keep their icon: a picture would take a model, or the photo itself', () => {
     const items = ADD_ITEMS.filter((item) =>
-      ['resize', 'framing', 'colorize', 'denoise'].includes(item.kind ?? ''),
+      [
+        'resize',
+        'framing',
+        'trim',
+        'content-aware-scale',
+        'colorize',
+        'denoise',
+      ].includes(item.kind ?? ''),
     );
     expect(items.map((item) => item.name)).toEqual([
       'Image size',
       'Product photo frame',
+      'Trim',
+      'Content-aware scale',
       'Colorize',
       'AI noise reduction',
     ]);

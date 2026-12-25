@@ -19,6 +19,8 @@ export const WORDS: Readonly<Record<string, string>> = {
   board: msg('new layer, blank layer'),
   resize: msg('size, resize, upscale, enlarge, print, dpi, resolution'),
   framing: msg('center subject, product, marketplace, square, margin'),
+  trim: msg('whitespace, empty edges, clear edges, borders'),
+  'content-aware-scale': msg('seam carving, narrower, wider, squeeze'),
   // Adjustments.
   raw: msg('RAW, develop, DNG'),
   adjust: msg('brightness, contrast, saturation, temperature, warmth'),
