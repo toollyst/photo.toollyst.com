@@ -193,7 +193,11 @@ export class Edging {
     }
     const { look } = shown;
     const at = seenAt(seen.size, view, look.feather);
-    const made = yield* seen.steps(part ? seenOver(at, part) : at, look);
+    const made = yield* seen.steps(
+      part ? seenOver(at, part) : at,
+      look,
+      timesOf(shown) > 0,
+    );
     yield;
     const mask = seenPart(made, seen.size, to);
     yield;

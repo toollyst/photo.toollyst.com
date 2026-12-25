@@ -149,6 +149,8 @@ class EdgeHold {
   private noisy: string | null = null;
   /** What is worked out ahead of a hand, until one is there. */
   private ahead: AbortController | null = null;
+  /** The hand stood still last, so what it does next is to show soonest. */
+  private still = false;
   private closed = false;
   private readonly stops: (() => void)[];
 
@@ -306,9 +308,11 @@ class EdgeHold {
     return this.asking;
   }
 
-  /** How often the screen's pixels are halved for it now; `rested`: the hand stands still, so not at all. */
+  /** How often the screen's pixels are halved for it now; `rested`: the hand stands still, so not at all; for its next move once more, which waits for what that left under way. */
   times(rested: boolean): number {
-    return this.handOn && !rested ? pace : 0;
+    if (!this.handOn) return 0;
+    if (rested) this.still = true;
+    return rested ? 0 : Math.min(HALVINGS, pace + (this.still ? 1 : 0));
   }
 
   private get handOn(): boolean {
@@ -317,12 +321,18 @@ class EdgeHold {
   }
 
   /** Works on it in pixels halved that often, and goes by how long that took from then on. */
-  async paced<T>(times: number, work: () => Promise<T>): Promise<T> {
+  async paced<T>(
+    times: number,
+    rested: boolean,
+    work: () => Promise<T>,
+  ): Promise<T> {
     const from = performance.now();
     const made = await work();
     const ms = performance.now() - from;
     // Only what a hand waited for says how it keeps up.
-    if (!this.handOn || times !== pace) return made;
+    if (!this.handOn || rested) return made;
+    this.still = false;
+    if (times !== pace) return made;
     if (ms > SLOW) pace = Math.min(HALVINGS, times + 1);
     // In pixels half as wide it takes up to four times as long.
     else if (ms * 5 < SLOW) pace = Math.max(0, times - 1);
@@ -601,7 +611,7 @@ export async function lineOfEdge(
   const edge = hold?.edge;
   if (!edge || rested?.aborted) return null;
   try {
-    const mask = await hold.paced(times, () =>
+    const mask = await hold.paced(times, !!rested, () =>
       renderEngine.selections.edgeLine(edge, { ...shown, times }, view, rested),
     );
     return { mask, rough: times > 0 };
@@ -651,7 +661,7 @@ export async function paintEdgeView(
     if (drawn && shown.kind === 'whole') hold.readies(size, job);
     return drawn;
   }
-  const drawn = await hold.paced(times, () =>
+  const drawn = await hold.paced(times, !!rested, () =>
     surface.paintEdge(
       on,
       edge,

@@ -39,20 +39,30 @@ const turned = (data: Uint8Array | Uint8ClampedArray): Uint8Array => {
   return out;
 };
 
-export function* edgeMoved(mask: MaskPart, by: number): Steps<Uint8Array> {
+/** `roughly`: under a hand that waits for it, an edge a pixel wide a little softer than it is. */
+export function* edgeMoved(
+  mask: MaskPart,
+  by: number,
+  roughly = false,
+): Steps<Uint8Array> {
   if (!by) return new Uint8Array(mask.data);
-  if (by > 0) return yield* wider(mask, by);
-  const out = yield* wider({ ...mask, data: turned(mask.data) }, -by);
+  if (by > 0) return yield* wider(mask, by, roughly);
+  const data = turned(mask.data);
+  const out = yield* wider({ ...mask, data }, -by, roughly);
   for (let p = 0; p < out.length; p++) out[p] = 255 - out[p];
   return out;
 }
 
-function* wider(mask: MaskPart, by: number): Steps<Uint8Array> {
+function* wider(
+  mask: MaskPart,
+  by: number,
+  roughly: boolean,
+): Steps<Uint8Array> {
   const stretches = stretchesNear(squaresOf(mask), mask.width, moveReach(by));
   yield;
   return by > FAR
     ? yield* byLevels(mask, by, stretches)
-    : yield* byRounds(mask, by, stretches);
+    : yield* byRounds(mask, by, stretches, roughly);
 }
 
 type Round = {
@@ -67,9 +77,9 @@ type Round = {
 
 /**
  * The rounds of whole pixels a move is made of, the smallest first: one, or
- * between the two next to it with the one before and the one after, so that an edge a pixel wide stays about that.
+ * between the two next to it with the one before and the one after, so that an edge a pixel wide stays about that. `roughly`: between those two alone.
  */
-function roundsOf(by: number): Round[] {
+function roundsOf(by: number, roughly: boolean): Round[] {
   const less = Math.floor(by);
   const t = by - less;
   const round = (radius: number, share: number): Round => ({
@@ -81,6 +91,7 @@ function roundsOf(by: number): Round[] {
     most: new Uint8Array(SQUARE),
   });
   if (!t) return [round(less, 1)];
+  if (roughly) return [round(less, 1 - t), round(less + 1, t)];
   // Keys' kernel at −1: sharper than Catmull and Rom's.
   const k = -1;
   const near = (d: number) => (k + 2) * d ** 3 - (k + 3) * d * d + 1;
@@ -140,10 +151,11 @@ function* byRounds(
   mask: MaskPart,
   by: number,
   stretches: Stretches,
+  roughly: boolean,
 ): Steps<Uint8Array> {
   const { data, width, height } = mask;
   const out = new Uint8Array(data);
-  const rounds = roundsOf(by);
+  const rounds = roundsOf(by, roughly);
   const more = rounds[rounds.length - 1].radius;
   const state =
     by > NEAR ? yield* unsettled(mask, rounds, stretches, out) : null;

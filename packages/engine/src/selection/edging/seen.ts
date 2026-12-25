@@ -355,8 +355,8 @@ export class SeenEdge {
     return finish(this.steps(at, look));
   }
 
-  /** The same a step at a time: what it is worked out from has to stay as it is meanwhile. */
-  *steps(at: SeenAt, look: EdgeLook): Steps<MaskPart> {
+  /** The same a step at a time: what it is worked out from has to stay as it is meanwhile. `roughly`: in larger pixels than the screen's, for a hand that waits. */
+  *steps(at: SeenAt, look: EdgeLook, roughly = false): Steps<MaskPart> {
     const { of, box } = at;
     const boxes = boxesOf(this.size, at, look);
     const { by } = boxes;
@@ -446,7 +446,7 @@ export class SeenEdge {
     let part = back(found, firmer(data, look.contrast));
     yield;
     if (look.move) {
-      part = back(part, yield* edgeMoved(lying(part), look.move * by));
+      part = back(part, yield* edgeMoved(lying(part), look.move * by, roughly));
     }
     part = cut(part, boxes.moved);
     if (look.feather) {

@@ -70,6 +70,17 @@ describe('an edge moved', () => {
     },
   );
 
+  it('roughly, under a hand that waits, goes as far, by parts of a pixel too', () => {
+    for (const soft of [2, 66]) {
+      const mask = shape(line, soft);
+      const was = across(mask.data, 60).half;
+      for (const by of [0.3, 3.5, -12.8]) {
+        const now = across(finish(edgeMoved(mask, by, true)), 60).half;
+        expect(Math.abs(now - was - by)).toBeLessThanOrEqual(0.5);
+      }
+    }
+  });
+
   it('by nothing, and all in or all out, is as it was', () => {
     const mask = shape(round, 40);
     expect(unlike(finish(edgeMoved(mask, 0)), mask.data)).toBe(0);
