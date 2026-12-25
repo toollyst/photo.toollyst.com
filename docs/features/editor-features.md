@@ -122,15 +122,15 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 
 - **묶음**(`features/area-tools/ui/edge-group.tsx`의 `EdgeGroup`): 대상이 영역이거나 영역 도구를 쥔 동안 크기와 자리의 네 수(고칠 수 있음, 비율 잠금), 제목과 "다듬기" 단추, 가장자리 부드럽게와 옮기기. 무엇으로 골랐든 같습니다. 옵션이 긴 도구에서는 기둥의 바닥에 붙고, 선택이 없으면 흐린 채 자리는 그대로입니다.
 - **값**(`model/edge-values.ts`, `shared/ui/px-slider.tsx`의 `ValueLine`): 화면은 사진의 픽셀, 문서는 짧은 변의 %. 슬라이더는 0 근처가 촘촘하고(값 = 끝 × 자리²) 끝을 넘는 값은 숫자로 넣습니다. 화살표는 1, ⇧는 10. 끌기 하나가 Undo 하나입니다(`pressName`).
-- **다듬기 도구**(`REFINE_TOOL`, 묶음 `area`, `onArea`): 보기 다섯과 "다듬기 전"(P를 누르는 동안), F는 다음 보기, 붓 셋(다시 찾기·더하기·빼기, ⌥는 반대, 다시 찾기의 반대는 되돌리기), 자동, 값, 얼룩, 색 번짐, 내놓는 곳, 다듬은 것 지우기. 보기는 이 기기에 기억하고(`shared/model/edge-look.ts`) 도구를 놓으면 사진과 경계만 보입니다. 선택이 없으면 사진을 덮지 않고 먼저 고르라고 말합니다(`SelectFirst`).
-- **붓의 부품**(`shared/model/px-brush.ts`, `ui/refine-stage.tsx`): 크기 1–5000 px, 로그 눈금, 도구마다 기억. 획은 화면에서 움직인 만큼 점을 받습니다.
-- **손이 끄는 동안**(에디터의 `area-selection/model/edging.ts`): `useKeepEdge`가 다듬을 것을 셈하는 워커에 지니게 하고, 값이나 획이 바뀌면 `liveEdge`가 화면에 보이는 부분만 셈하게 합니다. 놓으면 `masks.ts`가 전체를 한 번 묻고, 그때까지 앞의 것이 남습니다. 손이 움직이는 동안은 45 ms 안에 셈하는 크기로(보이는 그대로, 가로세로 절반, 또는 1/4: 엔진의 `halved`, `EdgeShown.times`, `pace`, 처음은 1/4부터; 무대는 `data-refined-view="near"`) 셈하고 0.15초 멈추면 보이는 그대로 다시 그립니다(`OverPicture`의 `rest`). 멈춘 보기는 조각으로 셈해 손이 다시 움직이면 그 자리에서 그만두고(`AbortSignal`, 워커의 `edge-leave`), 전체가 보이면 다음 끌기에 쓸 그림과 셈을 미리 해 둡니다(`EdgeHold.readies`, 손이 닿으면 그만둠). 획을 다시 푸는 진행은 `useEdgeHand`의 `finding`입니다. 기기에 없는 모델을 다듬으려고 받지 않습니다.
+- **다듬기 도구**(`REFINE_TOOL`, 묶음 `area`, `onArea`): 보기 다섯과 "다듬기 전"(P를 누르는 동안), F는 다음 보기, 붓 넷(다시 찾기·더하기·빼기·되돌리기. ⌥는 누른 동안 다시 찾기 ↔ 되돌리기, 더하기 ↔ 빼기), 자동, 값, 얼룩, 색 번짐, 내놓는 곳, 다듬은 것 지우기. 보기는 이 기기에 기억하고(`shared/model/edge-look.ts`) 도구를 놓으면 사진과 경계만 보입니다. 선택이 없으면 사진을 덮지 않고 먼저 고르라고 말합니다(`SelectFirst`).
+- **붓의 부품**(`shared/model/px-brush.ts`, `ui/refine-stage.tsx`): 크기 1–5000 px, 로그 눈금, 도구마다 기억, 처음은 짧은 변의 3%. 획은 화면에서 움직인 만큼 점을 받습니다.
+- **손이 끄는 동안**(에디터의 `area-selection/model/edging.ts`): `useKeepEdge`가 다듬을 것을 셈하는 워커에 지니게 하고, 값이나 획이 바뀌면 `liveEdge`가 화면에 보이는 부분만 셈하게 합니다. 놓으면 `masks.ts`가 전체를 한 번 묻고, 그때까지 앞의 것이 남습니다. 손이 움직이는 동안은 45 ms 안에 셈하는 크기로(보이는 그대로, 가로세로 절반, 또는 1/4: 엔진의 `halved`, `EdgeShown.times`, `pace`, 처음은 1/4부터, 멈췄다 움직인 첫 번은 한 단계 거칠게; 무대는 `data-refined-view="near"`) 셈하고 0.15초 멈추면 보이는 그대로 다시 그립니다(`OverPicture`의 `rest`). 멈춘 보기는 조각으로 셈해 손이 다시 움직이면 그 자리에서 그만두고(`AbortSignal`, 워커의 `edge-leave`), 전체가 보이면 다음 끌기에 쓸 그림과 셈을 미리 해 둡니다(`EdgeHold.readies`, 손이 닿으면 그만둠). 획을 다시 푸는 진행은 `useEdgeHand`의 `finding`입니다. 기기에 없는 모델을 다듬으려고 받지 않습니다.
 - **무대**(`widgets/beginner-stage/ui/refined-view.tsx`): 캔버스 둘을 번갈아 쓰고 밑에 사진 전체의 작은 덮개를 두어(`OverPicture`의 셋째) 확대·이동·값이 바뀌는 동안 빈 프레임이 없습니다. 색 번짐이 있으면 보이는 사진의 부분을 워커에 넘깁니다(`edgeShows`).
 - **내놓는 곳**(에디터의 `sendSelection`): 마스크로·새 레이어로·번짐만 빼기. 저마다 Undo 하나이고, 무엇이 생겼는지 말하고, 만든 것을 고른 채 도구를 놓습니다. 선택은 남습니다. 획을 다 푼 마스크를 기다려 만듭니다.
 - **오려 낸 레이어**: 마스크가 있는 레이어의 기능에 색 번짐(`EDITOR_FORMS`의 `fringeScreen`), 스스로 투명한 가장자리를 가질 수 있는 레이어에 매팅(`doc`의 `takesMatting`: 누끼, 자기 마스크가 있는 판 안의 것, 투명을 담는 형식의 얹은 그림, 선택 모양대로 자른 픽셀; 판의 마스크로만 오린 것은 아님).
 - **선택 변형**(`TRANSFORM_TOOL`, 도구 줄의 다섯째 타일): 경계에 맞는 상자의 손잡이(⇧ 자유, ⌥ 가운데에서, 화살표 1 px)와 각도. 셈은 처음 선택에서의 합이고(`area-selection/model/shaped.ts`) 돌린 상자는 도구를 놓을 때까지 돌아간 채입니다. 뒤집은 선택은 뒤집기 전의 모양에 상자를 맞춥니다.
 - **옮기는 중의 ⇧**: 새로 누르면 가로·세로·45°로 묶습니다(`lib/press-on-photo.ts`).
-- **시험**: `refine-edge.spec.ts`·`refine-out.spec.ts`·`transform-area.spec.ts`(데스크톱), `refine-finger.ts`(태블릿·폰), `engine/refined-edge.spec.ts`·`engine/area-as-kept.spec.ts`(에이전트와 마스크). 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench`.
+- **시험**: `refine-edge.spec.ts`·`refine-out.spec.ts`·`transform-area.spec.ts`(데스크톱), `refine-finger.ts`(태블릿·폰), `engine/refined-edge.spec.ts`·`engine/area-as-kept.spec.ts`(에이전트와 마스크). 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench`, 세 번 재어 표 하나로는 `bash scripts/s22-speed.sh`.
 
 ## 추가 시트(S-02)
 
