@@ -96,6 +96,8 @@ export type ThreeDFace = {
 };
 
 type Vec = [number, number, number];
+/** A corner of a solid as it stands: turned in space, and where that is seen. The faces that meet at it share it. */
+type Corner = { turned: Vec; point: XY };
 
 const cubic = (a: number, b: number, c: number, d: number, t: number) => {
   const u = 1 - t;
@@ -171,11 +173,11 @@ const unit = (v: Vec): Vec => {
 };
 
 /** A polygon's normal (Newell's), unit; zero for a degenerate one. */
-function normalOf(points: Vec[]): Vec {
+function normalOf(loop: Corner[]): Vec {
   const n: Vec = [0, 0, 0];
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
+  for (let i = 0; i < loop.length; i++) {
+    const a = loop[i].turned;
+    const b = loop[(i + 1) % loop.length].turned;
     n[0] += (a[1] - b[1]) * (a[2] + b[2]);
     n[1] += (a[2] - b[2]) * (a[0] + b[0]);
     n[2] += (a[0] - b[0]) * (a[1] + b[1]);
@@ -672,10 +674,23 @@ export function threeDScene(
   let surface: { flat: XY[][]; z: (p: XY) => number } | null = null;
   // A revolve's side, artwork wraps round: its profile off the axis.
   let side: { run: XY[]; axis: number; sweep: number } | null = null;
+  const turn = rotation(settings.rotateX, settings.rotateY, settings.rotateZ);
+  const reach = Math.max(size.width, size.height, settings.depth, 1);
+  const fov = Math.min(160, Math.max(0, settings.perspective));
+  // The eye's distance: the box fills the field of view across.
+  const eye = fov > 0 ? reach / 2 / Math.tan((fov * RAD) / 2) + reach / 2 : 0;
+  const project = ([x, y, z]: Vec) => {
+    const scale = eye ? eye / Math.max(eye - z, 1e-3) : 1;
+    return { x: x * scale, y: y * scale };
+  };
+  const corner = (x: number, y: number, z: number): Corner => {
+    const turned = turn([x, y, z]);
+    return { turned, point: project(turned) };
+  };
   // Each face: its loops (a cap has its holes).
-  const solids: Vec[][][] = [];
+  const solids: Corner[][][] = [];
   // A cap's side (+1 front, −1 back) by its face; sides have none.
-  const caps = new Map<Vec[][], 1 | -1>();
+  const caps = new Map<Corner[][], 1 | -1>();
   if (settings.kind === 'revolve') {
     const axis = -size.width / 2 + settings.offset;
     const sweep = Math.max(1, Math.min(360, settings.revolve));
@@ -686,9 +701,9 @@ export function threeDScene(
       const profile = closed ? [...points, points[0]] : points;
       const rings = Array.from({ length: steps + 1 }, (_, s) => {
         const angle = (s / steps) * sweep * RAD;
-        return profile.map((p): Vec => {
+        return profile.map((p) => {
           const r = p.x - axis;
-          return [axis + r * Math.cos(angle), p.y, r * Math.sin(angle)];
+          return corner(axis + r * Math.cos(angle), p.y, r * Math.sin(angle));
         });
       });
       for (let s = 0; s < steps; s++) {
@@ -710,11 +725,14 @@ export function threeDScene(
       .map((loop) => loop.points);
     const { solids: puffed, back, front } = inflateSolids(closed, settings);
     if (front) surface = { flat: closed, z: front };
+    const placed = (solid: Vec[][]) =>
+      solid.map((loop) => loop.map(([x, y, z]) => corner(x, y, z)));
     // One at a time: thousands of faces are more than a call takes.
-    for (const solid of puffed) solids.push(solid);
+    for (const solid of puffed) solids.push(placed(solid));
     if (back) {
-      solids.push(back);
-      caps.set(back, -1);
+      const under = placed(back);
+      solids.push(under);
+      caps.set(under, -1);
     }
   } else {
     const closed = loops
@@ -750,12 +768,12 @@ export function threeDScene(
       const scale = 1 + (taper - 1) * t;
       const [cos, sin] = [Math.cos(twist * t * RAD), Math.sin(twist * t * RAD)];
       return insetBy(inset).map((points) =>
-        points.map(
-          (p): Vec => [
+        points.map((p) =>
+          corner(
             (p.x * cos - p.y * sin) * scale,
             (p.x * sin + p.y * cos) * scale,
             z,
-          ],
+          ),
         ),
       );
     };
@@ -808,15 +826,6 @@ export function threeDScene(
     }
   }
 
-  const turn = rotation(settings.rotateX, settings.rotateY, settings.rotateZ);
-  const reach = Math.max(size.width, size.height, settings.depth, 1);
-  const fov = Math.min(160, Math.max(0, settings.perspective));
-  // The eye's distance: the box fills the field of view across.
-  const eye = fov > 0 ? reach / 2 / Math.tan((fov * RAD) / 2) + reach / 2 : 0;
-  const project = ([x, y, z]: Vec) => {
-    const scale = eye ? eye / Math.max(eye - z, 1e-3) : 1;
-    return { x: x * scale, y: y * scale };
-  };
   const toLight = unit([
     Math.sin(settings.lightAngle * RAD) * Math.cos(settings.lightHeight * RAD),
     -Math.cos(settings.lightAngle * RAD) * Math.cos(settings.lightHeight * RAD),
@@ -832,12 +841,16 @@ export function threeDScene(
     const toEye: Vec = eye ? [-x, -y, eye - z] : [0, 0, 1];
     return dot(normal, toEye) > 0;
   };
-  const faces: (ThreeDFace & { depth: number })[] = [];
+  const faces: { face: ThreeDFace; depth: number }[] = [];
   for (const solid of solids) {
-    const turned = solid.map((loop) => loop.map(turn));
-    const all = turned.flat();
-    if (all.length < 3) continue;
-    let normal = normalOf(turned[0]);
+    let count = 0;
+    let deep = 0;
+    for (const loop of solid) {
+      count += loop.length;
+      for (const { turned } of loop) deep += turned[2];
+    }
+    if (count < 3) continue;
+    let normal = normalOf(solid[0]);
     // Lit on the side seen.
     if (normal[2] < 0) normal = [-normal[0], -normal[1], -normal[2]];
     const diffuse = Math.max(0, dot(normal, toLight));
@@ -850,20 +863,22 @@ export function threeDScene(
     const side = caps.get(solid);
     const depth =
       side === undefined
-        ? all.reduce((sum, point) => sum + point[2], 0) / all.length
+        ? deep / count
         : facesEye(side)
           ? Number.POSITIVE_INFINITY
           : Number.NEGATIVE_INFINITY;
     faces.push({
-      loops: turned.map((loop) => loop.map(project)),
-      light,
-      shine: Math.min(1, shine),
+      face: {
+        loops: solid.map((loop) => loop.map(({ point }) => point)),
+        light,
+        shine: Math.min(1, shine),
+      },
       depth,
     });
   }
   // Farthest first: a painter's order (caps first or last, as they face).
   faces.sort((a, b) => (a.depth === b.depth ? 0 : a.depth - b.depth));
-  const shown = faces.map(({ depth: _, ...face }) => face);
+  const shown = faces.map(({ face }) => face);
   if (side) {
     const toEye = (p: Vec): Vec =>
       eye ? [-p[0], -p[1], eye - p[2]] : [0, 0, 1];
@@ -903,12 +918,9 @@ export function litColor(
   shade: readonly number[],
   face: Pick<ThreeDFace, 'light' | 'shine'>,
 ): [number, number, number] {
-  const lit = [0, 1, 2].map(
-    (c) => shade[c] + (color[c] - shade[c]) * face.light,
-  );
-  return lit.map((value) => Math.round(value + (255 - value) * face.shine)) as [
-    number,
-    number,
-    number,
-  ];
+  const channel = (c: number) => {
+    const lit = shade[c] + (color[c] - shade[c]) * face.light;
+    return Math.round(lit + (255 - lit) * face.shine);
+  };
+  return [channel(0), channel(1), channel(2)];
 }

@@ -134,6 +134,7 @@ export function shownCells(
       x0 - pad < 0 || y0 - pad < 0 || x1 + pad > width || y1 + pad > height;
     const firstRow = Math.floor(top / tile);
     const lastRow = Math.floor((bottom - 1) / tile);
+    if (hiddenAll(firstRow, lastRow)) continue;
     for (let row = firstRow; row <= lastRow; row++) {
       least[row] = Infinity;
       most[row] = -Infinity;
@@ -184,6 +185,17 @@ export function shownCells(
     }
   }
   return cells;
+
+  /** Whether every tile the face's box is on is covered: most faces of a large object, told before their edges are followed. */
+  function hiddenAll(firstRow: number, lastRow: number) {
+    const a = Math.floor(left / tile);
+    const b = Math.floor((right - 1) / tile);
+    for (let row = firstRow; row <= lastRow; row++) {
+      const at = row * stride + 1;
+      if (clear(ahead, at + a) <= at + b) return false;
+    }
+    return true;
+  }
 
   /** Widens `least` and `most` to how far a loop's edges reach in each row, a box's clear pixels above and below it with it. */
   function reachOfRows(
