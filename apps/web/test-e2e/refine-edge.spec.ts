@@ -157,6 +157,26 @@ test.describe('the views', () => {
     }
   });
 
+  test('are of the whole mask once it is there, with nothing changed of the edge', async ({
+    page,
+  }) => {
+    await hairy(page);
+    await selectDisc(page);
+    await edgeThere(page);
+    await refineIt(page);
+    await lookAs(page, 'white');
+    // Another is selected, and the tool taken once its edge is at hand: the
+    // view it had last is there at once.
+    await page.keyboard.press('Escape');
+    await expect(viewOf(page)).toHaveCount(0);
+    await selectDisc(page, 12);
+    await edgeThere(page);
+    await page.waitForTimeout(500);
+    await refineIt(page);
+    await expect(viewOf(page)).toHaveAttribute('data-refined-view', 'there');
+    await expect(viewOf(page)).not.toHaveAttribute('data-live', /.*/);
+  });
+
   test('F goes to the next, P shows the edge before refining while held; the document knows nothing of them', async ({
     page,
   }) => {

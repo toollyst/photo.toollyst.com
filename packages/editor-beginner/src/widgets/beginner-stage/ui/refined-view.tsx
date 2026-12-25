@@ -8,6 +8,7 @@ import {
   type Photo,
   paintEdgeView,
   useEdgeHand,
+  useKeepEdge,
   useShownName,
   useStageView,
 } from '@photo/editor';
@@ -129,6 +130,8 @@ export function RefinedView({
     };
   }, [id, lives]);
 
+  // Before what asks for the whole mask below: it is drawn for views only while they are kept.
+  useKeepEdge(id, true);
   const kept = useEdgeHand((s) => s.kept[id]?.id);
   const current = held?.area === area ? held : null;
   const whole =
