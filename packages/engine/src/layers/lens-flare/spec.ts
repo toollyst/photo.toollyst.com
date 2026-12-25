@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { placeOn } from '../on-picture';
 
 export const lensFlare = defineLayer({
   kind: 'lens-flare',
@@ -9,22 +10,8 @@ export const lensFlare = defineLayer({
   role: 'pixel',
   variants: 'lens',
   props: {
-    x: prop.number({
-      label: 'Light across',
-      default: 30,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
-    }),
-    y: prop.number({
-      label: 'Light down',
-      default: 30,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
-    }),
+    x: placeOn('Light across', { default: 30, down: 'y' }),
+    y: placeOn('Light down', { default: 30 }),
     brightness: prop.number({
       label: 'Brightness',
       default: 100,

@@ -21,7 +21,7 @@ import { getTool } from '@photo/engine-tools';
 import type { DocumentLayout, PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { isStepOn, zoneSpans } from './read';
-import { reframeArea, reframeSteps } from './reframe';
+import { reframeSelections, reframeSteps } from './reframe';
 
 /** The artboards' step: an export setting holding the pages. */
 export const ARTBOARDS_TOOL = 'layer:artboards';
@@ -256,9 +256,7 @@ export function resizeCanvas(
     label: 'Canvas size',
     steps: change.steps,
     selection: photo.selection,
-    ...(photo.area
-      ? { area: reframeArea(photo.area, { from, to, at: change.at }) }
-      : {}),
+    ...reframeSelections(photo, { from, to, at: change.at }),
     ...(photo.layout?.guides?.length ||
     photo.layout?.perspective ||
     photo.layout?.counts?.length ||

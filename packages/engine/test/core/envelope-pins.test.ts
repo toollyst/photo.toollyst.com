@@ -51,7 +51,7 @@ describe('Puppet Warp pins as an envelope', () => {
     expect(y).toBeCloseTo(0);
   });
 
-  it('keeps pins far past a thin box, where a picture’s strokes stop', () => {
+  it('keeps pins far past a thin box, and a picture’s strokes where a crop leaves them', () => {
     const pins = [{ erase: false, size: 1, points: [1, 0.5, 1, -2.5] }];
     const inBox = prop.strokes({ label: 'Pins', default: [], inBox: true });
     const onPicture = prop.strokes({ label: 'Strokes', default: [] });
@@ -60,6 +60,6 @@ describe('Puppet Warp pins as an envelope', () => {
     ).toEqual([1, 0.5, 1, -2.5]);
     expect(
       (normalizeValue(onPicture, pins) as { points: number[] }[])[0].points,
-    ).toEqual([1, 0.5, 1, -0.5]);
+    ).toEqual([1, 0.5, 1, -2.5]);
   });
 });

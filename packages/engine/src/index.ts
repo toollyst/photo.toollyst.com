@@ -184,6 +184,7 @@ export {
   type EdgeValue,
   edgeLimits,
   isAreaAlone,
+  isAreaKept,
   isOutlineArea,
   isVectorArea,
   MODEL_AREA_KINDS,
@@ -204,6 +205,7 @@ export {
 export { areaHolds } from './core/area-holds';
 export {
   type AreaTransform,
+  areaMatrixPixels,
   areaMatrixShares,
   areaTransformMatrix,
   mapArea,
@@ -1021,6 +1023,7 @@ export {
   THREE_D_KEYS,
   threeDBoxFaces,
 } from './layers/three-d';
+export { straightenedSize, turnedSize } from './layers/transform/spec';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { wideAngleSettings } from './layers/wide-angle/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
@@ -1146,6 +1149,7 @@ export {
   type ColorProp,
   type CurveProp,
   defaultsOf,
+  type Heading,
   type LandmarksProp,
   type LineProp,
   type LutProp,

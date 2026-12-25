@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { UPRIGHT } from '../on-picture';
 
 export const halftone = defineLayer({
   kind: 'halftone',
@@ -23,6 +24,7 @@ export const halftone = defineLayer({
       slider: true,
     }),
     angle: prop.number({
+      heading: { ...UPRIGHT, same: 90 },
       label: 'Screen angle',
       default: 45,
       min: 0,

@@ -2,6 +2,7 @@ import { MAX_SEGMENTS, MIN_SEGMENTS } from '../../core/symmetry';
 import type { Stroke } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { placeOn, UPRIGHT } from '../on-picture';
 
 const symmetric = (values: { symmetry?: unknown }) =>
   values.symmetry !== undefined && values.symmetry !== 'none';
@@ -32,6 +33,7 @@ export const paint = defineLayer({
       label: 'Symmetry',
       hint: 'Photoshop’s paint symmetry: each stroke painted again across the axes or a curve, or round the center.',
       default: 'none',
+      compass: ['horizontal', 'vertical', 'horizontal', 'vertical'],
       options: [
         { value: 'none', label: 'None' },
         { value: 'vertical', label: 'Vertical' },
@@ -46,25 +48,13 @@ export const paint = defineLayer({
         { value: 'mandala', label: 'Mandala' },
       ],
     }),
-    symmetryX: prop.number({
-      label: 'Center across',
-      default: 50,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
+    symmetryX: placeOn('Center across', {
+      down: 'symmetryY',
       visible: symmetric,
     }),
-    symmetryY: prop.number({
-      label: 'Center down',
-      default: 50,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
-      visible: symmetric,
-    }),
+    symmetryY: placeOn('Center down', { visible: symmetric }),
     symmetryAngle: prop.number({
+      heading: UPRIGHT,
       label: 'Axis angle',
       hint: 'Degrees the axes are turned, clockwise.',
       default: 0,

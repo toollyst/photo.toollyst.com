@@ -17,6 +17,7 @@ export const match = defineLayer({
       selfFirst: false,
     }),
     referenceArea: prop.rect({
+      elsewhere: true,
       label: 'Reference area',
       hint: "Only the colors inside this part of the reference count, like its sky or a face's skin.",
       default: FULL_RECT,

@@ -55,8 +55,14 @@ test('a lens corrected after the crop and the turn is the photo corrected before
   const before = await file(page);
 
   await openImage(page, blocks());
-  await addLayer(page, 'layer:crop', CROP);
+  const { stepId: cropId } = (await addLayer(
+    page,
+    'layer:crop',
+    CROP,
+  )) as Added;
   await addLayer(page, 'layer:transform', { rotate: 90, angle: 3 });
+  // Its frame went with the photo: put on the turned one as the other's is.
+  await setValues(page, cropId, CROP);
   const plain = await file(page);
   const { stepId } = (await addLayer(
     page,

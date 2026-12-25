@@ -6,7 +6,7 @@ import {
   addBoard,
   cropFrame,
   insertStep,
-  keepLayersOnCrop,
+  keepLayers,
   type PhotoDocument,
 } from '../src';
 import { add, after, EMPTY, layered } from './fixtures';
@@ -88,7 +88,7 @@ describe('layers on a crop', () => {
       area: { x: 0.5, y: 0, width: 0.5, height: 1 },
       aspect: 'free',
     });
-    const kept = { ...cropped, steps: keepLayersOnCrop(start, cropped, PHOTO) };
+    const kept = { ...cropped, steps: keepLayers(start, cropped, PHOTO) };
     const after = cropFrame(kept, PHOTO);
     if (!before || !after) throw new Error('no frame');
     // The circle is still a circle, on the same pixels of the photo.
@@ -130,7 +130,7 @@ describe('layers on a crop', () => {
           : step,
       ),
     };
-    const kept = { ...wider, steps: keepLayersOnCrop(start, wider, PHOTO) };
+    const kept = { ...wider, steps: keepLayers(start, wider, PHOTO) };
     const frame = (photo: PhotoDocument) => {
       const found = cropFrame(photo, PHOTO);
       if (!found) throw new Error('no frame');
@@ -147,7 +147,7 @@ describe('layers on a crop', () => {
     );
     // The crop gone: the same pixels again.
     const gone = { ...start, steps: start.steps.slice(1) };
-    const back = { ...gone, steps: keepLayersOnCrop(start, gone, PHOTO) };
+    const back = { ...gone, steps: keepLayers(start, gone, PHOTO) };
     expect(pixels(placementOf(back, id), frame(back))).toEqual(
       pixels(placementOf(start, id), frame(start)),
     );
@@ -161,7 +161,7 @@ describe('layers on a crop', () => {
       area: { x: 0, y: 0, width: 0.5, height: 0.5 },
       aspect: 'free',
     });
-    const kept = { ...cropped, steps: keepLayersOnCrop(start, cropped, PHOTO) };
+    const kept = { ...cropped, steps: keepLayers(start, cropped, PHOTO) };
     const valuesAt = (photo: PhotoDocument) => {
       const step = photo.steps.find((each) => each.id === id);
       const tool = getTool('layer:text');
@@ -175,7 +175,7 @@ describe('layers on a crop', () => {
       (valuesAt(start).size as number) * 2,
     );
     // No crop changed: the steps as they are.
-    expect(keepLayersOnCrop(start, start, PHOTO)).toBe(start.steps);
+    expect(keepLayers(start, start, PHOTO)).toBe(start.steps);
   });
 
   it('keeps a smart object in perspective on its pixels, and an untouched layer whole', () => {
@@ -206,7 +206,7 @@ describe('layers on a crop', () => {
       area: { x: 0.5, y: 0.1, width: 0.5, height: 0.9 },
       aspect: 'free',
     });
-    const kept = { ...cropped, steps: keepLayersOnCrop(start, cropped, PHOTO) };
+    const kept = { ...cropped, steps: keepLayers(start, cropped, PHOTO) };
     const before = cropFrame(start, PHOTO);
     const frame = cropFrame(kept, PHOTO);
     if (!before || !frame) throw new Error('no frame');
@@ -262,7 +262,7 @@ describe('layers on a crop', () => {
       area: { x: 0.5, y: 0, width: 0.5, height: 1 },
       aspect: 'free',
     });
-    const kept = { ...cropped, steps: keepLayersOnCrop(start, cropped, PHOTO) };
+    const kept = { ...cropped, steps: keepLayers(start, cropped, PHOTO) };
     const before = cropFrame(start, PHOTO);
     const frame = cropFrame(kept, PHOTO);
     if (!before || !frame) throw new Error('no frame');

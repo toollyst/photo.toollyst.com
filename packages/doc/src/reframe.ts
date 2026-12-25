@@ -1,29 +1,41 @@
 import {
+  type Affine,
   type Area,
   type AreaModify,
   type AreaShape,
+  applyAffine,
+  type Brush,
   type EdgeStroke,
   editRequest,
   type FieldPin,
   type FreeformPoint,
   fitAspect,
   getLayerSpec,
+  type Heading,
+  isAreaKept,
+  isDistorted,
   type Line,
   type LivePaintMark,
   layerSchema,
   mapPath,
   materialize,
   movesPicture,
+  multiplyAffine,
+  type NumberProp,
+  normalizeAreaShape,
   type PathData,
   type PathXY,
   type Placement,
+  type PropSchema,
   type PropSpec,
   parseAspect,
   pixelRect,
   type Rect,
   reframeMatrix,
+  type SelectProp,
   type Size,
   type Stroke,
+  scaleAffine,
   scaleAppearance,
   scaleEffects,
   stableStringify,
@@ -31,8 +43,22 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { canvasChange } from './canvas-change';
+import { onlyScales } from './canvas-map';
+import {
+  boundsOf,
+  type CanvasTurn,
+  close,
+  isQuarter,
+  turnedHeading,
+  turnedObject,
+  turnedPlacement,
+  turnLinear,
+} from './canvas-turn';
+import { keepFrame } from './crop-frame';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle } from './edit';
+import { withGlobalLight } from './global-light';
 import {
   BOARD_TOOL,
   groupChain,
@@ -41,7 +67,6 @@ import {
   stepZone,
   zoneSpans,
 } from './read';
-import { stepLayers } from './step-layers';
 
 /**
  * The canvas changing size around what is on it (Canvas size, a new
@@ -59,6 +84,11 @@ export type Reframe = {
    * was, placed, as the canvas grows round it.
    */
   anchored?: 'follow';
+  /**
+   * The old picture is mirrored and turned as well, its top left then at
+   * `at`: what is on it goes with it, as large in pixels as it was.
+   */
+  turned?: CanvasTurn;
 };
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -67,16 +97,78 @@ const CROP_TOOL = 'layer:crop';
 const shortSide = (size: Size) => Math.min(size.width, size.height);
 const longSide = (size: Size) => Math.max(size.width, size.height);
 
+/** Whether what has level sides stays so. */
+const isLevel = ({ turned }: Reframe) => !turned || isQuarter(turned);
+
+/** From pixels of the old picture to pixels of the new. */
+export const pixelMap = ({ turned, at }: Reframe): Affine => [
+  ...turnLinear(turned ?? { mirror: false, degrees: 0 }),
+  at.x,
+  at.y,
+];
+
+/** From 0–1 units of the old picture to 0–1 units of the new. */
+const unitMap = (how: Reframe): Affine =>
+  [
+    scaleAffine(1 / how.to.width, 1 / how.to.height),
+    pixelMap(how),
+    scaleAffine(how.from.width, how.from.height),
+  ].reduce(multiplyAffine);
+
 /** A point in 0–1 units of the old picture, in 0–1 units of the new. */
 function point(how: Reframe, x: number, y: number): { x: number; y: number } {
+  if (how.turned) {
+    const [px, py] = applyAffine(unitMap(how), x, y);
+    return { x: close(px), y: close(py) };
+  }
   return {
     x: round((x * how.from.width + how.at.x) / how.to.width),
     y: round((y * how.from.height + how.at.y) / how.to.height),
   };
 }
 
+/**
+ * A box with level sides once the picture under it is turned: by quarters,
+ * the very box; by any other angle, as large as it was, its middle where
+ * that went.
+ */
+function turnedBox(how: Reframe, { x, y, width, height }: Rect): Rect {
+  const { from, to } = how;
+  if (isLevel(how)) {
+    const made = boundsOf({ x, y, width, height }, unitMap(how));
+    return {
+      x: close(made.x),
+      y: close(made.y),
+      width: close(made.width),
+      height: close(made.height),
+    };
+  }
+  const middle = applyAffine(unitMap(how), x + width / 2, y + height / 2);
+  const across = (width * from.width) / to.width;
+  const down = (height * from.height) / to.height;
+  return {
+    x: close(middle[0] - across / 2),
+    y: close(middle[1] - down / 2),
+    width: close(across),
+    height: close(down),
+  };
+}
+
+/** A box that leans, where the picture under it went: `reads`, what is in it stays readable. */
+function placed(how: Reframe, value: Placement, reads?: boolean): Placement {
+  const { from, to, turned } = how;
+  if (!turned) return box(how, value);
+  const [x, y] = applyAffine(
+    pixelMap(how),
+    (value.x + value.width / 2) * from.width,
+    (value.y + value.height / 2) * from.height,
+  );
+  return turnedPlacement(value, turned, { from, to, middle: { x, y } }, reads);
+}
+
 /** A box in 0–1 units of the old picture, in 0–1 units of the new, with whatever else it holds. */
 function box<B extends Rect>(how: Reframe, value: B): B {
+  if (how.turned) return { ...value, ...turnedBox(how, value) };
   const { x, y } = point(how, value.x, value.y);
   return {
     ...value,
@@ -117,6 +209,63 @@ function lengthScale(how: Reframe, side: 'short' | 'long' | 'width') {
     : how.from.width / how.to.width;
 }
 
+/** A number after the canvas changes around it: a length, a direction, a side. Places and ways are pairs (`reframePairs`). */
+function reframeNumber(
+  { of, heading, handed, min, max }: NumberProp,
+  value: number,
+  how: Reframe,
+  props: Readonly<Record<string, unknown>>,
+): number {
+  const { turned } = how;
+  if (heading && turned) {
+    const written = typeof heading === 'function' ? heading(props) : heading;
+    return turnedHeading(value, written, turned, { min, max });
+  }
+  const length = of ? round(value * lengthScale(how, of)) : value;
+  return handed && turned?.mirror && length ? -length : length;
+}
+
+/** The option that points where one did, once the picture is turned; itself when none does. */
+function turnedWay(
+  compass: NonNullable<SelectProp['compass']>,
+  value: unknown,
+  { mirror, degrees }: CanvasTurn,
+): unknown {
+  const at = compass.indexOf(value as string);
+  if (at < 0 || degrees % 90) return value;
+  const seen = mirror && at % 2 === 0 ? 2 - at : at;
+  return compass[(seen + degrees / 90) % 4] ?? value;
+}
+
+/**
+ * The places on the picture, and the ways over it, that a layer holds in
+ * pairs of numbers: how far across, and how far down.
+ */
+function reframePairs(
+  schema: PropSchema,
+  props: Readonly<Record<string, unknown>>,
+  how: Reframe,
+  set: (key: string, value: unknown) => void,
+) {
+  for (const [key, prop] of Object.entries(schema)) {
+    if (prop.type !== 'number') continue;
+    const down = prop.across?.down ?? prop.shift?.down;
+    if (!down) continue;
+    if (prop.visible && !prop.visible(props)) continue;
+    const [x, y] = [Number(props[key]), Number(props[down])];
+    if (prop.across) {
+      const moved = point(how, x / 100, y / 100);
+      set(key, close(moved.x * 100));
+      set(down, close(moved.y * 100));
+    } else {
+      const [a, b, c, d] = pixelMap(how);
+      const scale = lengthScale(how, prop.of ?? 'short');
+      set(key, close((a * x + c * y) * scale));
+      set(down, close((b * x + d * y) * scale));
+    }
+  }
+}
+
 /**
  * A prop's value after the canvas changes size around it: places and
  * sizes in units of the picture (boxes, frames, points, strokes, vector
@@ -127,18 +276,24 @@ export function reframeValue(
   spec: PropSpec,
   value: unknown,
   how: Reframe,
+  /** The layer's other values, for what depends on them. */
+  props: Readonly<Record<string, unknown>> = {},
 ): unknown {
   switch (spec.type) {
     case 'number':
-      return spec.of && typeof value === 'number'
-        ? round(value * lengthScale(how, spec.of))
+      return typeof value === 'number'
+        ? reframeNumber(spec, value, how, props)
+        : value;
+    case 'select':
+      return spec.compass && how.turned
+        ? turnedWay(spec.compass, value, how.turned)
         : value;
     case 'rect':
-      return box(how, value as Rect);
+      return spec.elsewhere ? value : box(how, value as Rect);
     case 'transform':
-      return spec.frame
+      return spec.frame && !how.turned
         ? frameBox(how, value as Placement)
-        : box(how, value as Rect);
+        : placed(how, value as Placement, spec.reads);
     case 'line': {
       const line = value as Line;
       const start = point(how, line.x1, line.y1);
@@ -146,7 +301,7 @@ export function reframeValue(
       return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
     }
     case 'strokes':
-      return spec.inBox ? value : reframeStrokes(value as Stroke[], how);
+      return spec.inBox ? value : brushed(value as Stroke[], how);
     case 'area':
       return value ? reframeArea(value as Area, how) : value;
     case 'appearance':
@@ -181,7 +336,7 @@ export function reframeValue(
       }));
     }
     case 'placements':
-      return (value as Placement[]).map((each) => box(how, each));
+      return (value as Placement[]).map((each) => placed(how, each, true));
     case 'pins':
       return (value as FieldPin[]).map((pin) => ({
         ...pin,
@@ -242,25 +397,92 @@ export function reframeStep(
     // A smart object's transform and the part of it it maps both keep
     // their pixels; untouched, the whole picture grows with the canvas.
     const kept = new Set<string>();
+    for (const prop of Object.values(schema)) {
+      if (prop.type !== 'number') continue;
+      const pair = prop.across ?? prop.shift;
+      if (pair) kept.add(pair.down);
+    }
+    for (const [key, prop] of Object.entries(schema)) {
+      if (prop.type === 'number' && (prop.across || prop.shift)) kept.add(key);
+    }
+    reframePairs(schema, props, how, (key, value) => {
+      if (value !== props[key]) set(`${layer.id}.${key}`, value);
+    });
+    const mask = maskAfter(props, how);
+    if (mask) {
+      for (const key of MASKED) kept.add(key);
+      for (const [key, value] of Object.entries(mask)) {
+        set(`${layer.id}.${key}`, value);
+      }
+    }
     for (const [key, prop] of Object.entries(schema)) {
       if (prop.type !== 'transform' || !prop.frame || !prop.source) continue;
       kept.add(key).add(prop.source);
       const placement = props[key] as Placement;
       const source = props[prop.source] as Rect;
       if (!movesPicture(placement, source)) continue;
-      set(`${layer.id}.${key}`, box(outer, placement));
-      set(`${layer.id}.${prop.source}`, box(how, source));
+      const made =
+        outer.turned &&
+        turnedObject({ placement, source }, outer.turned, {
+          from: outer.from,
+          to: outer.to,
+          canvas: pixelMap(outer),
+          within: pixelMap(how),
+        });
+      set(`${layer.id}.${key}`, made?.placement ?? placed(outer, placement));
+      set(`${layer.id}.${prop.source}`, made?.source ?? box(how, source));
     }
     for (const [key, prop] of Object.entries(schema)) {
       if (kept.has(key)) continue;
       if (prop.visible && !prop.visible(props)) continue;
-      const next = reframeValue(prop, props[key], how);
+      const next = reframeValue(prop, props[key], how, props);
       if (stableStringify(next) !== stableStringify(props[key])) {
         set(`${layer.id}.${key}`, next);
       }
     }
   }
   return request;
+}
+
+/** What a layer's own mask is held in. */
+const MASKED = ['mask', 'maskArea', 'maskImage', 'maskSelection'] as const;
+
+/**
+ * A layer's mask, when it can't go with the picture as what it is: a
+ * rectangle or an ellipse that leans now, and pixels, which cover the
+ * picture they were made on. It is what it was and how it moved since (an
+ * area's `moved`), so back where it was it is that mask again.
+ */
+function maskAfter(
+  props: Readonly<Record<string, unknown>>,
+  how: Reframe,
+): Record<string, unknown> | null {
+  const { mask } = props;
+  const was: AreaShape | null =
+    (mask === 'rect' || mask === 'ellipse') && !isLevel(how)
+      ? { kind: mask, rect: props.maskArea as Rect }
+      : mask === 'pixels' && props.maskImage
+        ? { kind: 'pixels', asset: props.maskImage as string }
+        : null;
+  if (was) {
+    const shape = { ...moved(was, how), own: true as const };
+    return { mask: 'area', maskSelection: areaOf(shape) };
+  }
+  const area = mask === 'area' ? (props.maskSelection as Area | null) : null;
+  const [part, ...more] = area?.parts ?? [];
+  if (more.length || part?.shape.kind !== 'moved' || !part.shape.own) {
+    return null;
+  }
+  const shape = reframeShape(part.shape, how);
+  switch (shape.kind) {
+    case 'rect':
+    case 'ellipse':
+      return { mask: shape.kind, maskArea: shape.rect, maskSelection: null };
+    case 'pixels':
+      return { mask: 'pixels', maskImage: shape.asset, maskSelection: null };
+    default:
+      return { mask: 'area', maskSelection: areaOf(shape) };
+  }
 }
 
 /** Brush strokes (0–1 points, sizes in % of the shorter side) on their pixels. */
@@ -286,6 +508,57 @@ function reframeStrokes<Each extends Pick<Stroke, 'size' | 'points' | 'from'>>(
   });
 }
 
+/** The same of strokes painted with a brush: its tip and what it copies go with them. */
+const brushed = (strokes: Stroke[], how: Reframe): Stroke[] => {
+  const { turned } = how;
+  const at = reframeStrokes(strokes, how);
+  return turned
+    ? at.map((stroke) => ({ ...stroke, ...turnedTip(stroke, turned) }))
+    : at;
+};
+
+/** Degrees in −180–180, as brushes keep them. */
+const TIP = { min: -180, max: 180 };
+const LEANING: Heading = { zero: 'up', way: 'clockwise' };
+
+/** A stroke's tip, its pattern and what it copies, turned with the picture. */
+function turnedTip(
+  { fromTransform, brush }: Pick<Stroke, 'fromTransform' | 'brush'>,
+  turned: CanvasTurn,
+): Pick<Stroke, 'fromTransform' | 'brush'> {
+  const lean = (degrees: number) =>
+    turnedHeading(degrees, LEANING, turned, TIP);
+  // What follows the stroke, or goes from its source to it, turns by itself:
+  // only a mirror has it lean the other way.
+  const along = (degrees: number) => (turned.mirror ? -degrees : degrees);
+  return {
+    ...(fromTransform
+      ? {
+          fromTransform: {
+            ...fromTransform,
+            angle: along(fromTransform.angle),
+          },
+        }
+      : {}),
+    ...(brush
+      ? {
+          brush: {
+            ...brush,
+            ...(brush.angle || !isRound(brush)
+              ? { angle: (brush.follow ? along : lean)(brush.angle ?? 0) }
+              : {}),
+            ...(brush.pattern
+              ? { patternAngle: lean(brush.patternAngle ?? 0) }
+              : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/** Whether a brush's tip is the same whichever way it is turned. */
+const isRound = ({ roundness = 100 }: Brush) => roundness === 100;
+
 /** Pixels that are whole ones but for how numbers are kept. */
 const tidy = (pixels: number) => {
   const whole = Math.round(pixels);
@@ -297,44 +570,119 @@ const tidy = (pixels: number) => {
  * and a share cut short falls between them. One on whole pixels stays on
  * them: the crop gone, it is the very numbers it was.
  */
-const pixelBox = ({ from, to, at }: Reframe, value: Rect): Rect => ({
-  x: (tidy(value.x * from.width) + at.x) / to.width,
-  y: (tidy(value.y * from.height) + at.y) / to.height,
-  width: tidy(value.width * from.width) / to.width,
-  height: tidy(value.height * from.height) / to.height,
-});
+const pixelBox = (how: Reframe, value: Rect): Rect => {
+  const { from, to, at } = how;
+  const pixels = {
+    x: tidy(value.x * from.width),
+    y: tidy(value.y * from.height),
+    width: tidy(value.width * from.width),
+    height: tidy(value.height * from.height),
+  };
+  if (how.turned) {
+    // Round all of it once it leans: what is looked for in it is still there.
+    const made = boundsOf(pixels, pixelMap(how));
+    return {
+      x: made.x / to.width,
+      y: made.y / to.height,
+      width: made.width / to.width,
+      height: made.height / to.height,
+    };
+  }
+  return {
+    x: (pixels.x + at.x) / to.width,
+    y: (pixels.y + at.y) / to.height,
+    width: pixels.width / to.width,
+    height: pixels.height / to.height,
+  };
+};
 
 /**
  * Where a selection was pressed, on its pixel: as closely as it is kept, so
  * the crop gone it is the very pixel it was.
  */
-const pressed = (
-  { from, to, at }: Reframe,
-  { x, y }: { x: number; y: number },
-) => {
-  const close = (n: number) => Math.round(n * 1e9) / 1e9;
-  return {
-    x: close((x * from.width + at.x) / to.width),
-    y: close((y * from.height + at.y) / to.height),
-  };
+const pressed = (how: Reframe, { x, y }: { x: number; y: number }) => {
+  const { from, to } = how;
+  const near = (n: number) => Math.round(n * 1e9) / 1e9;
+  const [px, py] = applyAffine(pixelMap(how), x * from.width, y * from.height);
+  return { x: near(px / to.width), y: near(py / to.height) };
 };
+
+type Moved = Extract<AreaShape, { kind: 'moved' }>;
+
+const areaOf = (shape: AreaShape): Area => ({
+  parts: [{ op: 'add', shape }],
+  feather: 0,
+  invert: false,
+});
+
+/** A shape as it was, and how the picture under it moved since. */
+const moved = (shape: AreaShape, how: Reframe): Moved => ({
+  kind: 'moved',
+  area: areaOf(shape),
+  matrix: unitMap(how),
+});
+
+/** What a moved shape is of, when it is one that is drawn the same wherever it goes: a box, an ellipse, kept pixels, a selection moved by hand before. */
+function carried({ area }: Moved) {
+  const [part, ...more] = area.parts;
+  if (more.length || area.feather || area.invert || area.modify?.length) {
+    return null;
+  }
+  const shape = part?.op === 'add' ? part.shape : null;
+  return shape?.kind === 'rect' ||
+    shape?.kind === 'ellipse' ||
+    shape?.kind === 'radial' ||
+    shape?.kind === 'pixels' ||
+    shape?.kind === 'moved'
+    ? shape
+    : null;
+}
+
+/** Numbers of a map this near are the same: far under a pixel of any picture. */
+const SAME_PLACE = 1e-9;
+const isNear = (a: number, b: number) => Math.abs(a - b) < SAME_PLACE;
+
+/** A moved shape as what it is of again, once that says where it is: back where it was the very one, or level again. */
+function settled(shape: Moved): AreaShape {
+  const of = carried(shape);
+  if (!of) return shape;
+  const [a, b, c, d, e, f] = shape.matrix;
+  const back =
+    isNear(a, 1) &&
+    isNear(b, 0) &&
+    isNear(c, 0) &&
+    isNear(d, 1) &&
+    isNear(e, 0) &&
+    isNear(f, 0);
+  if (back) return of;
+  const level =
+    (isNear(b, 0) && isNear(c, 0)) || (isNear(a, 0) && isNear(d, 0));
+  if (!level || of.kind === 'pixels' || of.kind === 'moved') return shape;
+  return { ...of, rect: boundsOf(of.rect, shape.matrix) };
+}
 
 /** A selection's shape after the canvas changes size around it, on its pixels. */
 function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
   switch (shape.kind) {
     case 'rect':
     case 'ellipse':
-      return { ...shape, rect: pixelBox(how, shape.rect) };
+      return isLevel(how)
+        ? { ...shape, rect: pixelBox(how, shape.rect) }
+        : moved(shape, how);
+    case 'pixels':
+      return moved(shape, how);
     case 'lasso':
       return {
         ...shape,
         path: mapPath(shape.path, (p: PathXY) => point(how, p.x, p.y)),
       };
     case 'radial':
-      return { ...shape, rect: box(how, shape.rect) };
+      return isLevel(how)
+        ? { ...shape, rect: box(how, shape.rect) }
+        : moved(shape, how);
     case 'paint':
     case 'quick':
-      return { ...shape, strokes: reframeStrokes(shape.strokes, how) };
+      return { ...shape, strokes: brushed(shape.strokes, how) };
     case 'people':
       return shape.box ? { ...shape, box: pixelBox(how, shape.box) } : shape;
     case 'object':
@@ -347,10 +695,8 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
       }
       return {
         ...shape,
-        rect: box(how, shape.rect),
-        ...(shape.strokes
-          ? { strokes: reframeStrokes(shape.strokes, how) }
-          : {}),
+        rect: isLevel(how) ? box(how, shape.rect) : pixelBox(how, shape.rect),
+        ...(shape.strokes ? { strokes: brushed(shape.strokes, how) } : {}),
       };
     case 'linear': {
       const a = point(how, shape.line.x1, shape.line.y1);
@@ -362,17 +708,21 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
     case 'area':
       return { ...shape, area: reframeArea(shape.area, how) };
     case 'moved': {
+      const point = unitMap(how);
+      // What it is of stays as it was; only where it went changes.
+      if (carried(shape)) {
+        const matrix = multiplyAffine(point, shape.matrix);
+        return settled({ ...shape, matrix });
+      }
+      // Moved by hand (Transform selection): as it was, that move in it, so
+      // what lies off the picture now is still there to move.
+      if (isAreaKept(shape.area)) {
+        return moved(normalizeAreaShape(shape) ?? shape, how);
+      }
       // The same move in the new picture's units: through the old, moved, back.
-      const sx = how.from.width / how.to.width;
-      const sy = how.from.height / how.to.height;
-      const matrix = reframeMatrix(shape.matrix, [
-        sx,
-        0,
-        0,
-        sy,
-        how.at.x / how.to.width,
-        how.at.y / how.to.height,
-      ]).map(round) as typeof shape.matrix;
+      const matrix = reframeMatrix(shape.matrix, point).map(
+        how.turned ? close : round,
+      ) as typeof shape.matrix;
       return { ...shape, area: reframeArea(shape.area, how), matrix };
     }
     case 'calc':
@@ -450,11 +800,28 @@ function reframeChange(change: AreaModify, how: Reframe): AreaModify {
 }
 
 /** Same size, top left kept: nothing moves. */
-const unchanged = ({ from, to, at }: Reframe) =>
+const unchanged = ({ from, to, at, turned }: Reframe) =>
+  !turned &&
   from.width === to.width &&
   from.height === to.height &&
   at.x === 0 &&
   at.y === 0;
+
+/** `how` moved by whole pixels so `box` (0–1 of the new picture) is on it, when it is no larger. */
+function withinCanvas(how: Reframe, box: Rect): Reframe {
+  const { to, at } = how;
+  const by = (start: number, size: number, side: number) =>
+    size > 1 + 1e-9
+      ? 0
+      : Math.round((Math.min(Math.max(start, 0), 1 - size) - start) * side) + 0;
+  return {
+    ...how,
+    at: {
+      x: at.x + by(box.x, box.width, to.width),
+      y: at.y + by(box.y, box.height, to.height),
+    },
+  };
+}
 
 /**
  * How a smart object's own canvas (its `source`, and what is on it) moves
@@ -470,6 +837,14 @@ function canvasMove(step: Step, how: Reframe): Reframe | null {
   const area = source as Rect | undefined;
   if (!area || !placement || !movesPicture(placement as Placement, area)) {
     return null;
+  }
+  if (how.turned) {
+    const bent = isDistorted(placement as Placement) && !isLevel(how);
+    // What is bent by a mesh turns with its box: on it, nothing does.
+    const on: Reframe = bent
+      ? { ...how, turned: undefined, at: { x: 0, y: 0 } }
+      : how;
+    return withinCanvas(on, boundsOf(area, unitMap(on)));
   }
   const along = (
     start: number,
@@ -523,18 +898,6 @@ export function reframeSteps(photo: PhotoDocument, how: Reframe): Step[] {
 }
 
 /**
- * Whether a step only makes the whole picture larger or smaller, so a
- * share of it is the same share after: an upscale, or a resize that
- * neither cuts nor pads.
- */
-const onlyScales = (step: Step) =>
-  step.toolId === 'layer:upscale' ||
-  (step.toolId === 'layer:resize' &&
-    (stepLayers(step) ?? []).every(
-      ({ props }) => props.mode !== 'exact' || props.fill === 'stretch',
-    ));
-
-/**
  * Where the picture the layers draw on is on the photo, in its pixels,
  * when crops alone change the canvas (`source` is the photo's size), or
  * crops and then sizes (`onlyScales`: what is on it keeps its share of
@@ -576,15 +939,16 @@ export function cropFrame(
 }
 
 /**
- * Whether a layer of the photo has a place on the picture (a box, a
- * stroke, a mask), so it would be somewhere else on it were the picture
- * cut or padded under it: one `reframeStep` would move.
+ * Whether a layer has a place on the picture (a box, a stroke, a mask), so
+ * it would be somewhere else on it were the picture cut or padded under
+ * it: one `reframeStep` would move.
  */
+export const isPlaced = (step: Step): boolean =>
+  stepZone(step) === 'layer' && reframeStep(step, SOME_REFRAME) !== step;
+
+/** Whether a layer of the photo has a place on the picture (`isPlaced`). */
 export const hasPlacedLayers = (photo: Pick<PhotoDocument, 'steps'>): boolean =>
-  photo.steps.some(
-    (step) =>
-      stepZone(step) === 'layer' && reframeStep(step, SOME_REFRAME) !== step,
-  );
+  photo.steps.some(isPlaced);
 
 /** The canvas a little smaller on each side, to see what would move. */
 const SOME_REFRAME: Reframe = {
@@ -595,44 +959,26 @@ const SOME_REFRAME: Reframe = {
 };
 
 /**
- * The layers of `after` kept on the photo's pixels when its crops differ
- * from `before`'s, as Photoshop's layers stay put when the canvas is
- * cropped: a crop added, changed, hidden or taken away does not move or
- * squeeze what is on it. Text in a fixed spot follows the frame. The
- * steps as they are when the crops are the same, or when another canvas
- * step is on.
+ * The layers of `after` kept on the photo's pixels when the picture under
+ * them moved since `before` (`canvasChange`), as Photoshop's layers stay
+ * put when the canvas is cropped: a crop, a turn or a mirror added,
+ * changed, hidden or taken away does not move or squeeze what is on it.
+ * Text in a fixed spot follows the frame. The steps as they are when
+ * nothing moved, or it can't be told how.
  */
-export function keepLayersOnCrop(
+export function keepLayers(
   before: PhotoDocument,
   after: PhotoDocument,
   source: Size,
 ): Step[] {
-  const how = cropReframe(before, after, source);
-  return how ? reframeSteps(after, how) : after.steps;
-}
-
-/** How the canvas moves when only crops change it; null when they are the same, or another canvas step is on. */
-function cropReframe(
-  before: PhotoDocument,
-  after: PhotoDocument,
-  source: Size,
-): Reframe | null {
-  const from = cropFrame(before, source);
-  const to = cropFrame(after, source);
-  if (!from || !to) return null;
-  const how: Reframe = {
-    from: { width: from.width, height: from.height },
-    to: { width: to.width, height: to.height },
-    at: { x: from.x - to.x, y: from.y - to.y },
-    anchored: 'follow',
-  };
-  return unchanged(how) ? null : how;
+  const how = canvasChange(before, after, source);
+  return how && how !== 'lost' ? reframeSteps(after, how) : after.steps;
 }
 
 /**
- * The document an edit leaves (`settle`), its layers and its selection
- * kept on the photo's pixels when the edit changes the crops
- * (`keepLayersOnCrop`; `source` is the photo's size). A selection the edit
+ * The document an edit leaves (`settle`), its crop's frame (`keepFrame`),
+ * its layers and its selections kept on the photo's pixels when the edit moves the picture under them
+ * (`keepLayers`; `source` is the photo's size). A selection the edit
  * sets is where it says; an edit already `placed` stays as it is.
  */
 export function settleOn(
@@ -640,15 +986,35 @@ export function settleOn(
   edit: Edit<unknown>,
   source: Size,
 ): PhotoDocument {
-  const settled = settle(photo, edit);
-  const how = edit.placed ? null : cropReframe(photo, settled, source);
-  if (!how) return settled;
-  const { area } = settled;
-  return {
+  const left = settle(photo, edit);
+  if (edit.placed) return left;
+  const steps = keepFrame(photo, left, source);
+  const settled = steps === left.steps ? left : { ...left, steps };
+  const how = canvasChange(photo, settled, source);
+  if (!how || how === 'lost') return settled;
+  // A light the whole document has turns with the layers it shines on.
+  return withGlobalLight(settled, {
     ...settled,
     steps: reframeSteps(settled, how),
-    ...(area && edit.area === undefined
-      ? { area: reframeArea(area, how) }
+    ...reframeSelections(settled, how, edit),
+  });
+}
+
+/** The selection and the saved ones on their pixels, but for those an edit set itself. */
+export function reframeSelections(
+  { area, channels }: Pick<PhotoDocument, 'area' | 'channels'>,
+  how: Reframe,
+  set: Pick<Edit<unknown>, 'area' | 'channels'> = {},
+): Pick<PhotoDocument, 'area' | 'channels'> {
+  return {
+    ...(area && set.area === undefined ? { area: reframeArea(area, how) } : {}),
+    ...(channels?.length && !set.channels
+      ? {
+          channels: channels.map((channel) => ({
+            ...channel,
+            area: reframeArea(channel.area, how),
+          })),
+        }
       : {}),
   };
 }

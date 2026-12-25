@@ -7,6 +7,7 @@ import type {
   ParagraphStyle,
   PerspectiveGrid,
   Placement,
+  Rect,
   SnapGrid,
   ToolRequest,
   Unit,
@@ -38,6 +39,12 @@ export type Step = ToolRequest & {
    */
   photoSide?: true;
   /**
+   * What a crop was last set to by hand, while the photo under it leans
+   * another way than it did then: its frame at any tilt is worked out from
+   * this (`crop-frame.ts`), never from the last one.
+   */
+  frame?: SetFrame;
+  /**
    * Its color values that follow a global swatch, by value name: changing
    * the swatch changes them (those still its color).
    */
@@ -45,6 +52,9 @@ export type Step = ToolRequest & {
   /** The graphic style it follows (Illustrator's): redefined, its look changes too. */
   graphicStyle?: string;
 };
+
+/** A crop's frame as it was set: 0–1 of the photo straightened by `angle`, its corners as `edges` says. */
+export type SetFrame = { area: Rect; angle: number; edges: string };
 
 /**
  * A layer, as in Photoshop: steps drawn together on a board of their own.

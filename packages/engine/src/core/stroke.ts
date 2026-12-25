@@ -222,12 +222,13 @@ function cloneTransformOf(value: unknown): { fromTransform?: CloneTransform } {
 
 /**
  * A stored or given stroke, made valid; null when it can't be. Its points
- * are kept within `reach`, or (`anywhere`, a selection's) where they are,
- * to the places a crop leaves them in (`reframeArea`).
+ * are kept within `reach` of a box, or where they are on the picture
+ * (`anywhere`), past it too: as closely as what moves the picture leaves
+ * them (a crop, a turn), so they are back where they were with it.
  */
 export function normalizeStroke(
   value: unknown,
-  reach: readonly [number, number] | 'anywhere' = [-0.5, 1.5],
+  reach: readonly [number, number] | 'anywhere' = 'anywhere',
 ): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
   const {
@@ -247,13 +248,11 @@ export function normalizeStroke(
     contiguous,
   } = value as Record<string, unknown>;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
-  const xy = points
-    .filter((n): n is number => Number.isFinite(n))
-    .map((n) =>
-      reach === 'anywhere'
-        ? Math.round(n * 1e6) / 1e6
-        : round4(clamp(n, reach[0], reach[1])),
-    );
+  const place = (n: number) =>
+    reach === 'anywhere'
+      ? Math.round(n * 1e6) / 1e6
+      : round4(clamp(n, reach[0], reach[1]));
+  const xy = points.filter((n): n is number => Number.isFinite(n)).map(place);
   if (xy.length < 2) return null;
   const pairs = Math.floor(xy.length / 2);
   const pressed = Array.isArray(pressure)
@@ -273,8 +272,8 @@ export function normalizeStroke(
     ...(isPoint(from)
       ? {
           from: {
-            x: round4(clamp(from.x, -0.5, 1.5)),
-            y: round4(clamp(from.y, -0.5, 1.5)),
+            x: place(from.x),
+            y: place(from.y),
           },
         }
       : {}),

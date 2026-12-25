@@ -147,6 +147,11 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * what Trim cuts, where a subject is, how shots line up.
    */
   size?(input: Size, props: PropsOf<S>): Size | null;
+  /**
+   * A pixel layer that moves the picture under it (a lens undone): whether
+   * it does with these values.
+   */
+  bends?(props: Record<string, unknown>): boolean;
 };
 
 /**

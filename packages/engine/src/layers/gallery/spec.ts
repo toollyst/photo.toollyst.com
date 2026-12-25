@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { DIAL } from '../on-picture';
 
 type Values = Record<string, unknown>;
 const effect =
@@ -143,6 +144,7 @@ export const gallery = defineLayer({
       slider: true,
     }),
     angle: prop.number({
+      heading: DIAL,
       label: 'Angle',
       hint: 'Where the light comes from, or which way the strokes run.',
       default: 45,
@@ -188,6 +190,7 @@ export const gallery = defineLayer({
     grain: prop.select({
       label: 'Grain type',
       default: 'regular',
+      compass: ['horizontal', 'vertical', 'horizontal', 'vertical'],
       options: [
         { value: 'regular', label: 'Regular' },
         { value: 'horizontal', label: 'Horizontal' },

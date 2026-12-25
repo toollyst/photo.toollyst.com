@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { DIAL } from '../on-picture';
 
 export const castShadow = defineLayer({
   kind: 'cast-shadow',
@@ -9,6 +10,7 @@ export const castShadow = defineLayer({
   role: 'pixel',
   props: {
     angle: prop.number({
+      heading: DIAL,
       label: 'Angle',
       hint: 'Which way the shadow falls on the picture: 90 straight away (up), 45 away to the right, −90 toward you (down).',
       default: 60,

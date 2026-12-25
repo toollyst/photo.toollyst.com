@@ -57,6 +57,7 @@ export const dimension = defineLayer({
     direction: prop.select({
       label: 'Measure',
       default: 'aligned',
+      compass: ['horizontal', 'vertical', 'horizontal', 'vertical'],
       options: [
         { value: 'aligned', label: 'Aligned' },
         { value: 'horizontal', label: 'Across' },
@@ -86,6 +87,7 @@ export const dimension = defineLayer({
     }),
     offset: prop.number({
       of: 'short',
+      handed: true,
       label: 'Offset',
       hint: 'Linear: how far the dimension line is from what it measures (below 0, the other side). Angular: the arc’s radius. A share of the shorter side.',
       default: 6,

@@ -27,6 +27,7 @@ import {
   noiseGradientValues,
   prefixedNoiseProps,
 } from './noise-gradient';
+import { DIAL, UPRIGHT } from './on-picture';
 import { PATTERN_OPTIONS } from './pattern/spec';
 
 /*
@@ -108,6 +109,7 @@ const angle = (
     max: 180,
     unit: '°',
     slider: true,
+    heading: DIAL,
     visible,
   });
 
@@ -522,6 +524,7 @@ export const STYLE_PROPS = {
     visible: strokeFill('gradient'),
   }),
   styleStrokeGradientAngle: prop.number({
+    heading: DIAL,
     label: 'Stroke gradient angle',
     default: 90,
     min: -180,
@@ -606,6 +609,7 @@ export const STYLE_PROPS = {
     visible: gradient,
   }),
   styleGradientAngle: prop.number({
+    heading: DIAL,
     label: 'Gradient angle',
     default: 90,
     min: -180,
@@ -671,6 +675,7 @@ export const STYLE_PROPS = {
     visible: pattern,
   }),
   stylePatternAngle: prop.number({
+    heading: UPRIGHT,
     label: 'Pattern angle',
     default: 0,
     min: -180,
@@ -705,6 +710,7 @@ export const STYLE_PROPS = {
     visible: satin,
   }),
   styleSatinAngle: prop.number({
+    heading: { ...DIAL, same: 180 },
     label: 'Satin angle',
     default: 19,
     min: -180,

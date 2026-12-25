@@ -1,26 +1,12 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { placeOn } from '../on-picture';
 
 type Values = Record<string, unknown>;
 const kind =
   (...kinds: string[]) =>
   (values: Values) =>
     kinds.includes(String(values.light ?? 'spot'));
-
-const place = (
-  label: string,
-  value: number,
-  visible?: (v: Values) => boolean,
-) =>
-  prop.number({
-    label,
-    default: value,
-    min: 0,
-    max: 100,
-    unit: '%',
-    slider: true,
-    visible,
-  });
 
 export const lighting = defineLayer({
   kind: 'lighting',
@@ -39,10 +25,10 @@ export const lighting = defineLayer({
         { value: 'infinite', label: 'Infinite' },
       ],
     }),
-    x: place('Light across', 30),
-    y: place('Light down', 20),
-    toX: place('Aim across', 50, kind('spot')),
-    toY: place('Aim down', 55, kind('spot')),
+    x: placeOn('Light across', { default: 30, down: 'y' }),
+    y: placeOn('Light down', { default: 20 }),
+    toX: placeOn('Aim across', { down: 'toY', visible: kind('spot') }),
+    toY: placeOn('Aim down', { default: 55, visible: kind('spot') }),
     spread: prop.number({
       label: 'Spread',
       hint: 'A spot’s cone, or how far a point light reaches.',

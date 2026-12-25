@@ -5,8 +5,12 @@ import {
   changeLooks,
   type Sampled,
 } from '../core/area';
-import { areaMatrixPixels } from '../core/area-transform';
-import type { Rect } from '../core/types';
+import {
+  areaMatrixFrom,
+  areaMatrixPixels,
+  movedFrom,
+} from '../core/area-transform';
+import type { Rect, Size } from '../core/types';
 import { pathExtent } from '../core/vector-path';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
@@ -259,6 +263,80 @@ function onPicture({ x, y, width, height }: Rect): Rect | null {
     : null;
 }
 
+/** The one shape an area is, when nothing is done to its edge. */
+function onlyShape(area: AreaDraw): AreaShapeJob | null {
+  const [part, ...more] = area.parts;
+  return part?.op === 'add' &&
+    !more.length &&
+    !area.feather &&
+    !area.invert &&
+    !area.modify?.length
+    ? part.shape
+    : null;
+}
+
+/** The most pixels a side a canvas has. */
+const MOST_SIDE = 16_384;
+
+/**
+ * An area moved in the picture's pixels. What a crop or a turn of the
+ * picture under it moved (`doc`'s reframe: one box, an ellipse, kept
+ * pixels) is drawn right where it is now, as sharp as it is kept: drawn on
+ * this picture first, a mask of a photo cropped close would be made small
+ * and blown up again. Any other is drawn as it was, then moved.
+ */
+async function drawMoved(
+  context: OffscreenCanvasRenderingContext2D,
+  { area, matrix }: Extract<AreaShapeJob, { kind: 'moved' }>,
+  picture: ImageBitmap,
+  sources: AreaSources,
+) {
+  const { width, height } = picture;
+  const shape = onlyShape(area);
+  const draw = (image: CanvasImageSource, size: Size) => {
+    context.setTransform(...areaMatrixFrom(matrix, picture, size));
+    context.drawImage(image, 0, 0);
+  };
+  switch (shape?.kind) {
+    case 'pixels': {
+      const pixels = await assetPixels(shape.asset);
+      if (pixels) draw(pixels, pixels);
+      break;
+    }
+    case 'rect':
+    case 'ellipse':
+      context.setTransform(...areaMatrixPixels(matrix, picture));
+      fillBox(context, shape.kind, shape.rect, width, height);
+      break;
+    case 'radial':
+      context.setTransform(...areaMatrixPixels(matrix, picture));
+      fillRadial(context, shape.rect, shape.feather, width, height);
+      break;
+    case 'moved': {
+      // A selection moved by hand, then with the picture: made on that as
+      // large as it was, where all it is made of was on it.
+      const was = movedFrom(matrix, picture);
+      const by = Math.min(1, MOST_SIDE / Math.max(was.width, was.height));
+      const [blank] = createCanvas(
+        Math.max(1, Math.round(was.width * by)),
+        Math.max(1, Math.round(was.height * by)),
+      );
+      const under = blank.transferToImageBitmap();
+      const drawn = await areaCanvas(area, under, sources);
+      letGoOf(under);
+      draw(drawn, drawn);
+      break;
+    }
+    default:
+      context.setTransform(...areaMatrixPixels(matrix, picture));
+      context.drawImage(await areaCanvas(area, picture, sources), 0, 0);
+  }
+  context.resetTransform();
+  if (shape?.kind === 'ellipse' && shape.antialias === false) {
+    harden(context, { x: 0, y: 0, width: 1, height: 1 });
+  }
+}
+
 /** One shape, opaque where it is, on a canvas the picture's size. */
 async function shapeCanvas(
   shape: AreaShapeJob,
@@ -445,14 +523,9 @@ async function shapeCanvas(
     }
     case 'area':
       return areaCanvas(shape.area, picture, sources);
-    case 'moved': {
-      // Drawn as it was, then moved in the picture's pixels.
-      const drawn = await areaCanvas(shape.area, picture, sources);
-      context.setTransform(...areaMatrixPixels(shape.matrix, picture));
-      context.drawImage(drawn, 0, 0);
-      context.resetTransform();
+    case 'moved':
+      await drawMoved(context, shape, picture, sources);
       return canvas;
-    }
     case 'calc': {
       const source = alphaOf(await areaCanvas(shape.source, picture, sources));
       const onto = alphaOf(await areaCanvas(shape.onto, picture, sources));

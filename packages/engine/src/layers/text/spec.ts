@@ -455,6 +455,7 @@ export const text = defineLayer({
     placement: prop.transform({
       label: 'Box',
       hint: 'Drag it on the photo. The corners resize the text, the round handle turns it.',
+      reads: true,
       default: { x: 0.2, y: 0.4, width: 0.6, height: 0.2, rotation: 0 },
       visible: free,
     }),

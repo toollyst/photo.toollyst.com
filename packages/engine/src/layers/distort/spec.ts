@@ -1,6 +1,7 @@
 import { MAX_CANVAS } from '../../core/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { placeOn } from '../on-picture';
 
 type Values = Record<string, unknown>;
 const method =
@@ -9,15 +10,10 @@ const method =
     methods.includes(String(values.method ?? 'spherize'));
 
 /** What a method works round, dragged on the photo; a wave has none. */
-const center = (label: string) =>
-  prop.number({
-    label,
+const center = (label: string, down?: string) =>
+  placeOn(label, {
+    down,
     hint: 'What the effect is centered on, a share of the photo.',
-    default: 50,
-    min: 0,
-    max: 100,
-    unit: '%',
-    slider: true,
     visible: (values) => !method('wave', 'ripple')(values),
   });
 
@@ -54,6 +50,7 @@ export const distort = defineLayer({
       visible: method('spherize', 'pinch', 'zigzag'),
     }),
     angle: prop.number({
+      handed: true,
       label: 'Angle',
       hint: 'How far the middle turns; the edge stays.',
       default: 50,
@@ -90,7 +87,7 @@ export const distort = defineLayer({
       slider: true,
       visible: method('wave', 'ripple'),
     }),
-    centerX: center('Center across'),
+    centerX: center('Center across', 'centerY'),
     centerY: center('Center down'),
   },
   // Polar to rectangular has a center but no place for it on the result: it

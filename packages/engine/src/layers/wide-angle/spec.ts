@@ -20,6 +20,7 @@ export const wideAngle = defineLayer({
   description:
     'Undoes a wide or fisheye lens and straightens lines you trace along a horizon, a wall or a building, as if shot with a straight lens.',
   role: 'pixel',
+  bends: () => true,
   props: {
     correction: prop.select({
       label: 'Correction',

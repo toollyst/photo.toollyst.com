@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { affinePoint } from '../../src/core/affine';
 import { type Area, normalizeArea } from '../../src/core/area';
 import {
+  areaMatrixFrom,
   areaTransformMatrix,
+  movedFrom,
   reframeMatrix,
   transformArea,
 } from '../../src/core/area-transform';
@@ -171,5 +173,27 @@ describe('Transform Selection', () => {
     const after = affinePoint(reframed, { x: 0.5 + 0.25 / 2, y: 0.25 });
     expect(after.x).toBeCloseTo(0.5 + before.x / 2, 9);
     expect(after.y).toBeCloseTo(before.y, 9);
+  });
+});
+
+describe('a map of a picture that was cropped or turned', () => {
+  const frame = { width: 600, height: 400 };
+
+  it('says how large that picture was, and puts its pixels on whole ones', () => {
+    // The right half of 1200 × 400, in 0–1 of what is left.
+    const cropped = [2, 0, 0, 1, -1, 0] as const;
+    expect(movedFrom([...cropped], frame)).toEqual({
+      width: 1200,
+      height: 400,
+    });
+    expect(
+      areaMatrixFrom([...cropped], frame, { width: 1200, height: 400 }),
+    ).toEqual([1, 0, 0, 1, -600, 0]);
+    // 400 × 600 a quarter turn to the right.
+    const turned = [0, 1, -1, 0, 1, 0] as const;
+    expect(movedFrom([...turned], frame)).toEqual({ width: 400, height: 600 });
+    expect(
+      areaMatrixFrom([...turned], frame, { width: 400, height: 600 }),
+    ).toEqual([0, 1, -1, 0, 600, 0]);
   });
 });

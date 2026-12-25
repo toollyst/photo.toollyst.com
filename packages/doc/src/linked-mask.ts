@@ -1,4 +1,6 @@
 import {
+  type Affine,
+  type Area,
   applyAffine,
   editRequest,
   getLayerSpec,
@@ -17,6 +19,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { Step } from './document';
+import { moveLeaningMask } from './leaning-mask';
 import { stepLayers } from './step-layers';
 
 /*
@@ -84,6 +87,16 @@ function mapRect(rect: Rect, map: PointMap): Rect {
     height: round(Math.abs(y2 - y1)),
   };
 }
+
+/** The map as canvas a b c d e f, in 0–1 units: read far apart, as what it says is rounded. */
+const affineOf = (map: PointMap): Affine => {
+  const far = 10_000;
+  const [ox, oy] = map(0, 0);
+  const [ax, ay] = map(far, 0);
+  const [bx, by] = map(0, far);
+  const by1 = (n: number) => n / far;
+  return [by1(ax - ox), by1(ay - oy), by1(bx - ox), by1(by - oy), ox, oy];
+};
 
 const mapXY = (map: PointMap) => (p: PathXY) => {
   const [x, y] = map(p.x, p.y);
@@ -153,6 +166,12 @@ export function movedMask(
       return [['maskStrokes', mapStrokes(props.maskStrokes as Stroke[], map)]];
     case 'path':
       return [['maskPath', mapPath(props.maskPath as PathData, mapXY(map))]];
+    case 'area': {
+      // A frame that leans with the photo is still the layer's own.
+      const area = props.maskSelection as Area | null;
+      const moved = area && moveLeaningMask(area, affineOf(map));
+      return moved ? [['maskSelection', moved]] : [];
+    }
     default:
       return [];
   }

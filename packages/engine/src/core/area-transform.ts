@@ -108,6 +108,37 @@ export const areaMatrixPixels = (
   f * frame.height,
 ];
 
+/** A number a hair off a whole one, as that: pixels land on pixels. */
+const whole = (n: number) =>
+  Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) + 0 : n;
+
+/**
+ * A 0–1 map onto a picture `frame` big, from the pixels of a drawing `size`
+ * big that is what it moves: on whole pixels where it is by them alone, so
+ * what a crop or a quarter turn moved is the same pixels.
+ */
+export const areaMatrixFrom = (
+  [a, b, c, d, e, f]: Affine,
+  frame: Size,
+  size: Size,
+): Affine => [
+  whole((a * frame.width) / size.width),
+  whole((b * frame.height) / size.width),
+  whole((c * frame.width) / size.height),
+  whole((d * frame.height) / size.height),
+  whole(e * frame.width),
+  whole(f * frame.height),
+];
+
+/** How large the picture was that a map onto one `frame` big moves by turning and cropping it alone. */
+export const movedFrom = ([a, b, c, d]: Affine, frame: Size): Size => ({
+  width: Math.max(1, Math.round(Math.hypot(a * frame.width, b * frame.height))),
+  height: Math.max(
+    1,
+    Math.round(Math.hypot(c * frame.width, d * frame.height)),
+  ),
+});
+
 /** An ellipse filling `rect`, as four curves. */
 function ellipsePath({ x, y, width, height }: Rect): PathData {
   const k = 0.5522847498;

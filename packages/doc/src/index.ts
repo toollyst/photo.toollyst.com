@@ -206,6 +206,7 @@ export {
   removeBrush,
   saveBrush,
 } from './brushes';
+export { canvasChange } from './canvas-change';
 export { canvasMap, mapThrough } from './canvas-map';
 export { CHANNEL_VIEWS, channelView } from './channel-view';
 export {
@@ -610,6 +611,11 @@ export {
   type TextFit,
 } from './layout';
 export {
+  type LeaningMask,
+  leaningMask,
+  placeLeaningMask,
+} from './leaning-mask';
+export {
   lensProfileOf,
   type ProfileAmounts,
   setLensProfile,
@@ -762,6 +768,7 @@ export {
   withoutMetadataPreset,
 } from './metadata-presets';
 export { MOCKUP_STRENGTH, makeMockup } from './mockup';
+export { type MoveNotice, moveNotice } from './move-notice';
 export { noiseIsLate } from './noise-first';
 export {
   changeOnPath,
@@ -1043,7 +1050,7 @@ export { type ColorMap, type Recolor, recolor, recolorSteps } from './recolor';
 export {
   cropFrame,
   hasPlacedLayers,
-  keepLayersOnCrop,
+  keepLayers,
   type Reframe,
   reframeArea,
   reframeStep,

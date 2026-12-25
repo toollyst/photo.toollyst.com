@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { DIAL } from '../on-picture';
 
 type Values = Record<string, unknown>;
 const method =
@@ -53,6 +54,7 @@ export const stylize = defineLayer({
     from: prop.select({
       label: 'From',
       default: 'right',
+      compass: ['right', null, 'left', null],
       options: [
         { value: 'right', label: 'Right' },
         { value: 'left', label: 'Left' },
@@ -113,6 +115,7 @@ export const stylize = defineLayer({
       visible: method('contour'),
     }),
     angle: prop.number({
+      heading: DIAL,
       label: 'Angle',
       hint: 'Where the light comes from.',
       default: 135,

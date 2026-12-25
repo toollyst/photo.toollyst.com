@@ -88,6 +88,31 @@ export type NumberProp = Base<number> & {
    * changes size around it (`reframe`).
    */
   of?: 'short' | 'long' | 'width';
+  /** A direction on the picture, in degrees: it turns as the picture does. */
+  heading?: Heading | ((values: Record<string, unknown>) => Heading);
+  /** A turn one way or the other (a twirl), or a side of a line: in a mirror it is the other. */
+  handed?: true;
+  /**
+   * With the prop named, a place on the picture, in % of its width and of
+   * its height: this is how far across, that how far down. It moves with
+   * the picture under it.
+   */
+  across?: { down: string };
+  /** With the prop named, a way over the picture, each a length `of` the same side: this across, that down. */
+  shift?: { down: string };
+};
+
+/** How a direction on the picture is written as degrees. */
+export type Heading = {
+  /** Where 0 points. */
+  zero: 'right' | 'up';
+  /** Which way more goes. */
+  way: 'clockwise' | 'counterclockwise';
+  /**
+   * Turned this far it is the same: a line without an arrow (180), a grid
+   * (90). A whole turn, when not said.
+   */
+  same?: 90 | 180;
 };
 
 export type BooleanProp = Base<boolean> & { type: 'boolean' };
@@ -102,6 +127,16 @@ export type SelectProp<V extends string | number = string | number> =
     search?: boolean;
     /** Options are fonts: each shows in its own typeface. */
     preview?: 'font';
+    /**
+     * Options that point a way over the picture: the one to the right, down,
+     * to the left and up. They turn as the picture does.
+     */
+    compass?: readonly [
+      right: V | null,
+      down: V | null,
+      left: V | null,
+      up: V | null,
+    ];
   };
 
 export type ColorProp = Base<string> & {
@@ -117,6 +152,11 @@ export type RectProp = Base<Rect> & {
    * or be `anywhere` (`anywhereRect`); else kept inside it.
    */
   free?: boolean | 'anywhere';
+  /**
+   * Not a place on the picture the layer draws on, but on another photo, or
+   * inside what the layer draws: what moves the picture leaves it.
+   */
+  elsewhere?: true;
 };
 
 /** Where an overlay sits and how it is turned. Dragged on the canvas. */
@@ -135,6 +175,8 @@ export type TransformProp = Base<Placement> & {
    * the canvas changes size around them.
    */
   source?: string;
+  /** What is in the box is read: a mirror puts it where its picture is, and leaves it readable. */
+  reads?: true;
 };
 
 /** Two points dragged on the canvas, e.g. where a gradient starts and ends. */

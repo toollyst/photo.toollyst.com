@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { placeOn, TURNED } from '../on-picture';
 
 const is =
   (...modes: string[]) =>
@@ -31,24 +32,8 @@ export const repeat = defineLayer({
       slider: true,
       visible: is('radial'),
     }),
-    x: prop.number({
-      label: 'Center across',
-      default: 50,
-      min: -100,
-      max: 200,
-      unit: '%',
-      slider: true,
-      visible: is('radial', 'mirror'),
-    }),
-    y: prop.number({
-      label: 'Center down',
-      default: 50,
-      min: -100,
-      max: 200,
-      unit: '%',
-      slider: true,
-      visible: is('radial', 'mirror'),
-    }),
+    x: placeOn('Center across', { down: 'y', visible: is('radial', 'mirror') }),
+    y: placeOn('Center down', { visible: is('radial', 'mirror') }),
     turn: prop.boolean({
       label: 'Turn copies',
       hint: 'Copies turn as they go round; off, they stay upright.',
@@ -108,6 +93,7 @@ export const repeat = defineLayer({
       visible: is('grid'),
     }),
     axis: prop.number({
+      heading: { ...TURNED, same: 180 },
       label: 'Mirror axis',
       hint: 'The line’s angle: 90° is upright, 0° across.',
       default: 90,

@@ -38,6 +38,7 @@ export const instance = defineLayer({
       default: false,
     }),
     slices: prop.rect({
+      elsewhere: true,
       label: '9-slice guides',
       hint: 'The middle cell, 0–1 of the part of the original with something on it: the corners are what lies outside it.',
       default: NINE_SLICE_GUIDES,

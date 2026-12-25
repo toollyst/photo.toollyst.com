@@ -12,6 +12,7 @@ export const mirror = defineLayer({
     keep: prop.select({
       label: 'Reflect',
       default: 'left',
+      compass: ['right', 'bottom', 'left', 'top'],
       options: [
         { value: 'left', label: 'Left onto right' },
         { value: 'right', label: 'Right onto left' },

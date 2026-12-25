@@ -1,6 +1,7 @@
 import { PATTERNS, type PatternName } from '../../core/pattern';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { UPRIGHT } from '../on-picture';
 
 const NAMES: Record<PatternName, string> = {
   checker: 'Checkerboard',
@@ -73,6 +74,7 @@ export const pattern = defineLayer({
       visible: picture,
     }),
     angle: prop.number({
+      heading: UPRIGHT,
       label: 'Angle',
       default: 0,
       min: -180,

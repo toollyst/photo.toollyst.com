@@ -1,3 +1,4 @@
+import type { LensProfile } from '../../core/lens-profile';
 import type { Stroke } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -12,12 +13,30 @@ const slider = (label: string, hint?: string) =>
     slider: true,
   });
 
+/** Values of its own that move the picture when they aren't 0. */
+const BENDS = [
+  'distortion',
+  'vertical',
+  'horizontal',
+  'rotate',
+  'aspect',
+  'offsetX',
+  'offsetY',
+] as const;
+
 export const lensCorrection = defineLayer({
   kind: 'lens-correction',
   label: 'Lens correction',
   description:
     'Undoes what a lens and a tilted camera did, as Lightroom’s Lens Corrections and Transform do: the lens’s profile, distortion, color fringes, vignetting, and lines made upright, by hand or measured from the photo.',
   role: 'pixel',
+  bends: (props) =>
+    BENDS.some((key) => !!props[key]) ||
+    props.scale !== 100 ||
+    props.upright !== 'off' ||
+    (!!props.profile &&
+      !!props.profileDistortion &&
+      (props.profile as LensProfile).distortion.some((n) => !!n)),
   props: {
     profile: prop.lens({
       label: 'Lens profile',

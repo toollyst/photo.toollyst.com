@@ -146,7 +146,16 @@ export type AreaShape =
    * `matrix` maps 0–1 units of the picture (canvas order), made in its
    * pixels (`core/area-transform.ts`).
    */
-  | { kind: 'moved'; area: Area; matrix: Affine }
+  | {
+      kind: 'moved';
+      area: Area;
+      matrix: Affine;
+      /**
+       * It stands for a layer's own mask (a rectangle, an ellipse, pixels)
+       * that the picture under it moved: that mask again once it is back.
+       */
+      own?: true;
+    }
   /**
    * Photoshop's Calculations: `source`'s mask blended onto `onto`'s by
    * `blend` at `opacity` (0–100), as two channels make a new one.
@@ -372,20 +381,32 @@ const ALONE: ReadonlySet<string> = new Set<AreaShape['kind']>([
   'radial',
 ]);
 
-/** Whether the area is drawn from the picture's size alone, whatever is on it. */
-export const isAreaAlone = (area: Area): boolean =>
+/** Those, and what is kept with it: strokes painted, pixels made before. */
+const KEPT: ReadonlySet<string> = new Set<AreaShape['kind']>([
+  ...(ALONE as ReadonlySet<AreaShape['kind']>),
+  'paint',
+  'pixels',
+]);
+
+const everyShape = (area: Area, kinds: ReadonlySet<string>): boolean =>
   !(area.modify ?? []).some(changeLooks) &&
   area.parts.every(({ shape }) => {
     switch (shape.kind) {
       case 'area':
       case 'moved':
-        return isAreaAlone(shape.area);
+        return everyShape(shape.area, kinds);
       case 'calc':
-        return isAreaAlone(shape.source) && isAreaAlone(shape.onto);
+        return everyShape(shape.source, kinds) && everyShape(shape.onto, kinds);
       default:
-        return ALONE.has(shape.kind);
+        return kinds.has(shape.kind);
     }
   });
+
+/** Whether the area is drawn from the picture's size alone, whatever is on it. */
+export const isAreaAlone = (area: Area): boolean => everyShape(area, ALONE);
+
+/** Whether the area is the same whatever is on the picture: nothing in it looks at that. */
+export const isAreaKept = (area: Area): boolean => everyShape(area, KEPT);
 
 export const DEFAULT_TOLERANCE = 32;
 
@@ -628,7 +649,14 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
       // Kept as it is (a slant near 90° on a 10× scale reaches past 10^4;
       // RT-139): any map that can be undone.
       const kept = matrix as Affine;
-      return invertAffine(kept) ? { kind: 'moved', area, matrix: kept } : null;
+      return invertAffine(kept)
+        ? {
+            kind: 'moved',
+            area,
+            matrix: kept,
+            ...(raw.own === true ? { own: true } : {}),
+          }
+        : null;
     }
     case 'calc': {
       const source = normalizeArea(raw.source);

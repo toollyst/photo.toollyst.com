@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { DIAL } from '../on-picture';
 
 const fades =
   (side: 'shadowFade' | 'highlightFade') => (values: Record<string, unknown>) =>
@@ -23,6 +24,7 @@ export const sharpen = defineLayer({
       ],
     }),
     angle: prop.number({
+      heading: { ...DIAL, same: 180 },
       label: 'Angle',
       hint: 'The direction the picture moved in.',
       default: 0,

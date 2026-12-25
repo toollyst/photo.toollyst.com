@@ -31,7 +31,7 @@ describe('retouching strokes', () => {
   it('keep their source when stored, and drop one that is not a point', () => {
     const spec = prop.strokes({ label: 'Strokes', default: [] });
     const [kept, dropped] = normalizeValue(spec, [
-      { size: 4, points: [0.1, 0.2], from: { x: 0.3, y: 0.40001 } },
+      { size: 4, points: [0.1, 0.2], from: { x: 0.3, y: 0.4000001 } },
       { size: 4, points: [0.1, 0.2], from: { x: 'left' } },
     ]) as { from?: unknown }[];
     expect(kept.from).toEqual({ x: 0.3, y: 0.4 });

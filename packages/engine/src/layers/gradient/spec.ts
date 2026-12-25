@@ -5,6 +5,7 @@ import {
   noiseGradientProps,
   solidGradient,
 } from '../noise-gradient';
+import { placeOn, UPRIGHT } from '../on-picture';
 
 const centered = (values: Record<string, unknown>) =>
   ['radial', 'angle', 'diamond'].includes(values.shape as string);
@@ -50,6 +51,7 @@ export const gradient = defineLayer({
     }),
     ...noiseGradientProps(),
     angle: prop.number({
+      heading: UPRIGHT,
       label: 'Direction',
       default: 90,
       min: 0,
@@ -58,24 +60,8 @@ export const gradient = defineLayer({
       slider: true,
       visible: (values) => values.shape !== 'radial',
     }),
-    x: prop.number({
-      label: 'Center across',
-      default: 0,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
-      visible: centered,
-    }),
-    y: prop.number({
-      label: 'Center down',
-      default: 0,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
-      visible: centered,
-    }),
+    x: placeOn('Center across', { default: 0, down: 'y', visible: centered }),
+    y: placeOn('Center down', { default: 0, visible: centered }),
     reach: prop.number({
       label: 'Reach',
       hint: 'How far the gradient spreads before it reaches the end color.',

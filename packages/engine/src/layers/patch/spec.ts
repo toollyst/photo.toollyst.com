@@ -36,6 +36,7 @@ export const patch = defineLayer({
     // reaches across a 10:1 panorama (RT-180; were ±200%).
     byX: prop.number({
       of: 'short',
+      shift: { down: 'byY' },
       label: 'Offset across',
       hint: 'Patch: how far right the picture comes from. Move or copy: how far right it goes. Left below 0; a share of the shorter side.',
       default: 10,

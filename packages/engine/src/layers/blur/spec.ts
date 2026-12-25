@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { DIAL, placeOn, TURNED } from '../on-picture';
 import { REGION_PROPS } from '../region';
 
 type Values = Record<string, unknown>;
@@ -65,6 +66,9 @@ export const blur = defineLayer({
       ),
     }),
     angle: prop.number({
+      heading: (values) =>
+        // The zones' turn as the canvas does.
+        ({ ...(values.method === 'motion' ? DIAL : TURNED), same: 180 }),
       label: 'Angle',
       hint: 'The direction things moved in; a sharp band’s or zone’s turn.',
       default: 0,
@@ -110,22 +114,11 @@ export const blur = defineLayer({
       slider: true,
       visible: method('zoom'),
     }),
-    centerX: prop.number({
-      label: 'Center across',
-      default: 50,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
+    centerX: placeOn('Center across', {
+      down: 'centerY',
       visible: method('spin', 'zoom', 'tilt-shift', 'iris'),
     }),
-    centerY: prop.number({
-      label: 'Center down',
-      default: 50,
-      min: 0,
-      max: 100,
-      unit: '%',
-      slider: true,
+    centerY: placeOn('Center down', {
       visible: method('spin', 'zoom', 'tilt-shift', 'iris'),
     }),
     // Photoshop's tilt-shift lines and iris are dragged anywhere, past the
@@ -231,6 +224,7 @@ export const blur = defineLayer({
       visible: method('lens', 'depth'),
     }),
     rotation: prop.number({
+      heading: TURNED,
       label: 'Iris rotation',
       default: 0,
       min: 0,
