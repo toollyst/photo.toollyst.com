@@ -1314,6 +1314,7 @@ export {
   turnedBy,
   turnOf,
 } from './turn';
+export { turnPhoto } from './turns';
 export {
   changeCase,
   fontsInText,

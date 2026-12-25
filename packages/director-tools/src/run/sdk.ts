@@ -287,7 +287,7 @@ export function methodHelp(tool: Tool): string {
  */
 export function sdkIndex(tools: readonly Tool[]): string {
   return [
-    'In run, `photo` has a method per tool below: one object in (? optional, … more), its JSON result out, errors thrown. photo.call(name, args) calls a tool by its snake_case name; * also takes photoId? (default: the photo being edited). Pictures and files come only from render_photo, export and capture_window called as tools.',
+    'In run, `photo` has a method per tool below: one object in (? optional, … more), its JSON result out, errors thrown. photo.call(name, args) calls a tool by its snake_case name; * also takes photoId? (default: the photo being edited). Only render_photo, export and capture_window, called as tools, give pictures and files.',
     'help("<method>") gives its exact arguments; help("elements" | "layers") what can be added; help("layer:<kind>") the fields add_layer and set_values take, with defaults; help("<words>") searches it.',
     ...scriptTools(tools).map(
       (each) =>

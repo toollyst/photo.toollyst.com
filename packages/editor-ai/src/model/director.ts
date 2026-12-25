@@ -38,7 +38,9 @@ import {
   duplicatePhoto,
   exportPresets,
   findLensProfiles,
+  findLevel,
   findPeopleInPhotos,
+  findWalls,
   forgetWord,
   frameSettled,
   groupName,
@@ -55,6 +57,7 @@ import {
   keepPhotoSnapshots,
   keptLuts,
   keywordList,
+  type LookFor,
   layerFrame,
   learnedWords,
   learnWord,
@@ -208,6 +211,14 @@ const runOf = (context: ToolContext) => {
   const run = context.meta[RUN_META];
   return typeof run === 'string' ? run : null;
 };
+
+/** Lines looked for in the document the caller sees (with what it proposed), until its call is over. */
+const lookFor = (context: ToolContext, photoId: string): LookFor => ({
+  wanted: () => !context.signal.aborted,
+  ...(context.caller.scopes.includes('write')
+    ? {}
+    : { draft: proposedDocument(photoId)?.document }),
+});
 
 /** What the window gives the document provider: the open photos and the proposal state. */
 const documentDeps: DocumentDeps = {
@@ -430,6 +441,8 @@ const documentDeps: DocumentDeps = {
       : found;
   },
   findLenses: findLensProfiles,
+  level: (context, photoId) => findLevel(photoId, lookFor(context, photoId)),
+  walls: (context, photoId) => findWalls(photoId, lookFor(context, photoId)),
   spelling: dictionaryFor,
   learnedWords,
   learnWord,

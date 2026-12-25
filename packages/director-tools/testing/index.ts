@@ -746,6 +746,17 @@ export function createMemoryWindow(
         : font === 'l:Georgia'
           ? { axes: [], instances: [] }
           : null,
+    // A photo that leans by 2°, and walls that lean in.
+    level: async () => ({ found: 2 }),
+    walls: async () => ({
+      found: {
+        rotate: 1,
+        vertical: 20,
+        horizontal: 0,
+        upright: 'off',
+        guides: [],
+      },
+    }),
     // One lens the stand-in database has: a wide angle that bulges.
     lensProfile: async (_photoId, lens) =>
       lens && !'test 24mm f/2.8'.includes(lens.toLowerCase())

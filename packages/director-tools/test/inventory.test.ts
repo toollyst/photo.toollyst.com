@@ -698,9 +698,9 @@ const CAPABILITIES: {
     names: ['"add"', '"clear"', '"group"', 'marker', 'visible'],
   },
   {
-    what: 'Straighten Layer for the canvas',
+    what: 'Straighten Layer for the canvas; the photo leveled and its walls stood up by its own lines, and turned and mirrored as it is seen',
     tool: 'straighten',
-    names: ['from', 'to'],
+    names: ['from', 'to', '"level"', '"upright"', '"left"', '"flip-vertical"'],
   },
   {
     what: 'slices and assets saved as files of their own, at sizes',

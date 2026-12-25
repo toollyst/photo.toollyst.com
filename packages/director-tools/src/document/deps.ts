@@ -23,6 +23,7 @@ import type {
   LibraryFiles,
   MetadataPreset,
   PeopleIndex,
+  Perspective,
   PhotoAction,
   PhotoDocument,
   PhotoInfo,
@@ -520,6 +521,29 @@ export type LensProfiles = {
   ): Promise<string[]>;
 };
 
+/** Why a photo's straight lines say nothing. */
+export type NoLines =
+  /** None is long and clear enough to go by. */
+  | 'none'
+  /** A step after the lens moves the photo where only drawing tells. */
+  | 'moved'
+  /** The photo was closed meanwhile. */
+  | 'gone';
+
+/** What a photo's own straight lines say, looked for by the window in the document the caller sees. */
+export type StraightLines = {
+  /** How far it leans, clockwise, in degrees, before it is straightened (`levelBy`). */
+  level(
+    context: ToolContext,
+    photoId: string,
+  ): Promise<{ found: number } | { problem: NoLines }>;
+  /** The perspective that stands its walls up (`setPerspective`). */
+  walls(
+    context: ToolContext,
+    photoId: string,
+  ): Promise<{ found: Perspective } | { problem: NoLines }>;
+};
+
 /** Check Spelling's dictionaries and the words the person taught them, on the device. */
 export type TextChecking = {
   /** A language's dictionary ("en-us", "en-gb"), loaded the first time. */
@@ -595,6 +619,7 @@ export type DocumentDeps = Editing &
   KeptLuts &
   InstalledFonts &
   LensProfiles &
+  StraightLines &
   TextChecking &
   ActionKeeping &
   WindowPorts &

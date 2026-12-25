@@ -109,4 +109,55 @@ describe('measuring for agents', () => {
     );
     expect(step?.values.angle).toBeCloseTo(4.29, 1);
   });
+
+  test('levels the photo by its own lines, stands its walls up, and turns it as it is seen', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const valuesOf = (toolId: string) =>
+      documentOf(window)?.steps.find((step) => step.toolId === toolId)?.values;
+    const leveled = await call('straighten', { photoId: null, by: 'level' });
+    expect(leveled.data).toMatchObject({ changed: true, turned: -2 });
+    expect(valuesOf('layer:transform')?.angle).toBe(-2);
+    const again = await call('straighten', { photoId: null, by: 'level' });
+    expect(again.data).toMatchObject({ changed: false });
+    await call('straighten', { photoId: null, by: 'left' });
+    await call('straighten', { photoId: null, by: 'flip-horizontal' });
+    // On its side the other mirror is the one seen, and it leans the other way.
+    expect(valuesOf('layer:transform')).toMatchObject({
+      rotate: 270,
+      flipV: true,
+      angle: 2,
+    });
+    const upright = await call('straighten', {
+      photoId: null,
+      by: 'upright',
+    });
+    expect(upright.data).toMatchObject({ changed: true });
+    expect(valuesOf('layer:lens-correction')).toMatchObject({
+      vertical: 20,
+      upright: 'off',
+      constrain: true,
+    });
+    await expect(
+      call('straighten', {
+        photoId: null,
+        by: 'level',
+        from: { x: 0, y: 0 },
+        to: { x: 1, y: 0 },
+      }),
+    ).rejects.toThrow('Say a line');
+    await expect(call('straighten', { photoId: null })).rejects.toThrow(
+      'Say a line',
+    );
+  });
+
+  test('says when no line is clear enough, the photo as it was', async () => {
+    const window = createMemoryWindow();
+    window.level = async () => ({ problem: 'none' });
+    const { call } = await connectAgent(window, 'auto');
+    const said = await call('straighten', { photoId: null, by: 'level' });
+    expect(said.data.changed).toBe(false);
+    expect(said.data.note).toContain('no line in the photo');
+    expect(documentOf(window)?.steps).toEqual([]);
+  });
 });
