@@ -101,13 +101,16 @@ describe('selecting an area', () => {
       };
     await expect(refine({ amount: 1 })).rejects.toThrow('Nothing is selected');
     await call('select_area', { ...SELECT, kind: 'sky', how: 'replace' });
-    // Nothing said: what suits a sky, two of its model's 320 cells.
+    // Nothing said: what suits a sky, two of its model's 320 cells, and
+    // specks just smaller than that.
     const auto = await refine({});
     const area = documentOf(window)?.area;
     const [edge] = area?.modify ?? [];
     expect(auto.auto).toMatchObject({ radius: expect.any(Number) });
     expect(edge).toMatchObject({ kind: 'edge', ...auto.auto });
-    expect(auto.auto?.radius).toBe(auto.auto?.specks);
+    const { radius, specks } = auto.auto as { radius: number; specks: number };
+    expect(specks).toBeLessThan(radius);
+    expect(specks).toBeGreaterThan(radius * 0.9);
     await refine({ refine: { move: -0.05 } });
     await call('selection', { ...USE, action: 'feather', amount: 0.1 });
     const stroke = { brush: 'find', size: 2, points: [0.1, 0.1, 0.2, 0.2] };
