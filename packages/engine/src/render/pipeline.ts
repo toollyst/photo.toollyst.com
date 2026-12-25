@@ -29,6 +29,7 @@ import {
   unspill,
 } from './cache';
 import { createCanvas, toBitmap } from './canvas';
+import { deskOf } from './desk';
 import { cutToDrawn } from './drawn';
 import { thumbnailOf } from './encode';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
@@ -113,6 +114,7 @@ export async function computeStep(
     status,
     progress: tell.progress,
     check: tell.check,
+    desk: tell.desk,
     scale,
     part,
     under,
@@ -272,12 +274,13 @@ export function stepWork(
     status: (text) => {
       if (wanted()) work.status(text);
     },
-    progress: (done, total) => {
-      if (wanted()) work.progress?.(done, total);
+    progress: (done, total, left) => {
+      if (wanted()) work.progress?.(done, total, left);
     },
     check: () => {
       if (!wanted()) throw STALE;
     },
+    desk: deskOf(photo, index, chain),
   };
 }
 
@@ -332,6 +335,7 @@ async function drawnWith(
         status: work.status,
         progress: work.progress ?? (() => {}),
         check: work.check ?? (() => {}),
+        desk: work.desk,
       },
       others,
       scale,

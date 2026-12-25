@@ -6,6 +6,7 @@ import {
 } from '../core/area';
 import { patternArtId } from '../core/pattern-tiling';
 import type { LayerData } from '../core/types';
+import type { StepJob } from '../render/protocol';
 import { brushArtIds, threeDArtId } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
@@ -29,6 +30,24 @@ export function isHeavyLayer(layer: LayerData): boolean {
 /** Whether any of these layers loads a model or other large code to run. */
 export const hasHeavyLayer = (layers: readonly LayerData[]): boolean =>
   layers.some(isHeavyLayer);
+
+/** Fills the area from a model, which its spec doesn't say (`heavy`) yet. */
+export const fillsByModel = ({ kind, props }: LayerData): boolean =>
+  kind === 'inpaint' && props.fill === 'model';
+
+/**
+ * Whether a layer runs a model, or other work of seconds, again each time
+ * what is under it changes. Not an enlarging: over 2560 px its preview is
+ * the copy scaled up, without the model.
+ */
+export const runsAgain = (layer: LayerData): boolean =>
+  layer.kind !== 'upscale' && (isHeavyLayer(layer) || fillsByModel(layer));
+
+/** Whether a job does (`runsAgain`): one of its layers, or of those it draws besides. A hidden one runs nothing. */
+export const jobRunsAgain = (job: StepJob): boolean =>
+  job.enabled &&
+  (job.layers.some(runsAgain) ||
+    Object.values(job.clips ?? {}).some((jobs) => jobs.some(jobRunsAgain)));
 
 /** Ids of other photos these layers read, from their `photos` props. */
 export function photoRefs(layers: readonly LayerData[]): string[] {

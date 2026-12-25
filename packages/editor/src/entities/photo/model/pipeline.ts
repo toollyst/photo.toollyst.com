@@ -281,11 +281,8 @@ async function run(photoId: string) {
       {
         onPreview: (report) => {
           if (!current()) return;
-          store().setStepPreview(photoId, report.stepId, {
-            chain: report.chain,
-            width: report.width,
-            height: report.height,
-          });
+          const { stepId, ...preview } = report;
+          store().setStepPreview(photoId, stepId, preview);
           noteStepsMadeFrom(photoId, photo, [report.stepId]);
           pictureHere(photoId, report.stepId, report.chain);
           if (report.stepId === last) shown(photoId, token);

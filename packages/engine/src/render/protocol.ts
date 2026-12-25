@@ -240,6 +240,8 @@ export type SvgPage = { name?: string; blob: Blob };
 export type PreviewReport = {
   stepId: string;
   chain: string;
+  /** Not finished: a long layer goes on under it, and this is one of its pictures on the way, each its own number. */
+  soFar?: number;
   /** The full-size result's size, estimated from the preview. */
   width: number;
   height: number;
@@ -255,6 +257,8 @@ export type PartReport = PixelBox & {
   key: FrameKey;
   /** What it was made from: the same as that step's full-size picture. */
   chain: string;
+  /** Not finished yet (`PreviewReport.soFar`). */
+  soFar?: number;
   whole: Size;
   picture: ImageBitmap;
 };
@@ -295,7 +299,7 @@ export type CountAsk = {
 };
 
 export type CountReport = {
-  /** The picture counted, by what it was made from (`StepReport.chain`), or `source`. */
+  /** The picture counted, by what it was made from (`StepReport.chain`; one not finished by `soFarName`), or `source`. */
   chain: string;
   /** It was the preview, a smaller copy. */
   preview: boolean;
@@ -544,8 +548,8 @@ export type BenchResult = {
   passthrough: boolean;
 };
 
-/** How far a long layer is: pieces (a model's tiles) done of all of them. */
-export type StepProgress = { done: number; total: number };
+/** How far a long layer is: pieces (a model's tiles) done of all of them, and the seconds left once that can be told. */
+export type StepProgress = { done: number; total: number; left?: number };
 
 export type WorkerMessage =
   | { type: 'step'; photoId: string; revision: number; report: StepReport }

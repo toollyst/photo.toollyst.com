@@ -102,6 +102,8 @@ export type EditNote = { by?: string; tool?: string; say?: string };
 /** A large photo's step, computed on a smaller copy while its full-size result is pending. */
 export type StepPreview = {
   chain: string;
+  /** One of its pictures on the way, while a long layer is at work (the engine's `PreviewReport.soFar`). */
+  soFar?: number;
   /** The full-size result's size, estimated. */
   width: number;
   height: number;

@@ -3,6 +3,7 @@ import { reading } from './cache';
 import { frameOf } from './frames';
 import type { CountAsk, CountReport } from './protocol';
 import { reachPicture } from './reach';
+import { soFarName } from './so-far';
 import type { PhotoState } from './state';
 
 /*
@@ -18,7 +19,7 @@ import type { PhotoState } from './state';
 function nameOf(photo: PhotoState, key: string, picture: ImageBitmap) {
   const preview = photo.previews.get(key);
   if (preview?.bitmap === picture) {
-    return { chain: preview.chain, preview: true };
+    return { chain: soFarName(preview.chain, preview.soFar), preview: true };
   }
   return { chain: photo.steps.get(key)?.chain ?? 'source', preview: false };
 }

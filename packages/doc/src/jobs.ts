@@ -1,13 +1,15 @@
 import {
   type FormValues,
+  fillsByModel,
   getLayerSpec,
   hasHeavyLayer,
   type InstanceOverride,
-  isHeavyLayer,
+  jobRunsAgain,
   type LayerData,
   layerKindOf,
   layerReads,
   photoRefs,
+  runsAgain,
   type StepJob,
 } from '@photo/engine';
 
@@ -284,10 +286,6 @@ export function stepsAreHeavy(
   return jobsOf({ steps: full, groups }).some(isHeavyJob);
 }
 
-/** Fills the area from a model, which its spec doesn't say (`heavy`) yet. */
-const fillsByModel = ({ kind, props }: LayerData) =>
-  kind === 'inpaint' && props.fill === 'model';
-
 /**
  * Whether a step keeps only part of the photo, or draws part of it anew,
  * by a model: a cutout, a fill. Where it did, the photo's own light and
@@ -297,19 +295,6 @@ export const cutOrFilled = (step: Step): boolean =>
   !!stepLayers(step)?.some(
     (layer) => layer.kind === 'cutout' || fillsByModel(layer),
   );
-
-/**
- * Whether a layer runs a model, or other work of seconds, again each time
- * what is under it changes. Not an enlarging: over 2560 px its preview is
- * the copy scaled up, without the model.
- */
-const runsAgain = (layer: LayerData) =>
-  layer.kind !== 'upscale' && (isHeavyLayer(layer) || fillsByModel(layer));
-
-const runsAgainIn = (job: StepJob): boolean =>
-  job.enabled &&
-  (job.layers.some(runsAgain) ||
-    Object.values(job.clips ?? {}).some((jobs) => jobs.some(runsAgainIn)));
 
 /** What a step's layers do on their own, asked at every move of a slider: found once per step (`stepLayers`). */
 const known = new WeakMap<LayerData[], 'runs' | 'reads' | 'neither'>();
@@ -341,7 +326,7 @@ export function runsModel(
   const doing = layers ? doingOf(layers) : 'neither';
   if (doing === 'neither' || !isStepOn(photo, step)) return false;
   // Its job, with what it draws, only where it draws other layers.
-  return doing === 'runs' || runsAgainIn(jobOf(photo, step));
+  return doing === 'runs' || jobRunsAgain(jobOf(photo, step));
 }
 
 /**

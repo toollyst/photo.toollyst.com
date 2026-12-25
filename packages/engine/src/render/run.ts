@@ -4,6 +4,7 @@ import { showPart } from './part';
 import { chainsOf, failuresOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import type { StepJob, WorkerMessage } from './protocol';
+import { cameMore } from './screen';
 import {
   type Node,
   type PhotoState,
@@ -71,15 +72,17 @@ export async function run(
   photo.jobs = steps;
   photo.chains = chains;
   photo.tell = (report) => post({ type: 'step', photoId, revision, report });
-  screenOf(photo).tell = (report) =>
+  const screen = screenOf(photo);
+  screen.tell = (report) =>
     post({ type: 'part', photoId, revision, report }, [report.picture]);
+  screen.redraw = (box, all) => cameMore(photo, box, all);
   const ids = new Set(steps.map((step) => step.id));
   for (const [id, entry] of photo.previews) {
     if (ids.has(id)) continue;
     photo.previews.delete(id);
     retire([entry.bitmap]);
   }
-  const { overalls } = screenOf(photo);
+  const { overalls } = screen;
   for (const [id, { bitmap }] of overalls) {
     if (ids.has(id)) continue;
     overalls.delete(id);
@@ -110,7 +113,7 @@ export async function run(
   );
   // What a step says goes to the run that wants it now: a long step this
   // run started may carry on for the next one (`stepWork`).
-  const telling: Pick<Work, 'status' | 'progress'> = {
+  const telling: Pick<Work, 'status' | 'progress' | 'preview'> = {
     status: (text) =>
       post({
         type: 'status',
@@ -118,14 +121,16 @@ export async function run(
         revision: photo.revision,
         message: text,
       }),
-    progress: (done, total) =>
+    progress: (done, total, left) =>
       post({
         type: 'status',
         photoId,
         revision: photo.revision,
-        progress: { done, total },
+        progress: { done, total, ...(left === undefined ? {} : { left }) },
       }),
+    preview: (report) => post({ type: 'preview', photoId, revision, report }),
   };
+  screen.previewing = preview ? telling : null;
   if (!cached && changed && preview && previewScale(photo) < 1) {
     // At 100 % and over, what is on the screen first, in the photo's own
     // pixels; the smaller copy once the edits settle.
@@ -143,12 +148,7 @@ export async function run(
       await unlessReplaced(
         photo,
         live,
-        previewAt(photo, steps.length - 1, {
-          live,
-          ...telling,
-          preview: (report) =>
-            post({ type: 'preview', photoId, revision, report }),
-        }),
+        previewAt(photo, steps.length - 1, { live, ...telling }),
       );
     } catch (error) {
       // A preview that fails is skipped; the full-size pass still runs.

@@ -994,15 +994,26 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       })),
 
     setStatus: (photoId, message) =>
-      set((state) => ({
-        status: { ...state.status, [photoId]: message },
-        // A new thing said starts without the last one's count.
-        progress: omit(state.progress, photoId),
-      })),
+      set((state) =>
+        state.status[photoId] === message
+          ? state
+          : {
+              status: { ...state.status, [photoId]: message },
+              // A new thing said starts without the last one's count.
+              progress: omit(state.progress, photoId),
+            },
+      ),
 
     setProgress: (photoId, progress) =>
-      set((state) => ({
-        progress: { ...state.progress, [photoId]: progress },
-      })),
+      set((state) => {
+        const { done, total, left } = state.progress[photoId] ?? {};
+        const same =
+          done === progress.done &&
+          total === progress.total &&
+          left === progress.left;
+        return same
+          ? state
+          : { progress: { ...state.progress, [photoId]: progress } };
+      }),
   };
 });

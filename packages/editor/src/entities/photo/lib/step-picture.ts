@@ -1,5 +1,5 @@
 import { ownEnd } from '@photo/doc';
-import { renderEngine } from '@photo/engine';
+import { renderEngine, soFarName } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { onStepsMade, stepIsOf } from '../model/made-from';
@@ -26,8 +26,10 @@ export function pictureAfter(
 ): { chain: string; preview: boolean } | null {
   if (step === SOURCE) return { chain: SOURCE, preview: false };
   const of = results[photoId];
-  const preview = of?.previews?.[step]?.chain;
-  if (preview) return { chain: preview, preview: true };
+  const preview = of?.previews?.[step];
+  if (preview) {
+    return { chain: soFarName(preview.chain, preview.soFar), preview: true };
+  }
   const chain = of?.steps[step]?.chain;
   return chain ? { chain, preview: false } : null;
 }

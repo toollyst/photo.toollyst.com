@@ -122,7 +122,7 @@ const UNIT = Float32Array.from({ length: 256 }, (_, byte) => byte / 255);
  * A box of the picture as the model takes it: RGB planes, 0–1. Past the
  * picture's edges, the picture mirrored.
  */
-function tilePlanes(picture: Pixels, box: PixelBox): Float32Array {
+export function tilePlanes(picture: Pixels, box: PixelBox): Float32Array {
   const count = box.width * box.height;
   const planes = new Float32Array(3 * count);
   const { data } = picture;
@@ -245,7 +245,7 @@ export function withAlpha<T extends Pixels | LevelPixels>(
 }
 
 /** 0 at the start of an overlap `length` long, rising to 1 at its end; 1 past it. */
-const ramp = (at: number, length: number) =>
+export const ramp = (at: number, length: number) =>
   at < length ? (at + 0.5) / length : 1;
 
 /**

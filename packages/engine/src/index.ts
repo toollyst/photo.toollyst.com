@@ -913,10 +913,13 @@ export { PATTERN_FILL_KEYS } from './layers/pattern-fill';
 export { RADIAL_FILL_KEYS } from './layers/radial-fill';
 export {
   assetRefs,
+  fillsByModel,
   hasHeavyLayer,
   isHeavyLayer,
+  jobRunsAgain,
   layerReads,
   photoRefs,
+  runsAgain,
 } from './layers/refs';
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
@@ -1087,6 +1090,7 @@ export type {
   SelectionMask,
   SelectionSurface,
 } from './render/selections';
+export { soFarName } from './render/so-far';
 export {
   isTraceStopped,
   type StopSignal,

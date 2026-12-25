@@ -6,6 +6,7 @@ import type {
   Placement,
   Size,
 } from '../core/types';
+import type { PixelBox } from '../retouch/pixels';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';
 import { MASK_PROPS } from './mask';
@@ -254,9 +255,10 @@ export type RenderContext = {
   status: (message: string) => void;
   /**
    * How far a long layer is, in pieces done of all of them (a model's
-   * tiles), shown with its status and told to agents waiting on it.
+   * tiles), and the seconds left once that can be told: shown with its
+   * status and told to agents waiting on it.
    */
-  progress: (done: number, total: number) => void;
+  progress: (done: number, total: number, left?: number) => void;
   /**
    * Throws when what this layer computes is no longer wanted: its values
    * changed, it was removed, or the photo closed. A long layer calls it
@@ -275,9 +277,11 @@ export type RenderContext = {
    * on the screen at 100 % and over, `render/part.ts`), for the kinds
    * `render/part-rules.ts` says may be drawn so: where it lies. `overall`
    * is a smaller copy of the whole input, for what is judged over all of
-   * it.
+   * it; `from` the whole input itself, for the first layer drawn so.
    */
-  part?: PartOf & { overall: ImageBitmap | null };
+  part?: PartOf & { overall: ImageBitmap | null; from: ImageBitmap | null };
+  /** The open photo it is drawn for, when it is, for a layer whose work goes on past one drawing. */
+  desk?: Desk;
   /**
    * On a layer (board), the picture under the layer; the input is then
    * only what is on the layer so far. Null elsewhere: the input is all of
@@ -298,6 +302,40 @@ export type RenderContext = {
    * nothing.
    */
   art: (id: string) => Promise<BrushArt | null>;
+};
+
+/**
+ * The open photo a layer is drawn for, for one whose work goes on past one
+ * drawing: a model's tiles that take minutes, the edges of the picture at
+ * full size under a drag of its smaller copy (`render/desk.ts`).
+ */
+export type Desk = {
+  /** Which photo: the same object for all its drawings. */
+  photo: object;
+  /** What the layer's result is made from: a failure is the same one while this is. */
+  chain: string;
+  /** What the picture under it is made from: the same one while this is. */
+  under: string;
+  /** How much smaller the photo's smaller copy is; 1 when it has none. */
+  copyScale: number;
+  /**
+   * The drawing is for the screen, where a picture that isn't finished will
+   * do: the layer draws what it has and calls this, and `again` once there
+   * is more. Left out, the drawing waits for all of it.
+   */
+  unfinished?: () => void;
+  /**
+   * Draws the screen's picture again: there is more than was drawn. `box`:
+   * only where that lies, in the picture at full size; without one, all
+   * over the smaller copy, `all` once nothing more comes.
+   */
+  again: (box?: PixelBox, all?: boolean) => void;
+  /** What the screen shows of this layer's picture (`whole` its size) in its own pixels; null when it shows it smaller. */
+  seen: (whole: Size) => PixelBox | null;
+  /** What is over it runs a model again for each picture under it: nothing unfinished is drawn for that. */
+  heavyAbove: () => boolean;
+  /** The picture under it at full size, when this drawing is a smaller copy's and that one is there. */
+  original: () => Promise<ImageBitmap> | null;
 };
 
 export type Raster = ImageBitmap | OffscreenCanvas;

@@ -575,6 +575,11 @@ export const renderEngine = {
     });
   },
 
+  /** For tests: the worker keeps no more than `bytes` in memory, whatever the machine has. */
+  limitMemory(bytes: number) {
+    post({ type: 'config', config: { ...deviceConfig(), memory: bytes } });
+  },
+
   /**
    * For tests: the next trace holds the trace worker's thread `ms` first,
    * as a trace of minutes does. Resolves when it starts holding.

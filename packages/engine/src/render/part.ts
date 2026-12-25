@@ -1,19 +1,22 @@
 import { hashString, stableStringify } from '../core/hash';
-import type { PartOf, Rect, Size } from '../core/types';
+import type { Rect, Size } from '../core/types';
+import type { RenderContext } from '../layers/define';
 import type { PixelBox } from '../retouch/pixels';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, scaledCopy } from './canvas';
 import { scaledSize } from './copy-sizes';
+import { deskOf, grown, pixelsOf } from './desk';
 import { partReaches, showsInPixels } from './part-rules';
 import { computeStep, pixelsAt } from './pipeline';
 import { previewScale } from './previews';
-import type { PartReport, StepJob } from './protocol';
+import type { StepJob } from './protocol';
 import {
   NO_SETTINGS,
   type PhotoState,
   SILENT,
   STALE,
   screenOf,
+  type Telling,
   tick,
   type Work,
 } from './state';
@@ -27,38 +30,6 @@ import {
  * previewed on would say nothing of them. Kept nowhere: the full-size run
  * follows, and is the same picture.
  */
-
-/** A part of the picture `whole` on the screen (0–1 of it), out to whole pixels. */
-function pixelsOf(seen: Rect, whole: Size): PixelBox {
-  const x = Math.min(
-    whole.width - 1,
-    Math.max(0, Math.floor(seen.x * whole.width)),
-  );
-  const y = Math.min(
-    whole.height - 1,
-    Math.max(0, Math.floor(seen.y * whole.height)),
-  );
-  const right = Math.ceil((seen.x + seen.width) * whole.width);
-  const bottom = Math.ceil((seen.y + seen.height) * whole.height);
-  return {
-    x,
-    y,
-    width: Math.max(1, Math.min(whole.width, right) - x),
-    height: Math.max(1, Math.min(whole.height, bottom) - y),
-  };
-}
-
-/** `box` with `by` pixels more on each side, as far as the picture goes. */
-function grown(box: PixelBox, by: number, whole: Size): PixelBox {
-  const x = Math.max(0, box.x - by);
-  const y = Math.max(0, box.y - by);
-  return {
-    x,
-    y,
-    width: Math.min(whole.width, box.x + box.width + by) - x,
-    height: Math.min(whole.height, box.y + box.height + by) - y,
-  };
-}
 
 /** The pixels of `box`, in a picture whose top left corner is at `at`. */
 function cutOut(
@@ -155,13 +126,14 @@ const alone = (
   input: ImageBitmap,
   job: StepJob,
   scale: number,
-  part?: PartOf & { overall: ImageBitmap | null },
+  part?: RenderContext['part'],
+  told: Partial<Telling> = {},
 ) =>
   computeStep(
     input,
     job,
     NO_SETTINGS,
-    SILENT,
+    { ...SILENT, ...told },
     new Map(),
     scale,
     { asset: async () => null, clip: async () => null },
@@ -175,7 +147,13 @@ export async function partAt(
   index: number,
   seen: Rect,
   work: Work,
-): Promise<{ box: PixelBox; whole: Size; picture: ImageBitmap } | null> {
+): Promise<{
+  box: PixelBox;
+  whole: Size;
+  picture: ImageBitmap;
+  /** A long layer in it goes on: it is drawn again as more comes. */
+  unfinished: boolean;
+} | null> {
   const ready = readyUnder(photo, index);
   if (ready === null) return null;
   const jobs = photo.jobs.slice(ready + 1, index + 1);
@@ -192,6 +170,7 @@ export async function partAt(
     }
     const start = cutUnder(photo, ready, under, boxes[0]);
     pin([start]);
+    let unfinished = false;
     let picture = start;
     const letGo = (each: ImageBitmap) => {
       if (each !== start) each.close();
@@ -205,12 +184,26 @@ export async function partAt(
             ? await overallUnder(photo, ready + 1 + k, ready, under, work)
             : null;
           const before = picture;
-          const { bitmap } = await alone(before, job, 1, {
-            x: box.x,
-            y: box.y,
-            whole,
-            overall,
-          });
+          const at = ready + 1 + k;
+          const { bitmap, error } = await alone(
+            before,
+            job,
+            1,
+            { x: box.x, y: box.y, whole, overall, from: k ? null : under },
+            {
+              check: () => {
+                if (!work.live()) throw STALE;
+              },
+              desk: {
+                ...deskOf(photo, at, photo.chains[at]),
+                unfinished: () => {
+                  unfinished = true;
+                },
+              },
+            },
+          );
+          // It can't be drawn: the run says so, and draws without it.
+          if (error) throw new Error(error);
           if (bitmap !== before) letGo(before);
           picture = bitmap;
         }
@@ -224,7 +217,7 @@ export async function partAt(
       const box = boxes[jobs.length];
       // The caller's own: not the one kept.
       if (picture === start) picture = cutOut(start, box, boxes[0]);
-      return { box, whole, picture };
+      return { box, whole, picture, unfinished };
     } catch (error) {
       letGo(picture);
       throw error;
@@ -234,12 +227,15 @@ export async function partAt(
   });
 }
 
+/** Parts told that weren't finished, each its own number. */
+let parts = 0;
+
 /**
  * Whether the screen waits for the photo's own pixels: it shows them (100 %
  * and over) on a photo large enough to be previewed smaller, and the first
  * step whose full-size picture isn't there shows only in them.
  */
-function wantsPart(photo: PhotoState): number | null {
+export function wantsPart(photo: PhotoState): number | null {
   const { seen } = screenOf(photo);
   if (!seen || previewScale(photo) >= 1) return null;
   const index = photo.jobs.findIndex(({ id }) => id === seen.key);
@@ -273,31 +269,19 @@ export async function showPart(
       drawn.picture.close();
       return false;
     }
-    const { box, whole, picture } = drawn;
-    const report: PartReport = { key: seen.key, chain, ...box, whole, picture };
-    tell(report);
+    const { box, whole, picture, unfinished } = drawn;
+    tell({
+      key: seen.key,
+      chain,
+      ...(unfinished ? { soFar: ++parts } : {}),
+      ...box,
+      whole,
+      picture,
+    });
     return true;
   } catch (error) {
     if (error === STALE) throw error;
     // Not drawn: the smaller copy shows instead, as it would without it.
     return false;
   }
-}
-
-/** The view moved over the photo: what it shows now is drawn, one at a time, the last place at the end. */
-export function seenMoved(photo: PhotoState) {
-  const screen = screenOf(photo);
-  if (screen.drawing) {
-    screen.again = true;
-    return;
-  }
-  screen.drawing = true;
-  screen.again = false;
-  const { revision } = photo;
-  const live = () => photo.revision === revision && !photo.dropped;
-  const done = () => {
-    screen.drawing = false;
-    if (screen.again && !photo.dropped) seenMoved(photo);
-  };
-  showPart(photo, live).then(done, done);
 }

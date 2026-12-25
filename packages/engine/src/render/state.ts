@@ -1,6 +1,7 @@
 import type { Rect, Size } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
+import type { PixelBox } from '../retouch/pixels';
 import type {
   OutputReport,
   PartReport,
@@ -31,8 +32,12 @@ export const NO_SETTINGS: Settings = {
   artboards: null,
 };
 
-/** Pixels after a step, and the output settings so far. */
-export type Node = { bitmap: ImageBitmap; settings: Settings };
+/**
+ * Pixels after a step, and the output settings so far. `soFar`: they aren't
+ * finished (a long layer is at work under them), which of its pictures
+ * they are (`OnScreen.came`).
+ */
+export type Node = { bitmap: ImageBitmap; settings: Settings; soFar?: number };
 
 export type Entry = {
   chain: string;
@@ -51,6 +56,11 @@ type Preview = {
   bitmap: ImageBitmap | null;
   settings: Settings;
   used: number;
+  /** Not finished: one of the pictures on its way (`Node.soFar`). */
+  soFar?: number;
+  /** The preview it was drawn on, and the step alone: the same on the same is the same picture. */
+  from: ImageBitmap;
+  own: string;
 };
 
 /** A picture, and what it was made from. */
@@ -62,9 +72,14 @@ export type OnScreen = {
   seen: { key: string; rect: Rect } | null;
   /** Tells the last run's window of that part, drawn in the photo's own pixels. */
   tell: ((report: PartReport) => void) | null;
-  /** It is being drawn again as the view moves, and once more after. */
+  /** The last run's previews, drawn again as a long layer under them goes on: where they are told, and what it says. */
+  previewing: Pick<Work, 'status' | 'progress' | 'preview'> | null;
+  /** Draws what the screen shows again, there being more of it (in `box` alone, of the picture at full size). */
+  redraw: ((box?: PixelBox, all?: boolean) => void) | null;
+  /** How many times there was more: what was drawn before the last isn't finished, nor the latest. */
+  came: number;
+  /** It is being drawn again, apart from a run (`screen.ts`). */
   drawing: boolean;
-  again: boolean;
   /** Smaller copies of the whole picture under a step, for parts judged by it, by step id. */
   overalls: Map<string, KeyedPicture>;
   /**
@@ -157,8 +172,10 @@ export function screenOf(photo: PhotoState): OnScreen {
   photo.screen ??= {
     seen: null,
     tell: null,
+    previewing: null,
+    redraw: null,
+    came: 0,
     drawing: false,
-    again: false,
     overalls: new Map(),
     cut: null,
   };
@@ -168,8 +185,11 @@ export function screenOf(photo: PhotoState): OnScreen {
 /** Thrown to stop work a newer run replaced. Never reported. */
 export const STALE = new Error('stale');
 
-/** What a step tells as it is computed, and asks (`RenderContext`). */
-export type Telling = Pick<RenderContext, 'status' | 'progress' | 'check'>;
+/** What a step tells as it is computed, asks, and is told of its photo (`RenderContext`). */
+export type Telling = Pick<
+  RenderContext,
+  'status' | 'progress' | 'check' | 'desk'
+>;
 
 /** Telling no one, and wanted to the end: a bench's or a test's step. */
 export const SILENT: Telling = {
@@ -202,6 +222,8 @@ export type Work = {
    * (`RenderContext.check`): set for each step as it is computed.
    */
   check?: RenderContext['check'];
+  /** The photo it is for, as the step being computed is told of it (`desk.ts`). */
+  desk?: RenderContext['desk'];
   /**
    * Hears each step that couldn't be drawn, and why: what is drawn is
    * without it. A layer a step clips by, or draws again, that fails is the

@@ -374,6 +374,9 @@ export async function bringCutoutModel(page: Page) {
   await page.evaluate(writeModelFiles, keptItem('cutout'));
 }
 
+/** A model run a test hears of (`standInOnnx`). */
+export type ModelRun = { model: string; means: number[] };
+
 /** Where a held model run says it started and ended (`/started`, `/ended`). */
 export const HELD_RUN = 'https://held-run.test';
 
@@ -387,9 +390,31 @@ export const HELD_RUN = 'https://held-run.test';
  * Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
- * ends (`HELD_RUN`).
+ * ends (`HELD_RUN`). `ran` hears each run before it is worked out, and holds
+ * it until it answers: its model, and the mean of its first input's planes.
  */
-async function standInOnnx(page: Page, delay = 0, hold = 0) {
+async function standInOnnx(
+  page: Page,
+  delay = 0,
+  hold = 0,
+  ran?: (run: ModelRun) => Promise<void> | void,
+) {
+  if (ran) {
+    await page.context().route(`${HELD_RUN}/run**`, async (route) => {
+      const { searchParams } = new URL(route.request().url());
+      await ran({
+        model: searchParams.get('model') ?? '',
+        means: (searchParams.get('means') ?? '').split(',').map(Number),
+      });
+      await route
+        .fulfill({
+          status: 204,
+          headers: { 'Access-Control-Allow-Origin': '*' },
+        })
+        // The page may be gone by now.
+        .catch(() => undefined);
+    });
+  }
   if (hold) {
     await page.context().route(`${HELD_RUN}/**`, (route) =>
       route.fulfill({
@@ -510,6 +535,16 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
                   try {
                   // A real run takes a while (here a little), so runs overlap.
                   await new Promise((done) => setTimeout(done, 25));
+                  if (${!!ran}) {
+                    const [input] = Object.values(feeds);
+                    const plane = input.dims.at(-1) * input.dims.at(-2);
+                    const means = [0, 1, 2].map((c) => {
+                      let sum = 0;
+                      for (let i = c * plane; i < (c + 1) * plane; i++) sum += input.data[i];
+                      return sum / plane;
+                    });
+                    await fetch('${HELD_RUN}/run?model=' + encodeURIComponent(id) + '&means=' + means).catch(() => {});
+                  }
                   if (${hold}) {
                     // Waited for: a worker sends it only once its thread is free.
                     await fetch('${HELD_RUN}/started').catch(() => {});
@@ -587,14 +622,25 @@ export async function stubColorizeModel(page: Page) {
  * blur of each tile. The model's host answers nothing, counted in
  * `downloads`, so a test can tell nothing was downloaded.
  */
-export async function stubDenoiseModel(page: Page) {
-  await standInOnnx(page);
+export async function stubDenoiseModel(
+  page: Page,
+  {
+    ran,
+    also = [],
+  }: {
+    /** Hears each tile (and other models' runs), and holds it until it answers. */
+    ran?: (run: ModelRun) => Promise<void> | void;
+    /** Other items' models kept beside it. */
+    also?: string[];
+  } = {},
+) {
+  await standInOnnx(page, 0, 0, ran);
   const downloads = { count: 0 };
   await page.context().route('https://huggingface.co/deepghs/**', (route) => {
     downloads.count++;
     return route.fulfill({ status: 404, body: '' });
   });
-  await keepModelFiles(page, keptItem('denoise'));
+  await keepModelFiles(page, ['denoise', ...also].flatMap(keptItem));
   return { downloads };
 }
 

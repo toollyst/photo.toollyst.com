@@ -55,7 +55,22 @@ export type FilePortRequest =
       bytes: boolean;
     }
   /** Bytes (handed over) compressed as zlib (`deflate`): answers with them. */
-  | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> };
+  | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> }
+  /** Rows of a picture the app keeps (handed over), `stride` bytes each, packed (`packRows`): answers with their bytes. */
+  | {
+      id: number;
+      type: 'pack-rows';
+      rows: Uint8Array<ArrayBuffer>;
+      stride: number;
+    }
+  /** The `count` rows of a band of such a file (a piece of it): answers with them. */
+  | {
+      id: number;
+      type: 'unpack-rows';
+      file: Blob;
+      stride: number;
+      count: number;
+    };
 
 /** The window tells a file worker. */
 export type FileWorkerRequest =

@@ -3,12 +3,13 @@ import {
   addLayer,
   type Color,
   colorsAt,
-  newCanvas,
+  openImage,
   type Point,
   photoOf,
   setValues,
   start,
 } from './agent';
+import { noisyPhoto } from './noise';
 
 /*
  * Reduce noise (docs/local-models.md): the denoise model on the device runs
@@ -23,12 +24,12 @@ const GRID: Point[] = Array.from({ length: 300 }, (_, i) => [
   0.03 + (0.94 * Math.floor(i / 20)) / 14,
 ]);
 
-/** How far the red of these colors spreads around its mean, and the mean. */
+/** How far the blue of these colors spreads around its mean, and the mean. */
 function spread(colors: Color[]) {
-  const reds = colors.map(([red]) => red);
-  const mean = reds.reduce((sum, red) => sum + red, 0) / reds.length;
+  const blues = colors.map(([, , blue]) => blue);
+  const mean = blues.reduce((sum, blue) => sum + blue, 0) / blues.length;
   const variance =
-    reds.reduce((sum, red) => sum + (red - mean) ** 2, 0) / reds.length;
+    blues.reduce((sum, blue) => sum + (blue - mean) ** 2, 0) / blues.length;
   return { mean, deviation: Math.sqrt(variance) };
 }
 
@@ -38,14 +39,13 @@ test('a noisy flat photo comes out flatter, in tiles; at strength 0 it is as it 
   const { downloads } = await stubDenoiseModel(page);
   await start(page);
   // Larger than one tile each way, so tiles meet and blend.
-  await newCanvas(page, 600, 400, '#808080', 'noisy');
-  await addLayer(page, 'layer:grain', { amount: 60, size: 1, color: true });
+  await openImage(page, noisyPhoto(600, 400));
   const noisy = spread(await colorsAt(page, GRID));
-  expect(noisy.deviation).toBeGreaterThan(6);
+  expect(noisy.deviation).toBeGreaterThan(50);
 
   const { stepId } = await addLayer(page, 'layer:denoise');
   const clean = spread(await colorsAt(page, GRID));
-  expect(clean.deviation).toBeLessThan(noisy.deviation / 2);
+  expect(clean.deviation).toBeLessThan(noisy.deviation / 10);
   expect(Math.abs(clean.mean - noisy.mean)).toBeLessThan(4);
   expect((await photoOf(page)).layers).toEqual(
     expect.arrayContaining([

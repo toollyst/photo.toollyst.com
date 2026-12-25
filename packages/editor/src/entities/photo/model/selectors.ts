@@ -1,4 +1,5 @@
 import { groupSpan, type StepRow } from '@photo/doc';
+import { soFarName } from '@photo/engine';
 import type { ImageAsset } from '../../../shared/lib/image';
 
 import type { Frame, Photo, PhotoNode, PhotoResults } from './types';
@@ -34,7 +35,7 @@ export function inputAt(
         width: preview.width,
         height: preview.height,
         thumbUrl: result?.thumbUrl ?? inputAt(photo, results, i).thumbUrl,
-        version: `${preview.chain}:preview`,
+        version: `${soFarName(preview.chain, preview.soFar)}:preview`,
         preview: true,
       };
     }

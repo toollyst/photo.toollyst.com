@@ -63,6 +63,9 @@ const RULES: Partial<Record<LayerKind, Reach>> = {
   posterize: none,
   threshold: none,
   levels: (props) => (props.auto ? { prop: 'auto' } : 0),
+  // What the model drew of the whole picture, cut out: where it is the
+  // first drawn on the part, so that picture is there.
+  denoise: none,
   // By where it lies in the whole, or by a small map of all of it.
   tone: none,
   vignette: none,
@@ -127,7 +130,7 @@ export function partReaches(
   whole: Size,
 ): { reaches: number[] } | { blocked: NoPart } {
   const reaches: number[] = [];
-  for (const job of jobs.slice(from)) {
+  for (const [position, job] of jobs.slice(from).entries()) {
     let reach = 0;
     if (job.enabled) {
       if (job.board) {
@@ -140,7 +143,10 @@ export function partReaches(
         };
       }
       for (const layer of job.layers) {
-        const needed = reachOf(layer, whole);
+        const needed =
+          layer.kind === 'denoise' && position > 0
+            ? { kind: layer.kind }
+            : reachOf(layer, whole);
         if (typeof needed !== 'number') {
           return { blocked: { stepId: job.id, ...needed } };
         }

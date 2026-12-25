@@ -13,6 +13,12 @@ import {
   whenWorking,
   workingBytes,
 } from './memory-budget';
+import {
+  letGoModelPictures,
+  letGoSparePictures,
+  modelPictureBytes,
+  whenModelPicturesKept,
+} from './model-pictures';
 import { keepScratch, type Scratch, type Spill } from './scratch';
 import { assets, type Entry, jobRefs, type PhotoState, photos } from './state';
 import {
@@ -45,6 +51,7 @@ export function setMemoryBudget(bytes: number) {
 // strokes' drawings.
 whenPooled(() => scheduleSweep());
 whenStrokesKept(() => scheduleSweep());
+whenModelPicturesKept(() => scheduleSweep());
 // So does what work past memory holds while it runs (`stack/spilled.ts`),
 // and what other workers hold (the model worker's models).
 whenWorking(() => scheduleSweep());
@@ -264,6 +271,7 @@ export function trim() {
     assetTableBytes() +
     pooledPictureBytes() +
     strokeDrawingBytes() +
+    modelPictureBytes() +
     workingBytes() +
     heldElsewhere();
   if (total <= memoryBudget) return;
@@ -276,6 +284,9 @@ export function trim() {
   if (total <= memoryBudget) return;
   // Then tables on the GPU (a LUT's): read and put up again when asked.
   total -= letGoAssetTables(total - memoryBudget);
+  if (total <= memoryBudget) return;
+  // What models drew for photos that are closed.
+  total -= letGoSparePictures();
   if (total <= memoryBudget) return;
   // Decoded assets first: decoding them again is quick.
   for (const asset of decoded.sort((a, b) => a.used - b.used)) {
@@ -310,6 +321,10 @@ export function trim() {
     if (photo.final) photo.final.bitmap = null;
     retire([...bitmaps]);
   }
+  // What models drew of the photos, to the disk: only a change of the layer
+  // it is for reads it again.
+  total -= letGoModelPictures(total - memoryBudget);
+  if (total <= memoryBudget) return;
   // Previews go first: they are quick to compute again.
   const oldest = (kind: 'previews' | 'steps') =>
     byAge
@@ -333,8 +348,10 @@ export function trim() {
     if (isStep(entry)) entry.spill ??= spill(bitmap);
     retire([bitmap]);
   }
-  // Last, the newest strokes' drawings.
-  letGoStrokeDrawings(total - memoryBudget);
+  // The newest strokes' drawings, and last what models drew that has no
+  // room on the disk: minutes of work.
+  total -= letGoStrokeDrawings(total - memoryBudget);
+  if (total > memoryBudget) letGoModelPictures(total - memoryBudget, true);
 }
 
 const isStep = (entry: { bitmap: ImageBitmap | null }): entry is Entry =>

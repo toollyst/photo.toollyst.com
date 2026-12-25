@@ -29,7 +29,9 @@ export async function frameOf(
   }
   const entry = photo.steps.get(key);
   const ready = entry?.chain === photo.chains[index] && entry.bitmap;
-  if (preview && !ready && previewScale(photo) < 1) {
+  // A small photo has one only while a long layer under it is at work.
+  const kept = photo.previews.get(key)?.chain === photo.chains[index];
+  if (preview && !ready && (kept || previewScale(photo) < 1)) {
     const node = await previewAt(photo, index, {
       live: () => !photo.dropped,
       status: () => {},

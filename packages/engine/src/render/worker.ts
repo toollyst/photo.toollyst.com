@@ -25,7 +25,6 @@ import { countedPicture } from './histogram';
 import { lookOf } from './look';
 import { holdElsewhere } from './memory-budget';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
-import { seenMoved } from './part';
 import type {
   CountReport,
   EngineConfig,
@@ -35,6 +34,7 @@ import type {
 } from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
+import { seenMoved } from './screen';
 import { drop, openPhoto } from './sources';
 import {
   assets,
@@ -346,7 +346,7 @@ scope.onmessage = ({ data }) => {
       const photo = photos.get(data.photoId);
       if (!photo) break;
       screenOf(photo).seen = data.seen;
-      if (data.seen) seenMoved(photo);
+      seenMoved(photo);
       break;
     }
     case 'flush':

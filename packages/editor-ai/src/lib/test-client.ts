@@ -49,6 +49,8 @@ export type TestClient = {
   holdFiles(ms: number): Promise<void>;
   /** The next trace holds the trace worker's thread `ms`, as a trace of minutes does; resolves when it starts. */
   holdTrace(ms: number): Promise<void>;
+  /** The render worker keeps no more than `bytes` in memory from now on. */
+  limitMemory(bytes: number): void;
   /** Starts a call that `cancelCall` can cancel (`notifications/cancelled`); its number. */
   startCall(name: string, args: JsonObject, mode?: Mode): number;
   /** Cancels a started call, as an agent does. */
@@ -61,9 +63,13 @@ export type TestClient = {
    * How far the photo's long layer is right now, as the stage shows it
    * (its tiles done of all of them), with what it says; null when none.
    */
-  photoProgress(
-    photoId: string,
-  ): { done: number; total: number; message: string | null } | null;
+  photoProgress(photoId: string): {
+    done: number;
+    total: number;
+    /** The seconds left, once that can be told. */
+    left?: number;
+    message: string | null;
+  } | null;
   /**
    * What is selected on a photo (the one shown when not said) as its mask,
    * a byte a pixel, drawn by the render worker once the photo is
@@ -130,6 +136,7 @@ export function installTestClient() {
     gate: (name, input) => renderEngine.gate(name, input),
     holdFiles: (ms) => renderEngine.holdFiles(ms),
     holdTrace: (ms) => renderEngine.holdTrace(ms),
+    limitMemory: (bytes) => renderEngine.limitMemory(bytes),
     startCall(name, args, mode = 'propose') {
       const stop = new AbortController();
       const progress: CallProgress[] = [];

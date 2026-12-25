@@ -1,0 +1,334 @@
+import type { RgbPicture } from '../codecs/packed-picture';
+import type { Size } from '../core/types';
+import { createCanvas } from './canvas';
+import { packPicture, unpackPicture } from './files';
+import { type Scratch, scratchNow } from './scratch';
+
+/*
+ * Worker only. What models drew of whole pictures, kept by what they were
+ * given: the kind of work, the model, and the SHA-256 of the picture's own
+ * pixels. The same picture is never drawn twice, whoever asks: a strength
+ * moved, a layer turned off and on, an undo, a proposal looked at, a
+ * photo's copy. A model that works in pieces keeps each as it comes
+ * (`layers/denoise`), so one that is stopped goes on where it was.
+ *
+ * They are pixels in the worker's one memory budget (`cache.ts`): the least
+ * recently used go to the disk's scratch, as steps' pixels do, since they
+ * took minutes; only without room there are they let go. A photo holds
+ * those its layers used until it closes; the window writes the ones its
+ * document still uses beside the work and in a project (`pictureFile`), and
+ * gives them back when that is opened (`givePicture`): the model then has
+ * nothing to do.
+ */
+
+/** Bytes in memory, on the scratch, or both. */
+type Kept = {
+  data: Uint8ClampedArray<ArrayBuffer> | null;
+  bytes: number;
+  spill: { scratch: Scratch; name: Promise<string | null> } | null;
+  reading: Promise<Uint8ClampedArray<ArrayBuffer> | null> | null;
+};
+
+export type ModelPicture = Size & {
+  key: string;
+  /** Its pieces while the model is at work, by their place in its order (RGB bytes). */
+  pieces: Map<number, Kept>;
+  /** The whole of it, once it is all there (RGB bytes). */
+  whole: Kept | null;
+  /** The file it came in, or was packed into. */
+  file: Blob | null;
+  /** The open photos whose layers used it. */
+  photos: Set<object>;
+  used: number;
+};
+
+const pictures = new Map<string, ModelPicture>();
+let clock = 0;
+let onKept: () => void = () => {};
+
+/** Told when more is kept, to check the budget (`cache.ts`). */
+export function whenModelPicturesKept(listener: () => void) {
+  onKept = listener;
+}
+
+/** The picture by `key`, begun when there is none; `photo` holds it. */
+export function modelPicture(
+  key: string,
+  { width, height }: Size,
+  photo?: object,
+): ModelPicture {
+  let picture = pictures.get(key);
+  if (!picture || picture.width !== width || picture.height !== height) {
+    picture = {
+      key,
+      width,
+      height,
+      pieces: new Map(),
+      whole: null,
+      // Given before its size was known: read once it is asked for.
+      file: picture?.width === 0 ? picture.file : null,
+      photos: picture?.photos ?? new Set(),
+      used: 0,
+    };
+    pictures.set(key, picture);
+  }
+  if (photo) picture.photos.add(photo);
+  picture.used = ++clock;
+  return picture;
+}
+
+/** A picture kept with a work or in a project, as its file: read when a layer asks for it. */
+export function givePicture(key: string, file: Blob, photo: object) {
+  const known = pictures.get(key);
+  if (known) {
+    known.file ??= file;
+    known.photos.add(photo);
+    return;
+  }
+  pictures.set(key, {
+    key,
+    width: 0,
+    height: 0,
+    pieces: new Map(),
+    whole: null,
+    file,
+    photos: new Set([photo]),
+    used: ++clock,
+  });
+}
+
+const keptOf = (data: Uint8ClampedArray<ArrayBuffer>): Kept => ({
+  data,
+  bytes: data.byteLength,
+  spill: null,
+  reading: null,
+});
+
+function forget(kept: Kept | null | undefined) {
+  const spill = kept?.spill;
+  if (!spill) return;
+  void spill.name.then((name) => {
+    if (name) spill.scratch.remove(name);
+  });
+}
+
+/** Its bytes, read back from the scratch when they went there; null when they are lost. */
+async function bytesOf(
+  kept: Kept,
+): Promise<Uint8ClampedArray<ArrayBuffer> | null> {
+  if (kept.data) return kept.data;
+  const { spill } = kept;
+  if (!spill) return null;
+  kept.reading ??= spill.name
+    .then(async (name) =>
+      name ? new Uint8ClampedArray(await spill.scratch.read(name)) : null,
+    )
+    .catch(() => null)
+    .then((data) => {
+      kept.reading = null;
+      if (data) {
+        kept.data = data;
+        onKept();
+      }
+      return data;
+    });
+  return kept.reading;
+}
+
+/** Whether all of it is there, in memory or on the disk. */
+export const isWhole = (picture: ModelPicture) =>
+  !!picture.whole || !!picture.file;
+
+/** Keeps one piece as the model gave it (RGB bytes, the picture's own from now on). */
+export function keepPiece(
+  picture: ModelPicture,
+  index: number,
+  data: Uint8ClampedArray<ArrayBuffer>,
+) {
+  picture.pieces.set(index, keptOf(data));
+  picture.used = ++clock;
+  onKept();
+}
+
+/** A piece's bytes; null, and forgotten, when they are lost: the model draws it again. */
+export async function pieceOf(
+  picture: ModelPicture,
+  index: number,
+): Promise<Uint8ClampedArray | null> {
+  const kept = picture.pieces.get(index);
+  const data = kept ? await bytesOf(kept) : null;
+  if (kept && !data) picture.pieces.delete(index);
+  return data;
+}
+
+/** Keeps the whole of it, in place of its pieces. */
+export function keepWhole(
+  picture: ModelPicture,
+  data: Uint8ClampedArray<ArrayBuffer>,
+) {
+  forget(picture.whole);
+  picture.whole = keptOf(data);
+  for (const piece of picture.pieces.values()) forget(piece);
+  picture.pieces.clear();
+  picture.used = ++clock;
+  onKept();
+}
+
+/** All of it, RGB bytes; null when it isn't all there, or its file can't be read: the model draws it again. */
+export async function wholeOf(
+  picture: ModelPicture,
+): Promise<Uint8ClampedArray | null> {
+  picture.used = ++clock;
+  const data = picture.whole && (await bytesOf(picture.whole));
+  if (data) return data;
+  picture.whole = null;
+  if (!picture.file) return null;
+  try {
+    const read = await unpackPicture(picture.file);
+    if (read.width !== picture.width || read.height !== picture.height) {
+      throw new Error('This file is of another picture.');
+    }
+    picture.whole = keptOf(read.data);
+    onKept();
+    return read.data;
+  } catch {
+    picture.file = null;
+    return null;
+  }
+}
+
+/** The picture by `key` as a file nothing is lost in; null when it isn't all here. */
+export async function pictureFile(key: string): Promise<Blob | null> {
+  const picture = pictures.get(key);
+  if (!picture) return null;
+  if (picture.file) return picture.file;
+  const data = await wholeOf(picture);
+  if (!data) return null;
+  const { width, height } = picture;
+  const file = await packPicture({ width, height, data } as RgbPicture);
+  // Kept on the disk by the browser, so its bytes may go from memory.
+  picture.file ??= file;
+  return file;
+}
+
+/** A photo closed: it holds none of them any more. */
+export function letGoOfPictures(photo: object) {
+  for (const picture of pictures.values()) picture.photos.delete(photo);
+  onKept();
+}
+
+/* ---------- memory ---------- */
+
+const keptIn = (picture: ModelPicture): Kept[] => [
+  ...(picture.whole ? [picture.whole] : []),
+  ...picture.pieces.values(),
+];
+
+/** Bytes of them in memory. */
+export function modelPictureBytes(): number {
+  let total = 0;
+  for (const picture of pictures.values()) {
+    for (const kept of keptIn(picture)) if (kept.data) total += kept.bytes;
+  }
+  return total;
+}
+
+/** Those no photo holds, let go for good. */
+export function letGoSparePictures(): number {
+  let freed = 0;
+  for (const [key, picture] of pictures) {
+    if (picture.photos.size) continue;
+    for (const kept of keptIn(picture)) {
+      if (kept.data) freed += kept.bytes;
+      forget(kept);
+    }
+    pictures.delete(key);
+  }
+  return freed;
+}
+
+/**
+ * Lets go of up to `bytes` of what photos hold, the least recently used
+ * first: read back from their file or the scratch, where they go now when
+ * there is room. `anyway`: those with no such place too, which the model
+ * then draws again.
+ */
+export function letGoModelPictures(bytes: number, anyway = false): number {
+  let freed = 0;
+  const scratch = scratchNow();
+  let room = scratch?.free() ?? 0;
+  const oldest = [...pictures.values()].sort((a, b) => a.used - b.used);
+  for (const picture of oldest) {
+    for (const kept of keptIn(picture)) {
+      if (freed >= bytes) return freed;
+      if (!kept.data) continue;
+      const again = (kept === picture.whole && picture.file) || kept.spill;
+      if (!again && scratch && room >= kept.bytes) {
+        room -= kept.bytes;
+        toScratch(kept, scratch);
+        freed += kept.bytes;
+      } else if (again || anyway) {
+        kept.data = null;
+        freed += kept.bytes;
+      }
+    }
+  }
+  return freed;
+}
+
+/** Written to the scratch, and out of memory once it is there. */
+function toScratch(kept: Kept, scratch: Scratch) {
+  const { data } = kept;
+  if (!data) return;
+  const name = scratch.write(data).catch(() => null);
+  kept.spill = { scratch, name };
+  void name.then((written) => {
+    if (written) kept.data = null;
+    // No room after all: it stays in memory.
+    else kept.spill = null;
+  });
+}
+
+/* ---------- what a picture is known by ---------- */
+
+/** The rows hashed at a time. */
+const HASHED_ROWS = 512;
+const hashes = new WeakMap<ImageBitmap, Promise<string>>();
+
+const hex = (bytes: ArrayBuffer) =>
+  Array.from(new Uint8Array(bytes), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
+
+/**
+ * The SHA-256 of a picture's pixels (of its bands' own, in turn), and its
+ * size: the same on every device that decodes the photo to the same
+ * pixels. Long enough to be told apart for good, kept on a disk.
+ */
+export function pixelsHash(bitmap: ImageBitmap): Promise<string> {
+  let hash = hashes.get(bitmap);
+  if (!hash) {
+    hash = hashed(bitmap);
+    hashes.set(bitmap, hash);
+    hash.catch(() => hashes.delete(bitmap));
+  }
+  return hash;
+}
+
+async function hashed(bitmap: ImageBitmap): Promise<string> {
+  const { width, height } = bitmap;
+  const [canvas, context] = createCanvas(width, Math.min(height, HASHED_ROWS));
+  context.globalCompositeOperation = 'copy';
+  const digests: Promise<ArrayBuffer>[] = [];
+  for (let top = 0; top < height; top += canvas.height) {
+    context.drawImage(bitmap, 0, -top);
+    const rows = Math.min(canvas.height, height - top);
+    const { data } = context.getImageData(0, 0, width, rows);
+    digests.push(crypto.subtle.digest('SHA-256', data));
+  }
+  const all = new Uint8Array(digests.length * 32);
+  for (const [k, digest] of digests.entries()) {
+    all.set(new Uint8Array(await digest), k * 32);
+  }
+  return `${width}x${height}-${hex(await crypto.subtle.digest('SHA-256', all))}`;
+}

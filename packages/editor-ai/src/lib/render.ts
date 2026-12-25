@@ -30,12 +30,17 @@ let runs = 0;
 
 /**
  * What a render tells an agent while a long layer (denoise) works: its
- * tiles done of all of them, as the call's progress.
+ * tiles done of all of them, as the call's progress. The same count said
+ * again is no progress.
  */
-const tellingAgent =
-  (context: ToolContext): RenderTelling =>
-  ({ done, total }, message) =>
+function tellingAgent(context: ToolContext): RenderTelling {
+  let last = -1;
+  return ({ done, total }, message) => {
+    if (done <= last) return;
+    last = done;
     context.progress(done, total, message);
+  };
+}
 
 async function base64Of(blob: Blob): Promise<string> {
   return base64OfBytes(new Uint8Array(await blob.arrayBuffer()));

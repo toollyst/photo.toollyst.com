@@ -1,3 +1,4 @@
+import { stableStringify } from '../core/hash';
 import type { Size } from '../core/types';
 import { reading, retire, scheduleSweep } from './cache';
 import { scaledCopy } from './canvas';
@@ -6,14 +7,17 @@ import {
   boardStart,
   computePhotoBoard,
   computeWith,
+  pixelsAt,
   stepWork,
 } from './pipeline';
-import { sourceOf } from './sources';
+import { photoChain, sourceOf } from './sources';
 import {
+  jobRefs,
   NO_SETTINGS,
   type Node,
   type PhotoState,
   STALE,
+  screenOf,
   tick,
   type Work,
 } from './state';
@@ -40,6 +44,15 @@ async function proxyOf(photo: PhotoState): Promise<ImageBitmap> {
   }
   return photo.proxy;
 }
+
+/** Whether a preview kept is still what there is to show of its step, made from `chain`: finished, or the latest on its way. */
+const isNow = (
+  photo: PhotoState,
+  kept: { chain: string; soFar?: number } | undefined,
+  chain: string,
+) =>
+  kept?.chain === chain &&
+  (kept.soFar === undefined || kept.soFar === screenOf(photo).came);
 
 /** The preview under step `index`: the proxy, or the step before's preview. */
 export function previewBelow(
@@ -79,9 +92,13 @@ export async function previewAt(
   let start = 0;
   for (let i = index; i >= 0; i--) {
     const kept = photo.previews.get(photo.jobs[i].id);
-    if (kept?.chain === photo.chains[i] && kept.bitmap) {
+    if (isNow(photo, kept, photo.chains[i]) && kept?.bitmap) {
       kept.used = tick();
-      node = { bitmap: kept.bitmap, settings: kept.settings };
+      node = {
+        bitmap: kept.bitmap,
+        settings: kept.settings,
+        soFar: kept.soFar,
+      };
       start = i + 1;
       break;
     }
@@ -118,6 +135,7 @@ export async function previewAt(
       work.preview?.({
         stepId: step.id,
         chain,
+        ...(node.soFar === undefined ? {} : { soFar: node.soFar }),
         ...fullSize(node.bitmap, proxy, photo.size as Size),
       });
     }
@@ -136,38 +154,87 @@ async function previewStep(
   const step = photo.jobs[i];
   const chain = photo.chains[i];
   const under = (at: number) => previewBelow(photo, at, work);
-  const placed: Work = {
-    ...stepWork(photo, i, chain, work),
-    place: { jobs: photo.jobs, under },
-  };
+  const { came } = screenOf(photo);
   const first = step.board ? boardStart(photo.jobs, i) : i;
   // A board's step starts again from what is below the board.
   const input = first < i ? await previewBelow(photo, first, work) : below;
-  const computed = await reading([input.bitmap], () =>
-    step.board
-      ? computePhotoBoard(
-          input,
-          photo.jobs.slice(first, i + 1),
-          photo.jobs,
-          placed,
-          scale,
-          under,
-        )
-      : computeWith(input, step, placed, scale),
-  );
+  /** The step itself isn't finished, nor a layer on its board. */
+  let itself = false;
+  const wanted = stepWork(photo, i, chain, work);
+  const placed: Work = {
+    ...wanted,
+    place: { jobs: photo.jobs, under },
+    // A picture on its way will do; the layer is drawn again as more comes.
+    desk: wanted.desk && {
+      ...wanted.desk,
+      unfinished: () => {
+        itself = true;
+      },
+      ...(step.board ? {} : { original: () => originalUnder(photo, i, work) }),
+    },
+  };
+  const previous = photo.previews.get(step.id);
+  // Drawn on the very same picture before, the step the same: a model over
+  // a layer that has nothing to show yet needn't look again.
+  const own =
+    step.board || step.clips
+      ? ''
+      : stableStringify([step, ...jobRefs(step).map(photoChain)]);
+  const same =
+    own && previous?.from === input.bitmap && previous.own === own
+      ? previous.bitmap
+      : null;
+  const computed = same
+    ? {
+        bitmap: same,
+        settings:
+          same === input.bitmap
+            ? input.settings
+            : (previous?.settings ?? input.settings),
+      }
+    : await reading([input.bitmap], () =>
+        step.board
+          ? computePhotoBoard(
+              input,
+              photo.jobs.slice(first, i + 1),
+              photo.jobs,
+              placed,
+              scale,
+              under,
+            )
+          : computeWith(input, step, placed, scale),
+      );
   const bitmap = computed.bitmap;
   if (photo.chains[i] !== chain || photo.dropped) {
-    if (bitmap !== input.bitmap) bitmap.close();
+    if (bitmap !== input.bitmap && !same) bitmap.close();
     throw STALE;
   }
-  const previous = photo.previews.get(step.id);
-  if (previous?.bitmap) retire([previous.bitmap]);
+  const soFar = itself || input.soFar !== undefined ? came : undefined;
+  const replaced = photo.previews.get(step.id)?.bitmap;
+  if (replaced && replaced !== bitmap) retire([replaced]);
   photo.previews.set(step.id, {
     chain,
     bitmap,
     settings: computed.settings,
     used: tick(),
+    soFar,
+    from: input.bitmap,
+    own: itself ? '' : own,
   });
   scheduleSweep();
-  return { bitmap, settings: computed.settings };
+  return { bitmap, settings: computed.settings, soFar };
+}
+
+/** The full-size picture under step `index`, when it is there without drawing anything for it. */
+function originalUnder(
+  photo: PhotoState,
+  index: number,
+  work: Work,
+): Promise<ImageBitmap> | null {
+  if (index > 0) {
+    const under = photo.steps.get(photo.jobs[index - 1].id);
+    if (under?.chain !== photo.chains[index - 1]) return null;
+    if (!under.bitmap && !under.spill) return null;
+  } else if (!photo.source && !photo.sourceSpill) return null;
+  return pixelsAt(photo, index - 1, work).then(({ bitmap }) => bitmap);
 }

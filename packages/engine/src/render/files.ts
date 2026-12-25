@@ -10,6 +10,13 @@ import {
   rgbaBytesOf,
 } from '../codecs/float-tiff';
 import { type OpenedBytes, openedBytesOf } from '../codecs/opened-file';
+import {
+  assemblePacked,
+  PACKED_ROWS,
+  packedLayout,
+  type RgbPicture,
+  SAMPLES,
+} from '../codecs/packed-picture';
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
@@ -217,6 +224,55 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
     (id) => ({ id, type: 'pack', bytes: own }),
     [own.buffer],
   );
+}
+
+/**
+ * RGB bytes as a file that keeps every one (`codecs/packed-picture.ts`),
+ * its bands packed by the file workers in turn. The bytes stay the
+ * caller's.
+ */
+export async function packPicture(picture: RgbPicture): Promise<Blob> {
+  const { width, height, data } = picture;
+  const stride = width * SAMPLES;
+  const ports = await files.get();
+  const bands: Promise<Uint8Array>[] = [];
+  for (let top = 0; top < height; top += PACKED_ROWS) {
+    const rows = new Uint8Array(
+      data.slice(top * stride, (top + PACKED_ROWS) * stride).buffer,
+    );
+    bands.push(
+      files.ask<Uint8Array>(
+        ports[bands.length % ports.length],
+        (id) => ({ id, type: 'pack-rows', rows, stride }),
+        [rows.buffer],
+      ),
+    );
+  }
+  return assemblePacked(picture, await Promise.all(bands));
+}
+
+/** Such a file's picture, its bands read by the file workers in turn; throws when it is broken. */
+export async function unpackPicture(file: Blob): Promise<RgbPicture> {
+  const { width, height, bands } = await packedLayout(file);
+  const stride = width * SAMPLES;
+  const data = new Uint8ClampedArray(stride * height);
+  const ports = await files.get();
+  await Promise.all(
+    bands.map(async ({ top, rows, at, bytes }, k) => {
+      const band = await files.ask<Uint8Array>(
+        ports[k % ports.length],
+        (id) => ({
+          id,
+          type: 'unpack-rows',
+          file: file.slice(at, at + bytes),
+          stride,
+          count: rows,
+        }),
+      );
+      data.set(band, top * stride);
+    }),
+  );
+  return { width, height, data };
 }
 
 /**
