@@ -590,6 +590,36 @@ export function restoreSnapshot(
   };
 }
 
+/** The newest snapshot whose layers are the photo's as they are; null when none is. */
+export function snapshotNow(
+  { steps, groups }: SnapshotLayers,
+  snapshots: readonly Snapshot[],
+): string | null {
+  const newest = snapshots.at(-1)?.layers;
+  if (!newest) return null;
+  const state = stateOf(newest);
+  for (let i = snapshots.length - 1; i >= 0; i--) {
+    const { id, opened, change } = snapshots[i];
+    if (i < snapshots.length - 1 && (!change || !apply(state, change))) {
+      return null;
+    }
+    if (
+      !opened &&
+      state.steps.size === steps.length &&
+      // The last changed first: most often what differs.
+      steps.every((_, at) => {
+        const step = steps[steps.length - 1 - at];
+        return sameData(state.steps.get(step.id), step);
+      }) &&
+      sameData(Object.fromEntries(state.groups), groups) &&
+      layersOf(state)?.steps.every((step, at) => step.id === steps[at].id)
+    ) {
+      return id;
+    }
+  }
+  return null;
+}
+
 /**
  * Every step any snapshot's layers hold, each as it is there, once: the
  * newest's, and those each change makes (the rest are a newer one's).

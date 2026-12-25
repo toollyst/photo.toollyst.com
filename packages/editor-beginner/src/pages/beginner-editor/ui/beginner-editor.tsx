@@ -32,7 +32,6 @@ import {
 } from '../../../widgets/column';
 import { Dock } from '../../../widgets/dock';
 import { ExportButton } from '../../../widgets/export-sheet';
-import { LayerStack, LayersButton } from '../../../widgets/layer-stack';
 import {
   PhotoStrip,
   StripButton,
@@ -46,6 +45,7 @@ import { useTellSizesNotDrawn } from '../lib/use-tell-sizes-not-drawn';
 import '../model/forms';
 import '../model/parts';
 import '../model/tools';
+import { LayersAndHistory, PhoneLayers } from './layers-and-history';
 
 /** The photos' strip along the stage's bottom (`h-18`), in px. */
 const STRIP = 72;
@@ -226,7 +226,7 @@ export function BeginnerEditor({
             <>
               {/* Under the sheet, out of the keyboard's way too. */}
               <PhoneFloor inert={sheet}>
-                <PhoneRow photo={photo} layers={LayersButton} />
+                <PhoneRow photo={photo} layers={PhoneLayers} />
                 <Dock
                   photoId={photoId}
                   className="h-20 max-w-none items-start rounded-none border-t bg-sidebar px-2.5 pt-2 shadow-none ring-0 backdrop-blur-none"
@@ -246,9 +246,13 @@ export function BeginnerEditor({
           <AddSheet photoId={photoId} />
         </div>
         {!column ? null : layout === 'wide' ? (
-          <Column photo={photo} windowWidth={windowWidth} layers={LayerStack} />
+          <Column
+            photo={photo}
+            windowWidth={windowWidth}
+            top={LayersAndHistory}
+          />
         ) : (
-          <ColumnBelow photo={photo} layers={LayerStack} />
+          <ColumnBelow photo={photo} top={LayersAndHistory} />
         )}
       </div>
       <ImageSizeDialog photoId={photoId} />

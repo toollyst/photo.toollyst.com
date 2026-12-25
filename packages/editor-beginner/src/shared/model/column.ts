@@ -14,8 +14,15 @@ import { type Layout, layoutOf } from '../lib/use-layout';
 export const COLUMN = { min: 280, max: 480 } as const;
 /** The room its layers take at the least, and until they are given more. */
 export const LAYERS = { min: 44, usual: 176 } as const;
+/** The least the history has: its tabs, its snapshots and a line. */
+export const HISTORY_MIN = 128;
+/** The line of tabs over them, a finger's taller. */
+export const TABS = { mouse: 32, finger: 44 } as const;
 /** What the photo keeps of a small window, with the room beside it. */
 const PHOTO_ROOM = 300 + 48;
+
+/** What stands on top of the column: the photo's layers, or its history. */
+export type ColumnTab = 'layers' | 'history';
 
 /** What is kept on this device. */
 type Kept = {
@@ -23,12 +30,15 @@ type Kept = {
   width: number | null;
   /** How tall the layers are. */
   layers: number;
+  /** How tall the history is, its tabs with it; null: half of the column. */
+  history: number | null;
   folded: boolean;
   /** The same in a window under 800 px, where it starts folded. */
   foldedNarrow: boolean;
 };
 
 type ColumnState = Kept & {
+  tab: ColumnTab;
   /** Opened for a layer just added, until the person folds it. */
   forLayer: boolean;
   /** The tool it was folded on: its options don't open it again. */
@@ -43,6 +53,7 @@ const KEY = 'toollyst:column';
 const FRESH: Kept = {
   width: null,
   layers: LAYERS.usual,
+  history: null,
   folded: false,
   foldedNarrow: true,
 };
@@ -53,6 +64,7 @@ function kept(): Kept {
     return {
       width: typeof read.width === 'number' ? read.width : FRESH.width,
       layers: typeof read.layers === 'number' ? read.layers : FRESH.layers,
+      history: typeof read.history === 'number' ? read.history : FRESH.history,
       folded: read.folded === true,
       foldedNarrow: read.foldedNarrow !== false,
     };
@@ -65,6 +77,7 @@ function kept(): Kept {
 export const useColumn = create<ColumnState>(() => ({
   ...FRESH,
   ...(typeof window === 'undefined' ? {} : kept()),
+  tab: 'layers',
   forLayer: false,
   shutOn: null,
   sheet: false,
@@ -74,11 +87,11 @@ export const useColumn = create<ColumnState>(() => ({
 /** Changes what is kept, and keeps it. */
 function keep(change: Partial<Kept>) {
   useColumn.setState(change);
-  const { width, layers, folded, foldedNarrow } = useColumn.getState();
+  const { width, layers, history, folded, foldedNarrow } = useColumn.getState();
   try {
     settings().set(
       KEY,
-      JSON.stringify({ width, layers, folded, foldedNarrow }),
+      JSON.stringify({ width, layers, history, folded, foldedNarrow }),
     );
   } catch {
     // The device refuses to remember: it lasts until the page goes.
@@ -108,6 +121,13 @@ export const setColumnWidth = (width: number | null) =>
 
 export const setLayersHeight = (height: number) =>
   keep({ layers: Math.max(LAYERS.min, Math.round(height)) });
+
+/** The history's, or with null half of the column again. */
+export const setHistoryHeight = (height: number | null) =>
+  keep({ history: height && Math.max(HISTORY_MIN, Math.round(height)) });
+
+/** Puts the layers or the history on top of the column. */
+export const showTab = (tab: ColumnTab) => useColumn.setState({ tab });
 
 /** A tool in hand that has something to set, shown in place of the values. */
 export const toolWithOptions = (id: string): HeldTool | null => {

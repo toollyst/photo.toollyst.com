@@ -23,6 +23,7 @@ import {
   snapshotAssets,
   snapshotLayerCounts,
   snapshotLayers,
+  snapshotNow,
   snapshotSteps,
   takeSnapshot,
 } from '../src';
@@ -107,6 +108,28 @@ describe('snapshots', () => {
     expect(back.groups).toEqual(before.groups);
     expect(restoreSnapshot(back, list, 's1')).toBeNull();
     expect(restoreSnapshot(back, list, 'nope')).toBeNull();
+  });
+
+  it('know the one the photo is as now, the newest of those alike', () => {
+    const one = developed();
+    const two = add(one, 'layer:grain');
+    let list = keepOpened(one, 1);
+    expect(snapshotNow(one, list)).toBeNull();
+    list = takeSnapshot(list, one, 'One', 2, 'a');
+    list = takeSnapshot(list, two, 'Two', 3, 'b');
+    list = takeSnapshot(list, one, 'One again', 4, 'c');
+    expect(snapshotNow(structuredClone(one), list)).toBe('c');
+    expect(snapshotNow(two, list)).toBe('b');
+    const last = one.steps.length - 1;
+    const other = {
+      ...one,
+      steps: one.steps.with(last, withValue(one.steps[last], 'text', 'Bye')),
+    };
+    expect(snapshotNow(other, list)).toBeNull();
+    // The same steps in another order.
+    expect(
+      snapshotNow({ ...one, steps: one.steps.toReversed() }, list),
+    ).toBeNull();
   });
 
   it('are named, renamed and removed', () => {

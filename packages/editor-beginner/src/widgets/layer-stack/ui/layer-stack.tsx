@@ -29,11 +29,10 @@ import {
   LockOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
-
+import { useRowWindow } from '../../../shared/lib/use-row-window';
 import { type StackRow, stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 import { NotDrawnMark } from './not-drawn-mark';
-import { useRowWindow } from './use-row-window';
 
 /** A row's height (`h-11`) and the room between rows, in px. */
 const ROW = 44;

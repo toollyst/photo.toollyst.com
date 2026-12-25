@@ -21,11 +21,16 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-
+import { useRowWindow } from '../../../shared/lib/use-row-window';
+import {
+  HistoryPanel,
+  LayersPanel,
+  StackTabs,
+  StackTabsList,
+} from '../../../shared/ui/stack-tabs';
 import { type StackRow, stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 import { NotDrawnBadge, NotDrawnReason } from './not-drawn-mark';
-import { useRowWindow } from './use-row-window';
 
 /** A row of the sheet (`h-14`) and between rows, in px. */
 const SHEET_ROW = 56;
@@ -89,9 +94,16 @@ function Action({
  * The layers on a phone: the picture of the selected one (the photo while
  * none is), marked when one couldn't be drawn, which opens them all in a
  * sheet with their names, what the selected one can do, and why it isn't
- * drawn.
+ * drawn; and beside them, what was done to the photo.
  */
-export function LayersButton({ photo }: { photo: Photo }) {
+export function LayersButton({
+  photo,
+  history,
+}: {
+  photo: Photo;
+  /** The photo's history, a tab beside its layers. */
+  history: ReactNode;
+}) {
   const t = useT();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const rows = stackRows(photo, results);
@@ -117,7 +129,7 @@ export function LayersButton({ photo }: { photo: Photo }) {
     onRow(() => runLayerAction(photo.id, action));
 
   return (
-    <>
+    <StackTabs className="contents">
       <button
         type="button"
         aria-haspopup="dialog"
@@ -139,105 +151,114 @@ export function LayersButton({ photo }: { photo: Photo }) {
           />
         ) : null}
       </button>
-      <PhoneSheet title={t('Layers')} open={open} onOpenChange={setOpen}>
-        <ol
-          ref={sheet.ref}
-          className="relative"
-          style={{ height: sheet.length }}
-        >
-          {sheet.rows.map(({ index, offset }) => {
-            const row = rows[index];
-            if (!row) return null;
-            const off = row.hide && !row.hide.enabled;
-            return (
-              <li
-                key={row.key}
-                aria-current={row.selected || undefined}
-                aria-setsize={rows.length}
-                aria-posinset={index + 1}
-                style={{ transform: `translateY(${offset}px)` }}
-                className="absolute inset-x-0 top-0 flex h-14 items-center gap-1 rounded-(--radius-sheet-row) pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
-              >
-                <button
-                  type="button"
-                  onClick={() => chooseRow(photo, row)}
-                  className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <PhoneSheet
+        title={t('Layers')}
+        head={<StackTabsList className="-ms-1.5 flex-1" />}
+        open={open}
+        onOpenChange={setOpen}
+      >
+        <LayersPanel>
+          <ol
+            ref={sheet.ref}
+            className="relative"
+            style={{ height: sheet.length }}
+          >
+            {sheet.rows.map(({ index, offset }) => {
+              const row = rows[index];
+              if (!row) return null;
+              const off = row.hide && !row.hide.enabled;
+              return (
+                <li
+                  key={row.key}
+                  aria-current={row.selected || undefined}
+                  aria-setsize={rows.length}
+                  aria-posinset={index + 1}
+                  style={{ transform: `translateY(${offset}px)` }}
+                  className="absolute inset-x-0 top-0 flex h-14 items-center gap-1 rounded-(--radius-sheet-row) pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
                 >
-                  <Thumb
-                    row={row}
-                    className={cn(
-                      row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      'max-h-full min-w-0 flex-1 overflow-y-auto leading-tight [overflow-wrap:anywhere] scrollbar-thin',
-                      off && 'line-through opacity-60',
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => chooseRow(photo, row)}
+                    className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {t(row.name)}
-                  </span>
-                </button>
-                {row.lock?.locked ? (
-                  <LockIcon
-                    aria-label={t('Lock')}
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                  />
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
-        {selected?.failed ? (
-          <div className="mt-3 rounded-xl bg-accent p-3">
-            <NotDrawnReason photoId={photo.id} why={selected.failed} />
-          </div>
-        ) : null}
-        {selected?.hide && selected.lock ? (
-          <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
-            <Action
-              icon={<CopyIcon />}
-              label={t('Duplicate')}
-              onClick={() => act('duplicate')}
-            />
-            <Action
-              icon={<ArrowUpIcon />}
-              label={t('Bring forward')}
-              onClick={() => act('up')}
-            />
-            <Action
-              icon={<ArrowDownIcon />}
-              label={t('Send backward')}
-              onClick={() => act('down')}
-            />
-            <Action
-              icon={hidden ? <EyeIcon /> : <EyeOffIcon />}
-              label={hidden ? t('Show') : t('Hide')}
-              onClick={() =>
-                onRow(
-                  () => selected.hide && toggleHidden(photo.id, selected.hide),
-                )
-              }
-            />
-            <Action
-              icon={selected.lock.locked ? <LockOpenIcon /> : <LockIcon />}
-              label={selected.lock.locked ? t('Unlock') : t('Lock')}
-              onClick={() =>
-                selected.lock &&
-                usePhotoStore
-                  .getState()
-                  .toggleLock(photo.id, selected.lock.target)
-              }
-            />
-            <Action
-              icon={<Trash2Icon />}
-              label={t('Delete')}
-              destructive
-              onClick={() => act('delete')}
-            />
-          </div>
-        ) : null}
+                    <Thumb
+                      row={row}
+                      className={cn(
+                        row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
+                      )}
+                    />
+                    <span
+                      className={cn(
+                        'max-h-full min-w-0 flex-1 overflow-y-auto leading-tight [overflow-wrap:anywhere] scrollbar-thin',
+                        off && 'line-through opacity-60',
+                      )}
+                    >
+                      {t(row.name)}
+                    </span>
+                  </button>
+                  {row.lock?.locked ? (
+                    <LockIcon
+                      aria-label={t('Lock')}
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+          {selected?.failed ? (
+            <div className="mt-3 rounded-xl bg-accent p-3">
+              <NotDrawnReason photoId={photo.id} why={selected.failed} />
+            </div>
+          ) : null}
+          {selected?.hide && selected.lock ? (
+            <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+              <Action
+                icon={<CopyIcon />}
+                label={t('Duplicate')}
+                onClick={() => act('duplicate')}
+              />
+              <Action
+                icon={<ArrowUpIcon />}
+                label={t('Bring forward')}
+                onClick={() => act('up')}
+              />
+              <Action
+                icon={<ArrowDownIcon />}
+                label={t('Send backward')}
+                onClick={() => act('down')}
+              />
+              <Action
+                icon={hidden ? <EyeIcon /> : <EyeOffIcon />}
+                label={hidden ? t('Show') : t('Hide')}
+                onClick={() =>
+                  onRow(
+                    () =>
+                      selected.hide && toggleHidden(photo.id, selected.hide),
+                  )
+                }
+              />
+              <Action
+                icon={selected.lock.locked ? <LockOpenIcon /> : <LockIcon />}
+                label={selected.lock.locked ? t('Unlock') : t('Lock')}
+                onClick={() =>
+                  selected.lock &&
+                  usePhotoStore
+                    .getState()
+                    .toggleLock(photo.id, selected.lock.target)
+                }
+              />
+              <Action
+                icon={<Trash2Icon />}
+                label={t('Delete')}
+                destructive
+                onClick={() => act('delete')}
+              />
+            </div>
+          ) : null}
+        </LayersPanel>
+        <HistoryPanel>{history}</HistoryPanel>
       </PhoneSheet>
-    </>
+    </StackTabs>
   );
 }

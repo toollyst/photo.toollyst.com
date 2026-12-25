@@ -1206,6 +1206,7 @@ export {
   snapshotAssets,
   snapshotLayerCounts,
   snapshotLayers,
+  snapshotNow,
   snapshotSteps,
   takeSnapshot,
 } from './snapshot';

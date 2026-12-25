@@ -21,6 +21,7 @@ import { cn } from '../lib/utils';
  */
 export function PhoneSheet({
   title,
+  head,
   open,
   onOpenChange,
   close,
@@ -28,6 +29,8 @@ export function PhoneSheet({
   children,
 }: {
   title: string;
+  /** Shown where its name is, which is still read: tabs. */
+  head?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The word that closes it; Done when not given. */
@@ -44,7 +47,13 @@ export function PhoneSheet({
     >
       <DrawerContent className={cn('font-studio', className)}>
         <DrawerHeader className="flex-row items-center gap-2 pb-2 text-left">
-          <DrawerTitle className="flex-1 text-left whitespace-nowrap">
+          {head}
+          <DrawerTitle
+            className={cn(
+              'flex-1 text-left whitespace-nowrap',
+              head ? 'sr-only' : undefined,
+            )}
+          >
             {title}
           </DrawerTitle>
           <DrawerClose

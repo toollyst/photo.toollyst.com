@@ -2,6 +2,7 @@ import {
   historyBrushFlow,
   nextSnapshotName,
   openedLayers,
+  putBackSnapshot,
   removeSnapshot,
   renameSnapshot,
   restoreSnapshot,
@@ -20,12 +21,13 @@ import {
   toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
+import { drawSnapshotPicture } from './picture';
 
 /*
  * Snapshots, as Lightroom's: a photo's layers as they are now, kept under a
  * name to go back to. Taking, renaming and removing one changes no layer
  * (no undo); going back is one edit, so ⌘Z takes it back. The photo's work
- * and project file keep them. No screen offers them yet.
+ * and project file keep them.
  */
 
 /** An open photo's snapshots, oldest first. */
@@ -90,6 +92,19 @@ export function removePhotoSnapshot(
 }
 
 /**
+ * Puts one taken away back where it was among `was`, the photo's snapshots
+ * as they were with it; false when it can't be.
+ */
+export function putBackPhotoSnapshot(
+  photoId: string,
+  was: readonly Snapshot[],
+  snapshotId: string,
+): boolean {
+  const next = putBackSnapshot(photoSnapshots(photoId), was, snapshotId);
+  return next ? setPhotoSnapshots(photoId, next) : false;
+}
+
+/**
  * Keeps an open photo's snapshots as given, those new among them with what
  * models drew for their layers; false when it isn't open.
  */
@@ -100,7 +115,9 @@ export function keepPhotoSnapshots(
   const had = new Set(photoSnapshots(photoId).map(({ id }) => id));
   if (!setPhotoSnapshots(photoId, snapshots)) return false;
   for (const { id } of snapshots) {
-    if (!had.has(id)) answersForSnapshot(photoId, id);
+    if (had.has(id)) continue;
+    answersForSnapshot(photoId, id);
+    void drawSnapshotPicture(photoId, id);
   }
   return true;
 }

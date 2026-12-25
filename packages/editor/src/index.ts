@@ -42,6 +42,7 @@ export {
   frameSettled,
   freeWhereItWas,
   groupSpan,
+  type HistoryEntry,
   historyOf,
   isRawPhoto,
   isReference,
@@ -404,9 +405,11 @@ export { reshapeBody } from './features/reshape-body';
 export { reshapeFace } from './features/reshape-face';
 export { FeedbackButton } from './features/send-feedback';
 export {
+  drawSnapshotPicture,
   historyBrush,
   keepPhotoSnapshots,
   photoSnapshots,
+  putBackPhotoSnapshot,
   removePhotoSnapshot,
   renamePhotoSnapshot,
   restorePhotoSnapshot,

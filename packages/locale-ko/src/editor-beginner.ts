@@ -29,6 +29,28 @@ export const editorBeginner: Messages = {
   'Bring forward': '앞으로 가져오기',
   'Send backward': '뒤로 보내기',
 
+  // widgets/history
+  'Height of the history': '기록 높이',
+  Edits: '편집',
+  'By {name}': '{name}의 편집',
+  'By an AI': 'AI의 편집',
+  'Before these edits': '이 편집들 전',
+  'As opened': '연 때',
+  '(undone)': '(되돌림)',
+  '1 edit': '작업 1개',
+  '{count} edits': '작업 {count}개',
+  '1 edit left here: bring it back': '여기서 갈라진 작업 1개: 되살리기',
+  '{count} edits left here: bring them back':
+    '여기서 갈라진 작업 {count}개: 되살리기',
+  'Left here': '여기서 갈라진 작업',
+  'Bring back': '되살리기',
+  'Take a snapshot': '스냅숏 찍기',
+  'Name of the snapshot': '스냅숏 이름',
+  'Snapshot deleted': '스냅숏을 지웠습니다',
+  'As it is now': '지금 모습',
+  'More about {name}': '{name} 더 보기',
+  Snapshots: '스냅숏',
+
   // features/text-part
   Bricolage: '브리콜라주',
   Clean: '고딕',
