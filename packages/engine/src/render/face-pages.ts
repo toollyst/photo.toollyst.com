@@ -47,7 +47,7 @@ export type FacePage = {
  * by, and the pixels a cell of its own costs (a box's drawing against the
  * blending of its pixels, on a Mac: the same record, 2).
  */
-const USUAL = { side: 4096, tile: 32, join: 4096 };
+const USUAL = { side: 4096, tile: 16, join: 4096 };
 export type FacePaging = typeof USUAL;
 
 let paging: FacePaging = USUAL;

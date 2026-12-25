@@ -67,12 +67,46 @@ export function shownCells(
   const columns = Math.max(1, Math.ceil(width / tile));
   const rows = Math.max(1, Math.ceil(height / tile));
   const hides = tile <= Math.max(width, height);
-  /** Tiles wholly covered by a face looked at already: those after it. */
-  const covered = new Uint8Array(columns * rows);
+  // Tiles wholly covered by a face looked at already (those after it): from
+  // each, the way to the nearest that is not, either way along its row (a
+  // tile not covered leads to itself), with a clear one past each end.
+  const stride = columns + 2;
+  const ahead = Int32Array.from({ length: stride * rows }, (_, i) => i);
+  const back = ahead.slice();
   const pad = CLEAR + reach;
   /** How far left and right the face reaches in each row of tiles. */
   const least = new Float64Array(rows);
   const most = new Float64Array(rows);
+
+  // The face looked at: its box, cut to the picture, and whether that cuts it.
+  let left = 0;
+  let top = 0;
+  let right = 0;
+  let bottom = 0;
+  let offPicture = false;
+  // The box being made of it: its first and last tiles across, and its rows.
+  let shows = false;
+  let from = 0;
+  let to = 0;
+  let boxTop = 0;
+  let boxBottom = 0;
+  /** How wide the tiles `a` to `b` are, in the face's box. */
+  const across = (a: number, b: number) =>
+    Math.min(right, (b + 1) * tile) - Math.max(left, a * tile);
+  const close = () => {
+    const x = Math.max(left, from * tile);
+    const width = across(from, to);
+    cells.boxes.push(x, boxTop, width, boxBottom - boxTop);
+    cells.cut.push(
+      offPicture ||
+        x > left ||
+        boxTop > top ||
+        x + width < right ||
+        boxBottom < bottom
+        ? 1
+        : 0,
+    );
+  };
 
   for (let face = count - 1; face >= 0; face--) {
     cells.from[face] = cells.cut.length;
@@ -91,47 +125,34 @@ export function shownCells(
       if (y < y0) y0 = y;
       if (y > y1) y1 = y;
     }
-    // The face's box, cut to the picture.
-    const left = Math.max(0, Math.floor(x0 - pad));
-    const top = Math.max(0, Math.floor(y0 - pad));
-    const right = Math.min(width, Math.ceil(x1 + pad));
-    const bottom = Math.min(height, Math.ceil(y1 + pad));
+    left = Math.max(0, Math.floor(x0 - pad));
+    top = Math.max(0, Math.floor(y0 - pad));
+    right = Math.min(width, Math.ceil(x1 + pad));
+    bottom = Math.min(height, Math.ceil(y1 + pad));
     if (!(right > left && bottom > top)) continue;
-    const offPicture =
+    offPicture =
       x0 - pad < 0 || y0 - pad < 0 || x1 + pad > width || y1 + pad > height;
     const firstRow = Math.floor(top / tile);
     const lastRow = Math.floor((bottom - 1) / tile);
-    least.fill(Infinity, firstRow, lastRow + 1);
-    most.fill(-Infinity, firstRow, lastRow + 1);
+    for (let row = firstRow; row <= lastRow; row++) {
+      least[row] = Infinity;
+      most[row] = -Infinity;
+    }
     for (let loop = faces[face]; loop < faces[face + 1]; loop++) {
       reachOfRows(loops[loop], loops[loop + 1], firstRow, lastRow);
     }
 
     // Row by row, the tiles that show from the first to the last; a row is
     // joined to the box above it, or begins its own.
-    let shows = false;
-    let from = 0;
-    let to = 0;
-    let boxTop = 0;
-    let boxBottom = 0;
-    const close = () => {
-      if (!shows) return;
-      const [x, y] = [Math.max(left, from * tile), boxTop];
-      const [r, b] = [Math.min(right, (to + 1) * tile), boxBottom];
-      cells.boxes.push(x, y, r - x, b - y);
-      cells.cut.push(
-        offPicture || x > left || y > top || r < right || b < bottom ? 1 : 0,
-      );
-    };
-    const across = (a: number, b: number) =>
-      Math.min(right, (b + 1) * tile) - Math.max(left, a * tile);
+    shows = false;
     for (let row = firstRow; row <= lastRow; row++) {
       if (most[row] < least[row]) continue;
-      const at = row * columns;
+      const at = row * stride + 1;
       let a = Math.floor(Math.max(left, least[row] - pad) / tile);
       let b = Math.floor(Math.min(right - 1, most[row] + pad) / tile);
-      while (a <= b && covered[at + a]) a++;
-      while (b >= a && covered[at + b]) b--;
+      if (b < a) continue;
+      a = clear(ahead, at + a) - at;
+      b = clear(back, at + b) - at;
       if (b < a) continue;
       const rowTop = Math.max(top, row * tile);
       const rowBottom = Math.min(bottom, (row + 1) * tile);
@@ -155,10 +176,11 @@ export function shownCells(
       boxTop = rowTop;
       boxBottom = rowBottom;
     }
+    if (!shows) continue;
     close();
     cells.to[face] = cells.cut.length;
-    if (hides && shows && faces[face + 1] - faces[face] === 1) {
-      coverTiles(first, end, y0, y1);
+    if (hides && faces[face + 1] - faces[face] === 1) {
+      coverTiles(first, end, x1 - x0, y0, y1);
     }
   }
   return cells;
@@ -203,8 +225,18 @@ export function shownCells(
   }
 
   /** Marks the tiles one loop wholly covers, when it is convex: none otherwise. */
-  function coverTiles(first: number, end: number, y0: number, y1: number) {
-    if (y1 - y0 < INSIDE * 2 || !isConvex(points, first, end)) return;
+  function coverTiles(
+    first: number,
+    end: number,
+    wide: number,
+    y0: number,
+    y1: number,
+  ) {
+    // A convex outline round a square is at least half as large as the
+    // square's side times its own length: a sliver holds no tile.
+    const long = Math.max(wide, y1 - y0);
+    if (areaOf(points, first, end) < (tile * long) / 2) return;
+    if (!isConvex(points, first, end)) return;
     const firstRow = Math.max(0, Math.floor(y0 / tile));
     const lastRow = Math.min(rows - 1, Math.floor(y1 / tile));
     for (let row = firstRow; row <= lastRow; row++) {
@@ -219,11 +251,38 @@ export function shownCells(
       const r = Math.min(above[1], below[1]) - INSIDE;
       const a = Math.max(0, Math.ceil(l / tile));
       const b = r >= width ? columns - 1 : Math.floor(r / tile) - 1;
-      for (let column = a; column <= b; column++) {
-        covered[row * columns + column] = 1;
+      const at = row * stride + 1;
+      for (let i = clear(ahead, at + a); i <= at + b; i = clear(ahead, i + 1)) {
+        ahead[i] = i + 1;
+        back[i] = i - 1;
       }
     }
   }
+}
+
+/** The nearest tile not covered from `i` on, the way there shortened for the next to ask. */
+function clear(way: Int32Array, i: number): number {
+  let at = i;
+  while (way[at] !== at) {
+    way[at] = way[way[at]];
+    at = way[at];
+  }
+  return at;
+}
+
+/** The area a loop goes round. */
+function areaOf(points: Float64Array, first: number, end: number): number {
+  let twice = 0;
+  let ax = points[end * 2 - 2];
+  let ay = points[end * 2 - 1];
+  for (let i = first * 2; i < end * 2; i += 2) {
+    const bx = points[i];
+    const by = points[i + 1];
+    twice += ax * by - bx * ay;
+    ax = bx;
+    ay = by;
+  }
+  return Math.abs(twice) / 2;
 }
 
 /** The least and the most x where an outline crosses `y`; none crossed, the most below the least. */

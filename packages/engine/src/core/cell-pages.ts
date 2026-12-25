@@ -39,7 +39,7 @@ type Row = { down: number; across: number };
 
 /** How high the row for a cell `height` high is: up to a quarter more than it. */
 function rowHeight(height: number) {
-  const step = Math.max(1, 2 ** Math.floor(Math.log2(height)) / 4);
+  const step = Math.max(1, (1 << (31 - Math.clz32(height))) >> 2);
   return Math.ceil(height / step) * step;
 }
 
