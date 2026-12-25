@@ -98,6 +98,7 @@ describe('Auto', () => {
       ...EMPTY,
       steps: [
         own('layer:black-white'),
+        own('layer:lut'),
         own('layer:mixer'),
         own('layer:point-color'),
         own('layer:point-color', { hue: 9 }),

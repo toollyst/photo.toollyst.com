@@ -660,6 +660,7 @@ export {
   setLivePaintGap,
   strokeEdge,
 } from './live-paint';
+export { type LutPlace, lutPlace, putLut, takeLutOff } from './lut';
 export {
   MAGNETIC_SIDE,
   type MagneticLassoInput,
@@ -680,6 +681,7 @@ export {
   type SavedMaking,
   savedMaking,
 } from './making';
+export { MATCH_TOOL, matchReferences, setMatchReference } from './match';
 export {
   addCountGroup,
   addCounts,
@@ -714,6 +716,7 @@ export {
   heldOwn,
   isGrayedOut,
   isOwnTool,
+  LUT_TOOL,
   MIXER_TOOL,
   ownEnd,
   ownIndex,

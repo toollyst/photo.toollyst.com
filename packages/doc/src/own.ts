@@ -38,6 +38,7 @@ export {
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
 export const GRADING_TOOL = 'layer:color-grading';
+export const LUT_TOOL = 'layer:lut';
 
 /**
  * The order the photo's own settings are drawn in, over Camera RAW and the
@@ -56,6 +57,8 @@ const OWN_ORDER: readonly string[] = [
   'layer:levels',
   'layer:curve',
   GRADING_TOOL,
+  // Made for a photo already developed; the vignette over it keeps its color.
+  LUT_TOOL,
   'layer:vignette',
 ];
 
@@ -65,6 +68,7 @@ const COLOR_TOOLS: readonly string[] = [
   MIXER_TOOL,
   POINT_COLOR_TOOL,
   GRADING_TOOL,
+  LUT_TOOL,
 ];
 
 /**

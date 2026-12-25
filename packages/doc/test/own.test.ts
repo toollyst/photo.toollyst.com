@@ -102,14 +102,15 @@ describe('the photo’s own steps', () => {
       ['layer:levels', 'gamma'],
       ['layer:curve', 'darks'],
       ['layer:color-grading', 'shadowsHue'],
+      ['layer:lut', 'opacity'],
       ['layer:vignette', 'amount'],
     ];
     const kinds = order.map(([tool]) => tool);
     for (const sequence of [
       order,
       [...order].reverse(),
-      [2, 8, 5, 10, 4, 0, 9, 7, 3, 6, 1].map((at) => order[at]),
-      [9, 6, 4, 0].map((at) => order[at]),
+      [2, 8, 5, 10, 4, 0, 11, 9, 7, 3, 6, 1].map((at) => order[at]),
+      [11, 9, 6, 4, 0].map((at) => order[at]),
     ]) {
       const photo = sequence.reduce(
         (now, [tool, key]) => moved(now, tool, key, 10),
