@@ -123,10 +123,8 @@ function firstName(photo: Document, area: Area, frame: Size) {
 type AtHand = { at: SeenAt | null; of: string };
 /** While a hand moves, an edge worked out slower than this (ms) goes on in larger pixels, and one as fast as that in smaller ones again. */
 const SLOW = 45;
-/** How often the screen's pixels are halved while a hand moves: as many as kept up with it, on whichever photo it was last. */
-let pace = 1;
-/** Its whole mask shown for this long (ms), what a hand will need of it next is worked out ahead. */
-const AHEAD = 200;
+/** How often the screen's pixels are halved while a hand moves: as many as kept up with it, on whichever photo it was last. Before any, the most: the first move shows soonest. */
+let pace = HALVINGS;
 
 /** The edge of a photo's selection, kept while something on the screen refines it. */
 class EdgeHold {
@@ -274,10 +272,12 @@ class EdgeHold {
 
   /** How often the screen's pixels are halved for it now; `rested`: the hand stands still, so not at all. */
   times(rested: boolean): number {
+    return this.handOn && !rested ? pace : 0;
+  }
+
+  private get handOn(): boolean {
     const { on, stroke } = useEdgeHand.getState();
-    const { photoId } = this;
-    const hand = on === photoId || stroke?.photoId === photoId;
-    return hand && !rested ? pace : 0;
+    return on === this.photoId || stroke?.photoId === this.photoId;
   }
 
   /** Works on it in pixels halved that often, and goes by how long that took from then on. */
@@ -299,6 +299,7 @@ class EdgeHold {
    */
   readies(size: Size, job: EdgePaintJob) {
     this.goes();
+    if (this.handOn) return;
     const ahead = new AbortController();
     this.ahead = ahead;
     const { signal } = ahead;
@@ -311,7 +312,8 @@ class EdgeHold {
       const { look: own } = now.shown;
       const look = { ...own, radius: own.radius || 1 };
       const { fringe } = job;
-      for (let times = pace; times <= HALVINGS; times++) {
+      // The largest pixels first: a hand begins with them, or soon needs them.
+      for (let times = HALVINGS; times >= 0; times--) {
         const view = halved(job.view, times);
         if (!(await this.sees(size, view, look, times, !!fringe))) return;
         if (fringe) await this.shows(photo, size, view, times);
@@ -324,10 +326,8 @@ class EdgeHold {
         );
       }
     };
-    setTimeout(() => {
-      // Given up, or its worker stopped: a hand has it worked out as it goes.
-      if (!signal.aborted) work().catch(() => undefined);
-    }, AHEAD);
+    // Given up, or its worker stopped: a hand has it worked out as it goes.
+    work().catch(() => undefined);
   }
 
   /** Something of it is asked for now. */
@@ -619,5 +619,6 @@ export async function paintEdgeView(
       rested,
     ),
   );
+  if (drawn && !times) hold.readies(size, job);
   return drawn && times ? 'rough' : drawn;
 }

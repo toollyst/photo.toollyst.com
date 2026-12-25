@@ -25,6 +25,13 @@ import { type EdgePaint, type SeenMask, sampled } from './views';
 /** Squares each reach is wide, at least: a color fetched from that far is as good as the same from its neighbor. */
 const CELLS = 3;
 
+/** Pixels gone over at once. */
+const STRETCH = 1 << 17;
+/** Rows of them, where each takes longer. */
+const ROWS = 128;
+/** And pixels a color is looked up for. */
+const FOUND = 1 << 13;
+
 const shortOf = ({ width, height }: Size) => Math.min(width, height);
 const sigmaOf = (of: Size, reach: number) =>
   Math.max(1, (reach / 100) * shortOf(of));
@@ -48,7 +55,7 @@ export const viewOfPart = ({ of, box }: SeenAt, size: Size): EdgeView => ({
 });
 
 /** What is wholly selected of a part of a picture, premultiplied, the mean of each square of `cell` pixels. */
-function insideBy(
+function* insideBy(
   cell: number,
   rgba: Uint8Array | Uint8ClampedArray,
   mask: Uint8Array,
@@ -75,6 +82,7 @@ function insideBy(
       data[o + 2] += blue;
       data[o + 3] += sum;
     }
+    if (y % ROWS === ROWS - 1) yield;
   }
   const each = 1 / (cell * cell);
   for (let i = 0; i < data.length; i++) data[i] *= each;
@@ -129,7 +137,7 @@ export function* nearColorsRoughly(
   const colors = new Float64Array(many * 3);
   let cell = Math.max(1, Math.floor(sigmaOf(of, FIRST_REACH) / CELLS));
   yield;
-  let inside = insideBy(cell, rgba, mask, size);
+  let inside = yield* insideBy(cell, rgba, mask, size);
   let found = 0;
   for (let reach = FIRST_REACH; reach <= LAST_REACH && many; reach *= 2) {
     const { data, wide, high } = inside;
@@ -139,6 +147,7 @@ export function* nearColorsRoughly(
     yield;
     let still = 0;
     for (let i = 0; i < many; i++) {
+      if (i % FOUND === FOUND - 1) yield;
       const p = left[i];
       const x = p % width;
       // Between the middles of the squares round it.
@@ -217,8 +226,15 @@ export function* paintCleaned(
     paint[o + 2] = blue * share + behind;
     paint[o + 3] = 255 * share + rest;
   };
+  // What is wholly out is the ground alone.
+  const all = new Uint32Array(paint.buffer);
+  const out = new Uint32Array(
+    Uint8Array.of(ground, ground, ground, 255).buffer,
+  )[0];
   for (let p = 0, o = 0; p < mask.length; p++, o += 4) {
-    if (mask[p] !== 255) mix(p, data[o], data[o + 1], data[o + 2]);
+    if (!mask[p]) all[p] = out;
+    else if (mask[p] !== 255) mix(p, data[o], data[o + 1], data[o + 2]);
+    if (p % STRETCH === STRETCH - 1) yield;
   }
   yield;
   const { at, colors } = roughly

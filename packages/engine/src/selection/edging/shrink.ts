@@ -1,11 +1,15 @@
 import type { Size } from '../../core/types';
 import type { PixelBox } from '../../retouch/pixels';
+import { finish, type Steps } from './plane';
 import { PAINTED, type PaintedTile, tileBox } from './strokes';
 
 /*
  * A mask, and what is painted on it, of a picture at the size it shows at:
  * the mean of all that falls on each pixel, by how much of it does.
  */
+
+/** Rows made at once. */
+const ROWS = 64;
 
 /** Which of `from` pixels each of `to` starts at, and how much of that one is its own. */
 function spansOf(from: number, to: number) {
@@ -15,11 +19,11 @@ function spansOf(from: number, to: number) {
 }
 
 /** A mask of a whole picture, a byte a pixel, made `of` that size (never larger). */
-export function shrunk(
+export function* shrinking(
   mask: Uint8Array | Uint8ClampedArray,
   { width, height }: Size,
   of: Size,
-): Uint8Array<ArrayBuffer> {
+): Steps<Uint8Array<ArrayBuffer>> {
   const out = new Uint8Array(of.width * of.height);
   const across = spansOf(width, of.width);
   const down = spansOf(height, of.height);
@@ -55,9 +59,17 @@ export function shrunk(
     const all = ((bottom - top) * width) / of.width;
     const to = y * of.width;
     for (let x = 0; x < of.width; x++) out[to + x] = sums[x] / all + 0.5;
+    if (y % ROWS === ROWS - 1) yield;
   }
   return out;
 }
+
+/** The same at once. */
+export const shrunk = (
+  mask: Uint8Array | Uint8ClampedArray,
+  size: Size,
+  of: Size,
+) => finish(shrinking(mask, size, of));
 
 /** What of one tile falls on a smaller picture: sums, to be added to its neighbors'. */
 type Patch = {

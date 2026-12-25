@@ -22,7 +22,7 @@ import {
   type SeenAt,
   type SeenPicture,
 } from './seen-at';
-import { ShrunkPaint, shrunk, shrunkPixels } from './shrink';
+import { ShrunkPaint, shrinking, shrunkPixels } from './shrink';
 import { Specks } from './specks';
 import {
   blankTile,
@@ -170,7 +170,7 @@ export class SeenEdge {
   }
 
   /** The first mask made `of` a size. */
-  private smallFirst(of: Size) {
+  private *smallFirst(of: Size) {
     const name = sizeName(of);
     if (this.small?.name !== name) {
       this.small = null;
@@ -183,7 +183,7 @@ export class SeenEdge {
               this.first.byteOffset,
               this.first.byteLength,
             )
-          : shrunk(this.first, this.size, of);
+          : yield* shrinking(this.first, this.size, of);
       this.small = { name, first, specks: new Specks(all(first, of)) };
     }
     return this.small;
@@ -338,7 +338,7 @@ export class SeenEdge {
         this.see({ ...need, data });
       }
     }
-    const small = this.smallFirst(of);
+    const small = yield* this.smallFirst(of);
     const laid = {
       x: Math.round(this.at.x * by),
       y: Math.round(this.at.y * by),

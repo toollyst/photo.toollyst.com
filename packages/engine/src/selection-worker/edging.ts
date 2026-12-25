@@ -184,11 +184,11 @@ export class Edging {
     }
     const { look } = shown;
     const at = seenAt(seen.size, view, look.feather);
-    return seenPart(
-      yield* seen.steps(part ? seenOver(at, part) : at, look),
-      seen.size,
-      to,
-    );
+    const made = yield* seen.steps(part ? seenOver(at, part) : at, look);
+    yield;
+    const mask = seenPart(made, seen.size, to);
+    yield;
+    return mask;
   }
 
   /** What a view shows of an edge; null when it isn't there. The same again is not worked out again. */
