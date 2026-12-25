@@ -14,6 +14,7 @@ import {
 } from '../refined';
 import {
   useSelection as changeSelection,
+  edgeOf,
   edgeThere,
   maskOf,
   selectArea,
@@ -62,9 +63,13 @@ function strokes(count: number, [w, h]: XY, seed = 7) {
 const whole = (page: Page, timeout = 120_000) =>
   expect(viewOf(page)).not.toHaveAttribute('data-live', /.*/, { timeout });
 
-/** Notes how long after a move of the hand the view is of where it is. */
-const follow = (page: Page) =>
-  viewOf(page).evaluate((view) => {
+/** What follows a hand: a view of the edge, or the line round a selection its box moves. */
+type Following = 'view' | 'line';
+
+/** Notes how long after a move of the hand what follows it is where it is. */
+const follow = (page: Page, what: Following) =>
+  (what === 'view' ? viewOf(page) : edgeOf(page)).evaluate((view, what) => {
+    const says = what === 'view' ? 'data-refined-view' : 'data-selection-edge';
     const own = window as unknown as { __late: number[]; __stop?: () => void };
     own.__stop?.();
     own.__late = [];
@@ -74,11 +79,11 @@ const follow = (page: Page) =>
     const move = () => {
       since = performance.now();
       // A brush hears of it before this does.
-      coming = (view as HTMLElement).dataset.refinedView === 'coming';
+      coming = view.getAttribute(says) === 'coming';
     };
     window.addEventListener('pointermove', move, true);
     const seen = new MutationObserver(() => {
-      const state = (view as HTMLElement).dataset.refinedView;
+      const state = view.getAttribute(says);
       if (since === null) return;
       if (state === 'coming') coming = true;
       else if ((state === 'near' || state === 'there') && coming) {
@@ -87,16 +92,21 @@ const follow = (page: Page) =>
         coming = false;
       }
     });
-    seen.observe(view, { attributeFilter: ['data-refined-view'] });
+    seen.observe(view, { attributeFilter: [says] });
     own.__stop = () => {
       seen.disconnect();
       window.removeEventListener('pointermove', move, true);
     };
-  });
+  }, what);
 
 /** Each place after the last is shown; how late each was, told. `pause`: how long the hand stands still before each, in ms. */
-async function followed(page: Page, what: string, places: XY[], pause = 0) {
-  await follow(page);
+async function followed(
+  page: Page,
+  what: string,
+  places: XY[],
+  { pause = 0, by = 'view' }: { pause?: number; by?: Following } = {},
+) {
+  await follow(page, by);
   const count = () =>
     page.evaluate(
       () => (window as unknown as { __late: number[] }).__late.length,
@@ -237,7 +247,7 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
         page,
         `${name}, ${zoom}, each after a pause`,
         moves.slice(40, 80),
-        150,
+        { pause: 150 },
       );
       tell(
         `S-22 ${name}, ${zoom}`,
@@ -277,7 +287,7 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
       page,
       `the brush, ${zoom}, each after a pause`,
       Array.from({ length: 40 }, (_, i) => at(41 + i)),
-      150,
+      { pause: 150 },
     );
     tell(
       `S-22 the brush, ${zoom}`,
@@ -304,11 +314,18 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
         : [stage.x + stage.width / 2, stage.y + stage.height / 2];
     await page.mouse.move(x, y);
     await page.mouse.down();
+    const boxAt = (i: number): XY => [x + i, y + 20 * Math.sin(i / 9)];
+    await followed(
+      page,
+      `the box, ${zoom}`,
+      Array.from({ length: 40 }, (_, i) => boxAt(1 + i)),
+      { by: 'line' },
+    );
     tell(
       `S-22 the box, ${zoom}`,
       await traced(browser, page, async () => {
-        for (let i = 1; i < 60; i++) {
-          await page.mouse.move(x + i, y + 20 * Math.sin(i / 9));
+        for (let i = 41; i < 100; i++) {
+          await page.mouse.move(...boxAt(i));
           await page.waitForTimeout(16);
         }
       }),
@@ -459,11 +476,17 @@ test('101 MP fitted: the brush, the radius, and the widest of it', async ({
   const top = await onScreen(page, BIG, [3000, 3100]);
   await page.mouse.move(...top);
   await page.mouse.down();
+  const at = (i: number): XY => [top[0] + i * 1.2, top[1] - i * 0.3];
+  await followed(
+    page,
+    'the brush, 101 MP',
+    Array.from({ length: 40 }, (_, i) => at(1 + i)),
+  );
   tell(
     'S-22 the brush, 101 MP',
     await traced(browser, page, async () => {
-      for (let i = 1; i < 60; i++) {
-        await page.mouse.move(top[0] + i * 1.5, top[1] - i * 0.3);
+      for (let i = 41; i < 100; i++) {
+        await page.mouse.move(...at(i));
         await page.waitForTimeout(16);
       }
     }),
