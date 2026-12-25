@@ -14,13 +14,16 @@ import {
 } from '@photo/editor';
 import { Label } from '@photo/ui/components/label';
 import { Switch } from '@photo/ui/components/switch';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { showWhole } from '../lib/show-whole';
 import {
+  aiNoiseSeen,
   getAiNoise,
   leaveAiNoise,
   NOISE_MODELS,
   pressAiNoise,
+  useAiNoiseUnseen,
   useAiNoiseWaits,
 } from '../model/ai-noise';
 import { useBlankBottom } from '../model/counted-picture';
@@ -30,9 +33,9 @@ import { FailedCard, ModelsCard } from './models-card';
 const MODEL = msg('It needs a model on this device: {size}, once.');
 const NOTE = 'm-0 text-xs text-muted-foreground [overflow-wrap:anywhere]';
 
-/** Whether the device has a GPU the model runs on; true until that is known. */
+/** Whether the device has a GPU the model runs on; null until that is known. */
 function useGpu() {
-  const [gpu, setGpu] = useState(true);
+  const [gpu, setGpu] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
     void deviceAbilities().then((can) => live && setGpu(!!can.webgpu));
@@ -70,8 +73,18 @@ export function AiNoise({ photoId }: { photoId: string }) {
   const waits = useAiNoiseWaits(photoId);
   const gpu = useGpu();
   const off = !on && !waits;
+  // Asked for, from the Add sheet too: once all there is to say is there,
+  // it comes into view.
+  const box = useRef<HTMLDivElement>(null);
+  const unseen = useAiNoiseUnseen(photoId);
+  const said = gpu !== null && need.state !== 'asking';
+  useLayoutEffect(() => {
+    if (!unseen || !said || !box.current) return;
+    showWhole(box.current);
+    aiNoiseSeen();
+  }, [unseen, said]);
   return (
-    <div data-ai-noise className="mb-3 grid grid-cols-1 gap-2">
+    <div ref={box} data-ai-noise className="mb-3 grid grid-cols-1 gap-2">
       <div className="flex min-h-7 items-center justify-between gap-2 pointer-coarse:min-h-11">
         <Label htmlFor={id} className="text-xs font-normal whitespace-nowrap">
           {t('AI noise reduction')}
@@ -96,7 +109,7 @@ export function AiNoise({ photoId }: { photoId: string }) {
             : t('Set the crop and size first, and you won’t wait again.')}
         </p>
       ) : null}
-      {!gpu && !blank && (off || waits) ? (
+      {gpu === false && !blank && (off || waits) ? (
         <p className={cn(NOTE, 'text-warning')}>
           {t(
             'This device has no GPU the model can use, so it takes long: over an hour for a large photo.',

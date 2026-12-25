@@ -10,13 +10,23 @@ export const NOISE_MODELS: readonly string[] = ['denoise'];
 /** How much of the noise goes when it is first turned on: a little is left, so skin and cloth keep their grain. */
 export const AI_NOISE_STRENGTH = 70;
 
-/** The photo it was turned on for while its model isn't here: on once that is. */
-const useWaiting = create<{ photoId: string | null }>(() => ({
+/**
+ * The photo it was turned on for while its model isn't here: on once that
+ * is. `unseen`: just asked, where to get it not brought into view yet.
+ */
+const useWaiting = create<{ photoId: string | null; unseen: boolean }>(() => ({
   photoId: null,
+  unseen: false,
 }));
 
 export const useAiNoiseWaits = (photoId: string) =>
   useWaiting((s) => s.photoId === photoId);
+
+/** Whether where to get its model is still to be brought into view. */
+export const useAiNoiseUnseen = (photoId: string) =>
+  useWaiting((s) => s.unseen && s.photoId === photoId);
+
+export const aiNoiseSeen = () => useWaiting.setState({ unseen: false });
 
 const isOn = (photoId: string) => {
   const photo = usePhotoStore.getState().photos[photoId];
@@ -46,8 +56,12 @@ export function pressAiNoise(photoId: string, here: boolean) {
   if (isOn(photoId) || here) return turn(photoId);
   const { photoId: waiting } = useWaiting.getState();
   if (waiting === photoId) return leaveAiNoise();
-  useWaiting.setState({ photoId });
+  askAiNoise(photoId);
 }
+
+/** Wanted for the photo, its model not here: on once that is got, where it is said shown. */
+export const askAiNoise = (photoId: string) =>
+  useWaiting.setState({ photoId, unseen: true });
 
 /** The model is not to be got after all: as if the switch had not been pressed. */
 export function leaveAiNoise() {

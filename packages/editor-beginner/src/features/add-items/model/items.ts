@@ -46,8 +46,8 @@ import {
 } from '../../../shared/lib/photo-layers';
 import {
   AI_NOISE_STRENGTH,
+  askAiNoise,
   NOISE_MODELS,
-  pressAiNoise,
 } from '../../../shared/model/ai-noise';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { isBlankBottom } from '../../../shared/model/counted-picture';
@@ -575,7 +575,7 @@ const aiNoiseItem: AddItem = {
     if (await modelsHere(NOISE_MODELS)) return addOwn(photoId, choice);
     showPhotoValues(photoId);
     setGroupsOpen(DEVELOP_FOLDS, ['noise'], true);
-    pressAiNoise(photoId, false);
+    askAiNoise(photoId);
     return true;
   },
 };

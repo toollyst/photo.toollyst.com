@@ -29,7 +29,7 @@ import {
   openWithPicker,
   photo,
   settle,
-  stubColorizeModel,
+  stubDenoiseModel,
   test,
   ui,
   wrappedLabels,
@@ -43,9 +43,9 @@ import {
 
 /**
  * The tiles that keep an icon: nothing true can be shown before they are
- * set, or drawing them would download a model (Colorize).
+ * set, or drawing them would download a model.
  */
-const ICONS = ['Colorize', 'LUT', 'Camera RAW'];
+const ICONS = ['Colorize', 'AI noise reduction', 'LUT', 'Camera RAW'];
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -97,8 +97,8 @@ for (const ratio of [1, 2]) {
 
 test.describe('over a photo', () => {
   test.beforeEach(async ({ page }) => {
-    // Every tile is added below; Colorize runs its model.
-    await stubColorizeModel(page);
+    // Every tile is added below; two run their model.
+    await stubDenoiseModel(page, { also: ['colorize'] });
     await page.goto('/');
     await openWithPicker(page, [photo('photo.png', 640, 400)]);
   });
@@ -131,13 +131,16 @@ test.describe('over a photo', () => {
           await page.keyboard.press('Escape');
           continue;
         }
+        // One with a model looks whether that is here first.
+        await expect.poll(() => toolIds(page), name).toHaveLength(1);
         const added = await steps(page);
-        expect(added, name).toHaveLength(1);
         // Never the values its small picture was drawn with. Alone, Match
         // color takes the cast off.
         const started = {
           Levels: { auto: false },
           'Match color': { neutralize: true },
+          'AI noise reduction': { strength: 70 },
+          'High pass': { blend: 'overlay' },
         }[name];
         expect(added[0].values, name).toEqual(started);
         await undo(page);

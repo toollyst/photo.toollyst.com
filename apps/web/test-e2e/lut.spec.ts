@@ -100,6 +100,8 @@ test.describe('the photo’s own LUT', () => {
       'Color mixer',
       'Point color',
       'Color grading',
+      'Sharpness',
+      'Noise',
       'Calibration',
     ]);
     await expect(heads.nth(2)).toHaveAttribute('aria-expanded', 'false');

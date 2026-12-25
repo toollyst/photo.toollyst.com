@@ -131,6 +131,68 @@ test.describe('its model', () => {
     await expect(numberOf(page, 'AI noise reduction strength')).toBeVisible();
   });
 
+  for (const [width, height] of [
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+  ]) {
+    test(`asked for in the Add sheet, where it is got comes into view: ${width}×${height}`, async ({
+      page,
+    }) => {
+      await noiseModel(page, { kept: false });
+      const { asked, come } = await standInDownloads(page, ['denoise']);
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await open(page, noisyPhoto(900, 600));
+      const card = panelOf(page).locator('[data-models-card]');
+      const get = card.getByRole('button', { name: 'Download' });
+      const seen = async () => {
+        await expect(get).toBeInViewport({ ratio: 1 });
+        await expect(aiNoise(page)).toBeInViewport({ ratio: 1 });
+        await expect(card).toBeInViewport({ ratio: 1 });
+      };
+      const addIt = async () => {
+        const sheet = await openAdd(page);
+        await sheet.getByRole('tab', { name: 'Adjustments' }).click();
+        await sheet.getByRole('button', { name: 'AI noise reduction' }).click();
+        await expect(sheet).toBeHidden();
+      };
+      await addIt();
+      await seen();
+      await expect(aiNoise(page)).toBeChecked();
+      expect(await asked()).toBe(0);
+      expect(await stepsOf(page)).toEqual([]);
+      // Asked for again from there it is still wanted, and shown again.
+      if (width < 640) {
+        await page.getByRole('button', { name: 'Done', exact: true }).click();
+      } else {
+        await panelOf(page).evaluate((panel) =>
+          panel.closest('[data-bar]')?.scrollTo({ top: 0 }),
+        );
+      }
+      await expect(get).not.toBeInViewport();
+      await addIt();
+      await seen();
+      await get.click();
+      await come(0.4);
+      await expect(card.getByRole('progressbar')).toBeInViewport({ ratio: 1 });
+      await card.getByRole('button', { name: 'Stop' }).click();
+      await expect(aiNoise(page)).not.toBeChecked();
+      // By its switch at the very end of what shows, too.
+      await aiNoise(page).evaluate((button) => {
+        const values = button.closest('[data-bar]');
+        const { bottom } = button.getBoundingClientRect();
+        values?.scrollBy({
+          top: bottom + 4 - values.getBoundingClientRect().bottom,
+        });
+      });
+      await aiNoise(page).click();
+      await expect(
+        card.getByRole('button', { name: /Download|Try again/ }),
+      ).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   test('on a canvas with no photo it says why instead; the Add sheet puts it under everything', async ({
     page,
   }) => {
