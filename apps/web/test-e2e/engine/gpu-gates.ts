@@ -304,6 +304,8 @@ export const DRAWN_OTHERWISE: Record<string, string> = {
     'lays its faces on one canvas in bytes',
   'shape 3D extruded, artwork on its front':
     "lays its faces on one canvas in bytes, and clips the artwork at the front's edge as the picture's canvas clips a path",
+  'shape 3D revolved, a picture round it':
+    'lays its faces on one canvas in bytes, and bends the picture in bytes, a canvas drawn on the CPU clipping it hard',
   'path leaf outlined, flipped, turned':
     "rasterises the outline's sharp tip by the canvas's size: one pixel 1.0 covered, the coverage canvas 0.75, the true area 0.63",
   // The 8-bit engine works a freeform gradient out in bytes on a grid at

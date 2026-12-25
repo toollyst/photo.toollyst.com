@@ -16,6 +16,7 @@ import {
   type Drawing,
   type DrawPaint,
   type DrawSink,
+  movedTo,
   rgbaOfColor,
 } from './drawing';
 import { exactMapped } from './exact';
@@ -57,10 +58,38 @@ function tileOf(
     const { name, side, color, background } = paint.tile;
     return patternTile(name, side, color, background);
   }
-  const { tile } = paint;
-  const context = tile.getContext('2d');
+  return pixelsOf(paint.tile);
+}
+
+/** A canvas's pixels, straight RGBA bytes. */
+function pixelsOf(canvas: OffscreenCanvas): ImageData {
+  const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not available.');
-  return context.getImageData(0, 0, tile.width, tile.height);
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+/** A bent picture's straight RGBA at each pixel of the part `cover` is: its mesh (`exactMapped`), from the pixels as the GPU takes them up. */
+function bentAt(
+  cover: Coverage,
+  { picture, map, least }: Extract<DrawPaint, { type: 'bent' }>,
+): (p: number) => ArrayLike<number> {
+  const size = { width: cover.width, height: cover.height };
+  const mesh = meshOf(movedTo(map, cover), size, least);
+  if (!mesh) return () => [0, 0, 0, 0];
+  const { data, width, height } = pixelsOf(picture);
+  const flat = Float32Array.from(data, (byte, i) =>
+    i % 4 === 3 ? byte / 255 : straightAsHeld(byte, data[i | 3]),
+  );
+  const bent = exactMapped(
+    flat,
+    width,
+    height,
+    mesh.points,
+    mesh.cells,
+    size,
+    false,
+  );
+  return (p) => bent.subarray(p * 4, p * 4 + 4);
 }
 
 export class ExactDrawing implements DrawSink {
@@ -96,7 +125,10 @@ export class ExactDrawing implements DrawSink {
   }
 
   /** The paint at each pixel of the part, straight RGBA, or a function for one. */
-  private paintOf(cover: Coverage, paint: DrawPaint): (p: number) => number[] {
+  private paintOf(
+    cover: Coverage,
+    paint: DrawPaint,
+  ): (p: number) => ArrayLike<number> {
     if (paint.type === 'color') {
       const rgba = [...paint.rgba];
       return () => rgba;
@@ -119,6 +151,7 @@ export class ExactDrawing implements DrawSink {
         return freeformAt(sources, a * x + c * y + e, b * x + d * y + f);
       };
     }
+    if (paint.type === 'bent') return bentAt(cover, paint);
     const { a, b, c, d, e, f } = paint.place;
     const read = exactPattern(cover.width, cover.height, tileOf(paint), {
       a,
@@ -140,7 +173,7 @@ export class ExactDrawing implements DrawSink {
   private lay(
     cover: Coverage,
     alpha: Float32Array,
-    color: (p: number) => readonly number[],
+    color: (p: number) => ArrayLike<number>,
   ) {
     const out = this.top;
     for (let p = 0; p < alpha.length; p++) {

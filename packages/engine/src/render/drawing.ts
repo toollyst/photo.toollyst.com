@@ -15,8 +15,8 @@ import type { Face } from './face-pages';
  * the GPU engine draws it: the shape of each thing drawn, how much of each
  * pixel it covers, is rasterised on a canvas, by the same canvas calls
  * the 8-bit engine makes (`layers/paint.ts`, `text/render.ts`); its paint
- * (a color, a gradient, a pattern, a freeform gradient) and how it is laid on are worked out
- * in floats. A layer's renderer says what it draws to a `DrawSink`, once:
+ * (a color, a gradient, a pattern, a freeform gradient, a picture bent)
+ * and how it is laid on are worked out in floats. A layer's renderer says what it draws to a `DrawSink`, once:
  * the GPU's (`gpu/drawing.ts`) lays it in floats on the GPU, the exact
  * one (`drawing-exact.ts`) in floats on the CPU, for the parity checks
  * (docs/high-bit-pipeline.md P5). Nothing the color touches is rounded to
@@ -62,7 +62,26 @@ export type DrawPaint =
    * pixel's middle falls in the box (`place`, to the box's pixels as
    * `sources` were worked out for).
    */
-  | { type: 'freeform'; sources: FreeformSources; place: TilePlace };
+  | { type: 'freeform'; sources: FreeformSources; place: TilePlace }
+  /**
+   * A picture bent through `map` (0–1 of it, across and down, to the
+   * picture's pixels) in a mesh of at least `least` cells a side, as
+   * `render/distort.ts`'s `layMapped` bends it: artwork on a 3D front.
+   */
+  | {
+      type: 'bent';
+      picture: OffscreenCanvas;
+      map: (s: number, t: number) => [number, number];
+      least: number;
+    };
+
+/** `map`, to the pixels of a part of the picture (`box`) in place of the picture's. */
+export const movedTo =
+  (map: (s: number, t: number) => [number, number], box: Box) =>
+  (s: number, t: number): [number, number] => {
+    const [x, y] = map(s, t);
+    return [x - box.x, y - box.y];
+  };
 
 /** What a drawing layer draws, in order, each over what is drawn so far. */
 export interface DrawSink {

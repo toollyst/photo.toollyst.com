@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDENTITY_AFFINE } from '../../src/core/affine';
 import { drawMarks } from '../../src/layers/paint-ops';
 import type { VectorMark, VectorTracer } from '../../src/layers/vector';
-import type { CoverCanvas, DrawSink } from '../../src/render/drawing';
+import type {
+  CoverCanvas,
+  DrawPaint,
+  DrawSink,
+} from '../../src/render/drawing';
 
 /*
  * What `drawMarks` says to a sink for a mark's fill and outline: the
@@ -188,5 +192,54 @@ describe('drawMarks', () => {
     const marks = [picture, { ...picture, clip: square }];
     drawMarks({} as DrawSink, taken, marks, IDENTITY_AFFINE);
     expect(boxes).toEqual([null, { x: -2, y: -2, width: 14, height: 14 }]);
+  });
+
+  describe('with a picture bent on a 3D front', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('paints it inside the front through its map, and leaves a brush its own', () => {
+      class OffscreenCanvas {}
+      vi.stubGlobal('OffscreenCanvas', OffscreenCanvas);
+      const picture = new OffscreenCanvas() as unknown as ImageBitmap;
+      const art = {
+        type: 'picture' as const,
+        picture,
+        places: [
+          { map: (u: number, v: number) => ({ x: u, y: v }), rigid: false },
+        ],
+        colorize: 'none' as const,
+        stroke: '#000000',
+      };
+      const said: [string, string[], DrawPaint?][] = [];
+      const sink = {
+        paint: ({ canvas }: { canvas: string[] }, paint: DrawPaint) =>
+          said.push(['paint', canvas, paint]),
+        picture: ({ canvas }: { canvas: string[] }) =>
+          said.push(['picture', canvas]),
+      } as unknown as DrawSink;
+      const mark = (painted: typeof art, clip = true): VectorMark => ({
+        trace: () => {},
+        fill: { type: 'none' },
+        painted,
+        clip: clip ? square : undefined,
+      });
+      drawMarks(sink, cover, [mark(art)], [2, 0, 0, 3, 10, 20]);
+      const [[how, coverage, paint]] = said.splice(0);
+      expect(how).toBe('paint');
+      // Its front's own coverage: filled, never clipped.
+      expect(coverage.at(-1)).toBe('fill(evenodd)');
+      expect(paint).toMatchObject({ type: 'bent', picture, least: 8 });
+      if (paint?.type !== 'bent') throw new Error('Not bent.');
+      // Half its height past the middle line, through the drawing's place.
+      expect(paint.map(1, 1)).toEqual([12, 21.5]);
+      // A brush's: many copies, or along no front.
+      drawMarks(
+        sink,
+        cover,
+        [mark({ ...art, places: [] }), mark({ ...art, places: [] }, false)],
+        IDENTITY_AFFINE,
+      );
+      expect(said.map(([each]) => each)).toEqual(['picture', 'picture']);
+    });
   });
 });

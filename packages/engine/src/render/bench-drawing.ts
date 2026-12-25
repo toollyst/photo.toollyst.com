@@ -17,6 +17,7 @@ import { assetPixels, setAsset } from './assets';
 import { bmpOf } from './bench-bmp';
 import type { Floats } from './bench-exact-geometry';
 import {
+  BENCH_LAYER,
   BENCH_SHAPES,
   benchArtOf,
   layerApart,
@@ -743,6 +744,16 @@ export const DRAWING_CASES: Record<string, [string, Props, Faces?]> = {
       threeDDepth: 20,
       threeDArt: BENCH_SHAPES,
       fill: '#a04070',
+    },
+  ],
+  // A picture bent round the side, kept inside what of it faces the eye.
+  'shape 3D revolved, a picture round it': [
+    'shape',
+    {
+      threeD: 'revolve',
+      threeDPerspective: 40,
+      threeDArt: BENCH_LAYER,
+      fill: '#4070a0',
     },
   ],
   'path leaf': ['path', {}],

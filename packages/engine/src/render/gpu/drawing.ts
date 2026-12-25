@@ -15,6 +15,7 @@ import {
   type Drawing,
   type DrawPaint,
   type DrawSink,
+  movedTo,
 } from '../drawing';
 import type { Face } from '../face-pages';
 import { blendPictures } from './blend';
@@ -243,6 +244,19 @@ export class GpuDrawing implements DrawSink {
         paint.place,
         paint.sources,
       );
+    }
+    if (paint.type === 'bent') {
+      const { map, least } = paint;
+      const flat = pictureOfBitmap(device, paint.picture);
+      const bent = mappedPicture(
+        device,
+        flat,
+        movedTo(map, cover),
+        { width: cover.width, height: cover.height },
+        least,
+      );
+      closePicture(device, flat);
+      return bent;
     }
     const { a, b, c, d, e, f } = paint.place;
     // Read from the part's own corner on.

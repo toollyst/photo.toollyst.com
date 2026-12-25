@@ -12,6 +12,7 @@ import { placementLinear } from '../core/placement';
 import type { Placement, Size } from '../core/types';
 import { gradientPlane } from '../core/vector-gradient';
 import { paintBrush } from '../render/brush-paint';
+import { BENT_LEAST } from '../render/distort';
 import {
   boxAround,
   type CoverCanvas,
@@ -25,6 +26,7 @@ import { patternPlace } from '../style/paint';
 import { artTile, strokeStyle } from './paint';
 import { PathRecorder } from './shape/to-path';
 import {
+  type BrushPainting,
   markRuns,
   strokeReach,
   type VectorGradient,
@@ -154,6 +156,34 @@ function fillPaint(fill: Fill, transform: Affine): DrawPaint | null {
   }
 }
 
+/**
+ * The paint of artwork that is a picture bent once, in its own colors (a 3D
+ * front's), drawn through `transform`: laid in floats inside the front
+ * instead of bent on the CPU. Null for a brush's other pictures: a copy
+ * moved whole, one of many, one recolored or thinned.
+ */
+function bentPaint(
+  painting: BrushPainting,
+  transform: Affine,
+): DrawPaint | null {
+  if (painting.type !== 'picture') return null;
+  const { picture, places, colorize, stain, opacity } = painting;
+  const [place, ...more] = places;
+  if (!place || place.rigid || more.length) return null;
+  if (colorize !== 'none' || stain || opacity !== undefined) return null;
+  if (!(picture instanceof OffscreenCanvas)) return null;
+  const [a, b, c, d, e, f] = transform;
+  return {
+    type: 'bent',
+    picture,
+    map: (s, t) => {
+      const { x, y } = place.map(s, t - 0.5);
+      return [a * x + c * y + e, b * x + d * y + f];
+    },
+    least: BENT_LEAST,
+  };
+}
+
 /** A canvas style that draws a paint's coverage: a color's own (wholly opaque), else black. */
 const coverStyle = (paint: DrawPaint, color?: string) =>
   paint.type === 'color' && color ? opaqueStyle(color) : '#000000';
@@ -241,6 +271,17 @@ function drawMark(
       if (drawn) {
         sink.paint(drawn, { type: 'color', rgba: rgbaOfColor(painting.color) });
       }
+      return;
+    }
+    const bent = clip && bentPaint(painting, transform);
+    if (bent) {
+      const drawn = cover.draw(box, transform, (ctx) => {
+        ctx.beginPath();
+        clip(ctx);
+        ctx.fillStyle = '#000000';
+        ctx.fill('evenodd');
+      });
+      if (drawn) sink.paint(drawn, bent);
       return;
     }
     const drawn = cover.draw(box, transform, (ctx) => {

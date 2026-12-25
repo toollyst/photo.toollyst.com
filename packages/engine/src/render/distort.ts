@@ -159,6 +159,9 @@ export function drawMapped(
   return canvas;
 }
 
+/** The least cells a side of the mesh a brush's artwork is bent through (`layMapped`). */
+export const BENT_LEAST = 8;
+
 /**
  * A picture (as `pictureLevels`, read once for many) laid through `map` on
  * `context` (in its pixels, whatever its transform), over what is there:
@@ -168,7 +171,7 @@ export function layMapped(
   context: OffscreenCanvasRenderingContext2D,
   levels: Pixels[],
   map: (s: number, t: number) => [number, number],
-  least = 8,
+  least = BENT_LEAST,
 ) {
   const { width, height } = context.canvas;
   const grid = meshGrid(map, { width, height }, least);
