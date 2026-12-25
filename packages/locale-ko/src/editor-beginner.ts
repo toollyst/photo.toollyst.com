@@ -342,9 +342,6 @@ export const editorBeginner: Messages = {
 
   // features/add-items: the product photo frame
   'Product photo frame': '상품 사진 틀',
-  'What is on the photo may have moved': '얹은 것의 자리가 달라질 수 있습니다',
-  'This moves the photo under them. To keep things in place, undo, do this first, then add the rest.':
-    '얹은 것 아래의 사진이 옮겨집니다. 자리를 지키려면 실행을 취소하고, 이것을 먼저 한 뒤 나머지를 얹으세요.',
   'whitespace, empty edges, clear edges, borders':
     '여백, 빈 가장자리, 투명한 가장자리, 테두리 자르기',
   'seam carving, narrower, wider, squeeze':
@@ -601,6 +598,30 @@ export const editorBeginner: Messages = {
   'Width of the shape': '비율의 가로',
   'Height of the shape': '비율의 세로',
   'Turn the shape on its side': '가로·세로 바꾸기',
+  // The crop's tool: leveling, more shapes, what to compose by.
+  'Start over {{crop}}': '처음으로',
+  'Auto level': '자동 수평',
+  'Draw a line that should be level': '수평이나 수직이 될 선 긋기',
+  'No clear horizon was found': '뚜렷한 수평선을 찾지 못했습니다',
+  'The photo is as it was. Draw a line along something level instead.':
+    '사진은 그대로입니다. 수평이어야 할 것을 따라 선을 그으세요.',
+  'The photo is level already': '이미 수평입니다',
+  'More shapes and guides': '다른 비율과 안내선',
+  'More shapes': '다른 비율',
+  'Empty corners': '빈 모서리',
+  'Cut off': '잘라 내기',
+  Keep: '넓히기',
+  'Fill in': '채우기',
+  'Composition guide': '구도 안내선',
+  'Next composition guide': '다음 구도 안내선',
+  'Turn the composition guide': '구도 안내선 방향 바꾸기',
+  'Turn the guide': '안내선 방향 바꾸기',
+  'No guide': '안내선 없음',
+  Thirds: '삼등분',
+  Diagonals: '대각선',
+  Triangles: '삼각형',
+  'Golden ratio': '황금 비율',
+  'Golden spiral': '황금 나선',
   // The photo's lens and its perspective, and the lines drawn for them.
   'Lens details': '렌즈 자세히',
   'Perspective details': '원근 자세히',

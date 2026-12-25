@@ -22,6 +22,7 @@ import type { CSSProperties } from 'react';
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { lookAt } from '../../../shared/model/looking';
+import { useGround } from '../lib/use-ground';
 import { ClippingMarks } from './clipping-marks';
 import { PaintedArea } from './painted-area';
 import { SelectionEdge } from './selection-edge';
@@ -61,7 +62,8 @@ export function BeginnerStage({
   const lent = useTools((s) => s.lent);
   const tool = toolOf(held);
   const Tool = tool?.kind === 'held' ? tool.Stage : undefined;
-  const cropping = held === 'crop';
+  const frames = tool?.kind === 'held' ? tool.frames : undefined;
+  const cropping = !!frames;
   // Drawing a selection is about the picture: the layer selected has no
   // handles on it, and the arrows are not that layer's.
   const selecting = tool?.group === 'area';
@@ -77,7 +79,11 @@ export function BeginnerStage({
     preview: selecting,
   });
   useNudgeKeys(photo, edit, !still && !selecting);
+  const { ground, coming } = useGround(photo, still ? undefined : frames);
   const frame = edit.shownFrame;
+  /** What is drawn about the photo has no place on what shows. */
+  const away =
+    still || cropping || !!ground || edit.overInput || edit.firstLooking;
 
   /** Something dragged from the Add sheet, dropped where it should go. */
   const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -94,6 +100,7 @@ export function BeginnerStage({
   return (
     <ImageStage
       image={edit.image}
+      ground={ground}
       comparing={false}
       labels={{ before: t('Before'), after: t('After') }}
       alt={photo.name}
@@ -138,18 +145,9 @@ export function BeginnerStage({
               {frame.width} × {frame.height}
             </span>
           </p>
-          <ClippingMarks
-            photo={photo}
-            away={still || cropping || edit.overInput || edit.firstLooking}
-          />
-          <PaintedArea
-            photo={photo}
-            away={still || cropping || edit.overInput || edit.firstLooking}
-          />
-          <SelectionEdge
-            photo={photo}
-            away={still || cropping || edit.overInput || edit.firstLooking}
-          />
+          <ClippingMarks photo={photo} away={away} />
+          <PaintedArea photo={photo} away={away} />
+          <SelectionEdge photo={photo} away={away} />
           {still ? null : <SelectionSaid photo={photo} />}
           {cropping || still ? null : (
             // The photo itself, where nothing on it is pressed.
@@ -159,8 +157,8 @@ export function BeginnerStage({
               onPointerDown={() => selectPhoto(photo.id)}
             />
           )}
-          {still ? null : Tool ? (
-            <Tool photoId={photo.id} image={frame} />
+          {still || coming ? null : Tool ? (
+            <Tool photoId={photo.id} image={ground?.size ?? frame} />
           ) : (
             <div
               className="contents"

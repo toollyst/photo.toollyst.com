@@ -35,6 +35,12 @@ import {
 /** The histogram over the photo's values, with the room round it. */
 const HISTOGRAM = '5.75rem';
 
+/** Whether another of the tool's group is taken over its options, by its name. */
+export const hasGroupTools = ({ group }: HeldTool) =>
+  // Those of the photo's values are each beside its own; the area tools say
+  // themselves which draw and which find.
+  group !== 'color' && group !== 'area' && toolsIn(group).length > 1;
+
 /** The tools of the one in hand's group, to take another of them; nothing when it is alone. */
 export function GroupTools({
   photoId,
@@ -44,13 +50,8 @@ export function GroupTools({
   tool: HeldTool;
 }) {
   const t = useT();
-  const all = toolsIn(tool.group);
-  // Those of the photo's values are each beside its own; the area tools say
-  // themselves which draw and which find.
-  if (tool.group === 'color' || tool.group === 'area' || all.length < 2) {
-    return null;
-  }
-  return all.map((each) => (
+  if (!hasGroupTools(tool)) return null;
+  return toolsIn(tool.group).map((each) => (
     <BarChip
       key={each.id}
       pressed={each.id === tool.id}
@@ -69,17 +70,21 @@ export function GroupTools({
  */
 function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
   const t = useT();
-  const beside = useLayout() === 'wide';
+  const layout = useLayout();
+  const beside = layout === 'wide';
   const Own = tool.Options;
   return (
     <>
       <section
         aria-label={t(tool.name)}
-        className="grid grid-cols-1 gap-4 pt-1 pr-2"
+        className="grid grid-cols-1 gap-4 pr-2 sm:pt-1"
       >
-        <div className="flex flex-wrap gap-1 empty:hidden">
-          <GroupTools photoId={photo.id} tool={tool} />
-        </div>
+        {/* A phone's sheet has them in its title. */}
+        {hasGroupTools(tool) && layout !== 'phone' ? (
+          <div className="flex flex-wrap gap-1">
+            <GroupTools photoId={photo.id} tool={tool} />
+          </div>
+        ) : null}
         {Own ? <Own photoId={photo.id} /> : null}
       </section>
       {tool.group === 'area' && !tool.onArea ? (

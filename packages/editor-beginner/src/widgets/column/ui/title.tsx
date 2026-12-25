@@ -120,11 +120,14 @@ export function Title({
   photo,
   tool,
   className,
+  tabs,
   end,
 }: {
   photo: Photo;
   tool: HeldTool | null;
   className?: string;
+  /** What stands in the name's place, one of it pressed: its words are read alone. */
+  tabs?: ReactNode;
   end?: ReactNode;
 }) {
   const t = useT();
@@ -148,7 +151,14 @@ export function Title({
         className,
       )}
     >
-      <h2 className="flex min-w-0 flex-1 items-center gap-1.5">
+      {tabs ? (
+        <div className="flex min-w-0 flex-1 items-center gap-1">{tabs}</div>
+      ) : null}
+      <h2
+        className={cn(
+          tabs ? 'sr-only' : 'flex min-w-0 flex-1 items-center gap-1.5',
+        )}
+      >
         {using && selects ? (
           <span className={cn(WORDS, 'whitespace-nowrap')}>
             {photo.area && !tool?.onArea

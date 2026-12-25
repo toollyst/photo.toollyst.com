@@ -524,7 +524,10 @@ test('Crop ends when a layer is selected, what was cropped kept', async ({
   await add(page, 'layer:shape', box(0.2, 0.2));
   await page.keyboard.press('c');
   const { column, layerRows } = ui(page);
-  const crop = column.getByRole('button', { name: 'Crop', exact: true });
+  // Its tile: over its options it is named again, beside its group's other.
+  const crop = column
+    .getByRole('toolbar', { name: 'Photo tools' })
+    .getByRole('button', { name: 'Crop', exact: true });
   await expect(crop).toHaveAttribute('aria-pressed', 'true');
   await stroke(page, [1, 1], [0.8, 0.8]);
   await layerRows.first().getByRole('button').first().click();

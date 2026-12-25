@@ -192,14 +192,21 @@ export function Loupe({ picture, at }: { picture: ImageBitmap; at: LoupeAt }) {
 export function LineLoupe({
   picture,
   at,
+  middle,
   line: { d, frame },
 }: {
   picture: ImageBitmap;
   at: LoupeAt;
+  /** The place in the picture's own pixels, and how many of them one of the frame's is, where it is another picture than the frame's. */
+  middle?: { x: number; y: number; scale: number };
   line: LoupeLine;
 }) {
-  const x = Math.floor(at.x * picture.width);
-  const y = Math.floor(at.y * picture.height);
+  const x = Math.floor(middle?.x ?? at.x * picture.width);
+  const y = Math.floor(middle?.y ?? at.y * picture.height);
+  const scale = middle?.scale ?? picture.width / frame.width;
+  // Where the line is drawn: the frame's place, that large.
+  const left = middle ? Math.floor(at.x * frame.width * scale) : x;
+  const top = middle ? Math.floor(at.y * frame.height * scale) : y;
   return (
     <Glass
       picture={picture}
@@ -211,11 +218,11 @@ export function LineLoupe({
           <svg
             aria-hidden="true"
             data-loupe-pixel={`${x} ${y}`}
-            viewBox={`${x - HALF} ${y - HALF} ${ACROSS} ${ACROSS}`}
+            viewBox={`${left - HALF} ${top - HALF} ${ACROSS} ${ACROSS}`}
             className="absolute inset-0 size-full"
           >
             <g
-              transform={`scale(${picture.width / frame.width} ${picture.height / frame.height})`}
+              transform={`scale(${scale} ${middle ? scale : picture.height / frame.height})`}
             >
               <DrawnLine d={d} />
             </g>
