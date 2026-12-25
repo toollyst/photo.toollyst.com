@@ -75,13 +75,15 @@ export const pickByHand = (
 
 /**
  * Changes values of what was selected last (`changePick`): it alone, where
- * it is. `press` names a drag of one: all of it is one undo.
+ * it is. `press` names a drag of one: all of it is one undo. The undo's
+ * key, or null when nothing changed.
  */
-export const changePicked = (
+export function changeByHand(
   photoId: string,
   values: Record<string, unknown>,
   press?: string,
-) =>
+): string | null {
+  const before = photoOf(photoId)?.area;
   usePhotoStore.getState().edit(photoId, (photo) => {
     const edit = changePick(photo, values);
     return (
@@ -89,6 +91,9 @@ export const changePicked = (
       (press ? { ...edit, key: `area:${press}`, mergeAnyTime: true } : edit)
     );
   });
+  if (photoOf(photoId)?.area === before) return null;
+  return usePhotoStore.getState().undoStack[photoId]?.at(-1)?.key ?? null;
+}
 
 /** Takes a part of the thing pressed on last, all of it, or between (`retakeFlow`). */
 export async function retakePicked(photoId: string, take: ObjectTake) {

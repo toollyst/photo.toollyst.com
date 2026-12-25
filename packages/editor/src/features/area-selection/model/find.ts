@@ -1,4 +1,10 @@
-import { type AreaChange, askNow, type PickMade, pickFlow } from '@photo/doc';
+import {
+  type AreaChange,
+  askNow,
+  lastPick,
+  type PickMade,
+  pickFlow,
+} from '@photo/doc';
 import {
   type Area,
   type AreaShape,
@@ -24,7 +30,7 @@ import {
   useModelsHere,
 } from '../../../shared/models';
 import { heldTool, onEscape, SELECT, useTools } from '../../../shared/tools';
-import { pickByHand } from './by-hand';
+import { changeByHand, pickByHand } from './by-hand';
 import { offerMask } from './masks';
 import { itemsOf, PART_MISSING, THINGS, type Thing } from './things';
 
@@ -259,6 +265,47 @@ function sayNone(thing: Thing, part = false) {
     title: translate(none),
     description: instead && translate(instead),
   });
+}
+
+/**
+ * Changes values of what was selected last, where it is; `press` names a
+ * drag of one: all of it is one undo. A part of people that isn't there is
+ * said, and what was selected comes back.
+ */
+export function changePicked(
+  photoId: string,
+  values: Record<string, unknown>,
+  press?: string,
+) {
+  if (!('parts' in values)) {
+    changeByHand(photoId, values, press);
+    return;
+  }
+  // Each an undo of its own: only it is taken back.
+  partsSoFar += 1;
+  const key = changeByHand(photoId, values, press ?? `parts:${partsSoFar}`);
+  if (key) {
+    keepParts(photoId, key).catch((error: unknown) => console.warn(error));
+  }
+}
+
+/** Counts the parts asked for by the keys, for undos of their own. */
+let partsSoFar = 0;
+
+async function keepParts(photoId: string, key: string) {
+  const { selections } = renderEngine;
+  const photo = photoOf(photoId);
+  const shape = lastPick(photo?.area);
+  if (!photo || !shape || !(await isPartMissing(photo, shape))) return;
+  const mask = await selections.mask(
+    await areaBytes(photoId, { ...photo, area: alone(shape) }),
+  );
+  selections.letGo(mask);
+  const { photos, undoStack, forgetEdit } = usePhotoStore.getState();
+  if (!isNone(shape, mask) || photos[photoId]?.area !== photo.area) return;
+  if (undoStack[photoId]?.at(-1)?.key !== key) return;
+  forgetEdit(photoId, key);
+  sayNone('people', true);
 }
 
 /** What is looked for: a shape, or what makes one of what the photo says by then; null when nothing is there. */

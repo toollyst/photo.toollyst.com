@@ -33,7 +33,6 @@ export {
   strokeEdge,
 } from './lib/refine';
 export {
-  changePicked,
   invertByHand,
   pushSelection,
   retakePicked,
@@ -52,6 +51,7 @@ export {
   useShownName,
 } from './model/edging';
 export {
+  changePicked,
   type Finding,
   findAgain,
   findArea,
