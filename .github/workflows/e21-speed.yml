@@ -31,7 +31,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { build: a, ref: b2ec1604 }
+          - { build: a, ref: a9c22fa0 }
           - { build: b, ref: '' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
