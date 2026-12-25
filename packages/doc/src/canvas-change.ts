@@ -23,18 +23,16 @@ import { stepLayers } from './step-layers';
 
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
+/** Whether a canvas step says where the picture is, or how large; else (Camera RAW, the noise a model takes out, a lens that only lightens) how it looks. */
+export const movesCanvas = (step: Step): boolean =>
+  step.toolId !== RAW_TOOL && step.toolId !== DENOISE_TOOL && bends(step);
+
 /** The canvas steps that are on and move the picture, sizes at the end aside: a layer keeps its share of a picture made larger. */
 export function movingSteps(photo: Steps): Step[] {
   const [start, end] = zoneSpans(photo).canvas;
   const steps = photo.steps
     .slice(start, end)
-    .filter(
-      (step) =>
-        isStepOn(photo, step) &&
-        step.toolId !== RAW_TOOL &&
-        step.toolId !== DENOISE_TOOL &&
-        bends(step),
-    );
+    .filter((step) => isStepOn(photo, step) && movesCanvas(step));
   while (steps.length && onlyScales(steps[steps.length - 1])) steps.pop();
   return steps;
 }

@@ -168,6 +168,7 @@ export {
   canBake,
   documentAssets,
   libraryAssets,
+  NotKept,
   stepAssets,
 } from './bake';
 export { bitsRender } from './bits-render';
@@ -570,9 +571,11 @@ export {
   snapSceneOf,
 } from './guides';
 export {
-  type HistoryState,
   historyBrushFlow,
-  statePicture,
+  historyLayer,
+  historyPicture,
+  type PaintedMoment,
+  paintBack,
 } from './history-brush';
 export {
   enlarged,
@@ -1160,9 +1163,15 @@ export {
   type TitleSlide,
 } from './slideshow';
 export {
+  keepOpened,
   type LayersChange,
   mapSnapshotSteps,
+  namedSnapshots,
   nextSnapshotName,
+  openedAlone,
+  openedLayers,
+  pictureSnapshot,
+  putBackSnapshot,
   readSnapshots,
   removeSnapshot,
   renameSnapshot,
@@ -1192,6 +1201,13 @@ export {
   stackWorks,
   unstack,
 } from './stacks';
+export {
+  type HistoryState,
+  type NoState,
+  type StatePicture,
+  type StateUse,
+  statePicture,
+} from './state-picture';
 export { stepLayers } from './step-layers';
 export {
   pathStrokes,
@@ -1406,3 +1422,9 @@ export {
   wideCurve,
   wideLines,
 } from './wide-lines';
+export {
+  modelOver,
+  pictureWithout,
+  type Reset,
+  resetEdit,
+} from './without';

@@ -67,6 +67,7 @@ import {
   shapeOutlines,
 } from './paths';
 import { contentAwareFill, type PatchMode, patchArea } from './retouch';
+import type { NoState } from './state-picture';
 import { convertTextToPath, pathFits, textStepProps } from './text-path';
 
 /** What the window does for an edit of one photo: the work outside a pure function. */
@@ -195,6 +196,8 @@ export type FlowProblem =
   | { problem: 'too-dark' }
   /** Nothing of the photo shows there. */
   | { problem: 'clear' }
+  /** The photo as it was can't be drawn on today's canvas, or not without a model again (`unkept`). */
+  | { problem: 'no-state'; why: NoState | 'unkept' }
   /** There is no photo under the layers, whose color it would set. */
   | { problem: 'blank' }
   /** The text's letters can't be outlines. */

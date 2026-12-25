@@ -51,6 +51,8 @@ export type Step = ToolRequest & {
   links?: Record<string, string>;
   /** The graphic style it follows (Illustrator's): redefined, its look changes too. */
   graphicStyle?: string;
+  /** A History brush's layer: which picture of the photo it holds, so more strokes of the same go on it (`history-brush.ts`). */
+  paintsBack?: string;
 };
 
 /** A crop's frame as it was set: 0–1 of the photo straightened by `angle`, its corners as `edges` says. */

@@ -52,6 +52,14 @@ export type Snapshot = {
   name: string;
   /** When it was taken, in ms since 1970. */
   at: number;
+  /** A small picture of the photo as it was then, as a data URL. */
+  picture?: string;
+  /**
+   * The layers the photo's file came with (a Photoshop file's), put here as
+   * it opened: what "as it was opened" shows. Not among those taken by
+   * name, and never taken away.
+   */
+  opened?: true;
   /**
    * The newest's layers, whole; the selection and area are not part of
    * them.
@@ -369,10 +377,46 @@ export function snapshotLayerCounts(snapshots: readonly Snapshot[]): number[] {
   return counts;
 }
 
+/** The snapshots people took, by name: without what the file came with. */
+export const namedSnapshots = (snapshots: readonly Snapshot[]): Snapshot[] =>
+  snapshots.filter((each) => !each.opened);
+
+/** The layers the photo's file came with; null when it opened as a picture alone. */
+export function openedLayers(
+  snapshots: readonly Snapshot[],
+): SnapshotLayers | null {
+  const opened = snapshots.find((each) => each.opened);
+  return opened ? snapshotLayers(snapshots, opened.id) : null;
+}
+
+/** The photo's layers as those its file came with, before any is taken. */
+export const keepOpened = (document: SnapshotLayers, at: number): Snapshot[] =>
+  document.steps.length
+    ? [
+        {
+          id: crypto.randomUUID(),
+          name: 'Opened',
+          at,
+          opened: true,
+          layers: keptCopy(document, undefined),
+        },
+      ]
+    : [];
+
+/** What another photo on the same file has of these: what it came with alone. */
+export function openedAlone(snapshots: readonly Snapshot[]): Snapshot[] {
+  const opened = snapshots.find((each) => each.opened);
+  const layers = opened && snapshotLayers(snapshots, opened.id);
+  if (!opened || !layers) return [];
+  const { change: _, ...info } = opened;
+  return [{ ...info, layers }];
+}
+
 /** "Snapshot 3": the first name not taken. */
 export function nextSnapshotName(snapshots: readonly Snapshot[]): string {
-  const taken = new Set(snapshots.map((each) => each.name));
-  let n = snapshots.length + 1;
+  const named = namedSnapshots(snapshots);
+  const taken = new Set(named.map((each) => each.name));
+  let n = named.length + 1;
   while (taken.has(`Snapshot ${n}`)) n += 1;
   return `Snapshot ${n}`;
 }
@@ -428,13 +472,54 @@ export function takeSnapshot(
   return next;
 }
 
+/** One of them with its small picture (`Snapshot.picture`). */
+export const pictureSnapshot = (
+  snapshots: readonly Snapshot[],
+  id: string,
+  picture: string,
+): Snapshot[] =>
+  snapshots.map((each) => (each.id === id ? { ...each, picture } : each));
+
+/** Puts one taken away back where it was: `was` the snapshots as they were with it. Null when it can't be. */
+export function putBackSnapshot(
+  snapshots: readonly Snapshot[],
+  was: readonly Snapshot[],
+  id: string,
+): Snapshot[] | null {
+  const index = was.findIndex((each) => each.id === id);
+  const layers = snapshotLayers(was, id);
+  if (index < 0 || !layers || snapshots.some((each) => each.id === id)) {
+    return null;
+  }
+  // Over the last of those before it that is still there.
+  const before = new Set(was.slice(0, index).map((each) => each.id));
+  const at = snapshots.findLastIndex((each) => before.has(each.id)) + 1;
+  const { change: _change, layers: _layers, ...info } = was[index];
+  const under = at > 0 ? snapshotLayers(snapshots, snapshots[at - 1].id) : null;
+  const next = snapshots[at]
+    ? snapshotLayers(snapshots, snapshots[at].id)
+    : null;
+  if ((at > 0 && !under) || (snapshots[at] && !next)) return null;
+  const out = [...snapshots];
+  if (under) {
+    const { change: _c, layers: _l, ...older } = snapshots[at - 1];
+    out[at - 1] = { ...older, change: changeOf(layers, under) };
+  }
+  out.splice(
+    at,
+    0,
+    next ? { ...info, change: changeOf(next, layers) } : { ...info, layers },
+  );
+  return out;
+}
+
 /** Renames one; null when there is no such snapshot. */
 export function renameSnapshot(
   snapshots: readonly Snapshot[],
   id: string,
   name: string,
 ): Snapshot[] | null {
-  if (!snapshots.some((each) => each.id === id)) return null;
+  if (!namedSnapshots(snapshots).some((each) => each.id === id)) return null;
   return snapshots.map((each) =>
     each.id === id ? { ...each, name: nameOf(name) } : each,
   );
@@ -449,7 +534,7 @@ export function removeSnapshot(
   id: string,
 ): Snapshot[] | null {
   const index = snapshots.findIndex((each) => each.id === id);
-  if (index === -1) return null;
+  if (index === -1 || snapshots[index].opened) return null;
   const last = snapshots.length - 1;
   if (index === 0 && index < last) return snapshots.slice(1);
   if (index === last) {
@@ -656,7 +741,12 @@ const infoOf = (entry: Record<string, unknown>) => ({
   id: entry.id as string,
   name: nameOf(typeof entry.name === 'string' ? entry.name : ''),
   at: typeof entry.at === 'number' ? entry.at : 0,
+  ...(isPicture(entry.picture) ? { picture: entry.picture } : {}),
+  ...(entry.opened === true ? { opened: true as const } : {}),
 });
+
+const isPicture = (value: unknown): value is string =>
+  typeof value === 'string' && value.startsWith('data:image/');
 
 const isEntry = (value: unknown): value is Record<string, unknown> =>
   isObject(value) && typeof value.id === 'string' && value.id !== '';

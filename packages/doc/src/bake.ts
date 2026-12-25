@@ -70,13 +70,27 @@ export type BakePlan = {
   clear: boolean;
   /** Keep only what is inside this area (a copy of an area selection). */
   area?: AreaJob;
+  /**
+   * A look back at the layers these are: what a model drew of them is taken
+   * from what it answered before, and no model is asked again (`NotKept`).
+   */
+  kept?: Pick<PhotoDocument, 'steps' | 'groups'>;
 };
+
+/** A picture can't be drawn again without a model, whose answer isn't kept. */
+export class NotKept extends Error {
+  constructor() {
+    super('What a model drew of it isn’t kept.');
+  }
+}
 
 /** The pixels a bake made: the asset, its box on the frame, and the plan drawn. */
 export type Baked = {
   assetId: string;
   placement: Placement;
   plan: BakePlan;
+  /** With `kept`: a model's enlarging that wasn't kept was drawn smoothly instead. */
+  smoothed?: boolean;
 };
 
 /** Asset ids the steps draw, hidden ones too: what the document needs kept. */

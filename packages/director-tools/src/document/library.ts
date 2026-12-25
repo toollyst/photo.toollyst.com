@@ -32,7 +32,9 @@ import {
   MAX_RATING,
   MAX_TEXT,
   type MetadataPreset,
+  namedSnapshots,
   nextSnapshotName,
+  openedLayers,
   type PhotoFilter,
   type PhotoInfo,
   readFilter,
@@ -68,6 +70,7 @@ import {
   placeRulesAllowed,
   placeRulesOut,
 } from './places';
+import { paintProblem, SMOOTHED } from './state';
 import { PhotoId, photoOf } from './target';
 
 const Day = z
@@ -740,19 +743,22 @@ export function libraryTools(
       ) => {
         const { photo } = photoOf(deps, context, photoId);
         const snapshots = deps.snapshots(context, photo.id);
+        const named = namedSnapshots(snapshots);
         // All of them when few; past that, those touched or a page, and
         // how many there are (and the id to list after, for more).
         const listed = (
-          list: typeof snapshots,
+          all: typeof snapshots,
           touched: string[] = [],
           paged = false,
         ): JsonObject => {
-          const layers = snapshotLayerCounts(list);
-          const out = (each: (typeof list)[number], i: number) => ({
+          const counts = snapshotLayerCounts(all);
+          const layers = new Map(all.map(({ id }, i) => [id, counts[i]]));
+          const list = namedSnapshots(all);
+          const out = (each: (typeof list)[number]) => ({
             snapshotId: each.id,
             name: each.name,
             taken: new Date(each.at).toISOString().slice(0, 16),
-            layers: layers[i],
+            layers: layers.get(each.id) ?? 0,
           });
           if (!paged && list.length <= 50) return { snapshots: list.map(out) };
           if (!paged) {
@@ -774,20 +780,14 @@ export function libraryTools(
           const end = Math.min(list.length, from + (limit ?? 50));
           return {
             count: list.length,
-            snapshots: list
-              .slice(from, end)
-              .map((each, i) => out(each, from + i)),
+            snapshots: list.slice(from, end).map(out),
             next: end < list.length ? list[end - 1].id : null,
           };
         };
         if (action === 'list') {
           return jsonResult({
             photoId: photo.id,
-            ...listed(
-              snapshots,
-              [],
-              !!after || !!limit || snapshots.length > 50,
-            ),
+            ...listed(snapshots, [], !!after || !!limit || named.length > 50),
           });
         }
         if (action === 'take') {
@@ -805,7 +805,7 @@ export function libraryTools(
             ...listed(next, [taken]),
           });
         }
-        const snapshot = snapshots.find((each) => each.id === snapshotId);
+        const snapshot = named.find((each) => each.id === snapshotId);
         if (action === 'paint' && (snapshot || !snapshotId)) {
           const given: Stroke[] = (strokes ?? []).map((stroke) => ({
             erase: !!stroke.erase,
@@ -819,15 +819,24 @@ export function libraryTools(
               photo.document,
               {
                 from: snapshot ? snapshotLayers(snapshots, snapshot.id) : null,
+                opened: openedLayers(snapshots),
+                source: { width: photo.width, height: photo.height },
                 strokes: given,
               },
               deps.ports(context, photo.id),
             ),
-            () => 'There is nothing to paint back.',
+            paintProblem,
           );
-          return edit(context, photo.id, ready.make, (_after, made) => ({
-            stepId: made.result,
-          }));
+          return edit(
+            context,
+            photo.id,
+            ready.make,
+            (_after, { result: { stepId, smoothed } }) => ({
+              stepId,
+              ...(smoothed ? { note: SMOOTHED } : {}),
+            }),
+            { unchanged: 'There is nothing painted yet to erase.' },
+          );
         }
         if (!snapshot) {
           throw new Error(

@@ -530,6 +530,7 @@ describe('a pixel or selection flow’s edit of a document that changed meanwhil
         photo,
         {
           from: null,
+          source: { width: 200, height: 100 },
           strokes: [
             { erase: false, size: 5, soft: 0, points: [0.2, 0.2, 0.4, 0.4] },
           ],

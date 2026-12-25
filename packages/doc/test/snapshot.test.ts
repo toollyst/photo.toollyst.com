@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  keepOpened,
   mapSnapshotSteps,
+  namedSnapshots,
   nextSnapshotName,
+  openedAlone,
+  openedLayers,
   type PhotoDocument,
   photosRead,
+  pictureSnapshot,
+  putBackSnapshot,
   readSnapshots,
   removeSnapshot,
   renameSnapshot,
@@ -393,4 +399,94 @@ describe('snapshots by the thousand', () => {
     expect(restored).toBeLessThan(unit * 60);
     expect(removed).toBeLessThan(unit * 2_000);
   }, 300_000);
+});
+
+describe('what a file came with', () => {
+  const file = add(EMPTY, 'layer:shape', { values: { fill: '#ff0000' } });
+
+  it('is kept as the first, apart from those taken by name', () => {
+    expect(keepOpened(EMPTY, 1)).toEqual([]);
+    const opened = keepOpened(file, 1);
+    expect(namedSnapshots(opened)).toEqual([]);
+    expect(nextSnapshotName(opened)).toBe('Snapshot 1');
+    let list = takeSnapshot(opened, add(file, 'layer:grain'), 'One', 2, 'a');
+    list = takeSnapshot(list, EMPTY, 'Two', 3, 'b');
+    expect(namedSnapshots(list).map(({ id }) => id)).toEqual(['a', 'b']);
+    expect(openedLayers(list)).toEqual({
+      steps: file.steps,
+      groups: file.groups,
+    });
+    expect(openedLayers(takeSnapshot([], file, 'One', 2))).toBeNull();
+  });
+
+  it('is never renamed or taken away, and is read back as what it is', () => {
+    const [opened] = keepOpened(file, 1);
+    const list = takeSnapshot([opened], EMPTY, 'One', 2, 'a');
+    expect(removeSnapshot(list, opened.id)).toBeNull();
+    expect(renameSnapshot(list, opened.id, 'Mine')).toBeNull();
+    const without = removeSnapshot(list, 'a');
+    expect(without).toEqual([opened]);
+    const read = readSnapshots(
+      JSON.parse(JSON.stringify(savedSnapshots(list))),
+    );
+    expect(read).toEqual(list);
+    expect(openedLayers(read)?.steps).toEqual(file.steps);
+  });
+
+  it('is what another photo on the same file takes with it, alone', () => {
+    const [opened] = keepOpened(file, 1);
+    const list = takeSnapshot([opened], EMPTY, 'One', 2, 'a');
+    expect(openedAlone(list)).toEqual([opened]);
+    expect(openedAlone(takeSnapshot([], file, 'One', 2))).toEqual([]);
+  });
+});
+
+describe('a snapshot’s small picture', () => {
+  it('goes with it, and only a picture is read', () => {
+    const list = pictureSnapshot(
+      takeSnapshot([], EMPTY, 'One', 1, 'a'),
+      'a',
+      'data:image/webp;base64,AAAA',
+    );
+    const saved = JSON.parse(JSON.stringify(savedSnapshots(list)));
+    expect(readSnapshots(saved)[0].picture).toBe('data:image/webp;base64,AAAA');
+    saved[0].picture = 'https://example.com/a.png';
+    expect(readSnapshots(saved)[0].picture).toBeUndefined();
+  });
+});
+
+describe('one put back', () => {
+  it('is where and what it was, whatever was taken or removed since', () => {
+    const documents = ['a', 'b', 'c', 'd'].map((id, n) =>
+      add(EMPTY, n % 2 ? 'layer:grain' : 'layer:shape', { name: id }),
+    );
+    let list: Snapshot[] = [];
+    documents.forEach((document, n) => {
+      const id = 'abcd'[n];
+      list = takeSnapshot(list, document, id, n, id);
+    });
+    const layersIn = (of: readonly Snapshot[]) =>
+      of.map(({ id }) => [id, snapshotLayers(of, id)]);
+    for (const { id } of list) {
+      const without = removeSnapshot(list, id) ?? [];
+      const back = putBackSnapshot(without, list, id) ?? [];
+      expect(layersIn(back)).toEqual(layersIn(list));
+      // Another gone and another taken meanwhile.
+      const other = id === 'c' ? 'd' : 'c';
+      const later = takeSnapshot(
+        removeSnapshot(without, other) ?? [],
+        EMPTY,
+        'e',
+        9,
+        'e',
+      );
+      const put = putBackSnapshot(later, list, id) ?? [];
+      expect(put.map((each) => each.id)).toEqual(
+        [...'abcd', 'e'].filter((each) => each !== other),
+      );
+      expect(snapshotLayers(put, id)).toEqual(snapshotLayers(list, id));
+      expect(snapshotLayers(put, 'e')).toEqual({ steps: [], groups: {} });
+    }
+    expect(putBackSnapshot(list, list, 'a')).toBeNull();
+  });
 });
