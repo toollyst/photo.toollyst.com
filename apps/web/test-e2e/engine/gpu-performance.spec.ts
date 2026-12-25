@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { cpus, freemem, loadavg, totalmem } from 'node:os';
+import { cpus, freemem, loadavg, release, totalmem } from 'node:os';
 import { join } from 'node:path';
 import {
   type BenchResults,
@@ -293,6 +293,8 @@ async function metaOf(page: Page): Promise<BenchResults['meta']> {
     machine: {
       chip: mac('machdep.cpu.brand_string') || cpus()[0]?.model,
       model: mac('hw.model'),
+      // The same GPU work takes another time on another macOS (E-24).
+      system: onMac ? said('sw_vers', '-productVersion') : release(),
       cores: cpus().length,
       memoryGB: Number((totalmem() / GB).toFixed(1)),
       gpu: onMac
