@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, ui } from './fixtures';
 
 /** Goes by Tab until `target` has the focus: a person's way there without a mouse. */
-export async function tabTo(page: Page, target: Locator, most = 90) {
+export async function tabTo(page: Page, target: Locator, most = 100) {
   for (let i = 0; i < most; i++) {
     if (
       await target

@@ -47,12 +47,10 @@ test.describe('the open photos', () => {
       expect(await share(page)).toBeGreaterThanOrEqual(0.4);
       await closeValues(page);
     }
-    // Folded, the top bar says which this is, and brings them back.
+    // Folded, its button over the photo says which this is, and brings them back.
     await strip.getByRole('button', { name: 'Hide the open photos' }).click();
     await expect(strip).toHaveCount(0);
-    await ui(page)
-      .topBar.getByRole('button', { name: 'Open photos, 3/3' })
-      .click();
+    await page.getByRole('button', { name: 'Open photos, 3/3' }).click();
     await expect(strip).toBeVisible();
   });
 
@@ -61,9 +59,7 @@ test.describe('the open photos', () => {
     await page.goto('/');
     await openShapes(page);
     await expect(page.locator('[data-strip]')).toHaveCount(0);
-    await ui(page)
-      .topBar.getByRole('button', { name: 'Open photos, 3/3' })
-      .click();
+    await page.getByRole('button', { name: 'Open photos, 3/3' }).click();
     await page.getByRole('button', { name: '0.png', exact: true }).click();
     await expect(ui(page).stage.getByText('0.png')).toBeVisible();
     await settle(page);

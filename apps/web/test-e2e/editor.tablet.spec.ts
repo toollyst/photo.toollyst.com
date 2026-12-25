@@ -38,7 +38,8 @@ test('the column stands under the photo, the dock over it, for a finger', async 
   ]);
   if (!below || !stack || !over) throw new Error('not laid out');
   expect(below).toEqual({ x: 0, y: 1180 - 340, width: 820, height: 340 });
-  expect(stack.width).toBe(220);
+  // And the line at the edge of the tabs it is under.
+  expect(stack.width).toBe(220 - 1);
   expect(stack.x).toBe(0);
   expect(over.y + over.height).toBe(below.y - 20);
   // The first of the photo's values in it, two by two, nothing to scroll.

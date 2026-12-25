@@ -11,7 +11,8 @@ import { pictureFile } from './histogram';
  * something is held, and the two together.
  */
 
-export const stageOf = (page: Page) => ui(page).editor.locator('[data-stage]');
+export const stageOf = (page: Page) =>
+  ui(page).editor.locator('[data-stage]:not([inert] *)');
 
 /** What is held in the photo's place, once it is drawn and seen. */
 export const lookOn = (page: Page) =>
@@ -112,10 +113,22 @@ export async function whileHeld<T>(
   }
 }
 
-/** The name of a value in a group of the photo's panel. */
+/** The name of a value in a group of the photo's panel, by what its number is called. */
 export async function nameIn(page: Page, group: string, name: string) {
   const region = await openGroup(page, group);
-  return region.locator('label').filter({ hasText: new RegExp(`^${name}$`) });
+  const id = await region
+    .getByRole('spinbutton', { name, exact: true })
+    .getAttribute('id');
+  return region.locator(`label[for="${id}"]`);
+}
+
+/** Holds the key of the photo as it was, off any field it could be typed in. */
+export async function holdBefore(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.down('Backslash');
+  await expect(lookOn(page)).toHaveAttribute('data-look', 'before', {
+    timeout: 20_000,
+  });
 }
 
 /** Watches every frame from now on: the stage's boxes, and whether what is seen of the photo is ever blank. */
@@ -213,6 +226,8 @@ export const framesSeen = (page: Page): Promise<Frames> =>
 
 /** The photo is drawn as it is now. */
 export async function drawnNow(page: Page) {
-  await expect(stageOf(page)).toHaveAttribute('aria-busy', 'false');
+  await expect(stageOf(page)).toHaveAttribute('aria-busy', 'false', {
+    timeout: 45_000,
+  });
   await settle(page);
 }

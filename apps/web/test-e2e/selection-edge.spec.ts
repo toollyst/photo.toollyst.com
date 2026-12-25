@@ -511,9 +511,9 @@ test('what an agent proposes to select is round its picture before it is accepte
   await expect.poll(at).toEqual([0.5, 0.9]);
   // Over the picture proposed, which is over all else.
   const over = await edgeOf(page).evaluate((box) => {
-    const proposed = box.parentElement?.querySelector(
-      '[aria-label="Proposed photo"]',
-    );
+    const proposed = box
+      .closest('[data-stage]')
+      ?.querySelector('[aria-label="Proposed photo"]');
     return (
       Number(getComputedStyle(box).zIndex) -
       Number(proposed ? getComputedStyle(proposed).zIndex : Number.NaN)

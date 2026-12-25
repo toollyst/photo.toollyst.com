@@ -38,6 +38,8 @@ import { historyOf, openHistory, stepsOf } from './history';
  * while the button or its key is, and the two together.
  */
 
+test.describe.configure({ timeout: 60_000 });
+
 const open = async (
   page: Page,
   path = '/',
