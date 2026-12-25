@@ -313,6 +313,34 @@ describe('a mask in a view', () => {
     }
   });
 
+  it('kept anew on a mask of another name, it has the pictures it was handed', () => {
+    const look = { ...PLAIN, feather: 0, invert: false, radius: 20 };
+    const view = viewOf(1, 330, 120);
+    const edging = new Edging();
+    const keep = (name: string) =>
+      edging.keep(1, {
+        name,
+        first,
+        tiles: new Map(),
+        names: new Map(),
+        laid: 0,
+        at: { x: 0, y: 0 },
+        ...SIZE,
+      });
+    const paint = () =>
+      edging.paint(
+        1,
+        { shown: { kind: 'look', look }, view, as: 'white', fringe: 0 },
+        [0, 0, 0],
+      );
+    keep('drawn by one worker');
+    const need = pictureFor(SIZE, seenAt(SIZE, view, 0), look);
+    if (need) edging.looksAt(1, picture(need));
+    const before = paint();
+    keep('and by another');
+    expect(paint()).toEqual(before);
+  });
+
   it('in larger pixels while a hand moves, it is as it shows again once it rests', () => {
     const look = {
       ...PLAIN,

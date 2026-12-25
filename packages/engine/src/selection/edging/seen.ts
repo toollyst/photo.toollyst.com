@@ -144,6 +144,12 @@ export class SeenEdge {
     this.see(null);
   }
 
+  /** The picture another looks at, from now on: the same photo's edge, refined on another mask. */
+  looksAs({ wholePicture, picture }: SeenEdge) {
+    this.wholePicture = wholePicture;
+    this.see(picture);
+  }
+
   private see(picture: SeenPicture | null) {
     this.picture = picture && { ...picture, blocks: null };
     this.pictureAt++;

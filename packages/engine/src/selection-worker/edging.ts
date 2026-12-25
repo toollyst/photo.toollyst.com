@@ -73,14 +73,15 @@ type Kept = {
   works: Work[];
 };
 
-const workOn = (
+/** What an edge is worked out from on another mask than `before`: whoever handed over its pictures goes by them being here. */
+function workOn(
   { first, at, width, height }: PaintedEdge & { first: Uint8Array },
-  cloth: SeenPicture | null,
-): Work => ({
-  seen: new SeenEdge({ width, height }, first, at),
-  last: null,
-  cloth,
-});
+  before: Work | undefined,
+): Work {
+  const seen = new SeenEdge({ width, height }, first, at);
+  if (before) seen.looksAs(before.seen);
+  return { seen, last: null, cloth: before?.cloth ?? null };
+}
 
 const timesOf = (shown: EdgeShown) =>
   shown.kind === 'look' ? (shown.times ?? 0) : 0;
@@ -110,7 +111,7 @@ export class Edging {
         tiles: new Map(),
         whole: before?.whole ?? null,
         works: Array.from({ length: HALVINGS + 1 }, (_, times) =>
-          workOn({ ...said, first }, before?.works[times].cloth ?? null),
+          workOn({ ...said, first }, before?.works[times]),
         ),
       };
       this.edges.set(id, kept);
