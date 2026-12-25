@@ -1,5 +1,0 @@
-# What the workflow E-24 speed runs, sourced. The second time and the last:
-# the rows whose fill was no faster in one pass, as many pairs again, on
-# macos-15 (15.8.3): the pairs of E-18 that were 52 ms faster were timed
-# there, and the first time here (none faster) on macos-latest's 26.7.3.
-node .github/e24/run.mjs second "$OUT_E24"
