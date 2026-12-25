@@ -59,10 +59,23 @@ export async function traced(
       took: (dur ?? 0) / 1000,
       ran: (tdur ?? dur ?? 0) / 1000,
     }))
-    .sort((a, b) => a.at - b.at);
+    .sort((a, b) => a.at - b.at || b.took - a.took);
+  // Chromium names one task twice, one name inside the other: once is enough.
+  const whole = tasks.filter(
+    ({ at }, i) =>
+      !tasks.slice(Math.max(0, i - 2), i).some((o) => at < o.at + o.took),
+  );
   return {
-    tasks,
-    moves: moves.map(({ ts }) => ts / 1000).sort((a, b) => a - b),
+    tasks: whole,
+    // From the task it is heard in on.
+    moves: moves
+      .map(({ ts }) => ts / 1000)
+      .map(
+        (move) =>
+          whole.find(({ at, took }) => at <= move && move <= at + took)?.at ??
+          move,
+      )
+      .sort((a, b) => a - b),
   };
 }
 
@@ -81,7 +94,7 @@ export function tellMoves(
       .map((from, i) => {
         const to = moves[i + 1] ?? from + 16;
         return tasks
-          .filter(({ at, took }) => at + took > from && at < to)
+          .filter(({ at }) => at >= from && at < to)
           .reduce((sum, task) => sum + task[of], 0);
       })
       .sort((a, b) => a - b);
