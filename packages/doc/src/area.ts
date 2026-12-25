@@ -383,6 +383,14 @@ export const answerJob = (
   shown: visibleJobs(photo),
 });
 
+/** An ask of the picture as it shows now: what a shape selected now looks at. */
+export const askNow = (photo: PhotoDocument, ask: AreaAsk): AnswerJob =>
+  answerJob(
+    photo,
+    ask,
+    sampledNow<AreaShape>(photo, { kind: 'subject' }) as Sampled,
+  );
+
 function shapeJob(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   shape: AreaShape,

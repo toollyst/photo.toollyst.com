@@ -163,17 +163,28 @@ function gridCanvas(
     grid.data instanceof Uint8ClampedArray
       ? grid.data
       : Uint8ClampedArray.from(grid.data, (value) => Math.round(value * 255));
-  const small = canvasOf({ data, width: grid.width, height: grid.height });
   const [canvas, context] = createCanvas(width, height);
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(
-    small,
-    at.x * width,
-    at.y * height,
-    at.width * width,
-    at.height * height,
+  drawGrid(
+    context,
+    { ...grid, data },
+    {
+      x: at.x * width,
+      y: at.y * height,
+      width: at.width * width,
+      height: at.height * height,
+    },
   );
   return canvas;
+}
+
+/** Draws a grid of bytes over a box, smoothly scaled: what is selected by a model's answer, and what is painted before it is. */
+export function drawGrid(
+  context: OffscreenCanvasRenderingContext2D,
+  grid: Alpha,
+  { x, y, width, height }: Rect,
+) {
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(canvasOf(grid), x, y, width, height);
 }
 
 /** A shape drawn without a smooth edge: each pixel in `within` (0–1) all in, from half on, or all out. */

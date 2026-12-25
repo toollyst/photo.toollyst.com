@@ -128,7 +128,7 @@ export class Marching {
 }
 
 /** Runs `then` once a frame drawn now is with the page. */
-function afterFrame(then: () => void) {
+export function afterFrame(then: () => void) {
   if (typeof requestAnimationFrame !== 'function') {
     setTimeout(then, 32);
     return;

@@ -2,6 +2,7 @@ import type { Size } from '../core/types';
 import type { PixelBytes } from '../render/protocol';
 import { type MaskLevels, maskHolds, maskLevels } from '../selection/edge';
 import { Marching } from './marching';
+import { Painting } from './painting';
 import type {
   SelectionWorkerMessage,
   SelectionWorkerRequest,
@@ -36,6 +37,7 @@ export function serveSelections(
   const masks = new Map<number, MaskLevels>();
   const wires = new Wires(pixels);
   const surfaces = new Map<number, Marching>();
+  const painting = new Painting();
 
   const reply = async (
     id: number,
@@ -112,6 +114,35 @@ export function serveSelections(
         if (mask && stage) {
           stage.show(on, mask, view, ratio, () => shown(true));
         } else shown(false);
+        break;
+      }
+      case 'keep-answer':
+        painting.keep(request.answer, request.said);
+        break;
+      case 'forget-answer':
+        painting.forget(request.answer);
+        break;
+      case 'told': {
+        const { id, answer, x, y } = request;
+        void reply(id, () => painting.told(answer, x, y));
+        break;
+      }
+      case 'paint-canvases':
+        painting.open(request.surface, request.canvases);
+        break;
+      case 'paint-close':
+        painting.close(request.surface);
+        break;
+      case 'paint': {
+        const { surface, turn, on, answer, job } = request;
+        const shown = (drawn: boolean) =>
+          post({ type: 'shown', surface, turn, drawn });
+        let painted = false;
+        try {
+          painted = painting.paint(surface, on, answer, job, () => shown(true));
+        } finally {
+          if (!painted) shown(false);
+        }
         break;
       }
       case 'march':

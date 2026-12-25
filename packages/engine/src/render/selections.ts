@@ -1,4 +1,9 @@
 import type { Rect, Size } from '../core/types';
+import {
+  answerBytes,
+  type PaintedAnswer,
+  type PaintJob,
+} from '../selection/answers';
 import type { EdgeView, MaskLevels } from '../selection/edge';
 import type {
   SelectionWorkerMessage,
@@ -13,9 +18,10 @@ import { WorkerPool } from './worker-pool';
  * off the window and off the render worker: two selection workers
  * (`selection-worker/`), started on first use. One draws the line on the
  * stage's own canvases and keeps the masks; the other works out masks (and
- * the way along an edge), so the line goes on meanwhile. When one stops,
- * the masks it kept are gone and its canvases draw no more: `whenLost`
- * says so, and the stage starts over.
+ * the way along an edge) and paints what a press would select, so the line
+ * goes on meanwhile. When one stops, what it kept is gone and its canvases
+ * draw no more: `whenLost` and `whenPaintLost` say so, and the stage starts
+ * over.
  */
 
 /** A selection's mask, kept by the worker that draws the line round it, until let go. */
@@ -52,6 +58,16 @@ export type SelectionSurface = {
   close(): void;
 };
 
+/** What a picture said of itself, kept to paint from until let go. */
+export type KeptAnswer = { id: number };
+
+/** Two canvases over the photo what a press would select is painted on, in turn. */
+export type PaintSurface = {
+  /** Paints on canvas `on` (0 or 1): resolves once it is there, false when the answer was let go before. */
+  paint(on: number, answer: KeptAnswer, job: PaintJob): Promise<boolean>;
+  close(): void;
+};
+
 type Pending = {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -65,13 +81,19 @@ export class Selections {
     line: new Map<number, Pending>(),
     counting: new Map<number, Pending>(),
   };
-  /** Lines asked for and not shown yet, by turn. */
-  private readonly showing = new Map<number, (drawn: boolean) => void>();
+  /** Lines and paint asked for and not shown yet, by turn. */
+  private readonly showing = {
+    line: new Map<number, (drawn: boolean) => void>(),
+    counting: new Map<number, (drawn: boolean) => void>(),
+  };
   /** Bytes the kept masks take, by mask. */
   private readonly kept = new Map<number, number>();
-  /** The same of the parts of pictures, which the other worker keeps. */
+  /** The same of the parts of pictures and what pictures said, which the other worker keeps. */
   private readonly parts = new Map<number, number>();
-  private readonly lost = new Set<() => void>();
+  private readonly lost = {
+    line: new Set<() => void>(),
+    counting: new Set<() => void>(),
+  };
   private nextId = 1;
 
   /** `start` starts a selection worker by name; `held` hears the bytes its masks take. */
@@ -183,28 +205,82 @@ export class Selections {
     this.post('line', { type: 'canvases', surface, canvases }, canvases);
     return {
       show: (on, { id: mask }, view, ratio) =>
-        new Promise((resolve) => {
-          const turn = this.nextId++;
-          this.showing.set(turn, resolve);
-          this.post('line', {
-            type: 'show',
-            surface,
-            turn,
-            on,
-            mask,
-            view,
-            ratio,
-          });
-        }),
+        this.shown('line', (turn) => ({
+          type: 'show',
+          surface,
+          turn,
+          on,
+          mask,
+          view,
+          ratio,
+        })),
       march: (on) => this.post('line', { type: 'march', surface, on }),
       close: () => this.post('line', { type: 'close', surface }),
     };
   }
 
+  /** Keeps what a photo's picture said of itself, to paint from; its bytes are handed over. */
+  keepAnswer(said: PaintedAnswer): KeptAnswer {
+    const id = this.nextId++;
+    this.parts.set(id, answerBytes(said));
+    this.tellHeld();
+    this.post(
+      'counting',
+      { type: 'keep-answer', answer: id, said },
+      buffersOf(said),
+    );
+    return { id };
+  }
+
+  letAnswerGo({ id: answer }: KeptAnswer) {
+    if (!this.parts.delete(answer)) return;
+    this.post('counting', { type: 'forget-answer', answer });
+    this.tellHeld();
+  }
+
+  /** What a kept answer says is at a point (0–1): which person (0 the leftmost), or how far (0–100); null when nothing is. */
+  told({ id: answer }: KeptAnswer, x: number, y: number) {
+    return this.ask<number | null>('counting', (id) => ({
+      type: 'told',
+      id,
+      answer,
+      x,
+      y,
+    }));
+  }
+
+  /** Two canvases (handed over: the page only places them) to paint on. */
+  paintSurface(canvases: OffscreenCanvas[]): PaintSurface {
+    const surface = this.nextId++;
+    this.post(
+      'counting',
+      { type: 'paint-canvases', surface, canvases },
+      canvases,
+    );
+    return {
+      paint: (on, { id: answer }, job) =>
+        this.shown('counting', (turn) => ({
+          type: 'paint',
+          surface,
+          turn,
+          on,
+          answer,
+          job,
+        })),
+      close: () => this.post('counting', { type: 'paint-close', surface }),
+    };
+  }
+
   /** Told when the worker that draws the line stopped: its masks and canvases are no more. */
   whenLost(listener: () => void): () => void {
-    this.lost.add(listener);
-    return () => this.lost.delete(listener);
+    this.lost.line.add(listener);
+    return () => this.lost.line.delete(listener);
+  }
+
+  /** Told when the other one did: what it kept to paint from, and its canvases, are no more. */
+  whenPaintLost(listener: () => void): () => void {
+    this.lost.counting.add(listener);
+    return () => this.lost.counting.delete(listener);
   }
 
   /** Says what the kept masks take (again, to a render worker just started). */
@@ -221,6 +297,17 @@ export class Selections {
     transfer: Transferable[] = [],
   ) {
     this.pools[of].start()[0].postMessage(request, transfer);
+  }
+
+  private shown(
+    of: 'line' | 'counting',
+    request: (turn: number) => SelectionWorkerRequest,
+  ): Promise<boolean> {
+    return new Promise((resolve) => {
+      const turn = this.nextId++;
+      this.showing[of].set(turn, resolve);
+      this.post(of, request(turn));
+    });
   }
 
   private ask<T>(
@@ -240,8 +327,8 @@ export class Selections {
 
   private receive(of: 'line' | 'counting', data: SelectionWorkerMessage) {
     if (data.type === 'shown') {
-      this.showing.get(data.turn)?.(data.drawn);
-      this.showing.delete(data.turn);
+      this.showing[of].get(data.turn)?.(data.drawn);
+      this.showing[of].delete(data.turn);
       return;
     }
     const asked = this.pending[of].get(data.id);
@@ -254,15 +341,23 @@ export class Selections {
   private stopped(of: 'line' | 'counting', error: Error) {
     for (const asked of this.pending[of].values()) asked.reject(error);
     this.pending[of].clear();
-    if (of === 'counting') {
-      this.parts.clear();
-      this.tellHeld();
-      return;
-    }
-    for (const shown of this.showing.values()) shown(false);
-    this.showing.clear();
-    this.kept.clear();
+    for (const shown of this.showing[of].values()) shown(false);
+    this.showing[of].clear();
+    (of === 'line' ? this.kept : this.parts).clear();
     this.tellHeld();
-    for (const listener of [...this.lost]) listener();
+    for (const listener of [...this.lost[of]]) listener();
   }
+}
+
+/** The large arrays of an answer: handed over, not copied. */
+function buffersOf(said: PaintedAnswer): ArrayBuffer[] {
+  const arrays =
+    said.kind === 'object'
+      ? said.answers.masks
+      : said.kind === 'people'
+        ? [said.found.classes, said.people.labels]
+        : said.kind === 'depth'
+          ? [said.map.data]
+          : [said.data];
+  return arrays.map(({ buffer }) => buffer as ArrayBuffer);
 }

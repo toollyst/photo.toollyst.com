@@ -3,7 +3,7 @@ import { underOf } from './bake';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
 import { cachedDepth } from './depth';
-import { cachedObjectAt, passedObjectAt } from './objects';
+import { cachedObjectAt, lookedAtForThings, passedObjectAt } from './objects';
 import { cachedPeople } from './people';
 import { drawOnClear } from './pipeline';
 import type { SampledJob, StepJob } from './protocol';
@@ -75,6 +75,9 @@ async function answered(
           status,
         ),
       };
+    case 'things':
+      await lookedAtForThings(picture, status);
+      return { kind: 'things' };
     case 'people':
       return { kind: 'people', ...(await cachedPeople(picture, status)) };
     case 'depth':

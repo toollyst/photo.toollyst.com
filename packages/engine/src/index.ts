@@ -1081,6 +1081,8 @@ export type {
 export { seededRandom } from './render/random';
 export type {
   EdgePart,
+  KeptAnswer,
+  PaintSurface,
   SelectionMask,
   SelectionSurface,
 } from './render/selections';
@@ -1130,6 +1132,8 @@ export type {
   AnswerTo,
   AreaAnswer,
   AreaAsk,
+  Paint,
+  PaintedAnswer,
 } from './selection/answers';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
 export type { EdgeView } from './selection/edge';

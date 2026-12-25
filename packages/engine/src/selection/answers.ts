@@ -1,5 +1,8 @@
+import type { ObjectTake, PersonPart } from '../core/area';
+import type { Size } from '../core/types';
 import type { SampledJob, StepJob } from '../render/protocol';
 import type { DepthMap } from './depth';
+import type { EdgeView } from './edge';
 import type { ObjectAnswers } from './objects';
 import type { People, PeopleFound } from './people';
 
@@ -16,6 +19,8 @@ import type { People, PeopleFound } from './people';
 export type AreaAsk =
   /** The thing at a point (0–1): the model's three answers. */
   | { kind: 'object'; at: { x: number; y: number } }
+  /** Nothing yet, but that it is looked at for things: from then on, what is at a point is told soon. */
+  | { kind: 'things' }
   /** Its people, and who each of its cells is. */
   | { kind: 'people' }
   /** How far each of its cells is. */
@@ -27,6 +32,7 @@ export type AreaAsk =
 
 export type AreaAnswer =
   | { kind: 'object'; answers: ObjectAnswers }
+  | { kind: 'things' }
   | { kind: 'people'; found: PeopleFound; people: People }
   | { kind: 'depth'; map: DepthMap }
   | {
@@ -42,6 +48,59 @@ export type AnswerTo<Kind extends AreaAsk['kind']> = Extract<
   AreaAnswer,
   { kind: Kind }
 >;
+
+/** What of an answer the selection worker paints from (`keepAnswer`). */
+export type PaintedAnswer = Extract<
+  AreaAnswer,
+  { kind: 'object' | 'people' | 'depth' | 'pixels' }
+>;
+
+/** People are painted at most this many pixels long, then scaled: their model sees fewer. */
+export const PEOPLE_PAINT_SIDE = 1024;
+
+/** Bytes an answer kept takes, with what is worked out of it. */
+export function answerBytes(answer: PaintedAnswer): number {
+  switch (answer.kind) {
+    case 'object':
+      return answer.answers.masks.reduce((sum, { length }) => sum + length, 0);
+    case 'depth':
+      return answer.map.data.byteLength + answer.map.data.length;
+    case 'people':
+      return (
+        answer.found.classes.byteLength +
+        answer.people.labels.byteLength +
+        PEOPLE_PAINT_SIDE ** 2
+      );
+    case 'pixels':
+      return (answer.data.byteLength / 4) * 5;
+  }
+}
+
+/** What a press there would select, painted before it is: of an answer kept. */
+export type Paint =
+  | { kind: 'object'; take?: ObjectTake }
+  | { kind: 'people'; person: number | null; parts: PersonPart[] }
+  | { kind: 'depth'; near: number; far: number; feather: number }
+  /** The pixel (of the picture) a color is picked at. */
+  | {
+      kind: 'color';
+      x: number;
+      y: number;
+      tolerance: number;
+      contiguous: boolean;
+    };
+
+/** `Paint` as it is asked of the selection worker: for the pixels of the screen. */
+export type PaintJob = {
+  what: Paint;
+  /** The whole picture's, in its pixels. */
+  size: Size;
+  view: EdgeView;
+  /** Any CSS color. */
+  color: string;
+  /** How thick the line where it ends is, each side of it. */
+  reach: number;
+};
 
 /**
  * An ask of a picture as the worker takes it: what it looks at, as a

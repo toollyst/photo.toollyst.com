@@ -1,0 +1,204 @@
+import type { Size } from '../core/types';
+import { drawGrid } from '../render/area';
+import { colorMask } from '../render/select-color';
+import {
+  type Paint,
+  type PaintedAnswer,
+  type PaintJob,
+  PEOPLE_PAINT_SIDE,
+} from '../selection/answers';
+import { depthRange } from '../selection/depth';
+import type { EdgeView } from '../selection/edge';
+import { answerOf } from '../selection/objects';
+import { paintOf, seenMask } from '../selection/painted';
+import { peopleMask } from '../selection/people';
+import { afterFrame } from './marching';
+
+/*
+ * Selection worker only. What a press would select, painted on the stage's
+ * own canvases before it is pressed: from what the picture said of itself
+ * (`selection/answers.ts`), kept here, so nothing is asked of the photo as
+ * the hand moves. Drawn as the selection is, for the pixels of the screen.
+ */
+
+const contextOf = (canvas: OffscreenCanvas, read = false) => {
+  const context = canvas.getContext('2d', { willReadFrequently: read });
+  if (!context) throw new Error('Canvas is not available.');
+  return context;
+};
+
+const colors = new Map<string, readonly [number, number, number]>();
+/** A CSS color's channels. */
+function channelsOf(color: string): readonly [number, number, number] {
+  const known = colors.get(color);
+  if (known) return known;
+  const context = contextOf(new OffscreenCanvas(1, 1), true);
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  const channels = [red, green, blue] as const;
+  colors.set(color, channels);
+  return channels;
+}
+
+/** One answer, and what was last worked out of it: the view alone may move. */
+class Kept {
+  private grids: { of: string; data: Uint8ClampedArray } | null = null;
+  /** The pixels a color picks, written over by the next. */
+  private chosen: { of: string; mask: Uint8Array<ArrayBuffer> } | null = null;
+
+  constructor(readonly answer: PaintedAnswer) {}
+
+  private worked(of: string, make: () => Uint8ClampedArray) {
+    if (this.grids?.of !== of) this.grids = { of, data: make() };
+    return this.grids.data;
+  }
+
+  /** The grid a model's answer is, a byte a cell, and the part of the picture (0–1) it is over. */
+  private grid(what: Paint, size: Size) {
+    const { answer } = this;
+    if (answer.kind === 'object' && what.kind === 'object') {
+      const { width, height, view } = answer.answers;
+      const { mask } = answerOf(answer.answers, what.take);
+      return { width, height, data: mask, at: view };
+    }
+    const at = { x: 0, y: 0, width: 1, height: 1 };
+    if (answer.kind === 'depth' && what.kind === 'depth') {
+      const { width, height, data } = answer.map;
+      const { near, far, feather } = what;
+      return {
+        width,
+        height,
+        data: this.worked(`${near} ${far} ${feather}`, () =>
+          depthRange(data, near, far, feather),
+        ),
+        at,
+      };
+    }
+    if (answer.kind === 'people' && what.kind === 'people') {
+      const scale = Math.min(
+        1,
+        PEOPLE_PAINT_SIDE / Math.max(size.width, size.height),
+      );
+      const width = Math.max(1, Math.round(size.width * scale));
+      const height = Math.max(1, Math.round(size.height * scale));
+      // Teeth are told by their color alone: what is asked for never has them.
+      const { person, parts } = what;
+      return {
+        width,
+        height,
+        data: this.worked(`${person} ${parts} ${width}×${height}`, () =>
+          peopleMask(
+            answer.found,
+            answer.people,
+            person,
+            parts,
+            new Uint8ClampedArray(0),
+            width,
+            height,
+          ),
+        ),
+        at,
+      };
+    }
+    return null;
+  }
+
+  /** How much of what is under each of the screen's pixels is in it. */
+  seen(what: Paint, size: Size, view: EdgeView): Uint8ClampedArray {
+    const { answer } = this;
+    if (answer.kind === 'pixels' && what.kind === 'color') {
+      const { data, width, height } = answer;
+      const { x, y, tolerance, contiguous } = what;
+      const of = `${x} ${y} ${tolerance} ${contiguous}`;
+      if (this.chosen?.of !== of) {
+        const mask = colorMask(data, width, height, what, this.chosen?.mask);
+        this.chosen = { of, mask };
+      }
+      return seenMask(this.chosen.mask, answer, view);
+    }
+    const grid = this.grid(what, size);
+    if (!grid) throw new Error('This is painted from another answer.');
+    const canvas = new OffscreenCanvas(view.width, view.height);
+    const context = contextOf(canvas, true);
+    const wide = size.width * view.scaleX;
+    const high = size.height * view.scaleY;
+    // The model may see past the picture: nothing there is selected.
+    context.beginPath();
+    context.rect(view.left, view.top, wide, high);
+    context.clip();
+    drawGrid(context, grid, {
+      x: view.left + grid.at.x * wide,
+      y: view.top + grid.at.y * high,
+      width: grid.at.width * wide,
+      height: grid.at.height * high,
+    });
+    const { data } = context.getImageData(0, 0, view.width, view.height);
+    const mask = new Uint8ClampedArray(view.width * view.height);
+    for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3];
+    return mask;
+  }
+
+  /** What is at a point (0–1): which person, or how far; null when nothing is. */
+  told(x: number, y: number): number | null {
+    const { answer } = this;
+    const cell = ({ width, height }: Size) =>
+      Math.min(height - 1, Math.max(0, Math.floor(y * height))) * width +
+      Math.min(width - 1, Math.max(0, Math.floor(x * width)));
+    if (answer.kind === 'depth') return answer.map.data[cell(answer.map)];
+    if (answer.kind !== 'people') return null;
+    const person = answer.people.labels[cell(answer.found)];
+    return person < 0 ? null : person;
+  }
+}
+
+/** What pictures said of themselves, and the canvases it is painted on. */
+export class Painting {
+  private readonly answers = new Map<number, Kept>();
+  private readonly surfaces = new Map<number, OffscreenCanvas[]>();
+
+  keep(id: number, answer: PaintedAnswer) {
+    this.answers.set(id, new Kept(answer));
+  }
+
+  forget(id: number) {
+    this.answers.delete(id);
+  }
+
+  told(id: number, x: number, y: number): number | null {
+    return this.answers.get(id)?.told(x, y) ?? null;
+  }
+
+  open(surface: number, canvases: OffscreenCanvas[]) {
+    this.surfaces.set(surface, canvases);
+  }
+
+  close(surface: number) {
+    this.surfaces.delete(surface);
+  }
+
+  /** Paints on canvas `on` of a surface; false when the answer or the surface is gone. */
+  paint(
+    surface: number,
+    on: number,
+    id: number,
+    { what, size, view, color, reach }: PaintJob,
+    shown: () => void,
+  ): boolean {
+    const canvas = this.surfaces.get(surface)?.[on];
+    const kept = this.answers.get(id);
+    if (!canvas || !kept) return false;
+    const { width, height } = view;
+    const paint = paintOf(
+      kept.seen(what, size, view),
+      view,
+      channelsOf(color),
+      reach,
+    );
+    canvas.width = width;
+    canvas.height = height;
+    contextOf(canvas).putImageData(new ImageData(paint, width, height), 0, 0);
+    afterFrame(shown);
+    return true;
+  }
+}

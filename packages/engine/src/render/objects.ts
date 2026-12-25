@@ -205,6 +205,14 @@ async function objectMask(
   };
 }
 
+/** Looks at the whole picture, once: the slow part of what is at any point of it. */
+export async function lookedAtForThings(
+  input: ImageBitmap,
+  status: RenderContext['status'],
+) {
+  await cachedEmbeddings(input, pointView(input), status);
+}
+
 /** The model's square is told where to look to this part of its pixels: a point put back by a crop is the same one. */
 const PARTS = 16;
 

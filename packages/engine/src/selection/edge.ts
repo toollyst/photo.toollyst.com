@@ -236,7 +236,7 @@ export function edgeOf(mask: MaskLevels, view: EdgeView): Uint8Array {
 }
 
 /** Everything within `before` to the left and above and `after` to the right and below, together. */
-function around(
+export function around(
   of: Uint8Array,
   width: number,
   height: number,

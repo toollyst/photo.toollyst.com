@@ -1,4 +1,5 @@
 import type { AreaDraw } from '../render/protocol';
+import type { PaintedAnswer, PaintJob } from '../selection/answers';
 import type { EdgeView, MaskLevels } from '../selection/edge';
 import type { WireAsk } from './wires';
 
@@ -7,9 +8,10 @@ import type { WireAsk } from './wires';
  * (`render/selections.ts`). One only draws the line round a selection
  * (marching ants) on the stage's own canvases, from masks it keeps; the
  * other works out what takes a while (an outline's mask, a mask's levels,
- * the way along an edge), so the line never stops for it. The window hands
- * a mask from one to the other and says when the selection or the view
- * changes; nothing of a frame is its work.
+ * the way along an edge) and paints what a press would select, so the line
+ * never stops for it. The window hands a mask from one to the other and
+ * says when the selection or the view changes; nothing of a frame is its
+ * work.
  */
 
 /** The window asks a selection worker. */
@@ -57,11 +59,28 @@ export type SelectionWorkerRequest =
       /** The screen's pixels to a CSS one: how long its dashes are. */
       ratio: number;
     }
+  /** What a photo's picture said of itself, to paint from, by a number of its own (handed over). */
+  | { type: 'keep-answer'; answer: number; said: PaintedAnswer }
+  | { type: 'forget-answer'; answer: number }
+  /** What a kept answer says is at a point (0–1): which person, how far. */
+  | { type: 'told'; id: number; answer: number; x: number; y: number }
+  /** Two canvases over the photo to paint on, in turn (handed over). */
+  | { type: 'paint-canvases'; surface: number; canvases: OffscreenCanvas[] }
+  | { type: 'paint-close'; surface: number }
+  /** What a press would select, painted for a view on canvas `on`: `shown` once it is there. */
+  | {
+      type: 'paint';
+      surface: number;
+      turn: number;
+      on: number;
+      answer: number;
+      job: PaintJob;
+    }
   /** Whether what is shown marches; still, it stays as it is and nothing is drawn. */
   | { type: 'march'; surface: number; on: boolean };
 
 /** A selection worker tells the window. */
 export type SelectionWorkerMessage =
   | { type: 'reply'; id: number; value?: unknown; error?: string }
-  /** `drawn`: false when the mask was let go before its turn, and nothing was. */
+  /** `drawn`: false when the mask, or the answer, was let go before its turn, and nothing was. */
   | { type: 'shown'; surface: number; turn: number; drawn: boolean };
