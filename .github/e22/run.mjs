@@ -71,6 +71,7 @@ const jobs =
           ['splits', ROWS[0], 512, 341, 2],
           ['splits', ROWS[3], 512, 341, 2],
           ['held', ROWS[3], 512, 341, 2],
+          ['asksOf', '3D star 50 revolved', 512, 341, 2],
           ['patterned', 1024, 683],
         ]
       : [
@@ -78,6 +79,12 @@ const jobs =
           ...ROWS.map((row) => ['held', row, ...F, 3]),
           ['held', LAST, ...F, 3],
           ['patterned', ...F],
+          ...[
+            '3D star 1000 revolved',
+            '3D extruded, artwork on it',
+            'symbols',
+            '3D star 50 revolved',
+          ].map((row) => ['asksOf', row, ...F, 3]),
           ...ROWS.map((row) => ['pictures', row, ...P]),
           ...ROWS.slice(0, 4).map((row) => ['splits', row, ...P, 8]),
           ...[ROWS[1], ROWS[2], ROWS[5], ROWS[4]].map((row) => [

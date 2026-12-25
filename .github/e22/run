@@ -1,7 +1,20 @@
-# What the workflow E-22 speed runs, sourced. The second time: which tiles and
-# boxes are fastest for the faces, now cells about as high share a row of a
-# page, and what a page and each submit take alone.
-node .github/e22/run.mjs grid "$OUT_E22"
+# What the workflow E-22 speed runs, sourced. The third time, the code as it
+# stays (16 px tiles, cells about as high share a row of a page): the page
+# first (criteria 2, 7, 8 and 11), then the bench's rows by turns, the build
+# before (a) and after (b).
+node .github/e22/run.mjs all "$OUT_E22"
+rows='shape;path;pattern;text;graph;symbols;pattern waves 100%;pattern bricks 100%;pattern crosshatch 100%;shape pattern fill 100%;style pattern overlay 100%;graph stacked columns'
+solid='3D ellipse revolved;3D star 50 revolved;3D ellipse beveled, twisted;3D leaf revolved;3D extruded, artwork on it;3D star 50 revolved, whole picture;3D star 1000 revolved'
+turn=0
+for order in 'a b' 'b a' 'a b'; do
+  turn=$((turn + 1))
+  for build in $order; do
+    use $build
+    echo "== $build$turn"
+    more=; [ $build = b ] && more=";$solid"
+    PERF_ONLY=layers PERF_RUNS=3 PERF_SIZES=24mp,preview PERF_ROWS="$rows$more" PERF_FILE="$OUT_E22/$build$turn.json" perf
+  done
+done
 use b
 echo '== asks'
-PERF_ONLY=asks PERF_RUNS=3 PERF_SIZES=24mp PERF_ROWS='graph;symbols;graph stacked columns;3D ellipse revolved;3D star 50 revolved;3D ellipse beveled, twisted;3D leaf revolved;3D extruded, artwork on it;3D star 50 revolved, whole picture;3D star 1000 revolved' PERF_FILE="$OUT_E22/asks.json" perf
+PERF_ONLY=asks PERF_RUNS=3 PERF_SIZES=24mp PERF_ROWS="$rows;$solid" PERF_FILE="$OUT_E22/asks.json" perf

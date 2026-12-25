@@ -17,10 +17,18 @@ import { pathDrawing } from '../../packages/engine/src/layers/path/gpu';
 import { pathVector } from '../../packages/engine/src/layers/path/vector';
 import { shapeDrawing } from '../../packages/engine/src/layers/shape/gpu';
 import { shapeVector } from '../../packages/engine/src/layers/shape/vector';
-import { benchProps } from '../../packages/engine/src/render/bench';
+import {
+  benchProps,
+  gpuContext,
+  gpuLayer,
+} from '../../packages/engine/src/render/bench';
 import { meterDevice } from '../../packages/engine/src/render/bench-memory';
 import { HEAVY_SETTINGS } from '../../packages/engine/src/render/bench-performance';
-import { benchArtOf } from '../../packages/engine/src/render/bench-pictures';
+import {
+  benchArtOf,
+  pictureOf,
+} from '../../packages/engine/src/render/bench-pictures';
+import { watchSubmits } from '../../packages/engine/src/render/bench-submits';
 import { CoverCanvas, clipped } from '../../packages/engine/src/render/drawing';
 import {
   drawFacePages,
@@ -29,12 +37,14 @@ import {
 } from '../../packages/engine/src/render/face-pages';
 import { gpuDevice } from '../../packages/engine/src/render/gpu/device';
 import { drawnPicture } from '../../packages/engine/src/render/gpu/drawing';
+import { forgetKeptDrawings } from '../../packages/engine/src/render/gpu/kept-drawings';
 import { builtInPatternPicture } from '../../packages/engine/src/render/gpu/paint';
 import {
   closePicture,
   emptyPool,
   floatsOf,
   levelsOf,
+  pictureOfBitmap,
 } from '../../packages/engine/src/render/gpu/picture';
 import { workingBytes } from '../../packages/engine/src/render/memory-budget';
 import { normalizeProps } from '../../packages/engine/src/schema';
@@ -528,6 +538,59 @@ async function pageAlone(name: string, w: number, h: number) {
   return { name, w, pages, 'each alone, ms': took };
 }
 
+/**
+ * A row's submits each alone, as `performance-asks` times them, and with
+ * each how late the page's own clock was meanwhile: a page busy (a
+ * collection of what it threw away) hears late that the GPU is done.
+ */
+async function asksOf(name: string, w: number, h: number, runs: number) {
+  const device = await gpuDevice();
+  const image = { width: w, height: h };
+  const row = HEAVY_SETTINGS.find((each) => each.name === name);
+  const kind = row?.kind ?? name;
+  const layer = gpuLayer(kind, { ...benchProps(kind), ...row?.given })!;
+  const input = pictureOfBitmap(device, pictureOf(w, h));
+  const context = gpuContext(device, null, 1, image);
+  const out: any[] = [];
+  let made = await layer(input, context);
+  closePicture(device, made);
+  for (let run = 0; run < runs; run++) {
+    forgetKeptDrawings();
+    let late = 0;
+    let at = now();
+    const beats: [number, number][] = [];
+    const { port1, port2 } = new MessageChannel();
+    let going = true;
+    port1.onmessage = () => {
+      const t = now();
+      if (t - at > 8) beats.push([tenth(at), tenth(t - at)]);
+      late = Math.max(late, t - at);
+      at = t;
+      if (going) port2.postMessage(0);
+    };
+    const watch = watchSubmits(device, true);
+    made = await layer(input, context);
+    at = now();
+    port2.postMessage(0);
+    const began = now();
+    await watch.stop();
+    going = false;
+    closePicture(device, made);
+    const holds = watch.holds().map((hold, i) => ({ i, ...hold }));
+    holds.sort((a, b) => b.ms - a.ms);
+    out.push({
+      submits: holds.length,
+      longest: holds.slice(0, 4).map(({ i, ms, of }) => `${i} ${of} ${ms}`),
+      took: tenth(now() - began),
+      late: beats
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([from, ms]) => `${tenth(from - began)}+${ms}`),
+    });
+  }
+  return { name, w, runs: out };
+}
+
 /** The same for a built-in pattern's largest repeat. */
 async function patterned(w: number, h: number) {
   const device = await gpuDevice();
@@ -566,6 +629,7 @@ Object.assign(globalThis, {
   splits,
   held,
   grid,
+  asksOf,
   pageAlone,
   patterned,
 });
