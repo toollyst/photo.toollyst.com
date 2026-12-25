@@ -20,6 +20,14 @@ import {
  */
 
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
+/** Undone, and the box is round what is selected again: until then a hand does nothing to it. */
+async function undone(page: Page) {
+  await undo(page);
+  await expect(page.locator('[data-transform-area]')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+}
 const number = (page: Page, name: string) =>
   ui(page).column.getByRole('textbox', { name, exact: true });
 const handle = (page: Page, name: string) =>
@@ -138,20 +146,20 @@ test('by its box: a corner in its shape, ⇧ free, ⌥ from the middle, turned a
   await page.mouse.up();
   await edgeThere(page);
   near((await maskOf(page))?.box, [300, 200, 360, 240], 2);
-  await undo(page);
+  await undone(page);
   expect((await maskOf(page))?.box).toEqual([300, 200, 300, 200]);
 
   await page.keyboard.down('Shift');
   await pull(page, [await at(600, 400), await at(660, 410)]);
   await page.keyboard.up('Shift');
   near((await maskOf(page))?.box, [300, 200, 360, 210], 2);
-  await undo(page);
+  await undone(page);
 
   await page.keyboard.down('Alt');
   await pull(page, [await at(600, 400), await at(630, 420)]);
   await page.keyboard.up('Alt');
   near((await maskOf(page))?.box, [270, 180, 360, 240], 2);
-  await undo(page);
+  await undone(page);
 
   // Moved by its inside; ⇧ pressed on the way holds it level.
   const [from, to] = [await at(450, 300), await at(520, 312)];
@@ -163,14 +171,14 @@ test('by its box: a corner in its shape, ⇧ free, ⌥ from the middle, turned a
   await page.keyboard.up('Shift');
   await page.mouse.up();
   const moved = (await maskOf(page))?.box ?? [];
-  expect(Math.abs(moved[0] - 371)).toBeLessThanOrEqual(3);
-  await undo(page);
+  near(moved, [371, 200, 300, 200], 3);
+  await undone(page);
 
   // Turned a quarter by its number, a corner then goes along the turn.
   await type(page, 'Angle', 90);
   near((await maskOf(page))?.box, [350, 150, 200, 300], 1);
   await expect(number(page, 'Angle')).toHaveValue('90');
-  await undo(page);
+  await undone(page);
   await expect(number(page, 'Angle')).toHaveValue('0');
   expect((await maskOf(page))?.digest).toBe(first?.digest);
 
@@ -179,7 +187,7 @@ test('by its box: a corner in its shape, ⇧ free, ⌥ from the middle, turned a
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowDown');
   near((await maskOf(page))?.box, [303, 210, 300, 200], 0);
-  await undo(page);
+  await undone(page);
   expect((await maskOf(page))?.digest).toBe(first?.digest);
   await expect(undoOn(page)).toBeVisible();
   expect(await steps()).toBe(before);

@@ -67,6 +67,8 @@ export function TransformStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   const [dragged, setDragged] = useState<TurnedBox | null>(null);
   const from = useRef<{ area: Area; box: TurnedBox } | null>(null);
   const latest = useRef<TurnedBox | null>(null);
+  /** The press on now began on a box of what is no more selected (undone just before): it does nothing. */
+  const late = useRef(false);
   // The last box there was stays until the next is known.
   const [shown, setShown] = useState(now);
   if (now && now !== shown && now.area !== shown?.area) setShown(now);
@@ -86,6 +88,7 @@ export function TransformStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   const onChange = (placement: Placement) => {
     const to = toBox(placement, frame);
     const start = from.current;
+    if (late.current || (!start && !now)) return;
     if (!start) {
       // A key: an edit of its own, those one after another one undo.
       shapeSelection(photoId, mapBetween(at.box, to), {
@@ -100,10 +103,12 @@ export function TransformStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   };
   const onDrag = (on: boolean, done: boolean) => {
     if (on) {
-      from.current = at;
+      late.current = !now;
+      from.current = now;
       latest.current = null;
       return;
     }
+    late.current = false;
     const start = from.current;
     const to = latest.current;
     from.current = null;
@@ -118,7 +123,12 @@ export function TransformStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   };
 
   return (
-    <div ref={root} data-transform-area="" className="absolute inset-0">
+    <div
+      ref={root}
+      data-transform-area=""
+      aria-busy={!now}
+      className="absolute inset-0"
+    >
       <TransformHandles
         placement={toPlacement(dragged ?? at.box, frame)}
         image={frame}
