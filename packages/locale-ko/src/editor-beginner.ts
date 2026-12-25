@@ -548,7 +548,7 @@ export const editorBeginner: Messages = {
   'View: {name}': '보기: {name}',
   'Next view of the edge': '다음 가장자리 보기',
   'Before refining, while held': '누르는 동안 다듬기 전',
-  'Edge before refining, while held': '누르는 동안 다듬기 전 가장자리',
+  'Edge before, while held': '누르는 동안 전의 가장자리',
   'What the brush does': '붓이 하는 일',
   'Find the edge again': '다시 찾기',
   'Put the first edge back': '되돌리기',

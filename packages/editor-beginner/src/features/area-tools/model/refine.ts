@@ -31,7 +31,7 @@ export const REFINE_KEYS = {
   look: { id: 'refine.look', what: msg('Next view of the edge'), keys: ['f'] },
   before: {
     id: 'refine.before',
-    what: msg('Edge before refining, while held'),
+    what: msg('Edge before, while held'),
     keys: ['p'],
   },
 } satisfies Record<string, KeyCommand>;
