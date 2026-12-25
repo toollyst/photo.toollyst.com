@@ -421,6 +421,12 @@ const READ: Record<
       const plain = png('plain.png', () => [120, 120, 130]);
       const photoId = await openFromDisk(page, plain);
       await idle(page);
+      // Under it, what never sees it.
+      await addLayer(page, 'layer:adjust', {
+        exposure: 5,
+        mask: 'area',
+        maskSelection: area({ kind: 'depth', near: 0, far: 40, feather: 10 }),
+      });
       await putOnDisk(page, file);
       await addByTyping(page, 'from your files');
       const over = async () =>
@@ -453,16 +459,18 @@ for (const [said, { file, open }] of Object.entries(READ)) {
       ).map((color) => Math.max(...color) - Math.min(...color) < 12);
     expect(await grayAt()).toEqual([true, false]);
     await answersSaved(page, photoId, 1);
-    const runs = model.all();
+    const { subject, ...others } = model.runs;
     await reopened(page);
     expect(await grayAt()).toEqual([true, false]);
-    expect(model.all()).toBe(runs);
+    expect(model.runs).toEqual({ subject, ...others });
 
     await putOnDisk(page, file(squareAt(0.6)));
     await reopened(page);
     expect(await failing(page, photoId)).toEqual([]);
     expect(await grayAt()).toEqual([false, true]);
-    expect(model.all()).toBeGreaterThan(runs);
+    const { subject: now, ...rest } = model.runs;
+    expect(now).toBeGreaterThan(subject);
+    expect(rest).toEqual(others);
   });
 }
 
