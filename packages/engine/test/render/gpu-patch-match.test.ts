@@ -403,7 +403,7 @@ describe('the GPU fill', () => {
       expect(dispatched.filter((k) => k === 'halve').length).toBeGreaterThan(1);
       // It asks the GPU for the steps' kernels, copies and submits, in
       // their order, and begins a pass only after one of the latter two:
-      // on a Mac beginning one takes longer than many a kernel in it.
+      // on macOS 15 beginning one takes longer than many a kernel in it.
       expect(asked).toEqual(askedOf(width, height, box, sampled, avoids, seed));
       expect(passes).toEqual(between(asked));
       let changed = 0;

@@ -798,10 +798,11 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
  * The kernels on a device: run in one command encoder (`flush` sends it),
  * each one's uniforms a small buffer of their own. They share a compute
  * pass until a copy or a submit: a fill runs up to a thousand of them, many
- * with little to do, and beginning a pass for each takes a Mac longer than
- * that (docs/build/items/E-18.md, E-24.md). A kernel still sees all that
- * the ones before it wrote: WebGPU orders a pass's dispatches as it does
- * passes. What is let go is destroyed once the work using it is sent.
+ * with little to do, and on macOS 15 beginning a pass for each takes
+ * longer than that (on 26 no longer; docs/build/items/E-18.md, E-24.md).
+ * A kernel still sees all that the ones before it wrote: WebGPU orders a
+ * pass's dispatches as it does passes. What is let go is destroyed once
+ * the work using it is sent.
  */
 export class GpuRunner implements Runner<GpuGrid> {
   private encoder: GPUCommandEncoder;
