@@ -1,6 +1,7 @@
 import { forgetSpill, reading, retire } from './cache';
 import { drewNow } from './drew';
 import { encodeOutput } from './export/output';
+import { handMoved } from './hand';
 import { showPart } from './part';
 import { chainsOf, failuresOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
@@ -69,6 +70,7 @@ export async function run(
   const live = () => photo.revision === revision && !photo.dropped;
   if (!live()) return;
   photo.used = tick();
+  if (settleMs > 0) handMoved();
 
   const chains = chainsOf(steps);
   photo.jobs = steps;

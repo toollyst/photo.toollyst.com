@@ -192,18 +192,30 @@ try {
       [...window.__long],
     ]);
     await page.mouse.up();
-    const gaps = drawn
+    const each = drawn
       .slice(1)
-      .map((at, i) => at - drawn[i])
-      .filter((gap) => gap > 1)
-      .sort((a, b) => a - b);
+      .map((at, i) => [at, at - drawn[i]])
+      .filter(([, gap]) => gap > 1);
+    const gaps = each.map(([, gap]) => gap).sort((a, b) => a - b);
     const at = (share) =>
       Math.round(gaps[Math.floor((gaps.length - 1) * share)]);
+    // The longest in each second, to see a tile that was at the model end.
+    const seconds = Array.from({ length: Math.ceil(ms / 1000) }, (_, k) =>
+      Math.round(
+        Math.max(
+          0,
+          ...each
+            .filter(([t]) => Math.floor((t - drawn[0]) / 1000) === k)
+            .map(([, gap]) => gap),
+        ),
+      ),
+    );
     return {
       pictures: drawn.length,
       p50: at(0.5),
       p95: at(0.95),
       most: at(1),
+      seconds,
       longTasks: long.length,
       longest: Math.round(Math.max(0, ...long)),
     };
@@ -249,19 +261,15 @@ try {
     'from the switch to its fourth tile, the download with it',
     `${((Date.now() - from) / 1000).toFixed(1)} s`,
   );
-  // Exposure while it works.
-  const busy = [];
-  const before = steps.at(-1).done;
-  busy.push(await drag(DRAG));
-  await follow(before + 1);
-  say(
-    'exposure while the model runs',
-    busy[0],
-    'tiles done by then',
-    steps.at(-1).done,
-  );
-  busy.push(await drag(DRAG));
-  say('again', busy[1]);
+  // Exposure while it works, a tile just begun each time.
+  for (let turn = 0; turn < 3; turn++) {
+    const done = steps.at(-1).done;
+    say('exposure while the model runs', await drag(DRAG));
+    await follow(done + 1);
+    say('tiles meanwhile', steps.at(-1).done - done);
+    await follow(done + 3);
+  }
+  const mid = { at: Date.now(), ...(await progress()) };
   await follow();
   const end = Date.now();
   await idle();
@@ -281,12 +289,16 @@ try {
       left === undefined ? null : Math.round(left),
     ]),
   );
-  if (told) {
+  for (const [when, said] of [
+    ['first told (the drags came after)', told],
+    ['told after the drags', mid],
+  ]) {
+    if (!said) continue;
     say(
-      'first told',
-      `${Math.round(told.left)} s left at ${told.done} of ${told.total}`,
+      when,
+      `${Math.round(said.left)} s left at ${said.done} of ${said.total}`,
       'it took',
-      `${((end - told.at) / 1000).toFixed(1)} s`,
+      `${((end - said.at) / 1000).toFixed(1)} s`,
     );
   }
 } finally {

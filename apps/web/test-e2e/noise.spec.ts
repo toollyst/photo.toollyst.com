@@ -21,6 +21,7 @@ import {
   open,
   panelOf,
   pickAt,
+  sliderOf,
   takeDropper,
   undoOnce,
 } from './develop';
@@ -45,6 +46,7 @@ import {
   wrappedLabels,
 } from './fixtures';
 import { standInDownloads } from './found-downloads';
+import { longTasks, watchTasks } from './lut';
 
 /*
  * AI noise reduction in the develop panel (docs/build/items/S-14.md): turned
@@ -310,6 +312,34 @@ test.describe('at work on 24 MP', () => {
       .toBe(2);
     await expect(pill(page)).toContainText('2 of 132');
 
+    // While a value is moved the model gets no tile, which would hold the
+    // GPU for seconds: the one there comes back, the next goes after.
+    await dragSlider(page, 'Exposure', 0.6, { up: false });
+    const track = await sliderOf(page, 'Exposure').boundingBox();
+    if (!track) throw new Error('not laid out');
+    const there = model.tiles.length;
+    model.let(3);
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.move(
+        track.x + track.width * (i % 2 ? 0.6 : 0.7),
+        track.y + 4,
+      );
+      await page.waitForTimeout(100);
+    }
+    expect(model.tiles).toHaveLength(there);
+    await page.mouse.up();
+    await expect.poll(() => model.tiles.length).toBeGreaterThan(there);
+
+    // Tiles come and go off the window: nothing holds it up.
+    await watchTasks(page);
+    model.let(5);
+    await expect
+      .poll(async () => (await progressOf(page, await idOf(page)))?.done, {
+        timeout: 30_000,
+      })
+      .toBe(10);
+    expect(await longTasks(page)).toEqual([]);
+
     // The white balance dropper is answered now, not in minutes.
     await takeDropper(page);
     await pickAt(page, [0.5, 0.5]);
@@ -358,11 +388,11 @@ test.describe('at work on 24 MP', () => {
     await expect(pill(page)).toHaveCount(0, { timeout: 300 });
     await expect(aiNoise(page)).not.toBeChecked();
     await expect.poll(changed, { timeout: 2000 }).toBeLessThan(0.5);
-    // The two already at the model go through it, and no other.
+    // The one at the model goes through it, and no other.
     model.let();
     expect(await colorsAt(page, [[0.3, 0.3]])).toEqual(before);
     await page.waitForTimeout(500);
-    expect(model.tiles.length).toBeLessThanOrEqual(20 + 2);
+    expect(model.tiles.length).toBeLessThanOrEqual(20 + 1);
     expect((await valuesOf(page, 'layer:denoise'))?.strength).toBe(60);
     // One undo brings it back, where it was.
     await undoOnce(page);
@@ -426,10 +456,16 @@ test.describe('at work on 24 MP', () => {
     // The person edits the photo themselves: what was proposed for it goes.
     await add(page, 'layer:adjust', { exposure: 5 });
     await expect(pill(page)).toHaveCount(0);
-    // The two at the model go through it, and no other.
+    // The one at the model goes through it, and no other.
     model.let();
     await page.waitForTimeout(1000);
-    expect(model.tiles.length).toBeLessThanOrEqual(COPY_TILES + 2);
+    expect(model.tiles.length).toBeLessThanOrEqual(COPY_TILES + 1);
+    // What was drawn for it is the photo's too, taken as it is or by hand.
+    await openGroup(page, 'Noise');
+    await aiNoise(page).click();
+    await expect(aiNoise(page)).toBeChecked();
+    await idle(page);
+    expect(model.tiles).toHaveLength(COPY_TILES + FULL_TILES);
   });
 });
 

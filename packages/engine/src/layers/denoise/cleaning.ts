@@ -3,6 +3,7 @@ import type { Size } from '../../core/types';
 import { breath } from '../../render/breath';
 import { pin, unpin } from '../../render/cache';
 import { createCanvas } from '../../render/canvas';
+import { handStill } from '../../render/hand';
 import {
   isWhole,
   keepPiece,
@@ -29,7 +30,7 @@ import { nextTile, TilePace } from './tile-order';
  * (`render/model-pictures.ts`), and it goes on from there when asked again.
  */
 
-/** Tiles at the model at once: the next one waits there while the last is drawn, so the model never does. */
+/** Tiles taken at once: the next one is ready while the model draws the last, so the model never waits for it. */
 const AHEAD = 2;
 
 /** Who wants a picture without its noise. */
@@ -64,6 +65,8 @@ const asks = new Set<Ask>();
 const sent = new Map<ModelPicture, Set<number>>();
 const pace = new TilePace();
 let out = 0;
+/** The tile at the model, one at a time: the next goes once it is back. */
+let atModel: Promise<unknown> = Promise.resolve();
 /** What the model is doing, for those who wait on it. */
 let doing = REDUCING;
 /** What went wrong with a picture's tiles, for the layer it did for. */
@@ -144,6 +147,9 @@ function drop(ask: Ask, error: unknown = STALE) {
   for (const { reject } of ask.waiting) reject(error);
 }
 
+const isWanted = (picture: ModelPicture) =>
+  [...asks].some((each) => each.picture === picture && each.wanted());
+
 /** Sends tiles to the model while there are any and it has room. */
 function pump() {
   for (const each of asks) if (!each.wanted()) drop(each);
@@ -168,13 +174,22 @@ async function send(ask: Ask, tile: Tile, index: number) {
   const at = sent.get(picture) ?? new Set();
   sent.set(picture, at.add(index));
   out++;
-  const started = performance.now();
   try {
     const planes = planesOf(input, tile);
     const { clean, opened } = await openDenoiser(say);
     if (opened) pace.opened();
-    const drawn = await clean(planes);
-    pace.landed(started, performance.now());
+    const drawing = atModel.then(async () => {
+      // It holds the GPU for seconds: not while a hand moves a value.
+      await handStill();
+      if (!isWanted(picture)) return null;
+      const started = performance.now();
+      const drawn = await clean(planes);
+      pace.landed(started, performance.now());
+      return drawn;
+    });
+    atModel = drawing.catch(() => {});
+    const drawn = await drawing;
+    if (!drawn) return;
     keepPiece(picture, index, bytesOfTile(drawn, tile));
     await landed(picture, tile);
   } catch (error) {
