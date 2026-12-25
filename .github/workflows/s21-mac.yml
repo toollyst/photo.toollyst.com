@@ -1,0 +1,27 @@
+# One question for a Mac's GPU (docs/build/items/S-21.md): whether SAM's
+# decoder takes a point with an empty box on WebGPU as it does on the CPU.
+# No build of the app. Run only when `.github/s21/run.mjs` changes, in a
+# group of its own, so no CI run waits for it. Gone once it is read.
+name: S-21 decoder
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/s21/run.mjs']
+
+concurrency:
+  group: s21-mac
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - run: node .github/s21/run.mjs
