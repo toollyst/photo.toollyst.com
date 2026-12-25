@@ -42,7 +42,12 @@ test('a layer that changes no pixel had nothing to do', async ({ page }) => {
 });
 
 test('the retouching rows each have something to do', async ({ page }) => {
-  type Heavy = { name: string; kind: string; given: object; work?: string };
+  type Heavy = {
+    name: string;
+    kind: string;
+    given: { strokes?: object[] };
+    work?: string;
+  };
   const { heavy } = await gate<{ heavy: Heavy[] }>(
     page,
     'performance-plan',
@@ -58,6 +63,7 @@ test('the retouching rows each have something to do', async ({ page }) => {
     'move large hole',
     'move person, plane',
     'heal 100 spots',
+    'heal spot 20 %',
     'red-eye pet',
     'red-eye pet, bright sky',
     'red-eye, red dress',
@@ -69,7 +75,10 @@ test('the retouching rows each have something to do', async ({ page }) => {
       { kind, engine: 'gpu', runs: 1, given, work, width: 240, height: 160 },
     );
     expect(passthrough, name).toBe(false);
-    if (kind === 'heal') expect(strokes, name).toEqual([100, 100]);
+    if (kind === 'heal') {
+      const painted = given.strokes?.length;
+      expect(strokes, name).toEqual([painted, painted]);
+    }
   }
 });
 

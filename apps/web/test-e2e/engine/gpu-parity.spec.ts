@@ -791,7 +791,7 @@ test('the layers that copy match their strokes and areas worked out in floats', 
   console.log(JSON.stringify(apart));
   for (const [kind, count] of [
     ['clone', 4],
-    ['heal', 3],
+    ['heal', 5],
     ['patch', 6],
   ] as const) {
     const cases = Object.keys(apart).filter((key) =>

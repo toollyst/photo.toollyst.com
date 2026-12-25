@@ -418,6 +418,14 @@ export const HEAVY_SETTINGS: {
       })),
     },
   },
+  // And one as large as such a brush gets, from the whole picture round it.
+  {
+    name: 'heal spot 20 %',
+    kind: 'heal',
+    given: {
+      strokes: [{ erase: false, size: 20, soft: 30, points: [0.5, 0.5] }],
+    },
+  },
   // Eyes found in the whole picture, with nothing else bright (or red) in
   // it, and with much that is.
   {
@@ -1049,14 +1057,14 @@ async function layerAsks({
   };
   try {
     for (let run = 0; run < warmups; run++) await watched(false);
-    let seen = { submits: 0, readBytes: 0 };
+    let seen = { submits: 0, readBytes: 0, reads: 0, largestRead: 0 };
     for (let run = 0; run < runs; run++) {
-      const { submits, readBytes, ...together } = await watched(false);
+      const { longest: most, holds: _, ...counted } = await watched(false);
       const alone = await watched(true);
-      longest.push(together.longest);
+      longest.push(most);
       longestApart.push(alone.longest);
       holds.push(alone.holds);
-      seen = { submits, readBytes };
+      seen = counted;
     }
     return {
       longest,

@@ -78,6 +78,8 @@ describe('a device watched', () => {
     expect(await watch.stop()).toMatchObject({
       submits: 2,
       readBytes: 64 + 48,
+      reads: 2,
+      largestRead: 64,
     });
     expect(device.queue.submit).toBe(submit);
     expect(device.createBuffer).toBe(createBuffer);

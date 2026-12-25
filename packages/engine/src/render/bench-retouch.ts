@@ -77,6 +77,7 @@ const STROKES = {
   copy: { erase: false, size: 10, soft: 50, points: [0.3, 0.4, 0.5, 0.45] },
   back: { erase: true, size: 5, soft: 0, points: [0.38, 0.42, 0.45, 0.43] },
   dab: { erase: false, size: 6, soft: 30, points: [0.62, 0.55] },
+  large: { erase: false, size: 20, soft: 30, points: [0.5, 0.5] },
 };
 
 /** Each layer's cases. */
@@ -129,6 +130,19 @@ export const RETOUCH_CASES: Record<string, Case[]> = {
       given: {
         ...FLOOR,
         strokes: [{ ...STROKES.copy, from: { x: 0.45, y: 0.8 } }],
+      },
+    },
+    { input: 'photo', given: { strokes: [STROKES.large] } },
+    // Spots over each other, with a stroke taken back among them.
+    {
+      input: 'photo',
+      given: {
+        strokes: [
+          STROKES.dab,
+          { ...STROKES.dab, points: [0.65, 0.57] },
+          { ...STROKES.back, points: [0.6, 0.55, 0.67, 0.56] },
+          { ...STROKES.dab, points: [0.63, 0.52] },
+        ],
       },
     },
   ],

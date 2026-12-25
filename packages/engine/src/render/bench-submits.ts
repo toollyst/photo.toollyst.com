@@ -62,6 +62,10 @@ export type SubmitsSeen = {
   longest: number;
   /** Bytes of the buffers read back, all of them together. */
   readBytes: number;
+  /** How many times one was read back, each waited for. */
+  reads: number;
+  /** Bytes of the largest read. */
+  largestRead: number;
 };
 
 /**
@@ -163,7 +167,7 @@ export function watchSubmits(device: GPUDevice, apart = false) {
   const { createBuffer, createCommandEncoder } = device;
   const turns = apart ? oneAtATime(queue) : null;
   const ends: Promise<Submitted>[] = [];
-  let readBytes = 0;
+  const read = { readBytes: 0, reads: 0, largestRead: 0 };
   let holds: Hold[] = [];
   const labels = new WeakMap<GPUCommandBuffer, string>();
   device.createCommandEncoder = (descriptor) => {
@@ -192,7 +196,9 @@ export function watchSubmits(device: GPUDevice, apart = false) {
     if (descriptor.usage & BUFFER.MAP_READ) {
       const map = buffer.mapAsync;
       buffer.mapAsync = (mode, offset = 0, size = descriptor.size - offset) => {
-        readBytes += size;
+        read.readBytes += size;
+        read.reads++;
+        read.largestRead = Math.max(read.largestRead, size);
         return map.call(buffer, mode, offset, size);
       };
     }
@@ -208,7 +214,7 @@ export function watchSubmits(device: GPUDevice, apart = false) {
       return {
         submits: holds.length,
         longest: longestOf(holds).ms,
-        readBytes,
+        ...read,
       };
     },
     /** How long each submit held the GPU, once stopped. */
