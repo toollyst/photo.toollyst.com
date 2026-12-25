@@ -1,13 +1,7 @@
-import {
-  type Lut,
-  readSwatchFile,
-  type Size,
-  type SwatchEntry,
-} from '@photo/engine';
+import { readSwatchFile, type Size, type SwatchEntry } from '@photo/engine';
 import { byPath, inPickedFolder, OPENABLE_EXTENSIONS } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
-  addAsset,
   createPhoto,
   isProjectFile,
   type OpenedSmaller,
@@ -30,7 +24,7 @@ import {
   OPENABLE_IMAGE_ACCEPT,
   RAW_EXTENSIONS,
 } from '../../../shared/lib/image';
-import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
+import { isLutFile } from '../../../shared/lib/lut-file';
 import { pickFiles } from '../../../shared/lib/pick-files';
 import { rawToPng } from '../../../shared/lib/raw';
 import { isVideoFile } from '../../../shared/lib/video-frames';
@@ -48,48 +42,37 @@ import { openVideoFiles } from './open-video';
 /** How long opening may take before it says so. */
 const SLOW_OPEN_MS = 400;
 
-let lutHandler: ((lut: Lut) => void) | null = null;
+let lutHandler: ((files: File[]) => unknown) | null = null;
 
 /**
- * What a `.cube` file opened with photos does, set by the workspace: put the
- * LUT on the photos. Returns a function that stops handling them.
+ * What `.cube` files opened do, set by the workspace: the LUTs go on the
+ * photo shown, or among those the person keeps. Returns a function that
+ * stops handling them.
  */
-export function handleLutFiles(handler: (lut: Lut) => void) {
+export function handleLutFiles(handler: (files: File[]) => unknown) {
   lutHandler = handler;
   return () => {
     if (lutHandler === handler) lutHandler = null;
   };
 }
 
-/** Gives each LUT file to the workspace once the photos are open. */
+/** Gives the LUT files to the workspace once the photos are open. */
 async function openLuts(files: File[]) {
-  for (const file of files) {
-    if (!lutHandler || !usePhotoStore.getState().order.length) {
-      toast.add({
-        type: 'info',
-        title: translate('Open a photo first'),
-        description: translate(
-          'Then drop {name} again to put its colors on the photo.',
-          { name: shortenMiddle(file.name) },
-        ),
-      });
-      continue;
-    }
-    try {
-      lutHandler(await lutFromFile(file, addAsset));
-    } catch (error) {
-      toast.add({
-        type: 'error',
-        title: translate('Couldn’t read {name}', {
-          name: shortenMiddle(file.name),
-        }),
-        description:
-          error instanceof Error
-            ? error.message
-            : translate('It is not a .cube file.'),
-      });
-    }
-  }
+  if (files.length) await lutHandler?.(files);
+}
+
+let folderHandler: (() => boolean) | null = null;
+
+/**
+ * What a folder dropped does, set by the workspace: it says how a folder is
+ * put in where one can be, and whether it did. Returns a function that
+ * stops handling them.
+ */
+export function handleDroppedFolders(handler: () => boolean) {
+  folderHandler = handler;
+  return () => {
+    if (folderHandler === handler) folderHandler = null;
+  };
 }
 
 let swatchHandler: ((swatches: SwatchEntry[]) => number) | null = null;
@@ -176,52 +159,12 @@ async function openProjects(files: File[]): Promise<string[]> {
 }
 
 /**
- * Adds photos to the workspace and opens the last one. A `.cube` LUT file
- * among them goes on the photos; a project file (.toollyst) opens as a
- * photo with its layers, an SVG file as a canvas with its drawing as
- * layers, a Photoshop file (.psd) as a canvas with its layers, a PDF as a
- * canvas a page with its drawing as layers, a video as a canvas with its
- * clip; a sound goes on the photo shown, on its video timeline, and a font
- * file is held by it for its text. Returns
- * the new photo ids.
+ * Reads picture files as photos, not yet added, saying what it is doing
+ * when it takes a while and which it couldn't open.
  */
-export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
-  const all = [...files];
-  const luts = all.filter(isLutFile);
-  const swatchFiles = all.filter(isSwatchFile);
-  const projects = all.filter(isProjectFile);
-  const svgs = all.filter(isSvgFile);
-  const psds = all.filter(isPsdFile);
-  const pdfs = all.filter(isPdfFile);
-  const sounds = all.filter(isAudioFile);
-  const fonts = all.filter(isFontFile);
-  const videos = all.filter((file) => isVideoFile(file) && !isAudioFile(file));
-  const list = all.filter(
-    (file) =>
-      !isLutFile(file) &&
-      !isSwatchFile(file) &&
-      !isProjectFile(file) &&
-      !isSvgFile(file) &&
-      !isPsdFile(file) &&
-      !isPdfFile(file) &&
-      !isVideoFile(file) &&
-      !isAudioFile(file) &&
-      !isFontFile(file),
-  );
-  const opened = [
-    ...(await openProjects(projects)),
-    ...(await openSvgFiles(svgs)),
-    ...(await openPsdFiles(psds)),
-    ...(await openPdfFiles(pdfs)),
-    ...(await openVideoFiles(videos)),
-  ];
-  if (!list.length) {
-    await openLuts(luts);
-    await openSwatches(swatchFiles);
-    await openAudioFiles(sounds);
-    await openFontFiles(fonts);
-    return opened;
-  }
+async function readPhotos(
+  list: File[],
+): Promise<{ photos: Photo[]; scaled: OpenedSmaller[] }> {
   const supported = list.filter(isPhotoFile);
   const skipped = list.length - supported.length;
   if (skipped > 0) {
@@ -308,6 +251,68 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   }
   clearTimeout(slow);
   if (busy) toast.close(busy);
+  return { photos, scaled };
+}
+
+/**
+ * Opens picture files beside the photo shown, which stays in front: they
+ * are among the open photos. Returns their ids.
+ */
+export async function openBeside(files: Iterable<File>): Promise<string[]> {
+  const { photos, scaled } = await readPhotos([...files]);
+  usePhotoStore.getState().addPhotos(photos, { open: 'behind' });
+  tellOpenedSmaller(scaled);
+  return photos.map((photo) => photo.id);
+}
+
+/**
+ * Adds photos to the workspace and opens the last one. A `.cube` LUT file
+ * among them goes on the photo shown, or among the LUTs kept; a project
+ * file (.toollyst) opens as a photo with its layers, an SVG file as a
+ * canvas with its drawing as layers, a Photoshop file (.psd) as a canvas
+ * with its layers, a PDF as a canvas a page with its drawing as layers, a
+ * video as a canvas with its clip; a sound goes on the photo shown, on its
+ * video timeline, and a font file is held by it for its text. Returns the
+ * new photo ids.
+ */
+export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
+  const all = [...files];
+  const luts = all.filter(isLutFile);
+  const swatchFiles = all.filter(isSwatchFile);
+  const projects = all.filter(isProjectFile);
+  const svgs = all.filter(isSvgFile);
+  const psds = all.filter(isPsdFile);
+  const pdfs = all.filter(isPdfFile);
+  const sounds = all.filter(isAudioFile);
+  const fonts = all.filter(isFontFile);
+  const videos = all.filter((file) => isVideoFile(file) && !isAudioFile(file));
+  const list = all.filter(
+    (file) =>
+      !isLutFile(file) &&
+      !isSwatchFile(file) &&
+      !isProjectFile(file) &&
+      !isSvgFile(file) &&
+      !isPsdFile(file) &&
+      !isPdfFile(file) &&
+      !isVideoFile(file) &&
+      !isAudioFile(file) &&
+      !isFontFile(file),
+  );
+  const opened = [
+    ...(await openProjects(projects)),
+    ...(await openSvgFiles(svgs)),
+    ...(await openPsdFiles(psds)),
+    ...(await openPdfFiles(pdfs)),
+    ...(await openVideoFiles(videos)),
+  ];
+  if (!list.length) {
+    await openLuts(luts);
+    await openSwatches(swatchFiles);
+    await openAudioFiles(sounds);
+    await openFontFiles(fonts);
+    return opened;
+  }
+  const { photos, scaled } = await readPhotos(list);
   usePhotoStore.getState().addPhotos(photos);
   tellOpenedSmaller(scaled);
   await openLuts(luts);
@@ -440,6 +445,10 @@ export async function openPhotosFromPicker(): Promise<string[]> {
  * out what finds them again (a browser's file handles) only then.
  */
 export function openDroppedFiles(transfer: DataTransfer): Promise<string[]> {
+  const folder = [...transfer.items].some(
+    (item) => item.webkitGetAsEntry?.()?.isDirectory,
+  );
+  if (folder && folderHandler?.()) return Promise.resolve([]);
   return photoSources()
     .dropped(transfer)
     .catch(() => [...transfer.files])

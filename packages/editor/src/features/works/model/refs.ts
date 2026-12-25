@@ -1,5 +1,5 @@
 import { documentAssets } from '@photo/doc';
-
+import { keptLutRefs } from '../../../entities/lut';
 import {
   assetOrigin,
   type Photo,
@@ -12,8 +12,9 @@ import { photoSources } from '../../../shared/platform';
 /*
  * The device's references to the person's files are shared: two works can
  * refer to the same photo, a picture can be on several (on the desktop a
- * reference is the file's path). One is let go only when no kept work and
- * no open photo still refers to it.
+ * reference is the file's path), and so can a LUT the person keeps. One is
+ * let go only when no kept work, no open photo and no kept LUT still refers
+ * to it.
  */
 
 /**
@@ -56,10 +57,11 @@ export async function forgetUnusedRefs(
   const asked = new Set([...refs].filter((ref): ref is string => !!ref));
   if (!asked.size) return;
   const kept = await keptWorkRefs();
-  // A work that can't be read may still need any of them: keep them all.
-  if (!kept) return;
+  const luts = await keptLutRefs();
+  // What can't be read may still need any of them: keep them all.
+  if (!kept || !luts) return;
   const used = heldRefs(new Set(leaving));
-  for (const ref of kept) used.add(ref);
+  for (const ref of [...kept, ...luts]) used.add(ref);
   for (const ref of asked) {
     if (used.has(ref)) continue;
     await photoSources()

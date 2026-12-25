@@ -8,6 +8,19 @@
 // outside this package reaches inside. It is for client
 // code: server components take the product's settings from `/config`.
 
+// The LUTs the person keeps on this device.
+export {
+  groupKey,
+  groupName,
+  type KeptLut,
+  keptLut,
+  keptLuts,
+  type LutSection,
+  lutSections,
+  smallLutOf,
+  starLut,
+  useLutLibrary,
+} from './entities/lut';
 // The photos: what is open, each photo's document and its results.
 export {
   areaBytes,
@@ -33,6 +46,7 @@ export {
   isStepOn,
   layerFrame,
   levelsOf,
+  lookAt,
   lookAtCameraData,
   type NotDrawn,
   notDrawnSaid,
@@ -278,6 +292,7 @@ export {
   MAX_CANVAS_SIDE,
   newCanvas,
   openAudio,
+  openBeside,
   openFont,
   openNewCanvas,
   openPdfFiles,
@@ -567,6 +582,18 @@ export {
   importFolder,
   importPhotos,
 } from './widgets/import-photos';
+export {
+  addLutFiles,
+  addLutFolder,
+  findLutFile,
+  LUT_BROWSER,
+  type LutPlaceOf,
+  loadLutLibrary,
+  noteLutUsed,
+  openLut,
+  putLutOn,
+  takeLutsOut,
+} from './widgets/luts';
 // The photo's stage: what is picked, dragged and shown for the selection.
 export {
   type StageEdit,

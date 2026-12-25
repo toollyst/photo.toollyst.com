@@ -1,7 +1,6 @@
 'use client';
 
-import type { Lut, SwatchEntry } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
+import type { SwatchEntry } from '@photo/engine';
 import { useEffect } from 'react';
 
 import { retryWhenOnline, usePhotoStore } from '../../../entities/photo';
@@ -9,6 +8,7 @@ import { selectAllHere } from '../../../features/area-selection';
 import { downloadSvg } from '../../../features/download-image';
 import {
   FileDropArea,
+  handleDroppedFolders,
   handleLutFiles,
   handleSwatchFiles,
   openNewCanvas,
@@ -30,17 +30,10 @@ import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
+import { openLutFiles, sayDroppedFolder } from '../../../widgets/luts';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
 import { useHistoryKeys } from '../lib/history-keys';
 import { startStudioPaths } from '../model/navigation';
-
-/** A dropped or pasted LUT goes on the photo being edited, as a layer. */
-function putLut(lut: Lut) {
-  const tool = getTool('layer:lut');
-  const { activeId, photos, insertStep } = usePhotoStore.getState();
-  const photo = activeId ? photos[activeId] : undefined;
-  if (tool && photo) insertStep(photo.id, tool.id, photo.steps.length, { lut });
-}
 
 /** A swatch file's swatches on the photo shown; how many came in. */
 function putSwatches(swatches: SwatchEntry[]): number {
@@ -71,7 +64,9 @@ export function StudioShell({
   useUndoRedoShortcuts();
   // Back and Forward by their keys, outside text fields (the desktop app).
   useHistoryKeys();
-  useEffect(() => handleLutFiles(putLut), []);
+  // LUTs dropped, pasted or opened: on the photo shown, or among those kept.
+  useEffect(() => handleLutFiles(openLutFiles), []);
+  useEffect(() => handleDroppedFolders(sayDroppedFolder), []);
   useEffect(() => handleSwatchFiles(putSwatches), []);
   // Photos the system hands over (the desktop app's File › Open and Finder,
   // the installed web app's "Open with") open like dropped ones.

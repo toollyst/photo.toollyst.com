@@ -110,8 +110,11 @@ type PhotoActions = {
     photoId: string,
     make: (photo: Photo, others: string[]) => Edit<Result> | null,
   ) => Result | undefined;
-  /** Adds photos; `open` (the default) shows the last one. */
-  addPhotos: (photos: Photo[], options?: { open?: boolean }) => void;
+  /**
+   * Adds photos; `open` (the default) shows the last one. `'behind'`: they
+   * are among the open photos, and the one shown stays in front.
+   */
+  addPhotos: (photos: Photo[], options?: { open?: boolean | 'behind' }) => void;
   removePhoto: (photoId: string) => void;
   /** Names a photo: its tab, its row and the files it saves. */
   renamePhoto: (photoId: string, name: string) => void;
@@ -336,9 +339,14 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     }));
   };
 
-  /** The other open photos, in order: what a tool that combines photos starts with. */
+  /**
+   * The other photos open in the window, in order: what a layer that
+   * combines photos starts with, and who Auto Sync carries to. Not one
+   * closed there, or here only because another reads it: nothing in sight
+   * would say where its picture came from.
+   */
   const othersOf = (photoId: string) =>
-    get().order.filter((id) => id !== photoId);
+    get().tabs.filter((id) => id !== photoId);
 
   /**
    * Applies an edit (doc) to a photo: settles it, records it for
@@ -633,10 +641,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           tabs: open
             ? [...state.tabs, ...ids.filter((id) => !state.tabs.includes(id))]
             : state.tabs,
-          activeId: open ? target : state.activeId,
+          activeId: open === true ? target : state.activeId,
         };
       });
-      if (open) ensureComputed(target);
+      if (open === true) ensureComputed(target);
     },
 
     removePhoto: (photoId) => {

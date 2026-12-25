@@ -62,7 +62,7 @@ export function tryAgain(stepId: string) {
 }
 
 /** The photo's jobs, those tried again saying so. */
-const jobsFor = (photo: Photo) =>
+export const jobsFor = (photo: Photo) =>
   jobsOf(photo).map((job) => {
     const attempt = attempts.get(job.id);
     return attempt ? { ...job, attempt } : job;

@@ -28,6 +28,7 @@ export {
   pictureAspect,
   useOriginalSize,
 } from './lib/frame';
+export { lookAt } from './lib/look';
 export { roomForFiles } from './lib/machine';
 export { levelsOf } from './lib/measure';
 export {

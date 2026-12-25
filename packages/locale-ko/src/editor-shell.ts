@@ -316,4 +316,30 @@ export const editorShell: Messages = {
   'Who is who': '같은 사람 찾기',
   'Find the same person across your photos': '여러 사진에서 같은 사람 찾기',
   'The model stopped. Try again.': '모델이 멈췄습니다. 다시 해 보세요.',
+
+  // widgets/luts: the LUTs the person keeps
+  'Reading {name}…': '{name} 읽는 중…',
+  'Adding LUTs…': 'LUT 넣는 중…',
+  Stop: '멈추기',
+  '1 LUT added': 'LUT 1개를 넣었습니다',
+  '{count} LUTs added': 'LUT {count}개를 넣었습니다',
+  '{count} LUTs added, {failed} not read':
+    'LUT {count}개를 넣고 {failed}개는 읽지 못했습니다',
+  'Couldn’t read {count} files': '파일 {count}개를 읽지 못했습니다',
+  'And {count} more.': '그 밖에 {count}개.',
+  'These LUTs are in already': '이미 있는 LUT입니다',
+  'The rest were not put in.': '나머지는 넣지 않았습니다.',
+  'The others were in already.': '나머지는 이미 있습니다.',
+  'Couldn’t keep the LUTs': 'LUT를 넣지 못했습니다',
+  'There are no LUTs in this folder': '이 폴더에는 LUT가 없습니다',
+  'A LUT is a .cube file.': 'LUT는 .cube 파일입니다.',
+  'Add a folder with its button': '폴더는 단추로 넣으세요',
+  'Press Add folder over the LUTs and pick it there: its subfolders come in as groups.':
+    'LUT 위의 폴더 넣기를 눌러 고르세요. 하위 폴더가 묶음으로 들어옵니다.',
+  '{name} was taken off the list': '{name} LUT를 목록에서 뺐습니다',
+  '{count} LUTs were taken off the list': 'LUT {count}개를 목록에서 뺐습니다',
+  'The files stay where they are, and photos keep their colors.':
+    '파일은 그대로 있고, 쓴 사진의 색도 그대로입니다.',
+  'The LUT on this photo is locked': '이 사진의 LUT가 잠겨 있습니다',
+  'Unlock its layer to change it.': '바꾸려면 그 레이어의 잠금을 푸세요.',
 };

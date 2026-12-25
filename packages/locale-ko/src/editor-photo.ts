@@ -48,8 +48,6 @@ export const editorPhoto: Messages = {
   'YouTube thumbnail': 'YouTube 썸네일',
   'US Letter': 'US 레터',
   'Open a photo first': '먼저 사진을 여세요',
-  'Then drop {name} again to put its colors on the photo.':
-    '그런 다음 {name} 파일을 다시 놓으면 그 색이 사진에 적용됩니다.',
   'Then drop {name} again to add its swatches to the photo.':
     '그런 다음 {name} 파일을 다시 놓으면 그 견본 색이 사진에 추가됩니다.',
   'It is not a swatch file (.ase or .aco).':

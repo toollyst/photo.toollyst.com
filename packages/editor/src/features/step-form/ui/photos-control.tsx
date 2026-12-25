@@ -43,10 +43,14 @@ export function PhotosControl({
   const activeId = usePhotoStore((s) => s.activeId);
   const photos = usePhotoStore((s) => s.photos);
   const order = usePhotoStore((s) => s.order);
+  const tabs = usePhotoStore((s) => s.tabs);
   const choices = order.filter(
     (photoId) => photoId !== activeId && photos[photoId],
   );
   const unused = choices.filter((photoId) => !value.includes(photoId));
+  // Picked for the person: one in sight first, never one that is here only
+  // because another photo reads it while there is one they see.
+  const next = unused.find((photoId) => tabs.includes(photoId)) ?? unused[0];
   const active = activeId ? photos[activeId] : undefined;
   const selfFirst = spec.selfFirst !== false;
   /** Slot numbers as shown: this photo is 1 when it comes first. */
@@ -126,9 +130,8 @@ export function PhotosControl({
           type="button"
           variant="outline"
           size="sm"
-          disabled={!unused.length}
+          disabled={!next}
           onClick={() => {
-            const next = unused[0];
             if (next) onChange([...value, next]);
           }}
         >

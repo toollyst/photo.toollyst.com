@@ -2,6 +2,7 @@ import {
   artboardsOf,
   type GroupTransform,
   inGroup,
+  MATCH_TOOL,
   type PhotoDocument,
   placedBox,
   replayChange,
@@ -85,8 +86,15 @@ type Target = {
   points: boolean;
 };
 
-/** White balance by a frame on what should be gray. */
-const BALANCE_TOOL = 'layer:balance';
+/**
+ * Layers whose frame only says where the photo is measured (what should be
+ * gray, the part whose colors are matched): the result is what is looked
+ * for as it moves.
+ */
+const MEASURED_BY_FRAME: ReadonlySet<string> = new Set([
+  'layer:balance',
+  MATCH_TOOL,
+]);
 const NO_IDS: string[] = [];
 const NO_POINTS: StepPoint[] = [];
 
@@ -200,11 +208,11 @@ export function useStageEdit(
     return size.height ? size.width / size.height : 0;
   });
   // A frame (crop, blur area) is drawn over the step's input; an overlay's
-  // box sits over the result, so you see it as you move it. So does the
-  // frame of what should be gray: whether it is, is what is looked for.
+  // box sits over the result, so you see it as you move it, and so does a
+  // frame that only measures.
   const framed = editingBox && handles?.type === 'rect';
   const overInput =
-    framed && node.kind === 'step' && node.step.toolId !== BALANCE_TOOL;
+    framed && node.kind === 'step' && !MEASURED_BY_FRAME.has(node.step.toolId);
   // A layer added by hand is edited over the whole picture, as in an image
   // editor: the layers above it stay in view. A tool shows its own result,
   // unless the whole picture is always shown.

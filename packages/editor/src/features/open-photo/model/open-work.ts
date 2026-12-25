@@ -1,4 +1,4 @@
-import { readDocument } from '@photo/doc';
+import { matchReferences, photosRead, readDocument } from '@photo/doc';
 import type { Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
@@ -9,6 +9,7 @@ import {
   assetBlob,
   createPhoto,
   isProjectFile,
+  type Photo,
   type PhotoOrigin,
   roomForFiles,
   setAssetOrigin,
@@ -28,7 +29,12 @@ import {
 } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
-import { isAvif, isHeic, isRaw } from '../../../shared/lib/image';
+import {
+  isAvif,
+  isHeic,
+  isRaw,
+  releaseImageAsset,
+} from '../../../shared/lib/image';
 import { rawToPng } from '../../../shared/lib/raw';
 import { photoSources } from '../../../shared/platform';
 import { decodedToPng, isDecodedHere } from '../lib/decoded-file';
@@ -238,6 +244,98 @@ async function findLinked(record: WorkRecord) {
 }
 
 /**
+ * A work's photo, with its layers and their pixels, ready to be added. Its
+ * pixels come in first: the layers draw them as soon as the photo runs.
+ * `quiet`: one that had to open smaller says nothing of it.
+ */
+async function photoOf(
+  record: WorkRecord,
+  picture: Blob,
+  origin: PhotoOrigin,
+  found: Map<string, Found>,
+  { quiet = false }: { quiet?: boolean } = {},
+): Promise<Photo> {
+  const document = readDocument(await readWorkDocument(record.id));
+  // Snapshots another version of the app wrote stay as they are, unread.
+  const snapshots = await readWorkSnapshots(record.id).catch(() => undefined);
+  for (const [id, { blob, origin: from }] of found) {
+    addAsset(blob, id);
+    setAssetOrigin(id, from);
+  }
+  for (const id of record.assets) {
+    if (assetBlob(id)) continue;
+    const blob = await readWorkAsset(record.id, id);
+    if (blob) addAsset(blob, id);
+  }
+  // One larger than this device edits opens smaller, and says so.
+  const was = convertedFrom.get(picture);
+  const { photo } = await createPhoto(picture, record.name, record.id, {
+    original: was?.original,
+    // A canvas made again keeps the bits of the file its layers came from.
+    bits: was?.bits ?? (origin.kind === 'canvas' ? record.bits : undefined),
+    quiet,
+  });
+  setPhotoOrigin(photo.id, origin);
+  return {
+    ...photo,
+    ...document,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    info: record.info,
+    snapshots,
+  };
+}
+
+/**
+ * A work's photo found where it is, asking the person nothing; null when it
+ * isn't there, or they would have to be asked.
+ */
+async function foundPhoto(id: string): Promise<Photo | null> {
+  const record = await inWorkTurn(id, () => readWorkRecordOf(id));
+  if (!record) return null;
+  const { source } = record;
+  const { found } = await findLinked(record);
+  if (source.kind === 'canvas') {
+    const picture = await blankCanvas(
+      record.width,
+      record.height,
+      source.background ?? 'transparent',
+    );
+    return photoOf(record, picture, source, found, { quiet: true });
+  }
+  const kept = source.ref ? await photoSources().open(source.ref) : null;
+  if (!(kept instanceof File)) return null;
+  const file = typed(kept, record);
+  const picture = await pictureOf(file, inProjectOf(record));
+  const origin: PhotoOrigin = { kind: 'file', file, ref: source.ref };
+  return photoOf(record, picture, origin, found, { quiet: true });
+}
+
+/**
+ * The photos a work's Match color layers take their colors from, and those
+ * they read in turn, that aren't open: their works opened with it, so its
+ * colors are the ones it had. Each once, whichever reads which; one that
+ * can't be found is left out, and the layer says so.
+ */
+async function referencesOf(id: string): Promise<Photo[]> {
+  const document = readDocument(await readWorkDocument(id));
+  const queue = matchReferences(document.steps);
+  const seen = new Set([id]);
+  const references: Photo[] = [];
+  while (queue.length) {
+    const next = queue.shift() as string;
+    if (seen.has(next)) continue;
+    seen.add(next);
+    const here = usePhotoStore.getState().photos[next];
+    const photo = here ?? (await foundPhoto(next).catch(() => null));
+    if (!photo) continue;
+    if (!here) references.push(photo);
+    queue.push(...photosRead(photo.steps));
+  }
+  return references;
+}
+
+/**
  * Opens the work on `picture` once the files its layers read are found.
  * When one isn't, asks for it first (`ask`), or opens without it.
  */
@@ -270,62 +368,48 @@ async function openOn(
  * Puts the work on `picture`, with its layers and their pixels: in the
  * work's turn, as it is written then (a photo that just closed, what was
  * said about it while it was opening), and in the store before anything
- * else may write it.
+ * else may write it. The photos its colors come from go in with it, not
+ * among the open ones, so it is never drawn without them.
  */
-const putOn = (
+async function putOn(
   asked: WorkRecord,
   picture: Blob,
   origin: PhotoOrigin,
   found: Map<string, Found>,
-): Promise<string> =>
-  inWorkTurn(asked.id, async () => {
+): Promise<string> {
+  // Before its turn: each of theirs is a turn of its own.
+  const references = await referencesOf(asked.id).catch(() => []);
+  return inWorkTurn(asked.id, async () => {
     if (usePhotoStore.getState().photos[asked.id]) {
+      for (const each of references) releaseImageAsset(each.source);
       usePhotoStore.getState().openPhoto(asked.id);
       return asked.id;
     }
     const record = (await readWorkRecordOf(asked.id)) ?? asked;
-    return putRecordOn(record, picture, origin, found);
+    return putRecordOn(record, picture, origin, found, references);
   });
+}
 
 async function putRecordOn(
   record: WorkRecord,
   picture: Blob,
   origin: PhotoOrigin,
   found: Map<string, Found>,
+  references: readonly Photo[],
 ): Promise<string> {
-  const document = readDocument(await readWorkDocument(record.id));
-  // Snapshots another version of the app wrote stay as they are, unread.
-  const snapshots = await readWorkSnapshots(record.id).catch(() => undefined);
-  // The pixels first: the layers draw them as soon as the photo runs.
-  for (const [id, { blob, origin: from }] of found) {
-    addAsset(blob, id);
-    setAssetOrigin(id, from);
-  }
-  for (const id of record.assets) {
-    if (assetBlob(id)) continue;
-    const blob = await readWorkAsset(record.id, id);
-    if (blob) addAsset(blob, id);
-  }
+  const photo = await photoOf(record, picture, origin, found);
   // Its thumbnail shows until its layers are calculated, never step by step.
   const thumb = record.thumb ? await readWorkThumb(record.id) : null;
-  // One larger than this device edits opens smaller, and says so.
-  const was = convertedFrom.get(picture);
-  const { photo } = await createPhoto(picture, record.name, record.id, {
-    original: was?.original,
-    // A canvas made again keeps the bits of the file its layers came from.
-    bits: was?.bits ?? (origin.kind === 'canvas' ? record.bits : undefined),
-  });
-  setPhotoOrigin(photo.id, origin);
   const store = usePhotoStore.getState();
+  // One opened meanwhile is as the person has it.
+  const here = references.filter(({ id }) => store.photos[id]);
+  for (const each of here) releaseImageAsset(each.source);
+  const more = references.filter((each) => !here.includes(each));
   store.addPhotos(
     [
+      ...more,
       {
         ...photo,
-        ...document,
-        createdAt: record.createdAt,
-        updatedAt: record.updatedAt,
-        info: record.info,
-        snapshots,
         firstLook:
           thumb && record.thumb
             ? {
