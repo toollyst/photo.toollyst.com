@@ -285,7 +285,8 @@ class EdgeHold {
     const from = performance.now();
     const made = await work();
     const ms = performance.now() - from;
-    if (times !== this.times(false)) return made;
+    // Only what a hand waited for says how it keeps up.
+    if (!this.handOn || times !== pace) return made;
     if (ms > SLOW) pace = Math.min(HALVINGS, times + 1);
     // In pixels half as wide it takes up to four times as long.
     else if (ms * 5 < SLOW) pace = Math.max(0, times - 1);
