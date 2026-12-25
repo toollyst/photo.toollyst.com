@@ -16,6 +16,7 @@ import {
   finding,
   modelsCard,
   openThings,
+  picks,
   press,
   readThere,
   THINGS_SIZE,
@@ -456,9 +457,8 @@ test.describe('a thing', () => {
       ['ball', THINGS.ball.at],
       ['box', THINGS.box.at],
     ] as const) {
-      await press(page, at);
+      await picks(page, () => press(page, at));
       await expectTitle(page, 'Object');
-      await edgeThere(page);
       const mask = await maskOf(page);
       for (const [i, side] of THINGS[thing].part.entries()) {
         expect(
@@ -470,8 +470,7 @@ test.describe('a thing', () => {
     expect(runs.encoder).toBe(1);
 
     // The shirt, then who wears it: no model looks again.
-    await press(page, THINGS.shirt.at);
-    await edgeThere(page);
+    await picks(page, () => press(page, THINGS.shirt.at));
     const asks = runs.decoder;
     const takes = ui(page).column.getByRole('group', {
       name: 'How much of it',
@@ -496,11 +495,11 @@ test.describe('a thing', () => {
       .toBe(widths[0]);
 
     // Boxed round, over what is selected: what is in the box.
-    await pull(page, [
+    const corners = [
       await onScreen(page, THINGS_SIZE, [370, 205]),
       await onScreen(page, THINGS_SIZE, [510, 350]),
-    ]);
-    await edgeThere(page);
+    ];
+    await picks(page, () => pull(page, corners));
     const boxed = await maskOf(page, [THINGS.ball.at, THINGS.shirt.at]);
     expect(boxed?.values).toEqual([255, 0]);
 

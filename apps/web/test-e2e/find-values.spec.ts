@@ -11,6 +11,7 @@ import {
   paintedAsPicked,
   paintedOn,
   paintedThere,
+  picks,
   press,
   readThere,
   THINGS_SIZE,
@@ -157,8 +158,9 @@ test('a color: joined or everywhere, and the ready ones by a press', async ({
     }),
   ).toBe(everywhere?.digest);
 
-  await column(page).getByRole('button', { name: 'Blues' }).click();
-  await edgeThere(page);
+  await picks(page, () =>
+    column(page).getByRole('button', { name: 'Blues' }).click(),
+  );
   const blues = await maskOf(page, [THINGS.ball.at, THINGS.box.at]);
   expect(blues?.values).toEqual([255, 0]);
   // A family has no reach of its own; the highlights do.
@@ -166,8 +168,9 @@ test('a color: joined or everywhere, and the ready ones by a press', async ({
     name: 'Reach of a ready color',
   });
   await expect(reach.locator('xpath=ancestor::*[@inert]')).toHaveCount(1);
-  await column(page).getByRole('button', { name: 'Highlights' }).click();
-  await edgeThere(page);
+  await picks(page, () =>
+    column(page).getByRole('button', { name: 'Highlights' }).click(),
+  );
   await expect(reach.locator('xpath=ancestor::*[@inert]')).toHaveCount(0);
   const highlights = await maskOf(page, [THINGS.nowhere, THINGS.ball.at]);
   expect(highlights?.values).toEqual([255, 0]);
@@ -231,8 +234,7 @@ test('a depth: its handles select it, by a drag or the keys, a press on the phot
   expect((await selectedNow(page))?.shapes).toContain(`0–${shown}`);
 
   // Pressed near the top of the photo, the far end: as wide as it is.
-  await press(page, [300, 40]);
-  await edgeThere(page);
+  await picks(page, () => press(page, [300, 40]));
   const [low, high] = [
     Number(await near.getAttribute('aria-valuenow')),
     Number(await far.getAttribute('aria-valuenow')),
@@ -279,8 +281,7 @@ test('a value changed is of what was picked last alone, and what the next press 
     [330, 320],
     [390, 320],
   ];
-  await press(page, left);
-  await edgeThere(page);
+  await picks(page, () => press(page, left));
   const shapes = async () => (await selectedNow(page))?.shapes ?? '';
   expect(await shapes()).toContain('tolerance 32');
   expect((await maskOf(page, [right]))?.values).toEqual([0]);
@@ -595,22 +596,20 @@ test('a hand adds to and takes from what an agent found, and theirs are the same
   await takeFinder(page, 'select-object');
   await readThere(page);
   await page.keyboard.down('Shift');
-  await press(page, THINGS.ball.at);
+  await picks(page, () => press(page, THINGS.ball.at));
   await page.keyboard.up('Shift');
-  await edgeThere(page);
   const both = await maskOf(page, [THINGS.shirt.at, THINGS.ball.at]);
   expect(both?.values).toEqual([255, 255]);
   await page.keyboard.down('Alt');
-  await press(page, THINGS.shirt.at);
+  await picks(page, () => press(page, THINGS.shirt.at));
   await page.keyboard.up('Alt');
-  await edgeThere(page);
   const ball = await maskOf(page, [THINGS.shirt.at, THINGS.ball.at]);
   expect(ball?.values).toEqual([0, 255]);
 
   // Each of a hand's, the same as an agent's of the same values, to the byte.
   for (const take of ['part', 'middle', 'whole'] as const) {
-    await press(page, THINGS.shirt.at);
-    await edgeThere(page);
+    await page.keyboard.press(`${MOD}+d`);
+    await picks(page, () => press(page, THINGS.shirt.at));
     if (take !== 'part') {
       await column(page)
         .getByRole('button', { name: take === 'middle' ? 'Middle' : 'Whole' })

@@ -8,6 +8,7 @@ import {
   keptFinders,
   standInFoundModels,
 } from './found-models';
+import { edgeThere, maskOf } from './selection';
 import { thingsPhoto } from './things';
 
 /*
@@ -112,6 +113,19 @@ export async function hover(page: Page, at: XY, size = THINGS_SIZE) {
 
 export async function press(page: Page, at: XY, size = THINGS_SIZE) {
   await page.mouse.click(...(await onScreen(page, size, at)));
+}
+
+/**
+ * Picks by hand something else than what is selected, and waits for its
+ * answer: until that comes, what was selected before is there, with its
+ * line and its name.
+ */
+export async function picks(page: Page, pick: () => Promise<unknown>) {
+  const selected = async () => (await maskOf(page))?.digest;
+  const before = await selected();
+  await pick();
+  await expect.poll(selected).not.toBe(before);
+  await edgeThere(page);
 }
 
 export const expectTitle = (page: Page, shape: string) =>
