@@ -71,7 +71,8 @@ export async function openLutFiles(files: File[]) {
     await putFileOn(activeId, files[0]);
     return;
   }
+  // Opened first: they come in one by one there, and nothing opens over
+  // what the person has gone on to when the last is in.
+  if (activeId) takeTool(activeId, LUT_BROWSER);
   await addLuts(files);
-  const now = usePhotoStore.getState().activeId;
-  if (now && now === activeId) takeTool(now, LUT_BROWSER);
 }

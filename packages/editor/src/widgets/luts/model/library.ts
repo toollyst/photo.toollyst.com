@@ -94,8 +94,12 @@ function tell({ luts, added, failed, stopped }: LutImport) {
     return;
   }
   toast.add({
-    type: 'success',
-    title: added ? addedTitle(added) : translate('These LUTs are in already'),
+    type: stopped && !added ? 'info' : 'success',
+    title: added
+      ? addedTitle(added)
+      : stopped
+        ? translate('No LUTs were added')
+        : translate('These LUTs are in already'),
     ...(stopped
       ? { description: translate('The rest were not put in.') }
       : added && luts.length > added

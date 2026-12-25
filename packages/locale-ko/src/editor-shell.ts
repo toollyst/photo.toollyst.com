@@ -328,6 +328,7 @@ export const editorShell: Messages = {
   'Couldn’t read {count} files': '파일 {count}개를 읽지 못했습니다',
   'And {count} more.': '그 밖에 {count}개.',
   'These LUTs are in already': '이미 있는 LUT입니다',
+  'No LUTs were added': '넣은 LUT가 없습니다',
   'The rest were not put in.': '나머지는 넣지 않았습니다.',
   'The others were in already.': '나머지는 이미 있습니다.',
   'Couldn’t keep the LUTs': 'LUT를 넣지 못했습니다',
