@@ -195,11 +195,11 @@ describe('the edge looked round by itself', () => {
   };
 
   it('is two of the cells a model answers in', () => {
-    expect(pixels(area({ kind: 'sky' }))).toEqual([37.5, 37.5]);
-    expect(pixels(area({ kind: 'subject' }))).toEqual([11.72, 11.72]);
+    expect(pixels(area({ kind: 'sky' }))).toEqual([37.5, 35.63]);
+    expect(pixels(area({ kind: 'subject' }))).toEqual([11.72, 11.13]);
     expect(
       pixels(area({ kind: 'people', person: null, parts: ['person'] })),
-    ).toEqual([46.88, 46.88]);
+    ).toEqual([46.88, 44.53]);
     // A thing looked at from near has smaller cells.
     const near = { x: 0.4, y: 0.4, width: 0.1, height: 0.15 };
     const [close] = pixels(area({ kind: 'object', rect: near }));

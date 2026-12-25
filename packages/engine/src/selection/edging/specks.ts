@@ -2,49 +2,54 @@ import type { MaskPart } from './plane';
 
 /*
  * Pieces on their own and holes, smaller than a square of so many pixels a
- * side, cleared and filled. The pieces of a whole mask are found once, by
+ * side, cleared and filled. On its own is one with nothing of the mask
+ * between it and the next. The pieces of a whole mask are found once, by
  * its rows' runs; for a size, only the small ones are written over, with
  * the soft skirt round them down to where another begins.
  */
 
-/** Runs of a mask in or out along its rows, and which piece each is of. */
+/** Runs of a mask along its rows that are in, or out, and which piece each is of. */
 type Runs = {
-  /** Where each begins. */
+  /** Where each begins, and where it ends. */
   from: Int32Array;
-  /** How many pixels the piece has a run is of, by run. */
+  to: Int32Array;
+  /** How many pixels its piece has that are in (or out) by half or more, by run. */
   sizes: Int32Array;
-  /** Whether it is in. */
-  held: Uint8Array;
 };
 
-function runsOf({ data, width, height }: MaskPart): Runs {
-  let many = 0;
+/**
+ * As much as this between two pieces and they are one: what a coarse mask
+ * has cell by cell, or corner to corner, never falls that low between.
+ */
+const BETWEEN = 64;
+
+/** Pieces, or with `holes` holes. */
+function runsOf({ data, width, height }: MaskPart, holes: boolean): Runs {
+  const inside = (p: number) =>
+    holes ? data[p] <= 255 - BETWEEN : data[p] >= BETWEEN;
   const rows = new Int32Array(height + 1);
-  for (let y = 0; y < height; y++) {
-    const row = y * width;
-    let last = -1;
-    for (let p = row; p < row + width; p++) {
-      const own = data[p] >> 7;
-      if (own !== last) many++;
-      last = own;
-    }
-    rows[y + 1] = many;
-  }
-  const from = new Int32Array(many + 1);
-  const held = new Uint8Array(many);
-  for (let y = 0, k = 0; y < height; y++) {
-    const row = y * width;
-    let last = -1;
-    for (let p = row; p < row + width; p++) {
-      const own = data[p] >> 7;
-      if (own !== last) {
-        from[k] = p;
-        held[k++] = own;
+  const each = (told: (from: number, to: number) => void) => {
+    for (let y = 0, many = 0; y < height; y++) {
+      const end = (y + 1) * width;
+      for (let p = y * width; p < end; p++) {
+        if (!inside(p)) continue;
+        const from = p;
+        while (p < end && inside(p)) p++;
+        told(from, p);
+        many++;
       }
-      last = own;
+      rows[y + 1] = many;
     }
-  }
-  from[many] = width * height;
+  };
+  let many = 0;
+  each(() => many++);
+  const from = new Int32Array(many);
+  const to = new Int32Array(many);
+  let k = 0;
+  each((first, end) => {
+    from[k] = first;
+    to[k++] = end;
+  });
   // Runs that touch are one piece: those in at their corners too.
   const parent = Int32Array.from({ length: many }, (_, i) => i);
   const root = (of: number) => {
@@ -55,37 +60,42 @@ function runsOf({ data, width, height }: MaskPart): Runs {
     }
     return at;
   };
-  const endOf = (k: number) => from[k + 1];
+  const corner = holes ? 0 : 1;
   for (let y = 1; y < height; y++) {
     let a = rows[y - 1];
     for (let b = rows[y]; b < rows[y + 1]; b++) {
-      const corner = held[b];
       const begin = from[b] - width - corner;
-      const end = endOf(b) - width + corner;
-      while (a > rows[y - 1] && endOf(a - 1) > begin) a--;
+      const end = to[b] - width + corner;
+      while (a > rows[y - 1] && to[a - 1] > begin) a--;
       for (; a < rows[y] && from[a] < end; a++) {
-        if (endOf(a) <= begin || held[a] !== held[b]) continue;
+        if (to[a] <= begin) continue;
         const [p, q] = [root(a), root(b)];
         if (p !== q) parent[Math.max(p, q)] = Math.min(p, q);
       }
     }
   }
   const sizes = new Int32Array(many);
-  for (let k = 0; k < many; k++) sizes[root(k)] += endOf(k) - from[k];
-  for (let k = 0; k < many; k++) sizes[k] = sizes[root(k)];
-  return { from, sizes, held };
+  for (let i = 0; i < many; i++) {
+    let own = 0;
+    for (let p = from[i]; p < to[i]; p++) {
+      if (data[p] >> 7 === (holes ? 0 : 1)) own++;
+    }
+    sizes[root(i)] += own;
+  }
+  for (let i = 0; i < many; i++) sizes[i] = sizes[root(i)];
+  return { from, to, sizes };
 }
 
 /** A whole mask's pieces and holes, found the first time a size is asked for. */
 export class Specks {
-  private runs: Runs | null = null;
+  private runs: { pieces: Runs; holes: Runs } | null = null;
 
   constructor(private readonly mask: MaskPart) {}
 
   /** Bytes it takes besides the mask. */
   get bytes(): number {
-    const { runs } = this;
-    return runs ? runs.from.length * 9 : 0;
+    const { pieces, holes } = this.runs ?? {};
+    return ((pieces?.from.length ?? 0) + (holes?.from.length ?? 0)) * 12;
   }
 
   /** The mask without those smaller than a square of `side` pixels. */
@@ -94,16 +104,24 @@ export class Specks {
     const out = new Uint8Array(data);
     const least = side * side;
     if (!(least > 1)) return out;
-    this.runs ??= runsOf(this.mask);
-    const { from, sizes, held } = this.runs;
+    this.runs ??= {
+      pieces: runsOf(this.mask, false),
+      holes: runsOf(this.mask, true),
+    };
     // A soft skirt goes with its piece: as long as it falls (or a hole's
     // rises) away from it, and no farther than the piece may be wide.
     let edge: number[] = [];
-    for (let k = 0; k < sizes.length; k++) {
-      if (sizes[k] >= least) continue;
-      for (let p = from[k]; p < from[k + 1]; p++) {
-        out[p] = held[k] ? 0 : 255;
-        edge.push(p);
+    for (const [{ from, to, sizes }, over] of [
+      [this.runs.pieces, 0],
+      [this.runs.holes, 255],
+    ] as const) {
+      for (let k = 0; k < sizes.length; k++) {
+        // One that is in nowhere by half is no piece, only soft.
+        if (!sizes[k] || sizes[k] >= least) continue;
+        for (let p = from[k]; p < to[k]; p++) {
+          out[p] = over;
+          edge.push(p);
+        }
       }
     }
     for (let away = 0; away < side && edge.length; away++) {

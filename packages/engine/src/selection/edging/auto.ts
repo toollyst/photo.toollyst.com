@@ -21,6 +21,12 @@ const CELLS: Partial<Record<AreaShape['kind'], number>> = {
 };
 /** An edge is up to a cell off either way, and as much again tells which. */
 const TIMES = 2;
+/**
+ * How many a side a speck is smaller than: a square of two by two is no
+ * speck, and made as large as the picture its corners go round, so what is
+ * in by half is 3.61 cells of it, not four.
+ */
+const SPECK = 1.9;
 /** The radius of what no model found, in % of the shorter side. */
 const DRAWN = 0.5;
 
@@ -71,7 +77,7 @@ function cellsOf(area: Area, size: Size): { cell: number; all: boolean } {
 /**
  * The radius a selection's edge is found again in, and how small a speck of
  * it goes, both in % of the shorter side: two of the coarsest cells it was
- * found in. Specks only where all of it is a model's: a small thing drawn
+ * found in, and as good as two. Specks only where all of it is a model's: a small thing drawn
  * or picked is meant.
  */
 export function autoEdge(
@@ -80,10 +86,10 @@ export function autoEdge(
 ): { radius: number; specks: number } {
   const { cell, all } = cellsOf(area, size);
   const short = Math.min(size.width, size.height);
-  const found = (100 * TIMES * cell) / short;
+  const own = (100 * cell) / short;
   const least = 100 / short;
   return {
-    radius: Math.max(least, cell ? found : DRAWN),
-    specks: cell && all ? found : 0,
+    radius: Math.max(least, cell ? TIMES * own : DRAWN),
+    specks: cell && all ? SPECK * own : 0,
   };
 }

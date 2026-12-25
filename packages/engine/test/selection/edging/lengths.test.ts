@@ -265,6 +265,35 @@ describe('specks', () => {
     expect(partOf(whole(out, W, H), box).data).toEqual(partOf(mask, box).data);
   });
 
+  it('as Auto asks, less than two by two cells go; what is a corner off a larger one is of it', () => {
+    const mask = cells([
+      // An L of three.
+      [5, 5, 2, 1],
+      [5, 6, 1, 1],
+      [12, 5, 2, 2],
+      // A row of single ones, each a corner off the next, down to a body.
+      [30, 10, 1, 1],
+      [31, 11, 1, 1],
+      [32, 12, 6, 6],
+    ]);
+    const out = new Specks(mask).without(1.9 * cell);
+    expect(most(out, [5, 5, 2, 2])).toEqual([0, 0]);
+    for (const [x, y, w, h] of [
+      [12, 5, 2, 2],
+      [30, 10, 8, 8],
+    ]) {
+      const box = {
+        x: (x - 1) * cell,
+        y: (y - 1) * cell,
+        width: (w + 2) * cell,
+        height: (h + 2) * cell,
+      };
+      expect(partOf(whole(out, W, H), box).data).toEqual(
+        partOf(mask, box).data,
+      );
+    }
+  });
+
   it('none asked for, the mask is as it was', () => {
     const mask = cells([[5, 5, 1, 1]]);
     expect(new Specks(mask).without(0)).toEqual(new Uint8Array(mask.data));
