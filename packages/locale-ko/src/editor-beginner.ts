@@ -558,8 +558,8 @@ export const editorBeginner: Messages = {
   'Finding the edge under strokes: {found} of {count}':
     '칠한 자리에서 가장자리 찾는 중: {count}개 중 {found}개',
   'Refining by itself': '자동으로 다듬기',
-  'Looks as far round the edge as it can be off, by how it was selected, and clears specks. Paint over hair it missed; hold ⌥ to put the first edge back.':
-    '고른 방법에 따라 가장자리가 어긋날 수 있는 만큼 둘레를 보고, 얼룩을 지웁니다. 놓친 머리카락은 그 위를 칠하세요. ⌥를 누른 채 칠하면 처음 가장자리로 돌아갑니다.',
+  'Looks as far round the edge as it can be off, by how it was selected, and clears specks. Rub along the edge for what it missed, and where the inside shows through, rub with Put the first edge back.':
+    '고른 방법에 따라 가장자리가 어긋날 수 있는 만큼 둘레를 보고, 얼룩을 지웁니다. 더 살리려면 가장자리를 따라 문지르고, 안쪽까지 비치면 그 자리를 되돌리기로 문지르세요.',
   'Clear refining': '다듬은 것 지우기',
   'Color fringe': '색 번짐',
   'A selection has no colors, so this goes in where it is sent.':

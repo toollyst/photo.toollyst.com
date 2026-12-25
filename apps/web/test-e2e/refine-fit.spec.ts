@@ -37,6 +37,7 @@ const WORDS = {
     soft: 'Soften edge',
     move: 'Move edge',
     refine: 'Refine',
+    auto: 'Auto',
     box: 'Transform selection',
   },
   ko: {
@@ -44,6 +45,7 @@ const WORDS = {
     soft: '가장자리 부드럽게',
     move: '가장자리 옮기기',
     refine: '다듬기',
+    auto: '자동',
     box: '선택 변형',
   },
 };
@@ -121,6 +123,16 @@ for (const [language, words] of Object.entries(WORDS)) {
       field(words.move),
     ]) {
       await expect(each).toBeInViewport({ ratio: 1 });
+    }
+    // What a stroke does and what is done by itself, on one line.
+    const line = column.getByRole('button', { name: words.auto, exact: true });
+    const middle = async (of: typeof line) => {
+      const box = await of.boundingBox();
+      return box && Math.round(box.y + box.height / 2);
+    };
+    await expect(column.locator('[data-brush]')).toHaveCount(4);
+    for (const tile of await column.locator('[data-brush]').all()) {
+      expect(await middle(tile)).toBe(await middle(line));
     }
     await fits('refining');
     for (const look of ['cover', 'mask', 'white', 'black'] as const) {

@@ -188,7 +188,9 @@ test('on white with the color gone it looks as the layer will on white, to two l
         await pixels(c),
       ];
       let [most, over, changed] = [0, 0, 0];
-      for (let i = 0; i < seen.length; i++) {
+      // As wide, but one is cut above what was still said in the corner.
+      const all = Math.min(seen.length, made.length, was.length);
+      for (let i = 0; i < all; i++) {
         const by = Math.abs(seen[i] - made[i]);
         if (by > 2) over++;
         most = Math.max(most, by);

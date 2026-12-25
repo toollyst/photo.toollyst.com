@@ -7,23 +7,22 @@ import { create } from 'zustand';
  * set for this visit, and what ⌥ held makes of it.
  */
 
-/** What a stroke is chosen to do. */
-export type RefineWith = Exclude<EdgeBrush, 'back'>;
-
 export const useRefineBrush = create<{
-  brush: RefineWith;
+  /** What a stroke is chosen to do. */
+  brush: EdgeBrush;
   /** ⌥ is held: the other way round. */
   turned: boolean;
 }>(() => ({ brush: 'find', turned: false }));
 
-const TURNED: Record<RefineWith, EdgeBrush> = {
+const TURNED: Record<EdgeBrush, EdgeBrush> = {
   find: 'back',
+  back: 'find',
   add: 'take',
   take: 'add',
 };
 
 /** What a stroke does, ⌥ held or not. */
-export const strokeDoes = (brush: RefineWith, turned: boolean): EdgeBrush =>
+export const strokeDoes = (brush: EdgeBrush, turned: boolean): EdgeBrush =>
   turned ? TURNED[brush] : brush;
 
 /** The keys while the edge is refined: bound again in Settings › Keys. */

@@ -20,6 +20,7 @@ import {
   useSelectionBox,
   useT,
 } from '@photo/editor';
+import type { EdgeBrush } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import { HelpTip } from '@photo/ui-fields';
 import {
@@ -58,12 +59,7 @@ import { BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { useFrame } from '../lib/use-frame';
 import { edgeOf, holdEdge } from '../model/edge-values';
-import {
-  REFINE_KEYS,
-  type RefineWith,
-  strokeDoes,
-  useRefineBrush,
-} from '../model/refine';
+import { REFINE_KEYS, strokeDoes, useRefineBrush } from '../model/refine';
 import { EdgeLength } from './edge-line';
 import { SelectFirst } from './select-first';
 
@@ -103,7 +99,8 @@ export function LookButtons({ className }: { className?: string }) {
     onKeyUp: () => showBefore(false),
   };
   return (
-    <div className={cn('flex gap-1', className)}>
+    // Under a finger the last one goes under the rest where they fill the row.
+    <div className={cn('flex gap-1 pointer-coarse:flex-wrap', className)}>
       <div
         role="toolbar"
         aria-label={t('View of the edge')}
@@ -140,20 +137,20 @@ export function LookButtons({ className }: { className?: string }) {
   );
 }
 
-const BRUSHES: { brush: RefineWith; name: string; icon: typeof PlusIcon }[] = [
+const BRUSHES: { brush: EdgeBrush; name: string; icon: typeof PlusIcon }[] = [
   { brush: 'find', name: msg('Find the edge again'), icon: SparklesIcon },
   { brush: 'add', name: msg('Add to the selection'), icon: PlusIcon },
   { brush: 'take', name: msg('Take from the selection'), icon: MinusIcon },
+  { brush: 'back', name: msg('Put the first edge back'), icon: EraserIcon },
 ];
 
 /** What a stroke does; with ⌥ held, the other way round. */
 export function BrushButtons({
   photoId,
-  words = false,
+  className,
 }: {
   photoId: string;
-  /** Named, not only pictured. */
-  words?: boolean;
+  className?: string;
 }) {
   const t = useT();
   const { brush, turned } = useRefineBrush();
@@ -163,29 +160,20 @@ export function BrushButtons({
     <div
       role="toolbar"
       aria-label={t('What the brush does')}
-      className={cn('flex gap-1', words ? 'flex-1' : 'shrink-0')}
+      className={cn('flex', className)}
     >
-      {BRUSHES.map(({ brush: each, name, icon: Icon }) => {
-        const back = each === 'find' && does === 'back';
-        return (
-          <BarTile
-            key={each}
-            data-brush={each}
-            label={back ? t('Put the first edge back') : t(name)}
-            disabled={!selected}
-            pressed={does === each || back}
-            onClick={() => useRefineBrush.setState({ brush: each })}
-            icon={
-              back ? (
-                <EraserIcon className="size-4" />
-              ) : (
-                <Icon className="size-4" />
-              )
-            }
-            className={TILE}
-          />
-        );
-      })}
+      {BRUSHES.map(({ brush: each, name, icon: Icon }) => (
+        <BarTile
+          key={each}
+          data-brush={each}
+          label={t(name)}
+          disabled={!selected}
+          pressed={does === each}
+          onClick={() => useRefineBrush.setState({ brush: each })}
+          icon={<Icon className="size-4" />}
+          className={TILE}
+        />
+      ))}
     </div>
   );
 }
@@ -368,8 +356,8 @@ export function RefineOptions({ photoId }: { photoId: string }) {
     <div className="grid grid-cols-1">
       {area ? <KeepEdge photoId={photoId} /> : null}
       <LookButtons className="pb-2" />
-      <div className="flex items-center gap-2">
-        <BrushButtons photoId={photoId} words />
+      <div className="flex items-center gap-2 pointer-coarse:flex-wrap">
+        <BrushButtons photoId={photoId} className="flex-1 gap-1" />
         <Button
           variant="outline"
           size="sm"
@@ -381,7 +369,7 @@ export function RefineOptions({ photoId }: { photoId: string }) {
         </Button>
         <HelpTip label={t('Refining by itself')}>
           {t(
-            'Looks as far round the edge as it can be off, by how it was selected, and clears specks. Paint over hair it missed; hold ⌥ to put the first edge back.',
+            'Looks as far round the edge as it can be off, by how it was selected, and clears specks. Rub along the edge for what it missed, and where the inside shows through, rub with Put the first edge back.',
           )}
         </HelpTip>
       </div>
@@ -440,7 +428,8 @@ export function RefineRow({ photoId }: { photoId: string }) {
   return (
     <>
       {photo.area ? <KeepEdge photoId={photoId} /> : null}
-      <BrushButtons photoId={photoId} />
+      {/* All four are there before the row slides. */}
+      <BrushButtons photoId={photoId} className="shrink-0 gap-0.5" />
       <BarTile
         label={t('View: {name}', { name: t(LOOKS[as].name) })}
         onClick={nextEdgeLook}
@@ -452,13 +441,20 @@ export function RefineRow({ photoId }: { photoId: string }) {
         }
         className={TILE}
       />
-      <BarTile
-        label={t('Options')}
-        onClick={() => openOptions(photoId)}
-        icon={<SlidersHorizontalIcon className="size-4" />}
-        className={TILE}
-      />
       <RefineBrushSize photo={photo} className="w-64 shrink-0" />
     </>
+  );
+}
+
+/** What stays beside a phone's row as it slides: the way to the sheet. */
+export function RefineRowEnd({ photoId }: { photoId: string }) {
+  const t = useT();
+  return (
+    <BarTile
+      label={t('Options')}
+      onClick={() => openOptions(photoId)}
+      icon={<SlidersHorizontalIcon className="size-4" />}
+      className={TILE}
+    />
   );
 }

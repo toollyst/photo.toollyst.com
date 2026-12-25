@@ -31,7 +31,7 @@ import {
 } from '../ui/area-options';
 import { FindStage } from '../ui/find-stage';
 import { OutlineStage } from '../ui/outline-stage';
-import { RefineOptions, RefineRow } from '../ui/refine-options';
+import { RefineOptions, RefineRow, RefineRowEnd } from '../ui/refine-options';
 import { RefineStage } from '../ui/refine-stage';
 import { ShapeStage } from '../ui/shape-stage';
 import { TransformOptions, TransformRow } from '../ui/transform-options';
@@ -166,6 +166,7 @@ export const AREA_TOOLS: readonly HeldTool[] = [
     onArea: true,
     Options: RefineOptions,
     Row: RefineRow,
+    RowEnd: RefineRowEnd,
     Stage: RefineStage,
     onTake: showPhoto,
   },

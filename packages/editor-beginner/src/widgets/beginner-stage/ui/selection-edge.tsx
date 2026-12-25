@@ -59,12 +59,15 @@ function useLiveEdge(
   photo: Photo,
   held: HeldMask | null,
   before: boolean,
+  painted: boolean,
 ): LiveEdge | null {
   const kept = useEdgeHand((s) => s.kept[photo.id]);
   const stroke = useEdgeHand((s) =>
     s.stroke?.photoId === photo.id ? s.stroke.stroke : null,
   );
-  const there = held?.area === photo.area && !stroke && !before;
+  // A view needs the whole mask drawn with it: one drawn before is no use to it.
+  const views = !painted || (!!kept && held?.views === kept.id);
+  const there = held?.area === photo.area && views && !stroke && !before;
   return useMemo(
     () => (there || !photo.area ? null : liveEdge(photo, kept, stroke, before)),
     [there, photo, before, kept, stroke],
@@ -106,8 +109,8 @@ export function SelectionEdge({
     area,
   );
   const { as, before } = useShownLook(photo.id);
-  const live = useLiveEdge(photo, own, before);
   const painted = as !== 'line' && !!photo.area && !overDraft && !undrawn;
+  const live = useLiveEdge(photo, own, before, painted);
   const view = useStageView((s) => s.views[photo.id]);
   const dragged = useShownEdge((s) =>
     s.dragged?.photoId === photo.id ? s.dragged : null,

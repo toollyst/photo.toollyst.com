@@ -50,6 +50,19 @@ export function refinedByFinger() {
     // Taken, the photo is where it was, and nothing covers it.
     expect(await photoBox(page)).toEqual(place);
     await expectNoHorizontalOverflow(page);
+    // All a stroke may do, and the way to the values, with nothing slid.
+    const tiles = editor.locator('[data-bar] [data-brush]');
+    if (isPhone(page)) {
+      await expect(tiles).toHaveCount(4);
+      const done = editor.getByRole('button', { name: 'Done', exact: true });
+      const options = editor.getByRole('button', { name: 'Options' });
+      const left = (await options.boundingBox())?.x ?? 0;
+      for (const tile of await tiles.all()) {
+        const { x, width } = (await tile.boundingBox()) ?? { x: 1e9, width: 0 };
+        expect(x + width).toBeLessThanOrEqual(left);
+      }
+      expect(left + 44).toBeLessThanOrEqual((await done.boundingBox())?.x ?? 0);
+    }
 
     // The brush that takes away, painted across a corner.
     await on(editor.locator('[data-brush="take"]').first());
@@ -62,6 +75,17 @@ export function refinedByFinger() {
       [300, 200],
     ]);
     expect(mask?.values).toEqual([0, 255]);
+    // And the one that puts the first edge back, over it.
+    await on(editor.locator('[data-brush="back"]').first());
+    await drag([
+      [130, 110],
+      [170, 110],
+    ]);
+    const back = await maskOf(page, [
+      [151, 110],
+      [148, 110],
+    ]);
+    expect(back?.values).toEqual([255, 0]);
 
     // Another view: a phone's row goes by one, a tablet has them all.
     if (isPhone(page)) {
