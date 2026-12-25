@@ -464,6 +464,8 @@ export function keepEdge(photoId: string, views = false): () => void {
   return () => {
     own.users -= 1;
     if (views) own.viewers -= 1;
+    // Nothing shows it: nothing of it is to be ready.
+    if (!own.viewers) own.goes();
     // One panel's in place of another's: it is the same edge.
     setTimeout(() => {
       if (own.users || holds.get(photoId) !== own) return;

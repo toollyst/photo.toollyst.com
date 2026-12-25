@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Affine } from '../../src/core/affine';
 import {
   type EdgeView,
   edgeOf,
+  mappedMask,
   maskHolds,
   maskLevels,
+  onScreen,
 } from '../../src/selection/edge';
 
 /** A mask, `value` (0–255) at each pixel. */
@@ -191,5 +194,32 @@ describe('the line round a selection', () => {
     ]);
     const small = edgeOf(square, view({ scale: 0.25, by: { x: 4, y: 0 } }));
     expect(runs(small, 100, 5)).toHaveLength(2);
+  });
+});
+
+describe('the line round a selection moved and turned since', () => {
+  const line = (of: ReturnType<typeof mask>, at: EdgeView) =>
+    at.map ? edgeOf(mappedMask(of, at), onScreen(at)) : edgeOf(of, at);
+
+  it('moved by whole pixels is that of the mask pushed as far', () => {
+    const some = mask(60, 50, box(20, 10, 45, 30));
+    for (const scale of [1, 2]) {
+      const by = { x: 7, y: -4 };
+      const map: Affine = [1, 0, 0, 1, by.x, by.y];
+      expect(line(some, view({ scale, map }))).toEqual(
+        line(some, view({ scale, by })),
+      );
+    }
+  });
+
+  it('turned by a quarter is that of the mask turned, and off the picture there is none', () => {
+    const some = mask(60, 50, box(20, 10, 45, 30));
+    // x, y goes to 50 − y, x: what was on row 10 to 30 is in column 20 to 40.
+    const map: Affine = [0, 1, -1, 0, 50, 0];
+    expect(line(some, view({ scale: 1, map }))).toEqual(
+      line(mask(50, 60, box(20, 20, 40, 45)), view({ scale: 1 })),
+    );
+    const gone: Affine = [1, 0, 0, 1, 500, 0];
+    expect(line(some, view({ scale: 1, map: gone })).some(Boolean)).toBe(false);
   });
 });

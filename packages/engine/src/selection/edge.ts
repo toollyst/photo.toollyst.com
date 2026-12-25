@@ -174,25 +174,39 @@ export const onScreen = (view: EdgeView, mask: Size = view): EdgeView => ({
   map: undefined,
 });
 
-/** A mask as a view shows it once it went through the view's map: one of the screen's own pixels. */
-export function mappedMask(mask: MaskLevels, view: EdgeView): MaskLevels {
+/** What of a mask a view at its own size, or larger, goes by. */
+type OwnLevel = Pick<MaskLevels, 'width' | 'height' | 'levels'>;
+
+/** A mask as a view shows it once it went through the view's map: one of the screen's own pixels, seen as they are (`onScreen`). */
+export function mappedMask(mask: MaskLevels, view: EdgeView): OwnLevel {
   const { width, height, left, top, scaleX, scaleY, map } = view;
   const back = map && invertAffine(map);
-  const seen = new Uint8Array(width * height);
-  if (!back) return maskLevels(seen, width, height);
+  const seen = new Uint8Array(width * height).fill(OUT);
+  const mapped = { width, height, levels: [seen] };
+  if (!back) return mapped;
   const [a, b, c, d, e, f] = back;
   const pixels = mask.levels[0];
+  // Where each of a row's falls, but for how far down the row is.
+  const across = new Float64Array(width);
+  const down = new Float64Array(width);
+  for (let x = 0; x < width; x++) {
+    const px = (x + 0.5 - left) / scaleX;
+    across[x] = a * px + e;
+    down[x] = b * px + f;
+  }
   for (let y = 0, p = 0; y < height; y++) {
     const py = (y + 0.5 - top) / scaleY;
+    const [right, under] = [c * py, d * py];
     for (let x = 0; x < width; x++, p++) {
-      const px = (x + 0.5 - left) / scaleX;
-      const at = Math.floor(a * px + c * py + e);
-      const row = Math.floor(b * px + d * py + f);
-      if (at < 0 || row < 0 || at >= mask.width || row >= mask.height) continue;
-      if (pixels[row * mask.width + at] === IN) seen[p] = 255;
+      const at = across[x] + right;
+      const row = down[x] + under;
+      if (!(at >= 0 && row >= 0 && at < mask.width && row < mask.height)) {
+        continue;
+      }
+      seen[p] = pixels[Math.trunc(row) * mask.width + Math.trunc(at)];
     }
   }
-  return maskLevels(seen, width, height);
+  return mapped;
 }
 
 /** One axis of the view: which of the mask's pixels each of the screen's shows. */
@@ -231,7 +245,7 @@ function axis(
  * for each of the screen's pixels. Along the picture's edge too where the
  * selection reaches it.
  */
-export function edgeOf(mask: MaskLevels, view: EdgeView): Uint8Array {
+export function edgeOf(mask: OwnLevel, view: EdgeView): Uint8Array {
   const { width, height, scaleX, scaleY, by = { x: 0, y: 0 } } = view;
   const across = axis(width, view.left, scaleX, mask.width, by.x);
   const down = axis(height, view.top, scaleY, mask.height, by.y);
