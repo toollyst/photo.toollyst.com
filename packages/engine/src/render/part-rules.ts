@@ -2,7 +2,9 @@ import { presenceSizes } from '../adjust/presence';
 import type { LayerData, Size } from '../core/types';
 import { blurReach, noiseReach, sharpenReach } from '../filters/detail';
 import { getLayerSpec, type LayerKind } from '../layers';
+import { crop, cropRect } from '../layers/crop/spec';
 import { layerSchema } from '../layers/define';
+import type { PixelBox } from '../retouch/pixels';
 import { normalizeProps } from '../schema';
 import type { StepJob } from './protocol';
 
@@ -118,20 +120,31 @@ function reachOf(
   return { kind, value: spec.props[reach.prop]?.label };
 }
 
+/** One of the photo's jobs on a part of it. */
+export type PartStep = {
+  /** How many pixels round the part it needs. */
+  reach: number;
+  /** The size of the picture it is given, all of it. */
+  on: Size;
+  /** Where on that picture the one it leaves is, its pixels as they are: a crop, which draws nothing. */
+  crop?: { x: number; y: number };
+};
+
 /**
- * How many pixels round the part each of the photo's jobs needs, those on
- * from `from`; or the first that can't be drawn on a part, and why. Hidden
- * ones draw nothing. `whole`: the picture's size there, which none of
- * them changes.
+ * What each of the photo's jobs from `from` on needs to be drawn on a
+ * part, and the size of the picture they leave; or the first that can't be
+ * drawn on one, and why. Hidden ones draw nothing. `whole`: the size of
+ * the picture under them.
  */
 export function partReaches(
   jobs: readonly StepJob[],
   from: number,
   whole: Size,
-): { reaches: number[] } | { blocked: NoPart } {
-  const reaches: number[] = [];
+): { steps: PartStep[]; whole: Size } | { blocked: NoPart } {
+  const steps: PartStep[] = [];
+  let on = whole;
   for (const [position, job] of jobs.slice(from).entries()) {
-    let reach = 0;
+    const step: PartStep = { reach: 0, on };
     if (job.enabled) {
       if (job.board) {
         return {
@@ -143,19 +156,62 @@ export function partReaches(
         };
       }
       for (const layer of job.layers) {
+        if (layer.kind === 'crop') {
+          const { x, y, width, height } = cropRect(
+            on,
+            normalizeProps(layerSchema(crop), layer.props) as Parameters<
+              typeof cropRect
+            >[1],
+          );
+          step.crop = { x, y };
+          on = { width, height };
+          continue;
+        }
         const needed =
           layer.kind === 'denoise' && position > 0
             ? { kind: layer.kind }
-            : reachOf(layer, whole);
+            : reachOf(layer, on);
         if (typeof needed !== 'number') {
           return { blocked: { stepId: job.id, ...needed } };
         }
-        reach += needed;
+        step.reach += needed;
       }
     }
-    reaches.push(reach);
+    steps.push(step);
   }
-  return { reaches };
+  return { steps, whole: on };
+}
+
+/** `box` with `by` pixels more on each side, as far as the picture goes. */
+export function grown(box: PixelBox, by: number, whole: Size): PixelBox {
+  const x = Math.max(0, box.x - by);
+  const y = Math.max(0, box.y - by);
+  return {
+    x,
+    y,
+    width: Math.min(whole.width, box.x + box.width + by) - x,
+    height: Math.min(whole.height, box.y + box.height + by) - y,
+  };
+}
+
+/** `box` of the picture a step leaves, on the one it is given. */
+export const boxOn = (box: PixelBox, { crop }: PartStep): PixelBox =>
+  crop ? { ...box, x: box.x + crop.x, y: box.y + crop.y } : box;
+
+/**
+ * What of its picture each step is drawn on, for `box` of the one the last
+ * leaves: that part, with all that the steps from it on read round it. The
+ * last of them is `box`.
+ */
+export function boxesUnder(
+  box: PixelBox,
+  steps: readonly PartStep[],
+): PixelBox[] {
+  const boxes = [box];
+  for (const step of [...steps].reverse()) {
+    boxes.unshift(grown(boxOn(boxes[0], step), step.reach, step.on));
+  }
+  return boxes;
 }
 
 /**

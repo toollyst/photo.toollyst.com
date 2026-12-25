@@ -174,19 +174,24 @@ describe('the photo’s own steps', () => {
     expect(ownIndex(hidden, ADJUST)).toBe(0);
   });
 
-  test('AI noise reduction goes right over Camera RAW and the crop, under a model too', () => {
+  test('AI noise reduction goes right over Camera RAW, under the crop and a model too', () => {
     const photo = of(
       step('layer:raw', { linear: 'camera' }),
       step('layer:crop'),
       step(ADJUST),
       step('layer:cutout'),
     );
-    expect(ownIndex(photo, DENOISE)).toBe(2);
+    expect(ownIndex(photo, DENOISE)).toBe(1);
     expect(ownIndex(of(step('layer:cutout')), DENOISE)).toBe(0);
-    expect(ownIndex(of(step('layer:crop')), DENOISE)).toBe(1);
+    expect(ownIndex(of(step('layer:crop')), DENOISE)).toBe(0);
     // What is moved after it goes over it: its model never runs for them.
     const clean = after(photo, switchOwn(photo, DENOISE, { others: [] }));
-    expect(tools(clean).slice(2)).toEqual([DENOISE, ADJUST, 'layer:cutout']);
+    expect(tools(clean).slice(1)).toEqual([
+      DENOISE,
+      'layer:crop',
+      ADJUST,
+      'layer:cutout',
+    ]);
     expect(ownIndex(of(step(DENOISE)), 'layer:sharpen')).toBe(1);
   });
 

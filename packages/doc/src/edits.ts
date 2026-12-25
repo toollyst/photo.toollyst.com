@@ -335,6 +335,9 @@ export function setPassThrough(
   };
 }
 
+/** Whether a step goes on a layer: one on the photo's side too, which then is a layer as any other. */
+const isLayer = ({ toolId }: Step) => stepZone({ toolId }) === 'layer';
+
 /**
  * Puts steps and layers together on a new layer, where the topmost of them
  * was, in their order, in the layer that one was in (⌘G in a layer makes a
@@ -374,9 +377,7 @@ export function groupIntoBoard(
       .filter(
         (step) =>
           inPicked(step) ||
-          (wanted.has(step.id) &&
-            step.toolId !== BOARD_TOOL &&
-            stepZone(step) === 'layer'),
+          (wanted.has(step.id) && step.toolId !== BOARD_TOOL && isLayer(step)),
       )
       .map((step) => step.id),
   );
@@ -726,7 +727,7 @@ export function moveIntoBoard(
   const groupId =
     step?.toolId === BOARD_TOOL ? step.groupId : step ? undefined : id;
   const group = groupId ? photo.groups[groupId] : undefined;
-  if (!group && (!step || stepZone(step) !== 'layer')) return null;
+  if (!group && (!step || !isLayer(step))) return null;
   const level = group
     ? parentOf(photo.groups, group.id)
     : step

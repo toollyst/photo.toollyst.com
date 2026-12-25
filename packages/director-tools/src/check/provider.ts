@@ -14,6 +14,7 @@ import {
 } from '@photo/director-mcp';
 import {
   artboardsOf,
+  DENOISE_TOOL,
   inGroup,
   type LayoutFinding,
   layoutFindings,
@@ -24,6 +25,7 @@ import {
   paperSize,
   placedItems,
   printCheck,
+  type Step,
   stepZone,
   turnedBounds,
 } from '@photo/doc';
@@ -249,16 +251,20 @@ const FULL: Rect = { x: 0, y: 0, width: 1, height: 1 };
 /** Longer side halos and texture are judged at: a fringe of a few pixels shows. */
 const QUALITY_SIDE = 1024;
 
+/** Whether a step may have changed how the picture looks close up: a layer, and the model that took the photo's noise out under them. */
+const isLaid = (step: Step) =>
+  stepZone(step) === 'layer' || step.toolId === DENOISE_TOOL;
+
 /** The photo without its layers: what the picture had before them. Null when it has none on. */
 function photoOnly(document: PhotoDocument): PhotoDocument | null {
   const layered = document.steps.some(
-    (step) => step.enabled !== false && stepZone(step) === 'layer',
+    (step) => step.enabled !== false && isLaid(step),
   );
   if (!layered) return null;
   return {
     ...document,
     steps: document.steps.map((step) =>
-      stepZone(step) === 'layer' ? { ...step, enabled: false } : step,
+      isLaid(step) ? { ...step, enabled: false } : step,
     ),
   };
 }

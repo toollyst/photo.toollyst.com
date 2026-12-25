@@ -343,8 +343,12 @@ export const editorBeginner: Messages = {
   // features/add-items: the product photo frame
   'Product photo frame': '상품 사진 틀',
   'What is on the photo may have moved': '얹은 것의 자리가 달라질 수 있습니다',
-  'The frame moves the photo under it. To keep things in place, undo, add the frame first, then the rest.':
-    '틀은 아래의 사진을 옮깁니다. 자리를 지키려면 되돌리고, 틀을 먼저 넣은 뒤 나머지를 얹으세요.',
+  'This moves the photo under them. To keep things in place, undo, do this first, then add the rest.':
+    '얹은 것 아래의 사진이 옮겨집니다. 자리를 지키려면 실행을 취소하고, 이것을 먼저 한 뒤 나머지를 얹으세요.',
+  'whitespace, empty edges, clear edges, borders':
+    '여백, 빈 가장자리, 투명한 가장자리, 테두리 자르기',
+  'seam carving, narrower, wider, squeeze':
+    '내용 인식 비율, 좁게, 넓게, 줄이기, 늘이기',
   'size, resize, upscale, enlarge, print, dpi, resolution':
     '크기, 업스케일, 확대, 키우기, 줄이기, 인쇄, 해상도, 픽셀',
   'center subject, product, marketplace, square, margin':
@@ -433,10 +437,12 @@ export const editorBeginner: Messages = {
   'Show the edges': '가장자리 보기',
   'It needs a model on this device: {size}, once.':
     '이 기기에 모델이 있어야 합니다. {size}이고 한 번만 받습니다.',
-  'Set the crop and size first, and you won’t wait again.':
-    '자르기와 크기를 먼저 맞추면 다시 기다리지 않습니다.',
-  'Set the crop, size, exposure and white balance first, and you won’t wait again.':
-    '자르기, 크기, 노출과 색온도를 먼저 맞추면 다시 기다리지 않습니다.',
+  'Set the exposure and white balance first, and you won’t wait again.':
+    '노출과 색온도를 먼저 맞추면 다시 기다리지 않습니다.',
+  'It looks at the whole photo, what is cropped off too, so it takes as long as without the crop.':
+    '잘라 낸 바깥까지 사진 전체를 보므로 자르지 않은 사진만큼 걸립니다.',
+  'AI noise reduction is over other changes here, so it runs again when the lens changes. Reset Noise and turn it on again to wait only once.':
+    '이 사진의 AI 노이즈 제거는 다른 변경 위에 있어 렌즈를 바꾸면 다시 돕니다. 노이즈를 초기화하고 다시 켜면 한 번만 기다립니다.',
   'There is no photo under the layers to take noise out of.':
     '레이어 아래에 노이즈를 뺄 사진이 없습니다.',
   'This device has no GPU the model can use, so it takes long: over an hour for a large photo.':
@@ -575,4 +581,66 @@ export const editorBeginner: Messages = {
   'Keep its shape': '비율 유지',
   'From the left': '왼쪽에서',
   'From the top': '위에서',
+  // The perspective crop, and the shapes a photo is cropped to.
+  '{ratio}, worked out from the lens it was taken with.':
+    '{ratio}. 찍은 렌즈로 셈한 비율입니다.',
+  '{ratio}, worked out from the corners.':
+    '{ratio}. 네 모서리로 셈한 비율입니다.',
+  'About {ratio}. This is a guess: the photo doesn’t say its lens. Pick the paper if you know it.':
+    '약 {ratio}. 사진에 렌즈 정보가 없어 어림한 값입니다. 종이를 안다면 고르세요.',
+  'How the perspective crop works': '원근 자르기 사용법',
+  'Put the corners on a page, a sign or a painting seen from the side. It comes out as seen face on.':
+    '비스듬히 찍은 종이, 간판, 그림의 네 모서리에 맞추세요. 정면에서 본 모양으로 펴집니다.',
+  'Right edge': '오른쪽 가장자리',
+  'Left edge': '왼쪽 가장자리',
+  'The edges would cross. Keep the corners in their order.':
+    '가장자리가 엇갈립니다. 네 모서리의 차례를 지키세요.',
+  'The corners would be in one line. Keep them apart.':
+    '모서리가 한 줄에 모입니다. 서로 떨어뜨리세요.',
+  '{name}. Arrow keys move it.': '{name}. 방향키로 옮깁니다.',
+  'Width of the shape': '비율의 가로',
+  'Height of the shape': '비율의 세로',
+  'Turn the shape on its side': '가로·세로 바꾸기',
+  // The photo's lens and its perspective, and the lines drawn for them.
+  'Lens details': '렌즈 자세히',
+  'Perspective details': '원근 자세히',
+  'Choose the lens': '렌즈 고르기',
+  'Name of the lens': '렌즈 이름',
+  'Maker, focal length…': '제조사, 초점 거리…',
+  Lenses: '렌즈 목록',
+  'Looking for lenses…': '렌즈를 찾는 중…',
+  'No lens has that name.': '그런 이름의 렌즈가 없습니다.',
+  'Type a part of its name.': '이름의 일부를 입력하세요.',
+  'The lenses of phones are seldom listed.':
+    '스마트폰의 렌즈는 거의 들어 있지 않습니다.',
+  'Lens data: {source}, {license}': '렌즈 데이터: {source}, {license}',
+  'Change…': '바꾸기…',
+  'The camera may have straightened this photo already.':
+    '카메라가 이미 폈을 수 있습니다.',
+  'No walls to go by were found, so nothing changed. Draw lines along them.':
+    '기준으로 삼을 벽을 찾지 못해 바꾸지 않았습니다. 벽을 따라 선을 그으세요.',
+  'Something done after the lens moves the photo, so its lines can’t be placed. Hide the wide angle correction, trim or frame first.':
+    '렌즈 뒤에서 사진을 옮기는 것이 있어 선의 자리를 알 수 없습니다. 광각 보정, 여백 잘라 내기, 상품 틀을 먼저 숨기세요.',
+  'The walls stand upright already.': '벽이 이미 수직입니다.',
+  'Stands the photo’s walls upright': '사진 속 벽을 수직으로 세우기',
+  'Draw lines': '선 긋기',
+  'Draw up to four lines along walls or the horizon. They come out upright or level.':
+    '벽이나 수평선을 따라 선을 네 개까지 그으세요. 수직이나 수평으로 펴집니다.',
+  'Line {number}': '선 {number}',
+  'Perspective lines': '원근 선',
+  'Wide angle lines': '광각 보정 선',
+  'Draw along what the lens bent, on the picture it took: a horizon, a wall.':
+    '렌즈가 휜 수평선이나 벽을 따라, 찍힌 그림 위에 그으세요.',
+  'What a line becomes': '선이 될 모양',
+  'Straight line': '곧은 선',
+  'Level line': '수평 선',
+  'Upright line': '수직 선',
+  'Four lines at most': '선은 네 개까지',
+  'Move one of them, or take one away first.': '하나를 옮기거나 먼저 지우세요.',
+  'Add a line': '선 추가',
+  Lines: '선',
+  '{name}, its start. Arrow keys move it, Delete removes the line.':
+    '{name}, 시작점. 방향키로 옮기고 Delete로 선을 지웁니다.',
+  '{name}, its end. Arrow keys move it, Delete removes the line.':
+    '{name}, 끝점. 방향키로 옮기고 Delete로 선을 지웁니다.',
 };

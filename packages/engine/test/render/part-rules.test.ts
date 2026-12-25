@@ -12,7 +12,11 @@ import {
 import { grainNoise } from '../../src/filters/grain';
 import { smallBlur } from '../../src/filters/small-blur';
 import { layerSpecs } from '../../src/layers';
-import { partReaches, showsInPixels } from '../../src/render/part-rules';
+import {
+  boxesUnder,
+  partReaches,
+  showsInPixels,
+} from '../../src/render/part-rules';
 import type { StepJob } from '../../src/render/protocol';
 import { seededRandom } from '../../src/render/random';
 
@@ -105,7 +109,7 @@ const step = (kind: string, props = {}, more: Partial<StepJob> = {}) =>
 function reachOf(kind: string, props = {}) {
   const said = partReaches([step(kind, props)], 0, whole);
   if ('blocked' in said) throw new Error(JSON.stringify(said.blocked));
-  return said.reaches[0];
+  return said.steps[0].reach;
 }
 
 describe('a part of the photo drawn on its own', () => {
@@ -190,7 +194,7 @@ describe('a part of the photo drawn on its own', () => {
 describe('what may be drawn on a part', () => {
   it('is only what the rules name: every other kind says it can’t', () => {
     const allowed = Object.keys(layerSpecs).filter(
-      (kind) => 'reaches' in partReaches([step(kind)], 0, whole),
+      (kind) => 'steps' in partReaches([step(kind)], 0, whole),
     );
     expect(allowed.sort()).toMatchInlineSnapshot(`
       [
@@ -203,6 +207,7 @@ describe('what may be drawn on a part', () => {
         "channel-mixer",
         "color-balance",
         "color-grading",
+        "crop",
         "curve",
         "denoise",
         "duotone",
@@ -261,7 +266,53 @@ describe('what may be drawn on a part', () => {
     const jobs = [step('text'), step('sharpen', { radius: 1 }), step('adjust')];
     expect('blocked' in partReaches(jobs, 0, whole)).toBe(true);
     const said = partReaches(jobs, 1, whole);
-    expect('reaches' in said && said.reaches).toEqual([4, 0]);
+    expect('steps' in said && said.steps.map(({ reach }) => reach)).toEqual([
+      4, 0,
+    ]);
+  });
+
+  it('is moved by what a crop cut off, and as far as the picture under it goes', () => {
+    const area = { x: 0.25, y: 0.1, width: 0.5, height: 0.8 };
+    const said = partReaches(
+      [
+        step('denoise'),
+        step('crop', { area, aspect: '1:1' }),
+        step('sharpen', { radius: 1 }),
+        step('crop', { area: { x: 0.5, y: 0, width: 0.5, height: 1 } }),
+        step('crop', { area }, { enabled: false }),
+        step('vignette'),
+      ],
+      0,
+      whole,
+    );
+    if ('blocked' in said) throw new Error(JSON.stringify(said.blocked));
+    // 200 × 240 at 100, 30; the square in it 200 × 200 at 100, 50; then its
+    // right half.
+    expect(said.whole).toEqual({ width: 100, height: 200 });
+    expect(said.steps.map(({ on }) => [on.width, on.height])).toEqual([
+      [400, 300],
+      [400, 300],
+      [200, 200],
+      [200, 200],
+      [100, 200],
+      [100, 200],
+    ]);
+    const box = { x: 10, y: 0, width: 40, height: 50 };
+    const sharpened = { x: 106, y: 0, width: 48, height: 54 };
+    expect(boxesUnder(box, said.steps)).toEqual([
+      { ...sharpened, x: 206, y: 50 },
+      { ...sharpened, x: 206, y: 50 },
+      sharpened,
+      { ...box, x: 110 },
+      box,
+      box,
+      box,
+    ]);
+    // What turns or bends it can't be told of so: the smaller copy shows.
+    for (const kind of ['transform', 'lens-correction', 'resize']) {
+      const turned = partReaches([step('denoise'), step(kind)], 0, whole);
+      expect('blocked' in turned && turned.blocked.kind).toBe(kind);
+    }
   });
 
   it('is asked of values that show only in the photo’s own pixels', () => {

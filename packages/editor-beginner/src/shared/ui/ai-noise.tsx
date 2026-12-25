@@ -1,6 +1,13 @@
 'use client';
 
-import { DENOISE_TOOL, holdsPhotos, ownStep } from '@photo/doc';
+import {
+  CROP_TOOL,
+  DENOISE_TOOL,
+  holdsPhotos,
+  isStepOn,
+  ownStep,
+  PERSPECTIVE_CROP_TOOL,
+} from '@photo/doc';
 import {
   cn,
   deviceAbilities,
@@ -29,6 +36,13 @@ import {
 import { useBlankBottom } from '../model/counted-picture';
 import { LongLayerNote } from './long-layer';
 import { FailedCard, ModelsCard } from './models-card';
+
+/** What takes a part of the photo away. */
+const CUTS: ReadonlySet<string> = new Set([
+  CROP_TOOL,
+  PERSPECTIVE_CROP_TOOL,
+  'layer:trim',
+]);
 
 const MODEL = msg('It needs a model on this device: {size}, once.');
 const NOTE = 'm-0 text-xs text-muted-foreground [overflow-wrap:anywhere]';
@@ -68,6 +82,15 @@ export function AiNoise({ photoId }: { photoId: string }) {
     const step = photo && ownStep(photo, DENOISE_TOOL);
     return step ? failureIn(s.results[photoId])(step.id) : undefined;
   });
+  // Turned on now it goes under the crop; one made over it stays there.
+  const cut = usePhotoStore((s) => {
+    const photo = s.photos[photoId];
+    return (
+      !!photo &&
+      (ownStep(photo, DENOISE_TOOL)?.photoSide ?? true) &&
+      photo.steps.some((step) => CUTS.has(step.toolId) && isStepOn(photo, step))
+    );
+  });
   const blank = useBlankBottom(photoId, placed) === true;
   const need = useModelsNeed(NOISE_MODELS);
   const waits = useAiNoiseWaits(photoId);
@@ -101,13 +124,22 @@ export function AiNoise({ photoId }: { photoId: string }) {
           {t('There is no photo under the layers to take noise out of.')}
         </p>
       ) : off ? (
-        <p className={NOTE}>
-          {raw
-            ? t(
-                'Set the crop, size, exposure and white balance first, and you won’t wait again.',
-              )
-            : t('Set the crop and size first, and you won’t wait again.')}
-        </p>
+        <>
+          {raw ? (
+            <p className={NOTE}>
+              {t(
+                'Set the exposure and white balance first, and you won’t wait again.',
+              )}
+            </p>
+          ) : null}
+          {cut ? (
+            <p className={NOTE}>
+              {t(
+                'It looks at the whole photo, what is cropped off too, so it takes as long as without the crop.',
+              )}
+            </p>
+          ) : null}
+        </>
       ) : null}
       {gpu === false && !blank && (off || waits) ? (
         <p className={cn(NOTE, 'text-warning')}>

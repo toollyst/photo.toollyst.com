@@ -5,17 +5,20 @@ import { maskOf, ownStep } from './own-steps';
 
 /*
  * The one order of what is done to the photo itself, under everything laid
- * over it: Camera RAW, the lens and wide angle corrections, the
- * perspective crop, turns, the crop, what trims or frames what is left, and
- * the size. A lens is worked out from the whole picture it drew, and four
- * corners are places in the picture as it was taken, so each is the same
- * whichever was set first. Kept where a document is settled (`settle`), as
- * steps come in by many ways: the tools, the Add sheet, an agent, synced
- * settings, presets, a paste.
+ * over it: Camera RAW, the model that takes its noise out, the lens and
+ * wide angle corrections, the perspective crop, turns, the crop, what trims
+ * or frames what is left, and the size. The model works for minutes on the
+ * photo as it was taken, so nothing done to it after has it run again; a
+ * lens is worked out from the whole picture it drew, and four corners are
+ * places in the picture as it was taken, so each is the same whichever was
+ * set first. Kept where a document is settled (`settle`), as steps come in
+ * by many ways: the tools, the Add sheet, an agent, synced settings,
+ * presets, a paste.
  */
 
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
+export const DENOISE_TOOL = 'layer:denoise';
 export const LENS_TOOL = 'layer:lens-correction';
 export const WIDE_ANGLE_TOOL = 'layer:wide-angle';
 export const PERSPECTIVE_CROP_TOOL = 'layer:perspective-crop';
@@ -23,7 +26,11 @@ export const TURN_TOOL = 'layer:transform';
 export const CROP_TOOL = 'layer:crop';
 
 /** Layers the photo itself has one of, under its canvas steps. */
-const PHOTO_SIDE: ReadonlySet<string> = new Set([LENS_TOOL, WIDE_ANGLE_TOOL]);
+const PHOTO_SIDE: ReadonlySet<string> = new Set([
+  DENOISE_TOOL,
+  LENS_TOOL,
+  WIDE_ANGLE_TOOL,
+]);
 
 /** Whether a layer of this kind, the photo's own, goes on the photo's side. */
 export const isPhotoSideTool = (toolId: string) => PHOTO_SIDE.has(toolId);
@@ -33,7 +40,7 @@ const FRAMES = 6;
 /** The order, lowest first. A canvas step of no kind here stays where it was put. */
 const RANK: Readonly<Record<string, number>> = {
   'layer:raw': 0,
-  'layer:denoise': 1,
+  [DENOISE_TOOL]: 1,
   [LENS_TOOL]: 2,
   [WIDE_ANGLE_TOOL]: 2,
   [PERSPECTIVE_CROP_TOOL]: 3,

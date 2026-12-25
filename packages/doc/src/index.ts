@@ -762,6 +762,7 @@ export {
   withoutMetadataPreset,
 } from './metadata-presets';
 export { MOCKUP_STRENGTH, makeMockup } from './mockup';
+export { noiseIsLate } from './noise-first';
 export {
   changeOnPath,
   type ObjectsOnPath,

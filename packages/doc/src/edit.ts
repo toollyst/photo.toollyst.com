@@ -24,6 +24,7 @@ import type {
 } from './document';
 import { withGlobalLight } from './global-light';
 import { withLiveBlends } from './live-blend';
+import { noiseFirst } from './noise-first';
 import { withObjectsOnPath } from './objects-on-path';
 import { photoSided } from './photo-side';
 import {
@@ -141,7 +142,8 @@ export function validSelection(
 /**
  * The document an edit leaves, put in order: canvas operations first and
  * export settings last wherever a step was put, those of the photo itself
- * that came in where they go among them (`photo-side.ts`), each layer's own
+ * that came in where they go among them (`photo-side.ts`, and its noise
+ * reduction from before under them: `noise-first.ts`), each layer's own
  * step first on it, no empty groups, and a selection that still exists.
  * One already `placed`, or `ordered`, has them in the order it gives.
  */
@@ -153,8 +155,9 @@ export function settle(
   >,
 ): PhotoDocument {
   const next = cleanParents(edit.groups ?? photo.groups);
+  const sided = edit.steps.map(photoSided);
   const ordered = inPhotoOrder(
-    edit.steps.map(photoSided),
+    edit.placed ? sided : noiseFirst(photo, { steps: sided, groups: next }),
     edit.placed || edit.ordered ? edit.steps : photo.steps,
   );
   const steps = boardsFirst(together(ordered, next), next);

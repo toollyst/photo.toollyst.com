@@ -373,10 +373,10 @@ describe('what a model drew, kept with the work', () => {
         takeSnapshot(photoSnapshots('w5'), store().photos.w5, id, 1, id),
       );
     take('done');
-    // Another picture under it, and not drawn yet as it is: none of what it
-    // had is that snapshot's.
+    // Developed another way under it (a crop goes over it), and not drawn yet
+    // as it is: none of what it had is that snapshot's.
     store().edit('w5', (now, others) =>
-      insertStep(now, { toolId: 'layer:crop', index: 0, others }),
+      insertStep(now, { toolId: 'layer:raw', index: 0, others }),
     );
     take('early');
     drawn('w5', noise(stepId, 'denoise-2', 'denoise-2c'));

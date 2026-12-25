@@ -136,11 +136,14 @@ async function countedBy(
   return counted;
 }
 
-/** Whether the canvas steps of a document are the photo's own, Camera RAW aside: the same places. */
+/** Canvas steps that move nothing: Camera RAW, and the noise reduction on the photo's side. */
+const STILL: ReadonlySet<string> = new Set([RAW_TOOL, DENOISE_TOOL]);
+
+/** Whether the canvas steps of a document that move the picture are the photo's own: the same places. */
 function sameCanvas(document: Document, photo: Photo): boolean {
   const canvas = ({ steps }: Document) =>
     steps.filter(
-      (step) => stepZone(step) === 'canvas' && step.toolId !== RAW_TOOL,
+      (step) => stepZone(step) === 'canvas' && !STILL.has(step.toolId),
     );
   const [a, b] = [canvas(document), canvas(photo)];
   return a.length === b.length && a.every((step, i) => step === b[i]);

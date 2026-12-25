@@ -3,7 +3,7 @@ import type { Desk } from '../layers/define';
 import { jobRunsAgain } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
 import { previewScaleOf } from './copy-sizes';
-import { partReaches } from './part-rules';
+import { boxesUnder, partReaches } from './part-rules';
 import type { PhotoState } from './state';
 
 /*
@@ -27,18 +27,6 @@ export function pixelsOf(seen: Rect, whole: Size): PixelBox {
   };
 }
 
-/** `box` with `by` pixels more on each side, as far as the picture goes. */
-export function grown(box: PixelBox, by: number, whole: Size): PixelBox {
-  const x = Math.max(0, box.x - by);
-  const y = Math.max(0, box.y - by);
-  return {
-    x,
-    y,
-    width: Math.min(whole.width, box.x + box.width + by) - x,
-    height: Math.min(whole.height, box.y + box.height + by) - y,
-  };
-}
-
 /**
  * The part of the picture after step `index` (`whole` its size) that the
  * screen's own pixels are made of; null when it is shown smaller, or what
@@ -53,16 +41,13 @@ function seenOf(
   if (!seen) return null;
   const at = photo.jobs.findIndex(({ id }) => id === seen.key);
   if (at < index) return null;
-  const box = pixelsOf(seen.rect, whole);
-  // A photo small enough is drawn whole, whatever is over it.
-  if (!photo.size || previewScaleOf(photo.size) >= 1) return box;
   const above = partReaches(photo.jobs.slice(index + 1, at + 1), 0, whole);
-  if ('blocked' in above) return null;
-  return grown(
-    box,
-    above.reaches.reduce((sum, reach) => sum + reach, 0),
-    whole,
-  );
+  if ('blocked' in above) {
+    // A photo small enough is drawn whole, whatever is over it.
+    const small = !photo.size || previewScaleOf(photo.size) >= 1;
+    return small ? pixelsOf(seen.rect, whole) : null;
+  }
+  return boxesUnder(pixelsOf(seen.rect, above.whole), above.steps)[0];
 }
 
 /** What the photo's step `index`, made from `chain`, is told of the photo as it is drawn. */

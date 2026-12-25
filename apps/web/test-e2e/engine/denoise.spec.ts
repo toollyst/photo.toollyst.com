@@ -47,7 +47,7 @@ test('a noisy flat photo comes out flatter, in tiles; at strength 0 it is as it 
   const clean = spread(await colorsAt(page, GRID));
   expect(clean.deviation).toBeLessThan(noisy.deviation / 10);
   expect(Math.abs(clean.mean - noisy.mean)).toBeLessThan(4);
-  expect((await photoOf(page)).layers).toEqual(
+  expect((await photoOf(page)).canvas).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ stepId, toolId: 'layer:denoise' }),
     ]),

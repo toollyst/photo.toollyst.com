@@ -53,7 +53,11 @@ test('a work opened again asks the model nothing, and is the same to the pixel',
   const model = await noiseModel(page);
   await start(page);
   const photoId = await openFromDisk(page, noisyPhoto(3000, 2000));
-  const { stepId } = await addLayer(page, 'layer:denoise', { strength: 70 });
+  // With a mask it is a layer, over a crop put in later.
+  const { stepId } = await addLayer(page, 'layer:denoise', {
+    strength: 70,
+    mask: 'linear',
+  });
   await addLayer(page, 'layer:adjust', { exposure: 20 });
   await idle(page);
   const all = model.tiles.length;
@@ -73,7 +77,7 @@ test('a work opened again asks the model nothing, and is the same to the pixel',
   await opened(page);
   await idle(page);
   expect(await colorsAt(page, POINTS)).toEqual(before);
-  // Another strength is only mixed again; a crop is another picture.
+  // Another strength is only mixed again; a crop under it is another picture.
   await setValues(page, stepId as string, { strength: 40 });
   await idle(page);
   expect(model.tiles).toHaveLength(all);
@@ -101,7 +105,7 @@ test('a snapshot keeps what the model drew for it, though the photo is cropped a
   const model = await noiseModel(page);
   await start(page);
   const photoId = await openFromDisk(page, noisyPhoto(3000, 2000));
-  await addLayer(page, 'layer:denoise', { strength: 70 });
+  await addLayer(page, 'layer:denoise', { strength: 70, mask: 'linear' });
   await idle(page);
   const before = await colorsAt(page, POINTS);
   const { snapshotId } = await call(page, 'snapshots', {

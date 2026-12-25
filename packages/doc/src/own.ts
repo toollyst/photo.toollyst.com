@@ -11,8 +11,7 @@ import {
   ownStepsOf,
   POINT_COLOR_TOOL,
 } from './own-steps';
-import { goesOnPhotoSide, photoSideIndex } from './photo-side';
-import { stepZone } from './zone';
+import { DENOISE_TOOL, goesOnPhotoSide, photoSideIndex } from './photo-side';
 
 export {
   GRAY_TOOL,
@@ -27,6 +26,7 @@ export {
   ownStepsOf,
   POINT_COLOR_TOOL,
 } from './own-steps';
+export { DENOISE_TOOL } from './photo-side';
 
 /*
  * The photo's own settings: what its develop panel, Auto, the white balance
@@ -41,7 +41,6 @@ type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
 export const GRADING_TOOL = 'layer:color-grading';
 export const LUT_TOOL = 'layer:lut';
-export const DENOISE_TOOL = 'layer:denoise';
 export const NOISE_TOOL = 'layer:noise-reduction';
 export const SHARPEN_TOOL = 'layer:sharpen';
 export const GRAIN_TOOL = 'layer:grain';
@@ -52,7 +51,8 @@ export const GRAIN_TOOL = 'layer:grain';
  * picture. Not the order a panel shows them in.
  */
 const OWN_ORDER: readonly string[] = [
-  // Under all of them, so that none of them has its model run again.
+  // Under all of them, on the photo's side (`photo-side.ts`), so that none
+  // of them has its model run again.
   DENOISE_TOOL,
   // Then what takes noise out and sharpens, on the picture as it was
   // taken: over a strong curve its halos would be stronger too.
@@ -116,17 +116,14 @@ export const isOwnTool = (toolId: string) => OWN_ORDER.includes(toolId);
  * Where a new step of the photo's own goes: before the lowest of those
  * drawn after its kind, else last of the photo's own. What is under a step
  * that runs a model isn't looked at, so it goes over that one: moving it
- * never runs the model again. AI noise reduction alone goes under those
- * too, right over the canvas steps: a cutout over it runs once more, where
- * the noise model over the exposure would run at each move of it.
+ * never runs the model again. What the photo has on its side (AI noise
+ * reduction, its lens) goes under those too, and under the canvas steps: a
+ * cutout over it runs once more, where the noise model over the exposure
+ * would run at each move of it.
  */
 export function ownIndex(photo: Steps, toolId: string): number {
   const end = ownEnd(photo);
   if (goesOnPhotoSide(photo, toolId)) return photoSideIndex(photo, toolId);
-  if (toolId === DENOISE_TOOL) {
-    const over = photo.steps.findIndex((step) => stepZone(step) !== 'canvas');
-    return over < 0 ? end : Math.min(over, end);
-  }
   const rank = OWN_ORDER.indexOf(toolId);
   if (rank < 0) return end;
   let from = end;

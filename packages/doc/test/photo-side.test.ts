@@ -6,14 +6,19 @@ import {
   cropToRect,
   duplicate,
   editStepProp,
+  groupIntoBoard,
   insertStep,
   LENS_TOOL,
+  moveIntoBoard,
+  noiseIsLate,
+  ownPlace,
   type PhotoDocument,
   restoreSnapshot,
   type Step,
   setLensProfile,
   setToolProp,
   stepZone,
+  switchOwn,
   syncSettings,
   TURN_TOOL,
   takeSnapshot,
@@ -52,6 +57,8 @@ const put = (
     values,
   }: { index?: number; values?: FormValues } = {},
 ) => after(photo, insertStep(photo, { toolId, index, values, others: [] }));
+
+const OTHERS = { others: [] };
 
 const sides = (photo: PhotoDocument) =>
   photo.steps.filter(({ photoSide }) => photoSide).map(({ toolId }) => toolId);
@@ -181,6 +188,30 @@ describe('a lens correction on the photo’s side', () => {
     expect(sides(masked)).toEqual([]);
   });
 
+  it('is a layer once it is put on one, by itself or with others', () => {
+    const photo = put(photoOf(CROP_TOOL, ADJUST), LENS_TOOL);
+    const [lens, , adjust] = photo.steps;
+    const alone = after(photo, groupIntoBoard(photo, [lens.id], 'Lens'));
+    expect(tools(alone)).toEqual([CROP_TOOL, 'layer:board', LENS_TOOL, ADJUST]);
+    expect(sides(alone)).toEqual([]);
+    const both = after(
+      photo,
+      groupIntoBoard(photo, [lens.id, adjust.id], 'Both'),
+    );
+    expect(tools(both)).toEqual([CROP_TOOL, 'layer:board', LENS_TOOL, ADJUST]);
+    const layered = add(photo, 'layer:shape');
+    const board = Object.keys(layered.groups)[0];
+    const moved = after(layered, moveIntoBoard(layered, lens.id, board));
+    expect(tools(moved)).toEqual([
+      CROP_TOOL,
+      ADJUST,
+      'layer:board',
+      'layer:shape',
+      LENS_TOOL,
+    ]);
+    expect(sides(moved)).toEqual([]);
+  });
+
   it('stays among the layers in a document made before, whatever it is set to', () => {
     const old = photoOf(CROP_TOOL, DENOISE, ADJUST, LENS_TOOL);
     const profile: LensProfile = {
@@ -194,6 +225,104 @@ describe('a lens correction on the photo’s side', () => {
     expect(tools(set)).toEqual([CROP_TOOL, DENOISE, ADJUST, LENS_TOOL]);
     const hidden = after(set, toggleStep(set, 3));
     expect(tools(hidden)).toEqual([CROP_TOOL, DENOISE, ADJUST, LENS_TOOL]);
+  });
+});
+
+describe('AI noise reduction, its model on the whole photo', () => {
+  const lensOn = (photo: PhotoDocument) => put(photo, LENS_TOOL);
+  const cropped = (photo: PhotoDocument) => put(photo, CROP_TOOL);
+
+  it('goes right over Camera RAW, under the lens, the crop and the size', () => {
+    const photo = photoOf(RAW, CROP_TOOL, RESIZE, ADJUST, 'layer:cutout');
+    const on = after(lensOn(photo), switchOwn(lensOn(photo), DENOISE, OTHERS));
+    expect(tools(on)).toEqual([
+      RAW,
+      DENOISE,
+      LENS_TOOL,
+      CROP_TOOL,
+      RESIZE,
+      ADJUST,
+      'layer:cutout',
+    ]);
+    expect(sides(on)).toEqual([DENOISE, LENS_TOOL]);
+    // An agent's too, and one with a mask is a layer.
+    const all = photo.steps.length;
+    expect(ownPlace(photo, DENOISE)).toBe(1);
+    expect(ownPlace(photo, DENOISE, { mask: 'ellipse' })).toBeNull();
+    expect(
+      sides(put(photo, DENOISE, { index: all, values: { mask: 'sky' } })),
+    ).toEqual([]);
+  });
+
+  it('made before, goes there with the first that would have its model run again', () => {
+    const old = () => photoOf(RAW, DENOISE, ADJUST, 'layer:text');
+    const first = [RAW, DENOISE];
+    for (const make of [
+      cropped,
+      lensOn,
+      (photo: PhotoDocument) => put(photo, TURN_TOOL),
+      (photo: PhotoDocument) => put(photo, RESIZE),
+      (photo: PhotoDocument) => put(photo, PERSPECTIVE),
+      (photo: PhotoDocument) =>
+        after(photo, syncSettings(photo, photoOf(CROP_TOOL), ['crop'], 'a')),
+    ]) {
+      const photo = old();
+      const made = make(photo);
+      expect(tools(made).slice(0, 2)).toEqual(first);
+      expect(made.steps[1]).toEqual({ ...photo.steps[1], photoSide: true });
+      expect(stepZone(made.steps[1])).toBe('canvas');
+      expect(tools(made).slice(-2)).toEqual([ADJUST, 'layer:text']);
+    }
+    // One that was off, turned on.
+    const hidden = photoOf(step(CROP_TOOL, {}, { enabled: false }), DENOISE);
+    expect(tools(hidden)).toEqual([CROP_TOOL, DENOISE]);
+    const shown = after(hidden, toggleStep(hidden, 0));
+    expect(tools(shown)).toEqual([DENOISE, CROP_TOOL]);
+  });
+
+  it('stays where it is while nothing under it changes', () => {
+    const old = photoOf(RAW, DENOISE, ADJUST);
+    const moved = after(
+      old,
+      setToolProp(old, {
+        toolId: ADJUST,
+        path: 'layer.exposure',
+        value: 10,
+        others: [],
+      }),
+    );
+    expect(sides(moved)).toEqual([]);
+    expect(moved.steps[1]).toBe(old.steps[1]);
+    // An export's settings are under nothing.
+    expect(sides(put(old, 'layer:encode'))).toEqual([]);
+  });
+
+  it('stays on what it was made on when that isn’t the photo itself', () => {
+    // A crop, a turn, or a value set under it.
+    for (const under of [CROP_TOOL, TURN_TOOL, ADJUST]) {
+      const old = photoOf(RAW, under, DENOISE);
+      const made = lensOn(old);
+      expect(sides(made)).toEqual([LENS_TOOL]);
+      expect(tools(made)).toEqual([RAW, LENS_TOOL, under, DENOISE]);
+    }
+    // Hidden, it is under nothing's picture.
+    const over = photoOf(step(ADJUST, {}, { enabled: false }), DENOISE);
+    expect(tools(cropped(over))).toEqual([DENOISE, CROP_TOOL, ADJUST]);
+    // On a layer, or with a mask, it is no setting of the photo's own.
+    const masked = photoOf(step(DENOISE, { mask: 'ellipse' }), ADJUST);
+    expect(sides(cropped(masked))).toEqual([]);
+  });
+
+  it('is one undo with what brought it there, and says when it stays behind', () => {
+    const old = photoOf(DENOISE, ADJUST);
+    expect(tools(cropped(old))).toEqual([DENOISE, CROP_TOOL, ADJUST]);
+    expect(noiseIsLate(old)).toBe(false);
+    expect(noiseIsLate(cropped(old))).toBe(false);
+    expect(noiseIsLate(photoOf(CROP_TOOL, DENOISE))).toBe(true);
+    expect(noiseIsLate(photoOf(ADJUST, DENOISE))).toBe(true);
+    expect(noiseIsLate(photoOf(CROP_TOOL, ADJUST))).toBe(false);
+    const off = photoOf(CROP_TOOL, step(DENOISE, {}, { enabled: false }));
+    expect(noiseIsLate(off)).toBe(false);
   });
 });
 

@@ -5,8 +5,8 @@ import type { PixelBox } from '../retouch/pixels';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, scaledCopy } from './canvas';
 import { scaledSize } from './copy-sizes';
-import { deskOf, grown, pixelsOf } from './desk';
-import { partReaches, showsInPixels } from './part-rules';
+import { deskOf, pixelsOf } from './desk';
+import { boxesUnder, boxOn, partReaches, showsInPixels } from './part-rules';
 import { computeStep, pixelsAt } from './pipeline';
 import { previewScale } from './previews';
 import type { StepJob } from './protocol';
@@ -158,16 +158,14 @@ export async function partAt(
   if (ready === null) return null;
   const jobs = photo.jobs.slice(ready + 1, index + 1);
   const { bitmap: under } = await pixelsAt(photo, ready, work);
-  const whole = { width: under.width, height: under.height };
-  const rules = partReaches(jobs, 0, whole);
+  const rules = partReaches(jobs, 0, {
+    width: under.width,
+    height: under.height,
+  });
   if ('blocked' in rules) return null;
+  const { steps, whole } = rules;
   return reading([under], async () => {
-    // What each step is drawn on: the part, and all that the steps from it
-    // on read round it.
-    const boxes = [pixelsOf(seen, whole)];
-    for (let k = jobs.length - 1; k >= 0; k--) {
-      boxes.unshift(grown(boxes[0], rules.reaches[k], whole));
-    }
+    const boxes = boxesUnder(pixelsOf(seen, whole), steps);
     const start = cutUnder(photo, ready, under, boxes[0]);
     pin([start]);
     let unfinished = false;
@@ -179,7 +177,9 @@ export async function partAt(
       for (const [k, job] of jobs.entries()) {
         if (!work.live()) throw STALE;
         const box = boxes[k];
-        if (job.enabled) {
+        const { on, crop } = steps[k];
+        // A crop moves the part, its pixels as they are.
+        if (job.enabled && !crop) {
           const overall = judgesByWhole(job)
             ? await overallUnder(photo, ready + 1 + k, ready, under, work)
             : null;
@@ -189,7 +189,7 @@ export async function partAt(
             before,
             job,
             1,
-            { x: box.x, y: box.y, whole, overall, from: k ? null : under },
+            { x: box.x, y: box.y, whole: on, overall, from: k ? null : under },
             {
               check: () => {
                 if (!work.live()) throw STALE;
@@ -214,7 +214,7 @@ export async function partAt(
           if (bitmap !== before) letGo(before);
           picture = bitmap;
         }
-        const next = boxes[k + 1];
+        const next = boxOn(boxes[k + 1], steps[k]);
         if (next.width !== box.width || next.height !== box.height) {
           const before = picture;
           picture = cutOut(before, next, box);
@@ -222,8 +222,8 @@ export async function partAt(
         }
       }
       const box = boxes[jobs.length];
-      // The caller's own: not the one kept.
-      if (picture === start) picture = cutOut(start, box, boxes[0]);
+      // The caller's own: not the one kept, which is as large by now.
+      if (picture === start) picture = cutOut(start, boxes[0], boxes[0]);
       return { box, whole, picture, unfinished };
     } catch (error) {
       letGo(picture);
