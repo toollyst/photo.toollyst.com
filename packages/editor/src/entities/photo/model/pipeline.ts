@@ -16,6 +16,7 @@ import {
   photosRead,
 } from './made-from';
 
+import { forgetPart, pictureHere, showPart } from './shown-part';
 import { usePhotoStore } from './store';
 import type { Photo, StepResult, TileAsset } from './types';
 
@@ -231,6 +232,7 @@ export function cancelPipeline(photoId: string) {
   drawing.delete(photoId);
   held.delete(photoId);
   dropResults(photoId);
+  forgetPart(photoId);
   forgetOutputMadeFrom(photoId);
   forgetStepsMadeFrom(photoId);
   renderEngine.close(photoId);
@@ -285,10 +287,17 @@ async function run(photoId: string) {
             height: report.height,
           });
           noteStepsMadeFrom(photoId, photo, [report.stepId]);
+          pictureHere(photoId, report.stepId, report.chain);
           if (report.stepId === last) shown(photoId, token);
+        },
+        onPart: (report) => {
+          if (!current()) return report.picture.close();
+          showPart(photoId, report);
+          shown(photoId, token);
         },
         onStep: (report) => {
           if (!current()) return;
+          pictureHere(photoId, report.stepId, report.chain);
           if (report.stepId === last) shown(photoId, token);
           const waiting = waitingFor(photoId, photo);
           if (store().results[photoId]?.previews?.[report.stepId]) {

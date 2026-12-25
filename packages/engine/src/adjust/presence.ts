@@ -8,6 +8,7 @@
  */
 
 import { boxBlur } from '../core/box-blur';
+import type { Size } from '../core/types';
 import { guidedFilter } from '../retouch/guided-filter';
 
 /** −100–100 each. */
@@ -68,8 +69,9 @@ function detail(
   width: number,
   height: number,
   { texture, clarity }: Presence,
+  of: Size,
 ): Float32Array {
-  const sizes = presenceSizes(width, height);
+  const sizes = presenceSizes(of.width, of.height);
   const out = Float32Array.from(plane);
   if (clarity) {
     // The large shapes, kept sharp at their edges: what is left is local
@@ -258,11 +260,17 @@ export function smallHaze(
 export const isNeutralPresence = (presence: Presence) =>
   !presence.texture && !presence.clarity && !presence.dehaze;
 
+/**
+ * Texture, clarity and dehaze on `data`, in place. `of`: the whole
+ * picture's size when `data` is a part of it, for texture and clarity;
+ * dehaze measures the whole of what it is given.
+ */
 export function applyPresence(
   data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   presence: Presence,
+  of: Size = { width, height },
 ): void {
   if (isNeutralPresence(presence)) return;
   const count = width * height;
@@ -291,7 +299,7 @@ export function applyPresence(
   }
   if (presence.texture || presence.clarity) {
     const before = presence.dehaze ? lumaPlane(data, count) : plane;
-    const after = detail(before, width, height, presence);
+    const after = detail(before, width, height, presence, of);
     for (let p = 0; p < count; p++) {
       const shift = (after[p] - before[p]) * 255;
       if (!shift) continue;

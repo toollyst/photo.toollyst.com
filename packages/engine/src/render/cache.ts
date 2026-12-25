@@ -178,6 +178,11 @@ export function held(photo: PhotoState): Set<ImageBitmap> {
   for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
     if (entry.bitmap) out.add(entry.bitmap);
   }
+  if (photo.screen) {
+    const { overalls, cut } = photo.screen;
+    for (const { bitmap } of overalls.values()) out.add(bitmap);
+    if (cut) out.add(cut.bitmap);
+  }
   if (photo.final?.bitmap) out.add(photo.final.bitmap);
   return out;
 }
@@ -298,6 +303,10 @@ export function trim() {
     photo.proxy = null;
     for (const entry of photo.steps.values()) entry.bitmap = null;
     for (const entry of photo.previews.values()) entry.bitmap = null;
+    if (photo.screen) {
+      photo.screen.overalls.clear();
+      photo.screen.cut = null;
+    }
     if (photo.final) photo.final.bitmap = null;
     retire([...bitmaps]);
   }

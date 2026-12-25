@@ -1,8 +1,9 @@
-import type { Size } from '../core/types';
+import type { Rect, Size } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type {
   OutputReport,
+  PartReport,
   PreviewReport,
   StepFailure,
   StepJob,
@@ -50,6 +51,27 @@ type Preview = {
   bitmap: ImageBitmap | null;
   settings: Settings;
   used: number;
+};
+
+/** A picture, and what it was made from. */
+type KeyedPicture = { key: string; bitmap: ImageBitmap };
+
+/** What is on the screen of a photo shown at 100 % and over (`part.ts`). */
+export type OnScreen = {
+  /** The part (0–1) of the picture after a step (`key`); null while it is shown smaller. */
+  seen: { key: string; rect: Rect } | null;
+  /** Tells the last run's window of that part, drawn in the photo's own pixels. */
+  tell: ((report: PartReport) => void) | null;
+  /** It is being drawn again as the view moves, and once more after. */
+  drawing: boolean;
+  again: boolean;
+  /** Smaller copies of the whole picture under a step, for parts judged by it, by step id. */
+  overalls: Map<string, KeyedPicture>;
+  /**
+   * The part last cut out of the picture under what changes: the same
+   * bitmap while the view stays, so a layer finds what it worked out of it.
+   */
+  cut: KeyedPicture | null;
 };
 
 export type PhotoState = {
@@ -105,6 +127,8 @@ export type PhotoState = {
   replaced: Set<() => void>;
   /** Steps' previews being computed, by chain, as `computing` for full size. */
   previewing: Map<string, Promise<Node>>;
+  /** What is on the screen at 100 % and over (`part.ts`); not there until something is. */
+  screen?: OnScreen;
   used: number;
   dropped: boolean;
 };
@@ -127,6 +151,19 @@ export const assets = new Map<string, AssetState>();
 
 let clock = 0;
 export const tick = () => ++clock;
+
+/** What is on the photo's screen, made the first time it is asked. */
+export function screenOf(photo: PhotoState): OnScreen {
+  photo.screen ??= {
+    seen: null,
+    tell: null,
+    drawing: false,
+    again: false,
+    overalls: new Map(),
+    cut: null,
+  };
+  return photo.screen;
+}
 
 /** Thrown to stop work a newer run replaced. Never reported. */
 export const STALE = new Error('stale');

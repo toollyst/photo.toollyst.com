@@ -1066,6 +1066,7 @@ export type {
   NestedBoard,
   OutputReport,
   ParityResult,
+  PartReport,
   PreviewReport,
   ReachView,
   SampledJob,

@@ -1,4 +1,5 @@
 import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color-space';
+import type { PartOf } from '../core/types';
 
 /*
  * Lightroom's post-crop vignette, past its Paint Overlay (the layer draws
@@ -58,21 +59,33 @@ export function vignetteRing(
   return { sx, sy, corner, start, end };
 }
 
-/** `data` vignetted in the `highlight` or `color` style. */
+/**
+ * `data` vignetted in the `highlight` or `color` style. `part`: where in
+ * the whole picture it lies when it is a part of one.
+ */
 export function vignettePixels(
   data: Uint8ClampedArray,
   width: number,
   height: number,
   style: Exclude<VignetteStyle, 'paint'>,
   settings: Vignette,
+  { x: left, y: top, whole }: PartOf = {
+    x: 0,
+    y: 0,
+    whole: { width, height },
+  },
 ): void {
   if (settings.amount === 0) return;
-  const { sx, sy, start, end } = vignetteRing(width, height, settings);
+  const { sx, sy, start, end } = vignetteRing(
+    whole.width,
+    whole.height,
+    settings,
+  );
   const strength = Math.abs(settings.amount) / 100;
   const darken = settings.amount > 0;
   const keep = darken ? settings.highlights / 100 : 0;
-  const cx = width / 2;
-  const cy = height / 2;
+  const cx = whole.width / 2 - left;
+  const cy = whole.height / 2 - top;
   for (let y = 0; y < height; y++) {
     const dy = (y + 0.5 - cy) / sy;
     for (let x = 0; x < width; x++) {

@@ -1,3 +1,4 @@
+import type { Size } from '../../core/types';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
@@ -21,12 +22,12 @@ function endShifts(whites: number, blacks: number): Float32Array {
   return shifts;
 }
 
-/** The blurred brightness of the photo, small: one value per map pixel. */
-function brightnessMap(input: ImageBitmap, radius: number) {
-  const scale = Math.min(1, MAP_SIDE / Math.max(input.width, input.height));
+/** The blurred brightness of the photo, `of` this size, small: one value per map pixel. */
+function brightnessMap(input: ImageBitmap, radius: number, of: Size) {
+  const scale = Math.min(1, MAP_SIDE / Math.max(of.width, of.height));
   const [map, context] = createCanvas(
-    Math.max(1, Math.round(input.width * scale)),
-    Math.max(1, Math.round(input.height * scale)),
+    Math.max(1, Math.round(of.width * scale)),
+    Math.max(1, Math.round(of.height * scale)),
   );
   context.drawImage(input, 0, 0, map.width, map.height);
   // Areas, not single pixels: `radius` is a share of the long side.
@@ -41,7 +42,11 @@ function brightnessMap(input: ImageBitmap, radius: number) {
   return { values, width: map.width, height: map.height };
 }
 
-export const renderTone: LayerRenderer<typeof tone.props> = (input, props) => {
+export const renderTone: LayerRenderer<typeof tone.props> = (
+  input,
+  props,
+  { part },
+) => {
   const shadows = props.shadows / 100;
   const highlights = props.highlights / 100;
   const whites = props.whites / 100;
@@ -54,7 +59,11 @@ export const renderTone: LayerRenderer<typeof tone.props> = (input, props) => {
   const data = image.data;
   const { width, height } = canvas;
   const local = shadows !== 0 || highlights !== 0;
-  const map = local ? brightnessMap(input, props.radius) : null;
+  // A part of the photo is judged by the map of the whole of it.
+  const { x: left, y: top, whole } = part ?? { x: 0, y: 0, whole: canvas };
+  const map = local
+    ? brightnessMap(part?.overall ?? input, props.radius, whole)
+    : null;
   const gains = areaGains(
     shadows,
     highlights,
@@ -71,11 +80,14 @@ export const renderTone: LayerRenderer<typeof tone.props> = (input, props) => {
     let fy = 0;
     let mx = 0;
     if (map) {
-      const my = Math.max(0, ((y + 0.5) * map.height) / height - 0.5);
+      const my = Math.max(
+        0,
+        ((top + y + 0.5) * map.height) / whole.height - 0.5,
+      );
       y0 = Math.floor(my);
       y1 = Math.min(map.height - 1, y0 + 1);
       fy = my - y0;
-      mx = map.width / width;
+      mx = map.width / whole.width;
     }
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
@@ -83,16 +95,16 @@ export const renderTone: LayerRenderer<typeof tone.props> = (input, props) => {
       let g = data[i + 1];
       let b = data[i + 2];
       if (map) {
-        const px = Math.max(0, (x + 0.5) * mx - 0.5);
+        const px = Math.max(0, (left + x + 0.5) * mx - 0.5);
         const x0 = Math.floor(px);
         const x1 = Math.min(map.width - 1, x0 + 1);
         const fx = px - x0;
         const v = map.values;
-        const top =
+        const above =
           v[y0 * map.width + x0] * (1 - fx) + v[y0 * map.width + x1] * fx;
-        const bottom =
+        const below =
           v[y1 * map.width + x0] * (1 - fx) + v[y1 * map.width + x1] * fx;
-        const gain = gains[Math.round(top * (1 - fy) + bottom * fy)];
+        const gain = gains[Math.round(above * (1 - fy) + below * fy)];
         r *= gain;
         g *= gain;
         b *= gain;

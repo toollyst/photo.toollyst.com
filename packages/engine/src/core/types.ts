@@ -2,6 +2,12 @@ import type { PatternName } from './pattern';
 /** Width and height in pixels. */
 export type Size = { width: number; height: number };
 
+/**
+ * Where a part of a picture lies in the whole of it: its top left corner,
+ * in the whole's pixels.
+ */
+export type PartOf = { x: number; y: number; whole: Size };
+
 /** A rectangle in 0–1 units of the image it sits on. */
 export type Rect = { x: number; y: number; width: number; height: number };
 

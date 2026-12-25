@@ -246,6 +246,20 @@ export type PreviewReport = {
 };
 
 /**
+ * What is on the screen at 100 % and over (`seen`), drawn in the photo's
+ * own pixels while the full-size picture is still to come (`part.ts`):
+ * where it lies in that picture, and the pixels, handed over.
+ */
+export type PartReport = PixelBox & {
+  /** The step it is the picture after. */
+  key: FrameKey;
+  /** What it was made from: the same as that step's full-size picture. */
+  chain: string;
+  whole: Size;
+  picture: ImageBitmap;
+};
+
+/**
  * Steps drawn into pixels of their own (merge, rasterize, stamp): the
  * picture cut to what they drew, as a float TIFF (`codecs/float-tiff.ts`,
  * what an asset's file is), and where it sits on the frame.
@@ -466,6 +480,15 @@ export type WorkerRequest =
   | { type: 'trace-picture'; id: number; photoId: string; job: TraceJob }
   /** An installed font's bytes the worker asked for (`font`); null when the device has none. */
   | { type: 'font'; id: number; blob: Blob | null }
+  /**
+   * What is on the screen of the photo at 100 % and over: that part (0–1) of
+   * the picture after step `key`; null while it is shown smaller.
+   */
+  | {
+      type: 'seen';
+      photoId: string;
+      seen: { key: FrameKey; rect: Rect } | null;
+    }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string }
@@ -562,6 +585,8 @@ export type WorkerMessage =
       revision: number;
       report: PreviewReport;
     }
+  /** What is on the screen, in the photo's own pixels (handed over), ahead of its full-size picture. */
+  | { type: 'part'; photoId: string; revision: number; report: PartReport }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /** What a slow request (a trace's picture) is doing, before its reply. */
   | { type: 'progress'; id: number; message: string }

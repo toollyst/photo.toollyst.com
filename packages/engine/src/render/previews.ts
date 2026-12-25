@@ -52,6 +52,18 @@ export function previewBelow(
     : proxyOf(photo).then((bitmap) => ({ bitmap, settings: NO_SETTINGS }));
 }
 
+/** The size of the picture a preview is the copy of: the photo's own to the pixel, while nothing changed it. */
+function fullSize(preview: Size, proxy: Size, photo: Size): Size {
+  if (preview.width === proxy.width && preview.height === proxy.height) {
+    return { width: photo.width, height: photo.height };
+  }
+  const scale = proxy.width / photo.width;
+  return {
+    width: Math.max(1, Math.round(preview.width / scale)),
+    height: Math.max(1, Math.round(preview.height / scale)),
+  };
+}
+
 /**
  * The preview after step `index` of the photo's last run, computed on the
  * smaller copy from the closest preview kept.
@@ -106,8 +118,7 @@ export async function previewAt(
       work.preview?.({
         stepId: step.id,
         chain,
-        width: Math.max(1, Math.round(node.bitmap.width / scale)),
-        height: Math.max(1, Math.round(node.bitmap.height / scale)),
+        ...fullSize(node.bitmap, proxy, photo.size as Size),
       });
     }
   }

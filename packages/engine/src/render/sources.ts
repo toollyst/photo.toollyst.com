@@ -153,6 +153,7 @@ export function drop(photo: PhotoState) {
   photo.proxy = null;
   photo.steps.clear();
   photo.previews.clear();
+  photo.screen = undefined;
   photo.final = null;
   photo.wake?.();
   replaceRuns(photo);

@@ -25,6 +25,7 @@ import { countedPicture } from './histogram';
 import { lookOf } from './look';
 import { holdElsewhere } from './memory-budget';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
+import { seenMoved } from './part';
 import type {
   CountReport,
   EngineConfig,
@@ -42,6 +43,7 @@ import {
   photos,
   replaceRuns,
   STALE,
+  screenOf,
 } from './state';
 import { tracePicture } from './trace';
 
@@ -63,7 +65,8 @@ const gates = () => import('./bench-gates');
  * written and read by the file workers over ports, and every other
  * Deflate on a file (the window's TIFFs, ZIPs and PDFs), `files.ts`; the
  * histogram, `histogram.ts`; the photo with other steps than it has,
- * `look.ts`; the picture Image Trace looks at, `trace.ts` (the trace worker traces it).
+ * `look.ts`; what is on the screen at 100 % in the photo's own pixels,
+ * `part.ts`; the picture Image Trace looks at, `trace.ts` (the trace worker traces it).
  */
 
 const scope = self as unknown as {
@@ -71,7 +74,8 @@ const scope = self as unknown as {
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
 };
 
-const post = (msg: WorkerMessage) => scope.postMessage(msg);
+const post = (msg: WorkerMessage, transfer: Transferable[] = []) =>
+  scope.postMessage(msg, transfer);
 connectModels(post);
 connectFiles(post);
 // Text in a font file the photo holds draws from its asset.
@@ -338,6 +342,13 @@ scope.onmessage = ({ data }) => {
       fontAsks.get(data.id)?.(data.blob);
       fontAsks.delete(data.id);
       break;
+    case 'seen': {
+      const photo = photos.get(data.photoId);
+      if (!photo) break;
+      screenOf(photo).seen = data.seen;
+      if (data.seen) seenMoved(photo);
+      break;
+    }
     case 'flush':
       photos.get(data.photoId)?.wake?.();
       break;

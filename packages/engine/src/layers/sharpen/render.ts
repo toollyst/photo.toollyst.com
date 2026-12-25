@@ -1,35 +1,145 @@
+import { boxBlur } from '../../core/box-blur';
 import { deblurCorrection } from '../../filters/deblur';
-import { sharpenPixels } from '../../filters/detail';
+import {
+  edgeMask,
+  edgeStrength,
+  type SharpenSettings,
+  sharpenOnCopy,
+  sharpenPixels,
+  sharpenReach,
+} from '../../filters/detail';
+import { SMALL_BLUR, smallBlur } from '../../filters/small-blur';
+import { AT_ONCE, inBands } from '../../render/bands';
 import { blurCanvas } from '../../render/blur';
+import { keptBriefly } from '../../render/briefly';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { sharpen } from './spec';
 
+/** A blur wider than this is made on a smaller copy of the whole picture (`blurCanvas`). */
+const WIDE_BLUR = 4;
+
 export const renderSharpen: LayerRenderer<typeof sharpen.props> = (
   input,
   props,
-  { scale, status },
+  { scale, status, check },
 ) => {
   if (props.amount === 0) return input;
-  const removes = props.remove === 'lens' || props.remove === 'motion';
-  if (removes) status('Removing the blur…');
-  const [canvas, context] = createCanvas(input.width, input.height);
-  context.drawImage(input, 0, 0);
-  const image = context.getImageData(0, 0, canvas.width, canvas.height);
-  const reach = props.radius * scale;
-  const soft = removes
-    ? undone(image.data, canvas.width, canvas.height, props, reach)
-    : blurCanvas(input, reach)
-        .getContext('2d')
-        ?.getImageData(0, 0, canvas.width, canvas.height).data;
-  if (!soft) return input;
-  sharpenPixels(image.data, soft, canvas.width, canvas.height, {
-    ...props,
-    reach,
-  });
-  context.putImageData(image, 0, 0);
-  return canvas;
+  if (props.remove !== 'gaussian') {
+    status('Removing the blur…');
+    const [canvas, context] = createCanvas(input.width, input.height);
+    context.drawImage(input, 0, 0);
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const reach = props.radius * scale;
+    sharpenPixels(
+      image.data,
+      undone(image.data, canvas.width, canvas.height, props, reach),
+      canvas.width,
+      canvas.height,
+      { ...props, reach },
+    );
+    context.putImageData(image, 0, 0);
+    return canvas;
+  }
+  const settings = { ...props, ...sharpenOnCopy(props, scale) };
+  if (input.width * input.height <= AT_ONCE) return atOnce(input, settings);
+  const { reach } = settings;
+  const afar = reach > WIDE_BLUR ? softAfar(input, reach) : null;
+  return inBands(
+    input,
+    sharpenReach(settings),
+    (data, width, height, { y }) => {
+      const soft = afar
+        ? afar.getImageData(0, y, width, height).data
+        : softOf(data, width, height, reach);
+      sharpenPixels(data, soft, width, height, settings);
+    },
+    check,
+  );
 };
+
+type Settings = SharpenSettings & { reach: number };
+
+/** The red, green and blue of `data` blurred as far as the sharpening reaches, 3 or 4 a pixel. */
+function softOf(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  reach: number,
+): Float32Array | Uint8ClampedArray {
+  if (reach < SMALL_BLUR) return smallBlur(data, width, height, reach);
+  const soft = data.slice();
+  boxBlur(soft, width, height, reach);
+  return soft;
+}
+
+/** The whole picture blurred far, on a smaller copy of it. */
+const softAfar = (input: ImageBitmap, reach: number) =>
+  blurCanvas(input, reach).getContext(
+    '2d',
+  ) as OffscreenCanvasRenderingContext2D;
+
+/**
+ * What the last picture small enough to do at once (a copy, or what is on
+ * the screen) was read as, and what was worked out of it: a slider dragged
+ * changes one of these at most, and only puts them together again.
+ */
+type Held = {
+  input: ImageBitmap;
+  bytes: Uint8ClampedArray;
+  soft?: { reach: number; data: Float32Array | Uint8ClampedArray };
+  strength?: Float32Array;
+  mask?: { masking: number; reach: number; data: Float32Array };
+};
+const parts = keptBriefly<Held>('sharpening', (held) =>
+  [held.bytes, held.soft?.data, held.strength, held.mask?.data].reduce(
+    (sum, each) => sum + (each?.byteLength ?? 0),
+    0,
+  ),
+);
+
+function atOnce(input: ImageBitmap, settings: Settings): OffscreenCanvas {
+  const { width, height } = input;
+  const { reach, masking } = settings;
+  const [canvas, context] = createCanvas(width, height);
+  let known = parts.last();
+  if (known?.input !== input) {
+    context.drawImage(input, 0, 0);
+    known = { input, bytes: context.getImageData(0, 0, width, height).data };
+  }
+  const { bytes } = known;
+  if (known.soft?.reach !== reach) {
+    const data =
+      reach > WIDE_BLUR
+        ? softAfar(input, reach).getImageData(0, 0, width, height).data
+        : softOf(bytes, width, height, reach);
+    known.soft = { reach, data };
+  }
+  if (
+    masking > 0 &&
+    (known.mask?.masking !== masking || known.mask.reach !== reach)
+  ) {
+    known.strength ??= edgeStrength(bytes, width, height);
+    const data = edgeMask(known.strength, width, height, masking, reach);
+    known.mask = { masking, reach, data };
+  }
+  const image = new ImageData(
+    bytes.slice() as Uint8ClampedArray<ArrayBuffer>,
+    width,
+    height,
+  );
+  sharpenPixels(
+    image.data,
+    known.soft.data,
+    width,
+    height,
+    settings,
+    known.mask?.data,
+  );
+  context.putImageData(image, 0, 0);
+  parts.keep(known);
+  return canvas;
+}
 
 /**
  * A stand-in for the blurred copy that makes the unsharp mask add what

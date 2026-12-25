@@ -1,6 +1,6 @@
 'use client';
 
-import { renderEngine } from '@photo/engine';
+import { type PartReport, renderEngine } from '@photo/engine';
 import {
   useCallback,
   useEffect,
@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { forgetPart, useShownPart } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
 
@@ -96,13 +97,30 @@ function FrameCanvas({
   hidden?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
+  const [frame, setFrame] = useState<{
+    bitmap: ImageBitmap;
+    version: string;
+  } | null>(null);
   /** The bitmap on screen, closed once the next one replaces it. */
   const shown = useRef<ImageBitmap | null>(null);
   const side = frameSide(size, full);
   const part = clip ?? { x: 0, y: 0, width: size.width, height: size.height };
+  const bitmap = frame?.bitmap ?? null;
+  // What is on the stage in the photo's own pixels, ahead of its full-size
+  // picture (100 % and over): over the frame until that one is drawn.
+  const own = useShownPart((s) =>
+    !hidden && s[photoId]?.key === frameKey ? s[photoId] : null,
+  );
+  const [over, setOver] = useState<PartReport | null>(null);
+  const drawnNow = frame?.version === version;
+  if (own ? over !== own : over && drawnNow) setOver(own);
+  const whole = !!over && over.chain === frame?.version;
+  const onTop = whole ? null : over;
+  useEffect(() => () => over?.picture.close(), [over]);
+  useEffect(() => {
+    if (whole) forgetPart(photoId);
+  }, [whole, photoId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` changes when the pixels do
   useEffect(() => {
     if (!side) return;
     let cancelled = false;
@@ -115,7 +133,7 @@ function FrameCanvas({
         }
         shown.current?.close();
         shown.current = next;
-        setBitmap(next);
+        setFrame({ bitmap: next, version });
       })
       .catch(() => {
         // Not calculated yet; the next version brings it.
@@ -133,6 +151,42 @@ function FrameCanvas({
     [],
   );
 
+  // The engine draws what is on the stage in the photo's own pixels while a
+  // value that shows only there is dragged: where the view is.
+  const pixelForPixel =
+    !hidden &&
+    !!clip &&
+    clip.width > 0 &&
+    clip.height > 0 &&
+    Math.max(size.width, size.height) >= full * 0.999;
+  useEffect(() => {
+    renderEngine.seen(
+      photoId,
+      pixelForPixel
+        ? {
+            key: frameKey,
+            rect: {
+              x: part.x / size.width,
+              y: part.y / size.height,
+              width: part.width / size.width,
+              height: part.height / size.height,
+            },
+          }
+        : null,
+    );
+  }, [
+    photoId,
+    frameKey,
+    pixelForPixel,
+    size.width,
+    size.height,
+    part.x,
+    part.y,
+    part.width,
+    part.height,
+  ]);
+  useEffect(() => () => renderEngine.seen(photoId, null), [photoId]);
+
   // Before paint: the canvas moves with the picture as it pans, so it is
   // drawn in the same frame.
   useLayoutEffect(() => {
@@ -145,21 +199,45 @@ function FrameCanvas({
     if (!context) return;
     const across = bitmap.width / size.width;
     const down = bitmap.height / size.height;
-    context.imageSmoothingEnabled = ratio / across < PIXELATED;
     context.imageSmoothingQuality = 'high';
     try {
       if (part.width > 0 && part.height > 0) {
-        context.drawImage(
-          bitmap,
-          part.x * across,
-          part.y * down,
-          part.width * across,
-          part.height * down,
-          0,
-          0,
-          canvas.width,
-          canvas.height,
-        );
+        // Where the part in the photo's own pixels lies, in the canvas's.
+        const right = canvas.width / part.width;
+        const lower = canvas.height / part.height;
+        const wide = onTop ? (size.width / onTop.whole.width) * right : 0;
+        const tall = onTop ? (size.height / onTop.whole.height) * lower : 0;
+        const at = onTop && {
+          x: onTop.x * wide - part.x * right,
+          y: onTop.y * tall - part.y * lower,
+          width: onTop.width * wide,
+          height: onTop.height * tall,
+        };
+        // Under it, the frame shows only where it doesn't reach.
+        const covers =
+          !!at &&
+          at.x <= 0 &&
+          at.y <= 0 &&
+          at.x + at.width >= canvas.width &&
+          at.y + at.height >= canvas.height;
+        if (!covers) {
+          context.imageSmoothingEnabled = ratio / across < PIXELATED;
+          context.drawImage(
+            bitmap,
+            part.x * across,
+            part.y * down,
+            part.width * across,
+            part.height * down,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          );
+        }
+        if (onTop && at) {
+          context.imageSmoothingEnabled = wide < PIXELATED;
+          context.drawImage(onTop.picture, at.x, at.y, at.width, at.height);
+        }
       }
       onReady?.();
       onDrawn?.();
@@ -168,6 +246,7 @@ function FrameCanvas({
     }
   }, [
     bitmap,
+    onTop,
     size.width,
     size.height,
     part.x,

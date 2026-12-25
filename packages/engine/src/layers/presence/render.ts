@@ -6,9 +6,10 @@ import type { presence } from './spec';
 export const renderPresence: LayerRenderer<typeof presence.props> = (
   input,
   props,
+  { part },
 ) => {
   if (isNeutralPresence(props)) return input;
   return withPixels(input, (data, width, height) =>
-    applyPresence(data, width, height, props),
+    applyPresence(data, width, height, props, part?.whole),
   );
 };

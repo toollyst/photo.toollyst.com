@@ -136,6 +136,7 @@ export {
   rowThumbs,
   rowThumbUrl,
 } from './model/selectors';
+export { forgetPart, useShownPart } from './model/shown-part';
 export { usePhotoStore } from './model/store';
 export type {
   Frame,

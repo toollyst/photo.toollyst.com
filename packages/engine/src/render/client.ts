@@ -32,6 +32,7 @@ import type {
   MaskBytes,
   OutputReport,
   ParityResult,
+  PartReport,
   PixelBytes,
   PreviewReport,
   SourceInfo,
@@ -77,7 +78,19 @@ export type RunHandlers = {
   onProgress?: (progress: StepProgress) => void;
   /** A step's preview is ready, ahead of its full-size result. */
   onPreview?: (report: PreviewReport) => void;
+  /** What is on the screen is here in the photo's own pixels (`seen`), ahead of its full-size picture. */
+  onPart?: (report: PartReport) => void;
 };
+
+/** The part (0–1) of the picture after a step that is on the screen. */
+export type SeenPart = { key: FrameKey; rect: Rect };
+
+const sameSeen = (a: SeenPart, b: SeenPart) =>
+  a.key === b.key &&
+  a.rect.x === b.rect.x &&
+  a.rect.y === b.rect.y &&
+  a.rect.width === b.rect.width &&
+  a.rect.height === b.rect.height;
 
 /** `stale` means a newer run for the same photo replaced this one. */
 export type RunResult = 'done' | 'stale';
@@ -102,6 +115,8 @@ const pending = new Map<number, Pending>();
 const runs = new Map<string, Run>();
 const revisions = new Map<string, number>();
 const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
+/** What is on the screen of each photo shown at 100 % and over (`seen`). */
+const seen = new Map<string, SeenPart>();
 /** Assets the worker has, sent again if it starts over. */
 const assets = new Map<string, Blob>();
 
@@ -387,7 +402,10 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     return;
   }
   const run = runs.get(data.photoId);
-  if (!run || run.revision !== data.revision) return;
+  if (!run || run.revision !== data.revision) {
+    if (data.type === 'part') data.report.picture.close();
+    return;
+  }
   if (data.type === 'step') {
     run.handlers.onStep(data.report);
   } else if (data.type === 'status') {
@@ -397,6 +415,8 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     run.handlers.onUndrawn?.(data.failed);
   } else if (data.type === 'preview') {
     run.handlers.onPreview?.(data.report);
+  } else if (data.type === 'part') {
+    run.handlers.onPart?.(data.report);
   } else if (data.type === 'failed') {
     runs.delete(data.photoId);
     run.reject(new Error(data.error));
@@ -421,6 +441,9 @@ function connect(): Worker {
   // A fresh worker has no pixels yet; send every open photo again.
   for (const [photoId, { blob }] of sources) {
     post({ type: 'open', photoId, blob });
+  }
+  for (const [photoId, part] of seen) {
+    post({ type: 'seen', photoId, seen: part });
   }
   for (const [assetId, blob] of assets) {
     post({ type: 'asset', assetId, blob });
@@ -676,6 +699,8 @@ export const renderEngine = {
     }));
     const entry = { blob: source, info };
     sources.set(photoId, entry);
+    const part = seen.get(photoId);
+    if (part) post({ type: 'seen', photoId, seen: part });
     info.then(
       // Scaled down: the photo's file is now the smaller one.
       ({ file }) => {
@@ -978,6 +1003,20 @@ export const renderEngine = {
       options,
     ),
 
+  /**
+   * What is on the screen of a photo at 100 % and over, as the view moves:
+   * the part (0–1) of the picture after step `key`; null once it is shown
+   * smaller. While a value that shows only there is dragged, runs give it
+   * in the photo's own pixels (`RunHandlers.onPart`).
+   */
+  seen(photoId: string, part: SeenPart | null) {
+    const before = seen.get(photoId) ?? null;
+    if (before === part || (before && part && sameSeen(before, part))) return;
+    if (part) seen.set(photoId, part);
+    else seen.delete(photoId);
+    if (sources.has(photoId)) post({ type: 'seen', photoId, seen: part });
+  },
+
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {
     if (worker) post({ type: 'flush', photoId });
@@ -985,6 +1024,7 @@ export const renderEngine = {
 
   close(photoId: string) {
     sources.delete(photoId);
+    seen.delete(photoId);
     revisions.delete(photoId);
     runs.get(photoId)?.resolve('stale');
     runs.delete(photoId);

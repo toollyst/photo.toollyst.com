@@ -1,5 +1,7 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur, boxRadii } from '../core/box-blur';
+import type { Size } from '../core/types';
 import { guidedFilter } from '../retouch/guided-filter';
+import { SMALL_BLUR, smallBlurReach } from './small-blur';
 
 /*
  * Lightroom's Detail panel by hand. Sharpening: an unsharp mask whose
@@ -45,13 +47,38 @@ const overshoot = (detail: number) =>
 const gray = (data: Uint8ClampedArray | Float32Array, i: number) =>
   0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
 
-/**
- * Where the picture has edges as strong as `masking` asks, 0–1 a pixel:
- * its own changes from pixel to pixel (grain stays under the threshold),
- * spread `reach` pixels so the sides of an edge are sharpened too.
- */
-function edgeMask(
+/** How strongly the picture changes at each pixel, across and down it. */
+export function edgeStrength(
   data: Uint8ClampedArray | Float32Array,
+  width: number,
+  height: number,
+): Float32Array {
+  const light = new Float32Array(width * height);
+  for (let p = 0; p < light.length; p++) light[p] = gray(data, p * 4);
+  const out = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    const above = Math.max(0, y - 1) * width;
+    const below = Math.min(height - 1, y + 1) * width;
+    for (let x = 0; x < width; x++) {
+      const gx =
+        light[row + Math.min(width - 1, x + 1)] -
+        light[row + Math.max(0, x - 1)];
+      const gy = light[below + x] - light[above + x];
+      out[row + x] = Math.sqrt(gx * gx + gy * gy);
+    }
+  }
+  return out;
+}
+
+/**
+ * Where the picture has edges as strong as `masking` asks, 0–1 a pixel,
+ * from how strongly it changes there (`edgeStrength`; grain stays under
+ * the threshold), spread `reach` pixels so the sides of an edge are
+ * sharpened too.
+ */
+export function edgeMask(
+  strength: Float32Array,
   width: number,
   height: number,
   masking: number,
@@ -60,24 +87,55 @@ function edgeMask(
   const mask = new Float32Array(width * height);
   const low = (masking / 100) * 60;
   const span = Math.max(4, low * 0.5);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const at = (dx: number, dy: number) =>
-        gray(
-          data,
-          (Math.min(height - 1, Math.max(0, y + dy)) * width +
-            Math.min(width - 1, Math.max(0, x + dx))) *
-            4,
-        );
-      const gx = at(1, 0) - at(-1, 0);
-      const gy = at(0, 1) - at(0, -1);
-      const t = (Math.hypot(gx, gy) - low) / span;
-      mask[y * width + x] = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-    }
+  for (let p = 0; p < mask.length; p++) {
+    const t = (strength[p] - low) / span;
+    mask[p] = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
   }
   boxBlur(mask, width, height, Math.max(1, reach), 1);
   for (let p = 0; p < mask.length; p++) mask[p] = Math.min(1, mask[p] * 3);
   return mask;
+}
+
+/** How far three box blurs of `sigma` read. */
+export const blurReach = (sigma: number) =>
+  boxRadii(sigma).reduce((sum, radius) => sum + radius, 0);
+
+/** How many pixels round each one sharpening by these settings reads. */
+export function sharpenReach({
+  reach = 1,
+  masking,
+  noise = 0,
+  shadowFade = 0,
+  highlightFade = 0,
+}: Omit<SharpenSettings, 'amount' | 'threshold' | 'detail'>): number {
+  return Math.max(
+    reach < SMALL_BLUR ? smallBlurReach(reach) : blurReach(reach),
+    masking > 0 ? 1 + blurReach(Math.max(1, reach)) : 0,
+    noise > 0
+      ? blurReach(Math.max(0.6, reach * 0.5)) +
+          (reach < SMALL_BLUR ? smallBlurReach(reach) : blurReach(reach))
+      : 0,
+    shadowFade > 0 || highlightFade > 0 ? blurReach(Math.max(1, reach * 2)) : 0,
+  );
+}
+
+/** A copy's blur is never smaller than this: finer than its pixels, it would sharpen nothing. */
+const LEAST_ON_A_COPY = 0.4;
+
+/**
+ * How far a sharpening reaches on a copy `scale` times the picture's size,
+ * and from what difference on: so the copy gains about what the picture
+ * does, seen that small. The finest detail is averaged away there, and
+ * what differences are left are smaller, by the square of the reach's own
+ * share (measured on 24 MP photos, S-14).
+ */
+export function sharpenOnCopy(
+  { radius, threshold }: { radius: number; threshold: number },
+  scale: number,
+): { reach: number; threshold: number } {
+  if (scale >= 1) return { reach: radius, threshold };
+  const reach = Math.max(Math.min(LEAST_ON_A_COPY, radius), radius * scale);
+  return { reach, threshold: threshold * (reach / radius) ** 2 };
 }
 
 /**
@@ -113,44 +171,110 @@ function toneShares(
   return light;
 }
 
-/** Sharpens RGBA `data` in place from its blurred copy `blurred` (bytes or floats). */
+/** How finely a byte's difference from its blurred self is told apart by `pushes`. */
+const PER_LEVEL = 16;
+
+/**
+ * What a difference (−255 to 255, `PER_LEVEL` steps a level) adds to its
+ * pixel: none under the threshold, held at `limit`. Looked up, a drag of
+ * the amount puts a screen of pixels together again in a few milliseconds.
+ */
+function pushes(gain: number, threshold: number, limit: number): Float32Array {
+  const table = new Float32Array(510 * PER_LEVEL + 1);
+  for (let k = 0; k < table.length; k++) {
+    const diff = k / PER_LEVEL - 255;
+    if (Math.abs(diff) < threshold) continue;
+    table[k] = Math.max(-limit, Math.min(limit, diff * gain));
+  }
+  return table;
+}
+
+/**
+ * Sharpens RGBA `data` in place from its blurred copy `blurred` (bytes or
+ * floats, 4 a pixel, or 3 without alpha). `mask`: its edges (`edgeMask`),
+ * when they are known already or are another picture's.
+ */
 export function sharpenPixels(
   data: Uint8ClampedArray | Float32Array,
   blurred: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   settings: SharpenSettings,
+  known?: Float32Array | null,
 ) {
   const { amount, threshold, detail, masking, reach = 1, noise = 0 } = settings;
   const gain = amount / 100;
   const limit = overshoot(detail);
+  const count = width * height;
   const mask =
-    masking > 0 ? edgeMask(data, width, height, masking, reach) : null;
+    masking > 0
+      ? (known ??
+        edgeMask(
+          edgeStrength(data, width, height),
+          width,
+          height,
+          masking,
+          reach,
+        ))
+      : null;
   const tones = toneShares(data, width, height, reach, settings);
-  // What each channel would gain, its finest grain smoothed when asked.
-  const diffs = new Float32Array(width * height * 3);
-  for (let p = 0; p < width * height; p++) {
-    for (let c = 0; c < 3; c++) {
-      diffs[p * 3 + c] = data[p * 4 + c] - blurred[p * 4 + c];
+  const wide = blurred.length === count * 3 ? 3 : 4;
+  // The sharpening's own finest grain, smoothed when asked.
+  const smooth = noise > 0 ? new Float32Array(count * 3) : null;
+  const mix = noise / 100;
+  if (smooth) {
+    for (let p = 0; p < count; p++) {
+      for (let c = 0; c < 3; c++) {
+        smooth[p * 3 + c] = data[p * 4 + c] - blurred[p * wide + c];
+      }
     }
-  }
-  if (noise > 0) {
-    const smooth = Float32Array.from(diffs);
     boxBlur(smooth, width, height, Math.max(0.6, reach * 0.5), 3);
-    const mix = noise / 100;
-    for (let k = 0; k < diffs.length; k++) {
-      diffs[k] += (smooth[k] - diffs[k]) * mix;
-    }
   }
-  for (let p = 0; p < width * height; p++) {
+  if (data instanceof Uint8ClampedArray) {
+    const table = pushes(gain, threshold, limit);
+    // To the nearest step of the table.
+    const middle = 255 * PER_LEVEL + 0.5;
+    if (!mask && !tones && !smooth) {
+      for (let p = 0; p < count; p++) {
+        const i = p * 4;
+        const from = p * wide;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        data[i] = r + table[((r - blurred[from]) * PER_LEVEL + middle) | 0];
+        data[i + 1] =
+          g + table[((g - blurred[from + 1]) * PER_LEVEL + middle) | 0];
+        data[i + 2] =
+          b + table[((b - blurred[from + 2]) * PER_LEVEL + middle) | 0];
+      }
+      return;
+    }
+    for (let p = 0; p < count; p++) {
+      const share = (mask ? mask[p] : 1) * (tones ? tones[p] : 1);
+      if (share === 0) continue;
+      const i = p * 4;
+      const from = p * wide;
+      for (let c = 0; c < 3; c++) {
+        const v = data[i + c];
+        let diff = v - blurred[from + c];
+        if (smooth) diff += (smooth[p * 3 + c] - diff) * mix;
+        data[i + c] = v + table[(diff * PER_LEVEL + middle) | 0] * share;
+      }
+    }
+    return;
+  }
+  for (let p = 0; p < count; p++) {
     const share = (mask ? mask[p] : 1) * (tones ? tones[p] : 1);
     if (share === 0) continue;
     const i = p * 4;
+    const from = p * wide;
     for (let c = 0; c < 3; c++) {
-      const diff = diffs[p * 3 + c];
-      if (Math.abs(diff) < threshold) continue;
+      // What the channel would gain.
+      let diff = data[i + c] - blurred[from + c];
+      if (smooth) diff += (smooth[p * 3 + c] - diff) * mix;
+      if (diff < threshold && diff > -threshold) continue;
       const push = diff * gain;
-      const held = Math.max(-limit, Math.min(limit, push));
+      const held = push > limit ? limit : push < -limit ? -limit : push;
       data[i + c] += held * share;
     }
   }
@@ -171,12 +295,16 @@ export type NoiseSettings = {
   colorSmoothness: number;
 };
 
-/** Reduces noise in RGBA `data` (`width` × `height`) in place; alpha kept. */
+/**
+ * Reduces noise in RGBA `data` (`width` × `height`) in place; alpha kept.
+ * `of`: the whole picture's size when `data` is a part of it.
+ */
 export function reduceNoise(
   data: Uint8ClampedArray,
   width: number,
   height: number,
   settings: NoiseSettings,
+  of: Size = { width, height },
 ) {
   const { luminance, color } = settings;
   if (luminance <= 0 && color <= 0) return;
@@ -196,7 +324,7 @@ export function reduceNoise(
   let outY = y;
   let outCb = cb;
   let outCr = cr;
-  const plan = noisePlan(settings, width, height);
+  const plan = noisePlan(settings, of.width, of.height);
   if (plan.color) {
     const { radius, eps, wide, mix, share } = plan.color;
     let [fb, fr] = guidedFilter(y, [cb, cr], width, height, radius, eps);
@@ -283,6 +411,17 @@ export function noisePlan(
           }
         : null,
   };
+}
+
+/** How many pixels round each one noise reduction by these settings reads, on a picture `of` this size. */
+export function noiseReach(settings: NoiseSettings, of: Size): number {
+  const { luminance, color } = noisePlan(settings, of.width, of.height);
+  return Math.max(
+    luminance ? luminance.radius * 2 : 0,
+    color
+      ? color.radius * 2 + (color.wide >= 0.3 ? blurReach(color.wide) : 0)
+      : 0,
+  );
 }
 
 /*

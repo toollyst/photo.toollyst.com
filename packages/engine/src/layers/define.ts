@@ -1,5 +1,11 @@
 import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/blend-modes';
-import type { Artboard, OutputSettings, Placement, Size } from '../core/types';
+import type {
+  Artboard,
+  OutputSettings,
+  PartOf,
+  Placement,
+  Size,
+} from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';
 import { MASK_PROPS } from './mask';
@@ -264,6 +270,14 @@ export type RenderContext = {
    * pixels by it, so a preview looks like the full-size result, only smaller.
    */
   scale: number;
+  /**
+   * Set when the input is only a part of the picture at full size (what is
+   * on the screen at 100 % and over, `render/part.ts`), for the kinds
+   * `render/part-rules.ts` says may be drawn so: where it lies. `overall`
+   * is a smaller copy of the whole input, for what is judged over all of
+   * it.
+   */
+  part?: PartOf & { overall: ImageBitmap | null };
   /**
    * On a layer (board), the picture under the layer; the input is then
    * only what is on the layer so far. Null elsewhere: the input is all of

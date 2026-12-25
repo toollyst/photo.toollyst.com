@@ -1,9 +1,17 @@
 import { forgetSpill, reading, retire } from './cache';
 import { encodeOutput } from './export/output';
+import { showPart } from './part';
 import { chainsOf, failuresOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import type { StepJob, WorkerMessage } from './protocol';
-import { type Node, type PhotoState, STALE, tick, type Work } from './state';
+import {
+  type Node,
+  type PhotoState,
+  STALE,
+  screenOf,
+  tick,
+  type Work,
+} from './state';
 
 /*
  * Worker only. A run: the photo's steps as the main thread last sent them,
@@ -51,7 +59,7 @@ export async function run(
   revision: number,
   steps: StepJob[],
   settleMs: number,
-  post: (msg: WorkerMessage) => void,
+  post: (msg: WorkerMessage, transfer?: Transferable[]) => void,
   /** Whether a large photo is previewed first: for the screen, not for a file. */
   preview = true,
 ) {
@@ -63,11 +71,19 @@ export async function run(
   photo.jobs = steps;
   photo.chains = chains;
   photo.tell = (report) => post({ type: 'step', photoId, revision, report });
+  screenOf(photo).tell = (report) =>
+    post({ type: 'part', photoId, revision, report }, [report.picture]);
   const ids = new Set(steps.map((step) => step.id));
   for (const [id, entry] of photo.previews) {
     if (ids.has(id)) continue;
     photo.previews.delete(id);
     retire([entry.bitmap]);
+  }
+  const { overalls } = screenOf(photo);
+  for (const [id, { bitmap }] of overalls) {
+    if (ids.has(id)) continue;
+    overalls.delete(id);
+    retire([bitmap]);
   }
   // A step gone goes from the disk's scratch too.
   for (const [id, entry] of photo.steps) {
@@ -111,6 +127,18 @@ export async function run(
       }),
   };
   if (!cached && changed && preview && previewScale(photo) < 1) {
+    // At 100 % and over, what is on the screen first, in the photo's own
+    // pixels; the smaller copy once the edits settle.
+    let seen = false;
+    try {
+      seen = await unlessReplaced(photo, live, showPart(photo, live));
+    } catch {
+      return;
+    }
+    if (seen) {
+      await settle(photo, settleMs);
+      if (!live()) return;
+    }
     try {
       await unlessReplaced(
         photo,
@@ -126,7 +154,7 @@ export async function run(
       // A preview that fails is skipped; the full-size pass still runs.
       if (error === STALE) return;
     }
-    await settle(photo, settleMs);
+    if (!seen) await settle(photo, settleMs);
     if (!live()) return;
   }
   const node = cached

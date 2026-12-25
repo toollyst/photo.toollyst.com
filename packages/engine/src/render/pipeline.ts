@@ -103,6 +103,7 @@ export async function computeStep(
   scale: number,
   sources: MaskSources,
   under: ImageBitmap | null = null,
+  part?: RenderContext['part'],
 ) {
   const { status } = tell;
   const context: RenderContext = {
@@ -113,6 +114,7 @@ export async function computeStep(
     progress: tell.progress,
     check: tell.check,
     scale,
+    part,
     under,
     layer: sources.clip,
     art: brushArt(step, input, sources),
