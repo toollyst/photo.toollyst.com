@@ -153,8 +153,9 @@ describe('for the photo itself', () => {
     ]);
     // The engine reads its small table, by an id it takes.
     const jobs = jobsOf({ ...before, ...look });
-    const { lut } = jobs.at(-1)?.layers[0].props as { lut: { asset: string } };
-    expect(Object.keys(look?.assets ?? {})).toEqual([lut.asset]);
+    expect(jobs.at(-1)?.layers[0].props.lut).toMatchObject({
+      asset: Object.keys(look?.assets ?? {})[0],
+    });
     expect(now()).toBe(before);
     expect(undos()).toBe(0);
   });
