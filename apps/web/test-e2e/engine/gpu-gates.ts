@@ -287,7 +287,10 @@ export const DRAWN_OTHERWISE: Record<string, string> = {
     'holds the see-through tile premultiplied in bytes, and reads the pattern as `shape pattern` does',
   // 3D: every face and the hair of its color round it laid on one canvas in
   // bytes, each over the rounded edges of those behind it, thousands of
-  // times over (docs/build/items/E-22.md: 2.8–12 levels drawn on the CPU).
+  // times over: 2.8–12.8 levels drawn on the CPU. A Mac's canvas lays an
+  // edge pixel's samples over the samples behind, not its share over what
+  // shows, so faces that meet leave no edge there: 63–128 levels
+  // (docs/build/items/E-22.md).
   'shape 3D star revolved': 'lays 4,800 faces on one canvas in bytes',
   'shape 3D beveled both sides, twisted':
     'lays its faces on one canvas in bytes',
