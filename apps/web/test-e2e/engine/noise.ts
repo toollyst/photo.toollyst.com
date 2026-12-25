@@ -25,7 +25,12 @@ const chunk = (type: string, data: Buffer) => {
 };
 
 /** A PNG of `rows`, each a filter byte and RGB. */
-function png(name: string, width: number, height: number, rows: Buffer) {
+export function rgbPng(
+  name: string,
+  width: number,
+  height: number,
+  rows: Buffer,
+) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
@@ -68,7 +73,7 @@ export function noisyPhoto(
     for (let at = 2; at < stride; at += 3) row[at] = green;
     row.copy(pixels, y * stride);
   }
-  return png(name, width, height, pixels);
+  return rgbPng(name, width, height, pixels);
 }
 
 /**
@@ -109,7 +114,7 @@ export function roughPhoto(
       pixels[at++] = value * 0.8;
     }
   }
-  return png(name, width, height, pixels);
+  return rgbPng(name, width, height, pixels);
 }
 
 /** A tile the model was given: the middle of it in the photo, 0–1. */
