@@ -17,6 +17,7 @@ import {
 import {
   type AnyTool,
   type Area,
+  type AreaShape,
   type Artboard,
   defaultValues,
   fieldSpec,
@@ -445,6 +446,33 @@ export function describeDiff(
   };
 }
 
+/** What a shape found in the picture was found by, as a person may have changed it since. */
+function foundBy(shape: AreaShape): string {
+  const at = ({ x, y }: { x: number; y: number }) =>
+    ` at ${Math.round(x * 1000) / 1000}, ${Math.round(y * 1000) / 1000}`;
+  switch (shape.kind) {
+    case 'object':
+      return shape.at ? ` (${shape.take ?? 'part'})${at(shape.at)}` : '';
+    case 'people': {
+      const parts = shape.parts.includes('person')
+        ? ''
+        : shape.parts.join(', ');
+      if (shape.person === null) return parts && ` (${parts})`;
+      return ` (person ${shape.person + 1}${parts && `: ${parts}`})`;
+    }
+    case 'color':
+      return `${shape.color ? ` ${shape.color}` : ''}${at(shape)} (tolerance ${shape.tolerance}${shape.contiguous ? '' : ', everywhere'})`;
+    case 'depth':
+      return ` ${shape.near}–${shape.far} (fade ${shape.feather})`;
+    case 'range':
+      return shape.select === 'sampled'
+        ? ''
+        : ` ${shape.select}${shape.select === 'luminance' ? ` ${shape.low}–${shape.high}` : ''}`;
+    default:
+      return '';
+  }
+}
+
 /** The selection as get_photo says it: its shapes in order, changes, soft edge, inversion. */
 export function describeArea(area: Area): JsonObject {
   const said = ({ op, shape }: Area['parts'][number]) => {
@@ -455,7 +483,7 @@ export function describeArea(area: Area): JsonObject {
           ? 'transformed selection'
           : 'antialias' in shape
             ? `${shape.kind} (no antialias)`
-            : shape.kind;
+            : shape.kind + foundBy(shape);
     return op === 'add' ? what : `${op} ${what}`;
   };
   return {

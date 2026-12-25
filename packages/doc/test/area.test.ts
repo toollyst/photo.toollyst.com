@@ -117,6 +117,8 @@ describe('selecting an area', () => {
       y: 0.5,
       tolerance: 255,
       contiguous: true,
+      // Looked for on the photo as it is: no layer is on it.
+      upTo: 'photo',
     });
   });
 });

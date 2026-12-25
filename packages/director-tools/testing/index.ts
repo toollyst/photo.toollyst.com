@@ -42,6 +42,7 @@ import {
   type PhotoAction,
   type PhotoDocument,
   type PhotoInfo,
+  type PhotoPorts,
   type PhotoStack,
   type PrintSettings,
   peopleIn,
@@ -65,6 +66,8 @@ import {
   withKeptLogo,
 } from '@photo/doc';
 import type {
+  AreaAnswer,
+  AreaAsk,
   AreaJob,
   CullReading,
   Person,
@@ -196,6 +199,54 @@ const EMPTY: PhotoDocument = {
   selection: { kind: 'output' },
 };
 
+const HALF = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+const MOST = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
+
+/**
+ * What a picture says of a place on it: the thing at any point is a box
+ * half its size, and one most of it as a whole; two people, left and right;
+ * one color.
+ */
+export function seenIn(ask: AreaAsk): AreaAnswer {
+  const cell = [new Uint8ClampedArray(1)];
+  switch (ask.kind) {
+    case 'object':
+      return {
+        kind: 'object',
+        answers: {
+          width: 1,
+          height: 1,
+          view: { x: 0, y: 0, width: 1, height: 1 },
+          masks: [...cell, ...cell, ...cell],
+          boxes: [HALF, HALF, MOST],
+          first: 'part',
+          takes: ['part', 'whole'],
+        },
+      };
+    case 'people':
+      return {
+        kind: 'people',
+        found: {
+          width: 1,
+          height: 1,
+          classes: new Float32Array(6),
+          faces: [],
+        },
+        people: {
+          labels: new Int32Array(1),
+          persons: [
+            { box: { x: 0, y: 0, width: 0.4, height: 1 }, face: null },
+            { box: { x: 0.6, y: 0, width: 0.4, height: 1 }, face: null },
+          ],
+        },
+      };
+    case 'color':
+      return { kind: 'color', color: '#102030' };
+    default:
+      throw new Error(`Nothing here says its ${ask.kind}.`);
+  }
+}
+
 /**
  * The box (0–1) a selection covers, as the window would measure it: the
  * boxes and ellipses it adds, not inverted; any other, all of the picture.
@@ -225,6 +276,8 @@ export type MemoryWindow = DocumentDeps &
   ModelsDeps & {
     /** The on-device model items, as `models` reads them. */
     modelItems_: ModelItemView[];
+    /** What the picture says of a place on it (`PhotoPorts.answer`): `seenIn`, unless a test says. */
+    answers: PhotoPorts['answer'];
     /** The photos as committed. */
     committed: Map<string, PhotoDocument>;
     /** Drafts not accepted yet, by photo. */
@@ -482,6 +535,7 @@ export function createMemoryWindow(
     holdTrace: false,
     stopTrace: null,
     tracesStopped: 0,
+    answers: async ({ ask }) => seenIn(ask),
     modelItems_: [
       {
         item: 'faces',
@@ -1165,6 +1219,7 @@ export function createMemoryWindow(
           window.areas.push({ photoId, job });
           return `mask-${window.areas.length}`;
         },
+        answer: (job) => window.answers(job),
         // What a selection of plain boxes covers; others as all of it.
         async areaBounds(job) {
           window.areas.push({ photoId, job });

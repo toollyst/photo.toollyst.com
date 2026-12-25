@@ -5,7 +5,12 @@
 // photo as the calls before it left it and hands it to the window, as every
 // edit does; pixels the window draws (a mask, a cut) come first.
 
-import { type Tool, tool } from '@photo/director-mcp';
+import {
+  RUN_META,
+  type Tool,
+  type ToolContext,
+  tool,
+} from '@photo/director-mcp';
 import {
   BITMAP_TOOL,
   type CalcSource,
@@ -30,6 +35,7 @@ import {
   modifyMask,
   type PhotoDocument,
   patternFlow,
+  pickFlow,
   releaseClip,
   renameChannel,
   saveChannel,
@@ -42,11 +48,14 @@ import {
   AREA_RESHAPES,
   type AreaModify,
   type AreaShape,
+  areaModelItems,
   BLEND_MODES,
   CALC_BLENDS,
   getLayerSpec,
   MAX_SKEW,
   normalizeAreaShape,
+  OBJECT_TAKES,
+  type ObjectTake,
   PATTERNS,
   PERSON_PARTS,
   type PersonPart,
@@ -55,6 +64,7 @@ import {
 } from '@photo/engine';
 import { z } from 'zod';
 
+import type { ModelsDeps } from '../models/provider';
 import { strokeInput } from '../schema';
 
 import type { Editing, WindowPorts } from './deps';
@@ -111,6 +121,7 @@ function shapeOf(input: {
   strokes: { points: number[]; size: number; erase: boolean | null }[] | null;
   channel: (typeof AREA_CHANNELS)[number] | null;
   people: { person: number | null; parts: PersonPart[] | null } | null;
+  take?: ObjectTake | null;
   antialias?: boolean | null;
 }): AreaShape {
   const xy = (least: number): number[] => {
@@ -169,14 +180,21 @@ function shapeOf(input: {
         ...stroke,
         erase: false,
       }));
-      if (!input.xy && !strokes?.length) {
-        throw new Error('An object selection needs xy (a box) or strokes.');
+      const at = input.xy;
+      if (at ? at.length !== 2 && at.length !== 4 : !strokes?.length) {
+        throw new Error(
+          'An object selection needs xy, a point [x, y] or a box [x, y, w, h], or strokes.',
+        );
       }
-      const [x, y, width, height] = input.xy ? xy(4) : [];
+      const [x, y, width, height] = at ?? [];
       const shape = normalizeAreaShape({
         kind: 'object',
-        ...(input.xy ? { rect: { x, y, width, height } } : {}),
-        ...(strokes?.length ? { strokes } : {}),
+        ...(at?.length === 2
+          ? { at: { x, y }, take: input.take }
+          : {
+              ...(at ? { rect: { x, y, width, height } } : {}),
+              ...(strokes?.length ? { strokes } : {}),
+            }),
         ...from,
       });
       if (!shape) throw new Error('That box or those strokes hold nothing.');
@@ -282,7 +300,52 @@ function pixelsStep(photo: PhotoDocument, id: string): string {
   return on[0].id;
 }
 
-export function areaTools(deps: Editing & WindowPorts): Tool[] {
+/** Whether a shape keeps something of what is found, so the picture is asked before it is selected (`pickFlow`). */
+const isAsked = (shape: AreaShape): boolean =>
+  shape.kind === 'color' ||
+  (shape.kind === 'object' && !!shape.at) ||
+  (shape.kind === 'people' && shape.person !== null);
+
+const megabytes = (bytes: number) => `${Math.round(bytes / 100_000) / 10} MB`;
+
+/**
+ * Has the models a shape is found by on this device. A call of its own
+ * waits for them, told how far they are. A script's time would run out in
+ * the wait: they start downloading, and it is told so at once.
+ */
+async function haveModels(
+  deps: ModelsDeps,
+  context: ToolContext,
+  shape: AreaShape,
+) {
+  const needed = areaModelItems({
+    parts: [{ op: 'add', shape }],
+    feather: 0,
+    invert: false,
+  });
+  if (!needed.length) return;
+  const items = await deps.modelItems(context);
+  const missing = needed.flatMap(
+    (id) => items.find((each) => each.item === id && !each.onDevice) ?? [],
+  );
+  if (!missing.length) return;
+  const getting = Promise.all(
+    missing.map(({ item }) => deps.manageModel(context, item, 'download')),
+  );
+  if (!context.meta[RUN_META]) {
+    await getting;
+    return;
+  }
+  // It goes on without the script; the next call finds it here, or asks again.
+  getting.catch(() => undefined);
+  const names = missing.map(({ name }) => name).join(' and ');
+  const bytes = missing.reduce((sum, { bytes }) => sum + bytes, 0);
+  throw new Error(
+    `The model that finds this (${names}, ${megabytes(bytes)}) is not on this device yet and is downloading now. Nothing was selected: call this again once photo.models() says it is on this device.`,
+  );
+}
+
+export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
   const helpers = editHelpers(deps);
   /** Hands an edit over, saying what changed and the area after. */
   const edit: HandOver = (context, photoId, make, more, options) =>
@@ -300,7 +363,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'select_area',
       title: 'Select part of the picture',
       description:
-        'Selects an area, as the marquee, lasso, Select Subject, Sky, People and Objects, Depth Range, magic wand, Color Range, Focus Area, Quick Selection, Quick Mask and gradients do, to use with `selection`; or, with `mask`, builds a layer’s live mask (Lightroom). Positions are 0–1 of the picture. Returns the selection.',
+        'Selects an area, as the marquee, lasso, Select Subject, Sky, People and Objects, Depth Range, magic wand, Color Range, Focus Area, Quick Selection, Quick Mask and gradients do, to use with `selection`; or, with `mask`, builds a layer’s live mask (Lightroom). Positions are 0–1 of the picture. Models download when first used (models says how large). An object at a point and one person are looked for before this returns, about 15 seconds the first time on a slow device: give a script timeoutSeconds 60; what was found is kept, so a call that ran out of time goes on where it was. Returns the selection.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -329,7 +392,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'all',
             ])
             .describe(
-              'magnetic: the Magnetic Lasso, along edges near the points. linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
+              'magnetic: the Magnetic Lasso, along edges near the points. linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (at a point or in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
@@ -339,7 +402,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(2)
             .nullable()
             .describe(
-              'rect, ellipse, radial, object: [x, y, w, h]. linear: [x1, y1, x2, y2]. lasso, magnetic: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100. depth: [near, far], 0 the nearest, 100 the farthest.',
+              'rect, ellipse, radial, object: [x, y, w, h]; object also a point [x, y]. linear: [x1, y1, x2, y2]. lasso, magnetic: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100. depth: [near, far], 0 the nearest, 100 the farthest.',
             ),
           tolerance: z
             .number()
@@ -395,6 +458,13 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             })
             .nullable()
             .describe('people: who, and which parts.'),
+          take: z
+            .enum(OBJECT_TAKES)
+            .nullable()
+            .optional()
+            .describe(
+              'object at a point: part (a shirt), middle, or whole (who wears it); null for the likeliest.',
+            ),
           antialias: z
             .boolean()
             .nullable()
@@ -441,6 +511,24 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             ),
             () =>
               'A magnetic selection needs xy (6+ numbers), and layerId a layer when given.',
+          );
+          return edit(context, photo.id, ready.make);
+        }
+        const asked = shapeOf(input);
+        if (!mask && isAsked(asked)) {
+          await haveModels(deps, context, asked);
+          const { photo } = photoOf(deps, context, photoId);
+          const ready = preparedOr(
+            await pickFlow(
+              photo.document,
+              asked,
+              how,
+              deps.ports(context, photo.id),
+            ),
+            ({ problem }) =>
+              problem === 'empty'
+                ? 'Nothing was found there: the selection is as it was.'
+                : 'Nothing is selected to subtract from or intersect with.',
           );
           return edit(context, photo.id, ready.make);
         }

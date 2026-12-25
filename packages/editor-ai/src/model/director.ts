@@ -211,6 +211,7 @@ const runOf = (context: ToolContext) => {
 
 /** What the window gives the document provider: the open photos and the proposal state. */
 const documentDeps: DocumentDeps = {
+  ...modelsDeps,
   photos(context) {
     const { order, photos, activeId } = usePhotoStore.getState();
     // A caller that commits works on the photos as they are; one that

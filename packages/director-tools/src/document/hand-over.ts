@@ -9,6 +9,7 @@ import {
   jsonResult,
   type ToolContext,
   type ToolResult,
+  throwIfCanceled,
 } from '@photo/director-mcp';
 import {
   diffDocuments,
@@ -98,6 +99,9 @@ export function editHelpers(deps: Editing): EditHelpers {
     const handed = Object.keys(files).length
       ? { ...made, assets: { ...made.assets, ...files } }
       : made;
+    // Worked out for a script that is over, or a call that was canceled,
+    // whose answer (a model's, a font's) came late: nothing is made of it.
+    throwIfCanceled(context.signal);
     const taken = await deps.apply(context, photo.id, handed);
     const { added, ...diff } = describeDiff(
       after,

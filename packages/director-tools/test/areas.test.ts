@@ -49,20 +49,20 @@ describe('selecting an area', () => {
   test('selects by color range, focus, quick brush and paint, and changes it as a whole', async () => {
     const { call } = await setUp();
     const stroke = { points: [0.2, 0.2, 0.4, 0.4], size: 4, erase: null };
-    const kinds: [string, JsonObject][] = [
-      ['range', { range: 'skin' }],
+    const kinds: [string, JsonObject, string?][] = [
+      ['range', { range: 'skin' }, 'range skin'],
       ['focus', { tolerance: 60 }],
       ['quick', { strokes: [stroke] }],
       ['paint', { strokes: [stroke] }],
     ];
-    for (const [kind, extra] of kinds) {
+    for (const [kind, extra, said = kind] of kinds) {
       const made = await call('select_area', {
         ...SELECT,
         ...extra,
         kind,
         how: 'replace',
       });
-      expect(made.data).toMatchObject({ area: { shapes: kind } });
+      expect(made.data).toMatchObject({ area: { shapes: said } });
     }
     await expect(
       call('select_area', { ...SELECT, kind: 'quick', how: 'replace' }),
@@ -145,12 +145,12 @@ describe('selecting an area', () => {
       amount: 4,
     });
     expect(soft.data.area).toEqual({
-      shapes: 'rect, subtract color',
+      shapes: 'rect, subtract color #102030 at 0.2, 0.2 (tolerance 32)',
       feather: 4,
     });
     const photo = await call('get_photo', { photoId: null, detail: null });
     expect(photo.data.area).toEqual({
-      shapes: 'rect, subtract color',
+      shapes: 'rect, subtract color #102030 at 0.2, 0.2 (tolerance 32)',
       feather: 4,
     });
     // Only the area changed: the layers are as they were.

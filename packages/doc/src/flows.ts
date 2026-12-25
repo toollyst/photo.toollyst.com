@@ -6,7 +6,9 @@
 // window. Written once, for both.
 
 import {
+  type AnswerJob,
   type Area,
+  type AreaAnswer,
   type AreaJob,
   type Brush,
   encodeTip,
@@ -99,6 +101,12 @@ export type PhotoPorts = {
    * by the pose model on the device: each body's 33 points (0–1).
    */
   bodies(): Promise<number[][]>;
+  /**
+   * What the picture an area's shape looks at (`answerJob`) says of a place
+   * on it: the thing at a point, its people, the color there. A model on
+   * the device may look, the first time; what it says is remembered.
+   */
+  answer(job: AnswerJob): Promise<AreaAnswer>;
   /**
    * The people on the picture the layers draw on (under every layer), found
    * by the people and face models on the device, left to right as Select

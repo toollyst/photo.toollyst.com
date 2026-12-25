@@ -4,6 +4,7 @@ import type { ClipView, LevelCounts } from '../core/histogram';
 import type { LayerData, Rect, Size } from '../core/types';
 import type { BandShare } from '../layers/mixer/bands';
 import type { PixelBox } from '../retouch/pixels';
+import type { AnswerJob } from '../selection/answers';
 import type { CalcBlend } from '../selection/calculations';
 import type { CanvasLimit } from './canvas';
 import type { PdfX } from './export/pdf-file';
@@ -97,13 +98,6 @@ export type AreaShapeJob =
       { kind: 'rect' | 'ellipse' | 'lasso' | 'linear' | 'radial' }
     >
   | ({ kind: 'subject' } & SampledJob)
-  | ({
-      kind: 'color';
-      x: number;
-      y: number;
-      tolerance: number;
-      contiguous: boolean;
-    } & SampledJob)
   /** A layer's shape: its steps drawn alone, or, in a live mask, the layer the step carries (`clip`). */
   | { kind: 'layer'; jobs: StepJob[]; clip?: string }
   | {
@@ -118,6 +112,7 @@ export type AreaShapeJob =
         AreaShape,
         {
           kind:
+            | 'color'
             | 'range'
             | 'focus'
             | 'quick'
@@ -380,6 +375,18 @@ export type WorkerRequest =
   | { type: 'area'; id: number; photoId: string; area: AreaJob }
   /** The same as bytes, no file made (`MaskBytes`, handed over): what the line round it is drawn from. */
   | { type: 'area-mask'; id: number; photoId: string; area: AreaJob }
+  /**
+   * What the picture an area would look at says of a place on it
+   * (`selection/answers.ts`), after the run in progress: an `AreaAnswer`.
+   * `passing`: a point only passed on the way to a press.
+   */
+  | {
+      type: 'answer';
+      id: number;
+      photoId: string;
+      job: AnswerJob;
+      passing: boolean;
+    }
   /** What the masks the selection worker keeps take: counted in the memory budget. */
   | { type: 'selection-held'; bytes: number }
   /**

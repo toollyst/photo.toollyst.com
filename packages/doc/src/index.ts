@@ -58,6 +58,7 @@ export {
   type AreaChange,
   type AreaFill,
   type AreaMask,
+  answerJob,
   areaFillFor,
   areaJob,
   areaLooks,
@@ -826,6 +827,14 @@ export {
   retargetPhotos,
   retargetStep,
 } from './photo-refs';
+export {
+  changePick,
+  hasPickValues,
+  lastPick,
+  type PickMade,
+  pickFlow,
+  retakeFlow,
+} from './pick';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,

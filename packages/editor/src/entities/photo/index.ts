@@ -52,6 +52,7 @@ export {
 export { photoNamed } from './lib/photo-named';
 export { pictureWith } from './lib/picture-with';
 export {
+  areaAnswer,
   areaBytes,
   areaPixels,
   commitFlow,

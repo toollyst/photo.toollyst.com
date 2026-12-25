@@ -1,5 +1,7 @@
 import {
+  type AnswerJob,
   type Area,
+  type AreaAsk,
   type AreaDraw,
   type AreaJob,
   type AreaModify,
@@ -8,6 +10,7 @@ import {
   type AreaShape,
   type AreaShapeJob,
   type AreaTransform,
+  AS_OPENED,
   type FormValues,
   isVectorArea,
   MAX_AREA_FEATHER,
@@ -19,6 +22,7 @@ import {
   type PathData,
   type PathOp,
   type Rect,
+  type Sampled,
   type Size,
   type StepJob,
   type Stroke,
@@ -29,7 +33,7 @@ import { getTool } from '@photo/engine-tools';
 
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
-import type { PhotoDocument } from './document';
+import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import type { PhotoPorts } from './flows';
 import { aloneJobs, jobOf } from './jobs';
@@ -41,7 +45,9 @@ import {
   groupSpan,
   inGroup,
   parentOf,
+  RAW_TOOL,
   stepIndex,
+  stepZone,
   zoneSpans,
 } from './read';
 
@@ -70,7 +76,7 @@ const CHANGE_LABELS: Record<AreaChange, string> = {
 };
 
 /** An edit of the area alone: the steps stay as they are. Its result is true. */
-const areaEdit = (
+export const areaEdit = (
   photo: PhotoDocument,
   label: string,
   area: Area | null,
@@ -102,18 +108,77 @@ const LOOKING = new Set([
 /**
  * A shape or change that looks at the picture (Subject, Color, Color Range,
  * Focus Area, Quick Selection, Grow, Similar, Refine) looking at it as it
- * shows now: up to the top step on it, so layers added later (a fill of
- * the selection) leave it be.
+ * shows now: up to the top layer on it, or the photo alone when there is
+ * none, so layers added later (a fill of the selection) leave it be. So do
+ * those of a selection kept whole inside it (all but the subject).
  */
 export function sampledNow<T extends AreaShape | AreaModify>(
   photo: PhotoDocument,
   shape: T | null,
 ): T | null {
-  if (!shape || !LOOKING.has(shape.kind)) return shape;
+  if (!shape) return shape;
+  const within = (area: Area): Area => ({
+    ...area,
+    parts: area.parts.map(({ op, shape }) => ({
+      op,
+      shape: sampledNow(photo, shape) ?? shape,
+    })),
+    ...(area.modify
+      ? {
+          modify: area.modify.map(
+            (change) => sampledNow(photo, change) ?? change,
+          ),
+        }
+      : {}),
+  });
+  switch (shape.kind) {
+    case 'area':
+    case 'moved':
+      return { ...shape, area: within(shape.area) };
+    case 'calc':
+      return {
+        ...shape,
+        source: within(shape.source),
+        onto: within(shape.onto),
+      };
+  }
+  if (!LOOKING.has(shape.kind)) return shape;
   const looking = shape as T & { from?: string; upTo?: string };
   if (looking.from || looking.upTo) return shape;
   const top = photo.steps[zoneSpans(photo).layer[1] - 1];
-  return top ? { ...shape, upTo: top.id } : shape;
+  return {
+    ...shape,
+    upTo: top && isLayerOnPhoto(top) ? top.id : AS_OPENED,
+  };
+}
+
+/** Whether a step is a layer on the photo: not the photo itself (Camera RAW) nor what frames it. */
+const isLayerOnPhoto = (step: Step) =>
+  stepZone(step) === 'layer' && step.toolId !== RAW_TOOL;
+
+/**
+ * The steps whose result a shape or change looks at (`upTo`), or null for
+ * all that shows: its step is gone, or nothing was said (one kept from
+ * before). Looked at with no layer on it, the photo is as opened, through
+ * every crop and turn there is now, whenever it was made: the layers' frame
+ * is theirs, and so is a selection's.
+ */
+function stepsSeen(
+  photo: Pick<PhotoDocument, 'steps'>,
+  upTo: string | undefined,
+): Step[] | null {
+  const { steps } = photo;
+  const end = zoneSpans(photo).layer[1];
+  const top = steps.findIndex((step) => step.id === upTo);
+  const opened =
+    upTo === AS_OPENED || (top >= 0 && !isLayerOnPhoto(steps[top]));
+  const seen =
+    opened && top < end
+      ? steps.slice(0, end).filter((step) => !isLayerOnPhoto(step))
+      : top >= 0 && top < end
+        ? steps.slice(0, top + 1)
+        : null;
+  return seen && seen.length < end ? seen : null;
 }
 
 /**
@@ -301,17 +366,22 @@ function lookingJob<T extends { from?: string; upTo?: string }>(
   const { from, upTo, ...rest } = shape;
   if (from) return { ...rest, jobs: aloneJobs(photo, from) } as Looking<T>;
   // The picture as it showed when selected, while layers came since.
-  const at = upTo ? photo.steps.findIndex((step) => step.id === upTo) : -1;
-  const end = zoneSpans(photo).layer[1];
+  const seen = stepsSeen(photo, upTo);
   return (
-    at >= 0 && at < end - 1
-      ? {
-          ...rest,
-          under: photo.steps.slice(0, at + 1).map((step) => jobOf(photo, step)),
-        }
-      : rest
+    seen ? { ...rest, under: seen.map((step) => jobOf(photo, step)) } : rest
   ) as Looking<T>;
 }
+
+/** An ask of the picture a shape looks at (`sampledNow` first), as the render worker takes it. */
+export const answerJob = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  ask: AreaAsk,
+  { from, upTo }: Sampled,
+): AnswerJob => ({
+  ask,
+  look: lookingJob(photo, { from, upTo }),
+  shown: visibleJobs(photo),
+});
 
 function shapeJob(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
@@ -413,7 +483,7 @@ export function areaLooks(
   area: Area,
 ): { area: Area; at: Record<string, StepJob[]> } {
   const at: Record<string, StepJob[]> = {};
-  const end = zoneSpans(photo).layer[1];
+  const shown = () => photo.steps.slice(0, zoneSpans(photo).layer[1]);
   const alone = (id: string) => {
     at[`layer ${id}`] ??= aloneJobs(photo, id);
   };
@@ -421,13 +491,12 @@ export function areaLooks(
     if (!LOOKING.has(each.kind)) return;
     const { from, upTo } = each as { from?: string; upTo?: string };
     if (from) return alone(from);
-    const top = photo.steps.findIndex((step) => step.id === upTo);
-    // Its step gone, or an export's: all that shows, as `lookingJob`.
-    if (top < 0 || top >= end) at.all ??= visibleJobs(photo);
+    // All that shows is that by any name it was looked at.
+    if (!upTo) at.all ??= visibleJobs(photo);
     else {
-      at[`up to ${upTo}`] ??= photo.steps
-        .slice(0, top + 1)
-        .map((step) => jobOf(photo, step));
+      at[`up to ${upTo}`] ??= (stepsSeen(photo, upTo) ?? shown()).map((step) =>
+        jobOf(photo, step),
+      );
     }
   };
   const visit = (each: Area) => {

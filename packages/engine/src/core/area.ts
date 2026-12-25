@@ -50,7 +50,9 @@ export type AreaShape =
   /**
    * Pixels like the one at x, y (0–1): each channel within `tolerance`
    * (0–255) of it. Contiguous: only those joined to it, as the magic wand.
-   * In what it looks at (`Sampled`).
+   * In what it looks at (`Sampled`). `color` (#rrggbb, #rrggbbaa) is what
+   * was picked: what it goes by once a crop leaves the point off the
+   * picture, from the side it was cut off at.
    */
   | ({
       kind: 'color';
@@ -58,6 +60,7 @@ export type AreaShape =
       y: number;
       tolerance: number;
       contiguous: boolean;
+      color?: string;
     } & Sampled)
   /** Where a layer (a step, or a layer's group id) draws, as it is shown. */
   | { kind: 'layer'; id: string }
@@ -79,16 +82,31 @@ export type AreaShape =
   /**
    * Select People: the people a model on the device finds, all of them
    * (`person` null) or one (its index, 0 the leftmost), whole or in
-   * `parts` (face skin, hair, lips …; none is the whole person). In what it
-   * looks at.
+   * `parts` (face skin, hair, lips …; none is the whole person). `box` is
+   * round that one as they were picked: they are who is most in it, however
+   * many are left to count. In what it looks at.
    */
-  | ({ kind: 'people'; person: number | null; parts: PersonPart[] } & Sampled)
+  | ({
+      kind: 'people';
+      person: number | null;
+      parts: PersonPart[];
+      box?: Rect;
+    } & Sampled)
   /**
    * Select Objects: the thing in `rect` (0–1), as a promptable model finds
    * it, brushed over with `strokes` too when given; kept inside the box.
-   * In what it looks at.
+   * Or the thing at one point, `at`: one of the model's three answers
+   * (`take`; without it, the one it starts with), `rect` then the box it
+   * was found in, which is what is asked once a crop leaves the point off
+   * the picture. In what it looks at.
    */
-  | ({ kind: 'object'; rect: Rect; strokes?: Stroke[] } & Sampled)
+  | ({
+      kind: 'object';
+      rect: Rect;
+      strokes?: Stroke[];
+      at?: { x: number; y: number };
+      take?: ObjectTake;
+    } & Sampled)
   /**
    * Depth Range: what lies between `near` and `far` (0 the nearest of the
    * picture, 100 the farthest, as a depth model finds them), fading out
@@ -139,10 +157,13 @@ export type AreaShape =
 /**
  * What Subject and Color look at: one layer drawn alone (`from`, a step or
  * layer id), or the picture as it showed up to step `upTo` (set when it is
- * selected, so layers added later, a fill of it, don't change it), or, with
- * neither, the picture as it shows.
+ * selected, so layers added later, a fill of it, don't change it; `AS_OPENED`
+ * when there was no layer on it), or, with neither, the picture as it shows.
  */
 export type Sampled = { from?: string; upTo?: string };
+
+/** `upTo` of what was selected with no layer on the photo: the photo, through its crops and turns as they are now. */
+export const AS_OPENED = 'photo';
 
 export type AreaPart = { op: AreaOp; shape: AreaShape };
 
@@ -150,6 +171,11 @@ export type AreaPart = { op: AreaOp; shape: AreaShape };
 export const AREA_CHANNELS = ['red', 'green', 'blue', 'luminosity'] as const;
 
 export type AreaChannel = (typeof AREA_CHANNELS)[number];
+
+/** What of a thing a point takes, of the model's answers: the smallest (a shirt), the largest (who wears it), or between. */
+export const OBJECT_TAKES = ['part', 'middle', 'whole'] as const;
+
+export type ObjectTake = (typeof OBJECT_TAKES)[number];
 
 /**
  * The parts of a person Select People takes: the whole person, or the skin
@@ -313,6 +339,12 @@ const isRect = (value: unknown): value is Rect =>
     finite((value as Record<string, unknown>)[key]),
   );
 
+const isPoint = (value: unknown): value is { x: number; y: number } =>
+  typeof value === 'object' &&
+  value !== null &&
+  finite((value as { x?: unknown }).x) &&
+  finite((value as { y?: unknown }).y);
+
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 64;
 
@@ -384,6 +416,9 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
           ),
         ),
         contiguous: raw.contiguous !== false,
+        ...(typeof raw.color === 'string' && PICKED.test(raw.color)
+          ? { color: raw.color.toLowerCase() }
+          : {}),
         ...sampled,
       };
     case 'layer':
@@ -416,14 +451,36 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
       const parts = Array.isArray(raw.parts)
         ? PERSON_PARTS.filter((part) => (raw.parts as unknown[]).includes(part))
         : [];
+      const person = finite(raw.person)
+        ? Math.round(Math.max(0, raw.person))
+        : null;
       return {
         kind: 'people',
-        person: finite(raw.person) ? Math.round(Math.max(0, raw.person)) : null,
+        person,
         parts: parts.length ? parts : ['person'],
+        ...(person !== null && isRect(raw.box)
+          ? { box: anywhereRect(raw.box) }
+          : {}),
         ...sampled,
       };
     }
     case 'object': {
+      if (raw.at !== undefined) {
+        if (!isPoint(raw.at)) return null;
+        const { x, y } = raw.at;
+        return {
+          kind: 'object',
+          at: { x, y },
+          ...(OBJECT_TAKES.includes(raw.take as ObjectTake)
+            ? { take: raw.take as ObjectTake }
+            : {}),
+          // Not looked for yet, its box is where it is asked for.
+          rect: anywhereRect(
+            isRect(raw.rect) ? raw.rect : { x, y, width: 0, height: 0 },
+          ),
+          ...sampled,
+        };
+      }
       const strokes = strokesOf(raw.strokes).filter((stroke) => !stroke.erase);
       const rect = isRect(raw.rect)
         ? anywhereRect(raw.rect)
@@ -510,6 +567,8 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
+/** A color picked: with its alpha where it isn't solid. */
+const PICKED = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 
 const strokesOf = (value: unknown): Stroke[] =>
   Array.isArray(value)
@@ -554,7 +613,12 @@ export function newAreaShape(value: unknown): AreaShape | null {
   const shape = normalizeAreaShape(value);
   switch (shape?.kind) {
     case 'object':
-      return { ...shape, rect: clampRect(shape.rect) };
+      return shape.at
+        ? {
+            ...shape,
+            at: { x: clamp(shape.at.x, 0, 1), y: clamp(shape.at.y, 0, 1) },
+          }
+        : { ...shape, rect: clampRect(shape.rect) };
     case 'color':
       return { ...shape, x: clamp(shape.x, 0, 1), y: clamp(shape.y, 0, 1) };
     default:

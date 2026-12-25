@@ -5,8 +5,11 @@ import {
   bestMask,
   inView,
   maskInBox,
+  type ObjectAnswers,
+  objectAnswers,
   objectView,
   pointInView,
+  pointView,
   strokePoints,
 } from '../selection/objects';
 import { answerKey } from './model-answers';
@@ -19,8 +22,9 @@ import { onnxSession } from './onnx';
  * the picture round the box asked about (`objectView`: the picture in its
  * own shape, never squeezed), once for each square (a preview and the full
  * size alike); its decoder then answers the box, with points along the
- * strokes brushed over the thing, in tens of milliseconds. Both are
- * remembered for the picture.
+ * strokes brushed over the thing, in tens of milliseconds; or one point
+ * alone, on the whole picture, with all three of its answers kept. All of
+ * it is remembered for the picture.
  */
 
 /** The encoder's input, square: the view of the picture drawn to it. */
@@ -80,34 +84,45 @@ async function embeddingsOf(
 const looked = new WeakMap<object, Map<string, Promise<Embeddings>>>();
 const found = new WeakMap<object, Map<string, Promise<ObjectMask>>>();
 
-function cachedEmbeddings(
+/** What is known of `input` by `key`, worked out the first time; not kept when that fails. */
+function remembered<T>(
+  known: WeakMap<object, Map<string, Promise<T>>>,
   input: ImageBitmap,
-  view: Rect,
-  status: RenderContext['status'],
-): Promise<Embeddings> {
-  let views = looked.get(answerKey(input));
-  if (!views) {
-    views = new Map();
-    looked.set(answerKey(input), views);
-  }
-  const key = JSON.stringify(view);
-  let pending = views.get(key);
+  key: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  const of = answerKey(input);
+  const all = known.get(of) ?? new Map<string, Promise<T>>();
+  known.set(of, all);
+  let pending = all.get(key);
   if (!pending) {
-    pending = embeddingsOf(input, view, status);
-    views.set(key, pending);
-    const all = views;
+    pending = work();
+    all.set(key, pending);
     pending.catch(() => all.delete(key));
   }
   return pending;
 }
 
-async function objectMask(
+const cachedEmbeddings = (
   input: ImageBitmap,
-  rect: Rect,
-  strokes: readonly Stroke[] | undefined,
+  view: Rect,
   status: RenderContext['status'],
-): Promise<ObjectMask> {
-  const view = objectView(rect, input);
+): Promise<Embeddings> =>
+  remembered(looked, input, JSON.stringify(view), () =>
+    embeddingsOf(input, view, status),
+  );
+
+/**
+ * Asks the decoder about a view of the picture: points and a box in its
+ * units (0–1). Its masks (three, one after another) and their scores.
+ */
+async function decoded(
+  input: ImageBitmap,
+  view: Rect,
+  points: { x: number; y: number }[],
+  box: Rect | null,
+  status: RenderContext['status'],
+) {
   const embeddings = await cachedEmbeddings(input, view, status);
   const { ort, session } = await onnxSession(
     'objects',
@@ -116,9 +131,6 @@ async function objectMask(
     DECODER,
   ).catch(failed);
   status('Finding the object…');
-  // The box and the points as the model saw them: in its view's units.
-  const points = strokePoints(strokes).map((point) => pointInView(point, view));
-  const box = inView(rect, view);
   const feeds: Record<string, unknown> = {
     input_points: new ort.Tensor(
       'float32',
@@ -130,15 +142,20 @@ async function objectMask(
       BigInt64Array.from(points.map(() => 1n)),
       [1, 1, points.length],
     ),
+    // Without one, none: a graph wants the input all the same.
     input_boxes: new ort.Tensor(
       'float32',
-      Float32Array.from([
-        box.x * SIDE,
-        box.y * SIDE,
-        (box.x + box.width) * SIDE,
-        (box.y + box.height) * SIDE,
-      ]),
-      [1, 1, 4],
+      Float32Array.from(
+        box
+          ? [
+              box.x * SIDE,
+              box.y * SIDE,
+              (box.x + box.width) * SIDE,
+              (box.y + box.height) * SIDE,
+            ]
+          : [],
+      ),
+      [1, box ? 1 : 0, 4],
     ),
   };
   for (const name of session.inputNames) {
@@ -148,42 +165,119 @@ async function objectMask(
     }
   }
   const outputs = await session.run(feeds);
-  const scores = outputs.iou_scores.data;
   const masks = outputs.pred_masks;
-  const height = masks.dims[masks.dims.length - 2];
-  const width = masks.dims[masks.dims.length - 1];
-  const best = bestMask(scores);
-  const logits = masks.data.subarray(
-    best * width * height,
-    (best + 1) * width * height,
-  );
   return {
-    width,
-    height,
-    data: maskInBox(logits, width, height, box),
-    view,
+    scores: outputs.iou_scores.data,
+    logits: masks.data,
+    height: masks.dims[masks.dims.length - 2],
+    width: masks.dims[masks.dims.length - 1],
   };
 }
 
-/** The thing in `rect` (and under `strokes`), remembered for this input and ask. */
-export function cachedObjectMask(
+async function objectMask(
   input: ImageBitmap,
   rect: Rect,
   strokes: readonly Stroke[] | undefined,
   status: RenderContext['status'],
 ): Promise<ObjectMask> {
-  let asked = found.get(answerKey(input));
-  if (!asked) {
-    asked = new Map();
-    found.set(answerKey(input), asked);
-  }
-  const key = JSON.stringify([rect, strokes ?? []]);
-  let pending = asked.get(key);
-  if (!pending) {
-    pending = objectMask(input, rect, strokes, status);
-    asked.set(key, pending);
-    const all = asked;
-    pending.catch(() => all.delete(key));
-  }
-  return pending;
+  const view = objectView(rect, input);
+  // The box and the points as the model saw them: in its view's units.
+  const points = strokePoints(strokes).map((point) => pointInView(point, view));
+  const box = inView(rect, view);
+  const { scores, logits, width, height } = await decoded(
+    input,
+    view,
+    points,
+    box,
+    status,
+  );
+  const best = bestMask(scores);
+  return {
+    width,
+    height,
+    data: maskInBox(
+      logits.subarray(best * width * height, (best + 1) * width * height),
+      width,
+      height,
+      box,
+    ),
+    view,
+  };
 }
+
+/** The model's square is told where to look to this part of its pixels: a point put back by a crop is the same one. */
+const PARTS = 16;
+
+/** What the model says is at a point (0–1) of the picture. */
+async function objectAt(
+  input: ImageBitmap,
+  at: { x: number; y: number },
+  status: RenderContext['status'],
+): Promise<ObjectAnswers> {
+  const view = pointView(input);
+  const { x, y } = pointInView(at, view);
+  const near = (value: number) =>
+    Math.round(value * SIDE * PARTS) / PARTS / SIDE;
+  const { scores, logits, width, height } = await decoded(
+    input,
+    view,
+    [{ x: near(x), y: near(y) }],
+    null,
+    status,
+  );
+  return objectAnswers(logits, scores, width, height, view);
+}
+
+const atPoints = new WeakMap<object, Map<string, Promise<ObjectAnswers>>>();
+/** The last point only passed, by picture. */
+const passed = new WeakMap<
+  object,
+  { key: string; answers: Promise<ObjectAnswers> }
+>();
+
+const pointKey = (at: { x: number; y: number }) => JSON.stringify([at.x, at.y]);
+
+/** What is at a point, remembered for this input: what a selection is of. */
+export const cachedObjectAt = (
+  input: ImageBitmap,
+  at: { x: number; y: number },
+  status: RenderContext['status'],
+): Promise<ObjectAnswers> =>
+  remembered(atPoints, input, pointKey(at), () => {
+    // Pressed where it was passed: what was shown there is what is selected.
+    const last = passed.get(answerKey(input));
+    return last?.key === pointKey(at)
+      ? last.answers
+      : objectAt(input, at, status);
+  });
+
+/** What is at a point only passed, on the way to a press: the last one alone is kept. */
+export function passedObjectAt(
+  input: ImageBitmap,
+  at: { x: number; y: number },
+  status: RenderContext['status'],
+): Promise<ObjectAnswers> {
+  const of = answerKey(input);
+  const key = pointKey(at);
+  const known = atPoints.get(of)?.get(key);
+  if (known) return known;
+  const last = passed.get(of);
+  if (last?.key === key) return last.answers;
+  const answers = objectAt(input, at, status);
+  passed.set(of, { key, answers });
+  answers.catch(() => {
+    if (passed.get(of)?.answers === answers) passed.delete(of);
+  });
+  return answers;
+}
+
+/** The thing in `rect` (and under `strokes`), remembered for this input and ask. */
+export const cachedObjectMask = (
+  input: ImageBitmap,
+  rect: Rect,
+  strokes: readonly Stroke[] | undefined,
+  status: RenderContext['status'],
+): Promise<ObjectMask> =>
+  remembered(found, input, JSON.stringify([rect, strokes ?? []]), () =>
+    objectMask(input, rect, strokes, status),
+  );

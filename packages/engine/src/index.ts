@@ -171,6 +171,7 @@ export {
   type AreaOp,
   type AreaPart,
   type AreaShape,
+  AS_OPENED,
   areaAssets,
   areaLayerIds,
   areaModelItems,
@@ -188,6 +189,8 @@ export {
   normalizeArea,
   normalizeAreaModify,
   normalizeAreaShape,
+  OBJECT_TAKES,
+  type ObjectTake,
   PERSON_PARTS,
   type PersonPart,
   RANGE_PRESETS,
@@ -1122,6 +1125,12 @@ export {
   type TransformProp,
   type WrapObject,
 } from './schema';
+export type {
+  AnswerJob,
+  AnswerTo,
+  AreaAnswer,
+  AreaAsk,
+} from './selection/answers';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
 export type { EdgeView } from './selection/edge';
 export { thinLine } from './selection/line';
@@ -1131,11 +1140,13 @@ export {
   type MagneticOptions,
   magneticPath,
 } from './selection/magnetic';
+export { answerOf, type ObjectAnswers } from './selection/objects';
 export {
   PEOPLE_SIDE,
   type People,
   type PeopleFound,
   type Person,
+  personIn,
   splitPeople,
 } from './selection/people';
 export { alignAffine } from './stack/align';

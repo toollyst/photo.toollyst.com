@@ -2,6 +2,7 @@ import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, stubFaceModel, test } from '../fixtures';
+import { standInFoundModels } from '../found-models';
 import {
   addLayer,
   box,
@@ -31,94 +32,6 @@ const WHITE = [255, 255, 255];
 const RED = [255, 0, 0];
 const GREEN = [0, 255, 0];
 const BLUE = [0, 0, 255];
-
-/**
- * A stand-in for ONNX Runtime Web with the sky, depth and object models:
- * the sky is the top half; depth is nearer down the picture (its bottom
- * the nearest); the object is the ellipse inside the box asked about (the
- * best of three masks; the other two cover everything). The object model's
- * graphs must be given their weights (external data) and labels as int64.
- */
-async function standInMaskModels(page: Page) {
-  await page
-    .context()
-    .route('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: `
-export const env = { wasm: {} };
-export class Tensor {
-  constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
-}
-const sky = (feeds) => {
-  const [, , h, w] = feeds['input.1'].dims;
-  const data = new Float32Array(w * h);
-  for (let i = 0; i < data.length; i++) data[i] = Math.floor(i / w) < h / 2 ? 1 : 0;
-  return { 1959: { data, dims: [1, 1, h, w] } };
-};
-const depth = ({ pixel_values }) => {
-  const [, , h, w] = pixel_values.dims;
-  const data = new Float32Array(w * h);
-  for (let i = 0; i < data.length; i++) data[i] = Math.floor(i / w) / h;
-  return { predicted_depth: { data, dims: [1, h, w] } };
-};
-const one = () => ({ data: new Float32Array(1), dims: [1, 1, 1, 1] });
-const encoder = ({ pixel_values }) => {
-  if (pixel_values.dims[2] !== 1024) throw new Error('not 1024');
-  return { 'image_embeddings.0': one(), 'image_embeddings.1': one(), 'image_embeddings.2': one() };
-};
-const decoder = (feeds) => {
-  if (!(feeds.input_labels.data instanceof BigInt64Array)) throw new Error('labels not int64');
-  const [x1, y1, x2, y2] = feeds.input_boxes.data;
-  const S = 256;
-  const cx = ((x1 + x2) / 2 / 1024) * S;
-  const cy = ((y1 + y2) / 2 / 1024) * S;
-  const rx = ((x2 - x1) / 2 / 1024) * S;
-  const ry = ((y2 - y1) / 2 / 1024) * S;
-  const data = new Float32Array(3 * S * S).fill(10);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const inside = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
-      data[S * S + y * S + x] = inside ? 10 : -10;
-    }
-  }
-  return {
-    iou_scores: { data: Float32Array.from([0.1, 0.9, 0.2]), dims: [1, 1, 3] },
-    pred_masks: { data, dims: [1, 1, 3, S, S] },
-  };
-};
-const MODELS = {
-  'skyseg-u2net-320-1': { inputNames: ['input.1'], outputNames: ['1959'], run: sky },
-  'depth-anything-v2-small-f32-1': { inputNames: ['pixel_values'], outputNames: ['predicted_depth'], run: depth },
-  'sam2.1-hiera-tiny-f32-1#0': {
-    inputNames: ['pixel_values'],
-    outputNames: ['image_embeddings.0', 'image_embeddings.1', 'image_embeddings.2'],
-    run: encoder,
-    weights: 'vision_encoder.onnx_data',
-  },
-  'sam2.1-hiera-tiny-f32-1#2': {
-    inputNames: ['input_points', 'input_labels', 'input_boxes', 'image_embeddings.0', 'image_embeddings.1', 'image_embeddings.2'],
-    outputNames: ['iou_scores', 'pred_masks', 'object_score_logits'],
-    run: decoder,
-    weights: 'prompt_encoder_mask_decoder.onnx_data',
-  },
-};
-export const InferenceSession = {
-  async create(model, options) {
-    const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
-    const found = MODELS[id];
-    if (!found) throw new Error('no model');
-    if (found.weights) {
-      const [data] = options.externalData ?? [];
-      if (data?.path !== found.weights || !data.data.length) throw new Error('no weights');
-    }
-    return { ...found, run: async (feeds) => found.run(feeds) };
-  },
-};`,
-      }),
-    );
-}
 
 /** select_area with only what is given. */
 const select = (page: Page, args: Record<string, unknown>) =>
@@ -152,7 +65,7 @@ const fill = (page: Page, color: string) =>
 test('Select Sky selects the sky the model finds, as a selection and in a live mask', async ({
   page,
 }) => {
-  await standInMaskModels(page);
+  await standInFoundModels(page);
   await keepModels(page, keptItem('sky'));
   await start(page);
   await newCanvas(page, 200, 100, '#ffffff');
@@ -180,7 +93,7 @@ test('Select Sky selects the sky the model finds, as a selection and in a live m
 test('Sky Replacement puts another photo’s sky where the model finds the sky, and lights the rest by it', async ({
   page,
 }) => {
-  await standInMaskModels(page);
+  await standInFoundModels(page);
   await keepModels(page, keptItem('sky'));
   await start(page);
   const photoId = await newCanvas(page, 200, 100, '#808080');
@@ -208,7 +121,7 @@ test('Sky Replacement puts another photo’s sky where the model finds the sky, 
 test('Sky Replacement takes the old sky’s color off the soft edge of the rest', async ({
   page,
 }) => {
-  await standInMaskModels(page);
+  await standInFoundModels(page);
   await keepModels(page, keptItem('sky'));
   await start(page);
   const sky = await newCanvas(page, 200, 100, '#0000ff');
@@ -254,7 +167,7 @@ test('Sky Replacement takes the old sky’s color off the soft edge of the rest'
 test('Depth Range selects from the nearest part to a depth, fading past it', async ({
   page,
 }) => {
-  await standInMaskModels(page);
+  await standInFoundModels(page);
   await keepModels(page, keptItem('depth'));
   await start(page);
   await newCanvas(page, 200, 100, '#ffffff');
@@ -274,7 +187,7 @@ test('Depth Range selects from the nearest part to a depth, fading past it', asy
 test('Lens Blur by depth keeps the focal depth sharp and blurs the far', async ({
   page,
 }) => {
-  await standInMaskModels(page);
+  await standInFoundModels(page);
   await keepModels(page, keptItem('depth'));
   await start(page);
   await newCanvas(page, 200, 200, '#ffffff');
@@ -302,7 +215,7 @@ test('Lens Blur by depth keeps the focal depth sharp and blurs the far', async (
 test('Select Objects selects the thing in a box, or brushed over, inside the box', async ({
   page,
 }) => {
-  await standInMaskModels(page);
+  await standInFoundModels(page);
   await keepModels(page, keptItem('objects'));
   await start(page);
   await newCanvas(page, 200, 200, '#ffffff');
@@ -428,7 +341,7 @@ for (const [width, height] of [
   test(`an object selected on an image layer masks it to that shape, ${width} × ${height} (RT-22)`, async ({
     page,
   }) => {
-    await standInMaskModels(page);
+    await standInFoundModels(page);
     await keepModels(page, keptItem('objects'));
     await start(page);
     // The picture: green, cropped by a crop layer.

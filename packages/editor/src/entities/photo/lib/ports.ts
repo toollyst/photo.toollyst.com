@@ -10,6 +10,8 @@ import {
   stepRefs,
 } from '@photo/doc';
 import {
+  type AnswerJob,
+  type AreaAnswer,
   type AreaJob,
   type AreaReport,
   combinePaths,
@@ -155,6 +157,18 @@ export async function areaBytes(
   return renderEngine.areaMask(photoId, job);
 }
 
+/** What the photo's picture says of a place on it (`renderEngine.answer`), as it is calculated now. */
+export async function areaAnswer(
+  photoId: string,
+  job: AnswerJob,
+  options?: Parameters<typeof renderEngine.answer>[2],
+): Promise<AreaAnswer> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  void renderEngine.open(photoId, photo.source.blob);
+  return renderEngine.answer(photoId, job, options);
+}
+
 /**
  * What this window does for an edit of a photo (doc's flows):
  * paper.js from the CDN to combine and reshape outlines, a font's files for letters,
@@ -207,6 +221,10 @@ export function photoPorts(
       await computed();
       const report = await areaPixels(photoId, job);
       return report ? addAsset(report.blob) : null;
+    },
+    async answer(job) {
+      await computed();
+      return areaAnswer(photoId, job);
     },
     async areaBounds(job) {
       await computed();

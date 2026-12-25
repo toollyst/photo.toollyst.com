@@ -1,4 +1,6 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
+import type { AreaAnswer } from '../selection/answers';
+import { areaAnswer, handedOver } from './answers';
 import { areaBytes } from './area-bytes';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
@@ -235,6 +237,19 @@ scope.onmessage = ({ data }) => {
           return areaBytes(photo, data.area);
         },
         (value) => [(value as MaskBytes).data.buffer],
+      );
+      break;
+    case 'answer':
+      void reply(
+        data.id,
+        async () => {
+          const photo = photoFor(data.photoId);
+          await photo.queue;
+          return areaAnswer(photo, data.job, data.passing, (message) =>
+            scope.postMessage({ type: 'progress', id: data.id, message }),
+          );
+        },
+        (value) => handedOver(value as AreaAnswer),
       );
       break;
     case 'selection-held':

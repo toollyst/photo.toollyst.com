@@ -282,6 +282,21 @@ const pixelBox = ({ from, to, at }: Reframe, value: Rect): Rect => ({
   height: (value.height * from.height) / to.height,
 });
 
+/**
+ * Where a selection was pressed, on its pixel: as closely as it is kept, so
+ * the crop gone it is the very pixel it was.
+ */
+const pressed = (
+  { from, to, at }: Reframe,
+  { x, y }: { x: number; y: number },
+) => {
+  const close = (n: number) => Math.round(n * 1e9) / 1e9;
+  return {
+    x: close((x * from.width + at.x) / to.width),
+    y: close((y * from.height + at.y) / to.height),
+  };
+};
+
 /** A selection's shape after the canvas changes size around it, on its pixels. */
 function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
   switch (shape.kind) {
@@ -298,7 +313,16 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
     case 'paint':
     case 'quick':
       return { ...shape, strokes: reframeStrokes(shape.strokes, how) };
+    case 'people':
+      return shape.box ? { ...shape, box: pixelBox(how, shape.box) } : shape;
     case 'object':
+      if (shape.at) {
+        return {
+          ...shape,
+          at: pressed(how, shape.at),
+          rect: pixelBox(how, shape.rect),
+        };
+      }
       return {
         ...shape,
         rect: box(how, shape.rect),
@@ -312,7 +336,7 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
       return { ...shape, line: { x1: a.x, y1: a.y, x2: b.x, y2: b.y } };
     }
     case 'color':
-      return { ...shape, ...point(how, shape.x, shape.y) };
+      return { ...shape, ...pressed(how, shape) };
     case 'area':
       return { ...shape, area: reframeArea(shape.area, how) };
     case 'moved': {

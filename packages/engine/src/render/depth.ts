@@ -1,6 +1,6 @@
 import type { RenderContext } from '../layers/define';
 import { DEPTH_ANYTHING_V2_SMALL } from '../models/catalog';
-import { normalizeDepth } from '../selection/depth';
+import { type DepthMap, normalizeDepth } from '../selection/depth';
 import { answerKey } from './model-answers';
 import { imagenetPlanes } from './model-input';
 import { onnxSession } from './onnx';
@@ -17,9 +17,6 @@ const SHORT = 518;
 const PATCH = 14;
 /** The longer side at most, for a very long picture. */
 const LONG = SHORT * 3;
-
-/** Depth 0–100 on a `width` × `height` grid over the picture. */
-export type DepthMap = { width: number; height: number; data: Float32Array };
 
 /**
  * The copy's size for a picture: SHORT on its shorter side, or LONG on its

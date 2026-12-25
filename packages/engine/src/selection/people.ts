@@ -370,6 +370,46 @@ function faceBox(points: readonly number[]): Rect {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
+/** The part of a box on the picture (0–1), as its width and height; none off it. */
+const shownOf = ({ x, y, width, height }: Rect): Rect => {
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  return {
+    x: left,
+    y: top,
+    width: Math.max(0, Math.min(1, x + width) - left),
+    height: Math.max(0, Math.min(1, y + height) - top),
+  };
+};
+
+/** How much of two boxes is of both (their overlap over all of them). */
+function overlap(a: Rect, b: Rect): number {
+  const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  if (across <= 0 || down <= 0) return 0;
+  const both = across * down;
+  return both / (a.width * a.height + b.width * b.height - both);
+}
+
+/**
+ * Which of the people found a selection of one is of (its index): who is
+ * most in the box they were picked in, no one when none is; where no box
+ * was kept, by their number.
+ */
+export function personIn(
+  persons: readonly Person[],
+  { person, box }: { person: number; box?: Rect },
+): number | null {
+  if (!box) return person < persons.length ? person : null;
+  const was = shownOf(box);
+  let [most, who]: [number, number | null] = [0, null];
+  persons.forEach((each, index) => {
+    const share = overlap(shownOf(each.box), was);
+    if (share > most) [most, who] = [share, index];
+  });
+  return who;
+}
+
 /** Which segmentation plane each part reads; the rest come from the face points. */
 const FROM_SEGMENTATION: Partial<Record<PersonPart, number>> = {
   hair: 1,

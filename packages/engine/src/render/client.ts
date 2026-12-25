@@ -12,6 +12,7 @@ import type {
 } from '../model-worker/protocol';
 import type { ModelAbilities } from '../models/catalog';
 import type { Joined } from '../models/fetch';
+import type { AnswerJob, AreaAnswer } from '../selection/answers';
 import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
@@ -815,6 +816,26 @@ export const renderEngine = {
    */
   areaMask: (photoId: string, area: AreaJob) =>
     ask<MaskBytes>((id) => ({ type: 'area-mask', id, photoId, area })),
+
+  /**
+   * What the picture an area would look at says of a place on it, before
+   * anything is selected there (`selection/answers.ts`). `passing`: a
+   * point only passed on the way to a press; `status` hears what a model is
+   * doing (English: the editor translates).
+   */
+  answer: (
+    photoId: string,
+    job: AnswerJob,
+    {
+      passing = false,
+      status,
+    }: { passing?: boolean; status?: (message: string) => void } = {},
+  ) =>
+    ask<AreaAnswer>(
+      (id) => ({ type: 'answer', id, photoId, job, passing }),
+      [],
+      status,
+    ),
 
   /** The line round what is selected, drawn off the window (`render/selections.ts`). */
   selections,

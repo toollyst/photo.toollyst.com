@@ -65,6 +65,9 @@ function portsFor(): PhotoPorts & { asked: string[] } {
         ],
       };
     },
+    answer: async ({ ask }) => {
+      throw new Error(`Not asked here: ${ask.kind}.`);
+    },
     bake: async (plan: BakePlan) => {
       asked.push(`bake ${plan.draw.length}`);
       return {

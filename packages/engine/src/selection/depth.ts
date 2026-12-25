@@ -4,6 +4,9 @@
  * depths, fading out on each side. Plain arithmetic, no canvas.
  */
 
+/** Depth 0–100 on a `width` × `height` grid over the picture. */
+export type DepthMap = { width: number; height: number; data: Float32Array };
+
 /** The share of the picture at each end left out when the scale is set, so a few odd pixels don't stretch it. */
 const ENDS = 0.01;
 

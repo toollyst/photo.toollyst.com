@@ -8,7 +8,8 @@ import { calculate } from '../selection/calculations';
 import { depthRange } from '../selection/depth';
 import { focusArea } from '../selection/focus';
 import { border, contract, expand, similar, smooth } from '../selection/modify';
-import { peopleMask } from '../selection/people';
+import { answerOf } from '../selection/objects';
+import { peopleMask, personIn } from '../selection/people';
 import { quickSelect } from '../selection/quick';
 import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
@@ -25,7 +26,7 @@ import {
   paintStrokes,
   softenAndInvert,
 } from './mask-shapes';
-import { cachedObjectMask } from './objects';
+import { cachedObjectAt, cachedObjectMask } from './objects';
 import { cachedPeople } from './people';
 import type {
   AreaDraw,
@@ -191,6 +192,21 @@ function harden(context: OffscreenCanvasRenderingContext2D, within: Rect) {
   context.putImageData(pixels, x, y);
 }
 
+/** Whether a point (0–1) is on the picture. */
+const isOn = ({ x, y }: { x: number; y: number }) =>
+  x >= 0 && y >= 0 && x <= 1 && y <= 1;
+
+/** The part of a box (0–1) on the picture; null when none is. */
+function onPicture({ x, y, width, height }: Rect): Rect | null {
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const right = Math.min(1, x + width);
+  const bottom = Math.min(1, y + height);
+  return right > left && bottom > top
+    ? { x: left, y: top, width: right - left, height: bottom - top }
+    : null;
+}
+
 /** One shape, opaque where it is, on a canvas the picture's size. */
 async function shapeCanvas(
   shape: AreaShapeJob,
@@ -252,8 +268,19 @@ async function shapeCanvas(
       return maskCanvas(mask, width, height);
     }
     case 'object': {
+      const { at, rect } = shape;
+      if (at && isOn(at)) {
+        const found = await sampled(shape, picture, sources, (pixels) =>
+          cachedObjectAt(pixels, at, sources.status),
+        );
+        const { mask } = answerOf(found, shape.take);
+        return gridCanvas({ ...found, data: mask }, width, height, found.view);
+      }
+      // Pressed where a crop cut it off: what is left of the box it was in.
+      const box = at ? onPicture(rect) : rect;
+      if (!box) return canvas;
       const mask = await sampled(shape, picture, sources, (pixels) =>
-        cachedObjectMask(pixels, shape.rect, shape.strokes, sources.status),
+        cachedObjectMask(pixels, box, shape.strokes, sources.status),
       );
       return gridCanvas(mask, width, height, mask.view);
     }
@@ -281,11 +308,16 @@ async function shapeCanvas(
       const data = shape.parts.includes('teeth')
         ? await pixelsOf(shape, picture, sources)
         : new Uint8ClampedArray(0);
+      const person =
+        shape.person === null
+          ? null
+          : personIn(people.persons, { ...shape, person: shape.person });
+      if (shape.person !== null && person === null) return canvas;
       return canvasOf({
         data: peopleMask(
           found,
           people,
-          shape.person,
+          person,
           shape.parts,
           data,
           width,
@@ -297,15 +329,11 @@ async function shapeCanvas(
     }
     case 'color': {
       const data = await pixelsOf(shape, picture, sources);
-      const chosen = selectColor(
-        data,
-        width,
-        height,
-        shape.x * width,
-        shape.y * height,
-        shape.tolerance,
-        shape.contiguous,
-      );
+      const chosen = selectColor(data, width, height, {
+        ...shape,
+        x: shape.x * width,
+        y: shape.y * height,
+      });
       context.putImageData(new ImageData(chosen, width, height), 0, 0);
       return canvas;
     }

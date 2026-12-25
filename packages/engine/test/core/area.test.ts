@@ -47,27 +47,57 @@ describe('the magic wand', () => {
   const data = picture(5, 2, (x) => (x === 2 ? BLUE : RED));
 
   it('takes only the pixels joined to the one picked', () => {
-    expect(rows(selectColor(data, 5, 2, 0, 0, 32, true), 5)).toEqual([
-      '##...',
-      '##...',
-    ]);
+    expect(
+      rows(
+        selectColor(data, 5, 2, {
+          x: 0,
+          y: 0,
+          tolerance: 32,
+          contiguous: true,
+        }),
+        5,
+      ),
+    ).toEqual(['##...', '##...']);
   });
 
   it('takes every pixel like it when not contiguous', () => {
-    expect(rows(selectColor(data, 5, 2, 0, 0, 32, false), 5)).toEqual([
-      '##.##',
-      '##.##',
-    ]);
+    expect(
+      rows(
+        selectColor(data, 5, 2, {
+          x: 0,
+          y: 0,
+          tolerance: 32,
+          contiguous: false,
+        }),
+        5,
+      ),
+    ).toEqual(['##.##', '##.##']);
   });
 
   it('reaches as far as the tolerance', () => {
     const shades = picture(4, 1, (x) => [100 + x * 20, 0, 0]);
-    expect(rows(selectColor(shades, 4, 1, 0, 0, 20, true), 4)).toEqual([
-      '##..',
-    ]);
-    expect(rows(selectColor(shades, 4, 1, 0, 0, 255, true), 4)).toEqual([
-      '####',
-    ]);
+    expect(
+      rows(
+        selectColor(shades, 4, 1, {
+          x: 0,
+          y: 0,
+          tolerance: 20,
+          contiguous: true,
+        }),
+        4,
+      ),
+    ).toEqual(['##..']);
+    expect(
+      rows(
+        selectColor(shades, 4, 1, {
+          x: 0,
+          y: 0,
+          tolerance: 255,
+          contiguous: true,
+        }),
+        4,
+      ),
+    ).toEqual(['####']);
   });
 });
 

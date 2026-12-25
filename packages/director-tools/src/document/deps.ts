@@ -33,6 +33,7 @@ import type {
   SyncPart,
 } from '@photo/doc';
 import type { CullReading, FontAxes, LensProfile, Lut } from '@photo/engine';
+import type { ModelsDeps } from '../models/provider';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -597,6 +598,7 @@ export type DocumentDeps = Editing &
   TextChecking &
   ActionKeeping &
   WindowPorts &
+  ModelsDeps &
   AutoSyncing &
   WorkSyncing &
   PlaceSharing;
