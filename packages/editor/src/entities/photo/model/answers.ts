@@ -2,6 +2,7 @@ import {
   answersAfter,
   answersIn,
   answersOn,
+  answersUnsaid,
   type Drew,
   type ListedFor,
   listed,
@@ -13,6 +14,7 @@ import {
   sawTheSame,
   showTheSame,
   snapshotLayers,
+  stepAssets,
   stepRefs,
 } from '@photo/doc';
 import {
@@ -22,7 +24,9 @@ import {
   slotOf,
 } from '@photo/engine';
 
+import { assetBlob } from './assets';
 import { usePhotoStore } from './store';
+import type { Photo } from './types';
 
 /*
  * What models answered for each open photo's steps (`doc`'s `answers.ts`):
@@ -36,8 +40,10 @@ import { usePhotoStore } from './store';
  */
 
 type Document = Pick<PhotoDocument, 'steps' | 'groups'>;
+/** Another photo as an answer saw it: its document, on the files it was on. */
+type Seen = Document & Pick<Photo, 'otherSince'>;
 type Photos = Readonly<
-  Record<string, (Document & { updatedAt: number }) | undefined>
+  Record<string, (Seen & Pick<Photo, 'updatedAt'>) | undefined>
 >;
 
 /** What an answer was given for. */
@@ -45,10 +51,20 @@ type From = {
   of: Document;
   /**
    * The photos it saw, as they were then; for one of an opened list only
-   * when that was (`updatedAt`), until the photo is seen to be as it was.
+   * since when they were that (`asSince`), until the photo is seen to be.
    */
-  photos: Map<string, Document | number>;
+  photos: Map<string, Seen | number>;
 };
+
+/** Since when a photo is what it shows: edited, or opened on other files. */
+const asSince = ({
+  updatedAt,
+  otherSince = 0,
+}: Pick<Photo, 'updatedAt' | 'otherSince'>) => Math.max(updatedAt, otherSince);
+
+/** Whether every file its layers draw is here: without one, what it shows is not what it is. */
+const isWhole = ({ steps }: Document) =>
+  stepAssets(steps).every((id) => assetBlob(id));
 
 /** By answer; none for one known by its pixels alone. */
 const givenFor = new WeakMap<object, From>();
@@ -68,8 +84,6 @@ type Held = {
 };
 
 const photosHeld = new Map<string, Held>();
-/** Photos on a file that isn't the one their settings were made on. */
-const others = new Set<string>();
 const listeners = new Set<(photoId: string) => void>();
 
 const openPhotos = (): Photos => usePhotoStore.getState().photos;
@@ -107,12 +121,15 @@ function holds(
   if (!from) return false;
   for (const [id, was] of from.photos) {
     const photo = photos[id];
-    if (!photo || others.has(id)) return false;
+    if (!photo) return false;
+    const { steps, groups, otherSince } = photo;
     if (typeof was !== 'number') {
-      if (!showTheSame(was, photo)) return false;
-    } else if (photo.updatedAt === was) {
+      if (was.otherSince !== otherSince || !showTheSame(was, photo)) {
+        return false;
+      }
+    } else if (asSince(photo) === was) {
       // It is as it was: from now on known by what it is, not when.
-      from.photos.set(id, { steps: photo.steps, groups: photo.groups });
+      from.photos.set(id, { steps, groups, otherSince });
     } else return false;
   }
   return sawTheSame(from.of, document, answer);
@@ -140,33 +157,42 @@ const marked = (
   answers.map((answer) => {
     if (!holds(answer, document, photos)) return answer;
     const seen = [...(givenFor.get(answer)?.photos.keys() ?? [])];
-    const now = Object.fromEntries(
-      seen.map((id) => [id, photos[id]?.updatedAt ?? 0]),
-    );
-    return { ...answer, now };
+    const now = seen.flatMap((id) => {
+      const photo = photos[id];
+      return photo ? [[id, asSince(photo)]] : [];
+    });
+    return { ...answer, now: Object.fromEntries(now) };
   });
 
 /**
  * A run drew `document` as far as `drew` says, reading `settled` of the
- * other photos: those whose own picture was theirs as it is then.
+ * other photos: those whose own picture was theirs as it is then. Drawn
+ * without a file that isn't here, no answer is one of `document`'s.
  */
 export function noteAnswers(
   photoId: string,
   document: Document,
   drew: Drew,
-  settled: ReadonlyMap<string, Document>,
+  settled: ReadonlyMap<string, Seen>,
 ) {
   if (!drew.answers.length && !photosHeld.get(photoId)?.list.length) return;
   const held = heldOf(photoId);
   const photos = openPhotos();
   const placeOf = (answer: StepAnswer) => `${slotOf(answer)} ${answer.key}`;
   const before = new Map(held.list.map((each) => [placeOf(each), each]));
+  let whole: boolean | undefined;
   const answers = drew.answers.map((answer) => {
     const last = before.get(placeOf(answer));
     if (last && holds(last, document, photos)) return last;
     const behind = [...photosBehind(answer, document, photos)];
     const read = behind.map((id) => [id, settled.get(id)] as const);
-    if (read.every((each): each is [string, Document] => !!each[1])) {
+    whole ??= isWhole(document);
+    if (
+      whole &&
+      read.every(
+        (each): each is [string, Seen] => !!each[1] && isWhole(each[1]),
+      )
+    ) {
       const { steps, groups } = document;
       givenFor.set(answer, { of: { steps, groups }, photos: new Map(read) });
     }
@@ -199,7 +225,8 @@ export function answersOf(
 /**
  * A photo opens with what was answered for it before: `files` by key, those
  * that are there, and the `document` they were kept with. `same`: on the
- * very file it was on; else they are known by their pixels alone.
+ * very files it was drawn from, its layers' too; else they are known by
+ * their pixels alone, and kept as that.
  */
 export function openWithAnswers(
   photoId: string,
@@ -210,9 +237,9 @@ export function openWithAnswers(
 ) {
   photosHeld.delete(photoId);
   const held = heldOf(photoId);
-  if (!same) others.add(photoId);
-  held.snapshots = known.snapshots;
-  held.opened = answersOn(known.document).map(({ now, ...answer }) => {
+  const list = same ? known : answersUnsaid(known);
+  held.snapshots = list.snapshots;
+  held.opened = answersOn(list.document).map(({ now, ...answer }) => {
     if (now) {
       const photos = new Map(Object.entries(now));
       givenFor.set(answer, { of: document, photos });
@@ -221,8 +248,8 @@ export function openWithAnswers(
   });
   held.list = [...held.opened];
   remember(held, held.opened);
-  for (const list of Object.values(known.snapshots)) {
-    remember(held, answersOn(list));
+  for (const taken of Object.values(list.snapshots)) {
+    remember(held, answersOn(taken));
   }
   if (Object.keys(files).length) renderEngine.givePictures(photoId, files);
 }
@@ -266,16 +293,11 @@ export function answersKnown(
     ...held.opened,
   ];
   return {
-    bound: others.has(photoId)
-      ? {}
-      : Object.fromEntries(
-          before
-            .filter((answer) => holds(answer, document, photos))
-            .map((answer) => [
-              slotOf(answer),
-              { key: answer.key, on: answer.on },
-            ]),
-        ),
+    bound: Object.fromEntries(
+      before
+        .filter((answer) => holds(answer, document, photos))
+        .map((answer) => [slotOf(answer), { key: answer.key, on: answer.on }]),
+    ),
     keys: Object.fromEntries(
       [...held.keys].map(([step, keys]) => [step, [...keys]]),
     ),
@@ -300,7 +322,6 @@ export function answersForSnapshot(photoId: string, snapshotId: string) {
 /** The photo closed, and what was to be kept of it is. */
 export function forgetAnswers(photoId: string) {
   photosHeld.delete(photoId);
-  others.delete(photoId);
 }
 
 /** Calls `told` as a photo's answers change, until what it returns is called. */

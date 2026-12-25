@@ -85,6 +85,7 @@ async function projectPhoto(
     name: photo.name,
     createdAt: photo.createdAt,
     updatedAt: photo.updatedAt,
+    otherSince: photo.otherSince,
     source: {
       blob: place
         ? photo.source.blob
@@ -237,6 +238,7 @@ export async function openProject(
       ...retargetPhotos(document, to),
       createdAt: kept.createdAt,
       updatedAt: kept.updatedAt,
+      otherSince: kept.otherSince,
       info: kept.info,
       snapshots:
         snapshots &&

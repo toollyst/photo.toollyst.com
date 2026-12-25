@@ -61,6 +61,8 @@ type PhotoEntry = {
   name: string;
   createdAt: number;
   updatedAt: number;
+  /** `Photo.otherSince`; left out when it never did. */
+  otherSince?: number;
   /** `bits`: the bits a sample of the file it opened from, when more than 8. */
   source: {
     file: string;
@@ -96,6 +98,7 @@ export type ProjectPhoto = {
   name: string;
   createdAt: number;
   updatedAt: number;
+  otherSince?: number;
   /** `bits`: the bits a sample of the file it opened from, when more than 8 (`Photo.sourceBits`). */
   source: { blob: Blob; width: number; height: number; bits?: number };
   document: PhotoDocument;
@@ -137,6 +140,7 @@ function entryOf(photo: ProjectPhoto, file: string): PhotoEntry {
     name: photo.name,
     createdAt: photo.createdAt,
     updatedAt: photo.updatedAt,
+    ...(photo.otherSince ? { otherSince: photo.otherSince } : {}),
     source: {
       file,
       type: photo.source.blob.type,
@@ -263,6 +267,9 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
     name: name || 'Untitled',
     createdAt: Number(entry.createdAt) || now,
     updatedAt: Number(entry.updatedAt) || now,
+    ...(Number(entry.otherSince)
+      ? { otherSince: Number(entry.otherSince) }
+      : {}),
     source: {
       blob: new Blob([picture], { type: String(source.type ?? '') }),
       width: Number(source.width) || 0,

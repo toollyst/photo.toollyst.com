@@ -26,8 +26,8 @@ export type ListedAnswer = ModelAnswer & {
   /**
    * The document it is kept with shows the model what it looked at then
    * (`answer-seen.ts`): it is taken as it is when that opens, whatever its
-   * pixels are there. With the other photos it saw, each as it was
-   * (`updatedAt`), by id.
+   * pixels are there. With the other photos it saw, by id, each with when
+   * it became what it was then.
    */
   now?: Readonly<Record<string, number>>;
 };
@@ -197,34 +197,39 @@ export const answerKeys = ({ document, snapshots }: PhotoAnswers): string[] => [
   ),
 ];
 
-/** The list with every photo its answers saw under another id (a project's, opened). */
-export function retargetAnswers(
+/** The list with each answer as `change` has it. */
+function eachAnswer(
   { document, snapshots }: PhotoAnswers,
-  to: Readonly<Record<string, string>>,
+  change: (answer: ListedFor) => ListedFor,
 ): PhotoAnswers {
-  const moved = (list: StepAnswers) =>
-    listed(
-      answersOn(list).map((answer) =>
-        answer.now
-          ? {
-              ...answer,
-              now: Object.fromEntries(
-                Object.entries(answer.now).map(([id, at]) => [
-                  to[id] ?? id,
-                  at,
-                ]),
-              ),
-            }
-          : answer,
-      ),
-    );
+  const changed = (list: StepAnswers) => listed(answersOn(list).map(change));
   return {
-    document: moved(document),
+    document: changed(document),
     snapshots: Object.fromEntries(
-      Object.entries(snapshots).map(([id, list]) => [id, moved(list)]),
+      Object.entries(snapshots).map(([id, list]) => [id, changed(list)]),
     ),
   };
 }
+
+/** The list with every photo its answers saw under another id (a project's, opened). */
+export const retargetAnswers = (
+  answers: PhotoAnswers,
+  to: Readonly<Record<string, string>>,
+): PhotoAnswers =>
+  eachAnswer(answers, (answer) =>
+    answer.now
+      ? {
+          ...answer,
+          now: Object.fromEntries(
+            Object.entries(answer.now).map(([id, at]) => [to[id] ?? id, at]),
+          ),
+        }
+      : answer,
+  );
+
+/** The list with none said to hold any more: each is known by its pixels alone. */
+export const answersUnsaid = (answers: PhotoAnswers): PhotoAnswers =>
+  eachAnswer(answers, ({ now: _, ...answer }) => answer);
 
 /**
  * Tells the layers a list is kept with from others, as both are written: a

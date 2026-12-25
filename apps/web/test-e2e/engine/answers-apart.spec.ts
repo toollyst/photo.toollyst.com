@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
+import { initializeCanvas, writePsdUint8Array } from 'ag-psd';
 
-import { expect, type TestFile, test } from '../fixtures';
+import { addByTyping, steps } from '../add-sheet';
+import { expect, pixelPng, stubAgPsd, type TestFile, test } from '../fixtures';
 import {
   addLayer,
   box,
@@ -25,7 +27,7 @@ import {
   savedProject,
   zipped,
 } from './kept';
-import { keptText } from './on-disk';
+import { keptText, openFromDisk, putOnDisk } from './on-disk';
 
 /*
  * What is kept of the models holds while what each looked at is as it was,
@@ -205,11 +207,11 @@ test('only what looked at something that changed is asked again, and what nothin
   page,
 }) => {
   const model = await startWithEveryModel(page);
-  const steps: Record<string, string> = {};
+  const made: Record<string, string> = {};
   const { photoId } = await drawn(page, model, SIZE, async (page) => {
     const add = async (name: string, kind: string, values: object) => {
       const { stepId } = await addLayer(page, kind, { ...values });
-      steps[name] = stepId as string;
+      made[name] = stepId as string;
     };
     await add('erase', 'layer:inpaint', {
       fill: 'model',
@@ -245,8 +247,8 @@ test('only what looked at something that changed is asked again, and what nothin
   // Nothing of what a model was asked, or looked at.
   expect(
     await after(async () => {
-      await setValues(page, steps.depth, { saturation: 40 });
-      await setValues(page, steps.depth, {
+      await setValues(page, made.depth, { saturation: 40 });
+      await setValues(page, made.depth, {
         maskFeather: 4,
         maskInvert: true,
         maskSelection: area({ kind: 'depth', near: 20, far: 70, feather: 5 }),
@@ -255,7 +257,7 @@ test('only what looked at something that changed is asked again, and what nothin
   ).toEqual({});
   // The sky under the depth's step: the depth looks at it again, on a preview or not.
   expect(
-    Object.keys(await after(() => setValues(page, steps.sky, { exposure: 5 }))),
+    Object.keys(await after(() => setValues(page, made.sky, { exposure: 5 }))),
   ).toEqual(['depth']);
   // Undone, it is found again.
   expect(
@@ -264,7 +266,7 @@ test('only what looked at something that changed is asked again, and what nothin
   // Somewhere else to erase: that, and what is over it.
   const other = { maskArea: box(0.3, 0.3, 0.1, 0.1) };
   expect(
-    Object.keys(await after(() => setValues(page, steps.erase, other))).sort(),
+    Object.keys(await after(() => setValues(page, made.erase, other))).sort(),
   ).toEqual(['depth', 'erase', 'sky']);
   // Cropped, what looks at all of the photo: round the place erased it is as
   // it was. What the photo used before goes from its work.
@@ -356,6 +358,113 @@ test('a layer cut out by what it draws, opened again: moved, changed on or moved
   ).toBeGreaterThan(0);
   expect(isCut(await ballAt(0.05, 0.02))).toBe(true);
 });
+
+/** Green with a red square, its middle that far across. */
+const squareAt = (across: number) => (x: number, y: number) =>
+  Math.abs(x - across * 600) < 60 && Math.abs(y - 200) < 60
+    ? ([220, 30, 30] as const)
+    : ([40, 150, 60] as const);
+
+const png = (name: string, at: Parameters<typeof pixelPng>[2]): TestFile => ({
+  name,
+  mimeType: 'image/png',
+  buffer: pixelPng(600, 400, at),
+});
+
+// Node has no canvas: ag-psd is given its pixels.
+initializeCanvas(() => {
+  throw new Error('No canvas here');
+});
+
+const layeredFile = (at: ReturnType<typeof squareAt>): TestFile => ({
+  name: 'poster.psd',
+  mimeType: 'image/vnd.adobe.photoshop',
+  buffer: Buffer.from(
+    writePsdUint8Array({
+      width: 600,
+      height: 400,
+      children: [
+        {
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: 600,
+          bottom: 400,
+          imageData: {
+            width: 600,
+            height: 400,
+            data: new Uint8ClampedArray(
+              Array.from({ length: 600 * 400 }, (_, i) => [
+                ...at(i % 600, Math.floor(i / 600)),
+                255,
+              ]).flat(),
+            ),
+          },
+        },
+      ],
+    }),
+  ),
+});
+
+/** Work on what a layer reads from a file of the person's: the file, and opening it. */
+const READ: Record<
+  string,
+  {
+    file: (at: ReturnType<typeof squareAt>) => TestFile;
+    open: (page: Page, file: TestFile) => Promise<string>;
+  }
+> = {
+  'a Photoshop file': { file: layeredFile, open: openFromDisk },
+  'a picture on the photo': {
+    file: (at) => png('over.png', at),
+    async open(page, file) {
+      const plain = png('plain.png', () => [120, 120, 130]);
+      const photoId = await openFromDisk(page, plain);
+      await idle(page);
+      await putOnDisk(page, file);
+      await addByTyping(page, 'from your files');
+      const over = async () =>
+        (await steps(page)).find(({ toolId }) => toolId === 'layer:bitmap');
+      await expect.poll(over).toBeTruthy();
+      const all = { placement: box(0, 0, 1, 1) };
+      await setValues(page, (await over())?.stepId as string, all);
+      return photoId;
+    },
+  },
+};
+
+for (const [said, { file, open }] of Object.entries(READ)) {
+  test(`${said} saved anew: opened again, the subject is looked for in it as it is now`, async ({
+    page,
+  }) => {
+    await stubAgPsd(page);
+    const model = await startWithEveryModel(page);
+    const photoId = await open(page, file(squareAt(0.4)));
+    await idle(page);
+    await addLayer(page, 'layer:adjust', { saturation: -100, mask: 'subject' });
+    await idle(page);
+    /** Whether it is without color at each of the two places. */
+    const grayAt = async () =>
+      (
+        await colorsAt(page, [
+          [0.4, 0.5],
+          [0.6, 0.5],
+        ])
+      ).map((color) => Math.max(...color) - Math.min(...color) < 12);
+    expect(await grayAt()).toEqual([true, false]);
+    await answersSaved(page, photoId, 1);
+    const runs = model.all();
+    await reopened(page);
+    expect(await grayAt()).toEqual([true, false]);
+    expect(model.all()).toBe(runs);
+
+    await putOnDisk(page, file(squareAt(0.6)));
+    await reopened(page);
+    expect(await failing(page, photoId)).toEqual([]);
+    expect(await grayAt()).toEqual([false, true]);
+    expect(model.all()).toBeGreaterThan(runs);
+  });
+}
 
 test('a copy of the work, and a snapshot gone back to, ask no model', async ({
   page,

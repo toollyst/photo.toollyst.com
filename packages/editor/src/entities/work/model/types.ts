@@ -80,6 +80,8 @@ export type WorkRecord = {
    * keeps them; a file read again says its own.
    */
   bits?: number;
+  /** When its photo last opened as another picture, unedited (`Photo.otherSince`). */
+  otherSince?: number;
   /**
    * What models answered for its layers, and every such answer there may be
    * a file of (`answers/<key>`): named here before one is written, and until

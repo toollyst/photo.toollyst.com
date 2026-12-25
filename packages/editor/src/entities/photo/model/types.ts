@@ -58,6 +58,12 @@ export type Photo = {
   variables?: DocumentVariables;
   createdAt: number;
   updatedAt: number;
+  /**
+   * When it last opened as another picture than it was left as, with no
+   * edit: its file, or one its layers read, saved anew, picked again or not
+   * found. What was seen of it before then is not what it shows.
+   */
+  otherSince?: number;
   /** Output restored from browser storage, shown until the steps rerun. */
   savedOutput?: ImageAsset;
   /**

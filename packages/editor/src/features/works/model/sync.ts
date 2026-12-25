@@ -298,6 +298,7 @@ async function saveWork(
     info: photo.info ?? before?.info ?? NO_INFO,
     file,
     ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
+    ...(photo.otherSince ? { otherSince: photo.otherSince } : {}),
     ...keptAnswers(photo, answers, before),
   };
   await writeWork({

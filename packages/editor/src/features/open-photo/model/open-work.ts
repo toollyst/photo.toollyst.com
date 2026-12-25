@@ -14,6 +14,7 @@ import {
   type AssetOrigin,
   addAsset,
   assetBlob,
+  assetOrigin,
   createPhoto,
   isProjectFile,
   openWithAnswers,
@@ -211,20 +212,36 @@ function tellDifferences(
 }
 
 /**
- * Whether the photo is the very file the work's settings were last on:
- * found where it was, as it was. One picked again may be another, and says
- * nothing of when it was made.
+ * Whether a file is the very one that `was` read: found where it was, as it
+ * was. One picked again may be another, and says nothing of when it was made.
  */
-function isSameFile({ source }: WorkRecord, origin: PhotoOrigin): boolean {
-  if (source.kind === 'canvas' || origin.kind === 'canvas') {
-    return source.kind === origin.kind;
-  }
-  const { file, ref } = origin;
+const isSameFile = (
+  was: Pick<AssetLink, 'size' | 'modified'> & { ref: string | null },
+  { file, ref }: Pick<AssetOrigin, 'file' | 'ref'>,
+) =>
+  !!ref &&
+  ref === was.ref &&
+  file.size === was.size &&
+  (file.lastModified || null) === was.modified;
+
+/**
+ * Whether the photo is on the very files the work's settings were last on:
+ * its own, and those its layers read, which are here by now.
+ */
+function isOnSameFiles(
+  { source, linked }: WorkRecord,
+  origin: PhotoOrigin,
+): boolean {
+  const isSamePhoto =
+    source.kind === 'canvas' || origin.kind === 'canvas'
+      ? source.kind === origin.kind
+      : isSameFile(source, origin);
   return (
-    !!ref &&
-    ref === source.ref &&
-    file.size === source.size &&
-    (file.lastModified || null) === source.modified
+    isSamePhoto &&
+    Object.entries(linked).every(([id, link]) => {
+      const from = assetOrigin(id);
+      return !!from && isSameFile(link, from);
+    })
   );
 }
 
@@ -304,6 +321,11 @@ async function photoOf(
     quiet,
   });
   setPhotoOrigin(photo.id, origin);
+  // As it was left: its files, and the layers its answers were kept with.
+  const same =
+    isOnSameFiles(record, origin) &&
+    (!record.answers ||
+      record.answers.of === layersDigest(written as SavedDocument));
   // What models answered for it: none is asked again.
   if (record.answers) {
     const read = answerKeys(record.answers).map(
@@ -318,8 +340,7 @@ async function photoOf(
       record.answers,
       Object.fromEntries(files),
       document,
-      isSameFile(record, origin) &&
-        record.answers.of === layersDigest(written as SavedDocument),
+      same,
     );
   }
   return {
@@ -327,6 +348,7 @@ async function photoOf(
     ...document,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
+    otherSince: same ? record.otherSince : Date.now(),
     info: record.info,
     snapshots,
   };

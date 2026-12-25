@@ -141,6 +141,7 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
     ...(isNumber(raw.bits) && raw.bits > 8 && raw.bits <= 32
       ? { bits: raw.bits }
       : {}),
+    ...(isNumber(raw.otherSince) ? { otherSince: raw.otherSince } : {}),
     ...(isObject(raw.answers) ? { answers: readKept(raw.answers) } : {}),
   };
 }

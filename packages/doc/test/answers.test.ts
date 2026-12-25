@@ -5,6 +5,7 @@ import {
   answersAfter,
   answersIn,
   answersOn,
+  answersUnsaid,
   listed,
   NO_ANSWERS,
   readAnswers,
@@ -220,5 +221,15 @@ describe('what models answered for a photo', () => {
     const moved = retargetAnswers(list, { p: 'new' });
     expect(answersOn(moved.document)[0].now).toEqual({ new: 5, q: 6 });
     expect(answersOn(moved.snapshots.s)[0].now).toEqual({ new: 5 });
+  });
+
+  it('is said to hold nowhere once it is on other files, and is all there still', () => {
+    const said = listed([{ ...answer('a', 'f1'), now: { p: 5 } }]);
+    const { document, snapshots } = answersUnsaid({
+      document: said,
+      snapshots: { s: said },
+    });
+    expect(document).toEqual(listed([answer('a', 'f1')]));
+    expect(snapshots).toEqual({ s: document });
   });
 });

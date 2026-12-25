@@ -9,9 +9,9 @@ import { expect, type TestFile, ui } from '../fixtures';
  * as the browser's own storage.
  */
 
-/** Puts `file` where the picker finds it, and opens it with that; its photo's id. */
-export async function openFromDisk(page: Page, file: TestFile) {
-  await page.evaluate(
+/** Puts `file` where the picker finds it, over one of its name: saved anew. */
+export const putOnDisk = (page: Page, file: TestFile) =>
+  page.evaluate(
     async ({ name, data }) => {
       const root = await navigator.storage.getDirectory();
       const mine = await root.getDirectoryHandle('mine', { create: true });
@@ -23,6 +23,10 @@ export async function openFromDisk(page: Page, file: TestFile) {
     },
     { name: file.name, data: file.buffer.toString('base64') },
   );
+
+/** Puts `file` where the picker finds it, and opens it with that; its photo's id. */
+export async function openFromDisk(page: Page, file: TestFile) {
+  await putOnDisk(page, file);
   await ui(page).openPhoto.click();
   await expect(page).toHaveURL(/\/works\//);
   return page.evaluate(() => location.pathname.split('/').at(-1) as string);

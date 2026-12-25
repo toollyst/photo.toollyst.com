@@ -51,6 +51,12 @@ vi.mock('../../src/entities/photo/lib/create-photo', () => ({
   discardPhoto: () => {},
 }));
 
+/** What the person picks when a file is asked for. */
+let pick: File[] = [];
+vi.mock('../../src/features/open-photo/model/open-photos', () => ({
+  pickPhotoFiles: async () => pick,
+}));
+
 vi.mock('../../src/features/open-photo/model/new-canvas', async (original) => ({
   ...(await original()),
   blankCanvas: async () => new Blob(['canvas'], { type: 'image/png' }),
@@ -74,6 +80,8 @@ const {
   openProject,
   unpackProject,
   answersOf,
+  addAsset,
+  setAssetOrigin,
 } = await import('../../src/entities/photo');
 const { answersKnown, noteAnswers } = await import(
   '../../src/entities/photo/model/answers'
@@ -92,7 +100,7 @@ const { virtualCopy } = await import('../../src/features/works/model/library');
 const { answersKeptSize } = await import(
   '../../src/features/works/model/answers'
 );
-const { openWork } = await import(
+const { findWaitingFile, openWork, skipWaitingFile } = await import(
   '../../src/features/open-photo/model/open-work'
 );
 
@@ -432,16 +440,34 @@ describe('what still holds of a work opened again', () => {
 
   /**
    * A photo from the person's file: a tone under a sky mask on another, the
-   * sky's answer given for it; a photo placed under that, when `reads` one.
+   * sky's answer given for it; a photo placed under that, when `reads` one,
+   * or a `picture` from a file of its own (that alone on a clear canvas, as
+   * a Photoshop file opens, when `clear`).
    */
-  async function masked(id: string, reads?: string) {
+  async function masked(
+    id: string,
+    reads?: string,
+    { picture, clear }: { picture?: string; clear?: true } = {},
+  ) {
     disked.set(`ref-${id}`, file(`${id}.png`));
     store().addPhotos([blank(id, `${id}.png`)]);
-    setPhotoOrigin(id, {
-      kind: 'file',
-      file: disked.get(`ref-${id}`) as File,
-      ref: `ref-${id}`,
-    });
+    setPhotoOrigin(
+      id,
+      clear
+        ? { kind: 'canvas', background: null }
+        : {
+            kind: 'file',
+            file: disked.get(`ref-${id}`) as File,
+            ref: `ref-${id}`,
+          },
+    );
+    if (picture) {
+      const from = file(`${picture}.png`);
+      disked.set(`ref-${picture}`, from);
+      addAsset(from, picture);
+      const part = { kind: 'whole' } as const;
+      setAssetOrigin(picture, { file: from, part, ref: `ref-${picture}` });
+    }
     const add = (toolId: string, values: Record<string, unknown>) => {
       store().edit(id, (now, others) =>
         insertStep(now, { toolId, values, index: now.steps.length, others }),
@@ -449,6 +475,7 @@ describe('what still holds of a work opened again', () => {
       return store().photos[id].steps.at(-1)?.id as string;
     };
     if (reads) add('layer:image', { photos: [reads] });
+    if (picture) add('layer:bitmap', { asset: picture });
     const under = add('layer:adjust', { exposure: 10 });
     const sky = add('layer:adjust', { saturation: 10, mask: 'subject' });
     const steps = store().photos[id].steps.map(({ id }) => id);
@@ -518,6 +545,73 @@ describe('what still holds of a work opened again', () => {
     ).toEqual([sky]);
   });
 
+  it('is nothing once a file its layers read was saved anew, on a clear canvas too', async () => {
+    for (const clear of [undefined, true] as const) {
+      const id = clear ? 'h7' : 'h8';
+      const picture = `px-${id}`;
+      const { sky } = await masked(id, undefined, { picture, clear });
+      await reopened(id);
+      expect(boundOf(id)).toEqual(['subject-m-1']);
+      disked.set(`ref-${picture}`, file(`${picture}.png`, 6, 99));
+      await reopened(id);
+      expect(boundOf(id)).toEqual([]);
+      expect(
+        Object.keys(answersKnown(id, store().photos[id])?.keys ?? {}),
+      ).toEqual([sky]);
+      // Kept before it is drawn again, it is still of the file as it was.
+      await saved(id);
+      await reopened(id);
+      expect(boundOf(id)).toEqual([]);
+      drawn(id, [{ step: sky, key: 'subject-m-2', ask: 'subject' }]);
+      await saved(id);
+      await reopened(id);
+      expect(boundOf(id)).toEqual(['subject-m-2']);
+    }
+  });
+
+  it('is nothing while a file its layers read is gone, nor of what was drawn without it, nor on one picked for it', async () => {
+    const { sky } = await masked('h9', undefined, { picture: 'px-h9' });
+    const from = disked.get('ref-px-h9') as File;
+    const asked = async () => {
+      store().removePhoto('h9');
+      await saved('h9');
+      disked.delete('ref-px-h9');
+      expect(await openWork('h9')).toEqual({ pick: 'pictures' });
+    };
+    await asked();
+    await skipWaitingFile();
+    expect(boundOf('h9')).toEqual([]);
+    drawn('h9', [{ step: sky, key: 'subject-without', ask: 'subject' }]);
+    await saved('h9');
+    disked.set('ref-px-h9', from);
+    await reopened('h9');
+    expect(boundOf('h9')).toEqual([]);
+    drawn('h9', [{ step: sky, key: 'subject-m-1', ask: 'subject' }]);
+    await reopened('h9');
+    expect(boundOf('h9')).toEqual(['subject-m-1']);
+
+    await asked();
+    pick = [file('px-h9.png', 6, 99)];
+    expect(await findWaitingFile()).toBe(true);
+    expect(boundOf('h9')).toEqual([]);
+  });
+
+  it('is nothing in a snapshot either, on a file that was changed', async () => {
+    await masked('s9');
+    const photo = store().photos.s9;
+    const snapshots = takeSnapshot(photoSnapshots('s9'), photo, 'then', 1, 's');
+    keepPhotoSnapshots('s9', snapshots);
+    await saved('s9');
+    await reopened('s9');
+    expect(boundOf('s9')).toEqual(['subject-m-1']);
+    disked.set('ref-s9', file('s9.png', 6, 99));
+    await reopened('s9');
+    // And the next time, on the file as it is from then on.
+    await saved('s9');
+    await reopened('s9');
+    expect(boundOf('s9')).toEqual([]);
+  });
+
   it('is nothing once settings were matched into it while it was closed', async () => {
     const { under } = await masked('h3');
     store().removePhoto('h3');
@@ -574,6 +668,60 @@ describe('what still holds of a work opened again', () => {
     store().undo('r1');
     // As it was, but nobody saw that it is: known by its pixels.
     expect(boundOf('h4')).toEqual([]);
+  });
+
+  it('asks the files of the photos it saw to be as they were too, whether models said anything for those or not', async () => {
+    const shut = async (...ids: string[]) => {
+      for (const id of ids) store().removePhoto(id);
+      for (const id of ids) await saved(id);
+    };
+    /** The photo with a layer of its own over it (`over`), the file changed being its own or its layer's. */
+    async function seeing(id: string, its: 'own' | 'layer') {
+      const picture = its === 'layer' ? `px-${id}` : undefined;
+      await masked(id, undefined, { picture });
+      // Nothing a model said is that photo's.
+      drawn(id, []);
+      await saved(id);
+      expect((await recordOf(id)).answers.document).toEqual({});
+      const over = `over-${id}`;
+      const { sky } = await masked(over, id);
+      await shut(over, id);
+      await openWork(id);
+      await openWork(over);
+      expect(boundOf(over)).toEqual(['subject-m-1']);
+      await shut(over, id);
+      const name = picture ?? id;
+      disked.set(`ref-${name}`, file(`${name}.png`, 6, 99));
+      return { over, sky };
+    }
+    for (const its of ['own', 'layer'] as const) {
+      const id = `r-${its}`;
+      const { over, sky } = await seeing(id, its);
+      await openWork(id);
+      await openWork(over);
+      expect(boundOf(over)).toEqual([]);
+      // Drawn with it as it is now, it holds: here, and in a project.
+      await saved(id);
+      const read = new Map([[id, store().photos[id]]]);
+      drawn(over, [{ step: sky, key: 'subject-m-2', ask: 'subject' }], read);
+      await saved(over);
+      const { blob } = await projectFile(over);
+      expect(boundOf(await openProject(blob))).toEqual(['subject-m-2']);
+      await shut(over, id);
+      await openWork(id);
+      await openWork(over);
+      expect(boundOf(over)).toEqual(['subject-m-2']);
+
+      // Opened on it alone, and kept so, before what saw it opens again.
+      const alone = `a-${its}`;
+      const other = await seeing(alone, its);
+      await openWork(alone);
+      await saved(alone);
+      await shut(alone);
+      await openWork(alone);
+      await openWork(other.over);
+      expect(boundOf(other.over)).toEqual([]);
+    }
   });
 
   it('says nothing of an answer drawn while a photo it saw was still being drawn', async () => {
