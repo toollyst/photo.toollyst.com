@@ -74,7 +74,9 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: screens, args: '--project=desktop --project=mobile --project=tablet' }
+          - { name: screens 1/3, args: '--project=desktop --project=mobile --project=tablet --shard=1/3' }
+          - { name: screens 2/3, args: '--project=desktop --project=mobile --project=tablet --shard=2/3' }
+          - { name: screens 3/3, args: '--project=desktop --project=mobile --project=tablet --shard=3/3' }
           - { name: site, args: '--project=site --project=site-mobile --project=site-tablet' }
           - { name: engine 1/6, args: '--project=engine --shard=1/6' }
           - { name: engine 2/6, args: '--project=engine --shard=2/6' }
