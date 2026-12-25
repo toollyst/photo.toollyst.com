@@ -188,4 +188,63 @@ test.describe('on a disk', () => {
     await expect(title(page)).toHaveText('Selection');
     expect((await maskOf(page))?.digest).toBe(drawn?.digest);
   });
+
+  test('drawn, then the photo cropped small inside it: whole in the work opened again and in its file', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await small(page);
+    await take(page, 'Shift+L');
+    for (const [x, y] of [
+      [20, 60],
+      [580, 200],
+      [20, 340],
+    ]) {
+      await page.mouse.click(...(await at(page, x, y)));
+    }
+    await page.keyboard.press('Enter');
+    const { stepId } = (await call(page, 'add_layer', {
+      photoId: null,
+      toolId: 'layer:crop',
+      values: { area: { x: 0.1, y: 0, width: 0.15, height: 1 } },
+      layerId: null,
+    })) as { stepId: string };
+    const frame = (area: Record<string, number>) =>
+      call(page, 'set_values', {
+        photoId: null,
+        stepId,
+        values: null,
+        props: { 'layer.area': area },
+      });
+    const whole = { x: 0, y: 0, width: 1, height: 1 };
+    const cut = await maskOf(page);
+    expect(cut?.width).toBe(90);
+    // What it is again once the crop goes, nothing read in between.
+    await frame(whole);
+    const back = await maskOf(page);
+    expect(back?.box?.slice(0, 1)).toEqual([20]);
+    expect(back?.box?.[2]).toBeGreaterThan(550);
+    await page.keyboard.press(`${MOD}+z`);
+    expect((await maskOf(page))?.digest).toBe(cut?.digest);
+    const project = await exported(page, { format: 'project' });
+
+    const same = async () => {
+      await expect(title(page)).toHaveText('Selection · Lasso');
+      expect((await maskOf(page))?.digest).toBe(cut?.digest);
+      await frame(whole);
+      expect((await maskOf(page))?.digest).toBe(back?.digest);
+    };
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.waitForFunction(() => '__photoE2E' in window);
+    await same();
+
+    await call(page, 'close_photo', { photoId: null });
+    await pasteFile(page, {
+      name: 'area.toollyst',
+      mimeType: '',
+      buffer: project.bytes,
+    });
+    await same();
+  });
 });

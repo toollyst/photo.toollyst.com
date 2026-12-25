@@ -58,6 +58,15 @@ export function changeWithin(
   change: (alpha: Alpha, pixels: Uint8ClampedArray | null) => Alpha,
 ): Alpha {
   const { width, height } = alpha;
+  // Wholly off the picture, as a crop may leave it, there is nothing to change.
+  if (
+    within.x >= 1 ||
+    within.y >= 1 ||
+    within.x + within.width <= 0 ||
+    within.y + within.height <= 0
+  ) {
+    return alpha;
+  }
   const inner = pixelBox(within, width, height);
   const reach = Math.max(0, Math.ceil(margin));
   const outer = {

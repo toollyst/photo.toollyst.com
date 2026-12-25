@@ -5,6 +5,7 @@ import {
   areaUsesModel,
   isOutlineArea,
   isVectorArea,
+  newAreaModify,
   normalizeArea,
   normalizeAreaModify,
 } from '../../src/core/area';
@@ -71,25 +72,32 @@ describe('the magic wand', () => {
 });
 
 describe('the area model', () => {
-  it('keeps a change to one box of the picture, never past it', () => {
-    expect(
-      normalizeAreaModify({
-        kind: 'refine',
-        radius: 2,
-        within: { x: 0.8, y: -0.2, width: 0.5, height: 0.4 },
-      }),
-    ).toMatchObject({ within: { x: 0.5, y: 0, width: 0.5, height: 0.4 } });
-    // A box over everything, or none, changes the whole selection.
-    expect(
-      normalizeAreaModify({
-        kind: 'expand',
-        amount: 1,
-        within: { x: 0, y: 0, width: 1, height: 1 },
-      }),
-    ).toEqual({ kind: 'expand', amount: 1 });
-    expect(
-      normalizeAreaModify({ kind: 'expand', amount: 1, within: 'roof' }),
-    ).toEqual({ kind: 'expand', amount: 1 });
+  it('gives a change one box of the picture, never past it, and keeps it where a crop leaves it', () => {
+    const past = {
+      kind: 'refine',
+      radius: 2,
+      smooth: 0,
+      contrast: 0,
+      shift: 0,
+      within: { x: 0.8, y: -0.2, width: 0.5, height: 0.4 },
+    };
+    expect(newAreaModify(past)).toMatchObject({
+      within: { x: 0.5, y: 0, width: 0.5, height: 0.4 },
+    });
+    expect(normalizeAreaModify(past)).toEqual(past);
+    // A box over everything, or none, changes the whole selection; on a
+    // picture cropped inside its box, it is a part of the photo still.
+    const all = {
+      kind: 'expand',
+      amount: 1,
+      within: { x: -1, y: -0.5, width: 3, height: 2 },
+    };
+    expect(newAreaModify(all)).toEqual({ kind: 'expand', amount: 1 });
+    expect(normalizeAreaModify(all)).toEqual(all);
+    expect(newAreaModify({ ...all, within: 'roof' })).toEqual({
+      kind: 'expand',
+      amount: 1,
+    });
   });
 
   it('keeps what is valid and drops the rest', () => {
@@ -123,7 +131,7 @@ describe('the area model', () => {
         },
         { op: 'subtract', shape: { kind: 'unknown' } },
       ],
-      feather: 99,
+      feather: -9,
       invert: 'yes',
     });
     expect(area).toEqual({
@@ -140,10 +148,14 @@ describe('the area model', () => {
           },
         },
       ],
-      feather: 50,
+      feather: 0,
       invert: false,
     });
     expect(normalizeArea({ parts: [] })).toBeNull();
+    // Softer than one is given (50): a crop left it a larger share.
+    expect(
+      normalizeArea({ parts: [{ shape: { kind: 'sky' } }], feather: 80 }),
+    ).toMatchObject({ feather: 80 });
   });
 
   it('keeps a rectangle or ellipse past the picture as it was drawn', () => {
@@ -257,7 +269,7 @@ describe('gradients in an area, and an area as a live mask', () => {
           op: 'subtract',
           shape: {
             kind: 'radial',
-            rect: { x: -0.5, y: 0.2, width: 3, height: 0.4 },
+            rect: { x: -2.5, y: 0.2, width: 6, height: 0.4 },
             feather: 140,
           },
         },
@@ -273,13 +285,13 @@ describe('gradients in an area, and an area as a live mask', () => {
     expect(area?.parts).toEqual([
       {
         op: 'add',
-        shape: { kind: 'linear', line: { x1: 0.5, y1: 0, x2: 0.5, y2: 2 } },
+        shape: { kind: 'linear', line: { x1: 0.5, y1: 0, x2: 0.5, y2: 9 } },
       },
       {
         op: 'subtract',
         shape: {
           kind: 'radial',
-          rect: { x: -0.5, y: 0.2, width: 3, height: 0.4 },
+          rect: { x: -2.5, y: 0.2, width: 6, height: 0.4 },
           feather: 100,
         },
       },

@@ -171,6 +171,8 @@ export type PathProp = Base<PathData> & {
    * moves with the picture when the canvas changes size around it.
    */
   whole?: boolean;
+  /** As far past the picture as it was drawn; else kept near its box. */
+  free?: 'anywhere';
 };
 
 /** A tone curve for each channel, bent by dragging points. */
@@ -702,7 +704,7 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
             .filter((stroke): stroke is Stroke => stroke !== null)
         : spec.default;
     case 'path':
-      return normalizePath(value) ?? spec.default;
+      return normalizePath(value, spec.free) ?? spec.default;
     case 'curve': {
       const curve = (typeof value === 'object' && value) || {};
       return Object.fromEntries(

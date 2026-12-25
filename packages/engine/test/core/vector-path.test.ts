@@ -8,6 +8,8 @@ import {
   pathExtent,
   pathInto,
 } from '../../src/core/vector-path';
+import { MASK_PROPS } from '../../src/layers/mask';
+import { normalizeValue, prop } from '../../src/schema';
 
 describe('vector paths', () => {
   it('keep what is valid of a path, and nothing when nothing is', () => {
@@ -33,6 +35,25 @@ describe('vector paths', () => {
         ],
       },
     ]);
+  });
+
+  it('of the whole picture are read as far past it as they are, as a crop leaves them', () => {
+    const path = [
+      {
+        closed: true,
+        points: [
+          { x: 0.5, y: -4.76, out: { x: 12.5, y: -30 } },
+          { x: 5.800003, y: 0.333333 },
+          { x: 0.123457, y: 6.65 },
+        ],
+      },
+    ];
+    expect(normalizePath(path, 'anywhere')).toEqual(path);
+    // A layer's mask is read so; a path in its layer's box stays near it.
+    expect(normalizeValue(MASK_PROPS.maskPath, path)).toEqual(path);
+    const inBox = prop.path({ label: 'Path', default: [] });
+    expect(normalizeValue(inBox, path)).toEqual(normalizePath(path));
+    expect(normalizePath(path)?.[0].points[0].y).toBe(-3);
   });
 
   it('fit into a box: its extent becomes 0–1', () => {

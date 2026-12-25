@@ -1,6 +1,6 @@
 import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
 import { type Affine, invertAffine } from './affine';
-import { anywhereRect, clamp, clampRect, MIN_PLACEMENT } from './geometry';
+import { anywhereRect, clamp, clampRect } from './geometry';
 import { normalizeStroke } from './stroke';
 import type { Line, Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
@@ -223,7 +223,10 @@ export type AreaModify = (
 export type Area = {
   /** In order: the first is usually added to nothing. */
   parts: AreaPart[];
-  /** Soft edge, in % of the picture's shorter side (0–50), as masks have. */
+  /**
+   * Soft edge, in % of the picture's shorter side, as masks have: 0–50 as
+   * it is given, more once the picture is cropped round it.
+   */
   feather: number;
   /** Everything but the shapes. */
   invert: boolean;
@@ -294,6 +297,7 @@ export const isAreaAlone = (area: Area): boolean =>
     }
   });
 
+/** The softest edge a selection is given; a crop may leave it a larger share. */
 export const MAX_AREA_FEATHER = 50;
 export const DEFAULT_TOLERANCE = 32;
 /** The most Modify's changes move an edge, in % of the shorter side. */
@@ -315,7 +319,10 @@ const isId = (value: unknown): value is string =>
 /**
  * A stored or given shape, made valid; null when it can't be. Selections
  * kept inside it are kept at any depth (RT-139; was 8, past which the
- * oldest went without a word).
+ * oldest went without a word). Where it is and how large are never
+ * changed: on a picture cropped small it is many times the picture past
+ * it, and is whole again once the crop goes. What a new one may be is
+ * `newAreaShape`'s.
  */
 export function normalizeAreaShape(value: unknown): AreaShape | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -339,29 +346,22 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
       if (!line || !['x1', 'y1', 'x2', 'y2'].every((k) => finite(line[k]))) {
         return null;
       }
-      const at = (k: string) => clamp(line[k] as number, -1, 2);
-      if (at('x1') === at('x2') && at('y1') === at('y2')) return null;
-      return {
-        kind: 'linear',
-        line: { x1: at('x1'), y1: at('y1'), x2: at('x2'), y2: at('y2') },
-      };
+      const { x1, y1, x2, y2 } = line as Line;
+      return x1 === x2 && y1 === y2
+        ? null
+        : { kind: 'linear', line: { x1, y1, x2, y2 } };
     }
     case 'radial':
       return isRect(raw.rect)
         ? {
             kind: 'radial',
             // It may reach past the picture's edges, as Lightroom's does.
-            rect: {
-              x: clamp(raw.rect.x, -2, 2),
-              y: clamp(raw.rect.y, -2, 2),
-              width: clamp(raw.rect.width, MIN_PLACEMENT, 4),
-              height: clamp(raw.rect.height, MIN_PLACEMENT, 4),
-            },
+            rect: anywhereRect(raw.rect),
             feather: clamp(finite(raw.feather) ? raw.feather : 50, 0, 100),
           }
         : null;
     case 'lasso': {
-      const path = normalizePath(raw.path);
+      const path = normalizePath(raw.path, 'anywhere');
       // A lasso always closes, and needs three points to hold any area.
       const closed = (path ?? [])
         .filter((subpath) => subpath.points.length >= 3)
@@ -374,8 +374,8 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
       if (!finite(raw.x) || !finite(raw.y)) return null;
       return {
         kind: 'color',
-        x: clamp(raw.x, 0, 1),
-        y: clamp(raw.y, 0, 1),
+        x: raw.x,
+        y: raw.y,
         tolerance: Math.round(
           clamp(
             finite(raw.tolerance) ? raw.tolerance : DEFAULT_TOLERANCE,
@@ -426,7 +426,7 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
     case 'object': {
       const strokes = strokesOf(raw.strokes).filter((stroke) => !stroke.erase);
       const rect = isRect(raw.rect)
-        ? clampRect(raw.rect)
+        ? anywhereRect(raw.rect)
         : strokes.length
           ? strokesBox(strokes)
           : null;
@@ -514,7 +514,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const strokesOf = (value: unknown): Stroke[] =>
   Array.isArray(value)
     ? value
-        .map((stroke) => normalizeStroke(stroke))
+        .map((stroke) => normalizeStroke(stroke, 'anywhere'))
         .filter((stroke): stroke is Stroke => stroke !== null)
     : [];
 
@@ -546,16 +546,44 @@ function strokesBox(strokes: Stroke[]): Rect | null {
   });
 }
 
-/** A stored or given change of a selection, made valid; null when it can't be. */
+/**
+ * A shape given to select, made valid as a stored one is, and looking on
+ * the picture: an object's box, and the point a color is taken at.
+ */
+export function newAreaShape(value: unknown): AreaShape | null {
+  const shape = normalizeAreaShape(value);
+  switch (shape?.kind) {
+    case 'object':
+      return { ...shape, rect: clampRect(shape.rect) };
+    case 'color':
+      return { ...shape, x: clamp(shape.x, 0, 1), y: clamp(shape.y, 0, 1) };
+    default:
+      return shape;
+  }
+}
+
+/**
+ * A stored or given change of a selection, made valid; null when it can't
+ * be. The box it is made within stays where it is, as a shape does: over
+ * all of a cropped picture, it is a part of the photo still.
+ */
 export function normalizeAreaModify(value: unknown): AreaModify | null {
   if (typeof value !== 'object' || value === null) return null;
   const change = modifyOf(value as Record<string, unknown>);
   const { within } = value as { within?: unknown };
-  if (!change || !isRect(within)) return change;
+  return change && isRect(within)
+    ? { ...change, within: anywhereRect(within) }
+    : change;
+}
+
+/** A change given to make, its box kept on the picture; one over all of it is none. */
+export function newAreaModify(value: unknown): AreaModify | null {
+  const change = normalizeAreaModify(value);
+  if (!change?.within) return change;
+  const { within, ...all } = change;
   const box = clampRect(within);
-  // A box over all of the picture is no box.
-  const whole = box.x <= 0 && box.y <= 0 && box.width >= 1 && box.height >= 1;
-  return whole ? change : { ...change, within: box };
+  const whole = box.width >= 1 && box.height >= 1;
+  return whole ? all : { ...all, within: box };
 }
 
 function modifyOf(raw: Record<string, unknown>): AreaModify | null {
@@ -676,7 +704,11 @@ export function areaUsesModel(area: Area | null | undefined): boolean {
   });
 }
 
-/** A stored or given area, made valid: null when nothing in it is. */
+/**
+ * A stored or given area, made valid: null when nothing in it is. Read as
+ * often as you like: where a crop moved it to is never changed
+ * (`normalizeAreaShape`).
+ */
 export function normalizeArea(value: unknown): Area | null {
   if (typeof value !== 'object' || value === null) return null;
   const { parts, feather, invert, modify } = value as Record<string, unknown>;
@@ -700,7 +732,7 @@ export function normalizeArea(value: unknown): Area | null {
     : [];
   return {
     parts: kept,
-    feather: finite(feather) ? clamp(feather, 0, MAX_AREA_FEATHER) : 0,
+    feather: finite(feather) ? Math.max(0, feather) : 0,
     invert: invert === true,
     ...(changes.length ? { modify: changes } : {}),
   };

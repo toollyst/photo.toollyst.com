@@ -220,10 +220,14 @@ function cloneTransformOf(value: unknown): { fromTransform?: CloneTransform } {
     : { fromTransform: transform };
 }
 
-/** A stored or given stroke, made valid; null when it can't be. */
+/**
+ * A stored or given stroke, made valid; null when it can't be. Its points
+ * are kept within `reach`, or (`anywhere`, a selection's) where they are,
+ * to the places a crop leaves them in (`reframeArea`).
+ */
 export function normalizeStroke(
   value: unknown,
-  [low, high]: readonly [number, number] = [-0.5, 1.5],
+  reach: readonly [number, number] | 'anywhere' = [-0.5, 1.5],
 ): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
   const {
@@ -245,7 +249,11 @@ export function normalizeStroke(
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
   const xy = points
     .filter((n): n is number => Number.isFinite(n))
-    .map((n) => round4(clamp(n, low, high)));
+    .map((n) =>
+      reach === 'anywhere'
+        ? Math.round(n * 1e6) / 1e6
+        : round4(clamp(n, reach[0], reach[1])),
+    );
   if (xy.length < 2) return null;
   const pairs = Math.floor(xy.length / 2);
   const pressed = Array.isArray(pressure)

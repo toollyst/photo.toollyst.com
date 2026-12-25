@@ -1015,11 +1015,12 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           ),
         );
     case 'path': {
+      const near = z.number().min(-3).max(4);
+      const place = spec.free ? z.number() : near;
+      const x = place.describe('Across: 0 left, 1 right.');
+      const y = place.describe('Down: 0 top, 1 bottom.');
       const point = z
-        .object({
-          x: z.number().min(-3).max(4).describe('Across: 0 left, 1 right.'),
-          y: z.number().min(-3).max(4).describe('Down: 0 top, 1 bottom.'),
-        })
+        .object({ x, y })
         .describe('A position in the layer’s box.');
       return z
         .array(
@@ -1032,16 +1033,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                 .array(
                   z
                     .object({
-                      x: z
-                        .number()
-                        .min(-3)
-                        .max(4)
-                        .describe('Across: 0 left, 1 right.'),
-                      y: z
-                        .number()
-                        .min(-3)
-                        .max(4)
-                        .describe('Down: 0 top, 1 bottom.'),
+                      x,
+                      y,
                       in: point
                         .nullable()
                         .describe(
@@ -1508,7 +1501,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           feather: z
             .number()
             .min(0)
-            .max(50)
             .optional()
             .describe('Soft edge, % of the shorter side.'),
           invert: z.boolean().optional().describe('All but it.'),

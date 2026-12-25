@@ -3,8 +3,9 @@ import {
   type AreaModify,
   type AreaOp,
   type AreaShape,
+  newAreaModify,
+  newAreaShape,
   normalizeArea,
-  normalizeAreaModify,
   normalizeAreaShape,
 } from '@photo/engine';
 
@@ -182,9 +183,11 @@ export function maskShape(
   { sampleAll = false }: { sampleAll?: boolean } = {},
 ): Edit<string> | null {
   const step = target(photo, id);
-  const normal = step
-    ? liveShape(photo, step, asked(photo, step, shape, sampleAll))
-    : null;
+  const given = newAreaShape(shape);
+  const normal =
+    step && given
+      ? liveShape(photo, step, asked(photo, step, given, sampleAll))
+      : null;
   if (!step || !normal) return null;
   const now = liveMaskOf(photo, step.id);
   if (!now && change !== 'replace' && change !== 'add') return null;
@@ -260,7 +263,7 @@ export function modifyMask(
 ): Edit<string> | null {
   const step = target(photo, id);
   const now = step ? liveMaskOf(photo, step.id) : null;
-  const normal = normalizeAreaModify(change);
+  const normal = newAreaModify(change);
   if (!step || !now || !normal) return null;
   const live = liveSampled(
     photo,

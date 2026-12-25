@@ -1,11 +1,22 @@
-import type { Area, Rect } from '@photo/engine';
+import {
+  type Area,
+  type AreaModify,
+  type AreaShape,
+  getLayerSpec,
+  layerSchema,
+  normalizeValue,
+  type PathData,
+  type Rect,
+} from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
   areaLooks,
   areaMaskFor,
   cropToRect,
+  featherArea,
   invertArea,
+  modifyArea,
   nudgeArea,
   type PhotoDocument,
   readDocument,
@@ -126,6 +137,149 @@ describe('the selection as the canvas is cropped', () => {
   });
 });
 
+/**
+ * One shape of every kind, each reaching from edge to edge of the photo or
+ * near one, so any crop leaves some of it outside.
+ */
+const BOX: Rect = { x: 0.05, y: 0.1, width: 0.85, height: 0.75 };
+const STROKES = [{ erase: false, size: 3, points: [0.05, 0.1, 0.9, 0.8] }];
+const LASSO: PathData = [
+  {
+    closed: true,
+    points: [
+      { x: 20 / 6000, y: 0.15 },
+      {
+        x: 5813 / 6000,
+        y: 0.5,
+        in: { x: 0.8, y: 0.1 },
+        out: { x: 0.98, y: 0.9 },
+      },
+      { x: 20 / 6000, y: 0.85 },
+    ],
+  },
+];
+const inside: Area = {
+  parts: [{ op: 'add', shape: { kind: 'lasso', path: LASSO } }],
+  feather: 12,
+  invert: true,
+};
+const SHAPES: { [K in AreaShape['kind']]: Extract<AreaShape, { kind: K }> } = {
+  rect: { kind: 'rect', rect: BOX },
+  ellipse: { kind: 'ellipse', rect: BOX },
+  linear: { kind: 'linear', line: { x1: 0.05, y1: 0.1, x2: 0.95, y2: 0.9 } },
+  radial: { kind: 'radial', rect: BOX, feather: 40 },
+  lasso: { kind: 'lasso', path: LASSO },
+  subject: { kind: 'subject' },
+  color: { kind: 'color', x: 0.9, y: 0.05, tolerance: 20, contiguous: true },
+  layer: { kind: 'layer', id: 'logo' },
+  range: {
+    kind: 'range',
+    select: 'reds',
+    colors: [],
+    fuzziness: 40,
+    low: 0,
+    high: 100,
+  },
+  sky: { kind: 'sky' },
+  people: { kind: 'people', person: null, parts: ['hair'] },
+  object: { kind: 'object', rect: BOX, strokes: STROKES },
+  depth: { kind: 'depth', near: 10, far: 40, feather: 10 },
+  focus: { kind: 'focus', range: 50 },
+  quick: { kind: 'quick', strokes: STROKES },
+  paint: { kind: 'paint', strokes: STROKES },
+  pixels: { kind: 'pixels', asset: 'asset-1' },
+  channel: { kind: 'channel', channel: 'red' },
+  area: { kind: 'area', area: inside },
+  moved: { kind: 'moved', area: inside, matrix: [1, 0.2, -0.1, 1, 0.3, 0.4] },
+  calc: {
+    kind: 'calc',
+    source: inside,
+    onto: { ...inside, feather: 0 },
+    blend: 'multiply',
+    opacity: 80,
+  },
+};
+const CHANGES: AreaModify[] = [
+  {
+    kind: 'expand',
+    amount: 3,
+    within: { x: 0.3, y: 0.2, width: 0.6, height: 0.7 },
+  },
+  { kind: 'refine', radius: 1, smooth: 0, contrast: 0, shift: 0, within: BOX },
+];
+
+/** Crops of 61% and of 15% of the photo's sides, in its middle. */
+const CROPS: [name: string, area: Rect][] = [
+  ['61%', { x: 1013 / 6000, y: 0.2, width: 3661 / 6000, height: 2441 / 4000 }],
+  ['15%', { x: 0.4, y: 0.4, width: 0.15, height: 0.15 }],
+];
+const WHOLE: Rect = { x: 0, y: 0, width: 1, height: 1 };
+
+/** Every number in a value, in order. */
+const numbers = (value: unknown): number[] =>
+  typeof value === 'number'
+    ? [value]
+    : value && typeof value === 'object'
+      ? Object.values(value).flatMap(numbers)
+      : [];
+
+describe.each(CROPS)('a selection read on a photo cropped to %s', (_, crop) => {
+  const reopened = (photo: PhotoDocument) =>
+    readDocument(JSON.parse(JSON.stringify(savedDocument(photo))));
+  /** Every shape, softened and changed; the photo cropped with it on. */
+  const kinds = Object.entries(SHAPES).map(([kind, shape]) => {
+    const area: Area = {
+      parts: [{ op: 'add', shape }],
+      feather: 40,
+      invert: false,
+      modify: CHANGES,
+    };
+    return [kind, cropped({ ...EMPTY, area }, crop)] as const;
+  });
+
+  it.each(kinds)('is as the crop left it: %s', (_, cut) => {
+    expect(cut.area).toBeDefined();
+    expect(reopened(cut).area).toEqual(cut.area);
+    // A layer's live mask is read by the same.
+    const spec = getLayerSpec('fill');
+    if (!spec) throw new Error('no fill');
+    expect(normalizeValue(layerSchema(spec).maskSelection, cut.area)).toEqual(
+      cut.area,
+    );
+  });
+
+  it('is where it was once the crop goes, opened again, pushed or added to while it was on', () => {
+    const start = after(EMPTY, selectArea(EMPTY, SHAPES.lasso));
+    const cut = cropped(start, crop);
+    const frame = {
+      width: Math.round(crop.width * PHOTO.width),
+      height: Math.round(crop.height * PHOTO.height),
+    };
+    const from = cut.area as Area;
+    const pushed = after(cut, nudgeArea(cut, from, { x: 7, y: 0 }, frame));
+    const back = after(pushed, nudgeArea(pushed, from, { x: 0, y: 0 }, frame));
+    const added = after(
+      cut,
+      selectArea(cut, rect({ x: 0.1, y: 0.1, width: 0.1, height: 0.1 }), 'add'),
+    );
+    const lasso = (photo: PhotoDocument) =>
+      numbers(cropped(photo, WHOLE).area?.parts[0].shape);
+    const plain = lasso(cut);
+    expect(lasso(reopened(cut))).toEqual(plain);
+    for (const each of [back, added]) {
+      const now = lasso(each);
+      expect(now).toHaveLength(plain.length);
+      for (const [i, n] of now.entries()) {
+        expect(Math.abs(n - plain[i]) * PHOTO.width).toBeLessThan(0.1);
+      }
+    }
+    // And that is where it was drawn.
+    for (const [i, n] of numbers(SHAPES.lasso).entries()) {
+      expect(Math.abs(n - plain[i]) * PHOTO.width).toBeLessThan(0.1);
+    }
+  });
+});
+
 describe('the selection in what is kept', () => {
   it('is there when the document is read again', () => {
     const start = selected({ x: -0.2, y: 0.1, width: 0.5, height: 0.5 });
@@ -175,6 +329,31 @@ describe('a selection past the picture as a mask', () => {
         invert: false,
       },
     );
+  });
+
+  it('is that same path, a corner many times the picture past it', async () => {
+    // A corner 4.76 pictures above a wide banner.
+    const path: PathData = [
+      {
+        closed: true,
+        points: [
+          { x: 0.5, y: -4.76 },
+          { x: 0.8, y: 1.3 },
+          { x: 0.2, y: 1.300001 },
+        ],
+      },
+    ];
+    const far = after(EMPTY, selectArea(EMPTY, { kind: 'lasso', path }));
+    expect(far.area?.parts[0].shape).toEqual({ kind: 'lasso', path });
+    const mask = await areaMaskFor(far, ports);
+    if (mask?.kind !== 'path') throw new Error('no path');
+    const spec = getLayerSpec('fill');
+    if (!spec) throw new Error('no fill');
+    // What a layer reads its mask as, too.
+    const read = normalizeValue(layerSchema(spec).maskPath, mask.path);
+    for (const [i, n] of numbers(read).entries()) {
+      expect(n).toBeCloseTo(numbers(path)[i], 6);
+    }
   });
 
   it('is pixels when its edge is not smooth', async () => {
@@ -254,6 +433,30 @@ describe('a selection pushed by the arrow keys', () => {
       after(pushed, nudgeArea(pushed, from, { x: 0, y: 0 }, PHOTO)).area,
     ).toEqual(from);
     expect(nudgeArea(EMPTY, from, { x: 1, y: 0 }, PHOTO)).toBeNull();
+  });
+});
+
+describe('a shape newly selected on a photo', () => {
+  it('keeps an object’s box and a color’s point on the picture, and no box round all of it', () => {
+    const past: Rect = { x: 0.8, y: -0.2, width: 0.5, height: 0.4 };
+    const kept: Rect = { x: 0.5, y: 0, width: 0.5, height: 0.4 };
+    const object = after(
+      EMPTY,
+      selectArea(EMPTY, { kind: 'object', rect: past }),
+    );
+    expect(object.area?.parts[0].shape).toMatchObject({ rect: kept });
+    const color = after(
+      EMPTY,
+      selectArea(EMPTY, { ...SHAPES.color, x: 1.2, y: -0.1 }),
+    );
+    expect(color.area?.parts[0].shape).toMatchObject({ x: 1, y: 0 });
+
+    const start = selected({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
+    const change = (within: Rect) =>
+      modifyArea(start, { kind: 'expand', amount: 1, within })?.area?.modify;
+    expect(change(past)).toEqual([{ kind: 'expand', amount: 1, within: kept }]);
+    expect(change(WHOLE)).toEqual([{ kind: 'expand', amount: 1 }]);
+    expect(featherArea(start, 80)?.area?.feather).toBe(50);
   });
 });
 

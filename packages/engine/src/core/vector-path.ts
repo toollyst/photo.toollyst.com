@@ -23,25 +23,33 @@ export type Subpath = { closed: boolean; points: PathPoint[] };
 export type PathData = Subpath[];
 
 const round5 = (n: number) => Math.round(n * 100000) / 100000;
+/** A little room past the box: curve handles often reach outside it. */
+const inReach = (n: number) => round5(Math.min(4, Math.max(-3, n)));
+/** As a crop leaves a selection's points (`reframeArea`): reading them again changes nothing. */
+const anywhere = (n: number) => Math.round(n * 1e6) / 1e6;
 const finite = (n: unknown): n is number =>
   typeof n === 'number' && Number.isFinite(n);
 
-function xy(value: unknown): PathXY | null {
+function xy(value: unknown, keep: (n: number) => number): PathXY | null {
   if (typeof value !== 'object' || value === null) return null;
   const { x, y } = value as Record<string, unknown>;
   if (!finite(x) || !finite(y)) return null;
-  // A little room past the box: curve handles often reach outside it.
-  const keep = (n: number) => round5(Math.min(4, Math.max(-3, n)));
   return { x: keep(x), y: keep(y) };
 }
 
 /**
  * A stored or given path, made valid: null when nothing in it is. Every
  * subpath and point is kept (Illustrator stops at 32,000 points a path;
- * we have no limit).
+ * we have no limit). A path in its layer's box stays near it; one of the
+ * whole picture (a lasso, the mask made of one) may be `free`: anywhere, as
+ * it was drawn or as a crop left it.
  */
-export function normalizePath(value: unknown): PathData | null {
+export function normalizePath(
+  value: unknown,
+  free?: 'anywhere',
+): PathData | null {
   if (!Array.isArray(value)) return null;
+  const keep = free ? anywhere : inReach;
   const subpaths: PathData = [];
   for (const raw of value) {
     if (typeof raw !== 'object' || raw === null) continue;
@@ -49,11 +57,11 @@ export function normalizePath(value: unknown): PathData | null {
     if (!Array.isArray(points)) continue;
     const kept: PathPoint[] = [];
     for (const point of points) {
-      const at = xy(point);
+      const at = xy(point, keep);
       if (!at) continue;
       const { in: handleIn, out: handleOut } = point as Record<string, unknown>;
-      const inXY = xy(handleIn);
-      const outXY = xy(handleOut);
+      const inXY = xy(handleIn, keep);
+      const outXY = xy(handleOut, keep);
       kept.push({
         ...at,
         ...(inXY ? { in: inXY } : {}),

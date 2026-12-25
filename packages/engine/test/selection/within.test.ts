@@ -49,6 +49,26 @@ describe('a change within a box', () => {
     expect(at(out, 16, 18)).toBeGreaterThan(at(out, 19, 18));
   });
 
+  it('changes nothing when the box is off the picture, as a crop may leave it', () => {
+    const edge = below(20);
+    for (const at of [
+      { x: 1.2, y: 0 },
+      { x: -0.9, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -0.8 },
+    ]) {
+      const out = changeWithin(
+        edge,
+        null,
+        { ...at, width: 0.8, height: 0.8 },
+        4,
+        2,
+        () => below(0),
+      );
+      expect(out.data).toEqual(edge.data);
+    }
+  });
+
   it('reads the picture cut to the same part', () => {
     const pixels = new Uint8ClampedArray(S * S * 4);
     for (let p = 0; p < S * S; p++) pixels[p * 4] = p % S;

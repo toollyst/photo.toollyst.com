@@ -1,5 +1,5 @@
 import { plainJsonSchema, undescribedFields } from '@photo/director-mcp';
-import { PARAGRAPH_RANGES, prop, readLutFile } from '@photo/engine';
+import { MASK_PROPS, PARAGRAPH_RANGES, prop, readLutFile } from '@photo/engine';
 import { layerTools } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';
 
@@ -32,6 +32,23 @@ describe('a prop as an agent sets it', () => {
       maximum: 100,
       description: 'Radius. How far the blur reaches. 0 to 100 px.',
     });
+  });
+
+  test('a layer’s vector mask and live mask take what a selection far past the picture, or cropped, leaves', () => {
+    const corner = (x: number, y: number) => ({ x, y, in: null, out: null });
+    const path = [
+      {
+        closed: true,
+        points: [corner(0.5, -4.76), corner(5.8, 1), corner(0.2, 1)],
+      },
+    ];
+    const { maskPath, maskSelection } = MASK_PROPS;
+    expect(propInput(maskPath)?.safeParse(path).success).toBe(true);
+    const inBox = prop.path({ label: 'Path', default: [] });
+    expect(propInput(inBox)?.safeParse(path).success).toBe(false);
+    const parts = [{ op: 'add', shape: { kind: 'lasso', path } }];
+    const soft = { parts, feather: 67.8 };
+    expect(propInput(maskSelection)?.safeParse(soft).success).toBe(true);
   });
 
   test('a select lists its values, and what each is called', () => {

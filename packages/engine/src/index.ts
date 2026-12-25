@@ -181,6 +181,8 @@ export {
   MAX_AREA_FEATHER,
   MAX_AREA_RESHAPE,
   MODEL_AREA_KINDS,
+  newAreaModify,
+  newAreaShape,
   normalizeArea,
   normalizeAreaModify,
   normalizeAreaShape,

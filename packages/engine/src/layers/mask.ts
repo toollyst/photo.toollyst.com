@@ -87,6 +87,8 @@ export const MASK_PROPS = {
   maskPath: prop.path({
     label: 'Mask path',
     whole: true,
+    // A selection's may be past the picture, and what it hides with it.
+    free: 'anywhere',
     hint: 'Where this layer shows, in 0–1 units of the whole picture (not of a box).',
     default: [
       {

@@ -10,10 +10,11 @@ import {
   type AreaTransform,
   type FormValues,
   isVectorArea,
+  MAX_AREA_FEATHER,
   mapPath,
+  newAreaModify,
+  newAreaShape,
   normalizeArea,
-  normalizeAreaModify,
-  normalizeAreaShape,
   type Outline,
   type PathData,
   type PathOp,
@@ -126,7 +127,7 @@ export function selectArea(
   shape: AreaShape,
   change: AreaChange = 'replace',
 ): Edit<true> | null {
-  const normal = sampledNow(photo, normalizeAreaShape(shape));
+  const normal = sampledNow(photo, newAreaShape(shape));
   if (!normal) return null;
   const now = photo.area;
   if (!now && change !== 'replace' && change !== 'add') return null;
@@ -149,7 +150,10 @@ export function featherArea(
 ): Edit<true> | null {
   const now = photo.area;
   if (!now) return null;
-  const area = normalizeArea({ ...now, feather });
+  const area = normalizeArea({
+    ...now,
+    feather: Math.min(feather, MAX_AREA_FEATHER),
+  });
   if (!area || area.feather === now.feather) return null;
   return { ...areaEdit(photo, 'Feather selection', area), key: 'area:feather' };
 }
@@ -175,7 +179,7 @@ export function modifyArea(
   change: AreaModify,
 ): Edit<true> | null {
   const now = photo.area;
-  const normal = sampledNow(photo, normalizeAreaModify(change));
+  const normal = sampledNow(photo, newAreaModify(change));
   if (!now || !normal) return null;
   const whole = now.feather > 0 || now.invert;
   const area = normalizeArea(
