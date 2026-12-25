@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { gpuFill, shaderOf } from '../../src/render/gpu/patch-match';
-import { MATCH_KERNELS } from '../../src/retouch/fill-match';
 import type { Grid } from '../../src/retouch/kernels';
 import {
+  FillDriver,
   holeIn,
   inpaintParallel,
   KERNELS,
   type KernelName,
+  planFill,
+  runFill,
   sampledBox,
 } from '../../src/retouch/patch-match-parallel';
-import { boundsOf } from '../../src/retouch/pixels';
+import { boundsOf, type PixelBox } from '../../src/retouch/pixels';
 
 /*
  * The GPU fill's plumbing (`render/gpu/patch-match.ts`): a stand-in for
@@ -58,10 +60,14 @@ const CHANNELS: Record<string, 1 | 2 | 4> = {
   rg32uint: 2,
 };
 
+/** A kernel and the workgroups it runs, a copy, or a submit, as asked. */
+type Asked = `${KernelName} ${number}×${number}` | 'copy' | 'submit';
+
 function fakeDevice() {
   const dispatched: KernelName[] = [];
   /** The kernels each compute pass ran, in order. */
-  const passes: KernelName[][] = [];
+  const passes: Asked[][] = [];
+  const asked: Asked[] = [];
   const texture = (width: number, height: number, format: string) => {
     const channels = CHANNELS[format];
     const made: FakeTexture = {
@@ -173,7 +179,7 @@ function fakeDevice() {
         beginComputePass: () => {
           closed();
           open = true;
-          const ran: KernelName[] = [];
+          const ran: Asked[] = [];
           passes.push(ran);
           let label = '';
           let entries: Dispatch['entries'] = [];
@@ -188,7 +194,9 @@ function fakeDevice() {
               entries = group.entries;
             },
             dispatchWorkgroups: (x: number, y: number) => {
-              ran.push(kernelOf(label));
+              const kernel: Asked = `${kernelOf(label)} ${x}×${y}`;
+              ran.push(kernel);
+              asked.push(kernel);
               commands.push({
                 kind: 'dispatch',
                 label,
@@ -207,6 +215,7 @@ function fakeDevice() {
           size: [number, number],
         ) => {
           closed();
+          asked.push('copy');
           if (from.origin) throw new Error('copies from a corner only');
           commands.push({
             kind: 'copy',
@@ -238,6 +247,7 @@ function fakeDevice() {
         t.data.set(data);
       },
       submit: (buffers: (Dispatch | Copy)[][]) => {
+        asked.push('submit');
         for (const commands of buffers)
           for (const command of commands) run(command);
       },
@@ -247,8 +257,56 @@ function fakeDevice() {
     device: device as unknown as GPUDevice,
     dispatched,
     passes,
+    asked,
     texture,
   };
+}
+
+/** What a fill's steps ask of a runner, in order, over the workgroups each kernel's threads take. */
+function askedOf(
+  width: number,
+  height: number,
+  box: PixelBox,
+  sampled: PixelBox | null,
+  avoids: boolean,
+  seed: number,
+): Asked[] {
+  const asked: Asked[] = [];
+  const grid = (w: number, h: number) => ({ width: w, height: h });
+  const runner = {
+    picture: grid,
+    bits: grid,
+    field: grid,
+    list: () => grid(0, 0),
+    bitsOf: () => grid(0, 0),
+    run(kernel: KernelName, [w, h]: [number, number]) {
+      asked.push(`${kernel} ${Math.ceil(w / 16)}×${Math.ceil(h / 16)}`);
+    },
+    copy: () => asked.push('copy'),
+    free() {},
+    flush: () => asked.push('submit'),
+  };
+  const levels = planFill(width, height, box, sampled, avoids);
+  const driver = new FillDriver(
+    runner,
+    levels,
+    grid(width, height),
+    grid(box.width, box.height),
+    avoids ? grid(width, height) : null,
+  );
+  runFill(driver, levels, seed, true);
+  runner.flush();
+  return asked;
+}
+
+/** The kernels between one copy or submit and the next. */
+function between(asked: readonly Asked[]): Asked[][] {
+  const runs: Asked[][] = [[]];
+  for (const each of asked) {
+    if (each === 'copy' || each === 'submit') runs.push([]);
+    else runs[runs.length - 1].push(each);
+  }
+  return runs.filter((run) => run.length);
 }
 
 /** A picture with texture, an edge and some see-through, 0–1 floats. */
@@ -314,7 +372,8 @@ describe('the GPU fill', () => {
         : undefined;
       const box = boundsOf(hole, width, height);
       if (!box) throw new Error('no hole');
-      const { device, dispatched, passes, texture } = fakeDevice();
+      const sampled = sampledBox(avoid, width, height);
+      const { device, dispatched, passes, asked, texture } = fakeDevice();
       const area = texture(width, height, 'rgba32float');
       area.data.set(floats);
       const part = gpuFill(
@@ -323,7 +382,7 @@ describe('the GPU fill', () => {
         box,
         holeIn(hole, width, box),
         avoid,
-        sampledBox(avoid, width, height),
+        sampled,
         seed,
       );
       const want = inpaintParallel(floats, width, height, hole, {
@@ -342,13 +401,11 @@ describe('the GPU fill', () => {
       // It did fill: every kernel ran, a few levels deep.
       expect(new Set(dispatched)).toEqual(new Set(Object.keys(KERNELS)));
       expect(dispatched.filter((k) => k === 'halve').length).toBeGreaterThan(1);
-      // The match's many small kernels take a pass a submit, not one each:
-      // on a Mac beginning them took longer than all they do.
-      const matching = passes.filter((ran) =>
-        ran.some((kernel) => kernel in MATCH_KERNELS),
-      );
-      expect(matching.flat().length).toBeGreaterThan(50);
-      expect(matching.length).toBeLessThanOrEqual(4);
+      // It asks the GPU for the steps' kernels, copies and submits, in
+      // their order, and begins a pass only after one of the latter two:
+      // on a Mac beginning one takes longer than many a kernel in it.
+      expect(asked).toEqual(askedOf(width, height, box, sampled, avoids, seed));
+      expect(passes).toEqual(between(asked));
       let changed = 0;
       for (let p = 0; p < width * height; p++) {
         if (hole[p] && want[p * 4] !== floats[p * 4]) changed++;

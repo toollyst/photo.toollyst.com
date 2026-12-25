@@ -795,18 +795,18 @@ function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
 }
 
 /**
- * The kernels on a device: each run a compute pass in one command encoder
- * (`submit` sends it), its uniforms a small buffer of their own. The
- * match's share one until a copy or a submit: they are some 200, each with
- * little to do in lists of a cell each, and on a Mac at 24 MP a pass of
- * its own for each took far longer than what they do
- * (docs/build/items/E-18.md). What is let go is destroyed once the work
- * using it is sent.
+ * The kernels on a device: run in one command encoder (`flush` sends it),
+ * each one's uniforms a small buffer of their own. They share a compute
+ * pass until a copy or a submit: a fill runs up to a thousand of them, many
+ * with little to do, and beginning a pass for each takes a Mac longer than
+ * that (docs/build/items/E-18.md, E-24.md). A kernel still sees all that
+ * the ones before it wrote: WebGPU orders a pass's dispatches as it does
+ * passes. What is let go is destroyed once the work using it is sent.
  */
 export class GpuRunner implements Runner<GpuGrid> {
   private encoder: GPUCommandEncoder;
-  /** The match's pass, while it is open. */
-  private matching: GPUComputePassEncoder | null = null;
+  /** The kernels' pass, while it is open. */
+  private pass: GPUComputePassEncoder | null = null;
   private readonly spent: { destroy(): void }[] = [];
 
   constructor(private readonly device: GPUDevice) {
@@ -915,7 +915,8 @@ export class GpuRunner implements Runner<GpuGrid> {
       EXACT_LEVELS.has(name) && uniforms.level > 0,
     );
     const names = [...kernel.reads, ...kernel.writes] as string[];
-    const compute = this.passOf(name);
+    this.pass ??= this.encoder.beginComputePass({ label: 'fill' });
+    const compute = this.pass;
     compute.setPipeline(pipeline);
     compute.setBindGroup(
       0,
@@ -939,27 +940,16 @@ export class GpuRunner implements Runner<GpuGrid> {
       Math.ceil(width / WORKGROUP),
       Math.ceil(height / WORKGROUP),
     );
-    if (compute !== this.matching) compute.end();
   }
 
-  /** The pass a kernel runs in: the match's open one, or a new one. */
-  private passOf(name: KernelName): GPUComputePassEncoder {
-    if (name in MATCH_SHADERS) {
-      this.matching ??= this.encoder.beginComputePass({ label: 'fill match' });
-      return this.matching;
-    }
-    this.matched();
-    return this.encoder.beginComputePass({ label: `fill ${name}` });
-  }
-
-  /** Ends the match's pass, if one is open. */
-  private matched() {
-    this.matching?.end();
-    this.matching = null;
+  /** Ends the kernels' pass, if one is open. */
+  private endPass() {
+    this.pass?.end();
+    this.pass = null;
   }
 
   copy(part: GpuGrid, picture: GpuGrid, x: number, y: number) {
-    this.matched();
+    this.endPass();
     this.encoder.copyTextureToTexture(
       { texture: part.texture as GPUTexture },
       { texture: picture.texture as GPUTexture, origin: [x, y] },
@@ -975,7 +965,7 @@ export class GpuRunner implements Runner<GpuGrid> {
 
   /** Sends the work encoded so far; what was let go goes once it is sent. */
   flush() {
-    this.matched();
+    this.endPass();
     this.device.queue.submit([this.encoder.finish()]);
     for (const spent of this.spent.splice(0)) spent.destroy();
     this.encoder = this.device.createCommandEncoder({ label: 'fill' });
