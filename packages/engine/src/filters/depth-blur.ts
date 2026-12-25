@@ -75,6 +75,23 @@ export function depthAmount(
   return out;
 }
 
+/**
+ * What was painted over how blurred each pixel is, from pixel `from` on:
+ * `paint` (straight RGBA) black where it stays sharp, white where it takes
+ * all of the blur, as much as it is there. Over the amount, before anything
+ * is blurred by it: what is painted sharp gives none of its color either.
+ */
+export function layPainted(
+  amount: Float32Array,
+  paint: Uint8ClampedArray,
+  from = 0,
+) {
+  for (let p = from, i = 0; i < paint.length; p++, i += 4) {
+    const cover = paint[i + 3] / 255;
+    if (cover) amount[p] += (paint[i] / 255 - amount[p]) * cover;
+  }
+}
+
 /** A place as good as on a pixel is on it. */
 const near = (at: number) => {
   const whole = Math.round(at);

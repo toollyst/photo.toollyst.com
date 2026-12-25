@@ -76,3 +76,60 @@ export const detailAt = (
       }),
     { places, reach },
   );
+
+export type Kept = {
+  kept?: Record<
+    string,
+    { data: Uint8ClampedArray; width: number; height: number }
+  >;
+};
+
+/** The photo's pixels, kept in the page under `name` to compare others with. */
+export const keep = (page: Page, name: string, photoId: string | null = null) =>
+  looked(
+    page,
+    ({ data, width, height }, name) => {
+      const page = globalThis as Kept;
+      page.kept = { ...page.kept, [name]: { data, width, height } };
+    },
+    name,
+    photoId,
+  );
+
+/**
+ * The most the photo differs from what was kept as `name` in a channel, for
+ * the pixels `edge` in from its sides: `x`, `y` of it is `at` of that one.
+ */
+export const apart = (
+  page: Page,
+  name: string,
+  at: { a: number; b: number; c: number; d: number; e: number; f: number },
+  edge: number,
+) =>
+  looked(
+    page,
+    ({ data, width, height }, { name, at, edge }) => {
+      const was = (globalThis as Kept).kept?.[name];
+      if (!was) throw new Error('nothing kept');
+      let most = 0;
+      let seen = 0;
+      for (let y = edge; y < height - edge; y++) {
+        for (let x = edge; x < width - edge; x++) {
+          const u = at.a * x + at.c * y + at.e;
+          const v = at.b * x + at.d * y + at.f;
+          seen++;
+          for (let c = 0; c < 4; c++) {
+            const off = Math.abs(
+              data[(y * width + x) * 4 + c] -
+                was.data[(v * was.width + u) * 4 + c],
+            );
+            if (off > most) most = off;
+          }
+        }
+      }
+      return { most, seen };
+    },
+    { name, at, edge },
+  );
+/** Its own places. */
+export const ASIS = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };

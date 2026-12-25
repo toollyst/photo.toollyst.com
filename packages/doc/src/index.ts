@@ -272,6 +272,18 @@ export {
 } from './custom-shapes';
 export { decontaminateColors } from './decontaminate';
 export {
+  BLUR_TOOL,
+  byDepth,
+  depthBlurFlow,
+  depthFocusFlow,
+  depthFocusOf,
+  depthFocusProps,
+  depthJob,
+  type FocusOn,
+  isDepthBlur,
+  isUnfocused,
+} from './depth-focus';
+export {
   applyDevelopPreset,
   type DevelopPreset,
   type DevelopPresetEntry,

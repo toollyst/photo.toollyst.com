@@ -128,7 +128,7 @@ test('a layer with its own area keeps it, and gets no mask', async ({
   const blur = (await callTool(page, 'help', { topic: 'layer:blur' }, 'ask'))
     .text;
   expect(blur).toMatch(/^ {2}area\b/m);
-  expect(blur).not.toMatch(/\bmask\b/);
+  expect(blur).not.toMatch(/^ {2}mask\b/m);
   const fillHelp = (
     await callTool(page, 'help', { topic: 'layer:fill' }, 'ask')
   ).text;

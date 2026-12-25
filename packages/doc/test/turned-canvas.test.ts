@@ -495,6 +495,25 @@ describe('cropped to a tenth of its width and given back', () => {
     same(line.points[0].out as Point, points[0].out as Point);
     same(line.points[1], points[1]);
     same(line.points[1].in as Point, points[1].in as Point);
+
+    const stroke = {
+      erase: false,
+      size: 4,
+      points: [0.1, 0.123456, 0.2, 0.512345],
+      color: '#ffffff',
+    };
+    const [painted] = back('layer:blur', {
+      method: 'depth',
+      focusStrokes: [stroke],
+    }).focusStrokes as Stroke[];
+    for (const at of [0, 2]) {
+      same(
+        { x: painted.points[at], y: painted.points[at + 1] },
+        { x: stroke.points[at], y: stroke.points[at + 1] },
+      );
+    }
+    expect(painted.size).toBeCloseTo(4, 1);
+    expect(painted.color).toBe('#ffffff');
   });
 
   it('the middle of a band, a zone, a spin and a zoom is', () => {

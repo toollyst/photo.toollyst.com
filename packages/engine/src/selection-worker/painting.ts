@@ -1,5 +1,6 @@
 import type { Size } from '../core/types';
 import { drawGrid } from '../render/area';
+import { paintStrokes } from '../render/mask-shapes';
 import { colorMask } from '../render/select-color';
 import {
   type Paint,
@@ -8,6 +9,7 @@ import {
   PEOPLE_PAINT_SIDE,
 } from '../selection/answers';
 import { depthRange } from '../selection/depth';
+import { type DepthColors, depthView } from '../selection/depth-view';
 import type { EdgeView } from '../selection/edge';
 import type { Steps } from '../selection/edging/plane';
 import { answerOf } from '../selection/objects';
@@ -115,6 +117,52 @@ class Kept {
       };
     }
     return null;
+  }
+
+  /** The depths themselves on canvas `on`, those in focus in a color of their own. */
+  look(
+    on: OffscreenCanvas,
+    what: Extract<Paint, { kind: 'focus' }>,
+    size: Size,
+    view: EdgeView,
+    colors: DepthColors<string>,
+  ) {
+    const { answer } = this;
+    if (answer.kind !== 'depth') {
+      throw new Error('This is painted from another answer.');
+    }
+    const { width, height } = answer.map;
+    const { span, strokes, focus, range, fade } = what;
+    const cells = new OffscreenCanvas(width, height);
+    const context = contextOf(cells, true);
+    let painted: Uint8ClampedArray | null = null;
+    if (strokes.length) {
+      paintStrokes(context, strokes, width, height);
+      painted = context.getImageData(0, 0, width, height).data;
+    }
+    const paint = depthView(
+      answer.map,
+      { focus, range, fade },
+      span,
+      {
+        near: channelsOf(colors.near),
+        far: channelsOf(colors.far),
+        sharp: channelsOf(colors.sharp),
+      },
+      painted,
+    );
+    context.putImageData(new ImageData(paint, width, height), 0, 0);
+    on.width = view.width;
+    on.height = view.height;
+    const shown = contextOf(on);
+    shown.imageSmoothingQuality = 'high';
+    shown.drawImage(
+      cells,
+      view.left,
+      view.top,
+      size.width * view.scaleX,
+      size.height * view.scaleY,
+    );
   }
 
   /** How much of what is under each of the screen's pixels is in it. */
@@ -234,12 +282,18 @@ export class Painting {
     surface: number,
     on: number,
     id: number,
-    { what, size, view, color, reach }: PaintJob,
+    { what, size, view, color, depth, reach }: PaintJob,
     shown: () => void,
   ): boolean {
     const canvas = this.surfaces.get(surface)?.[on];
     const kept = this.answers.get(id);
     if (!canvas || !kept) return false;
+    if (what.kind === 'focus') {
+      if (!depth) throw new Error('A depth is shown in colors of its own.');
+      kept.look(canvas, what, size, view, depth);
+      afterFrame(shown);
+      return true;
+    }
     const { width, height } = view;
     const paint = paintOf(
       kept.seen(what, size, view),

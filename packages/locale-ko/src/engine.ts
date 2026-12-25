@@ -533,7 +533,7 @@ export const engine: Messages = {
     '이미지를 한 가지 색으로 덮습니다. 불투명도를 낮추거나 블렌드 모드를 골라 사진에 색을 입히세요.',
 
   // blur
-  Blur: '블러',
+  Blur: '흐림',
   'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, smart, average, lens (also by the picture’s depth), tilt-shift, iris, field and path blurs.':
     '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·고급·평균·렌즈(사진의 깊이로도)·틸트-시프트·조리개·필드·패스 흐림으로.',
   Smart: '고급',
@@ -571,7 +571,10 @@ export const engine: Messages = {
   Spin: '회전',
   Surface: '표면',
   Lens: '렌즈',
-  'Lens by depth': '깊이로 렌즈',
+  'By depth': '깊이로',
+  'Painted sharp or blurry': '칠한 또렷함과 흐림',
+  'Where the depth is wrong: black strokes stay sharp, white ones take all of the blur, over what the depth says.':
+    '깊이가 틀린 곳입니다. 검은 획은 또렷하게 남고, 흰 획은 세기만큼 모두 흐려집니다. 깊이보다 먼저입니다.',
   'Focal depth': '초점 깊이',
   'The depth that stays sharp, as the depth model sees the picture: 0 its nearest, 100 its farthest.':
     '선명하게 남을 깊이입니다. 깊이 모델이 본 사진에서 0이 가장 가깝고 100이 가장 멉니다.',
@@ -640,7 +643,7 @@ export const engine: Messages = {
   Transparent: '투명',
   Blurred: '블러',
   'Background color': '배경 색',
-  'Blur strength': '블러 강도',
+  'Blur strength': '흐림 강도',
   'Edge sharpness': '가장자리 선명도',
   'Refine edge': '가장자리 다듬기',
   'The subject’s pixels this near its edge take the colors of those farther in, so no trace of the old background rims it.':

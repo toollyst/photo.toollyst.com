@@ -437,6 +437,7 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
       'focalDepth',
       'depthRange',
       'depthFade',
+      'focusStrokes',
       'pins',
       'path',
       'centered',

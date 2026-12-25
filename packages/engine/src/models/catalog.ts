@@ -550,7 +550,7 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     id: 'depth',
     name: 'Depth',
     does: 'Select what is near or far',
-    features: ['Depth Range'],
+    features: ['Depth Range', 'Blur by depth'],
     models: [DEPTH_ANYTHING_V2_SMALL],
   },
 ];

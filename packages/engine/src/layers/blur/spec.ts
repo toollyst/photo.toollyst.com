@@ -16,6 +16,7 @@ export const blur = defineLayer({
     'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, smart, average, lens (also by the picture’s depth), tilt-shift, iris, field and path blurs.',
   role: 'pixel',
   keepsScene: true,
+  variants: 'method',
   // By depth, the depth model runs the first time.
   heavy: (props) => props.method === 'depth',
   props: {
@@ -32,7 +33,7 @@ export const blur = defineLayer({
         { value: 'smart', label: 'Smart' },
         { value: 'average', label: 'Average' },
         { value: 'lens', label: 'Lens' },
-        { value: 'depth', label: 'Lens by depth' },
+        { value: 'depth', label: 'By depth' },
         { value: 'tilt-shift', label: 'Tilt-shift' },
         { value: 'iris', label: 'Iris' },
         { value: 'field', label: 'Field' },
@@ -198,6 +199,12 @@ export const blur = defineLayer({
       max: 100,
       unit: '%',
       slider: true,
+      visible: method('depth'),
+    }),
+    focusStrokes: prop.strokes({
+      label: 'Painted sharp or blurry',
+      hint: 'Where the depth is wrong: black strokes stay sharp, white ones take all of the blur, over what the depth says.',
+      default: [],
       visible: method('depth'),
     }),
     blades: prop.select({

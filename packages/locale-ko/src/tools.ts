@@ -77,7 +77,17 @@ export const tools: Messages = {
   Custom: '직접 지정',
 
   // Blur and other effects
-  Blur: '블러',
+  Blur: '흐림',
+  'Box blur': '상자 흐림',
+  'Spin blur': '회전 흐림',
+  'Zoom blur': '확대 흐림',
+  'Surface blur': '표면 흐림',
+  'Smart blur': '고급 흐림',
+  'Average color': '평균 색',
+  'Blur by depth': '깊이로 흐리기',
+  'Iris blur': '조리개 흐림',
+  'Field blur': '필드 흐림',
+  'Path blur': '패스 흐림',
   'Top left': '왼쪽 위',
   'Top right': '오른쪽 위',
   'Bottom left': '왼쪽 아래',

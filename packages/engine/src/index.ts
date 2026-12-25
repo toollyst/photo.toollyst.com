@@ -1190,6 +1190,16 @@ export type {
   PaintedAnswer,
 } from './selection/answers';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
+export type { DepthMap } from './selection/depth';
+export {
+  type DepthFocus,
+  type DepthSpan,
+  depthNear,
+  focusAt,
+  focusIn,
+  spanOf,
+} from './selection/depth-focus';
+export type { DepthColors } from './selection/depth-view';
 export {
   type EdgeView,
   HALVINGS,

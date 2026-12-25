@@ -16,12 +16,17 @@ import {
   surfaceBlur,
   zoomBlur,
 } from '../../filters/blurs';
-import { depthAmount, sharpKeptLevels } from '../../filters/depth-blur';
+import {
+  depthAmount,
+  layPainted,
+  sharpKeptLevels,
+} from '../../filters/depth-blur';
 import { pathBlur } from '../../filters/path-blur';
 import { fromPlanes, type Planes, toPlanes } from '../../filters/planes';
 import { blurCanvas } from '../../render/blur';
 import { taken } from '../../render/breath';
 import { createCanvas, withPixels } from '../../render/canvas';
+import { paintStrokes } from '../../render/mask-shapes';
 import { withinRegion } from '../../render/region';
 import { fineDepth, onSceneDepth } from '../../render/scene-depth';
 import type { LayerRenderer, RenderContext } from '../define';
@@ -126,6 +131,26 @@ function blurGallery(input: Source, props: Props) {
  * is from what is in focus, which never colors what is not
  * (`filters/depth-blur.ts`).
  */
+/** Rows of what was painted read at a time. */
+const BAND = 512;
+
+/** Lays the strokes painted sharp or blurry over how blurred each pixel is. */
+function layStrokes(
+  amount: Float32Array,
+  strokes: Props['focusStrokes'],
+  width: number,
+  height: number,
+) {
+  if (!strokes.length) return;
+  const [, paint] = createCanvas(width, height);
+  paintStrokes(paint, strokes, width, height);
+  for (let top = 0; top < height; top += BAND) {
+    const rows = Math.min(BAND, height - top);
+    const { data } = paint.getImageData(0, top, width, rows);
+    layPainted(amount, data, top * width);
+  }
+}
+
 async function blurByDepth(
   input: ImageBitmap,
   props: Props,
@@ -145,6 +170,7 @@ async function blurByDepth(
       });
     },
   );
+  layStrokes(amount, props.focusStrokes, width, height);
   const radius = (Math.min(width, height) * props.radius) / 100;
   const levels = await taken(
     sharpKeptLevels(readPixels(input), width, height, amount, radius, {

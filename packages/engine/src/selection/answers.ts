@@ -1,7 +1,9 @@
 import type { ObjectTake, PersonPart } from '../core/area';
-import type { Size } from '../core/types';
+import type { Size, Stroke } from '../core/types';
 import type { NoiseJob, SampledJob, StepJob } from '../render/protocol';
 import type { DepthMap } from './depth';
+import type { DepthFocus, DepthSpan } from './depth-focus';
+import type { DepthColors } from './depth-view';
 import type { EdgeView } from './edge';
 import type { PhotoNoise } from './edging/noise';
 import type { ObjectAnswers } from './objects';
@@ -90,6 +92,8 @@ export type Paint =
   | { kind: 'object'; take?: ObjectTake }
   | { kind: 'people'; person: number | null; parts: PersonPart[] }
   | { kind: 'depth'; near: number; far: number; feather: number }
+  /** Not what a press selects: how deep all of it is, and what a blur by depth has in focus. */
+  | ({ kind: 'focus'; span: DepthSpan; strokes: Stroke[] } & DepthFocus)
   /** The pixel (of the picture) a color is picked at. */
   | {
       kind: 'color';
@@ -107,6 +111,8 @@ export type PaintJob = {
   view: EdgeView;
   /** Any CSS color. */
   color: string;
+  /** What a depth is shown in (`focus`), any CSS colors. */
+  depth?: DepthColors<string>;
   /** How thick the line where it ends is, each side of it. */
   reach: number;
 };

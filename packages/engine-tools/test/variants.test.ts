@@ -11,6 +11,7 @@ describe('what a layer does by one of its props', () => {
       (kind) => getLayerSpec(kind)?.variants,
     );
     expect(kinds.sort()).toEqual([
+      'blur',
       'distort',
       'filter',
       'gallery',
@@ -25,8 +26,8 @@ describe('what a layer does by one of its props', () => {
       expect(variants.length, kind).toBeGreaterThan(1);
       expect(variants.map(({ value }) => value)).toContain(startVariant(kind));
     }
-    expect(layerVariants('blur')).toEqual([]);
-    expect(startVariant('blur')).toBeUndefined();
+    expect(layerVariants('border')).toEqual([]);
+    expect(startVariant('border')).toBeUndefined();
   });
 
   it('no two are called the same, nor any as another layer', () => {

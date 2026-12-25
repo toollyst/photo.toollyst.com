@@ -30,6 +30,21 @@ export type LayerVariant = {
  * (`Point`), or that are another layer's too (`Grain`).
  */
 const NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  blur: {
+    gaussian: 'Gaussian blur',
+    box: 'Box blur',
+    motion: 'Motion blur',
+    spin: 'Spin blur',
+    zoom: 'Zoom blur',
+    surface: 'Surface blur',
+    smart: 'Smart blur',
+    average: 'Average color',
+    lens: 'Lens blur',
+    depth: 'Blur by depth',
+    iris: 'Iris blur',
+    field: 'Field blur',
+    path: 'Path blur',
+  },
   filter: { bw: 'Black & white look', chrome: 'Chrome look' },
   gallery: { grain: 'Grain texture' },
   mirror: {
