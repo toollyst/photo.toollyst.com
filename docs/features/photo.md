@@ -38,7 +38,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(리터치 레이어, 
 
 ## 매팅
 
-**매팅**(포토샵의 Layer › Matting, 모델 없음): `matting` 레이어가 아래 그림(판 위면 판의 내용)의 부드러운 가장자리에서 원래 배경을 걷어 냄: `defringe`(투명한 가장자리에서 `width` px 안의 픽셀이 더 안쪽 픽셀의 색, 색상 정화의 `decontaminate`를 다시 씀), `black`·`white`(반쯤 투명한 픽셀에 섞인 검정·흰색을 뺌). 알파는 그대로, `filters/matting.ts`(순수 함수). 에이전트는 `add_layer`.
+**매팅**(포토샵의 Layer › Matting, 모델 없음): `matting` 레이어가 아래 그림(판 위면 판의 내용)의 부드러운 가장자리에서 원래 배경을 걷어 냄: `defringe`(투명한 가장자리에서 `width` px 안의 픽셀이 더 안쪽 픽셀의 색, 색 번짐 제거의 `decontaminate`를 다시 씀), `black`·`white`(반쯤 투명한 픽셀에 섞인 검정·흰색을 뺌). 알파는 그대로, `filters/matting.ts`(순수 함수). 화면은 레이어의 기능 "매팅"(그 판 안 맨 위에 넣음, 낼 레이어는 [editor-features.md](editor-features.md)의 "선택 다듬기"), 에이전트는 `add_layer`.
 
 ## 적목 현상
 
