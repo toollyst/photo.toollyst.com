@@ -258,7 +258,7 @@ export const sameKept = (a: Partial<Kept>, b: Partial<Kept>) =>
 export const sameArea = (
   a: Pick<PhotoDocument, 'area'>,
   b: Pick<PhotoDocument, 'area'>,
-) => stableStringify(a.area ?? null) === stableStringify(b.area ?? null);
+) => sameData(a.area ?? null, b.area ?? null);
 
 /** Whether two documents have the same steps and groups (the selection aside). */
 export const sameSteps = (
