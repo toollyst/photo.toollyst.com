@@ -1,5 +1,5 @@
 import type { Size } from '../../core/types';
-import { eachRun, type PixelBlocks } from './pixels';
+import { type PixelBlocks, READ } from './pixels';
 
 /*
  * A picture and a mask of it by cells: the mean color of each cell and how
@@ -75,28 +75,45 @@ export class Cells {
     this.mask(left, top, width, height, bytes);
     const across = Math.ceil(width / cell);
     const sums = new Float64Array(SIDE * SIDE * PER_CELL);
-    for (let y = 0; y < height; y++) {
-      const to = Math.floor(y / cell) * SIDE * PER_CELL;
-      eachRun(pixels, top + y, left, left + width, (square, p, from, end) => {
-        let i = p;
-        let at = y * width + from - left;
-        for (let x = from; x < end; ) {
-          const k = Math.floor((x - left) / cell);
-          const stop = Math.min(end, left + (k + 1) * cell);
-          let [red, green, blue, held] = [0, 0, 0, 0];
-          for (; x < stop; x++, i += 4, at++) {
-            red += square[i];
-            green += square[i + 1];
-            blue += square[i + 2];
-            held += bytes[at];
+    // A square of the picture after another, its pixels four bytes at once.
+    const right = left + width;
+    const bottom = top + height;
+    for (let v = Math.floor(top / READ); v * READ < bottom; v++) {
+      for (let u = Math.floor(left / READ); u * READ < right; u++) {
+        const square = pixels.at(u, v);
+        const words = new Uint32Array(
+          square.buffer,
+          square.byteOffset,
+          square.byteLength / 4,
+        );
+        const wide = pixels.wide(u);
+        const from = Math.max(left, u * READ);
+        const end = Math.min(right, (u + 1) * READ);
+        const last = Math.min(bottom, (v + 1) * READ);
+        for (let y = Math.max(top, v * READ); y < last; y++) {
+          const to = Math.floor((y - top) / cell) * SIDE * PER_CELL;
+          const own = (y - v * READ) * wide - u * READ;
+          const held = (y - top) * width - left;
+          for (let x = from; x < end; ) {
+            const k = Math.floor((x - left) / cell);
+            // Red and blue are added up side by side: so many, and neither
+            // reaches the other.
+            const stop = Math.min(end, left + (k + 1) * cell, x + 256);
+            let [both, green, much] = [0, 0, 0];
+            for (; x < stop; x++) {
+              const word = words[own + x];
+              both += word & 0xff00ff;
+              green += (word >>> 8) & 0xff;
+              much += bytes[held + x];
+            }
+            const o = to + k * PER_CELL;
+            sums[o] += both & 0xffff;
+            sums[o + 1] += green;
+            sums[o + 2] += both >>> 16;
+            sums[o + 3] += much;
           }
-          const o = to + k * PER_CELL;
-          sums[o] += red;
-          sums[o + 1] += green;
-          sums[o + 2] += blue;
-          sums[o + 3] += held;
         }
-      });
+      }
     }
     const out = new Uint16Array(SIDE * SIDE * PER_CELL);
     for (let j = 0; j * cell < height; j++) {

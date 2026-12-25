@@ -2,7 +2,7 @@ import type { PixelBox } from '../../retouch/pixels';
 import type { NoiseTable } from './noise';
 import { eachRun, type PixelBlocks } from './pixels';
 import { byte } from './plane';
-import { asked, type LineRows } from './rows';
+import { type Hull, hullOf, type LineRows } from './rows';
 
 /*
  * How much of each pixel is in, told by lines from color, without the
@@ -78,9 +78,6 @@ const FINE = 256;
 const UNIT = 255 * FINE;
 const FARTHEST = 4 * UNIT;
 const SQUARED = 2 ** 30;
-
-/** From where to where of each row of a box something is asked. */
-type Hull = { begin: Int32Array; end: Int32Array };
 
 const noneOf = (rows: number): Hull => ({
   begin: new Int32Array(rows),
@@ -219,8 +216,8 @@ const AT_ONCE = 256;
 
 /**
  * How much of each pixel of `box` is in, a byte into `out` (the box's own
- * rows) where `where` isn't 0. `where` is made less where the mask as it was
- * is to count, unless it is only read (`keeps`).
+ * rows) where `where`, its rows told by `hull`, isn't 0. `where` is made less
+ * where the mask as it was is to count, unless it is only read (`keeps`).
  */
 export function quietly(
   lines: NoisyRows,
@@ -228,42 +225,40 @@ export function quietly(
   box: PixelBox,
   where: Uint8Array,
   out: Uint8Array,
+  hull: Hull = hullOf(where, box),
   keeps = false,
 ): void {
+  const ask = { lines, pixels, box, where, out, hull, keeps };
   const side = Math.max(AT_ONCE, 8 * quietReach(lines.cell));
   for (let y = 0; y < box.height; y += side) {
     for (let x = 0; x < box.width; x += side) {
-      const part = {
-        x: box.x + x,
-        y: box.y + y,
-        width: Math.min(side, box.width - x),
-        height: Math.min(side, box.height - y),
-      };
-      piece(
-        lines,
-        pixels,
-        part,
-        where,
-        out,
-        y * box.width + x,
-        box.width,
-        keeps,
-      );
+      const width = Math.min(side, box.width - x);
+      piece(ask, x, y, width, Math.min(side, box.height - y));
     }
   }
 }
 
-/** One piece of a box: `first`, where it begins in the box's rows, `wide` each. */
+type Ask = {
+  lines: NoisyRows;
+  pixels: PixelBlocks;
+  box: PixelBox;
+  where: Uint8Array;
+  out: Uint8Array;
+  hull: Hull;
+  keeps: boolean;
+};
+
+/** The part of what is asked from `left`, `top` of its box on. */
 function piece(
-  lines: NoisyRows,
-  pixels: PixelBlocks,
-  box: PixelBox,
-  where: Uint8Array,
-  out: Uint8Array,
-  first: number,
-  wide: number,
-  keeps: boolean,
+  { lines, pixels, box: all, where, out, hull, keeps }: Ask,
+  left: number,
+  top: number,
+  across: number,
+  down: number,
 ) {
+  const box = { x: all.x + left, y: all.y + top, width: across, height: down };
+  const first = top * all.width + left;
+  const wide = all.width;
   const reach = quietReach(lines.cell);
   const window = windowOf(lines.cell);
   const { size } = pixels;
@@ -281,8 +276,9 @@ function piece(
   const line = roomOf(5, width * 4);
   let some = false;
   for (let j = 0; j < box.height; j++) {
-    const { begin, end } = asked(where, first + j * wide, box.width);
-    if (begin === end) continue;
+    const begin = Math.max(0, hull.begin[top + j] - left);
+    const end = Math.min(box.width, hull.end[top + j] - left);
+    if (begin >= end) continue;
     const y = box.y + j - y0;
     const from = begin + box.x - x0;
     wanted.begin[y] = from;
@@ -366,8 +362,8 @@ function piece(
   }
   const taken = roomOf(12, many);
   squares(rests, width, lost, window, taken);
-  const across = counted(width, window);
-  const down = counted(height, window);
+  const roundAcross = counted(width, window);
+  const roundDown = counted(height, window);
 
   for (let y = 0; y < height; y++) {
     const row = y * width;
@@ -386,7 +382,8 @@ function piece(
         value + shares[row + x] * goes * (means[row + x] - value),
       );
       if (x < lost.begin[y] || x >= lost.end[y]) continue;
-      const mean = taken[row + x] / (SQUARED * across[x] * down[y]);
+      const many = roundAcross[x] * roundDown[y];
+      const mean = taken[row + x] / (SQUARED * many);
       const gone = Math.sqrt(mean) - TAKEN;
       if (gone > 0) {
         where[to + x] = byte(where[to + x] / (1 + (gone / HALF) ** 2));

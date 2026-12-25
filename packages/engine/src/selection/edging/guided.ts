@@ -3,7 +3,7 @@ import { type Cells, FULL, PER_CELL, SIDE } from './cells';
 import type { NoiseTable } from './noise';
 import type { PixelBlocks } from './pixels';
 import { isLoud, type NoisyRows, quietly, quietReach, straysOf } from './quiet';
-import { putOn } from './rows';
+import { type Hull, putOn } from './rows';
 
 /*
  * The guided filter (He, Sun and Tang), its guide the picture's color, set
@@ -412,8 +412,8 @@ export function linesFor(
 
 /**
  * How much of each pixel of `box` its color says is in, a byte into `out`
- * (the box's own rows) where `where` isn't 0, the photo's noise taken out of
- * it; where much was, `where` is made less (`quiet.ts`). The lines are to
+ * (the box's own rows) where `where`, its rows told by `hull`, isn't 0, the
+ * photo's noise taken out of it; where much was, `where` is made less (`quiet.ts`). The lines are to
  * reach `quietReach` past the box.
  */
 export function ontoNoisyPixels(
@@ -424,17 +424,18 @@ export function ontoNoisyPixels(
   box: PixelBox,
   where: Uint8Array,
   out: Uint8Array,
+  hull: Hull,
 ): void {
   const found = noise && noiseIn(lines, cells, noise);
   if (!found || !isLoud(found.most)) {
-    ontoPixels(lines, pixels, box, where, out);
+    putOn(new Between(lines, box.x, box.width), pixels, box, where, out, hull);
     return;
   }
   const room = quietReach(lines.cell);
   const left = Math.max(0, box.x - room);
   const right = Math.min(pixels.size.width, box.x + box.width + room);
   const rows = new Between(lines, left, right - left, found.strays);
-  quietly(rows, pixels, box, where, out);
+  quietly(rows, pixels, box, where, out, hull);
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   squaresOf,
 } from './plane';
 import { quietReach } from './quiet';
+import type { Hull } from './rows';
 
 /*
  * The edge of a selection found again from the picture, `radius` pixels
@@ -123,12 +124,17 @@ class EdgeGrid {
         const all = squares.most[k] >= 128 ? IN : OUT;
         const first = Math.floor((x + left) / side) - this.x;
         const last = Math.floor((x + right - 1) / side) - this.x;
+        if (!mixed) {
+          const under = Math.floor((y + bottom - 1) / side) - this.y;
+          let j = Math.floor((y + sy * SQUARE) / side) - this.y;
+          for (; j <= under; j++) {
+            const row = j * this.width;
+            for (let i = first; i <= last; i++) seen[row + i] |= all;
+          }
+          continue;
+        }
         for (let j = sy * SQUARE; j < bottom; j++) {
           const row = (Math.floor((y + j) / side) - this.y) * this.width;
-          if (!mixed) {
-            for (let i = first; i <= last; i++) seen[row + i] |= all;
-            continue;
-          }
           for (let i = left, c = first; i < right; c++) {
             const end = Math.min(right, (this.x + c + 1) * side - x);
             let both = 0;
@@ -188,12 +194,17 @@ function gridOver(mask: MaskPart, side: number): EdgeGrid {
   return grid;
 }
 
-/** How much of what is found counts at each pixel of a box: 255 along the edge, down to 0 at the radius. False when nothing does. */
+/**
+ * How much of what is found counts at each pixel of a box: 255 along the
+ * edge, down to 0 at the radius; `hull`, from where to where of each row
+ * any does. False when nothing does, and then nothing is written.
+ */
 function countsIn(
   grid: EdgeGrid,
   radius: number,
   box: { x: number; y: number; width: number; height: number },
   out: Uint8Array,
+  hull: Hull,
 ): boolean {
   const { side } = grid;
   const far = Math.ceil(radius / side) + 2;
@@ -226,11 +237,17 @@ function countsIn(
     for (let at = 0; at < past; at++) counts[at] = countAt(Math.sqrt(at));
     for (let j = 0, p = 0; j < box.height; j++) {
       const row = (box.y + j - top) * width + box.x - left;
+      let [first, end] = [0, 0];
       for (let i = 0; i < box.width; i++, p++) {
         const count = counts[squared[row + i]];
         out[p] = count;
-        if (count) some = true;
+        if (!count) continue;
+        if (!end) first = i;
+        end = i + 1;
       }
+      hull.begin[j] = first;
+      hull.end[j] = end;
+      if (end) some = true;
     }
     return some;
   }
@@ -277,10 +294,9 @@ function countsIn(
     const under = Math.min(height - 1, Math.max(0, k + 1));
     const begin = Math.min(begins[over], begins[under]);
     const end = Math.max(ends[over], ends[under]);
-    if (begin >= end) {
-      out.fill(0, row, row + box.width);
-      continue;
-    }
+    hull.begin[j] = 0;
+    hull.end[j] = 0;
+    if (begin >= end) continue;
     const v = at - k;
     const last = Math.min(width - 1, end);
     for (let i = Math.max(0, begin - 1); i <= last; i++) {
@@ -289,8 +305,8 @@ function countsIn(
     }
     const from = firsts[begin];
     const to = Math.max(from, lasts[end]);
-    out.fill(0, row, row + from);
-    out.fill(0, row + to, row + box.width);
+    hull.begin[j] = from;
+    hull.end[j] = to;
     // Between two middles both past it, or both well within, all of it is.
     for (let i = from; i < to; ) {
       const [a, b] = [line[near[i]], line[next[i]]];
@@ -367,6 +383,7 @@ export function* foundAgain(
   const bottom = only.y + only.height;
   const counts = new Uint8Array(side * side);
   const found = new Uint8Array(side * side);
+  const hull = { begin: new Int32Array(side), end: new Int32Array(side) };
   for (let y = Math.floor(only.y / side) * side; y < bottom; y += side) {
     cells.forgetOver(Math.floor((y - room) / cell) - 2 * reach - 2);
     for (let x = Math.floor(only.x / side) * side; x < right; x += side) {
@@ -378,12 +395,15 @@ export function* foundAgain(
         width: Math.min(right, x + side) - left,
         height: Math.min(bottom, y + side) - top,
       };
-      if (!countsIn(grid, radius, box, counts)) continue;
+      if (!countsIn(grid, radius, box, counts, hull)) continue;
       const lines = linesFor(cells, box, reach, EPS, room);
-      ontoNoisyPixels(lines, cells, pixels, noise, box, counts, found);
-      for (let j = 0, p = 0; j < box.height; j++) {
-        let at = (box.y + j - mask.y) * mask.width + box.x - mask.x;
-        for (let i = 0; i < box.width; i++, p++, at++) {
+      ontoNoisyPixels(lines, cells, pixels, noise, box, counts, found, hull);
+      for (let j = 0; j < box.height; j++) {
+        const last = j * box.width + hull.end[j];
+        let p = j * box.width + hull.begin[j];
+        let at =
+          (box.y + j - mask.y) * mask.width + box.x - mask.x + hull.begin[j];
+        for (; p < last; p++, at++) {
           if (!counts[p]) continue;
           const was = out[at];
           out[at] = byte(was + ((found[p] - was) * counts[p]) / 255);

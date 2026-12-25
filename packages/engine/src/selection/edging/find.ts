@@ -553,7 +553,7 @@ class Under implements Found {
     const { list, lines, cell, noise } = this;
     if (noise) {
       const rows = new BetweenCells(list, lines, cell, noise);
-      quietly(rows, pixels, box, where, out, true);
+      quietly(rows, pixels, box, where, out, undefined, true);
     } else {
       putOn(new BetweenCells(list, lines, cell), pixels, box, where, out);
     }
