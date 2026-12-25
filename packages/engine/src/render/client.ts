@@ -38,6 +38,7 @@ import type {
   OutputReport,
   PaintedEdge,
   ParityResult,
+  PartPicture,
   PartReport,
   PixelBytes,
   PreviewReport,
@@ -491,6 +492,32 @@ function ask<T>(
   });
 }
 
+/** How a look is asked for. */
+type LookHow<T extends 'look' | 'look-part'> = Extract<
+  WorkerRequest,
+  { type: T }
+>['ask'] & {
+  /** Stops it: what is left of it isn't drawn, and it rejects. */
+  signal?: AbortSignal;
+};
+
+/** Asks for a look, and leaves it once no one waits for it any more. */
+function untilLeft<T>(
+  signal: AbortSignal | undefined,
+  request: (id: number) => WorkerRequest,
+): Promise<T> {
+  let leave = () => {};
+  const asked = ask<T>((id) => {
+    leave = () => post({ type: 'look-leave', id });
+    return request(id);
+  });
+  if (signal?.aborted) leave();
+  else signal?.addEventListener('abort', leave, { once: true });
+  const done = () => signal?.removeEventListener('abort', leave);
+  asked.then(done, done);
+  return asked;
+}
+
 export const renderEngine = {
   /**
    * Where the worker's layers get models' files (set once by the editor),
@@ -623,28 +650,39 @@ export const renderEngine = {
    * starts meanwhile, or, asked for with `keptOnly`, where a model's answer
    * it needs isn't kept (`MODEL_NOT_ASKED`). Close the picture when done.
    */
-  look(
+  look: (
     photoId: string,
     steps: StepJob[],
-    {
-      signal,
-      ...how
-    }: Extract<WorkerRequest, { type: 'look' }>['ask'] & {
-      /** Stops it: what is left of it isn't drawn, and it rejects. */
-      signal?: AbortSignal;
-    } = {},
-  ): Promise<ImageBitmap> {
-    let leave = () => {};
-    const asked = ask<ImageBitmap>((id) => {
-      leave = () => post({ type: 'look-leave', id });
-      return { type: 'look', id, photoId, steps, ask: how };
-    });
-    if (signal?.aborted) leave();
-    else signal?.addEventListener('abort', leave, { once: true });
-    const done = () => signal?.removeEventListener('abort', leave);
-    asked.then(done, done);
-    return asked;
-  },
+    { signal, ...how }: LookHow<'look'> = {},
+  ): Promise<ImageBitmap> =>
+    untilLeft(signal, (id) => ({
+      type: 'look',
+      id,
+      photoId,
+      steps,
+      ask: how,
+    })),
+
+  /**
+   * What is `seen` (0–1) of the picture `look` gives, in its own pixels, on
+   * a large photo at 100 % and over; null where it can't be drawn alone
+   * (`partReaches` says why), or `look` gives its own pixels anyway.
+   * Rejects as that does. Close its picture when done.
+   */
+  lookPart: (
+    photoId: string,
+    steps: StepJob[],
+    seen: Rect,
+    { signal, ...how }: LookHow<'look-part'> = {},
+  ): Promise<PartPicture | null> =>
+    untilLeft(signal, (id) => ({
+      type: 'look-part',
+      id,
+      photoId,
+      steps,
+      seen,
+      ask: how,
+    })),
 
   /**
    * A `.cube` file read off the window, in the LUT worker: its table's id,

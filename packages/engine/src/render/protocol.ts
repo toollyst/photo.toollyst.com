@@ -289,16 +289,17 @@ export type PreviewReport = {
  * own pixels while the full-size picture is still to come (`part.ts`):
  * where it lies in that picture, and the pixels, handed over.
  */
-export type PartReport = PixelBox & {
+export type PartReport = PartPicture & {
   /** The step it is the picture after. */
   key: FrameKey;
   /** What it was made from: the same as that step's full-size picture. */
   chain: string;
   /** Not finished yet (`PreviewReport.soFar`). */
   soFar?: number;
-  whole: Size;
-  picture: ImageBitmap;
 };
+
+/** A part of a picture, in that one's own pixels: where it lies in it, how large that is, and the pixels. */
+export type PartPicture = PixelBox & { whole: Size; picture: ImageBitmap };
 
 /**
  * Steps drawn into pixels of their own (merge, rasterize, stamp): the
@@ -576,7 +577,16 @@ export type WorkerRequest =
       steps: StepJob[];
       ask: { known?: KnownAnswers; keptOnly?: boolean; full?: boolean };
     }
-  /** No one waits for a `look` any more: what is left of it isn't drawn. */
+  /** What is `seen` of that picture, in its own pixels (`part.ts`): replies with it (`PartPicture`), or null where the smaller one is all there is. */
+  | {
+      type: 'look-part';
+      id: number;
+      photoId: string;
+      steps: StepJob[];
+      seen: Rect;
+      ask: { known?: KnownAnswers; keptOnly?: boolean };
+    }
+  /** No one waits for one of them any more: what is left of it isn't drawn. */
   | { type: 'look-leave'; id: number }
   /**
    * The picture a trace looks at (`job`), after the run in progress:

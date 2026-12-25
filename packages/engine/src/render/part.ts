@@ -2,14 +2,17 @@ import { hashString, stableStringify } from '../core/hash';
 import type { Rect, Size } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import type { PixelBox } from '../retouch/pixels';
+import type { Answering } from './answering';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, scaledCopy } from './canvas';
 import { scaledSize } from './copy-sizes';
 import { deskOf, pixelsOf } from './desk';
+import { asRun, type LookAsk } from './look';
 import { boxesUnder, boxOn, partReaches, showsInPixels } from './part-rules';
-import { computeStep, pixelsAt } from './pipeline';
+import { chainsOf, computeStep, pixelsAt } from './pipeline';
 import { previewScale } from './previews';
-import type { StepJob } from './protocol';
+import type { PartPicture, StepJob } from './protocol';
+import { sourceOf } from './sources';
 import {
   NO_SETTINGS,
   type PhotoState,
@@ -28,8 +31,12 @@ import {
  * steps read, and drawn through them (`part-rules.ts` says which can be).
  * Sharpening and noise show only there; the smaller copy a large photo is
  * previewed on would say nothing of them. Kept nowhere: the full-size run
- * follows, and is the same picture.
+ * follows, and is the same picture. The same of a picture that is only
+ * looked at (`look.ts`): the photo with other steps than it has.
  */
+
+/** Steps in their order, each with what it was made from. */
+type Chained = { jobs: StepJob[]; chains: string[] };
 
 /** The pixels of `box`, in a picture whose top left corner is at `at`. */
 function cutOut(
@@ -42,16 +49,16 @@ function cutOut(
   return canvas.transferToImageBitmap();
 }
 
-/** `box` of `under`, the picture after job `ready`: the last one cut while it is the same (kept, not the caller's). */
+/** `box` of `under`, the picture made from `chain`: the last one cut while it is the same (kept, not the caller's). */
 function cutUnder(
   photo: PhotoState,
-  ready: number,
+  chain: string,
   under: ImageBitmap,
   box: PixelBox,
 ): ImageBitmap {
   const screen = screenOf(photo);
   const { x, y, width, height } = box;
-  const key = `${photo.chains[ready] ?? 'source'} ${x} ${y} ${width} ${height}`;
+  const key = `${chain} ${x} ${y} ${width} ${height}`;
   if (screen.cut?.key === key) return screen.cut.bitmap;
   if (screen.cut) retire([screen.cut.bitmap]);
   screen.cut = { key, bitmap: cutOut(under, box, { x: 0, y: 0 }) };
@@ -59,11 +66,16 @@ function cutUnder(
   return screen.cut.bitmap;
 }
 
-/** The step whose full-size picture is ready closest under step `index`, as its index; −1 the photo itself, null none. */
-function readyUnder(photo: PhotoState, index: number): number | null {
+/** The step whose full-size picture is ready closest under step `index` of the photo's, or of others that are the photo's up to there, as its index; −1 the photo itself, null none. */
+function readyUnder(
+  photo: PhotoState,
+  index: number,
+  { jobs, chains }: Chained = photo,
+): number | null {
   for (let i = index; i >= 0; i--) {
-    const entry = photo.steps.get(photo.jobs[i].id);
-    if (entry?.chain !== photo.chains[i]) continue;
+    if (chains[i] !== photo.chains[i]) continue;
+    const entry = photo.steps.get(jobs[i].id);
+    if (entry?.chain !== chains[i]) continue;
     if (entry.bitmap || entry.spill) return i;
   }
   return photo.source || photo.sourceSpill ? -1 : null;
@@ -86,18 +98,19 @@ const judgesByWhole = (job: StepJob) =>
  */
 async function overallUnder(
   photo: PhotoState,
+  { jobs, chains }: Chained,
   index: number,
   ready: number,
   under: ImageBitmap,
   work: Work,
 ): Promise<ImageBitmap> {
-  const between = photo.jobs
+  const between = jobs
     .slice(ready + 1, index)
     .filter((job) => job.enabled && !showsInPixels(job));
   const key = hashString(
-    `${photo.chains[ready] ?? 'source'}${stableStringify(between.map(({ layers }) => layers))}`,
+    `${chains[ready] ?? 'source'}${stableStringify(between.map(({ layers }) => layers))}`,
   );
-  const { id } = photo.jobs[index];
+  const { id } = jobs[index];
   const { overalls } = screenOf(photo);
   const kept = overalls.get(id);
   if (kept?.key === key) return kept.bitmap;
@@ -141,12 +154,16 @@ const alone = (
     part,
   );
 
-/** The part of the picture after step `index` that is `seen`, new pixels; null when it can't be drawn on its own, or what is under it isn't there. */
-export async function partAt(
+/** The part of the picture after step `index` that is `seen`, new pixels; null when it can't be drawn on its own, or what is under it isn't there. `of`: other steps than the photo's, `answers`: what of models' they go by. */
+async function partAt(
   photo: PhotoState,
   index: number,
   seen: Rect,
   work: Work,
+  of: Chained = photo,
+  answers: Pick<Answering, 'known' | 'keptOnly'> = {
+    known: () => photo.known,
+  },
 ): Promise<{
   box: PixelBox;
   whole: Size;
@@ -154,9 +171,9 @@ export async function partAt(
   /** A long layer in it goes on: it is drawn again as more comes. */
   unfinished: boolean;
 } | null> {
-  const ready = readyUnder(photo, index);
+  const ready = readyUnder(photo, index, of);
   if (ready === null) return null;
-  const jobs = photo.jobs.slice(ready + 1, index + 1);
+  const jobs = of.jobs.slice(ready + 1, index + 1);
   const { bitmap: under } = await pixelsAt(photo, ready, work);
   const rules = partReaches(jobs, 0, {
     width: under.width,
@@ -166,7 +183,12 @@ export async function partAt(
   const { steps, whole } = rules;
   return reading([under], async () => {
     const boxes = boxesUnder(pixelsOf(seen, whole), steps);
-    const start = cutUnder(photo, ready, under, boxes[0]);
+    const start = cutUnder(
+      photo,
+      of.chains[ready] ?? 'source',
+      under,
+      boxes[0],
+    );
     pin([start]);
     let unfinished = false;
     let picture = start;
@@ -181,7 +203,7 @@ export async function partAt(
         // A crop moves the part, its pixels as they are.
         if (job.enabled && !crop) {
           const overall = judgesByWhole(job)
-            ? await overallUnder(photo, ready + 1 + k, ready, under, work)
+            ? await overallUnder(photo, of, ready + 1 + k, ready, under, work)
             : null;
           const before = picture;
           const at = ready + 1 + k;
@@ -198,11 +220,11 @@ export async function partAt(
               answers: {
                 photo,
                 size: 'full',
-                known: () => photo.known,
                 used: () => {},
+                ...answers,
               },
               desk: {
-                ...deskOf(photo, at, photo.chains[at]),
+                ...deskOf(photo, at, of.chains[at]),
                 unfinished: () => {
                   unfinished = true;
                 },
@@ -291,4 +313,35 @@ export async function showPart(
     // Not drawn: the smaller copy shows instead, as it would without it.
     return false;
   }
+}
+
+/**
+ * What is `seen` of the picture `steps` make of the photo, in its own
+ * pixels, new ones: null where its preview is in them already, or it can't
+ * be drawn on its own. No model is asked with `keptOnly` (`NOT_KEPT`).
+ */
+export async function lookPart(
+  photo: PhotoState,
+  steps: StepJob[],
+  seen: Rect,
+  { known, keptOnly, wanted = () => true }: LookAsk = {},
+): Promise<PartPicture | null> {
+  await sourceOf(photo);
+  if (previewScale(photo) >= 1 || !steps.length) return null;
+  const { revision } = photo;
+  const live = () => photo.revision === revision && !photo.dropped && wanted();
+  const jobs = asRun(photo, steps);
+  const drawn = await partAt(
+    photo,
+    jobs.length - 1,
+    seen,
+    { live, status: () => {} },
+    { jobs, chains: chainsOf(jobs) },
+    { known: () => known, ...(keptOnly ? { keptOnly: {} } : {}) },
+  );
+  if (!drawn) return null;
+  const { box, whole, picture } = drawn;
+  if (live()) return { ...box, whole, picture };
+  picture.close();
+  throw STALE;
 }

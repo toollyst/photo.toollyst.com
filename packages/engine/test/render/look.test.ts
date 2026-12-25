@@ -5,6 +5,7 @@ import { renderers } from '../../src/layers/renderers';
 import { answered } from '../../src/render/answering';
 import { MODEL_NOT_ASKED } from '../../src/render/kept-answer';
 import { lookOf, pictureOf } from '../../src/render/look';
+import { lookPart } from '../../src/render/part';
 import type { StepJob } from '../../src/render/protocol';
 import { run } from '../../src/render/run';
 import { type PhotoState, photos, STALE } from '../../src/render/state';
@@ -287,5 +288,34 @@ describe('the photo with other steps than it has', () => {
     expect(
       bitmaps.filter(({ closed, made: of }) => !closed && of === 'photo>lutB'),
     ).toEqual([]);
+  });
+
+  it('is drawn where the screen is alone, in the photo’s own pixels', async () => {
+    const photo = await opened([step('adjust'), step('vignette')], 4000);
+    const seen = { x: 0.5, y: 0.25, width: 0.1, height: 0.5 };
+    const part = await lookPart(photo, [step('adjust'), lut('B')], seen);
+    expect(part).toMatchObject({
+      x: 2000,
+      width: 400,
+      whole: { width: 4000 },
+      picture: { width: 400 },
+    });
+    // The steps that are the photo's own as they are, whatever is on them.
+    expect(calls).toEqual(['lut']);
+    // One of its own under it is left out: from the photo itself.
+    calls = [];
+    await lookPart(photo, [step('vignette')], seen);
+    expect(calls).toEqual(['vignette']);
+  });
+
+  it('is not, where a layer needs the whole picture, or the look is in its own pixels anyway', async () => {
+    const seen = { x: 0, y: 0, width: 1, height: 1 };
+    const large = await opened([step('adjust')], 4000);
+    expect(
+      await lookPart(large, [step('adjust'), step('blur')], seen),
+    ).toBeNull();
+    const small = await opened([step('adjust')], 400);
+    expect(await lookPart(small, [step('adjust'), lut('B')], seen)).toBeNull();
+    expect(calls).toEqual([]);
   });
 });

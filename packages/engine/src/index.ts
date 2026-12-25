@@ -1065,6 +1065,7 @@ export {
   onWebgpu,
   U2NETP,
 } from './models';
+export { scaledCopy } from './render/canvas';
 export {
   type EngineMachine,
   editableSize,
@@ -1074,7 +1075,7 @@ export {
   type RunResult,
   renderEngine,
 } from './render/client';
-export { previewScaleOf } from './render/copy-sizes';
+export { fitSide, previewScaleOf } from './render/copy-sizes';
 export {
   PDF_MAX_PAGE_SIDE,
   type PdfImage,
@@ -1116,6 +1117,7 @@ export type {
   OutputReport,
   PaintedEdge,
   ParityResult,
+  PartPicture,
   PartReport,
   PreviewReport,
   ReachView,

@@ -26,10 +26,12 @@ import { lookOf } from './look';
 import { holdElsewhere } from './memory-budget';
 import { givePicture, pictureFile } from './model-pictures';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
+import { lookPart } from './part';
 import type {
   CountReport,
   EngineConfig,
   MaskBytes,
+  PartPicture,
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
@@ -137,6 +139,19 @@ function startScratch(config: EngineConfig['scratch']) {
 
 /** Pictures of the photo with other steps that are still waited for, by request. */
 const looks = new Set<number>();
+
+/** Draws one, which hears whether it still is. */
+async function waitedFor<T>(
+  id: number,
+  draw: (wanted: () => boolean) => Promise<T>,
+): Promise<T> {
+  looks.add(id);
+  try {
+    return await draw(() => looks.has(id));
+  } finally {
+    looks.delete(id);
+  }
+}
 
 function photoFor(photoId: string): PhotoState {
   const photo = photos.get(photoId);
@@ -348,17 +363,24 @@ scope.onmessage = ({ data }) => {
       );
       break;
     case 'look':
-      looks.add(data.id);
-      void reply(data.id, async () => {
-        try {
-          return await lookOf(photoFor(data.photoId), data.steps, {
-            ...data.ask,
-            wanted: () => looks.has(data.id),
-          });
-        } finally {
-          looks.delete(data.id);
-        }
-      });
+      void reply(data.id, () =>
+        waitedFor(data.id, (wanted) =>
+          lookOf(photoFor(data.photoId), data.steps, { ...data.ask, wanted }),
+        ),
+      );
+      break;
+    case 'look-part':
+      void reply(
+        data.id,
+        () =>
+          waitedFor(data.id, (wanted) =>
+            lookPart(photoFor(data.photoId), data.steps, data.seen, {
+              ...data.ask,
+              wanted,
+            }),
+          ),
+        (part) => (part ? [(part as PartPicture).picture] : []),
+      );
       break;
     case 'look-leave':
       looks.delete(data.id);
