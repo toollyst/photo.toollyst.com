@@ -150,7 +150,8 @@ export function openOptions(photoId: string) {
 
 /**
  * The phone's sheet goes. A tool whose options are all in it is put down,
- * what it did kept; one with a row is in hand there still.
+ * what it did kept; one with a row is in hand there still. A list that
+ * stood where the values are goes back to them.
  */
 export function closeSheet(photoId: string) {
   const tool = toolWithOptions(heldTool(photoId));
@@ -159,7 +160,7 @@ export function closeSheet(photoId: string) {
     return;
   }
   if (tool) putDown(photoId);
-  useColumn.setState({ sheet: false });
+  useColumn.setState({ sheet: !!tool?.inValues });
 }
 
 /** Folds the column, or opens it: ⌘., or its button on the top bar; a phone's sheet the same. */
@@ -192,7 +193,8 @@ export function toolChanged(held: string) {
   const { shutOn, sheet, options } = useColumn.getState();
   const tool = toolWithOptions(held);
   if (shutOn && shutOn !== held) useColumn.setState({ shutOn: null });
-  if (sheet && tool) useColumn.setState({ sheet: false });
+  // A list that stands in their place leaves it up: they come back there.
+  if (sheet && tool && !tool.inValues) useColumn.setState({ sheet: false });
   // Another tool of the same group: its own options are up there now.
   if (options && options !== tool?.group) useColumn.setState({ options: null });
 }

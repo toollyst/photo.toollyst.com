@@ -12,7 +12,7 @@ import { usePhotoStore } from '../model/store';
  * Rejects when the photo is calculated again meanwhile. The caller closes
  * the picture.
  */
-export async function lookAt(
+export async function pictureWith(
   photoId: string,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
   assets: Readonly<Record<string, Blob>> = {},

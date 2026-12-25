@@ -30,6 +30,8 @@ export const GROUPS: Record<string, Row[]> = {
     ['Vibrance', 'layer:adjust', 'vibrance', 23],
     ['Saturation', 'layer:adjust', 'saturation', 24],
   ],
+  // Its strength comes with one: lut.spec.ts's.
+  LUT: [],
   Effects: [
     ['Texture', 'layer:presence', 'texture', 31],
     ['Clarity', 'layer:presence', 'clarity', 32],
@@ -114,6 +116,17 @@ export const becomes = (page: Page, toolId: string, key: string) =>
     message: `${toolId} ${key}`,
   });
 
+/** Picks a profile from the grid that Light's own line opens, and closes it. */
+export async function pickProfile(page: Page, name: string) {
+  await panelOf(page)
+    .getByRole('button', { name: /^Profile / })
+    .click();
+  const { column } = ui(page);
+  await column.getByRole('gridcell', { name, exact: true }).click();
+  await column.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(panelOf(page)).toBeVisible();
+}
+
 /** The slider of a value. */
 export const sliderOf = (page: Page, name: string): Locator =>
   panelOf(page).getByRole('group', { name, exact: true });
@@ -144,6 +157,7 @@ export async function openEvery(page: Page, korean = false) {
     ? [
         '빛',
         '색',
+        'LUT',
         '효과',
         '레벨',
         '커브',

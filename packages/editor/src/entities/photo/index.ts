@@ -28,7 +28,6 @@ export {
   pictureAspect,
   useOriginalSize,
 } from './lib/frame';
-export { lookAt } from './lib/look';
 export { roomForFiles } from './lib/machine';
 export { levelsOf } from './lib/measure';
 export {
@@ -51,6 +50,7 @@ export {
   tellOpenedSmaller,
 } from './lib/opened-smaller';
 export { photoNamed } from './lib/photo-named';
+export { pictureWith } from './lib/picture-with';
 export {
   areaBytes,
   areaPixels,
@@ -71,6 +71,7 @@ export {
   PROJECT_EXTENSION,
   unpackProject,
 } from './lib/project-format';
+export { isReference } from './lib/reference';
 export {
   documentPixels,
   followingProgress,

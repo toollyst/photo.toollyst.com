@@ -11,12 +11,15 @@ export function LayerRow({
   of,
   toolId,
   field,
+  name,
   short,
   track,
 }: {
   of: LayerValues;
   toolId: string;
   field: string;
+  /** Its name here, in English, where its layer's own says too little. */
+  name?: string;
   /** Its name where the rest of it is said over it. */
   short?: string;
   /** Its slider's band of color, as a class. */
@@ -24,7 +27,11 @@ export function LayerRow({
 }) {
   const tool = getTool(toolId);
   if (!tool) return null;
-  const spec = { ...fieldSpec(tool, field), hint: undefined } as PropSpec;
+  const spec = {
+    ...fieldSpec(tool, field),
+    ...(name ? { label: name } : {}),
+    hint: undefined,
+  } as PropSpec;
   return (
     <ValueRow
       id={`${of.laid ?? of.photoId}-${toolId.slice('layer:'.length)}-${field}`}

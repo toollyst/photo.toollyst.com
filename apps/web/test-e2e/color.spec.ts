@@ -34,6 +34,7 @@ import {
   open,
   openEvery,
   panelOf,
+  pickProfile,
   press,
   undoOnce,
 } from './develop';
@@ -261,11 +262,11 @@ test.describe('the mixer', () => {
     ).toBeVisible();
     expect(await toolsOf(page)).toEqual([]);
 
-    await panelOf(page)
-      .getByRole('combobox', { name: 'Profile' })
-      .selectOption('monochrome');
+    await pickProfile(page, 'Monochrome');
     await openGroup(page, 'Point color');
     await expect(ui(page).column.locator('[data-colorless]')).toHaveCount(2);
+    // The grid took its place in the hand.
+    await takePull(page);
     const gray = await documentOf(page);
     await dragUp(page, FIELDS.blue.at, 40);
     await expect(

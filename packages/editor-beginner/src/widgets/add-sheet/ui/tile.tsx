@@ -2,80 +2,11 @@
 
 import { cn, useT } from '@photo/editor';
 import { fontFamilyOf } from '@photo/engine';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 
-import {
-  ADD_DRAG_TYPE,
-  type AddItem,
-  type TilePictures,
-} from '../../../features/add-items';
-
-/** Device pixels a picture is drawn at, at most: past 2 none can tell. */
-const MOST_RATIO = 2;
-
-/**
- * What a layer does, on the middle of the photo at the tile's own pixels
- * (never scaled down again, so a fine effect stays seen). Its icon until
- * it is drawn, and when it can't be.
- */
-function TilePicture({
-  id,
-  pictures,
-  icon,
-}: {
-  id: string;
-  pictures: TilePictures;
-  icon: React.ReactNode;
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const url = useSyncExternalStore(
-    pictures.subscribe,
-    () => pictures.url(id),
-    () => null,
-  );
-  // Drawn only while the tile is in view.
-  useEffect(() => {
-    const box = ref.current;
-    if (!box) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return pictures.unsee(id);
-        // Its size laid out, whatever the sheet's opening scales it to.
-        const { width, height } = getComputedStyle(box);
-        const ratio = Math.min(MOST_RATIO, window.devicePixelRatio);
-        pictures.see(id, {
-          width: Math.floor(Number.parseFloat(width) * ratio),
-          height: Math.floor(Number.parseFloat(height) * ratio),
-        });
-      },
-      { root: box.closest('[data-tiles]') },
-    );
-    observer.observe(box);
-    return () => {
-      observer.disconnect();
-      pictures.unsee(id);
-    };
-  }, [id, pictures]);
-  return (
-    <span
-      ref={ref}
-      className="flex h-16 w-full shrink-0 items-center justify-center overflow-hidden rounded-t-xl"
-    >
-      {url ? (
-        // biome-ignore lint/performance/noImgElement: a picture made here, by its blob
-        <img
-          src={url}
-          alt=""
-          decoding="sync"
-          draggable={false}
-          className="size-full object-cover"
-        />
-      ) : (
-        icon
-      )}
-    </span>
-  );
-}
+import { ADD_DRAG_TYPE, type AddItem } from '../../../features/add-items';
+import type { TilePictures } from '../../../shared/lib/tile-picture';
+import { TilePicture } from '../../../shared/ui/tile-picture';
 
 /** A text's own words in its font, at a tile's size. */
 function FontLook({ font }: { font: NonNullable<AddItem['font']> }) {
@@ -172,7 +103,12 @@ export function Tile({
       ) : (
         <>
           {item.preview ? (
-            <TilePicture id={item.id} pictures={pictures} icon={icon} />
+            <TilePicture
+              id={item.id}
+              pictures={pictures}
+              icon={icon}
+              className="h-16 w-full shrink-0 rounded-t-xl"
+            />
           ) : (
             <span className="flex h-16 w-full shrink-0 items-center justify-center overflow-hidden px-2">
               {icon}

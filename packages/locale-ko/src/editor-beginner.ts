@@ -318,6 +318,49 @@ export const editorBeginner: Messages = {
   '{count} selected': '{count}개 고름',
   'Photo tools': '사진 도구',
   'Light and color': '빛과 색',
+  // features/lut-browser, features/profile-browser, shared/ui/lut-editor
+  LUT: 'LUT',
+  Profiles: '프로필',
+  Starred: '즐겨찾기',
+  'Last used': '최근에 쓴 것',
+  'Added one by one': '따로 넣은 LUT',
+  'No LUT': 'LUT 없음',
+  'File not found': '파일 없음',
+  'Reading…': '읽는 중…',
+  'Find its file': '파일 찾기',
+  'Take off the list': '목록에서 빼기',
+  'Take all of these off the list': '이 묶음을 목록에서 빼기',
+  'Find a LUT by its name or folder': '이름이나 폴더로 LUT 찾기',
+  'Add files': '파일 넣기',
+  'Add folder': '폴더 넣기',
+  'Couldn’t read the LUTs kept on this device.':
+    '이 기기에 둔 LUT를 읽지 못했습니다.',
+  'Add .cube files, or a folder with them. They stay where they are, and each shows here on your photo.':
+    '.cube 파일이나 폴더를 넣으세요. 파일은 있던 자리에 그대로 있고, 하나하나가 내 사진에 걸려 여기에 보입니다.',
+  'The file of {name} isn’t where it was': '{name} 파일이 있던 자리에 없습니다',
+  'Find it, or if its whole folder was moved, add that folder again.':
+    '파일을 찾거나, 폴더째 옮겼으면 그 폴더를 다시 넣으세요.',
+  'Pick another LUT': '다른 LUT 고르기',
+  'Take the LUT off': 'LUT 빼기',
+  'There is no photo under the layers, so a LUT goes on top of them all.':
+    '바탕에 사진이 없어 맨 위에 얹습니다.',
+  'Put a LUT on top': '맨 위에 얹기',
+  'Pick a LUT': 'LUT 고르기',
+  'It shows once pressed: {layer} over it has to be worked out again.':
+    '누르면 보입니다. 위의 {layer} 레이어를 다시 계산해야 합니다.',
+
+  // features/match-part
+  Whole: '전체',
+  'Take the colors of': '색을 가져올 사진',
+  'The reference photo can’t be found. Pick it again, or another.':
+    '기준 사진을 찾을 수 없습니다. 다시 고르거나 다른 사진을 고르세요.',
+  'Take them from the whole reference': '기준 사진 전체에서 가져오기',
+  'It takes the colors inside the frame on the reference.':
+    '기준 사진의 틀 안에 있는 색을 가져옵니다.',
+  'Measure the whole of this photo': '이 사진 전체에서 재기',
+  'The frame on this photo is where its own colors are measured.':
+    '이 사진 위의 틀은 이 사진의 색을 재는 곳입니다.',
+
   // features/develop: the photo's own values
   'Light {{group}}': '빛',
   'Profile amount': '프로필 양',

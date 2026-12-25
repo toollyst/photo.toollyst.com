@@ -12,7 +12,13 @@ import {
   VARIED,
   watchTiles,
 } from './add-sheet';
-import { newCanvas, standInLibRaw } from './engine/agent';
+import {
+  call,
+  newCanvas,
+  openImage,
+  photos,
+  standInLibRaw,
+} from './engine/agent';
 import {
   callTool,
   expect,
@@ -39,7 +45,7 @@ import {
  * The tiles that keep an icon: nothing true can be shown before they are
  * set, or drawing them would download a model (Colorize).
  */
-const ICONS = ['Colorize', 'LUT', 'Match color', 'Camera RAW'];
+const ICONS = ['Colorize', 'LUT', 'Camera RAW'];
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -63,12 +69,10 @@ for (const ratio of [1, 2]) {
       await openWithPicker(page, [scene()]);
       for (const alone of [true, false]) {
         if (!alone) {
-          await callTool(
-            page,
-            'duplicate_photo',
-            { photoId: null, name: null },
-            'auto',
-          );
+          // Another picture: Match color takes its colors.
+          const [{ photoId }] = await photos(page);
+          await openImage(page, photo('other.png', 640, 400));
+          await call(page, 'show', { what: 'photo', photoId });
           await idle(page);
         }
         const sheet = await openAdd(page);
@@ -120,10 +124,21 @@ test.describe('over a photo', () => {
         await sheet.getByRole('tab', { name: tab }).click();
         await sheet.getByRole('button', { name, exact: true }).click();
         await expect(sheet).toBeHidden();
+        if (name === 'LUT') {
+          // They open to pick one from; its layer comes with it (lut.spec.ts).
+          await expect(ui(page).column.getByRole('grid')).toBeVisible();
+          expect(await toolIds(page)).toEqual([]);
+          await page.keyboard.press('Escape');
+          continue;
+        }
         const added = await steps(page);
         expect(added, name).toHaveLength(1);
-        // Never the values its small picture was drawn with.
-        const started = name === 'Levels' ? { auto: false } : undefined;
+        // Never the values its small picture was drawn with. Alone, Match
+        // color takes the cast off.
+        const started = {
+          Levels: { auto: false },
+          'Match color': { neutralize: true },
+        }[name];
         expect(added[0].values, name).toEqual(started);
         await undo(page);
         await expect.poll(() => toolIds(page), name).toEqual([]);
@@ -323,16 +338,14 @@ test.describe('over a photo', () => {
     await sheet.getByRole('tab', { name: 'Effects' }).click();
     await expect(off).toHaveCount(0);
     await sheet.getByRole('tab', { name: 'Adjustments' }).click();
-    await expect(off).toHaveCount(2);
-    await expect(off.first()).toHaveAccessibleName(
-      'Camera RAW Open a RAW photo first',
-    );
-    await off.first().focus();
-    await expect(off.first()).toBeFocused();
-    await off.last().click({ force: true });
+    await expect(off).toHaveCount(1);
+    await expect(off).toHaveAccessibleName('Camera RAW Open a RAW photo first');
+    await off.focus();
+    await expect(off).toBeFocused();
+    await off.click({ force: true });
     await expect(sheet).toBeVisible();
 
-    await search(sheet).fill('match color');
+    await search(sheet).fill('another open photo');
     await page.keyboard.press('Enter');
     await expect(
       sheet.locator('[aria-live]', { hasText: 'Open another photo first' }),
@@ -341,7 +354,7 @@ test.describe('over a photo', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
 
-    // With another photo open, both are on.
+    // With another photo open, it is on.
     await callTool(
       page,
       'duplicate_photo',

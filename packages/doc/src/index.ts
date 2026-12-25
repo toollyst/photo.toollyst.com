@@ -718,6 +718,7 @@ export {
   isOwnTool,
   LUT_TOOL,
   MIXER_TOOL,
+  maskOf,
   ownEnd,
   ownIndex,
   ownPlace,

@@ -343,7 +343,7 @@ test('the photo stays where it is whatever is taken, selected or set', async ({
     'auto',
   );
   await callTool(page, 'select', { photoId: null, id: data.stepId }, 'auto');
-  await expect(selectionBar).toHaveAttribute('data-bar', 'effect');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'lut');
   await expect(selectionBar.getByRole('region', { name: 'LUT' })).toBeVisible();
   await still('an effect');
   for (const [key, bar] of [

@@ -103,6 +103,8 @@ type RectHandlesProps = {
    */
   variant?: 'crop' | 'mask';
   ellipse?: boolean;
+  /** It is in the column, which goes on showing the photo as it is while the frame is dragged. */
+  live?: boolean;
 };
 
 /** A draggable frame with eight handles, e.g. for cropping. Arrow keys move it; Alt+arrows resize. */
@@ -114,6 +116,7 @@ export function RectHandles({
   onChange,
   variant = 'crop',
   ellipse = false,
+  live = false,
 }: RectHandlesProps) {
   const t = useT();
   const areaRef = useRef<HTMLDivElement>(null);
@@ -145,7 +148,7 @@ export function RectHandles({
         onChange(resizeFrom(handle, start, point, ratio));
       }
     };
-    follow(event, { move });
+    follow(event, { move, live });
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {

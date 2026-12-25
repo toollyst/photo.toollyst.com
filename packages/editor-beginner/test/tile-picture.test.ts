@@ -1,12 +1,12 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { TilePictures } from '../src/features/add-items';
 import {
   coverSide,
   isPlain,
   middleOf,
   type TilePictureDeps,
-} from '../src/features/add-items/lib/tile-picture';
+  TilePictures,
+} from '../src/shared/lib/tile-picture';
 
 const BOX = { width: 146, height: 64 };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -158,6 +158,36 @@ describe('the pictures on the tiles', () => {
     made.see('a', BOX);
     await settled();
     expect(drawing).toEqual(['a', 'a']);
+    expect(deps.source).toHaveBeenCalledTimes(2);
+  });
+
+  test('a photo changed while they show is drawn anew, each picture there until its next', async () => {
+    const { made, drawing, state, deps, finish } = pictures();
+    made.open();
+    for (const id of ['a', 'b']) made.see(id, BOX);
+    await settled();
+    await finish();
+    await finish();
+    // Computed again, and the same: nothing to draw.
+    made.renew();
+    await settled();
+    expect(drawing).toEqual(['a', 'b']);
+    state.version = 'b';
+    state.busy = true;
+    made.renew();
+    expect(made.url('a')).toBe('blob:a');
+    state.busy = false;
+    made.renew();
+    await settled();
+    expect([made.url('a'), made.url('b')]).toEqual(['blob:a', 'blob:b']);
+    expect(deps.forgetUrl).not.toHaveBeenCalled();
+    await finish();
+    await finish();
+    expect(drawing).toEqual(['a', 'b', 'a', 'b']);
+    expect(vi.mocked(deps.forgetUrl).mock.calls.flat()).toEqual([
+      'blob:a',
+      'blob:b',
+    ]);
     expect(deps.source).toHaveBeenCalledTimes(2);
   });
 

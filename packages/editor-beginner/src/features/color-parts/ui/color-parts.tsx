@@ -1,6 +1,6 @@
 'use client';
 
-import { isGrayedOut, type Step } from '@photo/doc';
+import { isGrayedOut, LUT_TOOL, type Step } from '@photo/doc';
 import type { Photo } from '@photo/editor';
 import type { ComponentType } from 'react';
 
@@ -21,6 +21,7 @@ import {
   GradingEditor,
 } from '../../../shared/ui/grading-editor';
 import { GRAY_SHOWN, GrayEditor } from '../../../shared/ui/gray-editor';
+import { LUT_SHOWN, LutEditor } from '../../../shared/ui/lut-editor';
 import { MIXER_SHOWN, MixerEditor } from '../../../shared/ui/mixer-editor';
 import { POINT_SHOWN, PointEditor } from '../../../shared/ui/point-editor';
 
@@ -48,4 +49,6 @@ export const gradingPart = colorPart(
   GradingEditor,
   GRADING_SHOWN,
 );
+/** A LUT laid over the photo, its own beside it: found and set the same way. */
+export const lutPart = colorPart(LUT_TOOL, LutEditor, LUT_SHOWN);
 export const grayPart = colorPart(GRAY_TOOL, GrayEditor, GRAY_SHOWN);

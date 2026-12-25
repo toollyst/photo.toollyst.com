@@ -73,6 +73,8 @@ export class TilePictures {
   private readonly urls = new Map<string, string>();
   /** Couldn't be drawn; tried again when the sheet opens again. */
   private readonly failed = new Set<string>();
+  /** Shown while the ones that take their place are drawn (`renew`). */
+  private readonly stale = new Set<string>();
   /** The tiles in view, by how many show them. */
   private readonly inView = new Set<string>();
   private readonly listeners = new Set<() => void>();
@@ -154,11 +156,23 @@ export class TilePictures {
     if (!this.running) void this.run();
   }
 
+  /** The photo changed while they show: each is drawn again, the last one there until then. */
+  renew() {
+    if (!this.small || this.deps.busy()) return;
+    if (this.deps.version() === this.small.version) return;
+    this.turn += 1;
+    this.small = null;
+    this.failed.clear();
+    for (const id of this.urls.keys()) this.stale.add(id);
+    this.next();
+  }
+
   /** Another photo, or this one shows something else: all let go. */
   clear() {
     this.turn += 1;
     for (const url of this.urls.values()) this.deps.forgetUrl(url);
     this.urls.clear();
+    this.stale.clear();
     this.failed.clear();
     this.small = null;
     this.tell();
@@ -173,7 +187,8 @@ export class TilePictures {
     if (!this.isOpen || !this.box || this.deps.busy()) return undefined;
     if (this.small && !this.small.blob) return undefined;
     return [...this.inView].find(
-      (id) => !this.urls.has(id) && !this.failed.has(id),
+      (id) =>
+        (!this.urls.has(id) || this.stale.has(id)) && !this.failed.has(id),
     );
   }
 
@@ -204,8 +219,12 @@ export class TilePictures {
     if (!blob) return;
     const picture = await deps.draw(blob, id).catch(() => null);
     if (turn !== this.turn) return;
-    if (picture) this.urls.set(id, deps.toUrl(picture));
-    else this.failed.add(id);
+    if (picture) {
+      const before = this.urls.get(id);
+      this.urls.set(id, deps.toUrl(picture));
+      if (before) deps.forgetUrl(before);
+      this.stale.delete(id);
+    } else this.failed.add(id);
     this.tell();
   }
 }

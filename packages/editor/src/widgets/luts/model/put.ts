@@ -52,7 +52,16 @@ export const noteLutUsed = (id: string) =>
 export async function putLutOn(
   photoId: string,
   { lut, assets }: OpenedLut,
-  { placeOf, key }: { placeOf?: LutPlaceOf; key?: string } = {},
+  {
+    placeOf,
+    key,
+    onPut,
+  }: {
+    placeOf?: LutPlaceOf;
+    key?: string;
+    /** Told the step's id before anything draws what changed. */
+    onPut?: (stepId: string) => void;
+  } = {},
 ): Promise<string | null> {
   const store = usePhotoStore.getState;
   const before = store().photos[photoId];
@@ -76,6 +85,7 @@ export async function putLutOn(
       }
     );
   });
+  if (put) onPut?.(put);
   if (locked) {
     toast.add({
       type: 'info',

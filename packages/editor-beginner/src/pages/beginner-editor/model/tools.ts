@@ -6,8 +6,10 @@ import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
 import { eraseTool } from '../../../features/erase-tool';
+import { lutBrowser } from '../../../features/lut-browser';
 import { pointColorTool } from '../../../features/point-color-tool';
 import { handTool, selectTool } from '../../../features/point-tools';
+import { profileBrowser } from '../../../features/profile-browser';
 import { textTool } from '../../../features/text-tool';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
 
@@ -27,6 +29,8 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   curvePickTool,
   colorPullTool,
   pointColorTool,
+  profileBrowser,
+  lutBrowser,
 ];
 
 // These, unless the distribution registered its own first.

@@ -360,12 +360,14 @@ const Group = memo(function Group({
           : changedIn(rows, values) + second.length
       }
       onOpenChange={(open) => setGroupsOpen(DEVELOP_FOLDS, [group.id], open)}
-      onReset={() => putBack(photo.id, back, { over: !!group.Many })}
+      onReset={() =>
+        putBack(photo.id, back, { over: !!group.Many || !!group.goes })
+      }
       aside={
         light ? (
           <ProfilePick
+            photoId={photo.id}
             value={String(valueAt(values, PROFILE))}
-            onChange={(next) => setValue(photo.id, PROFILE, next, null)}
           />
         ) : group.id === 'color' ? (
           <GrayButton photoId={photo.id} on={inGray} />

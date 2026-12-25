@@ -26,6 +26,7 @@ import {
 } from '../../../shared/ui/grading-editor';
 import { GRAY_SHOWN, GrayEditor } from '../../../shared/ui/gray-editor';
 import { LEVELS_SHOWN, LevelsEditor } from '../../../shared/ui/levels-editor';
+import { LUT_SHOWN, LutEditor } from '../../../shared/ui/lut-editor';
 import { MIXER_SHOWN, MixerEditor } from '../../../shared/ui/mixer-editor';
 import { POINT_SHOWN } from '../../../shared/ui/point-editor';
 import { PointColors } from '../ui/point-colors';
@@ -71,6 +72,8 @@ export type DevelopGroup = {
    * go.
    */
   Many?: ComponentType<{ photo: Photo }>;
+  /** Put back, its layer goes too: with nothing in it, it does nothing. */
+  goes?: true;
   /** Of nothing on a photo whose profile leaves it no color. */
   needsColor?: true;
   /** More of its last value, folded under it. */
@@ -87,6 +90,7 @@ const {
   levels,
   curve,
   grading,
+  lut,
   vignette,
 } = PHOTO_LAYERS;
 
@@ -150,6 +154,14 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
       placed('vibrance', raw, { track: 'band-color' }),
       placed('saturation', raw, { track: 'band-color' }),
     ],
+  },
+  {
+    id: 'lut',
+    label: msg('LUT'),
+    open: false,
+    rows: rowsIn(lut, LUT_SHOWN),
+    Own: LutEditor,
+    goes: true,
   },
   {
     id: 'effects',

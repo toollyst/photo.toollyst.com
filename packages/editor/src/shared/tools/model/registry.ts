@@ -53,6 +53,11 @@ export type HeldTool = ToolBase & {
   Row?: ComponentType<{ photoId: string }>;
   /** What of that line stays beside Done; the rest slides when it is more than fits. */
   RowEnd?: ComponentType<{ photoId: string }>;
+  /**
+   * Its options are a list to pick from that stands where the values are:
+   * as tall as they, scrolled there, and back to them when it is put down.
+   */
+  inValues?: true;
   /** What it draws and does over the photo, its pointer with it. */
   Stage?: ComponentType<ToolStageProps>;
   onTake?: (photoId: string) => void;

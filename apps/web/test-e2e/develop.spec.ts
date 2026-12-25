@@ -16,6 +16,7 @@ import {
   openEvery,
   panelOf,
   pickAt,
+  pickProfile,
   press,
   RAW_GROUPS,
   readAt,
@@ -105,9 +106,7 @@ test.describe('the panel', () => {
     await expectEveryValue(page, GROUPS);
     // The profile on Light's own line; its amount comes with one.
     const panel = panelOf(page);
-    await panel
-      .getByRole('combobox', { name: 'Profile' })
-      .selectOption('vivid');
+    await pickProfile(page, 'Vivid');
     await becomes(page, 'layer:adjust', 'profile').toBe('vivid');
     await fill(page, 'Profile amount', 60);
     await becomes(page, 'layer:adjust', 'profileAmount').toBe(60);
@@ -773,9 +772,7 @@ test.describe('the white balance dropper', () => {
       await openValues(page);
       const tool = file === RAW ? 'layer:raw' : 'layer:adjust';
       await fill(page, 'Contrast', 30);
-      await panelOf(page)
-        .getByRole('combobox', { name: 'Profile' })
-        .selectOption('vivid');
+      await pickProfile(page, 'Vivid');
       await becomes(page, 'layer:adjust', 'profile').toBe('vivid');
       const before = await documentOf(page);
       const place: Point = [0.275, 0.375];

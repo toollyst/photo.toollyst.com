@@ -45,7 +45,8 @@ export function GroupTools({
 }) {
   const t = useT();
   const all = toolsIn(tool.group);
-  if (all.length < 2) return null;
+  // Those of the photo's values are each beside its own.
+  if (tool.group === 'color' || all.length < 2) return null;
   return all.map((each) => (
     <BarChip
       key={each.id}

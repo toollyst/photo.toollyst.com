@@ -1,50 +1,37 @@
 'use client';
 
-import { useT } from '@photo/editor';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@photo/ui/components/native-select';
-import { useId } from 'react';
+import { toggleTool, useT } from '@photo/editor';
+import { ChevronRightIcon } from 'lucide-react';
 
+import { OPENS, PROFILE_BROWSER } from '../../../shared/model/pick-grid';
 import { PROFILE, specOf } from '../lib/groups';
 
 /**
- * The look under every value, on Light's own line, so it is said and picked
- * without a row of its own. Its word is only read where the line is short.
+ * The look under every value, on Light's own line, so it is said without a
+ * row of its own; pressed, all of them show on the photo to pick from. Its
+ * word is only read where the line is short.
  */
 export function ProfilePick({
+  photoId,
   value,
-  onChange,
 }: {
+  photoId: string;
   value: string;
-  onChange: (value: string) => void;
 }) {
   const t = useT();
-  const id = useId();
   const spec = specOf(PROFILE);
   if (spec?.type !== 'select') return null;
+  const label = spec.options.find((option) => option.value === value)?.label;
   return (
-    <div className="flex items-center text-xs text-muted-foreground">
-      <label htmlFor={id} className="whitespace-nowrap @max-[16.5rem]:sr-only">
-        {t('Profile')}
-      </label>
-      <NativeSelect
-        id={id}
-        size="sm"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="[&>select]:h-7 [&>select]:bg-transparent [&>select]:pr-6 [&>select]:pl-1.5 [&>select]:text-xs [&>select]:text-foreground [&>svg]:right-1 [&>svg]:size-3.5 pointer-coarse:[&>select]:h-11"
-      >
-        {spec.options.map((option) => (
-          <NativeSelectOption
-            key={String(option.value)}
-            value={String(option.value)}
-          >
-            {t(option.label)}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </div>
+    <button
+      type="button"
+      {...{ [OPENS]: PROFILE_BROWSER }}
+      onClick={() => toggleTool(photoId, PROFILE_BROWSER)}
+      className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md pl-1.5 text-xs whitespace-nowrap text-muted-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30 pointer-coarse:h-11"
+    >
+      <span className="@max-[16.5rem]:sr-only">{t('Profile')}</span>
+      <span className="text-foreground">{label ? t(label) : value}</span>
+      <ChevronRightIcon className="size-3.5" />
+    </button>
   );
 }

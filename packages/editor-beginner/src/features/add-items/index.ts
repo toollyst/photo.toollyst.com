@@ -1,5 +1,4 @@
 export { photoPictures } from './lib/photo-pictures';
-export { TilePictures } from './lib/tile-picture';
 export {
   ADD_DRAG_TYPE,
   ADD_ITEMS,

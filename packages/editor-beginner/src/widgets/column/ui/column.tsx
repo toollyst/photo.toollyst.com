@@ -1,6 +1,13 @@
 'use client';
 
-import { type Photo, useHeldTool, useT } from '@photo/editor';
+import {
+  type HeldTool,
+  type Photo,
+  putDown,
+  useHeldTool,
+  useT,
+} from '@photo/editor';
+import { Button } from '@photo/ui/components/button';
 import type { ComponentType } from 'react';
 
 import { useStill } from '../../../shared/lib/use-still';
@@ -17,6 +24,28 @@ import { Edge } from './edges';
 import { Title } from './title';
 import { ToolRow } from './tool-row';
 import { Values } from './values';
+
+/** Puts down a tool that stands where the values are, and they are back. */
+function BackToValues({
+  photoId,
+  tool,
+}: {
+  photoId: string;
+  tool: HeldTool | null;
+}) {
+  const t = useT();
+  if (!tool?.inValues) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => putDown(photoId)}
+      className="shrink-0 pointer-coarse:h-11"
+    >
+      {t('Done')}
+    </Button>
+  );
+}
 
 /** What the layers leave the rest: the title, the tools, and 240 px of values. */
 const REST = 44 + 52 + 240;
@@ -78,7 +107,12 @@ export function Column({
           onReset={() => setLayersHeight(LAYERS.usual)}
         />
       </div>
-      <Title photo={photo} tool={tool} className="border-t" />
+      <Title
+        photo={photo}
+        tool={tool}
+        end={<BackToValues photoId={photo.id} tool={tool} />}
+        className="border-t"
+      />
       <ToolRow photoId={photo.id} className="px-2.5" />
       <Values photo={photo} tool={tool} />
     </aside>
@@ -107,7 +141,12 @@ export function ColumnBelow({ photo: now, layers: Layers }: ColumnProps) {
       <Layers photo={photo} className="w-55 shrink-0 border-r" />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center pr-2.5">
-          <Title photo={photo} tool={tool} className="min-w-0 flex-1" />
+          <Title
+            photo={photo}
+            tool={tool}
+            end={<BackToValues photoId={photo.id} tool={tool} />}
+            className="min-w-0 flex-1"
+          />
           <ToolRow photoId={photo.id} />
         </div>
         <Values photo={photo} tool={tool} />

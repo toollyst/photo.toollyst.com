@@ -104,14 +104,13 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
 
 /**
  * The layers whose tile keeps its icon: nothing can be shown truly before
- * they are set. NTSC changes only colors too strong for TV, a LUT needs its
- * file, Match color follows the photo picked, De-interlace mends only the
- * torn lines of a video still. One of a filter's by its own key.
+ * they are set. NTSC changes only colors too strong for TV, a LUT is picked
+ * from the ones kept, each in its own picture there, De-interlace mends
+ * only the torn lines of a video still. One of a filter's by its own key.
  */
 export const NO_PICTURE: ReadonlySet<string> = new Set([
   'ntsc',
   'lut',
-  'match',
   'deinterlace',
   // They move a tile's photo by a pixel or so at any of their settings
   // (E-13).

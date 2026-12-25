@@ -1,3 +1,4 @@
+import { MATCH_TOOL } from '@photo/doc';
 import {
   addLayer,
   layerFrame,
@@ -42,11 +43,13 @@ import {
   showPhotoValues,
 } from '../../../shared/lib/photo-layers';
 import { showColumnForLayer } from '../../../shared/model/column';
+import { isBlankBottom } from '../../../shared/model/counted-picture';
 import { openImageSize } from '../../../shared/model/image-size';
+import { pickLutFor } from '../../../shared/model/lut-pick';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
 import { addFraming } from './framing';
-import { addOver } from './over';
+import { addOver, lutTarget } from './over';
 import { noteRecent, recentIds } from './recent';
 import { sampleOf } from './samples';
 import { startValues } from './starts';
@@ -54,6 +57,8 @@ import { WORDS } from './words';
 
 /** A point on the photo, 0–1 of the picture: where a dragged item lands. */
 export type DropPoint = { x: number; y: number };
+
+type Preview = { toolId: string; values?: FormValues };
 
 export type AddItem = {
   id: string;
@@ -84,7 +89,9 @@ export type AddItem = {
   /** What must be there first: another open photo, a photo from a RAW file. */
   needs?: 'photo' | 'raw';
   /** What its tile's small picture is drawn with; its icon without. */
-  preview?: { toolId: string; values?: FormValues };
+  preview?: Preview;
+  /** The same where it is another on each photo. */
+  previewOn?: (photoId: string) => Promise<Preview>;
   /** Opens a screen of its own: there are no values to show for it yet. */
   screen?: boolean;
   /** Adds it; whether something is there now. */
@@ -268,8 +275,7 @@ const imageItems: AddItem[] = [
     words: WORDS.image,
     needs: 'photo',
     add: (photoId, at) => {
-      const { order } = usePhotoStore.getState();
-      const other = order.find((id) => id !== photoId);
+      const other = otherPhoto(photoId);
       return (
         !!other &&
         addPlaced(
@@ -373,6 +379,43 @@ type OverGroup = 'Adjustment' | 'Effect';
 const overId = (group: OverGroup, kind: string) =>
   `${group.toLowerCase()}:${kind}`;
 
+/**
+ * Match color starts with the first of the other open photos; alone, it
+ * takes the color cast off until one is picked. Null: as its layer starts.
+ */
+const matchValues = (photoId: string): FormValues | undefined =>
+  hasOther(photoId) ? undefined : { neutralize: true };
+
+/** Its tile, as it goes in: that photo drawn first, whose colors are read. */
+async function matchPreview(photoId: string): Promise<Preview> {
+  const other = otherPhoto(photoId);
+  if (!other) return { toolId: MATCH_TOOL, values: matchValues(photoId) };
+  await usePhotoStore.getState().computePhoto(other);
+  return { toolId: MATCH_TOOL, values: { photos: [other] } };
+}
+
+/**
+ * The LUTs, open to pick one from for the place the sheet would lay it at:
+ * its layer comes with the one picked.
+ */
+async function addLut(photoId: string): Promise<boolean> {
+  const { photos } = usePhotoStore.getState();
+  const photo = photos[photoId];
+  if (!photo) return false;
+  pickLutFor(photoId, lutTarget(photo, await isBlankBottom(photo)));
+  return true;
+}
+
+/** What an adjustment does here beside being laid over the photo, by its kind. */
+const OWN_WAY: Readonly<Record<string, Partial<AddItem>>> = {
+  lut: { screen: true, add: addLut },
+  match: {
+    previewOn: matchPreview,
+    add: (photoId) =>
+      addOver(photoId, { toolId: MATCH_TOOL, values: matchValues(photoId) }),
+  },
+};
+
 /** The menu's adjustments or effects, but those another screen or tab adds. */
 const overItems = (group: OverGroup): AddItem[] =>
   menuItems(group)
@@ -392,9 +435,9 @@ const overItems = (group: OverGroup): AddItem[] =>
         draggable: false,
         words: WORDS[kind],
         options: optionsOf(kind),
-        needs: kind === 'match' ? 'photo' : undefined,
         preview: sample && { toolId, values: { ...values, ...sample } },
         add: (photoId) => addOver(photoId, { toolId, values }),
+        ...OWN_WAY[kind],
       };
     });
 
@@ -513,9 +556,13 @@ export const ADD_TABS: AddTab[] = [
   },
 ];
 
+/** The first of the other open photos the person sees, not one only another photo reads. */
+export function otherPhoto(photoId: string): string | undefined {
+  return usePhotoStore.getState().tabs.find((id) => id !== photoId);
+}
+
 /** Whether another photo is open beside this one. */
-export const hasOther = (photoId: string) =>
-  usePhotoStore.getState().order.some((id) => id !== photoId);
+export const hasOther = (photoId: string) => !!otherPhoto(photoId);
 
 /** What a drag from the sheet carries. */
 export const ADD_DRAG_TYPE = 'application/x-toollyst-add';

@@ -90,7 +90,7 @@ export function useSheetShown(photoId: string): boolean {
  * On a phone, what the column has, in a sheet over the dock and the row:
  * the values of what is selected and what can be done with it, or the
  * options of a tool that need more than the row (Crop), then only as tall
- * as they are. It covers no part of the photo and dims nothing: what is on
+ * as they are, but for a list to pick from (LUTs). It covers no part of the photo and dims nothing: what is on
  * the photo is still pressed and dragged, and another thing pressed there
  * shows its own values here. Done, or pulling it down, closes it.
  */
@@ -151,7 +151,7 @@ export function ValueSheet({
       aria-label={t('Properties')}
       inert={!shown}
       style={{
-        height: tool ? undefined : share,
+        height: tool && !tool.inValues ? undefined : share,
         maxHeight: tool?.Row ? share : undefined,
         translate: by === null ? undefined : `0 ${by}px`,
       }}

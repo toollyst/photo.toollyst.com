@@ -37,8 +37,8 @@ import {
   findItems,
   moveIn,
   recentItems,
-  type TilePictures,
 } from '../../../features/add-items';
+import type { TilePictures } from '../../../shared/lib/tile-picture';
 import { useBeginner } from '../../../shared/model/beginner';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
 import { GroupRow } from './group-row';
@@ -105,7 +105,7 @@ export function AddPanel({
   const [active, setActive] = useState(0);
   const [said, setSaid] = useState('');
 
-  const alone = usePhotoStore((s) => !s.order.some((id) => id !== photoId));
+  const alone = usePhotoStore((s) => !s.tabs.some((id) => id !== photoId));
 
   const tabs = [
     ...(recent.length

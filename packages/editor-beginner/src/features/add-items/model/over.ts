@@ -4,6 +4,7 @@ import {
   groupSpan,
   insertStep,
   isOwnTool,
+  LUT_TOOL,
   ownEnd,
   ownPlace,
   ownStepsOf,
@@ -12,6 +13,8 @@ import {
 } from '@photo/doc';
 import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
 import type { FormValues } from '@photo/engine';
+
+import type { LutFor } from '../../../shared/model/lut-pick';
 
 /*
  * Where an adjustment or an effect from the Add sheet goes: right over what
@@ -70,6 +73,22 @@ function indexOf(
   const over = overIndex(photo);
   const own = over <= ownEnd(photo) && !onLaid(photo);
   return (own ? ownPlace(photo, toolId, values) : null) ?? over;
+}
+
+/**
+ * What a LUT picked from the sheet goes on: the photo itself, when it has
+ * none of its own or there is no photo under its layers (`blank`); else
+ * right over what is selected.
+ */
+export function lutTarget(photo: Photo, blank: boolean): LutFor {
+  const over = overIndex(photo);
+  const bottom = over <= ownEnd(photo) && !onLaid(photo);
+  return bottom && (blank || ownPlace(photo, LUT_TOOL) !== null)
+    ? { kind: 'whole' }
+    : {
+        kind: 'new',
+        placeOf: (now) => ({ index: overIndex(now), laid: true }),
+      };
 }
 
 /**
