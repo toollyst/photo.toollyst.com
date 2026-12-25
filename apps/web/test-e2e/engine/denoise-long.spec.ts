@@ -107,9 +107,10 @@ test('the copy comes first, then full size, told as its tiles are done and how l
   }
   expect(new Set(seen.map(({ done }) => done)).size).toBeGreaterThan(8);
   // Its model is opened first, and then it is at work.
-  const words = [...new Set(seen.map(({ message }) => message))];
-  expect(words.at(-1)).toBe('Reducing noise…');
-  expect(seen.find(({ done }) => done > 0)?.message).toBe('Reducing noise…');
+  const atWork = seen.filter(({ done }) => done > 0);
+  expect(new Set(atWork.map(({ message }) => message))).toEqual(
+    new Set(['Reducing noise…']),
+  );
   // How long is left can't be told by the first tile alone.
   expect(seen.find(({ done }) => done === 0)?.left).toBeUndefined();
   const told = seen.filter(({ done }) => done > 3 && done < ALL - 3);
@@ -186,22 +187,44 @@ test('strength mixes the model’s picture with the photo, half and half at 50',
   expect(model.tiles).toHaveLength(6);
 });
 
-test('with little memory it goes to the disk and comes back, not to the model again', async ({
-  page,
-}) => {
-  const model = await noiseModel(page);
-  const { stepId } = await cleaned(page);
-  await idle(page);
-  expect(model.tiles).toHaveLength(ALL);
-  await limitMemory(page, 40 * 1024 * 1024);
-  await page.waitForTimeout(1500);
-  for (const strength of [60, 30]) {
-    await setValues(page, stepId, { strength });
+test.describe('with little memory', () => {
+  /** Another strength twice, the budget long past; and nothing goes to the model again. */
+  const again = async (
+    page: Page,
+    model: Awaited<ReturnType<typeof noiseModel>>,
+  ) => {
+    const { stepId } = await cleaned(page);
     await idle(page);
-  }
-  const [one, two] = await colorsAt(page, PAIRS);
-  expect(Math.abs(one[2] - two[2])).toBeGreaterThan(70);
-  expect(model.tiles).toHaveLength(ALL);
+    expect(model.tiles).toHaveLength(ALL);
+    await limitMemory(page, 40 * 1024 * 1024);
+    await page.waitForTimeout(1500);
+    for (const strength of [60, 30]) {
+      await setValues(page, stepId, { strength });
+      await idle(page);
+    }
+    const [one, two] = await colorsAt(page, PAIRS);
+    expect(Math.abs(one[2] - two[2])).toBeGreaterThan(70);
+    expect(model.tiles).toHaveLength(ALL);
+  };
+
+  test.describe('and room on the disk', () => {
+    // More of it than a private window has on a small machine.
+    test.use({ diskProfile: true });
+    test('it goes there and comes back, not to the model again', async ({
+      page,
+    }) => {
+      await again(page, await noiseModel(page));
+    });
+  });
+
+  test('and no room on the disk either, what the photo uses stays', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      navigator.storage.estimate = async () => ({ quota: 1, usage: 1 });
+    });
+    await again(page, await noiseModel(page));
+  });
 });
 
 test('a cutout over it looks once at each size, not at every tile', async ({

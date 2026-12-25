@@ -1,4 +1,5 @@
 import { createCanvas } from './canvas';
+import { drewNow } from './drew';
 import { assetTableBytes, letGoAssetTables } from './gpu/asset-tables';
 import {
   letGoPooledPictures,
@@ -349,9 +350,15 @@ export function trim() {
     retire([bitmap]);
   }
   // The newest strokes' drawings, and last what models drew that has no
-  // room on the disk: minutes of work.
+  // room on the disk: minutes of work, so not what photos use as they are.
   total -= letGoStrokeDrawings(total - memoryBudget);
-  if (total > memoryBudget) letGoModelPictures(total - memoryBudget, true);
+  if (total <= memoryBudget) return;
+  const inUse = new Set(
+    all.flatMap((photo) =>
+      Object.values(drewNow(photo)).flatMap((drew) => Object.values(drew)),
+    ),
+  );
+  letGoModelPictures(total - memoryBudget, { inUse });
 }
 
 const isStep = (entry: { bitmap: ImageBitmap | null }): entry is Entry =>

@@ -247,14 +247,38 @@ export function letGoSparePictures(): number {
   return freed;
 }
 
+/** Those a photo used last: a layer's at full size and on the smaller copy. */
+const AT_HAND = 2;
+
+/** The pictures each photo used last, whose layers may be about to read them. */
+function atHand(): Set<ModelPicture> {
+  const latest = [...pictures.values()].sort((a, b) => b.used - a.used);
+  const left = new Map<object, number>();
+  return new Set(
+    latest.filter(({ photos }) =>
+      [...photos].reduce((any, photo) => {
+        const more = left.get(photo) ?? AT_HAND;
+        left.set(photo, more - 1);
+        return any || more > 0;
+      }, false),
+    ),
+  );
+}
+
 /**
  * Lets go of up to `bytes` of what photos hold, the least recently used
  * first: read back from their file or the scratch, where they go now when
  * there is room. `anyway`: those with no such place too, which the model
- * then draws again.
+ * then draws again, but for those a photo's layers use as it is (`inUse`)
+ * or used last: a layer that lost its picture before it was drawn would
+ * have the model draw it without end.
  */
-export function letGoModelPictures(bytes: number, anyway = false): number {
+export function letGoModelPictures(
+  bytes: number,
+  anyway?: { inUse: ReadonlySet<string> },
+): number {
   let freed = 0;
+  const near = anyway ? atHand() : null;
   const scratch = scratchNow();
   let room = scratch?.free() ?? 0;
   const oldest = [...pictures.values()].sort((a, b) => a.used - b.used);
@@ -263,11 +287,13 @@ export function letGoModelPictures(bytes: number, anyway = false): number {
       if (freed >= bytes) return freed;
       if (!kept.data) continue;
       const again = (kept === picture.whole && picture.file) || kept.spill;
+      const lost =
+        anyway && !anyway.inUse.has(picture.key) && !near?.has(picture);
       if (!again && scratch && room >= kept.bytes) {
         room -= kept.bytes;
         toScratch(kept, scratch);
         freed += kept.bytes;
-      } else if (again || anyway) {
+      } else if (again || lost) {
         kept.data = null;
         freed += kept.bytes;
       }

@@ -101,15 +101,28 @@ describe('what a model drew of a picture', () => {
     expect(modelPictureBytes()).toBe(0);
   });
 
-  it('stays in memory when the disk has no room, until there is no other way', async () => {
+  it('stays in memory when the disk has no room, but for what no layer reads now', async () => {
     useScratch(disk(10).scratch);
-    const mine = modelPicture(key(), SIZE, photo);
-    keepWhole(mine, bytes(3));
+    const [undone, used, copy, full] = [1, 2, 3, 4].map((value) => {
+      const picture = modelPicture(key(), SIZE, photo);
+      keepWhole(picture, bytes(value));
+      return picture;
+    });
+    // At work still: its pieces are as dear.
+    const other = {};
+    const atWork = modelPicture(key(), SIZE, other);
+    keepPiece(atWork, 0, bytes(5, 30));
     expect(letGoModelPictures(1e6)).toBe(0);
-    expect((await wholeOf(mine))?.[0]).toBe(3);
-    letGoModelPictures(1e6, true);
-    expect(await wholeOf(mine)).toBeNull();
-    expect(isWhole(mine)).toBe(false);
+    expect((await wholeOf(undone))?.[0]).toBe(1);
+    for (const each of [used, copy, full]) modelPicture(each.key, SIZE);
+    letGoModelPictures(1e6, { inUse: new Set([used.key]) });
+    expect(await wholeOf(undone)).toBeNull();
+    expect(isWhole(undone)).toBe(false);
+    for (const [i, each] of [used, copy, full].entries()) {
+      expect((await wholeOf(each))?.[0]).toBe(i + 2);
+    }
+    expect((await pieceOf(atWork, 0))?.[0]).toBe(5);
+    letGoOfPictures(other);
   });
 
   it('is written as a file and read back from it, by its name alone', async () => {
