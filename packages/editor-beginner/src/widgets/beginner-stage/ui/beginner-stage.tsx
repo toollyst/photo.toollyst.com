@@ -23,6 +23,7 @@ import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { lookAt } from '../../../shared/model/looking';
 import { ClippingMarks } from './clipping-marks';
+import { PaintedArea } from './painted-area';
 import { SelectionEdge } from './selection-edge';
 import { SelectionSaid } from './selection-said';
 
@@ -138,6 +139,10 @@ export function BeginnerStage({
             </span>
           </p>
           <ClippingMarks
+            photo={photo}
+            away={still || cropping || edit.overInput || edit.firstLooking}
+          />
+          <PaintedArea
             photo={photo}
             away={still || cropping || edit.overInput || edit.firstLooking}
           />

@@ -2,19 +2,31 @@ import { stepZone } from '@photo/doc';
 import {
   type HeldTool,
   msg,
+  type ReadThing,
   selectOne,
   type ToolStageProps,
   usePhotoStore,
 } from '@photo/editor';
 import {
+  BoxIcon,
   CircleDashedIcon,
   LassoIcon,
   MagnetIcon,
+  MountainIcon,
   PentagonIcon,
   SquareDashedIcon,
+  UsersIcon,
+  WandIcon,
 } from 'lucide-react';
 
-import { AreaOptions, AreaRow, AreaRowEnd, type Way } from '../ui/area-options';
+import {
+  AreaOptions,
+  AreaRow,
+  AreaRowEnd,
+  FinderOptions,
+  type Way,
+} from '../ui/area-options';
+import { FindStage } from '../ui/find-stage';
 import { OutlineStage } from '../ui/outline-stage';
 import { ShapeStage } from '../ui/shape-stage';
 import { canClose, closeOutline } from './select';
@@ -48,6 +60,22 @@ const areaTool = (
   onTake: showPhoto,
 });
 
+/** One that finds what is pressed; its id is its feature's. */
+const findTool = (
+  thing: ReadThing,
+  tool: Pick<HeldTool, 'id' | 'name' | 'icon' | 'keys'>,
+): HeldTool => ({
+  ...tool,
+  kind: 'held',
+  group: 'area',
+  on: 'photo',
+  finds: true,
+  Options: ({ photoId }) => <FinderOptions photoId={photoId} thing={thing} />,
+  Row: AreaRow,
+  Stage: ({ photoId }) => <FindStage photoId={photoId} thing={thing} />,
+  onTake: showPhoto,
+});
+
 /** One drawn point by point, which waits until it is closed. */
 const outlineTool = (
   way: 'lasso' | 'polygon' | 'magnetic',
@@ -62,7 +90,7 @@ const outlineTool = (
   finish: closeOutline(tool.id),
 });
 
-/** The tools that select a part of the photo by hand, one tile for all. */
+/** The tools that select a part of the photo by hand, one tile for all: those that draw it, then those that find it. */
 export const AREA_TOOLS: readonly HeldTool[] = [
   areaTool('rect', {
     id: 'select-rect',
@@ -94,6 +122,30 @@ export const AREA_TOOLS: readonly HeldTool[] = [
     id: 'magnetic-lasso',
     name: msg('Magnetic lasso'),
     icon: MagnetIcon,
+    keys: [],
+  }),
+  findTool('people', {
+    id: 'select-people',
+    name: msg('People'),
+    icon: UsersIcon,
+    keys: [],
+  }),
+  findTool('object', {
+    id: 'select-object',
+    name: msg('Object'),
+    icon: BoxIcon,
+    keys: ['shift+w'],
+  }),
+  findTool('color', {
+    id: 'select-color',
+    name: msg('Color'),
+    icon: WandIcon,
+    keys: [],
+  }),
+  findTool('depth', {
+    id: 'depth-range',
+    name: msg('Depth'),
+    icon: MountainIcon,
     keys: [],
   }),
 ];

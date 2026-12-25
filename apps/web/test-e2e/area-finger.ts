@@ -28,7 +28,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 640;
 const pieces = (page: Page) => page.locator('[data-first-point]');
 const loupe = (page: Page) => page.locator('[data-loupe]');
 
-async function hand(page: Page) {
+export async function hand(page: Page) {
   const device = await page.context().newCDPSession(page);
   const touch = (type: string, touchPoints: Spot[]) =>
     device.send('Input.dispatchTouchEvent', {
@@ -88,8 +88,8 @@ async function hand(page: Page) {
 }
 type Hand = Awaited<ReturnType<typeof hand>>;
 
-/** The tool in hand of the five, taken from the photo's tools or changed for another. */
-async function pick(page: Page, { on }: Hand, name: string) {
+/** The tool in hand of the group, taken from the photo's tools or changed for another. */
+export async function pick(page: Page, { on }: Hand, name: string) {
   const { editor, column } = ui(page);
   if (!(await areaStage(page).count())) {
     await on(

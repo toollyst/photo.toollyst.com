@@ -1,7 +1,7 @@
 import { areaHolds, isOutlineArea, renderEngine } from '@photo/engine';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
-import { isUndrawable, maskKey, useHeldMasks } from './masks';
+import { isUndrawn, maskKey, useHeldMasks, useUndrawn } from './masks';
 import { type By, pushBetween } from './pushed';
 
 /** The mask of what a photo has selected now, or the one it was pushed from; undefined until it is there. */
@@ -38,7 +38,7 @@ export function selectionHolds(
       const held = heldNow(photoId);
       if (asked) return true;
       if (!held) {
-        if (!isUndrawable(area)) return false;
+        if (!isUndrawn(photoId, area)) return false;
         resolve(false);
         asked = true;
         return true;
@@ -54,6 +54,7 @@ export function selectionHolds(
     if (ask()) return;
     const stop = [
       useHeldMasks.subscribe(() => ask() && done()),
+      useUndrawn.subscribe(() => ask() && done()),
       // What was selected went meanwhile: the press is on none.
       usePhotoStore.subscribe(({ photos }) => {
         if (photos[photoId]?.area) return;

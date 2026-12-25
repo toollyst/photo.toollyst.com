@@ -782,7 +782,7 @@ test('a drag on what is selected, or the arrows, move its edge alone, one undo e
   });
   const soft = await maskOf(page);
   await edgeThere(page);
-  await expect(title(page)).toHaveText('Selection');
+  await expect(title(page)).toHaveText('Selection · Color');
   await pull(page, [await at(page, 330, 220), await at(page, 30, 220)]);
   const pushed = await maskOf(page);
   expect(pushed?.box?.[0]).toBe((soft?.box?.[0] ?? 0) - 300);
@@ -1002,15 +1002,14 @@ for (const korean of [false, true]) {
         });
       const photo = await photoBox(page);
       const place = await under();
-      const tools = column.locator('[data-bar] section').first();
-      const count = await tools
-        .locator('> div')
-        .first()
-        .locator('button')
-        .count();
-      expect(count).toBe(5);
-      for (let i = 0; i < count; i++) {
-        await tools.locator('> div').first().locator('button').nth(i).click();
+      const drawn = column
+        .getByRole('toolbar', {
+          name: korean ? '그려서 고르기' : 'Draw what to select',
+        })
+        .getByRole('button');
+      await expect(drawn).toHaveCount(5);
+      for (let i = 0; i < 5; i++) {
+        await drawn.nth(i).click();
         await settle(page);
         expect(await under(), `tool ${i} at ${width}`).toEqual(place);
         expect(await photoBox(page)).toEqual(photo);

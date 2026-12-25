@@ -14,18 +14,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import { ChevronDownIcon } from 'lucide-react';
-import type { ComponentType } from 'react';
+import { type ComponentType, Fragment } from 'react';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
 
+import { toolsIn } from '../../../shared/lib/tool-order';
 import { useStill } from '../../../shared/lib/use-still';
 import { openSheet, toolWithOptions } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
 import { TargetName } from './title';
-import { ToolRow, toolsIn } from './tool-row';
+import { ToolRow } from './tool-row';
 
 const ROW = 'flex h-13 items-center gap-2 px-3';
 
@@ -51,18 +53,25 @@ function ToolName({ photoId, tool }: { photoId: string; tool: HeldTool }) {
         <ChevronDownIcon className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-max">
-        {all.map((each) => {
+        {all.map((each, index) => {
           const Own = each.icon;
           return (
-            <DropdownMenuItem
-              key={each.id}
-              data-tool={each.id}
-              onClick={() => each.id !== tool.id && pressTool(photoId, each.id)}
-              className="pointer-coarse:min-h-11"
-            >
-              <Own />
-              {t(each.name)}
-            </DropdownMenuItem>
+            <Fragment key={each.id}>
+              {/* Those that find stand apart from those drawn with. */}
+              {index && each.finds !== all[index - 1].finds ? (
+                <DropdownMenuSeparator />
+              ) : null}
+              <DropdownMenuItem
+                data-tool={each.id}
+                onClick={() =>
+                  each.id !== tool.id && pressTool(photoId, each.id)
+                }
+                className="pointer-coarse:min-h-11"
+              >
+                <Own />
+                {t(each.name)}
+              </DropdownMenuItem>
+            </Fragment>
           );
         })}
       </DropdownMenuContent>
@@ -98,12 +107,13 @@ export function PhoneRow({
       <div className={className}>
         <section data-bar={tool.id} aria-label={t(tool.name)} className={ROW}>
           <ToolName photoId={photo.id} tool={tool} />
-          {End ? (
+          {/* More than fits slides, beside what stays. */}
+          {End || tool.finds ? (
             <>
               <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 scrollbar-none">
                 <tool.Row photoId={photo.id} />
               </div>
-              <End photoId={photo.id} />
+              {End ? <End photoId={photo.id} /> : null}
             </>
           ) : (
             <tool.Row photoId={photo.id} />

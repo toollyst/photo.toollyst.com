@@ -46,11 +46,11 @@ export const editorBeginner: Messages = {
 
   // features/cut-out, features/crop-tool, features/erase-tool
   Square: '정사각형',
-  'Keeps the person and clears the background.':
-    '인물은 남기고 배경을 지웁니다.',
+  'Keeps the subject, a person, an animal or a thing, and clears the background.':
+    '사람, 동물, 물건 같은 피사체만 남기고 배경을 지웁니다.',
   'What Cut out does': '오려내기 설명',
   'How Erase works': '지우기 설명',
-  'Cut out the person': '인물 오려내기',
+  'Cut out the subject': '피사체 오려내기',
   'Bring the background back': '배경 되돌리기',
   'Paint over what should go. The gap fills in from around it.':
     '지울 곳을 칠하세요. 빈 곳은 주변 모습으로 채워집니다.',
@@ -81,6 +81,55 @@ export const editorBeginner: Messages = {
     '고를 때 본 것이 없어져 경계가 보이지 않습니다.',
   'No pixel of the photo is in it by half or more, so no line shows round it.':
     '절반 넘게 고른 픽셀이 사진에 없어 경계가 보이지 않습니다.',
+  'The model that finds it is not on this device ({size}), so no line shows round it.':
+    '이것을 찾는 모델({size})이 이 기기에 없어 경계가 보이지 않습니다.',
+  'Download and show it': '받아서 보이기',
+  'It couldn’t be found on this device, so no line shows round it.':
+    '이 기기에서 찾지 못해 경계가 보이지 않습니다.',
+
+  // features/area-tools, what is found in the photo
+  'Pick on the photo': '사진에서 고르기',
+  'Enter puts a cross on the photo, and Enter again picks what is there. The arrow keys move it.':
+    'Enter를 누르면 사진에 십자가 놓이고, 다시 누르면 그 자리의 것을 고릅니다. 방향키로 옮깁니다.',
+  'Draw what to select': '그려서 고르기',
+  'Find and select': '찾아서 고르기',
+  'Find what you press': '눌러서 찾기',
+  Object: '물체',
+  Person: '사람',
+  'Paint before you press': '미리 칠하기',
+  Part: '부분',
+  'How much of it': '얼마나 고를지',
+  'It couldn’t be found on this device.': '이 기기에서 찾지 못했습니다.',
+  'Person {number}': '사람 {number}',
+  Everyone: '모두',
+  'No person was found. Press them with Object, or drag a box round them.':
+    '사람을 찾지 못했습니다. 물체 도구로 누르거나 상자로 두르세요.',
+  'Parts of them': '사람의 부위',
+  Tolerance: '허용 범위',
+  'Reach of a ready color': '준비된 색의 허용 범위',
+  'A range of light': '밝기 범위',
+  Skin: '피부',
+  'Only what is joined': '이어진 곳만',
+  'Ready colors': '준비된 색',
+  Darkest: '가장 어두운 곳',
+  Lightest: '가장 밝은 곳',
+  Nearest: '가까운 쪽',
+  Farthest: '먼 쪽',
+  'Whole person': '몸 전체',
+  'Face skin': '얼굴 피부',
+  'Body skin': '몸 피부',
+  Hair: '머리카락',
+  Clothes: '옷',
+  Eyebrows: '눈썹',
+  'Eye whites': '흰자',
+  Irises: '눈동자',
+  Lips: '입술',
+  Teeth: '치아',
+  'It couldn’t be downloaded. Check the connection and try again.':
+    '받지 못했습니다. 연결을 확인하고 다시 해 보세요.',
+  Downloading: '받는 중',
+  'Waiting for the last search to finish…': '앞의 찾기가 끝나기를 기다리는 중…',
+  'Reading the photo…': '사진을 읽는 중…',
 
   // features/add-items, widgets/add-sheet
   Shapes: '도형',

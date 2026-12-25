@@ -1,7 +1,7 @@
 import type { Rect } from '@photo/engine';
 
 import { type Photo, usePhotoStore } from '../../../entities/photo';
-import { isUndrawable, maskKey, useHeldMasks } from './masks';
+import { maskKey, type Undrawn, useHeldMasks, useUndrawnOf } from './masks';
 import { pushBetween } from './pushed';
 
 /** The box round what is selected, by half or more, as its mask tells. */
@@ -10,8 +10,8 @@ export type SelectionBox = {
   box: Rect | null;
   /** It is of what is selected now, not of what was until its own mask is there. */
   current: boolean;
-  /** What it was selected by is gone. */
-  lost: boolean;
+  /** Why there is no line round it, nor a box. */
+  undrawn: Undrawn | null;
 };
 
 /** The part of a box that is on a picture. */
@@ -28,11 +28,10 @@ function onPicture(box: Rect, width: number, height: number): Rect | null {
 /** `SelectionBox` of a photo on the screen, for as long as something is selected; null until it is known. */
 export function useSelectionBox(photoId: string): SelectionBox | null {
   const area = usePhotoStore((s): Photo['area'] => s.photos[photoId]?.area);
-  const held = useHeldMasks((s) =>
-    area && isUndrawable(area) ? 'lost' : s[maskKey(photoId, 'photo')],
-  );
+  const held = useHeldMasks((s) => s[maskKey(photoId, 'photo')]);
+  const undrawn = useUndrawnOf(photoId, 'photo', area);
+  if (undrawn) return { box: null, current: true, undrawn };
   if (!area || !held) return null;
-  if (held === 'lost') return { box: null, current: true, lost: true };
   const { bounds, width, height } = held.mask;
   // Pushed since: the box goes with it.
   const by = pushBetween(held.area, area);
@@ -45,6 +44,6 @@ export function useSelectionBox(photoId: string): SelectionBox | null {
         height,
       ),
     current: !!by,
-    lost: false,
+    undrawn: null,
   };
 }

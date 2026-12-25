@@ -70,6 +70,8 @@ test('lists what works on what is selected, and what else that could be', async 
   expect(await listed(page)).toEqual([
     'auto-settings',
     'lens-profile',
+    'select-subject',
+    'select-sky',
     'select-all',
     'add-artboard',
     'stamp',
@@ -207,15 +209,17 @@ test('a part of the photo selected: all but it, and nothing, and nothing yet tha
   await page.getByRole('menuitem', { name: 'Selection' }).click();
   await expect(title).toHaveText('Selection');
 
-  // What finds an area and what uses one come with their own items.
+  // What uses an area comes with its own item; what finds one is the photo's.
   await column(page).getByRole('button', { name: 'All features' }).click();
   expect(await listed(page)).toEqual(['invert-area', 'deselect']);
   await page.keyboard.press('Escape');
   await onThePhoto(page, 0.95, 0.95);
   await column(page).getByRole('button', { name: 'All features' }).click();
   const all = await listed(page);
+  for (const id of ['select-subject', 'select-sky']) {
+    expect(all).toContain(id);
+  }
   for (const id of [
-    'select-sky',
     'delete-area',
     'mask-from-area',
     'copy-area',

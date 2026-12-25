@@ -76,6 +76,8 @@ export function AreaSurface({
   onPress,
   onHover,
   onEnter,
+  finds = false,
+  cursor,
   children,
 }: {
   photoId: string;
@@ -86,6 +88,10 @@ export function AreaSurface({
   onHover: (now: Hover | null) => void;
   /** Enter with the cross there. */
   onEnter: (at: XY) => void;
+  /** The tool finds what is pressed: on what is selected too, which a drag never pushes. */
+  finds?: boolean;
+  /** The pointer, in place of the cross that says how the next shape combines. */
+  cursor?: string;
   /** What it draws, over the photo. */
   children?: ReactNode;
 }) {
@@ -103,7 +109,7 @@ export function AreaSurface({
   const area = usePhotoStore((s) => s.photos[photoId]?.area);
   const view = useStageView((s) => s.views[photoId]);
   const change = useShownChange(photoId);
-  const pushes = !!area && !waiting && change === 'replace';
+  const pushes = !finds && !!area && !waiting && change === 'replace';
 
   useStageFocus(surface);
 
@@ -259,11 +265,17 @@ export function AreaSurface({
         ref={surface}
         type="button"
         data-area-stage
-        aria-label={t('Draw on the photo')}
-        aria-description={t(
-          'Enter puts a cross on the photo and draws with it. The arrow keys move it.',
-        )}
-        style={{ cursor: over ? 'move' : CURSORS[change] }}
+        aria-label={finds ? t('Pick on the photo') : t('Draw on the photo')}
+        aria-description={
+          finds
+            ? t(
+                'Enter puts a cross on the photo, and Enter again picks what is there. The arrow keys move it.',
+              )
+            : t(
+                'Enter puts a cross on the photo and draws with it. The arrow keys move it.',
+              )
+        }
+        style={{ cursor: over ? 'move' : (cursor ?? CURSORS[change]) }}
         className="peer absolute -inset-[100vmax] touch-none appearance-none bg-transparent outline-none select-none"
         onPointerDown={(event) => {
           if (event.button !== 0 || !event.isPrimary) return;

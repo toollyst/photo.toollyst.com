@@ -1,4 +1,10 @@
-import { SELECT, type Tool, type ToolGroup, tools } from '@photo/editor';
+import {
+  type HeldTool,
+  SELECT,
+  type Tool,
+  type ToolGroup,
+  tools,
+} from '@photo/editor';
 
 /** The dock's groups of tools that make something: a tile each. */
 const MAKING: readonly ToolGroup[] = ['draw', 'type', 'measure'];
@@ -13,6 +19,10 @@ export const PHOTO_GROUPS: readonly ToolGroup[] = [
 
 const inGroup = (group: ToolGroup): Tool[] =>
   tools().filter((tool) => tool.group === group);
+
+/** The tools of a group kept in hand. */
+export const toolsIn = (group: ToolGroup): HeldTool[] =>
+  inGroup(group).filter((tool): tool is HeldTool => tool.kind === 'held');
 
 /**
  * The tools that have a tile on the dock: every one that points, and of

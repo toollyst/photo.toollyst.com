@@ -319,6 +319,39 @@ export const editorShell: Messages = {
   'Find the same person across your photos': '여러 사진에서 같은 사람 찾기',
   'The model stopped. Try again.': '모델이 멈췄습니다. 다시 해 보세요.',
 
+  // features/area-selection: what is found in the photo
+  'A model finds the subject. It downloads once, {size}. The photo stays on this device.':
+    '피사체를 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
+  'Ready to find the subject': '피사체를 찾을 준비가 됐습니다',
+  'No subject was found': '피사체를 찾지 못했습니다',
+  'Press a thing with Object, or draw round it.':
+    '물체 도구로 누르거나 둘레를 그리세요.',
+  'Finding the color…': '색을 찾는 중…',
+  'A model finds the sky. It downloads once, {size}. The photo stays on this device.':
+    '하늘을 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
+  'Ready to find the sky': '하늘을 찾을 준비가 됐습니다',
+  'No sky was found': '하늘을 찾지 못했습니다',
+  'Press it with Color, or draw round it.':
+    '색 도구로 누르거나 둘레를 그리세요.',
+  'Models find people and their faces. They download once, {size}. The photo stays on this device.':
+    '사람과 얼굴을 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
+  'Ready to find people': '사람을 찾을 준비가 됐습니다',
+  'No person was found there': '사람을 찾지 못했습니다',
+  'Press them with Object, or drag a box round them.':
+    '물체 도구로 누르거나 상자로 두르세요.',
+  'A model finds what you press. It downloads once, {size}. The photo stays on this device.':
+    '누른 물체를 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
+  'Ready to find objects': '물체를 찾을 준비가 됐습니다',
+  'Nothing was found there': '거기서는 찾지 못했습니다',
+  'Press on the thing itself, or drag a box round it.':
+    '물건 위를 누르거나 상자로 두르세요.',
+  'No such color is in the photo': '사진에 그런 색이 없습니다',
+  'Finding how far things are…': '깊이를 찾는 중…',
+  'A model finds how far things are. It downloads once, {size}. The photo stays on this device.':
+    '깊이를 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
+  'Ready to select by depth': '깊이로 고를 준비가 됐습니다',
+  'Nothing is that far': '그만큼 떨어진 곳이 없습니다',
+
   // widgets/luts: the LUTs the person keeps
   'Reading {name}…': '{name} 읽는 중…',
   'Adding LUTs…': 'LUT 넣는 중…',

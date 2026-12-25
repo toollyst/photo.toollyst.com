@@ -24,16 +24,12 @@ const RUNS = 'https://found-run.test';
 
 export type FoundModel = 'subject' | 'sky' | 'depth' | 'encoder' | 'decoder';
 
-const runtime = (
-  hold: Partial<Record<FoundModel, number>>,
-  fail: readonly FoundModel[],
-) => `
+const runtime = (hold: Partial<Record<FoundModel, number>>) => `
 export const env = { wasm: {} };
 export class Tensor {
   constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
 }
 const HOLD = ${JSON.stringify(hold)};
-const FAIL = ${JSON.stringify(fail)};
 const tell = (what) => fetch('${RUNS}/' + what, { mode: 'no-cors' }).catch(() => {});
 const S = 256;
 const MEAN = [0.485, 0.456, 0.406];
@@ -175,7 +171,8 @@ export const InferenceSession = {
     const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
     const found = MODELS[id];
     if (!found) throw new Error('no model');
-    if (FAIL.includes(found.name)) throw new Error('The model did not open.');
+    const opens = await (await fetch('${RUNS}/' + found.name + '/opens')).text();
+    if (opens !== 'yes') throw new Error('The model did not open.');
     if (found.weights) {
       const [data] = options.externalData ?? [];
       if (data?.path !== found.weights || !data.data.length) throw new Error('no weights');
@@ -217,33 +214,34 @@ export async function standInFoundModels(
   const runs: Record<FoundModel, number> = none();
   const ended: Record<FoundModel, number> = none();
   const context = page.context();
+  let failing = fail;
   await context.route(`${RUNS}/**`, (route) => {
     const [name, what] = new URL(route.request().url()).pathname
       .slice(1)
-      .split('/');
-    (what === 'started' ? runs : ended)[name as FoundModel]++;
-    return route.fulfill({
-      status: 204,
-      headers: { 'Access-Control-Allow-Origin': '*' },
-    });
+      .split('/') as [FoundModel, string];
+    const headers = { 'Access-Control-Allow-Origin': '*' };
+    if (what === 'opens') {
+      const body = failing.includes(name) ? 'no' : 'yes';
+      return route.fulfill({ headers, body });
+    }
+    (what === 'started' ? runs : ended)[name]++;
+    return route.fulfill({ status: 204, headers });
   });
-  /** How the runtime is served now: a test may bring a failed model back. */
-  let now = { hold, fail };
   await context.route(
     'https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**',
     (route) =>
       route.fulfill({
         contentType: 'text/javascript',
         headers: { 'Access-Control-Allow-Origin': '*' },
-        body: runtime(now.hold, now.fail),
+        body: runtime(hold),
       }),
   );
   return {
     runs,
     ended,
-    /** What the runtime does when it is next loaded. */
-    serve: (next: typeof now) => {
-      now = next;
+    /** Which models don't open from now on: one that failed is brought back. */
+    failing: (next: readonly FoundModel[]) => {
+      failing = next;
     },
   };
 }

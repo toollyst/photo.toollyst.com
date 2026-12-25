@@ -8,6 +8,7 @@ import {
   useProposalStore,
   useSelectionMask,
   useStageView,
+  useUndrawnOf,
 } from '@photo/editor';
 import { renderEngine } from '@photo/engine';
 import {
@@ -70,6 +71,12 @@ export function SelectionEdge({
   const { area } = overDraft ? draft : photo;
   if (area && !needed) setNeeded(true);
   const held = area ? (overDraft ? proposed : own) : null;
+  // No line is on its way for it: the one before is not its own.
+  const undrawn = !!useUndrawnOf(
+    photo.id,
+    overDraft ? 'proposal' : 'photo',
+    area,
+  );
   const view = useStageView((s) => s.views[photo.id]);
   const dragged = useShownEdge((s) =>
     s.dragged?.photoId === photo.id ? s.dragged : null,
@@ -113,7 +120,7 @@ export function SelectionEdge({
   const y = pushed.y + (dragged?.y ?? 0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, too
   useLayoutEffect(() => {
-    if (!area) {
+    if (!area || undrawn) {
       line.current?.want(null, false);
       noteEdge(photoId, undefined);
     } else if (held) {
@@ -125,9 +132,9 @@ export function SelectionEdge({
         !away,
       );
     }
-  }, [photoId, lives, needed, area, held, x, y, away, view]);
+  }, [photoId, lives, needed, area, held, undrawn, x, y, away, view]);
 
-  const shows = !!area && !away;
+  const shows = !!area && !away && !undrawn;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the new worker is told too
   useEffect(() => {
     line.current?.march(marches && shows);

@@ -17,6 +17,7 @@ import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
 import { ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
+import { toolsIn } from '../../../shared/lib/tool-order';
 import { useLayout } from '../../../shared/lib/use-layout';
 import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
@@ -30,7 +31,6 @@ import {
   FeatureRows,
   FeatureValues,
 } from './features';
-import { toolsIn } from './tool-row';
 
 /** The histogram over the photo's values, with the room round it. */
 const HISTOGRAM = '5.75rem';
@@ -45,8 +45,11 @@ export function GroupTools({
 }) {
   const t = useT();
   const all = toolsIn(tool.group);
-  // Those of the photo's values are each beside its own.
-  if (tool.group === 'color' || all.length < 2) return null;
+  // Those of the photo's values are each beside its own; the area tools say
+  // themselves which draw and which find.
+  if (tool.group === 'color' || tool.group === 'area' || all.length < 2) {
+    return null;
+  }
   return all.map((each) => (
     <BarChip
       key={each.id}

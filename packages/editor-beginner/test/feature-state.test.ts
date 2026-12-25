@@ -13,7 +13,7 @@ describe('which features the editor offers', () => {
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
-    expect(on).toHaveLength(34);
+    expect(on).toHaveLength(36);
     // The photo's values and their dropper, and the tools that draw a
     // selection: not a line in the lists too.
     expect(
@@ -27,6 +27,10 @@ describe('which features the editor offers', () => {
       'select-ellipse',
       'select-lasso',
       'magnetic-lasso',
+      'select-people',
+      'select-object',
+      'select-color',
+      'depth-range',
     ]);
   });
 
@@ -42,7 +46,7 @@ describe('which features the editor offers', () => {
       photos: on('photos'),
       area: on('area'),
     }).toEqual({
-      photo: 8,
+      photo: 10,
       text: 1,
       shape: 7,
       layer: 8,
@@ -52,9 +56,14 @@ describe('which features the editor offers', () => {
     });
   });
 
-  test('none yet that finds an area, or uses one', () => {
+  test('none yet that refines an area, or uses one', () => {
     for (const id of [
-      'select-sky',
+      'feather-area',
+      'transform-selection',
+      'decontaminate',
+      'fill-area',
+      'stroke-area',
+      'retouch-area',
       'delete-area',
       'mask-from-area',
       'copy-area',

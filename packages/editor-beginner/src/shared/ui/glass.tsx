@@ -3,7 +3,7 @@
 import { cn } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { IconButton } from '@photo/ui-fields';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 
 /** Glass over the photo: the dots show through, softly. */
 export const GLASS =
@@ -99,7 +99,7 @@ export function Swatch({
   paint: string;
   label: string;
   selected: boolean;
-  onClick: () => void;
+  onClick: (event: MouseEvent) => void;
 }) {
   return (
     <button

@@ -18,7 +18,7 @@ import {
   useColumn,
 } from '../../../shared/model/column';
 import { AddSheet } from '../../../widgets/add-sheet';
-import { BeginnerStage } from '../../../widgets/beginner-stage';
+import { BeginnerStage, FindingPill } from '../../../widgets/beginner-stage';
 import {
   BELOW,
   Column,
@@ -210,6 +210,13 @@ export function BeginnerEditor({
               className={cn('absolute inset-x-0', phone ? 'top-0' : 'bottom-0')}
             />
           ) : null}
+          <FindingPill
+            photoId={photoId}
+            className={cn(
+              'absolute left-1/2 -translate-x-1/2',
+              phone && strip ? 'top-14' : 'top-2',
+            )}
+          />
           {phone ? (
             <>
               {/* Under the sheet, out of the keyboard's way too. */}

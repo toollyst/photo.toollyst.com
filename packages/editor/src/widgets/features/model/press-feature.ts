@@ -2,6 +2,7 @@ import { getFeature } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import { failureSaid, usePhotoStore } from '../../../entities/photo';
+import { findArea } from '../../../features/area-selection';
 import type { ExposureMatch } from '../../../features/sync-settings';
 import { translate } from '../../../shared/i18n';
 import {
@@ -59,6 +60,12 @@ function toldMatched(made: readonly ExposureMatch[]) {
   });
 }
 
+/** What is found in the photo, by a press alone. */
+const FOUND: Partial<Record<FeatureId, 'subject' | 'sky'>> = {
+  'select-subject': 'subject',
+  'select-sky': 'sky',
+};
+
 /**
  * Runs feature `id` for the person who pressed it, and says how it went: it
  * is working (when that takes a while), there was nothing to change, what
@@ -71,6 +78,9 @@ export async function pressFeature<Id extends FeatureId>(
   id: Id,
   input?: FeatureInput<Id>,
 ): Promise<boolean> {
+  // A model may be wanted first, and it says for itself what it is doing.
+  const thing = FOUND[id];
+  if (thing) return (await findArea(photoId, thing, { kind: thing })) !== null;
   const title = translate(getFeature(id)?.name ?? id);
   let spoke = false;
   // The manager has no other way to ask what was said meanwhile.

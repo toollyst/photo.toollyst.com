@@ -1,6 +1,51 @@
 'use client';
 
-import { useSelectionBox, useT } from '@photo/editor';
+import {
+  drawAgain,
+  msg,
+  type Undrawn,
+  useSelectionBox,
+  useT,
+} from '@photo/editor';
+
+import { FailedCard, ModelsCard } from '../../../shared/ui/models-card';
+
+const NO_MODEL = msg(
+  'The model that finds it is not on this device ({size}), so no line shows round it.',
+);
+
+const WORDS =
+  'm-0 min-h-14 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]';
+
+/** Why no line shows round what is selected, and what brings it back. */
+function NoLine({ photoId, undrawn }: { photoId: string; undrawn: Undrawn }) {
+  const t = useT();
+  if (undrawn.why === 'gone') {
+    return (
+      <p data-area-size="" className={WORDS}>
+        {t('What it was selected by is gone, so no line shows round it.')}
+      </p>
+    );
+  }
+  return (
+    <div data-area-size="" className="py-1.5">
+      {undrawn.why === 'models' ? (
+        <ModelsCard
+          items={undrawn.items}
+          words={NO_MODEL}
+          action={t('Download and show it')}
+        />
+      ) : (
+        <FailedCard
+          words={t(
+            'It couldn’t be found on this device, so no line shows round it.',
+          )}
+          onAgain={() => drawAgain(photoId)}
+        />
+      )}
+    </div>
+  );
+}
 
 /**
  * How large what is selected is and where, in the photo's pixels, or why no
@@ -10,18 +55,14 @@ import { useSelectionBox, useT } from '@photo/editor';
 export function AreaSize({ photoId }: { photoId: string }) {
   const t = useT();
   const now = useSelectionBox(photoId);
-  const { box } = now ?? {};
+  const { box, undrawn } = now ?? {};
+  if (undrawn) return <NoLine photoId={photoId} undrawn={undrawn} />;
   if (now && !box) {
     return (
-      <p
-        data-area-size=""
-        className="m-0 min-h-14 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]"
-      >
-        {now.lost
-          ? t('What it was selected by is gone, so no line shows round it.')
-          : t(
-              'No pixel of the photo is in it by half or more, so no line shows round it.',
-            )}
+      <p data-area-size="" className={WORDS}>
+        {t(
+          'No pixel of the photo is in it by half or more, so no line shows round it.',
+        )}
       </p>
     );
   }

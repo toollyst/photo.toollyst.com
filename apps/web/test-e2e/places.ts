@@ -198,7 +198,7 @@ const CHECKS: Record<Place, Check> = {
   },
   3: async (page) => {
     const column = await openValues(page);
-    await column.getByRole('button', { name: 'Cut out the person' }).click();
+    await column.getByRole('button', { name: 'Cut out the subject' }).click();
     await expect.poll(() => toolIds(page)).toEqual(['layer:cutout']);
     await column
       .getByRole('button', { name: 'Bring the background back' })

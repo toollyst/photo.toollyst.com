@@ -27,8 +27,8 @@ export type Handle = {
   onDrag: (at: number) => void;
   /** A key: that many of its steps up, or (`across`) to the right. */
   onStep: (steps: number, across: boolean) => void;
-  /** Pressed: what it returns is called when it is let go. */
-  onPress?: (event: PointerEvent) => () => void;
+  /** Pressed: what it returns is called when it is let go, or (`done` false) called off. */
+  onPress?: (event: PointerEvent) => (done: boolean) => void;
 };
 
 /** Handles this near one another, in px, are in one place. */

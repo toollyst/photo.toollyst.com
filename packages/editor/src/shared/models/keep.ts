@@ -75,18 +75,22 @@ async function isKept(model: ModelEntry): Promise<boolean> {
   return found.every(Boolean);
 }
 
+/** Whether an item runs here without a download, and the bytes one is (of its current model). */
+export type ModelHere = { here: boolean; bytes: number };
+
 /**
- * Whether an item runs here without a download, by item: asked once
- * (`modelHere`), then kept true as models come and go.
+ * `ModelHere` by item: asked of the device once (`modelHere`), then kept
+ * true as models come and go.
  */
-export const useModelsHere = create<Record<string, boolean | undefined>>(
+export const useModelsHere = create<Record<string, ModelHere | undefined>>(
   () => ({}),
 );
 
-const noteHere = (item: string, here: boolean) => {
-  if (useModelsHere.getState()[item] !== here) {
-    useModelsHere.setState({ [item]: here });
-  }
+const noteHere = (item: string, here: boolean, current: ModelEntry) => {
+  const known = useModelsHere.getState()[item];
+  const bytes = modelBytes(current);
+  if (known?.here === here && known.bytes === bytes) return;
+  useModelsHere.setState({ [item]: { here, bytes } });
 };
 
 /** Every item's state on this device, in list order. */
@@ -102,6 +106,7 @@ export async function modelStates(): Promise<ModelState[]> {
       noteHere(
         item.id,
         onDevice.some((model) => canRun(model, can)),
+        current,
       );
       return {
         item,
@@ -128,6 +133,8 @@ function download(model: ModelEntry): Promise<Got> {
   if (running) return running.loading;
   const stop = new AbortController();
   const total = modelBytes(model);
+  // From the press on, not from its first byte.
+  note(model.item, { status: 'downloading', received: 0, total });
   const loading = (async () => {
     const got: Got = { files: [], kept: true };
     let before = 0;
@@ -152,7 +159,7 @@ function download(model: ModelEntry): Promise<Got> {
   })().then(
     (got) => {
       note(model.item, null);
-      if (got.kept) noteHere(model.item, true);
+      if (got.kept) noteHere(model.item, true, model);
       return got;
     },
     (error: unknown) => {
@@ -212,11 +219,15 @@ async function modelHereOf(
 /** Whether an item runs here without a download: asked of the device once. */
 export async function modelHere(id: string): Promise<boolean> {
   const known = useModelsHere.getState()[id];
-  if (known !== undefined) return known;
-  const { here } = await modelHereOf(itemOf(id), await deviceAbilities());
+  if (known) return known.here;
+  const can = await deviceAbilities();
+  const item = itemOf(id);
+  const { here } = await modelHereOf(item, can);
   // What came or went meanwhile knows better.
-  if (useModelsHere.getState()[id] === undefined) noteHere(id, here);
-  return useModelsHere.getState()[id] ?? here;
+  if (!useModelsHere.getState()[id]) {
+    noteHere(id, here, currentModel(item, can));
+  }
+  return useModelsHere.getState()[id]?.here ?? here;
 }
 
 /** Whether file `k` of a model is asked for: all are, or the graph's own and its weights. */
@@ -305,9 +316,16 @@ export async function removeModel(id: string): Promise<void> {
   const item = itemOf(id);
   await settled(item.id, true);
   await files().remove(modelFolder(item.id));
-  noteHere(item.id, false);
+  noteHere(item.id, false, currentModel(item, await deviceAbilities()));
   note(item.id, null);
   renderEngine.forgetModel(item.id);
+}
+
+/** Forgets that an item's download failed: it is asked for anew. */
+export function forgetFailedDownload(id: string) {
+  if (useModelDownloads.getState().downloads[id]?.status === 'failed') {
+    note(id, null);
+  }
 }
 
 /** Stops an item's download in progress. */

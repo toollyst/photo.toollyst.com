@@ -135,3 +135,49 @@ test('an area’s name: its one shape, everything, or none', () => {
   runFeature('p', 'invert-area');
   expect(name()).toBe('Selection');
 });
+
+test('an area’s name when it was found: what it is, all but the subject, or the one part of a person', () => {
+  const t = (text: string, values?: Record<string, unknown>) =>
+    text.replace(/\{(\w+)\}/g, (_, key) => String(values?.[key]));
+  const name = (shape: Parameters<typeof selectArea>[1]) => {
+    selectArea('p', shape);
+    const area = store().photos.p?.area;
+    return area && areaName(area, t as Parameters<typeof areaName>[1]);
+  };
+  const people = (person: number | null, parts: string[]) =>
+    name({ kind: 'people', person, parts } as Parameters<typeof name>[0]);
+  const subject = {
+    parts: [{ op: 'add', shape: { kind: 'subject' } }],
+    feather: 0,
+  } as const;
+  expect(name({ kind: 'sky' })).toBe('Selection · Sky');
+  expect(name({ kind: 'subject' })).toBe('Selection · Subject');
+  runFeature('p', 'invert-area');
+  const inverted = store().photos.p?.area;
+  expect(
+    inverted && areaName(inverted, t as Parameters<typeof areaName>[1]),
+  ).toBe('Selection · Background');
+  expect(
+    name({
+      kind: 'area',
+      area: { ...subject, parts: [...subject.parts], invert: true },
+    }),
+  ).toBe('Selection · Background');
+  expect(people(null, ['person'])).toBe('Selection · People');
+  expect(people(1, ['person'])).toBe('Selection · Person');
+  expect(people(1, ['hair'])).toBe('Selection · Hair');
+  expect(people(1, ['hair', 'lips'])).toBe('Selection · Person');
+  expect(
+    name({
+      kind: 'range',
+      select: 'reds',
+      colors: [],
+      fuzziness: 40,
+      low: 0,
+      high: 100,
+    }),
+  ).toBe('Selection · Color');
+  expect(name({ kind: 'depth', near: 0, far: 20, feather: 0 })).toBe(
+    'Selection · Depth',
+  );
+});

@@ -1,23 +1,39 @@
 import { msg, type Translate } from '@photo/editor';
-import type { Area } from '@photo/engine';
+import type { Area, AreaShape } from '@photo/engine';
 
-/** What a selection of one shape, as it was drawn, is called. */
-const SHAPES: Partial<Record<Area['parts'][number]['shape']['kind'], string>> =
-  {
-    rect: msg('Rectangle'),
-    ellipse: msg('Ellipse'),
-    lasso: msg('Lasso'),
-  };
+import { PART_NAMES } from './person-parts';
 
-/** The name of its one shape; null for several, all but one, or one found in the photo. */
+/** What a selection of one shape, as it was drawn or found, is called. */
+const SHAPES: Partial<Record<AreaShape['kind'], string>> = {
+  rect: msg('Rectangle'),
+  ellipse: msg('Ellipse'),
+  lasso: msg('Lasso'),
+  subject: msg('Subject'),
+  sky: msg('Sky'),
+  people: msg('People'),
+  object: msg('Object'),
+  color: msg('Color'),
+  range: msg('Color'),
+  depth: msg('Depth'),
+};
+
+/** The name of its one shape; null for several, and for all but one, unless that is the subject. */
 export function areaShape({ parts, invert }: Area): string | null {
-  if (parts.length !== 1 || invert) return null;
+  if (parts.length !== 1) return null;
   const [{ shape }] = parts;
+  if (invert) return shape.kind === 'subject' ? msg('Background') : null;
+  if (shape.kind === 'area')
+    return shape.area.invert ? areaShape(shape.area) : null;
   if (shape.kind === 'rect') {
     const { x, y, width, height } = shape.rect;
     if (x <= 0 && y <= 0 && x + width >= 1 && y + height >= 1) {
       return msg('Everything');
     }
+  }
+  if (shape.kind === 'people') {
+    const [part, more] = shape.parts;
+    if (part !== 'person' && !more) return PART_NAMES[part];
+    return shape.person === null ? (SHAPES.people ?? null) : msg('Person');
   }
   return SHAPES[shape.kind] ?? null;
 }

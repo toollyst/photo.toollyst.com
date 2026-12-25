@@ -1,0 +1,105 @@
+'use client';
+
+import { cn, type Photo, useStageView } from '@photo/editor';
+import { type PaintSurface, renderEngine } from '@photo/engine';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+import { type Painted, usePainted } from '../../../shared/model/painted';
+import { type Over, OverPicture } from '../lib/over-picture';
+
+const NOWHERE = { x: 0, y: 0 };
+
+/** How thick the line where the paint ends is, in CSS px, each side of it. */
+const REACH = 1;
+
+/**
+ * What a press would select, painted over the photo by a worker: placed
+ * here as the line round a selection is. The paint before stays until the
+ * next is there.
+ */
+export function PaintedArea({
+  photo,
+  away,
+}: {
+  photo: Photo;
+  /** Another picture than the photo's stands on the stage. */
+  away: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const over = useRef<OverPicture<Over & Painted> | null>(null);
+  /** Counts the workers that stopped: their canvases draw no more. */
+  const [lives, setLives] = useState(0);
+  const now = usePainted((s) => (s.now?.photoId === photo.id ? s.now : null));
+  /** Something was painted: until then there is no canvas for it. */
+  const [needed, setNeeded] = useState(false);
+  if (now && !needed) setNeeded(true);
+  const view = useStageView((s) => s.views[photo.id]);
+
+  useEffect(
+    () => renderEngine.selections.whenPaintLost(() => setLives((n) => n + 1)),
+    [],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: anew once its worker stopped
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || !needed) return;
+    let surface = null as PaintSurface | null;
+    const made = new OverPicture<Over & Painted>(element, (canvases) => {
+      surface = renderEngine.selections.paintSurface(canvases);
+      const own = surface;
+      return {
+        draw: (on, { answer, what, size }, edge, ratio) =>
+          own.paint(on, answer, {
+            what,
+            size,
+            view: edge,
+            // The app's own color, as this theme has it.
+            color: getComputedStyle(element).color,
+            reach: Math.max(1, Math.round(REACH * ratio)),
+          }),
+        say: (state) => {
+          element.dataset.painted = state;
+        },
+        late: true,
+      };
+    });
+    over.current = made;
+    const sizes = new ResizeObserver(() => made.look());
+    sizes.observe(element);
+    const stage = element.closest('[data-stage]');
+    if (stage) sizes.observe(stage);
+    return () => {
+      sizes.disconnect();
+      made.close();
+      surface?.close();
+      over.current = null;
+    };
+  }, [photo.id, lives, needed]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, too
+  useLayoutEffect(() => {
+    over.current?.want(
+      now && {
+        ...now,
+        name: `${now.answer.id} ${JSON.stringify(now.what)}`,
+        by: NOWHERE,
+        current: true,
+      },
+      !away,
+    );
+  }, [photo.id, lives, needed, now, away, view]);
+
+  return (
+    <div
+      ref={box}
+      aria-hidden="true"
+      // What it is now, the paint says from then on.
+      data-painted="none"
+      className={cn(
+        'pointer-events-none absolute inset-0 text-brand',
+        away && 'invisible',
+      )}
+    />
+  );
+}

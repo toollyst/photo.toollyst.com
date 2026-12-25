@@ -198,11 +198,11 @@ describe('the models on this device', () => {
 
   it('remembers whether the item can run without a download, as it comes and goes', async () => {
     expect(await modelHere('tests')).toBe(false);
-    expect(useModelsHere.getState().tests).toBe(false);
+    expect(useModelsHere.getState().tests?.here).toBe(false);
     await downloadModel('tests');
-    expect(useModelsHere.getState().tests).toBe(true);
+    expect(useModelsHere.getState().tests?.here).toBe(true);
     await removeModel('tests');
-    expect(useModelsHere.getState().tests).toBe(false);
+    expect(useModelsHere.getState().tests?.here).toBe(false);
     // What a layer needed and got is here too.
     await modelFor('tests');
     expect(await modelHere('tests')).toBe(true);

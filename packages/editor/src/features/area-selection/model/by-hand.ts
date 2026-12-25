@@ -1,15 +1,23 @@
 import {
   type AreaChange,
+  changePick,
   clearArea,
   type Edit,
   invertArea,
   nudgeArea,
+  type Prepared,
+  retakeFlow,
   selectArea as selectShape,
 } from '@photo/doc';
-import type { Area, AreaShape, SelectionMask } from '@photo/engine';
+import type { Area, AreaShape, ObjectTake, SelectionMask } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import {
+  layerFrame,
+  type Photo,
+  photoPorts,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { backOf, keepBack } from '../../../shared/tools';
 import { type By, notePush, pushOf } from './pushed';
@@ -34,13 +42,13 @@ const drawn = new Map<string, { area: Area; key: string; had: boolean }>();
 /** Makes an edit of the selection by hand, one undo of its own; the undo's key, or null when nothing changed. */
 function byHand(
   photoId: string,
-  make: (photo: Photo) => Edit<unknown> | null,
+  make: (photo: Photo, others: string[]) => Edit<unknown> | null,
 ): string | null {
   const before = photoOf(photoId)?.area;
   handsSoFar += 1;
   const own = `area:hand:${handsSoFar}`;
-  usePhotoStore.getState().edit(photoId, (photo) => {
-    const edit = make(photo);
+  usePhotoStore.getState().edit(photoId, (photo, others) => {
+    const edit = make(photo, others);
     return edit && { ...edit, key: own, mergeAnyTime: true };
   });
   const area = photoOf(photoId)?.area;
@@ -58,6 +66,38 @@ export const selectByHand = (
   change: AreaChange,
 ): string | null =>
   byHand(photoId, (photo) => selectShape(photo, shape, change));
+
+/** Selects what was found in the photo (`pickFlow`), as a shape drawn is. */
+export const pickByHand = (
+  photoId: string,
+  make: Prepared<unknown>['make'],
+): string | null => byHand(photoId, make);
+
+/**
+ * Changes values of what was selected last (`changePick`): it alone, where
+ * it is. `press` names a drag of one: all of it is one undo.
+ */
+export const changePicked = (
+  photoId: string,
+  values: Record<string, unknown>,
+  press?: string,
+) =>
+  usePhotoStore.getState().edit(photoId, (photo) => {
+    const edit = changePick(photo, values);
+    return (
+      edit &&
+      (press ? { ...edit, key: `area:${press}`, mergeAnyTime: true } : edit)
+    );
+  });
+
+/** Takes a part of the thing pressed on last, all of it, or between (`retakeFlow`). */
+export async function retakePicked(photoId: string, take: ObjectTake) {
+  const photo = photoOf(photoId);
+  if (!photo) return;
+  const made = await retakeFlow(photo, take, photoPorts(photoId));
+  if ('problem' in made) return;
+  usePhotoStore.getState().edit(photoId, made.make);
+}
 
 /** Selects all but what is selected. */
 export const invertByHand = (photoId: string): boolean =>

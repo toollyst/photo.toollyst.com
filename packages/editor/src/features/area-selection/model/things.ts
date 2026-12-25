@@ -1,0 +1,116 @@
+import { type AreaShape, areaModelItems } from '@photo/engine';
+
+import { msg } from '../../../shared/i18n';
+
+/*
+ * What a hand has found in the photo, and what the screen says of finding
+ * it: whole sentences, as each reads in its language.
+ */
+
+export type Thing =
+  | 'subject'
+  | 'background'
+  | 'sky'
+  | 'people'
+  | 'object'
+  | 'color'
+  | 'depth'
+  /** The photo's own layer that keeps its subject alone: the same model, and the same way to it. */
+  | 'cut-out';
+
+type Words = {
+  /** While a model looks. */
+  finding: string;
+  /** What the model is for, how large, and that the photo stays here. */
+  model: string;
+  /** The model came, and nothing waits for it any more. */
+  ready: string;
+  /** Nothing of it is there, and what else can be done. */
+  none: string;
+  instead?: string;
+};
+
+const SUBJECT: Words = {
+  finding: msg('Finding the subject…'),
+  model: msg(
+    'A model finds the subject. It downloads once, {size}. The photo stays on this device.',
+  ),
+  ready: msg('Ready to find the subject'),
+  none: msg('No subject was found'),
+  instead: msg('Press a thing with Object, or draw round it.'),
+};
+
+const COLOR = msg('Finding the color…');
+
+export const THINGS: Record<Thing, Words> = {
+  subject: SUBJECT,
+  background: SUBJECT,
+  'cut-out': SUBJECT,
+  sky: {
+    finding: msg('Finding the sky…'),
+    model: msg(
+      'A model finds the sky. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find the sky'),
+    none: msg('No sky was found'),
+    instead: msg('Press it with Color, or draw round it.'),
+  },
+  people: {
+    finding: msg('Finding people…'),
+    model: msg(
+      'Models find people and their faces. They download once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find people'),
+    none: msg('No person was found there'),
+    instead: msg('Press them with Object, or drag a box round them.'),
+  },
+  object: {
+    finding: msg('Finding the object…'),
+    model: msg(
+      'A model finds what you press. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find objects'),
+    none: msg('Nothing was found there'),
+    instead: msg('Press on the thing itself, or drag a box round it.'),
+  },
+  color: {
+    finding: COLOR,
+    model: COLOR,
+    ready: COLOR,
+    none: msg('No such color is in the photo'),
+  },
+  depth: {
+    finding: msg('Finding how far things are…'),
+    model: msg(
+      'A model finds how far things are. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to select by depth'),
+    none: msg('Nothing is that far'),
+  },
+};
+
+const KIND: Record<Exclude<Thing, 'color'>, AreaShape['kind']> = {
+  subject: 'subject',
+  background: 'subject',
+  'cut-out': 'subject',
+  sky: 'sky',
+  people: 'people',
+  object: 'object',
+  depth: 'depth',
+};
+
+const ITEMS = Object.fromEntries(
+  Object.entries(KIND).map(([thing, kind]) => [
+    thing,
+    areaModelItems({
+      parts: [{ op: 'add', shape: { kind } as AreaShape }],
+      feather: 0,
+      invert: false,
+    }),
+  ]),
+) as Record<Thing, string[]>;
+
+/** The items of the models that find it; none for a color. */
+export const itemsOf = (thing: Thing): readonly string[] =>
+  ITEMS[thing] ?? NONE;
+const NONE: readonly string[] = [];

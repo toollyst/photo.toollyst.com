@@ -42,6 +42,8 @@ export type HeldTool = ToolBase & {
   kind: 'held';
   /** What it works on: the photo itself, or what is selected. */
   on: 'photo' | 'selected';
+  /** It finds what it is about in the photo, where its group's others draw it: they stand apart. */
+  finds?: true;
   /** Not for a finger, which has another way (two fingers move the view). */
   mouseOnly?: boolean;
   /** Its options, in place of the values of what is selected. */

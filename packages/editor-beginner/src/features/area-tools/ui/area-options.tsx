@@ -3,8 +3,13 @@
 import {
   dropPieces,
   finishPieces,
+  itemsOf,
   msg,
   pressFeature,
+  type ReadThing,
+  useFinding,
+  useHeldTool,
+  useModelsNeed,
   usePhotoStore,
   usePieces,
   useT,
@@ -22,13 +27,17 @@ import {
   SlidersHorizontalIcon,
   SquareXIcon,
 } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 
 import { openOptions } from '../../../shared/model/column';
 import { BarTile } from '../../../shared/ui/glass';
+import { keysOf } from '../lib/drag-on-stage';
+import { FINDERS, pressFind } from '../model/find';
 import { type Fit, setAreaOptions, useAreaTools } from '../model/options';
 import { canClose } from '../model/select';
 import { ChangeButtons } from './change-buttons';
+import { FindOptions } from './find-options';
+import { FINDS, ToolRows } from './tool-rows';
 
 /** What a tool draws with: a box, or an outline bit by bit. */
 export type Way = 'rect' | 'ellipse' | 'lasso' | 'polygon' | 'magnetic';
@@ -148,6 +157,19 @@ function EdgeRow() {
   );
 }
 
+/** Whether something can't be found before the person says so: its model is not here, or it failed. */
+function useAsksForModel(photoId: string): boolean {
+  const stuck = useFinding(
+    ({ now }) =>
+      now?.photoId === photoId &&
+      (now.stage === 'models' || now.stage === 'failed'),
+  );
+  const finds = FINDERS[useHeldTool(photoId)];
+  const need = useModelsNeed(finds ? itemsOf(finds) : NONE);
+  return stuck || need.state === 'missing' || need.state === 'failed';
+}
+const NONE: readonly string[] = [];
+
 /** Lets the points go, or closes them. */
 function OutlineRow({ photoId }: { photoId: string }) {
   const t = useT();
@@ -176,9 +198,25 @@ function OutlineRow({ photoId }: { photoId: string }) {
   );
 }
 
+/** The options of a tool that finds: the ways to select, how it combines, then its own. */
+export const FinderOptions = ({
+  photoId,
+  thing,
+}: {
+  photoId: string;
+  thing: ReadThing;
+}) => (
+  <div className="grid grid-cols-1 gap-3">
+    <ToolRows photoId={photoId} finds={thing} />
+    <ChangeButtons photoId={photoId} />
+    <FindOptions photoId={photoId} thing={thing} />
+  </div>
+);
+
 /**
- * An area tool's options: what the next shape does to the selection, its
- * edge, then what is the tool's own, in as much room whichever tool it is.
+ * The options of one that draws: the ways to select, what the next shape
+ * does to the selection, its edge, then what is the tool's own, in as much
+ * room whichever tool it is.
  */
 export function AreaOptions({ photoId, way }: { photoId: string; way: Way }) {
   const t = useT();
@@ -186,6 +224,7 @@ export function AreaOptions({ photoId, way }: { photoId: string; way: Way }) {
   const id = useId();
   return (
     <div className="grid grid-cols-1 gap-3">
+      <ToolRows photoId={photoId} finds={null} />
       <ChangeButtons photoId={photoId} />
       <div className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11">
         <label
@@ -211,14 +250,28 @@ export function AreaOptions({ photoId, way }: { photoId: string; way: Way }) {
   );
 }
 
-/** The same in a phone's row, the rest of its options in a sheet. */
+/** The same in a phone's row, the rest of its options in a sheet: up by itself when a model is asked for. */
 export function AreaRow({ photoId }: { photoId: string }) {
   const t = useT();
   const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
   const tile = 'shrink-0 pointer-coarse:size-11';
+  const asks = useAsksForModel(photoId);
+  useEffect(() => {
+    if (asks) openOptions(photoId);
+  }, [asks, photoId]);
   return (
     <>
       <ChangeButtons photoId={photoId} />
+      {FINDS.map(({ thing, name, icon: Icon }) => (
+        <BarTile
+          key={thing}
+          data-find={thing}
+          label={t(name)}
+          onClick={(event) => void pressFind(photoId, thing, keysOf(event))}
+          icon={<Icon className="size-4" />}
+          className={tile}
+        />
+      ))}
       <BarTile
         label={t('Options')}
         onClick={() => openOptions(photoId)}

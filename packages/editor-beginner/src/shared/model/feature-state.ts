@@ -56,6 +56,8 @@ export const FEATURE_STATE = {
   'select-all': 'on',
   'invert-area': 'on',
   deselect: 'on',
+  'select-subject': 'on',
+  'select-sky': 'on',
 
   'camera-raw': 'screen',
   'pick-white-balance': 'screen',
@@ -64,17 +66,15 @@ export const FEATURE_STATE = {
   'select-ellipse': 'screen',
   'select-lasso': 'screen',
   'magnetic-lasso': 'screen',
+  // Those that find what is pressed.
+  'select-people': 'screen',
+  'select-object': 'screen',
+  'select-color': 'screen',
+  'depth-range': 'screen',
 
   straighten: 'S-15',
 
   'history-brush': 'S-18',
-
-  'select-subject': 'S-21',
-  'select-sky': 'S-21',
-  'select-people': 'S-21',
-  'select-object': 'S-21',
-  'select-color': 'S-21',
-  'depth-range': 'S-21',
 
   'feather-area': 'S-22',
   'transform-selection': 'S-22',

@@ -2,6 +2,8 @@ import { areaLooks, type PhotoDocument } from '@photo/doc';
 import {
   type Area,
   type AreaDraw,
+  areaLayerIds,
+  areaModelItems,
   isAreaAlone,
   renderEngine,
   type SelectionMask,
@@ -17,6 +19,7 @@ import {
   type Photo,
   usePhotoStore,
 } from '../../../entities/photo';
+import { modelHere, useModelsHere } from '../../../shared/models';
 import { useTools } from '../../../shared/tools';
 import { settleDrawn } from './by-hand';
 import { pushBetween } from './pushed';
@@ -28,7 +31,8 @@ import { pushBetween } from './pushed';
  * is asked of the render worker, one at a time for a photo: what changes
  * meanwhile (a value dragged, another selection) is asked for once, as it
  * is when the answer is in and the photo rests. A model may run for each,
- * and what was asked is never called back.
+ * and what was asked is never called back; one that is not on this device
+ * is not downloaded only to show a line (`useUndrawn` says so).
  */
 
 type Document = Pick<PhotoDocument, 'steps' | 'groups' | 'area'>;
@@ -46,6 +50,28 @@ export const useHeldMasks = create<Record<string, HeldMask | undefined>>(
 
 export const maskKey = (photoId: string, of: MaskOf) => `${of} ${photoId}`;
 
+/** Why what is selected has no mask, so no line shows round it. */
+export type Undrawn = {
+  area: Area;
+  why: /** A layer it looks at was removed. */
+    | 'gone'
+    /** The model that finds it is not on this device. */
+    | 'models'
+    /** It could not be found, or drawn: it is asked again when the person says so. */
+    | 'failed';
+  /** The items of the models it takes. */
+  items: readonly string[];
+};
+
+/** The selections that have none now, by what they are of (`maskKey`). */
+export const useUndrawn = create<Record<string, Undrawn | undefined>>(
+  () => ({}),
+);
+
+/** Whether what is selected on a photo has no mask, and none is on its way. */
+export const isUndrawn = (photoId: string, area: Area) =>
+  useUndrawn.getState()[maskKey(photoId, 'photo')]?.area === area;
+
 /** A selection being pushed is drawn anew once it has rested this long: its line moves meanwhile. */
 const REST_MS = 200;
 
@@ -58,8 +84,9 @@ type Watch = {
   since: number;
   /** What the mask held was drawn from. */
   drawn: string | null;
-  /** What couldn't be drawn: not asked again. */
+  /** What couldn't be drawn, and why: not asked again until the person says so, or it is let go. */
   failed: string | null;
+  why: Undrawn['why'];
   asking: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
   closed: boolean;
@@ -67,16 +94,85 @@ type Watch = {
 
 const watches = new Map<string, Watch>();
 
-/** Selections whose mask couldn't be drawn (what one looks at is gone, say). */
-const undrawable = new WeakSet<Area>();
-export const isUndrawable = (area: Area) => undrawable.has(area);
+/** Why what a photo (or what is proposed of it) has selected has no mask, while rendering; null when it has one, or it is on its way. */
+export const useUndrawnOf = (
+  photoId: string,
+  of: MaskOf,
+  area: Area | null | undefined,
+): Undrawn | null =>
+  useUndrawn((s) => {
+    const undrawn = s[maskKey(photoId, of)];
+    return area && undrawn?.area === area ? undrawn : null;
+  });
+
+/** A mask already drawn as something was found: of the selection made of it. */
+let offered: {
+  photoId: string;
+  area: Area;
+  wanted: string;
+  mask: SelectionMask;
+} | null = null;
 
 /** Everything a selection's mask is drawn from, by name: another name, another mask. */
 const madeOf = (document: Document, area: Area, { width, height }: Size) =>
   `${width}×${height} ${stableStringify(isAreaAlone(area) ? area : areaLooks(document, area))}`;
 
+/** The mask of what is selected now is this one, handed over: it isn't drawn again. */
+export function offerMask(photoId: string, area: Area, mask: SelectionMask) {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (offered) renderEngine.selections.letGo(offered.mask);
+  offered = photo
+    ? {
+        photoId,
+        area,
+        wanted: madeOf(photo, area, layerFrame(photo)),
+        mask,
+      }
+    : null;
+  if (!offered) renderEngine.selections.letGo(mask);
+}
+
+/** The mask offered for a watch, if it is what is wanted. */
+function takeOffered(
+  { photoId, of }: Watch,
+  area: Area,
+  wanted: string,
+): SelectionMask | null {
+  if (of !== 'photo' || offered?.photoId !== photoId) return null;
+  const { mask, area: its, wanted: made } = offered;
+  offered = null;
+  if (its === area && made === wanted) return mask;
+  renderEngine.selections.letGo(mask);
+  return null;
+}
+
+/** Notes that a selection has no mask, and why; the one before it goes: its line and size are not this one's. */
+function lose(watch: Watch, area: Area, why: Undrawn['why']) {
+  hold(watch, undefined, null);
+  const key = maskKey(watch.photoId, watch.of);
+  const before = useUndrawn.getState()[key];
+  if (before?.area === area && before.why === why) return;
+  useUndrawn.setState({ [key]: { area, why, items: areaModelItems(area) } });
+}
+
+/** Whether a layer the selection looks at is not there any more. */
+function isGone({ steps, groups }: Document, area: Area) {
+  return areaLayerIds(area).some(
+    (id) => !groups?.[id] && !steps.some((step) => step.id === id),
+  );
+}
+
+/** Whether the models it takes are on this device; undefined until that is known. */
+function modelsHere(area: Area): boolean | undefined {
+  const here = areaModelItems(area).map(
+    (item) => useModelsHere.getState()[item]?.here,
+  );
+  return here.includes(undefined) ? undefined : !here.includes(false);
+}
+
 function hold(watch: Watch, held: HeldMask | undefined, drawn: string | null) {
   const key = maskKey(watch.photoId, watch.of);
+  if (useUndrawn.getState()[key]) useUndrawn.setState({ [key]: undefined });
   const before = useHeldMasks.getState()[key];
   watch.drawn = drawn;
   if (before === held) return;
@@ -106,7 +202,11 @@ function look(watch: Watch) {
   const { photos, computing } = usePhotoStore.getState();
   const photo = photos[photoId];
   const area = document?.area;
-  if (!photo || !document || !area) return hold(watch, undefined, null);
+  if (!photo || !document || !area) {
+    // Let go of: selected again, it is looked for again.
+    watch.failed = null;
+    return hold(watch, undefined, null);
+  }
   // The photo's pixels are on their way, or still change under the hand.
   const alone = isAreaAlone(area);
   if (!alone) {
@@ -121,7 +221,23 @@ function look(watch: Watch) {
     if (held.area !== area) hold(watch, { ...held, area }, wanted);
     return;
   }
-  if (wanted === watch.failed) return;
+  const given = takeOffered(watch, area, wanted);
+  if (given) {
+    hold(watch, { area, mask: given }, wanted);
+    settleDrawn(photoId, area, given);
+    return;
+  }
+  // The same as what failed, selected anew or brought back: said of it too.
+  if (wanted === watch.failed) return lose(watch, area, watch.why);
+  const here = modelsHere(area);
+  if (here === undefined) {
+    void Promise.all(areaModelItems(area).map(modelHere)).then(
+      () => look(watch),
+      () => undefined,
+    );
+    return;
+  }
+  if (!here) return lose(watch, area, 'models');
   const rest = watch.since + REST_MS - performance.now();
   if (held && rest > 0 && pushBetween(held.area, area)) {
     watch.timer = setTimeout(() => look(watch), rest);
@@ -141,14 +257,24 @@ function look(watch: Watch) {
           renderEngine.selections.letGo(mask);
           return;
         }
+        if (!mask.bounds && isGone(document, area)) {
+          renderEngine.selections.letGo(mask);
+          watch.failed = wanted;
+          watch.why = 'gone';
+          lose(watch, area, 'gone');
+          return;
+        }
         hold(watch, { area, mask }, wanted);
         if (of === 'photo') settleDrawn(photoId, area, mask);
       },
-      () => {
+      (error: unknown) => {
+        console.warn(error);
+        const now = watch.document;
         watch.failed = wanted;
-        undrawable.add(area);
-        // Whoever waits for it is told there is none.
-        useHeldMasks.setState({});
+        watch.why = isGone(document, area) ? 'gone' : 'failed';
+        // Something else is selected by now, or nothing: that is looked at next.
+        if (watch.closed || now?.area !== area) return;
+        lose(watch, area, watch.why);
       },
     )
     .finally(() => {
@@ -157,12 +283,26 @@ function look(watch: Watch) {
     });
 }
 
+/** Asks again for what couldn't be drawn: Try again. */
+export function drawAgain(photoId: string) {
+  const watch = watches.get(maskKey(photoId, 'photo'));
+  if (!watch) return;
+  watch.failed = null;
+  look(watch);
+}
+
 let hearing = false;
 
-/** Once the worker that kept the masks stopped, they are drawn again. */
+/** Once the worker that kept the masks stopped, they are drawn again; so is what waited for a model that came. */
 function hearLost() {
   if (hearing) return;
   hearing = true;
+  useModelsHere.subscribe(() => {
+    for (const watch of watches.values()) {
+      const undrawn = useUndrawn.getState()[maskKey(watch.photoId, watch.of)];
+      if (undrawn?.why === 'models') look(watch);
+    }
+  });
   renderEngine.selections.whenLost(() => {
     for (const watch of watches.values()) {
       useHeldMasks.setState({ [maskKey(watch.photoId, watch.of)]: undefined });
@@ -182,6 +322,7 @@ export function watchMask(photoId: string, of: MaskOf) {
     since: 0,
     drawn: null,
     failed: null,
+    why: 'failed',
     asking: false,
     timer: undefined,
     closed: false,

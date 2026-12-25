@@ -7,6 +7,7 @@ import {
   isRawPhoto,
   type Photo,
   pressFeature,
+  type Thing,
   type Translate,
   takeTool,
   toolCommand,
@@ -17,7 +18,7 @@ import {
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { WandSparklesIcon } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { type ComponentProps, Fragment, type ReactNode, useState } from 'react';
 
 import {
   type FeatureForm,
@@ -35,9 +36,16 @@ import {
   leaveViews,
   openView,
 } from '../../../shared/model/opened-view';
+import { ThingCard } from '../../../shared/ui/thing-card';
 
 /** Of the photo itself, before its values: not a second time under them. */
 const BEFORE = ['auto-settings'] as const;
+
+/** What a press finds in the photo: it says under itself what it needs, and one looked for after another takes its place. */
+const FOUND: Partial<Record<string, Thing>> = {
+  'select-subject': 'subject',
+  'select-sky': 'sky',
+};
 
 /** Runs features one at a time: a press while one runs does nothing. */
 function usePress(photoId: string) {
@@ -48,6 +56,7 @@ function usePress(photoId: string) {
     if (running) return;
     const form = featureFormOf(id);
     if (form) return openView(photoId, id);
+    if (FOUND[id]) return void pressFeature(photoId, id);
     setRunning(id);
     await (id === 'match-exposure'
       ? pressFeature(photoId, id, { to: others })
@@ -137,25 +146,30 @@ function Groups({
   const { running, press, others } = usePress(photo.id);
   return groups.map(({ id, label, features }) => (
     <Group key={id} name={t(label)}>
-      {features.map((feature) => (
-        <Button
-          key={feature.id}
-          variant="ghost"
-          data-feature={feature.id}
-          aria-busy={running === feature.id}
-          onClick={() => press(feature.id as FeatureId)}
-          className={cn(ROW, 'flex-col items-start justify-center gap-0.5')}
-        >
-          <span className="whitespace-nowrap">
-            {saidOf(feature, others, t)}
-          </span>
-          {described ? (
-            <p className="m-0 text-xs whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">
-              {t(feature.description)}
-            </p>
-          ) : null}
-        </Button>
-      ))}
+      {features.map((feature) => {
+        const thing = FOUND[feature.id];
+        return (
+          <Fragment key={feature.id}>
+            <Button
+              variant="ghost"
+              data-feature={feature.id}
+              aria-busy={running === feature.id}
+              onClick={() => press(feature.id as FeatureId)}
+              className={cn(ROW, 'flex-col items-start justify-center gap-0.5')}
+            >
+              <span className="whitespace-nowrap">
+                {saidOf(feature, others, t)}
+              </span>
+              {described ? (
+                <p className="m-0 text-xs whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">
+                  {t(feature.description)}
+                </p>
+              ) : null}
+            </Button>
+            {thing ? <ThingCard photoId={photo.id} things={[thing]} /> : null}
+          </Fragment>
+        );
+      })}
     </Group>
   ));
 }

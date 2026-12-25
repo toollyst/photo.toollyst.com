@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { openGroup } from './column';
 import {
+  bringCutoutModel,
   callTool,
   expect,
   expectNoCutText,
@@ -162,13 +163,14 @@ test('the photo’s light and color, its settings always there, and Reset in one
   await expect(selectionBar).toHaveAttribute('data-bar', 'effect');
 });
 
-test('the person is cut out, and the background brought back, from the photo’s first button', async ({
+test('the subject is cut out, and the background brought back, from the photo’s first button', async ({
   page,
 }) => {
   await stubCutoutModel(page);
+  await bringCutoutModel(page);
   const { selectionBar } = ui(page);
   await selectionBar
-    .getByRole('button', { name: 'Cut out the person' })
+    .getByRole('button', { name: 'Cut out the subject' })
     .click();
   const ids = async () =>
     stepsOf((await read(page)).layers).map((row) => row.toolId);

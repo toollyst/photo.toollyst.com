@@ -2,10 +2,7 @@
 
 import {
   cn,
-  type HeldTool,
-  type ToolGroup,
   toolCommand,
-  tools,
   useHeldTool,
   useKeyLabels,
   useT,
@@ -13,14 +10,8 @@ import {
 } from '@photo/editor';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { PHOTO_GROUPS } from '../../../shared/lib/tool-order';
+import { PHOTO_GROUPS, toolsIn } from '../../../shared/lib/tool-order';
 import { BarTile } from '../../../shared/ui/glass';
-
-/** The tools of a group kept in hand. */
-export const toolsIn = (group: ToolGroup): HeldTool[] =>
-  tools().filter(
-    (tool): tool is HeldTool => tool.kind === 'held' && tool.group === group,
-  );
 
 /**
  * The tools that work on the photo: a tile for each group that has any,
