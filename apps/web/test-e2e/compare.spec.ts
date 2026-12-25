@@ -226,6 +226,8 @@ test('the button held shows the photo as it was; pressed, the two are one by a l
   await open(page);
   await openGroup(page, 'Light');
   await fill(page, 'Exposure', 60);
+  // Another value between: the drag of this one below is an undo of its own however soon it is.
+  await fill(page, 'Contrast', 5);
   await drawnNow(page);
   const button = compareButton(page);
   const stage = ui(page).stage;

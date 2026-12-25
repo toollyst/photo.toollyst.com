@@ -100,6 +100,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'select',
       'hand',
       'brush',
+      'history-brush',
       'text',
       'test',
       'select-rect',

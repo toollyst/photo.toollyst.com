@@ -16,7 +16,8 @@ import {
   whileHeld,
 } from './compare';
 import { fill } from './develop';
-import { call, colorsAt, type Point } from './engine/agent';
+import { call, colorsAt, type Point, standInLibRaw } from './engine/agent';
+import { H, light, RAW, values16, valuesOf, W } from './engine/develop';
 import { startWithEveryModel } from './engine/every-model';
 import { drawn, idle } from './engine/kept';
 import { expect, openWithPicker, settle, test, ui } from './fixtures';
@@ -219,6 +220,41 @@ test.describe('of what models drew', () => {
     await holdBefore(page);
     await page.keyboard.up('Backslash');
     expect(every.runs).toEqual(cut);
+  });
+
+  test('a RAW developed and enlarged is what the camera saw, made larger and no more', async ({
+    page,
+  }) => {
+    const every = await startWithEveryModel(page);
+    await standInLibRaw(page, W, H, values16(light));
+    await page.goto('/');
+    await openWithPicker(page, [RAW]);
+    await idle(page);
+    // As the camera saw it, and larger.
+    const larger = await put(page, 'layer:resize', {
+      mode: 'scale',
+      scale: 200,
+      smoothing: 'high',
+    });
+    await selectPhoto(page);
+    await drawnNow(page);
+    const plain = await bytesOf(nowOn(page));
+    await call(page, 'remove', { photoId: null, id: larger.stepId });
+    await put(page, 'layer:upscale', { factor: '2' });
+    await idle(page);
+    await selectPhoto(page);
+    await openGroup(page, 'Light');
+    await fill(page, 'Exposure', 1);
+    await expect
+      .poll(async () => (await valuesOf(page, 'layer:raw'))?.exposure)
+      .toBe(1);
+    await idle(page);
+    expect(await bytesOf(nowOn(page))).not.toBe(plain);
+    const runs = { ...every.runs };
+    await holdBefore(page);
+    expect(await bytesOf(lookOn(page).locator('canvas').last())).toBe(plain);
+    await page.keyboard.up('Backslash');
+    expect(every.runs).toEqual(runs);
   });
 
   test('painted back over an enlarging it is what the model drew, and what it drew before the noise was taken out', async ({

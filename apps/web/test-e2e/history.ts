@@ -61,7 +61,11 @@ export const said = async (page: Page) =>
     .allTextContents();
 
 /** The photo's steps, as an agent reads them. */
-export const stepsOf = async (page: Page) =>
-  JSON.stringify(
-    (await call(page, 'get_photo', { photoId: null, detail: 'layers' })).steps,
-  );
+export async function stepsOf(page: Page) {
+  const { canvas, layers } = await call(page, 'get_photo', {
+    photoId: null,
+    detail: 'layers',
+  });
+  if (!layers) throw new Error('no layers to read');
+  return JSON.stringify({ canvas, layers });
+}

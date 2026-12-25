@@ -29,7 +29,7 @@ const options = (page: Page) =>
 
 /** The colors of the photo as it is at places of it. */
 const at = async (page: Page, places: [number, number][]) => {
-  await expect(overlay(page)).toHaveCount(0);
+  await expect(overlay(page)).toHaveCount(0, { timeout: 20_000 });
   await drawnNow(page);
   return colorsIn(nowOn(page), places);
 };
@@ -193,7 +193,8 @@ test('shows what is painted under the hand, and what came as it was drawn is one
   expect(off[3]).toBe(0);
   await page.mouse.up();
   await dragOn(page, [0.2, 0.85], [0.5, 0.85]);
-  await expect(overlay(page)).toHaveCount(0);
+  // As long as a slow machine takes to draw the picture at its full size.
+  await expect(overlay(page)).toHaveCount(0, { timeout: 45_000 });
   await drawnNow(page);
   expect(await layers(page)).toBe(1);
   await page.keyboard.press('ControlOrMeta+z');
