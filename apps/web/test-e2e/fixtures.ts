@@ -627,11 +627,14 @@ export async function stubDenoiseModel(
   {
     ran,
     also = [],
+    kept = true,
   }: {
     /** Hears each tile (and other models' runs), and holds it until it answers. */
     ran?: (run: ModelRun) => Promise<void> | void;
     /** Other items' models kept beside it. */
     also?: string[];
+    /** The noise model is on the device already; else it is to be downloaded (`standInDownloads`). */
+    kept?: boolean;
   } = {},
 ) {
   await standInOnnx(page, 0, 0, ran);
@@ -640,7 +643,8 @@ export async function stubDenoiseModel(
     downloads.count++;
     return route.fulfill({ status: 404, body: '' });
   });
-  await keepModelFiles(page, ['denoise', ...also].flatMap(keptItem));
+  const items = [...(kept ? ['denoise'] : []), ...also];
+  await keepModelFiles(page, items.flatMap(keptItem));
   return { downloads };
 }
 

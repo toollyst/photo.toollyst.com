@@ -1041,6 +1041,7 @@ export {
   type RunResult,
   renderEngine,
 } from './render/client';
+export { previewScaleOf } from './render/copy-sizes';
 export {
   PDF_MAX_PAGE_SIDE,
   type PdfImage,
@@ -1069,6 +1070,7 @@ export type {
   FrameKey,
   MarkedView,
   MaskBytes,
+  ModelPictures,
   NestedBoard,
   OutputReport,
   ParityResult,

@@ -227,8 +227,11 @@ export async function exportedFile(
   {
     place = true,
     several = false,
+    answers = true,
   }: {
     place?: boolean;
+    /** What models drew for the layers goes into a project file (`projectFile`). */
+    answers?: boolean;
     /** One of several photos' files: what is said names the photo. */
     several?: boolean;
   } = {},
@@ -238,7 +241,9 @@ export async function exportedFile(
       'bits is for the image file or psd: leave format null, or ask for psd.',
     );
   }
-  if (format === 'project') return projectFile(photoId, { place });
+  if (format === 'project') {
+    return projectFile(photoId, { place, answers });
+  }
   const made = await madeFile(photoId, saveFor, format, bits);
   // Layer comps, data sets and slices draw their own; swatches draw nothing.
   const smaller = ['comps', 'sets', 'slices', 'ase'].includes(format ?? '')

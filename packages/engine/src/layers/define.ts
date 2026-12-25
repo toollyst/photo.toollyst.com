@@ -256,9 +256,15 @@ export type RenderContext = {
   /**
    * How far a long layer is, in pieces done of all of them (a model's
    * tiles), and the seconds left once that can be told: shown with its
-   * status and told to agents waiting on it.
+   * status (`message`, when it is another now) and told to agents waiting
+   * on it.
    */
-  progress: (done: number, total: number, left?: number) => void;
+  progress: (
+    done: number,
+    total: number,
+    left?: number,
+    message?: string,
+  ) => void;
   /**
    * Throws when what this layer computes is no longer wanted: its values
    * changed, it was removed, or the photo closed. A long layer calls it
@@ -334,6 +340,13 @@ export type Desk = {
   seen: (whole: Size) => PixelBox | null;
   /** What is over it runs a model again for each picture under it: nothing unfinished is drawn for that. */
   heavyAbove: () => boolean;
+  /**
+   * It is drawn with all of a picture a model drew, by the key that is kept
+   * under (`render/model-pictures.ts`), of the photo at full size or of its
+   * smaller copy: kept with the photo, so it isn't drawn again when that is
+   * opened.
+   */
+  drew: (picture: { key: string; size: 'full' | 'copy' }) => void;
   /** The picture under it at full size, when this drawing is a smaller copy's and that one is there. */
   original: () => Promise<ImageBitmap> | null;
 };

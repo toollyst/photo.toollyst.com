@@ -99,7 +99,17 @@ export {
   useStepPicture,
   useStepPictureNow,
 } from './lib/step-picture';
-export { useRenderedDocument } from './lib/use-rendered-document';
+export {
+  type Drawing,
+  useRenderedDocument,
+} from './lib/use-rendered-document';
+export {
+  answersForSnapshot,
+  answersOf,
+  forgetAnswers,
+  onAnswers,
+  openWithAnswers,
+} from './model/answers';
 export {
   type AssetOrigin,
   addAsset,

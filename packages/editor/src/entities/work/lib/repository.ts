@@ -27,6 +27,7 @@ import { byEdited, readWorkRecord } from './record';
  *   works/<id>/snapshots.json     its snapshots (savedSnapshots), if any
  *   works/<id>/thumb              a small picture of the result
  *   works/<id>/assets/<asset id>  pixels its layers draw (pasted, baked)
+ *   works/<id>/answers/<key>      what models drew for its layers
  * Never the photo: the record refers to it. The record is written last, so
  * a work only counts once everything it names is in place.
  */
@@ -147,6 +148,29 @@ export async function writeWork({
     }
   }
 }
+
+const answerPath = (id: string, key: string) => `${dirOf(id)}/answers/${key}`;
+
+/**
+ * What a model drew for a work's layers, by its key; null when it isn't
+ * there: a write the disk had no room for leaves an empty file on the web.
+ */
+export async function readWorkAnswer(
+  id: string,
+  key: string,
+): Promise<File | null> {
+  const file = await files().read(answerPath(id, key));
+  return file?.size ? file : null;
+}
+
+export const hasWorkAnswer = async (id: string, key: string) =>
+  !!(await files().size(answerPath(id, key)));
+
+export const writeWorkAnswer = (id: string, key: string, file: Blob) =>
+  files().write(answerPath(id, key), file);
+
+export const removeWorkAnswer = (id: string, key: string) =>
+  files().remove(answerPath(id, key));
 
 export const removeWorkFiles = (id: string) => files().remove(dirOf(id));
 

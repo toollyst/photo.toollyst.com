@@ -1,10 +1,12 @@
 import { forgetSpill, reading, retire } from './cache';
+import { drewNow } from './drew';
 import { encodeOutput } from './export/output';
 import { showPart } from './part';
 import { chainsOf, failuresOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import type { StepJob, WorkerMessage } from './protocol';
 import { cameMore } from './screen';
+import { sourceOf } from './sources';
 import {
   type Node,
   type PhotoState,
@@ -76,6 +78,10 @@ export async function run(
   screen.tell = (report) =>
     post({ type: 'part', photoId, revision, report }, [report.picture]);
   screen.redraw = (box, all) => cameMore(photo, box, all);
+  screen.drew = (pictures) =>
+    post({ type: 'drew', photoId, revision: photo.revision, pictures });
+  const drawn = drewNow(photo);
+  if (Object.keys(drawn).length) screen.drew(drawn);
   const ids = new Set(steps.map((step) => step.id));
   for (const [id, entry] of photo.previews) {
     if (ids.has(id)) continue;
@@ -95,22 +101,32 @@ export async function run(
     retire([entry.bitmap]);
     forgetSpill(entry.spill);
   }
-  // Steps that didn't change report right away; the rest as they are kept.
-  // Ones computed before (an undo) report as they were.
-  steps.forEach((step, index) => {
-    const entry = photo.steps.get(step.id);
-    const report =
-      entry?.chain === chains[index]
-        ? entry.report
-        : photo.reports.get(chains[index]);
-    if (report) photo.tell?.(report);
-  });
-
   const chain = chains.at(-1) ?? 'source';
   const cached = photo.output?.chain === chain ? photo.output : null;
   const changed = steps.some(
     (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
   );
+  if (!cached && changed && preview && !photo.size) {
+    // Run as it opens (a proposal): whether it has a smaller copy is known
+    // once it is read. One that can't be fails below, as ever.
+    await sourceOf(photo).catch(() => {});
+    if (!live()) return;
+  }
+  const copyFirst = !cached && changed && preview && previewScale(photo) < 1;
+  // Steps that didn't change report right away; the rest as they are kept.
+  // Ones computed before (an undo) report as they were, or, where a smaller
+  // copy comes first, once their pixels are here again: it shows till then.
+  steps.forEach((step, index) => {
+    const entry = photo.steps.get(step.id);
+    const report =
+      entry?.chain === chains[index]
+        ? entry.report
+        : copyFirst
+          ? null
+          : photo.reports.get(chains[index]);
+    if (report) photo.tell?.(report);
+  });
+
   // What a step says goes to the run that wants it now: a long step this
   // run started may carry on for the next one (`stepWork`).
   const telling: Pick<Work, 'status' | 'progress' | 'preview'> = {
@@ -121,17 +137,18 @@ export async function run(
         revision: photo.revision,
         message: text,
       }),
-    progress: (done, total, left) =>
+    progress: (done, total, left, message) =>
       post({
         type: 'status',
         photoId,
         revision: photo.revision,
+        message,
         progress: { done, total, ...(left === undefined ? {} : { left }) },
       }),
     preview: (report) => post({ type: 'preview', photoId, revision, report }),
   };
   screen.previewing = preview ? telling : null;
-  if (!cached && changed && preview && previewScale(photo) < 1) {
+  if (copyFirst) {
     // At 100 % and over, what is on the screen first, in the photo's own
     // pixels; the smaller copy once the edits settle.
     let seen = false;

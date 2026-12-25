@@ -3,6 +3,7 @@ import type { Desk } from '../layers/define';
 import { jobRunsAgain } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
 import { previewScaleOf } from './copy-sizes';
+import { noteDrew } from './drew';
 import { partReaches } from './part-rules';
 import type { PhotoState } from './state';
 
@@ -78,5 +79,7 @@ export const deskOf = (
   again: (box, all) => photo.screen?.redraw?.(box, all),
   seen: (whole) => seenOf(photo, index, whole),
   heavyAbove: () => photo.jobs.slice(index + 1).some(jobRunsAgain),
+  drew: (picture) =>
+    noteDrew(photo, photo.chains[index - 1] ?? 'source', picture),
   original: () => null,
 });

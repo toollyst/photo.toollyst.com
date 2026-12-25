@@ -274,8 +274,8 @@ export function stepWork(
     status: (text) => {
       if (wanted()) work.status(text);
     },
-    progress: (done, total, left) => {
-      if (wanted()) work.progress?.(done, total, left);
+    progress: (...how) => {
+      if (wanted()) work.progress?.(...how);
     },
     check: () => {
       if (!wanted()) throw STALE;

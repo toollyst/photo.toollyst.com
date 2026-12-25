@@ -106,7 +106,10 @@ test('the copy comes first, then full size, told as its tiles are done and how l
     expect(seen[i].done).toBeGreaterThanOrEqual(seen[i - 1].done);
   }
   expect(new Set(seen.map(({ done }) => done)).size).toBeGreaterThan(8);
-  expect(seen[0].message).toBe('Reducing noise…');
+  // Its model is opened first, and then it is at work.
+  const words = [...new Set(seen.map(({ message }) => message))];
+  expect(words.at(-1)).toBe('Reducing noise…');
+  expect(seen.find(({ done }) => done > 0)?.message).toBe('Reducing noise…');
   // How long is left can't be told by the first tile alone.
   expect(seen.find(({ done }) => done === 0)?.left).toBeUndefined();
   const told = seen.filter(({ done }) => done > 3 && done < ALL - 3);

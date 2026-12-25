@@ -1,4 +1,5 @@
 import {
+  answerKeys,
   documentAssets,
   mapSnapshotSteps,
   type PhotoDocument,
@@ -12,11 +13,12 @@ import {
   snapshotSteps,
   stepAssets,
 } from '@photo/doc';
-import { areaAssets } from '@photo/engine';
+import { areaAssets, renderEngine } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import type { DocumentPlace } from '@photo/platform';
 
 import { fileWithoutPlace } from '../../../shared/lib/file-place';
+import { answersOf, openWithAnswers } from '../model/answers';
 import { addAsset, assetBlob, setAssetOrigin } from '../model/assets';
 import { setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
@@ -93,7 +95,18 @@ async function projectPhoto(
     document: photo,
     info: place ? photo.info : photo.info && withoutLocation(photo.info),
     snapshots: photo.snapshots,
+    answers: answersOf(photo),
   };
+}
+
+/** What models drew for the photos, each as a file, those that are all here. */
+async function drawnFor(photos: readonly Photo[]) {
+  const drawn = new Map<string, Blob>();
+  for (const key of new Set(photos.map(answersOf).flatMap(answerKeys))) {
+    const file = await renderEngine.pictureFile(key).catch(() => null);
+    if (file) drawn.set(key, file);
+  }
+  return drawn;
 }
 
 /** The photos a photo's layers and snapshots read, hidden ones' too. */
@@ -107,10 +120,13 @@ const readBy = (photo: Photo) =>
  * file not found when its work opened) and photos read that aren't open
  * are left out: `missing` names what drew them. With `place` false (for an
  * AI the person keeps it from) nothing in it says where they were taken.
+ * What models drew for the layers goes in too, so it opens as it is here;
+ * with `answers` false (for an agent, which is handed no more than 20 MB)
+ * it doesn't, and is drawn again when it opens.
  */
 export async function projectFile(
   photoId: string,
-  { place = true }: { place?: boolean } = {},
+  { place = true, answers = true }: { place?: boolean; answers?: boolean } = {},
 ): Promise<{ blob: Blob; name: string; missing: string[] }> {
   const { photos } = usePhotoStore.getState();
   const photo = photos[photoId];
@@ -150,6 +166,7 @@ export async function projectFile(
     ...(await projectPhoto(photo, place)),
     id: photoId,
     assets,
+    ...(answers ? { drawn: await drawnFor([photo, ...others.values()]) } : {}),
     ...(otherPhotos.length ? { photos: Object.fromEntries(otherPhotos) } : {}),
   });
   return { blob, name: projectName(photo.name), missing: [...missing] };
@@ -224,6 +241,17 @@ export async function openProject(
         mapSnapshotSteps(snapshots, (step) => retargetStep(step, to)),
     };
   };
+  for (const [made, { answers }] of [
+    ...opened.map(([, kept, made]) => [made, kept] as const),
+    [photo, project] as const,
+  ]) {
+    if (!answers) continue;
+    const files = answerKeys(answers).flatMap((key) => {
+      const file = project.drawn?.get(key);
+      return file ? [[key, file]] : [];
+    });
+    openWithAnswers(made.id, answers, Object.fromEntries(files));
+  }
   if (from) {
     for (const [id, , made] of opened) {
       setPhotoOrigin(made.id, { kind: 'file', file: from, inProject: id });

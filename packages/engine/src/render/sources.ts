@@ -144,13 +144,16 @@ function shrunkFile(bitmap: ImageBitmap, type: string): Promise<Blob> {
   });
 }
 
+/** What models drew of a photo stays this long after it closed: the window writes it with its work. */
+const PICTURES_KEPT_MS = 60_000;
+
 export function drop(photo: PhotoState) {
   photo.dropped = true;
   photo.revision = -1;
   const bitmaps = held(photo);
   // Its pixels on the disk's scratch go with it.
   forgetSpills(photo);
-  letGoOfPictures(photo);
+  setTimeout(() => letGoOfPictures(photo), PICTURES_KEPT_MS);
   photo.source = null;
   photo.proxy = null;
   photo.steps.clear();

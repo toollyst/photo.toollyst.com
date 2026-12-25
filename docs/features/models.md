@@ -20,9 +20,18 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(얼굴·몸 다듬기
 
 ## denoise 레이어
 
-`denoise` 레이어는 모델 항목 `denoise`(SCUNet real GAN, 91 MB, WebGPU면 빠름)로 어두운 곳·높은 ISO의 노이즈와 JPEG 깍두기를 걷어 냅니다. 사진을 512 px 타일로 나눠 겹친 곳을 섞어 돌리고(업스케일과 같은 `core/tiles.ts`의 `runTiles`, `fixed`: 모델은 늘 512 × 512를 보고 작은 그림은 거울로 채움), `strength`가 입력과 섞습니다(0이면 모델을 돌리지 않음). 미리보기는 2048 사본에 모델을 돌립니다(줄인 사본도 같은 깨끗한 그림이 됨). ONNX Runtime Web은 1.30입니다(1.23의 WebGPU는 SCUNet을 못 돌림).
+`denoise` 레이어는 모델 항목 `denoise`(SCUNet real GAN, 91 MB, WebGPU면 빠름)로 어두운 곳·높은 ISO의 노이즈와 JPEG 깍두기를 걷어 냅니다. 사진을 512 px 타일로 나눠 겹친 곳을 섞어 돌리고(업스케일과 같은 `core/tiles.ts`의 `runTiles`, `fixed`: 모델은 늘 512 × 512를 보고 작은 그림은 거울로 채움), `strength`가 입력과 섞습니다(0이면 모델을 돌리지 않음). 화면 이름은 AI noise reduction / AI 노이즈 제거입니다(모델 없는 `noise-reduction`은 Noise reduction / 노이즈 감소). 타일마다 넓은 곳(약 64 px)의 평균색은 들어온 그림의 것으로 되돌립니다(`layers/denoise/color.ts`: 모델이 채널마다 2–3씩 밝혀 어두운 얼굴을 밝히면 누렇게 보였음). 미리보기는 2048 사본에 모델을 돌립니다(줄인 사본도 같은 깨끗한 그림이 됨). ONNX Runtime Web은 1.30입니다(1.23의 WebGPU는 SCUNet을 못 돌림).
 
-**긴 작업**(사용자, 2026-10-26: "긴 작업으로"): 픽셀마다 약 1.1M MAC이라 24 MP는 GPU 최대로도 13초 넘게, ONNX Runtime Web으로는 몇 분 걸려 G5의 "레이어마다 1초"에서 빠지는 하나의 예외입니다(모델과 품질은 그대로; docs/high-bit-pipeline.md §7 "G5"). 큰 사진은 2048 px 미리보기(타일 15개)가 먼저 나오고, 원본 크기(24 MP에 타일 117개)는 뒤에서 계산하며 놓은 타일 수를 말합니다: 무대의 계산 중 자리에 "Reducing noise… 12 of 117", 기다리는 에이전트에게는 그 호출의 진행 알림(`export`·`render_photo`·`check`가 끝날 때까지 기다림). 값을 바꾸거나 레이어를 지우면 다음 타일에서 멈추고 새 값으로 다시 시작하고, 위에 레이어를 더하거나 위의 슬라이더를 움직이면 멈추지 않고 이어 갑니다. 끝난 결과는 다른 단계처럼 캐시되어(메모리 예산을 넘으면 디스크 스크래치) 위의 레이어를 고쳐도 다시 계산하지 않습니다. 다른 사진은 기다리지 않습니다(모델은 모델 워커에서). 시험: `engine/denoise-long.spec.ts`, Vitest `test/render/long-layers.test.ts`·`test/core/tiles.test.ts`.
+**긴 작업**(사용자, 2026-10-26: "긴 작업으로"): 픽셀마다 약 1.1M MAC이라 24 MP는 GPU 최대로도 13초 넘게, ONNX Runtime Web으로는 몇 분 걸려 G5의 "레이어마다 1초"에서 빠지는 하나의 예외입니다(모델과 품질은 그대로; docs/high-bit-pipeline.md §7 "G5"). 큰 사진은 2048 px 사본(타일 15개)과 원본 크기(24 MP에 타일 117개)에 한 번씩 돕니다.
+
+- **그린 것은 기억합니다**(S-14, `render/model-pictures.ts`): 들어온 픽셀의 SHA-256과 모델로 찾고, 타일마다 지닙니다. 세기를 바꾸거나 껐다 켜거나 Undo하거나 제안을 보거나 복제해도 다시 섞기만 합니다. 메모리 예산에 셈하고, 밀려나면 디스크 스크래치에 두었다가 읽습니다(원본보다 작게 잃지 않고 묶은 형식 `codecs/packed-picture.ts`, 파일 워커). 다른 모델 레이어도 같은 자리를 쓰게 만들었습니다(S-36).
+- **차례**(`layers/denoise/tile-order.ts`): 100% 이상이면 보이는 곳을 덮는 타일, 그다음 사본, 그다음 나머지. 보이는 곳을 옮기면 다음 타일부터 그곳. 위에 잘라 그릴 수 없는 것이 있으면 사본부터.
+- **지금까지의 그림**: 화면에는 된 타일만 깨끗한 채로 바로 나오고(`Desk.unfinished`·`again`, 이름은 `soFarName`), 위의 값은 그 위에 그려져 아무것도 기다리지 않습니다. 단계의 결과와 파일은 다 된 것만 씁니다. 위에 모델 단계(누끼 …)가 있으면 타일마다가 아니라 크기마다 다 된 뒤 한 번만 다시 돕니다.
+- **진행**: 두 크기를 합친 타일 수와 남은 시간(처음 타일은 빼고 최근 여덟의 빠르기로)을 `RenderContext.progress`로 말합니다. 기다리는 에이전트에게는 그 호출의 진행 알림(`export`·`render_photo`·`check`가 끝날 때까지 기다림).
+- **멈추기**: 레이어를 끄거나 지우거나 아래가 바뀌면 다음 타일을 보내지 않습니다(이미 보낸 둘은 끝까지 돌고 기억됨). 위의 레이어를 고치는 것은 멈추지 않습니다. 다시 켜면 된 타일부터 이어 갑니다.
+- **다시 열어도 돌지 않습니다**(사용자, 2026-12-25): 다 된 것은 작업의 `answers/`와 프로젝트 파일에 함께 둡니다([library.md](library.md), [files.md](files.md)).
+
+다른 사진은 기다리지 않습니다(모델은 모델 워커에서). 시험: `engine/denoise-long.spec.ts`·`denoise-kept.spec.ts`, `noise.spec.ts`, Vitest `test/render/long-layers.test.ts`·`test/core/tiles.test.ts`.
 
 ## colorize 레이어
 

@@ -226,8 +226,20 @@ export function ImageStage({
       : null;
     if (!zoom || !geometry.current) return;
     noteLaidOut(zoom, geometry.current);
-    useStageView.getState().report(zoom, scale);
-  }, [area, width, height, zoom, scale]);
+    const seen = scale >= 1 && !!clip && clip.width > 0 && clip.height > 0;
+    useStageView.getState().report(
+      zoom,
+      scale,
+      seen
+        ? {
+            x: clip.x / (width * scale),
+            y: clip.y / (height * scale),
+            width: clip.width / (width * scale),
+            height: clip.height / (height * scale),
+          }
+        : null,
+    );
+  }, [area, width, height, zoom, scale, clip]);
   useStageGestures(stageRef, zoom, geometry);
 
   /** The hand drags the picture; the magnifier zooms in where clicked, out with Alt, or by dragging sideways. */

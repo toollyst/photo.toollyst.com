@@ -496,7 +496,7 @@ const LOOKS: Partial<Record<string, Look>> = {
       values.auto === false ? t('Focal points') : t('Auto color image'),
   },
   denoise: {
-    name: 'Reduce noise',
+    name: 'AI noise reduction',
     icon: AudioWaveformIcon,
     does: (values, t) =>
       change(layerSpecs.denoise.props.strength, values.strength, t),

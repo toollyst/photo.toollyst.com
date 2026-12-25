@@ -1,5 +1,6 @@
 import {
   addCollection,
+  answerKeys,
   broaderKeywords,
   type CaptureTimeChange,
   type Collection,
@@ -15,6 +16,7 @@ import {
   geotagItems,
   type InfoChange,
   type LibraryItem,
+  NO_ANSWERS,
   NO_INFO,
   type PhotoFilter,
   type PhotoInfo,
@@ -41,14 +43,17 @@ import {
   loadPeople,
   loadWorks,
   putWork,
+  readWorkAnswer,
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
   readWorkThumb,
   useWorksStore,
   type Work,
+  type WorkRecord,
   worksKept,
   writeWork,
+  writeWorkAnswer,
 } from '../../../entities/work';
 import { factsOf, rewriteWork } from './sync';
 
@@ -339,8 +344,12 @@ export async function virtualCopy(id: string): Promise<string> {
   }
   const thumb = record.thumb ? await readWorkThumb(id) : null;
   const now = Date.now();
-  const copy = {
-    ...record,
+  // What models drew for its layers goes with them; no snapshot is copied.
+  const { answers, ...told } = record;
+  const drawn = answers && { ...NO_ANSWERS, document: answers.document };
+  const copy: WorkRecord = {
+    ...told,
+    ...(drawn ? { answers: { ...drawn, files: answerKeys(drawn) } } : {}),
     id: crypto.randomUUID(),
     name: copyName(record.name),
     createdAt: now,
@@ -353,6 +362,11 @@ export async function virtualCopy(id: string): Promise<string> {
     assets,
     kept: [],
   });
+  for (const key of copy.answers?.files ?? []) {
+    const file = await readWorkAnswer(id, key).catch(() => null);
+    // One there is no room for is drawn again when the copy opens.
+    if (file) await writeWorkAnswer(copy.id, key, file).catch(() => {});
+  }
   putWork(copy, thumb ?? undefined);
   return copy.id;
 }

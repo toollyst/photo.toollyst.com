@@ -230,6 +230,7 @@ export {
 export {
   ImageStage,
   panStage,
+  type StageView,
   useStageView,
   ZOOM_LEVELS,
   type ZoomTo,
@@ -344,6 +345,7 @@ export {
   ProposalPreview,
   proposedDocument,
   useProposalCompare,
+  useProposalDrawing,
   useProposalStore,
 } from './features/proposal';
 export { recolorLayers } from './features/recolor';
@@ -523,12 +525,14 @@ export { cn } from './shared/lib/utils';
 export { isVideoFile } from './shared/lib/video-frames';
 export {
   cancelModelDownload,
+  deviceAbilities,
   downloadModel,
   getModels,
   type ModelDownload,
   type ModelState,
   type ModelsNeed,
   modelStates,
+  modelsHere,
   removeModel,
   stopModels,
   updateModel,

@@ -264,6 +264,8 @@ type PhotoActions = {
   setStatus: (photoId: string, message: string) => void;
   /** How far a long step is (`progress`). */
   setProgress: (photoId: string, progress: StepProgress) => void;
+  /** Nothing takes long any more. */
+  clearProgress: (photoId: string) => void;
 };
 
 export type PhotoStore = PhotoState & PhotoActions;
@@ -1003,6 +1005,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
               progress: omit(state.progress, photoId),
             },
       ),
+
+    clearProgress: (photoId) => {
+      if (!get().progress[photoId]) return;
+      set((state) => ({ progress: omit(state.progress, photoId) }));
+    },
 
     setProgress: (photoId, progress) =>
       set((state) => {

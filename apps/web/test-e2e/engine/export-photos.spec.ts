@@ -8,7 +8,16 @@ import {
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, test } from '../fixtures';
-import { call, decode, near, newCanvas, type Point, start } from './agent';
+import {
+  call,
+  decode,
+  near,
+  newCanvas,
+  openImage,
+  type Point,
+  start,
+} from './agent';
+import { roughPhoto } from './noise';
 
 /*
  * Lightroom's Export: several photos made into files the same way (size,
@@ -338,6 +347,33 @@ const numbersAndShown = (page: Page, bytes: Buffer, type: string) =>
     },
     { data: bytes.toString('base64'), type },
   );
+
+test('sharpening for the screen, as the first presets have it, is in the file', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, roughPhoto(1200, 750));
+  const made = (sharpen: 'none' | 'screen') =>
+    exportPhotos(page, {
+      settings: { format: 'png', fit: 'long', long: 800, sharpen },
+    });
+  const [plain, sharp] = [await made('none'), await made('screen')];
+  expect(plain.bytes.equals(sharp.bytes)).toBe(false);
+  // Every third pixel across a row: some of them moved, none far.
+  const row = Array.from(
+    { length: 200 },
+    (_, i): Point => [(i * 3 + 0.5) / 800, 100.5 / 500],
+  );
+  const [one, two] = [
+    await picture(page, plain.bytes, 'image/png', row),
+    await picture(page, sharp.bytes, 'image/png', row),
+  ];
+  const off = one.pixels.map((pixel, i) =>
+    Math.abs(pixel[0] - two.pixels[i][0]),
+  );
+  expect(off.filter(Boolean).length).toBeGreaterThan(10);
+  expect(Math.max(...off)).toBeLessThan(80);
+});
 
 test('photos come out in another color space, its profile in the file', async ({
   page,

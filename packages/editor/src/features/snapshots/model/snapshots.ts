@@ -11,6 +11,7 @@ import {
 import type { Stroke } from '@photo/engine';
 
 import {
+  answersForSnapshot,
   commitFlow,
   type FlowOutcome,
   photoPorts,
@@ -48,7 +49,9 @@ export function takePhotoSnapshot(
     Date.now(),
   );
   setPhotoSnapshots(photoId, next);
-  return next[next.length - 1];
+  const taken = next[next.length - 1];
+  answersForSnapshot(photoId, taken.id);
+  return taken;
 }
 
 /**

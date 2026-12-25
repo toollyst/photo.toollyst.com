@@ -8,6 +8,7 @@ import { cn } from '../../../shared/lib/utils';
 import { SettledPicture } from '../../../shared/ui/settled-picture';
 import { useProposalPreview } from '../lib/use-proposal-preview';
 import { useProposalCompare } from '../model/compare';
+import { useProposalDrawing } from '../model/drawing';
 import { useProposalStore } from '../model/store';
 
 /**
@@ -29,7 +30,9 @@ export function ProposalPreview({
   const name = usePhotoStore((s) => s.photos[photoId]?.name);
   const holding = useProposalCompare((s) => s.holding);
   const { url, rendering } = useProposalPreview(photoId);
-  const slow = useDelayed(rendering);
+  // A long layer in it says itself how far it is, on the stage.
+  const long = useProposalDrawing((s) => !!s[photoId]?.progress);
+  const slow = useDelayed(rendering && !long);
   const t = useT();
   if (!proposed) return null;
   return (

@@ -1,0 +1,152 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures';
+import {
+  addLayer,
+  call,
+  colorsAt,
+  exported,
+  launchFile,
+  type Point,
+  photos,
+  setValues,
+  standInLaunchQueue,
+  start,
+} from './agent';
+import { noiseModel, noisyPhoto, progressOf } from './noise';
+import { keptOf, keptText, openFromDisk } from './on-disk';
+
+/*
+ * What the noise model drew stays with the photo's work and in its project
+ * file (S-14; the user, 2026-12-25): opened again it is as it was left, and
+ * the model draws nothing twice. Edits made while it works are kept too.
+ */
+
+// Hundreds of megabytes: more than a private window has on a small machine.
+test.use({ diskProfile: true });
+test.describe.configure({ timeout: 240_000 });
+
+const idle = (page: Page) =>
+  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+    timeout: 120_000,
+  });
+
+const POINTS: Point[] = [0.1, 0.33, 0.62, 0.9].flatMap((x): Point[] => [
+  [x, 0.2],
+  [x, 0.7],
+]);
+
+/** The work's own address opens it again. */
+async function opened(page: Page) {
+  await page.waitForFunction(() => '__photoE2E' in window);
+  await expect.poll(async () => (await photos(page)).length).toBe(1);
+}
+
+const answersIn = async (page: Page, photoId: string) =>
+  Object.entries(await keptOf(page, photoId)).filter(([path]) =>
+    path.startsWith('answers/'),
+  );
+
+test('a work opened again asks the model nothing, and is the same to the pixel', async ({
+  page,
+}) => {
+  const model = await noiseModel(page);
+  await start(page);
+  const photoId = await openFromDisk(page, noisyPhoto(3000, 2000));
+  const { stepId } = await addLayer(page, 'layer:denoise', { strength: 70 });
+  await addLayer(page, 'layer:adjust', { exposure: 20 });
+  await idle(page);
+  const all = model.tiles.length;
+  const before = await colorsAt(page, POINTS);
+  await expect
+    .poll(async () => (await answersIn(page, photoId)).length, {
+      timeout: 30_000,
+    })
+    .toBe(2);
+  // Nothing is lost of them, and they are smaller than their pixels.
+  for (const [, size] of await answersIn(page, photoId)) {
+    expect(size).toBeGreaterThan(0);
+    expect(size).toBeLessThan(3000 * 2000 * 3);
+  }
+
+  await page.reload();
+  await opened(page);
+  await idle(page);
+  expect(await colorsAt(page, POINTS)).toEqual(before);
+  // Another strength is only mixed again; a crop is another picture.
+  await setValues(page, stepId as string, { strength: 40 });
+  await idle(page);
+  expect(model.tiles).toHaveLength(all);
+  const names = (list: [string, number][]) => list.map(([name]) => name);
+  const old = names(await answersIn(page, photoId));
+  await addLayer(page, 'layer:crop', {
+    area: { x: 0, y: 0, width: 0.9, height: 1 },
+  });
+  await idle(page);
+  expect(model.tiles.length).toBeGreaterThan(all);
+  await expect
+    .poll(async () => {
+      const now = names(await answersIn(page, photoId));
+      return now.length === 2 && !now.some((name) => old.includes(name));
+    })
+    .toBe(true);
+  // Without the layer nothing uses them.
+  await call(page, 'remove', { photoId, id: stepId });
+  await expect.poll(() => answersIn(page, photoId)).toHaveLength(0);
+});
+
+test('a project opens as it was left; one handed to an agent is without what the model drew', async ({
+  page,
+}) => {
+  const model = await noiseModel(page);
+  await standInLaunchQueue(page);
+  await start(page);
+  await launchFile(page, noisyPhoto(1500, 1000));
+  await addLayer(page, 'layer:denoise', { strength: 80 });
+  await idle(page);
+  const before = await colorsAt(page, POINTS);
+  const all = model.tiles.length;
+  const handed = await exported(page, { format: 'project' });
+  expect(handed.bytes.includes('answers/')).toBe(false);
+  await call(page, 'close_photo', { photoId: null });
+  await launchFile(page, {
+    name: 'handed.toollyst',
+    mimeType: '',
+    buffer: handed.bytes,
+  });
+  await idle(page);
+  expect(await colorsAt(page, POINTS)).toEqual(before);
+  // It is the same picture: this window still has what was drawn of it.
+  expect(model.tiles).toHaveLength(all);
+});
+
+test('an edit made while the model works is kept within seconds, and closing then asks nothing', async ({
+  page,
+  leavePrompts,
+}) => {
+  const model = await noiseModel(page, { held: true });
+  await start(page);
+  const photoId = await openFromDisk(page, noisyPhoto(3000, 2000));
+  await addLayer(page, 'layer:denoise', { strength: 70 });
+  model.let(3);
+  await expect
+    .poll(async () => (await progressOf(page, photoId))?.done)
+    .toBe(3);
+  await addLayer(page, 'layer:adjust', { exposure: 35 });
+  await expect
+    .poll(() => keptText(page, photoId, 'document.json'), { timeout: 3000 })
+    .toContain('"exposure":35');
+  expect(leavePrompts).toEqual([]);
+  await page.reload();
+  expect(leavePrompts).toEqual([]);
+  await page.waitForFunction(() => '__photoE2E' in window);
+  await expect
+    .poll(async () => (await progressOf(page, photoId))?.total)
+    .toBeGreaterThan(10);
+  const { layers } = (await call(page, 'get_photo', {
+    photoId,
+    detail: 'layers',
+  })) as { layers: unknown };
+  expect(JSON.stringify(layers)).toContain('35');
+  model.let();
+  await idle(page);
+});

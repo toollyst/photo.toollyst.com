@@ -24,6 +24,7 @@ import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
 import { lookOf } from './look';
 import { holdElsewhere } from './memory-budget';
+import { givePicture, pictureFile } from './model-pictures';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type {
   CountReport,
@@ -349,6 +350,17 @@ scope.onmessage = ({ data }) => {
       seenMoved(photo);
       break;
     }
+    case 'give-pictures': {
+      const photo = photos.get(data.photoId);
+      if (!photo) break;
+      for (const [key, file] of Object.entries(data.files)) {
+        givePicture(key, file, photo);
+      }
+      break;
+    }
+    case 'picture-file':
+      void reply(data.id, () => pictureFile(data.key));
+      break;
     case 'flush':
       photos.get(data.photoId)?.wake?.();
       break;

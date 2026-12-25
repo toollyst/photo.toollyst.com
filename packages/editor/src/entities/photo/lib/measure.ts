@@ -1,9 +1,13 @@
 import {
   cutOrFilled,
+  DENOISE_TOOL,
+  isStepOn,
   jobsOf,
+  NOISE_TOOL,
   type PhotoDocument,
   type PhotoPorts,
   RAW_TOOL,
+  SHARPEN_TOOL,
   type Step,
   stepRefs,
   stepZone,
@@ -241,6 +245,36 @@ async function drawn(
   }
 }
 
+/** Steps that take noise away or sharpen: a few pixels' mean is the same under them. */
+const DETAIL: ReadonlySet<string> = new Set([
+  DENOISE_TOOL,
+  NOISE_TOOL,
+  SHARPEN_TOOL,
+]);
+
+/**
+ * The step whose picture says what color a place is after step `after`,
+ * while AI noise reduction is still at work under it: the one under that,
+ * as long as nothing but detail comes between, so no one waits minutes for
+ * the mean of a few pixels. Undefined when none is at work.
+ */
+function underWork(
+  photo: Photo,
+  after: string | null,
+): { key: string | null } | undefined {
+  if (!usePhotoStore.getState().progress[photo.id]) return undefined;
+  const { steps } = photo;
+  const at = steps.findIndex(
+    (step) => step.toolId === DENOISE_TOOL && isStepOn(photo, step),
+  );
+  const end = steps.findIndex(({ id }) => id === after);
+  if (at < 0) return undefined;
+  const only = steps
+    .slice(at, end + 1)
+    .every((step) => DETAIL.has(step.toolId) || !isStepOn(photo, step));
+  return { key: end >= at && only ? (steps[at - 1]?.id ?? null) : after };
+}
+
 /**
  * The pixels round a place of an open photo (`PhotoPorts.patch`), from the
  * picture the worker has after a step. `draft`, a document that is not the
@@ -252,7 +286,9 @@ export async function patchOf(
   after: string | null,
   draft?: Document,
 ): Promise<Pixels> {
-  const photo = await shownPhoto(photoId);
+  const now = usePhotoStore.getState().photos[photoId];
+  const work = now && underWork(now, after);
+  const photo = work ? now : await shownPhoto(photoId);
   const place = (width: number, height: number) => {
     // At least the photo's own pixels, also where only its preview is here.
     const side = 2 * REACH + 1;
@@ -281,7 +317,8 @@ export async function patchOf(
     }
     return { width: box.width, height: box.height, data: out };
   }
-  return withFrames(photoId, [after ?? 'source'], {}, ([picture]) => {
+  const key = work ? work.key : after;
+  return withFrames(photoId, [key ?? 'source'], {}, ([picture]) => {
     const box = place(picture.width, picture.height);
     return pixelsOf(picture, box.width, box.height, [box.x, box.y]);
   });

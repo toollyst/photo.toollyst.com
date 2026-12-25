@@ -3,6 +3,7 @@
 // proposes (an outside agent over MCP, later the AI panel) goes through here.
 
 export { useProposalCompare } from './model/compare';
+export { useProposalDrawing } from './model/drawing';
 export {
   proposedDocument,
   startProposalSync,

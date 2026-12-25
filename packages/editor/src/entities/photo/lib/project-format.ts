@@ -1,11 +1,14 @@
 import {
+  answerKeys,
   documentAssets,
   isEmptyInfo,
   isOtherVersion,
   NEWER_VERSION,
   OLDER_VERSION,
+  type PhotoAnswers,
   type PhotoDocument,
   type PhotoInfo,
+  readAnswers,
   readDocument,
   readInfo,
   readSnapshots,
@@ -31,6 +34,8 @@ import { createZip, listZip, readZip } from '../../../shared/lib/zip';
  *   photos/<n>.<ext>    each other photo as it was opened
  *   assets/<id>.<ext>   kept pixels the layers draw: the app's (merged,
  *                       rasterized …) as float TIFFs (.tif), as they are
+ *   answers/<key>       what models drew for the layers, so opening it asks
+ *                       no model again; without them it opens all the same
  * Files are stored, not compressed: the pictures are compressed already.
  * The manifest's `version` is the file's layout; each document inside keeps
  * its own (doc's DOCUMENT_VERSION). Only this version's of each reads:
@@ -64,6 +69,8 @@ type PhotoEntry = {
   info?: PhotoInfo;
   /** Its snapshots; left out when none. */
   snapshots?: SavedSnapshot[];
+  /** Which of what models drew (`drawn`) its layers and its snapshots' use; left out when none. */
+  answers?: PhotoAnswers;
 };
 
 type Manifest = PhotoEntry & {
@@ -73,6 +80,8 @@ type Manifest = PhotoEntry & {
   id?: string;
   /** By asset id: every photo's in the file. */
   assets: Record<string, { file: string; type: string }>;
+  /** What models drew for the layers of every photo in the file, by key. */
+  drawn?: Record<string, { file: string }>;
   /** The other photos its layers read, by their id when it was saved. */
   photos?: Record<string, PhotoEntry>;
 };
@@ -87,6 +96,7 @@ export type ProjectPhoto = {
   document: PhotoDocument;
   info?: PhotoInfo;
   snapshots?: Snapshot[];
+  answers?: PhotoAnswers;
 };
 
 /** A photo as a project file holds it, with the photos its layers read. */
@@ -95,6 +105,8 @@ export type Project = ProjectPhoto & {
   id?: string;
   /** The pixels its and the other photos' layers and snapshots draw, by asset id. */
   assets: Map<string, Blob>;
+  /** What models drew for them, by key; those that are here. */
+  drawn?: Map<string, Blob>;
   /** The other photos its layers read (and theirs read), by their id when saved. */
   photos?: Record<string, ProjectPhoto>;
 };
@@ -130,6 +142,9 @@ function entryOf(photo: ProjectPhoto, file: string): PhotoEntry {
     document: savedDocument(photo.document),
     ...(photo.info && !isEmptyInfo(photo.info) ? { info: photo.info } : {}),
     ...(snapshots.length ? { snapshots: savedSnapshots(snapshots) } : {}),
+    ...(photo.answers && answerKeys(photo.answers).length
+      ? { answers: photo.answers }
+      : {}),
   };
 }
 
@@ -165,12 +180,18 @@ export async function packProject(project: Project): Promise<Blob> {
     assets[id] = { file, type };
     files.push({ name: file, blob });
   }
+  const drawn: NonNullable<Manifest['drawn']> = {};
+  for (const [key, blob] of project.drawn ?? []) {
+    drawn[key] = { file: `answers/${key}` };
+    files.push({ name: drawn[key].file, blob });
+  }
   const manifest: Manifest = {
     format: FORMAT,
     version: PROJECT_VERSION,
     ...(project.id ? { id: project.id } : {}),
     ...entryOf(project, sourceFile),
     assets,
+    ...(Object.keys(drawn).length ? { drawn } : {}),
     ...(others.length ? { photos } : {}),
   };
   // The manifest first, so a reader finds what it is right away.
@@ -246,6 +267,7 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
     document,
     info: readInfo(entry.info),
     snapshots,
+    ...(entry.answers ? { answers: readAnswers(entry.answers) } : {}),
   };
 }
 
@@ -304,8 +326,15 @@ export async function unpackProject(
     if (!blob) throw new Error(DAMAGED);
     assets.set(id, new Blob([blob], { type: String(entry.type ?? '') }));
   }
+  const drawn = new Map<string, Blob>();
+  for (const [key, entry] of Object.entries(manifest.drawn ?? {})) {
+    const blob = isObject(entry) ? files.get(String(entry.file)) : undefined;
+    // One that isn't there is drawn again.
+    if (blob) drawn.set(key, blob);
+  }
   return {
     ...photo,
+    ...(drawn.size ? { drawn } : {}),
     ...(manifest.id ? { id: manifest.id } : {}),
     assets,
     ...(Object.keys(photos).length ? { photos } : {}),

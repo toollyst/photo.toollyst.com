@@ -162,15 +162,13 @@ function FrameCanvas({
   useEffect(() => {
     renderEngine.seen(
       photoId,
+      frameKey,
       pixelForPixel
         ? {
-            key: frameKey,
-            rect: {
-              x: part.x / size.width,
-              y: part.y / size.height,
-              width: part.width / size.width,
-              height: part.height / size.height,
-            },
+            x: part.x / size.width,
+            y: part.y / size.height,
+            width: part.width / size.width,
+            height: part.height / size.height,
           }
         : null,
     );
@@ -185,7 +183,10 @@ function FrameCanvas({
     part.width,
     part.height,
   ]);
-  useEffect(() => () => renderEngine.seen(photoId, null), [photoId]);
+  useEffect(
+    () => () => renderEngine.seen(photoId, frameKey, null),
+    [photoId, frameKey],
+  );
 
   // Before paint: the canvas moves with the picture as it pans, so it is
   // drawn in the same frame.

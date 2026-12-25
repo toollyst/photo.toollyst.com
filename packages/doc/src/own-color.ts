@@ -4,6 +4,7 @@ import type { PhotoDocument } from './document';
 import { type Edit, toolName } from './edit';
 import { editStepProp, insertStep } from './edits';
 import { GRAY_TOOL, ownIndex, ownStep, POINT_COLOR_TOOL } from './own';
+import { isStepOn } from './read';
 
 /*
  * The photo's own layers that are more than their values: those turned on
@@ -36,6 +37,25 @@ export function switchOwn(
     ),
     selection: photo.selection,
     result: step.id,
+  };
+}
+
+/**
+ * Every layer of a kind that is on turned off, one undo: the way out of one
+ * that takes long. What was set in them stays. Null when none is on.
+ */
+export function turnOffAll(photo: PhotoDocument, toolId: string): Edit | null {
+  const on = photo.steps.filter(
+    (step) => step.toolId === toolId && isStepOn(photo, step),
+  );
+  if (!on.length) return null;
+  return {
+    label: `Hide ${toolName(toolId)}`,
+    steps: photo.steps.map((step) =>
+      on.includes(step) ? { ...step, enabled: false } : step,
+    ),
+    selection: photo.selection,
+    result: undefined,
   };
 }
 

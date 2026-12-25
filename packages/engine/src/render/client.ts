@@ -30,6 +30,7 @@ import type {
   EngineConfig,
   FrameKey,
   MaskBytes,
+  ModelPictures,
   OutputReport,
   ParityResult,
   PartReport,
@@ -78,6 +79,8 @@ export type RunHandlers = {
   onProgress?: (progress: StepProgress) => void;
   /** A step's preview is ready, ahead of its full-size result. */
   onPreview?: (report: PreviewReport) => void;
+  /** The models' pictures its layers are finished with, by step id: kept with the photo (`pictureFile`). */
+  onDrew?: (pictures: Record<string, ModelPictures>) => void;
   /** What is on the screen is here in the photo's own pixels (`seen`), ahead of its full-size picture. */
   onPart?: (report: PartReport) => void;
 };
@@ -117,6 +120,8 @@ const revisions = new Map<string, number>();
 const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
 /** What is on the screen of each photo shown at 100 % and over (`seen`). */
 const seen = new Map<string, SeenPart>();
+/** Pictures models drew, given before their photo opened. */
+const given = new Map<string, Record<string, Blob>>();
 /** Assets the worker has, sent again if it starts over. */
 const assets = new Map<string, Blob>();
 
@@ -417,6 +422,8 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     run.handlers.onPreview?.(data.report);
   } else if (data.type === 'part') {
     run.handlers.onPart?.(data.report);
+  } else if (data.type === 'drew') {
+    run.handlers.onDrew?.(data.pictures);
   } else if (data.type === 'failed') {
     runs.delete(data.photoId);
     run.reject(new Error(data.error));
@@ -706,6 +713,9 @@ export const renderEngine = {
     sources.set(photoId, entry);
     const part = seen.get(photoId);
     if (part) post({ type: 'seen', photoId, seen: part });
+    const files = given.get(photoId);
+    given.delete(photoId);
+    if (files) post({ type: 'give-pictures', photoId, files });
     info.then(
       // Scaled down: the photo's file is now the smaller one.
       ({ file }) => {
@@ -1011,16 +1021,31 @@ export const renderEngine = {
   /**
    * What is on the screen of a photo at 100 % and over, as the view moves:
    * the part (0–1) of the picture after step `key`; null once it is shown
-   * smaller. While a value that shows only there is dragged, runs give it
-   * in the photo's own pixels (`RunHandlers.onPart`).
+   * smaller, or goes from the screen: that takes nothing away from the
+   * next step's, there already. While a value that shows only there is
+   * dragged, runs give it in the photo's own pixels (`RunHandlers.onPart`).
    */
-  seen(photoId: string, part: SeenPart | null) {
-    const before = seen.get(photoId) ?? null;
-    if (before === part || (before && part && sameSeen(before, part))) return;
+  seen(photoId: string, key: string, rect: SeenPart['rect'] | null) {
+    const before = seen.get(photoId);
+    const part = rect && { key, rect };
+    if (part ? before && sameSeen(before, part) : before?.key !== key) return;
     if (part) seen.set(photoId, part);
     else seen.delete(photoId);
     if (sources.has(photoId)) post({ type: 'seen', photoId, seen: part });
   },
+
+  /**
+   * What models drew of a photo before (`pictureFile`), by key, given back
+   * as it is opened again: no model draws those again.
+   */
+  givePictures(photoId: string, files: Record<string, Blob>) {
+    if (sources.has(photoId)) post({ type: 'give-pictures', photoId, files });
+    else given.set(photoId, { ...given.get(photoId), ...files });
+  },
+
+  /** A picture a model drew, by its key (`onDrew`), as a file nothing is lost in; null when it isn't all here. */
+  pictureFile: (key: string) =>
+    ask<Blob | null>((id) => ({ type: 'picture-file', id, key })),
 
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {
@@ -1030,6 +1055,7 @@ export const renderEngine = {
   close(photoId: string) {
     sources.delete(photoId);
     seen.delete(photoId);
+    given.delete(photoId);
     revisions.delete(photoId);
     runs.get(photoId)?.resolve('stale');
     runs.delete(photoId);

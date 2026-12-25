@@ -9,7 +9,7 @@ import { defineLayer } from '../define';
  */
 export const denoise = defineLayer({
   kind: 'denoise',
-  label: 'Reduce noise',
+  label: 'AI noise reduction',
   description:
     'Takes out the grain of low-light and high-ISO photos and the blocks of heavy JPEG compression with an AI model that runs on the device, keeping detail.',
   role: 'pixel',

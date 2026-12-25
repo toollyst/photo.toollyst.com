@@ -266,7 +266,8 @@ export const REALESR_GENERAL: ModelEntry = {
  * grain of low light and high ISO and the blocks of JPEG compression,
  * keeping the texture of skin and fabric (the PSNR weights of the same
  * model leave skin waxy). Any size; the layer runs it in tiles. The ONNX
- * export is deepghs' (MIT), of the weights KAIR released (MIT).
+ * export is deepghs' (MIT). The weights are those KAIR's repository (MIT)
+ * gives out; the weights themselves say no license of their own.
  */
 const SCUNET_GAN: ModelEntry = {
   id: 'scunet-real-gan-1',

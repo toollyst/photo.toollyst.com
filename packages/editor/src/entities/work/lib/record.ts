@@ -1,4 +1,9 @@
-import { type FileMetadata, readInfo } from '@photo/doc';
+import {
+  type FileMetadata,
+  isAnswerKey,
+  readAnswers,
+  readInfo,
+} from '@photo/doc';
 
 import { readAssetPart } from '../../../shared/lib/asset-part';
 import {
@@ -93,6 +98,11 @@ function readFileFacts(value: unknown): FileMetadata | null {
   return facts;
 }
 
+const readKept = (raw: Record<string, unknown>): WorkRecord['answers'] => ({
+  ...readAnswers(raw),
+  files: Array.isArray(raw.files) ? raw.files.filter(isAnswerKey) : [],
+});
+
 /**
  * A kept work record as this version reads it, or null when it is not one
  * (damaged, or written by another version: skipped, never overwritten
@@ -130,6 +140,7 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
     ...(isNumber(raw.bits) && raw.bits > 8 && raw.bits <= 32
       ? { bits: raw.bits }
       : {}),
+    ...(isObject(raw.answers) ? { answers: readKept(raw.answers) } : {}),
   };
 }
 

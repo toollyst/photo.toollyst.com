@@ -200,6 +200,7 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
     tellingAgent(context),
     exportedFile(photoId, saveFor, format, bits, {
       place: sharesLocation(context),
+      answers: false,
     }),
   );
   return {

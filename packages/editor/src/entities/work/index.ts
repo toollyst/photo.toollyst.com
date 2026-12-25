@@ -1,7 +1,9 @@
 export { workAssets, workRefs } from './lib/assets';
 export {
+  hasWorkAnswer,
   keptWorkRefs,
   listWorkRecords,
+  readWorkAnswer,
   readWorkAsset,
   readWorkCollections,
   readWorkDocument,
@@ -11,8 +13,10 @@ export {
   readWorkStacks,
   readWorkThumb,
   removeAllWorkFiles,
+  removeWorkAnswer,
   removeWorkFiles,
   writeWork,
+  writeWorkAnswer,
   writeWorkCollections,
   writeWorkPeople,
   writeWorkStacks,

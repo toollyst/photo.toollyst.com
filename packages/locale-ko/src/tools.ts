@@ -187,6 +187,7 @@ export const tools: Messages = {
   'Color mixer': '색 혼합',
   Duotone: '듀오톤',
   Vignette: '비네팅',
+  'AI noise reduction': 'AI 노이즈 제거',
   'Text & image': '텍스트 및 이미지',
   'Empty layer': '빈 레이어',
   Rectangle: '사각형',

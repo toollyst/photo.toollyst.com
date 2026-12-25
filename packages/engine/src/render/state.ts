@@ -3,6 +3,7 @@ import type { RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
 import type {
+  ModelPictures,
   OutputReport,
   PartReport,
   PreviewReport,
@@ -74,6 +75,8 @@ export type OnScreen = {
   tell: ((report: PartReport) => void) | null;
   /** The last run's previews, drawn again as a long layer under them goes on: where they are told, and what it says. */
   previewing: Pick<Work, 'status' | 'progress' | 'preview'> | null;
+  /** Tells the last run's window which models' pictures its layers are finished with. */
+  drew: ((pictures: Record<string, ModelPictures>) => void) | null;
   /** Draws what the screen shows again, there being more of it (in `box` alone, of the picture at full size). */
   redraw: ((box?: PixelBox, all?: boolean) => void) | null;
   /** How many times there was more: what was drawn before the last isn't finished, nor the latest. */
@@ -90,6 +93,8 @@ export type OnScreen = {
 };
 
 export type PhotoState = {
+  /** The models' pictures its layers were finished with (`drew.ts`), by what each is drawn on. */
+  drew?: Map<string, string>;
   blob: Blob;
   sourceType: string;
   /** Set when the file was scaled down to fit this device. */
@@ -173,6 +178,7 @@ export function screenOf(photo: PhotoState): OnScreen {
     seen: null,
     tell: null,
     previewing: null,
+    drew: null,
     redraw: null,
     came: 0,
     drawing: false,

@@ -16,7 +16,7 @@ import { modelOf } from '../../render/onnx';
 import { STALE } from '../../render/state';
 import type { PixelBox } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
-import { OVERLAP, openDenoiser, TILE } from './model';
+import { OVERLAP, openDenoiser, REDUCING, TILE } from './model';
 import { nextTile, TilePace } from './tile-order';
 
 /*
@@ -47,7 +47,7 @@ export type Asked = {
   seen: () => PixelBox | null;
   /** The photo's other size, whose tiles are to come too: the full one for its smaller copy, the copy for its part. */
   other?: Size;
-  tell: Pick<RenderContext, 'status' | 'progress'>;
+  progress: RenderContext['progress'];
   /** A tile came where `box` lies; `all`: the last. */
   came?: (box: PixelBox, all: boolean) => void;
 };
@@ -64,8 +64,8 @@ const asks = new Set<Ask>();
 const sent = new Map<ModelPicture, Set<number>>();
 const pace = new TilePace();
 let out = 0;
-/** The model was opened: from then on there is something to count. */
-let open = false;
+/** What the model is doing, for those who wait on it. */
+let doing = REDUCING;
 /** What went wrong with a picture's tiles, for the layer it did for. */
 const failures = new WeakMap<ModelPicture, { chain: string; error: unknown }>();
 
@@ -171,15 +171,8 @@ async function send(ask: Ask, tile: Tile, index: number) {
   const started = performance.now();
   try {
     const planes = planesOf(input, tile);
-    const status = (message: string) => {
-      for (const each of asks) if (each.wanted()) each.tell.status(message);
-    };
-    const { clean, opened } = await openDenoiser(status);
+    const { clean, opened } = await openDenoiser(say);
     if (opened) pace.opened();
-    open = true;
-    for (const photo of new Set([...asks].map((each) => each.photo))) {
-      tellFar(photo);
-    }
     const drawn = await clean(planes);
     pace.landed(started, performance.now());
     keepPiece(picture, index, bytesOfTile(drawn, tile));
@@ -190,6 +183,15 @@ async function send(ask: Ask, tile: Tile, index: number) {
     at.delete(index);
     out--;
     pump();
+  }
+}
+
+/** Tells everyone who waits what it is doing now. */
+function say(message: string) {
+  if (message === doing) return;
+  doing = message;
+  for (const photo of new Set([...asks].map((each) => each.photo))) {
+    tellFar(photo);
   }
 }
 
@@ -315,7 +317,6 @@ const counted = new WeakMap<
 
 /** Tells a photo's drawings how many tiles of both its sizes are there, and how long the rest takes. */
 function tellFar(photo: object) {
-  if (!open) return;
   const mine = [...asks].filter(
     (each) => each.photo === photo && each.wanted(),
   );
@@ -329,6 +330,8 @@ function tellFar(photo: object) {
   let total = 0;
   for (const size of ['copy', 'full'] as const) {
     const picture = last[size];
+    // A photo small enough is its own copy: one picture, counted once.
+    if (size === 'full' && picture && picture === last.copy) continue;
     const other = first && sizeOf(first.by) !== size ? first.other : undefined;
     const isIt =
       picture &&
@@ -343,5 +346,5 @@ function tellFar(photo: object) {
     }
   }
   const left = pace.left(total - done);
-  for (const each of mine) each.tell.progress(done, total, left);
+  for (const each of mine) each.progress(done, total, left, doing);
 }

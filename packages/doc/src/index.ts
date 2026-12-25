@@ -12,6 +12,16 @@ export {
   setFrame,
   tweenFrames,
 } from './animation';
+export {
+  answered,
+  answerKeys,
+  answersIn,
+  isAnswerKey,
+  NO_ANSWERS,
+  type PhotoAnswers,
+  readAnswers,
+  type StepAnswers,
+} from './answers';
 export { autoAlignFlow, autoBlendFlow } from './auto-align';
 export {
   cutToBytes,
@@ -735,7 +745,12 @@ export {
   POINT_COLOR_TOOL,
   SHARPEN_TOOL,
 } from './own';
-export { pickPointColor, switchGray, switchOwn } from './own-color';
+export {
+  pickPointColor,
+  switchGray,
+  switchOwn,
+  turnOffAll,
+} from './own-color';
 export {
   type OwnValue,
   ownValue,

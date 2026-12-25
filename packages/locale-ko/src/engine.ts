@@ -751,10 +751,13 @@ export const engine: Messages = {
     '어두운 곳·높은 ISO에서 생긴 노이즈와 강한 JPEG 압축의 깍두기를 기기에서 실행되는 AI 모델로 걷어 내고 디테일은 지킵니다.',
   'Lower keeps some of the original grain, so skin and fabric look natural.':
     '낮추면 원래의 노이즈가 조금 남아 피부와 옷감이 자연스러워 보입니다.',
-  'Loading the noise reduction model…': '노이즈 줄이기 모델 불러오는 중…',
-  'Reducing noise…': '노이즈 줄이는 중…',
+  'AI noise reduction': 'AI 노이즈 제거',
+  'Loading the noise reduction model…': '노이즈 제거 모델 불러오는 중…',
+  'Reducing noise…': '노이즈 제거 중…',
+  'The noise reduction was lost. Try again.':
+    '노이즈 제거한 것을 잃었습니다. 다시 시도하세요.',
   'Couldn’t load the noise reduction model. Check your connection and try again.':
-    '노이즈 줄이기 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+    '노이즈 제거 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
   // colorize
   'Brings color to a black-and-white photo with an AI model that runs on the device, keeping its light and detail; focal points color parts by hand.':
     '기기에서 실행되는 AI 모델로 흑백 사진에 색을 입히고 밝기와 디테일은 지킵니다. 초점은 원하는 곳을 손으로 칠합니다.',

@@ -1,4 +1,9 @@
-import { matchReferences, photosRead, readDocument } from '@photo/doc';
+import {
+  answerKeys,
+  matchReferences,
+  photosRead,
+  readDocument,
+} from '@photo/doc';
 import type { Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
@@ -9,6 +14,7 @@ import {
   assetBlob,
   createPhoto,
   isProjectFile,
+  openWithAnswers,
   type Photo,
   type PhotoOrigin,
   roomForFiles,
@@ -20,6 +26,7 @@ import {
 import {
   type AssetLink,
   inWorkTurn,
+  readWorkAnswer,
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
@@ -276,6 +283,22 @@ async function photoOf(
     quiet,
   });
   setPhotoOrigin(photo.id, origin);
+  // What models drew for it: no model runs again.
+  if (record.answers) {
+    const { document, snapshots } = record.answers;
+    const read = answerKeys(record.answers).map(
+      async (key) =>
+        [key, await readWorkAnswer(record.id, key).catch(() => null)] as const,
+    );
+    const files = (await Promise.all(read)).flatMap(([key, file]) =>
+      file ? [[key, file] as const] : [],
+    );
+    openWithAnswers(
+      photo.id,
+      { document, snapshots },
+      Object.fromEntries(files),
+    );
+  }
   return {
     ...photo,
     ...document,

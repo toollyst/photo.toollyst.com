@@ -1,4 +1,5 @@
 import {
+  answerKeys,
   documentAssets,
   type FileMetadata,
   NO_INFO,
@@ -12,9 +13,12 @@ import {
 import { toast } from '@photo/ui/components/toast';
 
 import {
+  answersOf,
   assetBlob,
   assetOrigin,
+  forgetAnswers,
   isProjectFile,
+  onAnswers,
   outputOf,
   type Photo,
   type PhotoOrigin,
@@ -42,6 +46,7 @@ import { translate } from '../../../shared/i18n';
 import { fileMetadata } from '../../../shared/lib/file-metadata';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
+import { answersPending, keepAnswers } from './answers';
 import { forgetUnusedRefs, photoRefs } from './refs';
 import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
 
@@ -284,6 +289,7 @@ async function saveWork(
     info: photo.info ?? before?.info ?? NO_INFO,
     file,
     ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
+    ...keptAnswers(photo, before),
   };
   await writeWork({
     record,
@@ -314,7 +320,43 @@ async function saveWork(
     snapshots: photo.snapshots ?? last?.snapshots,
   });
   putWork(record, thumb?.blob);
+  if (record.answers) {
+    keepAnswers(photo.id, {
+      record: () =>
+        forgotten.has(photo.id)
+          ? null
+          : (written.get(photo.id)?.record ?? null),
+      without: (gone) => answersGone(photo.id, gone),
+    });
+  }
 }
+
+/** What models drew for the photo's layers, as its record names it: with the files that may be there from before. */
+function keptAnswers(
+  photo: Photo,
+  before: WorkRecord | null,
+): Pick<WorkRecord, 'answers'> {
+  const answers = answersOf(photo);
+  const files = [
+    ...new Set([...(before?.answers?.files ?? []), ...answerKeys(answers)]),
+  ];
+  return files.length ? { answers: { ...answers, files } } : {};
+}
+
+/** Files of a work's that went are no longer named, but those named again since. */
+const answersGone = (id: string, gone: readonly string[]) =>
+  inTurn(id, async () => {
+    const last = written.get(id);
+    if (!last?.record.answers || forgotten.has(id)) return;
+    const { answers } = last.record;
+    const used = answerKeys(answers);
+    const files = answers.files.filter(
+      (key) => !gone.includes(key) || used.includes(key),
+    );
+    const record = { ...last.record, answers: { ...answers, files } };
+    await writeWork({ record, assets: new Map(), kept: record.assets });
+    written.set(id, { ...last, record });
+  });
 
 /** Says once (until a save works again) that a work couldn't be saved. */
 function tellNotSaved() {
@@ -352,15 +394,16 @@ async function flush() {
         closed.delete(id);
         continue;
       }
-      const { photos, results, computing } = usePhotoStore.getState();
+      const { photos, results, computing, progress } = usePhotoStore.getState();
       const gone = closed.get(id);
       const photo = gone?.photo ?? photos[id];
       if (!photo) {
         dirty.delete(id);
         continue;
       }
-      // The result comes first: the thumbnail shows it.
-      if (!gone && computing[id]) {
+      // The result comes first: the thumbnail shows it. A long layer at work
+      // is not waited for: the edits are kept now, with the last picture.
+      if (!gone && computing[id] && !progress[id]) {
         waiting = true;
         continue;
       }
@@ -378,7 +421,7 @@ async function flush() {
           );
         });
         if (gone) {
-          closed.delete(id);
+          if (closed.delete(id)) forgetAnswers(id);
           clearWorkSaving(id);
         } else {
           setWorkSaving(id, 'saved');
@@ -408,6 +451,7 @@ export function startWorkSync(): () => void {
         (photo) => !state.photos[photo.id],
       );
       if (gone.length) void forgetUnusedRefs(gone.flatMap(photoRefs));
+      for (const { id } of gone) forgetAnswers(id);
       return;
     }
     let changed = false;
@@ -451,6 +495,12 @@ export function startWorkSync(): () => void {
     }
     if (changed) schedule();
   });
+  // What a model drew is there: kept, or no longer.
+  const heard = onAnswers((id) => {
+    if (!worksKept() || !usePhotoStore.getState().photos[id]) return;
+    dirty.add(id);
+    schedule();
+  });
   // Leaving: what waits is written now.
   const leave = () => {
     if (document.visibilityState === 'hidden' && dirty.size) schedule(0);
@@ -465,6 +515,7 @@ export function startWorkSync(): () => void {
   }
   return () => {
     stop();
+    heard();
     document.removeEventListener('visibilitychange', leave);
     if (timer) clearTimeout(timer);
   };
@@ -520,6 +571,7 @@ export function workPending(photoId: string): boolean {
   return (
     dirty.has(photoId) ||
     closed.has(photoId) ||
+    answersPending(photoId) ||
     useWorkSaving.getState().state[photoId] === 'saving'
   );
 }
@@ -538,7 +590,8 @@ export async function worksWritten(within = 10_000): Promise<boolean> {
   const until = Date.now() + within;
   const waiting = () =>
     Object.keys(usePhotoStore.getState().photos).some(workPending) ||
-    closed.size > 0;
+    closed.size > 0 ||
+    answersPending();
   while (waiting()) {
     if (Date.now() >= until) return false;
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -594,6 +647,7 @@ async function writeClosed(id: string) {
   dirty.delete(id);
   clearWorkSaving(id);
   await saveWork(gone.photo, gone.output, gone.origin);
+  forgetAnswers(id);
 }
 
 /** A kept work as written: its record and its document. */

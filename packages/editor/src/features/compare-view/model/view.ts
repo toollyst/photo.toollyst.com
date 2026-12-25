@@ -1,4 +1,4 @@
-import type { Size } from '@photo/engine';
+import type { Rect, Size } from '@photo/engine';
 import { create } from 'zustand';
 import {
   FIT_VIEW,
@@ -13,22 +13,37 @@ type StageViewState = {
   views: Record<string, StageView>;
   /** The scale each stage shows at, CSS pixels per image pixel, as laid out. */
   scales: Record<string, number>;
+  /** The part of each picture on its stage (0–1 of it) at 100 % and over; null while it is shown smaller. */
+  seen: Record<string, Rect | null>;
   set: (id: string, view: StageView) => void;
   /** Said by the stage after layout, for the zoom readout and the keys. */
-  report: (id: string, scale: number) => void;
+  report: (id: string, scale: number, seen: Rect | null) => void;
 };
+
+const sameRect = (a: Rect | null | undefined, b: Rect | null) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height);
 
 export const useStageView = create<StageViewState>((set) => ({
   views: {},
   scales: {},
+  seen: {},
   set: (id, view) =>
     set((state) => ({ views: { ...state.views, [id]: view } })),
-  report: (id, scale) =>
-    set((state) =>
-      state.scales[id] === scale
-        ? state
-        : { scales: { ...state.scales, [id]: scale } },
-    ),
+  report: (id, scale, seen) =>
+    set((state) => {
+      const same = sameRect(state.seen[id], seen);
+      if (state.scales[id] === scale && same) return state;
+      return {
+        scales: { ...state.scales, [id]: scale },
+        ...(same ? {} : { seen: { ...state.seen, [id]: seen } }),
+      };
+    }),
 }));
 
 /** A stage's view: fitted until zoomed. */

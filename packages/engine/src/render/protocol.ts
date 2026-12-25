@@ -201,6 +201,9 @@ export type StepReport = {
 /** A step that couldn't be drawn, and why: what was drawn is without it. */
 export type StepFailure = { stepId: string; why: string };
 
+/** The pictures a model drew that a layer is finished with, by their keys: of the photo at full size, and of the smaller copy a large one is previewed on. */
+export type ModelPictures = { full?: string; copy?: string };
+
 /** One file of an output cut in pieces: a split's tile, or an artboard. */
 export type TileReport = {
   blob: Blob;
@@ -509,6 +512,10 @@ export type WorkerRequest =
       photoId: string;
       seen: { key: FrameKey; rect: Rect } | null;
     }
+  /** Pictures models drew of the open photo before, by their keys, as files (`picture-file`): no model draws them again. */
+  | { type: 'give-pictures'; photoId: string; files: Record<string, Blob> }
+  /** A picture a model drew, by its key, as a file nothing is lost in: replies with it, or null when it isn't all here. */
+  | { type: 'picture-file'; id: number; key: string }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string }
@@ -607,6 +614,13 @@ export type WorkerMessage =
     }
   /** What is on the screen, in the photo's own pixels (handed over), ahead of its full-size picture. */
   | { type: 'part'; photoId: string; revision: number; report: PartReport }
+  /** The models' pictures the photo's layers are finished with as they are now, by step id (`drew.ts`). */
+  | {
+      type: 'drew';
+      photoId: string;
+      revision: number;
+      pictures: Record<string, ModelPictures>;
+    }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /** What a slow request (a trace's picture) is doing, before its reply. */
   | { type: 'progress'; id: number; message: string }

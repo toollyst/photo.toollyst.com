@@ -102,7 +102,8 @@ async function report(
   return { output, failed };
 }
 
-const fileOf = (made: OutputReport | null, source: Blob) =>
+/** What a run made as one file: the source itself when nothing changed it. */
+export const fileOf = (made: OutputReport | null, source: Blob) =>
   made?.blob ?? made?.tiles[0]?.blob ?? source;
 
 /** Jobs wait their turn; a failed one does not hold up the next. */

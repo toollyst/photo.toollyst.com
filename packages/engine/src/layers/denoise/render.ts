@@ -37,11 +37,13 @@ export const renderDenoise: LayerRenderer<typeof denoise.props> = async (
 ) => {
   const amount = props.strength / 100;
   if (amount <= 0) return input;
-  const { desk, part, check } = context;
+  const { desk, part, check, scale } = context;
+  const size = scale < 1 ? 'copy' : 'full';
   const from = part?.from ?? input;
   const picture = await cleanedOf(from, desk?.photo);
   check();
   let whole = isWhole(picture) ? await wholeOf(picture) : null;
+  if (whole) desk?.drew({ key: picture.key, size });
   const pieces: { bytes: Uint8ClampedArray; tile: Tile }[] = [];
   const { width, height } = input;
   const box = part
@@ -66,6 +68,7 @@ export const renderDenoise: LayerRenderer<typeof denoise.props> = async (
       await allOf(picture, asked);
       whole = await wholeOf(picture);
       if (!whole) throw new Error('The noise reduction was lost. Try again.');
+      desk?.drew({ key: picture.key, size });
     }
   }
   /** Mixes what lies at `at` of the picture into its own pixels. */
@@ -90,7 +93,7 @@ const sizeOf = ({ width, height }: ModelPicture): Size => ({ width, height });
 /** What the cleaning is told of a drawing that asks for it. */
 function askedBy(
   input: ImageBitmap,
-  { desk, part, scale, check, status, progress }: RenderContext,
+  { desk, part, scale, check, progress }: RenderContext,
 ): Parameters<typeof ask>[1] {
   const own = {};
   const { width, height } = input;
@@ -116,7 +119,7 @@ function askedBy(
     // What is on the screen, in this picture's pixels: not in a copy's.
     seen: () => (scale < 1 ? null : (desk?.seen({ width, height }) ?? null)),
     other,
-    tell: { status, progress },
+    progress,
     came: (box, all) => {
       if (!desk?.unfinished) return;
       if (all || !desk.heavyAbove()) desk.again(part ? box : undefined, all);

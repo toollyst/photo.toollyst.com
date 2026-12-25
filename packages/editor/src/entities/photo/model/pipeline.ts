@@ -3,11 +3,13 @@ import {
   type OutputReport,
   renderEngine,
   type StepFailure,
+  type StepJob,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
+import { noteAnswers } from './answers';
 import {
   forgetOutputMadeFrom,
   forgetStepsMadeFrom,
@@ -238,6 +240,10 @@ export function cancelPipeline(photoId: string) {
   renderEngine.close(photoId);
 }
 
+/** Whether a job says how far it is as it works (`RenderContext.progress`): AI noise reduction. */
+const takesLong = ({ enabled, layers }: StepJob) =>
+  enabled && layers.some(({ kind }) => kind === 'denoise');
+
 async function run(photoId: string) {
   const store = usePhotoStore.getState;
   const photo = store().photos[photoId];
@@ -254,6 +260,8 @@ async function run(photoId: string) {
   held.delete(photoId);
   const jobs = jobsFor(photo);
   const last = jobs.at(-1)?.id;
+  // No layer in it takes long any more: what one said goes at once.
+  if (!jobs.some(takesLong)) store().clearProgress(photoId);
   if (settle > 0) drawing.set(photoId, { token, since: Date.now() });
   else drawing.delete(photoId);
 
@@ -286,6 +294,9 @@ async function run(photoId: string) {
           noteStepsMadeFrom(photoId, photo, [report.stepId]);
           pictureHere(photoId, report.stepId, report.chain);
           if (report.stepId === last) shown(photoId, token);
+        },
+        onDrew: (pictures) => {
+          if (current()) noteAnswers(photoId, pictures);
         },
         onPart: (report) => {
           if (!current()) return report.picture.close();

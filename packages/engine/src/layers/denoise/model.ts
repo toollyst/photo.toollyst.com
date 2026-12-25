@@ -32,6 +32,9 @@ export const OVERLAP = 32;
 export type DenoiseRun = Pick<RenderContext, 'status'> &
   Partial<Pick<RenderContext, 'progress' | 'check'>>;
 
+/** What it says while its tiles are drawn. */
+export const REDUCING = 'Reducing noise…';
+
 let last: unknown = null;
 
 /**
@@ -54,7 +57,7 @@ export async function openDenoiser(status: RenderContext['status']): Promise<{
   });
   const opened = last !== session;
   last = session;
-  status('Reducing noise…');
+  status(REDUCING);
   const [input] = session.inputNames;
   const [output] = session.outputNames;
   return {

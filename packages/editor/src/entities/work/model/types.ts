@@ -1,4 +1,4 @@
-import type { FileMetadata, PhotoInfo } from '@photo/doc';
+import type { FileMetadata, PhotoAnswers, PhotoInfo } from '@photo/doc';
 import type { PhotoRef } from '@photo/platform';
 
 import type { AssetPart } from '../../../shared/lib/asset-part';
@@ -80,6 +80,13 @@ export type WorkRecord = {
    * keeps them; a file read again says its own.
    */
   bits?: number;
+  /**
+   * What models drew for its layers, and every such picture there may be a
+   * file of (`answers/<key>`): named here before one is written, and until
+   * after it is gone, so none is ever forgotten there. Whether one is there
+   * is the file's to say.
+   */
+  answers?: PhotoAnswers & { files: readonly string[] };
 };
 
 /** The layout of a work's record this version writes, and the only one it reads. */
