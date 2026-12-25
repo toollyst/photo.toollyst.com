@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { decontaminate } from '../../src/selection/decontaminate';
+import { boxBlur } from '../../src/core/box-blur';
+import {
+  decontaminate,
+  FIRST_REACH,
+  INSIDE,
+  LAST_REACH,
+  LEAST_WEIGHT,
+} from '../../src/selection/decontaminate';
 
 const S = 100;
 
@@ -54,5 +61,78 @@ describe('decontaminate colors', () => {
     const before = rgba.slice();
     decontaminate(rgba, mask, S, S, 0);
     expect(rgba).toEqual(before);
+  });
+});
+
+/** As it was worked out before, over the whole picture at once: what it gives is not to change. */
+function whole(
+  rgba: Uint8ClampedArray,
+  mask: ArrayLike<number>,
+  width: number,
+  height: number,
+  amount: number,
+) {
+  const strength = amount / 100;
+  let left: number[] = [];
+  const inside = new Float32Array(width * height * 4);
+  for (let p = 0; p < width * height; p++) {
+    if (mask[p] > 0 && mask[p] < INSIDE) left.push(p);
+    if (mask[p] < INSIDE) continue;
+    const weight = rgba[p * 4 + 3] / 255;
+    for (let c = 0; c < 3; c++) inside[p * 4 + c] = rgba[p * 4 + c] * weight;
+    inside[p * 4 + 3] = weight;
+  }
+  const short = Math.min(width, height);
+  for (
+    let reach = FIRST_REACH;
+    reach <= LAST_REACH && left.length;
+    reach *= 2
+  ) {
+    const sums = inside.slice();
+    boxBlur(sums, width, height, Math.max(1, (reach / 100) * short));
+    left = left.filter((p) => {
+      const weight = sums[p * 4 + 3];
+      if (weight < LEAST_WEIGHT) return true;
+      const t = strength * (1 - mask[p] / 255);
+      for (let c = 0; c < 3; c++) {
+        const near = sums[p * 4 + c] / weight;
+        rgba[p * 4 + c] = rgba[p * 4 + c] + (near - rgba[p * 4 + c]) * t;
+      }
+      return false;
+    });
+  }
+}
+
+describe('decontaminate, worked out round the edge alone', () => {
+  it.each([
+    ['a thin edge', 14],
+    ['a wide one', 260],
+  ])('is to the byte what the whole at once gives: %s', (_, soft) => {
+    const [width, height] = [1400, 1000];
+    let seed = 7;
+    const next = () => {
+      seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+      return seed >> 16;
+    };
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    const mask = new Uint8Array(width * height);
+    for (let y = 0, p = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, p++) {
+        const turn = Math.atan2(y - 480, x - 660);
+        const away =
+          280 + 60 * Math.sin(turn * 9) - Math.hypot(x - 660, y - 480);
+        mask[p] = 255 * Math.max(0, Math.min(1, away / soft + 0.5));
+        const lit = away > 0 ? 170 : 60;
+        rgba[p * 4] = lit + (next() % 40);
+        rgba[p * 4 + 1] = 200 - lit + (next() % 40);
+        rgba[p * 4 + 2] = 90 + (next() % 40);
+        // Some of it see-through already.
+        rgba[p * 4 + 3] = x < 500 ? 255 : 255 - (next() % 90);
+      }
+    }
+    const then = rgba.slice();
+    whole(then, mask, width, height, 80);
+    decontaminate(rgba, mask, width, height, 80);
+    expect(rgba.findIndex((level, k) => level !== then[k])).toBe(-1);
   });
 });
