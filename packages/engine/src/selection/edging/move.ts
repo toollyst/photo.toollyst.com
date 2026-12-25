@@ -27,6 +27,8 @@ const NEAR = 2;
 /** Pixels a side of a tile. */
 const TILE = 16 * SQUARE;
 const ROWS = 256;
+/** The same of rows looked round pixel by pixel. */
+const FEW = 64;
 
 export const moveReach = (by: number) => (by ? Math.ceil(Math.abs(by)) + 2 : 0);
 
@@ -198,6 +200,7 @@ function* byRounds(
             out[from + i] = byte(value);
           }
         }
+        if (read && y % FEW === FEW - 1) yield;
       }
       if (read) yield;
     }

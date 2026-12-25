@@ -1,4 +1,4 @@
-import { boxBlur, boxRadii } from '../../core/box-blur';
+import { boxMean, boxRadii } from '../../core/box-blur';
 import type { Size } from '../../core/types';
 import {
   FIRST_REACH,
@@ -143,8 +143,11 @@ export function* nearColorsRoughly(
     const { data, wide, high } = inside;
     const sums = data.slice();
     yield;
-    boxBlur(sums, wide, high, sigmaOf(of, reach) / cell);
-    yield;
+    // `boxBlur`, a box at a time.
+    for (const radius of boxRadii(sigmaOf(of, reach) / cell)) {
+      boxMean(sums, wide, high, radius, 4);
+      yield;
+    }
     let still = 0;
     for (let i = 0; i < many; i++) {
       if (i % FOUND === FOUND - 1) yield;
