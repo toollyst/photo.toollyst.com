@@ -407,6 +407,7 @@ export function createMemoryPhotoSources(): {
           lastModified: entry.modified,
         });
       },
+      has: async (ref) => !!found(ref),
       async request(ref) {
         const entry = found(ref);
         if (!entry) return false;

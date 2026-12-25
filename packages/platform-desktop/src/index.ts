@@ -12,7 +12,7 @@ import {
   type Settings,
 } from '@photo/platform';
 
-import type { DesktopBridge, DesktopPartWrites } from './bridge';
+import { type DesktopBridge, type DesktopPartWrites, PART } from './bridge';
 import { createDesktopLocalFonts } from './local-fonts';
 import { createDesktopMachine } from './machine';
 
@@ -25,6 +25,7 @@ export type {
   DiskPhoto,
   OpenedFile,
 } from './bridge';
+export { PART } from './bridge';
 export { createDesktopMachine };
 
 /**
@@ -41,10 +42,6 @@ function createDesktopSettings(): Settings {
 
 const bytes = async (data: Blob | string) =>
   typeof data === 'string' ? data : new Uint8Array(await data.arrayBuffer());
-
-/** Files in the app's data folder. */
-/** Bytes a part of a file carries from the window to the app. */
-const PART = 64 * 1024 * 1024;
 
 /**
  * Sends `data` to the write `id` the app started, a part at a time (never
@@ -63,9 +60,27 @@ async function sendParts(parts: DesktopPartWrites, id: number, data: Blob) {
   }
 }
 
+/**
+ * Files in the app's data folder: a large one (a LUT's table, a baked
+ * layer) in parts, so writing it holds the window no longer than a part
+ * takes to cross. Writes of one file land in the order they were asked,
+ * whatever their sizes.
+ */
 export function createDesktopFileStore(
   files: DesktopBridge['files'],
+  parts: DesktopPartWrites,
 ): FileStore {
+  const writing = new Map<string, Promise<void>>();
+  const inOrder = (path: string, write: () => Promise<void>) => {
+    const before = writing.get(path);
+    const next = before ? before.then(write, write) : write();
+    writing.set(path, next);
+    const over = () => {
+      if (writing.get(path) === next) writing.delete(path);
+    };
+    next.then(over, over);
+    return next;
+  };
   return {
     available: async () => true,
     // Nothing clears an app's data folder under pressure.
@@ -76,7 +91,12 @@ export function createDesktopFileStore(
       const name = path.split('/').filter(Boolean).at(-1) ?? '';
       return new File([data as Uint8Array<ArrayBuffer>], name);
     },
-    write: async (path, data) => files.write(path, await bytes(data)),
+    write: (path, data) =>
+      inOrder(path, async () =>
+        typeof data !== 'string' && data.size > PART
+          ? sendParts(parts, await files.startWrite(path), data)
+          : files.write(path, await bytes(data)),
+      ),
     remove: (path) => files.remove(path),
     folders: (path) => files.folders(path),
     usage: () => files.usage(),
@@ -97,15 +117,43 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
   ) => {
     const started = await bridge().saveDocument(fileName, path);
     if (!started) return null;
-    await sendParts(bridge().parts, started.id, data);
+    await sendParts(parts, started.id, data);
     return started.path;
   };
   const files: DesktopBridge['files'] = {
     read: (path) => bridge().files.read(path),
     write: (path, data) => bridge().files.write(path, data),
+    startWrite: (path) => bridge().files.startWrite(path),
     remove: (path) => bridge().files.remove(path),
     folders: (path) => bridge().files.folders(path),
     usage: () => bridge().files.usage(),
+  };
+  const parts: DesktopPartWrites = {
+    write: (id, part) => bridge().parts.write(id, part),
+    finish: (id) => bridge().parts.finish(id),
+    abort: (id) => bridge().parts.abort(id),
+  };
+  /**
+   * A remembered photo's file, read a part at a time (never held in one
+   * buffer of the window); again from the start when it changed on the way,
+   * a few times at most.
+   */
+  const openPhoto = async (path: string): Promise<File | null> => {
+    for (let tries = 0; tries < 5; tries++) {
+      const photo = await bridge().photos.open(path);
+      if (!photo) return null;
+      const { name, size, modified } = photo;
+      const read: Blob[] = [];
+      let part: Uint8Array | null = photo.data;
+      let at = 0;
+      while (part) {
+        read.push(new Blob([part as Uint8Array<ArrayBuffer>]));
+        at += part.length;
+        if (at >= size) return new File(read, name, { lastModified: modified });
+        part = await bridge().photos.read(path, at, modified);
+      }
+    }
+    return null;
   };
   const opened = openedFilesQueue();
   let listening = false;
@@ -116,7 +164,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
   const nameOf = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
   return {
     settings: createDesktopSettings(),
-    files: createDesktopFileStore(files),
+    files: createDesktopFileStore(files, parts),
     opened: {
       listen(listener) {
         if (!listening) {
@@ -148,12 +196,9 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       remember: (file) =>
         bridge().photos.remember(file, paths.get(file) ?? null),
       async open(ref) {
-        const photo = await bridge().photos.open(ref);
-        if (!photo) return 'missing';
-        return new File([photo.data as Uint8Array<ArrayBuffer>], photo.name, {
-          lastModified: photo.modified,
-        });
+        return (await openPhoto(ref)) ?? 'missing';
       },
+      has: (ref) => bridge().photos.has(ref),
       // An app reads what the person let it, without asking again.
       request: async () => true,
       forget: (ref) => bridge().photos.forget(ref),
@@ -162,9 +207,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       save(data, fileName) {
         void bridge()
           .saveFile(fileName)
-          .then((id) =>
-            id === null ? undefined : sendParts(bridge().parts, id, data),
-          );
+          .then((id) => (id === null ? undefined : sendParts(parts, id, data)));
       },
       // The system share sheet is a phone's; the desktop saves.
       canShare: () => false,
@@ -225,7 +268,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
         bridge().agents.openFolder(agentId, path, options),
       async saveFile(agentId, path, data) {
         const started = await bridge().agents.saveFile(agentId, path);
-        await sendParts(bridge().parts, started.id, data);
+        await sendParts(parts, started.id, data);
         return started.path;
       },
       installClaudeExtension: (token) =>

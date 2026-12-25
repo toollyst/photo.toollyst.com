@@ -33,6 +33,30 @@ export function fileStoreContract(name: string, make: () => FileStore) {
       expect(await text(await files.read('a.txt'))).toBe('short');
     });
 
+    it('takes a large file whole, and writes of one in the order asked', async () => {
+      const files = make();
+      const large = (first: number) => {
+        const data = new Uint8Array(20 * 1024 * 1024 + 3).fill(first);
+        data[data.length - 1] = 99;
+        return new Blob([data]);
+      };
+      await Promise.all([
+        files.write('luts/table', new Blob(['small, first'])),
+        files.write('luts/table', large(1)),
+        files.write('luts/table', new Blob(['small again'])),
+        files.write('luts/table', large(2)),
+      ]);
+      const kept = new Uint8Array(
+        (await (await files.read('luts/table'))?.arrayBuffer()) ?? [],
+      );
+      expect(kept.length).toBe(20 * 1024 * 1024 + 3);
+      expect([kept[0], kept[kept.length - 2], kept[kept.length - 1]]).toEqual([
+        2, 2, 99,
+      ]);
+      await files.write('luts/table', 'small, last');
+      expect(await text(await files.read('luts/table'))).toBe('small, last');
+    });
+
     it('finds nothing at a missing path', async () => {
       expect(await make().read('missing/file')).toBeNull();
     });

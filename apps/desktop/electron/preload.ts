@@ -64,6 +64,7 @@ const bridge: DesktopBridge = {
   files: {
     read: (path) => ipcRenderer.invoke(CHANNELS.files.read, path),
     write: (path, data) => ipcRenderer.invoke(CHANNELS.files.write, path, data),
+    startWrite: (path) => ipcRenderer.invoke(CHANNELS.files.startWrite, path),
     remove: (path) => ipcRenderer.invoke(CHANNELS.files.remove, path),
     folders: (path) => ipcRenderer.invoke(CHANNELS.files.folders, path),
     usage: () => ipcRenderer.invoke(CHANNELS.files.usage),
@@ -93,6 +94,9 @@ const bridge: DesktopBridge = {
         : Promise.resolve(null);
     },
     open: (path) => ipcRenderer.invoke(CHANNELS.photos.open, path),
+    read: (path, at, modified) =>
+      ipcRenderer.invoke(CHANNELS.photos.read, path, at, modified),
+    has: (path) => ipcRenderer.invoke(CHANNELS.photos.has, path),
     forget: (path) => ipcRenderer.invoke(CHANNELS.photos.forget, path),
   },
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),

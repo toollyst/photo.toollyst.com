@@ -58,6 +58,12 @@ export interface PhotoSources {
   /** The remembered photo as it is now on the device. */
   open(ref: PhotoRef): Promise<FoundPhoto>;
   /**
+   * Whether the remembered photo is still where it was, without reading it.
+   * False only when it is known to be gone: one the person has to allow
+   * again may be there.
+   */
+  has(ref: PhotoRef): Promise<boolean>;
+  /**
    * Asks the person to let the app read the photo again (a browser's
    * prompt). Call it on a click. True when it may be read now.
    */

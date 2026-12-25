@@ -13,12 +13,25 @@ export type DesktopFiles = {
   read(path: string): Promise<Uint8Array | null>;
   /** Writes the whole file, making its folders. */
   write(path: string, data: Uint8Array | string): Promise<void>;
+  /**
+   * Starts writing a file larger than a part; its parts go by `parts`. The
+   * file it replaces stays until they are all in.
+   */
+  startWrite(path: string): Promise<number>;
   /** Removes a file or a folder with everything in it; fine when missing. */
   remove(path: string): Promise<void>;
   folders(path: string): Promise<string[]>;
   /** Bytes everything in the folder takes. */
   usage(): Promise<number>;
 };
+
+/**
+ * The most bytes that cross between the window and the app at once. The
+ * window can't draw while they cross: 23–33 ms for this many, 39–47 for
+ * twice as many, both within a run of the same length
+ * (docs/build/items/S-13.md, "4. 개발").
+ */
+export const PART = 8 * 1024 * 1024;
 
 /** Parts of a file the app writes, sent in order. */
 export type DesktopPartWrites = {
@@ -105,8 +118,16 @@ export type OpenedFile = {
   document?: boolean;
 };
 
-/** A photo as the app reads it from disk. */
-export type DiskPhoto = { name: string; data: Uint8Array; modified: number };
+/**
+ * A photo on disk as the app opened it: the file's size and its first part.
+ * The rest is read a part at a time (`DesktopPhotos.read`).
+ */
+export type DiskPhoto = {
+  name: string;
+  size: number;
+  modified: number;
+  data: Uint8Array;
+};
 
 /**
  * Photos on disk the window may open again. It names a photo by its path
@@ -122,6 +143,13 @@ export type DesktopPhotos = {
   remember(file: File, openedPath: string | null): Promise<string | null>;
   /** The photo as it is now; null when it is gone or not remembered. */
   open(path: string): Promise<DiskPhoto | null>;
+  /**
+   * The next part of it, from byte `at`; null when it is no longer the file
+   * opened (`modified`).
+   */
+  read(path: string, at: number, modified: number): Promise<Uint8Array | null>;
+  /** Whether it is still there; false when it was never remembered. */
+  has(path: string): Promise<boolean>;
   forget(path: string): Promise<void>;
 };
 

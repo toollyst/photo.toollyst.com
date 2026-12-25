@@ -26,7 +26,7 @@ import {
 } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
-import type { DesktopFiles, DiskPhoto } from '../src/bridge';
+import { type DesktopFiles, type DiskPhoto, PART } from '../src/bridge';
 
 export {
   CLAUDE_BUNDLE_ID,
@@ -36,7 +36,13 @@ export {
 export { createMachineInfo } from './machine';
 export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
 
-export function createDiskFiles(root: string): DesktopFiles {
+export function createDiskFiles(root: string): Omit<
+  DesktopFiles,
+  'startWrite'
+> & {
+  /** Starts writing a file in parts, put in its place only when whole. */
+  startWrite(path: string): Promise<WholeWrite>;
+} {
   const base = resolve(root);
   void clearHalfWritten(base);
   const at = (path: string) => {
@@ -84,6 +90,11 @@ export function createDiskFiles(root: string): DesktopFiles {
         await mkdir(dirname(full), { recursive: true });
         await writeWhole(full, data);
       });
+    },
+    async startWrite(path) {
+      const full = at(path);
+      await mkdir(dirname(full), { recursive: true });
+      return startWhole(full);
     },
     async remove(path) {
       await rm(at(path), { recursive: true, force: true });
@@ -348,12 +359,46 @@ export function createPhotoKeeper(listFile: string) {
     );
     return kept;
   };
-  // One write at a time, each of the list as it is then.
-  const save = (paths: Set<string>) =>
-    inOrder(listFile, async () => {
+  // One write at a time, each of the list as it is then: what is asked while
+  // one waits is in it, so a folder of hundreds is a few writes.
+  let waiting: Promise<void> | null = null;
+  const save = (paths: Set<string>) => {
+    waiting ??= inOrder(listFile, async () => {
+      waiting = null;
       await mkdir(dirname(listFile), { recursive: true });
       await writeWhole(listFile, JSON.stringify([...paths]));
     });
+    return waiting;
+  };
+  /** The file remembered at `path`; null when it is gone or never was. */
+  const found = async (path: string) => {
+    const full = resolve(String(path));
+    if (!(await load()).has(full)) return null;
+    const info = await stat(full).catch(() => null);
+    return info?.isFile() ? { full, info } : null;
+  };
+  /** At most a part of a file, from byte `from`. */
+  const partOf = async (full: string, from: number) => {
+    const handle = await open(full, 'r');
+    try {
+      const { size } = await handle.stat();
+      const data = new Uint8Array(Math.max(0, Math.min(PART, size - from)));
+      let read = 0;
+      while (read < data.length) {
+        const { bytesRead } = await handle.read(
+          data,
+          read,
+          data.length - read,
+          from + read,
+        );
+        if (!bytesRead) break;
+        read += bytesRead;
+      }
+      return read === data.length ? data : data.slice(0, read);
+    } finally {
+      await handle.close();
+    }
+  };
   return {
     /** A photo the app was asked to open: the window may remember it. */
     opened(path: string) {
@@ -376,20 +421,32 @@ export function createPhotoKeeper(listFile: string) {
     },
     /** The photo as it is now, or null when it is gone or not remembered. */
     async open(path: string): Promise<DiskPhoto | null> {
-      const full = resolve(String(path));
-      if (!(await load()).has(full)) return null;
-      try {
-        const info = await stat(full);
-        if (!info.isFile()) return null;
-        return {
+      const photo = await found(path);
+      if (!photo) return null;
+      const { full, info } = photo;
+      const data = await partOf(full, 0).catch(() => null);
+      return (
+        data && {
           name: basename(full),
-          data: new Uint8Array(await readFile(full)),
+          size: info.size,
           modified: info.mtimeMs,
-        };
-      } catch {
-        return null;
-      }
+          data,
+        }
+      );
     },
+    /** Its next part, from byte `at`; null when it is no longer the file opened. */
+    async read(
+      path: string,
+      at: number,
+      modified: number,
+    ): Promise<Uint8Array | null> {
+      const photo = await found(path);
+      if (photo?.info.mtimeMs !== modified) return null;
+      const data = await partOf(photo.full, Number(at)).catch(() => null);
+      return data?.length ? data : null;
+    },
+    /** Whether it is still there. */
+    has: async (path: string) => !!(await found(path)),
     async forget(path: string) {
       const paths = await load();
       if (paths.delete(resolve(String(path)))) await save(paths);

@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import {
   openedFilesContract,
   photoSourcesContract,
 } from '@photo/platform/contract';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import {
   createDiskFiles,
@@ -25,35 +25,102 @@ import {
   createDesktopPlatform,
   type DesktopBridge,
   type OpenedFile,
+  PART,
 } from '../src';
 
-/** The bridge's document saves over `writer`, the IPC left out. */
-function partsOver(writer: ReturnType<typeof createDocumentWriter>) {
+/** Files written in parts, the IPC left out. */
+function partWrites() {
   const writes = new Map<number, WholeWrite>();
+  /** The size of every part that crossed. */
+  const crossed: number[] = [];
   return {
-    async saveDocument(fileName: string, path: string | null) {
-      const started = await writer.start(fileName, path);
-      if (!started) return null;
+    crossed,
+    add(whole: WholeWrite) {
       const id = writes.size + 1;
-      writes.set(id, started.whole);
-      return { id, path: started.path };
+      writes.set(id, whole);
+      return id;
     },
     parts: {
-      write: async (id: number, part: Uint8Array) =>
-        writes.get(id)?.write(part),
+      write: async (id: number, part: Uint8Array) => {
+        crossed.push(part.length);
+        await writes.get(id)?.write(part);
+      },
       finish: async (id: number) => writes.get(id)?.finish(),
       abort: async (id: number) => writes.get(id)?.abort(),
     },
   };
 }
 
+/** The bridge's document saves over `writer`, the IPC left out. */
+function partsOver(writer: ReturnType<typeof createDocumentWriter>) {
+  const { add, parts } = partWrites();
+  return {
+    async saveDocument(fileName: string, path: string | null) {
+      const started = await writer.start(fileName, path);
+      return started && { id: add(started.whole), path: started.path };
+    },
+    parts,
+  };
+}
+
+/** The window's file store over a new data folder, the IPC left out. */
+function diskStore() {
+  const root = mkdtempSync(join(tmpdir(), 'photo-files-'));
+  const files = createDiskFiles(root);
+  const { add, parts, crossed } = partWrites();
+  const written: number[] = [];
+  const store = createDesktopFileStore(
+    {
+      ...files,
+      write: (path, data) => {
+        written.push(data.length);
+        return files.write(path, data);
+      },
+      startWrite: async (path) => add(await files.startWrite(path)),
+    },
+    parts,
+  );
+  return { root, store, crossed, written };
+}
+
 // The window's file store over the main process's disk files, with the IPC
 // in between left out: the same contract as the browser's and memory's.
-fileStoreContract('desktop', () =>
-  createDesktopFileStore(
-    createDiskFiles(mkdtempSync(join(tmpdir(), 'photo-files-'))),
-  ),
-);
+fileStoreContract('desktop', () => diskStore().store);
+
+it('writes a large file a part at a time, a small one at once', async () => {
+  const { root, store, crossed, written } = diskStore();
+  await store.write('luts/small', new Blob([new Uint8Array(PART)]));
+  expect([crossed, written]).toEqual([[], [PART]]);
+  await store.write('luts/large', new Blob([new Uint8Array(PART * 2 + 5)]));
+  expect(crossed).toEqual([PART, PART, 5]);
+  expect(written).toEqual([PART]);
+  expect(readdirSync(join(root, 'luts')).sort()).toEqual(['large', 'small']);
+});
+
+it('leaves the file there was when a part of the new one fails', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'photo-files-'));
+  const files = createDiskFiles(root);
+  const { add, parts } = partWrites();
+  let sent = 0;
+  const store = createDesktopFileStore(
+    { ...files, startWrite: async (path) => add(await files.startWrite(path)) },
+    {
+      ...parts,
+      write: async (id, part) => {
+        if (++sent === 2) throw new Error('The disk is full.');
+        await parts.write(id, part);
+      },
+    },
+  );
+  await store.write('luts/table', 'the one there was');
+  await expect(
+    store.write('luts/table', new Blob([new Uint8Array(PART * 2)])),
+  ).rejects.toThrow(/full/);
+  expect(await (await store.read('luts/table'))?.text()).toBe(
+    'the one there was',
+  );
+  expect(readdirSync(join(root, 'luts'))).toEqual(['table']);
+});
 
 it('names nothing outside the data folder', async () => {
   const files = createDiskFiles(mkdtempSync(join(tmpdir(), 'photo-files-')));
@@ -178,6 +245,8 @@ photoSourcesContract('desktop', () => {
       remember: async (_file: File, openedPath: string | null) =>
         openedPath ? keeper.remember(openedPath, 'opened') : null,
       open: keeper.open,
+      read: keeper.read,
+      has: keeper.has,
       forget: keeper.forget,
     },
   } as unknown as DesktopBridge;
@@ -212,6 +281,69 @@ it('reads no photo the app was not given', async () => {
   const keeper = createPhotoKeeper(join(folder, 'photo-sources.json'));
   expect(await keeper.remember(secret, 'opened')).toBeNull();
   expect(await keeper.open(secret)).toBeNull();
+});
+
+it('opens a remembered file a part at a time, as it is at the end', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-data-'));
+  const path = join(folder, 'large.cube');
+  const size = PART * 2 + 7;
+  const data = new Uint8Array(size).map((_, i) => i % 251);
+  await writeFile(path, data);
+  const keeper = createPhotoKeeper(join(folder, 'photo-sources.json'));
+  await keeper.remember(path, 'picked');
+  const crossed: number[] = [];
+  let change: (() => Promise<void>) | null = null;
+  const bridge = {
+    photos: {
+      open: async (ref: string) => {
+        const photo = await keeper.open(ref);
+        crossed.push(photo?.data.length ?? 0);
+        return photo;
+      },
+      read: async (ref: string, at: number, modified: number) => {
+        await change?.();
+        change = null;
+        const part = await keeper.read(ref, at, modified);
+        crossed.push(part?.length ?? 0);
+        return part;
+      },
+    },
+  } as unknown as DesktopBridge;
+  const { photos } = createDesktopPlatform(() => bridge);
+  const read = async () => {
+    const file = await photos.open(path);
+    if (typeof file === 'string') throw new Error(file);
+    return file;
+  };
+  const file = await read();
+  expect(crossed).toEqual([PART, PART, 7]);
+  expect([file.name, file.size]).toEqual(['large.cube', size]);
+  expect(Buffer.compare(Buffer.from(await file.arrayBuffer()), data)).toBe(0);
+
+  // Saved over while it is read: read again, never half of each.
+  const other = new Uint8Array(PART + 3).fill(5);
+  change = () => writeFile(path, other);
+  const now = await read();
+  expect(Buffer.compare(Buffer.from(await now.arrayBuffer()), other)).toBe(0);
+
+  // Gone while it is read.
+  change = () => rm(path);
+  expect(await photos.open(path)).toBe('missing');
+});
+
+it('remembers a folder of hundreds in a few writes of its list', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-data-'));
+  const list = join(folder, 'photo-sources.json');
+  const keeper = createPhotoKeeper(list);
+  const written = vi.spyOn(JSON, 'stringify');
+  const paths = Array.from({ length: 300 }, (_, i) =>
+    join(folder, `${i}.cube`),
+  );
+  await Promise.all(paths.map((path) => keeper.remember(path, 'picked')));
+  expect(written.mock.calls.length).toBeLessThan(10);
+  written.mockRestore();
+  // All of them are there when the last is remembered.
+  expect(JSON.parse(await readFile(list, 'utf8'))).toEqual(paths);
 });
 
 it('remembers photos across launches', async () => {

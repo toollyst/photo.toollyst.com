@@ -215,6 +215,18 @@ export function createWebPhotoSources({
           : 'missing';
       }
     },
+    async has(ref) {
+      const handle = await store.get(ref).catch(() => undefined);
+      if (!handle) return false;
+      if (!(await allowed(handle))) return true;
+      try {
+        // What the file is, not what is in it: nothing of it is read.
+        await handle.getFile();
+        return true;
+      } catch (error) {
+        return (error as Error).name === 'NotAllowedError';
+      }
+    },
     async request(ref) {
       const handle = await store.get(ref).catch(() => undefined);
       if (!handle) return false;

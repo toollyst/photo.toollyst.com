@@ -176,6 +176,9 @@ function handleBridge() {
   handle(CHANNELS.files.write, (_, path: string, data: Uint8Array | string) =>
     files.write(path, data),
   );
+  handle(CHANNELS.files.startWrite, async (event, path: string) =>
+    addPartWrite(event.sender, await files.startWrite(String(path))),
+  );
   handle(CHANNELS.files.remove, (_, path: string) => files.remove(path));
   handle(CHANNELS.files.folders, (_, path: string) => files.folders(path));
   handle(CHANNELS.files.usage, () => files.usage());
@@ -216,6 +219,12 @@ function handleBridge() {
       photos.remember(String(path), how === 'picked' ? 'picked' : 'opened'),
   );
   handle(CHANNELS.photos.open, (_, path: string) => photos.open(String(path)));
+  handle(
+    CHANNELS.photos.read,
+    (_, path: string, at: number, modified: number) =>
+      photos.read(String(path), Number(at), Number(modified)),
+  );
+  handle(CHANNELS.photos.has, (_, path: string) => photos.has(String(path)));
   handle(CHANNELS.photos.forget, (_, path: string) =>
     photos.forget(String(path)),
   );

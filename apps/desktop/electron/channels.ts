@@ -6,6 +6,8 @@ export const CHANNELS = {
   files: {
     read: 'files:read',
     write: 'files:write',
+    /** window → main: start writing a large file, its parts sent after. */
+    startWrite: 'files:start-write',
     remove: 'files:remove',
     folders: 'files:folders',
     usage: 'files:usage',
@@ -32,6 +34,9 @@ export const CHANNELS = {
     /** window → main: remember a photo's path (read by the preload script). */
     remember: 'photos:remember',
     open: 'photos:open',
+    /** window → main: the next part of a photo it opened. */
+    read: 'photos:read',
+    has: 'photos:has',
     forget: 'photos:forget',
   },
   writeClipboard: 'clipboard:write',

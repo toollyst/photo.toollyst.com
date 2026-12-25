@@ -77,6 +77,21 @@ export function photoSourcesContract(
       expect(await sources.open(ref)).toBe('missing');
     });
 
+    it('tells whether the photo is still there, without reading it', async () => {
+      const { sources, opened, remove, revoke } = await make();
+      const file = await opened('beach.jpg', bytes(1));
+      const ref = await sources.remember(file);
+      if (!ref) throw new Error('Not remembered.');
+      expect(await sources.has(ref)).toBe(true);
+      // One the person has to allow again is not known to be gone.
+      await revoke?.(file);
+      expect(await sources.has(ref)).toBe(true);
+      await sources.request(ref);
+      await remove(file);
+      expect(await sources.has(ref)).toBe(false);
+      expect(await sources.has('never-given')).toBe(false);
+    });
+
     it('forgets', async () => {
       const { sources, opened } = await make();
       const file = await opened('beach.jpg', bytes(1));
@@ -84,6 +99,7 @@ export function photoSourcesContract(
       if (!ref) throw new Error('Not remembered.');
       await sources.forget(ref);
       expect(await sources.open(ref)).toBe('missing');
+      expect(await sources.has(ref)).toBe(false);
       await sources.forget(ref);
     });
 

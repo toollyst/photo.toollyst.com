@@ -1,9 +1,10 @@
 // Files the window writes in parts (RT-188): an Export can be larger than
-// one buffer of the window holds (about 2 GB), so the window sends it a
-// part at a time after main has opened it (the save dialog, an agent's
-// save). The person's file is replaced only when the last part is in. A
-// write is only the window's that it was opened for; one left open when
-// that window goes is stopped, the person's file as it was.
+// one buffer of the window holds (about 2 GB), and one of hundreds of MB
+// holds the window up as it crosses, so the window sends it a part at a time
+// after main has opened it (the save dialog, an agent's save, a large file of
+// the data folder). The file it replaces is replaced only when the last part
+// is in. A write is only the window's that it was opened for; one left open
+// when that window goes is stopped, the file as it was.
 import type { WholeWrite } from '@photo/platform-desktop/main';
 import type { WebContents } from 'electron';
 
