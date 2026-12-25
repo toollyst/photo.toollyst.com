@@ -9,6 +9,7 @@ import {
 import type { RenderContext } from '../layers/define';
 import { areaCanvas, liveAreaDraw } from './area';
 import { lazyPixels, paintMaskStrokes } from './auto-mask';
+import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import {
   fillBox,
@@ -220,7 +221,7 @@ export async function maskShape(
     case 'pixels':
       context.drawImage(from as ImageBitmap, 0, 0, width, height);
       // A clip is drawn for this mask alone; an asset's pixels are kept.
-      if (values.mask === 'layer') from?.close();
+      if (values.mask === 'layer' && from) letGoOf(from);
       if (values.mask === 'layer' && values.maskLuminance) {
         const pixels = context.getImageData(0, 0, width, height);
         luminanceAsAlpha(pixels.data);

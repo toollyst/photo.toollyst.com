@@ -21,6 +21,7 @@ import {
 } from './blend';
 import {
   forgetSpill,
+  letGoOf,
   pin,
   reading,
   retire,
@@ -167,7 +168,7 @@ export async function computeStep(
           mask,
         );
       }
-      if (out !== current && current !== input) current.close();
+      if (out !== current && current !== input) letGoOf(current);
       current = out;
     }
     return {
@@ -367,7 +368,7 @@ function brushArt(
       const cut = cutToDrawn(drawn);
       return cut ? { bounds: cut.box, picture: cut.canvas } : null;
     } finally {
-      drawn.close();
+      letGoOf(drawn);
     }
   };
   return (id) => {
@@ -456,10 +457,10 @@ export async function drawOnClear(
     const drawn = await reading([clear.bitmap], () =>
       compose(clear, jobs, alone, scale),
     );
-    if (drawn.bitmap !== clear.bitmap) clear.bitmap.close();
+    if (drawn.bitmap !== clear.bitmap) letGoOf(clear.bitmap);
     return drawn.bitmap;
   } catch (error) {
-    clear.bitmap.close();
+    letGoOf(clear.bitmap);
     throw error;
   }
 }
@@ -623,8 +624,9 @@ export async function computeBoard(
             )
           : computeWith(input, job, inside, scale, under),
       );
-      // Buffers belong to this computation alone: no photo holds them.
-      if (computed.bitmap !== input.bitmap) input.bitmap.close();
+      // Buffers belong to this computation alone: no photo holds them, but
+      // a model may read one after it (`letGoOf`).
+      if (computed.bitmap !== input.bitmap) letGoOf(input.bitmap);
       buffer = { bitmap: computed.bitmap, settings: computed.settings };
       i = end;
     }
@@ -641,7 +643,7 @@ export async function computeBoard(
   if (refused) {
     // A mode only the GPU engine has: the board shows its error, not
     // itself drawn as Normal (RT-135).
-    buffer.bitmap.close();
+    letGoOf(buffer.bitmap);
     work.failed?.(first.id, refused);
     return {
       bitmap: base.bitmap,
@@ -661,7 +663,7 @@ export async function computeBoard(
         buffer.bitmap,
       ),
     );
-    buffer.bitmap.close();
+    letGoOf(buffer.bitmap);
     buffer = { ...buffer, bitmap: placed };
   }
   let mask: OffscreenCanvas | null;
@@ -679,7 +681,7 @@ export async function computeBoard(
       }),
     );
   } catch (failed) {
-    buffer.bitmap.close();
+    letGoOf(buffer.bitmap);
     // Replaced meanwhile, not failed: whoever still wants it takes it up.
     if (failed === STALE) throw STALE;
     // As a step whose mask fails: the board shows its error, not itself.
@@ -695,7 +697,7 @@ export async function computeBoard(
   if (mask && Number(props.maskDecontaminate) > 0) {
     // Colors along the mask's soft edge from those fully inside.
     const clean = decontaminated(drawn, mask, Number(props.maskDecontaminate));
-    drawn.close();
+    letGoOf(drawn);
     drawn = clean;
   }
   const style = layerStyle(props);
@@ -703,7 +705,7 @@ export async function computeBoard(
   // follows that shape.
   if (style && mask) {
     const inside = keepInside(drawn, mask);
-    drawn.close();
+    letGoOf(drawn);
     drawn = inside;
     mixMask = null;
   }
@@ -779,7 +781,7 @@ export async function compose(
       input.bitmap !== start.bitmap &&
       input.bitmap !== floor
     ) {
-      input.bitmap.close();
+      letGoOf(input.bitmap);
     }
     node = { bitmap: computed.bitmap, settings: computed.settings };
     i = end;

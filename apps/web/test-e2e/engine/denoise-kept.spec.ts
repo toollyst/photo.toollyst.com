@@ -6,6 +6,7 @@ import {
   colorsAt,
   exported,
   launchFile,
+  openImage,
   type Point,
   photos,
   setValues,
@@ -190,4 +191,26 @@ test('an edit made while the model works is kept within seconds, and closing the
   expect(JSON.stringify(layers)).toContain('35');
   model.let();
   await idle(page);
+});
+
+test('put on a layer it is drawn all the same, though the layer is made again as tiles come', async ({
+  page,
+}) => {
+  const model = await noiseModel(page, { each: 30 });
+  await start(page);
+  await openImage(page, noisyPhoto(900, 600));
+  const { stepId } = await addLayer(page, 'layer:denoise', { strength: 70 });
+  await idle(page);
+  await call(page, 'group_into_layer', {
+    photoId: null,
+    stepIds: [stepId],
+    name: 'Clean',
+    layerId: null,
+  });
+  await idle(page);
+  const read = await call(page, 'get_photo', { photoId: null, detail: null });
+  expect(JSON.stringify(read)).not.toContain('detached');
+  expect(read.failed ?? []).toEqual([]);
+  // Four tiles of the photo, and four of the layer, which has nothing on it.
+  expect(model.tiles).toHaveLength(8);
 });

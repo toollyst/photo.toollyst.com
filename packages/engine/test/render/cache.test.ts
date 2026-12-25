@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { setMemoryBudget, trim } from '../../src/render/cache';
+import {
+  letGoOf,
+  pin,
+  setMemoryBudget,
+  trim,
+  unpin,
+} from '../../src/render/cache';
 import type { StepJob } from '../../src/render/protocol';
 import { type PhotoState, photos } from '../../src/render/state';
 
@@ -93,5 +99,41 @@ describe('trim', () => {
     trim();
     expect(other.source).toBeNull();
     expect(read.source).not.toBeNull();
+  });
+});
+
+describe('pixels one piece of work owns', () => {
+  /** Pixels that say whether they were closed. */
+  const own = () => {
+    let closed = 0;
+    const bitmap = {
+      width: 10,
+      height: 10,
+      close: () => {
+        closed++;
+      },
+    } as unknown as ImageBitmap;
+    return { bitmap, closed: () => closed };
+  };
+  const swept = () => new Promise((done) => setTimeout(done, 5));
+
+  it('close at once when nothing reads them', () => {
+    const { bitmap, closed } = own();
+    letGoOf(bitmap);
+    expect(closed()).toBe(1);
+  });
+
+  it('stay open for a model that goes on reading them, and close after it', async () => {
+    const { bitmap, closed } = own();
+    // Two asks of it, as a model's tiles for the copy and the full size.
+    pin([bitmap, bitmap]);
+    letGoOf(bitmap);
+    await swept();
+    unpin([bitmap]);
+    await swept();
+    expect(closed()).toBe(0);
+    unpin([bitmap]);
+    await swept();
+    expect(closed()).toBe(1);
   });
 });

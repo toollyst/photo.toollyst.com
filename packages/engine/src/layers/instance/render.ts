@@ -3,6 +3,7 @@ import { nineSliceCells, type SliceCell } from '../../core/nine-slice';
 import { isWholeFrame } from '../../core/placement';
 import { trimBox } from '../../core/trim';
 import type { Rect } from '../../core/types';
+import { letGoOf } from '../../render/cache';
 import { createCanvas, toBitmap } from '../../render/canvas';
 import { drawPlaced } from '../../render/placed';
 import type { LayerRenderer } from '../define';
@@ -69,6 +70,6 @@ export const renderInstance: LayerRenderer<typeof instance.props> = async (
     if (!picture) return toBitmap(createCanvas(input.width, input.height)[0]);
     return toBitmap(drawPlaced(picture, props.placement, input));
   } finally {
-    drawn.close();
+    letGoOf(drawn);
   }
 };

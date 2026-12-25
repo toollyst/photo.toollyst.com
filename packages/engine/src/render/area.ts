@@ -35,6 +35,7 @@ import {
   taken,
 } from './area-edge';
 import { assetPixels } from './assets';
+import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import { cachedDepth } from './depth';
 import { maskBytes } from './mask-bytes';
@@ -133,7 +134,7 @@ async function sampled<T>(
   try {
     return await use(alone ?? picture);
   } finally {
-    alone?.close();
+    if (alone) letGoOf(alone);
   }
 }
 
@@ -429,7 +430,7 @@ async function shapeCanvas(
         : await sources.layer(shape.jobs);
       if (drawn) {
         context.drawImage(drawn, 0, 0, width, height);
-        drawn.close();
+        letGoOf(drawn);
       }
       return canvas;
     }

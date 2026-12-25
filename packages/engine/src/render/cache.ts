@@ -178,6 +178,16 @@ export function retire(bitmaps: (ImageBitmap | null | undefined)[]) {
   scheduleSweep();
 }
 
+/**
+ * Closes pixels that belong to this work alone: now, or, when something
+ * still reads them (a model that goes on past the drawing that asked it),
+ * once nothing does.
+ */
+export function letGoOf(bitmap: ImageBitmap) {
+  if (pins.has(bitmap)) retire([bitmap]);
+  else bitmap.close();
+}
+
 /** Every bitmap a photo holds. Passed-through steps share their input's. */
 export function held(photo: PhotoState): Set<ImageBitmap> {
   const out = new Set<ImageBitmap>();

@@ -1,6 +1,7 @@
 import { type BlendIf, blendIfMask } from '../core/blend-if';
 import { canvasBlend } from '../core/blend-modes';
 import { decontaminate } from '../selection/decontaminate';
+import { letGoOf } from './cache';
 import { createCanvas, toBitmap, withPixels } from './canvas';
 
 /*
@@ -34,7 +35,7 @@ export function blendOver(
     context.globalAlpha = opacity / 100;
     context.globalCompositeOperation = blend;
     context.drawImage(layer, 0, 0, width, height);
-    layer.close();
+    letGoOf(layer);
     return canvas.transferToImageBitmap();
   }
   // The layer blended in full, then mixed with what's below by mask × opacity:
@@ -58,7 +59,7 @@ export function blendOver(
   context.globalAlpha = 1;
   context.globalCompositeOperation = 'lighter';
   context.drawImage(shown, 0, 0);
-  layer.close();
+  letGoOf(layer);
   return canvas.transferToImageBitmap();
 }
 

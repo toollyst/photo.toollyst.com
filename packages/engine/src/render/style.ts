@@ -16,6 +16,7 @@ import {
   within,
 } from '../style/effects';
 import { styleGradientField } from '../style/paint';
+import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import { drawnBox } from './drawn';
 import { fieldCanvas, rampCanvas, rampOf } from './gradient-field';
@@ -481,6 +482,6 @@ export function styled(
 
   const [result, resultContext] = createCanvas(width, height);
   resultContext.drawImage(out, area.x, area.y);
-  buffer.close();
+  letGoOf(buffer);
   return result.transferToImageBitmap();
 }
