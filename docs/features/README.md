@@ -12,5 +12,5 @@ AGENTS.md에는 규칙만 두고(사용자, 2026-10-22), 기능마다의 자세�
 - [models.md](models.md): 얼굴·몸 다듬기, 누끼(cutout), 제품 사진(framing), 업스케일, 노이즈 제거, 색 입히기
 - [automation.md](automation.md): 액션과 일괄 처리, 여러 장 맞추기(노출·자동 동기화·Auto·현상 사전 설정)
 - [motion.md](motion.md): 프레임 애니메이션, 비디오 타임라인, 비디오 클립, 오디오, 클립 속도, 전환
-- [library.md](library.md): 작업(works)과 Recent, 가져오기, 라이트룸의 라이브러리, 동기화·스냅숏
+- [library.md](library.md): 작업(works)과 Recent, 가져오기, LUT 보관함, 라이트룸의 라이브러리, 동기화·스냅숏
 - [editor-features.md](editor-features.md): 에디터의 공통 동작(`packages/editor/src/features/`): 열기, 내보내기, 인쇄·슬라이드쇼·책·웹 갤러리 …
