@@ -48,10 +48,8 @@ export function takePhotoSnapshot(
     name?.trim() || nextSnapshotName(snapshots),
     Date.now(),
   );
-  setPhotoSnapshots(photoId, next);
-  const taken = next[next.length - 1];
-  answersForSnapshot(photoId, taken.id);
-  return taken;
+  keepPhotoSnapshots(photoId, next);
+  return next[next.length - 1];
 }
 
 /**
@@ -90,9 +88,21 @@ export function removePhotoSnapshot(
   return next ? setPhotoSnapshots(photoId, next) : false;
 }
 
-/** Keeps an open photo's snapshots as given; false when it isn't open. */
-export const keepPhotoSnapshots = (photoId: string, snapshots: Snapshot[]) =>
-  setPhotoSnapshots(photoId, snapshots);
+/**
+ * Keeps an open photo's snapshots as given, those new among them with what
+ * models drew for their layers; false when it isn't open.
+ */
+export function keepPhotoSnapshots(
+  photoId: string,
+  snapshots: Snapshot[],
+): boolean {
+  const had = new Set(photoSnapshots(photoId).map(({ id }) => id));
+  if (!setPhotoSnapshots(photoId, snapshots)) return false;
+  for (const { id } of snapshots) {
+    if (!had.has(id)) answersForSnapshot(photoId, id);
+  }
+  return true;
+}
 
 /**
  * The History Brush: `strokes` (0–1) paint back the picture as it was in

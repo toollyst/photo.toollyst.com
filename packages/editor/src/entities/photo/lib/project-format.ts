@@ -21,7 +21,12 @@ import {
 } from '@photo/doc';
 import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 import { extensionFor } from '../../../shared/lib/format';
-import { createZip, listZip, readZip } from '../../../shared/lib/zip';
+import {
+  createZip,
+  listZip,
+  readZip,
+  type ZipListing,
+} from '../../../shared/lib/zip';
 
 /*
  * A project file (.toollyst): one photo with every layer kept editable, and
@@ -271,7 +276,7 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
   };
 }
 
-/** Every file a manifest names (each `file` in it). */
+/** Every file a manifest, or a part of it, names (each `file` in it). */
 function filesNamed(raw: unknown, named = new Set<string>()): Set<string> {
   if (Array.isArray(raw)) for (const item of raw) filesNamed(item, named);
   else if (isObject(raw)) {
@@ -285,7 +290,8 @@ function filesNamed(raw: unknown, named = new Set<string>()): Set<string> {
 
 /**
  * Reads a project file. Throws saying why when it can't, and when what it
- * says it unpacks to is more than `room` bytes (the disk's).
+ * says it unpacks to is more than `room` bytes (the disk's); what models
+ * drew is left out where only that doesn't fit.
  */
 export async function unpackProject(
   file: Blob,
@@ -293,23 +299,33 @@ export async function unpackProject(
 ): Promise<Project> {
   let files: Map<string, Blob>;
   let raw: unknown;
-  let named: Set<string>;
+  // Only the files the manifest names are unpacked.
+  let wanted: Set<string>;
   let needs = 0;
+  let more: ZipListing[];
   try {
     const listed = await readZip(file, (name) => name === MANIFEST);
     raw = JSON.parse((await listed.get(MANIFEST)?.text()) ?? '');
-    // Only the files the manifest names are unpacked.
-    named = filesNamed(raw);
-    for (const entry of await listZip(file)) {
-      if (named.has(entry.name)) needs += entry.unpacked;
-    }
+    const { drawn, ...rest } = isObject(raw) ? raw : {};
+    wanted = filesNamed(rest);
+    const all = await listZip(file);
+    for (const { name, unpacked } of all)
+      if (wanted.has(name)) needs += unpacked;
+    const pictures = filesNamed(drawn);
+    more = all.filter(({ name }) => pictures.has(name) && !wanted.has(name));
   } catch {
     throw new Error(DAMAGED);
   }
   // What it says it unpacks to must fit before anything is unpacked.
   if (needs > room) throw new Error(NO_ROOM);
+  // What models drew comes while there is room: without it, it is drawn again.
+  for (const { name, unpacked } of more) {
+    if (needs + unpacked > room) continue;
+    needs += unpacked;
+    wanted.add(name);
+  }
   try {
-    files = await readZip(file, (name) => named.has(name));
+    files = await readZip(file, (name) => wanted.has(name));
   } catch {
     throw new Error(DAMAGED);
   }

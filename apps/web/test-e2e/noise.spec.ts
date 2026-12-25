@@ -156,44 +156,51 @@ test.describe('its model', () => {
   });
 });
 
-test('a project the person saves has what the model drew, with Recent off too', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  const model = await noiseModel(page);
-  await page.addInitScript(() => localStorage.setItem('toollyst:works', 'off'));
-  await page.goto('/');
-  await open(page, noisyPhoto(1500, 1000));
-  await openGroup(page, 'Noise');
-  await aiNoise(page).click();
-  await idle(page);
-  await expect.poll(() => model.tiles.length).toBeGreaterThan(4);
-  const before = await colorsAt(page, PLACES);
-  await ui(page).topBar.getByRole('button', { name: 'Export' }).click();
-  const panel = page.getByRole('dialog');
-  await panel.getByRole('radio', { name: /^Project/ }).click();
-  const [saved] = await Promise.all([
-    page.waitForEvent('download'),
-    panel.getByRole('button', { name: 'Save…' }).click(),
-  ]);
-  const chunks: Buffer[] = [];
-  for await (const chunk of await saved.createReadStream()) {
-    chunks.push(chunk as Buffer);
-  }
-  // The window begun again: nothing is remembered but the file.
-  await page.goto('/');
-  const all = model.tiles.length;
-  await open(page, {
-    name: 'mine.toollyst',
-    mimeType: '',
-    buffer: Buffer.concat(chunks),
+test.describe('kept in a file', () => {
+  // A private window has little room for files, and none is taken from it.
+  test.use({ diskProfile: true });
+
+  test('a project the person saves has what the model drew, with Recent off too', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const model = await noiseModel(page);
+    await page.addInitScript(() =>
+      localStorage.setItem('toollyst:works', 'off'),
+    );
+    await page.goto('/');
+    await open(page, noisyPhoto(1500, 1000));
+    await openGroup(page, 'Noise');
+    await aiNoise(page).click();
+    await idle(page);
+    await expect.poll(() => model.tiles.length).toBeGreaterThan(4);
+    const before = await colorsAt(page, PLACES);
+    await ui(page).topBar.getByRole('button', { name: 'Export' }).click();
+    const panel = page.getByRole('dialog');
+    await panel.getByRole('radio', { name: /^Project/ }).click();
+    const [saved] = await Promise.all([
+      page.waitForEvent('download'),
+      panel.getByRole('button', { name: 'Save…' }).click(),
+    ]);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await saved.createReadStream()) {
+      chunks.push(chunk as Buffer);
+    }
+    // The window begun again: nothing is remembered but the file.
+    await page.goto('/');
+    const all = model.tiles.length;
+    await open(page, {
+      name: 'mine.toollyst',
+      mimeType: '',
+      buffer: Buffer.concat(chunks),
+    });
+    await expect(ui(page).column).toBeVisible({ timeout: 20_000 });
+    await idle(page);
+    await openGroup(page, 'Noise');
+    await expect(aiNoise(page)).toBeChecked();
+    expect(await colorsAt(page, PLACES)).toEqual(before);
+    expect(model.tiles).toHaveLength(all);
   });
-  await expect(ui(page).column).toBeVisible({ timeout: 20_000 });
-  await idle(page);
-  await openGroup(page, 'Noise');
-  await expect(aiNoise(page)).toBeChecked();
-  expect(await colorsAt(page, PLACES)).toEqual(before);
-  expect(model.tiles).toHaveLength(all);
 });
 
 test.describe('at work on 24 MP', () => {

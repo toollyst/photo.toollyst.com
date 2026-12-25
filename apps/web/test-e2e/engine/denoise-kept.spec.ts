@@ -94,6 +94,47 @@ test('a work opened again asks the model nothing, and is the same to the pixel',
   await expect.poll(() => answersIn(page, photoId)).toHaveLength(0);
 });
 
+test('a snapshot keeps what the model drew for it, though the photo is cropped after', async ({
+  page,
+}) => {
+  const model = await noiseModel(page);
+  await start(page);
+  const photoId = await openFromDisk(page, noisyPhoto(3000, 2000));
+  await addLayer(page, 'layer:denoise', { strength: 70 });
+  await idle(page);
+  const before = await colorsAt(page, POINTS);
+  const { snapshotId } = await call(page, 'snapshots', {
+    photoId,
+    action: 'take',
+    snapshotId: null,
+    name: 'Whole',
+  });
+  await addLayer(page, 'layer:crop', {
+    area: { x: 0, y: 0, width: 0.9, height: 1 },
+  });
+  await idle(page);
+  // Of both: the document's own, and the snapshot's.
+  await expect
+    .poll(async () => (await answersIn(page, photoId)).length, {
+      timeout: 30_000,
+    })
+    .toBe(4);
+  const all = model.tiles.length;
+
+  await page.reload();
+  await opened(page);
+  await idle(page);
+  await call(page, 'snapshots', {
+    photoId,
+    action: 'restore',
+    snapshotId,
+    name: null,
+  });
+  await idle(page);
+  expect(await colorsAt(page, POINTS)).toEqual(before);
+  expect(model.tiles).toHaveLength(all);
+});
+
 test('a project opens as it was left; one handed to an agent is without what the model drew', async ({
   page,
 }) => {

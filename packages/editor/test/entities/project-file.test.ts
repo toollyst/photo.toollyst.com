@@ -356,4 +356,29 @@ describe('the disk a project needs (RT-130)', () => {
       'There isn’t room on the disk to open this project.',
     );
   });
+
+  it('opens without what models drew when only that has no room: it is drawn again (S-14)', async () => {
+    const step = DOCUMENT.steps[0].id;
+    const file = await packProject({
+      ...project(),
+      answers: {
+        document: { [step]: { full: 'denoise-full', copy: 'denoise-copy' } },
+        snapshots: {},
+      },
+      drawn: new Map([
+        ['denoise-full', new Blob([new Uint8Array(5 * 1024 ** 2)])],
+        ['denoise-copy', new Blob(['a small one'])],
+      ]),
+    });
+    const all = await unpackProject(file, 6 * 1024 ** 2);
+    expect([...(all.drawn?.keys() ?? [])]).toEqual([
+      'denoise-full',
+      'denoise-copy',
+    ]);
+    const read = await unpackProject(file, 1024 ** 2);
+    expect(read.document).toEqual(DOCUMENT);
+    expect([...read.assets.keys()]).toEqual(['asset-1']);
+    // What there is room for comes all the same.
+    expect([...(read.drawn?.keys() ?? [])]).toEqual(['denoise-copy']);
+  });
 });

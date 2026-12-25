@@ -1,4 +1,9 @@
-import { insertStep, type PhotoDocument, removeStep } from '@photo/doc';
+import {
+  insertStep,
+  type PhotoDocument,
+  removeStep,
+  takeSnapshot,
+} from '@photo/doc';
 import { renderEngine } from '@photo/engine';
 import type { FileStore, Platform, Settings } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
@@ -69,6 +74,12 @@ const {
   answersOf,
 } = await import('../../src/entities/photo');
 const { noteAnswers } = await import('../../src/entities/photo/model/answers');
+const { noteStepsMadeFrom } = await import(
+  '../../src/entities/photo/model/made-from'
+);
+const { keepPhotoSnapshots, photoSnapshots } = await import(
+  '../../src/features/snapshots'
+);
 const { startWorkSync, workPending, flushWorks, resetWorkSync } = await import(
   '../../src/features/works/model/sync'
 );
@@ -256,6 +267,52 @@ describe('what a model drew, kept with the work', () => {
     await saved('w3');
     expect(packed).not.toHaveBeenCalled();
     expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays for the snapshots taken of it, as the photo is drawn again and opened again', async () => {
+    const stepId = await denoised('w5');
+    const drawnNow = () => {
+      noteStepsMadeFrom('w5', store().photos.w5, [stepId]);
+      usePhotoStore.setState(({ results }) => ({
+        results: {
+          ...results,
+          w5: { steps: { [stepId]: {} } } as unknown as (typeof results)['w5'],
+        },
+      }));
+    };
+    const take = (id: string) =>
+      keepPhotoSnapshots(
+        'w5',
+        takeSnapshot(photoSnapshots('w5'), store().photos.w5, id, 1, id),
+      );
+    // Not drawn yet as it is: none of it is the snapshot's.
+    take('early');
+    drawnNow();
+    take('done');
+    // Another picture under it: what the document uses goes on from there.
+    noteAnswers('w5', { [stepId]: { full: 'denoise-2', copy: 'denoise-2c' } });
+    await saved('w5');
+    const { answers } = await recordOf('w5');
+    expect(answers.document).toEqual({
+      [stepId]: { full: 'denoise-2', copy: 'denoise-2c' },
+    });
+    expect(answers.snapshots).toEqual({
+      done: { [stepId]: { full: 'denoise-full', copy: 'denoise-copy' } },
+    });
+    expect(answersIn('w5')).toEqual([
+      'denoise-2',
+      'denoise-2c',
+      'denoise-copy',
+      'denoise-full',
+    ]);
+    store().removePhoto('w5');
+    await saved('w5');
+    await openWork('w5');
+    expect(Object.keys(given.mock.calls[0][1])).toContain('denoise-full');
+    // Without the snapshot nothing uses it.
+    keepPhotoSnapshots('w5', []);
+    await saved('w5');
+    expect(answersIn('w5')).toEqual(['denoise-2', 'denoise-2c']);
   });
 
   it('goes with a virtual copy, the snapshots’ left behind', async () => {
