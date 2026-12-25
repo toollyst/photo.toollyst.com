@@ -1,10 +1,10 @@
 # What the workflow E-21 speed runs, sourced: `use` a build, `perf` its rows.
-# Asked a third time: the membrane's buffer let go every time (a, a9c22fa0),
-# one kept for each size of box (b, 92079439), and one kept for them all (c),
-# at 24 MP on a Mac short of memory. By turns, each first once.
+# Asked a last time: the membrane's buffer let go every time (a, a9c22fa0) and
+# one kept three seconds for the next box (d), at 24 MP on a Mac short of
+# memory. By turns, each first in half of them.
 rows='patch;patch 81 %;move person;move large hole;inpaint large hole'
 turn=0
-for order in 'a b c' 'c a b' 'b c a'; do
+for order in 'a d' 'd a' 'a d' 'd a'; do
   turn=$((turn + 1))
   for build in $order; do
     use $build
