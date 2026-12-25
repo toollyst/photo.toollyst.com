@@ -21,8 +21,8 @@ import { type EdgePaint, type SeenMask, sampled } from './views';
  * checks it.
  */
 
-/** Cells the first reach is wide, at least: a color fetched from that far is the same from its neighbor. */
-const CELLS = 10;
+/** Squares each reach is wide, at least: a color fetched from that far is as good as the same from its neighbor. */
+const CELLS = 3;
 
 const shortOf = ({ width, height }: Size) => Math.min(width, height);
 const sigmaOf = (of: Size, reach: number) =>
@@ -46,49 +46,92 @@ export const viewOfPart = ({ of, box }: SeenAt, size: Size): EdgeView => ({
   line: 2,
 });
 
-/** `nearColors` of a part of a picture made `of` a size, told by squares of a few pixels: what follows a hand. */
-export function nearColorsRoughly(
+/** What is wholly selected of a part of a picture, premultiplied, the mean of each square of `cell` pixels. */
+function insideBy(
+  cell: number,
   rgba: Uint8Array | Uint8ClampedArray,
   mask: Uint8Array,
   { width, height }: Size,
-  of: Size,
-): NearColors {
-  const first = sigmaOf(of, FIRST_REACH);
-  const cell = Math.max(1, Math.floor(first / CELLS));
+) {
   const wide = Math.ceil(width / cell);
   const high = Math.ceil(height / cell);
-  const inside = new Float32Array(wide * high * 4);
-  let left = new Int32Array(1024);
-  let many = 0;
+  const data = new Float32Array(wide * high * 4);
   for (let y = 0, p = 0; y < height; y++) {
-    const row = Math.floor(y / cell) * wide;
-    for (let x = 0; x < width; x++, p++) {
-      const value = mask[p];
-      if (!value) continue;
-      if (value < INSIDE) {
-        if (many === left.length) {
-          const more = new Int32Array(many * 2);
-          more.set(left);
-          left = more;
-        }
-        left[many++] = p;
-        continue;
+    const row = Math.floor(y / cell) * wide * 4;
+    for (let x = 0; x < width; x += cell) {
+      const o = row + (x / cell) * 4;
+      let [red, green, blue, sum] = [0, 0, 0, 0];
+      for (const end = p + Math.min(cell, width - x); p < end; p++) {
+        if (mask[p] < INSIDE) continue;
+        const weight = rgba[p * 4 + 3] / 255;
+        red += rgba[p * 4] * weight;
+        green += rgba[p * 4 + 1] * weight;
+        blue += rgba[p * 4 + 2] * weight;
+        sum += weight;
       }
-      const o = (row + Math.floor(x / cell)) * 4;
-      const weight = rgba[p * 4 + 3] / 255;
-      inside[o] += rgba[p * 4] * weight;
-      inside[o + 1] += rgba[p * 4 + 1] * weight;
-      inside[o + 2] += rgba[p * 4 + 2] * weight;
-      inside[o + 3] += weight;
+      data[o] += red;
+      data[o + 1] += green;
+      data[o + 2] += blue;
+      data[o + 3] += sum;
     }
   }
   const each = 1 / (cell * cell);
-  for (let i = 0; i < inside.length; i++) inside[i] *= each;
+  for (let i = 0; i < data.length; i++) data[i] *= each;
+  return { data, wide, high };
+}
+
+/** The same by squares twice as wide. */
+function halved({
+  data,
+  wide,
+  high,
+}: {
+  data: Float32Array;
+  wide: number;
+  high: number;
+}) {
+  const [w, h] = [Math.ceil(wide / 2), Math.ceil(high / 2)];
+  const out = new Float32Array(w * h * 4);
+  for (let y = 0, i = 0; y < high; y++) {
+    const row = (y >> 1) * w * 4;
+    for (let x = 0; x < wide; x++, i += 4) {
+      const o = row + (x >> 1) * 4;
+      out[o] += data[i] / 4;
+      out[o + 1] += data[i + 1] / 4;
+      out[o + 2] += data[i + 2] / 4;
+      out[o + 3] += data[i + 3] / 4;
+    }
+  }
+  return { data: out, wide: w, high: h };
+}
+
+/**
+ * `nearColors` of a part of a picture made `of` a size, told by squares of
+ * a few pixels, wider the farther it reaches: what follows a hand.
+ */
+export function nearColorsRoughly(
+  rgba: Uint8Array | Uint8ClampedArray,
+  mask: Uint8Array,
+  size: Size,
+  of: Size,
+): NearColors {
+  const { width } = size;
+  let many = 0;
+  for (let p = 0; p < mask.length; p++) {
+    if (mask[p] && mask[p] < INSIDE) many++;
+  }
+  const left = new Int32Array(many);
+  for (let p = 0, k = 0; k < many; p++) {
+    if (mask[p] && mask[p] < INSIDE) left[k++] = p;
+  }
   const at = new Int32Array(many);
   const colors = new Float64Array(many * 3);
+  let cell = Math.max(1, Math.floor(sigmaOf(of, FIRST_REACH) / CELLS));
+  let inside = insideBy(cell, rgba, mask, size);
   let found = 0;
   for (let reach = FIRST_REACH; reach <= LAST_REACH && many; reach *= 2) {
-    const sums = inside.slice();
+    const { data, wide, high } = inside;
+    const sums = data.slice();
     boxBlur(sums, wide, high, sigmaOf(of, reach) / cell);
     let still = 0;
     for (let i = 0; i < many; i++) {
@@ -100,24 +143,43 @@ export function nearColorsRoughly(
         high - 1,
         Math.max(0, ((p - x) / width + 0.5) / cell - 0.5),
       );
-      const [l, t] = [Math.floor(across), Math.floor(down)];
-      const [u, v] = [across - l, down - t];
+      const l = Math.floor(across);
+      const t = Math.floor(down);
+      const u = across - l;
+      const v = down - t;
       const a = (t * wide + l) * 4;
       const b = l + 1 < wide ? a + 4 : a;
-      const below = t + 1 < high ? wide * 4 : 0;
-      const read = (c: number) =>
-        (sums[a + c] * (1 - u) + sums[b + c] * u) * (1 - v) +
-        (sums[a + below + c] * (1 - u) + sums[b + below + c] * u) * v;
-      const weight = read(3);
+      const c = t + 1 < high ? a + wide * 4 : a;
+      const d = c + b - a;
+      const [wa, wb, wc, wd] = [
+        (1 - u) * (1 - v),
+        u * (1 - v),
+        (1 - u) * v,
+        u * v,
+      ];
+      const weight =
+        sums[a + 3] * wa +
+        sums[b + 3] * wb +
+        sums[c + 3] * wc +
+        sums[d + 3] * wd;
       if (weight < LEAST_WEIGHT) {
         left[still++] = p;
         continue;
       }
       at[found] = p;
-      for (let c = 0; c < 3; c++) colors[found * 3 + c] = read(c) / weight;
+      for (let k = 0; k < 3; k++) {
+        colors[found * 3 + k] =
+          (sums[a + k] * wa +
+            sums[b + k] * wb +
+            sums[c + k] * wc +
+            sums[d + k] * wd) /
+          weight;
+      }
       found++;
     }
     many = still;
+    inside = halved(inside);
+    cell *= 2;
   }
   return { at: at.subarray(0, found), colors: colors.subarray(0, found * 3) };
 }
