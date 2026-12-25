@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { EdgeView } from '../../../src/selection/edge';
+import { type EdgeView, halved } from '../../../src/selection/edge';
 import type { EdgeStroke } from '../../../src/selection/edging/brushes';
 import {
   type EdgeSettings,
   EdgeWork,
   softened,
 } from '../../../src/selection/edging/edged';
+import { clothAt } from '../../../src/selection/edging/fringe';
 import { PixelBlocks } from '../../../src/selection/edging/pixels';
 import { finish } from '../../../src/selection/edging/plane';
 import { SeenEdge } from '../../../src/selection/edging/seen';
@@ -23,6 +24,7 @@ import {
   seenPart,
   seenWhole,
 } from '../../../src/selection/edging/views';
+import { Edging } from '../../../src/selection-worker/edging';
 import { HAIR, hair, hairAlpha, inCells, readerOf } from './scenes';
 
 const { width: W, height: H } = HAIR;
@@ -256,5 +258,70 @@ describe('a mask in a view', () => {
     expect(painted('white')).toEqual([255, 255, 255, 255, 255, 255, 255, 127]);
     expect(painted('cover')).toEqual([200, 10, 20, 128, 200, 10, 20, 64]);
     expect(painted('mask')).toEqual([0, 0, 0, 255, 128, 128, 128, 255]);
+  });
+
+  it('in larger pixels while a hand moves, it is as it shows again once it rests', () => {
+    const look = {
+      ...PLAIN,
+      feather: 0,
+      invert: false,
+      even: 4,
+      radius: 20,
+      strokes: [STROKE],
+    };
+    const own = { ...viewOf(1, 330, 120), width: 499 };
+    const looksAt = () => {
+      const edging = new Edging();
+      edging.keep(1, {
+        name: 'one',
+        first,
+        tiles: new Map(),
+        names: new Map(),
+        laid: 0,
+        at: { x: 0, y: 0 },
+        ...SIZE,
+      });
+      return (rough: boolean) => {
+        const view = rough ? halved(own) : own;
+        const need = pictureFor(SIZE, seenAt(SIZE, view, 0), look);
+        if (need) edging.looksAt(1, picture(need), rough);
+        edging.shows(1, picture(clothAt(SIZE, view)), rough);
+        return edging.paint(
+          1,
+          {
+            shown: { kind: 'look', look, rough },
+            view,
+            as: 'white',
+            fringe: 80,
+          },
+          [0, 0, 0],
+        ) as Uint8ClampedArray;
+      };
+    };
+    const looks = looksAt();
+    const rough = looks(true);
+    const rested = looks(false);
+    expect(rested).toEqual(looksAt()(false));
+    const { width, height } = halved(own);
+    expect([width, height]).toEqual([250, 160]);
+    // In the same place, as much of its hairs: seen in squares.
+    const by = 10;
+    let off = 0;
+    for (let top = 0; top < height; top += by) {
+      for (let left = 0; left < width; left += by) {
+        let sum = 0;
+        for (let y = top; y < top + by; y++) {
+          for (let x = left; x < left + by; x++) {
+            sum += rough[(y * width + x) * 4 + 3];
+            for (const p of [0, 1, own.width, own.width + 1]) {
+              const at = y * 2 * own.width + Math.min(x * 2, own.width - 2) + p;
+              sum -= rested[at * 4 + 3] / 4;
+            }
+          }
+        }
+        off += Math.abs(sum) / (width * height);
+      }
+    }
+    expect(off).toBeLessThan(0.03 * 255);
   });
 });

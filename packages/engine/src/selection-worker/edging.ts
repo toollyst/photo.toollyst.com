@@ -26,11 +26,15 @@ import {
  * asking anything of the photo.
  */
 
-/** Which mask of an edge is shown: the whole as it was last worked out, the one before any refining, or as a hand has it now. */
+/**
+ * Which mask of an edge is shown: the whole as it was last worked out, the
+ * one before any refining, or as a hand has it now. `rough`: in a view of
+ * larger pixels (`halved`), while the hand moves.
+ */
 export type EdgeShown =
   | { kind: 'whole' }
   | { kind: 'first'; invert: boolean }
-  | { kind: 'look'; look: EdgeLook };
+  | { kind: 'look'; look: EdgeLook; rough?: boolean };
 
 /** A mask of an edge, painted over the photo. */
 export type EdgePaintJob = {
@@ -49,16 +53,33 @@ export type EdgePaintJob = {
   under: { name: string; width: number; height: number } | null;
 };
 
-type Kept = {
+/** What an edge is worked out from at one size, and what of it is there. */
+type Work = {
   seen: SeenEdge;
-  tiles: Map<number, PaintedTile>;
-  /** The whole mask, a byte a pixel. */
-  whole: Uint8Array | null;
   /** What was last worked out for a view. */
   last: { name: string; mask: SeenMask } | null;
   /** The part of the picture that shows, under a view of it. */
   cloth: SeenPicture | null;
 };
+
+type Kept = Work & {
+  tiles: Map<number, PaintedTile>;
+  /** The whole mask, a byte a pixel. */
+  whole: Uint8Array | null;
+  /** The same edge in views of larger pixels: a hand goes from one to the other and back. */
+  rough: Work;
+};
+
+const workOn = (
+  { first, at, width, height }: PaintedEdge & { first: Uint8Array },
+  cloth: SeenPicture | null,
+): Work => ({
+  seen: new SeenEdge({ width, height }, first, at),
+  last: null,
+  cloth,
+});
+
+const isRough = (shown: EdgeShown) => shown.kind === 'look' && !!shown.rough;
 
 export class Edging {
   private readonly edges = new Map<number, Kept>();
@@ -66,23 +87,25 @@ export class Edging {
   /** Bytes all of them take. */
   get bytes(): number {
     let sum = 0;
-    for (const { seen, whole, cloth } of this.edges.values()) {
-      sum += seen.bytes + (whole?.byteLength ?? 0);
-      sum += cloth?.data.byteLength ?? 0;
+    for (const kept of this.edges.values()) {
+      sum += kept.seen.given + (kept.whole?.byteLength ?? 0);
+      for (const { seen, cloth } of [kept, kept.rough]) {
+        sum += seen.made + (cloth?.data.byteLength ?? 0);
+      }
     }
     return sum;
   }
 
   /** Keeps an edge, or what is new of it. */
-  keep(id: number, { first, tiles, names, at, width, height }: PaintedEdge) {
+  keep(id: number, said: PaintedEdge) {
+    const { first, tiles, names } = said;
     let kept = this.edges.get(id);
     if (first) {
       kept = {
-        seen: new SeenEdge({ width, height }, first, at),
+        ...workOn({ ...said, first }, kept?.cloth ?? null),
         tiles: new Map(),
         whole: kept?.whole ?? null,
-        last: null,
-        cloth: kept?.cloth ?? null,
+        rough: workOn({ ...said, first }, kept?.rough.cloth ?? null),
       };
       this.edges.set(id, kept);
     }
@@ -91,8 +114,10 @@ export class Edging {
       if (!names.has(number)) kept.tiles.delete(number);
     }
     for (const [number, tile] of tiles) kept.tiles.set(number, tile);
-    kept.seen.paints(kept.tiles);
-    kept.last = null;
+    for (const work of [kept, kept.rough]) {
+      work.seen.paints(kept.tiles);
+      work.last = null;
+    }
   }
 
   forget(id: number) {
@@ -107,20 +132,26 @@ export class Edging {
     kept.last = null;
   }
 
-  /** The part of the picture it is found again in from now on. */
-  looksAt(id: number, picture: SeenPicture | null) {
-    this.edges.get(id)?.seen.looksAt(picture);
+  private work(id: number, rough = false): Work | null {
+    const kept = this.edges.get(id);
+    return (rough ? kept?.rough : kept) ?? null;
+  }
+
+  /** The part of the picture it is found again in from now on; `rough`: in views of larger pixels. */
+  looksAt(id: number, picture: SeenPicture | null, rough = false) {
+    this.work(id, rough)?.seen.looksAt(picture);
   }
 
   /** The whole of another picture than the one that shows, straight RGBA. */
   looksAtAll(id: number, data: Uint8ClampedArray) {
-    this.edges.get(id)?.seen.looksAtAll(data);
+    this.work(id)?.seen.looksAtAll(data);
+    this.work(id, true)?.seen.looksAtAll(data);
   }
 
   /** The part of the picture that shows, to paint views from that change its colors. */
-  shows(id: number, picture: SeenPicture | null) {
-    const kept = this.edges.get(id);
-    if (kept) kept.cloth = picture;
+  shows(id: number, picture: SeenPicture | null, rough = false) {
+    const work = this.work(id, rough);
+    if (work) work.cloth = picture;
   }
 
   private mask(kept: Kept, shown: EdgeShown, view: EdgeView): SeenMask | null {
@@ -137,9 +168,12 @@ export class Edging {
       }
       return mask;
     }
-    const { look } = shown;
+    const { look, rough } = shown;
     return seenPart(
-      seen.mask(seenAt(seen.size, view, look.feather), look),
+      (rough ? kept.rough : kept).seen.mask(
+        seenAt(seen.size, view, look.feather),
+        look,
+      ),
       seen.size,
       view,
     );
@@ -148,14 +182,15 @@ export class Edging {
   /** What a view shows of an edge; null when it isn't there. The same again is not worked out again. */
   private seen(id: number, shown: EdgeShown, view: EdgeView): SeenMask | null {
     const kept = this.edges.get(id);
-    if (!kept) return null;
+    const work = this.work(id, isRough(shown));
+    if (!kept || !work) return null;
     const { line: _, ...place } = view;
     const name = JSON.stringify([shown, place]);
-    if (kept.last?.name !== name) {
+    if (work.last?.name !== name) {
       const mask = this.mask(kept, shown, view);
-      kept.last = mask && { name, mask };
+      work.last = mask && { name, mask };
     }
-    return kept.last?.mask ?? null;
+    return work.last?.mask ?? null;
   }
 
   /** The line round it as a view shows it: levels of a mask of the screen's own pixels. */
@@ -177,9 +212,9 @@ export class Edging {
     color: readonly [number, number, number],
   ): Uint8ClampedArray<ArrayBuffer> | null {
     const kept = this.edges.get(id);
-    if (kept?.cloth && fringe && (as === 'white' || as === 'black')) {
-      const { cloth, seen } = kept;
-      const { size } = seen;
+    const cloth = this.work(id, isRough(shown))?.cloth;
+    if (kept && cloth && fringe && (as === 'white' || as === 'black')) {
+      const { size } = kept.seen;
       if (pictureWillDo(cloth, clothAt(size, view))) {
         const mask = this.mask(kept, shown, viewOfPart(cloth, size));
         return (

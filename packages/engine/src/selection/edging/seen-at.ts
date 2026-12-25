@@ -48,7 +48,7 @@ const ROOM = 64;
 /** Room round a box, of a few sizes only: a value dragged a little farther asks for no more. */
 function roomFor(by: number): number {
   let room = ROOM / 2;
-  while (room < by) room = Math.ceil(room * 1.6);
+  while (room < by) room = Math.ceil(room * 1.25);
   return room;
 }
 /** So soft (in the pixels worked in), half as many tell as much. */

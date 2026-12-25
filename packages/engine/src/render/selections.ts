@@ -251,9 +251,16 @@ export class Selections {
     return keptOf(edge, said);
   }
 
-  /** The part of the picture an edge is found again in from now on; handed over. */
-  edgeSees({ id: edge }: KeptEdge, at: SeenAt, bitmap: ImageBitmap) {
-    this.post('counting', { type: 'edge-picture', edge, at, bitmap }, [bitmap]);
+  /** The part of the picture an edge is found again in from now on, for views as they show or, `rough`, of larger pixels; handed over. */
+  edgeSees(
+    { id: edge }: KeptEdge,
+    at: SeenAt,
+    bitmap: ImageBitmap,
+    rough: boolean,
+  ) {
+    this.post('counting', { type: 'edge-picture', edge, at, rough, bitmap }, [
+      bitmap,
+    ]);
   }
 
   /** The same of another picture than the one that shows: all its pixels, handed over. */
@@ -266,8 +273,15 @@ export class Selections {
   }
 
   /** The part of the picture that shows, for views of an edge that change its colors (`EdgePaintJob.fringe`); handed over. */
-  edgeShows({ id: edge }: KeptEdge, at: SeenAt, bitmap: ImageBitmap) {
-    this.post('counting', { type: 'edge-cloth', edge, at, bitmap }, [bitmap]);
+  edgeShows(
+    { id: edge }: KeptEdge,
+    at: SeenAt,
+    bitmap: ImageBitmap,
+    rough: boolean,
+  ) {
+    this.post('counting', { type: 'edge-cloth', edge, at, rough, bitmap }, [
+      bitmap,
+    ]);
   }
 
   /** The line round an edge as a view shows it: a mask of the screen's own pixels, to show with a view of them. */

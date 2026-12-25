@@ -108,11 +108,16 @@ export class SeenEdge {
     readonly at: Laying,
   ) {}
 
-  /** Bytes it takes. */
-  get bytes(): number {
-    let sum = this.first.byteLength + this.tiles.size * 4 * PAINTED * PAINTED;
-    sum += this.picture?.data.byteLength ?? 0;
-    sum += this.wholePicture?.byteLength ?? 0;
+  /** Bytes of what it is given whole, which another of the same edge shares. */
+  get given(): number {
+    const painted = this.tiles.size * 4 * PAINTED * PAINTED;
+    const picture = this.wholePicture?.byteLength ?? 0;
+    return this.first.byteLength + painted + picture;
+  }
+
+  /** Bytes of what it made of that. */
+  get made(): number {
+    let sum = this.picture?.data.byteLength ?? 0;
     sum +=
       (this.small?.first.byteLength ?? 0) + (this.small?.specks.bytes ?? 0);
     for (const { part } of this.stages.values()) sum += part.data.byteLength;

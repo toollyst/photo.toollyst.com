@@ -1,5 +1,5 @@
 import { type Affine, invertAffine } from '../core/affine';
-import type { Rect } from '../core/types';
+import type { Rect, Size } from '../core/types';
 
 /*
  * The line round a selection as the screen shows it (marching ants): where
@@ -143,13 +143,29 @@ export type EdgeView = {
   map?: Affine;
 };
 
-/** The view of a mask of the screen's own pixels. */
-export const onScreen = (view: EdgeView): EdgeView => ({
+/** The same view in pixels twice as wide: a quarter of the work, for while a hand moves. */
+export function halved(view: EdgeView): EdgeView {
+  const width = Math.ceil(view.width / 2);
+  const height = Math.ceil(view.height / 2);
+  const [x, y] = [width / view.width, height / view.height];
+  return {
+    ...view,
+    width,
+    height,
+    left: view.left * x,
+    top: view.top * y,
+    scaleX: view.scaleX * x,
+    scaleY: view.scaleY * y,
+  };
+}
+
+/** The view of a mask of the screen's own pixels, or of larger ones. */
+export const onScreen = (view: EdgeView, mask: Size = view): EdgeView => ({
   ...view,
   left: 0,
   top: 0,
-  scaleX: 1,
-  scaleY: 1,
+  scaleX: view.width / mask.width,
+  scaleY: view.height / mask.height,
   by: undefined,
   map: undefined,
 });

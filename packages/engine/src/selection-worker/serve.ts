@@ -119,17 +119,17 @@ export function serveSelections(
         break;
       }
       case 'edge-picture': {
-        const { edge, at, bitmap, data } = request;
+        const { edge, at, rough, bitmap, data } = request;
         if (bitmap && at) {
-          edging.looksAt(edge, { ...at, data: pixels(bitmap).data });
+          edging.looksAt(edge, { ...at, data: pixels(bitmap).data }, rough);
           bitmap.close();
         } else if (data) edging.looksAtAll(edge, data);
         tellEdges();
         break;
       }
       case 'edge-cloth': {
-        const { edge, at, bitmap } = request;
-        edging.shows(edge, { ...at, data: pixels(bitmap).data });
+        const { edge, at, rough, bitmap } = request;
+        edging.shows(edge, { ...at, data: pixels(bitmap).data }, rough);
         bitmap.close();
         tellEdges();
         break;

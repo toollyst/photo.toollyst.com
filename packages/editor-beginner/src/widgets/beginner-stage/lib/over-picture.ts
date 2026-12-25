@@ -5,6 +5,8 @@ import type { EdgeView, Size } from '@photo/engine';
 const LINE = 2;
 /** Frames the picture has to stand still for it to be in its place. */
 const STILL_FRAMES = 3;
+/** Nothing else wanted for this long (ms), what was drawn roughly is drawn as it is. */
+const RESTED = 150;
 
 /** Where the picture and the stage are on the screen, in CSS px. */
 type Geometry = { picture: DOMRect; stage: DOMRect; ratio: number };
@@ -30,16 +32,22 @@ type Drawn = Pick<Over, 'name' | 'size' | 'by'> & {
   height: number;
 };
 
-export type OverState = 'none' | 'away' | 'coming' | 'there';
+/** `near`: there, but drawn roughly while the hand moves. */
+export type OverState = 'none' | 'away' | 'coming' | 'near' | 'there';
 
 type Drawing<Wanted> = {
-  /** Draws it for a view on canvas `on` (0 or 1): true once it is there, false when it can't be any more. */
+  /**
+   * Draws it for a view on canvas `on` (0 or 1): true once it is there,
+   * false when it can't be any more; 'rough' when it had to be quick, and is
+   * asked for again as `rested`, once nothing else was wanted for a moment.
+   */
   draw: (
     on: number,
     wanted: Wanted,
     view: EdgeView,
     ratio: number,
-  ) => Promise<boolean>;
+    rested: boolean,
+  ) => Promise<boolean | 'rough'>;
   /** What is wanted is there. */
   shown?: (wanted: Wanted) => void;
   /** Whether it is there as wanted: what a test of the stage waits for. */
@@ -65,6 +73,9 @@ export class OverPicture<Wanted extends Over> {
   /** What the canvas in front, or the one on its way, is drawn for. */
   private name = '';
   private busy = false;
+  /** What shows is drawn roughly: again, once the hand rests. */
+  private rough = false;
+  private resting = 0;
   private frame = 0;
   private closed = false;
   /** All of the picture, small, under the two: what of it is newly on the stage has this until they are drawn there. */
@@ -137,6 +148,7 @@ export class OverPicture<Wanted extends Over> {
   close() {
     this.closed = true;
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.resting);
     for (const canvas of this.canvases) canvas.remove();
     this.under?.remove();
   }
@@ -149,7 +161,7 @@ export class OverPicture<Wanted extends Over> {
     if (front !== null) this.lay(front);
     const view = viewOf(at, wanted);
     if (!view) return '';
-    const name = `${wanted.name} ${JSON.stringify(view.edge)}`;
+    const name = nameOf(wanted, view.edge);
     if (name !== this.name && !this.busy) void this.draw(wanted, view, name);
     this.say();
     return name;
@@ -170,13 +182,21 @@ export class OverPicture<Wanted extends Over> {
     wanted: Wanted,
     view: NonNullable<ReturnType<typeof viewOf>>,
     name: string,
+    rested = false,
   ) {
     this.busy = true;
     const on = this.front === 0 ? 1 : 0;
-    const there = await this.drawing.draw(on, wanted, view.edge, view.ratio);
+    const there = await this.drawing.draw(
+      on,
+      wanted,
+      view.edge,
+      view.ratio,
+      rested,
+    );
     this.busy = false;
     if (this.closed) return;
     const now = this.wanted;
+    this.rough = there === 'rough';
     if (!there) {
       // Gone before its turn: not asked for again.
       this.name = name;
@@ -196,6 +216,23 @@ export class OverPicture<Wanted extends Over> {
     }
     // What came meanwhile.
     this.place();
+    if (this.rough && !this.busy) this.rest();
+  }
+
+  /** Draws what was drawn roughly as it is, unless something else is wanted by then. */
+  private rest() {
+    clearTimeout(this.resting);
+    const { name } = this;
+    this.resting = window.setTimeout(() => {
+      if (this.busy || !this.rough || this.name !== name) return;
+      const { wanted } = this;
+      const at = this.geometry();
+      const view = wanted && this.on && at && viewOf(at, wanted);
+      if (wanted && view && nameOf(wanted, view.edge) === name) {
+        void this.draw(wanted, view, name, true);
+        this.say();
+      }
+    }, RESTED);
   }
 
   /** A canvas in its place on the picture, moved as far as what it is of was since. */
@@ -214,22 +251,24 @@ export class OverPicture<Wanted extends Over> {
   }
 
   private say() {
+    this.drawing.say(this.state());
+  }
+
+  private state(): OverState {
     const { wanted, front } = this;
-    this.drawing.say(
-      !wanted
-        ? 'none'
-        : !this.on
-          ? 'away'
-          : this.busy ||
-              front === null ||
-              !wanted.current ||
-              (this.drawing.late?.(wanted) &&
-                this.drawn[front]?.name !== wanted.name)
-            ? 'coming'
-            : 'there',
-    );
+    if (!wanted) return 'none';
+    if (!this.on) return 'away';
+    if (front === null || !wanted.current) return 'coming';
+    const late = this.drawn[front]?.name !== wanted.name;
+    if (this.rough && !late) return 'near';
+    return this.busy || (this.drawing.late?.(wanted) && late)
+      ? 'coming'
+      : 'there';
   }
 }
+
+const nameOf = (wanted: Over, view: EdgeView) =>
+  `${wanted.name} ${JSON.stringify(view)}`;
 
 /** All of the picture but where something is drawn over it: that has it itself. */
 function roundOf({ left, top, width, height }: Drawn): string {

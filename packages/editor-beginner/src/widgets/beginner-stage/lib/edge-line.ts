@@ -36,15 +36,17 @@ export class EdgeLine {
       const surface = renderEngine.selections.surface(canvases);
       this.surface = surface;
       return {
-        draw: async (on, { from, map }, view, ratio) => {
+        draw: async (on, { from, map }, view, ratio, rested) => {
           if (!isLive(from)) {
             return surface.show(on, from, map ? { ...view, map } : view, ratio);
           }
-          const mask = await lineOfEdge(from, view);
-          if (!mask) return false;
-          const drawn = surface.show(on, mask, onScreen(view), ratio);
+          const line = await lineOfEdge(from, view, rested);
+          if (!line) return false;
+          const { mask, rough } = line;
+          const drawing = surface.show(on, mask, onScreen(view, mask), ratio);
           renderEngine.selections.letGo(mask);
-          return drawn;
+          const drawn = await drawing;
+          return drawn && rough ? 'rough' : drawn;
         },
         late: ({ from, map }) => isLive(from) || !!map,
         shown: ({ area }) => shown(area),

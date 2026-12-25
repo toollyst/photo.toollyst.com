@@ -90,16 +90,24 @@ export function RefinedView({
         surface = renderEngine.selections.paintSurface(canvases);
         const own = surface;
         return {
-          draw: (on, { name, shown, as, size, fringe }, edge) =>
-            paintEdgeView(own, on, id, size, {
-              shown,
-              view: edge,
-              as,
-              fringe,
-              color: getComputedStyle(element).color,
-              // Of an edge still under a hand only what the stage shows is known.
-              under: shown.kind === 'look' ? null : { name, ...smallOf(size) },
-            }),
+          draw: (on, { name, shown, as, size, fringe }, edge, _, rested) =>
+            paintEdgeView(
+              own,
+              on,
+              id,
+              size,
+              {
+                shown,
+                view: edge,
+                as,
+                fringe,
+                color: getComputedStyle(element).color,
+                // Of an edge still under a hand only what the stage shows is known.
+                under:
+                  shown.kind === 'look' ? null : { name, ...smallOf(size) },
+              },
+              rested,
+            ),
           say: (state) => {
             element.dataset.refinedView = state;
           },

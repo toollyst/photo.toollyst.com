@@ -15,6 +15,7 @@ import {
   type EdgeView,
   edgeInPixels,
   featherInPixels,
+  halved,
   isAreaAlone,
   type KeptEdge,
   type PaintSurface,
@@ -116,6 +117,22 @@ function firstName(photo: Document, area: Area, frame: Size) {
   return `${madeOf(photo, firstOf(area), frame)} ${stableStringify(corner ?? null)}`;
 }
 
+/** The part of a picture at hand where an edge is worked out, and which picture it is of. */
+type AtHand = { at: SeenAt | null; of: string };
+/** The same for views of the edge as it shows, and of larger pixels for while a hand moves. */
+type BothAtHand = { fine: AtHand | null; rough: AtHand | null };
+const sizeOf = (rough: boolean) => (rough ? 'rough' : 'fine');
+
+/** While a hand moves, an edge worked out slower than this (ms) goes on in larger pixels, and one as fast as that in smaller ones again. */
+const SLOW = 60;
+/** Pixels are halved this often at most. */
+const ROUGHEST = 2;
+const halvedBy = (view: EdgeView, times: number) => {
+  let made = view;
+  for (let i = 0; i < times; i++) made = halved(made);
+  return made;
+};
+
 /** The edge of a photo's selection, kept while something on the screen refines it. */
 class EdgeHold {
   /** How many keep it. */
@@ -128,11 +145,13 @@ class EdgeHold {
   /** The strokes on it by now. */
   laid: readonly EdgeStroke[] = [];
   private asking: Promise<void> | null = null;
-  /** The part of its picture at hand there, and which picture it is of. */
-  private seen: { at: SeenAt | null; of: string } | null = null;
+  /** The part of its picture at hand there. */
+  private seen: BothAtHand = { fine: null, rough: null };
   private reading: Promise<void> | null = null;
-  /** The part of the photo that shows at hand there, and of which picture. */
-  private cloth: { at: SeenAt; of: string } | null = null;
+  /** The part of the photo that shows at hand there. */
+  private cloth: BothAtHand = { fine: null, rough: null };
+  /** How often the screen's pixels are halved while a hand moves: as many as keep up with it. */
+  private pace = 1;
   private closed = false;
   private readonly stops: (() => void)[];
 
@@ -170,8 +189,8 @@ class EdgeHold {
     this.edge = null;
     this.first = null;
     this.laid = [];
-    this.seen = null;
-    this.cloth = null;
+    this.seen = { fine: null, rough: null };
+    this.cloth = { fine: null, rough: null };
     this.tell();
   }
 
@@ -240,7 +259,7 @@ class EdgeHold {
     const asking = kept().then(
       (edge) => {
         if (this.closed) return selections.letEdgeGo(edge);
-        if (this.first !== first) this.seen = null;
+        if (this.first !== first) this.seen = { fine: null, rough: null };
         this.edge = edge;
         this.first = first;
         this.laid = strokes.slice(0, edge.laid);
@@ -257,15 +276,39 @@ class EdgeHold {
     return this.asking;
   }
 
+  /** How often the screen's pixels are halved for it now; `rested`: the hand stands still, so not at all. */
+  halvings(rested: boolean): number {
+    const { on, stroke } = useEdgeHand.getState();
+    const { photoId } = this;
+    const hand = on === photoId || stroke?.photoId === photoId;
+    return hand && !rested ? this.pace : 0;
+  }
+
+  /** Works on it in pixels halved that often, and goes by how long that took from then on. */
+  async paced<T>(halvings: number, work: () => Promise<T>): Promise<T> {
+    const from = performance.now();
+    const made = await work();
+    const ms = performance.now() - from;
+    if (halvings !== this.halvings(false)) return made;
+    if (ms > SLOW) this.pace = Math.min(ROUGHEST, halvings + 1);
+    // In pixels half as wide it takes up to four times as long.
+    else if (ms * 4 < SLOW) this.pace = Math.max(0, halvings - 1);
+    return made;
+  }
+
   /** Has the part of the photo that shows at hand there, for a view that changes its colors; false when it can't be. */
-  async shows(photo: Photo, size: Size, view: EdgeView): Promise<boolean> {
+  async shows(
+    photo: Photo,
+    size: Size,
+    view: EdgeView,
+    rough: boolean,
+  ): Promise<boolean> {
     const { edge } = this;
     if (!edge) return false;
     const need = clothAt(size, view);
     const of = `${edge.id} ${shownName(photo)}`;
-    if (this.cloth?.of === of && pictureWillDo(this.cloth.at, need)) {
-      return true;
-    }
+    const have = this.cloth[sizeOf(rough)];
+    if (have?.of === of && pictureWillDo(have.at, need)) return true;
     try {
       const { results } = usePhotoStore.getState();
       const { key } = shownFrameOf(photo, results[photo.id]);
@@ -274,8 +317,8 @@ class EdgeHold {
         bitmap.close();
         return false;
       }
-      renderEngine.selections.edgeShows(edge, need, bitmap);
-      this.cloth = { at: need, of };
+      renderEngine.selections.edgeShows(edge, need, bitmap, rough);
+      this.cloth[sizeOf(rough)] = { at: need, of };
       return true;
     } catch (error) {
       console.warn(error);
@@ -284,7 +327,12 @@ class EdgeHold {
   }
 
   /** Has the picture a look at the edge needs at hand where it is worked out; false when it can't be. */
-  async sees(size: Size, view: EdgeView, look: EdgeLook): Promise<boolean> {
+  async sees(
+    size: Size,
+    view: EdgeView,
+    look: EdgeLook,
+    rough: boolean,
+  ): Promise<boolean> {
     for (;;) {
       if (this.reading) await this.reading;
       const photo = usePhotoStore.getState().photos[this.photoId];
@@ -296,9 +344,10 @@ class EdgeHold {
       const { results } = usePhotoStore.getState();
       const { key } = shownFrameOf(photo, results[this.photoId]);
       const of = other ? stableStringify(other) : shownName(photo);
-      if (this.seen?.of === of) {
+      const have = this.seen[sizeOf(rough)];
+      if (have?.of === of) {
         // All of another picture is there; of the one that shows, a part.
-        if (!this.seen.at || pictureWillDo(this.seen.at, need)) return true;
+        if (!have.at || pictureWillDo(have.at, need)) return true;
       }
       const read = async () => {
         const { selections } = renderEngine;
@@ -306,13 +355,13 @@ class EdgeHold {
           const said = await areaAnswer(this.photoId, other);
           if (said.kind !== 'pixels' || this.edge?.id !== edge.id) return;
           selections.edgeSeesAll(edge, said);
-          this.seen = { at: null, of };
+          this.seen = { fine: { at: null, of }, rough: { at: null, of } };
           return;
         }
         const bitmap = await partShown(this.photoId, key, need);
         if (this.edge?.id !== edge.id) return bitmap.close();
-        selections.edgeSees(edge, need, bitmap);
-        this.seen = { at: need, of };
+        selections.edgeSees(edge, need, bitmap, rough);
+        this.seen[sizeOf(rough)] = { at: need, of };
       };
       let failed = false;
       this.reading = read().catch((error: unknown) => {
@@ -448,17 +497,28 @@ export function liveEdge(photo: Photo, before = false): LiveEdge | null {
   };
 }
 
-/** The line round a live edge as a view shows it, a mask of the screen's own pixels; null when it can't be. */
+/**
+ * The line round a live edge as a view shows it, a mask of the screen's own
+ * pixels; null when it can't be. `rough`: of larger ones, the hand being
+ * ahead; asked for again once it `rested`.
+ */
 export async function lineOfEdge(
   { photoId, size, shown }: LiveEdge,
-  view: EdgeView,
-): Promise<SelectionMask | null> {
+  own: EdgeView,
+  rested: boolean,
+): Promise<{ mask: SelectionMask; rough: boolean } | null> {
   const hold = holds.get(photoId);
-  if (!hold || !(await hold.sees(size, view, shown.look)) || !hold.edge) {
-    return null;
-  }
+  const halvings = hold?.halvings(rested) ?? 0;
+  const rough = halvings > 0;
+  const view = halvedBy(own, halvings);
+  if (!(await hold?.sees(size, view, shown.look, rough))) return null;
+  const edge = hold?.edge;
+  if (!edge) return null;
   try {
-    return await renderEngine.selections.edgeLine(hold.edge, shown, view);
+    const mask = await hold.paced(halvings, () =>
+      renderEngine.selections.edgeLine(edge, { ...shown, rough }, view),
+    );
+    return { mask, rough };
   } catch (error) {
     console.warn(error);
     return null;
@@ -472,21 +532,34 @@ export const useShownName = (photo: Photo) =>
     return `${key} ${version}`;
   });
 
-/** Paints a view of a photo's edge, live or its whole mask, on a canvas of a surface; false when it can't be. */
+/**
+ * Paints a view of a photo's edge, live or its whole mask, on a canvas of a
+ * surface; false when it can't be, 'rough' when it is only roughly as it
+ * will show, the hand being ahead: asked for again once it `rested`.
+ */
 export async function paintEdgeView(
   surface: PaintSurface,
   on: number,
   photoId: string,
   size: Size,
   job: EdgePaintJob,
-): Promise<boolean> {
+  rested: boolean,
+): Promise<boolean | 'rough'> {
   const hold = holds.get(photoId);
   if (!hold) return false;
-  const { shown, view, fringe } = job;
-  if (shown.kind === 'look' && !(await hold.sees(size, view, shown.look))) {
-    return false;
-  }
+  const { shown, fringe } = job;
+  const look = shown.kind === 'look' ? shown.look : null;
+  const halvings = look ? hold.halvings(rested) : 0;
+  const rough = halvings > 0;
+  const view = halvedBy(job.view, halvings);
+  if (look && !(await hold.sees(size, view, look, rough))) return false;
   const photo = usePhotoStore.getState().photos[photoId];
-  if (fringe && photo) await hold.shows(photo, size, view);
-  return hold.edge ? surface.paintEdge(on, hold.edge, job) : false;
+  if (fringe && photo) await hold.shows(photo, size, view, rough);
+  const { edge } = hold;
+  if (!edge) return false;
+  if (shown.kind !== 'look') return surface.paintEdge(on, edge, job);
+  const drawn = await hold.paced(halvings, () =>
+    surface.paintEdge(on, edge, { ...job, view, shown: { ...shown, rough } }),
+  );
+  return drawn && rough ? 'rough' : drawn;
 }
