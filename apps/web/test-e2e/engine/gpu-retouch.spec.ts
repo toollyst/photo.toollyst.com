@@ -378,6 +378,7 @@ const HEALED: Record<
         { ...spot(4, 0.5, 0.6), from: { x: 0.45, y: 0.8 } },
         { ...spot(4, 0.4, 0.7), from: { x: 9, y: 0.8 } },
         spot(3, 0.45, 0.72),
+        spot(3, 0.8, 0.5),
       ],
     },
   },
@@ -387,7 +388,12 @@ const HEALED: Record<
   },
   'one with no place near it': {
     given: {
-      strokes: [spot(3, 0.3, 0.3), spot(60, 0.5, 0.5), spot(3, 0.7, 0.6)],
+      strokes: [
+        spot(3, 0.3, 0.3),
+        spot(60, 0.5, 0.5),
+        spot(3, 0.7, 0.6),
+        spot(3, 0.9, 0.9),
+      ],
     },
   },
   'the very same just past where it looks': {

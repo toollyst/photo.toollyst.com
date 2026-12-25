@@ -10,8 +10,8 @@ import {
 } from '../../render/gpu/picture';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import { type GpuRetouch, gpuRetouching } from '../../render/gpu/retouch';
+import { holdWorking } from '../../render/memory-budget';
 import { alphaOf, moved, strokeCoverage } from '../../render/retouch';
-import { holdingForStroke } from '../../render/spill-work';
 import { type PixelBox, valuesIn } from '../../retouch/pixels';
 import type { PlaneEdges } from '../../retouch/plane';
 import { type SpotPlace, SpotSearch } from '../../retouch/spot';
@@ -78,9 +78,13 @@ export async function healedStrokes(
   for (const page of brushPages(boxes, limits.bytes ?? MOST_BYTES)) {
     const on = boxed.slice(page.from, page.to);
     // The page on its canvas and on the GPU, and its brushes cut apart.
-    await holdingForStroke(page.width * page.height * (4 + 2 * 16), () =>
-      healPage(device, retouch, on, page, plane, limits),
-    );
+    const held = page.width * page.height * (4 + 2 * 16);
+    holdWorking(held);
+    try {
+      await healPage(device, retouch, on, page, plane, limits);
+    } finally {
+      holdWorking(-held);
+    }
   }
   keep();
   return retouch.painted;

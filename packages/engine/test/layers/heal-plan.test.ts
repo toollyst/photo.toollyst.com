@@ -177,6 +177,16 @@ describe('brushes on pages', () => {
     expect(pages.length).toBeLessThan(5);
   });
 
+  it('is not made for two or three', () => {
+    for (const [count, pages] of [
+      [2, 2],
+      [3, 3],
+      [4, 1],
+    ]) {
+      expect(holdPages(boxesOf(grid.slice(0, count)))).toHaveLength(pages);
+    }
+  });
+
   it('is each brush alone where a page holds no more', () => {
     expect(holdPages(boxesOf(grid), 1)).toHaveLength(100);
     expect(brushPages([], BYTES)).toEqual([]);

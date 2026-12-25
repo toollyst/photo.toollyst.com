@@ -23,6 +23,9 @@ const BRUSH_BYTES = 16;
 /** How much larger than the brushes on it a page may be. */
 const ROOMY = 1.5;
 
+/** The fewest strokes worth a page: one of two brushes took a Mac some ms more than the two alone. */
+const WORTH = 4;
+
 const pixelsOf = ({ width, height }: Size) => width * height;
 
 /** `sizes` side by side in rows, the highest first, on a page about as wide as high. */
@@ -52,11 +55,16 @@ function laid(sizes: readonly Size[]): Size & Pick<BrushPage, 'at'> {
 /**
  * Pages for brushes of `sizes`, in their order: as many on each as it
  * holds in `bytes` of the GPU, a page no more than half as large again as
- * the brushes on it (a long wire among dots goes alone). One past `bytes`
- * goes alone too.
+ * the brushes on it (a long wire among dots goes alone, and so does one
+ * past `bytes`). Few are each alone.
  */
 export function brushPages(sizes: readonly Size[], bytes: number): BrushPage[] {
   const pages: BrushPage[] = [];
+  const alone = (from: number): BrushPage => ({
+    from,
+    to: from + 1,
+    ...laid(sizes.slice(from, from + 1)),
+  });
   let from = 0;
   while (from < sizes.length) {
     // As many as would fill it with nothing left empty.
@@ -69,11 +77,7 @@ export function brushPages(sizes: readonly Size[], bytes: number): BrushPage[] {
     }
     // Those, or by halves between a run that fits and one that doesn't:
     // tried one stroke more at a time, thousands of dots took seconds.
-    let page: BrushPage = {
-      from,
-      to: from + 1,
-      ...laid(sizes.slice(from, from + 1)),
-    };
+    let page = alone(from);
     let past = most + 1;
     let to = most;
     while (past - page.to > 1) {
@@ -88,7 +92,8 @@ export function brushPages(sizes: readonly Size[], bytes: number): BrushPage[] {
       }
       to = (page.to + past) >> 1;
     }
-    pages.push(page);
+    if (page.to - from >= WORTH) pages.push(page);
+    else for (let i = from; i < page.to; i++) pages.push(alone(i));
     from = page.to;
   }
   return pages;
