@@ -77,6 +77,20 @@ export function modelPicture(
   return picture;
 }
 
+/** The picture by `key` when all of it is there and `size`, in memory from now on; null when not: none is begun. */
+export async function keptPicture(
+  key: string,
+  size: Size,
+  photo?: object,
+): Promise<ModelPicture | null> {
+  const known = pictures.get(key);
+  if (!known || !isWhole(known)) return null;
+  const isIts = known.width === size.width && known.height === size.height;
+  if (known.width && !isIts) return null;
+  const picture = modelPicture(key, size, photo);
+  return (await wholeOf(picture)) ? picture : null;
+}
+
 /** A picture kept with a work or in a project, as its file: read when a layer asks for it. */
 export function givePicture(key: string, file: Blob, photo: object) {
   const known = pictures.get(key);

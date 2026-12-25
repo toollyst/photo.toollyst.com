@@ -3,6 +3,7 @@ import type { Size } from '../core/types';
 import { reading, retire, scheduleSweep } from './cache';
 import { scaledCopy } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
+import { noteUsed, usedAt } from './drew';
 import {
   boardStart,
   computePhotoBoard,
@@ -160,7 +161,7 @@ async function previewStep(
   const input = first < i ? await previewBelow(photo, first, work) : below;
   /** The step itself isn't finished, nor a layer on its board. */
   let itself = false;
-  const wanted = stepWork(photo, i, chain, work);
+  const wanted = stepWork(photo, i, chain, work, scale < 1 ? 'copy' : 'full');
   const placed: Work = {
     ...wanted,
     place: { jobs: photo.jobs, under },
@@ -209,6 +210,12 @@ async function previewStep(
     if (bitmap !== input.bitmap && !same) bitmap.close();
     throw STALE;
   }
+  noteUsed(
+    photo,
+    'copy',
+    chain,
+    same && previous ? usedAt(photo, 'copy', previous.chain) : wanted.used(),
+  );
   const soFar = itself || input.soFar !== undefined ? came : undefined;
   const replaced = photo.previews.get(step.id)?.bitmap;
   if (replaced && replaced !== bitmap) retire([replaced]);

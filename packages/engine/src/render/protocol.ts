@@ -9,6 +9,7 @@ import type { CalcBlend } from '../selection/calculations';
 import type { Laying, PaintedTile } from '../selection/edging/strokes';
 import type { CanvasLimit } from './canvas';
 import type { PdfX } from './export/pdf-file';
+import type { KnownAnswers, StepAnswer } from './kept-answer';
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
 export type EngineConfig = {
@@ -226,9 +227,6 @@ export type StepReport = {
 /** A step that couldn't be drawn, and why: what was drawn is without it. */
 export type StepFailure = { stepId: string; why: string };
 
-/** The pictures a model drew that a layer is finished with, by their keys: of the photo at full size, and of the smaller copy a large one is previewed on. */
-export type ModelPictures = { full?: string; copy?: string };
-
 /** One file of an output cut in pieces: a split's tile, or an artboard. */
 export type TileReport = {
   blob: Blob;
@@ -373,6 +371,8 @@ export type WorkerRequest =
        * run only for its file computes at full size alone.
        */
       preview?: boolean;
+      /** What of the answers models gave before it may go by (`answering.ts`). */
+      known?: KnownAnswers;
     }
   | {
       type: 'frame';
@@ -558,9 +558,9 @@ export type WorkerRequest =
       photoId: string;
       seen: { key: FrameKey; rect: Rect } | null;
     }
-  /** Pictures models drew of the open photo before, by their keys, as files (`picture-file`): no model draws them again. */
+  /** What models answered for the open photo before, by its keys, as files (`picture-file`): no model is asked again. */
   | { type: 'give-pictures'; photoId: string; files: Record<string, Blob> }
-  /** A picture a model drew, by its key, as a file nothing is lost in: replies with it, or null when it isn't all here. */
+  /** What a model answered, by its key, as a file nothing is lost in: replies with it, or null when it isn't all here. */
   | { type: 'picture-file'; id: number; key: string }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
@@ -660,12 +660,12 @@ export type WorkerMessage =
     }
   /** What is on the screen, in the photo's own pixels (handed over), ahead of its full-size picture. */
   | { type: 'part'; photoId: string; revision: number; report: PartReport }
-  /** The models' pictures the photo's layers are finished with as they are now, by step id (`drew.ts`). */
+  /** The models' answers the photo's steps are drawn with as they are now, all of them (`drew.ts`). */
   | {
       type: 'drew';
       photoId: string;
       revision: number;
-      pictures: Record<string, ModelPictures>;
+      answers: StepAnswer[];
     }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /** What a slow request (a trace's picture) is doing, before its reply. */

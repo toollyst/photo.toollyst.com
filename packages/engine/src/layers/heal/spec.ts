@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { PLANE_PROPS, SAMPLE_PROP } from '../retouch';
+import { PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
 
 export const heal = defineLayer({
   kind: 'heal',
@@ -9,6 +9,7 @@ export const heal = defineLayer({
     'Brush over blemishes and spots: texture comes from a source, or from nearby, and takes on the color around the stroke so the fix doesn’t show.',
   role: 'pixel',
   retouch: true,
+  seesThrough: samplesBelow,
   overlay: true,
   props: {
     strokes: prop.strokes({

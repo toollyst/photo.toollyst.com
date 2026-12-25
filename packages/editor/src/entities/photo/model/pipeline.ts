@@ -2,6 +2,7 @@ import { jobsOf, type Step, stepRefs } from '@photo/doc';
 import {
   type OutputReport,
   renderEngine,
+  type StepAnswer,
   type StepFailure,
   type StepJob,
 } from '@photo/engine';
@@ -9,12 +10,13 @@ import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
-import { noteAnswers } from './answers';
+import { answersKnown, noteAnswers } from './answers';
 import {
   forgetOutputMadeFrom,
   forgetStepsMadeFrom,
   noteOutputMadeFrom,
   noteStepsMadeFrom,
+  outputIsOf,
   photosRead,
 } from './made-from';
 
@@ -100,6 +102,8 @@ type Pending = {
   steps: Record<string, StepResult>;
   /** Steps whose full-size result is in: their previews go. */
   previews: Set<string>;
+  /** Called once they are in the store. */
+  then: () => void;
   timer: ReturnType<typeof setTimeout>;
 };
 const pending = new Map<string, Pending>();
@@ -114,6 +118,7 @@ function flushResults(photoId: string) {
     .getState()
     .setStepResults(photoId, waiting.steps, [...waiting.previews]);
   noteStepsMadeFrom(photoId, waiting.of, Object.keys(waiting.steps));
+  waiting.then();
 }
 
 /** Forgets the photo's waiting results (a newer run replaces them). */
@@ -127,13 +132,14 @@ function dropResults(photoId: string) {
   }
 }
 
-function waitingFor(photoId: string, of: Photo): Pending {
+function waitingFor(photoId: string, of: Photo, then: () => void): Pending {
   let waiting = pending.get(photoId);
   if (!waiting) {
     waiting = {
       of,
       steps: {},
       previews: new Set(),
+      then,
       timer: setTimeout(() => flushResults(photoId), RESULTS_EVERY_MS),
     };
     pending.set(photoId, waiting);
@@ -244,6 +250,25 @@ export function cancelPipeline(photoId: string) {
 const takesLong = ({ enabled, layers }: StepJob) =>
   enabled && layers.some(({ kind }) => kind === 'denoise');
 
+/** The photos `steps` read, and those they read, whose picture now is theirs as they are. */
+function settledPhotos(steps: Step[]): Map<string, Photo> {
+  const { photos, computing } = usePhotoStore.getState();
+  const settled = new Map<string, Photo>();
+  const seen = new Set<string>();
+  const left = stepRefs(steps);
+  while (left.length) {
+    const id = left.pop() as string;
+    const photo = photos[id];
+    if (!photo || seen.has(id)) continue;
+    seen.add(id);
+    left.push(...stepRefs(photo.steps));
+    if (computing[id]) continue;
+    // One without steps shows its file.
+    if (!photo.steps.length || outputIsOf(id, photo)) settled.set(id, photo);
+  }
+  return settled;
+}
+
 async function run(photoId: string) {
   const store = usePhotoStore.getState;
   const photo = store().photos[photoId];
@@ -280,6 +305,13 @@ async function run(photoId: string) {
   // What they show as this run reads them, so its output is known to be
   // of them (`outputIsOf`).
   const reads = photosRead(refs, (id) => !!store().computing[id]);
+  // What models said for its steps, as they are drawn (`answers.ts`).
+  const settled = settledPhotos(photo.steps);
+  let answers: StepAnswer[] = [];
+  const done = new Map<string, readonly string[]>();
+  const noteDrawn = () => {
+    if (current()) noteAnswers(photoId, photo, { answers, done }, settled);
+  };
   let output: OutputReport | null = null;
   let chain = '';
   try {
@@ -295,8 +327,9 @@ async function run(photoId: string) {
           pictureHere(photoId, report.stepId, report.chain);
           if (report.stepId === last) shown(photoId, token);
         },
-        onDrew: (pictures) => {
-          if (current()) noteAnswers(photoId, pictures);
+        onDrew: (now) => {
+          answers = now;
+          noteDrawn();
         },
         onPart: (report) => {
           if (!current()) return report.picture.close();
@@ -307,7 +340,11 @@ async function run(photoId: string) {
           if (!current()) return;
           pictureHere(photoId, report.stepId, report.chain);
           if (report.stepId === last) shown(photoId, token);
-          const waiting = waitingFor(photoId, photo);
+          done.set(
+            report.stepId,
+            (report.failed ?? []).map(({ stepId }) => stepId),
+          );
+          const waiting = waitingFor(photoId, photo, noteDrawn);
           if (store().results[photoId]?.previews?.[report.stepId]) {
             waiting.previews.add(report.stepId);
           }
@@ -354,7 +391,7 @@ async function run(photoId: string) {
           if (current()) store().setProgress(photoId, progress);
         },
       },
-      { settle },
+      { settle, known: answersKnown(photoId, photo) },
     );
     // A newer run flushed what this one reported, and waits with its own.
     if (result === 'stale' || !current()) return;

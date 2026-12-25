@@ -8,6 +8,7 @@ export const displace = defineLayer({
   description:
     'Photoshop’s Displace: moves each pixel by another photo’s light (a displacement map), or by the picture under it, its red across and its green down; middle gray stays. Bends a picture over folds or a texture.',
   role: 'pixel',
+  seesThrough: (props) => props.from === 'under',
   props: {
     from: prop.select({
       label: 'Map from',

@@ -1,8 +1,10 @@
 import {
   answerKeys,
+  layersDigest,
   matchReferences,
   photosRead,
   readDocument,
+  type SavedDocument,
 } from '@photo/doc';
 import type { Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
@@ -208,6 +210,24 @@ function tellDifferences(
   }
 }
 
+/**
+ * Whether the photo is the very file the work's settings were last on:
+ * found where it was, as it was. One picked again may be another, and says
+ * nothing of when it was made.
+ */
+function isSameFile({ source }: WorkRecord, origin: PhotoOrigin): boolean {
+  if (source.kind === 'canvas' || origin.kind === 'canvas') {
+    return source.kind === origin.kind;
+  }
+  const { file, ref } = origin;
+  return (
+    !!ref &&
+    ref === source.ref &&
+    file.size === source.size &&
+    (file.lastModified || null) === source.modified
+  );
+}
+
 /** A file the device finds again, as it is now; null when it can't. */
 async function fileAt(ref: string): Promise<File | null> {
   let found = await photoSources().open(ref);
@@ -262,7 +282,8 @@ async function photoOf(
   found: Map<string, Found>,
   { quiet = false }: { quiet?: boolean } = {},
 ): Promise<Photo> {
-  const document = readDocument(await readWorkDocument(record.id));
+  const written = await readWorkDocument(record.id);
+  const document = readDocument(written);
   // Snapshots another version of the app wrote stay as they are, unread.
   const snapshots = await readWorkSnapshots(record.id).catch(() => undefined);
   for (const [id, { blob, origin: from }] of found) {
@@ -283,9 +304,8 @@ async function photoOf(
     quiet,
   });
   setPhotoOrigin(photo.id, origin);
-  // What models drew for it: no model runs again.
+  // What models answered for it: none is asked again.
   if (record.answers) {
-    const { document, snapshots } = record.answers;
     const read = answerKeys(record.answers).map(
       async (key) =>
         [key, await readWorkAnswer(record.id, key).catch(() => null)] as const,
@@ -295,8 +315,11 @@ async function photoOf(
     );
     openWithAnswers(
       photo.id,
-      { document, snapshots },
+      record.answers,
       Object.fromEntries(files),
+      document,
+      isSameFile(record, origin) &&
+        record.answers.of === layersDigest(written as SavedDocument),
     );
   }
   return {

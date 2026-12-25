@@ -23,6 +23,10 @@ export const SAMPLE_PROP = prop.select({
   ],
 });
 
+/** Whether a layer with that prop copies from under the layer it is on (`LayerSpec.seesThrough`). */
+export const samplesBelow = (props: Record<string, unknown>) =>
+  props.sample === 'all';
+
 /**
  * Photoshop's Vanishing Point: the plane a copying stroke moves along, by
  * its top and bottom edges. Left as the picture's own edges, a copy is a

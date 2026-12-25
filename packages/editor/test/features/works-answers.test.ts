@@ -1,10 +1,12 @@
 import {
+  editStepProps,
   insertStep,
   type PhotoDocument,
   removeStep,
+  type StepAnswers,
   takeSnapshot,
 } from '@photo/doc';
-import { renderEngine } from '@photo/engine';
+import { renderEngine, type StepAnswer } from '@photo/engine';
 import type { FileStore, Platform, Settings } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,16 +75,19 @@ const {
   unpackProject,
   answersOf,
 } = await import('../../src/entities/photo');
-const { noteAnswers } = await import('../../src/entities/photo/model/answers');
-const { noteStepsMadeFrom } = await import(
-  '../../src/entities/photo/model/made-from'
+const { answersKnown, noteAnswers } = await import(
+  '../../src/entities/photo/model/answers'
 );
 const { keepPhotoSnapshots, photoSnapshots } = await import(
   '../../src/features/snapshots'
 );
-const { startWorkSync, workPending, flushWorks, resetWorkSync } = await import(
-  '../../src/features/works/model/sync'
-);
+const {
+  startWorkSync,
+  workPending,
+  flushWorks,
+  resetWorkSync,
+  rewriteKeptDocument,
+} = await import('../../src/features/works/model/sync');
 const { virtualCopy } = await import('../../src/features/works/model/library');
 const { openWork } = await import(
   '../../src/features/open-photo/model/open-work'
@@ -126,6 +131,8 @@ const disk: Partial<FileStore> = {
     ),
   ],
 };
+/** The person's files the device finds again, by reference. */
+const disked = new Map<string, File>();
 let kept = true;
 const settings: Partial<Settings> = {
   get: (key) => (key.includes('works') && !kept ? 'off' : null),
@@ -152,6 +159,33 @@ async function saved(id: string) {
   );
 }
 
+type Given = Partial<StepAnswer> & { step: string; key: string };
+
+/** A run drew the photo as it is now, all of it, with these answers. */
+function drawn(id: string, answers: Given[], settled = new Map()) {
+  const photo = store().photos[id];
+  const done = new Map(photo.steps.map((step) => [step.id, []]));
+  const all = answers.map(
+    (each): StepAnswer => ({
+      size: 'full',
+      ask: 'denoise',
+      on: [100, 50],
+      look: { saw: 'under' },
+      ...each,
+    }),
+  );
+  noteAnswers(id, photo, { answers: all, done }, settled);
+}
+const noise = (step: string, full: string, copy: string): Given[] => [
+  { step, key: full },
+  { step, key: copy, size: 'copy' },
+];
+/** The keys a list has for a step, and whether each still holds there. */
+const keptFor = (list: StepAnswers, step: string) =>
+  Object.fromEntries(
+    (list[step]?.more ?? []).map((each) => [each.key, each.now]),
+  );
+
 /** A photo with AI noise reduction on it, drawn: its answers are `full` and `copy`. */
 async function denoised(id: string) {
   store().addPhotos([blank(id, `${id}.png`)]);
@@ -160,7 +194,7 @@ async function denoised(id: string) {
     insertStep(now, { toolId: 'layer:denoise', index: 0, others }),
   );
   const stepId = store().photos[id].steps[0].id;
-  noteAnswers(id, { [stepId]: { full: 'denoise-full', copy: 'denoise-copy' } });
+  drawn(id, noise(stepId, 'denoise-full', 'denoise-copy'));
   await saved(id);
   return stepId;
 }
@@ -185,7 +219,7 @@ beforeEach(() => {
     photos: {
       forget: async () => {},
       remember: async () => null,
-      open: async () => 'missing',
+      open: async (ref: string) => disked.get(ref) ?? 'missing',
       request: async () => false,
     },
   } as unknown as Platform);
@@ -230,7 +264,7 @@ describe('what a model drew, kept with the work', () => {
   it('goes once the photo uses another, or the layer is gone', async () => {
     const stepId = await denoised('w2');
     // Cropped and drawn again.
-    noteAnswers('w2', { [stepId]: { full: 'denoise-2', copy: 'denoise-2c' } });
+    drawn('w2', noise(stepId, 'denoise-2', 'denoise-2c'));
     await saved('w2');
     expect(answersIn('w2')).toEqual(['denoise-2', 'denoise-2c']);
     expect((await recordOf('w2')).answers.files).toEqual([
@@ -271,33 +305,29 @@ describe('what a model drew, kept with the work', () => {
 
   it('stays for the snapshots taken of it, as the photo is drawn again and opened again', async () => {
     const stepId = await denoised('w5');
-    const drawnNow = () => {
-      noteStepsMadeFrom('w5', store().photos.w5, [stepId]);
-      usePhotoStore.setState(({ results }) => ({
-        results: {
-          ...results,
-          w5: { steps: { [stepId]: {} } } as unknown as (typeof results)['w5'],
-        },
-      }));
-    };
     const take = (id: string) =>
       keepPhotoSnapshots(
         'w5',
         takeSnapshot(photoSnapshots('w5'), store().photos.w5, id, 1, id),
       );
-    // Not drawn yet as it is: none of it is the snapshot's.
-    take('early');
-    drawnNow();
     take('done');
-    // Another picture under it: what the document uses goes on from there.
-    noteAnswers('w5', { [stepId]: { full: 'denoise-2', copy: 'denoise-2c' } });
+    // Another picture under it, and not drawn yet as it is: none of what it
+    // had is that snapshot's.
+    store().edit('w5', (now, others) =>
+      insertStep(now, { toolId: 'layer:crop', index: 0, others }),
+    );
+    take('early');
+    drawn('w5', noise(stepId, 'denoise-2', 'denoise-2c'));
     await saved('w5');
     const { answers } = await recordOf('w5');
-    expect(answers.document).toEqual({
-      [stepId]: { full: 'denoise-2', copy: 'denoise-2c' },
+    expect(keptFor(answers.document, stepId)).toEqual({
+      'denoise-2': {},
+      'denoise-2c': {},
     });
-    expect(answers.snapshots).toEqual({
-      done: { [stepId]: { full: 'denoise-full', copy: 'denoise-copy' } },
+    expect(Object.keys(answers.snapshots)).toEqual(['done']);
+    expect(keptFor(answers.snapshots.done, stepId)).toEqual({
+      'denoise-full': {},
+      'denoise-copy': {},
     });
     expect(answersIn('w5')).toEqual([
       'denoise-2',
@@ -325,10 +355,211 @@ describe('what a model drew, kept with the work', () => {
     await saved('w4');
     const copy = await virtualCopy('w4');
     expect(answersIn(copy)).toEqual(['denoise-copy', 'denoise-full']);
-    expect((await recordOf(copy)).answers).toEqual({
-      document: { [stepId]: { full: 'denoise-full', copy: 'denoise-copy' } },
+    const { answers } = await recordOf(copy);
+    expect(answers).toMatchObject({
       snapshots: {},
       files: ['denoise-full', 'denoise-copy'],
+    });
+    // The copy opens with them as they are too: its layers are the same.
+    await openWork(copy);
+    const known = answersKnown(copy, store().photos[copy]);
+    expect(Object.values(known?.bound ?? {}).map(({ key }) => key)).toEqual([
+      'denoise-full',
+      'denoise-copy',
+    ]);
+    expect(keptFor(answers.document, stepId)['denoise-full']).toEqual({});
+  });
+});
+
+describe('what still holds of a work opened again', () => {
+  /** A person's file on the disk. */
+  const file = (name: string, size = 6, lastModified = 5) =>
+    new File([new Uint8Array(size)], name, { type: 'image/png', lastModified });
+
+  /**
+   * A photo from the person's file: a tone under a sky mask on another, the
+   * sky's answer given for it; a photo placed under that, when `reads` one.
+   */
+  async function masked(id: string, reads?: string) {
+    disked.set(`ref-${id}`, file(`${id}.png`));
+    store().addPhotos([blank(id, `${id}.png`)]);
+    setPhotoOrigin(id, {
+      kind: 'file',
+      file: disked.get(`ref-${id}`) as File,
+      ref: `ref-${id}`,
+    });
+    const add = (toolId: string, values: Record<string, unknown>) => {
+      store().edit(id, (now, others) =>
+        insertStep(now, { toolId, values, index: now.steps.length, others }),
+      );
+      return store().photos[id].steps.at(-1)?.id as string;
+    };
+    if (reads) add('layer:image', { photos: [reads] });
+    const under = add('layer:adjust', { exposure: 10 });
+    const sky = add('layer:adjust', { saturation: 10, mask: 'subject' });
+    const steps = store().photos[id].steps.map(({ id }) => id);
+    expect(steps.slice(-2)).toEqual([under, sky]);
+    const read = reads ? new Map([[reads, store().photos[reads]]]) : new Map();
+    drawn(id, [{ step: sky, key: 'subject-m-1', ask: 'subject' }], read);
+    await saved(id);
+    return { under, sky };
+  }
+  const change = (id: string, step: string, values: Record<string, unknown>) =>
+    store().edit(id, (now) =>
+      editStepProps(
+        now,
+        step,
+        Object.entries(values).map(([key, value]) => [`layer.${key}`, value]),
+      ),
+    );
+  const boundOf = (id: string) =>
+    Object.values(answersKnown(id, store().photos[id])?.bound ?? {}).map(
+      ({ key }) => key,
+    );
+  const reopened = async (id: string) => {
+    store().removePhoto(id);
+    await saved(id);
+    expect(await openWork(id)).toEqual({ opened: id });
+  };
+
+  it('is taken as it is until what it looked at changes, and again after an undo', async () => {
+    const { under, sky } = await masked('h1');
+    await reopened('h1');
+    expect(boundOf('h1')).toEqual(['subject-m-1']);
+    change('h1', sky, { saturation: 90, maskFeather: 4 });
+    expect(boundOf('h1')).toEqual(['subject-m-1']);
+    change('h1', under, { exposure: -40 });
+    expect(boundOf('h1')).toEqual([]);
+    // Found by its pixels still, whichever model gave it.
+    expect(answersKnown('h1', store().photos.h1)?.keys).toEqual({
+      [sky]: ['subject-m-1'],
+    });
+    store().undo('h1');
+    expect(boundOf('h1')).toEqual(['subject-m-1']);
+    // Kept before it is drawn (a star given): it says so still.
+    await saved('h1');
+    const { answers } = await recordOf('h1');
+    expect(keptFor(answers.document, sky)).toEqual({ 'subject-m-1': {} });
+    // Another version of it, drawn apart: a proposal.
+    const photo = store().photos.h1;
+    const proposed = {
+      ...photo,
+      steps: photo.steps.filter((step) => step.id !== under),
+    };
+    expect(answersKnown('h1', proposed)?.bound).toEqual({});
+    expect(
+      Object.keys(
+        answersKnown('h1', { ...photo, steps: [...photo.steps] })?.bound ?? {},
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('is nothing on a file that was changed, or picked again', async () => {
+    const { sky } = await masked('h2');
+    disked.set('ref-h2', file('h2.png', 6, 99));
+    await reopened('h2');
+    expect(boundOf('h2')).toEqual([]);
+    expect(
+      Object.keys(answersKnown('h2', store().photos.h2)?.keys ?? {}),
+    ).toEqual([sky]);
+  });
+
+  it('is nothing once settings were matched into it while it was closed', async () => {
+    const { under } = await masked('h3');
+    store().removePhoto('h3');
+    await saved('h3');
+    await rewriteKeptDocument(
+      'h3',
+      async ({ document }) => {
+        const at = document.steps.findIndex(({ id }) => id === under);
+        const steps = document.steps.with(at, {
+          ...document.steps[at],
+          values: { ...document.steps[at].values, exposure: 70 },
+        });
+        return {
+          document: { ...document, steps },
+          linked: {},
+          assets: new Map(),
+        };
+      },
+      () => false,
+    );
+    await openWork('h3');
+    expect(boundOf('h3')).toEqual([]);
+  });
+
+  it('asks the photos it saw to be as they were, read or not yet', async () => {
+    const { under: step } = await masked('r1');
+    const { sky } = await masked('h4', 'r1');
+    const { answers } = await recordOf('h4');
+    const at = store().photos.r1.updatedAt;
+    expect(keptFor(answers.document, sky)).toEqual({
+      'subject-m-1': { r1: at },
+    });
+    await reopened('h4');
+    expect(boundOf('h4')).toEqual(['subject-m-1']);
+    // Edited since, and back as it was.
+    change('r1', step, { exposure: 80 });
+    expect(boundOf('h4')).toEqual([]);
+    store().undo('r1');
+    expect(boundOf('h4')).toEqual(['subject-m-1']);
+    // Closed: nobody can tell.
+    store().removePhoto('r1');
+    expect(boundOf('h4')).toEqual([]);
+
+    // Edited while the work that saw it was closed.
+    await saved('r1');
+    await openWork('r1');
+    expect(boundOf('h4')).toEqual(['subject-m-1']);
+    store().removePhoto('h4');
+    await saved('h4');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    change('r1', step, { exposure: 80 });
+    await openWork('h4');
+    expect(boundOf('h4')).toEqual([]);
+    store().undo('r1');
+    // As it was, but nobody saw that it is: known by its pixels.
+    expect(boundOf('h4')).toEqual([]);
+  });
+
+  it('says nothing of an answer drawn while a photo it saw was still being drawn', async () => {
+    await masked('r2');
+    const { sky } = await masked('h5', 'r2');
+    const photo = store().photos.h5;
+    drawn('h5', [{ step: sky, key: 'subject-m-2', ask: 'subject' }]);
+    expect(keptFor(answersOf(photo).document, sky)).toEqual({
+      'subject-m-2': undefined,
+    });
+    const read = new Map([['r2', store().photos.r2]]);
+    drawn('h5', [{ step: sky, key: 'subject-m-2', ask: 'subject' }], read);
+    expect(keptFor(answersOf(photo).document, sky)).toEqual({
+      'subject-m-2': { r2: store().photos.r2.updatedAt },
+    });
+  });
+
+  it('of the first lists is found by its pixels', async () => {
+    const stepId = await denoised('h6');
+    store().removePhoto('h6');
+    await saved('h6');
+    const record = await recordOf('h6');
+    const first = { full: 'denoise-full', copy: 'denoise-copy' };
+    record.answers = {
+      document: { [stepId]: first },
+      snapshots: {},
+      files: Object.values(first),
+    };
+    files.set('works/h6/work.json', new Blob([JSON.stringify(record)]));
+    // This window's own knowledge of it goes too.
+    resetWorkSync();
+    given.mockClear();
+    await openWork('h6');
+    expect(Object.keys(given.mock.calls[0][1])).toEqual([
+      'denoise-full',
+      'denoise-copy',
+    ]);
+    expect(answersKnown('h6', store().photos.h6)).toEqual({
+      bound: {},
+      keys: { [stepId]: ['denoise-full', 'denoise-copy'] },
     });
   });
 });
@@ -350,8 +581,9 @@ describe('what a model drew, in a project file', () => {
       expect(await given.mock.calls[0][1]['denoise-copy'].text()).toBe(
         'of denoise-copy',
       );
-      expect(answersOf(store().photos[id]).document).toEqual({
-        [stepId]: { full: 'denoise-full', copy: 'denoise-copy' },
+      expect(keptFor(answersOf(store().photos[id]).document, stepId)).toEqual({
+        'denoise-full': {},
+        'denoise-copy': {},
       });
     } finally {
       kept = true;

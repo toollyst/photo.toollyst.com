@@ -349,7 +349,9 @@ export async function virtualCopy(id: string): Promise<string> {
   const drawn = answers && { ...NO_ANSWERS, document: answers.document };
   const copy: WorkRecord = {
     ...told,
-    ...(drawn ? { answers: { ...drawn, files: answerKeys(drawn) } } : {}),
+    ...(drawn
+      ? { answers: { ...drawn, files: answerKeys(drawn), of: answers.of } }
+      : {}),
     id: crypto.randomUUID(),
     name: copyName(record.name),
     createdAt: now,

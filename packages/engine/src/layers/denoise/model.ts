@@ -35,6 +35,10 @@ export type DenoiseRun = Pick<RenderContext, 'status'> &
 /** What it says while its tiles are drawn. */
 export const REDUCING = 'Reducing noise…';
 
+/** What the layer says when the device can't have the model. */
+export const MISSING =
+  'Couldn’t load the noise reduction model. Check your connection and try again.';
+
 let last: unknown = null;
 
 /**
@@ -51,9 +55,7 @@ export async function openDenoiser(status: RenderContext['status']): Promise<{
     status,
     'Loading the noise reduction model…',
   ).catch(() => {
-    throw new Error(
-      'Couldn’t load the noise reduction model. Check your connection and try again.',
-    );
+    throw new Error(MISSING);
   });
   const opened = last !== session;
   last = session;

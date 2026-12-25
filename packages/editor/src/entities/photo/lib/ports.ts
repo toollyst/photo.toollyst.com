@@ -299,7 +299,7 @@ export function photoPorts(
     keep: async (picture) => addAsset(await pixelFileOf(picture)),
     // Drawn apart from the photo: a version of it, nothing about it changed.
     pixels: (document, longestSide) =>
-      documentPixels(photo.source.blob, document, longestSide),
+      documentPixels(photo.source.blob, document, longestSide, photoId),
   };
 }
 

@@ -101,6 +101,7 @@ function readFileFacts(value: unknown): FileMetadata | null {
 const readKept = (raw: Record<string, unknown>): WorkRecord['answers'] => ({
   ...readAnswers(raw),
   files: Array.isArray(raw.files) ? raw.files.filter(isAnswerKey) : [],
+  ...(typeof raw.of === 'string' ? { of: raw.of } : {}),
 });
 
 /**

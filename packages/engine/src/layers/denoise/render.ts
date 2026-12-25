@@ -17,6 +17,7 @@ import {
   cleanedOf,
   isOnScreen,
   layTile,
+  tellCleaned,
   tilesFor,
 } from './cleaning';
 import type { denoise } from './spec';
@@ -37,13 +38,12 @@ export const renderDenoise: LayerRenderer<typeof denoise.props> = async (
 ) => {
   const amount = props.strength / 100;
   if (amount <= 0) return input;
-  const { desk, part, check, scale } = context;
-  const size = scale < 1 ? 'copy' : 'full';
+  const { desk, part, check, asker } = context;
   const from = part?.from ?? input;
-  const picture = await cleanedOf(from, desk?.photo);
+  const picture = await cleanedOf(from, desk?.photo, asker);
   check();
   let whole = isWhole(picture) ? await wholeOf(picture) : null;
-  if (whole) desk?.drew({ key: picture.key, size });
+  if (whole) tellCleaned(from, picture, asker);
   const pieces: { bytes: Uint8ClampedArray; tile: Tile }[] = [];
   const { width, height } = input;
   const box = part
@@ -68,7 +68,7 @@ export const renderDenoise: LayerRenderer<typeof denoise.props> = async (
       await allOf(picture, asked);
       whole = await wholeOf(picture);
       if (!whole) throw new Error('The noise reduction was lost. Try again.');
-      desk?.drew({ key: picture.key, size });
+      tellCleaned(from, picture, asker);
     }
   }
   /** Mixes what lies at `at` of the picture into its own pixels. */

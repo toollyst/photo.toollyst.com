@@ -2,8 +2,9 @@ import type { Rect, Size } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
+import type { Answering } from './answering';
+import type { KnownAnswers, StepAnswer } from './kept-answer';
 import type {
-  ModelPictures,
   OutputReport,
   PartReport,
   PreviewReport,
@@ -75,8 +76,8 @@ export type OnScreen = {
   tell: ((report: PartReport) => void) | null;
   /** The last run's previews, drawn again as a long layer under them goes on: where they are told, and what it says. */
   previewing: Pick<Work, 'status' | 'progress' | 'preview'> | null;
-  /** Tells the last run's window which models' pictures its layers are finished with. */
-  drew: ((pictures: Record<string, ModelPictures>) => void) | null;
+  /** Tells the last run's window which models' answers its steps are drawn with. */
+  drew: ((answers: StepAnswer[]) => void) | null;
   /** Draws what the screen shows again, there being more of it (in `box` alone, of the picture at full size). */
   redraw: ((box?: PixelBox, all?: boolean) => void) | null;
   /** How many times there was more: what was drawn before the last isn't finished, nor the latest. */
@@ -93,8 +94,10 @@ export type OnScreen = {
 };
 
 export type PhotoState = {
-  /** The models' pictures its layers were finished with (`drew.ts`), by what each is drawn on. */
-  drew?: Map<string, string>;
+  /** The models' answers its steps were drawn with (`drew.ts`), by what each was made from. */
+  drew?: Map<string, readonly StepAnswer[]>;
+  /** What of the answers it had before the last run may go by. */
+  known?: KnownAnswers;
   blob: Blob;
   sourceType: string;
   /** Set when the file was scaled down to fit this device. */
@@ -195,7 +198,8 @@ export const STALE = new Error('stale');
 export type Telling = Pick<
   RenderContext,
   'status' | 'progress' | 'check' | 'desk'
->;
+> &
+  Pick<Work, 'answers'>;
 
 /** Telling no one, and wanted to the end: a bench's or a test's step. */
 export const SILENT: Telling = {
@@ -230,6 +234,8 @@ export type Work = {
   check?: RenderContext['check'];
   /** The photo it is for, as the step being computed is told of it (`desk.ts`). */
   desk?: RenderContext['desk'];
+  /** Where models' answers for the photo's steps are found, and who hears of those used; left out, they are found by their pixels alone. */
+  answers?: Answering;
   /**
    * Hears each step that couldn't be drawn, and why: what is drawn is
    * without it. A layer a step clips by, or draws again, that fails is the

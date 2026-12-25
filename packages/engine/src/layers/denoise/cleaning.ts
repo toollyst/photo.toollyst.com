@@ -1,5 +1,11 @@
 import { ramp, type Tile, tilePlanes, tilesOf } from '../../core/tiles';
 import type { Size } from '../../core/types';
+import {
+  type Asker,
+  keysFor,
+  type Question,
+  tellUsed,
+} from '../../render/answering';
 import { breath } from '../../render/breath';
 import { pin, unpin } from '../../render/cache';
 import { createCanvas } from '../../render/canvas';
@@ -8,16 +14,16 @@ import {
   isWhole,
   keepPiece,
   keepWhole,
+  keptPicture,
   type ModelPicture,
   modelPicture,
   pieceOf,
   pixelsHash,
 } from '../../render/model-pictures';
-import { modelOf } from '../../render/onnx';
 import { STALE } from '../../render/state';
 import type { PixelBox } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
-import { OVERLAP, openDenoiser, REDUCING, TILE } from './model';
+import { MISSING, OVERLAP, openDenoiser, REDUCING, TILE } from './model';
 import { nextTile, TilePace } from './tile-order';
 
 /*
@@ -82,18 +88,41 @@ export function tilesFor(picture: ModelPicture): readonly Tile[] {
   return tiles;
 }
 
-/** What the model draws of a picture, as far as it has: known by the picture's pixels and the model. */
+/** What is asked of the model about a picture. */
+const questionOf = (input: ImageBitmap): Question => ({
+  kind: 'denoise',
+  item: 'denoise',
+  on: input,
+  hash: () => pixelsHash(input),
+  missing: MISSING,
+});
+
+/**
+ * What the model draws of a picture, as far as it has: one that is all
+ * there, whichever model drew it, when it is the step's own; else known by
+ * the picture's pixels and the model, which goes on with it.
+ */
 export async function cleanedOf(
   input: ImageBitmap,
   photo?: object,
+  asker?: Asker,
 ): Promise<ModelPicture> {
-  const [model, hash] = await Promise.all([
-    modelOf('denoise'),
-    pixelsHash(input),
-  ]);
-  const { width, height } = input;
-  return modelPicture(`denoise-${model}-${hash}`, { width, height }, photo);
+  const size = { width: input.width, height: input.height };
+  let last = '';
+  for await (const key of keysFor(questionOf(input), asker)) {
+    last = key;
+    const whole = await keptPicture(key, size, photo);
+    if (whole) return whole;
+  }
+  return modelPicture(last, size, photo);
 }
+
+/** The layer is drawn with all of `picture`, what the model drew of `input`. */
+export const tellCleaned = (
+  input: ImageBitmap,
+  picture: ModelPicture,
+  asker: Asker | undefined,
+) => tellUsed(questionOf(input), picture.key, asker);
 
 const isAt = (picture: ModelPicture, index: number) =>
   picture.pieces.has(index) || !!sent.get(picture)?.has(index);

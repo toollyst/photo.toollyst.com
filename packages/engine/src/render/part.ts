@@ -194,6 +194,13 @@ export async function partAt(
               check: () => {
                 if (!work.live()) throw STALE;
               },
+              // Told of by the full-size run, not here.
+              answers: {
+                photo,
+                size: 'full',
+                known: () => photo.known,
+                used: () => {},
+              },
               desk: {
                 ...deskOf(photo, at, photo.chains[at]),
                 unfinished: () => {

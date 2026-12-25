@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { SAMPLE_PROP } from '../retouch';
+import { SAMPLE_PROP, samplesBelow } from '../retouch';
 
 export const dodge = defineLayer({
   kind: 'dodge',
@@ -9,6 +9,7 @@ export const dodge = defineLayer({
     'Lightens (dodge) or darkens (burn) where you brush, or takes color out or adds it (sponge). Strokes build up.',
   role: 'pixel',
   retouch: true,
+  seesThrough: samplesBelow,
   overlay: true,
   props: {
     mode: prop.select({

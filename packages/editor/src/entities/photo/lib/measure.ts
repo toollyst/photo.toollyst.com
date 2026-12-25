@@ -308,6 +308,7 @@ export async function patchOf(
       photo.source.blob,
       { ...draft, steps: draft.steps.slice(0, end) },
       Number.POSITIVE_INFINITY,
+      photoId,
     );
     const box = place(width, height);
     const out = new Uint8ClampedArray(box.width * box.height * 4);

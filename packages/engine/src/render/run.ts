@@ -2,6 +2,7 @@ import { forgetSpill, reading, retire } from './cache';
 import { drewNow } from './drew';
 import { encodeOutput } from './export/output';
 import { handMoved } from './hand';
+import type { KnownAnswers } from './kept-answer';
 import { handMovedToModels } from './onnx';
 import { showPart } from './part';
 import { chainsOf, failuresOf, pixelsAt } from './pipeline';
@@ -67,6 +68,8 @@ export async function run(
   post: (msg: WorkerMessage, transfer?: Transferable[]) => void,
   /** Whether a large photo is previewed first: for the screen, not for a file. */
   preview = true,
+  /** The answers models gave for its steps before. */
+  known?: KnownAnswers,
 ) {
   const live = () => photo.revision === revision && !photo.dropped;
   if (!live()) return;
@@ -79,15 +82,16 @@ export async function run(
   const chains = chainsOf(steps);
   photo.jobs = steps;
   photo.chains = chains;
+  photo.known = known;
   photo.tell = (report) => post({ type: 'step', photoId, revision, report });
   const screen = screenOf(photo);
   screen.tell = (report) =>
     post({ type: 'part', photoId, revision, report }, [report.picture]);
   screen.redraw = (box, all) => cameMore(photo, box, all);
-  screen.drew = (pictures) =>
-    post({ type: 'drew', photoId, revision: photo.revision, pictures });
-  const drawn = drewNow(photo);
-  if (Object.keys(drawn).length) screen.drew(drawn);
+  screen.drew = (answers) =>
+    post({ type: 'drew', photoId, revision: photo.revision, answers });
+  // Said even when there are none: the last run's may be of other steps.
+  if (photo.drew) screen.drew(drewNow(photo));
   const ids = new Set(steps.map((step) => step.id));
   for (const [id, entry] of photo.previews) {
     if (ids.has(id)) continue;

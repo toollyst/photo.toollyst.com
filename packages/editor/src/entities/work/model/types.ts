@@ -81,12 +81,14 @@ export type WorkRecord = {
    */
   bits?: number;
   /**
-   * What models drew for its layers, and every such picture there may be a
-   * file of (`answers/<key>`): named here before one is written, and until
+   * What models answered for its layers, and every such answer there may be
+   * a file of (`answers/<key>`): named here before one is written, and until
    * after it is gone, so none is ever forgotten there. Whether one is there
-   * is the file's to say.
+   * is the file's to say. `of`: the layers it is the list of
+   * (`layersDigest`); beside others, the answers are known by the photo's
+   * pixels alone.
    */
-  answers?: PhotoAnswers & { files: readonly string[] };
+  answers?: PhotoAnswers & { files: readonly string[]; of?: string };
 };
 
 /** The layout of a work's record this version writes, and the only one it reads. */

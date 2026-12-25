@@ -1,20 +1,46 @@
-import type { ModelPictures } from '@photo/engine';
+import {
+  hashString,
+  type ModelAnswer,
+  type StepAnswer,
+  slotOf,
+  stableStringify,
+} from '@photo/engine';
 
 import type { PhotoDocument } from './document';
+import { boardPath, isStepOn } from './read';
 import { type Snapshot, snapshotLayers } from './snapshot';
+import type { SavedDocument } from './version';
 
 /*
- * What models drew for a photo's layers, by the keys the engine keeps those
- * pictures under: minutes of work the app keeps with its own files (a
- * work's folder, a project file), so a photo opened again goes on as it
- * was left. The document names none of them (a key is of the pixels a
- * layer was given), so this list says which are still used: for each step
- * of the document, and of each snapshot, the last ones it was finished
- * with. Whatever is on no list goes.
+ * What models answered for a photo's steps (a picture drawn, a mask, a
+ * depth), by the keys the engine keeps those answers under: seconds to
+ * hours of work the app keeps with its own files (a work's folder, a
+ * project file), so a photo opened again goes on as it was left, on
+ * another device too. This list says which are still used, and for what:
+ * for each step of the document, and of each snapshot, those it was last
+ * drawn with. Whatever is on no list goes.
  */
 
+/** An answer on a kept list. */
+export type ListedAnswer = ModelAnswer & {
+  /**
+   * The document it is kept with shows the model what it looked at then
+   * (`answer-seen.ts`): it is taken as it is when that opens, whatever its
+   * pixels are there. With the other photos it saw, each as it was
+   * (`updatedAt`), by id.
+   */
+  now?: Readonly<Record<string, number>>;
+};
+
+/** A step's answers as kept. `full` and `copy` alone are what the first lists had: the noise model's, known by their pixels. */
+export type StepListed = {
+  full?: string;
+  copy?: string;
+  more?: readonly ListedAnswer[];
+};
+
 /** By step id. */
-export type StepAnswers = Readonly<Record<string, ModelPictures>>;
+export type StepAnswers = Readonly<Record<string, StepListed>>;
 
 export type PhotoAnswers = {
   /** The document's as it is now. */
@@ -25,63 +51,194 @@ export type PhotoAnswers = {
 
 export const NO_ANSWERS: PhotoAnswers = { document: {}, snapshots: {} };
 
-/** `answers` of steps that are there alone; of none that are gone. */
-function ofSteps(answers: StepAnswers, steps: readonly { id: string }[]) {
+/** An answer of a list, with its step. */
+export type ListedFor = ListedAnswer & { step: string };
+
+/** The kind whose answers the first lists had. */
+const FIRST_KIND = 'denoise';
+
+/** Whether it came from a first list, which says nothing of what it is of. */
+const isBare = ({ on }: ModelAnswer) => on[0] === 0;
+
+/** The answers as a list keeps them, by step. */
+export function listed(answers: readonly ListedFor[]): StepAnswers {
+  const list: Record<string, StepListed> = {};
+  for (const { step, ...answer } of answers) {
+    const now = list[step] ?? {};
+    list[step] = {
+      ...now,
+      ...(answer.ask === FIRST_KIND ? { [answer.size]: answer.key } : {}),
+      ...(isBare(answer) ? {} : { more: [...(now.more ?? []), answer] }),
+    };
+  }
+  return list;
+}
+
+/** Every answer of a list, with its step. */
+export const answersOn = (list: StepAnswers): ListedFor[] =>
+  Object.entries(list).flatMap(([step, { more = [], ...first }]) => {
+    const bare = (['full', 'copy'] as const).flatMap((size): ListedFor[] => {
+      const key = first[size];
+      return key && !more.some((each) => each.key === key)
+        ? [
+            {
+              step,
+              key,
+              size,
+              ask: FIRST_KIND,
+              on: [0, 0],
+              look: { saw: 'apart' },
+            },
+          ]
+        : [];
+    });
+    return [...more.map((answer) => ({ ...answer, step })), ...bare];
+  });
+
+/** The step whose picture an answer is part of: itself, or the one it was drawn for. */
+const ownerOf = ({ step, by, for: other }: StepAnswer) => by ?? other ?? step;
+
+type Steps = Pick<PhotoDocument, 'steps'>;
+
+/** `answers` of steps that are there alone, drawn for ones that are. */
+function ofSteps<T extends StepAnswer>(
+  answers: readonly T[],
+  { steps }: Steps,
+) {
   const ids = new Set(steps.map(({ id }) => id));
-  return Object.fromEntries(
-    Object.entries(answers).filter(([id]) => ids.has(id)),
+  return answers.filter(
+    (answer) => ids.has(answer.step) && ids.has(ownerOf(answer)),
   );
 }
 
 /** The list with only what the photo still has: its steps, its snapshots and theirs. */
 export function answersIn(
-  photo: Pick<PhotoDocument, 'steps'> & { snapshots?: readonly Snapshot[] },
+  photo: Steps & { snapshots?: readonly Snapshot[] },
   answers: PhotoAnswers,
 ): PhotoAnswers {
+  const left = (list: StepAnswers, of: Steps) =>
+    listed(ofSteps(answersOn(list), of));
   // Snapshots not read yet are as they were kept.
   const { snapshots } = photo;
   return {
-    document: ofSteps(answers.document, photo.steps),
+    document: left(answers.document, photo),
     snapshots: snapshots
       ? Object.fromEntries(
           snapshots.flatMap(({ id }) => {
             const known = answers.snapshots[id];
-            if (!known) return [];
-            const { steps } = snapshotLayers(snapshots, id) ?? { steps: [] };
-            const left = ofSteps(known, steps);
-            return Object.keys(left).length ? [[id, left]] : [];
+            const layers = known && snapshotLayers(snapshots, id);
+            const theirs = layers ? left(known, layers) : {};
+            return Object.keys(theirs).length ? [[id, theirs]] : [];
           }),
         )
       : answers.snapshots,
   };
 }
 
-/** `answers` with what the document's steps were finished with just now; a step not told of keeps its last. */
-export function answered(
-  answers: PhotoAnswers,
-  now: StepAnswers,
-): PhotoAnswers {
-  const document = { ...answers.document };
-  let changed = false;
-  for (const [id, pictures] of Object.entries(now)) {
-    const next = { ...document[id], ...pictures };
-    const last = document[id];
-    if (last?.full === next.full && last?.copy === next.copy) continue;
-    document[id] = next;
-    changed = true;
-  }
-  return changed ? { ...answers, document } : answers;
+/** What a run drew so far of a document. */
+export type Drew = {
+  /** Every answer its steps are drawn with as they are now. */
+  answers: readonly StepAnswer[];
+  /** The steps whose full-size picture is there, with those on them that couldn't be drawn. */
+  done: ReadonlyMap<string, readonly string[]>;
+};
+
+/**
+ * A photo's answers once its document is drawn as far as `drew` says. What
+ * is drawn whole (a step; a layer with all on it, by its last step) has
+ * those it was drawn with now and no other. What isn't yet, is hidden, or
+ * failed keeps those it had, but for one another takes the place of.
+ */
+export function answersAfter<T extends StepAnswer>(
+  before: readonly T[],
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  { answers, done }: Drew,
+): (T | StepAnswer)[] {
+  if (!before.length) return [...answers];
+  const keys = new Set(answers.map((each) => `${slotOf(each)} ${each.key}`));
+  const slots = new Set(
+    answers.filter(({ look }) => look.saw !== 'apart').map(slotOf),
+  );
+  const at = new Map(photo.steps.map(({ id }, index) => [id, index]));
+  /** The last step of what is drawn as one with the step at `index`. */
+  const lastWith = (index: number) => {
+    const [board] = boardPath(photo, photo.steps[index]);
+    let last = index;
+    while (
+      board &&
+      photo.steps[last + 1] &&
+      boardPath(photo, photo.steps[last + 1])[0] === board
+    ) {
+      last++;
+    }
+    return photo.steps[last].id;
+  };
+  const stays = (answer: T) => {
+    const slot = slotOf(answer);
+    if (slots.has(slot) || keys.has(`${slot} ${answer.key}`)) return false;
+    const owner = ownerOf(answer);
+    const index = at.get(owner);
+    // Gone: left off what is kept, there for an undo.
+    if (index === undefined) return true;
+    const failed = done.get(lastWith(index));
+    return (
+      !failed || failed.includes(owner) || !isStepOn(photo, photo.steps[index])
+    );
+  };
+  return [...before.filter(stays), ...answers];
 }
 
-/** Every picture on the list, once. */
+/** Every answer on the list, once, by its key. */
 export const answerKeys = ({ document, snapshots }: PhotoAnswers): string[] => [
   ...new Set(
     [document, ...Object.values(snapshots)]
-      .flatMap((steps) => Object.values(steps))
-      .flatMap(({ full, copy }) => [full, copy])
-      .filter((key) => key !== undefined),
+      .flatMap(answersOn)
+      .map(({ key }) => key),
   ),
 ];
+
+/** The list with every photo its answers saw under another id (a project's, opened). */
+export function retargetAnswers(
+  { document, snapshots }: PhotoAnswers,
+  to: Readonly<Record<string, string>>,
+): PhotoAnswers {
+  const moved = (list: StepAnswers) =>
+    listed(
+      answersOn(list).map((answer) =>
+        answer.now
+          ? {
+              ...answer,
+              now: Object.fromEntries(
+                Object.entries(answer.now).map(([id, at]) => [
+                  to[id] ?? id,
+                  at,
+                ]),
+              ),
+            }
+          : answer,
+      ),
+    );
+  return {
+    document: moved(document),
+    snapshots: Object.fromEntries(
+      Object.entries(snapshots).map(([id, list]) => [id, moved(list)]),
+    ),
+  };
+}
+
+/**
+ * Tells the layers a list is kept with from others, as both are written: a
+ * list found beside other layers than those (the app went between writing
+ * the two; settings were matched into a work that was closed) says nothing
+ * of what holds in them.
+ */
+export const layersDigest = ({
+  steps,
+  groups,
+}: Pick<SavedDocument, 'steps' | 'groups'>): string =>
+  hashString(stableStringify({ steps, groups }));
+
+/* ---------- reading one kept ---------- */
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -90,15 +247,62 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export const isAnswerKey = (value: unknown): value is string =>
   typeof value === 'string' && /^[\w.-]{1,200}$/.test(value);
 
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= 1000;
+
+const SAW = ['under', 'own', 'layer', 'photo', 'user', 'apart'] as const;
+
+function readLook(raw: unknown): ModelAnswer['look'] | null {
+  if (!isObject(raw)) return null;
+  const saw = SAW.find((each) => each === raw.saw);
+  if (!saw) return null;
+  const also = Array.isArray(raw.with) ? raw.with.filter(isText) : [];
+  return {
+    saw,
+    ...(isText(raw.of) ? { of: raw.of } : {}),
+    ...(isText(raw.to) ? { to: raw.to } : {}),
+    ...(raw.through === true ? { through: true } : {}),
+    ...(also.length ? { with: also } : {}),
+  };
+}
+
+function readAnswer(raw: unknown): ListedAnswer[] {
+  if (!isObject(raw) || !isAnswerKey(raw.key) || !isText(raw.ask)) return [];
+  const look = readLook(raw.look);
+  const [width, height] = Array.isArray(raw.on) ? raw.on.map(Number) : [];
+  if (!look || !(width > 0) || !(height > 0)) return [];
+  if (raw.size !== 'full' && raw.size !== 'copy') return [];
+  const now =
+    isObject(raw.now) && Object.values(raw.now).every(Number.isFinite)
+      ? (raw.now as Record<string, number>)
+      : null;
+  return [
+    {
+      key: raw.key,
+      size: raw.size,
+      ask: raw.ask,
+      on: [width, height],
+      look,
+      ...(isText(raw.by) ? { by: raw.by } : {}),
+      ...(isText(raw.for) ? { for: raw.for } : {}),
+      ...(now ? { now } : {}),
+    },
+  ];
+}
+
 function readSteps(raw: unknown): StepAnswers {
   if (!isObject(raw)) return {};
   return Object.fromEntries(
-    Object.entries(raw).flatMap(([id, pictures]) => {
-      if (!isObject(pictures)) return [];
-      const { full, copy } = pictures;
-      const read = {
+    Object.entries(raw).flatMap(([id, step]) => {
+      if (!isObject(step)) return [];
+      const { full, copy } = step;
+      const more = Array.isArray(step.more)
+        ? step.more.flatMap(readAnswer)
+        : [];
+      const read: StepListed = {
         ...(isAnswerKey(full) ? { full } : {}),
         ...(isAnswerKey(copy) ? { copy } : {}),
+        ...(more.length ? { more } : {}),
       };
       return Object.keys(read).length ? [[id, read]] : [];
     }),

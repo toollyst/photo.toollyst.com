@@ -1,51 +1,151 @@
+import type { AnswerLook, StepAnswer } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 import {
-  answered,
   answerKeys,
+  answersAfter,
   answersIn,
+  answersOn,
+  listed,
   NO_ANSWERS,
   readAnswers,
+  retargetAnswers,
   type Step,
   takeSnapshot,
 } from '../src';
 
-const step = (id: string): Step => ({
+const step = (id: string, more: Partial<Step> = {}): Step => ({
   id,
   toolId: 'layer:denoise',
   values: { strength: 50 },
   enabled: true,
+  ...more,
 });
 const photo = (...ids: string[]) => ({
-  steps: ids.map(step),
+  steps: ids.map((id) => step(id)),
   groups: {},
   selection: { kind: 'output' as const },
 });
+const UNDER: AnswerLook = { saw: 'under' };
+const answer = (
+  step: string,
+  key: string,
+  more: Partial<StepAnswer> = {},
+): StepAnswer => ({
+  step,
+  key,
+  size: 'full',
+  ask: 'subject',
+  on: [30, 20],
+  look: UNDER,
+  ...more,
+});
+const drew = (
+  answers: StepAnswer[],
+  done: Record<string, readonly string[]> = {},
+) => ({ answers, done: new Map(Object.entries(done)) });
+const keys = (answers: { key: string }[]) => answers.map(({ key }) => key);
 
-describe('what models drew for a photo', () => {
-  it('is by step the last it was finished with; a step not told of keeps its last', () => {
-    const first = answered(NO_ANSWERS, { a: { copy: 'c1' } });
-    const both = answered(first, { a: { full: 'f1' } });
-    expect(both.document).toEqual({ a: { copy: 'c1', full: 'f1' } });
-    // Drawn again on a crop: only the copy is there so far.
-    const again = answered(both, { a: { copy: 'c2' } });
-    expect(again.document).toEqual({ a: { copy: 'c2', full: 'f1' } });
-    // The same said again is the same list; a step off or running is not told of.
-    expect(answered(again, { a: { full: 'f1' } })).toBe(again);
-    expect(answered(again, {})).toBe(again);
+describe('what models answered for a photo', () => {
+  it('is what each step was last drawn with, all of it once the step is drawn', () => {
+    const steps = photo('a', 'b');
+    const first = answersAfter(
+      [],
+      steps,
+      drew([
+        answer('a', 'f1'),
+        answer('a', 'c1', { size: 'copy' }),
+        answer('a', 'hole-1', { ask: 'erase 1' }),
+        answer('b', 'sky-1', { ask: 'sky' }),
+      ]),
+    );
+    // Something under it changed: its copy is there, its full size not yet.
+    const part = answersAfter(
+      first,
+      steps,
+      drew([answer('a', 'c2', { size: 'copy' })]),
+    );
+    expect(keys(part)).toEqual(['f1', 'hole-1', 'sky-1', 'c2']);
+    // All of it: one hole fewer, and nothing left of what it was.
+    const now = drew([answer('a', 'f2'), answer('a', 'c2', { size: 'copy' })], {
+      a: [],
+    });
+    expect(keys(answersAfter(part, steps, now))).toEqual(['sky-1', 'f2', 'c2']);
+    // Drawn, and with nothing a model said: its mask was taken off.
+    expect(keys(answersAfter(first, steps, drew([], { a: [] })))).toEqual([
+      'sky-1',
+    ]);
+  });
+
+  it('stays for a step that is hidden, failed, or gone till it is brought back', () => {
+    const before = [answer('a', 'f1'), answer('b', 'f2'), answer('c', 'f3')];
+    const now = {
+      ...photo(),
+      steps: [step('a', { enabled: false }), step('b')],
+    };
+    const done = drew([], { a: [], b: ['b'] });
+    expect(keys(answersAfter(before, now, done))).toEqual(['f1', 'f2', 'f3']);
+    // What is kept is what the photo has.
+    expect(
+      answerKeys(answersIn(now, { document: listed(before), snapshots: {} })),
+    ).toEqual(['f1', 'f2']);
+  });
+
+  it('is a layer’s as one, by its last step, and a hidden layer’s that others draw by it is theirs', () => {
+    const groups = {
+      g: { id: 'g', name: 'G', enabled: true, board: true },
+      m: { id: 'm', name: 'M', enabled: false, board: true },
+    };
+    const steps = [
+      step('m0', { toolId: 'layer:board', values: {}, groupId: 'm' }),
+      step('g0', {
+        toolId: 'layer:board',
+        values: { mask: 'layer', maskLayer: 'm' },
+        groupId: 'g',
+      }),
+      step('g1', { groupId: 'g' }),
+      step('g2', { groupId: 'g', enabled: false }),
+    ];
+    const now = { ...photo(), steps, groups };
+    const before = [
+      answer('g0', 'own'),
+      answer('g1', 'on'),
+      answer('g2', 'hidden'),
+      answer('m0', 'sky', { by: 'g0' }),
+      answer('m0', 'part', { for: 'g1' }),
+    ];
+    // Only its last step tells that all of the layer is drawn.
+    const some = drew([], { g1: [] });
+    expect(answersAfter(before, now, some)).toHaveLength(5);
+    const whole = drew([answer('m0', 'sky', { by: 'g0' })], { g2: [] });
+    expect(keys(answersAfter(before, now, whole))).toEqual(['hidden', 'sky']);
+    // One on it failed: what it had stays, the others' goes.
+    const failed = drew([], { g2: ['g0'] });
+    expect(keys(answersAfter(before, now, failed))).toEqual([
+      'own',
+      'hidden',
+      'sky',
+    ]);
+    // The layer they are for gone, so are they.
+    const without = { ...now, steps: steps.slice(0, 1) };
+    expect(
+      answerKeys(
+        answersIn(without, { document: listed(before), snapshots: {} }),
+      ),
+    ).toEqual([]);
   });
 
   it('loses what is gone from the photo, and keeps a snapshot’s own', () => {
     const [snapshot] = takeSnapshot([], photo('a', 'b'), 'Before', 0, 's1');
     const answers = {
-      document: { a: { full: 'new' }, gone: { full: 'old' } },
-      snapshots: { s1: { a: { full: 'old' } }, s0: { a: { full: 'older' } } },
+      document: listed([answer('a', 'new'), answer('gone', 'old')]),
+      snapshots: {
+        s1: listed([answer('a', 'old')]),
+        s0: listed([answer('a', 'older')]),
+      },
     };
     const kept = answersIn({ ...photo('a'), snapshots: [snapshot] }, answers);
-    expect(kept).toEqual({
-      document: { a: { full: 'new' } },
-      snapshots: { s1: { a: { full: 'old' } } },
-    });
     expect(answerKeys(kept)).toEqual(['new', 'old']);
+    expect(Object.keys(kept.snapshots)).toEqual(['s1']);
     // The layer deleted: nothing of the document's; the snapshot still has it.
     expect(
       answerKeys(answersIn({ ...photo(), snapshots: [snapshot] }, answers)),
@@ -56,16 +156,69 @@ describe('what models drew for a photo', () => {
 
   it('reads back as it was kept, and nothing that is no key', () => {
     const answers = {
+      document: listed([
+        { ...answer('a', 'subject-u2netp-320-1-12x8-0af'), now: { p2: 17 } },
+        answer('a', 'object-sam2.1-1f-12x8-0af', {
+          size: 'copy',
+          ask: 'object [1]',
+          look: { saw: 'own', to: 'b', through: true, with: ['m'] },
+          by: 'h',
+        }),
+        answer('m', 'sky-1', { ask: 'sky', for: 'a' }),
+      ]),
+      snapshots: { s: listed([answer('a', 'c')]) },
+    };
+    expect(readAnswers(JSON.parse(JSON.stringify(answers)))).toEqual(answers);
+    const { document } = readAnswers({
+      document: {
+        a: { full: '../work.json', copy: 3 },
+        b: 'x',
+        c: {
+          more: [
+            { ...answer('c', '../x') },
+            { ...answer('c', 'k'), look: { saw: 'elsewhere' } },
+            { ...answer('c', 'k'), on: [0, 3] },
+            { ...answer('c', 'k'), size: 'half' },
+          ],
+        },
+      },
+      snapshots: [],
+    });
+    expect(document).toEqual({});
+    expect(readAnswers(undefined)).toEqual(NO_ANSWERS);
+  });
+
+  it('reads the first lists, the noise model’s by their pixels, and says them so still', () => {
+    const first = {
       document: { a: { full: 'denoise-scunet-12x8-0af', copy: 'c' } },
       snapshots: { s: { a: { copy: 'c' } } },
     };
-    expect(readAnswers(JSON.parse(JSON.stringify(answers)))).toEqual(answers);
-    expect(
-      readAnswers({
-        document: { a: { full: '../work.json', copy: 3 }, b: 'x' },
-        snapshots: [],
+    const read = readAnswers(JSON.parse(JSON.stringify(first)));
+    expect(read).toEqual(first);
+    expect(answerKeys(read)).toEqual(['denoise-scunet-12x8-0af', 'c']);
+    // As kept again, the same; drawn, with what it is of beside.
+    expect(listed(answersOn(read.document))).toEqual(first.document);
+    const drawn = answersAfter(
+      answersOn(read.document),
+      photo('a'),
+      drew([answer('a', 'denoise-scunet-12x8-0af', { ask: 'denoise' })], {
+        a: [],
       }),
-    ).toEqual(NO_ANSWERS);
-    expect(readAnswers(undefined)).toEqual(NO_ANSWERS);
+    );
+    expect(listed(drawn).a).toMatchObject({
+      full: 'denoise-scunet-12x8-0af',
+      more: [{ look: UNDER }],
+    });
+    expect(listed(drawn).a.copy).toBeUndefined();
+  });
+
+  it('names the photos it saw by the ids they have when a project opens', () => {
+    const list = {
+      document: listed([{ ...answer('a', 'k'), now: { p: 5, q: 6 } }]),
+      snapshots: { s: listed([{ ...answer('a', 'l'), now: { p: 5 } }]) },
+    };
+    const moved = retargetAnswers(list, { p: 'new' });
+    expect(answersOn(moved.document)[0].now).toEqual({ new: 5, q: 6 });
+    expect(answersOn(moved.snapshots.s)[0].now).toEqual({ new: 5 });
   });
 });

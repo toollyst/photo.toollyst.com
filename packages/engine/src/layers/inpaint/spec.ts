@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { SAMPLE_PROP } from '../retouch';
+import { SAMPLE_PROP, samplesBelow } from '../retouch';
 
 /**
  * The area to fill is the layer's mask, so whatever can make a mask (a
@@ -15,6 +15,7 @@ export const inpaint = defineLayer({
     'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.',
   role: 'pixel',
   retouch: true,
+  seesThrough: samplesBelow,
   overlay: true,
   props: {
     fill: prop.select({

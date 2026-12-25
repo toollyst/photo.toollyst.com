@@ -7,6 +7,7 @@ export const lightWrap = defineLayer({
   description:
     'On a layer over a new background: the background’s light spills over the edge of what is on the layer, as it does round anything lit from behind, so a cut-out sits in the scene.',
   role: 'pixel',
+  seesThrough: true,
   props: {
     amount: prop.number({
       label: 'Amount',

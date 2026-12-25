@@ -5,6 +5,7 @@ import {
   type PhotoDocument,
   type PhotoInfo,
   photosRead,
+  retargetAnswers,
   retargetAssets,
   retargetPhotos,
   retargetStep,
@@ -102,7 +103,8 @@ async function projectPhoto(
 /** What models drew for the photos, each as a file, those that are all here. */
 async function drawnFor(photos: readonly Photo[]) {
   const drawn = new Map<string, Blob>();
-  for (const key of new Set(photos.map(answersOf).flatMap(answerKeys))) {
+  const all = photos.flatMap((photo) => answerKeys(answersOf(photo)));
+  for (const key of new Set(all)) {
     const file = await renderEngine.pictureFile(key).catch(() => null);
     if (file) drawn.set(key, file);
   }
@@ -241,31 +243,33 @@ export async function openProject(
         mapSnapshotSteps(snapshots, (step) => retargetStep(step, to)),
     };
   };
-  for (const [made, { answers }] of [
-    ...opened.map(([, kept, made]) => [made, kept] as const),
-    [photo, project] as const,
-  ]) {
+  const photos = [
+    ...opened.map(([, kept, made]) => [placed(made, kept), kept] as const),
+    [{ ...placed(photo, project), firstLook }, project] as const,
+  ];
+  // What models answered, before any is drawn: it is as it was left.
+  for (const [made, { answers }] of photos) {
     if (!answers) continue;
     const files = answerKeys(answers).flatMap((key) => {
       const file = project.drawn?.get(key);
       return file ? [[key, file]] : [];
     });
-    openWithAnswers(made.id, answers, Object.fromEntries(files));
+    openWithAnswers(
+      made.id,
+      retargetAnswers(answers, to),
+      Object.fromEntries(files),
+      made,
+    );
   }
   if (from) {
     for (const [id, , made] of opened) {
       setPhotoOrigin(made.id, { kind: 'file', file: from, inProject: id });
     }
   }
-  usePhotoStore
-    .getState()
-    .addPhotos(
-      [
-        ...opened.map(([, kept, made]) => placed(made, kept)),
-        { ...placed(photo, project), firstLook },
-      ],
-      { open: false },
-    );
+  usePhotoStore.getState().addPhotos(
+    photos.map(([made]) => made),
+    { open: false },
+  );
   usePhotoStore.getState().openPhoto(photo.id);
   return photo.id;
 }

@@ -17,6 +17,7 @@ import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
+import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import type {
@@ -31,7 +32,6 @@ import type {
   FrameKey,
   KnownEdge,
   MaskBytes,
-  ModelPictures,
   OutputReport,
   PaintedEdge,
   ParityResult,
@@ -81,8 +81,8 @@ export type RunHandlers = {
   onProgress?: (progress: StepProgress) => void;
   /** A step's preview is ready, ahead of its full-size result. */
   onPreview?: (report: PreviewReport) => void;
-  /** The models' pictures its layers are finished with, by step id: kept with the photo (`pictureFile`). */
-  onDrew?: (pictures: Record<string, ModelPictures>) => void;
+  /** The models' answers its steps are drawn with as they are now, all of them: kept with the photo (`pictureFile`). */
+  onDrew?: (answers: StepAnswer[]) => void;
   /** What is on the screen is here in the photo's own pixels (`seen`), ahead of its full-size picture. */
   onPart?: (report: PartReport) => void;
 };
@@ -425,7 +425,7 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
   } else if (data.type === 'part') {
     run.handlers.onPart?.(data.report);
   } else if (data.type === 'drew') {
-    run.handlers.onDrew?.(data.pictures);
+    run.handlers.onDrew?.(data.answers);
   } else if (data.type === 'failed') {
     runs.delete(data.photoId);
     run.reject(new Error(data.error));
@@ -735,13 +735,18 @@ export const renderEngine = {
    * Renders the steps. Large photos report previews first; then reports
    * arrive per step, then once for the output. `settle` is how long to wait
    * after the previews before the full-size pass, e.g. while a slider moves.
-   * `preview: false` skips the previews: a run only for its file.
+   * `preview: false` skips the previews: a run only for its file. `known`:
+   * the answers models gave for the steps before.
    */
   run(
     photoId: string,
     steps: StepJob[],
     handlers: RunHandlers,
-    { settle = 0, preview = true }: { settle?: number; preview?: boolean } = {},
+    {
+      settle = 0,
+      preview = true,
+      known,
+    }: { settle?: number; preview?: boolean; known?: KnownAnswers } = {},
   ) {
     const revision = (revisions.get(photoId) ?? 0) + 1;
     revisions.set(photoId, revision);
@@ -749,7 +754,7 @@ export const renderEngine = {
     return new Promise<RunResult>((resolve, reject) => {
       runs.set(photoId, { revision, handlers, resolve, reject });
       connect();
-      post({ type: 'run', photoId, revision, steps, settle, preview });
+      post({ type: 'run', photoId, revision, steps, settle, preview, known });
     });
   },
 

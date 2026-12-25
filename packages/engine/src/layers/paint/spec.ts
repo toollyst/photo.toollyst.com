@@ -1,4 +1,5 @@
 import { MAX_SEGMENTS, MIN_SEGMENTS } from '../../core/symmetry';
+import type { Stroke } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -10,6 +11,11 @@ const curved = (values: { symmetry?: unknown }) =>
   values.symmetry === 'spiral' ||
   values.symmetry === 'parallel';
 
+/** Whether a paint stroke reads the picture under the layer: an auto mask, a mixer brush sampling all layers. */
+export const readsUnder = (stroke: Stroke) =>
+  stroke.autoMask !== undefined ||
+  (!!stroke.brush?.mixer && !stroke.erase && !!stroke.brush.sampleAll);
+
 export const paint = defineLayer({
   kind: 'paint',
   label: 'Paint',
@@ -18,6 +24,8 @@ export const paint = defineLayer({
   role: 'pixel',
   content: true,
   overlay: true,
+  seesThrough: ({ strokes }) =>
+    Array.isArray(strokes) && strokes.some(readsUnder),
   props: {
     strokes: prop.strokes({ label: 'Strokes', default: [] }),
     symmetry: prop.select({

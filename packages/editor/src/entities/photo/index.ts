@@ -106,6 +106,7 @@ export {
 } from './lib/use-rendered-document';
 export {
   answersForSnapshot,
+  answersKnown,
   answersOf,
   forgetAnswers,
   onAnswers,

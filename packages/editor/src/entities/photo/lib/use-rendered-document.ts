@@ -1,11 +1,13 @@
 import { jobsOf, type PhotoDocument, stepRefs } from '@photo/doc';
 import {
   type OutputReport,
+  type RunHandlers,
   renderEngine,
   type StepProgress,
 } from '@photo/engine';
 import { useEffect, useState } from 'react';
 
+import { answersKnown } from '../model/answers';
 import { usePhotoStore } from '../model/store';
 import { fileOf } from './render-steps';
 
@@ -27,9 +29,12 @@ function drawApart(
   source: Blob,
   document: PhotoDocument,
   {
+    photoId,
     picture,
     doing,
   }: {
+    /** The photo it is for: what models answered for its layers holds here too. */
+    photoId: string;
     /** A picture of it, `done` the last. */
     picture: (blob: Blob, done: boolean) => void;
     doing: (now: Drawing) => void;
@@ -75,7 +80,8 @@ function drawApart(
     void renderEngine.open(id, source);
     let made: OutputReport | null = null;
     let message: string | undefined;
-    const result = await renderEngine.run(id, jobsOf(document), {
+    const known = answersKnown(photoId, document);
+    const heard: RunHandlers = {
       onStep: () => {},
       onPreview: ({ stepId }) => {
         if (stepId === last && !ended) void take();
@@ -90,6 +96,9 @@ function drawApart(
       onOutput: (report) => {
         made = report;
       },
+    };
+    const result = await renderEngine.run(id, jobsOf(document), heard, {
+      known,
     });
     if (ended || result === 'stale') return;
     done = true;
@@ -128,6 +137,7 @@ export function useRenderedDocument(
     }
     runs += 1;
     const end = drawApart(`render:${kind}:${runs}`, source, document, {
+      photoId,
       picture: (blob, done) => {
         setShown({
           url: URL.createObjectURL(blob),
@@ -141,7 +151,7 @@ export function useRenderedDocument(
       end();
       setDoing(null);
     };
-  }, [document, source, kind]);
+  }, [document, source, kind, photoId]);
 
   // Let go of a picture once another replaces it, or it goes away.
   const url = shown?.url ?? null;

@@ -2,7 +2,9 @@ import {
   answerKeys,
   documentAssets,
   type FileMetadata,
+  layersDigest,
   NO_INFO,
+  type PhotoAnswers,
   type PhotoDocument,
   readDocument,
   type Snapshot,
@@ -78,6 +80,8 @@ type Closed = {
   photo: Photo;
   output: ImageAsset;
   origin: PhotoOrigin | null;
+  /** What models answered for it, as told while it and those it reads were open. */
+  answers: PhotoAnswers;
 };
 
 const written = new Map<string, Written>();
@@ -217,6 +221,7 @@ async function saveWork(
   photo: Photo,
   output: Pick<ImageAsset, 'blob' | 'width' | 'height'>,
   origin: PhotoOrigin | null,
+  answers = answersOf(photo),
 ) {
   const last: Written | undefined =
     written.get(photo.id) ??
@@ -289,7 +294,7 @@ async function saveWork(
     info: photo.info ?? before?.info ?? NO_INFO,
     file,
     ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
-    ...keptAnswers(photo, before),
+    ...keptAnswers(photo, answers, before),
   };
   await writeWork({
     record,
@@ -331,16 +336,18 @@ async function saveWork(
   }
 }
 
-/** What models drew for the photo's layers, as its record names it: with the files that may be there from before. */
+/** What models answered for the photo's layers, as its record names it: with the files that may be there from before. */
 function keptAnswers(
   photo: Photo,
+  answers: PhotoAnswers,
   before: WorkRecord | null,
 ): Pick<WorkRecord, 'answers'> {
-  const answers = answersOf(photo);
   const files = [
     ...new Set([...(before?.answers?.files ?? []), ...answerKeys(answers)]),
   ];
-  return files.length ? { answers: { ...answers, files } } : {};
+  return files.length
+    ? { answers: { ...answers, files, of: layersDigest(photo) } }
+    : {};
 }
 
 /** Files of a work's that went are no longer named, but those named again since. */
@@ -418,6 +425,7 @@ async function flush() {
             closed.get(id)?.photo ?? photo,
             gone?.output ?? outputOf(photo, results[id]),
             gone ? gone.origin : photoOrigin(id),
+            gone?.answers,
           );
         });
         if (gone) {
@@ -489,6 +497,8 @@ export function startWorkSync(): () => void {
         photo,
         output: outputOf(photo, prev.results[id]),
         origin: photoOrigin(id),
+        // The photos it reads may close with it.
+        answers: answersOf(photo, prev.photos),
       });
       dirty.add(id);
       saveClosed(id);
@@ -646,7 +656,7 @@ async function writeClosed(id: string) {
   closed.delete(id);
   dirty.delete(id);
   clearWorkSaving(id);
-  await saveWork(gone.photo, gone.output, gone.origin);
+  await saveWork(gone.photo, gone.output, gone.origin, gone.answers);
   forgetAnswers(id);
 }
 

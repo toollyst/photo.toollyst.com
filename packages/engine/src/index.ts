@@ -340,7 +340,7 @@ export {
   normalizeColorMesh,
 } from './core/gradient-mesh';
 export { parseTable } from './core/graph-data';
-export { sameData, stableStringify } from './core/hash';
+export { hashString, sameData, stableStringify } from './core/hash';
 export {
   type ClipView,
   countLevels,
@@ -1057,6 +1057,13 @@ export {
   writeCmykPdf,
   writePdf,
 } from './render/export/pdf-file';
+export {
+  type AnswerLook,
+  type KnownAnswers,
+  type ModelAnswer,
+  type StepAnswer,
+  slotOf,
+} from './render/kept-answer';
 export { isLutStopped, type ReadLutOptions } from './render/lut-reader';
 export { MEMORY_PERCENT } from './render/memory-budget';
 export { type NoPart, partReaches } from './render/part-rules';
@@ -1076,7 +1083,6 @@ export type {
   FrameKey,
   MarkedView,
   MaskBytes,
-  ModelPictures,
   NestedBoard,
   OutputReport,
   PaintedEdge,

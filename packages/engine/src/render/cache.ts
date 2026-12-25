@@ -364,9 +364,7 @@ export function trim() {
   total -= letGoStrokeDrawings(total - memoryBudget);
   if (total <= memoryBudget) return;
   const inUse = new Set(
-    all.flatMap((photo) =>
-      Object.values(drewNow(photo)).flatMap((drew) => Object.values(drew)),
-    ),
+    all.flatMap((photo) => drewNow(photo).map(({ key }) => key)),
   );
   letGoModelPictures(total - memoryBudget, { inUse });
 }

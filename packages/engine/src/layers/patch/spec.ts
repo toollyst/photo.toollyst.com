@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { PLANE_PROPS, SAMPLE_PROP } from '../retouch';
+import { PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
 
 /**
  * Photoshop's Patch tool and Content-Aware Move. The area is the layer's
@@ -18,6 +18,7 @@ export const patch = defineLayer({
     'Patches the masked area with the picture from elsewhere, or moves or copies what is in it, matched to where it lands.',
   role: 'pixel',
   retouch: true,
+  seesThrough: samplesBelow,
   overlay: true,
   // Moving fills where the area was too: past the mask.
   ownMask: true,

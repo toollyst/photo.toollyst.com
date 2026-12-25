@@ -33,7 +33,7 @@ export async function compFiles(
       `comp:${photoId}:${comp.id}`,
       photo.source.blob,
       document,
-      { missing: (layers) => missing.push(...layers) },
+      { photoId, missing: (layers) => missing.push(...layers) },
     );
     files.push({
       name: pieceFileName(base, index, extensionFor(blob.type), comp.name),

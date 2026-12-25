@@ -1,7 +1,6 @@
-import type { Stroke } from '../../core/types';
 import { pictureKey, settingsKey, strokeKeys } from '../../render/stroke-cache';
 import type { PropsOf } from '../../schema';
-import { paint } from './spec';
+import { paint, readsUnder } from './spec';
 
 /*
  * Worker only. The keys a paint layer's drawings are kept by
@@ -12,11 +11,6 @@ import { paint } from './spec';
  */
 
 type Props = PropsOf<typeof paint.props>;
-
-/** Whether a paint stroke reads the picture under the layer (`under()` in the renderers). */
-const readsUnder = (stroke: Stroke) =>
-  stroke.autoMask !== undefined ||
-  (!!stroke.brush?.mixer && !stroke.erase && !!stroke.brush.sampleAll);
 
 /** The keys of each run of the strokes (`strokeKeys`), for `engine`'s drawings. */
 export function paintKeys(

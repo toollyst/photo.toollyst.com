@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { PLANE_PROPS, SAMPLE_PROP } from '../retouch';
+import { PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
 
 export const clone = defineLayer({
   kind: 'clone',
@@ -9,6 +9,7 @@ export const clone = defineLayer({
     'Copies pixels from one part of the photo onto another with soft brush strokes, e.g. to cover a blemish or double an object.',
   role: 'pixel',
   retouch: true,
+  seesThrough: samplesBelow,
   overlay: true,
   props: {
     strokes: prop.strokes({

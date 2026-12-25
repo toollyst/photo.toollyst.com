@@ -24,6 +24,7 @@ export const harmonize = defineLayer({
   description:
     'On a layer over a new background: gives what is on the layer the background’s colors and light, so a cut-out looks as if it was taken there.',
   role: 'pixel',
+  seesThrough: true,
   props: {
     strength: prop.number({
       label: 'Strength',

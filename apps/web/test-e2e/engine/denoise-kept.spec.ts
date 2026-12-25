@@ -214,3 +214,30 @@ test('put on a layer it is drawn all the same, though the layer is made again as
   // Four tiles of the photo, and four of the layer, which has nothing on it.
   expect(model.tiles).toHaveLength(8);
 });
+
+test('on a layer with something on it, it is kept and asked of no model again', async ({
+  page,
+}) => {
+  const model = await noiseModel(page);
+  await start(page);
+  // One that has a smaller copy, drawn on the layer a step at a time.
+  const photoId = await openFromDisk(page, noisyPhoto(3000, 2000));
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    fill: '#c04020',
+    placement: { x: 10, y: 10, width: 60, height: 60, rotation: 12 },
+  });
+  await addLayer(page, 'layer:denoise', { strength: 70 }, layerId as string);
+  await idle(page);
+  await expect
+    .poll(async () => (await answersIn(page, photoId)).length, {
+      timeout: 30_000,
+    })
+    .toBe(2);
+  const all = model.tiles.length;
+  const before = (await exported(page)).bytes;
+  await page.reload();
+  await opened(page);
+  await idle(page);
+  expect(Buffer.compare((await exported(page)).bytes, before)).toBe(0);
+  expect(model.tiles).toHaveLength(all);
+});

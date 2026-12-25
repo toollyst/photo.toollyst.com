@@ -7,6 +7,7 @@ import {
   type SubjectMask,
 } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
+import type { Asker } from './answering';
 import { areaCanvas, liveAreaDraw } from './area';
 import { lazyPixels, paintMaskStrokes } from './auto-mask';
 import { letGoOf } from './cache';
@@ -103,6 +104,7 @@ export async function maskOf(
   input: ImageBitmap,
   status: RenderContext['status'],
   sources: MaskSources = NO_SOURCES,
+  asker?: Asker,
 ): Promise<OffscreenCanvas | null> {
   const shape = await maskShape(
     values,
@@ -110,6 +112,7 @@ export async function maskOf(
     async () => input,
     status,
     sources,
+    asker,
   );
   if (!shape) return null;
   // A gradient is soft already; the others get the soft edge asked for.
@@ -134,6 +137,8 @@ export async function maskShape(
   pixels: () => Promise<ImageBitmap>,
   status: RenderContext['status'],
   sources: MaskSources = NO_SOURCES,
+  /** Who a model is asked for of what the mask looks at, and what of (`answering.ts`). */
+  asker?: Asker,
 ): Promise<OffscreenCanvas | null> {
   if (values.mask === 'none') return null;
   const { width, height } = size;

@@ -6,6 +6,7 @@ import type {
   Placement,
   Size,
 } from '../core/types';
+import type { Asker } from '../render/answering';
 import type { PixelBox } from '../retouch/pixels';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';
@@ -132,6 +133,12 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * burn).
    */
   retouch?: true;
+  /**
+   * On a layer (a board), what it draws comes from what is under that
+   * layer too (a light wrap, a clone stamp sampling all), not only from
+   * what is on it: always, or with some of its values.
+   */
+  seesThrough?: true | ((props: Record<string, unknown>) => boolean);
   /**
    * Geometry: the size it makes of an `input`-sized picture at full size,
    * from its values alone, without drawing (the sums its renderers use),
@@ -288,6 +295,8 @@ export type RenderContext = {
   part?: PartOf & { overall: ImageBitmap | null; from: ImageBitmap | null };
   /** The open photo it is drawn for, when it is, for a layer whose work goes on past one drawing. */
   desk?: Desk;
+  /** Who a layer that asks a model something of its input asks for (`render/answering.ts`): what the photo has of it already is found, and what it uses kept. */
+  asker?: Asker;
   /**
    * On a layer (board), the picture under the layer; the input is then
    * only what is on the layer so far. Null elsewhere: the input is all of
@@ -340,13 +349,6 @@ export type Desk = {
   seen: (whole: Size) => PixelBox | null;
   /** What is over it runs a model again for each picture under it: nothing unfinished is drawn for that. */
   heavyAbove: () => boolean;
-  /**
-   * It is drawn with all of a picture a model drew, by the key that is kept
-   * under (`render/model-pictures.ts`), of the photo at full size or of its
-   * smaller copy: kept with the photo, so it isn't drawn again when that is
-   * opened.
-   */
-  drew: (picture: { key: string; size: 'full' | 'copy' }) => void;
   /** The picture under it at full size, when this drawing is a smaller copy's and that one is there. */
   original: () => Promise<ImageBitmap> | null;
 };

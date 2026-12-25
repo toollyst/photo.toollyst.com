@@ -2,6 +2,7 @@ import { inZoneOrder, jobsOf, type PhotoDocument, stepRefs } from '@photo/doc';
 import {
   defaultValues,
   type FormValues,
+  type KnownAnswers,
   materialize,
   type OutputReport,
   renderEngine,
@@ -9,6 +10,7 @@ import {
   type StepProgress,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { answersKnown } from '../model/answers';
 import { outputIsOf } from '../model/made-from';
 import { usePhotoStore } from '../model/store';
 import { type NotDrawn, notDrawn, undrawnOf } from './not-drawn';
@@ -68,6 +70,7 @@ async function report(
   source: Blob,
   jobs: StepJob[],
   tell?: RenderTelling,
+  known?: KnownAnswers,
 ): Promise<Rendered> {
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
@@ -93,7 +96,7 @@ async function report(
         },
         onProgress: (progress) => tell?.(progress, said),
       },
-      { preview: false },
+      { preview: false, known },
     );
   } finally {
     // Only the encoded file is kept; the worker can let go of the pixels.
@@ -115,9 +118,17 @@ function queued<T>(
   tell?: RenderTelling,
   /** Hears why steps failed, when some did. */
   onFailed?: (failed: ReadonlyMap<string, string>) => void,
+  /** What models answered for the steps before. */
+  known?: () => KnownAnswers | undefined,
 ): Promise<T> {
   const result = queue.then(async () => {
-    const { output, failed } = await report(key, source, jobs(), tell);
+    const { output, failed } = await report(
+      key,
+      source,
+      jobs(),
+      tell,
+      known?.(),
+    );
     if (failed.size) onFailed?.(failed);
     return take(output);
   });
@@ -308,7 +319,9 @@ const tellMissing = (missing: RenderOptions['missing'], layers: NotDrawn[]) => {
  * shows are brought up to date first: their latest edits, not the picture
  * the worker last had of them. With `photoId`, the photo's own document
  * is not run again: the photo's file is, once its run is done (a long
- * layer is not computed twice). `tell` hears a long layer's progress,
+ * layer is not computed twice); and what models answered for the photo's
+ * layers holds for another version of it too (`source` must be the
+ * photo's). `tell` hears a long layer's progress,
  * `missing` the layers that couldn't be drawn, those of the photos it
  * shows included.
  */
@@ -334,6 +347,7 @@ export async function renderDocument(
     (made) => fileOf(made, source),
     tell,
     (failed) => missing?.(undrawnOf(document, (id) => failed.get(id))),
+    () => (photoId ? answersKnown(photoId, document) : undefined),
   );
 }
 
@@ -348,9 +362,13 @@ export async function documentPixels(
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
   longestSide: number,
+  /** The open photo it is a version of, `source` its own (`renderDocument`). */
+  photoId?: string,
 ): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
   measured += 1;
-  const file = await renderDocument(`measure:${measured}`, source, document);
+  const file = await renderDocument(`measure:${measured}`, source, document, {
+    photoId,
+  });
   const full = await createImageBitmap(file);
   const scale = Math.min(1, longestSide / Math.max(full.width, full.height));
   const width = Math.max(1, Math.round(full.width * scale));
@@ -384,7 +402,10 @@ export async function renderDocumentFiles(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  { missing }: Pick<RenderOptions, 'missing'> = {},
+  {
+    photoId,
+    missing,
+  }: Pick<RenderOptions, 'missing'> & { photoId?: string } = {},
 ): Promise<RenderedFile[]> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
@@ -397,5 +418,6 @@ export async function renderDocumentFiles(
     (made) => filesOf(made, source),
     undefined,
     (failed) => missing?.(undrawnOf(document, (id) => failed.get(id))),
+    () => (photoId ? answersKnown(photoId, document) : undefined),
   );
 }

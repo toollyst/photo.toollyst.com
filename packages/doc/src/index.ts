@@ -12,14 +12,22 @@ export {
   setFrame,
   tweenFrames,
 } from './animation';
+export { photosSeen, sawTheSame, showTheSame } from './answer-seen';
 export {
-  answered,
   answerKeys,
+  answersAfter,
   answersIn,
+  answersOn,
+  type Drew,
   isAnswerKey,
+  type ListedAnswer,
+  type ListedFor,
+  layersDigest,
+  listed,
   NO_ANSWERS,
   type PhotoAnswers,
   readAnswers,
+  retargetAnswers,
   type StepAnswers,
 } from './answers';
 export { autoAlignFlow, autoBlendFlow } from './auto-align';

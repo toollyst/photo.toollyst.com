@@ -7,6 +7,7 @@ export const matchGrain = defineLayer({
   description:
     'On a layer over a new background: measures the fine grain of both and makes what is on the layer as grainy as the background, adding grain where it is cleaner and smoothing where it is noisier.',
   role: 'pixel',
+  seesThrough: true,
   props: {
     amount: prop.number({
       label: 'Amount',

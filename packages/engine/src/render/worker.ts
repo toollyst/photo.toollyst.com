@@ -163,8 +163,11 @@ scope.onmessage = ({ data }) => {
       // wants carries on for it (`run.ts`).
       replaceRuns(photo);
       const { photoId, revision, steps, settle = 0, preview = true } = data;
+      const { known } = data;
       photo.queue = photo.queue
-        .then(() => run(photoId, photo, revision, steps, settle, post, preview))
+        .then(() =>
+          run(photoId, photo, revision, steps, settle, post, preview, known),
+        )
         .catch((error) => {
           if (error === STALE || photo.revision !== revision) return;
           scope.postMessage({

@@ -155,7 +155,7 @@ export async function sliceFiles(
         `slices:${run}:${k}`,
         photo.source.blob,
         sliceRender(photo, { scale }),
-        { missing },
+        { photoId: photo.id, missing },
       );
       return finished;
     };

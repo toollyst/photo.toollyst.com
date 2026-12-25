@@ -11,6 +11,7 @@ import { renderers } from '../layers/renderers';
 import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
+import { APART, UNDER } from './answering';
 import { assetPixels } from './assets';
 import {
   blendOver,
@@ -32,7 +33,9 @@ import {
 import { createCanvas, toBitmap } from './canvas';
 import { deskOf } from './desk';
 import { cutToDrawn } from './drawn';
+import { noteUsed, usedAt } from './drew';
 import { thumbnailOf } from './encode';
+import { type StepAnswer, slotOf } from './kept-answer';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { drawPlaced, partOf } from './placed';
 import type { StepFailure, StepJob, StepReport } from './protocol';
@@ -116,6 +119,12 @@ export async function computeStep(
     progress: tell.progress,
     check: tell.check,
     desk: tell.desk,
+    asker: tell.answers && {
+      answers: tell.answers,
+      step: step.id,
+      // One of several layers is drawn on what those before it made.
+      look: step.layers.length > 1 ? APART : UNDER,
+    },
     scale,
     part,
     under,
@@ -148,6 +157,13 @@ export async function computeStep(
                 spec.overlay
                   ? { ...sources, own: out, self: step.id }
                   : { ...sources, self: step.id },
+                context.asker && {
+                  ...context.asker,
+                  ...(sources.seen
+                    ? { look: tell.answers?.seen ?? APART }
+                    : {}),
+                  own: { saw: 'own' },
+                },
               )
             : null;
         if (mask && Number(props.maskDecontaminate) > 0) {
@@ -261,14 +277,17 @@ export function pixelsAt(
  * A newer run that changed something above it (a slider over a long
  * layer) keeps it; one that changed it or what is under it, or removed
  * it, stops it at its next piece (`RenderContext.check`), however far it
- * got, rather than at its end.
+ * got, rather than at its end. `used`: models' answers it was drawn with
+ * so far.
  */
 export function stepWork(
   photo: PhotoState,
   index: number,
   chain: string,
   work: Work,
-): Work {
+  size: StepAnswer['size'] = 'full',
+): Work & { used: () => StepAnswer[] } {
+  const used = new Map<string, StepAnswer>();
   const wanted = () => photo.chains[index] === chain && !photo.dropped;
   return {
     ...work,
@@ -282,6 +301,24 @@ export function stepWork(
       if (!wanted()) throw STALE;
     },
     desk: deskOf(photo, index, chain),
+    answers: {
+      photo,
+      size,
+      known: () => photo.known,
+      used: (answer) => {
+        const slot = slotOf(answer);
+        const last = used.get(slot);
+        if (!last || last.key === answer.key) {
+          used.set(slot, answer);
+          return;
+        }
+        // Two pictures in one place (a layer drawn twice, each its own
+        // way): each is known by its pixels alone.
+        used.set(slot, { ...last, look: APART });
+        used.set(`${slot} ${answer.key}`, { ...answer, look: APART });
+      },
+    },
+    used: () => [...used.values()],
   };
 }
 
@@ -337,6 +374,7 @@ async function drawnWith(
         progress: work.progress ?? (() => {}),
         check: work.check ?? (() => {}),
         desk: work.desk,
+        answers: work.answers,
       },
       others,
       scale,
@@ -392,10 +430,17 @@ function maskSources(
   work: Work,
   scale: number,
 ): MaskSources {
-  // What it draws from isn't the work's own: failed, it is this step's failure.
+  // What it draws from isn't the work's own: failed, it is this step's
+  // failure, and what models say of it is said for this step.
+  const { answers } = work;
   const read: Work = {
     ...work,
     failed: (_stepId, why) => work.failed?.(step.id, why),
+    answers: answers && {
+      ...answers,
+      by: answers.by ?? step.id,
+      seen: work.seen ? answers.seen : answers.by ? APART : { saw: 'user' },
+    },
   };
   return {
     asset: assetPixels,
@@ -405,9 +450,15 @@ function maskSources(
       const under = await underClip(work, step, jobs[0].id, size);
       if (!under) return drawOnClear(jobs, size, read, scale);
       // Its masks read the picture under it, not what this step sees.
-      return reading([under], () =>
-        drawOnClear(jobs, under, { ...read, seen: undefined }, scale),
-      );
+      const there: Work = {
+        ...read,
+        seen: undefined,
+        answers: read.answers && {
+          ...read.answers,
+          seen: { saw: 'photo', of: jobs[0].id },
+        },
+      };
+      return reading([under], () => drawOnClear(jobs, under, there, scale));
     },
     seen: work.seen,
   };
@@ -669,16 +720,31 @@ export async function computeBoard(
   let mask: OffscreenCanvas | null;
   try {
     mask = await reading([buffer.bitmap], () =>
-      maskOf(props as unknown as MaskValues, base.bitmap, work.status, {
-        ...maskSources(
-          base.bitmap,
-          owned ? first : { ...first, clips: {} },
-          work,
-          scale,
-        ),
-        own: buffer.bitmap,
-        self: first.id,
-      }),
+      maskOf(
+        props as unknown as MaskValues,
+        base.bitmap,
+        work.status,
+        {
+          ...maskSources(
+            base.bitmap,
+            owned ? first : { ...first, clips: {} },
+            work,
+            scale,
+          ),
+          own: buffer.bitmap,
+          self: first.id,
+        },
+        work.answers && {
+          answers: work.answers,
+          step: first.id,
+          look: work.seen ? (work.answers.seen ?? APART) : UNDER,
+          // A layer drawn so far is told by the last step shown on it.
+          own: {
+            saw: 'own',
+            to: jobs.filter((job) => job.enabled).at(-1)?.id ?? first.id,
+          },
+        },
+      ),
     );
   } catch (failed) {
     letGoOf(buffer.bitmap);
@@ -864,14 +930,28 @@ async function computeAt(
   const input = await pixelsAt(photo, start - 1, work);
   const board = photo.jobs.slice(start, index + 1);
   const under = (at: number) => pixelsAt(photo, at - 1, work);
+  const own = stepWork(photo, index, chain, work);
   // A photo its steps read may not read it back (`shownPixels`): that would
   // wait on this very step.
   const id = [...photos].find(([, each]) => each === photo)?.[0];
   const failed: StepFailure[] = [];
   const placed: Work = {
-    ...stepWork(photo, index, chain, work),
+    ...own,
     failed: (stepId, why) => failed.push({ stepId, why }),
-    place: { jobs: photo.jobs, under },
+    place: {
+      jobs: photo.jobs,
+      async under(at) {
+        const node = await under(at);
+        // Part of a layer (a board): drawn at full size for this step alone.
+        const [last, next] = [photo.jobs[at - 1], photo.jobs[at]];
+        if (last?.board && last.board === next?.board) {
+          for (const each of usedAt(photo, 'full', photo.chains[at - 1])) {
+            own.answers?.used({ ...each, for: step.id });
+          }
+        }
+        return node;
+      },
+    },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };
   return reading([input.bitmap], async () => {
@@ -899,6 +979,7 @@ async function computeAt(
       ...(failed.length ? { failed } : {}),
     };
     if (!belongs()) throw discard();
+    noteUsed(photo, 'full', chain, own.used());
     const next: Entry = {
       chain,
       bitmap,

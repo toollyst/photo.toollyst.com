@@ -86,6 +86,7 @@ export const handMovedToModels = () => models.tell({ type: 'hand' });
 /** The model worker stopped: what was asked of it fails, the next use starts it again. */
 export function modelsLost() {
   sessions.clear();
+  names.clear();
   models.lost();
   // What it held went with it.
   forgetElsewhere('models');
@@ -99,9 +100,19 @@ async function ask<T>(
   return models.ask<T>(port, request, transfer);
 }
 
-/** Which model the item runs with on this device, by id. */
-export const modelOf = (item: string) =>
-  ask<string>((id) => ({ id, type: 'model-of', item }));
+/** Which model each item runs with, as the window said: until it is removed or updated (`forgetSessions`). */
+const names = new Map<string, Promise<string>>();
+
+/** Which model the item runs with on this device, by id: neither opened nor downloaded for that. */
+export function modelOf(item: string): Promise<string> {
+  let name = names.get(item);
+  if (!name) {
+    name = ask<string>((id) => ({ id, type: 'model-of', item }));
+    names.set(item, name);
+    name.catch(() => names.delete(item));
+  }
+  return name;
+}
 
 /**
  * The item's model ready to run on this device: which model it is (its id),
@@ -158,6 +169,7 @@ export const findPeopleAt = (image: ImageBitmap) =>
 
 /** Forgets what an item's model takes: it was removed or updated. */
 export function forgetSessions(item: string) {
+  names.delete(item);
   for (const key of [...sessions.keys()]) {
     if (key.startsWith(`${item}#`)) sessions.delete(key);
   }
