@@ -108,6 +108,24 @@ for (const [name, select] of SHAPES) {
   });
 }
 
+test('a number typed before the one before it is drawn goes on from where that put it', async ({
+  page,
+}) => {
+  await hairy(page, [3000, 2000]);
+  await selectArea(page, { kind: 'color', xy: [0.5, 0.52], tolerance: 12 });
+  await edgeThere(page);
+  const [x, y, w, h] = (await maskOf(page))?.box ?? [];
+  await page.keyboard.press('m');
+  await expect(number(page, 'Width')).toHaveValue(String(w));
+  // Held to its shape, each takes the other side along.
+  await type(page, 'Width', Math.round(w * 0.8));
+  await type(page, 'Height', Math.round(h * 0.5));
+  await expect(number(page, 'Height')).toHaveValue(String(Math.round(h * 0.5)));
+  near((await maskOf(page))?.box, [x, y, w * 0.5, h * 0.5], 2);
+  for (let i = 0; i < 2; i++) await undo(page);
+  expect((await maskOf(page))?.box).toEqual([x, y, w, h]);
+});
+
 test('by its box: a corner in its shape, ⇧ free, ⌥ from the middle, turned and then sized along its turn, the arrows; the line goes along', async ({
   page,
 }) => {

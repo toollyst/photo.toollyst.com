@@ -14,7 +14,7 @@ import {
 import type { Rect } from '@photo/engine';
 import { IconButton } from '@photo/ui-fields';
 import { LinkIcon, UnlinkIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { FailedCard, ModelsCard } from '../../../shared/ui/models-card';
 import { SettledNumber } from '../../../shared/ui/settled-number';
@@ -71,7 +71,23 @@ export function AreaSize({ photoId }: { photoId: string }) {
     const area = s.photos[photoId]?.area;
     return !!area && isEdgeReshaped(area);
   });
-  const { box, undrawn } = now ?? {};
+  /** Typed while the box was still that of what was selected before: done once its own is there. */
+  const [typed, setTyped] = useState<Partial<Rect> | null>(null);
+  const { box, current, undrawn } = now ?? {};
+  const place = (to: Partial<Rect>) => {
+    if (!box) return;
+    if (!current) return setTyped({ ...typed, ...to });
+    const next = { ...box, ...to };
+    // Held to its shape: the other side goes along.
+    if (locked && to.width) next.height = (box.height * to.width) / box.width;
+    if (locked && to.height) next.width = (box.width * to.height) / box.height;
+    placeSelection(photoId, box, next);
+  };
+  useEffect(() => {
+    if (!typed || !current) return;
+    setTyped(null);
+    place(typed);
+  });
   if (undrawn) return <NoLine photoId={photoId} undrawn={undrawn} />;
   if (now && !box) {
     return (
@@ -86,14 +102,6 @@ export function AreaSize({ photoId }: { photoId: string }) {
       </p>
     );
   }
-  const place = (to: Partial<Rect>) => {
-    if (!box) return;
-    const next = { ...box, ...to };
-    // Held to its shape: the other side goes along.
-    if (locked && to.width) next.height = (box.height * to.width) / box.width;
-    if (locked && to.height) next.width = (box.width * to.height) / box.height;
-    placeSelection(photoId, box, next);
-  };
   const side = (
     key: 'x' | 'y' | 'width' | 'height',
     mark: string,
