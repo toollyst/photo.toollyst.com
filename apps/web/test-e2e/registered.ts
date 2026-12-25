@@ -113,6 +113,8 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'curve-pick',
       'color-pull',
       'point-pick',
+      'profiles',
+      'luts',
     ]);
     await expect(column.getByRole('heading', { level: 3 }).first()).toHaveText(
       'Tools',

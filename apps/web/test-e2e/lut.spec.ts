@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { openAdd, steps, toolIds } from './add-sheet';
 import { documentOf, FIELDS, fields } from './color';
 import { boxAt, onPhoto, openGroup, put } from './column';
-import { dragSlider, fill, open, press, undoOnce } from './develop';
+import { dragSlider, fill, open, undoOnce } from './develop';
 import { call, colorsAt, near, newCanvas, paste } from './engine/agent';
 import { valuesOf } from './engine/develop';
 import {
@@ -28,10 +28,13 @@ import {
   cellColor,
   cellOf,
   cubeOf,
+  dropMade,
   folderOf,
   gridOf,
+  longTasks,
   lookedAt,
   lutFile,
+  noNotice,
   openLuts,
   over,
   painted,
@@ -39,6 +42,7 @@ import {
   strengthOf,
   tinted,
   undoButton,
+  watchTasks,
 } from './lut';
 
 /*
@@ -178,13 +182,23 @@ test.describe('the photo’s own LUT', () => {
       .poll(async () => (await steps(page))[0].values?.lut)
       .toMatchObject({ name: 'Cold' });
     expect(await count(page, 'layer:lut')).toBe(1);
-    // Both are kept.
-    await ui(page).stage.press('Escape');
-    await press(page, 'Escape');
-    await press(page, 'Escape');
-    await openLuts(page);
-    await expect(cellOf(page, 'Warm')).toBeVisible();
+    // Several put none on: they go among the ones kept, those two with them,
+    // and the grid opens to pick from.
+    await dragFiles(
+      ui(page).stage,
+      [
+        lutFile('Green', tinted([0.6, 1.2, 0.6])),
+        lutFile('Pink', tinted([1.2, 0.6, 1.1])),
+      ],
+      'drop',
+      { opens: 0 },
+    );
+    await expect(gridOf(page)).toBeVisible();
     await expect(cellOf(page, 'Cold')).toHaveAttribute('aria-selected', 'true');
+    for (const name of ['Warm', 'Green', 'Pink']) {
+      await expect(cellOf(page, name)).toBeAttached();
+    }
+    expect(await lutOn(page)).toBe('Cold');
   });
 
   test('on a poster it colors all that shows, on top, the one there changed', async ({
@@ -572,6 +586,40 @@ test.describe('the LUTs kept', () => {
     const [color] = await colorsAt(page, [skin.at]);
     expect(near(color, as(tinted([0.4, 1, 1.6]), skin.color))).toBe(true);
   });
+});
+
+test('many LUTs, a large one among them, are read, scrolled, looked over and put on with the window free', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto('/');
+  await open(page, fields());
+  await openLuts(page);
+  await watchTasks(page);
+  await dropMade(page, { small: 60, large: 1, side: 128 });
+  // Making them is the test's own.
+  await longTasks(page);
+  await expect(page.getByText('61 LUTs added')).toBeVisible({
+    timeout: 40_000,
+  });
+  await noNotice(page);
+  const grid = await gridOf(page).boundingBox();
+  if (!grid) throw new Error('not laid out');
+  await page.mouse.move(grid.x + 60, 600);
+  for (let i = 0; i < 20; i++) {
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(40);
+  }
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.move(grid.x + 60 + (i % 2) * 140, 420 + (i % 6) * 50);
+    await page.waitForTimeout(60);
+  }
+  await ui(page).column.getByRole('searchbox').fill('Large');
+  await cellOf(page, 'Large 0').click();
+  await expect.poll(() => lutOn(page)).toBe('Large 0');
+  // The photo drawn with its own table, and its work kept.
+  await page.waitForTimeout(2000);
+  expect(await longTasks(page)).toEqual([]);
 });
 
 test.describe('the profiles', () => {

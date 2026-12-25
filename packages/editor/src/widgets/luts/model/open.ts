@@ -7,7 +7,7 @@ import { forgetUnusedRefs } from '../../../features/works';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { checkLutSize, lutName } from '../../../shared/lib/lut-file';
-import { takeTool } from '../../../shared/tools';
+import { heldTool, takeTool } from '../../../shared/tools';
 import { addLuts, loadLutLibrary } from './library';
 import { noteLutUsed, putLutOn } from './put';
 import { LUT_BROWSER } from './tool';
@@ -71,8 +71,11 @@ export async function openLutFiles(files: File[]) {
     await putFileOn(activeId, files[0]);
     return;
   }
-  // Opened first: they come in one by one there, and nothing opens over
-  // what the person has gone on to when the last is in.
-  if (activeId) takeTool(activeId, LUT_BROWSER);
+  const held = activeId && heldTool(activeId);
   await addLuts(files);
+  const now = usePhotoStore.getState().activeId;
+  // Not over what the person took in hand, or closed, while they were read.
+  if (now && now === activeId && heldTool(now) === held) {
+    takeTool(now, LUT_BROWSER);
+  }
 }
