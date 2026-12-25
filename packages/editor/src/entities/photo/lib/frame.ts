@@ -1,7 +1,10 @@
 import {
+  cropGround,
   isStepOn,
   layerCanvas,
   type PhotoDocument,
+  type PictureOn,
+  pictureOn,
   type Step,
   stepZone,
   underPerspective,
@@ -81,6 +84,28 @@ export const wholePhoto = (photo: Photo, under: WholeUnder) =>
   wholeOf(
     photo,
     under,
+    photo.source,
+    drawnStep(usePhotoStore.getState(), photo.id),
+  );
+
+/** What the crop's frame is put on (`cropGround`), the photo straightened to `angle` while that is under a hand. */
+export const cropGroundOf = (photo: Photo, angle: number | null) =>
+  cropGround(
+    photo,
+    photo.source,
+    angle,
+    drawnStep(usePhotoStore.getState(), photo.id),
+  );
+
+/** Where a picture drawn of a photo as `was` lies on it as `is` (`pictureOn`). */
+export const pictureOnPhoto = (
+  photo: Photo,
+  was: Pick<PhotoDocument, 'steps' | 'groups'>,
+  is: Pick<PhotoDocument, 'steps' | 'groups'>,
+): PictureOn | null =>
+  pictureOn(
+    was,
+    is,
     photo.source,
     drawnStep(usePhotoStore.getState(), photo.id),
   );

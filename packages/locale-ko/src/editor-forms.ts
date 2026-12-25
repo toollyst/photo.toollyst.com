@@ -152,7 +152,7 @@ export const editorForms: Messages = {
   'Brush size ({smaller} and {larger})': '브러시 크기 ({smaller}와 {larger})',
   'Smaller brush': '브러시 작게',
   'Larger brush': '브러시 크게',
-  'Paint or erase': '칠하기·지우기 전환',
+  'Paint or erase, turn a crop': '칠하기·지우기, 자르기 방향',
   '{label} points': '{label} 점',
   'curve handle': '곡선 핸들',
   'anchor point': '기준점',

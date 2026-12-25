@@ -23,11 +23,13 @@ export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { photoFileSays } from './lib/file-says';
 export { follow } from './lib/follow';
 export {
+  cropGroundOf,
   frameSettled,
   layerFrame,
   originalSize,
   perspectiveGround,
   pictureAspect,
+  pictureOnPhoto,
   useOriginalSize,
   wholePhoto,
 } from './lib/frame';

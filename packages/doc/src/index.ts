@@ -235,6 +235,19 @@ export {
   removeComp,
   saveComp,
 } from './comps';
+export {
+  type CropFrame,
+  cropOf,
+  cropShown,
+  cropStep,
+  isFramed,
+  setCrop,
+  startCropOver,
+  straightenTo,
+  type TurnEdges,
+  turnEdges,
+} from './crop';
+export { type CropGround, cropGround, sameDrawn } from './crop-ground';
 export { cropToRect, cropToSelectionFlow } from './crop-selection';
 export {
   CULL_FACE,
@@ -934,6 +947,7 @@ export {
   pickFlow,
   retakeFlow,
 } from './pick';
+export { type PictureOn, pictureOn } from './picture-on';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,

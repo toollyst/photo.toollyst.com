@@ -389,8 +389,9 @@ test('Crop: the frame on the photo, and in the column a ratio, a turn, a flip an
   await page.keyboard.press('c');
   const pop = selectionBar.getByRole('region', { name: 'Crop' });
   await expect(pop).toBeVisible();
-  const canvas = async () => JSON.stringify((await read(page)).canvas);
-  await expect.poll(canvas).toContain('layer:crop');
+  const canvas = async () => JSON.stringify((await read(page)).canvas ?? []);
+  // Only looked at yet: the photo has no crop.
+  expect(await canvas()).not.toContain('layer:crop');
   await expect(pop.getByRole('button', { name: 'Free' })).toHaveAttribute(
     'aria-pressed',
     'true',

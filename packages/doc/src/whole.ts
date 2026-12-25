@@ -9,6 +9,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { canvasChange } from './canvas-change';
 import { onlyScales } from './canvas-map';
 import type { PhotoDocument, Step } from './document';
 import { runsModel } from './jobs';
@@ -23,7 +24,7 @@ import {
   WIDE_ANGLE_TOOL,
 } from './photo-side';
 import { isStepOn, zoneSpans } from './read';
-import { cropFrame, hasPlacedLayers, settleOn } from './reframe';
+import { hasPlacedLayers, isPlaced, settleOn } from './reframe';
 import { stepLayers } from './step-layers';
 import { wideAngleStep } from './wide-lines';
 
@@ -51,12 +52,15 @@ export type Whole = {
    * without text held at a side of what is cropped off.
    */
   photo: Pick<PhotoDocument, 'steps' | 'groups'>;
+  /** The same with those left in: what it is a picture of, to tell where it lies (`pictureOn`) and whether another is the same. */
+  of: Pick<PhotoDocument, 'steps' | 'groups'>;
   /** Its size, in pixels; null while only drawing tells it. */
   size: Size | null;
   /**
    * Where the photo as it is now lies on it: 0–1 of the whole, then turned
    * round its own middle, clockwise. Null when it isn't a part of it (it is
-   * straightened from its corners, trimmed or framed).
+   * straightened from its corners, trimmed or framed), and for the crop,
+   * whose frame is put on more than one picture (`crop-ground.ts`).
    */
   now: { box: Rect; turn: number } | null;
 };
@@ -90,14 +94,15 @@ function uncut(photo: PhotoDocument, under: WholeUnder): Step[] {
   }
   const from = start + frameAt(canvas, under);
   return photo.steps.map((step, index) => {
-    if (index < from || index >= end) return step;
-    // Corners and lines are put on the photo as it is seen, not on its side.
-    if (under === CROP_TOOL || step.toolId !== TURN_TOOL) {
-      return off(step);
+    if (index < start || index >= end) return step;
+    // Corners and lines are put on the photo as it is seen, not on its
+    // side; and level, all of it is there, whatever angle it is put at.
+    if (step.toolId === TURN_TOOL && (under === CROP_TOOL || index >= from)) {
+      return step.values.angle
+        ? { ...step, values: { ...step.values, angle: 0 } }
+        : step;
     }
-    return step.values.angle
-      ? { ...step, values: { ...step.values, angle: 0 } }
-      : step;
+    return index < from ? step : off(step);
   });
 }
 
@@ -115,6 +120,7 @@ function placeOf(
 ): Whole['now'] {
   // Bent another way, it is no part of it.
   if (under === LENS_TOOL || under === WIDE_ANGLE_TOOL) return null;
+  if (under === CROP_TOOL) return null;
   const [start, end] = zoneSpans(photo).canvas;
   const canvas = photo.steps.slice(start, end);
   let frame = { x: 0, y: 0, width: size.width, height: size.height };
@@ -215,8 +221,7 @@ export function wholeOf(
   // they can't be, the photo with its own values alone shows.
   const bare = { ...photo, steps };
   const keeps =
-    !hasPlacedLayers(photo) ||
-    (!!cropFrame(photo, source) && !!cropFrame(bare, source));
+    !hasPlacedLayers(photo) || canvasChange(photo, bare, source) !== 'lost';
   const { selection } = photo;
   const kept = keeps
     ? settleOn(
@@ -230,6 +235,7 @@ export function wholeOf(
   return {
     size,
     now,
+    of: { steps: kept.steps, groups: kept.groups },
     photo: {
       groups: kept.groups,
       steps: kept.steps.map((step, index) => {
@@ -237,7 +243,7 @@ export function wholeOf(
         const gone =
           runsModel(bare, step) ||
           isHeldText(step) ||
-          (own && (!own.has(step) || hasPlacedLayers({ steps: [step] })));
+          (own && (!own.has(step) || isPlaced(step)));
         return gone ? off(step) : step;
       }),
     },

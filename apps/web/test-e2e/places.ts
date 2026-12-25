@@ -178,8 +178,9 @@ const CHECKS: Record<Place, Check> = {
     }
     await options.getByRole('button', { name: 'Rotate' }).click();
     await becomes(page, 'layer:transform', 'rotate').toBe(270);
+    // Left to right as it is seen: up and down of the photo on its side.
     await options.getByRole('button', { name: 'Flip' }).click();
-    await becomes(page, 'layer:transform', 'flipH').toBe(true);
+    await becomes(page, 'layer:transform', 'flipV').toBe(true);
     const level = options.getByRole('slider', { name: 'Straighten' });
     await expect(level).toBeInViewport({ ratio: 1 });
     await level.focus();
@@ -188,7 +189,7 @@ const CHECKS: Record<Place, Check> = {
     await settle(page);
     await dragOn(page, [1, 1], [0.8, 0.8]);
     await expect
-      .poll(async () => (await valuesOf(page, 'layer:crop')).rect)
+      .poll(async () => (await valuesOf(page, 'layer:crop')).area)
       .not.toEqual({ x: 0, y: 0, width: 1, height: 1 });
     // Put down, what was cropped is kept.
     if (phone) await column.getByRole('button', { name: 'Done' }).click();

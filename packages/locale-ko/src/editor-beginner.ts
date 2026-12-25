@@ -616,6 +616,7 @@ export const editorBeginner: Messages = {
   'Next composition guide': '다음 구도 안내선',
   'Turn the composition guide': '구도 안내선 방향 바꾸기',
   'Turn the guide': '안내선 방향 바꾸기',
+  '{name}, press again to turn it': '{name}, 다시 누르면 방향이 바뀝니다',
   'No guide': '안내선 없음',
   Thirds: '삼등분',
   Diagonals: '대각선',

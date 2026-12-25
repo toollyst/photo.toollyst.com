@@ -1,7 +1,6 @@
+import { setCanvasStep } from './crop';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
-import { editStepProps, insertStep } from './edits';
-import { ownStep } from './own-steps';
 import { TURN_TOOL } from './photo-side';
 import { type TurnBy, turnedBy, turnOf } from './turn';
 
@@ -24,26 +23,6 @@ export function turnPhoto(
   others: string[] = [],
 ): Edit<string> | null {
   const label = LABELS[by];
-  const { selection } = photo;
   const next = turnedBy(turnOf(photo), by);
-  const own = ownStep(photo, TURN_TOOL);
-  if (!own) {
-    const added = insertStep(photo, {
-      toolId: TURN_TOOL,
-      index: 0,
-      values: next,
-      others,
-    });
-    return added && { ...added, label, selection };
-  }
-  const set = editStepProps(
-    photo,
-    own.id,
-    Object.entries(next).map(([key, value]) => [`layer.${key}`, value]),
-  );
-  // Hidden with these values already: showing it is the turn.
-  const steps = (set?.steps ?? photo.steps).map((step) =>
-    step.id === own.id && !step.enabled ? { ...step, enabled: true } : step,
-  );
-  return { label, steps, selection, result: own.id };
+  return setCanvasStep(photo, TURN_TOOL, next, label, others);
 }

@@ -98,15 +98,6 @@ export function setPhotoProp(
     );
 }
 
-/**
- * Turning the photo (quarter turns, a flip, straightening): first of all,
- * so the crop's frame is drawn over the turned photo. What is selected (the
- * crop, its frame on the photo) stays selected, as with every photo layer.
- */
-export function setTurnProp(photoId: string, prop: string, value: unknown) {
-  setPhotoProp(photoId, PHOTO_LAYERS.turn, `layer.${prop}`, value, 0);
-}
-
 /** The photo (its bottom layer) selected alone. */
 export const selectPhoto = (photoId: string) =>
   selectOne(photoId, { kind: 'source' });

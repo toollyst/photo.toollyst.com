@@ -1,7 +1,6 @@
 'use client';
 
-import { cn } from '@photo/editor';
-import { useRef } from 'react';
+import { cn, follow } from '@photo/editor';
 
 /**
  * A value set by dragging a ruler under a fixed line, as in Photos: the
@@ -23,6 +22,7 @@ export function Ruler({
   step = 1,
   keyStep = 1,
   onChange,
+  onHold,
   className,
 }: {
   name: string;
@@ -42,22 +42,52 @@ export function Ruler({
   step?: number;
   /** What an arrow key moves it by. */
   keyStep?: number;
-  onChange: (value: number) => void;
+  /** It was set: once, as a drag of it ends, or at each press of a key. */
+  onChange: (value: number, by: 'hand' | 'keys') => void;
+  /** What it is on while it is dragged; null once that ends, or is called off. */
+  onHold: (value: number | null) => void;
   className?: string;
 }) {
-  const drag = useRef<{ x: number; value: number } | null>(null);
-  const set = (next: number) => {
+  const within = (next: number) => {
     const rounded = Math.round(next / step) * step;
-    const clamped = Math.min(max, Math.max(min, Number(rounded.toFixed(4))));
-    if (clamped !== value) onChange(clamped);
+    return Math.min(max, Math.max(min, Number(rounded.toFixed(4))));
+  };
+  const set = (next: number, by: 'hand' | 'keys') => {
+    const to = within(next);
+    if (to !== value) onChange(to, by);
+  };
+  /** Dragged: nothing is set until it is let go, and Escape, a second finger or a call leaves it as it was. */
+  const onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.focus({ preventScroll: true });
+    const from = event.clientX;
+    let to = value;
+    follow(event, {
+      of: [],
+      live: true,
+      move: (e) => {
+        to = within(value - (e.clientX - from) / scale);
+        onHold(to);
+      },
+      end: (done) => {
+        onHold(null);
+        if (done && to !== value) onChange(to, 'hand');
+      },
+    });
   };
   const [short, long] = ticks.map((units) => units * scale);
 
   return (
-    <div className={cn('flex flex-col items-center gap-1', className)}>
+    <div
+      className={cn(
+        'flex flex-col items-center gap-1 pointer-coarse:gap-0',
+        className,
+      )}
+    >
+      {/* Over the ruler for a finger, which presses all of it. */}
       <span
         aria-hidden="true"
-        className="flex gap-1.5 text-2xs tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase"
+        className="flex gap-1.5 text-2xs tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase pointer-coarse:pointer-events-none pointer-coarse:z-10 pointer-coarse:-mb-4"
       >
         {name}
         <span className="grid tracking-normal text-foreground tabular-nums">
@@ -73,22 +103,9 @@ export function Ruler({
         aria-valuemax={max}
         aria-valuenow={value}
         aria-valuetext={valueText}
-        className="relative h-7 w-full cursor-ew-resize touch-none overflow-hidden rounded-md outline-none select-none [--ruler-long:color-mix(in_oklab,var(--foreground)_55%,transparent)] [--ruler-short:color-mix(in_oklab,var(--foreground)_28%,transparent)] [mask-image:linear-gradient(90deg,transparent,black_18%,black_82%,transparent)] focus-visible:ring-2 focus-visible:ring-ring"
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { x: event.clientX, value };
-        }}
-        onPointerMove={(event) => {
-          const start = drag.current;
-          if (start) set(start.value - (event.clientX - start.x) / scale);
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
-        onDoubleClick={() => set(origin)}
+        className="relative h-7 w-full cursor-ew-resize touch-none overflow-hidden rounded-md outline-none select-none [--ruler-long:color-mix(in_oklab,var(--foreground)_55%,transparent)] [--ruler-short:color-mix(in_oklab,var(--foreground)_28%,transparent)] [mask-image:linear-gradient(90deg,transparent,black_18%,black_82%,transparent)] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+        onPointerDown={onPointerDown}
+        onDoubleClick={() => set(origin, 'hand')}
         onKeyDown={(event) => {
           const by = keyStep * (event.shiftKey ? 10 : 1);
           const next =
@@ -103,13 +120,13 @@ export function Ruler({
                     : null;
           if (next === null) return;
           event.preventDefault();
-          set(next);
+          set(next, 'keys');
         }}
       >
         {/* The ruler: it moves, so the line stays on the value. */}
         <span
           aria-hidden="true"
-          className="absolute top-1.5 left-1/2 h-4"
+          className="absolute top-1.5 left-1/2 h-4 pointer-coarse:top-5.5"
           style={{
             width: (max - min) * scale + 1,
             transform: `translateX(${-(value - min) * scale}px)`,
@@ -126,7 +143,7 @@ export function Ruler({
         </span>
         <span
           aria-hidden="true"
-          className="absolute top-0.5 left-1/2 h-[22px] w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+          className="absolute top-0.5 left-1/2 h-[22px] w-0.5 -translate-x-1/2 rounded-full bg-foreground pointer-coarse:top-4.5"
         />
       </div>
     </div>

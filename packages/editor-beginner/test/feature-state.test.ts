@@ -24,6 +24,7 @@ describe('which features the editor offers', () => {
       'camera-raw',
       'pick-white-balance',
       'lens-profile',
+      'straighten',
       'select-rect',
       'select-ellipse',
       'select-lasso',

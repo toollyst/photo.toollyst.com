@@ -66,8 +66,11 @@ describe('the whole photo a frame is put on', () => {
     for (const under of [CROP_TOOL, PERSPECTIVE_CROP_TOOL] as const) {
       const whole = wholeOf(photo, under, SIZE);
       expect(whole?.size).toEqual(SIZE);
-      expect(whole?.now).toEqual({ box: HALF, turn: 0 });
       expect(whole && onOf(whole.photo)).toEqual(['layer:adjust']);
+      // The crop's frame is on its ground (`cropGround`).
+      expect(whole?.now).toEqual(
+        under === CROP_TOOL ? null : { box: HALF, turn: 0 },
+      );
     }
   });
 
@@ -85,14 +88,15 @@ describe('the whole photo a frame is put on', () => {
     expect(placed.width).toBeCloseTo(at.width);
   });
 
-  it('undoes the straightening under the corners, not under the crop', () => {
+  it('undoes the straightening: level, all of the photo is there', () => {
     const photo = make(
       add(TURN_TOOL, { angle: 10 }),
       add(CROP_TOOL, { area: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 } }),
     );
     const crop = wholeOf(photo, CROP_TOOL, SIZE);
     expect(crop && onOf(crop.photo)).toEqual([TURN_TOOL]);
-    expect(crop?.now?.turn).toBe(0);
+    expect(crop?.photo.steps[0].values.angle).toBe(0);
+    expect(crop?.size).toEqual(SIZE);
     const whole = wholeOf(photo, PERSPECTIVE_CROP_TOOL, SIZE);
     expect(whole?.size).toEqual(SIZE);
     expect(whole?.photo.steps[0].values.angle).toBe(0);
@@ -152,11 +156,13 @@ describe('the whole photo a frame is put on', () => {
       add(CROP_TOOL, { area: HALF }),
       add('layer:upscale', { factor: 2 }),
     );
-    const whole = wholeOf(photo, CROP_TOOL, SIZE);
+    const under = PERSPECTIVE_CROP_TOOL;
+    expect(wholeOf(photo, CROP_TOOL, SIZE)?.size).toEqual(SIZE);
+    const whole = wholeOf(photo, under, SIZE);
     expect(whole?.size).toEqual(SIZE);
     expect(whole?.now).toEqual({ box: HALF, turn: 0 });
     // Framed after the crop, the photo is no part of it.
     const framed = make(add(CROP_TOOL, { area: HALF }), add('layer:framing'));
-    expect(wholeOf(framed, CROP_TOOL, SIZE)?.now).toBeNull();
+    expect(wholeOf(framed, under, SIZE)?.now).toBeNull();
   });
 });

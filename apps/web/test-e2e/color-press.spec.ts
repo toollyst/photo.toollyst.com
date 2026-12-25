@@ -19,6 +19,7 @@ import {
   takePull,
 } from './color';
 import { onPhoto, openGroup, put } from './column';
+import { shownOnCrop } from './crop';
 import { dropper, fill, open, pickAt, undoOnce } from './develop';
 import {
   addLayer,
@@ -346,19 +347,19 @@ test('White balance’s frame is over what it makes: what is in it turns gray un
   await expect.poll(cast).toBeLessThanOrEqual(3);
 });
 
-test('a crop’s frame stays over the whole photo it cuts, the color it had', async ({
+test('a crop’s frame stays over the whole photo it cuts, as it is developed', async ({
   page,
 }) => {
   await page.goto('/');
   await open(page, fields());
   await put(page, 'layer:crop', {
-    area: { x: 0.4, y: 0, width: 0.6, height: 1 },
+    area: { x: 0.4, y: 0, width: 0.6, height: 0.8 },
   });
   await put(page, 'layer:mixer', { greenSaturation: -100 });
   await lookAtPhoto(page);
   await settle(page);
   // Cut, and its green gone.
-  const cut: Point = [(FIELDS.green.at[0] - 0.4) / 0.6, 0.75];
+  const cut: Point = [(FIELDS.green.at[0] - 0.4) / 0.6, 0.75 / 0.8];
   await expect
     .poll(async () => {
       const [[r, g, b]] = await shownAt(page, [cut]);
@@ -366,16 +367,17 @@ test('a crop’s frame stays over the whole photo it cuts, the color it had', as
     })
     .toBeLessThan(12);
   await page.keyboard.press('c');
+  await expect(page.locator('[data-whole="drawn"]')).toBeVisible();
   await settle(page);
-  // Under the frame: the photo that comes in, all of it.
-  await expect
-    .poll(async () => {
-      const [green] = await shownAt(page, [[FIELDS.green.at[0], 0.7]]);
-      return Math.max(
-        ...green.map((v, i) => Math.abs(v - FIELDS.green.color[i])),
-      );
-    })
-    .toBeLessThanOrEqual(2);
-  const [blue] = await shownAt(page, [[FIELDS.blue.at[0], 0.3]]);
+  // Under the frame, and where it cut: all of the photo, its green gone too.
+  for (const y of [0.7, 0.92]) {
+    await expect
+      .poll(async () => {
+        const [[r, g, b]] = await shownOnCrop(page, [[FIELDS.green.at[0], y]]);
+        return Math.max(r, g, b) - Math.min(r, g, b);
+      })
+      .toBeLessThan(12);
+  }
+  const [blue] = await shownOnCrop(page, [[FIELDS.blue.at[0], 0.3]]);
   expect(between(hueOf(blue), 240)).toBeLessThan(5);
 });

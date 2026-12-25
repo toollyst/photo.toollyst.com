@@ -7,6 +7,7 @@ import {
 } from '@photo/editor';
 
 import { REFINE_KEYS } from '../../../features/area-tools';
+import { CROP_KEYS } from '../../../features/crop-tool';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { DOCK_KEYS } from '../../../widgets/dock';
@@ -51,6 +52,10 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       LAYER_KEYS.lock,
       LAYER_KEYS.delete,
     ],
+  },
+  {
+    name: msg('Crop'),
+    keys: Object.values(CROP_KEYS),
   },
   {
     name: msg('Brush'),

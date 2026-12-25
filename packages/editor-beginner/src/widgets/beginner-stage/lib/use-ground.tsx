@@ -1,11 +1,22 @@
 'use client';
 
-import type { WholeUnder } from '@photo/doc';
-import { type Photo, type StageGround, wholePhoto } from '@photo/editor';
-import { useEffect, useMemo } from 'react';
+import { CROP_TOOL, type WholeUnder } from '@photo/doc';
+import {
+  cropGroundOf,
+  layerFrame,
+  type Photo,
+  type StageGround,
+  wholePhoto,
+} from '@photo/editor';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 
+import {
+  showsItself,
+  startFraming,
+  useFraming,
+} from '../../../shared/model/framing';
 import { drawWhole, forgetWhole, useWholes } from '../../../shared/model/whole';
-import { FramedPicture, WholePicture } from '../ui/ground';
+import { FramedPicture, KeptPictures, WholePicture } from '../ui/ground';
 
 type Ground = { ground: StageGround | null; coming: boolean };
 
@@ -19,6 +30,55 @@ const AS_IS: Ground = { ground: null, coming: false };
  * be told, so the photo as it is stays till then, with no frame on it.
  */
 export function useGround(photo: Photo, frames: string | undefined): Ground {
+  const crop = useCropGround(photo, frames === CROP_TOOL);
+  const other = useWholeGround(
+    photo,
+    frames === CROP_TOOL ? undefined : frames,
+  );
+  return crop ?? other;
+}
+
+/**
+ * The ground of a crop: the photo itself until something is cut off or
+ * leans, then the pictures there are of it where they lie, and of one put
+ * down until the photo is drawn. Null: there is no crop in hand.
+ */
+function useCropGround(photo: Photo, on: boolean): Ground | null {
+  const { id: photoId } = photo;
+  // Before it is painted: what was in the frame is never gone for a moment.
+  useLayoutEffect(
+    () => (on ? startFraming(photoId) : undefined),
+    [on, photoId],
+  );
+  const { whole, own, angle, left, photoId: held } = useFraming();
+  if (left?.photoId === photoId && left.of.steps === photo.steps) {
+    return {
+      ground: {
+        size: layerFrame(photo),
+        picture: (
+          <KeptPictures photo={photo} on={left.of} kept={left.pictures} />
+        ),
+        at: null,
+      },
+      coming: false,
+    };
+  }
+  if (!on) return null;
+  if (held !== photoId || showsItself(photo)) return AS_IS;
+  const { on: ground, size } = cropGroundOf(photo, angle);
+  const kept = [whole, own].flatMap((each) => each ?? []);
+  if (!size || !kept.length) return { ground: null, coming: true };
+  return {
+    ground: {
+      size,
+      picture: <KeptPictures photo={photo} on={ground} kept={kept} />,
+      at: null,
+    },
+    coming: false,
+  };
+}
+
+function useWholeGround(photo: Photo, frames: string | undefined): Ground {
   const { id: photoId, steps, groups, source } = photo;
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is selected of the photo changes nothing of it
   const whole = useMemo(
