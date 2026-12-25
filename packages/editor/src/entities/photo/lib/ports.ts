@@ -17,6 +17,7 @@ import {
   type AreaReport,
   combinePaths,
   isTraceStopped,
+  type KnownAnswers,
   type MaskBytes,
   outlineText,
   type PaintedEdge,
@@ -30,13 +31,18 @@ import { translate } from '../../../shared/i18n';
 import { loadPaper } from '../../../shared/lib/paper';
 import { pixelFileOf } from '../../../shared/lib/pixel-file';
 import { findBodies, findFaces, findPeople } from '../../../shared/models';
+import { answersKnown } from '../model/answers';
 import { addAsset, forgetAssets } from '../model/assets';
 import { cameraData, cameraGain } from '../model/camera-data';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey, photoSize } from './frame';
 import { measurerOf, openedLevelsOf, patchOf } from './measure';
 import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
+import { asNotKept } from './picture-with';
 import { documentPixels } from './render-steps';
+
+/** Nothing answered before. */
+const NO_KNOWN: KnownAnswers = { bound: {}, keys: {} };
 
 /** The long side, in pixels, of the copy faces are looked for on. */
 const FACE_SIDE = 1280;
@@ -65,7 +71,14 @@ async function bakePixels(
     ...plan,
     area: withNoise({ ...photo, ...draft }, plan.area, photoSize(photo)),
   };
-  const report = await renderEngine.bake(photoId, drawn ?? plan, apart.failed);
+  const { under, draw, clear, area } = drawn ?? plan;
+  // A moment looked back at: what models said of it before, and none asked.
+  const known = plan.kept && (answersKnown(photoId, plan.kept) ?? NO_KNOWN);
+  const report = await renderEngine
+    .bake(photoId, { under, draw, clear, area, known }, apart.failed)
+    .catch((error) => {
+      throw asNotKept(error);
+    });
   const lost = apart.layers();
   if (lost.length) throw new LayersNotDrawn(lost, photoId);
   if (!report) return null;
@@ -80,6 +93,7 @@ async function bakePixels(
       rotation: 0,
     },
     plan,
+    ...(report.smoothed ? { smoothed: true } : {}),
   };
 }
 

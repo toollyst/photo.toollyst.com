@@ -124,7 +124,8 @@ export function watchLooks(
         try {
           const made = await look.make(photo);
           if (wanted()?.key !== key) continue;
-          picture = made && (await pictureWith(photoId, made, made.assets));
+          picture =
+            made && (await pictureWith(photoId, made, { assets: made.assets }));
         } catch {
           // The photo was calculated in between: once more, for a while.
           tries += 1;

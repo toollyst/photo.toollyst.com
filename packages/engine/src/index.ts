@@ -1087,6 +1087,7 @@ export {
 export {
   type AnswerLook,
   type KnownAnswers,
+  MODEL_NOT_ASKED,
   type ModelAnswer,
   type StepAnswer,
   slotOf,

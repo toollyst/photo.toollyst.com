@@ -1,33 +1,62 @@
-import type { PhotoDocument } from '@photo/doc';
-import { renderEngine } from '@photo/engine';
+import { NotKept, type PhotoDocument } from '@photo/doc';
+import { MODEL_NOT_ASKED, renderEngine } from '@photo/engine';
 
+import { answersKnown } from '../model/answers';
 import { jobsFor } from '../model/pipeline';
 import { usePhotoStore } from '../model/store';
 import type { Photo } from '../model/types';
 
+/** How a picture of the photo with other steps is asked for. */
+export type AskedWith = {
+  /** Files its steps name that no photo holds, there for this picture alone. */
+  assets?: Readonly<Record<string, Blob>>;
+  /** Made of what models answered before: none is asked, and one whose answer isn't kept fails it (`NotKept`). */
+  keptOnly?: boolean;
+  /** As large as the photo is, not at the size the screen needs. */
+  full?: boolean;
+  /** Stops it: what is left of it isn't drawn, and it rejects. */
+  signal?: AbortSignal;
+};
+
 /**
  * The photo as other steps would make it, at the size the screen needs: a
- * LUT or a profile looked at before it is put on. Nothing of the photo
- * changes: not its document, its undo, its work or its results. `assets`
- * are files its steps name that no photo holds, there for this look alone.
- * Rejects when the photo is calculated again meanwhile. The caller closes
- * the picture.
+ * LUT or a profile looked at before it is put on, the photo as it was.
+ * Nothing of the photo changes: not its document, its undo, its work or its
+ * results. Rejects when the photo is calculated again meanwhile. The caller
+ * closes the picture.
  */
 export async function pictureWith(
   photoId: string,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  assets: Readonly<Record<string, Blob>> = {},
+  { assets = {}, keptOnly, full, signal }: AskedWith = {},
 ): Promise<ImageBitmap> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   void renderEngine.open(photoId, photo.source.blob);
   for (const [id, blob] of Object.entries(assets)) renderEngine.asset(id, blob);
   try {
-    return await renderEngine.look(photoId, jobsFor({ ...photo, ...document }));
+    return await renderEngine.look(
+      photoId,
+      jobsFor({ ...photo, ...document }),
+      {
+        known: answersKnown(photoId, document),
+        keptOnly,
+        full,
+        signal,
+      },
+    );
+  } catch (error) {
+    throw asNotKept(error);
   } finally {
     for (const id of Object.keys(assets)) renderEngine.asset(id, null);
   }
 }
+
+/** The engine's word that only a model could draw it, as the document's own (`NotKept`); any other error as it is. */
+export const asNotKept = (error: unknown): unknown =>
+  error instanceof Error && error.message === MODEL_NOT_ASKED
+    ? new NotKept()
+    : error;
 
 /** How long until a picture is asked for again, while the photo is calculated in between: longer each time. */
 const AGAIN_MS = [50, 100, 200, 400, 800] as const;
@@ -36,22 +65,25 @@ const AGAIN_MS = [50, 100, 200, 400, 800] as const;
  * `pictureWith` as soon as it can be: asked for again while the photo is
  * calculated in between, of what `make` says the photo is by then. Null
  * once `wanted` says it isn't any more, the photo is closed, or `make` has
- * nothing. The caller closes the picture.
+ * nothing. Rejects with `NotKept` when it is made of kept answers alone and
+ * one isn't kept. The caller closes the picture.
  */
 export async function pictureWithSoon(
   photoId: string,
   make: (photo: Photo) => Pick<PhotoDocument, 'steps' | 'groups'> | null,
   wanted: () => boolean = () => true,
+  asked?: AskedWith,
 ): Promise<ImageBitmap | null> {
   for (let i = 0; wanted(); i++) {
     const photo = usePhotoStore.getState().photos[photoId];
     const document = photo && make(photo);
     if (!document) return null;
     try {
-      const picture = await pictureWith(photoId, document);
+      const picture = await pictureWith(photoId, document, asked);
       if (wanted()) return picture;
       picture.close();
-    } catch {
+    } catch (error) {
+      if (error instanceof NotKept || asked?.signal?.aborted) throw error;
       const wait = AGAIN_MS[Math.min(i, AGAIN_MS.length - 1)];
       await new Promise((next) => setTimeout(next, wait));
     }

@@ -5,6 +5,7 @@ import {
   type Asker,
   answered,
   type Keeping,
+  NOT_KEPT,
   type Question,
   UNDER,
 } from '../../src/render/answering';
@@ -182,5 +183,28 @@ describe('what a model said before', () => {
     const { asker, used } = asking('s');
     await answered(sky('aa'), asker, keeping, run);
     expect(used[0].key).toBe('sky-new-2-aa');
+  });
+
+  it('and nothing else is asked for a picture looked back at', async () => {
+    const { keeping, run, runs, on } = shelf({ 'sky-new-1-aa': 'kept' });
+    const back = asking('s', known({ keys: { s: ['sky-old-1-bb'] } }));
+    const asker: Asker = {
+      ...back.asker,
+      answers: { ...back.asker.answers, keptOnly: {} },
+    };
+    expect(await answered(sky('aa'), asker, keeping, run)).toBe('kept');
+    await expect(answered(sky('bb'), asker, keeping, run)).rejects.toBe(
+      NOT_KEPT,
+    );
+    // One the photo's own run is having worked out isn't waited for.
+    const working = answered(sky('cc'), asking('s').asker, keeping, run);
+    await expect(answered(sky('cc'), asker, keeping, run)).rejects.toBe(
+      NOT_KEPT,
+    );
+    expect(await working).toBe('run 1');
+    expect(runs()).toBe(1);
+    // Kept under another model's name: found, as for the photo itself.
+    on.set('sky-old-1-bb', 'older');
+    expect(await answered(sky('bb'), asker, keeping, run)).toBe('older');
   });
 });

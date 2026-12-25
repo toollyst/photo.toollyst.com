@@ -3,6 +3,7 @@ import type { Size } from '../../core/types';
 import {
   type Asker,
   keysFor,
+  NOT_KEPT,
   type Question,
   tellUsed,
 } from '../../render/answering';
@@ -114,6 +115,7 @@ export async function cleanedOf(
     const whole = await keptPicture(key, size, photo);
     if (whole) return whole;
   }
+  if (asker?.answers.keptOnly) throw NOT_KEPT;
   return modelPicture(last, size, photo);
 }
 

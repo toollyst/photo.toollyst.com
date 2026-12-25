@@ -1,5 +1,5 @@
 import { colorSink, hasTransparency, withAlpha } from '../../core/tiles';
-import { type Asker, answered } from '../../render/answering';
+import { type Asker, answered, NOT_KEPT } from '../../render/answering';
 import { breath } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
 import { pictureKept, pixelsHash } from '../../render/model-pictures';
@@ -16,7 +16,8 @@ import { type upscale, upscaleFactor } from './spec';
  *
  * What the model draws is kept (`render/model-pictures.ts`): a look at the
  * photo (an agent's render or check), or the photo opened again, takes it
- * from there, and one asked while it draws waits for it.
+ * from there, and one asked while it draws waits for it. A picture looked
+ * back at that no answer is kept of is the copy scaled smoothly too.
  */
 
 /** The photo's rows enlarged at a time. */
@@ -77,6 +78,16 @@ async function laid(
   return canvas;
 }
 
+/** The picture made larger, and no more. */
+function smoothly(input: ImageBitmap, factor: 2 | 4): OffscreenCanvas {
+  const [canvas, context] = createCanvas(
+    input.width * factor,
+    input.height * factor,
+  );
+  context.drawImage(input, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 async function upscaleWithModel(
   input: ImageBitmap,
   factor: 2 | 4,
@@ -108,13 +119,11 @@ export const renderUpscale: LayerRenderer<typeof upscale.props> = (
   const factor = upscaleFactor(props);
   // The full-size result must fit in a canvas here, the preview's too.
   upscaledSize(input, factor, scale);
-  if (scale < 1) {
-    const [canvas, context] = createCanvas(
-      input.width * factor,
-      input.height * factor,
-    );
-    context.drawImage(input, 0, 0, canvas.width, canvas.height);
-    return canvas;
-  }
-  return upscaleWithModel(input, factor, status, asker);
+  if (scale < 1) return smoothly(input, factor);
+  return upscaleWithModel(input, factor, status, asker).catch((error) => {
+    // Looked back at: as large, without what no one kept.
+    if (error !== NOT_KEPT) throw error;
+    asker?.answers.keptOnly?.smoothed?.();
+    return smoothly(input, factor);
+  });
 };

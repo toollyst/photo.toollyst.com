@@ -66,3 +66,6 @@ export type KnownAnswers = {
   /** Every one a step had, by its id: they are its own by their pixels, whichever model gave them. */
   keys: Readonly<Record<string, readonly string[]>>;
 };
+
+/** What a picture made of kept answers alone fails with when one it needs isn't kept: only a model could draw it. */
+export const MODEL_NOT_ASKED = 'What a model drew of it isn’t kept.';

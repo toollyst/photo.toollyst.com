@@ -3,6 +3,7 @@ import type { Size } from '../core/types';
 import {
   type AnswerLook,
   type KnownAnswers,
+  MODEL_NOT_ASKED,
   type StepAnswer,
   slotOf,
 } from './kept-answer';
@@ -33,7 +34,18 @@ export type Answering = {
   by?: string;
   /** What `Work.seen` is, while there is one. */
   seen?: AnswerLook;
+  /**
+   * No model is asked: a picture looked back at, or painted back, is made of
+   * what is kept (`NOT_KEPT` when something isn't).
+   */
+  keptOnly?: {
+    /** Hears that an enlarging was drawn without its model, nothing kept of it. */
+    smoothed?: () => void;
+  };
 };
+
+/** Thrown where only a model could go on, and none is to be asked (`Answering.keptOnly`): the picture can't be drawn. */
+export const NOT_KEPT = new Error(MODEL_NOT_ASKED);
 
 /** Who asks: a step as it is drawn, of a picture. */
 export type Asker = {
@@ -109,7 +121,7 @@ export async function* keysFor(
     if (key.startsWith(`${kind}-`) && key.endsWith(`-${rest}`)) yield key;
   }
   const model = await modelOf(item).catch(() => {
-    throw new Error(missing);
+    throw asker?.answers.keptOnly ? NOT_KEPT : new Error(missing);
   });
   yield `${kind}-${model}-${rest}`;
 }
@@ -139,7 +151,7 @@ export type Keeping<T> = {
 /** What models are working out now, by the key it will have. */
 const atWork = new Map<string, Promise<unknown>>();
 
-/** The answer to `question`: one kept, or `ask`ed of the model now, once for all who want it, and kept. */
+/** The answer to `question`: one kept, or `ask`ed of the model now, once for all who want it, and kept. Throws `NOT_KEPT` instead of asking when none is to be asked. */
 export async function answered<T>(
   question: Question,
   asker: Asker | undefined,
@@ -155,6 +167,7 @@ export async function answered<T>(
     tellUsed(question, key, asker);
     return kept;
   }
+  if (asker?.answers.keptOnly) throw NOT_KEPT;
   let working = atWork.get(last) as Promise<T> | undefined;
   if (!working) {
     working = ask();

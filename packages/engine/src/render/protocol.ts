@@ -316,6 +316,16 @@ export type BakeReport = {
   frame: Size;
 };
 
+/** What a `bake` replies with. */
+export type BakeReply = {
+  /** Null when the steps draw nothing. */
+  report: BakeReport | null;
+  /** The steps that couldn't be drawn: the pixels are without them. */
+  failed: StepFailure[];
+  /** With `known`: an enlarging was drawn without its model, nothing being kept of it. */
+  smoothed?: true;
+};
+
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});
 
@@ -440,6 +450,12 @@ export type WorkerRequest =
       clear: boolean;
       /** Keeps only what is inside this area (a copy of a selection). */
       area?: AreaJob;
+      /**
+       * What of models' answers the photo keeps is known for these steps:
+       * no model is asked. One that isn't kept fails it
+       * (`MODEL_NOT_ASKED`), an enlarging is drawn without it (`Baked`).
+       */
+      known?: KnownAnswers;
     }
   /**
    * Draws an area selection over its whole picture, as a mask, and
@@ -549,9 +565,19 @@ export type WorkerRequest =
   /**
    * The photo as these steps would make it, without running them
    * (`look.ts`): replies with the picture, at the preview's size on a large
-   * photo. A run that starts meanwhile makes it fail.
+   * photo unless asked for in `full`. A run that starts meanwhile makes it
+   * fail, and so does a model's answer that isn't kept when no model is to
+   * be asked (`keptOnly`, `MODEL_NOT_ASKED`).
    */
-  | { type: 'look'; id: number; photoId: string; steps: StepJob[] }
+  | {
+      type: 'look';
+      id: number;
+      photoId: string;
+      steps: StepJob[];
+      ask: { known?: KnownAnswers; keptOnly?: boolean; full?: boolean };
+    }
+  /** No one waits for a `look` any more: what is left of it isn't drawn. */
+  | { type: 'look-leave'; id: number }
   /**
    * The picture a trace looks at (`job`), after the run in progress:
    * replies with its RGBA bytes (`PixelBytes`, handed over), which the

@@ -25,6 +25,7 @@ import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import type {
   AreaJob,
   AreaReport,
+  BakeReply,
   BakeReport,
   BenchEngine,
   BenchResult,
@@ -618,11 +619,31 @@ export const renderEngine = {
   /**
    * The photo as other steps would make it (a LUT looked at before it is
    * put on), without running them: what the photo has stays as it is. At
-   * the preview's size on a large photo. Rejects when a run starts
-   * meanwhile. Close the picture when done.
+   * the preview's size on a large photo, unless `full`. Rejects when a run
+   * starts meanwhile, or, asked for with `keptOnly`, where a model's answer
+   * it needs isn't kept (`MODEL_NOT_ASKED`). Close the picture when done.
    */
-  look(photoId: string, steps: StepJob[]): Promise<ImageBitmap> {
-    return ask((id) => ({ type: 'look', id, photoId, steps }));
+  look(
+    photoId: string,
+    steps: StepJob[],
+    {
+      signal,
+      ...how
+    }: Extract<WorkerRequest, { type: 'look' }>['ask'] & {
+      /** Stops it: what is left of it isn't drawn, and it rejects. */
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<ImageBitmap> {
+    let leave = () => {};
+    const asked = ask<ImageBitmap>((id) => {
+      leave = () => post({ type: 'look-leave', id });
+      return { type: 'look', id, photoId, steps, ask: how };
+    });
+    if (signal?.aborted) leave();
+    else signal?.addEventListener('abort', leave, { once: true });
+    const done = () => signal?.removeEventListener('abort', leave);
+    asked.then(done, done);
+    return asked;
   },
 
   /**
@@ -841,7 +862,9 @@ export const renderEngine = {
   /**
    * Draws steps into pixels of their own, at full size: `draw` over the
    * result of `under` (the photo's steps below them), or over a clear
-   * picture when `clear`. Null when they draw nothing.
+   * picture when `clear`. Null when they draw nothing. With `known` it is a
+   * moment the photo was at, drawn without asking a model
+   * (`MODEL_NOT_ASKED`).
    */
   bake: (
     photoId: string,
@@ -850,11 +873,19 @@ export const renderEngine = {
       draw,
       clear,
       area,
-    }: { under: StepJob[]; draw: StepJob[]; clear: boolean; area?: AreaJob },
+      known,
+    }: {
+      under: StepJob[];
+      draw: StepJob[];
+      clear: boolean;
+      area?: AreaJob;
+      /** What of models' answers the photo keeps is known for these steps: none is asked again. */
+      known?: KnownAnswers;
+    },
     /** Hears the steps that couldn't be drawn: the pixels are without them. */
     onFailed?: (failed: StepFailure[]) => void,
-  ) =>
-    ask<{ report: BakeReport | null; failed: StepFailure[] }>((id) => ({
+  ): Promise<(BakeReport & Pick<BakeReply, 'smoothed'>) | null> =>
+    ask<BakeReply>((id) => ({
       type: 'bake',
       id,
       photoId,
@@ -862,9 +893,10 @@ export const renderEngine = {
       draw,
       clear,
       ...(area ? { area } : {}),
-    })).then(({ report, failed }) => {
+      ...(known ? { known } : {}),
+    })).then(({ report, failed, smoothed }) => {
       if (failed.length) onFailed?.(failed);
-      return report;
+      return report && { ...report, ...(smoothed ? { smoothed } : {}) };
     }),
 
   /**

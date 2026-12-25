@@ -2,7 +2,7 @@ import { hashString, stableStringify } from '../core/hash';
 import { lessNoise, type PhotoNoise } from '../selection/edging/noise';
 import { noiseIn } from './area-edge';
 import { reading } from './cache';
-import { lookOf } from './look';
+import { pictureOf } from './look';
 import { chainsOf } from './pipeline';
 import type { NoiseJob, SampledJob, StepJob } from './protocol';
 import type { PhotoState, Work } from './state';
@@ -57,7 +57,7 @@ export async function noiseSeen(
     const noise = await keptNoise(
       `${own} ${chainsOf(from.under).at(-1)}`,
       async () => {
-        const whole = await lookOf(photo, from.under, work);
+        const { bitmap: whole } = await pictureOf(photo, from.under, work);
         try {
           return await reading([whole], () => noiseIn(whole));
         } finally {

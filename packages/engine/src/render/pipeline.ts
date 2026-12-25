@@ -15,7 +15,7 @@ import { renderers } from '../layers/renderers';
 import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
-import { APART, UNDER } from './answering';
+import { APART, NOT_KEPT, UNDER } from './answering';
 import { assetPixels } from './assets';
 import {
   blendOver,
@@ -206,8 +206,8 @@ export async function computeStep(
     };
   } catch (error) {
     if (current !== input) current.close();
-    // Replaced, not failed: nothing to show.
-    if (error === STALE) throw error;
+    // Replaced, not failed: nothing to show. Or not to be drawn at all.
+    if (error === STALE || error === NOT_KEPT) throw error;
     return {
       bitmap: input,
       settings: inherited,
@@ -766,7 +766,7 @@ export async function computeBoard(
   } catch (failed) {
     letGoOf(buffer.bitmap);
     // Replaced meanwhile, not failed: whoever still wants it takes it up.
-    if (failed === STALE) throw STALE;
+    if (failed === STALE || failed === NOT_KEPT) throw failed;
     // As a step whose mask fails: the board shows its error, not itself.
     work.failed?.(first.id, message(failed));
     return {

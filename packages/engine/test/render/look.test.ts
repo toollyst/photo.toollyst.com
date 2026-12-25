@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LayerRenderer } from '../../src/layers/define';
 import { renderers } from '../../src/layers/renderers';
-import { lookOf } from '../../src/render/look';
+import { answered } from '../../src/render/answering';
+import { MODEL_NOT_ASKED } from '../../src/render/kept-answer';
+import { lookOf, pictureOf } from '../../src/render/look';
 import type { StepJob } from '../../src/render/protocol';
 import { run } from '../../src/render/run';
 import { type PhotoState, photos, STALE } from '../../src/render/state';
@@ -208,5 +210,82 @@ describe('the photo with other steps than it has', () => {
     await expect(look).rejects.toBe(STALE);
     expect(calls).toEqual(['lut']);
     expect(bitmaps.every(({ closed }) => closed)).toBe(true);
+  });
+
+  it('stops at the next layer once no one waits for it', async () => {
+    const photo = await opened([step('adjust')]);
+    let go = () => {};
+    gate = new Promise((resolve) => {
+      go = resolve;
+    });
+    let waiting = true;
+    const look = lookOf(photo, [step('adjust'), lut('B'), step('vignette')], {
+      wanted: () => waiting,
+    });
+    await new Promise((done) => setTimeout(done, 0));
+    waiting = false;
+    go();
+    await expect(look).rejects.toBe(STALE);
+    expect(calls).toEqual(['lut']);
+  });
+
+  it('is as large as the photo when it is to be', async () => {
+    const photo = await opened([step('adjust')], 4000);
+    const look = await lookOf(photo, [step('adjust'), lut('B')], {
+      full: true,
+    });
+    expect(look.width).toBe(4000);
+    expect(made(look)).toBe('photo>adjust>lutB');
+  });
+
+  it('fails as a whole where only a model could draw a layer, when none is to be asked', async () => {
+    const photo = await opened([step('adjust')]);
+    renderers.lut = (async (_input: ImageBitmap, _props: never, { asker }) =>
+      answered(
+        {
+          kind: 'sky',
+          item: 'sky',
+          on: { width: 40, height: 40 },
+          hash: async () => 'aa',
+          missing: 'No sky model.',
+        },
+        asker,
+        { read: async () => null, keep: () => {} },
+        async () => {
+          throw new Error('Asked.');
+        },
+      )) as LayerRenderer<never> as never;
+    const steps = [step('adjust'), lut('B'), step('vignette')];
+    await expect(lookOf(photo, steps, { keptOnly: true })).rejects.toThrow(
+      MODEL_NOT_ASKED,
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it('asks for the photo’s own picture and what is under the layers as it is then', async () => {
+    const photo = await opened([step('adjust'), step('vignette')]);
+    const mine = (job: StepJob): StepJob => ({ ...job, photoSide: true });
+    const seen: string[] = [];
+    renderers.vignette = (async (
+      input: ImageBitmap,
+      _props: never,
+      { scene },
+    ) => {
+      await scene?.own(async (own) => {
+        seen.push(made(own));
+      });
+      return input;
+    }) as LayerRenderer<never> as never;
+    // The photo's own side isn't the run's: drawn here, and read by the layer over it.
+    const { bitmap } = await pictureOf(
+      photo,
+      [mine(lut('B')), step('adjust'), step('vignette')],
+      { live: () => true, status: () => {} },
+    );
+    expect(seen).toEqual(['photo>lutB']);
+    expect(made(bitmap)).toBe('photo>lutB>adjust');
+    expect(
+      bitmaps.filter(({ closed, made: of }) => !closed && of === 'photo>lutB'),
+    ).toEqual([]);
   });
 });

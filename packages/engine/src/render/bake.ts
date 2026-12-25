@@ -15,21 +15,17 @@ import { writePixelFile } from './files';
 import { drawnBoxOf } from './gpu/bounds';
 import { keepInsidePicture, maskAlphaIn } from './gpu/mask';
 import { closePicture, floatsOf, type Picture } from './gpu/picture';
+import type { KnownAnswers } from './kept-answer';
+import { asRun, pictureOf, tellFailed } from './look';
 import { keepInside } from './mask';
 import { noiseSeen } from './noise';
-import {
-  chainsOf,
-  compose,
-  drawOnClear,
-  failuresOf,
-  pixelsAt,
-} from './pipeline';
+import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type {
   AreaJob,
   AreaReport,
+  BakeReply,
   BakeReport,
   KnownEdge,
-  StepFailure,
   StepJob,
 } from './protocol';
 import { photoSideOf } from './scene';
@@ -50,8 +46,9 @@ import { pictureKey } from './stroke-cache';
 
 /**
  * The result of `under`, the steps at the bottom of the photo: the last
- * run's pixels when it ran the same steps, else drawn from the source (a
- * proposal that was never run). `owned` pixels are the caller's to close.
+ * run's pixels when it ran the same steps, else drawn over those of the
+ * steps it has (a proposal that was never run, the photo as it was at
+ * another moment). `owned` pixels are the caller's to close.
  */
 export async function underOf(
   photo: PhotoState,
@@ -65,34 +62,15 @@ export async function underOf(
     };
   }
   const index = under.length - 1;
-  // The run's own steps say when they were tried again; a plan's don't.
-  const asRun = under.map((job, i) => {
-    const attempt = photo.jobs[i]?.attempt;
-    return attempt ? { ...job, attempt } : job;
-  });
   if (
     photo.jobs[index]?.id === under[index].id &&
-    photo.chains[index] === chainsOf(asRun)[index]
+    photo.chains[index] === chainsOf(asRun(photo, under))[index]
   ) {
     const node = await pixelsAt(photo, index, work);
-    if (work.failed) {
-      // Drawn by the run, which said what it couldn't draw.
-      const ids = new Set(under.map((job) => job.id));
-      for (const { stepId, why } of failuresOf(photo)) {
-        if (ids.has(stepId)) work.failed(stepId, why);
-      }
-    }
+    tellFailed(photo, under, work);
     return { node, owned: false };
   }
-  const source = await sourceOf(photo);
-  const node = await reading([source], () =>
-    compose(
-      { bitmap: source, settings: NO_SETTINGS },
-      under,
-      sceneIn(photo, under, work),
-    ),
-  );
-  return { node, owned: node.bitmap !== source };
+  return { node: await pictureOf(photo, under, work), owned: true };
 }
 
 /** The photo steps are drawn in from its first, apart from its run, as `Work.scene`. */
@@ -353,17 +331,36 @@ export async function bake(
   draw: StepJob[],
   clear: boolean,
   area?: AreaJob,
-): Promise<{ report: BakeReport | null; failed: StepFailure[] }> {
+  /** What of models' answers the photo keeps is known for these steps: no model is asked again (`NOT_KEPT`). */
+  known?: KnownAnswers,
+): Promise<BakeReply> {
   const failures = new Map<string, string>();
+  let smoothed = false;
   const work: Work = {
     live: () => !photo.dropped,
     status: () => {},
     failed: (stepId, why) => failures.set(stepId, why),
+    ...(known
+      ? {
+          answers: {
+            photo,
+            size: 'full',
+            known: () => known,
+            used: () => {},
+            keptOnly: {
+              smoothed: () => {
+                smoothed = true;
+              },
+            },
+          },
+        }
+      : {}),
   };
   const report = await bakeWith(photo, under, draw, clear, area, work);
   return {
     report,
     failed: [...failures].map(([stepId, why]) => ({ stepId, why })),
+    ...(smoothed ? { smoothed } : {}),
   };
 }
 

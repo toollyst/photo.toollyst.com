@@ -135,6 +135,9 @@ function startScratch(config: EngineConfig['scratch']) {
   );
 }
 
+/** Pictures of the photo with other steps that are still waited for, by request. */
+const looks = new Set<number>();
+
 function photoFor(photoId: string): PhotoState {
   const photo = photos.get(photoId);
   if (!photo) throw new Error('This photo is not open.');
@@ -225,7 +228,8 @@ scope.onmessage = ({ data }) => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so its pixels can be used.
         await photo.queue;
-        return bake(photo, data.under, data.draw, data.clear, data.area);
+        const { under, draw, clear, area, known } = data;
+        return bake(photo, under, draw, clear, area, known);
       });
       break;
     case 'area':
@@ -344,9 +348,20 @@ scope.onmessage = ({ data }) => {
       );
       break;
     case 'look':
-      void reply(data.id, async () =>
-        lookOf(photoFor(data.photoId), data.steps),
-      );
+      looks.add(data.id);
+      void reply(data.id, async () => {
+        try {
+          return await lookOf(photoFor(data.photoId), data.steps, {
+            ...data.ask,
+            wanted: () => looks.has(data.id),
+          });
+        } finally {
+          looks.delete(data.id);
+        }
+      });
+      break;
+    case 'look-leave':
+      looks.delete(data.id);
       break;
     case 'trace-picture':
       void reply(
