@@ -34,26 +34,92 @@ export type MaskLevels = {
   full: boolean;
 };
 
-/** The box round what is found, a row after another. */
-class Bounds {
-  private left = Number.POSITIVE_INFINITY;
-  private right = -1;
-  private top = -1;
-  private bottom = -1;
+/** Every byte of a word in. */
+const ALL_IN = 0x01010101;
 
-  row(y: number, from: number, to: number) {
-    if (from < this.left) this.left = from;
-    if (to > this.right) this.right = to;
-    if (this.top < 0) this.top = y;
-    this.bottom = y;
+/** Whether each pixel is in or out, in its place in the mask; four at once. */
+function marked(mask: Uint8Array) {
+  let p = 0;
+  if (mask.byteOffset % 4 === 0) {
+    const words = new Uint32Array(
+      mask.buffer,
+      mask.byteOffset,
+      mask.length >> 2,
+    );
+    for (let i = 0; i < words.length; i++) {
+      const on = (words[i] >>> 7) & ALL_IN;
+      words[i] = (on * IN) | ((on ^ ALL_IN) * OUT);
+    }
+    p = words.length * 4;
   }
+  for (; p < mask.length; p++) mask[p] = mask[p] >= 128 ? IN : OUT;
+}
 
-  get box(): Rect | null {
-    const { left, right, top, bottom } = this;
-    return right < 0
-      ? null
-      : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+/** The level over one that is `w` × `h`. */
+function levelOver(under: Uint8Array, w: number, h: number): Uint8Array {
+  const [across, down] = [Math.ceil(w / 2), Math.ceil(h / 2)];
+  const over = new Uint8Array(across * down);
+  if (w % 4 === 0 && under.byteOffset % 4 === 0) {
+    // Four squares of a row and four under them make two, at once.
+    const four = new Uint32Array(under.buffer, under.byteOffset, (w * h) / 4);
+    const two = new Uint16Array(over.buffer);
+    const long = w / 4;
+    for (let y = 0; y < down; y++) {
+      const a = 2 * y * long;
+      const b = 2 * y + 1 < h ? a + long : a;
+      const at = y * long;
+      for (let x = 0; x < long; x++) {
+        const rows = four[a + x] | four[b + x];
+        const pairs = rows | (rows >>> 8);
+        two[at + x] = (pairs & 0xff) | ((pairs >>> 8) & 0xff00);
+      }
+    }
+    return over;
   }
+  for (let y = 0; y < down; y++) {
+    const a = 2 * y * w;
+    const b = 2 * y + 1 < h ? a + w : a;
+    const at = y * across;
+    for (let x = 0; x < w >> 1; x++) {
+      const i = 2 * x;
+      over[at + x] =
+        under[a + i] | under[a + i + 1] | under[b + i] | under[b + i + 1];
+    }
+    if (w & 1) over[at + across - 1] = under[a + w - 1] | under[b + w - 1];
+  }
+  return over;
+}
+
+/** The box round what is in, or out: each side looked for from the largest squares down, in one of two each time. */
+function boxOf(
+  levels: readonly Uint8Array[],
+  width: number,
+  height: number,
+  what: number,
+): Rect | null {
+  if (!(levels[levels.length - 1][0] & what)) return null;
+  let [left, right, top, bottom] = [0, 0, 0, 0];
+  for (let k = levels.length - 2; k >= 0; k--) {
+    const level = levels[k];
+    const w = Math.ceil(width / 2 ** k);
+    const h = Math.ceil(height / 2 ** k);
+    const inColumn = (x: number) => {
+      for (let p = x; p < level.length; p += w)
+        if (level[p] & what) return true;
+      return false;
+    };
+    const inRow = (y: number) => {
+      for (let p = y * w, end = p + w; p < end; p++) {
+        if (level[p] & what) return true;
+      }
+      return false;
+    };
+    left = 2 * left + (inColumn(2 * left) ? 0 : 1);
+    right = 2 * right + (2 * right + 1 < w && inColumn(2 * right + 1) ? 1 : 0);
+    top = 2 * top + (inRow(2 * top) ? 0 : 1);
+    bottom = 2 * bottom + (2 * bottom + 1 < h && inRow(2 * bottom + 1) ? 1 : 0);
+  }
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
 /** Reads a mask, a byte a pixel (0 none of it, 255 all of it); `mask` is taken over. */
@@ -63,52 +129,19 @@ export function maskLevels(
   height: number,
 ): MaskLevels {
   const first = new Uint8Array(mask.buffer, mask.byteOffset, mask.byteLength);
-  const [within, without] = [new Bounds(), new Bounds()];
-  for (let y = 0, p = 0; y < height; y++) {
-    let from = -1;
-    let to = -1;
-    let [out, last] = [-1, -1];
-    for (let x = 0; x < width; x++, p++) {
-      if (first[p] >= 128) {
-        first[p] = IN;
-        if (from < 0) from = x;
-        to = x;
-      } else {
-        first[p] = OUT;
-        if (out < 0) out = x;
-        last = x;
-      }
-    }
-    if (to >= 0) within.row(y, from, to);
-    if (last >= 0) without.row(y, out, last);
-  }
+  marked(first);
   const levels = [first];
-  let [w, h] = [width, height];
-  while (w > 1 || h > 1) {
-    const under = levels[levels.length - 1];
-    const [across, down] = [Math.ceil(w / 2), Math.ceil(h / 2)];
-    const over = new Uint8Array(across * down);
-    for (let y = 0; y < down; y++) {
-      const a = 2 * y * w;
-      const b = 2 * y + 1 < h ? a + w : a;
-      const at = y * across;
-      for (let x = 0; x < w >> 1; x++) {
-        const i = 2 * x;
-        over[at + x] =
-          under[a + i] | under[a + i + 1] | under[b + i] | under[b + i + 1];
-      }
-      if (w & 1) over[at + across - 1] = under[a + w - 1] | under[b + w - 1];
-    }
-    levels.push(over);
-    [w, h] = [across, down];
+  for (let [w, h] = [width, height]; w > 1 || h > 1; ) {
+    levels.push(levelOver(levels[levels.length - 1], w, h));
+    [w, h] = [Math.ceil(w / 2), Math.ceil(h / 2)];
   }
   return {
     width,
     height,
     levels,
     full: levels[levels.length - 1][0] === IN,
-    bounds: within.box,
-    outside: without.box,
+    bounds: boxOf(levels, width, height, IN),
+    outside: boxOf(levels, width, height, OUT),
   };
 }
 

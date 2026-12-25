@@ -60,6 +60,53 @@ describe('a mask’s levels', () => {
     expect([none.full, none.bounds]).toEqual([false, null]);
   });
 
+  it('are told four pixels at once as they are one by one, with the boxes round what is in and out', () => {
+    let seed = 11;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed;
+    };
+    for (const [width, height] of [
+      [16, 9],
+      [24, 5],
+      [12, 1],
+      [4, 13],
+      [7, 6],
+      [1, 5],
+    ]) {
+      // Few in, then few out, so the boxes are not the whole of it.
+      for (const few of [0, 255]) {
+        const data = Uint8Array.from({ length: width * height + 1 }, () =>
+          random() % 17 ? few : [127, 128, 255 - few][random() % 3],
+        );
+        const pixels = data.slice(1);
+        const one = maskLevels(pixels.slice(), width, height);
+        // Not where a word begins, it is read byte by byte.
+        const other = maskLevels(data.subarray(1), width, height);
+        expect(one).toEqual({
+          ...other,
+          levels: other.levels.map((l) => l.slice()),
+        });
+        const boxOf = (is: (value: number) => boolean) => {
+          const at = [...pixels].flatMap((v, p) =>
+            is(v) ? [[p % width, Math.floor(p / width)]] : [],
+          );
+          if (!at.length) return null;
+          const [xs, ys] = [at.map(([x]) => x), at.map(([, y]) => y)];
+          const [x, y] = [Math.min(...xs), Math.min(...ys)];
+          return {
+            x,
+            y,
+            width: Math.max(...xs) - x + 1,
+            height: Math.max(...ys) - y + 1,
+          };
+        };
+        expect(one.bounds).toEqual(boxOf((v) => v >= 128));
+        expect(one.outside).toEqual(boxOf((v) => v < 128));
+      }
+    }
+  });
+
   it('say of every square whether some of it is in and some out, whatever the size', () => {
     let seed = 7;
     const random = () => {

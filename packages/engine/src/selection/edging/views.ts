@@ -76,6 +76,11 @@ export function seenWhole(
   );
   const first = Math.floor(ends[0]);
   const last = Math.min(width, Math.ceil(ends[view.width]));
+  // The pixel each of them ends in, and how much of that one is before it.
+  const into = Int32Array.from(ends, (end) =>
+    Math.min(last - 1, Math.floor(end)),
+  );
+  const part = Float64Array.from(ends, (end, i) => end - into[i]);
   const sums = new Float64Array(view.width);
   const row = new Float64Array(view.width);
   let read = -1;
@@ -90,13 +95,15 @@ export function seenWhole(
         const from = line * width;
         // Up to where each of them ends, all before it: one less another.
         let sum = 0;
-        let x = first;
+        let p = from + first;
         let before = 0;
         for (let i = 0; i <= view.width; i++) {
-          const end = ends[i];
-          const whole = Math.min(last - 1, Math.floor(end));
-          for (; x < whole; x++) sum += mask[from + x];
-          const upTo = sum + mask[from + whole] * (end - whole);
+          const end = from + into[i];
+          for (; p + 4 <= end; p += 4) {
+            sum += mask[p] + mask[p + 1] + mask[p + 2] + mask[p + 3];
+          }
+          for (; p < end; p++) sum += mask[p];
+          const upTo = sum + mask[end] * part[i];
           if (i) row[i - 1] = upTo - before;
           before = upTo;
         }
