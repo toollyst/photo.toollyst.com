@@ -195,13 +195,19 @@ export class OverPicture<Wanted extends Over> {
     this.busy = true;
     this.rested = rested;
     const on = this.front === 0 ? 1 : 0;
-    const there = await this.drawing.draw(
+    const { signal } = rested ?? { signal: null };
+    const drawing = this.drawing.draw(
       on,
       wanted,
       view.edge,
       view.ratio,
-      rested?.signal ?? null,
+      signal,
     );
+    // Left for what the hand wants now, it isn't waited for: that is drawn
+    // after it, on the same canvas, which doesn't show.
+    const there = await (signal
+      ? Promise.race([drawing, givenUp(signal)])
+      : drawing);
     this.busy = false;
     this.rested = null;
     if (this.closed) return;
@@ -276,6 +282,11 @@ export class OverPicture<Wanted extends Over> {
       : 'there';
   }
 }
+
+const givenUp = (signal: AbortSignal) =>
+  new Promise<false>((leave) => {
+    signal.addEventListener('abort', () => leave(false), { once: true });
+  });
 
 const nameOf = (wanted: Over, view: EdgeView) =>
   `${wanted.name} ${JSON.stringify(view)}`;
