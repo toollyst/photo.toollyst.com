@@ -5,7 +5,10 @@ import { lensBlur } from '../../src/filters/blurs';
 import { depthAmount, sharpKeptLevels } from '../../src/filters/depth-blur';
 import { fromPlanes, toPlanes } from '../../src/filters/planes';
 import { type DepthMap, depthOn } from '../../src/selection/depth';
-import { depthByColor } from '../../src/selection/edging/guided-all';
+import {
+  depthByColor,
+  guidedDepth,
+} from '../../src/selection/edging/guided-all';
 import { finish } from '../../src/selection/edging/plane';
 import * as scenes from './depth-scenes';
 import { boxesOf } from './depth-scenes';
@@ -28,10 +31,9 @@ function amountOf(
   height: number,
   map: DepthMap,
   zone: Zone,
+  finer = depthByColor,
 ) {
-  const fine = finish(
-    depthByColor(map, { width, height }, boxesOf(data, width)),
-  );
+  const fine = finish(finer(map, { width, height }, boxesOf(data, width)));
   return depthAmount({ fine, map }, null, width, height, zone);
 }
 
@@ -130,6 +132,20 @@ describe('a floor going away under a disc', () => {
       expect(now.uneven).toBeLessThanOrEqual(0.03);
     },
   );
+});
+
+describe('hairs a pixel wide over the skin before a bright wall', () => {
+  it('neither tear the edge of what is in focus nor leave specks of it', () => {
+    const { data, width, height, map, torn } = scenes.skin();
+    const zone = { focus: 10, range: 15, fade: 30 };
+    const by = (finer: typeof depthByColor) =>
+      torn(amountOf(data, width, height, map, zone, finer));
+    // By the map alone nothing is torn; by the colors alone hundreds of pixels are.
+    expect(torn(depthBlurMask(map, width, height, zone))).toBe(0);
+    const grainy = by(guidedDepth);
+    expect(grainy).toBeGreaterThan(500);
+    expect(by(depthByColor)).toBeLessThan(grainy / 50);
+  });
 });
 
 describe('where all of it is as blurred', () => {

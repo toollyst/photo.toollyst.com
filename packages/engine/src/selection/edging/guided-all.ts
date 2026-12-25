@@ -2,6 +2,7 @@ import type { Size } from '../../core/types';
 import { type DepthMap, depthAt } from '../depth';
 import { Cells, FULL, PER_CELL, SIDE } from './cells';
 import { type CellGrid, cellsRound, guidedLines, ontoPixels } from './guided';
+import { medianRound } from './median';
 import { PixelBlocks } from './pixels';
 import type { ReadPixels, Steps } from './plane';
 import { cellsFor, EPS } from './radius';
@@ -13,10 +14,18 @@ import { cellsFor, EPS } from './radius';
  * It is the depth itself that is found again, not what is made of it, so a
  * floor going away goes away as slowly as it did, and it is done once for a
  * picture whatever is in focus.
+ *
+ * The colors' own grain comes with them: a hair over skin is another depth
+ * than the skin, and what is in focus tears at its edge into specks. So each
+ * pixel then takes the middle one of the depths round it, a cell of the map
+ * far, one way everywhere too.
  */
 
 /** How far round a pixel its colors are looked at, in cells of the map. */
 const REACH = 4;
+
+/** The least pixels round one the middle depth is taken of. */
+const LEAST_ROUND = 2;
 
 /** A picture's depth at each of its pixels: a word, `FULL` for 100. */
 export type FineDepth = Size & { data: Uint16Array };
@@ -82,17 +91,31 @@ class DepthCells implements CellGrid {
 /** A tile worked out at once, in pixels: as the picture is read. */
 const TILE = 512;
 
-/** The map as fine as the picture is, a tile at a time. `read` hands over its pixels. */
+/** How many of the picture's pixels a side a cell of the map is. */
+const cellSide = (map: DepthMap, { width, height }: Size) =>
+  Math.max(width / map.width, height / map.height);
+
+/** The map as fine as the picture is. `read` hands over its pixels. */
 export function* depthByColor(
+  map: DepthMap,
+  size: Size,
+  read: ReadPixels,
+): Steps<FineDepth> {
+  const fine = yield* guidedDepth(map, size, read);
+  const radius = Math.max(LEAST_ROUND, Math.round(cellSide(map, size)));
+  yield* medianRound(fine.data, size, radius);
+  return fine;
+}
+
+/** The map as the colors alone say, their grain still in it, a tile at a time. */
+export function* guidedDepth(
   map: DepthMap,
   size: Size,
   read: ReadPixels,
 ): Steps<FineDepth> {
   const { width, height } = size;
   const pixels = new PixelBlocks(size, read);
-  const { cell, reach } = cellsFor(
-    REACH * Math.max(width / map.width, height / map.height),
-  );
+  const { cell, reach } = cellsFor(REACH * cellSide(map, size));
   // What is in is the depth, put in as each block is made: no mask is read.
   const colors = new Cells(pixels, () => {}, cell);
   const cells = new DepthCells(colors, map, size);

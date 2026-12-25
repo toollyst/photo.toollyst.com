@@ -161,6 +161,79 @@ export function floor() {
   return { data, width, height, map, along };
 }
 
+/** Sharp to the eye: less of the blur than this. */
+const SHARP = 0.12;
+
+/**
+ * Dark hair, a strip of skin and a bright wall, hairs a pixel wide crossing
+ * the skin. The map, `cell` pixels a cell, knows only the head's outline,
+ * and that two cells too far in, as a model often does: on the strip that
+ * is left the colors have to say, and a hair's say something else.
+ */
+export function skin(cell = 6) {
+  const [across, down] = [250, 167];
+  const [width, height] = [across * cell, down * cell];
+  let r = 7;
+  const random = () => {
+    r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff;
+    return r / 0x7fffffff;
+  };
+  const away = (x: number, y: number) =>
+    x - width * (0.62 + 0.04 * Math.sin((y / height) * 9));
+  const [hair, face, strand, wall] = [35, 150, 90, 225];
+  const light = new Uint8Array(width * height);
+  for (let y = 0, p = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, p++) {
+      const d = away(x, y);
+      light[p] = d >= 0 ? wall : d < -20 * cell ? hair : face;
+    }
+  }
+  for (let k = 0; k < height / 5; k++) {
+    let y = random() * height;
+    let slope = (random() - 0.5) * 1.4;
+    for (let x = Math.round(width * 0.58) - 140; away(x, y) < 0; x += 0.25) {
+      y += slope * 0.25;
+      slope += (random() - 0.5) * 0.04;
+      const p = Math.round(y) * width + Math.round(x);
+      if (light[p] === face) light[p] = strand;
+    }
+  }
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (const [p, v] of light.entries()) {
+    data.set(v === wall ? [v, v, v] : [v, v * 0.85, v * 0.75], p * 4);
+    data[p * 4 + 3] = 255;
+  }
+  const map: DepthMap = {
+    width: across,
+    height: down,
+    data: new Float32Array(across * down),
+  };
+  for (let y = 0; y < down; y++) {
+    for (let x = 0; x < across; x++) {
+      const share = away((x + 0.5) * cell, (y + 0.5) * cell) / (2 * cell) + 1.5;
+      map.data[y * across + x] = 10 + 90 * Math.min(1, Math.max(0, share));
+    }
+  }
+  /** Pixels sharp where most of the 5 × 5 round them is not, or the other way: a torn edge, specks. */
+  const torn = (amount: Float32Array) => {
+    let many = 0;
+    for (let y = 2; y < height - 2; y++) {
+      for (let x = 2; x < width - 2; x++) {
+        let round = 0;
+        for (let j = -2; j <= 2; j++) {
+          for (let i = -2; i <= 2; i++) {
+            if (amount[(y + j) * width + x + i] < SHARP) round++;
+          }
+        }
+        const own = amount[y * width + x] < SHARP;
+        if (own ? round <= 9 : round >= 16) many++;
+      }
+    }
+    return many;
+  };
+  return { data, width, height, map, torn };
+}
+
 /** Small lights in the dark. */
 export function lights() {
   const [width, height] = [120, 90];
