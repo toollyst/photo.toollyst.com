@@ -446,6 +446,12 @@ export type WorkerRequest =
   /** Counts a node's picture as the worker has it (`histogram.ts`): replies with a CountReport. */
   | { type: 'count'; id: number; photoId: string; ask: CountAsk }
   /**
+   * The photo as these steps would make it, without running them
+   * (`look.ts`): replies with the picture, at the preview's size on a large
+   * photo. A run that starts meanwhile makes it fail.
+   */
+  | { type: 'look'; id: number; photoId: string; steps: StepJob[] }
+  /**
    * The picture a trace looks at (`job`), after the run in progress:
    * replies with its RGBA bytes (`PixelBytes`, handed over), which the
    * window hands the trace worker.

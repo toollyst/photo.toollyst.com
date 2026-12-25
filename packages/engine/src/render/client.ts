@@ -2,6 +2,7 @@ import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
 import type { FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
+import type { ReadLut } from '../lut-worker/protocol';
 import type {
   FaceRuntime,
   FoundFace,
@@ -14,6 +15,7 @@ import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
+import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import type {
   AreaJob,
@@ -52,7 +54,9 @@ import { fileWorkerCount, WorkerPool } from './worker-pool';
  * layers reach it over a port of their own; the pixel files the render
  * worker writes and reads are deflated and inflated by the file workers,
  * over a port to each; Image Trace runs in the trace worker, which the
- * window holds itself so it can end a trace that is stopped (`tracer.ts`).
+ * window holds itself so it can end a trace that is stopped (`tracer.ts`);
+ * `.cube` files are read in the LUT worker, held the same way
+ * (`lut-reader.ts`).
  */
 
 export type RunHandlers = {
@@ -260,6 +264,15 @@ const tracer = new Tracer(
     new Worker(new URL('../trace-worker/worker.ts', import.meta.url), {
       type: 'module',
       name: 'photo-trace',
+    }),
+);
+
+/** The LUT worker: `.cube` files read on a thread of their own. */
+const luts = new LutReader(
+  () =>
+    new Worker(new URL('../lut-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'photo-luts',
     }),
 );
 
@@ -546,6 +559,24 @@ export const renderEngine = {
   count(photoId: string, asked: CountAsk): Promise<CountReport> {
     return ask((id) => ({ type: 'count', id, photoId, ask: asked }));
   },
+
+  /**
+   * The photo as other steps would make it (a LUT looked at before it is
+   * put on), without running them: what the photo has stays as it is. At
+   * the preview's size on a large photo. Rejects when a run starts
+   * meanwhile. Close the picture when done.
+   */
+  look(photoId: string, steps: StepJob[]): Promise<ImageBitmap> {
+    return ask((id) => ({ type: 'look', id, photoId, steps }));
+  },
+
+  /**
+   * A `.cube` file read off the window, in the LUT worker: its table's id,
+   * title and small table, the whole table too when asked. One at a time,
+   * `first` before the others that wait; `signal` stops it.
+   */
+  readLut: (file: Blob, options?: ReadLutOptions): Promise<ReadLut> =>
+    luts.read(file, options),
 
   /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {

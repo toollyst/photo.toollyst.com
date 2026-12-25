@@ -42,7 +42,7 @@ async function proxyOf(photo: PhotoState): Promise<ImageBitmap> {
 }
 
 /** The preview under step `index`: the proxy, or the step before's preview. */
-function previewBelow(
+export function previewBelow(
   photo: PhotoState,
   index: number,
   work: Work,

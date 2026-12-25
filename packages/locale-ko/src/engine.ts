@@ -1603,6 +1603,7 @@ export const engine: Messages = {
   'The lens database did not load.': '렌즈 데이터베이스를 불러오지 못했습니다.',
   'This LUT’s table is missing.': '이 LUT의 색 표가 없어졌습니다.',
   'This LUT’s table can’t be read.': '이 LUT의 색 표를 읽을 수 없습니다.',
+  'The reference photo can’t be found.': '기준 사진을 찾을 수 없습니다.',
   'These photos don’t overlap enough to stitch. Pick shots that share about a third of the scene.':
     '겹치는 부분이 적어 사진을 이어 붙일 수 없습니다. 장면이 3분의 1쯤 겹치는 사진을 고르세요.',
   'This pattern has no picture.': '이 패턴에 넣은 그림이 없습니다.',

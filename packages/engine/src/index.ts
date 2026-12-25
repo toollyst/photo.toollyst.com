@@ -405,6 +405,7 @@ export {
   readLutFile,
   sampleLut,
 } from './core/lut';
+export { readSmallLut, type SmallLut, tableOfSmallLut } from './core/lut-small';
 export {
   type AreaMeasure,
   areaMeasure,
@@ -990,6 +991,7 @@ export {
 } from './layers/three-d';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
+export type { ReadLut } from './lut-worker/protocol';
 export type { FoundFace } from './model-worker/protocol';
 export {
   BIREFNET_LITE,
@@ -1035,6 +1037,7 @@ export {
   writeCmykPdf,
   writePdf,
 } from './render/export/pdf-file';
+export { isLutStopped, type ReadLutOptions } from './render/lut-reader';
 export { MEMORY_PERCENT } from './render/memory-budget';
 export type {
   AreaDraw,

@@ -20,6 +20,7 @@ import {
 } from './files';
 import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
+import { lookOf } from './look';
 import { holdElsewhere } from './memory-budget';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type {
@@ -59,7 +60,8 @@ const gates = () => import('./bench-gates');
  * models, run in the model worker over a port, `onnx.ts`; pixel files,
  * written and read by the file workers over ports, and every other
  * Deflate on a file (the window's TIFFs, ZIPs and PDFs), `files.ts`; the
- * histogram, `histogram.ts`; the picture Image Trace looks at, `trace.ts` (the trace worker traces it).
+ * histogram, `histogram.ts`; the photo with other steps than it has,
+ * `look.ts`; the picture Image Trace looks at, `trace.ts` (the trace worker traces it).
  */
 
 const scope = self as unknown as {
@@ -296,6 +298,11 @@ scope.onmessage = ({ data }) => {
           const { marks } = value as CountReport;
           return marks ? [marks] : [];
         },
+      );
+      break;
+    case 'look':
+      void reply(data.id, async () =>
+        lookOf(photoFor(data.photoId), data.steps),
       );
       break;
     case 'trace-picture':

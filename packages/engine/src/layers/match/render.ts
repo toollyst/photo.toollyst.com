@@ -2,6 +2,7 @@ import { colorStats, matchColors } from '../../core/color-match';
 import type { Rect } from '../../core/types';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import { referenceOf } from './reference';
 import type { match } from './spec';
 
 /** Longer side of the copy a photo's colors are counted on: plenty for averages. */
@@ -37,7 +38,7 @@ export const renderMatch: LayerRenderer<typeof match.props> = (
 ) => {
   const [canvas, ctx] = createCanvas(input.width, input.height);
   ctx.drawImage(input, 0, 0);
-  const picture = props.photos[0] ? context.photo(props.photos[0]) : null;
+  const picture = referenceOf(props.photos, context.photo);
   if (!picture && !props.neutralize) return canvas;
   const own = colorStats(smallPixels(input, props.area), props.keepWhites);
   const taken = picture
