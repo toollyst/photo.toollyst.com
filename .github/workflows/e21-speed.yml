@@ -32,7 +32,8 @@ jobs:
       matrix:
         include:
           - { build: a, ref: a9c22fa0 }
-          - { build: b, ref: '' }
+          - { build: b, ref: 92079439 }
+          - { build: c, ref: '' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
@@ -58,7 +59,7 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { path: builds }
-      - run: for b in a b; do mv builds/web-$b apps/web/out-$b; done
+      - run: for b in a b c; do mv builds/web-$b apps/web/out-$b; done
       - run: mkdir -p "$OUT_E21"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage) | tee "$OUT_E21/machine.txt"
       - run: pnpm --filter @photo/web exec playwright install chromium
       - name: Measure
