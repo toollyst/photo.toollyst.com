@@ -417,6 +417,78 @@ describe('Select People', () => {
     ).toBe(false);
   });
 
+  it('draws each pixel between the four cells round it, whatever the size, as read one by one', () => {
+    let seed = 11;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const [gw, gh] = [9, 7];
+    const count = gw * gh;
+    const classes = Float32Array.from({ length: count * 6 }, () => {
+      const value = random();
+      return value < 0.3 ? 0 : value > 0.7 ? 1 : value;
+    });
+    const found = { width: gw, height: gh, classes, faces: [] };
+    const labels = Int32Array.from(
+      { length: count },
+      () => Math.floor(random() * 3) - 1,
+    );
+    const nobody = {
+      box: { x: 0, y: 0, width: 1, height: 1 },
+      face: null,
+    };
+    const people = { labels, persons: [nobody, nobody] };
+    /** The mask of planes, read a pixel at a time. */
+    const read = (
+      planes: number[],
+      person: number | null,
+      width: number,
+      height: number,
+    ) =>
+      Uint8ClampedArray.from({ length: width * height }, (_, i) => {
+        const [x, y] = [i % width, Math.floor(i / width)];
+        const cell =
+          Math.floor(((y + 0.5) * gh) / height) * gw +
+          Math.floor(((x + 0.5) * gw) / width);
+        if (person !== null && labels[cell] !== person) return 0;
+        const place = (at: number, size: number, cells: number) => {
+          const to = ((at + 0.5) * cells) / size - 0.5;
+          const kept = Math.min(cells - 1, Math.max(0, to));
+          const low = Math.floor(kept);
+          return [low, Math.min(cells - 1, low + 1), kept - low] as const;
+        };
+        const [x0, x1, fx] = place(x, width, gw);
+        const [y0, y1, fy] = place(y, height, gh);
+        const values = planes.map((k) => {
+          const at = (cx: number, cy: number) =>
+            classes[k * count + cy * gw + cx];
+          const value =
+            (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) +
+            (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy;
+          return k === 0 ? 1 - value : value;
+        });
+        return Math.round(Math.max(0, ...values) * 255);
+      });
+    const none = new Uint8ClampedArray(0);
+    for (const [width, height] of [
+      [40, 31],
+      [9, 7],
+      [5, 3],
+      [101, 2],
+    ]) {
+      for (const person of [null, 0, 1]) {
+        const drawn = (parts: Parameters<typeof peopleMask>[3]) =>
+          peopleMask(found, people, person, parts, none, width, height);
+        const at = `${width}×${height} ${person}`;
+        expect(drawn(['person']), at).toEqual(read([0], person, width, height));
+        expect(drawn(['hair', 'clothes']), at).toEqual(
+          read([1, 4], person, width, height),
+        );
+      }
+    }
+  });
+
   it('takes brows, eyes and lips from the face points, and teeth by their color', () => {
     const W = 200;
     const H = 200;

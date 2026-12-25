@@ -3,6 +3,7 @@ import {
   type Area,
   type AreaShape,
   renderEngine,
+  type SelectionMask,
   sameData,
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
@@ -224,11 +225,9 @@ const alone = (shape: AreaShape): Area => ({
   invert: false,
 });
 
-/** The shape a model finds, to see whether anything of it is there: what all but it is of, for the background. */
-const foundIn = (shape: AreaShape): AreaShape =>
-  shape.kind === 'area' && shape.area.invert && shape.area.parts.length === 1
-    ? shape.area.parts[0].shape
-    : shape;
+/** Whether nothing was found: of all but a thing (the background), when that is everything. */
+const isNone = (shape: AreaShape, { bounds, full }: SelectionMask) =>
+  shape.kind === 'area' && shape.area.invert ? full : !bounds;
 
 /** Whether two states of a photo show the same picture: what was found in one is there in the other. */
 const isSamePicture = (then: Photo, now: Photo) =>
@@ -272,7 +271,7 @@ async function look(
     return null;
   }
   // A color has the pixel it was picked at: only what a model finds may be nowhere.
-  const found = alone(foundIn(made.shape));
+  const found = alone(made.shape);
   const mask =
     made.shape.kind === 'color'
       ? null
@@ -286,7 +285,7 @@ async function look(
   }
   // Its own edit is no reason to drop it.
   now.drop();
-  if (mask && !mask.bounds) {
+  if (mask && isNone(made.shape, mask)) {
     selections.letGo(mask);
     sayNone(thing);
     return null;

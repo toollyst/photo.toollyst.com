@@ -29,6 +29,8 @@ export type SelectionMask = Size & {
   id: number;
   /** The box round what is in by half or more, in pixels; null when nothing is. */
   bounds: Rect | null;
+  /** Nothing is out. */
+  full: boolean;
 };
 
 /** A part of a photo's picture kept to find ways along its edges in, until let go. */
@@ -142,7 +144,7 @@ export class Selections {
   private async keep(made: Promise<MaskLevels>): Promise<SelectionMask> {
     const levels = await made;
     const id = this.nextId++;
-    const { width, height, bounds } = levels;
+    const { width, height, bounds, full } = levels;
     const bytes = levels.levels.reduce((sum, each) => sum + each.byteLength, 0);
     this.post(
       'line',
@@ -151,7 +153,7 @@ export class Selections {
     );
     this.kept.set(id, bytes);
     this.tellHeld();
-    return { id, width, height, bounds };
+    return { id, width, height, bounds, full };
   }
 
   letGo({ id }: SelectionMask) {

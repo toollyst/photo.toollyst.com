@@ -48,6 +48,15 @@ function runs(edge: Uint8Array, width: number, y: number) {
 }
 
 describe('a mask’s levels', () => {
+  it('say when nothing is out, and when nothing is in', () => {
+    const all = mask(5, 3, () => 255);
+    expect([all.full, all.bounds !== null]).toEqual([true, true]);
+    const but = mask(5, 3, (x, y) => (x === 4 && y === 2 ? 127 : 255));
+    expect([but.full, but.bounds !== null]).toEqual([false, true]);
+    const none = mask(5, 3, () => 0);
+    expect([none.full, none.bounds]).toEqual([false, null]);
+  });
+
   it('say of every square whether some of it is in and some out, whatever the size', () => {
     let seed = 7;
     const random = () => {

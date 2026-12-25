@@ -27,6 +27,8 @@ export type MaskLevels = {
   levels: Uint8Array[];
   /** The box round what is in, in pixels; null when nothing is by half or more. */
   bounds: Rect | null;
+  /** Nothing is out: every pixel is in by half or more. */
+  full: boolean;
 };
 
 /** Reads a mask, a byte a pixel (0 none of it, 255 all of it); `mask` is taken over. */
@@ -77,6 +79,7 @@ export function maskLevels(
     width,
     height,
     levels,
+    full: levels[levels.length - 1][0] === IN,
     bounds:
       right < 0
         ? null

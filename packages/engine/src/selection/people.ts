@@ -431,6 +431,86 @@ const smoothstep = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 
+/** Where each pixel across a picture falls on a grid: the stretches between two cells' middles, and its own place in them. */
+function cellsAcross(cells: number, width: number) {
+  /** How far each pixel is from the middle of the cell before it to that of the next. */
+  const into = new Float64Array(width);
+  /** The cell each is in. */
+  const cell = new Int32Array(width);
+  const stretches: { from: number; to: number; left: number; right: number }[] =
+    [];
+  for (let x = 0; x < width; x++) {
+    const at = Math.min(
+      cells - 1,
+      Math.max(0, ((x + 0.5) * cells) / width - 0.5),
+    );
+    const left = Math.floor(at);
+    into[x] = at - left;
+    cell[x] = Math.min(cells - 1, Math.floor(((x + 0.5) * cells) / width));
+    const last = stretches[stretches.length - 1];
+    if (last?.left === left) last.to = x + 1;
+    else {
+      const right = Math.min(cells - 1, left + 1);
+      stretches.push({ from: x, to: x + 1, left, right });
+    }
+  }
+  return { into, cell, stretches };
+}
+
+/** A row of the picture between two rows of a grid's plane. */
+type PlaneRow = {
+  plane: Float32Array;
+  /** Where the row over it starts, and the one under it. */
+  top: number;
+  bottom: number;
+  /** How far down from the first to the second. */
+  down: number;
+  /** All but what the plane is of. */
+  rest: boolean;
+};
+
+/**
+ * Draws a row of a plane into a mask, smoothly between its cells, the most
+ * of what is there: where it is nothing at all, nothing is worked out, so a
+ * large picture costs what is in it.
+ */
+function drawPlaneRow(
+  { plane, top, bottom, down, rest }: PlaneRow,
+  { into, cell, stretches }: ReturnType<typeof cellsAcross>,
+  out: Uint8ClampedArray,
+  start: number,
+  only: {
+    /** Who each cell is, when only `person` is drawn. */
+    labels: Int32Array | null;
+    labelRow: number;
+    person: number | null;
+    /** Pixels left out. */
+    but: Uint8Array | null;
+  },
+) {
+  const { labels, labelRow, person, but } = only;
+  const nothing = rest ? 1 : 0;
+  for (const { from, to, left, right } of stretches) {
+    const a = plane[top + left];
+    const b = plane[top + right];
+    const c = plane[bottom + left];
+    const d = plane[bottom + right];
+    if (a === nothing && b === nothing && c === nothing && d === nothing) {
+      continue;
+    }
+    for (let x = from; x < to; x++) {
+      if (labels && labels[labelRow + cell[x]] !== person) continue;
+      const at = start + x;
+      if (but?.[at]) continue;
+      const fx = into[x];
+      const value =
+        (a * (1 - fx) + b * fx) * (1 - down) + (c * (1 - fx) + d * fx) * down;
+      const byte = Math.round((rest ? 1 - value : value) * 255);
+      if (byte > out[at]) out[at] = byte;
+    }
+  }
+}
+
 /**
  * Select People's mask on the picture (`pixels`, RGBA, `width` ×
  * `height`): the `parts` of one person (its index in `people`) or of
@@ -473,37 +553,35 @@ export function peopleMask(
   }
 
   if (wanted.length) {
-    const planes = wanted.map((index) => plane(found, index));
+    const cells = cellsAcross(gw, width);
     for (let y = 0; y < height; y++) {
       const gy = Math.min(gh - 1, Math.max(0, ((y + 0.5) * gh) / height - 0.5));
       const y0 = Math.floor(gy);
       const y1 = Math.min(gh - 1, y0 + 1);
-      const fy = gy - y0;
-      const labelRow = Math.min(gh - 1, Math.floor(((y + 0.5) * gh) / height));
-      for (let x = 0; x < width; x++) {
-        const at = y * width + x;
-        if (person !== null) {
-          const gx = Math.min(gw - 1, Math.floor(((x + 0.5) * gw) / width));
-          if (people.labels[labelRow * gw + gx] !== person) continue;
-        }
-        const gx = Math.min(
-          gw - 1,
-          Math.max(0, ((x + 0.5) * gw) / width - 0.5),
-        );
-        const x0 = Math.floor(gx);
-        const x1 = Math.min(gw - 1, x0 + 1);
-        const fx = gx - x0;
-        let most = 0;
-        wanted.forEach((index, i) => {
-          const p = planes[i];
-          let value =
-            (p[y0 * gw + x0] * (1 - fx) + p[y0 * gw + x1] * fx) * (1 - fy) +
-            (p[y1 * gw + x0] * (1 - fx) + p[y1 * gw + x1] * fx) * fy;
-          if (index === 0) value = 1 - value;
-          if (index === 3 && notSkin?.[at]) value = 0;
-          if (value > most) most = value;
+      const labelRow =
+        Math.min(gh - 1, Math.floor(((y + 0.5) * gh) / height)) * gw;
+      if (
+        person !== null &&
+        !people.labels.subarray(labelRow, labelRow + gw).includes(person)
+      ) {
+        continue;
+      }
+      for (const index of wanted) {
+        const from = index * gw * gh;
+        const row: PlaneRow = {
+          plane: found.classes,
+          top: from + y0 * gw,
+          bottom: from + y1 * gw,
+          down: gy - y0,
+          // The first plane is what is no one: all but it is anyone.
+          rest: index === 0,
+        };
+        drawPlaneRow(row, cells, out, y * width, {
+          labels: person === null ? null : people.labels,
+          labelRow,
+          person,
+          but: index === 3 ? notSkin : null,
         });
-        out[at] = Math.round(most * 255);
       }
     }
   }

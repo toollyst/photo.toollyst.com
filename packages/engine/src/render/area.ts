@@ -549,13 +549,22 @@ export async function areaCanvas(
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
   const { width, height } = picture;
-  let [canvas, context] = createCanvas(width, height);
-  for (const { op, shape } of area.parts) {
-    const drawn = await shapeCanvas(shape, picture, sources);
-    context.globalCompositeOperation = FOLD[op] ?? 'source-over';
-    context.drawImage(drawn, 0, 0);
+  const [first, more] = area.parts;
+  let canvas: OffscreenCanvas;
+  if (first?.op === 'add' && !more && first.shape.kind !== 'paint') {
+    // One shape alone, on a canvas of its own (strokes are on one that is
+    // kept): that is the selection already.
+    canvas = await shapeCanvas(first.shape, picture, sources);
+  } else {
+    const [folded, context] = createCanvas(width, height);
+    for (const { op, shape } of area.parts) {
+      const drawn = await shapeCanvas(shape, picture, sources);
+      context.globalCompositeOperation = FOLD[op] ?? 'source-over';
+      context.drawImage(drawn, 0, 0);
+    }
+    context.globalCompositeOperation = 'source-over';
+    canvas = folded;
   }
-  context.globalCompositeOperation = 'source-over';
   if (area.modify?.length) {
     let alpha = alphaOf(canvas);
     for (const change of area.modify) {
