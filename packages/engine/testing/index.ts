@@ -120,7 +120,8 @@ export const FACE_RUNTIME_URLS =
  * size): face skin on its oval (a × 1.3a), hair round the top of it (an
  * oval 1.2a × 1.5a), a neck of body skin under it (0.4a to each side, down
  * to 1.6a) and clothes from there down (1.6a to each side); background
- * elsewhere. Its pose landmarker finds `bodies` (each 33 points, x then
+ * elsewhere; as sure of it as the model gets, which is 91.7% of what is
+ * there and 1.7% of each of the others. Its pose landmarker finds `bodies` (each 33 points, x then
  * y, as `bodyAt` makes them).
  */
 export const standInRuntime = (
@@ -158,10 +159,10 @@ export const ImageSegmenter = {
     return {
       segment: (image) => {
         const { width, height } = image;
-        const planes = Array.from({ length: 6 }, () => new Float32Array(width * height));
+        const planes = Array.from({ length: 6 }, () => new Float32Array(width * height).fill(1 / 60));
         for (let y = 0; y < height; y++) {
           for (let x = 0; x < width; x++) {
-            planes[classAt((x + 0.5) / width, (y + 0.5) / height)][y * width + x] = 1;
+            planes[classAt((x + 0.5) / width, (y + 0.5) / height)][y * width + x] = 11 / 12;
           }
         }
         return {

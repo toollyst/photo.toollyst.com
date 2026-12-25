@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { title } from './area-draw';
-import { addLayer, call, exported } from './engine/agent';
+import { addLayer, call, colorsAt, exported } from './engine/agent';
+import { openThings } from './find';
 import { expect, test, ui } from './fixtures';
 import {
   at100,
@@ -18,6 +19,8 @@ import {
   useSelection as changeSelection,
   edgeThere,
   maskOf,
+  type Point,
+  selectArea,
 } from './selection';
 
 /*
@@ -330,4 +333,61 @@ test('nothing is left to send when its values leave nothing; matting is for what
   expect((await exported(page)).base64).not.toBe(before.base64);
   await call(page, 'undo', { photoId: null, redo: false });
   expect((await exported(page)).base64).toBe(before.base64);
+});
+
+test('people as a new layer have none of the background with them, and nothing of theirs is let through', async ({
+  page,
+}) => {
+  // Two people, found as sure as the model gets: 91.7%, never all of it.
+  await openThings(page, { items: ['people'] });
+  const valuesOf = async (
+    person: number | null,
+    parts: string[] | null,
+    at: Point[],
+  ) => {
+    await selectArea(page, { kind: 'people', people: { person, parts } });
+    await edgeThere(page);
+    return (await maskOf(page, at))?.values;
+  };
+  // Off them: between the two, in the corners, on the red things by them.
+  const away: Point[] = [
+    [300, 200],
+    [4, 4],
+    [596, 396],
+    [70, 100],
+    [530, 100],
+  ];
+  const none = away.map(() => 0);
+  // A person's shirt, and across its edge, where it fades out.
+  const inside: Point[] = [[180, 300]];
+  const edge = Array.from({ length: 9 }, (_, i): Point => [80 + i, 300]);
+  const everyone = await valuesOf(null, null, [...inside, ...away, ...edge]);
+  expect(everyone?.slice(0, 6)).toEqual([255, ...none]);
+  // One of them alone, to its very end.
+  expect(await valuesOf(1, null, edge)).toEqual(everyone?.slice(6));
+  // Their hair, all of it; a face and its neck, with no seam between.
+  const hair: Point = [180, 64];
+  expect(await valuesOf(null, ['hair'], [hair, ...away])).toEqual([
+    255,
+    ...none,
+  ]);
+  const chin = Array.from({ length: 16 }, (_, i): Point => [180, 164 + i]);
+  expect(
+    Math.min(...((await valuesOf(1, ['face-skin', 'body-skin'], chin)) ?? [0])),
+  ).toBeGreaterThan(250);
+
+  await valuesOf(null, null, []);
+  await refineIt(page);
+  await send(page, 'layer').click();
+  await said(page, 'Made a layer of what is selected');
+  await onWhite(page);
+  const shown = await colorsAt(
+    page,
+    [...away, ...inside].map(([x, y]) => [x / 600, y / 400]),
+  );
+  for (const color of shown.slice(0, away.length)) {
+    expect(Math.min(...color.slice(0, 3))).toBeGreaterThan(252);
+  }
+  // The red of who is in it, as in the photo.
+  expect(shown[away.length][1]).toBeLessThan(45);
 });

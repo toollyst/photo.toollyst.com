@@ -115,8 +115,19 @@ export type People = { labels: Int32Array; persons: Person[] };
 const SURE = 0.5;
 /** A part smaller than this share of the picture is no one. */
 const SPECK = 0.002;
-/** How far out (cells) a person's soft edge is theirs. */
-const EDGE = 6;
+
+/*
+ * The model never answers 0 or 1: on every plane, in every picture, what it
+ * is sure isn't there is 1.7% and what it is sure of 91.7%. Read as they
+ * are, everyone would let 8% of the background through and hair 9% of what
+ * is behind it.
+ */
+const NONE = 0.025;
+const ALL = 0.91;
+
+/** How much of a class a cell is of, from what the model answers. */
+const spread = (answer: number) =>
+  answer <= NONE ? 0 : answer >= ALL ? 1 : (answer - NONE) / (ALL - NONE);
 
 const plane = (found: PeopleFound, index: number) =>
   found.classes.subarray(
@@ -234,9 +245,9 @@ export function splitPeople(found: PeopleFound): People {
     }
     labels[at] = best;
   }
-  growEdges(labels, background, width, height);
 
-  // Boxes, then left to right.
+  // Boxes round who is there, not how far their edges fade; then left to
+  // right.
   const boxes = drafts.map(() => ({
     left: width,
     top: height,
@@ -254,6 +265,7 @@ export function splitPeople(found: PeopleFound): People {
     b.top = Math.min(b.top, y);
     b.bottom = Math.max(b.bottom, y + 1);
   }
+  growEdges(labels, background, width, height);
   const persons = drafts.map((draft, index) => {
     const b = boxes[index];
     const face = draft.face === null ? null : faces[draft.face];
@@ -319,36 +331,43 @@ function partNear(
   return best;
 }
 
-/** Gives the soft edge round each person (a little likely, unclaimed) to the person it is next to. */
+/**
+ * Gives the soft edge round each person to the person it is next to: as far
+ * as there is any of it, and a cell more, since a pixel drawn between the
+ * cells round it still has some in the next one. From corner to corner too,
+ * as those four cells are.
+ */
 function growEdges(
   labels: Int32Array,
   background: Float32Array,
   width: number,
   height: number,
 ) {
-  let front: number[] = [];
+  const theirs: number[] = [];
   for (let at = 0; at < labels.length; at++)
-    if (labels[at] >= 0) front.push(at);
-  for (let step = 0; step < EDGE && front.length; step++) {
-    const next: number[] = [];
-    for (const at of front) {
-      const x = at % width;
-      const y = (at - x) / width;
-      for (const near of [
-        x > 0 ? at - 1 : -1,
-        x < width - 1 ? at + 1 : -1,
-        y > 0 ? at - width : -1,
-        y < height - 1 ? at + width : -1,
-      ]) {
-        if (near < 0 || labels[near] >= 0 || 1 - background[near] < 0.02) {
-          continue;
-        }
-        labels[near] = labels[at];
-        next.push(near);
+    if (labels[at] >= 0) theirs.push(at);
+  const give = (at: number, isTheirs: (near: number) => boolean) => {
+    const x = at % width;
+    const y = (at - x) / width;
+    for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++) {
+      for (
+        let nx = Math.max(0, x - 1);
+        nx <= Math.min(width - 1, x + 1);
+        nx++
+      ) {
+        const near = ny * width + nx;
+        if (labels[near] < 0 && isTheirs(near)) labels[near] = labels[at];
       }
     }
-    front = next;
+  };
+  for (let i = 0; i < theirs.length; i++) {
+    give(theirs[i], (near) => {
+      const some = spread(background[near]) < 1;
+      if (some) theirs.push(near);
+      return some;
+    });
   }
+  for (const at of theirs) give(at, () => true);
 }
 
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
@@ -410,11 +429,13 @@ export function personIn(
   return who;
 }
 
+/** The plane of face skin, which brows, eyes and lips are cut out of. */
+const FACE_SKIN = 3;
 /** Which segmentation plane each part reads; the rest come from the face points. */
 const FROM_SEGMENTATION: Partial<Record<PersonPart, number>> = {
   hair: 1,
   'body-skin': 2,
-  'face-skin': 3,
+  'face-skin': FACE_SKIN,
   clothes: 4,
 };
 
@@ -457,25 +478,27 @@ function cellsAcross(cells: number, width: number) {
   return { into, cell, stretches };
 }
 
-/** A row of the picture between two rows of a grid's plane. */
+/** A row of the picture between two rows of a grid. */
 type PlaneRow = {
-  plane: Float32Array;
+  /** The planes drawn together: how much of any of them there is. */
+  planes: readonly Float32Array[];
+  /** All but what they are of. */
+  rest: boolean;
   /** Where the row over it starts, and the one under it. */
   top: number;
   bottom: number;
   /** How far down from the first to the second. */
   down: number;
-  /** All but what the plane is of. */
-  rest: boolean;
 };
 
 /**
- * Draws a row of a plane into a mask, smoothly between its cells, the most
- * of what is there: where it is nothing at all, nothing is worked out, so a
- * large picture costs what is in it.
+ * Draws a row of planes into a mask, smoothly between their cells: a cell is
+ * shared out between them, so parts that touch add up and leave no seam.
+ * Where there is nothing at all, nothing is worked out, so a large picture
+ * costs what is in it.
  */
 function drawPlaneRow(
-  { plane, top, bottom, down, rest }: PlaneRow,
+  { planes, rest, top, bottom, down }: PlaneRow,
   { into, cell, stretches }: ReturnType<typeof cellsAcross>,
   out: Uint8ClampedArray,
   start: number,
@@ -484,29 +507,31 @@ function drawPlaneRow(
     labels: Int32Array | null;
     labelRow: number;
     person: number | null;
-    /** Pixels left out. */
-    but: Uint8Array | null;
+    /** Only the pixels where `within` is `is`. */
+    within: Uint8Array | null;
+    is: 0 | 1;
   },
 ) {
-  const { labels, labelRow, person, but } = only;
-  const nothing = rest ? 1 : 0;
+  const { labels, labelRow, person, within, is } = only;
+  const inCell = (at: number) => {
+    let sum = 0;
+    for (const plane of planes) sum += spread(plane[at]);
+    return rest ? 1 - sum : sum;
+  };
   for (const { from, to, left, right } of stretches) {
-    const a = plane[top + left];
-    const b = plane[top + right];
-    const c = plane[bottom + left];
-    const d = plane[bottom + right];
-    if (a === nothing && b === nothing && c === nothing && d === nothing) {
-      continue;
-    }
+    const a = inCell(top + left);
+    const b = inCell(top + right);
+    const c = inCell(bottom + left);
+    const d = inCell(bottom + right);
+    if (!(a || b || c || d)) continue;
     for (let x = from; x < to; x++) {
       if (labels && labels[labelRow + cell[x]] !== person) continue;
       const at = start + x;
-      if (but?.[at]) continue;
+      if (within && within[at] !== is) continue;
       const fx = into[x];
       const value =
         (a * (1 - fx) + b * fx) * (1 - down) + (c * (1 - fx) + d * fx) * down;
-      const byte = Math.round((rest ? 1 - value : value) * 255);
-      if (byte > out[at]) out[at] = byte;
+      out[at] = Math.round(Math.min(1, value) * 255);
     }
   }
 }
@@ -554,6 +579,16 @@ export function peopleMask(
 
   if (wanted.length) {
     const cells = cellsAcross(gw, width);
+    // Where a face isn't skin, only the other parts.
+    const planesOf = (indexes: number[]) =>
+      indexes.map((index) => plane(found, index));
+    const drawn: { planes: Float32Array[]; is: 0 | 1 }[] = [
+      { planes: planesOf(wanted), is: 0 },
+    ];
+    if (notSkin) {
+      const others = wanted.filter((index) => index !== FACE_SKIN);
+      drawn.push({ planes: planesOf(others), is: 1 });
+    }
     for (let y = 0; y < height; y++) {
       const gy = Math.min(gh - 1, Math.max(0, ((y + 0.5) * gh) / height - 0.5));
       const y0 = Math.floor(gy);
@@ -566,21 +601,21 @@ export function peopleMask(
       ) {
         continue;
       }
-      for (const index of wanted) {
-        const from = index * gw * gh;
+      for (const { planes, is } of drawn) {
         const row: PlaneRow = {
-          plane: found.classes,
-          top: from + y0 * gw,
-          bottom: from + y1 * gw,
-          down: gy - y0,
+          planes,
           // The first plane is what is no one: all but it is anyone.
-          rest: index === 0,
+          rest: wanted[0] === 0,
+          top: y0 * gw,
+          bottom: y1 * gw,
+          down: gy - y0,
         };
         drawPlaneRow(row, cells, out, y * width, {
           labels: person === null ? null : people.labels,
           labelRow,
           person,
-          but: index === 3 ? notSkin : null,
+          within: notSkin,
+          is,
         });
       }
     }

@@ -439,6 +439,9 @@ describe('Select People', () => {
       face: null,
     };
     const people = { labels, persons: [nobody, nobody] };
+    /** What the model is sure of as all of it, what it is sure isn't as none. */
+    const spread = (value: number) =>
+      Math.min(1, Math.max(0, (value - 0.025) / (0.91 - 0.025)));
     /** The mask of planes, read a pixel at a time. */
     const read = (
       planes: number[],
@@ -462,13 +465,14 @@ describe('Select People', () => {
         const [y0, y1, fy] = place(y, height, gh);
         const values = planes.map((k) => {
           const at = (cx: number, cy: number) =>
-            classes[k * count + cy * gw + cx];
+            spread(classes[k * count + cy * gw + cx]);
           const value =
             (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) +
             (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy;
           return k === 0 ? 1 - value : value;
         });
-        return Math.round(Math.max(0, ...values) * 255);
+        const all = values.reduce((sum, value) => sum + value, 0);
+        return Math.round(Math.min(1, all) * 255);
       });
     const none = new Uint8ClampedArray(0);
     for (const [width, height] of [
@@ -487,6 +491,129 @@ describe('Select People', () => {
         );
       }
     }
+  });
+
+  /*
+   * What the model answers, wherever it is sure: 91.7% of what is there and
+   * 1.7% of each of the others, never 1 and 0. Between two it goes from one
+   * to the other over many cells.
+   */
+  const SURE = 11 / 12;
+  const UNSURE = 1 / 60;
+
+  /** An answer made of how much of each class a cell is of (adding up to 1), as sure as the model gets. */
+  const soft = (
+    width: number,
+    height: number,
+    shares: (x: number, y: number) => Partial<Record<number, number>>,
+    faces: number[][] = [],
+  ): PeopleFound => {
+    const count = width * height;
+    const classes = new Float32Array(6 * count);
+    for (let at = 0; at < count; at++) {
+      const share = shares((at % width) + 0.5, Math.floor(at / width) + 0.5);
+      for (let k = 0; k < 6; k++) {
+        classes[k * count + at] = UNSURE + (SURE - UNSURE) * (share[k] ?? 0);
+      }
+    }
+    return { width, height, classes, faces };
+  };
+  /** From 0 to 1 round `middle`, slowly at both ends: nearly there `wide` cells away. */
+  const across = (at: number, middle: number, wide: number) =>
+    1 / (1 + Math.exp((-6 * (at - middle)) / wide));
+
+  it('one person’s edge fades out as far as the model’s answer does, as everyone’s does', () => {
+    const [gw, gh] = [128, 96];
+    const [W, H] = [512, 384];
+    const none = new Uint8ClampedArray(0);
+    // Round, so its edge runs every way across the cells; far softer to
+    // the right, as loose hair is.
+    const found = soft(gw, gh, (x, y) => {
+      const far = Math.hypot(x - 50, y - 48);
+      const wide = 6 + 24 * Math.max(0, (x - 50) / Math.max(1, far)) ** 2;
+      const there = 1 - across(far, 24, wide);
+      return { 0: 1 - there, 4: there };
+    });
+    const people = splitPeople(found);
+    expect(people.persons).toHaveLength(1);
+    const everyone = peopleMask(found, people, null, ['person'], none, W, H);
+    const one = peopleMask(found, people, 0, ['person'], none, W, H);
+    // All of them inside, none of the background far from them.
+    expect(everyone[48 * 4 * W + 50 * 4]).toBe(255);
+    for (const [x, y] of [
+      [2, 2],
+      [W - 3, 2],
+      [2, H - 3],
+      [W - 3, H - 3],
+    ]) {
+      expect(everyone[y * W + x], `${x}, ${y}`).toBe(0);
+    }
+    let apart = 0;
+    for (let i = 0; i < one.length; i++) {
+      apart = Math.max(apart, Math.abs(one[i] - everyone[i]));
+    }
+    expect(apart).toBeLessThanOrEqual(2);
+    // The box is round who is there, not round how far the edge fades.
+    const { box } = people.persons[0];
+    expect(box.x * gw).toBeCloseTo(26, -0.4);
+    expect((box.x + box.width) * gw).toBeCloseTo(74, -0.4);
+    expect(box.y * gh).toBeCloseTo(24, -0.4);
+    expect((box.y + box.height) * gh).toBeCloseTo(72, -0.4);
+  });
+
+  it('two people whose edges meet are told apart where they were, none of either left out', () => {
+    const [gw, gh] = [80, 40];
+    const [W, H] = [320, 160];
+    const none = new Uint8ClampedArray(0);
+    const found = soft(gw, gh, (x, y) => {
+      const disc = (middle: number) =>
+        1 - across(Math.hypot(x - middle, y - 20), 11, 14);
+      const there = Math.min(1, disc(24) + disc(56));
+      return { 0: 1 - there, 4: there };
+    });
+    const people = splitPeople(found);
+    expect(people.persons).toHaveLength(2);
+    const of = (who: number | null) =>
+      peopleMask(found, people, who, ['person'], none, W, H);
+    const [everyone, left, right] = [of(null), of(0), of(1)];
+    for (let i = 0; i < everyone.length; i++) {
+      // Each pixel is one's or the other's.
+      expect(Math.min(left[i], right[i])).toBe(0);
+      expect(Math.abs(left[i] + right[i] - everyone[i])).toBeLessThanOrEqual(2);
+    }
+    const middle = 20 * 4 * W;
+    expect(left[middle + 24 * 4]).toBe(right[middle + 56 * 4]);
+    expect(right[middle + 24 * 4]).toBe(0);
+  });
+
+  it('parts that touch have no seam between them when picked together, and all of what is inside each', () => {
+    const [gw, gh] = [40, 60];
+    const [W, H] = [160, 240];
+    const none = new Uint8ClampedArray(0);
+    // Hair over the face, the face over a neck: each turns into the next
+    // over some ten cells.
+    const found = soft(gw, gh, (_, y) => {
+      const face = across(y, 20, 10);
+      const body = across(y, 40, 10);
+      return { 1: 1 - face, 3: face * (1 - body), 2: face * body };
+    });
+    const people = splitPeople(found);
+    const drawn = (parts: Parameters<typeof peopleMask>[3]) =>
+      peopleMask(found, people, 0, parts, none, W, H);
+    const least = (mask: Uint8ClampedArray, from: number, to: number) =>
+      Math.min(...mask.subarray(from * W, to * W));
+    // One alone is all of it inside, and halfway gone where the next begins.
+    const hair = drawn(['hair']);
+    expect(least(hair, 0, 30)).toBe(255);
+    expect(least(hair, 200, H)).toBe(0);
+    const skin = drawn(['face-skin']);
+    expect(skin[160 * W]).toBeGreaterThan(110);
+    expect(skin[160 * W]).toBeLessThan(145);
+    // Together: nothing shows through between them.
+    expect(least(drawn(['face-skin', 'body-skin']), 120, H)).toBeGreaterThan(
+      250,
+    );
+    expect(least(drawn(['hair', 'face-skin']), 0, 120)).toBeGreaterThan(250);
   });
 
   it('takes brows, eyes and lips from the face points, and teeth by their color', () => {
