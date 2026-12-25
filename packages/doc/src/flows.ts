@@ -46,6 +46,7 @@ import {
   type StrokeLocation,
   strokeBand,
 } from './area';
+import { cleanEdge, maskedLayer } from './area-out';
 import {
   type Bake,
   type Baked,
@@ -321,6 +322,51 @@ export async function maskFlow(
       mask,
       decontaminate: photo.area?.decontaminate,
     }),
+  );
+}
+
+/**
+ * What shows on a new layer on top with the selection as its mask
+ * (`maskedLayer`): Select and Mask's New Layer with Layer Mask. The
+ * selection is kept; the new Pixels step's id is the result.
+ */
+export async function maskedLayerFlow(
+  photo: PhotoDocument,
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset' | 'bake'>,
+): Promise<Flow<string>> {
+  const plan = bakePlan(photo, { kind: 'stamp' });
+  if (!plan) return { problem: 'nothing' };
+  const mask = await areaMaskFor(photo, ports);
+  if (!mask) return { problem: 'nothing' };
+  const baked = await ports.bake(plan);
+  if (!baked) return { problem: 'empty' };
+  return guarded(
+    photo,
+    {
+      also: (now) => [
+        areaReads(now, photo.area),
+        bakePlan(now, { kind: 'stamp' }),
+      ],
+    },
+    (now) =>
+      maskedLayer(now, {
+        baked,
+        mask,
+        decontaminate: photo.area?.decontaminate,
+      }),
+    [baked.assetId, mask.kind === 'pixels' ? mask.assetId : null],
+  );
+}
+
+/** Only the old background's color taken from along the selection's edge (`cleanEdge`). The new step's id is the result. */
+export async function cleanEdgeFlow(
+  photo: PhotoDocument,
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
+): Promise<Flow<string>> {
+  const mask = await areaMaskFor(photo, ports);
+  if (!mask) return { problem: 'nothing' };
+  return ofArea(photo, photo.area, mask, (now) =>
+    cleanEdge(now, { mask, amount: photo.area?.decontaminate }),
   );
 }
 

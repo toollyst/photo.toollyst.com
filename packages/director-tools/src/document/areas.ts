@@ -18,6 +18,7 @@ import {
   type CalcSource,
   calculations,
   changeEdge,
+  cleanEdgeFlow,
   clearArea,
   clearEdge,
   clipSourceId,
@@ -35,6 +36,7 @@ import {
   liveMaskOf,
   loadChannel,
   magneticLassoFlow,
+  maskedLayerFlow,
   maskFlow,
   maskShape,
   modifyArea,
@@ -764,7 +766,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids); new_layer: what shows, whole, on a new layer on top with the selection as its mask (to change later); clean_edge: only the old background’s color taken from along its edge, over what shows. mask, new_layer and clean_edge take refine’s decontaminate (clean_edge: 100 when it is 0).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -784,6 +786,8 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'stroke',
               'delete',
               'copy',
+              'new_layer',
+              'clean_edge',
             ])
             .describe('What to do.'),
           ids: Ids('The layers; one for delete and copy.').nullable(),
@@ -1043,6 +1047,17 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
                   ? 'Nothing shows inside the selection to copy.'
                   : NOTHING,
             );
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              stepId: made.result,
+            }));
+          }
+          case 'new_layer':
+          case 'clean_edge': {
+            const flow =
+              action === 'new_layer'
+                ? maskedLayerFlow(document, ports)
+                : cleanEdgeFlow(document, ports);
+            const ready = preparedOr(await flow, say);
             return edit(context, photo.id, ready.make, (_after, made) => ({
               stepId: made.result,
             }));

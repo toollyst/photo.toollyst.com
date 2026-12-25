@@ -11,6 +11,7 @@ import { getTool } from '@photo/engine-tools';
 
 import { placedOf } from './align';
 import { takesAppearance } from './appearance';
+import { maskedStepOf, maskIdOf } from './area-out';
 import { artboardsOf } from './artboards';
 import { BITMAP_TOOL, canBake } from './bake';
 import { clippedBy, maskStepOf } from './clip';
@@ -30,6 +31,7 @@ import {
   takesPins,
 } from './live-effects';
 import { isLivePaintStep } from './live-paint';
+import { takesMatting } from './matting';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
@@ -89,6 +91,8 @@ export type FeatureTargets = {
   several?: readonly string[];
   /** How many photos are open, when more than this one. */
   photos?: number;
+  /** Whether an open photo's file can be see-through; none is known to be when left out. */
+  clear?: (photoId: string) => boolean;
 };
 
 export type Feature = {
@@ -162,6 +166,15 @@ const BRUSHED = new Set(['clone', 'heal', 'dodge', 'liquify']);
 /** Retouching put on as a layer and set by its frame, not painted. */
 const FRAMED = new Set(['red-eye']);
 
+/**
+ * Layers that work on what is on another layer alone, by whether it has
+ * what they are for: features of that layer, put on it.
+ */
+const ON_LAYER: Record<string, NonNullable<Feature['applies']>> = {
+  matting: (photo, targets) =>
+    takesMatting(photo, layerHolding(photo, targets), targets.clear),
+};
+
 /** Layers that are a part of others, never put on by themselves. */
 const NOT_ALONE = new Set(['board']);
 
@@ -182,6 +195,10 @@ function layerFeature(kind: string): Feature | null {
     name: tool.name,
     description: spec.description,
   };
+  if (ON_LAYER[kind]) {
+    const applies = ON_LAYER[kind];
+    return { ...base, on: 'layer', group: 'layer', use: 'layer', applies };
+  }
   // One that reads other open photos (a collage, a PDF's pages).
   if (photoFields(tool).length) {
     return { ...base, on: 'photos', group: 'photos', use: 'layer' };
@@ -225,6 +242,13 @@ const layerId = (targets: FeatureTargets) => targets.layer?.id ?? '';
 /** The layer whole, for what works on all of it: with a thing alone on it, not the thing. */
 export const wholeLayerId = ({ layer }: FeatureTargets) =>
   layer?.groupId ?? layer?.id ?? '';
+
+/** The layer what is selected is on, or is. */
+export const layerHolding = (
+  photo: PhotoDocument,
+  { layer }: FeatureTargets,
+): string | undefined =>
+  layer?.groupId ?? boardOf(photo, stepOf(photo, layer?.stepId))?.id;
 
 /** Which of the thing selected and the layer it is alone on are clipped. */
 export const clippedIds = (
@@ -1382,6 +1406,7 @@ const EDITS: readonly Feature[] = [
     on: 'layer',
     group: 'layer',
     use: 'bar',
+    applies: (photo, { layer }) => !!layer && !!maskedStepOf(photo, layer),
   },
   {
     id: 'mockup',
@@ -1557,7 +1582,7 @@ const EDITS: readonly Feature[] = [
     on: 'area',
     group: 'area',
     use: 'edit',
-    applies: (_photo, targets) => !!targets.layer,
+    applies: (photo, { layer }) => !!layer && !!maskIdOf(photo, layer),
   },
   {
     id: 'copy-area',
@@ -1911,6 +1936,13 @@ export const FEATURES: readonly Feature[] = [
 export const getFeature = (id: string): Feature | undefined =>
   FEATURES.find((feature) => feature.id === id);
 
+/** What its features take of the editor: the steps picked together, how many photos are open, which of them can be see-through. */
+export type FeatureContext = {
+  picked?: readonly string[];
+  photos?: number;
+  clear?: FeatureTargets['clear'];
+};
+
 /**
  * What a photo holds to work on: what is selected (a thing, a layer; one
  * that holds a single thing is that thing, picked on the photo or as its
@@ -1919,12 +1951,9 @@ export const getFeature = (id: string): Feature | undefined =>
  */
 export function featureTargets(
   photo: PhotoDocument,
-  {
-    picked = [],
-    photos = 1,
-  }: { picked?: readonly string[]; photos?: number } = {},
+  { picked = [], photos = 1, clear }: FeatureContext = {},
 ): FeatureTargets {
-  const targets: FeatureTargets = {};
+  const targets: FeatureTargets = clear ? { clear } : {};
   const step = selectedThing(photo);
   const kind = step ? layerKindOf(step.toolId) : null;
   if (step?.toolId === BOARD_TOOL && step.groupId) {
@@ -1956,7 +1985,7 @@ const present = (on: FeatureTarget, targets: FeatureTargets) =>
  */
 export function featuresFor(
   photo: PhotoDocument,
-  context: { picked?: readonly string[]; photos?: number } = {},
+  context: FeatureContext = {},
 ): Feature[] {
   const targets = featureTargets(photo, context);
   return FEATURES.filter(

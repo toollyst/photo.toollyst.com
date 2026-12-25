@@ -522,6 +522,28 @@ describe('using the selection', () => {
     expect(copy.data).toMatchObject({ did: 'Copy selection to new layer' });
     expect(window.baked.at(-1)?.plan).toMatchObject({ clear: false, draw: [] });
 
+    // Refined, it goes out as a layer to change later, its fringe with it.
+    await call('selection', {
+      ...USE,
+      action: 'refine',
+      refine: { radius: 1, decontaminate: 60 },
+    });
+    const whole = await call('selection', { ...USE, action: 'new_layer' });
+    expect(whole.data).toMatchObject({ did: 'New layer from selection' });
+    expect(window.baked.at(-1)?.plan.area).toBeUndefined();
+    const made = documentOf(window)?.steps ?? [];
+    expect(made.at(-2)?.values).toMatchObject({
+      mask: 'pixels',
+      maskDecontaminate: 60,
+    });
+    const clean = await call('selection', { ...USE, action: 'clean_edge' });
+    expect(clean.data).toMatchObject({ did: 'Decontaminate colors' });
+    expect(documentOf(window)?.steps.at(-1)).toMatchObject({
+      id: clean.data.stepId,
+      toolId: 'layer:decontaminate',
+      values: { amount: 60, mask: 'pixels' },
+    });
+
     await expect(
       call('selection', { ...USE, action: 'delete', ids: [shape.layerId] }),
     ).resolves.toBeDefined();

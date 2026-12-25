@@ -110,6 +110,13 @@ export {
   paintEdge,
 } from './area-edge';
 export {
+  CLEAN_ALL,
+  cleanEdge,
+  maskedLayer,
+  maskedStepOf,
+  maskIdOf,
+} from './area-out';
+export {
   type Arrangement,
   type ArrangeOptions,
   arrangeSteps,
@@ -408,12 +415,14 @@ export {
   FEATURE_GROUPS,
   FEATURES,
   type Feature,
+  type FeatureContext,
   type FeatureTarget,
   type FeatureTargets,
   type FeatureUse,
   featuresFor,
   featureTargets,
   getFeature,
+  layerHolding,
   wholeLayerId,
 } from './features';
 export {
@@ -433,6 +442,7 @@ export {
   type AreaRetouch,
   areaRetouchFlow,
   bakeFlow,
+  cleanEdgeFlow,
   combineFlow,
   copyFlow,
   defineBrushFlow,
@@ -441,6 +451,7 @@ export {
   type FlowProblem,
   fillFlow,
   isFlowProblem,
+  maskedLayerFlow,
   maskFlow,
   type PhotoPorts,
   type Prepared,
@@ -707,6 +718,7 @@ export {
   savedMaking,
 } from './making';
 export { MATCH_TOOL, matchReferences, setMatchReference } from './match';
+export { addMatting, takesMatting } from './matting';
 export {
   addCountGroup,
   addCounts,

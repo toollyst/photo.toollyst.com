@@ -574,6 +574,8 @@ const CAPABILITIES: {
       'opacity',
       '"delete"',
       '"copy"',
+      '"new_layer"',
+      '"clean_edge"',
     ],
   },
   { what: 'clipping masks', tool: 'clip', names: ['by'] },

@@ -1,9 +1,11 @@
 import type { PaintedEdge } from '../render/protocol';
 import type { EdgeView } from '../selection/edge';
 import { type MaskLevels, maskLevels } from '../selection/edge';
+import { clothAt, paintCleaned, viewOfPart } from '../selection/edging/fringe';
 import { SeenEdge } from '../selection/edging/seen';
 import {
   type EdgeLook,
+  pictureWillDo,
   type SeenPicture,
   seenAt,
 } from '../selection/edging/seen-at';
@@ -37,6 +39,8 @@ export type EdgePaintJob = {
   as: EdgePaint;
   /** Any CSS color: what covers what is not selected. */
   color: string;
+  /** How much of the old background's color its edge loses, 0–100: on white and black, of the picture handed over (`shows`). */
+  fringe?: number;
   /**
    * The whole picture's, small, on the canvas under the two: what a part of
    * the photo newly on the stage is covered by. `name`: painted anew only
@@ -52,6 +56,8 @@ type Kept = {
   whole: Uint8Array | null;
   /** What was last worked out for a view. */
   last: { name: string; mask: SeenMask } | null;
+  /** The part of the picture that shows, under a view of it. */
+  cloth: SeenPicture | null;
 };
 
 export class Edging {
@@ -60,8 +66,9 @@ export class Edging {
   /** Bytes all of them take. */
   get bytes(): number {
     let sum = 0;
-    for (const { seen, whole } of this.edges.values()) {
+    for (const { seen, whole, cloth } of this.edges.values()) {
       sum += seen.bytes + (whole?.byteLength ?? 0);
+      sum += cloth?.data.byteLength ?? 0;
     }
     return sum;
   }
@@ -75,6 +82,7 @@ export class Edging {
         tiles: new Map(),
         whole: kept?.whole ?? null,
         last: null,
+        cloth: kept?.cloth ?? null,
       };
       this.edges.set(id, kept);
     }
@@ -107,6 +115,12 @@ export class Edging {
   /** The whole of another picture than the one that shows, straight RGBA. */
   looksAtAll(id: number, data: Uint8ClampedArray) {
     this.edges.get(id)?.seen.looksAtAll(data);
+  }
+
+  /** The part of the picture that shows, to paint views from that change its colors. */
+  shows(id: number, picture: SeenPicture | null) {
+    const kept = this.edges.get(id);
+    if (kept) kept.cloth = picture;
   }
 
   private mask(kept: Kept, shown: EdgeShown, view: EdgeView): SeenMask | null {
@@ -154,9 +168,34 @@ export class Edging {
   /** The paint of a view of it, straight RGBA; null when it isn't there. */
   paint(
     id: number,
-    { shown, view, as }: Pick<EdgePaintJob, 'shown' | 'view' | 'as'>,
+    {
+      shown,
+      view,
+      as,
+      fringe,
+    }: Pick<EdgePaintJob, 'shown' | 'view' | 'as' | 'fringe'>,
     color: readonly [number, number, number],
   ): Uint8ClampedArray<ArrayBuffer> | null {
+    const kept = this.edges.get(id);
+    if (kept?.cloth && fringe && (as === 'white' || as === 'black')) {
+      const { cloth, seen } = kept;
+      const { size } = seen;
+      if (pictureWillDo(cloth, clothAt(size, view))) {
+        const mask = this.mask(kept, shown, viewOfPart(cloth, size));
+        return (
+          mask &&
+          paintCleaned(
+            mask,
+            cloth,
+            size,
+            view,
+            as,
+            fringe,
+            shown.kind === 'look',
+          )
+        );
+      }
+    }
     const mask = this.seen(id, shown, view);
     return mask && paintSeen(mask, as, color);
   }

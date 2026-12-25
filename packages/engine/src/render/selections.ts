@@ -265,6 +265,11 @@ export class Selections {
     );
   }
 
+  /** The part of the picture that shows, for views of an edge that change its colors (`EdgePaintJob.fringe`); handed over. */
+  edgeShows({ id: edge }: KeptEdge, at: SeenAt, bitmap: ImageBitmap) {
+    this.post('counting', { type: 'edge-cloth', edge, at, bitmap }, [bitmap]);
+  }
+
   /** The line round an edge as a view shows it: a mask of the screen's own pixels, to show with a view of them. */
   edgeLine(
     { id: edge }: KeptEdge,

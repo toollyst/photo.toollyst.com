@@ -127,6 +127,13 @@ export function serveSelections(
         tellEdges();
         break;
       }
+      case 'edge-cloth': {
+        const { edge, at, bitmap } = request;
+        edging.shows(edge, { ...at, data: pixels(bitmap).data });
+        bitmap.close();
+        tellEdges();
+        break;
+      }
       case 'edge-forget':
         edging.forget(request.edge);
         tellEdges();

@@ -62,6 +62,8 @@ export type SelectionWorkerRequest =
       bitmap: ImageBitmap | null;
       data?: Uint8ClampedArray;
     }
+  /** The part of the picture that shows, to paint views from that change its colors; handed over. */
+  | { type: 'edge-cloth'; edge: number; at: SeenAt; bitmap: ImageBitmap }
   | { type: 'edge-forget'; edge: number }
   /** The line round an edge as a view shows it: levels of a mask of the screen's own pixels. */
   | {

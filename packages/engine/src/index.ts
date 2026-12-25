@@ -1161,6 +1161,7 @@ export {
   type EdgeBrush,
   type EdgeStroke,
 } from './selection/edging/brushes';
+export { clothAt } from './selection/edging/fringe';
 export {
   type EdgeLook,
   edgeInPixels,

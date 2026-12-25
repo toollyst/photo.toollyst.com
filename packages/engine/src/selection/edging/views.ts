@@ -1,4 +1,5 @@
 import type { Size } from '../../core/types';
+import type { PixelBox } from '../../retouch/pixels';
 import type { EdgeView } from '../edge';
 import type { MaskPart } from './plane';
 
@@ -112,6 +113,27 @@ export function seenWhole(
   return { data, ...sides };
 }
 
+/** Between which two of a part's pixels, from the one at `from`, each of the screen's is, and how far. */
+function between(
+  count: number,
+  start: number,
+  scale: number,
+  from: number,
+  long: number,
+) {
+  const at = new Int32Array(count);
+  const next = new Int32Array(count);
+  const share = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const place = (i + 0.5 - start) / scale - 0.5 - from;
+    const low = Math.min(long - 1, Math.max(0, Math.floor(place)));
+    at[i] = low;
+    next[i] = Math.min(long - 1, low + 1);
+    share[i] = Math.min(1, Math.max(0, place - low));
+  }
+  return { at, next, share };
+}
+
 /** A part of a mask worked out for a view (`seen.ts`), in it: its own pixels as they are, else read between them. */
 export function seenPart(part: MaskPart, size: Size, view: EdgeView): SeenMask {
   const { of } = part;
@@ -139,25 +161,6 @@ export function seenPart(part: MaskPart, size: Size, view: EdgeView): SeenMask {
     }
     return { data, ...sides };
   }
-  const between = (
-    count: number,
-    start: number,
-    scale: number,
-    from: number,
-    long: number,
-  ) => {
-    const at = new Int32Array(count);
-    const next = new Int32Array(count);
-    const share = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      const place = (i + 0.5 - start) / scale - 0.5 - from;
-      const low = Math.min(long - 1, Math.max(0, Math.floor(place)));
-      at[i] = low;
-      next[i] = Math.min(long - 1, low + 1);
-      share[i] = Math.min(1, Math.max(0, place - low));
-    }
-    return { at, next, share };
-  };
   const across = between(view.width, view.left, scaleX, part.x, part.width);
   const down = between(view.height, view.top, scaleY, part.y, part.height);
   for (let y = 0, p = 0; y < view.height; y++) {
@@ -172,6 +175,86 @@ export function seenPart(part: MaskPart, size: Size, view: EdgeView): SeenMask {
     }
   }
   return { data, ...sides };
+}
+
+/**
+ * Paint of a part of a picture (premultiplied RGBA) as a view shows it,
+ * straight RGBA: its own pixels as they are, else read between them;
+ * nothing off the picture.
+ */
+export function sampled(
+  paint: Uint8ClampedArray,
+  { of, box }: { of: Size; box: PixelBox },
+  size: Size,
+  view: EdgeView,
+): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(view.width * view.height * 4);
+  const { across: columns, down: rows } = sidesOf(size, view);
+  const own =
+    of.width === size.width &&
+    of.height === size.height &&
+    view.scaleX >= 1 &&
+    view.scaleY >= 1;
+  const places = (
+    count: number,
+    start: number,
+    scale: number,
+    from: number,
+    long: number,
+    whole: number,
+  ) => {
+    if (!own) return between(count, start, scale, from, long);
+    const at = under(count, start, scale, whole).map((place) =>
+      Math.min(long - 1, Math.max(0, place - from)),
+    );
+    return { at, next: at, share: new Float32Array(count) };
+  };
+  const across = places(
+    view.width,
+    view.left,
+    (view.scaleX * size.width) / of.width,
+    box.x,
+    box.width,
+    of.width,
+  );
+  const down = places(
+    view.height,
+    view.top,
+    (view.scaleY * size.height) / of.height,
+    box.y,
+    box.height,
+    of.height,
+  );
+  for (let y = 0, o = 0; y < view.height; y++) {
+    if (!rows[y]) {
+      o += view.width * 4;
+      continue;
+    }
+    const upper = down.at[y] * box.width;
+    const lower = down.next[y] * box.width;
+    const v = down.share[y];
+    for (let x = 0; x < view.width; x++, o += 4) {
+      const on = columns[x] * rows[y];
+      if (!on) continue;
+      const u = across.share[x];
+      const a = (upper + across.at[x]) * 4;
+      const b = (upper + across.next[x]) * 4;
+      const c = (lower + across.at[x]) * 4;
+      const d = (lower + across.next[x]) * 4;
+      const alpha =
+        (paint[a + 3] * (1 - u) + paint[b + 3] * u) * (1 - v) +
+        (paint[c + 3] * (1 - u) + paint[d + 3] * u) * v;
+      if (!alpha) continue;
+      for (let k = 0; k < 3; k++) {
+        const sum =
+          (paint[a + k] * (1 - u) + paint[b + k] * u) * (1 - v) +
+          (paint[c + k] * (1 - u) + paint[d + k] * u) * v;
+        out[o + k] = (sum * 255) / alpha;
+      }
+      out[o + 3] = alpha * on;
+    }
+  }
+  return out;
 }
 
 /** The paint that shows a mask over the photo, straight RGBA; nothing off the picture. */
