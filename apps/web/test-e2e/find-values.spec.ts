@@ -554,6 +554,32 @@ for (const [name, background, ink] of [
   });
 }
 
+test('a hand there before its models are known of is painted for once they are', async ({
+  page,
+}) => {
+  await openThings(page);
+  // The device is slow to say what it keeps.
+  await page.evaluate(() => {
+    const { storage } = navigator;
+    const directory = storage.getDirectory.bind(storage);
+    const held = new Promise<void>((resolve) => {
+      document.addEventListener('answer', () => resolve(), { once: true });
+    });
+    storage.getDirectory = async () => {
+      await held;
+      return directory();
+    };
+  });
+  await page.keyboard.press('Shift+W');
+  await areaStage(page).focus();
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Shift+ArrowRight');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown');
+  // The cross stays where it is from here on.
+  await page.evaluate(() => document.dispatchEvent(new Event('answer')));
+  await paintedThere(page);
+});
+
 test('by the keys alone: the cross paints and Enter picks; people by Tab; said once', async ({
   page,
 }) => {

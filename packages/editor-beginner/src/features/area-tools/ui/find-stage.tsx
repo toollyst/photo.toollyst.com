@@ -26,7 +26,7 @@ import { useLiveLine } from '../lib/use-live-line';
 import { pickAt, pickInBox } from '../model/find';
 import { useFindValues, usePaintAhead } from '../model/find-values';
 import { useAreaTools } from '../model/options';
-import { PaintAhead } from '../model/paint-ahead';
+import { type HandAt, PaintAhead } from '../model/paint-ahead';
 import { startReading, useReadingOf } from '../model/reading';
 import { AreaSurface, type Hover } from './area-surface';
 
@@ -50,6 +50,8 @@ export function FindStage({
   const { within, line } = useLiveLine();
   const pressing = useRef(false);
   const ahead = useRef<PaintAhead | null>(null);
+  /** Where it was last told to be: what paints may come later, when its models are known of. */
+  const hand = useRef<HandAt | null>(null);
   const paints = usePaintAhead((s) => s.on);
   const here = useModelsNeed(itemsOf(thing)).state === 'here';
   // Who and how far is there, a press asks too; a thing is only painted for.
@@ -74,6 +76,7 @@ export function FindStage({
     if (!reads || !paints || thing === 'depth') return;
     const made = new PaintAhead(photoId, thing, () => sizeNow.current);
     ahead.current = made;
+    made.to(hand.current);
     return () => {
       made.close();
       ahead.current = null;
@@ -143,7 +146,9 @@ export function FindStage({
   };
 
   const onHover = (now: Hover | null) => {
-    if (!pressing.current) ahead.current?.to(now);
+    if (pressing.current) return;
+    hand.current = now;
+    ahead.current?.to(now);
   };
 
   const onEnter = (at: XY) => {
