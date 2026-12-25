@@ -13,6 +13,7 @@ export const denoise = defineLayer({
   description:
     'Takes out the grain of low-light and high-ISO photos and the blocks of heavy JPEG compression with an AI model that runs on the device, keeping detail.',
   role: 'pixel',
+  keepsScene: true,
   heavy: true,
   props: {
     strength: prop.number({

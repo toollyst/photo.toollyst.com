@@ -10,6 +10,7 @@ export const noiseReduction = defineLayer({
   description:
     'Lightroom’s Noise Reduction by hand: smooths grainy brightness and blotchy color while keeping edges, no model needed.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     luminance: slider('Luminance', 'How much grain in brightness goes.', 0),
     luminanceDetail: slider(

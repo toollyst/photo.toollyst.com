@@ -4,7 +4,11 @@ import { movesPicture } from '../core/placement';
 import type { Placement, Rect } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { BrushArt } from '../layers/brushes';
-import type { LayerRenderer, RenderContext } from '../layers/define';
+import type {
+  LayerRenderer,
+  LayerScene,
+  RenderContext,
+} from '../layers/define';
 import { isMaskable, layerSchema } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
@@ -39,6 +43,7 @@ import { type StepAnswer, slotOf } from './kept-answer';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { drawPlaced, partOf } from './placed';
 import type { StepFailure, StepJob, StepReport } from './protocol';
+import { photoSideOf, sceneUnder } from './scene';
 import { photoChain, sourceOf } from './sources';
 import {
   type Entry,
@@ -109,6 +114,7 @@ export async function computeStep(
   sources: MaskSources,
   under: ImageBitmap | null = null,
   part?: RenderContext['part'],
+  scene?: RenderContext['scene'],
 ) {
   const { status } = tell;
   const context: RenderContext = {
@@ -127,6 +133,7 @@ export async function computeStep(
     },
     scale,
     part,
+    scene,
     under,
     layer: sources.clip,
     art: brushArt(step, input, sources),
@@ -380,10 +387,20 @@ async function drawnWith(
       scale,
       maskSources(input.bitmap, step, work, scale),
       under,
+      undefined,
+      sceneFor(step, work),
     );
   } finally {
     unpin([...others.values()]);
   }
+}
+
+/** The photo's own picture as `step` sees it on what it is drawn on; null when that may show something else. */
+function sceneFor(step: StepJob, { scene }: Work): LayerScene | null {
+  const at = scene?.jobs.findIndex(({ id }) => id === step.id) ?? -1;
+  const found =
+    scene && at >= 0 ? sceneUnder(scene.jobs, at, scene.size) : null;
+  return scene && found ? { map: found.map, own: scene.own } : null;
 }
 
 /**
@@ -503,7 +520,7 @@ export async function drawOnClear(
 ): Promise<ImageBitmap> {
   const [blank] = createCanvas(under.width, under.height);
   const clear: Node = { bitmap: blank.transferToImageBitmap(), settings };
-  const alone: Work = { ...work, seen: work.seen ?? under };
+  const alone: Work = { ...work, seen: work.seen ?? under, scene: undefined };
   try {
     const drawn = await reading([clear.bitmap], () =>
       compose(clear, jobs, alone, scale),
@@ -950,6 +967,14 @@ async function computeAt(
           }
         }
         return node;
+      },
+    },
+    scene: {
+      jobs: photo.jobs,
+      size: photo.size ?? input.bitmap,
+      own: async (use) => {
+        const { bitmap } = await under(photoSideOf(photo.jobs));
+        return reading([bitmap], () => use(bitmap));
       },
     },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,

@@ -7,6 +7,7 @@ export const posterize = defineLayer({
   description:
     'Leaves only a few levels of each color, for flat poster-like areas.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     levels: prop.number({
       label: 'Levels',

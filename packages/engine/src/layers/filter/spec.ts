@@ -21,6 +21,7 @@ export const filter = defineLayer({
   label: 'Filter',
   description: 'A ready-made color look, mixed in by strength.',
   role: 'pixel',
+  keepsScene: true,
   variants: 'look',
   props: {
     look: prop.select({

@@ -844,6 +844,12 @@ export {
   brushOf,
   threeDArtId,
 } from './layers/brushes';
+export {
+  canvasMapOf,
+  isOnlySize,
+  mapThrough,
+  SAME_PLACE,
+} from './layers/canvas-map';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,
@@ -1121,6 +1127,7 @@ export type {
   TraceJob,
 } from './render/protocol';
 export { seededRandom } from './render/random';
+export { photoSideOf, sceneUnder } from './render/scene';
 export type {
   EdgePart,
   KeptAnswer,

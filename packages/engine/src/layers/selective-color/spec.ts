@@ -49,6 +49,7 @@ export const selectiveColor = defineLayer({
   description:
     'Adds or takes away cyan, magenta, yellow and black in one color of the photo at a time: its reds, its blues, its whites.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     method: prop.select({
       label: 'Method',

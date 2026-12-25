@@ -1,4 +1,5 @@
 import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/blend-modes';
+import type { Homography } from '../core/placement';
 import type {
   Artboard,
   OutputSettings,
@@ -139,6 +140,13 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * what is on it: always, or with some of its values.
    */
   seesThrough?: true | ((props: Record<string, unknown>) => boolean);
+  /**
+   * It changes how what is under it looks (color, light, texture) and
+   * leaves every thing where it is: what the photo shows, and how far each
+   * of its things is, is still the same. A kind that doesn't say so may
+   * put something there, take it away or move it.
+   */
+  keepsScene?: true;
   /**
    * Geometry: the size it makes of an `input`-sized picture at full size,
    * from its values alone, without drawing (the sums its renderers use),
@@ -303,6 +311,13 @@ export type RenderContext = {
   /** Who a layer that asks a model something of its input asks for (`render/answering.ts`): what the photo has of it already is found, and what it uses kept. */
   asker?: Asker;
   /**
+   * The photo's own picture, under what crops and turns it, when that is
+   * what the input shows, and where it lies on it (places 0–1 on it to
+   * places 0–1 on the input). Null, or left out, when something under this
+   * layer may show another scene (`render/scene.ts`).
+   */
+  scene?: LayerScene | null;
+  /**
    * On a layer (board), the picture under the layer; the input is then
    * only what is on the layer so far. Null elsewhere: the input is all of
    * it. Retouching reads it to copy from what shows.
@@ -322,6 +337,13 @@ export type RenderContext = {
    * nothing.
    */
   art: (id: string) => Promise<BrushArt | null>;
+};
+
+/** The photo's own picture as a layer looks at it (`RenderContext.scene`). */
+export type LayerScene = {
+  map: Homography;
+  /** Runs `use` on it, at the size the layer is drawn at; it stays open meanwhile. */
+  own: <T>(use: (picture: ImageBitmap) => Promise<T>) => Promise<T>;
 };
 
 /**

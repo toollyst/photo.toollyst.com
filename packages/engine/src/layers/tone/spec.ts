@@ -21,6 +21,7 @@ export const tone = defineLayer({
   description:
     'Brightens or darkens the dark and bright parts of a photo separately: Photoshop’s Shadows/Highlights, with how wide a range of tones each moves and how large an area it judges by.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     highlights: amount(
       'Highlights',

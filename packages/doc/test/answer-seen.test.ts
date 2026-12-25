@@ -259,6 +259,48 @@ describe('what a mask that looks at its own layer saw', () => {
   });
 });
 
+describe('what a blur by depth saw, the photo itself', () => {
+  const itself: AnswerLook = { saw: 'photo' };
+  const side = (id: string, kind: string, values = {}): Step => ({
+    ...step(id, kind, values),
+    photoSide: true,
+  });
+  const shot = doc([
+    side('lens', 'lens-correction', { distortion: 5 }),
+    step('light', 'adjust', { exposure: 10 }),
+    step('soft', 'blur', { method: 'depth' }),
+  ]);
+  const at = (b: Doc) => holds(shot, b, 'soft', itself);
+  const cropped = (doc: Doc, ...canvas: Step[]): Doc => ({
+    ...doc,
+    steps: [doc.steps[0], ...canvas, ...doc.steps.slice(1)],
+  });
+
+  it('is the same whatever crops it, turns it or is laid over it', () => {
+    for (const same of [
+      shot,
+      set(shot, 'light', { exposure: -40 }),
+      set(shot, 'soft', { focalDepth: 60 }),
+      cropped(
+        shot,
+        step('turn', 'transform', { rotate: 90 }),
+        step('crop', 'crop', { aspect: '1:1' }),
+      ),
+      over(shot, step('spot', 'heal', { strokes: [] })),
+    ]) {
+      expect(at(same)).toBe(true);
+    }
+  });
+
+  it('is another once the lens, or the noise, is', () => {
+    expect(at(set(shot, 'lens', { distortion: 6 }))).toBe(false);
+    expect(at(change(shot, 'lens', { enabled: false }))).toBe(false);
+    expect(
+      at({ ...shot, steps: [side('fine', 'denoise'), ...shot.steps] }),
+    ).toBe(false);
+  });
+});
+
 /** The sky replaced: one hidden layer, its mask the sky, that others clip by. */
 const replaced = doc(
   [

@@ -10,6 +10,7 @@ export const adjust = defineLayer({
   label: 'Adjust',
   description: 'Light and color corrections.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     profile: prop.select({
       label: 'Profile',

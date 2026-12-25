@@ -15,6 +15,7 @@ export const blur = defineLayer({
   description:
     'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, smart, average, lens (also by the picture’s depth), tilt-shift, iris, field and path blurs.',
   role: 'pixel',
+  keepsScene: true,
   // By depth, the depth model runs the first time.
   heavy: (props) => props.method === 'depth',
   props: {

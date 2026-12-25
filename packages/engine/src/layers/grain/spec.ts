@@ -6,6 +6,7 @@ export const grain = defineLayer({
   label: 'Grain',
   description: 'Film-like noise. The same seed always gives the same grain.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     amount: prop.number({
       label: 'Amount',

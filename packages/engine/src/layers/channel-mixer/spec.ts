@@ -42,6 +42,7 @@ export const channelMixer = defineLayer({
   description:
     'Builds each color channel from a mix of the red, green and blue channels; in monochrome, one gray from a mix.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     monochrome: prop.boolean({
       label: 'Monochrome',

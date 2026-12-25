@@ -7,6 +7,7 @@ export const median = defineLayer({
   description:
     'Photoshop’s Median, Dust & Scratches, Despeckle, Minimum and Maximum: each pixel from its neighbours, to clear specks or grow and shrink light parts.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     method: prop.select({
       label: 'Method',

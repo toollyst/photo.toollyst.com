@@ -11,6 +11,7 @@ export const hue = defineLayer({
   description:
     'Turns every color around the color wheel, or tints the whole photo one color.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     mode: prop.select({
       label: 'Mode',

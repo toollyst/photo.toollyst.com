@@ -210,6 +210,34 @@ export function surfaceBlur(
 }
 
 /**
+ * The planes (in linear light, they should be) with pixels brighter than
+ * `threshold` (0–255) lit by `brightness` (0–100), so that they bloom out
+ * of focus as specular highlights do; the same planes when none are to.
+ */
+export function brightened(
+  planes: Planes,
+  brightness: number,
+  threshold: number,
+): Planes {
+  if (!(brightness > 0)) return planes;
+  const gain = 1 + (brightness / 100) * 9;
+  const data = Float32Array.from(planes.data);
+  const level = threshold;
+  for (let i = 0; i < data.length; i += 4) {
+    const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    if (y >= level && data[i + 3] > 0) {
+      // Boost by how far over the level, up to `gain`.
+      const over = Math.min(1, (y - level) / Math.max(1, 255 - level) + 0.2);
+      const k = 1 + (gain - 1) * over;
+      data[i] *= k;
+      data[i + 1] *= k;
+      data[i + 2] *= k;
+    }
+  }
+  return { ...planes, data };
+}
+
+/**
  * Out of focus through `iris` (a hexagon unless said), `radius` pixels from
  * its middle to a corner (`apertureBlur`). Pixels brighter than
  * `threshold` (0–255, in linear light the planes should be) bloom by
@@ -223,24 +251,7 @@ export function lensBlur(
   iris: Iris = SIX_BLADES,
 ): Planes {
   if (radius < 1) return planes;
-  let data = planes.data;
-  const gain = 1 + (brightness / 100) * 9;
-  if (brightness > 0) {
-    data = Float32Array.from(data);
-    const level = threshold;
-    for (let i = 0; i < data.length; i += 4) {
-      const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-      if (y >= level && data[i + 3] > 0) {
-        // Boost by how far over the level, up to `gain`.
-        const over = Math.min(1, (y - level) / Math.max(1, 255 - level) + 0.2);
-        const k = 1 + (gain - 1) * over;
-        data[i] *= k;
-        data[i + 1] *= k;
-        data[i + 2] *= k;
-      }
-    }
-  }
-  return apertureBlur({ ...planes, data }, radius, iris);
+  return apertureBlur(brightened(planes, brightness, threshold), radius, iris);
 }
 
 /**

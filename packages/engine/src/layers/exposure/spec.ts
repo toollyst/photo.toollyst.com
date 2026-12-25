@@ -7,6 +7,7 @@ export const exposure = defineLayer({
   description:
     'Photoshop’s Exposure adjustment, in linear light: stops of light, an offset that moves the shadows, and a gamma for the midtones.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     exposure: prop.number({
       label: 'Exposure',

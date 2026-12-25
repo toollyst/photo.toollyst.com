@@ -9,6 +9,7 @@ export const lut = defineLayer({
   description:
     'Recolors the photo through a color lookup table from a .cube file, the format video and photo apps export looks in.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     lut: prop.lut({
       label: 'LUT file',

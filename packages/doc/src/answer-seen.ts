@@ -4,6 +4,7 @@ import {
   type LayerData,
   MASK_PROPS,
   photoRefs,
+  photoSideOf,
   type StepAnswer,
   type StepJob,
   sameData,
@@ -187,6 +188,8 @@ function seen(photo: Document, { step, look, by }: Asked): Part[] | null {
   const at = jobs.findIndex(({ id }) => id === (by ?? step));
   if (at < 0) return null;
   if (look.saw === 'photo') {
+    // The photo itself: whatever crops it since, or is laid over it.
+    if (!look.of) return shown(jobs.slice(0, photoSideOf(jobs)));
     const lies = jobs.findIndex(({ id }) => id === look.of);
     return lies < 0 ? null : shown(jobs.slice(0, lies));
   }

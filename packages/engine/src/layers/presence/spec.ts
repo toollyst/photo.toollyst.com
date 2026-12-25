@@ -10,6 +10,7 @@ export const presence = defineLayer({
   description:
     'Brings out or softens detail: texture for the fine detail of skin and foliage, clarity for local contrast, dehaze for the haze of distance.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     texture: amount(
       'Texture',

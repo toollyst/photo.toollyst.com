@@ -7,6 +7,7 @@ export const levels = defineLayer({
   description:
     'Sets the black and white points. Auto finds them from the photo, which fixes flat or hazy shots.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     auto: prop.boolean({ label: 'Automatic', default: true }),
     perChannel: prop.boolean({

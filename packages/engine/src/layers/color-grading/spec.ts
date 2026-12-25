@@ -53,6 +53,7 @@ export const colorGrading = defineLayer({
   description:
     'Tints the shadows, midtones and highlights each their own color, like teal shadows and warm highlights, and changes their brightness.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     ...grades,
     blending: prop.number({

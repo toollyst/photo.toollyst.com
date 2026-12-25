@@ -19,6 +19,7 @@ import {
 } from '@playwright/test';
 
 export {
+  clearPng,
   crc32,
   heicPhoto,
   keyShown,

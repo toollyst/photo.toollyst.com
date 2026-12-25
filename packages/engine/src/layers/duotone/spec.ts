@@ -7,6 +7,7 @@ export const duotone = defineLayer({
   description:
     'Maps the dark parts to one color and the light parts to another.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     shadows: prop.color({ label: 'Shadows', default: '#1b1446' }),
     highlights: prop.color({ label: 'Highlights', default: '#ffb86b' }),

@@ -1,6 +1,5 @@
 import type { Iris } from '../../filters/aperture';
 import {
-  depthBlurMask,
   fieldIsSlow,
   fieldMask,
   irisMask,
@@ -17,12 +16,14 @@ import {
   surfaceBlur,
   zoomBlur,
 } from '../../filters/blurs';
+import { depthAmount, sharpKeptLevels } from '../../filters/depth-blur';
 import { pathBlur } from '../../filters/path-blur';
 import { fromPlanes, type Planes, toPlanes } from '../../filters/planes';
 import { blurCanvas } from '../../render/blur';
+import { taken } from '../../render/breath';
 import { createCanvas, withPixels } from '../../render/canvas';
-import { cachedDepth } from '../../render/depth';
 import { withinRegion } from '../../render/region';
+import { fineDepth, onSceneDepth } from '../../render/scene-depth';
 import type { LayerRenderer, RenderContext } from '../define';
 import type { blur } from './spec';
 
@@ -122,7 +123,8 @@ function blurGallery(input: Source, props: Props) {
 /**
  * Lens Blur by depth: copies lens-blurred to a quarter, half, three
  * quarters and all of the strength, mixed by how far each pixel's depth
- * is from the focal depth.
+ * is from what is in focus, which never colors what is not
+ * (`filters/depth-blur.ts`).
  */
 async function blurByDepth(
   input: ImageBitmap,
@@ -130,33 +132,32 @@ async function blurByDepth(
   context: RenderContext,
 ) {
   const { width, height } = input;
-  const depth = await cachedDepth(input, context.status, context.asker);
-  context.status('Blurring by depth…');
-  const short = Math.min(width, height);
-  const radius = (short * props.radius) / 100;
-  const sharp = readPixels(input);
-  const levels = [sharp];
-  for (let k = 1; k <= GALLERY_LEVELS; k++) {
-    const data = Uint8ClampedArray.from(sharp);
-    fromPlanes(
-      lensBlur(
-        toPlanes(data, width, height, true),
-        (radius * k) / GALLERY_LEVELS,
-        props.highlights,
-        props.highlightLevel,
-        irisOf(props),
-      ),
-      data,
-      true,
-    );
-    levels.push(data);
-  }
-  const mask = depthBlurMask(depth, width, height, {
-    focus: props.focalDepth,
-    range: props.depthRange,
-    fade: props.depthFade,
-  });
-  return withPixels(input, (data) => data.set(mixByMask(levels, mask)));
+  const amount = await onSceneDepth(
+    input,
+    context,
+    async (picture, { map, back }) => {
+      context.check();
+      context.status('Blurring by depth…');
+      return depthAmount(await fineDepth(picture, map), back, width, height, {
+        focus: props.focalDepth,
+        range: props.depthRange,
+        fade: props.depthFade,
+      });
+    },
+  );
+  const radius = (Math.min(width, height) * props.radius) / 100;
+  const levels = await taken(
+    sharpKeptLevels(readPixels(input), width, height, amount, radius, {
+      highlights: props.highlights,
+      level: props.highlightLevel,
+      iris: irisOf(props),
+    }),
+    () => {
+      context.check();
+      return true;
+    },
+  );
+  return withPixels(input, (data) => data.set(mixByMask(levels, amount)));
 }
 
 export const renderBlur: LayerRenderer<typeof blur.props> = async (

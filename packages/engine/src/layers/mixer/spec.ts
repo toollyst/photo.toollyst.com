@@ -52,5 +52,6 @@ export const mixer = defineLayer({
   description:
     'Changes the hue, saturation and brightness of one color at a time, like only the blues of a sky.',
   role: 'pixel',
+  keepsScene: true,
   props,
 });

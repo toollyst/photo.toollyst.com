@@ -10,6 +10,7 @@ export const pointColor = defineLayer({
   description:
     'Lightroom’s Point Color and Photoshop’s Replace Color: picks one color and shifts its hue, saturation and lightness, fading out over a range.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     color: prop.color({ label: 'Color', default: '#c86432' }),
     hue: prop.number({

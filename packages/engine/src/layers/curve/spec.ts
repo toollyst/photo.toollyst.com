@@ -22,6 +22,7 @@ export const curve = defineLayer({
   description:
     'Remaps tones along a curve: an S shape adds contrast, raising the black end fades it, and a single channel tints the shadows or highlights. Lightroom’s parametric sliders move four ranges of tones first.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     curve: prop.curve({
       label: 'Curve',

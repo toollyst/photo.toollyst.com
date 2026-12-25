@@ -31,6 +31,7 @@ export const photoFilter = defineLayer({
   description:
     'Puts a colored lens filter over the photo, like a warming or cooling filter on a camera.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     filter: prop.select({
       label: 'Filter',

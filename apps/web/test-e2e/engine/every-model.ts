@@ -63,10 +63,9 @@ const sky = (feeds) => {
   const [, , h, w] = input.dims;
   return { 1959: { data: each(input, (r, g, b) => sure((b - r) * 6)), dims: [1, 1, h, w] } };
 };
-// Nearer down the picture, and where it is lighter.
 const depth = ({ pixel_values }) => {
   const [, , h, w] = pixel_values.dims;
-  return { predicted_depth: { data: each(pixel_values, (r, g, b, x, y) => y / h + (r + g + b) / 40), dims: [1, h, w] } };
+  return { predicted_depth: { data: each(pixel_values, (r, g, b, x, y) => NEARNESS), dims: [1, h, w] } };
 };
 const one = () => ({ data: new Float32Array(1), dims: [1, 1, 1, 1] });
 // How red each cell is.
@@ -216,7 +215,15 @@ export type EveryModel = Awaited<ReturnType<typeof startWithEveryModel>>;
  */
 export async function startWithEveryModel(
   page: Page,
-  { items = EVERY_ITEM }: { items?: readonly string[] } = {},
+  {
+    items = EVERY_ITEM,
+    // Nearer down the picture, and where it is lighter.
+    nearness = 'y / h + (r + g + b) / 40',
+  }: {
+    items?: readonly string[];
+    /** How near the depth model says a cell is: of its place `x`, `y` of `w`, `h`, and its colors as models take them. */
+    nearness?: string;
+  } = {},
 ) {
   const runs: Record<string, number> = {};
   const asked: string[] = [];
@@ -232,7 +239,10 @@ export async function startWithEveryModel(
       asked.push(route.request().url());
       return route.fulfill({ contentType: 'text/javascript', headers, body });
     });
-  await serve('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', RUNTIME);
+  await serve(
+    'https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**',
+    RUNTIME.replace('NEARNESS', nearness),
+  );
   await serve(FACE_RUNTIME_URLS, facesRuntime(FACES));
   for (const host of ['huggingface.co', 'storage.googleapis.com']) {
     await context.route(`https://${host}/**`, (route) => {

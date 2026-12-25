@@ -21,6 +21,7 @@ export const face = defineLayer({
   description:
     'Reshapes one face (its width, jawline, chin, forehead, head size, eyes and mouth) and smooths its skin. The face is found on the device.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     points: prop.landmarks({
       label: 'Face points',

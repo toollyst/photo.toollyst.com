@@ -8,6 +8,7 @@ export const balance = defineLayer({
   description:
     'Makes a part that should be white or grey neutral, which takes the color cast off the whole photo.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     area: prop.rect({
       label: 'Neutral area',

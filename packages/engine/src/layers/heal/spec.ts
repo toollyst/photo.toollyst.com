@@ -8,6 +8,7 @@ export const heal = defineLayer({
   description:
     'Brush over blemishes and spots: texture comes from a source, or from nearby, and takes on the color around the stroke so the fix doesn’t show.',
   role: 'pixel',
+  keepsScene: true,
   retouch: true,
   seesThrough: samplesBelow,
   overlay: true,

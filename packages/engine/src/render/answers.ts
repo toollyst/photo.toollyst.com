@@ -1,13 +1,19 @@
+import { type Homography, invertHomography } from '../core/placement';
+import { SAME_PLACE } from '../layers/canvas-map';
 import type { AnswerJob, AreaAnswer, AreaAsk } from '../selection/answers';
-import { underOf } from './bake';
+import { type DepthMap, depthOn } from '../selection/depth';
+import { type Asker, UNDER } from './answering';
+import { onUnder, underOf } from './bake';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
-import { cachedDepth } from './depth';
+import { cachedDepth, depthSize } from './depth';
 import { cachedObjectAt, lookedAtForThings, passedObjectAt } from './objects';
 import { cachedPeople } from './people';
 import { drawOnClear } from './pipeline';
 import type { SampledJob, StepJob } from './protocol';
+import { photoSideOf, sceneUnder } from './scene';
 import { colorAt } from './select-color';
+import { sourceOf } from './sources';
 import type { PhotoState, Work } from './state';
 
 /*
@@ -64,6 +70,7 @@ async function answered(
   ask: AreaAsk,
   passing: boolean,
   status: Work['status'],
+  asker?: Asker,
 ): Promise<AreaAnswer> {
   switch (ask.kind) {
     case 'object':
@@ -81,7 +88,7 @@ async function answered(
     case 'people':
       return { kind: 'people', ...(await cachedPeople(picture, status)) };
     case 'depth':
-      return { kind: 'depth', map: await cachedDepth(picture, status) };
+      return { kind: 'depth', map: await cachedDepth(picture, status, asker) };
     case 'pixels':
       return pixelsOf(picture);
     case 'color': {
@@ -96,16 +103,63 @@ async function answered(
   }
 }
 
+/** Who asks for a layer of the photo: what it keeps of that layer is found, and nothing is noted. */
+const askerFor = (photo: PhotoState, step: string): Asker => ({
+  answers: { photo, size: 'full', known: () => photo.known, used: () => {} },
+  step,
+  look: UNDER,
+});
+
+/**
+ * How far things are on what `jobs` leave, as a blur by depth over them
+ * asks: of the photo itself, read where they put it. Null when they may
+ * show another scene.
+ */
+async function sceneDepth(
+  photo: PhotoState,
+  jobs: StepJob[],
+  work: Work,
+  asker: Asker,
+): Promise<DepthMap | null> {
+  await sourceOf(photo);
+  const found = photo.size && sceneUnder(jobs, jobs.length, photo.size);
+  const back = found && invertHomography(found.map);
+  if (!found || !back) return null;
+  const map = await onUnder(
+    photo,
+    jobs.slice(0, photoSideOf(jobs)),
+    work,
+    (picture) =>
+      cachedDepth(picture, work.status, { ...asker, look: { saw: 'photo' } }),
+  );
+  return isSamePlace(back)
+    ? map
+    : depthOn(map, back, depthSize(found.size.width, found.size.height));
+}
+
+/** Whether a map leaves every place where it is. */
+const isSamePlace = (map: Homography) =>
+  map.every((n, i) => Math.abs(n - SAME_PLACE[i]) < 1e-9);
+
 /** What the photo says; `passing`, only on the way to a press: the thing at each point passed is not remembered. */
-export function areaAnswer(
+export async function areaAnswer(
   photo: PhotoState,
   { ask, look, shown }: AnswerJob,
   passing: boolean,
   status: Work['status'],
 ): Promise<AreaAnswer> {
   const work: Work = { live: () => !photo.dropped, status };
+  // One asked before there is a layer for it is kept for the layer it makes.
+  const asker =
+    ask.kind === 'depth' && (ask.scene || ask.step)
+      ? askerFor(photo, ask.step ?? '')
+      : undefined;
+  if (ask.kind === 'depth' && ask.scene && asker && !look.jobs) {
+    const map = await sceneDepth(photo, look.under ?? shown, work, asker);
+    if (map) return { kind: 'depth', map };
+  }
   return lookedAt(photo, look, shown, work, (picture) =>
-    answered(picture, ask, passing, status),
+    answered(picture, ask, passing, status, asker),
   );
 }
 

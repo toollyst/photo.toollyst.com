@@ -37,6 +37,7 @@ export const colorBalance = defineLayer({
   description:
     'Moves the colors of the shadows, midtones and highlights each toward red or cyan, green or magenta, blue or yellow.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     ...shifts,
     preserveLuminosity: prop.boolean({

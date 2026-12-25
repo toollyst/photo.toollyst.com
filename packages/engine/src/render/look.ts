@@ -9,6 +9,7 @@ import {
 } from './pipeline';
 import { previewBelow, previewScale } from './previews';
 import type { StepJob } from './protocol';
+import { photoSideOf } from './scene';
 import { sourceOf } from './sources';
 import { type Node, type PhotoState, STALE, type Work } from './state';
 
@@ -50,6 +51,17 @@ export async function lookOf(
     scale < 1
       ? previewBelow(photo, Math.min(index, same), work)
       : pixelsAt(photo, Math.min(index, same) - 1, work);
+  const side = photoSideOf(steps);
+  if (photo.size && side <= same) {
+    work.scene = {
+      jobs: steps,
+      size: photo.size,
+      own: async (use) => {
+        const { bitmap } = await under(side);
+        return reading([bitmap], () => use(bitmap));
+      },
+    };
+  }
   const start = await under(same);
   let node = start;
   const letGo = (each: Node) => {

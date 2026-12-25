@@ -156,6 +156,17 @@ export function fieldMask(
 /** Depth 0–100 on a grid over the picture (a depth model's map, `render/depth`). */
 export type DepthGrid = { width: number; height: number; data: Float32Array };
 
+/** How blurred what is at a depth is: not within `range` of `focus`, all of it `fade` further. */
+export function depthShare(
+  depth: number,
+  focus: number,
+  range: number,
+  fade: number,
+): number {
+  const off = Math.abs(depth - focus) - range;
+  return off <= 0 ? 0 : ease(Math.min(1, off / Math.max(1e-6, fade)));
+}
+
 /**
  * How blurred each pixel of a Lens Blur by depth is (Photoshop's Lens Blur
  * with a depth map): sharp within `range` of the `focus` depth (0 nearest,
@@ -176,7 +187,6 @@ export function depthBlurMask(
       Math.min(depth.height - 1, Math.max(0, y)) * depth.width +
         Math.min(depth.width - 1, Math.max(0, x))
     ];
-  const soft = Math.max(1e-6, fade);
   for (let y = 0; y < height; y++) {
     const fy = (y + 0.5) * sy - 0.5;
     const y0 = Math.floor(fy);
@@ -188,8 +198,7 @@ export function depthBlurMask(
       const d =
         (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) +
         (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
-      const off = Math.abs(d - focus) - range;
-      out[y * width + x] = off <= 0 ? 0 : ease(Math.min(1, off / soft));
+      out[y * width + x] = depthShare(d, focus, range, fade);
     }
   }
   return out;

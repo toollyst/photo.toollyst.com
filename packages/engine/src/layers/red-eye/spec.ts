@@ -8,6 +8,7 @@ export const redEye = defineLayer({
   description:
     'Turns the red a flash leaves in eyes, or the shine in a pet’s, back to dark pupils. It finds the round spots inside the area.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     type: prop.select({
       label: 'Eyes of',

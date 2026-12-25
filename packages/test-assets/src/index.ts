@@ -61,22 +61,23 @@ export function makePng(
   ]);
 }
 
-/** A PNG whose every pixel `color` gives: a scene with detail to find. */
-export function pixelPng(
+/** A PNG whose every pixel `color` gives, `channels` bytes each. */
+function coloredPng(
   width: number,
   height: number,
-  color: (x: number, y: number) => readonly [number, number, number],
+  channels: 3 | 4,
+  color: (x: number, y: number) => readonly number[],
 ) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
-  header[9] = 2;
-  const stride = 1 + width * 3;
+  header[9] = channels === 4 ? 6 : 2;
+  const stride = 1 + width * channels;
   const pixels = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++)
-      pixels.set(color(x, y), y * stride + 1 + x * 3);
+      pixels.set(color(x, y), y * stride + 1 + x * channels);
   }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -85,6 +86,20 @@ export function pixelPng(
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
+
+/** A PNG whose every pixel `color` gives: a scene with detail to find. */
+export const pixelPng = (
+  width: number,
+  height: number,
+  color: (x: number, y: number) => readonly [number, number, number],
+) => coloredPng(width, height, 3, color);
+
+/** The same with how solid each pixel is, 0–255. */
+export const clearPng = (
+  width: number,
+  height: number,
+  color: (x: number, y: number) => readonly [number, number, number, number],
+) => coloredPng(width, height, 4, color);
 
 /** A 16-bit PNG whose every pixel `color` gives, 0–65535 per channel. */
 export function deepPng(

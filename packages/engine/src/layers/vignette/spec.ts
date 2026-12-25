@@ -7,6 +7,7 @@ export const vignette = defineLayer({
   description:
     'Darkens (or lightens) the edges to draw the eye to the middle: mixed with black or white, or moved in stops as Lightroom’s highlight or color priority.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     style: prop.select({
       label: 'Style',

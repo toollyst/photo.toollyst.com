@@ -30,6 +30,7 @@ import type {
   StepFailure,
   StepJob,
 } from './protocol';
+import { photoSideOf } from './scene';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
 import { pictureKey } from './stroke-cache';
@@ -83,9 +84,42 @@ export async function underOf(
   }
   const source = await sourceOf(photo);
   const node = await reading([source], () =>
-    compose({ bitmap: source, settings: NO_SETTINGS }, under, work),
+    compose(
+      { bitmap: source, settings: NO_SETTINGS },
+      under,
+      sceneIn(photo, under, work),
+    ),
   );
   return { node, owned: node.bitmap !== source };
+}
+
+/** The photo steps are drawn in from its first, apart from its run, as `Work.scene`. */
+function sceneIn(photo: PhotoState, jobs: StepJob[], work: Work): Work {
+  if (!photo.size) return work;
+  const own = jobs.slice(0, photoSideOf(jobs));
+  return {
+    ...work,
+    scene: {
+      jobs,
+      size: photo.size,
+      own: (use) => onUnder(photo, own, { ...work, failed: undefined }, use),
+    },
+  };
+}
+
+/** Runs `use` on the result of `under`, open while it does. */
+export async function onUnder<T>(
+  photo: PhotoState,
+  under: StepJob[],
+  work: Work,
+  use: (picture: ImageBitmap) => Promise<T>,
+): Promise<T> {
+  const { node, owned } = await underOf(photo, under, work);
+  try {
+    return await reading([node.bitmap], () => use(node.bitmap));
+  } finally {
+    if (owned) node.bitmap.close();
+  }
 }
 
 /** The share of the frame the smallest cut takes, so its box never grows. */
@@ -342,7 +376,13 @@ async function bakeWith(
     return await reading([base.node.bitmap], async () => {
       const drawn = clear
         ? await drawOnClear(draw, base.node.bitmap, work, 1, base.node.settings)
-        : (await compose(base.node, draw, work)).bitmap;
+        : (
+            await compose(
+              base.node,
+              draw,
+              sceneIn(photo, [...under, ...draw], work),
+            )
+          ).bitmap;
       try {
         if (!area) return await cutOut(drawn);
         // What the selection looks at isn't in the pixels.

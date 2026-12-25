@@ -12,6 +12,7 @@ export const gradientMap = defineLayer({
   description:
     'Colors the photo by brightness from a gradient: its darkest parts take the start color, its brightest the end color.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     gradientType: gradientTypeProp,
     from: prop.color({

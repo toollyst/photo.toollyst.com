@@ -7,6 +7,7 @@ export const threshold = defineLayer({
   description:
     'Turns the photo pure black and white: white where it is at least as bright as the level, black elsewhere.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     level: prop.number({
       label: 'Level',

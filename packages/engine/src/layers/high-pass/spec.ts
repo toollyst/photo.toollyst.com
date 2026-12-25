@@ -7,6 +7,7 @@ export const highPass = defineLayer({
   description:
     'Keeps only detail finer than the radius, on gray: set its blend to Overlay or Soft light to sharpen.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     radius: prop.number({
       label: 'Radius',

@@ -19,6 +19,7 @@ export const blackWhite = defineLayer({
   description:
     'Turns the photo gray, choosing how light each color becomes, with an optional tint.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     reds: weight('reds', 'Reds'),
     yellows: weight('yellows', 'Yellows'),

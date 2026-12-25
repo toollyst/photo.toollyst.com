@@ -7,6 +7,7 @@ export const equalize = defineLayer({
   description:
     'Spreads the photo’s levels evenly from black to white, as Photoshop’s Equalize does: a dull, narrow picture opens up.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     amount: prop.number({
       label: 'Amount',

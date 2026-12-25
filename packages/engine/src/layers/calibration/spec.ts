@@ -17,6 +17,7 @@ export const calibration = defineLayer({
   description:
     'Lightroom’s camera calibration: moves the red, green and blue primaries every color is made of, and tints the shadows. White stays white.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     shadowsTint: slider(
       'Shadows tint',

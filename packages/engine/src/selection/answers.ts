@@ -23,8 +23,13 @@ export type AreaAsk =
   | { kind: 'things' }
   /** Its people, and who each of its cells is. */
   | { kind: 'people' }
-  /** How far each of its cells is. */
-  | { kind: 'depth' }
+  /**
+   * How far each of its cells is; `scene`: of the photo itself where that
+   * is what the picture shows (`render/scene.ts`), as a blur by depth asks,
+   * read where its crops and turns put it. `step`: the layer it is asked
+   * for, so what the photo keeps of it is found.
+   */
+  | { kind: 'depth'; scene?: true; step?: string }
   /** Its pixels, all of them, straight RGBA. */
   | { kind: 'pixels' }
   /** The color of the pixel at a point (0–1). */

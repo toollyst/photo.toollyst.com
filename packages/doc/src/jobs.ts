@@ -15,6 +15,7 @@ import {
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
+import { photoSideRank } from './photo-side';
 import {
   BOARD_TOOL,
   boardPath,
@@ -134,6 +135,7 @@ export function jobOf(
   return {
     id: step.id,
     enabled: isStepOn(photo, step, below),
+    ...(photoSideRank(step) ? { photoSide: true as const } : {}),
     ...(board ? { board } : {}),
     ...(board && fromBelow(photo.groups[board]) ? { boardFrom: 'below' } : {}),
     ...(inner.length

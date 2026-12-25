@@ -8,6 +8,7 @@ export const convertProfile = defineLayer({
   description:
     'Photoshop’s Convert to Profile: the picture’s colors as another RGB space’s numbers, for a file tagged with that profile (Export does). Untagged on screen they look off.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     space: prop.select({
       label: 'Profile',

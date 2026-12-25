@@ -1,27 +1,22 @@
 import {
-  fitAspect,
+  canvasMapOf,
   type Homography,
-  invertHomography,
-  layerSize,
-  parseAspect,
-  pixelRect,
-  type Rect,
+  isOnlySize,
+  mapThrough,
+  SAME_PLACE,
   type Size,
-  squareToQuad,
-  valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import { perspectiveCropOf } from './perspective-crop';
-import { CROP_TOOL, PERSPECTIVE_CROP_TOOL, TURN_TOOL } from './photo-side';
 import { isStepOn } from './read';
 import { stepLayers } from './step-layers';
 
+export { mapThrough } from '@photo/engine';
+
 /*
- * Where the canvas steps put the picture they are given: one map in pixels
- * for turns, mirrors, tilts, crops, sizes and straightened corners, so a
- * place of one is known on the other. Maps are 3 × 3, row by row.
+ * Where the canvas steps put the picture they are given (the engine's
+ * `canvasMapOf`, one after another), so a place of one is known on the
+ * other. Maps are 3 × 3, row by row.
  */
 
 /**
@@ -32,67 +27,9 @@ import { stepLayers } from './step-layers';
 export const onlyScales = (step: Step) =>
   step.toolId === 'layer:upscale' ||
   (step.toolId === 'layer:resize' &&
-    (stepLayers(step) ?? []).every(
-      ({ props }) => props.mode !== 'exact' || props.fill === 'stretch',
-    ));
+    (stepLayers(step) ?? []).every(isOnlySize));
 
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
-
-const SAME: Homography = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-
-/** `b` first, then `a`. */
-export function mapThrough(a: Homography, b: Homography): Homography {
-  const out = new Array<number>(9).fill(0);
-  for (let row = 0; row < 3; row++) {
-    for (let column = 0; column < 3; column++) {
-      for (let k = 0; k < 3; k++) {
-        out[row * 3 + column] += a[row * 3 + k] * b[k * 3 + column];
-      }
-    }
-  }
-  return out;
-}
-
-const moved = (x: number, y: number): Homography => [1, 0, x, 0, 1, y, 0, 0, 1];
-const scaled = (x: number, y: number): Homography => [
-  x,
-  0,
-  0,
-  0,
-  y,
-  0,
-  0,
-  0,
-  1,
-];
-
-/** Turned round the middle of `from` into the middle of `to`, `flip` first. */
-function turned(
-  degrees: number,
-  from: Size,
-  to: Size,
-  flip: Homography = SAME,
-): Homography {
-  const angle = (degrees * Math.PI) / 180;
-  // Whole quarters are whole: no pixel off by rounding.
-  const quarter = degrees % 90 === 0;
-  const cos = quarter ? Math.round(Math.cos(angle)) : Math.cos(angle);
-  const sin = quarter ? Math.round(Math.sin(angle)) : Math.sin(angle);
-  return mapThrough(
-    mapThrough(moved(to.width / 2, to.height / 2), [
-      cos,
-      -sin,
-      0,
-      sin,
-      cos,
-      0,
-      0,
-      0,
-      1,
-    ]),
-    mapThrough(flip, moved(-from.width / 2, -from.height / 2)),
-  );
-}
 
 /** What one canvas step does to a picture of `size`; null when only drawing it tells. */
 function stepMap(
@@ -100,50 +37,7 @@ function stepMap(
   size: Size,
 ): { map: Homography; size: Size } | null {
   const [layer] = stepLayers(step) ?? [];
-  const tool = getTool(step.toolId);
-  if (!layer || !tool) return { map: SAME, size };
-  const values = valuesOf(tool, step);
-  if (step.toolId === CROP_TOOL) {
-    const { x, y, width, height } = pixelRect(
-      fitAspect(values.area as Rect, parseAspect(values.aspect), size),
-      size,
-    );
-    return { map: moved(-x, -y), size: { width, height } };
-  }
-  const to = layerSize(layer, size);
-  if (!to) return null;
-  if (onlyScales(step)) {
-    return {
-      map: scaled(to.width / size.width, to.height / size.height),
-      size: to,
-    };
-  }
-  if (step.toolId === TURN_TOOL) {
-    const rotate = Number(values.rotate);
-    const upright =
-      rotate % 180 ? { width: size.height, height: size.width } : size;
-    const flip = scaled(values.flipH ? -1 : 1, values.flipV ? -1 : 1);
-    return {
-      map: mapThrough(
-        turned(Number(values.angle), upright, to),
-        turned(rotate, size, upright, flip),
-      ),
-      size: to,
-    };
-  }
-  if (step.toolId === PERSPECTIVE_CROP_TOOL) {
-    const own = perspectiveCropOf({ steps: [step], groups: {} });
-    const quad = own?.corners.flatMap(({ x, y }) => [
-      x * size.width,
-      y * size.height,
-    ]);
-    const from = quad && squareToQuad(quad);
-    const map = from && invertHomography(from);
-    return map
-      ? { map: mapThrough(scaled(to.width, to.height), map), size: to }
-      : { map: SAME, size };
-  }
-  return null;
+  return layer ? canvasMapOf(layer, size) : { map: SAME_PLACE, size };
 }
 
 /**
@@ -157,7 +51,7 @@ export function canvasMap(
   steps: readonly Step[],
   size: Size,
 ): { map: Homography; size: Size } | null {
-  let all = { map: SAME, size };
+  let all = { map: SAME_PLACE, size };
   for (const step of steps) {
     if (!isStepOn(photo, step)) continue;
     const next = stepMap(step, all.size);

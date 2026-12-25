@@ -11,6 +11,7 @@ import {
   pixelsAt,
   stepWork,
 } from './pipeline';
+import { photoSideOf } from './scene';
 import { photoChain, sourceOf } from './sources';
 import {
   jobRefs,
@@ -165,6 +166,14 @@ async function previewStep(
   const placed: Work = {
     ...wanted,
     place: { jobs: photo.jobs, under },
+    scene: {
+      jobs: photo.jobs,
+      size: photo.size as Size,
+      own: async (use) => {
+        const { bitmap } = await under(photoSideOf(photo.jobs));
+        return reading([bitmap], () => use(bitmap));
+      },
+    },
     // A picture on its way will do; the layer is drawn again as more comes.
     desk: wanted.desk && {
       ...wanted.desk,

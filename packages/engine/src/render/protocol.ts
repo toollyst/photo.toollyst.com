@@ -46,6 +46,8 @@ export type StepJob = {
   id: string;
   enabled: boolean;
   layers: LayerData[];
+  /** It draws the photo itself, under what crops and turns it: Camera RAW, the noise taken out, the lens. */
+  photoSide?: true;
   board?: string;
   /**
    * `below`: the board starts as the picture under it, not see-through, so

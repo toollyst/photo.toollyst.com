@@ -25,6 +25,7 @@ export const colorize = defineLayer({
   description:
     'Brings color to a black-and-white photo with an AI model that runs on the device, keeping its light and detail; focal points color parts by hand.',
   role: 'pixel',
+  keepsScene: true,
   heavy: (props) => props.auto !== false,
   props: {
     auto: prop.boolean({

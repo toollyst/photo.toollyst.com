@@ -13,7 +13,8 @@ export type AnswerLook = {
    * `under`: what the step is drawn on, on its layer (a board) alone when
    * it is on one; `own`: what the step draws, or what is on the layer
    * whose own step it is, up to the step `to`; `layer`: the layer `of`,
-   * drawn alone; `photo`: the photo as it shows under the step `of`;
+   * drawn alone; `photo`: the photo as it shows under the step `of`, or,
+   * no step said, the photo itself, under what crops and turns it;
    * `user`: what the step it was drawn for (`by`) is drawn on; `apart`:
    * none of these, so it is known by its pixels only.
    */

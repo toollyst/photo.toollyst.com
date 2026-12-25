@@ -12,6 +12,7 @@ export const sharpen = defineLayer({
   description:
     'Crisper edges and detail: an unsharp mask, or Photoshop’s Smart Sharpen removing a lens or motion blur, with Reduce Noise, shadow and highlight fades and Lightroom’s Detail and Masking.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     remove: prop.select({
       label: 'Blur to remove',

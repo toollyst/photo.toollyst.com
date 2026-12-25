@@ -8,6 +8,7 @@ export const match = defineLayer({
   description:
     'Gives this photo the colors and light of another open photo, so a set of photos looks alike.',
   role: 'pixel',
+  keepsScene: true,
   props: {
     photos: prop.photos({
       label: 'Reference',

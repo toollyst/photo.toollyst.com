@@ -1,5 +1,5 @@
 import type { Rect, Size } from '../core/types';
-import type { RenderContext } from '../layers/define';
+import type { LayerScene, RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
 import type { Answering } from './answering';
@@ -262,6 +262,13 @@ export type Work = {
    * step has its own masks read the picture under it, as in the photo.
    */
   place?: { jobs: StepJob[]; under: (index: number) => Promise<Node> };
+  /** The photo the steps are drawn in, from its first, and its own picture (`scene.ts`): what a layer asks how far things are. */
+  scene?: {
+    jobs: readonly StepJob[];
+    /** The photo's size, whatever size it is drawn at. */
+    size: Size;
+    own: LayerScene['own'];
+  };
 };
 
 /** Other photos a step reads: its layers', and those of what it clips by. */

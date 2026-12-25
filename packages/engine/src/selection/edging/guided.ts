@@ -26,6 +26,9 @@ export type Lines = {
   data: Float64Array;
 };
 
+/** What the lines are fitted on: a picture and what is in by cells (`Cells`). */
+export type CellGrid = Pick<Cells, 'across' | 'down' | 'cell' | 'block'>;
+
 /** Numbers added up in a window: colors, their products, how much is in and that times each color. */
 const SUMS = 13;
 
@@ -54,7 +57,7 @@ function round(
  * squared) have to differ in a window to tell anything.
  */
 export function guidedLines(
-  cells: Cells,
+  cells: CellGrid,
   box: { x: number; y: number; width: number; height: number },
   reach: number,
   eps: number,
@@ -264,6 +267,10 @@ function meanLines(
   return out;
 }
 
+/** A value 0–255 as cells hold it: a word. */
+const word = (value: number) =>
+  value <= 0 ? 0 : value >= 255 ? FULL : (value * 256 + 0.5) | 0;
+
 /** The cells whose lines the pixels of a box are read between. */
 export function cellsRound(
   { x, y, width, height }: PixelBox,
@@ -286,15 +293,16 @@ export function cellsRound(
 /**
  * How much of each pixel of `box` its color says is in, read between the
  * lines of the cells round it: a byte into `out` (the box's own rows) where
- * `where` isn't 0.
+ * `where` isn't 0; or, into words, as finely as cells hold it (`FULL`).
  */
 export function ontoPixels(
   { data, x, y, width, cell, across, down }: Lines,
   pixels: PixelBlocks,
   box: PixelBox,
   where: Uint8Array,
-  out: Uint8Array,
+  out: Uint8Array | Uint16Array,
 ): void {
+  const words = out instanceof Uint16Array;
   const wide = box.width;
   const near = new Int32Array(wide);
   const next = new Int32Array(wide);
@@ -345,12 +353,12 @@ export function ontoPixels(
         const green = line[a + 1] + (line[b + 1] - line[a + 1]) * u;
         const blue = line[a + 2] + (line[b + 2] - line[a + 2]) * u;
         const more = line[a + 3] + (line[b + 3] - line[a + 3]) * u;
-        out[row + i] = byte(
+        const value =
           red * block[p] +
-            green * block[p + 1] +
-            blue * block[p + 2] +
-            more * 255,
-        );
+          green * block[p + 1] +
+          blue * block[p + 2] +
+          more * 255;
+        out[row + i] = words ? word(value) : byte(value);
       }
     }
   }
