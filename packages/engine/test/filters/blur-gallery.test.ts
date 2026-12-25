@@ -71,10 +71,10 @@ describe('Field Blur', () => {
     expect(Math.max(...fieldMask(10, 10, []))).toBe(0);
   });
 
-  it('keeps pins in the picture, rounded, and every one of them', () => {
+  it('keeps pins where they are, off the picture too, and every one of them', () => {
     expect(
-      normalizePins([{ x: -1, y: 0.123456, blur: 140 }, { x: 0.5 }, 'pin']),
-    ).toEqual([{ x: 0, y: 0.1235, blur: 100 }]);
+      normalizePins([{ x: -8.5, y: 0.1234567, blur: 140 }, { x: 0.5 }, 'pin']),
+    ).toEqual([{ x: -8.5, y: 0.123457, blur: 100 }]);
     const many = Array.from({ length: 300 }, () => ({ x: 0, y: 0, blur: 0 }));
     expect(normalizePins(many)).toHaveLength(300);
   });

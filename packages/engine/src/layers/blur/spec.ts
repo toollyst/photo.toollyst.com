@@ -273,6 +273,7 @@ export const blur = defineLayer({
     path: prop.path({
       label: 'Motion path',
       whole: true,
+      free: 'anywhere',
       hint: 'Lines the motion follows, in 0–1 units of the whole picture.',
       default: [
         {

@@ -1404,8 +1404,10 @@ export function propInput(spec: PropSpec): z.ZodType | null {
       return z
         .array(
           z.object({
-            x: z.number().min(0).max(1).describe('Across, 0–1 of the picture.'),
-            y: z.number().min(0).max(1).describe('Down, 0–1 of the picture.'),
+            x: z
+              .number()
+              .describe('Across, 0–1 of the picture; past it is off it.'),
+            y: z.number().describe('Down, the same.'),
             blur: z
               .number()
               .min(0)

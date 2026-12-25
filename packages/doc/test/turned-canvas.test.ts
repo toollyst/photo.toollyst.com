@@ -9,6 +9,7 @@ import {
   layerSchema,
   layerSpecs,
   mapPath,
+  type PathData,
   type Placement,
   pictureMap,
   type Rect,
@@ -41,6 +42,9 @@ import { add, EMPTY } from './fixtures';
  */
 
 const PHOTO: Size = { width: 1200, height: 800 };
+
+type Point = { x: number; y: number };
+type Pin = Point & { blur: number };
 
 const step = (toolId: string, values: FormValues, more = {}): Step => ({
   id: crypto.randomUUID(),
@@ -450,6 +454,62 @@ describe.each(WAYS)('$name', ({ canvas, level }) => {
       if (!tool) throw new Error(toolId);
       expect(asKept(valuesOf(tool, back.steps[k])), toolId).toEqual(
         asKept(valuesOf(tool, before.steps[k])),
+      );
+    }
+  });
+});
+
+describe('cropped to a tenth of its width and given back', () => {
+  const [WIDE, HIGH] = [6000, 4000];
+  /** What a photo of 24 MP holds after its crop is taken off again. */
+  const back = (toolId: string, values: FormValues) => {
+    const layer = step(toolId, values);
+    const size = { width: WIDE, height: HIGH };
+    const photo = photoWith([], [layer]);
+    const cut = crop({ x: 0.9, y: 0, width: 0.1, height: 1 });
+    const there = settleOn(photo, edit([cut, layer], photo), size);
+    return valuesIn(settleOn(there, edit(there.steps.slice(1), there), size));
+  };
+  const same = (now: Point, was: Point) => {
+    near([now.x * WIDE, now.y * HIGH], [was.x * WIDE, was.y * HIGH], 0.1);
+  };
+
+  it('a blur’s pins, its path and what is painted on it are where they were', () => {
+    const pins = [
+      { x: 0.1, y: 0.123456, blur: 0 },
+      { x: 0.95, y: 0.5, blur: 80 },
+    ];
+    const made = back('layer:blur', { method: 'field', pins }).pins as Pin[];
+    expect(made.map(({ blur }) => blur)).toEqual([0, 80]);
+    for (const [k, pin] of pins.entries()) same(made[k], pin);
+
+    const points = [
+      { x: 0.1, y: 0.5, out: { x: 0.12, y: 0.4 } },
+      { x: 0.2, y: 0.512345, in: { x: 0.17, y: 0.61 } },
+    ];
+    const [line] = back('layer:blur', {
+      method: 'path',
+      path: [{ closed: false, points }],
+    }).path as PathData;
+    same(line.points[0], points[0]);
+    same(line.points[0].out as Point, points[0].out as Point);
+    same(line.points[1], points[1]);
+    same(line.points[1].in as Point, points[1].in as Point);
+  });
+
+  it('the middle of a band, a zone, a spin and a zoom is', () => {
+    for (const method of ['tilt-shift', 'iris', 'spin', 'zoom']) {
+      const values = back('layer:blur', {
+        method,
+        centerX: 12.3,
+        centerY: 45.6,
+      });
+      same(
+        {
+          x: Number(values.centerX) / 100,
+          y: Number(values.centerY) / 100,
+        },
+        { x: 0.123, y: 0.456 },
       );
     }
   });

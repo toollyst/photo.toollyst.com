@@ -2,10 +2,10 @@
  * Places on the picture, each with an amount: Field Blur's pins. Pure.
  */
 
-/** A Field Blur pin: a place (0–1 of the picture) and its blur there (0–100 %). */
+/** A Field Blur pin: a place (0–1 of the picture, or off it) and its blur there (0–100 %). */
 export type FieldPin = { x: number; y: number; blur: number };
 
-/** Pins as the prop keeps them: in the picture, blur 0–100, every one (Photoshop has no most). */
+/** Pins as the prop keeps them: anywhere, as a crop leaves one off the picture, blur 0–100, every one (Photoshop has no most). */
 export function normalizePins(value: readonly unknown[]): FieldPin[] {
   const out: FieldPin[] = [];
   for (const item of value) {
@@ -13,10 +13,10 @@ export function normalizePins(value: readonly unknown[]): FieldPin[] {
     const { x, y, blur } = item as Record<string, unknown>;
     if (![x, y, blur].every((n) => typeof n === 'number' && Number.isFinite(n)))
       continue;
-    const round = (n: number) => Math.round(n * 10000) / 10000;
+    const round = (n: number) => Math.round(n * 1e6) / 1e6;
     out.push({
-      x: round(Math.min(1, Math.max(0, x as number))),
-      y: round(Math.min(1, Math.max(0, y as number))),
+      x: round(x as number),
+      y: round(y as number),
       blur: Math.round(Math.min(100, Math.max(0, blur as number))),
     });
   }
