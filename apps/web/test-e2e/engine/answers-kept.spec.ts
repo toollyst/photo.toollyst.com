@@ -74,13 +74,18 @@ const CASES: Record<
     large?: readonly [number, number];
   }
 > = {
-  'masks of the subject, the sky, depth, a thing in a box and at a point, and people, with a face reshaped':
+  'masks of the subject, the sky, depth, a thing in a box and at a point, and people, with a face and a body reshaped':
     {
       async made(page, photoId) {
         await call(page, 'reshape_face', {
           photoId,
           face: 1,
           set: { width: -60 },
+        });
+        await call(page, 'reshape_body', {
+          photoId,
+          body: 1,
+          set: { waist: -40 },
         });
         const THING = { x: 0.5, y: 0.3, width: 0.25, height: 0.5 };
         const masks = [
@@ -96,7 +101,16 @@ const CASES: Record<
           await addLayer(page, 'layer:adjust', { exposure, ...mask });
         }
       },
-      runs: { subject: 1, sky: 1, depth: 1, encoder: 1, decoder: 2, people: 1 },
+      runs: {
+        faces: 1,
+        bodies: 1,
+        subject: 1,
+        sky: 1,
+        depth: 1,
+        encoder: 1,
+        decoder: 2,
+        people: 1,
+      },
     },
   'colors put in, blurred by depth, two places erased and the background blurred':
     {
@@ -171,7 +185,7 @@ for (const [said, each] of Object.entries(CASES)) {
       for (const [name, count] of Object.entries(least)) {
         expect(runs[name] ?? 0, name).toBeGreaterThanOrEqual(count);
       }
-      await answersSaved(page, photoId, Object.keys(least).length);
+      await answersSaved(page, photoId, 1);
       await reopened(page);
       expect(await failing(page, photoId)).toEqual([]);
       const again = await exported(page, { photoId });

@@ -1,4 +1,5 @@
 import {
+  bodyAt,
   FACE_RUNTIME_URLS,
   type KeptFile,
   keptItem,
@@ -169,9 +170,9 @@ export const InferenceSession = {
   },
 };`;
 
-/** The face and the people runtime, each look told too. */
+/** The faces', the people's and the bodies' runtime, each look told too. */
 const facesRuntime = (faces: StandInFace[]) =>
-  standInRuntime(faces, 0)
+  standInRuntime(faces, 0, [bodyAt(0.5, 0.05, 0.9)])
     .replace(
       'segment: (image) => {',
       `segment: (image) => { fetch('${RUNS}/people', { mode: 'no-cors' });`,
@@ -179,6 +180,10 @@ const facesRuntime = (faces: StandInFace[]) =>
     .replace(
       'detect: () => {',
       `detect: () => { fetch('${RUNS}/faces', { mode: 'no-cors' });`,
+    )
+    .replace(
+      'detect: () => ({ landmarks: bodies })',
+      `detect: () => { fetch('${RUNS}/bodies', { mode: 'no-cors' }); return { landmarks: bodies }; }`,
     );
 
 const FACES: StandInFace[] = [{ x: 0.5, y: 0.45, size: 0.3 }];
