@@ -1,11 +1,10 @@
 import { stableStringify } from '../../core/hash';
-import { grainNoise } from '../../filters/grain';
+import { type GrainNoise, grainNoise, grainOnCopy } from '../../filters/grain';
 import { AT_ONCE } from '../../render/bands';
 import { breath } from '../../render/breath';
 import { keptBriefly } from '../../render/briefly';
 import { createCanvas } from '../../render/canvas';
 import type { PixelBox } from '../../retouch/pixels';
-import type { PropsOf } from '../../schema';
 import type { LayerRenderer } from '../define';
 import type { grain } from './spec';
 
@@ -24,9 +23,8 @@ export const renderGrain: LayerRenderer<typeof grain.props> = async (
   { scale, part, check },
 ) => {
   if (props.amount === 0) return input;
-  // A preview keeps grains at least a pixel wide (or as fine as asked):
-  // finer ones would only cost time.
-  const size = Math.max(Math.min(1, props.size), props.size * scale);
+  const { size, left: share } = grainOnCopy(props.size, scale);
+  const noise = { ...props, left: share };
   const { x, y, whole } = part ?? { x: 0, y: 0, whole: input };
   const across = Math.ceil(whole.width / size);
   const down = Math.ceil(whole.height / size);
@@ -45,10 +43,10 @@ export const renderGrain: LayerRenderer<typeof grain.props> = async (
   context.globalAlpha = (props.amount / 100) * 0.6;
   const lay = (
     on: OffscreenCanvasRenderingContext2D,
-    noise = noiseOf(across, down, props, box),
+    grains = noiseOf(across, down, noise, box),
   ) =>
     on.drawImage(
-      noise,
+      grains,
       left * wide - x,
       top * tall - y,
       box.width * wide,
@@ -58,19 +56,19 @@ export const renderGrain: LayerRenderer<typeof grain.props> = async (
   // is, dragged, only lays it on again.
   if (input.width * input.height > AT_ONCE) {
     // Some rows at a time, so the worker can answer or stop between them.
-    const noise = noiseOf(across, down, props, box);
+    const grains = noiseOf(across, down, noise, box);
     for (let row = 0; row < input.height; row += BAND) {
       check();
       context.save();
       context.beginPath();
       context.rect(0, row, input.width, BAND);
       context.clip();
-      lay(context, noise);
+      lay(context, grains);
       context.restore();
       await breath();
     }
   } else {
-    const { amount: _amount, ...drawn } = props;
+    const { amount: _amount, ...drawn } = noise;
     const key = stableStringify([across, down, box, wide, tall, x, y, drawn]);
     let kept = sheets.last();
     if (kept?.key !== key) {
@@ -88,12 +86,12 @@ export const renderGrain: LayerRenderer<typeof grain.props> = async (
 function noiseOf(
   across: number,
   down: number,
-  props: PropsOf<typeof grain.props>,
+  noise: GrainNoise,
   box: PixelBox,
 ): OffscreenCanvas {
-  const [noise, context] = createCanvas(box.width, box.height);
-  const image = context.createImageData(noise.width, noise.height);
-  image.data.set(grainNoise(across, down, props, box));
+  const [sheet, context] = createCanvas(box.width, box.height);
+  const image = context.createImageData(sheet.width, sheet.height);
+  image.data.set(grainNoise(across, down, noise, box));
   context.putImageData(image, 0, 0);
-  return noise;
+  return sheet;
 }

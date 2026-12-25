@@ -287,13 +287,25 @@ export type ReachView =
   | { reach: 'band'; band: BandShare['id'] }
   | { reach: 'point'; color: string; range: number };
 
+/** Where a sharpening kept to edges (Masking) reaches on the picture that comes into it: white all of it, black none. */
+export type EdgesView = {
+  edges: 'sharpen';
+  masking: number;
+  radius: number;
+  /** Only this part of the picture (0–1), in the photo's own pixels, where those are there. */
+  seen?: Rect;
+};
+
+/** What is looked for in a node's picture, to show over it. */
+export type MarkedView = ClipView | ReachView | EdgesView;
+
 /** What is asked of a node's picture: its levels counted, where it is lost or a color reaches, or both. */
 export type CountAsk = {
   key: FrameKey;
   /** Counted at this many pixels on the long side; left out, not counted. */
   side?: number;
   /** Where it is lost, or a color reaches, as a picture this large on the long side. */
-  marks?: { view: ClipView | ReachView; side: number };
+  marks?: { view: MarkedView; side: number };
   /** Its full size, waited for; else its preview while that is all there is. */
   whole?: boolean;
 };
@@ -308,6 +320,10 @@ export type CountReport = {
   height: number;
   levels?: LevelCounts;
   marks?: ImageBitmap;
+  /** Where in the picture `marks` lie (0–1), when not all over it. */
+  box?: Rect;
+  /** A better one is on its way: ask again soon. */
+  unfinished?: boolean;
 };
 
 export type WorkerRequest =

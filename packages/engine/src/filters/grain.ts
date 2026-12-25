@@ -15,7 +15,39 @@ export type GrainNoise = {
   /** 0–100: 0 is even grain. */
   roughness: number;
   seed: number;
+  /**
+   * How much of each grain, and of a clump of them, is left (0–1; all when
+   * left out): on a smaller copy they are drawn wider than they are, where
+   * the photo's own would be averaged away (`grainOnCopy`).
+   */
+  left?: { grain: number; clump: number };
 };
+
+/** A copy is seen on a screen about half its size: finer than so many of its pixels, noise is averaged there. */
+const SEEN = 2;
+/** A grain is drawn blended with its neighbours, softer than one a pixel wide: by about this much. */
+const BLENDED = 0.9;
+
+/**
+ * How wide a grain of `size` is drawn on a copy `scale` times the photo, and
+ * how much of it is left there: at least a pixel (or as fine as asked), as
+ * finer ones would only cost time, and weaker by as much as it is wider, so
+ * it spreads on the screen as the photo's own does.
+ */
+export function grainOnCopy(
+  size: number,
+  scale: number,
+): { size: number; left: NonNullable<GrainNoise['left']> } {
+  const own = size * scale;
+  const drawn = Math.max(Math.min(1, size), own);
+  if (drawn === own) return { size: own, left: { grain: 1, clump: 1 } };
+  const share = (wide: number) =>
+    Math.min(SEEN, own * wide) / Math.min(SEEN, drawn * wide);
+  return {
+    size: drawn,
+    left: { grain: share(1) * BLENDED, clump: share(CLUMP) },
+  };
+}
 
 /** How many grains across a clump is. */
 const CLUMP = 3;
@@ -73,7 +105,7 @@ export function grainNoise(
 export function grainLevels(
   width: number,
   height: number,
-  { color, roughness, seed }: GrainNoise,
+  { color, roughness, seed, left = { grain: 1, clump: 1 } }: GrainNoise,
   part: PixelBox = { x: 0, y: 0, width, height },
 ): Float32Array {
   const data = new Float32Array(part.width * part.height * 4);
@@ -98,8 +130,13 @@ export function grainLevels(
         for (let c = 0; c < 3; c++) {
           values[c] =
             0.5 +
-            ((values[c] - 0.5) * (1 - 0.4 * rough) + clump * 1.2 * rough) *
+            ((values[c] - 0.5) * (1 - 0.4 * rough) * left.grain +
+              clump * 1.2 * rough * left.clump) *
               swing;
+        }
+      } else if (left.grain < 1) {
+        for (let c = 0; c < 3; c++) {
+          values[c] = 0.5 + (values[c] - 0.5) * left.grain;
         }
       }
       // A grain is a level of a picture: rough grain clumps up to black

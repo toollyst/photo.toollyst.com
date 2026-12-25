@@ -14,6 +14,7 @@ import { blurCanvas } from '../../render/blur';
 import { keptBriefly } from '../../render/briefly';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import { maskFromOriginal, rememberEdges } from './edges';
 import type { sharpen } from './spec';
 
 /** A blur wider than this is made on a smaller copy of the whole picture (`blurCanvas`). */
@@ -22,7 +23,7 @@ const WIDE_BLUR = 4;
 export const renderSharpen: LayerRenderer<typeof sharpen.props> = (
   input,
   props,
-  { scale, status, check },
+  { scale, status, check, desk, part },
 ) => {
   if (props.amount === 0) return input;
   if (props.remove !== 'gaussian') {
@@ -42,20 +43,37 @@ export const renderSharpen: LayerRenderer<typeof sharpen.props> = (
     return canvas;
   }
   const settings = { ...props, ...sharpenOnCopy(props, scale) };
-  if (input.width * input.height <= AT_ONCE) return atOnce(input, settings);
-  const { reach } = settings;
+  const { reach, masking } = settings;
+  // The photo's smaller copy is masked by the photo's own edges.
+  const memory = scale < 1 || part ? null : rememberEdges(desk, input, props);
+  if (input.width * input.height <= AT_ONCE) {
+    const mask =
+      scale < 1 && masking > 0 && desk
+        ? maskFromOriginal(desk, input, settings)
+        : null;
+    return atOnce(input, settings, mask, memory);
+  }
   const afar = reach > WIDE_BLUR ? softAfar(input, reach) : null;
   return inBands(
     input,
     sharpenReach(settings),
-    (data, width, height, { y }) => {
+    (data, width, height, { y }, own) => {
       const soft = afar
         ? afar.getImageData(0, y, width, height).data
         : softOf(data, width, height, reach);
-      sharpenPixels(data, soft, width, height, settings);
+      let mask: Float32Array | null = null;
+      if (masking > 0) {
+        const strength = edgeStrength(data, width, height);
+        mask = edgeMask(strength, width, height, masking, reach);
+        memory?.add({ strength, mask }, y, own);
+      }
+      sharpenPixels(data, soft, width, height, settings, mask);
     },
     check,
-  );
+  ).then((canvas) => {
+    memory?.done();
+    return canvas;
+  });
 };
 
 type Settings = SharpenSettings & { reach: number };
@@ -98,7 +116,13 @@ const parts = keptBriefly<Held>('sharpening', (held) =>
   ),
 );
 
-function atOnce(input: ImageBitmap, settings: Settings): OffscreenCanvas {
+function atOnce(
+  input: ImageBitmap,
+  settings: Settings,
+  /** Edges it is masked by instead of its own. */
+  given: Float32Array | null,
+  memory: ReturnType<typeof rememberEdges>,
+): OffscreenCanvas {
   const { width, height } = input;
   const { reach, masking } = settings;
   const [canvas, context] = createCanvas(width, height);
@@ -117,11 +141,17 @@ function atOnce(input: ImageBitmap, settings: Settings): OffscreenCanvas {
   }
   if (
     masking > 0 &&
+    !given &&
     (known.mask?.masking !== masking || known.mask.reach !== reach)
   ) {
     known.strength ??= edgeStrength(bytes, width, height);
     const data = edgeMask(known.strength, width, height, masking, reach);
     known.mask = { masking, reach, data };
+  }
+  if (memory && known.strength && known.mask) {
+    const { strength, mask } = known;
+    memory.add({ strength, mask: mask.data }, 0, { from: 0, end: height });
+    memory.done();
   }
   const image = new ImageData(
     bytes.slice() as Uint8ClampedArray<ArrayBuffer>,
@@ -134,7 +164,7 @@ function atOnce(input: ImageBitmap, settings: Settings): OffscreenCanvas {
     width,
     height,
     settings,
-    known.mask?.data,
+    given ?? known.mask?.data,
   );
   context.putImageData(image, 0, 0);
   parts.keep(known);

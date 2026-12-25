@@ -21,6 +21,8 @@ export async function inBands(
     width: number,
     height: number,
     part: PartOf,
+    /** Which of the rows are this band's own: the rest is round it. */
+    own: { from: number; end: number },
   ) => void,
   check: () => void,
 ): Promise<OffscreenCanvas> {
@@ -37,8 +39,9 @@ export async function inBands(
     const tall = Math.min(height, top + band + margin) - from;
     rows.drawImage(input, 0, -from);
     const image = rows.getImageData(0, 0, width, tall);
-    change(image.data, width, tall, { x: 0, y: from, whole });
     const kept = Math.min(band, height - top);
+    const own = { from: top - from, end: top - from + kept };
+    change(image.data, width, tall, { x: 0, y: from, whole }, own);
     context.putImageData(image, 0, from, 0, top - from, width, kept);
     await breath();
   }

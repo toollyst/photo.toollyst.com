@@ -1052,6 +1052,7 @@ export {
 } from './render/export/pdf-file';
 export { isLutStopped, type ReadLutOptions } from './render/lut-reader';
 export { MEMORY_PERCENT } from './render/memory-budget';
+export { type NoPart, partReaches } from './render/part-rules';
 export type {
   AreaDraw,
   AreaJob,
@@ -1064,7 +1065,9 @@ export type {
   CountAsk,
   CountReport,
   DocumentReport,
+  EdgesView,
   FrameKey,
+  MarkedView,
   MaskBytes,
   NestedBoard,
   OutputReport,

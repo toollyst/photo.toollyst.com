@@ -1,7 +1,8 @@
 import { clippedPicture, countLevels, pickedPixels } from '../core/histogram';
 import { reading } from './cache';
+import { edgesPicture } from './edges-picture';
 import { frameOf } from './frames';
-import type { CountAsk, CountReport } from './protocol';
+import type { CountAsk, CountReport, EdgesView, MarkedView } from './protocol';
 import { reachPicture } from './reach';
 import { soFarName } from './so-far';
 import type { PhotoState } from './state';
@@ -37,9 +38,14 @@ export async function countedPicture(
       height: picture.height,
     };
     if (side) report.levels = countLevels(pickedPixels(picture, side).data);
-    if (marks) {
+    if (marks && typeof marks.view === 'object' && 'edges' in marks.view) {
+      Object.assign(
+        report,
+        await edgesPicture(photo, key, picture, marks.view),
+      );
+    } else if (marks) {
       const { data, width, height } = pickedPixels(picture, marks.side);
-      const { view } = marks;
+      const view = marks.view as Exclude<MarkedView, EdgesView>;
       const drawn =
         typeof view === 'object' && 'reach' in view
           ? reachPicture(data, view)
