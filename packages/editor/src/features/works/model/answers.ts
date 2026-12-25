@@ -94,8 +94,10 @@ async function write(id: string, keys: readonly string[], saved: Saved) {
     // The work went meanwhile: its folder doesn't come back for this.
     if (!saved.record()) return removeWorkFiles(id);
   }
-  if (left.length) tellNoRoom(saved.layers(left));
-  else toldNoRoom = false;
+  if (!left.length) toldNoRoom = false;
+  // None of the photo's as it was saved here: a later save says whose they are.
+  const layers = saved.layers(left);
+  if (layers.length) tellNoRoom(layers);
 }
 
 const isThere = (file: Blob) =>
