@@ -184,6 +184,24 @@ function bentPaint(
   };
 }
 
+/**
+ * The part of the picture a picture's copies moved whole land on (a
+ * symbol's), in pixels; null, all of it, for other artwork of a brush.
+ */
+function copiesBox(painting: BrushPainting, transform: Affine) {
+  if (painting.type !== 'picture') return null;
+  const { places } = painting;
+  if (!places.every(({ rigid }) => rigid)) return null;
+  const corners = places.flatMap(({ map }) => {
+    // Where three land says the fourth, as `paintBrush` moves it.
+    const o = map(0, -0.5);
+    const x = map(1, -0.5);
+    const y = map(0, 0.5);
+    return [o, x, y, { x: x.x + y.x - o.x, y: x.y + y.y - o.y }];
+  });
+  return boxAround(corners, transform, 2);
+}
+
 /** A canvas style that draws a paint's coverage: a color's own (wholly opaque), else black. */
 const coverStyle = (paint: DrawPaint, color?: string) =>
   paint.type === 'color' && color ? opaqueStyle(color) : '#000000';
@@ -262,7 +280,9 @@ function drawMark(
   if (mark.painted) {
     const painting = mark.painted;
     // Artwork kept inside an outline (a 3D front's) is drawn there alone.
-    const box = clip ? boxAround(tracedPoints(clip), transform, 2) : null;
+    const box = clip
+      ? boxAround(tracedPoints(clip), transform, 2)
+      : copiesBox(painting, transform);
     if (painting.type === 'bristles') {
       const drawn = cover.draw(box, transform, (ctx) => {
         clipTo(ctx, clip);

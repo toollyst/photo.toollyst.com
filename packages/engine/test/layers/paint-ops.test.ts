@@ -194,6 +194,47 @@ describe('drawMarks', () => {
     expect(boxes).toEqual([null, { x: -2, y: -2, width: 14, height: 14 }]);
   });
 
+  it('draws copies of a picture moved whole on the part they land on alone', () => {
+    const boxes: unknown[] = [];
+    const taken = {
+      draw: (box: unknown) => {
+        boxes.push(box);
+        return null;
+      },
+    } as unknown as CoverCanvas;
+    type Map = (u: number, v: number) => { x: number; y: number };
+    const copies = (...places: { map: Map; rigid: boolean }[]): VectorMark => ({
+      trace: () => {},
+      fill: { type: 'none' },
+      painted: {
+        type: 'picture',
+        picture: {} as ImageBitmap,
+        places,
+        colorize: 'none',
+        stroke: '#000000',
+      },
+    });
+    // Slanted, so its fourth corner reaches furthest: (0, 0), (20, 0),
+    // (10, 10) and (30, 10).
+    const slanted: Map = (u, v) => ({
+      x: 20 * u + 10 * (v + 0.5),
+      y: 10 * (v + 0.5),
+    });
+    const far: Map = (u, v) => ({ x: 100 + 4 * u, y: 50 + 4 * v });
+    const marks = [
+      copies({ map: slanted, rigid: true }),
+      copies({ map: slanted, rigid: true }, { map: far, rigid: true }),
+      // Bent, its corners do not say how far it reaches.
+      copies({ map: slanted, rigid: true }, { map: far, rigid: false }),
+    ];
+    drawMarks({} as DrawSink, taken, marks, [2, 0, 0, 1, 5, 7]);
+    expect(boxes).toEqual([
+      { x: 3, y: 5, width: 64, height: 14 },
+      { x: 3, y: 5, width: 212, height: 56 },
+      null,
+    ]);
+  });
+
   describe('with a picture bent on a 3D front', () => {
     afterEach(() => vi.unstubAllGlobals());
 
