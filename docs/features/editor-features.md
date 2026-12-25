@@ -174,7 +174,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **자르기를 쥐기만 해서는 문서가 바뀌지 않습니다**: 단계는 틀·비율·돌리기를 처음 바꿀 때 생깁니다(`doc`의 `crop.ts`: `setCrop`·`turnPhoto`·`straightenTo`·`startCropOver`, 읽기는 `cropOf`). 다른 것을 고르면 놓입니다.
 - **무대의 바닥**(`shared/model/framing.ts`의 `useFraming`, `widgets/beginner-stage/lib/use-ground.tsx`): 아무것도 자르지 않은 사진은 보이는 그림 그대로이고 1 px도 움직이지 않습니다. 자르거나 기울인 사진은 그림 둘을 겹칩니다: 지금 보이는 그림(모델이 한 것까지)과, 자르지 않고 수평인 사진 전체의 2048 사본(`wholePhoto`, 모델은 돌리지 않음). 둘을 저마다 그린 문서와 함께 지니고 지금 문서의 어디인지를 `doc`의 `pictureOn`이 말하므로, 틀·90°·뒤집기·각도가 바뀌어도 아무것도 다시 그리지 않고 CSS 행렬로 바로 놓입니다. 놓은 뒤에는 새 그림이 올 때까지 그 그림의 틀 안이 남습니다. 원근 자르기와 선 긋기는 `shared/model/whole.ts`로 같은 일을 합니다(`HeldTool.frames`).
 - **끄는 동안은 문서가 그대로**: 틀과 각도는 도구가 지니다가 놓을 때 한 번 적습니다(Undo 하나). Escape·취소·두 번째 손가락은 끌기 전으로.
-- **수평**: 눈금자(`shared/ui/ruler.tsx`의 `follow`), 자동(`levelPhoto`: 못 찾으면 그대로 두고 까닭을 말함), 선 긋기(다음 끌기 한 번, 데스크톱은 ⌘(Ctrl)를 누르는 동안도, 두 점을 눌러도). 기울었을 때만 빈 모서리 고르기(잘라 내기, 남기기, 채우기)가 나옵니다.
+- **수평**: 눈금자(`shared/ui/ruler.tsx`의 `follow`), 자동(`levelItself`, `doc`의 `levelBy`: 못 찾으면 그대로 두고 까닭을 말함), 선 긋기(다음 끌기 한 번, 데스크톱은 ⌘(Ctrl)를 누르는 동안도, 두 점을 눌러도). 기울었을 때만 빈 모서리 고르기(잘라 내기, 남기기, 채우기)가 나옵니다.
 - **비율**: 여섯은 한 번에, "더 보기"에 3:2·4:3·5:4와 종이(`shared/lib/ratios.ts`의 `PAPERS`), 직접 적는 칸(`shared/ui/ratio-fields.tsx`). 단추와 X가 가로·세로를 바꿉니다. X는 붓의 칠하기·지우기와 같은 명령(`brush.swap`)이고 쥔 도구가 뜻을 정합니다.
 - **구도 안내선**(`features/crop-tool/lib/guides.ts`): 없음·삼등분·격자·대각선·삼각형·황금 비율·황금 나선, O로 다음, ⇧O로 방향(고른 것을 다시 눌러도 돌아가고, 폰은 줄에 자리가 없어 그 길뿐). `settings()`의 `toollyst:crop-guide`에 기억하고, 돌리는 동안에는 늘 격자입니다.
 - **손가락**(`shared/lib/handle-room.ts`): 누르는 자리 44 px, 틀의 한 변이 132 px보다 작으면 그 변의 손잡이를 감추고 88 px보다 작으면 모서리의 자리를 바깥으로 밉니다. 끄는 동안 확대경(`shared/ui/loupe.tsx`). 끌지 않고도 손잡이를 눌러 고른 뒤 옮길 자리를 누르거나 방향키로 됩니다.
@@ -183,7 +183,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **원근 묶음**(`perspective-lead.tsx`, `lib/seen-lens.ts`): 단추 "세로"(`standWallsUp`: 찾은 벽을 세워 슬라이더 값으로), 안내선, 세로·가로·종횡비·배율, 자세히에 옮기기. 값은 보이는 방향으로 읽고 적습니다. 묶음을 되돌리면 돌리기와 `upright`까지 처음으로.
 - **선 긋는 도구 하나**(`shared/ui/line-stage.tsx`, `features/line-tools`): 원근의 안내선(넷까지)과 응용 광각의 선(곧게·수평·수직)이 같이 씁니다. 긋고, 끝점을 옮기고, 지웁니다. 광각의 두 점 사이는 렌즈를 따라 휘어 보입니다. 응용 광각의 자기 칸은 `features/wide-angle-part`.
 - **에이전트**: `straighten`의 `by`가 `level`·`upright`(찾아서), `left`·`right`·`flip-*`(보이는 대로)를 받고, 원근 자르기·렌즈·광각은 `add_layer`와 `find_lens`입니다.
-- **시험**: E2E `crop.spec.ts`·`crop.mobile.spec.ts`·`perspective-crop*.spec.ts`·`lens-perspective.spec.ts`·`move-notice.spec.ts`·`trim-scale.spec.ts`, `engine/turned-photo.spec.ts`·`photo-order.spec.ts`; 빠르기는 `bench/crop.spec.ts`.
+- **시험**: E2E `crop.spec.ts`·`crop-kept.spec.ts`·`crop.mobile.spec.ts`·`perspective-crop*.spec.ts`·`lens-perspective.spec.ts`·`noise-cropped.spec.ts`·`move-notice.spec.ts`·`trim-scale.spec.ts`, `engine/turned-photo.spec.ts`·`photo-order.spec.ts`; 빠르기는 `bench/crop.spec.ts`.
 
 ## 레이어의 설정(S-03)
 
