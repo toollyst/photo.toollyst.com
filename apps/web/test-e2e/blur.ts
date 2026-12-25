@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { put } from './column';
 import { call } from './engine/agent';
+import { looked } from './engine/looked';
 import { expect, openWithPicker, pixelPng, settle, ui } from './fixtures';
 
 /*
@@ -58,7 +59,11 @@ export async function held(page: Page, stepId: string) {
     { photoId: null, detail: stepId },
     'ask',
   );
-  return read.values as Record<string, number> & { pins: Pin[]; path: Line[] };
+  return read.values as Record<string, number> & {
+    pins: Pin[];
+    path: Line[];
+    focusStrokes: { color: string }[];
+  };
 }
 
 /** A handle on the photo, by what it is read as. */
@@ -117,3 +122,88 @@ export async function dragTo(
     options,
   );
 }
+
+/* ---------- a blur by depth ---------- */
+
+/** The photo of depths: how large it is, and where each thing of it is. */
+export const DEPTHS = { width: 900, height: 600 };
+/** How blue a cell is says how near it is (`DEPTH_IS_BLUE`), and its squares how blurred. */
+export const DEPTH_IS_BLUE = 'b';
+export const NEAR = { x: 0.08, y: 0.2, width: 0.2, height: 0.7 };
+export const MIDDLE = { x: 0.42, y: 0.25, width: 0.2, height: 0.7 };
+/** Middles of them, and places on the wall behind: the higher the farther. */
+export const ON = {
+  near: [0.18, 0.55],
+  middle: [0.52, 0.6],
+  wall: [0.8, 0.1],
+  low: [0.8, 0.9],
+} as const satisfies Record<string, readonly [number, number]>;
+
+const within = (
+  { x, y, width, height }: typeof NEAR,
+  u: number,
+  v: number,
+): boolean => u >= x && u < x + width && v >= y && v < y + height;
+
+/** Its pixel `x`, `y`: someone near on the left, someone further in the middle, a wall behind. */
+export function depthPixel(x: number, y: number): [number, number, number] {
+  const [u, v] = [x / DEPTHS.width, y / DEPTHS.height];
+  const lit = (Math.floor(x / 6) + Math.floor(y / 6)) % 2 ? 190 : 60;
+  const blue = within(NEAR, u, v)
+    ? 230
+    : within(MIDDLE, u, v)
+      ? 150
+      : Math.round(20 + 50 * v);
+  return [lit, lit, blue];
+}
+
+export const depths = () => ({
+  name: 'depths.png',
+  mimeType: 'image/png',
+  buffer: pixelPng(DEPTHS.width, DEPTHS.height, depthPixel),
+});
+
+/** How far (0–255) the photo's file is from the photo of depths, at the most, round places of it; `from`: its left and top pixel, when cropped. */
+export async function offAt(
+  page: Page,
+  places: readonly (readonly [x: number, y: number])[],
+  {
+    from = [0, 0],
+    reach = 6,
+  }: { from?: [number, number]; reach?: number } = {},
+) {
+  const at = places.map(([u, v]) => [
+    Math.round(u * DEPTHS.width),
+    Math.round(v * DEPTHS.height),
+  ]);
+  const side = 2 * reach + 1;
+  const wanted = at.map(([x, y]) =>
+    Array.from({ length: side * side }, (_, i) =>
+      depthPixel(x - reach + (i % side), y - reach + Math.floor(i / side)),
+    ),
+  );
+  return looked(
+    page,
+    ({ data, width }, { at, wanted, from, reach, side }) =>
+      at.map(([x, y], place) =>
+        wanted[place].reduce((most, color, i) => {
+          const column = x - reach + (i % side) - from[0];
+          const row = y - reach + Math.floor(i / side) - from[1];
+          const p = (row * width + column) * 4;
+          return Math.max(
+            most,
+            ...color.map((value, c) => Math.abs(data[p + c] - value)),
+          );
+        }, 0),
+      ),
+    { at, wanted, from, reach, side },
+  );
+}
+
+/** What is painted over the photo: `there` while its depths are. */
+export const painted = (page: Page) =>
+  page.locator('[data-stage] [data-painted]:not([inert] *)');
+
+/** The blur's tool or button in the column, by its name. */
+export const partButton = (page: Page, name: string) =>
+  ui(page).column.getByRole('button', { name, exact: true });

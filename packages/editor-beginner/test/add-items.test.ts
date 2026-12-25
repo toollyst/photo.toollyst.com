@@ -7,8 +7,12 @@ import { ELSEWHERE } from '../src/features/add-items/model/elsewhere';
 import { NO_PICTURE, SAMPLES } from '../src/features/add-items/model/samples';
 import { WORDS } from '../src/features/add-items/model/words';
 
-const kindsOn = (id: string) =>
-  ADD_TABS.find((tab) => tab.id === id)?.items.map((item) => item.kind) ?? [];
+/** The layers of a tab, each once however many things it does. */
+const kindsOn = (id: string) => [
+  ...new Set(
+    ADD_TABS.find((tab) => tab.id === id)?.items.map((item) => item.kind),
+  ),
+];
 
 const menuKinds = (label: string) =>
   layerMenu
@@ -89,8 +93,16 @@ describe('what the Add sheet offers', () => {
         (item) => item.id,
       ),
     ).toEqual([]);
+    // Of a layer, or of one thing it does.
     const kinds = new Set(sheetKinds);
-    expect(Object.keys(WORDS).filter((kind) => !kinds.has(kind))).toEqual([]);
+    const does = new Set(
+      [...kinds].flatMap((kind) =>
+        layerVariants(kind).map(({ value }) => `${kind}:${value}`),
+      ),
+    );
+    expect(
+      Object.keys(WORDS).filter((key) => !kinds.has(key) && !does.has(key)),
+    ).toEqual([]);
   });
 
   test('a tile’s picture is drawn with values its layer has', () => {

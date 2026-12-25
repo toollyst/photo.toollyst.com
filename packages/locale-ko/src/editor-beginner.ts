@@ -202,8 +202,20 @@ export const editorBeginner: Messages = {
   'pick a color, change one color': '색 고르기, 한 색 바꾸기, 색 대체',
   'preset look, sepia, vintage': '느낌, 세피아, 빈티지',
   'two colors, two inks': '두 색, 이중톤',
-  'soften, defocus, bokeh, tilt shift':
-    '블러, 뿌옇게, 아웃포커스, 보케, 틸트 시프트',
+  'soften, defocus': '블러, 뿌옇게',
+  'depth of field, out of focus, bokeh, portrait, blurred background':
+    '피사계 심도, 아웃포커스, 아웃포커싱, 보케, 인물 사진, 배경 흐리게',
+  'tilt shift, miniature, depth of field': '틸트 시프트, 미니어처, 피사계 심도',
+  'bokeh, out of focus, defocus': '보케, 아웃포커스, 초점 나간',
+  'sharp in the middle, depth of field': '가운데만 선명하게, 피사계 심도',
+  'pins, different blur by place': '핀, 자리마다 다르게',
+  'movement, speed': '모션 블러, 움직임, 속도',
+  'movement, along a line, car trail': '움직임, 선을 따라, 자동차 궤적',
+  'radial blur, wheel, turning': '방사형, 바퀴, 돌아가는',
+  'radial blur, rush': '방사형, 줌, 빨려 들어가는',
+  'smooth skin, keep edges': '피부 매끈하게, 가장자리 유지',
+  'keep edges': '가장자리 유지',
+  'one color, mean color': '한 가지 색, 평균값',
   'ripple, twirl, spherize, pinch, wave':
     '잔물결, 돌리기, 구형화, 오목하게, 물결',
   'displacement map, wrap over folds': '변위 맵, 주름에 맞추기',
@@ -665,4 +677,49 @@ export const editorBeginner: Messages = {
     '{name}, 시작점. 방향키로 옮기고 Delete로 선을 지웁니다.',
   '{name}, its end. Arrow keys move it, Delete removes the line.':
     '{name}, 끝점. 방향키로 옮기고 Delete로 선을 지웁니다.',
+
+  // features/blur
+  Focus: '초점',
+  Movement: '움직임',
+  'Even {{blur}}': '고르게',
+  'Smooth, edges kept': '매끈하게',
+  'Zoom {{blur}}': '확대',
+  'Path {{blur}}': '패스',
+  'Pick focus': '초점 찍기',
+  'Paint focus': '초점 칠하기',
+  'Place pins': '핀 놓기',
+  'Fit the subject': '피사체에 맞추기',
+  'Show depth': '깊이 보기',
+  'In focus': '또렷한 범위',
+  'What is in focus': '또렷한 범위',
+  'Nearest in focus': '또렷한 가까운 끝',
+  'Farthest in focus': '또렷한 먼 끝',
+  Widen: '넓히기',
+  'What Widen does': '넓히기 설명',
+  'A press on the photo then keeps what was in focus and adds what is there. Holding ⇧ does it once.':
+    '켜고 사진을 누르면 또렷하던 것은 그대로 두고 누른 곳까지 또렷해집니다. ⇧를 누른 채 누르면 한 번만 그렇게 됩니다.',
+  'Pin blur': '핀의 흐림',
+  'Remove pin {number}': '핀 {number} 지우기',
+  'Make it round': '둥글게',
+  'Make it a corner': '모서리로',
+  'Remove point': '점 지우기',
+  'Press what should be in focus, or drag a box round it.':
+    '또렷해야 할 곳을 누르거나 둘레에 상자를 그리세요.',
+  'Press where the photo stays sharp to put a pin there.':
+    '또렷하게 남을 곳을 눌러 핀을 놓으세요.',
+  'Drag along the way something moves to draw a line.':
+    '움직이는 쪽을 따라 끌어 선을 그으세요.',
+  'Press where the line ends.': '선이 끝나는 곳을 누르세요.',
+  'Arrow keys move the cross, Enter presses there.':
+    '방향키로 십자를 옮기고 Enter로 누릅니다.',
+  'Sharp or blurry brush': '또렷하게·흐리게 브러시',
+  'Paint what should be sharp, or blurry. ⌥ paints the other way.':
+    '또렷하거나 흐려야 할 곳을 칠하세요. ⌥를 누르면 반대로 칠합니다.',
+  'What it paints': '칠할 것',
+  'Sharp {{blur}}': '또렷하게',
+  Blurry: '흐리게',
+  'What painting it does': '초점 칠하기 설명',
+  'Where the depth is wrong, paint what should be sharp or blurry. It stays as the focus changes. ⌥ paints the other way.':
+    '깊이가 틀린 곳을 또렷하거나 흐리게 칠합니다. 초점을 바꿔도 칠한 곳은 남습니다. ⌥를 누르면 반대로 칠합니다.',
+  'Clear what is painted': '칠한 것 지우기',
 };

@@ -6,6 +6,7 @@ import {
   type HeldTool,
   type Photo,
   putDown,
+  toolOf,
   useHeldTool,
   useT,
 } from '@photo/editor';
@@ -24,7 +25,7 @@ import { pressTool } from '../../../shared/lib/photo-layers';
 
 import { toolsIn } from '../../../shared/lib/tool-order';
 import { useStill } from '../../../shared/lib/use-still';
-import { openSheet, toolWithOptions } from '../../../shared/model/column';
+import { openSheet } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
 import { TargetName } from './title';
 import { ToolRow } from './tool-row';
@@ -35,7 +36,8 @@ const ROW = 'flex h-13 items-center gap-2 px-3';
 function ToolName({ photoId, tool }: { photoId: string; tool: HeldTool }) {
   const t = useT();
   const all = toolsIn(tool.group);
-  if (all.length < 2) {
+  // Those of the values are each for its own: another is not taken from here.
+  if (tool.group === 'color' || all.length < 2) {
     return (
       <h2 className="shrink-0 text-(length:--text-ui) font-medium whitespace-nowrap">
         {t(tool.name)}
@@ -97,7 +99,8 @@ export function PhoneRow({
   const t = useT();
   const photo = useStill(now);
   const { target } = useTarget(photo);
-  const tool = toolWithOptions(useHeldTool(photo.id));
+  const inHand = toolOf(useHeldTool(photo.id));
+  const tool = inHand?.kind === 'held' ? inHand : null;
   /** Which of its words the values' button says. */
   const opens = target.kind === 'photo' ? 0 : target.kind === 'step' ? 1 : 2;
 

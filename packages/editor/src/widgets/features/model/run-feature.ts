@@ -65,6 +65,7 @@ import {
   type FeatureTargets,
   type FindOptions,
   type FlipAxis,
+  type FocusOn,
   type Freehand,
   featureTargets,
   fillFrame,
@@ -270,6 +271,7 @@ import {
   deselect,
   featherSelection,
   fillSelection,
+  focusByHand,
   invertByHand,
   magneticLasso,
   maskFromSelection,
@@ -891,6 +893,8 @@ export type FeatureInputs = {
   'auto-settings': { photos?: string[]; parts?: AutoPart[] } | undefined;
   /** The place (0–1 of the picture) that should be gray. */
   'pick-white-balance': PickedPoint;
+  /** The place pressed (`widen`: with what is in focus already) or a box, 0–1 of the picture; none: what is nearest toward the middle. */
+  'focus-blur': FocusOn | undefined;
   /** The lens its file names, or `lens`; `off` takes it off. Amounts 0–200 %. */
   'lens-profile':
     | { lens?: string; distortion?: number; vignetting?: number; off?: boolean }
@@ -1768,6 +1772,10 @@ const RUNNERS: Runners = {
   'auto-settings': ({ photo }, input) =>
     autoPhotoSettings(input?.photos ?? [photo.id], input?.parts),
   'pick-white-balance': ({ photo }, at) => pickWhiteBalance(photo.id, at),
+  'focus-blur': ({ photo, targets }, on) => {
+    if (!targets.layer) throw new FeatureNeeds(msg('Select a layer first.'));
+    return focusByHand(photo.id, targets.layer.stepId, on ?? null);
+  },
   'lens-profile': ({ photo }, input) => applyLensProfile(photo.id, input ?? {}),
   'auto-sync': ({ photo }, { on, to, parts }) =>
     setAutoSync(

@@ -1,6 +1,7 @@
 import { registerTools, type Tool, tools } from '@photo/editor';
 
 import { AREA_TOOLS } from '../../../features/area-tools';
+import { BLUR_TOOLS } from '../../../features/blur';
 import { brushTool } from '../../../features/brush-tool';
 import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
@@ -33,6 +34,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   colorPullTool,
   pointColorTool,
   ...LINE_TOOLS,
+  ...BLUR_TOOLS,
   profileBrowser,
   lutBrowser,
 ];

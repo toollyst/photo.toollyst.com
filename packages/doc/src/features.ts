@@ -15,6 +15,7 @@ import { maskedStepOf, maskIdOf } from './area-out';
 import { artboardsOf } from './artboards';
 import { BITMAP_TOOL, canBake } from './bake';
 import { clippedBy, maskStepOf } from './clip';
+import { isDepthBlur } from './depth-focus';
 import { isBendable } from './distort';
 import type { PhotoDocument } from './document';
 import { photoFields } from './edit';
@@ -1853,6 +1854,19 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'adjust',
     use: 'stage',
+  },
+  {
+    id: 'focus-blur',
+    name: 'Pick focus',
+    description:
+      'What a blur by depth keeps in focus, set where the photo is pressed, from a box drawn on it, or on what is nearest toward the middle.',
+    on: 'layer',
+    group: 'layer',
+    use: 'stage',
+    applies: (photo, { layer }) =>
+      photo.steps.some(
+        (step) => step.id === layer?.stepId && isDepthBlur(step),
+      ),
   },
   {
     id: 'lens-profile',

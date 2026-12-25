@@ -15,6 +15,8 @@ export type Thing =
   | 'object'
   | 'color'
   | 'depth'
+  /** What a blur by depth goes by: the same model, for another thing. */
+  | 'blur-depth'
   /** The photo's own layer that keeps its subject alone: the same model, and the same way to it. */
   | 'cut-out';
 
@@ -87,6 +89,14 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to select by depth'),
     none: msg('Nothing is that far'),
   },
+  'blur-depth': {
+    finding: msg('Finding how far things are…'),
+    model: msg(
+      'A model finds how far things are. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to blur by depth'),
+    none: msg('Nothing of the photo is there'),
+  },
 };
 
 /** People are there, but not the part of them asked for. */
@@ -103,6 +113,7 @@ const KIND: Record<Exclude<Thing, 'color'>, AreaShape['kind']> = {
   people: 'people',
   object: 'object',
   depth: 'depth',
+  'blur-depth': 'depth',
 };
 
 const ITEMS = Object.fromEntries(

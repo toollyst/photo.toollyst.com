@@ -3,7 +3,8 @@ import { msg } from '@photo/editor';
 /**
  * Other words people look for a layer by, commas between, said in the
  * screen's language and in English (`findItems`). Its name and its layer's
- * own choices are found without them.
+ * own choices are found without them. One of a layer's by its option:
+ * `blur:depth`.
  */
 export const WORDS: Readonly<Record<string, string>> = {
   // Text, shapes and pictures.
@@ -54,7 +55,22 @@ export const WORDS: Readonly<Record<string, string>> = {
   duotone: msg('two colors, two inks'),
   colorize: msg('color a black and white photo, restore colors, old photo'),
   // Effects.
-  blur: msg('soften, defocus, bokeh, tilt shift'),
+  blur: msg('soften, defocus'),
+  // By the option that says what it does.
+  'blur:depth': msg(
+    'depth of field, out of focus, bokeh, portrait, blurred background',
+  ),
+  'blur:tilt-shift': msg('tilt shift, miniature, depth of field'),
+  'blur:lens': msg('bokeh, out of focus, defocus'),
+  'blur:iris': msg('sharp in the middle, depth of field'),
+  'blur:field': msg('pins, different blur by place'),
+  'blur:motion': msg('movement, speed'),
+  'blur:path': msg('movement, along a line, car trail'),
+  'blur:spin': msg('radial blur, wheel, turning'),
+  'blur:zoom': msg('radial blur, rush'),
+  'blur:surface': msg('smooth skin, keep edges'),
+  'blur:smart': msg('keep edges'),
+  'blur:average': msg('one color, mean color'),
   distort: msg('ripple, twirl, spherize, pinch, wave'),
   displace: msg('displacement map, wrap over folds'),
   offset: msg('shift, wrap around, tile edges'),

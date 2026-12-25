@@ -42,7 +42,8 @@ type PathHandlesProps = {
   /** The point looked at, filled. */
   picked?: PathPlace | null;
   onPick?: (place: PathPlace) => void;
-  onChange: (path: PathData) => void;
+  /** `once`: an undo of its own, not one with the change before it. */
+  onChange: (path: PathData, once?: boolean) => void;
 };
 
 const percent = (point: PathXY) => ({
@@ -100,7 +101,7 @@ export function PathHandles({
     if (!anchor) return;
     if (event.altKey && grip.part === 'anchor') {
       // ⌥-click: a corner becomes smooth, a smooth point a corner.
-      onChange(turnPoint(path, grip));
+      onChange(turnPoint(path, grip), true);
       return;
     }
     (event.currentTarget as HTMLElement).focus();
@@ -142,13 +143,16 @@ export function PathHandles({
         event.preventDefault();
         event.stopPropagation();
         if (path.length > 1) {
-          onChange(path.filter((_, s) => s !== grip.subpath));
+          onChange(
+            path.filter((_, s) => s !== grip.subpath),
+            true,
+          );
         }
         return;
       }
       event.preventDefault();
       const next = deletePoint(path, grip.subpath, grip.point);
-      if (next) onChange(next);
+      if (next) onChange(next, true);
       return;
     }
     const step = event.shiftKey ? 0.05 : 0.005;

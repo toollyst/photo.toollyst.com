@@ -13,6 +13,10 @@
   --histogram-red: oklch(0.63 0.22 27);
   --histogram-green: oklch(0.65 0.18 145);
   --histogram-blue: oklch(0.55 0.2 260);
+  /* How far things are, over the photo: the nearest, the farthest, and what is in focus. The same in the dark: it is a picture. */
+  --depth-near: oklch(0.72 0.19 50);
+  --depth-far: oklch(0.42 0.17 268);
+  --depth-sharp: oklch(1 0 0);
   /* The ends of a color slider's track, by what each adds to the photo. */
   --cast-blue: oklch(0.6 0.15 255);
   --cast-yellow: oklch(0.8 0.15 85);
@@ -465,6 +469,9 @@
   --color-histogram-red: var(--histogram-red);
   --color-histogram-green: var(--histogram-green);
   --color-histogram-blue: var(--histogram-blue);
+  --color-depth-near: var(--depth-near);
+  --color-depth-far: var(--depth-far);
+  --color-depth-sharp: var(--depth-sharp);
 }
 
 @utility bg-checkerboard {

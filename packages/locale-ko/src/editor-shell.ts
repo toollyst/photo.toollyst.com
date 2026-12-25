@@ -371,6 +371,7 @@ export const editorShell: Messages = {
   'A model finds how far things are. It downloads once, {size}. The photo stays on this device.':
     '깊이를 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
   'Ready to select by depth': '깊이로 고를 준비가 됐습니다',
+  'Ready to blur by depth': '깊이로 흐릴 준비가 됐습니다',
   'Nothing is that far': '그만큼 떨어진 곳이 없습니다',
 
   // widgets/luts: the LUTs the person keeps

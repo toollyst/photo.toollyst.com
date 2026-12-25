@@ -20,6 +20,7 @@ import { Spinner } from '@photo/ui/components/spinner';
 import type { CSSProperties } from 'react';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
+import { DepthOver } from '../../../features/blur';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { lookAt } from '../../../shared/model/looking';
 import { useGround } from '../lib/use-ground';
@@ -146,6 +147,7 @@ export function BeginnerStage({
             </span>
           </p>
           <ClippingMarks photo={photo} away={away} />
+          {still ? null : <DepthOver photo={photo} />}
           <PaintedArea photo={photo} away={away} />
           <SelectionEdge photo={photo} away={away} />
           {still ? null : <SelectionSaid photo={photo} />}
@@ -191,7 +193,11 @@ export function BeginnerStage({
           {slow && !long ? (
             <p
               role="status"
-              className="pointer-events-none absolute top-1/2 left-1/2 z-10 m-0 flex -translate-1/2 items-center gap-2 rounded-full bg-glass px-3 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg ring-1 ring-border backdrop-blur-xl"
+              className={cn(
+                'pointer-events-none absolute left-1/2 z-10 m-0 flex -translate-x-1/2 items-center gap-2 rounded-full bg-glass px-3 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg ring-1 ring-border backdrop-blur-xl',
+                // What is dragged on the photo is most often in its middle.
+                edit.places.length ? 'top-4' : 'top-1/2 -translate-y-1/2',
+              )}
             >
               <Spinner
                 aria-hidden

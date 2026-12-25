@@ -27,10 +27,11 @@ export function StepPlaces({
       stepId={stepId}
       image={image}
       view={view}
-      onChange={(values) =>
-        usePhotoStore
-          .getState()
-          .edit(photoId, (photo) => editStepProps(photo, stepId, values))
+      onChange={(values, once) =>
+        usePhotoStore.getState().edit(photoId, (photo) => {
+          const edit = editStepProps(photo, stepId, values);
+          return edit && once ? { ...edit, key: undefined } : edit;
+        })
       }
     />
   );

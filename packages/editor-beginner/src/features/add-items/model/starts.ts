@@ -69,6 +69,11 @@ const OWN: Readonly<Record<string, Own>> = {
   'lens-flare:prime35': { always: { brightness: 200 } },
   'lens-flare:prime105': { always: { brightness: 300 } },
   'lens-flare:movie': { always: { brightness: 200 } },
+  // Of a photo's shorter side, so as strong on any; these hardly show as they start.
+  'blur:motion': { always: { distance: 6 } },
+  'blur:path': { always: { distance: 6 } },
+  'blur:surface': { always: { radius: 3 } },
+  'blur:smart': { always: { radius: 3 } },
   sharpen: { faster: 0.5 },
   // Gray over the photo by itself: mixed in, it is the sharpening it is for.
   'high-pass': { faster: 0.5, always: { blend: 'overlay' } },

@@ -23,8 +23,11 @@ export type Holding = {
     id: string,
     move: (from: Pixels, now: Pixels) => void,
   ) => (event: React.PointerEvent<Element>) => void;
-  /** Writes values the step holds, by their props' paths. */
-  set: (values: [path: string, value: unknown][]) => void;
+  /**
+   * Writes values the step holds, by their props' paths. `once`: an undo of
+   * its own, not one with the change before it.
+   */
+  set: (values: [path: string, value: unknown][], once?: boolean) => void;
 };
 
 /**

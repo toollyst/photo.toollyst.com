@@ -43,7 +43,7 @@ export function PathPlaces({
         linesGo
         picked={picked}
         onPick={(place) => pickPoint(stepId, place)}
-        onChange={(next: PathData) => set([[prop, next]])}
+        onChange={(next: PathData, once) => set([[prop, next]], once)}
       />
     </>
   );

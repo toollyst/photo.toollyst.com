@@ -420,6 +420,8 @@ export const features: Messages = {
   'White balance dropper': '화이트 밸런스 스포이트',
   'A place that should be gray made gray: the photo’s temperature and tint set from the color there, a RAW’s from its camera data.':
     '회색이어야 할 곳을 회색으로 만듭니다. 그곳의 색에서 사진의 색온도와 틴트를 정하고, RAW는 카메라 데이터에서 정합니다.',
+  'What a blur by depth keeps in focus, set where the photo is pressed, from a box drawn on it, or on what is nearest toward the middle.':
+    '깊이로 흐린 사진에서 또렷하게 남길 것을 정합니다. 사진을 누른 곳, 둘러 그린 상자, 또는 가운데에서 가장 가까운 것에 맞춥니다.',
   'Undoes what the photo’s lens did (distortion, color fringes, vignetting) from its measured profile, as Lightroom’s Enable Profile Corrections: the lens its file names, or one chosen; how much of each a slider.':
     '사진의 렌즈가 만든 왜곡, 색 번짐, 비네팅을 측정한 프로필로 되돌립니다(라이트룸의 프로필 교정 사용). 렌즈는 파일이 말하는 것이나 고른 것이고, 각각 얼마나 되돌릴지는 슬라이더입니다.',
   'Auto sync': '자동 동기화',

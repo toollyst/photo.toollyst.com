@@ -1,3 +1,4 @@
+import { blurPart } from '../../../features/blur';
 import { boardPart } from '../../../features/board-part';
 import {
   gradingPart,
@@ -40,6 +41,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   matchPart,
   sharpenPart,
   wideAnglePart,
+  blurPart,
 ];
 
 // These, unless the distribution registered its own first.

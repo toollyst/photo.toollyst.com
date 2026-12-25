@@ -32,8 +32,12 @@ type BrushHandlesProps = {
   /** The image painted on, in pixels. */
   image: Size;
   label: string;
-  /** One stroke more, when the pointer lifts; none for one called off. */
-  onStroke: (stroke: Stroke) => void;
+  /** What painting does, said already, where it isn't a mask of the layer. */
+  about?: string;
+  /** Erase paints too, another way (blurry, not sharp): its stroke is tinted as the other's is. */
+  bothPaint?: boolean;
+  /** One stroke more, when the pointer lifts; none for one called off. `alt`: pressed with ⌥. */
+  onStroke: (stroke: Stroke, how: { alt: boolean }) => void;
   /** Whether a press paints; asked as it goes down (it can say why not). */
   onPress?: () => boolean;
   /**
@@ -60,6 +64,8 @@ export function BrushHandles({
   tinted,
   image,
   label,
+  about,
+  bothPaint = false,
   onStroke,
   onPress,
   bar = true,
@@ -120,6 +126,7 @@ export function BrushHandles({
     event.preventDefault();
     event.stopPropagation();
     if (onPress && !onPress()) return;
+    const { altKey: alt } = event;
     const points = [round(p.x), round(p.y)];
     const stroke: Stroke = { erase, size, points };
     setLive({ ...stroke });
@@ -142,14 +149,16 @@ export function BrushHandles({
       move,
       end: (done) => {
         setLive(null);
-        if (done) onStroke({ ...stroke, points: [...points] });
+        if (done) onStroke({ ...stroke, points: [...points] }, { alt });
       },
     });
   };
 
   // The brush circle, as a share of the shown photo's width.
   const diameter = (size / 100) * (shorter / image.width) * 100;
-  const shown = live ? [...strokes, live] : strokes;
+  const shown = live
+    ? [...strokes, bothPaint ? { ...live, erase: false } : live]
+    : strokes;
 
   return (
     <div
@@ -157,9 +166,10 @@ export function BrushHandles({
       role="application"
       aria-roledescription={t('brush mask')}
       aria-label={[
-        t('{label}. Paint where the layer shows; Erase takes it back.', {
-          label,
-        }),
+        about ??
+          t('{label}. Paint where the layer shows; Erase takes it back.', {
+            label,
+          }),
         keys.smaller && keys.larger
           ? t('{smaller} and {larger} change the brush size.', {
               smaller: keys.smaller,

@@ -9,11 +9,19 @@ import { type Over, OverPicture } from '../lib/over-picture';
 
 const NOWHERE = { x: 0, y: 0 };
 
+/** What a depth is shown in, as this theme has it. */
+const depthColorsOf = (element: HTMLElement) => {
+  const style = getComputedStyle(element);
+  const color = (name: string) => style.getPropertyValue(`--depth-${name}`);
+  return { near: color('near'), far: color('far'), sharp: color('sharp') };
+};
+
 /** How thick the line where the paint ends is, in CSS px, each side of it. */
 const REACH = 1;
 
 /**
- * What a press would select, painted over the photo by a worker: placed
+ * What a press would select, or how far things are, painted over the photo
+ * by a worker: placed
  * here as the line round a selection is. The paint before stays until the
  * next is there.
  */
@@ -54,8 +62,9 @@ export function PaintedArea({
             what,
             size,
             view: edge,
-            // The app's own color, as this theme has it.
+            // The app's own colors, as this theme has them.
             color: getComputedStyle(element).color,
+            depth: depthColorsOf(element),
             reach: Math.max(1, Math.round(REACH * ratio)),
           }),
         say: (state) => {

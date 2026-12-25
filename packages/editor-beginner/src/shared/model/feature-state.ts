@@ -61,6 +61,7 @@ export const FEATURE_STATE = {
   'camera-raw': 'screen',
   'pick-white-balance': 'screen',
   'lens-profile': 'screen',
+  'focus-blur': 'screen',
   straighten: 'screen',
   // The tools that draw a selection.
   'select-rect': 'screen',

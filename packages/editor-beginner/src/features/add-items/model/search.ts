@@ -4,7 +4,7 @@ import type { Translate } from '@photo/engine';
 export type Findable = {
   name: string;
   /** Other words for it, commas between: `tone curve, contrast curve`. */
-  words?: string;
+  words?: string | readonly string[];
   /** Its layer's own choices: Mosaic, Oil … */
   options?: readonly string[];
   /** The layer it is one choice of: Filter gallery. */
@@ -31,9 +31,10 @@ function rank(item: Findable, typed: string, t: Translate): number | null {
   const names = both(item.name, t);
   const words = [
     ...(item.of ? both(item.of, t) : []),
-    ...(item.words
-      ? both(item.words, t).flatMap((list) => list.split(',').map(norm))
-      : []),
+    ...[item.words ?? []]
+      .flat()
+      .flatMap((each) => both(each, t))
+      .flatMap((list) => list.split(',').map(norm)),
   ];
   const options = (item.options ?? []).flatMap((option) => both(option, t));
   const every = [...names, ...words, ...options];

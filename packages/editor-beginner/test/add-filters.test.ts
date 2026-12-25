@@ -194,10 +194,10 @@ describe('the Filters tab', () => {
     expect(at(6000, 'custom')).toEqual({});
   });
 
-  test('the starts name only what is on the tab, and the detail effects', () => {
-    const detail = ['sharpen', 'high-pass', 'median'];
+  test('the starts name only what is on the tab, the detail effects and the blurs', () => {
+    const effects = ['sharpen', 'high-pass', 'median', 'blur'];
     const keys = new Set(
-      [...KINDS, ...detail].flatMap((kind) => [
+      [...KINDS, ...effects].flatMap((kind) => [
         kind,
         ...layerVariants(kind).map(({ value }) => `${kind}:${value}`),
       ]),
@@ -257,7 +257,7 @@ describe('the Filters tab', () => {
       'Halftone',
       'Watercolor',
       'Film',
-      'Blur',
+      'Gaussian blur',
     ]);
   });
 });

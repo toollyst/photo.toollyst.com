@@ -1,4 +1,5 @@
 import {
+  BLUR_TOOL,
   DENOISE_TOOL,
   LENS_TOOL,
   MATCH_TOOL,
@@ -6,7 +7,9 @@ import {
   WIDE_ANGLE_TOOL,
 } from '@photo/doc';
 import {
+  addFocused,
   addLayer,
+  itemsOf,
   layerFrame,
   modelsHere,
   msg,
@@ -29,6 +32,7 @@ import {
   type LayerChoice,
   type LayerVariant,
   layerMenu,
+  layerVariants,
   startVariant,
   textPresets,
 } from '@photo/engine-tools';
@@ -56,6 +60,7 @@ import {
   askAiNoise,
   NOISE_MODELS,
 } from '../../../shared/model/ai-noise';
+import { BLUR_METHODS, takeFirstTool } from '../../../shared/model/blur';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { isBlankBottom } from '../../../shared/model/counted-picture';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
@@ -63,7 +68,7 @@ import { openImageSize } from '../../../shared/model/image-size';
 import { pickLutFor } from '../../../shared/model/lut-pick';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
-import { addOver, addOwn, lutTarget } from './over';
+import { addOver, addOverEdit, addOwn, lutTarget } from './over';
 import { addOwnPicture } from './own-picture';
 import { noteRecent, recentIds } from './recent';
 import { sampleOf } from './samples';
@@ -95,8 +100,8 @@ export type AddItem = {
   };
   /** Whether it can be dragged onto the photo (to land where it drops). */
   draggable: boolean;
-  /** Other words it is found by, commas between, in English. */
-  words?: string;
+  /** Other words it is found by, commas between, in English: its own, and those of the layer it is one thing of. */
+  words?: string | readonly string[];
   /** Its layer's own choices, found too. */
   options?: string[];
   /** The layer it is one choice of, found by its name too: Filter gallery. */
@@ -462,11 +467,56 @@ async function addLens(photoId: string, toolId: string): Promise<boolean> {
     : addOwnPicture(photoId, toolId);
 }
 
-/** What an adjustment does here beside being laid over the photo, by its kind. */
+/** What a blur by depth is found with. */
+const DEPTH_MODELS = itemsOf('blur-depth');
+
+/**
+ * A blur by depth, laid over what is selected with what is in focus found
+ * first. Without the model on this device, the photo's values open where
+ * it is to be got, and it goes in once it is here.
+ */
+async function addDepthBlur(photoId: string): Promise<boolean> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return false;
+  const { selection } = photo;
+  if (!(await modelsHere(DEPTH_MODELS))) showPhotoValues(photoId);
+  void addFocused(photoId, (now, others) =>
+    addOverEdit(
+      { ...now, selection },
+      { toolId: BLUR_TOOL, values: { method: 'depth' } },
+      others,
+    ),
+  ).then((added) => {
+    if (!added) return;
+    usePicked.getState().clear();
+    takeFirstTool(photoId, 'depth');
+  });
+  return true;
+}
+
+/** Lays a blur over the selection, with the tool it is placed by in hand. */
+const addPlacedBlur =
+  (method: string): AddItem['add'] =>
+  (photoId) => {
+    const added = addOver(photoId, {
+      toolId: BLUR_TOOL,
+      values: filterValues(photoId, 'blur', blurVariant(method)),
+    });
+    if (added) takeFirstTool(photoId, method);
+    return added;
+  };
+
+const blurVariant = (method: string) =>
+  layerVariants('blur').find(({ value }) => value === method);
+
+/** What an adjustment does here beside being laid over the photo, by its kind, or by the thing of it (`blur:depth`). */
 const OWN_WAY: Readonly<Record<string, Partial<AddItem>>> = {
   'lens-correction': { add: (photoId) => addLens(photoId, LENS_TOOL) },
   'wide-angle': { add: (photoId) => addLens(photoId, WIDE_ANGLE_TOOL) },
   lut: { screen: true, add: addLut },
+  'blur:depth': { add: addDepthBlur },
+  'blur:field': { add: addPlacedBlur('field') },
+  'blur:path': { add: addPlacedBlur('path') },
   match: {
     previewOn: matchPreview,
     add: (photoId) =>
@@ -474,34 +524,29 @@ const OWN_WAY: Readonly<Record<string, Partial<AddItem>>> = {
   },
 };
 
-/** The menu's adjustments or effects, but those another screen or tab adds. */
+/** What each layer of the menu does, one each, in the order the sheet shows them; the layer itself when that is one thing. */
+const thingsOf = (kind: string): (LayerVariant | undefined)[] => {
+  const variants = layerVariants(kind);
+  if (!variants.length) return [undefined];
+  return kind === 'blur'
+    ? BLUR_METHODS.flatMap((method) =>
+        variants.filter(({ value }) => value === method),
+      )
+    : variants;
+};
+
+/** The menu's adjustments or effects, but those another screen or tab adds: a tile for each thing they do. */
 const overItems = (group: OverGroup): AddItem[] =>
   menuItems(group)
     .filter((choice) => {
       const kind = kindOf(choice);
       return !isElsewhere(kind) && !isFilter(kind);
     })
-    .map((choice) => {
-      const kind = kindOf(choice);
-      const { toolId, values } = choice;
-      const sample = sampleOf(kind);
-      return {
-        id: overId(group, kind),
-        kind,
-        name: choice.name,
-        icon: choice.icon,
-        draggable: false,
-        words: WORDS[kind],
-        options: optionsOf(kind),
-        preview: sample && { toolId, values: { ...values, ...sample } },
-        add: (photoId) =>
-          addOver(photoId, {
-            toolId,
-            values: { ...values, ...filterValues(photoId, kind) },
-          }),
-        ...OWN_WAY[kind],
-      };
-    });
+    .flatMap((choice) =>
+      thingsOf(kindOf(choice)).map((variant) =>
+        overItem(group, choice, variant),
+      ),
+    );
 
 /** The menu's entry a filter's layer is, and the group it is in. */
 const filterChoices = new Map(
@@ -532,12 +577,15 @@ function filterValues(
   return Object.keys(values).length ? values : undefined;
 }
 
-/** A tile of the Filters tab: a layer, or one of the things it does. */
-function filterItem(kind: string, variant?: LayerVariant): AddItem {
-  const found = filterChoices.get(kind);
-  if (!found) throw new Error(`"${kind}" is not on the menu.`);
-  const { toolId, name, icon } = found.choice;
-  const id = overId(found.group, kind);
+/** A tile for a layer of the menu, or for one of the things it does. */
+function overItem(
+  group: OverGroup,
+  { toolId, name, icon, values }: LayerChoice,
+  variant?: LayerVariant,
+): AddItem {
+  const kind = kindOf({ toolId });
+  const id = overId(group, kind);
+  const key = variant ? `${kind}:${variant.value}` : kind;
   const sample = sampleOf(kind, variant?.value);
   return {
     id: variant ? `${id}:${variant.value}` : id,
@@ -545,23 +593,34 @@ function filterItem(kind: string, variant?: LayerVariant): AddItem {
     name: variant?.name ?? name,
     icon,
     draggable: false,
-    words: WORDS[kind],
+    words: [WORDS[key], variant && WORDS[kind]].flatMap((each) => each ?? []),
     options: variant ? [variant.label] : optionsOf(kind),
     of: variant && name,
     preview: sample && {
       toolId,
       values: {
-        ...(variant && { [variant.prop]: variant.value }),
-        ...startValues(kind, variant?.value, 0),
+        ...values,
+        ...(variant && {
+          [variant.prop]: variant.value,
+          ...startValues(kind, variant.value, 0),
+        }),
         ...sample,
       },
     },
     add: (photoId) =>
       addOver(photoId, {
         toolId,
-        values: filterValues(photoId, kind, variant),
+        values: { ...values, ...filterValues(photoId, kind, variant) },
       }),
+    ...OWN_WAY[key],
   };
+}
+
+/** A tile of the Filters tab. */
+function filterItem(kind: string, variant?: LayerVariant): AddItem {
+  const found = filterChoices.get(kind);
+  if (!found) throw new Error(`"${kind}" is not on the menu.`);
+  return overItem(found.group, found.choice, variant);
 }
 
 const filterGroups = FILTER_GROUPS.map((group) => ({

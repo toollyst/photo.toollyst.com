@@ -45,7 +45,29 @@ import {
  * The tiles that keep an icon: nothing true can be shown before they are
  * set, or drawing them would download a model.
  */
-const ICONS = ['Colorize', 'AI noise reduction', 'LUT', 'Camera RAW'];
+const ICONS = [
+  'Colorize',
+  'AI noise reduction',
+  'LUT',
+  'Camera RAW',
+  'Blur by depth',
+];
+
+/** What each blur starts with here: its way, and what hardly shows as the layer starts it. */
+const BLURS: Record<string, object> = {
+  'Tilt-shift': { method: 'tilt-shift' },
+  'Iris blur': { method: 'iris' },
+  'Field blur': { method: 'field' },
+  'Motion blur': { method: 'motion', distance: 6 },
+  'Path blur': { method: 'path', distance: 6 },
+  'Spin blur': { method: 'spin' },
+  'Zoom blur': { method: 'zoom' },
+  'Lens blur': { method: 'lens' },
+  'Box blur': { method: 'box' },
+  'Average color': { method: 'average' },
+  'Surface blur': { method: 'surface', radius: 3 },
+  'Smart blur': { method: 'smart', radius: 3 },
+};
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -82,7 +104,10 @@ for (const ratio of [1, 2]) {
           expect(plain.filter((name) => !ICONS.includes(name))).toEqual([]);
           for (const { name, apart, varied, picture, box } of shown) {
             expect(apart, `${tab} › ${name}`).toBeGreaterThanOrEqual(SEEN);
-            expect(varied, `${tab} › ${name}`).toBeGreaterThanOrEqual(VARIED);
+            // One color is what it makes of a photo.
+            if (name !== 'Average color') {
+              expect(varied, `${tab} › ${name}`).toBeGreaterThanOrEqual(VARIED);
+            }
             // Shown pixel for pixel, never scaled down again.
             expect(picture[0], name).toBeLessThanOrEqual(box[0]);
             expect(box[0] - picture[0], name).toBeLessThan(1);
@@ -110,7 +135,7 @@ test.describe('over a photo', () => {
     // The filters are filters.spec.ts's.
     for (const [tab, least] of [
       ['Adjustments', 28],
-      ['Effects', 7],
+      ['Effects', 20],
     ] as const) {
       let sheet = await openAdd(page);
       await sheet.getByRole('tab', { name: tab }).click();
@@ -120,6 +145,8 @@ test.describe('over a photo', () => {
       expect(names.length).toBeGreaterThanOrEqual(least);
       await page.keyboard.press('Escape');
       for (const name of names) {
+        // Its model is asked for first (blur-focus.spec.ts).
+        if (name === 'Blur by depth') continue;
         sheet = await openAdd(page);
         await sheet.getByRole('tab', { name: tab }).click();
         await sheet.getByRole('button', { name, exact: true }).click();
@@ -141,6 +168,7 @@ test.describe('over a photo', () => {
           'Match color': { neutralize: true },
           'AI noise reduction': { strength: 70 },
           'High pass': { blend: 'overlay' },
+          ...BLURS,
         }[name];
         expect(added[0].values, name).toEqual(started);
         await undo(page);
@@ -579,7 +607,7 @@ test('no picture where nothing would show: a clear, a one-color and the smallest
     await sheet.getByRole('tab', { name: 'Effects' }).click();
     await settle(page);
     await expect(page.locator('[data-tiles] img')).toHaveCount(0);
-    await search(sheet).fill('blur');
+    await search(sheet).fill('gaussian blur');
     await page.keyboard.press('Enter');
     await expect.poll(() => toolIds(page)).toEqual(['layer:blur']);
     await idle(page);

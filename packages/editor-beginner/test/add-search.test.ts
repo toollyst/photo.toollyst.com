@@ -34,7 +34,27 @@ describe('finding what to add', () => {
     expect(names('mosaic')[0]).toBe('Mosaic');
     expect(names('crystallize')).toEqual(['Crystallize']);
     // A layer of one tile is still found by what it can do.
-    expect(names('gaussian')).toContain('Blur');
+    expect(names('relative')).toEqual(['Selective color']);
+    expect(names('gaussian')[0]).toBe('Gaussian blur');
+  });
+
+  test('a blur, by what photographers call it', () => {
+    // The Korean set says each its own way: apps/web/test-e2e/blur-add.spec.ts.
+    for (const typed of [
+      'depth of field',
+      'bokeh',
+      'out of focus',
+      'portrait',
+    ]) {
+      expect(names(typed)[0], typed).toBe('Blur by depth');
+    }
+    expect(names('bokeh')).toContain('Lens blur');
+    for (const typed of ['tilt', 'tilt shift', 'miniature']) {
+      expect(names(typed)[0], typed).toBe('Tilt-shift');
+    }
+    expect(names('radial blur')).toEqual(
+      expect.arrayContaining(['Spin blur', 'Zoom blur']),
+    );
   });
 
   test('all a layer does, by its name', () => {
@@ -72,10 +92,10 @@ describe('finding what to add', () => {
   });
 
   test('every word typed must be there, in any case and any order', () => {
-    expect(names('BLUR')[0]).toBe('Blur');
+    expect(names('BLUR')[0]).toBe('Blur by depth');
     expect(names('white black')).toContain('Black & white');
     expect(names('black zebra')).toEqual([]);
-    expect(names('  blur  ')[0]).toBe('Blur');
+    expect(names('  blur  ')).toEqual(names('blur'));
     // Typed as separate letters (NFD), as some keyboards give.
     expect(names('곡선'.normalize('NFD'), ko)[0]).toBe('Curves');
   });

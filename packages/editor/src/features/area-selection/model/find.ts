@@ -1,6 +1,8 @@
 import {
   type AreaChange,
   askNow,
+  type Flow,
+  isFlowProblem,
   lastPick,
   type PickMade,
   pickFlow,
@@ -411,6 +413,42 @@ export async function withThing(
   const here = await withModels(now);
   now.drop();
   if (here) make();
+}
+
+/**
+ * Works out an edit that takes what a thing's models say of the photo as it
+ * is (`flow`), once they are on this device, and has it made (`commit`):
+ * worked out anew of a photo that changed meanwhile. Null when it was
+ * dropped or failed; nothing of the document has changed then.
+ */
+export async function findFlow<R, Made>(
+  photoId: string,
+  thing: Thing,
+  flow: (photo: Photo) => Promise<Flow<R>>,
+  commit: (flow: Flow<R>) => Made,
+): Promise<Made | null> {
+  const now = begin(photoId, thing, () => {
+    void findFlow(photoId, thing, flow, commit);
+  });
+  const of = `${photoId} ${itemsOf(thing)}`;
+  if (!(await withModels(now))) return null;
+  try {
+    for (;;) {
+      if (!(await turn(now, of))) return null;
+      say(now, 'finding');
+      const photo = photoOf(photoId);
+      const made = photo && (await runs(flow(photo), of));
+      const latest = photoOf(photoId);
+      if (!now.live || !made || !latest) return null;
+      if (!isFlowProblem(made) && made.still?.(latest) === false) continue;
+      now.drop();
+      return commit(made);
+    }
+  } catch (error) {
+    console.warn(error);
+    say(now, 'failed');
+    return null;
+  }
 }
 
 /** Drops what is being looked for; everything is as it was. */

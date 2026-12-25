@@ -2,7 +2,8 @@ import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 
 import { largeScene, openAdd, SEEN, steps } from '../add-sheet';
-import { callTool, expect, openWithPicker, test, ui } from '../fixtures';
+import { callTool, expect, openWithPicker, test } from '../fixtures';
+import { followed, idle } from './followed';
 
 /*
  * The filters on a 24 MP photo (docs/build/items/S-17.md): what each one
@@ -30,9 +31,6 @@ const MAY_NOT_SHOW: Record<string, string> = {
   'NTSC colors': 'changes colors too strong for TV alone',
   'Custom filter': 'its kernel is written by hand',
 };
-
-const idle = (page: Page, timeout = 60_000) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout });
 
 /** The photo as it is, 1000 px long, as a PNG. */
 async function rendered(page: Page) {
@@ -138,87 +136,14 @@ for (const name of ['Zoom lens flare', 'Spotlight', 'Pinch']) {
     await sheet.getByRole('tab', { name: 'Filters' }).click();
     await sheet.getByRole('button', { name, exact: true }).click();
     await idle(page);
-    const point = page.locator('[data-point]').first();
-    const box = await point.boundingBox();
-    const photo = await ui(page).stage.boundingBox();
-    if (!box || !photo) throw new Error('not laid out');
-
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Performance.enable');
-    /** The window's own work so far, in ms. */
-    const worked = async () => {
-      const { metrics } = await cdp.send('Performance.getMetrics');
-      const of = (what: string) =>
-        metrics.find((each) => each.name === what)?.value ?? 0;
-      return (
-        (of('ScriptDuration') +
-          of('LayoutDuration') +
-          of('RecalcStyleDuration')) *
-        1000
-      );
-    };
-    // When the picture changes: a small copy of it, looked at each frame.
-    await page.evaluate(() => {
-      const seen: number[] = [];
-      Object.assign(window, { __seen: seen });
-      const reading = new OffscreenCanvas(16, 16).getContext('2d', {
-        willReadFrequently: true,
-      }) as OffscreenCanvasRenderingContext2D;
-      let last = '';
-      const look = () => {
-        const stage = [
-          ...document.querySelectorAll<HTMLCanvasElement>(
-            '[data-stage] canvas',
-          ),
-        ].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-        reading.drawImage(stage, 0, 0, 16, 16);
-        const now = reading.getImageData(0, 0, 16, 16).data.join();
-        if (now !== last) seen.push(performance.now());
-        last = now;
-      };
-      Object.assign(window, { __look: look });
-    });
-
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    const each: number[] = [];
-    const off: number[] = [];
-    const STEPS = 90;
-    for (let i = 1; i <= STEPS; i++) {
-      const [toX, toY] = [
-        x + Math.sin(i / 8) * photo.width * 0.12,
-        y + (i / STEPS) * photo.height * 0.15,
-      ];
-      const start = await worked();
-      await page.mouse.move(toX, toY);
-      await page.evaluate(
-        () => new Promise((next) => requestAnimationFrame(() => next(null))),
-      );
-      each.push((await worked()) - start);
-      const at = await point.boundingBox();
-      if (!at) throw new Error('gone');
-      off.push(
-        Math.hypot(at.x + at.width / 2 - toX, at.y + at.height / 2 - toY),
-      );
-      await page.evaluate(() =>
-        (window as unknown as { __look: () => void }).__look(),
-      );
-    }
-    const stopped = await page.evaluate(() => performance.now());
-    await page.mouse.up();
-    await idle(page, 60_000);
-    const done = await page.evaluate(() => performance.now());
-    const seen = await page.evaluate(
-      () => (window as unknown as { __seen: number[] }).__seen,
+    await followed(
+      page,
+      name,
+      page.locator('[data-point]').first(),
+      (share, { width, height }) => [
+        Math.sin((share * 90) / 8) * width * 0.12,
+        share * height * 0.15,
+      ],
     );
-    const sorted = [...each].sort((a, b) => a - b);
-    const at95 = sorted[Math.ceil(sorted.length * 0.95) - 1];
-    const gaps = seen.slice(1).map((time, i) => Math.round(time - seen[i]));
-    console.log(
-      `drag ${name}: a move's work, median ${sorted[STEPS / 2].toFixed(1)}, 95% ${at95.toFixed(1)}, most ${sorted[STEPS - 1].toFixed(1)} ms; off the pointer at most ${Math.max(...off).toFixed(1)} px; new pictures ${seen.length}, apart ${gaps.join(' ')} ms; the last one at full size ${Math.round(done - stopped)} ms after`,
-    );
-    expect(at95).toBeLessThanOrEqual(16);
-    expect(Math.max(...off)).toBeLessThanOrEqual(1.5);
   });
 }

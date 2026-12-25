@@ -153,7 +153,7 @@ export function PinHandles({
               event.preventDefault();
               event.stopPropagation();
               if (pins.length < 2) return;
-              set([[prop, pins.filter((_, i) => i !== index)]]);
+              set([[prop, pins.filter((_, i) => i !== index)]], true);
               return;
             }
             const way = ARROWS[event.key];

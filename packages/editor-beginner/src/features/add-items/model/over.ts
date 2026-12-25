@@ -36,7 +36,7 @@ function overOutermost(
 }
 
 /** The index an adjustment goes at, by what is selected. */
-export function overIndex(photo: Photo): number {
+export function overIndex(photo: PhotoDocument): number {
   const { selection, steps } = photo;
   if (selection.kind === 'source') return ownEnd(photo);
   if (selection.kind === 'group') {
@@ -51,7 +51,7 @@ export function overIndex(photo: Photo): number {
 }
 
 /** Whether what is selected was laid over the photo: not the photo, nor one of its own settings. */
-function onLaid(photo: Photo): boolean {
+function onLaid(photo: PhotoDocument): boolean {
   const { selection } = photo;
   if (selection.kind === 'group') return true;
   if (selection.kind !== 'step') return false;
@@ -68,7 +68,7 @@ function onLaid(photo: Photo): boolean {
  * (`ownPlace`, an agent's too).
  */
 function indexOf(
-  photo: Photo,
+  photo: PhotoDocument,
   { toolId, values }: { toolId: string; values?: FormValues },
 ): number {
   const over = overIndex(photo);
@@ -98,7 +98,7 @@ export function lutTarget(photo: Photo, blank: boolean): LutFor {
  * neither joins a layer nor makes one.
  */
 export const addOverEdit = (
-  photo: Photo,
+  photo: PhotoDocument,
   choice: { toolId: string; values?: FormValues },
   others: string[],
 ): Edit<string> | null =>

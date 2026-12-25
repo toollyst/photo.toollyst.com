@@ -245,10 +245,13 @@ test('Reset values puts back the radius the method hid too', async ({
   const id = await opened(page, 'layer:blur');
   const panel = panelOf(page);
   await number(panel, 'Strength').fill('40');
-  await panel.getByLabel('Method').selectOption('motion');
+  await panel.locator('[data-method="motion"]').click();
   await expect(number(panel, 'Strength')).toHaveCount(0);
   await panel.getByRole('button', { name: 'Reset values' }).click();
-  await expect(panel.getByLabel('Method')).toHaveValue('gaussian');
+  await expect(panel.locator('[data-method="gaussian"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(number(panel, 'Strength')).toHaveValue('1.5');
   const left = await values(page, id);
   expect(left.radius).toBeUndefined();

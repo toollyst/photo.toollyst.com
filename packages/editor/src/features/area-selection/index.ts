@@ -38,6 +38,13 @@ export {
   retakePicked,
   selectByHand,
 } from './model/by-hand';
+export {
+  addFocused,
+  type BlurDepth,
+  blurByDepth,
+  focusByHand,
+  useBlurDepth,
+} from './model/depth';
 export { EdgeFinder, type EdgeLook } from './model/edges';
 export {
   handOnEdge,

@@ -77,6 +77,24 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
     color: 100,
     colorDetail: 0,
   },
+  // A tile is small: as they start, none of them would show.
+  blur: { radius: 6 },
+  'blur:average': {},
+  'blur:surface': { radius: 8, edges: 40 },
+  'blur:motion': { distance: 25 },
+  'blur:path': { distance: 25 },
+  'blur:spin': { spin: 40 },
+  'blur:zoom': { zoom: 60 },
+  'blur:tilt-shift': { radius: 8, focus: 8, fade: 15 },
+  'blur:iris': { radius: 8, focus: 15, fade: 15 },
+  // Sharp on the left, blurred on the right.
+  'blur:field': {
+    radius: 8,
+    pins: [
+      { x: 0.25, y: 0.5, blur: 0 },
+      { x: 0.75, y: 0.5, blur: 100 },
+    ],
+  },
   median: { radius: 4 },
   sharpen: { amount: 250, radius: 2 },
   grain: { amount: 60 },
@@ -112,6 +130,8 @@ export const NO_PICTURE: ReadonlySet<string> = new Set([
   'ntsc',
   'lut',
   'deinterlace',
+  // Drawing it would run its model for a look at the sheet.
+  'blur:depth',
   // They move a tile's photo by a pixel or so at any of their settings
   // (E-13).
   'gallery:glass',

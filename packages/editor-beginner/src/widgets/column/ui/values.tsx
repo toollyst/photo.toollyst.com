@@ -23,6 +23,7 @@ import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
 import { pressedValue } from '../../../shared/model/value-press';
 import { BarChip } from '../../../shared/ui/glass';
+import { ThingCard } from '../../../shared/ui/thing-card';
 import {
   AllFeatures,
   AutoButton,
@@ -135,6 +136,12 @@ function TargetValues({ photo }: { photo: Photo }) {
         <div className="flex flex-wrap items-center gap-2">
           <AutoButton photo={photo} />
           <CutOut photo={photo} />
+          {/* What the Add sheet adds once its model is here. */}
+          <ThingCard
+            photoId={photo.id}
+            things={['blur-depth']}
+            className="basis-full"
+          />
         </div>
         <Develop
           photo={photo}
