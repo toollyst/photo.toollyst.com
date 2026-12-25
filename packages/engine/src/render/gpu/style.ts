@@ -1,6 +1,6 @@
 import { type NoiseGradient, noiseRamp } from '../../core/noise-gradient';
 import { type GradientStop, paintStopValues } from '../../core/paint-geometry';
-import { type PatternName, patternTile } from '../../core/pattern';
+import { type PatternName, patternSize } from '../../core/pattern';
 import type { GlowStyle, GradientStyle, LayerStyle } from '../../layers/style';
 import { blendsUnder, styleReach } from '../../style/effects';
 import { patternPlace, styleGradientField } from '../../style/paint';
@@ -8,14 +8,9 @@ import { blendPictures } from './blend';
 import { drawnBoxOf } from './bounds';
 import { compositePictures } from './composite';
 import { type GatherPass, runGatherPass, windowOf } from './gather';
-import { gradientPicture, patternPicture } from './paint';
+import { builtInPatternPicture, gradientPicture } from './paint';
 import { type PixelPass, runPixelPass } from './pass';
-import {
-  closePicture,
-  type Picture,
-  type PictureBox,
-  pictureOfFloats,
-} from './picture';
+import { closePicture, type Picture, type PictureBox } from './picture';
 import { styleMasks } from './style-masks';
 
 /*
@@ -219,23 +214,20 @@ export async function styledPicture(
     color: string,
     background: string,
   ) => {
-    const tile = patternTile(pattern, side, color, background);
-    const tilePicture = keep(
-      pictureOfFloats(
-        device,
-        tile.width,
-        tile.height,
-        Float32Array.from(tile.data, (v) => v / 255),
-      ),
-    );
     const place = patternPlace(
       side,
       angle,
       { x: -area.x, y: -area.y },
-      tile.width,
+      patternSize(side),
     );
     return keep(
-      patternPicture(device, tilePicture, place, area.width, area.height),
+      builtInPatternPicture(
+        device,
+        { name: pattern, side, color, background },
+        place,
+        area.width,
+        area.height,
+      ),
     );
   };
 

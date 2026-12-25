@@ -4,6 +4,7 @@ import type { BlendMode } from '../core/blend-modes';
 import { boxSizesFor } from '../core/box-blur';
 import type { FreeformSources } from '../core/freeform-gradient';
 import { paintStopValues } from '../core/paint-geometry';
+import type { BuiltInTile } from '../core/pattern';
 import type { BrushBlend, Stroke } from '../core/types';
 import type { GradientPlane } from '../core/vector-gradient';
 import { createCanvas } from './canvas';
@@ -54,6 +55,8 @@ export type DrawPaint =
   | { type: 'gradient'; plane: GradientPlane; stops: Float32Array }
   /** A tile repeated, read between its texels as a canvas pattern is. */
   | { type: 'pattern'; tile: OffscreenCanvas; place: TilePlace }
+  /** A built-in pattern's tile repeated, its colors as they are mixed: never on a canvas, which rounds a see-through one's. */
+  | { type: 'built-in'; tile: BuiltInTile; place: TilePlace }
   /**
    * A freeform gradient's colors (`freeformAt`), worked out where each
    * pixel's middle falls in the box (`place`, to the box's pixels as

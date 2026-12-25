@@ -7,6 +7,7 @@ import {
 } from '../core/affine';
 import { freeformSources } from '../core/freeform-gradient';
 import { type Fill, paintStopValues } from '../core/paint-geometry';
+import { patternSize } from '../core/pattern';
 import { placementLinear } from '../core/placement';
 import type { Placement, Size } from '../core/types';
 import { gradientPlane } from '../core/vector-gradient';
@@ -20,7 +21,6 @@ import {
   rgbaOfColor,
 } from '../render/drawing';
 import type { Face } from '../render/face-pages';
-import { builtInTile } from '../render/pattern';
 import { patternPlace } from '../style/paint';
 import { artTile, strokeStyle } from './paint';
 import { PathRecorder } from './shape/to-path';
@@ -88,24 +88,31 @@ function patternPaint(
   fill: Extract<Fill, { type: 'pattern' }>,
   transform: Affine,
 ): DrawPaint | null {
-  const tile = fill.art
-    ? fill.artwork && fill.tiling
-      ? artTile(fill.artwork, fill.tiling, fill.side, fill.background)
-      : null
-    : builtInTile(fill.name, fill.side, fill.color, fill.background);
   const back = invertAffine(transform);
-  if (!tile || !back) return null;
-  const place = patternPlace(
-    fill.art ? tile.width : fill.side,
-    fill.angle,
-    { x: fill.x, y: fill.y },
-    tile.width,
-  );
-  const [a, b, c, d, e, f] = multiplyAffine(
-    [place.a, place.b, place.c, place.d, place.e, place.f],
-    back,
-  );
-  return { type: 'pattern', tile, place: { a, b, c, d, e, f } };
+  if (!back) return null;
+  /** A pixel's place on a tile `width` pixels wide, `side` pixels a repeat in the mark's place. */
+  const placeOf = (side: number, width: number) => {
+    const at = patternPlace(side, fill.angle, { x: fill.x, y: fill.y }, width);
+    const [a, b, c, d, e, f] = multiplyAffine(
+      [at.a, at.b, at.c, at.d, at.e, at.f],
+      back,
+    );
+    return { a, b, c, d, e, f };
+  };
+  if (!fill.art) {
+    const { name, side, color, background } = fill;
+    return {
+      type: 'built-in',
+      tile: { name, side, color, background },
+      place: placeOf(side, patternSize(side)),
+    };
+  }
+  const tile =
+    fill.artwork && fill.tiling
+      ? artTile(fill.artwork, fill.tiling, fill.side, fill.background)
+      : null;
+  if (!tile) return null;
+  return { type: 'pattern', tile, place: placeOf(tile.width, tile.width) };
 }
 
 /**

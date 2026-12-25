@@ -5,6 +5,8 @@ import { boxBlur } from '../core/box-blur';
 import { CELL_NUMBERS } from '../core/cell-pages';
 import { freeformAt } from '../core/freeform-gradient';
 import { paintAt } from '../core/paint-geometry';
+import type { Pixels } from '../core/palette';
+import { patternTile } from '../core/pattern';
 import type { BrushBlend, Stroke } from '../core/types';
 import { planeAt } from '../core/vector-gradient';
 import {
@@ -45,6 +47,20 @@ type Floats = Float32Array;
 export function straightAsHeld(straight: number, alpha: number): number {
   if (alpha <= 0) return 0;
   return Math.round((straight * alpha) / 255) / alpha;
+}
+
+/** A repeated paint's tile, straight RGBA bytes. */
+function tileOf(
+  paint: Extract<DrawPaint, { type: 'pattern' | 'built-in' }>,
+): Pixels {
+  if (paint.type === 'built-in') {
+    const { name, side, color, background } = paint.tile;
+    return patternTile(name, side, color, background);
+  }
+  const { tile } = paint;
+  const context = tile.getContext('2d');
+  if (!context) throw new Error('Canvas is not available.');
+  return context.getImageData(0, 0, tile.width, tile.height);
 }
 
 export class ExactDrawing implements DrawSink {
@@ -103,23 +119,15 @@ export class ExactDrawing implements DrawSink {
         return freeformAt(sources, a * x + c * y + e, b * x + d * y + f);
       };
     }
-    const { tile, place } = paint;
-    const context = tile.getContext('2d');
-    if (!context) throw new Error('Canvas is not available.');
-    const { a, b, c, d, e, f } = place;
-    const read = exactPattern(
-      cover.width,
-      cover.height,
-      context.getImageData(0, 0, tile.width, tile.height),
-      {
-        a,
-        b,
-        c,
-        d,
-        e: e + a * cover.x + c * cover.y,
-        f: f + b * cover.x + d * cover.y,
-      },
-    ).data;
+    const { a, b, c, d, e, f } = paint.place;
+    const read = exactPattern(cover.width, cover.height, tileOf(paint), {
+      a,
+      b,
+      c,
+      d,
+      e: e + a * cover.x + c * cover.y,
+      f: f + b * cover.x + d * cover.y,
+    }).data;
     return (p) => [
       read[p * 4],
       read[p * 4 + 1],

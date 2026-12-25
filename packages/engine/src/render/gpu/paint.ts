@@ -5,7 +5,15 @@ import {
 } from '../../core/freeform-gradient';
 import type { GradientField } from '../../core/gradient-field';
 import { type GradientStop, paintStopValues } from '../../core/paint-geometry';
+import {
+  type BuiltInTile,
+  patternColors,
+  patternCounts,
+  patternSize,
+} from '../../core/pattern';
 import type { GradientPlane } from '../../core/vector-gradient';
+import { holdWorking } from '../memory-budget';
+import { TEXTURE } from './flags';
 import { type GatherPass, runGatherPass } from './gather';
 import { closePicture, copyInto, newPicture, type Picture } from './picture';
 import { WGSL_PAINT_AT } from './style-masks';
@@ -135,16 +143,19 @@ export function gradientPicture(
 /**
  * A tile (input 0) repeated over the picture: each pixel center's place on
  * it (`a`…`f`, `patternPlace`), its four nearest texels mixed by how much
- * shows (as a canvas pattern is filtered).
+ * shows (as a canvas pattern is filtered). `straight`: WGSL
+ * `fn straight(at: vec2i) -> vec4f`, a texel's color.
  */
-const PATTERN: GatherPass = {
-  name: 'pattern',
+const tiled = (name: string, straight: string, table = false): GatherPass => ({
+  name,
   inputs: 1,
   values: ['a', 'b', 'c', 'd', 'e', 'f'],
+  table,
   code: /* wgsl */ `
+${straight}
 fn texel(i: i32, j: i32) -> vec4f {
   let size = vec2i(textureDimensions(input0));
-  let c = load0(vec2i(((i % size.x) + size.x) % size.x, ((j % size.y) + size.y) % size.y));
+  let c = straight(vec2i(((i % size.x) + size.x) % size.x, ((j % size.y) + size.y) % size.y));
   return vec4f(c.rgb * c.a, c.a);
 }
 fn pixel(p: vec2i) -> vec4f {
@@ -165,7 +176,24 @@ fn pixel(p: vec2i) -> vec4f {
   return vec4f(c.rgb / c.a, c.a);
 }
 `,
-};
+});
+
+/** A picture's tile, its own colors. */
+const PATTERN = tiled(
+  'pattern',
+  'fn straight(at: vec2i) -> vec4f { return load0(at); }',
+);
+
+/** A built-in pattern's: each texel how many of its samples are covered (`patternCounts`), its color that count's in `table`. */
+const COUNTED_PATTERN = tiled(
+  'built-in pattern',
+  /* wgsl */ `
+fn straight(at: vec2i) -> vec4f {
+  let k = u32(round(load0(at).r * 255.0)) * 4u;
+  return vec4f(table[k], table[k + 1u], table[k + 2u], table[k + 3u]);
+}`,
+  true,
+);
 
 /** Where a pixel falls on a tile (`style/paint.ts`'s `patternPlace`). */
 export type TilePlace = {
@@ -190,6 +218,54 @@ export function patternPicture(
   height: number,
 ): Picture {
   return runGatherPass(device, PATTERN, [tile], width, height, place);
+}
+
+/**
+ * A new `width` × `height` picture of a built-in pattern repeated, each
+ * pixel center read from its `place` on the tile (`patternSize` pixels
+ * wide) between texels. The tile is a byte a pixel, on the CPU and the GPU,
+ * while it is made.
+ */
+export function builtInPatternPicture(
+  device: GPUDevice,
+  { name, side, color, background }: BuiltInTile,
+  place: TilePlace,
+  width: number,
+  height: number,
+): Picture {
+  const held = patternSize(side) ** 2 * 2;
+  let texture: GPUTexture | null = null;
+  holdWorking(held);
+  try {
+    const { size, counts } = patternCounts(name, side);
+    texture = device.createTexture({
+      label: 'built-in pattern',
+      size: [size, size],
+      format: 'r8unorm',
+      usage: TEXTURE.TEXTURE_BINDING | TEXTURE.COPY_DST,
+    });
+    device.queue.writeTexture({ texture }, counts, { bytesPerRow: size }, [
+      size,
+      size,
+    ]);
+    const tile = { texture, width: size, height: size };
+    const colors = Float32Array.from(
+      patternColors(color, background),
+      (v) => v / 255,
+    );
+    return runGatherPass(
+      device,
+      COUNTED_PATTERN,
+      [tile],
+      width,
+      height,
+      place,
+      colors,
+    );
+  } finally {
+    texture?.destroy();
+    holdWorking(-held);
+  }
 }
 
 /**

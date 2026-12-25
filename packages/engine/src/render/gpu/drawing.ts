@@ -22,7 +22,12 @@ import { boxBlurPicture } from './blur';
 import { dabsPicture } from './dabs';
 import { layFaces, laysFaces } from './faces';
 import { type GatherPass, runGatherPass } from './gather';
-import { freeformPicture, patternPicture, planePicture } from './paint';
+import {
+  builtInPatternPicture,
+  freeformPicture,
+  patternPicture,
+  planePicture,
+} from './paint';
 import {
   closePicture,
   copyInto,
@@ -239,23 +244,22 @@ export class GpuDrawing implements DrawSink {
         paint.sources,
       );
     }
-    const tile = pictureOfBitmap(device, paint.tile);
     const { a, b, c, d, e, f } = paint.place;
     // Read from the part's own corner on.
-    const out = patternPicture(
-      device,
-      tile,
-      {
-        a,
-        b,
-        c,
-        d,
-        e: e + a * cover.x + c * cover.y,
-        f: f + b * cover.x + d * cover.y,
-      },
-      cover.width,
-      cover.height,
-    );
+    const place = {
+      a,
+      b,
+      c,
+      d,
+      e: e + a * cover.x + c * cover.y,
+      f: f + b * cover.x + d * cover.y,
+    };
+    const { width, height } = cover;
+    if (paint.type === 'built-in') {
+      return builtInPatternPicture(device, paint.tile, place, width, height);
+    }
+    const tile = pictureOfBitmap(device, paint.tile);
+    const out = patternPicture(device, tile, place, width, height);
     closePicture(device, tile);
     return out;
   }

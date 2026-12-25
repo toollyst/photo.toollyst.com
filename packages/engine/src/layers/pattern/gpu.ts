@@ -1,17 +1,12 @@
-import { type PatternName, patternTile } from '../../core/pattern';
-import { patternPicture } from '../../render/gpu/paint';
-import {
-  closePicture,
-  type Picture,
-  pictureOfFloats,
-} from '../../render/gpu/picture';
+import { type PatternName, patternSize } from '../../core/pattern';
+import { builtInPatternPicture, patternPicture } from '../../render/gpu/paint';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { patternPlace } from '../../style/paint';
 import type { pattern } from './spec';
 
 /*
  * Worker only. A pattern fill on the GPU (`render.ts`): the same tile (a
- * built-in one drawn by `patternTile`, or the picture), each pixel read
+ * built-in one, `core/pattern.ts`, or the picture), each pixel read
  * from its place on it as the canvas pattern's transform puts it (turned
  * about the shifted origin, `side` pixels a repeat), between texels, in
  * floats. The engine lays it over the picture as an overlay.
@@ -22,39 +17,40 @@ export const gpuPattern: GpuRenderer<typeof pattern.props> = async (
   props,
   { device, scale, asset },
 ) => {
-  let tile: Picture;
-  let side: number;
+  const { width, height } = input;
+  /** A pixel's place on a tile of `tile`'s pixels, `side` pixels a repeat. */
+  const placeOn = (side: number, tile: { width: number; height: number }) =>
+    patternPlace(
+      side,
+      props.angle,
+      {
+        x: (props.offsetX / 100) * side,
+        y: ((props.offsetY / 100) * side * tile.height) / tile.width,
+      },
+      tile.width,
+    );
   if (props.pattern === 'image') {
     if (!props.image) throw new Error('This pattern has no picture.');
     const pixels = asset ? await asset(props.image) : null;
     if (!pixels) throw new Error('This pattern’s picture is missing.');
-    // The asset's picture is kept by whoever gave it: only read here.
-    tile = pixels;
-    // The picture's own pixels, as small as the preview is.
-    side = (pixels.width * props.scale * scale) / 100;
-  } else {
-    side = (Math.min(input.width, input.height) * props.size) / 100;
-    const drawn = patternTile(
-      props.pattern as PatternName,
-      side,
-      props.color,
-      props.background,
-    );
-    // A plain loop: `Float32Array.from` with a map takes seconds on a big tile.
-    const floats = new Float32Array(drawn.data.length);
-    for (let i = 0; i < floats.length; i++) floats[i] = drawn.data[i] / 255;
-    tile = pictureOfFloats(device, drawn.width, drawn.height, floats);
+    // The picture's own pixels, as small as the preview is. It is kept by
+    // whoever gave it: only read here.
+    const side = (pixels.width * props.scale * scale) / 100;
+    const place = placeOn(side, pixels);
+    return patternPicture(device, pixels, place, width, height);
   }
-  const place = patternPlace(
-    side,
-    props.angle,
+  const side = (Math.min(width, height) * props.size) / 100;
+  const size = patternSize(side);
+  return builtInPatternPicture(
+    device,
     {
-      x: (props.offsetX / 100) * side,
-      y: ((props.offsetY / 100) * side * tile.height) / tile.width,
+      name: props.pattern as PatternName,
+      side,
+      color: props.color,
+      background: props.background,
     },
-    tile.width,
+    placeOn(side, { width: size, height: size }),
+    width,
+    height,
   );
-  const out = patternPicture(device, tile, place, input.width, input.height);
-  if (props.pattern !== 'image') closePicture(device, tile);
-  return out;
 };
