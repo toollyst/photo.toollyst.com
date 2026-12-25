@@ -5,7 +5,12 @@
 // is what is kept. Pure: the size before them comes from the window
 // (`layerFrame` of `withoutSizing`).
 
-import { layerSize, type Size, stableStringify } from '@photo/engine';
+import {
+  type FormValues,
+  layerSize,
+  type Size,
+  stableStringify,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { scaledArtboards, scaledLayout } from './artboards';
@@ -356,8 +361,9 @@ export const insertBeforeSizing = (
   photo: PhotoDocument,
   toolId: string,
   others: string[],
+  values?: FormValues,
 ): Edit<string> | null =>
   insertStep(
     { ...photo, selection: { kind: 'output' } },
-    { toolId, index: sizingSpan(photo)[0], others },
+    { toolId, index: sizingSpan(photo)[0], values, others },
   );

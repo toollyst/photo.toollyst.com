@@ -206,6 +206,7 @@ export {
   removeBrush,
   saveBrush,
 } from './brushes';
+export { canvasMap, mapThrough } from './canvas-map';
 export { CHANNEL_VIEWS, channelView } from './channel-view';
 export {
   addPixelChannels,
@@ -613,6 +614,22 @@ export {
   type ProfileAmounts,
   setLensProfile,
 } from './lens-profile';
+export {
+  canStand,
+  type Guide,
+  guidesOf,
+  levelBy,
+  levelDocument,
+  MOST_GUIDES,
+  type Perspective,
+  type PerspectiveSliders,
+  seenSliders,
+  setPerspective,
+  standByGuides,
+  standByWalls,
+  takenSliders,
+  wallsDocument,
+} from './lens-stand';
 // Lightroom's library: stars, flags, labels, keywords, a file's metadata,
 // finding photos and collections; snapshots; syncing chosen settings.
 export {
@@ -870,6 +887,17 @@ export {
   releasePerspective,
   setPerspectiveGrid,
 } from './perspective';
+export {
+  aspectText,
+  type Corners,
+  cornersProblem,
+  perspectiveCropOf,
+  removePerspectiveCrop,
+  setPerspectiveCrop,
+  shapeOfCorners,
+  underPerspective,
+  WHOLE_CORNERS,
+} from './perspective-crop';
 export {
   STRAIGHT,
   type StraightenWay,
@@ -1276,6 +1304,16 @@ export {
 } from './transform-each';
 export { createTrimMarks, type TrimMarks } from './trim-marks';
 export {
+  NOT_TURNED,
+  onItsSide,
+  seenPoint,
+  type Turn,
+  type TurnBy,
+  takenPoint,
+  turnedBy,
+  turnOf,
+} from './turn';
+export {
   changeCase,
   fontsInText,
   punctuated,
@@ -1321,3 +1359,14 @@ export {
   type WhiteBalancePorts,
   whiteBalanceFlow,
 } from './white-balance';
+export { type Whole, type WholeUnder, wholeOf } from './whole';
+export {
+  setWideLens,
+  setWideLines,
+  WIDE_WAYS,
+  type WideLine,
+  type WideWay,
+  wideAngleStep,
+  wideCurve,
+  wideLines,
+} from './wide-lines';

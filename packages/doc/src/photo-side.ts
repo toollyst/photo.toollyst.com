@@ -99,6 +99,20 @@ export const photoSideRank = (
     : 0;
 
 /**
+ * Where among the canvas steps a new one of a kind goes: under what is
+ * higher in the order, and over the last whose place nothing says (a
+ * canvas size, a collage).
+ */
+export function placeInCanvas(canvas: readonly Step[], toolId: string): number {
+  const from = canvas.findLastIndex((step) => !(step.toolId in RANK)) + 1;
+  const rank = RANK[toolId];
+  const at = canvas.findIndex(
+    (step, index) => index >= from && RANK[step.toolId] > rank,
+  );
+  return at < 0 ? canvas.length : at;
+}
+
+/**
  * The canvas steps (in order, the photo's side first) with those this edit
  * brought in at their place in the order: the first perspective crop, turn
  * and crop of the photo, over what is lower and under what is higher.
@@ -121,16 +135,9 @@ export function placedCanvas(
   if (!coming.size) return [...canvas];
   const moving = new Set(coming.values());
   const rest = canvas.filter((step) => !moving.has(step));
-  // Over the last whose place nothing says (a canvas size, a collage).
-  const from = rest.findLastIndex(({ toolId }) => !(toolId in RANK)) + 1;
   const before: Step[][] = Array.from({ length: rest.length + 1 }, () => []);
   for (const step of canvas) {
-    if (!moving.has(step)) continue;
-    const rank = RANK[step.toolId];
-    const at = rest.findIndex(
-      ({ toolId }, index) => index >= from && RANK[toolId] > rank,
-    );
-    before[at < 0 ? rest.length : at].push(step);
+    if (moving.has(step)) before[placeInCanvas(rest, step.toolId)].push(step);
   }
   return before.flatMap((steps, index) =>
     index < rest.length ? [...steps, rest[index]] : steps,
