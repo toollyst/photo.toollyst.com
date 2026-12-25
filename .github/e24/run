@@ -1,0 +1,3 @@
+# What the workflow E-24 speed runs, sourced. The first time: the fill's
+# pairs, its bits and its longest submit, and the two long submits told apart.
+node .github/e24/run.mjs first "$OUT_E24"
