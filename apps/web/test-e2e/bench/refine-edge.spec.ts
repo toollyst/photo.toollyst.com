@@ -73,7 +73,8 @@ const follow = (page: Page) =>
     // Each move is waited for before the next.
     const move = () => {
       since = performance.now();
-      coming = false;
+      // A brush hears of it before this does.
+      coming = (view as HTMLElement).dataset.refinedView === 'coming';
     };
     window.addEventListener('pointermove', move, true);
     const seen = new MutationObserver(() => {
