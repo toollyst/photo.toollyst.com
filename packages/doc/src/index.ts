@@ -608,7 +608,6 @@ export {
   type TextFit,
 } from './layout';
 export {
-  LENS_TOOL,
   lensProfileOf,
   type ProfileAmounts,
   setLensProfile,
@@ -881,6 +880,15 @@ export {
   retargetPhotos,
   retargetStep,
 } from './photo-refs';
+export {
+  CROP_TOOL,
+  goesOnPhotoSide,
+  isPhotoSideTool,
+  LENS_TOOL,
+  PERSPECTIVE_CROP_TOOL,
+  TURN_TOOL,
+  WIDE_ANGLE_TOOL,
+} from './photo-side';
 export {
   changePick,
   hasPickValues,

@@ -33,7 +33,14 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle } from './edit';
-import { BOARD_TOOL, groupChain, isStepOn, stepZone, zoneSpans } from './read';
+import {
+  BOARD_TOOL,
+  groupChain,
+  isStepOn,
+  RAW_TOOL,
+  stepZone,
+  zoneSpans,
+} from './read';
 import { stepLayers } from './step-layers';
 
 /**
@@ -544,7 +551,9 @@ export function cropFrame(
   let frame = { x: 0, y: 0, width: source.width, height: source.height };
   let sized = false;
   for (const step of photo.steps.slice(start, end)) {
-    if (!isStepOn(photo, step)) continue;
+    // Camera RAW and the photo's lens leave its size and its corners.
+    if (!isStepOn(photo, step) || step.toolId === RAW_TOOL) continue;
+    if (step.photoSide) continue;
     if (onlyScales(step)) {
       sized = true;
       continue;

@@ -25,6 +25,7 @@ import type {
 import { withGlobalLight } from './global-light';
 import { withLiveBlends } from './live-blend';
 import { withObjectsOnPath } from './objects-on-path';
+import { photoSided } from './photo-side';
 import {
   BOARD_TOOL,
   boardsFirst,
@@ -32,7 +33,7 @@ import {
   cleanParents,
   groupChain,
   inGroup,
-  inZoneOrder,
+  inPhotoOrder,
   rowKey,
   zoneSpans,
 } from './read';
@@ -85,9 +86,15 @@ export type Edit<Result = undefined> = {
   result: Result;
   /**
    * Its layers already sit on the crops it leaves (a draft built edit by
-   * edit): `settleOn` leaves them as they are.
+   * edit): `settleOn` leaves them as they are, and `settle` its canvas
+   * steps in their order.
    */
   placed?: true;
+  /**
+   * Its canvas steps are in the order it means them in (a crop of a photo
+   * as it was framed): `settle` doesn't put them in the photo's own.
+   */
+  ordered?: true;
 };
 
 /**
@@ -133,18 +140,24 @@ export function validSelection(
 
 /**
  * The document an edit leaves, put in order: canvas operations first and
- * export settings last wherever a step was put, each layer's own step first
- * on it, no empty groups, and a selection that still exists.
+ * export settings last wherever a step was put, those of the photo itself
+ * that came in where they go among them (`photo-side.ts`), each layer's own
+ * step first on it, no empty groups, and a selection that still exists.
+ * One already `placed`, or `ordered`, has them in the order it gives.
  */
 export function settle(
   photo: PhotoDocument,
   edit: Pick<
     Edit<unknown>,
-    'steps' | 'groups' | 'selection' | 'area' | KeptKey
+    'steps' | 'groups' | 'selection' | 'area' | 'placed' | 'ordered' | KeptKey
   >,
 ): PhotoDocument {
   const next = cleanParents(edit.groups ?? photo.groups);
-  const steps = boardsFirst(together(inZoneOrder(edit.steps), next), next);
+  const ordered = inPhotoOrder(
+    edit.steps.map(photoSided),
+    edit.placed || edit.ordered ? edit.steps : photo.steps,
+  );
+  const steps = boardsFirst(together(ordered, next), next);
   const groups = liveGroups(next, steps);
   const area = edit.area === undefined ? photo.area : edit.area;
   return withObjectsOnPath(

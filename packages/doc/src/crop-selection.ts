@@ -5,6 +5,7 @@ import type { Edit } from './edit';
 import { editStepProps, insertStep } from './edits';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
+import { CROP_TOOL, framesPicture } from './photo-side';
 import { isStepOn, zoneSpans } from './read';
 import { reframeArea } from './reframe';
 
@@ -15,8 +16,6 @@ import { reframeArea } from './reframe';
  * when that is a free crop (the box taken within it), else a new one after
  * the canvas steps. The layers keep their pixels (`settleOn`).
  */
-
-const CROP_TOOL = 'layer:crop';
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
@@ -37,10 +36,10 @@ export function cropToRect(
   if (width * frame.width < 1 || height * frame.height < 1) return null;
   if (x <= 0 && y <= 0 && width >= 1 && height >= 1) return null;
   const [start, end] = zoneSpans(photo).canvas;
-  const last = photo.steps
+  const on = photo.steps
     .slice(start, end)
-    .filter((step) => isStepOn(photo, step))
-    .at(-1);
+    .filter((step) => isStepOn(photo, step));
+  const last = on.at(-1);
   const within =
     last?.toolId === CROP_TOOL &&
     !last.groupId &&
@@ -90,6 +89,8 @@ export function cropToRect(
     ...(now.groups !== photo.groups ? { groups: now.groups } : {}),
     selection: photo.selection,
     ...(kept ? { area: kept } : {}),
+    // Of the picture as it is framed: over what frames it.
+    ...(on.some(framesPicture) ? { ordered: true as const } : {}),
     result: stepId,
   };
 }

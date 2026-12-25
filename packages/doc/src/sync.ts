@@ -233,6 +233,17 @@ export function syncPartsOf(photo: PhotoDocument): SyncPart[] {
   return SYNC_PARTS.filter((part) => has.has(part));
 }
 
+/** `copy` in place of the target's step: on the photo's side only if that was. */
+function inPlaceOf(copy: Step, same: Step): Step {
+  const { photoSide: _side, ...rest } = copy;
+  return {
+    ...rest,
+    id: same.id,
+    ...(same.locked ? { locked: true } : {}),
+    ...(same.photoSide ? { photoSide: true as const } : {}),
+  };
+}
+
 const copyOf = (step: Step): Step => ({
   ...structuredClone(step),
   id: crypto.randomUUID(),
@@ -326,9 +337,7 @@ export function syncSettings(
         replaced.add(same.id);
         mapped.set(step.id, same.id);
         steps = steps.map((each) =>
-          each.id === same.id
-            ? { ...copy, id: same.id, ...(same.locked ? { locked: true } : {}) }
-            : each,
+          each.id === same.id ? inPlaceOf(copy, same) : each,
         );
       } else {
         added.push({ from: step.id, step: copy });

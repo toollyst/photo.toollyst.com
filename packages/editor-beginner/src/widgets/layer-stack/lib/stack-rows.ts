@@ -48,7 +48,7 @@ const failedAs = (why: ReadonlySet<string> | undefined) =>
  * The photo's layers, newest on top and the photo at the bottom: a layer
  * (board) or a recipe is one row, a tool on its own is one row, and each
  * layer in a layer a row under it. Canvas and export settings are no
- * layers and are left out.
+ * layers and are left out, but for what is on the photo's side.
  */
 export function stackRows(
   photo: Photo,
@@ -144,7 +144,18 @@ export function stackRows(
         },
       ];
     });
-  const rows = rowsOf(...zoneSpans(photo).layer, undefined, 0);
+  const { canvas, layer } = zoneSpans(photo);
+  // Under the layers, right over the photo: its lens's corrections, which
+  // are drawn before its crops but are picked, hidden and taken away here.
+  const side = new Set(
+    photo.steps
+      .slice(...canvas)
+      .flatMap(({ id, photoSide }) => (photoSide ? [id] : [])),
+  );
+  const rows = [
+    ...rowsOf(...canvas, undefined, 0).filter(({ key }) => side.has(key)),
+    ...rowsOf(...layer, undefined, 0),
+  ];
   return [
     ...rows.reverse(),
     {

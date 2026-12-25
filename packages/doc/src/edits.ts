@@ -16,6 +16,8 @@ import type { PhotoDocument, Selection, Step, StepGroup } from './document';
 import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
 import { placeBox } from './linked-mask';
 import { ownIndex, ownStep } from './own';
+import { ownEnd } from './own-steps';
+import { goesOnPhotoSide, photoSideIndex } from './photo-side';
 import {
   BOARD_TOOL,
   groupChain,
@@ -44,7 +46,9 @@ import {
 
 /**
  * Adds a tool as a step at `index`. `into` puts it on that group (a board)
- * wherever `index` is. Selects it. The result is the new step's id.
+ * wherever `index` is. The photo's own Lens correction or Wide angle goes
+ * under its canvas steps (`photo-side.ts`), unless `index` is over the
+ * photo's first layer. Selects it. The result is the new step's id.
  */
 export function insertStep(
   photo: PhotoDocument,
@@ -67,6 +71,19 @@ export function insertStep(
   const label = `Add ${tool.name}`;
   const at = Math.max(0, Math.min(index, photo.steps.length));
   const steps = [...photo.steps];
+  if (!into && at <= ownEnd(photo) && goesOnPhotoSide(photo, toolId, values)) {
+    const own: Step = {
+      ...toolStep(tool, values, others),
+      photoSide: true,
+    };
+    steps.splice(photoSideIndex(photo, toolId), 0, own);
+    return {
+      label,
+      steps,
+      selection: { kind: 'step', stepId: own.id },
+      result: own.id,
+    };
+  }
   // Inside a group, or right after a selected step of one, it joins that group.
   const previous = steps[at - 1];
   const selected =
@@ -467,7 +484,8 @@ export function duplicate(
     if (step.toolId === BOARD_TOOL && step.groupId) {
       return duplicate(photo, { kind: 'group', groupId: step.groupId });
     }
-    const { groupId, ...rest } = structuredClone(step);
+    // The photo has one of its own on its side: a second is laid over it.
+    const { groupId, photoSide: _side, ...rest } = structuredClone(step);
     const copy: Step = {
       ...rest,
       id: crypto.randomUUID(),

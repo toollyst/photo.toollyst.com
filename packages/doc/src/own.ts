@@ -11,6 +11,7 @@ import {
   ownStepsOf,
   POINT_COLOR_TOOL,
 } from './own-steps';
+import { goesOnPhotoSide, photoSideIndex } from './photo-side';
 import { stepZone } from './zone';
 
 export {
@@ -121,6 +122,7 @@ export const isOwnTool = (toolId: string) => OWN_ORDER.includes(toolId);
  */
 export function ownIndex(photo: Steps, toolId: string): number {
   const end = ownEnd(photo);
+  if (goesOnPhotoSide(photo, toolId)) return photoSideIndex(photo, toolId);
   if (toolId === DENOISE_TOOL) {
     const over = photo.steps.findIndex((step) => stepZone(step) !== 'canvas');
     return over < 0 ? end : Math.min(over, end);
@@ -148,6 +150,9 @@ export function ownPlace(
   toolId: string,
   values: Step['values'] = {},
 ): number | null {
+  if (goesOnPhotoSide(photo, toolId, values)) {
+    return photoSideIndex(photo, toolId);
+  }
   const own =
     isOwnTool(toolId) &&
     !maskOf({ values }) &&

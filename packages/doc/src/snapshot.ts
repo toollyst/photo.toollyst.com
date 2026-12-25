@@ -499,6 +499,8 @@ export function restoreSnapshot(
     groups,
     selection: photo.selection,
     result: undefined,
+    // Its layers sit on its own crop, not the one there is now.
+    placed: true,
   };
 }
 

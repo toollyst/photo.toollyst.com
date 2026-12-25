@@ -1,4 +1,10 @@
-import { DENOISE_TOOL, MATCH_TOOL, ownStep } from '@photo/doc';
+import {
+  DENOISE_TOOL,
+  LENS_TOOL,
+  MATCH_TOOL,
+  ownStep,
+  WIDE_ANGLE_TOOL,
+} from '@photo/doc';
 import {
   addLayer,
   layerFrame,
@@ -44,6 +50,7 @@ import {
   PHOTO_LAYERS,
   showPhotoValues,
 } from '../../../shared/lib/photo-layers';
+import { FRAMING_TOOL } from '../../../shared/lib/size-steps';
 import {
   AI_NOISE_STRENGTH,
   askAiNoise,
@@ -56,8 +63,8 @@ import { openImageSize } from '../../../shared/model/image-size';
 import { pickLutFor } from '../../../shared/model/lut-pick';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
-import { addFraming } from './framing';
 import { addOver, addOwn, lutTarget } from './over';
+import { addOwnPicture } from './own-picture';
 import { noteRecent, recentIds } from './recent';
 import { sampleOf } from './samples';
 import { startValues } from './starts';
@@ -374,10 +381,10 @@ const imageItems: AddItem[] = [
     id: 'image:framing',
     kind: 'framing',
     name: msg('Product photo frame'),
-    icon: getTool('layer:framing')?.icon,
+    icon: getTool(FRAMING_TOOL)?.icon,
     draggable: false,
     words: WORDS.framing,
-    add: addFraming,
+    add: (photoId) => addOwnPicture(photoId, FRAMING_TOOL),
   },
 ];
 
@@ -414,8 +421,23 @@ async function addLut(photoId: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * What its lens did to the photo, undone: the photo's own, whatever is
+ * selected, and picked when pressed again. With no photo under the layers,
+ * laid over them as any other.
+ */
+async function addLens(photoId: string, toolId: string): Promise<boolean> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return false;
+  return (await isBlankBottom(photo))
+    ? addOver(photoId, { toolId })
+    : addOwnPicture(photoId, toolId);
+}
+
 /** What an adjustment does here beside being laid over the photo, by its kind. */
 const OWN_WAY: Readonly<Record<string, Partial<AddItem>>> = {
+  'lens-correction': { add: (photoId) => addLens(photoId, LENS_TOOL) },
+  'wide-angle': { add: (photoId) => addLens(photoId, WIDE_ANGLE_TOOL) },
   lut: { screen: true, add: addLut },
   match: {
     previewOn: matchPreview,

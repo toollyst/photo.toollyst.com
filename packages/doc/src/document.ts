@@ -30,6 +30,14 @@ export type Step = ToolRequest & {
   /** Kept where it is: not picked, moved or nudged on the canvas. */
   locked?: boolean;
   /**
+   * The photo's own Lens correction or Wide angle, put under its crops,
+   * turns and sizes (`photo-side.ts`): it is worked out from the whole
+   * picture the lens drew, whenever it was turned on. Only a step that went
+   * in so has it: one of a document made before stays among the layers,
+   * where its picture was made.
+   */
+  photoSide?: true;
+  /**
    * Its color values that follow a global swatch, by value name: changing
    * the swatch changes them (those still its color).
    */

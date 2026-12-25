@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addBoard,
   cropFrame,
+  insertStep,
   keepLayersOnCrop,
   type PhotoDocument,
 } from '../src';
@@ -34,6 +35,22 @@ const pixels = (
 });
 
 describe('layers on a crop', () => {
+  it('finds it over the photo’s own RAW and lens too, which leave it where it is', () => {
+    const half = { area: { x: 0.5, y: 0, width: 0.5, height: 1 } };
+    const own = (photo: PhotoDocument, toolId: string) =>
+      after(photo, insertStep(photo, { toolId, index: 0, others: [] }));
+    const photo = crop(
+      own(own(EMPTY, 'layer:raw'), 'layer:lens-correction'),
+      half,
+    );
+    expect(cropFrame(photo, PHOTO)).toEqual({
+      x: 1000,
+      y: 0,
+      width: 1000,
+      height: 1000,
+    });
+  });
+
   it('finds the picture the layers draw on, through crops and their ratio', () => {
     expect(cropFrame(EMPTY, PHOTO)).toEqual({ x: 0, y: 0, ...PHOTO });
     const half = crop(EMPTY, {

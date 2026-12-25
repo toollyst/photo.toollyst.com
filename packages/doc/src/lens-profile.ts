@@ -4,6 +4,7 @@ import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { setToolProp } from './edits';
 import { ownStep } from './own';
+import { LENS_TOOL } from './photo-side';
 
 /*
  * Lightroom's Enable Profile Corrections: the photo's own Lens correction
@@ -12,8 +13,6 @@ import { ownStep } from './own';
  * distortion and vignetting is undone. Each photo has its own: syncing
  * settings never carries one photo's lens to another.
  */
-
-export const LENS_TOOL = 'layer:lens-correction';
 
 /** How much of a profile's distortion and vignetting is undone, 0–200 %. */
 export type ProfileAmounts = { distortion?: number; vignetting?: number };

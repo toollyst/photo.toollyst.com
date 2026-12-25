@@ -167,3 +167,39 @@ it('marks a color the photo’s Black & white leaves nothing: it isn’t hidden'
   ]);
   expect(rows(false)[2]).toEqual(['layer:mixer', true, undefined]);
 });
+
+it('lists the photo’s lens right over the photo, and no other canvas step', () => {
+  const photo = photoOf(1);
+  const own = (toolId: string, more: Partial<Step> = {}): Step => ({
+    id: toolId,
+    toolId,
+    values: {},
+    enabled: true,
+    ...more,
+  });
+  const rows = stackRows(
+    {
+      ...photo,
+      steps: [
+        own('layer:raw'),
+        own('layer:lens-correction', { photoSide: true, enabled: false }),
+        own('layer:transform'),
+        own('layer:crop'),
+        own('layer:adjust'),
+        ...photo.steps,
+      ],
+    },
+    { steps: {}, undrawn: { 'layer:wide-angle': 'No lens.' } },
+  );
+  expect(rows.map(({ key }) => key)).toEqual([
+    'layer-0',
+    'layer:adjust',
+    'layer:lens-correction',
+    'source',
+  ]);
+  expect(rows[2]).toMatchObject({
+    hide: { enabled: false, index: 1 },
+    lock: { locked: false, target: { stepId: 'layer:lens-correction' } },
+    select: { kind: 'step', stepId: 'layer:lens-correction' },
+  });
+});

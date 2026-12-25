@@ -475,7 +475,10 @@ describe('cropped after it was enlarged', () => {
     const late = step(step(EMPTY, 'resize', { scale: 200 }), 'crop', {
       area: right,
     });
-    expect(cropFrame(late, PHOTO)).toBeNull();
+    // As a document made before may have them: a new crop goes first.
+    expect(
+      cropFrame({ ...late, steps: [...late.steps].reverse() }, PHOTO),
+    ).toBeNull();
   });
 });
 

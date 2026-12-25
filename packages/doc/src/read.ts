@@ -2,6 +2,7 @@ import type { Zone } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { isGrayedOut } from './own-steps';
+import { photoSideRank, placedCanvas } from './photo-side';
 import { stepZone } from './zone';
 
 export { stepZone } from './zone';
@@ -42,18 +43,35 @@ const ZONE_ORDER: Record<Zone, number> = { canvas: 0, layer: 1, export: 2 };
 
 /**
  * Steps in zone order, canvas first and export last, each zone keeping its
- * own order, Camera RAW before all: it draws the picture a turn or a crop
- * starts from. A group's steps in one zone stay next to each other.
+ * own order, Camera RAW before all and what is on the photo's side after
+ * it (`photo-side.ts`): they draw the picture a turn or a crop starts
+ * from. A group's steps in one zone stay next to each other.
  */
-export const inZoneOrder = <T extends Pick<Step, 'toolId'>>(steps: T[]): T[] =>
+export const inZoneOrder = <T extends Pick<Step, 'toolId' | 'photoSide'>>(
+  steps: T[],
+): T[] =>
   steps
     .map((step, index) => ({
       step,
       index,
-      zone: step.toolId === RAW_TOOL ? -1 : ZONE_ORDER[stepZone(step)],
+      zone: photoSideRank(step) || ZONE_ORDER[stepZone(step)],
     }))
     .sort((a, b) => a.zone - b.zone || a.index - b.index)
     .map(({ step }) => step);
+
+/**
+ * The same, with the perspective crop, the turn and the crop that weren't
+ * among `before` at their place in the order (`placedCanvas`).
+ */
+export function inPhotoOrder(steps: Step[], before: readonly Step[]): Step[] {
+  const ordered = inZoneOrder(steps);
+  const end = zoneSpans({ steps: ordered }).canvas[1];
+  const had = new Set(before.map(({ id }) => id));
+  return [
+    ...placedCanvas(ordered.slice(0, end), ({ id }) => had.has(id)),
+    ...ordered.slice(end),
+  ];
+}
 
 /** Index range `[start, end)` of each zone in the photo's steps. */
 export function zoneSpans(
