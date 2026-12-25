@@ -68,11 +68,19 @@ export type SubmitsSeen = {
  * Keeps what is asked of `queue` in order and hands it over one thing at a
  * time, a submit once the one before is done: handed over together, the
  * GPU says several are done at once, and the first is taken for as long as
- * all of them. Buffers and textures live until their turn to be let go.
- * (A canvas is copied at once: its picture may be gone later.)
+ * all of them. Buffers and textures live until their turn to be let go. A
+ * canvas is copied at once, as its picture may be gone later: the copies
+ * asked for since (all of a run's, before the first submit's turn) are
+ * waited for before the next submit is timed, no part of its time.
  */
 function oneAtATime(queue: GPUQueue) {
-  const { submit, writeBuffer, writeTexture, onSubmittedWorkDone } = queue;
+  const {
+    submit,
+    writeBuffer,
+    writeTexture,
+    copyExternalImageToTexture,
+    onSubmittedWorkDone,
+  } = queue;
   const buffers = GPUBuffer.prototype;
   const textures = GPUTexture.prototype;
   const { mapAsync, destroy: destroyBuffer } = buffers;
@@ -99,6 +107,15 @@ function oneAtATime(queue: GPUQueue) {
       writeTexture.call(queue, to, kept, layout, size as Iterable<number>),
     );
   };
+  let copied = false;
+  queue.copyExternalImageToTexture = (
+    from,
+    to,
+    size: GPUExtent3D | Iterable<number>,
+  ) => {
+    copied = true;
+    copyExternalImageToTexture.call(queue, from, to, size as Iterable<number>);
+  };
   queue.onSubmittedWorkDone = () => inTurn(() => undefined);
   buffers.mapAsync = function (...given) {
     return inTurn(() => mapAsync.apply(this, given));
@@ -112,6 +129,10 @@ function oneAtATime(queue: GPUQueue) {
   return {
     submit: (commands: Iterable<GPUCommandBuffer>) =>
       inTurn(async () => {
+        if (copied) {
+          copied = false;
+          await onSubmittedWorkDone.call(queue);
+        }
         const asked = performance.now();
         submit.call(queue, commands);
         await onSubmittedWorkDone.call(queue);
@@ -119,7 +140,12 @@ function oneAtATime(queue: GPUQueue) {
       }),
     async stop() {
       await last;
-      Object.assign(queue, { writeBuffer, writeTexture, onSubmittedWorkDone });
+      Object.assign(queue, {
+        writeBuffer,
+        writeTexture,
+        copyExternalImageToTexture,
+        onSubmittedWorkDone,
+      });
       Object.assign(buffers, { mapAsync, destroy: destroyBuffer });
       textures.destroy = destroyTexture;
     },

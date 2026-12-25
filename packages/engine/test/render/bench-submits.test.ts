@@ -134,11 +134,19 @@ describe('a device watched', () => {
             said.push(`wrote ${value}`);
           },
           writeTexture: () => {},
+          copyExternalImageToTexture: () => {
+            said.push('canvas');
+          },
           onSubmittedWorkDone: () =>
             new Promise<void>((resolve) => done.push(resolve)),
         },
       } as unknown as GPUDevice;
-      const { submit, writeBuffer, onSubmittedWorkDone } = device.queue;
+      const {
+        submit,
+        writeBuffer,
+        copyExternalImageToTexture,
+        onSubmittedWorkDone,
+      } = device.queue;
       const { destroy } = GPUBuffer.prototype;
 
       const watch = watchSubmits(device, true);
@@ -150,19 +158,35 @@ describe('a device watched', () => {
       numbers[0] = 2;
       ask('second');
       buffer.destroy();
-      const settled = () => new Promise((later) => setTimeout(later));
+      const settled = (ms = 0) => new Promise((later) => setTimeout(later, ms));
       await settled();
       expect(said).toEqual(['first']);
       done[0]();
       await settled();
       expect(said).toEqual(['first', 'wrote 1', 'second']);
+      // A canvas is copied at once, and done before the next is timed.
+      device.queue.copyExternalImageToTexture(
+        {} as GPUCopyExternalImageSourceInfo,
+        {} as GPUCopyExternalImageDestInfo,
+        [1, 1],
+      );
+      ask('third');
       done[1]();
-      expect(await watch.stop()).toMatchObject({ submits: 2 });
-      expect(watch.holds().map(({ of }) => of)).toEqual(['first', 'second']);
-      expect(said).toEqual(['first', 'wrote 1', 'second', 'destroyed']);
+      await settled();
+      expect(said.slice(3)).toEqual(['canvas', 'destroyed']);
+      await settled(30);
+      done[2]();
+      await settled();
+      expect(said.at(-1)).toBe('third');
+      done[3]();
+      expect(await watch.stop()).toMatchObject({ submits: 3 });
+      const holds = watch.holds();
+      expect(holds.map(({ of }) => of)).toEqual(['first', 'second', 'third']);
+      expect(holds[2].ms).toBeLessThan(25);
       expect(device.queue).toMatchObject({
         submit,
         writeBuffer,
+        copyExternalImageToTexture,
         onSubmittedWorkDone,
       });
       expect(GPUBuffer.prototype.destroy).toBe(destroy);
