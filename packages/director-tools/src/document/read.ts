@@ -166,6 +166,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'assisted-culling': 'cull',
   'camera-raw': 'add_layer',
   'pick-white-balance': 'pick_white_balance',
+  'focus-blur': 'focus_blur',
   actions: 'actions',
   'capture-time': 'set_metadata',
   people: 'people',

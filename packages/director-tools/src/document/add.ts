@@ -50,6 +50,7 @@ import {
   SAMPLE_ONCE,
   strokeInput,
 } from '../schema';
+import { unfocusedNote } from './blur';
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf, unselected } from './target';
@@ -170,7 +171,10 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
                   others,
                 });
           },
-          added,
+          (after, made) => ({
+            ...added(after, made),
+            ...unfocusedNote(after, made.result),
+          }),
         );
       },
     }),

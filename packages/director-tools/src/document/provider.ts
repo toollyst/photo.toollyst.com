@@ -5,6 +5,7 @@ import { addTools } from './add';
 import { animationTools } from './animation';
 import { areaTools } from './areas';
 import { artboardTools } from './artboards';
+import { blurTools } from './blur';
 import { bodyTools } from './body';
 import { changeTools } from './change';
 import { colorTools } from './color';
@@ -58,6 +59,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...addTools(deps),
         ...changeTools(deps),
         ...whiteBalanceTools(deps),
+        ...blurTools(deps),
         ...layerTools(deps),
         ...placeTools(deps),
         ...vectorTools(deps),

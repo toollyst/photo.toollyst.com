@@ -5,12 +5,7 @@
 // photo as the calls before it left it and hands it to the window, as every
 // edit does; pixels the window draws (a mask, a cut) come first.
 
-import {
-  RUN_META,
-  type Tool,
-  type ToolContext,
-  tool,
-} from '@photo/director-mcp';
+import { type Tool, tool } from '@photo/director-mcp';
 import {
   autoEdgeOf,
   BITMAP_TOOL,
@@ -81,6 +76,7 @@ import { strokeInput } from '../schema';
 
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, type HandOver, preparedOr } from './hand-over';
+import { haveModels } from './models';
 import { Ids, PhotoId, photoOf } from './target';
 
 const BLENDS = BLEND_MODES.map((mode) => mode.value) as [string, ...string[]];
@@ -390,45 +386,6 @@ const isAsked = (shape: AreaShape): boolean =>
   (shape.kind === 'object' && !!shape.at) ||
   (shape.kind === 'people' && shape.person !== null);
 
-const megabytes = (bytes: number) => `${Math.round(bytes / 100_000) / 10} MB`;
-
-/**
- * Has the models a shape is found by on this device. A call of its own
- * waits for them, told how far they are. A script's time would run out in
- * the wait: they start downloading, and it is told so at once.
- */
-async function haveModels(
-  deps: ModelsDeps,
-  context: ToolContext,
-  shape: AreaShape,
-) {
-  const needed = areaModelItems({
-    parts: [{ op: 'add', shape }],
-    feather: 0,
-    invert: false,
-  });
-  if (!needed.length) return;
-  const items = await deps.modelItems(context);
-  const missing = needed.flatMap(
-    (id) => items.find((each) => each.item === id && !each.onDevice) ?? [],
-  );
-  if (!missing.length) return;
-  const getting = Promise.all(
-    missing.map(({ item }) => deps.manageModel(context, item, 'download')),
-  );
-  if (!context.meta[RUN_META]) {
-    await getting;
-    return;
-  }
-  // It goes on without the script; the next call finds it here, or asks again.
-  getting.catch(() => undefined);
-  const names = missing.map(({ name }) => name).join(' and ');
-  const bytes = missing.reduce((sum, { bytes }) => sum + bytes, 0);
-  throw new Error(
-    `The model that finds this (${names}, ${megabytes(bytes)}) is not on this device yet and is downloading now. Nothing was selected: call this again once photo.models() says it is on this device.`,
-  );
-}
-
 export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
   const helpers = editHelpers(deps);
   /** Hands an edit over, saying what changed and the area after. */
@@ -600,7 +557,16 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
         }
         const asked = shapeOf(input);
         if (!mask && isAsked(asked)) {
-          await haveModels(deps, context, asked);
+          await haveModels(
+            deps,
+            context,
+            areaModelItems({
+              parts: [{ op: 'add', shape: asked }],
+              feather: 0,
+              invert: false,
+            }),
+            'Nothing was selected',
+          );
           const { photo } = photoOf(deps, context, photoId);
           const ready = preparedOr(
             await pickFlow(

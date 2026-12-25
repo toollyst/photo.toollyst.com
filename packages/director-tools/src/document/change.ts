@@ -37,6 +37,7 @@ import {
 } from '@photo/doc';
 import { z } from 'zod';
 
+import { unfocusedNote } from './blur';
 import type {
   AutoSyncing,
   Editing,
@@ -284,7 +285,10 @@ export function changeTools(
                   make,
                 ])
               : make(photo),
-          (): JsonObject => (note ? { note } : {}),
+          (after): JsonObject => ({
+            ...(values?.method === 'depth' ? unfocusedNote(after, stepId) : {}),
+            ...(note ? { note } : {}),
+          }),
         );
       },
     }),
