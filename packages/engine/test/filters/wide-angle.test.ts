@@ -6,7 +6,9 @@ import {
   remapPixels,
   smallestEigenvector,
   sphericalTurn,
+  tracedLine,
   type WideAngleSettings,
+  wideAngleLens,
   wideAngleMap,
 } from '../../src/filters/wide-angle';
 
@@ -203,5 +205,60 @@ describe('Full spherical', () => {
       [0, 1, 0],
       [0, 0, 1],
     ]);
+  });
+});
+
+describe('a line traced by its ends', () => {
+  const size = { width: 1200, height: 800 };
+  const a = { x: 0.08, y: 0.2 };
+  const b = { x: 0.9, y: 0.3 };
+  const places = (points: number[]) =>
+    Array.from({ length: points.length / 2 }, (_, k) => [
+      points[k * 2] * size.width,
+      points[k * 2 + 1] * size.height,
+    ]);
+
+  it('is the straight one between them where no lens bends it', () => {
+    const made = places(tracedLine(PLAIN, size, a, b));
+    expect(made[0]).toEqual([96, 160]);
+    expect(made.at(-1)).toEqual([1080, 240]);
+    for (const [x, y] of made) {
+      expect(y).toBeCloseTo(160 + ((x - 96) * 80) / 984, 6);
+    }
+  });
+
+  it('follows the bend of a fisheye, and comes out straight', () => {
+    const settings = { ...PLAIN, correction: 'fisheye' as const };
+    const made = places(tracedLine(settings, size, a, b));
+    expect(made[0][0]).toBeCloseTo(96);
+    const [x, y] = made[8];
+    // Bowed out: away from the middle of the picture.
+    expect(y).toBeLessThan(160 + ((x - 96) * 80) / 984 - 20);
+    // Undone with nothing pinned, all of it is on one line.
+    const { fisheye } = wideAngleLens(settings, 1200, 800);
+    if (!fisheye) throw new Error('no lens');
+    const undone = made.map(([px, py]) => {
+      const [dx, dy] = [px - 600, py - 400];
+      const r = Math.hypot(dx, dy);
+      const s = (fisheye.f * Math.tan(r / fisheye.f) * fisheye.k) / r;
+      return [dx * s, dy * s];
+    });
+    const [p, q] = [undone[0], undone[undone.length - 1]];
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    for (const [ux, uy] of undone) {
+      const off =
+        ((q[0] - p[0]) * (uy - p[1]) - (q[1] - p[1]) * (ux - p[0])) / length;
+      expect(Math.abs(off)).toBeLessThan(0.01);
+    }
+  });
+
+  it('goes round the sphere of a panorama', () => {
+    const settings = { ...PLAIN, correction: 'spherical' as const };
+    // Two places as high as each other: the way between them goes over.
+    const made = places(
+      tracedLine(settings, size, { x: 0.3, y: 0.3 }, { x: 0.7, y: 0.3 }),
+    );
+    expect(made[8][1]).toBeLessThan(240 - 20);
+    expect(made[8][0]).toBeCloseTo(600);
   });
 });

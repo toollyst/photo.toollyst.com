@@ -70,7 +70,7 @@ export const NO_LENS: LensSettings = {
 };
 
 /** What a slider at 100 does to the keystone's projective term. */
-const KEYSTONE = 0.6;
+export const KEYSTONE = 0.6;
 /** A distortion of 100 moves the corners by a quarter of the radius. */
 const BARREL = 0.25;
 /** A fringe of 100 scales a channel by half a percent. */
@@ -271,6 +271,22 @@ export function guidedUpright(
       const length = Math.hypot(u2 - u1, v2 - v1) || 1;
       return upright ? (u2 - u1) / length : (v2 - v1) / length;
     });
+  const p = fitTurn(residuals);
+  const clamp = (k: number) => Math.max(-0.5, Math.min(0.5, k));
+  // `tilt` is the picture's turn; Upright turns back by it.
+  return {
+    tilt: -(p[0] * 180) / Math.PI,
+    vertical: clamp(p[1]),
+    horizontal: clamp(p[2]),
+  };
+}
+
+/**
+ * The turn (radians) and the vertical and horizontal keystone that bring
+ * `residuals` nearest to nothing: least squares (Levenberg–Marquardt), held
+ * lightly to no change.
+ */
+export function fitTurn(residuals: (p: number[]) => number[]): number[] {
   const HOLD = 1e-4;
   const cost = (p: number[]) =>
     residuals(p).reduce((sum, r) => sum + r * r, 0) +
@@ -312,13 +328,7 @@ export function guidedUpright(
       if (Math.hypot(...delta) < 1e-9) break;
     } else damping *= 4;
   }
-  const clamp = (k: number) => Math.max(-0.5, Math.min(0.5, k));
-  // `tilt` is the picture's turn; Upright turns back by it.
-  return {
-    tilt: -(p[0] * 180) / Math.PI,
-    vertical: clamp(p[1]),
-    horizontal: clamp(p[2]),
-  };
+  return p;
 }
 
 /** `m` x = `g` for three unknowns (Cramer's rule); null when singular. */
@@ -435,7 +445,7 @@ export function lensPlan(
 }
 
 /** From a result's point, in half-diagonal units, to the picture's. */
-function lensInverse(
+export function lensInverse(
   plan: Pick<
     LensPlan,
     | 'kv'

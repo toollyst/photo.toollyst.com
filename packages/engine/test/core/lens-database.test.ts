@@ -111,6 +111,39 @@ describe('lens database', () => {
     expect(findLens(database, { lens: '24-70 G2', search: true })).toEqual([]);
   });
 
+  it('finds as the last word is typed, each name once', () => {
+    const names = (lens: string) =>
+      findLens(database, { lens, search: true }, 9).map(({ name }) => name);
+    expect(names('so')).toHaveLength(4);
+    expect(names('sony e 16')).toEqual(['Sony E 16mm f/2.8']);
+    expect(names('fe 24-70 z')).toEqual(['Sony FE 24-70mm f/4 ZA OSS']);
+    // Only the last may be begun: the others are whole.
+    expect(names('so 24-70')).toEqual([]);
+    const twice = {
+      ...database,
+      lenses: [
+        ...database.lenses,
+        { ...database.lenses[1], mounts: ['Other'] },
+      ],
+    };
+    expect(
+      findLens(twice, { lens: 'GM', search: true }, 9).map(({ name }) => name),
+    ).toEqual(['Sony FE 24-70mm f/2.8 GM']);
+  });
+
+  it('takes a lens by its whole name, whatever the photo was taken at', () => {
+    const lens = 'Sony FE 24-70mm f/4 ZA OSS';
+    const [found] = findLens(database, {
+      camera: 'SONY ILCE-7M3',
+      lens,
+      focal: 200,
+    });
+    expect(found.name).toBe(lens);
+    expect(
+      findLens(database, { lens: 'FE 24-70mm F4 ZA', focal: 200 }),
+    ).toEqual([]);
+  });
+
   it('undoes what lensfun’s PTLens model says the lens did, the middle kept', () => {
     const [e16] = database.lenses;
     // On the camera it was measured with: the photo's half diagonal is

@@ -43,6 +43,109 @@ export function straightSize(quad: Quad): { width: number; height: number } {
   };
 }
 
+/** The least the shape is wide or tall, in pixels, to be straightened. */
+const THIN = 2;
+
+/**
+ * Why four corners (top left, top right, bottom right, bottom left) make no
+ * shape to straighten: their edges cross or one is inside the others
+ * (`crossed`), or they are in one place or a line (`flat`). Null when they do.
+ */
+export function quadProblem(quad: Quad): 'crossed' | 'flat' | null {
+  const turns = quad.map(([x, y], k) => {
+    const [ax, ay] = quad[(k + 1) % 4];
+    const [bx, by] = quad[(k + 2) % 4];
+    return (ax - x) * (by - ay) - (ay - y) * (bx - ax);
+  });
+  const reach = Math.max(
+    ...quad.flatMap(([x, y]) => quad.map(([a, b]) => Math.hypot(a - x, b - y))),
+  );
+  const area = Math.abs(
+    quad.reduce((sum, [x, y], k) => {
+      const [ax, ay] = quad[(k + 1) % 4];
+      return sum + x * ay - ax * y;
+    }, 0) / 2,
+  );
+  if (reach < THIN || turns.every((turn) => Math.abs(turn) < THIN * reach)) {
+    return 'flat';
+  }
+  // Clockwise on the screen at every corner, and each a corner.
+  if (turns.some((turn) => turn <= THIN * reach * 0.01)) return 'crossed';
+  return area < THIN * reach ? 'flat' : null;
+}
+
+/** A 35 mm frame's diagonal, in mm: what an equivalent focal length is of. */
+const FRAME_35 = Math.hypot(36, 24);
+/** What a sheet is most often photographed with when nothing says: a phone. */
+const USUAL_35 = 28;
+/** The lenses there are: another one found means the corners don't say it. */
+const LENSES_35 = [10, 400] as const;
+/** How far apart two edges must point, in radians, to say how far away they meet: 3°. */
+const DRAWN_TOGETHER = (3 * Math.PI) / 180;
+
+/** The shape four corners had before the camera saw them from the side, and what told it. */
+export type QuadShape = { ratio: number; by: 'lens' | 'corners' | 'guess' };
+
+/**
+ * The shape (width / height) of the flat thing whose corners `quad` are, on
+ * a picture of `size` whose middle the lens pointed at: by the lens's 35 mm
+ * equivalent when it is known; by the corners alone when both pairs of
+ * edges draw together; else as if a phone had taken it, which is a guess.
+ * From Zhang and He's whiteboard scanning (US7171056, expired 2025): the
+ * plane's two directions are at right angles, and as long as its sides.
+ */
+export function shapeOfQuad(
+  quad: Quad,
+  size: { width: number; height: number },
+  focal35?: number,
+): QuadShape {
+  type Vector = [number, number, number];
+  const [m1, m2, m4, m3] = quad.map(
+    ([x, y]): Vector => [x - size.width / 2, y - size.height / 2, 1],
+  );
+  const cross = (a: Vector, b: Vector): Vector => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const across = cross(m1, m4);
+  const k2 = dot(across, m3) / dot(cross(m2, m4), m3);
+  const k3 = dot(across, m2) / dot(cross(m3, m4), m2);
+  // Along the top edge and down the left one, as far as each goes.
+  const along = m2.map((v, i) => k2 * v - m1[i]) as Vector;
+  const down = m3.map((v, i) => k3 * v - m1[i]) as Vector;
+  const of = (focal: number) => {
+    const length = ([x, y, z]: Vector) => Math.hypot(x / focal, y / focal, z);
+    return length(along) / length(down);
+  };
+  const diagonal = Math.hypot(size.width, size.height);
+  const pixels = (focal: number) => (focal / FRAME_35) * diagonal;
+  if (focal35) return { ratio: of(pixels(focal35)), by: 'lens' };
+  const angle = (a: number, b: number) => {
+    const [from, to] = [quad[a], quad[b]];
+    return Math.atan2(to[1] - from[1], to[0] - from[0]);
+  };
+  const apart = (a: number, b: number) =>
+    Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const drawn =
+    apart(angle(0, 1), angle(3, 2)) > DRAWN_TOGETHER &&
+    apart(angle(0, 3), angle(1, 2)) > DRAWN_TOGETHER;
+  if (drawn) {
+    const squared =
+      -(along[0] * down[0] + along[1] * down[1]) / (along[2] * down[2]);
+    const found = Math.sqrt(squared);
+    if (
+      squared > 0 &&
+      found >= pixels(LENSES_35[0]) &&
+      found <= pixels(LENSES_35[1])
+    ) {
+      return { ratio: of(found), by: 'corners' };
+    }
+  }
+  return { ratio: of(pixels(USUAL_35)), by: 'guess' };
+}
+
 /**
  * The size a Perspective Crop makes: the corners' own (`straightSize`),
  * or with a set `ratio` (width / height) that shape keeping their area.

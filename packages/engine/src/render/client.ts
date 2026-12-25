@@ -2,6 +2,7 @@ import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
 import type { FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
+import type { LinesFound, LinesWanted } from '../line-worker/protocol';
 import type { ReadLut } from '../lut-worker/protocol';
 import type {
   FaceRuntime,
@@ -18,6 +19,7 @@ import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
+import { findLines } from './lines';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import type {
@@ -306,6 +308,13 @@ const luts = new LutReader(
       name: 'photo-luts',
     }),
 );
+
+/** The line worker, one a picture: its straight lines looked for. */
+const lineWorker = () =>
+  new Worker(new URL('../line-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-lines',
+  });
 
 /** The selection workers: the line round what is selected, and its masks. */
 const selections = new Selections(
@@ -623,6 +632,15 @@ export const renderEngine = {
    */
   readLut: (file: Blob, options?: ReadLutOptions): Promise<ReadLut> =>
     luts.read(file, options),
+
+  /**
+   * How far a picture leans, by its clearest lines, or its long upright
+   * lines, in a worker of their own. It is handed over: the worker closes it.
+   */
+  lines: <Want extends LinesWanted>(
+    picture: ImageBitmap,
+    want: Want,
+  ): Promise<LinesFound[Want]> => findLines(lineWorker, picture, want),
 
   /**
    * A download's parts (handed over: the caller's are emptied) made one

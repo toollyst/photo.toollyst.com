@@ -88,6 +88,7 @@ import {
   ScanFaceIcon,
   ScanIcon,
   ScissorsIcon,
+  ScissorsLineDashedIcon,
   ShapesIcon,
   ShellIcon,
   SlidersHorizontalIcon,
@@ -433,6 +434,7 @@ const LOOKS: Partial<Record<string, Look>> = {
   },
   'perspective-crop': { name: 'Perspective crop', icon: ScanBoxIcon },
   'red-eye': { name: 'Red eye', icon: ScanEyeIcon },
+  trim: { name: 'Trim', icon: ScissorsLineDashedIcon },
   'content-aware-scale': {
     name: 'Content-aware scale',
     icon: MoveHorizontalIcon,

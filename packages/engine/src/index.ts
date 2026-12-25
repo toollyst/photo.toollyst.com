@@ -793,11 +793,27 @@ export {
   tracePath,
 } from './core/vector-path';
 export { type WarpOptions, warpMap } from './core/warp-styles';
+export { type LensSettings, NO_LENS } from './filters/lens';
+export {
+  lensPlaces,
+  type Standing,
+  type StandLine,
+  standUp,
+  standWalls,
+} from './filters/lens-lines';
+export {
+  type Quad,
+  type QuadShape,
+  quadProblem,
+  shapeOfQuad,
+} from './filters/perspective';
+export type { Segment } from './filters/straight-lines';
 export {
   applySvgFilter,
   type FilterSpace,
   readSvgFilter,
 } from './filters/svg-filter';
+export { tracedLine, type WideAngleSettings } from './filters/wide-angle';
 export {
   getLayerSpec,
   type KindWith,
@@ -1006,6 +1022,7 @@ export {
   threeDBoxFaces,
 } from './layers/three-d';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
+export { wideAngleSettings } from './layers/wide-angle/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
 export type { ReadLut } from './lut-worker/protocol';
 export type { FoundFace, ModelFiles } from './model-worker/protocol';

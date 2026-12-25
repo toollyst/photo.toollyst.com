@@ -125,6 +125,53 @@ function densePoints(stroke: Stroke, width: number, height: number): Point[] {
   return out;
 }
 
+/** How many parts a line traced by its ends alone is kept in. */
+const TRACED_PARTS = 16;
+
+/**
+ * The points (0–1 of the picture) along what runs straight in the scene
+ * from one place of the picture to another, as its lens bent it: what a
+ * line traced by its two ends is kept as. The straight line between them
+ * where no lens bends it, or one end is past what the lens is undone to.
+ */
+export function tracedLine(
+  settings: WideAngleSettings,
+  { width, height }: { width: number; height: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number[] {
+  const from: Point = [a.x * width, a.y * height];
+  const to: Point = [b.x * width, b.y * height];
+  const parts = Array.from(
+    { length: TRACED_PARTS + 1 },
+    (_, k) => k / TRACED_PARTS,
+  );
+  const mixed = (p: Point, q: Point, t: number): Point => [
+    p[0] + (q[0] - p[0]) * t,
+    p[1] + (q[1] - p[1]) * t,
+  ];
+  const along = (): Point[] => {
+    if (settings.correction === 'spherical') {
+      const [p, q] = [from, to].map(([x, y]) => onSphere(x, y, width, height));
+      return parts.map((t) => {
+        const at = p.map((v, k) => v + (q[k] - v) * t);
+        const length = Math.hypot(...at) || 1;
+        return offSphere(at.map((v) => v / length) as Vector, width, height);
+      });
+    }
+    const { forward, back } = lensOf(settings, width, height);
+    const [p, q] = [forward(from), forward(to)];
+    const bent =
+      p && q
+        ? parts.map((t) => back(mixed(p, q, t)))
+        : ([] as (Point | null)[]);
+    return bent.length && bent.every((each): each is Point => !!each)
+      ? bent
+      : parts.map((t) => mixed(from, to, t));
+  };
+  return along().flatMap(([x, y]) => [x / width, y / height]);
+}
+
 /** Where traced points go: onto the line that fits them, level or upright. */
 function straightened(points: Point[], way: 'any' | 'level' | 'upright') {
   const n = points.length;

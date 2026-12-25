@@ -311,12 +311,13 @@ export type LensQuery = {
   focal?: number;
   /**
    * A search: every lens whose name (with its maker) has all of the words
-   * typed ("Distagon", "24-70 GM"), not only one named as a whole.
+   * typed ("Distagon", "24-70 GM"), the last of them maybe only begun
+   * ("sig"), not only one named as a whole.
    */
   search?: boolean;
 };
 
-/** A lens found, and how well its name matched (0–1). */
+/** A lens found, and how well its name matched: 0–1, 2 when it was named as it is here. */
 export type FoundLens = { lens: LensEntry; name: string; score: number };
 
 /** A lens's name as people say it: maker and model. */
@@ -325,11 +326,26 @@ export const lensName = (lens: LensEntry) =>
     ? lens.models[0]
     : `${lens.maker} ${lens.models[0]}`.trim();
 
+/** Whether a name has every word of a search, the last as far as it is typed. */
+const hasWords = (words: readonly string[], name: readonly string[]) =>
+  words.every((word, i) =>
+    i < words.length - 1
+      ? name.includes(word)
+      : name.some((own) => own.startsWith(word)),
+  );
+
+/** The first of each name: a lens is measured for more than one mount or sensor. */
+function oneOfEach(found: readonly FoundLens[]): FoundLens[] {
+  const names = new Set<string>();
+  return found.filter(({ name }) => !names.has(name) && names.add(name));
+}
+
 /**
- * The lenses whose name is like the query's, best first: those covering
- * its focal length, whose numbers (focal lengths, f-number) are all in the
- * name it was given. With no lens named, a fixed lens on the camera (a
- * compact's own, on the camera's mount). `most` at most.
+ * The lenses whose name is like the query's, best first, each name once:
+ * those covering its focal length, whose numbers (focal lengths, f-number)
+ * are all in the name it was given; one named as the database names it is
+ * that lens, whatever it was taken at. With no lens named, a fixed lens on
+ * the camera (a compact's own, on the camera's mount). `most` at most.
  */
 export function findLens(
   database: LensDatabase,
@@ -357,10 +373,16 @@ export function findLens(
       .slice(0, most)
       .map((lens) => ({ lens, name: lensName(lens), score: 1 }));
   }
+  const whole = query.lens.trim();
   const maker = camera?.maker ?? query.camera?.split(/\s+/)[0] ?? '';
   const words = nameWords(query.lens);
   const found: FoundLens[] = [];
   for (const lens of database.lenses) {
+    const name = lensName(lens);
+    if (name === whole) {
+      found.push({ lens, name, score: 2 });
+      continue;
+    }
     if (!inRange(lens)) continue;
     let score = 0;
     for (const model of lens.models) {
@@ -368,7 +390,7 @@ export function findLens(
       // With its maker, as EXIF often leaves it out of the lens's name.
       const withMaker = nameWords(`${lens.maker} ${model}`);
       if (query.search) {
-        if (words.every((word) => withMaker.includes(word))) {
+        if (hasWords(words, withMaker)) {
           score = Math.max(score, 0.6, likeness(words, withMaker));
         }
         continue;
@@ -380,14 +402,14 @@ export function findLens(
         likeness([...nameWords(maker), ...words], withMaker),
       );
     }
-    if (score >= 0.6) found.push({ lens, name: lensName(lens), score });
+    if (score >= 0.6) found.push({ lens, name, score });
   }
   // A lens made for a smaller sensor than the camera's is a poor match.
   const fits = (lens: LensEntry) =>
     !camera || lens.crop <= camera.crop * 1.05 ? 1 : 0;
-  return found
-    .sort((a, b) => b.score - a.score || fits(b.lens) - fits(a.lens))
-    .slice(0, most);
+  return oneOfEach(
+    found.sort((a, b) => b.score - a.score || fits(b.lens) - fits(a.lens)),
+  ).slice(0, most);
 }
 
 // Interpolating what was measured, and putting it on the photo.

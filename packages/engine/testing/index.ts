@@ -260,6 +260,12 @@ export function printerProfileFile(
   });
 }
 
+export {
+  findLens,
+  lensProfileFor,
+  readLensDatabase,
+} from '../src/core/lens-database';
+export { type LensProfile, profileStretch } from '../src/core/lens-profile';
 /**
  * Every layer's description, from its spec (shared with the worker, no
  * runtime): what a page carrying the engine's layers would say (the site's

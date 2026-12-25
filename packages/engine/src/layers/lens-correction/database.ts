@@ -152,6 +152,17 @@ export function lensFilesFor(text: string): string[] {
 
 const held = new Map<string, Promise<LensDatabase>>();
 
+/** The files being taken apart, one after another. */
+let reading: Promise<unknown> = Promise.resolve();
+
+/** Takes a file apart in a turn of its own: all of them at once would hold the window for most of a second. */
+function takeApart(xml: string): Promise<LensDatabase> {
+  const turn = reading.then(() => new Promise((next) => setTimeout(next, 0)));
+  const read = turn.then(() => readLensDatabase(xml));
+  reading = read.catch(() => {});
+  return read;
+}
+
 function read(file: string): Promise<LensDatabase> {
   let ready = held.get(file);
   if (!ready) {
@@ -162,7 +173,7 @@ function read(file: string): Promise<LensDatabase> {
       if ((await sha256(bytes)) !== FILES[file]) {
         throw new Error(`${file} is not the file it should be.`);
       }
-      return readLensDatabase(new TextDecoder().decode(bytes));
+      return takeApart(new TextDecoder().decode(bytes));
     })();
     // A failure is tried again next time.
     ready.catch(() => held.delete(file));
