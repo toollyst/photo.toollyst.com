@@ -16,9 +16,8 @@ export const HAIR: XY = [1200, 800];
 /** Where its middle is, and how far out its body, and its hair, go. */
 export const DISC = { x: 600, y: 420, body: 220, hair: 280 };
 
-/** A dark round thing with hair all round it, on a green ground. */
-export async function hairy(page: Page, [width, height]: XY = HAIR) {
-  await start(page);
+/** A dark round thing with hair all round it, on a green ground, drawn by a page that is open. */
+export async function hairyPhoto(page: Page, [width, height]: XY = HAIR) {
   const data = await page.evaluate(
     async ({ width, height, x, y, body, hair }) => {
       const canvas = new OffscreenCanvas(width, height);
@@ -61,11 +60,17 @@ export async function hairy(page: Page, [width, height]: XY = HAIR) {
     },
     { width, height, ...DISC },
   );
-  await openImage(page, {
+  return {
     name: 'hair.png',
     mimeType: 'image/png',
     buffer: Buffer.from(data, 'base64'),
-  });
+  };
+}
+
+/** Opens it. */
+export async function hairy(page: Page, size: XY = HAIR) {
+  await start(page);
+  await openImage(page, await hairyPhoto(page, size));
 }
 
 /** Selects the round thing roughly, as an agent would, `out` pixels past its body. */
@@ -279,6 +284,8 @@ export function offFrom(
       };
       let [most, over, count] = [0, 0, 0];
       let worst: unknown = null;
+      /** The box round those over it, on the shot. */
+      const where = [clip.width, clip.height, 0, 0];
       for (let y = 0; y < clip.height; y++) {
         for (let x = 0; x < clip.width; x++) {
           const at = (of: typeof plain) => (y * of.clip.width + x) * 4;
@@ -294,7 +301,13 @@ export function offFrom(
                   ? photo + (color[c] - photo) * 0.5 * (1 - share)
                   : photo * share + (as === 'white' ? 255 : 0) * (1 - share);
             const off = Math.abs(is.data[at(view) + c] - want);
-            if (off > 2) over++;
+            if (off > 2) {
+              over++;
+              where[0] = Math.min(where[0], x);
+              where[1] = Math.min(where[1], y);
+              where[2] = Math.max(where[2], x);
+              where[3] = Math.max(where[3], y);
+            }
             if (off > most) {
               most = off;
               worst = [x, y, c, photo, is.data[at(view) + c], want, share];
@@ -302,7 +315,7 @@ export function offFrom(
           }
         }
       }
-      return { most: Math.round(most * 10) / 10, over, count, worst };
+      return { most: Math.round(most * 10) / 10, over, count, worst, where };
     },
     { plain, view, as },
   );

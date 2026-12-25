@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { onScreen, pull, take, title, undoOn, type XY } from './area-draw';
 import { call } from './engine/agent';
+import { finder, openThings, picks, THINGS_SIZE } from './find';
 import { expect, test, ui } from './fixtures';
 import { HAIR, hairy } from './refined';
 import {
@@ -205,4 +206,44 @@ test('an inverted selection by the box round what it leaves out', async ({
   await type(page, 'Width', 150);
   await changeSelection(page, { action: 'invert' });
   near((await maskOf(page))?.box, [300, 200, 150, 100], 1);
+});
+
+test('the sky found, moved and sized by its numbers', async ({ page }) => {
+  await openThings(page, { items: ['sky'] });
+  await page.keyboard.press('m');
+  await picks(page, () => finder(page, 'sky').click());
+  const [w, h] = THINGS_SIZE;
+  near((await maskOf(page))?.box, [0, 0, w, h / 2]);
+  await type(page, 'Width', w * 0.8);
+  near((await maskOf(page))?.box, [0, 0, w * 0.8, h * 0.4]);
+  await type(page, 'From the left', 60);
+  await type(page, 'From the top', 40);
+  near((await maskOf(page))?.box, [60, 40, w * 0.8, h * 0.4]);
+});
+
+test('pushed with ⇧ pressed anew, it goes at 45°, level or upright', async ({
+  page,
+}) => {
+  await hairy(page);
+  await selectArea(page, { kind: 'rect', xy: [0.25, 0.25, 0.25, 0.25] });
+  await edgeThere(page);
+  await page.keyboard.press('m');
+  const [x, y] = await onScreen(page, HAIR, [450, 300]);
+  const by = async (dx: number, dy: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 10, y, { steps: 3 });
+    await page.keyboard.down('Shift');
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    const [left, top] = (await maskOf(page))?.box ?? [];
+    await undo(page);
+    return [left - 300, top - 200];
+  };
+  const [right, down] = await by(60, 50);
+  expect(right).toBeGreaterThan(40);
+  expect(down).toBe(right);
+  expect((await by(60, 8))[1]).toBe(0);
+  expect((await by(-6, -50))[0]).toBe(0);
 });
