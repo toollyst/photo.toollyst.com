@@ -1,0 +1,31 @@
+# 사용자가 할 일
+
+여기서는 할 수 없어 사용자를 기다리는 것만 모읍니다. 끝난 것은 지웁니다. 하고 나면 결과를 대화에 올리거나 "했어"라고만 말하면 됩니다.
+
+## 1. M1 Pro Mac에서 새 엔진의 속도 재기 (사용자가 나중에 하기로 함, 2026-12-25)
+
+**왜**: 새 엔진(WebGPU)을 앱에 합치려면(E-05) 실제 Mac의 GPU로 잰 값이 있어야 합니다. E-04, E-17부터 E-22까지와 E-25가 이 한 번을 기다리고, 그 뒤의 E-05, E-07, E-08, S-19도 기다립니다.
+
+1. 다른 앱을 모두 닫고 전원을 연결합니다. 빈 메모리 8 GB가 필요하고, 모자라면 스스로 멈추고 말합니다. Node, pnpm, 인터넷이 필요합니다.
+2. 터미널에 붙여 넣고 끝날 때까지 Mac을 쓰지 않습니다. 새 폴더 `~/photo-bench`에서만 돕니다. 걸리는 시간은 재 보지 못했습니다(GitHub의 Mac에서 일부를 빼고 약 43분).
+
+   ```bash
+   cd ~ && git clone --branch feat/gpu-engine https://github.com/toollyst/photo.toollyst.com photo-bench && cd photo-bench && bash scripts/bench-engine.sh
+   NOBUILD=1 PERF_FILE="$PWD/bench-engine/asks.json" PERF_ONLY=asks PERF_PASSES=1 PERF_SIZES=24mp PERF_ROWS='3D star 1000 revolved; graph; heal 100 spots' bash scripts/bench-engine.sh
+   ```
+
+3. `~/photo-bench/bench-engine`의 `results.json`, `results.md`, `asks.json`을 대화에 올립니다. 그 뒤 `~/photo-bench`는 지워도 됩니다.
+
+## 2. 1을 할 때 이어서 하면 좋은 것
+
+- **HDR을 눈으로 보기**(E-09 기준 13): HDR 화면이 있는 Mac에서 파일 셋을 열어 봅니다. 순서는 `feat/gpu-engine`의 `docs/build/items/E-09.md` "기준 13". 파일은 하실 때 대화로 드립니다.
+- **똑똑한 선택을 실제 Mac의 앱에서**(S-21): 앱에서 물체·사람·하늘을 골라 보고, 끄는 속도를 조용한 Mac에서 한 번 잽니다. 명령은 하실 때 드립니다.
+
+## 3. 출시 전에
+
+- **Apple 개발자 계정**(R-08, 해마다 99달러): 개인으로 할지 회사로 할지 정하고 가입합니다. 순서는 [items/R-08.md](items/R-08.md) "사용자가 준비할 것". 비밀은 대화에도 저장소에도 넣지 않습니다.
+- **특허 확인**: 내용 인식 채우기(US8285055B1)와 몇 기능의 특허를 변리사에게 물어봅니다. 첫 공개(R-12) 전. 번호의 목록은 그때 드립니다.
+
+## 4. 사용자가 직접 만들기로 한 것
+
+- **AI 에이전트**(A-01과 그 뒤, 2026-12-23): 다시 말할 때까지 시작하지 않습니다.
