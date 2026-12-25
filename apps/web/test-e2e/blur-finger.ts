@@ -46,7 +46,7 @@ const near = (value: number, to: number, within = 1) =>
   );
 
 /** Puts a tool of the blur in hand from the values, where they are. */
-async function take(page: Page, name: string) {
+export async function take(page: Page, name: string) {
   const column = await openValues(page);
   await column.getByRole('button', { name, exact: true }).tap();
   await closeValues(page);
@@ -54,7 +54,7 @@ async function take(page: Page, name: string) {
 }
 
 /** What the tool in hand has, in a phone's row or in the column. */
-const own = (page: Page) => ui(page).editor.locator('[data-bar]').last();
+export const own = (page: Page) => ui(page).editor.locator('[data-bar]').last();
 
 export function blurByFinger() {
   test.describe.configure({ timeout: 90_000 });
@@ -172,18 +172,17 @@ export function blurByFinger() {
       await own(page).getByRole('button', { name: 'Done' }).tap();
     }
     await take(page, 'Paint focus');
+    const colors = async () =>
+      (await held(page, id)).focusStrokes.map((each) => each.color);
     await own(page).getByRole('button', { name: 'Blurry' }).tap();
     await finger.drag([px(0.14, 0.55), px(0.22, 0.55)]);
-    await expect
-      .poll(
-        async () =>
-          (
-            (await held(page, id)) as unknown as {
-              focusStrokes: { color: string }[];
-            }
-          ).focusStrokes.length,
-      )
-      .toBe(1);
+    await expect.poll(colors).toEqual(['#ffffff']);
+    // Sharp again: a phone's row has the one button, let up.
+    await own(page)
+      .getByRole('button', { name: isPhone(page) ? 'Blurry' : 'Sharp' })
+      .tap();
+    await finger.drag([px(0.14, 0.3), px(0.22, 0.3)]);
+    await expect.poll(colors).toEqual(['#ffffff', '#000000']);
     await expectNoHorizontalOverflow(page);
   });
 

@@ -106,13 +106,22 @@ export function FocusBrushOptions({ photoId }: { photoId: string }) {
   );
 }
 
-/** The same in a phone's row. */
+/**
+ * The same in a phone's row: it paints sharp, as its name says, or blurry
+ * while that is pressed. Both ways as words leave the size no room there.
+ */
 export function FocusBrushRow({ photoId }: { photoId: string }) {
   const t = useT();
   const step = usePaintedOn(photoId);
+  const { erase: blurs } = useBrush(BLUR_BRUSH);
   return (
     <>
-      <Ways />
+      <BarChip
+        pressed={blurs}
+        onClick={() => setBrush(BLUR_BRUSH, { erase: !blurs })}
+      >
+        {t('Blurry')}
+      </BarChip>
       <BrushSlider tool={BLUR_BRUSH} className="min-w-14 flex-1" />
       <BarTile
         label={t('Clear what is painted')}
