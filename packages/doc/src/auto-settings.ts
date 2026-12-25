@@ -24,7 +24,12 @@ import type { Edit } from './edit';
 import { type ExposurePorts, MEASURE_SIDE } from './exposure';
 import { guarded } from './flow-reads';
 import type { FlowProblem, Prepared } from './flows';
-import { type HeldOwn, ownSettings, withoutOwnColor } from './own';
+import {
+  type HeldOwn,
+  measuredSettings,
+  ownSettings,
+  withoutOwnColor,
+} from './own';
 import { stepZone } from './read';
 import { cameraWhiteBalance } from './white-balance';
 
@@ -113,7 +118,7 @@ export async function autoSettingsFlow(
   // Without its own color steps: Black & white has no cast to read, a
   // tint would be read as one, and Auto is the same in gray and in color.
   const drawn = (set: AutoValues) =>
-    withoutOwnColor(ownSettings(withDevelopValues(photo, set, on)));
+    withoutOwnColor(measuredSettings(withDevelopValues(photo, set, on)));
   const statsOf = async (document: ReturnType<typeof drawn>) =>
     pictureStats((await ports.measure(document, MEASURE_SIDE)).data);
   const measure = (set: AutoValues) => statsOf(drawn(set));

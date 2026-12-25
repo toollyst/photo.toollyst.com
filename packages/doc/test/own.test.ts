@@ -7,6 +7,7 @@ import {
   isGrayedOut,
   isStepOn,
   jobsOf,
+  measuredSettings,
   type OwnValue,
   ownEnd,
   ownIndex,
@@ -26,6 +27,7 @@ import {
   startOver,
   straightenAlong,
   switchGray,
+  switchOwn,
   waitsForModel,
 } from '../src';
 import { after, EMPTY, layered, tools } from './fixtures';
@@ -72,6 +74,7 @@ function boarded(photo: PhotoDocument, ...steps: Step[]): PhotoDocument {
 }
 
 const MASKED = { mask: 'subject' };
+const DENOISE = 'layer:denoise';
 
 describe('the photo’s own steps', () => {
   test('the first of a kind under the first layer, on no layer, without a mask', () => {
@@ -92,6 +95,9 @@ describe('the photo’s own steps', () => {
 
   test('go in one order, whatever was moved first', () => {
     const order: [string, string][] = [
+      ['layer:denoise', 'strength'],
+      ['layer:noise-reduction', 'luminance'],
+      ['layer:sharpen', 'amount'],
       [ADJUST, 'exposure'],
       [TONE, 'highlights'],
       ['layer:presence', 'clarity'],
@@ -104,13 +110,16 @@ describe('the photo’s own steps', () => {
       ['layer:color-grading', 'shadowsHue'],
       ['layer:lut', 'opacity'],
       ['layer:vignette', 'amount'],
+      ['layer:grain', 'amount'],
     ];
     const kinds = order.map(([tool]) => tool);
     for (const sequence of [
       order,
       [...order].reverse(),
-      [2, 8, 5, 10, 4, 0, 11, 9, 7, 3, 6, 1].map((at) => order[at]),
-      [11, 9, 6, 4, 0].map((at) => order[at]),
+      [2, 8, 15, 5, 10, 13, 4, 0, 11, 9, 14, 7, 3, 6, 12, 1].map(
+        (at) => order[at],
+      ),
+      [15, 11, 9, 6, 4, 0].map((at) => order[at]),
     ]) {
       const photo = sequence.reduce(
         (now, [tool, key]) => moved(now, tool, key, 10),
@@ -129,7 +138,7 @@ describe('the photo’s own steps', () => {
   });
 
   test('a kind of no order, and one with nothing after it, goes last of the photo’s own', () => {
-    const photo = boarded(of(step('layer:grain'), step(ADJUST)), step(TONE));
+    const photo = boarded(of(step('layer:blur'), step(ADJUST)), step(TONE));
     expect(ownEnd(photo)).toBe(2);
     expect(ownIndex(photo, 'layer:cutout')).toBe(2);
     expect(ownIndex(photo, TONE)).toBe(2);
@@ -163,6 +172,22 @@ describe('the photo’s own steps', () => {
     // A hidden one runs nothing.
     const hidden = of(step(TONE), step('layer:cutout', {}, { enabled: false }));
     expect(ownIndex(hidden, ADJUST)).toBe(0);
+  });
+
+  test('AI noise reduction goes right over Camera RAW and the crop, under a model too', () => {
+    const photo = of(
+      step('layer:raw', { linear: 'camera' }),
+      step('layer:crop'),
+      step(ADJUST),
+      step('layer:cutout'),
+    );
+    expect(ownIndex(photo, DENOISE)).toBe(2);
+    expect(ownIndex(of(step('layer:cutout')), DENOISE)).toBe(0);
+    expect(ownIndex(of(step('layer:crop')), DENOISE)).toBe(1);
+    // What is moved after it goes over it: its model never runs for them.
+    const clean = after(photo, switchOwn(photo, DENOISE, { others: [] }));
+    expect(tools(clean).slice(2)).toEqual([DENOISE, ADJUST, 'layer:cutout']);
+    expect(ownIndex(of(step(DENOISE)), 'layer:sharpen')).toBe(1);
   });
 
   test('Camera RAW comes first of all, turned or straightened after it', () => {
@@ -289,6 +314,46 @@ describe('colors picked on the photo: as many as there are', () => {
   });
 });
 
+describe('AI noise reduction, on and off by its button', () => {
+  test('is added once with the strength given, hidden and shown after, that kept', () => {
+    const photo = of(step(ADJUST));
+    const on = after(
+      photo,
+      switchOwn(photo, DENOISE, { others: [], values: { strength: 70 } }),
+    );
+    expect(tools(on)).toEqual([DENOISE, ADJUST]);
+    expect(on.steps[0]).toMatchObject({
+      enabled: true,
+      values: { strength: 70 },
+    });
+    expect(on.selection).toEqual(photo.selection);
+    const set = moved(on, DENOISE, 'strength', 40);
+    const off = after(set, switchOwn(set, DENOISE, { others: [] }));
+    expect(off.steps[0]).toMatchObject({
+      enabled: false,
+      values: { strength: 40 },
+    });
+    // Off is as it is meant to be: nothing holds it.
+    expect(heldOwn(off, [DENOISE])).toEqual([]);
+    const again = after(off, switchOwn(off, DENOISE, { others: [] }));
+    expect(again.steps).toEqual(set.steps);
+  });
+
+  test('the light is measured without it, without sharpening and grain', () => {
+    const photo = of(
+      step(DENOISE),
+      step('layer:noise-reduction'),
+      step('layer:sharpen', MASKED),
+      step(ADJUST),
+      step('layer:grain'),
+    );
+    expect(measuredSettings(photo).steps.map(({ toolId }) => toolId)).toEqual([
+      'layer:noise-reduction',
+      ADJUST,
+    ]);
+  });
+});
+
 describe('the photo in black and white', () => {
   const on = (photo: PhotoDocument) =>
     photo.steps.map((each) => isStepOn(photo, each));
@@ -347,7 +412,7 @@ test('a new setting of the photo’s own has its place; a second one, or one wit
   expect(ownPlace(photo, GRAY, { mask: 'subject' })).toBeNull();
   expect(ownPlace(photo, GRAY, { mask: 'none' })).toBe(0);
   expect(ownPlace(photo, MIXER)).toBeNull();
-  expect(ownPlace(photo, 'layer:grain')).toBeNull();
+  expect(ownPlace(photo, 'layer:high-pass')).toBeNull();
   // Picked colors go one after another.
   const picked = of(step(POINT), step('layer:levels'));
   expect(ownPlace(picked, POINT)).toBe(1);

@@ -19,7 +19,7 @@ import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { guarded } from './flow-reads';
 import type { FlowProblem, PhotoPorts, Prepared } from './flows';
-import { ownSettings } from './own';
+import { measuredSettings, ownSettings } from './own';
 import { ownValue } from './own-values';
 import { rawStep } from './raw';
 
@@ -52,7 +52,7 @@ export async function photoLight(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   ports: Pick<ExposurePorts, 'measure'>,
 ): Promise<number | null> {
-  const { data } = await ports.measure(ownSettings(photo), MEASURE_SIDE);
+  const { data } = await ports.measure(measuredSettings(photo), MEASURE_SIDE);
   return lightKey(data);
 }
 

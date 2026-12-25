@@ -11,6 +11,7 @@ import {
   ownStepsOf,
   POINT_COLOR_TOOL,
 } from './own-steps';
+import { stepZone } from './zone';
 
 export {
   GRAY_TOOL,
@@ -39,6 +40,10 @@ type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
 export const GRADING_TOOL = 'layer:color-grading';
 export const LUT_TOOL = 'layer:lut';
+export const DENOISE_TOOL = 'layer:denoise';
+export const NOISE_TOOL = 'layer:noise-reduction';
+export const SHARPEN_TOOL = 'layer:sharpen';
+export const GRAIN_TOOL = 'layer:grain';
 
 /**
  * The order the photo's own settings are drawn in, over Camera RAW and the
@@ -46,6 +51,12 @@ export const LUT_TOOL = 'layer:lut';
  * picture. Not the order a panel shows them in.
  */
 const OWN_ORDER: readonly string[] = [
+  // Under all of them, so that none of them has its model run again.
+  DENOISE_TOOL,
+  // Then what takes noise out and sharpens, on the picture as it was
+  // taken: over a strong curve its halos would be stronger too.
+  NOISE_TOOL,
+  SHARPEN_TOOL,
   'layer:adjust',
   'layer:tone',
   'layer:presence',
@@ -60,6 +71,8 @@ const OWN_ORDER: readonly string[] = [
   // Made for a photo already developed; the vignette over it keeps its color.
   LUT_TOOL,
   'layer:vignette',
+  // On the picture as it will be seen: evenly, the dark corners too.
+  GRAIN_TOOL,
 ];
 
 /** What the photo's own color is made of, over its white balance. */
@@ -73,9 +86,24 @@ const COLOR_TOOLS: readonly string[] = [
 
 /**
  * Kinds turned on and off by a button of their own (Black & white, the eye
- * of a picked color): one that is off is as it is meant to be, not held.
+ * of a picked color, AI noise reduction): one that is off is as it is meant
+ * to be, not held.
  */
-const SWITCHED: ReadonlySet<string> = new Set([GRAY_TOOL, POINT_COLOR_TOOL]);
+const SWITCHED: ReadonlySet<string> = new Set([
+  GRAY_TOOL,
+  POINT_COLOR_TOOL,
+  DENOISE_TOOL,
+]);
+
+/**
+ * What changes only the finest detail: the light and color of the photo as
+ * a whole are the same without it, and its model needn't run to tell.
+ */
+const FINE_TOOLS: ReadonlySet<string> = new Set([
+  DENOISE_TOOL,
+  SHARPEN_TOOL,
+  GRAIN_TOOL,
+]);
 
 /** Whether a kind is turned on and off by a button of its own. */
 export const isSwitched = (toolId: string) => SWITCHED.has(toolId);
@@ -87,10 +115,16 @@ export const isOwnTool = (toolId: string) => OWN_ORDER.includes(toolId);
  * Where a new step of the photo's own goes: before the lowest of those
  * drawn after its kind, else last of the photo's own. What is under a step
  * that runs a model isn't looked at, so it goes over that one: moving it
- * never runs the model again.
+ * never runs the model again. AI noise reduction alone goes under those
+ * too, right over the canvas steps: a cutout over it runs once more, where
+ * the noise model over the exposure would run at each move of it.
  */
 export function ownIndex(photo: Steps, toolId: string): number {
   const end = ownEnd(photo);
+  if (toolId === DENOISE_TOOL) {
+    const over = photo.steps.findIndex((step) => stepZone(step) !== 'canvas');
+    return over < 0 ? end : Math.min(over, end);
+  }
   const rank = OWN_ORDER.indexOf(toolId);
   if (rank < 0) return end;
   let from = end;
@@ -153,6 +187,15 @@ export const heldOwn = (photo: Steps, toolIds: readonly string[]): HeldOwn[] =>
  */
 export const ownSettings = (photo: Steps): Steps => ({
   steps: ownSteps(photo),
+  groups: {},
+});
+
+/**
+ * What of them the photo's light and color are measured on: not what only
+ * changes its finest detail, whose model would run for it unseen.
+ */
+export const measuredSettings = (photo: Steps): Steps => ({
+  steps: ownSteps(photo).filter(({ toolId }) => !FINE_TOOLS.has(toolId)),
   groups: {},
 });
 

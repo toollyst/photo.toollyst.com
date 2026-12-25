@@ -710,7 +710,9 @@ export {
   releaseFromPath,
 } from './objects-on-path';
 export {
+  DENOISE_TOOL,
   GRADING_TOOL,
+  GRAIN_TOOL,
   GRAY_TOOL,
   grayStep,
   type HeldOwn,
@@ -720,6 +722,8 @@ export {
   LUT_TOOL,
   MIXER_TOOL,
   maskOf,
+  measuredSettings,
+  NOISE_TOOL,
   ownEnd,
   ownIndex,
   ownPlace,
@@ -729,8 +733,9 @@ export {
   ownStepsByTool,
   ownStepsOf,
   POINT_COLOR_TOOL,
+  SHARPEN_TOOL,
 } from './own';
-export { pickPointColor, switchGray } from './own-color';
+export { pickPointColor, switchGray, switchOwn } from './own-color';
 export {
   type OwnValue,
   ownValue,

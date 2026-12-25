@@ -1,32 +1,36 @@
+import type { FormValues } from '@photo/engine';
+
 import type { PhotoDocument } from './document';
 import { type Edit, toolName } from './edit';
 import { editStepProp, insertStep } from './edits';
 import { GRAY_TOOL, ownIndex, ownStep, POINT_COLOR_TOOL } from './own';
 
 /*
- * The photo's own color, by the two things that are more than a value:
- * its Black & white, turned on and off, and the colors picked on it.
+ * The photo's own layers that are more than their values: those turned on
+ * and off by a button (Black & white, AI noise reduction), and the colors
+ * picked on it.
  */
 
 /**
- * The photo in black and white, or back in color: its own Black & white,
- * added the first time and only hidden after, so what was set in it is
- * there the next time. What is selected stays. The result is its id.
+ * The photo's own layer of a kind turned on or off by its button: added the
+ * first time, with `values`, and only hidden after, so what was set in it
+ * is there the next time. What is selected stays. The result is its id.
  */
-export function switchGray(
+export function switchOwn(
   photo: PhotoDocument,
-  others: string[],
+  toolId: string,
+  { others, values }: { others: string[]; values?: FormValues },
 ): Edit<string> | null {
-  const step = ownStep(photo, GRAY_TOOL);
+  const step = ownStep(photo, toolId);
   if (!step) {
     const added = insertStep(
       { ...photo, selection: { kind: 'output' } },
-      { toolId: GRAY_TOOL, index: ownIndex(photo, GRAY_TOOL), others },
+      { toolId, index: ownIndex(photo, toolId), values, others },
     );
     return added && { ...added, selection: photo.selection };
   }
   return {
-    label: `${step.enabled ? 'Hide' : 'Show'} ${toolName(GRAY_TOOL)}`,
+    label: `${step.enabled ? 'Hide' : 'Show'} ${toolName(toolId)}`,
     steps: photo.steps.map((each) =>
       each === step ? { ...each, enabled: !each.enabled } : each,
     ),
@@ -34,6 +38,10 @@ export function switchGray(
     result: step.id,
   };
 }
+
+/** The photo in black and white, or back in color. */
+export const switchGray = (photo: PhotoDocument, others: string[]) =>
+  switchOwn(photo, GRAY_TOOL, { others });
 
 /**
  * A color picked on the photo: `into` the Point color it is picked again
