@@ -189,10 +189,18 @@ async function memory(browser: Browser) {
   };
 }
 
+/** The disc is selected, and the line is round it: a slow machine is long at a run's first photo. */
+async function discThere(page: Page) {
+  await selectDisc(page, 20);
+  await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'there', {
+    timeout: 60_000,
+  });
+  await edgeThere(page);
+}
+
 async function opened(page: Page, size: XY, count: number) {
   await hairy(page, size, NOISE);
-  await selectDisc(page, 20);
-  await edgeThere(page);
+  await discThere(page);
   await refineIt(page);
   await lookAs(page, 'white');
   const from = Date.now();
@@ -355,8 +363,7 @@ test('24 MP: the memory all of it takes, all strokes found anew, and another pho
   browser,
 }) => {
   await hairy(page, SIZE, NOISE);
-  await selectDisc(page, 20);
-  await edgeThere(page);
+  await discThere(page);
   // Only Linux says what a process takes; the rest is told anywhere.
   const kept = process.platform === 'linux' ? await memory(browser) : null;
   await page.waitForTimeout(3000);
@@ -401,8 +408,7 @@ test('24 MP: another photo is drawn while all the strokes of this one are found'
   await blank(page, 1200, 800);
   const other = await idOf();
   await call(page, 'show', { what: 'photo', photoId: own });
-  await selectDisc(page, 20);
-  await edgeThere(page);
+  await discThere(page);
   /** How long a look at the other photo takes, again and again until `done`. */
   const looks = async (done: () => boolean) => {
     const took: number[] = [];
