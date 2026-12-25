@@ -371,7 +371,7 @@ export const features: Messages = {
     '선택 영역에 보이는 것을 새 레이어로 복사합니다.',
   Feather: '페더',
   'Softens the selection’s edge.': '선택 영역의 가장자리를 부드럽게 합니다.',
-  'Transform selection': '선택 영역 변형',
+  'Transform selection': '선택 변형',
   'Edit capture time': '촬영 시간 편집',
   'When photos were taken: the first set to a time and the others moved as much, all shifted for a time zone, or back to their files’.':
     '사진을 찍은 시간입니다. 첫 사진을 정한 시간으로 하고 나머지를 같은 만큼 옮기거나, 시간대만큼 모두 옮기거나, 파일의 시간으로 되돌립니다.',
