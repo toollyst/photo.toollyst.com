@@ -62,8 +62,15 @@ export async function selectedNow(page: Page) {
 export const edgeOf = (page: Page) =>
   page.locator('[data-stage] [data-selection-edge]:not([inert] *)');
 
-/** Waits until the line is round what is selected now, where the photo is now. */
+/**
+ * Waits until the line is round what is selected now, where the photo is
+ * now. While the photo is calculated both are as they were: the line is
+ * there, round the picture that is still shown.
+ */
 export async function edgeThere(page: Page) {
+  await expect(
+    page.locator('[data-stage][aria-busy="true"]:not([inert] *)'),
+  ).toHaveCount(0);
   await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'there');
   // Said again at once when something else came with it.
   await page.waitForTimeout(100);
