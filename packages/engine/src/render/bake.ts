@@ -1,7 +1,13 @@
 import type { FloatSamples } from '../codecs/float-tiff';
 import { maskBounds } from '../core/mask-bounds';
 import type { PixelBox } from '../retouch/pixels';
-import { areaCanvas, isEmptyMask } from './area';
+import {
+  type AreaSources,
+  areaAlpha,
+  areaCanvas,
+  areaEdge,
+  isEmptyMask,
+} from './area';
 import { reading } from './cache';
 import { cutToDrawn, grownBox } from './drawn';
 import { writePixelFile } from './files';
@@ -20,11 +26,13 @@ import type {
   AreaJob,
   AreaReport,
   BakeReport,
+  KnownEdge,
   StepFailure,
   StepJob,
 } from './protocol';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
+import { pictureKey } from './stroke-cache';
 
 /*
  * Worker only. Steps drawn into pixels of their own (the `bake` request:
@@ -167,21 +175,23 @@ function unionBox(a: PixelBox, b: PixelBox): PixelBox {
   };
 }
 
-/**
- * An area selection as a mask over its picture (the result of `area.under`),
- * at full size.
- */
-export async function areaMask(
+/** Runs `use` on an area selection's picture (the result of `area.under`), and what its shapes look at. */
+async function onArea<T>(
   photo: PhotoState,
   area: AreaJob,
   work: Work,
-): Promise<OffscreenCanvas> {
+  use: (picture: ImageBitmap, sources: AreaSources) => Promise<T>,
+  asked: Pick<AreaSources, 'live' | 'finding'> = {},
+): Promise<T> {
   const base = await underOf(photo, area.under, work);
   try {
     const picture = base.node.bitmap;
     return await reading([picture], () =>
-      areaCanvas(area, picture, {
+      use(picture, {
+        live: work.live,
+        ...asked,
         status: work.status,
+        picture: `${pictureKey(photo)} ${chainsOf(area.under).at(-1)} ${picture.width}x${picture.height}`,
         layer: (jobs) => drawOnClear(jobs, picture, work, 1),
         under: async (jobs, use) => {
           const sample = await underOf(photo, jobs, work);
@@ -199,6 +209,42 @@ export async function areaMask(
     if (base.owned) base.node.bitmap.close();
   }
 }
+
+/** An area selection as a mask over its picture, at full size. */
+export const areaMask = (
+  photo: PhotoState,
+  area: AreaJob,
+  work: Work,
+): Promise<OffscreenCanvas> =>
+  onArea(photo, area, work, (picture, sources) =>
+    areaCanvas(area, picture, sources),
+  );
+
+/** The same, a byte a pixel; its edge left where it is once it isn't `live`. */
+export const areaMaskBytes = (
+  photo: PhotoState,
+  area: AreaJob,
+  work: Work,
+  asked: Pick<AreaSources, 'live' | 'finding'>,
+) =>
+  onArea(
+    photo,
+    area,
+    work,
+    (picture, sources) => areaAlpha(area, picture, sources),
+    asked,
+  );
+
+/** What its edge is refined on, and what is painted on it (`areaEdge`). */
+export const areaEdgeOf = (
+  photo: PhotoState,
+  area: AreaJob,
+  work: Work,
+  known?: KnownEdge,
+) =>
+  onArea(photo, area, work, (picture, sources) =>
+    areaEdge(area, picture, sources, known),
+  );
 
 /** An area as a mask over its whole picture, an asset's file (the `area` request). */
 export async function areaFile(

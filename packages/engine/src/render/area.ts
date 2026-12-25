@@ -1,4 +1,10 @@
-import type { Area, AreaShape, Sampled } from '../core/area';
+import {
+  type Area,
+  type AreaEdge,
+  type AreaShape,
+  changeLooks,
+  type Sampled,
+} from '../core/area';
 import { areaMatrixPixels } from '../core/area-transform';
 import type { Rect } from '../core/types';
 import { pathExtent } from '../core/vector-path';
@@ -6,6 +12,9 @@ import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
 import { depthRange } from '../selection/depth';
+import { type EdgeWork, softened } from '../selection/edging/edged';
+import type { MaskPart } from '../selection/edging/plane';
+import { edgeInPixels, featherInPixels } from '../selection/edging/seen-at';
 import { focusArea } from '../selection/focus';
 import { border, contract, expand, similar, smooth } from '../selection/modify';
 import { answerOf } from '../selection/objects';
@@ -15,9 +24,20 @@ import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
 import { changeWithin } from '../selection/within';
 import type { Alpha } from '../style/alpha';
+import {
+  type EdgeJob,
+  edgeName,
+  edges,
+  laidReader,
+  lookName,
+  newEdgeWork,
+  paintedOf,
+  taken,
+} from './area-edge';
 import { assetPixels } from './assets';
 import { createCanvas } from './canvas';
 import { cachedDepth } from './depth';
+import { maskBytes } from './mask-bytes';
 import {
   fillBox,
   fillLinear,
@@ -32,6 +52,8 @@ import type {
   AreaDraw,
   AreaModifyJob,
   AreaShapeJob,
+  KnownEdge,
+  PaintedEdge,
   SampledJob,
   StepJob,
 } from './protocol';
@@ -73,6 +95,15 @@ export type AreaSources = {
    */
   clip?(id: string): Promise<ImageBitmap | null>;
   status: RenderContext['status'];
+  /**
+   * The name of the picture it is on: by it, what is worked out of an edge
+   * is kept for the next time (`area-edge.ts`). Nothing is, left out.
+   */
+  picture?: string;
+  /** Whether it is still wanted: work on an edge is left when it isn't. */
+  live?(): boolean;
+  /** How many strokes on its edge were found again, of how many it takes. */
+  finding?(found: number, of: number): void;
 };
 
 /** A live mask that reads a layer it cannot find is the step's error, never a mask left out. */
@@ -133,7 +164,7 @@ function alphaOf(canvas: OffscreenCanvas): Alpha {
 }
 
 /** One byte a pixel as a black mask canvas. */
-function canvasOf({ data, width, height }: Alpha): OffscreenCanvas {
+function canvasOf({ data, width, height }: Mask): OffscreenCanvas {
   const [canvas, context] = createCanvas(width, height);
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let p = 0; p < data.length; p++) rgba[p * 4 + 3] = data[p];
@@ -424,6 +455,153 @@ async function shapeCanvas(
   }
 }
 
+/** A mask, a byte a pixel. */
+type Mask = Pick<MaskPart, 'data' | 'width' | 'height'>;
+
+/** The same bytes as an alpha channel's. */
+const alphaFrom = ({ data, width, height }: Mask): Alpha => ({
+  data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength),
+  width,
+  height,
+});
+
+/** A mask as a part of a picture: all of it. */
+const partOf = ({ data, width, height }: Mask): MaskPart => ({
+  data,
+  x: 0,
+  y: 0,
+  width,
+  height,
+  of: { width, height },
+});
+
+/** An edge worked on: what it was, refined, before its soft edge. */
+async function refined(
+  work: EdgeWork,
+  job: EdgeJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<Mask> {
+  const { size } = work;
+  const settings = edgeInPixels(job, size);
+  const done = async () => ({
+    ...size,
+    data: await taken(work.refined(settings, sources.finding), sources.live),
+  });
+  const made = changeLooks(job as AreaEdge)
+    ? await sampled(job, picture, sources, (pixels) => {
+        work.looksAt(
+          lookName(job, sources.picture),
+          laidReader(pixels, size, work.at),
+        );
+        return done();
+      })
+    : await done();
+  if (!job.within) return made;
+  // In a box alone, worked out as everywhere.
+  const { even, radius, move } = settings;
+  return changeWithin(
+    alphaFrom({ ...size, data: work.first }),
+    null,
+    job.within,
+    Math.max(size.width, size.height),
+    Math.max(2, even, radius, Math.abs(move)),
+    () => alphaFrom(made),
+    1e-6,
+  );
+}
+
+/**
+ * An area whose last change is its edge refined, a byte a pixel: no canvas
+ * of it is made. Null for any other.
+ */
+async function refinedArea(
+  area: AreaDraw,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<Mask | null> {
+  const changes = area.modify ?? [];
+  const last = changes[changes.length - 1];
+  if (last?.kind !== 'edge') return null;
+  const { width, height } = picture;
+  const first: AreaDraw = {
+    ...area,
+    feather: 0,
+    invert: false,
+    modify: changes.slice(0, -1),
+  };
+  // One in it, or drawn meanwhile, is worked out on its own: this one waits for it.
+  const own = { ...sources, picture: undefined };
+  const make = async () =>
+    newEdgeWork(
+      { width, height },
+      (await areaAlpha(first, picture, own)).data,
+      last,
+    );
+  const use = (work: EdgeWork) => refined(work, last, picture, sources);
+  const made = sources.picture
+    ? await edges.on(edgeName(first, last, sources.picture), make, use)
+    : await use(await make());
+  const { feather, invert } = area;
+  if (!feather && !invert) return made;
+  const pixels = featherInPixels(feather, { width, height });
+  const data = await taken(
+    softened(partOf(made), pixels, invert),
+    sources.live,
+  );
+  return { width, height, data };
+}
+
+/** The area as a mask the size of `picture`, a byte a pixel. */
+export async function areaAlpha(
+  area: AreaDraw,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<Mask> {
+  const edge = await refinedArea(area, picture, sources);
+  if (edge) return edge;
+  const canvas = await areaCanvas(area, picture, sources);
+  const { width, height } = canvas;
+  return { width, height, data: maskBytes(canvas) };
+}
+
+/**
+ * What an area's edge is refined on, and what is painted on it by now (how
+ * many of its strokes: `laid`): what the selection worker follows a hand by. An area with no edge of its own yet
+ * is what one would be refined on, before its soft edge and inversion.
+ */
+export async function areaEdge(
+  area: AreaDraw,
+  picture: ImageBitmap,
+  sources: AreaSources,
+  known?: KnownEdge,
+): Promise<PaintedEdge> {
+  const changes = area.modify ?? [];
+  const last = changes[changes.length - 1];
+  const { width, height } = picture;
+  const own = last?.kind === 'edge' && !last.within ? last : null;
+  const first: AreaDraw = {
+    ...area,
+    feather: 0,
+    invert: false,
+    modify: own ? changes.slice(0, -1) : changes,
+  };
+  const name = edgeName(first, own ?? {}, sources.picture ?? '');
+  const make = async () =>
+    newEdgeWork(
+      { width, height },
+      (await areaAlpha(first, picture, { ...sources, picture: undefined }))
+        .data,
+      own ?? {},
+    );
+  const use = async (work: EdgeWork) => ({
+    ...paintedOf(work, name, known),
+    width,
+    height,
+  });
+  return sources.picture ? edges.on(name, make, use) : use(await make());
+}
+
 /** One change of the selection so far (`AreaModify`), its sizes from shares of the short side. */
 async function modified(
   alpha: Alpha,
@@ -431,6 +609,11 @@ async function modified(
   picture: ImageBitmap,
   sources: AreaSources,
 ): Promise<Alpha> {
+  if (change.kind === 'edge') {
+    const { width, height } = alpha;
+    const work = newEdgeWork({ width, height }, alpha.data, change);
+    return alphaFrom(await refined(work, change, picture, sources));
+  }
   const short = Math.min(alpha.width, alpha.height);
   const pixels =
     change.kind === 'grow' ||
@@ -549,6 +732,8 @@ export async function areaCanvas(
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
   const { width, height } = picture;
+  const edge = await refinedArea(area, picture, sources);
+  if (edge) return canvasOf(edge);
   const [first, more] = area.parts;
   let canvas: OffscreenCanvas;
   if (first?.op === 'add' && !more && first.shape.kind !== 'paint') {
@@ -572,7 +757,13 @@ export async function areaCanvas(
     }
     canvas = canvasOf(alpha);
   }
-  return softenAndInvert(canvas, area.feather, area.invert);
+  const short = Math.min(width, height);
+  return softenAndInvert(
+    canvas,
+    // As many pixels to a thousandth: a crop leaves a share a hair off.
+    (100 * featherInPixels(area.feather, picture)) / short,
+    area.invert,
+  );
 }
 
 /** Whether any pixel of the mask is (even a little) in the area. */

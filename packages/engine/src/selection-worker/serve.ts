@@ -1,6 +1,7 @@
 import type { Size } from '../core/types';
-import type { PixelBytes } from '../render/protocol';
+import type { KnownEdge, PaintedEdge, PixelBytes } from '../render/protocol';
 import { type MaskLevels, maskHolds, maskLevels } from '../selection/edge';
+import { Edging } from './edging';
 import { Marching } from './marching';
 import { Painting } from './painting';
 import type {
@@ -20,10 +21,17 @@ type Post = (
   transfer?: Transferable[],
 ) => void;
 
-export type DrawOutline = (
-  area: Extract<SelectionWorkerRequest, { type: 'outline' }>['area'],
-  size: Size,
-) => Promise<Uint8Array>;
+type Area = Extract<SelectionWorkerRequest, { type: 'outline' }>['area'];
+
+/** What is drawn of an area no pixel tells of. */
+export type DrawOutline = {
+  /** Its mask, a byte a pixel; `live`: whether it is still wanted. */
+  mask(area: Area, size: Size, live?: () => boolean): Promise<Uint8Array>;
+  /** What its edge is refined on, but for what is known. */
+  edge(area: Area, size: Size, known?: KnownEdge): Promise<PaintedEdge>;
+  /** Bytes kept for the next time. */
+  kept(): number;
+};
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -38,6 +46,16 @@ export function serveSelections(
   const wires = new Wires(pixels);
   const surfaces = new Map<number, Marching>();
   const painting = new Painting();
+  const edging = new Edging();
+  /** The last asked for, by who asks. */
+  const wanted = new Map<string, number>();
+  let held = 0;
+  const tellEdges = () => {
+    const bytes = edging.bytes + outline.kept();
+    if (Math.abs(bytes - held) < 1 << 20 && bytes) return;
+    held = bytes;
+    post({ type: 'edges-hold', bytes });
+  };
 
   const reply = async (
     id: number,
@@ -57,18 +75,82 @@ export function serveSelections(
   return (request) => {
     switch (request.type) {
       case 'outline': {
-        const { id, area, width, height } = request;
+        const { id, area, width, height, edge, of } = request;
+        if (of !== undefined) wanted.set(of, id);
+        const live = () => of === undefined || wanted.get(of) === id;
         void reply(
           id,
-          async () =>
-            maskLevels(await outline(area, { width, height }), width, height),
+          async () => {
+            const mask = await outline.mask(area, { width, height }, live);
+            if (edge !== undefined) edging.whole(edge, mask.slice());
+            return maskLevels(mask, width, height);
+          },
           levels,
+        ).finally(tellEdges);
+        break;
+      }
+      case 'leave':
+        wanted.delete(request.of);
+        break;
+      case 'levels': {
+        const { id, mask, width, height, edge } = request;
+        void reply(
+          id,
+          () => {
+            if (edge !== undefined) edging.whole(edge, mask.slice());
+            return maskLevels(mask, width, height);
+          },
+          levels,
+        ).finally(tellEdges);
+        break;
+      }
+      case 'edge-keep':
+        void reply(request.id, () =>
+          edging.keep(request.edge, request.said),
+        ).finally(tellEdges);
+        break;
+      case 'edge-outline': {
+        const { id, edge, area, width, height, known } = request;
+        void reply(id, async () => {
+          const said = await outline.edge(area, { width, height }, known);
+          edging.keep(edge, said);
+          return { ...said, first: null, tiles: new Map() };
+        }).finally(tellEdges);
+        break;
+      }
+      case 'edge-picture': {
+        const { edge, at, bitmap, data } = request;
+        if (bitmap && at) {
+          edging.looksAt(edge, { ...at, data: pixels(bitmap).data });
+          bitmap.close();
+        } else if (data) edging.looksAtAll(edge, data);
+        tellEdges();
+        break;
+      }
+      case 'edge-forget':
+        edging.forget(request.edge);
+        tellEdges();
+        break;
+      case 'edge-line': {
+        const { id, edge, shown, view } = request;
+        void reply(id, () => edging.line(edge, shown, view), levels).finally(
+          tellEdges,
         );
         break;
       }
-      case 'levels': {
-        const { id, mask, width, height } = request;
-        void reply(id, () => maskLevels(mask, width, height), levels);
+      case 'edge-paint': {
+        const { surface, turn, on, edge, job } = request;
+        const shown = (drawn: boolean) =>
+          post({ type: 'shown', surface, turn, drawn });
+        let painted = false;
+        try {
+          painted = painting.edge(surface, on, edging, edge, job, () =>
+            shown(true),
+          );
+        } finally {
+          if (!painted) shown(false);
+          tellEdges();
+        }
         break;
       }
       case 'part': {

@@ -12,6 +12,7 @@ import type { EdgeView } from '../selection/edge';
 import { answerOf } from '../selection/objects';
 import { paintOf, seenMask } from '../selection/painted';
 import { peopleMask } from '../selection/people';
+import type { EdgePaintJob, Edging } from './edging';
 import { afterFrame } from './marching';
 
 /*
@@ -26,6 +27,17 @@ const contextOf = (canvas: OffscreenCanvas, read = false) => {
   if (!context) throw new Error('Canvas is not available.');
   return context;
 };
+
+/** A canvas's picture, all of it. */
+function put(
+  canvas: OffscreenCanvas,
+  paint: Uint8ClampedArray<ArrayBuffer>,
+  { width, height }: Size,
+) {
+  canvas.width = width;
+  canvas.height = height;
+  contextOf(canvas).putImageData(new ImageData(paint, width, height), 0, 0);
+}
 
 const colors = new Map<string, readonly [number, number, number]>();
 /** A CSS color's channels. */
@@ -156,6 +168,8 @@ class Kept {
 export class Painting {
   private readonly answers = new Map<number, Kept>();
   private readonly surfaces = new Map<number, OffscreenCanvas[]>();
+  /** What is on the canvas under the two of a surface, by name. */
+  private readonly under = new Map<number, string>();
 
   keep(id: number, answer: PaintedAnswer) {
     this.answers.set(id, new Kept(answer));
@@ -175,6 +189,36 @@ export class Painting {
 
   close(surface: number) {
     this.surfaces.delete(surface);
+    this.under.delete(surface);
+  }
+
+  /** Paints a view of an edge on canvas `on` of a surface, and all of it small on the third; false when either is gone. */
+  edge(
+    surface: number,
+    on: number,
+    edging: Edging,
+    edge: number,
+    job: EdgePaintJob,
+    shown: () => void,
+  ): boolean {
+    const canvases = this.surfaces.get(surface);
+    const canvas = canvases?.[on];
+    if (!canvas) return false;
+    const { view, color, under } = job;
+    const channels = channelsOf(color);
+    const paint = edging.paint(edge, job, channels);
+    if (!paint) return false;
+    put(canvas, paint, view);
+    const small = canvases[2];
+    if (small && under && this.under.get(surface) !== under.name) {
+      const all = edging.paintAll(edge, job, channels);
+      if (all) {
+        put(small, all, under);
+        this.under.set(surface, under.name);
+      }
+    }
+    afterFrame(shown);
+    return true;
   }
 
   /** Paints on canvas `on` of a surface; false when the answer or the surface is gone. */
@@ -195,9 +239,7 @@ export class Painting {
       channelsOf(color),
       reach,
     );
-    canvas.width = width;
-    canvas.height = height;
-    contextOf(canvas).putImageData(new ImageData(paint, width, height), 0, 0);
+    put(canvas, paint, { width, height });
     afterFrame(shown);
     return true;
   }

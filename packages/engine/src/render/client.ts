@@ -29,9 +29,11 @@ import type {
   CountReport,
   EngineConfig,
   FrameKey,
+  KnownEdge,
   MaskBytes,
   ModelPictures,
   OutputReport,
+  PaintedEdge,
   ParityResult,
   PartReport,
   PixelBytes,
@@ -854,8 +856,36 @@ export const renderEngine = {
    * The same as bytes, no file made of it: for the line round a selection
    * that looks at the photo (`selections.mask` keeps it).
    */
-  areaMask: (photoId: string, area: AreaJob) =>
-    ask<MaskBytes>((id) => ({ type: 'area-mask', id, photoId, area })),
+  areaMask: (
+    photoId: string,
+    area: AreaJob,
+    {
+      of,
+      finding,
+    }: {
+      /** Who asks for it again and again: a later one of the same leaves the one before. */
+      of?: string;
+      /** Hears how many strokes on its edge were found again, of how many. */
+      finding?: (found: number, of: number) => void;
+    } = {},
+  ) =>
+    ask<MaskBytes>(
+      (id) => ({ type: 'area-mask', id, photoId, area, of }),
+      [],
+      finding &&
+        ((message) => {
+          const [found, many] = message.split('/').map(Number);
+          finding(found, many);
+        }),
+    ),
+
+  /** Its mask is not wanted any more: work on its edge is left where it is, and what was asked for fails. */
+  leaveAreaMask: (photoId: string, of: string) =>
+    worker?.postMessage({ type: 'area-leave', photoId, of }),
+
+  /** What an area's edge is refined on, and what is painted on it, but for what is `known`: what the hand is followed by. */
+  areaEdge: (photoId: string, area: AreaJob, known?: KnownEdge) =>
+    ask<PaintedEdge>((id) => ({ type: 'area-edge', id, photoId, area, known })),
 
   /**
    * What the picture an area would look at says of a place on it, before

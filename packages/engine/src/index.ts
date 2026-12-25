@@ -167,6 +167,7 @@ export {
   AREA_RESHAPES,
   type Area,
   type AreaChannel,
+  type AreaEdge,
   type AreaModify,
   type AreaOp,
   type AreaPart,
@@ -176,13 +177,15 @@ export {
   areaLayerIds,
   areaModelItems,
   areaUsesModel,
+  changeLooks,
   DEFAULT_TOLERANCE,
+  EDGE_VALUES,
   type Edged,
+  type EdgeValue,
+  edgeLimits,
   isAreaAlone,
   isOutlineArea,
   isVectorArea,
-  MAX_AREA_FEATHER,
-  MAX_AREA_RESHAPE,
   MODEL_AREA_KINDS,
   newAreaModify,
   newAreaShape,
@@ -201,8 +204,11 @@ export {
 export { areaHolds } from './core/area-holds';
 export {
   type AreaTransform,
+  areaMatrixShares,
   areaTransformMatrix,
+  mapArea,
   reframeMatrix,
+  shapeAndEdge,
   transformArea,
 } from './core/area-transform';
 export {
@@ -1073,6 +1079,7 @@ export type {
   ModelPictures,
   NestedBoard,
   OutputReport,
+  PaintedEdge,
   ParityResult,
   PartReport,
   PreviewReport,
@@ -1091,6 +1098,7 @@ export { seededRandom } from './render/random';
 export type {
   EdgePart,
   KeptAnswer,
+  KeptEdge,
   PaintSurface,
   SelectionMask,
   SelectionSurface,
@@ -1146,7 +1154,23 @@ export type {
   PaintedAnswer,
 } from './selection/answers';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
-export type { EdgeView } from './selection/edge';
+export { type EdgeView, onScreen } from './selection/edge';
+export { autoEdge } from './selection/edging/auto';
+export {
+  EDGE_BRUSHES,
+  type EdgeBrush,
+  type EdgeStroke,
+} from './selection/edging/brushes';
+export {
+  type EdgeLook,
+  edgeInPixels,
+  featherInPixels,
+  pictureFor,
+  pictureWillDo,
+  type SeenAt,
+  seenAt,
+} from './selection/edging/seen-at';
+export { EDGE_PAINTS, type EdgePaint } from './selection/edging/views';
 export { thinLine } from './selection/line';
 export { type FindWay, Magnet } from './selection/magnet';
 export {
@@ -1163,6 +1187,7 @@ export {
   personIn,
   splitPeople,
 } from './selection/people';
+export type { EdgePaintJob, EdgeShown } from './selection-worker/edging';
 export { alignAffine } from './stack/align';
 export {
   AUTO_BLEND_METHODS,

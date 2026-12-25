@@ -316,7 +316,11 @@ export async function maskFlow(
   const mask = await areaMaskFor(photo, ports);
   if (!mask) return { problem: 'nothing' };
   return ofArea(photo, photo.area, mask, (now) =>
-    maskWithArea(now, { ids, mask }),
+    maskWithArea(now, {
+      ids,
+      mask,
+      decontaminate: photo.area?.decontaminate,
+    }),
   );
 }
 

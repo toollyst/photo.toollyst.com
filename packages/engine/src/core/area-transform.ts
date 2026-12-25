@@ -14,6 +14,7 @@ import {
   type AreaShape,
   isOutlineArea,
   normalizeArea,
+  normalizeAreaModify,
 } from './area';
 import { MAX_SKEW } from './placement';
 import type { Rect, Size } from './types';
@@ -245,54 +246,96 @@ function outlineBox(area: Area): Rect | null {
 }
 
 /**
+ * A selection as its shape, whatever made it, and what its edge is given
+ * over that: how far it is moved, its softness, its inversion and the color
+ * it loses. Those are pixels: they stay as they are when the shape is moved
+ * or scaled.
+ */
+export function shapeAndEdge(area: Area): { shape: Area; edge: Area } {
+  const changes = [...(area.modify ?? [])];
+  const last = changes.at(-1);
+  let move = 0;
+  let soft: true | undefined;
+  if (last?.kind === 'edge' && !last.within) {
+    ({ move, soft } = last);
+    const rest = normalizeAreaModify({ ...last, move: 0, soft: undefined });
+    changes.splice(-1, 1, ...(rest ? [rest] : []));
+  }
+  const over = normalizeAreaModify({ kind: 'edge', move, soft });
+  return {
+    shape: {
+      parts: area.parts,
+      feather: 0,
+      invert: false,
+      ...(changes.length ? { modify: changes } : {}),
+    },
+    edge: {
+      ...area,
+      parts: [],
+      modify: over ? [over] : [],
+    },
+  };
+}
+
+/**
  * The selection transformed (Transform Selection): outlines point by point,
- * anything else drawn as it was and moved as a whole. Null when nothing
- * changes or it would flatten.
+ * anything else drawn as it was and moved as a whole. How far its edge is
+ * moved and how soft it is stay as many pixels, and an inverted one has
+ * what it leaves out transformed. Null when nothing changes or it would
+ * flatten.
  */
 export function transformArea(
   area: Area,
   transform: AreaTransform,
   frame: Size,
 ): Area | null {
-  const outlines = isOutlineArea(area);
-  const box = outlines ? outlineBox(area) : null;
+  const { shape } = shapeAndEdge(area);
+  const box = isOutlineArea(shape) ? outlineBox(shape) : null;
   const origin =
     transform.origin ??
     (box
       ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
       : { x: 0.5, y: 0.5 });
   const matrix = areaTransformMatrix(transform, frame, origin);
-  if (!matrix) return null;
-  if (outlines) return normalizeArea(movedOutlines(area, matrix));
-  // Moved again: one map after the other, not one inside another.
-  const [only] = area.parts;
-  if (
-    area.parts.length === 1 &&
-    only.op === 'add' &&
-    only.shape.kind === 'moved' &&
-    !area.feather &&
-    !area.invert &&
-    !area.modify?.length
-  ) {
+  return matrix && mapArea(area, matrix);
+}
+
+/** The same by a map of 0–1 of the picture: many moves one after another are one. */
+export function mapArea(area: Area, matrix: Affine): Area | null {
+  const { shape, edge } = shapeAndEdge(area);
+  if (isOutlineArea(shape)) {
     return normalizeArea({
-      ...area,
-      parts: [
-        {
-          op: 'add',
-          shape: {
-            ...only.shape,
-            matrix: multiplyAffine(matrix, only.shape.matrix),
-          },
-        },
-      ],
+      ...edge,
+      parts: movedOutlines(shape, matrix).parts,
     });
   }
-  return normalizeArea({
-    parts: [{ op: 'add', shape: { kind: 'moved', area, matrix } }],
-    feather: 0,
-    invert: false,
-  });
+  // Moved again: one map after the other, not one inside another.
+  const [only] = shape.parts;
+  const moved: AreaShape =
+    shape.parts.length === 1 &&
+    only.op === 'add' &&
+    only.shape.kind === 'moved' &&
+    !shape.modify?.length
+      ? {
+          ...only.shape,
+          matrix: multiplyAffine(matrix, only.shape.matrix),
+        }
+      : { kind: 'moved', area: shape, matrix };
+  return normalizeArea({ ...edge, parts: [{ op: 'add', shape: moved }] });
 }
+
+/** A map of a picture's pixels as one of 0–1 of it: `areaMatrixPixels` back. */
+export const areaMatrixShares = (
+  [a, b, c, d, e, f]: Affine,
+  { width, height }: Size,
+): Affine => [
+  a,
+  (b * width) / height,
+  (c * height) / width,
+  d,
+  e / width,
+  f / height,
+];
 
 /** A map of 0–1 units conjugated by another (`point`): the same move after it. */
 export function reframeMatrix(matrix: Affine, point: Affine): Affine {

@@ -1,6 +1,8 @@
-import type { AreaDraw } from '../render/protocol';
+import type { AreaDraw, KnownEdge, PaintedEdge } from '../render/protocol';
 import type { PaintedAnswer, PaintJob } from '../selection/answers';
 import type { EdgeView, MaskLevels } from '../selection/edge';
+import type { SeenAt } from '../selection/edging/seen-at';
+import type { EdgePaintJob, EdgeShown } from './edging';
 import type { WireAsk } from './wires';
 
 /*
@@ -23,7 +25,13 @@ export type SelectionWorkerRequest =
       area: AreaDraw;
       width: number;
       height: number;
+      /** An edge kept that this is the whole mask of. */
+      edge?: number;
+      /** Who asks again and again: a later one of the same leaves the one before. */
+      of?: string;
     }
+  /** What is asked for so is not wanted any more: work on its edge stops where it is. */
+  | { type: 'leave'; of: string }
   /** The levels of a mask drawn elsewhere, a byte a pixel (handed over). */
   | {
       type: 'levels';
@@ -31,6 +39,46 @@ export type SelectionWorkerRequest =
       mask: Uint8Array;
       width: number;
       height: number;
+      /** An edge kept that this is the whole mask of. */
+      edge?: number;
+    }
+  /** What an edge is refined on and what is painted on it, or what is new of them, kept by a number of its own (handed over). */
+  | { type: 'edge-keep'; id: number; edge: number; said: PaintedEdge }
+  /** The same of an area no pixel tells of, drawn here: a `PaintedEdge` without its bytes. */
+  | {
+      type: 'edge-outline';
+      id: number;
+      edge: number;
+      area: AreaDraw;
+      width: number;
+      height: number;
+      known?: KnownEdge;
+    }
+  /** The part of the picture an edge is found again in; or, of another than the one that shows, all its pixels (handed over). */
+  | {
+      type: 'edge-picture';
+      edge: number;
+      at: SeenAt | null;
+      bitmap: ImageBitmap | null;
+      data?: Uint8ClampedArray;
+    }
+  | { type: 'edge-forget'; edge: number }
+  /** The line round an edge as a view shows it: levels of a mask of the screen's own pixels. */
+  | {
+      type: 'edge-line';
+      id: number;
+      edge: number;
+      shown: EdgeShown;
+      view: EdgeView;
+    }
+  /** A view of an edge, painted on canvas `on` of a painted surface, and small on its third: `shown` once it is there. */
+  | {
+      type: 'edge-paint';
+      surface: number;
+      turn: number;
+      on: number;
+      edge: number;
+      job: EdgePaintJob;
     }
   /** A part of a photo's picture to find ways along its edges in, kept by a number of its own (handed over): its strongest edge. */
   | { type: 'part'; id: number; part: number; bitmap: ImageBitmap }
@@ -83,4 +131,6 @@ export type SelectionWorkerRequest =
 export type SelectionWorkerMessage =
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /** `drawn`: false when the mask, or the answer, was let go before its turn, and nothing was. */
-  | { type: 'shown'; surface: number; turn: number; drawn: boolean };
+  | { type: 'shown'; surface: number; turn: number; drawn: boolean }
+  /** Bytes the edges kept take now, with what was worked out of them. */
+  | { type: 'edges-hold'; bytes: number };

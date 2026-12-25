@@ -606,7 +606,7 @@ test('grow takes in joined pixels of the same color, and refine keeps the inside
   await use(page, {
     action: 'refine',
     amount: 1,
-    refine: { smooth: 0, contrast: 50, shift: 0 },
+    refine: { contrast: 50 },
   });
   await use(page, { action: 'fill', color: '#0000ff' });
   const [grown, beyond] = await colorsAt(page, [

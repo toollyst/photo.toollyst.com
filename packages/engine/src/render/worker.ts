@@ -1,7 +1,7 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import type { AreaAnswer } from '../selection/answers';
 import { areaAnswer, handedOver } from './answers';
-import { areaBytes } from './area-bytes';
+import { areaBytes, areaEdgeBytes, edgeBuffers, leaveArea } from './area-bytes';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
@@ -239,9 +239,29 @@ scope.onmessage = ({ data }) => {
         async () => {
           const photo = photoFor(data.photoId);
           await photo.queue;
-          return areaBytes(photo, data.area);
+          return areaBytes(photo, data.area, data, (found, of) =>
+            scope.postMessage({
+              type: 'progress',
+              id: data.id,
+              message: `${found}/${of}`,
+            }),
+          );
         },
         (value) => [(value as MaskBytes).data.buffer],
+      );
+      break;
+    case 'area-leave':
+      leaveArea(data.photoId, data.of);
+      break;
+    case 'area-edge':
+      void reply(
+        data.id,
+        async () => {
+          const photo = photoFor(data.photoId);
+          await photo.queue;
+          return areaEdgeBytes(photo, data.area, data.known);
+        },
+        edgeBuffers,
       );
       break;
     case 'answer':

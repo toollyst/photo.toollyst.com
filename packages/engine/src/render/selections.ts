@@ -5,12 +5,21 @@ import {
   type PaintJob,
 } from '../selection/answers';
 import type { EdgeView, MaskLevels } from '../selection/edge';
+import { paintedBuffers } from '../selection/edging/handed';
+import type { SeenAt } from '../selection/edging/seen-at';
+import type { EdgePaintJob, EdgeShown } from '../selection-worker/edging';
 import type {
   SelectionWorkerMessage,
   SelectionWorkerRequest,
 } from '../selection-worker/protocol';
 import type { WireAsk } from '../selection-worker/wires';
-import type { AreaDraw, MaskBytes } from './protocol';
+import type {
+  AreaDraw,
+  KnownEdge,
+  MaskBytes,
+  PaintedEdge,
+  PixelBytes,
+} from './protocol';
 import { WorkerPool } from './worker-pool';
 
 /*
@@ -29,6 +38,8 @@ export type SelectionMask = Size & {
   id: number;
   /** The box round what is in by half or more, in pixels; null when nothing is. */
   bounds: Rect | null;
+  /** The same round what is out. */
+  outside: Rect | null;
   /** Nothing is out. */
   full: boolean;
 };
@@ -67,7 +78,21 @@ export type KeptAnswer = { id: number };
 export type PaintSurface = {
   /** Paints on canvas `on` (0 or 1): resolves once it is there, false when the answer was let go before. */
   paint(on: number, answer: KeptAnswer, job: PaintJob): Promise<boolean>;
+  /** Paints a view of an edge on canvas `on`, and all of it small on the third there may be. */
+  paintEdge(on: number, edge: KeptEdge, job: EdgePaintJob): Promise<boolean>;
   close(): void;
+};
+
+/**
+ * An edge a hand refines: what it is refined on, kept by the worker that
+ * works masks out until let go. What is `known` of it is not handed over
+ * again (`renderEngine.areaEdge`).
+ */
+export type KeptEdge = Size & {
+  id: number;
+  known: KnownEdge;
+  /** How many of its strokes, from the first, are on it. */
+  laid: number;
 };
 
 type Pending = {
@@ -92,6 +117,8 @@ export class Selections {
   private readonly kept = new Map<number, number>();
   /** The same of the parts of pictures and what pictures said, which the other worker keeps. */
   private readonly parts = new Map<number, number>();
+  /** The same of the edges it keeps, as it says itself. */
+  private edgeBytes = 0;
   private readonly lost = {
     line: new Set<() => void>(),
     counting: new Set<() => void>(),
@@ -118,7 +145,19 @@ export class Selections {
   }
 
   /** An area no pixel tells of (`isAreaAlone`), as a mask over a picture of `size`. */
-  outline(area: AreaDraw, { width, height }: Size): Promise<SelectionMask> {
+  outline(
+    area: AreaDraw,
+    { width, height }: Size,
+    {
+      edge,
+      of,
+    }: {
+      /** The edge it is the whole mask of. */
+      edge?: KeptEdge;
+      /** Who asks for it again and again: a later one of the same leaves the one before. */
+      of?: string;
+    } = {},
+  ): Promise<SelectionMask> {
     return this.keep(
       this.ask<MaskLevels>('counting', (id) => ({
         type: 'outline',
@@ -126,16 +165,36 @@ export class Selections {
         area,
         width,
         height,
+        edge: edge?.id,
+        of,
       })),
     );
   }
 
+  /** What `of` asked for is not wanted any more: work on its edge is left where it is, and it fails. */
+  leaveOutline(of: string) {
+    this.pools.counting.running[0]?.postMessage({
+      type: 'leave',
+      of,
+    } satisfies SelectionWorkerRequest);
+  }
+
   /** A mask drawn by the render worker, kept for the line; its bytes are handed over. */
-  mask({ width, height, data }: MaskBytes): Promise<SelectionMask> {
+  mask(
+    { width, height, data }: MaskBytes,
+    edge?: KeptEdge,
+  ): Promise<SelectionMask> {
     return this.keep(
       this.ask<MaskLevels>(
         'counting',
-        (id) => ({ type: 'levels', id, mask: data, width, height }),
+        (id) => ({
+          type: 'levels',
+          id,
+          mask: data,
+          width,
+          height,
+          edge: edge?.id,
+        }),
         [data.buffer],
       ),
     );
@@ -144,7 +203,7 @@ export class Selections {
   private async keep(made: Promise<MaskLevels>): Promise<SelectionMask> {
     const levels = await made;
     const id = this.nextId++;
-    const { width, height, bounds, full } = levels;
+    const { width, height, bounds, outside, full } = levels;
     const bytes = levels.levels.reduce((sum, each) => sum + each.byteLength, 0);
     this.post(
       'line',
@@ -153,13 +212,78 @@ export class Selections {
     );
     this.kept.set(id, bytes);
     this.tellHeld();
-    return { id, width, height, bounds, full };
+    return { id, width, height, bounds, outside, full };
   }
 
   letGo({ id }: SelectionMask) {
     if (!this.kept.delete(id)) return;
     this.post('line', { type: 'let-go', mask: id });
     this.tellHeld();
+  }
+
+  /** Keeps what an edge is refined on and what is painted on it, or what is new of an edge kept; its bytes are handed over. */
+  async keepEdge(said: PaintedEdge, now?: KeptEdge): Promise<KeptEdge> {
+    const edge = now?.id ?? this.nextId++;
+    await this.ask(
+      'counting',
+      (id) => ({ type: 'edge-keep', id, edge, said }),
+      paintedBuffers(said),
+    );
+    return keptOf(edge, said);
+  }
+
+  /** The same of an area no pixel tells of, drawn where it is kept. */
+  async outlineEdge(
+    area: AreaDraw,
+    { width, height }: Size,
+    now?: KeptEdge,
+  ): Promise<KeptEdge> {
+    const edge = now?.id ?? this.nextId++;
+    const said = await this.ask<PaintedEdge>('counting', (id) => ({
+      type: 'edge-outline',
+      id,
+      edge,
+      area,
+      width,
+      height,
+      known: now?.known,
+    }));
+    return keptOf(edge, said);
+  }
+
+  /** The part of the picture an edge is found again in from now on; handed over. */
+  edgeSees({ id: edge }: KeptEdge, at: SeenAt, bitmap: ImageBitmap) {
+    this.post('counting', { type: 'edge-picture', edge, at, bitmap }, [bitmap]);
+  }
+
+  /** The same of another picture than the one that shows: all its pixels, handed over. */
+  edgeSeesAll({ id: edge }: KeptEdge, { data }: PixelBytes) {
+    this.post(
+      'counting',
+      { type: 'edge-picture', edge, at: null, bitmap: null, data },
+      [data.buffer],
+    );
+  }
+
+  /** The line round an edge as a view shows it: a mask of the screen's own pixels, to show with a view of them. */
+  edgeLine(
+    { id: edge }: KeptEdge,
+    shown: EdgeShown,
+    view: EdgeView,
+  ): Promise<SelectionMask> {
+    return this.keep(
+      this.ask<MaskLevels>('counting', (id) => ({
+        type: 'edge-line',
+        id,
+        edge,
+        shown,
+        view,
+      })),
+    );
+  }
+
+  letEdgeGo({ id: edge }: KeptEdge) {
+    this.post('counting', { type: 'edge-forget', edge });
   }
 
   /** Whether a pixel is in a kept mask, by half or more. */
@@ -269,6 +393,15 @@ export class Selections {
           answer,
           job,
         })),
+      paintEdge: (on, { id: edge }, job) =>
+        this.shown('counting', (turn) => ({
+          type: 'edge-paint',
+          surface,
+          turn,
+          on,
+          edge,
+          job,
+        })),
       close: () => this.post('counting', { type: 'paint-close', surface }),
     };
   }
@@ -287,7 +420,7 @@ export class Selections {
 
   /** Says what the kept masks take (again, to a render worker just started). */
   tellHeld() {
-    let bytes = 0;
+    let bytes = this.edgeBytes;
     for (const each of this.kept.values()) bytes += each;
     for (const each of this.parts.values()) bytes += each;
     this.held(bytes);
@@ -333,6 +466,11 @@ export class Selections {
       this.showing[of].delete(data.turn);
       return;
     }
+    if (data.type === 'edges-hold') {
+      this.edgeBytes = data.bytes;
+      this.tellHeld();
+      return;
+    }
     const asked = this.pending[of].get(data.id);
     if (!asked) return;
     this.pending[of].delete(data.id);
@@ -346,10 +484,16 @@ export class Selections {
     for (const shown of this.showing[of].values()) shown(false);
     this.showing[of].clear();
     (of === 'line' ? this.kept : this.parts).clear();
+    if (of === 'counting') this.edgeBytes = 0;
     this.tellHeld();
     for (const listener of [...this.lost[of]]) listener();
   }
 }
+
+const keptOf = (
+  id: number,
+  { name, names, laid, width, height }: PaintedEdge,
+): KeptEdge => ({ id, width, height, laid, known: { name, tiles: names } });
 
 /** The large arrays of an answer: handed over, not copied. */
 function buffersOf(said: PaintedAnswer): ArrayBuffer[] {

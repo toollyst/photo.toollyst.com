@@ -1512,7 +1512,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             )
             .optional()
             .describe(
-              'Changes of the shapes together, in order: expand, contract, border, smooth ({ amount } %), grow, similar ({ tolerance }), refine ({ radius %, smooth, contrast, shift }).',
+              'Changes of the shapes together, in order: expand, contract, border, smooth ({ amount } %), grow, similar ({ tolerance }), edge (as selection’s refine).',
             ),
         })
         .nullable()

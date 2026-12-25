@@ -1,7 +1,12 @@
 import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
+import {
+  EDGE_BRUSHES,
+  type EdgeBrush,
+  type EdgeStroke,
+} from '../selection/edging/brushes';
 import { type Affine, invertAffine } from './affine';
 import { anywhereRect, clamp, clampRect } from './geometry';
-import { normalizeStroke } from './stroke';
+import { normalizeStroke, STROKE_SIZE } from './stroke';
 import type { Line, Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
 
@@ -227,10 +232,10 @@ export const AREA_RESHAPES = [
  * A change of the whole selection so far, in order, before its soft edge:
  * Select › Modify (expand, contract, border, smooth); Grow and Similar
  * (pixels joined to it, or anywhere, whose colors are like the selected
- * ones, within `tolerance` 0–255); Select and Mask's refined edge
- * (`radius` % of the shorter side, `smooth` and `contrast` 0–100, `shift`
- * −100–100). Grow, Similar and Refine look at the picture (`Sampled`).
- * Each may be made `within` one box (0–1 of the picture) only, fading in
+ * ones, within `tolerance` 0–255); the edge refined (`AreaEdge`); and
+ * `refine`, an edge refined as it was before that (`selection/refine.ts`),
+ * kept for the selections that have it. Grow, Similar, an edge found again
+ * and Refine look at the picture (`Sampled`). Each may be made `within` one box (0–1 of the picture) only, fading in
  * at its edge: a roof's edge refined with a small radius, a tree line's
  * with a large one.
  */
@@ -244,7 +249,66 @@ export type AreaModify = (
       contrast: number;
       shift: number;
     } & Sampled)
+  | AreaEdge
 ) & { within?: Rect };
+
+/**
+ * An edge refined (Photoshop's Select and Mask; `selection/edging`), in this
+ * order: pieces and holes smaller than a square `specks` wide go, it is
+ * evened over `even`, found again from the picture `radius` each side, the
+ * `strokes` painted on it in turn, made firmer by `contrast` (0–100), and
+ * moved out (`move`, less than 0 in). Lengths are % of the shorter side; 0
+ * is nothing of it. What looks at the picture (a radius, a stroke that
+ * finds) looks at the one it was first refined by.
+ */
+export type AreaEdge = {
+  kind: 'edge';
+  specks: number;
+  even: number;
+  radius: number;
+  contrast: number;
+  move: number;
+  strokes?: EdgeStroke[];
+  /**
+   * Where the corner of the picture it was first refined on lies now, 0–1 of
+   * it, once a crop moved it: what it was worked out by there stays.
+   */
+  corner?: { x: number; y: number };
+  /**
+   * The selection's soft edge is worked out as the rest of this is, though
+   * there may be nothing else of it: one set from before this was is drawn
+   * as it was then.
+   */
+  soft?: true;
+} & Sampled;
+
+/** The values of an edge that are numbers. */
+export const EDGE_VALUES = [
+  'specks',
+  'even',
+  'radius',
+  'contrast',
+  'move',
+] as const;
+
+export type EdgeValue = (typeof EDGE_VALUES)[number];
+
+/** Whether a change looks at the picture; an edge only where it is found again. */
+export const changeLooks = (change: AreaModify): boolean => {
+  switch (change.kind) {
+    case 'grow':
+    case 'similar':
+    case 'refine':
+      return true;
+    case 'edge':
+      return (
+        change.radius > 0 ||
+        !!change.strokes?.some(({ brush }) => brush === 'find')
+      );
+    default:
+      return false;
+  }
+};
 
 export type Area = {
   /** In order: the first is usually added to nothing. */
@@ -258,6 +322,12 @@ export type Area = {
   invert: boolean;
   /** Changes of the shapes together, in order, before the soft edge. */
   modify?: AreaModify[];
+  /**
+   * How much of what was behind it is taken from the colors along its soft
+   * edge once it is a mask or a layer (0–100): the mask's own
+   * `maskDecontaminate`. Nothing of the selection's shape.
+   */
+  decontaminate?: number;
 };
 
 /** Shapes that are outlines, which paper.js can combine into one path. */
@@ -293,24 +363,18 @@ const everyOutline = (
       : VECTOR_AREA_KINDS.includes(shape.kind) && take(shape),
   );
 
-/** Shapes and changes drawn from the picture's size alone, looking at nothing on it. */
-const ALONE: ReadonlySet<string> = new Set<
-  AreaShape['kind'] | AreaModify['kind']
->([
+/** Shapes drawn from the picture's size alone, looking at nothing on it. */
+const ALONE: ReadonlySet<string> = new Set<AreaShape['kind']>([
   'rect',
   'ellipse',
   'lasso',
   'linear',
   'radial',
-  'expand',
-  'contract',
-  'border',
-  'smooth',
 ]);
 
 /** Whether the area is drawn from the picture's size alone, whatever is on it. */
 export const isAreaAlone = (area: Area): boolean =>
-  (area.modify ?? []).every(({ kind }) => ALONE.has(kind)) &&
+  !(area.modify ?? []).some(changeLooks) &&
   area.parts.every(({ shape }) => {
     switch (shape.kind) {
       case 'area':
@@ -323,11 +387,33 @@ export const isAreaAlone = (area: Area): boolean =>
     }
   });
 
-/** The softest edge a selection is given; a crop may leave it a larger share. */
-export const MAX_AREA_FEATHER = 50;
 export const DEFAULT_TOLERANCE = 32;
-/** The most Modify's changes move an edge, in % of the shorter side. */
-export const MAX_AREA_RESHAPE = 25;
+
+/** The most a length of a selection's edge is given: % of the shorter side, or pixels where that is more. */
+type Most = { percent: number; pixels: number };
+const MOST_FEATHER: Most = { percent: 50, pixels: 1000 };
+const MOST_RESHAPE: Most = { percent: 25, pixels: 500 };
+const MOST_RADIUS: Most = { percent: 10, pixels: 250 };
+
+/**
+ * The most each length of a selection's edge is given on a picture `short`
+ * pixels on its shorter side, in % of it: never less than Photoshop's
+ * (1000 px of feather, 500 px moved or evened, a radius of 250). What a
+ * selection already has may be more: a crop leaves it a larger share.
+ */
+export function edgeLimits(short: number) {
+  const of = ({ percent, pixels }: Most) =>
+    short > 0 ? Math.max(percent, (100 * pixels) / short) : percent;
+  const reshape = of(MOST_RESHAPE);
+  return {
+    feather: of(MOST_FEATHER),
+    radius: of(MOST_RADIUS),
+    specks: reshape,
+    even: reshape,
+    move: reshape,
+    reshape,
+  };
+}
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
@@ -640,14 +726,60 @@ export function normalizeAreaModify(value: unknown): AreaModify | null {
     : change;
 }
 
-/** A change given to make, its box kept on the picture; one over all of it is none. */
-export function newAreaModify(value: unknown): AreaModify | null {
-  const change = normalizeAreaModify(value);
+/**
+ * A change given to make on a picture `short` pixels on its shorter side:
+ * its lengths no more than one is given there (`edgeLimits`), its box kept
+ * on the picture; one over all of it is none.
+ */
+export function newAreaModify(value: unknown, short = 0): AreaModify | null {
+  const change = limited(normalizeAreaModify(value), edgeLimits(short));
   if (!change?.within) return change;
   const { within, ...all } = change;
   const box = clampRect(within);
   const whole = box.width >= 1 && box.height >= 1;
   return whole ? all : { ...all, within: box };
+}
+
+function limited(
+  change: AreaModify | null,
+  most: ReturnType<typeof edgeLimits>,
+): AreaModify | null {
+  switch (change?.kind) {
+    case 'expand':
+    case 'contract':
+    case 'border':
+    case 'smooth':
+      return { ...change, amount: Math.min(change.amount, most.reshape) };
+    case 'refine':
+      return { ...change, radius: clamp(change.radius, 0.05, most.radius) };
+    case 'edge':
+      return {
+        ...change,
+        specks: Math.min(change.specks, most.specks),
+        even: Math.min(change.even, most.even),
+        radius: Math.min(change.radius, most.radius),
+        move: clamp(change.move, -most.move, most.move),
+      };
+    default:
+      return change;
+  }
+}
+
+/** Strokes painted on an edge, made valid: each where a crop leaves it. */
+function edgeStrokesOf(value: unknown): EdgeStroke[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((each) => {
+    const { brush, size, points } = (each ?? {}) as Record<string, unknown>;
+    if (!EDGE_BRUSHES.includes(brush as EdgeBrush)) return [];
+    if (!finite(size) || size <= 0 || !Array.isArray(points)) return [];
+    const xy = points.filter(finite).map((n) => Math.round(n * 1e6) / 1e6);
+    if (xy.length < 2) return [];
+    return {
+      brush: brush as EdgeBrush,
+      size: clamp(size, STROKE_SIZE.min, STROKE_SIZE.max),
+      points: xy.length % 2 ? xy.slice(0, -1) : xy,
+    };
+  });
 }
 
 function modifyOf(raw: Record<string, unknown>): AreaModify | null {
@@ -663,7 +795,7 @@ function modifyOf(raw: Record<string, unknown>): AreaModify | null {
     case 'border':
     case 'smooth':
       return finite(raw.amount) && raw.amount > 0
-        ? { kind: raw.kind, amount: clamp(raw.amount, 0, MAX_AREA_RESHAPE) }
+        ? { kind: raw.kind, amount: raw.amount }
         : null;
     case 'grow':
     case 'similar':
@@ -675,12 +807,34 @@ function modifyOf(raw: Record<string, unknown>): AreaModify | null {
     case 'refine':
       return {
         kind: 'refine',
-        radius: number('radius', 1, 0.05, 10),
+        radius: finite(raw.radius) && raw.radius > 0 ? raw.radius : 1,
         smooth: number('smooth', 0, 0, 100),
         contrast: number('contrast', 0, 0, 100),
         shift: number('shift', 0, -100, 100),
         ...sampled,
       };
+    case 'edge': {
+      const length = (key: EdgeValue) =>
+        finite(raw[key]) ? Math.max(0, raw[key] as number) : 0;
+      const strokes = edgeStrokesOf(raw.strokes);
+      const { x, y } = (raw.corner ?? {}) as Record<string, unknown>;
+      const edge: AreaEdge = {
+        kind: 'edge',
+        specks: length('specks'),
+        even: length('even'),
+        radius: length('radius'),
+        contrast: number('contrast', 0, 0, 100),
+        move: finite(raw.move) ? raw.move : 0,
+        ...(strokes.length ? { strokes } : {}),
+        ...(finite(x) && finite(y) && (x || y) ? { corner: { x, y } } : {}),
+        ...(raw.soft === true ? { soft: true as const } : {}),
+        ...sampled,
+      };
+      // Nothing of it left: no change.
+      return edge.soft || strokes.length || EDGE_VALUES.some((key) => edge[key])
+        ? edge
+        : null;
+    }
     default:
       return null;
   }
@@ -780,7 +934,10 @@ export const areaUsesModel = (area: Area | null | undefined): boolean =>
  */
 export function normalizeArea(value: unknown): Area | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { parts, feather, invert, modify } = value as Record<string, unknown>;
+  const { parts, feather, invert, modify, decontaminate } = value as Record<
+    string,
+    unknown
+  >;
   if (!Array.isArray(parts)) return null;
   const kept: AreaPart[] = [];
   for (const part of parts) {
@@ -804,5 +961,8 @@ export function normalizeArea(value: unknown): Area | null {
     feather: finite(feather) ? Math.max(0, feather) : 0,
     invert: invert === true,
     ...(changes.length ? { modify: changes } : {}),
+    ...(finite(decontaminate) && decontaminate > 0
+      ? { decontaminate: Math.min(100, Math.round(decontaminate)) }
+      : {}),
   };
 }

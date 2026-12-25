@@ -4,6 +4,7 @@ import {
   BOARD_TOOL,
   canvasSize,
   type DocumentDiff,
+  edgeNow,
   isGrayedOut,
   isStepLocked,
   isStepOn,
@@ -20,6 +21,7 @@ import {
   type AreaShape,
   type Artboard,
   defaultValues,
+  EDGE_VALUES,
   fieldSpec,
   plainText,
   type Size,
@@ -473,6 +475,29 @@ function foundBy(shape: AreaShape): string {
   }
 }
 
+/** To where a number is told apart: a share of a side to a hundredth of a pixel. */
+const told = (value: number) => Math.round(value * 1e4) / 1e4;
+
+/** What its edge is given, as selection's refine takes it: only what is anything. */
+function edgeSaid(area: Area): JsonObject {
+  const { strokes, feather: _, ...values } = edgeNow(area);
+  const given = Object.entries(values).filter(([, value]) => value);
+  return given.length || strokes.length
+    ? {
+        refined: {
+          ...Object.fromEntries(
+            given.map(([key, value]) => [key, told(value)]),
+          ),
+          ...(strokes.length
+            ? {
+                strokes: strokes.map(({ brush }) => brush).join(', '),
+              }
+            : {}),
+        },
+      }
+    : {};
+}
+
 /** The selection as get_photo says it: its shapes in order, changes, soft edge, inversion. */
 export function describeArea(area: Area): JsonObject {
   const said = ({ op, shape }: Area['parts'][number]) => {
@@ -486,11 +511,23 @@ export function describeArea(area: Area): JsonObject {
             : shape.kind + foundBy(shape);
     return op === 'add' ? what : `${op} ${what}`;
   };
+  // Its softness alone is said by itself.
+  const changed = (area.modify ?? []).filter(
+    (change) =>
+      change.kind !== 'edge' ||
+      change.strokes ||
+      EDGE_VALUES.some((key) => change[key]),
+  );
   return {
     shapes: area.parts.map(said).join(', '),
-    ...(area.modify?.length
-      ? { changed: area.modify.map((change) => change.kind).join(', ') }
+    ...(changed.length
+      ? {
+          changed: changed
+            .map(({ kind }) => (kind === 'edge' ? 'refine' : kind))
+            .join(', '),
+        }
       : {}),
+    ...edgeSaid(area),
     ...(area.feather ? { feather: area.feather } : {}),
     ...(area.invert ? { inverted: true } : {}),
   };

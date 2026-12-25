@@ -79,15 +79,67 @@ describe('selecting an area', () => {
       ...USE,
       action: 'refine',
       amount: 1,
-      refine: { smooth: 10, contrast: 20, shift: 0 },
+      refine: { even: 0.2, contrast: 20 },
     });
     expect(refined.data.area).toEqual({
       shapes: 'range',
       changed: 'expand, grow, refine',
+      refined: { radius: 1, even: 0.2, contrast: 20 },
     });
     await expect(
       call('selection', { ...USE, action: 'contract' }),
     ).rejects.toThrow('amount');
+  });
+
+  test('refines the edge as values that stay: only those given change', async () => {
+    const { window, call } = await setUp();
+    const refine = async (more: JsonObject) =>
+      (await call('selection', { ...USE, action: 'refine', ...more })).data as {
+        area?: { refined?: JsonObject; feather?: number };
+        auto?: JsonObject;
+        changed?: boolean;
+      };
+    await expect(refine({ amount: 1 })).rejects.toThrow('Nothing is selected');
+    await call('select_area', { ...SELECT, kind: 'sky', how: 'replace' });
+    // Nothing said: what suits a sky, two of its model's 320 cells.
+    const auto = await refine({});
+    const area = documentOf(window)?.area;
+    const [edge] = area?.modify ?? [];
+    expect(auto.auto).toMatchObject({ radius: expect.any(Number) });
+    expect(edge).toMatchObject({ kind: 'edge', ...auto.auto });
+    expect(auto.auto?.radius).toBe(auto.auto?.specks);
+    await refine({ refine: { move: -0.05 } });
+    await call('selection', { ...USE, action: 'feather', amount: 0.1 });
+    const stroke = { brush: 'find', size: 2, points: [0.1, 0.1, 0.2, 0.2] };
+    await refine({
+      refine: { strokes: [stroke, { ...stroke, brush: 'add' }] },
+    });
+    const more = await refine({
+      refine: { strokes: [{ ...stroke, brush: 'back' }], decontaminate: 60 },
+    });
+    expect(documentOf(window)?.area?.modify).toHaveLength(1);
+    expect(more.area).toMatchObject({
+      feather: 0.1,
+      refined: {
+        move: -0.05,
+        decontaminate: 60,
+        strokes: 'find, add, back',
+      },
+    });
+    // Off a value alone, and all of it.
+    expect((await refine({ amount: 0 })).area?.refined).not.toHaveProperty(
+      'radius',
+    );
+    await refine({ refine: { clear: true } });
+    expect(documentOf(window)?.area).toEqual({
+      parts: area?.parts,
+      feather: 0,
+      invert: false,
+    });
+    // What it once took means something else now: it is said so, never taken.
+    for (const old of ['smooth', 'shift']) {
+      await expect(refine({ refine: { [old]: 20 } })).rejects.toThrow(/is now/);
+    }
   });
 
   test('draws a hard edge when asked, and says which shapes have one', async () => {
@@ -654,7 +706,7 @@ describe('live masks', () => {
       ...USE,
       action: 'refine',
       amount: 0.5,
-      refine: { smooth: 0, contrast: 30, shift: 0 },
+      refine: { contrast: 30 },
       box: [0.1, 0.3, 0.4, 0.2],
       layer: stepId,
     });
@@ -663,8 +715,9 @@ describe('live masks', () => {
       parts: [{ shape: { kind: 'sky' } }],
       modify: [
         {
-          kind: 'refine',
+          kind: 'edge',
           radius: 0.5,
+          contrast: 30,
           within: { x: 0.1, y: 0.3, width: 0.4, height: 0.2 },
         },
       ],

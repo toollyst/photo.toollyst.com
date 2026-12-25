@@ -1,3 +1,4 @@
+import { type Affine, invertAffine } from '../core/affine';
 import type { Rect } from '../core/types';
 
 /*
@@ -27,9 +28,33 @@ export type MaskLevels = {
   levels: Uint8Array[];
   /** The box round what is in, in pixels; null when nothing is by half or more. */
   bounds: Rect | null;
+  /** The same round what is out. */
+  outside: Rect | null;
   /** Nothing is out: every pixel is in by half or more. */
   full: boolean;
 };
+
+/** The box round what is found, a row after another. */
+class Bounds {
+  private left = Number.POSITIVE_INFINITY;
+  private right = -1;
+  private top = -1;
+  private bottom = -1;
+
+  row(y: number, from: number, to: number) {
+    if (from < this.left) this.left = from;
+    if (to > this.right) this.right = to;
+    if (this.top < 0) this.top = y;
+    this.bottom = y;
+  }
+
+  get box(): Rect | null {
+    const { left, right, top, bottom } = this;
+    return right < 0
+      ? null
+      : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  }
+}
 
 /** Reads a mask, a byte a pixel (0 none of it, 255 all of it); `mask` is taken over. */
 export function maskLevels(
@@ -38,22 +63,24 @@ export function maskLevels(
   height: number,
 ): MaskLevels {
   const first = new Uint8Array(mask.buffer, mask.byteOffset, mask.byteLength);
-  let [left, top, right, bottom] = [width, height, -1, -1];
+  const [within, without] = [new Bounds(), new Bounds()];
   for (let y = 0, p = 0; y < height; y++) {
     let from = -1;
     let to = -1;
+    let [out, last] = [-1, -1];
     for (let x = 0; x < width; x++, p++) {
       if (first[p] >= 128) {
         first[p] = IN;
         if (from < 0) from = x;
         to = x;
-      } else first[p] = OUT;
+      } else {
+        first[p] = OUT;
+        if (out < 0) out = x;
+        last = x;
+      }
     }
-    if (to < 0) continue;
-    if (from < left) left = from;
-    if (to > right) right = to;
-    if (y < top) top = y;
-    bottom = y;
+    if (to >= 0) within.row(y, from, to);
+    if (last >= 0) without.row(y, out, last);
   }
   const levels = [first];
   let [w, h] = [width, height];
@@ -80,15 +107,8 @@ export function maskLevels(
     height,
     levels,
     full: levels[levels.length - 1][0] === IN,
-    bounds:
-      right < 0
-        ? null
-        : {
-            x: left,
-            y: top,
-            width: right - left + 1,
-            height: bottom - top + 1,
-          },
+    bounds: within.box,
+    outside: without.box,
   };
 }
 
@@ -119,7 +139,41 @@ export type EdgeView = {
   line: number;
   /** The selection pushed by this many of the picture's pixels since the mask was made. */
   by?: { x: number; y: number };
+  /** Or moved, scaled and turned since: a map of the picture's pixels. */
+  map?: Affine;
 };
+
+/** The view of a mask of the screen's own pixels. */
+export const onScreen = (view: EdgeView): EdgeView => ({
+  ...view,
+  left: 0,
+  top: 0,
+  scaleX: 1,
+  scaleY: 1,
+  by: undefined,
+  map: undefined,
+});
+
+/** A mask as a view shows it once it went through the view's map: one of the screen's own pixels. */
+export function mappedMask(mask: MaskLevels, view: EdgeView): MaskLevels {
+  const { width, height, left, top, scaleX, scaleY, map } = view;
+  const back = map && invertAffine(map);
+  const seen = new Uint8Array(width * height);
+  if (!back) return maskLevels(seen, width, height);
+  const [a, b, c, d, e, f] = back;
+  const pixels = mask.levels[0];
+  for (let y = 0, p = 0; y < height; y++) {
+    const py = (y + 0.5 - top) / scaleY;
+    for (let x = 0; x < width; x++, p++) {
+      const px = (x + 0.5 - left) / scaleX;
+      const at = Math.floor(a * px + c * py + e);
+      const row = Math.floor(b * px + d * py + f);
+      if (at < 0 || row < 0 || at >= mask.width || row >= mask.height) continue;
+      if (pixels[row * mask.width + at] === IN) seen[p] = 255;
+    }
+  }
+  return maskLevels(seen, width, height);
+}
 
 /** One axis of the view: which of the mask's pixels each of the screen's shows. */
 function axis(

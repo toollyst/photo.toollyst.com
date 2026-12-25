@@ -1,6 +1,8 @@
 import {
   type Area,
+  type AreaModify,
   type AreaShape,
+  type EdgeStroke,
   editRequest,
   type FieldPin,
   type FreeformPoint,
@@ -255,7 +257,10 @@ export function reframeStep(
 }
 
 /** Brush strokes (0–1 points, sizes in % of the shorter side) on their pixels. */
-function reframeStrokes(strokes: Stroke[], how: Reframe): Stroke[] {
+function reframeStrokes<Each extends Pick<Stroke, 'size' | 'points' | 'from'>>(
+  strokes: Each[],
+  how: Reframe,
+): Each[] {
   const scale = lengthScale(how, 'short');
   return strokes.map((stroke) => {
     const points: number[] = [];
@@ -274,12 +279,22 @@ function reframeStrokes(strokes: Stroke[], how: Reframe): Stroke[] {
   });
 }
 
-/** A selection's box on its pixels, not rounded: its edges are pixels' own, and a share cut short falls between them. */
+/** Pixels that are whole ones but for how numbers are kept. */
+const tidy = (pixels: number) => {
+  const whole = Math.round(pixels);
+  return Math.abs(pixels - whole) < 1e-6 ? whole : pixels;
+};
+
+/**
+ * A selection's box on its pixels, not rounded: its edges are pixels' own,
+ * and a share cut short falls between them. One on whole pixels stays on
+ * them: the crop gone, it is the very numbers it was.
+ */
 const pixelBox = ({ from, to, at }: Reframe, value: Rect): Rect => ({
-  x: (value.x * from.width + at.x) / to.width,
-  y: (value.y * from.height + at.y) / to.height,
-  width: (value.width * from.width) / to.width,
-  height: (value.height * from.height) / to.height,
+  x: (tidy(value.x * from.width) + at.x) / to.width,
+  y: (tidy(value.y * from.height) + at.y) / to.height,
+  width: tidy(value.width * from.width) / to.width,
+  height: tidy(value.height * from.height) / to.height,
 });
 
 /**
@@ -378,15 +393,53 @@ export function reframeArea(area: Area, how: Reframe): Area {
     })),
     feather: round(area.feather * lengthScale(how, 'short')),
     ...(area.modify
-      ? {
-          modify: area.modify.map((change) =>
-            change.within
-              ? { ...change, within: box(how, change.within) }
-              : change,
-          ),
-        }
+      ? { modify: area.modify.map((change) => reframeChange(change, how)) }
       : {}),
   };
+}
+
+/** Where the corner an edge was first refined from lies then; nothing once it is the picture's own. */
+function cornerIn(how: Reframe, now = { x: 0, y: 0 }) {
+  const { x, y } = pixelBox(how, { ...now, width: 0, height: 0 });
+  return x || y ? { corner: { x, y } } : {};
+}
+
+/** A change of a selection after the canvas changes size round it: its lengths, strokes and box as many pixels as they were. */
+function reframeChange(change: AreaModify, how: Reframe): AreaModify {
+  const scale = lengthScale(how, 'short');
+  const length = (share: number) => round(share * scale);
+  const within = change.within ? { within: pixelBox(how, change.within) } : {};
+  switch (change.kind) {
+    case 'expand':
+    case 'contract':
+    case 'border':
+    case 'smooth':
+      return { ...change, amount: length(change.amount), ...within };
+    case 'refine':
+      return { ...change, radius: length(change.radius), ...within };
+    case 'edge': {
+      const { corner, ...edge } = change;
+      return {
+        ...edge,
+        specks: length(edge.specks),
+        even: length(edge.even),
+        radius: length(edge.radius),
+        move: length(edge.move),
+        ...cornerIn(how, corner),
+        ...(edge.strokes
+          ? {
+              strokes: reframeStrokes<EdgeStroke & { from?: undefined }>(
+                edge.strokes,
+                how,
+              ),
+            }
+          : {}),
+        ...within,
+      };
+    }
+    default:
+      return { ...change, ...within };
+  }
 }
 
 /** Same size, top left kept: nothing moves. */

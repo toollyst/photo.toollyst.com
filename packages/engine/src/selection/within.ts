@@ -10,17 +10,26 @@ import type { Alpha } from '../style/alpha';
  * is as it was. A box side on the picture's edge does not fade. Pure.
  */
 
-/** Whole pixels of `rect` (0–1) on a picture, at least one each way. */
-function pixelBox(rect: Rect, width: number, height: number) {
-  const x0 = Math.max(0, Math.min(width - 1, Math.floor(rect.x * width)));
-  const y0 = Math.max(0, Math.min(height - 1, Math.floor(rect.y * height)));
+/**
+ * Whole pixels of `rect` (0–1) on a picture, at least one each way. `slack`:
+ * what a side may be past a pixel's edge, in pixels, and still be on it.
+ */
+function pixelBox(rect: Rect, width: number, height: number, slack: number) {
+  const x0 = Math.max(
+    0,
+    Math.min(width - 1, Math.floor(rect.x * width + slack)),
+  );
+  const y0 = Math.max(
+    0,
+    Math.min(height - 1, Math.floor(rect.y * height + slack)),
+  );
   const x1 = Math.max(
     x0 + 1,
-    Math.min(width, Math.ceil((rect.x + rect.width) * width)),
+    Math.min(width, Math.ceil((rect.x + rect.width) * width - slack)),
   );
   const y1 = Math.max(
     y0 + 1,
-    Math.min(height, Math.ceil((rect.y + rect.height) * height)),
+    Math.min(height, Math.ceil((rect.y + rect.height) * height - slack)),
   );
   return { x0, y0, x1, y1 };
 }
@@ -47,7 +56,8 @@ function cropBytes(
 /**
  * `alpha` with `change` made inside `within` only. `pixels` (RGBA the
  * alpha's size), when the change reads the picture, is cut to the same
- * part. `margin` and `soft` are pixels.
+ * part. `margin` and `soft` are pixels, and so is `slack` (`pixelBox`): a
+ * crop leaves a box a hair off its pixels.
  */
 export function changeWithin(
   alpha: Alpha,
@@ -56,6 +66,7 @@ export function changeWithin(
   margin: number,
   soft: number,
   change: (alpha: Alpha, pixels: Uint8ClampedArray | null) => Alpha,
+  slack = 0,
 ): Alpha {
   const { width, height } = alpha;
   // Wholly off the picture, as a crop may leave it, there is nothing to change.
@@ -67,7 +78,7 @@ export function changeWithin(
   ) {
     return alpha;
   }
-  const inner = pixelBox(within, width, height);
+  const inner = pixelBox(within, width, height, slack);
   const reach = Math.max(0, Math.ceil(margin));
   const outer = {
     x0: Math.max(0, inner.x0 - reach),

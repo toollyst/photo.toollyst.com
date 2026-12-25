@@ -1,5 +1,6 @@
-import { type AreaSources, areaCanvas } from '../render/area';
-import { maskBytes } from '../render/mask-bytes';
+import type { Size } from '../core/types';
+import { type AreaSources, areaAlpha, areaEdge } from '../render/area';
+import { edges } from '../render/area-edge';
 import type { PixelBytes } from '../render/protocol';
 import type { DrawOutline } from './serve';
 
@@ -7,15 +8,29 @@ import type { DrawOutline } from './serve';
 const none = () => {
   throw new Error('This selection looks at the photo.');
 };
-const NOTHING: AreaSources = { layer: none, under: none, status: () => {} };
+const sourcesOf = ({ width, height }: Size): AreaSources => ({
+  layer: none,
+  under: none,
+  status: () => {},
+  // What it is refined on is told by a picture's size alone.
+  picture: `${width}×${height}`,
+});
 
 /**
  * An area drawn from the picture's size alone (`isAreaAlone`) as a mask, a
- * byte a pixel: the very drawing the render worker makes of it.
+ * byte a pixel: the very drawing the render worker makes of it. Of the
+ * picture, such an area reads its size and nothing else.
  */
-export const drawOutline: DrawOutline = async (area, size) =>
-  // Of the picture, such an area reads its size and nothing else.
-  maskBytes(await areaCanvas(area, size as ImageBitmap, NOTHING));
+export const drawOutline: DrawOutline = {
+  mask: async (area, size, live) =>
+    new Uint8Array(
+      (await areaAlpha(area, size as ImageBitmap, { ...sourcesOf(size), live }))
+        .data,
+    ),
+  edge: (area, size, known) =>
+    areaEdge(area, size as ImageBitmap, sourcesOf(size), known),
+  kept: () => edges.bytes,
+};
 
 /** A picture's straight RGBA bytes. */
 export function pixelsOf(bitmap: ImageBitmap): PixelBytes {

@@ -1,4 +1,5 @@
 import {
+  type Affine,
   type AnswerJob,
   type Area,
   type AreaAsk,
@@ -11,9 +12,10 @@ import {
   type AreaShapeJob,
   type AreaTransform,
   AS_OPENED,
+  changeLooks,
   type FormValues,
   isVectorArea,
-  MAX_AREA_FEATHER,
+  mapArea,
   mapPath,
   newAreaModify,
   newAreaShape,
@@ -88,8 +90,8 @@ export const areaEdit = (
   result: true,
 });
 
-/** Shapes and changes that look at the picture (`Sampled`). */
-const LOOKING = new Set([
+/** Shapes that look at the picture (`Sampled`). */
+const LOOKING = new Set<string>([
   'subject',
   'sky',
   'people',
@@ -100,10 +102,15 @@ const LOOKING = new Set([
   'focus',
   'quick',
   'channel',
-  'grow',
-  'similar',
-  'refine',
 ]);
+
+/** Changes of a selection, by name: the rest are shapes. */
+const isChange = (value: AreaShape | AreaModify): value is AreaModify =>
+  value.kind in MODIFY_LABELS;
+
+/** Whether a shape or change looks at the picture: an edge only where it is found again. */
+const looksAt = (value: AreaShape | AreaModify): boolean =>
+  isChange(value) ? changeLooks(value) : LOOKING.has(value.kind);
 
 /**
  * A shape or change that looks at the picture (Subject, Color, Color Range,
@@ -142,7 +149,7 @@ export function sampledNow<T extends AreaShape | AreaModify>(
         onto: within(shape.onto),
       };
   }
-  if (!LOOKING.has(shape.kind)) return shape;
+  if (!looksAt(shape)) return shape;
   const looking = shape as T & { from?: string; upTo?: string };
   if (looking.from || looking.upTo) return shape;
   const top = photo.steps[zoneSpans(photo).layer[1] - 1];
@@ -200,28 +207,29 @@ export function selectArea(
   if (!now || change === 'replace') parts = [{ op: 'add', shape: normal }];
   else if (now.feather > 0 || now.invert || now.modify?.length) {
     parts = [
-      { op: 'add', shape: { kind: 'area', area: now } },
+      { op: 'add', shape: inside(now) },
       { op: change, shape: normal },
     ];
   } else parts = [...now.parts, { op: change, shape: normal }];
-  const area = normalizeArea({ parts, feather: 0, invert: false });
+  const area = normalizeArea({
+    parts,
+    feather: 0,
+    invert: false,
+    // What color it loses is the whole's, whatever is added to it.
+    decontaminate: change === 'replace' ? 0 : now?.decontaminate,
+  });
   return area ? areaEdit(photo, CHANGE_LABELS[change], area) : null;
 }
 
-/** Sets the selection's soft edge, in % of the picture's shorter side (0–50). */
-export function featherArea(
-  photo: PhotoDocument,
-  feather: number,
-): Edit<true> | null {
-  const now = photo.area;
-  if (!now) return null;
-  const area = normalizeArea({
-    ...now,
-    feather: Math.min(feather, MAX_AREA_FEATHER),
-  });
-  if (!area || area.feather === now.feather) return null;
-  return { ...areaEdit(photo, 'Feather selection', area), key: 'area:feather' };
-}
+/** A selection kept whole inside another, which has the color it loses. */
+const inside = ({ decontaminate: _, ...area }: Area): AreaShape => ({
+  kind: 'area',
+  area,
+});
+
+/** The shorter side of a picture, 0 when it isn't known. */
+export const shortOf = (frame: Size | undefined) =>
+  frame ? Math.min(frame.width, frame.height) : 0;
 
 const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
   expand: 'Expand selection',
@@ -231,6 +239,7 @@ const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
   grow: 'Grow selection',
   similar: 'Select similar',
   refine: 'Refine edge',
+  edge: 'Refine edge',
 };
 
 /**
@@ -242,18 +251,20 @@ const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
 export function modifyArea(
   photo: PhotoDocument,
   change: AreaModify,
+  frame?: Size,
 ): Edit<true> | null {
   const now = photo.area;
-  const normal = sampledNow(photo, newAreaModify(change));
+  const normal = sampledNow(photo, newAreaModify(change, shortOf(frame)));
   if (!now || !normal) return null;
   const whole = now.feather > 0 || now.invert;
   const area = normalizeArea(
     whole
       ? {
-          parts: [{ op: 'add', shape: { kind: 'area', area: now } }],
+          parts: [{ op: 'add', shape: inside(now) }],
           feather: 0,
           invert: false,
           modify: [normal],
+          decontaminate: now.decontaminate,
         }
       : { ...now, modify: [...(now.modify ?? []), normal] },
   );
@@ -320,6 +331,20 @@ export function transformSelection(
 ): Edit<true> | null {
   const now = photo.area;
   const area = now ? transformArea(now, transform, frame) : null;
+  return area ? areaEdit(photo, 'Transform selection', area) : null;
+}
+
+/**
+ * The selection as `from` was, through a map of 0–1 of the picture: a hand's
+ * moves add up in the map, and what it is drawn from is rounded once. Null
+ * without a selection.
+ */
+export function mapSelection(
+  photo: PhotoDocument,
+  from: Area,
+  matrix: Affine,
+): Edit<true> | null {
+  const area = photo.area ? mapArea(from, matrix) : null;
   return area ? areaEdit(photo, 'Transform selection', area) : null;
 }
 
@@ -439,6 +464,11 @@ function modifyJob(
     case 'similar':
     case 'refine':
       return lookingJob(photo, change);
+    case 'edge': {
+      if (changeLooks(change)) return lookingJob(photo, change);
+      const { from: _, upTo: __, ...edge } = change;
+      return edge;
+    }
     default:
       return change;
   }
@@ -496,7 +526,7 @@ export function areaLooks(
     at[`layer ${id}`] ??= aloneJobs(photo, id);
   };
   const look = (each: AreaShape | AreaModify) => {
-    if (!LOOKING.has(each.kind)) return;
+    if (!looksAt(each)) return;
     const { from, upTo } = each as { from?: string; upTo?: string };
     if (from) return alone(from);
     // All that shows is that by any name it was looked at.
@@ -803,14 +833,28 @@ export function maskValues(mask: AreaMask): FormValues {
   }
 }
 
+/** The color a new mask takes from along its edge (`maskDecontaminate`): the selection's own, not the mask's before it. */
+export const cleanedBy = (
+  { values }: Pick<Step, 'values'>,
+  decontaminate = 0,
+): FormValues =>
+  decontaminate || values.maskDecontaminate
+    ? { maskDecontaminate: decontaminate }
+    : {};
+
 /**
  * Gives layers `ids` (manual layers, or layers by group id) the selection
- * as their mask, in place of the one they had. One undo; the result is the
- * ids of the steps masked. Null when none can hold a mask.
+ * as their mask, in place of the one they had, with the color it loses
+ * along its edge (`decontaminate`). One undo; the result is the ids of the
+ * steps masked. Null when none can hold a mask.
  */
 export function maskWithArea(
   photo: PhotoDocument,
-  { ids, mask }: { ids: string[]; mask: AreaMask },
+  {
+    ids,
+    mask,
+    decontaminate,
+  }: { ids: string[]; mask: AreaMask; decontaminate?: number },
 ): Edit<string[]> | null {
   const targets = new Set(ids.flatMap((id) => maskStepOf(photo, id)?.id ?? []));
   if (!targets.size) return null;
@@ -819,7 +863,14 @@ export function maskWithArea(
     label: 'Mask from selection',
     steps: photo.steps.map((step) =>
       targets.has(step.id)
-        ? { ...step, values: { ...step.values, ...values } }
+        ? {
+            ...step,
+            values: {
+              ...step.values,
+              ...values,
+              ...cleanedBy(step, decontaminate),
+            },
+          }
         : step,
     ),
     selection: photo.selection,

@@ -12,16 +12,22 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  autoEdgeOf,
   BITMAP_TOOL,
+  beforeEdge,
   type CalcSource,
   calculations,
+  changeEdge,
   clearArea,
+  clearEdge,
   clipSourceId,
   clipTo,
   copyFlow,
   cropToSelectionFlow,
   deleteChannel,
+  type EdgeNow,
   type Edit,
+  edgeNow,
   eraseFlow,
   featherArea,
   fillFlow,
@@ -46,11 +52,14 @@ import {
 import {
   AREA_CHANNELS,
   AREA_RESHAPES,
+  type Area,
   type AreaModify,
   type AreaShape,
   areaModelItems,
   BLEND_MODES,
   CALC_BLENDS,
+  EDGE_BRUSHES,
+  EDGE_VALUES,
   getLayerSpec,
   MAX_SKEW,
   normalizeAreaShape,
@@ -60,6 +69,7 @@ import {
   PERSON_PARTS,
   type PersonPart,
   RANGE_PRESETS,
+  type Size,
   type Stroke,
 } from '@photo/engine';
 import { z } from 'zod';
@@ -262,29 +272,101 @@ function shapeOf(input: {
 
 /** A change from selection's input. */
 function changeOf(
-  action: AreaModify['kind'],
+  action: (typeof CHANGES)[number],
   amount: number | null,
-  refine: { smooth: number; contrast: number; shift: number } | null,
 ): AreaModify {
   switch (action) {
     case 'grow':
     case 'similar':
       return { kind: action, tolerance: amount ?? 32 };
-    case 'refine':
-      return {
-        kind: 'refine',
-        radius: amount ?? 1,
-        smooth: refine?.smooth ?? 0,
-        contrast: refine?.contrast ?? 0,
-        shift: refine?.shift ?? 0,
-      };
     default:
       if (!amount) throw new Error(`Give the amount to ${action} by.`);
       return { kind: action, amount };
   }
 }
 
-const CHANGES = [...AREA_RESHAPES, 'grow', 'similar', 'refine'] as const;
+const CHANGES = [...AREA_RESHAPES, 'grow', 'similar'] as const;
+
+/** The values of an edge refined, all of them left as they are unless given. */
+const EdgeInput = z
+  .object({
+    radius: z.number().min(0).optional().describe('As amount.'),
+    specks: z
+      .number()
+      .min(0)
+      .optional()
+      .describe('Smaller pieces and holes go.'),
+    even: z.number().min(0).optional().describe('Jagged edges evened.'),
+    contrast: z.number().min(0).max(100).optional(),
+    move: z.number().optional().describe('Out +, in −.'),
+    decontaminate: z
+      .number()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe('The old background taken from its colors, once a mask.'),
+    strokes: z
+      .array(
+        z.object({
+          brush: z
+            .enum(EDGE_BRUSHES)
+            .describe(
+              'find: the edge found again under it, farther each time (3 at most); add; take; back: as it was first.',
+            ),
+          size: z.number().positive().describe('Width.'),
+          points: z
+            .array(z.number())
+            .min(2)
+            .describe('x, y in turn, 0–1 of the image.'),
+        }),
+      )
+      .optional()
+      .describe('Painted on it, after those before.'),
+    clear: z.boolean().optional().describe('First back as it was.'),
+  })
+  .catchall(z.unknown());
+
+type EdgeInput = z.infer<typeof EdgeInput>;
+
+const noLiveMask = (layer: string) =>
+  `${layer} has no live mask: make one with select_area and mask.`;
+
+/** The photo with its selection's edge back as it was before it was refined. */
+function clearedEdge(photo: PhotoDocument): PhotoDocument {
+  const { area } = photo;
+  return area && clearEdge(photo)
+    ? { ...photo, area: beforeEdge(area) }
+    : photo;
+}
+
+/** What `refine` once took that means something else now. */
+const RENAMED = { smooth: 'even', shift: 'move' } as const;
+
+/** The values given to refine an edge with; those that suit how it was selected when none is. */
+function refinedBy(
+  amount: number | null,
+  given: EdgeInput | null,
+  area: Area,
+  frame: Size,
+): { values: Partial<EdgeNow>; auto: boolean } {
+  for (const [old, now] of Object.entries(RENAMED)) {
+    if (given && old in given) {
+      throw new Error(
+        `refine.${old} (a share of the radius) is now ${now}, a length: % of the image’s shorter side.`,
+      );
+    }
+  }
+  const values: Partial<EdgeNow> = {};
+  if (amount !== null) values.radius = amount;
+  for (const key of [...EDGE_VALUES, 'decontaminate'] as const) {
+    const value = given?.[key];
+    if (value !== undefined) values[key] = value;
+  }
+  if (given?.strokes?.length) values.strokes = given.strokes;
+  return Object.keys(values).length || given?.clear
+    ? { values, auto: false }
+    : { values: autoEdgeOf(area, frame), auto: true };
+}
 
 /** A Pixels step by its id, or the one on a layer given by its group id. */
 function pixelsStep(photo: PhotoDocument, id: string): string {
@@ -682,7 +764,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -692,6 +774,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .enum([
               'feather',
               ...CHANGES,
+              'refine',
               'transform',
               'invert',
               'deselect',
@@ -710,18 +793,9 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .max(255)
             .nullable()
             .describe('How much, as the action says.'),
-          refine: z
-            .object({
-              smooth: z.number().min(0).max(100),
-              contrast: z.number().min(0).max(100),
-              shift: z
-                .number()
-                .min(-100)
-                .max(100)
-                .describe('Edge in − or out +.'),
-            })
-            .nullable()
-            .describe('refine: smooth, contrast, shift edge.'),
+          refine: EdgeInput.nullable().describe(
+            'refine: only what is to change.',
+          ),
           box: z
             .array(z.number())
             .length(4)
@@ -803,43 +877,88 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
         const { document } = photo;
         const ports = deps.ports(context, photo.id);
         const say = () => NOTHING;
+        const [x, y, width, height] = box ?? [];
+        const within = box ? { x, y, width, height } : undefined;
         switch (action) {
           case 'feather':
             return edit(context, photo.id, (now) =>
-              featherArea(now, amount ?? nothing()),
+              featherArea(now, amount ?? nothing(), ports.frame),
             );
+          case 'refine': {
+            const mask = layer ? liveMaskOf(document, layer) : null;
+            if (layer && !mask) throw new Error(noLiveMask(layer));
+            const area = mask ?? document.area ?? nothing();
+            const { values, auto } = refinedBy(
+              amount,
+              refine,
+              area,
+              ports.frame,
+            );
+            const said = auto ? () => ({ auto: values }) : undefined;
+            if (layer || within) {
+              const change = {
+                kind: 'edge',
+                ...values,
+                ...(within ? { within } : {}),
+              } as AreaModify;
+              return layer
+                ? edit(
+                    context,
+                    photo.id,
+                    (now) => modifyMask(now, layer, change, ports.frame),
+                    said,
+                  )
+                : edit(
+                    context,
+                    photo.id,
+                    (now) => modifyArea(now, change, ports.frame),
+                    said,
+                  );
+            }
+            return edit(
+              context,
+              photo.id,
+              (now) => {
+                const from = refine?.clear ? clearedEdge(now) : now;
+                const { strokes, ...rest } = values;
+                const made = changeEdge(
+                  from,
+                  strokes
+                    ? {
+                        ...rest,
+                        strokes: [
+                          ...edgeNow(from.area ?? nothing()).strokes,
+                          ...strokes,
+                        ],
+                      }
+                    : rest,
+                  ports.frame,
+                );
+                return made ?? (from === now ? null : clearEdge(now));
+              },
+              said,
+            );
+          }
           case 'expand':
           case 'contract':
           case 'border':
           case 'smooth':
           case 'grow':
-          case 'similar':
-          case 'refine': {
+          case 'similar': {
             const change: AreaModify = {
-              ...changeOf(action, amount, refine),
-              ...(box
-                ? {
-                    within: {
-                      x: box[0],
-                      y: box[1],
-                      width: box[2],
-                      height: box[3],
-                    },
-                  }
-                : {}),
+              ...changeOf(action, amount),
+              ...(within ? { within } : {}),
             };
             if (layer) {
               if (!liveMaskOf(document, layer)) {
-                throw new Error(
-                  `${layer} has no live mask: make one with select_area and mask.`,
-                );
+                throw new Error(noLiveMask(layer));
               }
               return edit(context, photo.id, (now) =>
-                modifyMask(now, layer, change),
+                modifyMask(now, layer, change, ports.frame),
               );
             }
             return edit(context, photo.id, (now) =>
-              now.area ? modifyArea(now, change) : nothing(),
+              now.area ? modifyArea(now, change, ports.frame) : nothing(),
             );
           }
           case 'transform':

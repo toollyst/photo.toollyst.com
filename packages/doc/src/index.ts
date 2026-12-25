@@ -81,9 +81,9 @@ export {
   definePattern,
   eraseInArea,
   erasePlan,
-  featherArea,
   fillArea,
   invertArea,
+  mapSelection,
   maskValues,
   maskWithArea,
   modifyArea,
@@ -95,6 +95,20 @@ export {
   strokeBand,
   transformSelection,
 } from './area';
+export {
+  autoEdgeOf,
+  beforeEdge,
+  changeEdge,
+  clearEdge,
+  type EdgeNow,
+  edgeKept,
+  edgeNow,
+  edgePicture,
+  featherArea,
+  isEdgeRefined,
+  isEdgeReshaped,
+  paintEdge,
+} from './area-edge';
 export {
   type Arrangement,
   type ArrangeOptions,

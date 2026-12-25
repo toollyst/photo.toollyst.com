@@ -7,9 +7,10 @@ import {
   newAreaShape,
   normalizeArea,
   normalizeAreaShape,
+  type Size,
 } from '@photo/engine';
 
-import type { AreaChange } from './area';
+import { type AreaChange, cleanedBy, shortOf } from './area';
 import { drawsOnTop } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
@@ -245,6 +246,7 @@ const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
   grow: 'Grow mask',
   similar: 'Mask similar',
   refine: 'Refine mask edge',
+  edge: 'Refine mask edge',
 };
 
 /**
@@ -260,10 +262,11 @@ export function modifyMask(
   photo: PhotoDocument,
   id: string,
   change: AreaModify,
+  frame?: Size,
 ): Edit<string> | null {
   const step = target(photo, id);
   const now = step ? liveMaskOf(photo, step.id) : null;
-  const normal = newAreaModify(change);
+  const normal = newAreaModify(change, shortOf(frame));
   if (!step || !now || !normal) return null;
   const live = liveSampled(
     photo,
@@ -323,6 +326,18 @@ export function liveMaskFromSelection(
       ...(area.modify ? { modify } : {}),
     });
   };
-  const area = live(photo.area);
-  return area ? withMask(photo, step, area, 'Mask from selection') : null;
+  // The color it loses is the mask's own.
+  const { decontaminate, ...selected } = photo.area;
+  const area = live(selected);
+  return area
+    ? withMask(
+        photo,
+        {
+          ...step,
+          values: { ...step.values, ...cleanedBy(step, decontaminate) },
+        },
+        area,
+        'Mask from selection',
+      )
+    : null;
 }

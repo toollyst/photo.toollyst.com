@@ -6,6 +6,7 @@ import type { BandShare } from '../layers/mixer/bands';
 import type { PixelBox } from '../retouch/pixels';
 import type { AnswerJob } from '../selection/answers';
 import type { CalcBlend } from '../selection/calculations';
+import type { Laying, PaintedTile } from '../selection/edging/strokes';
 import type { CanvasLimit } from './canvas';
 import type { PdfX } from './export/pdf-file';
 
@@ -131,7 +132,9 @@ export type AreaShapeJob =
 /** A change of the selection so far, as the worker makes it (`AreaModify`). */
 export type AreaModifyJob =
   | Extract<AreaModify, { amount: number }>
-  | Looking<Extract<AreaModify, { kind: 'grow' | 'similar' | 'refine' }>>;
+  | Looking<
+      Extract<AreaModify, { kind: 'grow' | 'similar' | 'refine' | 'edge' }>
+    >;
 
 /** An area selection's shapes, soft edge and inversion, as the worker draws them. */
 export type AreaDraw = {
@@ -179,6 +182,28 @@ export type MaskBytes = {
   width: number;
   height: number;
   data: Uint8Array<ArrayBuffer>;
+};
+
+/** What a selection's edge is refined on, and what is painted on it: bytes, handed over. */
+export type PaintedEdge = Size & {
+  /** The mask before any of it, by name. */
+  name: string;
+  /** Where the picture lies in the one it was first refined on. */
+  at: Laying;
+  /** That mask, a byte a pixel; null: the one already known. */
+  first: Uint8Array<ArrayBuffer> | null;
+  /** How many of its strokes, from the first, are on it. */
+  laid: number;
+  /** By tile (`selection/edging/strokes.ts`), but for those already known. */
+  tiles: Map<number, PaintedTile>;
+  /** Every tile painted, by name: one of the same name is the same. */
+  names: Map<number, number>;
+};
+
+/** What of a `PaintedEdge` is at hand already. */
+export type KnownEdge = {
+  name: string;
+  tiles: ReadonlyMap<number, number>;
 };
 
 export type StepReport = {
@@ -410,8 +435,29 @@ export type WorkerRequest =
    * replies with an AreaReport, or null when the area is empty.
    */
   | { type: 'area'; id: number; photoId: string; area: AreaJob }
-  /** The same as bytes, no file made (`MaskBytes`, handed over): what the line round it is drawn from. */
-  | { type: 'area-mask'; id: number; photoId: string; area: AreaJob }
+  /**
+   * The same as bytes, no file made (`MaskBytes`, handed over): what the
+   * line round it is drawn from. `of`: by whom it is asked again and again
+   * (the photo's own line, a proposal's): one asked for later leaves the one
+   * before where it is (`area-leave`: none is wanted). `progress` says how many strokes on its edge were found
+   * again, of how many ("3/20").
+   */
+  | {
+      type: 'area-mask';
+      id: number;
+      photoId: string;
+      area: AreaJob;
+      of?: string;
+    }
+  | { type: 'area-leave'; photoId: string; of: string }
+  /** What an area's edge is refined on, and what is painted on it: a `PaintedEdge`, handed over. */
+  | {
+      type: 'area-edge';
+      id: number;
+      photoId: string;
+      area: AreaJob;
+      known?: KnownEdge;
+    }
   /**
    * What the picture an area would look at says of a place on it
    * (`selection/answers.ts`), after the run in progress: an `AreaAnswer`.

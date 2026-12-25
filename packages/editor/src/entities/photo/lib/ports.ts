@@ -18,6 +18,7 @@ import {
   isTraceStopped,
   type MaskBytes,
   outlineText,
+  type PaintedEdge,
   PEOPLE_SIDE,
   renderEngine,
   type StopSignal,
@@ -149,12 +150,30 @@ export async function areaPixels(
 export async function areaBytes(
   photoId: string,
   document: Parameters<typeof areaJob>[0],
+  options?: Parameters<typeof renderEngine.areaMask>[2],
 ): Promise<MaskBytes> {
   const photo = usePhotoStore.getState().photos[photoId];
   const job = areaJob(document);
   if (!photo || !job) throw new Error('Nothing is selected.');
   void renderEngine.open(photoId, photo.source.blob);
-  return renderEngine.areaMask(photoId, job);
+  return renderEngine.areaMask(photoId, job, options);
+}
+
+/**
+ * What the edge of `document`'s selection is refined on, and what is painted
+ * on it, in the render worker, but for what is `known`: what a hand on it is
+ * followed by.
+ */
+export async function areaEdge(
+  photoId: string,
+  document: Parameters<typeof areaJob>[0],
+  known?: Parameters<typeof renderEngine.areaEdge>[2],
+): Promise<PaintedEdge> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const job = areaJob(document);
+  if (!photo || !job) throw new Error('Nothing is selected.');
+  void renderEngine.open(photoId, photo.source.blob);
+  return renderEngine.areaEdge(photoId, job, known);
 }
 
 /** What the photo's picture says of a place on it (`renderEngine.answer`), as it is calculated now. */

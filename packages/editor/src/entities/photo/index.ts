@@ -54,6 +54,7 @@ export { pictureWith } from './lib/picture-with';
 export {
   areaAnswer,
   areaBytes,
+  areaEdge,
   areaPixels,
   commitFlow,
   type FlowOutcome,

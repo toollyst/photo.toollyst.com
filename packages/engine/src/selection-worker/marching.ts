@@ -1,4 +1,10 @@
-import { type EdgeView, edgeOf, type MaskLevels } from '../selection/edge';
+import {
+  type EdgeView,
+  edgeOf,
+  type MaskLevels,
+  mappedMask,
+  onScreen,
+} from '../selection/edge';
 
 /*
  * Selection worker only. The line round a selection on the stage: black
@@ -69,7 +75,9 @@ export class Marching {
     const context = this.contexts[on];
     const edge = new OffscreenCanvas(width, height);
     const pixels = new Uint32Array(width * height);
-    const line = edgeOf(mask, view);
+    const line = view.map
+      ? edgeOf(mappedMask(mask, view), onScreen(view))
+      : edgeOf(mask, view);
     for (let i = 0; i < line.length; i++) if (line[i]) pixels[i] = 0xff000000;
     contextOf(edge).putImageData(
       new ImageData(new Uint8ClampedArray(pixels.buffer), width, height),
