@@ -234,6 +234,21 @@ describe('3D', () => {
       255, 255, 255,
     ]);
   });
+
+  it('revolves an outline of 3,000 points: every one of its 144,000 faces', () => {
+    // As many as this were spread into one call's arguments, and none drawn.
+    const many: PathData = [
+      {
+        closed: true,
+        points: Array.from({ length: 3000 }, (_, i) => {
+          const turn = (i / 3000) * 2 * Math.PI;
+          return { x: 50 * Math.cos(turn), y: 50 * Math.sin(turn) };
+        }),
+      },
+    ];
+    const faces = threeDFaces(many, SIZE, { ...FLAT, kind: 'revolve' });
+    expect(faces).toHaveLength(144_000);
+  });
 });
 
 describe('3D extrude, twisted and tapered', () => {

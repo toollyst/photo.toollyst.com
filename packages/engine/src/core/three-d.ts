@@ -691,18 +691,18 @@ export function threeDScene(
           return [axis + r * Math.cos(angle), p.y, r * Math.sin(angle)];
         });
       });
-      const quads: Vec[][] = [];
       for (let s = 0; s < steps; s++) {
         for (let i = 0; i + 1 < profile.length; i++) {
-          quads.push([
-            rings[s][i],
-            rings[s][i + 1],
-            rings[s + 1][i + 1],
-            rings[s + 1][i],
+          solids.push([
+            [
+              rings[s][i],
+              rings[s][i + 1],
+              rings[s + 1][i + 1],
+              rings[s + 1][i],
+            ],
           ]);
         }
       }
-      solids.push(...quads.map((quad) => [quad]));
     }
   } else if (settings.kind === 'inflate') {
     const closed = loops
@@ -710,7 +710,8 @@ export function threeDScene(
       .map((loop) => loop.points);
     const { solids: puffed, back, front } = inflateSolids(closed, settings);
     if (front) surface = { flat: closed, z: front };
-    solids.push(...puffed);
+    // One at a time: thousands of faces are more than a call takes.
+    for (const solid of puffed) solids.push(solid);
     if (back) {
       solids.push(back);
       caps.set(back, -1);
