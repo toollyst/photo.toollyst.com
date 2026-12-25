@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import {
   callTool,
+  closingAsks,
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
@@ -25,14 +26,6 @@ const showing = (page: Page) => page.locator('[data-studio]');
 /** Recent off on this device, before the page loads. */
 const recentOff = (page: Page) =>
   page.addInitScript(() => localStorage.setItem('toollyst:works', 'off'));
-
-/** Whether closing the tab now would ask first (the page's beforeunload). */
-const closingAsks = (page: Page) =>
-  page.evaluate(() => {
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  });
 
 /** How many works Recent keeps. */
 const keptWorks = async (page: Page) =>

@@ -1230,6 +1230,17 @@ export async function expectNoCutText(page: Page, where = '') {
   expect.soft(problems, `cut-off text ${where}`).toEqual([]);
 }
 
+/**
+ * Whether closing the tab now would ask first (the page's beforeunload): an
+ * edit still to be written is one reason.
+ */
+export const closingAsks = (page: Page) =>
+  page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+
 /* ---------- layout stability ---------- */
 
 /** Waits for transitions to end; endless ones like spinners are skipped. */

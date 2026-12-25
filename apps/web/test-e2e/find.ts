@@ -29,11 +29,14 @@ export async function openThings(
   page: Page,
   {
     items = ['cutout', 'sky', 'depth', 'objects', 'people'],
+    faces = FACES,
     path,
     scale = 1,
     ...stands
   }: {
     items?: readonly string[];
+    /** The people found; `[]`: nobody is in the photo. */
+    faces?: typeof FACES;
     path?: string;
     scale?: number;
     hold?: Partial<Record<FoundModel, number>>;
@@ -41,7 +44,7 @@ export async function openThings(
   } = {},
 ) {
   const models = await standInFoundModels(page, stands);
-  await stubFaceModel(page, FACES);
+  await stubFaceModel(page, faces);
   await keepModels(page, keptFinders(items));
   await start(page, path);
   await modelsKept(page);

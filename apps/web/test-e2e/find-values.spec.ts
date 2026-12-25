@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { areaStage, onScreen, take, type XY } from './area-draw';
+import { areaStage, blank, onScreen, take, undoOn, type XY } from './area-draw';
 import { addLayer, call, exported } from './engine/agent';
 import {
   expectTitle,
@@ -16,7 +16,7 @@ import {
   THINGS_SIZE,
   takeFinder,
 } from './find';
-import { callTool, expect, settle, test, ui } from './fixtures';
+import { callTool, closingAsks, expect, settle, test, ui } from './fixtures';
 import { edgeThere, maskOf, selectArea, selectedNow } from './selection';
 import { THINGS } from './things';
 
@@ -51,16 +51,35 @@ test('people: by the list or on the photo, one or everyone, whole or in parts, a
   await openThings(page);
   await takeFinder(page, 'select-people');
   await expect(person(page, 1)).toBeVisible();
-  // The numbers an agent reads.
-  const scene = (await call(page, 'get_scene', { photoId: null })) as {
-    people?: { box: number[] }[];
+  // The people an agent is told of are the list's, by the same numbers.
+  const scene = (await call(page, 'get_scene', {
+    photoId: null,
+    people: true,
+  })) as { people: { person: number; box: Record<string, number> }[] };
+  expect(scene.people.map(({ person }) => person)).toEqual([1, 2]);
+  await expect(column(page).locator('[data-person]')).toHaveCount(3);
+  const [width, height] = THINGS_SIZE;
+  const expectPerson = (number: number, picked: number[] | null = null) => {
+    const { box } = scene.people[number - 1];
+    const sides = [
+      box.x * width,
+      box.y * height,
+      box.width * width,
+      box.height * height,
+    ];
+    for (const [i, side] of sides.entries()) {
+      expect(
+        Math.abs((picked?.[i] ?? 0) - side),
+        `person ${number}: ${picked}, ${sides}`,
+      ).toBeLessThanOrEqual(2);
+    }
   };
-  expect(scene.people?.length ?? 2).toBe(2);
 
   await person(page, 2).click();
   await expectTitle(page, 'Person');
   await edgeThere(page);
   const second = await maskOf(page);
+  expectPerson(2, second?.box);
   const agents = { kind: 'people', people: { person: 2, parts: null } };
   expect(await byAgent(page, agents)).toBe(second?.digest);
 
@@ -68,7 +87,9 @@ test('people: by the list or on the photo, one or everyone, whole or in parts, a
   await press(page, [180, 330]);
   await expect(person(page, 1)).toHaveAttribute('aria-pressed', 'true');
   await edgeThere(page);
-  const digests = [(await maskOf(page))?.digest];
+  const first = await maskOf(page);
+  expectPerson(1, first?.box);
+  const digests = [first?.digest];
   for (const [name, parts] of [
     ['hair', ['hair']],
     ['lips', ['hair', 'lips']],
@@ -90,6 +111,22 @@ test('people: by the list or on the photo, one or everyone, whole or in parts, a
   await edgeThere(page);
   const all = await maskOf(page);
   expect(all?.box?.[2]).toBeGreaterThan((second?.box?.[2] ?? 0) + 100);
+});
+
+test('nobody in the photo is said, in the list and by a press, and nothing is selected', async ({
+  page,
+}) => {
+  await openThings(page, { faces: [] });
+  await takeFinder(page, 'select-people');
+  await readThere(page);
+  await expect(column(page).getByRole('status')).toContainText(
+    'No person was found.',
+  );
+  await expect(column(page).locator('[data-person]')).toHaveCount(0);
+  await press(page, [180, 330]);
+  await expect(page.getByText('No person was found there')).toBeVisible();
+  expect(await selectedNow(page)).toBeUndefined();
+  await expect(undoOn(page)).toBeDisabled();
 });
 
 test('a color: joined or everywhere, and the ready ones by a press', async ({
@@ -344,9 +381,25 @@ test('pressed before the paint has come: only the line is there, however late th
   await paintedThere(page);
 });
 
+/** Counts the files the page writes on the device; call before it opens. */
+async function countWrites(page: Page) {
+  await page.addInitScript(() => {
+    const host = window as unknown as { __writes: number };
+    host.__writes = 0;
+    const write = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = function (options) {
+      host.__writes++;
+      return write.call(this, options);
+    };
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { __writes: number }).__writes);
+}
+
 test('from one thing to the next there is no frame without paint, and it touches nothing of the photo', async ({
   page,
 }) => {
+  const writes = await countWrites(page);
   await openThings(page);
   // As an agent looks at it.
   const looked = async () =>
@@ -367,6 +420,9 @@ test('from one thing to the next there is no frame without paint, and it touches
   await readThere(page);
   await hover(page, THINGS.ball.at);
   await paintedThere(page);
+  // Its work is kept as it opened, and nothing waits to be written.
+  await expect.poll(() => closingAsks(page)).toBe(false);
+  const written = await writes();
   await page.evaluate(() => {
     const host = window as unknown as { __bare: number; __frames: number };
     Object.assign(host, { __bare: 0, __frames: 0 });
@@ -395,6 +451,8 @@ test('from one thing to the next there is no frame without paint, and it touches
   });
   expect(frames).toBeGreaterThan(50);
   expect(bare).toBe(0);
+  expect(await closingAsks(page)).toBe(false);
+  expect(await writes()).toBe(written);
   expect(
     await call(page, 'get_photo', { photoId: null, detail: 'layers' }),
   ).toEqual(before.photo);
@@ -406,21 +464,35 @@ test('from one thing to the next there is no frame without paint, and it touches
   expect((await exported(page)).base64).toBe(before.file);
   expect(await looked()).toEqual(before.looked);
 
-  // Off the photo, with the switch off and on another photo, there is none.
+  // Off the photo and with the switch off, there is none.
   const [left, top] = await onScreen(page, THINGS_SIZE, [-30, 200]);
   await page.mouse.move(left, top);
   await expect(paintedOn(page)).toHaveAttribute('data-painted', 'none');
   await hover(page, THINGS.ball.at);
   await paintedThere(page);
-  await column(page)
-    .getByRole('switch', { name: 'Paint before you press' })
-    .click();
+  const paints = column(page).getByRole('switch', {
+    name: 'Paint before you press',
+  });
+  await paints.click();
   await hover(page, THINGS.shirt.at);
   await page.waitForTimeout(400);
   await expect(paintedOn(page)).toHaveAttribute('data-painted', 'none');
-  // It still picks.
+  // It still picks, and that is written.
   await press(page, THINGS.ball.at);
   await expectTitle(page, 'Object');
+  await expect.poll(writes).toBeGreaterThan(written);
+
+  // Nor on another photo gone on to from under it, wherever the pointer is.
+  await paints.click();
+  await hover(page, THINGS.shirt.at);
+  await paintedThere(page);
+  await blank(page, ...THINGS_SIZE);
+  await settle(page);
+  for (const place of [THINGS.shirt.at, THINGS.ball.at]) {
+    await hover(page, place);
+    await page.waitForTimeout(400);
+    await expect(paintedOn(page)).toHaveAttribute('data-painted', 'none');
+  }
 });
 
 for (const [name, background, ink] of [

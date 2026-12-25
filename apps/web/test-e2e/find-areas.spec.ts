@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 
-import { onScreen, photoBox, pull, title, undoOn, type XY } from './area-draw';
+import {
+  blank,
+  onScreen,
+  photoBox,
+  pull,
+  title,
+  undoOn,
+  type XY,
+} from './area-draw';
 import { addLayer, call } from './engine/agent';
 import {
   expectTitle,
@@ -229,6 +237,28 @@ test.describe('its models', () => {
     await downloads.come(1);
     await expect(page.getByText('Ready to select by depth')).toBeVisible();
     expect((await selectedNow(page))?.shapes).toBe('rect');
+  });
+
+  test('come though another photo was gone on to: said, and nothing is selected on either', async ({
+    page,
+  }) => {
+    const downloads = await standInDownloads(page);
+    await openThings(page, { items: [] });
+    await page.keyboard.press('m');
+    await finder(page, 'sky').click();
+    const card = modelsCard(page);
+    await card.getByRole('button', { name: 'Download' }).click();
+    await downloads.come(0.2);
+    await expect(card).toContainText('of 167.8 MB');
+    await blank(page, 300, 200);
+    await settle(page);
+    // It wasn't stopped: the rest of the same file comes.
+    await downloads.come(1);
+    await expect(page.getByText('Ready to find the sky')).toBeVisible();
+    expect(await downloads.asked()).toBe(1);
+    await page.waitForTimeout(500);
+    expect(await selectedOnEach(page)).toEqual([false, false]);
+    await expect(undoOn(page)).toBeDisabled();
   });
 
   test('stopped, without a network, or with no room on the disk: said, and nothing else happens', async ({
