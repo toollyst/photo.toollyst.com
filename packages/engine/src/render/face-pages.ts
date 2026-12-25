@@ -44,20 +44,28 @@ export type FacePage = {
 
 /**
  * A page's side in pixels, the pixels a cell of its own costs (a box's
- * drawing against the blending of its pixels, on a Mac: the same record,
- * 2), and the side of the tiles hidden faces are found by (null: by how
- * many faces there are, `tileFor`).
+ * drawing against the blending of its pixels, on a Mac:
+ * docs/build/items/E-22.md, 2), and the side of the tiles hidden faces are
+ * found by; the two sides null: by how many faces there are (`sidesFor`).
  */
-export type FacePaging = { side: number; join: number; tile: number | null };
-const USUAL: FacePaging = { side: 4096, join: 4096, tile: null };
+export type FacePaging = {
+  side: number | null;
+  join: number;
+  tile: number | null;
+};
+const USUAL: FacePaging = { side: null, join: 4096, tile: null };
 
 /**
- * The side of the tiles hidden faces are found by, in pixels. Smaller ones
- * find more hidden and cut what shows into more cells: with tens of
- * thousands of faces, nearly all behind others and few pixels across, that
- * is a quarter of the time less (96,000 at 24 MP on a Mac).
+ * A page's side and a tile's, in pixels, for so many faces. The numbers a
+ * canvas places a corner by are finer the smaller it is, so on a page of
+ * 2,048 px half as many edge pixels come out otherwise than with the face
+ * drawn alone as on one of 4,096, and as fast. Tens of thousands of faces,
+ * nearly all behind others and few pixels across, fill hundreds of pages,
+ * each a copy and a pass: larger pages then, and smaller tiles, which find
+ * more hidden (96,000 faces at 24 MP on a Mac: 0.8 s, 1.2 on small pages).
  */
-const tileFor = (faces: number) => (faces > 20_000 ? 16 : 32);
+const sidesFor = (faces: number) =>
+  faces > 20_000 ? { side: 4096, tile: 16 } : { side: 2048, tile: 32 };
 
 let paging: FacePaging = USUAL;
 
@@ -111,10 +119,13 @@ export function drawFacePages(
   size: Size,
   lay: (page: FacePage) => void,
 ) {
-  const { side, join, tile } = paging;
+  const usual = sidesFor(faces.length);
+  const { join } = paging;
+  const side = paging.side ?? usual.side;
+  const tile = paging.tile ?? usual.tile;
   const hair = faces.reduce((most, face) => Math.max(most, face.hair), 0);
   const shown = shownCells(flatFaces(faces, transform), size, {
-    tile: tile ?? tileFor(faces.length),
+    tile,
     join,
     reach: (hair / 2) * affineStretch(transform),
   });
