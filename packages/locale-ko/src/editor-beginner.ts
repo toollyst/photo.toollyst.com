@@ -92,7 +92,7 @@ export const editorBeginner: Messages = {
   'Paint back': '되살리기',
   'Painted from': '되살릴 때',
   'Painted from: {name}': '되살릴 때: {name}',
-  'How the history brush works': '기록 붓 쓰는 법',
+  'How the history brush works': '기록 브러시 쓰는 법',
   'Paint where the photo should be as it was. Erase takes that back.':
     '그때로 되돌릴 곳을 칠하세요. 지우기로 거둬들입니다.',
   'Paint where the photo should be as it was then. It goes on a layer of its own, so hiding that shows the photo as it is.':

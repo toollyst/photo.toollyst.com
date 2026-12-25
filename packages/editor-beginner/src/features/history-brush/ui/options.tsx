@@ -21,7 +21,7 @@ import {
   BrushIcon,
   ChevronDownIcon,
   EraserIcon,
-  HistoryIcon,
+  ImageIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
 import { useId } from 'react';
@@ -68,7 +68,7 @@ function PaintedFrom({
           )
         }
       >
-        <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
+        <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
         {brief ? null : (
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             {name}

@@ -234,7 +234,7 @@ export function BeginnerEditor({
             ))}
             {phone && !strip ? (
               // Where the strip's own button was, which hid it.
-              <div className="absolute top-0 right-2 z-10 flex h-10 items-center">
+              <div className="absolute top-0 right-2 z-10 flex">
                 <StripButton photoId={current} />
               </div>
             ) : null}

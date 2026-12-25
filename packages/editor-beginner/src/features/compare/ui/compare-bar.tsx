@@ -41,9 +41,9 @@ import {
 import { MomentItems } from '../../../shared/ui/moment-menu';
 import { COMPARE_KEYS } from '../model/keys';
 
-/** A finger's 44 px, past a bar that keeps clear of the photo. */
+/** A finger's 44 px, past a bar that keeps clear of the photo: more of them below it, as a phone has no more room over it. */
 const FINGER =
-  'relative pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 pointer-coarse:min-w-11 pointer-coarse:min-h-0';
+  'relative pointer-coarse:after:absolute pointer-coarse:after:-top-1.75 pointer-coarse:after:-bottom-2.75 pointer-coarse:after:inset-x-0 pointer-coarse:min-w-11 pointer-coarse:min-h-0';
 
 /** A name in the bar this long at the most: it is whole on the picture and in the menu. */
 const NAME = 22;

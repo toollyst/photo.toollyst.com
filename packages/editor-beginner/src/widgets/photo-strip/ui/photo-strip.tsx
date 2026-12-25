@@ -167,8 +167,10 @@ export function StripButton({ photoId }: { photoId: string }) {
   if (tabs.length < 2 || shown) return null;
   const at = `${tabs.indexOf(photoId) + 1}/${tabs.length}`;
   const label = t('Open photos, {at}', { at });
+  // Over a phone's photo it is on the line of the name, 40 px high: a finger's
+  // 44 begin at its top.
   const look =
-    'relative px-2 whitespace-nowrap tabular-nums text-muted-foreground max-sm:min-w-11 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5';
+    'px-2 whitespace-nowrap tabular-nums text-muted-foreground max-sm:h-10 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:pointer-coarse:pb-1';
   if (!low) {
     return (
       <Button

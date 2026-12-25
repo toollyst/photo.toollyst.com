@@ -382,7 +382,7 @@ export const features: Messages = {
   'Visualize spots': '얼룩 시각화',
   'Shows dust and specks in the even parts of the photo, and where they are, to heal.':
     '사진의 고른 부분에 있는 먼지와 얼룩을 보여 주고, 고칠 수 있게 그 자리를 알려 줍니다.',
-  'History brush': '작업 내역 브러시',
+  'History brush': '기록 브러시',
   'Paints back the picture as it was in a snapshot, or as the photo was opened, on a layer of its own.':
     '스냅숏 때의 그림이나 처음 연 그림을 칠해서 되살립니다. 새 레이어에 그립니다.',
   'Crop to selection': '선택으로 자르기',
