@@ -450,6 +450,84 @@ async function held(name: string, w: number, h: number, runs: number) {
   };
 }
 
+/** The engine's time by the side of the tiles hidden faces are found by, and by what a box of its own is taken to cost. */
+async function grid(name: string, w: number, h: number, runs: number) {
+  const device = await gpuDevice();
+  const out: any = {};
+  const ways = [32, 16].flatMap((tile) =>
+    [4096, 8192, 2048].map((join) => ({ tile, join })),
+  );
+  const draw = await drawingOf(name, w, h);
+  const once = async () => {
+    const s = now();
+    const p = picture(device, w, h, draw, false);
+    const said = now() - s;
+    await device.queue.onSubmittedWorkDone();
+    closePicture(device, p);
+    return [Math.round(said), Math.round(now() - s)];
+  };
+  await once();
+  // By turns, so a slow moment is no one's alone.
+  for (let run = 0; run < runs; run++) {
+    for (const way of ways) {
+      pageFaces(way);
+      (out[`${way.tile} ${way.join}`] ??= []).push(await once());
+    }
+  }
+  pageFaces(null);
+  for (const key of Object.keys(out)) {
+    const middle = (k: number) =>
+      out[key]
+        .map((each: number[]) => each[k])
+        .sort((a: number, b: number) => a - b)[runs >> 1];
+    out[key] =
+      `said ${middle(0)}, all ${middle(1)} (${out[key].map((each: number[]) => each[1]).join(' ')})`;
+  }
+  return { name, w, ...out };
+}
+
+/** One page of a row on its own: its canvas drawn and copied, waited for (criterion 7: the copies the engine asks for are timed with no submit). */
+async function pageAlone(name: string, w: number, h: number) {
+  const device = await gpuDevice();
+  const draw = await drawingOf(name, w, h);
+  const took: number[] = [];
+  let pages = 1;
+  for (let page = 0; page < Math.min(pages, 12); page++) {
+    let from = 0;
+    let texture: any = null;
+    draw(
+      {
+        faces(faces: any, t: any) {
+          let k = 0;
+          drawFacePages(faces, t, { width: w, height: h }, (drawn) => {
+            if (k++ !== page) return;
+            texture = device.createTexture({
+              size: [drawn.width, drawn.height],
+              format: 'rgba8unorm',
+              usage: 2 | 4 | 16,
+            });
+            from = now();
+            device.queue.copyExternalImageToTexture(
+              { source: drawn.canvas },
+              { texture, premultipliedAlpha: true },
+              [drawn.width, drawn.height],
+            );
+          });
+          pages = k;
+          return true;
+        },
+        picture() {},
+        paint() {},
+      } as any,
+      new CoverCanvas(w, h),
+    );
+    await device.queue.onSubmittedWorkDone();
+    took.push(tenth(now() - from));
+    texture?.destroy();
+  }
+  return { name, w, pages, 'each alone, ms': took };
+}
+
 /** The same for a built-in pattern's largest repeat. */
 async function patterned(w: number, h: number) {
   const device = await gpuDevice();
@@ -481,4 +559,13 @@ async function patterned(w: number, h: number) {
     ),
   };
 }
-Object.assign(globalThis, { info, pictures, before, splits, held, patterned });
+Object.assign(globalThis, {
+  info,
+  pictures,
+  before,
+  splits,
+  held,
+  grid,
+  pageAlone,
+  patterned,
+});

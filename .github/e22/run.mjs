@@ -48,30 +48,46 @@ const ROWS = [
   'extruded, artwork on it',
 ];
 const LAST = 'star 1000 revolved';
-const jobs = small
-  ? [
-      ['info'],
-      ['pictures', ROWS[0], 512, 341],
-      ['splits', ROWS[0], 512, 341, 2],
-      ['splits', ROWS[3], 512, 341, 2],
-      ['held', ROWS[3], 512, 341, 2],
-      ['patterned', 1024, 683],
-    ]
-  : [
-      ['info'],
-      ...ROWS.map((row) => ['held', row, ...F, 3]),
-      ['held', LAST, ...F, 3],
-      ['patterned', ...F],
-      ...ROWS.map((row) => ['pictures', row, ...P]),
-      ...ROWS.slice(0, 4).map((row) => ['splits', row, ...P, 8]),
-      ...[ROWS[1], ROWS[2], ROWS[5], ROWS[4]].map((row) => [
-        'before',
-        row,
-        ...F,
-      ]),
-      ['splits', ROWS[0], ...F, 6],
-      ['splits', ROWS[3], ...F, 6],
-    ];
+const jobs =
+  process.argv[2] === 'grid'
+    ? [
+        ['info'],
+        ['grid', LAST, ...F, 3],
+        ['grid', LAST, ...P, 3],
+        ...ROWS.slice(0, 5).flatMap((row) => [
+          ['grid', row, ...F, 5],
+          ['grid', row, ...P, 5],
+        ]),
+        ['held', ROWS[5], ...F, 3],
+        ['held', ROWS[3], ...F, 3],
+        ['held', LAST, ...F, 3],
+        ...ROWS.map((row) => ['pageAlone', row, ...F]),
+        ['pageAlone', LAST, ...F],
+      ]
+    : small
+      ? [
+          ['info'],
+          ['pictures', ROWS[0], 512, 341],
+          ['splits', ROWS[0], 512, 341, 2],
+          ['splits', ROWS[3], 512, 341, 2],
+          ['held', ROWS[3], 512, 341, 2],
+          ['patterned', 1024, 683],
+        ]
+      : [
+          ['info'],
+          ...ROWS.map((row) => ['held', row, ...F, 3]),
+          ['held', LAST, ...F, 3],
+          ['patterned', ...F],
+          ...ROWS.map((row) => ['pictures', row, ...P]),
+          ...ROWS.slice(0, 4).map((row) => ['splits', row, ...P, 8]),
+          ...[ROWS[1], ROWS[2], ROWS[5], ROWS[4]].map((row) => [
+            'before',
+            row,
+            ...F,
+          ]),
+          ['splits', ROWS[0], ...F, 6],
+          ['splits', ROWS[3], ...F, 6],
+        ];
 const said = async () => {
   const page = await browser.newPage();
   page.on('console', (m) => console.log('page:', m.text().slice(0, 300)));
