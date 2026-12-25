@@ -12,6 +12,8 @@ type TraceEvent = {
   ph: string;
   ts: number;
   dur?: number;
+  /** Of that, what its thread ran: the rest it waited for the machine. */
+  tdur?: number;
   pid: number;
   tid: number;
   args?: { data?: { type?: string }; name?: string };
@@ -52,7 +54,11 @@ export async function traced(
         dur !== undefined &&
         (mine ? `${pid} ${tid}` === mine : main.has(`${pid} ${tid}`)),
     )
-    .map(({ ts, dur }) => ({ at: ts / 1000, took: (dur ?? 0) / 1000 }))
+    .map(({ ts, dur, tdur }) => ({
+      at: ts / 1000,
+      took: (dur ?? 0) / 1000,
+      ran: (tdur ?? dur ?? 0) / 1000,
+    }))
     .sort((a, b) => a.at - b.at);
   return {
     tasks,
@@ -70,17 +76,21 @@ export function tellMoves(
   /** Whether each move has the budget, too, or only the longest task. */
   { budget = true }: { budget?: boolean } = {},
 ) {
-  const each = moves.map((from, i) => {
-    const to = moves[i + 1] ?? from + 16;
-    return tasks
-      .filter(({ at, took }) => at + took > from && at < to)
-      .reduce((sum, { took }) => sum + took, 0);
-  });
-  const sorted = [...each].sort((a, b) => a - b);
+  const each = (of: 'took' | 'ran') =>
+    moves
+      .map((from, i) => {
+        const to = moves[i + 1] ?? from + 16;
+        return tasks
+          .filter(({ at, took }) => at + took > from && at < to)
+          .reduce((sum, task) => sum + task[of], 0);
+      })
+      .sort((a, b) => a - b);
+  const sorted = each('took');
+  const ran = each('ran');
   const longest = Math.max(...tasks.map(({ took }) => took));
   const [mid, p95] = [share(sorted, 0.5), share(sorted, 0.95)];
   console.log(
-    `${what}: ${moves.length} moves, median ${mid.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, longest task ${longest.toFixed(1)} ms`,
+    `${what}: ${moves.length} moves, median ${mid.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, longest task ${longest.toFixed(1)} ms; run, not waited for a busy machine: median ${share(ran, 0.5).toFixed(1)}, p95 ${share(ran, 0.95).toFixed(1)} ms`,
   );
   if (budget) expect.soft(p95, `${what}: p95 of a move`).toBeLessThan(16);
   expect.soft(longest, `${what}: the longest task`).toBeLessThan(50);

@@ -29,7 +29,7 @@ import { share, tellMoves as tell, traced } from './traced';
  *   BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench
  */
 
-test.beforeEach(() => test.setTimeout(300_000));
+test.beforeEach(() => test.setTimeout(170_000));
 
 const SIZE: XY = [6000, 4000];
 const BIG: XY = [8700, 11600];

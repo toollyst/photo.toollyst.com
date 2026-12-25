@@ -182,7 +182,8 @@ export async function shot(page: Page) {
     );
   const right = Math.floor(Math.min(box.left + box.width, column?.x ?? 1e9));
   const bottom = Math.floor(
-    Math.min(box.top + box.height, dock?.y ?? 1e9, ...told),
+    // Clear of the dock's own edge, which is drawn on whole pixels.
+    Math.min(box.top + box.height, (dock?.y ?? 1e9) - 2, ...told),
   );
   const clip = { x: left, y: top, width: right - left, height: bottom - top };
   const png = await page.screenshot({ clip });
