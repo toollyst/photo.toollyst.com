@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { retryWhenOnline, usePhotoStore } from '../../../entities/photo';
 import { selectAllHere } from '../../../features/area-selection';
 import { downloadSvg } from '../../../features/download-image';
+import { startMoveNotices } from '../../../features/move-notice';
 import {
   FileDropArea,
   handleDroppedFolders,
@@ -88,6 +89,8 @@ export function StudioShell({
     [],
   );
   useEffect(() => startProposalSync(), []);
+  // Said when an edit moved the photo under what is on it.
+  useEffect(() => startMoveNotices(), []);
   // The address follows what shows (Home, a work), and Back and
   // Forward move through it; leaving asks when it would lose something.
   useEffect(() => startStudioPaths(), []);

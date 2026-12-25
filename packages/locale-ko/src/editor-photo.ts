@@ -283,4 +283,16 @@ export const editorPhoto: Messages = {
 
   // features/canvas-handles
   'The layer you were moving was removed': '옮기던 레이어가 삭제되었습니다',
+  // The photo moved under what is on it.
+  'What is on the photo may have moved': '얹은 것의 자리가 달라질 수 있습니다',
+  'This moves the photo under them. To keep things in place, undo, do this first, then add the rest.':
+    '얹은 것 아래의 사진이 옮겨집니다. 자리를 지키려면 실행을 취소하고, 이것을 먼저 한 뒤 나머지를 얹으세요.',
+  'The photo went back under them. Undo puts it as it was.':
+    '얹은 것 아래의 사진이 전의 자리로 돌아갔습니다. 실행을 취소하면 그대로입니다.',
+  'The photo moved under them. Undo puts it back.':
+    '얹은 것 아래의 사진이 옮겨졌습니다. 실행을 취소하면 돌아옵니다.',
+  'Its frame doesn’t lean with the photo: {names}':
+    '사진과 함께 기울지 않는 영역: {names}',
+  'Its middle is on the same place, its sides stay level. See that it still covers what it should.':
+    '가운데는 같은 곳이고 변은 수평 그대로입니다. 덮을 곳을 덮고 있는지 보세요.',
 };

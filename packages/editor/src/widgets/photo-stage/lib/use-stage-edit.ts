@@ -139,7 +139,8 @@ export function useStageEdit(
       ? stepPoints(node.step)
       : NO_POINTS;
   // A layer's mask is shaped on the canvas too: its frame or gradient points.
-  const mask = live && node.kind === 'step' ? maskHandles(node.step) : null;
+  const mask =
+    live && node.kind === 'step' ? maskHandles(node.step, node.frame) : null;
   const stepId = node.kind === 'step' ? node.step.id : null;
   const [target, setTarget] = useState<Target>({
     stepId,
@@ -358,11 +359,13 @@ export function useStageEdit(
       ? null
       : editingMask && (mask.kind === 'rect' || mask.kind === 'ellipse')
         ? mask.value
-        : drawn
-          ? boundsOf(drawn, node.frame)
-          : framed && node.input
-            ? fitAspect(handles.rect, handles.aspect, node.input)
-            : null;
+        : editingMask && mask.kind === 'leaning'
+          ? boundsOf(mask.value, node.frame)
+          : drawn
+            ? boundsOf(drawn, node.frame)
+            : framed && node.input
+              ? fitAspect(handles.rect, handles.aspect, node.input)
+              : null;
 
   // The output is its saved file, unless the whole picture is always shown
   // from the worker (it follows every drag, without waiting for encoding).

@@ -1,16 +1,14 @@
 import {
   type Edit,
-  hasPlacedLayers,
   insertBeforeSizing,
   insertStep,
   isPhotoSideTool,
   ownStep,
   type Step,
 } from '@photo/doc';
-import { type Photo, translate, usePhotoStore, usePicked } from '@photo/editor';
+import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
 import type { FormValues } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { toast } from '@photo/ui/components/toast';
 
 /*
  * What is done to the picture itself, under everything on it, that the Add
@@ -53,24 +51,12 @@ export function ownPictureEdit(
     : insertBeforeSizing(photo, toolId, others, values);
 }
 
-/**
- * Whether it now leaves what is on the photo in another place of it: the
- * picture moves under the layers, where only the worker knows.
- */
-export const ownPictureMoves = (photo: Photo, toolId: string): boolean =>
-  !ownStep(photo, toolId)?.enabled &&
-  !isPhotoSideTool(toolId) &&
-  hasPlacedLayers(photo);
-
 /** Adds the photo's own step of a kind, or picks it. One undo. */
 export function addOwnPicture(
   photoId: string,
   toolId: string,
   values?: FormValues,
 ): boolean {
-  const before = usePhotoStore.getState().photos[photoId];
-  if (!before) return false;
-  const moves = ownPictureMoves(before, toolId);
   const edited = usePhotoStore
     .getState()
     .edit(photoId, (photo, others) =>
@@ -78,15 +64,5 @@ export function addOwnPicture(
     );
   if (!edited) return false;
   usePicked.getState().clear();
-  if (moves) {
-    toast.add({
-      type: 'info',
-      title: translate('What is on the photo may have moved'),
-      description: translate(
-        'This moves the photo under them. To keep things in place, undo, do this first, then add the rest.',
-      ),
-      timeout: 10_000,
-    });
-  }
   return true;
 }

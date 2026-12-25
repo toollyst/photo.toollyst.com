@@ -11,10 +11,7 @@ import {
 import type { Photo } from '@photo/editor';
 import { describe, expect, test } from 'vitest';
 
-import {
-  ownPictureEdit,
-  ownPictureMoves,
-} from '../src/features/add-items/model/own-picture';
+import { ownPictureEdit } from '../src/features/add-items/model/own-picture';
 import { FRAMING_TOOL } from '../src/shared/lib/size-steps';
 
 const EMPTY = {
@@ -29,7 +26,6 @@ const after = (photo: Photo, edit: Edit<unknown> | null) => {
   return settle(photo as PhotoDocument, edit) as Photo;
 };
 const framingEdit = (photo: Photo) => ownPictureEdit(photo, FRAMING_TOOL, []);
-const framingMoves = (photo: Photo) => ownPictureMoves(photo, FRAMING_TOOL);
 const tools = (photo: Photo) => photo.steps.map((step) => step.toolId);
 
 const sized = after(
@@ -64,19 +60,6 @@ describe('the product photo frame', () => {
     expect(tools(again)).toEqual(tools(framed));
     expect(again.steps[0]).toMatchObject({ id, enabled: true });
     expect(again.selection).toEqual({ kind: 'step', stepId: id });
-  });
-
-  test('says things may move when it goes on or shows again under a placed layer', () => {
-    expect(framingMoves(EMPTY)).toBe(false);
-    expect(framingMoves(sized)).toBe(false);
-    const lettered = after(
-      sized,
-      addLayer(sized, { toolId: 'layer:shape', name: 'Shape' }, []),
-    );
-    expect(framingMoves(lettered)).toBe(true);
-    const framed = after(lettered, framingEdit(lettered));
-    expect(framingMoves(framed)).toBe(false);
-    expect(framingMoves(after(framed, toggleStep(framed, 0)))).toBe(true);
   });
 });
 

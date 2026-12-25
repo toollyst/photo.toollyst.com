@@ -1,6 +1,6 @@
 'use client';
 
-import { editStepProps, snapSceneOf } from '@photo/doc';
+import { editStepProps, placeLeaningMask, snapSceneOf } from '@photo/doc';
 import { fitAspect, type Placement, type Stroke } from '@photo/engine';
 
 import {
@@ -128,7 +128,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
     const now = usePhotoStore
       .getState()
       .photos[photo.id]?.steps.find((each) => each.id === step?.id);
-    const strokes = now ? maskHandles(now) : null;
+    const strokes = now ? maskHandles(now, shownFrame) : null;
     if (strokes?.kind !== 'brush') return;
     editProp(path, [...strokes.value, stroke], true);
   };
@@ -253,6 +253,17 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
             aspect={0}
             label={t('{name} mask frame', { name })}
             onChange={(rect) => editProp(mask.path, rect)}
+          />
+        ) : mask.kind === 'leaning' ? (
+          <TransformHandles
+            placement={mask.value}
+            image={node.frame}
+            snap={null}
+            label={t('{name} mask frame', { name })}
+            onChange={(box) => {
+              const area = placeLeaningMask(mask.area, box, node.frame);
+              if (area) editProp(mask.path, area);
+            }}
           />
         ) : null
       ) : editingPoints &&

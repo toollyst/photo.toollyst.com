@@ -23,7 +23,7 @@ function lookAt(photo: Photo, stepId: string) {
   const step = photo.steps[index];
   placedItems(photo, lastInFrame(photo, index), FRAME, () => 0);
   snapSceneOf(photo, FRAME, [stepId]);
-  maskHandles(step);
+  maskHandles(step, FRAME);
   stepPoints(step);
   return stepHandles(step, false, FRAME);
 }

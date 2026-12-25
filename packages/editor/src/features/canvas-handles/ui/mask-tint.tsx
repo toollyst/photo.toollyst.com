@@ -1,10 +1,18 @@
 'use client';
 
-import type { Line, Rect, Size, Stroke } from '@photo/engine';
+import {
+  type Line,
+  type Placement,
+  placementAffine,
+  type Rect,
+  type Size,
+  type Stroke,
+} from '@photo/engine';
 import { useId } from 'react';
 
 type TintedMask =
   | { kind: 'rect' | 'ellipse'; value: Rect }
+  | { kind: 'leaning'; value: Placement; shape: 'rect' | 'ellipse' }
   | { kind: 'linear'; value: Line }
   | { kind: 'brush'; value: Stroke[] };
 
@@ -92,6 +100,21 @@ export function MaskTint({ mask, feather, invert, image }: MaskTintProps) {
             height={h * height}
             fill={on}
           />
+        );
+      }
+      case 'leaning': {
+        const transform = `matrix(${placementAffine(mask.value, image).join(' ')})`;
+        return mask.shape === 'ellipse' ? (
+          <ellipse
+            cx={0.5}
+            cy={0.5}
+            rx={0.5}
+            ry={0.5}
+            transform={transform}
+            fill={on}
+          />
+        ) : (
+          <rect width={1} height={1} transform={transform} fill={on} />
         );
       }
       case 'linear':
