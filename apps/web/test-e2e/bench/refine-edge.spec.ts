@@ -346,18 +346,17 @@ test('24 MP: the memory all of it takes, all strokes found anew, and another pho
 test('24 MP: another photo is drawn while all the strokes of this one are found', async ({
   page,
 }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => '__photoE2E' in window);
-  await blank(page, 1200, 800);
   const idOf = async () =>
     (
       (await call(page, 'get_photo', { photoId: null, detail: null })) as {
         photoId: string;
       }
     ).photoId;
-  const other = await idOf();
   await hairy(page, SIZE);
   const own = await idOf();
+  await blank(page, 1200, 800);
+  const other = await idOf();
+  await call(page, 'show', { what: 'photo', photoId: own });
   await selectDisc(page, 20);
   await edgeThere(page);
   /** How long a look at the other photo takes, again and again until `done`. */
