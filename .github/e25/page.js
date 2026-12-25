@@ -13,6 +13,17 @@ const ROWS = {
   'heal a wire': [
     { erase: false, size: 1, soft: 30, points: [0.05, 0.05, 0.95, 0.95] },
   ],
+  // One copied from a place given, a part of it taken back: the bench's `heal`.
+  'heal copied': [
+    {
+      erase: false,
+      size: 10,
+      soft: 50,
+      points: [0.3, 0.4, 0.5, 0.45],
+      from: { x: 0.6, y: 0.62 },
+    },
+    { erase: true, size: 5, soft: 0, points: [0.38, 0.42, 0.45, 0.43] },
+  ],
   // A face's spots, over and beside each other, some taken back.
   'heal a face': Array.from({ length: 100 }, (_, k) => ({
     erase: k % 17 === 9,

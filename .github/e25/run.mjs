@@ -59,11 +59,12 @@ const browser = await chromium.launch({
 });
 const P = [2048, 1365];
 const F = [6000, 4000];
-const [SPOTS, LARGE, WIRE, FACE] = [
+const [SPOTS, LARGE, WIRE, FACE, COPIED] = [
   'heal 100 spots',
   'heal spot 20 %',
   'heal a wire',
   'heal a face',
+  'heal copied',
 ];
 const jobs = {
   parts: [
@@ -72,7 +73,13 @@ const jobs = {
   ],
   small: [
     ['info'],
-    ...[SPOTS, LARGE, WIRE, FACE].map((row) => ['same', row, 600, 400, true]),
+    ...[SPOTS, LARGE, WIRE, FACE, COPIED].map((row) => [
+      'same',
+      row,
+      600,
+      400,
+      true,
+    ]),
     ['split', SPOTS, ...P, 1],
   ],
   here: [
@@ -80,12 +87,13 @@ const jobs = {
     ...[SPOTS, FACE, LARGE].map((row) => ['same', row, ...P, true]),
     ['same', SPOTS, ...F],
     ['same', LARGE, ...F],
+    ['same', COPIED, ...F],
   ],
   all: [
     ['info'],
     ...[SPOTS, LARGE].map((row) => ['same', row, ...F]),
-    ...[SPOTS, LARGE, FACE].map((row) => ['same', row, ...P]),
-    ['same', FACE, ...F],
+    ...[SPOTS, LARGE, FACE, COPIED].map((row) => ['same', row, ...P]),
+    ...[FACE, COPIED].map((row) => ['same', row, ...F]),
     ...[SPOTS, LARGE].flatMap((row) => [
       ['split', row, ...F, 5],
       ['split', row, ...P, 5],
