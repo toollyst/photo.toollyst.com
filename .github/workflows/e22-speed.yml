@@ -1,10 +1,9 @@
-# E-22's questions for a Mac's GPU (docs/build/items/E-22.md, 2): where the
-# time of a 3D goes, whether faces drawn many to a canvas cover the pixels
-# they cover one by one, how long that takes on a GPU canvas and on a CPU
-# one, and what the device can do. No build of the app: a page of the
-# engine's own functions (.github/e22). Run only when `.github/e22/run`
-# changes, in a group of its own, so no CI run waits for it. Gone once it
-# is read.
+# E-22 on a Mac runner (docs/build/items/E-22.md, 5): the build before 3D
+# objects and patterns were made fast (a) and the one they are (b) timed by
+# turns in one job (`gpu-performance.spec.ts`'s rows), and a page of the
+# engine's own functions that holds faces drawn many to a page to each drawn
+# alone (.github/e22). Run only when `.github/e22/run` changes, in a group of
+# its own, so no CI run waits for it. Gone once it is read.
 name: E-22 speed
 
 on:
@@ -19,24 +18,59 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_ADS_ENABLED: 'false'
+  NEXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+  NEXT_PUBLIC_E2E: 'true'
+
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { build: a, ref: 473fc021 }
+          - { build: b, ref: '' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      - if: matrix.ref != ''
+        run: git checkout ${{ matrix.ref }}
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@photo/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-${{ matrix.build }}
+          path: apps/web/out
+          retention-days: 3
+
   mac:
+    needs: build
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults: { run: { shell: bash } }
     env:
       OUT_E22: ${{ github.workspace }}/e22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { path: builds }
+      - run: for b in a b; do mv builds/web-$b apps/web/out-$b; done
       - run: mkdir -p "$OUT_E22"; (sw_vers; sysctl hw.model hw.memsize hw.ncpu machdep.cpu.brand_string vm.swapusage) | tee "$OUT_E22/machine.txt"
       - run: pnpm --filter @photo/web exec playwright install chromium
       - name: Measure
         continue-on-error: true
-        run: source .github/e22/run 2>&1 | tee -a "$OUT_E22/look.log"
+        run: |
+          use() { rm -rf apps/web/out; cp -R apps/web/out-$1 apps/web/out; }
+          perf() { PERF=1 PERF_ENGINES=gpu pnpm --filter @photo/web exec playwright test engine/gpu-performance --project=engine-gpu-performance --workers=1 --retries=0 --reporter=list "$@" || true; }
+          source .github/e22/run 2>&1 | tee -a "$OUT_E22/look.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: e22-look
+          name: e22-turns
           path: e22
           retention-days: 30

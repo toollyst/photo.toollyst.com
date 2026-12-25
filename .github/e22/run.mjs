@@ -1,6 +1,6 @@
 // Bundles and opens E-22's page (page.ts) and prints what each question answers: node .github/e22/run.mjs [small]
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -39,46 +39,45 @@ const browser = await chromium.launch({
 const small = process.argv[2] === 'small';
 const P = [2048, 1365];
 const F = [6000, 4000];
-const E = 'ellipse revolve';
-const S = 'star 50 revolve';
+const ROWS = [
+  'ellipse revolved',
+  'ellipse beveled, twisted',
+  'leaf revolved',
+  'star 50 revolved',
+  'star 50 revolved, whole picture',
+  'extruded, artwork on it',
+];
+const LAST = 'star 1000 revolved';
 const jobs = small
   ? [
       ['info'],
-      ['paged', E, 512, 341, 2048, true, 1],
-      ['same', E, 512, 341, 2],
-      ['same', S, 512, 341, 1],
+      ['pictures', ROWS[0], 512, 341],
+      ['splits', ROWS[0], 512, 341, 2],
+      ['splits', ROWS[3], 512, 341, 2],
+      ['held', ROWS[3], 512, 341, 2],
+      ['patterned', 1024, 683],
     ]
   : [
       ['info'],
-      ['same', E, ...P, 8],
-      ['same', S, ...P, 8],
-      ['today', E, ...P, 3],
-      ['today', S, ...P, 3],
-      ...[false, true].flatMap((cpu) => [
-        ['paged', E, ...P, 4096, cpu, 3],
-        ['paged', S, ...P, 4096, cpu, 3],
-        ['paged', E, ...F, 4096, cpu, 3],
-        ['paged', S, ...F, 4096, cpu, 3],
-        ['whole', E, ...F, cpu],
-        ['whole', S, ...F, cpu],
+      ...ROWS.map((row) => ['held', row, ...F, 3]),
+      ['held', LAST, ...F, 3],
+      ['patterned', ...F],
+      ...ROWS.map((row) => ['pictures', row, ...P]),
+      ...ROWS.slice(0, 4).map((row) => ['splits', row, ...P, 8]),
+      ...[ROWS[1], ROWS[2], ROWS[5], ROWS[4]].map((row) => [
+        'before',
+        row,
+        ...F,
       ]),
-      ['today', E, ...F, 2],
-      ['today', S, ...F, 2],
-      ['same', E, ...F, 6],
-      ['same', S, ...F, 6],
-      ['same', 'ellipse bevel twist', ...P, 8],
-      ['same', 'leaf revolve', ...P, 8],
-      ['paged', S, ...F, 8190, false, 2],
-      ['paged', S, ...F, 8190, true, 2],
-      ['paged', '1000 revolve', ...F, 4096, false, 2],
-      ['paged', '1000 revolve', ...F, 4096, true, 2],
+      ['splits', ROWS[0], ...F, 6],
+      ['splits', ROWS[3], ...F, 6],
     ];
 const said = async () => {
   const page = await browser.newPage();
   page.on('console', (m) => console.log('page:', m.text().slice(0, 300)));
   page.on('pageerror', (e) => console.log('error:', e.message));
   await page.goto(`http://localhost:${server.address().port}/`);
-  await page.waitForFunction(() => 'same' in globalThis);
+  await page.waitForFunction(() => 'splits' in globalThis);
   return page;
 };
 for (const [name, ...args] of jobs) {
@@ -92,6 +91,16 @@ for (const [name, ...args] of jobs) {
         setTimeout(() => no(new Error('over 5 minutes')), 300_000),
       ),
     ]);
+    // The pictures as files, alone and on pages, side by side by name.
+    const files = value.png ?? [];
+    delete value.png;
+    files.forEach((png, i) => {
+      const file = `${value.name.replace(/[^a-z0-9]+/g, '-')}-${['alone', 'pages'][i]}.png`;
+      writeFileSync(
+        join(process.argv[3] ?? tmpdir(), file),
+        Buffer.from(png, 'base64'),
+      );
+    });
     console.log(name, JSON.stringify(value), `${Date.now() - from} ms`);
   } catch (error) {
     console.log(
