@@ -122,6 +122,60 @@ describe('standing lines up', () => {
     expect(standWalls([wall(0.1)], SIZE, NO_LENS, px)).toBeNull();
   });
 
+  /** A line up the picture at `x`, that leans so many degrees; `tall` of its height. */
+  const leaning = (x: number, degrees: number, tall = 0.8) => {
+    const half =
+      (Math.tan((degrees * Math.PI) / 180) * tall * SIZE.height) /
+      SIZE.width /
+      2;
+    return [x - half, 0.5 - tall / 2, x + half, 0.5 + tall / 2] as const;
+  };
+
+  it('stands up nothing where it would lean the walls of one side more', () => {
+    // Old houses on a street, none plumb: many lines on the right that lean
+    // together, a wall on the left that stands nearly upright.
+    const right = [0.76, 0.8, 0.84, 0.88, 0.89].map((x) => leaning(x, -3.7));
+    const street = [leaning(0.03, 0.3), leaning(0.32, 1.5), ...right];
+    expect(standWalls(street, SIZE, NO_LENS, px)).toBeNull();
+    // On its side, the same.
+    const onSide = street.map(
+      ([x1, y1, x2, y2]) => [y1, 1 - x1, y2, 1 - x2] as const,
+    );
+    const seen = ({ x, y }: { x: number; y: number }) => ({
+      x: (1 - y) * SIZE.width,
+      y: x * SIZE.height,
+    });
+    const size = { width: SIZE.height, height: SIZE.width };
+    expect(standWalls(onSide, size, NO_LENS, seen, 'horizontal')).toBeNull();
+  });
+
+  it('needs walls well apart, on one side of the photo or not', () => {
+    const lean = (x: number) => leaning(x, -20 * (x - 0.5));
+    const close = [0.77, 0.81, 0.87, 0.88].map(lean);
+    expect(standWalls(close, SIZE, NO_LENS, px)).toBeNull();
+    // Those in the middle tell how it is turned, those on a side how it leans.
+    const made = standWalls([...close, lean(0.45)], SIZE, NO_LENS, px);
+    expect(made?.vertical).toBeGreaterThan(20);
+    expect(Math.abs(made?.rotate ?? 9)).toBeLessThan(0.5);
+  });
+
+  it('is not kept from it by a beam that slants, however it ends up', () => {
+    const lines = [0.1, 0.25, 0.7, 0.9].map((x) => leaning(x, 2 - 8 * x));
+    const made = standWalls(lines, SIZE, NO_LENS, px);
+    expect(made).not.toBeNull();
+    const beam = leaning(0.3, 15, 0.5);
+    expect(standWalls([...lines, beam], SIZE, NO_LENS, px)).toEqual(made);
+  });
+
+  it('leaves walls that stand as they are', () => {
+    const lines = [0.1, 0.3, 0.7, 0.9].map((x, k) =>
+      leaning(x, [0.02, -0.03, 0.02, 0][k]),
+    );
+    const made = standWalls(lines, SIZE, NO_LENS, px);
+    expect(Math.abs(made?.rotate ?? 9)).toBeLessThan(0.05);
+    expect(Math.abs(made?.vertical ?? 9)).toBeLessThan(0.5);
+  });
+
   it('does nothing with none', () => {
     expect(standUp([], SIZE, NO_LENS, px)).toBeNull();
   });

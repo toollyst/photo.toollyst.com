@@ -95,4 +95,15 @@ describe('the upright lines of a picture', () => {
     const tall = found.map(([, y1, , y2]) => y2 - y1);
     expect(tall).toEqual([...tall].sort((a, b) => b - a));
   });
+
+  it('finds the one wall of a side whatever stands on the other', () => {
+    // Pipes, frames and corners, all taller than the wall.
+    const right = Array.from({ length: 16 }, (_, k) => {
+      const x = 0.42 + k * 0.035;
+      return [x, 0.02, x, 0.98] as const;
+    });
+    const found = uprightLines(drawn([...right, [0.1, 0.3, 0.1, 0.65]]));
+    expect(found.filter(([x]) => x < 0.4).length).toBeGreaterThan(0);
+    expect(found.filter(([x]) => x > 0.4).length).toBeGreaterThan(24);
+  });
 });

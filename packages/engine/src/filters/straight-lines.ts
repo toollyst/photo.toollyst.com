@@ -238,9 +238,10 @@ export type Segment = readonly [x1: number, y1: number, x2: number, y2: number];
 
 /** What walls are looked for on: fine enough for a gutter, a moment's work. */
 const WALLS = 1024;
-/** A wall's line, as a share of the picture's height, and as many as are kept. */
+/** A wall's line, as a share of the picture's height. */
 const TALL = 0.25;
-const MOST = 24;
+/** More lines than a street has: a limit that is reached leaves out the walls of one side. */
+const MOST = 96;
 /** Turns apart, in degrees. */
 const WALL_STEP = 0.25;
 /** An edge this near a line (px) is on it. */
