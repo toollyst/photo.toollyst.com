@@ -4,7 +4,7 @@
 # left alone meanwhile: installs, builds, measures three times, and puts the
 # three together in s22-speed/table.md.
 #   bash scripts/s22-speed.sh
-# Gone once it is read, with .github/workflows/s22-speed.yml.
+# Gone once a real Mac's are read, with scripts/s22-speed.mjs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$PWD/s22-speed"
