@@ -16,10 +16,18 @@ export const HAIR: XY = [1200, 800];
 /** Where its middle is, and how far out its body, and its hair, go. */
 export const DISC = { x: 600, y: 420, body: 220, hair: 280 };
 
-/** A dark round thing with hair all round it, on a green ground, drawn by a page that is open. */
-export async function hairyPhoto(page: Page, [width, height]: XY = HAIR) {
+/**
+ * A dark round thing with hair all round it, on a green ground, drawn by a
+ * page that is open; `noise`, how far off its colors are, as a camera's
+ * photo is, and then a JPEG.
+ */
+export async function hairyPhoto(
+  page: Page,
+  [width, height]: XY = HAIR,
+  noise = 0,
+) {
   const data = await page.evaluate(
-    async ({ width, height, x, y, body, hair }) => {
+    async ({ width, height, noise, x, y, body, hair }) => {
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('no canvas');
@@ -50,7 +58,29 @@ export async function hairyPhoto(page: Page, [width, height]: XY = HAIR) {
         );
         context.stroke();
       }
-      const blob = await canvas.convertToBlob({ type: 'image/png' });
+      if (noise) {
+        // Three evenly spread are about bell-shaped together.
+        const off = Float32Array.from(
+          { length: 1 << 20 },
+          () =>
+            (Math.random() + Math.random() + Math.random() - 1.5) * 2 * noise,
+        );
+        const rows = 256;
+        for (let top = 0; top < height; top += rows) {
+          const part = context.getImageData(0, top, width, rows);
+          for (let i = 0; i < part.data.length; i += 4) {
+            // Each pixel its own three of them, not the ones next to it.
+            const at = Math.imul(top * width + i, 2654435761) >>> 12;
+            for (let c = 0; c < 3; c++) {
+              part.data[i + c] += off[(at + c * 7919) & 0xfffff];
+            }
+          }
+          context.putImageData(part, 0, top);
+        }
+      }
+      const blob = await canvas.convertToBlob(
+        noise ? { type: 'image/jpeg', quality: 0.9 } : { type: 'image/png' },
+      );
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let text = '';
       for (let i = 0; i < bytes.length; i += 32768) {
@@ -58,19 +88,19 @@ export async function hairyPhoto(page: Page, [width, height]: XY = HAIR) {
       }
       return btoa(text);
     },
-    { width, height, ...DISC },
+    { width, height, noise, ...DISC },
   );
   return {
-    name: 'hair.png',
-    mimeType: 'image/png',
+    name: noise ? 'hair.jpg' : 'hair.png',
+    mimeType: noise ? 'image/jpeg' : 'image/png',
     buffer: Buffer.from(data, 'base64'),
   };
 }
 
 /** Opens it. */
-export async function hairy(page: Page, size: XY = HAIR) {
+export async function hairy(page: Page, size: XY = HAIR, noise = 0) {
   await start(page);
-  await openImage(page, await hairyPhoto(page, size));
+  await openImage(page, await hairyPhoto(page, size, noise));
 }
 
 /** Selects the round thing roughly, as an agent would, `out` pixels past its body. */

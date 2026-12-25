@@ -1,7 +1,9 @@
 # How soon a refined selection's edge follows a hand (docs/build/items/S-22.md,
 # "손이 끊기지 않음", "놓은 뒤와 메모리"), on machines that do nothing else
-# meanwhile. Started by hand alone, on the branch it is asked of, in a group
-# of its own, so no CI run waits for it. Gone once it is read.
+# meanwhile: three runs of one commit, each on a machine of its own, put
+# together by scripts/s22-speed.mjs. Started by hand alone, on the branch it
+# is asked of, in a group of its own, so no CI run waits for it. Gone once it
+# is read, with scripts/s22-speed.*.
 name: S-22 speed
 
 on:
@@ -16,11 +18,12 @@ permissions:
 
 jobs:
   measure:
-    name: ${{ matrix.on }}
+    name: ${{ matrix.on }}, run ${{ matrix.run }}
     strategy:
       fail-fast: false
       matrix:
         on: [ubuntu-latest, macos-15]
+        run: [1, 2, 3]
     runs-on: ${{ matrix.on }}
     timeout-minutes: 60
     env:

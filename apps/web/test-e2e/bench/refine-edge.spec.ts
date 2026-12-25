@@ -23,11 +23,14 @@ import { share, tellMoves as tell, traced } from './traced';
 
 /*
  * What refining the edge of a selection costs (docs/build/items/S-22.md),
- * on 24 and 101 MP with 200 strokes on it: each move of a hand in the
- * window, how soon what is shown follows it, how long the whole takes once
- * it rests, and what memory all of it is. Run by hand, alone on the machine.
+ * on 24 and 101 MP with 200 strokes on it, 200–1,200 px long, in a photo
+ * with a camera's noise: each move of a hand in the window, how soon what
+ * is shown follows it, how long the whole takes once it rests, and what
+ * memory all of it is. Run by hand, alone on the machine:
  *
  *   BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench
+ *
+ * or three times over, as one table: `bash scripts/s22-speed.sh`.
  */
 
 test.beforeEach(() => test.setTimeout(240_000));
@@ -36,7 +39,10 @@ const SIZE: XY = [6000, 4000];
 const BIG: XY = [8700, 11600];
 const px = (pixels: number, [w, h]: XY) => (100 * pixels) / Math.min(w, h);
 
-/** Strokes round the disc, 10–300 px in radius, every one over the next. */
+/** How far off a pixel's colors are, of 255: a photo taken indoors. */
+const NOISE = 3;
+
+/** Strokes round the disc, 10–300 px in radius and 200–1,200 long, every one over the next. */
 function strokes(count: number, [w, h]: XY, seed = 7) {
   let now = seed;
   const next = () => {
@@ -47,6 +53,9 @@ function strokes(count: number, [w, h]: XY, seed = 7) {
     const turn = (i / count) * Math.PI * 2;
     const radius = 10 * 30 ** next();
     const far = 245 + 25 * next();
+    // As the photo is drawn, 1,200 across.
+    const long = ((200 + 1000 * next()) * 1200) / w / far;
+    const pieces = Math.max(2, Math.round(long / 0.05));
     const at = (by: number) => [
       (600 + far * Math.cos(turn + by)) / 1200,
       (420 + far * Math.sin(turn + by)) / 800,
@@ -54,7 +63,9 @@ function strokes(count: number, [w, h]: XY, seed = 7) {
     return {
       brush: i % 9 === 8 ? 'add' : i % 13 === 12 ? 'take' : 'find',
       size: px(2 * (i % 9 === 8 || i % 13 === 12 ? 12 : radius), [w, h]),
-      points: [...at(0), ...at(0.03), ...at(0.06)],
+      points: Array.from({ length: pieces + 1 }, (_, k) =>
+        at((long * k) / pieces),
+      ).flat(),
     };
   });
 }
@@ -128,7 +139,7 @@ async function followed(
     )
   ).sort((a, b) => a - b);
   console.log(
-    `S-22 ${what}: shown after a move, ${late.length} of ${places.length} that changed it, median ${share(late, 0.5).toFixed(0)} ms, p95 ${share(late, 0.95).toFixed(0)} ms, most ${late.at(-1)?.toFixed(0)} ms`,
+    `S-22 ${what}: shown after a move, ${late.length} of ${places.length} that changed it, median ${share(late, 0.5).toFixed(0)} ms, p95 ${share(late, 0.95).toFixed(1)} ms, most ${late.at(-1)?.toFixed(0)} ms`,
   );
   expect.soft(share(late, 0.95), `${what}: shown, p95`).toBeLessThan(100);
 }
@@ -179,7 +190,7 @@ async function memory(browser: Browser) {
 }
 
 async function opened(page: Page, size: XY, count: number) {
-  await hairy(page, size);
+  await hairy(page, size, NOISE);
   await selectDisc(page, 20);
   await edgeThere(page);
   await refineIt(page);
@@ -343,13 +354,14 @@ test('24 MP: the memory all of it takes, all strokes found anew, and another pho
   page,
   browser,
 }) => {
-  await hairy(page, SIZE);
+  await hairy(page, SIZE, NOISE);
   await selectDisc(page, 20);
   await edgeThere(page);
-  const kept = await memory(browser);
+  // Only Linux says what a process takes; the rest is told anywhere.
+  const kept = process.platform === 'linux' ? await memory(browser) : null;
   await page.waitForTimeout(3000);
-  const before = kept.now();
-  kept.forget();
+  const before = kept?.now() ?? 0;
+  kept?.forget();
   await refineIt(page);
   await lookAs(page, 'white');
   const refine = async (values: Record<string, unknown>) => {
@@ -368,8 +380,9 @@ test('24 MP: the memory all of it takes, all strokes found anew, and another pho
   const again = await refine({ even: px(3, SIZE) });
   console.log(`S-22 20 strokes found again, evened out: ${again} ms`);
   expect.soft(again, '20 strokes again').toBeLessThan(3000);
+  if (!kept) return;
   console.log(
-    `S-22 memory: ${before.toFixed(0)} MB before, ${kept.most().toFixed(0)} at most, ${kept.now().toFixed(0)} after`,
+    `S-22 memory: ${(kept.most() - before).toFixed(0)} MB more at most, ${before.toFixed(0)} before, ${kept.now().toFixed(0)} after`,
   );
   expect.soft(kept.most() - before, 'memory').toBeLessThan(500);
 });
@@ -383,7 +396,7 @@ test('24 MP: another photo is drawn while all the strokes of this one are found'
         photoId: string;
       }
     ).photoId;
-  await hairy(page, SIZE);
+  await hairy(page, SIZE, NOISE);
   const own = await idOf();
   await blank(page, 1200, 800);
   const other = await idOf();
@@ -445,6 +458,10 @@ test('101 MP fitted: the brush, the radius, and the widest of it', async ({
   });
   await call(page, 'select', { photoId: null, id: 'source', same: null });
   await changeSelection(page, { action: 'deselect' }).catch(() => undefined);
+  // So large a photo takes a slow machine a while to draw.
+  await expect(
+    page.locator('[data-stage][aria-busy="true"]:not([inert] *)'),
+  ).toHaveCount(0, { timeout: 90_000 });
   await selectArea(page, { kind: 'ellipse', xy: [0.19, 0.24, 0.62, 0.47] });
   await edgeThere(page);
   await refineIt(page);
