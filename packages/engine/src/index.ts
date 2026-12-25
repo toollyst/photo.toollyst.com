@@ -173,6 +173,8 @@ export {
   type AreaShape,
   areaAssets,
   areaLayerIds,
+  areaModelItems,
+  areaUsesModel,
   DEFAULT_TOLERANCE,
   type Edged,
   isAreaAlone,
@@ -994,12 +996,15 @@ export {
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
 export type { ReadLut } from './lut-worker/protocol';
-export type { FoundFace } from './model-worker/protocol';
+export type { FoundFace, ModelFiles } from './model-worker/protocol';
 export {
   BIREFNET_LITE,
   canRun,
   currentModel,
+  deviceAbilities,
   FACE_LANDMARKER,
+  type Joined,
+  joinParts,
   LAMA,
   MODEL_ITEMS,
   MODEL_LICENSES,

@@ -1,12 +1,13 @@
-import type { ModelAbilities } from '../models/catalog';
+import { deviceAbilities } from '../models/abilities';
 import type { ModelFiles, ModelWorkerMessage } from './protocol';
 
 /*
  * Model worker only. Models' files, asked of the main thread, which
  * downloads them once, checks them and keeps them on the device (the
- * editor's model store). They are not kept here too (RT-186): a model
- * reads them as it opens and lets them go; one let go to make room opens
- * again from the device's files. Only which model each item runs with is
+ * editor's model store): as files, read here, so the window never holds
+ * one. They are not kept here too (RT-186): a model reads them as it opens
+ * and lets them go; one let go to make room opens again from the device's
+ * files. Only which model each item runs with is
  * remembered while the worker lives.
  */
 
@@ -31,41 +32,21 @@ export function connectModels(send: (message: ModelWorkerMessage) => void) {
 /** The main thread's answer to a `model` message. */
 export function answerModel(
   id: number,
-  answer: { model?: string; files?: ArrayBuffer[]; error?: string },
+  answer: { model?: string; files?: (Blob | null)[]; error?: string },
 ) {
   const asked = waiting.get(id);
   if (!asked) return;
   waiting.delete(id);
-  if (answer.model && answer.files) {
-    asked.resolve({
-      model: answer.model,
-      files: answer.files.map((buffer) => new Uint8Array(buffer)),
-    });
+  const { model, files } = answer;
+  if (model && files) {
+    void Promise.all(
+      files.map(async (file) =>
+        file ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array(),
+      ),
+    ).then((files) => asked.resolve({ model, files }), asked.reject);
   } else {
     asked.reject(new Error(answer.error ?? 'The model is not available.'));
   }
-}
-
-let abilities: Promise<ModelAbilities> | null = null;
-
-/** What this worker can run: WebGPU with room for large graphs. */
-export function workerAbilities(): Promise<ModelAbilities> {
-  abilities ??= (async () => {
-    const gpu = (
-      navigator as {
-        gpu?: {
-          requestAdapter(): Promise<{
-            limits: { maxStorageBuffersPerShaderStage: number };
-          } | null>;
-        };
-      }
-    ).gpu;
-    const adapter = await gpu?.requestAdapter().catch(() => null);
-    return {
-      webgpu: (adapter?.limits.maxStorageBuffersPerShaderStage ?? 0) >= 8,
-    };
-  })();
-  return abilities;
 }
 
 /**
@@ -80,7 +61,7 @@ export function modelFiles(
   const key = `${item}:${files}`;
   let pending = asking.get(key);
   if (!pending) {
-    pending = workerAbilities().then(
+    pending = deviceAbilities().then(
       (can) =>
         new Promise<Answer>((resolve, reject) => {
           if (!post) {

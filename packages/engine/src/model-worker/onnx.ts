@@ -1,5 +1,6 @@
+import { deviceAbilities } from '../models/abilities';
 import { modelById, onWebgpu } from '../models/catalog';
-import { modelFiles, workerAbilities } from './files';
+import { modelFiles } from './files';
 import {
   type Footprint,
   loadedModels,
@@ -93,7 +94,7 @@ async function openSession(
   const { model, files } = await modelFiles(item, file);
   // The main thread picked a model this worker can run.
   const entry = modelById(model);
-  const gpu = Boolean(entry && onWebgpu(entry, await workerAbilities()));
+  const gpu = Boolean(entry && onWebgpu(entry, await deviceAbilities()));
   const ort = await runtime(gpu);
   const bytes = files[file];
   if (!bytes?.byteLength) throw new Error('The model has no such file.');

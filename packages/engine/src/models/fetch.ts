@@ -10,6 +10,8 @@ import type { ModelEntry, ModelFile } from './catalog';
 /** Where model files are kept on the device. */
 export type ModelKeeping = {
   read(path: string): Promise<Blob | null>;
+  /** Bytes a file takes, none of it read; null when there is none. */
+  size(path: string): Promise<number | null>;
   write(path: string, data: Blob): Promise<void>;
 };
 
@@ -31,38 +33,48 @@ export async function sha256(bytes: Uint8Array): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
 }
 
-/** Reads a response's body, telling how much has come. */
-async function readAll(
+/** A download's parts as one file, and its SHA-256. */
+export type Joined = { file: Blob; sha256: string };
+
+/** Joins a download's parts, in order (each may be let go of once it is in). */
+export async function joinParts(parts: Uint8Array[]): Promise<Joined> {
+  const bytes = new Uint8Array(
+    parts.reduce((sum, part) => sum + part.length, 0),
+  );
+  let offset = 0;
+  for (const part of parts.splice(0)) {
+    bytes.set(part, offset);
+    offset += part.length;
+  }
+  return { file: new Blob([bytes]), sha256: await sha256(bytes) };
+}
+
+/** A response's body in the parts it came in, telling how much has come. */
+async function partsOf(
   response: Response,
   total: number,
   onProgress?: (received: number, total: number) => void,
-): Promise<Uint8Array> {
-  if (!response.body) return new Uint8Array(await response.arrayBuffer());
+): Promise<Uint8Array[]> {
+  if (!response.body) return [new Uint8Array(await response.arrayBuffer())];
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
+  const parts: Uint8Array[] = [];
   let received = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
+    if (done) return parts;
+    parts.push(value);
     received += value.length;
     onProgress?.(received, total);
   }
-  const bytes = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
 }
 
 /**
- * A model's file as bytes: kept on the device, or downloaded, checked and
- * kept (if keeping fails, it is still returned, for this time only). Throws a
- * ModelFileError when the download fails or its hash is not the pinned one,
- * and the signal's reason when it is stopped, even after the last bytes came:
- * nothing is kept then.
+ * A model's file: kept on the device, or downloaded, checked and kept
+ * (`kept` false when that failed, a full disk say: it is still given, for
+ * this time only). Never read into the window's memory: whoever runs it
+ * reads it. Throws a ModelFileError when the download fails or its hash is
+ * not the pinned one, and the signal's reason when it is stopped, even
+ * after the last bytes came: nothing is kept then.
  */
 export async function modelFile(
   model: ModelEntry,
@@ -72,12 +84,15 @@ export async function modelFile(
     fetch?: typeof fetch;
     signal?: AbortSignal;
     onProgress?: (received: number, total: number) => void;
+    /** Joins what came, handed over, and tells its SHA-256: elsewhere, for a thread that can't wait for it. */
+    join?: (parts: Uint8Array[]) => Promise<Joined>;
   } = {},
-): Promise<Uint8Array> {
+): Promise<{ file: Blob; kept: boolean }> {
+  const { keeping } = options;
   const path = modelPath(model, file);
-  const kept = await options.keeping?.read(path).catch(() => null);
-  if (kept && kept.size === file.bytes) {
-    return new Uint8Array(await kept.arrayBuffer());
+  if ((await keeping?.size(path).catch(() => null)) === file.bytes) {
+    const kept = await keeping?.read(path).catch(() => null);
+    if (kept?.size === file.bytes) return { file: kept, kept: true };
   }
   const response = await (options.fetch ?? fetch)(file.url, {
     signal: options.signal,
@@ -88,13 +103,16 @@ export async function modelFile(
   if (!response.ok) {
     throw new ModelFileError(`Could not download ${model.model}.`);
   }
-  const bytes = await readAll(response, file.bytes, options.onProgress);
-  if ((await sha256(bytes)) !== file.sha256) {
+  const parts = await partsOf(response, file.bytes, options.onProgress);
+  const joined = await (options.join ?? joinParts)(parts);
+  if (joined.sha256 !== file.sha256) {
     throw new ModelFileError(`${model.model} did not download correctly.`);
   }
   options.signal?.throwIfAborted();
-  await options.keeping
-    ?.write(path, new Blob([bytes as BlobPart]))
-    .catch(() => undefined);
-  return bytes;
+  const kept =
+    (await keeping?.write(path, joined.file).then(
+      () => true,
+      () => false,
+    )) ?? false;
+  return { file: joined.file, kept };
 }

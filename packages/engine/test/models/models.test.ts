@@ -18,7 +18,7 @@ import {
   REALESR_GENERAL,
   U2NETP,
 } from '../../src/models';
-import { sha256 } from '../../src/models/fetch';
+import { joinParts, sha256 } from '../../src/models/fetch';
 
 /** Weights we must never ship: licenses with conditions, or no commercial use (docs/local-models.md §2). */
 const BLOCKED = [
@@ -68,7 +68,11 @@ describe('the model catalog', () => {
   it('gives each device the first model it can run', () => {
     const cutout = modelItem('cutout');
     if (!cutout) throw new Error('No cutout item.');
-    expect(currentModel(cutout, { webgpu: true })).toBe(BIREFNET_LITE);
+    expect(currentModel(cutout, { webgpu: true, f16: true })).toBe(
+      BIREFNET_LITE,
+    );
+    // Its numbers are half floats: a GPU without them runs the small one.
+    expect(currentModel(cutout, { webgpu: true })).toBe(U2NETP);
     expect(currentModel(cutout, { webgpu: false })).toBe(U2NETP);
     expect(currentModel(cutout)).toBe(U2NETP);
     // Upscaling: the model per scale on WebGPU, the small one on any device.
@@ -111,6 +115,7 @@ describe('modelFile', () => {
     return {
       kept,
       read: async (path: string) => kept.get(path) ?? null,
+      size: async (path: string) => kept.get(path)?.size ?? null,
       write: async (path: string, data: Blob) => void kept.set(path, data),
     };
   };
@@ -133,15 +138,34 @@ describe('modelFile', () => {
       fetch: server.fake,
       onProgress: (received) => progress.push(received),
     });
-    expect(new TextDecoder().decode(first)).toBe('model weights');
+    expect(await first.file.text()).toBe('model weights');
+    expect(first.kept).toBe(true);
     expect(progress.at(-1)).toBe(bytes.length);
     expect(store.kept.has(modelPath(model, model.files[0]))).toBe(true);
     const again = await modelFile(model, model.files[0], {
       keeping: store,
       fetch: server.fake,
     });
-    expect(new TextDecoder().decode(again)).toBe('model weights');
+    expect(await again.file.text()).toBe('model weights');
+    expect(again.kept).toBe(true);
     expect(server.calls).toHaveLength(1);
+  });
+
+  it('hands the parts that came to be joined and checked elsewhere', async () => {
+    const model = await entry();
+    const store = keeping();
+    const server = serving(bytes);
+    let given = 0;
+    const got = await modelFile(model, model.files[0], {
+      keeping: store,
+      fetch: server.fake,
+      join: async (parts) => {
+        given = parts.reduce((sum, part) => sum + part.length, 0);
+        return joinParts(parts);
+      },
+    });
+    expect(given).toBe(bytes.length);
+    expect(await got.file.text()).toBe('model weights');
   });
 
   it('refuses a file whose hash is not the pinned one, and keeps nothing', async () => {
@@ -154,11 +178,12 @@ describe('modelFile', () => {
     expect(store.kept.size).toBe(0);
   });
 
-  it('still runs when it cannot keep the file', async () => {
+  it('still gives the file when it cannot be kept, and says so', async () => {
     const model = await entry();
     const server = serving(bytes);
     const broken = {
       read: async () => null,
+      size: async () => null,
       write: async () => {
         throw new Error('full');
       },
@@ -167,7 +192,7 @@ describe('modelFile', () => {
       keeping: broken,
       fetch: server.fake,
     });
-    expect(got.length).toBe(bytes.length);
+    expect([got.file.size, got.kept]).toEqual([bytes.length, false]);
   });
 
   it('keeps nothing when stopped after the last bytes came', async () => {

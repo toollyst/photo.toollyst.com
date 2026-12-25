@@ -1,3 +1,4 @@
+export { deviceAbilities } from './abilities';
 export {
   BIREFNET_LITE,
   canRun,
@@ -26,6 +27,8 @@ export {
   U2NETP,
 } from './catalog';
 export {
+  type Joined,
+  joinParts,
   ModelFileError,
   type ModelKeeping,
   modelFile,

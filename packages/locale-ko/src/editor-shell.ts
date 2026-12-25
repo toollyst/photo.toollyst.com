@@ -253,6 +253,8 @@ export const editorShell: Messages = {
   'Your photos are edited on {device} and never uploaded. Only an AI you connect sees them, and only when it asks.':
     '사진은 {device}에서 편집되고 업로드되지 않습니다. 연결한 AI만, 그것도 요청할 때만 사진을 봅니다.',
   'Check the connection and try again.': '연결을 확인하고 다시 시도하세요.',
+  'It came, but this device could not keep it. Its disk may be full.':
+    '받았지만 이 기기에 저장하지 못했습니다. 디스크가 가득 찼을 수 있습니다.',
   'Couldn’t download it': '받지 못했습니다',
   Download: '받기',
   'Downloading the {name} model': '{name} 모델 받는 중',

@@ -3,6 +3,7 @@ import type {
   FloatTiffBand,
   FloatTiffLayout,
 } from '../codecs/float-tiff';
+import type { Joined } from '../models/fetch';
 
 /*
  * Messages of the file workers: the threads that write and read the
@@ -64,7 +65,11 @@ export type FileWorkerRequest =
    * For tests: the next band this worker deflates first holds its thread
    * `ms`, as a slow Deflate would, and says `holding` when it starts.
    */
-  | { type: 'hold'; ms: number };
+  | { type: 'hold'; ms: number }
+  /** A download's parts (handed over) made one file, its SHA-256 told (`joinParts`): answers with a `joined`. */
+  | { type: 'join'; id: number; parts: Uint8Array[] };
 
 /** A file worker tells the window. */
-export type FileWorkerMessage = { type: 'holding' };
+export type FileWorkerMessage =
+  | { type: 'holding' }
+  | { type: 'joined'; id: number; joined?: Joined; error?: string };

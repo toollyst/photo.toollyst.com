@@ -14,6 +14,7 @@ import {
   cancelModelDownload,
   deviceAbilities,
   downloadModel,
+  ModelNotKeptError,
   type ModelState,
   modelStates,
   removeModel,
@@ -32,7 +33,12 @@ async function run(action: () => Promise<void>) {
     toast.add({
       type: 'error',
       title: translate('Couldn’t download it'),
-      description: translate('Check the connection and try again.'),
+      description:
+        error instanceof ModelNotKeptError
+          ? translate(
+              'It came, but this device could not keep it. Its disk may be full.',
+            )
+          : translate('Check the connection and try again.'),
     });
   }
 }

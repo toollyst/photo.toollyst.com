@@ -73,12 +73,12 @@ export type OpenedModel = {
 export type ModelWorkerRequest =
   /** A port the render worker's layers ask on. */
   | { type: 'port'; port: MessagePort }
-  /** The answer to a `model` message: the files, transferred, or why not. */
+  /** The answer to a `model` message: the files (null: not asked for), read by the worker, or why not. */
   | {
       type: 'model';
       id: number;
       model?: string;
-      files?: ArrayBuffer[];
+      files?: (Blob | null)[];
       error?: string;
     }
   /** The item's model was removed or updated: the next use loads again. */
@@ -105,7 +105,7 @@ export type ModelWorkerMessage =
   /**
    * A model needs an item's files: the window, which keeps the models,
    * answers with a `model` request. `can` is what this worker can run;
-   * `files`, which of them it needs (the others come empty).
+   * `files`, which of them it needs.
    */
   | {
       type: 'model';

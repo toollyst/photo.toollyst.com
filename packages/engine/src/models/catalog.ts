@@ -33,6 +33,8 @@ export type ModelRunner =
 export type ModelAbilities = {
   /** WebGPU with enough storage buffers for large graphs. */
   webgpu?: boolean;
+  /** Half floats in its shaders (`shader-f16`), which a float16 graph is made of. */
+  f16?: boolean;
 };
 
 export type ModelFile = {
@@ -129,7 +131,8 @@ export const POSE_LANDMARKER: ModelEntry = {
 /**
  * BiRefNet lite (MIT) at 1024 px: the subject, hair and all. The graph is
  * the upstream export rewritten to run on WebGPU (same weights, bit-identical
- * on the CPU); at 1024 the WASM runner runs out of memory, so it needs WebGPU.
+ * on the CPU); at 1024 the WASM runner runs out of memory, so it needs WebGPU,
+ * and one that takes half floats.
  */
 export const BIREFNET_LITE: ModelEntry = {
   id: 'birefnet-lite-1024-f16-1',
@@ -139,7 +142,7 @@ export const BIREFNET_LITE: ModelEntry = {
   licenseUrl:
     'https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu/blob/1ad01cef0f4101a285c5a3e0bd7f15597d93403f/README.md',
   runner: 'onnx',
-  needs: ['webgpu'],
+  needs: ['webgpu', 'f16'],
   files: [
     {
       name: 'model.onnx',

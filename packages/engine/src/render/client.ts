@@ -10,7 +10,8 @@ import type {
   ModelWorkerMessage,
   ModelWorkerRequest,
 } from '../model-worker/protocol';
-import { type ModelAbilities, modelById } from '../models/catalog';
+import type { ModelAbilities } from '../models/catalog';
+import type { Joined } from '../models/fetch';
 import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
@@ -103,11 +104,16 @@ const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
 /** Assets the worker has, sent again if it starts over. */
 const assets = new Map<string, Blob>();
 
-/** What the worker's layers get their models from: the editor's model store. */
+/**
+ * What the worker's layers get their models from, the editor's model store:
+ * which model the item runs with, and the files of it asked for (null for
+ * the others), as files, which the model worker reads.
+ */
 export type ModelSource = (
   item: string,
   can: ModelAbilities,
-) => Promise<{ model: string; files: Uint8Array[] }>;
+  wanted: ModelFiles,
+) => Promise<{ model: string; files: (Blob | null)[] }>;
 
 let modelSource: ModelSource | null = null;
 /** Where MediaPipe loads from, for the models the render worker's layers ask for. */
@@ -150,39 +156,23 @@ function postModels(
   if (!started && worker) connectModelPort();
 }
 
-/**
- * Answers the model worker's `model` message from the model source: the
- * files it asked for (`ModelFiles`), the others empty.
- */
+/** Answers the model worker's `model` message from the model source. */
 async function answerModel(
   id: number,
   item: string,
   can: ModelAbilities,
   wanted: ModelFiles,
 ) {
+  const answer = (rest: {
+    model?: string;
+    files?: (Blob | null)[];
+    error?: string;
+  }) => models()?.postMessage({ type: 'model', id, ...rest });
   try {
     if (!modelSource) throw new Error('Models are not available here.');
-    const { model, files } = await modelSource(item, can);
-    const weights =
-      typeof wanted === 'number'
-        ? modelById(model)?.files[wanted]?.externalData?.file
-        : undefined;
-    const sent = (k: number) =>
-      wanted === 'all' || k === wanted || k === weights;
-    // Copies, so what the source keeps stays usable here.
-    const buffers = files.map((bytes, k) =>
-      sent(k) ? bytes.slice().buffer : new ArrayBuffer(0),
-    );
-    models()?.postMessage(
-      { type: 'model', id, model, files: buffers },
-      buffers,
-    );
+    answer(await modelSource(item, can, wanted));
   } catch (error) {
-    models()?.postMessage({
-      type: 'model',
-      id,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    answer({ error: error instanceof Error ? error.message : String(error) });
   }
 }
 
@@ -230,6 +220,12 @@ function connectModelPort() {
 /** Tests' holds waiting for a file worker to start holding (`holdFiles`). */
 const holding: (() => void)[] = [];
 
+/** Downloads' parts being made files. */
+const joining = new Map<
+  number,
+  { resolve: (joined: Joined) => void; reject: (error: Error) => void }
+>();
+
 /** The file workers, a few by the cores: Deflate for the pixel files. */
 const filePool = new WorkerPool({
   size: () => fileWorkerCount(navigator.hardwareConcurrency),
@@ -239,9 +235,21 @@ const filePool = new WorkerPool({
       name: `photo-files-${k + 1}`,
     }),
   receive: (data) => {
-    if ((data as FileWorkerMessage).type === 'holding') holding.shift()?.();
+    const message = data as FileWorkerMessage;
+    if (message.type === 'holding') {
+      holding.shift()?.();
+      return;
+    }
+    const asked = joining.get(message.id);
+    joining.delete(message.id);
+    if (message.joined) asked?.resolve(message.joined);
+    else asked?.reject(new Error(message.error));
   },
-  lost: () => worker?.postMessage({ type: 'files-lost' }),
+  lost: (error) => {
+    for (const asked of joining.values()) asked.reject(error);
+    joining.clear();
+    worker?.postMessage({ type: 'files-lost' });
+  },
   stopped: 'Saving the pixels stopped.',
 });
 
@@ -577,6 +585,22 @@ export const renderEngine = {
    */
   readLut: (file: Blob, options?: ReadLutOptions): Promise<ReadLut> =>
     luts.read(file, options),
+
+  /**
+   * A download's parts (handed over: the caller's are emptied) made one
+   * file by a file worker, its SHA-256 told: a model of 176 MB would hold
+   * the window for a third of a second.
+   */
+  joinParts(parts: Uint8Array[]): Promise<Joined> {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      joining.set(id, { resolve, reject });
+      filePool.start()[0].postMessage(
+        { type: 'join', id, parts },
+        parts.map(({ buffer }) => buffer as ArrayBuffer),
+      );
+    });
+  },
 
   /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {

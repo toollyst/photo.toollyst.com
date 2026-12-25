@@ -670,39 +670,44 @@ export function areaAssets(area: Area | null | undefined): string[] {
   });
 }
 
+/** The items of the models each shape is found by (`models/catalog.ts`). */
+const AREA_MODELS: Partial<Record<AreaShape['kind'], readonly string[]>> = {
+  subject: ['cutout'],
+  sky: ['sky'],
+  // The faces tell people who touch apart.
+  people: ['people', 'faces'],
+  object: ['objects'],
+  depth: ['depth'],
+};
+
 /** Shapes a model on the device finds. */
-export const MODEL_AREA_KINDS: readonly AreaShape['kind'][] = [
-  'subject',
-  'sky',
-  'people',
-  'object',
-  'depth',
-];
+export const MODEL_AREA_KINDS = Object.keys(
+  AREA_MODELS,
+) as readonly AreaShape['kind'][];
+
+/** The items of the models drawing an area runs, anywhere in it, each once. */
+export function areaModelItems(area: Area | null | undefined): string[] {
+  if (!area) return [];
+  const items = area.parts.flatMap(({ shape }) => {
+    switch (shape.kind) {
+      case 'area':
+      case 'moved':
+        return areaModelItems(shape.area);
+      case 'calc':
+        return [...areaModelItems(shape.source), ...areaModelItems(shape.onto)];
+      default:
+        return AREA_MODELS[shape.kind] ?? [];
+    }
+  });
+  return [...new Set(items)];
+}
 
 /**
  * Whether drawing an area runs a model (the subject, the sky, people, an
  * object or depth anywhere in it).
  */
-export function areaUsesModel(area: Area | null | undefined): boolean {
-  if (!area) return false;
-  return area.parts.some(({ shape }) => {
-    switch (shape.kind) {
-      case 'subject':
-      case 'sky':
-      case 'people':
-      case 'object':
-      case 'depth':
-        return true;
-      case 'area':
-      case 'moved':
-        return areaUsesModel(shape.area);
-      case 'calc':
-        return areaUsesModel(shape.source) || areaUsesModel(shape.onto);
-      default:
-        return false;
-    }
-  });
-}
+export const areaUsesModel = (area: Area | null | undefined): boolean =>
+  areaModelItems(area).length > 0;
 
 /**
  * A stored or given area, made valid: null when nothing in it is. Read as

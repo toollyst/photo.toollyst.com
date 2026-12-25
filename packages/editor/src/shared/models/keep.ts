@@ -1,9 +1,11 @@
 import {
   canRun,
   currentModel,
+  deviceAbilities,
   MODEL_ITEMS,
   type ModelAbilities,
   type ModelEntry,
+  type ModelFiles,
   type ModelItem,
   modelBytes,
   modelFile,
@@ -28,7 +30,12 @@ import { files } from '../platform';
 
 export type ModelDownload =
   | { status: 'downloading'; received: number; total: number }
-  | { status: 'failed'; message: string };
+  | {
+      status: 'failed';
+      message: string;
+      /** It came whole, and the device could not keep it (a full disk, say). */
+      unkept?: true;
+    };
 
 type Downloads = { downloads: Record<string, ModelDownload> };
 
@@ -59,36 +66,28 @@ export type ModelState = {
 async function isKept(model: ModelEntry): Promise<boolean> {
   const found = await Promise.all(
     model.files.map(async (file) => {
-      const kept = await files()
-        .read(modelPath(model, file))
+      const size = await files()
+        .size(modelPath(model, file))
         .catch(() => null);
-      return kept?.size === file.bytes;
+      return size === file.bytes;
     }),
   );
   return found.every(Boolean);
 }
 
-let abilities: Promise<ModelAbilities> | null = null;
+/**
+ * Whether an item runs here without a download, by item: asked once
+ * (`modelHere`), then kept true as models come and go.
+ */
+export const useModelsHere = create<Record<string, boolean | undefined>>(
+  () => ({}),
+);
 
-/** What this device can run: WebGPU with room for large graphs (the worker checks the same). */
-export function deviceAbilities(): Promise<ModelAbilities> {
-  abilities ??= (async () => {
-    const gpu = (
-      navigator as {
-        gpu?: {
-          requestAdapter(): Promise<{
-            limits: { maxStorageBuffersPerShaderStage: number };
-          } | null>;
-        };
-      }
-    ).gpu;
-    const adapter = await gpu?.requestAdapter().catch(() => null);
-    return {
-      webgpu: (adapter?.limits.maxStorageBuffersPerShaderStage ?? 0) >= 8,
-    };
-  })();
-  return abilities;
-}
+const noteHere = (item: string, here: boolean) => {
+  if (useModelsHere.getState()[item] !== here) {
+    useModelsHere.setState({ [item]: here });
+  }
+};
 
 /** Every item's state on this device, in list order. */
 export async function modelStates(): Promise<ModelState[]> {
@@ -100,6 +99,10 @@ export async function modelStates(): Promise<ModelState[]> {
         if (await isKept(model)) onDevice.push(model);
       }
       const current = currentModel(item, can);
+      noteHere(
+        item.id,
+        onDevice.some((model) => canRun(model, can)),
+      );
       return {
         item,
         current,
@@ -111,40 +114,46 @@ export async function modelStates(): Promise<ModelState[]> {
   );
 }
 
+/** What a download gave: the model's files, in catalog order, and whether the device kept them all. */
+type Got = { files: Blob[]; kept: boolean };
+
 const pending = new Map<
   string,
-  { loading: Promise<Uint8Array[]>; stop: AbortController }
+  { loading: Promise<Got>; stop: AbortController }
 >();
 
-/** A model's files as bytes, in catalog order: from this device, or downloaded and kept. */
-function download(model: ModelEntry): Promise<Uint8Array[]> {
+/** A model's files: from this device, or downloaded and kept. */
+function download(model: ModelEntry): Promise<Got> {
   const running = pending.get(model.item);
   if (running) return running.loading;
   const stop = new AbortController();
   const total = modelBytes(model);
   const loading = (async () => {
-    const bytes: Uint8Array[] = [];
+    const got: Got = { files: [], kept: true };
     let before = 0;
     for (const file of model.files) {
-      bytes.push(
-        await modelFile(model, file, {
-          keeping: files(),
-          signal: stop.signal,
-          onProgress: (received) =>
-            note(model.item, {
-              status: 'downloading',
-              received: before + received,
-              total,
-            }),
-        }),
-      );
+      const each = await modelFile(model, file, {
+        keeping: files(),
+        signal: stop.signal,
+        onProgress: (received) =>
+          note(model.item, {
+            status: 'downloading',
+            received: before + received,
+            total,
+          }),
+        // Off the window, which a large one would hold.
+        join: (parts) => renderEngine.joinParts(parts),
+      });
+      got.files.push(each.file);
+      got.kept &&= each.kept;
       before += file.bytes;
     }
-    return bytes;
+    return got;
   })().then(
-    (bytes) => {
+    (got) => {
       note(model.item, null);
-      return bytes;
+      if (got.kept) noteHere(model.item, true);
+      return got;
     },
     (error: unknown) => {
       note(
@@ -183,39 +192,107 @@ const itemOf = (id: string) => {
 };
 
 /**
- * The model an item runs with, and its files: the current one if it is on
- * this device, else an earlier one that is (until the item is updated), else
- * the current one, downloaded now.
+ * The model an item runs with here, and whether it is on this device: the
+ * current one when it is, else an earlier one that is (until the item is
+ * updated), else the current one.
+ */
+async function modelHereOf(
+  item: ModelItem,
+  can: ModelAbilities,
+): Promise<{ model: ModelEntry; here: boolean }> {
+  const current = currentModel(item, can);
+  for (const model of item.models.slice(item.models.indexOf(current))) {
+    if (canRun(model, can) && (await isKept(model))) {
+      return { model, here: true };
+    }
+  }
+  return { model: current, here: false };
+}
+
+/** Whether an item runs here without a download: asked of the device once. */
+export async function modelHere(id: string): Promise<boolean> {
+  const known = useModelsHere.getState()[id];
+  if (known !== undefined) return known;
+  const { here } = await modelHereOf(itemOf(id), await deviceAbilities());
+  // What came or went meanwhile knows better.
+  if (useModelsHere.getState()[id] === undefined) noteHere(id, here);
+  return useModelsHere.getState()[id] ?? here;
+}
+
+/** Whether file `k` of a model is asked for: all are, or the graph's own and its weights. */
+const isWanted = ({ files }: ModelEntry, wanted: ModelFiles, k: number) =>
+  wanted === 'all' ||
+  k === wanted ||
+  (typeof wanted === 'number' && k === files[wanted]?.externalData?.file);
+
+/** The files of a model on this device asked for (null for the others); null when one is gone. */
+async function keptFiles(
+  model: ModelEntry,
+  wanted: ModelFiles,
+): Promise<(Blob | null)[] | null> {
+  const read: (Blob | null)[] = [];
+  for (const [k, file] of model.files.entries()) {
+    const asked = isWanted(model, wanted, k);
+    const kept = asked
+      ? await files()
+          .read(modelPath(model, file))
+          .catch(() => null)
+      : null;
+    if (asked && !kept) return null;
+    read.push(kept);
+  }
+  return read;
+}
+
+/**
+ * The model an item runs with and those of its files asked for: from this
+ * device, or downloaded now. Which model it is alone (`none`) is told
+ * without reading or downloading any of it.
  */
 export async function modelFor(
   id: string,
   can?: ModelAbilities,
-): Promise<{ model: ModelEntry; bytes: Uint8Array[] }> {
+  wanted: ModelFiles = 'all',
+): Promise<{ model: ModelEntry; files: (Blob | null)[] }> {
   const item = itemOf(id);
-  const abilities = can ?? (await deviceAbilities());
-  let model = currentModel(item, abilities);
-  if (!(await isKept(model))) {
-    const after = item.models.slice(item.models.indexOf(model) + 1);
-    for (const earlier of after) {
-      if (canRun(earlier, abilities) && (await isKept(earlier))) {
-        model = earlier;
-        break;
-      }
-    }
-  }
-  return { model, bytes: await download(model) };
+  const { model, here } = await modelHereOf(
+    item,
+    can ?? (await deviceAbilities()),
+  );
+  if (wanted === 'none') return { model, files: model.files.map(() => null) };
+  const kept = here && !pending.has(id) ? await keptFiles(model, wanted) : null;
+  if (kept) return { model, files: kept };
+  const got = await download(model);
+  return {
+    model,
+    files: got.files.map((file, k) =>
+      isWanted(model, wanted, k) ? file : null,
+    ),
+  };
 }
 
-/** Downloads an item's current model, if it is not on this device yet. */
+/** A model came whole and could not be kept on this device. */
+export class ModelNotKeptError extends Error {}
+
+/**
+ * Downloads an item's current model, if it is not on this device yet.
+ * Throws a ModelNotKeptError when it came and the device could not keep it
+ * (its disk is full, say): it would come again the next time.
+ */
 export async function downloadModel(id: string): Promise<void> {
-  await download(currentModel(itemOf(id), await deviceAbilities()));
+  const model = currentModel(itemOf(id), await deviceAbilities());
+  const { kept } = await download(model);
+  if (kept) return;
+  const message = `${model.model} could not be kept on this device. Its disk may be full.`;
+  note(id, { status: 'failed', message, unkept: true });
+  throw new ModelNotKeptError(message);
 }
 
 /** Downloads an item's current model, then removes the ones it replaced. */
 export async function updateModel(id: string): Promise<void> {
   const item = itemOf(id);
   const current = currentModel(item, await deviceAbilities());
-  await download(current);
+  await downloadModel(id);
   await settled(item.id, false);
   for (const earlier of item.models.slice(item.models.indexOf(current) + 1)) {
     await files().remove(`${modelFolder(item.id)}/${earlier.id}`);
@@ -228,6 +305,7 @@ export async function removeModel(id: string): Promise<void> {
   const item = itemOf(id);
   await settled(item.id, true);
   await files().remove(modelFolder(item.id));
+  noteHere(item.id, false);
   note(item.id, null);
   renderEngine.forgetModel(item.id);
 }
@@ -242,8 +320,8 @@ export function cancelModelDownload(id: string) {
  * do, and MediaPipe from the CDN.
  */
 export function provideModelsToEngine() {
-  renderEngine.provideModels(async (item, can) => {
-    const { model, bytes } = await modelFor(item, can);
-    return { model: model.id, files: bytes };
+  renderEngine.provideModels(async (item, can, wanted) => {
+    const { model, files } = await modelFor(item, can, wanted);
+    return { model: model.id, files };
   }, cdnConfig.mediapipe);
 }
