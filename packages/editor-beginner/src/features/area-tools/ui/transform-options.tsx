@@ -1,19 +1,40 @@
 'use client';
 
-import { mapBetween, shapeSelection, usePhotoStore, useT } from '@photo/editor';
+import {
+  cn,
+  mapBetween,
+  shapeSelection,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
+import { SlidersHorizontalIcon } from 'lucide-react';
+import { useEffect } from 'react';
 
+import { openOptions } from '../../../shared/model/column';
+import { BarTile } from '../../../shared/ui/glass';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 import { EdgeGroup } from './edge-group';
 import { SelectFirst } from './select-first';
 import { useTurnedBox } from './transform-stage';
 
 /** The angle its box is at, to be typed. */
-function Angle({ photoId }: { photoId: string }) {
+function Angle({
+  photoId,
+  className,
+}: {
+  photoId: string;
+  className?: string;
+}) {
   const t = useT();
   const now = useTurnedBox(photoId);
   const angle = now ? Math.round(now.box.angle * 10) / 10 : null;
   return (
-    <div className="flex h-9 items-center gap-2 pointer-coarse:h-11">
+    <div
+      className={cn(
+        'flex h-9 items-center gap-2 pointer-coarse:h-11',
+        className,
+      )}
+    >
       <span className="flex-1 text-(length:--text-ui) whitespace-nowrap">
         {t('Angle')}
       </span>
@@ -49,5 +70,26 @@ export function TransformOptions({ photoId }: { photoId: string }) {
       <Angle photoId={photoId} />
       <EdgeGroup photo={photo} />
     </div>
+  );
+}
+
+/** The same in a phone's row: its angle; the rest is in the sheet. */
+export function TransformRow({ photoId }: { photoId: string }) {
+  const t = useT();
+  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  // Nothing to transform: the sheet says so, with the ways to select.
+  useEffect(() => {
+    if (!selected) openOptions(photoId);
+  }, [selected, photoId]);
+  return (
+    <>
+      <Angle photoId={photoId} className="min-w-0 flex-1" />
+      <BarTile
+        label={t('Options')}
+        onClick={() => openOptions(photoId)}
+        icon={<SlidersHorizontalIcon className="size-4" />}
+        className="shrink-0 pointer-coarse:size-11"
+      />
+    </>
   );
 }

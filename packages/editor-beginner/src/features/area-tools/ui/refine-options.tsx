@@ -439,6 +439,7 @@ export function RefineRow({ photoId }: { photoId: string }) {
   if (!photo) return null;
   return (
     <>
+      {photo.area ? <KeepEdge photoId={photoId} /> : null}
       <BrushButtons photoId={photoId} />
       <BarTile
         label={t('View: {name}', { name: t(LOOKS[as].name) })}

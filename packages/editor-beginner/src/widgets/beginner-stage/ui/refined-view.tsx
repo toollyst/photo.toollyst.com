@@ -164,6 +164,8 @@ export function RefinedView({
       aria-hidden="true"
       data-refined-view="none"
       data-as={as}
+      // Of the edge as a hand has it, for the stage alone, until the whole is there.
+      data-live={live ? '' : undefined}
       className={
         away
           ? 'invisible'

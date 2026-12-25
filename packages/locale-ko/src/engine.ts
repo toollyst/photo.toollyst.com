@@ -919,7 +919,7 @@ export const engine: Messages = {
 
   // grain
   Grain: '그레인',
-  'Decontaminate colors': '색상 정화',
+  'Decontaminate colors': '색 번짐 제거',
   'The picture under it with the colors along its mask’s soft edge taken from those the mask fully shows: what the mask keeps loses the old background’s color at its edge, for a new one to go in.':
     '아래 그림의 마스크 가장자리가 부드러운 곳의 색을 마스크가 다 보이는 곳의 색으로 바꿉니다: 마스크가 남기는 것의 가장자리에서 예전 배경의 색이 빠져 새 배경이 들어갈 수 있습니다.',
   'Light wrap': '라이트 랩',

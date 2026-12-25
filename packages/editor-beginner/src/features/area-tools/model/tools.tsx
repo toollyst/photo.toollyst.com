@@ -34,7 +34,7 @@ import { OutlineStage } from '../ui/outline-stage';
 import { RefineOptions, RefineRow } from '../ui/refine-options';
 import { RefineStage } from '../ui/refine-stage';
 import { ShapeStage } from '../ui/shape-stage';
-import { TransformOptions } from '../ui/transform-options';
+import { TransformOptions, TransformRow } from '../ui/transform-options';
 import { TransformStage } from '../ui/transform-stage';
 import { canClose, closeOutline } from './select';
 
@@ -179,6 +179,7 @@ export const AREA_TOOLS: readonly HeldTool[] = [
     on: 'photo',
     onArea: true,
     Options: TransformOptions,
+    Row: TransformRow,
     Stage: TransformStage,
     onTake: showPhoto,
     onPutDown: forgetBoxes,

@@ -108,7 +108,7 @@ export function PhoneRow({
         <section data-bar={tool.id} aria-label={t(tool.name)} className={ROW}>
           <ToolName photoId={photo.id} tool={tool} />
           {/* More than fits slides, beside what stays. */}
-          {End || tool.finds ? (
+          {End || tool.finds || tool.onArea ? (
             <>
               <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 scrollbar-none">
                 <tool.Row photoId={photo.id} />

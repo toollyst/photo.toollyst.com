@@ -66,7 +66,7 @@ export const tools: Messages = {
   'Black & white': '흑백',
   'Color strength': '색 강도',
   Grain: '그레인',
-  'Decontaminate colors': '색상 정화',
+  'Decontaminate colors': '색 번짐 제거',
   'Light wrap': '라이트 랩',
   'Cast shadow': '드리운 그림자',
   Length: '길이',
