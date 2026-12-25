@@ -173,9 +173,9 @@ function Picture({
   );
 }
 
-/** Over a picture: seen on any photo. */
+/** Over a picture: seen on any photo. A finger has its 44 px, and the picture isn't covered by them. */
 const OVER_PICTURE =
-  'size-7 rounded-lg bg-background/70 text-foreground hover:bg-background dark:hover:bg-background pointer-coarse:size-11';
+  'size-7 rounded-lg bg-background/70 text-foreground hover:bg-background dark:hover:bg-background pointer-coarse:size-11 pointer-coarse:rounded-2xl pointer-coarse:bg-clip-content pointer-coarse:p-2';
 
 /** The star, always there, and the rest behind the ⋯. */
 function CellActions({ photoId, lut }: { photoId: string; lut: KeptLut }) {
