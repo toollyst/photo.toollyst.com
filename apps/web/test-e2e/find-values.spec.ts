@@ -325,6 +325,25 @@ test('what is painted is what is picked: a thing, a person, their hair, a color;
   }
 });
 
+test('pressed before the paint has come: only the line is there, however late the answer', async ({
+  page,
+}) => {
+  // The paint's own look at the thing is still out as it is pressed.
+  const { runs, ended } = await openThings(page, { hold: { decoder: 300 } });
+  await takeFinder(page, 'select-object');
+  await readThere(page);
+  await press(page, THINGS.ball.at);
+  await edgeThere(page);
+  await expect.poll(() => ended.decoder).toBe(runs.decoder);
+  // Two frames of what came last, and a while.
+  await settle(page);
+  await page.waitForTimeout(300);
+  await expect(paintedOn(page)).toHaveAttribute('data-painted', 'none');
+  // Gone on to another, it is painted.
+  await hover(page, THINGS.shirt.at);
+  await paintedThere(page);
+});
+
 test('from one thing to the next there is no frame without paint, and it touches nothing of the photo', async ({
   page,
 }) => {

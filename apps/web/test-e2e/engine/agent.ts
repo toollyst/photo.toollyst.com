@@ -720,7 +720,8 @@ export function loudness(
  */
 export async function keepModels(page: Page, files: KeptFile[]) {
   await page.addInitScript((files) => {
-    void (async () => {
+    const host = window as unknown as { __kept?: Promise<unknown> };
+    const keep = async () => {
       for (const { path, bytes, model } of files) {
         let folder = await navigator.storage.getDirectory();
         for (const name of path.slice(0, -1)) {
@@ -738,6 +739,13 @@ export async function keepModels(page: Page, files: KeptFile[]) {
         });
         await writable.close();
       }
-    })();
+    };
+    host.__kept = Promise.all([host.__kept, keep()]);
   }, files);
 }
+
+/** Once the page has every file `keepModels` puts on the device: the large ones take a while. */
+export const modelsKept = (page: Page) =>
+  page.evaluate(async () => {
+    await (window as unknown as { __kept?: Promise<unknown> }).__kept;
+  });

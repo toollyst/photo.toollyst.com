@@ -105,7 +105,8 @@ export class PaintAhead {
 
   private look() {
     const { photoId, thing } = this;
-    if (this.closed || this.asking) return;
+    // An answer that comes after the press finds it picked there already.
+    if (this.closed || this.asking || this.pressed) return;
     const at = this.pixel();
     const says = saysOf(photoId, thing);
     if (!at || !says || says.now.state !== 'there') return this.clear();

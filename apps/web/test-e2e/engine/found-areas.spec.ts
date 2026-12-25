@@ -13,6 +13,7 @@ import {
   addLayer,
   call,
   keepModels,
+  modelsKept,
   openImage,
   refused,
   setValues,
@@ -36,6 +37,7 @@ async function open(page: Page, options = {}) {
   ]);
   await keepModels(page, keptFinders());
   await start(page);
+  await modelsKept(page);
   await openImage(page, thingsPhoto());
   return models;
 }

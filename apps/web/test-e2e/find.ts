@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { areaStage, onScreen, title, type XY } from './area-draw';
-import { keepModels, openImage, start } from './engine/agent';
+import { keepModels, modelsKept, openImage, start } from './engine/agent';
 import { expect, settle, stubFaceModel, ui } from './fixtures';
 import {
   type FoundModel,
@@ -44,6 +44,7 @@ export async function openThings(
   await stubFaceModel(page, FACES);
   await keepModels(page, keptFinders(items));
   await start(page, path);
+  await modelsKept(page);
   await openImage(page, thingsPhoto('things.png', scale));
   await expect(ui(page).stage).toBeVisible();
   await settle(page);
