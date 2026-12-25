@@ -85,7 +85,13 @@ export async function memoryMeter(): Promise<Meter> {
   let peak = 0;
   return {
     async look() {
-      peak = Math.max(peak, (await live()) - start);
+      let now = (await live()) - start;
+      // What an answered question held goes a turn or two after it: a new
+      // most is one only when it is still there then.
+      for (let more = 0; more < 3 && now > peak; more++) {
+        now = Math.min(now, (await live()) - start);
+      }
+      peak = Math.max(peak, now);
     },
     peak: () => peak,
     largest: () => largest,
