@@ -13,6 +13,7 @@ import { LONG_RUNNING } from './gpu-gates';
 import {
   COPY_TILES,
   FULL_TILES,
+  HEIGHT,
   limitMemory,
   noiseModel,
   noisyPhoto,
@@ -232,7 +233,12 @@ test('a cutout over it looks once at each size, not at every tile', async ({
 }) => {
   const model = await noiseModel(page, { also: ['cutout'], each: 5 });
   await start(page);
-  const photoId = await openImage(page, noisyPhoto());
+  // A noise the copy has too: a picture that comes out of the model as it
+  // went in is not looked at again.
+  const photoId = await openImage(
+    page,
+    noisyPhoto(WIDTH, HEIGHT, 'coarse.png', 3),
+  );
   await addLayer(page, 'layer:cutout');
   await idle(page);
   const before = model.others.length;

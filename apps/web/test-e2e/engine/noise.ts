@@ -50,25 +50,27 @@ export function rgbPng(
 
 /**
  * A photo as red as it is far across, as green as it is far down, its blue
- * a noise of single pixels (128 ± 60) the stand-in model takes out.
+ * a noise (128 ± 60) the stand-in model takes out, `side` pixels a side:
+ * single ones are gone from a copy of half the size as it is.
  */
 export function noisyPhoto(
   width = WIDTH,
   height = HEIGHT,
   name = 'noisy.png',
+  side = 1,
 ): TestFile {
   const stride = 1 + width * 3;
   const rows = [0, 1].map((odd) => {
     const row = Buffer.alloc(stride);
     for (let x = 0; x < width; x++) {
       row[1 + x * 3] = (x * 255) / width;
-      row[3 + x * 3] = 128 + ((x + odd) % 2 ? 60 : -60);
+      row[3 + x * 3] = 128 + ((Math.floor(x / side) + odd) % 2 ? 60 : -60);
     }
     return row;
   });
   const pixels = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y++) {
-    const row = rows[y % 2];
+    const row = rows[Math.floor(y / side) % 2];
     const green = (y * 255) / height;
     for (let at = 2; at < stride; at += 3) row[at] = green;
     row.copy(pixels, y * stride);
