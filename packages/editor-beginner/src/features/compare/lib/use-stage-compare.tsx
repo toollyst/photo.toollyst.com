@@ -3,10 +3,10 @@ import type { Size } from '@photo/engine';
 import { Spinner } from '@photo/ui/components/spinner';
 import { useEffect } from 'react';
 
+import { noBeforeWords } from '../../../shared/lib/no-before-words';
 import { useBefore } from '../../../shared/model/before';
 import { endCompare, useComparing } from '../../../shared/model/compare';
 import { momentWords } from '../../../shared/model/moments';
-import { noBeforeWords } from '../ui/look-said';
 
 /** What the photo is compared with on its stage, while it is. */
 export function useStageCompare(photo: Photo, size: Size): StageCompare | null {

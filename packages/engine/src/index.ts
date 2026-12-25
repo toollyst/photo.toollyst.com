@@ -445,6 +445,7 @@ export {
   gradientStops,
   normalizeStops,
 } from './core/paint-geometry';
+export { paintStrokes } from './core/paint-strokes';
 export { type PaletteColor, type Pixels, palette } from './core/palette';
 export { readPath, splitPath } from './core/path';
 export {

@@ -1,24 +1,16 @@
 import {
-  historyBrushFlow,
   nextSnapshotName,
-  openedLayers,
   putBackSnapshot,
   removeSnapshot,
   renameSnapshot,
   restoreSnapshot,
   type Snapshot,
-  snapshotLayers,
   takeSnapshot,
 } from '@photo/doc';
-import type { Stroke } from '@photo/engine';
 
 import {
   answersForSnapshot,
-  commitFlow,
-  type FlowOutcome,
-  photoPorts,
   setPhotoSnapshots,
-  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 import { drawSnapshotPicture } from './picture';
@@ -120,36 +112,4 @@ export function keepPhotoSnapshots(
     void drawSnapshotPicture(photoId, id);
   }
   return true;
-}
-
-/**
- * The History Brush: `strokes` (0–1) paint back the picture as it was in
- * snapshot `snapshotId`, or as the photo was opened without one, as a
- * Pixels layer on top with a brush mask. The layer's id, and whether an
- * enlarging in it had to be drawn without its model.
- */
-export async function historyBrush(
-  photoId: string,
-  { snapshotId, strokes }: { snapshotId?: string; strokes: Stroke[] },
-): Promise<FlowOutcome<{ stepId: string; smoothed: boolean }>> {
-  const photo = usePhotoStore.getState().photos[photoId];
-  const snapshots = photoSnapshots(photoId);
-  const from = snapshotId ? snapshotLayers(snapshots, snapshotId) : null;
-  if (!photo || (snapshotId && !from))
-    return { done: false, problem: { problem: 'nothing' } };
-  const outcome = commitFlow(
-    photoId,
-    await historyBrushFlow(
-      photo,
-      {
-        from,
-        opened: openedLayers(snapshots),
-        source: photo.source,
-        strokes,
-      },
-      photoPorts(photoId),
-    ),
-  );
-  toldChanged(outcome);
-  return outcome;
 }

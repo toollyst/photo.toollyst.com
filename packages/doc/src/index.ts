@@ -590,6 +590,7 @@ export {
   historyPicture,
   type PaintedMoment,
   paintBack,
+  paintedKey,
 } from './history-brush';
 export {
   type Edited,

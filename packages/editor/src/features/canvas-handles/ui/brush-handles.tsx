@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { keyCommand, useKeyLabels } from '../../../shared/keymap';
+import { isTypingTarget } from '../../../shared/lib/keyboard';
 import {
   BRUSH_KEYS,
   BRUSH_SIZE,
@@ -29,6 +30,8 @@ type BrushHandlesProps = {
   invert: boolean;
   /** Tints where the layer shows. */
   tinted: boolean;
+  /** What the strokes and the one under the hand are seen as, when it isn't a tint. */
+  shown?: (live: Stroke | null) => React.ReactNode;
   /** The image painted on, in pixels. */
   image: Size;
   label: string;
@@ -62,6 +65,7 @@ export function BrushHandles({
   feather,
   invert,
   tinted,
+  shown,
   image,
   label,
   about,
@@ -88,12 +92,8 @@ export function BrushHandles({
   // and erase; the keys are the keymap's.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        target?.closest('input, textarea, select, [contenteditable="true"]')
-      ) {
-        return;
-      }
+      // On its size's slider too: only a text is typed in.
+      if (isTypingTarget(event.target)) return;
       const brush = brushOf(tool);
       const step = event.shiftKey ? 5 : 1;
       const id = keyCommand(event);
@@ -156,7 +156,7 @@ export function BrushHandles({
 
   // The brush circle, as a share of the shown photo's width.
   const diameter = (size / 100) * (shorter / image.width) * 100;
-  const shown = live
+  const painted = live
     ? [...strokes, bothPaint ? { ...live, erase: false } : live]
     : strokes;
 
@@ -189,9 +189,10 @@ export function BrushHandles({
       onPointerMove={(event) => setCursor(at(event))}
       onPointerLeave={() => setCursor(null)}
     >
+      {shown?.(live)}
       {tinted ? (
         <MaskTint
-          mask={{ kind: 'brush', value: [...shown] }}
+          mask={{ kind: 'brush', value: [...painted] }}
           feather={feather}
           invert={invert}
           image={image}

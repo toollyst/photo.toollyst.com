@@ -45,11 +45,13 @@ export function historyPicture(
   if ('why' in state) return state;
   const { document } = state;
   const under = document.steps.map((step) => jobOf(document, step));
-  return {
-    plan: { under, draw: [], clear: false, kept: document },
-    key: hashString(stableStringify(under)),
-  };
+  const plan: BakePlan = { under, draw: [], clear: false, kept: document };
+  return { plan, key: paintedKey(plan) };
 }
+
+/** What the picture a plan draws is known by. */
+export const paintedKey = ({ under }: BakePlan): string =>
+  hashString(stableStringify(under));
 
 /** The layer more strokes of a picture go on: the one on top, while it holds that very picture. */
 export function historyLayer(

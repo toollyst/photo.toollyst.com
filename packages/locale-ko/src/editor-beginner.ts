@@ -87,6 +87,19 @@ export const editorBeginner: Messages = {
   'A little soft: {layer} is over it.':
     '조금 흐립니다. 위에 {layer} 레이어가 있습니다.',
 
+  // features/history-brush
+  'Paint this back': '이때로 칠하기',
+  'Paint back': '되살리기',
+  'Painted from': '되살릴 때',
+  'Painted from: {name}': '되살릴 때: {name}',
+  'How the history brush works': '기록 붓 쓰는 법',
+  'Paint where the photo should be as it was. Erase takes that back.':
+    '그때로 되돌릴 곳을 칠하세요. 지우기로 거둬들입니다.',
+  'Paint where the photo should be as it was then. It goes on a layer of its own, so hiding that shows the photo as it is.':
+    '그때로 되돌릴 곳을 칠하세요. 자기 레이어에 칠하므로 그 레이어를 숨기면 지금 사진이 보입니다.',
+  'What a model drew as the photo was enlarged isn’t in what is painted.':
+    '칠한 곳에는 사진을 키우며 모델이 그린 디테일이 없습니다.',
+
   // features/text-part
   Bricolage: '브리콜라주',
   Clean: '고딕',

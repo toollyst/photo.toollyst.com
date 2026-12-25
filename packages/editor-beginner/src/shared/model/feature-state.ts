@@ -74,7 +74,8 @@ export const FEATURE_STATE = {
   'select-color': 'screen',
   'depth-range': 'screen',
 
-  'history-brush': 'S-18',
+  // A tool of its own: the moment it paints from is picked in its options.
+  'history-brush': 'screen',
 
   // What is selected: its softness beside its size, its box a tool.
   'feather-area': 'screen',

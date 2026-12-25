@@ -1,6 +1,12 @@
-export { drawSnapshotPicture } from './model/picture';
 export {
   historyBrush,
+  type PaintedPicture,
+  paintedPicture,
+  paintMomentBack,
+  preparePainted,
+} from './model/history-brush';
+export { drawSnapshotPicture } from './model/picture';
+export {
   keepPhotoSnapshots,
   photoSnapshots,
   putBackPhotoSnapshot,

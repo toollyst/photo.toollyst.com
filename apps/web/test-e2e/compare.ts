@@ -85,8 +85,8 @@ export const fields = (
   size = { width: 600, height: 400 },
 ): Promise<TestFile> =>
   pictureFile(page, 'fields.png', 'image/png', size, (x, y) => [
-    (x * 255) / 600 + 0.5,
-    (y * 255) / 400 + 0.5,
+    ((x % 600) * 255) / 600 + 0.5,
+    ((y % 400) * 255) / 400 + 0.5,
     128 + 100 * Math.sin(x / 9) * Math.cos(y / 7),
     255,
   ]);
