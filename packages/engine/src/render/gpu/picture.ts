@@ -41,11 +41,9 @@ let onPooled: (() => void) | null = null;
 
 const keyOf = (format: GPUTextureFormat, width: number, height: number) =>
   `${format} ${width}x${height}`;
-const storageKey = (label: string, size: number) => `${label} ${size} bytes`;
+/** A buffer goes by whose it is alone: any size it has serves a smaller one. */
 const keyOfHeld = (held: Held) =>
-  'width' in held
-    ? keyOf(held.format, held.width, held.height)
-    : storageKey(held.label, held.size);
+  'width' in held ? keyOf(held.format, held.width, held.height) : held.label;
 const bytesOf = (held: Held) =>
   'width' in held
     ? held.width *
@@ -156,18 +154,23 @@ export function closeFloats(device: GPUDevice, texture: GPUTexture) {
 }
 
 /**
- * A buffer for passes to work in, `label` saying whose, kept and used again
- * as pictures are: it may hold an old one's bytes.
+ * A buffer for passes to work in, of `size` bytes or more, `label` saying
+ * whose. One is kept for each `label` and used again, whatever size is asked
+ * next: it may hold an old one's bytes. One too small goes before a larger is
+ * made, so boxes of many sizes never leave a buffer each behind.
  */
-export const newStorage = (
+export function newStorage(
   device: GPUDevice,
   label: string,
   size: number,
-): GPUBuffer =>
-  fromPool<GPUBuffer>(device, storageKey(label, size)) ??
-  device.createBuffer({ label, size, usage: BUFFER.STORAGE });
+): GPUBuffer {
+  const kept = fromPool<GPUBuffer>(device, label);
+  if (kept && kept.size >= size) return kept;
+  kept?.destroy();
+  return device.createBuffer({ label, size, usage: BUFFER.STORAGE });
+}
 
-/** Lets a buffer made by `newStorage` go: kept for the next of its size. */
+/** Lets a buffer made by `newStorage` go: kept for the next `label` asks for. */
 export function closeStorage(device: GPUDevice, buffer: GPUBuffer) {
   toPool(device, buffer);
 }

@@ -131,7 +131,7 @@ describe('what a membrane holds', () => {
     // The hole's bits are a sixteenth of one, its levels' numbers a few KB.
     expect(stand.seen.untold - box).toBeLessThan(box / 16 + 10_000);
     expect(workingBytes()).toBe(0);
-    // Its levels alone wait for the next box of the size, and are its.
+    // Its levels alone wait for the next box, and are its.
     expect(pooledPictureBytes()).toBe(membraneBytes(w, h));
     expect(stand.left()).toBe(1);
     await heal(stand, w, h);
@@ -139,6 +139,22 @@ describe('what a membrane holds', () => {
     expect(levels).toHaveLength(1);
     emptyPool();
     expect(stand.left()).toBe(0);
+  });
+
+  it('is one buffer, however many sizes of box came before', async () => {
+    const stand = standIn();
+    const levels = () =>
+      stand.buffers.filter(({ label }) => label === 'membrane');
+    await heal(stand, 1600, 1200);
+    // A smaller box works in the larger's.
+    await heal(stand, 640, 400);
+    await heal(stand, 300, 900);
+    expect(levels()).toHaveLength(1);
+    expect(pooledPictureBytes()).toBe(membraneBytes(1600, 1200));
+    // A larger one takes its place.
+    await heal(stand, 2000, 1500);
+    expect(levels().map(({ destroyed }) => destroyed)).toEqual([true, false]);
+    expect(pooledPictureBytes()).toBe(membraneBytes(2000, 1500));
   });
 
   it('is let go when a pass of it fails', async () => {
