@@ -11,6 +11,7 @@ import { editorPhoto } from './editor-photo';
 import { editorShell } from './editor-shell';
 import { engine } from './engine';
 import { features } from './features';
+import { history } from './history';
 import { site } from './site';
 import { tools } from './tools';
 
@@ -27,6 +28,7 @@ export const koSets = {
   site,
   engine,
   features,
+  history,
   tools,
 };
 

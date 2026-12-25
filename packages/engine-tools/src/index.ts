@@ -9,6 +9,7 @@ export {
 } from './groups';
 export { type LayerChoice, layerMenu } from './layers';
 export { type TextPreset, textPresets } from './text-presets';
+export { changeText, valueText } from './value-text';
 export {
   type LayerVariant,
   layerVariants,

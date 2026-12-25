@@ -133,7 +133,8 @@ export function diffDocuments(
   const edited: EditedStep[] = [];
   for (const step of after.steps) {
     const old = was.get(step.id);
-    if (!old) continue;
+    // The very same: most of a document's, as an edit leaves them.
+    if (!old || old === step) continue;
     const change: EditedStep = {
       step,
       fields: changedKeys(old.values, step.values),

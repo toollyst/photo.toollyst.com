@@ -578,6 +578,14 @@ export {
   paintBack,
 } from './history-brush';
 export {
+  type Edited,
+  historyWords,
+  labelWords,
+  NAMED_LABELS,
+  nameWords,
+  type OwnWords,
+} from './history-words';
+export {
   enlarged,
   type ImageSizePlan,
   type ImageSizing,
