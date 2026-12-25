@@ -296,8 +296,10 @@ export type MemoryWindow = DocumentDeps &
       photoId: string;
       longestSide: number;
       region?: { x: number; y: number; width: number; height: number };
-      /** A document drawn in place of the photo's own (a view): its layers. */
+      /** A document drawn in place of the photo's own (a view, as it was before): its layers. */
       layers?: string[];
+      /** Of what models answered before alone. */
+      keptOnly?: true;
     }[];
     /** The photos opened from a camera RAW file. */
     raws: Set<string>;
@@ -1550,7 +1552,7 @@ export function createMemoryWindow(
       window.presets = window.presets.filter((preset) => preset.name !== name);
       return window.presets.length < before;
     },
-    async render({ photoId, document, longestSide, region }) {
+    async render({ photoId, document, longestSide, region, keptOnly }) {
       const own = window.drafts.get(photoId) ?? window.committed.get(photoId);
       window.rendered.push({
         photoId,
@@ -1559,6 +1561,7 @@ export function createMemoryWindow(
         ...(document === own
           ? {}
           : { layers: document.steps.map((step) => step.toolId) }),
+        ...(keptOnly ? { keptOnly } : {}),
       });
       return {
         data: 'UklGRg==',

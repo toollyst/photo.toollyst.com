@@ -14,6 +14,7 @@ import {
   galleryPhotos,
   type NotDrawn,
   notDrawnSaid,
+  pictureWithSoon,
   printPhotos,
   proofStep,
   type RenderTelling,
@@ -65,6 +66,22 @@ async function handedTo(context: ToolContext, blob: Blob): Promise<Blob> {
   return sharesLocation(context) ? blob : fileWithoutPlace(blob);
 }
 
+/** The photo as other steps make it, of what models answered before alone: as its Compare draws it, at full size. */
+async function keptPicture(
+  photoId: string,
+  document: Parameters<RenderDeps['render']>[0]['document'],
+): Promise<Blob> {
+  const picture = await pictureWithSoon(photoId, () => document, undefined, {
+    keptOnly: true,
+    full: true,
+  });
+  if (!picture) throw new Error(`There is no photo ${photoId}.`);
+  const { width, height } = picture;
+  const canvas = new OffscreenCanvas(width, height);
+  canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(picture);
+  return canvas.convertToBlob();
+}
+
 const READABLE = ['image/webp', 'image/jpeg', 'image/png'] as const;
 
 /**
@@ -73,23 +90,20 @@ const READABLE = ['image/webp', 'image/jpeg', 'image/png'] as const;
  * scaled down and saved as WebP by the engine's own resize and encode.
  */
 export const renderForAgent: RenderDeps['render'] = async (
-  { photoId, document, longestSide, region, proof },
+  { photoId, document, longestSide, region, proof, keptOnly },
   context,
 ) => {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   runs += 1;
   const notIn: NotDrawn[] = [];
-  const full = await renderDocument(
-    `look:${runs}`,
-    photo.source.blob,
-    document,
-    {
-      photoId,
-      tell: tellingAgent(context),
-      missing: (layers) => notIn.push(...layers),
-    },
-  );
+  const full = keptOnly
+    ? await keptPicture(photoId, document)
+    : await renderDocument(`look:${runs}`, photo.source.blob, document, {
+        photoId,
+        tell: tellingAgent(context),
+        missing: (layers) => notIn.push(...layers),
+      });
   const small = await renderSteps(`look:${runs}:small`, full, [
     // As it prints, or what will not: a color table over the whole picture.
     ...(proof ? [proofStep(document.layout?.color, proof)] : []),

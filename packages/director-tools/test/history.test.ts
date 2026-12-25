@@ -117,4 +117,52 @@ describe('the history of a photo', () => {
     ).rejects.toThrow('permission');
     expect(toolsOf(window)).toEqual(['layer:grain']);
   });
+
+  test('the photo is looked at as it was opened, at a snapshot and at an edit, on the canvas as it is now', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'ask');
+    const auto = await connect(window, 'auto');
+    await add(auto.call, 'layer:adjust', { exposure: 35 });
+    const { data: taken } = await auto.call('snapshots', {
+      photoId: null,
+      action: 'take',
+    });
+    await add(auto.call, 'layer:grain');
+    await add(auto.call, 'layer:transform', { rotate: 90 });
+    const look = async (before: string) => {
+      const { data } = await call('render_photo', {
+        photoId: null,
+        longestSide: 256,
+        region: null,
+        before,
+      });
+      expect(data).toMatchObject({ before });
+      const { layers, keptOnly } = window.rendered.at(-1) ?? {};
+      expect(keptOnly).toBe(true);
+      return layers;
+    };
+    expect(await look('opened')).toEqual(['layer:transform']);
+    expect(await look(String(taken.snapshotId))).toEqual([
+      'layer:transform',
+      'layer:adjust',
+    ]);
+    const { data } = await call('history', { photoId: null, action: 'list' });
+    const [, grain] = data.entries as Entry[];
+    expect(await look(grain.entryId)).toEqual([
+      'layer:transform',
+      'layer:adjust',
+      'layer:grain',
+    ]);
+    // Nothing of the photo changed by looking.
+    expect(toolsOf(window)).toEqual([
+      'layer:transform',
+      'layer:adjust',
+      'layer:grain',
+    ]);
+    await expect(look('gone')).rejects.toThrow('There is no gone to show');
+    // A trim over another picture would cut it elsewhere.
+    await add(auto.call, 'layer:denoise', { strength: 50 });
+    await add(auto.call, 'layer:trim');
+    await expect(look('opened')).rejects.toThrow('wouldn’t lie on each other');
+  });
 });

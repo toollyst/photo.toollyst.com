@@ -7,6 +7,7 @@ import { type Provider, type ToolContext, tool } from '@photo/director-mcp';
 import {
   channelView,
   inGroup,
+  NotKept,
   type PhotoDocument,
   type PictureAspect,
   placedItems,
@@ -17,6 +18,7 @@ import type { Rect, Size } from '@photo/engine';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
+import { type MomentDeps, photoBefore, stateProblem } from '../document/state';
 import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
 import { Bits, type FileBits } from './bits';
 import { type BookDeps, bookTools } from './book-photos';
@@ -37,6 +39,7 @@ export type RenderedPhoto = {
 };
 
 export type RenderDeps = PhotoAccess &
+  MomentDeps &
   ExportDeps &
   PrintDeps &
   SlideshowDeps &
@@ -55,6 +58,11 @@ export type RenderDeps = PhotoAccess &
         region: Rect | null;
         /** As it prints (the document's color settings), or with what will not print in gray. */
         proof?: 'colors' | 'gamut' | null;
+        /**
+         * Made of what models answered before: none is asked, and it fails
+         * (doc's `NotKept`) where one's answer isn't kept.
+         */
+        keptOnly?: boolean;
       },
       context: ToolContext,
     ): Promise<RenderedPhoto>;
@@ -213,7 +221,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     tool({
       name: 'render_photo',
       title: 'Look at a photo',
-      description: `The photo as it comes out (proposals included), as an image; region looks closer at a part. check answers most questions in fewer tokens.`,
+      description: `The photo as it comes out, proposals included, as an image. check answers most questions in fewer tokens.`,
       scope: 'render',
       readOnly: true,
       input: z
@@ -226,7 +234,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
             .max(deps.maxSize)
             .nullable()
             .describe(
-              `Longer side in px, ${MIN_SIZE}–${deps.maxSize}; null for ${Math.min(DEFAULT_SIZE, deps.maxSize)}.`,
+              `Longer side, ${MIN_SIZE}–${deps.maxSize} px; null: ${Math.min(DEFAULT_SIZE, deps.maxSize)}.`,
             ),
           region: z
             .union([
@@ -252,16 +260,22 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
             .nullable()
             .optional()
             .describe('red, green, blue, alpha, selection, or a saved one.'),
+          before: z
+            .string()
+            .nullable()
+            .optional()
+            .describe('As it was: opened, a snapshotId or entryId.'),
         })
-        .describe('Which photo, how big, and which part.'),
+        .describe('What to look at.'),
       run: async (
-        { photoId, longestSide, region, proof, channel },
+        { photoId, longestSide, region, proof, channel, before },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
-        const document = channel
-          ? channelView(photo.document, channel)
+        const asked = before
+          ? photoBefore(deps, context, photo, before)
           : photo.document;
+        const document = channel ? channelView(asked, channel) : asked;
         if (!document) {
           throw new Error(
             `There is no ${channel} to show: no selection, or no such saved channel (get_photo lists them).`,
@@ -270,22 +284,29 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
         const part =
           typeof region === 'string'
             ? regionOf(
-                photo.document,
+                asked,
                 region,
                 photo.frame,
                 pictureAspectIn(deps.photos(context).photos),
               )
             : region && inside(region);
-        const rendered = await deps.render(
-          {
-            photoId: photo.id,
-            document,
-            longestSide: longestSide ?? Math.min(DEFAULT_SIZE, deps.maxSize),
-            region: part,
-            proof,
-          },
-          context,
-        );
+        const rendered = await deps
+          .render(
+            {
+              photoId: photo.id,
+              document,
+              longestSide: longestSide ?? Math.min(DEFAULT_SIZE, deps.maxSize),
+              region: part,
+              proof,
+              ...(before ? { keptOnly: true } : {}),
+            },
+            context,
+          )
+          .catch((error: unknown) => {
+            throw error instanceof NotKept
+              ? new Error(stateProblem('unkept'))
+              : error;
+          });
         return {
           content: [
             {
@@ -300,7 +321,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
                 name: photo.name,
                 shown: { width: rendered.width, height: rendered.height },
                 ...(part ? { region: rounded(part) } : {}),
-                proposed: photo.proposed,
+                ...(before ? { before } : { proposed: photo.proposed }),
                 ...(rendered.note ? { note: rendered.note } : {}),
               }),
             },

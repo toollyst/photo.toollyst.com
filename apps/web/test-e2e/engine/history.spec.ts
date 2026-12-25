@@ -1,17 +1,21 @@
 import type { Page } from '@playwright/test';
-import { initializeCanvas, writePsdUint8Array } from 'ag-psd';
 
-import { expect, stubAgPsd, type TestFile, test, ui } from '../fixtures';
+import { callTool, expect, stubAgPsd, test, ui } from '../fixtures';
 import {
   addLayer,
   call,
   colorsAt,
+  decode,
   newCanvas,
+  type Point,
+  refused,
   setValues,
   start,
   undo,
 } from './agent';
-import { idle, reopened } from './kept';
+import { startWithEveryModel } from './every-model';
+import { drawn, idle, reopened } from './kept';
+import { layered } from './layered';
 import { keptText, openFromDisk } from './on-disk';
 
 /*
@@ -21,56 +25,6 @@ import { keptText, openFromDisk } from './on-disk';
  * what is painted back lies where it was on the photo, however it was cut
  * since.
  */
-
-initializeCanvas(
-  () => {
-    throw new Error('No canvas here');
-  },
-  (width, height) =>
-    ({
-      width,
-      height,
-      data: new Uint8ClampedArray(width * height * 4),
-    }) as ImageData,
-);
-
-const solid = (width: number, height: number, rgba: number[]) => ({
-  width,
-  height,
-  data: new Uint8ClampedArray(
-    Array.from({ length: width * height }, () => rgba).flat(),
-  ),
-});
-
-/** Blue all over, a red square in its upper left corner. */
-const layered = (name = 'layered.psd'): TestFile => ({
-  name,
-  mimeType: 'image/vnd.adobe.photoshop',
-  buffer: Buffer.from(
-    writePsdUint8Array({
-      width: 200,
-      height: 100,
-      children: [
-        {
-          name: 'Back',
-          left: 0,
-          top: 0,
-          right: 200,
-          bottom: 100,
-          imageData: solid(200, 100, [0, 0, 255, 255]),
-        },
-        {
-          name: 'Red',
-          left: 0,
-          top: 0,
-          right: 50,
-          bottom: 50,
-          imageData: solid(50, 50, [255, 0, 0, 255]),
-        },
-      ],
-    }),
-  ),
-});
 
 const RED = [255, 0, 0];
 const BLUE = [0, 0, 255];
@@ -102,6 +56,32 @@ const paintAll = (
     name: null,
     strokes: [{ points: [0, 0.5, 1, 0.5], size: 300, soft: 0 }],
   });
+
+/** The photo as it was before, as an agent looks at it: its size, and its colors at places. */
+async function lookedAt(
+  page: Page,
+  photoId: string,
+  before: string,
+  points: Point[],
+) {
+  const result = await callTool(
+    page,
+    'render_photo',
+    { photoId, longestSide: 4096, region: null, before },
+    'ask',
+  );
+  expect(result.isError, result.text).toBeFalsy();
+  const [image] = result.content as unknown as {
+    data: string;
+    mimeType: string;
+  }[];
+  const { width, height, pixels } = await decode(
+    page,
+    { base64: image.data, mimeType: image.mimeType },
+    points,
+  );
+  return { size: [width, height], pixels: pixels.map((p) => p.slice(0, 3)) };
+}
 
 const filled = (x: number, y: number, color: string) => ({
   fill: color,
@@ -205,6 +185,92 @@ test('paints back a shape of a snapshot where it was on the photo, cropped and e
   );
 });
 
+test('is looked at as it was opened, at a snapshot and at an edit, cropped as it is now', async ({
+  page,
+}) => {
+  await start(page);
+  const id = await newCanvas(page, 200, 100);
+  await addLayer(page, 'layer:shape', filled(0.6, 0.6, '#ff0000'));
+  const { snapshotId } = await call(page, 'snapshots', {
+    photoId: id,
+    action: 'take',
+    snapshotId: null,
+    name: null,
+  });
+  await addLayer(page, 'layer:fill', { color: '#0000ff' });
+  const { entries } = await history(page, id);
+  await addLayer(page, 'layer:fill', { color: '#00ff00' });
+  await addLayer(page, 'layer:crop', {
+    area: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 },
+    aspect: 'free',
+  });
+  const count = (await history(page, id)).count;
+  const at = (before: string) =>
+    lookedAt(page, id, before, [
+      [0.4, 0.4],
+      [0.1, 0.1],
+    ]);
+  const near = async (before: string, colors: number[][]) => {
+    const { size, pixels } = await at(before);
+    expect(size).toEqual([100, 50]);
+    // As a small WebP has them.
+    for (const [i, color] of colors.entries()) {
+      for (const [c, value] of color.entries()) {
+        expect(Math.abs(pixels[i][c] - value)).toBeLessThanOrEqual(8);
+      }
+    }
+  };
+  await near('opened', [WHITE, WHITE]);
+  await near(String(snapshotId), [RED, WHITE]);
+  await near(entries[1].entryId, [BLUE, BLUE]);
+  // Looked at, and no more.
+  expect((await history(page, id)).count).toBe(count);
+  expect(await colorsAt(page, [[0.4, 0.4]])).toEqual([GREEN]);
+  expect(
+    await refused(page, 'render_photo', {
+      photoId: id,
+      longestSide: null,
+      region: null,
+      before: 'gone',
+    }),
+  ).toContain('There is no gone to show');
+});
+
+test.describe('of what models drew', () => {
+  test.use({ diskProfile: true });
+
+  test('it is looked at with no model run, or it is said why not', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const every = await startWithEveryModel(page);
+    let taken = '';
+    const { photoId, runs } = await drawn(
+      page,
+      every,
+      [900, 600],
+      async (_, photoId) => {
+        await addLayer(page, 'layer:denoise', { strength: 100 });
+        await addLayer(page, 'layer:upscale', { factor: '2' });
+        await idle(page);
+        const { snapshotId } = await call(page, 'snapshots', {
+          photoId,
+          action: 'take',
+          snapshotId: null,
+          name: null,
+        });
+        taken = String(snapshotId);
+        await addLayer(page, 'layer:adjust', { exposure: 40 });
+      },
+    );
+    for (const before of ['opened', taken]) {
+      const { size } = await lookedAt(page, photoId, before, []);
+      expect(size, before).toEqual([1800, 1200]);
+    }
+    expect(every.runs).toEqual(runs);
+  });
+});
+
 test.describe('a layered file', () => {
   test.use({ diskProfile: true });
 
@@ -250,6 +316,9 @@ test.describe('a layered file', () => {
         [0.6, 0.6],
       ]);
     expect(await seen()).toEqual([GREEN, GREEN]);
+    const opened = await lookedAt(page, id, 'opened', [[0.1, 0.2]]);
+    expect(opened.pixels[0][0]).toBeGreaterThan(240);
+    expect(opened.pixels[0][1]).toBeLessThan(15);
     await paintAll(page, id);
     expect(await seen()).toEqual([RED, BLUE]);
     await undo(page, id);

@@ -1170,6 +1170,11 @@ const CAPABILITIES: {
     names: ['longestSide', 'region'],
   },
   {
+    what: 'the photo as it was opened, at a snapshot or at an edit',
+    tool: 'render_photo',
+    names: ['before'],
+  },
+  {
     what: 'the finished file, in every format and size',
     tool: 'export',
     names: [

@@ -694,6 +694,8 @@ export function windowDirector(): DirectorServer {
       createDocumentProvider(documentDeps),
       createRenderProvider({
         photos: documentDeps.photos,
+        photoHistory: documentDeps.photoHistory,
+        snapshots: documentDeps.snapshots,
         render: renderForAgent,
         maxSize: MAX_LOOK,
         exportFile: exportForAgent,
