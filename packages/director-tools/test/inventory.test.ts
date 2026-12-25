@@ -225,6 +225,11 @@ const CAPABILITIES: {
   },
   { what: 'undo and redo', tool: 'undo', names: ['redo'] },
   {
+    what: 'the history: every edit, straight to any of them, and what was undone and left',
+    tool: 'history',
+    names: ['"list"', '"go"', '"bring_back"', 'entryId', 'leftId'],
+  },
+  {
     what: 'align and distribute',
     tool: 'align',
     names: [

@@ -19,6 +19,7 @@ import { fontTools } from './fonts';
 import { settlingFrames } from './frames';
 import { geotagTools } from './geotag';
 import { guideTools } from './guides';
+import { historyTools } from './history';
 import { layerTools } from './layer';
 import { libraryTools } from './library';
 import { lutTools } from './luts';
@@ -58,6 +59,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...readTools(deps),
         ...addTools(deps),
         ...changeTools(deps),
+        ...historyTools(deps),
         ...whiteBalanceTools(deps),
         ...blurTools(deps),
         ...layerTools(deps),

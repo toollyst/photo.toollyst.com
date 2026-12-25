@@ -15,6 +15,7 @@ import type {
   Edit,
   FileMetadata,
   FontFile,
+  History,
   InfoChange,
   KeptDevelopPreset,
   KeywordChange,
@@ -121,6 +122,31 @@ export type UndoHistory = {
     photoId: string,
     action: 'undo' | 'redo',
   ): string | null | Promise<string | null>;
+};
+
+/** One edit a photo's history has, and whose it was when an agent made it. */
+export type HistoryEdit = {
+  id: string;
+  label: string;
+  before: PhotoDocument;
+  after: PhotoDocument;
+  note?: { by?: string; say?: string };
+};
+
+/** The photo's history as the person's own list has it. */
+export type PhotoHistory = {
+  /** What was done, what was undone, and what was undone and left. */
+  photoHistory(context: ToolContext, photoId: string): History<HistoryEdit>;
+  /**
+   * Goes to where an edit is the last one done (null: to before them all),
+   * or brings back what was left, at once. False when there is no such one,
+   * or it is there.
+   */
+  walkHistory(
+    context: ToolContext,
+    photoId: string,
+    to: { entryId: string | null } | { leftId: string },
+  ): boolean | Promise<boolean>;
 };
 
 /** New photos: made at once (not proposed), and the person is told. */
@@ -612,6 +638,7 @@ export type PlaceSharing = {
 
 export type DocumentDeps = Editing &
   UndoHistory &
+  PhotoHistory &
   PhotoOpening &
   RecentWorks &
   Library &

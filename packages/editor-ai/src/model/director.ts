@@ -44,6 +44,7 @@ import {
   forgetWord,
   frameSettled,
   groupName,
+  historyOf,
   importPhotos,
   installedFonts,
   isAudioFile,
@@ -661,6 +662,16 @@ const documentDeps: DocumentDeps = {
     const run = runOf(context);
     if (run) runParts.set(run, (runParts.get(run) ?? 0) + 1);
     return usePhotoStore.getState()[action](photoId);
+  },
+  photoHistory: (_context, photoId) =>
+    historyOf(usePhotoStore.getState(), photoId),
+  walkHistory(context, photoId, to) {
+    const run = runOf(context);
+    if (run) runParts.set(run, (runParts.get(run) ?? 0) + 1);
+    const { goTo, bringBack } = usePhotoStore.getState();
+    return 'leftId' in to
+      ? bringBack(photoId, to.leftId)
+      : goTo(photoId, to.entryId);
   },
 };
 

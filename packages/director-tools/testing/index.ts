@@ -12,6 +12,7 @@ import {
   type BookSettings,
   bookPages,
   broaderKeywords,
+  broughtBack,
   type Collection,
   changeActionCommand,
   changeInfo,
@@ -26,6 +27,8 @@ import {
   type FaceBox,
   type FileMetadata,
   type FontFile,
+  goneTo,
+  type History,
   importSvgLayers,
   isStepOn,
   type KeptDevelopPreset,
@@ -36,6 +39,7 @@ import {
   libraryPart,
   type MetadataPreset,
   measuredInUnits,
+  NO_HISTORY,
   NO_INFO,
   NO_PEOPLE,
   type PeopleIndex,
@@ -63,6 +67,7 @@ import {
   slideshowLength,
   slideshowSlides,
   type WebGallerySettings,
+  withEdit,
   withKeptLogo,
 } from '@photo/doc';
 import type {
@@ -93,6 +98,7 @@ import paper from 'paper/dist/paper-core.js';
 import type {
   CheckDeps,
   DocumentDeps,
+  HistoryEdit,
   ModelItemView,
   ModelsDeps,
   PhotoView,
@@ -436,8 +442,6 @@ export type MemoryWindow = DocumentDeps &
     presetsOnWorks: { preset: string; workIds: string[]; amount: number }[];
   };
 
-type History = { past: PhotoDocument[]; future: PhotoDocument[] };
-
 export function createMemoryWindow(
   names: string[] = ['beach.jpg'],
 ): MemoryWindow {
@@ -463,14 +467,20 @@ export function createMemoryWindow(
     const document = drafts.get(name) ?? committed.get(name) ?? EMPTY;
     return layerCanvas(document, source) ?? source;
   };
-  const histories = new Map<string, History>();
-  const historyOf = (photoId: string) => {
-    let history = histories.get(photoId);
-    if (!history) {
-      history = { past: [], future: [] };
-      histories.set(photoId, history);
-    }
-    return history;
+  const histories = new Map<string, History<HistoryEdit>>();
+  const historyOf = (photoId: string): History<HistoryEdit> =>
+    histories.get(photoId) ?? NO_HISTORY;
+  /** The photo at the end of the history given. */
+  const walk = (photoId: string, next: History<HistoryEdit> | null) => {
+    const at = next?.undo.at(-1)?.after ?? next?.redo.at(-1)?.before;
+    if (!next || !at) return false;
+    histories.set(photoId, next);
+    committed.set(photoId, at);
+    window.commits.set(
+      photoId,
+      next.undo.map(({ label, before, after }) => ({ label, before, after })),
+    );
+    return true;
   };
   const commitsOf = (photoId: string) => {
     let list = window.commits.get(photoId);
@@ -1187,9 +1197,16 @@ export function createMemoryWindow(
         window.assets.set(id, blob);
       }
       if (context.caller.scopes.includes('write')) {
-        const history = historyOf(photoId);
-        history.past.push(now);
-        history.future = [];
+        histories.set(
+          photoId,
+          withEdit(historyOf(photoId), {
+            id: crypto.randomUUID(),
+            label: edit.label,
+            before: now,
+            after,
+            note: { by: context.caller.client.name },
+          }),
+        );
         committed.set(photoId, after);
         commitsOf(photoId).push({ label: edit.label, before: now, after });
         return 'applied';
@@ -1297,17 +1314,20 @@ export function createMemoryWindow(
     },
     history(_context, photoId, action) {
       const history = historyOf(photoId);
-      const [from, to] =
-        action === 'undo'
-          ? [history.past, history.future]
-          : [history.future, history.past];
-      const back = from.pop();
-      if (!back) return null;
-      if (action === 'undo') commitsOf(photoId).pop();
-      to.push(committed.get(photoId) ?? EMPTY);
-      committed.set(photoId, back);
+      const to =
+        action === 'undo' ? history.undo.at(-2)?.id : history.redo.at(-1)?.id;
+      if (!history[action].length) return null;
+      walk(photoId, goneTo(history, to ?? null));
       return 'the last change';
     },
+    photoHistory: (_context, photoId) => historyOf(photoId),
+    walkHistory: (_context, photoId, to) =>
+      walk(
+        photoId,
+        'leftId' in to
+          ? broughtBack(historyOf(photoId), to.leftId)
+          : goneTo(historyOf(photoId), to.entryId),
+      ),
     async measureSelection(_context, photoId) {
       // A rectangle selection measured on the window's canvas, as the window would.
       const document = drafts.get(photoId) ?? committed.get(photoId);
