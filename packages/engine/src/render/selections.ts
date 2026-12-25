@@ -251,14 +251,14 @@ export class Selections {
     return keptOf(edge, said);
   }
 
-  /** The part of the picture an edge is found again in from now on, for views as they show or, `rough`, of larger pixels; handed over. */
+  /** The part of the picture an edge is found again in from now on, for views whose pixels were halved `times`; handed over. */
   edgeSees(
     { id: edge }: KeptEdge,
     at: SeenAt,
     bitmap: ImageBitmap,
-    rough: boolean,
+    times: number,
   ) {
-    this.post('counting', { type: 'edge-picture', edge, at, rough, bitmap }, [
+    this.post('counting', { type: 'edge-picture', edge, at, times, bitmap }, [
       bitmap,
     ]);
   }
@@ -277,9 +277,9 @@ export class Selections {
     { id: edge }: KeptEdge,
     at: SeenAt,
     bitmap: ImageBitmap,
-    rough: boolean,
+    times: number,
   ) {
-    this.post('counting', { type: 'edge-cloth', edge, at, rough, bitmap }, [
+    this.post('counting', { type: 'edge-cloth', edge, at, times, bitmap }, [
       bitmap,
     ]);
   }

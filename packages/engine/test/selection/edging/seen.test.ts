@@ -281,15 +281,15 @@ describe('a mask in a view', () => {
         at: { x: 0, y: 0 },
         ...SIZE,
       });
-      return (rough: boolean) => {
-        const view = rough ? halved(own) : own;
+      return (times: number) => {
+        const view = times ? halved(own) : own;
         const need = pictureFor(SIZE, seenAt(SIZE, view, 0), look);
-        if (need) edging.looksAt(1, picture(need), rough);
-        edging.shows(1, picture(clothAt(SIZE, view)), rough);
+        if (need) edging.looksAt(1, picture(need), times);
+        edging.shows(1, picture(clothAt(SIZE, view)), times);
         return edging.paint(
           1,
           {
-            shown: { kind: 'look', look, rough },
+            shown: { kind: 'look', look, times },
             view,
             as: 'white',
             fringe: 80,
@@ -299,9 +299,9 @@ describe('a mask in a view', () => {
       };
     };
     const looks = looksAt();
-    const rough = looks(true);
-    const rested = looks(false);
-    expect(rested).toEqual(looksAt()(false));
+    const rough = looks(1);
+    const rested = looks(0);
+    expect(rested).toEqual(looksAt()(0));
     const { width, height } = halved(own);
     expect([width, height]).toEqual([250, 160]);
     // In the same place, as much of its hairs: seen in squares.

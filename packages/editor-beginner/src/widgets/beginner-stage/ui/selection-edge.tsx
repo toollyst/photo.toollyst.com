@@ -62,12 +62,11 @@ function useLiveEdge(
 ): LiveEdge | null {
   const kept = useEdgeHand((s) => s.kept[photo.id]);
   const stroke = useEdgeHand((s) =>
-    s.stroke?.photoId === photo.id ? s.stroke : null,
+    s.stroke?.photoId === photo.id ? s.stroke.stroke : null,
   );
   const there = held?.area === photo.area && !stroke && !before;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another as what is kept, or the stroke, is
   return useMemo(
-    () => (there || !photo.area ? null : liveEdge(photo, before)),
+    () => (there || !photo.area ? null : liveEdge(photo, kept, stroke, before)),
     [there, photo, before, kept, stroke],
   );
 }

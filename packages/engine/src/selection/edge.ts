@@ -143,10 +143,14 @@ export type EdgeView = {
   map?: Affine;
 };
 
-/** The same view in pixels twice as wide: a quarter of the work, for while a hand moves. */
-export function halved(view: EdgeView): EdgeView {
-  const width = Math.ceil(view.width / 2);
-  const height = Math.ceil(view.height / 2);
+/** A view's pixels are halved this often at most. */
+export const HALVINGS = 2;
+
+/** The same view in pixels twice as wide, so many times: each a quarter of the work, for while a hand moves. */
+export function halved(view: EdgeView, times = 1): EdgeView {
+  if (!times) return view;
+  const width = Math.ceil(view.width / 2 ** times);
+  const height = Math.ceil(view.height / 2 ** times);
   const [x, y] = [width / view.width, height / view.height];
   return {
     ...view,

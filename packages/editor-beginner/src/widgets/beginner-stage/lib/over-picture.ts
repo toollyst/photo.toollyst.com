@@ -156,8 +156,9 @@ export class OverPicture<Wanted extends Over> {
   /** Puts what is shown where the picture and the hand are, and asks for one drawn for there; where that is. */
   private place(): string {
     const { wanted, front } = this;
-    const at = this.geometry();
-    if (!wanted || !at || !this.on) return '';
+    // Where it is costs a layout: not asked while nothing shows.
+    const at = wanted && this.on && this.geometry();
+    if (!wanted || !at) return '';
     if (front !== null) this.lay(front);
     const view = viewOf(at, wanted);
     if (!view) return '';

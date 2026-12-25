@@ -260,6 +260,57 @@ test.describe('the views', () => {
 });
 
 test.describe('the brush', () => {
+  test('shows where it went while it still goes, and none of it is an edit yet', async ({
+    page,
+  }) => {
+    await hairy(page);
+    await selectDisc(page);
+    await edgeThere(page);
+    const before = await maskOf(page);
+    await refineIt(page);
+    await setEdge(page, 'Brush size', 60);
+    await lookAs(page, 'mask');
+    await ui(page).column.locator('[data-brush="add"]').click();
+    /** How bright the screen is there. */
+    const lit = async (at: [number, number]) => {
+      const [x, y] = await onScreen(page, HAIR, at);
+      const clip = { x: Math.round(x), y: Math.round(y), width: 1, height: 1 };
+      const png = (await page.screenshot({ clip })).toString('base64');
+      return page.evaluate(async (png) => {
+        const bitmap = await createImageBitmap(
+          await (await fetch(`data:image/png;base64,${png}`)).blob(),
+        );
+        const context = new OffscreenCanvas(1, 1).getContext('2d');
+        context?.drawImage(bitmap, 0, 0);
+        return context?.getImageData(0, 0, 1, 1).data[0];
+      }, png);
+    };
+    // Its ring is a hair's width round its end: read behind it.
+    await paint(
+      page,
+      HAIR,
+      [
+        [80, 60],
+        [260, 60],
+      ],
+      { hold: true },
+    );
+    await expect.poll(() => lit([200, 60])).toBe(255);
+    expect(await lit([420, 60])).toBe(0);
+    for (const x of [320, 400, 480]) {
+      await page.mouse.move(...(await onScreen(page, HAIR, [x, 60])), {
+        steps: 5,
+      });
+      await expect.poll(() => lit([x - 60, 60])).toBe(255);
+    }
+    await expect(viewOf(page)).toHaveAttribute('data-live', '');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await viewThere(page, 'mask');
+    expect(await lit([200, 60])).toBe(0);
+    expect((await maskOf(page))?.digest).toBe(before?.digest);
+  });
+
   test('finds the hair again where it goes, adds and takes as painted, ⌥ the other way; each stroke one undo', async ({
     page,
   }) => {

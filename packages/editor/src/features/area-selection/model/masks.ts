@@ -21,7 +21,7 @@ import {
 import { modelHere, useModelsHere } from '../../../shared/models';
 import { useTools } from '../../../shared/tools';
 import { settleDrawn } from './by-hand';
-import { edgeForWhole, liveEdge, useEdgeHand, wholeDrawn } from './edging';
+import { edgeForWhole, isEdgeLive, useEdgeHand, wholeDrawn } from './edging';
 import { madeOf, modelsHere } from './made-of';
 import { pushBetween } from './pushed';
 
@@ -258,7 +258,7 @@ function look(watch: Watch) {
   const rest = watch.since + REST_MS - performance.now();
   const moves =
     held &&
-    (pushBetween(held.area, area) || (of === 'photo' && liveEdge(photo)));
+    (pushBetween(held.area, area) || (of === 'photo' && isEdgeLive(photo)));
   if (moves && rest > 0) {
     watch.timer = setTimeout(() => look(watch), rest);
     return;

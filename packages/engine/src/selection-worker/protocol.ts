@@ -59,8 +59,8 @@ export type SelectionWorkerRequest =
       type: 'edge-picture';
       edge: number;
       at: SeenAt | null;
-      /** For views of larger pixels (`EdgeShown`). */
-      rough?: boolean;
+      /** For views whose pixels are halved that often (`EdgeShown`). */
+      times?: number;
       bitmap: ImageBitmap | null;
       data?: Uint8ClampedArray;
     }
@@ -69,7 +69,7 @@ export type SelectionWorkerRequest =
       type: 'edge-cloth';
       edge: number;
       at: SeenAt;
-      rough: boolean;
+      times: number;
       bitmap: ImageBitmap;
     }
   | { type: 'edge-forget'; edge: number }

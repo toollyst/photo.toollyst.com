@@ -1160,7 +1160,12 @@ export type {
   PaintedAnswer,
 } from './selection/answers';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
-export { type EdgeView, halved, onScreen } from './selection/edge';
+export {
+  type EdgeView,
+  HALVINGS,
+  halved,
+  onScreen,
+} from './selection/edge';
 export { autoEdge } from './selection/edging/auto';
 export {
   EDGE_BRUSHES,

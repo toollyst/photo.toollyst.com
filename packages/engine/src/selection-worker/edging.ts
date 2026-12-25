@@ -1,6 +1,6 @@
 import type { PaintedEdge } from '../render/protocol';
 import type { EdgeView } from '../selection/edge';
-import { type MaskLevels, maskLevels } from '../selection/edge';
+import { HALVINGS, type MaskLevels, maskLevels } from '../selection/edge';
 import { clothAt, paintCleaned, viewOfPart } from '../selection/edging/fringe';
 import { SeenEdge } from '../selection/edging/seen';
 import {
@@ -28,13 +28,14 @@ import {
 
 /**
  * Which mask of an edge is shown: the whole as it was last worked out, the
- * one before any refining, or as a hand has it now. `rough`: in a view of
- * larger pixels (`halved`), while the hand moves.
+ * one before any refining, or as a hand has it now. `times`: how often the
+ * view's pixels were halved for it (`halved`, `HALVINGS` at most), while
+ * the hand moves.
  */
 export type EdgeShown =
   | { kind: 'whole' }
   | { kind: 'first'; invert: boolean }
-  | { kind: 'look'; look: EdgeLook; rough?: boolean };
+  | { kind: 'look'; look: EdgeLook; times?: number };
 
 /** A mask of an edge, painted over the photo. */
 export type EdgePaintJob = {
@@ -62,12 +63,12 @@ type Work = {
   cloth: SeenPicture | null;
 };
 
-type Kept = Work & {
+type Kept = {
   tiles: Map<number, PaintedTile>;
   /** The whole mask, a byte a pixel. */
   whole: Uint8Array | null;
-  /** The same edge in views of larger pixels: a hand goes from one to the other and back. */
-  rough: Work;
+  /** By how often the pixels of its views are halved: a hand goes from one to another and back. */
+  works: Work[];
 };
 
 const workOn = (
@@ -79,7 +80,8 @@ const workOn = (
   cloth,
 });
 
-const isRough = (shown: EdgeShown) => shown.kind === 'look' && !!shown.rough;
+const timesOf = (shown: EdgeShown) =>
+  shown.kind === 'look' ? (shown.times ?? 0) : 0;
 
 export class Edging {
   private readonly edges = new Map<number, Kept>();
@@ -88,8 +90,8 @@ export class Edging {
   get bytes(): number {
     let sum = 0;
     for (const kept of this.edges.values()) {
-      sum += kept.seen.given + (kept.whole?.byteLength ?? 0);
-      for (const { seen, cloth } of [kept, kept.rough]) {
+      sum += kept.works[0].seen.given + (kept.whole?.byteLength ?? 0);
+      for (const { seen, cloth } of kept.works) {
         sum += seen.made + (cloth?.data.byteLength ?? 0);
       }
     }
@@ -101,11 +103,13 @@ export class Edging {
     const { first, tiles, names } = said;
     let kept = this.edges.get(id);
     if (first) {
+      const before = kept;
       kept = {
-        ...workOn({ ...said, first }, kept?.cloth ?? null),
         tiles: new Map(),
-        whole: kept?.whole ?? null,
-        rough: workOn({ ...said, first }, kept?.rough.cloth ?? null),
+        whole: before?.whole ?? null,
+        works: Array.from({ length: HALVINGS + 1 }, (_, times) =>
+          workOn({ ...said, first }, before?.works[times].cloth ?? null),
+        ),
       };
       this.edges.set(id, kept);
     }
@@ -114,7 +118,7 @@ export class Edging {
       if (!names.has(number)) kept.tiles.delete(number);
     }
     for (const [number, tile] of tiles) kept.tiles.set(number, tile);
-    for (const work of [kept, kept.rough]) {
+    for (const work of kept.works) {
       work.seen.paints(kept.tiles);
       work.last = null;
     }
@@ -129,33 +133,30 @@ export class Edging {
     const kept = this.edges.get(id);
     if (!kept) return;
     kept.whole = mask;
-    kept.last = null;
+    kept.works[0].last = null;
   }
 
-  private work(id: number, rough = false): Work | null {
-    const kept = this.edges.get(id);
-    return (rough ? kept?.rough : kept) ?? null;
-  }
-
-  /** The part of the picture it is found again in from now on; `rough`: in views of larger pixels. */
-  looksAt(id: number, picture: SeenPicture | null, rough = false) {
-    this.work(id, rough)?.seen.looksAt(picture);
+  /** The part of the picture it is found again in from now on; `times`: in views halved that often. */
+  looksAt(id: number, picture: SeenPicture | null, times = 0) {
+    this.edges.get(id)?.works[times].seen.looksAt(picture);
   }
 
   /** The whole of another picture than the one that shows, straight RGBA. */
   looksAtAll(id: number, data: Uint8ClampedArray) {
-    this.work(id)?.seen.looksAtAll(data);
-    this.work(id, true)?.seen.looksAtAll(data);
+    for (const { seen } of this.edges.get(id)?.works ?? []) {
+      seen.looksAtAll(data);
+    }
   }
 
   /** The part of the picture that shows, to paint views from that change its colors. */
-  shows(id: number, picture: SeenPicture | null, rough = false) {
-    const work = this.work(id, rough);
+  shows(id: number, picture: SeenPicture | null, times = 0) {
+    const work = this.edges.get(id)?.works[times];
     if (work) work.cloth = picture;
   }
 
   private mask(kept: Kept, shown: EdgeShown, view: EdgeView): SeenMask | null {
-    const { seen, whole } = kept;
+    const { whole, works } = kept;
+    const { seen } = works[timesOf(shown)];
     if (shown.kind === 'whole') {
       return whole && seenWhole(whole, seen.size, view);
     }
@@ -168,12 +169,9 @@ export class Edging {
       }
       return mask;
     }
-    const { look, rough } = shown;
+    const { look } = shown;
     return seenPart(
-      (rough ? kept.rough : kept).seen.mask(
-        seenAt(seen.size, view, look.feather),
-        look,
-      ),
+      seen.mask(seenAt(seen.size, view, look.feather), look),
       seen.size,
       view,
     );
@@ -182,8 +180,8 @@ export class Edging {
   /** What a view shows of an edge; null when it isn't there. The same again is not worked out again. */
   private seen(id: number, shown: EdgeShown, view: EdgeView): SeenMask | null {
     const kept = this.edges.get(id);
-    const work = this.work(id, isRough(shown));
-    if (!kept || !work) return null;
+    if (!kept) return null;
+    const work = kept.works[timesOf(shown)];
     const { line: _, ...place } = view;
     const name = JSON.stringify([shown, place]);
     if (work.last?.name !== name) {
@@ -212,9 +210,11 @@ export class Edging {
     color: readonly [number, number, number],
   ): Uint8ClampedArray<ArrayBuffer> | null {
     const kept = this.edges.get(id);
-    const cloth = this.work(id, isRough(shown))?.cloth;
-    if (kept && cloth && fringe && (as === 'white' || as === 'black')) {
-      const { size } = kept.seen;
+    if (!kept) return null;
+    const work = kept.works[timesOf(shown)];
+    if (work.cloth && fringe && (as === 'white' || as === 'black')) {
+      const { cloth, seen } = work;
+      const { size } = seen;
       if (pictureWillDo(cloth, clothAt(size, view))) {
         const mask = this.mask(kept, shown, viewOfPart(cloth, size));
         return (
@@ -243,7 +243,7 @@ export class Edging {
   ): Uint8ClampedArray<ArrayBuffer> | null {
     const kept = this.edges.get(id);
     if (!kept || !under) return null;
-    const { size } = kept.seen;
+    const { size } = kept.works[0].seen;
     const { width, height } = under;
     const mask = this.mask(kept, shown, {
       width,
