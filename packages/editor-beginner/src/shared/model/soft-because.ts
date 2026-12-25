@@ -32,12 +32,25 @@ function lowestOf(photo: Photo, tools: readonly string[]): number {
 
 function softOf(photo: Photo, of: SoftOf): Soft | null {
   if (previewScaleOf(photo.source) >= 1) return null;
-  const { steps } = photo;
   const from =
     'laid' in of
-      ? steps.findIndex(({ id }) => id === of.laid)
+      ? photo.steps.findIndex(({ id }) => id === of.laid)
       : lowestOf(photo, of.own);
-  if (from < 0) return null;
+  return from < 0 ? null : softFrom(photo, from);
+}
+
+/** The same of a picture the photo would make with other steps: from the first that isn't the photo's. */
+export function softIn(
+  photo: Photo,
+  { steps, groups }: Pick<Photo, 'steps' | 'groups'>,
+): Soft | null {
+  const from = steps.findIndex((step, i) => step !== photo.steps[i]);
+  return softFrom({ ...photo, steps, groups }, from < 0 ? steps.length : from);
+}
+
+/** The first layer from `from` on that can't be drawn on a part, or null. */
+function softFrom(photo: Photo, from: number): Soft | null {
+  const { steps } = photo;
   const above = new Set(steps.slice(from).map(({ id }) => id));
   const jobs = jobsOf(photo).filter(({ id }) => above.has(id));
   const reaches = partReaches(jobs, 0, photo.source);

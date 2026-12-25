@@ -9,7 +9,7 @@ import {
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lutTarget } from '../src/features/add-items/model/over';
-import { useLooks } from '../src/shared/model/looks';
+import { type LookedAt, useLooks } from '../src/shared/model/looks';
 import {
   begin,
   end,
@@ -116,7 +116,8 @@ const show = (steps: Step[], selection: object = { kind: 'source' }) =>
     redoStack: {},
   });
 /** What would stand on the stage for a kept LUT, or none. */
-const lookOf = (lut: KeptLut | null) => lutLook(P, lut)?.make(now());
+const lookOf = async (lut: KeptLut | null) =>
+  (await lutLook(P, lut)?.make(now())) as LookedAt | null | undefined;
 
 beforeEach(() => {
   world.blank = false;

@@ -2,11 +2,19 @@
 
 import type { Rect } from '@photo/engine';
 import { ArrowLeftRightIcon } from 'lucide-react';
-import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { useT } from '../../../shared/i18n';
+import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
 import { cn } from '../../../shared/lib/utils';
 import { canGlide, glide, seenAt } from '../lib/glide';
+import { besidePanes } from '../lib/panes';
 import {
   type StageGeometry,
   useStageGestures,
@@ -22,7 +30,7 @@ import {
 } from '../lib/view';
 import { noteLaidOut, useStageView, viewOf } from '../model/view';
 import { Rulers } from './rulers';
-import { type StageImage, StageLayer } from './stage-image';
+import { type StageImage, StageLayer, slotOf } from './stage-image';
 
 /** What a press on a zoomable stage does instead of reaching the overlays. */
 type StageHand = 'pan' | 'zoom';
@@ -43,14 +51,40 @@ export type StageGround = {
   at: { box: Rect; turn: number } | null;
 };
 
+/** Another picture in the image's place, for as long as it is looked at. */
+export type StageLook = {
+  /** What it is of, by a name of its own. */
+  of: string;
+  image: StageImage;
+  /** Until then it is got ready out of sight. */
+  shown: boolean;
+};
+
+/** The image and one as it was before, seen together. */
+export type StageCompare = {
+  /** Null until it is drawn. */
+  before: StageImage | null;
+  /** On the left of a line over the image, or a picture of its own beside it. */
+  how: 'split' | 'beside';
+  /** What each is, on it. */
+  labels: { before: React.ReactNode; now: React.ReactNode };
+};
+
 type ImageStageProps = {
   image: StageImage;
   /** What it is a part of, when that is what is looked at. */
   ground?: StageGround | null;
-  /** Shown on the left of the divider while comparing. */
-  compareWith?: StageImage | null;
-  comparing: boolean;
-  labels: { before: string; after: string };
+  /**
+   * A look at another picture: once it is drawn it is all that is seen, the
+   * image and what is over it (`in-data-looking:`) kept under it. One of
+   * another shape is fitted in the image's box.
+   */
+  look?: StageLook | null;
+  /**
+   * Compared: a press on the stage drags the view, both at once, and what
+   * is over the image (`in-data-comparing:`) is for it to put away.
+   */
+  compare?: StageCompare | null;
   alt: string;
   className?: string;
   /** For room round the picture that is measured (padding). */
@@ -101,17 +135,34 @@ const sameRoom = (a: Room, b: Room) =>
   a.inner.width === b.inner.width &&
   a.inner.height === b.inner.height;
 
-/** The part of a box (stage pixels) that is on a stage of `stage` size, in the box's own pixels. */
-function visiblePart(box: StageArea, stage: StageSize) {
-  const x = Math.max(0, -box.left);
-  const y = Math.max(0, -box.top);
+/** The part of a box (stage pixels) that is in its `pane` of the stage, in the box's own pixels. */
+function visiblePart(box: StageArea, pane: StageArea) {
+  const x = Math.max(0, pane.left - box.left);
+  const y = Math.max(0, pane.top - box.top);
+  const right = pane.left + pane.width - box.left;
+  const bottom = pane.top + pane.height - box.top;
   return {
     x,
     y,
-    width: Math.max(0, Math.min(box.width, stage.width - box.left) - x),
-    height: Math.max(0, Math.min(box.height, stage.height - box.top) - y),
+    width: Math.max(0, Math.min(box.width, right) - x),
+    height: Math.max(0, Math.min(box.height, bottom) - y),
   };
 }
+
+/** The whole of a stage as a pane of it. */
+const wholeOf = ({ width, height }: StageSize): StageArea => ({
+  left: 0,
+  top: 0,
+  width,
+  height,
+});
+
+/** A box of the stage in a pane's own pixels. */
+const inPane = (box: StageArea, pane: StageArea): StageArea => ({
+  ...box,
+  left: box.left - pane.left,
+  top: box.top - pane.top,
+});
 
 /** What of `part` (in a box's own pixels) is in the box. */
 function overlapOf(part: Rect, box: { width: number; height: number }): Rect {
@@ -125,16 +176,85 @@ function overlapOf(part: Rect, box: { width: number; height: number }): Rect {
   };
 }
 
+/** A picture of its own shape, whole and in the middle of a box of another. */
+function fittedIn(
+  { width, height }: { width: number; height: number },
+  box: { width: number; height: number },
+): Rect {
+  const scale = Math.min(box.width / width, box.height / height);
+  const [w, h] = [width * scale, height * scale];
+  // The same shape, but for a pixel lost to rounding: all of the box.
+  if (box.width - w < 1 && box.height - h < 1) {
+    return { x: 0, y: 0, width: box.width, height: box.height };
+  }
+  return {
+    x: (box.width - w) / 2,
+    y: (box.height - h) / 2,
+    width: w,
+    height: h,
+  };
+}
+
+/** What one of two pictures is, on what is seen of it: in its corner, the one before on the left of a line. */
+function StageLabel({
+  side,
+  clip,
+  beside,
+  children,
+}: {
+  side: 'before' | 'now';
+  clip: Rect | null;
+  beside: boolean;
+  children: React.ReactNode;
+}) {
+  if (!clip) return null;
+  const right = side === 'now' && !beside;
+  return (
+    <div
+      data-compared={side}
+      className={cn(
+        'pointer-events-none absolute z-20 flex p-2',
+        right && 'justify-end',
+      )}
+      // Each keeps to its half, however long what it says is.
+      style={{
+        left: right ? clip.x + clip.width / 2 : clip.x,
+        top: clip.y,
+        width: beside ? clip.width : clip.width / 2,
+      }}
+    >
+      <p className="m-0 min-w-0 rounded-md bg-black/60 px-2 py-0.5 text-2xs text-white [overflow-wrap:anywhere]">
+        {children}
+      </p>
+    </div>
+  );
+}
+
+/** How far past a picture its shadow is still seen, in px. */
+const SHADOW = 32;
+/** How long two pictures wait to stand side by side for the one before to be drawn. */
+const BESIDE_WAIT_MS = 200;
+
+/** Whether what a stage shows was drawn, by what it is of; asked again as another comes. */
+function useDrawnSlot(image: StageImage | null | undefined) {
+  const slot = image ? slotOf(image) : null;
+  const [drawn, setDrawn] = useState<string | null>(null);
+  // What was drawn of one that went is gone with it.
+  if (!slot && drawn !== null) setDrawn(null);
+  const onDrawn = useCallback(() => setDrawn(slot), [slot]);
+  return [slot !== null && drawn === slot, onDrawn] as const;
+}
+
 /**
  * Fits the image into the stage without upscaling, or zooms and pans it,
- * compares it with another image and hosts on-image overlays.
+ * shows another in its place or the two together, and hosts on-image
+ * overlays.
  */
 export function ImageStage({
   image,
   ground,
-  compareWith,
-  comparing,
-  labels,
+  look,
+  compare,
   alt,
   className,
   style,
@@ -155,7 +275,13 @@ export function ImageStage({
   const gliding = useRef<{ to: Room; motion: Animation } | null>(null);
   /** Laid out in its new room already: where it is seen to come from. */
   const comingFrom = useRef<StageArea | null>(null);
+  /** Where the line between two is, in % of what is seen of them. */
   const [position, setPosition] = useState(50);
+  const [lookDrawn, onLookDrawn] = useDrawnSlot(look?.image);
+  const [beforeDrawn, onBeforeDrawn] = useDrawnSlot(compare?.before);
+  // Side by side once the other is there to stand there, or after a while.
+  const waited = useDelayed(compare?.how === 'beside', BESIDE_WAIT_MS);
+  const beside = compare?.how === 'beside' && (beforeDrawn || waited);
   /** What the stage is laid out for. */
   const laidOut = ground?.size ?? image;
   const { width, height } = laidOut;
@@ -169,6 +295,7 @@ export function ImageStage({
     const picture = boxRef.current;
     if (
       !glides ||
+      beside ||
       !area ||
       !picture ||
       area.stage.width !== next.stage.width ||
@@ -183,7 +310,7 @@ export function ImageStage({
     // Zoomed past the stage, only what is on it is drawn. With more room
     // below, the picture comes down from under the top: laid out and drawn
     // first, then it moves, so nothing of it is missing on the way.
-    const part = visiblePart(laid, area.stage);
+    const part = visiblePart(laid, wholeOf(area.stage));
     if (part.height < laid.height && next.inner.height > area.inner.height) {
       comingFrom.current = from;
       setArea(next);
@@ -232,7 +359,7 @@ export function ImageStage({
     gliding.current = null;
     const from = comingFrom.current;
     comingFrom.current = null;
-    if (!from || !area || !boxRef.current) return;
+    if (!from || !area || !boxRef.current || beside) return;
     const laid = boxOf(view, area.inner, laidOut);
     const motion = glide(boxRef.current, laid, from, laid);
     // Its last place is its own: nothing is left on it.
@@ -246,10 +373,21 @@ export function ImageStage({
 
   // Where the picture is, fitted or zoomed and panned. Every overlay is
   // drawn in this box, so they all follow it at any zoom.
-  const box = area ? boxOf(view, area.inner, laidOut) : null;
-  const scale = area ? scaleOf(view, area.inner, laidOut) : 1;
+  const panes =
+    area && beside ? besidePanes(area.inner, area.stage, laidOut) : null;
+  /** What the image is fitted into, and what of the stage is its own. */
+  const room = area
+    ? (panes?.now ?? { area: area.inner, pane: wholeOf(area.stage) })
+    : null;
+  const box = room ? boxOf(view, room.area, laidOut) : null;
+  const scale = room ? scaleOf(view, room.area, laidOut) : 1;
   // Only the part of the box on the stage is drawn.
-  const clip = box && area ? visiblePart(box, area.stage) : null;
+  const clip = box && room ? visiblePart(box, room.pane) : null;
+  /** The one before, on its own side: the same view of it. */
+  const other = panes && {
+    pane: panes.before.pane,
+    box: boxOf(view, panes.before.area, laidOut),
+  };
 
   // Where the picture is on its ground, in the box's own pixels: clipped to
   // the stage as the ground is, but where it is turned. Not seen on it, it
@@ -278,8 +416,20 @@ export function ImageStage({
   // What the gestures and the zoom readout go by, once laid out.
   const geometry = useRef<StageGeometry | null>(null);
   useLayoutEffect(() => {
-    geometry.current = area
-      ? { area: area.inner, image: { width, height } }
+    geometry.current = room
+      ? {
+          area: room.area,
+          image: { width, height },
+          ...(box && other
+            ? {
+                twin: {
+                  pane: other.pane,
+                  x: other.box.left - box.left,
+                  y: other.box.top - box.top,
+                },
+              }
+            : {}),
+        }
       : null;
     if (!zoom || !geometry.current) return;
     noteLaidOut(zoom, geometry.current);
@@ -296,14 +446,17 @@ export function ImageStage({
           }
         : null,
     );
-  }, [area, width, height, zoom, scale, clip]);
+  }, [room, box, other, width, height, zoom, scale, clip]);
   useStageGestures(stageRef, zoom, geometry);
+
+  /** Compared, the stage is all for looking: a press drags the view. */
+  const grabs = hand ?? (compare ? 'pan' : null);
 
   /** The hand drags the picture; the magnifier zooms in where clicked, out with Alt, or by dragging sideways. */
   const onHandDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const stage = stageRef.current;
     const shape = geometry.current;
-    if (!zoom || !hand || !stage || !shape || event.button !== 0) return;
+    if (!zoom || !grabs || !stage || !shape || event.button !== 0) return;
     event.preventDefault();
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
@@ -325,7 +478,7 @@ export function ImageStage({
       moved = true;
       set(
         zoom,
-        hand === 'zoom'
+        grabs === 'zoom'
           ? zoomAt(
               start,
               startScale * Math.exp(dx / 150),
@@ -345,7 +498,7 @@ export function ImageStage({
       'pointerup',
       (e: PointerEvent) => {
         end();
-        if (moved || hand !== 'zoom') return;
+        if (moved || grabs !== 'zoom') return;
         set(
           zoom,
           zoomAt(
@@ -362,29 +515,36 @@ export function ImageStage({
     target.addEventListener('pointercancel', end, { once: true });
   };
 
-  const active = comparing && !!compareWith;
   const clamp = (value: number) => Math.max(0, Math.min(100, value));
+  const split = compare?.how === 'split' && !!clip;
+  /** Where the line is, in the box's own pixels: it stays on the stage as the picture is dragged under it. */
+  const line = split ? clip.x + (clip.width * position) / 100 : 0;
+  const parted = split && beforeDrawn;
 
-  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!active) return;
-    event.preventDefault();
+  const onLineDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
+    const seen = boxRef.current?.getBoundingClientRect();
+    if (event.button !== 0 || !seen || !clip?.width) return;
+    event.preventDefault();
+    target.focus({ preventScroll: true });
     target.setPointerCapture(event.pointerId);
-    const update = (x: number) => {
-      const rect = target.getBoundingClientRect();
-      setPosition(clamp(((x - rect.left) / rect.width) * 100));
+    // Held where it was taken, not by its middle.
+    const off = event.clientX - (seen.left + line);
+    const move = (e: PointerEvent) => {
+      const at = e.clientX - off - seen.left - clip.x;
+      setPosition(clamp((at / clip.width) * 100));
     };
-    update(event.clientX);
-    const move = (e: PointerEvent) => update(e.clientX);
+    const end = () => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
+    };
     target.addEventListener('pointermove', move);
-    target.addEventListener(
-      'pointerup',
-      () => target.removeEventListener('pointermove', move),
-      { once: true },
-    );
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
   };
 
-  const onKeyDown = (event: React.KeyboardEvent) => {
+  const onLineKey = (event: React.KeyboardEvent) => {
     const step = event.shiftKey ? 10 : 2;
     const next: Record<string, number> = {
       ArrowLeft: position - step,
@@ -394,8 +554,13 @@ export function ImageStage({
     };
     if (!(event.key in next)) return;
     event.preventDefault();
+    event.stopPropagation();
     setPosition(clamp(next[event.key]));
   };
+
+  const lookAt = look && box ? fittedIn(look.image, box) : null;
+  const covered = !!look?.shown && lookDrawn;
+  const beforeBox = other?.box ?? box;
 
   return (
     <div
@@ -412,7 +577,7 @@ export function ImageStage({
       style={style}
     >
       {children}
-      {box && area && rulers && !active ? (
+      {box && area && rulers && !compare ? (
         <Rulers
           stage={stageRef.current}
           stageSize={area.stage}
@@ -421,69 +586,44 @@ export function ImageStage({
           highlight={rulers.highlight}
         />
       ) : null}
-      {box ? (
+      {box && room ? (
+        // The image's own side of the stage, one element however it is
+        // looked at, so what is drawn in it stays.
         <div
-          ref={boxRef}
-          className={cn('absolute', active && 'cursor-ew-resize touch-none')}
-          style={box}
-          onPointerDown={onPointerDown}
+          key="now"
+          className={cn(panes ? 'absolute overflow-hidden' : 'contents')}
+          style={panes ? room.pane : undefined}
         >
-          {active && compareWith ? (
-            <>
-              <StageLayer
-                image={compareWith}
-                alt={labels.before}
-                size={box}
-                clip={clip}
-              />
+          <div
+            ref={boxRef}
+            data-stage-now
+            data-looking={covered || undefined}
+            data-comparing={!!compare || undefined}
+            className="absolute"
+            style={panes ? inPane(box, room.pane) : box}
+          >
+            {ground?.picture}
+            <div
+              key="picture"
+              className={cn(
+                within ? 'absolute' : parted ? 'absolute inset-0' : 'contents',
+                ground && !within && 'invisible',
+              )}
+              style={
+                within
+                  ? { ...within, rotate: `${at.turn}deg` }
+                  : parted
+                    ? // Only right of the line, its shadow too: what is clear in the one before isn't this one.
+                      {
+                        clipPath: `inset(-${SHADOW}px -${SHADOW}px -${SHADOW}px ${line}px)`,
+                      }
+                    : undefined
+              }
+            >
               <div
-                className="absolute inset-0"
-                style={{ clipPath: `inset(0 0 0 ${position}%)` }}
-              >
-                <StageLayer
-                  image={image}
-                  alt={labels.after}
-                  size={box}
-                  clip={clip}
-                />
-              </div>
-              <div
-                className="absolute inset-y-0 -ml-px w-0.5 bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.3)]"
-                style={{ left: `${position}%` }}
-              >
-                <div
-                  role="slider"
-                  tabIndex={0}
-                  aria-label={t('Compare position')}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(position)}
-                  onKeyDown={onKeyDown}
-                  className="absolute top-1/2 left-1/2 grid size-8 -translate-1/2 place-items-center rounded-full border-2 border-white bg-brand text-brand-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-brand/40"
-                >
-                  <ArrowLeftRightIcon className="size-4" />
-                </div>
-              </div>
-              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-2xs whitespace-nowrap text-white">
-                {labels.before}
-              </span>
-              <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-2xs whitespace-nowrap text-white">
-                {labels.after}
-              </span>
-            </>
-          ) : (
-            <>
-              {ground?.picture}
-              {/* One element whatever it is on, so what is drawn in it stays. */}
-              <div
-                key="picture"
-                className={cn(
-                  within ? 'absolute' : 'contents',
-                  ground && !within && 'invisible',
-                )}
-                style={
-                  within ? { ...within, rotate: `${at.turn}deg` } : undefined
-                }
+                key="image"
+                data-image
+                className={cn('contents', covered && 'invisible')}
               >
                 <StageLayer
                   image={image}
@@ -494,12 +634,125 @@ export function ImageStage({
                   onDrawn={onDrawn}
                 />
               </div>
-              {overlay}
-            </>
-          )}
+              {look && lookAt && clip ? (
+                <div
+                  key="look"
+                  data-look={look.of}
+                  data-shown={covered || undefined}
+                  className={cn('absolute', !look.shown && 'invisible')}
+                  style={{
+                    left: lookAt.x,
+                    top: lookAt.y,
+                    width: lookAt.width,
+                    height: lookAt.height,
+                  }}
+                >
+                  <StageLayer
+                    image={look.image}
+                    alt={alt}
+                    size={lookAt}
+                    clip={overlapOf(
+                      { ...clip, x: clip.x - lookAt.x, y: clip.y - lookAt.y },
+                      lookAt,
+                    )}
+                    className="drop-shadow-lg"
+                    onDrawn={onLookDrawn}
+                  />
+                </div>
+              ) : null}
+            </div>
+            {overlay}
+            {compare ? (
+              <StageLabel side="now" clip={clip} beside={!!panes}>
+                {compare.labels.now}
+              </StageLabel>
+            ) : null}
+          </div>
         </div>
       ) : null}
-      {zoom && hand ? (
+      {compare?.before && beforeBox ? (
+        <div
+          key="before"
+          className={cn(
+            'pointer-events-none',
+            other ? 'absolute overflow-hidden' : 'contents',
+          )}
+          style={other?.pane}
+        >
+          <div
+            data-before={beforeDrawn || undefined}
+            className={cn(
+              'pointer-events-none absolute',
+              // Until the two stand side by side it is got ready out of sight.
+              compare.how === 'beside' && !other && 'invisible',
+            )}
+            style={{
+              ...(other ? inPane(other.box, other.pane) : beforeBox),
+              ...(split
+                ? {
+                    clipPath: `inset(-${SHADOW}px ${beforeBox.width - line}px -${SHADOW}px -${SHADOW}px)`,
+                  }
+                : {}),
+            }}
+          >
+            <StageLayer
+              image={compare.before}
+              alt={t('{name}, before', { name: alt })}
+              size={beforeBox}
+              clip={other ? visiblePart(other.box, other.pane) : clip}
+              className="drop-shadow-lg"
+              onDrawn={onBeforeDrawn}
+            />
+          </div>
+        </div>
+      ) : null}
+      {compare && beforeBox && clip ? (
+        // Over both, and over the hand: what the one before is, and the line.
+        <div
+          key="line"
+          className={cn(
+            'pointer-events-none',
+            other ? 'absolute z-20 overflow-hidden' : 'contents',
+          )}
+          style={other?.pane}
+        >
+          <div
+            className="pointer-events-none absolute z-20"
+            style={other ? inPane(other.box, other.pane) : beforeBox}
+          >
+            {split || other ? (
+              <StageLabel
+                side="before"
+                clip={other ? visiblePart(other.box, other.pane) : clip}
+                beside={!!other}
+              >
+                {compare.labels.before}
+              </StageLabel>
+            ) : null}
+            {split ? (
+              <div
+                className="absolute -ml-px w-0.5 bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.3)]"
+                style={{ left: line, top: clip.y, height: clip.height }}
+              >
+                <div
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={t('Compare position')}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(position)}
+                  onPointerDown={onLineDown}
+                  onKeyDown={onLineKey}
+                  className="pointer-events-auto absolute top-1/2 left-1/2 grid size-8 -translate-1/2 cursor-ew-resize touch-none place-items-center rounded-full border-2 border-white bg-brand text-brand-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-brand/40 pointer-coarse:size-11"
+                >
+                  <ArrowLeftRightIcon className="size-4" />
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {zoom && grabs ? (
         // Over the picture and its handles, under the chips and tool options.
         <div
           data-testid="stage-hand"
@@ -507,7 +760,7 @@ export function ImageStage({
           onPointerDown={onHandDown}
           className={cn(
             'absolute inset-0 z-19 touch-none select-none',
-            hand === 'pan'
+            grabs === 'pan'
               ? 'cursor-grab data-pressed:cursor-grabbing'
               : 'cursor-zoom-in',
           )}

@@ -105,6 +105,8 @@ export function MixerEditor({ of }: { of: LayerValues }) {
                       ? t('{name}, changed', { name: t(label) })
                       : t(label)
                   }
+                  name={t(label)}
+                  without={of.without(PULLS.map((each) => `${id}${each}`))}
                   selected={id === shown.id}
                   onClick={() => useColorView.setState({ band: id })}
                 />

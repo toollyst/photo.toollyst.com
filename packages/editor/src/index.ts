@@ -44,6 +44,7 @@ export {
   groupSpan,
   type HistoryEntry,
   historyOf,
+  inputAt,
   isRawPhoto,
   isReference,
   isStepLocked,
@@ -70,6 +71,7 @@ export {
   pictureAspect,
   pictureOnPhoto,
   pictureWith,
+  pictureWithPart,
   pictureWithSoon,
   projectFile,
   type RenderTelling,
@@ -281,8 +283,13 @@ export {
 export {
   ImageStage,
   panStage,
+  type StageCompare,
   type StageGround,
+  type StageImage,
+  type StageLook,
+  type StagePicture,
   type StageView,
+  stageOf,
   useStageView,
   ZOOM_LEVELS,
   type ZoomTo,
@@ -422,6 +429,8 @@ export {
   CurveGraph,
   CurvePointFields,
   HexInput,
+  type LookWithout,
+  LookWithoutContext,
   type Points,
   pointOf,
   RESET_ROOM,
@@ -433,8 +442,10 @@ export {
   setGroupsOpen,
   ToolForm,
   tablesBefore,
+  useHeldName,
   useOpenGroups,
   ValueRow,
+  type Without,
   withChannel,
   withPointAt,
   withPointMoved,
@@ -573,6 +584,12 @@ export {
   shortenMiddle,
 } from './shared/lib/format';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
+export {
+  HELD_CLASS,
+  type Hold,
+  holdNear,
+  useHold,
+} from './shared/lib/hooks/use-hold';
 export { useLinger } from './shared/lib/hooks/use-linger';
 export { useIsPhone } from './shared/lib/hooks/use-phone';
 export { isRaw, isSupportedImage } from './shared/lib/image';

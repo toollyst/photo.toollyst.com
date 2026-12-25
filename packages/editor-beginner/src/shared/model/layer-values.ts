@@ -1,5 +1,10 @@
 import { ownIndex, ownStep, type Step } from '@photo/doc';
-import { type Photo, resetSettings, usePhotoStore } from '@photo/editor';
+import {
+  type Photo,
+  resetSettings,
+  usePhotoStore,
+  type Without,
+} from '@photo/editor';
 import { defaultValues, sameData, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -32,6 +37,8 @@ export type LayerValues = {
   set: (values: Readonly<Record<string, unknown>>, how?: SetOptions) => void;
   /** Puts values back to where they start, one undo. */
   reset: (keys: readonly string[]) => void;
+  /** What that puts back, to look at the photo without them while their name is held. */
+  without: (keys: readonly string[]) => Without;
   /** Whether a value is anywhere else than where it starts. */
   changed: (key: string) => boolean;
 };
@@ -57,6 +64,12 @@ export function ownLayer(
   const values =
     step && tool ? valuesOf(tool, step) : { ...defaultsOf(toolId), ...starts };
   const at = step ? photo.steps.indexOf(step) : ownIndex(photo, toolId);
+  const startsOf = (keys: readonly string[]) =>
+    keys.map((key) => ({
+      toolId,
+      key,
+      value: startingAt(toolId, key, starts),
+    }));
   return {
     photoId: photo.id,
     laid: null,
@@ -65,15 +78,11 @@ export function ownLayer(
     after: (now) =>
       ownStep(now, toolId)?.id ?? before(now, ownIndex(now, toolId)),
     set: (next, how) => setOwn(photo.id, toolId, next, { starts, ...how }),
-    reset: (keys) =>
-      putBack(
-        photo.id,
-        keys.map((key) => ({
-          toolId,
-          key,
-          value: startingAt(toolId, key, starts),
-        })),
-      ),
+    reset: (keys) => putBack(photo.id, startsOf(keys)),
+    without: (keys) => ({
+      photoId: photo.id,
+      reset: () => ({ values: startsOf(keys) }),
+    }),
     changed: (key) =>
       !!step && !sameData(values[key], startingAt(toolId, key, starts)),
   };
@@ -109,6 +118,10 @@ export function selectedLayer(photo: Photo, step: Step): LayerValues {
       else store.editStepProps(photo.id, step.id, edits);
     },
     reset: (keys) => resetSettings(photo.id, step.id, { keys: [...keys] }),
+    without: (keys) => ({
+      photoId: photo.id,
+      reset: () => ({ stepId: step.id, what: { keys: [...keys] } }),
+    }),
     changed: (key) => !sameData(values[key], defaults[key]),
   };
 }

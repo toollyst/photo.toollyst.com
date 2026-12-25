@@ -4,6 +4,7 @@ import {
   ownStep,
   ownValue,
   RAW_TOOL,
+  type Reset,
   rawStep,
 } from '@photo/doc';
 import { usePhotoStore } from '@photo/editor';
@@ -11,8 +12,26 @@ import { sameData } from '@photo/engine';
 
 import { triedHeld } from '../../../shared/model/held';
 import { setOwn } from '../../../shared/model/own-values';
-import { type DevelopRow, startOf, startsOf } from '../lib/groups';
+import { type DevelopRow, startOf, startsOf, startValues } from '../lib/groups';
 import { takenLens } from '../lib/seen-lens';
+
+/** What a value's reset puts back; null while there is no telling (the photo is gone). */
+export function resetOf(photoId: string, row: DevelopRow): Reset | null {
+  if (!row.asSeen) return { values: startValues([row]) };
+  const { toolId, key } = row;
+  const photo = usePhotoStore.getState().photos[photoId];
+  const own = photo && ownStep(photo, toolId);
+  const taken = own && takenLens(photo, own.values, key, startOf(row));
+  return taken
+    ? {
+        values: Object.entries(taken).map(([key, value]) => ({
+          toolId,
+          key,
+          value,
+        })),
+      }
+    : null;
+}
 
 /**
  * Sets one of the photo's own values where it is: a drag of its slider is

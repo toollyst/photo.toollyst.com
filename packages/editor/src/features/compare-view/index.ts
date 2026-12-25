@@ -6,5 +6,10 @@ export {
   type ZoomTo,
   zoomStage,
 } from './model/view';
-export { ImageStage, type StageGround } from './ui/image-stage';
-export type { StageImage } from './ui/stage-image';
+export {
+  ImageStage,
+  type StageCompare,
+  type StageGround,
+  type StageLook,
+} from './ui/image-stage';
+export type { StageImage, StagePicture } from './ui/stage-image';

@@ -1,5 +1,11 @@
 import { NotKept, type PhotoDocument } from '@photo/doc';
-import { MODEL_NOT_ASKED, renderEngine } from '@photo/engine';
+import {
+  MODEL_NOT_ASKED,
+  type PartPicture,
+  type Rect,
+  renderEngine,
+  type StepJob,
+} from '@photo/engine';
 
 import { answersKnown } from '../model/answers';
 import { jobsFor } from '../model/pipeline';
@@ -25,26 +31,51 @@ export type AskedWith = {
  * results. Rejects when the photo is calculated again meanwhile. The caller
  * closes the picture.
  */
-export async function pictureWith(
+export const pictureWith = (
   photoId: string,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  { assets = {}, keptOnly, full, signal }: AskedWith = {},
-): Promise<ImageBitmap> {
+  asked?: AskedWith,
+): Promise<ImageBitmap> =>
+  askedWith(photoId, document, asked, (steps, how) =>
+    renderEngine.look(photoId, steps, how),
+  );
+
+/**
+ * What is `seen` (0–1) of that picture, in the photo's own pixels, on a
+ * large photo at 100 % and over; null where `pictureWith` is all there is
+ * (a layer that needs the whole picture). Rejects as that does, and the
+ * caller closes its picture.
+ */
+export const pictureWithPart = (
+  photoId: string,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  seen: Rect,
+  asked?: Omit<AskedWith, 'full'>,
+): Promise<PartPicture | null> =>
+  askedWith(photoId, document, asked, (steps, { full: _full, ...how }) =>
+    renderEngine.lookPart(photoId, steps, seen, how),
+  );
+
+async function askedWith<T>(
+  photoId: string,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  { assets = {}, ...how }: AskedWith = {},
+  ask: (
+    steps: StepJob[],
+    how: Omit<AskedWith, 'assets'> & {
+      known: ReturnType<typeof answersKnown>;
+    },
+  ) => Promise<T>,
+): Promise<T> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   void renderEngine.open(photoId, photo.source.blob);
   for (const [id, blob] of Object.entries(assets)) renderEngine.asset(id, blob);
   try {
-    return await renderEngine.look(
-      photoId,
-      jobsFor({ ...photo, ...document }),
-      {
-        known: answersKnown(photoId, document),
-        keptOnly,
-        full,
-        signal,
-      },
-    );
+    return await ask(jobsFor({ ...photo, ...document }), {
+      known: answersKnown(photoId, document),
+      ...how,
+    });
   } catch (error) {
     throw asNotKept(error);
   } finally {

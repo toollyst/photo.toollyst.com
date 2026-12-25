@@ -62,7 +62,7 @@ import {
   startValues,
 } from '../lib/groups';
 import { seenLens } from '../lib/seen-lens';
-import { setValue } from '../model/change';
+import { resetOf, setValue } from '../model/change';
 import { useRawWait } from '../model/raw-wait';
 import { GrayButton } from './gray-button';
 import { HeldNote } from './held-note';
@@ -134,6 +134,7 @@ const Value = memo(
             ? setValue(photoId, row, startOf(row), linear)
             : putBack(photoId, startValues([row]))
         }
+        without={{ photoId, reset: () => resetOf(photoId, row) }}
       />
     );
   },
@@ -392,6 +393,10 @@ const Group = memo(function Group({
   });
   const back = [...startValues(rows), ...second];
   const own = group.rows[0].toolId;
+  const over =
+    group.goes === 'shared'
+      ? !sharedStill(group, raw, (row) => valueAt(values, row))
+      : !!group.Many || !!group.goes;
   return (
     <SettingGroupSection
       group={group}
@@ -403,13 +408,8 @@ const Group = memo(function Group({
           : changedIn(rows, values) + second.length + (on ? 1 : 0)
       }
       onOpenChange={(open) => setGroupsOpen(DEVELOP_FOLDS, [group.id], open)}
-      onReset={() => {
-        const over =
-          group.goes === 'shared'
-            ? !sharedStill(group, raw, (row) => valueAt(values, row))
-            : !!group.Many || !!group.goes;
-        putBack(photo.id, back, { over });
-      }}
+      onReset={() => putBack(photo.id, back, { over })}
+      without={{ photoId: photo.id, reset: () => ({ values: back, over }) }}
       aside={
         light ? (
           <ProfilePick

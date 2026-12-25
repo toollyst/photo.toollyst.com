@@ -7,6 +7,7 @@ import {
 } from '@photo/editor';
 
 import { REFINE_KEYS } from '../../../features/area-tools';
+import { COMPARE_KEYS } from '../../../features/compare';
 import { CROP_KEYS } from '../../../features/crop-tool';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
@@ -28,6 +29,7 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       VIEW_KEYS.zoomOut,
       VIEW_KEYS.fit,
       VIEW_KEYS.hand,
+      ...Object.values(COMPARE_KEYS),
       COLUMN_KEY,
     ],
   },

@@ -56,10 +56,13 @@ export function StackTabsList({ className }: { className?: string }) {
   );
 }
 
+/** What is in each has the focus itself: the panel round it is no stop of its own. */
+const PANEL = { tabIndex: -1, className: 'flex min-h-0 flex-col' } as const;
+
 /** The layers stay as they were behind the history: where they are scrolled to, too. */
 export function LayersPanel({ children }: { children: ReactNode }) {
   return (
-    <TabsContent value="layers" keepMounted className="flex min-h-0 flex-col">
+    <TabsContent value="layers" keepMounted {...PANEL}>
       {children}
     </TabsContent>
   );
@@ -68,7 +71,7 @@ export function LayersPanel({ children }: { children: ReactNode }) {
 /** Not there until it is looked at: an edit is put into words only then. */
 export function HistoryPanel({ children }: { children: ReactNode }) {
   return (
-    <TabsContent value="history" className="flex min-h-0 flex-col">
+    <TabsContent value="history" {...PANEL}>
       {children}
     </TabsContent>
   );

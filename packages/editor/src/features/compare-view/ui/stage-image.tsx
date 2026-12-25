@@ -1,6 +1,6 @@
 'use client';
 
-import { type PartReport, renderEngine } from '@photo/engine';
+import { type PartPicture, type PartReport, renderEngine } from '@photo/engine';
 import {
   useCallback,
   useEffect,
@@ -12,17 +12,47 @@ import { forgetPart, useShownPart } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
 
+/** Pixels for the stage. */
+type Pixels = {
+  bitmap: ImageBitmap;
+  /** Whoever gave them keeps them: the stage doesn't close them. */
+  kept?: boolean;
+};
+
+/** A picture of the photo the window has, or asks for itself. */
+export type StagePicture = {
+  /** What it is of: the next of the same is drawn in its place. */
+  key: string;
+  /** Another each time its pixels are. */
+  version: string;
+  /** It, at most `side` on its long side, as a frame of the worker's is; left out where `part` is all there is. Steady while the version is. */
+  at?: (side: number) => Promise<Pixels>;
+  /** What of it is on the stage, in the photo's own pixels, drawn over it. */
+  part?: PartPicture;
+};
+
 /**
- * Something the stage can show: a file by URL, or pixels that live in the
- * render worker, fetched by photo and frame key.
+ * Something the stage can show: a file by URL, pixels that live in the
+ * render worker, fetched by photo and frame key, or the window's own.
  */
 export type StageImage = {
   width: number;
   height: number;
   thumbUrl?: string;
   url?: string;
-  /** `preview`: a step's quick preview, until its full-size result is ready. */
-  frame?: { photoId: string; key: string; version: string; preview?: boolean };
+  frame?: {
+    photoId: string;
+    key: string;
+    version: string;
+    /** A step's quick preview, until its full-size result is ready. */
+    preview?: boolean;
+    /**
+     * Shown with the photo itself, not as it: the engine isn't told what of
+     * it is on the stage.
+     */
+    beside?: boolean;
+  };
+  picture?: StagePicture;
 };
 
 /** The part of the picture on screen, in CSS pixels of its displayed size. */
@@ -59,34 +89,56 @@ const frameSide = (size: { width: number; height: number }, full: number) => {
 /** Device pixels per frame pixel past which pixels show as squares, as in an image editor. */
 const PIXELATED = 3;
 
-/**
- * Draws worker pixels at display resolution. The worker scales them down
- * first, so a 48 MP photo costs the page only what the screen shows. Keeps
- * the last picture until the next one is ready.
- */
-function FrameCanvas({
-  photoId,
-  frameKey,
-  version,
-  preview,
-  size,
-  clip,
-  full,
-  thumbUrl,
-  alt,
-  className,
-  onReady,
-  onDrawn,
-  hidden = false,
-}: {
-  photoId: string;
-  frameKey: string;
-  version: string;
-  preview?: boolean;
+/** Lets go of pixels no longer drawn. */
+const letGo = (pixels: Pixels | null) => {
+  if (pixels && !pixels.kept) pixels.bitmap.close();
+};
+
+/** Pixels at the size asked for: the last ones until the next are here. */
+function usePixels(
+  ask: ((side: number) => Promise<Pixels>) | undefined,
+  side: number,
+  version: string,
+): { bitmap: ImageBitmap; version: string } | null {
+  const [pixels, setPixels] = useState<{
+    bitmap: ImageBitmap;
+    version: string;
+  } | null>(null);
+  /** On screen, let go of once the next ones replace them. */
+  const shown = useRef<Pixels | null>(null);
+  useEffect(() => {
+    if (!side || !ask) return;
+    let cancelled = false;
+    ask(side)
+      .then((next) => {
+        if (cancelled) {
+          letGo(next);
+          return;
+        }
+        letGo(shown.current);
+        shown.current = next;
+        setPixels({ bitmap: next.bitmap, version });
+      })
+      .catch(() => {
+        // Not calculated yet; the next version brings it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ask, version, side]);
+  useEffect(
+    () => () => {
+      letGo(shown.current);
+      shown.current = null;
+    },
+    [],
+  );
+  return pixels;
+}
+
+type CanvasProps = {
   size: { width: number; height: number };
   clip?: StageClip | null;
-  /** The frame's long side in its own pixels. */
-  full: number;
   thumbUrl?: string;
   alt: string;
   className?: string;
@@ -95,111 +147,42 @@ function FrameCanvas({
   onDrawn?: () => void;
   /** The last picture, kept under the next one: not announced. */
   hidden?: boolean;
+};
+
+/** The part of a picture on the stage, all of it when nothing says less. */
+const partOf = ({ size, clip }: Pick<CanvasProps, 'size' | 'clip'>) =>
+  clip ?? { x: 0, y: 0, width: size.width, height: size.height };
+
+/** Draws pixels at display resolution, and `onTop` over them where it lies. */
+function PixelsCanvas({
+  bitmap,
+  onTop,
+  size,
+  clip,
+  thumbUrl,
+  alt,
+  className,
+  onReady,
+  onDrawn,
+  hidden = false,
+}: CanvasProps & {
+  bitmap: ImageBitmap | null;
+  onTop: PartPicture | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [frame, setFrame] = useState<{
-    bitmap: ImageBitmap;
-    version: string;
-  } | null>(null);
-  /** The bitmap on screen, closed once the next one replaces it. */
-  const shown = useRef<ImageBitmap | null>(null);
-  const side = frameSide(size, full);
-  const part = clip ?? { x: 0, y: 0, width: size.width, height: size.height };
-  const bitmap = frame?.bitmap ?? null;
-  // What is on the stage in the photo's own pixels, ahead of its full-size
-  // picture (100 % and over): over the frame until that one is drawn.
-  const own = useShownPart((s) =>
-    !hidden && s[photoId]?.key === frameKey ? s[photoId] : null,
-  );
-  const [over, setOver] = useState<PartReport | null>(null);
-  const drawnNow = frame?.version === version;
-  if (own ? over !== own : over && drawnNow) setOver(own);
-  const whole = !!over && over.chain === frame?.version;
-  const onTop = whole ? null : over;
-  useEffect(() => () => over?.picture.close(), [over]);
-  useEffect(() => {
-    if (whole) forgetPart(photoId);
-  }, [whole, photoId]);
-
-  useEffect(() => {
-    if (!side) return;
-    let cancelled = false;
-    renderEngine
-      .frame(photoId, frameKey, { maxSide: side, preview })
-      .then((next) => {
-        if (cancelled) {
-          next.close();
-          return;
-        }
-        shown.current?.close();
-        shown.current = next;
-        setFrame({ bitmap: next, version });
-      })
-      .catch(() => {
-        // Not calculated yet; the next version brings it.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [photoId, frameKey, version, side, preview]);
-
-  useEffect(
-    () => () => {
-      shown.current?.close();
-      shown.current = null;
-    },
-    [],
-  );
-
-  // The engine draws what is on the stage in the photo's own pixels while a
-  // value that shows only there is dragged: where the view is.
-  const pixelForPixel =
-    !hidden &&
-    !!clip &&
-    clip.width > 0 &&
-    clip.height > 0 &&
-    Math.max(size.width, size.height) >= full * 0.999;
-  useEffect(() => {
-    renderEngine.seen(
-      photoId,
-      frameKey,
-      pixelForPixel
-        ? {
-            x: part.x / size.width,
-            y: part.y / size.height,
-            width: part.width / size.width,
-            height: part.height / size.height,
-          }
-        : null,
-    );
-  }, [
-    photoId,
-    frameKey,
-    pixelForPixel,
-    size.width,
-    size.height,
-    part.x,
-    part.y,
-    part.width,
-    part.height,
-  ]);
-  useEffect(
-    () => () => renderEngine.seen(photoId, frameKey, null),
-    [photoId, frameKey],
-  );
+  const part = partOf({ size, clip });
+  const there = !!bitmap || !!onTop;
 
   // Before paint: the canvas moves with the picture as it pans, so it is
   // drawn in the same frame.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !bitmap) return;
+    if (!canvas || (!bitmap && !onTop)) return;
     const ratio = window.devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(part.width * ratio));
     canvas.height = Math.max(1, Math.round(part.height * ratio));
     const context = canvas.getContext('2d');
     if (!context) return;
-    const across = bitmap.width / size.width;
-    const down = bitmap.height / size.height;
     context.imageSmoothingQuality = 'high';
     try {
       if (part.width > 0 && part.height > 0) {
@@ -221,7 +204,9 @@ function FrameCanvas({
           at.y <= 0 &&
           at.x + at.width >= canvas.width &&
           at.y + at.height >= canvas.height;
-        if (!covers) {
+        if (bitmap && !covers) {
+          const across = bitmap.width / size.width;
+          const down = bitmap.height / size.height;
           context.imageSmoothingEnabled = ratio / across < PIXELATED;
           context.drawImage(
             bitmap,
@@ -260,7 +245,7 @@ function FrameCanvas({
 
   return (
     <>
-      {!bitmap && thumbUrl && !onReady ? (
+      {!there && thumbUrl && !onReady ? (
         <Image
           src={thumbUrl}
           alt=""
@@ -286,11 +271,115 @@ function FrameCanvas({
   );
 }
 
+/**
+ * Draws worker pixels at display resolution. The worker scales them down
+ * first, so a 48 MP photo costs the page only what the screen shows. Keeps
+ * the last picture until the next one is ready.
+ */
+function FrameCanvas({
+  frame: { photoId, key: frameKey, version, preview, beside = false },
+  full,
+  ...shown
+}: CanvasProps & {
+  frame: NonNullable<StageImage['frame']>;
+  /** The frame's long side in its own pixels. */
+  full: number;
+}) {
+  const { size, clip, hidden = false } = shown;
+  const ask = useCallback(
+    async (side: number) => ({
+      bitmap: await renderEngine.frame(photoId, frameKey, {
+        maxSide: side,
+        preview,
+      }),
+    }),
+    [photoId, frameKey, preview],
+  );
+  const frame = usePixels(ask, frameSide(size, full), version);
+  // What is on the stage in the photo's own pixels, ahead of its full-size
+  // picture (100 % and over): over the frame until that one is drawn.
+  const own = useShownPart((s) =>
+    !hidden && !beside && s[photoId]?.key === frameKey ? s[photoId] : null,
+  );
+  const [over, setOver] = useState<PartReport | null>(null);
+  const drawnNow = frame?.version === version;
+  if (own ? over !== own : over && drawnNow) setOver(own);
+  const whole = !!over && over.chain === frame?.version;
+  const onTop = whole ? null : over;
+  useEffect(() => () => over?.picture.close(), [over]);
+  useEffect(() => {
+    if (whole) forgetPart(photoId);
+  }, [whole, photoId]);
+
+  // The engine draws what is on the stage in the photo's own pixels while a
+  // value that shows only there is dragged: where the view is.
+  const part = partOf(shown);
+  const tells = !hidden && !beside;
+  const pixelForPixel =
+    tells &&
+    !!clip &&
+    clip.width > 0 &&
+    clip.height > 0 &&
+    Math.max(size.width, size.height) >= full * 0.999;
+  useEffect(() => {
+    if (!tells) return;
+    renderEngine.seen(
+      photoId,
+      frameKey,
+      pixelForPixel
+        ? {
+            x: part.x / size.width,
+            y: part.y / size.height,
+            width: part.width / size.width,
+            height: part.height / size.height,
+          }
+        : null,
+    );
+  }, [
+    tells,
+    photoId,
+    frameKey,
+    pixelForPixel,
+    size.width,
+    size.height,
+    part.x,
+    part.y,
+    part.width,
+    part.height,
+  ]);
+  useEffect(() => {
+    if (!tells) return;
+    return () => renderEngine.seen(photoId, frameKey, null);
+  }, [tells, photoId, frameKey]);
+
+  return (
+    <PixelsCanvas {...shown} bitmap={frame?.bitmap ?? null} onTop={onTop} />
+  );
+}
+
+/** Draws a picture the window has, as `FrameCanvas` does the worker's. */
+function PictureCanvas({
+  picture: { version, at, part },
+  full,
+  ...shown
+}: CanvasProps & { picture: StagePicture; full: number }) {
+  const pixels = usePixels(at, frameSide(shown.size, full), version);
+  return (
+    <PixelsCanvas
+      {...shown}
+      bitmap={pixels?.bitmap ?? null}
+      onTop={part ?? null}
+    />
+  );
+}
+
 /** Which element shows an image: worker frames of one node share it as they update. */
-const slotOf = (image: StageImage) =>
+export const slotOf = (image: StageImage) =>
   image.frame
     ? `frame:${image.frame.photoId}:${image.frame.key}`
-    : `url:${image.url ?? image.thumbUrl ?? ''}`;
+    : image.picture
+      ? `picture:${image.picture.key}`
+      : `url:${image.url ?? image.thumbUrl ?? ''}`;
 
 function Layer({
   image,
@@ -302,24 +391,24 @@ function Layer({
   onDrawn,
   hidden = false,
 }: StageLayerProps & { onReady?: () => void; hidden?: boolean }) {
-  if (image.frame) {
-    return (
-      <FrameCanvas
-        photoId={image.frame.photoId}
-        frameKey={image.frame.key}
-        version={image.frame.version}
-        preview={image.frame.preview}
-        size={size}
-        clip={clip}
-        full={Math.max(image.width, image.height)}
-        thumbUrl={image.thumbUrl}
-        alt={alt}
-        className={className}
-        onReady={onReady}
-        onDrawn={onDrawn}
-        hidden={hidden}
-      />
-    );
+  const { frame, picture } = image;
+  if (frame || picture) {
+    const drawn = {
+      size,
+      clip,
+      thumbUrl: image.thumbUrl,
+      alt,
+      className,
+      onReady,
+      onDrawn,
+      hidden,
+      full: Math.max(image.width, image.height),
+    };
+    return frame ? (
+      <FrameCanvas {...drawn} frame={frame} />
+    ) : picture ? (
+      <PictureCanvas {...drawn} picture={picture} />
+    ) : null;
   }
   return (
     <Image

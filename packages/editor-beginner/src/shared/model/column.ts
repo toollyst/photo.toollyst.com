@@ -45,6 +45,8 @@ type ColumnState = Kept & {
   shutOn: string | null;
   /** On a phone, which has no column: its sheet, with the same in it, is up. */
   sheet: boolean;
+  /** There, the sheet of its layers and its history is up. */
+  stack: boolean;
   /** There, the rest of the options of a group's tools, past their row, are up in it. */
   options: ToolGroup | null;
 };
@@ -81,6 +83,7 @@ export const useColumn = create<ColumnState>(() => ({
   forLayer: false,
   shutOn: null,
   sheet: false,
+  stack: false,
   options: null,
 }));
 
@@ -128,6 +131,14 @@ export const setHistoryHeight = (height: number | null) =>
 
 /** Puts the layers or the history on top of the column. */
 export const showTab = (tab: ColumnTab) => useColumn.setState({ tab });
+
+/** Shows the history: on top of the column, opened when it is folded, or on a phone in the sheet of the layers. */
+export function showHistory() {
+  showTab('history');
+  useColumn.setState(
+    windowLayout() === 'phone' ? { stack: true } : { forLayer: true },
+  );
+}
 
 /** A tool in hand that has something to set, shown in place of the values. */
 export const toolWithOptions = (id: string): HeldTool | null => {

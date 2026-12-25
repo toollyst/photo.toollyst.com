@@ -21,7 +21,9 @@ import type { CSSProperties } from 'react';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
+import { useStageCompare, useStageLook } from '../../../features/compare';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
+import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
 import { useGround } from '../lib/use-ground';
 import { ClippingMarks } from './clipping-marks';
@@ -74,14 +76,17 @@ export function BeginnerStage({
   // A long layer says itself how far it is, off the photo (`LongLayerPill`).
   const long = usePhotoStore((s) => photo.id in s.progress);
   const slow = useDelayed(computing);
+  const compared = useComparing(photo.id) !== null;
   const edit = useStageEdit(photo, {
     lab: false,
     whole: true,
-    preview: selecting,
+    preview: selecting || compared,
   });
-  useNudgeKeys(photo, edit, !still && !selecting);
+  useNudgeKeys(photo, edit, !still && !selecting && !compared);
   const { ground, coming } = useGround(photo, still ? undefined : frames);
   const frame = edit.shownFrame;
+  const look = useStageLook(photo, frame);
+  const compare = useStageCompare(photo, frame);
   /** What is drawn about the photo has no place on what shows. */
   const away =
     still || cropping || !!ground || edit.overInput || edit.firstLooking;
@@ -102,8 +107,8 @@ export function BeginnerStage({
     <ImageStage
       image={edit.image}
       ground={ground}
-      comparing={false}
-      labels={{ before: t('Before'), after: t('After') }}
+      look={ground || still ? null : look}
+      compare={ground || still ? null : compare}
       alt={photo.name}
       busy={computing}
       zoom={photo.id}
@@ -132,7 +137,7 @@ export function BeginnerStage({
            * room over the photo (three lines, two on a phone) it scrolls,
            * with a thin scrollbar that says there is more.
            */}
-          <p className="absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none">
+          <p className="absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none">
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {photo.name}
             </span>
@@ -146,44 +151,47 @@ export function BeginnerStage({
               {frame.width} × {frame.height}
             </span>
           </p>
-          <ClippingMarks photo={photo} away={away} />
-          {still ? null : <DepthOver photo={photo} />}
-          <PaintedArea photo={photo} away={away} />
-          <SelectionEdge photo={photo} away={away} />
-          {still ? null : <SelectionSaid photo={photo} />}
-          {cropping || still ? null : (
-            // The photo itself, where nothing on it is pressed.
-            <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              onPointerDown={() => selectPhoto(photo.id)}
-            />
-          )}
-          {still || coming ? null : Tool ? (
-            <Tool photoId={photo.id} image={ground?.size ?? frame} />
-          ) : (
-            <div
-              className="contents"
-              // A handle of the layer selected: it is what is worked on, though
-              // a part of the picture is selected too.
-              onPointerDownCapture={({ target }) => {
-                const { selection } = photo;
-                const other =
-                  target instanceof Element &&
-                  target.closest('[data-canvas-picker]');
-                if (selection.kind === 'step' && !other) {
-                  lookAt(photo.id, { kind: 'step' });
-                }
-              }}
-            >
-              <StageHandles
-                photo={photo}
-                edit={edit}
-                lab={false}
-                onEmpty={() => selectPhoto(photo.id)}
+          {/* Not over another picture that is looked at in its place. */}
+          <div className="contents in-data-comparing:invisible in-data-looking:invisible">
+            <ClippingMarks photo={photo} away={away} />
+            {still ? null : <DepthOver photo={photo} />}
+            <PaintedArea photo={photo} away={away} />
+            <SelectionEdge photo={photo} away={away} />
+            {still ? null : <SelectionSaid photo={photo} />}
+            {cropping || still ? null : (
+              // The photo itself, where nothing on it is pressed.
+              <div
+                aria-hidden="true"
+                className="absolute inset-0"
+                onPointerDown={() => selectPhoto(photo.id)}
               />
-            </div>
-          )}
+            )}
+            {still || coming ? null : Tool ? (
+              <Tool photoId={photo.id} image={ground?.size ?? frame} />
+            ) : (
+              <div
+                className="contents"
+                // A handle of the layer selected: it is what is worked on, though
+                // a part of the picture is selected too.
+                onPointerDownCapture={({ target }) => {
+                  const { selection } = photo;
+                  const other =
+                    target instanceof Element &&
+                    target.closest('[data-canvas-picker]');
+                  if (selection.kind === 'step' && !other) {
+                    lookAt(photo.id, { kind: 'step' });
+                  }
+                }}
+              >
+                <StageHandles
+                  photo={photo}
+                  edit={edit}
+                  lab={false}
+                  onEmpty={() => selectPhoto(photo.id)}
+                />
+              </div>
+            )}
+          </div>
           {/* What an agent proposes. */}
           <ProposalPreview
             photoId={photo.id}

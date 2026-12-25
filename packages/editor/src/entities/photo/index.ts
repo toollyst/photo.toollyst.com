@@ -57,7 +57,11 @@ export {
   tellOpenedSmaller,
 } from './lib/opened-smaller';
 export { photoNamed } from './lib/photo-named';
-export { pictureWith, pictureWithSoon } from './lib/picture-with';
+export {
+  pictureWith,
+  pictureWithPart,
+  pictureWithSoon,
+} from './lib/picture-with';
 export {
   areaAnswer,
   areaBytes,

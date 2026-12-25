@@ -6,8 +6,25 @@ import { heldTool, toolOf } from '../../../shared/tools';
 import { useStageView, viewOf } from '../model/view';
 import { FIT_VIEW, panBy, type StageArea, scaleOf, zoomAt } from './view';
 
+type Point = { x: number; y: number };
+
 /** What the gestures need from the last layout. */
-export type StageGeometry = { area: StageArea; image: Size };
+export type StageGeometry = {
+  area: StageArea;
+  image: Size;
+  /** A second picture beside it, of the same view: its side of the stage, and how far from the first it is. */
+  twin?: { pane: StageArea } & Point;
+};
+
+/** A point of the stage as one of the picture: on its twin, where it is on the picture itself. */
+function onPicture(point: Point, { twin }: StageGeometry): Point {
+  if (!twin) return point;
+  const { left, top, width, height } = twin.pane;
+  const [x, y] = [point.x - left, point.y - top];
+  return x >= 0 && y >= 0 && x < width && y < height
+    ? { x: point.x - twin.x, y: point.y - twin.y }
+    : point;
+}
 
 /** How far one notch of a wheel (or a pinch's step) zooms: e^(−delta / this). */
 const WHEEL_ZOOM = 100;
@@ -78,7 +95,7 @@ export function useStageGestures(
             at.scale * Math.exp(-delta / WHEEL_ZOOM),
             at.area,
             at.image,
-            pointIn(stage, event),
+            onPicture(pointIn(stage, event), at),
           ),
         );
         return;
@@ -112,7 +129,7 @@ export function useStageGestures(
           gesture.scale * pinch.scale,
           at.area,
           at.image,
-          pointIn(stage, pinch),
+          onPicture(pointIn(stage, pinch), at),
         ),
       );
     };
@@ -211,7 +228,7 @@ export function useStageGestures(
         (pinch.scale * two.distance) / pinch.distance,
         at.area,
         at.image,
-        pinch.middle,
+        onPicture(pinch.middle, at),
       );
       set(
         id,

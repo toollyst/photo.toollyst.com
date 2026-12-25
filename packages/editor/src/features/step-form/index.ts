@@ -8,6 +8,12 @@ export {
 } from './lib/curve-points';
 export { resetSettings } from './model/change';
 export { setGroupsOpen, useOpenGroups } from './model/folds';
+export {
+  type LookWithout,
+  LookWithoutContext,
+  useHeldName,
+  type Without,
+} from './model/look-without';
 export { HexInput } from './ui/color-control';
 export {
   CHANNEL_NAMES,

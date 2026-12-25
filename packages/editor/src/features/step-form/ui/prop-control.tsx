@@ -43,7 +43,9 @@ import { HelpTip, NumberInput } from '@photo/ui-fields';
 import { Trash2Icon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { msg, useT } from '../../../shared/i18n';
+import { HELD_CLASS } from '../../../shared/lib/hooks/use-hold';
 import { cn } from '../../../shared/lib/utils';
+import { useHeldName, type Without } from '../model/look-without';
 import { ColorControl } from './color-control';
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';
@@ -884,6 +886,8 @@ type PropControlProps = {
   values?: Record<string, unknown>;
   /** A slider's band of color (`NumberSlider`). */
   track?: string;
+  /** Its name can be held down, to look at the photo without it. */
+  without?: Without;
 };
 
 /** The sibling colors a gradient's stops run between, when both are given. */
@@ -959,8 +963,10 @@ export function PropControl({
   ref,
   values,
   track,
+  without,
 }: PropControlProps) {
   const t = useT();
+  const held = useHeldName(without, t(spec.label));
   // Segments with long names need the form's width to stay on one line.
   const under =
     UNDER.has(spec.type) ||
@@ -983,8 +989,12 @@ export function PropControl({
       )}
     >
       <label
+        {...held}
         htmlFor={id}
-        className="min-w-0 text-xs font-medium whitespace-nowrap text-muted-foreground"
+        className={cn(
+          'min-w-0 text-xs font-medium whitespace-nowrap text-muted-foreground',
+          without && HELD_CLASS,
+        )}
       >
         {short ? t(short, undefined, 'color') : t(spec.label)}
       </label>

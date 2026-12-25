@@ -61,7 +61,9 @@ beforeEach(() => {
   usePhotoStore.setState({
     photos: { [P]: { id: P, steps: [], groups: {} } as unknown as Photo },
   });
-  stop = watchLooks(P, (_, key) => shown.push(key));
+  stop = watchLooks(P, (looked) => {
+    shown.push(looked?.image ? looked.look.key : null);
+  });
 });
 afterEach(() => stop());
 

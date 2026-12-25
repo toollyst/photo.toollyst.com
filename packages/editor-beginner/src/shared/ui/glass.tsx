@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@photo/editor';
+import { cn, HELD_CLASS, useHeldName, type Without } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { IconButton } from '@photo/ui-fields';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
@@ -94,15 +94,22 @@ export function Swatch({
   paint,
   label,
   selected,
+  without,
+  name = label,
   onClick,
 }: {
   paint: string;
   label: string;
   selected: boolean;
+  /** It can be held down, to look at the photo without it, by its `name`. */
+  without?: Without;
+  name?: string;
   onClick: (event: MouseEvent) => void;
 }) {
+  const held = useHeldName(without, name);
   return (
     <button
+      {...held}
       type="button"
       aria-label={label}
       aria-pressed={selected}
@@ -112,6 +119,7 @@ export function Swatch({
       className={cn(
         // 44 px of a finger's room round each.
         'relative mx-[3px] size-[22px] shrink-0 rounded-full pointer-coarse:mx-1.75 pointer-coarse:size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 outline-none ring-1 ring-foreground/15 ring-inset transition-shadow focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+        without && HELD_CLASS,
         selected &&
           'ring-0 shadow-[0_0_0_2px_var(--card),0_0_0_3.5px_var(--brand)]',
       )}

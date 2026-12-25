@@ -5,7 +5,9 @@ import { ChevronDownIcon } from 'lucide-react';
 import { type ReactNode, useId, useRef } from 'react';
 
 import { useT } from '../../../shared/i18n';
+import { HELD_CLASS } from '../../../shared/lib/hooks/use-hold';
 import { cn } from '../../../shared/lib/utils';
+import { useHeldName, type Without } from '../model/look-without';
 import { FORM_GRID } from './prop-control';
 import { RESET_ROOM, ResetButton } from './reset-button';
 
@@ -49,6 +51,7 @@ export function SettingGroupSection({
   changed,
   onOpenChange,
   onReset,
+  without,
   aside,
   own = false,
   children,
@@ -59,6 +62,8 @@ export function SettingGroupSection({
   changed: number;
   onOpenChange: (open: boolean) => void;
   onReset: () => void;
+  /** What `onReset` puts back, to look at the photo without it while its name is held. */
+  without?: Without;
   aside?: ReactNode;
   own?: boolean;
   children: ReactNode;
@@ -67,6 +72,7 @@ export function SettingGroupSection({
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const name = t(group.label, undefined, 'group');
+  const { ref: heldRef, ...held } = useHeldName(without, name);
   return (
     <section
       aria-label={name}
@@ -84,12 +90,19 @@ export function SettingGroupSection({
           <h3>
             {/* A plain button: a Collapsible measures each open group as it comes in, for a motion this has none of. */}
             <button
-              ref={trigger}
+              {...held}
+              ref={(element) => {
+                trigger.current = element;
+                heldRef(element);
+              }}
               type="button"
               aria-expanded={open}
               aria-controls={open ? id : undefined}
               onClick={() => onOpenChange(!open)}
-              className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg text-left text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/30 pointer-coarse:h-11"
+              className={cn(
+                'flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg text-left text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/30 pointer-coarse:h-11',
+                HELD_CLASS,
+              )}
             >
               {name}
               {changed && !open ? (

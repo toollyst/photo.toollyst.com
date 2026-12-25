@@ -154,8 +154,8 @@ export function PhotoStrip({
 }
 
 /**
- * Which of the open photos this is ("3/30"), on the top bar while they
- * have no strip: it brings the strip back, or in a low window shows them
+ * Which of the open photos this is ("3/30"), on the top bar (over a phone's
+ * photo) while they have no strip: it brings the strip back, or in a low window shows them
  * over the photo until one is picked.
  */
 export function StripButton({ photoId }: { photoId: string }) {
@@ -167,7 +167,8 @@ export function StripButton({ photoId }: { photoId: string }) {
   if (tabs.length < 2 || shown) return null;
   const at = `${tabs.indexOf(photoId) + 1}/${tabs.length}`;
   const label = t('Open photos, {at}', { at });
-  const look = 'px-2 whitespace-nowrap tabular-nums text-muted-foreground';
+  const look =
+    'relative px-2 whitespace-nowrap tabular-nums text-muted-foreground max-sm:min-w-11 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5';
   if (!low) {
     return (
       <Button

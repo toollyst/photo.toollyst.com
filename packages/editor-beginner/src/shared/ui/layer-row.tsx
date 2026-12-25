@@ -43,6 +43,7 @@ export function LayerRow({
       changed={of.changed(field) ? 'value' : undefined}
       onChange={(next) => of.set({ [field]: next })}
       onReset={() => of.reset([field])}
+      without={of.without([field])}
     />
   );
 }

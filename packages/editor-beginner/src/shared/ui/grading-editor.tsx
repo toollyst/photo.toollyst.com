@@ -1,6 +1,14 @@
 'use client';
 
-import { cn, ResetButton, SettingRows, useT } from '@photo/editor';
+import {
+  cn,
+  HELD_CLASS,
+  ResetButton,
+  SettingRows,
+  useHeldName,
+  useT,
+  type Without,
+} from '@photo/editor';
 import { fieldSpec } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import {
@@ -8,6 +16,7 @@ import {
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
 import { NumberInput } from '@photo/ui-fields';
+import type { ReactNode } from 'react';
 
 import {
   GRADES,
@@ -47,6 +56,33 @@ const NAMES: Record<GradeRange, string> = {
 const SIZE =
   'w-[min(100cqw,max(7rem,calc(100cqh-var(--over,0px)-3.25rem)))] pointer-coarse:w-[min(100cqw,max(7rem,calc(100cqh-var(--over,0px)-4rem)))]';
 
+/** One of the ranges: pressed it is graded, held the photo is seen without what it is graded by. */
+function RangeItem({
+  range,
+  name,
+  without,
+  children,
+}: {
+  range: GradeRange;
+  name: string;
+  without: Without;
+  children: ReactNode;
+}) {
+  const held = useHeldName(without, name);
+  return (
+    <ToggleGroupItem
+      {...held}
+      value={range}
+      className={cn(
+        'relative flex-auto text-2xs whitespace-nowrap group-data-[spacing=0]/toggle-group:px-1 aria-pressed:bg-brand/10 aria-pressed:text-brand pointer-coarse:h-11',
+        HELD_CLASS,
+      )}
+    >
+      {children}
+    </ToggleGroupItem>
+  );
+}
+
 /** Color grading: a color for the shadows, the midtones, the highlights or all of it, on one wheel, and how light each becomes. */
 export function GradingEditor({ of }: { of: LayerValues }) {
   const t = useT();
@@ -75,10 +111,15 @@ export function GradingEditor({ of }: { of: LayerValues }) {
         {GRADES.map((range) => {
           const own = tintIn(of, range);
           return (
-            <ToggleGroupItem
+            <RangeItem
               key={range}
-              value={range}
-              className="relative flex-auto text-2xs whitespace-nowrap group-data-[spacing=0]/toggle-group:px-1 aria-pressed:bg-brand/10 aria-pressed:text-brand pointer-coarse:h-11"
+              range={range}
+              name={t(NAMES[range])}
+              without={of.without([
+                `${range}Hue`,
+                `${range}Saturation`,
+                `${range}Luminance`,
+              ])}
             >
               {t(NAMES[range])}
               {own.saturation ? (
@@ -88,7 +129,7 @@ export function GradingEditor({ of }: { of: LayerValues }) {
                   className="absolute inset-x-1/4 bottom-0.5 h-0.5 rounded-full"
                 />
               ) : null}
-            </ToggleGroupItem>
+            </RangeItem>
           );
         })}
       </ToggleGroup>

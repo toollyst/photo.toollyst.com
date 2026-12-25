@@ -120,7 +120,7 @@ export const lookedAt = (page: Page) =>
   page.evaluate(
     () =>
       document
-        .querySelector<HTMLElement>('canvas[data-look]')
+        .querySelector<HTMLElement>('[data-look][data-shown]')
         ?.getAttribute('data-look') ?? null,
   );
 

@@ -354,10 +354,12 @@ test.describe('the grid', () => {
       const seen = { keys: new Set<string>(), blank: 0 };
       Object.assign(window, { __looks: seen });
       const look = () => {
-        const canvas =
-          document.querySelector<HTMLCanvasElement>('canvas[data-look]');
+        const shown = document.querySelector<HTMLElement>(
+          '[data-look][data-shown]',
+        );
+        const canvas = shown?.querySelector('canvas');
         if (canvas && probe) {
-          seen.keys.add(canvas.dataset.look ?? '');
+          seen.keys.add(shown?.dataset.look ?? '');
           probe.clearRect(0, 0, 1, 1);
           probe.drawImage(canvas, 0, 0, 1, 1);
           if (probe.getImageData(0, 0, 1, 1).data[3] < 255) seen.blank += 1;

@@ -8,6 +8,7 @@ import { memo, useEffect, useRef } from 'react';
 import { useT } from '../../../shared/i18n';
 import { focusAfterEdit } from '../../../shared/lib/keyboard';
 import { changeSetting, resetSettings } from '../model/change';
+import type { Without } from '../model/look-without';
 import { PropControl } from './prop-control';
 import { ResetButton } from './reset-button';
 
@@ -50,6 +51,7 @@ export function ValueRow({
   values,
   changed,
   track,
+  without,
   onChange,
   onReset,
 }: {
@@ -66,6 +68,8 @@ export function ValueRow({
   changed?: ChangedValue;
   /** A slider's band of color (`band-*`). */
   track?: string;
+  /** What `onReset` puts back, to look at the photo without it while its name is held. */
+  without?: Without;
   onChange: (value: unknown) => void;
   onReset: () => void;
 }) {
@@ -88,6 +92,7 @@ export function ValueRow({
       value={value}
       values={values}
       track={track}
+      without={without}
       onChange={onChange}
       aside={
         changed ? (
@@ -151,6 +156,10 @@ export const SettingRow = memo(
         field={field}
         spec={fieldSpec(tool, field)}
         {...shown}
+        without={{
+          photoId,
+          reset: () => ({ stepId, what: { keys: [field] } }),
+        }}
         onChange={(next) => changeSetting(photoId, stepId, field, next)}
         onReset={() => resetSettings(photoId, stepId, { keys: [field] })}
       />

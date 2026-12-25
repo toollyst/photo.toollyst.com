@@ -20,8 +20,9 @@ import {
   LockOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useRowWindow } from '../../../shared/lib/use-row-window';
+import { useColumn } from '../../../shared/model/column';
 import {
   HistoryPanel,
   LayersPanel,
@@ -107,7 +108,7 @@ export function LayersButton({
   const t = useT();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const rows = stackRows(photo, results);
-  const [open, setOpen] = useState(false);
+  const open = useColumn((s) => s.stack);
   const at = rows.findIndex((row) => row.selected);
   const selected = rows[at];
   // Only the rows near the screen are mounted.
@@ -140,7 +141,7 @@ export function LayersButton({
             : t('Layers')
         }
         title={t('Layers')}
-        onClick={() => setOpen(true)}
+        onClick={() => useColumn.setState({ stack: true })}
         // Square to the finger, corners too: the picture has the ring.
         className="group/layers grid size-11 shrink-0 place-items-center outline-none"
       >
@@ -155,7 +156,7 @@ export function LayersButton({
         title={t('Layers')}
         head={<StackTabsList className="-ms-1.5 flex-1" />}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(stack) => useColumn.setState({ stack })}
       >
         <LayersPanel>
           <ol

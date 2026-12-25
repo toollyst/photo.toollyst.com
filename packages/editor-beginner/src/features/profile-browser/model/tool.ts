@@ -2,7 +2,6 @@ import { type HeldTool, msg } from '@photo/editor';
 import { SwatchBookIcon } from 'lucide-react';
 
 import { leaveGrid, PROFILE_BROWSER } from '../../../shared/model/pick-grid';
-import { LookStage } from '../../../shared/ui/look-stage';
 import { ProfileOptions } from '../ui/profile-options';
 import { beginPicking, endPicking } from './profiles';
 
@@ -17,7 +16,8 @@ export const profileBrowser: HeldTool = {
   on: 'photo',
   inValues: true,
   Options: ProfileOptions,
-  Stage: LookStage,
+  // Nothing on the photo is taken: what is looked at is seen there.
+  Stage: () => null,
   onTake: beginPicking,
   onPutDown(photoId) {
     endPicking(photoId);

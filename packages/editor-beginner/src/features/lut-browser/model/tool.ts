@@ -3,7 +3,6 @@ import { SwatchBookIcon } from 'lucide-react';
 
 import { begin, end, isStill } from '../../../shared/model/lut-pick';
 import { leaveGrid } from '../../../shared/model/pick-grid';
-import { LookStage } from '../../../shared/ui/look-stage';
 import { LutOptions } from '../ui/lut-options';
 
 /**
@@ -21,7 +20,8 @@ export const lutBrowser: HeldTool = {
   on: 'photo',
   inValues: true,
   Options: LutOptions,
-  Stage: LookStage,
+  // Nothing on the photo is taken: what is looked at is seen there.
+  Stage: () => null,
   onTake: begin,
   onPutDown(photoId) {
     end(photoId);

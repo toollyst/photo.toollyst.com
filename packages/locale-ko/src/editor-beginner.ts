@@ -50,6 +50,42 @@ export const editorBeginner: Messages = {
   'As it is now': '지금 모습',
   'More about {name}': '{name} 더 보기',
   Snapshots: '스냅숏',
+  'Compare with this': '이것과 비교',
+  'Last edits': '최근 편집',
+  'Older edits, in the history': '그전 편집은 기록에서',
+
+  // features/compare
+  Compare: '비교',
+  Now: '지금',
+  'Compare: hold to see before, press for both':
+    '비교: 누르고 있으면 전, 누르면 함께',
+  'Before, while held': '누르고 있는 동안 전',
+  'Without the value you are on, while held': '누르고 있는 동안 그 값 빼고',
+  'Before and after, side by side': '전후 나란히',
+  'In one, by a line': '선으로 나누기',
+  'Side by side': '좌우 나란히',
+  'Stop comparing': '비교 끝내기',
+  'Compared with: {name}': '비교할 전: {name}',
+  'Compared with how it was: {name}': '전과 비교하는 중: {name}',
+  'Before: {name}': '전: {name}',
+  'Without {name}': '{name} 뺀 그림',
+  'Working it out…': '계산하는 중…',
+  'Can’t be shown: the photo was bent since, so what is on it has no place there now.':
+    '보여 줄 수 없습니다. 그 뒤에 사진을 휘어서 얹은 것을 놓을 자리가 없습니다.',
+  'Can’t be shown: what fits the photo by looking at it would fit that one another way.':
+    '보여 줄 수 없습니다. 사진을 보고 맞추는 단계가 그때 사진에는 다르게 맞춰집니다.',
+  'Can’t be shown: what a model drew of it isn’t kept.':
+    '보여 줄 수 없습니다. 모델이 그린 것이 남아 있지 않습니다.',
+  'Can’t be shown: this device couldn’t draw it.':
+    '보여 줄 수 없습니다. 이 기기에서 그리지 못했습니다.',
+  'Can’t be shown: {layer} over it would have to be worked out again.':
+    '보여 줄 수 없습니다. 위에 있는 {layer} 레이어를 다시 계산해야 합니다.',
+  'A little soft: {layer} is on with {value}.':
+    '조금 흐립니다. {layer}의 {value} 값이 켜져 있습니다.',
+  'A little soft: {layer} has a mask.':
+    '조금 흐립니다. {layer} 레이어에 마스크가 있습니다.',
+  'A little soft: {layer} is over it.':
+    '조금 흐립니다. 위에 {layer} 레이어가 있습니다.',
 
   // features/text-part
   Bricolage: '브리콜라주',

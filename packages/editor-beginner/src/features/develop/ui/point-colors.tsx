@@ -27,6 +27,9 @@ import { GrayedNote } from '../../../shared/ui/color-notes';
 import { Swatch } from '../../../shared/ui/glass';
 import { PointEditor } from '../../../shared/ui/point-editor';
 
+/** What a picked color is moved by. */
+const POINT_MOVES = ['hue', 'saturation', 'lightness'] as const;
+
 export const pointsOf = (photo: Pick<Photo, 'steps' | 'groups'>) =>
   ownStepsOf(photo, POINT_COLOR_TOOL);
 
@@ -88,19 +91,24 @@ export function PointColors({ photo }: { photo: Photo }) {
           aria-label={t('Picked colors')}
           className="flex min-w-0 flex-1 flex-wrap gap-y-1.5 py-1.25 pointer-coarse:gap-y-3 pointer-coarse:py-1.5"
         >
-          {points.map((step, index) => (
-            <span
-              key={step.id}
-              className={cn('grid', !step.enabled && 'opacity-40')}
-            >
-              <Swatch
-                paint={String(ownPoint(photo, step).values.color)}
-                label={nameOf(step, index)}
-                selected={step === shown}
-                onClick={() => useColorView.setState({ point: step.id })}
-              />
-            </span>
-          ))}
+          {points.map((step, index) => {
+            const of = ownPoint(photo, step);
+            return (
+              <span
+                key={step.id}
+                className={cn('grid', !step.enabled && 'opacity-40')}
+              >
+                <Swatch
+                  paint={String(of.values.color)}
+                  label={nameOf(step, index)}
+                  // What it does to its color, all of it; the color stays picked.
+                  without={of.without(POINT_MOVES)}
+                  selected={step === shown}
+                  onClick={() => useColorView.setState({ point: step.id })}
+                />
+              </span>
+            );
+          })}
         </fieldset>
         <IconButton
           label={t('Pick another color on the photo')}

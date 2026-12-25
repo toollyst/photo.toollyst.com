@@ -26,6 +26,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import { Input } from '@photo/ui/components/input';
@@ -39,6 +40,8 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+
+import { useMomentActions } from '../model/moment-actions';
 
 const NONE: Snapshot[] = [];
 
@@ -118,6 +121,10 @@ function Chip({
 }) {
   const t = useT();
   const name = nameWords(snapshot.name, t);
+  const actions = useMomentActions(photoId, {
+    kind: 'snapshot',
+    id: snapshot.id,
+  });
   const named = (next: string | null) => {
     onNaming(null);
     // The one the app gave, left as it is, stays in the reader's language.
@@ -165,6 +172,13 @@ function Chip({
               align="end"
               className="w-max whitespace-nowrap"
             >
+              {actions.map(({ label, Icon, run }) => (
+                <DropdownMenuItem key={label} onClick={run}>
+                  <Icon />
+                  {label}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => onNaming(snapshot.id)}>
                 <PencilIcon />
                 {t('Rename')}

@@ -145,6 +145,13 @@ export function ToolForm({
               onReset={() =>
                 resetSettings(photo.id, step.id, { within: group.keys })
               }
+              without={{
+                photoId: photo.id,
+                reset: () => ({
+                  stepId: step.id,
+                  what: { within: group.keys },
+                }),
+              }}
             >
               {rows(group)}
             </SettingGroupSection>

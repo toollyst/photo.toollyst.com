@@ -10,9 +10,8 @@ import {
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import { GitBranchIcon } from 'lucide-react';
-
+import { entryWords } from '../../../shared/model/moments';
 import { editsLeft, type HistoryRow } from '../lib/rows';
-import { wordsOf } from '../model/words';
 
 /**
  * The edits left at a line of the history, as something else was done
@@ -64,7 +63,7 @@ export function LeftEdits({
                 className="justify-between gap-3 pointer-coarse:min-h-11"
               >
                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {last ? wordsOf(last, t) : null}
+                  {last ? entryWords(last, t) : null}
                 </span>
                 <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
                   {edits(entries.length)}
