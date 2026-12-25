@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { healedPicture, membraneBytes } from '../../src/render/gpu/membrane';
 import {
   emptyPool,
@@ -12,9 +12,9 @@ import { workingBytes } from '../../src/render/memory-budget';
  * (`gpu/membrane.ts`), on a stand-in device that counts what is made:
  * besides the two pictures and the one it gives, no more than a picture
  * and a half of the box, counted in the memory budget while it is made and
- * after (what it worked in waits in the pool for the next, `newStorage`);
- * and no buffer asked for that the GPU can't hold. What it works out is held on a real device
- * (gpu-retouch.spec.ts).
+ * after (what it worked in waits a moment in the pool for the next,
+ * `newStorage`); and no buffer asked for that the GPU can't hold. What it
+ * works out is held on a real device (gpu-retouch.spec.ts).
  */
 
 type Made = { label?: string; size: number; destroyed: boolean };
@@ -155,6 +155,32 @@ describe('what a membrane holds', () => {
     await heal(stand, 2000, 1500);
     expect(levels().map(({ destroyed }) => destroyed)).toEqual([true, false]);
     expect(pooledPictureBytes()).toBe(membraneBytes(2000, 1500));
+  });
+
+  it('waits a moment for the next box, and goes when none comes', async () => {
+    vi.useFakeTimers();
+    try {
+      const stand = standIn();
+      const levels = () =>
+        stand.buffers.filter(({ label }) => label === 'membrane');
+      await heal(stand, 640, 400);
+      vi.advanceTimersByTime(2000);
+      // Asked for again, it waits from then on.
+      await heal(stand, 640, 400);
+      vi.advanceTimersByTime(2000);
+      expect(levels()).toHaveLength(1);
+      expect(stand.left()).toBe(1);
+      vi.advanceTimersByTime(1500);
+      expect(stand.left()).toBe(0);
+      expect(pooledPictureBytes()).toBeLessThan(membraneBytes(640, 400));
+      // One let go before its time is let go once.
+      await heal(stand, 640, 400);
+      emptyPool();
+      vi.advanceTimersByTime(5000);
+      expect(pooledPictureBytes()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is let go when a pass of it fails', async () => {

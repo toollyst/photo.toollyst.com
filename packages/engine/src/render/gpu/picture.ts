@@ -154,10 +154,19 @@ export function closeFloats(device: GPUDevice, texture: GPUTexture) {
 }
 
 /**
+ * How long a buffer waits to be asked for again: a value dragged asks at
+ * once, and what the person does next needs the room more than it does
+ * (400 MB for most of a 24 MP photo, on a machine of 8 GB).
+ */
+const STORAGE_WAITS_MS = 3000;
+const waits = new Map<GPUBuffer, ReturnType<typeof setTimeout>>();
+
+/**
  * A buffer for passes to work in, of `size` bytes or more, `label` saying
- * whose. One is kept for each `label` and used again, whatever size is asked
- * next: it may hold an old one's bytes. One too small goes before a larger is
- * made, so boxes of many sizes never leave a buffer each behind.
+ * whose. One is kept for each `label` for a moment and used again, whatever
+ * size is asked next: it may hold an old one's bytes. One too small goes
+ * before a larger is made, so boxes of many sizes never leave a buffer each
+ * behind.
  */
 export function newStorage(
   device: GPUDevice,
@@ -165,14 +174,29 @@ export function newStorage(
   size: number,
 ): GPUBuffer {
   const kept = fromPool<GPUBuffer>(device, label);
-  if (kept && kept.size >= size) return kept;
-  kept?.destroy();
+  if (kept) {
+    clearTimeout(waits.get(kept));
+    waits.delete(kept);
+    if (kept.size >= size) return kept;
+    kept.destroy();
+  }
   return device.createBuffer({ label, size, usage: BUFFER.STORAGE });
 }
 
-/** Lets a buffer made by `newStorage` go: kept for the next `label` asks for. */
+/** Lets a buffer made by `newStorage` go: kept a moment for the next `label` asks for. */
 export function closeStorage(device: GPUDevice, buffer: GPUBuffer) {
   toPool(device, buffer);
+  waits.set(
+    buffer,
+    setTimeout(() => {
+      waits.delete(buffer);
+      // Gone already when memory was short, or with its device.
+      if (pooled.some(({ held }) => held === buffer)) {
+        fromPool(device, buffer.label);
+        buffer.destroy();
+      }
+    }, STORAGE_WAITS_MS),
+  );
 }
 
 /** Runs `listener` whenever a picture joins the pool. */
