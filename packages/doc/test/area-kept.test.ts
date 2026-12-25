@@ -248,34 +248,49 @@ describe.each(CROPS)('a selection read on a photo cropped to %s', (_, crop) => {
     );
   });
 
-  it('is where it was once the crop goes, opened again, pushed or added to while it was on', () => {
+  it.each(kinds)(
+    'is where it was once the crop goes, opened again, pushed or added to while it was on: %s',
+    (_, cut) => {
+      const frame = {
+        width: Math.round(crop.width * PHOTO.width),
+        height: Math.round(crop.height * PHOTO.height),
+      };
+      const uncropped = (photo: PhotoDocument) => cropped(photo, WHOLE);
+      const push = (photo: PhotoDocument, on: typeof PHOTO) =>
+        after(photo, nudgeArea(photo, photo.area as Area, { x: 7, y: -3 }, on));
+      const add = (photo: PhotoDocument) =>
+        after(
+          photo,
+          selectArea(
+            photo,
+            rect({ x: 0.1, y: 0.1, width: 0.1, height: 0.1 }),
+            'add',
+          ),
+        );
+      /** What was there before anything was added, and how far off by it is, in pixels. */
+      const first = ({ area }: PhotoDocument) => numbers(area?.parts[0]);
+      const off = (one: PhotoDocument, other: PhotoDocument) => {
+        const [a, b] = [first(one), first(other)];
+        expect(a).toHaveLength(b.length);
+        return Math.max(
+          0,
+          ...a.map((n, i) => Math.abs(n - b[i]) * PHOTO.width),
+        );
+      };
+      const plain = uncropped(cut);
+      expect(uncropped(reopened(cut)).area).toEqual(plain.area);
+      expect(off(uncropped(push(cut, frame)), push(plain, PHOTO))).toBeLessThan(
+        0.1,
+      );
+      expect(off(uncropped(add(cut)), add(plain))).toBeLessThan(0.1);
+    },
+  );
+
+  it('is where it was drawn once the crop goes', () => {
     const start = after(EMPTY, selectArea(EMPTY, SHAPES.lasso));
-    const cut = cropped(start, crop);
-    const frame = {
-      width: Math.round(crop.width * PHOTO.width),
-      height: Math.round(crop.height * PHOTO.height),
-    };
-    const from = cut.area as Area;
-    const pushed = after(cut, nudgeArea(cut, from, { x: 7, y: 0 }, frame));
-    const back = after(pushed, nudgeArea(pushed, from, { x: 0, y: 0 }, frame));
-    const added = after(
-      cut,
-      selectArea(cut, rect({ x: 0.1, y: 0.1, width: 0.1, height: 0.1 }), 'add'),
-    );
-    const lasso = (photo: PhotoDocument) =>
-      numbers(cropped(photo, WHOLE).area?.parts[0].shape);
-    const plain = lasso(cut);
-    expect(lasso(reopened(cut))).toEqual(plain);
-    for (const each of [back, added]) {
-      const now = lasso(each);
-      expect(now).toHaveLength(plain.length);
-      for (const [i, n] of now.entries()) {
-        expect(Math.abs(n - plain[i]) * PHOTO.width).toBeLessThan(0.1);
-      }
-    }
-    // And that is where it was drawn.
-    for (const [i, n] of numbers(SHAPES.lasso).entries()) {
-      expect(Math.abs(n - plain[i]) * PHOTO.width).toBeLessThan(0.1);
+    const back = numbers(cropped(cropped(start, crop), WHOLE).area);
+    for (const [i, n] of numbers(start.area).entries()) {
+      expect(Math.abs(n - back[i]) * PHOTO.width).toBeLessThan(0.1);
     }
   });
 });
