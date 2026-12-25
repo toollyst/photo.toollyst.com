@@ -4,8 +4,7 @@ import {
   SMALLEST_SWEEPS,
   SWEEPS,
 } from '../../retouch/membrane';
-import { holdWorking } from '../memory-budget';
-import { holding } from '../spill-work';
+import { holdingForStroke } from '../spill-work';
 import { isSoftwareDevice } from './device';
 import { BUFFER } from './flags';
 import { computePipeline, WORKGROUP } from './pass';
@@ -377,9 +376,6 @@ export function healOnGpu(
  */
 const SMALL = 100_000;
 
-/** A buffer the cache is given a turn to make room for first (`holding`); a stroke's is not worth waiting. */
-const LARGE = 32 * 1024 * 1024;
-
 /** What a test may set lower: the most pixels a submit works out, the most bytes a buffer holds. */
 export type MembraneLimits = { most?: number; bytes?: number };
 
@@ -417,19 +413,12 @@ export async function healedPicture(
     );
     return pictureOfFloats(device, width, height, data);
   }
-  const solved = () => {
+  return holdingForStroke(held, () => {
     const bits = bitsTexture(device, hole, width, height);
     try {
       return healOnGpu(device, dest, copied, bits, most);
     } finally {
       bits.destroy();
     }
-  };
-  if (held >= LARGE) return holding(held, async () => solved());
-  holdWorking(held);
-  try {
-    return solved();
-  } finally {
-    holdWorking(-held);
-  }
+  });
 }

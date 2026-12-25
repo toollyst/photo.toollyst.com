@@ -21,6 +21,7 @@ import {
 } from './bench-pictures';
 import { RANK_GATES } from './bench-rank';
 import { RED_EYE_GATES } from './bench-red-eye';
+import { SPOT_GATES } from './bench-spots';
 import { reading } from './cache';
 import { bytesHash, type Golden, goldenApart, goldenOf } from './golden';
 import { gpuDevice } from './gpu/device';
@@ -509,6 +510,7 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   ...MEMBRANE_GATES,
   ...RED_EYE_GATES,
   ...RANK_GATES,
+  ...SPOT_GATES,
   ...PERFORMANCE_GATES,
 };
 

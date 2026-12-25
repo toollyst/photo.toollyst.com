@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test';
-import { expect, test } from '../fixtures';
+import type { Page, Worker } from '@playwright/test';
+import { expect, onSoftwareAdapter, test } from '../fixtures';
 import { start } from './agent';
 import { gate, gpuTimeout } from './gpu-gates';
 
@@ -11,7 +11,9 @@ import { gate, gpuTimeout } from './gpu-gates';
  * very pupils `fixRedEyeIn` finds in the whole area. The render worker works
  * both out (`bench-membrane.ts`, `bench-red-eye.ts`). The layers that copy,
  * with real strokes and areas, are held in gpu-parity.spec.ts. And no more
- * of a large picture is read off the GPU than they need.
+ * of a large picture is read off the GPU than they need. The healing
+ * brush's strokes, asked of the GPU many at once (E-25, `bench-spots.ts`),
+ * are the very floats each gives asked alone.
  */
 
 type Membrane = {
@@ -291,4 +293,218 @@ test('little of a 24 MP photo is read off the GPU', async ({ page }) => {
     console.log(`${name}: ${share.toFixed(2)} % read`);
     expect.soft(share, name).toBeLessThan(most);
   }
+});
+
+type Point = { x: number; y: number };
+type Stroke = {
+  erase: boolean;
+  size: number;
+  soft: number;
+  points: number[];
+  from?: Point;
+  fromTransform?: { width: number; height: number; angle: number };
+};
+/** Another way to ask for the same: so many bytes at once, and the pixels compared alone or all round a spot. */
+type HealLimits = { bytes?: number; samples?: boolean };
+type Alike = {
+  painted: number;
+  alone: { reads: number };
+  each: { apart: number; reads: number }[];
+};
+
+const spot = (size: number, x: number, y: number, soft = 30): Stroke => ({
+  erase: false,
+  size,
+  soft,
+  points: [x, y],
+});
+const back = (size: number, ...points: number[]): Stroke => ({
+  erase: true,
+  size,
+  soft: 20,
+  points,
+});
+
+/** Spots here and there, of many sizes and softnesses, one a short line. */
+const SCATTERED = [
+  ...Array.from({ length: 14 }, (_, k) =>
+    spot(
+      1.5 + (k % 5),
+      ((k * 0.618) % 1) * 0.9 + 0.05,
+      ((k * 0.382 + 0.2) % 1) * 0.9 + 0.05,
+      (k * 23) % 101,
+    ),
+  ),
+  { ...spot(2, 0.7, 0.2), points: [0.7, 0.2, 0.8, 0.24] },
+];
+
+const HEALED: Record<
+  string,
+  { picture?: string; given: { strokes: Stroke[] } & Record<string, unknown> }
+> = {
+  'here and there': { given: { strokes: SCATTERED } },
+  'over each other, one taken back between': {
+    given: {
+      strokes: [
+        spot(5, 0.4, 0.4),
+        spot(5, 0.42, 0.41),
+        back(4, 0.38, 0.4, 0.46, 0.42),
+        spot(3, 0.41, 0.42),
+        spot(4, 0.8, 0.75),
+        spot(4, 0.43, 0.38),
+      ],
+    },
+  },
+  'copied from places given, one off the picture': {
+    given: {
+      strokes: [
+        spot(3, 0.2, 0.2),
+        { ...spot(4, 0.5, 0.5), from: { x: 0.3, y: 0.6 } },
+        spot(3, 0.55, 0.52),
+        {
+          ...spot(4, 0.6, 0.3),
+          from: { x: 5, y: 5 },
+          fromTransform: { width: 100, height: 100, angle: 20 },
+        },
+        spot(3, 0.62, 0.35),
+      ],
+    },
+  },
+  'along a plane, one from off the picture': {
+    given: {
+      planeTop: { x1: 0.25, y1: 0.35, x2: 0.75, y2: 0.35 },
+      planeBottom: { x1: 0, y1: 0.95, x2: 1, y2: 0.95 },
+      strokes: [
+        { ...spot(4, 0.5, 0.6), from: { x: 0.45, y: 0.8 } },
+        { ...spot(4, 0.4, 0.7), from: { x: 9, y: 0.8 } },
+        spot(3, 0.45, 0.72),
+      ],
+    },
+  },
+  'of a cut-out and what is under it': {
+    picture: 'subject',
+    given: { sample: 'all', strokes: SCATTERED },
+  },
+  'one with no place near it': {
+    given: {
+      strokes: [spot(3, 0.3, 0.3), spot(60, 0.5, 0.5), spot(3, 0.7, 0.6)],
+    },
+  },
+  'the very same just past where it looks': {
+    picture: 'alike past reach',
+    given: { strokes: [spot(6.25, 0.25, 0.5, 0)] },
+  },
+  'of one color': {
+    picture: 'one color',
+    given: { strokes: SCATTERED.slice(0, 6) },
+  },
+};
+
+const WAYS: HealLimits[] = [
+  {},
+  { samples: false },
+  { samples: true },
+  { bytes: 1_000_000 },
+  { bytes: 1, samples: true },
+];
+
+test('spots asked of the GPU many at once are the floats each alone gives', async ({
+  page,
+}) => {
+  gpuTimeout(180_000);
+  await start(page);
+  for (const [name, { picture = 'photo', given }] of Object.entries(HEALED)) {
+    const { painted, alone, each } = await gate<Alike>(page, 'heals-alike', {
+      width: 480,
+      height: 320,
+      picture,
+      given,
+      limits: WAYS,
+    });
+    expect.soft(painted, name).toBeGreaterThan(0);
+    expect
+      .soft(
+        each.map(({ apart }) => apart),
+        name,
+      )
+      .toEqual(WAYS.map(() => 0));
+    console.log(
+      `${name}: ${painted} px, reads alone ${alone.reads}, ${each.map(({ reads }) => reads).join(', ')}`,
+    );
+  }
+});
+
+test('a brush on a page with others is the alpha it is alone', async ({
+  page,
+}) => {
+  gpuTimeout(60_000);
+  await start(page);
+  const { pixels, bytes, floats } = await gate<{
+    pixels: number;
+    bytes: number;
+    floats: number;
+  }>(page, 'brush-page-check');
+  expect(pixels).toBeGreaterThan(100_000);
+  expect(bytes).toBe(0);
+  expect(floats).toBe(0);
+});
+
+/** Counts the canvases' answers waited for in the page's workers from now on; gives how many there were. */
+async function canvasLooks(page: Page) {
+  const looksOf = (worker: Worker) =>
+    worker.evaluate(() => {
+      const kept = globalThis as unknown as { looks?: number };
+      if (kept.looks === undefined) {
+        const canvas = OffscreenCanvasRenderingContext2D.prototype;
+        const { getImageData } = canvas;
+        canvas.getImageData = function (...given) {
+          kept.looks = (kept.looks ?? 0) + 1;
+          return getImageData.apply(this, given);
+        };
+      }
+      const looks = kept.looks ?? 0;
+      kept.looks = 0;
+      return looks;
+    });
+  const count = async () => {
+    const all = await Promise.all(page.workers().map(looksOf));
+    return all.reduce((sum, looks) => sum + looks, 0);
+  };
+  await count();
+  return count;
+}
+
+test('a hundred spots wait for the GPU a few times, and a large one reads a tenth of the photo', async ({
+  page,
+}) => {
+  gpuTimeout(120_000);
+  await start(page);
+  const { heavy } = await gate<{ heavy: { name: string; given: object }[] }>(
+    page,
+    'performance-plan',
+  );
+  type Asked = { reads: number; readBytes: number; largestRead: number };
+  const asked = async (name: string) => {
+    const row = heavy.find((each) => each.name === name);
+    const looks = await canvasLooks(page);
+    const seen = await gate<Asked>(page, 'performance-asks', {
+      kind: 'heal',
+      given: row?.given,
+      runs: 1,
+      warmups: 0,
+      width: 6000,
+      height: 4000,
+    });
+    // Watched twice, the way it is and a submit at a time.
+    return { ...seen, looks: (await looks()) / 2 };
+  };
+  const spots = await asked('heal 100 spots');
+  console.log(JSON.stringify(spots));
+  // Where there is no GPU a small stroke is bent on the CPU, its two
+  // pictures read.
+  const most = (await onSoftwareAdapter(page)) ? 220 : 20;
+  expect(spots.reads + spots.looks).toBeLessThan(most);
+  const large = await asked('heal spot 20 %');
+  console.log(JSON.stringify(large));
+  expect(large.readBytes).toBeLessThan(0.1 * 6000 * 4000 * 16);
 });

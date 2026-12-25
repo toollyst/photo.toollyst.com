@@ -9,22 +9,27 @@ import {
   sourcesBox,
   sourcesIn,
 } from '../../retouch/plane';
+import type { SpotPlace, SpotSearch } from '../../retouch/spot';
 import { strokeBounds, strokeShift } from '../../retouch/strokes';
 import { moved, strokeCoverage } from '../retouch';
+import { holdingForStroke } from '../spill-work';
 import { pictureKey, settingsKey, strokeKeys } from '../stroke-cache';
 import { TEXTURE } from './flags';
 import { keepPicture, resumedPicture } from './kept-strokes';
 import { type PixelPass, runPixelPass } from './pass';
 import {
+  boxesBytes,
   closePicture,
   copyInto,
-  floatsOf,
+  floatsOfParts,
   newPicture,
   type Picture,
   pictureOfBitmap,
   pictureOfFloats,
+  wholeOf,
 } from './picture';
 import { remappedPicture } from './remap';
+import { gatheredFloats } from './samples';
 
 /*
  * Worker only. How the retouching layers paint on the GPU (`render/
@@ -96,6 +101,12 @@ fn pixel(brush: vec4f) -> vec4f {
 }
 `,
 };
+
+/** Floats off the GPU (0–1) made levels (0–255) where they are: rounded to a float once, as they always were. */
+function asLevels(floats: Float32Array): Float32Array {
+  for (let i = 0; i < floats.length; i++) floats[i] *= 255;
+  return floats;
+}
 
 /** An alpha (0–255, a value a pixel) as a brush picture: clear but for its alpha. */
 export function brushOfAlpha(
@@ -282,13 +293,53 @@ export class GpuRetouch {
     );
   }
 
-  /** `shown` as levels (0–255, unrounded), for the CPU. */
-  async read(box: PixelBox, painted = true): Promise<LevelPixels> {
-    const shown = this.shown(box, painted);
-    const data = await floatsOf(this.device, shown);
-    closePicture(this.device, shown);
-    for (let i = 0; i < data.length; i++) data[i] *= 255;
-    return { width: box.width, height: box.height, data };
+  /** `shown` in each of `boxes` as levels (0–255, unrounded), for the CPU: all read off the GPU at once. */
+  read(boxes: readonly PixelBox[]): Promise<LevelPixels[]> {
+    // On the GPU, in the buffer read, and as levels.
+    return holdingForStroke(3 * boxesBytes(boxes), async () => {
+      const shown: Picture[] = [];
+      try {
+        for (const box of boxes) shown.push(this.shown(box));
+        const floats = await floatsOfParts(
+          this.device,
+          shown.map((picture) => ({ picture, box: wholeOf(picture) })),
+        );
+        return boxes.map(({ width, height }, i) => ({
+          width,
+          height,
+          data: asLevels(floats[i]),
+        }));
+      } finally {
+        for (const picture of shown) closePicture(this.device, picture);
+      }
+    });
+  }
+
+  /**
+   * Where a spot (`search`, over `box`) copies from, only the pixels it
+   * compares read off the GPU: gathered from what shows, never worked out
+   * again there, which another shader could round otherwise.
+   */
+  spotted(box: PixelBox, search: SpotSearch): Promise<SpotPlace | null> {
+    const held = boxesBytes([box]) + 3 * search.mostRead * 16;
+    return holdingForStroke(held, async () => {
+      const shown = this.shown(box);
+      try {
+        return await search.bySamples(async (places, count) =>
+          asLevels(
+            await gatheredFloats(
+              this.device,
+              shown,
+              search.samples,
+              places,
+              count,
+            ),
+          ),
+        );
+      } finally {
+        closePicture(this.device, shown);
+      }
+    });
   }
 
   /**

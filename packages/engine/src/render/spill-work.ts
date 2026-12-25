@@ -53,3 +53,20 @@ export async function holding<T>(
     holdWorking(-bytes);
   }
 }
+
+/** What is held that the cache is given a turn to make room for first. */
+const LARGE = 32 * 1024 * 1024;
+
+/** `holding`, but with no turn for the cache where `bytes` are few: a stroke's work is not worth waiting. */
+export async function holdingForStroke<T>(
+  bytes: number,
+  work: () => T | Promise<T>,
+): Promise<T> {
+  if (bytes >= LARGE) return holding(bytes, async () => work());
+  holdWorking(bytes);
+  try {
+    return await work();
+  } finally {
+    holdWorking(-bytes);
+  }
+}

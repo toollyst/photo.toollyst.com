@@ -335,7 +335,8 @@ async function readRows(
   }
 }
 
-const wholeOf = (picture: Picture): PictureBox => ({
+/** All of a picture, as a box. */
+export const wholeOf = (picture: Picture): PictureBox => ({
   x: 0,
   y: 0,
   width: picture.width,
@@ -423,20 +424,39 @@ export function copyInto(
   device.queue.submit([encoder.finish()]);
 }
 
+/** New pictures with the pixels of `picture` in each of `boxes` (inside it), exactly. */
+export function boxesOfPicture(
+  device: GPUDevice,
+  picture: Picture,
+  boxes: readonly PictureBox[],
+): Picture[] {
+  const out: Picture[] = [];
+  try {
+    const encoder = device.createCommandEncoder({ label: 'box of picture' });
+    for (const { x, y, width, height } of boxes) {
+      const made = newPicture(device, width, height);
+      out.push(made);
+      encoder.copyTextureToTexture(
+        { texture: picture.texture, origin: [x, y] },
+        { texture: made.texture },
+        [width, height],
+      );
+    }
+    device.queue.submit([encoder.finish()]);
+    return out;
+  } catch (error) {
+    for (const made of out) closePicture(device, made);
+    throw error;
+  }
+}
+
 /** A new picture with the pixels of `picture` in `box` (inside it), exactly. */
 export function boxOfPicture(
   device: GPUDevice,
   picture: Picture,
   box: PictureBox,
 ): Picture {
-  const out = newPicture(device, box.width, box.height);
-  const encoder = device.createCommandEncoder({ label: 'box of picture' });
-  encoder.copyTextureToTexture(
-    { texture: picture.texture, origin: [box.x, box.y] },
-    { texture: out.texture },
-    [box.width, box.height],
-  );
-  device.queue.submit([encoder.finish()]);
+  const [out] = boxesOfPicture(device, picture, [box]);
   return out;
 }
 
@@ -455,21 +475,22 @@ export const pictureBytes = (picture: Picture) =>
 const rowStride = (width: number) =>
   Math.ceil((width * BYTES_PER_PIXEL) / 256) * 256;
 
-/** Bytes `boxes` take in one buffer, their rows as copies need them: what `floatsOfBoxes` reads. */
+/** Bytes `boxes` take in one buffer, their rows as copies need them: what `floatsOfParts` reads. */
 export const boxesBytes = (boxes: readonly PictureBox[]) =>
   boxes.reduce((sum, { width, height }) => sum + rowStride(width) * height, 0);
 
-/** `floatsOf` each of `boxes`, all read off the GPU at once. */
-export async function floatsOfBoxes(
+/** `floatsOf` each of `parts`, a box of a picture each, all read off the GPU at once. */
+export async function floatsOfParts(
   device: GPUDevice,
-  picture: Picture,
-  boxes: readonly PictureBox[],
+  parts: readonly { picture: Picture; box: PictureBox }[],
 ): Promise<Float32Array[]> {
-  const size = boxesBytes(boxes);
+  const size = boxesBytes(parts.map(({ box }) => box));
   if (!size) return [];
   if (size > device.limits.maxBufferSize) {
     const out: Float32Array[] = [];
-    for (const box of boxes) out.push(await floatsOf(device, picture, box));
+    for (const { picture, box } of parts) {
+      out.push(await floatsOf(device, picture, box));
+    }
     return out;
   }
   const buffer = device.createBuffer({
@@ -479,7 +500,7 @@ export async function floatsOfBoxes(
   try {
     const encoder = device.createCommandEncoder({ label: 'boxes read' });
     let offset = 0;
-    const starts = boxes.map(({ x, y, width, height }) => {
+    const starts = parts.map(({ picture, box: { x, y, width, height } }) => {
       const start = offset;
       const bytesPerRow = rowStride(width);
       encoder.copyTextureToBuffer(
@@ -493,7 +514,7 @@ export async function floatsOfBoxes(
     device.queue.submit([encoder.finish()]);
     await buffer.mapAsync(MAP_READ);
     const all = new Float32Array(buffer.getMappedRange());
-    return boxes.map(({ width, height }, i) => {
+    return parts.map(({ box: { width, height } }, i) => {
       const floats = new Float32Array(width * height * 4);
       const row = rowStride(width) / 4;
       for (let y = 0; y < height; y++) {
@@ -506,6 +527,17 @@ export async function floatsOfBoxes(
     buffer.destroy();
   }
 }
+
+/** `floatsOf` each of `boxes` of one picture, all read off the GPU at once. */
+export const floatsOfBoxes = (
+  device: GPUDevice,
+  picture: Picture,
+  boxes: readonly PictureBox[],
+): Promise<Float32Array[]> =>
+  floatsOfParts(
+    device,
+    boxes.map((box) => ({ picture, box })),
+  );
 
 /**
  * A copy of `picture` with `parts` of it replaced by RGBA floats (row by
