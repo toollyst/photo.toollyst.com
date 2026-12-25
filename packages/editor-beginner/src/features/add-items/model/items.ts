@@ -308,7 +308,7 @@ const imageItems: AddItem[] = [
   {
     id: 'image:cutout',
     kind: 'cutout',
-    name: msg('Cut out a person'),
+    name: msg('Cut out the subject'),
     icon: ScissorsIcon,
     draggable: false,
     words: WORDS.cutout,

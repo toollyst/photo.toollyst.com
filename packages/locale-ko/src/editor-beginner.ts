@@ -141,7 +141,6 @@ export const editorBeginner: Messages = {
   Paste: '붙여넣기',
   'Press ⌘V to paste a picture': '⌘V를 눌러 그림을 붙여넣으세요',
   'It goes on the photo as a layer.': '사진 위에 레이어로 들어갑니다.',
-  'Cut out a person': '인물 오려내기',
   'Click to add · drag onto the photo': '클릭해서 추가 · 사진 위로 끌어 놓기',
   'Click to add': '클릭해서 추가',
   Recent: '최근',
