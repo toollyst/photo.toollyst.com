@@ -34,9 +34,9 @@ import {
   outputOf,
   type Photo,
   pictureAspect,
-  type StepPoint,
+  type StepPlace,
   stepHandles,
-  stepPoints,
+  stepPlaces,
   stepZone,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -87,16 +87,18 @@ type Target = {
 };
 
 /**
- * Layers whose frame only says where the photo is measured (what should be
- * gray, the part whose colors are matched): the result is what is looked
- * for as it moves.
+ * Layers looked at finished while their frame is dragged: what it only
+ * measures (what should be gray, the part whose colors are matched), and
+ * what is blurred or made of cells inside it or outside.
  */
-const MEASURED_BY_FRAME: ReadonlySet<string> = new Set([
+const SEEN_FINISHED: ReadonlySet<string> = new Set([
   'layer:balance',
   MATCH_TOOL,
+  'layer:blur',
+  'layer:pixelate',
 ]);
 const NO_IDS: string[] = [];
-const NO_POINTS: StepPoint[] = [];
+const NO_PLACES: StepPlace[] = [];
 
 /**
  * What the photo's stage shows and lets you drag, for the selection: the
@@ -132,12 +134,12 @@ export function useStageEdit(
     live && node.kind === 'step'
       ? stepHandles(node.step, lab, node.frame)
       : null;
-  // Places it holds (a light, a center), beside its mask's handles; not
-  // while several picked move as one.
-  const points =
+  // Places it holds (a light, a sharp zone, a path), beside its mask's
+  // handles; not while several picked move as one.
+  const places =
     live && !preview && picked.length < 2 && node.kind === 'step'
-      ? stepPoints(node.step)
-      : NO_POINTS;
+      ? stepPlaces(node.step)
+      : NO_PLACES;
   // A layer's mask is shaped on the canvas too: its frame or gradient points.
   const mask =
     live && node.kind === 'step' ? maskHandles(node.step, node.frame) : null;
@@ -209,11 +211,11 @@ export function useStageEdit(
     return size.height ? size.width / size.height : 0;
   });
   // A frame (crop, blur area) is drawn over the step's input; an overlay's
-  // box sits over the result, so you see it as you move it, and so does a
-  // frame that only measures.
+  // box sits over the result, so you see it as you move it, and so does the
+  // frame of what is looked at finished.
   const framed = editingBox && handles?.type === 'rect';
   const overInput =
-    framed && node.kind === 'step' && !MEASURED_BY_FRAME.has(node.step.toolId);
+    framed && node.kind === 'step' && !SEEN_FINISHED.has(node.step.toolId);
   // A layer added by hand is edited over the whole picture, as in an image
   // editor: the layers above it stay in view. A tool shows its own result,
   // unless the whole picture is always shown.
@@ -395,7 +397,7 @@ export function useStageEdit(
     tool,
     picked,
     handles,
-    points,
+    places,
     mask,
     target,
     setTarget,

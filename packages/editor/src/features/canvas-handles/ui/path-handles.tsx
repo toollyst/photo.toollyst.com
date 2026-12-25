@@ -17,8 +17,16 @@ import { useRef } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import {
+  isRound,
+  type PathPlace,
+  pointAt,
+  shifted,
+  turnPoint,
+  withPoint,
+} from '../lib/path-points';
 
-type Grip = { subpath: number; point: number; part: 'anchor' | 'in' | 'out' };
+type Grip = PathPlace & { part: 'anchor' | 'in' | 'out' };
 
 type PathHandlesProps = {
   path: PathData;
@@ -27,6 +35,13 @@ type PathHandlesProps = {
   /** The picture the box is on, in pixels. */
   image: Size;
   label: string;
+  /** Where a place of the picture (0–1) stands on the stage: past its edge, at it. */
+  shown?: (place: PathXY) => PathXY;
+  /** A line left with too few points to be one goes, while there is another. */
+  linesGo?: boolean;
+  /** The point looked at, filled. */
+  picked?: PathPlace | null;
+  onPick?: (place: PathPlace) => void;
   onChange: (path: PathData) => void;
 };
 
@@ -47,14 +62,18 @@ const mirror = (handle: PathXY, anchor: PathXY): PathXY => ({
  * anchor to move it with its handles, a handle to bend the curve (the other
  * side follows unless ⌥ is held). ⌥-click an anchor to make it a corner or
  * smooth; Delete removes a focused anchor (the curve around it kept as
- * close as one segment can); arrow keys nudge it. Click a segment to add a
- * point there: the curve keeps its shape.
+ * close as one segment can); arrow keys nudge it. Press a segment to add a
+ * point there, the curve keeping its shape, and drag it on.
  */
 export function PathHandles({
   path,
   placement,
   image,
   label,
+  shown = (place) => place,
+  linesGo = false,
+  picked,
+  onPick,
   onChange,
 }: PathHandlesProps) {
   const t = useT();
@@ -62,79 +81,44 @@ export function PathHandles({
   const toImage = (point: PathXY) => boxToImage(point, placement, image);
   const toBox = (point: PathXY) => imageToBox(point, placement, image);
 
-  /** The path with one point replaced. */
-  const withPoint = (
-    grip: Grip,
-    change: (
-      point: PathData[number]['points'][number],
-    ) => PathData[number]['points'][number],
-  ): PathData =>
-    path.map((subpath, s) =>
-      s !== grip.subpath
-        ? subpath
-        : {
-            ...subpath,
-            points: subpath.points.map((point, p) =>
-              p === grip.point ? change(point) : point,
-            ),
-          },
-    );
+  /** Where a pointer is, in the path's own box. */
+  const under = (area: HTMLElement) => {
+    const bounds = area.getBoundingClientRect();
+    return (e: { clientX: number; clientY: number }) =>
+      toBox({
+        x: (e.clientX - bounds.left) / bounds.width,
+        y: (e.clientY - bounds.top) / bounds.height,
+      });
+  };
 
   const startDrag = (grip: Grip) => (event: React.PointerEvent) => {
     const area = areaRef.current;
     if (!area || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const anchor = path[grip.subpath]?.points[grip.point];
+    const anchor = pointAt(path, grip);
     if (!anchor) return;
     if (event.altKey && grip.part === 'anchor') {
       // ⌥-click: a corner becomes smooth, a smooth point a corner.
-      onChange(
-        withPoint(grip, (point) => {
-          if (point.in || point.out) return { x: point.x, y: point.y };
-          const points = path[grip.subpath].points;
-          const before = points[grip.point - 1] ?? points.at(-1) ?? point;
-          const after = points[grip.point + 1] ?? points[0] ?? point;
-          const dx = (after.x - before.x) / 4;
-          const dy = (after.y - before.y) / 4;
-          return {
-            ...point,
-            in: { x: point.x - dx, y: point.y - dy },
-            out: { x: point.x + dx, y: point.y + dy },
-          };
-        }),
-      );
+      onChange(turnPoint(path, grip));
       return;
     }
     (event.currentTarget as HTMLElement).focus();
-    const bounds = area.getBoundingClientRect();
-    const at = (e: { clientX: number; clientY: number }) =>
-      toBox({
-        x: (e.clientX - bounds.left) / bounds.width,
-        y: (e.clientY - bounds.top) / bounds.height,
-      });
+    const at = under(area);
     const start = at(event);
+    // One past the stage's edge comes from where it stands.
+    const stands = toBox(shown(toImage(anchor)));
     const move = (e: PointerEvent) => {
       const now = at(e);
       if (grip.part === 'anchor') {
-        const dx = now.x - start.x;
-        const dy = now.y - start.y;
-        const shift = (p: PathXY | null | undefined) =>
-          p ? { x: p.x + dx, y: p.y + dy } : p;
-        onChange(
-          withPoint(grip, () => ({
-            ...anchor,
-            x: anchor.x + dx,
-            y: anchor.y + dy,
-            in: shift(anchor.in),
-            out: shift(anchor.out),
-          })),
-        );
+        const dx = stands.x - anchor.x + now.x - start.x;
+        const dy = stands.y - anchor.y + now.y - start.y;
+        onChange(withPoint(path, grip, () => shifted(anchor, dx, dy)));
         return;
       }
       const other = grip.part === 'in' ? 'out' : 'in';
       onChange(
-        withPoint(grip, (point) => ({
+        withPoint(path, grip, (point) => ({
           ...point,
           [grip.part]: now,
           // The other side follows, so the curve stays smooth.
@@ -152,7 +136,16 @@ export function PathHandles({
     ) {
       const points = path[grip.subpath]?.points ?? [];
       // A path keeps two points at least; fewer is nothing to draw.
-      if (points.length <= 2) return;
+      if (points.length <= 2) {
+        if (!linesGo) return;
+        // The last line stays, and so does the layer it is of.
+        event.preventDefault();
+        event.stopPropagation();
+        if (path.length > 1) {
+          onChange(path.filter((_, s) => s !== grip.subpath));
+        }
+        return;
+      }
       event.preventDefault();
       const next = deletePoint(path, grip.subpath, grip.point);
       if (next) onChange(next);
@@ -166,20 +159,14 @@ export function PathHandles({
     if (!dx && !dy) return;
     event.preventDefault();
     event.stopPropagation();
-    const shift = (p: PathXY | null | undefined) =>
-      p ? { x: p.x + dx, y: p.y + dy } : p;
     onChange(
-      withPoint(grip, (point) =>
-        grip.part === 'anchor'
-          ? {
-              ...point,
-              x: point.x + dx,
-              y: point.y + dy,
-              in: shift(point.in),
-              out: shift(point.out),
-            }
-          : { ...point, [grip.part]: shift(point[grip.part]) },
-      ),
+      withPoint(path, grip, (point) => {
+        if (grip.part === 'anchor') return shifted(point, dx, dy);
+        const handle = point[grip.part];
+        return handle
+          ? { ...point, [grip.part]: { x: handle.x + dx, y: handle.y + dy } }
+          : point;
+      }),
     );
   };
 
@@ -187,23 +174,44 @@ export function PathHandles({
     subpath.points.map((point, p) => ({ point, s, p })),
   );
 
-  /** A press on a segment: a point there, the curve keeping its shape. */
+  /** A press on a segment: a point there, the curve keeping its shape, dragged on from there. */
   const addOnSegment = (event: React.PointerEvent) => {
     const area = areaRef.current;
     if (!area || event.button !== 0 || event.altKey) return;
     event.preventDefault();
     event.stopPropagation();
-    const bounds = area.getBoundingClientRect();
-    const at = toBox({
-      x: (event.clientX - bounds.left) / bounds.width,
-      y: (event.clientY - bounds.top) / bounds.height,
-    });
-    const hit = nearestOnPath(path, at, (point) => {
+    const at = under(area);
+    const start = at(event);
+    const hit = nearestOnPath(path, start, (point) => {
       const placed = toImage(point);
       return { x: placed.x * image.width, y: placed.y * image.height };
     });
     const next = hit && addPoint(path, hit.subpath, hit.segment, hit.t);
-    if (next) onChange(next);
+    if (!next) return;
+    const place = { subpath: hit.subpath, point: hit.segment + 1 };
+    const added = pointAt(next, place);
+    if (!added) return;
+    follow(event, {
+      start: () => {
+        onChange(next);
+        onPick?.(place);
+      },
+      move: (e) => {
+        const now = at(e);
+        onChange(
+          withPoint(next, place, () =>
+            shifted(added, now.x - start.x, now.y - start.y),
+          ),
+        );
+      },
+      // The keyboard goes on with it: ⌫ takes the point, not the layer.
+      end: () =>
+        areaRef.current
+          ?.querySelector<HTMLElement>(
+            `[data-point="${place.subpath}-${place.point}"]`,
+          )
+          ?.focus({ preventScroll: true }),
+    });
   };
 
   /** Each segment in 0–1 units of the picture, to press on. */
@@ -287,8 +295,8 @@ export function PathHandles({
                 }
                 onPointerDown={startDrag({ subpath: s, point: p, part })}
                 onKeyDown={onKeyDown({ subpath: s, point: p, part })}
-                className="group pointer-events-auto absolute grid size-6 -translate-1/2 cursor-grab place-items-center rounded-full outline-none active:cursor-grabbing"
-                style={percent(toImage(point[part] as PathXY))}
+                className="group pointer-events-auto absolute grid size-6 -translate-1/2 cursor-grab touch-none place-items-center rounded-full outline-none active:cursor-grabbing pointer-coarse:size-11"
+                style={percent(shown(toImage(point[part] as PathXY)))}
               >
                 <span className="block size-2.5 rounded-full border-2 border-brand bg-white shadow-sm ring-brand group-focus-visible:ring-2" />
               </button>
@@ -298,7 +306,7 @@ export function PathHandles({
             type="button"
             aria-roledescription={t('anchor point')}
             aria-label={
-              point.in || point.out
+              isRound(point)
                 ? t(
                     '{label}, point {number}, smooth. Drag to move, ⌥-click to switch corner and smooth, Delete to remove.',
                     { label, number: p + 1 },
@@ -310,13 +318,18 @@ export function PathHandles({
             }
             onPointerDown={startDrag({ subpath: s, point: p, part: 'anchor' })}
             onKeyDown={onKeyDown({ subpath: s, point: p, part: 'anchor' })}
-            className="group pointer-events-auto absolute grid size-7 -translate-1/2 cursor-move place-items-center outline-none"
-            style={percent(toImage(point))}
+            onFocus={() => onPick?.({ subpath: s, point: p })}
+            data-point={`${s}-${p}`}
+            className="group pointer-events-auto absolute grid size-7 -translate-1/2 cursor-move touch-none place-items-center outline-none pointer-coarse:size-11"
+            style={percent(shown(toImage(point)))}
           >
             <span
               className={cn(
-                'block size-3 border-2 border-brand bg-white shadow-sm ring-brand group-focus-visible:ring-2',
-                point.in || point.out ? 'rounded-full' : 'rounded-xs',
+                'block size-3 border-2 border-brand shadow-sm ring-brand group-focus-visible:ring-2',
+                isRound(point) ? 'rounded-full' : 'rounded-xs',
+                picked?.subpath === s && picked.point === p
+                  ? 'bg-brand ring-1 ring-white'
+                  : 'bg-white',
               )}
             />
           </button>

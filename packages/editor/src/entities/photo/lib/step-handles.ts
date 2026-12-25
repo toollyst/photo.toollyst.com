@@ -1,18 +1,21 @@
 import { stepLayers } from '@photo/doc';
 import {
   boundKey,
+  type FieldPin,
   type FormValues,
   isFieldVisible,
   layerIs,
   materialize,
+  type PathData,
   type Placement,
   parseAspect,
   type Rect,
   readPath,
   type Size,
+  type StagePlace,
   type ToolRequest,
   toolHandles,
-  toolPoints,
+  toolPlaces,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -54,8 +57,11 @@ export function stepHandles(step: ToolRequest, lab = false, image?: Size) {
     ? (readPath(layers, handles.shapeOfPath) as string[])
     : [];
   const whole = readPath(layers, handles.fitPath) === 'contain';
+  const { scope, shape } = layer?.props ?? {};
   return {
     type: handles.type,
+    /** What it does is done within the frame, or outside it, whose shape this is: seen there, not cut out by it. */
+    acts: scope ? (shape === 'ellipse' ? 'ellipse' : 'rect') : null,
     path: handles.path,
     shapeOf: whole ? pictures[0] : undefined,
     // The shape of what the box holds when its props tell, e.g. text.
@@ -75,41 +81,138 @@ export function stepHandles(step: ToolRequest, lab = false, image?: Size) {
   };
 }
 
-/** A place a step holds in two of its props, dragged on the picture. */
-export type StepPoint = {
-  /** Its two props' paths, across then down: which point it is, too. */
-  paths: [x: string, y: string];
-  /** Where it is, 0–1 of the picture. */
-  x: number;
-  y: number;
-  /** What is there, in English. */
-  label: string;
-  /** A line from there to it, or an arrow from it to the picture's middle. */
-  line?: { x: number; y: number } | 'to-middle';
-};
+/** Two props' paths: how far across, then how far down. */
+type Across = [x: string, y: string];
 
-/** The places a step lets be dragged on the picture, as its values have them. */
-export function stepPoints(step: ToolRequest): StepPoint[] {
+/**
+ * What a step's values draw on the picture, dragged there (the engine's
+ * `StagePlace`), as they are now: places 0–1 of the picture, lengths in %
+ * of its shorter side, and the props each is held in.
+ */
+export type StepPlace = { /** What is there, in English. */ label: string } & (
+  | {
+      type: 'point';
+      paths: Across;
+      x: number;
+      y: number;
+      /** No further than the picture's edges. */
+      within: boolean;
+      /** A line from there to it, or an arrow from it to the picture's middle. */
+      line?: { x: number; y: number } | 'to-middle';
+    }
+  | {
+      type: 'zone';
+      paths: Across;
+      props: { angle: string; sharp: string; fade: string; stretch?: string };
+      x: number;
+      y: number;
+      angle: number;
+      sharp: number;
+      fade: number;
+      stretch?: number;
+    }
+  | {
+      type: 'way';
+      props: { angle: string; length: string };
+      angle: number;
+      length: number;
+    }
+  | {
+      type: 'turn';
+      paths: Across;
+      prop: string;
+      x: number;
+      y: number;
+      turn: number;
+    }
+  | { type: 'pins'; prop: string; pins: readonly FieldPin[] }
+  | { type: 'path'; prop: string; path: PathData; oneWay: boolean }
+);
+
+/** What a step lets be dragged on the picture besides its box, frame and mask, as its values have it. */
+export function stepPlaces(step: ToolRequest): StepPlace[] {
   const tool = getTool(step.toolId);
-  const handles = tool ? toolPoints(tool) : null;
-  if (!tool || !handles) return [];
-  const props = stepLayers(step)?.find(
-    ({ id }) => id === handles.layerId,
-  )?.props;
+  const found = tool ? toolPlaces(tool) : null;
+  if (!tool || !found) return [];
+  const props = stepLayers(step)?.find(({ id }) => id === found.layerId)?.props;
   if (!props) return [];
-  const share = (prop: string) => Number(props[prop]) / 100;
-  return handles.points
+  const path = (prop: string) => `${found.layerId}.${prop}`;
+  const number = (prop: string) => Number(props[prop]);
+  const at = ({ x, y }: { x: string; y: string }) => ({
+    paths: [path(x), path(y)] as Across,
+    x: number(x) / 100,
+    y: number(y) / 100,
+  });
+  const read = (place: StagePlace): StepPlace => {
+    const { label } = place;
+    switch (place.type) {
+      case 'point': {
+        const { line } = place;
+        return {
+          type: 'point',
+          label,
+          ...at(place),
+          within: !!place.within,
+          line:
+            typeof line === 'object'
+              ? { x: number(line.x) / 100, y: number(line.y) / 100 }
+              : line,
+        };
+      }
+      case 'zone': {
+        const { angle, sharp, fade, stretch } = place;
+        return {
+          type: 'zone',
+          label,
+          ...at(place),
+          props: {
+            angle: path(angle),
+            sharp: path(sharp),
+            fade: path(fade),
+            ...(stretch ? { stretch: path(stretch) } : {}),
+          },
+          angle: number(angle),
+          sharp: number(sharp),
+          fade: number(fade),
+          ...(stretch ? { stretch: number(stretch) } : {}),
+        };
+      }
+      case 'way':
+        return {
+          type: 'way',
+          label,
+          props: { angle: path(place.angle), length: path(place.length) },
+          angle: number(place.angle),
+          length: number(place.length),
+        };
+      case 'turn':
+        return {
+          type: 'turn',
+          label,
+          ...at(place),
+          prop: path(place.turn),
+          turn: number(place.turn),
+        };
+      case 'pins':
+        return {
+          type: 'pins',
+          label,
+          prop: path(place.prop),
+          pins: props[place.prop] as FieldPin[],
+        };
+      case 'path':
+        return {
+          type: 'path',
+          label,
+          prop: path(place.prop),
+          path: props[place.prop] as PathData,
+          oneWay: place.oneWay?.(props) ?? false,
+        };
+    }
+  };
+  return found.places
     .filter(({ visible }) => visible?.(props) ?? true)
-    .map(({ x, y, label, line }) => ({
-      paths: [`${handles.layerId}.${x}`, `${handles.layerId}.${y}`],
-      x: share(x),
-      y: share(y),
-      label,
-      line:
-        typeof line === 'object'
-          ? { x: share(line.x), y: share(line.y) }
-          : line,
-    }));
+    .map(read);
 }
 
 /**

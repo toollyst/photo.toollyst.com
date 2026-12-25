@@ -2,7 +2,7 @@ import { editStepProp, insertStep, snapSceneOf } from '@photo/doc';
 import { materialize } from '@photo/engine';
 import { describe, expect, test, vi } from 'vitest';
 
-import { type Photo, stepHandles, stepPoints } from '../../src/entities/photo';
+import { type Photo, stepHandles, stepPlaces } from '../../src/entities/photo';
 import {
   lastInFrame,
   maskHandles,
@@ -24,7 +24,7 @@ function lookAt(photo: Photo, stepId: string) {
   placedItems(photo, lastInFrame(photo, index), FRAME, () => 0);
   snapSceneOf(photo, FRAME, [stepId]);
   maskHandles(step, FRAME);
-  stepPoints(step);
+  stepPlaces(step);
   return stepHandles(step, false, FRAME);
 }
 

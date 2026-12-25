@@ -38,6 +38,47 @@ export type HandlePoint = {
   line?: { x: string; y: string } | 'to-middle';
 };
 
+/** Whether a place is there with a layer's values; always when left out. */
+type Shown = { visible?: (props: Record<string, unknown>) => boolean };
+
+/**
+ * What a layer's values draw on the picture, dragged there: props by name.
+ * The stage draws and drags each by what it is, never by the layer's kind.
+ */
+export type StagePlace = Shown & {
+  /** What is there, in English. */ label: string;
+} & /** `within`: dragged no further than the picture's edges. */
+  (
+    | ({ type: 'point'; within?: true } & Pick<HandlePoint, 'x' | 'y' | 'line'>)
+    /**
+     * A sharp zone and how far past it the rest takes to be all of it, in %
+     * of the shorter side, turned `angle` degrees round `x`, `y`: a band
+     * across the picture, or, with `stretch` (its width to its height, %),
+     * an ellipse.
+     */
+    | {
+        type: 'zone';
+        x: string;
+        y: string;
+        angle: string;
+        sharp: string;
+        fade: string;
+        stretch?: string;
+      }
+    /** A way and how far along it (% of the shorter side), degrees counterclockwise from the right: an arrow about the picture's middle. */
+    | { type: 'way'; angle: string; length: string }
+    /** A turn round `x`, `y` through `turn` degrees. */
+    | { type: 'turn'; x: string; y: string; turn: string }
+    /** A `pins` prop: places, each with how much, 0–100. */
+    | { type: 'pins'; prop: string }
+    /** A `path` prop over the whole picture; `oneWay`: which way its lines go is seen. */
+    | {
+        type: 'path';
+        prop: string;
+        oneWay?: (props: Record<string, unknown>) => boolean;
+      }
+  );
+
 export type LayerSpec<S extends PropSchema = PropSchema> = {
   kind: string;
   label: string;
@@ -85,6 +126,8 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
       }
     /** Places on the picture held in pairs of % props, dragged over the result. */
     | { type: 'points'; points: readonly HandlePoint[] };
+  /** What is dragged over the result besides, with a frame or without. */
+  places?: readonly StagePlace[];
   /**
    * The renderer draws only the overlay, on a transparent canvas the size of
    * its input; the engine puts it over the input with the layer's opacity and

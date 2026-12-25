@@ -81,13 +81,10 @@ const propsOf = (where: string, schema: PropSchema): Said[] =>
   });
 
 /** What the places a layer lets be dragged on the photo are called. */
-const placesOf = ({ kind, handles }: LayerSpec): Said[] =>
-  handles?.type === 'points'
-    ? handles.points.map(({ label }) => ({
-        where: `${kind} point`,
-        text: label,
-      }))
-    : [];
+const placesOf = ({ kind, handles, places = [] }: LayerSpec): Said[] =>
+  [...(handles?.type === 'points' ? handles.points : []), ...places].map(
+    ({ label }) => ({ where: `${kind} point`, text: label }),
+  );
 
 /** Every layer kind, with the props its role adds (opacity, blend, mask). */
 const layers: Said[] = Object.values(layerSpecs).flatMap((spec) => [

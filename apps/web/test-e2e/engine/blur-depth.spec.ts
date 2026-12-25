@@ -1,16 +1,9 @@
 import type { Page } from '@playwright/test';
 
 import { clearPng, expect, pixelPng, test } from '../fixtures';
-import {
-  addLayer,
-  exported,
-  openImage,
-  output,
-  setValues,
-  start,
-  undo,
-} from './agent';
+import { addLayer, openImage, output, setValues, start, undo } from './agent';
 import { startWithEveryModel } from './every-model';
+import { looked } from './looked';
 
 /*
  * A blur by depth, the depth model stood in for (docs/build S-16): what is
@@ -29,41 +22,6 @@ const DEPTH: Blur = {
   depthRange: 15,
   depthFade: 30,
 };
-
-/** Runs `look` in the page on the photo's file: its RGBA and size. */
-async function looked<T, A>(
-  page: Page,
-  look: (
-    picture: { data: Uint8ClampedArray; width: number; height: number },
-    given: A,
-  ) => T,
-  given: A,
-  photoId: string | null = null,
-): Promise<T> {
-  const file = await exported(page, { photoId });
-  expect(file.mimeType).toBe('image/png');
-  return page.evaluate(
-    async ({ data, look, given }) => {
-      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes]), {
-        premultiplyAlpha: 'none',
-      });
-      const { width, height } = bitmap;
-      const canvas = new OffscreenCanvas(width, height);
-      const context = canvas.getContext(
-        '2d',
-      ) as OffscreenCanvasRenderingContext2D;
-      context.drawImage(bitmap, 0, 0);
-      const picture = context.getImageData(0, 0, width, height);
-      return new Function(
-        'picture',
-        'given',
-        `return (${look})(picture, given)`,
-      )(picture, given);
-    },
-    { data: file.base64, look: String(look), given: given as unknown },
-  ) as Promise<T>;
-}
 
 type Kept = {
   kept?: Record<

@@ -93,9 +93,9 @@ export {
 } from './lib/render-steps';
 export {
   freeWhereItWas,
-  type StepPoint,
+  type StepPlace,
   stepHandles,
-  stepPoints,
+  stepPlaces,
 } from './lib/step-handles';
 export {
   ownPictureOf,

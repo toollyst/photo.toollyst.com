@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { follow } from '../../../entities/photo';
 
 import { useT } from '../../../shared/i18n';
+import { cn } from '../../../shared/lib/utils';
 
 /** A place on the picture, 0–1 across and down. */
 type Place = { x: number; y: number };
@@ -14,6 +15,8 @@ type PointHandle = Place & {
   id: string;
   /** What is there, said already. */
   label: string;
+  /** It goes no further than the picture's edges. */
+  within?: boolean;
   /** A line from there to it, or an arrow from it to the picture's middle. */
   line?: Place | 'to-middle';
 };
@@ -32,20 +35,30 @@ const ARROWS: Record<string, [x: number, y: number]> = {
  * Places a layer holds, dragged on the photo: where a light is, what a
  * twirl turns round. A point stays under the pointer it was pressed with,
  * as far off its middle as the press was, whatever the picture is still
- * doing. The arrow keys move the focused one 1%, with ⇧ 10%.
+ * doing. It may be off the photo (`within`: not); past what is seen of the
+ * stage it stands at the edge (`shown`), to be pulled back from there. The
+ * arrow keys move the focused one 1%, with ⇧ 10%.
  */
 export function PointHandles({
   points,
   image,
+  shown = (place) => place,
+  className,
   onMove,
 }: {
   points: PointHandle[];
   /** The picture they are on, in pixels: its shape for the arrow's head. */
   image: Size;
+  /** Where a place stands on the stage. */
+  shown?: (place: Place) => Place;
+  className?: string;
   onMove: (id: string, to: Place) => void;
 }) {
   const t = useT();
   const area = useRef<HTMLDivElement>(null);
+
+  const move = ({ id, within }: PointHandle, { x, y }: Place) =>
+    onMove(id, within ? { x: inside(x), y: inside(y) } : { x, y });
 
   const startDrag =
     (point: PointHandle) => (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -54,12 +67,13 @@ export function PointHandles({
       event.stopPropagation();
       event.currentTarget.focus({ preventScroll: true });
       const from = { x: event.clientX, y: event.clientY };
+      const place = shown(point);
       const bounds = area.current.getBoundingClientRect();
       follow(event, {
         move: (e) =>
-          onMove(point.id, {
-            x: inside(point.x + (e.clientX - from.x) / bounds.width),
-            y: inside(point.y + (e.clientY - from.y) / bounds.height),
+          move(point, {
+            x: place.x + (e.clientX - from.x) / bounds.width,
+            y: place.y + (e.clientY - from.y) / bounds.height,
           }),
       });
     };
@@ -71,9 +85,9 @@ export function PointHandles({
       event.preventDefault();
       event.stopPropagation();
       const by = event.shiftKey ? 0.1 : 0.01;
-      onMove(point.id, {
-        x: inside(point.x + way[0] * by),
-        y: inside(point.y + way[1] * by),
+      move(point, {
+        x: point.x + way[0] * by,
+        y: point.y + way[1] * by,
       });
     };
 
@@ -89,7 +103,10 @@ export function PointHandles({
     <div
       ref={area}
       data-testid="point-handles"
-      className="pointer-events-none absolute inset-0 select-none"
+      className={cn(
+        'pointer-events-none absolute inset-0 select-none',
+        className,
+      )}
     >
       {lines.map(({ id, arrow, from, to }) => (
         <PointLine key={id} arrow={arrow} image={image} from={from} to={to} />
@@ -106,30 +123,33 @@ export function PointHandles({
           />
         ) : null,
       )}
-      {points.map((point) => (
-        <button
-          key={point.id}
-          type="button"
-          data-point
-          aria-roledescription={t('movable point')}
-          aria-label={t(
-            '{label}: {x}% across, {y}% down. Arrow keys move it.',
-            {
-              label: point.label,
-              x: percent(point.x),
-              y: percent(point.y),
-            },
-          )}
-          title={point.label}
-          onPointerDown={startDrag(point)}
-          onKeyDown={onKeyDown(point)}
-          className="group pointer-events-auto absolute grid size-8 -translate-1/2 cursor-grab touch-none place-items-center rounded-full outline-none active:cursor-grabbing pointer-coarse:size-11"
-          style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
-        >
-          {/* Light within dark: seen on any photo. */}
-          <span className="block size-4 rounded-full border-2 border-white bg-brand shadow-[0_0_0_1.5px_rgb(0_0_0/0.55),0_1px_4px_rgb(0_0_0/0.4)] ring-white ring-offset-2 ring-offset-black/60 group-focus-visible:ring-2 pointer-coarse:size-5" />
-        </button>
-      ))}
+      {points.map((point) => {
+        const at = shown(point);
+        return (
+          <button
+            key={point.id}
+            type="button"
+            data-point
+            aria-roledescription={t('movable point')}
+            aria-label={t(
+              '{label}: {x}% across, {y}% down. Arrow keys move it.',
+              {
+                label: point.label,
+                x: percent(point.x),
+                y: percent(point.y),
+              },
+            )}
+            title={point.label}
+            onPointerDown={startDrag(point)}
+            onKeyDown={onKeyDown(point)}
+            className="group pointer-events-auto absolute grid size-8 -translate-1/2 cursor-grab touch-none place-items-center rounded-full outline-none active:cursor-grabbing pointer-coarse:size-11"
+            style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+          >
+            {/* Light within dark: seen on any photo. */}
+            <span className="block size-4 rounded-full border-2 border-white bg-brand shadow-[0_0_0_1.5px_rgb(0_0_0/0.55),0_1px_4px_rgb(0_0_0/0.4)] ring-white ring-offset-2 ring-offset-black/60 group-focus-visible:ring-2 pointer-coarse:size-5" />
+          </button>
+        );
+      })}
     </div>
   );
 }

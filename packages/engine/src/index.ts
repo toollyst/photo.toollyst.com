@@ -861,6 +861,7 @@ export {
   type LayerSpec,
   layerSchema,
   type SplitSettings,
+  type StagePlace,
 } from './layers/define';
 export {
   DEFAULT_OUTPUT,
@@ -1276,7 +1277,7 @@ export {
   layerKindOf,
   layerTool,
   toolHandles,
-  toolPoints,
+  toolPlaces,
 } from './tool/layer-tool';
 export {
   boundKey,

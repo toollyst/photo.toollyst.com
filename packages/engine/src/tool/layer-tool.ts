@@ -1,5 +1,5 @@
 import { getLayerSpec } from '../layers';
-import { type HandlePoint, layerSchema } from '../layers/define';
+import { layerSchema, type StagePlace } from '../layers/define';
 import type { AnyTool, BoundField, ToolDefinition } from './define';
 import { boundKey } from './materialize';
 
@@ -78,13 +78,21 @@ export function toolHandles(tool: AnyTool) {
   };
 }
 
-/** The places a tool's first layer lets be dragged on the picture, if any. */
-export function toolPoints(
+/** What a tool's first layer lets be dragged on the picture besides a frame or a box. */
+export function toolPlaces(
   tool: AnyTool,
-): { layerId: string; points: readonly HandlePoint[] } | null {
+): { layerId: string; places: readonly StagePlace[] } | null {
   const first = tool.layers[0];
-  const handles = first ? getLayerSpec(first.kind)?.handles : undefined;
-  return first && handles?.type === 'points'
-    ? { layerId: first.id, points: handles.points }
+  const spec = first ? getLayerSpec(first.kind) : undefined;
+  if (!first || !spec) return null;
+  const { handles, places = [] } = spec;
+  const points =
+    handles?.type === 'points'
+      ? handles.points.map(
+          (point): StagePlace => ({ type: 'point', within: true, ...point }),
+        )
+      : [];
+  return points.length || places.length
+    ? { layerId: first.id, places: [...points, ...places] }
     : null;
 }

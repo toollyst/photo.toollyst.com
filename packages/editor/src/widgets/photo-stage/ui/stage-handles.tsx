@@ -1,6 +1,6 @@
 'use client';
 
-import { editStepProps, placeLeaningMask, snapSceneOf } from '@photo/doc';
+import { placeLeaningMask, snapSceneOf } from '@photo/doc';
 import { fitAspect, type Placement, type Stroke } from '@photo/engine';
 
 import {
@@ -17,7 +17,6 @@ import {
   MaskTint,
   maskHandles,
   PathHandles,
-  PointHandles,
   RectHandles,
   TransformHandles,
 } from '../../../features/canvas-handles';
@@ -27,6 +26,7 @@ import { msg, useT } from '../../../shared/i18n';
 import type { StageEdit } from '../lib/use-stage-edit';
 import { ArtboardFrames } from './artboard-frames';
 import { GuideLines } from './guide-lines';
+import { StepPlaces } from './step-places';
 
 type StageHandlesProps = {
   photo: Photo;
@@ -68,23 +68,6 @@ function placeStep(
   }
 }
 
-/** Moves a place a step holds. */
-function movePoint(
-  photoId: string,
-  stepId: string,
-  paths: [x: string, y: string],
-  to: { x: number; y: number },
-) {
-  // To a hundredth of a percent: under a pixel of a 24 MP photo zoomed in.
-  const percent = (share: number) => Math.round(share * 10_000) / 100;
-  usePhotoStore.getState().edit(photoId, (photo) =>
-    editStepProps(photo, stepId, [
-      [paths[0], percent(to.x)],
-      [paths[1], percent(to.y)],
-    ]),
-  );
-}
-
 /**
  * What is dragged on the photo for the selection, over the picture in its
  * stage: items picked by clicking (and moved by dragging), several moving as
@@ -97,7 +80,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
     tool,
     picked,
     handles,
-    points,
+    places,
     mask,
     editingBox,
     editingMask,
@@ -306,6 +289,8 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
         node.kind === 'step' &&
         node.input ? (
         <RectHandles
+          variant={handles.acts ? 'mask' : 'crop'}
+          ellipse={handles.acts === 'ellipse'}
           rect={fitAspect(handles.rect, handles.aspect, node.input)}
           image={node.input}
           aspect={handles.aspect}
@@ -316,18 +301,12 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
         />
       ) : null}
       {/* Over a mask's handles where they meet: both can be dragged. */}
-      {points.length && !group && step ? (
-        <PointHandles
-          points={points.map((point) => ({
-            ...point,
-            id: point.paths.join(),
-            label: t(point.label),
-          }))}
+      {places.length && !group && step ? (
+        <StepPlaces
+          photoId={photo.id}
+          stepId={step.id}
+          places={places}
           image={shownFrame}
-          onMove={(id, to) => {
-            const point = points.find(({ paths }) => paths.join() === id);
-            if (point) movePoint(photo.id, step.id, point.paths, to);
-          }}
         />
       ) : null}
     </>

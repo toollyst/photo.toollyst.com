@@ -4,3 +4,4 @@ export {
   useStageEdit,
 } from './lib/use-stage-edit';
 export { StageHandles } from './ui/stage-handles';
+export { StepPlaces } from './ui/step-places';

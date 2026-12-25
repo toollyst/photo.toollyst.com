@@ -137,6 +137,19 @@ export const editorForms: Messages = {
     '{label} 효과가 사라지는 점. 방향키로 이동합니다.',
   '{label}: {x}% across, {y}% down. Arrow keys move it.':
     '{label}: 가로 {x}%, 세로 {y}%. 방향키로 이동합니다.',
+  '{label}: {x}% across, {y}% down, {blur}% blurred. Arrow keys move it, Delete removes it.':
+    '{label}: 가로 {x}%, 세로 {y}%, 흐림 {blur}%. 방향키로 이동하고 Delete로 지웁니다.',
+  '{label} {number}': '{label} {number}',
+  '{name}: blur': '{name}: 흐림',
+  '{name}: center': '{name}: 가운데',
+  '{name}: turn': '{name}: 회전',
+  '{name}: sharp to': '{name}: 선명한 끝',
+  '{name}: sharp across': '{name}: 선명한 너비',
+  '{name}: sharp down': '{name}: 선명한 높이',
+  '{name}: all blurred from': '{name}: 모두 흐려지는 곳',
+  '{name}: way and distance': '{name}: 방향과 거리',
+  '{name}: how far': '{name}: 정도',
+  '{length}% at {angle}°': '{angle}° 쪽으로 {length}%',
   'brush mask': '브러시 마스크',
   '{label}. Paint where the layer shows; Erase takes it back.':
     '{label}. 레이어가 보일 곳을 칠하고, 지우기로 되돌립니다.',

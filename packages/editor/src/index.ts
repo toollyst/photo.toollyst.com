@@ -221,10 +221,12 @@ export {
   BrushHandles,
   boundsOf,
   groupBounds,
+  pickPin,
   RectHandles,
   setBrush,
   TransformHandles,
   useBrush,
+  usePickedPin,
 } from './features/canvas-handles';
 // Proof Colors and the gamut warning: a view's color table; no screen yet.
 export { proofStep, setPrinterProfile } from './features/color-proof';
@@ -669,6 +671,7 @@ export {
 export {
   type StageEdit,
   StageHandles,
+  StepPlaces,
   useNudgeKeys,
   useStageEdit,
 } from './widgets/photo-stage';
