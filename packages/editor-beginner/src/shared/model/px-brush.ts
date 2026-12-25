@@ -10,9 +10,10 @@ export const PX_BRUSH = { min: 1, max: 5000 } as const;
 
 const useSizes = create<Record<string, number>>(() => ({}));
 
-/** A tool's brush on a photo so many pixels on its shorter side: a twenty-fifth of that until it is set. */
+/** A tool's brush on a photo so many pixels on its shorter side: three hundredths of that until it is set: wider, a stroke along hair in the dark is in its shade too. */
 const sizeOf = (set: number | undefined, short: number) =>
-  set ?? Math.min(PX_BRUSH.max, Math.max(PX_BRUSH.min, Math.round(short / 25)));
+  set ??
+  Math.min(PX_BRUSH.max, Math.max(PX_BRUSH.min, Math.round(short * 0.03)));
 
 export const pxBrush = (tool: string, short: number) =>
   sizeOf(useSizes.getState()[tool], short);
