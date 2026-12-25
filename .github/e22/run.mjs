@@ -48,17 +48,32 @@ const ROWS = [
   'extruded, artwork on it',
 ];
 const LAST = 'star 1000 revolved';
+const COPIED = [
+  ...ROWS.map((row) => `3D ${row}`),
+  `3D ${LAST}`,
+  'symbols',
+  'graph',
+  'graph stacked columns',
+  'pattern waves 100%',
+  'shape pattern fill 100%',
+];
 const jobs = small
   ? [
       ['info'],
-      ['layouts', ROWS[0], 512, 341],
-      ['sides', ROWS[3], 512, 341, 3],
+      ['held', ROWS[0], 512, 341, 2],
+      ['held', ROWS[5], 512, 341, 2],
+      ['splits', ROWS[0], 512, 341, 6],
     ]
   : [
       ['info'],
-      ...ROWS.slice(0, 4).map((row) => ['layouts', row, ...P]),
-      ...[...ROWS.slice(0, 5), LAST].map((row) => ['sides', row, ...F, 7]),
-      ...ROWS.slice(0, 5).map((row) => ['sides', row, ...P, 7]),
+      ...ROWS.map((row) => ['held', row, ...F, 3]),
+      ['held', LAST, ...F, 3],
+      ['patterned', ...F],
+      ...COPIED.map((row) => ['copies', row, ...F, 7]),
+      ...ROWS.map((row) => ['pictures', row, ...P]),
+      ...ROWS.slice(0, 4).map((row) => ['splits', row, ...P, 8]),
+      ['splits', ROWS[0], ...F, 6],
+      ['splits', ROWS[3], ...F, 6],
     ];
 const said = async () => {
   const page = await browser.newPage();

@@ -400,7 +400,6 @@ async function held(name: string, w: number, h: number, runs: number) {
   let pages = 0;
   let px = 0;
   let cells = 0;
-  let most = 0;
   for (let run = 0; run < runs; run++) {
     const s = now();
     const draw = await drawingOf(name, w, h);
@@ -427,7 +426,6 @@ async function held(name: string, w: number, h: number, runs: number) {
             cells++;
             px += drawn.cells[c * 8 + 2] * drawn.cells[c * 8 + 3];
           }
-          most = Math.max(most, drawn.canvas.width * drawn.canvas.height * 4);
         });
         return true;
       },
@@ -439,10 +437,45 @@ async function held(name: string, w: number, h: number, runs: number) {
   const drawn = tenth(now() - s);
   emptyPool();
   await device.queue.onSubmittedWorkDone();
+  // The GPU's things and the canvases there are at once, looked at whenever one is made.
   const meter = meterDevice(device);
+  const canvases: OffscreenCanvas[] = [];
+  let peakBytes = 0;
+  const look = () => {
+    const { textureBytes, bufferBytes } = meter.read();
+    peakBytes = Math.max(
+      peakBytes,
+      canvases.reduce(
+        (sum, each) => sum + each.width * each.height * 4,
+        textureBytes + bufferBytes,
+      ),
+    );
+  };
+  const metered: any = device;
+  const { createTexture, createBuffer } = metered;
+  metered.createTexture = (what: any) => {
+    const made = createTexture.call(device, what);
+    look();
+    return made;
+  };
+  metered.createBuffer = (what: any) => {
+    const made = createBuffer.call(device, what);
+    look();
+    return made;
+  };
+  const Real = OffscreenCanvas;
+  (globalThis as any).OffscreenCanvas = new Proxy(Real, {
+    construct(Made, [cw, ch]) {
+      const canvas = new Made(cw, ch);
+      canvases.push(canvas);
+      look();
+      return canvas;
+    },
+  });
   const p = picture(device, w, h, draw, false);
   await device.queue.onSubmittedWorkDone();
-  const { peakBytes } = meter.read();
+  (globalThis as any).OffscreenCanvas = Real;
+  Object.assign(metered, { createTexture, createBuffer });
   meter.stop();
   closePicture(device, p);
   emptyPool();
@@ -455,45 +488,9 @@ async function held(name: string, w: number, h: number, runs: number) {
     cells,
     MP: Math.round(px / 1e6),
     drawnOnly: drawn,
-    'besides its picture, MB': MB(peakBytes - w * h * 16 + most),
+    'besides its picture, MB': MB(peakBytes - w * h * 16),
     'told after': workingBytes(),
   };
-}
-
-/** The engine's time by the side of the tiles hidden faces are found by, and by what a box of its own is taken to cost. */
-async function grid(name: string, w: number, h: number, runs: number) {
-  const device = await gpuDevice();
-  const out: any = {};
-  const ways = [32, 16].flatMap((tile) =>
-    [4096, 8192, 2048].map((join) => ({ tile, join })),
-  );
-  const draw = await drawingOf(name, w, h);
-  const once = async () => {
-    const s = now();
-    const p = picture(device, w, h, draw, false);
-    const said = now() - s;
-    await device.queue.onSubmittedWorkDone();
-    closePicture(device, p);
-    return [Math.round(said), Math.round(now() - s)];
-  };
-  await once();
-  // By turns, so a slow moment is no one's alone.
-  for (let run = 0; run < runs; run++) {
-    for (const way of ways) {
-      pageFaces(way);
-      (out[`${way.tile} ${way.join}`] ??= []).push(await once());
-    }
-  }
-  pageFaces(null);
-  for (const key of Object.keys(out)) {
-    const middle = (k: number) =>
-      out[key]
-        .map((each: number[]) => each[k])
-        .sort((a: number, b: number) => a - b)[runs >> 1];
-    out[key] =
-      `said ${middle(0)}, all ${middle(1)} (${out[key].map((each: number[]) => each[1]).join(' ')})`;
-  }
-  return { name, w, ...out };
 }
 
 /**
@@ -577,171 +574,6 @@ async function copies(name: string, w: number, h: number, runs: number) {
     median,
     alone,
     said,
-  };
-}
-
-/*
- * How a page's faces are drawn, tried here before the engine: its corners
- * worked out by the page to the nearest 1/256 px, the grid a GPU puts them
- * on (`fill`), or as numbers from the cell's corner (`hair`); fills or
- * hairs alone (`only`). None: as the engine draws.
- */
-type Way = { side?: number; fill?: 'grid'; hair?: 'near'; only?: 'fill' | 'hair' };
-let trying: Way | null = null;
-{
-  const proto: any = OffscreenCanvasRenderingContext2D.prototype;
-  const real: any = {};
-  for (const name of [
-    'setTransform',
-    'beginPath',
-    'moveTo',
-    'lineTo',
-    'closePath',
-    'fill',
-    'stroke',
-  ])
-    real[name] = proto[name];
-  proto.setTransform = function (...m: any[]) {
-    this.placed = m;
-    return real.setTransform.apply(this, m);
-  };
-  proto.beginPath = function () {
-    this.said = trying ? [] : null;
-    return real.beginPath.call(this);
-  };
-  proto.moveTo = function (x: number, y: number) {
-    if (this.said) this.said.push([x, y, 1]);
-    else real.moveTo.call(this, x, y);
-  };
-  proto.lineTo = function (x: number, y: number) {
-    if (this.said) this.said.push([x, y, 0]);
-    else real.lineTo.call(this, x, y);
-  };
-  proto.closePath = function () {
-    if (this.said) this.said.push(null);
-    else real.closePath.call(this);
-  };
-  const again = (c: any, at: (x: number, y: number) => [number, number]) => {
-    for (const each of c.said) {
-      if (!each) real.closePath.call(c);
-      else {
-        const [x, y] = at(each[0], each[1]);
-        real[each[2] ? 'moveTo' : 'lineTo'].call(c, x, y);
-      }
-    }
-  };
-  const grid = (v: number) => Math.round(v * 256) / 256;
-  proto.fill = function (...how: any[]) {
-    if (trying?.only === 'hair') return;
-    if (this.said) {
-      const [a, b, c, d, e, f] = this.placed;
-      if (trying?.fill === 'grid' && how[0] === 'evenodd') {
-        real.setTransform.call(this, 1, 0, 0, 1, 0, 0);
-        again(this, (x, y) => [
-          grid(a * x + c * y + e),
-          grid(b * x + d * y + f),
-        ]);
-      } else again(this, (x, y) => [x, y]);
-    }
-    return real.fill.apply(this, how);
-  };
-  proto.stroke = function (...how: any[]) {
-    if (trying?.only === 'fill') return;
-    if (this.said) {
-      const [a, b, c, d, e, f] = this.placed;
-      if (trying?.hair === 'near') {
-        let [x0, y0] = [Infinity, Infinity];
-        for (const each of this.said)
-          if (each) {
-            x0 = Math.min(x0, a * each[0] + c * each[1]);
-            y0 = Math.min(y0, b * each[0] + d * each[1]);
-          }
-        const [ox, oy] = [Math.floor(x0 + e), Math.floor(y0 + f)];
-        real.setTransform.call(this, 1, 0, 0, 1, ox, oy);
-        again(this, (x, y) => [
-          a * x + c * y + (e - ox),
-          b * x + d * y + (f - oy),
-        ]);
-        this.lineWidth *= Math.sqrt(Math.abs(a * d - b * c));
-      } else again(this, (x, y) => [x, y]);
-    }
-    return real.stroke.apply(this, how);
-  };
-}
-
-/** Criterion 2 ① by how a page is drawn: the faces alone once, then on pages each way; with fills or hairs alone, each against its own. */
-async function layouts(name: string, w: number, h: number) {
-  const device = await gpuDevice();
-  const draw = await drawingOf(name, w, h);
-  const drawn = async (alone: boolean, way: Way | null) => {
-    trying = way;
-    pageFaces(way?.side ? { side: way.side } : null);
-    const p = picture(device, w, h, draw, alone);
-    trying = null;
-    pageFaces(null);
-    const floats = await floatsOf(device, p);
-    closePicture(device, p);
-    return floats;
-  };
-  const out: Record<string, number[]> = {};
-  const sides = [4096, 4080, 3072, 2048, 2032, 1024];
-  const ways: Way[] = [
-    ...sides.map((side) => ({ side })),
-    ...sides.map((side): Way => ({ side, fill: 'grid' })),
-    ...[4096, 2048].map((side): Way => ({ side, hair: 'near' })),
-    ...[4096, 2048].map((side): Way => ({ side, fill: 'grid', hair: 'near' })),
-  ];
-  for (const only of [undefined, 'fill', 'hair'] as const) {
-    const a = await drawn(true, only ? { only } : null);
-    for (const way of ways) {
-      if (only === 'fill' && way.hair) continue;
-      if (only === 'hair' && way.fill) continue;
-      const b = await drawn(false, only ? { ...way, only } : way);
-      let differ = 0;
-      let most = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        let e = Math.abs(a[i + 3] - b[i + 3]);
-        for (let k = 0; k < 3; k++)
-          e = Math.max(e, Math.abs(a[i + k] * a[i + 3] - b[i + k] * b[i + 3]));
-        e *= 255;
-        if (e > 1e-3) differ++;
-        most = Math.max(most, e);
-      }
-      out[JSON.stringify({ ...way, only })] = [differ, tenth(most)];
-    }
-  }
-  return { name, w, ...out };
-}
-
-/** The engine's time by a page's side, by turns. */
-async function sides(name: string, w: number, h: number, runs: number) {
-  const device = await gpuDevice();
-  const draw = await drawingOf(name, w, h);
-  const out: Record<string, number[]> = {};
-  const once = async () => {
-    const s = now();
-    const p = picture(device, w, h, draw, false);
-    await device.queue.onSubmittedWorkDone();
-    closePicture(device, p);
-    return Math.round(now() - s);
-  };
-  await once();
-  for (let run = 0; run < runs; run++)
-    for (const side of [4096, 3072, 2048]) {
-      pageFaces({ side });
-      (out[side] ??= []).push(await once());
-    }
-  pageFaces(null);
-  const middle = (all: number[]) => [...all].sort((a, b) => a - b)[runs >> 1];
-  return {
-    name,
-    w,
-    ...Object.fromEntries(
-      Object.entries(out).map(([side, all]) => [
-        side,
-        `${middle(all)} (${all.join(' ')})`,
-      ]),
-    ),
   };
 }
 
@@ -835,10 +667,7 @@ Object.assign(globalThis, {
   before,
   splits,
   held,
-  grid,
   asksOf,
   copies,
-  layouts,
-  sides,
   patterned,
 });
