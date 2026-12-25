@@ -373,14 +373,14 @@ class EdgeHold {
   }
 }
 
-/** The part of a photo's picture that shows, as large as asked for. */
-async function partShown(
+/** The part of a photo's picture that shows, as large as asked for, or smaller while it is a preview: the worker makes it that large. */
+function partShown(
   photoId: string,
   key: string,
   { of, box }: SeenAt,
 ): Promise<ImageBitmap> {
   const { width, height } = box;
-  const bitmap = await renderEngine.frame(photoId, key, {
+  return renderEngine.frame(photoId, key, {
     preview: true,
     maxSide: Math.max(width, height),
     part: {
@@ -390,14 +390,6 @@ async function partShown(
       height: height / of.height,
     },
   });
-  // A preview of a large photo is smaller than asked for.
-  if (bitmap.width === width && bitmap.height === height) return bitmap;
-  const own = await createImageBitmap(bitmap, {
-    resizeWidth: width,
-    resizeHeight: height,
-  });
-  bitmap.close();
-  return own;
 }
 
 /** The picture of a photo that shows now, by name. */

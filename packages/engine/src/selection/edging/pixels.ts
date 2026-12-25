@@ -4,8 +4,8 @@ import type { ReadPixels } from './plane';
 
 /** Squares a picture is read by, in pixels. */
 export const READ = 512;
-/** Squares kept at once: about 48 MB. */
-const KEPT = 48;
+/** Squares kept at once: about 100 MB, all of a photo of 24 MP. An edge that goes all round one is read once. */
+const KEPT = 100;
 
 /**
  * A picture's pixels, read a square at a time where they are asked for and

@@ -40,7 +40,7 @@ const message = (error: unknown) =>
 export function serveSelections(
   post: Post,
   outline: DrawOutline,
-  pixels: (bitmap: ImageBitmap) => PixelBytes,
+  pixels: (bitmap: ImageBitmap, size?: Size) => PixelBytes,
 ): (request: SelectionWorkerRequest) => void {
   const masks = new Map<number, MaskLevels>();
   const wires = new Wires(pixels);
@@ -121,7 +121,8 @@ export function serveSelections(
       case 'edge-picture': {
         const { edge, at, times, bitmap, data } = request;
         if (bitmap && at) {
-          edging.looksAt(edge, { ...at, data: pixels(bitmap).data }, times);
+          const { data } = pixels(bitmap, at.box);
+          edging.looksAt(edge, { ...at, data }, times);
           bitmap.close();
         } else if (data) edging.looksAtAll(edge, data);
         tellEdges();
@@ -129,7 +130,7 @@ export function serveSelections(
       }
       case 'edge-cloth': {
         const { edge, at, times, bitmap } = request;
-        edging.shows(edge, { ...at, data: pixels(bitmap).data }, times);
+        edging.shows(edge, { ...at, data: pixels(bitmap, at.box).data }, times);
         bitmap.close();
         tellEdges();
         break;

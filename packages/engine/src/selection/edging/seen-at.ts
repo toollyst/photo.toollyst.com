@@ -148,8 +148,9 @@ export type SeenPicture = SeenAt & {
   data: Uint8Array | Uint8ClampedArray;
 };
 
-/** The radius a slider goes to: the picture is read once for all of a drag. */
+/** The radius, and how far out or in, a slider goes to: the picture is read once for all of a drag. */
 export const FARTHEST = 250;
+const FARTHEST_MOVE = 100;
 
 /**
  * The part of the picture that has to be at hand for a look; null when it
@@ -164,7 +165,8 @@ export function pictureFor(
 ): SeenAt | null {
   const finds = look.strokes.some(({ brush }) => brush === 'find');
   if (!look.radius && !finds) return null;
-  const { laid } = boxesOf(size, at, look);
+  const move = Math.max(Math.abs(look.move), FARTHEST_MOVE);
+  const { laid } = boxesOf(size, at, { ...look, move });
   const by = at.of.width / size.width;
   const radius = Math.max(look.radius, look.radius ? most : 0) * by;
   return { of: at.of, box: grown(laid, radiusReach(radius) || ROOM, at.of) };

@@ -32,13 +32,15 @@ export const drawOutline: DrawOutline = {
   kept: () => edges.bytes,
 };
 
-/** A picture's straight RGBA bytes. */
-export function pixelsOf(bitmap: ImageBitmap): PixelBytes {
-  const { width, height } = bitmap;
+/** A picture's straight RGBA bytes, made this large. */
+export function pixelsOf(
+  bitmap: ImageBitmap,
+  { width, height }: Size = bitmap,
+): PixelBytes {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('This browser has no 2D canvas.');
-  context.drawImage(bitmap, 0, 0);
+  context.drawImage(bitmap, 0, 0, width, height);
   const { data } = context.getImageData(0, 0, width, height);
   return { width, height, data: data as PixelBytes['data'] };
 }

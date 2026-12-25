@@ -251,7 +251,7 @@ export class Selections {
     return keptOf(edge, said);
   }
 
-  /** The part of the picture an edge is found again in from now on, for views whose pixels were halved `times`; handed over. */
+  /** The part of the picture (of any size) an edge is found again in from now on, for views whose pixels were halved `times`; handed over. */
   edgeSees(
     { id: edge }: KeptEdge,
     at: SeenAt,
