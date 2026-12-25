@@ -12,7 +12,21 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(에셋과 굽기, 아
 
 ## 원근 자르기·내용 인식 비율
 
-**원근 자르기·내용 인식 비율**(모델 없음, geometry라 캔버스 자리): `perspective-crop` 레이어는 위·아래 가장자리 두 선(`top`·`bottom`, `prop.line`)의 네 모서리를 곧은 사각형으로 폅니다(크기는 마주 보는 변의 평균, `aspect`를 주면 넓이를 지키며 그 비율; 호모그래피로 거꾸로 읽고 줄어드는 곳은 여러 점을 평균, `filters/perspective.ts`). `content-aware-scale` 레이어는 너비·높이(%)를 심 카빙으로 바꿉니다: 긴 변 480 px 회색 사본에서 forward energy + 자기 세부로 심을 찾아 픽셀이 빠지는 순서(`seamOrder`)를 만들고, 원본 크기에서는 줄마다 먼저 빠질 픽셀을 빼거나 두 배로(`carveRows`), 너비 다음 높이(돌려서). `amount`만큼만 심으로, 나머지는 보통 늘이기, 늘이기는 1.5배까지 심으로. `protectSkin`이면 피부색(`colorRange`의 skin)에 심이 지나가지 않음(`filters/seam-carve.ts`, 순수 함수). **이미지 크기의 리샘플링**(포토샵의 Image Size): `resize` 레이어의 `smoothing`에 브라우저의 매끄럽게(Smooth·Balanced·Fast·Pixelated) 말고 포토샵의 방법(`nearest`·`bilinear`·`bicubic`·`bicubic-smoother`·`bicubic-sharper`·`preserve-details`, `automatic`은 키우면 세부 유지·줄이면 쌍입방 선명하게)과 세부 유지의 `reduceNoise`(0–100). 엔진 `core/resample-filter.ts`의 순수 함수 `resamplePixels`(곱한 알파의 분리 필터를 줄마다: Mitchell–Netravali 계열 3차·Lanczos3, 크게 줄일 때는 먼저 정확히 반씩; 세부 유지는 가장자리 대비를 되돌리고 노이즈 줄이기만큼 덜·부드럽게)를 렌더러가 그 영역에 씀.
+**원근 자르기·내용 인식 비율**(모델 없음, geometry라 캔버스 자리; 화면은 자르기 묶음의 둘째 도구와 추가 시트의 타일, [editor-features.md](editor-features.md)의 "자르기와 기하"): `perspective-crop` 레이어는 위·아래 가장자리 두 선(`top`·`bottom`, `prop.line`)의 네 모서리를 곧은 사각형으로 폅니다(크기는 마주 보는 변의 평균, `aspect`를 주면 넓이를 지키며 그 비율; 호모그래피로 거꾸로 읽고 줄어드는 곳은 여러 점을 평균, `filters/perspective.ts`). `content-aware-scale` 레이어는 너비·높이(%)를 심 카빙으로 바꿉니다: 긴 변 480 px 회색 사본에서 forward energy + 자기 세부로 심을 찾아 픽셀이 빠지는 순서(`seamOrder`)를 만들고, 원본 크기에서는 줄마다 먼저 빠질 픽셀을 빼거나 두 배로(`carveRows`), 너비 다음 높이(돌려서). `amount`만큼만 심으로, 나머지는 보통 늘이기, 늘이기는 1.5배까지 심으로. `protectSkin`이면 피부색(`colorRange`의 skin)에 심이 지나가지 않음(`filters/seam-carve.ts`, 순수 함수). **이미지 크기의 리샘플링**(포토샵의 Image Size): `resize` 레이어의 `smoothing`에 브라우저의 매끄럽게(Smooth·Balanced·Fast·Pixelated) 말고 포토샵의 방법(`nearest`·`bilinear`·`bicubic`·`bicubic-smoother`·`bicubic-sharper`·`preserve-details`, `automatic`은 키우면 세부 유지·줄이면 쌍입방 선명하게)과 세부 유지의 `reduceNoise`(0–100). 엔진 `core/resample-filter.ts`의 순수 함수 `resamplePixels`(곱한 알파의 분리 필터를 줄마다: Mitchell–Netravali 계열 3차·Lanczos3, 크게 줄일 때는 먼저 정확히 반씩; 세부 유지는 가장자리 대비를 되돌리고 노이즈 줄이기만큼 덜·부드럽게)를 렌더러가 그 영역에 씀.
+
+## 돌리고 잘라도 사진의 그 자리에(S-15)
+
+사진을 자르고 돌리고 뒤집고 기울이고 크기를 바꾸면, 얹은 것(상자, 획, 선, 점, 경로, 마스크)과 선택은 사진의 그 픽셀 위에 남습니다. 편집이 커밋되는 곳(`settleOn`) 하나에서 하므로 사람, 에이전트, 설정 맞추기가 같습니다.
+
+- **언제**(`canvas-change.ts`의 `canvasChange`): RAW와 노이즈 제거를 빼고 캔버스 쪽 단계를 편집 앞뒤로 견줘 똑같은 앞부분을 뺍니다. 남은 것이 돌리기·자르기·크기뿐이면 행렬 하나이고, 다른 것(렌즈, 원근 자르기, 여백, 내용 인식, 상품 틀)이 끼면 `lost`라 옮기지 않고 말합니다(아래 알림).
+- **값의 종류마다 한 번 표시**(엔진 `schema/index.ts`): 상자·선·획·경로는 종류로 알고, 숫자는 스펙이 말합니다. 그림 위의 점은 `across: { down }`, 옮긴 거리는 `shift: { down, of }`, 방향인 각도는 `heading`(어디를 0으로 어느 쪽으로 도는지), 여덟 방향의 선택은 `compass`, 거울에서 뒤집히는 것은 `handed`, 이 사진의 자리가 아닌 상자는 `elsewhere`(다른 사진의 자리, 도형 안의 자리), 뒤집어도 읽혀야 하는 글은 `reads`. 레이어가 그림을 휘어 옮기면 스펙에 `bends`. 표시가 없는 새 숫자나 상자가 늘면 `packages/doc/test/turned-canvas.test.ts`가 실패합니다.
+- **크기까지**: 상자는 폭과 높이의 px를 지니고 각도를 더합니다. 90°에서는 네모·타원 마스크의 폭과 높이가 바뀝니다. 뒤집으면 모두 거울이고, 글자는 자리와 각도만 거울이고 글은 읽힙니다. 정한 자리(모서리, 바닥)의 글자는 그 자리에 남습니다.
+- **기운 네모·타원 마스크와 픽셀 마스크**: 처음 값과 그 뒤 움직인 행렬을 함께 둡니다(영역의 `moved`, 레이어 자신의 마스크는 `own: true`). 각도를 0으로 돌리면 처음 종류와 값으로 돌아오고, 기운 채로는 그 각도의 상자 손잡이(`TransformHandles`, `doc`의 `leaning-mask.ts`)로 고칩니다. 그릴 때는 처음 모양과 에셋의 픽셀에서 바로 그 자리로 그립니다(`render/area.ts`의 `drawMoved`): 크게 잘라도 흐려지지 않습니다.
+- **끝까지 못 도는 것**: 흐림, 픽셀화, 화이트 밸런스(균형), 색감 맞추기, 적목의 **영역 네모**는 가운데만 따라가고 변은 수평으로 남습니다. 알림이 그 레이어의 이름을 말합니다.
+- **자른 틀**(`crop-frame.ts`의 `keepFrame`): 90°와 뒤집기는 틀도 함께 돌아 남긴 픽셀이 그대로이고 비율도 바뀝니다(4:5 → 5:4). 수평은 틀의 가운데가 사진의 같은 곳이고 사진 밖으로 나가면 비율을 지키며 줄어듭니다. 사람이 정한 틀과 그때의 각도를 단계에 함께 두고(`Step.frame`) 각도마다 거기서 다시 셈하므로, 12°로 갔다가 1°로 오면 1°만큼만 줄고 0°면 처음 틀입니다. 틀이나 비율을 만지면 그것이 새로 정한 틀입니다.
+- **알림**(`doc`의 `moveNotice`, 에디터 `features/move-notice`가 셸에서 한 번): 얹은 것이 있는 사진에서 그림은 움직였는데 셈할 수 없는 편집이면 켤 때도 끌 때도 한 번 말합니다(까닭과 Undo). 슬라이더를 끄는 동안이나 Undo·Redo에는 말하지 않습니다.
+- **레이어 밖에 적은 자리**(안내선, 세기 표시, 원근 격자, 분할 영역, 아트보드, 레이어 구성이 기억한 자리)는 자르기와 돌리기를 아직 따라가지 않습니다. 캔버스 크기와 이미지 크기만 함께 옮깁니다.
+- 모델이 채운 지우기는 자리는 맞지만 받는 픽셀이 바뀌어 모델이 다시 돕니다(조금 다르게 채워질 수 있음).
 
 ## 뒤집기·기울이기·원근·워프·픽셀 유동화
 
