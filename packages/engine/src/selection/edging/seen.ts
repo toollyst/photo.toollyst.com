@@ -9,7 +9,7 @@ import { feathered } from './feather';
 import { findUnder } from './find';
 import { edgeMoved } from './move';
 import { onlyIn, PixelBlocks } from './pixels';
-import { finish, type MaskPart, type ReadPixels } from './plane';
+import { finish, type MaskPart, type ReadPixels, type Steps } from './plane';
 import { foundAgain } from './radius';
 import {
   boxesOf,
@@ -155,16 +155,16 @@ export class SeenEdge {
     this.pictureAt++;
   }
 
-  private stage(
+  private *stage(
     name: string,
     of: string,
     box: PixelBox,
-    make: () => MaskPart,
-  ): MaskPart {
+    make: () => Steps<MaskPart>,
+  ): Steps<MaskPart> {
     const known = this.stages.get(name);
     if (known?.of === of && holds(known.part, box)) return known.part;
     this.stages.delete(name);
-    const part = make();
+    const part = yield* make();
     this.stages.set(name, { of, part });
     return part;
   }
@@ -226,13 +226,13 @@ export class SeenEdge {
   }
 
   /** What is painted once these strokes are too, as far as a box shows it. */
-  private painted(
+  private *painted(
     strokes: readonly EdgeStroke[],
     smooth: MaskPart,
     box: PixelBox,
     laid: Laying,
     of: string,
-  ): TileOf {
+  ): Steps<TileOf> {
     const size = smooth.of;
     const base = this.tileOf(size);
     if (!strokes.length) return base;
@@ -245,30 +245,30 @@ export class SeenEdge {
     }
     const { pending } = this;
     let known = 0;
-    while (known < names.length && pending.names[known] === names[known]) {
-      known++;
-    }
+    // Left half way, those after that aren't found.
+    const found = Math.min(names.length, pending.after.length);
+    while (known < found && pending.names[known] === names[known]) known++;
     pending.names = names;
     pending.after.length = known;
     for (let i = known; i < strokes.length; i++) {
       const before = pending.after[i - 1];
       const after = new Map(before);
       const tileOf: TileOf = (number) => before?.get(number) ?? base(number);
-      this.stroke(strokes[i], smooth, box, laid, tileOf, after);
+      yield* this.stroke(strokes[i], smooth, box, laid, tileOf, after);
       pending.after.push(after);
     }
     const last = pending.after[strokes.length - 1];
     return (number) => last.get(number) ?? base(number);
   }
 
-  private stroke(
+  private *stroke(
     stroke: EdgeStroke,
     smooth: MaskPart,
     box: PixelBox,
     at: Laying,
     tileOf: TileOf,
     after: Map<number, PaintedTile>,
-  ) {
+  ): Steps<void> {
     const size = smooth.of;
     const whole = strokeSwath(stroke, size);
     // What is far off the stage changes nothing on it.
@@ -288,13 +288,11 @@ export class SeenEdge {
     const pixels = finds ? this.pixels(size, at) : null;
     const lies = { ...smooth, x: smooth.x + at.x, y: smooth.y + at.y };
     const found = pixels
-      ? finish(
-          findUnder(
-            laidSwath(swath, at),
-            readPainted(lies, size, at, tileOf),
-            tiredAt(size, at, tileOf),
-            pixels,
-          ),
+      ? yield* findUnder(
+          laidSwath(swath, at),
+          readPainted(lies, size, at, tileOf),
+          tiredAt(size, at, tileOf),
+          pixels,
         )
       : null;
     if (finds && !found) return;
@@ -325,6 +323,11 @@ export class SeenEdge {
 
   /** The mask in a box of the picture made some size, with all of it. */
   mask(at: SeenAt, look: EdgeLook): MaskPart {
+    return finish(this.steps(at, look));
+  }
+
+  /** The same a step at a time: what it is worked out from has to stay as it is meanwhile. */
+  *steps(at: SeenAt, look: EdgeLook): Steps<MaskPart> {
     const { of, box } = at;
     const boxes = boxesOf(this.size, at, look);
     const { by } = boxes;
@@ -352,45 +355,51 @@ export class SeenEdge {
     });
     const [specks, even] = [look.specks * by, look.even * by];
     const smoothOf = `${specks} ${even}`;
-    const smooth = this.stage('smooth', smoothOf, boxes.smooth, () => {
-      const clean =
-        specks > 1
-          ? all(
-              this.stage('specks', `${specks}`, { x: 0, y: 0, ...of }, () =>
-                all(small.specks.without(specks), of),
-              ).data,
-              of,
-            )
-          : all(small.first, of);
-      const near = grown(boxes.smooth, evenReach(even), of);
-      const part = cut(clean, near);
-      if (!even) return cut(part, boxes.smooth);
-      const out = finish(
-        evened(lying(part), even, {
+    yield;
+    const clean =
+      specks > 1
+        ? yield* this.stage(
+            'specks',
+            `${specks}`,
+            { x: 0, y: 0, ...of },
+            function* () {
+              yield;
+              return all(small.specks.without(specks), of);
+            },
+          )
+        : all(small.first, of);
+    const smooth = yield* this.stage(
+      'smooth',
+      smoothOf,
+      boxes.smooth,
+      function* () {
+        const near = grown(boxes.smooth, evenReach(even), of);
+        const part = cut(clean, near);
+        if (!even) return cut(part, boxes.smooth);
+        const out = yield* evened(lying(part), even, {
           ...boxes.smooth,
           x: boxes.smooth.x + laid.x,
           y: boxes.smooth.y + laid.y,
-        }),
-      );
-      return cut(back(part, out), boxes.smooth);
-    });
+        });
+        return cut(back(part, out), boxes.smooth);
+      },
+    );
     const radius = look.radius * by;
     const foundOf = `${smoothOf} ${radius} ${this.pictureAt}`;
-    const again = radius
-      ? this.stage('radius', foundOf, boxes.laid, () => {
-          const out = finish(
-            foundAgain(lying(smooth), this.pixels(of, laid), radius, {
-              ...boxes.laid,
-              x: boxes.laid.x + laid.x,
-              y: boxes.laid.y + laid.y,
-            }),
-          );
+    const pixels = radius ? this.pixels(of, laid) : null;
+    const again = pixels
+      ? yield* this.stage('radius', foundOf, boxes.laid, function* () {
+          const out = yield* foundAgain(lying(smooth), pixels, radius, {
+            ...boxes.laid,
+            x: boxes.laid.x + laid.x,
+            y: boxes.laid.y + laid.y,
+          });
           return cut(back(smooth, out), boxes.laid);
         })
       : smooth;
     const found = cut(again, boxes.laid);
     const data = new Uint8Array(found.data);
-    const tileOf = this.painted(
+    const tileOf = yield* this.painted(
       look.strokes,
       smooth,
       boxes.laid,
@@ -405,12 +414,13 @@ export class SeenEdge {
       boxes.laid,
     );
     let part = back(found, firmer(data, look.contrast));
+    yield;
     if (look.move) {
-      part = back(part, finish(edgeMoved(lying(part), look.move * by)));
+      part = back(part, yield* edgeMoved(lying(part), look.move * by));
     }
     part = cut(part, boxes.moved);
     if (look.feather) {
-      part = back(part, finish(feathered(lying(part), look.feather * by)));
+      part = back(part, yield* feathered(lying(part), look.feather * by));
     }
     part = cut(part, box);
     if (!look.invert) return part;

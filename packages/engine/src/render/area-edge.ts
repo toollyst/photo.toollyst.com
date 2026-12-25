@@ -3,9 +3,7 @@ import type { Size } from '../core/types';
 import type { PixelBox } from '../retouch/pixels';
 import { EdgeWork, laidSize } from '../selection/edging/edged';
 import { onlyIn, PixelBlocks } from '../selection/edging/pixels';
-import type { Steps } from '../selection/edging/plane';
 import type { Laying, PaintedTile } from '../selection/edging/strokes';
-import { breath } from './breath';
 import { createCanvas } from './canvas';
 import { holdElsewhere } from './memory-budget';
 import type {
@@ -26,25 +24,6 @@ import type {
 
 /** An edge as the worker takes it. */
 export type EdgeJob = Extract<AreaModifyJob, { kind: 'edge' }>;
-
-/** A long piece of work, and room after it for what waits: at least this often, in ms. */
-const PIECE_MS = 12;
-
-/** Takes the steps, with a breath whenever they took a while; `live` says whether they are still wanted. */
-export async function taken<Result>(
-  steps: Steps<Result>,
-  live: () => boolean = () => true,
-): Promise<Result> {
-  let since = performance.now();
-  for (;;) {
-    const { done, value } = steps.next();
-    if (done) return value;
-    if (performance.now() - since < PIECE_MS) continue;
-    await breath();
-    if (!live()) throw new Error('Something else is wanted by now.');
-    since = performance.now();
-  }
-}
 
 /** Reads a picture's straight RGBA a box at a time, on a canvas no larger than the largest. */
 export function boxReader(

@@ -9,6 +9,7 @@ import {
 } from '../selection/answers';
 import { depthRange } from '../selection/depth';
 import type { EdgeView } from '../selection/edge';
+import type { Steps } from '../selection/edging/plane';
 import { answerOf } from '../selection/objects';
 import { paintOf, seenMask } from '../selection/painted';
 import { peopleMask } from '../selection/people';
@@ -193,20 +194,20 @@ export class Painting {
   }
 
   /** Paints a view of an edge on canvas `on` of a surface, and all of it small on the third; false when either is gone. */
-  edge(
+  *edge(
     surface: number,
     on: number,
     edging: Edging,
     edge: number,
     job: EdgePaintJob,
     shown: () => void,
-  ): boolean {
+  ): Steps<boolean> {
     const canvases = this.surfaces.get(surface);
     const canvas = canvases?.[on];
     if (!canvas) return false;
     const { view, color, under } = job;
     const channels = channelsOf(color);
-    const paint = edging.paint(edge, job, channels);
+    const paint = yield* edging.paint(edge, job, channels);
     if (!paint) return false;
     put(canvas, paint, view);
     const small = canvases[2];

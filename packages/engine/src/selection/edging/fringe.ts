@@ -9,6 +9,7 @@ import {
   nearColors,
 } from '../decontaminate';
 import type { EdgeView } from '../edge';
+import type { Steps } from './plane';
 import { grown, type SeenAt, type SeenPicture, seenAt } from './seen-at';
 import { type EdgePaint, type SeenMask, sampled } from './views';
 
@@ -109,12 +110,12 @@ function halved({
  * `nearColors` of a part of a picture made `of` a size, told by squares of
  * a few pixels, wider the farther it reaches: what follows a hand.
  */
-export function nearColorsRoughly(
+export function* nearColorsRoughly(
   rgba: Uint8Array | Uint8ClampedArray,
   mask: Uint8Array,
   size: Size,
   of: Size,
-): NearColors {
+): Steps<NearColors> {
   const { width } = size;
   let many = 0;
   for (let p = 0; p < mask.length; p++) {
@@ -127,12 +128,15 @@ export function nearColorsRoughly(
   const at = new Int32Array(many);
   const colors = new Float64Array(many * 3);
   let cell = Math.max(1, Math.floor(sigmaOf(of, FIRST_REACH) / CELLS));
+  yield;
   let inside = insideBy(cell, rgba, mask, size);
   let found = 0;
   for (let reach = FIRST_REACH; reach <= LAST_REACH && many; reach *= 2) {
     const { data, wide, high } = inside;
     const sums = data.slice();
+    yield;
     boxBlur(sums, wide, high, sigmaOf(of, reach) / cell);
+    yield;
     let still = 0;
     for (let i = 0; i < many; i++) {
       const p = left[i];
@@ -190,7 +194,7 @@ export function nearColorsRoughly(
  * straight RGBA. `roughly`: under a hand, a level or two off where the
  * selected colors change at once.
  */
-export function paintCleaned(
+export function* paintCleaned(
   { data: mask }: SeenMask,
   cloth: SeenPicture,
   size: Size,
@@ -198,7 +202,7 @@ export function paintCleaned(
   as: Extract<EdgePaint, 'white' | 'black'>,
   amount: number,
   roughly = false,
-): Uint8ClampedArray<ArrayBuffer> {
+): Steps<Uint8ClampedArray<ArrayBuffer>> {
   const { of, box, data } = cloth;
   const ground = as === 'white' ? 255 : 0;
   // Premultiplied: what is partly selected as it comes out, over the photo.
@@ -216,8 +220,9 @@ export function paintCleaned(
   for (let p = 0, o = 0; p < mask.length; p++, o += 4) {
     if (mask[p] !== 255) mix(p, data[o], data[o + 1], data[o + 2]);
   }
+  yield;
   const { at, colors } = roughly
-    ? nearColorsRoughly(data, mask, box, of)
+    ? yield* nearColorsRoughly(data, mask, box, of)
     : nearColors(data, mask, box.width, box.height, shortOf(of));
   for (let k = 0; k < at.length; k++) {
     const p = at[k];
@@ -227,5 +232,6 @@ export function paintCleaned(
       data[o + c] + (colors[k * 3 + c] - data[o + c]) * t;
     mix(p, near(0), near(1), near(2));
   }
+  yield;
   return sampled(paint, { of, box }, size, view);
 }

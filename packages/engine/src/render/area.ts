@@ -33,9 +33,9 @@ import {
   lookName,
   newEdgeWork,
   paintedOf,
-  taken,
 } from './area-edge';
 import { assetPixels } from './assets';
+import { taken } from './breath';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import { cachedDepth } from './depth';

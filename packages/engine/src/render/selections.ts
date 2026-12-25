@@ -78,8 +78,13 @@ export type KeptAnswer = { id: number };
 export type PaintSurface = {
   /** Paints on canvas `on` (0 or 1): resolves once it is there, false when the answer was let go before. */
   paint(on: number, answer: KeptAnswer, job: PaintJob): Promise<boolean>;
-  /** Paints a view of an edge on canvas `on`, and all of it small on the third there may be. */
-  paintEdge(on: number, edge: KeptEdge, job: EdgePaintJob): Promise<boolean>;
+  /** Paints a view of an edge on canvas `on`, and all of it small on the third there may be; `rested`: in pieces, given up once aborted. */
+  paintEdge(
+    on: number,
+    edge: KeptEdge,
+    job: EdgePaintJob,
+    rested?: AbortSignal | null,
+  ): Promise<boolean>;
   close(): void;
 };
 
@@ -284,20 +289,46 @@ export class Selections {
     ]);
   }
 
-  /** The line round an edge as a view shows it: a mask of the screen's own pixels, to show with a view of them. */
+  /** The line round an edge as a view shows it: a mask of the screen's own pixels, to show with a view of them. `rested`: in pieces, and it fails once aborted. */
   edgeLine(
     { id: edge }: KeptEdge,
     shown: EdgeShown,
     view: EdgeView,
+    rested?: AbortSignal | null,
   ): Promise<SelectionMask> {
     return this.keep(
-      this.ask<MaskLevels>('counting', (id) => ({
-        type: 'edge-line',
-        id,
-        edge,
-        shown,
-        view,
-      })),
+      this.ask<MaskLevels>('counting', (id) => {
+        this.leaves(id, rested);
+        return {
+          type: 'edge-line',
+          id,
+          edge,
+          shown,
+          view,
+          rested: !!rested,
+        };
+      }),
+    );
+  }
+
+  /** Has what a view of an edge is painted from worked out ahead, in pieces; it fails once aborted. */
+  edgeReady(
+    { id: edge }: KeptEdge,
+    job: EdgePaintJob,
+    unless: AbortSignal,
+  ): Promise<void> {
+    return this.ask('counting', (id) => {
+      this.leaves(id, unless);
+      return { type: 'edge-ready', id, edge, job };
+    });
+  }
+
+  /** What is worked out in pieces is given up once it isn't wanted. */
+  private leaves(id: number, signal?: AbortSignal | null) {
+    signal?.addEventListener(
+      'abort',
+      () => this.post('counting', { type: 'edge-leave', id }),
+      { once: true },
     );
   }
 
@@ -412,15 +443,19 @@ export class Selections {
           answer,
           job,
         })),
-      paintEdge: (on, { id: edge }, job) =>
-        this.shown('counting', (turn) => ({
-          type: 'edge-paint',
-          surface,
-          turn,
-          on,
-          edge,
-          job,
-        })),
+      paintEdge: (on, { id: edge }, job, rested) =>
+        this.shown('counting', (turn) => {
+          this.leaves(turn, rested);
+          return {
+            type: 'edge-paint',
+            surface,
+            turn,
+            on,
+            edge,
+            job,
+            rested: !!rested,
+          };
+        }),
       close: () => this.post('counting', { type: 'paint-close', surface }),
     };
   }

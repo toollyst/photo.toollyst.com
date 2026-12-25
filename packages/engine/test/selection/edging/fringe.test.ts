@@ -7,6 +7,7 @@ import {
   paintCleaned,
   viewOfPart,
 } from '../../../src/selection/edging/fringe';
+import { finish } from '../../../src/selection/edging/plane';
 import { seenWhole } from '../../../src/selection/edging/views';
 
 const SIZE = { width: 4800, height: 3200 };
@@ -81,13 +82,15 @@ describe('a view on white or black with the old color gone', () => {
             y * box.width * 4,
           );
         }
-        const paint = paintCleaned(
-          seenWhole(mask, SIZE, viewOfPart(cloth, SIZE)),
-          { ...cloth, data },
-          SIZE,
-          at,
-          as,
-          100,
+        const paint = finish(
+          paintCleaned(
+            seenWhole(mask, SIZE, viewOfPart(cloth, SIZE)),
+            { ...cloth, data },
+            SIZE,
+            at,
+            as,
+            100,
+          ),
         );
         const ground = as === 'white' ? 255 : 0;
         let most = 0;
@@ -117,13 +120,15 @@ describe('a view on white or black with the old color gone', () => {
     const cloth = clothAt(SIZE, at);
     const { box, of } = cloth;
     const data = new Uint8ClampedArray(box.width * box.height * 4).fill(255);
-    const paint = paintCleaned(
-      seenWhole(mask, SIZE, viewOfPart(cloth, SIZE)),
-      { ...cloth, data },
-      SIZE,
-      at,
-      'black',
-      50,
+    const paint = finish(
+      paintCleaned(
+        seenWhole(mask, SIZE, viewOfPart(cloth, SIZE)),
+        { ...cloth, data },
+        SIZE,
+        at,
+        'black',
+        50,
+      ),
     );
     expect(of).toEqual({ width: 600, height: 400 });
     const alphaAt = (x: number, y: number) =>

@@ -80,6 +80,8 @@ export type SelectionWorkerRequest =
       edge: number;
       shown: EdgeShown;
       view: EdgeView;
+      /** In pieces, as the hand stands still: left where it is once that goes on (`edge-leave`). */
+      rested?: boolean;
     }
   /** A view of an edge, painted on canvas `on` of a painted surface, and small on its third: `shown` once it is there. */
   | {
@@ -89,7 +91,12 @@ export type SelectionWorkerRequest =
       on: number;
       edge: number;
       job: EdgePaintJob;
+      rested?: boolean;
     }
+  /** Has what a view of an edge is painted from worked out before one is wanted, in pieces too. */
+  | { type: 'edge-ready'; id: number; edge: number; job: EdgePaintJob }
+  /** What was asked for in pieces, by its `id` or `turn`, isn't wanted any more. */
+  | { type: 'edge-leave'; id: number }
   /** A part of a photo's picture to find ways along its edges in, kept by a number of its own (handed over): its strongest edge. */
   | { type: 'part'; id: number; part: number; bitmap: ImageBitmap }
   | { type: 'forget-part'; part: number }

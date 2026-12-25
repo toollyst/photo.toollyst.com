@@ -123,6 +123,10 @@ function firstName(photo: Document, area: Area, frame: Size) {
 type AtHand = { at: SeenAt | null; of: string };
 /** While a hand moves, an edge worked out slower than this (ms) goes on in larger pixels, and one as fast as that in smaller ones again. */
 const SLOW = 45;
+/** How often the screen's pixels are halved while a hand moves: as many as kept up with it, on whichever photo it was last. */
+let pace = 1;
+/** Its whole mask shown for this long (ms), what a hand will need of it next is worked out ahead. */
+const AHEAD = 200;
 
 /** The edge of a photo's selection, kept while something on the screen refines it. */
 class EdgeHold {
@@ -141,8 +145,8 @@ class EdgeHold {
   private reading: Promise<void> | null = null;
   /** The part of the photo that shows at hand there, by the same. */
   private cloth: (AtHand | null)[] = [];
-  /** How often the screen's pixels are halved while a hand moves: as many as keep up with it. */
-  private pace = 1;
+  /** What is worked out ahead of a hand, until one is there. */
+  private ahead: AbortController | null = null;
   private closed = false;
   private readonly stops: (() => void)[];
 
@@ -171,6 +175,7 @@ class EdgeHold {
 
   close() {
     this.closed = true;
+    this.ahead?.abort();
     for (const stop of this.stops) stop();
     if (this.edge) renderEngine.selections.letEdgeGo(this.edge);
     this.lose();
@@ -272,7 +277,7 @@ class EdgeHold {
     const { on, stroke } = useEdgeHand.getState();
     const { photoId } = this;
     const hand = on === photoId || stroke?.photoId === photoId;
-    return hand && !rested ? this.pace : 0;
+    return hand && !rested ? pace : 0;
   }
 
   /** Works on it in pixels halved that often, and goes by how long that took from then on. */
@@ -281,10 +286,54 @@ class EdgeHold {
     const made = await work();
     const ms = performance.now() - from;
     if (times !== this.times(false)) return made;
-    if (ms > SLOW) this.pace = Math.min(HALVINGS, times + 1);
+    if (ms > SLOW) pace = Math.min(HALVINGS, times + 1);
     // In pixels half as wide it takes up to four times as long.
-    else if (ms * 5 < SLOW) this.pace = Math.max(0, times - 1);
+    else if (ms * 5 < SLOW) pace = Math.max(0, times - 1);
     return made;
+  }
+
+  /**
+   * Works out ahead what a view of the edge is painted from under a hand:
+   * the first move finds the picture read and all but its own change done.
+   * Given up as soon as anything else of it is asked for.
+   */
+  readies(size: Size, job: EdgePaintJob) {
+    this.goes();
+    const ahead = new AbortController();
+    this.ahead = ahead;
+    const { signal } = ahead;
+    const work = async () => {
+      const photo = usePhotoStore.getState().photos[this.photoId];
+      const { edge } = this;
+      const now = photo && edge && liveEdge(photo, edge, null);
+      if (!now) return;
+      // Whichever value is dragged first, the picture is there for it.
+      const { look: own } = now.shown;
+      const look = { ...own, radius: own.radius || 1 };
+      const { fringe } = job;
+      for (let times = pace; times <= HALVINGS; times++) {
+        const view = halved(job.view, times);
+        if (!(await this.sees(size, view, look, times, !!fringe))) return;
+        if (fringe) await this.shows(photo, size, view, times);
+        if (signal.aborted || this.edge !== edge) return;
+        const shown = { kind: 'look', look, times } as const;
+        await renderEngine.selections.edgeReady(
+          edge,
+          { ...job, view, shown, under: null },
+          signal,
+        );
+      }
+    };
+    setTimeout(() => {
+      // Given up, or its worker stopped: a hand has it worked out as it goes.
+      if (!signal.aborted) work().catch(() => undefined);
+    }, AHEAD);
+  }
+
+  /** Something of it is asked for now. */
+  goes() {
+    this.ahead?.abort();
+    this.ahead = null;
   }
 
   /** Has the part of the photo that shows at hand there, for a view that changes its colors; false when it can't be. */
@@ -497,26 +546,27 @@ export const isEdgeLive = (photo: Photo): boolean =>
 /**
  * The line round a live edge as a view shows it, a mask of the screen's own
  * pixels; null when it can't be. `rough`: of larger ones, the hand being
- * ahead; asked for again once it `rested`.
+ * ahead; asked for again once it rests, `rested` until it goes on.
  */
 export async function lineOfEdge(
   { photoId, size, shown }: LiveEdge,
   own: EdgeView,
-  rested: boolean,
+  rested: AbortSignal | null,
 ): Promise<{ mask: SelectionMask; rough: boolean } | null> {
   const hold = holds.get(photoId);
-  const times = hold?.times(rested) ?? 0;
+  hold?.goes();
+  const times = hold?.times(!!rested) ?? 0;
   const view = halved(own, times);
   if (!(await hold?.sees(size, view, shown.look, times))) return null;
   const edge = hold?.edge;
-  if (!edge) return null;
+  if (!edge || rested?.aborted) return null;
   try {
     const mask = await hold.paced(times, () =>
-      renderEngine.selections.edgeLine(edge, { ...shown, times }, view),
+      renderEngine.selections.edgeLine(edge, { ...shown, times }, view, rested),
     );
     return { mask, rough: times > 0 };
   } catch (error) {
-    console.warn(error);
+    if (!rested?.aborted) console.warn(error);
     return null;
   }
 }
@@ -531,7 +581,8 @@ export const useShownName = (photo: Photo) =>
 /**
  * Paints a view of a photo's edge, live or its whole mask, on a canvas of a
  * surface; false when it can't be, 'rough' when it is only roughly as it
- * will show, the hand being ahead: asked for again once it `rested`.
+ * will show, the hand being ahead: asked for again once it rests, `rested`
+ * until it goes on.
  */
 export async function paintEdgeView(
   surface: PaintSurface,
@@ -539,13 +590,14 @@ export async function paintEdgeView(
   photoId: string,
   size: Size,
   job: EdgePaintJob,
-  rested: boolean,
+  rested: AbortSignal | null,
 ): Promise<boolean | 'rough'> {
   const hold = holds.get(photoId);
   if (!hold) return false;
+  hold.goes();
   const { shown, fringe } = job;
   const look = shown.kind === 'look' ? shown.look : null;
-  const times = look ? hold.times(rested) : 0;
+  const times = look ? hold.times(!!rested) : 0;
   const view = halved(job.view, times);
   if (look && !(await hold.sees(size, view, look, times, !!fringe))) {
     return false;
@@ -553,10 +605,19 @@ export async function paintEdgeView(
   const photo = usePhotoStore.getState().photos[photoId];
   if (fringe && photo) await hold.shows(photo, size, view, times);
   const { edge } = hold;
-  if (!edge) return false;
-  if (shown.kind !== 'look') return surface.paintEdge(on, edge, job);
+  if (!edge || rested?.aborted) return false;
+  if (shown.kind !== 'look') {
+    const drawn = await surface.paintEdge(on, edge, job);
+    if (drawn && shown.kind === 'whole') hold.readies(size, job);
+    return drawn;
+  }
   const drawn = await hold.paced(times, () =>
-    surface.paintEdge(on, edge, { ...job, view, shown: { ...shown, times } }),
+    surface.paintEdge(
+      on,
+      edge,
+      { ...job, view, shown: { ...shown, times } },
+      rested,
+    ),
   );
   return drawn && times ? 'rough' : drawn;
 }

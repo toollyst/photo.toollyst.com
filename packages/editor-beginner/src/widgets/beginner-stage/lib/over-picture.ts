@@ -39,14 +39,15 @@ type Drawing<Wanted> = {
   /**
    * Draws it for a view on canvas `on` (0 or 1): true once it is there,
    * false when it can't be any more; 'rough' when it had to be quick, and is
-   * asked for again as `rested`, once nothing else was wanted for a moment.
+   * asked for again as `rested`, once nothing else was wanted for a moment:
+   * that is aborted when something is.
    */
   draw: (
     on: number,
     wanted: Wanted,
     view: EdgeView,
     ratio: number,
-    rested: boolean,
+    rested: AbortSignal | null,
   ) => Promise<boolean | 'rough'>;
   /** What is wanted is there. */
   shown?: (wanted: Wanted) => void;
@@ -76,6 +77,8 @@ export class OverPicture<Wanted extends Over> {
   /** What shows is drawn roughly: again, once the hand rests. */
   private rough = false;
   private resting = 0;
+  /** What is drawn again as it is, the hand at rest. */
+  private rested: AbortController | null = null;
   private frame = 0;
   private closed = false;
   /** All of the picture, small, under the two: what of it is newly on the stage has this until they are drawn there. */
@@ -147,6 +150,7 @@ export class OverPicture<Wanted extends Over> {
 
   close() {
     this.closed = true;
+    this.rested?.abort();
     cancelAnimationFrame(this.frame);
     clearTimeout(this.resting);
     for (const canvas of this.canvases) canvas.remove();
@@ -163,7 +167,10 @@ export class OverPicture<Wanted extends Over> {
     const view = viewOf(at, wanted);
     if (!view) return '';
     const name = nameOf(wanted, view.edge);
-    if (name !== this.name && !this.busy) void this.draw(wanted, view, name);
+    if (name !== this.name) {
+      if (this.busy) this.rested?.abort();
+      else void this.draw(wanted, view, name);
+    }
     this.say();
     return name;
   }
@@ -183,24 +190,26 @@ export class OverPicture<Wanted extends Over> {
     wanted: Wanted,
     view: NonNullable<ReturnType<typeof viewOf>>,
     name: string,
-    rested = false,
+    rested: AbortController | null = null,
   ) {
     this.busy = true;
+    this.rested = rested;
     const on = this.front === 0 ? 1 : 0;
     const there = await this.drawing.draw(
       on,
       wanted,
       view.edge,
       view.ratio,
-      rested,
+      rested?.signal ?? null,
     );
     this.busy = false;
+    this.rested = null;
     if (this.closed) return;
     const now = this.wanted;
     this.rough = there === 'rough';
     if (!there) {
-      // Gone before its turn: not asked for again.
-      this.name = name;
+      // Gone before its turn: not asked for again. Left for what came, it is, were that the same.
+      this.name = rested?.signal.aborted ? '' : name;
     } else if (
       now &&
       (now.name === wanted.name || this.drawing.late?.(wanted))
@@ -230,7 +239,7 @@ export class OverPicture<Wanted extends Over> {
       const at = this.geometry();
       const view = wanted && this.on && at && viewOf(at, wanted);
       if (wanted && view && nameOf(wanted, view.edge) === name) {
-        void this.draw(wanted, view, name, true);
+        void this.draw(wanted, view, name, new AbortController());
         this.say();
       }
     }, RESTED);

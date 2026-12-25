@@ -299,15 +299,17 @@ describe('a mask in a view', () => {
       );
       if (need) edging.looksAt(1, picture(need), 2);
       edging.shows(1, picture(cloth), 2);
-      const paint = edging.paint(
-        1,
-        {
-          shown: { kind: 'look', look, times: 2 },
-          view,
-          as: 'white',
-          fringe: 80,
-        },
-        [0, 0, 0],
+      const paint = finish(
+        edging.paint(
+          1,
+          {
+            shown: { kind: 'look', look, times: 2 },
+            view,
+            as: 'white',
+            fringe: 80,
+          },
+          [0, 0, 0],
+        ),
       );
       expect(paint).toHaveLength(view.width * view.height * 4);
     }
@@ -328,10 +330,12 @@ describe('a mask in a view', () => {
         ...SIZE,
       });
     const paint = () =>
-      edging.paint(
-        1,
-        { shown: { kind: 'look', look }, view, as: 'white', fringe: 0 },
-        [0, 0, 0],
+      finish(
+        edging.paint(
+          1,
+          { shown: { kind: 'look', look }, view, as: 'white', fringe: 0 },
+          [0, 0, 0],
+        ),
       );
     keep('drawn by one worker');
     const need = pictureFor(SIZE, seenAt(SIZE, view, 0), look);
@@ -367,15 +371,17 @@ describe('a mask in a view', () => {
         const need = pictureFor(SIZE, seenAt(SIZE, view, 0), look);
         if (need) edging.looksAt(1, picture(need), times);
         edging.shows(1, picture(clothAt(SIZE, view)), times);
-        return edging.paint(
-          1,
-          {
-            shown: { kind: 'look', look, times },
-            view,
-            as: 'white',
-            fringe: 80,
-          },
-          [0, 0, 0],
+        return finish(
+          edging.paint(
+            1,
+            {
+              shown: { kind: 'look', look, times },
+              view,
+              as: 'white',
+              fringe: 80,
+            },
+            [0, 0, 0],
+          ),
         ) as Uint8ClampedArray;
       };
     };

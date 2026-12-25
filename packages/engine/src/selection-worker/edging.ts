@@ -2,6 +2,7 @@ import type { PaintedEdge } from '../render/protocol';
 import type { EdgeView } from '../selection/edge';
 import { HALVINGS, type MaskLevels, maskLevels } from '../selection/edge';
 import { clothAt, paintCleaned, viewOfPart } from '../selection/edging/fringe';
+import { finish, type Steps } from '../selection/edging/plane';
 import { SeenEdge } from '../selection/edging/seen';
 import {
   type EdgeLook,
@@ -25,7 +26,9 @@ import {
  * Selection worker only. The edges a hand refines: what each is refined on
  * (`selection/edging/seen.ts`) and its whole mask as last worked out, kept
  * here so the line round it and the views of it follow the hand without
- * asking anything of the photo.
+ * asking anything of the photo. They come as steps, taken one after another
+ * while the hand moves and with room between once it rests (`serve.ts`):
+ * what an edge is worked out from is to stay as it is until the last.
  */
 
 /**
@@ -158,12 +161,12 @@ export class Edging {
   }
 
   /** `part`: not as the view shows it but as that part of the picture is, which shows in it. */
-  private mask(
+  private *mask(
     kept: Kept,
     shown: EdgeShown,
     view: EdgeView,
     part: SeenAt | null = null,
-  ): SeenMask | null {
+  ): Steps<SeenMask | null> {
     const { whole, works } = kept;
     const { seen } = works[timesOf(shown)];
     const to = part ? viewOfPart(part, seen.size) : view;
@@ -182,30 +185,35 @@ export class Edging {
     const { look } = shown;
     const at = seenAt(seen.size, view, look.feather);
     return seenPart(
-      seen.mask(part ? seenOver(at, part) : at, look),
+      yield* seen.steps(part ? seenOver(at, part) : at, look),
       seen.size,
       to,
     );
   }
 
   /** What a view shows of an edge; null when it isn't there. The same again is not worked out again. */
-  private seen(id: number, shown: EdgeShown, view: EdgeView): SeenMask | null {
+  private *seen(
+    id: number,
+    shown: EdgeShown,
+    view: EdgeView,
+  ): Steps<SeenMask | null> {
     const kept = this.edges.get(id);
     if (!kept) return null;
     const work = kept.works[timesOf(shown)];
     const { line: _, ...place } = view;
     const name = JSON.stringify([shown, place]);
     if (work.last?.name !== name) {
-      const mask = this.mask(kept, shown, view);
+      const mask = yield* this.mask(kept, shown, view);
       work.last = mask && { name, mask };
     }
     return work.last?.mask ?? null;
   }
 
   /** The line round it as a view shows it: levels of a mask of the screen's own pixels. */
-  line(id: number, shown: EdgeShown, view: EdgeView): MaskLevels {
-    const mask = this.seen(id, shown, view);
+  *line(id: number, shown: EdgeShown, view: EdgeView): Steps<MaskLevels> {
+    const mask = yield* this.seen(id, shown, view);
     if (!mask) throw new Error('This edge is not kept.');
+    yield;
     return maskLevels(insideSeen(mask), view.width, view.height);
   }
 
@@ -224,7 +232,7 @@ export class Edging {
   }
 
   /** The paint of a view of it, straight RGBA; null when it isn't there. */
-  paint(
+  *paint(
     id: number,
     {
       shown,
@@ -233,7 +241,7 @@ export class Edging {
       fringe,
     }: Pick<EdgePaintJob, 'shown' | 'view' | 'as' | 'fringe'>,
     color: readonly [number, number, number],
-  ): Uint8ClampedArray<ArrayBuffer> | null {
+  ): Steps<Uint8ClampedArray<ArrayBuffer> | null> {
     const kept = this.edges.get(id);
     if (!kept) return null;
     const work = kept.works[timesOf(shown)];
@@ -241,10 +249,10 @@ export class Edging {
       const { cloth, seen } = work;
       const { size } = seen;
       if (pictureWillDo(cloth, clothAt(size, view))) {
-        const mask = this.mask(kept, shown, view, cloth);
+        const mask = yield* this.mask(kept, shown, view, cloth);
         return (
           mask &&
-          paintCleaned(
+          (yield* paintCleaned(
             mask,
             cloth,
             size,
@@ -252,11 +260,11 @@ export class Edging {
             as,
             fringe,
             shown.kind === 'look',
-          )
+          ))
         );
       }
     }
-    const mask = this.seen(id, shown, view);
+    const mask = yield* this.seen(id, shown, view);
     return mask && paintSeen(mask, as, color);
   }
 
@@ -270,15 +278,17 @@ export class Edging {
     if (!kept || !under) return null;
     const { size } = kept.works[0].seen;
     const { width, height } = under;
-    const mask = this.mask(kept, shown, {
-      width,
-      height,
-      left: 0,
-      top: 0,
-      scaleX: width / size.width,
-      scaleY: height / size.height,
-      line: 2,
-    });
+    const mask = finish(
+      this.mask(kept, shown, {
+        width,
+        height,
+        left: 0,
+        top: 0,
+        scaleX: width / size.width,
+        scaleY: height / size.height,
+        line: 2,
+      }),
+    );
     return mask && paintSeen(mask, as, color);
   }
 }
