@@ -1181,6 +1181,7 @@ export {
   pictureWillDo,
   type SeenAt,
   seenAt,
+  seenOver,
 } from './selection/edging/seen-at';
 export { EDGE_PAINTS, type EdgePaint } from './selection/edging/views';
 export { thinLine } from './selection/line';

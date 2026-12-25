@@ -92,6 +92,24 @@ export function seenAt(
   };
 }
 
+/** What is worked out for a view (`at`), over all of another part of the picture (`part`) that shows with it. */
+export function seenOver({ of }: SeenAt, part: SeenAt): SeenAt {
+  const [x, y] = [of.width / part.of.width, of.height / part.of.height];
+  const left = Math.floor(part.box.x * x);
+  const top = Math.floor(part.box.y * y);
+  const right = Math.ceil((part.box.x + part.box.width) * x);
+  const bottom = Math.ceil((part.box.y + part.box.height) * y);
+  return {
+    of,
+    box: {
+      x: left,
+      y: top,
+      width: Math.min(of.width, right) - left,
+      height: Math.min(of.height, bottom) - top,
+    },
+  };
+}
+
 /** A box with `by` pixels round it, out to whole squares, on a picture. */
 export function grown({ x, y, width, height }: PixelBox, by: number, of: Size) {
   if (!by) return { x, y, width, height };

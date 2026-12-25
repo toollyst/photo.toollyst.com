@@ -6,8 +6,10 @@ import { SeenEdge } from '../selection/edging/seen';
 import {
   type EdgeLook,
   pictureWillDo,
+  type SeenAt,
   type SeenPicture,
   seenAt,
+  seenOver,
 } from '../selection/edging/seen-at';
 import type { PaintedTile } from '../selection/edging/strokes';
 import {
@@ -154,14 +156,21 @@ export class Edging {
     if (work) work.cloth = picture;
   }
 
-  private mask(kept: Kept, shown: EdgeShown, view: EdgeView): SeenMask | null {
+  /** `part`: not as the view shows it but as that part of the picture is, which shows in it. */
+  private mask(
+    kept: Kept,
+    shown: EdgeShown,
+    view: EdgeView,
+    part: SeenAt | null = null,
+  ): SeenMask | null {
     const { whole, works } = kept;
     const { seen } = works[timesOf(shown)];
+    const to = part ? viewOfPart(part, seen.size) : view;
     if (shown.kind === 'whole') {
-      return whole && seenWhole(whole, seen.size, view);
+      return whole && seenWhole(whole, seen.size, to);
     }
     if (shown.kind === 'first') {
-      const mask = seenWhole(seen.first, seen.size, view);
+      const mask = seenWhole(seen.first, seen.size, to);
       if (shown.invert) {
         for (let p = 0; p < mask.data.length; p++) {
           mask.data[p] = 255 - mask.data[p];
@@ -170,10 +179,11 @@ export class Edging {
       return mask;
     }
     const { look } = shown;
+    const at = seenAt(seen.size, view, look.feather);
     return seenPart(
-      seen.mask(seenAt(seen.size, view, look.feather), look),
+      seen.mask(part ? seenOver(at, part) : at, look),
       seen.size,
-      view,
+      to,
     );
   }
 
@@ -216,7 +226,7 @@ export class Edging {
       const { cloth, seen } = work;
       const { size } = seen;
       if (pictureWillDo(cloth, clothAt(size, view))) {
-        const mask = this.mask(kept, shown, viewOfPart(cloth, size));
+        const mask = this.mask(kept, shown, view, cloth);
         return (
           mask &&
           paintCleaned(

@@ -27,6 +27,7 @@ import {
   type SelectionMask,
   type Size,
   seenAt,
+  seenOver,
   stableStringify,
 } from '@photo/engine';
 import { useEffect } from 'react';
@@ -121,7 +122,7 @@ function firstName(photo: Document, area: Area, frame: Size) {
 /** The part of a picture at hand where an edge is worked out, and which picture it is of. */
 type AtHand = { at: SeenAt | null; of: string };
 /** While a hand moves, an edge worked out slower than this (ms) goes on in larger pixels, and one as fast as that in smaller ones again. */
-const SLOW = 60;
+const SLOW = 45;
 
 /** The edge of a photo's selection, kept while something on the screen refines it. */
 class EdgeHold {
@@ -316,19 +317,22 @@ class EdgeHold {
     }
   }
 
-  /** Has the picture a look at the edge needs at hand where it is worked out; false when it can't be. */
+  /** Has the picture a look at the edge needs at hand where it is worked out; false when it can't be. `colors`: the view changes them (`shows`). */
   async sees(
     size: Size,
     view: EdgeView,
     look: EdgeLook,
     times: number,
+    colors = false,
   ): Promise<boolean> {
     for (;;) {
       if (this.reading) await this.reading;
       const photo = usePhotoStore.getState().photos[this.photoId];
       const { edge } = this;
       if (this.closed || !edge || !photo) return false;
-      const need = pictureFor(size, seenAt(size, view, look.feather), look);
+      const seen = seenAt(size, view, look.feather);
+      const at = colors ? seenOver(seen, clothAt(size, view)) : seen;
+      const need = pictureFor(size, at, look);
       if (!need) return true;
       const other = edgePicture(photo);
       const { results } = usePhotoStore.getState();
@@ -551,7 +555,9 @@ export async function paintEdgeView(
   const look = shown.kind === 'look' ? shown.look : null;
   const times = look ? hold.times(rested) : 0;
   const view = halved(job.view, times);
-  if (look && !(await hold.sees(size, view, look, times))) return false;
+  if (look && !(await hold.sees(size, view, look, times, !!fringe))) {
+    return false;
+  }
   const photo = usePhotoStore.getState().photos[photoId];
   if (fringe && photo) await hold.shows(photo, size, view, times);
   const { edge } = hold;

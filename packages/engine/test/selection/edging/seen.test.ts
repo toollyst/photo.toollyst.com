@@ -16,6 +16,7 @@ import {
   pictureWillDo,
   type SeenAt,
   seenAt,
+  seenOver,
 } from '../../../src/selection/edging/seen-at';
 import { shrunk } from '../../../src/selection/edging/shrink';
 import {
@@ -258,6 +259,58 @@ describe('a mask in a view', () => {
     expect(painted('white')).toEqual([255, 255, 255, 255, 255, 255, 255, 127]);
     expect(painted('cover')).toEqual([200, 10, 20, 128, 200, 10, 20, 64]);
     expect(painted('mask')).toEqual([0, 0, 0, 255, 128, 128, 128, 255]);
+  });
+
+  it('its colors changed, it is worked out in the picture handed over for the view, whatever the view’s size', () => {
+    const look = {
+      ...PLAIN,
+      feather: 0,
+      invert: false,
+      radius: 20,
+      strokes: [STROKE],
+    };
+    for (let width = 300; width < 340; width += 3) {
+      const edging = new Edging();
+      edging.keep(1, {
+        name: 'one',
+        first,
+        tiles: new Map(),
+        names: new Map(),
+        laid: 0,
+        at: { x: 0, y: 0 },
+        ...SIZE,
+      });
+      const height = Math.round((width * H) / W);
+      const fitted = {
+        width,
+        height,
+        left: 0,
+        top: 0,
+        scaleX: width / W,
+        scaleY: height / H,
+        line: 2,
+      };
+      const view = halved(fitted, 2);
+      const cloth = clothAt(SIZE, view);
+      const need = pictureFor(
+        SIZE,
+        seenOver(seenAt(SIZE, view, 0), cloth),
+        look,
+      );
+      if (need) edging.looksAt(1, picture(need), 2);
+      edging.shows(1, picture(cloth), 2);
+      const paint = edging.paint(
+        1,
+        {
+          shown: { kind: 'look', look, times: 2 },
+          view,
+          as: 'white',
+          fringe: 80,
+        },
+        [0, 0, 0],
+      );
+      expect(paint).toHaveLength(view.width * view.height * 4);
+    }
   });
 
   it('in larger pixels while a hand moves, it is as it shows again once it rests', () => {
