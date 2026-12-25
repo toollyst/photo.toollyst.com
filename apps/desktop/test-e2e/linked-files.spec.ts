@@ -3,6 +3,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -44,6 +45,10 @@ type Kept = {
   name: string;
   assets: string[];
   linked: Record<string, { ref: string; name: string; part: { kind: string } }>;
+  /** When it last opened as another picture, unedited. */
+  otherSince?: number;
+  /** When it was written last. */
+  written: number;
   /** The files kept in the work's own folder. */
   files: string[];
 };
@@ -58,7 +63,11 @@ function keptWorks(dataFolder: string): Kept[] {
     const record = JSON.parse(readFileSync(path, 'utf8'));
     const assets = join(root, id, 'assets');
     return [
-      { ...record, files: existsSync(assets) ? readdirSync(assets) : [] },
+      {
+        ...record,
+        written: statSync(path).mtimeMs,
+        files: existsSync(assets) ? readdirSync(assets) : [],
+      },
     ];
   });
 }
@@ -157,6 +166,41 @@ test('a picture put on a photo is read from its file again, never copied', async
   await expect(photoName(again.page)).toHaveText('beach.png');
   await expect(layerRows(again.page)).toHaveCount(2);
   await expect.poll(() => middleColor(again.page).then(isRed)).toBe(true);
+});
+
+test('a picture whose file is as it was is the one the work was left with, and saved anew another', async ({
+  launch,
+  dataFolder,
+}) => {
+  const first = await launch();
+  await openPhotos(first.page, [solidPhoto('beach.png', 120, 80, BLUE)]);
+  const [logo] = onDisk(solidPhoto('logo.png', 40, 30, RED));
+  await placeFromFiles(first.page, logo);
+  await keptWork(
+    dataFolder,
+    'beach.png',
+    (each) => Object.keys(each.linked).length === 1,
+  );
+  await quit(first.app);
+  /** The work opened again, drawn as `shows` says, and kept: since when it is another picture. */
+  const opened = async (shows: (color: number[] | null) => boolean) => {
+    const { app, page } = await launch();
+    const before = Date.now();
+    await openFromRecent(page, 'beach.png');
+    await expect.poll(() => middleColor(page).then(shows)).toBe(true);
+    const { otherSince } = await keptWork(
+      dataFolder,
+      'beach.png',
+      ({ written }) => written > before,
+    );
+    await quit(app);
+    return otherSince;
+  };
+  expect(await opened(isRed)).toBeUndefined();
+  writeFileSync(logo, solidPhoto('logo.png', 40, 30, BLUE).buffer);
+  const since = await opened(isBlue);
+  expect(since).toBeGreaterThan(0);
+  expect(await opened(isBlue)).toBe(since);
 });
 
 test('a picture that moved is asked for before the work opens: found, or left out', async ({
