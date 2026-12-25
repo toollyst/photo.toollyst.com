@@ -16,6 +16,7 @@ import {
   levelsPart,
   thresholdPart,
 } from '../../../features/tone-parts';
+import { wideAnglePart } from '../../../features/wide-angle-part';
 import {
   type OwnPart,
   ownParts,
@@ -38,6 +39,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   lutPart,
   matchPart,
   sharpenPart,
+  wideAnglePart,
 ];
 
 // These, unless the distribution registered its own first.

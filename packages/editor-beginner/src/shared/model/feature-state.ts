@@ -9,9 +9,9 @@ import type { FeatureId } from '@photo/editor';
  */
 
 /**
- * Neither a press nor waiting: it has a screen of its own (Camera RAW is
- * the photo's values, the white balance dropper their tool), so it is not
- * in the lists.
+ * Neither a press nor waiting: it has a screen of its own (Camera RAW and
+ * the lens are the photo's values, the white balance dropper their tool),
+ * so it is not in the lists.
  */
 type OwnScreen = 'screen';
 
@@ -28,7 +28,6 @@ export const FEATURE_STATE = {
   'reveal-all': 'on',
   'add-artboard': 'on',
   'auto-settings': 'on',
-  'lens-profile': 'on',
   'text-to-shapes': 'on',
   'to-path': 'on',
   'outline-stroke': 'on',
@@ -61,6 +60,7 @@ export const FEATURE_STATE = {
 
   'camera-raw': 'screen',
   'pick-white-balance': 'screen',
+  'lens-profile': 'screen',
   // The tools that draw a selection.
   'select-rect': 'screen',
   'select-ellipse': 'screen',

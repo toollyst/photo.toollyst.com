@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { type Row, scene, steps, toolIds } from './add-sheet';
+import { pickStep } from './column';
 import {
   callTool,
   expect,
@@ -545,7 +546,10 @@ test('Escape puts the tool down while a toast is saying something', async ({
   await page.goto('/');
   await openWithPicker(page, [scene()]);
   const { column, selectionBar } = ui(page);
-  await column.locator('[data-feature="lens-profile"]').click();
+  // Nothing lies off the canvas to be shown.
+  await add(page, 'layer:shape', box(0.2, 0.2));
+  await pickStep(page, 'source');
+  await column.locator('[data-feature="reveal-all"]').click();
   await expect(page.locator('[data-slot="toast"]')).toHaveCount(1);
   await page.locator('body').press('b');
   await expect(selectionBar).toHaveAttribute('data-bar', 'brush');

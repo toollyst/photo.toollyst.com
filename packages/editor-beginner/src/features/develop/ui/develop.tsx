@@ -3,6 +3,7 @@
 import {
   GRAY_TOOL,
   isGrayedOut,
+  LENS_TOOL,
   type OwnValue,
   ownStepsByTool,
   RAW_TOOL,
@@ -54,11 +55,13 @@ import {
   PROFILE_AMOUNT,
   rowsOf,
   secondsOf,
+  sharedStill,
   specOf,
   startOf,
   startsOf,
   startValues,
 } from '../lib/groups';
+import { seenLens } from '../lib/seen-lens';
 import { setValue } from '../model/change';
 import { useRawWait } from '../model/raw-wait';
 import { GrayButton } from './gray-button';
@@ -83,8 +86,13 @@ function valuesIn(step: Step): Record<string, unknown> {
   return values;
 }
 
-const valuesByTool = (steps: ReadonlyMap<string, Step>): Values =>
-  new Map([...steps].map(([toolId, step]) => [toolId, valuesIn(step)]));
+const valuesByTool = (photo: Photo, steps: ReadonlyMap<string, Step>): Values =>
+  new Map(
+    [...steps].map(([toolId, step]) => [
+      toolId,
+      toolId === LENS_TOOL ? seenLens(photo, valuesIn(step)) : valuesIn(step),
+    ]),
+  );
 
 /** A value as the photo has it, or where it starts. */
 const valueAt = (values: Values, row: DevelopRow): unknown => {
@@ -121,7 +129,11 @@ const Value = memo(
         value={value}
         changed={isChanged(row, value) ? 'value' : undefined}
         onChange={(next) => setValue(photoId, row, next, linear)}
-        onReset={() => putBack(photoId, startValues([row]))}
+        onReset={() =>
+          row.asSeen
+            ? setValue(photoId, row, startOf(row), linear)
+            : putBack(photoId, startValues([row]))
+        }
       />
     );
   },
@@ -314,6 +326,8 @@ type GroupProps = {
   open: boolean;
   /** Which of its values' folds are open, by id, said as one text. */
   moreOpen: string;
+  /** The photo was opened from a RAW file. */
+  raw: boolean;
   /** Auto for the white balance alone, in the group that has it. */
   autoWhiteBalance: ReactNode;
   /** The photo is in black and white, in the group that says so. */
@@ -341,6 +355,7 @@ const sameGroup = (a: GroupProps, b: GroupProps): boolean =>
   a.group === b.group &&
   a.open === b.open &&
   a.moreOpen === b.moreOpen &&
+  a.raw === b.raw &&
   a.autoWhiteBalance === b.autoWhiteBalance &&
   a.inGray === b.inGray &&
   a.on === b.on &&
@@ -362,6 +377,7 @@ const Group = memo(function Group({
   shown,
   open,
   moreOpen,
+  raw,
   autoWhiteBalance,
   inGray,
   on,
@@ -387,9 +403,13 @@ const Group = memo(function Group({
           : changedIn(rows, values) + second.length + (on ? 1 : 0)
       }
       onOpenChange={(open) => setGroupsOpen(DEVELOP_FOLDS, [group.id], open)}
-      onReset={() =>
-        putBack(photo.id, back, { over: !!group.Many || !!group.goes })
-      }
+      onReset={() => {
+        const over =
+          group.goes === 'shared'
+            ? !sharedStill(group, raw, (row) => valueAt(values, row))
+            : !!group.Many || !!group.goes;
+        putBack(photo.id, back, { over });
+      }}
       aside={
         light ? (
           <ProfilePick
@@ -475,7 +495,7 @@ export function Develop({
   const opened = useOpenGroups(DEVELOP_FOLDS);
 
   const steps = ownStepsByTool(photo);
-  const values = valuesByTool(steps);
+  const values = valuesByTool(photo, steps);
   const seconds = secondsOf(photo, raw);
   const shown: Shown = {
     photoId: photo.id,
@@ -515,6 +535,7 @@ export function Develop({
           moreOpen={group.rows
             .flatMap(({ more }) => (more && opened[more.id] ? [more.id] : []))
             .join(' ')}
+          raw={raw}
           autoWhiteBalance={group.id === 'color' ? autoWhiteBalance : null}
           inGray={group.id === 'color' && inGray}
           on={!!group.switched && !!steps.get(group.switched)?.enabled}

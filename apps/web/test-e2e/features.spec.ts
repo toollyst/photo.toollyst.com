@@ -69,7 +69,6 @@ test('lists what works on what is selected, and what else that could be', async 
   // The photo: Auto before its values and nowhere else.
   expect(await listed(page)).toEqual([
     'auto-settings',
-    'lens-profile',
     'select-subject',
     'select-sky',
     'select-all',

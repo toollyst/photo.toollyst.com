@@ -6,6 +6,7 @@ import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
 import { eraseTool } from '../../../features/erase-tool';
+import { LINE_TOOLS } from '../../../features/line-tools';
 import { lutBrowser } from '../../../features/lut-browser';
 import { perspectiveCropTool } from '../../../features/perspective-crop-tool';
 import { pointColorTool } from '../../../features/point-color-tool';
@@ -31,6 +32,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   curvePickTool,
   colorPullTool,
   pointColorTool,
+  ...LINE_TOOLS,
   profileBrowser,
   lutBrowser,
 ];

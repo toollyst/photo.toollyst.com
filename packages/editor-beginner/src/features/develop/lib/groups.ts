@@ -1,5 +1,6 @@
 import {
   type DevelopKey,
+  LENS_TOOL,
   leftOvers,
   type OwnValue,
   type PhotoDocument,
@@ -10,6 +11,7 @@ import { msg, type Photo } from '@photo/editor';
 import {
   defaultValues,
   fieldSpec,
+  type LensProfile,
   type PropSpec,
   sameData,
 } from '@photo/engine';
@@ -31,12 +33,13 @@ import { LUT_SHOWN, LutEditor } from '../../../shared/ui/lut-editor';
 import { MIXER_SHOWN, MixerEditor } from '../../../shared/ui/mixer-editor';
 import { POINT_SHOWN } from '../../../shared/ui/point-editor';
 import { NoiseLead, OwnEdges, SharpnessLead } from '../ui/detail-parts';
+import { LensLead } from '../ui/lens-profile';
+import { PerspectiveLead } from '../ui/perspective-lead';
 import { PointColors } from '../ui/point-colors';
 
 /*
  * What the develop panel has, in order: groups of the photo's own values,
- * each in one place. A new group, or a value in one, is a line here: the
- * lens goes between Noise and Calibration.
+ * each in one place. A new group, or a value in one, is a line here.
  */
 
 /** One value of the panel. */
@@ -55,6 +58,10 @@ export type DevelopRow = {
   loses?: End | 'edges';
   /** Only while its group's switch is on (`DevelopGroup.switched`). */
   switched?: true;
+  /** It has a direction, and that is the photo's as it is seen, however it is turned (`seen-lens.ts`). */
+  asSeen?: true;
+  /** Whether there is anything for it to do, by its layer's values. */
+  does?: (values: Readonly<Record<string, unknown>>) => boolean;
   /** What stands under it, about it alone. */
   Under?: ComponentType<{ photoId: string }>;
   /** More about it, folded under it. */
@@ -67,6 +74,8 @@ export type DevelopGroup = {
   /** Open until folded by hand. */
   open: boolean;
   rows: readonly DevelopRow[];
+  /** Values its lead sets: no row, but changed and put back with the others. */
+  kept?: readonly DevelopRow[];
   /**
    * What shows its values in place of a row each: one layer's, with the
    * histogram they are set by. They are still its rows, for what is
@@ -83,8 +92,12 @@ export type DevelopGroup = {
   Lead?: ComponentType<{ photoId: string }>;
   /** A layer of its own that is turned on and off by a switch over its values. */
   switched?: string;
-  /** Put back, its layers go too: with nothing in them, they do nothing. */
-  goes?: true;
+  /**
+   * Put back, its layers go too: with nothing in them, they do nothing.
+   * `shared`: its layer has another group's values as well, and goes with
+   * the last of them.
+   */
+  goes?: true | 'shared';
   /** Of nothing on a photo whose profile leaves it no color. */
   needsColor?: true;
 };
@@ -353,6 +366,74 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
     ],
   },
   {
+    id: 'lens',
+    label: msg('Lens'),
+    open: false,
+    Lead: LensLead,
+    goes: 'shared',
+    kept: rowsIn(LENS_TOOL, ['profile']),
+    rows: [
+      { toolId: LENS_TOOL, key: 'profileDistortion' },
+      {
+        toolId: LENS_TOOL,
+        key: 'profileVignetting',
+        // Over half of the lenses were never measured for it.
+        does: ({ profile }) =>
+          !!(profile as LensProfile | null)?.vignetting.some((n) => n !== 0),
+        more: {
+          id: 'lens-details',
+          label: msg('Lens details'),
+          rows: rowsIn(LENS_TOOL, [
+            'distortion',
+            'fringeRed',
+            'fringeBlue',
+            'purple',
+            'green',
+            'vignette',
+            'midpoint',
+          ]),
+        },
+      },
+    ],
+  },
+  {
+    id: 'perspective',
+    label: msg('Perspective'),
+    open: false,
+    Lead: PerspectiveLead,
+    goes: 'shared',
+    kept: rowsIn(LENS_TOOL, ['rotate', 'upright', 'guides']),
+    rows: [
+      {
+        toolId: LENS_TOOL,
+        key: 'vertical',
+        short: msg('Vertical'),
+        asSeen: true,
+      },
+      {
+        toolId: LENS_TOOL,
+        key: 'horizontal',
+        short: msg('Horizontal'),
+        asSeen: true,
+      },
+      { toolId: LENS_TOOL, key: 'aspect', asSeen: true },
+      {
+        toolId: LENS_TOOL,
+        key: 'scale',
+        more: {
+          id: 'perspective-details',
+          label: msg('Perspective details'),
+          rows: [
+            { toolId: LENS_TOOL, key: 'offsetX', asSeen: true },
+            { toolId: LENS_TOOL, key: 'offsetY', asSeen: true },
+            // The empty edges a perspective leaves are hidden, unless they are asked for.
+            { toolId: LENS_TOOL, key: 'constrain', start: true },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: 'calibration',
     label: msg('Calibration'),
     open: false,
@@ -377,12 +458,15 @@ const GROUPS = [false, true].map((raw) => ({
 export const developGroups = (raw: boolean, inGray = false) =>
   GROUPS[raw ? 1 : 0][inGray ? 'gray' : 'color'];
 
-/** A group's values, those folded under one of them after it. */
+/** A group's values, those folded under one of them after it, then those its lead sets. */
 const allOf = new WeakMap<DevelopGroup, readonly DevelopRow[]>();
 export function rowsOf(group: DevelopGroup): readonly DevelopRow[] {
   let all = allOf.get(group);
   if (!all) {
-    all = group.rows.flatMap((row) => [row, ...(row.more?.rows ?? [])]);
+    all = [
+      ...group.rows.flatMap((row) => [row, ...(row.more?.rows ?? [])]),
+      ...(group.kept ?? []),
+    ];
     allOf.set(group, all);
   }
   return all;
@@ -451,12 +535,11 @@ export function isShown(
   values: Readonly<Record<string, unknown>> | undefined,
 ): boolean {
   const spec = specOf(row);
-  if (!spec?.visible) return !!spec;
   const tool = getTool(row.toolId);
-  return (
-    !!tool &&
-    spec.visible(values ?? { ...defaultValues(tool), ...startsOf(row.toolId) })
-  );
+  if (!spec || !tool) return false;
+  if (!spec.visible && !row.does) return true;
+  const now = values ?? { ...defaultValues(tool), ...startsOf(row.toolId) };
+  return spec.visible?.(now) !== false && row.does?.(now) !== false;
 }
 
 /** The values of rows put back to where the panel starts them, for doc's resets. */
@@ -476,3 +559,19 @@ export const secondsOf = (
 
 export const isChanged = (row: DevelopRow, value: unknown): boolean =>
   !sameData(value, startOf(row));
+
+/** Whether another group has a value moved on the layer this one shares with it. */
+export const sharedStill = (
+  group: DevelopGroup,
+  raw: boolean,
+  valueAt: (row: DevelopRow) => unknown,
+): boolean => {
+  const mine = rowsOf(group);
+  const { toolId } = mine[0];
+  return allRows(raw).some(
+    (row) =>
+      row.toolId === toolId &&
+      !mine.includes(row) &&
+      isChanged(row, valueAt(row)),
+  );
+};

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { openGroup, openValues } from './column';
 import { undoOnce } from './develop';
 import { addLayer, call, openImage, setValues, start } from './engine/agent';
 import { expect, photo, settle, test, ui } from './fixtures';
@@ -68,6 +69,32 @@ test('it says so once, as it comes on and as it goes: a perspective crop, a trim
     await call(page, 'remove', { photoId: null, id: stepId as string });
     await quiet(page);
   }
+});
+
+test('a slider of the lens says it once as it leaves 0, and its group as it goes back', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, photo('photo.png', 900, 600));
+  await shape(page);
+  await call(page, 'select', { photoId: null, id: 'source', same: null });
+  await openValues(page);
+  await openGroup(page, 'Perspective');
+  const vertical = ui(page).column.getByRole('spinbutton', {
+    name: 'Vertical perspective',
+    exact: true,
+  });
+  await vertical.fill('12');
+  await said(page);
+  await vertical.fill('20');
+  await quiet(page);
+  await ui(page)
+    .column.getByRole('region', { name: 'Perspective', exact: true })
+    .getByRole('button', { name: 'Reset perspective settings' })
+    .click();
+  await said(page);
+  await undoOnce(page);
+  await quiet(page);
 });
 
 test('what stays where it was, or is on nothing, is not spoken of', async ({

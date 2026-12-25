@@ -1,6 +1,7 @@
 import {
   developRawEdit,
   heldOwn,
+  ownStep,
   ownValue,
   RAW_TOOL,
   rawStep,
@@ -11,6 +12,7 @@ import { sameData } from '@photo/engine';
 import { triedHeld } from '../../../shared/model/held';
 import { setOwn } from '../../../shared/model/own-values';
 import { type DevelopRow, startOf, startsOf } from '../lib/groups';
+import { takenLens } from '../lib/seen-lens';
 
 /**
  * Sets one of the photo's own values where it is: a drag of its slider is
@@ -25,6 +27,14 @@ export function setValue(
   linear: string | null,
 ) {
   const { toolId, key } = row;
+  if (row.asSeen) {
+    const photo = usePhotoStore.getState().photos[photoId];
+    const values = photo && (ownStep(photo, toolId)?.values ?? {});
+    const taken = values && takenLens(photo, values, key, value);
+    if (!taken || !Object.keys(taken).length) return;
+    setOwn(photoId, toolId, taken, { starts: startsOf(toolId) });
+    return;
+  }
   if (toolId !== RAW_TOOL) {
     setOwn(photoId, toolId, { [key]: value }, { starts: startsOf(toolId) });
     return;

@@ -569,9 +569,10 @@ test.describe('a RAW', () => {
     await fill(page, 'Exposure', -1);
     await becomes(page, 'layer:raw', 'exposure').toBe(-1);
     expect((await stepsOf(page)).map(({ toolId }) => toolId)).toEqual([
+      // The turn goes under the crop, whichever was first.
       'layer:raw',
-      'layer:crop',
       'layer:transform',
+      'layer:crop',
       'layer:adjust',
     ]);
     expect(decodes).toBe(2);

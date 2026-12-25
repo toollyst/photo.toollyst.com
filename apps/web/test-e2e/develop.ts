@@ -84,6 +84,23 @@ export const GROUPS: Record<string, Row[]> = {
     ['Color detail', 'layer:noise-reduction', 'colorDetail', 77],
     ['Color smoothness', 'layer:noise-reduction', 'colorSmoothness', 78],
   ],
+  // Its profile, and how much of it, come with a lens: lens-perspective.spec.ts's.
+  Lens: [
+    ['Distortion', 'layer:lens-correction', 'distortion', 11],
+    ['Red/cyan fringe', 'layer:lens-correction', 'fringeRed', 12],
+    ['Blue/yellow fringe', 'layer:lens-correction', 'fringeBlue', 13],
+    ['Purple fringe', 'layer:lens-correction', 'purple', 14],
+    ['Green fringe', 'layer:lens-correction', 'green', 15],
+    ['Lens vignetting', 'layer:lens-correction', 'vignette', 16],
+  ],
+  Perspective: [
+    ['Vertical perspective', 'layer:lens-correction', 'vertical', 17],
+    ['Horizontal perspective', 'layer:lens-correction', 'horizontal', 18],
+    ['Aspect', 'layer:lens-correction', 'aspect', 19],
+    ['Scale', 'layer:lens-correction', 'scale', 120],
+    ['Offset across', 'layer:lens-correction', 'offsetX', 21],
+    ['Offset down', 'layer:lens-correction', 'offsetY', 22],
+  ],
   Calibration: [
     ['Shadows tint', 'layer:calibration', 'shadowsTint', 41],
     ['Red primary hue', 'layer:calibration', 'redHue', 42],

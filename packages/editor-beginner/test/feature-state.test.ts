@@ -13,7 +13,7 @@ describe('which features the editor offers', () => {
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
-    expect(on).toHaveLength(36);
+    expect(on).toHaveLength(35);
     // The photo's values and their dropper, and the tools that draw a
     // selection: not a line in the lists too.
     expect(
@@ -23,6 +23,7 @@ describe('which features the editor offers', () => {
     ).toEqual([
       'camera-raw',
       'pick-white-balance',
+      'lens-profile',
       'select-rect',
       'select-ellipse',
       'select-lasso',
@@ -49,7 +50,7 @@ describe('which features the editor offers', () => {
       photos: on('photos'),
       area: on('area'),
     }).toEqual({
-      photo: 10,
+      photo: 9,
       text: 1,
       shape: 7,
       layer: 8,

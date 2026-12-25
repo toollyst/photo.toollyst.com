@@ -71,6 +71,8 @@ export type HeldTool = ToolBase & {
   Stage?: ComponentType<ToolStageProps>;
   onTake?: (photoId: string) => void;
   onPutDown?: (photoId: string) => void;
+  /** Whether the photo has what it works on; the list of all tools leaves it out when not. It has when left out. */
+  fits?: (photoId: string) => boolean;
   /** Whether it stays in hand now that something else is selected; it does when left out. */
   stays?: (photoId: string) => boolean;
   /**

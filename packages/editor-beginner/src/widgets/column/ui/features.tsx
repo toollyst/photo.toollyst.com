@@ -101,6 +101,7 @@ function Tools({ photoId }: { photoId: string }) {
   return (
     <Group name={t('Tools')}>
       {toolsInOrder().map((tool) => {
+        if (tool.kind === 'held' && tool.fits?.(photoId) === false) return null;
         const Icon = tool.icon;
         const shortcut = keyOf(toolCommand(tool.id));
         return (
