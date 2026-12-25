@@ -231,8 +231,10 @@ function drawMark(
   }
   if (mark.painted) {
     const painting = mark.painted;
+    // Artwork kept inside an outline (a 3D front's) is drawn there alone.
+    const box = clip ? boxAround(tracedPoints(clip), transform, 2) : null;
     if (painting.type === 'bristles') {
-      const drawn = cover.draw(null, transform, (ctx) => {
+      const drawn = cover.draw(box, transform, (ctx) => {
         clipTo(ctx, clip);
         paintBrush(ctx, { ...painting, color: opaqueStyle(painting.color) });
       });
@@ -241,7 +243,7 @@ function drawMark(
       }
       return;
     }
-    const drawn = cover.draw(null, transform, (ctx) => {
+    const drawn = cover.draw(box, transform, (ctx) => {
       clipTo(ctx, clip);
       paintBrush(ctx, painting);
     });

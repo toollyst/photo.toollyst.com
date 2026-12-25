@@ -165,4 +165,28 @@ describe('drawMarks', () => {
     expect(said(false)).toHaveLength(5);
     expect(said(false).at(-1)).toEqual(rest[0]);
   });
+
+  it('draws a picture kept inside an outline on the part that outline is on alone', () => {
+    const boxes: unknown[] = [];
+    const taken = {
+      draw: (box: unknown) => {
+        boxes.push(box);
+        return null;
+      },
+    } as unknown as CoverCanvas;
+    const picture: VectorMark = {
+      trace: () => {},
+      fill: { type: 'none' },
+      painted: {
+        type: 'picture',
+        picture: {} as ImageBitmap,
+        places: [],
+        colorize: 'none',
+        stroke: '#000000',
+      },
+    };
+    const marks = [picture, { ...picture, clip: square }];
+    drawMarks({} as DrawSink, taken, marks, IDENTITY_AFFINE);
+    expect(boxes).toEqual([null, { x: -2, y: -2, width: 14, height: 14 }]);
+  });
 });
