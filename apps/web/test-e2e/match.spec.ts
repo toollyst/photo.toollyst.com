@@ -197,62 +197,68 @@ test('alone it takes the cast off; a photo opened there is its reference, this o
     .toEqual({ neutralize: true });
 });
 
-test('a reference closed, or read by the reference, or opened from a project, leaves the colors as they were', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await page.goto('/');
-  // Three to two, two to one.
-  const first = await openImage(page, REFERENCE);
-  const second = await openImage(
+test.describe('on a disk', () => {
+  // A private window's room follows the machine's memory: on a small one it
+  // is less than the system keeps free, and no project file opens.
+  test.use({ diskProfile: true });
+
+  test('a reference closed, or read by the reference, or opened from a project, leaves the colors as they were', async ({
     page,
-    twoTone('second.png', [120, 120, 120], [90, 90, 90]),
-  );
-  await put(page, 'layer:match', { photos: [first], light: 100 });
-  const third = await openImage(page, MINE);
-  await put(page, 'layer:match', { photos: [second], light: 100 });
-  const places = [TOP, BOTTOM];
-  const matched = await colorsAt(page, places, third);
-  await call(page, 'close_photo', { photoId: second });
-  await call(page, 'close_photo', { photoId: first });
-  const tabs = page.getByRole('navigation', { name: 'Open photos' });
-  await expect(tabs).toHaveCount(0);
-  expect(await colorsAt(page, places, third)).toEqual(matched);
-  // Still said to be the one, though its place in the strip is closed.
-  await expect(
-    part(page).getByRole('button', { name: 'second.png' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto('/');
+    // Three to two, two to one.
+    const first = await openImage(page, REFERENCE);
+    const second = await openImage(
+      page,
+      twoTone('second.png', [120, 120, 120], [90, 90, 90]),
+    );
+    await put(page, 'layer:match', { photos: [first], light: 100 });
+    const third = await openImage(page, MINE);
+    await put(page, 'layer:match', { photos: [second], light: 100 });
+    const places = [TOP, BOTTOM];
+    const matched = await colorsAt(page, places, third);
+    await call(page, 'close_photo', { photoId: second });
+    await call(page, 'close_photo', { photoId: first });
+    const tabs = page.getByRole('navigation', { name: 'Open photos' });
+    await expect(tabs).toHaveCount(0);
+    expect(await colorsAt(page, places, third)).toEqual(matched);
+    // Still said to be the one, though its place in the strip is closed.
+    await expect(
+      part(page).getByRole('button', { name: 'second.png' }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
-  // One more photo is the one "Another open photo" puts on, not these.
-  await openImage(page, twoTone('seen.png', [10, 200, 10], [10, 200, 10]));
-  await call(page, 'show', { what: 'photo', photoId: third });
-  const sheet = await openAdd(page);
-  await sheet.getByRole('tab', { name: 'Images' }).click();
-  await sheet.getByRole('button', { name: 'Another open photo' }).click();
-  const seen = (await photos(page)).find(({ name }) => name === 'seen.png');
-  await expect
-    .poll(
-      async () =>
-        (await steps(page)).find(({ toolId }) => toolId === 'layer:image')
-          ?.values?.photos,
-    )
-    .toEqual([seen?.photoId]);
-  await undoOnce(page);
+    // One more photo is the one "Another open photo" puts on, not these.
+    await openImage(page, twoTone('seen.png', [10, 200, 10], [10, 200, 10]));
+    await call(page, 'show', { what: 'photo', photoId: third });
+    const sheet = await openAdd(page);
+    await sheet.getByRole('tab', { name: 'Images' }).click();
+    await sheet.getByRole('button', { name: 'Another open photo' }).click();
+    const seen = (await photos(page)).find(({ name }) => name === 'seen.png');
+    await expect
+      .poll(
+        async () =>
+          (await steps(page)).find(({ toolId }) => toolId === 'layer:image')
+            ?.values?.photos,
+      )
+      .toEqual([seen?.photoId]);
+    await undoOnce(page);
 
-  const project = await exported(page, { photoId: third, format: 'project' });
-  await page.goto('/');
-  await open(page, {
-    name: 'mine.toollyst',
-    mimeType: 'application/zip',
-    buffer: project.bytes,
+    const project = await exported(page, { photoId: third, format: 'project' });
+    await page.goto('/');
+    await open(page, {
+      name: 'mine.toollyst',
+      mimeType: 'application/zip',
+      buffer: project.bytes,
+    });
+    await expect(ui(page).topBar.getByRole('heading')).toHaveText('mine.png');
+    await expect
+      .poll(async () => {
+        const [top, bottom] = await colorsAt(page, places);
+        return near(top, matched[0], 1) && near(bottom, matched[1], 1);
+      })
+      .toBe(true);
   });
-  await expect(ui(page).topBar.getByRole('heading')).toHaveText('mine.png');
-  await expect
-    .poll(async () => {
-      const [top, bottom] = await colorsAt(page, places);
-      return near(top, matched[0], 1) && near(bottom, matched[1], 1);
-    })
-    .toBe(true);
 });
 
 test('a reference that is gone is said where the layer is, in the export and to an agent, and another picked mends it', async ({
