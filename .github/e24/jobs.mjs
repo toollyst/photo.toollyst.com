@@ -31,6 +31,12 @@ export const jobs = {
     ['pairs', HOLE, F, 40],
     ['longest', HOLE, F, 12],
   ],
+  // The rows that fell short of criterion 6, as many pairs again.
+  second: [
+    ['info'],
+    ...PREVIEWS.map((row) => ['pairs', row, P, 28]),
+    ['pairs', HOLE, F, 40],
+  ],
 };
 
 const median = (all) => {
