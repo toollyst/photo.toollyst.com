@@ -1,6 +1,6 @@
 import { rgbOfHex } from '../core/color-space';
 import { colorizeRgb } from '../core/path-brushes';
-import { stainRgb } from '../core/symbols';
+import { stainPixels, stainRgb } from '../core/symbols';
 import type { BrushPainting } from '../layers/vector';
 import { createCanvas } from './canvas';
 import { layMapped, pictureLevels } from './distort';
@@ -52,6 +52,12 @@ function colorized(painting: Extract<BrushPainting, { type: 'picture' }>) {
   context.drawImage(picture, 0, 0);
   const pixels = context.getImageData(0, 0, picture.width, picture.height);
   const { data } = pixels;
+  if (colorize === 'none') {
+    // Stained alone (a symbol's copies): no key color is needed.
+    if (tint && stain) stainPixels(data, tint, stain.amount / 100);
+    context.putImageData(pixels, 0, 0);
+    return canvas;
+  }
   // Its key color: the average of what shows.
   const sum = [0, 0, 0];
   let weight = 0;

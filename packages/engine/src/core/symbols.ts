@@ -93,6 +93,39 @@ export function stainRgb(color: Rgb, tint: Rgb, amount: number): Rgb {
   }) as Rgb;
 }
 
+/**
+ * RGBA bytes stained toward `tint` by `amount` (0–1), in place: each
+ * pixel that shows as `stainRgb` stains its color, no array made for it (a
+ * symbol's picture is millions of them).
+ */
+export function stainPixels(
+  data: Uint8ClampedArray,
+  tint: Rgb,
+  amount: number,
+) {
+  if (!(amount > 0)) return;
+  const own = luma(tint);
+  const [dr, dg, db] = tint.map((c) => c - own);
+  // The channel that leaves 0–255 first on its way to the tint, each way.
+  const up = Math.max(dr, dg, db);
+  const down = Math.min(dr, dg, db);
+  const k = clamp(amount, 0, 1);
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let reach = 1;
+    if (up > 1e-9) reach = Math.min(reach, (255 - light) / up);
+    if (down < -1e-9) reach = Math.min(reach, light / -down);
+    if (reach < 0) reach = 0;
+    data[i] = r + (light + dr * reach - r) * k;
+    data[i + 1] = g + (light + dg * reach - g) * k;
+    data[i + 2] = b + (light + db * reach - b) * k;
+  }
+}
+
 /** `stainRgb` for an instance's tint; the color as it is with none. */
 export function stainOf(
   instance: SymbolInstance,

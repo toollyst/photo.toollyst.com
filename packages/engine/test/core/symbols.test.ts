@@ -4,6 +4,7 @@ import {
   normalizeSymbols,
   type SymbolInstance,
   spraySymbols,
+  stainPixels,
   stainRgb,
   symbolism,
 } from '../../src/core/symbols';
@@ -146,5 +147,40 @@ describe('symbol copies as values', () => {
     const [r, g, b] = stainRgb([128, 128, 128], [255, 0, 0], 1);
     expect(r).toBeGreaterThan(g);
     expect(0.2126 * r + 0.7152 * g + 0.0722 * b).toBeCloseTo(128, 0);
+  });
+});
+
+describe('a picture stained', () => {
+  it('has the bytes each pixel’s color stained alone has, and clear pixels as they were', () => {
+    let seed = 11;
+    const byte = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % 256;
+    };
+    const tints: [number, number, number][] = [
+      [255, 0, 0],
+      [0, 90, 200],
+      [255, 255, 255],
+      [0, 0, 0],
+      [130, 129, 131],
+      [128, 128, 128],
+    ];
+    for (const tint of tints) {
+      for (const amount of [0, 0.01, 0.37, 0.7, 1]) {
+        const before = Uint8ClampedArray.from({ length: 4 * 3000 }, (_, i) =>
+          i % 4 === 3 && i % 5 === 0 ? 0 : byte(),
+        );
+        // Every gray, where the tint leaves 0–255 first and last.
+        for (let v = 0; v < 256; v++) before.set([v, v, v, 255], v * 4);
+        const alone = before.slice();
+        for (let i = 0; i < alone.length; i += 4) {
+          const [r, g, b, a] = before.subarray(i, i + 4);
+          if (a) alone.set(stainRgb([r, g, b], tint, amount), i);
+        }
+        const stained = before.slice();
+        stainPixels(stained, tint, amount);
+        expect(stained, `${tint} at ${amount}`).toEqual(alone);
+      }
+    }
   });
 });
