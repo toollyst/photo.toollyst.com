@@ -47,8 +47,7 @@ type Shown = { visible?: (props: Record<string, unknown>) => boolean };
  */
 export type StagePlace = Shown & {
   /** What is there, in English. */ label: string;
-} & /** `within`: dragged no further than the picture's edges. */
-  (
+} /** `within`: dragged no further than the picture's edges. */ & (
     | ({ type: 'point'; within?: true } & Pick<HandlePoint, 'x' | 'y' | 'line'>)
     /**
      * A sharp zone and how far past it the rest takes to be all of it, in %
