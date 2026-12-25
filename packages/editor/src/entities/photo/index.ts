@@ -20,13 +20,16 @@ export {
 } from './lib/create-photo';
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
+export { photoFileSays } from './lib/file-says';
 export { follow } from './lib/follow';
 export {
   frameSettled,
   layerFrame,
   originalSize,
+  perspectiveGround,
   pictureAspect,
   useOriginalSize,
+  wholePhoto,
 } from './lib/frame';
 export { roomForFiles, SMALL_FILE } from './lib/machine';
 export { levelsOf } from './lib/measure';
@@ -51,7 +54,7 @@ export {
   tellOpenedSmaller,
 } from './lib/opened-smaller';
 export { photoNamed } from './lib/photo-named';
-export { pictureWith } from './lib/picture-with';
+export { pictureWith, pictureWithSoon } from './lib/picture-with';
 export {
   areaAnswer,
   areaBytes,
@@ -96,6 +99,7 @@ export {
   ownPictureOf,
   pictureAfter,
   type StepPicture,
+  stepMade,
   stepPictureSoon,
   useOwnPicture,
   useStepPicture,

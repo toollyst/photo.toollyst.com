@@ -137,7 +137,8 @@ export function finishPieces(photoId: string): boolean {
 
 /**
  * Puts down what is in hand: what waits is finished first (nothing done is
- * lost), or dropped when `drop` says so or it isn't enough to finish.
+ * lost), or dropped when `drop` or the tool says so or it isn't enough to
+ * finish.
  */
 export function putDown(photoId: string, { drop = false } = {}) {
   const hand = handOf(photoId);
@@ -148,8 +149,9 @@ export function putDown(photoId: string, { drop = false } = {}) {
   put(photoId, EMPTY);
   if (tool?.kind !== 'held') return;
   if (pieces.length) {
-    if (drop || !isReady(photoId, tool, pieces)) noteDropped(photoId, hand);
-    else tool.finish?.(photoId, pieces);
+    if (drop || tool.drops || !isReady(photoId, tool, pieces)) {
+      noteDropped(photoId, hand);
+    } else tool.finish?.(photoId, pieces);
   }
   tool.onPutDown?.(photoId);
 }

@@ -111,16 +111,12 @@ export const useStepPicture = (
 ): ImageBitmap | null => useStepPictureNow(photoId, step).picture;
 
 /**
- * An open photo's picture after a step as soon as it is drawn, waiting for
- * no more than that: not for its full size, nor for what is over it. Null
- * when it can't be drawn, or the photo or the step is gone. Close it when
- * done.
+ * Waits until the worker has the picture after a step as the photo is now
+ * (a preview of it is). False when it can't be drawn, or the photo or the
+ * step is gone.
  */
-export async function stepPictureSoon(
-  photoId: string,
-  step: string,
-): Promise<ImageBitmap | null> {
-  const made = await new Promise<boolean>((resolve) => {
+export const stepMade = (photoId: string, step: string): Promise<boolean> =>
+  new Promise((resolve) => {
     const look = () => {
       const { photos, computing } = usePhotoStore.getState();
       const photo = photos[photoId];
@@ -138,7 +134,18 @@ export async function stepPictureSoon(
     const stopStore = usePhotoStore.subscribe(look);
     look();
   });
-  if (!made) return null;
+
+/**
+ * An open photo's picture after a step as soon as it is drawn, waiting for
+ * no more than that: not for its full size, nor for what is over it. Null
+ * when it can't be drawn, or the photo or the step is gone. Close it when
+ * done.
+ */
+export async function stepPictureSoon(
+  photoId: string,
+  step: string,
+): Promise<ImageBitmap | null> {
+  if (!(await stepMade(photoId, step))) return null;
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) return null;
   // The worker may not have it yet: it is what the first run opens.

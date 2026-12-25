@@ -4,6 +4,9 @@ import {
   type PhotoDocument,
   type Step,
   stepZone,
+  underPerspective,
+  type WholeUnder,
+  wholeOf,
   withoutSizing,
 } from '@photo/doc';
 import type { FrameKey, Size } from '@photo/engine';
@@ -72,6 +75,23 @@ export function originalSize(
     drawnStep(state, photoId),
   );
 }
+
+/** The whole photo a frame (`under`) is put on (`wholeOf`): null when that is the photo as it shows. */
+export const wholePhoto = (photo: Photo, under: WholeUnder) =>
+  wholeOf(
+    photo,
+    under,
+    photo.source,
+    drawnStep(usePhotoStore.getState(), photo.id),
+  );
+
+/** What the four corners of a photo's perspective crop are put on (`underPerspective`). */
+export const perspectiveGround = (photo: Photo) =>
+  underPerspective(
+    photo,
+    photo.source,
+    drawnStep(usePhotoStore.getState(), photo.id),
+  );
 
 /** `originalSize`, as it becomes known. */
 export const useOriginalSize = (photoId: string): Size | null =>

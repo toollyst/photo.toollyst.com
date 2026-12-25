@@ -57,13 +57,16 @@ export {
   ownPictureOf,
   type Photo,
   type PhotoResults,
+  perspectiveGround,
   photoDocument,
+  photoFileSays,
   photoOrigin,
   photoPorts,
   photoThumbUrl,
   pictureAfter,
   pictureAspect,
   pictureWith,
+  pictureWithSoon,
   projectFile,
   type RenderTelling,
   readCameraDataAgain,
@@ -74,6 +77,7 @@ export {
   rowThumbUrl,
   type Selection,
   setAutoSync,
+  stepMade,
   stepPictureSoon,
   stepRows,
   undrawnOf,
@@ -84,6 +88,7 @@ export {
   usePhotoStore,
   useStepPicture,
   useStepPictureNow,
+  wholePhoto,
   zoneSpans,
 } from './entities/photo';
 // Works: what was done to each photo, kept without the photo (Home's Recent).
@@ -258,6 +263,7 @@ export {
 export {
   ImageStage,
   panStage,
+  type StageGround,
   type StageView,
   useStageView,
   ZOOM_LEVELS,
@@ -413,6 +419,13 @@ export {
   withPointAt,
   withPointMoved,
 } from './features/step-form';
+export {
+  findLevel,
+  findWalls,
+  type LinesProblem,
+  type LinesSay,
+  type LookFor,
+} from './features/straighten';
 export {
   deleteSwatch,
   editSwatch,

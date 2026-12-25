@@ -62,6 +62,11 @@ export type HeldTool = ToolBase & {
    * as tall as they, scrolled there, and back to them when it is put down.
    */
   inValues?: true;
+  /**
+   * The layer it frames the photo with (a crop): the stage shows all of the
+   * photo that layer is put on, as developed, nothing cut off yet.
+   */
+  frames?: string;
   /** What it draws and does over the photo, its pointer with it. */
   Stage?: ComponentType<ToolStageProps>;
   onTake?: (photoId: string) => void;
@@ -79,6 +84,11 @@ export type HeldTool = ToolBase & {
    * dropped is given back, tool and all, by the next Undo (`keepBack`).
    */
   keeps?: true;
+  /**
+   * Put down before it is finished, what was done with it is dropped, not
+   * finished: it would change more of the photo than was seen.
+   */
+  drops?: true;
   /** Whether what waits is enough to be finished (`finish`); it is when left out. */
   ready?: (photoId: string, pieces: readonly unknown[]) => boolean;
 };

@@ -1,13 +1,8 @@
-import {
-  type FileMetadata,
-  type ProfileAmounts,
-  setLensProfile,
-} from '@photo/doc';
+import { type ProfileAmounts, setLensProfile } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
-import { photoOrigin, usePhotoStore } from '../../../entities/photo';
+import { photoFileSays, usePhotoStore } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
-import { fileMetadata } from '../../../shared/lib/file-metadata';
 import {
   type FoundProfile,
   findProfile,
@@ -21,18 +16,12 @@ import {
  * photo's own Lens correction, one undo.
  */
 
-/** What the photo's file says, when it was opened from a file. */
-async function fileOf(photoId: string): Promise<FileMetadata | null> {
-  const origin = photoOrigin(photoId);
-  return origin?.kind === 'file' ? fileMetadata(origin.file) : null;
-}
-
 /** The profile of a photo's lens (`lens` names one in place of its file's). */
 export async function photoLensProfile(
   photoId: string,
   lens?: string,
 ): Promise<FoundProfile | ProfileProblem> {
-  return findProfile(await fileOf(photoId), lens);
+  return findProfile(await photoFileSays(photoId), lens);
 }
 
 /** Lenses the database has like `words` (or like the photo's own), best first. */
@@ -41,7 +30,11 @@ export async function findLensProfiles(
   words = '',
   most = 10,
 ): Promise<string[]> {
-  return searchLenses(photoId ? await fileOf(photoId) : null, words, most);
+  return searchLenses(
+    photoId ? await photoFileSays(photoId) : null,
+    words,
+    most,
+  );
 }
 
 /** Why a photo has no profile, in words. */

@@ -27,8 +27,26 @@ import { type StageImage, StageLayer } from './stage-image';
 /** What a press on a zoomable stage does instead of reaching the overlays. */
 type StageHand = 'pan' | 'zoom';
 
+/**
+ * Another picture the stage is laid out for, which `image` is only a part
+ * of: the whole photo it was cropped from, while its frame is set.
+ */
+export type StageGround = {
+  /** How large that is, in its own pixels. */
+  size: { width: number; height: number };
+  /** It, drawn: under the image, filling the stage's box. */
+  picture: React.ReactNode;
+  /**
+   * Where the image is on it: 0–1 of it, then turned round its own middle,
+   * clockwise, in degrees. Null: not seen, its pixels kept for when it is.
+   */
+  at: { box: Rect; turn: number } | null;
+};
+
 type ImageStageProps = {
   image: StageImage;
+  /** What it is a part of, when that is what is looked at. */
+  ground?: StageGround | null;
   /** Shown on the left of the divider while comparing. */
   compareWith?: StageImage | null;
   comparing: boolean;
@@ -95,12 +113,25 @@ function visiblePart(box: StageArea, stage: StageSize) {
   };
 }
 
+/** What of `part` (in a box's own pixels) is in the box. */
+function overlapOf(part: Rect, box: { width: number; height: number }): Rect {
+  const x = Math.max(0, part.x);
+  const y = Math.max(0, part.y);
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(box.width, part.x + part.width) - x),
+    height: Math.max(0, Math.min(box.height, part.y + part.height) - y),
+  };
+}
+
 /**
  * Fits the image into the stage without upscaling, or zooms and pans it,
  * compares it with another image and hosts on-image overlays.
  */
 export function ImageStage({
   image,
+  ground,
   compareWith,
   comparing,
   labels,
@@ -125,7 +156,9 @@ export function ImageStage({
   /** Laid out in its new room already: where it is seen to come from. */
   const comingFrom = useRef<StageArea | null>(null);
   const [position, setPosition] = useState(50);
-  const { width, height } = image;
+  /** What the stage is laid out for. */
+  const laidOut = ground?.size ?? image;
+  const { width, height } = laidOut;
   const view = useStageView((s) =>
     zoom ? (s.views[zoom] ?? FIT_VIEW) : FIT_VIEW,
   );
@@ -145,7 +178,7 @@ export function ImageStage({
       setArea(next);
       return;
     }
-    const laid = boxOf(view, area.inner, image);
+    const laid = boxOf(view, area.inner, laidOut);
     const from = seenAt(picture);
     // Zoomed past the stage, only what is on it is drawn. With more room
     // below, the picture comes down from under the top: laid out and drawn
@@ -156,7 +189,7 @@ export function ImageStage({
       setArea(next);
       return;
     }
-    const motion = glide(picture, laid, from, boxOf(view, next.inner, image));
+    const motion = glide(picture, laid, from, boxOf(view, next.inner, laidOut));
     if (!motion) {
       setArea(next);
       return;
@@ -200,7 +233,7 @@ export function ImageStage({
     const from = comingFrom.current;
     comingFrom.current = null;
     if (!from || !area || !boxRef.current) return;
-    const laid = boxOf(view, area.inner, image);
+    const laid = boxOf(view, area.inner, laidOut);
     const motion = glide(boxRef.current, laid, from, laid);
     // Its last place is its own: nothing is left on it.
     if (motion) motion.onfinish = () => motion.cancel();
@@ -213,10 +246,34 @@ export function ImageStage({
 
   // Where the picture is, fitted or zoomed and panned. Every overlay is
   // drawn in this box, so they all follow it at any zoom.
-  const box = area ? boxOf(view, area.inner, image) : null;
-  const scale = area ? scaleOf(view, area.inner, image) : 1;
+  const box = area ? boxOf(view, area.inner, laidOut) : null;
+  const scale = area ? scaleOf(view, area.inner, laidOut) : 1;
   // Only the part of the box on the stage is drawn.
   const clip = box && area ? visiblePart(box, area.stage) : null;
+
+  // Where the picture is on its ground, in the box's own pixels: clipped to
+  // the stage as the ground is, but where it is turned. Not seen on it, it
+  // is as it will be once it is.
+  const at = ground?.at;
+  const within = at &&
+    box && {
+      left: at.box.x * box.width,
+      top: at.box.y * box.height,
+      width: at.box.width * box.width,
+      height: at.box.height * box.height,
+    };
+  const partOn =
+    within && clip && !at.turn
+      ? overlapOf(
+          {
+            x: clip.x - within.left,
+            y: clip.y - within.top,
+            width: clip.width,
+            height: clip.height,
+          },
+          within,
+        )
+      : null;
 
   // What the gestures and the zoom readout go by, once laid out.
   const geometry = useRef<StageGeometry | null>(null);
@@ -360,7 +417,7 @@ export function ImageStage({
           stage={stageRef.current}
           stageSize={area.stage}
           box={box}
-          image={image}
+          image={laidOut}
           highlight={rulers.highlight}
         />
       ) : null}
@@ -416,14 +473,27 @@ export function ImageStage({
             </>
           ) : (
             <>
-              <StageLayer
-                image={image}
-                alt={alt}
-                size={box}
-                clip={clip}
-                className="drop-shadow-lg"
-                onDrawn={onDrawn}
-              />
+              {ground?.picture}
+              {/* One element whatever it is on, so what is drawn in it stays. */}
+              <div
+                key="picture"
+                className={cn(
+                  within ? 'absolute' : 'contents',
+                  ground && !within && 'invisible',
+                )}
+                style={
+                  within ? { ...within, rotate: `${at.turn}deg` } : undefined
+                }
+              >
+                <StageLayer
+                  image={image}
+                  alt={alt}
+                  size={within ?? box}
+                  clip={within ? partOn : clip}
+                  className={ground ? undefined : 'drop-shadow-lg'}
+                  onDrawn={onDrawn}
+                />
+              </div>
               {overlay}
             </>
           )}
