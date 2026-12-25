@@ -1078,9 +1078,18 @@ export const renderEngine = {
     else given.set(photoId, { ...given.get(photoId), ...files });
   },
 
-  /** A picture a model drew, by its key (`onDrew`), as a file nothing is lost in; null when it isn't all here. */
-  pictureFile: (key: string) =>
-    ask<Blob | null>((id) => ({ type: 'picture-file', id, key })),
+  /**
+   * What a model answered, by its key (`onDrew`), as a file nothing is lost
+   * in; null when it isn't all here. `too large`: it would take more than
+   * `most` bytes, and wasn't packed.
+   */
+  pictureFile: (key: string, most = Number.POSITIVE_INFINITY) =>
+    ask<Blob | 'too large' | null>((id) => ({
+      type: 'picture-file',
+      id,
+      key,
+      most,
+    })),
 
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {

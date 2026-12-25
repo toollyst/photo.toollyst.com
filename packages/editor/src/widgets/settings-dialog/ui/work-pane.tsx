@@ -14,9 +14,10 @@ import { Switch } from '@photo/ui/components/switch';
 import { useEffect, useState } from 'react';
 
 import { loadWorks, useWorksStore, worksKept } from '../../../entities/work';
-import { turnRecent } from '../../../features/works';
+import { answersKeptSize, turnRecent } from '../../../features/works';
 import { hostWords } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
+import { formatBytes } from '../../../shared/lib/format';
 import { SettingsRow } from '../../../shared/settings';
 
 /** Keeping works in Recent: turning it off forgets them, so it asks first. */
@@ -105,7 +106,46 @@ function KeepWork() {
   );
 }
 
-/** Your work: keeping it in Recent. */
+/** What of it is what the device's models answered: how much, once the files have said, and only when there is any. */
+function KeptAnswers() {
+  const t = useT();
+  // Asked again as one is saved or forgotten.
+  const works = useWorksStore((s) => s.works);
+  const [size, setSize] = useState(0);
+  useEffect(() => {
+    if (!works) return;
+    let isOpen = true;
+    void answersKeptSize().then((bytes) => {
+      if (isOpen) setSize(bytes);
+    });
+    return () => {
+      isOpen = false;
+    };
+  }, [works]);
+  if (!size) return null;
+  return (
+    <SettingsRow className="py-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="whitespace-nowrap">{t('Results of the models')}</span>
+        <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {t(
+            'Kept with each work, so it opens again just as you left it. They go when the work goes.',
+          )}
+        </p>
+      </div>
+      <span className="text-muted-foreground tabular-nums whitespace-nowrap">
+        {formatBytes(size)}
+      </span>
+    </SettingsRow>
+  );
+}
+
+/** Your work: keeping it in Recent, and what it takes beside the settings. */
 export function WorkPane() {
-  return <KeepWork />;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <KeepWork />
+      <KeptAnswers />
+    </div>
+  );
 }

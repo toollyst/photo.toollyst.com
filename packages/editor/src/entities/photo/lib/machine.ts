@@ -50,6 +50,9 @@ export function provideMachineToEngine(): Promise<void> {
   return given;
 }
 
+/** A file of the app's own up to this many bytes is written as settings are: in the margin the system keeps too. */
+export const SMALL_FILE = 8 * 1024 * 1024;
+
 /**
  * Bytes a file may unpack onto the disk: the room past the margin the
  * system keeps, or no limit where the device can't tell.

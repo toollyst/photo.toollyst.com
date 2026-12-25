@@ -15,6 +15,7 @@ export {
   removeAllWorkFiles,
   removeWorkAnswer,
   removeWorkFiles,
+  workAnswerSize,
   writeWork,
   writeWorkAnswer,
   writeWorkCollections,

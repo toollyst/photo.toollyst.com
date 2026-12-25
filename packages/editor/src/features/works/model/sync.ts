@@ -1,5 +1,6 @@
 import {
   answerKeys,
+  answersOn,
   documentAssets,
   type FileMetadata,
   layersDigest,
@@ -8,9 +9,11 @@ import {
   type PhotoDocument,
   readDocument,
   type Snapshot,
+  type StepAnswers,
   savedDocument,
   savedSnapshots,
   snapshotAssets,
+  snapshotLayers,
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
@@ -20,6 +23,7 @@ import {
   assetOrigin,
   forgetAnswers,
   isProjectFile,
+  layerNameOf,
   onAnswers,
   outputOf,
   type Photo,
@@ -332,8 +336,27 @@ async function saveWork(
           ? null
           : (written.get(photo.id)?.record ?? null),
       without: (gone) => answersGone(photo.id, gone),
+      layers: (keys) => layersOf(photo, answers, keys),
     });
   }
+}
+
+/** The names of the layers those answers are for, on the photo or in a snapshot of it, each once. */
+function layersOf(
+  photo: Photo,
+  { document, snapshots }: PhotoAnswers,
+  keys: readonly string[],
+): string[] {
+  const named = (list: StepAnswers, of: Pick<Photo, 'steps' | 'groups'>) =>
+    answersOn(list)
+      .filter(({ key }) => keys.includes(key))
+      .flatMap(({ step }) => of.steps.find(({ id }) => id === step) ?? [])
+      .map((step) => layerNameOf(of, step));
+  const names = Object.entries(snapshots).flatMap(([id, list]) => {
+    const of = snapshotLayers(photo.snapshots ?? [], id);
+    return of ? named(list, of) : [];
+  });
+  return [...new Set([...named(document, photo), ...names])];
 }
 
 /** What models answered for the photo's layers, as its record names it: with the files that may be there from before. */

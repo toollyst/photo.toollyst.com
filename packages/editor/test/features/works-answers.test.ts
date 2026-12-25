@@ -89,6 +89,9 @@ const {
   rewriteKeptDocument,
 } = await import('../../src/features/works/model/sync');
 const { virtualCopy } = await import('../../src/features/works/model/library');
+const { answersKeptSize } = await import(
+  '../../src/features/works/model/answers'
+);
 const { openWork } = await import(
   '../../src/features/open-photo/model/open-work'
 );
@@ -293,14 +296,65 @@ describe('what a model drew, kept with the work', () => {
     store().renamePhoto('w3', 'again.png');
     await saved('w3');
     expect(files.get('works/w3/answers/denoise-full')?.size).toBeGreaterThan(0);
-    // A disk with no room for one: nothing is packed for it.
-    files.delete('works/w3/answers/denoise-full');
-    packed.mockClear();
-    free = 0;
-    store().renamePhoto('w3', 'more.png');
-    await saved('w3');
-    expect(packed).not.toHaveBeenCalled();
-    expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  it('has the room it takes itself: a mask is kept where a photo’s pixels aren’t, and the layer that will run again is said once', async () => {
+    store().addPhotos([blank('w6', 'w6.png')]);
+    setPhotoOrigin('w6', { kind: 'canvas', background: null });
+    for (const [toolId, values] of [
+      ['layer:upscale', { factor: '2' }],
+      ['layer:adjust', { mask: 'subject' }],
+    ] as const) {
+      store().edit('w6', (now, others) =>
+        insertStep(now, { toolId, values, index: now.steps.length, others }),
+      );
+    }
+    const steps = store().photos.w6.steps;
+    const [upscale, tone] = ['layer:upscale', 'layer:adjust'].map(
+      (toolId) => steps.find((step) => step.toolId === toolId)?.id as string,
+    );
+    // Past the margin the system keeps, nothing is left.
+    free = 4 * 1024 ** 3;
+    packed.mockImplementation(async (key, most = 0) =>
+      key.startsWith('upscale') && most < 80e6
+        ? 'too large'
+        : new Blob([`of ${key}`]),
+    );
+    drawn('w6', [
+      { step: upscale, key: 'upscale-big', ask: 'upscale x2' },
+      { step: tone, key: 'subject-small', ask: 'subject' },
+    ]);
+    await saved('w6');
+    expect(answersIn('w6')).toEqual(['subject-small']);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0].description).toMatch(/: Upscale\.$/);
+    // Not again at each save; once there is room, it is there.
+    store().renamePhoto('w6', 'more.png');
+    await saved('w6');
+    expect(told).toHaveBeenCalledTimes(1);
+    free = 5 * 1024 ** 3;
+    store().renamePhoto('w6', 'room.png');
+    await saved('w6');
+    expect(answersIn('w6')).toEqual(['subject-small', 'upscale-big']);
+    expect(told).toHaveBeenCalledTimes(1);
+    const sizes = [...files]
+      .filter(([path]) => path.includes('/answers/'))
+      .map(([, { size }]) => size);
+    expect(sizes).toHaveLength(2);
+    expect(await answersKeptSize()).toBe(sizes[0] + sizes[1]);
+  });
+
+  it('is not said to lack room when its file only went meanwhile', async () => {
+    const gone = new Blob(['x']);
+    gone.slice = () =>
+      ({
+        arrayBuffer: () => Promise.reject(new Error('NotReadableError')),
+      }) as unknown as Blob;
+    room = 0;
+    packed.mockImplementation(async () => gone);
+    await denoised('w7');
+    expect(answersIn('w7')).toHaveLength(2);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('stays for the snapshots taken of it, as the photo is drawn again and opened again', async () => {

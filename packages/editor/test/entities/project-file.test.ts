@@ -381,4 +381,38 @@ describe('the disk a project needs (RT-130)', () => {
     // What there is room for comes all the same.
     expect([...(read.drawn?.keys() ?? [])]).toEqual(['denoise-copy']);
   });
+
+  it('leaves out only the large ones, whatever their order in the file (S-36)', async () => {
+    const step = DOCUMENT.steps[0].id;
+    const answer = (key: string, ask: string) => ({
+      key,
+      ask,
+      size: 'full' as const,
+      on: [10, 10] as [number, number],
+      look: { saw: 'under' as const },
+    });
+    const MB = 1024 ** 2;
+    const sizes: [string, number][] = [
+      ['upscale-1', 5 * MB],
+      ['denoise-1', 3 * MB],
+      ['sky-1', MB],
+      ['subject-1', 2 * MB],
+    ];
+    const file = await packProject({
+      ...project(),
+      answers: {
+        document: { [step]: { more: sizes.map(([key]) => answer(key, key)) } },
+        snapshots: {},
+      },
+      drawn: new Map(
+        sizes.map(([key, size]) => [key, new Blob([new Uint8Array(size)])]),
+      ),
+    });
+    const read = await unpackProject(file, 6.5 * MB);
+    expect([...(read.drawn?.keys() ?? [])].sort()).toEqual([
+      'denoise-1',
+      'sky-1',
+      'subject-1',
+    ]);
+  });
 });

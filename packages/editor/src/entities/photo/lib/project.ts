@@ -106,7 +106,7 @@ async function drawnFor(photos: readonly Photo[]) {
   const all = photos.flatMap((photo) => answerKeys(answersOf(photo)));
   for (const key of new Set(all)) {
     const file = await renderEngine.pictureFile(key).catch(() => null);
-    if (file) drawn.set(key, file);
+    if (file instanceof Blob) drawn.set(key, file);
   }
   return drawn;
 }

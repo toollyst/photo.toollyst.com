@@ -290,8 +290,8 @@ function filesNamed(raw: unknown, named = new Set<string>()): Set<string> {
 
 /**
  * Reads a project file. Throws saying why when it can't, and when what it
- * says it unpacks to is more than `room` bytes (the disk's); what models
- * drew is left out where only that doesn't fit.
+ * says it unpacks to is more than `room` bytes (the disk's); of what models
+ * answered the largest is left out where only that doesn't fit.
  */
 export async function unpackProject(
   file: Blob,
@@ -318,7 +318,9 @@ export async function unpackProject(
   }
   // What it says it unpacks to must fit before anything is unpacked.
   if (needs > room) throw new Error(NO_ROOM);
-  // What models drew comes while there is room: without it, it is drawn again.
+  // What models answered comes while there is room, the small ones first:
+  // without it, the model is asked again.
+  more.sort((a, b) => a.unpacked - b.unpacked);
   for (const { name, unpacked } of more) {
     if (needs + unpacked > room) continue;
     needs += unpacked;

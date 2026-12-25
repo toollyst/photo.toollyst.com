@@ -560,8 +560,8 @@ export type WorkerRequest =
     }
   /** What models answered for the open photo before, by its keys, as files (`picture-file`): no model is asked again. */
   | { type: 'give-pictures'; photoId: string; files: Record<string, Blob> }
-  /** What a model answered, by its key, as a file nothing is lost in: replies with it, or null when it isn't all here. */
-  | { type: 'picture-file'; id: number; key: string }
+  /** What a model answered, by its key, as a file nothing is lost in: replies with it, `too large` when it would take more than `most` bytes, or null when it isn't all here. */
+  | { type: 'picture-file'; id: number; key: string; most: number }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string }

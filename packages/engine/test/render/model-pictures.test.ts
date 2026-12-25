@@ -221,7 +221,7 @@ describe('an answer that is no picture', () => {
     expect(await pictureFile(mine)).toBeNull();
     // Its numbers alone are enough.
     MASK.keep(mine, mask, photo);
-    expect((await pictureFile(mine))?.size).toBe(file.size);
+    expect(((await pictureFile(mine)) as Blob).size).toBe(file.size);
   });
 
   it('goes for good, when neither memory nor the disk has room, unless a layer shows it', async () => {
@@ -252,5 +252,27 @@ describe('an answer that is a picture', () => {
       await pictureKept({ width: 20, height: 15 }).read(mine, photo),
     ).toBeNull();
     expect(await kept.read(mine, photo)).toEqual(bytes(3));
+  });
+});
+
+describe('an answer as a file, where there is only so much room', () => {
+  it('is not packed when it would take more, and is given when it is packed already', async () => {
+    const [picture, planes] = [key(), key()];
+    pictureKept(SIZE).keep(picture, bytes(3), photo);
+    keepPlanes(
+      planes,
+      { about: null, planes: { a: new Float32Array(1000) } },
+      photo,
+    );
+    // About two bytes a pixel; planes no more than they are.
+    const about = SIZE.width * SIZE.height * 2;
+    expect(await pictureFile(picture, about - 1)).toBe('too large');
+    expect(await pictureFile(planes, 3999)).toBe('too large');
+    const file = (await pictureFile(picture, about)) as Blob;
+    expect(file.size).toBeLessThan(about);
+    expect(await pictureFile(planes, 4000)).toBeInstanceOf(Blob);
+    // Packed, its size is known.
+    expect(await pictureFile(picture, file.size)).toBe(file);
+    expect(await pictureFile(picture, file.size - 1)).toBe('too large');
   });
 });

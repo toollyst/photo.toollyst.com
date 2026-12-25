@@ -382,7 +382,7 @@ scope.onmessage = ({ data }) => {
       break;
     }
     case 'picture-file':
-      void reply(data.id, () => pictureFile(data.key));
+      void reply(data.id, () => pictureFile(data.key, data.most));
       break;
     case 'flush':
       photos.get(data.photoId)?.wake?.();

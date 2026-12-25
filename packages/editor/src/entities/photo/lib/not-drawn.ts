@@ -42,8 +42,8 @@ export type NotDrawn = {
 
 type Drawn = Pick<PhotoDocument, 'steps' | 'groups'>;
 
-/** A step as the layer stack names it: its layer's name, or its tool's. */
-const nameOf = (document: Drawn, step: Step) =>
+/** A step as the layer stack names it: its layer's name, or its tool's (in English). */
+export const layerNameOf = (document: Drawn, step: Step) =>
   (step.groupId && document.groups[step.groupId]?.name) ||
   getTool(step.toolId)?.name ||
   msg('Layer');
@@ -66,7 +66,7 @@ export function undrawnOf(
           {
             stepId: step.id,
             layerId: step.groupId ?? step.id,
-            layer: nameOf(document, step),
+            layer: layerNameOf(document, step),
             why,
           },
         ]

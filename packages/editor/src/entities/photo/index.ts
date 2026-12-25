@@ -28,13 +28,14 @@ export {
   pictureAspect,
   useOriginalSize,
 } from './lib/frame';
-export { roomForFiles } from './lib/machine';
+export { roomForFiles, SMALL_FILE } from './lib/machine';
 export { levelsOf } from './lib/measure';
 export {
   computedPhoto,
   failureIn,
   failureSaid,
   LayersNotDrawn,
+  layerNameOf,
   type NotDrawn,
   notDrawn,
   notDrawnSaid,

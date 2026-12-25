@@ -347,13 +347,29 @@ const isThere = (file: Blob) =>
       () => false,
     );
 
-/** The answer by `key` as a file nothing is lost in; null when it isn't all here. */
-export async function pictureFile(key: string): Promise<Blob | null> {
+/** What a picture takes packed, about, by the pixel: a little over half its bytes. */
+const PACKED_A_PIXEL = 2;
+
+/**
+ * The answer by `key` as a file nothing is lost in; null when it isn't all
+ * here. One that would take about more than `most` bytes is `too large`,
+ * and isn't packed for nothing: that takes seconds.
+ */
+export async function pictureFile(
+  key: string,
+  most = Number.POSITIVE_INFINITY,
+): Promise<Blob | 'too large' | null> {
   const picture = pictures.get(key);
   if (!picture) return null;
-  if (picture.file && (await isThere(picture.file))) return picture.file;
+  if (picture.file && (await isThere(picture.file))) {
+    return picture.file.size > most ? 'too large' : picture.file;
+  }
   picture.file = null;
   if (!picture.whole) return null;
+  const about = picture.head
+    ? picture.whole.bytes
+    : picture.width * picture.height * PACKED_A_PIXEL;
+  if (about > most) return 'too large';
   if (picture.head) {
     const bytes = await bytesOf(picture.whole);
     if (!bytes) return null;

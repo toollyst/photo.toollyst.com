@@ -2,24 +2,29 @@ import { answerKeys } from '@photo/doc';
 import { renderEngine } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { roomForFiles } from '../../../entities/photo';
+import { roomForFiles, SMALL_FILE } from '../../../entities/photo';
 import {
   hasWorkAnswer,
+  listWorkRecords,
   removeWorkAnswer,
   removeWorkFiles,
   type WorkRecord,
+  workAnswerSize,
   writeWorkAnswer,
 } from '../../../entities/work';
 import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
+import { shortenMiddle } from '../../../shared/lib/format';
 
 /*
- * What models drew for a work's layers, kept in its folder so the work
+ * What models answered for a work's layers, kept in its folder so the work
  * opens as it was left. After its settings, never in their way: the record
  * names them first (`WorkRecord.answers`), then their files are made to
  * agree with it, those no longer named gone and those not there written.
  * Which are there is the files' own word: one that was named but never
  * written (no room, the app closed) is written the next time there is one.
+ * Each has the room it takes itself: a mask is kept, small as the settings
+ * are, where a photo's pixels are not.
  */
 
 /** A work as it was last saved. */
@@ -28,6 +33,8 @@ type Saved = {
   record: () => WorkRecord | null;
   /** Its record written again without the files that went. */
   without: (gone: readonly string[]) => Promise<void>;
+  /** The layers answers are for, by name, in English when it is a tool's. */
+  layers: (keys: readonly string[]) => string[];
 };
 
 const keeping = new Map<string, Promise<void>>();
@@ -64,39 +71,68 @@ async function agree(id: string, saved: Saved) {
   if (unused.length) await saved.without(unused);
 }
 
-/** What such a picture takes at most, about, by the pixel: packed, it is a little over half its bytes. */
-const BYTES_A_PIXEL = 2;
-
 async function write(id: string, keys: readonly string[], saved: Saved) {
-  const room = await roomForFiles();
-  const record = saved.record();
-  if (!record) return;
-  // Packing one takes seconds: not for a disk that has no room for it.
-  if (room < record.width * record.height * BYTES_A_PIXEL) return tellNoRoom();
+  let room = await roomForFiles();
+  const left: string[] = [];
   for (const key of keys) {
-    const file = await renderEngine.pictureFile(key).catch(() => null);
-    if (!file || !saved.record()) continue;
+    const most = Math.max(room, SMALL_FILE);
+    const file = await renderEngine.pictureFile(key, most).catch(() => null);
+    if (!saved.record()) return;
+    if (!file) continue;
+    if (file === 'too large' || file.size > most) {
+      left.push(key);
+      continue;
+    }
     try {
       await writeWorkAnswer(id, key, file);
+      room -= file.size;
     } catch {
-      return tellNoRoom();
+      // The disk took no more of it, unless the file itself went meanwhile:
+      // a work's own, let go of since (the next save has it packed anew).
+      if (await isThere(file)) left.push(key);
     }
     // The work went meanwhile: its folder doesn't come back for this.
-    if (!saved.record()) await removeWorkFiles(id);
+    if (!saved.record()) return removeWorkFiles(id);
   }
-  toldNoRoom = false;
+  if (left.length) tellNoRoom(saved.layers(left));
+  else toldNoRoom = false;
 }
 
+const isThere = (file: Blob) =>
+  file
+    .slice(0, 1)
+    .arrayBuffer()
+    .then(
+      () => true,
+      () => false,
+    );
+
 /** Said once, until there is room again: the settings are safe, only the wait comes back. */
-function tellNoRoom() {
+function tellNoRoom(layers: readonly string[]) {
   if (toldNoRoom) return;
   toldNoRoom = true;
   toast.add({
     type: 'info',
-    title: translate('No room to keep the noise reduction'),
+    title: translate('No room to keep part of your work'),
     description: translate(
-      '{device} is out of space. Your settings are saved, but the noise reduction will run again when you open this photo.',
-      { device: translate(deviceTitle()) },
+      '{device} is out of space. Your settings are saved, but these layers will run again when you open this photo: {layers}.',
+      {
+        device: translate(deviceTitle()),
+        layers: layers.map((name) => shortenMiddle(translate(name))).join(', '),
+      },
     ),
   });
+}
+
+/** Bytes what models answered takes on the device, for every work kept there: the files say. */
+export async function answersKeptSize(): Promise<number> {
+  const works = await listWorkRecords().catch(() => []);
+  const sizes = await Promise.all(
+    works.flatMap(({ id, answers }) =>
+      (answers?.files ?? []).map((key) =>
+        workAnswerSize(id, key).catch(() => 0),
+      ),
+    ),
+  );
+  return sizes.reduce((sum, size) => sum + size, 0);
 }

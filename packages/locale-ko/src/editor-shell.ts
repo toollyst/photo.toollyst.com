@@ -283,6 +283,9 @@ export const editorShell: Messages = {
     '{device}에서 바꾸지 못했습니다. 다시 해 보세요.',
   'Layers and a small picture, on {device}. Never a copy of your photo: it opens from where it is.':
     '레이어와 작은 그림을 {device}에 둡니다. 사진의 사본은 두지 않고, 사진은 있던 자리에서 엽니다.',
+  'Results of the models': '모델의 결과',
+  'Kept with each work, so it opens again just as you left it. They go when the work goes.':
+    '작업마다 함께 두어, 다시 열면 하던 그대로 이어집니다. 작업을 지우면 함께 지워집니다.',
   'Stop keeping your work?': '작업 보관을 끌까요?',
   'Stop keeping': '보관 끄기',
   'The 1 work in Recent goes from {device}. Your photos stay where they are.':

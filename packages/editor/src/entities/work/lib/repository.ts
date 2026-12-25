@@ -163,8 +163,12 @@ export async function readWorkAnswer(
   return file?.size ? file : null;
 }
 
+/** Its bytes there; 0 when it isn't. */
+export const workAnswerSize = async (id: string, key: string) =>
+  (await files().size(answerPath(id, key))) ?? 0;
+
 export const hasWorkAnswer = async (id: string, key: string) =>
-  !!(await files().size(answerPath(id, key)));
+  (await workAnswerSize(id, key)) > 0;
 
 export const writeWorkAnswer = (id: string, key: string, file: Blob) =>
   files().write(answerPath(id, key), file);

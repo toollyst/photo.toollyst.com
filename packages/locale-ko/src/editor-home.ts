@@ -24,9 +24,9 @@ export const editorHome: Messages = {
 
   // Keeping works (features/works).
   'Couldn’t save your work': '작업을 저장하지 못했습니다',
-  'No room to keep the noise reduction': '노이즈 제거를 저장할 공간이 없습니다',
-  '{device} is out of space. Your settings are saved, but the noise reduction will run again when you open this photo.':
-    '{device}의 공간이 부족합니다. 설정은 저장했고, 이 사진을 다시 열면 노이즈 제거가 다시 돕니다.',
+  'No room to keep part of your work': '작업의 일부를 저장할 공간이 없습니다',
+  '{device} is out of space. Your settings are saved, but these layers will run again when you open this photo: {layers}.':
+    '{device}의 공간이 부족합니다. 설정은 저장했고, 이 사진을 다시 열면 다음 레이어를 다시 계산합니다: {layers}.',
   '{device} may be out of space. Your photo is still open.':
     '{device}의 저장 공간이 부족할 수 있습니다. 사진은 그대로 열려 있습니다.',
 

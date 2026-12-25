@@ -1,3 +1,4 @@
+export { answersKeptSize } from './model/answers';
 export { cullLibraryPhotos, readForCulling } from './model/culling';
 export {
   applyPresetTo,
