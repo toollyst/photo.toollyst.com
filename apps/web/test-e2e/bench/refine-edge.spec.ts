@@ -231,18 +231,18 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
     await from(page);
     await edgeSlider(page, 'Radius').scrollIntoViewIfNeeded();
     for (const name of VALUES) {
-      const moves = await places(page, name, 100);
+      const moves = await places(page, name, 120);
       await followed(page, `${name}, ${zoom}`, moves.slice(0, 40));
       await followed(
         page,
         `${name}, ${zoom}, each after a pause`,
-        moves.slice(40, 60),
+        moves.slice(40, 80),
         150,
       );
       tell(
         `S-22 ${name}, ${zoom}`,
         await traced(browser, page, async () => {
-          for (const place of moves.slice(60)) {
+          for (const place of moves.slice(80)) {
             await page.mouse.move(...place);
             await page.waitForTimeout(16);
           }
@@ -265,7 +265,7 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
   }) => {
     await from(page);
     await viewThereNow(page);
-    const at = (i: number): XY => [420 + i * 2.5, 180 + 30 * Math.sin(i / 9)];
+    const at = (i: number): XY => [420 + i * 2, 180 + 30 * Math.sin(i / 9)];
     await page.mouse.move(...at(0));
     await page.mouse.down();
     await followed(
@@ -276,13 +276,13 @@ for (const zoom of ['fitted', 'at 100%'] as const) {
     await followed(
       page,
       `the brush, ${zoom}, each after a pause`,
-      Array.from({ length: 20 }, (_, i) => at(41 + i)),
+      Array.from({ length: 40 }, (_, i) => at(41 + i)),
       150,
     );
     tell(
       `S-22 the brush, ${zoom}`,
       await traced(browser, page, async () => {
-        for (let i = 61; i < 120; i++) {
+        for (let i = 81; i < 140; i++) {
           await page.mouse.move(...at(i));
           await page.waitForTimeout(16);
         }
