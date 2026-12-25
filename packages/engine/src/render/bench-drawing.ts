@@ -29,6 +29,7 @@ import { createCanvas } from './canvas';
 import { CoverCanvas, type Drawing, type DrawSink } from './drawing';
 import { ExactDrawing } from './drawing-exact';
 import { exactMapped } from './exact';
+import { type FacePaging, pageFaces } from './face-pages';
 import { gpuDevice } from './gpu/device';
 import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
 import { meshOf } from './gpu/resample';
@@ -488,11 +489,14 @@ function closePoints(count: number) {
   }));
 }
 
+/** How a 3D case's faces are drawn (`pageFaces`), and whether it is held to them laid one by one too. */
+type Faces = Partial<FacePaging> & { alone?: true };
+
 /**
  * The drawing layers' cases, by name (`kind …`): their settings over the
  * defaults. Each is drawn by both engines and exactly.
  */
-export const DRAWING_CASES: Record<string, [string, Props]> = {
+export const DRAWING_CASES: Record<string, [string, Props, Faces?]> = {
   'shape rect': ['shape', {}],
   'shape ellipse outlined': [
     'shape',
@@ -666,10 +670,12 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
     },
   ],
   // 3D: what its faces ask of the way they are laid (E-22). Many faces,
-  // most of them behind others.
+  // most of them behind others: found by small tiles, as a picture this
+  // size has none hidden by the editor's.
   'shape 3D star revolved': [
     'shape',
     { shape: 'star', points: 50, threeD: 'revolve', fill: '#e0a030' },
+    { tile: 4, alone: true },
   ],
   'shape 3D beveled both sides, twisted': [
     'shape',
@@ -681,6 +687,7 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       threeDBevelBoth: true,
       fill: '#40a0e0',
     },
+    { alone: true },
   ],
   // Faces under a pixel each way.
   'shape 3D inflated, small': [
@@ -692,6 +699,7 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       fill: '#c04060',
       placement: { x: 0.45, y: 0.45, width: 0.04, height: 0.05, rotation: 0 },
     },
+    { alone: true },
   ],
   // A front with a hole: two loops, never wholly over what is behind it.
   'path 3D extruded, a hole': [
@@ -726,6 +734,7 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       fill: '#30b0a0',
       placement: { x: 0.1, y: 0.15, width: 0.75, height: 0.6, rotation: 0 },
     },
+    { side: 128 },
   ],
   'shape 3D extruded, artwork on its front': [
     'shape',
@@ -967,10 +976,33 @@ export type DrawingBench = {
   gpu(kind: string, input: ImageBitmap, props: Props): Promise<Float32Array>;
 };
 
+/** The exact drawing with a 3D object's faces laid one by one, each whole: what their pages must not change. */
+class FacesAlone extends ExactDrawing {
+  override faces() {
+    return false;
+  }
+}
+
+/** The share of the pixels of two pictures that show more than 1/4096 apart. */
+function shareApart(a: Float32Array, b: Float32Array): number {
+  let over = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    let most = Math.abs(a[i + 3] - b[i + 3]);
+    for (let k = 0; k < 3; k++) {
+      const shown = a[i + k] * a[i + 3] - b[i + k] * b[i + 3];
+      most = Math.max(most, Math.abs(shown));
+    }
+    if (most > 1 / 4096) over++;
+  }
+  return over / (a.length / 4);
+}
+
 /**
  * Each drawing case (`DRAWING_CASES`), in levels of 255: `gpu …` the GPU
  * against the same drawing laid on exactly (the same coverage, floats on
- * the CPU), `8-bit …` the 8-bit engine against the GPU, as they show.
+ * the CPU), `8-bit …` the 8-bit engine against the GPU, as they show. And
+ * the share of a 3D object's pixels that show apart from its faces laid
+ * exactly one by one (`alone …`, 0–1).
  */
 export async function parityDrawing(
   bench: DrawingBench,
@@ -984,7 +1016,9 @@ export async function parityDrawing(
   const source = await floatsOf(device, input);
   closePicture(device, input);
   const size = { width, height };
-  for (const [name, [kind, given]] of Object.entries(DRAWING_CASES)) {
+  for (const [name, entry] of Object.entries(DRAWING_CASES)) {
+    const [kind, given, faces] = entry;
+    pageFaces(faces ?? null);
     const props = propsOf(kind, given);
     const floats = await bench.gpu(kind, bitmap, props);
     const draw = DRAWINGS[kind];
@@ -995,13 +1029,20 @@ export async function parityDrawing(
         { picture: assetPixels, art: (id) => benchArtOf(id, size) },
         async () => source,
       );
-      const sink = new ExactDrawing(width, height);
-      await drawing(sink, new CoverCanvas(width, height));
-      const exact = laidOver(props, source, sink.finish(), size);
+      const laid = async (sink: ExactDrawing) => {
+        await drawing(sink, new CoverCanvas(width, height));
+        return laidOver(props, source, sink.finish(), size);
+      };
+      const exact = await laid(new ExactDrawing(width, height));
       out[`gpu ${name}`] = shownApart(floats, exact);
+      if (faces?.alone) {
+        const alone = await laid(new FacesAlone(width, height));
+        out[`alone ${name}`] = shareApart(floats, alone);
+      }
     }
     const bytes = await bench.eightBit(kind, bitmap, props);
     out[`8-bit ${name}`] = layerApart(bytes, floats).max;
   }
+  pageFaces(null);
   return out;
 }

@@ -98,6 +98,12 @@ export type VectorMark = {
   mix?: VectorMix;
   /** Drawn only inside this outline (even-odd): artwork mapped on a 3D front. */
   clip?: (to: VectorTracer) => void;
+  /**
+   * A flat face of a 3D object: the loops `trace` traces, filled even-odd in
+   * one opaque color with a hair of it round them. A layer's faces are its
+   * first marks, and are drawn together (`DrawSink.faces`).
+   */
+  face?: readonly (readonly { x: number; y: number }[])[];
 };
 
 /** What a brush paints that only the canvas can (`VectorMark.painted`). */

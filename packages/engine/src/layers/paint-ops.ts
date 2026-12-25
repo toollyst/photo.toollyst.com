@@ -1,5 +1,6 @@
 import {
   type Affine,
+  affineStretch,
   invertAffine,
   multiplyAffine,
   translateAffine,
@@ -18,6 +19,7 @@ import {
   opaqueStyle,
   rgbaOfColor,
 } from '../render/drawing';
+import type { Face } from '../render/face-pages';
 import { builtInTile } from '../render/pattern';
 import { patternPlace } from '../style/paint';
 import { artTile, strokeStyle } from './paint';
@@ -54,15 +56,6 @@ export function placeTransform(placement: Placement, image: Size): Affine {
     (placement.x + placement.width / 2) * image.width,
     (placement.y + placement.height / 2) * image.height,
   ];
-}
-
-/** How far a transform stretches a length at most (its largest singular value). */
-export function stretchOf([a, b, c, d]: Affine): number {
-  const sum = a * a + b * b + c * c + d * d;
-  const det = a * d - b * c;
-  return Math.sqrt(
-    (sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2,
-  );
 }
 
 /** The points a trace runs through, its curves' handles too: what bounds it. */
@@ -284,7 +277,7 @@ function strokeBox(mark: VectorMark, stroke: VectorStroke, transform: Affine) {
   return boxAround(
     tracedPoints(mark.trace),
     transform,
-    strokeReach(stroke) * stretchOf(transform) + 2,
+    strokeReach(stroke) * affineStretch(transform) + 2,
   );
 }
 
@@ -341,10 +334,21 @@ function strokeMark(
   if (drawn) sink.paint(drawn, paint);
 }
 
+/** The 3D faces `marks` begin with (`VectorMark.face`), as a sink takes them together. */
+function facesOf(marks: readonly VectorMark[]): Face[] {
+  const faces: Face[] = [];
+  for (const { face, fill, stroke } of marks) {
+    if (!face || fill.type !== 'color') break;
+    faces.push({ loops: face, color: fill.color, hair: stroke?.width ?? 0 });
+  }
+  return faces;
+}
+
 /**
  * A layer's marks (in pixels of its place, drawn through `transform`) to
- * `sink`, bottom first, as `paintMarks` paints them: a run of one
- * appearance entry's marks laid on as one, at its opacity and blend, moved.
+ * `sink`, bottom first, as `paintMarks` paints them: a 3D object's faces
+ * together where the sink takes them so, a run of one appearance entry's
+ * marks laid on as one, at its opacity and blend, moved.
  */
 export function drawMarks(
   sink: DrawSink,
@@ -352,7 +356,10 @@ export function drawMarks(
   marks: readonly VectorMark[],
   transform: Affine,
 ) {
-  for (const run of markRuns(marks)) {
+  const faces = facesOf(marks);
+  const together = faces.length > 0 && sink.faces(faces, transform);
+  const rest = together ? marks.slice(faces.length) : marks;
+  for (const run of markRuns(rest)) {
     const { mix } = run;
     if (!mix) {
       for (const mark of run.marks) drawMark(sink, cover, mark, transform);

@@ -329,9 +329,20 @@ test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit en
   for (const name of Object.keys(DRAWN_OTHERWISE)) {
     expect(apart[`gpu ${name}`], name).toBeDefined();
   }
+  // A 3D object's faces drawn many to a page against each drawn alone,
+  // whole: where a canvas lays an edge's sample over the line or not may
+  // turn on its place on the canvas, in this share of the pixels at the
+  // most (docs/build/items/E-22.md); a cell a pixel off is in many more.
+  expect(Object.keys(apart).filter((key) => key.startsWith('alone '))).toEqual([
+    'alone shape 3D star revolved',
+    'alone shape 3D beveled both sides, twisted',
+    'alone shape 3D inflated, small',
+  ]);
   for (const [drawn, levels] of Object.entries(apart)) {
     if (drawn.startsWith('gpu ')) {
       expect.soft(levels, drawn).toBeLessThanOrEqual(255 / 4096);
+    } else if (drawn.startsWith('alone ')) {
+      expect.soft(levels, drawn).toBeLessThanOrEqual(0.002);
     } else if (
       !DRAWN_OTHERWISE[drawn.slice('8-bit '.length)] &&
       heldToEightBit('drawing')

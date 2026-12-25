@@ -5,6 +5,7 @@ import {
   type Painted,
   paintedStroke,
 } from '../../brush/paint';
+import type { Affine } from '../../core/affine';
 import type { BlendMode } from '../../core/blend-modes';
 import type { BrushBlend, Stroke } from '../../core/types';
 import {
@@ -15,9 +16,11 @@ import {
   type DrawPaint,
   type DrawSink,
 } from '../drawing';
+import type { Face } from '../face-pages';
 import { blendPictures } from './blend';
 import { boxBlurPicture } from './blur';
 import { dabsPicture } from './dabs';
+import { layFaces, laysFaces } from './faces';
 import { type GatherPass, runGatherPass } from './gather';
 import { freeformPicture, patternPicture, planePicture } from './paint';
 import {
@@ -170,6 +173,8 @@ export function clearPicture(
 export class GpuDrawing implements DrawSink {
   /** What is drawn so far, the innermost group last. */
   private readonly drawn: Picture[];
+  /** Those of them nothing is on yet. */
+  private readonly clear = new Set<Picture>();
 
   /** With `from`, drawing goes on over a copy of it (a paint layer's strokes so far). */
   constructor(
@@ -178,9 +183,16 @@ export class GpuDrawing implements DrawSink {
     readonly height: number,
     from?: Picture,
   ) {
-    this.drawn = [
-      from ? copyOfPicture(device, from) : clearPicture(device, width, height),
-    ];
+    this.drawn = [];
+    if (from) this.drawn.push(copyOfPicture(device, from));
+    else this.begin();
+  }
+
+  /** A clear picture to draw on, over what is drawn so far. */
+  private begin() {
+    const picture = clearPicture(this.device, this.width, this.height);
+    this.drawn.push(picture);
+    this.clear.add(picture);
   }
 
   private get top(): Picture {
@@ -274,6 +286,7 @@ export class GpuDrawing implements DrawSink {
       { ox: x0, oy: y0, sx: x0 - box.x, sy: y0 - box.y, ...values },
     );
     copyInto(device, part, this.top, x0, y0);
+    this.clear.delete(this.top);
     closePicture(device, part);
   }
 
@@ -291,6 +304,13 @@ export class GpuDrawing implements DrawSink {
     });
     closePicture(device, shape);
     if (painted) closePicture(device, painted);
+  }
+
+  faces(faces: readonly Face[], transform: Affine) {
+    const { device, top } = this;
+    if (!laysFaces(device)) return false;
+    layFaces(device, top, this.clear.delete(top), faces, transform);
+    return true;
   }
 
   erase(cover: Coverage, blur = 0) {
@@ -361,6 +381,7 @@ export class GpuDrawing implements DrawSink {
     const { device } = this;
     const part = pictureOfFloats(device, box.width, box.height, pixels);
     copyInto(device, part, this.top, box.x, box.y);
+    this.clear.delete(this.top);
     closePicture(device, part);
   }
 
@@ -390,7 +411,7 @@ export class GpuDrawing implements DrawSink {
 
   group(opacity: number, blend: BlendMode, draw: () => void) {
     const { device } = this;
-    this.drawn.push(clearPicture(device, this.width, this.height));
+    this.begin();
     try {
       draw();
     } finally {

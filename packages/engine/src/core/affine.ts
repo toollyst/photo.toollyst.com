@@ -123,3 +123,12 @@ export function decomposeAffine(
   if (Math.abs(dot) > 1e-6 || m[0] * m[3] - m[1] * m[2] < 0) return null;
   return { rotation: Math.atan2(m[1], m[0]), sx, sy };
 }
+
+/** How far `m` stretches a length at the most (its largest singular value). */
+export function affineStretch([a, b, c, d]: Affine): number {
+  const sum = a * a + b * b + c * c + d * d;
+  const det = a * d - b * c;
+  return Math.sqrt(
+    (sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2,
+  );
+}

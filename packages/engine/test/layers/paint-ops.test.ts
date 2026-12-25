@@ -123,4 +123,46 @@ describe('drawMarks', () => {
     ]);
     expect(said.map((each) => each[0])).toEqual(['paint', 'paint']);
   });
+
+  it('says a 3D object’s faces together where the sink takes them so, and what is on them after', () => {
+    const loop = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+    ];
+    const face = (color: string): VectorMark => ({
+      trace: square,
+      fill: { type: 'color', color },
+      fillRule: 'evenodd',
+      stroke: { color, width: 0.5, join: 'round' },
+      face: [loop],
+    });
+    const artwork: VectorMark = {
+      trace: square,
+      fill: { type: 'color', color: '#ffffff' },
+      clip: square,
+    };
+    const marks = [face('#102030'), face('#405060'), artwork];
+    const said = (together: boolean) => {
+      const out: unknown[] = [];
+      const sink = {
+        faces: (faces: unknown) => {
+          if (together) out.push(faces);
+          return together;
+        },
+        paint: (drawn: { canvas: string[] }) => out.push(drawn.canvas),
+      } as unknown as DrawSink;
+      drawMarks(sink, cover, marks, IDENTITY_AFFINE);
+      return out;
+    };
+    const [faces, ...rest] = said(true);
+    expect(faces).toEqual([
+      { loops: [loop], color: '#102030', hair: 0.5 },
+      { loops: [loop], color: '#405060', hair: 0.5 },
+    ]);
+    expect(rest).toHaveLength(1);
+    // One by one: each its fill and its hair.
+    expect(said(false)).toHaveLength(5);
+    expect(said(false).at(-1)).toEqual(rest[0]);
+  });
 });

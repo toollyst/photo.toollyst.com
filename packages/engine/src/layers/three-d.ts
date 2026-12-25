@@ -441,6 +441,7 @@ export function threeDMarks(
         fill: { type: 'color', color },
         fillRule: 'evenodd',
         stroke: { color, width: FACE_SEAM, join: 'round' },
+        face: loops,
       }),
     ),
     ...(front ? mappedArt(values, front, art) : []),

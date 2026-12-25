@@ -7,6 +7,7 @@ import { paintStopValues } from '../core/paint-geometry';
 import type { BrushBlend, Stroke } from '../core/types';
 import type { GradientPlane } from '../core/vector-gradient';
 import { createCanvas } from './canvas';
+import type { Face } from './face-pages';
 
 /*
  * Worker only. A drawing layer (a shape, a path, text, brush strokes) as
@@ -69,6 +70,13 @@ export interface DrawSink {
    * far enough past what it covers for the blur to fade out in it.
    */
   paint(cover: Coverage, paint: DrawPaint, blur?: number): void;
+  /**
+   * A 3D object's `faces`, each over the ones before it, drawn through
+   * `transform` to the picture's pixels: many at once (`face-pages.ts`).
+   * False when this sink lays them one by one: whoever draws them then
+   * says each, its fill and its hair painted apart.
+   */
+  faces(faces: readonly Face[], transform: Affine): boolean;
   /** What is drawn taken away where `cover` covers (softened by `blur`, as `paint`). */
   erase(cover: Coverage, blur?: number): void;
   /**

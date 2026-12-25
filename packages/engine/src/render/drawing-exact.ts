@@ -1,6 +1,8 @@
 import { layStrokeOnFloats, type Painted, paintedStroke } from '../brush/paint';
+import type { Affine } from '../core/affine';
 import type { BlendMode } from '../core/blend-modes';
 import { boxBlur } from '../core/box-blur';
+import { CELL_NUMBERS } from '../core/cell-pages';
 import { freeformAt } from '../core/freeform-gradient';
 import { paintAt } from '../core/paint-geometry';
 import type { BrushBlend, Stroke } from '../core/types';
@@ -12,8 +14,10 @@ import {
   type Drawing,
   type DrawPaint,
   type DrawSink,
+  rgbaOfColor,
 } from './drawing';
 import { exactMapped } from './exact';
+import { drawFacePages, type Face } from './face-pages';
 import { meshOf } from './gpu/resample';
 import { exactPattern, over } from './style-exact';
 
@@ -153,6 +157,30 @@ export class ExactDrawing implements DrawSink {
 
   paint(cover: Coverage, paint: DrawPaint, blur = 0) {
     this.lay(cover, this.alphaOf(cover, blur), this.paintOf(cover, paint));
+  }
+
+  /** From the pages the GPU's drawing reads, each cell's coverage laid as `paint` lays one. */
+  faces(faces: readonly Face[], transform: Affine) {
+    const { width, height } = this;
+    drawFacePages(faces, transform, { width, height }, (page) => {
+      const bytes = this.bytesOf({ ...page, x: 0, y: 0 });
+      for (let cell = page.from; cell < page.to; cell++) {
+        const at = cell * CELL_NUMBERS;
+        const [x, y, w, h, across, down, face] = page.cells.slice(at, at + 7);
+        const alpha = new Float32Array(w * h);
+        for (let p = 0; p < alpha.length; p++) {
+          const q = (down + Math.floor(p / w)) * page.width + across + (p % w);
+          alpha[p] = bytes[q * 4 + 3] / 255;
+        }
+        const color = rgbaOfColor(faces[face].color);
+        this.lay(
+          { canvas: page.canvas, x, y, width: w, height: h },
+          alpha,
+          () => color,
+        );
+      }
+    });
+    return true;
   }
 
   erase(cover: Coverage, blur = 0) {

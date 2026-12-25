@@ -73,6 +73,32 @@ test('the retouching rows each have something to do', async ({ page }) => {
   }
 });
 
+test('the rows of 3D objects, patterns and graphs each have something to do', async ({
+  page,
+}) => {
+  // One of them has 96,000 faces, and there is no GPU here.
+  test.setTimeout(120_000);
+  type Heavy = { name: string; kind: string; given: object };
+  const { heavy } = await gate<{ heavy: Heavy[] }>(
+    page,
+    'performance-plan',
+    {},
+  );
+  const rows = heavy.filter(({ name }) => /^3D |100%$|^graph /.test(name));
+  expect(rows).toHaveLength(13);
+  for (const { name, kind, given } of rows) {
+    const { passthrough } = await gate<Row>(page, 'performance-layer', {
+      kind,
+      engine: 'gpu',
+      runs: 1,
+      given,
+      width: 240,
+      height: 160,
+    });
+    expect(passthrough, name).toBe(false);
+  }
+});
+
 test('each run paints every stroke again', async ({ page }) => {
   for (const kind of ['heal', 'clone', 'dodge', 'paint', 'liquify']) {
     const { strokes, passthrough } = await row(page, kind);
