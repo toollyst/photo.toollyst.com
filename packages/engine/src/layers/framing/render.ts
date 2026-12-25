@@ -15,7 +15,7 @@ export const renderFraming: LayerRenderer<typeof framing.props> = async (
   props,
   context,
 ) => {
-  const mask = await cachedSubjectMask(input, context.status);
+  const mask = await cachedSubjectMask(input, context.status, context.asker);
   const box = subjectBox(mask) ?? FULL_RECT;
   const frame = frameAround(input, box, {
     aspect: parseAspect(props.aspect),

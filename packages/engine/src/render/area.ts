@@ -24,6 +24,7 @@ import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
 import { changeWithin } from '../selection/within';
 import type { Alpha } from '../style/alpha';
+import { APART, type Asker, lookingAt } from './answering';
 import {
   type EdgeJob,
   edgeName,
@@ -95,6 +96,8 @@ export type AreaSources = {
    * it (`MaskSources.clip`): the caller's to close; null when it is missing.
    */
   clip?(id: string): Promise<ImageBitmap | null>;
+  /** In a layer's live mask, who asks a model of what its shapes look at (`answering.ts`). */
+  asker?: Asker;
   status: RenderContext['status'];
   /**
    * The name of the picture it is on: by it, what is worked out of an edge
@@ -117,14 +120,17 @@ async function clipped(sources: AreaSources, id: string): Promise<ImageBitmap> {
   return drawn;
 }
 
-/** Runs `use` on what a shape or change looks at (`SampledJob`). */
+/** Runs `use` on what a shape or change looks at (`SampledJob`), with who asks a model of that. */
 async function sampled<T>(
   shape: SampledJob,
   picture: ImageBitmap,
   sources: AreaSources,
-  use: (pixels: ImageBitmap) => Promise<T>,
+  use: (pixels: ImageBitmap, asker?: Asker) => Promise<T>,
 ): Promise<T> {
-  if (shape.own && sources.own) return use(sources.own);
+  const { asker } = sources;
+  if (shape.own && sources.own) {
+    return use(sources.own, asker && lookingAt(asker, asker.own ?? APART));
+  }
   if (shape.under) return sources.under(shape.under, use);
   const alone = shape.clip
     ? await clipped(sources, shape.clip)
@@ -132,7 +138,10 @@ async function sampled<T>(
       ? await sources.layer(shape.jobs)
       : null;
   try {
-    return await use(alone ?? picture);
+    return await use(
+      alone ?? picture,
+      shape.clip ? lookingAt(asker, { saw: 'layer', of: shape.clip }) : asker,
+    );
   } finally {
     if (alone) letGoOf(alone);
   }
@@ -299,22 +308,22 @@ async function shapeCanvas(
       return canvas;
     }
     case 'subject': {
-      const mask = await sampled(shape, picture, sources, (pixels) =>
-        cachedSubjectMask(pixels, sources.status),
+      const mask = await sampled(shape, picture, sources, (pixels, asker) =>
+        cachedSubjectMask(pixels, sources.status, asker),
       );
       return maskCanvas(mask, width, height);
     }
     case 'sky': {
-      const mask = await sampled(shape, picture, sources, (pixels) =>
-        cachedSkyMask(pixels, sources.status),
+      const mask = await sampled(shape, picture, sources, (pixels, asker) =>
+        cachedSkyMask(pixels, sources.status, asker),
       );
       return maskCanvas(mask, width, height);
     }
     case 'object': {
       const { at, rect } = shape;
       if (at && isOn(at)) {
-        const found = await sampled(shape, picture, sources, (pixels) =>
-          cachedObjectAt(pixels, at, sources.status),
+        const found = await sampled(shape, picture, sources, (pixels, asker) =>
+          cachedObjectAt(pixels, at, sources.status, asker),
         );
         const { mask } = answerOf(found, shape.take);
         return gridCanvas({ ...found, data: mask }, width, height, found.view);
@@ -322,14 +331,14 @@ async function shapeCanvas(
       // Pressed where a crop cut it off: what is left of the box it was in.
       const box = at ? onPicture(rect) : rect;
       if (!box) return canvas;
-      const mask = await sampled(shape, picture, sources, (pixels) =>
-        cachedObjectMask(pixels, box, shape.strokes, sources.status),
+      const mask = await sampled(shape, picture, sources, (pixels, asker) =>
+        cachedObjectMask(pixels, box, shape.strokes, sources.status, asker),
       );
       return gridCanvas(mask, width, height, mask.view);
     }
     case 'depth': {
-      const depth = await sampled(shape, picture, sources, (pixels) =>
-        cachedDepth(pixels, sources.status),
+      const depth = await sampled(shape, picture, sources, (pixels, asker) =>
+        cachedDepth(pixels, sources.status, asker),
       );
       return gridCanvas(
         {
@@ -345,7 +354,7 @@ async function shapeCanvas(
         shape,
         picture,
         sources,
-        (pixels) => cachedPeople(pixels, sources.status),
+        (pixels, asker) => cachedPeople(pixels, sources.status, asker),
       );
       // Teeth are told by their color, on the picture itself.
       const data = shape.parts.includes('teeth')

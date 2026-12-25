@@ -130,7 +130,7 @@ async function blurByDepth(
   context: RenderContext,
 ) {
   const { width, height } = input;
-  const depth = await cachedDepth(input, context.status);
+  const depth = await cachedDepth(input, context.status, context.asker);
   context.status('Blurring by depth…');
   const short = Math.min(width, height);
   const radius = (short * props.radius) / 100;

@@ -12,8 +12,10 @@ import {
   pointView,
   strokePoints,
 } from '../selection/objects';
-import { answerKey } from './model-answers';
+import { type Asker, answered, digestOf, type Question } from './answering';
+import { answerKey, rememberedOf } from './model-answers';
 import { imagenetPlanes } from './model-input';
+import { pixelsHash, planesKept } from './model-pictures';
 import { onnxSession } from './onnx';
 
 /*
@@ -32,6 +34,9 @@ const SIDE = 1024;
 /** The model's graphs, by their file in the catalog entry. */
 const ENCODER = 0;
 const DECODER = 2;
+
+const MISSING_MODEL =
+  'Couldn’t load the object model. Check your connection and try again.';
 
 /** What the encoder found, by output name. */
 type Embeddings = Record<
@@ -52,9 +57,7 @@ export type ObjectMask = {
 };
 
 const failed = () => {
-  throw new Error(
-    'Couldn’t load the object model. Check your connection and try again.',
-  );
+  throw new Error(MISSING_MODEL);
 };
 
 async function embeddingsOf(
@@ -81,34 +84,15 @@ async function embeddingsOf(
   });
 }
 
-const looked = new WeakMap<object, Map<string, Promise<Embeddings>>>();
-const found = new WeakMap<object, Map<string, Promise<ObjectMask>>>();
-
-/** What is known of `input` by `key`, worked out the first time; not kept when that fails. */
-function remembered<T>(
-  known: WeakMap<object, Map<string, Promise<T>>>,
-  input: ImageBitmap,
-  key: string,
-  work: () => Promise<T>,
-): Promise<T> {
-  const of = answerKey(input);
-  const all = known.get(of) ?? new Map<string, Promise<T>>();
-  known.set(of, all);
-  let pending = all.get(key);
-  if (!pending) {
-    pending = work();
-    all.set(key, pending);
-    pending.catch(() => all.delete(key));
-  }
-  return pending;
-}
+const looked = rememberedOf<Embeddings>('objects');
+const found = rememberedOf<ObjectMask>('objects');
 
 const cachedEmbeddings = (
   input: ImageBitmap,
   view: Rect,
   status: RenderContext['status'],
 ): Promise<Embeddings> =>
-  remembered(looked, input, JSON.stringify(view), () =>
+  looked.of(input, JSON.stringify(view), () =>
     embeddingsOf(input, view, status),
   );
 
@@ -236,7 +220,7 @@ async function objectAt(
   return objectAnswers(logits, scores, width, height, view);
 }
 
-const atPoints = new WeakMap<object, Map<string, Promise<ObjectAnswers>>>();
+const atPoints = rememberedOf<ObjectAnswers>('objects');
 /** The last point only passed, by picture. */
 const passed = new WeakMap<
   object,
@@ -245,19 +229,65 @@ const passed = new WeakMap<
 
 const pointKey = (at: { x: number; y: number }) => JSON.stringify([at.x, at.y]);
 
-/** What is at a point, remembered for this input: what a selection is of. */
-export const cachedObjectAt = (
+/** What is asked about, besides the picture. */
+async function questionOf(
+  kind: string,
+  input: ImageBitmap,
+  asked: unknown,
+): Promise<Question> {
+  const ask = await digestOf(asked);
+  return {
+    kind,
+    item: 'objects',
+    ask,
+    named: ask,
+    on: input,
+    hash: () => pixelsHash(input),
+    missing: MISSING_MODEL,
+  };
+}
+
+/** How what is at a point is kept. */
+const THINGS = planesKept<ObjectAnswers>({
+  to: ({ masks, ...about }) => ({
+    about,
+    planes: Object.fromEntries(masks.map((mask, i) => [i, mask])),
+  }),
+  from({ about, planes }) {
+    const answers = about as Omit<ObjectAnswers, 'masks'>;
+    const { width, height, boxes, view } = answers;
+    const masks = boxes.flatMap((_, i) => {
+      const mask = planes[i];
+      return mask instanceof Uint8ClampedArray && mask.length === width * height
+        ? [mask]
+        : [];
+    });
+    if (!view || !masks.length || masks.length !== boxes.length) {
+      throw new Error('not of a thing');
+    }
+    return { ...answers, masks };
+  },
+});
+
+/** What is at a point, remembered for this input, and kept with the photo of the step that asks: what a selection is of. */
+export async function cachedObjectAt(
   input: ImageBitmap,
   at: { x: number; y: number },
   status: RenderContext['status'],
-): Promise<ObjectAnswers> =>
-  remembered(atPoints, input, pointKey(at), () => {
-    // Pressed where it was passed: what was shown there is what is selected.
-    const last = passed.get(answerKey(input));
-    return last?.key === pointKey(at)
-      ? last.answers
-      : objectAt(input, at, status);
-  });
+  asker?: Asker,
+): Promise<ObjectAnswers> {
+  const find = () =>
+    atPoints.of(input, pointKey(at), () => {
+      // Pressed where it was passed: what was shown there is what is selected.
+      const last = passed.get(answerKey(input));
+      return last?.key === pointKey(at)
+        ? last.answers
+        : objectAt(input, at, status);
+    });
+  if (!asker) return find();
+  const question = await questionOf('thing', input, [at.x, at.y]);
+  return answered(question, asker, THINGS, find);
+}
 
 /** What is at a point only passed, on the way to a press: the last one alone is kept. */
 export function passedObjectAt(
@@ -267,7 +297,7 @@ export function passedObjectAt(
 ): Promise<ObjectAnswers> {
   const of = answerKey(input);
   const key = pointKey(at);
-  const known = atPoints.get(of)?.get(key);
+  const known = atPoints.get(input, key);
   if (known) return known;
   const last = passed.get(of);
   if (last?.key === key) return last.answers;
@@ -279,13 +309,31 @@ export function passedObjectAt(
   return answers;
 }
 
-/** The thing in `rect` (and under `strokes`), remembered for this input and ask. */
-export const cachedObjectMask = (
+/** How the thing in a box is kept. */
+const OBJECTS = planesKept<ObjectMask>({
+  to: ({ data, ...about }) => ({ about, planes: { data } }),
+  from({ about, planes: { data } }) {
+    const { width, height, view } = about as ObjectMask;
+    const isIt = data instanceof Float32Array && data.length === width * height;
+    if (!isIt || !view) throw new Error('not of a thing');
+    return { width, height, view, data };
+  },
+});
+
+/** The thing in `rect` (and under `strokes`), remembered for this input and ask, and kept with the photo of the step that asks. */
+export async function cachedObjectMask(
   input: ImageBitmap,
   rect: Rect,
   strokes: readonly Stroke[] | undefined,
   status: RenderContext['status'],
-): Promise<ObjectMask> =>
-  remembered(found, input, JSON.stringify([rect, strokes ?? []]), () =>
-    objectMask(input, rect, strokes, status),
-  );
+  asker?: Asker,
+): Promise<ObjectMask> {
+  const asked = [rect, strokes ?? []];
+  const find = () =>
+    found.of(input, JSON.stringify(asked), () =>
+      objectMask(input, rect, strokes, status),
+    );
+  if (!asker) return find();
+  const question = await questionOf('object', input, asked);
+  return answered(question, asker, OBJECTS, find);
+}

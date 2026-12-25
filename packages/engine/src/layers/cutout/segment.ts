@@ -6,9 +6,11 @@ import {
 } from '../../core/subject';
 import type { Rect } from '../../core/types';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
+import { type Asker, answered } from '../../render/answering';
 import { createCanvas } from '../../render/canvas';
-import { answerKey } from '../../render/model-answers';
+import { rememberedOf } from '../../render/model-answers';
 import { imagenetPlanes } from '../../render/model-input';
+import { pixelsHash, planesKept } from '../../render/model-pictures';
 import { onnxSession } from '../../render/onnx';
 import type { RenderContext } from '../define';
 
@@ -33,6 +35,9 @@ const RUNS: Record<string, { size: number; output: 'logits' | 'scores' }> = {
 /** The most the models' square stretches what they look at: as they were trained. */
 const STRETCH = 2;
 
+const MISSING_MODEL =
+  'Couldn’t load the background remover. Check your connection and try again.';
+
 /**
  * How likely each pixel belongs to the subject, 0–1, on a grid (`size`
  * across, `rows` down) over the part of the picture the model looked at (`view`).
@@ -49,9 +54,7 @@ async function subjectMask(
     status,
     'Loading the background remover…',
   ).catch(() => {
-    throw new Error(
-      'Couldn’t load the background remover. Check your connection and try again.',
-    );
+    throw new Error(MISSING_MODEL);
   });
   const run = RUNS[model];
   if (!run) throw new Error('This background remover is not supported.');
@@ -99,27 +102,58 @@ async function subjectMask(
 }
 
 /** The model runs once per input, whichever layer asks: a cutout or a mask. */
-const masks = new WeakMap<object, Promise<SubjectMask>>();
+const masks = rememberedOf<SubjectMask>('cutout');
 
-/** `subjectMask`, remembered for this input (or the picture it shows: `answerKey`). */
+/** How a grid over a view of the picture is kept (the sky's too). */
+export const MASKS = planesKept<SubjectMask>({
+  to({ data, detail, ...grid }) {
+    const planes: Record<string, Float32Array> = { data };
+    if (!detail) return { about: grid, planes };
+    const { data: fine, ...part } = detail;
+    planes.fine = Float32Array.from(fine);
+    return { about: { ...grid, detail: part }, planes };
+  },
+  from({ about, planes: { data, fine } }) {
+    const { detail, ...grid } = about as SubjectMask;
+    const { size, rows = size } = grid;
+    const isFull = (
+      plane: Float32Array | Uint8ClampedArray | undefined,
+      cells: number,
+    ): plane is Float32Array =>
+      plane instanceof Float32Array && plane.length === cells;
+    if (!isFull(data, size * rows)) throw new Error('not a mask');
+    if (!detail) return { ...grid, data };
+    if (!isFull(fine, detail.size * detail.rows)) {
+      throw new Error('not a mask');
+    }
+    return { ...grid, data, detail: { ...detail, data: fine } };
+  },
+});
+
+/** `subjectMask`, remembered for this input (or the picture it shows: `answerKey`), and kept with the photo of the step that asks. */
 export function cachedSubjectMask(
   input: ImageBitmap,
   status: RenderContext['status'],
+  asker?: Asker,
 ): Promise<SubjectMask> {
-  const key = answerKey(input);
-  let pending = masks.get(key);
-  if (!pending) {
-    pending = subjectMask(input, status);
-    masks.set(key, pending);
-    // A failed attempt shouldn't stick to this input.
-    pending.catch(() => masks.delete(key));
-  }
-  return pending;
+  const find = () => masks.of(input, '', () => subjectMask(input, status));
+  if (!asker) return find();
+  return answered(
+    {
+      kind: 'subject',
+      item: 'cutout',
+      on: input,
+      hash: () => pixelsHash(input),
+      missing: MISSING_MODEL,
+    },
+    asker,
+    MASKS,
+    find,
+  );
 }
 
 /** The answer `cachedSubjectMask` keeps for this picture, if the model has looked at it. */
-export const keptSubjectMask = (picture: object) =>
-  masks.get(answerKey(picture));
+export const keptSubjectMask = (picture: object) => masks.get(picture);
 
 /** Cells as the alpha of a `size` × `rows` canvas. */
 function cellsCanvas(size: number, rows: number, data: ArrayLike<number>) {

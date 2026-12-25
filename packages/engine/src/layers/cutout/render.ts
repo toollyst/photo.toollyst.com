@@ -111,7 +111,7 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
   context,
 ) => {
   // Changing the background or edges reuses the model's mask.
-  const mask = await cachedSubjectMask(input, context.status);
+  const mask = await cachedSubjectMask(input, context.status, context.asker);
   const { width, height } = input;
 
   // Scale the model's mask up to the photo, then shape its edge at full size.

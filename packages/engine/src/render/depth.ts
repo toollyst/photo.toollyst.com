@@ -1,8 +1,10 @@
 import type { RenderContext } from '../layers/define';
 import { DEPTH_ANYTHING_V2_SMALL } from '../models/catalog';
 import { type DepthMap, normalizeDepth } from '../selection/depth';
-import { answerKey } from './model-answers';
+import { type Asker, answered } from './answering';
+import { rememberedOf } from './model-answers';
 import { imagenetPlanes } from './model-input';
+import { pixelsHash, planesKept } from './model-pictures';
 import { onnxSession } from './onnx';
 
 /*
@@ -17,6 +19,9 @@ const SHORT = 518;
 const PATCH = 14;
 /** The longer side at most, for a very long picture. */
 const LONG = SHORT * 3;
+
+const MISSING_MODEL =
+  'Couldn’t load the depth model. Check your connection and try again.';
 
 /**
  * The copy's size for a picture: SHORT on its shorter side, or LONG on its
@@ -45,9 +50,7 @@ async function depthMap(
     status,
     'Loading the depth model…',
   ).catch(() => {
-    throw new Error(
-      'Couldn’t load the depth model. Check your connection and try again.',
-    );
+    throw new Error(MISSING_MODEL);
   });
   if (model !== DEPTH_ANYTHING_V2_SMALL.id) {
     throw new Error('This depth model is not supported.');
@@ -69,19 +72,38 @@ async function depthMap(
   };
 }
 
-const maps = new WeakMap<object, Promise<DepthMap>>();
+const maps = rememberedOf<DepthMap>('depth');
 
-/** The picture's depth, remembered for this input. */
+/** How a depth is kept. */
+const MAPS = planesKept<DepthMap>({
+  to: ({ data, ...size }) => ({ about: size, planes: { data } }),
+  from({ about, planes: { data } }) {
+    const { width, height } = about as DepthMap;
+    if (!(data instanceof Float32Array) || data.length !== width * height) {
+      throw new Error('not a depth');
+    }
+    return { width, height, data };
+  },
+});
+
+/** The picture's depth, remembered for this input, and kept with the photo of the step that asks. */
 export function cachedDepth(
   input: ImageBitmap,
   status: RenderContext['status'],
+  asker?: Asker,
 ): Promise<DepthMap> {
-  const key = answerKey(input);
-  let pending = maps.get(key);
-  if (!pending) {
-    pending = depthMap(input, status);
-    maps.set(key, pending);
-    pending.catch(() => maps.delete(key));
-  }
-  return pending;
+  const find = () => maps.of(input, '', () => depthMap(input, status));
+  if (!asker) return find();
+  return answered(
+    {
+      kind: 'depth',
+      item: 'depth',
+      on: input,
+      hash: () => pixelsHash(input),
+      missing: MISSING_MODEL,
+    },
+    asker,
+    MAPS,
+    find,
+  );
 }

@@ -178,7 +178,11 @@ export async function maskShape(
     case 'background': {
       const mask = sources.subject
         ? await sources.subject()
-        : await cachedSubjectMask(sources.seen ?? (await pixels()), status);
+        : await cachedSubjectMask(
+            sources.seen ?? (await pixels()),
+            status,
+            asker,
+          );
       canvas = maskCanvas(mask, width, height);
       const own = canvas.getContext('2d');
       if (!own) throw new Error('Canvas is not available.');
@@ -193,6 +197,7 @@ export async function maskShape(
         under: (_jobs, use) => use(seen),
         own: sources.own,
         clip: sources.clip,
+        asker,
         status,
       });
       break;

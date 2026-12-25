@@ -15,6 +15,7 @@ export const renderDecontaminate: LayerRenderer<
     input,
     context.status,
     { clip: context.layer, asset: context.asset },
+    context.asker,
   );
   if (!mask) return input;
   const maskContext = mask.getContext('2d');

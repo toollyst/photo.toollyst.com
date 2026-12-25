@@ -63,6 +63,7 @@ export const renderPatch: LayerRenderer<typeof patch.props> = async (
       clip: context.layer,
       asset: context.asset,
     },
+    context.asker,
   );
   if (!mask) return out;
   const maskContext = mask.getContext('2d');

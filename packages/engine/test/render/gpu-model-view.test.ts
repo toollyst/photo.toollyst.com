@@ -45,6 +45,7 @@ vi.mock('../../src/render/model-input', () => ({
 vi.mock('../../src/render/onnx', async () => {
   const { U2NETP: model } = await import('../../src/models/catalog');
   return {
+    whenForgotten: () => {},
     onnxSession: async () => ({
       ort: {
         Tensor: class {

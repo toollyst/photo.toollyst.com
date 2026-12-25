@@ -167,10 +167,18 @@ export function onnxSession(
 export const findPeopleAt = (image: ImageBitmap) =>
   ask<PeopleFound>((id) => ({ id, type: 'people', image }), [image]);
 
+const forgotten = new Map<string, (() => void)[]>();
+
+/** Calls `listener` whenever an item's model is removed or updated: what it answered is another model's now. */
+export function whenForgotten(item: string, listener: () => void) {
+  forgotten.set(item, [...(forgotten.get(item) ?? []), listener]);
+}
+
 /** Forgets what an item's model takes: it was removed or updated. */
 export function forgetSessions(item: string) {
   names.delete(item);
   for (const key of [...sessions.keys()]) {
     if (key.startsWith(`${item}#`)) sessions.delete(key);
   }
+  for (const listener of forgotten.get(item) ?? []) listener();
 }

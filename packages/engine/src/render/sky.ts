@@ -1,11 +1,13 @@
 import { FULL_RECT } from '../core/geometry';
 import { modelView } from '../core/model-view';
-import type { SubjectMask } from '../layers/cutout/segment';
+import { MASKS, type SubjectMask } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { SKYSEG } from '../models/catalog';
 import { cleanSky } from '../selection/sky';
-import { answerKey } from './model-answers';
+import { type Asker, answered } from './answering';
+import { rememberedOf } from './model-answers';
 import { imagenetPlanes } from './model-input';
+import { pixelsHash } from './model-pictures';
 import { onnxSession } from './onnx';
 
 /*
@@ -21,6 +23,9 @@ const SIZE = 320;
 /** The most the model's square stretches what it looks at: as it was trained. */
 const STRETCH = 2;
 
+const MISSING_MODEL =
+  'Couldn’t load the sky model. Check your connection and try again.';
+
 async function skyMask(
   input: ImageBitmap,
   status: RenderContext['status'],
@@ -30,9 +35,7 @@ async function skyMask(
     status,
     'Loading the sky model…',
   ).catch(() => {
-    throw new Error(
-      'Couldn’t load the sky model. Check your connection and try again.',
-    );
+    throw new Error(MISSING_MODEL);
   });
   if (model !== SKYSEG.id) throw new Error('This sky model is not supported.');
   status('Finding the sky…');
@@ -61,19 +64,26 @@ async function skyMask(
   };
 }
 
-const masks = new WeakMap<object, Promise<SubjectMask>>();
+const masks = rememberedOf<SubjectMask>('sky');
 
-/** The sky's likelihood on a square grid, remembered for this input. */
+/** The sky's likelihood on a square grid, remembered for this input, and kept with the photo of the step that asks. */
 export function cachedSkyMask(
   input: ImageBitmap,
   status: RenderContext['status'],
+  asker?: Asker,
 ): Promise<SubjectMask> {
-  const key = answerKey(input);
-  let pending = masks.get(key);
-  if (!pending) {
-    pending = skyMask(input, status);
-    masks.set(key, pending);
-    pending.catch(() => masks.delete(key));
-  }
-  return pending;
+  const find = () => masks.of(input, '', () => skyMask(input, status));
+  if (!asker) return find();
+  return answered(
+    {
+      kind: 'sky',
+      item: 'sky',
+      on: input,
+      hash: () => pixelsHash(input),
+      missing: MISSING_MODEL,
+    },
+    asker,
+    MASKS,
+    find,
+  );
 }
