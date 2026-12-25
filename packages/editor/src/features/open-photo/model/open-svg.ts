@@ -121,7 +121,7 @@ export async function openSvg(svg: {
   const canvas = svgCanvas(drawing);
   const photo = await openClearPhoto(canvas, name);
   const assets = svgAssets(picturesIn(drawing), svg.from);
-  const made = usePhotoStore.getState().edit(photo.id, (now) =>
+  const made = usePhotoStore.getState().openWith(photo.id, (now) =>
     importSvgLayers(now, drawing, {
       frame: { width: now.source.width, height: now.source.height },
       name,

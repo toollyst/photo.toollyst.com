@@ -6,6 +6,7 @@ import {
   lastPick,
   type PickMade,
   pickFlow,
+  wentTo,
 } from '@photo/doc';
 import {
   type Area,
@@ -20,6 +21,7 @@ import { create } from 'zustand';
 import {
   areaAnswer,
   areaBytes,
+  historyOf,
   type Photo,
   photoPorts,
   usePhotoStore,
@@ -95,22 +97,12 @@ const say = (now: Job, stage: Finding['stage']) => {
   useFinding.setState({ now: { photoId, thing, stage } });
 };
 
-type Stacks = Pick<
-  ReturnType<typeof usePhotoStore.getState>,
-  'undoStack' | 'redoStack'
->;
+type Store = Parameters<typeof historyOf>[0];
 
-/** Whether Undo or Redo came between two states of a photo's history. */
-export function traveled(photoId: string, before: Stacks, now: Stacks) {
-  const last = (stacks: Stacks, of: keyof Stacks) =>
-    stacks[of][photoId]?.at(-1);
-  const undone = last(before, 'undoStack');
-  const redone = last(before, 'redoStack');
-  return (
-    (!!undone && last(now, 'redoStack') === undone) ||
-    (!!redone && last(now, 'undoStack') === redone)
-  );
-}
+/** Whether Undo, Redo or a step of the history, however far, came between two states of a photo's history. */
+export const traveled = (photoId: string, before: Store, now: Store) =>
+  now.undoStack !== before.undoStack &&
+  wentTo(historyOf(before, photoId), historyOf(now, photoId));
 
 /** Begins a job, in place of the one before; it is dropped as soon as the person goes on to something else. */
 function begin(photoId: string, thing: Thing, again: () => void): Job {

@@ -92,6 +92,8 @@ export type FirstLook = {
 export type PipelineSnapshot = PhotoDocument;
 
 export type HistoryEntry = {
+  /** Its own, however it is changed by what merges into it. */
+  id: string;
   label: string;
   before: PipelineSnapshot;
   after: PipelineSnapshot;

@@ -18,6 +18,7 @@ import {
   type LibraryItem,
   NO_ANSWERS,
   NO_INFO,
+  openedAlone,
   type PhotoFilter,
   type PhotoInfo,
   peopleIn,
@@ -25,6 +26,7 @@ import {
   removeCollection as removeFrom,
   renameCollection as renameIn,
   type SavedDocument,
+  savedSnapshots,
   setSmartFilter,
 } from '@photo/doc';
 
@@ -47,6 +49,7 @@ import {
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
+  readWorkSnapshots,
   readWorkThumb,
   useWorksStore,
   type Work,
@@ -344,7 +347,9 @@ export async function virtualCopy(id: string): Promise<string> {
   }
   const thumb = record.thumb ? await readWorkThumb(id) : null;
   const now = Date.now();
-  // What models drew for its layers goes with them; no snapshot is copied.
+  // What its file came with is the copy's too; no snapshot taken is.
+  const opened = openedAlone(await readWorkSnapshots(id).catch(() => []));
+  // What models drew for its layers goes with them.
   const { answers, ...told } = record;
   const drawn = answers && { ...NO_ANSWERS, document: answers.document };
   const copy: WorkRecord = {
@@ -360,6 +365,7 @@ export async function virtualCopy(id: string): Promise<string> {
   await writeWork({
     record: copy,
     document,
+    ...(opened.length ? { snapshots: savedSnapshots(opened) } : {}),
     thumb: thumb ?? undefined,
     assets,
     kept: [],

@@ -571,6 +571,20 @@ export {
   snapSceneOf,
 } from './guides';
 export {
+  asBefore,
+  broughtBack,
+  goneTo,
+  HISTORY_LIMIT,
+  type History,
+  type LeftEdits,
+  leftOn,
+  NO_HISTORY,
+  wasThere,
+  wayOf,
+  wentTo,
+  withEdit,
+} from './history';
+export {
   historyBrushFlow,
   historyLayer,
   historyPicture,

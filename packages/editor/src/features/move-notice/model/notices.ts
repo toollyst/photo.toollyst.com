@@ -1,8 +1,8 @@
-import { type MoveNotice, moveNotice } from '@photo/doc';
+import { type MoveNotice, moveNotice, wasThere } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
-  type HistoryEntry,
+  historyOf,
   layerNameOf,
   type Photo,
   usePhotoStore,
@@ -67,7 +67,8 @@ export function startMoveNotices(): () => void {
     const photo = state.photos[id];
     const entry = state.undoStack[id]?.at(-1);
     if (!photo || !entry || entry === was.undoStack[id]?.at(-1)) return;
-    if (isHistory(entry, was.undoStack[id], was.redoStack[id])) return;
+    // One undone to, redone or brought back.
+    if (wasThere(historyOf(was, id), entry)) return;
     if (said.has(entry.before)) return;
     const notice = moveNotice(entry.before, entry.after, photo.source);
     if (!notice) return;
@@ -83,10 +84,3 @@ export function startMoveNotices(): () => void {
     say(notice, photo);
   });
 }
-
-/** Whether the last edit in the list is one that was there before: undone to, or redone. */
-const isHistory = (
-  entry: HistoryEntry,
-  undo: readonly HistoryEntry[] = [],
-  redo: readonly HistoryEntry[] = [],
-) => undo.includes(entry) || redo.includes(entry);

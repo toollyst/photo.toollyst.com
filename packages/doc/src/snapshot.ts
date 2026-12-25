@@ -10,6 +10,7 @@ import {
   type SavedDocument,
   savedDocument,
 } from './version';
+import { stepZone } from './zone';
 
 /*
  * Snapshots, as Lightroom's: a named moment of a photo's document (its
@@ -389,9 +390,9 @@ export function openedLayers(
   return opened ? snapshotLayers(snapshots, opened.id) : null;
 }
 
-/** The photo's layers as those its file came with, before any is taken. */
+/** The photo's layers as those its file came with, before any is taken; none for one with no layers (pages alone). */
 export const keepOpened = (document: SnapshotLayers, at: number): Snapshot[] =>
-  document.steps.length
+  document.steps.some((step) => stepZone(step) === 'layer')
     ? [
         {
           id: crypto.randomUUID(),

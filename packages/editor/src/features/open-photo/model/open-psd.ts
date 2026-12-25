@@ -129,7 +129,7 @@ export async function openPsd(file: {
     }
   }
   const layers = psdLayers(psd, { name, assets });
-  const made = usePhotoStore.getState().edit(photo.id, (now) => {
+  const made = usePhotoStore.getState().openWith(photo.id, (now) => {
     const imported = importPsdLayers(now, layers, name);
     const saved = addPixelChannels(now, channels);
     return imported && saved

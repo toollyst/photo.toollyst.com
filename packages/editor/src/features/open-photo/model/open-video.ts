@@ -47,7 +47,8 @@ export async function openVideo(
     }
     const title = stripExtension(name) || msg('Video');
     const photoId = onto ? onto : (await openClearPhoto(reader, title)).id;
-    const stepId = usePhotoStore.getState().edit(photoId, (now, others) =>
+    const { edit, openWith } = usePhotoStore.getState();
+    const stepId = (onto ? edit : openWith)(photoId, (now, others) =>
       placeVideo(
         now,
         {

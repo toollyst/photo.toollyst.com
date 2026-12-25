@@ -1,3 +1,5 @@
+import type { LeftEdits } from '@photo/doc';
+
 import type { HistoryEntry } from './types';
 
 /**
@@ -13,6 +15,7 @@ export type Drag = {
   /** The history as it began, to put back. */
   undo: readonly HistoryEntry[];
   redo: readonly HistoryEntry[];
+  left: readonly LeftEdits<HistoryEntry>[];
 };
 
 /** The drag whose change is being made right now. */

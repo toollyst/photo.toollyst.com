@@ -142,7 +142,10 @@ export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
       background: background === 'transparent' ? null : background,
     });
     if (boards.length) {
-      usePhotoStore.getState().edit(id, (photo) => setArtboards(photo, boards));
+      // Its pages are the canvas asked for, not something done to it.
+      usePhotoStore
+        .getState()
+        .openWith(id, (photo) => setArtboards(photo, boards));
     }
   }
   return id ?? null;

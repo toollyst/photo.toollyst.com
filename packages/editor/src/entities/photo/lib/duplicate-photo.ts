@@ -1,4 +1,4 @@
-import { copySteps } from '@photo/doc';
+import { copySteps, openedAlone } from '@photo/doc';
 
 import { photoOrigin, setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
@@ -28,6 +28,8 @@ export async function duplicatePhoto(photoId: string): Promise<string> {
     { bits: photo.sourceBits },
   );
   const copied = copySteps(photo, photo.name);
+  // The layers its file came with are the file's, so the copy's too; the snapshots taken are its own.
+  const opened = openedAlone(photo.snapshots ?? []);
   store.addPhotos(
     [
       {
@@ -36,6 +38,7 @@ export async function duplicatePhoto(photoId: string): Promise<string> {
         groups: copied.groups ?? {},
         // A virtual copy, as Lightroom's: what was said about it comes along.
         info: photo.info,
+        ...(opened.length ? { snapshots: opened } : {}),
       },
     ],
     { open: false },

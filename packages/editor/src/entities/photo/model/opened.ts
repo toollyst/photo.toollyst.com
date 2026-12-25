@@ -4,9 +4,9 @@ import { usePhotoStore } from './store';
 /** Each open photo's `updatedAt` as it opened, by photo id. */
 const asOpened = new Map<string, number>();
 
-/** Notes a photo as it opens: what "edited since it opened" compares with. */
-export function noteOpened(photoId: string, updatedAt: number) {
-  if (!asOpened.has(photoId)) asOpened.set(photoId, updatedAt);
+/** Notes a photo as it opens: what "edited since it opened" compares with. `still`: it goes on opening. */
+export function noteOpened(photoId: string, updatedAt: number, still = false) {
+  if (still || !asOpened.has(photoId)) asOpened.set(photoId, updatedAt);
 }
 
 /** The photo closed. */

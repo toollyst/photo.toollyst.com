@@ -42,6 +42,7 @@ export {
   frameSettled,
   freeWhereItWas,
   groupSpan,
+  historyOf,
   isRawPhoto,
   isReference,
   isStepLocked,

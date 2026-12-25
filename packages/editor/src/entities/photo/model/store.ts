@@ -1,5 +1,7 @@
 import {
   addBoard,
+  asBefore,
+  broughtBack,
   carriedChanges,
   carryChanges,
   cloneGroup,
@@ -9,10 +11,14 @@ import {
   type Edit,
   editStepProp,
   editStepProps,
+  goneTo,
   groupIntoBoard,
+  type History,
   insertStep,
   KEPT,
+  keepOpened,
   keptOf,
+  type LeftEdits,
   moveGroup,
   moveGroupTo,
   moveIntoBoard,
@@ -25,6 +31,7 @@ import {
   sameKept,
   samePicture,
   settleOn,
+  snapshotAssets,
   stepRefs,
   toggleGroup,
   toggleLock,
@@ -33,6 +40,7 @@ import {
   updateStepValues,
   validSelection,
   waitsForModel,
+  withEdit,
 } from '@photo/doc';
 import type {
   DocumentReport,
@@ -68,8 +76,6 @@ import type {
   TileAsset,
 } from './types';
 
-/** As many undo steps as Photoshop's History keeps at most. */
-const UNDO_LIMIT = 1000;
 /** Slider drags and typing on the same step merge into one undo entry. */
 const MERGE_WINDOW_MS = 1500;
 /** Edits are shown on the next frame, as a preview on large photos. */
@@ -94,9 +100,43 @@ type PhotoState = {
    * done of all of them (denoise at full size, docs/features/models.md).
    */
   progress: Record<string, StepProgress>;
-  undoStack: Record<string, HistoryEntry[]>;
-  redoStack: Record<string, HistoryEntry[]>;
+  undoStack: Record<string, readonly HistoryEntry[]>;
+  redoStack: Record<string, readonly HistoryEntry[]>;
+  /**
+   * What was undone and left as something else was done there, by photo
+   * (`History.left`), and the photos whose history lost its first edits.
+   */
+  leftStack: Record<string, readonly LeftEdits<HistoryEntry>[]>;
+  historyCut: Record<string, boolean>;
 };
+
+/** A photo's history, as one. */
+export const historyOf = (
+  state: Pick<
+    PhotoState,
+    'undoStack' | 'redoStack' | 'leftStack' | 'historyCut'
+  >,
+  photoId: string,
+): History<HistoryEntry> => ({
+  undo: state.undoStack[photoId] ?? [],
+  redo: state.redoStack[photoId] ?? [],
+  left: state.leftStack[photoId] ?? [],
+  cut: state.historyCut[photoId] ?? false,
+});
+
+/** The store with a photo's history so. */
+const withHistory = (
+  state: PhotoState,
+  photoId: string,
+  { undo, redo, left, cut }: History<HistoryEntry>,
+) => ({
+  undoStack: { ...state.undoStack, [photoId]: undo },
+  redoStack: { ...state.redoStack, [photoId]: redo },
+  leftStack: { ...state.leftStack, [photoId]: left },
+  ...(cut !== (state.historyCut[photoId] ?? false)
+    ? { historyCut: { ...state.historyCut, [photoId]: cut } }
+    : {}),
+});
 
 type PhotoActions = {
   /**
@@ -107,6 +147,15 @@ type PhotoActions = {
    * actions below are edits by name.
    */
   edit: <Result>(
+    photoId: string,
+    make: (photo: Photo, others: string[]) => Edit<Result> | null,
+  ) => Result | undefined;
+  /**
+   * The edit that puts on a photo just added what its file came with (its
+   * layers, its pages): part of opening it, so no undo and nothing edited,
+   * and its layers are kept as those it opened with.
+   */
+  openWith: <Result>(
     photoId: string,
     make: (photo: Photo, others: string[]) => Edit<Result> | null,
   ) => Result | undefined;
@@ -225,6 +274,10 @@ type PhotoActions = {
   /** Returns the label of what was undone. */
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
+  /** Goes to where an entry of its history is the last edit done (null: to before all of them), at once. */
+  goTo: (photoId: string, entryId: string | null) => boolean;
+  /** Brings back what was undone and left (`leftStack`), and goes to its end. */
+  bringBack: (photoId: string, leftId: string) => boolean;
   /** A drag on the photo begins (`inDrag` makes its changes). */
   startDrag: (photoId: string) => Drag;
   /** A drag's changes undone without a trace; what others changed stays. */
@@ -299,19 +352,18 @@ const syncedKey = (key: string) => `auto-sync:${key}`;
 
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
 
-/** Assets a photo uses: in its steps and channels, and in what undo and redo bring back. */
+/** Assets a photo uses: in its steps and channels, and in what its history and its snapshots bring back. */
 export function photoAssets(state: PhotoState, photoId: string): Set<string> {
   const photo = state.photos[photoId];
-  const entries = [
-    ...(state.undoStack[photoId] ?? []),
-    ...(state.redoStack[photoId] ?? []),
-  ];
-  return new Set(
-    [
+  const { undo, redo, left } = historyOf(state, photoId);
+  const entries = [...undo, ...redo, ...left.flatMap((each) => each.entries)];
+  return new Set([
+    ...[
       ...(photo ? [photo] : []),
       ...entries.flatMap((entry) => [entry.before, entry.after]),
     ].flatMap(documentAssets),
-  );
+    ...snapshotAssets(photo?.snapshots ?? []),
+  ]);
 }
 
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
@@ -358,6 +410,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
   const commit = <Result>(
     photoId: string,
     edit: Edit<Result> | null,
+    /** Part of opening the photo (`openWith`). */
+    opening = false,
   ): Result | undefined => {
     const { photos, undoStack, redoStack } = get();
     const photo = photos[photoId];
@@ -397,26 +451,51 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       return edit.result;
     }
     const now = Date.now();
+    if (opening) {
+      const came = keepOpened(after, updated.createdAt);
+      const opened: Photo = came.length
+        ? { ...updated, snapshots: came }
+        : updated;
+      noteOpened(photoId, opened.updatedAt, true);
+      set((state) => ({ photos: { ...state.photos, [photoId]: opened } }));
+      if (!stepsSame) schedulePipeline(photoId);
+      return edit.result;
+    }
     // A drag's edits are its own entry, whatever each is.
     const drag = dragOn(photoId);
     const key = drag?.key ?? edit.key;
     const mergeAnyTime = edit.mergeAnyTime || !!drag;
     set((state) => {
-      const stack = state.undoStack[photoId] ?? [];
-      const last = stack.at(-1);
+      const history = historyOf(state, photoId);
+      const last = history.undo.at(-1);
       const merge =
         key !== undefined &&
         last?.key === key &&
+        // What was undone stands on it as it is.
+        !history.redo.length &&
         (mergeAnyTime || now - last.at < MERGE_WINDOW_MS);
-      const undoStack = merge
-        ? [...stack.slice(0, -1), { ...last, after, at: now }]
-        : [...stack, { label: edit.label, before, after, key, at: now }].slice(
-            -UNDO_LIMIT,
-          );
       return {
         photos: { ...state.photos, [photoId]: updated },
-        undoStack: { ...state.undoStack, [photoId]: undoStack },
-        redoStack: { ...state.redoStack, [photoId]: [] },
+        ...withHistory(
+          state,
+          photoId,
+          merge
+            ? {
+                ...history,
+                undo: [
+                  ...history.undo.slice(0, -1),
+                  { ...last, after, at: now },
+                ],
+              }
+            : withEdit(history, {
+                id: crypto.randomUUID(),
+                label: edit.label,
+                before,
+                after,
+                key,
+                at: now,
+              }),
+        ),
       };
     });
     // Only the area changed: the picture is the same.
@@ -549,28 +628,35 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     await computed(photoId);
   };
 
+  /** Walks the history to `next`, however far, the picture drawn once: that of where it stops. */
+  const walk = (photoId: string, next: History<HistoryEntry> | null) => {
+    if (!next) return false;
+    const undone = next.redo.at(-1);
+    const back = next.undo.length < historyOf(get(), photoId).undo.length;
+    // As one Undo after another would leave it, what was selected too.
+    const at = (back && undone?.before) || next.undo.at(-1)?.after;
+    if (!at) return false;
+    set((state) => withHistory(state, photoId, next));
+    restore(photoId, at);
+    return true;
+  };
+
+  /** One step of the history: what it was called. */
   const travel = (photoId: string, direction: 'undo' | 'redo') => {
-    const state = get();
-    const from = direction === 'undo' ? state.undoStack : state.redoStack;
-    const to = direction === 'undo' ? state.redoStack : state.undoStack;
-    const stack = from[photoId] ?? [];
-    const entry = stack.at(-1);
+    const history = historyOf(get(), photoId);
+    const entry = history[direction].at(-1);
     if (!entry) return null;
-    const fromKey = direction === 'undo' ? 'undoStack' : 'redoStack';
-    const toKey = direction === 'undo' ? 'redoStack' : 'undoStack';
-    set({
-      [fromKey]: { ...from, [photoId]: stack.slice(0, -1) },
-      [toKey]: { ...to, [photoId]: [...(to[photoId] ?? []), entry] },
-    } as Partial<PhotoState>);
-    restore(photoId, direction === 'undo' ? entry.before : entry.after);
+    const to = direction === 'undo' ? history.undo.at(-2)?.id : entry.id;
+    walk(photoId, goneTo(history, to ?? null));
     return entry.label;
   };
 
   /** One photo's part of a drag undone: its own, or what Auto Sync carried. */
   const takeBackOn = (photoId: string, key: string, drag: Drag | null) => {
-    const { photos, undoStack, redoStack } = get();
+    const { photos } = get();
     const photo = photos[photoId];
-    const stack = undoStack[photoId] ?? [];
+    const history = historyOf(get(), photoId);
+    const stack = history.undo;
     const first = stack.findIndex((entry) => entry.key === key);
     if (!photo || first < 0) return;
     const since = stack.slice(first);
@@ -588,25 +674,23 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const asItWas =
       drag && !others.length && drag.undo.at(-1) === stack[first - 1];
     const left = others.length ? without(photo) : mine[0].before;
-    set({
-      undoStack: {
-        ...undoStack,
-        [photoId]: asItWas
-          ? [...drag.undo]
-          : [
-              ...stack.slice(0, first),
-              ...others.map((entry) => ({
-                ...entry,
-                before: without(entry.before),
-                after: without(entry.after),
-              })),
-            ],
-      },
-      redoStack: {
-        ...redoStack,
-        [photoId]: asItWas ? [...drag.redo] : (redoStack[photoId] ?? []),
-      },
-    });
+    const undo = [
+      ...stack.slice(0, first),
+      ...others.map((entry) => ({
+        ...entry,
+        before: without(entry.before),
+        after: without(entry.after),
+      })),
+    ];
+    set((state) =>
+      withHistory(
+        state,
+        photoId,
+        asItWas
+          ? { ...history, undo: drag.undo, redo: drag.redo, left: drag.left }
+          : asBefore({ ...history, undo }, mine[0].id),
+      ),
+    );
     restore(photoId, left);
   };
 
@@ -621,8 +705,17 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     progress: {},
     undoStack: {},
     redoStack: {},
+    leftStack: {},
+    historyCut: {},
 
     edit,
+
+    openWith: (photoId, make) => {
+      const photo = get().photos[photoId];
+      return photo
+        ? commit(photoId, make(photo, othersOf(photoId)), true)
+        : undefined;
+    },
 
     addPhotos: (list, { open = true } = {}) => {
       if (!list.length) return;
@@ -675,6 +768,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           progress: omit(state.progress, photoId),
           undoStack: omit(state.undoStack, photoId),
           redoStack: omit(state.redoStack, photoId),
+          leftStack: omit(state.leftStack, photoId),
+          historyCut: omit(state.historyCut, photoId),
         };
       });
       // Its assets go, unless another photo uses them too (a copy of it).
@@ -870,13 +965,15 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       }),
     undo: (photoId) => travel(photoId, 'undo'),
     redo: (photoId) => travel(photoId, 'redo'),
+    goTo: (photoId, entryId) =>
+      walk(photoId, goneTo(historyOf(get(), photoId), entryId)),
+    bringBack: (photoId, leftId) =>
+      walk(photoId, broughtBack(historyOf(get(), photoId), leftId)),
 
-    startDrag: (photoId) => ({
-      photoId,
-      key: `drag:${crypto.randomUUID()}`,
-      undo: get().undoStack[photoId] ?? [],
-      redo: get().redoStack[photoId] ?? [],
-    }),
+    startDrag: (photoId) => {
+      const { undo, redo, left } = historyOf(get(), photoId);
+      return { photoId, key: `drag:${crypto.randomUUID()}`, undo, redo, left };
+    },
 
     takeBack: (drag) => {
       for (const id of Object.keys(get().undoStack)) {
