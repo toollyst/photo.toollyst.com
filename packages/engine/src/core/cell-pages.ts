@@ -4,8 +4,10 @@ import type { FaceCells } from './face-cells';
  * Cells put on pages: a 3D object's faces are drawn many to a canvas, side
  * by side, each in the boxes that show of it (`face-cells.ts`), its fill
  * and the hair of its color round it apart, since they are laid one over
- * the other. In rows from the left, in the order they are laid, so a page
- * holds a run of them and the pages laid in turn lay every one in order.
+ * the other. A page holds a run of them in the order they are laid, so
+ * pages laid in turn lay every one in order; where on its page a cell is
+ * changes nothing, so cells about as high share a row (put as they come, a
+ * low cell beside a high one left more than half of every page empty).
  * Pure.
  */
 
@@ -20,7 +22,7 @@ export type CellPages = {
    * Each cell's box in the picture (x, y, width, height), its corner on
    * its page (x, y), its face, and what it is of it (`HAIR`, `CUT`).
    */
-  cells: number[];
+  cells: Int32Array;
   pages: CellPage[];
   /** How far across a page any cell reaches, and down. */
   width: number;
@@ -32,18 +34,57 @@ export const HAIR = 1;
 /** A cell its face is drawn past: clipped to it. */
 export const CUT = 2;
 
+/** A row of cells on a page: where its next cell goes. */
+type Row = { down: number; across: number };
+
+/** How high the row for a cell `height` high is: up to a quarter more than it. */
+function rowHeight(height: number) {
+  const step = Math.max(1, 2 ** Math.floor(Math.log2(height)) / 4);
+  return Math.ceil(height / step) * step;
+}
+
 /** The faces' boxes, each once for its fill and once for the hair round it, on pages at most `side` a side; a larger box in parts. */
 export function cellPages(
   { boxes, from, to, cut }: FaceCells,
   side: number,
 ): CellPages {
-  const out: CellPages = { cells: [], pages: [], width: 0, height: 0 };
-  const { cells, pages } = out;
+  let count = 0;
+  for (let at = 0; at < boxes.length; at += 4) {
+    count +=
+      Math.ceil(boxes[at + 2] / side) * Math.ceil(boxes[at + 3] / side) * 2;
+  }
+  const cells = new Int32Array(count * CELL_NUMBERS);
+  const pages: CellPage[] = [];
+  const out: CellPages = { cells, pages, width: 0, height: 0 };
   let page: CellPage = { from: 0, to: 0, height: 0 };
-  // The row being filled: where the next cell goes, and the tallest in it.
-  let across = 0;
-  let down = 0;
-  let tall = 0;
+  // The page's rows being filled, by how high they are, and where the next one goes.
+  const rows = new Map<number, Row>();
+  let below = 0;
+  /** Where a cell goes: its own row, a new one, else the lowest that holds it; else on a new page. */
+  const rowFor = (width: number, height: number): Row => {
+    const high = Math.min(side, rowHeight(height));
+    const own = rows.get(high);
+    if (own && own.across + width <= side) return own;
+    if (below + high <= side) {
+      const row = { down: below, across: 0 };
+      rows.set(high, row);
+      below += high;
+      return row;
+    }
+    let least = Number.POSITIVE_INFINITY;
+    for (const [each, { across }] of rows) {
+      if (each >= height && across + width <= side) {
+        least = Math.min(least, each);
+      }
+    }
+    const lowest = rows.get(least);
+    if (lowest) return lowest;
+    pages.push(page);
+    page = { from: page.to, to: page.to, height: 0 };
+    rows.clear();
+    below = 0;
+    return rowFor(width, height);
+  };
   const put = (
     x: number,
     y: number,
@@ -52,24 +93,20 @@ export function cellPages(
     face: number,
     kind: number,
   ) => {
-    if (across + width > side) {
-      across = 0;
-      down += tall;
-      tall = 0;
-    }
-    if (down + height > side) {
-      pages.push(page);
-      page = { from: page.to, to: page.to, height: 0 };
-      across = 0;
-      down = 0;
-      tall = 0;
-    }
-    cells.push(x, y, width, height, across, down, face, kind);
+    const row = rowFor(width, height);
+    const at = page.to * CELL_NUMBERS;
+    cells[at] = x;
+    cells[at + 1] = y;
+    cells[at + 2] = width;
+    cells[at + 3] = height;
+    cells[at + 4] = row.across;
+    cells[at + 5] = row.down;
+    cells[at + 6] = face;
+    cells[at + 7] = kind;
     page.to++;
-    across += width;
-    tall = Math.max(tall, height);
-    page.height = Math.max(page.height, down + height);
-    out.width = Math.max(out.width, across);
+    row.across += width;
+    page.height = Math.max(page.height, row.down + height);
+    out.width = Math.max(out.width, row.across);
     out.height = Math.max(out.height, page.height);
   };
   for (let face = 0; face < from.length; face++) {

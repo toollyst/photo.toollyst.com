@@ -37,7 +37,7 @@ export type FacePage = {
   width: number;
   height: number;
   /** Its cells, `CELL_NUMBERS` each (`CellPages.cells`), in the order they are laid. */
-  cells: readonly number[];
+  cells: Int32Array;
   from: number;
   to: number;
 };
@@ -120,6 +120,7 @@ export function drawFacePages(
     context.lineCap = 'butt';
     context.lineJoin = 'round';
     for (const page of pages) {
+      context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
       drawCells(context, faces, transform, cells, page);
       lay({
@@ -143,7 +144,7 @@ function drawCells(
   context: OffscreenCanvasRenderingContext2D,
   faces: readonly Face[],
   [a, b, c, d, e, f]: Affine,
-  cells: readonly number[],
+  cells: Int32Array,
   { from, to }: CellPage,
 ) {
   for (let cell = from; cell < to; cell++) {
@@ -154,6 +155,7 @@ function drawCells(
     const kind = cells[at + 7];
     if (kind & CUT) {
       context.save();
+      context.setTransform(1, 0, 0, 1, 0, 0);
       context.beginPath();
       context.rect(across, down, cells[at + 2], cells[at + 3]);
       context.clip();
@@ -168,10 +170,10 @@ function drawCells(
     );
     context.beginPath();
     for (const loop of loops) {
-      loop.forEach(({ x, y }, i) => {
-        if (i) context.lineTo(x, y);
-        else context.moveTo(x, y);
-      });
+      for (let i = 0; i < loop.length; i++) {
+        if (i) context.lineTo(loop[i].x, loop[i].y);
+        else context.moveTo(loop[i].x, loop[i].y);
+      }
       context.closePath();
     }
     if (kind & HAIR) {
@@ -183,6 +185,5 @@ function drawCells(
       context.fill('evenodd');
     }
     if (kind & CUT) context.restore();
-    context.setTransform(1, 0, 0, 1, 0, 0);
   }
 }

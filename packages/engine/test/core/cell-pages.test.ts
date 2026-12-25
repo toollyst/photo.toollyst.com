@@ -10,7 +10,7 @@ const one = (boxes: number[][], cut: number[] = []): FaceCells => ({
   cut: boxes.map((_, i) => cut[i] ?? 0),
 });
 
-const cellsOf = (cells: number[]) =>
+const cellsOf = (cells: Int32Array) =>
   Array.from({ length: cells.length / CELL_NUMBERS }, (_, i) => {
     const [x, y, width, height, across, down, face, kind] = cells.slice(
       i * CELL_NUMBERS,
@@ -20,58 +20,40 @@ const cellsOf = (cells: number[]) =>
   });
 
 describe('cells put on pages', () => {
-  it('puts each face’s fill and then its hair, side by side, in the order they are laid', () => {
+  it('puts each face’s fill and then its hair, in the order they are laid, beside cells about as high', () => {
     const { cells, pages, width, height } = cellPages(
       one([
         [5, 6, 30, 20],
-        [50, 60, 25, 10],
+        [50, 60, 25, 9],
+        [70, 80, 10, 19],
       ]),
       100,
     );
-    expect(cellsOf(cells)).toEqual([
-      {
-        x: 5,
-        y: 6,
-        width: 30,
-        height: 20,
-        across: 0,
-        down: 0,
-        face: 0,
-        kind: 0,
-      },
-      {
-        x: 5,
-        y: 6,
-        width: 30,
-        height: 20,
-        across: 30,
-        down: 0,
-        face: 0,
-        kind: HAIR,
-      },
-      {
-        x: 50,
-        y: 60,
-        width: 25,
-        height: 10,
-        across: 60,
-        down: 0,
-        face: 1,
-        kind: 0,
-      },
-      {
-        x: 50,
-        y: 60,
-        width: 25,
-        height: 10,
-        across: 0,
-        down: 20,
-        face: 1,
-        kind: HAIR,
-      },
+    expect(
+      cellsOf(cells).map(({ face, kind, across, down }) => [
+        face,
+        kind,
+        across,
+        down,
+      ]),
+    ).toEqual([
+      [0, 0, 0, 0],
+      [0, HAIR, 30, 0],
+      // Half as high: a row of its own, under the first.
+      [1, 0, 0, 20],
+      [1, HAIR, 25, 20],
+      // Back in the first.
+      [2, 0, 60, 0],
+      [2, HAIR, 70, 0],
     ]);
-    expect(pages).toEqual([{ from: 0, to: 4, height: 30 }]);
-    expect([width, height]).toEqual([85, 30]);
+    expect(cellsOf(cells)[0]).toMatchObject({
+      x: 5,
+      y: 6,
+      width: 30,
+      height: 20,
+    });
+    expect(pages).toEqual([{ from: 0, to: 6, height: 29 }]);
+    expect([width, height]).toEqual([80, 29]);
   });
 
   it('puts a box larger than a page in parts, each clipped to its own', () => {
@@ -135,6 +117,20 @@ describe('cells put on pages', () => {
     }
     expect(next).toBe(800);
     expect(Math.max(width, height)).toBeLessThanOrEqual(side);
+  });
+
+  it('fills most of a page', () => {
+    // Boxes as a star's slanted faces are cut to: from a strip to a few tiles.
+    const boxes = Array.from({ length: 9000 }, (_, i) => [
+      0,
+      0,
+      20 + ((i * 37) % 160),
+      10 + ((i * 53) % 90),
+    ]);
+    const side = 4096;
+    const { pages } = cellPages(one(boxes), side);
+    const area = boxes.reduce((sum, [, , w, h]) => sum + w * h * 2, 0);
+    expect(area / (pages.length * side * side)).toBeGreaterThan(0.75);
   });
 
   it('makes no page of nothing', () => {

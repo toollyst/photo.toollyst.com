@@ -173,7 +173,7 @@ function instancesOf(faces: readonly Face[], { cells, from, to }: FacePage) {
 }
 
 /** The box round every cell. */
-function boxOf(cells: readonly number[]): PictureBox {
+function boxOf(cells: Int32Array): PictureBox {
   let [x0, y0, x1, y1] = [Infinity, Infinity, 0, 0];
   for (let at = 0; at < cells.length; at += CELL_NUMBERS) {
     x0 = Math.min(x0, cells[at]);
