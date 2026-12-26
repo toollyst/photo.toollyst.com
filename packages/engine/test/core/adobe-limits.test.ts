@@ -93,6 +93,11 @@ const ADOBE_PX: Record<string, Limit> = {
     max: 300_000,
     source: 'Photoshop Canvas Size, to 300,000 px a side',
   },
+  'border.bottom': {
+    min: 0,
+    max: 300_000,
+    source: 'Photoshop Canvas Size, to 300,000 px a side',
+  },
   'dimension.lineWidth': {
     min: 0.001,
     max: 1000,
