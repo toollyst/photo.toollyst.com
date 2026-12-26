@@ -127,6 +127,7 @@ export const ALLOWED = {
     'distribution-web',
     'doc',
     'editor',
+    'editor-ai',
     'editor-beginner',
     'editor-home',
     'engine',
