@@ -60,6 +60,50 @@ describe('retouching', () => {
     ).rejects.toThrow(/by/);
   });
 
+  test('puts what it moves down larger, turned and in its own light, as it is said', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const box = [0.1, 0.2, 0.2, 0.2];
+    await call(
+      'retouch',
+      retouch({
+        kind: 'move',
+        box,
+        by: [0.3, 0],
+        put: { width: -60, height: 60, angle: 25, light: 0, fill: 'texture' },
+      }),
+    );
+    expect(stepsOf(window)[0].values).toMatchObject({
+      byX: 40,
+      scaleX: -60,
+      scaleY: 60,
+      turn: 25,
+      match: 0,
+      fill: 'texture',
+      spare: 1.2,
+    });
+    // Larger where it is: nowhere else to go.
+    await call(
+      'retouch',
+      retouch({ kind: 'extend', box, put: { width: 150, height: 150 } }),
+    );
+    expect(stepsOf(window).at(-1)?.values).toMatchObject({
+      mode: 'extend',
+      byX: 0,
+      scaleX: 150,
+      match: 100,
+    });
+    await expect(
+      call(
+        'retouch',
+        retouch({ kind: 'patch', box, by: [0.1, 0], put: { angle: 5 } }),
+      ),
+    ).rejects.toThrow(/put/);
+    await expect(
+      call('retouch', retouch({ kind: 'move', box, put: { light: 5 } })),
+    ).rejects.toThrow(/by/);
+  });
+
   test('with no box or strokes, removes or moves the selection', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window);

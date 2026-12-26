@@ -43,6 +43,7 @@ test('move takes the square to the right and fills where it was', async ({
     kind: 'move',
     box: AROUND,
     by: [0.5, 0],
+    put: { fill: 'texture' },
   });
   expect(moved.did).toBe('Content-aware move');
   const [was, now, between] = await colorsAt(page, [
@@ -102,7 +103,11 @@ test('the selection filled from around, or moved: its mask the selected pixels',
 }) => {
   await redSquare(page);
   await selectColor(page, [0.15, 0.5]);
-  await retouch(page, { kind: 'move', by: [0.5, 0] });
+  await retouch(page, {
+    kind: 'move',
+    by: [0.5, 0],
+    put: { fill: 'texture' },
+  });
   const [was, now] = await colorsAt(page, [
     [0.15, 0.5],
     [0.65, 0.5],

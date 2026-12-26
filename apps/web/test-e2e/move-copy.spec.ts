@@ -9,7 +9,7 @@ import {
   openKept,
   pixelsOf,
 } from './area-work';
-import { exported } from './engine/agent';
+import { call, exported } from './engine/agent';
 import { openThings } from './find';
 import { expect, pixelPng, test, ui } from './fixtures';
 import { drawn, type Rgb, retouched, setLine } from './retouch';
@@ -249,6 +249,36 @@ for (const [match, scale] of [
     ).toBeLessThanOrEqual(3);
   });
 }
+
+test('an agent that says the same makes the same, to the byte', async ({
+  page,
+}) => {
+  await openThings(page, { items: ['erase'], file: file() });
+  await takeUp(page, 8);
+  await drag(page, BALL.at, [240, 160]);
+  await expect.poll(() => lifts(page)).toHaveLength(1);
+  await setLine(page, 'Size', 140);
+  await setLine(page, 'Angle', 15);
+  await setLine(page, 'Match light', 60);
+  await expect.poll(async () => (await lift(page))?.match).toBe(60);
+  await drawn(page);
+  const byHand = await exported(page);
+  const values = await lift(page);
+  for (let i = 0; i < 4; i++) await undo(page);
+  await expect.poll(() => lifts(page)).toEqual([]);
+  await call(page, 'retouch', {
+    photoId: null,
+    kind: 'move',
+    strokes: null,
+    box: null,
+    by: [-200 / SIZE[0], -100 / SIZE[1]],
+    put: { width: 140, height: 140, angle: 15, light: 60 },
+    stepId: null,
+  });
+  const byAgent = await exported(page);
+  expect(await lift(page)).toEqual(values);
+  expect(byAgent.base64 === byHand.base64).toBe(true);
+});
 
 test('copied, what was there is there still to the pixel, and what goes past the photo is cut', async ({
   page,

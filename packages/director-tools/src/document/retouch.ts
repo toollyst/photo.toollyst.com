@@ -15,6 +15,7 @@ import {
   type PaintKind,
   type PatchMode,
   type PhotoDocument,
+  type PutDown,
   paintHoles,
   paintStrokesFlow,
   type RetouchAim,
@@ -91,7 +92,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        'Retouches as a layer of strokes (0–1 units), under the photo’s adjustments unless `on` says else; the next ones go on the same layer. clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. Returns its stepId.',
+        'Retouches as a layer of strokes (0–1 units), under the photo’s adjustments unless `on` says else; the next ones go on the same layer. clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it (`put`: larger, turned, its light); dodge, burn, desaturate, saturate. Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -113,6 +114,19 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             .length(2)
             .nullable()
             .describe('patch, move, extend: dx, dy (0–1 of the picture).'),
+          put: z
+            .object({
+              width: z.number().min(-1000).max(1000).optional(),
+              height: z.number().min(-1000).max(1000).optional(),
+              angle: z.number().min(-360).max(360).optional(),
+              light: z.number().min(0).max(100).optional(),
+              fill: z.enum(['model', 'texture']).optional(),
+              margin: z.number().min(0).max(100).optional(),
+            })
+            .nullish()
+            .describe(
+              'move, extend: how it is put down: larger (%, − flips), turned (° clockwise), how far its light goes to what is round it (left out: 0 for a thing found, 100 for an outline drawn round it); move: what fills where it was (model: the remove model) and how much more round it, % of the short side (1.2). set_values changes them after (byX, scaleX, turn, match, fill, spare); it is filled once.',
+            ),
           stepId: z
             .string()
             .nullable()
@@ -138,7 +152,18 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
         })
         .describe('How and where.'),
       run: async (
-        { photoId, kind, strokes, box, by, stepId, plane, on: aimed, back },
+        {
+          photoId,
+          kind,
+          strokes,
+          box,
+          by,
+          put,
+          stepId,
+          plane,
+          on: aimed,
+          back,
+        },
         context,
       ) => {
         const way = KINDS[kind];
@@ -186,7 +211,15 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             'plane needs four corners that bulge out on every side, clockwise from the top left.',
           );
         }
-        if (patching && !back && !stepId && (!by || (!by[0] && !by[1]))) {
+        const lifts = kind === 'move' || kind === 'extend';
+        if (put && !lifts) throw new Error('put is for move and extend.');
+        if (
+          patching &&
+          !back &&
+          !stepId &&
+          (!by || (!by[0] && !by[1])) &&
+          !(put?.width || put?.height || put?.angle)
+        ) {
           throw new Error(`${kind} needs "by": how far, as dx, dy.`);
         }
         const { photo: view } = photoOf(deps, context, photoId);
@@ -291,9 +324,9 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
 
         // `by` in % of the shorter side, as the layer keeps it.
         const short = Math.min(frame.width, frame.height) || 1;
-        const offset = by && {
-          x: (by[0] * frame.width * 100) / short,
-          y: (by[1] * frame.height * 100) / short,
+        const offset = (by || put) && {
+          x: ((by?.[0] ?? 0) * frame.width * 100) / short,
+          y: ((by?.[1] ?? 0) * frame.height * 100) / short,
         };
         const fill = (way.values?.fill ?? 'model') as EraseBy;
         if (!patching && !box && given.length) {
@@ -334,6 +367,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
                     on: at(photo),
                     mode: way.values?.mode as PatchMode,
                     plane: edges ?? undefined,
+                    as: put ? putDown(put) : undefined,
                   },
                   seen,
                   others,
@@ -346,6 +380,30 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
     }),
   ];
 }
+
+type Put = {
+  width?: number;
+  height?: number;
+  angle?: number;
+  light?: number;
+  fill?: EraseBy;
+  margin?: number;
+};
+
+/** What is said of how something is put down, as the layer has it; what isn't, left out. */
+const putDown = ({
+  width: scaleX,
+  height: scaleY,
+  angle: turn,
+  light: match,
+  fill,
+  margin: spare,
+}: Put): Partial<PutDown> =>
+  Object.fromEntries(
+    Object.entries({ scaleX, scaleY, turn, match, fill, spare }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
 
 const rectOf = ([x, y, width, height]: number[]): AreaShape => ({
   kind: 'rect',

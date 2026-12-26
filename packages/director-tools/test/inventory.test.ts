@@ -638,6 +638,11 @@ const CAPABILITIES: {
     names: ['"patch"', '"move"', '"extend"', 'by'],
   },
   {
+    what: 'what is moved or copied put down larger, turned, mirrored, its light matched, and what fills where it was',
+    tool: 'retouch',
+    names: ['put', 'width', 'angle', 'light', 'fill', 'margin'],
+  },
+  {
     what: 'Image › Crop: the canvas cut to the selection',
     tool: 'selection',
     names: ['"crop"'],
