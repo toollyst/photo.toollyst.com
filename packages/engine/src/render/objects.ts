@@ -47,7 +47,7 @@ type Embeddings = Record<
 >;
 
 /**
- * The likelihood of the thing on a `width` × `height` grid over `view`,
+ * How much of each cell is the thing, on a `width` × `height` grid over `view`,
  * the square of the picture the model looked at (0–1 of the picture,
  * `objectView`; it may reach past its edges).
  */

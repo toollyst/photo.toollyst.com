@@ -28,6 +28,21 @@ const NEAR = 0.1;
 /** Answers this much the same (their overlap over both) are one. */
 const ALIKE = 0.95;
 
+/*
+ * The model answers how likely a cell is the thing, not how much of it is:
+ * well inside one it says 90 to 99%, by its pattern of cells. Read as it
+ * is, a thing taken out let 3% of what is behind it through, in dots. So
+ * what is likely enough is all of it, and what isn't, none; between them
+ * is its edge. Measured on 80 photos with their true cutouts
+ * (docs/build/items/S-29.md): the edge is nearer to the true one too.
+ */
+const NONE = 0.25;
+const ALL = 0.75;
+
+/** How much of a cell is the thing, 0–1, by the model's logit. */
+const shareOf = (logit: number) =>
+  Math.min(1, Math.max(0, (1 / (1 + Math.exp(-logit)) - NONE) / (ALL - NONE)));
+
 type Point = { x: number; y: number };
 
 /**
@@ -68,8 +83,8 @@ export function bestMask(scores: ArrayLike<number>): number {
 
 /**
  * The model's logits for one mask (`width` × `height`, over what it saw)
- * as likelihoods 0–1, nothing kept outside the box (in the same units,
- * with a little room).
+ * as shares of its cells, 0–1, nothing kept outside the box (in the same
+ * units, with a little room).
  */
 export function maskInBox(
   logits: Float32Array,
@@ -85,7 +100,7 @@ export function maskInBox(
   for (let y = Math.max(0, top); y < Math.min(height, bottom); y++) {
     for (let x = Math.max(0, left); x < Math.min(width, right); x++) {
       const at = y * width + x;
-      out[at] = 1 / (1 + Math.exp(-logits[at]));
+      out[at] = shareOf(logits[at]);
     }
   }
   return out;
@@ -95,8 +110,8 @@ export function maskInBox(
 export const pointView = (size: Size): Rect => objectView(FULL_RECT, size);
 
 /**
- * What the model says is at a point: its three masks, a byte of likelihood
- * a cell, on a `width` × `height` grid over `view` (what it looked at, 0–1
+ * What the model says is at a point: its three masks, a byte a cell (how
+ * much of it is the thing), on a `width` × `height` grid over `view` (what it looked at, 0–1
  * of the picture; it may reach past its edges), the smallest first
  * (`OBJECT_TAKES`).
  */
@@ -141,7 +156,7 @@ export function objectAnswers(
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const at = y * width + x;
-        const value = 255 / (1 + Math.exp(-logits[k * cells + at]));
+        const value = 255 * shareOf(logits[k * cells + at]);
         mask[at] = value;
         if (value < 127.5 || !columns[x] || !rows[y]) continue;
         area++;

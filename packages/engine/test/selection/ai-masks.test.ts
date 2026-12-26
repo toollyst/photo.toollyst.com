@@ -13,6 +13,7 @@ import {
   bestMask,
   inView,
   maskInBox,
+  objectAnswers,
   objectView,
   pointInView,
   strokePoints,
@@ -233,6 +234,19 @@ describe('Select Objects', () => {
     });
     expect(mask[3 * 10 + 3]).toBeCloseTo(1, 3);
     expect(mask[8 * 10 + 8]).toBe(0);
+  });
+
+  it('has all of what the model is sure of, and nothing of what it is sure it isn’t', () => {
+    // How it answers inside a thing (3 to 8) and past it, and at its edge.
+    const logits = Float32Array.from([6, 3, 1.5, 0, -1.5, -3, -6, 0.4, -0.4]);
+    const all = { x: 0, y: 0, width: 1, height: 1 };
+    const mask = maskInBox(logits, 9, 1, all);
+    expect([...mask].slice(0, 7)).toEqual([1, 1, 1, 0.5, 0, 0, 0]);
+    expect(mask[7]).toBeCloseTo(0.697, 2);
+    expect(mask[8]).toBeCloseTo(0.303, 2);
+    const three = Float32Array.from([...logits, ...logits, ...logits]);
+    const { masks } = objectAnswers(three, [0.9, 0.9, 0.9], 9, 1, all);
+    expect([...masks[0]]).toEqual([255, 255, 255, 128, 0, 0, 0, 178, 77]);
   });
 
   /** A view's size in the picture's pixels. */
