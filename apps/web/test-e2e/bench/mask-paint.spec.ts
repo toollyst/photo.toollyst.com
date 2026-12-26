@@ -183,7 +183,9 @@ for (const [name, area] of [
       mask: 'area',
       maskSelection: area,
     });
-    await idle(page, 120_000);
+    const from = Date.now();
+    await idle(page, 300_000);
+    const whole = Date.now() - from;
     await takeMask(page);
     await brushSize(page, 300);
     await idle(page, 120_000);
@@ -219,7 +221,7 @@ for (const [name, area] of [
       await idle(page, 120_000);
     }
     console.log(
-      `S-24 mask of ${name}: tasks over 50 ms while painting ${long.length} (${long.map(Math.round).join(' ')}), longest frame ${said(gaps)}; let go to the first picture ${said(first)}, undone ${said(undone)}, exposure dragged, pictures apart ${said(follows)} ms`,
+      `S-24 mask of ${name}: tasks over 50 ms while painting ${long.length} (${long.map(Math.round).join(' ')}), longest frame ${said(gaps)}; let go to the first picture ${said(first)}, undone ${said(undone)}, exposure dragged, pictures apart ${said(follows)} ms; all of it drawn the first time in ${whole} ms`,
     );
     expect(long).toEqual([]);
   });

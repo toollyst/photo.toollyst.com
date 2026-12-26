@@ -96,11 +96,22 @@ async function drawNext() {
   void drawNext();
 }
 
+let looking = false;
+/** Once what changed is over: a photo changed is being calculated by then. */
+function lookSoon() {
+  if (looking) return;
+  looking = true;
+  queueMicrotask(() => {
+    looking = false;
+    void drawNext();
+  });
+}
+
 let listening = false;
 function listen() {
   if (listening) return;
   listening = true;
-  usePhotoStore.subscribe(() => void drawNext());
+  usePhotoStore.subscribe(lookSoon);
   useTools.subscribe((state, before) => {
     if (before.following && !state.following) void drawNext();
   });

@@ -148,7 +148,7 @@ export {
 export { type Drag, inDrag } from './model/drag';
 export { drawnFirst } from './model/first-drawing';
 export { setPhotoInfo, setPhotoSnapshots } from './model/library';
-export { stepIsOf } from './model/made-from';
+export { onStepsMade, stepIsOf } from './model/made-from';
 export { editedSinceOpen } from './model/opened';
 export {
   type PhotoOrigin,

@@ -15,7 +15,9 @@ import { create } from 'zustand';
 import {
   areaBytes,
   layerFrame,
+  onStepsMade,
   type Photo,
+  stepIsOf,
   usePhotoStore,
 } from '../../../entities/photo';
 import { useTools } from '../../../shared/tools';
@@ -51,8 +53,20 @@ export const useMaskPicture = create<{ now: MaskPicture | null }>(() => ({
   now: null,
 }));
 
-/** A mask drawn, and the area it is of. */
-type Kept = { area: Area; answer: KeptAnswer };
+/** Whether the photo as it is now was drawn to its last step, a preview or not. */
+const isShown = (photo: Photo): boolean => {
+  const last = photo.steps.at(-1);
+  return !last || stepIsOf(photo.id, photo, last.id);
+};
+
+/** Painted on the one drawn before, this many strokes wait for the photo to be calculated: it is drawn with them then. */
+const MOST_PAINTED = 24;
+
+/** How long a mask's longer side is drawn while a hand drags it, in pixels: as large as the photo it sees then. */
+const DRAGGED_SIDE = 2048;
+
+/** A mask drawn, and the area it is of; `small`: while it was dragged, not every pixel of it. */
+type Kept = { area: Area; answer: KeptAnswer; small: boolean };
 
 /** The area of the mask held, on a model's cutout what its mask is to start from once that is there; null: none, undefined: not there yet. */
 function heldArea(photo: Photo): Area | null | undefined {
@@ -76,6 +90,9 @@ class MaskWatch {
   private readonly plain: { all: KeptAnswer; nothing: KeptAnswer };
   private asking = false;
   private failed: Area | null = null;
+  private looking = false;
+  /** Whether a few strokes on what was drawn are all there is to it. */
+  private painted = false;
   private closed = false;
   private readonly stops: (() => void)[];
 
@@ -102,6 +119,7 @@ class MaskWatch {
         if (state.following !== before.following) this.look();
       }),
       useMaskHold.subscribe(() => this.look()),
+      onStepsMade(() => this.look()),
     ];
     this.look();
   }
@@ -120,25 +138,44 @@ class MaskWatch {
     this.kept = null;
   }
 
-  /** What was drawn for a cutout's start came. */
+  /** Shows the mask as it is now, painted on the one drawn before; it is drawn anew in its turn. */
   look() {
     const photo = usePhotoStore.getState().photos[this.photoId];
     if (this.closed || !photo) return;
     const area = heldArea(photo);
-    this.show(photo, area);
+    this.painted = this.show(photo, area);
     if (!area) return this.letGo();
-    if (this.asking || this.failed === area) return;
-    if (this.kept && sameData(this.kept.area, area)) return;
-    // What looks at the picture waits for it, and for the hand on it.
-    if (!isAreaKept(area)) {
-      const { computing } = usePhotoStore.getState();
-      if (computing[this.photoId] || useTools.getState().following) return;
-      if (areaModelItems(area).length && !modelsHere(area)) return;
-    }
-    void this.ask(photo, area);
+    if (this.looking) return;
+    this.looking = true;
+    // Once what changed it is over: the photo is being calculated by then.
+    queueMicrotask(() => {
+      this.looking = false;
+      this.next();
+    });
   }
 
-  private show(photo: Photo, area: Area | null | undefined) {
+  /** Asks for the mask as it is now, unless it is there, on its way or has to wait: the photo's own picture comes first. */
+  private next() {
+    const { photos, computing } = usePhotoStore.getState();
+    const photo = photos[this.photoId];
+    const area = photo && !this.closed && heldArea(photo);
+    if (!area || this.asking || this.failed === area) return;
+    const { following } = useTools.getState();
+    const { kept } = this;
+    if (kept && sameData(kept.area, area) && (!kept.small || following)) {
+      return;
+    }
+    const busy = !!computing[this.photoId];
+    // What looks at the picture waits for it, and for the hand on it.
+    if (!isAreaKept(area)) {
+      if (busy || following) return;
+      if (areaModelItems(area).length && !modelsHere(area)) return;
+    } else if (busy && (this.painted || !isShown(photo))) return;
+    void this.ask(photo, area, following && isAreaKept(area));
+  }
+
+  /** Says what there is to paint now; whether it is all there by a few strokes on what was drawn. */
+  private show(photo: Photo, area: Area | null | undefined): boolean {
     const { photoId, kept, plain } = this;
     const size = layerFrame(photo);
     const base = { photoId, size, plain, some: !!area };
@@ -151,7 +188,7 @@ class MaskWatch {
           current: area === null,
         },
       });
-      return;
+      return false;
     }
     const same = !!kept && sameData(kept.area, area);
     const since = same
@@ -168,7 +205,7 @@ class MaskWatch {
       useMaskPicture.setState({
         now: { ...base, answer, strokes, current: true },
       });
-      return;
+      return strokes.length < MOST_PAINTED;
     }
     // Changed otherwise: as it was until it is drawn.
     const { now } = useMaskPicture.getState();
@@ -177,26 +214,34 @@ class MaskWatch {
         ? { ...now, ...base, current: false }
         : { ...base, answer: plain.all, strokes: [], current: false },
     });
+    return false;
   }
 
-  private async ask(photo: Photo, area: Area) {
+  private async ask(photo: Photo, area: Area, small: boolean) {
     const hold = maskHeld(this.photoId);
     const mask = hold && maskOfLayer(photo, hold.id);
     if (!mask) return;
     this.asking = true;
     try {
-      const bytes = await areaBytes(
-        this.photoId,
-        { ...underMask(photo, mask.stepId), area },
-        { of: 'mask' },
-      );
+      const document = { ...underMask(photo, mask.stepId), area };
+      const { width, height } = layerFrame(photo);
+      const by = small ? DRAGGED_SIDE / Math.max(width, height) : 1;
+      const seen = {
+        width: Math.round(width * by),
+        height: Math.round(height * by),
+        step: mask.stepId,
+      };
+      const bytes = await areaBytes(this.photoId, document, {
+        of: 'mask',
+        ...(by < 1 ? { small: seen } : {}),
+      });
       if (this.closed) return;
       const answer = renderEngine.selections.keepAnswer({
         kind: 'mask',
         ...bytes,
       });
       const before = this.kept;
-      this.kept = { area, answer };
+      this.kept = { area, answer, small: by < 1 };
       this.look();
       if (before) renderEngine.selections.letAnswerGo(before.answer);
     } catch (error) {
