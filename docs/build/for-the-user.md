@@ -26,7 +26,7 @@
   ```
 
   끝나면 `~/photo-s22/s22-speed/table.md`를 대화에 올립니다. 그 뒤 `~/photo-s22`는 지워도 됩니다. 목표를 넘는 것이 있으면 셈을 고칩니다.
-- **선택으로 하는 일의 속도를 실제 Mac에서 한 번 재기**(S-23, 급하지 않음): 바로 위의 S-22를 잰 뒤 `~/photo-s22`를 지우기 전에 이어서 붙여 넣습니다. GitHub의 빈 리눅스에서 세 부분이 6분, 6분, 3분 걸렸으니 만드는 시간까지 20분쯤으로 봅니다(실제 Mac에서는 재 보지 못함).
+- **선택으로 하는 일의 속도를 실제 Mac에서 한 번 재기**(S-23, 이 값이 있어야 끝남, 급하지 않음): 바로 위의 S-22를 잰 뒤 `~/photo-s22`를 지우기 전에 이어서 붙여 넣습니다. GitHub의 빈 리눅스에서 세 부분이 6분, 6분, 3분 걸렸으니 만드는 시간까지 20분쯤으로 봅니다(실제 Mac에서는 재 보지 못함).
 
   ```bash
   cd ~/photo-s22 && git pull && BENCH=1 WORKERS=1 caffeinate -dims bash scripts/e2e-web.sh bench/area-work --project=bench --reporter=line | tee s23-speed.txt
