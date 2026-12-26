@@ -1,4 +1,4 @@
-import { boundsOf, type LevelPixels, type Pixels } from './pixels';
+import { boundsOf, CLEAR, type LevelPixels, type Pixels } from './pixels';
 
 /*
  * Spot healing chooses its own source: of the places around the spot, the
@@ -62,7 +62,8 @@ function sampled(count: number, pick: (i: number) => boolean): Int32Array {
  * The offset, in whole pixels, a spot-healing stroke copies from: added to
  * a pixel of the spot, it gives the pixel copied. `picture` holds the spot
  * and room around it; `hole` marks the spot (1 inside); `brush` is the
- * brush diameter in pixels. Null when no place nearby fits.
+ * brush diameter in pixels. Where the picture is clear counts for nothing
+ * and is never copied. Null when no place nearby fits.
  */
 export function spotOffset(
   picture: Pixels | LevelPixels,
@@ -73,7 +74,11 @@ export function spotOffset(
   if (!boundsOf(hole, width, height)) return null;
   const band = Math.max(3, Math.round(brush * 0.35));
   const near = dilate(hole, width, height, band);
-  const ring = sampled(width * height, (i) => near[i] === 1 && !hole[i]);
+  const clear = (i: number) => data[i * 4 + 3] < CLEAR;
+  const ring = sampled(
+    width * height,
+    (i) => near[i] === 1 && !hole[i] && !clear(i),
+  );
   const inside = sampled(width * height, (i) => hole[i] === 1);
   if (!ring.length) return null;
 
@@ -100,7 +105,7 @@ export function spotOffset(
     const own = [0, 0, 0];
     for (let k = 0; k < inside.length; k++) {
       const j = shift(inside[k]);
-      if (j < 0 || hole[j]) return Number.POSITIVE_INFINITY;
+      if (j < 0 || hole[j] || clear(j)) return Number.POSITIVE_INFINITY;
       shifted[k] = j;
       for (let c = 0; c < 3; c++) own[c] += data[j * 4 + c];
     }
@@ -116,7 +121,7 @@ export function spotOffset(
     const theirs = [0, 0, 0];
     for (let k = 0; k < ring.length; k++) {
       const j = shift(ring[k]);
-      if (j < 0) return Number.POSITIVE_INFINITY;
+      if (j < 0 || clear(j)) return Number.POSITIVE_INFINITY;
       shifted[k] = j;
       for (let c = 0; c < 3; c++) theirs[c] += data[j * 4 + c];
     }

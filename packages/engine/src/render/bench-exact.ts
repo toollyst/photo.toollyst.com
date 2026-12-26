@@ -4,7 +4,7 @@ import { rgbOfHex, toLinear, toSrgb } from '../core/color-space';
 import { noiseRamp } from '../core/noise-gradient';
 import { type ColorStop, gradientStops } from '../core/paint-geometry';
 import { type PatternName, patternTile } from '../core/pattern';
-import type { Stroke } from '../core/types';
+import type { Stroke, ToneMode, ToneRange } from '../core/types';
 import {
   averageBlur,
   boxBlurPlanes,
@@ -33,7 +33,7 @@ import { noiseGradientOf } from '../layers/noise-gradient';
 import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
 import { clipBox } from '../retouch/pixels';
 import { strokeBounds } from '../retouch/strokes';
-import { type ToneMode, type ToneRange, toneBrush } from '../retouch/tone';
+import { toneBrush } from '../retouch/tone';
 import { patternPlace } from '../style/paint';
 import { exactBlur } from './exact';
 import { CURVE_SAMPLES } from './gpu/tables';

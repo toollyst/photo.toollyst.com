@@ -44,4 +44,21 @@ describe('spotOffset', () => {
     const image = picture(20, 20, () => [0, 0, 0]);
     expect(spotOffset(image, new Uint8Array(400), 4)).toBeNull();
   });
+
+  it('never copies from where the picture is clear, nor counts it as black', () => {
+    const [w, h] = [160, 80];
+    // Everything but a band on the right is clear; a dark spot in the band.
+    const image = picture(w, h, (x, y) =>
+      (x - 120) ** 2 + (y - 40) ** 2 <= 16 ? [10, 10, 10] : [200, 190, 180],
+    );
+    for (let y = 0; y < h; y++)
+      image.data.fill(0, y * w * 4, (y * w + 108) * 4);
+    const hole = discHole(w, h, 120, 40, 6);
+    const offset = spotOffset(image, hole, 12);
+    expect(offset).not.toBeNull();
+    for (let i = 0; i < hole.length; i++) {
+      if (!hole[i] || !offset) continue;
+      expect((i % w) + offset.dx).toBeGreaterThanOrEqual(108);
+    }
+  });
 });

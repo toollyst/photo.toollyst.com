@@ -71,6 +71,11 @@ export type Artboard = {
 /** A line from (x1, y1) to (x2, y2), in 0–1 units of the image it sits on. */
 export type Line = { x1: number; y1: number; x2: number; y2: number };
 
+/** What dodge and burn (and the sponge) does under its brush. */
+export type ToneMode = 'dodge' | 'burn' | 'desaturate' | 'saturate';
+/** The tones dodge and burn changes most. */
+export type ToneRange = 'shadows' | 'midtones' | 'highlights';
+
 /**
  * One brush stroke, in 0–1 units of the image so it lands on the same pixels
  * at any size. `size` is the brush diameter in % of the image's shorter side.
@@ -93,6 +98,11 @@ export type Stroke = {
    */
   from?: { x: number; y: number };
   /**
+   * Healing: `from` was found by itself, the best place for it (1) or the
+   * second, third … best. Left out, it was put there by hand.
+   */
+  found?: number;
+  /**
    * Retouching that copies, as Photoshop's Clone Source panel: the source
    * scaled (width and height, % of it; less than 0 flips) and turned
    * (degrees, clockwise) about its point as it lands. Left out, as it is.
@@ -103,11 +113,14 @@ export type Stroke = {
   /** Liquify only: 1–100, how strongly. */
   strength?: number;
   /**
-   * Masks only: how much of what is under it a stroke takes at the most
-   * (1–99, %; a brush's opacity). It is no more where it crosses itself, and
+   * Masks and retouching: how much of what is under it a stroke takes at
+   * the most (1–99, %; a brush's opacity). It is no more where it crosses itself, and
    * the next stroke takes as much again of what is left. Left out, all.
    */
   cover?: number;
+  /** Dodge and burn only: what this stroke does, and to which tones. Left out, what its layer is set to. */
+  tone?: ToneMode;
+  range?: ToneRange;
   /** A pen's pressure at each point, 0–1 (one for each x, y pair). */
   pressure?: number[];
   /**

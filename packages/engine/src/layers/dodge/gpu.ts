@@ -114,8 +114,8 @@ export const gpuDodge: GpuRenderer<typeof dodge.props> = (
         y: box.y,
         erase: stroke.erase ? 1 : 0,
         all,
-        mode: MODES[props.mode] ?? 0,
-        range: RANGES[props.range] ?? 1,
+        mode: MODES[stroke.tone ?? props.mode] ?? 0,
+        range: RANGES[stroke.range ?? props.range] ?? 1,
         k: Math.max(0, Math.min(1, props.exposure / 100)),
       },
       {

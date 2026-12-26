@@ -20,6 +20,9 @@ export function photoSideOf(jobs: readonly StepJob[]): number {
   return at < 0 ? jobs.length : at;
 }
 
+/** Where a picture lies on another: places (0–1) on it to places on that, and how large that is. */
+type Lying = { map: Homography; size: Size };
+
 /**
  * Where the photo's own picture lies on what the job at `at` is drawn on
  * (one more than there are: what they leave): a map of places on it to
@@ -27,11 +30,32 @@ export function photoSideOf(jobs: readonly StepJob[]): number {
  * Null when what is between them makes another scene of it, or moves it
  * where only drawing tells.
  */
-export function sceneUnder(
+export const sceneUnder = (
   jobs: readonly StepJob[],
   at: number,
   size: Size,
-): { map: Homography; size: Size } | null {
+): Lying | null =>
+  underAt(jobs, at, size, (kind) => layerIs(kind, 'keepsScene'));
+
+/**
+ * The same, of the photo's own pixels: null when anything but crops, turns
+ * and retouching is between them, so its colors are those the job at `at`
+ * is drawn on wherever no retouching is. A copying stroke reads past the
+ * cropped picture's edges there (`past-edges.ts`).
+ */
+export const photoUnder = (
+  jobs: readonly StepJob[],
+  at: number,
+  size: Size,
+): Lying | null => underAt(jobs, at, size, (kind) => layerIs(kind, 'retouch'));
+
+function underAt(
+  jobs: readonly StepJob[],
+  at: number,
+  size: Size,
+  /** Whether what a layer of this kind draws may be between them. */
+  passes: (kind: string) => boolean,
+): Lying | null {
   if (jobs[at]?.board) return null;
   let all: Homography = SAME_PLACE;
   let on = size;
@@ -40,7 +64,7 @@ export function sceneUnder(
     if (board) return null;
     for (const layer of layers) {
       const role = getLayerSpec(layer.kind)?.role;
-      if (role === 'output' || layerIs(layer.kind, 'keepsScene')) continue;
+      if (role === 'output' || passes(layer.kind)) continue;
       const next = role === 'geometry' ? canvasMapOf(layer, on) : null;
       if (!next) return null;
       all = mapThrough(next.map, all);

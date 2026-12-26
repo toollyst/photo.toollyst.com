@@ -44,7 +44,7 @@ import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { showsInPixels } from './part-rules';
 import { drawPlaced, partOf } from './placed';
 import type { StepFailure, StepJob, StepReport } from './protocol';
-import { photoSideOf, sceneUnder } from './scene';
+import { photoSideOf, photoUnder, sceneUnder } from './scene';
 import { photoChain, sourceOf } from './sources';
 import {
   type Entry,
@@ -115,7 +115,7 @@ export async function computeStep(
   sources: MaskSources,
   under: ImageBitmap | null = null,
   part?: RenderContext['part'],
-  scene?: RenderContext['scene'],
+  looks?: Pick<RenderContext, 'scene' | 'uncropped'>,
 ) {
   const { status } = tell;
   const context: RenderContext = {
@@ -134,7 +134,7 @@ export async function computeStep(
     },
     scale,
     part,
-    scene,
+    ...looks,
     under,
     layer: sources.clip,
     art: brushArt(step, input, sources),
@@ -403,19 +403,27 @@ async function drawnWith(
       maskSources(input.bitmap, step, work, scale),
       under,
       undefined,
-      sceneFor(step, work),
+      looksOf(step, work),
     );
   } finally {
     unpin([...others.values()]);
   }
 }
 
-/** The photo's own picture as `step` sees it on what it is drawn on; null when that may show something else. */
-function sceneFor(step: StepJob, { scene }: Work): LayerScene | null {
+/** The photo's own picture as `step` sees it on what it is drawn on (`scene`, `uncropped`); null when that may show something else. */
+function looksOf(
+  step: StepJob,
+  { scene }: Work,
+): Pick<RenderContext, 'scene' | 'uncropped'> {
   const at = scene?.jobs.findIndex(({ id }) => id === step.id) ?? -1;
-  const found =
-    scene && at >= 0 ? sceneUnder(scene.jobs, at, scene.size) : null;
-  return scene && found ? { map: found.map, own: scene.own } : null;
+  if (!scene || at < 0) return { scene: null, uncropped: null };
+  const { jobs, size, own } = scene;
+  const seen = (found: { map: LayerScene['map'] } | null) =>
+    found && { map: found.map, own };
+  return {
+    scene: seen(sceneUnder(jobs, at, size)),
+    uncropped: seen(photoUnder(jobs, at, size)),
+  };
 }
 
 /**

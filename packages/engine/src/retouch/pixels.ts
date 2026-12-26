@@ -22,6 +22,9 @@ export type LevelPixels = {
   data: Float32Array;
 };
 
+/** Alpha (0–255) under which a pixel is as good as clear: its color tells nothing. */
+export const CLEAR = 16;
+
 /** A box in whole pixels. */
 export type PixelBox = { x: number; y: number; width: number; height: number };
 

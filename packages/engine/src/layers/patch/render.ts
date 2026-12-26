@@ -1,6 +1,7 @@
 // Worker only.
 import { createCanvas } from '../../render/canvas';
 import { type MaskValues, maskOf } from '../../render/mask';
+import { readPast } from '../../render/past-edges';
 import { canvasOf, samplePicture } from '../../render/retouch';
 import { healPatch } from '../../retouch/membrane';
 import {
@@ -95,7 +96,13 @@ export const renderPatch: LayerRenderer<typeof patch.props> = async (
   const dest = read(met, box);
   const source = mover
     ? alongPlane(picture, box, mover, width, height)
-    : read(picture, { ...box, x: box.x + take.dx, y: box.y + take.dy });
+    : await readPast(
+        { ...box, x: box.x + take.dx, y: box.y + take.dy },
+        width,
+        height,
+        (ctx) => ctx.drawImage(picture, 0, 0),
+        context.uncropped,
+      );
   const own = cropOf(hole, width, box);
   const made = props.adapt === 'copy' ? source : healPatch(dest, source, own);
   // Only the patch, fading in at the mask's soft edge.

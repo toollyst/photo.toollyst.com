@@ -42,6 +42,28 @@ describe('Vanishing Point planes', () => {
     expect(isFlatPlane(FLOOR)).toBe(false);
   });
 
+  it('knows the picture itself once the photo was cropped or turned', () => {
+    // What is left of it on a picture cropped to 0.65–0.95 by 0.25–0.75.
+    const cropped: PlaneEdges = {
+      top: { x1: -2.166667, y1: -0.5, x2: 1.166667, y2: -0.5 },
+      bottom: { x1: -2.166667, y1: 1.5, x2: 1.166667, y2: 1.5 },
+    };
+    expect(isFlatPlane(cropped)).toBe(true);
+    // A quarter turn, and a tilt.
+    expect(
+      isFlatPlane({
+        top: { x1: 1, y1: 0, x2: 1, y2: 1 },
+        bottom: { x1: 0, y1: 0, x2: 0, y2: 1 },
+      }),
+    ).toBe(true);
+    expect(
+      isFlatPlane({
+        top: { x1: 0.1, y1: -0.05, x2: 1.05, y2: 0.1 },
+        bottom: { x1: -0.05, y1: 0.9, x2: 0.9, y2: 1.05 },
+      }),
+    ).toBe(true);
+  });
+
   it('copies along the picture itself as a plain shift', () => {
     const box = { x: 100, y: 50, width: 3, height: 1 };
     const sources = planeSources(

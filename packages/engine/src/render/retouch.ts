@@ -1,7 +1,7 @@
 import type { Stroke } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import { cloneSourceMover } from '../retouch/clone-source';
-import { clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
+import { CLEAR, clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
 import {
   isFlatPlane,
   type PlaneEdges,
@@ -13,6 +13,7 @@ import {
 import { strokeBounds, strokeShift } from '../retouch/strokes';
 import { createCanvas } from './canvas';
 import { paintStrokes } from './mask-shapes';
+import { reachesPast, readPast } from './past-edges';
 import { pictureKey, settingsKey, strokeKeys } from './stroke-cache';
 import { keepCanvas, resumedCanvas } from './stroke-canvas';
 
@@ -114,6 +115,7 @@ export function retouching(
     width,
     height,
     start,
+    context.uncropped,
   );
   return {
     retouch,
@@ -127,7 +129,10 @@ export class Retouch {
   readonly out: OffscreenCanvas;
   private readonly ctx: OffscreenCanvasRenderingContext2D;
 
-  /** With `on`, it paints on that canvas (the strokes so far on it). */
+  /**
+   * With `on`, it paints on that canvas (the strokes so far on it). With
+   * `uncropped`, a source past the picture's edges is read from that.
+   */
   constructor(
     private readonly picture: CanvasImageSource,
     readonly width: number,
@@ -136,6 +141,7 @@ export class Retouch {
       canvas: OffscreenCanvas;
       context: OffscreenCanvasRenderingContext2D;
     },
+    private readonly uncropped?: RenderContext['uncropped'],
   ) {
     [this.out, this.ctx] = on
       ? [on.canvas, on.context]
@@ -161,18 +167,48 @@ export class Retouch {
     return { width: box.width, height: box.height, data };
   }
 
+  /** `read`, and what lies past the picture's edges, when the uncropped photo tells. */
+  private async readPast(box: PixelBox): Promise<Pixels> {
+    const { width, height, uncropped } = this;
+    if (!uncropped || !reachesPast(box, width, height)) return this.read(box);
+    return readPast(
+      box,
+      width,
+      height,
+      (ctx) => {
+        ctx.drawImage(this.picture, 0, 0);
+        ctx.drawImage(this.out, 0, 0);
+      },
+      uncropped,
+    );
+  }
+
+  /** Whether part of what a stroke copies to `hole` in `box` is gone: past the picture's edges, and nothing tells what was there. */
+  sourceGone(stroke: Stroke, box: PixelBox, source: Pixels, hole: Uint8Array) {
+    const shift = strokeShift(stroke, this.width, this.height);
+    return (
+      !!shift &&
+      reachesPast(moved(box, shift), this.width, this.height) &&
+      hole.some((inside, i) => inside && source.data[i * 4 + 3] < CLEAR)
+    );
+  }
+
   /**
    * What a copying stroke brings to `box`: the picture shifted by its
    * source's offset, or on a plane (Vanishing Point) read along it. Null
    * for a stroke without a source.
    */
-  copied(stroke: Stroke, box: PixelBox, plane: PlaneEdges): Pixels | null {
+  async copied(
+    stroke: Stroke,
+    box: PixelBox,
+    plane: PlaneEdges,
+  ): Promise<Pixels | null> {
     const turned = isFlatPlane(plane)
       ? cloneSourceMover(stroke, this.width, this.height)
       : null;
     if (isFlatPlane(plane) && !turned) {
       const shift = strokeShift(stroke, this.width, this.height);
-      return shift ? this.read(moved(box, shift)) : null;
+      return shift ? this.readPast(moved(box, shift)) : null;
     }
     const sources = turned
       ? sourcesIn(box, turned)

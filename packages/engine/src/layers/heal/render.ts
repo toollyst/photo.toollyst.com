@@ -32,7 +32,16 @@ export const renderHeal: LayerRenderer<typeof heal.props> = async (
     // The faintest edge of a soft brush shows nothing: it counts as the
     // ring whose color the healing meets.
     const hole = alphaOf(coverage, FAINT);
-    let source = retouch.copied(stroke, box, plane);
+    let source = await retouch.copied(stroke, box, plane);
+    // Found by itself, and gone since: found again in what shows. One put
+    // there by hand is left out where it is gone.
+    if (
+      source &&
+      stroke.found &&
+      retouch.sourceGone(stroke, box, source, hole)
+    ) {
+      source = null;
+    }
     if (!source) {
       // Spot healing: look around the stroke for a source.
       const brush = Math.max(1, brushPixels(stroke, width, height));

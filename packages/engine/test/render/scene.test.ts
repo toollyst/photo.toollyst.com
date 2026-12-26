@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyHomography } from '../../src/core/placement';
 import { kindsWith } from '../../src/layers';
 import type { StepJob } from '../../src/render/protocol';
-import { photoSideOf, sceneUnder } from '../../src/render/scene';
+import { photoSideOf, photoUnder, sceneUnder } from '../../src/render/scene';
 
 /* Which picture the photo's depth is asked of, and where that lies on the canvas. */
 
@@ -138,5 +138,47 @@ describe('what keeps the scene', () => {
       'tone',
       'vignette',
     ]);
+  });
+});
+
+describe('the photo under what only crops and retouches it', () => {
+  /** Where a place (0–1) of the photo is on what the last job is drawn on. */
+  const lies = (jobs: StepJob[], x: number, y: number) => {
+    const found = photoUnder(jobs, jobs.length - 1, SIZE);
+    return (
+      found &&
+      applyHomography(found.map, x, y).map((n) => Math.round(n * 1e6) / 1e6)
+    );
+  };
+  const heal = job('heal');
+  const crop = job('crop', {
+    area: { x: 0.25, y: 0.5, width: 0.5, height: 0.25 },
+  });
+
+  it('is under a crop, a turn and any retouching', () => {
+    expect(lies([heal], 0.3, 0.7)).toEqual([0.3, 0.7]);
+    const over = ['clone', 'heal', 'inpaint', 'patch', 'dodge'];
+    expect(
+      lies([crop, ...over.map((kind) => job(kind)), heal], 0.5, 0.5),
+    ).toEqual([0.5, 0]);
+    expect(lies([job('transform', { rotate: 90 }), heal], 0.1, 0.2)).toEqual([
+      0.8, 0.1,
+    ]);
+  });
+
+  it.each(['adjust', 'curve', 'image', 'text', 'liquify', 'face'])(
+    'is not what shows under %s, which hidden changes nothing',
+    (kind) => {
+      expect(lies([crop, job(kind), heal], 0.5, 0.5)).toBeNull();
+      expect(
+        lies([crop, job(kind, {}, { enabled: false }), heal], 0.5, 0.5),
+      ).toEqual([0.5, 0]);
+    },
+  );
+
+  it('is not what is on a layer of its own', () => {
+    const board = { board: { id: 'b' } } as unknown as Partial<StepJob>;
+    expect(lies([crop, job('image', {}, board), heal], 0.5, 0.5)).toBeNull();
+    expect(lies([crop, job('heal', {}, board)], 0.5, 0.5)).toBeNull();
   });
 });

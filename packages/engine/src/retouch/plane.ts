@@ -29,9 +29,6 @@ const FLAT_BOTTOM: Line = { x1: 0, y1: 1, x2: 1, y2: 1 };
 /** The plane a layer has when none is drawn: the picture itself, face on. */
 export const FLAT_PLANE: PlaneEdges = { top: FLAT_TOP, bottom: FLAT_BOTTOM };
 
-const sameLine = (a: Line, b: Line) =>
-  a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2;
-
 /**
  * A plane from its four corners (x, y each, 0–1 of the picture): top left,
  * top right, bottom right, bottom left. Null unless they make a quad that
@@ -48,9 +45,17 @@ export function planeFromCorners(
   };
 }
 
-/** Whether the plane is the picture itself (the copy is a plain shift). */
-export const isFlatPlane = (plane: PlaneEdges) =>
-  sameLine(plane.top, FLAT_TOP) && sameLine(plane.bottom, FLAT_BOTTOM);
+/** What a crop or a turn leaves of a place, kept rounded to a millionth, is this near it. */
+const ROUNDED = 1e-5;
+
+/**
+ * Whether the plane is face on, so a copy along it is a plain shift: the
+ * picture itself, and what a crop, a turn or a tilt of the picture makes
+ * of that. Its far edge is as long as its near one, and level with it.
+ */
+export const isFlatPlane = ({ top, bottom }: PlaneEdges) =>
+  Math.abs(top.x2 - top.x1 - (bottom.x2 - bottom.x1)) < ROUNDED &&
+  Math.abs(top.y2 - top.y1 - (bottom.y2 - bottom.y1)) < ROUNDED;
 
 /** The map from the plane's unit square to a width × height picture's pixels. */
 export function planeHomography(

@@ -63,4 +63,37 @@ describe('healPatch', () => {
       expect(Math.abs(channel(healed, x, 15) - x * 4)).toBeLessThan(4);
     }
   });
+
+  it('reads nothing of a source where it is clear: no light or dark comes of it', () => {
+    const [w, h] = [60, 60];
+    const dest = picture(w, h, () => [120, 130, 200]);
+    const source = picture(w, h, (x, y) =>
+      (x + y) % 2 ? [118, 128, 198] : [122, 132, 202],
+    );
+    // The right half of the source is past the picture's edge.
+    for (let y = 0; y < h; y++) {
+      for (let x = 30; x < w; x++)
+        source.data.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 4);
+    }
+    const healed = healPatch(dest, source, discHole(w, h, 30, 30, 18));
+    for (let x = 14; x < 29; x++) {
+      for (const [c, value] of [120, 130, 200].entries()) {
+        expect(Math.abs(channel(healed, x, 30, c) - value)).toBeLessThan(4);
+      }
+      expect(channel(healed, x, 30, 3)).toBe(255);
+    }
+    // Nothing to put there: clear, so what is under it shows.
+    expect(channel(healed, 40, 30, 3)).toBe(0);
+  });
+
+  it('meets only what is there at the edge of a cut-out picture', () => {
+    const [w, h] = [40, 40];
+    // Nothing on the left of what is healed.
+    const dest = picture(w, h, () => [180, 90, 60]);
+    for (let y = 0; y < h; y++) dest.data.fill(0, y * w * 4, (y * w + 12) * 4);
+    const source = picture(w, h, () => [150, 60, 30]);
+    const healed = healPatch(dest, source, discHole(w, h, 20, 20, 10));
+    expect(Math.abs(channel(healed, 20, 20) - 180)).toBeLessThan(3);
+    expect(Math.abs(channel(healed, 13, 20) - 180)).toBeLessThan(3);
+  });
 });

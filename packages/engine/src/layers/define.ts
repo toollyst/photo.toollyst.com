@@ -372,6 +372,12 @@ export type RenderContext = {
    */
   scene?: LayerScene | null;
   /**
+   * The same picture when what the input shows is its very pixels, cropped,
+   * turned and retouched only: what a copying stroke reads where its source
+   * lies past the input's edges. Null, or left out, otherwise.
+   */
+  uncropped?: LayerScene | null;
+  /**
    * On a layer (board), the picture under the layer; the input is then
    * only what is on the layer so far. Null elsewhere: the input is all of
    * it. Retouching reads it to copy from what shows.

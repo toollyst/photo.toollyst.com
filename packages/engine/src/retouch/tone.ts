@@ -1,12 +1,11 @@
+import type { ToneMode, ToneRange } from '../core/types';
+
 /*
  * Dodge, burn and sponge, as the darkroom tools they are named after: dodge
  * lightens, burn darkens, the sponge takes color out or adds it. Dodge and
  * burn work most on the tones asked for (shadows, midtones or highlights),
  * fading out of the others, so lightening shadows leaves the sky alone.
  */
-
-export type ToneMode = 'dodge' | 'burn' | 'desaturate' | 'saturate';
-export type ToneRange = 'shadows' | 'midtones' | 'highlights';
 
 /** How much a pixel of brightness `l` (0–1) is in `range`, 0–1. */
 export function rangeWeight(range: ToneRange, l: number): number {

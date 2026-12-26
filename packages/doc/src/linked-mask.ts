@@ -8,7 +8,9 @@ import {
   getLayerSpec,
   invertAffine,
   isAreaKept,
+  type LayerData,
   type Line,
+  layerIs,
   mapArea,
   mapPath,
   type PathData,
@@ -327,9 +329,40 @@ export function movedMask(
 }
 
 /**
+ * What a retouching layer keeps of places on the picture besides its mask,
+ * moved by `map`: its strokes and what they copy from, and how far a patch
+ * brings its picture from. None for any other layer.
+ */
+function movedRetouch(
+  { kind, props }: Pick<LayerData, 'kind' | 'props'>,
+  map: PointMap,
+  { width, height }: Size,
+): [prop: string, value: unknown][] {
+  if (!layerIs(kind, 'retouch')) return [];
+  const moved: [string, unknown][] = ['strokes', 'samplingStrokes'].flatMap(
+    (key) => {
+      const strokes = props[key] as Stroke[] | undefined;
+      return strokes?.length ? [[key, mapStrokes(strokes, map)]] : [];
+    },
+  );
+  if (kind !== 'patch') return moved;
+  // In % of the shorter side, along the picture as it lies.
+  const short = Math.min(width, height);
+  const [x, y] = [props.byX, props.byY].map((n) => (Number(n) * short) / 100);
+  const [ox, oy] = map(0, 0);
+  const [tx, ty] = map(x / width, y / height);
+  return [
+    ...moved,
+    ['byX', round((100 * (tx - ox) * width) / short)],
+    ['byY', round((100 * (ty - oy) * height) / short)],
+  ];
+}
+
+/**
  * `step` with each of its layers' masks over the whole picture moved by
- * `map` (`layerIds` only, when given): a layer or a whole layer of items
- * moved as one. The step as it is when none has such a mask.
+ * `map` (`layerIds` only, when given), and what it retouches there: a layer
+ * or a whole layer of items moved as one. The step as it is when none has
+ * such a mask.
  */
 export function withMovedMasks(
   step: Step,
@@ -344,7 +377,10 @@ export function withMovedMasks(
   for (const layer of stepLayers(step) ?? []) {
     if (layerIds && !layerIds.has(layer.id)) continue;
     if (!getLayerSpec(layer.kind)) continue;
-    for (const [prop, value] of movedMask(layer.props, map, frame, all)) {
+    for (const [prop, value] of [
+      ...movedMask(layer.props, map, frame, all),
+      ...movedRetouch(layer, map, frame),
+    ]) {
       next = {
         ...next,
         ...editRequest(tool, next, `${layer.id}.${prop}`, value),

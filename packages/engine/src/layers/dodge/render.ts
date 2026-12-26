@@ -1,5 +1,6 @@
+import type { ToneMode, ToneRange } from '../../core/types';
 import { retouching } from '../../render/retouch';
-import { type ToneMode, type ToneRange, toneBrush } from '../../retouch/tone';
+import { toneBrush } from '../../retouch/tone';
 import type { LayerRenderer } from '../define';
 import { dodge } from './spec';
 
@@ -26,8 +27,8 @@ export const renderDodge: LayerRenderer<typeof dodge.props> = async (
     const pixels = retouch.read(box);
     toneBrush(
       pixels.data,
-      props.mode as ToneMode,
-      props.range as ToneRange,
+      stroke.tone ?? (props.mode as ToneMode),
+      stroke.range ?? (props.range as ToneRange),
       props.exposure / 100,
     );
     retouch.paint(box, pixels, coverage);

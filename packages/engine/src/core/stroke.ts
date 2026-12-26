@@ -10,6 +10,8 @@ import type {
   LiquifyMode,
   Stroke,
   TextureMode,
+  ToneMode,
+  ToneRange,
 } from './types';
 
 /*
@@ -44,6 +46,19 @@ export const LIQUIFY_MODES: readonly LiquifyMode[] = [
   'pucker',
   'twirl',
   'restore',
+];
+
+/** What a dodge and burn stroke can do, and to which tones. */
+export const TONE_MODES: readonly ToneMode[] = [
+  'dodge',
+  'burn',
+  'desaturate',
+  'saturate',
+];
+export const TONE_RANGES: readonly ToneRange[] = [
+  'shadows',
+  'midtones',
+  'highlights',
 ];
 
 /** Brush settings and their ranges: [min, max]. */
@@ -238,7 +253,10 @@ export function normalizeStroke(
     color,
     soft,
     from,
+    found,
     fromTransform,
+    tone,
+    range,
     mode,
     strength,
     cover,
@@ -278,7 +296,16 @@ export function normalizeStroke(
           },
         }
       : {}),
+    ...(isPoint(from) && Number.isInteger(found) && (found as number) > 0
+      ? { found: found as number }
+      : {}),
     ...(isPoint(from) ? cloneTransformOf(fromTransform) : {}),
+    ...(TONE_MODES.includes(tone as ToneMode)
+      ? { tone: tone as ToneMode }
+      : {}),
+    ...(TONE_RANGES.includes(range as ToneRange)
+      ? { range: range as ToneRange }
+      : {}),
     ...(LIQUIFY_MODES.includes(mode as LiquifyMode)
       ? { mode: mode as LiquifyMode }
       : {}),

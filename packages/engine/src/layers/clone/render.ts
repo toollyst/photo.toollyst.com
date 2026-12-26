@@ -23,7 +23,7 @@ export const renderClone: LayerRenderer<typeof clone.props> = async (
       retouch.erase(box, coverage);
       continue;
     }
-    const copied = retouch.copied(stroke, box, plane);
+    const copied = await retouch.copied(stroke, box, plane);
     if (copied) retouch.paint(box, copied, coverage);
   }
   await keep();
