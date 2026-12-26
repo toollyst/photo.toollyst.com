@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-import { onScreen, type XY } from './area-draw';
+import { onScreen, title, type XY } from './area-draw';
 import {
   apart,
   doWork,
@@ -8,9 +8,10 @@ import {
   openAgain,
   openKept,
   pixelsOf,
+  work,
 } from './area-work';
 import { call, exported } from './engine/agent';
-import { openThings } from './find';
+import { finder, openThings } from './find';
 import { expect, pixelPng, test, ui } from './fixtures';
 import { drawn, type Rgb, retouched, setLine } from './retouch';
 import { edgeThere, selectArea } from './selection';
@@ -356,6 +357,64 @@ test('stopped while where it was is filled, nothing was moved', async ({
   expect(await apart(page, 'before', 'after')).toMatchObject({ count: 0 });
   // And it can be taken up once more.
   await expect(box(page)).toBeVisible();
+});
+
+test('by the keyboard alone it is found, taken up, moved, sized, turned and let go of', async ({
+  page,
+}) => {
+  await openThings(page, {
+    items: ['erase', 'cutout'],
+    file: file(),
+  });
+  /** Goes to a button by Tab, as a hand on the keys does, and presses it. */
+  const goPress = async (to: Locator) => {
+    await expect(to).toBeVisible();
+    for (let i = 0; i < 120; i++) {
+      if (await to.evaluate((at) => at === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(to).toBeFocused();
+    await page.keyboard.press('Enter');
+  };
+  await page.keyboard.press('l');
+  await goPress(finder(page, 'subject'));
+  await expect(title(page)).toContainText('Subject');
+  await edgeThere(page);
+  await goPress(work(page).locator('[data-work="more"]'));
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: 'Move or copy' })
+    .waitFor();
+  for (let i = 0; i < 12; i++) {
+    const on = await page.evaluate(
+      () => (document.activeElement as HTMLElement)?.dataset.work,
+    );
+    if (on === 'move') break;
+    await page.keyboard.press('ArrowDown');
+  }
+  await page.keyboard.press('Enter');
+  await expect(box(page)).toBeVisible();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect.poll(() => put(page)).toMatchObject({ by: [-10, 0] });
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => put(page)).toMatchObject({ by: [-20, -1] });
+  await goPress(box(page));
+  await page.keyboard.press(']');
+  await expect.poll(async () => (await put(page))?.turn).toBeGreaterThan(0);
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  await expect
+    .poll(async () => Number((await put(page))?.size[0]))
+    .toBeGreaterThan(100);
+  await goPress(ui(page).column.locator('[data-lift-flip="across"]'));
+  await expect
+    .poll(async () => Number((await put(page))?.size[0]))
+    .toBeLessThan(0);
+  expect(await lifts(page)).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  await expect(box(page)).toHaveCount(0);
+  await drawn(page);
+  expect(await lifts(page)).toHaveLength(1);
 });
 
 test('more than half of the photo isn’t moved, and why is said', async ({

@@ -184,3 +184,72 @@ test('a thing selected to its edge takes nothing of what was round it along', as
     expect(g).toBeGreaterThan(130);
   }
 });
+
+test('put down larger and turned, it stays on its pixels under a crop, a quarter turn, a level and a mirror', async ({
+  page,
+}) => {
+  const [W, H] = [600, 400];
+  await start(page);
+  await openImage(page, {
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(W, H, (x, y) => [
+      128 + 90 * Math.sin(x / 23),
+      128 + 90 * Math.sin(y / 17),
+      128 + 80 * Math.sin((x + y) / 31),
+    ]),
+  });
+  const { stepId } = await retouch(page, {
+    kind: 'extend',
+    box: [0.1, 0.3, 0.25, 0.4],
+    by: [0.4, 0.05],
+    put: { width: 140, height: -120, angle: 25, light: 0 },
+  });
+  const valuesOf = async () => {
+    const said = await call(page, 'get_photo', {
+      photoId: null,
+      detail: stepId as string,
+    });
+    return said.values as Record<string, number>;
+  };
+  const put = await valuesOf();
+  // Inside of what was put down, across its edge, and beside it.
+  const at: [number, number][] = [];
+  for (let y = 80; y <= 380; y += 20) {
+    for (let x = 240; x <= 540; x += 24)
+      at.push([(x + 0.5) / W, (y + 0.5) / H]);
+  }
+  const before = await colorsAt(page, at);
+  /** The same pixels, where the photo's `way` took them. */
+  const same = async (
+    what: string,
+    way: (x: number, y: number) => [number, number],
+    most = 3,
+  ) => {
+    const now = await colorsAt(
+      page,
+      at.map(([x, y]) => way(x, y)),
+    );
+    const off = now.filter((color, i) => !near(color, before[i], most));
+    // Its own edge may fall between two pixels otherwise.
+    expect(off.length, what).toBeLessThanOrEqual(at.length * 0.03);
+  };
+  await call(page, 'straighten', { photoId: null, by: 'right' });
+  await same('a quarter turn', (x, y) => [1 - y, x]);
+  await call(page, 'straighten', { photoId: null, by: 'flip-horizontal' });
+  await same('and mirrored', (x, y) => [y, x]);
+  await call(page, 'straighten', { photoId: null, by: 'flip-horizontal' });
+  await call(page, 'straighten', { photoId: null, by: 'left' });
+  await same('and back', (x, y) => [x, y], 1);
+  // What it was copied from is cut off.
+  await addLayer(page, 'layer:crop', {
+    area: { x: 0.38, y: 0.1, width: 0.6, height: 0.9 },
+    aspect: 'free',
+  });
+  await same('cropped', (x, y) => [(x - 0.38) / 0.6, (y - 0.1) / 0.9], 1);
+  expect(await valuesOf()).toMatchObject({
+    turn: put.turn,
+    scaleX: put.scaleX,
+    scaleY: put.scaleY,
+  });
+});
