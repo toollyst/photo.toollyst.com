@@ -1,10 +1,11 @@
 import { notOnCanvas } from '../core/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
 import { movesPicture } from '../core/placement';
-import type { Placement, Rect } from '../core/types';
+import type { Placement, Rect, Size } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { BrushArt } from '../layers/brushes';
 import type {
+  Coloring,
   LayerRenderer,
   LayerScene,
   RenderContext,
@@ -44,7 +45,7 @@ import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { showsInPixels } from './part-rules';
 import { drawPlaced, partOf } from './placed';
 import type { StepFailure, StepJob, StepReport } from './protocol';
-import { photoSideOf, photoUnder, sceneUnder } from './scene';
+import { colorsUnder, photoSideOf, photoUnder, sceneUnder } from './scene';
 import { photoChain, sourceOf } from './sources';
 import {
   type Entry,
@@ -55,6 +56,7 @@ import {
   type PhotoState,
   photos,
   type Settings,
+  SILENT,
   STALE,
   type Telling,
   tick,
@@ -115,7 +117,7 @@ export async function computeStep(
   sources: MaskSources,
   under: ImageBitmap | null = null,
   part?: RenderContext['part'],
-  looks?: Pick<RenderContext, 'scene' | 'uncropped'>,
+  looks?: Looks,
 ) {
   const { status } = tell;
   const context: RenderContext = {
@@ -415,28 +417,62 @@ async function drawnWith(
       maskSources(input.bitmap, step, work, scale),
       under,
       undefined,
-      looksOf(step, work),
+      looksOf(step, work, scale),
     );
   } finally {
     unpin([...others.values()]);
   }
 }
 
-/** The photo's own picture as `step` sees it on what it is drawn on (`scene`, `uncropped`); null when that may show something else. */
-function looksOf(
-  step: StepJob,
-  { scene }: Work,
-): Pick<RenderContext, 'scene' | 'uncropped'> {
+type Looks = Pick<RenderContext, 'scene' | 'uncropped' | 'beyond'>;
+
+/** The photo's own picture as `step` sees it on what it is drawn on (`scene`, `uncropped`, `beyond`); null when that may show something else. */
+function looksOf(step: StepJob, { scene }: Work, scale: number): Looks {
   const at = scene?.jobs.findIndex(({ id }) => id === step.id) ?? -1;
-  if (!scene || at < 0) return { scene: null, uncropped: null };
+  if (!scene || at < 0) return { scene: null, uncropped: null, beyond: null };
   const { jobs, size, own } = scene;
   const seen = (found: { map: LayerScene['map'] } | null) =>
     found && { map: found.map, own };
+  const colors = colorsUnder(jobs, at, size);
   return {
     scene: seen(sceneUnder(jobs, at, size)),
     uncropped: seen(photoUnder(jobs, at, size)),
+    beyond: colors && {
+      map: colors.map,
+      own,
+      through: coloring(colors.through, colors.size, scale),
+    },
   };
 }
+
+/** Draws `jobs` (`colorsUnder`), of a `whole` picture, on a part of the photo cut off it. */
+const coloring =
+  (jobs: readonly StepJob[], whole: Size, scale: number): Coloring =>
+  async (part, { x, y }) => {
+    const context = part.getContext('2d');
+    if (!context) return;
+    for (const job of jobs) {
+      const input = part.transferToImageBitmap();
+      // Tones are judged by what is round them: here, the part itself.
+      const isTone = job.layers.some(({ kind }) => kind === 'tone');
+      const { bitmap } = await computeStep(
+        input,
+        job,
+        NO_SETTINGS,
+        SILENT,
+        new Map(),
+        scale,
+        { asset: async () => null, clip: async () => null },
+        null,
+        isTone
+          ? undefined
+          : { x, y, whole, overall: null, from: null, once: true },
+      );
+      context.drawImage(bitmap, 0, 0);
+      if (bitmap !== input) bitmap.close();
+      input.close();
+    }
+  };
 
 /**
  * The layers a step's brushes draw, by id, as the step carries them: as

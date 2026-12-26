@@ -25,6 +25,7 @@ export const match = defineLayer({
     }),
     area: prop.rect({
       label: 'Measured area',
+      free: 'anywhere',
       hint: 'Only the colors inside this frame count for this photo; the whole photo still changes with them.',
       default: FULL_RECT,
     }),

@@ -80,7 +80,7 @@ export async function pictureOn(
 type Listed = { key: string; now?: Record<string, number> };
 
 /** Whether the page would go without asking: nothing is left to write, by the app's own word. */
-const isSaved = (page: Page) =>
+export const isSaved = (page: Page) =>
   page.evaluate(() => {
     const leaving = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leaving);

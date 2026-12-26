@@ -1,5 +1,5 @@
 import { IDENTITY } from '../../core/color-space';
-import { pixelRect } from '../../core/geometry';
+import { FULL_RECT, overlapRect, pixelRect } from '../../core/geometry';
 import {
   BLOWN,
   lightestFrom,
@@ -67,7 +67,10 @@ export const gpuBalance: GpuRenderer<typeof balance.props> = async (
   props,
   { device },
 ) => {
-  const area = pixelRect(props.area, input);
+  const area = pixelRect(
+    overlapRect(props.area, FULL_RECT) ?? FULL_RECT,
+    input,
+  );
   const box = {
     ...area,
     width: Math.min(input.width, area.x + area.width) - area.x,

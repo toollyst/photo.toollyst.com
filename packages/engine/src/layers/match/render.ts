@@ -1,7 +1,9 @@
 import { colorStats, matchColors } from '../../core/color-match';
+import { FULL_RECT } from '../../core/geometry';
 import type { Rect } from '../../core/types';
 import { createCanvas } from '../../render/canvas';
-import type { LayerRenderer } from '../define';
+import { partPixels } from '../../render/past-edges';
+import type { LayerRenderer, RenderContext } from '../define';
 import { referenceOf } from './reference';
 import type { match } from './spec';
 
@@ -12,17 +14,11 @@ const COUNTED = 256;
  * A small copy's pixels of the `area` (0–1) of a picture, so the numbers
  * are the same in a preview and at full size.
  */
-function smallPixels(picture: ImageBitmap, area: Rect) {
-  const x = Math.max(0, area.x) * picture.width;
-  const y = Math.max(0, area.y) * picture.height;
-  const across = Math.max(
-    1,
-    Math.min(1, area.x + area.width) * picture.width - x,
-  );
-  const down = Math.max(
-    1,
-    Math.min(1, area.y + area.height) * picture.height - y,
-  );
+function smallPixels(picture: ImageBitmap | OffscreenCanvas, area: Rect) {
+  const x = area.x * picture.width;
+  const y = area.y * picture.height;
+  const across = Math.max(1, area.width * picture.width);
+  const down = Math.max(1, area.height * picture.height);
   const scale = Math.min(1, COUNTED / Math.max(across, down));
   const width = Math.max(1, Math.round(across * scale));
   const height = Math.max(1, Math.round(down * scale));
@@ -31,7 +27,24 @@ function smallPixels(picture: ImageBitmap, area: Rect) {
   return context.getImageData(0, 0, width, height);
 }
 
-export const renderMatch: LayerRenderer<typeof match.props> = (
+/** The same of an area a crop may have cut off, as the photo has it. */
+async function measured(
+  input: ImageBitmap,
+  area: Rect,
+  beyond: RenderContext['beyond'],
+) {
+  const cut = await partPixels(input, area, beyond);
+  if (!cut) return smallPixels(input, area);
+  const [part, context] = createCanvas(cut.width, cut.height);
+  const pixels = context.createImageData(cut.width, cut.height);
+  pixels.data.set(cut.data);
+  context.putImageData(pixels, 0, 0);
+  const small = smallPixels(part, FULL_RECT);
+  part.width = 0;
+  return small;
+}
+
+export const renderMatch: LayerRenderer<typeof match.props> = async (
   input,
   props,
   context,
@@ -40,7 +53,10 @@ export const renderMatch: LayerRenderer<typeof match.props> = (
   ctx.drawImage(input, 0, 0);
   const picture = referenceOf(props.photos, context.photo);
   if (!picture && !props.neutralize) return canvas;
-  const own = colorStats(smallPixels(input, props.area), props.keepWhites);
+  const own = colorStats(
+    await measured(input, props.area, context.beyond),
+    props.keepWhites,
+  );
   const taken = picture
     ? colorStats(smallPixels(picture, props.referenceArea), props.keepWhites)
     : own;

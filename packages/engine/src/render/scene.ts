@@ -1,7 +1,8 @@
 import type { Homography } from '../core/placement';
-import type { Size } from '../core/types';
+import type { LayerData, Size } from '../core/types';
 import { getLayerSpec, layerIs } from '../layers';
 import { canvasMapOf, mapThrough, SAME_PLACE } from '../layers/canvas-map';
+import { readsNear } from './part-rules';
 import type { StepJob } from './protocol';
 
 /*
@@ -35,7 +36,7 @@ export const sceneUnder = (
   at: number,
   size: Size,
 ): Lying | null =>
-  underAt(jobs, at, size, (kind) => layerIs(kind, 'keepsScene'));
+  underAt(jobs, at, size, ({ kind }) => layerIs(kind, 'keepsScene'));
 
 /**
  * The same, of the photo's own pixels: null when anything but crops, turns
@@ -47,14 +48,51 @@ export const photoUnder = (
   jobs: readonly StepJob[],
   at: number,
   size: Size,
-): Lying | null => underAt(jobs, at, size, (kind) => layerIs(kind, 'retouch'));
+): Lying | null => underAt(jobs, at, size, isRetouch);
+
+const isRetouch = ({ kind }: LayerData) => layerIs(kind, 'retouch');
+
+/**
+ * Kinds that change no color, but by where a place lies on the canvas or
+ * only from pixel to pixel: they say nothing of what is off it.
+ */
+const NO_COLOR: ReadonlySet<string> = new Set(['vignette', 'grain', 'denoise']);
+
+/**
+ * The same with color layers between as well, and those (`through`), in
+ * their order: they make of a part of the photo's own pixels that a crop
+ * cut off what the job at `at` would have there. Null when one of them
+ * has to see all of its picture, or has a mask.
+ */
+export function colorsUnder(
+  jobs: readonly StepJob[],
+  at: number,
+  size: Size,
+): (Lying & { through: StepJob[] }) | null {
+  const lies = underAt(
+    jobs,
+    at,
+    size,
+    (layer, on) => isRetouch(layer) || readsNear(layer, on),
+  );
+  if (!lies) return null;
+  const isColor = ({ kind }: LayerData) =>
+    getLayerSpec(kind)?.role === 'pixel' &&
+    !layerIs(kind, 'retouch') &&
+    !NO_COLOR.has(kind);
+  const through = jobs
+    .slice(photoSideOf(jobs), at)
+    .map((job) => ({ ...job, layers: job.layers.filter(isColor) }))
+    .filter(({ enabled, layers }) => enabled && layers.length > 0);
+  return { ...lies, through };
+}
 
 function underAt(
   jobs: readonly StepJob[],
   at: number,
   size: Size,
-  /** Whether what a layer of this kind draws may be between them. */
-  passes: (kind: string) => boolean,
+  /** Whether what a layer draws on a picture of this size may be between them. */
+  passes: (layer: LayerData, on: Size) => boolean,
 ): Lying | null {
   if (jobs[at]?.board) return null;
   let all: Homography = SAME_PLACE;
@@ -64,7 +102,7 @@ function underAt(
     if (board) return null;
     for (const layer of layers) {
       const role = getLayerSpec(layer.kind)?.role;
-      if (role === 'output' || passes(layer.kind)) continue;
+      if (role === 'output' || passes(layer, on)) continue;
       const next = role === 'geometry' ? canvasMapOf(layer, on) : null;
       if (!next) return null;
       all = mapThrough(next.map, all);

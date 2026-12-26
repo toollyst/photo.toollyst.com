@@ -120,6 +120,14 @@ function reachOf(
   return { kind, value: spec.props[reach.prop]?.label };
 }
 
+/**
+ * Whether what a layer does to a place on a `whole` picture is told by the
+ * colors there and round it, so a part of the photo that a crop cut off can
+ * be shown as the layer would leave it.
+ */
+export const readsNear = (layer: LayerData, whole: Size): boolean =>
+  typeof reachOf(layer, whole) === 'number';
+
 /** One of the photo's jobs on a part of it. */
 export type PartStep = {
   /** How many pixels round the part it needs. */

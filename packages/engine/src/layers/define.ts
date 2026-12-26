@@ -378,6 +378,13 @@ export type RenderContext = {
    */
   uncropped?: LayerScene | null;
   /**
+   * The same with color layers between too, which `through` draws: what a
+   * layer that looks at a part of the photo (a gray card) reads where a
+   * crop cut that part off. Null, or left out, when what is between them
+   * has to see all of its picture.
+   */
+  beyond?: (LayerScene & { through: Coloring }) | null;
+  /**
    * On a layer (board), the picture under the layer; the input is then
    * only what is on the layer so far. Null elsewhere: the input is all of
    * it. Retouching reads it to copy from what shows.
@@ -398,6 +405,9 @@ export type RenderContext = {
    */
   art: (id: string) => Promise<BrushArt | null>;
 };
+
+/** Gives a part of the photo's own pixels, drawn on `part`, the colors the layers over it do; `box`: where on the picture it lies. */
+export type Coloring = (part: OffscreenCanvas, box: PixelBox) => Promise<void>;
 
 /** The photo's own picture as a layer looks at it (`RenderContext.scene`). */
 export type LayerScene = {

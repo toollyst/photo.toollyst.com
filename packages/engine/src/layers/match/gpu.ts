@@ -1,4 +1,5 @@
 import { colorStats } from '../../core/color-match';
+import { FULL_RECT, overlapRect } from '../../core/geometry';
 import {
   countedLevels,
   MATCH_VALUES,
@@ -35,7 +36,11 @@ export const gpuMatch: GpuRenderer<typeof match.props> = async (
   const picture = referenceOf(props.photos, photo);
   if (!picture && !props.neutralize) return input;
   const own = colorStats(
-    await countedLevels(device, input, props.area),
+    await countedLevels(
+      device,
+      input,
+      overlapRect(props.area, FULL_RECT) ?? FULL_RECT,
+    ),
     props.keepWhites,
   );
   const taken = picture

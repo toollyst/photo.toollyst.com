@@ -1,6 +1,8 @@
+import { FULL_RECT, isOnPicture, overlapRect } from '../core/geometry';
 import { applyHomography, invertHomography } from '../core/placement';
+import type { Rect } from '../core/types';
 import { mapThrough } from '../layers/canvas-map';
-import type { LayerScene, RenderContext } from '../layers/define';
+import type { Coloring, LayerScene, RenderContext } from '../layers/define';
 import type { PixelBox, Pixels } from '../retouch/pixels';
 import { readAt, sourcesBox, sourcesIn } from '../retouch/plane';
 import { createCanvas } from './canvas';
@@ -33,10 +35,12 @@ export async function readPast(
   height: number,
   draw: (context: OffscreenCanvasRenderingContext2D) => void,
   uncropped: RenderContext['uncropped'],
+  through?: Coloring,
 ): Promise<Pixels> {
   const [canvas, context] = createCanvas(box.width, box.height);
   if (uncropped && reachesPast(box, width, height)) {
     await drawUncropped(context, box, width, height, uncropped);
+    await through?.(canvas, box);
     // Only past the edges: the picture itself may be clear in places.
     context.clearRect(-box.x, -box.y, width, height);
   }
@@ -45,6 +49,58 @@ export async function readPast(
   const { data } = context.getImageData(0, 0, box.width, box.height);
   canvas.width = 0;
   return { width: box.width, height: box.height, data };
+}
+
+/**
+ * The pixels of a part (0–1) of a picture that is looked at rather than
+ * changed, as they were before the photo was cropped: what a crop cut off
+ * tells the same. Null when all of the part is on the picture: read there.
+ * Where the uncropped photo isn't known, what of the part is on the
+ * picture; all of the picture when nothing is.
+ */
+export async function partPixels(
+  picture: ImageBitmap,
+  part: Rect,
+  beyond: RenderContext['beyond'],
+): Promise<Pixels | null> {
+  if (isOnPicture(part)) return null;
+  const { width, height } = picture;
+  const known =
+    overlapRect(part, beyond ? boundsOf(beyond.map) : FULL_RECT) ?? FULL_RECT;
+  const x = Math.round(known.x * width);
+  const y = Math.round(known.y * height);
+  const box = {
+    x,
+    y,
+    width: Math.max(1, Math.round((known.x + known.width) * width) - x),
+    height: Math.max(1, Math.round((known.y + known.height) * height) - y),
+  };
+  return readPast(
+    box,
+    width,
+    height,
+    (context) => context.drawImage(picture, 0, 0),
+    beyond,
+    beyond?.through,
+  );
+}
+
+/** The box (0–1 of the cropped picture) the uncropped photo lies in, the picture's own with it. */
+function boundsOf(map: LayerScene['map']): Rect {
+  const corners = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ].map(([x, y]) => applyHomography(map, x, y));
+  const [xs, ys] = [0, 1].map((k) => corners.map((corner) => corner[k]));
+  const [x, y] = [Math.min(0, ...xs), Math.min(0, ...ys)];
+  return {
+    x,
+    y,
+    width: Math.max(1, ...xs) - x,
+    height: Math.max(1, ...ys) - y,
+  };
 }
 
 /** Draws the uncropped photo where `box` of the cropped picture (`width` × `height`) shows it. */

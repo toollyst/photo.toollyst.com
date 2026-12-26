@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { applyHomography } from '../../src/core/placement';
 import { kindsWith } from '../../src/layers';
 import type { StepJob } from '../../src/render/protocol';
-import { photoSideOf, photoUnder, sceneUnder } from '../../src/render/scene';
+import {
+  colorsUnder,
+  photoSideOf,
+  photoUnder,
+  sceneUnder,
+} from '../../src/render/scene';
 
 /* Which picture the photo's depth is asked of, and where that lies on the canvas. */
 
@@ -91,6 +96,45 @@ describe('the photo under what crops it', () => {
     for (const kind of ['border', 'trim', 'framing']) {
       expect(placed([job(kind), blur], 0.3, 0.7)).toBeNull();
     }
+  });
+});
+
+describe('the photo under color layers', () => {
+  const crop = job('crop', {
+    area: { x: 0.25, y: 0.5, width: 0.5, height: 0.25 },
+  });
+  const under = (...jobs: StepJob[]) =>
+    colorsUnder([...jobs, job('balance')], jobs.length, SIZE);
+
+  it('is told with those that give a part of it its color, in their order', () => {
+    const found = under(
+      job('lens-correction', {}, { photoSide: true }),
+      crop,
+      job('adjust', { exposure: 20 }),
+      job('heal'),
+      job('hue', {}, { enabled: false }),
+      job('vignette', { amount: -40 }),
+      job('curve'),
+      job('presence', { clarity: 30 }),
+    );
+    expect(found?.through.map(({ id }) => id)).toEqual([
+      'adjust',
+      'curve',
+      'presence',
+    ]);
+    expect(found?.size).toEqual({ width: 600, height: 200 });
+    expect(found && applyHomography(found.map, 0.25, 0.5)).toEqual([0, 0]);
+  });
+
+  it.each([
+    ['has to see all of it', job('presence', { dehaze: 20 })],
+    ['has to see all of it', job('levels', { auto: true })],
+    ['has a mask', job('adjust', { mask: 'rect' })],
+    ['draws something', job('text')],
+    ['is on another layer', job('adjust', {}, { board: 'b' })],
+  ])('isn’t where one %s', (_, between) => {
+    expect(under(crop, between)).toBeNull();
+    expect(under(crop, { ...between, enabled: false })).not.toBeNull();
   });
 });
 

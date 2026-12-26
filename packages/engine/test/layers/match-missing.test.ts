@@ -28,9 +28,9 @@ describe('Match color without its reference', () => {
     const gone = { ...props, photos: ['gone'], neutralize: false };
     // Neutralize alone needs none, but this one was to take its light too.
     for (const neutralize of [false, true]) {
-      expect(() =>
+      await expect(
         renderMatch(input, { ...gone, neutralize }, context),
-      ).toThrow(/reference photo/i);
+      ).rejects.toThrow(/reference photo/i);
       await expect(
         gpuMatch({} as never, { ...gone, neutralize }, {
           photo: () => null,
