@@ -43,6 +43,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { drawnAs } from './area-drawn';
 import { canvasChange } from './canvas-change';
 import { onlyScales } from './canvas-map';
 import {
@@ -620,6 +621,7 @@ const pressed = (how: Reframe, { x, y }: { x: number; y: number }) => {
 };
 
 type Moved = Extract<AreaShape, { kind: 'moved' }>;
+type Pixels = Extract<AreaShape, { kind: 'pixels' }>;
 
 const areaOf = (shape: AreaShape): Area => ({
   parts: [{ op: 'add', shape }],
@@ -673,6 +675,10 @@ function settled(shape: Moved): AreaShape {
   return { ...of, rect: boundsOf(of.rect, shape.matrix) };
 }
 
+/** Kept pixels with what was looked for where it is on the picture now. */
+const askedOn = (shape: Pixels, how: Reframe): Pixels =>
+  shape.found ? { ...shape, found: reframeShape(shape.found, how) } : shape;
+
 /** A selection's shape after the canvas changes size around it, on its pixels. */
 function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
   switch (shape.kind) {
@@ -682,7 +688,7 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
         ? { ...shape, rect: pixelBox(how, shape.rect) }
         : moved(shape, how);
     case 'pixels':
-      return moved(shape, how);
+      return moved(askedOn(shape, how), how);
     case 'lasso':
       return {
         ...shape,
@@ -718,13 +724,20 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
     case 'color':
       return { ...shape, ...pressed(how, shape) };
     case 'area':
-      return { ...shape, area: reframeArea(shape.area, how) };
+      return drawnAs(shape, reframeArea(shape.area, how), (drawn) =>
+        reframeShape(drawn, how),
+      );
     case 'moved': {
       const point = unitMap(how);
       // What it is of stays as it was; only where it went changes.
-      if (carried(shape)) {
+      const of = carried(shape);
+      if (of) {
         const matrix = multiplyAffine(point, shape.matrix);
-        return settled({ ...shape, matrix });
+        const area =
+          of.kind === 'pixels' && of.found
+            ? areaOf(askedOn(of, how))
+            : shape.area;
+        return settled({ ...shape, area, matrix });
       }
       // Moved by hand (Transform selection): as it was, that move in it, so
       // what lies off the picture now is still there to move.

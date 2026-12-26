@@ -167,6 +167,7 @@ export {
   AREA_RESHAPES,
   type Area,
   type AreaChannel,
+  type AreaDrawn,
   type AreaEdge,
   type AreaModify,
   type AreaOp,
@@ -176,6 +177,7 @@ export {
   areaAssets,
   areaLayerIds,
   areaModelItems,
+  areaName,
   areaUsesModel,
   changeLooks,
   DEFAULT_TOLERANCE,
@@ -185,6 +187,7 @@ export {
   edgeLimits,
   isAreaAlone,
   isAreaKept,
+  isFindable,
   isOutlineArea,
   isVectorArea,
   MODEL_AREA_KINDS,
@@ -200,6 +203,7 @@ export {
   RANGE_PRESETS,
   type RangePreset,
   type Sampled,
+  shapeLooks,
   VECTOR_AREA_KINDS,
 } from './core/area';
 export { areaHolds } from './core/area-holds';

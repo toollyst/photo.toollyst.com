@@ -15,8 +15,10 @@ import { placedBox } from './align';
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
 import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
 import { placeBox } from './linked-mask';
+import { CUTOUT_TOOL } from './mask-parts';
+import { ownKeys, sentStep } from './mask-sent';
 import { ownIndex, ownStep } from './own';
-import { ownEnd } from './own-steps';
+import { maskOf, ownEnd } from './own-steps';
 import { goesOnPhotoSide, photoSideIndex } from './photo-side';
 import {
   BOARD_TOOL,
@@ -34,6 +36,7 @@ import {
   stepZone,
   zoneSpans,
 } from './read';
+import { relinked } from './relinked';
 
 /*
  * Every edit of a photo's document. Each takes the document as it is and
@@ -245,16 +248,34 @@ export function renamedGroups(
   );
 }
 
-/** Whether a step keeps what was selected of this photo (a background taken away): on another it would be this one's outline. */
-export const keepsSelected = ({ toolId, values }: Step): boolean =>
-  toolId === 'layer:cutout' && !!values.keep;
+/**
+ * The photo's own cutout on another photo: that one's, where its background
+ * stays its own, or the one copied, keeping what that one's keeps.
+ */
+function cutoutOnto(onto: Pick<PhotoDocument, 'steps'>, copy: Step): Step {
+  const own = onto.steps.find(isOwnCutout);
+  if (!own?.values.keep) return copy;
+  const kept = ownKeys(own).filter((key) => key in own.values);
+  return {
+    ...copy,
+    values: {
+      ...copy.values,
+      ...Object.fromEntries(kept.map((key) => [key, own.values[key]])),
+    },
+  };
+}
+
+const isOwnCutout = (step: Step) =>
+  step.toolId === CUTOUT_TOOL && !step.groupId && !maskOf(step);
 
 /**
  * A photo's steps as fresh copies, for a copy of that photo, or `onto`
  * another in place of what it had. Steps that combine photos (collages) are
- * left out, and so are, on another photo, Camera RAW, which draws one
- * photo's camera data (it keeps its own), and a background taken away by a
- * selection. `name` is the photo they come from.
+ * left out, and so is, on another photo, Camera RAW, which draws one
+ * photo's camera data (it keeps its own); what was found in this photo goes
+ * there as what was looked for (`sentStep`), and what a cutout keeps is each
+ * photo's own: one that doesn't go leaves the other's where it is. `name` is
+ * the photo they come from.
  */
 export function copySteps(
   from: PhotoDocument,
@@ -262,12 +283,19 @@ export function copySteps(
   onto?: Pick<PhotoDocument, 'steps'>,
 ): Edit {
   const groupIds = new Map<string, string>();
+  const ids = new Map<string, string>();
   const copied = from.steps.flatMap((step): Step[] => {
     const tool = getTool(step.toolId);
     if (tool && photoFields(tool).length) return [];
-    if (onto && (step.toolId === RAW_TOOL || keepsSelected(step))) return [];
-    const { groupId: oldGroup, ...rest } = structuredClone(step);
+    if (onto && step.toolId === RAW_TOOL) return [];
+    const sent = onto ? sentStep(from, step) : step;
+    if (!sent) {
+      const theirs = isOwnCutout(step) && onto?.steps.find(isOwnCutout);
+      return theirs ? [theirs] : [];
+    }
+    const { groupId: oldGroup, ...rest } = structuredClone(sent);
     const copy: Step = { ...rest, id: crypto.randomUUID() };
+    ids.set(step.id, copy.id);
     if (oldGroup && from.groups[oldGroup]) {
       // The layers it is in come too.
       for (const each of groupChain(from.groups, oldGroup)) {
@@ -275,12 +303,13 @@ export function copySteps(
       }
       copy.groupId = groupIds.get(oldGroup);
     }
-    return [copy];
+    return [onto && isOwnCutout(step) ? cutoutOnto(onto, copy) : copy];
   });
   const groups = renamedGroups(from.groups, groupIds);
+  for (const [old, id] of groupIds) ids.set(old, id);
   const steps = [
     ...(onto?.steps.filter((step) => step.toolId === RAW_TOOL) ?? []),
-    ...copied,
+    ...copied.map((step) => relinked(step, ids)),
   ];
   return {
     label: `Copy steps from ${name}`,
@@ -441,18 +470,23 @@ export function groupIntoBoard(
   };
 }
 
-/** Fresh ids for the groups `steps` are on, and fresh copies of the steps on them. */
+/** Fresh ids for the groups `steps` are on, and fresh copies of the steps on them, a mask that names one of them naming its copy. */
 export function copiesOf(steps: Step[], ids: Map<string, string>): Step[] {
-  return steps.map((step) => {
+  const named = new Map<string, string>();
+  const copies = steps.map((step) => {
     const { groupId: old, ...rest } = structuredClone(step);
     if (old && !ids.has(old)) ids.set(old, crypto.randomUUID());
     const groupId = old ? ids.get(old) : undefined;
+    const id = crypto.randomUUID();
+    named.set(step.id, id);
     return {
       ...rest,
-      id: crypto.randomUUID(),
+      id,
       ...(groupId ? { groupId } : {}),
     };
   });
+  for (const [old, id] of ids) named.set(old, id);
+  return copies.map((step) => relinked(step, named));
 }
 
 /**
@@ -492,11 +526,12 @@ export function duplicate(
     }
     // The photo has one of its own on its side: a second is laid over it.
     const { groupId, photoSide: _side, ...rest } = structuredClone(step);
-    const copy: Step = {
-      ...rest,
-      id: crypto.randomUUID(),
-      ...(groupId ? { groupId } : {}),
-    };
+    const id = crypto.randomUUID();
+    const copy: Step = relinked(
+      { ...rest, id, ...(groupId ? { groupId } : {}) },
+      // Where its mask looks at what it draws itself.
+      new Map([[step.id, id]]),
+    );
     const steps = [...photo.steps];
     steps.splice(index + 1, 0, copy);
     return {

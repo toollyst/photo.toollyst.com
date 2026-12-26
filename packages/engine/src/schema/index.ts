@@ -65,6 +65,8 @@ type Base<T> = {
   visible?: (values: Record<string, unknown>) => boolean;
   /** Told by what makes the layer (where its mask's pixels are): never set by a hand or an agent, nor offered to one. */
   told?: true;
+  /** Made for the photo it is on, of that photo alone (what a cutout keeps): another photo's settings leave each photo its own. */
+  own?: true;
 };
 
 export type NumberProp = Base<number> & {

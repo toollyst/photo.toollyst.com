@@ -79,8 +79,9 @@ function shapeHolds(shape: AreaShape, x: number, y: number): boolean {
  * (`isOutlineArea`), its own soft edge aside.
  */
 export function areaHolds(area: Area, x: number, y: number): boolean {
-  let held = false;
-  for (const { op, shape } of area.parts) {
+  let held = area.shown === true;
+  for (const { op, shape, off } of area.parts) {
+    if (off) continue;
     const here = shapeHolds(shape, x, y);
     if (op === 'add') held ||= here;
     else if (op === 'subtract') held &&= !here;

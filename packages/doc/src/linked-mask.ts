@@ -3,6 +3,7 @@ import {
   type Area,
   type AreaShape,
   applyAffine,
+  type EdgeStroke,
   editRequest,
   getLayerSpec,
   invertAffine,
@@ -21,7 +22,9 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { drawnAs } from './area-drawn';
 import type { Step } from './document';
+import { mapAsked } from './found-shape';
 import { moveLeaningMask } from './leaning-mask';
 import { maskPixels } from './mask-pixels';
 import { stepLayers } from './step-layers';
@@ -145,31 +148,123 @@ const areaOf = (shape: AreaShape): Area => ({
   invert: false,
 });
 
+/** Whether kept pixels are of the photo under the layer, wherever they went since. */
+function isOfPhoto(shape: AreaShape): boolean {
+  if (shape.kind === 'pixels') return shape.stays === true;
+  return (
+    shape.kind === 'moved' &&
+    shape.area.parts.some((part) => isOfPhoto(part.shape))
+  );
+}
+
+/** How a mask goes with its layer: the map, and whether what is of the photo under it goes too. */
+type Going = { by: Affine; map: PointMap; all: boolean };
+
+/** Kept pixels with what was looked for moved by the map too. */
+const askedAt = (shape: AreaShape, { by, map }: Going): AreaShape =>
+  shape.kind === 'pixels' && shape.found
+    ? {
+        ...shape,
+        found: mapAsked(shape.found, by, (each) => mapStrokes(each, map)),
+      }
+    : shape;
+
+/** One shape of a mask moved with its layer; null when it stays where it is. */
+function movedShape(shape: AreaShape, going: Going): AreaShape | null {
+  const { by, map, all } = going;
+  switch (shape.kind) {
+    case 'paint':
+      return { ...shape, strokes: mapStrokes(shape.strokes, map) };
+    case 'linear': {
+      const [x1, y1] = map(shape.line.x1, shape.line.y1);
+      const [x2, y2] = map(shape.line.x2, shape.line.y2);
+      return { ...shape, line: { x1, y1, x2, y2 } };
+    }
+    case 'radial':
+      if (keepsRects(map)) return { ...shape, rect: mapRect(shape.rect, map) };
+      break;
+    case 'area': {
+      const area = movedArea(shape.area, going);
+      if (!area) return null;
+      // Some of it went and some stayed: what was drawn of it is of neither.
+      return goesWhole(shape.area, all)
+        ? drawnAs(shape, area, (drawn) => movedShape(drawn, going) ?? drawn)
+        : { ...shape, area };
+    }
+    case 'moved':
+    case 'pixels':
+      if (!all && isOfPhoto(shape)) return null;
+  }
+  const alone = areaOf(
+    shape.kind === 'moved'
+      ? {
+          ...shape,
+          area: {
+            ...shape.area,
+            parts: shape.area.parts.map((part) => ({
+              ...part,
+              shape: askedAt(part.shape, going),
+            })),
+          },
+        }
+      : askedAt(shape, going),
+  );
+  return isAreaKept(alone)
+    ? (mapArea(alone, by)?.parts[0].shape ?? null)
+    : null;
+}
+
+/** Whether every shape of an area goes with the layer. */
+const goesWhole = (area: Area, all: boolean): boolean =>
+  area.parts.every(({ shape }) =>
+    shape.kind === 'area'
+      ? goesWhole(shape.area, all)
+      : (all || !isOfPhoto(shape)) && isAreaKept(areaOf(shape)),
+  );
+
 /**
- * A mask's area moved by a map of 0–1 of the picture: what in it looks at
- * nothing on the picture goes (what was erased of the layer, its box); what
- * is found in the picture is found there again. Null when nothing goes.
+ * A mask's area moved with its layer, part by part, so it is the same list
+ * of parts after: what in it looks at nothing on the picture goes (what was
+ * erased of the layer, its box); what is of the photo under it stays, and
+ * what is found in the picture is found there again. What was painted on
+ * its edge goes where all of it does. Null when nothing goes.
  */
-function movedArea(area: Area, by: Affine): Area | null {
-  if (isAreaKept(area)) return mapArea(area, by);
+function movedArea(area: Area, going: Going): Area | null {
   let any = false;
   const parts = area.parts.map((part) => {
-    const { shape } = part;
-    if (shape.kind === 'area') {
-      const inner = movedArea(shape.area, by);
-      if (!inner) return part;
-      any = true;
-      return { ...part, shape: { ...shape, area: inner } };
-    }
-    const alone = areaOf(shape);
-    const moved = isAreaKept(alone) ? mapArea(alone, by) : null;
-    if (!moved) return part;
+    const shape = movedShape(part.shape, going);
+    if (!shape) return part;
     any = true;
-    const [only] = moved.parts;
-    return { ...part, shape: only.shape };
+    return { ...part, shape };
   });
-  return any ? { ...area, parts } : null;
+  if (!any) return null;
+  const strokes = area.modify?.some(
+    (change) => change.kind === 'edge' && change.strokes?.length,
+  );
+  return {
+    ...area,
+    parts,
+    ...(strokes && goesWhole(area, going.all)
+      ? {
+          modify: area.modify?.map((change) =>
+            change.kind === 'edge' && change.strokes
+              ? { ...change, strokes: edgeStrokes(change.strokes, going.map) }
+              : change,
+          ),
+        }
+      : {}),
+  };
 }
+
+/** Strokes painted on an edge, moved. */
+const edgeStrokes = (strokes: EdgeStroke[], map: PointMap): EdgeStroke[] =>
+  strokes.map(({ brush, size, points }) => {
+    const [{ size: wide, points: at }] = mapStrokes(
+      [{ erase: false, size, points }],
+      map,
+    );
+    return { brush, size: wide, points: at };
+  });
 
 /**
  * The mask props of one layer (`props`, all of them) moved by `map`, as
@@ -180,6 +275,8 @@ export function movedMask(
   props: Record<string, unknown>,
   map: PointMap,
   frame: Size = SQUARE,
+  /** What is of the photo under it goes too: it is of a thing that moves, whose picture the mask is on. */
+  all = false,
 ): [prop: string, value: unknown][] {
   switch (props.mask) {
     case 'rect':
@@ -206,11 +303,17 @@ export function movedMask(
       // A frame that leans with the photo is still the layer's own.
       const area = props.maskSelection as Area | null;
       const by = affineOf(map);
-      const moved = area && (moveLeaningMask(area, by) ?? movedArea(area, by));
+      const moved =
+        area &&
+        (moveLeaningMask(area, by) ?? movedArea(area, { by, map, all }));
       return moved ? [['maskSelection', moved]] : [];
     }
     case 'pixels': {
-      const moved = movedArea(areaOf(maskPixels(props)), affineOf(map));
+      const moved = movedArea(areaOf(maskPixels(props)), {
+        by: affineOf(map),
+        map,
+        all,
+      });
       return moved
         ? [
             ['mask', 'area'],
@@ -233,6 +336,7 @@ export function withMovedMasks(
   map: PointMap,
   frame: Size = SQUARE,
   layerIds?: ReadonlySet<string>,
+  all = false,
 ): Step {
   const tool = getTool(step.toolId);
   if (!tool) return step;
@@ -240,7 +344,7 @@ export function withMovedMasks(
   for (const layer of stepLayers(step) ?? []) {
     if (layerIds && !layerIds.has(layer.id)) continue;
     if (!getLayerSpec(layer.kind)) continue;
-    for (const [prop, value] of movedMask(layer.props, map, frame)) {
+    for (const [prop, value] of movedMask(layer.props, map, frame, all)) {
       next = {
         ...next,
         ...editRequest(tool, next, `${layer.id}.${prop}`, value),

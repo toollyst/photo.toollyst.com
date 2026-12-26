@@ -162,6 +162,18 @@ export const MASK_PROPS = {
     visible: masked,
   }),
   /**
+   * The mask switched off, kept as it is to be switched on again (Photoshop's
+   * ⇧-click on its picture): the layer shows everywhere meanwhile. A layer
+   * is drawn without the mask then (`doc`'s `jobOf`); nothing that draws
+   * one reads this.
+   */
+  maskOff: prop.boolean({
+    label: 'Mask switched off',
+    default: false,
+    visible: () => false,
+    told: true,
+  }),
+  /**
    * Photoshop's Decontaminate Colors: along the mask's soft edge, the
    * layer's colors taken from those fully inside, so a cut-out's hair
    * keeps no halo of the background it was cut from.
@@ -177,3 +189,17 @@ export const MASK_PROPS = {
     visible: masked,
   }),
 };
+
+/**
+ * A layer's mask as what was made of it is named by (a fill kept by its
+ * holes). What a mask has had since then says nothing while it isn't used,
+ * so what was kept before is found still.
+ */
+export const maskSaid = (
+  props: Readonly<Record<string, unknown>>,
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(props).filter(
+      ([key, value]) => key in MASK_PROPS && (key !== 'maskOff' || value),
+    ),
+  );

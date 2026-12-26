@@ -2,8 +2,8 @@ import type { Stroke } from './types';
 
 /**
  * Draws brush strokes (0–1 points, sizes in % of the short side), in their
- * own color or black, erasing where a stroke erases. A soft stroke's edge
- * fades over up to half its width.
+ * own color or black, erasing where a stroke erases, by as much as each
+ * `cover`s. A soft stroke's edge fades over up to half its width.
  */
 export function paintStrokes(
   context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
@@ -24,6 +24,7 @@ export function paintStrokes(
     context.globalCompositeOperation = stroke.erase
       ? 'destination-out'
       : 'source-over';
+    context.globalAlpha = (stroke.cover ?? 100) / 100;
     const { points } = stroke;
     if (points.length === 2) {
       context.beginPath();
@@ -47,4 +48,5 @@ export function paintStrokes(
   }
   context.globalCompositeOperation = 'source-over';
   context.filter = 'none';
+  context.globalAlpha = 1;
 }

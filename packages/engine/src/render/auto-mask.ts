@@ -70,7 +70,9 @@ export function drawAutoStroke(
   picture: Pixels,
   color = stroke.color,
 ) {
-  paintStrokes(own, [{ ...stroke, erase: false, color }], width, height);
+  // How much of what is under it it takes is whoever lays it on's.
+  const whole = { ...stroke, erase: false, color, cover: undefined };
+  paintStrokes(own, [whole], width, height);
   const image = own.getImageData(0, 0, box.width, box.height);
   const weights = autoMaskWeights(
     picture,
@@ -106,7 +108,9 @@ export function paintAutoStroke(
   context.globalCompositeOperation = stroke.erase
     ? 'destination-out'
     : 'source-over';
+  context.globalAlpha = (stroke.cover ?? 100) / 100;
   context.drawImage(canvas, box.x, box.y);
+  context.globalAlpha = 1;
   context.globalCompositeOperation = 'source-over';
 }
 

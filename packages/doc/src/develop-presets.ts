@@ -17,6 +17,7 @@ import { getTool } from '@photo/engine-tools';
 import { stepAssets } from './bake';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { sentPhoto } from './mask-sent';
 import {
   SYNC_PARTS,
   type SyncPart,
@@ -77,7 +78,8 @@ export function developPresetOf(
   const chosen = (parts ?? PRESET_PARTS).filter(isPart);
   if (!clean || !chosen.length) return null;
   const wanted = new Set<SyncPart>(chosen);
-  const steps = photo.steps
+  const { steps: sent } = sentPhoto(photo);
+  const steps = sent
     // A part's own steps, and Adjust, whose values are split by part (a
     // masked one is a local adjustment: Masking, or the photo's own).
     .filter((step) => {

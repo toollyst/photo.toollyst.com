@@ -235,9 +235,9 @@ function movedShape(shape: AreaShape, matrix: Affine): AreaShape {
 
 const movedOutlines = (area: Area, matrix: Affine): Area => ({
   ...area,
-  parts: area.parts.map(({ op, shape }) => ({
-    op,
-    shape: movedShape(shape, matrix),
+  parts: area.parts.map((part) => ({
+    ...part,
+    shape: movedShape(part.shape, matrix),
   })),
 });
 
@@ -283,6 +283,7 @@ function outlineBox(area: Area): Rect | null {
  * or scaled.
  */
 export function shapeAndEdge(area: Area): { shape: Area; edge: Area } {
+  const { shown, ...of } = area;
   const changes = [...(area.modify ?? [])];
   const last = changes.at(-1);
   let move = 0;
@@ -296,12 +297,13 @@ export function shapeAndEdge(area: Area): { shape: Area; edge: Area } {
   return {
     shape: {
       parts: area.parts,
+      ...(shown ? { shown } : {}),
       feather: 0,
       invert: false,
       ...(changes.length ? { modify: changes } : {}),
     },
     edge: {
-      ...area,
+      ...of,
       parts: [],
       modify: over ? [over] : [],
     },

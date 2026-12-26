@@ -8,7 +8,9 @@ import type {
   StepGroup,
 } from './document';
 import type { Edit } from './edit';
+import { ownKeys, sentStep } from './mask-sent';
 import { groupChain } from './read';
+import { mapped } from './relinked';
 
 /*
  * Photoshop's Actions: edits a person made, recorded by name and played
@@ -199,18 +201,30 @@ const strip = <T extends { id: string }>(item: T) => {
   return rest;
 };
 
+/** A photo's steps as another is to have them (`sentStep`); one that doesn't go to others is recorded as it is, with its pixels. */
+function played(photo: PhotoDocument): PhotoDocument {
+  let same = true;
+  const steps = photo.steps.map((step) => {
+    const sent = sentStep(photo, step) ?? step;
+    if (sent !== step) same = false;
+    return sent;
+  });
+  return same ? photo : { ...photo, steps };
+}
+
 /**
- * One undo step of a recording as a command: what `after` has that
- * `before` hadn't, and what changed. `known` holds the ids of the steps
+ * One undo step of a recording as a command: what `to` has that
+ * `from` hadn't, and what changed. `known` holds the ids of the steps
  * and layers made earlier in the recording (it is added to). Null when
  * nothing it records changed.
  */
 export function recordCommand(
-  before: PhotoDocument,
-  after: PhotoDocument,
+  from: PhotoDocument,
+  to: PhotoDocument,
   label: string,
   known: Set<string>,
 ): ActionCommand | null {
+  const [before, after] = [played(from), played(to)];
   const had = new Map(before.steps.map((step) => [step.id, step]));
   const has = new Set(after.steps.map((step) => step.id));
   const command: ActionCommand = { label, on: true };
@@ -263,9 +277,13 @@ export function recordCommand(
       NonNullable<ActionCommand['changed']>[number],
       'target'
     > = {};
+    // What is of its photo alone stays with it.
+    const own = ownKeys(step);
     const keys = [
       ...new Set([...Object.keys(was.values), ...Object.keys(step.values)]),
-    ].filter((key) => !same(was.values[key], step.values[key]));
+    ].filter(
+      (key) => !own.includes(key) && !same(was.values[key], step.values[key]),
+    );
     if (keys.length) {
       change.values = Object.fromEntries(
         keys.map((key) => [key, structuredClone(step.values[key])]),
@@ -366,20 +384,6 @@ export function recordCommands(
 }
 
 /* Playing */
-
-/** A value with every id the action made put as this photo has it. */
-function mapped<T>(value: T, ids: ReadonlyMap<string, string>): T {
-  if (typeof value === 'string') return (ids.get(value) ?? value) as T;
-  if (Array.isArray(value)) {
-    return value.map((each) => mapped(each, ids)) as T;
-  }
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, each]) => [key, mapped(each, ids)]),
-    ) as T;
-  }
-  return value;
-}
 
 /**
  * An action played on a photo, as one undo: each command that is on, in

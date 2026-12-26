@@ -28,7 +28,7 @@ import {
   runsModel,
   saveChannel,
   selectArea,
-  syncPartOf,
+  sentStep,
   transformSteps,
   withMargin,
 } from '../src';
@@ -479,7 +479,7 @@ describe('the photo’s background, taken away', () => {
     });
     expect(made.selection).toEqual(photo.selection);
     // On another photo it would be this one's outline.
-    expect(syncPartOf(step)).toBeNull();
+    expect(sentStep(made, step)).toBeNull();
     expect(kinds(after(EMPTY, copySteps(made, 'a', EMPTY)))).toEqual([
       'adjust',
     ]);

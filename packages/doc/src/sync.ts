@@ -9,7 +9,9 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, photoFields } from './edit';
-import { copySteps, keepsSelected } from './edits';
+import { copySteps } from './edits';
+import { CUTOUT_TOOL } from './mask-parts';
+import { holdsCutout, keepsSelected, ownKeys, sentPhoto } from './mask-sent';
 import { maskOf, ownStep } from './own';
 import { ownValue } from './own-values';
 import { RAW_TOOL } from './read';
@@ -189,8 +191,10 @@ export const syncKey = (step: Step) =>
 export function syncPartOf(step: Step): SyncPart | null {
   if (step.groupId) return 'layers';
   const kind = kindOf(step);
-  if (!kind || OWN.has(kind) || keepsSelected(step)) return null;
+  if (!kind || OWN.has(kind)) return null;
   const mask = maskOf(step);
+  // What it keeps is of its photo; on part of it, the rest is too.
+  if (mask && keepsSelected(step)) return null;
   if (mask && PART_OF[kind] !== 'retouch') {
     if (heldMask(step, mask)) return null;
     const tool = getTool(step.toolId);
@@ -211,7 +215,7 @@ export function syncPartOf(step: Step): SyncPart | null {
 /** The parts a photo has settings in, as `syncSettings` would copy them. */
 export function syncPartsOf(photo: PhotoDocument): SyncPart[] {
   const has = new Set<SyncPart>();
-  for (const step of photo.steps) {
+  for (const step of sentPhoto(photo).steps) {
     const part = syncPartOf(step);
     if (part) has.add(part);
     const split = splitOf(step);
@@ -249,22 +253,9 @@ const copyOf = (step: Step): Step => ({
   id: crypto.randomUUID(),
 });
 
-/**
- * A step's values each photo has of its own, never synced: what was found
- * for that photo (its lens's profile), kept as it is or left out.
- */
-const ownProps = (step: Pick<Step, 'toolId'>): string[] => {
-  const spec = getLayerSpec(step.toolId.replace(/^layer:/, ''));
-  return spec
-    ? Object.entries(spec.props)
-        .filter(([, prop]) => prop.type === 'lens')
-        .map(([key]) => key)
-    : [];
-};
-
 /** `copy` with `own`'s values of its own (or none, without `own`). */
 function keepingOwn(copy: Step, own: Step | undefined): Step {
-  const keys = ownProps(copy);
+  const keys = ownKeys(copy);
   if (!keys.length) return copy;
   const values = { ...copy.values };
   for (const key of keys) {
@@ -273,6 +264,14 @@ function keepingOwn(copy: Step, own: Step | undefined): Step {
   }
   return { ...copy, values };
 }
+
+/**
+ * Whether a photo's own step stays though the other has none like it: its
+ * background taken away by hand, or any where the other's is one that
+ * doesn't go (`holdsCutout`): it has one, only not one to send.
+ */
+const staysOwn = (step: Step, other: PhotoDocument): boolean =>
+  step.toolId === CUTOUT_TOOL && (keepsSelected(step) || holdsCutout(other));
 
 /**
  * The target with the source's settings of the parts chosen, as one edit
@@ -284,12 +283,14 @@ function keepingOwn(copy: Step, own: Step | undefined): Step {
  */
 export function syncSettings(
   target: PhotoDocument,
-  source: PhotoDocument,
+  from: PhotoDocument,
   parts: readonly SyncPart[],
   sourceName: string,
 ): Edit | null {
   const chosen = new Set(parts);
   if (!chosen.size) return null;
+  // As it goes to another photo: what was found in it as what was looked for.
+  const source = sentPhoto(from);
   let steps: Step[] = [...target.steps];
   let groups = target.groups;
 
@@ -344,7 +345,9 @@ export function syncSettings(
       }
     }
     const gone = new Set(
-      ours.filter((step) => !replaced.has(step.id)).map((step) => step.id),
+      ours
+        .filter((step) => !replaced.has(step.id) && !staysOwn(step, from))
+        .map((step) => step.id),
     );
     steps = steps.filter((step) => !gone.has(step.id));
   }
@@ -498,16 +501,18 @@ const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * What changed in a photo's own settings from `before` to `after`, to carry
+ * What changed in a photo's own settings from `from` to `to`, to carry
  * onto other photos (Auto Sync): values set, steps added, hidden or taken
  * away, of the parts given (every part but layers when left out). Empty
  * when nothing is.
  */
 export function carriedChanges(
-  before: Pick<PhotoDocument, 'steps'>,
-  after: Pick<PhotoDocument, 'steps'>,
+  from: Pick<PhotoDocument, 'steps' | 'groups'>,
+  to: Pick<PhotoDocument, 'steps' | 'groups'>,
   parts?: readonly SyncPart[],
 ): CarriedChange[] {
+  // As they go to another photo: what was only found anew there didn't change.
+  const [before, after] = [sentPhoto(from), sentPhoto(to)];
   const chosen = parts ? new Set(parts) : null;
   const allowed = (part: SyncPart | null) =>
     part !== null && part !== 'layers' && (!chosen || chosen.has(part));
@@ -515,8 +520,14 @@ export function carriedChanges(
   const now = carriedSteps(after);
   const changes: CarriedChange[] = [];
 
+  /** A cutout there before and after, that goes to others only in one of them: it neither came nor went. */
+  const isStill = ({ id, toolId }: Step) =>
+    toolId === CUTOUT_TOOL &&
+    from.steps.some((each) => each.id === id) &&
+    to.steps.some((each) => each.id === id);
+
   for (const step of was) {
-    if (now.some((each) => each.id === step.id)) continue;
+    if (now.some((each) => each.id === step.id) || isStill(step)) continue;
     const tool = getTool(step.toolId);
     if (!tool) continue;
     if (!isSplit(step) || !chosen) {
@@ -549,8 +560,12 @@ export function carriedChanges(
   for (const step of now) {
     const tool = getTool(step.toolId);
     if (!tool) continue;
-    const old = was.find((each) => each.id === step.id);
-    const own = ownProps(step);
+    const old =
+      was.find((each) => each.id === step.id) ??
+      (isStill(step)
+        ? from.steps.find((each) => each.id === step.id)
+        : undefined);
+    const own = ownKeys(step);
     const base: Record<string, unknown> = old?.values ?? defaultValues(tool);
     const values = Object.fromEntries(
       Object.keys({ ...base, ...step.values })
@@ -611,7 +626,10 @@ export function carryChanges(
     .sort((a, b) => b.nth - a.nth);
   for (const change of removed) {
     const gone = ownOf(change)[change.nth];
-    if (gone) steps = steps.filter((step) => step.id !== gone.id);
+    // A background taken away by hand is that photo's own.
+    if (gone && !keepsSelected(gone)) {
+      steps = steps.filter((step) => step.id !== gone.id);
+    }
   }
   for (const change of changes) {
     if (change.removed) continue;

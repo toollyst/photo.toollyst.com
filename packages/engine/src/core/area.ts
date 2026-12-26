@@ -6,6 +6,7 @@ import {
 } from '../selection/edging/brushes';
 import { type Affine, invertAffine } from './affine';
 import { anywhereRect, clamp, clampRect } from './geometry';
+import { hashString, stableStringify } from './hash';
 import { normalizeStroke, STROKE_SIZE } from './stroke';
 import type { Line, Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
@@ -122,15 +123,31 @@ export type AreaShape =
   | ({ kind: 'focus'; range: number } & Sampled)
   /** Quick Selection: brushed over, it runs out to the edges of what was brushed. */
   | ({ kind: 'quick'; strokes: Stroke[] } & Sampled)
-  /** Painted by hand (Quick Mask): strokes that add, or erase where they erase. */
-  | { kind: 'paint'; strokes: Stroke[] }
+  /**
+   * Painted by hand (Quick Mask): strokes that add, or erase where they
+   * erase what the strokes before them painted. `over`: painted, one after
+   * another, on what the parts before it make, so an erasing stroke takes
+   * from that too, and one that adds puts back what an earlier one took;
+   * how the part is combined says nothing then.
+   */
+  | { kind: 'paint'; strokes: Stroke[]; over?: true }
   /**
    * Pixels kept as an asset (an alpha channel a Photoshop file brought):
    * its alpha stretched over the picture, opaque in, clear out. `bounds`
    * (0–1 of the picture it is of): the box round all that is in, told when
-   * it was drawn; left out, it isn't known.
+   * it was drawn; left out, it isn't known. `found`: what was looked for,
+   * where these pixels are what was found of it (`isFindable`): not looked
+   * for again as the picture changes, but to ask again, or on another photo.
+   * `stays`: it is of the photo under a layer, not of what the layer draws,
+   * so it stays where it is as the layer moves.
    */
-  | { kind: 'pixels'; asset: string; bounds?: Rect }
+  | {
+      kind: 'pixels';
+      asset: string;
+      bounds?: Rect;
+      found?: AreaShape;
+      stays?: true;
+    }
   /**
    * A color channel's light as the selection (Photoshop's ⌘-click on a
    * channel): bright pixels in, dark ones out, the rest partly. In what it
@@ -140,8 +157,11 @@ export type AreaShape =
   /**
    * An earlier selection, whole, with its own soft edge and inversion: what
    * a shape is added to once the selection was softened or inverted.
+   * `drawn`: it as pixels, kept so an edge found in the picture isn't found
+   * again at every change under it. `bare`: its soft edge and what was done
+   * to it as a whole (an edge refined) are left off for now.
    */
-  | { kind: 'area'; area: Area }
+  | { kind: 'area'; area: Area; drawn?: AreaDrawn; bare?: true }
   /**
    * A selection moved, scaled, turned or slanted as a whole (Select ›
    * Transform Selection), when it is not outlines to move point by point:
@@ -184,7 +204,19 @@ export type Sampled = { from?: string; upTo?: string; without?: string[] };
 /** `upTo` of what was selected with no layer on the photo: the photo, through its crops and turns as they are now. */
 export const AS_OPENED = 'photo';
 
-export type AreaPart = { op: AreaOp; shape: AreaShape };
+/**
+ * An area as pixels: what it was drawn as (`shape`: kept pixels, or those
+ * moved since), and of what (`of`: `areaName`). Once the area is another,
+ * these aren't its pixels any more: it is drawn from its values again.
+ */
+export type AreaDrawn = { of: string; shape: AreaShape };
+
+export type AreaPart = {
+  op: AreaOp;
+  shape: AreaShape;
+  /** Left out for now, as if it weren't there. */
+  off?: true;
+};
 
 /** The channels a selection can be loaded from: one color, or the light of all. */
 export const AREA_CHANNELS = ['red', 'green', 'blue', 'luminosity'] as const;
@@ -333,6 +365,8 @@ export const changeLooks = (change: AreaModify): boolean => {
 export type Area = {
   /** In order: the first is usually added to nothing. */
   parts: AreaPart[];
+  /** It starts as all of the picture, not as nothing: what its first part takes is taken from that. */
+  shown?: true;
   /**
    * Soft edge, in % of the picture's shorter side, as masks have: 0–50 as
    * it is given, more once the picture is cropped round it.
@@ -377,11 +411,48 @@ const everyOutline = (
   take: (shape: AreaShape) => boolean,
 ): boolean =>
   !area.modify?.length &&
+  !area.shown &&
   area.parts.every(({ shape }) =>
     shape.kind === 'area'
       ? shape.area.feather === 0 && everyOutline(shape.area, take)
       : VECTOR_AREA_KINDS.includes(shape.kind) && take(shape),
   );
+
+/** Shapes that look at the picture (`Sampled`). */
+const LOOKING: ReadonlySet<string> = new Set<AreaShape['kind']>([
+  'subject',
+  'sky',
+  'people',
+  'object',
+  'depth',
+  'color',
+  'range',
+  'focus',
+  'quick',
+  'channel',
+]);
+
+/** Whether a shape looks at the picture. */
+export const shapeLooks = ({ kind }: { kind: string }): boolean =>
+  LOOKING.has(kind);
+
+/**
+ * Whether what a shape selects can be found, kept as pixels and asked for
+ * again: one that looks at the picture, or all but one (the background).
+ */
+export const isFindable = (shape: AreaShape): boolean => {
+  if (shape.kind !== 'area') return shapeLooks(shape);
+  const { parts, feather, modify, invert } = shape.area;
+  const [part, ...more] = parts;
+  return (
+    invert &&
+    !feather &&
+    !modify?.length &&
+    !more.length &&
+    part?.op === 'add' &&
+    shapeLooks(part.shape)
+  );
+};
 
 /** Shapes drawn from the picture's size alone, looking at nothing on it. */
 const ALONE: ReadonlySet<string> = new Set<AreaShape['kind']>([
@@ -551,14 +622,17 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
       };
     case 'layer':
       return isId(raw.id) ? { kind: 'layer', id: raw.id } : null;
-    case 'pixels':
-      return isId(raw.asset)
-        ? {
-            kind: 'pixels',
-            asset: raw.asset,
-            ...(isRect(raw.bounds) ? { bounds: anywhereRect(raw.bounds) } : {}),
-          }
-        : null;
+    case 'pixels': {
+      if (!isId(raw.asset)) return null;
+      const found = normalizeAreaShape(raw.found);
+      return {
+        kind: 'pixels',
+        asset: raw.asset,
+        ...(isRect(raw.bounds) ? { bounds: anywhereRect(raw.bounds) } : {}),
+        ...(found && isFindable(found) ? { found } : {}),
+        ...(raw.stays === true ? { stays: true as const } : {}),
+      };
+    }
     case 'range': {
       const select = RANGE_PRESETS.includes(raw.select as RangePreset)
         ? (raw.select as RangePreset)
@@ -656,11 +730,23 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
       if (!strokes.length) return null;
       return raw.kind === 'quick'
         ? { kind: 'quick', strokes, ...sampled }
-        : { kind: 'paint', strokes };
+        : {
+            kind: 'paint',
+            strokes,
+            ...(raw.over === true ? { over: true as const } : {}),
+          };
     }
     case 'area': {
       const area = normalizeArea(raw.area);
-      return area ? { kind: 'area', area } : null;
+      const drawn = drawnOf(raw.drawn);
+      return area
+        ? {
+            kind: 'area',
+            area,
+            ...(drawn ? { drawn } : {}),
+            ...(raw.bare === true ? { bare: true as const } : {}),
+          }
+        : null;
     }
     case 'moved': {
       const area = normalizeArea(raw.area);
@@ -705,6 +791,20 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
     default:
       return null;
   }
+}
+
+/** The pixels an area is kept as, made valid: kept ones, or those moved since. */
+function drawnOf(value: unknown): AreaDrawn | null {
+  const { of, shape } = (value ?? {}) as Record<string, unknown>;
+  const kept = normalizeAreaShape(shape);
+  if (!isId(of) || !kept) return null;
+  return isAreaKept({
+    parts: [{ op: 'add', shape: kept }],
+    feather: 0,
+    invert: false,
+  })
+    ? { of, shape: kept }
+    : null;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -926,6 +1026,12 @@ export function areaLayerIds(area: Area | null | undefined): string[] {
   return [...new Set(ids)];
 }
 
+const partsOf = ({ shape }: AreaDrawn): Area => ({
+  parts: [{ op: 'add', shape }],
+  feather: 0,
+  invert: false,
+});
+
 /** The assets an area draws, earlier selections and calculations in it too. */
 export function areaAssets(area: Area | null | undefined): string[] {
   if (!area) return [];
@@ -934,6 +1040,9 @@ export function areaAssets(area: Area | null | undefined): string[] {
       case 'pixels':
         return [shape.asset];
       case 'area':
+        return shape.drawn
+          ? [...areaAssets(shape.area), ...areaAssets(partsOf(shape.drawn))]
+          : areaAssets(shape.area);
       case 'moved':
         return areaAssets(shape.area);
       case 'calc':
@@ -990,23 +1099,23 @@ export const areaUsesModel = (area: Area | null | undefined): boolean =>
  */
 export function normalizeArea(value: unknown): Area | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { parts, feather, invert, modify, decontaminate } = value as Record<
-    string,
-    unknown
-  >;
+  const { parts, shown, feather, invert, modify, decontaminate } =
+    value as Record<string, unknown>;
   if (!Array.isArray(parts)) return null;
   const kept: AreaPart[] = [];
   for (const part of parts) {
     if (typeof part !== 'object' || part === null) continue;
-    const { op, shape } = part as Record<string, unknown>;
+    const { op, shape, off } = part as Record<string, unknown>;
     const normal = normalizeAreaShape(shape);
     if (!normal) continue;
     kept.push({
       op: AREA_OPS.includes(op as AreaOp) ? (op as AreaOp) : 'add',
       shape: normal,
+      ...(off === true ? { off: true as const } : {}),
     });
   }
-  if (!kept.length) return null;
+  // All of the picture is one without a part too.
+  if (!kept.length && shown !== true) return null;
   const changes = Array.isArray(modify)
     ? modify
         .map(normalizeAreaModify)
@@ -1014,6 +1123,7 @@ export function normalizeArea(value: unknown): Area | null {
     : [];
   return {
     parts: kept,
+    ...(shown === true ? { shown: true as const } : {}),
     feather: finite(feather) ? Math.max(0, feather) : 0,
     invert: invert === true,
     ...(changes.length ? { modify: changes } : {}),
@@ -1021,4 +1131,10 @@ export function normalizeArea(value: unknown): Area | null {
       ? { decontaminate: Math.min(100, Math.round(decontaminate)) }
       : {}),
   };
+}
+
+/** An area as it is written, by a short name: another, and what was drawn of it (`AreaDrawn`) is of it no more. */
+export function areaName(area: Area): string {
+  const said = stableStringify(area);
+  return hashString(said) + hashString(`area ${said}`);
 }

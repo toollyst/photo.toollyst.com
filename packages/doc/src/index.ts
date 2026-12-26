@@ -107,6 +107,7 @@ export {
   transformSelection,
 } from './area';
 export { areaBox, meetOf, shownBox } from './area-box';
+export { drawnArea, layersDrawn, WHOLE_AREA } from './area-drawn';
 export {
   autoEdgeOf,
   beforeEdge,
@@ -825,6 +826,23 @@ export {
   type SavedMaking,
   savedMaking,
 } from './making';
+export {
+  keepsMask,
+  type MaskNow,
+  type MaskPlace,
+  type MaskRow,
+  type MaskStroke,
+  maskEdit,
+  maskNow,
+  maskRows,
+  type RowChange,
+  rowAt,
+  withoutRow,
+  withPart,
+  withRow,
+  withStroke,
+} from './mask-parts';
+export { keepsSelected, seesPhoto, sentStep } from './mask-sent';
 export { MATCH_TOOL, matchReferences, setMatchReference } from './match';
 export { addMatting, takesMatting } from './matting';
 export {

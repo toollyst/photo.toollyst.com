@@ -13,6 +13,7 @@ import {
   type StepJob,
 } from '@photo/engine';
 
+import { layersDrawn } from './area-drawn';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
 import { photoSideRank } from './photo-side';
@@ -102,7 +103,7 @@ export function jobOf(
   seen: ReadonlySet<string> = new Set(),
   below?: string,
 ): StepJob {
-  const drawn = stepLayers(step);
+  const drawn = layersDrawn(step);
   if (!drawn) return { id: step.id, enabled: false, layers: [] };
   const made = withResolution(photo, drawn);
   // What its text wraps around, as the layers above it are now.
@@ -324,7 +325,7 @@ export function runsModel(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   step: Step,
 ): boolean {
-  const layers = stepLayers(step);
+  const layers = layersDrawn(step);
   const doing = layers ? doingOf(layers) : 'neither';
   if (doing === 'neither' || !isStepOn(photo, step)) return false;
   // Its job, with what it draws, only where it draws other layers.

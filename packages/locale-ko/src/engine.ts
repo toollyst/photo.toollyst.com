@@ -111,6 +111,7 @@ export const engine: Messages = {
     '도형, 그라데이션, 브러시 획, 색과 톤 범위, 피사체를 더하고 빼고 교차합니다. 레이어 아래 사진에서 다시 구합니다.',
   'Mask soft edge': '마스크 페더',
   'Invert mask': '마스크 반전',
+  'Mask switched off': '마스크 끔',
   'Mask by brightness': '밝기로 마스크',
   'Shows this layer where the clipping layer is light, as an opacity mask: white shows it, black hides it.':
     '클리핑 레이어가 밝은 곳에 이 레이어를 보입니다(불투명 마스크): 흰색은 보이고 검은색은 가립니다.',

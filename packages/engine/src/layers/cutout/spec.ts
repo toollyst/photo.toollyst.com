@@ -25,6 +25,7 @@ export const cutout = defineLayer({
       hint: 'A selection to keep, all else taken away; left out, a model finds the main subject.',
       default: null,
       visible: given,
+      own: true,
     }),
     fringe: prop.number({
       label: 'Color fringe',
@@ -35,6 +36,7 @@ export const cutout = defineLayer({
       unit: '%',
       slider: true,
       visible: given,
+      own: true,
     }),
     background: prop.select({
       label: 'Background',

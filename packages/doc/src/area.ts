@@ -29,12 +29,14 @@ import {
   type Size,
   type StepJob,
   type Stroke,
+  shapeLooks,
   shapePath,
   transformArea,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { areaBox } from './area-box';
+import { drawnArea, WHOLE_AREA } from './area-drawn';
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
@@ -94,19 +96,21 @@ export const areaEdit = (
   result: true,
 });
 
-/** Shapes that look at the picture (`Sampled`). */
-const LOOKING = new Set<string>([
-  'subject',
-  'sky',
-  'people',
-  'object',
-  'depth',
-  'color',
-  'range',
-  'focus',
-  'quick',
-  'channel',
-]);
+/**
+ * A document an area is of: the photo, whose selection looks at all that
+ * shows, or, with `below`, the mask of that step taken for its selection
+ * (`mask-doc.ts`), which looks at what shows under the step.
+ */
+type Looked = Pick<PhotoDocument, 'steps' | 'groups'> & { below?: string };
+
+/** How many of the photo's steps, from its first, make the picture an area is on: all that shows, before export settings, or all under the layer whose mask it is. */
+export function shownEnd({
+  steps,
+  below,
+}: Pick<PhotoDocument, 'steps'> & { below?: string }): number {
+  const at = below ? steps.findIndex((step) => step.id === below) : -1;
+  return at < 0 ? zoneSpans({ steps }).layer[1] : at;
+}
 
 /** Changes of a selection, by name: the rest are shapes. */
 const isChange = (value: AreaShape | AreaModify): value is AreaModify =>
@@ -114,7 +118,7 @@ const isChange = (value: AreaShape | AreaModify): value is AreaModify =>
 
 /** Whether a shape or change looks at the picture: an edge only where it is found again. */
 const looksAt = (value: AreaShape | AreaModify): boolean =>
-  isChange(value) ? changeLooks(value) : LOOKING.has(value.kind);
+  isChange(value) ? changeLooks(value) : shapeLooks(value);
 
 /** `value` with what each shape and change in it that looks at the picture looks at, itself or kept whole inside it, as `seen` says. */
 function mapLooking<T extends AreaShape | AreaModify>(
@@ -144,9 +148,9 @@ function mapLooking<T extends AreaShape | AreaModify>(
 
 const mapLooks = (area: Area, seen: (at: Sampled) => Sampled): Area => ({
   ...area,
-  parts: area.parts.map(({ op, shape }) => ({
-    op,
-    shape: mapLooking(shape, seen),
+  parts: area.parts.map((part) => ({
+    ...part,
+    shape: mapLooking(part.shape, seen),
   })),
   ...(area.modify
     ? { modify: area.modify.map((change) => mapLooking(change, seen)) }
@@ -161,10 +165,11 @@ const mapLooks = (area: Area, seen: (at: Sampled) => Sampled): Area => ({
  * those of a selection kept whole inside it (all but the subject).
  */
 export function sampledNow<T extends AreaShape | AreaModify>(
-  photo: PhotoDocument,
+  photo: PhotoDocument & { below?: string },
   shape: T | null,
 ): T | null {
-  if (!shape) return shape;
+  // A mask looks at what is under its layer, whatever that is by then.
+  if (!shape || photo.below) return shape;
   const top = photo.steps[zoneSpans(photo).layer[1] - 1];
   const upTo = top && isLayerOnPhoto(top) ? top.id : AS_OPENED;
   return mapLooking(shape, (at) => (at.from || at.upTo ? at : { ...at, upTo }));
@@ -216,11 +221,11 @@ const isLayerOnPhoto = (step: Step) =>
  * selection's.
  */
 function stepsSeen(
-  photo: Pick<PhotoDocument, 'steps'>,
+  photo: Pick<PhotoDocument, 'steps'> & { below?: string },
   { upTo, without = [] }: Sampled,
 ): Step[] | null {
   const { steps } = photo;
-  const end = zoneSpans(photo).layer[1];
+  const end = shownEnd(photo);
   const top = steps.findIndex((step) => step.id === upTo);
   const opened =
     upTo === AS_OPENED || (top >= 0 && !isLayerOnPhoto(steps[top]));
@@ -431,13 +436,16 @@ type Looking<T> = T extends unknown
   ? Omit<T, keyof Sampled> & { jobs?: StepJob[]; under?: StepJob[] }
   : never;
 
+/** The layer a shape or change looks at, drawn alone: as it shows, or, where it is the masked layer itself, what it draws before its mask. */
+const fromJobs = (photo: Looked, from: string): StepJob[] =>
+  aloneJobs(photo, from, {
+    unmixed: !!photo.below && maskStepOf(photo, from)?.id === photo.below,
+  });
+
 /** What a shape or change looks at, as steps for the worker. */
-function lookingJob<T extends Sampled>(
-  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
-  shape: T,
-): Looking<T> {
+function lookingJob<T extends Sampled>(photo: Looked, shape: T): Looking<T> {
   const { from, upTo, without, ...rest } = shape;
-  if (from) return { ...rest, jobs: aloneJobs(photo, from) } as Looking<T>;
+  if (from) return { ...rest, jobs: fromJobs(photo, from) } as Looking<T>;
   // The picture as it showed when selected, while layers came since.
   const seen = stepsSeen(photo, { upTo, without });
   return (
@@ -447,7 +455,7 @@ function lookingJob<T extends Sampled>(
 
 /** An ask of the picture a shape looks at (`sampledNow` first), as the render worker takes it. */
 export const answerJob = (
-  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  photo: Looked,
   ask: AreaAsk,
   { from, upTo, without }: Sampled,
 ): AnswerJob => ({
@@ -464,10 +472,7 @@ export const askNow = (photo: PhotoDocument, ask: AreaAsk): AnswerJob =>
     sampledNow<AreaShape>(photo, { kind: 'subject' }) as Sampled,
   );
 
-function shapeJob(
-  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
-  shape: AreaShape,
-): AreaShapeJob {
+function shapeJob(photo: Looked, shape: AreaShape): AreaShapeJob {
   switch (shape.kind) {
     case 'layer':
       return { kind: 'layer', jobs: aloneJobs(photo, shape.id) };
@@ -503,10 +508,7 @@ function shapeJob(
   }
 }
 
-function modifyJob(
-  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
-  change: AreaModify,
-): AreaModifyJob {
+function modifyJob(photo: Looked, change: AreaModify): AreaModifyJob {
   switch (change.kind) {
     case 'grow':
     case 'similar':
@@ -522,29 +524,27 @@ function modifyJob(
   }
 }
 
-const drawOf = (
-  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
-  area: Area,
-): AreaDraw => ({
-  parts: area.parts.map(({ op, shape }) => ({
-    op,
-    shape: shapeJob(photo, shape),
-  })),
-  feather: area.feather,
-  invert: area.invert,
-  ...(area.modify?.length
-    ? { modify: area.modify.map((change) => modifyJob(photo, change)) }
-    : {}),
-});
+const drawOf = (photo: Looked, as: Area): AreaDraw => {
+  const area = drawnArea(as) ?? WHOLE_AREA;
+  return {
+    parts: area.parts.map(({ op, shape }) => ({
+      op,
+      shape: shapeJob(photo, shape),
+    })),
+    feather: area.feather,
+    invert: area.invert,
+    ...(area.modify?.length
+      ? { modify: area.modify.map((change) => modifyJob(photo, change)) }
+      : {}),
+  };
+};
 
 /**
  * The steps whose result is the picture as it shows, before export
  * settings: what an area sits on, and what a trace looks at.
  */
-export const visibleJobs = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
-  photo.steps
-    .slice(0, zoneSpans(photo).layer[1])
-    .map((step) => jobOf(photo, step));
+export const visibleJobs = (photo: Looked) =>
+  photo.steps.slice(0, shownEnd(photo)).map((step) => jobOf(photo, step));
 
 /**
  * The area as the render worker draws it (its `area` request, or a bake's
@@ -552,7 +552,7 @@ export const visibleJobs = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
  * settings. Null without an area.
  */
 export function areaJob(
-  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  photo: Looked & Pick<PhotoDocument, 'area'>,
   area: Area | undefined = photo.area,
 ): AreaJob | null {
   return area ? { ...drawOf(photo, area), under: visibleJobs(photo) } : null;
@@ -565,13 +565,13 @@ export function areaJob(
  * canvas of the same size); layers it doesn't look at may change.
  */
 export function areaLooks(
-  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  photo: Looked,
   area: Area,
 ): { area: Area; at: Record<string, StepJob[]> } {
   const at: Record<string, StepJob[]> = {};
-  const shown = () => photo.steps.slice(0, zoneSpans(photo).layer[1]);
+  const shown = () => photo.steps.slice(0, shownEnd(photo));
   const alone = (id: string) => {
-    at[`layer ${id}`] ??= aloneJobs(photo, id);
+    at[`layer ${id}`] ??= fromJobs(photo, id);
   };
   const look = (each: AreaShape | AreaModify) => {
     if (!looksAt(each)) return;

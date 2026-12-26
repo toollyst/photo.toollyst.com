@@ -241,6 +241,7 @@ export function normalizeStroke(
     fromTransform,
     mode,
     strength,
+    cover,
     pressure,
     brush,
     autoMask,
@@ -283,6 +284,9 @@ export function normalizeStroke(
       : {}),
     ...(Number.isFinite(strength)
       ? { strength: clamp(strength as number, 1, 100) }
+      : {}),
+    ...(Number.isFinite(cover) && (cover as number) < 100
+      ? { cover: Math.max(1, cover as number) }
       : {}),
     ...(pressed.length === pairs ? { pressure: pressed } : {}),
     ...(tip ? { brush: tip } : {}),

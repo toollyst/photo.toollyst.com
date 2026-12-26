@@ -8,7 +8,7 @@ import type {
   StepJob,
 } from '@photo/engine';
 
-import { answerJob } from './area';
+import { answerJob, shownEnd } from './area';
 import { edgeKept } from './area-edge';
 import { onlyScales } from './canvas-map';
 import type { PhotoDocument, Step } from './document';
@@ -35,14 +35,17 @@ export type PhotoSize = {
 
 /** Where the noise of the picture `under` makes (all that shows, when left out) is read; null: from it. */
 export function noiseJob(
-  photo: PhotoDocument,
+  photo: PhotoDocument & { below?: string },
   under: readonly StepJob[] | undefined,
   { source, drawn }: PhotoSize,
 ): NoiseJob | null {
   const whole = wholeOf(photo, CROP_TOOL, source, drawn)?.photo;
   if (!whole) return null;
   const now = new Map(whole.steps.map((step) => [step.id, step]));
-  const seen = under && new Set(under.map(({ id }) => id));
+  // A mask's edge is found again in what is under its layer.
+  const looked =
+    under ?? (photo.below ? photo.steps.slice(0, shownEnd(photo)) : undefined);
+  const seen = looked && new Set(looked.map(({ id }) => id));
   const [from, to] = zoneSpans(photo).canvas;
   let cut = false;
   const sizes = new Set<Step>();
@@ -80,7 +83,7 @@ const isOnPhoto = (change: AreaModifyJob) =>
  * found again in is read: the photo is the one it is drawn on.
  */
 export function withNoise<Draw extends AreaDraw>(
-  photo: PhotoDocument,
+  photo: PhotoDocument & { below?: string },
   area: Draw,
   size: PhotoSize,
 ): Draw {
@@ -112,7 +115,10 @@ export function withNoise<Draw extends AreaDraw>(
 }
 
 /** An ask of how much of what the selection's edge is found again in, or would be, is only noise. */
-export function askNoise(photo: PhotoDocument, size: PhotoSize): AnswerJob {
+export function askNoise(
+  photo: PhotoDocument & { below?: string },
+  size: PhotoSize,
+): AnswerJob {
   const own = (photo.area && edgeKept(photo.area)) ?? {};
   const job = answerJob(photo, { kind: 'noise' }, own);
   const from = job.look.jobs ? null : noiseJob(photo, job.look.under, size);

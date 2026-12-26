@@ -1375,6 +1375,8 @@ describe('every engine layer', () => {
         if (each.id === 'layer:raw') continue;
         // Told by what draws a mask's pixels: where they are.
         if (key === 'maskBounds') continue;
+        // A mask switched off as a whole: the selection tool's mask.
+        if (key === 'maskOff') continue;
         // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
         if (key === 'profile' && each.id === 'layer:lens-correction') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');

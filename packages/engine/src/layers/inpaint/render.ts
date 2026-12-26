@@ -6,7 +6,7 @@ import { alphaOf, canvasOf, samplePicture } from '../../render/retouch';
 import { inpaintSteps } from '../../retouch/patch-match';
 import type { PropsOf } from '../../schema';
 import type { LayerRenderer, RenderContext } from '../define';
-import { MASK_PROPS } from '../mask';
+import { maskSaid } from '../mask';
 import { layerReads } from '../refs';
 import { modelFill } from './model-fill';
 import { FILLED, fillParts } from './parts';
@@ -17,8 +17,7 @@ async function askingFor(
   props: PropsOf<typeof inpaint.props>,
   { asker, under }: RenderContext,
 ): Promise<{ holes: string; asker: Asker | undefined }> {
-  const said = Object.entries(props).filter(([key]) => key in MASK_PROPS);
-  const holes = await digestOf([Object.fromEntries(said), props.sample]);
+  const holes = await digestOf([maskSaid(props), props.sample]);
   const reads = layerReads({ id: '', kind: 'inpaint', props });
   const through = props.sample === 'all' && !!under;
   const look = asker?.look;

@@ -102,6 +102,12 @@ export type Stroke = {
   mode?: LiquifyMode;
   /** Liquify only: 1–100, how strongly. */
   strength?: number;
+  /**
+   * Masks only: how much of what is under it a stroke takes at the most
+   * (1–99, %; a brush's opacity). It is no more where it crosses itself, and
+   * the next stroke takes as much again of what is left. Left out, all.
+   */
+  cover?: number;
   /** A pen's pressure at each point, 0–1 (one for each x, y pair). */
   pressure?: number[];
   /**

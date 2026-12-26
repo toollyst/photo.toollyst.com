@@ -11,6 +11,7 @@ import {
   type Stroke,
 } from '@photo/engine';
 
+import { drawnArea, layersDrawn } from './area-drawn';
 import { boundsOf } from './canvas-turn';
 import type { PhotoDocument, Step } from './document';
 import { isThing } from './draws';
@@ -130,7 +131,7 @@ function reachOf(change: AreaModify): number {
 }
 
 function partsBox(area: Area, frame: Size): Rect | null {
-  if (area.invert) return WHOLE;
+  if (area.invert || area.shown) return WHOLE;
   let box: Rect | null = null;
   for (const { op, shape } of area.parts) {
     // What is taken away is still in the box.
@@ -159,7 +160,9 @@ function partsBox(area: Area, frame: Size): Rect | null {
  * and all: null when none of it is on the picture; undefined for one that
  * looks at the picture, where only its drawing tells.
  */
-export function areaBox(area: Area, frame: Size): Rect | null | undefined {
+export function areaBox(as: Area, frame: Size): Rect | null | undefined {
+  const area = drawnArea(as);
+  if (!area) return null;
   if (!isAreaKept(area)) return undefined;
   const box = partsBox(area, frame);
   return box && meetOf(box, WHOLE);
@@ -208,7 +211,7 @@ function drawnBox(
 }
 
 const propsOf = (step: Step | undefined) => {
-  const [layer] = (step && stepLayers(step)) ?? [];
+  const [layer] = (step && layersDrawn(step)) ?? [];
   return layer?.props;
 };
 
