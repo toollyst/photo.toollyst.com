@@ -1,29 +1,11 @@
 'use client';
 
 import { cn, usePhotoStore, useT } from '@photo/editor';
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from '@photo/ui/components/context-menu';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@photo/ui/components/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@photo/ui/components/tooltip';
-import { IconButton } from '@photo/ui-fields';
 import { AiMark } from '@photo/ui-scene';
 import { EllipsisIcon } from 'lucide-react';
-import { entryWords, OPENED } from '../../../shared/model/moments';
+
+import { entryWords } from '../../../shared/model/moments';
 import type { HistoryRow } from '../lib/rows';
-import { useMomentActions } from '../model/moment-actions';
 import { LeftEdits } from './left-edits';
 
 /** Who made it, when an agent did, and what it said of it. */
@@ -31,31 +13,35 @@ function ByAgent({ by, say }: { by?: string; say?: string }) {
   const t = useT();
   const who = by ? t('By {name}', { name: by }) : t('By an AI');
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span role="img" aria-label={who} className="shrink-0 px-0.5" />
-        }
-      >
-        <AiMark dot={3} />
-      </TooltipTrigger>
-      <TooltipContent className="max-w-72 [overflow-wrap:anywhere]">
-        {say ? `${who}: ${say}` : who}
-      </TooltipContent>
-    </Tooltip>
+    <span
+      role="img"
+      aria-label={who}
+      title={say ? `${who}: ${say}` : who}
+      className="shrink-0 px-0.5"
+    >
+      <AiMark dot={3} />
+    </span>
   );
 }
 
-/** A line of the history: what was done, pressed to go there in one step. */
+/**
+ * A line of the history: what was done, pressed to go there in one step.
+ * Dozens come and go as the list scrolls, so what they have to press opens
+ * the list's one menu (`EntryMenu`) and no line has a menu or a tooltip of
+ * its own.
+ */
 export function EntryRow({
   photoId,
   row: { id, entry, undone, now, left },
   cut,
+  open,
 }: {
   photoId: string;
   row: HistoryRow;
   /** The edits before the first aren't kept any more. */
   cut: boolean;
+  /** The menu is open, and about this line. */
+  open: boolean;
 }) {
   const t = useT();
   const words = entry
@@ -63,11 +49,8 @@ export function EntryRow({
     : cut
       ? t('Before these edits')
       : t('As opened');
-  const actions = useMomentActions(
-    photoId,
-    id === null ? OPENED : { kind: 'entry', id },
-  );
-  const line = (
+  const more = t('More about {name}', { name: words });
+  return (
     <div
       data-now={now || undefined}
       className={cn(
@@ -91,52 +74,34 @@ export function EntryRow({
         </span>
       </button>
       {left.length ? <LeftEdits photoId={photoId} left={left} /> : null}
-      {/* In a list too narrow for it the line's own menu has the same: a right click, a long press. */}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <IconButton
-              label={t('More about {name}', { name: words })}
-              icon={<EllipsisIcon className="size-3.5" />}
-              className={cn(
-                'size-6 shrink-0 rounded-md pointer-coarse:size-11 @max-[17rem]/history:hidden',
-                'opacity-0 group-hover/line:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100',
-              )}
-            />
-          }
-        />
-        <DropdownMenuContent align="end" className="w-max whitespace-nowrap">
-          {actions.map(({ label, Icon, run }) => (
-            <DropdownMenuItem
-              key={label}
-              onClick={run}
-              className="pointer-coarse:min-h-11"
-            >
-              <Icon />
-              {label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {/* Before the first edit kept isn't how the photo was opened: nothing to pick.
+          In a list too narrow for it a right click or a long press opens the same menu. */}
+      {!entry && cut ? null : (
+        <button
+          type="button"
+          aria-label={more}
+          title={more}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={({ currentTarget }) => {
+            const { left, bottom } = currentTarget.getBoundingClientRect();
+            currentTarget.dispatchEvent(
+              new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                clientX: left,
+                clientY: bottom,
+              }),
+            );
+          }}
+          className={cn(
+            'grid size-6 shrink-0 cursor-pointer place-items-center rounded-md outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11 @max-[17rem]/history:hidden',
+            'opacity-0 group-hover/line:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100',
+          )}
+        >
+          <EllipsisIcon className="size-3.5" />
+        </button>
+      )}
     </div>
-  );
-  // Before the first edit kept isn't how the photo was opened: nothing to pick.
-  if (!entry && cut) return line;
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger render={line} />
-      <ContextMenuContent className="w-max whitespace-nowrap">
-        {actions.map(({ label, Icon, run }) => (
-          <ContextMenuItem
-            key={label}
-            onClick={run}
-            className="pointer-coarse:min-h-11"
-          >
-            <Icon />
-            {label}
-          </ContextMenuItem>
-        ))}
-      </ContextMenuContent>
-    </ContextMenu>
   );
 }

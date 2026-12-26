@@ -35,12 +35,15 @@ export function useRowWindow({
   gap,
   keep,
   keyOf,
+  around = 8,
 }: {
   count: number;
   size: number;
   gap: number;
   keep: number;
   keyOf?: (index: number) => string;
+  /** How many more are there on each side of what is seen. */
+  around?: number;
 }) {
   // The virtualizer changes in place: nothing it gives may be memoized.
   'use no memo';
@@ -72,7 +75,7 @@ export function useRowWindow({
     estimateSize: () => size,
     gap,
     scrollMargin: margin,
-    overscan: 8,
+    overscan: around,
     rangeExtractor,
     ...(keyOf ? { getItemKey: keyOf } : {}),
   });

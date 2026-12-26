@@ -5,13 +5,17 @@ import { useEffect } from 'react';
 
 import { useFinger } from '../../../shared/lib/use-finger';
 import { useRowWindow } from '../../../shared/lib/use-row-window';
+import { type Moment, momentKey, OPENED } from '../../../shared/model/moments';
 import { historyRows } from '../lib/rows';
+import { EntryMenu } from './entry-menu';
 import { EntryRow } from './entry-row';
 
 /** A line's height (`min-h-7`, a finger's `min-h-11`) and the room between lines, in px. */
 const ROW = 28;
 const FINGER_ROW = 44;
 const GAP = 2;
+/** Lines ready past each end of what is seen: over 100 px of a wheel, and few to put into words as the list opens. */
+const AROUND = 4;
 
 const NONE: readonly never[] = [];
 
@@ -40,34 +44,52 @@ export function Entries({ photoId }: { photoId: string }) {
     gap: GAP,
     keep: now,
     keyOf: (index) => rows[index]?.id ?? 'start',
+    around: AROUND,
   });
   // Where the photo is stays in sight: as the list opens, and by Undo.
   useEffect(() => show(now), [show, now]);
 
+  /** What a line stands for, to do something with; none before the first edit kept. */
+  const momentAt = (index: number): Moment | null => {
+    const each = rows[index];
+    if (!each || (!each.entry && cut)) return null;
+    return each.id === null ? OPENED : { kind: 'entry', id: each.id };
+  };
+
   return (
-    <ol
-      ref={ref}
-      aria-label={t('Edits')}
-      className="relative shrink-0"
-      style={{ height: length }}
-    >
-      {shown.map(({ index, offset }) => {
-        const each = rows[index];
-        if (!each) return null;
-        return (
-          <li
-            key={each.id ?? 'start'}
-            ref={row}
-            data-index={index}
-            aria-setsize={rows.length}
-            aria-posinset={index + 1}
-            style={{ transform: `translateY(${offset}px)` }}
-            className="absolute inset-x-0 top-0"
-          >
-            <EntryRow photoId={photoId} row={each} cut={cut} />
-          </li>
-        );
-      })}
-    </ol>
+    <EntryMenu photoId={photoId} at={momentAt}>
+      {(about) => (
+        <ol
+          ref={ref}
+          aria-label={t('Edits')}
+          className="relative shrink-0"
+          style={{ height: length }}
+        >
+          {shown.map(({ index, offset }) => {
+            const each = rows[index];
+            if (!each) return null;
+            const moment = momentAt(index);
+            return (
+              <li
+                key={each.id ?? 'start'}
+                ref={row}
+                data-index={index}
+                aria-setsize={rows.length}
+                aria-posinset={index + 1}
+                style={{ transform: `translateY(${offset}px)` }}
+                className="absolute inset-x-0 top-0"
+              >
+                <EntryRow
+                  photoId={photoId}
+                  row={each}
+                  cut={cut}
+                  open={!!moment && about === momentKey(moment)}
+                />
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </EntryMenu>
   );
 }

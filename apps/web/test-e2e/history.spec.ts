@@ -66,6 +66,47 @@ test('says what each edit changed, and goes to one in one press', async ({
   await expect(history).toBeVisible();
 });
 
+test('one menu is every line’s: by its button, a right click and the keys', async ({
+  page,
+}) => {
+  await open(page);
+  await openHistory(page);
+  await openGroup(page, 'Light');
+  await fill(page, 'Exposure', 30);
+  await fill(page, 'Contrast', 20);
+  const { line, now } = historyOf(page);
+  const items = page.getByRole('menuitem');
+  const compared = ui(page).editor.locator('[data-compared="before"]');
+  await line('Exposure').getByRole('button').first().click({ button: 'right' });
+  await expect(items).toHaveCount(2);
+  await items.filter({ hasText: 'Compare with this' }).click();
+  await expect(compared).toHaveText('Before: Exposure 0 → 30');
+  // The photo is where it was: the menu goes nowhere.
+  await expect(now).toHaveText('Contrast 0 → 20');
+
+  const more = line('As opened').getByRole('button', {
+    name: 'More about As opened',
+  });
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(items).toHaveCount(2);
+  // Behind the menu nothing has a role any more.
+  await expect(
+    page.locator('[aria-label="More about As opened"]'),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(items).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(items).toHaveCount(2);
+  // To the first with the arrow, wherever it begins.
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(items).toHaveCount(0);
+  await expect(compared).toHaveText('Before: As opened');
+});
+
 test('keeps what is gone back from, and brings it back', async ({ page }) => {
   await open(page);
   await openHistory(page);
