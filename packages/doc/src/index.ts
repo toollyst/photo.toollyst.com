@@ -827,6 +827,23 @@ export {
   savedMaking,
 } from './making';
 export {
+  askedOfRow,
+  askedWith,
+  foundMaskFor,
+  hasLooseEdge,
+  keepEdgesFlow,
+  keptSelection,
+  type LookIn,
+  looksIn,
+  maskAssets,
+  maskPartFlow,
+  refindFlow,
+  shapeOf,
+  type UnderMask,
+  underMask,
+} from './mask-found';
+export { hostedMasks, maskHost, takesMaskTool } from './mask-host';
+export {
   keepsMask,
   type MaskNow,
   type MaskPlace,

@@ -300,7 +300,11 @@ describe('what is selected, hidden of a layer', () => {
     expect(pixels.placement).toEqual(stepOf(photo, id).values.placement);
     expect(pixels).toMatchObject({
       mask: 'area',
-      maskSelection: { invert: true, parts: [{ op: 'add' }] },
+      maskSelection: {
+        shown: true,
+        invert: false,
+        parts: [{ op: 'subtract', shape: { kind: 'rect', rect: HERE } }],
+      },
     });
     const again = select(first.photo, {
       kind: 'rect',
@@ -308,15 +312,14 @@ describe('what is selected, hidden of a layer', () => {
     });
     const { photo: twice } = await done(again, erase(again));
     const mask = stepOf(twice, id).values.maskSelection as Area;
-    expect(mask.invert).toBe(false);
-    expect(mask.parts.map(({ op }) => op)).toEqual(['add', 'subtract']);
+    expect(mask.parts.map(({ op }) => op)).toEqual(['subtract', 'subtract']);
     const third = select(twice, { kind: 'rect', rect: { ...HERE, y: 0.5 } });
     const { photo: thrice } = await done(third, erase(third));
     expect(
       (stepOf(thrice, id).values.maskSelection as Area).parts.map(
         ({ op }) => op,
       ),
-    ).toEqual(['add', 'subtract', 'subtract']);
+    ).toEqual(['subtract', 'subtract', 'subtract']);
   });
 
   it('is taken from any mask it has, as that mask was; one of a brightness is left, and why', async () => {
@@ -333,8 +336,9 @@ describe('what is selected, hidden of a layer', () => {
         },
       ],
       [
+        // Inverted, it is all but the subject: what is taken from that is added to it.
         { mask: 'subject', maskFeather: 0, maskInvert: true },
-        { invert: true, parts: [{ shape: { kind: 'subject' } }] },
+        { parts: [{ shape: { kind: 'subject' } }] },
       ],
       [
         { mask: 'pixels', maskImage: 'made', maskFeather: 0 },
@@ -359,7 +363,8 @@ describe('what is selected, hidden of a layer', () => {
           ? kept.shape.area
           : { ...mask, parts: [kept] };
       expect(inner).toMatchObject(was);
-      expect(taken).toMatchObject({ op: 'subtract' });
+      const { maskInvert } = stepOf(made, id).values;
+      expect(taken).toMatchObject({ op: maskInvert ? 'add' : 'subtract' });
     }
     const light: PhotoDocument = {
       ...photo,
@@ -392,7 +397,7 @@ describe('what is selected, hidden of a layer', () => {
         transformSteps(erased, [id], { from, to, size: FRAME }),
       );
       const mask = stepOf(moved, id).values.maskSelection as Area;
-      expect(mask.invert).toBe(true);
+      expect(mask.shown).toBe(true);
       const [{ shape: now }] = mask.parts;
       // Its corner was a sixth of the way in; it still is.
       const at =
@@ -401,8 +406,8 @@ describe('what is selected, hidden of a layer', () => {
               now.matrix[0] * HERE.x + now.matrix[4],
               now.matrix[3] * HERE.y + now.matrix[5],
             ]
-          : now.kind === 'area' && now.area.parts[0].shape.kind === 'rect'
-            ? [now.area.parts[0].shape.rect.x, now.area.parts[0].shape.rect.y]
+          : now.kind === 'rect'
+            ? [now.rect.x, now.rect.y]
             : [];
       expect(at[0]).toBeCloseTo(0.55);
       expect(at[1]).toBeCloseTo(0.55);
@@ -445,8 +450,9 @@ describe('what is selected, hidden of a layer', () => {
       removeBackgroundFlow(marked, background, window()),
     );
     expect(stepOf(made, id).values).toMatchObject({
-      mask: 'area',
-      maskSelection: { invert: false, parts: [{ op: 'add' }] },
+      mask: 'rect',
+      maskArea: HERE,
+      maskInvert: false,
     });
     const { photo: again } = await done(
       made,
@@ -475,7 +481,21 @@ describe('the photo’s background, taken away', () => {
     expect(step.values).toMatchObject({
       background: 'transparent',
       fringe: 40,
-      keep: { parts: [{ shape: { kind: 'pixels', asset: 'mask-1' } }] },
+      keep: {
+        parts: [
+          {
+            shape: {
+              kind: 'area',
+              // What is selected and what was refined of it, with what it came to.
+              area: {
+                parts: [{ shape: { kind: 'rect', rect: HERE } }],
+                modify: [{ kind: 'edge', radius: 1 }],
+              },
+              drawn: { shape: { kind: 'pixels', asset: 'mask-1' } },
+            },
+          },
+        ],
+      },
     });
     expect(made.selection).toEqual(photo.selection);
     // On another photo it would be this one's outline.

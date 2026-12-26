@@ -629,18 +629,23 @@ describe('what is selected, erased, kept alone or corrected', () => {
       documentOf(window)?.steps.find((step) => step.id === id)?.values;
     expect(valuesOf(shape.stepId)).toMatchObject({
       mask: 'area',
-      maskSelection: { invert: true },
+      // All of it, but for the selection.
+      maskSelection: {
+        shown: true,
+        invert: false,
+        parts: [{ op: 'subtract' }],
+      },
     });
     expect(valuesOf(under.stepId)?.mask).toBe('none');
-    // Its whole layer kept but for the selection, the other way round.
+    // Only the selection of it kept, as the shape that is.
     await call('selection', {
       ...USE,
       action: 'background',
       ids: [under.stepId],
     });
     expect(valuesOf(under.stepId)).toMatchObject({
-      mask: 'area',
-      maskSelection: { invert: false },
+      mask: 'rect',
+      maskInvert: false,
     });
     expect(toolsOf(window)).not.toContain('layer:inpaint');
   });

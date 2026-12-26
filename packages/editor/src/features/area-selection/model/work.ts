@@ -2,14 +2,15 @@ import {
   type AreaMask,
   type AreaUse,
   areaAsMade,
-  areaMaskFor,
   cropToSelectionFlow,
   type EraseBy,
   eraseSelectedFlow,
   type Flow,
   fillAroundFlow,
+  foundMaskFor,
   type LutPlace,
   layHereFlow,
+  maskAssets,
   placeOfUse,
   removeBackgroundFlow,
   type Step,
@@ -264,7 +265,10 @@ export async function placeOnSelected(
   await making(msg('Making the mask…'), async () => {
     const use = (await areaUsesOf(photo, at)).adjust;
     if (isHeld(use)) return null;
-    const mask: AreaMask | null = await areaMaskFor(photo, photoPorts(photoId));
+    const mask: AreaMask | null = await foundMaskFor(
+      photo,
+      photoPorts(photoId),
+    );
     if (!mask)
       return { outcome: { done: false, problem: { problem: 'empty' } } };
     const indexOf = placeOfUse(photo, use);
@@ -274,9 +278,8 @@ export async function placeOnSelected(
         return index === null ? null : { index, laid: true, mask };
       },
       letGo: () => {
-        if (mask.kind !== 'pixels') return;
         const used = photoAssets(usePhotoStore.getState(), photoId);
-        if (!used.has(mask.assetId)) forgetAssets([mask.assetId]);
+        forgetAssets(maskAssets(mask).filter((id) => !used.has(id)));
       },
     };
     return null;

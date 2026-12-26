@@ -22,6 +22,7 @@ export const patch = defineLayer({
   overlay: true,
   // Moving fills where the area was too: past the mask.
   ownMask: true,
+  maskIsInput: true,
   props: {
     mode: prop.select({
       label: 'Do',

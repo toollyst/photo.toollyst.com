@@ -16,6 +16,7 @@ export const decontaminate = defineLayer({
   role: 'pixel',
   // The mask says where the edge is; the whole picture is drawn.
   ownMask: true,
+  maskIsInput: true,
   props: {
     amount: prop.number({
       label: 'Amount',

@@ -655,7 +655,7 @@ export const NO_MASK = {
 } as const;
 
 /** A step's values with a mask as it is now. */
-function maskedValues(step: Step, mask: MaskNow): Step['values'] {
+export function maskedValues(step: Step, mask: MaskNow): Step['values'] {
   const { maskOff: _, ...values } = step.values;
   if (mask.place === 'keep') {
     const kept =
@@ -685,16 +685,16 @@ function maskedValues(step: Step, mask: MaskNow): Step['values'] {
   };
 }
 
-/** The step's mask as `mask` says, as an edit; null when that is what it is. */
+/** The step's mask as `mask` says, as an edit, with whatever `more` of its values; `key`: changes one after another are one undo. Null when it isn't there. */
 export function maskEdit(
   photo: PhotoDocument,
   mask: MaskNow,
   label: string,
-  key?: string,
+  { key, more }: { key?: string; more?: Step['values'] } = {},
 ): Edit<string> | null {
   const step = photo.steps.find(({ id }) => id === mask.stepId);
   if (!step) return null;
-  const values = maskedValues(step, mask);
+  const values = { ...maskedValues(step, mask), ...more };
   return {
     label,
     steps: photo.steps.map((each) =>

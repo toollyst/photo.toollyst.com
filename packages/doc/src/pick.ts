@@ -43,8 +43,8 @@ export type PickMade = Prepared<true> & {
 type Found = { shape: AreaShape; takes?: ObjectTake[] };
 
 /** The shape with what is found of it; null when nothing is there. */
-async function found(
-  photo: PhotoDocument,
+export async function foundIn(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'> & { below?: string },
   shape: AreaShape,
   { answer }: Pick<PhotoPorts, 'answer'>,
 ): Promise<Found | null> {
@@ -104,7 +104,7 @@ export async function pickFlow(
   if (!looking || !selectArea(photo, looking, change)) {
     return { problem: 'nothing' };
   }
-  const made = await found(photo, looking, ports);
+  const made = await foundIn(photo, looking, ports);
   if (!made) return { problem: 'empty' };
   return {
     ...guarded(photo, { also: (now) => looksOf(now, looking) }, (now) =>
@@ -195,7 +195,7 @@ export async function retakeFlow(
 ): Promise<Flow<true>> {
   const last = lastPick(photo.area);
   if (last?.kind !== 'object' || !last.at) return { problem: 'nothing' };
-  const made = await found(photo, { ...last, take }, ports);
+  const made = await foundIn(photo, { ...last, take }, ports);
   if (!made) return { problem: 'empty' };
   return guarded(
     photo,

@@ -60,6 +60,8 @@ import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { guarded } from './flow-reads';
 import { aloneJobs } from './jobs';
+import { foundMaskFor, maskAssets, maskOnLayer } from './mask-found';
+import { hostedMasks } from './mask-host';
 import type { HeldOwn } from './own';
 import {
   convertToPath,
@@ -314,9 +316,12 @@ const ofArea = <R>(
   mask: AreaMask,
   make: Prepared<R>['make'],
 ): Prepared<R> =>
-  guarded(photo, { also: (now) => areaReads(now, area) }, make, [
-    mask.kind === 'pixels' ? mask.assetId : null,
-  ]);
+  guarded(
+    photo,
+    { also: (now) => areaReads(now, area) },
+    make,
+    maskAssets(mask),
+  );
 
 /** The selection as the mask of layers `ids`. The steps masked are the result. */
 export async function maskFlow(
@@ -324,15 +329,20 @@ export async function maskFlow(
   ids: string[],
   ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
 ): Promise<Flow<string[]>> {
-  const mask = await areaMaskFor(photo, ports);
+  const mask = await foundMaskFor(photo, ports);
   if (!mask) return { problem: 'nothing' };
-  return ofArea(photo, photo.area, mask, (now) =>
-    maskWithArea(now, {
-      ids,
-      mask,
+  return ofArea(photo, photo.area, mask, (now) => {
+    const hosts = hostedMasks(now, ids);
+    const edit = maskWithArea(hosts.photo, {
+      ids: hosts.ids,
+      mask: (step) =>
+        mask.kind === 'area'
+          ? { kind: 'area', area: maskOnLayer(hosts.photo, step, mask.area) }
+          : mask,
       decontaminate: photo.area?.decontaminate,
-    }),
-  );
+    });
+    return edit && { ...edit, groups: hosts.photo.groups };
+  });
 }
 
 /**

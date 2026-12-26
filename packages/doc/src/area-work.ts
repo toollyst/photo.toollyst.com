@@ -5,12 +5,7 @@ import {
   getLayerSpec,
   isAreaKept,
   isMaskable,
-  type Line,
   layerKindOf,
-  normalizeArea,
-  type PathData,
-  type Rect,
-  type Stroke,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -18,7 +13,6 @@ import {
   type AreaMask,
   areaAsked,
   areaJob,
-  areaMaskFor,
   maskValues,
   unseenBy,
 } from './area';
@@ -26,16 +20,29 @@ import { areaBox } from './area-box';
 import { widened } from './area-margin';
 import type { UseOn } from './area-uses';
 import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument } from './document';
 import { type Edit, toolStep } from './edit';
 import { insertStep } from './edits';
 import { type FlowReads, guarded } from './flow-reads';
 import type { Flow, PhotoPorts, Prepared } from './flows';
-import { maskPixels, WHOLE } from './mask-pixels';
+import {
+  foundMaskFor,
+  keptSelection,
+  maskAssets,
+  maskOnLayer,
+  shapeOf,
+} from './mask-found';
+import {
+  CUTOUT_TOOL,
+  type MaskNow,
+  maskEdit,
+  maskNow,
+  withPart,
+} from './mask-parts';
+import { WHOLE } from './mask-pixels';
 import { ownIndex, ownStep } from './own';
 import { BOARD_TOOL, isStepLocked, stepIndex } from './read';
 import { isRetouchStep } from './retouch';
-import { stepLayers } from './step-layers';
 
 /*
  * What is done with a selection where `areaUses` says: what is there
@@ -50,90 +57,7 @@ type Ports = Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>;
 /** Photoshop fills at most half of a picture from the rest of it, and so does the layer (`inpaint`). */
 const MOST = 0.5;
 
-/** The mask a layer has as an area drawing the same: `none` for no mask, null for one a brightness makes. */
-export function maskAsArea(
-  props: Readonly<Record<string, unknown>>,
-): Area | 'none' | null {
-  const invert = props.maskInvert === true;
-  const feather = Number(props.maskFeather) || 0;
-  const of = (shape: AreaShape, soft = feather): Area => ({
-    parts: [{ op: 'add', shape }],
-    feather: soft,
-    invert,
-  });
-  switch (props.mask) {
-    case 'rect':
-    case 'ellipse':
-      return of({ kind: props.mask, rect: props.maskArea as Rect });
-    case 'linear':
-      // Soft already: it takes no edge of its own.
-      return of({ kind: 'linear', line: props.maskLine as Line }, 0);
-    case 'path':
-      return of({ kind: 'lasso', path: props.maskPath as PathData });
-    case 'brush':
-      return of({ kind: 'paint', strokes: props.maskStrokes as Stroke[] });
-    case 'pixels':
-      return of(maskPixels(props));
-    case 'subject':
-      return of({ kind: 'subject' });
-    case 'background':
-      return of({
-        kind: 'area',
-        area: {
-          parts: [{ op: 'add', shape: { kind: 'subject' } }],
-          feather: 0,
-          invert: true,
-        },
-      });
-    case 'layer':
-      return props.maskLuminance
-        ? null
-        : of({ kind: 'layer', id: props.maskLayer as string });
-    case 'area': {
-      const area = normalizeArea(props.maskSelection);
-      if (!area) return 'none';
-      return feather || invert ? of({ kind: 'area', area }) : area;
-    }
-    default:
-      return 'none';
-  }
-}
-
-/** Whether nothing was done to an area's shapes as a whole, so another can follow them. */
-const isPlain = (area: Area) =>
-  !area.feather && !area.invert && !area.modify?.length;
-
-/** `mask` with `shape` taken from it, or kept of it alone: its soft edge is let through as it is. */
-function changedBy(
-  mask: Area | 'none',
-  op: 'subtract' | 'intersect',
-  shape: AreaShape,
-): Area {
-  if (mask === 'none') {
-    return {
-      parts: [{ op: 'add', shape }],
-      feather: 0,
-      invert: op === 'subtract',
-    };
-  }
-  return {
-    parts: [
-      ...(isPlain(mask)
-        ? mask.parts
-        : [
-            {
-              op: 'add' as const,
-              shape: { kind: 'area' as const, area: mask },
-            },
-          ]),
-      { op, shape },
-    ],
-    feather: 0,
-    invert: false,
-  };
-}
-
-/** The selection as a shape to keep: its shapes, at once, or pixels drawn of what it looks at. */
+/** The selection as the shape of a hole to fill: its shapes, at once, or pixels drawn of what it looks at. */
 async function selectedShape(
   photo: PhotoDocument,
   ports: Pick<Ports, 'maskAsset' | 'frame'>,
@@ -282,9 +206,6 @@ export async function fillAroundFlow(
   );
 }
 
-/** What a step's layer has, with what it starts with. */
-const propsOf = (step: Step) => stepLayers(step)?.[0]?.props ?? {};
-
 /** What of a layer decides what its mask hides of it: all but the mask, which what was erased of it before changed. */
 function restOf(photo: PhotoDocument, id: string) {
   const step = maskStepOf(photo, id);
@@ -297,10 +218,23 @@ function restOf(photo: PhotoDocument, id: string) {
   ];
 }
 
+/** A mask with a selection as all of it. */
+const asAll = (mask: MaskNow, { parts, shown, invert }: Area): MaskNow => ({
+  stepId: mask.stepId,
+  place: mask.place,
+  parts,
+  ...(shown ? { shown } : {}),
+  feather: 0,
+  invert,
+  off: false,
+  is: 'parts',
+});
+
 /**
  * A layer's mask with the selection taken from it (what is there is
- * hidden, and can be shown again), or with only the selection kept.
- * `masked` when it is masked by another's brightness, which no area says.
+ * hidden, and can be shown again), or with only the selection kept: a part
+ * more, over those it has. `masked` when it is masked by another's
+ * brightness, which no part can be taken from.
  */
 export async function hideFlow(
   photo: PhotoDocument,
@@ -309,46 +243,32 @@ export async function hideFlow(
 ): Promise<Flow<string>> {
   const step = maskStepOf(photo, maskId);
   if (!step) return { problem: 'nothing' };
-  if (maskAsArea(propsOf(step)) === null) return { problem: 'masked' };
-  const selected = await selectedShape(photo, ports);
+  if (maskNow(photo, maskId) === 'brightness') return { problem: 'masked' };
+  const selected = await keptSelection(photo, ports);
   if (!selected) return { problem: 'nothing' };
+  const area = maskOnLayer(photo, step, selected.area);
   return asAsked(
     photo,
     (now) => {
-      const on = maskStepOf(now, maskId);
-      const mask = on && maskAsArea(propsOf(on));
-      if (!on || !mask) return null;
-      const next = changedBy(
-        mask,
-        keep ? 'intersect' : 'subtract',
-        selected.shape,
-      );
+      const mask = maskNow(now, maskId);
+      if (!mask || mask === 'brightness') return null;
+      const next =
+        keep && mask.is !== 'parts'
+          ? asAll(mask, area)
+          : withPart(mask, keep ? 'intersect' : 'subtract', shapeOf(area));
       // The side that is kept is the selection's own, and so is its fringe.
       const fringe = keep && photo.area?.decontaminate;
-      return {
-        label: keep ? 'Remove background' : 'Erase selection',
-        steps: now.steps.map((each) =>
-          each.id === on.id
-            ? {
-                ...each,
-                values: {
-                  ...each.values,
-                  ...maskValues({ kind: 'area', area: next }),
-                  ...(fringe ? { maskDecontaminate: fringe } : {}),
-                },
-              }
-            : each,
-        ),
-        selection: now.selection,
-        result: on.id,
-      };
+      return maskEdit(
+        now,
+        next,
+        keep ? 'Remove background' : 'Erase selection',
+        { more: fringe ? { maskDecontaminate: fringe } : {} },
+      );
     },
     selected.assets,
     { also: (now) => restOf(now, maskId) },
   );
 }
-
-const CUTOUT_TOOL = 'layer:cutout';
 
 /**
  * All of the photo but the selection made clear, kept to be shown again:
@@ -367,14 +287,10 @@ export async function backgroundFlow(
       held: [{ toolId: CUTOUT_TOOL, stepId: own.id, by: 'locked' }],
     };
   }
-  const selected = await selectedShape(photo, ports);
+  const selected = await keptSelection(photo, ports);
   if (!selected) return { problem: 'nothing' };
   const values: FormValues = {
-    keep: {
-      parts: [{ op: 'add', shape: selected.shape }],
-      feather: 0,
-      invert: false,
-    },
+    keep: selected.area,
     fringe: photo.area?.decontaminate ?? 0,
     background: 'transparent',
   };
@@ -490,7 +406,7 @@ export async function layHereFlow(
   { toolId, values, use, label }: Omit<Laid, 'mask' | 'index'> & { use: UseOn },
   ports: Ports,
 ): Promise<Flow<string>> {
-  const mask = await areaMaskFor(photo, ports);
+  const mask = await foundMaskFor(photo, ports);
   if (!mask) return { problem: 'nothing' };
   const placeOf = placeOfUse(photo, use);
   return asAsked(
@@ -501,7 +417,7 @@ export async function layHereFlow(
         ? null
         : layMasked(now, { toolId, values, mask, index, label }, others);
     },
-    mask.kind === 'pixels' ? [mask.assetId] : [],
+    maskAssets(mask),
   );
 }
 

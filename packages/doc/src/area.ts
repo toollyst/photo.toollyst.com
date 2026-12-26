@@ -16,11 +16,13 @@ import {
   type FormValues,
   isAreaKept,
   isVectorArea,
+  MASK_PROPS,
   mapArea,
   mapPath,
   newAreaModify,
   newAreaShape,
   normalizeArea,
+  normalizeProps,
   type Outline,
   type PathData,
   type PathOp,
@@ -45,6 +47,7 @@ import { type Edit, toolStep } from './edit';
 import type { PhotoPorts } from './flows';
 import { aloneJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
+import { keepsMask, maskedValues, maskIn } from './mask-parts';
 import { WHOLE } from './mask-pixels';
 import { placePath } from './place';
 import {
@@ -937,6 +940,10 @@ export function maskValues(mask: AreaMask): FormValues {
   }
 }
 
+/** Mask values with every prop a mask has. */
+const normalizeMask = (values: FormValues) =>
+  normalizeProps(MASK_PROPS, values) as Record<string, unknown>;
+
 /** The color a new mask takes from along its edge (`maskDecontaminate`): the selection's own, not the mask's before it. */
 export const cleanedBy = (
   { values }: Pick<Step, 'values'>,
@@ -959,24 +966,38 @@ export function maskWithArea(
     ids,
     mask,
     decontaminate,
-  }: { ids: string[]; mask: AreaMask; decontaminate?: number },
+  }: {
+    ids: string[];
+    /** The same for each, or each step's own. */
+    mask: AreaMask | ((step: Step) => AreaMask);
+    decontaminate?: number;
+  },
 ): Edit<string[]> | null {
   const targets = new Set(ids.flatMap((id) => maskStepOf(photo, id)?.id ?? []));
   if (!targets.size) return null;
-  const values = maskValues(mask);
+  const masked = (step: Step): FormValues => {
+    const values = maskValues(typeof mask === 'function' ? mask(step) : mask);
+    if (keepsMask(step)) {
+      // The photo's cutout: what it keeps, not where it works.
+      const kept = maskIn(normalizeMask(values));
+      return kept
+        ? {
+            ...maskedValues(step, { ...kept, stepId: step.id, place: 'keep' }),
+            fringe: decontaminate ?? 0,
+          }
+        : step.values;
+    }
+    const { maskOff: _, ...own } = step.values;
+    return {
+      ...own,
+      ...values,
+      ...cleanedBy(step, takesFringe(photo, step) ? decontaminate : 0),
+    };
+  };
   return {
     label: 'Mask from selection',
     steps: photo.steps.map((step) =>
-      targets.has(step.id)
-        ? {
-            ...step,
-            values: {
-              ...step.values,
-              ...values,
-              ...cleanedBy(step, takesFringe(photo, step) ? decontaminate : 0),
-            },
-          }
-        : step,
+      targets.has(step.id) ? { ...step, values: masked(step) } : step,
     ),
     selection: photo.selection,
     result: [...targets],

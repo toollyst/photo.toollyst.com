@@ -139,6 +139,12 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * overlay on with its opacity and blend, but not the mask.
    */
   ownMask?: true;
+  /**
+   * Its mask isn't where it shows but what it works on: the holes it fills
+   * from around them, the edge whose color it takes. Part of it taken away
+   * doesn't hide that part of the layer, so the mask tool leaves it alone.
+   */
+  maskIsInput?: true;
   /** A pixel layer's own default blend mode, when it is not Normal. */
   blendDefault?: (typeof BLEND_MODES)[number]['value'];
   /**

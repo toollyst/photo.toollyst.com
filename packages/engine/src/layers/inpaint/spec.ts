@@ -17,6 +17,7 @@ export const inpaint = defineLayer({
   retouch: true,
   seesThrough: samplesBelow,
   overlay: true,
+  maskIsInput: true,
   props: {
     fill: prop.select({
       label: 'Fill with',

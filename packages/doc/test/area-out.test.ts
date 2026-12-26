@@ -185,9 +185,27 @@ describe('what a layer’s edge is cleaned by', () => {
       maskFlow(before, [adjust, cutout, shape], PORTS),
     );
     const fringe = (id: string) => stepOf(photo, id).values.maskDecontaminate;
-    expect(stepOf(photo, adjust).values.mask).toBe('pixels');
+    expect(stepOf(photo, adjust).values).toMatchObject({
+      mask: 'area',
+      maskSelection: {
+        parts: [
+          {
+            shape: {
+              area: {
+                parts: [{ shape: { kind: 'rect' } }],
+              },
+              drawn: { shape: { kind: 'pixels', asset: 'mask-pixels' } },
+            },
+          },
+        ],
+      },
+    });
     expect(fringe(adjust)).toBeFalsy();
-    expect(fringe(cutout)).toBe(60);
+    // The photo's cutout keeps it, and has a fringe of its own.
+    expect(stepOf(photo, cutout).values).toMatchObject({
+      keep: { parts: [{ shape: { kind: 'area' } }] },
+      fringe: 60,
+    });
     expect(fringe(shape)).toBe(60);
   });
 

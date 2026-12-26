@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   areaMaskFor,
+  maskEdit,
+  maskNow,
   maskValues,
   type PhotoDocument,
   type Reframe,
@@ -10,8 +12,8 @@ import {
   reframeStep,
   type Step,
   stepLayers,
+  withStroke,
 } from '../src';
-import { maskAsArea } from '../src/area-work';
 import { EMPTY } from './fixtures';
 
 /*
@@ -152,10 +154,20 @@ describe('a vector mask as an area', () => {
       },
     ];
     const step = adjust({ mask: 'path', maskPath: leaf, maskFeather: 0 });
-    const area = maskAsArea(stepLayers(step)?.[0]?.props ?? {});
-    const made = adjust({ mask: 'area', maskSelection: area });
+    const photo = { ...EMPTY, steps: [step] };
+    const mask = maskNow(photo, 'adjust');
+    if (!mask || mask === 'brightness') throw new Error('no mask');
+    const edit = maskEdit(
+      photo,
+      withStroke(mask, { hide: false, size: 3, points: [0.5, 0.5] }) ?? mask,
+      'Paint',
+    );
+    const [made] = edit?.steps ?? [];
     expect(maskOf(made).maskSelection).toMatchObject({
-      parts: [{ shape: { kind: 'lasso', path: leaf } }],
+      parts: [
+        { shape: { kind: 'lasso', path: leaf } },
+        { shape: { kind: 'paint' } },
+      ],
     });
   });
 });
