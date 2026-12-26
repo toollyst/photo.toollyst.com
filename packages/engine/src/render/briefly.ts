@@ -1,7 +1,7 @@
 import { holdElsewhere } from './memory-budget';
 
 /** Kept this long past its last use. */
-const KEPT_MS = 10_000;
+export const KEPT_MS = 10_000;
 
 /**
  * Worker only. A place for what a layer worked out of the picture it drew

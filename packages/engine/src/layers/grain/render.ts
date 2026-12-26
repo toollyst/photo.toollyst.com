@@ -11,11 +11,14 @@ import type { grain } from './spec';
 /** The rows of a large picture its grain is laid on at a time. */
 const BAND = 512;
 
-/** The grain drawn last over a picture that small, at its size. */
-const sheets = keptBriefly<{ key: string; sheet: OffscreenCanvas }>(
-  'grain',
-  ({ sheet }) => sheet.width * sheet.height * 4,
-);
+const sheetsAs = (who: string) =>
+  keptBriefly<{ key: string; sheet: OffscreenCanvas }>(
+    who,
+    ({ sheet }) => sheet.width * sheet.height * 4,
+  );
+/** The grain drawn last over a copy, and over what is on the screen, at its size: neither takes the other's place. */
+const ofCopy = sheetsAs('grain');
+const onScreen = sheetsAs('grain on the screen');
 
 export const renderGrain: LayerRenderer<typeof grain.props> = async (
   input,
@@ -52,9 +55,11 @@ export const renderGrain: LayerRenderer<typeof grain.props> = async (
       box.width * wide,
       box.height * tall,
     );
-  // A picture no larger than a copy keeps its grain as drawn: how strong it
-  // is, dragged, only lays it on again.
-  if (input.width * input.height > AT_ONCE) {
+  // A picture no larger than a copy, or what is on the screen, keeps its
+  // grain as drawn: how strong it is, dragged, only lays it on again.
+  if (part?.once) {
+    lay(context);
+  } else if (!part && input.width * input.height > AT_ONCE) {
     // Some rows at a time, so the worker can answer or stop between them.
     const grains = noiseOf(across, down, noise, box);
     for (let row = 0; row < input.height; row += BAND) {
@@ -70,6 +75,7 @@ export const renderGrain: LayerRenderer<typeof grain.props> = async (
   } else {
     const { amount: _amount, ...drawn } = noise;
     const key = stableStringify([across, down, box, wide, tall, x, y, drawn]);
+    const sheets = part ? onScreen : ofCopy;
     let kept = sheets.last();
     if (kept?.key !== key) {
       const [sheet, on] = createCanvas(input.width, input.height);

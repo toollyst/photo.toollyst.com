@@ -3,14 +3,16 @@ import type { Rect, Size } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import type { PixelBox } from '../retouch/pixels';
 import type { Answering } from './answering';
-import { breather } from './breath';
+import { breath, breather } from './breath';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, scaledCopy } from './canvas';
 import { scaledSize } from './copy-sizes';
 import { deskOf, pixelsOf } from './desk';
 import { asRun, type LookAsk } from './look';
+import { type Pace, paceAfter, paceBefore } from './part-pace';
+import { middleOf, piecesRound, sameView } from './part-pieces';
 import { boxesUnder, boxOn, partReaches, showsInPixels } from './part-rules';
-import { chainsOf, computeStep, pixelsAt } from './pipeline';
+import { chainsOf, computeStep, pixelsAt, SOURCE } from './pipeline';
 import { previewScale } from './previews';
 import type { PartPicture, StepJob } from './protocol';
 import { sourceOf } from './sources';
@@ -34,6 +36,13 @@ import {
  * previewed on would say nothing of them. Kept nowhere: the full-size run
  * follows, and is the same picture. The same of a picture that is only
  * looked at (`look.ts`): the photo with other steps than it has.
+ *
+ * A dense screen shows many times as much at 100 % as its CSS pixels are:
+ * its middle is drawn first, as large as that is (`part-pieces.ts`), and
+ * the rest round it, a piece at a time, once the hand rests; all of it at
+ * once where the value dragged is that quick (`part-pace.ts`). Until then
+ * what showed there stays round the middle, so that has to be the same but
+ * for the finest in it: else the smaller copy shows, all of one kind.
  */
 
 /** Steps in their order, each with what it was made from. */
@@ -155,16 +164,27 @@ const alone = (
     part,
   );
 
-/** The part of the picture after step `index` that is `seen`, new pixels; null when it can't be drawn on its own, or what is under it isn't there. `of`: other steps than the photo's, `answers`: what of models' they go by. */
+/** How a part is drawn, otherwise than as one of the photo's own that is drawn again and again. */
+type PartHow = {
+  /** Other steps than the photo's. */
+  of?: Chained;
+  /** What of models' answers they go by. */
+  answers?: Pick<Answering, 'known' | 'keptOnly'>;
+  /** Nothing of it is kept for the next (`RenderContext.part`). */
+  once?: boolean;
+};
+
+/** The part of the picture after step `index` that `wanted` says of its size, new pixels; null when it says none, it can't be drawn on its own, or what is under it isn't there. */
 async function partAt(
   photo: PhotoState,
   index: number,
-  seen: Rect,
+  wanted: (whole: Size) => PixelBox | null,
   work: Work,
-  of: Chained = photo,
-  answers: Pick<Answering, 'known' | 'keptOnly'> = {
-    known: () => photo.known,
-  },
+  {
+    of = photo,
+    answers = { known: () => photo.known },
+    once = false,
+  }: PartHow = {},
 ): Promise<{
   box: PixelBox;
   whole: Size;
@@ -182,19 +202,19 @@ async function partAt(
   });
   if ('blocked' in rules) return null;
   const { steps, whole } = rules;
+  const part = wanted(whole);
+  if (!part) return null;
   return reading([under], async () => {
-    const boxes = boxesUnder(pixelsOf(seen, whole), steps);
-    const start = cutUnder(
-      photo,
-      of.chains[ready] ?? 'source',
-      under,
-      boxes[0],
-    );
+    const boxes = boxesUnder(part, steps);
+    const kept = once
+      ? null
+      : cutUnder(photo, of.chains[ready] ?? SOURCE, under, boxes[0]);
+    const start = kept ?? cutOut(under, boxes[0], { x: 0, y: 0 });
     pin([start]);
     let unfinished = false;
     let picture = start;
     const letGo = (each: ImageBitmap) => {
-      if (each !== start) each.close();
+      if (each !== kept) each.close();
     };
     try {
       for (const [k, job] of jobs.entries()) {
@@ -213,7 +233,14 @@ async function partAt(
             before,
             job,
             1,
-            { x: box.x, y: box.y, whole: on, overall, from: k ? null : under },
+            {
+              x: box.x,
+              y: box.y,
+              whole: on,
+              overall,
+              from: k ? null : under,
+              once,
+            },
             {
               check: () => {
                 if (!work.live()) throw STALE;
@@ -247,7 +274,7 @@ async function partAt(
       }
       const box = boxes[jobs.length];
       // The caller's own: not the one kept, which is as large by now.
-      if (picture === start) picture = cutOut(start, boxes[0], boxes[0]);
+      if (picture === kept) picture = cutOut(kept, boxes[0], boxes[0]);
       return { box, whole, picture, unfinished };
     } catch (error) {
       letGo(picture);
@@ -276,35 +303,115 @@ export function wantsPart(photo: PhotoState): number | null {
   return showsInPixels(photo.jobs[ready + 1]) ? index : null;
 }
 
+/** Pictures of so many runs before the last are known by what they were made from. */
+const GROUNDS = 32;
+
+/** As another run of the photo comes: what the pictures the screen may still show of the last are made from. */
+export function noteGrounds(photo: PhotoState) {
+  const { grounds, seen } = screenOf(photo);
+  const last = photo.jobs.length - 1;
+  const shown = photo.jobs.findIndex(({ id }) => id === seen?.key);
+  for (const index of new Set([shown, last])) {
+    const ground = photo.grounds?.[index];
+    if (ground === undefined) continue;
+    grounds.delete(photo.chains[index]);
+    grounds.set(photo.chains[index], ground);
+  }
+  for (const chain of grounds.keys()) {
+    if (grounds.size <= GROUNDS) break;
+    grounds.delete(chain);
+  }
+}
+
+/** Whether the picture made from `shows` is the one after step `index` but for the finest in it. */
+function sameGround(
+  photo: PhotoState,
+  shows: string | null,
+  index: number,
+): boolean {
+  if (shows === null) return false;
+  const at = photo.chains.indexOf(shows);
+  const ground =
+    shows === SOURCE
+      ? SOURCE
+      : at >= 0
+        ? photo.grounds?.[at]
+        : screenOf(photo).grounds.get(shows);
+  return ground !== undefined && ground === photo.grounds?.[index];
+}
+
+const sameBox = (a: PixelBox, b: PixelBox) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
 /**
  * Draws what is on the screen in the photo's own pixels, when that is how
  * it is to be shown now, and hands it to the run's window; whether it did.
+ * Of what is more than the screen's CSS pixels that is the middle: the rest
+ * is `showRest`'s.
  */
 export async function showPart(
   photo: PhotoState,
   live: () => boolean,
 ): Promise<boolean> {
-  const { seen, tell } = screenOf(photo);
+  const screen = screenOf(photo);
+  const { seen, tell } = screen;
   const index = wantsPart(photo);
   if (index === null || !seen || !tell) return false;
   photo.used = tick();
   const chain = photo.chains[index];
   const wanted = () => live() && photo.chains[index] === chain;
+  screen.left = null;
+  /** All that is seen, what of it is drawn now, and how fast that is known to go. */
+  const view: { all?: PixelBox; part?: PixelBox; pace?: Pace; since: number } =
+    { since: 0 };
   try {
-    const drawn = await partAt(photo, index, seen.rect, {
-      live: wanted,
-      status: () => {},
-    });
+    const drawn = await partAt(
+      photo,
+      index,
+      (whole) => {
+        view.since = performance.now();
+        const all = pixelsOf(seen.rect, whole);
+        const middle = middleOf(all, seen.room);
+        view.all = all;
+        view.part = all;
+        if (sameBox(middle, all)) return all;
+        if (!sameGround(photo, seen.shows, index)) return null;
+        view.pace = paceBefore(screen.pace, {
+          steps: photo.jobs.slice(0, index + 1),
+          place: JSON.stringify([seen.key, all]),
+          at: view.since,
+        });
+        if (!view.pace.whole) view.part = middle;
+        return view.part;
+      },
+      { live: wanted, status: () => {} },
+    );
     if (!drawn) return false;
     if (!wanted()) {
       drawn.picture.close();
       return false;
     }
     const { box, whole, picture, unfinished } = drawn;
+    const { all, part, pace, since } = view;
+    const pieces = all && part ? piecesRound(all, part) : [];
+    if (all && part && pace) {
+      const at = performance.now();
+      const area = ({ width, height }: Size) => width * height;
+      screen.pace = paceAfter(pace, {
+        ms: at - since,
+        pixels: area(part),
+        all: area(all),
+        at,
+      });
+    }
+    if (all && pieces.length && screen.seen && sameView(screen.seen, seen)) {
+      screen.left = { chain, index, all, pieces };
+    }
     tell({
       key: seen.key,
       chain,
       ...(unfinished ? { soFar: ++parts } : {}),
+      ...(all && pieces.length ? { piece: { of: all, last: false } } : {}),
       ...box,
       whole,
       picture,
@@ -314,6 +421,60 @@ export async function showPart(
     if (error === STALE) throw error;
     // Not drawn: the smaller copy shows instead, as it would without it.
     return false;
+  }
+}
+
+/**
+ * Draws what is round the middle `showPart` drew, a piece at a time, and
+ * hands each to the window: as long as that is what the screen shows, no
+ * one draws it already, and no download waits. Between two pieces, and two
+ * steps of one, the worker hears what came meanwhile.
+ */
+export async function showRest(
+  photo: PhotoState,
+  live: () => boolean,
+): Promise<void> {
+  const screen = screenOf(photo);
+  const { left, seen, tell } = screen;
+  if (!left || left.taken || !seen || !tell) return;
+  left.taken = true;
+  const { chain, index, all, pieces } = left;
+  const wanted = () =>
+    live() &&
+    screen.left === left &&
+    photo.chains[index] === chain &&
+    photo.hurried !== photo.revision;
+  try {
+    for (const [i, piece] of pieces.entries()) {
+      await breath();
+      if (!wanted()) return;
+      const drawn = await partAt(
+        photo,
+        index,
+        () => piece,
+        { live: wanted, rest: breather(), status: () => {} },
+        { once: true },
+      );
+      if (!drawn) return;
+      const { box, whole, picture, unfinished } = drawn;
+      if (!wanted()) {
+        picture.close();
+        return;
+      }
+      tell({
+        key: seen.key,
+        chain,
+        ...(unfinished ? { soFar: ++parts } : {}),
+        piece: { of: all, last: i === pieces.length - 1 },
+        ...box,
+        whole,
+        picture,
+      });
+    }
+  } catch {
+    // Another value or view came, or a step can't be drawn: the run says so.
+  } finally {
+    if (screen.left === left) screen.left = null;
   }
 }
 
@@ -336,10 +497,12 @@ export async function lookPart(
   const drawn = await partAt(
     photo,
     jobs.length - 1,
-    seen,
+    (whole) => pixelsOf(seen, whole),
     { live, rest: breather(), status: () => {} },
-    { jobs, chains: chainsOf(jobs) },
-    { known: () => known, ...(keptOnly ? { keptOnly: {} } : {}) },
+    {
+      of: { jobs, chains: chainsOf(jobs) },
+      answers: { known: () => known, ...(keptOnly ? { keptOnly: {} } : {}) },
+    },
   );
   if (!drawn) return null;
   const { box, whole, picture } = drawn;

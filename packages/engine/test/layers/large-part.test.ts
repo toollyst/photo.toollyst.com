@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { reduceNoise } from '../../src/filters/detail';
+import { grainNoise } from '../../src/filters/grain';
+import { smallBlur } from '../../src/filters/small-blur';
 import type { RenderContext } from '../../src/layers/define';
 import { renderDenoise } from '../../src/layers/denoise/render';
 import { denoise } from '../../src/layers/denoise/spec';
+import { renderGrain } from '../../src/layers/grain/render';
+import { grain } from '../../src/layers/grain/spec';
 import { renderNoiseReduction } from '../../src/layers/noise-reduction/render';
 import { noiseReduction } from '../../src/layers/noise-reduction/spec';
+import { renderSharpen } from '../../src/layers/sharpen/render';
+import { sharpen } from '../../src/layers/sharpen/spec';
 import { AT_ONCE } from '../../src/render/bands';
 import { normalizeProps } from '../../src/schema';
 
@@ -17,6 +23,14 @@ vi.mock('../../src/layers/denoise/cleaning', async (original) => ({
   cleanedOf: async () => CLEANED,
   tellCleaned: () => {},
 }));
+vi.mock('../../src/filters/small-blur', async (original) => {
+  const own = await original<typeof import('../../src/filters/small-blur')>();
+  return { ...own, smallBlur: vi.fn(own.smallBlur) };
+});
+vi.mock('../../src/filters/grain', async (original) => {
+  const own = await original<typeof import('../../src/filters/grain')>();
+  return { ...own, grainNoise: vi.fn(own.grainNoise) };
+});
 vi.mock('../../src/render/model-pictures', async (original) => ({
   ...(await original<object>()),
   isWhole: () => true,
@@ -42,7 +56,14 @@ class StandInCanvas {
     const { data, width, height } = this;
     const row = (x: number, y: number) => (y * width + x) * 4;
     return {
-      drawImage(from: StandInCanvas, dx: number, dy: number) {
+      createImageData: (w: number, h: number) => ({
+        data: new Uint8ClampedArray(w * h * 4),
+        width: w,
+        height: h,
+      }),
+      /** Scaled, it is left out: no test here looks at that. */
+      drawImage(from: StandInCanvas, dx: number, dy: number, scaled?: number) {
+        if (scaled !== undefined) return;
         for (let y = Math.max(0, dy); y < height; y++) {
           const sy = y - dy;
           if (sy >= from.height) break;
@@ -85,7 +106,19 @@ class StandInCanvas {
   }
 }
 
-beforeEach(() => vi.stubGlobal('OffscreenCanvas', StandInCanvas));
+beforeEach(() => {
+  vi.stubGlobal('OffscreenCanvas', StandInCanvas);
+  vi.stubGlobal(
+    'ImageData',
+    class {
+      constructor(
+        readonly data: Uint8ClampedArray,
+        readonly width: number,
+        readonly height: number,
+      ) {}
+    },
+  );
+});
 afterEach(() => vi.unstubAllGlobals());
 
 /** A part of a photo: soft shapes with noise over them. */
@@ -109,13 +142,19 @@ const PHOTO = { width: 6048, height: 4032 };
 const LARGE = { width: 2408, height: 1868 };
 
 /** What a layer drawing a part of the photo is told of it. */
-const partOf = (x: number, y: number) =>
+const partOf = (x: number, y: number, once = false) =>
   ({
     scale: 1,
     check: () => {},
     status: () => {},
-    part: { x, y, whole: PHOTO, overall: null, from: null },
+    part: { x, y, whole: PHOTO, overall: null, from: null, once },
   }) as unknown as RenderContext;
+/** The same of its smaller copy. */
+const COPY = {
+  scale: 0.34,
+  check: () => {},
+  status: () => {},
+} as unknown as RenderContext;
 
 describe('a part of the photo larger than what is drawn at once', () => {
   it.each([
@@ -142,6 +181,46 @@ describe('a part of the photo larger than what is drawn at once', () => {
     expect(sum / right.length).toBeLessThan(0.01);
     expect(most).toBeLessThanOrEqual(1);
   });
+
+  it.each([
+    {
+      name: 'sharpened',
+      draw: (input: StandInCanvas, amount: number, how: RenderContext) =>
+        renderSharpen(
+          input as unknown as ImageBitmap,
+          normalizeProps(sharpen.props, { amount, radius: 1 }),
+          how,
+        ),
+      worked: smallBlur,
+    },
+    {
+      name: 'grained',
+      draw: (input: StandInCanvas, amount: number, how: RenderContext) =>
+        renderGrain(
+          input as unknown as ImageBitmap,
+          normalizeProps(grain.props, { amount, size: 2 }),
+          how,
+        ),
+      worked: grainNoise,
+    },
+  ])(
+    'is $name at once, its work kept for the next amount beside the copy’s',
+    async ({ draw, worked }) => {
+      const seen = noisy(LARGE.width, LARGE.height);
+      const copy = noisy(600, 400);
+      const times = vi.mocked(worked).mock.calls;
+      times.length = 0;
+      await draw(seen, 40, partOf(1200, 700));
+      expect(times).toHaveLength(1);
+      // The drag rests: the copy is drawn, and a piece round what is seen.
+      await draw(copy, 40, COPY);
+      await draw(noisy(300, 200), 40, partOf(100, 100, true));
+      expect(times).toHaveLength(3);
+      await draw(seen, 55, partOf(1200, 700));
+      await draw(copy, 55, COPY);
+      expect(times).toHaveLength(3);
+    },
+  );
 
   it('has what a model cleaned of it, not of another part', async () => {
     cleaned.whole = new Uint8ClampedArray(

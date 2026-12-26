@@ -1,16 +1,22 @@
 'use client';
 
-import { type PartPicture, type PartReport, renderEngine } from '@photo/engine';
+import { type PartPicture, renderEngine } from '@photo/engine';
 import {
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { forgetPart, useShownPart } from '../../../entities/photo';
+import {
+  forgetPart,
+  type ShownPart,
+  useShownPart,
+} from '../../../entities/photo';
 import { Image } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
+import { madeFrom } from '../lib/stage-of';
 
 /** Pixels for the stage. */
 type Pixels = {
@@ -31,6 +37,9 @@ export type StagePicture = {
   part?: PartPicture;
 };
 
+/** A photo's picture, by what it was made from (a step's chain, or `source`). */
+type PictureOf = { photoId: string; chain: string };
+
 /**
  * Something the stage can show: a file by URL, pixels that live in the
  * render worker, fetched by photo and frame key, or the window's own.
@@ -40,6 +49,8 @@ export type StageImage = {
   height: number;
   thumbUrl?: string;
   url?: string;
+  /** Which of a photo's pictures the file is. */
+  of?: PictureOf;
   frame?: {
     photoId: string;
     key: string;
@@ -136,6 +147,13 @@ function usePixels(
   return pixels;
 }
 
+/** What of a photo the stage drew last, whichever element did; null when it isn't one of its pictures. */
+type LastDrawn = RefObject<PictureOf | null>;
+
+/** A part in the photo's own pixels, and where it lies. */
+type OnTop = Omit<PartPicture, 'picture'> &
+  Pick<ShownPart, 'picture' | 'there'>;
+
 type CanvasProps = {
   size: { width: number; height: number };
   clip?: StageClip | null;
@@ -153,7 +171,7 @@ type CanvasProps = {
 const partOf = ({ size, clip }: Pick<CanvasProps, 'size' | 'clip'>) =>
   clip ?? { x: 0, y: 0, width: size.width, height: size.height };
 
-/** Draws pixels at display resolution, and `onTop` over them where it lies. */
+/** Draws pixels at display resolution, and `onTop` over them where it lies, as far as it is there. */
 function PixelsCanvas({
   bitmap,
   onTop,
@@ -167,11 +185,12 @@ function PixelsCanvas({
   hidden = false,
 }: CanvasProps & {
   bitmap: ImageBitmap | null;
-  onTop: PartPicture | null;
+  onTop: OnTop | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const part = partOf({ size, clip });
-  const there = !!bitmap || !!onTop;
+  /** All of what is seen is there: else what is under this shows through. */
+  const there = !!bitmap || (!!onTop && !onTop.there);
 
   // Before paint: the canvas moves with the picture as it pans, so it is
   // drawn in the same frame.
@@ -200,6 +219,7 @@ function PixelsCanvas({
         // Under it, the frame shows only where it doesn't reach.
         const covers =
           !!at &&
+          !onTop.there &&
           at.x <= 0 &&
           at.y <= 0 &&
           at.x + at.width >= canvas.width &&
@@ -221,18 +241,34 @@ function PixelsCanvas({
           );
         }
         if (onTop && at) {
+          // In the frame's place, not over it, where it is there so far.
+          for (const box of (bitmap && onTop.there) || []) {
+            const x = Math.ceil(at.x + (box.x - onTop.x) * wide);
+            const y = Math.ceil(at.y + (box.y - onTop.y) * tall);
+            const end = at.x + (box.x + box.width - onTop.x) * wide;
+            const lower = at.y + (box.y + box.height - onTop.y) * tall;
+            context.clearRect(
+              x,
+              y,
+              Math.max(0, Math.floor(end) - x),
+              Math.max(0, Math.floor(lower) - y),
+            );
+          }
           context.imageSmoothingEnabled = wide < PIXELATED;
           context.drawImage(onTop.picture, at.x, at.y, at.width, at.height);
         }
       }
-      onReady?.();
-      onDrawn?.();
+      if (there) {
+        onReady?.();
+        onDrawn?.();
+      }
     } catch {
       // Replaced while resizing; the new bitmap draws next.
     }
   }, [
     bitmap,
     onTop,
+    there,
     size.width,
     size.height,
     part.x,
@@ -259,7 +295,8 @@ function PixelsCanvas({
         role={hidden ? undefined : 'img'}
         aria-label={hidden ? undefined : alt}
         aria-hidden={hidden || undefined}
-        className={cn('absolute', className)}
+        // Its shadow is the whole picture's: a part alone casts none on what is round it.
+        className={cn('absolute', (there || !onTop) && className)}
         style={{
           left: part.x,
           top: part.y,
@@ -279,11 +316,13 @@ function PixelsCanvas({
 function FrameCanvas({
   frame: { photoId, key: frameKey, version, preview, beside = false },
   full,
+  last,
   ...shown
 }: CanvasProps & {
   frame: NonNullable<StageImage['frame']>;
   /** The frame's long side in its own pixels. */
   full: number;
+  last: LastDrawn;
 }) {
   const { size, clip, hidden = false } = shown;
   const ask = useCallback(
@@ -301,19 +340,27 @@ function FrameCanvas({
   const own = useShownPart((s) =>
     !hidden && !beside && s[photoId]?.key === frameKey ? s[photoId] : null,
   );
-  const [over, setOver] = useState<PartReport | null>(null);
+  const [over, setOver] = useState<ShownPart | null>(null);
   const drawnNow = frame?.version === version;
   if (own ? over !== own : over && drawnNow) setOver(own);
   const whole = !!over && over.chain === frame?.version;
   const onTop = whole ? null : over;
-  useEffect(() => () => over?.picture.close(), [over]);
+  useEffect(
+    () => () => {
+      // Pieces laid together go on being laid on.
+      if (over?.picture instanceof ImageBitmap) over.picture.close();
+    },
+    [over],
+  );
   useEffect(() => {
     if (whole) forgetPart(photoId);
   }, [whole, photoId]);
 
   // The engine draws what is on the stage in the photo's own pixels while a
-  // value that shows only there is dragged: where the view is.
+  // value that shows only there is dragged: where the view is, and what
+  // shows there, which stays round what comes first.
   const part = partOf(shown);
+  const chain = over?.chain ?? (frame ? madeFrom(frame.version) : null);
   const tells = !hidden && !beside;
   const pixelForPixel =
     tells &&
@@ -323,15 +370,22 @@ function FrameCanvas({
     Math.max(size.width, size.height) >= full * 0.999;
   useEffect(() => {
     if (!tells) return;
+    // Until something of its own is drawn, what the stage showed is under it.
+    if (chain) last.current = { photoId, chain };
+    const under = last.current;
     renderEngine.seen(
       photoId,
       frameKey,
       pixelForPixel
         ? {
-            x: part.x / size.width,
-            y: part.y / size.height,
-            width: part.width / size.width,
-            height: part.height / size.height,
+            rect: {
+              x: part.x / size.width,
+              y: part.y / size.height,
+              width: part.width / size.width,
+              height: part.height / size.height,
+            },
+            room: { width: part.width, height: part.height },
+            shows: under?.photoId === photoId ? under.chain : null,
           }
         : null,
     );
@@ -339,6 +393,8 @@ function FrameCanvas({
     tells,
     photoId,
     frameKey,
+    chain,
+    last,
     pixelForPixel,
     size.width,
     size.height,
@@ -389,8 +445,13 @@ function Layer({
   className,
   onReady,
   onDrawn,
+  last,
   hidden = false,
-}: StageLayerProps & { onReady?: () => void; hidden?: boolean }) {
+}: StageLayerProps & {
+  onReady?: () => void;
+  last: LastDrawn;
+  hidden?: boolean;
+}) {
   const { frame, picture } = image;
   if (frame || picture) {
     const drawn = {
@@ -405,7 +466,7 @@ function Layer({
       full: Math.max(image.width, image.height),
     };
     return frame ? (
-      <FrameCanvas {...drawn} frame={frame} />
+      <FrameCanvas {...drawn} frame={frame} last={last} />
     ) : picture ? (
       <PictureCanvas {...drawn} picture={picture} />
     ) : null;
@@ -420,6 +481,7 @@ function Layer({
       // Loaded is not decoded yet: the frame waits for it, never shows without.
       decoding="sync"
       onLoad={() => {
+        if (!hidden) last.current = image.of ?? null;
         onReady?.();
         onDrawn?.();
       }}
@@ -452,6 +514,7 @@ export function StageLayer({
     );
   }, [slot, image]);
   const behind = settled.slot !== slot ? settled : null;
+  const last = useRef<PictureOf | null>(null);
   // One keyed list, so the last picture keeps its element (and its pixels)
   // when it moves under the next one.
   const layers = [
@@ -464,6 +527,7 @@ export function StageLayer({
             size={size}
             clip={clip}
             className={className}
+            last={last}
             hidden
           />,
         ]
@@ -477,6 +541,7 @@ export function StageLayer({
       className={className}
       onReady={behind ? ready : undefined}
       onDrawn={onDrawn}
+      last={last}
     />,
   ];
   return <>{layers}</>;

@@ -1,13 +1,15 @@
-import type { Rect, Size } from '../core/types';
+import type { Size } from '../core/types';
 import type { LayerScene, RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
 import type { Answering } from './answering';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
+import type { Pace } from './part-pace';
 import type {
   OutputReport,
   PartReport,
   PreviewReport,
+  SeenPart,
   StepFailure,
   StepJob,
   StepReport,
@@ -68,10 +70,21 @@ type Preview = {
 /** A picture, and what it was made from. */
 type KeyedPicture = { key: string; bitmap: ImageBitmap };
 
+/** What is still to be drawn of what the screen shows of the picture after a step. */
+export type PartLeft = {
+  chain: string;
+  index: number;
+  /** All that the screen shows, in the picture's pixels, and what of it is still to come. */
+  all: PixelBox;
+  pieces: PixelBox[];
+  /** It is being drawn. */
+  taken?: boolean;
+};
+
 /** What is on the screen of a photo shown at 100 % and over (`part.ts`). */
 export type OnScreen = {
-  /** The part (0–1) of the picture after a step (`key`); null while it is shown smaller. */
-  seen: { key: string; rect: Rect } | null;
+  /** The part of the picture after a step, and what shows there; null while it is shown smaller. */
+  seen: SeenPart | null;
   /** Tells the last run's window of that part, drawn in the photo's own pixels. */
   tell: ((report: PartReport) => void) | null;
   /** The last run's previews, drawn again as a long layer under them goes on: where they are told, and what it says. */
@@ -84,6 +97,8 @@ export type OnScreen = {
   came: number;
   /** It is being drawn again, apart from a run (`screen.ts`). */
   drawing: boolean;
+  /** What of it is drawn so in the photo's own pixels now: done with that, whether or not it came to anything. */
+  again: Promise<void> | null;
   /** Smaller copies of the whole picture under a step, for parts judged by it, by step id. */
   overalls: Map<string, KeyedPicture>;
   /**
@@ -91,6 +106,12 @@ export type OnScreen = {
    * bitmap while the view stays, so a layer finds what it worked out of it.
    */
   cut: KeyedPicture | null;
+  /** Its middle was drawn, and what is round it is still to be (`showRest`). */
+  left: PartLeft | null;
+  /** How fast the value being dragged is drawn there. */
+  pace: Pace | null;
+  /** What pictures of the last runs were made from but for what shows only in pixels (`PhotoState.grounds`), by chain. */
+  grounds: Map<string, string>;
 };
 
 export type PhotoState = {
@@ -119,9 +140,13 @@ export type PhotoState = {
   asked?: boolean;
   taken?: (() => void) | null;
   revision: number;
+  /** The run (its revision) a download waits for: nothing is drawn in it for the screen alone. */
+  hurried?: number;
   /** The last run's steps and their chains, to compute let-go pixels again. */
   jobs: StepJob[];
   chains: string[];
+  /** What each step's picture is made from but for what shows only in the photo's own pixels: two alike are the same picture to the eye, but for the finest of it. */
+  grounds?: string[];
   steps: Map<string, Entry>;
   /**
    * Reports of steps computed before, by chain, so going back (an undo) to
@@ -188,8 +213,12 @@ export function screenOf(photo: PhotoState): OnScreen {
     redraw: null,
     came: 0,
     drawing: false,
+    again: null,
     overalls: new Map(),
     cut: null,
+    left: null,
+    pace: null,
+    grounds: new Map(),
   };
   return photo.screen;
 }

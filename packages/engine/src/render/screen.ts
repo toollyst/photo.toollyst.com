@@ -1,6 +1,8 @@
 import type { PixelBox } from '../retouch/pixels';
-import { showPart, wantsPart } from './part';
+import { showPart, showRest, wantsPart } from './part';
+import { sameView } from './part-pieces';
 import { previewAt, previewScale } from './previews';
+import type { SeenPart } from './protocol';
 import { type PhotoState, screenOf } from './state';
 
 /*
@@ -10,8 +12,15 @@ import { type PhotoState, screenOf } from './state';
  * end, and none once the full-size picture is there.
  */
 
+type Behind = {
+  part: boolean;
+  copy: boolean;
+  /** The view moved: what is drawn of where it was is of no more use. */
+  moved: boolean;
+};
+
 /** What of the screen is behind, by photo. */
-const behind = new WeakMap<PhotoState, { part: boolean; copy: boolean }>();
+const behind = new WeakMap<PhotoState, Behind>();
 
 const isDone = (photo: PhotoState) => {
   const last = photo.jobs.length - 1;
@@ -22,13 +31,20 @@ const isDone = (photo: PhotoState) => {
 };
 
 /**
- * The view moved (or the photo is shown smaller, or in its own pixels, from
- * now on). A small photo is drawn whole, wherever the view is: only a long
- * layer at work has its copy drawn (`cameMore`), a step at a time.
+ * What the screen shows of the photo. When the view moved (or the photo is
+ * shown smaller, or in its own pixels, from now on), that is drawn. A small
+ * photo is drawn whole, wherever the view is: only a long layer at work has
+ * its copy drawn (`cameMore`), a step at a time.
  */
-export function seenMoved(photo: PhotoState) {
+export function noteSeen(photo: PhotoState, seen: SeenPart | null) {
+  const screen = screenOf(photo);
+  const before = screen.seen;
+  screen.seen = seen;
+  // Another picture shows, of the same.
+  if (before && seen && sameView(before, seen)) return;
+  screen.left = null;
   if (previewScale(photo) >= 1) return;
-  redraw(photo, { part: true, copy: false });
+  redraw(photo, { part: true, copy: false, moved: true });
 }
 
 /**
@@ -38,25 +54,54 @@ export function seenMoved(photo: PhotoState) {
  */
 export function cameMore(photo: PhotoState, box?: PixelBox, all = false) {
   if (box) {
-    redraw(photo, { part: true, copy: false });
+    redraw(photo, { part: true, copy: false, moved: false });
     return;
   }
   screenOf(photo).came++;
   // Under the photo's own pixels nobody sees the copy: once it is all there
   // it is drawn for what is read off it (the histogram, a dropper).
-  redraw(photo, { part: false, copy: all || wantsPart(photo) === null });
+  redraw(photo, {
+    part: false,
+    copy: all || wantsPart(photo) === null,
+    moved: false,
+  });
 }
 
-function redraw(photo: PhotoState, what: { part: boolean; copy: boolean }) {
+function redraw(photo: PhotoState, what: Behind) {
   const screen = screenOf(photo);
-  const left = behind.get(photo) ?? { part: false, copy: false };
+  const left = behind.get(photo);
   behind.set(photo, {
-    part: left.part || what.part,
-    copy: left.copy || what.copy,
+    part: !!left?.part || what.part,
+    copy: !!left?.copy || what.copy,
+    moved: !!left?.moved || what.moved,
   });
   if (screen.drawing) return;
   screen.drawing = true;
   void catchUp(photo);
+}
+
+/** What the screen shows in the photo's own pixels, drawn again: whether it was. */
+async function partAgain(
+  photo: PhotoState,
+  live: () => boolean,
+): Promise<boolean> {
+  const screen = screenOf(photo);
+  const drawn = (async () => {
+    if (!(await showPart(photo, live))) return false;
+    // Not waited with, as after a drag: no hand is at a value.
+    await showRest(photo, () => live() && !behind.get(photo)?.moved);
+    return true;
+  })();
+  const over = drawn.then(
+    () => {},
+    () => {},
+  );
+  screen.again = over;
+  try {
+    return await drawn;
+  } finally {
+    if (screen.again === over) screen.again = null;
+  }
 }
 
 async function catchUp(photo: PhotoState) {
@@ -70,7 +115,7 @@ async function catchUp(photo: PhotoState) {
     const { revision } = photo;
     const live = () => photo.revision === revision && !photo.dropped;
     try {
-      const shown = next.part && (await showPart(photo, live));
+      const shown = next.part && (await partAgain(photo, live));
       // Shown smaller now, or something can't be drawn on a part.
       if (next.copy || (next.part && !shown)) {
         const { previewing } = screenOf(photo);

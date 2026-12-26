@@ -304,6 +304,27 @@ export type PartReport = PartPicture & {
   chain: string;
   /** Not finished yet (`PreviewReport.soFar`). */
   soFar?: number;
+  /**
+   * It is only a piece of what is on the screen, which is `of` in that
+   * picture: what was shown round it stays. `last`: nothing of it is still
+   * to come. Left out, it is all of it.
+   */
+  piece?: { of: PixelBox; last: boolean };
+};
+
+/** What the window shows of a photo at 100 % and over. */
+export type SeenPart = {
+  /** The step it is the picture after. */
+  key: FrameKey;
+  /** The part of that picture, 0–1. */
+  rect: Rect;
+  /**
+   * How large that is on the screen, in CSS pixels: no more of the photo's
+   * own are drawn at once while a value is dragged, its middle first.
+   */
+  room: Size;
+  /** What the picture that shows there now was made from (a step's chain, or `source`); null when that isn't known: only all of it takes its place. */
+  shows: string | null;
 };
 
 /** A part of a picture, in that one's own pixels: where it lies in it, how large that is, and the pixels. */
@@ -617,11 +638,7 @@ export type WorkerRequest =
    * What is on the screen of the photo at 100 % and over: that part (0–1) of
    * the picture after step `key`; null while it is shown smaller.
    */
-  | {
-      type: 'seen';
-      photoId: string;
-      seen: { key: FrameKey; rect: Rect } | null;
-    }
+  | { type: 'seen'; photoId: string; seen: SeenPart | null }
   /** What models answered for the open photo before, by its keys, as files (`picture-file`): no model is asked again. */
   | { type: 'give-pictures'; photoId: string; files: Record<string, Blob> }
   /** What a model answered, by its key, as a file nothing is lost in: replies with it, `too large` when it would take more than `most` bytes, or null when it isn't all here. */

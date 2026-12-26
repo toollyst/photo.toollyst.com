@@ -161,7 +161,11 @@ export {
   rowThumbs,
   rowThumbUrl,
 } from './model/selectors';
-export { forgetPart, useShownPart } from './model/shown-part';
+export {
+  forgetPart,
+  type ShownPart,
+  useShownPart,
+} from './model/shown-part';
 export { historyOf, photoAssets, usePhotoStore } from './model/store';
 export type {
   Frame,

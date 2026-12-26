@@ -346,8 +346,14 @@ export type RenderContext = {
    * `render/part-rules.ts` says may be drawn so: where it lies. `overall`
    * is a smaller copy of the whole input, for what is judged over all of
    * it; `from` the whole input itself, for the first layer drawn so.
+   * `once`: it isn't drawn again as a value is dragged, so nothing worked
+   * out of it is worth keeping.
    */
-  part?: PartOf & { overall: ImageBitmap | null; from: ImageBitmap | null };
+  part?: PartOf & {
+    overall: ImageBitmap | null;
+    from: ImageBitmap | null;
+    once?: boolean;
+  };
   /** The open photo it is drawn for, when it is, for a layer whose work goes on past one drawing. */
   desk?: Desk;
   /** Who a layer that asks a model something of its input asks for (`render/answering.ts`): what the photo has of it already is found, and what it uses kept. */

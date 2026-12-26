@@ -22,6 +22,7 @@ import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { findLines } from './lines';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
+import { sameView } from './part-pieces';
 import type {
   AreaExtent,
   AreaJob,
@@ -43,6 +44,7 @@ import type {
   PartReport,
   PixelBytes,
   PreviewReport,
+  SeenPart,
   SourceInfo,
   StepFailure,
   StepJob,
@@ -91,16 +93,6 @@ export type RunHandlers = {
   /** What is on the screen is here in the photo's own pixels (`seen`), ahead of its full-size picture. */
   onPart?: (report: PartReport) => void;
 };
-
-/** The part (0–1) of the picture after a step that is on the screen. */
-export type SeenPart = { key: FrameKey; rect: Rect };
-
-const sameSeen = (a: SeenPart, b: SeenPart) =>
-  a.key === b.key &&
-  a.rect.x === b.rect.x &&
-  a.rect.y === b.rect.y &&
-  a.rect.width === b.rect.width &&
-  a.rect.height === b.rect.height;
 
 /** `stale` means a newer run for the same photo replaced this one. */
 export type RunResult = 'done' | 'stale';
@@ -1159,16 +1151,22 @@ export const renderEngine = {
     ),
 
   /**
-   * What is on the screen of a photo at 100 % and over, as the view moves:
-   * the part (0–1) of the picture after step `key`; null once it is shown
+   * What is on the screen of a photo at 100 % and over, as the view moves
+   * and as another picture shows there; null once it is shown
    * smaller, or goes from the screen: that takes nothing away from the
    * next step's, there already. While a value that shows only there is
    * dragged, runs give it in the photo's own pixels (`RunHandlers.onPart`).
    */
-  seen(photoId: string, key: string, rect: SeenPart['rect'] | null) {
+  seen(photoId: string, key: string, now: Omit<SeenPart, 'key'> | null) {
     const before = seen.get(photoId);
-    const part = rect && { key, rect };
-    if (part ? before && sameSeen(before, part) : before?.key !== key) return;
+    const part = now && { key, ...now };
+    if (
+      part
+        ? before && sameView(before, part) && before.shows === part.shows
+        : before?.key !== key
+    ) {
+      return;
+    }
     if (part) seen.set(photoId, part);
     else seen.delete(photoId);
     if (sources.has(photoId)) post({ type: 'seen', photoId, seen: part });

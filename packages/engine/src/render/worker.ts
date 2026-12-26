@@ -38,7 +38,7 @@ import type {
 } from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
-import { seenMoved } from './screen';
+import { noteSeen } from './screen';
 import { drop, openPhoto } from './sources';
 import {
   assets,
@@ -47,7 +47,6 @@ import {
   photos,
   replaceRuns,
   STALE,
-  screenOf,
 } from './state';
 import { tracePicture } from './trace';
 
@@ -418,8 +417,7 @@ scope.onmessage = ({ data }) => {
     case 'seen': {
       const photo = photos.get(data.photoId);
       if (!photo) break;
-      screenOf(photo).seen = data.seen;
-      seenMoved(photo);
+      noteSeen(photo, data.seen);
       break;
     }
     case 'give-pictures': {
@@ -433,9 +431,13 @@ scope.onmessage = ({ data }) => {
     case 'picture-file':
       void reply(data.id, () => pictureFile(data.key, data.most));
       break;
-    case 'flush':
-      photos.get(data.photoId)?.wake?.();
+    case 'flush': {
+      const photo = photos.get(data.photoId);
+      if (!photo) break;
+      photo.hurried = photo.revision;
+      photo.wake?.();
       break;
+    }
     case 'bench':
       void reply(data.id, async () =>
         (await bench()).benchLayer(

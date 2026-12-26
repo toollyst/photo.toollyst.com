@@ -5,8 +5,8 @@ import { untilTaken } from './first-picture';
 import { handMoved } from './hand';
 import type { KnownAnswers } from './kept-answer';
 import { handMovedToModels } from './onnx';
-import { showPart } from './part';
-import { chainsOf, failuresOf, pixelsAt } from './pipeline';
+import { noteGrounds, showPart, showRest } from './part';
+import { failuresOf, linksOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import type { StepJob, WorkerMessage } from './protocol';
 import { cameMore } from './screen';
@@ -80,9 +80,11 @@ export async function run(
     handMovedToModels();
   }
 
-  const chains = chainsOf(steps);
+  const { chains, grounds } = linksOf(steps);
+  noteGrounds(photo);
   photo.jobs = steps;
   photo.chains = chains;
+  photo.grounds = grounds;
   photo.known = known;
   photo.tell = (report) => post({ type: 'step', photoId, revision, report });
   const screen = screenOf(photo);
@@ -166,7 +168,8 @@ export async function run(
   screen.previewing = preview ? telling : null;
   if (copyFirst) {
     // At 100 % and over, what is on the screen first, in the photo's own
-    // pixels; the smaller copy once the edits settle.
+    // pixels, or its middle; what is round that, and the smaller copy, once
+    // the edits settle.
     let seen = false;
     try {
       seen = await unlessReplaced(photo, live, showPart(photo, live));
@@ -176,6 +179,11 @@ export async function run(
     if (seen) {
       await settle(photo, settleMs);
       if (!live()) return;
+      try {
+        await unlessReplaced(photo, live, showRest(photo, live));
+      } catch {
+        return;
+      }
     }
     try {
       await unlessReplaced(
@@ -191,6 +199,14 @@ export async function run(
       await (settleMs > 0 ? settle(photo, settleMs) : untilTaken(photo));
     }
     if (!live()) return;
+    // The view moved meanwhile, or this picture is the first the stage has
+    // of its step: all of that first. A step at full size may keep the
+    // worker for seconds at a stretch.
+    try {
+      await unlessReplaced(photo, live, screen.again ?? Promise.resolve());
+    } catch {
+      return;
+    }
   }
   const node = cached
     ? null

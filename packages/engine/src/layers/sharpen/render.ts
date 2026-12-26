@@ -46,12 +46,15 @@ export const renderSharpen: LayerRenderer<typeof sharpen.props> = (
   const { reach, masking } = settings;
   // The photo's smaller copy is masked by the photo's own edges.
   const memory = scale < 1 || part ? null : rememberEdges(desk, input, props);
-  if (input.width * input.height <= AT_ONCE) {
+  // What is on the screen is drawn again as a value is dragged, however
+  // large: only at once is what was worked out of it still there.
+  if (part || input.width * input.height <= AT_ONCE) {
     const mask =
       scale < 1 && masking > 0 && desk
         ? maskFromOriginal(desk, input, settings)
         : null;
-    return atOnce(input, settings, mask, memory);
+    const held = part?.once ? null : part ? onScreen : ofCopy;
+    return atOnce(input, settings, mask, memory, held);
   }
   const afar = reach > WIDE_BLUR ? softAfar(input, reach) : null;
   return inBands(
@@ -98,9 +101,9 @@ const softAfar = (input: ImageBitmap, reach: number) =>
   ) as OffscreenCanvasRenderingContext2D;
 
 /**
- * What the last picture small enough to do at once (a copy, or what is on
- * the screen) was read as, and what was worked out of it: a slider dragged
- * changes one of these at most, and only puts them together again.
+ * What the last picture done at once (a copy, or what is on the screen)
+ * was read as, and what was worked out of it: a slider dragged changes one
+ * of these at most, and only puts them together again.
  */
 type Held = {
   input: ImageBitmap;
@@ -109,12 +112,16 @@ type Held = {
   strength?: Float32Array;
   mask?: { masking: number; reach: number; data: Float32Array };
 };
-const parts = keptBriefly<Held>('sharpening', (held) =>
-  [held.bytes, held.soft?.data, held.strength, held.mask?.data].reduce(
-    (sum, each) => sum + (each?.byteLength ?? 0),
-    0,
-  ),
-);
+const heldAs = (who: string) =>
+  keptBriefly<Held>(who, (held) =>
+    [held.bytes, held.soft?.data, held.strength, held.mask?.data].reduce(
+      (sum, each) => sum + (each?.byteLength ?? 0),
+      0,
+    ),
+  );
+/** The copy drawn as a drag rests takes nothing from what the drag goes on with. */
+const ofCopy = heldAs('sharpening');
+const onScreen = heldAs('sharpening on the screen');
 
 function atOnce(
   input: ImageBitmap,
@@ -122,11 +129,13 @@ function atOnce(
   /** Edges it is masked by instead of its own. */
   given: Float32Array | null,
   memory: ReturnType<typeof rememberEdges>,
+  /** Where what is worked out of it is kept for the next. */
+  held: typeof ofCopy | null,
 ): OffscreenCanvas {
   const { width, height } = input;
   const { reach, masking } = settings;
   const [canvas, context] = createCanvas(width, height);
-  let known = parts.last();
+  let known = held?.last() ?? null;
   if (known?.input !== input) {
     context.drawImage(input, 0, 0);
     known = { input, bytes: context.getImageData(0, 0, width, height).data };
@@ -167,7 +176,7 @@ function atOnce(
     given ?? known.mask?.data,
   );
   context.putImageData(image, 0, 0);
-  parts.keep(known);
+  held?.keep(known);
   return canvas;
 }
 

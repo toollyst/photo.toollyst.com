@@ -41,6 +41,7 @@ import { noteUsed, usedAt } from './drew';
 import { thumbnailOf } from './encode';
 import { type StepAnswer, slotOf } from './kept-answer';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
+import { showsInPixels } from './part-rules';
 import { drawPlaced, partOf } from './placed';
 import type { StepFailure, StepJob, StepReport } from './protocol';
 import { photoSideOf, sceneUnder } from './scene';
@@ -218,15 +219,28 @@ export async function computeStep(
 }
 
 /** Chains of every step: each covers the step, the ones before it, and the photos it reads. */
-export function chainsOf(steps: StepJob[]): string[] {
-  let chain = 'source';
-  return steps.map((step) => {
+export const chainsOf = (steps: StepJob[]): string[] => linksOf(steps).chains;
+
+/** What the photo itself is made from: its chain, and its ground. */
+export const SOURCE = 'source';
+
+/** Every step's chain, and its ground (`PhotoState.grounds`): the same of the steps that are not of the finest in the picture alone, nor hidden. */
+export function linksOf(steps: StepJob[]): {
+  chains: string[];
+  grounds: string[];
+} {
+  let chain = SOURCE;
+  let ground = SOURCE;
+  const grounds: string[] = [];
+  const chains = steps.map((step) => {
     const refs = step.enabled ? jobRefs(step) : [];
-    chain = hashString(
-      chain + stableStringify(step) + refs.map(photoChain).join(','),
-    );
+    const own = stableStringify(step) + refs.map(photoChain).join(',');
+    chain = hashString(chain + own);
+    if (step.enabled && !showsInPixels(step)) ground = hashString(ground + own);
+    grounds.push(ground);
     return chain;
   });
+  return { chains, grounds };
 }
 
 /**
