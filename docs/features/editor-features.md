@@ -231,11 +231,12 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **구도 안내선**(`features/crop-tool/lib/guides.ts`): 없음·삼등분·격자·대각선·삼각형·황금 비율·황금 나선, O로 다음, ⇧O로 방향(고른 것을 다시 눌러도 돌아가고, 폰은 줄에 자리가 없어 그 길뿐). `settings()`의 `toollyst:crop-guide`에 기억하고, 돌리는 동안에는 늘 격자입니다.
 - **손가락**(`shared/lib/handle-room.ts`): 누르는 자리 44 px, 틀의 한 변이 132 px보다 작으면 그 변의 손잡이를 감추고 88 px보다 작으면 모서리의 자리를 바깥으로 밉니다. 끄는 동안 확대경(`shared/ui/loupe.tsx`). 끌지 않고도 손잡이를 눌러 고른 뒤 옮길 자리를 누르거나 방향키로 됩니다.
 - **원근 자르기**(⇧C, `features/perspective-crop-tool`): 네 모서리와 네 변, 안에 격자. 완료(Enter)가 Undo 하나이고 다른 길로 놓으면 버립니다(다음 Undo가 돌려줌). 처음 펼 때 전의 자르기와 수평은 같은 편집에서 풀립니다. 비율은 저절로·종이·직접.
-- **렌즈 묶음**(`features/develop`의 `lens-profile.tsx`, `model/lens.ts`): 프로필 스위치, 찾은 렌즈의 이름, 왜곡과 비네팅의 양(비네팅 데이터가 없는 렌즈는 그 줄이 없음), 자세히에 손으로 하는 왜곡·색 번짐·비네팅. 못 찾으면 알림이 아니라 그 자리에서 이름을 쳐 고릅니다(치는 중인 마지막 낱말은 앞부분만 맞아도 됨). RAW가 아니면 카메라가 이미 폈을 수 있다고 한 줄로 말합니다.
-- **원근 묶음**(`perspective-lead.tsx`, `lib/seen-lens.ts`): 단추 "세로"(`standWallsUp`: 찾은 벽을 세워 슬라이더 값으로), 안내선, 세로·가로·종횡비·배율, 자세히에 옮기기. 값은 보이는 방향으로 읽고 적습니다. 묶음을 되돌리면 돌리기와 `upright`까지 처음으로.
+- **렌즈 묶음**(`features/develop`의 `lens-profile.tsx`, `model/lens.ts`): 프로필 스위치, 찾은 렌즈의 이름, 왜곡과 비네팅의 양(비네팅 데이터가 없는 렌즈는 그 줄이 없음), 자세히에 손으로 하는 왜곡·색 번짐·비네팅. 못 찾으면 알림이 아니라 그 자리에서 이름을 쳐 고릅니다(치는 중인 마지막 낱말은 앞부분만 맞아도 됨). RAW가 아니면 카메라가 이미 폈을 수 있다고 한 줄로 말합니다. 껐다 켜면 같은 창에 있는 동안은 골랐던 렌즈 그대로입니다(`turnedOff`).
+- **원근 묶음**(`perspective-lead.tsx`, `lib/seen-lens.ts`): 단추 줄 "자동 · 수직 맞추기 · 전체"와 "선 긋기", 돌리기·세로·가로·종횡비·배율, 자세히에 옮기기. 값은 보이는 방향으로 읽고 적습니다. 묶음을 되돌리면 `upright`까지 처음으로.
+- **스스로 펴는 단추**(S-27, `shared/ui/straighten-buttons.tsx`·`shared/model/straighten.ts`): 원근 묶음과 렌즈 보정 줄의 자기 칸(`features/lens-part`: 수평까지 다섯, 옛 `upright`가 켜져 있으면 예전 방식이라는 말과 끄기)이 같은 것을 씁니다. 찾는 동안 누른 단추에 표시가 돌고, 마지막에 누른 것만 적히고, 결과는 단추 아래의 한 줄(`role="status"`)이 말합니다: 못 찾은 까닭 셋(기준으로 삼을 줄이 없음, 이 값들로 다 세울 수 없음, 렌즈 뒤의 단계가 옮김)과 알림 셋(이미 곧음, 벽만 세움, 한도까지만 세움). 말은 에디터의 `straightWords` 하나이고, 그 뒤에 값을 손으로 바꾸거나 되돌리면 사라집니다. 셈은 [photo.md](photo.md)의 "곧게 맞추기".
 - **선 긋는 도구 하나**(`shared/ui/line-stage.tsx`, `features/line-tools`): 원근의 안내선(넷까지)과 응용 광각의 선(곧게·수평·수직)이 같이 씁니다. 긋고, 끝점을 옮기고, 지웁니다. 광각의 두 점 사이는 렌즈를 따라 휘어 보입니다. 응용 광각의 자기 칸은 `features/wide-angle-part`.
-- **에이전트**: `straighten`의 `by`가 `level`·`upright`(찾아서), `left`·`right`·`flip-*`(보이는 대로)를 받고, 원근 자르기·렌즈·광각은 `add_layer`와 `find_lens`입니다.
-- **시험**: E2E `crop.spec.ts`·`crop-kept.spec.ts`·`crop.mobile.spec.ts`·`perspective-crop*.spec.ts`·`lens-perspective.spec.ts`·`noise-cropped.spec.ts`·`move-notice.spec.ts`·`trim-scale.spec.ts`, `engine/turned-photo.spec.ts`·`photo-order.spec.ts`; 빠르기는 `bench/crop.spec.ts`.
+- **에이전트**: `straighten`의 `by`가 `level`·`auto`·`upright`·`full`(찾아서, 단추와 같은 함수), `left`·`right`·`flip-*`(보이는 대로)를 받고, 원근 자르기·렌즈·광각은 `add_layer`와 `find_lens`입니다.
+- **시험**: E2E `crop.spec.ts`·`crop-kept.spec.ts`·`crop.mobile.spec.ts`·`perspective-crop*.spec.ts`·`lens-perspective.spec.ts`·`straighten*.spec.ts`·`noise-cropped.spec.ts`·`move-notice.spec.ts`·`trim-scale.spec.ts`, `engine/turned-photo.spec.ts`·`photo-order.spec.ts`·`perspective-found.spec.ts`; 빠르기는 `bench/crop.spec.ts`.
 
 ## 레이어의 설정(S-03)
 
