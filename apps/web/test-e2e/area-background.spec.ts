@@ -204,7 +204,8 @@ test('of a picture laid on it, by its mask: the photo is as it was', async ({
   await selectArea(page, rectOf(ball));
   await edgeThere(page);
   await selectionAgain(page);
-  await expect(aimLine(page)).toContainText('erasing hides');
+  // How much of it is said is by how wide the letters are.
+  await expect(aimLine(page)).toHaveText(/^‘product’/);
   await doWork(page, 'background');
   await expect
     .poll(async () => (await stepsNow(page))[0].values?.mask)
