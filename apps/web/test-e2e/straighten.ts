@@ -104,6 +104,11 @@ export async function openOldUpright(
           )
         : bytes,
   }));
+  // A window that keeps nothing has a share of the machine's memory for its
+  // disk, on a small one less than the margin a project is opened past.
+  await page.evaluate(() => {
+    navigator.storage.estimate = async () => ({ quota: 2 ** 40, usage: 0 });
+  });
   await pasteFile(page, {
     name: 'old.toollyst',
     mimeType: '',
