@@ -83,7 +83,8 @@ export const renderDenoise: LayerRenderer<typeof denoise.props> = async (
   return inBands(
     input,
     0,
-    (data, width, height, { y }) => mix(data, { x: 0, y, width, height }),
+    (data, width, height, { y }) =>
+      mix(data, { x: box.x, y: box.y + y, width, height }),
     check,
   );
 };
