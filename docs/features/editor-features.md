@@ -87,6 +87,19 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **칸의 그림**: LUT는 그 단계에 들어오는 작은 그림(`useSmallPicture`)을 한 번 만들고 칸마다 작은 표만 바꿔 겁니다(세기 100, 창에서 한 번에 하나씩: `inTurn`). 프로필은 `adjust`의 값이라 `TilePictures`에 "들어오는 그림 + 프로필만 바꾼 `adjust` + 그 위의 사진 자신의 단계"를 줍니다(`features/profile-browser/model/profiles.ts`).
 - 현상 패널의 LUT 묶음과 얹은 LUT 레이어의 자기 칸은 같은 `LutEditor`(작은 그림과 이름, 빼기, 세기). 바닥에 사진이 없으면 까닭과 "맨 위에 얹기"만 있습니다.
 
+## 전후 비교와 기록(S-18)
+
+기획서 [docs/build/items/S-18.md](../build/items/S-18.md). 말뜻: **처음 그림**은 연 파일의 그림(PSD·SVG처럼 레이어가 든 파일은 그 레이어까지)을 지금의 자르기·원근·크기에 놓은 것, **전**은 비교에서 지금과 견주는 쪽(처음 그림, 스냅숏, 기록의 한 칸).
+
+- **그때의 그림은 함수 하나**(`doc`의 `statePicture`): 자리를 옮기는 단계(자르기, 돌리기, 원근, 렌즈, 크기)는 지금 것, 나머지는 그때 것이고 그때의 레이어는 그 뒤의 자르기를 따라 옮겨집니다. `use: 'compare'`는 그때 없던 모델 키우기를 같은 크기로 늘리기만 하고(모델이 무엇을 그렸는지 보이게), `'paint'`(기록 붓)는 그대로 둡니다. 자리를 맞출 수 없으면 까닭(`moved`, `judged`)입니다. 비교, 기록 붓, 에이전트의 `render_photo`(`before`)가 모두 이것을 씁니다.
+- **모델을 다시 돌리지 않음**: 되돌아보는 그림은 모두 `keptOnly`로 묻습니다(`pictureWith`·`pictureWithPart`·`pictureWithSoon`, 굽기는 `BakePlan`). 지닌 답이 없으면 `NotKept`이고 까닭을 말합니다. 키우기만은 늘려 그린 뒤 그랬다고 알립니다.
+- **잠깐 빼고 보기**: 값·묶음·색의 이름을 누르고 있으면(250 ms, 키는 ⌥`\`로 바로) 되돌리기 단추가 만들 그림이 보입니다. 되돌리기와 보기가 `doc`의 `Reset` 하나(`resetEdit`, `pictureWithout`)를 지나므로 바이트까지 같습니다. 누르기는 훅 하나(에디터의 `useHold`: 100 ms에 준비, 250 ms에 보임, 놓으면 그만둠. 손가락의 메뉴와 글자 고르기를 막음)이고, 이름이 무엇을 뜻하는지는 `Without { photoId, reset }`입니다. 새 값의 화면은 `ValueRow`·`PropControl`·`SettingGroupSection`·`ToolForm`의 `without`에 그것을 주기만 하면 됩니다(자기 값을 스스로 다루는 칸은 `LayerValues.without(keys)`). 무엇을 보일지는 편집기가 `LookWithoutContext`로 정합니다(`shared/model/looks.ts`의 `holdLook`). 편집이 아닙니다: 문서, Undo, 작업, 에이전트가 읽는 값이 그대로입니다. 그 위에 모델이 도는 단계가 있으면 무대는 그대로이고 까닭을 말합니다.
+- **전**(`shared/model/before.ts`의 `useBefore`): 처음 그림이 엔진에 이미 있는 그림이면(사진 자신의 자리 단계까지) 그것을 그대로 쓰고, 아니면 한 번 그려 사진마다가 아니라 하나만 지닙니다. 놓아도 끝까지 그리고, 고른 것·자리 단계·사진이 바뀔 때만 놓습니다. 100% 이상에서는 원본 크기로 한 번 더 그립니다. 무엇을 고를 수 있는지는 `shared/model/moments.ts`의 `Moment`(연 때, 스냅숏, 기록의 칸)이고 메뉴는 `shared/ui/moment-menu.tsx`의 `MomentItems`입니다.
+- **비교**(`features/compare`): 상단 바의 단추(배율 옆)를 누르고 있거나 `\`를 누르는 동안 전이 보이고, 단추를 짧게 누르면 선 하나로 나누어 보기, Y는 나란히입니다. 무대는 `ImageStage`의 `look`(지금 그림 위에 얹는 그림)과 `compare`(전, `split`·`beside`, 이름표)를 받아 그립니다. 지금 그림의 요소는 그대로이고 전을 그 위나 옆에 얹으므로 켜고 끌 때 빈 프레임이 없습니다. 확대와 이동은 하나를 함께 쓰고(`compare-view/lib/panes.ts`가 두 칸과 배율을 정함), 끄면 켜기 전의 자리로 돌아갑니다. 켜 둔 동안 값은 고칠 수 있고 지금 쪽만 따라옵니다. 사진에 그리거나 끄는 도구를 쥐거나 제안이 오면 꺼집니다.
+- **100%의 픽셀**: 값을 뺀 그림도 보이는 곳만 원본 픽셀로 그립니다(엔진의 `renderEngine.lookPart`, 규칙은 S-14의 `render/part-rules.ts`). 잘라 그릴 수 없는 레이어가 있으면 2048 사본이고 어느 레이어 때문인지 말합니다(`soft-because.ts`).
+- **기록**(`widgets/history`, 기둥 맨 위와 폰의 레이어 시트의 "레이어 / 기록" 탭): 최신이 위, 맨 아래가 "연 때". 보이는 줄만 만들고 셈합니다. 한 칸의 말은 편집 앞뒤 문서의 차이에서 나옵니다(`doc`의 `historyWords`: "노출 0 → 35", "빛 · 노출 외 3개", 자리 단계가 바뀌면 그것만). 누르면 한 번에 가고(`goTo`), 되돌아가 고쳐서 떨어진 작업은 그 칸 오른쪽 끝의 숫자에 남아 되살릴 수 있습니다(`bringBack`). 셈은 `doc`의 `history.ts`(순수 함수: 줄기 1,000칸, 버린 갈래는 따로 모두 합쳐 1,000칸). 창이 열린 동안만이고, 닫은 뒤에도 남기는 것은 S-38입니다.
+- **새 편집의 이름**: `label`이 새로우면 `locale-ko/src/history.ts`에 한국어를 넣습니다(`packages/test-locale/test/history.test.ts`가 모든 레이어·값·편집 이름을 두 언어로 돌려 봄).
+
 ## 선택 도구(S-20)
 
 사진의 한 부분을 고르는 도구 다섯입니다. 선택의 모양과 셈은 [selection.md](selection.md), 기획은 [S-20](../build/items/S-20.md).
