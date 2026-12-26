@@ -345,7 +345,9 @@ async function madeLarge(page: Page) {
   await addLayer(page, 'layer:shape', { placement: AROUND, strokeWidth: 100 });
 }
 
-test.describe('of a file on the disk', () => {
+// A private window keeps its files in the machine's memory: too little for a
+// project beside a work, on a small one.
+test.describe('kept on the disk', () => {
   test.use({ diskProfile: true });
 
   test('cropped, closed, opened again and the crop taken off, all is as it was', async ({
@@ -375,26 +377,28 @@ test.describe('of a file on the disk', () => {
     await idle(page);
     expect(Buffer.compare((await output(page)).bytes, whole.bytes)).toBe(0);
   });
-});
 
-test('a project saved cropped is as it was when the crop goes', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  await page.addInitScript(() => localStorage.setItem('toollyst:works', 'off'));
-  await standInLaunchQueue(page);
-  await start(page);
-  await openImage(page, waves);
-  await madeLarge(page);
-  const whole = await output(page);
-  const cropped = await crop(page);
-  const left = await output(page);
-  const project = await savedProject(page);
-  await start(page);
-  await launchFile(page, project);
-  await idle(page);
-  expect(Buffer.compare((await output(page)).bytes, left.bytes)).toBe(0);
-  await remove(page, cropped);
-  await idle(page);
-  expect(Buffer.compare((await output(page)).bytes, whole.bytes)).toBe(0);
+  test('a project saved cropped is as it was when the crop goes', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(() =>
+      localStorage.setItem('toollyst:works', 'off'),
+    );
+    await standInLaunchQueue(page);
+    await start(page);
+    await openImage(page, waves);
+    await madeLarge(page);
+    const whole = await output(page);
+    const cropped = await crop(page);
+    const left = await output(page);
+    const project = await savedProject(page);
+    await start(page);
+    await launchFile(page, project);
+    await idle(page);
+    expect(Buffer.compare((await output(page)).bytes, left.bytes)).toBe(0);
+    await remove(page, cropped);
+    await idle(page);
+    expect(Buffer.compare((await output(page)).bytes, whole.bytes)).toBe(0);
+  });
 });
