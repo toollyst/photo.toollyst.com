@@ -1,0 +1,38 @@
+# What a thing done with a selection takes on 24 MP (docs/build/items/S-23.md,
+# "첫 그림과 끌기", "둘레로의 시간"), on machines that do nothing else
+# meanwhile. Started by hand alone, on the branch it is asked of, in a group
+# of its own, so no CI run waits for it. Gone once it is read.
+name: S-23 speed
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: s23-speed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: ${{ matrix.on }}, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [ubuntu-latest]
+        what:
+          - 'on a soft lasso|on the subject$|on a thing'
+          - 'on a color|its edge found again'
+          - 'dragged behind|from around'
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    env:
+      BENCH: '1'
+      WORKERS: '1'
+      WHAT: ${{ matrix.what }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @photo/web exec playwright install --with-deps chromium
+      - run: bash scripts/e2e-web.sh bench/area-work --project=bench --reporter=line -g "$WHAT"
