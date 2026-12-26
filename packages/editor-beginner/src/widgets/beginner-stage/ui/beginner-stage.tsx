@@ -30,6 +30,7 @@ import {
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
+import { useShownEdge } from '../../../shared/model/shown-edge';
 import { useStrokesStage } from '../../../shared/model/strokes';
 import { useGround } from '../lib/use-ground';
 import { useMaskGround } from '../lib/use-mask-ground';
@@ -108,6 +109,7 @@ export function BeginnerStage({
   const gone =
     still || cropping || !!framed || edit.overInput || edit.firstLooking;
   const away = gone || !!ground;
+  const left = useShownEdge((s) => s.left === photo.id);
 
   /** Something dragged from the Add sheet, dropped where it should go. */
   const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -186,7 +188,7 @@ export function BeginnerStage({
               painting={tool?.group === 'retouch'}
               plain={spots}
             />
-            <SelectionEdge photo={photo} away={away} />
+            <SelectionEdge photo={photo} away={away || left} />
             {still ? null : <SelectionSaid photo={photo} />}
             {cropping || still ? null : (
               // The photo itself, where nothing on it is pressed.

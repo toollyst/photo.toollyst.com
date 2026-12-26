@@ -12,7 +12,18 @@ import {
   withThing,
 } from '@photo/editor';
 import type { Area } from '@photo/engine';
-import { FlipHorizontal2Icon, FlipVertical2Icon } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@photo/ui/components/dropdown-menu';
+import {
+  ChevronDownIcon,
+  FlipHorizontal2Icon,
+  FlipVertical2Icon,
+} from 'lucide-react';
 import { useId } from 'react';
 
 import { setFillBy, useFillBy } from '../../../shared/model/area-work';
@@ -39,14 +50,8 @@ const ICON = 'size-4';
 /** Named by the line they are mirrored over. */
 const MIRRORED = { across: FlipVertical2Icon, down: FlipHorizontal2Icon };
 
-/** Covers what it is on with another place, or takes it somewhere: of a layer that is there, moved becomes copied and back. */
-export function ModeSwitch({
-  photo,
-  className,
-}: {
-  photo: Photo;
-  className?: string;
-}) {
+/** What the tool does with what it is on, and doing something else: of a layer that is there, moved becomes copied and back. */
+function useMode(photo: Photo) {
   const t = useT();
   const next = useMoving((s) => s.mode);
   const up = usePatches((s) => s.up[photo.id]);
@@ -64,6 +69,13 @@ export function ModeSwitch({
     { mode: 'move', name: t('Move', undefined, 'patch') },
     { mode: 'extend', name: t('Copy', undefined, 'patch') },
   ];
+  return { now, modes, pick };
+}
+
+/** Covers what it is on with another place, or takes it somewhere. */
+export function ModeSwitch({ photo }: { photo: Photo }) {
+  const t = useT();
+  const { now, modes, pick } = useMode(photo);
   return (
     <fieldset
       aria-label={t('What it does')}
@@ -75,12 +87,54 @@ export function ModeSwitch({
           data-patch-mode={mode}
           pressed={mode === now}
           onClick={() => pick(mode)}
-          className={className}
+          className="min-w-0 flex-1"
         >
           {name}
         </BarChip>
       ))}
     </fieldset>
+  );
+}
+
+/** The same on a phone's row: what it does now, and the others in a menu. */
+export function ModeMenu({ photo }: { photo: Photo }) {
+  const t = useT();
+  const { now, modes, pick } = useMode(photo);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <BarChip
+            data-patch-modes
+            aria-label={t('What it does')}
+            className="h-11 shrink-0 gap-1 px-2"
+          />
+        }
+      >
+        <span className="whitespace-nowrap">
+          {modes.find(({ mode }) => mode === now)?.name}
+        </span>
+        <ChevronDownIcon className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-44">
+        <DropdownMenuRadioGroup
+          value={now}
+          onValueChange={(next) => pick(next as PatchMode)}
+        >
+          {modes.map(({ mode, name }) => (
+            <DropdownMenuRadioItem
+              key={mode}
+              value={mode}
+              data-patch-mode={mode}
+              closeOnClick
+              className="pointer-coarse:min-h-11"
+            >
+              {name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

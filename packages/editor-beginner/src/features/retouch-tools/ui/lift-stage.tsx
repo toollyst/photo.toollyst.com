@@ -19,6 +19,7 @@ import {
 
 import { dragOnStage, keysOf } from '../../../shared/lib/drag-on-stage';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { leaveEdge } from '../../../shared/model/shown-edge';
 import { paintLive } from '../../../shared/model/strokes';
 import { goingRound, SLOP } from '../lib/go-round';
 import { useMarkKeys } from '../lib/keys';
@@ -110,6 +111,13 @@ export function LiftStage({ photo }: { photo: Photo }) {
     byKey({ ...put, by: { x: put.by.x + way.x, y: put.by.y + way.y } });
     return true;
   });
+
+  const gone = !!step || !!held;
+  useLayoutEffect(() => {
+    if (!gone) return;
+    leaveEdge(photoId);
+    return () => leaveEdge(null);
+  }, [photoId, gone]);
 
   const onChange = (placement: Placement) => {
     const from = start.current;

@@ -1,13 +1,13 @@
 'use client';
 
-import { layerFrame, msg, usePieces, useT } from '@photo/editor';
+import { cn, layerFrame, msg, usePieces, useT } from '@photo/editor';
 import { HelpTip } from '@photo/ui-fields';
 import { BarChip } from '../../../shared/ui/glass';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
 import { usePatchMode } from '../model/lifted';
 import { areaOfPatch, areaOfPieces, patchIn, usePatches } from '../model/patch';
 import { PATCH, useRetouch } from '../model/settings';
-import { LiftLines, ModeSwitch } from './lift-options';
+import { LiftLines, ModeMenu, ModeSwitch } from './lift-options';
 import { usePhotoOf } from './options';
 import { PaintOrBack, RetouchAimLine, ToolMenu, ToolSwitch } from './parts';
 
@@ -18,13 +18,17 @@ const OPS = [
 ] as const;
 
 /** What going round does: a place of its own, or more or less of the one there. */
-function Ops({ className }: { className?: string }) {
+function Ops({ className, row }: { className?: string; row?: boolean }) {
   const t = useT();
   const op = usePatches((s) => s.op);
   return (
     <fieldset
       aria-label={t('What going round does')}
-      className="m-0 flex min-w-0 gap-1 border-0 p-0"
+      className={cn(
+        'm-0 flex min-w-0 gap-1 border-0 p-0',
+        // As wide as it is: a phone's row goes sideways.
+        row && 'min-w-fit shrink-0',
+      )}
     >
       {OPS.map(({ op: each, name }) => (
         <BarChip
@@ -75,7 +79,7 @@ export function PatchOptions({ photoId }: { photoId: string }) {
   return (
     <div className="grid grid-cols-1 gap-3">
       <ToolSwitch photoId={photoId} tool={PATCH} />
-      <ModeSwitch photo={photo} className="min-w-0 flex-1" />
+      <ModeSwitch photo={photo} />
       <div className="flex min-w-0 items-start gap-1.5">
         <div className="min-w-0 flex-1">
           <RetouchAimLine photo={photo} />
@@ -132,8 +136,8 @@ export function PatchRow({ photoId }: { photoId: string }) {
   return (
     <>
       <ToolMenu photoId={photoId} tool={PATCH} />
-      <ModeSwitch photo={photo} className="h-11 min-w-11 px-2" />
-      <Ops className="h-11 min-w-11 px-2" />
+      <ModeMenu photo={photo} />
+      <Ops className="h-11 min-w-11 px-2" row />
     </>
   );
 }
