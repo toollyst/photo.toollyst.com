@@ -4,6 +4,7 @@ import { applyAffine } from '../../src/core/affine';
 import {
   boxThrough,
   lightOf,
+  litIn,
   onScreenAffine,
   withRound,
 } from '../../src/retouch/lifted';
@@ -66,17 +67,17 @@ describe('its light', () => {
   const source = picture(() => [100, 100, 100, 255]);
   const target = picture((x) => [100 + 2 * x, 60, 100, 255]);
   const by = (
-    { more, less }: ReturnType<typeof lightOf>,
+    { data }: ReturnType<typeof lightOf>,
     x: number,
     y: number,
     c: number,
-  ) => more[(y * W + x) * 4 + c] - less[(y * W + x) * 4 + c];
+  ) => data[(y * W + x) * 4 + c];
 
   it('goes to what is round it, as far as asked', () => {
     const whole = lightOf({ target, source, mask }, W, H, 1);
     expect(by(whole, 20, 15, 0)).toBeCloseTo(40, -0.5);
     expect(by(whole, 20, 15, 1)).toBeCloseTo(-40, -0.5);
-    expect(by(whole, 20, 15, 2)).toBe(0);
+    expect(by(whole, 20, 15, 2)).toBeCloseTo(0, 3);
     const half = lightOf({ target, source, mask }, W, H, 0.5);
     expect(by(half, 20, 15, 1)).toBeCloseTo(-20, -0.5);
   });
@@ -92,6 +93,42 @@ describe('its light', () => {
     expect(by(told, 13, 15, 0)).toBeGreaterThan(60);
     expect(Math.abs(by(not, 14, 15, 0))).toBeLessThan(6);
     expect(by(not, 20, 15, 1)).toBeCloseTo(-40, -1);
+  });
+
+  it('is laid on its pixels smoothly, none past black or white, and what is clear stays clear', () => {
+    // Two cells across: 0 to 60 more, and half of the pixels clear.
+    const light = {
+      width: 2,
+      height: 1,
+      data: Float32Array.from([0, -300, 300, 0, 60, -300, 300, 0]),
+    };
+    const photo = {
+      x: 10,
+      y: 5,
+      width: 40,
+      height: 2,
+      data: Uint8ClampedArray.from({ length: 40 * 2 * 4 }, (_, i) =>
+        i % 4 < 3 ? 100 : i < 160 ? 200 : 0,
+      ),
+    };
+    const part = { x: 0, y: 5, width: 60, height: 3 };
+    const out = litIn(
+      photo,
+      light,
+      { x: 10, y: 0, width: 40, height: 9 },
+      part,
+    );
+    const at = (x: number, y: number) => [
+      ...out.slice(((y - 5) * 60 + x) * 4, ((y - 5) * 60 + x) * 4 + 4),
+    ];
+    // A cell's middle is its own, and between two it goes straight.
+    expect(at(10, 5)).toEqual([100, 0, 255, 200]);
+    expect(at(49, 5)).toEqual([160, 0, 255, 200]);
+    expect(at(29, 5)[0]).toBeCloseTo(130, -0.7);
+    expect(at(24, 5)[0]).toBeLessThan(at(25, 5)[0] + 1);
+    expect(at(20, 6)).toEqual([0, 0, 0, 0]);
+    expect(at(5, 5)).toEqual([0, 0, 0, 0]);
+    expect(at(20, 7)).toEqual([0, 0, 0, 0]);
   });
 
   it('is told by some of what is round its box', () => {

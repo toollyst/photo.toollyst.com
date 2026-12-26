@@ -30,16 +30,19 @@ const wallAt = (x: number, y: number): Rgb => [
   110 + y / 10,
   150 - x / 12,
 ];
-const colorAt = (x: number, y: number): Rgb => {
+/** `plain`: no corner of it in another color. */
+const colorAt = (x: number, y: number, plain: boolean): Rgb => {
   const [dx, dy] = [x - BALL.at[0], y - BALL.at[1]];
   if (dx * dx + dy * dy >= BALL.r * BALL.r) return wallAt(x, y);
-  return dx > 0 && dy < 0 ? [230, 190, 40] : [60 + (dy + 40) / 4, 70, 170];
+  return dx > 0 && dy < 0 && !plain
+    ? [230, 190, 40]
+    : [60 + (dy + 40) / 4, 70 + (dx + 40) / 3, 170];
 };
-const file = (scale = 1) => ({
+const file = (scale = 1, plain = false) => ({
   name: 'ball.png',
   mimeType: 'image/png',
   buffer: pixelPng(SIZE[0] * scale, SIZE[1] * scale, (x, y) =>
-    colorAt(x / scale, y / scale),
+    colorAt(x / scale, y / scale, plain),
   ),
 });
 
@@ -195,21 +198,33 @@ test('what is selected is dragged to its place, and taken up again, sized, turne
   expect(await apart(page, 'before', 'after')).toMatchObject({ count: 0 });
 });
 
-for (const match of [0, 100]) {
-  test(`let go of, it is as it was in the hand: match light ${match}`, async ({
+// At 100 %, pixel for pixel; and a photo larger than its preview, whole on
+// the screen: made smaller, a hard edge lies otherwise on the screen's pixels
+// where it was and where it goes, so none is looked at.
+for (const [match, scale] of [
+  [0, 1],
+  [100, 1],
+  [0, 5],
+  [100, 5],
+]) {
+  test(`let go of, it is as it was in the hand: match light ${match}, ${600 * scale} pixels wide`, async ({
     page,
   }) => {
-    await openThings(page, { items: ['erase'], file: file() });
+    await openThings(page, {
+      items: ['erase'],
+      file: file(scale, scale > 1),
+    });
+    const seen = scale > 1 ? 36 : BALL.r;
     await takeUp(page, 6);
     await setLine(page, 'Match light', match);
     await drag(page, BALL.at, [150, 120], { hold: true });
     await expect(page.locator('[data-stroke-live="lifted"]')).toHaveCount(1);
-    const inHand = await seenRound(page, [150, 120], BALL.r);
+    const inHand = await seenRound(page, [150, 120], seen);
     await page.mouse.up();
     await expect.poll(() => lifts(page)).toHaveLength(1);
-    const letGo = await seenRound(page, [150, 120], BALL.r);
+    const letGo = await seenRound(page, [150, 120], seen);
     await drawn(page);
-    const after = await seenRound(page, [150, 120], BALL.r);
+    const after = await seenRound(page, [150, 120], seen);
     expect(await mostApart(page, inHand, letGo)).toBeLessThanOrEqual(1);
     expect(await mostApart(page, inHand, after)).toBeLessThanOrEqual(3);
 
@@ -222,7 +237,7 @@ for (const match of [0, 100]) {
     await expect(page.locator('[data-stroke-live="lifted"]')).toHaveCount(1);
     // Nothing is left of it where it was a moment ago.
     const left = await seenRound(page, [150, 120], 20);
-    const again = await seenRound(page, [260, 260], BALL.r);
+    const again = await seenRound(page, [260, 260], seen);
     await page.mouse.up();
     await expect.poll(async () => (await put(page))?.by).toEqual([-180, 0]);
     await drawn(page);
@@ -230,7 +245,7 @@ for (const match of [0, 100]) {
       await mostApart(page, left, await seenRound(page, [150, 120], 20)),
     ).toBeLessThanOrEqual(3);
     expect(
-      await mostApart(page, again, await seenRound(page, [260, 260], BALL.r)),
+      await mostApart(page, again, await seenRound(page, [260, 260], seen)),
     ).toBeLessThanOrEqual(3);
   });
 }

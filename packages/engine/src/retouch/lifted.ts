@@ -56,11 +56,8 @@ export function boxThrough(
 /** The long side of the copy a light is matched on. */
 const MATCHED = 96;
 
-export type Light = {
-  /** What is added to its colors, and what is taken from them, on a small copy. */
-  more: OffscreenCanvas;
-  less: OffscreenCanvas;
-};
+/** What is added to the colors of what is lifted, a level each of `width` × `height` RGBA, less below 0. */
+export type Light = LevelPixels;
 
 type Bytes = Uint8ClampedArray;
 
@@ -86,7 +83,7 @@ export function lightOf(
   width: number,
   height: number,
   match: number,
-): { more: Bytes; less: Bytes } {
+): Light {
   const hole = new Uint8Array(width * height);
   for (let i = 0; i < hole.length; i++) {
     const at = i * 4 + 3;
@@ -94,19 +91,88 @@ export function lightOf(
   }
   const from = levelsOf(source, width, height);
   const healed = healPatch(levelsOf(target, width, height), from, hole);
-  const more = new Uint8ClampedArray(source.length);
-  const less = new Uint8ClampedArray(source.length);
+  const data = new Float32Array(source.length);
   for (let i = 0; i < source.length; i++) {
-    if (i % 4 === 3) {
-      more[i] = 255;
-      less[i] = 255;
-      continue;
-    }
-    const by = (healed.data[i] - from.data[i]) * match;
-    more[i] = by;
-    less[i] = -by;
+    if (i % 4 < 3) data[i] = (healed.data[i] - from.data[i]) * match;
   }
-  return { more, less };
+  return { width, height, data };
+}
+
+/** Parts of a level, and of the way between two cells: whole numbers are quicker. */
+const ONE = 256;
+/** Both of them. */
+const BITS = 16;
+const HALF = 1 << (BITS - 1);
+
+/**
+ * The pixels of `part` of what is lifted in its light: `photo` it as it is
+ * without, its corner at (`x`, `y`), straight RGBA; `box` where the light
+ * lies. The same as `layLight`, a pixel at a time: much quicker where
+ * nothing but the light changes.
+ */
+export function litIn(
+  photo: { data: Bytes; width: number; height: number; x: number; y: number },
+  light: Light,
+  box: Rect,
+  part: Rect,
+): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(part.width * part.height * 4);
+  const left = Math.max(part.x, photo.x);
+  const right = Math.min(part.x + part.width, photo.x + photo.width);
+  const top = Math.max(part.y, photo.y);
+  const bottom = Math.min(part.y + part.height, photo.y + photo.height);
+  if (right <= left || bottom <= top) return out;
+  const { width: w, height: h, data: by } = light;
+  // Between which of its columns each of ours is, and how far.
+  const wide = right - left;
+  const from = new Int32Array(wide);
+  const to = new Int32Array(wide);
+  const far = new Int32Array(wide);
+  const place = (at: number, start: number, length: number, count: number) =>
+    Math.min(
+      count - 1,
+      Math.max(0, ((at + 0.5 - start) / length) * count - 0.5),
+    );
+  for (let i = 0; i < wide; i++) {
+    const u = place(left + i, box.x, box.width, w);
+    const cell = Math.floor(u);
+    from[i] = cell * 3;
+    to[i] = Math.min(w - 1, cell + 1) * 3;
+    far[i] = Math.round((u - cell) * ONE);
+  }
+  const row = new Int32Array(w * 3);
+  for (let y = top; y < bottom; y++) {
+    const v = place(y, box.y, box.height, h);
+    const line = Math.floor(v);
+    const next = Math.min(h - 1, line + 1);
+    const down = v - line;
+    for (let x = 0; x < w; x++) {
+      const [a, b] = [(line * w + x) * 4, (next * w + x) * 4];
+      for (let c = 0; c < 3; c++) {
+        row[x * 3 + c] = Math.round(
+          (by[a + c] + (by[b + c] - by[a + c]) * down) * ONE,
+        );
+      }
+    }
+    let i = ((y - photo.y) * photo.width + left - photo.x) * 4;
+    let o = ((y - part.y) * part.width + left - part.x) * 4;
+    const { data } = photo;
+    for (let x = 0; x < wide; x++, i += 4, o += 4) {
+      const alpha = data[i + 3];
+      if (!alpha) continue;
+      const a = from[x];
+      const b = to[x];
+      const t = far[x];
+      const back = ONE - t;
+      out[o] = data[i] + ((row[a] * back + row[b] * t + HALF) >> BITS);
+      out[o + 1] =
+        data[i + 1] + ((row[a + 1] * back + row[b + 1] * t + HALF) >> BITS);
+      out[o + 2] =
+        data[i + 2] + ((row[a + 2] * back + row[b + 2] * t + HALF) >> BITS);
+      out[o + 3] = alpha;
+    }
+  }
+  return out;
 }
 
 /** A picture drawn small, as `lightOf` reads it. */
@@ -161,18 +227,22 @@ const canvasFrom = (data: Bytes, width: number, height: number) => {
   return canvas;
 };
 
-export const lightCanvases = (
-  { more, less }: { more: Bytes; less: Bytes },
-  { width, height }: Small,
-): Light => ({
-  more: canvasFrom(more, width, height),
-  less: canvasFrom(less, width, height),
-});
+/** A light as what is added to colors, and what is taken from them. */
+export function lightCanvases({ width, height, data }: Light) {
+  const [more, less] = [1, -1].map((way) =>
+    canvasFrom(
+      Uint8ClampedArray.from(data, (by, i) => (i % 4 === 3 ? 255 : by * way)),
+      width,
+      height,
+    ),
+  );
+  return { more, less };
+}
 
 /** Lays a light over what is on a canvas in `part`: `less` taken from it first, then `more` added, none past black or white. */
 export function layLight(
   context: OffscreenCanvasRenderingContext2D,
-  { more, less }: Light,
+  { more, less }: ReturnType<typeof lightCanvases>,
   box: Rect,
   part: Rect,
 ) {

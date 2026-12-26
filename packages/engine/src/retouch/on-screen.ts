@@ -8,6 +8,7 @@ import {
   layLight,
   lightCanvases,
   lightOf,
+  litIn,
   onScreenAffine,
   type Small,
   smallOf,
@@ -115,7 +116,33 @@ const TAIL = 4;
 /** What of the picture `paintStrokes` blurs past a soft edge, in blurs. */
 const FADED = 3.5;
 /** The lines where something is yet to be filled: so far apart, so wide, in pixels of the screen. */
-const HATCH = { apart: 8, wide: 1.5 };
+const HATCH = { apart: 11, wide: 1.5 };
+
+/** What is drawn once for many places is no larger than so many pixels. */
+const LARGEST = 4096 ** 2;
+
+/** What is lifted as the screen has it, its corner at (`x`, `y`). */
+type Sprite = {
+  of: string;
+  picture: Cover | ImageBitmap | null;
+  cover: Cover;
+  photo: OffscreenCanvas;
+  /** Its pixels, where its light is matched. */
+  pixels: ImageData | null;
+  x: number;
+  y: number;
+};
+
+/** The whole pixels a box is on, and one more each way. */
+function wholeRound({ x, y, width, height }: Rect): Rect {
+  const [left, top] = [Math.floor(x) - 1, Math.floor(y) - 1];
+  return {
+    x: left,
+    y: top,
+    width: Math.ceil(x + width) + 1 - left,
+    height: Math.ceil(y + height) + 1 - top,
+  };
+}
 
 const crossing = (a: Rect, b: Rect): Rect | null => {
   const x = Math.max(a.x, b.x);
@@ -183,7 +210,18 @@ export class OnScreen {
     source: Uint8ClampedArray;
     mask: Uint8ClampedArray;
   } | null = null;
-  private hatch: { tint: string; pattern: CanvasPattern } | null = null;
+  /** The same at the screen's own pixels, for all the places it is moved to. */
+  private sprite: Omit<Sprite, 'x' | 'y'> | null = null;
+  /** The photo without it where a layer has it, as the screen has that. */
+  private without: { of: string; cleared: BoxesOnScreen; on: Desk } | null =
+    null;
+  /** The lines where it was, as the screen has them. */
+  private hatch: {
+    of: string;
+    cover: Cover;
+    canvas: OffscreenCanvas;
+    at: Rect;
+  } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const context = canvas.getContext('2d');
@@ -208,6 +246,8 @@ export class OnScreen {
     this.full = null;
     this.pale = null;
     this.lift = null;
+    this.sprite = null;
+    this.without = null;
     this.hatch = null;
   }
 
@@ -256,6 +296,7 @@ export class OnScreen {
     // One that goes on is drawn from its last points; another, where it was too.
     const part =
       dirty ??
+      this.movedIn(before?.live, live) ??
       (live && from && points >= from
         ? this.tailOf(live, from)
         : around(
@@ -394,19 +435,46 @@ export class OnScreen {
     });
   }
 
+  /** The pixels of the canvas a box of the screen is on, and one more each way. */
+  private pixelsOn(box: Rect): Rect | null {
+    const { view } = this.scene;
+    return crossing(wholeRound(box), {
+      x: 0,
+      y: 0,
+      width: view.width,
+      height: view.height,
+    });
+  }
+
+  /** Where something lifted is and was a move ago, when that is all that is another; null when it isn't. */
+  private movedIn(
+    before: StrokeOnScreen | null | undefined,
+    now: StrokeOnScreen | null,
+  ): Rect | null {
+    const [a, b] = [before?.look, now?.look];
+    if (a?.kind !== 'lifted' || b?.kind !== 'lifted') return null;
+    const { cover } = now ?? {};
+    const same =
+      cover &&
+      before?.cover === cover &&
+      a.leaves === b.leaves &&
+      a.match === b.match &&
+      a.picture === b.picture &&
+      a.cleared?.picture === b.cleared?.picture &&
+      JSON.stringify([a.cleared?.boxes, before.under]) ===
+        JSON.stringify([b.cleared?.boxes, now?.under]);
+    return same
+      ? around(
+          this.pixelsOn(this.coverBox(cover, a.go)),
+          this.pixelsOn(this.coverBox(cover, b.go)),
+        )
+      : null;
+  }
+
   /** The pixels of the canvas something lifted changes: where it is now, and where it was. */
   private liftedIn({ cover }: StrokeOnScreen, look: Lifted): Rect | null {
     if (!cover) return null;
-    const { view } = this.scene;
-    const on = (box: Rect) => {
-      const [x, y] = [Math.floor(box.x) - 1, Math.floor(box.y) - 1];
-      const right = Math.ceil(box.x + box.width) + 1;
-      const bottom = Math.ceil(box.y + box.height) + 1;
-      return crossing(
-        { x, y, width: right - x, height: bottom - y },
-        { x: 0, y: 0, width: view.width, height: view.height },
-      );
-    };
+    const on = (box: Rect) => this.pixelsOn(box);
     const cleared = (look.cleared?.boxes ?? []).reduce<Rect | null>(
       (all, box) => around(all, this.placed(box)),
       look.leaves ? on(this.coverBox(cover)) : null,
@@ -414,64 +482,131 @@ export class OnScreen {
     return around(on(this.coverBox(cover, look.go)), cleared);
   }
 
+  /** The photo something is lifted off, through where it goes. */
+  private drawThrough(
+    context: OffscreenCanvasRenderingContext2D,
+    { go, picture }: Lifted,
+    laid = true,
+  ) {
+    const { view, base } = this.scene;
+    context.save();
+    context.transform(...onScreenAffine(go, view));
+    if (picture) {
+      context.translate(view.left, view.top);
+      this.drawCover(context, picture);
+    } else {
+      this.drawPicture(context, base);
+      if (laid && this.over) context.drawImage(this.over.canvas, 0, 0);
+    }
+    context.restore();
+  }
+
+  /** What covers it, through where it goes. */
+  private drawCovered(
+    context: OffscreenCanvasRenderingContext2D,
+    cover: Cover,
+    go: Affine,
+  ) {
+    const { view } = this.scene;
+    context.save();
+    context.transform(...onScreenAffine(go, view));
+    context.translate(view.left, view.top);
+    this.drawCover(context, cover);
+    context.restore();
+  }
+
+  /**
+   * What is lifted, drawn once for all the places it is moved to by whole
+   * pixels of the screen, as at 100 %. Null between pixels, or for one much
+   * larger than the screen.
+   */
+  private spriteOf(cover: Cover, look: Lifted): Sprite | null {
+    const { view, base } = this.scene;
+    const whole = (scale: number) =>
+      scale >= 1 && Math.abs(scale - Math.round(scale)) < 1e-6;
+    if (!whole(view.scaleX) || !whole(view.scaleY)) return null;
+    const on = this.coverBox(cover, look.go);
+    const box = wholeRound(on);
+    if (box.width * box.height > LARGEST) return null;
+    const of = JSON.stringify([
+      look.go.slice(0, 4),
+      (on.x - box.x).toFixed(3),
+      (on.y - box.y).toFixed(3),
+      view.scaleX,
+      this.laid.length,
+      look.match > 0,
+    ]);
+    const picture = look.picture ?? base;
+    const { sprite } = this;
+    if (
+      sprite?.of === of &&
+      sprite.picture === picture &&
+      sprite.cover === cover
+    ) {
+      return { ...sprite, x: box.x, y: box.y };
+    }
+    const lit = look.match > 0;
+    const { canvas, context } = desk(box.width, box.height, lit);
+    context.translate(-box.x, -box.y);
+    this.drawThrough(context, look);
+    context.globalCompositeOperation = 'destination-in';
+    this.drawCovered(context, cover, look.go);
+    const pixels = lit
+      ? context.getImageData(0, 0, box.width, box.height)
+      : null;
+    this.sprite = { of, picture, cover, photo: canvas, pixels };
+    return { ...this.sprite, x: box.x, y: box.y };
+  }
+
   /** What is lifted, on the brush's canvas in `part`: the photo through where it goes, in the light there, and only what its cover is on. */
   private drawLifted(cover: Cover, look: Lifted, part: Rect): Desk | null {
-    const { brush, over } = this;
-    if (!brush || !over) return null;
-    const { view } = this.scene;
+    const { brush } = this;
+    if (!brush) return null;
     const { context } = brush;
     const { x, y, width, height } = part;
-    const through = onScreenAffine(look.go, view);
+    const sprite = this.spriteOf(cover, look);
+    const light = () => {
+      const box = withRound(this.coverBox(cover, look.go));
+      return { box, light: this.lightOn(cover, look, smallOf(box)) };
+    };
+    if (sprite?.pixels) {
+      const { box, light: by } = light();
+      const { data, width: w, height: h } = sprite.pixels;
+      const at = { data, width: w, height: h, x: sprite.x, y: sprite.y };
+      context.putImageData(
+        new ImageData(litIn(at, by, box, part), width, height),
+        x,
+        y,
+      );
+      return brush;
+    }
     context.save();
     context.beginPath();
     context.rect(x, y, width, height);
     context.clip();
     context.clearRect(x, y, width, height);
-    const photo = (on: OffscreenCanvasRenderingContext2D, laid = true) => {
-      on.save();
-      on.transform(...through);
-      if (look.picture) {
-        on.translate(view.left, view.top);
-        this.drawCover(on, look.picture);
-      } else {
-        this.drawPicture(on, this.scene.base);
-        if (laid) on.drawImage(over.canvas, 0, 0);
+    if (sprite) context.drawImage(sprite.photo, sprite.x, sprite.y);
+    else {
+      this.drawThrough(context, look);
+      if (look.match > 0) {
+        const { box, light: by } = light();
+        layLight(context, lightCanvases(by), box, part);
+        // Clear stays clear.
+        context.globalCompositeOperation = 'destination-in';
+        this.drawThrough(context, look, false);
       }
-      on.restore();
-    };
-    photo(context);
-    if (look.match > 0) {
-      const box = withRound(this.coverBox(cover, look.go));
-      const small = smallOf(box);
-      const light = this.lightOn(cover, look, small, photo);
-      layLight(context, lightCanvases(light, small), box, part);
-      // Clear stays clear.
       context.globalCompositeOperation = 'destination-in';
-      photo(context, false);
+      this.drawCovered(context, cover, look.go);
     }
-    context.globalCompositeOperation = 'destination-in';
-    context.transform(...through);
-    context.translate(view.left, view.top);
-    this.drawCover(context, cover);
     context.restore();
     return brush;
   }
 
   /** What takes the light of what is lifted to that of what is round it there. */
-  private lightOn(
-    cover: Cover,
-    look: Lifted,
-    small: Small,
-    photo: (context: OffscreenCanvasRenderingContext2D) => void,
-  ) {
+  private lightOn(cover: Cover, look: Lifted, small: Small) {
     const { view, base } = this.scene;
-    const through = onScreenAffine(look.go, view);
     const covered = (go: Affine) =>
-      small.read((context) => {
-        context.transform(...go);
-        context.translate(view.left, view.top);
-        this.drawCover(context, cover);
-      });
+      small.read((context) => this.drawCovered(context, cover, go));
     const of = JSON.stringify([
       look.go.slice(0, 4),
       small.width,
@@ -489,8 +624,8 @@ export class OnScreen {
         of,
         picture,
         cover,
-        source: small.read(photo),
-        mask: covered(through),
+        source: small.read((context) => this.drawThrough(context, look)),
+        mask: covered(look.go),
       };
     }
     const { source, mask } = this.lift;
@@ -537,39 +672,44 @@ export class OnScreen {
     context.restore();
   }
 
-  /** The lines over where something was, on a canvas, in `part`. */
-  private drawHatch(
-    context: OffscreenCanvasRenderingContext2D,
-    cover: Cover,
-    { x, y, width, height }: Rect,
-  ) {
+  /** The photo without what is lifted where a layer has it, drawn once for a view. */
+  private withoutOf(cleared: BoxesOnScreen): OffscreenCanvas {
+    const { view } = this.scene;
+    const of = JSON.stringify([view, cleared.boxes]);
+    const { without } = this;
+    if (without?.of !== of || without.cleared.picture !== cleared.picture) {
+      const on = desk(view.width, view.height);
+      this.drawBoxes(on.context, cleared);
+      this.without = { of, cleared, on };
+      return on.canvas;
+    }
+    return without.on.canvas;
+  }
+
+  /** The lines over where something was, drawn once for a view; null when that isn't on it. */
+  private hatchOf(cover: Cover) {
     const { view, tint } = this.scene;
+    const of = JSON.stringify([view, tint]);
+    if (this.hatch?.of === of && this.hatch.cover === cover) return this.hatch;
+    const at = this.pixelsOn(this.coverBox(cover));
+    if (!at) return null;
     const { apart, wide } = HATCH;
-    if (this.hatch?.tint !== tint.full) {
-      const tile = desk(apart, apart);
-      const { context: on } = tile;
-      on.strokeStyle = tint.full;
-      on.lineWidth = wide;
-      on.lineCap = 'square';
-      on.beginPath();
-      for (const by of [-apart, 0, apart]) {
-        on.moveTo(by, apart);
-        on.lineTo(by + apart, 0);
-      }
-      on.stroke();
-      const pattern = context.createPattern(tile.canvas, 'repeat');
-      if (!pattern) return;
-      this.hatch = { tint: tint.full, pattern };
+    const { canvas, context } = desk(at.width, at.height);
+    context.fillStyle = tint.pale;
+    context.fillRect(0, 0, at.width, at.height);
+    context.strokeStyle = tint.full;
+    context.lineWidth = wide;
+    context.beginPath();
+    for (let x = apart / 2; x < at.width + at.height; x += apart) {
+      context.moveTo(x, 0);
+      context.lineTo(x - at.height, at.height);
     }
-    for (const fill of [tint.pale, this.hatch.pattern]) {
-      context.fillStyle = fill;
-      context.fillRect(x, y, width, height);
-    }
-    context.save();
+    context.stroke();
     context.globalCompositeOperation = 'destination-in';
-    context.translate(view.left, view.top);
-    this.drawCover(context, cover);
-    context.restore();
+    context.translate(-at.x, -at.y);
+    this.drawCovered(context, cover, IDENTITY_AFFINE);
+    this.hatch = { of, cover, canvas, at };
+    return this.hatch;
   }
 
   /** A stroke's brush on a canvas, in `part` of it. */
@@ -664,16 +804,19 @@ export class OnScreen {
       const { cover } = each;
       const drawn = cover && this.drawLifted(cover, look, part);
       if (!drawn) return null;
+      const hatch = look.leaves ? this.hatchOf(cover) : null;
+      const lines = hatch && crossing(hatch.at, part) ? hatch : null;
+      if (!lines && !look.cleared && !under?.length) return drawn;
       context.save();
       context.beginPath();
       context.rect(x, y, width, height);
       context.clip();
       context.clearRect(x, y, width, height);
-      if (look.leaves) this.drawHatch(context, cover, part);
+      if (lines) context.drawImage(lines.canvas, lines.at.x, lines.at.y);
       if (look.cleared) {
         // Under the lines, where there are any yet.
         context.globalCompositeOperation = 'destination-over';
-        this.drawBoxes(context, look.cleared);
+        context.drawImage(this.withoutOf(look.cleared), 0, 0);
         context.globalCompositeOperation = 'source-over';
       }
       context.drawImage(drawn.canvas, 0, 0);
@@ -833,7 +976,7 @@ export class OnScreen {
     const copy = (from: OffscreenCanvas) =>
       out.drawImage(from, x, y, width, height, x, y, width, height);
     out.clearRect(x, y, width, height);
-    copy(over.canvas);
+    if (this.laid.length) copy(over.canvas);
     const shows = !!live && this.shows(live);
     if (live && shows) {
       const drawn = this.onDesk(live, part);
