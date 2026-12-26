@@ -219,3 +219,39 @@ describe('opening a photo with what its file came with', () => {
     expect(history().undo).toEqual([]);
   });
 });
+
+/** Everything of it, never to be changed in place: doing so throws. */
+function frozen<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(frozen);
+  }
+  return value;
+}
+
+it('leaves every step it doesn’t change the photo’s own, and the history as it was', () => {
+  add('layer:adjust', { exposure: 10 });
+  add('layer:text', { text: 'Hello' });
+  add('layer:shape');
+  const { undo } = history();
+  const was = undo.map(({ after }) => JSON.stringify(after));
+  for (const { before, after } of undo) frozen([before, after]);
+  const { steps } = store().photos[id];
+  store().goTo(id, undo[1].id);
+  const at = store().photos[id];
+  // What was worked out of a step is known of it still: it is the same one.
+  expect(at.steps).toHaveLength(steps.length - 1);
+  expect(at.steps.every((step) => steps.includes(step))).toBe(true);
+  expect(at.steps.some((step, i) => step === undo[1].after.steps[i])).toBe(
+    false,
+  );
+  add('layer:vignette');
+  store().edit(id, (doc) =>
+    editStepProps(doc, at.steps[0].id, [['layer.exposure', 40]]),
+  );
+  store().undo(id);
+  store().undo(id);
+  store().redo(id);
+  store().goTo(id, null);
+  expect(undo.map(({ after }) => JSON.stringify(after))).toEqual(was);
+});

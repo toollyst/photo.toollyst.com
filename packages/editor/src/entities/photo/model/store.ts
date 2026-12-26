@@ -323,8 +323,6 @@ type PhotoActions = {
 
 export type PhotoStore = PhotoState & PhotoActions;
 
-const cloneSteps = (steps: Step[]): Step[] => structuredClone(steps);
-
 /**
  * A copy of a photo's document for the undo history, sharing every part
  * that equals the same part of `base` (the copy before it).
@@ -561,8 +559,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
   const restore = (photoId: string, snapshot: PipelineSnapshot) => {
     const photo = get().photos[photoId];
     if (!photo) return;
-    const steps = cloneSteps(snapshot.steps);
-    const groups = structuredClone(snapshot.groups ?? {});
+    // Copies, so nothing done to the photo reaches the history; what is as
+    // the photo has it stays the photo's own, and what was worked out of it
+    // (a step's layers) is known still.
+    const steps = share(snapshot.steps, photo.steps);
+    const groups = share(snapshot.groups ?? {}, photo.groups);
     set((state) => ({
       photos: {
         ...state.photos,
@@ -571,9 +572,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           steps,
           groups,
           selection: validSelection(snapshot.selection, steps, groups),
-          area: snapshot.area && structuredClone(snapshot.area),
+          area: snapshot.area && share(snapshot.area, photo.area),
           ...Object.fromEntries(KEPT.map((key) => [key, undefined])),
-          ...structuredClone(keptOf(snapshot)),
+          ...share(keptOf(snapshot), keptOf(photo)),
           updatedAt: Date.now(),
         },
       },
