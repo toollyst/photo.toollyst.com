@@ -201,6 +201,23 @@ export function compareByFinger() {
         expect(Math.min(width, height)).toBeGreaterThanOrEqual(43);
       }
       await whole(page);
+      // A long name is no wider than there is room for beside the photos' number.
+      await bar
+        .getByRole('button', { name: /^(Compared with|비교할 전)/ })
+        .tap();
+      await page
+        .getByRole('menuitemradio', {
+          name: ko ? '노출 0 → 50' : 'Exposure 0 → 50',
+        })
+        .tap();
+      await expect(
+        stageOf(page).locator('[data-compared="before"]'),
+      ).toContainText('0 → 50');
+      for (const each of await bar.getByRole('button').all()) {
+        const { width, height } = await reachOf(each);
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(43);
+      }
+      await whole(page);
       const line = lineOf(page);
       await expectFingerSized({ line });
       const from = await finger.middleOf(line);

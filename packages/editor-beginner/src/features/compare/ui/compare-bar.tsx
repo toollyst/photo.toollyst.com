@@ -5,6 +5,7 @@ import {
   type StageCompare,
   shortenMiddle,
   useEscape,
+  useIsPhone,
   useKeyLabels,
   useT,
 } from '@photo/editor';
@@ -45,8 +46,9 @@ import { COMPARE_KEYS } from '../model/keys';
 const FINGER =
   'relative pointer-coarse:after:absolute pointer-coarse:after:-top-1.75 pointer-coarse:after:-bottom-2.75 pointer-coarse:after:inset-x-0 pointer-coarse:min-w-11 pointer-coarse:min-h-0';
 
-/** A name in the bar this long at the most: it is whole on the picture and in the menu. */
+/** A name in the bar this long at the most, and on a phone: it is whole on the picture and in the menu. */
 const NAME = 22;
+const PHONE_NAME = 14;
 
 /**
  * Over the photo while it is compared: the two ways, what it is compared
@@ -56,6 +58,7 @@ export function CompareBar({ photo }: { photo: Photo }) {
   const t = useT();
   const keyOf = useKeyLabels();
   const { id: photoId } = photo;
+  const phone = useIsPhone();
   const how = useComparing(photoId);
   const moment = useMoment('compare', photoId);
   useEscape('tool', () => endCompare(photoId));
@@ -104,7 +107,7 @@ export function CompareBar({ photo }: { photo: Photo }) {
                 />
               }
             >
-              {shortenMiddle(name, NAME)}
+              {shortenMiddle(name, phone ? PHONE_NAME : NAME)}
               <ChevronDownIcon className="size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
