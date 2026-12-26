@@ -349,15 +349,16 @@ async function drawMoved(
 
 /**
  * Strokes painted one after another, what the ones before painted found
- * again: on a clear picture, or on `under` (what is there, by its name: null
- * for what nothing names, which is painted on anew each time). One with an
- * auto mask (a layer's brush mask had it) reads the picture too.
+ * again: on a clear picture, or on `under` (what is there, drawn only where
+ * no stroke on it is found, by its name: null for what nothing names, which
+ * is painted on anew each time). One with an auto mask (a layer's brush
+ * mask had it) reads the picture too.
  */
 async function painted(
   strokes: Stroke[],
   picture: ImageBitmap,
   { own }: AreaSources,
-  under?: { canvas: OffscreenCanvas; name: string | null },
+  under?: { canvas: () => Promise<OffscreenCanvas>; name: string | null },
 ): Promise<OffscreenCanvas> {
   const { width, height } = picture;
   const seen = own ?? picture;
@@ -371,10 +372,9 @@ async function painted(
       !!under,
     );
   if (under && under.name === null) {
-    const context = under.canvas.getContext('2d');
-    if (!context) throw new Error('Canvas is not available.');
-    paint(context, 0);
-    return under.canvas;
+    const canvas = await under.canvas();
+    paint(contextOf(canvas), 0);
+    return canvas;
   }
   const keys = strokeKeys(
     `area paint ${width}x${height}${under ? ` on ${under.name}` : ''}`,
@@ -382,7 +382,9 @@ async function painted(
     (index) => (strokes[index].autoMask === undefined ? '' : pictureKey(seen)),
   );
   const start = resumedCanvas<null>(keys, width, height);
-  if (under && !start.done) start.context.drawImage(under.canvas, 0, 0);
+  if (under && !start.done) {
+    start.context.drawImage(await under.canvas(), 0, 0);
+  }
   paint(start.context, start.done);
   await keepCanvas(keys, start.from, start.canvas, null);
   return start.canvas;
@@ -862,26 +864,30 @@ function liveShape(shape: AreaShape, self?: string): AreaShapeJob | null {
   }
 }
 
-/** Parts put together in order: added, taken away, intersected, or painted over those before. */
+/**
+ * Parts put together in order: added, taken away, intersected, or painted
+ * over those before, which are drawn only when what is painted on them isn't
+ * found again.
+ */
 async function folded(
   parts: AreaDraw['parts'],
   picture: ImageBitmap,
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
-  const { width, height } = picture;
-  let [canvas, context] = createCanvas(width, height);
-  for (const [index, { op, shape }] of parts.entries()) {
-    if (shape.kind === 'paint' && shape.over) {
-      const before = parts.slice(0, index);
-      canvas = await painted(shape.strokes, picture, sources, {
-        canvas,
-        name: areaNamed(before),
-      });
-      const next = canvas.getContext('2d');
-      if (!next) throw new Error('Canvas is not available.');
-      context = next;
-      continue;
-    }
+  const over = parts
+    .map(({ shape }) => shape.kind === 'paint' && !!shape.over)
+    .lastIndexOf(true);
+  const shape = parts[over]?.shape;
+  const before = parts.slice(0, Math.max(0, over));
+  const canvas =
+    shape?.kind === 'paint'
+      ? await painted(shape.strokes, picture, sources, {
+          canvas: () => folded(before, picture, sources),
+          name: areaNamed(before),
+        })
+      : createCanvas(picture.width, picture.height)[0];
+  const context = contextOf(canvas);
+  for (const { op, shape } of parts.slice(over + 1)) {
     const drawn = await shapeCanvas(shape, picture, sources);
     context.globalCompositeOperation = FOLD[op] ?? 'source-over';
     context.drawImage(drawn, 0, 0);
@@ -890,12 +896,39 @@ async function folded(
   return canvas;
 }
 
+function contextOf(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas is not available.');
+  return context;
+}
+
 /** What parts make, by name, where it is the same whatever is on the picture and all of it is here; null for any other. */
 function areaNamed(parts: AreaDraw['parts']): string | null {
   const area = { parts, feather: 0, invert: false } as unknown as Area;
   return isAreaKept(area) && areaAssets(area).every(isAssetHere)
     ? areaName(area)
     : null;
+}
+
+/** What a drawn area is kept by, when it is the same whatever is on the picture and all it draws is here; null for any other. */
+export function keysOfKept(
+  { parts, modify, feather, invert }: AreaDraw,
+  { width, height }: Size,
+): string[] | null {
+  const area = { parts, modify, feather, invert } as unknown as Area;
+  return isAreaKept(area) && areaAssets(area).every(isAssetHere)
+    ? strokeKeys(`area mask ${width}x${height}`, [area])
+    : null;
+}
+
+/** An area that was drawn for a mask and is kept (`keysOfKept`), on a canvas of its own. */
+function keptCanvas(
+  area: AreaDraw,
+  { width, height }: Size,
+): OffscreenCanvas | null {
+  const keys = keysOfKept(area, { width, height });
+  const kept = keys && resumedCanvas<null>(keys, width, height);
+  return kept?.done ? kept.canvas : null;
 }
 
 /**
@@ -934,32 +967,49 @@ export async function areaCanvas(
   return edge ? canvasOf(edge) : plainCanvas(area, picture, sources);
 }
 
-/** An area with no edge refined last (`areaCanvas`). */
+/** An area with no edge refined last (`areaCanvas`): what is kept of it, or of it before its soft edge and inversion, isn't drawn again. */
 async function plainCanvas(
   area: AreaDraw,
   picture: ImageBitmap,
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
   const { width, height } = picture;
-  const [first, more] = area.parts;
-  let canvas: OffscreenCanvas;
-  if (first?.op === 'add' && !more && first.shape.kind !== 'paint') {
-    // One shape alone, on a canvas of its own (strokes are on one that is
-    // kept): that is the selection already.
-    canvas = await shapeCanvas(first.shape, picture, sources);
-  } else canvas = await folded(area.parts, picture, sources);
-  if (area.modify?.length) {
-    let alpha = alphaOf(canvas);
-    for (const change of area.modify) {
-      alpha = await modified(alpha, change, picture, sources);
-    }
-    canvas = canvasOf(alpha);
-  }
-  const short = Math.min(width, height);
+  const { feather, invert } = area;
+  const whole = keptCanvas(area, picture);
+  if (whole) return whole;
+  const canvas =
+    ((feather || invert) &&
+      keptCanvas({ ...area, feather: 0, invert: false }, picture)) ||
+    (await bareCanvas(area, picture, sources));
   return softenAndInvert(
     canvas,
     // As many pixels to a thousandth: a crop leaves a share a hair off.
-    (100 * featherInPixels(area.feather, picture)) / short,
-    area.invert,
+    (100 * featherInPixels(feather, picture)) / Math.min(width, height),
+    invert,
   );
+}
+
+/** The mark each area drawn leaves in the worker's timeline: a profile, and the tests, tell by it that none is drawn again for what doesn't change it. */
+const AREA_DRAWN = 'photo:area-mask';
+
+/** An area's parts and what they were changed by, before its soft edge and inversion. */
+async function bareCanvas(
+  { parts, modify = [] }: AreaDraw,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<OffscreenCanvas> {
+  performance.mark(AREA_DRAWN);
+  const [first, more] = parts;
+  // One shape alone, on a canvas of its own (strokes are on one that is
+  // kept): that is the selection already.
+  const canvas =
+    first?.op === 'add' && !more && first.shape.kind !== 'paint'
+      ? await shapeCanvas(first.shape, picture, sources)
+      : await folded(parts, picture, sources);
+  if (!modify.length) return canvas;
+  let alpha = alphaOf(canvas);
+  for (const change of modify) {
+    alpha = await modified(alpha, change, picture, sources);
+  }
+  return canvasOf(alpha);
 }

@@ -7,6 +7,7 @@ import { openThings } from '../find';
 import { expect, test, ui } from '../fixtures';
 import {
   agentOnMask,
+  areasDrawn,
   brushSize,
   maskInHand,
   overThere,
@@ -298,26 +299,14 @@ test('the exposure of a sky, painted and refined, dragged: no mask is drawn agai
   await agentOnMask(page, stepId, 'refine', { amount: 0.5 });
   await idle(page, 120_000);
   await expect(maskInHand(page)).toBeVisible();
-  const drawn = async () => {
-    const counts = await Promise.all(
-      page
-        .workers()
-        .map((worker) =>
-          worker.evaluate(
-            () => performance.getEntriesByName('photo:area-mask').length,
-          ),
-        ),
-    );
-    return counts.reduce((sum, count) => sum + count, 0);
-  };
-  const before = await drawn();
+  const before = await areasDrawn(page);
   expect(before).toBeGreaterThan(0);
   const follows: number[] = [];
   const during: number[] = [];
   for (let round = 0; round < 3; round++) {
-    const from = await drawn();
+    const from = await areasDrawn(page);
     follows.push(await dragExposure(page));
-    during.push((await drawn()) - from);
+    during.push((await areasDrawn(page)) - from);
   }
   console.log(
     `S-24 sky, paint, refined: masks drawn while the exposure is dragged ${during.join(' ')} (before: ${before}), pictures apart ${said(follows)} ms`,

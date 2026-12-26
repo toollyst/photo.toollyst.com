@@ -1,4 +1,4 @@
-import { type Area, areaAssets, isAreaKept } from '../core/area';
+import type { Area } from '../core/area';
 import type { Line, Rect, Stroke } from '../core/types';
 import type { PathData } from '../core/vector-path';
 import {
@@ -8,8 +8,7 @@ import {
 } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import type { Asker } from './answering';
-import { areaCanvas, liveAreaDraw } from './area';
-import { isAssetHere } from './assets';
+import { areaCanvas, keysOfKept, liveAreaDraw } from './area';
 import { lazyPixels, paintMaskStrokes } from './auto-mask';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
@@ -98,15 +97,6 @@ export function luminanceAsAlpha(data: Uint8ClampedArray) {
     data[i + 3] = (light * data[i + 3]) / 255;
   }
 }
-
-/** The mark each area drawn for a mask leaves in the worker's timeline: a profile, and the bench, tell by it that none is drawn as a value is dragged. */
-const AREA_DRAWN = 'photo:area-mask';
-
-/** What a drawn area is kept by, when it is the same whatever is on the picture and all it draws is here; null for any other. */
-const keysOfKept = (area: Area | null, width: number, height: number) =>
-  area && isAreaKept(area) && areaAssets(area).every(isAssetHere)
-    ? strokeKeys(`area mask ${width}x${height}`, [area])
-    : null;
 
 /** `null` when the layer shows everywhere. */
 export async function maskOf(
@@ -203,13 +193,12 @@ export async function maskShape(
     case 'area': {
       // One that looks at nothing on the picture is the same at every move
       // of a slider: drawn once, and kept.
-      const keys = keysOfKept(values.maskSelection, width, height);
+      const keys = keysOfKept(live as AreaDraw, size);
       const start = keys && resumedCanvas<null>(keys, width, height);
       if (start?.done) {
         canvas = start.canvas;
         break;
       }
-      performance.mark(AREA_DRAWN);
       const seen = sources.seen ?? (await pixels());
       canvas = await areaCanvas(live as AreaDraw, seen, {
         layer: async () => null,

@@ -141,6 +141,20 @@ export const undos = async (page: Page): Promise<number> =>
     }
   ).done;
 
+/** How many areas were drawn by the workers so far, for a mask, its cover or its picture in the list. */
+export async function areasDrawn(page: Page): Promise<number> {
+  const counts = await Promise.all(
+    page
+      .workers()
+      .map((worker) =>
+        worker.evaluate(
+          () => performance.getEntriesByName('photo:area-mask').length,
+        ),
+      ),
+  );
+  return counts.reduce((sum, count) => sum + count, 0);
+}
+
 /** How much shows at some places of the photo (0–1), 0–255: of a white fill over black. */
 export const shownAt = async (page: Page, points: Point[]) =>
   (await colorsAt(page, points)).map(([red]) => red);

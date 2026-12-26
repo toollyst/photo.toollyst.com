@@ -12,10 +12,12 @@ import { addLayer, call, colorsAt, photos, start } from './engine/agent';
 import { expect, LONG_NAME, test, ui } from './fixtures';
 import {
   addPart,
+  areasDrawn,
   brushShare,
   brushSize,
   documentNow,
   maskInHand,
+  overThere,
   partNames,
   parts,
   rested,
@@ -138,6 +140,33 @@ test('showing and hiding thirty times over is one part, an undo each; a stroke�
   await rested(page);
   const [twice] = await shownAt(page, [at([400, 100])]);
   expect(Math.abs(twice - 63.75)).toBeLessThanOrEqual(1);
+});
+
+test('a stroke on a mask of parts is drawn for the photo, its cover and the list without them all again', async ({
+  page,
+}) => {
+  await start(page);
+  await blank(page, W, H, '#808080');
+  await addLayer(page, 'layer:adjust', { exposure: 60 });
+  await rested(page);
+  await takeMask(page);
+  await addPart(page, 'linear');
+  await addPart(page, 'radial', 'subtract');
+  await way(page, 'show').click();
+  await brushSize(page, 60);
+  const paint = async (y: number) => {
+    await rub(page, SIZE, [
+      [150, y],
+      [250, y],
+    ]);
+    await rested(page);
+    await overThere(page);
+  };
+  await paint(200);
+  const before = await areasDrawn(page);
+  await paint(260);
+  // Once at the photo's size, once small for the list: the cover has the photo's.
+  expect((await areasDrawn(page)) - before).toBe(2);
 });
 
 test('a correction selected isn’t painted by a drag on the photo; its mask’s picture pressed, only its mask is', async ({
