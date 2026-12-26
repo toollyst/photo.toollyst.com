@@ -7,12 +7,41 @@
  * it is the same everywhere. Pure.
  */
 
-/** Pairs of joined nodes, and what parting each costs. */
-export type Links = {
-  a: Int32Array;
-  b: Int32Array;
-  cost: Int32Array;
+/** Pairs of joined nodes as arcs, one each way, each kept with the node it leaves. */
+export type Arcs = {
+  /** The first arc of each node; its last is before the next one's. */
+  first: Int32Array;
+  /** By arc: the node it goes to, and the one that goes back. */
+  to: Int32Array;
+  back: Int32Array;
+  /** By pair: its arc from `a` to `b`. */
+  there: Int32Array;
 };
+
+/** The arcs of `count` nodes joined in pairs: the same for every cut of the same graph. */
+export function arcsOf(count: number, a: Int32Array, b: Int32Array): Arcs {
+  const pairs = a.length;
+  const first = new Int32Array(count + 1);
+  for (let i = 0; i < pairs; i++) {
+    first[a[i] + 1]++;
+    first[b[i] + 1]++;
+  }
+  for (let i = 0; i < count; i++) first[i + 1] += first[i];
+  const fill = first.slice(0, count);
+  const to = new Int32Array(2 * pairs);
+  const back = new Int32Array(2 * pairs);
+  const there = new Int32Array(pairs);
+  for (let i = 0; i < pairs; i++) {
+    const out = fill[a[i]]++;
+    const here = fill[b[i]]++;
+    to[out] = b[i];
+    to[here] = a[i];
+    back[out] = here;
+    back[here] = out;
+    there[i] = out;
+  }
+  return { first, to, back, there };
+}
 
 const FREE = 0;
 const IN = 1;
@@ -23,39 +52,36 @@ const ROOT = -2;
 const LOST = -3;
 
 /**
- * Which of `count` nodes are in, 1 each. `leaning`: what a node costs left
- * out, less what it costs taken in; more than nothing leans in. Where two
- * cuts cost the same, the one with less in it.
+ * Which nodes are in, 1 each. `leaning`: what a node costs left out, less
+ * what it costs taken in; more than nothing leans in. `cost`: what parting
+ * each pair costs. Where two cuts cost the same, the one with less in it:
+ * there is one such, however it is come to. `flow` is what went from `a` to
+ * `b` of each pair the last time, for costs about the same: it goes on from
+ * there, and leaves what goes now in it.
  */
 export function minCut(
-  count: number,
   leaning: Int32Array,
-  { a, b, cost }: Links,
+  { first, to, back, there }: Arcs,
+  cost: Int32Array,
+  flow?: Int32Array,
 ): Uint8Array {
-  const pairs = a.length;
-  // Each pair is two arcs, one each way, kept with the node they leave.
-  const first = new Int32Array(count + 1);
-  for (let i = 0; i < pairs; i++) {
-    first[a[i] + 1]++;
-    first[b[i] + 1]++;
-  }
-  for (let i = 0; i < count; i++) first[i + 1] += first[i];
-  const fill = first.slice(0, count);
-  const to = new Int32Array(2 * pairs);
-  const back = new Int32Array(2 * pairs);
+  const count = leaning.length;
+  const pairs = cost.length;
   const left = new Int32Array(2 * pairs);
+  const root = leaning.slice();
   for (let i = 0; i < pairs; i++) {
-    const there = fill[a[i]]++;
-    const here = fill[b[i]]++;
-    to[there] = b[i];
-    to[here] = a[i];
-    back[there] = here;
-    back[here] = there;
-    left[there] = cost[i];
+    const out = there[i];
+    const here = back[out];
+    left[out] = cost[i];
     left[here] = cost[i];
+    const went = flow && Math.max(-cost[i], Math.min(cost[i], flow[i]));
+    if (!went) continue;
+    left[out] -= went;
+    left[here] += went;
+    root[to[here]] -= went;
+    root[to[out]] += went;
   }
 
-  const root = leaning.slice();
   const tree = new Uint8Array(count);
   const hangs = new Int32Array(count).fill(NONE);
   const far = new Int32Array(count);
@@ -228,6 +254,9 @@ export function minCut(
       send(met);
       mend();
     }
+  }
+  if (flow) {
+    for (let i = 0; i < pairs; i++) flow[i] = cost[i] - left[there[i]];
   }
   return tree.map((side) => (side === IN ? 1 : 0));
 }

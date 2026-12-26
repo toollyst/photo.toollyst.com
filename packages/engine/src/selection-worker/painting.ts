@@ -23,10 +23,11 @@ import {
 import { answerOf } from '../selection/objects';
 import { paintOf, seenMask } from '../selection/painted';
 import { peopleMask } from '../selection/people';
+import type { Laid } from '../selection/spread/lay';
 import type { SpreadStroke } from '../selection/spread/strokes';
 import type { EdgePaintJob, Edging } from './edging';
 import { afterFrame } from './marching';
-import { Rubbing } from './rubbing';
+import { Rubbing, type SpreadPaint } from './rubbing';
 
 /*
  * Selection worker only. What a press would select, painted on the stage's
@@ -47,8 +48,9 @@ function put(
   paint: Uint8ClampedArray<ArrayBuffer>,
   { width, height }: Size,
 ) {
-  canvas.width = width;
-  canvas.height = height;
+  // Sized anew it is made anew: only where it is another size.
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   contextOf(canvas).putImageData(new ImageData(paint, width, height), 0, 0);
 }
 
@@ -307,8 +309,16 @@ export class Painting {
     return bytes;
   }
 
-  /** Makes ready for a stroke that begins there (`Rubbing.ready`). */
-  *ready(id: number, stroke: SpreadStroke): Steps<void> {
+  /** What a stroke let go of takes, a copy to hand over. */
+  laid(id: number, what: SpreadPaint): Laid | null {
+    const kept = this.answers.get(id);
+    if (!kept) throw new Error('What it was found on is gone.');
+    const laid = kept.rub().laidBy(what, this.maskOf(what.under));
+    return laid && { ...laid, data: laid.data.slice() };
+  }
+
+  /** Makes ready for a stroke that begins there, or goes on from there (`Rubbing.ready`). */
+  *ready(id: number, stroke: () => SpreadStroke): Steps<void> {
     const kept = this.answers.get(id);
     if (kept) yield* kept.rub().ready(stroke);
   }
@@ -369,7 +379,7 @@ export class Painting {
     surface: number,
     on: number,
     id: number,
-    { what, size, view, color, depth, reach, under }: PaintJob,
+    { what, size, view, color, depth, reach, under, over }: PaintJob,
     shown: () => void,
   ): boolean {
     const canvases = this.surfaces.get(surface);
@@ -406,7 +416,9 @@ export class Painting {
         : kept.seen(what, size, view);
     const paint = paintOf(seen, view, channelsOf(color), reach);
     put(canvas, paint, { width, height });
-    afterFrame(shown);
+    // On the canvas that shows it is seen with the next frame: nothing changes over.
+    if (over) shown();
+    else afterFrame(shown);
     return true;
   }
 }

@@ -15,6 +15,7 @@ import type { ModelAbilities } from '../models/catalog';
 import type { Joined } from '../models/fetch';
 import type { AnswerJob, AreaAnswer } from '../selection/answers';
 import type { PeopleFound } from '../selection/people';
+import type { Laid } from '../selection/spread/lay';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
@@ -1028,6 +1029,25 @@ export const renderEngine = {
   /** Its mask is not wanted any more: work on its edge is left where it is, and what was asked for fails. */
   leaveAreaMask: (photoId: string, of: string) =>
     worker?.postMessage({ type: 'area-leave', photoId, of }),
+
+  /**
+   * What the last stroke of an area's parts took is found by another worker
+   * (`selections.spreadLaid`): it is waited for, not worked out again, by
+   * what is asked of the area from here on.
+   */
+  areaRubbed: (photoId: string, area: AreaJob, found: Promise<Laid | null>) => {
+    if (!worker) return;
+    const tell = (came?: { laid?: Laid | null }) =>
+      worker?.postMessage(
+        { type: 'area-rubbed', photoId, area, came } satisfies WorkerRequest,
+        came?.laid ? [came.laid.data.buffer] : [],
+      );
+    tell();
+    found.then(
+      (laid) => tell({ laid }),
+      () => tell({}),
+    );
+  },
 
   /** What an area's edge is refined on, and what is painted on it, but for what is `known`: what the hand is followed by. */
   areaEdge: (photoId: string, area: AreaJob, known?: KnownEdge) =>

@@ -5,6 +5,7 @@ import type { PhotoNoise } from '../selection/edging/noise';
 import type { SeenAt } from '../selection/edging/seen-at';
 import type { SpreadStroke } from '../selection/spread/strokes';
 import type { EdgePaintJob, EdgeShown } from './edging';
+import type { SpreadPaint } from './rubbing';
 import type { WireAsk } from './wires';
 
 /*
@@ -135,6 +136,8 @@ export type SelectionWorkerRequest =
   | { type: 'told'; id: number; answer: number; x: number; y: number }
   /** Has ready what a stroke that begins there is found by (`Paint`, `spread`), in pieces, unless it is asked of another place meanwhile. */
   | { type: 'spread-ready'; answer: number; stroke: SpreadStroke }
+  /** What a stroke let go of takes (`Laid`, handed over; null, nothing), as it was painted under the hand. */
+  | { type: 'spread-laid'; id: number; answer: number; what: SpreadPaint }
   /** Two canvases over the photo to paint on, in turn (handed over). */
   | { type: 'paint-canvases'; surface: number; canvases: OffscreenCanvas[] }
   | { type: 'paint-close'; surface: number }

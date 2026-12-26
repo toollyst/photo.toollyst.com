@@ -67,6 +67,7 @@ export {
   areaBytes,
   areaEdge,
   areaPixels,
+  areaRubbed,
   commitFlow,
   type FlowOutcome,
   maskSmall,

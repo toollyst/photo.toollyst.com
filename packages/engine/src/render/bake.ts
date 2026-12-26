@@ -3,6 +3,7 @@ import { BOUNDS_ABOVE, BYTE_SHARES, maskBand } from '../core/mask-bounds';
 import type { Size } from '../core/types';
 import { FILLED } from '../layers/inpaint/parts';
 import type { PixelBox } from '../retouch/pixels';
+import type { Laid } from '../selection/spread/lay';
 import { askerFor } from './answering';
 import {
   type AreaSources,
@@ -13,6 +14,7 @@ import {
   canvasOf,
 } from './area';
 import { noiseIn } from './area-edge';
+import { GivenRubs } from './area-rub';
 import { holdDrawn, holdPicture } from './assets';
 import { reading } from './cache';
 import { cutToDrawn, grownBox } from './drawn';
@@ -28,6 +30,7 @@ import { madeOf } from './model-answers';
 import { noiseSeen } from './noise';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type {
+  AreaDraw,
   AreaExtent,
   AreaJob,
   AreaReport,
@@ -39,7 +42,7 @@ import type {
 import { photoSideOf } from './scene';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
-import { pictureKey } from './stroke-cache';
+import { pictureKey, strokeKeys } from './stroke-cache';
 
 /*
  * Worker only. Steps drawn into pixels of their own (the `bake` request:
@@ -211,6 +214,32 @@ async function lookOf(photo: PhotoState, under: StepJob[], work: Work) {
   return found;
 }
 
+/** All that the last stroke of an area's parts was found by, by name. */
+const rubName = (
+  photo: PhotoState,
+  under: StepJob[],
+  parts: AreaDraw['parts'],
+) =>
+  strokeKeys(
+    `${pictureKey(photo)} ${chainsOf(under).at(-1)}`,
+    parts.map(({ op, shape }) => [op, shape]),
+  )[parts.length];
+
+/** What the last stroke of an area took is on its way (`laid` left out), or here: null, it took nothing, undefined, it won't come. */
+export function areaRubbed(
+  photo: PhotoState,
+  { under, parts }: AreaJob,
+  came?: { laid?: Laid | null },
+) {
+  const name = rubName(photo, under, parts);
+  if (!came) {
+    photo.rubs ??= new GivenRubs();
+    photo.rubs.expect(name);
+  } else {
+    photo.rubs?.give(name, came.laid);
+  }
+}
+
 /** Runs `use` on an area selection's picture (the result of `area.under`), and what its shapes look at. */
 async function onArea<T>(
   photo: PhotoState,
@@ -229,6 +258,7 @@ async function onArea<T>(
         status: work.status,
         askerFor: (step) => askerFor(photo, step),
         picture: `${pictureKey(photo)} ${chainsOf(area.under).at(-1)} ${picture.width}x${picture.height}`,
+        given: (parts) => photo.rubs?.of(rubName(photo, area.under, parts)),
         layer: (jobs) => drawOnClear(jobs, picture, work, 1),
         under: async (jobs, use) => {
           const sample = await lookOf(photo, jobs, work);

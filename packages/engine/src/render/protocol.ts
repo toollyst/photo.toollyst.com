@@ -7,6 +7,7 @@ import type { PixelBox } from '../retouch/pixels';
 import type { AnswerJob } from '../selection/answers';
 import type { CalcBlend } from '../selection/calculations';
 import type { Laying, PaintedTile } from '../selection/edging/strokes';
+import type { Laid } from '../selection/spread/lay';
 import type { CanvasLimit } from './canvas';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
@@ -544,6 +545,17 @@ export type WorkerRequest =
       small?: Size & { step: string };
     }
   | { type: 'area-leave'; photoId: string; of: string }
+  /**
+   * What the last stroke of an area's parts took was found under the hand
+   * already: on its way, and then `came` (null: it took nothing; left out,
+   * it won't come). It isn't worked out again for them.
+   */
+  | {
+      type: 'area-rubbed';
+      photoId: string;
+      area: AreaJob;
+      came?: { laid?: Laid | null };
+    }
   /** What an area's edge is refined on, and what is painted on it: a `PaintedEdge`, handed over. */
   | {
       type: 'area-edge';

@@ -4,8 +4,9 @@ import type { MaskAnswer, Paint } from '../selection/answers';
 import type { EdgeView } from '../selection/edge';
 import type { Steps } from '../selection/edging/plane';
 import { seenMask } from '../selection/painted';
-import { SeenPicture } from '../selection/spread/ground';
-import { copyOf, type Laid, laidOf, layOn } from '../selection/spread/lay';
+import type { Grain } from '../selection/spread/cells';
+import { SeenPicture, tilesIn } from '../selection/spread/ground';
+import { type Laid, laidOf, layOn, roughOf } from '../selection/spread/lay';
 import { Spread, tilesOf } from '../selection/spread/spread';
 import type { SpreadStroke } from '../selection/spread/strokes';
 
@@ -57,12 +58,18 @@ export class Rubbing {
     { name, before }: SpreadPaint,
     under: MaskAnswer | null,
   ): NonNullable<Rubbing['before']> {
-    if (this.before?.name === name) return this.before;
+    const { before: last } = this;
+    if (last?.name === name) return last;
     // As the render worker names them, but for what the mask is of.
     const keys = strokeKeys(name.split(' ')[0], before);
-    let mask = under ? under.data.slice() : null;
+    // They go on from those it was for: only what is new is laid on that.
+    const so = last && last.keys.length <= keys.length ? last.keys.length : 0;
+    const goesOn = so > 0 && last?.keys[so - 1] === keys[so - 1];
+    let mask = goesOn ? last.mask : under ? under.data.slice() : null;
+    this.before = null;
     before.forEach((stroke, i) => {
       const key = keys[i + 1];
+      if (goesOn && i + 1 < so) return;
       let laid = this.laid.get(key);
       if (laid === undefined) {
         const taken = this.spread.take(mask, before.slice(0, i), stroke);
@@ -77,68 +84,99 @@ export class Rubbing {
     return this.before;
   }
 
-  /** What the stroke under the hand takes, as a view shows it: on the copy it was found on (`rough`), or as it is selected. */
+  /** What a stroke takes, in the picture's pixels: as it is selected once let go of. */
+  laidBy(what: SpreadPaint, under: MaskAnswer | null): Laid | null {
+    const { strokes, mask } = this.begun(what, under);
+    const key = strokeKeys(what.name.split(' ')[0], [...strokes, what.stroke])[
+      strokes.length + 1
+    ];
+    let laid = this.laid.get(key);
+    if (laid === undefined) {
+      const taken = this.spread.take(mask, strokes, what.stroke);
+      laid = taken && laidOf(taken);
+    }
+    this.keep(key, laid);
+    return laid;
+  }
+
+  /** What the stroke under the hand takes, as a view shows it: by the cells it was found by (`rough`), or as it is selected. */
   seen(
     what: SpreadPaint,
     under: MaskAnswer | null,
     view: EdgeView,
   ): Uint8ClampedArray<ArrayBuffer> {
-    const { strokes, mask } = this.begun(what, under);
-    const taken = this.spread.take(mask, strokes, what.stroke);
     const none = () => new Uint8ClampedArray(view.width * view.height);
-    if (!taken) return none();
-    let laid: Laid | null;
-    let pixel = 1;
     if (what.rough) {
-      laid = copyOf(taken);
-      pixel = taken.ground.grain.pixel;
-    } else {
-      laid = laidOf(taken);
-      const base = what.name.split(' ')[0];
-      this.keep(
-        strokeKeys(base, [...strokes, what.stroke])[strokes.length + 1],
-        laid,
-      );
+      const { strokes, mask } = this.begun(what, under);
+      const taken = this.spread.take(mask, strokes, what.stroke);
+      return taken ? roughOf(taken, view) : none();
     }
+    const laid = this.laidBy(what, under);
     if (!laid) return none();
     const { left, top, right, bottom, data } = laid;
-    const [scaleX, scaleY] = [view.scaleX * pixel, view.scaleY * pixel];
     return seenMask(
       data,
       { width: right - left, height: bottom - top },
       {
         ...view,
-        scaleX,
-        scaleY,
-        left: view.left + left * scaleX,
-        top: view.top + top * scaleY,
+        left: view.left + left * view.scaleX,
+        top: view.top + top * view.scaleY,
       },
     );
   }
 
-  /** Makes the cells round a brush ready, so a stroke that begins there is found at once: a tile a step. */
-  *ready(stroke: SpreadStroke): Steps<void> {
+  /** The next tile to make for a stroke, or one that goes on from it: the nearest to it not made yet; null when all are. */
+  private missing(stroke: SpreadStroke) {
     const { seen } = this.spread;
     const at = tilesOf(seen, stroke);
-    if (!at) return;
-    const { grain, tiles } = at;
-    const [mx, my] = [
-      (tiles.left + tiles.right - 1) / 2,
-      (tiles.top + tiles.bottom - 1) / 2,
-    ];
-    const all: [number, number][] = [];
-    for (let ty = tiles.top; ty < tiles.bottom; ty++) {
-      for (let tx = tiles.left; tx < tiles.right; tx++) {
-        if (!seen.has(grain, tx, ty)) all.push([tx, ty]);
+    if (!at) return null;
+    const { grain, look } = at;
+    // One more on each side: where a hand that goes on gets next.
+    const step = grain.pixel * grain.side;
+    const { left, top, right, bottom } = tilesIn(
+      {
+        left: look.all.left - step,
+        top: look.all.top - step,
+        right: look.all.right + step,
+        bottom: look.all.bottom + step,
+      },
+      seen.pixels,
+      grain,
+    );
+    // The nearest to where the hand is now.
+    const { points } = stroke;
+    const x = points[points.length - 2] * seen.pixels.width;
+    const y = points[points.length - 1] * seen.pixels.height;
+    let next: { grain: Grain; tx: number; ty: number } | null = null;
+    let least = Number.POSITIVE_INFINITY;
+    for (let ty = top; ty < bottom; ty++) {
+      for (let tx = left; tx < right; tx++) {
+        const far = Math.hypot((tx + 0.5) * step - x, (ty + 0.5) * step - y);
+        if (far >= least || seen.has(grain, tx, ty)) continue;
+        least = far;
+        next = { grain, tx, ty };
       }
     }
-    // The nearest first.
-    all.sort(
-      ([ax, ay], [bx, by]) =>
-        Math.hypot(ax - mx, ay - my) - Math.hypot(bx - mx, by - my),
-    );
-    for (const [tx, ty] of all) {
-      seen.tile(grain, tx, ty);
+    return next;
+  }
+
+  /**
+   * Makes the cells round a stroke ready, and those it comes to next, so it
+   * is found at once, in steps of a few ms. `stroke` is asked between two
+   * tiles: the hand is somewhere else by then.
+   */
+  *ready(stroke: () => SpreadStroke): Steps<void> {
+    const { seen } = this.spread;
+    for (;;) {
+      const next = this.missing(stroke());
+      if (!next) return;
+      const { grain, tx, ty } = next;
+      yield* seen.ahead(grain, tx, ty);
+      yield;
+      // And where it meets those there are.
+      seen.meet(grain, tx, ty);
+      if (tx) seen.meet(grain, tx - 1, ty);
+      if (ty) seen.meet(grain, tx, ty - 1);
       yield;
     }
   }

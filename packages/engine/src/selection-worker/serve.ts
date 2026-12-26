@@ -3,6 +3,8 @@ import { taken } from '../render/breath';
 import type { KnownEdge, PaintedEdge, PixelBytes } from '../render/protocol';
 import { type MaskLevels, maskHolds, maskLevels } from '../selection/edge';
 import { finish, type Steps } from '../selection/edging/plane';
+import type { Laid } from '../selection/spread/lay';
+import type { SpreadStroke } from '../selection/spread/strokes';
 import { Edging } from './edging';
 import { Marching } from './marching';
 import { Painting } from './painting';
@@ -73,8 +75,8 @@ export function serveSelections(
   /** What is worked out in pieces and still wanted. */
   const wantedYet = new Set<number>();
   let held = 0;
-  /** Counts what was asked to be made ready: the last alone goes on. */
-  let readying = 0;
+  /** Where a brush is, while what it needs there is made ready; null once it is. */
+  let near: { answer: number; stroke: SpreadStroke } | null = null;
   const tellEdges = () => {
     const bytes = edging.bytes + outline.kept() + painting.bytes;
     if (Math.abs(bytes - held) < 1 << 20 && bytes) return;
@@ -316,13 +318,35 @@ export function serveSelections(
         break;
       }
       case 'spread-ready': {
-        const turn = ++readying;
+        const { answer, stroke } = request;
+        const goesOn = near?.answer === answer;
+        near = { answer, stroke };
+        // One under way goes on from where the hand is now.
+        if (goesOn) break;
         taken(
-          painting.ready(request.answer, request.stroke),
-          () => turn === readying,
-        ).then(tellEdges, () => {
-          // Another place is wanted by now.
-        });
+          painting.ready(answer, () => near?.stroke ?? stroke),
+          () => near?.answer === answer,
+          // A hand may be painting meanwhile: that comes first.
+          2,
+        ).then(
+          () => {
+            near = null;
+            tellEdges();
+          },
+          () => {
+            // Left for another picture, that is what is made ready now.
+            if (near?.answer === answer) near = null;
+          },
+        );
+        break;
+      }
+      case 'spread-laid': {
+        const { id, answer, what } = request;
+        void reply(
+          id,
+          () => painting.laid(answer, what),
+          (laid) => (laid ? [(laid as Laid).data.buffer] : []),
+        ).finally(tellEdges);
         break;
       }
       case 'march':

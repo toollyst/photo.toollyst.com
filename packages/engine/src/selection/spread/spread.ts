@@ -50,6 +50,8 @@ const TOLD = 0.5;
 /** Costs are whole numbers, this many to 1. */
 const UNIT = 1000;
 const LEAST = 1e-6;
+/** A way that costs more leads nowhere: no cell is so like the thing (−log of `LEAST`). */
+const LONGEST = 14;
 
 /** What a stroke took: which cells round it. */
 export type Taken = {
@@ -228,6 +230,19 @@ function likeness(
   return like;
 }
 
+/** What the edges of a ground make of its borders. */
+function bordersOf({ size, count, length, strength }: Ground) {
+  let square = 0;
+  for (const each of strength) square += each * each;
+  const edge = (2 * square) / Math.max(1, strength.length) + LEAST;
+  const middle = size.reduce((sum, each) => sum + each, 0) / count;
+  const each = (UNIT * BORDER) / 4 / Math.sqrt(middle);
+  const parting = Int32Array.from(strength, (strong, i) =>
+    Math.round(each * length[i] * Math.exp(-(strong ** 2) / edge)),
+  );
+  return { edge, middle, parting };
+}
+
 /** What the cheapest way from those held to each cell costs: over edges, and through cells unlike the thing (`like` below 0). */
 function waysFrom(
   { count, a, b, strength, start, borders }: Ground,
@@ -235,7 +250,7 @@ function waysFrom(
   like: Float32Array,
   edge: number,
 ): Float32Array {
-  const way = new Float32Array(count).fill(Number.POSITIVE_INFINITY);
+  const way = new Float32Array(count).fill(LONGEST);
   const heap = new Heap();
   for (let i = 0; i < count; i++) {
     if (!held[i]) continue;
@@ -278,6 +293,11 @@ export class Spread {
     told: Uint8Array;
     /** The mean of the square of an edge's strength, twice. */
     edge: number;
+    /** How large a cell is on average, and what parting two that meet costs. */
+    middle: number;
+    parting: Int32Array;
+    /** What went between its cells the last time (`minCut`): the next is about the same. */
+    flow: Int32Array;
   } | null = null;
 
   constructor(readonly seen: SeenPicture) {}
@@ -305,20 +325,19 @@ export class Spread {
         if (held[i]) told[i] = stroke.erase ? 2 : 1;
       }
     }
-    let square = 0;
-    if (!same) {
-      for (const each of ground.strength) square += each * each;
-    }
     this.kept = {
+      ...(same ?? bordersOf(ground)),
       ground,
       palette: same?.palette ?? paletteOf(ground),
       mask,
       selected: selectedOf(ground, mask),
       before,
       told,
-      edge:
-        same?.edge ??
-        (2 * square) / Math.max(1, ground.strength.length) + LEAST,
+      flow:
+        same?.flow ??
+        (kept
+          ? ground.carried(kept.ground, kept.flow)
+          : new Int32Array(ground.a.length)),
     };
     return this.kept;
   }
@@ -341,8 +360,12 @@ export class Spread {
     const cover = coverOf(ground, stroke, CORE);
     const brushed = coverOf(ground, stroke, 1);
     if (!cover || !brushed) return null;
-    const { count, size, a, b, length, strength } = ground;
-    const { palette, selected, told, edge } = this.on(ground, mask, before);
+    const { count, size, a, b } = ground;
+    const { palette, selected, told, edge, middle, parting, flow } = this.on(
+      ground,
+      mask,
+      before,
+    );
     const held = heldOf(cover, ground);
     const under = heldOf(brushed, ground);
     const erase = !!stroke.erase;
@@ -379,7 +402,6 @@ export class Spread {
     }
     const way = waysFrom(ground, held, like, Math.sqrt(edge));
 
-    const middle = size.reduce((sum, each) => sum + each, 0) / count;
     const leaning = new Int32Array(count);
     const most = 1 << 28;
     for (let i = 0; i < count; i++) {
@@ -405,16 +427,13 @@ export class Spread {
       );
     }
     const cost = new Int32Array(a.length);
-    const each = (UNIT * BORDER) / 4 / Math.sqrt(middle);
     for (let i = 0; i < a.length; i++) {
       // What it can't take has no say in where it ends.
       const both =
         (held[a[i]] || mayTake(a[i])) && (held[b[i]] || mayTake(b[i]));
-      if (!both) continue;
-      cost[i] = Math.round(
-        each * length[i] * Math.exp(-(strength[i] ** 2) / edge),
-      );
+      if (both) cost[i] = parting[i];
     }
-    return { ground, on: minCut(count, leaning, { a, b, cost }), stroke };
+    const on = minCut(leaning, ground.arcs, cost, flow);
+    return { ground, on, stroke };
   }
 }

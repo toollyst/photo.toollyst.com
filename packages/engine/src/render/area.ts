@@ -38,7 +38,7 @@ import { peopleMask, personIn } from '../selection/people';
 import { quickSelect } from '../selection/quick';
 import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
-import { laidUnder } from '../selection/spread/lay';
+import { type Laid, laidUnder } from '../selection/spread/lay';
 import { changeWithin } from '../selection/within';
 import type { Alpha } from '../style/alpha';
 import { APART, type Asker, lookingAt } from './answering';
@@ -125,6 +125,12 @@ export type AreaSources = {
    * is kept for the next time (`area-edge.ts`). Nothing is, left out.
    */
   picture?: string;
+  /** The same where `picture` is left out: what strokes took of it is kept all the same (`area-rub.ts`). */
+  rubbed?: string;
+  /** What the last stroke of these parts took, when it was found under the hand (`GivenRubs`). */
+  given?(
+    parts: AreaDraw['parts'],
+  ): Promise<Laid | null | undefined> | undefined;
   /** Whether it is still wanted: work on an edge is left when it isn't. */
   live?(): boolean;
   /** How much of what an edge is found again in is only noise, kept; left out: it is read each time. */
@@ -674,7 +680,7 @@ async function refinedArea(
     modify: changes.slice(0, -1),
   };
   // One in it, or drawn meanwhile, is worked out on its own: this one waits for it.
-  const own = { ...sources, picture: undefined };
+  const own = unkept(sources);
   const make = async () =>
     newEdgeWork(
       { width, height },
@@ -703,6 +709,15 @@ export async function areaAlpha(
 ): Promise<Mask> {
   const edge = await refinedArea(area, picture, sources);
   if (edge) return edge;
+  const { parts, modify = [], feather, invert } = area;
+  const last = parts[parts.length - 1]?.shape;
+  // Strokes just rubbed over it are bytes already: no canvas is made of them to be read again.
+  if (last && isRubbed(last) && !modify.length && !feather && !invert) {
+    performance.mark(AREA_DRAWN);
+    const { width, height } = picture;
+    const data = await rubbedMask(last, parts.slice(0, -1), picture, sources);
+    return { width, height, data };
+  }
   const canvas = await areaCanvas(area, picture, sources);
   const { width, height } = canvas;
   return { width, height, data: maskBytes(canvas) };
@@ -733,8 +748,7 @@ export async function areaEdge(
   const make = async () =>
     newEdgeWork(
       { width, height },
-      (await areaAlpha(first, picture, { ...sources, picture: undefined }))
-        .data,
+      (await areaAlpha(first, picture, unkept(sources))).data,
       own ?? {},
     );
   const use = async (work: EdgeWork) => ({
@@ -873,28 +887,44 @@ function liveShape(shape: AreaShape, self?: string): AreaShapeJob | null {
   }
 }
 
-/** Strokes that find what they are on (`quick`, `object`), over the parts before them. */
-async function rubbedOver(
-  shape: Exclude<Over<AreaShapeJob>, { kind: 'paint' }>,
+/** What an area is drawn from for an edge to be refined on: that keeps it itself. */
+const unkept = (sources: AreaSources): AreaSources => ({
+  ...sources,
+  picture: undefined,
+  rubbed: sources.picture ?? sources.rubbed,
+});
+
+type Rubbed = Exclude<Over<AreaShapeJob>, { kind: 'paint' }>;
+
+const isRubbed = (shape: AreaShapeJob): shape is Rubbed =>
+  isOver(shape) && shape.kind !== 'paint';
+
+/** Strokes that find what they are on (`quick`, `object`), over the parts before them: a byte a pixel. */
+async function rubbedMask(
+  shape: Rubbed,
   before: AreaDraw['parts'],
   picture: ImageBitmap,
   sources: AreaSources,
-): Promise<OffscreenCanvas> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const { width, height } = picture;
   const size = { width, height };
   const { data } = before.length
     ? alphaOf(await folded(before, picture, sources))
     : { data: new Uint8ClampedArray(width * height) };
-  const mask = new Uint8Array(data.buffer);
+  const mask = new Uint8Array(data.buffer as ArrayBuffer);
+  const name = sources.picture ?? sources.rubbed;
   const look =
-    sources.picture === undefined
-      ? null
-      : `${shape.kind} ${lookName(shape, sources.picture)}`;
+    name === undefined ? null : `${shape.kind} ${lookName(shape, name)}`;
   await rubbed(
     mask,
     size,
     shape.strokes,
-    { look, before, live: sources.live },
+    {
+      look,
+      before,
+      given: sources.given?.([...before, { op: 'add', shape }]),
+      live: sources.live,
+    },
     shape.kind === 'quick'
       ? spreading(() => pixelsOf(shape, picture, sources), size)
       : () => (strokes, selected) =>
@@ -921,7 +951,7 @@ async function rubbedOver(
             );
           }),
   );
-  return canvasOf({ data: mask, width, height });
+  return mask;
 }
 
 /**
@@ -944,7 +974,11 @@ async function folded(
             canvas: () => folded(before, picture, sources),
             name: areaNamed(before),
           })
-        : await rubbedOver(shape, before, picture, sources)
+        : canvasOf({
+            width: picture.width,
+            height: picture.height,
+            data: await rubbedMask(shape, before, picture, sources),
+          })
       : createCanvas(picture.width, picture.height)[0];
   const context = contextOf(canvas);
   for (const { op, shape } of parts.slice(over + 1)) {

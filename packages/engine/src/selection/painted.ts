@@ -30,6 +30,18 @@ function looksAlong(
   return { at, each };
 }
 
+/** Which of the screen's pixels have a look on the picture at all: from `from` up to `to`. */
+function onIt({ at, each }: { at: Int32Array; each: number }) {
+  const first = at.findIndex((pixel) => pixel >= 0);
+  if (first < 0) return { from: 0, to: 0 };
+  let last = at.length - 1;
+  while (at[last] < 0) last--;
+  return {
+    from: Math.floor(first / each),
+    to: Math.floor(last / each) + 1,
+  };
+}
+
 /** A mask of the picture, a byte a pixel, as a view shows it: a byte for each of the screen's pixels. */
 export function seenMask(
   mask: Uint8Array,
@@ -40,14 +52,17 @@ export function seenMask(
   const across = looksAlong(view.width, view.left, view.scaleX, width);
   const down = looksAlong(view.height, view.top, view.scaleY, height);
   const looks = across.each * down.each;
+  const columns = onIt(across);
+  const rows = onIt(down);
   const row = new Uint32Array(view.width);
-  for (let y = 0; y < view.height; y++) {
+  for (let y = rows.from; y < rows.to; y++) {
     row.fill(0);
     for (let j = 0; j < down.each; j++) {
       const line = down.at[y * down.each + j];
       if (line < 0) continue;
       const from = line * width;
-      for (let i = 0, k = 0; i < row.length; i++) {
+      let k = columns.from * across.each;
+      for (let i = columns.from; i < columns.to; i++) {
         for (const end = k + across.each; k < end; k++) {
           const column = across.at[k];
           if (column >= 0) row[i] += mask[from + column];
@@ -55,9 +70,28 @@ export function seenMask(
       }
     }
     const to = y * view.width;
-    for (let i = 0; i < row.length; i++) out[to + i] = row[i] / looks;
+    for (let i = columns.from; i < columns.to; i++)
+      out[to + i] = row[i] / looks;
   }
   return out;
+}
+
+/** The box round what of a mask is in at all; null for none. */
+function boxOf(mask: Uint8ClampedArray, { width, height }: Size) {
+  let [left, right, top, bottom] = [width, -1, -1, -1];
+  for (let y = 0; y < height; y++) {
+    const row = mask.subarray(y * width, (y + 1) * width);
+    let first = 0;
+    while (first < width && !row[first]) first++;
+    if (first === width) continue;
+    let last = width - 1;
+    while (!row[last]) last--;
+    left = Math.min(left, first);
+    right = Math.max(right, last);
+    if (top < 0) top = y;
+    bottom = y;
+  }
+  return right < 0 ? null : { left, top, right, bottom };
 }
 
 /**
@@ -67,27 +101,45 @@ export function seenMask(
  */
 export function paintOf(
   mask: Uint8ClampedArray,
-  { width, height }: Size,
+  size: Size,
   color: readonly [red: number, green: number, blue: number],
   reach: number,
 ): Uint8ClampedArray<ArrayBuffer> {
-  const [IN, OUT] = [1, 2];
-  const side = new Uint8Array(mask.length);
-  for (let i = 0; i < mask.length; i++) side[i] = mask[i] >= 128 ? IN : OUT;
-  const near = around(side, width, height, reach, reach);
-  const [red, green, blue] = color;
   const out = new Uint8ClampedArray(mask.length * 4);
-  for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
-    const ends = near[i] === (IN | OUT);
-    if (ends && side[i] === OUT) {
-      out.fill(255, p, p + 4);
-      continue;
+  const box = boxOf(mask, size);
+  if (!box) return out;
+  // Nothing is painted farther from it than the line is thick.
+  const [left, top] = [
+    Math.max(0, box.left - reach),
+    Math.max(0, box.top - reach),
+  ];
+  const width = Math.min(size.width, box.right + reach + 1) - left;
+  const height = Math.min(size.height, box.bottom + reach + 1) - top;
+  const [IN, OUT] = [1, 2];
+  const side = new Uint8Array(width * height);
+  for (let y = 0, i = 0; y < height; y++) {
+    let from = (top + y) * size.width + left;
+    for (let x = 0; x < width; x++, i++, from++) {
+      side[i] = mask[from] >= 128 ? IN : OUT;
     }
-    if (!mask[i]) continue;
-    out[p] = red;
-    out[p + 1] = green;
-    out[p + 2] = blue;
-    out[p + 3] = ends ? 255 : mask[i] * FILL;
+  }
+  const near = around(side, width, height, reach, reach);
+  // Its bytes as they lie in memory, four at once: these machines have the lowest first.
+  const paint = new Uint32Array(out.buffer);
+  const [red, green, blue] = color;
+  const tint = (blue << 16) | (green << 8) | red;
+  const fill = Uint32Array.from(
+    { length: 256 },
+    (_, value) => ((Math.round(value * FILL) << 24) | tint) >>> 0,
+  );
+  const line = ((255 << 24) | tint) >>> 0;
+  for (let y = 0, i = 0; y < height; y++) {
+    let at = (top + y) * size.width + left;
+    for (let x = 0; x < width; x++, i++, at++) {
+      const ends = near[i] === (IN | OUT);
+      if (ends) paint[at] = side[i] === OUT ? 0xffffffff : line;
+      else if (mask[at]) paint[at] = fill[mask[at]];
+    }
   }
   return out;
 }

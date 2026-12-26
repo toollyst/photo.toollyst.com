@@ -155,6 +155,8 @@ export type PaintJob = {
   reach: number;
   /** All of a mask's paint, small, on the surface's third canvas: for what of the picture is newly on the stage. */
   under?: Size;
+  /** On the canvas that shows, over what is on it: `shown` at once, as no other has to change with it. */
+  over?: boolean;
 };
 
 /**

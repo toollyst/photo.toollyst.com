@@ -28,6 +28,15 @@ type Ground = {
   name: string;
 };
 
+/** What a stroke on that is painted from. */
+const paintOf = ({ name, mask, strokes }: Ground, stroke: Stroke) => ({
+  kind: 'spread' as const,
+  name,
+  under: mask?.id ?? null,
+  before: strokes,
+  stroke,
+});
+
 /** What was let go of is shown this long (ms) at the most, when its line never comes. */
 const LONGEST = 8000;
 
@@ -84,6 +93,18 @@ export class SpreadAhead {
     this.turn = ground.catch((error: unknown) => console.warn(error));
     const made = await ground.catch(() => null);
     if (made && this.strokes === strokes && this.stroke) this.show(made);
+  }
+
+  /** What the stroke under the hand takes, as it is let go of; undefined when that isn't known here. */
+  found() {
+    const { ground, stroke, photoId } = this;
+    const reading = saysOf(photoId, 'color');
+    return ground && stroke && reading?.kept
+      ? renderEngine.selections.spreadLaid(
+          reading.kept,
+          paintOf(ground, stroke),
+        )
+      : undefined;
   }
 
   /** Called off: nothing of it shows. */
@@ -174,7 +195,7 @@ export class SpreadAhead {
     return this.ground;
   }
 
-  private show({ mask, strokes, name }: Ground) {
+  private show(ground: Ground) {
     const { photoId, stroke } = this;
     const kept = saysOf(photoId, 'color')?.kept;
     if (this.closed || !stroke || !kept) return;
@@ -182,15 +203,9 @@ export class SpreadAhead {
     paint({
       photoId,
       answer: kept,
-      what: {
-        kind: 'spread',
-        name,
-        under: mask?.id ?? null,
-        before: strokes,
-        stroke,
-      },
+      what: paintOf(ground, stroke),
       size: this.size(),
-      name: `${kept.id} ${name} ${this.moves}`,
+      name: `${kept.id} ${ground.name} ${this.moves}`,
     });
   }
 }

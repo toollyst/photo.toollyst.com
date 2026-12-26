@@ -1,4 +1,5 @@
 import type { Pixels } from '../../core/palette';
+import type { Steps } from '../edging/plane';
 import {
   type Borders,
   CHANNELS,
@@ -7,7 +8,9 @@ import {
   meetingAcross,
   seenSize,
   type Tile,
+  tileAhead,
 } from './cells';
+import { type Arcs, arcsOf } from './min-cut';
 import type { Span } from './strokes';
 
 /*
@@ -27,20 +30,36 @@ export class SeenPicture {
   constructor(readonly pixels: Pixels) {}
 
   tile(grain: Grain, tx: number, ty: number): Tile {
-    const key = `${grain.cell} ${tx} ${ty}`;
-    let tile = this.tiles.get(key);
-    if (!tile) {
-      tile = makeTile(this.pixels, grain, tx, ty);
-      this.tiles.set(key, tile);
-      // Its colors, borders and rims take about as much as a fourth of its pixels.
-      this.bytes += tile.labels.length * 1.25;
-    }
+    return (
+      this.tiles.get(`${grain.cell} ${tx} ${ty}`) ??
+      this.keep(makeTile(this.pixels, grain, tx, ty), grain, tx, ty)
+    );
+  }
+
+  /** Makes a tile ahead, in steps, unless it is there by then. */
+  *ahead(grain: Grain, tx: number, ty: number): Steps<void> {
+    if (this.has(grain, tx, ty)) return;
+    const tile = yield* tileAhead(this.pixels, grain, tx, ty);
+    if (!this.has(grain, tx, ty)) this.keep(tile, grain, tx, ty);
+  }
+
+  private keep(tile: Tile, grain: Grain, tx: number, ty: number): Tile {
+    this.tiles.set(`${grain.cell} ${tx} ${ty}`, tile);
+    // Its colors, borders and rims take about as much as a fourth of its pixels.
+    this.bytes += tile.labels.length * 1.25;
     return tile;
   }
 
   /** Whether a tile is made already. */
   has = (grain: Grain, tx: number, ty: number) =>
     this.tiles.has(`${grain.cell} ${tx} ${ty}`);
+
+  /** Makes what is not made yet of a tile's borders with those beside it, where both are there. */
+  meet(grain: Grain, tx: number, ty: number) {
+    if (!this.has(grain, tx, ty)) return;
+    if (this.has(grain, tx + 1, ty)) this.meeting(grain, tx, ty, false);
+    if (this.has(grain, tx, ty + 1)) this.meeting(grain, tx, ty, true);
+  }
 
   meeting(grain: Grain, tx: number, ty: number, below: boolean): Borders {
     const key = `${grain.cell} ${tx} ${ty} ${below}`;
@@ -105,6 +124,10 @@ export class Ground {
   /** Of each cell, the numbers of its borders: those from `start[cell]` up to the next cell's. */
   readonly start: Int32Array;
   readonly borders: Int32Array;
+  /** The same as the arcs of a graph, to be cut. */
+  readonly arcs: Arcs;
+  /** Where the borders of each tile, and those between two, begin among all (`carried`). */
+  private readonly places = new Map<string, { at: number; count: number }>();
 
   constructor(
     readonly seen: SeenPicture,
@@ -136,7 +159,12 @@ export class Ground {
     this.x = new Float32Array(this.count);
     this.y = new Float32Array(this.count);
 
-    const parts: { from: number; to: number; borders: Borders }[] = [];
+    const parts: {
+      name: string;
+      from: number;
+      to: number;
+      borders: Borders;
+    }[] = [];
     all.forEach((tile, i) => {
       const from = this.first[i];
       this.size.set(tile.size, from);
@@ -149,14 +177,17 @@ export class Ground {
         this.y[from + k] =
           ty * side * pixel + (Math.floor(k / along) + 0.5) * cell;
       }
-      parts.push({ from, to: from, borders: tile.borders });
+      const name = `${tx} ${ty}`;
+      parts.push({ name, from, to: from, borders: tile.borders });
       if (tx + 1 < right) {
         const borders = seen.meeting(grain, tx, ty, false);
-        parts.push({ from, to: this.first[i + 1], borders });
+        const to = this.first[i + 1];
+        parts.push({ name: `${name} right`, from, to, borders });
       }
       if (ty + 1 < bottom) {
         const borders = seen.meeting(grain, tx, ty, true);
-        parts.push({ from, to: this.first[i + across], borders });
+        const to = this.first[i + across];
+        parts.push({ name: `${name} below`, from, to, borders });
       }
     });
 
@@ -166,8 +197,9 @@ export class Ground {
     this.length = new Float32Array(pairs);
     this.strength = new Float32Array(pairs);
     let at = 0;
-    for (const { from, to, borders } of parts) {
+    for (const { name, from, to, borders } of parts) {
       const { a, b, length, strength } = borders;
+      this.places.set(name, { at, count: a.length });
       for (let i = 0; i < a.length; i++, at++) {
         this.a[at] = from + a[i];
         this.b[at] = to + b[i];
@@ -175,6 +207,7 @@ export class Ground {
         this.strength[at] = strength[i] / length[i];
       }
     }
+    this.arcs = arcsOf(this.count, this.a, this.b);
     this.start = new Int32Array(this.count + 1);
     for (let i = 0; i < pairs; i++) {
       this.start[this.a[i] + 1]++;
@@ -189,8 +222,29 @@ export class Ground {
     }
   }
 
-  /** Goes over its tiles: each, the number of its first cell, and where it is in `span`. */
-  *each(): Generator<{ tile: Tile; from: number; left: number; top: number }> {
+  /** What each border of another ground had, for the same ones here; 0 for those that are new. */
+  carried(from: Ground, had: Int32Array): Int32Array {
+    const out = new Int32Array(this.a.length);
+    if (from.seen !== this.seen || from.grain.cell !== this.grain.cell) {
+      return out;
+    }
+    for (const [name, { at, count }] of this.places) {
+      const before = from.places.get(name);
+      if (before) {
+        out.set(had.subarray(before.at, before.at + count), at);
+      }
+    }
+    return out;
+  }
+
+  /** Goes over its tiles: each, which it is of those in the box, the number of its first cell, and where it is in `span`. */
+  *each(): Generator<{
+    tile: Tile;
+    index: number;
+    from: number;
+    left: number;
+    top: number;
+  }> {
     const { left, top, right, bottom } = this.tiles;
     const { side } = this.grain;
     let i = 0;
@@ -198,6 +252,7 @@ export class Ground {
       for (let tx = left; tx < right; tx++, i++) {
         yield {
           tile: this.seen.tile(this.grain, tx, ty),
+          index: i,
           from: this.first[i],
           left: tx * side - this.span.left,
           top: ty * side - this.span.top,

@@ -8,12 +8,14 @@ import type { EdgeView, MaskLevels } from '../selection/edge';
 import { paintedBuffers } from '../selection/edging/handed';
 import type { PhotoNoise } from '../selection/edging/noise';
 import type { SeenAt } from '../selection/edging/seen-at';
+import type { Laid } from '../selection/spread/lay';
 import type { SpreadStroke } from '../selection/spread/strokes';
 import type { EdgePaintJob, EdgeShown } from '../selection-worker/edging';
 import type {
   SelectionWorkerMessage,
   SelectionWorkerRequest,
 } from '../selection-worker/protocol';
+import type { SpreadPaint } from '../selection-worker/rubbing';
 import type { WireAsk } from '../selection-worker/wires';
 import type {
   AreaDraw,
@@ -438,6 +440,19 @@ export class Selections {
   /** Has ready, off the window, what a stroke rubbed from there on is found by (`Paint`, `spread`). */
   spreadReady({ id: answer }: KeptAnswer, stroke: SpreadStroke) {
     this.post('counting', { type: 'spread-ready', answer, stroke });
+  }
+
+  /** What a stroke let go of takes, by what painted it under the hand: null, nothing. */
+  spreadLaid(
+    { id: answer }: KeptAnswer,
+    what: SpreadPaint,
+  ): Promise<Laid | null> {
+    return this.ask('counting', (id) => ({
+      type: 'spread-laid',
+      id,
+      answer,
+      what,
+    }));
   }
 
   /** Two canvases (handed over: the page only places them) to paint on. */

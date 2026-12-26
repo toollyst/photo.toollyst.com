@@ -35,16 +35,17 @@ export function breather(): () => Promise<void> {
   };
 }
 
-/** Takes the steps, with a breath whenever they took a while; `live` says whether they are still wanted. */
+/** Takes the steps, with a breath whenever they took a while (`piece`, ms); `live` says whether they are still wanted. */
 export async function taken<Result>(
   steps: Steps<Result>,
   live: () => boolean = () => true,
+  piece = PIECE_MS,
 ): Promise<Result> {
   let since = performance.now();
   for (;;) {
     const { done, value } = steps.next();
     if (done) return value;
-    if (performance.now() - since < PIECE_MS) continue;
+    if (performance.now() - since < piece) continue;
     await breath();
     if (!live()) throw new Error('Something else is wanted by now.');
     since = performance.now();

@@ -1,5 +1,5 @@
 import { type By, screenRatio } from '@photo/editor';
-import type { EdgeView, Size } from '@photo/engine';
+import { type EdgeView, type Size, sameData } from '@photo/engine';
 
 import {
   type Geometry,
@@ -28,7 +28,11 @@ export type Over = {
 };
 
 /** What a canvas was drawn for, and where it is. */
-type Drawn = Pick<Over, 'name' | 'size' | 'by'> & { place: Place };
+type Drawn = Pick<Over, 'name' | 'size' | 'by'> & {
+  place: Place;
+  /** The view it was drawn for, as text. */
+  edge: string;
+};
 
 /** `near`: there, but drawn roughly while the hand moves. */
 export type OverState = 'none' | 'away' | 'coming' | 'near' | 'there';
@@ -38,7 +42,8 @@ type Drawing<Wanted> = {
    * Draws it for a view on canvas `on` (0 or 1): true once it is there,
    * false when it can't be any more; 'rough' when it had to be quick, and is
    * asked for again as `rested`, once nothing else was wanted for a moment:
-   * that is aborted when something is.
+   * that is aborted when something is. `over`: that canvas shows, and it is
+   * drawn over what is on it (`goesOn`): no frame is waited for.
    */
   draw: (
     on: number,
@@ -46,6 +51,7 @@ type Drawing<Wanted> = {
     view: EdgeView,
     ratio: number,
     rested: AbortSignal | null,
+    over: boolean,
   ) => Promise<boolean | 'rough'>;
   /** What is wanted is there. */
   shown?: (wanted: Wanted) => void;
@@ -53,6 +59,12 @@ type Drawing<Wanted> = {
   say: (state: OverState) => void;
   /** Whether what another came after meanwhile is shown all the same: the hand is followed, a little behind. */
   late?: (wanted: Wanted) => boolean;
+  /**
+   * Whether it goes on from what shows, as a stroke under the hand does:
+   * drawn for the same place, it is drawn over that on its own canvas, and
+   * seen as soon as the worker is done, not once the window heard of it.
+   */
+  goesOn?: (wanted: Wanted, shown: string) => boolean;
 };
 
 /**
@@ -198,7 +210,9 @@ export class OverPicture<Wanted extends Over> {
   ) {
     this.busy = true;
     this.rested = rested;
-    const on = this.front === 0 ? 1 : 0;
+    const { front } = this;
+    const over = front !== null && !rested && this.goesOn(wanted, view);
+    const on = over ? front : front === 0 ? 1 : 0;
     const { signal } = rested ?? { signal: null };
     const drawing = this.drawing.draw(
       on,
@@ -206,6 +220,7 @@ export class OverPicture<Wanted extends Over> {
       view.edge,
       view.ratio,
       signal,
+      over,
     );
     // Left for what the hand wants now, it isn't waited for: that is drawn
     // after it, on the same canvas, which doesn't show.
@@ -225,7 +240,13 @@ export class OverPicture<Wanted extends Over> {
       (now.name === wanted.name || this.drawing.late?.(wanted))
     ) {
       const { name: which, size, by } = wanted;
-      this.drawn[on] = { name: which, size, by, place: view.place };
+      this.drawn[on] = {
+        name: which,
+        size,
+        by,
+        place: view.place,
+        edge: JSON.stringify(view.edge),
+      };
       this.lay(on);
       this.canvases[on].style.opacity = '1';
       this.canvases[1 - on].style.opacity = '0';
@@ -237,6 +258,18 @@ export class OverPicture<Wanted extends Over> {
     // What came meanwhile.
     this.place();
     if (this.rough && !this.busy) this.rest();
+  }
+
+  /** Whether what shows can be drawn over with this: it is of the same, and the canvas is where it is to be. */
+  private goesOn(wanted: Wanted, { place, edge }: PlacedView): boolean {
+    const shown = this.front === null ? null : this.drawn[this.front];
+    return (
+      !!shown &&
+      shown.edge === JSON.stringify(edge) &&
+      sameData(shown.place, place) &&
+      sameData(shown.by, wanted.by) &&
+      !!this.drawing.goesOn?.(wanted, shown.name)
+    );
   }
 
   /** Draws what was drawn roughly as it is, unless something else is wanted by then. */

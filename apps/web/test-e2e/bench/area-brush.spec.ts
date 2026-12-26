@@ -124,38 +124,102 @@ const setSize = async (page: Page, pixels: number) => {
   await field.blur();
 };
 
-/** Notes when each move came, and when a paint that was asked for after it was seen. */
-const watchPaint = (page: Page) =>
-  page.evaluate(() => {
-    const host = window as unknown as { __late: number[] };
+/**
+ * Notes how long after a move what it takes is painted: by the paint said to
+ * be there, with the next frame of the page; or, `byPixels`, where the paint
+ * changed, by its own pixels as a frame has them (which costs the page some
+ * ms a frame, so it is looked at apart).
+ */
+const watchPaint = (page: Page, byPixels: boolean) =>
+  page.evaluate((byPixels) => {
+    const host = window as unknown as {
+      __late: number[];
+      __watching?: AbortController;
+    };
     host.__late = [];
-    const box = document.querySelector(
+    host.__watching?.abort();
+    host.__watching = new AbortController();
+    const { signal } = host.__watching;
+    const box = document.querySelector<HTMLElement>(
       '[data-stage] [data-painted]:not([inert] *)',
     );
     if (!box) throw new Error('Nothing is painted on.');
-    let from = 0;
+    let moved = 0;
     window.addEventListener(
       'pointermove',
       () => {
-        from ||= performance.now();
+        // By its pixels, one that changed nothing is not waited for: the next is another.
+        moved = byPixels || !moved ? performance.now() : moved;
       },
-      true,
+      { capture: true, signal },
     );
-    new MutationObserver((changes) => {
-      const shown = changes.some(
-        ({ target }) =>
-          target instanceof HTMLCanvasElement && target.style.opacity === '1',
-      );
-      if (!shown || !from) return;
-      const began = from;
-      from = 0;
-      requestAnimationFrame(() => host.__late.push(performance.now() - began));
-    }).observe(box, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['style'],
+    if (!byPixels) {
+      const observer = new MutationObserver(() => {
+        if (!moved || !/^(near|there)$/.test(box.dataset.painted ?? '')) return;
+        const began = moved;
+        moved = 0;
+        requestAnimationFrame(() =>
+          host.__late.push(performance.now() - began),
+        );
+      });
+      observer.observe(box, {
+        attributes: true,
+        attributeFilter: ['data-painted'],
+      });
+      signal.addEventListener('abort', () => observer.disconnect());
+      return;
+    }
+    const small = new OffscreenCanvas(48, 32).getContext('2d', {
+      willReadFrequently: true,
     });
-  });
+    let last = '';
+    const look = () => {
+      if (signal.aborted) return;
+      const shown = [...box.querySelectorAll('canvas')].find(
+        (canvas) => canvas.style.opacity === '1',
+      );
+      if (shown && small) {
+        small.clearRect(0, 0, 48, 32);
+        small.drawImage(shown, 0, 0, 48, 32);
+        const now = small.getImageData(0, 0, 48, 32).data.join();
+        if (now !== last && moved) {
+          host.__late.push(performance.now() - moved);
+          moved = 0;
+        }
+        last = now;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, byPixels);
+
+const STEPS = 60;
+
+/** Moves the hand on, each time once what the last took is painted (or it is told that nothing new is); how late each was, ms. */
+async function strokeOn(page: Page, from: XY, to: XY, wait: number) {
+  for (let i = 1; i <= STEPS; i++) {
+    const before = await page.evaluate(
+      () => (window as unknown as { __late: number[] }).__late.length,
+    );
+    await page.mouse.move(
+      from[0] + ((to[0] - from[0]) * i) / STEPS,
+      from[1] + ((to[1] - from[1]) * i) / STEPS,
+    );
+    await page
+      .waitForFunction(
+        (before) =>
+          (window as unknown as { __late: number[] }).__late.length > before,
+        before,
+        { timeout: wait },
+      )
+      .catch(() => undefined);
+  }
+  return page.evaluate(() =>
+    [...(window as unknown as { __late: number[] }).__late].sort(
+      (a, b) => a - b,
+    ),
+  );
+}
 
 test('a stroke follows the hand, and its line comes, on 24 MP', async ({
   page,
@@ -208,35 +272,12 @@ test('a stroke follows the hand, and its line comes, on 24 MP', async ({
     );
     await page.mouse.move(...from);
     await page.waitForTimeout(700);
-    await watchPaint(page);
+    await watchPaint(page, false);
     await page.mouse.down();
     const first = await page.evaluate(() => performance.now());
-    await expect(paintedOn(page)).toHaveAttribute('data-painted', 'there');
+    await expect(paintedOn(page)).toHaveAttribute('data-painted', /near|there/);
     const began = (await page.evaluate(() => performance.now())) - first;
-    const STEPS = 60;
-    for (let i = 1; i <= STEPS; i++) {
-      const before = await page.evaluate(
-        () => (window as unknown as { __late: number[] }).__late.length,
-      );
-      await page.mouse.move(
-        from[0] + ((to[0] - from[0]) * i) / STEPS,
-        from[1] + ((to[1] - from[1]) * i) / STEPS,
-      );
-      await page
-        .waitForFunction(
-          (before) =>
-            (window as unknown as { __late: number[] }).__late.length > before,
-          before,
-          { timeout: 1500 },
-        )
-        // Less than a point's way on: nothing new to paint.
-        .catch(() => undefined);
-    }
-    const late = await page.evaluate(() =>
-      [...(window as unknown as { __late: number[] }).__late].sort(
-        (a, b) => a - b,
-      ),
-    );
+    const late = await strokeOn(page, from, to, 1500);
     const up = await page.evaluate(() => performance.now());
     await page.mouse.up();
     await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'there');
@@ -253,6 +294,25 @@ test('a stroke follows the hand, and its line comes, on 24 MP', async ({
     expect.soft(as.within, what).toBeGreaterThanOrEqual(0.95);
     await page.keyboard.press('ControlOrMeta+d');
     await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'none');
+  }
+
+  // The same by what the screen has: a small brush over the pear, which it takes bit by bit.
+  await setSize(page, 80);
+  const [from, to] = await Promise.all([
+    onScreen(page, SIZE, [1300, 1500]),
+    onScreen(page, SIZE, [2900, 2700]),
+  ]);
+  for (const byPixels of [false, true]) {
+    await page.mouse.move(...from);
+    await page.waitForTimeout(700);
+    await watchPaint(page, byPixels);
+    await page.mouse.down();
+    const seen = await strokeOn(page, from, to, 120);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    console.log(
+      `S-25 24 MP across the large one with a brush of 80 px${byPixels ? ', by its pixels' : ''}: ${seen.length} paints, median ${share(seen, 0.5).toFixed(0)}, 95% ${share(seen, 0.95).toFixed(0)} ms`,
+    );
   }
 
   await setSize(page, 15);

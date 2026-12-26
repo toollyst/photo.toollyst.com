@@ -3,6 +3,7 @@ import type { LayerScene, RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
 import type { Answering } from './answering';
+import type { GivenRubs } from './area-rub';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import type { Pace } from './part-pace';
 import type {
@@ -139,6 +140,8 @@ export type PhotoState = {
   /** Whether the screen asks for its pictures, once that is known, and what goes on once it took one (`first-picture.ts`). */
   asked?: boolean;
   taken?: (() => void) | null;
+  /** What strokes that select took, found under the hand by the selection worker (`areaRubbed`). */
+  rubs?: GivenRubs;
   revision: number;
   /** The run (its revision) a download waits for: nothing is drawn in it for the screen alone. */
   hurried?: number;

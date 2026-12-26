@@ -3,7 +3,7 @@ import type { AreaAnswer } from '../selection/answers';
 import { areaAnswer, handedOver } from './answers';
 import { areaBytes, areaEdgeBytes, edgeBuffers, leaveArea } from './area-bytes';
 import { setAsset } from './assets';
-import { areaFile, areaMeasured, bake } from './bake';
+import { areaFile, areaMeasured, areaRubbed, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
@@ -286,6 +286,9 @@ scope.onmessage = ({ data }) => {
       break;
     case 'area-leave':
       leaveArea(data.photoId, data.of);
+      break;
+    case 'area-rubbed':
+      areaRubbed(photoFor(data.photoId), data.area, data.came);
       break;
     case 'area-edge':
       void reply(

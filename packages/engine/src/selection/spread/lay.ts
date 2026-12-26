@@ -1,8 +1,10 @@
 import type { Pixels } from '../../core/palette';
 import type { Size } from '../../core/types';
-import { seenSize } from './cells';
+import type { EdgeView } from '../edge';
+import { seenSize, type Tile } from './cells';
 import type { Taken } from './spread';
 import {
+  brushOf,
   CORE,
   markStroke,
   type Span,
@@ -224,16 +226,80 @@ function softened({ data, ...span }: Laid): Laid {
   return { ...span, data: out };
 }
 
-/** What a stroke took as it was found: pixels of the copy it looked at (`Grain.pixel` of the picture's to one), the brush's middle always in. */
-export function copyOf(taken: Taken): Laid | null {
-  const { ground, stroke } = taken;
-  const laid = onCopy(taken);
-  if (!laid) return null;
-  markStroke(stroke, ground.seen.pixels, ground.grain.pixel, laid, laid.data, {
-    part: CORE,
-  });
-  for (let i = 0; i < laid.data.length; i++) laid.data[i] *= 255;
-  return laid;
+/**
+ * What a stroke took as a view shows it while it still goes on: a byte for
+ * each of the screen's pixels, by the cell under its middle, the brush's
+ * middle always in. Not yet refined to the picture's own pixels, and what it
+ * costs is the screen's size.
+ */
+export function roughOf(
+  { ground, on, stroke }: Taken,
+  view: EdgeView,
+): Uint8ClampedArray<ArrayBuffer> {
+  const { width, height, left, top, scaleX, scaleY } = view;
+  const out = new Uint8ClampedArray(width * height);
+  const { grain, span, tiles, seen } = ground;
+  const { side } = grain;
+  const across = tiles.right - tiles.left;
+  /** Which pixel of the copy, from the ground's corner, is under each along one side; −1: none. */
+  const along = (
+    count: number,
+    start: number,
+    scale: number,
+    [from, to]: number[],
+  ) =>
+    Int32Array.from({ length: count }, (_, i) => {
+      const at = Math.floor((i + 0.5 - start) / (scale * grain.pixel));
+      return at >= from && at < to ? at - from : -1;
+    });
+  const columns = along(width, left, scaleX, [span.left, span.right]);
+  const rows = along(height, top, scaleY, [span.top, span.bottom]);
+  /** The tiles with anything taken, by where they are in the ground's box. */
+  const all: ({ from: number } & Pick<Tile, 'labels' | 'width'>)[] = [];
+  for (const { tile, index, from } of ground.each()) {
+    if (on.subarray(from, from + tile.count).includes(1)) {
+      all[index] = { from, labels: tile.labels, width: tile.width };
+    }
+  }
+  /** By column, which tile along it is on (−1: none), and where in that. */
+  const tileAt = columns.map((at) => (at < 0 ? -1 : Math.floor(at / side)));
+  const inTile = columns.map((at) => (at < 0 ? 0 : at % side));
+  for (let y = 0; y < height; y++) {
+    const row = rows[y];
+    if (row < 0) continue;
+    const line = Math.floor(row / side) * across;
+    const down = row % side;
+    const to = y * width;
+    for (let x = 0; x < width; ) {
+      const at = tileAt[x];
+      if (at < 0) {
+        x++;
+        continue;
+      }
+      const tile = all[line + at];
+      if (!tile) {
+        while (x < width && tileAt[x] === at) x++;
+        continue;
+      }
+      const { from, labels, width: wide } = tile;
+      for (const cells = down * wide; x < width && tileAt[x] === at; x++) {
+        if (on[from + labels[cells + inTile[x]]]) out[to + x] = 255;
+      }
+    }
+  }
+  // The stroke as it lies on the view.
+  const picture = seen.pixels;
+  const shown = {
+    points: stroke.points.map((value, i) =>
+      i % 2
+        ? (value * picture.height * scaleY + top) / height
+        : (value * picture.width * scaleX + left) / width,
+    ),
+    size: (100 * brushOf(stroke, picture) * scaleX) / Math.min(width, height),
+  };
+  const box = { left: 0, top: 0, right: width, bottom: height };
+  markStroke(shown, view, 1, box, out, { part: CORE, value: 255 });
+  return out;
 }
 
 /** What a stroke took, in the picture's own pixels, the brush's middle always in; null when nothing. */

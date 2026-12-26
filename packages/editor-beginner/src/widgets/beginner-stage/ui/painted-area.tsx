@@ -60,7 +60,7 @@ export function PaintedArea({
       surface = renderEngine.selections.paintSurface(canvases);
       const own = surface;
       return {
-        draw: async (on, { answer, what, size }, edge, ratio, rested) => {
+        draw: async (on, { answer, what, size }, edge, ratio, rested, over) => {
           // A stroke under the hand: roughly as it goes, as it will be once it rests.
           const rough = what.kind === 'spread' && !rested;
           const drawn = await own.paint(on, answer, {
@@ -71,6 +71,7 @@ export function PaintedArea({
             color: getComputedStyle(element).color,
             depth: depthColorsOf(element),
             reach: Math.max(1, Math.round(REACH * ratio)),
+            over,
           });
           return drawn && rough ? 'rough' : drawn;
         },
@@ -78,6 +79,7 @@ export function PaintedArea({
           element.dataset.painted = state;
         },
         late: () => true,
+        goesOn: ({ what }) => what.kind === 'spread',
       };
     });
     over.current = made;

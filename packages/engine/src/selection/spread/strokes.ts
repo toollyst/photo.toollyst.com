@@ -56,7 +56,7 @@ export function markStroke(
   size: { width: number; height: number },
   pixel: number,
   span: Span,
-  into: Uint8Array,
+  into: Uint8Array | Uint8ClampedArray,
   { part = 1, value = 1 } = {},
 ) {
   const { points } = stroke;

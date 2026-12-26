@@ -71,7 +71,7 @@ export async function rubbed(
   mask: Uint8Array,
   size: Size,
   strokes: readonly SpreadStroke[],
-  { look, before, live }: Look,
+  { look, before, given, live }: Look,
   take: (kept: { spread: Spread | null }) => TakeStroke,
 ): Promise<void> {
   const kept = rubs.of(look);
@@ -83,7 +83,9 @@ export async function rubbed(
       const key = keys[i + 2];
       let laid = kept.laid.get(key);
       if (laid === undefined) {
-        laid = await takes(strokes.slice(0, i + 1), mask);
+        if (given && i === strokes.length - 1) laid = await given;
+        if (laid === undefined)
+          laid = await takes(strokes.slice(0, i + 1), mask);
         kept.laid.set(key, laid);
       }
       if (laid) layOn(mask, size, laid, !!strokes[i].erase);
@@ -98,6 +100,8 @@ export async function rubbed(
 export type Look = {
   look: string | null;
   before: unknown;
+  /** What the last of them took, found already under the hand (`GivenRubs`). */
+  given?: Promise<Laid | null | undefined>;
   /** Whether it is still wanted. */
   live?(): boolean;
 };
@@ -114,3 +118,45 @@ export const spreading =
     const taken = kept.spread.take(mask, before, strokes[strokes.length - 1]);
     return taken && laidOf(taken);
   };
+
+/** As many as are waited for or not asked about yet: the last ones. */
+const GIVEN = 4;
+
+type Coming = {
+  laid: Promise<Laid | null | undefined>;
+  give: (laid?: Laid | null) => void;
+};
+
+/**
+ * What the last stroke of areas took, as the selection worker found it while
+ * it was under the hand, by the name of all it was found by: said to be on
+ * its way as the stroke is let go of, so it isn't worked out here as well.
+ */
+export class GivenRubs {
+  private readonly coming = new Map<string, Coming>();
+
+  /** It is on its way: who asks for it waits. */
+  expect(name: string) {
+    let give: Coming['give'] = () => undefined;
+    const laid = new Promise<Laid | null | undefined>((resolve) => {
+      give = resolve;
+    });
+    this.coming.get(name)?.give();
+    this.coming.delete(name);
+    this.coming.set(name, { laid, give });
+    if (this.coming.size > GIVEN) {
+      const [[first, { give: leave }]] = this.coming;
+      leave();
+      this.coming.delete(first);
+    }
+  }
+
+  /** Here it is (null: it took nothing), or left out, it won't come: worked out here then. */
+  give(name: string, laid?: Laid | null) {
+    this.coming.get(name)?.give(laid);
+  }
+
+  of(name: string) {
+    return this.coming.get(name)?.laid;
+  }
+}

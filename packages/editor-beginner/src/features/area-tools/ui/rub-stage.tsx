@@ -141,16 +141,19 @@ export function RubStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
             spreads ? 0 : soft,
           );
           show(current.now);
+          if (spreads && there) ahead.current?.near(current.now);
         },
         end: (done) => {
           const now = stroke.current?.now;
           stroke.current = null;
           paintLive(photoId, null);
           if (!done || !now) return ahead.current?.off();
+          const found = spreads && there ? ahead.current?.found() : undefined;
           const made = brushSelection(
             photoId,
             spreads ? 'quick' : 'paint',
             now,
+            found,
           );
           if (spreads && there) void ahead.current?.drop(made);
           else showUntil(photoId, now, made);

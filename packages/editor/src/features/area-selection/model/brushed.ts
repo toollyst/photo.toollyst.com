@@ -17,7 +17,7 @@ import {
   type Stroke,
 } from '@photo/engine';
 
-import { photoPorts, usePhotoStore } from '../../../entities/photo';
+import { areaRubbed, photoPorts, usePhotoStore } from '../../../entities/photo';
 import { heldTool } from '../../../shared/tools';
 import { pickByHand } from './by-hand';
 import { findFlow } from './find';
@@ -130,6 +130,8 @@ export async function brushSelection(
   photoId: string,
   brush: SelectBrush,
   stroke: Stroke,
+  /** What it takes, when it was found while it was under the hand. */
+  found?: Parameters<typeof areaRubbed>[1],
 ): Promise<void> {
   if (maskHeld(photoId)) {
     if (brush !== 'paint') return findInMask(photoId, brush, stroke);
@@ -138,7 +140,8 @@ export async function brushSelection(
     return;
   }
   if (brush === 'object') return findUnder(photoId, stroke);
-  pickByHand(photoId, (photo) =>
+  const made = pickByHand(photoId, (photo) =>
     brushArea(photo, { brush, strokes: [stroke] }),
   );
+  if (made && found) areaRubbed(photoId, found);
 }

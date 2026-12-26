@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { minCut } from '../../../src/selection/spread/min-cut';
+import { arcsOf, minCut } from '../../../src/selection/spread/min-cut';
 
 /** Numbers that look random and are the same each time. */
 function numbers(seed: number) {
@@ -26,6 +26,9 @@ function costOf(on: ArrayLike<number>, lean: Int32Array, links: Links) {
   return sum;
 }
 
+const cut = (lean: Int32Array, { a, b, cost }: Links, flow?: Int32Array) =>
+  minCut(lean, arcsOf(lean.length, a, b), cost, flow);
+
 describe('the cheapest cut', () => {
   it('is no dearer than any other way to part them', () => {
     const next = numbers(7);
@@ -50,7 +53,35 @@ describe('the cheapest cut', () => {
         const on = Array.from({ length: count }, (_, i) => (way >> i) & 1);
         least = Math.min(least, costOf(on, lean, links));
       }
-      expect(costOf(minCut(count, lean, links), lean, links)).toBe(least);
+      expect(costOf(cut(lean, links), lean, links)).toBe(least);
+    }
+  });
+
+  it('going on from what went before is what it is from the start', () => {
+    const next = numbers(11);
+    const side = 24;
+    const pairs: [number, number][] = [];
+    for (let p = 0; p < side * side; p++) {
+      if ((p + 1) % side) pairs.push([p, p + 1]);
+      if (p + side < side * side) pairs.push([p + side, p]);
+    }
+    const [a, b] = [0, 1].map((k) => Int32Array.from(pairs, (pair) => pair[k]));
+    const cost = Int32Array.from(pairs, () => Math.floor(next() * 40));
+    const lean = Int32Array.from({ length: side * side }, () =>
+      Math.round((next() - 0.5) * 90),
+    );
+    const flow = new Int32Array(pairs.length);
+    for (let round = 0; round < 60; round++) {
+      const on = cut(lean, { a, b, cost }, flow);
+      expect(on).toEqual(cut(lean, { a, b, cost }));
+      // What is asked next is a little else, now and then altogether.
+      const much = round % 20 === 19 ? 1 : 0.06;
+      for (let i = 0; i < lean.length; i++) {
+        if (next() < much) lean[i] = Math.round((next() - 0.5) * 90);
+      }
+      for (let i = 0; i < cost.length; i++) {
+        if (next() < much / 4) cost[i] = Math.floor(next() * 40);
+      }
     }
   });
 
@@ -67,7 +98,7 @@ describe('the cheapest cut', () => {
         if (y + 1 < side) pairs.push([p, p + side, 300]);
       }
     }
-    const on = minCut(side * side, lean, {
+    const on = cut(lean, {
       a: Int32Array.from(pairs, ([a]) => a),
       b: Int32Array.from(pairs, ([, b]) => b),
       cost: Int32Array.from(pairs, ([, , cost]) => cost),

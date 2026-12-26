@@ -241,6 +241,16 @@ export async function areaEdge(
   );
 }
 
+/** What the last stroke of the photo's selection took was found under the hand already: the render worker is given that. */
+export function areaRubbed(
+  photoId: string,
+  found: Parameters<typeof renderEngine.areaRubbed>[2],
+) {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const job = photo && areaJob(photo);
+  if (job) renderEngine.areaRubbed(photoId, areaAsked(photoId, job), found);
+}
+
 /** What the photo's picture says of a place on it (`renderEngine.answer`), as it is calculated now. */
 export async function areaAnswer(
   photoId: string,

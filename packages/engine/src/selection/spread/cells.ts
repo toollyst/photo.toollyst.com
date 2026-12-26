@@ -1,5 +1,6 @@
 import { toLinear } from '../../core/color-space';
 import type { Pixels } from '../../core/palette';
+import { finish, type Steps } from '../edging/plane';
 
 /*
  * A picture in small cells that follow its edges, for a brush that selects
@@ -99,9 +100,11 @@ class Room {
 }
 
 const rooms = new Map<number, Room>();
-const roomOf = (side: number) => {
-  const room = rooms.get(side) ?? new Room(side);
-  rooms.set(side, room);
+/** `ahead`: another for what is made in steps, as one made at once comes between them. */
+const roomOf = (side: number, ahead = false) => {
+  const key = ahead ? -side : side;
+  const room = rooms.get(key) ?? new Room(side);
+  rooms.set(key, room);
   return room;
 };
 
@@ -109,6 +112,8 @@ const roomOf = (side: number) => {
 const LIGHT = Float32Array.from({ length: 255 * 8 + 1 }, (_, i) =>
   toLinear(i / 8 / 255),
 );
+/** The same by whole levels. */
+const LEVELS = Float32Array.from({ length: 256 }, (_, i) => LIGHT[8 * i]);
 /** CIELAB's curve over 0–1, finer than a tenth of a ΔE. */
 const CURVE_STEPS = 1 << 14;
 const CURVE = Float32Array.from({ length: CURVE_STEPS + 1 }, (_, i) => {
@@ -131,7 +136,7 @@ export const seenSize = (
  * The colors of the copy from `left`, `top` on, `wide` × `high` of them
  * into `out`: past the picture's end its last ones again. Clear pixels have
  * the color of nothing, a middle gray, and how opaque they are tells them
- * apart.
+ * apart. Whether all of it is opaque.
  */
 function colorsOf(
   { data, width, height }: Pixels,
@@ -141,49 +146,70 @@ function colorsOf(
   wide: number,
   high: number,
   out: Float32Array,
-) {
+): boolean {
   const lastX = Math.ceil(width / pixel) - 1;
   const lastY = Math.ceil(height / pixel) - 1;
   let to = 0;
+  let solid = true;
   for (let v = 0; v < high; v++) {
     const y = Math.min(lastY, Math.max(0, top + v));
     const y0 = y * pixel;
     const y1 = Math.min(height, y0 + pixel);
-    for (let u = 0; u < wide; u++) {
+    for (let u = 0; u < wide; u++, to += CHANNELS) {
       const x = Math.min(lastX, Math.max(0, left + u));
       const x0 = x * pixel;
       const x1 = Math.min(width, x0 + pixel);
-      let [red, green, blue, alpha] = [0, 0, 0, 0];
-      for (let py = y0; py < y1; py++) {
-        for (let at = (py * width + x0) * 4, px = x0; px < x1; px++, at += 4) {
-          const a = data[at + 3];
-          red += data[at] * a;
-          green += data[at + 1] * a;
-          blue += data[at + 2] * a;
-          alpha += a;
-        }
-      }
-      const cover = alpha / ((x1 - x0) * (y1 - y0) * 255);
-      if (alpha) {
-        // CIELAB of its own white (D65): how far colors are apart is all that counts.
-        const r = LIGHT[((8 * red) / alpha + 0.5) | 0];
-        const g = LIGHT[((8 * green) / alpha + 0.5) | 0];
-        const b = LIGHT[((8 * blue) / alpha + 0.5) | 0];
-        const fx = curve(0.43394 * r + 0.37621 * g + 0.18985 * b);
-        const fy = curve(0.21264 * r + 0.71517 * g + 0.07219 * b);
-        const fz = curve(0.01775 * r + 0.10948 * g + 0.87277 * b);
-        out[to] = 50 + (116 * fy - 66) * cover;
-        out[to + 1] = 500 * (fx - fy) * cover;
-        out[to + 2] = 200 * (fy - fz) * cover;
+      // CIELAB of its own white (D65): how far colors are apart is all that counts.
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let cover = 1;
+      const one = (y0 * width + x0) * 4;
+      if (pixel === 1 && data[one + 3] === 255) {
+        r = LEVELS[data[one]];
+        g = LEVELS[data[one + 1]];
+        b = LEVELS[data[one + 2]];
       } else {
-        out[to] = 50;
-        out[to + 1] = 0;
-        out[to + 2] = 0;
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+        let alpha = 0;
+        for (let py = y0; py < y1; py++) {
+          for (
+            let at = (py * width + x0) * 4, px = x0;
+            px < x1;
+            px++, at += 4
+          ) {
+            const a = data[at + 3];
+            red += data[at] * a;
+            green += data[at + 1] * a;
+            blue += data[at + 2] * a;
+            alpha += a;
+          }
+        }
+        cover = alpha / ((x1 - x0) * (y1 - y0) * 255);
+        solid &&= cover === 1;
+        if (!alpha) {
+          out[to] = 50;
+          out[to + 1] = 0;
+          out[to + 2] = 0;
+          out[to + 3] = 0;
+          continue;
+        }
+        r = LIGHT[((8 * red) / alpha + 0.5) | 0];
+        g = LIGHT[((8 * green) / alpha + 0.5) | 0];
+        b = LIGHT[((8 * blue) / alpha + 0.5) | 0];
       }
+      const fx = curve(0.43394 * r + 0.37621 * g + 0.18985 * b);
+      const fy = curve(0.21264 * r + 0.71517 * g + 0.07219 * b);
+      const fz = curve(0.01775 * r + 0.10948 * g + 0.87277 * b);
+      out[to] = 50 + (116 * fy - 66) * cover;
+      out[to + 1] = 500 * (fx - fy) * cover;
+      out[to + 2] = 200 * (fy - fz) * cover;
       out[to + 3] = 100 * cover;
-      to += CHANNELS;
     }
   }
+  return solid;
 }
 
 /** 1 4 6 4 1 along rows and down columns, `cut` pixels in from each side: what is nearer isn't there to be read. */
@@ -194,57 +220,101 @@ function blur(
   wide: number,
   high: number,
   cut: number,
+  solid: boolean,
 ) {
   const line = wide * CHANNELS;
   const [near, far] = [CHANNELS, 2 * CHANNELS];
+  // How opaque it is is the same all over then.
+  const channels = solid ? CHANNELS - 1 : CHANNELS;
   for (let y = cut; y < high - cut; y++) {
-    // Down first, a row at a time, then along it.
     const at = y * line;
-    for (let i = 0; i < line; i++) {
-      const p = at + i;
-      row[i] =
-        (from[p - 2 * line] +
-          from[p + 2 * line] +
-          4 * (from[p - line] + from[p + line]) +
-          6 * from[p]) /
-        16;
+    for (let c = 0; c < channels; c++) {
+      // Down first, a row at a time, then along it.
+      for (let i = c; i < line; i += CHANNELS) {
+        const p = at + i;
+        row[i] =
+          (from[p - 2 * line] +
+            from[p + 2 * line] +
+            4 * (from[p - line] + from[p + line]) +
+            6 * from[p]) /
+          16;
+      }
+      const end = line - cut * CHANNELS;
+      for (let i = cut * CHANNELS + c; i < end; i += CHANNELS) {
+        to[at + i] =
+          (row[i - far] +
+            row[i + far] +
+            4 * (row[i - near] + row[i + near]) +
+            6 * row[i]) /
+          16;
+      }
     }
-    for (let i = cut * CHANNELS; i < line - cut * CHANNELS; i++) {
-      to[at + i] =
-        (row[i - far] +
-          row[i + far] +
-          4 * (row[i - near] + row[i + near]) +
-          6 * row[i]) /
-        16;
-    }
+    if (!solid) continue;
+    for (let i = CHANNELS - 1; i < line; i += CHANNELS) to[at + i] = 100;
   }
 }
 
 /** One tile's cells, `tx`, `ty` along the copy. */
-export function makeTile(
+export const makeTile = (
+  picture: Pixels,
+  grain: Grain,
+  tx: number,
+  ty: number,
+): Tile => finish(tileSteps(picture, grain, tx, ty, roomOf(grain.side)));
+
+/** The same in steps of a few ms, ahead of what asks for it: one at a time, though others are made at once meanwhile. */
+export function* tileAhead(
+  picture: Pixels,
+  grain: Grain,
+  tx: number,
+  ty: number,
+): Steps<Tile> {
+  return yield* tileSteps(picture, grain, tx, ty, roomOf(grain.side, true));
+}
+
+function* tileSteps(
   picture: Pixels,
   { pixel, side }: Grain,
   tx: number,
   ty: number,
-): Tile {
+  room: Room,
+): Steps<Tile> {
   const seen = seenSize(picture, { cell: 0, pixel, side });
   const [left, top] = [tx * side, ty * side];
   const width = Math.min(side, seen.width - left);
   const height = Math.min(side, seen.height - top);
-  const room = roomOf(side);
   const { lab, blurred, row, slope } = room;
   const wide = width + 2 * MARGIN;
   const high = height + 2 * MARGIN;
-  colorsOf(picture, pixel, left - MARGIN, top - MARGIN, wide, high, lab);
-  blur(lab, blurred, row, wide, high, 2);
+  const bands = 3;
+  let solid = true;
+  for (let band = 0; band < bands; band++) {
+    const [from, to] = [band, band + 1].map((k) =>
+      Math.round((high * k) / bands),
+    );
+    const into = lab.subarray(from * wide * CHANNELS);
+    const all = colorsOf(
+      picture,
+      pixel,
+      left - MARGIN,
+      top - MARGIN + from,
+      wide,
+      to - from,
+      into,
+    );
+    solid &&= all;
+    yield;
+  }
+  blur(lab, blurred, row, wide, high, 2, solid);
   // Edges are looked for in it blurred once more, colors are of the first.
-  blur(blurred, lab, row, wide, high, 4);
+  blur(blurred, lab, row, wide, high, 4, solid);
   const line = wide * CHANNELS;
+  const channels = solid ? CHANNELS - 1 : CHANNELS;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const at = ((y + MARGIN) * wide + x + MARGIN) * CHANNELS;
       let sum = 0;
-      for (let c = 0; c < CHANNELS; c++) {
+      for (let c = 0; c < channels; c++) {
         const across = lab[at + c + CHANNELS] - lab[at + c - CHANNELS];
         const down = lab[at + c + line] - lab[at + c - line];
         sum += across * across + down * down;
@@ -253,9 +323,11 @@ export function makeTile(
     }
   }
 
+  yield;
   const labels = new Uint8Array(width * height);
   const count = grow(room, labels, width, height, side / ALONG);
 
+  yield;
   const size = new Float32Array(count);
   const mean = new Float32Array(count * CHANNELS);
   for (let y = 0; y < height; y++) {
