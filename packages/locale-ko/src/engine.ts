@@ -767,6 +767,9 @@ export const engine: Messages = {
   'Margin where it was': '있던 자리 여유',
   'How much more round where it was is filled: its last edge and shadow.':
     '있던 자리를 둘레로 얼마나 더 채울지입니다: 남은 가장자리와 그림자까지 지웁니다.',
+  'Color and light': '색과 빛',
+  'Where it was': '있던 자리',
+  'Along a plane': '면을 따라',
   'All of what is moved': '옮긴 것 전체',
   'What that was made of': '옮긴 것 전체의 바탕',
   'Filling where it was…': '있던 자리 채우는 중…',

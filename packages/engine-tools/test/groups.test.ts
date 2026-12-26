@@ -106,10 +106,10 @@ test('orders the groups: its own, then where it is, how it blends, its area, mas
   expect(labels('selective-color')[0]).toBe('Reds');
 });
 
-test('hides a RAW’s camera data, which its file gives, and nothing else', () => {
-  expect(layerTools.flatMap((tool) => hiddenSettings(kindOf(tool)))).toEqual([
-    'linear',
-  ]);
+test('hides a RAW’s camera data, which its file gives, and all of what a crop cut some off, and nothing else', () => {
+  expect(
+    layerTools.flatMap((tool) => hiddenSettings(kindOf(tool))).sort(),
+  ).toEqual(['linear', 'whole', 'wholeOf']);
   expect(settingGroups('raw')[0].keys).toEqual([
     'auto',
     'exposure',

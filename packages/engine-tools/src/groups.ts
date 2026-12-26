@@ -495,6 +495,16 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
   'live-paint': () => ({
     top: ['path', 'fills', 'edges', 'edgeWidth', 'edgeColor', 'gap'],
   }),
+  patch: () => ({
+    top: ['mode', 'byX', 'byY', 'scaleX', 'scaleY', 'turn', 'sample'],
+    more: [
+      { label: msg('Color and light'), keys: ['adapt', 'match'] },
+      { label: msg('Where it was'), keys: ['fill', 'spare', 'seed'] },
+      { label: msg('Along a plane'), keys: ['planeTop', 'planeBottom'] },
+    ],
+    // All of what a crop cut some off: the crop's own.
+    hidden: ['whole', 'wholeOf'],
+  }),
 };
 
 /** The kinds that say their groups. */
