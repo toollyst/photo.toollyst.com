@@ -197,6 +197,9 @@ describe.each(Object.entries(WAYS))('%s', (_, [away, back]) => {
       }
       expect(lost).toEqual([]);
     },
+    // Hundreds of values of a path, each there and back: a second, and many
+    // times that on a machine with other tests at work.
+    30_000,
   );
 });
 
