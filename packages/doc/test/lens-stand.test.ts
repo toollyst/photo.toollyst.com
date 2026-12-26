@@ -107,6 +107,23 @@ describe('walls stood up as the photo is seen', () => {
     },
   );
 
+  it('are looked for in the same picture once the photo has been stood up', () => {
+    const made = setPerspective(EMPTY, {
+      rotate: 1,
+      vertical: -20,
+      horizontal: 4,
+      upright: 'off',
+      guides: [],
+    } as Perspective);
+    if (!made) throw new Error('nothing changed');
+    const stood = settle(EMPTY, made);
+    expect(wallsDocument(stood)).toEqual(wallsDocument(EMPTY));
+    // What else the lens does is in it.
+    expect(
+      wallsDocument(set(stood, LENS_TOOL, { distortion: 10 })).steps,
+    ).toHaveLength(1);
+  });
+
   it('looks for them in the photo without what is set by hand, so it finds the same again', () => {
     const photo = set(
       set(

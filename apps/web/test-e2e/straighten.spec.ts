@@ -109,6 +109,9 @@ test('Upright after Full lets go of what lay level, and rights what was leaned b
   const group = await perspective(page);
   await pressWay(group, 'Full');
   near(await slidersOf(page), by);
+  // What gathers was found once, for every button: none looks for it again.
+  const started: string[] = [];
+  page.on('worker', (worker) => started.push(worker.url()));
   await pressWay(group, 'Upright');
   const upright = await slidersOf(page);
   expect(upright.horizontal).toBe(0);
@@ -126,6 +129,7 @@ test('Upright after Full lets go of what lay level, and rights what was leaned b
   await expect.poll(async () => (await slidersOf(page)).vertical).toBe(40);
   await pressWay(group, 'Upright');
   expect(await slidersOf(page)).toEqual(upright);
+  expect(started).toEqual([]);
 });
 
 test('what is not found, and what is left, is each said in its own words', async ({

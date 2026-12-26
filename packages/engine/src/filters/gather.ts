@@ -640,14 +640,14 @@ function levelWay(gray: Gray, way: Way): Way | null {
   return Math.abs(found.lean - lean) <= FACING ? found : null;
 }
 
-/** What straightens a picture: by its uprights, and with `level` by what lies level as well. */
-export function gather(gray: Gray, level: boolean): Gathered {
+/** What straightens a picture: by its uprights, and by what lies level as well. */
+export function gather(gray: Gray): Gathered {
   const top = uprightWay(gray);
   if (top === 'none' || top === 'apart') return { why: top };
   const way = top === 'straight' ? UPRIGHT : finer(gray, top);
   const { lean, fan } = way;
   const upright = { turn: Math.atan(lean), kv: fan, kh: 0 };
-  const lies = level ? levelWay(gray, way) : null;
+  const lies = levelWay(gray, way);
   if (!lies) return { upright, full: null };
   // On its side a way to lean is −tan t and kh − kv · tan t. Where the two
   // don't ask for quite one turn, each is left half of what is between them.

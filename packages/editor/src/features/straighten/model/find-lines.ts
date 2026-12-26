@@ -10,7 +10,7 @@ import {
   standByGathered,
   wallsDocument,
 } from '@photo/doc';
-import { type LinesWanted, renderEngine } from '@photo/engine';
+import { type Gathered, renderEngine } from '@photo/engine';
 
 import {
   type Photo,
@@ -49,13 +49,12 @@ const now = (photoId: string): Photo | undefined =>
   usePhotoStore.getState().photos[photoId];
 
 /**
- * The lines in the picture of what `read` takes of the photo, and the photo
- * they are of: looked for again when that changed meanwhile. Null once the
- * photo is closed or they aren't wanted.
+ * How far the picture of what `read` takes of the photo leans, and the photo
+ * it is of: looked for again when that changed meanwhile. Null once the
+ * photo is closed or it isn't wanted.
  */
-async function linesOf<What extends LinesWanted>(
+async function leanIn(
   photoId: string,
-  what: What,
   read: (document: PhotoDocument) => Pick<PhotoDocument, 'steps' | 'groups'>,
   { wanted, draft }: LookFor,
 ) {
@@ -70,7 +69,7 @@ async function linesOf<What extends LinesWanted>(
       wanted,
     );
     if (!picture || !seen) return null;
-    const lines = await renderEngine.lines(picture, what);
+    const lines = await renderEngine.lines(picture, 'lean');
     const photo = now(photoId);
     if (!photo || wanted?.() === false) return null;
     const of = draft ?? photo;
@@ -83,9 +82,52 @@ export async function findLevel(
   photoId: string,
   look: LookFor = {},
 ): Promise<LinesSay<number>> {
-  const said = await linesOf(photoId, 'lean', levelDocument, look);
+  const said = await leanIn(photoId, levelDocument, look);
   if (!said) return { problem: 'gone' };
   return said.lines === null ? { problem: 'none' } : { found: said.lines };
+}
+
+/** What gathers in a photo (`gather`), and the photo it was looked for in. */
+type Gathering = {
+  seen: Pick<PhotoDocument, 'steps' | 'groups'>;
+  said: Promise<Gathered | null>;
+};
+
+/**
+ * What gathered in each photo last: every button asks for the same, and so
+ * does one pressed again, so it is looked for once and none waits for what
+ * the one before is being drawn.
+ */
+const gatherings = new WeakMap<Photo['source'], Gathering>();
+
+/** What gathers in what `read` takes of a photo, as `leanIn` does. */
+async function gatheredIn(
+  photoId: string,
+  read: (document: PhotoDocument) => Gathering['seen'],
+  { wanted, draft }: LookFor,
+) {
+  for (;;) {
+    const photo = now(photoId);
+    if (!photo || wanted?.() === false) return null;
+    const { source } = photo;
+    const seen = read(draft ?? photo);
+    let asked = gatherings.get(source);
+    if (!asked || !sameSteps(asked.seen, seen)) {
+      const said = pictureWithSoon(photoId, () => seen).then(
+        (picture) => picture && renderEngine.lines(picture, 'gathered'),
+      );
+      asked = { seen, said };
+      gatherings.set(source, asked);
+    }
+    const lines = await asked.said.catch((error) => {
+      gatherings.delete(source);
+      throw error;
+    });
+    const after = now(photoId);
+    if (!lines || !after || wanted?.() === false) return null;
+    const of = draft ?? after;
+    if (sameSteps(read(of), asked.seen)) return { lines, of, source };
+  }
 }
 
 /**
@@ -106,14 +148,13 @@ export async function findPerspective(
     found ? { found } : { problem: 'moved' };
   if (by === 'level') {
     const read = (of: PhotoDocument) => lensLevelDocument(of, lens);
-    const said = await linesOf(photoId, 'lean', read, look);
+    const said = await leanIn(photoId, read, look);
     if (!said) return { problem: 'gone' };
     if (said.lines === null) return { problem: 'none' };
     return say(levelByLens(said.of, said.lines, said.source, lens));
   }
-  const want = by === 'vertical' ? 'upright' : 'square';
   const read = (of: PhotoDocument) => wallsDocument(of, lens);
-  const said = await linesOf(photoId, want, read, look);
+  const said = await gatheredIn(photoId, read, look);
   if (!said) return { problem: 'gone' };
   if ('why' in said.lines) return { problem: said.lines.why };
   return say(standByGathered(said.of, said.lines, by, said.source, lens));

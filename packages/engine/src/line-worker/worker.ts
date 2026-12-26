@@ -46,8 +46,7 @@ const LOOK: {
   [Want in LinesWanted]: (picture: ImageBitmap) => LinesFound[Want];
 } = {
   lean: (picture) => leanOf(grayOf(picture)),
-  upright: (picture) => gather(grayOf(picture, Number.NaN), false),
-  square: (picture) => gather(grayOf(picture, Number.NaN), true),
+  gathered: (picture) => gather(grayOf(picture, Number.NaN)),
 };
 
 scope.onmessage = ({ data: { picture, want } }) => {

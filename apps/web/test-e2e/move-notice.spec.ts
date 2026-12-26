@@ -90,11 +90,11 @@ test('so do the lens’s profile, its row and the panel put back, and a wide ang
   await quiet(page);
   await chooseDistagon(page);
   await said(page);
-  await lensProfile(page).click();
-  await said(page);
-
-  await chooseDistagon(page);
-  await said(page);
+  // Off, and on again: the lens chosen before.
+  for (let press = 0; press < 2; press++) {
+    await lensProfile(page).click();
+    await said(page);
+  }
   const { layerRows, column } = ui(page);
   /** The eye of a step's row: off, then on. */
   const eye = async (name: string) => {

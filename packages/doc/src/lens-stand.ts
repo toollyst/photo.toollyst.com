@@ -1,5 +1,6 @@
 import {
   applyHomography,
+  defaultValues,
   type FormValues,
   type Homography,
   invertHomography,
@@ -181,6 +182,17 @@ const withValues = (step: Step, values: Record<string, unknown>): Step => ({
   values: { ...step.values, ...values },
 });
 
+/** Whether a Lens correction does nothing but its perspective: without that it is as if there were none. */
+function onlyStands(step: Step): boolean {
+  const tool = getTool(step.toolId);
+  if (!tool) return false;
+  const plain = defaultValues(tool);
+  return Object.entries(valuesOf(tool, step)).every(
+    ([key, value]) =>
+      key in BARE || key === 'guides' || sameData(value, plain[key]),
+  );
+}
+
 /** What a Lens correction that isn't the photo's own is put on: all there is under it, or what is on its layer. */
 function underLens(photo: Steps, lens: Step): Step[] {
   const under = photo.steps.slice(0, photo.steps.indexOf(lens));
@@ -215,7 +227,7 @@ export function wallsDocument(photo: Steps, lens?: string): Steps {
   return {
     groups,
     steps: canvas.flatMap((each, index) => {
-      if (each === step) return bare ?? [];
+      if (each === step) return bare && !onlyStands(bare) ? bare : [];
       if (each.toolId === TURN_TOOL) return withValues(each, { angle: 0 });
       const under =
         index < at &&

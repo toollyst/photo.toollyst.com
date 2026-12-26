@@ -67,9 +67,7 @@ describe('how much the edges of a picture gather', () => {
         expect(there / straight).toBeGreaterThan(0.45);
         expect(there / straight).toBeLessThan(1.1);
         expect(gathering(picture, AS_IS)).toBeLessThan(there / 50);
-        expect(left(found(gather(picture, false)).upright, by)).toBeLessThan(
-          0.2,
-        );
+        expect(left(found(gather(picture)).upright, by)).toBeLessThan(0.2);
       }
     });
   }
@@ -78,7 +76,7 @@ describe('how much the edges of a picture gather', () => {
 describe('straightening by what gathers', () => {
   it('lays a front level as well, where a lean of both kinds is left none', () => {
     for (const by of [slider(-1.5, 30, 14), slider(2, -20, -25)]) {
-      const { full } = found(gather(photo(front, by), true));
+      const { full } = found(gather(photo(front, by)));
       expect(full).not.toBeNull();
       expect(left(full as Straightening, by)).toBeLessThan(0.1);
       expect(left(full as Straightening, by, true)).toBeLessThan(0.1);
@@ -86,7 +84,7 @@ describe('straightening by what gathers', () => {
   });
 
   it('says a front that stands does', () => {
-    expect(gather(photo(front, AS_IS), true)).toEqual({
+    expect(gather(photo(front, AS_IS))).toEqual({
       upright: AS_IS,
       full: AS_IS,
     });
@@ -99,7 +97,7 @@ describe('straightening by what gathers', () => {
       const near = 1 - 0.35 * x;
       return front((x * 0.85) / near, (y + 0.3 * x) / near);
     };
-    const { upright, full } = found(gather(photo(away, by), true));
+    const { upright, full } = found(gather(photo(away, by)));
     expect(left(upright, by)).toBeLessThan(0.2);
     expect(full).toBeNull();
   });
@@ -116,14 +114,14 @@ describe('straightening by what gathers', () => {
         Math.abs(x * c + y * s) < 380 && Math.abs(y * c - x * s) < 230;
       if (!inside) data[i] = Number.NaN;
     }
-    const { upright } = found(gather({ width, height, data }, false));
+    const { upright } = found(gather({ width, height, data }));
     expect(left(upright, by)).toBeLessThan(0.2);
   });
 
   it('leaves two sides that lean each its own way', () => {
     const street: Scene = (x, y) =>
       x < 0 ? front(x, y) : front(x - Math.tan(9 * DEG) * y, y);
-    expect(gather(photo(street, AS_IS), true)).toEqual({ why: 'apart' });
+    expect(gather(photo(street, AS_IS))).toEqual({ why: 'apart' });
   });
 
   it('finds nothing in leaves', () => {
@@ -142,9 +140,9 @@ describe('straightening by what gathers', () => {
       const inside = (along / 0.022) ** 2 + (across / 0.009) ** 2 < 1;
       return inside ? 90 + 120 * luck(j, i) : 70;
     };
-    expect(gather(photo(leaves, AS_IS), true)).toEqual({ why: 'none' });
+    expect(gather(photo(leaves, AS_IS))).toEqual({ why: 'none' });
     expect(
-      gather({ width: 60, height: 40, data: new Uint8Array(2400) }, true),
+      gather({ width: 60, height: 40, data: new Uint8Array(2400) }),
     ).toEqual({ why: 'none' });
   });
 });

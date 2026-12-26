@@ -10,15 +10,12 @@ import type { Gathered } from '../filters/gather';
 export type LinesWanted =
   /** How far the picture leans, by its clearest lines (`leanOf`). */
   | 'lean'
-  /** What stands its uprights up, by how its edges gather (`gather`). */
-  | 'upright'
-  /** With what lies level laid level as well. */
-  | 'square';
+  /** What stands its uprights up and lays level what lies level, by how its edges gather (`gather`). */
+  | 'gathered';
 
 export type LinesFound = {
   lean: number | null;
-  upright: Gathered;
-  square: Gathered;
+  gathered: Gathered;
 };
 
 /** The window hands it a picture. */
