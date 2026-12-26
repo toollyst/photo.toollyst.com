@@ -217,8 +217,8 @@ export type VectorEffect =
 export type EffectField =
   | {
       kind: 'number';
+      /** The least and the most it is given (`givenEffect`); `Infinity`: no most. */
       min: number;
-      /** The most it keeps; `Infinity`: no most. */
       max: number;
       default: number;
       /** Whole numbers only. */
@@ -556,7 +556,38 @@ const limit = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** One stored or given effect made valid; null when it is not one. */
+/** Lengths and densities as kept: exact enough to be what they were once a crop goes. */
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+type NumberField = Extract<EffectField, { kind: 'number' }>;
+
+/**
+ * A stored number: a length, and how many there are along one, is kept
+ * whatever it is, on the side of 0 it can be on. A picture cropped small
+ * makes it a larger share than any it is given.
+ */
+const keptNumber = (field: NumberField, n: number) =>
+  field.length || field.density
+    ? round6(field.min < 0 ? n : Math.max(0, n))
+    : givenNumber(field, n);
+
+const givenNumber = ({ min, max, whole }: NumberField, n: number) =>
+  whole ? Math.round(limit(n, min, max)) : round2(limit(n, min, max));
+
+/** An effect as a person or an agent gives it: each number within its least and most. */
+export function givenEffect(raw: unknown): VectorEffect | null {
+  const effect = normalizeEffect(raw);
+  if (!effect) return null;
+  const given = { ...effect } as Record<string, unknown>;
+  for (const [key, field] of Object.entries(EFFECT_FIELDS[effect.type])) {
+    if (field.kind === 'number') {
+      given[key] = givenNumber(field, given[key] as number);
+    }
+  }
+  return given as VectorEffect;
+}
+
+/** One stored effect made valid; null when it is not one. */
 function normalizeEffect(raw: unknown): VectorEffect | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const given = raw as Record<string, unknown>;
@@ -568,11 +599,7 @@ function normalizeEffect(raw: unknown): VectorEffect | null {
     const value = given[key];
     if (field.kind === 'number') {
       const n = typeof value === 'number' ? value : Number(value);
-      effect[key] = Number.isFinite(n)
-        ? field.whole
-          ? Math.round(limit(n, field.min, field.max))
-          : round2(limit(n, field.min, field.max))
-        : field.default;
+      effect[key] = Number.isFinite(n) ? keptNumber(field, n) : field.default;
     } else if (field.kind === 'choice') {
       effect[key] = field.options.includes(value as string)
         ? value
@@ -597,7 +624,7 @@ function normalizeEffect(raw: unknown): VectorEffect | null {
   return effect as VectorEffect;
 }
 
-/** A stored or given list of effects made valid, in order; as many as given. */
+/** A stored list of effects made valid, in order; as many as given. */
 export function normalizeEffects(value: readonly unknown[]): VectorEffect[] {
   return value
     .map(normalizeEffect)

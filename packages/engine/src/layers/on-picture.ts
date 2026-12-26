@@ -29,8 +29,8 @@ export const placeOn = (
   prop.number({
     label,
     default: 50,
-    min: -10_000,
-    max: 10_000,
+    min: Number.NEGATIVE_INFINITY,
+    max: Number.POSITIVE_INFINITY,
     sliderMin: 0,
     sliderMax: 100,
     unit: '%',

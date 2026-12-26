@@ -53,6 +53,7 @@ export const pattern = defineLayer({
       visible: builtIn,
     }),
     size: prop.number({
+      of: 'short',
       label: 'Size',
       hint: 'How wide one repeat is, as % of the picture’s shorter side.',
       default: 10,

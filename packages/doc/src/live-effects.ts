@@ -8,6 +8,7 @@ import {
   editRequest,
   FACE_SEAM,
   getLayerSpec,
+  givenEffect,
   hasLiveEffects,
   identityWarp,
   imageToBox,
@@ -150,8 +151,14 @@ export function editEffects(
     Array.isArray(found.layer.props.effects) ? found.layer.props.effects : [],
   );
   const made = changeList(list, change, {
-    make: (values, over) =>
-      normalizeEffects([{ ...over, ...values }])[0] ?? null,
+    make: (values, over) => {
+      const made = givenEffect({ ...over, ...values });
+      // What isn't given stays what it is, larger than any given or not.
+      const kept = Object.entries(over ?? {}).filter(
+        ([key]) => !(key in values),
+      );
+      return made && { ...made, ...Object.fromEntries(kept) };
+    },
     full: (effect) => effect,
   });
   if (!made || JSON.stringify(made.list) === JSON.stringify(list)) return null;

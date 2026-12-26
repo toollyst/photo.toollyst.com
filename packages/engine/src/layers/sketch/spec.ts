@@ -9,6 +9,7 @@ export const sketch = defineLayer({
   role: 'pixel',
   props: {
     detail: prop.number({
+      of: 'short',
       label: 'Line width',
       hint: 'Small values give fine lines, larger ones soft, broad shading.',
       default: 0.6,

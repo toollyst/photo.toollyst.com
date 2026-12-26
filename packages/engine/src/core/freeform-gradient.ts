@@ -39,19 +39,28 @@ const finite = (value: unknown): value is number =>
 
 const round5 = (value: number) => Math.round(value * 100000) / 100000;
 
-/** Points as kept: a place, a color, a spread; every one (Illustrator has no most). */
-export function normalizeFreeformPoints(value: unknown): FreeformPoint[] {
+/**
+ * Points as kept: a place, a color, a spread; every one (Illustrator has no
+ * most). `whole`: on the picture, not in a box: a crop leaves them past it,
+ * their spread a larger share of what is left.
+ */
+export function normalizeFreeformPoints(
+  value: unknown,
+  whole = false,
+): FreeformPoint[] {
   if (!Array.isArray(value)) return [];
+  const place = (n: number) => round5(whole ? n : Math.min(1, Math.max(0, n)));
+  const reach = (n: number) => Math.max(0, whole ? n : Math.min(100, n));
   return value.flatMap((item) => {
     if (typeof item !== 'object' || item === null) return [];
     const { x, y, color, spread, line } = item as Record<string, unknown>;
     if (!finite(x) || !finite(y) || typeof color !== 'string') return [];
     return [
       {
-        x: round5(Math.min(1, Math.max(0, x))),
-        y: round5(Math.min(1, Math.max(0, y))),
+        x: place(x),
+        y: place(y),
         color,
-        spread: finite(spread) ? Math.min(100, Math.max(0, spread)) : 50,
+        spread: finite(spread) ? reach(spread) : 50,
         ...(finite(line) && Number.isInteger(line) && line >= 0
           ? { line }
           : {}),

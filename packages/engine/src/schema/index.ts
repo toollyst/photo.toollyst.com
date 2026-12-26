@@ -9,7 +9,6 @@ import {
 import {
   anywhereRect,
   clamp,
-  clampFreeRect,
   clampPlacement,
   clampRect,
   FULL_RECT,
@@ -71,15 +70,9 @@ type Base<T> = {
 
 export type NumberProp = Base<number> & {
   type: 'number';
+  /** The least and the most it is given (`givenValue`); `Infinity`: no most (`sliderMax` then ends the slider). */
   min: number;
-  /** The most it keeps; `Infinity`: no most (`sliderMax` then ends the slider). */
   max: number;
-  /**
-   * `max` is the most it is given, not the most it is: a crop leaves a
-   * length a larger share of the picture, and it is that length again once
-   * the crop goes, so it is read as it is.
-   */
-  past?: true;
   step?: number;
   unit?: string;
   /** Pairs the number input with a slider. */
@@ -95,7 +88,9 @@ export type NumberProp = Base<number> & {
   /**
    * A length in % of a side of the picture the layer draws on (the shorter,
    * the longer, or the width), so it keeps its pixels when the canvas
-   * changes size around it (`reframe`).
+   * changes size around it (`reframe`). On a picture cropped small it is a
+   * larger share than any it is given, and it is the same length again once
+   * the crop goes: it is read as it is.
    */
   of?: 'short' | 'long' | 'width';
   /** A direction on the picture, in degrees: it turns as the picture does. */
@@ -157,11 +152,8 @@ export type ColorProp = Base<string> & {
 
 export type RectProp = Base<Rect> & {
   type: 'rect';
-  /**
-   * May reach past the image, a part of it always on it (`clampFreeRect`),
-   * or be `anywhere` (`anywhereRect`); else kept inside it.
-   */
-  free?: boolean | 'anywhere';
+  /** Any size and place, past the image too, where a crop leaves it (`anywhereRect`); else kept inside it. */
+  free?: 'anywhere';
   /**
    * Not a place on the picture the layer draws on, but on another photo, or
    * inside what the layer draws: what moves the picture leaves it.
@@ -677,8 +669,6 @@ const isLine = (value: unknown): value is Line =>
     Number.isFinite((value as Record<string, unknown>)[key]),
   );
 
-const round4 = (n: number) => Math.round(n * 10000) / 10000;
-
 /** The largest artboard side and how far one may sit from the canvas, in pixels. */
 export const MAX_ARTBOARD_SIDE = 16384;
 
@@ -702,13 +692,33 @@ function normalizeArtboard(value: unknown, index: number): Artboard | null {
   };
 }
 
-/** Coerces a stored or user value into a valid one, falling back to the default. */
+/** A length as it is kept: any, on the side of 0 it can be on. */
+const keptLength = (n: number, least: number) =>
+  least < 0 ? n : n > 0 ? n : least;
+
+/**
+ * A value as a person or an agent gives it, or a file does: valid, and a
+ * number within its least and most.
+ */
+export function givenValue(spec: PropSpec, value: unknown): unknown {
+  const kept = normalizeValue(spec, value);
+  return spec.type === 'number'
+    ? clamp(kept as number, spec.min, spec.max)
+    : kept;
+}
+
+/**
+ * Coerces a stored value into a valid one, falling back to the default.
+ * Where it is and how large are never changed: a crop puts it past the
+ * picture and makes it many times as large, and it is what it was once the
+ * crop goes. What it may be when it is given is `givenValue`'s.
+ */
 export function normalizeValue(spec: PropSpec, value: unknown): unknown {
   switch (spec.type) {
     case 'number': {
       const n = typeof value === 'number' ? value : Number(value);
-      const most = spec.past ? Number.POSITIVE_INFINITY : spec.max;
-      return Number.isFinite(n) ? clamp(n, spec.min, most) : spec.default;
+      if (!Number.isFinite(n)) return spec.default;
+      return spec.of ? keptLength(n, spec.min) : clamp(n, spec.min, spec.max);
     }
     case 'boolean':
       return typeof value === 'boolean' ? value : spec.default;
@@ -724,11 +734,9 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
     case 'rect':
       return isRect(value)
-        ? spec.free === 'anywhere'
+        ? spec.free
           ? anywhereRect(value)
-          : spec.free
-            ? clampFreeRect(value)
-            : clampRect(value)
+          : clampRect(value)
         : spec.default;
     case 'transform':
       // Any size and anywhere (clampPlacement), so only a number that is one.
@@ -786,7 +794,7 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'colorMesh':
       return normalizeColorMesh(value) ?? spec.default;
     case 'colorPoints':
-      return normalizeFreeformPoints(value);
+      return normalizeFreeformPoints(value, spec.whole);
     case 'paints':
       return Array.isArray(value)
         ? normalizeLivePaints(value, !!spec.edges)
@@ -823,7 +831,7 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) &&
         value.length === spec.count * 2 &&
         value.every((n) => Number.isFinite(n))
-        ? value.map((n: number) => round4(clamp(n, -0.5, 1.5)))
+        ? value.map((n: number) => Math.round(n * 1e6) / 1e6)
         : spec.default;
     case 'lens':
       return normalizeLensProfile(value);
@@ -868,6 +876,17 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
   }
 }
+
+/** Values as a file gives them, each within what it may be (`givenValue`); only those given. */
+export const givenProps = (
+  schema: PropSchema,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(values).flatMap(([key, value]) =>
+      schema[key] ? [[key, givenValue(schema[key], value)]] : [],
+    ),
+  );
 
 export function normalizeProps<S extends PropSchema>(
   schema: S,

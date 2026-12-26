@@ -171,13 +171,15 @@ function placed(how: Reframe, value: Placement, reads?: boolean): Placement {
 /** A box in 0–1 units of the old picture, in 0–1 units of the new, with whatever else it holds. */
 function box<B extends Rect>(how: Reframe, value: B): B {
   if (how.turned) return { ...value, ...turnedBox(how, value) };
-  const { x, y } = point(how, value.x, value.y);
+  const { from, to, at } = how;
+  // To a millionth of a pixel, not of the picture: a box on whole pixels
+  // stays on them, with no faint column beside it.
   return {
     ...value,
-    x,
-    y,
-    width: round((value.width * how.from.width) / how.to.width),
-    height: round((value.height * how.from.height) / how.to.height),
+    x: close((value.x * from.width + at.x) / to.width),
+    y: close((value.y * from.height + at.y) / to.height),
+    width: close((value.width * from.width) / to.width),
+    height: close((value.height * from.height) / to.height),
   };
 }
 

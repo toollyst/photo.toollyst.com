@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getLayerSpec,
+  givenValue,
   MAX_CANVAS,
   normalizeAppearance,
   normalizeValue,
@@ -127,6 +128,11 @@ const ADOBE_PX: Record<string, Limit> = {
     max: 30_000,
     source: 'Photoshop Drop Shadow Distance 0–30,000 px',
   },
+  feather: {
+    min: 0,
+    max: 1000,
+    source: 'Photoshop Feather Radius 0.1–1000 px',
+  },
   styleInnerShadowDistance: {
     min: 0,
     max: 30_000,
@@ -178,6 +184,16 @@ const NO_COUNTERPART: Record<string, string> = {
     'Photoshop has no cast shadow; this one’s softness grows along it',
   fillPatternSize:
     'Photoshop and Illustrator scale a pattern by % of its own tile, not in pixels',
+  stylePatternSize: 'as fillPatternSize',
+  styleStrokePatternSize: 'as fillPatternSize',
+  'pattern.size': 'as fillPatternSize',
+  'repeat.gapX':
+    'Illustrator’s Grid repeat has no documented most; room for half the picture and all of it again',
+  'repeat.gapY': 'as repeat.gapX',
+  'paint.symmetrySize':
+    'Photoshop’s symmetry paths are sized by dragging them on the canvas',
+  'sketch.detail':
+    'Photoshop’s Sketch filters count detail in steps, not in pixels',
   dash1:
     'Illustrator’s dashes and gaps are point lengths with no documented most; as long as the widest outline here',
   gap1: 'as dash1',
@@ -227,6 +243,14 @@ describe('lengths against Photoshop’s and Illustrator’s pixels (RT-180)', ()
         : [`${id}: ${least}–${most} px, short of ${limit.source}`];
     });
     expect(short).toEqual([]);
+  });
+
+  it('gives no more than their most, and keeps what a crop makes of one', () => {
+    for (const { id, spec } of lengths) {
+      if (!Number.isFinite(spec.max)) continue;
+      expect(givenValue(spec, spec.max * 7), id).toBe(spec.max);
+      expect(normalizeValue(spec, spec.max * 7), id).toBe(spec.max * 7);
+    }
   });
 
   it('keeps a typed value past the slider, the slider where it was', () => {

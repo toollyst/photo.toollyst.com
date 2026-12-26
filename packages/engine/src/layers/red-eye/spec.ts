@@ -20,6 +20,7 @@ export const redEye = defineLayer({
     }),
     area: prop.rect({
       label: 'Eyes',
+      free: 'anywhere',
       hint: 'Drag the frame over the eyes or the face; red clothes or lights outside it stay as they are.',
       default: FULL_RECT,
     }),

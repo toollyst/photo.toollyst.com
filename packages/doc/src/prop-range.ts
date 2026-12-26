@@ -1,4 +1,4 @@
-import { getLayerSpec, normalizeValue } from '@photo/engine';
+import { getLayerSpec, givenValue } from '@photo/engine';
 
 /**
  * `value` within the range a layer's number takes (its spec's least and
@@ -7,5 +7,5 @@ import { getLayerSpec, normalizeValue } from '@photo/engine';
  */
 export function withinRange(kind: string, key: string, value: number): number {
   const spec = getLayerSpec(kind)?.props[key];
-  return spec?.type === 'number' ? Number(normalizeValue(spec, value)) : value;
+  return spec?.type === 'number' ? Number(givenValue(spec, value)) : value;
 }

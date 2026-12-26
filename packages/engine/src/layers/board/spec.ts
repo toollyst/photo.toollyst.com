@@ -32,7 +32,7 @@ export const board = defineLayer({
     }),
     source: prop.rect({
       label: 'Smart object area',
-      free: true,
+      free: 'anywhere',
       hint: 'The part of this layer that its transform moves into its box, as a smart object’s own canvas. The whole picture when untouched.',
       default: FULL_RECT,
     }),

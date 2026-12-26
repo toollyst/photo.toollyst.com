@@ -60,6 +60,7 @@ export const repeat = defineLayer({
       visible: is('grid'),
     }),
     gapX: prop.number({
+      of: 'short',
       label: 'Gap across',
       hint: 'Room between copies, as % of the picture’s shorter side. Below 0 they overlap.',
       default: 2,
@@ -71,6 +72,7 @@ export const repeat = defineLayer({
       visible: is('grid'),
     }),
     gapY: prop.number({
+      of: 'short',
       label: 'Gap down',
       hint: 'Room between copies, as % of the picture’s shorter side. Below 0 they overlap.',
       default: 2,

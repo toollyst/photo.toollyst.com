@@ -547,6 +547,7 @@ export const STYLE_PROPS = {
     visible: strokeFill('pattern'),
   }),
   styleStrokePatternSize: prop.number({
+    of: 'short',
     label: 'Stroke pattern size',
     hint: 'How wide one repeat is, as % of the picture’s shorter side.',
     default: 2,
@@ -664,6 +665,7 @@ export const STYLE_PROPS = {
     visible: pattern,
   }),
   stylePatternSize: prop.number({
+    of: 'short',
     label: 'Pattern size',
     hint: 'How wide one repeat is, as % of the picture’s shorter side.',
     default: 5,

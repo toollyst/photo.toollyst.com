@@ -3,8 +3,11 @@ import {
   type AreaPart,
   type AreaShape,
   areaLayerIds,
+  type FormValues,
   getLayerSpec,
+  givenValue,
   layerKindOf,
+  layerSchema,
   normalizeArea,
   type Stroke,
 } from '@photo/engine';
@@ -160,10 +163,27 @@ function sentStrokes(step: Step): Step {
   };
 }
 
+/** The same step with each length no more than it may be given: on a photo cropped small it is a larger share than any, and the other is given it. */
+function withinGiven(step: Step): Step {
+  const spec = getLayerSpec(layerKindOf(step.toolId) ?? '');
+  if (!spec) return step;
+  const schema = layerSchema(spec);
+  const past = Object.entries(step.values).flatMap(([key, value]) => {
+    const prop = schema[key];
+    if (prop?.type !== 'number' || !prop.of) return [];
+    const given = givenValue(prop, value) as FormValues[string];
+    return given === value ? [] : [[key, given] as const];
+  });
+  return past.length
+    ? { ...step, values: { ...step.values, ...Object.fromEntries(past) } }
+    : step;
+}
+
 /** A step as it goes to another photo; null for one that doesn't go. The very step when nothing of it is this photo's. */
 export function sentStep(photo: Layers, step: Step): Step | null {
+  const own = withinGiven(step);
   const sent =
-    step.toolId === CUTOUT_TOOL ? sentCutout(photo, step) : sentStrokes(step);
+    step.toolId === CUTOUT_TOOL ? sentCutout(photo, own) : sentStrokes(own);
   if (sent?.values.mask !== 'area' || !seesPhoto(photo, step)) return sent;
   const area = normalizeArea(sent.values.maskSelection);
   const as = area && sentArea(area);

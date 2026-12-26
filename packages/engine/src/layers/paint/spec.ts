@@ -75,6 +75,7 @@ export const paint = defineLayer({
         values.symmetry === 'radial' || values.symmetry === 'mandala',
     }),
     symmetrySize: prop.number({
+      of: 'short',
       label: 'Curve size',
       hint: 'The circle’s radius, the wave’s length, or the gap between the spiral’s turns or the parallel lines, in % of the shorter side.',
       default: 25,

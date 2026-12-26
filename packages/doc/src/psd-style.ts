@@ -9,10 +9,10 @@ import {
   FULL_RANGE,
   GLOBAL_LIGHT,
   type GlowStyle,
+  givenProps,
   isFullRange,
   type LayerStyle,
   type NoiseGradient,
-  normalizeProps,
   type ShadowStyle,
   type Size,
   STYLE_PROPS,
@@ -336,9 +336,7 @@ export function styleFromPsd(
   if (on(effects.patternOverlay)) skip('pattern overlays');
   if (!Object.keys(style).length) return null;
   // In range, as a form would keep them.
-  const values = styleValues(style);
-  const kept = normalizeProps(STYLE_PROPS, values) as FormValues;
-  return Object.fromEntries(Object.keys(values).map((key) => [key, kept[key]]));
+  return givenProps(STYLE_PROPS, styleValues(style)) as FormValues;
 }
 
 /**

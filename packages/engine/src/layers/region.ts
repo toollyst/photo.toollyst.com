@@ -18,6 +18,7 @@ export const REGION_PROPS = {
   }),
   area: prop.rect({
     label: 'Frame',
+    free: 'anywhere',
     hint: 'Drag the frame on the photo.',
     default: { x: 0.3, y: 0.3, width: 0.4, height: 0.4 },
     visible: scoped,
@@ -32,10 +33,13 @@ export const REGION_PROPS = {
     visible: scoped,
   }),
   feather: prop.number({
+    of: 'short',
     label: 'Soft edge',
     default: 0,
     min: 0,
-    max: 30,
+    // Photoshop's Feather goes to 1000 px.
+    max: 100,
+    sliderMax: 30,
     step: 0.5,
     unit: '%',
     slider: true,

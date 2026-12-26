@@ -42,24 +42,6 @@ export function clampRect(rect: Rect, min = MIN_PLACEMENT): Rect {
 }
 
 /**
- * Keeps an area that may reach past the image (the part a smart object
- * maps, which a crop can leave partly outside) a sensible size, at least
- * 1% of it on the image.
- */
-export function clampFreeRect(rect: Rect): Rect {
-  const width = clamp(rect.width, MIN_PLACEMENT, 16);
-  const height = clamp(rect.height, MIN_PLACEMENT, 16);
-  const showsX = Math.min(width, 0.01);
-  const showsY = Math.min(height, 0.01);
-  return {
-    x: clamp(rect.x, -width + showsX, 1 - showsX),
-    y: clamp(rect.y, -height + showsY, 1 - showsY),
-    width,
-    height,
-  };
-}
-
-/**
  * A box anywhere, past the image or wholly off it, as it was drawn (a
  * selection, the mask made of one): only never flat.
  */
@@ -69,6 +51,20 @@ export const anywhereRect = (rect: Rect): Rect => ({
   width: Math.max(rect.width, MIN_PLACEMENT),
   height: Math.max(rect.height, MIN_PLACEMENT),
 });
+
+/** What two boxes have in common; null for nothing. */
+export function overlapRect(a: Rect, b: Rect): Rect | null {
+  const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)];
+  const right = Math.min(a.x + a.width, b.x + b.width);
+  const bottom = Math.min(a.y + a.height, b.y + b.height);
+  return right > x && bottom > y
+    ? { x, y, width: right - x, height: bottom - y }
+    : null;
+}
+
+/** Whether all of a box (0–1 of a picture) is on the picture: a crop can leave it past its edges, or off it. */
+export const isOnPicture = ({ x, y, width, height }: Rect) =>
+  x >= 0 && y >= 0 && x + width <= 1 + 1e-9 && y + height <= 1 + 1e-9;
 
 /** The longest canvas side, in pixels. */
 export const MAX_CANVAS = 16384;

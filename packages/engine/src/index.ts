@@ -327,7 +327,6 @@ export {
 } from './core/freeform-gradient';
 export {
   clamp,
-  clampFreeRect,
   clampPlacement,
   clampRect,
   FULL_RECT,
@@ -776,6 +775,7 @@ export {
   EFFECT_FIELDS,
   EFFECT_POINTS,
   type EffectField,
+  givenEffect,
   normalizeEffects,
   scaleEffects,
   VECTOR_EFFECT_TYPES,
@@ -1189,6 +1189,8 @@ export {
   type ColorProp,
   type CurveProp,
   defaultsOf,
+  givenProps,
+  givenValue,
   type Heading,
   type LandmarksProp,
   type LineProp,
