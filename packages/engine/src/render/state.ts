@@ -115,6 +115,9 @@ export type PhotoState = {
   previews: Map<string, Preview>;
   /** Ends a run's wait before its full-size pass, when a newer run arrives. */
   wake: (() => void) | null;
+  /** Whether the screen asks for its pictures, and what goes on once it took one (`first-picture.ts`). */
+  asked?: boolean;
+  taken?: (() => void) | null;
   revision: number;
   /** The last run's steps and their chains, to compute let-go pixels again. */
   jobs: StepJob[];
@@ -230,8 +233,10 @@ export type Work = {
    */
   rest?: () => Promise<void>;
   status: RenderContext['status'];
-  /** How far a long layer is (`RenderContext.progress`); nothing is told when left out. */
-  progress?: RenderContext['progress'];
+  /** How far a long layer is (`RenderContext.progress`), and which step's it is; nothing is told when left out. */
+  progress?: (
+    ...how: [...Parameters<RenderContext['progress']>, step?: string]
+  ) => void;
   /**
    * Throws (`STALE`) when the step being computed is no longer wanted
    * (`RenderContext.check`): set for each step as it is computed.

@@ -37,10 +37,14 @@ export function setAssetOrigin(id: string, origin: AssetOrigin) {
 export const assetOrigin = (id: string): AssetOrigin | null =>
   origins.get(id) ?? null;
 
-/** Keeps pixels as an asset, under `id` when it has one already. Returns the id. */
-export function addAsset(blob: Blob, id: string = crypto.randomUUID()): string {
+/** Keeps pixels as an asset, under `id` when it has one already; `held`: what the render worker holds them by, when it just drew them. Returns the id. */
+export function addAsset(
+  blob: Blob,
+  id: string = crypto.randomUUID(),
+  held?: number,
+): string {
   blobs.set(id, blob);
-  renderEngine.asset(id, blob);
+  renderEngine.asset(id, blob, held);
   return id;
 }
 

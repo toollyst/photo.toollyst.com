@@ -162,11 +162,12 @@ function sharesOf({ bounds, frame }: AreaReport): Rect | null {
   );
 }
 
-/** An area of a photo (of `document`, when not its own) drawn as a mask over its picture (a float TIFF) in the render worker. */
+/** An area of a photo (of `document`, when not its own) drawn as a mask over its picture (a float TIFF) in the render worker; `keep`: the file is kept as an asset next. */
 export async function areaPixels(
   photoId: string,
   job: AreaJob,
   document?: Pick<PhotoDocument, 'steps' | 'groups'>,
+  keep = false,
 ): Promise<AreaReport | null> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
@@ -175,6 +176,7 @@ export async function areaPixels(
   return renderEngine.area(
     photoId,
     withNoise({ ...photo, ...document }, job, photoSize(photo)),
+    keep,
   );
 }
 
@@ -282,11 +284,11 @@ export function photoPorts(
     openedLevels: () => openedLevelsOf(photoId),
     async maskAsset(job) {
       await computed();
-      const report = await areaPixels(photoId, job, document);
+      const report = await areaPixels(photoId, job, document, true);
       if (!report) return null;
       const bounds = sharesOf(report);
       return {
-        assetId: addAsset(report.blob),
+        assetId: addAsset(report.blob, undefined, report.held),
         ...(bounds ? { bounds } : {}),
       };
     },

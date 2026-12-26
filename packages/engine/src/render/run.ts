@@ -1,6 +1,7 @@
 import { forgetSpill, reading, retire } from './cache';
 import { drewNow } from './drew';
 import { encodeOutput } from './export/output';
+import { untilTaken } from './first-picture';
 import { handMoved } from './hand';
 import type { KnownAnswers } from './kept-answer';
 import { handMovedToModels } from './onnx';
@@ -147,13 +148,18 @@ export async function run(
         revision: photo.revision,
         message: text,
       }),
-    progress: (done, total, left, message) =>
+    progress: (done, total, left, message, step) =>
       post({
         type: 'status',
         photoId,
         revision: photo.revision,
         message,
-        progress: { done, total, ...(left === undefined ? {} : { left }) },
+        progress: {
+          done,
+          total,
+          ...(left === undefined ? {} : { left }),
+          ...(step ? { step } : {}),
+        },
       }),
     preview: (report) => post({ type: 'preview', photoId, revision, report }),
   };
@@ -181,7 +187,9 @@ export async function run(
       // A preview that fails is skipped; the full-size pass still runs.
       if (error === STALE) return;
     }
-    if (!seen) await settle(photo, settleMs);
+    if (!seen) {
+      await (settleMs > 0 ? settle(photo, settleMs) : untilTaken(photo));
+    }
     if (!live()) return;
   }
   const node = cached

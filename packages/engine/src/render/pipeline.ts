@@ -301,8 +301,9 @@ export function stepWork(
     status: (text) => {
       if (wanted()) work.status(text);
     },
-    progress: (...how) => {
-      if (wanted()) work.progress?.(...how);
+    progress: (done, total, left, message) => {
+      const { id } = photo.jobs[index] ?? {};
+      if (wanted()) work.progress?.(done, total, left, message, id);
     },
     check: () => {
       if (!wanted()) throw STALE;

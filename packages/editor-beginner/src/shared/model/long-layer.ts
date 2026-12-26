@@ -1,9 +1,15 @@
-import { DENOISE_TOOL, isStepOn, turnOffAll } from '@photo/doc';
-import { usePhotoStore, useProposalDrawing } from '@photo/editor';
+import {
+  DENOISE_TOOL,
+  isStepOn,
+  removeStep,
+  toggleStep,
+  turnOffAll,
+} from '@photo/doc';
+import { historyOf, usePhotoStore, useProposalDrawing } from '@photo/editor';
 
 import { triedHeld } from './held';
 
-/** A layer that takes minutes, at work: how much of it is done, how long is left once that can be told, and what it says. */
+/** A layer that takes long, at work: how much of it is done, how long is left once that can be told, and what it says. */
 export type LongLayer = {
   done: number;
   total: number;
@@ -19,13 +25,13 @@ export type LongLayer = {
  * before the photo is drawn without it.
  */
 export function useLongLayer(photoId: string): LongLayer | null {
+  const own = usePhotoStore((s) => s.progress[photoId]);
+  const at = own?.step;
   const on = usePhotoStore((s) => {
     const photo = s.photos[photoId];
-    return !!photo?.steps.some(
-      (step) => step.toolId === DENOISE_TOOL && isStepOn(photo, step),
-    );
+    const step = photo?.steps.find(({ id }) => id === at);
+    return !!step && isStepOn(photo, step);
   });
-  const own = usePhotoStore((s) => s.progress[photoId]);
   const said = usePhotoStore((s) => s.status[photoId]);
   const drawing = useProposalDrawing((s) => s[photoId]);
   if (drawing?.progress) {
@@ -35,13 +41,39 @@ export function useLongLayer(photoId: string): LongLayer | null {
       proposed: true,
     };
   }
-  return on && own ? { ...own, message: said ?? '', proposed: false } : null;
+  return on && own && own.done < own.total
+    ? { ...own, message: said ?? '', proposed: false }
+    : null;
 }
 
-/** Stops it as its switch does: the layer off, what it is set to kept, one undo. */
-export const stopLongLayer = (photoId: string) =>
+/** Turns AI noise reduction off as its switch does: what it is set to kept, one undo. */
+const stopDenoise = (photoId: string) =>
   usePhotoStore.getState().edit(photoId, (photo) => {
     const edit = turnOffAll(photo, DENOISE_TOOL);
     if (!edit) triedHeld();
     return edit;
   });
+
+/**
+ * Stops the long layer at work. One drawn for the first time (a fill just
+ * made) goes: the photo is as it was before it was asked for. One worked
+ * out again is turned off, all it is set to kept.
+ */
+export function stopLongLayer(photoId: string) {
+  const store = usePhotoStore.getState();
+  const { photos, progress, results } = store;
+  const photo = photos[photoId];
+  const index =
+    photo?.steps.findIndex(({ id }) => id === progress[photoId]?.step) ?? -1;
+  const step = photo?.steps[index];
+  if (!step) return;
+  if (step.toolId === DENOISE_TOOL) return stopDenoise(photoId);
+  if (results[photoId]?.steps[step.id]) {
+    return store.edit(photoId, (now) => toggleStep(now, index));
+  }
+  const last = historyOf(store, photoId).undo.at(-1);
+  const had = ({ steps }: Pick<typeof photo, 'steps'>) =>
+    steps.some(({ id }) => id === step.id);
+  if (last && had(last.after) && !had(last.before)) return store.undo(photoId);
+  return store.edit(photoId, (now) => removeStep(now, index));
+}

@@ -883,9 +883,10 @@ export const renderEngine = {
 
   /**
    * Gives the worker an asset (kept pixels) the layers draw by id, or
-   * forgets it (`null`). An id always means the same pixels.
+   * forgets it (`null`). An id always means the same pixels. `held`: what the
+   * worker holds them by, when it drew them just now (`AreaReport`).
    */
-  asset(assetId: string, blob: Blob | null) {
+  asset(assetId: string, blob: Blob | null, held?: number) {
     if (blob) {
       if (assets.get(assetId) === blob) return;
       assets.set(assetId, blob);
@@ -894,7 +895,7 @@ export const renderEngine = {
       assets.delete(assetId);
     }
     // A worker that starts later gets every asset as it starts.
-    if (worker) post({ type: 'asset', assetId, blob });
+    if (worker) post({ type: 'asset', assetId, blob, held });
   },
 
   /**
@@ -940,10 +941,16 @@ export const renderEngine = {
   /**
    * Draws an area selection as a mask over its whole picture (a float
    * TIFF, opaque where the area is), after the run in progress. Null when
-   * it is empty.
+   * it is empty. `keep`: the file is kept as an asset next (`asset`).
    */
-  area: (photoId: string, area: AreaJob) =>
-    ask<AreaReport | null>((id) => ({ type: 'area', id, photoId, area })),
+  area: (photoId: string, area: AreaJob, keep = false) =>
+    ask<AreaReport | null>((id) => ({
+      type: 'area',
+      id,
+      photoId,
+      area,
+      keep,
+    })),
 
   /**
    * The same as bytes, no file made of it: for the line round a selection

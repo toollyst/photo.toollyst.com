@@ -246,9 +246,13 @@ export function cancelPipeline(photoId: string) {
   renderEngine.close(photoId);
 }
 
-/** Whether a job says how far it is as it works (`RenderContext.progress`): AI noise reduction. */
+/** Whether a job says how far it is as it works (`RenderContext.progress`): AI noise reduction, a fill from what is round it. */
 const takesLong = ({ enabled, layers }: StepJob) =>
-  enabled && layers.some(({ kind }) => kind === 'denoise');
+  enabled &&
+  layers.some(
+    ({ kind, props }) =>
+      kind === 'denoise' || (kind === 'inpaint' && props.fill !== 'model'),
+  );
 
 /** The photos `steps` read, and those they read, whose picture now is theirs as they are. */
 function settledPhotos(steps: Step[]): Map<string, Photo> {

@@ -1,5 +1,6 @@
 import { isFloatTiff, rgbaBytesOf } from '../codecs/float-tiff';
 import { retire, scheduleSweep } from './cache';
+import { createCanvas } from './canvas';
 import { type PixelBand, readPixelFile, readPixelFileBands } from './files';
 import { forgetAssetTable } from './gpu/asset-tables';
 import {
@@ -90,6 +91,44 @@ export async function assetPicture(
   return pictureOfAssetFile(device, asset.blob);
 }
 
+/** Whether the worker has an asset's file. */
+export const isAssetHere = (assetId: string) => assets.has(assetId);
+
+/**
+ * Masks drawn just now, by number: each one's file goes to the window,
+ * which keeps it as an asset and sends it back by name. Its pixels stay
+ * here for that, so they aren't read out of the file they were just
+ * written to. The newest two: the rest are read, as any file is.
+ */
+const drawn = new Map<number, ImageBitmap>();
+const DRAWN = 2;
+let drawnCount = 0;
+
+/** Keeps a mask's pixels, as its file is read (its alpha over black), until that is back as an asset; the number to say with it. */
+export function holdDrawn(mask: OffscreenCanvas): number {
+  const { width, height } = mask;
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(mask, 0, 0);
+  context.globalCompositeOperation = 'source-in';
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, width, height);
+  const bitmap = canvas.transferToImageBitmap();
+  drawnCount += 1;
+  drawn.set(drawnCount, bitmap);
+  for (const [number, old] of drawn) {
+    if (drawn.size <= DRAWN) break;
+    drawn.delete(number);
+    retire([old]);
+  }
+  return drawnCount;
+}
+
+function takeDrawn(number: number | undefined): ImageBitmap | null {
+  const bitmap = number === undefined ? undefined : drawn.get(number);
+  if (number !== undefined) drawn.delete(number);
+  return bitmap ?? null;
+}
+
 /** An asset's pixels, decoded again if they were let go; null when unknown. */
 export function assetPixels(assetId: string): Promise<ImageBitmap | null> {
   const asset = assets.get(assetId);
@@ -123,15 +162,17 @@ export async function assetBytes(assetId: string): Promise<ArrayBuffer | null> {
   return asset.blob.arrayBuffer();
 }
 
-export function setAsset(assetId: string, blob: Blob | null) {
+/** An asset's file, or null once nothing uses it; `held`: the number its pixels are kept by (`holdDrawn`). */
+export function setAsset(assetId: string, blob: Blob | null, held?: number) {
   const previous = assets.get(assetId);
   if (previous?.blob === blob) return;
+  const bitmap = takeDrawn(held);
   if (previous) {
     assets.delete(assetId);
     retire([previous.bitmap]);
     forgetAssetTable(assetId);
   }
   if (blob) {
-    assets.set(assetId, { blob, bitmap: null, decoding: null, used: tick() });
+    assets.set(assetId, { blob, bitmap, decoding: null, used: tick() });
   }
 }

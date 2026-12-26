@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { inpaint } from '../../src/retouch/patch-match';
+import { inpaint, inpaintSteps } from '../../src/retouch/patch-match';
 import type { Pixels } from '../../src/retouch/pixels';
 import { boxHole, channel, picture } from './helpers';
 
@@ -84,5 +84,31 @@ describe('inpaint', () => {
     const hole = boxHole(12, 12, { x: 3, y: 3, width: 6, height: 6 });
     const filled = inpaint(image, hole);
     expect(Math.abs(channel(filled, 6, 6) - 120)).toBeLessThan(20);
+  });
+
+  it('comes in steps, told how far it is, and the same whoever takes them', () => {
+    const image = picture(300, 300, (x, y) => [
+      stripes(x)[0],
+      (x * 7 + y * 3) % 256,
+      y % 256,
+    ]);
+    const hole = boxHole(300, 300, { x: 80, y: 90, width: 120, height: 90 });
+    const told: number[] = [];
+    const steps = inpaintSteps(image, hole, { seed: 4 }, (done) =>
+      told.push(done),
+    );
+    let count = 0;
+    let step = steps.next();
+    while (!step.done) {
+      count += 1;
+      step = steps.next();
+    }
+    // Many of them, so a fill no longer wanted is left soon.
+    expect(count).toBeGreaterThan(100);
+    expect(told.length).toBeGreaterThan(20);
+    expect(told).toEqual([...told].sort((a, b) => a - b));
+    expect(told[0]).toBeGreaterThan(0);
+    expect(told.at(-1)).toBeCloseTo(1, 5);
+    expect(step.value.data).toEqual(inpaint(image, hole, { seed: 4 }).data);
   });
 });

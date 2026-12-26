@@ -20,6 +20,7 @@ import {
   pixelFileOfBytes,
   pixelFileOfFloats,
 } from './files';
+import { pictureTaken } from './first-picture';
 import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
 import { lookOf } from './look';
@@ -202,7 +203,11 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
         const bitmap = await frameOf(photo, data.key, data.preview);
-        return reading([bitmap], () => copyOf(bitmap, data.maxSide, data.part));
+        const copy = await reading([bitmap], () =>
+          copyOf(bitmap, data.maxSide, data.part),
+        );
+        if (data.preview) pictureTaken(photo);
+        return copy;
       });
       break;
     case 'export':
@@ -235,7 +240,7 @@ scope.onmessage = ({ data }) => {
       });
       break;
     case 'asset':
-      setAsset(data.assetId, data.blob);
+      setAsset(data.assetId, data.blob, data.held);
       scheduleSweep();
       break;
     case 'bake':
@@ -252,7 +257,7 @@ scope.onmessage = ({ data }) => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so its pixels can be used.
         await photo.queue;
-        return areaFile(photo, data.area);
+        return areaFile(photo, data.area, data.keep);
       });
       break;
     case 'area-mask':

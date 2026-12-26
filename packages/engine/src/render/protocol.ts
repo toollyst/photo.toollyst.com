@@ -189,6 +189,8 @@ export type AreaReport = {
   bounds: PixelBox | null;
   /** How much of the frame it covers where a fill would draw (alpha over `FILLED`), 0–1. */
   share: number;
+  /** What its pixels are held by in the worker, to say as it is kept (`asset`), so its file isn't read back. */
+  held?: number;
 };
 
 /** A mask in memory, no file of it: a byte a pixel, 0 none of it, 255 all of it. */
@@ -437,7 +439,7 @@ export type WorkerRequest =
    * draw them; `null` forgets them. Assets never change, so an id always
    * means the same pixels.
    */
-  | { type: 'asset'; assetId: string; blob: Blob | null }
+  | { type: 'asset'; assetId: string; blob: Blob | null; held?: number }
   /**
    * Draws `draw` at full size over the result of `under` (the photo's steps
    * below them), or over a clear picture the same size when `clear`, and
@@ -462,9 +464,16 @@ export type WorkerRequest =
     }
   /**
    * Draws an area selection over its whole picture, as a mask, and
-   * replies with an AreaReport, or null when the area is empty.
+   * replies with an AreaReport, or null when the area is empty. `keep`: its
+   * file is kept as an asset next.
    */
-  | { type: 'area'; id: number; photoId: string; area: AreaJob }
+  | {
+      type: 'area';
+      id: number;
+      photoId: string;
+      area: AreaJob;
+      keep?: boolean;
+    }
   /**
    * The same as bytes, no file made (`MaskBytes`, handed over): what the
    * line round it is drawn from. `of`: by whom it is asked again and again
@@ -667,7 +676,13 @@ export type BenchResult = {
 };
 
 /** How far a long layer is: pieces (a model's tiles) done of all of them, and the seconds left once that can be told. */
-export type StepProgress = { done: number; total: number; left?: number };
+export type StepProgress = {
+  done: number;
+  total: number;
+  left?: number;
+  /** The step at work. */
+  step?: string;
+};
 
 export type WorkerMessage =
   | { type: 'step'; photoId: string; revision: number; report: StepReport }

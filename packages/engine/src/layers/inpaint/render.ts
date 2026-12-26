@@ -1,8 +1,9 @@
 import { type Asker, digestOf, lookingAt } from '../../render/answering';
+import { breath, taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
 import { type MaskValues, maskOf } from '../../render/mask';
 import { alphaOf, canvasOf, samplePicture } from '../../render/retouch';
-import { inpaint as fill } from '../../retouch/patch-match';
+import { inpaintSteps } from '../../retouch/patch-match';
 import type { PropsOf } from '../../schema';
 import type { LayerRenderer, RenderContext } from '../define';
 import { MASK_PROPS } from '../mask';
@@ -34,6 +35,32 @@ async function askingFor(
   };
 }
 
+const FILLING = 'Filling the area…';
+
+/** Answers whoever waits on the worker, and goes on only while the fill is wanted. */
+async function rest({ check }: RenderContext) {
+  await breath();
+  check();
+}
+
+/** Longer than this, how much is left can be told by how long it took so far, in ms. */
+const TOLD_AFTER = 2000;
+
+/** Tells how much of a fill is done (0–1), each percent once, and how long is left. */
+function percentOf({ progress }: RenderContext, message: string) {
+  const since = performance.now();
+  let last = 0;
+  return (done: number) => {
+    const percent = Math.floor(done * 100);
+    if (percent <= last) return;
+    last = percent;
+    const took = performance.now() - since;
+    const left =
+      took > TOLD_AFTER ? (took * (1 - done)) / done / 1000 : undefined;
+    progress(percent, 100, left, message);
+  };
+}
+
 export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
   input,
   props,
@@ -51,16 +78,20 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     context.asker,
   );
   if (!mask) return out;
-  const parts = fillParts(alphaOf(mask, FILLED), width, height, props);
+  const alpha = alphaOf(mask, FILLED);
+  await rest(context);
+  const parts = fillParts(alpha, width, height, props);
   if (!parts.length) return out;
   const byModel = props.fill === 'model';
-  if (!byModel) context.status('Filling the area…');
+  if (!byModel) context.status(FILLING);
+  await rest(context);
   const source = samplePicture(input, props.sample, context);
   // Where each fill reads from: the picture with the fills before it.
   const [work, workContext] =
     parts.length > 1 ? createCanvas(width, height) : [null, null];
   workContext?.drawImage(source, 0, 0);
   const asked = byModel ? await askingFor(props, context) : null;
+  const far = percentOf(context, FILLING);
   for (const [index, { area, own, avoid }] of parts.entries()) {
     const [crop, cropContext] = createCanvas(area.width, area.height);
     cropContext.drawImage(work ?? source, -area.x, -area.y);
@@ -77,7 +108,21 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
           on: { width, height },
           asker: asked.asker,
         })
-      : fill(cropped, own, { seed: props.seed, avoid });
+      : await taken(
+          inpaintSteps(
+            cropped,
+            own,
+            { seed: props.seed, avoid },
+            // The smaller copy comes at once; the photo itself takes a while.
+            context.scale < 1
+              ? undefined
+              : (done) => far((index + done) / parts.length),
+          ),
+          () => {
+            context.check();
+            return true;
+          },
+        );
     // Only the fill: the rest stays clear, over the photo as it is.
     for (let i = 0; i < own.length; i++) {
       if (!own[i]) filled.data[i * 4 + 3] = 0;

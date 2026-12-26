@@ -20,10 +20,14 @@ const leftWords = (seconds: number, t: Translate) =>
       ? t('about {count} min left', { count: Math.round(seconds / MINUTE) })
       : t('about {count} h left', { count: Math.round(seconds / 3600) });
 
+/** How much is done: a share where that is what is told, else pieces of all of them. */
+const countOf = (done: number, total: number, t: Translate) =>
+  total === 100 ? `${done}%` : t('{done} of {total}', { done, total });
+
 /** How far it is and how long is left: a bar's value, not a sentence said at each step. */
 function Far({ of: { done, total, left } }: { of: LongLayer }) {
   const t = useT();
-  const count = t('{done} of {total}', { done, total });
+  const count = countOf(done, total, t);
   const rest = left === undefined ? null : leftWords(left, t);
   return (
     <span
@@ -37,7 +41,7 @@ function Far({ of: { done, total, left } }: { of: LongLayer }) {
     >
       {/* As wide as the most it says, so the numbers move nothing. */}
       <span aria-hidden="true" className="invisible [grid-area:1/1]">
-        {t('{done} of {total}', { done: total, total })} ·{' '}
+        {countOf(total, total, t)} ·{' '}
         {t('about {count} min left', { count: 88 })}
       </span>
       <span aria-hidden="true" className="[grid-area:1/1]">

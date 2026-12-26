@@ -1111,11 +1111,12 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
     setProgress: (photoId, progress) =>
       set((state) => {
-        const { done, total, left } = state.progress[photoId] ?? {};
+        const { done, total, left, step } = state.progress[photoId] ?? {};
         const same =
           done === progress.done &&
           total === progress.total &&
-          left === progress.left;
+          left === progress.left &&
+          step === progress.step;
         return same
           ? state
           : { progress: { ...state.progress, [photoId]: progress } };

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LayerRenderer } from '../../src/layers/define';
 import { renderers } from '../../src/layers/renderers';
+import { pictureTaken } from '../../src/render/first-picture';
 import { frameOf } from '../../src/render/frames';
 import type { StepJob, WorkerMessage } from '../../src/render/protocol';
 import { run } from '../../src/render/run';
@@ -197,5 +198,60 @@ describe('the steps of runs that replace each other', () => {
     await finish('adjust');
     await Promise.all([photo.queue, frame]);
     expect(steps().map(({ stepId }) => stepId)).toEqual(['tone', 'adjust']);
+  });
+});
+
+describe('the first picture of an edit of a large photo', () => {
+  /** A photo twice as large as its smaller copy, its layers drawn at once, each time noted. */
+  function large() {
+    const sizes: number[] = [];
+    Object.assign(renderers, {
+      adjust: (input: ImageBitmap) => {
+        sizes.push(input.width);
+        return new StandInBitmap(input.width, input.height);
+      },
+    });
+    return { ...opened(4096), sizes };
+  }
+  const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+  it('is waited for until the window takes it, and only then drawn at full size', async () => {
+    const { photo, send, sizes } = large();
+    pictureTaken(photo);
+    send('adjust');
+    await later(60);
+    expect(sizes).toEqual([2048]);
+    pictureTaken(photo);
+    await photo.queue;
+    expect(sizes).toEqual([2048, 4096]);
+  });
+
+  it('is not waited for long, nor again, when no window takes it; nor at all where none did', async () => {
+    const { photo, send, sizes } = large();
+    send('adjust');
+    await later(60);
+    expect(sizes).toEqual([2048, 4096]);
+    // On the screen once, and gone from it since.
+    pictureTaken(photo);
+    photo.steps.clear();
+    photo.previews.clear();
+    photo.output = null;
+    send('adjust');
+    await later(60);
+    expect(sizes).toEqual([2048, 4096, 2048]);
+    await photo.queue;
+    expect(sizes).toEqual([2048, 4096, 2048, 4096]);
+    expect(photo.asked).toBe(false);
+  });
+
+  it('is let go of for a newer edit at once', async () => {
+    const { photo, send, sizes } = large();
+    pictureTaken(photo);
+    send('adjust');
+    await later(40);
+    photo.reports.clear();
+    send();
+    await photo.queue;
+    expect(sizes).toEqual([2048]);
   });
 });

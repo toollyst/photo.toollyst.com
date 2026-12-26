@@ -10,6 +10,7 @@ import {
   isEmptyMask,
 } from './area';
 import { noiseIn } from './area-edge';
+import { holdDrawn } from './assets';
 import { reading } from './cache';
 import { cutToDrawn, grownBox } from './drawn';
 import { writePixelFile } from './files';
@@ -272,9 +273,13 @@ export const areaEdgeOf = (
 export async function areaFile(
   photo: PhotoState,
   area: AreaJob,
+  /** Whether its file is to be kept as an asset: its pixels are held for that (`holdDrawn`). */
+  keep = false,
 ): Promise<AreaReport | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
-  return areaReportOf(await areaMask(photo, area, work));
+  const mask = await areaMask(photo, area, work);
+  const report = await areaReportOf(mask);
+  return report && keep ? { ...report, held: holdDrawn(mask) } : report;
 }
 
 /** An area's mask drawn over its whole picture as an asset's file; null when it is empty. */

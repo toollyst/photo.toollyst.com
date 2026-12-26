@@ -1,4 +1,5 @@
 import { seededRandom } from '../render/random';
+import { finish, type Steps } from '../selection/edging/plane';
 import { solveMembrane } from './membrane';
 import {
   boundsOf,
@@ -6,7 +7,6 @@ import {
   type PixelBox,
   type Pixels,
 } from './pixels';
-import { dilate } from './spot';
 
 /*
  * Content-aware fill without a model: the hole is rebuilt from patches of
@@ -35,6 +35,12 @@ import { dilate } from './spot';
  * first pixel) and skips the edge checks inside the level. Each vote sums
  * a pixel's patches in the targets' order, so its float32 sums are those
  * of patch after patch.
+ *
+ * Large holes take many seconds, so the fill comes as steps
+ * (`inpaintSteps`), a few milliseconds each, in the very order it was
+ * always worked out: whoever waits on the same worker is answered between
+ * them, and a fill no longer wanted is left there. What it has by then is
+ * never shown nor gone on from (US 11,200,645).
  */
 
 /** Patch radius: 7 × 7 patches. */
@@ -46,6 +52,20 @@ const COARSEST = 16;
 const ROUNDS = { coarsest: 10, middle: 4, finest: 1 };
 /** How far random tries reach above the coarsest level, in its pixels. */
 const NEAR = 32;
+/** Targets worked on in a step: a few milliseconds of tries. */
+const FEW = 2048;
+/** Values gone through in a step where each is a sum or a copy. */
+const MANY = 1 << 20;
+
+/** The runs of a step's length that `count` things are worked through in. */
+function* runsOf(
+  count: number,
+  length: number,
+): Generator<[from: number, to: number]> {
+  for (let from = 0; from < count; from += length) {
+    yield [from, Math.min(count, from + length)];
+  }
+}
 
 type Level = {
   width: number;
@@ -59,20 +79,30 @@ type Level = {
   box: PixelBox;
 };
 
-function levelOf(
+/** `data` as numbers of its own. */
+function* floatsFrom(data: Uint8ClampedArray | Float32Array) {
+  const out = new Float32Array(data.length);
+  for (const [from, to] of runsOf(data.length, MANY)) {
+    out.set(data.subarray(from, to), from);
+    yield;
+  }
+  return out;
+}
+
+function* levelOf(
   pixels: Pixels | LevelPixels,
   hole: Uint8Array,
   avoid: Uint8Array | null,
   box: PixelBox,
   inPlace: boolean,
-): Level {
+): Steps<Level> {
   return {
     width: pixels.width,
     height: pixels.height,
     image:
       inPlace && pixels.data instanceof Float32Array
         ? pixels.data
-        : new Float32Array(pixels.data),
+        : yield* floatsFrom(pixels.data),
     hole,
     avoid,
     box,
@@ -96,15 +126,30 @@ function halvedBox(box: PixelBox): PixelBox {
  * elsewhere; kept from where any child is. The sums are float32 as they
  * add, in the children's order.
  */
-function halve(level: Level): Level {
+function* halve(level: Level): Steps<Level> {
+  const w = Math.ceil(level.width / 2);
+  const h = Math.ceil(level.height / 2);
+  const half: Level = {
+    width: w,
+    height: h,
+    image: new Float32Array(w * h * 4),
+    hole: new Uint8Array(w * h),
+    avoid: level.avoid ? new Uint8Array(w * h) : null,
+    box: halvedBox(level.box),
+  };
+  for (const [from, to] of runsOf(h, Math.max(1, Math.floor(MANY / 4 / w)))) {
+    halveRows(level, half, from, to);
+    yield;
+  }
+  return half;
+}
+
+/** Rows `from` to `to` of the half. */
+function halveRows(level: Level, half: Level, from: number, to: number) {
   const { width, height, image, hole, avoid } = level;
-  const w = Math.ceil(width / 2);
-  const h = Math.ceil(height / 2);
-  const out = new Float32Array(w * h * 4);
-  const outHole = new Uint8Array(w * h);
-  const outAvoid = avoid ? new Uint8Array(w * h) : null;
+  const { width: w, image: out, hole: outHole, avoid: outAvoid } = half;
   const fround = Math.fround;
-  for (let y = 0; y < h; y++) {
+  for (let y = from; y < to; y++) {
     const whole = y * 2 + 1 < height;
     for (let x = 0; x < w; x++) {
       const at = y * w + x;
@@ -149,14 +194,47 @@ function halve(level: Level): Level {
       for (let c = 0; c < 4; c++) out[at * 4 + c] /= n;
     }
   }
-  return {
-    width: w,
-    height: h,
-    image: out,
-    hole: outHole,
-    avoid: outAvoid,
-    box: halvedBox(level.box),
-  };
+}
+
+/** Pixels of a mask gone through in a step. */
+const MASKED = 1 << 19;
+
+/** Rows of a `width`-wide mask a step goes through. */
+const rowsOf = (width: number) => Math.max(1, Math.floor(MASKED / width));
+
+/** `set` (1 or 0 a pixel) grown by a patch each way: 1 where one is within `R` across and down. */
+function* grownSet(
+  set: Uint8Array,
+  width: number,
+  height: number,
+): Steps<Uint8Array> {
+  const across = new Uint8Array(set.length);
+  for (const [from, to] of runsOf(height, rowsOf(width))) {
+    for (let y = from; y < to; y++) {
+      const row = y * width;
+      let count = 0;
+      for (let x = 0; x < Math.min(R, width); x++) count += set[row + x];
+      for (let x = 0; x < width; x++) {
+        if (x + R < width) count += set[row + x + R];
+        if (x - R - 1 >= 0) count -= set[row + x - R - 1];
+        if (count) across[row + x] = 1;
+      }
+    }
+    yield;
+  }
+  const out = new Uint8Array(set.length);
+  for (const [from, to] of runsOf(height, rowsOf(width))) {
+    for (let y = from; y < to; y++) {
+      const row = y * width;
+      const last = Math.min(height - 1, y + R);
+      for (let other = Math.max(0, y - R); other <= last; other++) {
+        const at = other * width;
+        for (let x = 0; x < width; x++) out[row + x] |= across[at + x];
+      }
+    }
+    yield;
+  }
+  return out;
 }
 
 /**
@@ -165,12 +243,13 @@ function halve(level: Level): Level {
  * a patch). Patches come from centers wholly inside the picture and not
  * here.
  */
-function blockedOf(level: Level, near: Uint8Array): Uint8Array {
+function* blockedOf(level: Level, near: Uint8Array): Steps<Uint8Array> {
   const { width, height, hole, avoid } = level;
   if (!avoid) return near;
   const off = new Uint8Array(hole.length);
   for (let i = 0; i < off.length; i++) off[i] = hole[i] | avoid[i];
-  return dilate(off, width, height, R);
+  yield;
+  return yield* grownSet(off, width, height);
 }
 
 /** The hole's box grown by a patch, cut to the level: where the targets are. */
@@ -186,10 +265,10 @@ function grownBox({ width, height, box }: Level): PixelBox {
 }
 
 /**
- * The hole grown by a patch (`dilate` by `R`), worked out only round the
- * hole's box: nothing past it is near the hole.
+ * The hole grown by a patch, worked out only round the hole's box: nothing
+ * past it is near the hole.
  */
-function nearHole(level: Level): Uint8Array {
+function* nearHole(level: Level): Steps<Uint8Array> {
   const { width, height, hole } = level;
   const { x: left, y: top, width: across, height: down } = grownBox(level);
   const part = new Uint8Array(across * down);
@@ -197,7 +276,8 @@ function nearHole(level: Level): Uint8Array {
     const from = (y + top) * width + left;
     part.set(hole.subarray(from, from + across), y * across);
   }
-  const grown = dilate(part, across, down, R);
+  yield;
+  const grown = yield* grownSet(part, across, down);
   const near = new Uint8Array(width * height);
   for (let y = 0; y < down; y++) {
     near.set(
@@ -205,6 +285,7 @@ function nearHole(level: Level): Uint8Array {
       (y + top) * width + left,
     );
   }
+  yield;
   return near;
 }
 
@@ -212,58 +293,116 @@ function nearHole(level: Level): Uint8Array {
  * The indices where `set` (of a `width`-wide level) is 1 in `box`, in
  * order: all of them, when `box` holds them all.
  */
-function indicesIn(set: Uint8Array, width: number, box: PixelBox): Int32Array {
+function* indicesIn(
+  set: Uint8Array,
+  width: number,
+  box: PixelBox,
+): Steps<Int32Array> {
   let count = 0;
-  for (let y = box.y; y < box.y + box.height; y++) {
-    const row = y * width;
-    for (let i = row + box.x; i < row + box.x + box.width; i++) count += set[i];
+  for (const [from, to] of runsOf(box.height, rowsOf(box.width))) {
+    for (let y = box.y + from; y < box.y + to; y++) {
+      const row = y * width + box.x;
+      for (let i = row; i < row + box.width; i++) count += set[i];
+    }
+    yield;
   }
   const out = new Int32Array(count);
   let k = 0;
-  for (let y = box.y; y < box.y + box.height; y++) {
-    const row = y * width;
-    for (let i = row + box.x; i < row + box.x + box.width; i++) {
-      if (set[i]) out[k++] = i;
+  for (const [from, to] of runsOf(box.height, rowsOf(box.width))) {
+    for (let y = box.y + from; y < box.y + to; y++) {
+      const row = y * width + box.x;
+      for (let i = row; i < row + box.width; i++) if (set[i]) out[k++] = i;
     }
+    yield;
   }
   return out;
 }
 
+/** How many places patches come from: centers wholly inside the level and not `blocked`. */
+function* sourcesIn(
+  { width, height }: Level,
+  blocked: Uint8Array,
+): Steps<number> {
+  let sources = 0;
+  for (const [from, to] of runsOf(Math.max(0, height - 2 * R), rowsOf(width))) {
+    for (let y = R + from; y < R + to; y++) {
+      for (let i = y * width + R; i < (y + 1) * width - R; i++) {
+        if (!blocked[i]) sources++;
+      }
+    }
+    yield;
+  }
+  return sources;
+}
+
 /** One level's search: its patches touching the hole and their matches. */
 class Field {
-  readonly targets: Int32Array;
   /** Each target's match and its cost (only targets' are read or set). */
   readonly match: Int32Array;
   readonly cost: Float32Array;
-  /** How many places patches come from. */
-  readonly sources: number;
   /** Those places in order, when first picked from at random. */
   private sourceList: Int32Array | null = null;
   private readonly width: number;
   private readonly height: number;
   private readonly image: Float32Array;
-  constructor(
+  private constructor(
     readonly level: Level,
     /** The hole grown by a patch: where patches touch it. */
     readonly isTarget: Uint8Array,
+    /** Those places, in order. */
+    readonly targets: Int32Array,
     /** Where patches may not come from (`blockedOf`). */
     readonly blocked: Uint8Array,
+    /** How many places patches come from. */
+    readonly sources: number,
     readonly random: () => number,
   ) {
     const { width, height, image } = level;
     this.width = width;
     this.height = height;
     this.image = image;
-    this.targets = indicesIn(isTarget, width, grownBox(level));
     this.match = new Int32Array(width * height);
     this.cost = new Float32Array(width * height);
-    let sources = 0;
-    for (let y = R; y < height - R; y++) {
-      for (let i = y * width + R; i < (y + 1) * width - R; i++) {
-        if (!blocked[i]) sources++;
-      }
+  }
+
+  /** The search of a level, nothing matched yet. */
+  static *of(level: Level, random: () => number): Steps<Field> {
+    const near = yield* nearHole(level);
+    const blocked = yield* blockedOf(level, near);
+    const targets = yield* indicesIn(near, level.width, grownBox(level));
+    const sources = yield* sourcesIn(level, blocked);
+    return new Field(level, near, targets, blocked, sources, random);
+  }
+
+  /** Every target's first match: any place, or, twice as far, that of the level under it. */
+  *start(under: Field | null): Steps<void> {
+    for (const [from, to] of runsOf(this.targets.length, FEW * 8)) {
+      this.startRun(under, from, to);
+      yield;
     }
-    this.sources = sources;
+  }
+
+  private startRun(under: Field | null, from: number, to: number) {
+    const { targets, match, width } = this;
+    if (!under) {
+      for (let k = from; k < to; k++) match[targets[k]] = this.randomSource();
+      return;
+    }
+    const { width: cw, height: ch } = under.level;
+    for (let k = from; k < to; k++) {
+      const t = targets[k];
+      const x = t % width;
+      const y = (t - x) / width;
+      const parent = Math.min(ch - 1, y >> 1) * cw + Math.min(cw - 1, x >> 1);
+      const m = under.isTarget[parent] ? under.match[parent] : -1;
+      let s = -1;
+      if (m >= 0) {
+        const sx = (m % cw) * 2 + (x & 1);
+        const sy = Math.floor(m / cw) * 2 + (y & 1);
+        if (this.isSource(sx, sy)) s = sy * width + sx;
+      }
+      match[t] = s >= 0 ? s : this.randomSource();
+    }
   }
 
   /** Whether a patch may come from (`x`, `y`): wholly inside and not blocked. */
@@ -351,10 +490,17 @@ class Field {
   }
 
   /** Recomputes every target's cost, its match kept (after the image changed). */
-  measure() {
+  *measure(): Steps<void> {
+    for (const [from, to] of runsOf(this.targets.length, FEW * 4)) {
+      this.measureRun(from, to);
+      yield;
+    }
+  }
+
+  private measureRun(from: number, to: number) {
     const { width, height, image, targets, match, cost } = this;
     const next = (width - SIDE) * 4;
-    for (let k = 0; k < targets.length; k++) {
+    for (let k = from; k < to; k++) {
       const t = targets[k];
       const tx = t % width;
       const ty = (t - tx) / width;
@@ -385,14 +531,21 @@ class Field {
    * along, then random places around its best, `reach` pixels away at
    * first and half as far each time.
    */
-  pass(forward: boolean, reach: number) {
+  *pass(forward: boolean, reach: number): Steps<void> {
+    for (const [from, to] of runsOf(this.targets.length, FEW)) {
+      this.passRun(forward, reach, from, to);
+      yield;
+    }
+  }
+
+  private passRun(forward: boolean, reach: number, from: number, to: number) {
     const { width, height } = this;
     const { targets, isTarget, match, cost, blocked, random } = this;
     const step = forward ? 1 : -1;
     const n = targets.length;
     const right = width - R;
     const bottom = height - R;
-    for (let k = 0; k < n; k++) {
+    for (let k = from; k < to; k++) {
       const t = targets[forward ? k : n - 1 - k];
       const tx = t % width;
       const ty = (t - tx) / width;
@@ -453,38 +606,79 @@ class Field {
    * Pixel by pixel, the patches over it in the targets' order: the float32
    * sums add as they would patch by patch.
    */
-  vote(uniform = false) {
-    const { width, height, image } = this;
-    const { hole, box } = this.level;
+  *vote(uniform = false): Steps<void> {
+    const { width } = this;
+    const { box } = this.level;
     const { targets, match, cost } = this;
-    let spread = 1;
-    if (!uniform) {
-      // The 75th percentile of the costs sets how fast weight falls.
-      const costs = new Float32Array(targets.length);
-      for (let k = 0; k < targets.length; k++) costs[k] = cost[targets[k]];
-      costs.sort();
-      spread = Math.max(1, costs[Math.floor(costs.length * 0.75)] ?? 1);
-    }
+    // The 75th percentile of the costs sets how fast weight falls.
+    const spread = uniform ? 1 : Math.max(1, yield* this.costAt(0.75));
     // Each target's weight and offset to its match, over the hole's box
     // grown by a patch (every patch over a hole pixel is a target there).
-    const {
-      x: left,
-      y: top,
-      width: across,
-      height: down,
-    } = grownBox(this.level);
+    const grown = grownBox(this.level);
+    const { x: left, y: top, width: across, height: down } = grown;
     const weights = new Float64Array(across * down);
     const offsets = new Int32Array(across * down);
-    for (let k = 0; k < targets.length; k++) {
-      const t = targets[k];
-      const tx = t % width;
-      const ty = (t - tx) / width;
-      const at = (ty - top) * across + tx - left;
-      weights[at] = uniform ? 1 : Math.exp(-cost[t] / (2 * spread)) + 1e-6;
-      offsets[at] = match[t] - t;
+    for (const [from, to] of runsOf(targets.length, MANY / 4)) {
+      for (let k = from; k < to; k++) {
+        const t = targets[k];
+        const tx = t % width;
+        const ty = (t - tx) / width;
+        const at = (ty - top) * across + tx - left;
+        weights[at] = uniform ? 1 : Math.exp(-cost[t] / (2 * spread)) + 1e-6;
+        offsets[at] = match[t] - t;
+      }
+      yield;
     }
+    // Rows of about as many pixels of the hole's box as a step takes.
+    const rows = Math.max(1, Math.floor((FEW * 4) / box.width));
+    for (const [from, to] of runsOf(box.height, rows)) {
+      this.voteRows(box.y + from, box.y + to, grown, weights, offsets);
+      yield;
+    }
+  }
+
+  /**
+   * The cost a share (0–1) of the way up all the targets' costs, sorted:
+   * told without sorting them. A cost is a float32 from 0 up, so its bits
+   * order as it does: those that share the wanted one's upper bits are
+   * found by counting, and only they are sorted.
+   */
+  private *costAt(share: number): Steps<number> {
+    const { targets, cost } = this;
+    if (!targets.length) return 1;
+    const bits = new Uint32Array(cost.buffer, cost.byteOffset, cost.length);
+    const counts = new Uint32Array(1 << 16);
+    for (const [from, to] of runsOf(targets.length, MANY)) {
+      for (let k = from; k < to; k++) counts[bits[targets[k]] >>> 16]++;
+      yield;
+    }
+    let left = Math.floor(targets.length * share);
+    let upper = 0;
+    while (left >= counts[upper]) left -= counts[upper++];
+    const same = new Float32Array(counts[upper]);
+    let n = 0;
+    for (const [from, to] of runsOf(targets.length, MANY)) {
+      for (let k = from; k < to; k++) {
+        const t = targets[k];
+        if (bits[t] >>> 16 === upper) same[n++] = cost[t];
+      }
+      yield;
+    }
+    return same.sort()[left];
+  }
+
+  /** Rows `from` to `to` of the picture, voted on. */
+  private voteRows(
+    from: number,
+    to: number,
+    { x: left, y: top, width: across }: PixelBox,
+    weights: Float64Array,
+    offsets: Int32Array,
+  ) {
+    const { width, height, image } = this;
+    const { hole, box } = this.level;
     const fround = Math.fround;
-    for (let y = box.y; y < box.y + box.height; y++) {
+    for (let y = from; y < to; y++) {
       const y0 = Math.max(0, y - R);
       const y1 = Math.min(height - 1, y + R);
       for (let x = box.x; x < box.x + box.width; x++) {
@@ -523,12 +717,19 @@ class Field {
    * Fill-and-vote rounds. The costs after the last vote are left: nothing
    * reads them (the next level starts from the matches).
    */
-  settle(rounds: number, reach: number) {
+  *settle(
+    rounds: number,
+    reach: number,
+    told: (share: number) => void,
+  ): Steps<void> {
     for (let round = 0; round < rounds; round++) {
-      this.pass(true, reach);
-      this.pass(false, reach);
-      this.vote();
-      if (round < rounds - 1) this.measure();
+      yield* this.pass(true, reach);
+      told((round + 0.4) / rounds);
+      yield* this.pass(false, reach);
+      told((round + 0.8) / rounds);
+      yield* this.vote();
+      if (round < rounds - 1) yield* this.measure();
+      told((round + 1) / rounds);
     }
   }
 }
@@ -547,13 +748,27 @@ function smoothFill(level: Level) {
  * Photoshop's sampling area, the other way round). The same seed gives the
  * same fill. Bytes come back rounded; levels (floats) as the votes make them,
  * in `picture`'s own array with `inPlace` (no copy: for a picture read only
- * to be filled).
+ * to be filled). All at once; `inpaintSteps` gives the same a step at a time.
  */
-export function inpaint<T extends Pixels | LevelPixels>(
+export const inpaint = <T extends Pixels | LevelPixels>(
   picture: T,
   hole: Uint8Array,
-  options: { seed?: number; avoid?: Uint8Array; inPlace?: boolean } = {},
-): T {
+  options: FillOptions = {},
+): T => finish(inpaintSteps(picture, hole, options));
+
+export type FillOptions = {
+  seed?: number;
+  avoid?: Uint8Array;
+  inPlace?: boolean;
+};
+
+/** `inpaint`, a step of a few milliseconds at a time; `told` hears how much of it is done, 0–1. */
+export function* inpaintSteps<T extends Pixels | LevelPixels>(
+  picture: T,
+  hole: Uint8Array,
+  options: FillOptions = {},
+  told: (done: number) => void = () => {},
+): Steps<T> {
   const { width, height } = picture;
   const bounds = boundsOf(hole, width, height);
   if (!bounds) return { width, height, data: picture.data.slice() } as T;
@@ -562,7 +777,7 @@ export function inpaint<T extends Pixels | LevelPixels>(
   // Levels from full size down to a hole a dozen or so pixels across, while
   // there is room for patches around it.
   const levels = [
-    levelOf(
+    yield* levelOf(
       picture,
       hole,
       options.avoid ?? null,
@@ -578,50 +793,47 @@ export function inpaint<T extends Pixels | LevelPixels>(
     ) {
       break;
     }
-    levels.push(halve(last));
+    levels.push(yield* halve(last));
   }
+
+  const roundsAt = (index: number) =>
+    index === levels.length - 1
+      ? ROUNDS.coarsest
+      : index === 0
+        ? ROUNDS.finest
+        : ROUNDS.middle;
+  // Each level takes as long as it is large, over its rounds.
+  const shares = levels.map(
+    ({ box }, index) => box.width * box.height * roundsAt(index),
+  );
+  const all = shares.reduce((sum, share) => sum + share, 0);
+  let before = 0;
 
   let previous: Field | null = null;
   for (let index = levels.length - 1; index >= 0; index--) {
     const level = levels[index];
-    const near = nearHole(level);
-    const field = new Field(level, near, blockedOf(level, near), random);
+    const field: Field = yield* Field.of(level, random);
     if (!field.sources) {
       // Nowhere to copy from: the smooth fill is all there is.
       smoothFill(level);
       previous = null;
       continue;
     }
-    if (!previous) {
-      smoothFill(level);
-      for (const t of field.targets) field.match[t] = field.randomSource();
-    } else {
-      // The coarser matches, twice as far, as the start.
-      const up = previous;
-      const cw = up.level.width;
-      for (const t of field.targets) {
-        const x = t % level.width;
-        const y = (t - x) / level.width;
-        const parent =
-          Math.min(up.level.height - 1, y >> 1) * cw + Math.min(cw - 1, x >> 1);
-        const m = up.isTarget[parent] ? up.match[parent] : -1;
-        let s = -1;
-        if (m >= 0) {
-          const sx = (m % cw) * 2 + (x & 1);
-          const sy = Math.floor(m / cw) * 2 + (y & 1);
-          if (field.isSource(sx, sy)) s = sy * level.width + sx;
-        }
-        field.match[t] = s >= 0 ? s : field.randomSource();
-      }
-      field.vote(true);
-    }
-    field.measure();
+    if (!previous) smoothFill(level);
+    // The coarser matches, twice as far, as the start.
+    yield* field.start(previous);
+    if (previous) yield* field.vote(true);
+    yield* field.measure();
     const coarsest = index === levels.length - 1;
-    field.settle(
-      coarsest ? ROUNDS.coarsest : index === 0 ? ROUNDS.finest : ROUNDS.middle,
+    const share = shares[index];
+    const done = before;
+    yield* field.settle(
+      roundsAt(index),
       // Matches from the coarser level are close: look near them.
       coarsest ? Math.max(level.width, level.height) : NEAR,
+      (part) => told((done + share * part) / all),
     );
+    before += share;
     previous = field;
   }
 
