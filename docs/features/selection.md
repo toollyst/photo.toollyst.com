@@ -14,7 +14,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(영역 선택, AI 마
 
 **자석을 손으로**(S-20): `magneticPath`는 가장자리를 재는 `edgesOf`, 비용을 만드는 `wiringOf`, 마디 하나를 푸는 `wireBetween`, 점을 가장자리로 옮기는 `snapped`를 이어 부르는 것이고, 손으로 그릴 때는 앞의 둘을 쥐고 마디만 풉니다. 에디터의 `EdgeFinder`가 마지막으로 굳은 점과 포인터를 담는 보이는 부분을 보는 배율로(사진의 픽셀보다 크게는 아님) 렌더 워커에서 읽어(`frame`의 `part`) 선택 워커에 맡깁니다. 대비는 사진 전체(긴 변 1024)에서 가장 센 가장자리에 대한 비율이라 확대해도 뜻이 같습니다. `Magnet`(`selection/magnet.ts`)이 손이 간 길로 마디를 나눕니다: 손이 두 점 사이 직선에서 폭만큼 벗어나면 거기서 끊고, 세 번 이어 같은 앞부분은 굳힙니다. 화면이 닫을 때는 굳은 점을 그대로 `lasso`로 넣으므로 보이던 선이 곧 선택입니다(1024로 다시 푸는 `magneticLassoFlow`는 에이전트의 길).
 
-**선택으로 자르기**(포토샵 Image › Crop, 2026-10-22): 선택이 덮는 곳(부드러운 가장자리까지)을 둘러싼 상자로 캔버스를 자름. 창의 포트 `areaBounds`(영역을 마스크로 그려 `maskBounds`, 0–1)가 상자를 재고, `doc`의 `cropToSelectionFlow`·`cropToRect`가 마지막 캔버스 단계가 자유 비율 크롭이면 그 안에서 다시 잡고 아니면 캔버스 단계 뒤에 새 크롭을 둠. 레이어는 제자리(`settleOn`), 선택은 그림 위 같은 곳에 남음(`reframeArea`). 에디터 `cropToSelection`, 기능 `crop-to-selection`, MCP `selection`의 `action: "crop"`. 화면은 아직.
+**선택으로 자르기**(포토샵 Image › Crop, 2026-10-22): 선택이 덮는 곳(부드러운 가장자리까지)을 둘러싼 상자로 캔버스를 자름. 창의 포트 `areaBounds`(렌더 워커가 영역을 그려 재기만 하고 파일은 만들지 않음: `renderEngine.areaMeasure`, 0–1)가 상자를 재고, `doc`의 `cropToSelectionFlow`·`cropToRect`가 마지막 캔버스 단계가 자유 비율 크롭이면 그 안에서 다시 잡고 아니면 캔버스 단계 뒤에 새 크롭을 둠. 레이어는 제자리(`settleOn`), 선택은 그림 위 같은 곳에 남음(`reframeArea`). 에디터 `cropToSelection`, 기능 `crop-to-selection`, MCP `selection`의 `action: "crop"`. 화면은 아래 "선택으로 할 일"의 자르기. 덮는 것이 없는 선택은 "고른 것이 없음"이라 말함.
 
 ## 선택 다듬기
 
@@ -27,6 +27,22 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(영역 선택, AI 마
 - **편집**(`doc`의 `area-edge.ts`): `changeEdge`가 준 값만 고치고(기둥과 에이전트가 같은 고침 하나, 맨 뒤의 상자 없는 `edge`), `paintEdge`·`clearEdge`·`autoEdgeOf`(모델의 한 칸 × 2, 그린 것·색은 0.5%). 뒤집은 선택에서도 옮기기의 +와 더하기는 고른 쪽입니다. 옮기거나 변형하면 찾은 가장자리는 모양에 들어가고 페더와 옮기기만 값으로 남습니다. 자르면 길이와 획이 사진의 픽셀에 남게 바꿉니다(`reframe.ts`).
 - **내기**(`doc`의 `area-out.ts`, flow `maskFlow`·`maskedLayerFlow`·`cleanEdgeFlow`): 고른 레이어의 마스크, 보이는 그림 전부가 든 새 레이어(선택이 그 마스크), 번짐만 빼는 `decontaminate` 레이어. 번짐은 마스크의 `maskDecontaminate`로 따라갑니다.
 - **에이전트**: MCP `selection`의 `refine`(`amount`가 반경, 나머지는 `refine`, 아무것도 없으면 자동), `box`·`layer`를 주면 그 고침 하나, `mask`·`new_layer`·`clean_edge`. 옛 이름의 값(`smooth`·`shift`)은 거절하고 새 이름을 말합니다. `get_photo`는 다듬은 값을 `refined`로 말합니다.
+
+## 선택으로 할 일
+
+고른 것으로 하는 일(S-23)의 문서 쪽입니다. 화면은 [editor-features.md](editor-features.md)의 같은 이름, 기획과 조사는 [S-23](../build/items/S-23.md).
+
+- **대상과 자리**(`doc`의 `area-uses.ts`, `areaUses(문서, { box, frame, aim, blank })`): 지우기·채우기·배경 지우기·보정마다 무엇에 걸리는지(`on`·`name`·`maskId`), 어디에 놓이는지(`index`), 못 하면 까닭(`held`)을 한 번에 셈합니다. 자동(`auto`)은 고른 레이어가 스스로 그리는 것이고 보이는 곳의 상자가 선택의 상자와 겹치면 그 레이어, 아니면 사진. 얹은 것 위의 리터치 단계를 골랐으면 보이는 그림. 사람이 `photo`나 `layer`로 정할 수 있습니다. 화면의 한 줄·단추·⌫·추가 시트와 에이전트가 모두 이것을 읽습니다.
+- **상자**(`area-box.ts`): 선택은 그린 모양이면 문서에서 바로(`areaBox`: 넓히기와 부드럽게 번진 데까지), 그림을 보는 것이면 그려진 마스크의 것. 레이어는 그리는 상자와 마스크의 상자가 만나는 곳(`shownBox`; 구운 마스크는 구울 때 잰 상자를 문서의 `maskBounds`에 적음).
+- **지우기**(`area-work.ts`의 `eraseSelectedFlow`): 사진이면 `inpaint`를 사진의 리터치 단계들 바로 위에(`fillAroundFlow`; 사진의 절반보다 넓으면 넣지 않고 `too-wide`), 레이어면 그 마스크에서 뺌(`hideFlow`: 있던 마스크를 영역으로 옮겨 적고 선택을 뺌, 못 옮기는 밝기 클리핑은 `masked`). 픽셀 레이어의 픽셀을 버리는 것은 에이전트의 `delete`(`eraseFlow`)뿐입니다.
+- **여유**(`area-margin.ts`): 채우기는 선택을 사방 같은 거리로 넓히고 부드러움은 그 띠 안에서만(`widened`, 처음 값 `USUAL_MARGIN` 1.2, 짧은 변의 %). 반쯤 고른 곳(부드러운 가장자리, 모델이 반신반의한 데)은 그만큼만 채우면 유령처럼 비치므로, 절반 넘게 고른 곳과 거기 이어진 1/4까지는 모두 채우고 나머지는 없는 것으로 봅니다(`AreaEdge.whole`: S-22의 조각과 같은 문턱). 절반 넘게 고른 곳이 하나도 없는 선택은 그대로입니다. 여유 0은 선택 그대로입니다. 넣은 레이어의 영역 마스크에 적으므로 나중에 바꿉니다(`marginOf`·`withMargin`).
+- **배경 지우기**(`removeBackgroundFlow`): 사진이면 누끼 레이어의 `keep`(남길 곳, 모델이 돌지 않음)과 `fringe`, 이미 있으면 그 단계 하나만 바꿈. 동기화와 모두 복사로 다른 사진에 가지 않습니다. 레이어면 그 마스크에 고른 곳만.
+- **고른 곳에만**(`layHereFlow`·`layMasked`): 아무 보정·효과·칠을 선택을 마스크로 달고 대상의 자리에. 자기 마스크를 가질 수 없는 흐림·모자이크는 하나만 든 보정 판에 담고 판에 마스크를 겁니다. LUT는 고른 뒤에 넣으므로 자리(`LutPlace`의 `mask`)에 실음.
+- **그림을 보지 않는 선택은 굽지 않음**: 사각형·올가미·칠·픽셀(부드럽게 한 것도, `isAreaKept`)은 `mask: 'area'`로 살아 있고, 렌더 워커가 그 마스크를 쥐고 있어 끌 때마다 다시 그리지 않습니다. 그 밖의 선택은 `maskAsset`으로 구우며, 구운 그림은 워커가 쥔 채 첫 그림에 씁니다.
+- **선택이 보는 그림은 그대로**: 이렇게 아래에 끼운 단계는 같은 편집에서 선택과 저장한 선택의 모양에 "보지 않을 단계"(`without`)로 적습니다. 그래서 사람을 지운 뒤에도 "사람" 선택이 같은 마스크입니다. 엔진은 같은 그림을 본 모델의 답을 다시 씁니다(`render/model-answers.ts`의 `madeOf`).
+- **그 사이 바뀜**: 지우기의 막기는 지금의 선택이 아니라 누른 선택이 본 그림이 그대로인지만 봅니다(`areaLooks`). 그래서 기다리는 동안 다음 것을 둘러도 앞의 지우기가 들어갑니다.
+- 채우기(`fillArea`)의 `art`는 이 문서에서 만든 무늬(`patternsMade`)로 칠한, 그림 전체를 덮는 도형에 선택을 마스크로 단 것입니다.
+- **에이전트**: MCP `selection`의 `erase`·`background`·`adjust`가 같은 함수입니다. `ids`면 그 레이어, `on: "photo"`면 사진, 없으면 자동. `by`(`model`·`texture`)와 `margin`(%).
 
 ## AI 마스크
 
