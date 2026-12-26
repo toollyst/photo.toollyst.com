@@ -1,3 +1,5 @@
+import { renderEngine } from '@photo/engine';
+
 /** Recent's widest card at twice the pixels, and how tall one may be. */
 const WIDTH = 560;
 const MAX_HEIGHT = 1120;
@@ -11,31 +13,16 @@ export function thumbSize(width: number, height: number) {
   };
 }
 
-/**
- * A work's thumbnail: the result made small (WebP where the browser
- * encodes it, keeping see-through parts; else PNG).
- */
+/** A work's thumbnail: the result made small, off the window. */
 export async function workThumbnail(
   picture: Blob,
   { width, height }: { width: number; height: number },
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const size = thumbSize(width, height);
-  const bitmap = await createImageBitmap(picture, {
-    resizeWidth: size.width,
-    resizeHeight: size.height,
-    resizeQuality: 'high',
-  });
-  try {
-    const canvas = new OffscreenCanvas(size.width, size.height);
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Canvas is not available');
-    context.drawImage(bitmap, 0, 0);
-    const blob = await canvas.convertToBlob({
-      type: 'image/webp',
-      quality: 0.82,
-    });
-    return { blob, ...size };
-  } finally {
-    bitmap.close();
-  }
+  const blob = await renderEngine.smallPicture(
+    picture,
+    size.width,
+    size.height,
+  );
+  return { blob, ...size };
 }

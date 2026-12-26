@@ -81,10 +81,22 @@ export type FileWorkerRequest =
    * `ms`, as a slow Deflate would, and says `holding` when it starts.
    */
   | { type: 'hold'; ms: number }
-  /** A download's parts (handed over) made one file, its SHA-256 told (`joinParts`): answers with a `joined`. */
-  | { type: 'join'; id: number; parts: Uint8Array[] };
+  | FileWork;
+
+/** What the window asks of a file worker itself: it answers with a `made`. */
+export type FileWork =
+  /** A download's parts (handed over) made one file, its SHA-256 told (`joinParts`): its `joined`. */
+  | { type: 'join'; id: number; parts: Uint8Array[] }
+  /** A picture file made small (`smallPicture`): its `small`. */
+  | { type: 'small'; id: number; file: Blob; width: number; height: number };
 
 /** A file worker tells the window. */
 export type FileWorkerMessage =
   | { type: 'holding' }
-  | { type: 'joined'; id: number; joined?: Joined; error?: string };
+  | {
+      type: 'made';
+      id: number;
+      joined?: Joined;
+      small?: Blob;
+      error?: string;
+    };

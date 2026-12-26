@@ -1,6 +1,6 @@
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
-import type { FileWorkerMessage } from '../file-worker/protocol';
+import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
 import type { LinesFound, LinesWanted } from '../line-worker/protocol';
 import type { ReadLut } from '../lut-worker/protocol';
@@ -242,10 +242,10 @@ function connectModelPort() {
 /** Tests' holds waiting for a file worker to start holding (`holdFiles`). */
 const holding: (() => void)[] = [];
 
-/** Downloads' parts being made files. */
-const joining = new Map<
+/** What the window asked of the file workers itself, by its id. */
+const filing = new Map<
   number,
-  { resolve: (joined: Joined) => void; reject: (error: Error) => void }
+  { resolve: (value: never) => void; reject: (error: Error) => void }
 >();
 
 /** The file workers, a few by the cores: Deflate for the pixel files. */
@@ -262,18 +262,30 @@ const filePool = new WorkerPool({
       holding.shift()?.();
       return;
     }
-    const asked = joining.get(message.id);
-    joining.delete(message.id);
-    if (message.joined) asked?.resolve(message.joined);
+    const asked = filing.get(message.id);
+    filing.delete(message.id);
+    const made = message.joined ?? message.small;
+    if (made) asked?.resolve(made as never);
     else asked?.reject(new Error(message.error));
   },
   lost: (error) => {
-    for (const asked of joining.values()) asked.reject(error);
-    joining.clear();
+    for (const asked of filing.values()) asked.reject(error);
+    filing.clear();
     worker?.postMessage({ type: 'files-lost' });
   },
   stopped: 'Saving the pixels stopped.',
 });
+
+/** Asks a file worker for one thing of the window's own. */
+const askFiles = <Value>(
+  work: (id: number) => FileWork,
+  transfer: Transferable[] = [],
+) =>
+  new Promise<Value>((resolve, reject) => {
+    const id = nextId++;
+    filing.set(id, { resolve, reject });
+    filePool.start()[0].postMessage(work(id), transfer);
+  });
 
 /** Gives the render worker a port to each file worker, which start now. */
 function connectFilePorts() {
@@ -713,16 +725,19 @@ export const renderEngine = {
    * file by a file worker, its SHA-256 told: a model of 176 MB would hold
    * the window for a third of a second.
    */
-  joinParts(parts: Uint8Array[]): Promise<Joined> {
-    const id = nextId++;
-    return new Promise((resolve, reject) => {
-      joining.set(id, { resolve, reject });
-      filePool.start()[0].postMessage(
-        { type: 'join', id, parts },
-        parts.map(({ buffer }) => buffer as ArrayBuffer),
-      );
-    });
-  },
+  joinParts: (parts: Uint8Array[]) =>
+    askFiles<Joined>(
+      (id) => ({ type: 'join', id, parts }),
+      parts.map(({ buffer }) => buffer as ArrayBuffer),
+    ),
+
+  /**
+   * A picture file made `width` × `height` by a file worker (a WebP where
+   * the browser encodes it, else a PNG): one of 24 MP would hold the
+   * window for over 50 ms.
+   */
+  smallPicture: (file: Blob, width: number, height: number) =>
+    askFiles<Blob>((id) => ({ type: 'small', id, file, width, height })),
 
   /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {
