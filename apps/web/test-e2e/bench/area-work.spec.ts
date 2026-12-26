@@ -10,6 +10,7 @@ import {
   type WorkId,
   work,
 } from '../area-work';
+import { pill } from '../detail';
 import { addLayer, call } from '../engine/agent';
 import { finder, openThings } from '../find';
 import { expect, openWithPicker, test, ui } from '../fixtures';
@@ -430,5 +431,100 @@ test('filling from around: a place, a wide one, and specks', async ({
       `S-23 from around, ${name}: in ${landed}, first picture ${first}, all of it ${full}, window held ${held} ms`,
     );
     await undone(page, 0);
+  }
+});
+
+/** From the next press on: until the stage has the picture it has now, and until nothing is worked out any more. */
+const back = (page: Page) =>
+  page.evaluate(() => {
+    const small = new OffscreenCanvas(48, 32).getContext('2d', {
+      willReadFrequently: true,
+    }) as OffscreenCanvasRenderingContext2D;
+    const picture = () => {
+      const stage = [
+        ...document.querySelectorAll<HTMLCanvasElement>(
+          '[data-stage] canvas[role="img"]',
+        ),
+      ].at(-1);
+      if (!stage?.width) return '';
+      small.clearRect(0, 0, 48, 32);
+      small.drawImage(stage, 0, 0, 48, 32);
+      return small.getImageData(0, 0, 48, 32).data.join();
+    };
+    const was = picture();
+    const seen = { picture: 0, free: 0 };
+    Object.assign(window, {
+      __back: seen,
+      __press: () => {
+        const start = () => {
+          for (const type of ['pointerup', 'keydown']) {
+            window.removeEventListener(type, start, true);
+          }
+          const from = performance.now();
+          const look = () => {
+            const at = performance.now() - from;
+            if (!seen.picture && picture() === was) seen.picture = at;
+            if (!document.querySelector('[aria-busy="true"]')) seen.free = at;
+            if (!seen.picture || !seen.free) requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        };
+        for (const type of ['pointerup', 'keydown']) {
+          window.addEventListener(type, start, true);
+        }
+      },
+    });
+  });
+
+test('a wide fill from around, left while it goes', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [await largeScene(page)]);
+  await idle(page, 120_000);
+  const [w, h] = SIZE;
+  for (const how of ['Stop', 'Undo'] as const) {
+    const times: { picture: number; free: number }[] = [];
+    for (let round = 0; round < 5; round++) {
+      await selectArea(page, {
+        kind: 'rect',
+        xy: [1800 / w, 1200 / h, 1800 / w, 1200 / h],
+      });
+      await edgeThere(page);
+      await selectionAgain(page);
+      await idle(page, 120_000);
+      await back(page);
+      await doWork(page, 'fill');
+      await page.locator('[data-fill-way="around"]').click();
+      await page.getByRole('button', { name: 'Apply' }).click();
+      // The photo's own fill is on its way: the pill says how far.
+      await expect(pill(page)).toContainText(/\d+%/, { timeout: 60_000 });
+      await page.waitForTimeout(400 * round);
+      await page.evaluate(() =>
+        (window as unknown as { __press: () => void }).__press(),
+      );
+      if (how === 'Undo') await page.keyboard.press('ControlOrMeta+z');
+      else await pill(page).getByRole('button', { name: 'Stop' }).click();
+      await page.waitForFunction(() => {
+        const { __back: seen } = window as unknown as {
+          __back: { picture: number; free: number };
+        };
+        return seen.picture && seen.free;
+      });
+      times.push(
+        await page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                __back: { picture: number; free: number };
+              }
+            ).__back,
+        ),
+      );
+      expect(await toolsNow(page)).toEqual([]);
+    }
+    const all = (key: 'picture' | 'free') =>
+      times.map((each) => each[key].toFixed(0)).join(' ');
+    console.log(
+      `S-23 a wide fill left by ${how}: the photo again after ${all('picture')}, nothing worked out after ${all('free')} ms`,
+    );
   }
 });
