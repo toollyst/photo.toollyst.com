@@ -28,6 +28,7 @@ import {
   type WarpMesh,
   type WidthPoint,
 } from '@photo/engine';
+import { shownNumber } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
 import {
   NativeSelect,
@@ -73,7 +74,7 @@ function NumberControl({
     <NumberInput
       id={id}
       label={label}
-      value={value}
+      value={shownNumber(value)}
       min={spec.min}
       max={spec.max}
       step={spec.step}

@@ -7,6 +7,7 @@ export {
   type SettingGroup,
   settingGroups,
 } from './groups';
+export { shownNumber } from './labels';
 export { type LayerChoice, layerMenu } from './layers';
 export { type TextPreset, textPresets } from './text-presets';
 export { changeText, valueText } from './value-text';

@@ -45,7 +45,28 @@ const POSITIONS: Record<Exclude<Handle, 'move'>, string> = {
 const MIN = 0.02;
 
 /**
- * Resizes around a fixed anchor so the rect stays inside the image. `ratio` is
+ * Where a frame may go: on the image, and as far past it as it is already,
+ * where a crop left it.
+ */
+const roomOf = ({ x, y, width, height }: Rect) => ({
+  left: Math.min(0, x),
+  top: Math.min(0, y),
+  right: Math.max(1, x + width),
+  bottom: Math.max(1, y + height),
+});
+
+/** The frame moved so far, kept in its room. */
+function moved(start: Rect, dx: number, dy: number): Rect {
+  const { left, top, right, bottom } = roomOf(start);
+  return {
+    ...start,
+    x: clamp(start.x + dx, left, right - start.width),
+    y: clamp(start.y + dy, top, bottom - start.height),
+  };
+}
+
+/**
+ * Resizes around a fixed anchor so the rect stays inside its room. `ratio` is
  * width / height in 0–1 units; 0 means free.
  */
 function resizeFrom(
@@ -67,14 +88,15 @@ function resizeFrom(
       : ay - point.y
     : start.height;
 
-  // Largest size the anchor allows inside the image.
-  const room = (a: number, f: number) =>
+  // Largest size the anchor allows there.
+  const { left, top, right, bottom } = roomOf(start);
+  const room = (a: number, f: number, from: number, to: number) =>
     Math.min(
-      f > 0 ? a / f : Number.POSITIVE_INFINITY,
-      f < 1 ? (1 - a) / (1 - f) : Number.POSITIVE_INFINITY,
+      f > 0 ? (a - from) / f : Number.POSITIVE_INFINITY,
+      f < 1 ? (to - a) / (1 - f) : Number.POSITIVE_INFINITY,
     );
-  let maxWidth = room(ax, fx);
-  const maxHeight = room(ay, fy);
+  let maxWidth = room(ax, fx, left, right);
+  const maxHeight = room(ay, fy, top, bottom);
 
   if (ratio > 0) {
     if (drivesX && drivesY) width = Math.max(width, height * ratio);
@@ -139,11 +161,7 @@ export function RectHandles({
         y: (e.clientY - bounds.top) / bounds.height,
       };
       if (handle === 'move') {
-        onChange({
-          ...start,
-          x: clamp(start.x + point.x - origin.x, 0, 1 - start.width),
-          y: clamp(start.y + point.y - origin.y, 0, 1 - start.height),
-        });
+        onChange(moved(start, point.x - origin.x, point.y - origin.y));
       } else {
         onChange(resizeFrom(handle, start, point, ratio));
       }
@@ -167,11 +185,7 @@ export function RectHandles({
       };
       onChange(resizeFrom(handle, rect, corner, ratio));
     } else {
-      onChange({
-        ...rect,
-        x: clamp(rect.x + dx, 0, 1 - rect.width),
-        y: clamp(rect.y + dy, 0, 1 - rect.height),
-      });
+      onChange(moved(rect, dx, dy));
     }
   };
 

@@ -9,7 +9,13 @@ import {
   test,
   ui,
 } from './fixtures';
-import { add, openSettings, panelOf, select } from './settings-panels';
+import {
+  add,
+  cutValues,
+  openSettings,
+  panelOf,
+  select,
+} from './settings-panels';
 
 /*
  * The settings of a layer, in the column: what people set first on top, the rest
@@ -348,6 +354,87 @@ test('a number only passed through stays as it is: a box shows it rounded', asyn
     await expect(box).not.toBeFocused();
   }
   expect((await values(page, id)).placement).toEqual(before);
+});
+
+/** Cropped small: lengths become many times as large a share, and many digits. */
+const cropped = (page: Page) =>
+  call(page, 'add_layer', {
+    photoId: null,
+    toolId: 'layer:crop',
+    values: {
+      area: { x: 0.4, y: 0.4, width: 0.15, height: 0.15 },
+      aspect: 'free',
+    },
+    layerId: null,
+  });
+
+test('a length a crop left past its most: looked at it stays, dragged it goes on from there', async ({
+  page,
+}) => {
+  const id = await opened(page, 'layer:sketch', { detail: 2.5 });
+  await cropped(page);
+  await select(page, id);
+  const box = number(panelOf(page), 'Line width');
+  await expect(box).toHaveValue('16.667');
+  const left = (await values(page, id)).detail as number;
+  expect(left).toBeCloseTo(2.5 / 0.15, 4);
+
+  // Its most is 3: pressed, passed through, left.
+  await box.click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(box).not.toBeFocused();
+  expect((await values(page, id)).detail).toBe(left);
+  await expect(box).toHaveValue('16.667');
+
+  // The slider stands at its end, and moves it from there.
+  const slider = panelOf(page).getByRole('group', { name: 'Line width' });
+  await expect(slider.getByRole('slider')).toHaveValue('3');
+  await slider.getByRole('slider').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(box).toHaveValue('2.9');
+  await expect.poll(async () => (await values(page, id)).detail).toBe(2.9);
+  // What is typed is kept within them.
+  await box.fill('40');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveValue('3');
+});
+
+test('cropped small, no value is cut in its box', async ({ page }) => {
+  test.setTimeout(90_000);
+  const problems: string[] = [];
+  const LONG: Record<string, Record<string, unknown>> = {
+    'layer:blur': { method: 'tilt-shift', radius: 33.3, focus: 77.7 },
+    'layer:shape': { strokeWidth: 77.7 },
+    'layer:border': {},
+    'layer:pattern': { size: 47.7 },
+    'layer:dimension': { offset: -47.7, lineWidth: 7.7 },
+    'layer:cast-shadow': {},
+    'layer:board': {
+      styleShadow: true,
+      styleShadowDistance: 7.7,
+      styleShadowSize: 17.7,
+      styleStroke: true,
+      styleStrokeWidth: 7.7,
+      styleBevel: true,
+    },
+  };
+  for (const [toolId, set] of Object.entries(LONG)) {
+    const id = await opened(page, toolId, set);
+    const crop = await cropped(page);
+    await select(page, id);
+    const panel = panelOf(page);
+    await expect(panel.locator(`[data-step="${id}"]`)).toBeVisible();
+    const folded = panel.locator('h3 button[aria-expanded="false"]');
+    while (await folded.count()) await folded.first().click();
+    await settle(page);
+    problems.push(
+      ...(await cutValues(panel)).map((said) => `${toolId}: ${said}`),
+    );
+    await call(page, 'remove', { photoId: null, id: crop.stepId });
+    await call(page, 'remove', { photoId: null, id });
+  }
+  expect(problems).toEqual([]);
 });
 
 test('several layers picked at once show no one layer’s values', async ({

@@ -1,7 +1,7 @@
 import { getLayerSpec, layerSchema } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { getTool } from '../src';
+import { getTool, shownNumber } from '../src';
 
 const t = (text: string, values?: Record<string, unknown>) =>
   text.replace(/\{(\w+)\}/g, (_, key) => String(values?.[key]));
@@ -35,4 +35,22 @@ describe('a layer’s summary', () => {
   test('is "No change" for a layer that does nothing at its defaults', () => {
     expect(summary('adjust')).toBe('No change');
   });
+
+  test('reads a length a crop left with many digits in as many as fit', () => {
+    expect(summary('blur', { radius: 266.666667 })).toBe('strength 266.67%');
+  });
+});
+
+test.each([
+  [266.666667, 266.67],
+  [45.333333, 45.333],
+  [-45.333333, -45.33],
+  [-0.123456, -0.123],
+  [0.012345, 0.0123],
+  [6666.66667, 6666.7],
+  [0.0005, 0.0005],
+  [1234567, 1234567],
+  [40, 40],
+])('%d reads as %d', (value, shown) => {
+  expect(shownNumber(value)).toBe(shown);
 });

@@ -33,10 +33,14 @@ export function NumberInput({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = (text: string) => {
-    const n = Math.max(min, Math.min(max, Number(text)));
-    // Only passed through: `value` may be a rounded look at the real one.
-    if (text.trim() !== '' && Number.isFinite(n) && n !== value) onChange(n);
+    // Only passed through: `value` may be a rounded look at the real one, or
+    // past the most that is typed here, as a crop leaves a length.
+    if (draft === null) return;
     setDraft(null);
+    const typed = Number(text);
+    const n = Math.max(min, Math.min(max, typed));
+    if (text.trim() === '' || !Number.isFinite(n) || typed === value) return;
+    if (n !== value) onChange(n);
   };
   return (
     <span className={cn('relative flex items-center', className)}>

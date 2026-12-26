@@ -115,7 +115,7 @@ import {
   ZapIcon,
 } from 'lucide-react';
 
-import { fitName, listChanges, signed } from './labels';
+import { fitName, listChanges, shownNumber, signed } from './labels';
 
 /*
  * Manual layers: an engine layer added by hand, with every setting open.
@@ -157,7 +157,7 @@ function change(spec: PropSpec, value: unknown, t: Translate): string {
     case 'number':
       return spec.min < 0
         ? signed(label, value)
-        : `${label} ${value}${spec.unit ?? ''}`;
+        : `${label} ${shownNumber(Number(value))}${spec.unit ?? ''}`;
     case 'select':
       return t(optionLabel(spec, value));
     case 'boolean':

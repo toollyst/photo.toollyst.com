@@ -52,9 +52,23 @@ export function listChanges(changes: readonly string[], t: Translate): string {
   return t('{count} changes', { count: changes.length });
 }
 
+/** How many characters a number's box beside its slider holds. */
+const NUMBER_LENGTH = 6;
+
+/**
+ * A number to read, as closely as its box holds it: a crop leaves lengths
+ * and places many digits (`266.666667`), which only the value itself keeps.
+ */
+export function shownNumber(value: number): number {
+  if (String(value).length <= NUMBER_LENGTH) return value;
+  const whole =
+    String(Math.trunc(value)).length + (value < 0 && value > -1 ? 1 : 0);
+  return Number(value.toFixed(Math.max(0, NUMBER_LENGTH - 1 - whole)));
+}
+
 /** A slider change, e.g. `shadows +40`. The label is already translated. */
 export const signed = (label: string, value: unknown) =>
-  `${label} ${Number(value) > 0 ? '+' : ''}${value}`;
+  `${label} ${Number(value) > 0 ? '+' : ''}${shownNumber(Number(value))}`;
 
 /**
  * A name a person chose, when it fits in a summary with `room` characters to
