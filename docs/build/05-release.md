@@ -141,6 +141,18 @@
   | [US7990412B2](https://patents.google.com/patent/US7990412B2/en) 살아 있음(2029-12-19) | 22: "generating modified data responsive to the image and a perspective-correction factor ...; determining whether the second perspective is a desired perspective based on input received through the user interface; and ... adjusting the perspective-correction factor ... and re-executing the image-processing algorithm". 1·8·14·19·23·24·29도 같은 되풀이이고 일부는 찍는 장치를 요구 | 새 셈은 사람에게 묻고 되풀이하지 않음 | **원근 슬라이더**(세로·가로·돌리기를 사람이 보며 고치는 것)는 22의 요소가 겹쳐 보임: 라이트룸을 비롯한 슬라이더가 모두 같은 꼴 |
   | [US9049370B2](https://patents.google.com/patent/US9049370B2/en) 못 읽음(쪽이 404, 다른 곳 403) | 선분 길이로 가중한 각도 히스토그램이라는 것까지만 앎(제목) | 선분도 길이로 가중한 각도의 히스토그램도 쓰지 않음 | `leanOf`는 선분이 아니라 화소의 표. 청구항을 읽은 뒤 다시 볼 것 |
   | 끝난 것 | TILT의 셋(US8463073B2, US8818132B2, US8774558B2: "Expired - Fee Related", 저차수 행렬과 볼록 최적화), 뿌리 US5001766A("Expired - Lifetime": 각도마다 줄의 칸에 화소를 세고 "applying an enhancement function ..., and finding the projection that generates the largest value", 3은 선형보다 빠르게 커지는 함수) | 막지 않음. 새 셈은 US5001766A의 것을 돌리기·세로·가로로 넓힌 것 | — |
+- **리터치 붓의 표**([S-30](items/S-30.md)의 조사, 청구항 원문은 그 파일의 2절. "살아 있음"과 날짜는 Google Patents의 표시이고, 견줌은 우리의 읽기이지 법률 판단이 아님)
+
+  | 특허 | 독립 청구항(원문의 요소) | 우리가 쓰지 않는 요소 | 남은 것 |
+  | --- | --- | --- | --- |
+  | [US9575641B2](https://patents.google.com/patent/US9575641B2/en) Adobe, 살아 있음(2033-10-23) | 1: 표시로 두르고, 끄는 동안 그 자리에 가져올 그림을 보이고, 놓은 뒤 "identifying additional contents for the first location ... using a patch-based optimization algorithm" | 놓은 뒤의 조각 기반 최적화. 패치는 끌어 놓은 자리의 그림을 그대로 가져와 둘레의 색에만 맞춤(`layers/patch/render.ts`) | 두르기·끌기·놓기의 화면은 같음. 8·13·18·20은 요약으로만 읽음. **옮기기(`move`)**는 있던 자리를 조각으로 메우므로 더 가까움(S-29가 먼저 봄) |
+  | [US8861868B2](https://patents.google.com/patent/US8861868B2/en) Adobe, 살아 있음(2032-10-19) | 1: "for each target patch, applying one or more transformations ... geometric or photometric ... to each of a plurality of candidate source patches", 가장 맞는 것을 "blending ... using color gradient domain blending techniques" | **가르지 못함**. 다르다고 볼 자리는 고칠 곳이 아니라 둘레만 견주고 한 획에 원본이 하나라는 것 | 저절로 찾는 복구(`retouch/spot.ts`): 평균색을 빼고 견주는 것이 광도 변환, 막 풀이가 그레이디언트 영역 섞기로 읽힐 수 있음. 크기·각도·밝기를 바꾼 후보는 더하지 않음 |
+  | [US12299858B2](https://patents.google.com/patent/US12299858B2/en) Adobe, 살아 있음(추정 2042-11-23) | 1·11·17: "determining ... a number of pixels included in the set of pixels; determining, based on the number of pixels, a user intent"와 그 뜻으로 고르지 않은 픽셀까지 지움 | 칠한 픽셀의 수. 여유와 "지우기로" 권하는 문턱은 붓의 지름으로만 정하고, 지우는 곳은 칠한 자국과 그 여유뿐 | — |
+  | [US9535599B2](https://patents.google.com/patent/US9535599B2/en) Adobe, 살아 있음(추정 2033-01-14) | 1·16·21(요약으로 읽음): 동시에 닿은 손가락의 수로 가져올 자리의 모양을 정하고 같은 모양으로 칠함 | 손가락의 수. 폰의 원본은 한 손가락으로 정하고 모양은 붓 자국 | 원문을 읽을 것 |
+  | [US12367562B2](https://patents.google.com/patent/US12367562B2/en), [US10839575B2](https://patents.google.com/patent/US10839575B2/en) | 영역마다 이름을 붙인 지도를 고쳐 다시 채움 / 채울 곳에 안내를 그림 | 둘 다 없음 | — |
+  | [US12395722B2](https://patents.google.com/patent/US12395722B2/en) Adobe, 살아 있음(2043-02-04) | 방해물·그림자를 찾는 신경망 | 없음 | A-07·A-08이 먼저 볼 것 |
+  | [US10706509B2](https://patents.google.com/patent/US10706509B2/en) | 둘레로 채울 때 가져올 곳을 칠하는 화면 | 만들지 않음 | — |
+  | 새 화면 넷(표시를 끌어 원본 옮기기, 누를 때마다 다른 원본, 되살리는 붓, 얼룩 보기에서 바로 복구) | 겹치는 살아 있는 것을 찾지 못함 | 앞의 둘은 2017·2023의 글에 이미 있음 | 등록 전 공개와 미국 밖은 보지 않음: 변리사의 검색이 필요함 |
 - **만들 것**
   - `docs/build/items`의 특허 줄을 모두 모아 한 표로: 우리 셈, 특허의 독립 청구항(원문), 겹치는 요소와 겹치지 않는 요소
   - 요소가 모두 겹치거나 가를 수 없는 것은 다른 셈으로 바꿈. 같은 사진에서 품질과 속도가 지금보다 나쁘지 않아야 하고, 옛 문서의 그림은 그대로
