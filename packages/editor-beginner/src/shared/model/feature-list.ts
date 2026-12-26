@@ -1,7 +1,7 @@
 import { FEATURE_GROUPS, type Feature, type FeatureTarget } from '@photo/doc';
 
 import { featureFormOf } from '../lib/feature-forms';
-import { isOn } from './feature-state';
+import { hasButton, isOn } from './feature-state';
 import type { Target } from './looking';
 
 /** What the features of each target of the column are on. */
@@ -34,8 +34,9 @@ const PHOTO_ORDER = [
 
 export type FeatureGroup = { id: string; label: string; features: Feature[] };
 
-/** Whether a press does something: it needs no more, or has its form. */
-const offered = ({ id }: Feature) => isOn(id) || !!featureFormOf(id);
+/** Whether a press does something: it needs no more, or has its form; one with a button of its own is there already. */
+const offered = ({ id }: Feature) =>
+  !hasButton(id) && (isOn(id) || !!featureFormOf(id));
 
 /**
  * Of what the photo offers now (`useFeatures`), what the column lists for

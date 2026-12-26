@@ -1,7 +1,14 @@
 import { FEATURES } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
-import { FEATURE_STATE, isOn } from '../src/shared/model/feature-state';
+import { EDITOR_FORMS } from '../src/pages/beginner-editor';
+import { registerFeatureForms } from '../src/shared/lib/feature-forms';
+import { featureGroups } from '../src/shared/model/feature-list';
+import {
+  FEATURE_STATE,
+  hasButton,
+  isOn,
+} from '../src/shared/model/feature-state';
 
 /** The features that are not a layer of their own. */
 const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
@@ -71,8 +78,8 @@ describe('which features the editor offers', () => {
     });
   });
 
-  test('none yet that uses an area', () => {
-    for (const id of [
+  test('those that use an area have their buttons, and are in no list too', () => {
+    expect(Object.keys(FEATURE_STATE).filter(hasButton)).toEqual([
       'fill-area',
       'stroke-area',
       'retouch-area',
@@ -80,8 +87,13 @@ describe('which features the editor offers', () => {
       'mask-from-area',
       'copy-area',
       'crop-to-selection',
-    ]) {
-      expect(isOn(id), id).toBe(false);
-    }
+    ]);
+    const area = FEATURES.filter(({ on }) => on === 'area');
+    registerFeatureForms(EDITOR_FORMS);
+    const listed = featureGroups(area, 'area').flatMap(({ features }) =>
+      features.map(({ id }) => id),
+    );
+    registerFeatureForms([]);
+    expect(listed).toEqual(['invert-area', 'deselect']);
   });
 });

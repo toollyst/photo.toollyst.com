@@ -49,6 +49,8 @@ type ColumnState = Kept & {
   stack: boolean;
   /** There, the rest of the options of a group's tools, past their row, are up in it. */
   options: ToolGroup | null;
+  /** Rather than those: what can be done with what the tools selected. */
+  works: boolean;
 };
 
 const KEY = 'toollyst:column';
@@ -85,6 +87,7 @@ export const useColumn = create<ColumnState>(() => ({
   sheet: false,
   stack: false,
   options: null,
+  works: false,
 }));
 
 /** Changes what is kept, and keeps it. */
@@ -176,7 +179,13 @@ export const openSheet = () => useColumn.setState({ sheet: true });
 /** All the options of the tool in hand, in the phone's sheet. */
 export function openOptions(photoId: string) {
   const tool = toolWithOptions(heldTool(photoId));
-  if (tool) useColumn.setState({ options: tool.group });
+  if (tool) useColumn.setState({ options: tool.group, works: false });
+}
+
+/** What can be done with the selection, in the phone's sheet while a tool that selects is in hand. */
+export function openWorks(photoId: string) {
+  const tool = toolWithOptions(heldTool(photoId));
+  if (tool) useColumn.setState({ options: tool.group, works: true });
 }
 
 /**
@@ -215,6 +224,13 @@ export const showColumnForLayer = () =>
   windowLayout() === 'phone'
     ? openSheet()
     : useColumn.setState({ forLayer: true });
+
+/** What can be done with the selection shows, folded or not: in the column, or in a phone's sheet. */
+export function showWorks(photoId: string) {
+  if (windowLayout() === 'phone' && toolWithOptions(heldTool(photoId))) {
+    openWorks(photoId);
+  } else showColumnForLayer();
+}
 
 /**
  * Another tool is in hand: folded on the last one no longer counts, and a

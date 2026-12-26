@@ -36,6 +36,7 @@ export function Tile({
   item,
   pictures,
   reason,
+  whole,
   option,
   onAdd,
   onDropped,
@@ -44,6 +45,8 @@ export function Tile({
   pictures: TilePictures;
   /** Why it can't be added now, said already. */
   reason: string | null;
+  /** The others change only what is selected; this one, all of the photo. */
+  whole?: boolean;
   /** In the search's results: picked by the arrow keys, not by Tab. */
   option?: { id: string; selected: boolean };
   onAdd: () => void;
@@ -85,11 +88,19 @@ export function Tile({
       }}
       onClick={onAdd}
       className={cn(
-        'flex h-[92px] min-w-0 flex-col items-center rounded-xl bg-accent/50 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'relative flex h-[92px] min-w-0 flex-col items-center rounded-xl bg-accent/50 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
         reason ? 'cursor-default' : 'hover:bg-accent hover:text-foreground',
         option?.selected && 'bg-accent text-foreground ring-2 ring-ring',
       )}
     >
+      {whole ? (
+        <span
+          data-whole
+          className="absolute top-1 right-1 z-10 rounded-md bg-background/85 px-1 text-2xs whitespace-nowrap text-foreground"
+        >
+          {t('Whole photo')}
+        </span>
+      ) : null}
       {reason ? (
         <>
           <span className="flex h-9 shrink-0 items-center">{icon}</span>

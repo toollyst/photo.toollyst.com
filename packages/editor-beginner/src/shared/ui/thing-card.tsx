@@ -30,10 +30,13 @@ const useStuck = (photoId: string, things: readonly Thing[]) =>
 export function ThingCard({
   photoId,
   things,
+  without,
   className,
 }: {
   photoId: string;
   things: readonly Thing[];
+  /** What does it with no model. */
+  without?: { name: string; onPress: () => void };
   className?: string;
 }) {
   const t = useT();
@@ -52,6 +55,7 @@ export function ThingCard({
       items={itemsOf(thing)}
       words={THINGS[thing].model}
       onGet={() => void getThing(thing)}
+      without={without}
       onStop={stopFinding}
       onClose={stopFinding}
       className={className}

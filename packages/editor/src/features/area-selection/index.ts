@@ -98,3 +98,14 @@ export {
 } from './model/shaped';
 export { useShownPicture } from './model/shown-picture';
 export { itemsOf, THINGS, type Thing } from './model/things';
+export { type AimedAt, areaUsesOf, useAreaUses } from './model/uses';
+export {
+  cropSelected,
+  type Erased,
+  eraseSelected,
+  fillFromAround,
+  layOnSelected,
+  type PlaceHere,
+  placeOnSelected,
+  removeBackground,
+} from './model/work';

@@ -14,7 +14,7 @@ export {
   useHeldName,
   type Without,
 } from './model/look-without';
-export { HexInput } from './ui/color-control';
+export { ColorControl, HexInput } from './ui/color-control';
 export {
   CHANNEL_NAMES,
   CurveBox,

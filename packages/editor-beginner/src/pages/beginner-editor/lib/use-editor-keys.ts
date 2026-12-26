@@ -25,7 +25,9 @@ import {
 } from '@photo/editor';
 import { useEffect } from 'react';
 
+import { pressWork } from '../../../features/area-work';
 import { pointsGone } from '../../../shared/lib/lent-hand';
+import { isOnArea } from '../../../shared/model/area-work';
 import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
@@ -46,7 +48,8 @@ const AREA_FEATURES = new Map(
  * going on, one thing a press: what waits to be finished, the tool in hand,
  * then the layer selected; what is selected of the picture stays (⌘D lets
  * it go). Enter finishes what waits. With that, or a tool that selects it,
- * in the column, Delete is never the layer's: it takes back the last point.
+ * in the column, Delete and ⌘J are never the layer's: Delete takes back the
+ * last point, or erases what is selected, and ⌘J puts it on a new layer.
  */
 export function useEditorKeys(photoId: string) {
   const waiting = usePieces(photoId).length > 0;
@@ -124,21 +127,32 @@ export function useEditorKeys(photoId: string) {
       else putDown(photoId);
     };
     // Before the layers' own keys: it isn't the layer that is worked on.
-    const onDelete = (event: KeyboardEvent) => {
+    const onAreaKey = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target) || behindModal()) return;
+      const command = keyCommand(event);
       const back = event.key === 'Backspace' || event.key === 'Delete';
-      if (!back && keyCommand(event) !== LAYER_KEYS.delete.id) return;
+      const erases = back || command === LAYER_KEYS.delete.id;
+      if (!erases && command !== LAYER_KEYS.duplicate.id) return;
       const selecting = toolOf(heldTool(photoId))?.group === 'area';
       if (!selecting && !isAboutArea(photoId)) return;
+      // A tool that selects, and nothing selected: the layer's, as ever.
+      const { area } = usePhotoStore.getState().photos[photoId] ?? {};
+      if (!erases && !area) return;
       event.preventDefault();
-      if (selecting && back && waiting) undoPiece(photoId);
+      if (waiting) {
+        if (selecting && back) undoPiece(photoId);
+        return;
+      }
+      // Held down, it is one press.
+      if (event.repeat || !isOnArea(photoId)) return;
+      pressWork(photoId, erases ? 'erase' : 'layer');
     };
     document.addEventListener('paste', onPaste, true);
-    document.addEventListener('keydown', onDelete, true);
+    document.addEventListener('keydown', onAreaKey, true);
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('paste', onPaste, true);
-      document.removeEventListener('keydown', onDelete, true);
+      document.removeEventListener('keydown', onAreaKey, true);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [photoId, waiting]);

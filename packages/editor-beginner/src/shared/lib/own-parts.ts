@@ -14,7 +14,7 @@ export type OwnPart = {
   name?: string;
   when: (step: Step, photo: Photo) => boolean;
   Part: ComponentType<{ photo: Photo; step: Step }>;
-  omit?: readonly string[];
+  omit?: readonly string[] | ((step: Step) => readonly string[]);
 };
 
 let registered: readonly OwnPart[] = [];
@@ -25,6 +25,10 @@ export function registerOwnParts(parts: readonly OwnPart[]) {
 }
 
 export const ownParts = (): readonly OwnPart[] => registered;
+
+/** What the form leaves out of a thing, for what its part shows. */
+export const omittedOf = (step: Step, part: OwnPart | undefined) =>
+  typeof part?.omit === 'function' ? part.omit(step) : part?.omit;
 
 export const ownPartFor = (step: Step, photo: Photo): OwnPart | undefined =>
   registered.find((part) => part.when(step, photo));

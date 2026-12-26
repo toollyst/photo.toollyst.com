@@ -74,6 +74,7 @@ beforeEach(() => {
     shutOn: null,
     sheet: false,
     options: null,
+    works: false,
   });
 });
 

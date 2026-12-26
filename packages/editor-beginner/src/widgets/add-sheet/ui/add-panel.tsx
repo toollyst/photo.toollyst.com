@@ -39,9 +39,11 @@ import {
   recentItems,
 } from '../../../features/add-items';
 import type { TilePictures } from '../../../shared/lib/tile-picture';
+import { isOnArea } from '../../../shared/model/area-work';
 import { useBeginner } from '../../../shared/model/beginner';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
 import { GroupRow } from './group-row';
+import { OnWhat } from './on-what';
 import { Tile } from './tile';
 
 const RECENT = 'recent';
@@ -104,6 +106,13 @@ export function AddPanel({
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);
   const [said, setSaid] = useState('');
+
+  // What is selected of the photo as it opened: added to that part alone,
+  // unless all of it is asked for.
+  const [onArea] = useState(() => isOnArea(photoId));
+  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const [asked, setAsked] = useState(true);
+  const here = onArea && selected && asked;
 
   const alone = usePhotoStore((s) => !s.tabs.some((id) => id !== photoId));
 
@@ -170,7 +179,7 @@ export function AddPanel({
       ? { tab, top: tiles.current?.scrollTop ?? 0 }
       : null;
     closeSheet(photoId);
-    void addItem(photoId, item);
+    void addItem(photoId, item, undefined, here);
   };
 
   const type = (next: string) => {
@@ -236,6 +245,7 @@ export function AddPanel({
         item={item}
         pictures={pictures}
         reason={reasonOf(item)}
+        whole={here && item.on === 'whole'}
         option={
           finding
             ? { id: optionId(index), selected: index === active }
@@ -283,6 +293,9 @@ export function AddPanel({
           className="pl-9 max-sm:h-11 pointer-coarse:h-11"
         />
       </div>
+      {onArea && selected ? (
+        <OnWhat photoId={photoId} here={here} onChange={setAsked} />
+      ) : null}
       <Tabs
         value={finding ? null : tab}
         onValueChange={(next) => {

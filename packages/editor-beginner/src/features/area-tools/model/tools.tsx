@@ -26,6 +26,7 @@ import {
   AreaOptions,
   AreaRow,
   AreaRowEnd,
+  AreaWorksButton,
   FinderOptions,
   type Way,
 } from '../ui/area-options';
@@ -79,6 +80,7 @@ const findTool = (
   finds: true,
   Options: ({ photoId }) => <FinderOptions photoId={photoId} thing={thing} />,
   Row: AreaRow,
+  RowEnd: AreaWorksButton,
   Stage: ({ photoId }) => <FindStage photoId={photoId} thing={thing} />,
   onTake: showPhoto,
 });

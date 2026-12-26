@@ -648,6 +648,8 @@ export const editorBeginner: Messages = {
   'A selection has no colors, so this goes in where it is sent.':
     '선택에는 색이 없어 내놓을 때 들어갑니다.',
   'It shows on white and on black.': '흰·검은 바탕에서 보입니다.',
+  Use: '할 일',
+  'Use the selection': '선택으로 할 일',
   'Where it goes': '내놓는 곳',
   'As mask': '마스크로',
   'As new layer': '새 레이어로',
@@ -793,4 +795,75 @@ export const editorBeginner: Messages = {
   'Where the depth is wrong, paint what should be sharp or blurry. It stays as the focus changes. ⌥ paints the other way.':
     '깊이가 틀린 곳을 또렷하거나 흐리게 칠합니다. 초점을 바꿔도 칠한 곳은 남습니다. ⌥를 누르면 반대로 칠합니다.',
   'Clear what is painted': '칠한 것 지우기',
+  // What is done with a selection, and on what.
+  'Do with the selection': '선택으로 할 일',
+  'Adjust only here': '이 부분만 보정',
+  'More {{short}}': '더',
+  'Makes it the mask of ‘{name}’': '‘{name}’의 마스크로 만듭니다',
+  'What it works on:': '대상:',
+  'What it works on': '대상',
+  'Drawing what is selected…': '고른 곳을 그리는 중…',
+  'Select a layer to erase from it': '지우려면 레이어를 고르세요',
+  'Photo · what is erased is filled by the model': '사진 · 지우면 모델로 채움',
+  'Photo · what is erased is filled from around': '사진 · 지우면 둘레로 채움',
+  'To erase, select a layer; adjusting: ‘{over}’ and below':
+    '지우려면 레이어를 고르세요, 보정은 ‘{over}’부터 아래',
+  'Adjusting: ‘{over}’ and below': '보정은 ‘{over}’부터 아래',
+  'Erasing, background: photo; adjusting: ‘{over}’ and below':
+    '지우기·배경은 사진, 보정은 ‘{over}’부터 아래',
+  'Erasing: photo; adjusting: ‘{over}’ and below':
+    '지우기는 사진, 보정은 ‘{over}’부터 아래',
+  'Erasing, adjusting: ‘{over}’ and below; background: photo':
+    '지우기·보정은 ‘{over}’부터 아래, 배경은 사진',
+  'Erasing, adjusting: ‘{over}’ and below': '지우기·보정은 ‘{over}’부터 아래',
+  '‘{name}’ · erasing hides, adjusting reaches below':
+    '‘{name}’ · 지우면 가려짐, 보정은 그 아래까지',
+  '‘{name}’, adjusting reaches below': '‘{name}’, 보정은 그 아래까지',
+  '‘{name}’ · erasing hides, adjusting: ‘{over}’ and below':
+    '‘{name}’ · 지우면 가려짐, 보정은 ‘{over}’부터 아래',
+  '‘{name}’, adjusting: ‘{over}’ and below':
+    '‘{name}’, 보정은 ‘{over}’부터 아래',
+  'Erasing: ‘{name}’; adjusting, background: photo':
+    '지우기는 ‘{name}’, 보정·배경은 사진',
+  'Erasing: ‘{name}’; the rest: photo': '지우기는 ‘{name}’, 나머지는 사진',
+  'Erasing: ‘{name}’; adjusting reaches below; background: photo':
+    '지우기는 ‘{name}’, 보정은 그 아래까지, 배경은 사진',
+  'Erasing: ‘{name}’; adjusting reaches below':
+    '지우기는 ‘{name}’, 보정은 그 아래까지',
+  'Erasing: ‘{name}’; adjusting: ‘{over}’ and below; background: photo':
+    '지우기는 ‘{name}’, 보정은 ‘{over}’부터 아래, 배경은 사진',
+  'Erasing: ‘{name}’; adjusting: ‘{over}’ and below':
+    '지우기는 ‘{name}’, 보정은 ‘{over}’부터 아래',
+  'By where the selection is': '고른 자리에 따라 정합니다',
+  'Erasing and adjusting change the photo alone, under all that is laid on it.':
+    '지우기와 보정이 사진만 바꿉니다. 얹은 것은 그대로입니다.',
+  'Erasing and Remove background: this layer alone. Adjusting: it and what is under it.':
+    '지우기·배경 지우기는 이 레이어만, 보정은 이 레이어와 그 아래를 바꿉니다.',
+  'What fills what is erased of the photo': '사진에서 지운 자리를 채우는 것',
+  'From around': '둘레로',
+  'Fill from around': '둘레로 채우기',
+  'Filled what is selected.': '고른 곳을 채웠습니다.',
+  'Fills the photo, under all that is laid on it.':
+    '얹은 것 아래에서 사진을 채웁니다.',
+  'Fills the picture that shows, ‘{name}’ with it.':
+    '‘{name}’까지 보이는 그림을 채웁니다.',
+  'On a new layer, over all there is.': '맨 위의 새 레이어에 넣습니다.',
+  'Reach past the edge': '여유',
+  'Width {{stroke}}': '굵기',
+  'Where the line goes': '선의 자리',
+  'Drew a line along the selection’s edge.':
+    '선택 가장자리를 따라 선을 그렸습니다.',
+  'Cropped to what is selected.': '고른 곳에 맞춰 잘랐습니다.',
+  'What was selected is erased, and filled from around it.':
+    '고른 것을 지우고 채웠습니다.',
+  'What was selected of the layer is hidden.':
+    '레이어에서 고른 부분을 가렸습니다.',
+  'All but what is selected is hidden.': '고른 것만 남겼습니다.',
+  'Added a layer that changes only what is selected.':
+    '고른 곳만 바꾸는 레이어를 더했습니다.',
+  'Only the selection': '고른 곳에만',
+  'The whole photo': '사진 전체에',
+  'Whole photo': '사진 전체',
+  'What is added changes': '더한 것이 바꾸는 곳',
+  '‘{name}’ and what is under it': '‘{name}’부터 아래',
 };

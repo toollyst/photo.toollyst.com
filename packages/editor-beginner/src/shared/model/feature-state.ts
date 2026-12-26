@@ -15,6 +15,12 @@ import type { FeatureId } from '@photo/editor';
  */
 type OwnScreen = 'screen';
 
+/**
+ * Nor this one: it has a button of its own beside what it is for, which
+ * opens what it asks for too (`registerFeatureForms`).
+ */
+type OwnButton = 'button';
+
 /** What a feature waits for: the item of docs/build that gives it a screen. */
 type Item = `${'S' | 'A' | 'N'}-${number}`;
 
@@ -82,14 +88,14 @@ export const FEATURE_STATE = {
   'transform-selection': 'screen',
   // A slider of its own, listed with what the layer has (`EDITOR_FORMS`).
   decontaminate: 'screen',
-
-  'fill-area': 'S-23',
-  'stroke-area': 'S-23',
-  'retouch-area': 'S-23',
-  'delete-area': 'S-23',
-  'mask-from-area': 'S-23',
-  'copy-area': 'S-23',
-  'crop-to-selection': 'S-23',
+  // What is done with it: buttons of their own, over how its edge is refined.
+  'fill-area': 'button',
+  'stroke-area': 'button',
+  'retouch-area': 'button',
+  'delete-area': 'button',
+  'mask-from-area': 'button',
+  'copy-area': 'button',
+  'crop-to-selection': 'button',
 
   'live-mask': 'S-24',
   clip: 'S-24',
@@ -241,10 +247,14 @@ export const FEATURE_STATE = {
 
   'video-clip': 'N-12',
   'clip-speed': 'N-12',
-} as const satisfies Record<NamedFeature, 'on' | OwnScreen | Item>;
+} as const satisfies Record<NamedFeature, 'on' | OwnScreen | OwnButton | Item>;
 
 /** Layers put on what is on another layer, by a press on that layer: not in the Add sheet, which lays a layer over the photo. */
 const ON_LAYERS: ReadonlySet<string> = new Set(['layer:matting']);
+
+/** Whether a feature has a button of its own beside what it is for, so no list has it too. */
+export const hasButton = (id: string): boolean =>
+  (FEATURE_STATE as Record<string, string>)[id] === 'button';
 
 /** Whether a press on the feature's name does it. */
 export const isOn = (id: string): boolean =>

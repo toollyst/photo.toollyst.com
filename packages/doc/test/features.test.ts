@@ -230,10 +230,15 @@ describe('what a photo offers', () => {
     };
     const offered = ids({ ...EMPTY, area });
     expect(offered).toEqual(
-      expect.arrayContaining(['fill-area', 'invert-area', 'deselect']),
+      expect.arrayContaining([
+        'fill-area',
+        'delete-area',
+        'invert-area',
+        'deselect',
+      ]),
     );
-    // Deleting needs a layer of pixels selected.
-    expect(offered).not.toContain('delete-area');
+    // A mask needs a layer to go on.
+    expect(offered).not.toContain('mask-from-area');
   });
 
   it('with shapes picked together: they combine, align and arrange', () => {

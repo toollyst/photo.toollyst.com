@@ -1,11 +1,18 @@
 import { fringeScreen } from '../../../features/area-tools';
 import {
+  EDITOR_FILL_WAYS,
+  fillForm,
+  strokeForm,
+} from '../../../features/area-work';
+import {
   featureForms,
   registerFeatureForms,
 } from '../../../shared/lib/feature-forms';
+import { fillWays, registerFillWays } from '../../../shared/lib/fill-ways';
 
 /** The features that ask for something, or have a value of their own. */
-export const EDITOR_FORMS = [fringeScreen];
+export const EDITOR_FORMS = [fringeScreen, fillForm, strokeForm];
 
 // These, unless the distribution registered its own first.
 if (!featureForms().length) registerFeatureForms(EDITOR_FORMS);
+if (!fillWays().length) registerFillWays(EDITOR_FILL_WAYS);

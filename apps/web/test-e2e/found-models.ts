@@ -13,7 +13,8 @@ import type { Page } from '@playwright/test';
  *   nothing, the ellipse in the box). Asked for at a point, a white or
  *   empty place is nothing; else its part is the pixels of that color
  *   joined to it, its whole all that isn't white joined to it, and the
- *   middle what of the whole is near the part.
+ *   middle what of the whole is near the part;
+ * - what is erased is filled with the mean of what is round it.
  *
  * The graphs must be given what the real ones take: their weights
  * (external data), labels as int64, a box or an empty list of them.
@@ -22,7 +23,13 @@ import type { Page } from '@playwright/test';
 /** Where each run of a model says it starts and ends: `<model>/started`, `<model>/ended`. */
 const RUNS = 'https://found-run.test';
 
-export type FoundModel = 'subject' | 'sky' | 'depth' | 'encoder' | 'decoder';
+export type FoundModel =
+  | 'subject'
+  | 'sky'
+  | 'depth'
+  | 'encoder'
+  | 'decoder'
+  | 'erase';
 
 const runtime = (hold: Partial<Record<FoundModel, number>>) => `
 export const env = { wasm: {} };
@@ -54,6 +61,19 @@ const depth = ({ pixel_values }) => {
   const data = new Float32Array(w * h);
   for (let i = 0; i < data.length; i++) data[i] = Math.floor(i / w) / h;
   return { predicted_depth: { data, dims: [1, h, w] } };
+};
+const erase = ({ image, mask }) => {
+  const count = mask.data.length;
+  const sum = [0, 0, 0];
+  let seen = 0;
+  for (let i = 0; i < count; i++) {
+    if (mask.data[i]) continue;
+    seen++;
+    for (let c = 0; c < 3; c++) sum[c] += image.data[c * count + i];
+  }
+  const data = new Float32Array(3 * count);
+  for (let c = 0; c < 3; c++) data.fill((sum[c] / (seen || 1)) * 255, c * count, (c + 1) * count);
+  return { output: { data, dims: image.dims } };
 };
 const one = () => ({ data: new Float32Array(1), dims: [1, 1, 1, 1] });
 // Each cell's color in 16 steps a channel; 0 where nothing is, or white.
@@ -147,6 +167,7 @@ const decoder = (feeds) => {
   };
 };
 const MODELS = {
+  'lama-512-f32-1': { name: 'erase', inputNames: ['image', 'mask'], outputNames: ['output'], answer: erase },
   'birefnet-lite-1024-f16-1': { name: 'subject', inputNames: ['input'], outputNames: ['mask'], answer: subject },
   'u2netp-320-1': { name: 'subject', inputNames: ['input'], outputNames: ['mask'], answer: subject },
   'skyseg-u2net-320-1': { name: 'sky', inputNames: ['input.1'], outputNames: ['1959'], answer: sky },
@@ -210,7 +231,14 @@ export async function standInFoundModels(
     fail?: readonly FoundModel[];
   } = {},
 ) {
-  const none = () => ({ subject: 0, sky: 0, depth: 0, encoder: 0, decoder: 0 });
+  const none = () => ({
+    subject: 0,
+    sky: 0,
+    depth: 0,
+    encoder: 0,
+    decoder: 0,
+    erase: 0,
+  });
   const runs: Record<FoundModel, number> = none();
   const ended: Record<FoundModel, number> = none();
   const context = page.context();

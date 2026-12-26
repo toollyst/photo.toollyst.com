@@ -77,6 +77,7 @@ import {
   type GuideLayout,
   getFeature,
   guidesFromLayers,
+  hasBlankBottom,
   type InfoChange,
   importDataSets,
   isLiquifyStep,
@@ -239,6 +240,7 @@ import { toast } from '@photo/ui/components/toast';
 import {
   layerFrame,
   type Photo,
+  photoPorts,
   pictureAspect,
   setAutoSync,
   usePhotoStore,
@@ -267,8 +269,8 @@ import {
   clipLayers,
   copySelection,
   cropToSelection,
-  deleteInSelection,
   deselect,
+  eraseSelected,
   featherSelection,
   fillSelection,
   focusByHand,
@@ -1635,11 +1637,16 @@ const RUNNERS: Runners = {
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
   'sky-replacement': ({ photo }, input) =>
     edit(photo.id, (now) => replaceSky(now, input)),
-  'delete-area': (context) => {
-    const step = context.targets.layer?.stepId;
-    if (!step) throw new Error('Select a layer of pixels first.');
-    return deleteInSelection(context.photo.id, step);
-  },
+  // As the Erase button does it, told by itself what it is on.
+  'delete-area': async ({ photo }) =>
+    eraseSelected(
+      photo.id,
+      {
+        aim: 'auto',
+        blank: await hasBlankBottom(photo, photoPorts(photo.id)),
+      },
+      'model',
+    ),
   'mask-from-area': (context) =>
     maskFromSelection(context.photo.id, [maskOnOf(context)]),
   'live-mask': (context, input) => {

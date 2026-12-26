@@ -7,15 +7,23 @@ import type { ComponentType } from 'react';
  * is until Apply, which is one undo. Registering it is what turns the
  * feature on: from then on it is in the lists.
  */
-export type FeatureForm<Id extends FeatureId = FeatureId> = {
+export type FeatureForm<
+  Id extends FeatureId = FeatureId,
+  Value = NonNullable<FeatureInput<Id>>,
+> = {
   id: Id;
   /** What it asks for, as it stands when the form opens. */
-  start: (photo: Photo) => NonNullable<FeatureInput<Id>>;
+  start: (photo: Photo) => Value;
   Form: ComponentType<{
     photo: Photo;
-    value: NonNullable<FeatureInput<Id>>;
-    onChange: (value: NonNullable<FeatureInput<Id>>) => void;
+    value: Value;
+    onChange: (value: Value) => void;
   }>;
+  /**
+   * What Apply does, where it isn't running the feature with what was asked
+   * for; whether it did, which it says for itself.
+   */
+  run?: (photo: Photo, value: Value) => Promise<boolean>;
 };
 
 /** One that keeps a list (the layer comps, the keywords): each thing done in it is done at once. */
@@ -28,9 +36,12 @@ type Registered = FeatureForm | FeatureScreen;
 
 let registered: readonly Registered[] = [];
 
-/** One feature's form, its input known by its id. */
-export const featureForm = <Id extends FeatureId>(
-  form: FeatureForm<Id>,
+/** One feature's form, its input known by its id; one that asks for something else says what Apply does (`run`). */
+export const featureForm = <
+  Id extends FeatureId,
+  Value = NonNullable<FeatureInput<Id>>,
+>(
+  form: FeatureForm<Id, Value>,
 ): Registered => form as unknown as FeatureForm;
 
 /** Sets the forms and screens the features have. */

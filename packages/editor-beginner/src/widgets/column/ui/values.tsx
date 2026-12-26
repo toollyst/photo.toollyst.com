@@ -13,12 +13,14 @@ import { getTool } from '@photo/engine-tools';
 import type { CSSProperties } from 'react';
 
 import { EdgeGroup } from '../../../features/area-tools';
+import { AreaWork } from '../../../features/area-work';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
-import { ownPartFor } from '../../../shared/lib/own-parts';
+import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { toolsIn } from '../../../shared/lib/tool-order';
 import { useLayout } from '../../../shared/lib/use-layout';
+import { useColumn } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
 import { pressedValue } from '../../../shared/model/value-press';
@@ -66,16 +68,20 @@ export function GroupTools({
 
 /**
  * A tool's options, in place of the values; its group's other tools over
- * them. Under those that select a part of the photo, what is selected and
- * what can be done with it, so what comes next is at hand.
+ * them. With those that select a part of the photo, what is selected and
+ * what can be done with it, so what comes next is at hand: under them,
+ * beside them under an upright tablet's photo, and in a phone's sheet
+ * either the one or the other, as its row asked for.
  */
 function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
   const t = useT();
   const layout = useLayout();
   const beside = layout === 'wide';
+  const works = useColumn((s) => s.works) && layout === 'phone';
   const Own = tool.Options;
-  return (
-    <>
+  const selects = tool.group === 'area' && !tool.onArea;
+  const options =
+    works && selects ? null : (
       <section
         aria-label={t(tool.name)}
         className="grid grid-cols-1 gap-4 pr-2 sm:pt-1"
@@ -88,30 +94,40 @@ function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
         ) : null}
         {Own ? <Own photoId={photo.id} /> : null}
       </section>
-      {tool.group === 'area' && !tool.onArea ? (
-        <section
-          aria-label={t('Selection', undefined, 'title')}
-          className="contents"
+    );
+  if (!selects) return options;
+  return (
+    <div
+      className={layout === 'upright' ? 'grid grid-cols-2 gap-4' : 'contents'}
+    >
+      {options}
+      <section
+        aria-label={t('Selection', undefined, 'title')}
+        className={layout === 'upright' ? 'min-w-0' : 'contents'}
+      >
+        <div
+          className={cn(
+            'pr-2',
+            options && layout !== 'upright' && 'mt-3 border-t pt-1',
+            // Where its options are longer than the column it stands at
+            // the column's foot, and they scroll over it: selecting moves
+            // nothing.
+            beside &&
+              'sticky -bottom-4 z-20 -mr-2 -ml-4 bg-sidebar pr-4 pb-2 pl-4',
+          )}
         >
-          <div
-            className={cn(
-              'mt-3 border-t bg-sidebar pt-1 pr-2',
-              // Where its options are longer than the column it stands at
-              // the column's foot, and they scroll over it: selecting moves
-              // nothing.
-              beside && 'sticky -bottom-4 z-20 -mr-2 -ml-4 pr-4 pb-2 pl-4',
-            )}
-          >
-            <EdgeGroup photo={photo} />
+          {options && layout === 'phone' ? null : (
+            <AreaWork photo={photo} row={beside} />
+          )}
+          <EdgeGroup photo={photo} />
+        </div>
+        {photo.area ? (
+          <div className="pr-2">
+            <FeatureRows photo={photo} of="area" />
           </div>
-          {photo.area ? (
-            <div className="pr-2">
-              <FeatureRows photo={photo} of="area" />
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-    </>
+        ) : null}
+      </section>
+    </div>
   );
 }
 
@@ -153,6 +169,7 @@ function TargetValues({ photo }: { photo: Photo }) {
   if (target.kind === 'area') {
     return (
       <div className="pr-2">
+        <AreaWork photo={photo} />
         <EdgeGroup photo={photo} />
       </div>
     );
@@ -178,7 +195,7 @@ function TargetValues({ photo }: { photo: Photo }) {
         photo={photo}
         step={step}
         idPrefix="column"
-        omit={own?.omit}
+        omit={omittedOf(step, own)}
       />
     </section>
   );

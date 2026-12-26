@@ -53,8 +53,8 @@ export type LutFor =
   | { kind: 'whole' }
   /** A LUT layer there is. */
   | { kind: 'step'; stepId: string }
-  /** A new layer, `placeOf` the photo as it is then. */
-  | { kind: 'new'; placeOf: LutPlaceOf };
+  /** A new layer, `placeOf` the photo as it is then; `letGo`: none was picked. */
+  | { kind: 'new'; placeOf: LutPlaceOf; letGo?: () => void };
 
 type LutPick = {
   to: LutFor;
@@ -140,11 +140,14 @@ export function begin(photoId: string) {
 }
 
 /** The tool is put down. What was pressed and is still read is put on all the same. */
-export const end = (photoId: string) =>
-  useLutPick.setState(({ picks }) => {
-    const { [photoId]: _, ...rest } = picks;
-    return { picks: rest };
-  });
+export function end(photoId: string) {
+  const { reading, picks } = useLutPick.getState();
+  const { [photoId]: pick, ...rest } = picks;
+  useLutPick.setState({ picks: rest });
+  if (pick?.to.kind === 'new' && reading?.photoId !== photoId) {
+    pick.to.letGo?.();
+  }
+}
 
 /** Whether what is selected now is still what the LUT is picked for. */
 export function isStill(photoId: string): boolean {

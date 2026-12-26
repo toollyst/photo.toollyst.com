@@ -361,8 +361,8 @@ export const features: Messages = {
     '선택한 곳을 한 가지 색이나 패턴으로, 블렌드 모드와 불투명도를 정해 새 레이어에 칠합니다.',
   'A line of a color along the selection’s edge, inside, centered or outside, on a new layer.':
     '선택 영역의 가장자리를 따라 안쪽·가운데·바깥쪽에 한 가지 색의 선을 새 레이어에 그립니다.',
-  'Clears the selected layer’s pixels in the selection.':
-    '선택한 레이어의 픽셀을 선택 영역 안에서 지웁니다.',
+  'Takes what is selected away: off the photo, filled from around it; off a layer, hidden by its mask.':
+    '고른 것을 없앱니다. 사진에서는 둘레로 채우고, 레이어에서는 마스크로 가립니다.',
   'Mask from selection': '선택 영역으로 마스크',
   'The selected layer shows only in the selection.':
     '선택한 레이어를 선택 영역 안에서만 보입니다.',

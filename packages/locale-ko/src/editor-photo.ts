@@ -296,4 +296,30 @@ export const editorPhoto: Messages = {
     '사진과 함께 기울지 않는 영역: {names}',
   'Its middle is on the same place, its sides stay level. See that it still covers what it should.':
     '가운데는 같은 곳이고 변은 수평 그대로입니다. 덮을 곳을 덮고 있는지 보세요.',
+  // What is done with a selection.
+  'That is more than half of the photo': '사진의 절반이 넘습니다',
+  'What is erased is filled from the rest of it. Remove the background, or fill it with a color.':
+    '지운 자리는 남은 사진으로 채웁니다. 배경을 지우거나 색으로 채우세요.',
+  'This layer shows by how light another one is, so a part of it can’t be hidden.':
+    '다른 레이어의 밝기로 가려진 레이어라 일부만 가릴 수 없습니다.',
+  'The layer it is on is locked or hidden.':
+    '그 레이어가 잠겨 있거나 숨겨져 있습니다.',
+  'Erasing what is selected…': '고른 것 지우는 중…',
+  'A model fills where things were. It downloads once, {size}. The photo stays on this device.':
+    '모델이 지운 자리를 채웁니다. 한 번만 받습니다({size}). 사진은 이 기기를 떠나지 않습니다.',
+  'Ready to erase': '이제 지울 수 있습니다',
+  'The layer it is on is locked. Unlock it first.':
+    '그 레이어가 잠겨 있습니다. 먼저 잠금을 푸세요.',
+  'The layer it is on is hidden. Show it first.':
+    '그 레이어가 숨겨져 있습니다. 먼저 보이게 하세요.',
+  'There is no photo here. Select a layer first.':
+    '여기에는 사진이 없습니다. 레이어를 고르세요.',
+  'A part of this layer can’t be hidden.':
+    '이 레이어는 일부만 가릴 수 없습니다.',
+  'It is being erased already': '이미 지우는 중입니다',
+  'Filling what is selected…': '고른 곳 채우는 중…',
+  'Removing the background…': '배경 지우는 중…',
+  'Cropping…': '자르는 중…',
+  'All of the picture is selected already.':
+    '사진 전체를 골라서 자를 것이 없습니다.',
 };

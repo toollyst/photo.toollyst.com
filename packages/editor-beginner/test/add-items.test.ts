@@ -1,7 +1,7 @@
+import { layMasked } from '@photo/doc';
 import { getLayerSpec, layerSchema, normalizeValue } from '@photo/engine';
 import { layerMenu, layerTools, layerVariants } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';
-
 import { ADD_ITEMS, ADD_TABS } from '../src/features/add-items';
 import { ELSEWHERE } from '../src/features/add-items/model/elsewhere';
 import { NO_PICTURE, SAMPLES } from '../src/features/add-items/model/samples';
@@ -47,6 +47,57 @@ describe('what the Add sheet offers', () => {
       ),
     ).toEqual(['blur']);
     expect(misplaced(sheetKinds, [...elsewhere, 'blur'])).toEqual(['blur']);
+  });
+
+  test('with a part of the photo selected, every one that changes the picture goes on that alone, or says it goes on the whole photo', () => {
+    const changes = ['adjustments', 'effects', 'filters', 'images'].flatMap(
+      (id) => ADD_TABS.find((tab) => tab.id === id)?.items ?? [],
+    );
+    // What is laid on it as itself, wherever it is put.
+    expect(
+      changes.filter(({ on }) => on === 'placed').map(({ id }) => id),
+    ).toEqual([
+      'image:file',
+      'image:photo',
+      'image:paste',
+      'image:brush',
+      'image:board',
+    ]);
+    // What says it can is one a mask can be put on, itself or its layer.
+    const EMPTY = { steps: [], groups: {}, selection: { kind: 'source' } };
+    for (const { id, kind, on } of ADD_ITEMS) {
+      if (on !== 'here') continue;
+      const made = layMasked(
+        EMPTY as unknown as Parameters<typeof layMasked>[0],
+        {
+          toolId: `layer:${kind}`,
+          mask: { kind: 'pixels', assetId: 'mask' },
+          index: 0,
+        },
+        [],
+      );
+      expect(
+        made?.steps.filter(({ values }) => values.maskImage === 'mask'),
+        id,
+      ).toHaveLength(1);
+      expect(getLayerSpec(kind as string)?.role, id).toBe('pixel');
+    }
+    // Those that need all of the photo, by name.
+    expect(
+      changes.filter(({ on }) => on === 'whole').map(({ id }) => id),
+    ).toEqual([
+      'adjustment:raw',
+      'adjustment:lens-correction',
+      'adjustment:wide-angle',
+      'adjustment:denoise',
+      'effect:blur:depth',
+      'image:cutout',
+      'image:frame',
+      'image:size',
+      'image:framing',
+      'image:trim',
+      'image:content-aware-scale',
+    ]);
   });
 
   test('adjustments, effects and filters are the menu’s, but Repeat and Matting, beside Camera RAW and what a model does', () => {

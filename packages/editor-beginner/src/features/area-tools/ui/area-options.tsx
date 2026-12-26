@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useMemo } from 'react';
 
-import { openOptions } from '../../../shared/model/column';
+import { openOptions, openWorks } from '../../../shared/model/column';
 import { BarTile } from '../../../shared/ui/glass';
 import { keysOf } from '../lib/drag-on-stage';
 import { FINDERS, pressFind } from '../model/find';
@@ -296,17 +296,40 @@ export function AreaRow({ photoId }: { photoId: string }) {
   );
 }
 
+/** Opens what can be done with what is selected, over the row: it stays beside Done. */
+export function AreaWorksButton({ photoId }: { photoId: string }) {
+  const t = useT();
+  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const waiting = usePieces(photoId).length > 0;
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      data-area-works
+      aria-label={t('Use the selection')}
+      disabled={!selected || waiting}
+      onClick={() => openWorks(photoId)}
+      className="shrink-0 px-2.5 pointer-coarse:h-11"
+    >
+      {t('Use')}
+    </Button>
+  );
+}
+
 /** What of the row stays beside Done: a finger has no Escape. */
 export function AreaRowEnd({ photoId }: { photoId: string }) {
   const t = useT();
   const waiting = usePieces(photoId).length > 0;
   return (
-    <BarTile
-      label={t('Discard points')}
-      disabled={!waiting}
-      onClick={() => dropPieces(photoId)}
-      icon={<RotateCcwIcon className="size-4" />}
-      className="shrink-0 pointer-coarse:size-11"
-    />
+    <>
+      <BarTile
+        label={t('Discard points')}
+        disabled={!waiting}
+        onClick={() => dropPieces(photoId)}
+        icon={<RotateCcwIcon className="size-4" />}
+        className="shrink-0 pointer-coarse:size-11"
+      />
+      <AreaWorksButton photoId={photoId} />
+    </>
   );
 }

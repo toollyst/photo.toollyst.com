@@ -286,7 +286,7 @@ function Opened({
         <Button
           variant="outline"
           size="sm"
-          onClick={closeView}
+          onClick={() => closeView()}
           className="flex-1 pointer-coarse:h-11"
         >
           {t('Back', undefined, 'panel')}
@@ -322,7 +322,11 @@ function FormOf({ photo, form }: { photo: Photo; form: FeatureForm }) {
     if (busy) return;
     setBusy(true);
     // What didn't work can be changed and tried again.
-    if (await pressFeature(photo.id, form.id, value)) closeView();
+    if (
+      await (form.run?.(photo, value) ?? pressFeature(photo.id, form.id, value))
+    ) {
+      closeView({ applied: true });
+    }
     setBusy(false);
   };
   return (

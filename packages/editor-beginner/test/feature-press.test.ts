@@ -30,6 +30,9 @@ test('every feature’s button is drawn in one place, and pressed one way', () =
   expect(using(/data-feature/)).toEqual([features]);
   expect(using(/pressFeature\(/).sort()).toEqual([
     'features/area-tools/ui/area-options.tsx',
+    // What their forms ask for, done.
+    'features/area-work/model/ways.ts',
+    'features/area-work/ui/stroke-form.tsx',
     'pages/beginner-editor/lib/use-editor-keys.ts',
     features,
   ]);

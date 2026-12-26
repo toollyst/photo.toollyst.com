@@ -9,6 +9,7 @@ import {
 } from '@photo/editor';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 
+import { AreaWorkSaid } from '../../../features/area-work';
 import {
   CompareBar,
   CompareButton,
@@ -300,6 +301,7 @@ export function BeginnerEditor({
           )}
         </div>
         <ImageSizeDialog photoId={photoId} />
+        <AreaWorkSaid />
       </div>
     </LookWithoutContext>
   );

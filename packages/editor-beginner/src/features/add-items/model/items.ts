@@ -14,6 +14,7 @@ import {
   modelsHere,
   msg,
   type Photo,
+  placeOnSelected,
   placePictureFromPicker,
   setGroupsOpen,
   takeTool,
@@ -60,6 +61,7 @@ import {
   askAiNoise,
   NOISE_MODELS,
 } from '../../../shared/model/ai-noise';
+import { aimedAt, layHere, showMade } from '../../../shared/model/area-work';
 import { BLUR_METHODS, takeFirstTool } from '../../../shared/model/blur';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { isBlankBottom } from '../../../shared/model/counted-picture';
@@ -114,8 +116,18 @@ export type AddItem = {
   previewOn?: (photoId: string) => Promise<Preview>;
   /** Opens a screen of its own: there are no values to show for it yet. */
   screen?: boolean;
-  /** Adds it; whether something is there now. */
-  add: (photoId: string, at?: DropPoint) => boolean | Promise<boolean>;
+  /**
+   * What it is on while a part of the photo is selected: `here`: it can
+   * change only that part; `whole`: all of the photo, whatever is selected
+   * (its tile says so); `placed`: neither, it is laid where it is put.
+   */
+  on: 'here' | 'whole' | 'placed';
+  /** Adds it; `here`: only on what is selected. Whether something is there now. */
+  add: (
+    photoId: string,
+    at?: DropPoint,
+    here?: boolean,
+  ) => boolean | Promise<boolean>;
 };
 
 export type AddTab = {
@@ -177,6 +189,23 @@ function addOnTop(
   return !!photo && !!addLayer(photo, choice);
 }
 
+/** Adds one that changes only what is selected, and shows its values. */
+async function addHere(
+  photoId: string,
+  { toolId, values }: Pick<LayerChoice, 'toolId' | 'values'>,
+): Promise<boolean> {
+  const added = await layHere(photoId, { toolId, values });
+  if (added) showMade(photoId);
+  return added;
+}
+
+/** Lays one over what is selected of the layers, or `here`: only on what is selected of the photo. */
+const lay = (
+  photoId: string,
+  choice: Pick<LayerChoice, 'toolId' | 'values'>,
+  here?: boolean,
+) => (here ? addHere(photoId, choice) : addOver(photoId, choice));
+
 /** The names of a layer's own choices (Mosaic, Oil …), by its settings. */
 const optionsOf = (kind: string): string[] =>
   Object.entries(getLayerSpec(kind)?.props ?? {}).flatMap(([key, prop]) =>
@@ -211,6 +240,7 @@ const textItems: AddItem[] = textPresets.map((preset) => ({
     size: TILE_SIZE[preset.id] ?? 20,
   },
   draggable: true,
+  on: 'placed',
   add: (photoId, at) =>
     addPlaced(
       photoId,
@@ -242,6 +272,7 @@ const shapeItems: AddItem[] = shapeChoices.map((choice) => ({
   words: WORDS.shape,
   icon: choice.icon,
   draggable: true,
+  on: 'placed',
   add: (photoId, at) =>
     addPlaced(
       photoId,
@@ -258,8 +289,8 @@ const menuItems = (group: string): LayerChoice[] =>
 const kindOf = ({ toolId }: Pick<LayerChoice, 'toolId'>) =>
   toolId.slice('layer:'.length);
 
-/** A tile of the Images tab that puts a menu's layer on top as it is. */
-const onTop = (choice: LayerChoice): AddItem => {
+/** A tile of the Images tab that puts a menu's layer on top as it is; a color, a gradient or a pattern on what is selected alone where that is asked for. */
+const onTop = (choice: LayerChoice, on: AddItem['on'] = 'placed'): AddItem => {
   const kind = kindOf(choice);
   return {
     id: `image:${kind}`,
@@ -269,7 +300,9 @@ const onTop = (choice: LayerChoice): AddItem => {
     draggable: false,
     words: WORDS[kind],
     options: optionsOf(kind),
-    add: (photoId) => addOnTop(photoId, choice),
+    on,
+    add: (photoId, _, here) =>
+      here ? addHere(photoId, choice) : addOnTop(photoId, choice),
   };
 };
 
@@ -280,6 +313,7 @@ const imageItems: AddItem[] = [
     name: msg('From your files'),
     icon: ImagePlusIcon,
     draggable: false,
+    on: 'placed',
     words: WORDS.image,
     add: async (photoId) => {
       const photo = fresh(photoId);
@@ -292,6 +326,7 @@ const imageItems: AddItem[] = [
     name: msg('Another open photo'),
     icon: ImageIcon,
     draggable: true,
+    on: 'placed',
     words: WORDS.image,
     needs: 'photo',
     add: (photoId, at) => {
@@ -316,6 +351,7 @@ const imageItems: AddItem[] = [
     name: msg('Paste'),
     icon: ClipboardPasteIcon,
     draggable: false,
+    on: 'placed',
     add: () => {
       toast.add({
         type: 'info',
@@ -331,12 +367,16 @@ const imageItems: AddItem[] = [
     name: msg('Cut out the subject'),
     icon: ScissorsIcon,
     draggable: false,
+    on: 'whole',
     words: WORDS.cutout,
     add: (photoId) => !!ensurePhotoStep(photoId, PHOTO_LAYERS.cutout),
   },
   // By their full names: the menu says them under its Fill heading.
   ...menuItems('Fill').map((choice) =>
-    onTop({ ...choice, name: getTool(choice.toolId)?.name ?? choice.name }),
+    onTop(
+      { ...choice, name: getTool(choice.toolId)?.name ?? choice.name },
+      'here',
+    ),
   ),
   {
     id: 'image:brush',
@@ -344,6 +384,7 @@ const imageItems: AddItem[] = [
     name: msg('Brush'),
     icon: BrushIcon,
     draggable: false,
+    on: 'placed',
     words: WORDS.paint,
     add: (photoId) => {
       const added = addOnTop(photoId, {
@@ -361,13 +402,14 @@ const imageItems: AddItem[] = [
     name: msg('Frame'),
     icon: FrameIcon,
     draggable: false,
+    on: 'whole',
     words: WORDS.border,
     add: (photoId) =>
       addOnTop(photoId, { toolId: 'layer:border', name: msg('Frame') }),
   },
   ...menuItems('Text & image')
     .filter((choice) => kindOf(choice) === 'board')
-    .map(onTop),
+    .map((choice) => onTop(choice)),
   {
     // Opens a screen of its own: the resize, and the upscale in it.
     id: 'image:size',
@@ -375,6 +417,7 @@ const imageItems: AddItem[] = [
     name: msg('Image size'),
     icon: ScalingIcon,
     draggable: false,
+    on: 'whole',
     words: WORDS.resize,
     screen: true,
     add: (photoId) => {
@@ -388,6 +431,7 @@ const imageItems: AddItem[] = [
     name: msg('Product photo frame'),
     icon: getTool(FRAMING_TOOL)?.icon,
     draggable: false,
+    on: 'whole',
     words: WORDS.framing,
     add: (photoId) => addOwnPicture(photoId, FRAMING_TOOL),
   },
@@ -397,6 +441,7 @@ const imageItems: AddItem[] = [
     name: msg('Trim'),
     icon: getTool('layer:trim')?.icon,
     draggable: false,
+    on: 'whole',
     words: WORDS.trim,
     options: optionsOf('trim'),
     // A JPEG has nothing clear to trim: its edges are one color.
@@ -416,6 +461,7 @@ const imageItems: AddItem[] = [
     name: msg('Content-aware scale'),
     icon: getTool('layer:content-aware-scale')?.icon,
     draggable: false,
+    on: 'whole',
     words: WORDS['content-aware-scale'],
     add: (photoId) => addOwnPicture(photoId, 'layer:content-aware-scale'),
   },
@@ -446,10 +492,19 @@ async function matchPreview(photoId: string): Promise<Preview> {
  * The LUTs, open to pick one from for the place the sheet would lay it at:
  * its layer comes with the one picked.
  */
-async function addLut(photoId: string): Promise<boolean> {
+async function addLut(
+  photoId: string,
+  _?: DropPoint,
+  here?: boolean,
+): Promise<boolean> {
   const { photos } = usePhotoStore.getState();
   const photo = photos[photoId];
   if (!photo) return false;
+  if (here) {
+    const place = await placeOnSelected(photoId, await aimedAt(photo));
+    if (place) pickLutFor(photoId, { kind: 'new', ...place });
+    return !!place;
+  }
   pickLutFor(photoId, lutTarget(photo, await isBlankBottom(photo)));
   return true;
 }
@@ -497,11 +552,15 @@ async function addDepthBlur(photoId: string): Promise<boolean> {
 /** Lays a blur over the selection, with the tool it is placed by in hand. */
 const addPlacedBlur =
   (method: string): AddItem['add'] =>
-  (photoId) => {
-    const added = addOver(photoId, {
-      toolId: BLUR_TOOL,
-      values: filterValues(photoId, 'blur', blurVariant(method)),
-    });
+  async (photoId, _, here) => {
+    const added = await lay(
+      photoId,
+      {
+        toolId: BLUR_TOOL,
+        values: filterValues(photoId, 'blur', blurVariant(method)),
+      },
+      here,
+    );
     if (added) takeFirstTool(photoId, method);
     return added;
   };
@@ -511,16 +570,23 @@ const blurVariant = (method: string) =>
 
 /** What an adjustment does here beside being laid over the photo, by its kind, or by the thing of it (`blur:depth`). */
 const OWN_WAY: Readonly<Record<string, Partial<AddItem>>> = {
-  'lens-correction': { add: (photoId) => addLens(photoId, LENS_TOOL) },
-  'wide-angle': { add: (photoId) => addLens(photoId, WIDE_ANGLE_TOOL) },
+  'lens-correction': {
+    on: 'whole',
+    add: (photoId) => addLens(photoId, LENS_TOOL),
+  },
+  'wide-angle': {
+    on: 'whole',
+    add: (photoId) => addLens(photoId, WIDE_ANGLE_TOOL),
+  },
   lut: { screen: true, add: addLut },
-  'blur:depth': { add: addDepthBlur },
+  // How far things are is asked of the whole photo.
+  'blur:depth': { on: 'whole', add: addDepthBlur },
   'blur:field': { add: addPlacedBlur('field') },
   'blur:path': { add: addPlacedBlur('path') },
   match: {
     previewOn: matchPreview,
-    add: (photoId) =>
-      addOver(photoId, { toolId: MATCH_TOOL, values: matchValues(photoId) }),
+    add: (photoId, _, here) =>
+      lay(photoId, { toolId: MATCH_TOOL, values: matchValues(photoId) }, here),
   },
 };
 
@@ -607,11 +673,16 @@ function overItem(
         ...sample,
       },
     },
-    add: (photoId) =>
-      addOver(photoId, {
-        toolId,
-        values: { ...values, ...filterValues(photoId, kind, variant) },
-      }),
+    on: 'here',
+    add: (photoId, _, here) =>
+      lay(
+        photoId,
+        {
+          toolId,
+          values: { ...values, ...filterValues(photoId, kind, variant) },
+        },
+        here,
+      ),
     ...OWN_WAY[key],
   };
 }
@@ -638,6 +709,7 @@ const rawItem: AddItem = {
   draggable: false,
   words: WORDS.raw,
   needs: 'raw',
+  on: 'whole',
   add: (photoId) => {
     showPhotoValues(photoId);
     return true;
@@ -655,7 +727,8 @@ const colorizeItem: AddItem = {
   icon: getTool('layer:colorize')?.icon,
   draggable: false,
   words: WORDS.colorize,
-  add: (photoId) => addOver(photoId, { toolId: 'layer:colorize' }),
+  on: 'here',
+  add: (photoId, _, here) => lay(photoId, { toolId: 'layer:colorize' }, here),
 };
 
 /**
@@ -671,6 +744,7 @@ const aiNoiseItem: AddItem = {
   icon: getTool(DENOISE_TOOL)?.icon,
   draggable: false,
   words: WORDS.denoise,
+  on: 'whole',
   async add(photoId) {
     const photo = usePhotoStore.getState().photos[photoId];
     if (!photo) return false;
@@ -740,13 +814,14 @@ export const recentItems = (): AddItem[] => [
   ...new Set(recentIds().flatMap((id) => itemById(id) ?? [])),
 ];
 
-/** Adds an item, and notes it as the last one used when something came of it. */
+/** Adds an item, `here`: only on what is selected, where it can be; notes it as the last one used when something came of it. */
 export async function addItem(
   photoId: string,
   item: AddItem,
   at?: DropPoint,
+  here = false,
 ): Promise<boolean> {
-  const added = await item.add(photoId, at);
+  const added = await item.add(photoId, at, here && item.on === 'here');
   if (added) {
     noteRecent(item.id);
     if (!item.screen) showColumnForLayer();

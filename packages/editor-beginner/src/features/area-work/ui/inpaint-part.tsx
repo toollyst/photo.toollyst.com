@@ -1,0 +1,83 @@
+'use client';
+
+import { type EraseBy, marginOf, type Step, withMargin } from '@photo/doc';
+import {
+  itemsOf,
+  modelsHere,
+  msg,
+  type Photo,
+  useT,
+  withThing,
+} from '@photo/editor';
+
+import type { OwnPart } from '../../../shared/lib/own-parts';
+import { selectedLayer } from '../../../shared/model/layer-values';
+import { BarChip } from '../../../shared/ui/glass';
+import { ThingCard } from '../../../shared/ui/thing-card';
+import { MarginLine } from './margin-line';
+
+const BY: { fill: EraseBy; name: string }[] = [
+  { fill: 'texture', name: msg('From around') },
+  { fill: 'model', name: msg('Remove model') },
+];
+
+/**
+ * What a fill shows first: what it is filled by, and how far past what was
+ * selected it reaches. The model is asked for first where it isn't here.
+ */
+function InpaintPart({ photo, step }: { photo: Photo; step: Step }) {
+  const t = useT();
+  const { values, set } = selectedLayer(photo, step);
+  const margin = marginOf(step.values);
+  const fillBy = async (fill: EraseBy) => {
+    if (fill === values.fill) return;
+    if (fill === 'texture' || (await modelsHere(itemsOf('erase')))) {
+      set({ fill });
+    } else void withThing(photo.id, 'erase', () => set({ fill }));
+  };
+  return (
+    <div className="grid grid-cols-1 gap-2">
+      <div
+        role="toolbar"
+        aria-label={t('Fill with')}
+        className="flex flex-wrap gap-1"
+      >
+        {BY.map(({ fill, name }) => (
+          <BarChip
+            key={fill}
+            data-fill-by={fill}
+            pressed={fill === values.fill}
+            onClick={() => void fillBy(fill)}
+          >
+            {t(name)}
+          </BarChip>
+        ))}
+      </div>
+      <ThingCard photoId={photo.id} things={['erase']} />
+      {margin === null ? null : (
+        <MarginLine
+          photo={photo}
+          value={margin}
+          onChange={(next) => {
+            const mask = withMargin(step.values, next);
+            if (mask) set(mask);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const SAMPLING = ['sampling', 'samplingStrokes'];
+
+export const inpaintPart: OwnPart = {
+  id: 'inpaint',
+  when: (step) => step.toolId === 'layer:inpaint',
+  Part: InpaintPart,
+  // Where it takes its texture from is painted by an agent alone (US
+  // 10,706,509): said where one did.
+  omit: ({ values }) => [
+    'fill',
+    ...(values.sampling && values.sampling !== 'auto' ? [] : SAMPLING),
+  ],
+};

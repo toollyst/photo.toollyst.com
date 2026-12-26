@@ -50,6 +50,7 @@ export function ModelsCard({
   items,
   words,
   action,
+  without,
   onGet = () => void getModels(items),
   onStop,
   onClose,
@@ -60,6 +61,8 @@ export function ModelsCard({
   words: string;
   /** What Download says, when it does more. */
   action?: string;
+  /** What does it with no model, beside Download. */
+  without?: { name: string; onPress: () => void };
   onGet?: () => void;
   onStop?: () => void;
   onClose?: () => void;
@@ -125,6 +128,16 @@ export function ModelsCard({
               ? t('Try again')
               : (action ?? t('Download'))}
           </Button>
+          {without ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className={BUTTON}
+              onClick={without.onPress}
+            >
+              {without.name}
+            </Button>
+          ) : null}
           {onClose ? (
             <Button
               variant="ghost"

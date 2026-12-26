@@ -18,7 +18,9 @@ export type Thing =
   /** What a blur by depth goes by: the same model, for another thing. */
   | 'blur-depth'
   /** The photo's own layer that keeps its subject alone: the same model, and the same way to it. */
-  | 'cut-out';
+  | 'cut-out'
+  /** What is selected, filled from round it: nothing is looked for, but its model is asked for the same way. */
+  | 'erase';
 
 type Words = {
   /** While a model looks. */
@@ -97,6 +99,14 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to blur by depth'),
     none: msg('Nothing of the photo is there'),
   },
+  erase: {
+    finding: msg('Erasing what is selected…'),
+    model: msg(
+      'A model fills where things were. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to erase'),
+    none: msg('Nothing is left of what is selected.'),
+  },
 };
 
 /** People are there, but not the part of them asked for. */
@@ -105,7 +115,7 @@ export const PART_MISSING = {
   instead: msg('Pick another part, or draw round it.'),
 };
 
-const KIND: Record<Exclude<Thing, 'color'>, AreaShape['kind']> = {
+const KIND: Record<Exclude<Thing, 'color' | 'erase'>, AreaShape['kind']> = {
   subject: 'subject',
   background: 'subject',
   'cut-out': 'subject',
@@ -116,16 +126,19 @@ const KIND: Record<Exclude<Thing, 'color'>, AreaShape['kind']> = {
   'blur-depth': 'depth',
 };
 
-const ITEMS = Object.fromEntries(
-  Object.entries(KIND).map(([thing, kind]) => [
-    thing,
-    areaModelItems({
-      parts: [{ op: 'add', shape: { kind } as AreaShape }],
-      feather: 0,
-      invert: false,
-    }),
-  ]),
-) as Record<Thing, string[]>;
+const ITEMS = {
+  ...Object.fromEntries(
+    Object.entries(KIND).map(([thing, kind]) => [
+      thing,
+      areaModelItems({
+        parts: [{ op: 'add', shape: { kind } as AreaShape }],
+        feather: 0,
+        invert: false,
+      }),
+    ]),
+  ),
+  erase: ['erase'],
+} as Partial<Record<Thing, readonly string[]>>;
 
 /** The items of the models that find it; none for a color. */
 export const itemsOf = (thing: Thing): readonly string[] =>

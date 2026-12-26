@@ -1568,13 +1568,12 @@ const EDITS: readonly Feature[] = [
   },
   {
     id: 'delete-area',
-    name: 'Delete',
-    description: 'Clears the selected layer’s pixels in the selection.',
+    name: 'Erase selection',
+    description:
+      'Takes what is selected away: off the photo, filled from around it; off a layer, hidden by its mask.',
     on: 'area',
     group: 'area',
     use: 'edit',
-    applies: (photo, targets) =>
-      stepOf(photo, targets.layer?.stepId)?.toolId === 'layer:bitmap',
   },
   {
     id: 'mask-from-area',

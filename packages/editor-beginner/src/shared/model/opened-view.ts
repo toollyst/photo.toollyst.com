@@ -1,5 +1,9 @@
 import {
   type FeatureId,
+  heldTool,
+  putDown,
+  SELECT,
+  takeTool,
   usePhotoStore,
   usePicked,
   useTools,
@@ -16,6 +20,8 @@ type Opened = {
   view: View;
   /** Opened from the list of them all, so it goes back there. */
   fromAll: boolean;
+  /** The tool put down for it, in hand again when it is left as it was. */
+  tool?: string;
 };
 
 const useOpened = create<Opened | null>(() => null);
@@ -34,20 +40,40 @@ export function openView(photoId: string, view: View) {
   useOpened.setState({ photoId, view, fromAll }, true);
 }
 
-/** Back from it, nothing applied; false when nothing was open. */
-export function closeView(): boolean {
+/**
+ * Opens what a feature asks for from the options of the tool in hand, which
+ * would stand in its place: it is put down first (taking or putting one
+ * down closes what is open).
+ */
+export function openForm(photoId: string, view: FeatureId) {
+  const tool = heldTool(photoId);
+  putDown(photoId);
+  openView(photoId, view);
+  if (tool === SELECT) return;
+  useOpened.setState((opened) => opened && { ...opened, tool }, true);
+}
+
+/** Back from it, the tool put down for it in hand again unless it was applied; false when nothing was open. */
+export function closeView({ applied = false } = {}): boolean {
   const opened = useOpened.getState();
   if (!opened) return false;
+  const { photoId, fromAll, tool } = opened;
   useOpened.setState(
-    opened.fromAll ? { ...opened, view: 'all', fromAll: false } : null,
+    fromAll ? { photoId, view: 'all', fromAll: false } : null,
     true,
   );
+  if (tool && !applied) takeTool(photoId, tool);
   return true;
 }
 
 /** Everything opened goes, nothing applied: the values show again. */
 export const leaveViews = () => {
   if (useOpened.getState()) useOpened.setState(null, true);
+};
+
+/** `leaveViews`, but for the list of them all. */
+const leaveForm = () => {
+  if (useOpened.getState()?.view !== 'all') leaveViews();
 };
 
 // It was about what was selected: something else selected, picked or looked
@@ -58,6 +84,8 @@ usePhotoStore.subscribe(({ photos }, before) => {
   const [now, then] = [photos[id]?.selection, before.photos[id]?.selection];
   if (now !== then && JSON.stringify(now) !== JSON.stringify(then))
     leaveViews();
+  // What it asks for is done to what is selected of the picture.
+  else if (before.photos[id]?.area && !photos[id]?.area) leaveForm();
 });
 usePicked.subscribe(({ ids }, before) => {
   if (ids !== before.ids) leaveViews();
