@@ -153,6 +153,14 @@
   | [US12395722B2](https://patents.google.com/patent/US12395722B2/en) Adobe, 살아 있음(2043-02-04) | 방해물·그림자를 찾는 신경망 | 없음 | A-07·A-08이 먼저 볼 것 |
   | [US10706509B2](https://patents.google.com/patent/US10706509B2/en) | 둘레로 채울 때 가져올 곳을 칠하는 화면 | 만들지 않음 | — |
   | 새 화면 넷(표시를 끌어 원본 옮기기, 누를 때마다 다른 원본, 되살리는 붓, 얼룩 보기에서 바로 복구) | 겹치는 살아 있는 것을 찾지 못함 | 앞의 둘은 2017·2023의 글에 이미 있음 | 등록 전 공개와 미국 밖은 보지 않음: 변리사의 검색이 필요함 |
+- **메운 자리의 결**([S-47](items/S-47.md)의 조사, 미국 특허청의 원문. 견줌은 우리의 읽기이지 법률 판단이 아님)
+
+  | 특허 | 독립 청구항(원문의 요소) | 우리가 쓰지 않는 요소 | 남은 것 |
+  | --- | --- | --- | --- |
+  | [US12190484B2](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12190484) Adobe | 1·9·16: 신경망으로 메운 그림에서 "a structure image guide, an image depth guide, and a segmentation image guide"를 만들고 "a patch match model with a weighted cost function"으로 바꿀 픽셀을 찾음 | 길잡이 셋과 무게를 더한 값, 패치매치 | 흐린 색을 길잡이로 조각을 고르는 것은 같은 방향임 |
+  | [US12159380B2](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12159380) Adobe | 1·9·16: "generating a plurality of modified digital images", "selecting, utilizing an inpainting curation model" | 여럿을 만들어 모델이 고르기 | 6단계의 생성(여러 후보)이 먼저 볼 것 |
+  | [US11501415B2](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11501415) Huawei | 1·11·20: 메우는 신경망이 "a set of attention scores"를 함께 내고, 그 점수로 "an aggregated high-frequency residual image"를 만들어 더함 | 주의 점수, 무게를 준 모음 | 낮은 해상도의 답에 원본의 가는 것을 더하는 큰 틀은 같음 |
+
 - **붓으로 고르기의 표**([S-25](items/S-25.md)의 조사, 청구항은 그 파일의 2절. "살아 있음"과 날짜는 Google Patents의 표시이고, 견줌은 우리의 읽기이지 법률 판단이 아님)
 
   | 특허 | 독립 청구항(원문의 요소) | 우리가 쓰지 않는 요소 | 남은 것 |
