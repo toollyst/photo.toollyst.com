@@ -172,6 +172,22 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **레이어의 폼**에는 마스크 묶음이 없습니다. 마스크가 일할 곳인 레이어(`maskIsInput`)만 예전처럼 폼과 무대에서 고칩니다.
 - **시험**: `mask.spec.ts`(붓과 목록)·`mask-found`·`mask-view`·`mask-refine`·`mask-only`·`mask-kept`·`mask-ends`·`mask-agent`(데스크톱), `mask-finger.ts`(태블릿·폰). 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/mask-paint --project=bench`.
 
+## 리터치 붓(S-30)
+
+사진을 손으로 고치는 도구 다섯과 얼룩 보기입니다. 엔진의 레이어와 편집은 [photo.md](photo.md)의 "리터치 레이어"와 "손의 리터치", 기획은 [S-30](../build/items/S-30.md).
+
+- **도구**(`features/retouch-tools`, 묶음 `retouch`): 지우기(J)·복구(⇧J)·도장(S)·패치·닷지와 번(D). 묶음의 타일은 마지막에 쓴 것을 쥐고, 옵션의 맨 위 줄(`ToolSwitch`, 폰은 메뉴 `ToolMenu`)이 다섯을 바꿉니다. 그래서 `widgets/column`의 `hasGroupTools`는 이 묶음의 이름 줄을 내지 않습니다. 무엇을 쥐고 놓아도 사진은 움직이지 않습니다.
+- **어디에 칠하나**(`model/aim.ts`, `doc`의 `retouch-place.ts`): 대상은 셋(사진 = 모든 보정 아래, 고른 그림에만, 보이는 것 모두 위에)이고 처음은 자동입니다. 옵션의 한 줄이 칠하기 전에 말하고 누르면 바꿉니다. 잠기거나 숨거나 휜 그림이면 칠하지 않고 까닭을 말합니다. 위에 있는 리터치와 얽히는 획은 고른 대상이 아니라 그 바로 위로 갑니다.
+- **붓**: 크기는 사진의 px(1–5000, 도구마다 따로 기억, `shared/model/px-brush.ts`), 부드러움과 세기는 도구마다. 펜의 압력은 굵기나 세기로 가고 마우스는 고릅니다. X(누르는 동안은 ⌥)는 **되살리기**: 그 도구가 그 자리에 한 일만 되돌립니다.
+- **복구·도장·닷지**(`model/paint.ts`): 원본을 정하지 않은 복구는 렌더 워커가 앞 그림을 기다리지 않고 원본 크기에서 찾아(`renderEngine.findSource`) 획에 적습니다(`found`). 기다리는 동안 누른 점도 모두 차례로 들어가고, ⌘Z는 마지막 하나를 거둡니다. 도장의 원본은 ⌥클릭이나 "원본 정하기"이고 붓 안에 가져올 그림이 보입니다. 닷지는 획마다 방식(밝게·어둡게·채도)·범위·세기를 적으므로 앞에서 칠한 곳은 바뀌지 않습니다.
+- **획의 점과 원본**(`ui/stroke-marks.tsx`·`layer-marks.tsx`, `model/move-source.ts`): 지난 획의 점을 누르면 고르고, 원본의 표시를 끌거나 방향키로 옮기고, R은 다른 곳, ⌫는 그 획만 뺍니다. 점 위에서 끌면 칠합니다. 목록에서 복구 줄을 고르면 도구 없이도 같습니다.
+- **지우기**(`model/erase.ts`, `shared/model/erasing.ts`): 손이 0.5초 쉬면 그때까지의 획을 한 번에 채우고 Undo 하나입니다. "모아 두기"를 켜면 완료까지 기다립니다(`toollyst:erase-gathers`). 내보내기·복사·저장·인쇄는 기다리는 획을 먼저 넣습니다. 멈추면 그 채움을 돌게 한 편집만 없던 일이 됩니다. 채우는 방식은 모델과 둘레로 둘이고, 모델이 없으면 받기 전에 묻습니다. 사진의 절반보다 넓으면 넣지 않습니다.
+- **패치**(`model/patch.ts`, `ui/patch-stage.tsx`): 두르거나 골라 둔 곳을 끌면 가져올 그림이 그 안에 보이고, 놓으면 둘레의 빛에 맞춥니다. ⇧는 더하고 ⌥는 뺍니다. 두른 곳의 답(`use-cover.ts`)이 오기 전에 누른 것은 답이 온 뒤에 끄는 것인지 새로 두르는 것인지 정합니다.
+- **놓은 획이 보이는 길**(`shared/model/strokes.ts`, 무대의 `strokes-over.tsx`): 창이 앞의 그림을 쥔 채 획의 상자에만 고친 그림을 얹고, 원본 크기의 그림이 다 되면 한 번에 바꿉니다. 그래서 칠한 곳이 되돌아가거나 둘레가 흐려지는 프레임이 없습니다. 모델이 채우는 것과 되살린 것은 첫 그림이 나오면 그 상자만 얹습니다(`model/show.ts`).
+- **얼룩 보기**(`ui/spots-over.tsx`): 복구·도장·지우기의 스위치. 흑백 그림 위에서 누른 얼룩이 고쳐지고, 민감도는 끄는 동안 바로 바뀝니다.
+- **폰·태블릿**: 폰의 한 줄은 도구 메뉴·크기(또는 원본, 방식)와 끝의 되살리기·옵션이고 나머지는 시트입니다. ⌥ 없이 다 됩니다.
+- **시험**: `retouch-paint`·`retouch-erase`·`retouch-patch`·`retouch-spots`·`retouch-on`(대상과 선택)·`retouch-hand`(키, 5 px 곡선, 펜, 프레임마다)·`retouch-kept`(다시 연 작업), `retouch-finger.ts`(폰·태블릿), 엔진의 `engine/retouch`·`engine/retouch-cropped`. 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/retouch --project=bench`.
+
 ## 추가 시트(S-02)
 
 얹기만 하면 되는 레이어는 모두 여기서 넣습니다(`packages/editor-beginner`의 `features/add-items`, 화면은 `widgets/add-sheet`). 붓·점·영역·대상을 먼저 정해야 하는 레이어는 다른 화면의 일이고, 어느 항목의 것인지는 `model/elsewhere.ts`의 표에 있습니다. `layerTools`의 모든 종류가 시트와 표 중 한 곳에만 있어야 시험(`test/add-items.test.ts`)이 통과합니다: **새 레이어는 `layerMenu`(보정·효과)나 그 표에 한 줄**, 그리고 찾는 말(`model/words.ts`)과 그 한국어.
