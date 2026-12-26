@@ -173,7 +173,7 @@ export const AREA_TOOLS: readonly HeldTool[] = [
     id: QUICK_TOOL,
     name: msg('Quick selection'),
     icon: PaintbrushVerticalIcon,
-    keys: ['w'],
+    keys: ['k'],
     kind: 'held',
     group: 'area',
     on: 'photo',

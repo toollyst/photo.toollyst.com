@@ -230,7 +230,7 @@ test('a stroke follows the hand, and its line comes, on 24 MP', async ({
   await idle(page);
   await page.waitForTimeout(1500);
   const taken = await page.evaluate(() => performance.now());
-  await take(page, 'w');
+  await take(page, 'k');
   await readThere(page);
   const ready = (await page.evaluate(() => performance.now())) - taken;
   console.log(`S-25 24 MP: can paint ${ready.toFixed(0)} ms after it is taken`);

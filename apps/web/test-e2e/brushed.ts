@@ -61,7 +61,7 @@ export function fruitPhoto(name = 'fruit.png') {
 
 /** Takes the brush that selects what it is rubbed over, once it can spread. */
 export async function takeBrush(page: Page) {
-  await take(page, 'w');
+  await take(page, 'k');
   await readThere(page);
 }
 
