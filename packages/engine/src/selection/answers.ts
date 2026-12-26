@@ -6,7 +6,7 @@ import type { DepthFocus, DepthSpan } from './depth-focus';
 import type { DepthColors } from './depth-view';
 import type { EdgeView } from './edge';
 import type { PhotoNoise } from './edging/noise';
-import type { ObjectAnswers } from './objects';
+import type { ObjectAnswers, strokeAsk } from './objects';
 import type { People, PeopleFound } from './people';
 
 /*
@@ -21,7 +21,9 @@ import type { People, PeopleFound } from './people';
 /** What is asked. */
 export type AreaAsk =
   /** The thing at a point (0–1): the model's three answers. */
-  | { kind: 'object'; at: { x: number; y: number } }
+  | { kind: 'object'; at: { x: number; y: number }; under?: undefined }
+  /** The thing under a stroke brushed over it (`strokeAsk`): its three answers too. */
+  | { kind: 'object'; under: ReturnType<typeof strokeAsk>; at?: undefined }
   /** Nothing yet, but that it is looked at for things: from then on, what is at a point is told soon. */
   | { kind: 'things' }
   /** Its people, and who each of its cells is. */

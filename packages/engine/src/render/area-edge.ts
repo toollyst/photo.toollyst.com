@@ -13,6 +13,7 @@ import type {
   AreaModifyJob,
   KnownEdge,
   PaintedEdge,
+  SampledJob,
 } from './protocol';
 
 /*
@@ -140,7 +141,13 @@ export const edgeName = (
 
 /** The picture an edge is found again in, by name. */
 export const lookName = (
-  { jobs, under, clip, own, noise }: EdgeJob,
+  {
+    jobs,
+    under,
+    clip,
+    own,
+    noise,
+  }: SampledJob & Partial<Pick<EdgeJob, 'noise'>>,
   picture = '',
 ) => `${picture} ${stableStringify([jobs, under, clip, own, noise])}`;
 

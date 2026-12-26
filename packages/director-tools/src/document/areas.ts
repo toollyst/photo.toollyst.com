@@ -12,13 +12,17 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  type AreaChange,
   type AreaUses,
   areaBox,
   areaJob,
   areaUses,
   autoEdgeOf,
   BITMAP_TOOL,
+  type Brushed,
   beforeEdge,
+  brushArea,
+  brushFlow,
   type CalcSource,
   calculations,
   changeEdge,
@@ -77,6 +81,7 @@ import {
   EDGE_BRUSHES,
   EDGE_VALUES,
   getLayerSpec,
+  isOver,
   MAX_SKEW,
   normalizeAreaShape,
   OBJECT_TAKES,
@@ -140,12 +145,31 @@ function patternValues(
 }
 
 const StrokeInput = strokeInput({
-  erase: z.boolean().nullable().describe('paint: true takes away.'),
+  erase: z.boolean().nullable().describe('True takes away.'),
 }).describe('A stroke.');
 
 /** An outline's edge from the input: smooth unless it says not. */
 const edgeOf = (antialias: boolean | null | undefined) =>
   antialias === false ? ({ antialias } as const) : {};
+
+const strokesOf = (
+  strokes: { points: number[]; size: number; erase: boolean | null }[] | null,
+): Stroke[] =>
+  (strokes ?? []).map(({ erase, ...stroke }) => ({
+    ...stroke,
+    erase: erase === true,
+  }));
+
+/** What a brush makes of a shape's strokes, one after another on what is selected; null for any other shape. */
+const brushedBy = (shape: AreaShape, change: AreaChange): Brushed | null =>
+  shape.kind !== 'paint' && isOver(shape)
+    ? {
+        brush: shape.kind,
+        strokes: shape.strokes,
+        change,
+        ...(shape.from ? { from: shape.from } : {}),
+      }
+    : null;
 
 /** A shape from select_area's flat input; throws saying what is missing. */
 function shapeOf(input: {
@@ -214,12 +238,9 @@ function shapeOf(input: {
       };
     }
     case 'object': {
-      const strokes = input.strokes?.map(({ erase: _erase, ...stroke }) => ({
-        ...stroke,
-        erase: false,
-      }));
+      const strokes = strokesOf(input.strokes);
       const at = input.xy;
-      if (at ? at.length !== 2 && at.length !== 4 : !strokes?.length) {
+      if (at ? at.length !== 2 && at.length !== 4 : !strokes.length) {
         throw new Error(
           'An object selection needs xy, a point [x, y] or a box [x, y, w, h], or strokes.',
         );
@@ -231,7 +252,9 @@ function shapeOf(input: {
           ? { at: { x, y }, take: input.take }
           : {
               ...(at ? { rect: { x, y, width, height } } : {}),
-              ...(strokes?.length ? { strokes } : {}),
+              // Brushed in a box, all at once in it; with none, each stroke finds its thing.
+              ...(strokes.length ? { strokes } : {}),
+              ...(at ? {} : { over: true }),
             }),
         ...from,
       });
@@ -284,12 +307,9 @@ function shapeOf(input: {
       if (!input.strokes?.length) {
         throw new Error(`A ${input.kind} selection needs strokes.`);
       }
-      const strokes: Stroke[] = input.strokes.map(({ erase, ...stroke }) => ({
-        ...stroke,
-        erase: erase === true,
-      }));
+      const strokes = strokesOf(input.strokes);
       return input.kind === 'quick'
-        ? { kind: 'quick', strokes, ...from }
+        ? { kind: 'quick', strokes, over: true, ...from }
         : { kind: 'paint', strokes };
     }
     default:
@@ -442,7 +462,7 @@ const notErased = ({ problem }: FlowProblem): string =>
 /** Whether a shape keeps something of what is found, so the picture is asked before it is selected (`pickFlow`). */
 const isAsked = (shape: AreaShape): boolean =>
   shape.kind === 'color' ||
-  (shape.kind === 'object' && !!shape.at) ||
+  (shape.kind === 'object' && (!!shape.at || isOver(shape))) ||
   (shape.kind === 'people' && shape.person !== null);
 
 export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
@@ -709,13 +729,12 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             'Nothing was selected',
           );
           const { photo } = photoOf(deps, context, photoId);
+          const ports = deps.ports(context, photo.id);
+          const strokes = brushedBy(asked, how);
           const ready = preparedOr(
-            await pickFlow(
-              photo.document,
-              asked,
-              how,
-              deps.ports(context, photo.id),
-            ),
+            strokes
+              ? await brushFlow(photo.document, strokes, ports)
+              : await pickFlow(photo.document, asked, how, ports),
             ({ problem }) =>
               problem === 'empty'
                 ? 'Nothing was found there: the selection is as it was.'
@@ -725,7 +744,12 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
         }
         return edit(context, photoId, (photo): Edit<unknown> | null => {
           const shape = shapeOf(input);
-          if (!mask) return selectArea(photo, shape, how);
+          if (!mask) {
+            const strokes = brushedBy(shape, how);
+            return strokes
+              ? brushArea(photo, strokes)
+              : selectArea(photo, shape, how);
+          }
           const made = maskShape(photo, mask, shape, how, {
             sampleAll: sampleAll ?? false,
           });

@@ -104,7 +104,9 @@ export type AreaShape =
    * Or the thing at one point, `at`: one of the model's three answers
    * (`take`; without it, the one it starts with), `rect` then the box it
    * was found in, which is what is asked once a crop leaves the point off
-   * the picture. In what it looks at.
+   * the picture. In what it looks at. `over`: brushed over with no box, the
+   * thing under each stroke, one after another as `quick`'s; without it,
+   * strokes are as they were asked before: all at once, in their box.
    */
   | ({
       kind: 'object';
@@ -112,6 +114,7 @@ export type AreaShape =
       strokes?: Stroke[];
       at?: { x: number; y: number };
       take?: ObjectTake;
+      over?: true;
     } & Sampled)
   /**
    * Depth Range: what lies between `near` and `far` (0 the nearest of the
@@ -121,8 +124,15 @@ export type AreaShape =
   | ({ kind: 'depth'; near: number; far: number; feather: number } & Sampled)
   /** Focus Area: what is sharp; `range` 0–100, more takes in softer detail. */
   | ({ kind: 'focus'; range: number } & Sampled)
-  /** Quick Selection: brushed over, it runs out to the edges of what was brushed. */
-  | ({ kind: 'quick'; strokes: Stroke[] } & Sampled)
+  /**
+   * Quick Selection: brushed over, it runs out to the edges of what was
+   * brushed. `over`: each stroke in turn on what the parts before it make,
+   * adding to that or, where it erases, taking from it
+   * (`selection/spread`); how the part is combined says nothing then.
+   * Without it, as it was found before: strokes that add, all at once
+   * (`selection/quick.ts`).
+   */
+  | ({ kind: 'quick'; strokes: Stroke[]; over?: true } & Sampled)
   /**
    * Painted by hand (Quick Mask): strokes that add, or erase where they
    * erase what the strokes before them painted. `over`: painted, one after
@@ -454,6 +464,17 @@ export const isFindable = (shape: AreaShape): boolean => {
   );
 };
 
+/** A shape a brush makes on what the parts before it do, stroke by stroke. */
+export type Over<S extends { kind: string }> = Extract<
+  S,
+  { kind: 'paint' | 'quick' | 'object' }
+> & { strokes: Stroke[]; over: true };
+
+/** Whether a shape is laid over what the parts before it make, however it is combined. */
+export const isOver = <S extends { kind: string }>(
+  shape: S,
+): shape is S & Over<S> => (shape as { over?: true }).over === true;
+
 /** Shapes drawn from the picture's size alone, looking at nothing on it. */
 const ALONE: ReadonlySet<string> = new Set<AreaShape['kind']>([
   'rect',
@@ -689,7 +710,9 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
           ...sampled,
         };
       }
-      const strokes = strokesOf(raw.strokes).filter((stroke) => !stroke.erase);
+      const all = strokesOf(raw.strokes);
+      const over = raw.over === true && all.length > 0;
+      const strokes = over ? all : all.filter((stroke) => !stroke.erase);
       const rect = isRect(raw.rect)
         ? anywhereRect(raw.rect)
         : strokes.length
@@ -700,6 +723,7 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
         kind: 'object',
         rect,
         ...(strokes.length ? { strokes } : {}),
+        ...(over ? { over } : {}),
         ...sampled,
       };
     }
@@ -728,13 +752,10 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
     case 'paint': {
       const strokes = strokesOf(raw.strokes);
       if (!strokes.length) return null;
+      const over = raw.over === true ? { over: true as const } : {};
       return raw.kind === 'quick'
-        ? { kind: 'quick', strokes, ...sampled }
-        : {
-            kind: 'paint',
-            strokes,
-            ...(raw.over === true ? { over: true as const } : {}),
-          };
+        ? { kind: 'quick', strokes, ...over, ...sampled }
+        : { kind: 'paint', strokes, ...over };
     }
     case 'area': {
       const area = normalizeArea(raw.area);

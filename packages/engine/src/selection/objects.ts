@@ -2,6 +2,7 @@ import { OBJECT_TAKES, type ObjectTake } from '../core/area';
 import { FULL_RECT } from '../core/geometry';
 import { modelView } from '../core/model-view';
 import type { Rect, Size, Stroke } from '../core/types';
+import { markStroke, type SpreadStroke } from './spread/strokes';
 
 export { inView, pointInView } from '../core/model-view';
 
@@ -110,6 +111,8 @@ export type ObjectAnswers = {
   first: ObjectTake;
   /** Those that differ, the smallest first: of answers about the same, one. */
   takes: ObjectTake[];
+  /** How sure the model is of each, 0–1; one kept before this was told has none. */
+  scores?: number[];
 };
 
 /** The decoder's `logits` (three masks one after another) and `scores` as answers. */
@@ -193,6 +196,7 @@ export function objectAnswers(
     boxes: found.map(({ box }) => box),
     first: OBJECT_TAKES[stands[first]],
     takes: OBJECT_TAKES.filter((_, k) => stands[k] === k && found[k].area > 0),
+    scores: found.map(({ score }) => score),
   };
 }
 
@@ -226,4 +230,142 @@ export function answerOf(
   const taken = take ?? first;
   const k = OBJECT_TAKES.indexOf(taken);
   return { take: taken, mask: masks[k], box: boxes[k] };
+}
+
+/** Points along a stroke brushed over a thing: more tell the model no more, and lead it astray. */
+const ALONG = 3;
+/** Strokes of the other kind that are told of, the last ones. */
+const OTHERS = 8;
+
+/** Points at even steps of a stroke's length, from end to end; its middle for one. */
+function pointsAlong(points: readonly number[], count: number): Point[] {
+  const at = (i: number): Point => ({ x: points[i * 2], y: points[i * 2 + 1] });
+  const last = points.length / 2 - 1;
+  const far = [0];
+  for (let i = 1; i <= last; i++) {
+    far.push(
+      far[i - 1] + Math.hypot(at(i).x - at(i - 1).x, at(i).y - at(i - 1).y),
+    );
+  }
+  if (!far[last]) return [at(0)];
+  return Array.from({ length: count }, (_, k) => {
+    const to = far[last] * (count > 1 ? k / (count - 1) : 0.5);
+    const i = Math.max(
+      1,
+      far.findIndex((each) => each >= to),
+    );
+    const t = (to - far[i - 1]) / (far[i] - far[i - 1] || 1);
+    const [from, on] = [at(i - 1), at(i)];
+    return { x: from.x + (on.x - from.x) * t, y: from.y + (on.y - from.y) * t };
+  });
+}
+
+/**
+ * What the model is asked for the thing under the last of `strokes`: points
+ * along it, and the middle of those before it that did the other thing,
+ * which it is not (`not`). In 0–1 units of the picture.
+ */
+export function strokeAsk(strokes: readonly SpreadStroke[]): {
+  is: Point[];
+  not: Point[];
+} {
+  const stroke = strokes[strokes.length - 1];
+  return {
+    is: pointsAlong(stroke.points, ALONG),
+    not: strokes
+      .filter(({ erase }) => !erase !== !stroke.erase)
+      .slice(-OTHERS)
+      .flatMap(({ points }) => pointsAlong(points, 1)),
+  };
+}
+
+/** A stroke on the grid of an answer. */
+function strokeOnGrid(
+  stroke: SpreadStroke,
+  { width, height, view }: ObjectAnswers,
+  size: Size,
+  into: Uint8Array,
+) {
+  const wide = view.width * size.width;
+  const high = view.height * size.height;
+  const points = stroke.points.map((value, i) =>
+    i % 2 ? (value - view.y) / view.height : (value - view.x) / view.width,
+  );
+  const share = Math.min(size.width, size.height) / Math.min(wide, high);
+  markStroke(
+    { points, size: stroke.size * share },
+    { width, height },
+    1,
+    { left: 0, top: 0, right: width, bottom: height },
+    into,
+  );
+}
+
+/**
+ * The thing under the last of `strokes`, of the model's three answers about
+ * it (`strokeAsk`): the one that covers most of the stroke and least of
+ * those that did the other thing, as sure as the model is of it; of some
+ * about as good the largest, and to take away the smallest. That takes no
+ * more than half of what is selected (`selected`, on the answer's grid): a
+ * bag painted away takes no one with it. Null when none is right: only what
+ * was painted then.
+ */
+export function underStroke(
+  answers: ObjectAnswers,
+  strokes: readonly SpreadStroke[],
+  size: Size,
+  selected: Uint8Array | null,
+): Uint8ClampedArray | null {
+  const { masks, width, height, scores } = answers;
+  const stroke = strokes[strokes.length - 1];
+  const painted = new Uint8Array(width * height);
+  strokeOnGrid(stroke, answers, size, painted);
+  const against = new Uint8Array(width * height);
+  for (const each of strokes) {
+    if (!each.erase !== !stroke.erase) {
+      strokeOnGrid(each, answers, size, against);
+    }
+  }
+  const share = (mask: Uint8ClampedArray, of: Uint8Array) => {
+    let [both, all] = [0, 0];
+    for (let i = 0; i < of.length; i++) {
+      if (!of[i]) continue;
+      all++;
+      if (mask[i] >= 128) both++;
+    }
+    return all ? both / all : 0;
+  };
+  const fits = masks.map((mask, k) =>
+    stroke.erase && selected && share(mask, selected) >= 0.5
+      ? Number.NEGATIVE_INFINITY
+      : share(mask, painted) - share(mask, against) + (scores?.[k] ?? 0),
+  );
+  const best = Math.max(...fits);
+  if (best === Number.NEGATIVE_INFINITY) return null;
+  const near = fits.map((fit) => best - fit <= NEAR + 1e-3);
+  // The smallest is first.
+  return masks[stroke.erase ? near.indexOf(true) : near.lastIndexOf(true)];
+}
+
+/** Which cells of an answer's grid are selected on a mask (a byte a pixel) of the picture: 1 each. */
+export function maskOnGrid(
+  mask: Uint8Array,
+  size: Size,
+  { width, height, view }: ObjectAnswers,
+): Uint8Array {
+  const grid = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const v = Math.floor(
+      (view.y + ((y + 0.5) / height) * view.height) * size.height,
+    );
+    if (v < 0 || v >= size.height) continue;
+    for (let x = 0; x < width; x++) {
+      const u = Math.floor(
+        (view.x + ((x + 0.5) / width) * view.width) * size.width,
+      );
+      if (u < 0 || u >= size.width) continue;
+      if (mask[v * size.width + u] >= 128) grid[y * width + x] = 1;
+    }
+  }
+  return grid;
 }

@@ -38,6 +38,8 @@ const DECODER = 2;
 const MISSING_MODEL =
   'Couldn’t load the object model. Check your connection and try again.';
 
+type Point = { x: number; y: number };
+
 /** What the encoder found, by output name. */
 type Embeddings = Record<
   string,
@@ -103,9 +105,11 @@ const cachedEmbeddings = (
 async function decoded(
   input: ImageBitmap,
   view: Rect,
-  points: { x: number; y: number }[],
+  points: Point[],
   box: Rect | null,
   status: RenderContext['status'],
+  /** Points the thing is not at. */
+  not: Point[] = [],
 ) {
   const embeddings = await cachedEmbeddings(input, view, status);
   const { ort, session } = await onnxSession(
@@ -115,16 +119,17 @@ async function decoded(
     DECODER,
   ).catch(failed);
   status('Finding the object…');
+  const all = [...points, ...not];
   const feeds: Record<string, unknown> = {
     input_points: new ort.Tensor(
       'float32',
-      Float32Array.from(points.flatMap(({ x, y }) => [x * SIDE, y * SIDE])),
-      [1, 1, points.length, 2],
+      Float32Array.from(all.flatMap(({ x, y }) => [x * SIDE, y * SIDE])),
+      [1, 1, all.length, 2],
     ),
     input_labels: new ort.Tensor(
       'int64',
-      BigInt64Array.from(points.map(() => 1n)),
-      [1, 1, points.length],
+      BigInt64Array.from(all, (_, i) => (i < points.length ? 1n : 0n)),
+      [1, 1, all.length],
     ),
     // Without one, none: a graph wants the input all the same.
     input_boxes: new ort.Tensor(
@@ -200,22 +205,26 @@ export async function lookedAtForThings(
 /** The model's square is told where to look to this part of its pixels: a point put back by a crop is the same one. */
 const PARTS = 16;
 
-/** What the model says is at a point (0–1) of the picture. */
+/** What the model says is at points (0–1) of the picture, and not at others. */
 async function objectAt(
   input: ImageBitmap,
-  at: { x: number; y: number },
+  { is, not }: { is: Point[]; not: Point[] },
   status: RenderContext['status'],
 ): Promise<ObjectAnswers> {
   const view = pointView(input);
-  const { x, y } = pointInView(at, view);
   const near = (value: number) =>
     Math.round(value * SIDE * PARTS) / PARTS / SIDE;
+  const seen = (at: Point) => {
+    const { x, y } = pointInView(at, view);
+    return { x: near(x), y: near(y) };
+  };
   const { scores, logits, width, height } = await decoded(
     input,
     view,
-    [{ x: near(x), y: near(y) }],
+    is.map(seen),
     null,
     status,
+    not.map(seen),
   );
   return objectAnswers(logits, scores, width, height, view);
 }
@@ -282,10 +291,29 @@ export async function cachedObjectAt(
       const last = passed.get(answerKey(input));
       return last?.key === pointKey(at)
         ? last.answers
-        : objectAt(input, at, status);
+        : objectAt(input, { is: [at], not: [] }, status);
     });
   if (!asker) return find();
   const question = await questionOf('thing', input, [at.x, at.y]);
+  return answered(question, asker, THINGS, find);
+}
+
+/** What is under a stroke brushed over a thing (`strokeAsk`), remembered and kept as what is at a point is. */
+export async function cachedObjectUnder(
+  input: ImageBitmap,
+  ask: { is: Point[]; not: Point[] },
+  status: RenderContext['status'],
+  asker?: Asker,
+): Promise<ObjectAnswers> {
+  const asked = [ask.is, ask.not].map((points) =>
+    points.map(({ x, y }) => [x, y]),
+  );
+  const find = () =>
+    atPoints.of(input, JSON.stringify(asked), () =>
+      objectAt(input, ask, status),
+    );
+  if (!asker) return find();
+  const question = await questionOf('thing', input, asked);
   return answered(question, asker, THINGS, find);
 }
 
@@ -301,7 +329,7 @@ export function passedObjectAt(
   if (known) return known;
   const last = passed.get(of);
   if (last?.key === key) return last.answers;
-  const answers = objectAt(input, at, status);
+  const answers = objectAt(input, { is: [at], not: [] }, status);
   passed.set(of, { key, answers });
   answers.catch(() => {
     if (passed.get(of)?.answers === answers) passed.delete(of);

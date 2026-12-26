@@ -14,7 +14,12 @@ import { reading } from './cache';
 import { createCanvas } from './canvas';
 import { cachedDepth, depthSize } from './depth';
 import { noiseSeen } from './noise';
-import { cachedObjectAt, lookedAtForThings, passedObjectAt } from './objects';
+import {
+  cachedObjectAt,
+  cachedObjectUnder,
+  lookedAtForThings,
+  passedObjectAt,
+} from './objects';
 import { cachedPeople } from './people';
 import { drawOnClear } from './pipeline';
 import type { SampledJob, StepJob } from './protocol';
@@ -83,11 +88,13 @@ async function answered(
     case 'object':
       return {
         kind: 'object',
-        answers: await (passing ? passedObjectAt : cachedObjectAt)(
-          picture,
-          ask.at,
-          status,
-        ),
+        answers: ask.under
+          ? await cachedObjectUnder(picture, ask.under, status)
+          : await (passing ? passedObjectAt : cachedObjectAt)(
+              picture,
+              ask.at,
+              status,
+            ),
       };
     case 'things':
       await lookedAtForThings(picture, status);

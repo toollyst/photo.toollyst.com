@@ -10,8 +10,8 @@
 /** The brush's marks: 0–1 points (x, y, x, y …) and a size in % of the short side. */
 export type QuickStroke = { points: readonly number[]; size: number };
 
-/** A small binary heap of pixels by cost. */
-class Heap {
+/** A small binary heap of pixels, or other numbers, by cost. */
+export class Heap {
   private items = new Int32Array(1024);
   private costs = new Float32Array(1024);
   size = 0;

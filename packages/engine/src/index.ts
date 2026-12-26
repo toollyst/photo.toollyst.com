@@ -189,6 +189,7 @@ export {
   isAreaKept,
   isFindable,
   isOutlineArea,
+  isOver,
   isVectorArea,
   MODEL_AREA_KINDS,
   newAreaModify,
@@ -1262,7 +1263,11 @@ export {
   type MagneticOptions,
   magneticPath,
 } from './selection/magnetic';
-export { answerOf, type ObjectAnswers } from './selection/objects';
+export {
+  answerOf,
+  type ObjectAnswers,
+  strokeAsk,
+} from './selection/objects';
 export {
   PEOPLE_SIDE,
   type People,

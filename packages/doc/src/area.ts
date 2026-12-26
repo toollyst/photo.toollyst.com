@@ -79,7 +79,8 @@ import {
 /** In place of the selection, or added to, taken from or intersected with it. */
 export type AreaChange = 'replace' | AreaOp;
 
-const CHANGE_LABELS: Record<AreaChange, string> = {
+/** What a change of the selection is called. */
+export const CHANGE_LABELS: Record<AreaChange, string> = {
   replace: 'Select',
   add: 'Add to selection',
   subtract: 'Subtract from selection',
@@ -277,7 +278,7 @@ export function selectArea(
   if (!now || change === 'replace') parts = [{ op: 'add', shape: normal }];
   else if (now.feather > 0 || now.invert || now.modify?.length) {
     parts = [
-      { op: 'add', shape: inside(now) },
+      { op: 'add', shape: selectionInside(now) },
       { op: change, shape: normal },
     ];
   } else parts = [...now.parts, { op: change, shape: normal }];
@@ -292,7 +293,10 @@ export function selectArea(
 }
 
 /** A selection kept whole inside another, which has the color it loses. */
-const inside = ({ decontaminate: _, ...area }: Area): AreaShape => ({
+export const selectionInside = ({
+  decontaminate: _,
+  ...area
+}: Area): AreaShape => ({
   kind: 'area',
   area,
 });
@@ -330,7 +334,7 @@ export function modifyArea(
   const area = normalizeArea(
     whole
       ? {
-          parts: [{ op: 'add', shape: inside(now) }],
+          parts: [{ op: 'add', shape: selectionInside(now) }],
           feather: 0,
           invert: false,
           modify: [normal],

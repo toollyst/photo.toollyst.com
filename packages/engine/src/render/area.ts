@@ -6,6 +6,8 @@ import {
   areaName,
   changeLooks,
   isAreaKept,
+  isOver,
+  type Over,
   type Sampled,
 } from '../core/area';
 import {
@@ -26,11 +28,17 @@ import type { MaskPart } from '../selection/edging/plane';
 import { edgeInPixels, featherInPixels } from '../selection/edging/seen-at';
 import { focusArea } from '../selection/focus';
 import { border, contract, expand, similar, smooth } from '../selection/modify';
-import { answerOf } from '../selection/objects';
+import {
+  answerOf,
+  maskOnGrid,
+  strokeAsk,
+  underStroke,
+} from '../selection/objects';
 import { peopleMask, personIn } from '../selection/people';
 import { quickSelect } from '../selection/quick';
 import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
+import { laidUnder } from '../selection/spread/lay';
 import { changeWithin } from '../selection/within';
 import type { Alpha } from '../style/alpha';
 import { APART, type Asker, lookingAt } from './answering';
@@ -44,6 +52,7 @@ import {
   noiseIn,
   paintedOf,
 } from './area-edge';
+import { rubbed, spreading } from './area-rub';
 import { assetPixels, isAssetHere } from './assets';
 import { lazyPixels, paintMaskStrokes } from './auto-mask';
 import { taken } from './breath';
@@ -58,7 +67,7 @@ import {
   fillRadial,
   softenAndInvert,
 } from './mask-shapes';
-import { cachedObjectAt, cachedObjectMask } from './objects';
+import { cachedObjectAt, cachedObjectMask, cachedObjectUnder } from './objects';
 import { cachedPeople } from './people';
 import type {
   AreaDraw,
@@ -864,6 +873,57 @@ function liveShape(shape: AreaShape, self?: string): AreaShapeJob | null {
   }
 }
 
+/** Strokes that find what they are on (`quick`, `object`), over the parts before them. */
+async function rubbedOver(
+  shape: Exclude<Over<AreaShapeJob>, { kind: 'paint' }>,
+  before: AreaDraw['parts'],
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<OffscreenCanvas> {
+  const { width, height } = picture;
+  const size = { width, height };
+  const { data } = before.length
+    ? alphaOf(await folded(before, picture, sources))
+    : { data: new Uint8ClampedArray(width * height) };
+  const mask = new Uint8Array(data.buffer);
+  const look =
+    sources.picture === undefined
+      ? null
+      : `${shape.kind} ${lookName(shape, sources.picture)}`;
+  await rubbed(
+    mask,
+    size,
+    shape.strokes,
+    { look, before, live: sources.live },
+    shape.kind === 'quick'
+      ? spreading(() => pixelsOf(shape, picture, sources), size)
+      : () => (strokes, selected) =>
+          sampled(shape, picture, sources, async (pixels, asker) => {
+            const found = await cachedObjectUnder(
+              pixels,
+              strokeAsk(strokes),
+              sources.status,
+              asker,
+            );
+            const thing = underStroke(
+              found,
+              strokes,
+              size,
+              maskOnGrid(selected, size, found),
+            );
+            const canvas =
+              thing &&
+              gridCanvas({ ...found, data: thing }, width, height, found.view);
+            return laidUnder(
+              canvas && new Uint8Array(alphaOf(canvas).data.buffer),
+              size,
+              strokes[strokes.length - 1],
+            );
+          }),
+  );
+  return canvasOf({ data: mask, width, height });
+}
+
 /**
  * Parts put together in order: added, taken away, intersected, or painted
  * over those before, which are drawn only when what is painted on them isn't
@@ -874,17 +934,17 @@ async function folded(
   picture: ImageBitmap,
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
-  const over = parts
-    .map(({ shape }) => shape.kind === 'paint' && !!shape.over)
-    .lastIndexOf(true);
+  const over = parts.map(({ shape }) => isOver(shape)).lastIndexOf(true);
   const shape = parts[over]?.shape;
   const before = parts.slice(0, Math.max(0, over));
   const canvas =
-    shape?.kind === 'paint'
-      ? await painted(shape.strokes, picture, sources, {
-          canvas: () => folded(before, picture, sources),
-          name: areaNamed(before),
-        })
+    shape && isOver(shape)
+      ? shape.kind === 'paint'
+        ? await painted(shape.strokes, picture, sources, {
+            canvas: () => folded(before, picture, sources),
+            name: areaNamed(before),
+          })
+        : await rubbedOver(shape, before, picture, sources)
       : createCanvas(picture.width, picture.height)[0];
   const context = contextOf(canvas);
   for (const { op, shape } of parts.slice(over + 1)) {
@@ -1003,7 +1063,10 @@ async function bareCanvas(
   // One shape alone, on a canvas of its own (strokes are on one that is
   // kept): that is the selection already.
   const canvas =
-    first?.op === 'add' && !more && first.shape.kind !== 'paint'
+    first?.op === 'add' &&
+    !more &&
+    first.shape.kind !== 'paint' &&
+    !isOver(first.shape)
       ? await shapeCanvas(first.shape, picture, sources)
       : await folded(parts, picture, sources);
   if (!modify.length) return canvas;

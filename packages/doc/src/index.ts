@@ -226,6 +226,12 @@ export {
 } from './book';
 export { hasBlankBottom, holdsPhotos, isOneColor } from './bottom';
 export {
+  type Brushed,
+  brushArea,
+  brushFlow,
+  type SelectBrush,
+} from './brushed-area';
+export {
   type BrushPreset,
   brushesOf,
   brushPreset,
