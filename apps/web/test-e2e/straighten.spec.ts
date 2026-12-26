@@ -78,6 +78,19 @@ test.describe('on a disk', () => {
     const made = await slidersOf(page);
     expect(Math.abs(made.vertical)).toBeGreaterThan(5);
     expect(await shown(page)).toEqual(made);
+    // Every digit of them, in the narrowest column too.
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(
+        await group
+          .getByRole('spinbutton')
+          .evaluateAll((boxes) =>
+            boxes
+              .filter((box) => box.scrollWidth > box.clientWidth)
+              .map((box) => (box as HTMLInputElement).value),
+          ),
+      ).toEqual([]);
+    }
     await numberOf(page, 'Vertical perspective').fill('10');
     await expect.poll(async () => (await slidersOf(page)).vertical).toBe(10);
     // Before it was moved by hand, then before it was pressed.

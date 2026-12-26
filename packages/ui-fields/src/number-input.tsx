@@ -46,7 +46,13 @@ export function NumberInput({
         inputMode="decimal"
         aria-label={label}
         disabled={disabled}
-        className={cn(inputClass, unit && 'pr-8')}
+        className={cn(
+          inputClass,
+          // The browser's arrows take the room of two digits, shown or not:
+          // "-0.94" would read "-0.". The arrow keys step it all the same.
+          '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none',
+          unit && (unit.length > 1 ? 'pr-8' : 'pr-6'),
+        )}
         value={draft ?? String(value)}
         min={min}
         max={max}
