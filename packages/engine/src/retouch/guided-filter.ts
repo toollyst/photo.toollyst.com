@@ -29,7 +29,9 @@ export function guidedFilter(
   const count = width * height;
   const c = planes.length;
   // Means of the guide, its square, each plane and guide × plane, in one go.
-  const k = 2 + 2 * c;
+  // A plane that is its own guide has them already: they are the guide's.
+  const own = c === 1 && planes[0] === guide ? 0 : 2;
+  const k = own + 2 * c;
   const sums = new Float32Array(count * k);
   for (let i = 0; i < count; i++) {
     const g = guide[i];
@@ -38,8 +40,8 @@ export function guidedFilter(
     sums[at + 1] = g * g;
     for (let p = 0; p < c; p++) {
       const v = planes[p][i];
-      sums[at + 2 + p] = v;
-      sums[at + 2 + c + p] = g * v;
+      sums[at + own + p] = v;
+      sums[at + own + c + p] = g * v;
     }
   }
   boxMean(sums, width, height, radius, k);
@@ -50,8 +52,8 @@ export function guidedFilter(
     const mean = sums[at];
     const spread = sums[at + 1] - mean * mean;
     for (let p = 0; p < c; p++) {
-      const meanP = sums[at + 2 + p];
-      const a = (sums[at + 2 + c + p] - mean * meanP) / (spread + epsOf(p));
+      const meanP = sums[at + own + p];
+      const a = (sums[at + own + c + p] - mean * meanP) / (spread + epsOf(p));
       lines[i * 2 * c + p] = a;
       lines[i * 2 * c + c + p] = meanP - a * mean;
     }

@@ -43,6 +43,15 @@ describe('guidedFilter', () => {
     expect(out[y * W + W - 3]).toBeCloseTo(200, 0);
   });
 
+  it('is the same to the bit by itself as by one like it', () => {
+    const rough = plane((x, y) => ((x * 7919 + y * 104729) % 251) / 251);
+    for (const eps of [0.0004, 0.01]) {
+      const [itself] = guidedFilter(rough, [rough], W, H, 5, eps);
+      const [other] = guidedFilter(rough, [rough.slice()], W, H, 5, eps);
+      expect(itself).toEqual(other);
+    }
+  });
+
   it('smooths color the gray guide does not show', () => {
     const guide = plane(() => 120);
     const red = plane((x) => (x % 8 < 4 ? 150 : 130));
