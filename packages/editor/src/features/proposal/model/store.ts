@@ -1,5 +1,6 @@
 import {
   allKept,
+  changesBy,
   type Edit,
   type PhotoDocument,
   rebaseDraft,
@@ -45,7 +46,7 @@ const documentOf = photoDocument;
 
 /** What undo calls an accepted proposal. */
 const proposalLabel = ({ labels, by }: Proposal) =>
-  labels.length === 1 ? labels[0] : `${labels.length} changes by ${by}`;
+  labels.length === 1 ? labels[0] : changesBy(labels.length, by);
 
 export const useProposalStore = create<ProposalState>()((set, get) => ({
   proposals: {},

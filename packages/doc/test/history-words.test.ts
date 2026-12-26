@@ -3,6 +3,8 @@ import { plainText } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
+  addArtboard,
+  changesBy,
   type Edit,
   historyWords,
   insertStep,
@@ -11,13 +13,16 @@ import {
   type PhotoDocument,
   removeStep,
   renameGroup,
+  setCrop,
   setToolProp,
   settleOn,
   startOver,
+  straightenAlong,
+  straightenTo,
   toggleGroup,
   updateStepValues,
 } from '../src';
-import { add, EMPTY, layered } from './fixtures';
+import { add, after, EMPTY, layered } from './fixtures';
 
 const SOURCE = { width: 200, height: 100 };
 
@@ -129,6 +134,67 @@ describe('a line of the history', () => {
       values: { rotate: 90 },
     });
     expect(said(photo, turn)).toBe('Rotate 0° → 90°');
+  });
+
+  it('says how far the photo was straightened, whatever is on it', () => {
+    let photo = layered(EMPTY, 'layer:shape').photo;
+    photo = settleOn(
+      photo,
+      setCrop(photo, {
+        area: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 },
+      }) as Edit<string>,
+      SOURCE,
+    );
+    const first = straightenTo(photo, { angle: 3 });
+    expect(said(photo, first)).toBe('Straighten 0 → 3°');
+    photo = settleOn(photo, first as Edit<string>, SOURCE);
+    const next = straightenTo(photo, { angle: 9 });
+    expect(said(photo, next)).toBe('Straighten 3 → 9°');
+    expect(said(photo, straightenTo(photo, { edges: 'expand' }))).toBe(
+      'Edges Crop to fill → Expand canvas',
+    );
+    // By a line drawn on it.
+    const along = straightenAlong(
+      EMPTY,
+      { x: 0, y: 0.5 },
+      { x: 1, y: 0.5 + Math.tan((2 * Math.PI) / 180) * 2 },
+      SOURCE,
+    );
+    expect(said(EMPTY, along)).toBe('Straighten 0 → −2°');
+  });
+
+  it('says a page was added, not how large the canvas grew for it', () => {
+    let photo = EMPTY;
+    for (let i = 0; i < 2; i++) {
+      const frame = i ? { width: 500, height: 100 } : SOURCE;
+      const edit = addArtboard(photo, frame);
+      expect(said(photo, edit)).toBe('Add artboard');
+      photo = settleOn(photo, edit as Edit<unknown>, SOURCE);
+    }
+  });
+
+  it('says what a script did where that is one layer’s values, else how many edits and whose', () => {
+    const words = (after: PhotoDocument) =>
+      historyWords(
+        { label: changesBy(2, 'Claude'), before: EMPTY, after },
+        { t: plainText },
+      );
+    const lit = after(
+      EMPTY,
+      setToolProp(EMPTY, set('layer:adjust', 'exposure', 20)),
+    );
+    expect(words(lit)).toBe('Exposure 0 → 20');
+    const both = setToolProp(lit, set('layer:adjust', 'contrast', 10));
+    expect(words(after(lit, both))).toBe('Exposure and 1 more');
+    // Anything besides, and that isn't all it did.
+    const area = { x: 0, y: 0, width: 0.5, height: 1 };
+    for (const more of [
+      add(lit, 'layer:text'),
+      after(lit, setCrop(lit, { area })),
+      { ...lit, layout: { ppi: 300 } },
+    ]) {
+      expect(words(more)).toBe('2 changes by Claude');
+    }
   });
 
   it('says what happened to a layer by its name', () => {

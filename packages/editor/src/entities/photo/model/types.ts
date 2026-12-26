@@ -104,8 +104,13 @@ export type HistoryEntry = {
   note?: EditNote;
 };
 
-/** An agent's words on an edit: who, the tool it called and what it told the person. */
-export type EditNote = { by?: string; tool?: string; say?: string };
+/** An agent's words on an edit: who, the tool it called and what it told the person; and how many edits it is, a script's made as one. */
+export type EditNote = {
+  by?: string;
+  tool?: string;
+  say?: string;
+  edits?: number;
+};
 
 /** A large photo's step, computed on a smaller copy while its full-size result is pending. */
 export type StepPreview = {

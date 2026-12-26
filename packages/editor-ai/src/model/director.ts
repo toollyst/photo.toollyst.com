@@ -270,7 +270,6 @@ const documentDeps: DocumentDeps = {
               // A script waits on renders, checks and models between its
               // edits: still one undo, however long it takes.
               mergeAnyTime: true,
-              label: `Changes by ${context.caller.client.name}`,
             }
           : alone,
       );

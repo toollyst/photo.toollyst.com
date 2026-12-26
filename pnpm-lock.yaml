@@ -675,6 +675,9 @@ importers:
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
+      '@photo/editor-ai':
+        specifier: workspace:*
+        version: link:../editor-ai
       '@photo/editor-beginner':
         specifier: workspace:*
         version: link:../editor-beginner

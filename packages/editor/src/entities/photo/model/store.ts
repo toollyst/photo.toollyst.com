@@ -4,6 +4,7 @@ import {
   broughtBack,
   carriedChanges,
   carryChanges,
+  changesBy,
   cloneGroup,
   copySteps,
   documentAssets,
@@ -959,7 +960,14 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             ...state.undoStack,
             [photoId]: [
               ...stack.slice(0, -1),
-              { ...last, note: { ...last.note, ...note } },
+              {
+                ...last,
+                // One alone is what it is; several, how many and whose.
+                ...(note.by && (note.edits ?? 1) > 1
+                  ? { label: changesBy(note.edits ?? 1, note.by) }
+                  : {}),
+                note: { ...last.note, ...note },
+              },
             ],
           },
         };

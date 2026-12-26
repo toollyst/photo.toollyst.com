@@ -614,6 +614,7 @@ export {
   paintedKey,
 } from './history-brush';
 export {
+  changesBy,
   type Edited,
   historyWords,
   labelWords,

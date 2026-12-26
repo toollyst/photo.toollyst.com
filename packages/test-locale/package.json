@@ -12,6 +12,7 @@
     "@photo/distribution-web": "workspace:*",
     "@photo/doc": "workspace:*",
     "@photo/editor": "workspace:*",
+    "@photo/editor-ai": "workspace:*",
     "@photo/editor-beginner": "workspace:*",
     "@photo/editor-home": "workspace:*",
     "@photo/engine": "workspace:*",

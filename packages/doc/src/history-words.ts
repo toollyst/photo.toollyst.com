@@ -3,9 +3,10 @@ import { changeText, getTool, settingGroups } from '@photo/engine-tools';
 
 import { diffDocuments } from './diff';
 import type { PhotoDocument, Step } from './document';
+import { sameArea, sameKept } from './edit';
 import { layerName } from './layer-name';
 import { ownStepsOf } from './own-steps';
-import { photoSideRank } from './photo-side';
+import { CROP_TOOL, photoSideRank, TURN_TOOL } from './photo-side';
 import { stepZone } from './read';
 import { stepLayers } from './step-layers';
 
@@ -16,7 +17,7 @@ import { stepLayers } from './step-layers';
  * language of whoever reads.
  */
 
-type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
+type Steps = Pick<PhotoDocument, 'steps' | 'groups'> & Partial<PhotoDocument>;
 
 /** One edit of a photo, as its history keeps it. */
 export type Edited = { label: string; before: Steps; after: Steps };
@@ -105,9 +106,17 @@ export function labelWords(label: string, t: Translate): string {
   return label;
 }
 
+/** What edits a script made as one are called: how many, and whose. */
+export const changesBy = (count: number, who: string) =>
+  `${count} changes by ${who}`;
+
+const isSeveral = (label: string) => /^\d+ changes by /.test(label);
+
 /** Labels that only say which layer was set, and nothing of what about it. */
 const saysLayerOnly = (label: string) =>
-  / settings$|^Reset( |$)|^Add |^Light and color$|^Camera RAW$/.test(label);
+  / settings$|^Reset( |$)|^Add |^Light and color$|^Camera RAW$|^Straighten$/.test(
+    label,
+  ) || isSeveral(label);
 
 type Touched = { step: Step; before: Step | null; after: Step | null };
 
@@ -137,8 +146,11 @@ export function historyWords(entry: Edited, said: Said): string {
 }
 
 /** The one layer an edit set values of; null when it did anything else, or to more than one. */
-function touchedOf({ before, after }: Edited): Touched | null {
-  const { added, edited, removed } = diffDocuments(before, after);
+function touchedOf({ label, before, after }: Edited): Touched | null {
+  const { added, edited, removed, moved, ...groups } = diffDocuments(
+    before,
+    after,
+  );
   const was = new Map(before.steps.map((step) => [step.id, step]));
   const all: Touched[] = [
     ...added.map((step) => ({ step, before: null, after: step })),
@@ -149,9 +161,22 @@ function touchedOf({ before, after }: Edited): Touched | null {
     })),
     ...removed.map((step) => ({ step, before: step, after: null })),
   ];
-  // The photo moved: what is laid over it only went with it.
-  const moved = all.filter(({ step }) => stepZone(step) === 'canvas');
-  const things = moved.length ? moved : all;
+  if (isSeveral(label)) {
+    const more =
+      Object.values({ moved, ...groups }).some((each) => each.length) ||
+      !sameArea(before, after) ||
+      !sameKept(before, after);
+    return all.length === 1 && !more ? all[0] : null;
+  }
+  // The photo moved: what is laid over it only went with it, and its crop
+  // with a turn of the photo under it (`keepFrame`).
+  const canvas = all.filter(({ step }) => stepZone(step) === 'canvas');
+  const turned = canvas.some(({ step }) => step.toolId === TURN_TOOL);
+  const things = turned
+    ? canvas.filter(({ step }) => step.toolId !== CROP_TOOL)
+    : canvas.length
+      ? canvas
+      : all;
   return things.length === 1 ? things[0] : null;
 }
 
@@ -162,6 +187,10 @@ function valueWords(entry: Edited, { t, own }: Said): string | null {
   const { toolId } = step;
   const tool = getTool(toolId);
   if (!tool) return null;
+  // Something else was added, and the layer only changed with it: a page, and the canvas for it.
+  if (entry.label.startsWith('Add ') && entry.label !== `Add ${tool.name}`) {
+    return null;
+  }
   const photo = after ? entry.after : entry.before;
   // A crop, a turn or a size: the photo's, but no value of its panel.
   const onCanvas = stepZone(step) === 'canvas' && !photoSideRank(step);

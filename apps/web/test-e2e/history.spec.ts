@@ -265,6 +265,64 @@ test('has room for eight lines beside three snapshots, and nothing cut or moved'
   expect(await list.evaluate((each) => each.scrollTop)).toBe(120);
 });
 
+for (const { path, lines } of [
+  {
+    path: '/',
+    lines: [
+      '2 changes by Test agent',
+      'Exposure 0 → 20',
+      'Add artboard',
+      'Add artboard',
+      'Straighten 0 → 3°',
+      'As opened',
+    ],
+  },
+  {
+    path: '/ko',
+    lines: [
+      'Test agent의 변경 2개',
+      '노출 0 → 20',
+      '아트보드 추가',
+      '아트보드 추가',
+      '수평 맞추기 0 → 3°',
+      '연 때',
+    ],
+  },
+]) {
+  test(`says how far the photo was straightened, that a page was added, and what a script did (${path})`, async ({
+    page,
+  }) => {
+    await open(page, path);
+    await openHistory(page);
+    await page.keyboard.press('c');
+    const ruler = ui(page).column.getByRole('slider', {
+      name: /^(Straighten|수평 맞추기)$/,
+    });
+    for (let i = 0; i < 3; i++) await ruler.press('ArrowRight');
+    await expect(ruler).toHaveAttribute('aria-valuenow', '3');
+    await page.keyboard.press('Escape');
+    for (const name of ['Back', 'Inside']) {
+      await call(page, 'artboards', {
+        photoId: null,
+        action: 'add',
+        which: null,
+        name,
+        rect: null,
+        gap: null,
+        art: null,
+      });
+    }
+    const script = (code: string) =>
+      call(page, 'run', { code, timeoutSeconds: null });
+    await script(
+      `await photo.addLayer({ toolId: 'layer:adjust', values: { exposure: 20 } });`,
+    );
+    await script(`for (const text of ['One', 'Two'])
+      await photo.addLayer({ toolId: 'layer:text', values: { text } });`);
+    await expect.poll(() => said(page)).toEqual(lines);
+  });
+}
+
 test('is in Korean', async ({ page }) => {
   await open(page, '/ko');
   await fill(page, '노출', 35);

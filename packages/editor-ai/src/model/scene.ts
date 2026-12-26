@@ -274,11 +274,15 @@ export function noteAgentEdit(
   by: string,
   before: ReturnType<typeof lastEdit>,
 ) {
-  if (lastEdit(photoId) === before) return;
+  const last = lastEdit(photoId);
+  if (last === before) return;
   const { turn } = useScene.getState();
+  // A script's edit went into the one before it.
+  const edits = last?.id === before?.id ? (before?.note?.edits ?? 1) + 1 : 1;
   usePhotoStore.getState().noteLastEdit(photoId, {
     by,
     ...(turn?.say ? { say: turn.say } : {}),
+    ...(edits > 1 ? { edits } : {}),
   });
   // Recent says so: "Edited with Claude".
   noteEditedBy(photoId, by);

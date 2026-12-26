@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   addLayer,
+  changesBy,
   type Edit,
   historyWords,
   insertStep,
@@ -122,6 +123,35 @@ describe('the history in Korean', () => {
       .filter(([text]) => !(text in ko))
       .map(([text, file]) => `${file}: ${text}`);
     expect(missing).toEqual([]);
+  });
+
+  it('has a name for those the editor and its agents make', () => {
+    /** Said of something on the screen, not of an edit. */
+    const others = /^(save-for|step-handles)\.ts$/;
+    const bad: string[] = [];
+    let seen = 0;
+    for (const of of ['editor', 'editor-ai', 'editor-beginner'] as const) {
+      const src = srcOf(of);
+      const files = readdirSync(src, { recursive: true, encoding: 'utf8' });
+      for (const file of files) {
+        if (!file.endsWith('.ts') || others.test(basename(file))) continue;
+        const code = readFileSync(join(src, file), 'utf8');
+        for (const [, , text] of code.matchAll(
+          /\blabel: (['"`])([A-Z](?:(?!\1).)*)\1/g,
+        )) {
+          seen += 1;
+          // What stands in it is somebody's own name.
+          const label = text.replace(/\$\{(?:[^{}]|\{[^}]*\})*\}/g, '이름');
+          const said = labelWords(label, korean);
+          if (english(said).length) bad.push(`${file}: ${text}: ${said}`);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(bad).toEqual([]);
+    expect(labelWords(changesBy(2, 'Claude'), korean)).toBe(
+      'Claude의 변경 2개',
+    );
   });
 
   it('has a place for the name in those with one', () => {

@@ -6,6 +6,8 @@ import { aiStateOf } from '../src/model/agent-state';
 import {
   beginCall,
   endCall,
+  lastEdit,
+  noteAgentEdit,
   noteCall,
   sceneNarrator,
   useScene,
@@ -152,5 +154,54 @@ describe('a turn', () => {
       shown: true,
       turn: { ended: false, steps: [], busy: 1 },
     });
+  });
+});
+
+describe('an edit of an agent’s', () => {
+  const empty = {
+    steps: [],
+    groups: {},
+    selection: { kind: 'output' as const },
+  };
+  const entry = (id: string, label: string) => ({
+    id,
+    label,
+    before: empty,
+    after: empty,
+    at: 0,
+  });
+  const labels = () =>
+    usePhotoStore.getState().undoStack.p.map(({ label }) => label);
+
+  test('is called what it did; a script’s several, how many and whose', () => {
+    const mine = entry('mine', 'Add Blur');
+    usePhotoStore.setState({ undoStack: { p: [mine] } });
+    /** An edit goes in, or into the last one, as a script's do. */
+    const edited = (id: string, label: string) => {
+      const before = lastEdit('p');
+      usePhotoStore.setState(({ undoStack }) => ({
+        undoStack: {
+          p:
+            before?.id === id
+              ? [...undoStack.p.slice(0, -1), { ...before }]
+              : [...undoStack.p, entry(id, label)],
+        },
+      }));
+      noteAgentEdit('p', 'Claude', before);
+    };
+    edited('run', 'Add Text');
+    expect(labels()).toEqual(['Add Blur', 'Add Text']);
+    edited('run', 'Add Shape');
+    edited('run', 'Text settings');
+    expect(labels()).toEqual(['Add Blur', '3 changes by Claude']);
+    expect(lastEdit('p')?.note).toEqual({ by: 'Claude', edits: 3 });
+    // Another is one again; nothing done leaves the last as it is.
+    edited('other', 'Rotate left');
+    noteAgentEdit('p', 'Claude', lastEdit('p'));
+    expect(labels()).toEqual([
+      'Add Blur',
+      '3 changes by Claude',
+      'Rotate left',
+    ]);
   });
 });
