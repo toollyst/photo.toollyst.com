@@ -52,7 +52,9 @@ function useBase(photo: Photo, image: StageImage, on: boolean) {
   useEffect(() => () => file?.bitmap.close(), [file]);
   // Kept while a tool may paint: not another copy for each stroke.
   if (file && (file.id !== photo.id || !on)) setFile(null);
-  return byFile ? (file?.id === photo.id ? file.bitmap : null) : shown;
+  const own = file?.id === photo.id ? file.bitmap : null;
+  // The worker's first picture is on its way: the photo stands there still.
+  return byFile ? own : (shown ?? own);
 }
 
 /** The pieces of the tool in hand that are strokes to be seen. */

@@ -480,6 +480,7 @@ export {
   letGoInsides,
   movePatchTo,
   moveStrokeSource,
+  overPatch,
   overStroke,
   patchPlace,
   type RetouchAt,

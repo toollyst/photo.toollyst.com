@@ -94,13 +94,26 @@ const crossing = (a: Rect, b: Rect): Rect | null => {
   return width > 0 && height > 0 ? { x, y, width, height } : null;
 };
 
+/** The box round two; the one there is of them. */
+const around = (a?: Rect | null, b?: Rect | null): Rect | null => {
+  if (!a || !b) return a ?? b ?? null;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+};
+
 const isBoxes = (each: StrokeOnScreen | BoxesOnScreen): each is BoxesOnScreen =>
   'boxes' in each;
 
 /** All but its points: what a stroke under the hand keeps as it goes on. */
-const bare = ({ stroke, look, under }: StrokeOnScreen) => {
+const bare = ({ stroke, look, under, quiet }: StrokeOnScreen) => {
   const { points, pressure, ...rest } = stroke;
-  return JSON.stringify([rest, look.kind, look, under, points.slice(0, 2)]);
+  return JSON.stringify([rest, look, under, quiet, points.slice(0, 2)]);
 };
 
 /** Nothing is drawn. */
@@ -196,11 +209,17 @@ export class OnScreen {
 
     const of = live && bare(live);
     const points = live?.stroke.points.length ?? 0;
-    const same = !!this.live && this.live.of === of;
-    if (!live || !same || points < (this.live?.points ?? 0)) dirty = all;
-    const from = dirty ? 0 : (this.live?.points ?? 0);
+    const from = this.live?.of === of ? this.live.points : 0;
     this.live = live && of !== null ? { of, points } : null;
-    const part = dirty ?? (live && this.tailOf(live, from));
+    // One that goes on is drawn from its last points; another, where it was too.
+    const part =
+      dirty ??
+      (live && from && points >= from
+        ? this.tailOf(live, from)
+        : around(
+            before?.live && this.tailOf(before.live),
+            live && this.tailOf(live),
+          ));
     if (part) this.compose(part, live);
   }
 
@@ -293,8 +312,8 @@ export class OnScreen {
     );
   }
 
-  /** Where the last points of the stroke under the hand are drawn again, now that more came. */
-  private tailOf({ stroke, look }: StrokeOnScreen, from: number): Rect | null {
+  /** Where the last points of the stroke under the hand are drawn again, now that more came; all of it without `from`. */
+  private tailOf({ stroke, look }: StrokeOnScreen, from = 0): Rect | null {
     const points = stroke.points.slice(Math.max(0, from - 2 * TAIL));
     if (points.length < 2) return null;
     const margin = look.kind === 'tint' ? (look.margin ?? 0) : 0;
@@ -554,7 +573,7 @@ export class OnScreen {
       const drawn = this.onDesk(live, part);
       if (drawn) copy(drawn.canvas);
     }
-    const tinted = live && (shows ? !!live.under?.length : true);
+    const tinted = live && (shows ? !!live.under?.length && !live.quiet : true);
     if (!this.tinted && !tinted) return;
     const { tint } = this.scene;
     const margin = live?.look.kind === 'tint' ? (live.look.margin ?? 0) : 0;

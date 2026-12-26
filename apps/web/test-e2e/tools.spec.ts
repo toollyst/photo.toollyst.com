@@ -6,6 +6,7 @@ import {
   callTool,
   expect,
   openWithPicker,
+  settle,
   stubEraseModel,
   test,
   ui,
@@ -123,6 +124,8 @@ test('what is painted to erase stays with its photo when another comes up', asyn
   ).toHaveCount(0);
   await show(two);
   await toErase(page, 2);
+  // Its keys are heard a moment after it shows.
+  await settle(page);
   await page.keyboard.press('Enter');
   await expect
     .poll(async () => (await toolIds(page)).some((id) => id !== undefined))

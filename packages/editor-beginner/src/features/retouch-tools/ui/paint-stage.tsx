@@ -2,12 +2,13 @@
 
 import { markedLayers } from '@photo/doc';
 import {
+  overStroke,
   type Photo,
   type ToolStageProps,
   usePhotoStore,
   useStageView,
 } from '@photo/editor';
-import type { Size, Stroke } from '@photo/engine';
+import type { Size, Stroke, StrokeOnScreen } from '@photo/engine';
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -25,7 +26,7 @@ import { useBrushKeys, useMarkKeys } from '../lib/keys';
 import { type Dot, dotsOf, fromOf, nearest } from '../lib/marks';
 import { say } from '../lib/say';
 import { strokeOf } from '../lib/stroke';
-import { lookUnder, useRetouchOn } from '../model/aim';
+import { atNow, lookUnder, useRetouchOn } from '../model/aim';
 import { hearMarks } from '../model/mark-keys';
 import { pickStroke, usePickedStroke } from '../model/marks';
 import { dragSource, useMovingSource } from '../model/move-source';
@@ -125,9 +126,12 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       frame,
       { ...brushes[tool], cover: 100, flow: 100 },
     );
+    const shown = { ...stroke, from: copies };
     paintLive(photoId, {
-      stroke: { ...stroke, from: copies },
+      stroke: shown,
       look: { kind: 'copy' },
+      under: overStroke(photo, tool, shown, atNow(photoId)),
+      quiet: true,
     });
   };
   const hover = (now: Over | null) => {
@@ -156,6 +160,8 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
     const toned = { tone: toneNow(tone, first.alt), range };
     let copies: XY | null = null;
     let made: Stroke | null = null;
+    /** What is laid over it: not covered by it on the way either. */
+    let under: StrokeOnScreen['under'];
     followStroke(event, {
       photoId,
       frame,
@@ -174,8 +180,10 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
           ...(copies ? { from: copies } : {}),
           ...(tool === DODGE && !back ? toned : {}),
         };
+        under ??= back ? [] : overStroke(photo, tool, made, atNow(photoId));
         paintLive(photoId, {
           stroke: made,
+          under,
           look:
             back || (tool !== DODGE && !copies)
               ? { kind: 'tint' }
@@ -212,7 +220,8 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       return;
     }
     const at = mark && fromOf(mark.stroke, frame);
-    if (at && nearest([{ at }], now.at, reach)) {
+    // What is taken back is what is under the brush, marks and all.
+    if (!back && at && nearest([{ at }], now.at, reach)) {
       paintLive(photoId, null);
       if (dragSource(event, photoId, frame)) return;
     }
@@ -221,7 +230,7 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       say(...NO_SOURCE);
       return;
     }
-    paint(event, now, nearest(dots, now.at, reach));
+    paint(event, now, back ? null : nearest(dots, now.at, reach));
   };
 
   return (

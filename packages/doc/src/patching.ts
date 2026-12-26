@@ -61,7 +61,7 @@ export const covering = (shape: AreaShape, margin: number): Area =>
   );
 
 /** What a patch changes and reads. */
-function patchMarks(
+export function patchMarks(
   area: Area,
   by: By,
   mode: PatchMode,

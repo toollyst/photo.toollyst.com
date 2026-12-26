@@ -76,6 +76,9 @@ export const useRetouch = create<Settings>(() => ({
   sensitivity: 50,
 }));
 
+/** A tool newly in hand paints: taking back is chosen again. */
+export const startPainting = () => useRetouch.setState({ back: false });
+
 export const setBrushing = (tool: PaintTool, set: Partial<Brushing>) =>
   useRetouch.setState(({ brushes }) => ({
     brushes: { ...brushes, [tool]: { ...brushes[tool], ...set } },

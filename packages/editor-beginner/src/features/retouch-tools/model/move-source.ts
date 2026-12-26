@@ -72,6 +72,9 @@ export function dragSource(
   const picked = pickedNow(photoId);
   const from = picked && fromOf(picked.stroke, frame);
   if (!picked || !from) return false;
+  const photo = photoOf(photoId);
+  const under =
+    photo && overStroke(photo, picked.kind, picked.stroke, atNow(photoId));
   let press: XY | null = null;
   let to = picked.stroke.from ?? { x: 0, y: 0 };
   let moved = false;
@@ -90,6 +93,7 @@ export function dragSource(
       paintLive(photoId, {
         stroke: withFrom(picked.stroke, { from: to }),
         look: { kind: 'copy' },
+        under,
       });
     },
     end: (done) => {

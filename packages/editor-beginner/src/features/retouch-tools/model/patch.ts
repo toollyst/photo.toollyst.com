@@ -5,6 +5,7 @@ import {
   layerFrame,
   movePatchTo,
   msg,
+  overPatch,
   type Photo,
   patchPlace,
   reshapePatch,
@@ -167,6 +168,12 @@ export const coveredFrom = (cover: Cover, by: XY, photo: Photo) => {
   };
 };
 
+/** What is laid over a patch taken from `by` pixels away: it doesn't cover that. */
+export const overHand = (photo: Photo, { step, area }: OnPatch, by: XY) =>
+  area
+    ? overPatch(photo, { step, area }, shareOf(by, photo), atNow(photo.id))
+    : [];
+
 /** Lets go of it `by` pixels away: laid there, or a patch taken from there now. */
 export function letGo(photo: Photo, on: OnPatch, cover: Cover, by: XY) {
   const { id } = photo;
@@ -174,6 +181,7 @@ export function letGo(photo: Photo, on: OnPatch, cover: Cover, by: XY) {
   const shown = {
     ...coveredFrom(cover, by, photo),
     look: { kind: 'heal' } as const,
+    under: overHand(photo, on, by),
   };
   layStrokes(id, [shown]);
   const { steps } = photo;

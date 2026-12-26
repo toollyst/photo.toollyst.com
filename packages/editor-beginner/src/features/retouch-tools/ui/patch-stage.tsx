@@ -44,6 +44,7 @@ import {
   letGo,
   nudgePatch,
   type OnPatch,
+  overHand,
   patchIn,
   usePatches,
 } from '../model/patch';
@@ -174,6 +175,7 @@ function Patching({ photo }: { photo: Photo }) {
   const taking = (cover: Cover): Hand => {
     const { photo, on } = latest.current;
     const start = on.step ? byOf(on.step, photo) : { x: 0, y: 0 };
+    const under = overHand(photo, on, start);
     // Pressed inside of what is covered, a patch taken up starts from there too.
     let press: XY | null = null;
     let to = start;
@@ -185,6 +187,7 @@ function Patching({ photo }: { photo: Photo }) {
         paintLive(photoId, {
           ...coveredFrom(cover, to, photo),
           look: { kind: 'copy' },
+          under,
         });
       },
       end: (done) => {

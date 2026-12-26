@@ -15,9 +15,11 @@ import {
   type Patching,
   paintedArea,
   paintRetouch,
+  patchMarks,
   placeFor,
   type RetouchAim,
   retouchOn,
+  type Step,
   shapePatch,
   sourceAsk,
   sourceAskOf,
@@ -325,6 +327,25 @@ export function overStroke(
   const seen = seenOf(photo);
   const marks = strokeMarks(kind, stroke, seen.frame);
   return thingsOver(photo, placeFor(photo, on, marks, seen), seen);
+}
+
+/** The same of a patch: of `step`, or of one that would be laid on `area`, taken from `by` (% of the shorter side) away. */
+export function overPatch(
+  photo: Photo,
+  { step, area }: { step: Step | null; area: Area },
+  by: { x: number; y: number },
+  at: RetouchAt,
+) {
+  const seen = seenOf(photo);
+  const place = step
+    ? { index: photo.steps.indexOf(step) + 1, groupId: step.groupId }
+    : placeFor(
+        photo,
+        retouchOn(photo, at),
+        patchMarks(area, by, 'patch', seen),
+        seen,
+      );
+  return thingsOver(photo, place, seen);
 }
 
 /** The long side what an area covers is drawn at, for the screen. */

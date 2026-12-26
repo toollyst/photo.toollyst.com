@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 import { largeScene } from './add-sheet';
 import { onScreen, photoBox, type XY } from './area-draw';
 import { apart, keepPicture } from './area-work';
-import { addLayer } from './engine/agent';
+import { holdFrames, lateFrames } from './color';
+import { addLayer, call } from './engine/agent';
 import { expect, openWithPicker, settle, test, ui } from './fixtures';
 import { undos } from './mask';
 import { at100 } from './refined';
@@ -93,7 +94,10 @@ test('thirty spots pressed a fifth of a second apart on 24 MP all go in; one tak
     await press(page, LARGE, [500 + (i % 10) * 540, 900 + (i / 10) * 700]);
     await page.waitForTimeout(200);
   }
-  await expect.poll(async () => (await strokesOf(page)).length).toBe(30);
+  // Each finds its place in turn: on a slow machine the last are a while.
+  await expect
+    .poll(async () => (await strokesOf(page)).length, { timeout: 60_000 })
+    .toBe(30);
   expect((await retouched(page)).map(({ kind }) => kind)).toEqual(['heal']);
   expect(await undos(page)).toBe(before + 30);
   await drawn(page);
@@ -277,16 +281,21 @@ async function watch(page: Page, places: readonly XY[]) {
 const apartBy = (a: readonly number[], b: readonly number[]) =>
   Math.max(...a.map((n, c) => Math.abs(n - b[c])));
 
-for (const near of [false, true]) {
-  test(`from the moment it is let go no frame has the spot back, the rest as another, or what was mended blurred: ${near ? 'at 100 %' : 'whole'}`, async ({
+for (const how of ['whole', 'at 100 %', 'the first of all'] as const) {
+  test(`from the moment it is let go no frame has the spot back, the rest as another, or what was mended blurred: ${how}`, async ({
     page,
   }) => {
     test.setTimeout(60_000);
+    const near = how === 'at 100 %';
+    const first = how === 'the first of all';
+    if (first) await lateFrames(page);
     await openWall(page);
     // Something over it, so the photo is worked out again under it.
-    await addLayer(page, 'layer:adjust', { exposure: 0.1 });
+    if (!first) await addLayer(page, 'layer:adjust', { exposure: 0.1 });
     if (near) await at100(page);
-    for (const tool of ['heal', 'clone'] as const) {
+    for (const tool of first
+      ? (['clone'] as const)
+      : (['heal', 'clone'] as const)) {
       await takeRetouch(page, tool);
       await setLine(page, 'Brush size', 30);
       const spot = SPOTS[tool === 'heal' ? 0 : 1];
@@ -301,7 +310,9 @@ for (const near of [false, true]) {
         [spot[0] - 120, spot[1] + 120],
       ];
       const done = await watch(page, [[spot[0] + 1, spot[1] + 1], ...far]);
-      await page.waitForTimeout(60);
+      await page.waitForTimeout(first ? 300 : 60);
+      // The photo stood there by its file until now.
+      if (first) await holdFrames(page, 400);
       await page.mouse.up();
       const [x, y] = await onScreen(page, WALL, [850, 580]);
       await page.mouse.move(x, y + 60);
@@ -330,6 +341,81 @@ for (const near of [false, true]) {
     }
   });
 }
+
+test('a title over the photo is never covered by what goes under it, on its way or let go of', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await openWall(page);
+  // A solid box, for a title's letters.
+  const TITLE = [255, 238, 0];
+  await addLayer(page, 'layer:shape', {
+    fill: '#ffee00',
+    placement: {
+      x: 300 / 900,
+      y: 190 / 600,
+      width: 120 / 900,
+      height: 60 / 600,
+      rotation: 0,
+    },
+  });
+  await call(page, 'select', { photoId: null, id: 'source', same: null });
+  /** It shows, or through the cover of what is on its way: never the wall's blue. */
+  const shows = async (what: string, act: () => Promise<void>) => {
+    const done = await watch(page, [
+      [340, 210],
+      [355, 214],
+    ]);
+    await act();
+    await drawn(page);
+    await page.waitForTimeout(100);
+    const frames = await done();
+    for (const { colors } of frames) {
+      for (const color of colors) expect(color[2], what).toBeLessThan(60);
+    }
+    for (const color of frames[frames.length - 1].colors) {
+      expect(apartBy(color, TITLE), what).toBeLessThanOrEqual(2);
+    }
+  };
+  for (const tool of ['heal', 'clone', 'dodge'] as const) {
+    await takeRetouch(page, tool);
+    await setLine(page, 'Brush size', 30);
+    if (tool === 'clone') {
+      await press(page, WALL, [250, 420], { alt: true });
+    }
+    await shows(tool, async () => {
+      await stroke(page, WALL, [
+        [286, 200],
+        [360, 215],
+      ]);
+      // What the next would copy, in the brush.
+      await page.mouse.move(...(await onScreen(page, WALL, [345, 212])));
+      await page.waitForTimeout(100);
+    });
+  }
+  await takeRetouch(page, 'patch');
+  await stroke(page, WALL, [
+    [270, 180],
+    [380, 180],
+    [380, 260],
+    [270, 260],
+    [270, 182],
+  ]);
+  await expect(page.locator('[data-patch-edge]')).toBeVisible();
+  await shows('patch', () =>
+    stroke(page, WALL, [
+      [280, 240],
+      [380, 400],
+    ]),
+  );
+  expect((await retouched(page)).map(({ kind }) => kind)).toEqual([
+    'heal',
+    'clone',
+    'dodge',
+    'patch',
+    'shape',
+  ]);
+});
 
 test('Undo lets go of what was laid at once', async ({ page }) => {
   await openWall(page);

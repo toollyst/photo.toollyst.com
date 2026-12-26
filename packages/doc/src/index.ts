@@ -1011,6 +1011,7 @@ export {
   layPatch,
   movePatch,
   type Patching,
+  patchMarks,
   shapePatch,
 } from './patching';
 export {

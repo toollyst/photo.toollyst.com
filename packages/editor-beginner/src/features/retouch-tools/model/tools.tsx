@@ -25,6 +25,7 @@ import {
   HEAL,
   PATCH,
   type PaintTool,
+  startPainting,
 } from './settings';
 
 type Part = ComponentType<{ photoId: string }>;
@@ -45,6 +46,7 @@ const painting = (
     return <PaintRow photoId={photoId} tool={tool} />;
   },
   RowEnd: moreOf(tool),
+  onTake: startPainting,
   finish: finishStrokes,
   ...more,
 });
@@ -68,6 +70,7 @@ export const RETOUCH_TOOLS: readonly HeldTool[] = [
     Row: EraseRow,
     RowEnd: moreOf(ERASE),
     Stage: EraseStage,
+    onTake: startPainting,
     finish: finishErasing,
   },
   painting(HEAL, {
@@ -94,7 +97,10 @@ export const RETOUCH_TOOLS: readonly HeldTool[] = [
     Row: PatchRow,
     RowEnd: moreOf(PATCH),
     Stage: PatchStage,
-    onTake: takePatch,
+    onTake: (photoId) => {
+      startPainting();
+      takePatch(photoId);
+    },
     // Gone round and taken nowhere, there is nothing to lay.
     drops: true,
   },
