@@ -60,12 +60,18 @@ export const keptText = (page: Page, photoId: string, name: string) =>
   page.evaluate(
     async ([id, name]) => {
       const root = await navigator.storage.getDirectory();
-      try {
-        const works = await root.getDirectoryHandle('works');
-        const folder = await works.getDirectoryHandle(id);
-        return (await (await folder.getFileHandle(name)).getFile()).text();
-      } catch {
-        return '';
+      for (;;) {
+        let file: File;
+        try {
+          const works = await root.getDirectoryHandle('works');
+          const folder = await works.getDirectoryHandle(id);
+          file = await (await folder.getFileHandle(name)).getFile();
+        } catch {
+          return '';
+        }
+        // Written anew since it was taken, it can't be read: the new one is.
+        const text = await file.text().catch(() => null);
+        if (text !== null) return text;
       }
     },
     [photoId, name],
