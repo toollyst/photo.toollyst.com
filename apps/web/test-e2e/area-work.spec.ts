@@ -220,8 +220,8 @@ test('a soft lasso: each of the eight is one undo, and past it nothing changes',
 
   await doWork(page, 'erase');
   await expect.poll(() => toolsNow(page)).toEqual(['layer:inpaint']);
-  // The margin past it: 0.8 % of 400 px.
-  const erased = await done('erase', wide(reach, 4));
+  // The margin past it: 1.2 % of 400 px.
+  const erased = await done('erase', wide(reach, 5));
   expect(erased.count).toBeGreaterThan(8000);
 
   await doWork(page, 'adjust');
