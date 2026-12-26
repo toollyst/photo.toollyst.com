@@ -9,7 +9,14 @@ import {
   pngSize,
   start,
 } from './engine/agent';
-import { expect, expectNoCutText, settle, test, ui } from './fixtures';
+import {
+  expect,
+  expectNoCutText,
+  pixelPng,
+  settle,
+  test,
+  ui,
+} from './fixtures';
 import { DOTS, sheetPhoto, type XY } from './sheet-photo';
 
 /*
@@ -271,4 +278,100 @@ test('a cropped, straightened photo shows whole while its corners are put, and h
   await options(page).getByRole('button', { name: 'Start over' }).click();
   await expect.poll(() => tools(page)).toEqual(['layer:transform']);
   expect(await place(0)).toEqual([0, 0]);
+});
+
+test('a paper picked with the mouse, then Enter, is done', async ({ page }) => {
+  await start(page);
+  await openImage(
+    page,
+    sheetPhoto({ ...SIZE, paper: A4, focal: 26, lean: 20 }).file,
+  );
+  await take(page);
+  await put(page, 0, [0.1, 0.1]);
+  await options(page).getByRole('button', { name: 'A4' }).click();
+  await page.keyboard.press('Enter');
+  await expect(stage(page)).toHaveCount(0);
+  expect(await tools(page)).toEqual(['layer:perspective-crop']);
+  await page.keyboard.press('ControlOrMeta+z');
+  // Picked by the keyboard, Enter is that button's.
+  await take(page);
+  await put(page, 0, [0.1, 0.1]);
+  const paper = options(page).getByRole('button', { name: 'A4' });
+  await paper.focus();
+  await page.keyboard.press('Enter');
+  await expect(paper).toHaveAttribute('aria-pressed', 'true');
+  await expect(paper).toBeFocused();
+  await expect(stage(page)).toBeVisible();
+});
+
+test('what is fine in a photo looks the same where the crop was and round it', async ({
+  page,
+}) => {
+  const [width, height] = [2400, 1600];
+  await start(page);
+  // A blind: 5 px of light, 5 of dark, all along it.
+  await openImage(page, {
+    name: 'blind.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(width, height, (_x, y) =>
+      y % 10 < 5 ? [225, 225, 225] : [60, 60, 60],
+    ),
+  });
+  await call(page, 'add_layer', {
+    photoId: null,
+    toolId: 'layer:transform',
+    values: { angle: 2 },
+    layerId: null,
+  });
+  await call(page, 'add_layer', {
+    photoId: null,
+    toolId: 'layer:crop',
+    values: { area: { x: 0.3, y: 0.3, width: 0.4, height: 0.4 } },
+    layerId: null,
+  });
+  await settle(page);
+  await take(page);
+  await expect(page.locator('[data-whole="drawn"]')).toBeVisible();
+  await settle(page);
+  const box = await stage(page).boundingBox();
+  if (!box) throw new Error('no corners');
+  const shot = await page.screenshot();
+  const { width: wide, height: high } = pngSize(shot);
+  /** How far light and dark are apart round a place of the photo. */
+  const depth = async ([x, y]: XY) => {
+    const at: XY = [box.x + box.width * x, box.y + box.height * y];
+    const { pixels } = await decode(
+      page,
+      { mimeType: 'image/png', base64: shot.toString('base64') },
+      Array.from(
+        { length: 900 },
+        (_, k): XY => [
+          (Math.floor(at[0]) + (k % 30) - 15 + 0.5) / wide,
+          (Math.floor(at[1]) + Math.floor(k / 30) - 15 + 0.5) / high,
+        ],
+      ),
+    );
+    const grays = pixels.map(([r]) => r);
+    const mean = grays.reduce((sum, r) => sum + r, 0) / grays.length;
+    return Math.sqrt(
+      grays.reduce((sum, r) => sum + (r - mean) ** 2, 0) / grays.length,
+    );
+  };
+  // In what the crop left, and out of it, on the same rows.
+  const inside = [
+    await depth([0.4, 0.5]),
+    await depth([0.5, 0.45]),
+    await depth([0.6, 0.55]),
+  ];
+  const outside = [
+    await depth([0.15, 0.5]),
+    await depth([0.1, 0.45]),
+    await depth([0.85, 0.55]),
+  ];
+  console.log('DEPTH', inside, outside);
+  for (const [k, there] of inside.entries()) {
+    expect(there).toBeGreaterThan(10);
+    expect(outside[k] / there).toBeGreaterThan(0.9);
+    expect(outside[k] / there).toBeLessThan(1.1);
+  }
 });

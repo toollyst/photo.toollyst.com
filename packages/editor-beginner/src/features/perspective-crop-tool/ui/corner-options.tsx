@@ -9,7 +9,11 @@ import { SlidersHorizontalIcon } from 'lucide-react';
 import type { Ratio } from '../../../shared/lib/ratios';
 import { openOptions } from '../../../shared/model/column';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
-import { PaperChips, RatioFields } from '../../../shared/ui/ratio-fields';
+import {
+  letGoOf,
+  PaperChips,
+  RatioFields,
+} from '../../../shared/ui/ratio-fields';
 import { done, putRatio, startOver, useInHand } from '../model/in-hand';
 
 /** A ratio in two numbers, the smaller 1: `1.41 : 1`. */
@@ -64,7 +68,10 @@ function Options({ photo }: { photo: Photo }) {
       >
         <BarChip
           pressed={!set}
-          onClick={() => set && putRatio(photoId, 'auto')}
+          onClick={(event) => {
+            letGoOf(event);
+            if (set) putRatio(photoId, 'auto');
+          }}
           className="px-2 pointer-coarse:min-w-11"
         >
           {t('Auto', undefined, 'shape')}

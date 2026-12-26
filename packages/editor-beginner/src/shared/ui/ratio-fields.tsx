@@ -3,9 +3,18 @@
 import { cn, useT } from '@photo/editor';
 import { NumberInput } from '@photo/ui-fields';
 import { ArrowLeftRightIcon } from 'lucide-react';
+import type { MouseEvent } from 'react';
 
 import { PAPERS, paperLike, paperOf, type Ratio, swapped } from '../lib/ratios';
 import { BarChip, BarTile } from './glass';
+
+/**
+ * A shape picked with a mouse or a finger lets go of the keyboard, so the
+ * Enter after it is the tool's Done, not the same shape pressed again.
+ */
+export const letGoOf = (event: MouseEvent<HTMLElement>) => {
+  if (event.detail) event.currentTarget.blur();
+};
 
 /** Sheets of paper to crop to. The one it is on, pressed again, stays. */
 export function PaperChips({
@@ -24,7 +33,10 @@ export function PaperChips({
       key={paper.id}
       data-paper={paper.id}
       pressed={now?.id === paper.id}
-      onClick={() => now?.id !== paper.id && onPick(paperLike(paper, like))}
+      onClick={(event) => {
+        letGoOf(event);
+        if (now?.id !== paper.id) onPick(paperLike(paper, like));
+      }}
       className="px-2 pointer-coarse:min-w-11"
     >
       {paper.name}

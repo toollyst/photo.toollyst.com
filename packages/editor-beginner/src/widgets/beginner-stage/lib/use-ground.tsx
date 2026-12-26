@@ -6,6 +6,7 @@ import {
   layerFrame,
   type Photo,
   type StageGround,
+  useStageView,
   wholePhoto,
 } from '@photo/editor';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
@@ -87,6 +88,8 @@ function useWholeGround(photo: Photo, frames: string | undefined): Ground {
   );
   const shown = useWholes((s) => s.whole);
   const left = useWholes((s) => s.left);
+  /** The screen's pixels per one of the photo's, as the stage is laid out. */
+  const zoom = useStageView((s) => s.zooms[photoId] ?? 0);
   const picture = shown?.photoId === photoId ? shown.picture : null;
 
   const document = whole?.photo;
@@ -111,8 +114,16 @@ function useWholeGround(photo: Photo, frames: string | undefined): Ground {
   if (!whole) return AS_IS;
   const { size, now } = whole;
   if (!size || (!now && !picture)) return { ground: null, coming: true };
+  // The photo as it is, on it, is made small another way: what is fine in it
+  // (a blind, brick) would end at its edge. It is there until the whole is
+  // drawn, and where it is looked at closer than the whole was.
+  const enough = !!picture && zoom * size.width <= picture.width;
   return {
-    ground: { size, picture: <WholePicture picture={picture} />, at: now },
+    ground: {
+      size,
+      picture: <WholePicture picture={picture} />,
+      at: enough ? null : now,
+    },
     coming: false,
   };
 }

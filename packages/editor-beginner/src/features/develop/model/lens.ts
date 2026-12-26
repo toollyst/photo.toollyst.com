@@ -1,9 +1,10 @@
-import { LENS_TOOL } from '@photo/doc';
+import { LENS_TOOL, lensProfileOf } from '@photo/doc';
 import {
   type FoundProfile,
   findLensProfiles,
   type ProfileProblem,
   photoLensProfile,
+  usePhotoStore,
 } from '@photo/editor';
 import { create } from 'zustand';
 
@@ -32,8 +33,17 @@ const say = (now: Finding | null) => useLensFinding.setState({ now });
 const put = (photoId: string, profile: FoundProfile['profile'] | null) =>
   setOwn(photoId, LENS_TOOL, { profile }, { starts: startsOf(LENS_TOOL) });
 
-/** Turns the photo's lens profile on by what its file says, or by the lens named; asks for the name when it isn't found. */
+/** What each photo's profile was when it was turned off here, to turn it on again: the lens may have been picked by hand. */
+const turnedOff = new Map<string, FoundProfile['profile']>();
+
+/** Turns the photo's lens profile on: the one it had, or by what its file says, or by the lens named; asks for the name when it isn't found. */
 export async function findLens(photoId: string, lens?: string) {
+  const had = lens === undefined ? turnedOff.get(photoId) : undefined;
+  if (had) {
+    say(null);
+    put(photoId, had);
+    return;
+  }
   const mine: Finding = { photoId, stage: 'finding', why: null };
   say(mine);
   const found = await photoLensProfile(photoId, lens);
@@ -49,6 +59,9 @@ export async function findLens(photoId: string, lens?: string) {
 /** Its switch, off: the lens is as it was. */
 export function dropLens(photoId: string) {
   say(null);
+  const photo = usePhotoStore.getState().photos[photoId];
+  const profile = photo && lensProfileOf(photo);
+  if (profile) turnedOff.set(photoId, profile);
   put(photoId, null);
 }
 
