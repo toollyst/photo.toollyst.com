@@ -27,6 +27,8 @@ import {
  * checks read the exported file.
  */
 
+type XY = [number, number];
+
 const PHOTO: [number, number, number] = [220, 120, 60];
 const FILL: [number, number, number] = [29, 78, 216];
 
@@ -186,6 +188,51 @@ test('a brush mask is painted and erased, one undo per stroke', async ({
 
   await setValues(page, step, { maskStrokes: [] });
   expect(near((await colorsAt(page, points))[0], PHOTO)).toBe(true);
+});
+
+test('a wide soft stroke fades as its whole blur does, laid on what a mask has or taken from it', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, solidPhoto('photo.png', 3000, 2000, [255, 255, 255]));
+  const step = (await addLayer(page, 'layer:fill', { color: '#000000' }))
+    .stepId as string;
+  const way = [0.2, 0.3, 0.5, 0.6, 0.8, 0.3];
+  // Blurred by 50 and by 9 pixels: across the first, and its end; across the second.
+  const strokes = [
+    { ...stroke(way), size: 20, soft: 50 },
+    { ...stroke([0.1, 0.5, 0.9, 0.5], true), size: 6, soft: 30 },
+  ];
+  const points = [
+    ...Array.from({ length: 50 }, (_, i): XY => [0.35, i / 50]),
+    ...Array.from({ length: 30 }, (_, i): XY => [0.08 + i / 300, 0.3]),
+    ...Array.from({ length: 50 }, (_, i): XY => [0.5, 0.44 + i / 400]),
+  ];
+  await setValues(page, step, {
+    mask: 'brush',
+    maskFeather: 0,
+    maskStrokes: strokes,
+  });
+  const whole = await colorsAt(page, points);
+  await setValues(page, step, {
+    mask: 'area',
+    maskSelection: {
+      parts: [{ op: 'add', shape: { kind: 'paint', over: true, strokes } }],
+      feather: 0,
+      invert: false,
+    },
+  });
+  const now = await colorsAt(page, points);
+  // Some of all: it is there, it isn't, and it fades.
+  const levels = whole.map(([red]) => red);
+  expect(Math.min(...levels)).toBe(0);
+  expect(Math.max(...levels)).toBe(255);
+  expect(levels.filter((red) => red > 20 && red < 235).length).toBeGreaterThan(
+    15,
+  );
+  const off = now.map(([red], i) => Math.abs(red - levels[i]));
+  expect(Math.max(...off), `${off}`).toBeLessThanOrEqual(6);
+  expect(off.filter((by) => by <= 2).length).toBeGreaterThan(off.length * 0.9);
 });
 
 test('a subject or background mask finds the subject with the model', async ({

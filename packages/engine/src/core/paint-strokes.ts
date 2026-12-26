@@ -8,6 +8,17 @@ const FADED = 3.5;
 /** The thinnest a pen makes a stroke, of its brush. */
 const LEAST = 0.02;
 
+/**
+ * How wide a blur is worked out, in pixels, where a wider one is asked for:
+ * seven pixels for each of the three boxes a browser blurs with, as good a
+ * bell as theirs for any wider one.
+ */
+const SMALL_BLUR = 3.7;
+/** Not worth it for a blur hardly wider than that. */
+const LEAST_SMALLER = 0.7;
+/** What is empty of a stroke's box is passed over by squares of this many pixels. */
+const SQUARE = 256;
+
 /** How a stroke's dabs lie, of the brush: close enough that they make one line. */
 const SPACING = 10;
 
@@ -36,6 +47,7 @@ export function paintStrokes(
       continue;
     }
     const size = (stroke.size / 100) * side;
+    if (boxed && paintSoftly(context, stroke, size, width, height)) continue;
     context.fillStyle = stroke.color ?? '#000';
     context.strokeStyle = stroke.color ?? '#000';
     const blur = stroke.soft ? ((size / 2) * stroke.soft) / 100 / 2 : 0;
@@ -118,6 +130,106 @@ function drawWay(
     context.lineTo(points[i] * width, points[i + 1] * height);
   }
   context.stroke();
+}
+
+/**
+ * One soft stroke where it is: its blur worked out on a small copy, which is
+ * laid only on what the stroke reaches (an eighth of the time for one across
+ * a photo of 24 MP; its fade is within a level of the whole blur nearly
+ * everywhere). False when it isn't soft by enough pixels for that.
+ */
+function paintSoftly(
+  context: Context,
+  stroke: Stroke,
+  size: number,
+  width: number,
+  height: number,
+): boolean {
+  const blur = ((size / 2) * (stroke.soft ?? 0)) / 100 / 2;
+  const scale = SMALL_BLUR / blur;
+  if (scale > LEAST_SMALLER) return false;
+  const fade = FADED * blur + 2;
+  const reach = size / 2 + fade;
+  // Only what is on the canvas, and what fades into it.
+  const box = boxOf(stroke, reach, width, height);
+  const { a, d, e, f } = context.getTransform();
+  const left = Math.max(box.x, Math.floor(-e / a - fade));
+  const top = Math.max(box.y, Math.floor(-f / d - fade));
+  const right = Math.min(
+    box.x + box.width,
+    Math.ceil((context.canvas.width - e) / a + fade),
+  );
+  const bottom = Math.min(
+    box.y + box.height,
+    Math.ceil((context.canvas.height - f) / d + fade),
+  );
+  if (right <= left || bottom <= top) return true;
+
+  // A pixel round it, so its edge is smoothed into nothing.
+  const wide = Math.ceil((right - left) * scale) + 2;
+  const high = Math.ceil((bottom - top) * scale) + 2;
+  const small = new OffscreenCanvas(wide, high);
+  const drawn = small.getContext('2d');
+  if (!drawn) return false;
+  drawn.lineCap = 'round';
+  drawn.lineJoin = 'round';
+  drawn.fillStyle = stroke.color ?? '#000';
+  drawn.strokeStyle = stroke.color ?? '#000';
+  drawn.filter = `blur(${SMALL_BLUR}px)`;
+  drawn.setTransform(scale, 0, 0, scale, 1 - left * scale, 1 - top * scale);
+  drawWay(drawn, stroke, size, width, height);
+
+  context.save();
+  context.beginPath();
+  for (let y = top; y < bottom; y += SQUARE) {
+    for (let x = left; x < right; x += SQUARE) {
+      if (reaches(stroke, reach, x, y, width, height)) {
+        context.rect(x, y, SQUARE, SQUARE);
+      }
+    }
+  }
+  context.clip();
+  context.filter = 'none';
+  context.globalCompositeOperation = stroke.erase
+    ? 'destination-out'
+    : 'source-over';
+  context.globalAlpha = (stroke.cover ?? 100) / 100;
+  context.imageSmoothingEnabled = true;
+  context.drawImage(
+    small,
+    left - 1 / scale,
+    top - 1 / scale,
+    wide / scale,
+    high / scale,
+  );
+  context.restore();
+  return true;
+}
+
+/** Whether a stroke comes within `reach` of the square of pixels at `x`, `y`. */
+function reaches(
+  { points }: Stroke,
+  reach: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  const last = points.length - 2;
+  for (let i = 0; i <= last; i += 2) {
+    const to = Math.min(i + 2, last);
+    const [x1, x2] = [points[i] * width, points[to] * width];
+    const [y1, y2] = [points[i + 1] * height, points[to + 1] * height];
+    if (
+      Math.max(x1, x2) + reach > x &&
+      Math.min(x1, x2) - reach < x + SQUARE &&
+      Math.max(y1, y2) + reach > y &&
+      Math.min(y1, y2) - reach < y + SQUARE
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Adds a line whose width changes along it to the path: a disc at each point, and what lies between each two. */
