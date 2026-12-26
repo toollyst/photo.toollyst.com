@@ -4,6 +4,7 @@ import {
   type FormValues,
   layerKindOf,
   normalizeArea,
+  type PlaneEdges,
   type Size,
   type Stroke,
   sameData,
@@ -65,20 +66,33 @@ export function withLayer(photo: PhotoDocument, { on, stepId }: RetouchOn) {
   return onOwnLayer(photo, step)?.photo ?? photo;
 }
 
+/** The photo face on: strokes copy straight across it. */
+const FLAT: PlaneEdges = {
+  top: { x1: 0, y1: 0, x2: 1, y2: 0 },
+  bottom: { x1: 0, y1: 1, x2: 1, y2: 1 },
+};
+
 /** What a new retouching layer at `place` has besides its strokes, and what one gone on with has to have. */
 function goingAt(
   photo: PhotoDocument,
   place: Place,
   kind: RetouchKind,
   mask: FormValues,
+  plane?: PlaneEdges,
 ): { going: Going; values: FormValues } {
   const values: FormValues = {
     sample: sampleAt(photo, place),
     // Its strength is each stroke's own.
     ...(kind === 'dodge' ? { exposure: 100 } : {}),
+    ...(plane ? { planeTop: plane.top, planeBottom: plane.bottom } : {}),
     ...mask,
   };
-  return { going: { kind, same: { mask: 'none', ...values } }, values };
+  const { top, bottom } = plane ?? FLAT;
+  const planes = kind === 'dodge' ? {} : { planeTop: top, planeBottom: bottom };
+  return {
+    going: { kind, same: { mask: 'none', ...planes, ...values } },
+    values,
+  };
 }
 
 /** A step put in at `place`, the selection what it was; its id. */
@@ -121,7 +135,8 @@ export const editTo = <R>(
   result,
 });
 
-const strokesOf = (step: Step): Stroke[] => {
+/** The strokes a layer has. */
+export const strokesOf = (step: Step): Stroke[] => {
   const tool = getTool(step.toolId);
   return ((tool && valuesOf(tool, step).strokes) as Stroke[]) ?? [];
 };
@@ -142,6 +157,8 @@ export type Painting = {
   stroke: Stroke;
   on: RetouchOn;
   within?: Within;
+  /** Vanishing Point: the plane what is copied goes along. */
+  plane?: PlaneEdges;
 };
 
 /** The step a stroke went on, and which of its strokes it is. */
@@ -154,15 +171,21 @@ export type PaintedOn = { stepId: string; index: number };
  */
 export function paintRetouch(
   photo: PhotoDocument,
-  { kind, stroke, on, within = null }: Painting,
+  { kind, stroke, on, within = null, plane }: Painting,
   seen: Seen,
   others: string[],
 ): Edit<PaintedOn> | null {
   if (on.held) return null;
   const from = withLayer(photo, on);
-  const marks: Marks = strokeMarks(kind, stroke, seen.frame);
+  const marks: Marks = strokeMarks(kind, stroke, seen.frame, plane);
   const place = placeFor(from, on, marks, seen);
-  const { going, values } = goingAt(from, place, kind, withinValues(within));
+  const { going, values } = goingAt(
+    from,
+    place,
+    kind,
+    withinValues(within),
+    plane,
+  );
   const label = `${getTool(`layer:${kind}`)?.name ?? ''} stroke`;
   const under = goesOn(from, place, going);
   if (under) {

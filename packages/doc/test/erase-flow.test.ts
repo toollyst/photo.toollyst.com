@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type EraseStrokes,
+  eraseInsteadFlow,
   eraseStrokesFlow,
   layPatch,
   marginOf,
   movePatch,
   type PhotoDocument,
+  paintRetouch,
   retouchOn,
   sentStep,
   settle,
@@ -95,6 +97,47 @@ describe('erasing with a brush', () => {
     const { flow } = await erase(EMPTY, [wide], () => 0.7);
     expect(flow).toMatchObject({ problem: 'too-wide' });
     expect((await erase(EMPTY, [wide], () => 0.4)).photo.steps).toHaveLength(1);
+  });
+
+  it('goes in place of a stroke that was healed, as one edit', async () => {
+    const heal = (photo: PhotoDocument, stroke: Stroke) =>
+      after(
+        photo,
+        paintRetouch(
+          photo,
+          { kind: 'heal', stroke, on: retouchOn(photo) },
+          { frame: FRAME },
+          [],
+        ),
+      );
+    const one = heal(EMPTY, line(0.5, { soft: 20, cover: 60 }));
+    const { id } = one.steps[0];
+    const how = { margin: 'brush', fill: 'model' } as const;
+    const flow = await eraseInsteadFlow(
+      one,
+      { stepId: id, index: 0 },
+      { ...how, on: (photo) => retouchOn(photo) },
+      ports(() => 0),
+    );
+    if (!('make' in flow)) throw new Error('nothing made');
+    const erased = settle(one, flow.make(one, []) as never);
+    expect(erased.steps.map(({ toolId }) => toolId)).toEqual(['layer:inpaint']);
+    expect(marginOf(erased.steps[0].values)).toBe('brush');
+    // Another edit of what is retouched came between.
+    expect(flow.make(heal(one, line(0.8)), [])).toBeNull();
+    const two = heal(one, line(0.8));
+    const second = await eraseInsteadFlow(
+      two,
+      { stepId: id, index: 1 },
+      { ...how, on: (photo) => retouchOn(photo) },
+      ports(() => 0),
+    );
+    if (!('make' in second)) throw new Error('nothing made');
+    const both = settle(two, second.make(two, []) as never);
+    expect(both.steps.map(({ toolId }) => toolId)).toEqual([
+      'layer:heal',
+      'layer:inpaint',
+    ]);
   });
 
   it('takes back just where the brush goes, and the layer with the last of it', async () => {

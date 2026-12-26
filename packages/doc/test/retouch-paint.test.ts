@@ -18,8 +18,10 @@ import {
   type Step,
   settle,
   strokeMargin,
+  strokesPlace,
   takeBackFlow,
   takeBackPainted,
+  thingsOver,
   toggleStep,
   USUAL_MARGIN,
   withMargin,
@@ -425,5 +427,33 @@ describe('the margin of what is painted', () => {
     expect(strokeMargin(kept[2]).size).toBeCloseTo(0.4, 6);
     const back = withMargin(now, 'brush');
     expect(marginOf({ ...now, ...back })).toBe('brush');
+  });
+});
+
+describe('what is laid over a stroke’s place', () => {
+  it('is what shows above where it goes: a title over the photo, not one put away', () => {
+    const text = after(
+      EMPTY,
+      addLayer(
+        EMPTY,
+        {
+          toolId: 'layer:shape',
+          name: 'Box',
+          values: {
+            placement: { x: 0.2, y: 0.2, width: 0.2, height: 0.1, rotation: 0 },
+          },
+        },
+        [],
+      ),
+    );
+    const place = strokesPlace(text, retouchOn(text, { aim: 'photo' }));
+    const [box, ...more] = thingsOver(text, place, seen);
+    expect(more).toEqual([]);
+    expect(box.x).toBeCloseTo(600, 0);
+    expect(box.width).toBeCloseTo(600, 0);
+    const top = strokesPlace(text, retouchOn(text, { aim: 'top' }));
+    expect(thingsOver(text, top, seen)).toEqual([]);
+    const hidden = after(text, toggleStep(text, text.steps.length - 1));
+    expect(thingsOver(hidden, place, seen)).toEqual([]);
   });
 });

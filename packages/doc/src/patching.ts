@@ -3,6 +3,7 @@ import {
   type AreaOp,
   type AreaShape,
   type FormValues,
+  type PlaneEdges,
   sameData,
 } from '@photo/engine';
 
@@ -15,7 +16,8 @@ import { selectedIn } from './fill-margin';
 import { holeValues, stepHoles } from './holes';
 import { WHOLE } from './mask-pixels';
 import { isStepLocked } from './read';
-import { inPixels, type Marks } from './retouch-marks';
+import type { PatchMode } from './retouch';
+import { inPixels, looksFrom, type Marks } from './retouch-marks';
 import { editTo, laidAt, withLayer } from './retouch-paint';
 import { placeFor, type RetouchOn, type Seen, sampleAt } from './retouch-place';
 
@@ -33,10 +35,21 @@ export type Patching = {
   shape: AreaShape;
   by: By;
   on: RetouchOn;
+  /** Covered with the picture there (`patch`, unless said), what is there moved by that much, or put there too. */
+  mode?: PatchMode;
+  /** Vanishing Point: the plane it goes along. */
+  plane?: PlaneEdges;
+};
+
+/** What each is called in the history. */
+const LABELS: Readonly<Record<PatchMode, string>> = {
+  patch: 'Patch',
+  move: 'Content-aware move',
+  extend: 'Content-aware extend',
 };
 
 /** What a patch covers: `shape` and a margin round it, as a selection's is kept. */
-const covering = (shape: AreaShape, margin: number): Area =>
+export const covering = (shape: AreaShape, margin: number): Area =>
   widened(
     shape.kind === 'area' || shape.kind === 'pixels'
       ? shape
@@ -48,26 +61,34 @@ const covering = (shape: AreaShape, margin: number): Area =>
   );
 
 /** What a patch changes and reads. */
-function patchMarks(area: Area, by: By, { frame }: Seen): Marks {
+function patchMarks(
+  area: Area,
+  by: By,
+  mode: PatchMode,
+  { frame }: Seen,
+): Marks {
   const box = inPixels(areaBox(area, frame) ?? WHOLE, frame);
   const short = Math.min(frame.width, frame.height) / 100;
+  const there = { ...box, x: box.x + by.x * short, y: box.y + by.y * short };
+  if (mode === 'patch') return { painted: [box], reads: [there] };
+  // Moved, what it leaves is filled from round it.
   return {
-    painted: [box],
-    reads: [{ ...box, x: box.x + by.x * short, y: box.y + by.y * short }],
+    painted: mode === 'move' ? [box, there] : [there],
+    reads: mode === 'move' ? [looksFrom(box, frame)] : [box],
   };
 }
 
 /** A place covered with the picture `by` away, its light and color those round it. Null when it can't be there, or goes nowhere. The result is its layer. */
 export function layPatch(
   photo: PhotoDocument,
-  { shape, by, on }: Patching,
+  { shape, by, on, mode = 'patch', plane }: Patching,
   seen: Seen,
   others: string[],
 ): Edit<string> | null {
   if (on.held || (!by.x && !by.y)) return null;
   const from = withLayer(photo, on);
   const area = covering(shape, USUAL_MARGIN);
-  const marks = patchMarks(area, by, seen);
+  const marks = patchMarks(area, by, mode, seen);
   const place = placeFor(from, on, marks, seen);
   const made = laidAt(
     from,
@@ -75,17 +96,20 @@ export function layPatch(
     {
       toolId: 'layer:patch',
       values: {
-        mode: 'patch',
+        mode,
         adapt: 'heal',
         byX: by.x,
         byY: by.y,
         sample: sampleAt(from, place),
         ...maskValues({ kind: 'area', area }),
+        ...(plane ? { planeTop: plane.top, planeBottom: plane.bottom } : {}),
       },
     },
     others,
   );
-  return made && editTo(photo, made.photo, { label: 'Patch', result: made.id });
+  return (
+    made && editTo(photo, made.photo, { label: LABELS[mode], result: made.id })
+  );
 }
 
 /** A patch that covers its place, not one that moves what is there; and that isn't locked. */

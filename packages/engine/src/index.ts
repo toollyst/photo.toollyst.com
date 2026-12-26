@@ -747,6 +747,8 @@ export type {
   Size,
   Stroke,
   TextureMode,
+  ToneMode,
+  ToneRange,
   WarpMesh,
 } from './core/types';
 export {
@@ -1157,12 +1159,20 @@ export type {
   SelectionSurface,
 } from './render/selections';
 export { soFarName } from './render/so-far';
+export type { SpotsView } from './render/spots-view';
 export {
   isTraceStopped,
   type StopSignal,
   TRACE_STOPPED,
   TraceStoppedError,
 } from './render/tracer';
+export {
+  type BoxesOnScreen,
+  OnScreen,
+  type SceneOnScreen,
+  type StrokeLook,
+  type StrokeOnScreen,
+} from './retouch/on-screen';
 export type { PixelBox } from './retouch/pixels';
 export {
   FLAT_PLANE,

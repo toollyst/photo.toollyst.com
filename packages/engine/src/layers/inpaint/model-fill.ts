@@ -18,6 +18,9 @@ import type { RenderContext } from '../define';
 /** The model's fixed input size. */
 export const REMOVE_SIZE = 512;
 
+/** What it says while the model draws. */
+export const REMOVING = 'Removing…';
+
 const MISSING_MODEL =
   'Couldn’t load the remove model. Check your connection and try again.';
 
@@ -39,7 +42,7 @@ export async function removeModel(
   ).catch(() => {
     throw new Error(MISSING_MODEL);
   });
-  status('Removing…');
+  status(REMOVING);
   const count = REMOVE_SIZE * REMOVE_SIZE;
   const image = new Float32Array(3 * count);
   const mask = new Float32Array(count);
@@ -128,7 +131,18 @@ export async function modelFill(
   picture: Pixels,
   hole: Uint8Array,
   status: RenderContext['status'],
-  { ask, on, asker }: { ask: string; on: Size; asker: Asker | undefined },
+  {
+    ask,
+    on,
+    asker,
+    runs,
+  }: {
+    ask: string;
+    on: Size;
+    asker: Asker | undefined;
+    /** The model is about to draw: no answer kept is this one's. */
+    runs?: () => void;
+  },
 ): Promise<Pixels> {
   const SIZE = REMOVE_SIZE;
   const { width, height } = picture;
@@ -157,7 +171,10 @@ export async function modelFill(
     },
     asker,
     KEPT,
-    () => drawnFor(giving(), status),
+    () => {
+      runs?.();
+      return drawnFor(giving(), status);
+    },
   );
   const [small, smallContext] = createCanvas(SIZE, SIZE);
   const filled = smallContext.createImageData(SIZE, SIZE);

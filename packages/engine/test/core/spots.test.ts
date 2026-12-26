@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { findSpots, spotMap } from '../../src/core/spots';
+import {
+  findSpots,
+  spotDetail,
+  spotMap,
+  spotShades,
+} from '../../src/core/spots';
 
 const WIDTH = 400;
 const HEIGHT = 300;
@@ -85,4 +90,89 @@ describe('Visualize Spots', () => {
     // The block's edge stands out too: the view shows it, the list does not.
     expect(shade(120, 150)).toBeLessThan(40);
   });
+});
+
+/**
+ * A 24 MP sky with a camera's noise and round dust ten levels darker on it,
+ * as its copy 2048 pixels wide shows it: each pixel the mean of those it is
+ * made of.
+ */
+function noisySky(dust: { x: number; y: number; across: number }[]) {
+  const [full, tall] = [6000, 4000];
+  const width = 2048;
+  const scale = full / width;
+  const height = Math.round(tall / scale);
+  let seed = 11;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const noise = () =>
+    4 *
+    Math.sqrt(-2 * Math.log(random() || 1e-9)) *
+    Math.cos(6.2832 * random());
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sum = 0;
+      let count = 0;
+      for (let fy = Math.floor(y * scale); fy < (y + 1) * scale; fy++) {
+        for (let fx = Math.floor(x * scale); fx < (x + 1) * scale; fx++) {
+          const spot = dust.some(
+            (each) =>
+              (fx - each.x) ** 2 + (fy - each.y) ** 2 <= (each.across / 2) ** 2,
+          );
+          sum += 150 + (40 * fy) / tall - (spot ? 10 : 0) + noise();
+          count++;
+        }
+      }
+      const i = (y * width + x) * 4;
+      const level = Math.round(sum / count);
+      data[i] = level;
+      data[i + 1] = level;
+      data[i + 2] = level;
+      data[i + 3] = 255;
+    }
+  }
+  return { width, height, data, scale };
+}
+
+it('shows dust of 5, 10 and 20 px in a noisy 24 MP sky far darker than what is round it', () => {
+  const dust = [5, 10, 20].map((across, i) => ({
+    x: 1500 + 1500 * i,
+    y: 2000,
+    across,
+  }));
+  const { scale, ...sky } = noisySky(dust);
+  const { data } = spotMap(sky);
+  const shade = (x: number, y: number) => data[(y * sky.width + x) * 4];
+  for (const { x, y } of dust) {
+    const [cx, cy] = [Math.floor(x / scale), Math.floor(y / scale)];
+    let darkest = 255;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        darkest = Math.min(darkest, shade(cx + dx, cy + dy));
+      }
+    }
+    let sum = 0;
+    let count = 0;
+    for (let dy = -30; dy <= 30; dy++) {
+      for (let dx = -30; dx <= 30; dx++) {
+        if (Math.hypot(dx, dy) < 8) continue;
+        sum += shade(cx + dx, cy + dy);
+        count++;
+      }
+    }
+    expect(sum / count - darkest).toBeGreaterThan(80);
+  }
+});
+
+it('is the same made at another sensitivity from what is kept of the picture', () => {
+  const picture = sky();
+  const { detail } = spotDetail(picture);
+  for (const sensitivity of [10, 50, 90]) {
+    expect(spotShades(detail, sensitivity)).toEqual(
+      spotMap(picture, sensitivity).data,
+    );
+  }
 });

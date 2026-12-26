@@ -410,9 +410,16 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
-export { eraseStrokes, fillOf, holeKey, takeBackErased } from './erase';
+export {
+  eraseStrokes,
+  fillOf,
+  holeKey,
+  takeBackErased,
+  touchedHoles,
+} from './erase';
 export {
   type EraseStrokes,
+  eraseInsteadFlow,
   eraseStrokesFlow,
   takeBackFlow,
 } from './erase-flow';
@@ -497,6 +504,13 @@ export {
   wholeLayerId,
 } from './features';
 export { type FillMargin, marginOf, withMargin } from './fill-margin';
+export {
+  fillSteps,
+  fillsAs,
+  onlyFillsChanged,
+  type SaidHole,
+  saidHoles,
+} from './fills-seen';
 export { sourceAsk, sourceAskOf } from './find-source';
 export {
   checkSpelling,
@@ -636,7 +650,14 @@ export {
   nameWords,
   type OwnWords,
 } from './history-words';
-export { type Hole, holesOf, holeValues, stepHoles } from './holes';
+export {
+  type Hole,
+  holesOf,
+  holeValues,
+  piecesTouch,
+  stepHoles,
+  strokePiece,
+} from './holes';
 export {
   enlarged,
   type ImageSizePlan,
@@ -1269,8 +1290,10 @@ export {
   type PaintedOn,
   type Painting,
   type PaintKind,
+  paintedArea,
   paintedLayers,
   paintRetouch,
+  strokesOf,
   strokesTouch,
   takeBackPainted,
 } from './retouch-paint';
@@ -1280,7 +1303,14 @@ export {
   type RetouchOn,
   retouchOn,
   strokesPlace,
+  thingsOver,
 } from './retouch-place';
+export {
+  eraseShape,
+  type PaintedStrokes,
+  paintHoles,
+  paintStrokesFlow,
+} from './retouch-strokes';
 export { SAME_BY, type SameBy, sameAs } from './same';
 export {
   LIBRARY_KINDS,

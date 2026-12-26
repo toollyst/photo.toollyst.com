@@ -58,6 +58,7 @@ import type {
   WorkerRequest,
 } from './protocol';
 import { Selections } from './selections';
+import { SpotsView } from './spots-view';
 import { type TraceOptions, Tracer } from './tracer';
 import { fileWorkerCount, WorkerPool } from './worker-pool';
 
@@ -323,6 +324,13 @@ const lineWorker = () =>
   new Worker(new URL('../line-worker/worker.ts', import.meta.url), {
     type: 'module',
     name: 'photo-lines',
+  });
+
+/** The spots worker, one a view: a photo's dust and specks in black and white. */
+const spotsWorker = () =>
+  new Worker(new URL('../spots-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-spots',
   });
 
 /** The selection workers: the line round what is selected, and its masks. */
@@ -719,6 +727,10 @@ export const renderEngine = {
     picture: ImageBitmap,
     want: Want,
   ): Promise<LinesFound[Want]> => findLines(lineWorker, picture, want),
+
+  /** The view of a photo's dust and specks while it is on (`SpotsView`): `shown` has each as it is there. */
+  spotsView: (shown: (view: ImageBitmap) => void) =>
+    new SpotsView(spotsWorker, shown),
 
   /**
    * A download's parts (handed over: the caller's are emptied) made one

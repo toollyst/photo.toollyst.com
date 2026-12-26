@@ -26,8 +26,8 @@ const EVEN = 0.35;
 export const spotStep = (sensitivity: number) =>
   0.015 + 0.12 * (1 - Math.min(100, Math.max(0, sensitivity)) / 100);
 
-/** Each pixel's lightness less the mean of what is round it, and that reach. */
-function detailOf({ width, height, data }: Pixels) {
+/** Each pixel's lightness less the mean of what is round it, and that reach: what a map of any sensitivity is made of. */
+export function spotDetail({ width, height, data }: Pixels) {
   const n = width * height;
   const light = new Float32Array(n);
   for (let p = 0; p < n; p++) {
@@ -53,9 +53,17 @@ function detailOf({ width, height, data }: Pixels) {
  */
 export function spotMap(pixels: Pixels, sensitivity = 50): Pixels {
   const { width, height } = pixels;
-  const { detail } = detailOf(pixels);
+  const data = spotShades(spotDetail(pixels).detail, sensitivity);
+  return { width, height, data };
+}
+
+/** The view of pixels that stand out so (`spotDetail`), RGBA. */
+export function spotShades(
+  detail: Float32Array,
+  sensitivity: number,
+): Uint8ClampedArray<ArrayBuffer> {
   const step = spotStep(sensitivity);
-  const data = new Uint8ClampedArray(width * height * 4);
+  const data = new Uint8ClampedArray(detail.length * 4);
   for (let p = 0; p < detail.length; p++) {
     const shade = 255 * (1 - Math.min(1, Math.abs(detail[p]) / step));
     data[p * 4] = shade;
@@ -63,7 +71,7 @@ export function spotMap(pixels: Pixels, sensitivity = 50): Pixels {
     data[p * 4 + 2] = shade;
     data[p * 4 + 3] = 255;
   }
-  return { width, height, data };
+  return data;
 }
 
 /**
@@ -78,7 +86,7 @@ export function findSpots(
   const { width, height } = pixels;
   const short = Math.min(width, height);
   if (short < 8) return [];
-  const { detail, reach } = detailOf(pixels);
+  const { detail, reach } = spotDetail(pixels);
   const step = spotStep(sensitivity);
   // How busy what is round each pixel is: the mean of how far each stands out.
   const busy = new Float32Array(detail.length);

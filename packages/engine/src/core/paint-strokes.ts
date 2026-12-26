@@ -1,5 +1,5 @@
 import { strokeDabs } from '../brush/dabs';
-import type { Stroke } from './types';
+import type { Rect, Stroke } from './types';
 
 type Context = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 
@@ -30,20 +30,22 @@ const SPACING = 10;
  * than full flow is laid as its dabs, which build up where they overlap,
  * never past `cover`. `boxed`: a soft stroke is worked out only where it
  * is, not over the whole canvas (a level off here and there where it ends).
+ * `within`: the part of the picture that is wanted, of one drawn far larger
+ * than what shows of it.
  */
 export function paintStrokes(
   context: Context,
   strokes: readonly Stroke[],
   width: number,
   height: number,
-  { boxed = false }: { boxed?: boolean } = {},
+  { boxed = false, within }: { boxed?: boolean; within?: Rect } = {},
 ) {
   const side = Math.min(width, height);
   context.lineCap = 'round';
   context.lineJoin = 'round';
   for (const stroke of strokes) {
     if (stroke.brush && isLaidInDabs(stroke)) {
-      layDabs(context, stroke, width, height);
+      layDabs(context, stroke, width, height, within);
       continue;
     }
     const size = (stroke.size / 100) * side;
@@ -51,8 +53,8 @@ export function paintStrokes(
     context.fillStyle = stroke.color ?? '#000';
     context.strokeStyle = stroke.color ?? '#000';
     const blur = stroke.soft ? ((size / 2) * stroke.soft) / 100 / 2 : 0;
-    const within = boxed && blur > 0;
-    if (within) {
+    const cut = boxed && blur > 0;
+    if (cut) {
       context.save();
       const box = boxOf(stroke, size / 2 + FADED * blur + 2, width, height);
       context.beginPath();
@@ -65,7 +67,7 @@ export function paintStrokes(
       : 'source-over';
     context.globalAlpha = (stroke.cover ?? 100) / 100;
     drawWay(context, stroke, size, width, height);
-    if (within) context.restore();
+    if (cut) context.restore();
   }
   context.globalCompositeOperation = 'source-over';
   context.filter = 'none';
@@ -282,6 +284,7 @@ function layDabs(
   stroke: Stroke,
   width: number,
   height: number,
+  within: Rect = { x: 0, y: 0, width, height },
 ) {
   const side = Math.min(width, height);
   const size = (stroke.size / 100) * side;
@@ -289,10 +292,10 @@ function layDabs(
   const blur = ((size / 2) * soft) / 100 / 2;
   const box = boxOf(stroke, size / 2 + FADED * blur + 2, width, height);
   const cut = {
-    x: Math.max(box.x, 0),
-    y: Math.max(box.y, 0),
-    right: Math.min(box.x + box.width, Math.ceil(width)),
-    bottom: Math.min(box.y + box.height, Math.ceil(height)),
+    x: Math.max(box.x, Math.floor(within.x)),
+    y: Math.max(box.y, Math.floor(within.y)),
+    right: Math.min(box.x + box.width, Math.ceil(within.x + within.width)),
+    bottom: Math.min(box.y + box.height, Math.ceil(within.y + within.height)),
   };
   if (cut.right <= cut.x || cut.bottom <= cut.y) return;
   const own = new OffscreenCanvas(cut.right - cut.x, cut.bottom - cut.y);
@@ -313,9 +316,13 @@ function layDabs(
     width,
     height,
   );
+  // Pressed half as hard at full flow it covers half, however many of its
+  // dabs lie over one another there.
+  const spacing = (stroke.brush?.spacing ?? SPACING) / 100;
+  const evens = (stroke.brush?.flow ?? 100) >= 100 && dabs.length > 1;
   for (const { x, y, size: wide, alpha } of dabs) {
     const scale = wide / Math.max(0.5, size);
-    laid.globalAlpha = alpha;
+    laid.globalAlpha = evens ? 1 - (1 - alpha) ** spacing : alpha;
     laid.drawImage(
       tip,
       x - reach * scale,

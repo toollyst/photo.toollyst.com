@@ -232,6 +232,21 @@ export function laidOver(
   });
 }
 
+/** The boxes, in the photo's pixels, of what shows over `place`: a text, a picture. A stroke put there goes under them. */
+export function thingsOver(
+  photo: PhotoDocument,
+  { index, groupId }: Place,
+  { frame, pictureAspect }: Seen,
+): PixelBox[] {
+  return photo.steps.slice(index).flatMap((step) => {
+    if (step.toolId === BOARD_TOOL || FILLS.has(step.toolId)) return [];
+    if (step.groupId && step.groupId === groupId) return [];
+    if (!isThing(photo, step) || !isStepOn(photo, step)) return [];
+    const box = shownBox(photo, step, frame, pictureAspect);
+    return box ? [inPixels(box, frame)] : [];
+  });
+}
+
 /** What of the window the place of a stroke is told with. */
 export type Seen = { frame: Size; pictureAspect?: PictureAspect };
 

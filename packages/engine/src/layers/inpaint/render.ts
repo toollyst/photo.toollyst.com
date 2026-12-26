@@ -8,7 +8,7 @@ import type { PropsOf } from '../../schema';
 import type { LayerRenderer, RenderContext } from '../define';
 import { maskSaid } from '../mask';
 import { layerReads } from '../refs';
-import { modelFill } from './model-fill';
+import { modelFill, REMOVING } from './model-fill';
 import { FILLED, fillParts } from './parts';
 import type { inpaint } from './spec';
 
@@ -91,6 +91,12 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
   workContext?.drawImage(source, 0, 0);
   const asked = byModel ? await askingFor(props, context) : null;
   const far = percentOf(context, FILLING);
+  /** How many of the holes the model has drawn, once it has to draw one. */
+  let told = false;
+  const tells = (done: number) => {
+    told = true;
+    context.progress(done, parts.length, undefined, REMOVING);
+  };
   for (const [index, { area, own, avoid }] of parts.entries()) {
     const [crop, cropContext] = createCanvas(area.width, area.height);
     cropContext.drawImage(work ?? source, -area.x, -area.y);
@@ -106,6 +112,7 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
           ask: `${asked.holes} ${index + 1}/${parts.length}`,
           on: { width, height },
           asker: asked.asker,
+          runs: () => tells(index),
         })
       : await taken(
           inpaintSteps(
@@ -130,6 +137,7 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     const piece = canvasOf(filled);
     outContext.drawImage(piece, area.x, area.y);
     workContext?.drawImage(piece, area.x, area.y);
+    if (told) tells(index + 1);
   }
   if (work) work.width = 0;
   return out;

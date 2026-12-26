@@ -17,7 +17,15 @@ import type { Flow, PhotoPorts } from './flows';
 import { holesOf, holeValues, splitHoles, stepHoles } from './holes';
 import type { PictureAspect } from './layout';
 import { isRetouchStep } from './retouch';
-import { paintedArea, takeBackPainted, withLayer } from './retouch-paint';
+import {
+  dropStroke,
+  keptWithin,
+  type PaintedOn,
+  paintedArea,
+  strokesOf,
+  takeBackPainted,
+  withLayer,
+} from './retouch-paint';
 import type { RetouchOn } from './retouch-place';
 import { stepLayers } from './step-layers';
 import { brushMargin, withStrokeMargin } from './stroke-margin';
@@ -127,6 +135,52 @@ export async function eraseStrokesFlow(
   }
   return guarded(photo, { also: retouched }, make);
 }
+
+/**
+ * A stroke that is painted erased instead: what it was over goes, and is
+ * filled from round it. One edit, as if it had been erased at once.
+ */
+export async function eraseInsteadFlow(
+  photo: PhotoDocument,
+  at: PaintedOn,
+  how: Omit<EraseStrokes, 'strokes' | 'on' | 'within'> & {
+    /** What the eraser is on, told of the photo without the stroke. */
+    on: (photo: PhotoDocument) => RetouchOn;
+  },
+  ports: Ports,
+): Promise<Flow<string[]>> {
+  const step = photo.steps.find(({ id }) => id === at.stepId);
+  const stroke = step && strokesOf(step)[at.index];
+  const without = (now: PhotoDocument): PhotoDocument | null => {
+    const dropped = dropStroke(now, at);
+    return dropped && { ...now, ...pictureOf(dropped, now) };
+  };
+  const bare = without(photo);
+  if (!step || !stroke || stroke.erase || !bare) return { problem: 'nothing' };
+  const { size, points, pressure } = stroke;
+  const flow = await eraseStrokesFlow(
+    bare,
+    {
+      ...how,
+      strokes: [{ size, points, ...(pressure ? { pressure } : {}) }],
+      on: how.on(bare),
+      within: keptWithin(step),
+    },
+    ports,
+  );
+  if ('problem' in flow) return flow;
+  return guarded(photo, { also: retouched }, (now, others) => {
+    const next = without(now);
+    const edit = next && flow.make(next, others);
+    return edit && { ...edit, ...pictureOf(edit, next) };
+  });
+}
+
+/** What of the document an edit leaves. */
+const pictureOf = (edit: Edit<unknown>, now: PhotoDocument) => ({
+  steps: edit.steps,
+  groups: edit.groups ?? now.groups,
+});
 
 /** What a tool painted, or erased, taken back where `stroke` goes; a layer nothing is left on goes with it. `nothing` when there is none of it there. */
 export async function takeBackFlow(
