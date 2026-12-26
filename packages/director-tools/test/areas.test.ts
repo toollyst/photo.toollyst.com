@@ -1,5 +1,5 @@
 import type { JsonObject } from '@photo/director-mcp';
-import { BITMAP_TOOL, BOARD_TOOL } from '@photo/doc';
+import { BITMAP_TOOL, BOARD_TOOL, marginOf, USUAL_MARGIN } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow, type MemoryWindow } from '../testing';
@@ -554,6 +554,161 @@ describe('using the selection', () => {
     await expect(
       call('selection', { ...USE, action: 'delete', ids: [text.stepId] }),
     ).rejects.toThrow('Rasterize it first');
+  });
+});
+
+describe('what is selected, erased, kept alone or corrected', () => {
+  const HERE = {
+    ...SELECT,
+    kind: 'rect',
+    how: 'replace',
+    xy: [0.1, 0.1, 0.2, 0.2],
+  };
+  const boxed = {
+    placement: { x: 0.1, y: 0.1, width: 0.3, height: 0.3, rotation: 0 },
+  };
+  const toolsOf = (window: MemoryWindow) =>
+    documentOf(window)?.steps.map(({ toolId }) => toolId);
+
+  /** The remove model is on the device, or is to be downloaded. */
+  const withEraser = (window: MemoryWindow, onDevice = true) => {
+    window.modelItems_ = [
+      ...window.modelItems_,
+      { ...window.modelItems_[0], item: 'erase', name: 'Remove', onDevice },
+    ];
+  };
+
+  test('off the photo it is filled from around, past its edge by a margin; under what is laid', async () => {
+    const { window, call, add } = await setUp();
+    withEraser(window);
+    await add('layer:adjust', { exposure: 1 });
+    await add('layer:text');
+    await call('select_area', { ...HERE, xy: [0.7, 0.7, 0.1, 0.1] });
+    const made = await call('selection', {
+      ...USE,
+      action: 'erase',
+      on: 'photo',
+    });
+    expect(made.data).toMatchObject({
+      did: 'Erase selection',
+      on: 'the photo',
+    });
+    expect(toolsOf(window)?.[0]).toBe('layer:inpaint');
+    const step = documentOf(window)?.steps[0];
+    expect(step?.values).toMatchObject({ fill: 'model', mask: 'area' });
+    expect(marginOf(step?.values ?? {})).toBeCloseTo(USUAL_MARGIN);
+    // The selection is there still.
+    expect(documentOf(window)?.area).toBeDefined();
+
+    await call('selection', {
+      ...USE,
+      action: 'erase',
+      on: 'photo',
+      by: 'texture',
+      margin: 0,
+    });
+    // Over the one before.
+    const [first, second] = documentOf(window)?.steps ?? [];
+    expect(first.id).toBe(step?.id);
+    expect(second.values).toMatchObject({ fill: 'texture' });
+    expect(marginOf(second.values)).toBe(0);
+  });
+
+  test('off a layer it is hidden by its mask, the one named or the one selected', async () => {
+    const { window, call, add } = await setUp();
+    const shape = await add('layer:shape', boxed);
+    const under = await add('layer:shape', boxed);
+    await call('select_area', HERE);
+    const made = await call('selection', {
+      ...USE,
+      action: 'erase',
+      ids: [shape.stepId],
+    });
+    expect(made.data).toMatchObject({ did: 'Erase selection' });
+    const valuesOf = (id: string) =>
+      documentOf(window)?.steps.find((step) => step.id === id)?.values;
+    expect(valuesOf(shape.stepId)).toMatchObject({
+      mask: 'area',
+      maskSelection: { invert: true },
+    });
+    expect(valuesOf(under.stepId)?.mask).toBe('none');
+    // Its whole layer kept but for the selection, the other way round.
+    await call('selection', {
+      ...USE,
+      action: 'background',
+      ids: [under.stepId],
+    });
+    expect(valuesOf(under.stepId)).toMatchObject({
+      mask: 'area',
+      maskSelection: { invert: false },
+    });
+    expect(toolsOf(window)).not.toContain('layer:inpaint');
+  });
+
+  test('the photo keeps only the selection, and an adjustment changes only it', async () => {
+    const { window, call } = await setUp();
+    await call('select_area', HERE);
+    const cut = await call('selection', { ...USE, action: 'background' });
+    expect(cut.data).toMatchObject({ did: 'Remove background' });
+    expect(documentOf(window)?.steps[0]).toMatchObject({
+      toolId: 'layer:cutout',
+      values: { background: 'transparent', keep: expect.anything() },
+    });
+    const adjust = await call('selection', { ...USE, action: 'adjust' });
+    expect(documentOf(window)?.steps.at(-1)).toMatchObject({
+      id: adjust.data.stepId,
+      toolId: 'layer:adjust',
+      values: { mask: 'rect', maskArea: expect.anything() },
+    });
+  });
+
+  test('says why it can’t, and changes nothing', async () => {
+    const { window, call, add } = await setUp();
+    withEraser(window);
+    await expect(
+      call('selection', { ...USE, action: 'erase' }),
+    ).rejects.toThrow('Nothing is selected');
+    await call('select_area', { ...HERE, xy: [0, 0, 0.9, 0.9] });
+    await expect(
+      call('selection', { ...USE, action: 'erase' }),
+    ).rejects.toThrow('more than half');
+    const shape = await add('layer:shape', boxed);
+    await call('layer', {
+      photoId: null,
+      id: shape.stepId,
+      action: 'lock',
+      name: null,
+      with: null,
+    });
+    const before = documentOf(window)?.steps;
+    await expect(
+      call('selection', { ...USE, action: 'erase', ids: [shape.stepId] }),
+    ).rejects.toThrow('locked');
+    expect(documentOf(window)?.steps).toEqual(before);
+    window.blanks.add('beach.jpg');
+    await expect(
+      call('selection', { ...USE, action: 'erase', on: 'photo' }),
+    ).rejects.toThrow('no photo');
+  });
+
+  test('proposed, the photo is as it was until it is accepted', async () => {
+    const { window, call } = await setUp('propose');
+    withEraser(window);
+    await call('select_area', HERE);
+    await call('selection', { ...USE, action: 'erase' });
+    expect(window.committed.get('beach.jpg')?.steps).toEqual([]);
+    expect(window.drafts.get('beach.jpg')?.steps).toHaveLength(1);
+  });
+
+  test('a script is told that the model is downloading; a call waits for it', async () => {
+    const { window, call } = await setUp();
+    withEraser(window, false);
+    await call('select_area', HERE);
+    await call('selection', { ...USE, action: 'erase' });
+    expect(
+      window.modelItems_.find(({ item }) => item === 'erase')?.onDevice,
+    ).toBe(true);
+    expect(toolsOf(window)).toEqual(['layer:inpaint']);
   });
 });
 

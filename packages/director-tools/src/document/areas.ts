@@ -5,8 +5,12 @@
 // photo as the calls before it left it and hands it to the window, as every
 // edit does; pixels the window draws (a mask, a cut) come first.
 
-import { type Tool, tool } from '@photo/director-mcp';
+import { type Tool, type ToolContext, tool } from '@photo/director-mcp';
 import {
+  type AreaUses,
+  areaBox,
+  areaJob,
+  areaUses,
   autoEdgeOf,
   BITMAP_TOOL,
   beforeEdge,
@@ -25,9 +29,13 @@ import {
   type Edit,
   edgeNow,
   eraseFlow,
+  eraseSelectedFlow,
+  type FlowProblem,
   featherArea,
   fillFlow,
+  hasBlankBottom,
   invertArea,
+  layHereFlow,
   liveMaskOf,
   loadChannel,
   magneticLassoFlow,
@@ -37,14 +45,17 @@ import {
   modifyArea,
   modifyMask,
   type PhotoDocument,
+  type PhotoPorts,
   patternFlow,
   pickFlow,
   releaseClip,
+  removeBackgroundFlow,
   renameChannel,
   saveChannel,
   selectArea,
   strokeSelectionFlow,
   transformSelection,
+  USUAL_MARGIN,
 } from '@photo/doc';
 import {
   AREA_CHANNELS,
@@ -77,7 +88,7 @@ import { strokeInput } from '../schema';
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, type HandOver, preparedOr } from './hand-over';
 import { haveModels } from './models';
-import { Ids, PhotoId, photoOf } from './target';
+import { find, Ids, PhotoId, photoOf, pictureAspectIn } from './target';
 
 const BLENDS = BLEND_MODES.map((mode) => mode.value) as [string, ...string[]];
 
@@ -380,6 +391,28 @@ function pixelsStep(photo: PhotoDocument, id: string): string {
   return on[0].id;
 }
 
+/** Why what is selected can't be used where it would be. */
+const HELD: Record<NonNullable<AreaUses['erase']['held']>, string> = {
+  locked: 'That layer is locked: unlock it first (layer).',
+  hidden: 'That layer is hidden: show it first (set_hidden).',
+  blank:
+    'There is no photo here, only layers: give the layer (ids), or select one the selection is on.',
+  unmaskable: 'A part of that layer can’t be hidden: it takes no mask.',
+};
+
+const NOTHING =
+  'Nothing is selected, or nothing is left of it: select_area first.';
+
+/** Why nothing was erased or kept, by what the flow found. */
+const notErased = ({ problem }: FlowProblem): string =>
+  problem === 'too-wide'
+    ? 'That is more than half of the photo, and it is filled from the rest: background takes away all but the selection, or fill it with a color.'
+    : problem === 'masked'
+      ? 'That layer shows by how light another is (clip with brightness), so no part of it can be hidden: release that first.'
+      : problem === 'held'
+        ? 'The photo’s cutout is locked or hidden: unlock it or show it first.'
+        : NOTHING;
+
 /** Whether a shape keeps something of what is found, so the picture is asked before it is selected (`pickFlow`). */
 const isAsked = (shape: AreaShape): boolean =>
   shape.kind === 'color' ||
@@ -392,8 +425,40 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
   const edit: HandOver = (context, photoId, make, more, options) =>
     helpers.edit(context, photoId, make, more, { ...options, area: true });
 
-  const NOTHING =
-    'Nothing is selected, or nothing is left of it: select_area first.';
+  /**
+   * What the selection is used on, as the editor tells it for a hand: the
+   * layer `id`, or by where the selection is.
+   */
+  const usesOf = async (
+    context: ToolContext,
+    document: PhotoDocument,
+    ports: PhotoPorts,
+    { id, photo }: { id?: string; photo: boolean },
+  ): Promise<AreaUses> => {
+    if (!document.area) throw new Error(NOTHING);
+    const { frame } = ports;
+    const at = id ? find(document, id) : null;
+    const told = areaBox(document.area, frame);
+    const job = told === undefined ? areaJob(document) : null;
+    return areaUses(
+      at
+        ? {
+            ...document,
+            selection:
+              at.kind === 'group'
+                ? { kind: 'group', groupId: at.group.id }
+                : { kind: 'step', stepId: at.step.id },
+          }
+        : document,
+      {
+        box: told === undefined ? job && (await ports.areaBounds(job)) : told,
+        frame,
+        aim: at ? 'layer' : photo ? 'photo' : 'auto',
+        blank: await hasBlankBottom(document, ports),
+        pictureAspect: pictureAspectIn(deps.photos(context).photos),
+      },
+    );
+  };
 
   const nothing = (): never => {
     throw new Error(NOTHING);
@@ -732,7 +797,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids); new_layer: what shows, whole, on a new layer on top with the selection as its mask (to change later); clean_edge: only the old background’s color taken from along its edge, over what shows. mask, new_layer and clean_edge take refine’s decontaminate (clean_edge: 100 when it is 0).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); erase: taken away as the editor’s Erase: off a layer, hidden by its mask (it can be shown again); off the photo, filled from around it; background: all but the selection taken away, off a layer or the photo; adjust: a new Adjust layer that changes only the selection (set_values its stepId): it lies over the layer aimed at, so it changes that layer and all under it there; copy: to a new Pixels layer, from what shows or one layer (ids); new_layer: what shows, whole, on a new layer on top with the selection as its mask (to change later); clean_edge: only the old background’s color taken from along its edge, over what shows. mask, new_layer and clean_edge take refine’s decontaminate (clean_edge: 100 when it is 0).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -751,12 +816,17 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'fill',
               'stroke',
               'delete',
+              'erase',
+              'background',
+              'adjust',
               'copy',
               'new_layer',
               'clean_edge',
             ])
             .describe('What to do.'),
-          ids: Ids('The layers; one for delete and copy.').nullable(),
+          ids: Ids(
+            'The layers; one for delete and copy, and for erase, background and adjust the layer aimed at.',
+          ).nullable(),
           amount: z
             .number()
             .min(0)
@@ -801,6 +871,26 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .max(100)
             .nullish()
             .describe('fill: 0–100; null for 100.'),
+          on: z
+            .enum(['auto', 'photo'])
+            .nullish()
+            .describe(
+              'erase, background, adjust without ids: null or "auto": the selected layer where the selection is on it, else the photo; "photo": the photo, under all laid on it.',
+            ),
+          by: z
+            .enum(['model', 'texture'])
+            .nullish()
+            .describe(
+              'erase off the photo: what fills it; null: the remove model.',
+            ),
+          margin: z
+            .number()
+            .min(0)
+            .max(20)
+            .nullish()
+            .describe(
+              `erase off the photo: how far past the edge it fills, % of the short side; null: ${USUAL_MARGIN}.`,
+            ),
           location: z
             .enum(['inside', 'center', 'outside'])
             .nullish()
@@ -840,6 +930,9 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           pattern,
           blend,
           opacity,
+          on,
+          by,
+          margin,
         },
         context,
       ) => {
@@ -1004,6 +1097,43 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               say,
             );
             return edit(context, photo.id, ready.make);
+          }
+          case 'erase':
+          case 'background':
+          case 'adjust': {
+            const uses = await usesOf(context, document, ports, {
+              id: ids?.[0],
+              photo: on === 'photo',
+            });
+            const use = uses[action];
+            if (use.held) throw new Error(HELD[use.held]);
+            const fill = by ?? 'model';
+            if (action === 'erase' && !use.maskId && fill === 'model') {
+              await haveModels(deps, context, ['erase'], 'Nothing was erased');
+            }
+            const flow =
+              action === 'erase'
+                ? eraseSelectedFlow(
+                    document,
+                    {
+                      fill,
+                      margin: margin ?? USUAL_MARGIN,
+                      use,
+                    },
+                    ports,
+                  )
+                : action === 'background'
+                  ? removeBackgroundFlow(document, use, ports)
+                  : layHereFlow(
+                      document,
+                      { toolId: 'layer:adjust', use },
+                      ports,
+                    );
+            const ready = preparedOr(await flow, notErased);
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              stepId: made.result,
+              on: use.name ?? 'the photo',
+            }));
           }
           case 'copy': {
             const ready = preparedOr(
