@@ -23,6 +23,7 @@ import { findLines } from './lines';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import type {
+  AreaExtent,
   AreaJob,
   AreaReport,
   BakeReply,
@@ -950,6 +951,15 @@ export const renderEngine = {
       photoId,
       area,
       keep,
+    })),
+
+  /** Where an area is and how much of its picture it covers, no file made of it; null when it is empty. */
+  areaMeasure: (photoId: string, area: AreaJob) =>
+    ask<AreaExtent | null>((id) => ({
+      type: 'area-measure',
+      id,
+      photoId,
+      area,
     })),
 
   /**

@@ -13,6 +13,7 @@ import {
 import {
   type AnswerJob,
   type AreaAnswer,
+  type AreaExtent,
   type AreaJob,
   type AreaReport,
   combinePaths,
@@ -151,7 +152,7 @@ async function tracePixels(
 }
 
 /** The box round all an area covers, 0–1 of its picture, as the render worker told it when it wrote the mask; null for one hardly there. */
-function sharesOf({ bounds, frame }: AreaReport): Rect | null {
+function sharesOf({ bounds, frame }: AreaExtent): Rect | null {
   return (
     bounds && {
       x: bounds.x / frame.width,
@@ -162,6 +163,19 @@ function sharesOf({ bounds, frame }: AreaReport): Rect | null {
   );
 }
 
+/** An area as the render worker is asked for it, the photo open there. */
+function areaAsked(
+  photoId: string,
+  job: AreaJob,
+  document?: Pick<PhotoDocument, 'steps' | 'groups'>,
+): AreaJob {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  // The worker draws on the photo's pixels, so it must have it open.
+  void renderEngine.open(photoId, photo.source.blob);
+  return withNoise({ ...photo, ...document }, job, photoSize(photo));
+}
+
 /** An area of a photo (of `document`, when not its own) drawn as a mask over its picture (a float TIFF) in the render worker; `keep`: the file is kept as an asset next. */
 export async function areaPixels(
   photoId: string,
@@ -169,15 +183,7 @@ export async function areaPixels(
   document?: Pick<PhotoDocument, 'steps' | 'groups'>,
   keep = false,
 ): Promise<AreaReport | null> {
-  const photo = usePhotoStore.getState().photos[photoId];
-  if (!photo) throw new Error(`There is no photo ${photoId}.`);
-  // The worker draws on the photo's pixels, so it must have it open.
-  void renderEngine.open(photoId, photo.source.blob);
-  return renderEngine.area(
-    photoId,
-    withNoise({ ...photo, ...document }, job, photoSize(photo)),
-    keep,
-  );
+  return renderEngine.area(photoId, areaAsked(photoId, job, document), keep);
 }
 
 /**
@@ -264,6 +270,11 @@ export function photoPorts(
       await computePhoto(id);
     }
   };
+  /** Where an area is and how much of the picture it covers, no file made of it. */
+  const measured = async (job: AreaJob) => {
+    await computed();
+    return renderEngine.areaMeasure(photoId, areaAsked(photoId, job, document));
+  };
   return {
     // The canvas at full size, as the document says (RT-184).
     frame: layerFrame(photo, document),
@@ -297,13 +308,11 @@ export function photoPorts(
       return areaAnswer(photoId, job);
     },
     async areaShare(job) {
-      await computed();
-      return (await areaPixels(photoId, job, document))?.share ?? 0;
+      return (await measured(job))?.share ?? 0;
     },
     async areaBounds(job) {
-      await computed();
-      const report = await areaPixels(photoId, job, document);
-      return report && sharesOf(report);
+      const at = await measured(job);
+      return at && sharesOf(at);
     },
     async faces(on) {
       await computed();

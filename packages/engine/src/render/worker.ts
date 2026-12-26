@@ -3,7 +3,7 @@ import type { AreaAnswer } from '../selection/answers';
 import { areaAnswer, handedOver } from './answers';
 import { areaBytes, areaEdgeBytes, edgeBuffers, leaveArea } from './area-bytes';
 import { setAsset } from './assets';
-import { areaFile, bake } from './bake';
+import { areaFile, areaMeasured, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
@@ -258,6 +258,13 @@ scope.onmessage = ({ data }) => {
         // After the run in progress, so its pixels can be used.
         await photo.queue;
         return areaFile(photo, data.area, data.keep);
+      });
+      break;
+    case 'area-measure':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        await photo.queue;
+        return areaMeasured(photo, data.area);
       });
       break;
     case 'area-mask':

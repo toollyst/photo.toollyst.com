@@ -1099,6 +1099,7 @@ export { MEMORY_PERCENT } from './render/memory-budget';
 export { type NoPart, partReaches } from './render/part-rules';
 export type {
   AreaDraw,
+  AreaExtent,
   AreaJob,
   AreaModifyJob,
   AreaReport,

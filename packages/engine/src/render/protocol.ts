@@ -183,14 +183,18 @@ export type PixelBytes = {
  * threshold), measured as the file was written so the window needn't read
  * the mask for it.
  */
-export type AreaReport = {
+export type AreaReport = AreaExtent & {
   blob: Blob;
+  /** What its pixels are held by in the worker, to say as it is kept (`asset`), so its file isn't read back. */
+  held?: number;
+};
+
+/** Where an area is on its picture, and how much of it that is. */
+export type AreaExtent = {
   frame: Size;
   bounds: PixelBox | null;
   /** How much of the frame it covers where a fill would draw (alpha over `FILLED`), 0–1. */
   share: number;
-  /** What its pixels are held by in the worker, to say as it is kept (`asset`), so its file isn't read back. */
-  held?: number;
 };
 
 /** A mask in memory, no file of it: a byte a pixel, 0 none of it, 255 all of it. */
@@ -474,6 +478,8 @@ export type WorkerRequest =
       area: AreaJob;
       keep?: boolean;
     }
+  /** Only measures it, no file made (`AreaExtent`); null when the area is empty. */
+  | { type: 'area-measure'; id: number; photoId: string; area: AreaJob }
   /**
    * The same as bytes, no file made (`MaskBytes`, handed over): what the
    * line round it is drawn from. `of`: by whom it is asked again and again

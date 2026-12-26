@@ -1,5 +1,6 @@
 import type { FloatSamples } from '../codecs/float-tiff';
 import { maskBounds } from '../core/mask-bounds';
+import type { Size } from '../core/types';
 import { FILLED } from '../layers/inpaint/parts';
 import type { PixelBox } from '../retouch/pixels';
 import {
@@ -20,10 +21,12 @@ import { closePicture, floatsOf, type Picture } from './gpu/picture';
 import type { KnownAnswers } from './kept-answer';
 import { asRun, pictureOf, tellFailed } from './look';
 import { keepInside } from './mask';
+import { readBands } from './mask-bytes';
 import { madeOf } from './model-answers';
 import { noiseSeen } from './noise';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type {
+  AreaExtent,
   AreaJob,
   AreaReport,
   BakeReply,
@@ -291,24 +294,48 @@ export async function areaFile(
   return report && keep ? { ...report, held: holdDrawn(mask) } : report;
 }
 
+/** Measures a mask's rows as they are read, RGBA. */
+function measuring({ width, height }: Size) {
+  let bounds: PixelBox | null = null;
+  let filled = 0;
+  return {
+    read(data: Uint8ClampedArray, top: number, rows: number) {
+      for (let i = 3; i < data.length; i += 4) if (data[i] > FILLED) filled++;
+      const band = maskBounds(data, width, rows);
+      if (!band) return;
+      const y = band.y + top;
+      bounds = bounds ? unionBox(bounds, { ...band, y }) : { ...band, y };
+    },
+    told: (): AreaExtent => ({
+      frame: { width, height },
+      bounds,
+      share: filled / (width * height),
+    }),
+  };
+}
+
+/** Where an area is and how much of its picture it covers, no file made of it (the `area-measure` request). */
+export async function areaMeasured(
+  photo: PhotoState,
+  area: AreaJob,
+): Promise<AreaExtent | null> {
+  const work: Work = { live: () => !photo.dropped, status: () => {} };
+  const mask = await areaMask(photo, area, work);
+  if (isEmptyMask(mask)) return null;
+  const { read, told } = measuring(mask);
+  readBands(mask, read);
+  return told();
+}
+
 /** An area's mask drawn over its whole picture as an asset's file; null when it is empty. */
 export async function areaReportOf(
   mask: OffscreenCanvas,
 ): Promise<AreaReport | null> {
   if (isEmptyMask(mask)) return null;
-  let bounds: PixelBox | null = null;
-  let filled = 0;
+  const { read, told } = measuring(mask);
   // A mask means one number a pixel: its alpha alone (RT-140).
-  const blob = await pixelFile(mask, 1, (data, top, rows) => {
-    for (let i = 3; i < data.length; i += 4) if (data[i] > FILLED) filled++;
-    const band = maskBounds(data, mask.width, rows);
-    if (!band) return;
-    const y = band.y + top;
-    bounds = bounds ? unionBox(bounds, { ...band, y }) : { ...band, y };
-  });
-  const { width, height } = mask;
-  const share = filled / (width * height);
-  return { blob, frame: { width, height }, bounds, share };
+  const blob = await pixelFile(mask, 1, read);
+  return { blob, ...told() };
 }
 
 /**
