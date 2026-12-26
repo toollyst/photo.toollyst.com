@@ -9,7 +9,7 @@ import type {
   WorkerMessage,
 } from '../../src/render/protocol';
 import { run } from '../../src/render/run';
-import { noteSeen } from '../../src/render/screen';
+import { cameMore, noteSeen } from '../../src/render/screen';
 import {
   type PhotoState,
   photos,
@@ -333,6 +333,27 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
     await later(8);
     expect(parts().map(sizeOf)).toEqual(['2000x1600']);
     expect(parts()[0].piece).toBeUndefined();
+  });
+
+  it('is drawn again as more of a long layer comes, what is round the middle to its end each time', async () => {
+    const { photo, send, shows, parts, told, heard } = opened();
+    await send(steps(10, 20));
+    shows();
+    await later(5);
+    void send(steps(10, 21), 5000);
+    await later(10);
+    told.length = 0;
+    const tile = { x: 900, y: 600, width: 512, height: 512 };
+    // Another tile comes while what is round the middle is drawn.
+    heard.part = () => {
+      if (parts().length === 2) cameMore(photo, tile);
+    };
+    cameMore(photo, tile);
+    await later(40);
+    expect(parts().map(isMiddle)).toEqual(
+      Array.from({ length: 10 }, (_, i) => i % 5 === 0),
+    );
+    expect(parts().filter(({ piece }) => piece?.last)).toHaveLength(2);
   });
 
   it('leaves out what is round the middle for a download that waits', async () => {
