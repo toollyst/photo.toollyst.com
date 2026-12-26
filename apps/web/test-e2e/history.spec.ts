@@ -323,6 +323,53 @@ for (const { path, lines } of [
   });
 }
 
+for (const { path, lines } of [
+  {
+    path: '/',
+    lines: [
+      'Reset crop',
+      'Crop',
+      'Reset crop',
+      'Straighten 0 → 3°',
+      'Crop',
+      'As opened',
+    ],
+  },
+  {
+    path: '/ko',
+    lines: [
+      '자르기 초기화',
+      '자르기',
+      '자르기 초기화',
+      '수평 맞추기 0 → 3°',
+      '자르기',
+      '연 때',
+    ],
+  },
+]) {
+  test(`says a crop was started over, leveled with it or not (${path})`, async ({
+    page,
+  }) => {
+    await open(page, path);
+    await openHistory(page);
+    await page.keyboard.press('c');
+    const { column } = ui(page);
+    const press = (name: RegExp) =>
+      column.getByRole('button', { name }).click();
+    const ruler = column.getByRole('slider', {
+      name: /^(Straighten|수평 맞추기)$/,
+    });
+    await press(/^(Square|정사각형)$/);
+    for (let i = 0; i < 3; i++) await ruler.press('ArrowRight');
+    await expect(ruler).toHaveAttribute('aria-valuenow', '3');
+    await press(/^(Start over|처음으로)$/);
+    await expect(ruler).toHaveAttribute('aria-valuenow', '0');
+    await page.locator('[data-crop-handle="0"]').press('Shift+ArrowRight');
+    await press(/^(Start over|처음으로)$/);
+    await expect.poll(() => said(page)).toEqual(lines);
+  });
+}
+
 test('is in Korean', async ({ page }) => {
   await open(page, '/ko');
   await fill(page, '노출', 35);

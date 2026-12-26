@@ -168,12 +168,12 @@ function touchedOf({ label, before, after }: Edited): Touched | null {
       !sameKept(before, after);
     return all.length === 1 && !more ? all[0] : null;
   }
-  // The photo moved: what is laid over it only went with it, and its crop
-  // with a turn of the photo under it (`keepFrame`).
+  // The photo moved: what is laid over it only went with it, and a crop that
+  // is still there with a turn of the photo under it (`keepFrame`).
   const canvas = all.filter(({ step }) => stepZone(step) === 'canvas');
   const turned = canvas.some(({ step }) => step.toolId === TURN_TOOL);
   const things = turned
-    ? canvas.filter(({ step }) => step.toolId !== CROP_TOOL)
+    ? canvas.filter(({ step, after }) => step.toolId !== CROP_TOOL || !after)
     : canvas.length
       ? canvas
       : all;
@@ -191,6 +191,8 @@ function valueWords(entry: Edited, { t, own }: Said): string | null {
   if (entry.label.startsWith('Add ') && entry.label !== `Add ${tool.name}`) {
     return null;
   }
+  // A crop taken off: its name alone is what putting one on is called.
+  if (toolId === CROP_TOOL && !after) return null;
   const photo = after ? entry.after : entry.before;
   // A crop, a turn or a size: the photo's, but no value of its panel.
   const onCanvas = stepZone(step) === 'canvas' && !photoSideRank(step);

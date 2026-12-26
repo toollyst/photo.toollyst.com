@@ -16,6 +16,7 @@ import {
   setCrop,
   setToolProp,
   settleOn,
+  startCropOver,
   startOver,
   straightenAlong,
   straightenTo,
@@ -161,6 +162,21 @@ describe('a line of the history', () => {
       SOURCE,
     );
     expect(said(EMPTY, along)).toBe('Straighten 0 → −2°');
+  });
+
+  it('says a crop was taken back, alone or with how the photo was leveled', () => {
+    const area = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 };
+    const made = (photo: PhotoDocument, edit: Edit<string> | null) =>
+      settleOn(photo, edit as Edit<string>, SOURCE);
+    for (const aspect of ['free', '4:5']) {
+      const cropped = made(EMPTY, setCrop(EMPTY, { area, aspect }));
+      expect(said(cropped, startCropOver(cropped))).toBe('Reset crop');
+      const both = made(cropped, straightenTo(cropped, { angle: 3 }));
+      expect(said(both, startCropOver(both))).toBe('Reset crop');
+    }
+    // Leveled alone, it is its angle that went back.
+    const leveled = made(EMPTY, straightenTo(EMPTY, { angle: 3 }));
+    expect(said(leveled, startCropOver(leveled))).toBe('Straighten 3 → 0°');
   });
 
   it('says a page was added, not how large the canvas grew for it', () => {
