@@ -40,6 +40,7 @@ export const border = defineLayer({
       visible: (values) => values.mode === 'aspect',
     }),
     bottom: prop.number({
+      of: 'short',
       label: 'Extra at the bottom',
       hint: 'More space below the photo, like a Polaroid.',
       default: 0,

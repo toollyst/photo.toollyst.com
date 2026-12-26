@@ -121,6 +121,22 @@ const LENGTHS: Record<
     kind: 'shape',
     values: { placement: AROUND, strokeWidth: 60 },
   },
+  'the strokes and offsets of a shape’s look (100%)': {
+    kind: 'shape',
+    values: {
+      placement: AROUND,
+      appearance: [
+        { type: 'stroke', color: '#0000ff', width: 30, dashes: [20, 17] },
+        { type: 'fill', color: '#ff0000', behind: true, x: 16, y: 18 },
+        {
+          type: 'stroke',
+          color: '#00ff00',
+          width: 16,
+          effects: [{ type: 'offset', amount: 20 }],
+        },
+      ],
+    },
+  },
   'a pattern filling a shape (100%)': {
     kind: 'shape',
     values: { placement: AROUND, fillStyle: 'pattern', fillPatternSize: 43 },
@@ -169,6 +185,22 @@ for (const [name, { kind, values, off = 1, edge }] of Object.entries(LENGTHS)) {
     expect(await offItself(page)).toBe(0);
   });
 }
+
+test('a border: cropped small, as wide as it was', async ({ page }) => {
+  await start(page);
+  await openImage(page, waves);
+  // 80 px round it, and 160 more under it.
+  await addLayer(page, 'layer:border', { size: 10, bottom: 20 });
+  const sizeOf = async () => {
+    const { width, height } = await output(page);
+    return [width, height];
+  };
+  expect(await sizeOf()).toEqual([WIDE + 160, HIGH + 160 + 160]);
+  const cropped = await crop(page);
+  expect(await sizeOf()).toEqual([180 + 160, 120 + 160 + 160]);
+  await remove(page, cropped);
+  expect(await sizeOf()).toEqual([WIDE + 160, HIGH + 160 + 160]);
+});
 
 /** A layer's effects, each larger on what is left than it may be given (10–24%). */
 const STYLES: Record<string, Record<string, unknown>> = {
