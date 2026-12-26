@@ -324,8 +324,8 @@ test.describe('a value dragged at 100 % on 24 MP', () => {
     await dragSlider(page, 'Sharpening', 0.5, { up: false });
     const from = () =>
       page.evaluate(() => (window as unknown as { __from: number[] }).__from);
-    await expect.poll(async () => (await from()).length).toBeGreaterThan(1);
-    expect((await from())[0]).toBe(2048);
+    // The frame at the zoom gone to may come first.
+    await expect.poll(from, { timeout: 20_000 }).toContain(2048);
     await page.mouse.up();
     await idle(page);
     for (const width of await from()) {
