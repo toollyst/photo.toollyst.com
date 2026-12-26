@@ -188,7 +188,7 @@ function alphaOf(canvas: OffscreenCanvas): Alpha {
 }
 
 /** One byte a pixel as a black mask canvas. */
-function canvasOf({ data, width, height }: Mask): OffscreenCanvas {
+export function canvasOf({ data, width, height }: Mask): OffscreenCanvas {
   const [canvas, context] = createCanvas(width, height);
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let p = 0; p < data.length; p++) rgba[p * 4 + 3] = data[p];
@@ -898,15 +898,49 @@ function areaNamed(parts: AreaDraw['parts']): string | null {
     : null;
 }
 
+/**
+ * The area as it is first there: a canvas, or bytes where its edge was
+ * worked out (`edge`), or is refined on it by now (`first`: the mask before
+ * that, which nobody has asked to draw).
+ */
+export async function areaMade(
+  area: AreaDraw,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<
+  | { canvas: OffscreenCanvas; bytes?: undefined }
+  | { bytes: Mask; from: 'edge' | 'first' }
+> {
+  const edge = await refinedArea(area, picture, sources);
+  if (edge) return { bytes: edge, from: 'edge' };
+  const { parts, modify = [], feather, invert } = area;
+  const { width, height } = picture;
+  const first =
+    sources.picture && !feather && !invert
+      ? edges.firstOf(edgeName({ ...area, parts, modify }, {}, sources.picture))
+      : null;
+  return first
+    ? { bytes: { width, height, data: first }, from: 'first' }
+    : { canvas: await plainCanvas(area, picture, sources) };
+}
+
 /** The area as a mask the size of `picture`: opaque where it is. */
 export async function areaCanvas(
   area: AreaDraw,
   picture: ImageBitmap,
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
-  const { width, height } = picture;
   const edge = await refinedArea(area, picture, sources);
-  if (edge) return canvasOf(edge);
+  return edge ? canvasOf(edge) : plainCanvas(area, picture, sources);
+}
+
+/** An area with no edge refined last (`areaCanvas`). */
+async function plainCanvas(
+  area: AreaDraw,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<OffscreenCanvas> {
+  const { width, height } = picture;
   const [first, more] = area.parts;
   let canvas: OffscreenCanvas;
   if (first?.op === 'add' && !more && first.shape.kind !== 'paint') {
@@ -928,13 +962,4 @@ export async function areaCanvas(
     (100 * featherInPixels(area.feather, picture)) / short,
     area.invert,
   );
-}
-
-/** Whether any pixel of the mask is (even a little) in the area. */
-export function isEmptyMask(canvas: OffscreenCanvas): boolean {
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Canvas is not available.');
-  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-  for (let i = 3; i < data.length; i += 4) if (data[i]) return false;
-  return true;
 }

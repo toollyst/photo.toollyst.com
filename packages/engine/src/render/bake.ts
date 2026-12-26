@@ -1,5 +1,5 @@
 import type { FloatSamples } from '../codecs/float-tiff';
-import { maskBounds } from '../core/mask-bounds';
+import { BOUNDS_ABOVE, BYTE_SHARES, maskBand } from '../core/mask-bounds';
 import type { Size } from '../core/types';
 import { FILLED } from '../layers/inpaint/parts';
 import type { PixelBox } from '../retouch/pixels';
@@ -9,10 +9,11 @@ import {
   areaAlpha,
   areaCanvas,
   areaEdge,
-  isEmptyMask,
+  areaMade,
+  canvasOf,
 } from './area';
 import { noiseIn } from './area-edge';
-import { holdDrawn } from './assets';
+import { holdDrawn, holdPicture } from './assets';
 import { reading } from './cache';
 import { cutToDrawn, grownBox } from './drawn';
 import { writePixelFile } from './files';
@@ -112,6 +113,19 @@ export async function onUnder<T>(
 /** The share of the frame the smallest cut takes, so its box never grows. */
 const MIN_CUT = 0.01;
 
+/** Takes a band's bytes as they are read (RGBA), `top` its first row, and gives what goes in the file in `out`. */
+type BandRead = (
+  data: Uint8ClampedArray,
+  top: number,
+  rows: number,
+  out: Float32Array,
+) => void;
+
+/** All four of a pixel: the 8-bit engine's, at 32 bits. */
+const EACH: BandRead = (data, _top, _rows, out) => {
+  for (let i = 0; i < out.length; i++) out[i] = BYTE_SHARES[data[i]];
+};
+
 /**
  * A canvas's pixels as an asset's file: a float TIFF, written by the file
  * workers (`files.ts`), a band at a time read off the canvas. RGBA, or a
@@ -120,22 +134,15 @@ const MIN_CUT = 0.01;
 function pixelFile(
   canvas: OffscreenCanvas,
   samples: FloatSamples = 4,
-  /** Sees each band's bytes as they are read (RGBA), `top` its first row. */
-  seen?: (data: Uint8ClampedArray, top: number, rows: number) => void,
+  read: BandRead = EACH,
 ): Promise<Blob> {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This device can’t draw a canvas.');
   const { width, height } = canvas;
   return writePixelFile({ width, height, samples }, (top, rows) => {
     const { data } = context.getImageData(0, top, width, rows);
-    seen?.(data, top, rows);
     const out = new Float32Array(width * rows * samples);
-    // Each byte / 255, as `floatsOfBytes`: the 8-bit engine's, at 32 bits.
-    if (samples === 4) {
-      for (let i = 0; i < out.length; i++) out[i] = data[i] / 255;
-    } else {
-      for (let p = 0; p < out.length; p++) out[p] = data[p * 4 + 3] / 255;
-    }
+    read(data, top, rows, out);
     return out;
   });
 }
@@ -291,28 +298,74 @@ export async function areaFile(
   keep = false,
 ): Promise<AreaReport | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
-  const mask = await areaMask(photo, area, work);
-  const report = await areaReportOf(mask);
-  return report && keep ? { ...report, held: holdDrawn(mask) } : report;
+  const made = await onArea(photo, area, work, (picture, sources) =>
+    areaMade(area, picture, sources),
+  );
+  if (!made.bytes) {
+    const report = await areaReportOf(made.canvas);
+    return report && keep
+      ? { ...report, held: holdDrawn(made.canvas) }
+      : report;
+  }
+  const report = await reportOfBytes(made.bytes);
+  // One with an edge refined on it is kept beside that, which is what is drawn.
+  return report && keep && made.from === 'edge'
+    ? {
+        ...report,
+        held: holdPicture(canvasOf(made.bytes).transferToImageBitmap()),
+      }
+    : report;
 }
 
-/** Measures a mask's rows as they are read, RGBA. */
-function measuring({ width, height }: Size) {
+/** `areaReportOf` for a mask that is bytes already. */
+async function reportOfBytes({
+  data,
+  width,
+  height,
+}: {
+  data: Uint8Array | Uint8ClampedArray;
+} & Size): Promise<AreaReport | null> {
+  const { read, told } = measuring({ width, height }, 1);
+  const blob = await writePixelFile(
+    { width, height, samples: 1 },
+    (top, rows) => {
+      const out = new Float32Array(width * rows);
+      read(data.subarray(top * width, (top + rows) * width), top, rows, out);
+      return out;
+    },
+  );
+  const extent = told();
+  return extent && { blob, ...extent };
+}
+
+/** Measures a mask's rows as they are read (`maskBand`), RGBA or its alphas alone (`stride` 1); `out` is given their alphas. */
+function measuring({ width, height }: Size, stride: 1 | 4 = 4) {
   let bounds: PixelBox | null = null;
   let filled = 0;
+  let empty = true;
   return {
-    read(data: Uint8ClampedArray, top: number, rows: number) {
-      for (let i = 3; i < data.length; i += 4) if (data[i] > FILLED) filled++;
-      const band = maskBounds(data, width, rows);
-      if (!band) return;
-      const y = band.y + top;
-      bounds = bounds ? unionBox(bounds, { ...band, y }) : { ...band, y };
+    read(
+      data: Uint8ClampedArray | Uint8Array,
+      top: number,
+      rows: number,
+      out?: Float32Array,
+    ) {
+      const band = maskBand(data, width, rows, FILLED, out, stride);
+      filled += band.filled;
+      empty &&= band.empty;
+      if (!band.bounds) return;
+      const at = { ...band.bounds, y: band.bounds.y + top };
+      bounds = bounds ? unionBox(bounds, at) : at;
     },
-    told: (): AreaExtent => ({
-      frame: { width, height },
-      bounds,
-      share: filled / (width * height),
-    }),
+    /** Null when nothing is in it, not even a little. */
+    told: (): AreaExtent | null =>
+      empty
+        ? null
+        : {
+            frame: { width, height },
+            bounds,
+            share: filled / (width * height),
+          },
   };
 }
 
@@ -323,9 +376,8 @@ export async function areaMeasured(
 ): Promise<AreaExtent | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
   const mask = await areaMask(photo, area, work);
-  if (isEmptyMask(mask)) return null;
   const { read, told } = measuring(mask);
-  readBands(mask, read);
+  readBands(mask, (data, top, rows) => read(data, top, rows));
   return told();
 }
 
@@ -333,18 +385,12 @@ export async function areaMeasured(
 export async function areaReportOf(
   mask: OffscreenCanvas,
 ): Promise<AreaReport | null> {
-  if (isEmptyMask(mask)) return null;
   const { read, told } = measuring(mask);
   // A mask means one number a pixel: its alpha alone (RT-140).
   const blob = await pixelFile(mask, 1, read);
-  return { blob, ...told() };
+  const extent = told();
+  return extent && { blob, ...extent };
 }
-
-/**
- * The alpha a mask's bounds count from: `maskBounds`'s, a byte over 8 (a
- * level rounds to 9 from 8.5 up).
- */
-const BOUNDS_ABOVE = 8.5 / 255;
 
 /**
  * `areaReportOf` for the GPU engine's mask (a picture whose alpha is the
@@ -360,7 +406,7 @@ export async function areaFileOfMask(
   const drawn = await drawnBoxOf(device, mask);
   if (!drawn) return null;
   const { width, height } = mask;
-  const bounds = await drawnBoxOf(device, mask, BOUNDS_ABOVE);
+  const bounds = await drawnBoxOf(device, mask, (BOUNDS_ABOVE + 0.5) / 255);
   let filled = 0;
   const blob = await writePixelFile(
     { width, height, samples: 1 },

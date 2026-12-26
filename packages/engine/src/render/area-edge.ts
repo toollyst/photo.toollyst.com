@@ -107,6 +107,11 @@ class Edges {
     return turn;
   }
 
+  /** The mask the work called `name` is on, while that is kept. */
+  firstOf(name: string): Uint8Array | Uint8ClampedArray | null {
+    return this.kept.find((each) => each.name === name)?.work.first ?? null;
+  }
+
   /** Bytes they take. */
   get bytes(): number {
     let bytes = 0;

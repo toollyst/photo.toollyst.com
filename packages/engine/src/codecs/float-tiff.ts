@@ -139,6 +139,54 @@ function tileOf(
   return out;
 }
 
+/** The one word a tile is made of; null when there are more. */
+function flatWord(
+  words: Uint32Array,
+  width: number,
+  rows: number,
+  samples: number,
+  left: number,
+): number | null {
+  const count = Math.min(TILE, width - left) * samples;
+  const word = words[left * samples];
+  for (let y = 0; y < rows; y++) {
+    const from = (y * width + left) * samples;
+    for (let i = from; i < from + count; i++) {
+      if (words[i] !== word) return null;
+    }
+  }
+  return word;
+}
+
+/** Tiles of one word, deflated: a mask is mostly those, all in or all out. */
+const flat = new Map<string, Promise<Uint8Array>>();
+/** Of how many words and sizes they are kept. */
+const MOST_FLAT = 16;
+
+async function deflatedTile(
+  words: Uint32Array,
+  width: number,
+  rows: number,
+  samples: number,
+  left: number,
+): Promise<Uint8Array> {
+  const made = () => deflate(tileOf(words, width, rows, samples, left));
+  const word = flatWord(words, width, rows, samples, left);
+  if (word === null) return made();
+  // Past the picture's edge a tile is zeros: one of zeros is, whatever its size.
+  const size = word === 0 ? '' : ` ${Math.min(TILE, width - left)}x${rows}`;
+  const key = `${samples} ${word}${size}`;
+  let kept = flat.get(key);
+  if (!kept) {
+    if (flat.size >= MOST_FLAT) flat.clear();
+    kept = made();
+    flat.set(key, kept);
+    kept.catch(() => flat.delete(key));
+  }
+  // Its own bytes: they are handed over to another thread.
+  return (await kept).slice();
+}
+
 /**
  * One band's tiles as they go in the file, left to right: predicted and
  * deflated. `band` is the band's `rows` rows of floats, `width` × `samples`
@@ -155,7 +203,7 @@ export async function deflateBand(
   }
   const words = new Uint32Array(band.buffer, band.byteOffset, band.length);
   return inTurn(Math.ceil(width / TILE), (k) =>
-    deflate(tileOf(words, width, rows, samples, k * TILE)),
+    deflatedTile(words, width, rows, samples, k * TILE),
   );
 }
 

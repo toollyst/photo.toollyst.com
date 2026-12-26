@@ -182,7 +182,7 @@ export type PixelBytes = {
 /**
  * An area drawn as a mask over its whole picture, opaque where it is: a
  * float TIFF (`codecs/float-tiff.ts`), and the box of the pixels it covers
- * (`maskBounds`, in the frame's pixels; null when none is over its
+ * (`maskBand`, in the frame's pixels; null when none is over its
  * threshold), measured as the file was written so the window needn't read
  * the mask for it.
  */

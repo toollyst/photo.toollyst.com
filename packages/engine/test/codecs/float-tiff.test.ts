@@ -306,6 +306,32 @@ describe('float TIFF', () => {
 });
 
 describe('a mask as a float TIFF', () => {
+  it('has its flat tiles as any other is, each its own bytes to hand over', async () => {
+    // Two and a bit tiles across: all in, all out, and a cut one all in.
+    const [width, rows] = [600, 256];
+    const band = Float32Array.from({ length: width * rows }, (_, i) => {
+      const x = i % width;
+      return x >= 256 && x < 512 ? 0 : 1;
+    });
+    const read = async (tiles: Uint8Array[]) =>
+      (
+        await readFloatTiff(
+          assembleFloatTiff({ width, height: rows, samples: 1 }, tiles),
+        )
+      ).data;
+    const first = await deflateBand(band, width, rows, 1);
+    expect(await read(first)).toEqual(band);
+    const again = await deflateBand(band, width, rows, 1);
+    expect(again).toEqual(first);
+    // Handed over, one is gone from here; the next still has them.
+    for (const { buffer } of again)
+      structuredClone(buffer, { transfer: [buffer] });
+    expect(await deflateBand(band, width, rows, 1)).toEqual(first);
+    // One pixel off a flat tile is no flat tile.
+    band[300] = 0.5;
+    expect(await read(await deflateBand(band, width, rows, 1))).toEqual(band);
+  });
+
   it('is one 32-bit float a pixel, gray, floating-point predictor, Deflate, no alpha', async () => {
     const tags = await tagsOf(
       await writeFloatTiff({

@@ -112,7 +112,11 @@ export function holdDrawn(mask: OffscreenCanvas): number {
   context.globalCompositeOperation = 'source-in';
   context.fillStyle = '#000';
   context.fillRect(0, 0, width, height);
-  const bitmap = canvas.transferToImageBitmap();
+  return holdPicture(canvas.transferToImageBitmap());
+}
+
+/** The same for one that is black where it is already, and nobody else's. */
+export function holdPicture(bitmap: ImageBitmap): number {
   drawnCount += 1;
   drawn.set(drawnCount, bitmap);
   for (const [number, old] of drawn) {
