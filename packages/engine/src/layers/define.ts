@@ -312,6 +312,14 @@ export type RenderContext = {
    */
   photo: (photoId: string) => ImageBitmap | null;
   /**
+   * Where another photo's own picture lies on that result: places (0–1) on
+   * the one to places on the other, and how large that is. Null when only
+   * drawing tells.
+   */
+  photoLies?: (
+    photoId: string,
+  ) => { map: LayerScene['map']; size: Size } | null;
+  /**
    * Pixels kept apart from the steps (an asset), decoded, or null when this
    * worker has none by that id. Draw them right away, before another await.
    */

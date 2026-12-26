@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
+import { FROM_PROPS, PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
 
 export const clone = defineLayer({
   kind: 'clone',
@@ -15,10 +15,12 @@ export const clone = defineLayer({
     strokes: prop.strokes({
       label: 'Strokes',
       holds: ['source'],
+      copiesFrom: 'photos',
       hint: 'Each stroke copies from the point it was sampled at, keeping the same offset.',
       default: [],
     }),
     sample: SAMPLE_PROP,
+    ...FROM_PROPS,
     ...PLANE_PROPS,
   },
 });

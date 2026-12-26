@@ -34,6 +34,20 @@ export const photosRead = (steps: readonly Step[]): string[] => [
 ];
 
 /**
+ * Layers that are nothing without the very photo they name: what Match
+ * color takes its colors from, and what strokes were copied from.
+ */
+const HOLD: ReadonlySet<string> = new Set([
+  'layer:match',
+  'layer:clone',
+  'layer:heal',
+]);
+
+/** The photos those layers read, hidden ones' too, once each: opened with the work, and kept while it is open. */
+export const photosHeld = (steps: readonly Step[]): string[] =>
+  photosRead(steps.filter(({ toolId }) => HOLD.has(toolId)));
+
+/**
  * The step reading the photos `to` names in place of those it reads (by
  * id); the same step when none changes.
  */

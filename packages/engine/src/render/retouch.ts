@@ -1,6 +1,14 @@
-import type { Stroke } from '../core/types';
+import type { Affine } from '../core/affine';
+import type { Size, Stroke } from '../core/types';
 import type { RenderContext } from '../layers/define';
-import { cloneSourceMover } from '../retouch/clone-source';
+import {
+  copiedThrough,
+  type FromPhoto,
+  isShift,
+  type Lay,
+  landsFrom,
+  layOf,
+} from '../retouch/copied-through';
 import { CLEAR, clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
 import {
   isFlatPlane,
@@ -8,7 +16,6 @@ import {
   planeSources,
   readAt,
   sourcesBox,
-  sourcesIn,
 } from '../retouch/plane';
 import { strokeBounds, strokeShift } from '../retouch/strokes';
 import { createCanvas } from './canvas';
@@ -81,11 +88,51 @@ export function strokeCoverage(
   return canvas;
 }
 
+/** `was` (the pixels of `at`) as `go` lands it in `box`, larger or turned: as smooth as the canvas makes it at any size. */
+export function landedIn(
+  was: Pixels,
+  at: { x: number; y: number },
+  box: PixelBox,
+  [a, b, c, d, e, f]: Readonly<Affine>,
+): Pixels {
+  const from = canvasOf(was);
+  const [canvas, ctx] = createCanvas(box.width, box.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.setTransform(a, b, c, d, e - box.x, f - box.y);
+  ctx.drawImage(from, at.x, at.y);
+  const { data } = ctx.getImageData(0, 0, box.width, box.height);
+  from.width = 0;
+  canvas.width = 0;
+  return { width: box.width, height: box.height, data };
+}
+
 export const moved = (box: PixelBox, by: { dx: number; dy: number }) => ({
   ...box,
   x: box.x + by.dx,
   y: box.y + by.dy,
 });
+
+const shortSide = ({ width, height }: Size) => Math.min(width, height);
+
+/** Another photo as strokes on `picture` copy from it: `now` is how it lies on its canvas. */
+function otherOf(
+  other: ImageBitmap,
+  picture: Size,
+  { photoSize = 100, photoLay }: { photoSize?: number; photoLay?: string },
+  now: Lay | null,
+): Other {
+  const was = layOf(photoLay);
+  const size = was && now ? was.size : other;
+  const scale = ((photoSize / 100) * shortSide(picture)) / shortSide(size);
+  return {
+    picture: other,
+    size,
+    // As many pixels, where it is as good as that.
+    scale: Math.abs(scale - 1) < 1e-6 ? 1 : scale,
+    was,
+    now,
+  };
+}
 
 /**
  * A retouching layer (`kind`, its spec's `schema`) painting `strokes`
@@ -97,14 +144,27 @@ export const moved = (box: PixelBox, by: { dx: number; dy: number }) => ({
 export function retouching(
   kind: string,
   schema: Record<string, unknown>,
-  props: Record<string, unknown> & { strokes: Stroke[]; sample: string },
+  props: Record<string, unknown> & {
+    strokes: Stroke[];
+    sample: string;
+    photos?: readonly string[];
+    photoSize?: number;
+    photoLay?: string;
+  },
   input: ImageBitmap,
   context: RenderContext,
 ) {
   const { width, height } = input;
-  const reads = `${pictureKey(input)} ${
-    props.sample === 'all' ? pictureKey(context.under) : ''
-  }`;
+  const [from] = props.photos ?? [];
+  const other = from ? context.photo(from) : null;
+  if (from && !other) {
+    throw new Error('The photo these strokes were copied from can’t be found.');
+  }
+  const reads = [
+    pictureKey(input),
+    props.sample === 'all' ? pictureKey(context.under) : '',
+    ...(from ? [pictureKey(other)] : []),
+  ].join(' ');
   const keys = strokeKeys(
     `${kind} ${width}x${height} ${settingsKey(schema, props, 'strokes')} ${reads}`,
     props.strokes,
@@ -116,6 +176,7 @@ export function retouching(
     height,
     start,
     context.uncropped,
+    other && otherOf(other, input, props, context.photoLies?.(from) ?? null),
   );
   return {
     retouch,
@@ -124,6 +185,9 @@ export function retouching(
   };
 }
 
+/** Another photo the strokes copy from, and its pixels. */
+type Other = FromPhoto & { picture: ImageBitmap };
+
 /** The canvas retouching paints on, and the picture it reads. */
 export class Retouch {
   readonly out: OffscreenCanvas;
@@ -131,7 +195,8 @@ export class Retouch {
 
   /**
    * With `on`, it paints on that canvas (the strokes so far on it). With
-   * `uncropped`, a source past the picture's edges is read from that.
+   * `uncropped`, a source past the picture's edges is read from that. With
+   * `other`, what is copied is that photo's.
    */
   constructor(
     private readonly picture: CanvasImageSource,
@@ -142,6 +207,7 @@ export class Retouch {
       context: OffscreenCanvasRenderingContext2D;
     },
     private readonly uncropped?: RenderContext['uncropped'],
+    private readonly other?: Other | null,
   ) {
     [this.out, this.ctx] = on
       ? [on.canvas, on.context]
@@ -193,28 +259,52 @@ export class Retouch {
     );
   }
 
+  /** What of another photo lands in `box`, as `go` takes it there. */
+  private copiedFrom({ picture }: Other, go: Affine, box: PixelBox): Pixels {
+    const read = (from: PixelBox): Pixels => {
+      const [canvas, ctx] = createCanvas(from.width, from.height);
+      ctx.drawImage(picture, -from.x, -from.y);
+      const { data } = ctx.getImageData(0, 0, from.width, from.height);
+      canvas.width = 0;
+      return { width: from.width, height: from.height, data };
+    };
+    if (isShift(go))
+      return read({ ...box, x: box.x - go[4], y: box.y - go[5] });
+    const from = landsFrom(box, go, picture);
+    return from
+      ? landedIn(read(from), from, box, go)
+      : read({ ...box, x: -box.width, y: -box.height });
+  }
+
   /**
    * What a copying stroke brings to `box`: the picture shifted by its
-   * source's offset, or on a plane (Vanishing Point) read along it. Null
-   * for a stroke without a source.
+   * source's offset, made larger, turned and mirrored about its source
+   * (Clone Source), or on a plane (Vanishing Point) read along it; from
+   * another photo when the layer copies from one. Null for a stroke
+   * without a source.
    */
   async copied(
     stroke: Stroke,
     box: PixelBox,
     plane: PlaneEdges,
   ): Promise<Pixels | null> {
-    const turned = isFlatPlane(plane)
-      ? cloneSourceMover(stroke, this.width, this.height)
-      : null;
-    if (isFlatPlane(plane) && !turned) {
-      const shift = strokeShift(stroke, this.width, this.height);
-      return shift ? this.readPast(moved(box, shift)) : null;
+    const { width, height, other } = this;
+    if (other) {
+      const go = copiedThrough(stroke, this, other);
+      return go && this.copiedFrom(other, go, box);
     }
-    const sources = turned
-      ? sourcesIn(box, turned)
-      : planeSources(stroke, plane, box, this.width, this.height);
+    if (isFlatPlane(plane)) {
+      if (!stroke.fromTransform) {
+        const shift = strokeShift(stroke, width, height);
+        return shift ? this.readPast(moved(box, shift)) : null;
+      }
+      const go = copiedThrough(stroke, this);
+      const from = go && landsFrom(box, go, this);
+      return from ? landedIn(await this.readPast(from), from, box, go) : null;
+    }
+    const sources = planeSources(stroke, plane, box, width, height);
     if (!sources) return null;
-    const from = sourcesBox(sources, this.width, this.height);
+    const from = sourcesBox(sources, width, height);
     if (!from) return null;
     return readAt(this.read(from), from, sources, box);
   }

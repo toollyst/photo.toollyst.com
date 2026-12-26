@@ -1,8 +1,9 @@
-import { type Affine, IDENTITY_AFFINE } from '../core/affine';
+import { type Affine, IDENTITY_AFFINE, invertAffine } from '../core/affine';
 import { paintStrokes } from '../core/paint-strokes';
 import type { Rect, Size, Stroke, ToneMode, ToneRange } from '../core/types';
 import { EDGE, FAINT } from '../layers/heal/reach';
 import type { EdgeView } from '../selection/edge';
+import { copiedThrough } from './copied-through';
 import {
   boxThrough,
   layLight,
@@ -16,6 +17,7 @@ import {
 } from './lifted';
 import { healPatch } from './membrane';
 import type { PixelBox, Pixels } from './pixels';
+import { isFlatPlane, type PlaneEdges, strokeMover } from './plane';
 import { strokeBounds, strokeShift } from './strokes';
 import { toneBrush } from './tone';
 
@@ -27,11 +29,20 @@ import { toneBrush } from './tone';
  * laid until the photo is drawn with them (`docs/build/items/S-30.md`).
  */
 
+/** Another photo a stroke copies from: its picture, of whatever size there is, and how large the photo is. */
+export type OtherOnScreen = {
+  picture: ImageBitmap | OffscreenCanvas;
+  size: Size;
+};
+
+/** What a stroke copies, where it isn't straight across this photo: from another, or along a plane of this one. */
+type Copies = { other?: OtherOnScreen; plane?: PlaneEdges };
+
 /** How a stroke shows. */
 export type StrokeLook =
   /** The picture from where it copies; `heal`: its color met where it is laid. */
-  | { kind: 'copy' }
-  | { kind: 'heal' }
+  | ({ kind: 'copy' } & Copies)
+  | ({ kind: 'heal' } & Copies)
   | { kind: 'tone'; tone: ToneMode; range: ToneRange }
   /** Another picture of the whole photo, through the brush. */
   | { kind: 'picture'; picture: ImageBitmap | OffscreenCanvas }
@@ -117,6 +128,9 @@ const TAIL = 4;
 const FADED = 3.5;
 /** The lines where something is yet to be filled: so far apart, so wide, in pixels of the screen. */
 const HATCH = { apart: 11, wide: 1.5 };
+
+/** A plane is drawn in squares this wide, in pixels of the screen, each as flat as it is in its middle. */
+const FLAT = 24;
 
 /** What is drawn once for many places is no larger than so many pixels. */
 const LARGEST = 4096 ** 2;
@@ -738,12 +752,99 @@ export class OnScreen {
     context.restore();
   }
 
-  /** How far the picture is moved for a stroke to have what it copies under it, in pixels of the screen; null when it copies none. */
-  private shiftOf(stroke: Stroke): { x: number; y: number } | null {
-    const { view, size } = this.scene;
-    if (stroke.fromTransform) return null;
+  /**
+   * Draws what a stroke copies where it goes, on a canvas whose corner is
+   * the stage's: straight across the photo, made larger or turned, from
+   * another photo, or along a plane, where `part` is. Null when it copies
+   * nothing that is there.
+   */
+  private copyOf({
+    stroke,
+    look,
+  }: Pick<StrokeOnScreen, 'stroke' | 'look'>):
+    | ((context: OffscreenCanvasRenderingContext2D, part: Rect) => void)
+    | null {
+    if (look.kind !== 'copy' && look.kind !== 'heal') return null;
+    const { view, size, base } = this.scene;
+    const { other, plane } = look;
+    if (other) {
+      const go = copiedThrough(stroke, size, { size: other.size, scale: 1 });
+      if (!go) return null;
+      return (context) => {
+        const { width, height } = other.size;
+        context.save();
+        context.translate(view.left, view.top);
+        context.scale(view.scaleX, view.scaleY);
+        context.transform(...go);
+        const across = Math.hypot(go[0], go[1]) * view.scaleX * width;
+        context.imageSmoothingEnabled = across / other.picture.width < SQUARES;
+        context.drawImage(other.picture, 0, 0, width, height);
+        context.restore();
+      };
+    }
+    if (!base) return null;
+    const across = (context: OffscreenCanvasRenderingContext2D, go: Affine) => {
+      context.save();
+      context.transform(...onScreenAffine(go, view));
+      this.drawPicture(context, base);
+      if (this.over) context.drawImage(this.over.canvas, 0, 0);
+      context.restore();
+    };
+    if (plane && !isFlatPlane(plane)) {
+      const mover = strokeMover(stroke, plane, size.width, size.height);
+      if (!mover) return null;
+      return (context, part) => {
+        // From the screen's pixels to where the photo's come from, a square at a time.
+        const from = (x: number, y: number) =>
+          mover([(x - view.left) / view.scaleX, (y - view.top) / view.scaleY]);
+        for (let y = part.y; y < part.y + part.height; y += FLAT) {
+          for (let x = part.x; x < part.x + part.width; x += FLAT) {
+            const width = Math.min(FLAT, part.x + part.width - x);
+            const height = Math.min(FLAT, part.y + part.height - y);
+            const [mx, my] = [x + width / 2, y + height / 2];
+            const [sx, sy] = from(mx, my);
+            const [ax, ay] = from(mx + 1, my);
+            const [dx, dy] = from(mx, my + 1);
+            const [px, py] = [
+              (mx - view.left) / view.scaleX,
+              (my - view.top) / view.scaleY,
+            ];
+            const [a, b, c, d] = [
+              (ax - sx) * view.scaleX,
+              (ay - sy) * view.scaleX,
+              (dx - sx) * view.scaleY,
+              (dy - sy) * view.scaleY,
+            ];
+            const go = invertAffine([
+              a,
+              b,
+              c,
+              d,
+              sx - a * px - c * py,
+              sy - b * px - d * py,
+            ]);
+            if (!go?.every(Number.isFinite)) continue;
+            context.save();
+            context.beginPath();
+            context.rect(x, y, width, height);
+            context.clip();
+            across(context, go);
+            context.restore();
+          }
+        }
+      };
+    }
+    if (stroke.fromTransform) {
+      const go = copiedThrough(stroke, size);
+      return go && ((context) => across(context, go));
+    }
     const by = strokeShift(stroke, size.width, size.height);
-    return by && { x: -by.dx * view.scaleX, y: -by.dy * view.scaleY };
+    if (!by) return null;
+    const shift = { x: -by.dx * view.scaleX, y: -by.dy * view.scaleY };
+    return (context) => {
+      this.drawPicture(context, base, shift);
+      if (this.over) context.drawImage(this.over.canvas, shift.x, shift.y);
+    };
   }
 
   /** The picture toned as a stroke has it, where `part` is. */
@@ -779,19 +880,20 @@ export class OnScreen {
   }
 
   /** Whether a stroke shows a picture, or only where it goes. */
-  private shows({ stroke, look }: StrokeOnScreen): boolean {
+  private shows(each: StrokeOnScreen): boolean {
+    const { look } = each;
     if (look.kind === 'tint') return false;
     if (look.kind === 'picture') return true;
     if (look.kind === 'lifted') return !!(look.picture ?? this.scene.base);
     if (!this.scene.base) return false;
-    return look.kind === 'tone' || !!this.shiftOf(stroke);
+    return look.kind === 'tone' || !!this.copyOf(each);
   }
 
   /** What a stroke paints, on the desk, in `part`: the picture it has there through its brush. */
   private onDesk(each: StrokeOnScreen, part: Rect) {
-    const { stroke, look, under } = each;
-    const { desk: on, brush, over } = this;
-    if (!on || !brush || !over) return null;
+    const { look, under } = each;
+    const { desk: on, brush } = this;
+    if (!on || !brush) return null;
     const { context } = on;
     const { x, y, width, height } = part;
     const clear = () => {
@@ -836,13 +938,7 @@ export class OnScreen {
       if (toned) context.drawImage(toned.canvas, 0, 0);
     } else if (look.kind === 'picture') {
       this.drawPicture(context, look.picture);
-    } else {
-      const by = this.shiftOf(stroke);
-      if (by) {
-        this.drawPicture(context, this.scene.base, by);
-        context.drawImage(over.canvas, by.x, by.y);
-      }
-    }
+    } else this.copyOf(each)?.(context, part);
     context.globalCompositeOperation = 'destination-in';
     context.drawImage(brush.canvas, 0, 0);
     context.globalCompositeOperation = 'source-over';
@@ -925,21 +1021,27 @@ export class OnScreen {
   }
 
   /** A stroke healed: the picture it copies, its color met with what is round it. */
-  private layHealed({ stroke, under, cover }: StrokeOnScreen) {
+  private layHealed(each: StrokeOnScreen) {
+    const { stroke, under, cover } = each;
     const { ground, over } = this;
     const { view, base } = this.scene;
-    const by = this.shiftOf(stroke);
-    const box = this.boxOf(stroke, EDGE + 1, PAST);
-    if (!ground || !over || !by || !box || !base) return;
+    const copy = this.copyOf(each);
+    // The engine's own box, where a pixel is one of the screen: the light goes
+    // from coarse to fine by its corner.
+    const box = this.boxOf(stroke, EDGE, PAST);
+    if (!ground || !over || !copy || !box || !base) return;
     const { x, y, width, height } = box;
-    const read = (shift: { x: number; y: number }): Pixels => {
+    const read = (draw: typeof copy): Pixels => {
       const { context } = desk(width, height, true);
       context.translate(-x, -y);
-      this.drawPicture(context, base, shift);
-      context.drawImage(over.canvas, shift.x, shift.y);
+      draw(context, box);
       const { data } = context.getImageData(0, 0, width, height);
       return { width, height, data };
     };
+    const there = read((context) => {
+      this.drawPicture(context, base);
+      context.drawImage(over.canvas, 0, 0);
+    });
     const brush = desk(width, height, true);
     this.paint(
       brush.context,
@@ -952,7 +1054,7 @@ export class OnScreen {
     for (let i = 0; i < hole.length; i++) {
       hole[i] = covered[i * 4 + 3] > FAINT ? 1 : 0;
     }
-    const healed = healPatch(read({ x: 0, y: 0 }), read(by), hole);
+    const healed = healPatch(there, read(copy), hole);
     const on = desk(width, height);
     const image = on.context.createImageData(width, height);
     image.data.set(healed.data);

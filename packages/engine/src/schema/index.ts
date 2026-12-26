@@ -206,6 +206,8 @@ export type StrokesProp = Base<Stroke[]> & {
    * `strength`). What a prop does not hold, nothing sets.
    */
   holds?: readonly StrokeHolds[];
+  /** The `photos` setting that says whose places its strokes copy from: while it names another photo, those stay as this one is cropped or turned. */
+  copiesFrom?: string;
 };
 
 /** What a kind of stroke may carry besides its points, size and color. */
@@ -338,6 +340,8 @@ export type PhotosProp = Base<string[]> & {
    * layers that only read other photos, like a placed logo.
    */
   selfFirst?: boolean;
+  /** Left empty it means something of its own: no open photo is put in it for the person. */
+  optional?: boolean;
 };
 
 /**

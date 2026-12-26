@@ -14,6 +14,7 @@ import { CUTOUT_TOOL } from './mask-parts';
 import { holdsCutout, keepsSelected, ownKeys, sentPhoto } from './mask-sent';
 import { maskOf, ownStep } from './own';
 import { ownValue } from './own-values';
+import { photosRead } from './photo-refs';
 import { RAW_TOOL } from './read';
 
 /*
@@ -205,6 +206,8 @@ export function syncPartOf(step: Step): SyncPart | null {
   const tool = getTool(step.toolId);
   // Steps that bring in other photos (a collage, a PDF's pages) stay.
   if (!tool || photoFields(tool).length) return null;
+  // So does what was copied from one: that may be the very photo it goes to.
+  if (photosRead([step]).length) return null;
   const known = PART_OF[kind];
   if (known) return known;
   const role = getLayerSpec(kind)?.role;

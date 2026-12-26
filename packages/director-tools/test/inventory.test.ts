@@ -1402,6 +1402,11 @@ describe('every engine layer', () => {
           expect(key).toMatch(/^whole(Of)?$/);
           continue;
         }
+        // Which photo strokes copy from: retouch's `fromPhoto`.
+        if (/^photo(s|Size|Lay)$/.test(key)) {
+          expect(each.id).toMatch(/^layer:(clone|heal)$/);
+          continue;
+        }
         // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
         if (key === 'profile' && each.id === 'layer:lens-correction') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');

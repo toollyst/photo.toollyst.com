@@ -22,7 +22,7 @@ export function photoSideOf(jobs: readonly StepJob[]): number {
 }
 
 /** Where a picture lies on another: places (0–1) on it to places on that, and how large that is. */
-type Lying = { map: Homography; size: Size };
+export type Lying = { map: Homography; size: Size };
 
 /**
  * Where the photo's own picture lies on what the job at `at` is drawn on
@@ -87,6 +87,34 @@ export function colorsUnder(
   return { ...lies, through };
 }
 
+/**
+ * Where the photo's own picture lies on what all its jobs leave, whatever
+ * is drawn on it: null when something moves it where only drawing tells.
+ */
+export function photoLies(jobs: readonly StepJob[], size: Size): Lying | null {
+  const moves = jobs.flatMap(({ enabled, board, photoSide, layers }) =>
+    enabled && !board && !photoSide
+      ? layers.filter(({ kind }) => getLayerSpec(kind)?.role === 'geometry')
+      : [],
+  );
+  let all: Homography = SAME_PLACE;
+  let on = size;
+  for (const layer of moves) {
+    const next = canvasMapOf(layer, on);
+    if (!next) return null;
+    all = mapThrough(next.map, all);
+    on = next.size;
+  }
+  return { map: inShares(all, size, on), size: on };
+}
+
+/** A map of pixels as one of places, 0–1. */
+const inShares = (map: Homography, from: Size, to: Size): Homography =>
+  mapThrough(
+    [1 / to.width, 0, 0, 0, 1 / to.height, 0, 0, 0, 1],
+    mapThrough(map, [from.width, 0, 0, 0, from.height, 0, 0, 0, 1]),
+  );
+
 function underAt(
   jobs: readonly StepJob[],
   at: number,
@@ -109,11 +137,5 @@ function underAt(
       on = next.size;
     }
   }
-  return {
-    map: mapThrough(
-      [1 / on.width, 0, 0, 0, 1 / on.height, 0, 0, 0, 1],
-      mapThrough(all, [size.width, 0, 0, 0, size.height, 0, 0, 0, 1]),
-    ),
-    size: on,
-  };
+  return { map: inShares(all, size, on), size: on };
 }

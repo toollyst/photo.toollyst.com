@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-  matchReferences,
   type PhotoDocument,
+  photosHeld,
   type Step,
   setMatchReference,
 } from '../src';
@@ -39,7 +39,7 @@ describe('the reference of a Match color layer', () => {
     expect(setMatchReference(photo, 'gone', 'dunes')).toBeNull();
   });
 
-  test('is read from every Match color layer, hidden ones too', () => {
+  test('is held for every Match color layer, hidden ones too', () => {
     const image: Step = {
       id: 'i',
       toolId: 'layer:image',
@@ -48,7 +48,7 @@ describe('the reference of a Match color layer', () => {
     };
     const { steps } = matching({ photos: ['beach'] });
     expect(
-      matchReferences([
+      photosHeld([
         image,
         ...steps,
         { ...steps[0], id: 'n', enabled: false, values: { photos: ['dunes'] } },

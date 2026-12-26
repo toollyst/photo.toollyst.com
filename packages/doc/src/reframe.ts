@@ -35,6 +35,7 @@ import {
   type SelectProp,
   type Size,
   type Stroke,
+  sameData,
   scaleAffine,
   scaleAppearance,
   scaleEffects,
@@ -51,11 +52,13 @@ import { onlyScales } from './canvas-map';
 import {
   boundsOf,
   type CanvasTurn,
+  type Copied,
   close,
   isQuarter,
   turnedCopy,
   turnedHeading,
   turnedObject,
+  turnedOnto,
   turnedPlacement,
   turnLinear,
 } from './canvas-turn';
@@ -307,8 +310,15 @@ export function reframeValue(
       const end = point(how, line.x2, line.y2);
       return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
     }
-    case 'strokes':
-      return spec.inBox ? value : brushed(value as Stroke[], how);
+    case 'strokes': {
+      if (spec.inBox) return value;
+      const from = spec.copiesFrom && props[spec.copiesFrom];
+      return brushed(
+        value as Stroke[],
+        how,
+        Array.isArray(from) && from.length > 0,
+      );
+    }
     case 'area':
       return value ? reframeArea(value as Area, how) : value;
     case 'appearance':
@@ -457,7 +467,9 @@ export function reframeStep(
     }
     for (const [key, prop] of Object.entries(schema)) {
       if (kept.has(key)) continue;
-      if (prop.visible && !prop.visible(props)) continue;
+      // A length told of the layer is one no form shows.
+      const told = prop.type === 'number' && prop.told;
+      if (!told && prop.visible && !prop.visible(props)) continue;
       const next = reframeValue(prop, props[key], how, props);
       if (stableStringify(next) !== stableStringify(props[key])) {
         set(`${layer.id}.${key}`, next);
@@ -558,10 +570,11 @@ function maskAfter(
   }
 }
 
-/** Brush strokes (0–1 points, sizes in % of the shorter side) on their pixels. */
+/** Brush strokes (0–1 points, sizes in % of the shorter side) on their pixels. `elsewhere`: what they copy is another photo's, whose places stay. */
 function reframeStrokes<Each extends Pick<Stroke, 'size' | 'points' | 'from'>>(
   strokes: Each[],
   how: Reframe,
+  elsewhere = false,
 ): Each[] {
   const scale = lengthScale(how, 'short');
   return strokes.map((stroke) => {
@@ -574,7 +587,7 @@ function reframeStrokes<Each extends Pick<Stroke, 'size' | 'points' | 'from'>>(
       ...stroke,
       size: round(stroke.size * scale),
       points,
-      ...(stroke.from
+      ...(stroke.from && !elsewhere
         ? { from: point(how, stroke.from.x, stroke.from.y) }
         : {}),
     };
@@ -582,13 +595,23 @@ function reframeStrokes<Each extends Pick<Stroke, 'size' | 'points' | 'from'>>(
 }
 
 /** The same of strokes painted with a brush: its tip and what it copies go with them. */
-const brushed = (strokes: Stroke[], how: Reframe): Stroke[] => {
+const brushed = (
+  strokes: Stroke[],
+  how: Reframe,
+  elsewhere = false,
+): Stroke[] => {
   const { turned } = how;
-  const at = reframeStrokes(strokes, how);
+  const at = reframeStrokes(strokes, how, elsewhere);
   return turned
-    ? at.map((stroke) => ({ ...stroke, ...turnedTip(stroke, turned) }))
+    ? at.map(({ fromTransform, ...stroke }) => ({
+        ...stroke,
+        ...turnedTip({ ...stroke, fromTransform }, turned, elsewhere),
+      }))
     : at;
 };
+
+/** Copied as it is. */
+const STRAIGHT: Copied = { across: 100, down: 100, angle: 0 };
 
 /** Degrees in −180–180, as brushes keep them. */
 const TIP = { min: -180, max: 180 };
@@ -596,26 +619,31 @@ const LEANING: Heading = { zero: 'up', way: 'clockwise' };
 
 /** A stroke's tip, its pattern and what it copies, turned with the picture. */
 function turnedTip(
-  { fromTransform, brush }: Pick<Stroke, 'fromTransform' | 'brush'>,
+  {
+    from,
+    fromTransform,
+    brush,
+  }: Pick<Stroke, 'from' | 'fromTransform' | 'brush'>,
   turned: CanvasTurn,
+  elsewhere: boolean,
 ): Pick<Stroke, 'fromTransform' | 'brush'> {
   const lean = (degrees: number) =>
     turnedHeading(degrees, LEANING, turned, TIP);
   // What follows the stroke turns by itself: only a mirror has it lean the
   // other way.
   const along = (degrees: number) => (turned.mirror ? -degrees : degrees);
-  const copied =
-    fromTransform &&
-    turnedCopy(
-      {
+  const lands: Copied | null = fromTransform
+    ? {
         across: fromTransform.width,
         down: fromTransform.height,
         angle: fromTransform.angle,
-      },
-      turned,
-    );
+      }
+    : from && elsewhere
+      ? STRAIGHT
+      : null;
+  const copied = lands && (elsewhere ? turnedOnto : turnedCopy)(lands, turned);
   return {
-    ...(copied
+    ...(copied && !sameData(copied, STRAIGHT)
       ? {
           fromTransform: {
             width: copied.across,

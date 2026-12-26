@@ -937,7 +937,7 @@ export {
   withStroke,
 } from './mask-parts';
 export { keepsSelected, seesPhoto, sentStep } from './mask-sent';
-export { MATCH_TOOL, matchReferences, setMatchReference } from './match';
+export { MATCH_TOOL, setMatchReference } from './match';
 export { addMatting, takesMatting } from './matting';
 export {
   addCountGroup,
@@ -1120,6 +1120,7 @@ export {
   straightenWarp,
 } from './perspective-warp';
 export {
+  photosHeld,
   photosRead,
   retargetAssets,
   retargetPhotos,
@@ -1263,6 +1264,7 @@ export {
   cropFrame,
   hasPlacedLayers,
   keepLayers,
+  pixelMap,
   type Reframe,
   reframeArea,
   reframeStep,
@@ -1297,10 +1299,11 @@ export {
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';
-export { strokeMarks } from './retouch-marks';
+export { copiesElsewhere, strokeMarks } from './retouch-marks';
 export {
   changeStroke,
   dropStroke,
+  type FromPhoto,
   keptWithin,
   markedLayers,
   moveSource,
@@ -1310,6 +1313,8 @@ export {
   paintedArea,
   paintedLayers,
   paintRetouch,
+  planeOf,
+  type StrokeSource,
   strokesOf,
   strokesTouch,
   takeBackPainted,

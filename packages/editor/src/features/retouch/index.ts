@@ -1,4 +1,5 @@
 export {
+  type Copying,
   type CoverOf,
   coverOf,
   type EraseHow,

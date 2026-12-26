@@ -373,11 +373,12 @@ export function withoutSteps(
 
 export const toolName = (toolId: string) => getTool(toolId)?.name ?? 'step';
 
-/** Keys of a tool's fields that pick other photos, e.g. a collage's photos. */
+/** Keys of a tool's fields that pick the other photos it is made of, e.g. a collage's photos. */
 export const photoFields = (tool: AnyTool) =>
-  Object.keys(tool.fields).filter(
-    (key) => fieldSpec(tool, key).type === 'photos',
-  );
+  Object.keys(tool.fields).filter((key) => {
+    const spec = fieldSpec(tool, key);
+    return spec.type === 'photos' && !spec.optional;
+  });
 
 /** A new step's form, with empty photo pickers filled from `candidates` in order. */
 function initialValues(

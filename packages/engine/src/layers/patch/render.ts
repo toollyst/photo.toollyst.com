@@ -3,9 +3,10 @@ import type { Within } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import { type MaskValues, maskWithin } from '../../render/mask';
 import { reachesPast, readPast } from '../../render/past-edges';
-import { canvasOf, samplePicture } from '../../render/retouch';
+import { canvasOf, landedIn, samplePicture } from '../../render/retouch';
 import { pictureKey, strokeKeys } from '../../render/stroke-cache';
 import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
+import { withSmoothed } from '../../retouch/copied-through';
 import { healPatch } from '../../retouch/membrane';
 import {
   type AreaIn,
@@ -13,7 +14,6 @@ import {
   filledBox,
   landedBox,
   patchPlan,
-  type Turning,
   throughAlpha,
 } from '../../retouch/patch-area';
 import {
@@ -173,33 +173,6 @@ function alongPlane(
       };
 }
 
-/** What was at `from` as it lands in `box`, larger or turned: as smooth as the canvas makes it at any size. */
-async function turned(
-  from: PixelBox,
-  box: PixelBox,
-  [a, b, c, d, e, f]: Turning,
-  seen: (box: PixelBox) => Promise<Pixels>,
-): Promise<Pixels> {
-  // What is smoothed into its last pixels lies past them, more of it the smaller it lands.
-  const least = Math.min(Math.hypot(a, b), Math.hypot(c, d));
-  const by = Math.min(64, Math.ceil(2 / least)) + 2;
-  const wide = {
-    x: from.x - by,
-    y: from.y - by,
-    width: from.width + 2 * by,
-    height: from.height + 2 * by,
-  };
-  const was = canvasOf(await seen(wide));
-  const [canvas, ctx] = createCanvas(box.width, box.height);
-  ctx.imageSmoothingQuality = 'high';
-  ctx.setTransform(a, b, c, d, e - box.x, f - box.y);
-  ctx.drawImage(was, wide.x, wide.y);
-  const { data } = ctx.getImageData(0, 0, box.width, box.height);
-  was.width = 0;
-  canvas.width = 0;
-  return { width: box.width, height: box.height, data };
-}
-
 /** What is being done while where it was is filled. */
 const LEFT = 'Filling where it was…';
 
@@ -323,8 +296,9 @@ export const renderPatch: LayerRenderer<typeof patch.props> = async (
           context.uncropped ? undefined : context.beyond?.through,
         )
       : read([[picture, 0, 0]], from);
-  const source = turning
-    ? await turned(area.box, box, turning, seen)
+  const lifted = turning && withSmoothed(area.box, turning);
+  const source = lifted
+    ? landedIn(await seen(lifted), lifted, box, turning)
     : mover
       ? alongPlane(picture, box, mover, width, height)
       : await seen({ ...box, x: box.x + take.dx, y: box.y + take.dy });

@@ -23,8 +23,10 @@ describe('the photos a document’s layers read (RT-72)', () => {
     expect(READERS.map((each) => each.kind).sort()).toEqual(
       [
         'apply-image',
+        'clone',
         'collage',
         'displace',
+        'heal',
         'image',
         'match',
         'panorama',

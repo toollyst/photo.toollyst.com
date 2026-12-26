@@ -104,6 +104,8 @@ export const KEPT_NAMES: ReadonlySet<string> = new Set([
   'displace.from',
   'text.position',
   'patch.wholeOf',
+  'photoSize',
+  'photoLay',
 ]);
 
 /**

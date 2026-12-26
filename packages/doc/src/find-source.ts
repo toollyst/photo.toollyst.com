@@ -10,7 +10,12 @@ import type { PhotoDocument, Step } from './document';
 import { aloneJobs, jobsOf } from './jobs';
 import { isStepOn } from './read';
 import { isRetouchStep } from './retouch';
-import { anyMeet, marksOf, strokeMarks } from './retouch-marks';
+import {
+  anyMeet,
+  copiesElsewhere,
+  marksOf,
+  strokeMarks,
+} from './retouch-marks';
 import { withLayer } from './retouch-paint';
 import {
   type Place,
@@ -66,7 +71,7 @@ function askAt(
   return { under: jobs, over: all.slice(jobs.length), before };
 }
 
-/** Puts the strokes of a layer that are in `needed` before those over it, and what they read in `needed`; false for a fill or a patch there, which has to be drawn. */
+/** Puts the strokes of a layer that are in `needed` before those over it, and what they read in `needed`; false for a fill or a patch there, or what is of another photo, which has to be drawn. */
 function takenFrom(
   step: Step,
   needed: PixelBox[],
@@ -75,7 +80,12 @@ function takenFrom(
 ): boolean {
   const kind = layerKindOf(step.toolId) ?? '';
   const { strokes, ...props } = stepLayers(step)?.[0]?.props ?? {};
-  if (kind === 'inpaint' || kind === 'patch' || !Array.isArray(strokes)) {
+  if (
+    kind === 'inpaint' ||
+    kind === 'patch' ||
+    copiesElsewhere(props) ||
+    !Array.isArray(strokes)
+  ) {
     const marks = marksOf(step, frame);
     return !marks || !anyMeet(marks.painted, needed);
   }

@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
+import { FROM_PROPS, PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
 
 export const heal = defineLayer({
   kind: 'heal',
@@ -16,10 +16,12 @@ export const heal = defineLayer({
     strokes: prop.strokes({
       label: 'Strokes',
       holds: ['source'],
+      copiesFrom: 'photos',
       hint: 'A stroke with a source copies its texture from there. Without one it finds a source nearby (spot healing).',
       default: [],
     }),
     sample: SAMPLE_PROP,
+    ...FROM_PROPS,
     ...PLANE_PROPS,
   },
 });

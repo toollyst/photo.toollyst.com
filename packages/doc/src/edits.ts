@@ -20,6 +20,7 @@ import { CUTOUT_TOOL } from './mask-parts';
 import { ownKeys, sentStep } from './mask-sent';
 import { ownIndex, ownStep } from './own';
 import { maskOf, ownEnd } from './own-steps';
+import { photosRead } from './photo-refs';
 import { goesOnPhotoSide, photoSideIndex } from './photo-side';
 import {
   BOARD_TOOL,
@@ -289,6 +290,8 @@ export function copySteps(
   const copied = from.steps.flatMap((step): Step[] => {
     const tool = getTool(step.toolId);
     if (tool && photoFields(tool).length) return [];
+    // What was copied from another photo: that may be the one it goes to.
+    if (onto && photosRead([step]).length) return [];
     if (onto && step.toolId === RAW_TOOL) return [];
     const sent = onto ? sentStep(from, step) : step;
     if (!sent) {

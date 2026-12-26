@@ -1150,7 +1150,7 @@ export type {
   TraceJob,
 } from './render/protocol';
 export { seededRandom } from './render/random';
-export { photoSideOf, sceneUnder } from './render/scene';
+export { photoLies, photoSideOf, sceneUnder } from './render/scene';
 export type {
   EdgePart,
   KeptAnswer,
@@ -1168,10 +1168,18 @@ export {
   TraceStoppedError,
 } from './render/tracer';
 export {
+  copiedThrough,
+  copiesFrom,
+  type Lay,
+  landsFrom,
+  laySaid,
+} from './retouch/copied-through';
+export {
   type BoxesOnScreen,
   type Cover,
   type Lifted,
   OnScreen,
+  type OtherOnScreen,
   type SceneOnScreen,
   type StrokeLook,
   type StrokeOnScreen,

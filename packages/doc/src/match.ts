@@ -11,10 +11,6 @@ export const MATCH_TOOL = 'layer:match';
 
 const referenceOf = (step: Step): string | undefined => photosRead([step])[0];
 
-/** The references of a photo's Match color layers, hidden ones' too, once each. */
-export const matchReferences = (steps: readonly Step[]): string[] =>
-  photosRead(steps.filter(({ toolId }) => toolId === MATCH_TOOL));
-
 /**
  * Takes the colors of another photo. The first one picked turns Neutralize
  * off: it stood in for a reference, and on, only the light of one would

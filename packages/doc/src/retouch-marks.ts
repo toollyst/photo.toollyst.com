@@ -1,5 +1,7 @@
 import {
+  copiedThrough,
   isFlatPlane,
+  landsFrom,
   layerKindOf,
   modelLooks,
   type PixelBox,
@@ -59,12 +61,13 @@ const wholeOf = ({ width, height }: Size): PixelBox => ({
   height,
 });
 
-/** What a stroke of `kind` changes and reads. */
+/** What a stroke of `kind` changes and reads. `elsewhere`: what it copies is another photo's. */
 export function strokeMarks(
   kind: string,
   stroke: Stroke,
   frame: Size,
   plane?: PlaneEdges,
+  elsewhere = false,
 ): Marks {
   const { width, height } = frame;
   const box = strokeBounds(stroke, width, height);
@@ -72,8 +75,15 @@ export function strokeMarks(
   if (kind === 'dodge') return { painted, reads: painted };
   const { from, points, fromTransform } = stroke;
   if (from) {
-    if (fromTransform || (plane && !isFlatPlane(plane))) {
+    // A healing one meets the color round it.
+    if (elsewhere) return { painted, reads: kind === 'heal' ? [box] : [] };
+    if (plane && !isFlatPlane(plane)) {
       return { painted, reads: [wholeOf(frame)] };
+    }
+    if (fromTransform) {
+      const go = copiedThrough(stroke, frame);
+      const lands = go && landsFrom(box, go, frame);
+      return { painted, reads: lands ? [lands] : [] };
     }
     const by = {
       x: (from.x - points[0]) * width,
@@ -88,6 +98,10 @@ export function strokeMarks(
   const brush = (stroke.size / 100) * Math.min(width, height);
   return { painted, reads: [padded(box, Math.ceil(brush * SEARCH))] };
 }
+
+/** Whether what a copying layer's strokes copy is another photo's. */
+export const copiesElsewhere = ({ photos }: Record<string, unknown>) =>
+  Array.isArray(photos) && photos.length > 0;
 
 export const padded = (box: PixelBox, by: number): PixelBox => ({
   x: box.x - by,
@@ -212,7 +226,13 @@ export function marksOf(step: Step, frame: Size): Marks | null {
   const each = (props.strokes as Stroke[])
     .filter(({ erase }) => !erase)
     .map((stroke) =>
-      strokeMarks(kind, stroke, frame, plane as PlaneEdges | undefined),
+      strokeMarks(
+        kind,
+        stroke,
+        frame,
+        plane as PlaneEdges | undefined,
+        copiesElsewhere(props),
+      ),
     );
   return {
     painted: each.flatMap(({ painted }) => painted),

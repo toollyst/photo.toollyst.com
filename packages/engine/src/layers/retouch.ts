@@ -23,6 +23,44 @@ export const SAMPLE_PROP = prop.select({
   ],
 });
 
+/**
+ * Another open photo a copying brush's strokes copy from, each from a place
+ * of that photo (its `from`, 0–1 of it), and how large that photo is on
+ * this one: as many pixels as it has, until this one is made larger or
+ * smaller, which what was copied goes with.
+ */
+export const FROM_PROPS = {
+  photos: prop.photos({
+    label: 'Copied from',
+    hint: 'Another open photo these strokes copy from. None: this one.',
+    default: [],
+    max: 1,
+    selfFirst: false,
+    optional: true,
+    visible: () => false,
+    told: true,
+  }),
+  photoSize: prop.number({
+    of: 'short',
+    label: 'How large that photo is',
+    hint: 'Its shorter side, of this photo’s.',
+    default: 100,
+    min: 0,
+    max: Number.POSITIVE_INFINITY,
+    unit: '%',
+    visible: () => false,
+    told: true,
+  }),
+  // Its canvas as it was copied from: cropped or turned since, the same
+  // pixels are copied (`retouch/copied-through.ts`).
+  photoLay: prop.text({
+    label: 'Where that photo was',
+    default: '',
+    visible: () => false,
+    told: true,
+  }),
+};
+
 /** Whether a layer with that prop copies from under the layer it is on (`LayerSpec.seesThrough`). */
 export const samplesBelow = (props: Record<string, unknown>) =>
   props.sample === 'all';

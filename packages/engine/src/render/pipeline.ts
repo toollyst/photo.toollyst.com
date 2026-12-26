@@ -45,7 +45,13 @@ import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { showsInPixels } from './part-rules';
 import { drawPlaced, partOf } from './placed';
 import type { StepFailure, StepJob, StepReport } from './protocol';
-import { colorsUnder, photoSideOf, photoUnder, sceneUnder } from './scene';
+import {
+  colorsUnder,
+  photoLies,
+  photoSideOf,
+  photoUnder,
+  sceneUnder,
+} from './scene';
 import { photoChain, sourceOf } from './sources';
 import {
   type Entry,
@@ -123,6 +129,10 @@ export async function computeStep(
   const context: RenderContext = {
     ...inherited,
     photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
+    photoLies: (id) => {
+      const other = photos.get(id);
+      return other?.size ? photoLies(other.jobs, other.size) : null;
+    },
     asset: assetPixels,
     status,
     progress: tell.progress,

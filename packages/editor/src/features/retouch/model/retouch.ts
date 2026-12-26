@@ -7,6 +7,8 @@ import {
   eraseInsteadFlow,
   eraseStrokesFlow,
   type FillMargin,
+  type FromPhoto,
+  jobsOf,
   keptSelection,
   layPatch,
   movePatch,
@@ -22,6 +24,7 @@ import {
   type RetouchAim,
   retouchOn,
   type Step,
+  type StrokeSource,
   shapePatch,
   sourceAsk,
   sourceAskOf,
@@ -35,6 +38,8 @@ import {
   type AreaShape,
   type Cover,
   isAreaKept,
+  type PlaneEdges,
+  photoLies,
   type SourceFound,
   type Stroke,
 } from '@photo/engine';
@@ -70,6 +75,21 @@ export const seenOf = (photo: Photo) => ({
   pictureAspect,
 });
 
+/** What strokes copy, where it isn't straight across the photo they are on: another open photo, or along a plane. */
+export type Copying = { photoId?: string; plane?: PlaneEdges };
+
+/** An open photo as strokes on another copy from it. */
+function copiedPhoto(photoId: string | undefined): FromPhoto | undefined {
+  const photo = photoId ? photoOf(photoId) : undefined;
+  return (
+    photo && {
+      id: photo.id,
+      size: layerFrame(photo),
+      lay: photoLies(jobsOf(photo), photo.source),
+    }
+  );
+}
+
 /** One stroke that heals, copies or dodges, on the photo; null when it can't be there. */
 export function strokePhoto(
   photoId: string,
@@ -78,15 +98,26 @@ export function strokePhoto(
     stroke,
     at,
     within = null,
-  }: { kind: PaintKind; stroke: Stroke; at: RetouchAt; within?: Area | null },
+    copying = {},
+  }: {
+    kind: PaintKind;
+    stroke: Stroke;
+    at: RetouchAt;
+    within?: Area | null;
+    copying?: Copying;
+  },
 ): PaintedOn | null {
+  const from = copiedPhoto(copying.photoId);
+  // The photo it is of was closed meanwhile.
+  if (copying.photoId && !from) return null;
+  const { plane } = copying;
   return (
     usePhotoStore
       .getState()
       .edit(photoId, (now, others) =>
         paintRetouch(
           now,
-          { kind, stroke, on: retouchOn(now, at), within },
+          { kind, stroke, on: retouchOn(now, at), within, plane, from },
           seenOf(now as Photo),
           others,
         ),
@@ -118,31 +149,34 @@ export async function findNextSource(
   return ask ? photoPorts(photoId).findSource(ask) : null;
 }
 
-/** Moves where a stroke copies from, `found` by itself or put there by hand; `key`: one after another is one undo. */
+/** Moves where a stroke copies from, `found` by itself or put there by hand; `key`: one after another is one undo. Where it is on the photo then: over what was erased there since. */
 export const moveStrokeSource = (
   photoId: string,
   on: PaintedOn,
-  source: { from: { x: number; y: number }; found?: number },
+  source: StrokeSource,
   key?: string,
-) =>
+): PaintedOn | null =>
   usePhotoStore
     .getState()
-    .edit(photoId, (now) => moveSource(now, on, source, key));
+    .edit(photoId, (now) =>
+      moveSource(now, on, source, key, seenOf(now as Photo)),
+    ) ?? null;
 
 /** One stroke taken off the photo. */
 export const removeStroke = (photoId: string, on: PaintedOn) =>
   usePhotoStore.getState().edit(photoId, (now) => dropStroke(now, on));
 
-/** One stroke changed another way. */
+/** One stroke changed another way; those of `key` one after another, as a slider goes, are one undo. */
 export const editStroke = (
   photoId: string,
   on: PaintedOn,
   change: (stroke: Stroke) => Stroke,
-  label: string,
+  { label, key }: { label: string; key?: string },
 ) =>
-  usePhotoStore
-    .getState()
-    .edit(photoId, (now) => changeStroke(now, on, change, { label }));
+  usePhotoStore.getState().edit(photoId, (now) => {
+    const edit = changeStroke(now, on, change, { label, key });
+    return edit && { ...edit, live: !!key };
+  });
 
 /** How strokes erase. */
 export type EraseHow = {
@@ -326,10 +360,11 @@ export function overStroke(
   kind: PaintKind,
   stroke: Stroke,
   at: RetouchAt,
+  { photoId, plane }: Copying = {},
 ) {
   const on = retouchOn(photo, at);
   const seen = seenOf(photo);
-  const marks = strokeMarks(kind, stroke, seen.frame);
+  const marks = strokeMarks(kind, stroke, seen.frame, plane, !!photoId);
   return thingsOver(photo, placeFor(photo, on, marks, seen), seen);
 }
 

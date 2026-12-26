@@ -1,7 +1,7 @@
 import {
   answerKeys,
   layersDigest,
-  matchReferences,
+  photosHeld,
   photosRead,
   readDocument,
   type SavedDocument,
@@ -380,14 +380,14 @@ async function foundPhoto(id: string): Promise<Photo | null> {
 }
 
 /**
- * The photos a work's Match color layers take their colors from, and those
- * they read in turn, that aren't open: their works opened with it, so its
- * colors are the ones it had. Each once, whichever reads which; one that
+ * The photos a work's Match color layers take their colors from, or its
+ * strokes were copied from, and those they read in turn, that aren't open:
+ * their works opened with it, so it is as it was. Each once, whichever reads which; one that
  * can't be found is left out, and the layer says so.
  */
 async function referencesOf(id: string): Promise<Photo[]> {
   const document = readDocument(await readWorkDocument(id));
-  const queue = matchReferences(document.steps);
+  const queue = photosHeld(document.steps);
   const seen = new Set([id]);
   const references: Photo[] = [];
   while (queue.length) {
@@ -436,7 +436,7 @@ async function openOn(
  * Puts the work on `picture`, with its layers and their pixels: in the
  * work's turn, as it is written then (a photo that just closed, what was
  * said about it while it was opening), and in the store before anything
- * else may write it. The photos its colors come from go in with it, not
+ * else may write it. The photos it takes from go in with it, not
  * among the open ones, so it is never drawn without them.
  */
 async function putOn(

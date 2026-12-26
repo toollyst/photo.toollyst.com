@@ -180,6 +180,9 @@ const NO_COUNTERPART: Record<string, string> = {
     'Illustrator scales arrowheads by % of the stroke, not in pixels',
   'dimension.fontSize':
     'type is sized in points at any resolution: no end either way (RT-139)',
+  'clone.photoSize':
+    'how large the photo it copies from is, told by the engine',
+  'heal.photoSize': 'as clone.photoSize',
   'patch.spare': 'Photoshop’s Content-Aware Move fills no margin',
   'text.size': 'as dimension.fontSize',
   'text.margin': 'a place on the picture: past 50% it leaves it',

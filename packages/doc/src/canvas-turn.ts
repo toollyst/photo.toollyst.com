@@ -49,6 +49,19 @@ export function turnedCopy(
   return { across, down, angle: close(((next + 540) % 360) - 180) };
 }
 
+/** The same copy on a picture that turned under where it lands alone: what is copied is another photo's. */
+export function turnedOnto(
+  { across, down, angle }: Copied,
+  { mirror, degrees }: CanvasTurn,
+): Copied {
+  const turned = degrees + (mirror ? -angle : angle);
+  return {
+    across: mirror ? -across : across,
+    down,
+    angle: close(((turned + 540) % 360) - 180),
+  };
+}
+
 /**
  * A share of the picture or a number of degrees, as closely as it is kept:
  * one written with fewer digits is that one again once the canvas is back.

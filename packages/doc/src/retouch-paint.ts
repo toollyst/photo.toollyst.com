@@ -2,7 +2,10 @@ import {
   type Area,
   type AreaShape,
   type FormValues,
+  isFlatPlane,
+  type Lay,
   layerKindOf,
+  laySaid,
   normalizeArea,
   type PlaneEdges,
   type Size,
@@ -13,6 +16,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { unseenBy } from './area';
+import { overRetouched } from './area-uses';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { removeStep } from './edits';
@@ -25,10 +29,17 @@ import {
   stepIndex,
 } from './read';
 import { isRetouchStep, type RetouchKind } from './retouch';
-import { type Marks, strokeMarks } from './retouch-marks';
+import {
+  anyMeet,
+  copiesElsewhere,
+  type Marks,
+  marksOf,
+  strokeMarks,
+} from './retouch-marks';
 import {
   type Going,
   goesOn,
+  laidOver,
   type Place,
   placeFor,
   type RetouchOn,
@@ -72,12 +83,24 @@ const FLAT: PlaneEdges = {
   bottom: { x1: 0, y1: 1, x2: 1, y2: 1 },
 };
 
+/** Another photo strokes copy from, how large that is, in pixels, and how its picture lies on its canvas, where that is known. */
+export type FromPhoto = { id: string; size: Size; lay?: Lay | null };
+
+const shortSide = ({ width, height }: Size) => Math.min(width, height);
+
+/** Which photo a new layer's strokes copy from: another, as many pixels as it has. */
+const fromValues = (from: FromPhoto, frame: Size): FormValues => ({
+  photos: [from.id],
+  photoSize: (100 * shortSide(from.size)) / shortSide(frame),
+  photoLay: laySaid(from.lay ?? null),
+});
+
 /** What a new retouching layer at `place` has besides its strokes, and what one gone on with has to have. */
 function goingAt(
   photo: PhotoDocument,
   place: Place,
   kind: RetouchKind,
-  mask: FormValues,
+  more: FormValues,
   plane?: PlaneEdges,
 ): { going: Going; values: FormValues } {
   const values: FormValues = {
@@ -85,14 +108,42 @@ function goingAt(
     // Its strength is each stroke's own.
     ...(kind === 'dodge' ? { exposure: 100 } : {}),
     ...(plane ? { planeTop: plane.top, planeBottom: plane.bottom } : {}),
-    ...mask,
+    ...more,
   };
   const { top, bottom } = plane ?? FLAT;
-  const planes = kind === 'dodge' ? {} : { planeTop: top, planeBottom: bottom };
+  const copies =
+    kind === 'dodge'
+      ? {}
+      : { planeTop: top, planeBottom: bottom, photos: [] as string[] };
   return {
-    going: { kind, same: { mask: 'none', ...planes, ...values } },
+    going: { kind, same: { mask: 'none', ...copies, ...values } },
     values,
   };
+}
+
+/** A stroke put at `place`: on the layer there that takes it, or on a new one. */
+function strokeAt(
+  photo: PhotoDocument,
+  place: Place,
+  { kind, stroke }: Pick<Painting, 'kind' | 'stroke'>,
+  { going, values }: ReturnType<typeof goingAt>,
+  others: string[],
+): { photo: PhotoDocument; on: PaintedOn } | null {
+  const under = goesOn(photo, place, going);
+  if (under) {
+    const strokes = [...strokesOf(under), stroke];
+    return {
+      photo: withStep(photo, withStrokes(under, strokes)),
+      on: { stepId: under.id, index: strokes.length - 1 },
+    };
+  }
+  const made = laidAt(
+    photo,
+    place,
+    { toolId: `layer:${kind}`, values: { ...values, strokes: [stroke] } },
+    others,
+  );
+  return made && { photo: made.photo, on: { stepId: made.id, index: 0 } };
 }
 
 /** A step put in at `place`, the selection what it was; its id. */
@@ -159,6 +210,8 @@ export type Painting = {
   within?: Within;
   /** Vanishing Point: the plane what is copied goes along. */
   plane?: PlaneEdges;
+  /** The photo it is copied from, when that is another. */
+  from?: FromPhoto;
 };
 
 /** The step a stroke went on, and which of its strokes it is. */
@@ -171,39 +224,31 @@ export type PaintedOn = { stepId: string; index: number };
  */
 export function paintRetouch(
   photo: PhotoDocument,
-  { kind, stroke, on, within = null, plane }: Painting,
+  { kind, stroke, on, within = null, plane, from }: Painting,
   seen: Seen,
   others: string[],
 ): Edit<PaintedOn> | null {
   if (on.held) return null;
-  const from = withLayer(photo, on);
-  const marks: Marks = strokeMarks(kind, stroke, seen.frame, plane);
-  const place = placeFor(from, on, marks, seen);
-  const { going, values } = goingAt(
-    from,
+  const doc = withLayer(photo, on);
+  const marks = strokeMarks(kind, stroke, seen.frame, plane, !!from);
+  const place = placeFor(doc, on, marks, seen);
+  const going = goingAt(
+    doc,
     place,
     kind,
-    withinValues(within),
+    {
+      ...withinValues(within),
+      ...(from ? fromValues(from, seen.frame) : {}),
+    },
     plane,
   );
-  const label = `${getTool(`layer:${kind}`)?.name ?? ''} stroke`;
-  const under = goesOn(from, place, going);
-  if (under) {
-    const strokes = [...strokesOf(under), stroke];
-    return editTo(photo, withStep(from, withStrokes(under, strokes)), {
-      label,
-      result: { stepId: under.id, index: strokes.length - 1 },
-    });
-  }
-  const made = laidAt(
-    from,
-    place,
-    { toolId: `layer:${kind}`, values: { ...values, strokes: [stroke] } },
-    others,
-  );
+  const made = strokeAt(doc, place, { kind, stroke }, going, others);
   return (
     made &&
-    editTo(photo, made.photo, { label, result: { stepId: made.id, index: 0 } })
+    editTo(photo, made.photo, {
+      label: `${getTool(`layer:${kind}`)?.name ?? ''} stroke`,
+      result: made.on,
+    })
   );
 }
 
@@ -336,31 +381,149 @@ export function changeStroke(
   });
 }
 
+/** Where a stroke copies from: there by hand (`from`, 0–1), or found by itself (`found`: the best place, or the next ones). */
+export type StrokeSource = { from: { x: number; y: number }; found?: number };
+
+/** A stroke copying from there; null: from what is found whenever it is drawn. */
+const copyingFrom = (
+  { from: _, found: _found, ...stroke }: Stroke,
+  source: StrokeSource | null,
+): Stroke => ({
+  ...stroke,
+  ...(source
+    ? {
+        from: source.from,
+        ...(source.found ? { found: source.found } : {}),
+      }
+    : {}),
+});
+
 /**
- * Where a stroke copies from, put there by hand (`from`, 0–1), found by
- * itself (`found`: the best place, or the next ones), or left to be found
- * whenever it is drawn (null).
+ * Where a stroke on layer `step` has to go to copy what shows at its
+ * source: right over the topmost retouching that changed that since. Null
+ * where it is there already, and where it can't without covering what was
+ * painted, or laid, over its own place.
+ */
+function overSource(
+  photo: PhotoDocument,
+  step: Step,
+  index: number,
+  marks: Marks,
+  seen: Seen,
+): Place | null {
+  const at = stepIndex(photo, step.id);
+  const painted = photo.steps.map((each, i) =>
+    i > at && isRetouchStep(each) && isStepOn(photo, each)
+      ? marksOf(each, seen.frame)
+      : null,
+  );
+  const last = painted.findLastIndex(
+    (over) => over && anyMeet(marks.reads, over.painted),
+  );
+  if (last < 0) return null;
+  const { groupId } = photo.steps[last];
+  if (groupId !== step.groupId) return null;
+  const { painted: own } = marks;
+  const props = stepLayers(step)?.[0]?.props ?? {};
+  const kind = layerKindOf(step.toolId) ?? '';
+  const plane = planeOf(props);
+  // What copied its place since would copy what was there before. A fill
+  // only looks round itself: it is filled again.
+  const copied = (over: Marks, i: number) =>
+    photo.steps[i].toolId !== 'layer:inpaint' && anyMeet(own, over.reads);
+  const covers =
+    painted.some(
+      (over, i) =>
+        over && i <= last && (anyMeet(own, over.painted) || copied(over, i)),
+    ) ||
+    strokesOf(step)
+      .slice(index + 1)
+      .some((each) => {
+        const after = strokeMarks(kind, each, seen.frame, plane);
+        return anyMeet(own, after.painted) || anyMeet(own, after.reads);
+      }) ||
+    laidOver(photo, [at + 1, last + 1], own, seen).length > 0;
+  return covers
+    ? null
+    : {
+        index: overRetouched(photo, last + 1, groupId),
+        ...(groupId ? { groupId } : {}),
+      };
+}
+
+/** The plane a layer's strokes copy along; none where the photo is face on. */
+export function planeOf(
+  props: Record<string, unknown>,
+): PlaneEdges | undefined {
+  if (!props.planeTop) return undefined;
+  const plane = {
+    top: props.planeTop,
+    bottom: props.planeBottom,
+  } as PlaneEdges;
+  return isFlatPlane(plane) ? undefined : plane;
+}
+
+/** What a stroke's layer is besides its strokes, for one it goes on to instead. */
+const keptOf = ({ values }: Step): FormValues =>
+  Object.fromEntries(
+    Object.entries(values).filter(
+      ([key]) => key !== 'strokes' && key !== 'sample',
+    ),
+  );
+
+/**
+ * Where a stroke copies from, moved; null: left to be found whenever it is
+ * drawn. Put where something was erased or painted since, it goes over
+ * that: it copies what shows there. The result is where it is then.
  */
 export function moveSource(
   photo: PhotoDocument,
   at: PaintedOn,
-  source: { from: { x: number; y: number }; found?: number } | null,
+  source: StrokeSource | null,
   key?: string,
-): Edit | null {
-  return changeStroke(
-    photo,
-    at,
-    ({ from: _, found: _found, ...stroke }) => ({
-      ...stroke,
-      ...(source
-        ? {
-            from: source.from,
-            ...(source.found ? { found: source.found } : {}),
-          }
-        : {}),
-    }),
-    { label: 'Move what is copied', ...(key ? { key } : {}) },
-  );
+  seen?: Seen,
+): Edit<PaintedOn> | null {
+  const label = 'Move what is copied';
+  const how = { label, ...(key ? { key } : {}) };
+  const step = photo.steps.find(({ id }) => id === at.stepId);
+  const stroke = step && strokesOf(step)[at.index];
+  const kind = step && layerKindOf(step.toolId);
+  if (source && seen && step && stroke && !isStepLocked(photo, step)) {
+    const next = copyingFrom(stroke, source);
+    const props = stepLayers(step)?.[0]?.props ?? {};
+    const marks = strokeMarks(
+      kind ?? '',
+      next,
+      seen.frame,
+      planeOf(props),
+      copiesElsewhere(props),
+    );
+    const place = overSource(photo, step, at.index, marks, seen);
+    if (place) {
+      const left = strokesOf(step).filter((_, i) => i !== at.index);
+      const bare = left.every(({ erase }) => erase);
+      // Put over it first: where that is stays the same as its own goes.
+      const made = strokeAt(
+        photo,
+        place,
+        { kind: kind as PaintKind, stroke: next },
+        goingAt(photo, place, kind as PaintKind, keptOf(step)),
+        [],
+      );
+      if (made) {
+        const steps = made.photo.steps.flatMap((each) =>
+          each.id !== step.id ? [each] : bare ? [] : [withStrokes(each, left)],
+        );
+        return editTo(
+          photo,
+          { ...made.photo, steps },
+          { ...how, result: made.on },
+        );
+      }
+    }
+  }
+  const edit = changeStroke(photo, at, (was) => copyingFrom(was, source), how);
+  return edit && { ...edit, result: at };
 }
 
 /** One stroke taken off its layer, which goes with the last that painted anything. */

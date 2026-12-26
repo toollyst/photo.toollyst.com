@@ -122,6 +122,23 @@ export function sourcesIn(
   return out;
 }
 
+/** Where any point of the picture reads from, for a stroke on the plane; null for one without a source, or a plane that can't be seen. */
+export const strokeMover = (
+  { from, points }: Pick<Stroke, 'from' | 'points'>,
+  plane: PlaneEdges,
+  width: number,
+  height: number,
+) =>
+  from && points.length >= 2
+    ? planeMover(
+        plane,
+        [from.x * width, from.y * height],
+        [points[0] * width, points[1] * height],
+        width,
+        height,
+      )
+    : null;
+
 /**
  * Where each pixel in `box` reads from, for a stroke on the plane: the
  * pixel's place on the plane, moved along it as far as the stroke's source
@@ -135,14 +152,7 @@ export function planeSources(
   width: number,
   height: number,
 ): Float64Array | null {
-  if (!stroke.from || stroke.points.length < 2) return null;
-  const mover = planeMover(
-    plane,
-    [stroke.from.x * width, stroke.from.y * height],
-    [stroke.points[0] * width, stroke.points[1] * height],
-    width,
-    height,
-  );
+  const mover = strokeMover(stroke, plane, width, height);
   return mover && sourcesIn(box, mover);
 }
 

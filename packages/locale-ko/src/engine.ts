@@ -1637,6 +1637,8 @@ export const engine: Messages = {
   'This LUT’s table is missing.': '이 LUT의 색 표가 없어졌습니다.',
   'This LUT’s table can’t be read.': '이 LUT의 색 표를 읽을 수 없습니다.',
   'The reference photo can’t be found.': '기준 사진을 찾을 수 없습니다.',
+  'The photo these strokes were copied from can’t be found.':
+    '이 획을 복사해 온 사진을 찾을 수 없습니다.',
   'These photos don’t overlap enough to stitch. Pick shots that share about a third of the scene.':
     '겹치는 부분이 적어 사진을 이어 붙일 수 없습니다. 장면이 3분의 1쯤 겹치는 사진을 고르세요.',
   'This pattern has no picture.': '이 패턴에 넣은 그림이 없습니다.',
@@ -2510,6 +2512,13 @@ export const engine: Messages = {
     '왼쪽 아래 모서리에서 오른쪽 아래 모서리까지.',
   'Free takes the shape the corners have; any ratio written as width:height works, e.g. 210:297 for A4.':
     '자유는 모서리가 이루는 모양 그대로입니다. 너비:높이로 쓴 비율은 무엇이든 됩니다(예: A4는 210:297).',
+  'Copied from': '복사해 온 사진',
+  'Another open photo these strokes copy from. None: this one.':
+    '이 획이 복사해 오는 다른 열린 사진입니다. 없으면 이 사진입니다.',
+  'How large that photo is': '그 사진의 크기',
+  'Its shorter side, of this photo’s.':
+    '이 사진의 짧은 변에 대한 그 사진의 짧은 변입니다.',
+  'Where that photo was': '그 사진이 놓인 자리',
   'Plane top': '평면 위',
   'Vanishing Point: the plane’s top edge, left corner to right. Left as the photo’s edges, copies are a plain shift.':
     '소실점: 평면의 위 가장자리, 왼쪽 모서리에서 오른쪽까지. 사진의 가장자리 그대로면 복사는 그냥 옮기기입니다.',
