@@ -19,6 +19,15 @@ import type { Span } from './strokes';
  * Tiles are kept, so a hand that goes on has only new ones made. Pure.
  */
 
+/**
+ * Where two tiles meet the borders of their cells are straight, those the
+ * picture has wind: along those the shortest way from one side of a tile to
+ * the other is up to 1.6 times the straight one. Counted so much longer, a
+ * line there is not where a thing ends for being short; where an edge is,
+ * it costs next to nothing all the same.
+ */
+const STRAIGHT = 2.5;
+
 /** A picture brushes select on, and its tiles made so far. */
 export class SeenPicture {
   private readonly tiles = new Map<string, Tile>();
@@ -203,7 +212,7 @@ export class Ground {
       for (let i = 0; i < a.length; i++, at++) {
         this.a[at] = from + a[i];
         this.b[at] = to + b[i];
-        this.length[at] = length[i];
+        this.length[at] = from === to ? length[i] : STRAIGHT * length[i];
         this.strength[at] = strength[i] / length[i];
       }
     }

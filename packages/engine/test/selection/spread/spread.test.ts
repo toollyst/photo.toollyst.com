@@ -225,6 +225,44 @@ describe('a brush that selects to the edges', () => {
     expect(off).toBe(0);
   });
 
+  it('ends where the picture has it, on fur with no edge in it: not along the lines it is worked out in', () => {
+    // Blots of light and dark, and a color that turns slowly into another.
+    const next = numbers(11);
+    const [wide, high] = [150, 110];
+    const blots = Array.from({ length: wide * high }, () => 70 * next());
+    const fur = picture(1400, 1000, (x, y) => {
+      const blot =
+        blots[Math.floor(y / 10) * wide + Math.floor((x + y / 3) / 12)];
+      const on = (x + y) / 2400;
+      return [170 - 60 * on + blot, 100 + 40 * on + blot, 60 + 60 * on + blot];
+    });
+    const { pixel, side } = grainOf(50);
+    const step = pixel * side;
+    // On the lines tiles meet in, and on others as far apart.
+    let [along, others] = [0, 0];
+    const count = (at: number) => {
+      if (at % step === 0) along++;
+      else if (at % (step / 8) === 0) others++;
+    };
+    for (const [x, y] of [
+      [500, 400],
+      [640, 520],
+      [760, 380],
+      [880, 640],
+    ]) {
+      const mask = selected(fur, [line(fur, [x, y], [x + 120, y + 40], 50)]);
+      for (let v = 1; v < fur.height; v++) {
+        for (let u = 1; u < fur.width; u++) {
+          const on = mask[v * fur.width + u] >= 128;
+          if (on !== mask[v * fur.width + u - 1] >= 128) count(u);
+          if (on !== mask[(v - 1) * fur.width + u] >= 128) count(v);
+        }
+      }
+    }
+    expect(others).toBeGreaterThan(500);
+    expect(along).toBeLessThan((2 * others) / 7);
+  });
+
   it('takes a small thing with a small brush', () => {
     const is = (x: number, y: number) =>
       Math.abs(x - 1500) < 30 && Math.abs(y - 1000) < 30;
