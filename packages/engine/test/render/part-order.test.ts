@@ -60,9 +60,18 @@ beforeEach(() => {
   }
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A run a test left waiting for the hand ends while there is a canvas.
+  for (const photo of photos.values()) {
+    photo.dropped = true;
+    photo.wake?.();
+    replaceRuns(photo);
+    await photo.queue;
+  }
+  await later(5);
   Object.assign(renderers, drawn);
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   photos.clear();
 });
 
@@ -149,6 +158,13 @@ function opened() {
         });
       return photo.queue;
     },
+    /** Waits until so many of these were told. */
+    came: (type: WorkerMessage['type'], count = 1) =>
+      vi.waitFor(() =>
+        expect(
+          told.filter((message) => message.type === type).length,
+        ).toBeGreaterThanOrEqual(count),
+      ),
     /** The window says what it shows there now: what it was last told of, or this. */
     shows(chain = photo.chains.at(-1) ?? 'source', at = seenAt(700, 500)) {
       noteSeen(photo, { ...at, shows: chain });
@@ -161,14 +177,15 @@ const isMiddle = (part: PartReport) => sizeOf(part) === '1000x800';
 
 describe('what a dense screen shows at 100 % while a value is dragged', () => {
   it('has its middle first, and the rest in pieces once the hand rests', async () => {
-    const { send, shows, parts, told } = opened();
+    const { photo, send, shows, parts, told, came } = opened();
     await send(steps(10, 20));
     shows();
     await later(5);
     told.length = 0;
     drawings = [];
-    const done = send(steps(10, 21), 40);
-    await later(15);
+    const done = send(steps(10, 21), 5000);
+    await came('part');
+    await later(20);
     expect(parts().map(sizeOf)).toEqual(['1000x800']);
     expect(parts()[0]).toMatchObject({
       x: 1200,
@@ -178,6 +195,7 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
         last: false,
       },
     });
+    photo.wake?.();
     await done;
     expect(parts().map(sizeOf)).toEqual([
       '1000x800',
@@ -214,56 +232,56 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
   });
 
   it('is drawn round a picture that is the same but for the finest in it, else the copy', async () => {
-    const { send, shows, parts, told } = opened();
+    const { send, shows, parts, told, came } = opened();
     await send(steps(10, 20));
     shows();
     await later(5);
     // Sharpening let go and exposure taken, before the full size is there.
-    void send(steps(10, 21), 200);
-    await later(10);
+    void send(steps(10, 21), 5000);
+    await came('part');
     expect(parts().map(isMiddle)).toEqual([true]);
     told.length = 0;
-    void send(steps(12, 21), 200);
-    await later(10);
+    void send(steps(12, 21), 5000);
+    await came('preview');
     expect(parts()).toEqual([]);
-    expect(told.map(({ type }) => type)).toContain('preview');
     // The other way round: the stage hasn't drawn the new exposure yet.
     told.length = 0;
-    void send(steps(12, 22), 200);
-    await later(10);
+    void send(steps(12, 22), 5000);
+    await came('preview');
     expect(parts()).toEqual([]);
     // It has.
     shows();
     told.length = 0;
-    void send(steps(12, 23), 200);
-    await later(10);
+    void send(steps(12, 23), 5000);
+    await came('part');
     expect(parts().map(isMiddle)).toEqual([true]);
   });
 
   it('is drawn round the photo as it was opened when the first value is dragged', async () => {
-    const { send, shows, parts } = opened();
+    const { send, shows, parts, came } = opened();
     shows('source');
     void send(
       [step('sharpen', { amount: 5 }), step('adjust', { exposure: 0 })].map(
         (each) => ({ ...each, enabled: each.id === 'sharpen' }),
       ),
-      200,
+      5000,
     );
-    await later(10);
+    await came('part');
     expect(parts().map(isMiddle)).toEqual([true]);
   });
 
   it('stops at a piece for the next value, and begins with its middle', async () => {
-    const { send, shows, parts, told, heard } = opened();
+    const { send, shows, parts, told, heard, came } = opened();
     await send(steps(10, 20));
     shows();
     await later(5);
     told.length = 0;
     heard.part = () => {
-      if (parts().length === 3) void send(steps(10, 22), 200);
+      if (parts().length === 3) void send(steps(10, 22), 5000);
     };
     void send(steps(10, 21), 0);
-    await later(60);
+    await came('part', 4);
+    await later(20);
     expect(parts().map(sizeOf)).toEqual([
       '1000x800',
       '2000x400',
@@ -274,15 +292,15 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
   });
 
   it('follows the view: its middle and the rest there, without a wait', async () => {
-    const { photo, send, shows, parts, told } = opened();
+    const { photo, send, shows, parts, told, came } = opened();
     await send(steps(10, 20));
     shows();
     await later(5);
     void send(steps(10, 21), 5000);
-    await later(10);
+    await came('part');
     told.length = 0;
     shows(undefined, seenAt(900, 500));
-    await later(30);
+    await came('part', 5);
     const boxes = parts().map(({ piece }) => piece?.of.x);
     expect(boxes).toEqual([900, 900, 900, 900, 900]);
     expect(parts().at(-1)?.piece?.last).toBe(true);
@@ -293,7 +311,7 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
   });
 
   it('is all there before the full size begins, for a step the stage had no picture of too', async () => {
-    const { photo, send, told, shows } = opened();
+    const { photo, send, told, shows, came } = opened();
     await send(steps(10, 20));
     // A layer more: the stage shows the one under it, which is done.
     shows();
@@ -302,7 +320,7 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
     drawings = [];
     const more = [...steps(10, 20), step('grain', { amount: 10 })];
     const done = send(more, 5000);
-    while (!told.some(({ type }) => type === 'preview')) await later(1);
+    await came('preview');
     // Its copy came: the stage goes on to that step, and has the picture
     // under it until then. The wait for the hand is over just after.
     await later(5);
@@ -320,28 +338,33 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
   });
 
   it('is all of it at once for a value that is quick', async () => {
-    const { send, shows, parts, told } = opened();
+    // However busy the machine is, nothing here takes long.
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const { send, shows, parts, told, came } = opened();
     await send(steps(10, 20));
     for (const amount of [21, 22, 23]) {
       shows();
-      void send(steps(10, amount), 500);
-      await later(8);
+      await later(5);
+      told.length = 0;
+      void send(steps(10, amount), 5000);
+      await came('part');
+      expect(parts().map(isMiddle)).toEqual([true]);
     }
     shows();
     told.length = 0;
-    void send(steps(10, 24), 500);
-    await later(8);
+    void send(steps(10, 24), 5000);
+    await came('part');
     expect(parts().map(sizeOf)).toEqual(['2000x1600']);
     expect(parts()[0].piece).toBeUndefined();
   });
 
   it('is drawn again as more of a long layer comes, what is round the middle to its end each time', async () => {
-    const { photo, send, shows, parts, told, heard } = opened();
+    const { photo, send, shows, parts, told, heard, came } = opened();
     await send(steps(10, 20));
     shows();
     await later(5);
     void send(steps(10, 21), 5000);
-    await later(10);
+    await came('part');
     told.length = 0;
     const tile = { x: 900, y: 600, width: 512, height: 512 };
     // Another tile comes while what is round the middle is drawn.
@@ -349,7 +372,7 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
       if (parts().length === 2) cameMore(photo, tile);
     };
     cameMore(photo, tile);
-    await later(40);
+    await came('part', 10);
     expect(parts().map(isMiddle)).toEqual(
       Array.from({ length: 10 }, (_, i) => i % 5 === 0),
     );
@@ -357,13 +380,13 @@ describe('what a dense screen shows at 100 % while a value is dragged', () => {
   });
 
   it('leaves out what is round the middle for a download that waits', async () => {
-    const { photo, send, shows, parts, told } = opened();
+    const { photo, send, shows, parts, told, came } = opened();
     await send(steps(10, 20));
     shows();
     await later(5);
     told.length = 0;
     const done = send(steps(10, 21), 5000);
-    await later(10);
+    await came('part');
     // The worker's `flush` message.
     photo.hurried = photo.revision;
     photo.wake?.();

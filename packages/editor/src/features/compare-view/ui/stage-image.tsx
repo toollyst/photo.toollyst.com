@@ -261,15 +261,14 @@ function PixelsCanvas({
         if (onTop && at) {
           // In the frame's place, not over it, where it is there so far.
           for (const box of (bitmap && onTop.there) || []) {
-            const x = Math.ceil(at.x + (box.x - onTop.x) * wide);
-            const y = Math.ceil(at.y + (box.y - onTop.y) * tall);
-            const end = at.x + (box.x + box.width - onTop.x) * wide;
-            const lower = at.y + (box.y + box.height - onTop.y) * tall;
+            const x = at.x + (box.x - onTop.x) * wide;
+            const y = at.y + (box.y - onTop.y) * tall;
+            const [from, top] = [Math.ceil(x), Math.ceil(y)];
             context.clearRect(
-              x,
-              y,
-              Math.max(0, Math.floor(end) - x),
-              Math.max(0, Math.floor(lower) - y),
+              from,
+              top,
+              Math.max(0, Math.floor(x + box.width * wide) - from),
+              Math.max(0, Math.floor(y + box.height * tall) - top),
             );
           }
           context.imageSmoothingEnabled = wide < PIXELATED;
