@@ -167,6 +167,7 @@ export type Stroked = {
   size: number;
   points: number[];
   from?: { x: number; y: number };
+  fromTransform?: { width: number; height: number; angle: number };
   found?: number;
   cover?: number;
   tone?: string;

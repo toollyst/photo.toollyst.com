@@ -177,10 +177,7 @@ for (const tool of ['clone', 'heal'] as const) {
       expect(await astray(page, laid, await seenIn(page, ...box))).toBe(0);
       const [painted] = await retouched(page);
       expect(painted.kind).toBe(tool);
-      const { fromTransform, from } = painted.strokes[0] as {
-        fromTransform?: Record<string, number>;
-        from?: { x: number; y: number };
-      };
+      const { fromTransform, from } = painted.strokes[0];
       expect(from?.x).toBeCloseTo(180 / SIZE[0], 2);
       expect(Math.abs(fromTransform?.width ?? 0)).toBe(size);
       expect((fromTransform?.width ?? 0) < 0).toBe(flip);
@@ -224,10 +221,7 @@ test('six places are kept, each as large and turned as it was left, and gone bac
       .toHaveLength(k + 1);
   }
   await drawn(page);
-  const strokes = (await clones(page)).flatMap((each) => each.strokes) as {
-    from?: { x: number; y: number };
-    fromTransform?: { width: number; angle: number };
-  }[];
+  const strokes = (await clones(page)).flatMap((each) => each.strokes);
   for (const [k, i] of order.entries()) {
     const { at, size, angle } = places[i];
     expect(strokes[k].from?.x).toBeCloseTo(at[0] / SIZE[0], 2);

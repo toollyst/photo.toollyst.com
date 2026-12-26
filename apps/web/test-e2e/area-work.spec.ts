@@ -37,16 +37,17 @@ import { THINGS } from './things';
 
 /*
  * What is done with a selection, by a hand (docs/build/items/S-23.md):
- * where the eight stand, that each is one undo and changes only what is
+ * where the nine stand, that each is one undo and changes only what is
  * selected, and that the selection stays what it was.
  */
 
-const EIGHT: readonly WorkId[] = [
+const EACH: readonly WorkId[] = [
   'fill',
   'erase',
   'adjust',
   'mask',
   'layer',
+  'move',
   'background',
   'crop',
   'stroke',
@@ -68,7 +69,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`where they stand, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
 
-    test('all eight by name over refining; with each tool that selects, four and the rest behind More, always in view', async ({
+    test('all nine by name over refining; with each tool that selects, four and the rest behind More, always in view', async ({
       page,
     }) => {
       await openThings(page, { items: ALL });
@@ -78,7 +79,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const refine = ui(page).column.getByRole('heading', {
         name: 'Refine selection',
       });
-      for (const id of EIGHT) {
+      for (const id of EACH) {
         await expect(workButton(page, id)).toBeInViewport({ ratio: 1 });
         await expect(workButton(page, id)).not.toHaveText('');
       }
@@ -108,7 +109,7 @@ for (const scheme of ['light', 'dark'] as const) {
       for (const tool of tools) {
         await areaTool(page, tool).click();
         await expect(work(page)).toHaveAttribute('data-area-work', 'row');
-        for (const id of [...EIGHT.slice(0, 4), 'more']) {
+        for (const id of [...EACH.slice(0, 4), 'more']) {
           await expect(
             work(page).locator(`[data-work="${id}"]`),
             `${tool}: ${id}`,
@@ -163,7 +164,7 @@ test('selecting, letting go and a layer of any name move nothing', async ({
   expect(LONG_NAME.length).toBeGreaterThan(60);
 });
 
-/** What is selected for each of the eight: drawn and soft, or found and refined. */
+/** What is selected for each that changes it at once: drawn and soft, or found and refined. */
 const SELECTED: Record<string, (page: Page) => Promise<unknown>> = {
   'a soft lasso': async (page) => {
     await take(page, 'l');
@@ -188,7 +189,7 @@ const SELECTED: Record<string, (page: Page) => Promise<unknown>> = {
 };
 
 for (const [name, select] of Object.entries(SELECTED)) {
-  test(`${name}: each of the eight is one undo, and past it nothing changes`, async ({
+  test(`${name}: each that changes it at once is one undo, and past it nothing changes`, async ({
     page,
   }) => {
     test.setTimeout(120_000);

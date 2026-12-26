@@ -18,15 +18,15 @@ import { edgeThere, maskOf } from './selection';
 
 /*
  * What is done with a selection by a finger, for the tablet's and the
- * phone's tests (docs/build/items/S-23.md): in both languages all eight are
+ * phone's tests (docs/build/items/S-23.md): in both languages all nine are
  * in reach, sized for it, and nothing of them is over the photo.
  */
 
 const ALL = ['cutout', 'sky', 'depth', 'objects', 'people', 'erase'];
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 640;
 
-/** Those that leave the tool in hand, then those whose layer comes next. */
-const EIGHT: [WorkId, tools: string[]][] = [
+/** Those that leave the tool in hand, then those whose layer comes next; moving is a tool of its own (`move-copy-finger.ts`). */
+const EACH: [WorkId, tools: string[]][] = [
   ['erase', ['layer:inpaint']],
   ['background', ['layer:cutout']],
   ['crop', ['layer:crop']],
@@ -41,7 +41,7 @@ export function workedByFinger() {
     ['/', 'Apply'],
     ['/ko', '적용'],
   ] as const) {
-    test(`all of the eight by a finger, under the photo: ${path}`, async ({
+    test(`all of the nine by a finger, under the photo: ${path}`, async ({
       page,
     }) => {
       test.setTimeout(120_000);
@@ -70,7 +70,7 @@ export function workedByFinger() {
         await on(works);
       }
       await expect(group).toHaveAttribute('data-area-work', 'all');
-      await expect(group.locator('[data-work]')).toHaveCount(8);
+      await expect(group.locator('[data-work]')).toHaveCount(9);
       await settle(page);
       // Whatever is up stands under the photo.
       const photo = await photoBox(page);
@@ -84,7 +84,7 @@ export function workedByFinger() {
       await expectNoHorizontalOverflow(page);
       expect(await wrappedLabels(page)).toEqual([]);
 
-      for (const [id, tools] of EIGHT) {
+      for (const [id, tools] of EACH) {
         await selectionAgain(page);
         // What was said of the last one is over the sheet's foot a while.
         await expect(page.locator('[data-slot="toast"]')).toHaveCount(0, {
