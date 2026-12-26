@@ -42,6 +42,7 @@ export const history: Messages = {
   'Move what is copied': '가져올 곳 옮기기',
   'Remove stroke': '획 없애기',
   'Take back retouching': '리터치 되살리기',
+  'Stop erasing': '지우기 멈추기',
 
   // Names the app gives, a number after them ("Snapshot 3")
   Snapshot: '스냅숏',
