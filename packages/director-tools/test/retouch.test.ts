@@ -1,3 +1,5 @@
+import { areaBox, marginOf, stepHoles } from '@photo/doc';
+import type { Area } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow, type MemoryWindow } from '../testing';
@@ -5,6 +7,8 @@ import { connectAgent } from './connect';
 
 const stepsOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
   (window.drafts.get(photoId) ?? window.committed.get(photoId))?.steps ?? [];
+
+const FRAME = { width: 1600, height: 1200 };
 
 const retouch = (args: Record<string, unknown>) => ({
   photoId: null,
@@ -28,12 +32,14 @@ describe('retouching', () => {
     expect(step).toMatchObject({
       id: data.stepId,
       toolId: 'layer:inpaint',
-      values: {
-        fill: 'model',
-        mask: 'rect',
-        maskArea: { x: 0.4, y: 0.3, width: 0.2, height: 0.25 },
-      },
+      values: { fill: 'model', mask: 'area' },
     });
+    // The box, and as far past it as past what a hand selects.
+    expect(marginOf(step.values)).toBeCloseTo(1.2, 6);
+    expect(areaBox(step.values.maskSelection as Area, FRAME)?.x).toBeCloseTo(
+      0.4 - 0.009,
+      3,
+    );
   });
 
   test('moves what is in a box, `by` kept as a share of the shorter side', async () => {
@@ -47,7 +53,7 @@ describe('retouching', () => {
     // 1600 × 1200: 0.3 of the width is 40% of the shorter side.
     expect(stepsOf(window)[0]).toMatchObject({
       toolId: 'layer:patch',
-      values: { mode: 'move', byX: 40, byY: -10, mask: 'rect' },
+      values: { mode: 'move', byX: 40, byY: -10, mask: 'area' },
     });
     await expect(
       call('retouch', retouch({ kind: 'patch', box: [0.1, 0.2, 0.2, 0.2] })),
@@ -83,12 +89,14 @@ describe('retouching', () => {
     expect(fill).toMatchObject({
       id: removed.data.stepId,
       toolId: 'layer:inpaint',
-      values: { fill: 'model', mask: 'pixels', maskImage: 'mask-1' },
+      values: { fill: 'model', mask: 'area' },
     });
     expect(patch).toMatchObject({
       toolId: 'layer:patch',
-      values: { mode: 'move', mask: 'pixels' },
+      values: { mode: 'move', mask: 'area' },
     });
+    // The subject drawn once for each: what is found isn't asked for again.
+    expect(JSON.stringify(fill.values.maskSelection)).toContain('"mask-1"');
   });
 
   test('fills from the texture around, with nothing to download', async () => {
@@ -103,8 +111,9 @@ describe('retouching', () => {
     );
     expect(stepsOf(window)[0]).toMatchObject({
       toolId: 'layer:inpaint',
-      values: { fill: 'texture', mask: 'brush' },
+      values: { fill: 'texture', mask: 'area' },
     });
+    expect(marginOf(stepsOf(window)[0].values)).toBe('brush');
   });
 
   test('clones with soft strokes from their source, and adds more to the same layer', async () => {
@@ -161,14 +170,102 @@ describe('retouching', () => {
     );
     const [spot, burn] = stepsOf(window);
     expect(spot.toolId).toBe('layer:heal');
-    // Spot healing finds its own source.
+    // Spot healing finds its own source, and keeps it with the stroke.
     expect(spot.values.strokes).toEqual([
-      { erase: false, size: 2, points: [0.3, 0.3], soft: 50 },
+      {
+        erase: false,
+        size: 2,
+        points: [0.3, 0.3],
+        soft: 50,
+        from: { x: 0.32, y: 0.3 },
+        found: 1,
+      },
     ]);
-    expect(burn).toMatchObject({
-      toolId: 'layer:dodge',
-      values: { mode: 'burn' },
+    // What it does is the stroke's: the next may lighten on the same layer.
+    expect(burn.toolId).toBe('layer:dodge');
+    expect(burn.values.strokes).toMatchObject([{ tone: 'burn' }]);
+  });
+
+  test('goes under the photo’s adjustments and what is laid on it, on one layer with a hand’s, or over all of it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const add = (toolId: string, values: Record<string, string | number>) =>
+      call('add_layer', { photoId: null, toolId, values, layerId: null });
+    await add('layer:adjust', { exposure: 0.4 });
+    await add('layer:text', { text: 'Title' });
+    const spot = (x: number, more: object = {}) =>
+      call(
+        'retouch',
+        retouch({
+          kind: 'spot',
+          strokes: [{ points: [x, 0.9], size: 2, from: null }],
+          ...more,
+        }),
+      );
+    const first = (await spot(0.3)).data.stepId;
+    expect((await spot(0.6)).data.stepId).toBe(first);
+    expect(stepsOf(window)[0]).toMatchObject({ id: first });
+    expect(stepsOf(window)[0].values.strokes).toHaveLength(2);
+    const over = (await spot(0.1, { on: 'top' })).data.stepId;
+    expect(stepsOf(window).at(-1)?.id).toBe(over);
+    // The picture selected alone; nothing selected, it says so.
+    await expect(spot(0.5, { on: 'layer' })).rejects.toThrow(/Select/);
+  });
+
+  test('makes a fill larger, and takes back what it did', async () => {
+    const window = createMemoryWindow();
+    // What two of them share is nothing: each goes past the other's edge.
+    window.shares = async ({ parts }) =>
+      parts.at(-1)?.op === 'intersect' ? 0 : 0.01;
+    const { call } = await connectAgent(window);
+    const stroke = (x: number, size = 6) => [
+      { points: [x, 0.5, x + 0.05, 0.5], size, from: null },
+    ];
+    const { stepId } = (
+      await call('retouch', retouch({ kind: 'remove', strokes: stroke(0.3) }))
+    ).data;
+    // Past its edge, it is the same hole made wider.
+    const wider = await call(
+      'retouch',
+      retouch({ kind: 'remove', strokes: stroke(0.34) }),
+    );
+    expect(wider.data.stepId).toBe(stepId);
+    const strokes = () =>
+      stepHoles(stepsOf(window)[0])?.strokes.map(({ erase }) => erase);
+    expect(strokes()).toEqual([false, false]);
+    await call(
+      'retouch',
+      retouch({ kind: 'remove', strokes: stroke(0.34, 1), stepId, back: true }),
+    );
+    expect(strokes()).toEqual([false, false, true]);
+    await call(
+      'retouch',
+      retouch({ kind: 'remove', strokes: stroke(0.32, 1), back: true }),
+    );
+    expect(strokes()).toEqual([false, false, true, true]);
+    await expect(
+      call(
+        'retouch',
+        retouch({ kind: 'clone', strokes: stroke(0.3), back: true }),
+      ),
+    ).rejects.toThrow(/Nothing of that kind/);
+  });
+
+  test('on a canvas with no photo it goes over all that shows', async () => {
+    const window = createMemoryWindow();
+    window.blanks.add('beach.jpg');
+    const { call } = await connectAgent(window);
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {},
+      layerId: null,
     });
+    const { data } = await call(
+      'retouch',
+      retouch({ kind: 'remove', box: [0.4, 0.4, 0.1, 0.1] }),
+    );
+    expect(stepsOf(window).at(-1)?.id).toBe(data.stepId);
   });
 
   test('a field that takes null may be left out, at any depth, as help says', async () => {

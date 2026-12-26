@@ -284,6 +284,8 @@ export type MemoryWindow = DocumentDeps &
     modelItems_: ModelItemView[];
     /** What the picture says of a place on it (`PhotoPorts.answer`): `seenIn`, unless a test says. */
     answers: PhotoPorts['answer'];
+    /** How much of the picture an area covers, 0–1: as much as the box round it, unless a test says. */
+    shares: PhotoPorts['areaShare'];
     /** The photos as committed. */
     committed: Map<string, PhotoDocument>;
     /** Drafts not accepted yet, by photo. */
@@ -548,6 +550,10 @@ export function createMemoryWindow(
     stopTrace: null,
     tracesStopped: 0,
     answers: async ({ ask }) => seenIn(ask),
+    async shares(job) {
+      const box = areaBoxOf(job);
+      return box ? box.width * box.height : 0;
+    },
     modelItems_: [
       {
         item: 'faces',
@@ -1254,11 +1260,9 @@ export function createMemoryWindow(
           };
         },
         answer: (job) => window.answers(job),
-        // As much as the box round it.
         async areaShare(job) {
           window.areas.push({ photoId, job });
-          const box = areaBoxOf(job);
-          return box ? box.width * box.height : 0;
+          return window.shares(job);
         },
         // What a selection of plain boxes covers; others as all of it.
         async areaBounds(job) {

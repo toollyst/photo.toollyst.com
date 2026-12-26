@@ -1,20 +1,34 @@
-// Retouching for agents: clone, heal, remove, dodge and burn as a layer
-// that keeps its strokes (doc's `addRetouch`, `addStrokes`,
-// `contentAwareFill`). Like every edit, worked out here and handed to the window.
+// Retouching for agents: clone, heal, remove, dodge and burn as a hand does
+// it (doc's `paintStrokesFlow`, `eraseStrokesFlow`, `layPatch`): on the
+// photo under its adjustments, on one picture laid on it, or over all that
+// shows. Like every edit, worked out here and handed to the window.
 
 import { type Tool, tool } from '@photo/director-mcp';
 import {
-  type AreaMask,
-  addRetouch,
   addStrokes,
-  areaRetouchFlow,
-  contentAwareFill,
+  type EraseBy,
+  eraseShape,
+  eraseStrokesFlow,
+  hasBlankBottom,
+  keptSelection,
+  layPatch,
+  type PaintKind,
   type PatchMode,
   type PhotoDocument,
-  patchArea,
+  paintHoles,
+  paintStrokesFlow,
+  type RetouchAim,
   type RetouchKind,
+  type RetouchOn,
+  retouchOn,
+  takeBackFlow,
 } from '@photo/doc';
-import { type FormValues, planeFromCorners, type Stroke } from '@photo/engine';
+import {
+  type AreaShape,
+  type FormValues,
+  planeFromCorners,
+  type Stroke,
+} from '@photo/engine';
 import { z } from 'zod';
 
 import { strokeInput } from '../schema';
@@ -29,10 +43,10 @@ const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
   spot: { kind: 'heal' },
   remove: { kind: 'inpaint', values: { fill: 'model' } },
   fill: { kind: 'inpaint', values: { fill: 'texture' } },
-  dodge: { kind: 'dodge', values: { mode: 'dodge' } },
-  burn: { kind: 'dodge', values: { mode: 'burn' } },
-  desaturate: { kind: 'dodge', values: { mode: 'desaturate' } },
-  saturate: { kind: 'dodge', values: { mode: 'saturate' } },
+  dodge: { kind: 'dodge' },
+  burn: { kind: 'dodge' },
+  desaturate: { kind: 'dodge' },
+  saturate: { kind: 'dodge' },
   patch: { kind: 'patch', values: { mode: 'patch' } },
   move: { kind: 'patch', values: { mode: 'move' } },
   extend: { kind: 'patch', values: { mode: 'extend' } },
@@ -40,6 +54,13 @@ const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
 
 /** The ways that can go along a plane (Vanishing Point). */
 const PLANED = new Set(['clone', 'heal', 'patch', 'move', 'extend']);
+
+/** Why nothing can be put where it is meant to go. */
+const HELD: Readonly<Record<NonNullable<RetouchOn['held']>, string>> = {
+  locked: 'The layer it would go on is locked.',
+  hidden: 'The layer it would go on is hidden.',
+  bent: 'That picture is bent or on a resized smart object: it can’t be retouched on its own yet. Use on: "top".',
+};
 
 /** Soft edges, as a retouching brush has by default. */
 const SOFT = 50;
@@ -70,7 +91,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        'Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. Returns its stepId.',
+        'Retouches as a layer of strokes (0–1 units), under the photo’s adjustments unless `on` says else; the next ones go on the same layer. clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -95,7 +116,17 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
           stepId: z
             .string()
             .nullable()
-            .describe('A retouch layer to add to; null for new.'),
+            .describe('A retouch layer to add to; null: where it belongs.'),
+          on: z
+            .enum(['photo', 'layer', 'top'])
+            .nullish()
+            .describe(
+              'photo (default); layer: the picture selected alone; top: over all that shows (default with no photo).',
+            ),
+          back: z
+            .boolean()
+            .nullish()
+            .describe('Take back what this kind did there instead.'),
           plane: z
             .array(z.number())
             .length(8)
@@ -107,16 +138,21 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
         })
         .describe('How and where.'),
       run: async (
-        { photoId, kind, strokes, box, by, stepId, plane },
+        { photoId, kind, strokes, box, by, stepId, plane, on: aimed, back },
         context,
       ) => {
         const way = KINDS[kind];
+        const patching = way.kind === 'patch';
+        const area = way.kind === 'inpaint' || patching;
+        const toned = way.kind === 'dodge' && !back;
+        const copies = !back && (kind === 'clone' || kind === 'heal');
         const given: Stroke[] = (strokes ?? []).map((stroke) => ({
           erase: false,
           size: stroke.size,
           points: stroke.points.slice(0, stroke.points.length & ~1),
           soft: SOFT,
-          ...(stroke.from && (kind === 'clone' || kind === 'heal')
+          ...(toned ? { tone: kind as Stroke['tone'] } : {}),
+          ...(stroke.from && copies
             ? {
                 from: { x: stroke.from[0], y: stroke.from[1] },
                 ...(stroke.fromTransform
@@ -131,10 +167,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
               }
             : {}),
         }));
-        if (
-          (kind === 'clone' || kind === 'heal') &&
-          given.some((stroke) => !stroke.from)
-        ) {
+        if (copies && given.some((stroke) => !stroke.from)) {
           throw new Error(
             `Every ${kind} stroke needs "from", the point it copies from. spot heals without one.`,
           );
@@ -153,116 +186,182 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             'plane needs four corners that bulge out on every side, clockwise from the top left.',
           );
         }
-        const patching = way.kind === 'patch';
-        const area = way.kind === 'inpaint' || patching;
-        if (patching && (!by || (!by[0] && !by[1]))) {
+        if (patching && !back && !stepId && (!by || (!by[0] && !by[1]))) {
           throw new Error(`${kind} needs "by": how far, as dx, dy.`);
         }
-        // `by` in % of the shorter side, as the layer keeps it.
         const { photo: view } = photoOf(deps, context, photoId);
         const { frame } = view;
-        const short = Math.min(frame.width, frame.height) || 1;
-        const offset = by && {
-          x: (by[0] * frame.width * 100) / short,
-          y: (by[1] * frame.height * 100) / short,
-        };
-        if (!area && !given.length) {
+        const ports = deps.ports(context, view.id);
+        if ((!area || back) && !given.length) {
           throw new Error('Give at least one stroke.');
         }
-        // No box or strokes: the selection (Edit › Content-Aware Fill).
-        if (area && !box && !given.length && !stepId) {
-          const ready = preparedOr(
-            await areaRetouchFlow(
-              view.document,
-              patching && offset
-                ? {
-                    kind: 'patch',
-                    mode: way.values?.mode as PatchMode,
-                    by: offset,
-                    plane: edges ?? undefined,
-                  }
-                : { kind: 'fill', fill: way.values?.fill as 'model' },
-              deps.ports(context, view.id),
-            ),
-            () => 'Give a box or strokes, or select the area first.',
-          );
-          // Over everything under it, as below.
-          const make = (photo: PhotoDocument, others: string[]) =>
-            ready.make({ ...photo, selection: { kind: 'output' } }, others);
-          return edit(context, view.id, make, (_after, made) => ({
-            stepId: made.result,
-          }));
-        }
-        return edit(
-          context,
-          photoId,
-          (photo, others) => {
-            if (stepId) {
+
+        if (stepId) {
+          return edit(
+            context,
+            photoId,
+            (photo) => {
               const step = photo.steps.find((each) => each.id === stepId);
               if (step?.toolId !== `layer:${way.kind}`) {
                 throw new Error(
                   `${stepId} is not a ${way.kind} layer of this photo. get_photo shows its layers.`,
                 );
               }
-              if (area) {
-                throw new Error(
-                  'Its area is its mask: change it with set_values.',
+              if (!area) {
+                return addStrokes(
+                  photo,
+                  stepId,
+                  back
+                    ? given.map((stroke) => ({ ...stroke, erase: true }))
+                    : given,
                 );
               }
-              return addStrokes(photo, stepId, given);
-            }
-            // Over everything under it, as an agent means it.
-            const target: PhotoDocument = {
-              ...photo,
-              selection: { kind: 'output' },
+              if (box || !given.length) {
+                throw new Error(
+                  'Give strokes: what a layer fills is made larger by them, or smaller with back.',
+                );
+              }
+              return paintHoles(photo, stepId, {
+                strokes: given,
+                margin: 'brush',
+                back: !!back,
+              });
+            },
+            () => ({ stepId }),
+            { unchanged: 'Nothing changed.' },
+          );
+        }
+
+        const blank = await hasBlankBottom(view.document, ports);
+        const aim: RetouchAim = aimed ?? 'photo';
+        const at = (photo: PhotoDocument) => {
+          const on = retouchOn(photo, { aim, blank });
+          if (aim === 'layer' && on.on !== 'layer') {
+            throw new Error(
+              'Select the picture first (select), or use on: "photo".',
+            );
+          }
+          if (on.held) throw new Error(HELD[on.held]);
+          return on;
+        };
+        const on = at(view.document);
+
+        if (back) {
+          const [stroke, ...more] = given;
+          if (more.length) throw new Error('Take back one stroke at a time.');
+          const ready = preparedOr(
+            await takeBackFlow(
+              view.document,
+              { kind: way.kind as PaintKind | 'inpaint' | 'patch', stroke, on },
+              ports,
+            ),
+            () => 'Nothing of that kind is painted there.',
+          );
+          return edit(context, view.id, ready.make, (_after, made) => ({
+            stepId: made.result[0] ?? null,
+          }));
+        }
+
+        if (!area) {
+          const ready = preparedOr(
+            await paintStrokesFlow(
+              view.document,
+              {
+                kind: way.kind as PaintKind,
+                strokes: given,
+                on: at,
+                plane: edges ?? undefined,
+              },
+              ports,
+            ),
+            () =>
+              'No place near it fits to copy from. Use remove, or heal with "from".',
+          );
+          return edit(context, view.id, ready.make, (_after, made) => {
+            const { stepIds, skipped } = made.result;
+            return {
+              stepId: stepIds.at(-1) ?? null,
+              ...(stepIds.length > 1 ? { stepIds } : {}),
+              ...(skipped.length
+                ? { skipped, why: 'No place near those fits to copy from.' }
+                : {}),
             };
-            if (area) {
-              const mask: AreaMask = box
-                ? {
-                    kind: 'rect',
-                    rect: {
-                      x: box[0],
-                      y: box[1],
-                      width: box[2],
-                      height: box[3],
-                    },
-                    feather: 0,
-                    invert: false,
-                  }
-                : { kind: 'brush', strokes: given, feather: 0, invert: false };
-              if (patching && offset) {
-                return patchArea(
-                  target,
-                  mask,
+          });
+        }
+
+        // `by` in % of the shorter side, as the layer keeps it.
+        const short = Math.min(frame.width, frame.height) || 1;
+        const offset = by && {
+          x: (by[0] * frame.width * 100) / short,
+          y: (by[1] * frame.height * 100) / short,
+        };
+        const fill = (way.values?.fill ?? 'model') as EraseBy;
+        if (!patching && !box && given.length) {
+          const ready = preparedOr(
+            await eraseStrokesFlow(
+              view.document,
+              { strokes: given, margin: 'brush', on, fill },
+              ports,
+            ),
+            ({ problem }) =>
+              problem === 'too-wide'
+                ? 'That is more than half of the picture: erase less at once.'
+                : 'Nothing changed.',
+          );
+          return edit(context, view.id, ready.make, (_after, made) => ({
+            stepId: made.result.at(-1) ?? null,
+          }));
+        }
+        const shape = box
+          ? rectOf(box)
+          : given.length
+            ? painted(given)
+            : await selected(view.document, ports);
+        if (!shape) {
+          throw new Error('Give a box or strokes, or select the area first.');
+        }
+        const seen = { frame };
+        return edit(
+          context,
+          view.id,
+          (photo, others) =>
+            patching && offset
+              ? layPatch(
+                  photo,
                   {
-                    mode: way.values?.mode as PatchMode,
+                    shape,
                     by: offset,
+                    on: at(photo),
+                    mode: way.values?.mode as PatchMode,
                     plane: edges ?? undefined,
                   },
+                  seen,
                   others,
-                );
-              }
-              return contentAwareFill(target, mask, others, way.values);
-            }
-            const values = edges
-              ? {
-                  ...way.values,
-                  planeTop: edges.top,
-                  planeBottom: edges.bottom,
-                }
-              : way.values;
-            return addRetouch(
-              target,
-              { kind: way.kind, values, strokes: given },
-              others,
-            );
-          },
-          (_after, made) => ({
-            stepId: typeof made.result === 'string' ? made.result : stepId,
-          }),
+                )
+              : eraseShape(photo, { shape, on: at(photo), fill }, seen, others),
+          (_after, made) => ({ stepId: made.result }),
           { unchanged: 'Nothing changed.' },
         );
       },
     }),
   ];
+}
+
+const rectOf = ([x, y, width, height]: number[]): AreaShape => ({
+  kind: 'rect',
+  rect: { x, y, width, height },
+});
+
+const painted = (strokes: readonly Stroke[]): AreaShape => ({
+  kind: 'paint',
+  strokes: strokes.map(({ size, points }) => ({ erase: false, size, points })),
+});
+
+/** What is selected, as a mask keeps it. */
+async function selected(
+  photo: PhotoDocument,
+  ports: Parameters<typeof keptSelection>[1],
+): Promise<AreaShape | null> {
+  const kept = await keptSelection(photo, ports);
+  return kept && { kind: 'area', area: kept.area };
 }
