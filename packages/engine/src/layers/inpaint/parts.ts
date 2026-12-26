@@ -1,5 +1,6 @@
 import { createCanvas } from '../../render/canvas';
 import { paintStrokes } from '../../render/mask-shapes';
+import { longPieces } from '../../retouch/long-pieces';
 import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
 import { holeRegions } from '../../retouch/regions';
 import type { PropsOf } from '../../schema';
@@ -23,17 +24,19 @@ const MOST = 0.5;
 type Props = Pick<
   PropsOf<typeof inpaint.props>,
   'fill' | 'around' | 'sampling' | 'samplingStrokes'
->;
+> & { pieces?: boolean };
 
 /**
  * A part of the hole to fill: the area it is filled from, which of its
- * pixels to fill (all inside `box`, on the picture), and which not to
- * sample.
+ * pixels to fill (all inside `box`, on the picture), which more of them
+ * aren't filled yet, for the model not to see (`hole`: those and its own),
+ * and which not to sample.
  */
 export type FillPart = {
   area: PixelBox;
   box: PixelBox;
   own: Uint8Array;
+  hole?: Uint8Array;
   avoid?: Uint8Array;
 };
 
@@ -65,9 +68,10 @@ function boundsWithin(
 /**
  * The parts of `hole` (1 = fill) on a `width` × `height` picture, in the
  * order they are filled: the model fills each separate thing from what is
- * round it, at its own size; the texture fill fills the whole hole at
- * once. None when there is no hole; too large a hole is refused. With
- * `within` (a box every pixel of the hole is in), only it is looked at.
+ * round it, at its own size (a long thin one in `pieces`: `longPieces`);
+ * the texture fill fills the whole hole at once. None when there is no
+ * hole; too large a hole is refused. With `within` (a box every pixel of
+ * the hole is in), only it is looked at.
  */
 export function fillParts(
   hole: Uint8Array,
@@ -93,7 +97,9 @@ export function fillParts(
     );
   }
   const byModel = props.fill === 'model';
-  const regions = byModel ? holeRegions(hole, width, height) : null;
+  const things = byModel ? holeRegions(hole, width, height) : null;
+  const cut = things && props.pieces ? longPieces(things, width, height) : null;
+  const regions = cut ?? things;
   const parts = regions
     ? regions.boxes.map((box, i) => ({ box, label: i + 1 }))
     : [{ box: bounds, label: 0 }];
@@ -118,6 +124,8 @@ export function fillParts(
     );
     if (!area) continue;
     const own = new Uint8Array(area.width * area.height);
+    const last = cut?.last[label - 1] ?? label;
+    const unseen = last > label ? new Uint8Array(own.length) : undefined;
     const avoid = painted ? new Uint8Array(own.length) : undefined;
     const keepOut = props.sampling === 'include' ? 0 : 1;
     for (let y = 0; y < area.height; y++) {
@@ -126,10 +134,14 @@ export function fillParts(
         const at = from + x;
         own[y * area.width + x] =
           hole[at] && (!regions || regions.labels[at] === label) ? 1 : 0;
+        if (unseen && regions) {
+          const of = regions.labels[at];
+          unseen[y * area.width + x] = of >= label && of <= last ? 1 : 0;
+        }
         if (avoid && painted?.[at] === keepOut) avoid[y * area.width + x] = 1;
       }
     }
-    out.push({ area, box, own, avoid });
+    out.push({ area, box, own, hole: unseen, avoid });
   }
   return out;
 }

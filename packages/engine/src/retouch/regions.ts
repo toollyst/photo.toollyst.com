@@ -46,6 +46,14 @@ export function nearGroups(boxes: readonly PixelBox[]): number[] {
   return boxes.map((_, i) => root(i));
 }
 
+export type Regions = {
+  boxes: PixelBox[];
+  /** For each pixel its part, from 1; 0 outside of the hole. */
+  labels: Int32Array;
+  /** Of so many separate things that it is one part, whatever they are. */
+  speckled: boolean;
+};
+
 /**
  * The hole's parts (8-connected, then those near each other together):
  * each part's box in order of where it starts, and for each pixel its part,
@@ -55,7 +63,7 @@ export function holeRegions(
   hole: Uint8Array,
   width: number,
   height: number,
-): { boxes: PixelBox[]; labels: Int32Array } {
+): Regions {
   const labels = new Int32Array(width * height);
   const found: { left: number; top: number; right: number; bottom: number }[] =
     [];
@@ -131,5 +139,6 @@ export function holeRegions(
       height: box.bottom - box.top + 1,
     })),
     labels,
+    speckled: found.length > MOST_PARTS,
   };
 }

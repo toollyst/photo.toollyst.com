@@ -4,6 +4,7 @@ import {
   type EraseBy,
   type FillMargin,
   marginOf,
+  NEW_FILL,
   type Step,
   stepHoles,
   USUAL_MARGIN,
@@ -44,9 +45,10 @@ function InpaintPart({ photo, step }: { photo: Photo; step: Step }) {
   };
   const fillBy = async (fill: EraseBy) => {
     if (fill === values.fill) return;
-    if (fill === 'texture' || (await modelsHere(itemsOf('erase')))) {
-      set({ fill });
-    } else void withThing(photo.id, 'erase', () => set({ fill }));
+    if (fill === 'texture') set({ fill });
+    else if (await modelsHere(itemsOf('erase'))) {
+      set({ ...NEW_FILL, fill });
+    } else void withThing(photo.id, 'erase', () => set({ ...NEW_FILL, fill }));
   };
   return (
     <div className="grid grid-cols-1 gap-2">

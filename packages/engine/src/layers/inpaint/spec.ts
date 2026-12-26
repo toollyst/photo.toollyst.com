@@ -29,6 +29,13 @@ export const inpaint = defineLayer({
       // Fills made before the model keep theirs.
       default: 'texture',
     }),
+    pieces: prop.boolean({
+      label: 'Long things in pieces',
+      hint: 'The model fills a long thin thing, a wire, piece by piece, each at nearly the photo’s own size.',
+      // Fills made before keep theirs, whole.
+      default: false,
+      visible: () => false,
+    }),
     around: prop.number({
       label: 'Look around',
       hint: 'How far around the area the texture fill takes texture from, in times its size. The model picks its own.',

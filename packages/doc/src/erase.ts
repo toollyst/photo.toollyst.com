@@ -28,7 +28,7 @@ import {
   unionBox,
 } from './holes';
 import { isStepOn, stepIndex } from './read';
-import { isRetouchStep } from './retouch';
+import { isRetouchStep, NEW_FILL } from './retouch';
 import {
   anyMeet,
   boxesMeet,
@@ -197,6 +197,7 @@ class Eraser {
   /** A hole on a layer of its own at `place`. */
   private lay(loose: Loose, place: Place): string | null {
     const values: FormValues = {
+      ...NEW_FILL,
       fill: this.erasing.fill,
       sample: sampleAt(this.photo, place),
       ...holeValues(loose.mask),

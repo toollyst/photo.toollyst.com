@@ -89,6 +89,17 @@ describe('erasing apart from what is erased', () => {
     expect(layout(photo)).toEqual([[1000, 4000, 4000]]);
   });
 
+  it('has a long thing filled in pieces, and a fill made before go on whole', () => {
+    const photo = erase(EMPTY, [over(1000, 1000, 100, 100)]);
+    expect(photo.steps[0].values.pieces).toBe(true);
+    const { pieces: _, ...values } = photo.steps[0].values;
+    const before = { ...photo, steps: [{ ...photo.steps[0], values }] };
+    const wider = erase(before, [over(1050, 1000, 100, 100)]);
+    const more = erase(wider, [over(4000, 3000, 100, 100)]);
+    expect(layout(more)).toEqual([[1000, 4000]]);
+    expect(more.steps[0].values.pieces).toBeFalsy();
+  });
+
   it('goes on a layer over it, where a tall thing is filled from far to its side', () => {
     // 0.7 of its height away, more than the 0.6 the fill looks past it.
     const photo = erase(EMPTY, [over(3000, 1000, 200, 1600)]);

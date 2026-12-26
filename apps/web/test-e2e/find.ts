@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { areaStage, onScreen, title, type XY } from './area-draw';
 import { keepModels, modelsKept, openImage, start } from './engine/agent';
-import { expect, settle, stubFaceModel, ui } from './fixtures';
+import { expect, settle, stubFaceModel, type TestFile, ui } from './fixtures';
 import {
   type FoundModel,
   keptFinders,
@@ -33,6 +33,7 @@ export async function openThings(
     faces = FACES,
     path,
     scale = 1,
+    file = thingsPhoto('things.png', scale),
     ...stands
   }: {
     items?: readonly string[];
@@ -40,6 +41,8 @@ export async function openThings(
     faces?: typeof FACES;
     path?: string;
     scale?: number;
+    /** Another photo than that of things. */
+    file?: TestFile;
     hold?: Partial<Record<FoundModel, number>>;
     fail?: readonly FoundModel[];
   } = {},
@@ -49,7 +52,7 @@ export async function openThings(
   await keepModels(page, keptFinders(items));
   await start(page, path);
   await modelsKept(page);
-  await openImage(page, thingsPhoto('things.png', scale));
+  await openImage(page, file);
   await expect(ui(page).stage).toBeVisible();
   await settle(page);
   return models;

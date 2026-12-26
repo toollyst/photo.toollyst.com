@@ -79,7 +79,11 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
   if (!mask) return out;
   const alpha = alphaOf(mask, FILLED);
   await rest(context);
-  const parts = fillParts(alpha, width, height, props);
+  // The smaller copy comes at once: a long thing is filled whole there.
+  const parts = fillParts(alpha, width, height, {
+    ...props,
+    pieces: props.pieces && context.scale === 1,
+  });
   if (!parts.length) return out;
   const byModel = props.fill === 'model';
   if (!byModel) context.status(FILLING);
@@ -97,7 +101,8 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     told = true;
     context.progress(done, parts.length, undefined, REMOVING);
   };
-  for (const [index, { area, own, avoid }] of parts.entries()) {
+  for (const [index, { area, own, hole, avoid }] of parts.entries()) {
+    if (index) await rest(context);
     const [crop, cropContext] = createCanvas(area.width, area.height);
     cropContext.drawImage(work ?? source, -area.x, -area.y);
     const picture = cropContext.getImageData(0, 0, area.width, area.height);
@@ -107,7 +112,7 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
       data: picture.data,
     };
     const filled = asked
-      ? await modelFill(cropped, own, context.status, {
+      ? await modelFill(cropped, hole ?? own, context.status, {
           // The holes before it are drawn in by then.
           ask: `${asked.holes} ${index + 1}/${parts.length}`,
           on: { width, height },

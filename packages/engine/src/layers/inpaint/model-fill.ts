@@ -10,7 +10,8 @@ import type { RenderContext } from '../define';
  * Worker only. Fills a hole with the erase item's model (Big LaMa, see the
  * catalog): the picture around the hole, scaled to the model's 512 px, and
  * what it draws scaled back. The model sees the same share of the picture
- * at every size, so the preview and the full-size file get the same fill.
+ * at every size, so the preview and the full-size file get the same fill
+ * (but of a long thin thing, whole at first and then in pieces).
  * The 8-bit engine scales on canvases (`modelFill`); the GPU engine scales
  * in floats and runs the same model (`removeModel`).
  */

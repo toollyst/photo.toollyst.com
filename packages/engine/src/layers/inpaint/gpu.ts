@@ -30,12 +30,12 @@ import type { inpaint } from './spec';
  * where the part is, the rest clear for the engine to lay over.
  */
 
-/** What the remove model draws in `area` of what shows, at the area's size. */
+/** What the remove model draws in `area` of what shows, at the area's size, `hole` of it unseen. */
 async function removed(
   device: GPUDevice,
   retouch: GpuRetouch,
   area: PixelBox,
-  own: Uint8Array,
+  hole: Uint8Array,
   status: RenderContext['status'],
 ): Promise<Picture> {
   const shown = retouch.shown(area);
@@ -51,8 +51,11 @@ async function removed(
       seen[i * 3 + c] = Math.min(1, Math.max(0, floats[i * 4 + c]));
     }
   }
-  const hole = holeOnSquare(own, area.width, area.height, REMOVE_SIZE);
-  const drawn = await removeModel(seen, hole, status);
+  const drawn = await removeModel(
+    seen,
+    holeOnSquare(hole, area.width, area.height, REMOVE_SIZE),
+    status,
+  );
   const rgba = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
     for (let c = 0; c < 3; c++) rgba[i * 4 + c] = drawn[i * 3 + c] / 255;
@@ -148,7 +151,13 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
   const found = await holeOfMask(device, mask);
   closePicture(device, mask);
   if (!found) return retouch.painted;
-  const parts = fillParts(found.hole, width, height, props, found.drawn);
+  const parts = fillParts(
+    found.hole,
+    width,
+    height,
+    { ...props, pieces: props.pieces && context.scale === 1 },
+    found.drawn,
+  );
   const byModel = props.fill === 'model';
   if (parts.length && !byModel) status('Filling the area…');
   // The fill reads the input as it is when only it shows (nothing painted
@@ -168,8 +177,8 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
       closePicture(device, part);
       continue;
     }
-    const { area, own } = filled;
-    const part = await removed(device, retouch, area, own, status);
+    const { area, own, hole = own } = filled;
+    const part = await removed(device, retouch, area, hole, status);
     // Only the fill: the rest stays clear, over the photo as it is.
     const brush = brushOfAlpha(
       device,

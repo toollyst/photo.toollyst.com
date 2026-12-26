@@ -1280,6 +1280,7 @@ export {
   contentAwareFill,
   FILL_FEATHER,
   isRetouchStep,
+  NEW_FILL,
   type PatchMode,
   patchArea,
   RETOUCH_KINDS,

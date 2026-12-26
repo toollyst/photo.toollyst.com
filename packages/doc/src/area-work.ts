@@ -42,7 +42,7 @@ import {
 import { WHOLE } from './mask-pixels';
 import { ownIndex, ownStep } from './own';
 import { BOARD_TOOL, isStepLocked, stepIndex } from './read';
-import { isRetouchStep } from './retouch';
+import { isRetouchStep, NEW_FILL } from './retouch';
 
 /*
  * What is done with a selection where `areaUses` says: what is there
@@ -192,7 +192,11 @@ export async function fillAroundFlow(
             now,
             {
               toolId: 'layer:inpaint',
-              values: { fill, ...maskValues({ kind: 'area', area: mask }) },
+              values: {
+                ...NEW_FILL,
+                fill,
+                ...maskValues({ kind: 'area', area: mask }),
+              },
               index,
             },
             {

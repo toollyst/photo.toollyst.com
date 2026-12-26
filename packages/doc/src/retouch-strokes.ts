@@ -19,7 +19,7 @@ import type { PictureAspect } from './layout';
 import { WHOLE } from './mask-pixels';
 import { covering } from './patching';
 import { isStepLocked } from './read';
-import { isRetouchStep } from './retouch';
+import { isRetouchStep, NEW_FILL } from './retouch';
 import { inPixels, looksFrom } from './retouch-marks';
 import {
   editTo,
@@ -130,6 +130,7 @@ export function eraseShape(
     {
       toolId: 'layer:inpaint',
       values: {
+        ...NEW_FILL,
         fill,
         sample: sampleAt(from, place),
         ...maskValues({ kind: 'area', area }),

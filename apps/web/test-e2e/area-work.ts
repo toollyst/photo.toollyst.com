@@ -275,8 +275,12 @@ export const toolsNow = async (page: Page) =>
   (await stepsNow(page)).map(({ toolId }) => toolId);
 
 /** The photo of things opened from a file on the disk, so its work opens again by itself; what the models ran. */
-export async function openKept(page: Page, file: TestFile = thingsPhoto()) {
-  const models = await standInFoundModels(page);
+export async function openKept(
+  page: Page,
+  file: TestFile = thingsPhoto(),
+  stands: Parameters<typeof standInFoundModels>[1] = {},
+) {
+  const models = await standInFoundModels(page, stands);
   await keepModels(
     page,
     keptFinders(['cutout', 'sky', 'depth', 'objects', 'people', 'erase']),

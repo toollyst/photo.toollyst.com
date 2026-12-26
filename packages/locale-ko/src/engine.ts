@@ -714,6 +714,9 @@ export const engine: Messages = {
   'Removing…': '지우는 중…',
   'Couldn’t load the remove model. Check your connection and try again.':
     '지우기 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  'Long things in pieces': '긴 것은 나누어',
+  'The model fills a long thin thing, a wire, piece by piece, each at nearly the photo’s own size.':
+    '전선처럼 길고 가는 것은 모델이 토막마다 사진의 원래 크기에 가깝게 채웁니다.',
   'Look around': '참고 범위',
   'How far around the area the texture fill takes texture from, in times its size. The model picks its own.':
     '질감 채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다. 모델은 범위를 스스로 정합니다.',

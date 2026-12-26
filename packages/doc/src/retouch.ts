@@ -88,6 +88,9 @@ export function addStrokes(
   };
 }
 
+/** What a fill made now has that those made before haven't: the model fills a long thing in pieces. */
+export const NEW_FILL: Readonly<FormValues> = { pieces: true };
+
 /**
  * Removes what is in `area` (a box, brush strokes, a selection made a
  * mask: any `AreaMask`): a content-aware fill layer whose mask is the
@@ -106,6 +109,7 @@ export function contentAwareFill(
     {
       kind: 'inpaint',
       values: {
+        ...NEW_FILL,
         ...values,
         ...mask,
         maskFeather: Math.max(FILL_FEATHER, Number(mask.maskFeather) || 0),
