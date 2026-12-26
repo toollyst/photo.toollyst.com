@@ -142,6 +142,58 @@ test('what shows under the hand is what is selected, with the photo in view and 
   expect(near.inside).toBe(0);
 });
 
+test('a stroke is seen from its first move until its line is there, held or let go of at once', async ({
+  page,
+}) => {
+  await openFruit(page);
+  await takeBrush(page);
+  // Not a place the brush was over: what it is found by there is not ready.
+  for (const [points, hold] of [
+    [ON_LEMON, false],
+    [ON_PEAR, true],
+  ] as const) {
+    await page.evaluate(() => {
+      const bare: number[] = [];
+      let began = 0;
+      const there = (is: string) => !!document.querySelector(is);
+      const look = () => {
+        const paint = [
+          ...document.querySelectorAll('[data-painted] canvas'),
+        ].some((canvas) => getComputedStyle(canvas).opacity === '1');
+        if (there('[data-selection-edge="there"]')) return;
+        const now = performance.now();
+        if (began && now - began > 50 && !paint && !there('[data-stroke-live]'))
+          bare.push(Math.round(now - began));
+        requestAnimationFrame(look);
+      };
+      addEventListener(
+        'pointerdown',
+        () => {
+          began = performance.now();
+          requestAnimationFrame(look);
+        },
+        { capture: true, once: true },
+      );
+      Object.assign(window, { __bare: bare });
+    });
+    await rubOver(page, points, { hold });
+    if (hold) {
+      await expect(paintedOn(page)).toHaveAttribute('data-painted', 'there');
+      await expect(page.locator('[data-stroke-live]')).toHaveCount(0);
+      await letGo(page);
+    }
+    await edgeThere(page);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __bare: number[] }).__bare,
+      ),
+    ).toEqual([]);
+    await expect(page.locator('[data-stroke-live]')).toHaveCount(0);
+    await undo(page);
+    await expect(paintedOn(page)).toHaveAttribute('data-painted', 'none');
+  }
+});
+
 test('an agent with the same strokes selects the same to the byte', async ({
   page,
 }) => {

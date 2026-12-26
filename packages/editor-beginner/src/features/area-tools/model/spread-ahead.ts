@@ -57,11 +57,15 @@ export class SpreadAhead {
   /** Counts strokes: what was asked for one says nothing of the next. */
   private strokes = 0;
   private moves = 0;
+  /** What the stroke takes shows: until it does, what was painted is seen. */
+  private seen = false;
   private closed = false;
 
   constructor(
     private readonly photoId: string,
     private readonly size: () => Size,
+    /** Shows a stroke as it was painted, or nothing of it. */
+    private readonly tint: (stroke: Stroke | null) => void,
   ) {}
 
   /** Has what a stroke that begins now goes on ready: the mask of what is selected takes a moment. */
@@ -81,10 +85,9 @@ export class SpreadAhead {
   async to(stroke: Stroke) {
     const first = !this.stroke;
     this.stroke = stroke;
-    if (!first) {
-      if (this.ground) this.show(this.ground);
-      return;
-    }
+    if (first) this.seen = false;
+    if (!this.seen) this.tint(stroke);
+    if (!first) return this.look();
     this.strokes += 1;
     const { strokes } = this;
     const before = this.ground;
@@ -93,6 +96,11 @@ export class SpreadAhead {
     this.turn = ground.catch((error: unknown) => console.warn(error));
     const made = await ground.catch(() => null);
     if (made && this.strokes === strokes && this.stroke) this.show(made);
+  }
+
+  /** Shows what the stroke under the hand takes, once the photo is read. */
+  look() {
+    if (this.ground && this.stroke) this.show(this.ground);
   }
 
   /** What the stroke under the hand takes, as it is let go of; undefined when that isn't known here. */
@@ -147,6 +155,7 @@ export class SpreadAhead {
   }
 
   private hide() {
+    this.tint(null);
     if (usePainted.getState().now?.photoId === this.photoId) paint(null);
   }
 
@@ -196,7 +205,7 @@ export class SpreadAhead {
   }
 
   private show(ground: Ground) {
-    const { photoId, stroke } = this;
+    const { photoId, stroke, strokes } = this;
     const kept = saysOf(photoId, 'color')?.kept;
     if (this.closed || !stroke || !kept) return;
     this.moves += 1;
@@ -206,6 +215,11 @@ export class SpreadAhead {
       what: paintOf(ground, stroke),
       size: this.size(),
       name: `${kept.id} ${ground.name} ${this.moves}`,
+      shown: () => {
+        if (this.seen || this.strokes !== strokes) return;
+        this.seen = true;
+        this.tint(null);
+      },
     });
   }
 }

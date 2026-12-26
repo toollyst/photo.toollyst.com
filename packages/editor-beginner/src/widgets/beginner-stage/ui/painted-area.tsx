@@ -60,7 +60,8 @@ export function PaintedArea({
       surface = renderEngine.selections.paintSurface(canvases);
       const own = surface;
       return {
-        draw: async (on, { answer, what, size }, edge, ratio, rested, over) => {
+        draw: async (on, wanted, edge, ratio, rested, over) => {
+          const { answer, what, size } = wanted;
           // A stroke under the hand: roughly as it goes, as it will be once it rests.
           const rough = what.kind === 'spread' && !rested;
           const drawn = await own.paint(on, answer, {
@@ -73,6 +74,7 @@ export function PaintedArea({
             reach: Math.max(1, Math.round(REACH * ratio)),
             over,
           });
+          if (drawn) wanted.shown?.();
           return drawn && rough ? 'rough' : drawn;
         },
         say: (state) => {

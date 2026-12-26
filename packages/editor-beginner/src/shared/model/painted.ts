@@ -15,6 +15,8 @@ export type Painted = {
   size: Size;
   /** Which it is, where that is known without reading all `what` says. */
   name?: string;
+  /** Called as it shows, or one before it that goes on in it. */
+  shown?: () => void;
 };
 
 export const usePainted = create<{ now: Painted | null }>(() => ({

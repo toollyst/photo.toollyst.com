@@ -71,7 +71,12 @@ export function RubStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   );
   useEffect(() => {
     if (!spreads) return;
-    const made = new SpreadAhead(photoId, () => size.current);
+    const made = new SpreadAhead(
+      photoId,
+      () => size.current,
+      (stroke) =>
+        paintLive(photoId, stroke && { stroke, look: { kind: 'tint' } }),
+    );
     ahead.current = made;
     return () => {
       made.close();
@@ -85,6 +90,7 @@ export function RubStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   useEffect(() => {
     const middle = strokeOf([0.5, 0.5], (100 * px) / short, away);
     if (there && (area || !away)) ahead.current?.prepare(middle);
+    if (there) ahead.current?.look();
   }, [there, area, masked]);
 
   /** Where the brush is, or was last: the cells round it are made ready. */
@@ -102,13 +108,6 @@ export function RubStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: another brush sees the photo another way
   useEffect(ready, [there, px]);
-
-  const show = (now: Stroke) => {
-    // Until the photo is read, and where nothing spreads, what was painted shows.
-    const plain = !spreads || !ahead.current || !there;
-    paintLive(photoId, plain ? { stroke: now, look: { kind: 'tint' } } : null);
-    if (spreads) void ahead.current?.to(now);
-  };
 
   return (
     <BrushSurface
@@ -140,22 +139,32 @@ export function RubStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
             current.erase,
             spreads ? 0 : soft,
           );
-          show(current.now);
-          if (spreads && there) ahead.current?.near(current.now);
+          if (spreads) {
+            void ahead.current?.to(current.now);
+            if (there) ahead.current?.near(current.now);
+          } else {
+            const look = { kind: 'tint' as const };
+            paintLive(photoId, { stroke: current.now, look });
+          }
         },
         end: (done) => {
           const now = stroke.current?.now;
           stroke.current = null;
-          paintLive(photoId, null);
-          if (!done || !now) return ahead.current?.off();
-          const found = spreads && there ? ahead.current?.found() : undefined;
+          // Spread, what was painted is seen until what it takes is.
+          const spread = spreads && there && done && !!now;
+          const found = spread ? ahead.current?.found() : undefined;
+          if (!spread) {
+            ahead.current?.off();
+            paintLive(photoId, null);
+          }
+          if (!done || !now) return;
           const made = brushSelection(
             photoId,
             spreads ? 'quick' : 'paint',
             now,
             found,
           );
-          if (spreads && there) void ahead.current?.drop(made);
+          if (spread) void ahead.current?.drop(made);
           else showUntil(photoId, now, made);
         },
       }}
