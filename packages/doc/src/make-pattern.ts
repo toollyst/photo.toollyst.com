@@ -43,6 +43,26 @@ const patternCount = (photo: PhotoDocument) =>
   ).length;
 
 /**
+ * The patterns made in this document: the hidden layers that `makePattern`
+ * named, and those a layer is filled with already, whatever their name; in
+ * the order of the layers.
+ */
+export function patternsMade(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+): { id: string; name: string }[] {
+  const used = new Set(photo.steps.map(({ values }) => values.fillPatternArt));
+  const boards = new Set(photo.steps.map(({ groupId }) => groupId));
+  return [...boards].flatMap((id) => {
+    const group = id ? photo.groups[id] : undefined;
+    if (!group?.board || !group.name) return [];
+    const isSwatch =
+      used.has(group.id) ||
+      (!group.enabled && /^Pattern \d+$/.test(group.name));
+    return isSwatch ? [{ id: group.id, name: group.name }] : [];
+  });
+}
+
+/**
  * A pattern swatch made of the artwork `ids` (steps, or layers by group
  * id): a copy of them on a new hidden layer, named. The swatch layer's id;
  * null when nothing could be copied.

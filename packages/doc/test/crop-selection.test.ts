@@ -150,7 +150,7 @@ describe('crop to the selection', () => {
     });
     const photo = selected(EMPTY, { x: 0, y: 0, width: 1, height: 1 });
     expect(await cropToSelectionFlow(photo, ports(null).ports)).toEqual({
-      problem: 'nothing',
+      problem: 'empty',
     });
     expect(
       await cropToSelectionFlow(

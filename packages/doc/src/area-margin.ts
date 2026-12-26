@@ -19,6 +19,9 @@ import {
  * 12,536,625 and 12,406,342).
  */
 
+/** The margin erasing takes, in % of the picture's shorter side: what leaves nothing of a thing round where it was (docs/build/items/S-23.md). */
+export const USUAL_MARGIN = 0.8;
+
 /** How far of the margin the edge moves out, and its feather: together they reach the margin and no farther. */
 const OUT = 0.6;
 const SOFT = 0.37;

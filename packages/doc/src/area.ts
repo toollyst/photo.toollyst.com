@@ -994,6 +994,8 @@ const PATTERN_TOOL = 'layer:pattern';
 export type AreaFill = {
   color?: string;
   pattern?: FormValues;
+  /** A pattern of artwork made in this document (`patternsMade`), by its layer's id: how large a repeat is (% of the shorter side), over what. */
+  art?: { layer: string; size?: number; background?: string };
   opacity?: number;
   blend?: string;
 };
@@ -1011,6 +1013,7 @@ export function fillArea(
     color = '#000000',
     mask,
     pattern,
+    art,
     opacity,
     blend,
   }: AreaFill & { mask: AreaMask },
@@ -1024,7 +1027,30 @@ export function fillArea(
     ...(blend ? { blend } : {}),
   };
   let made: Edit<string> | null;
-  if (pattern) {
+  if (art) {
+    // Shapes repeat artwork: one over all of the picture, showing here.
+    if (!photo.groups[art.layer]) return null;
+    made = addLayer(
+      top,
+      {
+        toolId: 'layer:shape',
+        values: {
+          shape: 'rect',
+          placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+          fillStyle: 'pattern',
+          fillPattern: 'art',
+          fillPatternArt: art.layer,
+          ...(art.size === undefined ? {} : { fillPatternSize: art.size }),
+          ...(art.background ? { fillPatternBackground: art.background } : {}),
+          strokeWidth: 0,
+          ...maskValues(mask),
+          ...mix,
+        },
+        name,
+      },
+      others,
+    );
+  } else if (pattern) {
     made = addLayer(
       top,
       {

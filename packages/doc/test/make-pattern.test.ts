@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type AreaMask,
   BOARD_TOOL,
   documentAssets,
+  fillArea,
   fillWithPattern,
   groupSteps,
   jobsOf,
   makePattern,
+  patternsMade,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
@@ -68,6 +71,65 @@ describe('makePattern', () => {
 
   it('makes nothing of nothing', () => {
     expect(makePattern(EMPTY, ['nope'])).toBeNull();
+  });
+});
+
+describe('patternsMade', () => {
+  it('are the swatches there are to fill with: made here, or filled with already', () => {
+    const { photo, star, square } = poster();
+    expect(patternsMade(photo)).toEqual([]);
+    const edit = makePattern(photo, [star]);
+    const made = after(photo, edit);
+    const swatch = edit?.result as string;
+    expect(patternsMade(made)).toEqual([{ id: swatch, name: 'Pattern 1' }]);
+    // One of another name is one once something is filled with it.
+    const named = makePattern(made, [star], { name: 'Stars' });
+    const both = after(made, named);
+    const stars = named?.result as string;
+    expect(patternsMade(both)).toHaveLength(1);
+    const filled = after(both, fillWithPattern(both, [square], stars, {}));
+    expect(patternsMade(filled)).toContainEqual({ id: stars, name: 'Stars' });
+  });
+
+  it('fill what is selected: over all of the picture, shown only there', () => {
+    const { photo, star } = poster();
+    const edit = makePattern(photo, [star]);
+    const made = after(photo, edit);
+    const swatch = edit?.result as string;
+    const path = [
+      {
+        closed: true,
+        points: [
+          { x: 0, y: 0 },
+          { x: 0.5, y: 0 },
+          { x: 0.5, y: 1 },
+        ],
+      },
+    ];
+    const mask: AreaMask = { kind: 'path', path, feather: 0, invert: false };
+    const done = after(
+      made,
+      fillArea(made, {
+        art: { layer: swatch, size: 8 },
+        opacity: 40,
+        blend: 'multiply',
+        mask,
+      }),
+    );
+    expect(done.steps.at(-1)).toMatchObject({
+      toolId: 'layer:shape',
+      values: {
+        placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+        fillStyle: 'pattern',
+        fillPatternArt: swatch,
+        fillPatternSize: 8,
+        strokeWidth: 0,
+        opacity: 40,
+        blend: 'multiply',
+        mask: 'path',
+      },
+    });
+    expect(fillArea(made, { art: { layer: 'gone' }, mask })).toBeNull();
   });
 });
 

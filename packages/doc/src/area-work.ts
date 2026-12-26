@@ -271,7 +271,11 @@ export async function fillAroundFlow(
               values: { fill, ...maskValues({ kind: 'area', area: mask }) },
               index,
             },
-            { label: 'Erase selection', pick, others },
+            {
+              label: pick ? 'Fill selection' : 'Erase selection',
+              pick,
+              others,
+            },
           );
     },
     selected.assets,
@@ -467,6 +471,15 @@ export const takesMask = (toolId: string): boolean => {
   return !!spec && isMaskable(spec);
 };
 
+/** Where a use goes on the photo as it is by then, over what it went over when `use` was told; null once that is gone. */
+export function placeOfUse(
+  photo: PhotoDocument,
+  use: UseOn,
+): (now: PhotoDocument) => number | null {
+  const anchor = anchorOf(photo, use);
+  return (now) => indexNow(now, anchor, false);
+}
+
 /**
  * A layer that changes only what is selected (`toolId`, `values`), where
  * `use` says: over a picture or a fill, or under all that is laid on the
@@ -479,11 +492,11 @@ export async function layHereFlow(
 ): Promise<Flow<string>> {
   const mask = await areaMaskFor(photo, ports);
   if (!mask) return { problem: 'nothing' };
-  const anchor = anchorOf(photo, use);
+  const placeOf = placeOfUse(photo, use);
   return asAsked(
     photo,
     (now, others) => {
-      const index = indexNow(now, anchor, false);
+      const index = placeOf(now);
       return index === null
         ? null
         : layMasked(now, { toolId, values, mask, index, label }, others);

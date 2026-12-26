@@ -107,7 +107,7 @@ export async function cropToSelectionFlow(
   const job = areaJob(photo);
   if (!job) return { problem: 'nothing' };
   const bounds = await ports.areaBounds(job);
-  if (!bounds) return { problem: 'nothing' };
+  if (!bounds) return { problem: 'empty' };
   const { frame } = ports;
   if (!cropToRect(photo, frame, bounds, [])) return { problem: 'nothing' };
   // The box measured is of the selection as it was.

@@ -21,7 +21,9 @@ import {
   maskWithArea,
   type PhotoDocument,
   type Prepared,
+  placeOfUse,
   placePicture,
+  putLut,
   removeBackgroundFlow,
   runsModel,
   saveChannel,
@@ -554,6 +556,39 @@ describe('a correction of what is selected alone', () => {
     expect(made.groups[own.groupId ?? '']).toMatchObject({ adjusts: true });
     expect(made.selection).toEqual({ kind: 'step', stepId: blur.id });
     expect(edit?.result).toBe(blur.id);
+  });
+});
+
+describe('a LUT picked for what is selected', () => {
+  it('goes where a correction of it would, masked by it, however the photo changed meanwhile', () => {
+    const photo = select(none(lit));
+    const { adjust } = areaUses(photo, {
+      box: HERE,
+      frame: FRAME,
+      aim: 'auto',
+      blank: false,
+    });
+    const mask: AreaMask = { kind: 'pixels', assetId: 'mask-1' };
+    const placeOf = placeOfUse(photo, adjust);
+    const later = layered(photo, 'layer:text').photo;
+    const index = placeOf(later);
+    expect(index).not.toBeNull();
+    const done = after(
+      later,
+      putLut(
+        later,
+        { name: 'Warm', asset: 'lut-1' },
+        { index: index as number, laid: true, mask },
+      ),
+    );
+    const at = done.steps.findIndex(({ toolId }) => toolId === 'layer:lut');
+    // Over the photo's own values, under the text laid since.
+    expect(at).toBe(index);
+    expect(done.steps[at].values).toMatchObject({
+      mask: 'pixels',
+      maskImage: 'mask-1',
+    });
+    expect(done.steps.at(-1)?.toolId).toBe('layer:text');
   });
 });
 

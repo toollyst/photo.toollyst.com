@@ -1,5 +1,7 @@
 import type { Lut } from '@photo/engine';
 
+import type { AreaMask } from './area';
+import { layMasked } from './area-work';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { editStepProps, insertStep, removeStep } from './edits';
@@ -19,7 +21,10 @@ import { stepZone } from './zone';
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
 /** Where a LUT goes: a step there is, or a new one at an index, `laid` over what is there (picked then) or the photo's own. */
-export type LutPlace = { stepId: string } | { index: number; laid: boolean };
+export type LutPlace =
+  | { stepId: string }
+  /** A new layer; `mask`: it recolors only what is selected. */
+  | { index: number; laid: boolean; mask?: AreaMask };
 
 /** Where a LUT for the whole photo goes; `blank` when there is no photo at its bottom. */
 export function lutPlace(photo: Steps, blank: boolean): LutPlace {
@@ -61,6 +66,14 @@ export function putLut(
         ),
         result: stepId,
       }
+    );
+  }
+  if (place.mask) {
+    const { mask, index } = place;
+    return layMasked(
+      photo,
+      { toolId: LUT_TOOL, values: { lut }, mask, index },
+      [],
     );
   }
   // Nothing counts as selected: it joins no layer.

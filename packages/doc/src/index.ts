@@ -121,7 +121,7 @@ export {
   isEdgeReshaped,
   paintEdge,
 } from './area-edge';
-export { marginOf, withMargin } from './area-margin';
+export { marginOf, USUAL_MARGIN, withMargin } from './area-margin';
 export { askNoise, noiseJob, type PhotoSize, withNoise } from './area-noise';
 export {
   CLEAN_ALL,
@@ -144,6 +144,7 @@ export {
   fillAroundFlow,
   layHereFlow,
   layMasked,
+  placeOfUse,
   removeBackgroundFlow,
   takesMask,
 } from './area-work';
@@ -670,6 +671,7 @@ export {
   setKeyword,
 } from './keywords';
 export { layerCanvas } from './layer-canvas';
+export { layerName } from './layer-name';
 export { addLayer, nextLayerName, placePicture } from './layers';
 export {
   drawnAspect,
@@ -813,6 +815,7 @@ export {
   fillWithPattern,
   makePattern,
   type PatternFill,
+  patternsMade,
 } from './make-pattern';
 export {
   type Making,
