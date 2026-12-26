@@ -38,6 +38,7 @@ export function edgeInPixels(
     even: pixels(edge.even),
     radius: pixels(edge.radius),
     contrast: edge.contrast,
+    whole: edge.whole,
     move: pixels(edge.move),
     strokes: edge.strokes ?? [],
   };

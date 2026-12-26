@@ -86,6 +86,22 @@ function runsOf({ data, width, height }: MaskPart, holes: boolean): Runs {
   return { from, to, sizes };
 }
 
+/**
+ * The mask with its pieces in whole: all that is in by a quarter where some
+ * of it is in by half, as its line shows it. What is only soft, a model's
+ * doubt far from what it found, isn't there. One in nowhere by half is as
+ * it was.
+ */
+export function inWhole(mask: MaskPart): Uint8Array<ArrayBuffer> {
+  const { from, to, sizes } = runsOf(mask, false);
+  if (!sizes.some((size) => size > 0)) return new Uint8Array(mask.data);
+  const out = new Uint8Array(mask.data.length);
+  for (let k = 0; k < sizes.length; k++) {
+    if (sizes[k]) out.fill(255, from[k], to[k]);
+  }
+  return out;
+}
+
 /** A whole mask's pieces and holes, found the first time a size is asked for. */
 export class Specks {
   private runs: { pieces: Runs; holes: Runs } | null = null;

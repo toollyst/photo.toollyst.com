@@ -141,7 +141,7 @@ describe('what is selected, taken from the photo', () => {
         parts: [
           { shape: { kind: 'area', area: { parts: [{ shape: RECT }] } } },
         ],
-        modify: [{ kind: 'edge', move: 0.6 }],
+        modify: [{ kind: 'edge', move: 0.6, whole: true }],
       },
     });
     expect(marginOf(values)).toBeCloseTo(1);

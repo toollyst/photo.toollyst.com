@@ -270,10 +270,10 @@ export type AreaModify = (
  * An edge refined (Photoshop's Select and Mask; `selection/edging`), in this
  * order: pieces and holes smaller than a square `specks` wide go, it is
  * evened over `even`, found again from the picture `radius` each side, the
- * `strokes` painted on it in turn, made firmer by `contrast` (0–100), and
- * moved out (`move`, less than 0 in). Lengths are % of the shorter side; 0
- * is nothing of it. What looks at the picture (a radius, a stroke that
- * finds) looks at the one it was first refined by.
+ * `strokes` painted on it in turn, made firmer by `contrast` (0–100) or
+ * `whole`, and moved out (`move`, less than 0 in). Lengths are % of the
+ * shorter side; 0 is nothing of it. What looks at the picture (a radius, a
+ * stroke that finds) looks at the one it was first refined by.
  */
 export type AreaEdge = {
   kind: 'edge';
@@ -294,6 +294,12 @@ export type AreaEdge = {
    * as it was then.
    */
   soft?: true;
+  /**
+   * Its pieces are in whole before it is moved (`inWhole`): what fills the
+   * place of a thing would leave a ghost of it where it is only half
+   * selected, and has nothing to do where it hardly is.
+   */
+  whole?: true;
 } & Sampled;
 
 /** The values of an edge that are numbers. */
@@ -871,10 +877,14 @@ function modifyOf(raw: Record<string, unknown>): AreaModify | null {
         ...(strokes.length ? { strokes } : {}),
         ...(finite(x) && finite(y) && (x || y) ? { corner: { x, y } } : {}),
         ...(raw.soft === true ? { soft: true as const } : {}),
+        ...(raw.whole === true ? { whole: true as const } : {}),
         ...sampled,
       };
       // Nothing of it left: no change.
-      return edge.soft || strokes.length || EDGE_VALUES.some((key) => edge[key])
+      return edge.soft ||
+        edge.whole ||
+        strokes.length ||
+        EDGE_VALUES.some((key) => edge[key])
         ? edge
         : null;
     }

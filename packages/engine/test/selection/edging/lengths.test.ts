@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { firmer } from '../../../src/selection/edging/contrast';
+import { EdgeWork } from '../../../src/selection/edging/edged';
 import { evened } from '../../../src/selection/edging/even';
 import { feathered } from '../../../src/selection/edging/feather';
 import { edgeMoved } from '../../../src/selection/edging/move';
+import { PixelBlocks } from '../../../src/selection/edging/pixels';
 import { finish } from '../../../src/selection/edging/plane';
 import { Specks } from '../../../src/selection/edging/specks';
 import { smooth } from '../../../src/selection/modify';
@@ -321,5 +323,57 @@ describe('contrast', () => {
     expect(Math.abs(now.half - was.half)).toBeLessThan(0.3);
     const as = firmer(new Uint8Array(mask.data), 0);
     expect(unlike(as, mask.data)).toBe(0);
+  });
+});
+
+describe('in whole', () => {
+  const settings = {
+    specks: 0,
+    even: 0,
+    radius: 0,
+    contrast: 0,
+    move: 6,
+    strokes: [],
+  };
+  const moved = (data: Uint8ClampedArray, whole: boolean) =>
+    finish(
+      new EdgeWork(
+        { width: W, height: H },
+        data,
+        new PixelBlocks({ width: W, height: H }, () => {
+          throw new Error('It looked at the picture.');
+        }),
+      ).refined({ ...settings, whole }),
+    );
+  const at = (data: Uint8Array, x: number, y = 450) => data[y * W + x];
+
+  it('what is half there is all there, what is only soft is not, and none of it is past the move', () => {
+    const data = new Uint8ClampedArray(shape(round, 40).data);
+    const box = (x: number, value: number, wide = 20) => {
+      for (let y = 440; y < 460; y++) {
+        for (let i = x; i < x + wide; i++) data[y * W + i] = value;
+      }
+    };
+    // By half; by a quarter beside one by half; and by less than half alone.
+    box(1000, 140);
+    box(1050, 70, 40);
+    box(1090, 140);
+    box(1200, 120);
+    const out = moved(data, true);
+    for (const x of [650, 1010, 1060, 1100]) expect(at(out, x)).toBe(255);
+    for (const x of [980, 1035, 1125, 1210]) expect(at(out, x)).toBe(0);
+    // Its soft edge, 40 px of it, is in whole down to a quarter: 10 px past
+    // its half, and then moved.
+    const edge = outward(out, 60).half - outward(data, 60).half;
+    expect(Math.abs(edge - 16)).toBeLessThanOrEqual(1);
+    // Not in whole, each stays as much there as it was.
+    const as = moved(data, false);
+    expect(at(as, 1010)).toBe(140);
+    expect(at(as, 1210)).toBe(120);
+  });
+
+  it('one in nowhere by half is as it was', () => {
+    const data = new Uint8ClampedArray(W * H).fill(120);
+    expect(at(moved(data, true), 650)).toBe(120);
   });
 });

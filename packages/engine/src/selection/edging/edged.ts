@@ -8,16 +8,16 @@ import type { NoiseTable } from './noise';
 import type { PixelBlocks } from './pixels';
 import type { MaskPart, ReadPixels, Steps } from './plane';
 import { foundAgain } from './radius';
-import { Specks } from './specks';
+import { inWhole, Specks } from './specks';
 import { type Laying, laidOver, Strokes } from './strokes';
 
 /*
  * A selection's edge refined, in the one order it is always done in: specks
  * cleared, evened, found again from the picture along its radius, the
- * strokes painted on it in turn, then firmer, moved, and, by whoever asked,
- * softened and inverted. What each of the slow ones made is kept, so a value
- * changed works out only what comes after it, and a stroke added only
- * itself.
+ * strokes painted on it in turn, then firmer or in whole, moved, and, by
+ * whoever asked, softened and inverted. What each of the slow ones made is
+ * kept, so a value changed works out only what comes after it, and a stroke
+ * added only itself.
  */
 
 /** Lengths in pixels of the picture. */
@@ -30,6 +30,8 @@ export type EdgeSettings = {
   radius: number;
   /** 0–100: a soft edge made firmer. */
   contrast: number;
+  /** Its pieces in whole instead, the rest out (`AreaEdge.whole`). */
+  whole?: boolean;
   /** Out (+) or in (−). */
   move: number;
   strokes: readonly EdgeStroke[];
@@ -176,9 +178,12 @@ export class EdgeWork {
 
   private *after(
     found: Uint8Array,
-    { contrast, move }: Pick<EdgeSettings, 'contrast' | 'move'>,
+    settings: Pick<EdgeSettings, 'contrast' | 'whole' | 'move'>,
   ): Steps<Uint8Array> {
-    const firm = firmer(found as Uint8Array<ArrayBuffer>, contrast);
+    const { contrast, whole, move } = settings;
+    const firm = whole
+      ? inWhole(this.part(found))
+      : firmer(found as Uint8Array<ArrayBuffer>, contrast);
     if (!move) return firm;
     yield;
     return yield* edgeMoved(this.part(firm), move);

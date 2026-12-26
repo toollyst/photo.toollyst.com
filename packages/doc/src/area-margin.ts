@@ -10,9 +10,10 @@ import {
  * The margin a selection is filled over with: a thing selected to its very
  * edge leaves a rim of its color where it was. What is selected is grown by
  * the same distance on every side, and only the grown band is soft: all
- * that was selected is filled whole, and past the margin nothing changes.
- * It is kept as values of the fill's own mask, so it can be changed after,
- * and the selection stays as it is.
+ * that was selected is filled whole, what is only half selected too (it
+ * would show through as a ghost), and past the margin nothing changes. It
+ * is kept as values of the fill's own mask, so it can be changed after, and
+ * the selection stays as it is.
  *
  * One distance everywhere, whatever the picture holds there: never told by
  * other things or people found in it, nor by what is in front (US
@@ -42,6 +43,7 @@ export function widened(shape: AreaShape, margin: number): Area {
     contrast: 0,
     move: margin * OUT,
     soft: true,
+    whole: true,
   };
   return { ...area, feather: margin * SOFT, modify: [edge] };
 }
