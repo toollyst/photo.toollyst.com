@@ -143,7 +143,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **오려 낸 레이어**: 마스크가 있는 레이어의 기능에 색 번짐(`EDITOR_FORMS`의 `fringeScreen`), 스스로 투명한 가장자리를 가질 수 있는 레이어에 매팅(`doc`의 `takesMatting`: 누끼, 자기 마스크가 있는 판 안의 것, 투명을 담는 형식의 얹은 그림, 선택 모양대로 자른 픽셀; 판의 마스크로만 오린 것은 아님).
 - **선택 변형**(`TRANSFORM_TOOL`, 도구 줄의 다섯째 타일): 경계에 맞는 상자의 손잡이(⇧ 자유, ⌥ 가운데에서, 화살표 1 px)와 각도. 셈은 처음 선택에서의 합이고(`area-selection/model/shaped.ts`) 돌린 상자는 도구를 놓을 때까지 돌아간 채입니다. 뒤집은 선택은 뒤집기 전의 모양에 상자를 맞춥니다.
 - **옮기는 중의 ⇧**: 새로 누르면 가로·세로·45°로 묶습니다(`lib/press-on-photo.ts`).
-- **시험**: `refine-edge.spec.ts`·`refine-out.spec.ts`·`transform-area.spec.ts`(데스크톱), `refine-finger.ts`(태블릿·폰), `engine/refined-edge.spec.ts`·`engine/area-as-kept.spec.ts`(에이전트와 마스크). 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench`, 세 번 재어 표 하나로는 `bash scripts/s22-speed.sh`.
+- **시험**: `refine-edge.spec.ts`·`refine-fit.spec.ts`(자리와 키보드)·`refine-kept.spec.ts`(다시 열기, 에이전트와 같음)·`refine-out.spec.ts`·`transform-area.spec.ts`(데스크톱), `refine-dense.*`(배율마다 사진의 네 변), `refine-finger.ts`(태블릿·폰), `engine/refined-edge.spec.ts`·`engine/area-as-kept.spec.ts`(에이전트와 마스크). 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench`, 세 번 재어 표 하나로는 `bash scripts/s22-speed.sh`.
 
 ## 추가 시트(S-02)
 
