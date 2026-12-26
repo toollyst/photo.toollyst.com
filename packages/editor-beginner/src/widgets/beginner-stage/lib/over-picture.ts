@@ -79,7 +79,7 @@ export class OverPicture<Wanted extends Over> {
   private rested: AbortController | null = null;
   private frame = 0;
   private closed = false;
-  /** All of the picture, small, under the two: what of it is newly on the stage has this until they are drawn there. */
+  /** All of the picture, small, round the one that shows: what of it is newly on the stage has this until that is drawn there. */
   private readonly under: HTMLCanvasElement | null;
 
   constructor(
@@ -161,7 +161,10 @@ export class OverPicture<Wanted extends Over> {
     // Where it is costs a layout: not asked while nothing shows.
     const at = wanted && this.on && this.geometry();
     if (!wanted || !at) return '';
-    if (front !== null) this.lay(front);
+    if (front !== null) {
+      this.lay(front);
+      this.surround(front, at);
+    }
     const view = placedView(at, wanted.size, wanted.by);
     if (!view) return '';
     const name = nameOf(wanted, view.edge);
@@ -267,7 +270,26 @@ export class OverPicture<Wanted extends Over> {
         top: place.top + (now.y - by.y) / size.height,
       }),
     );
-    if (this.under) this.under.style.clipPath = roundOf(place);
+  }
+
+  /** What is small under it all shows round a canvas alone, as that is on the screen now. */
+  private surround(index: number, { picture, ratio }: Geometry) {
+    if (!this.under) return;
+    const over = this.canvases[index].getBoundingClientRect();
+    // Glided by transform alone (`glide`), nothing is on whole pixels of the
+    // screen: a px into it on the way, sooner than a line of the bare photo.
+    const glides = this.box.closest('[data-stage-now]')?.getAnimations();
+    const into = glides?.length ? 1 : 0;
+    this.under.style.clipPath = roundOf(
+      {
+        left: over.left + into,
+        top: over.top + into,
+        right: over.right - into,
+        bottom: over.bottom - into,
+      },
+      picture,
+      ratio,
+    );
   }
 
   private say() {

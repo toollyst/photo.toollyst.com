@@ -15,6 +15,7 @@ import {
   selectDisc,
   setEdge,
   viewOf,
+  viewsPushedTrue,
   viewsShowTrue,
   viewThere,
 } from './refined';
@@ -133,6 +134,7 @@ test.describe('the views', () => {
   test.describe('where the photo is laid out between pixels', () => {
     test.use({ viewport: { width: 1283, height: 811 } });
     viewsShowTrue();
+    viewsPushedTrue();
   });
 
   test('are of the whole mask once it is there, with nothing changed of the edge', async ({

@@ -1,5 +1,5 @@
 import { test } from './fixtures';
-import { viewsShowTrue } from './refined';
+import { viewsPushedTrue, viewsShowTrue } from './refined';
 
 /*
  * The views of a refined edge on a laptop's screen, two of its pixels to a
@@ -15,3 +15,4 @@ test.use({
 });
 
 viewsShowTrue();
+viewsPushedTrue();

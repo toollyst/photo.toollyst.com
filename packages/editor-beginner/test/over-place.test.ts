@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  type Geometry,
   placedView,
   roundOf,
   styleOf,
@@ -10,6 +11,8 @@ import {
  * Where a canvas over the picture goes: on the pixels of the screen the
  * picture's own is on, wherever between them the stage laid it out.
  */
+
+type Box = Geometry['picture'];
 
 const size = { width: 1200, height: 800 };
 const stage = { left: 0, top: 48, width: 960, height: 700 };
@@ -91,6 +94,16 @@ describe('a canvas over the picture', () => {
     }
   });
 
+  test('begun right between two pixels, it is as many as the browser puts it on', () => {
+    // Read as a float, 99.5 of the screen's pixels is a hair less.
+    const [ratio, left] = [1.25, Math.fround(99.5 / 1.25)];
+    expect(left * ratio).toBeLessThan(99.5);
+    const picture = { left, top: 60, width: 400.2 / ratio, height: 100 };
+    const view = placedView({ picture, stage, ratio }, size);
+    // From 100, the later of two as near, to 500.
+    expect(view && view.edge.width - 2 * view.place.room * ratio).toBe(400);
+  });
+
   test('with none of it on the stage there is none', () => {
     const picture = at(1000, 60, 0.7);
     expect(placedView({ picture, stage, ratio: 2 }, size)).toBeNull();
@@ -101,7 +114,61 @@ describe('a canvas over the picture', () => {
     const { left, width } = styleOf(all);
     expect(left).toBe('calc(0% + -2px)');
     expect(width).toMatch(/^calc\(100% \+ 4\.0\d+px\)$/);
-    // What is round it goes a px into it.
-    expect(roundOf(all)).toContain('calc(0% + -1px) calc(100% + 1px)');
   });
+});
+
+describe('what is round a canvas over the picture', () => {
+  /** Its corners on the screen, in CSS px: all round, then the canvas's. */
+  const cornersOf = (path: string, { left, top, width, height }: Box) => {
+    const all = [...path.matchAll(/calc\((\S+)% \+ (\S+)px\)/g)].map(
+      ([, share, px], i) =>
+        i % 2
+          ? top + (Number(share) / 100) * height + Number(px)
+          : left + (Number(share) / 100) * width + Number(px),
+    );
+    expect(all).toHaveLength(20);
+    const sides = (of: number[]) => {
+      const xs = of.filter((_, i) => i % 2 === 0);
+      const ys = of.filter((_, i) => i % 2);
+      return {
+        left: Math.min(...xs),
+        top: Math.min(...ys),
+        right: Math.max(...xs),
+        bottom: Math.max(...ys),
+      };
+    };
+    return { round: sides(all.slice(0, 10)), hole: sides(all.slice(10)) };
+  };
+
+  test.each(RATIOS)(
+    'ends on the pixel where that begins, at %f pixels of the screen to a CSS px',
+    (ratio) => {
+      // A page is laid out by 1/64 of the screen's pixels, and read as floats.
+      const laid = (at: number) =>
+        Math.fround(Math.floor(at * ratio * 64 + 1e-6) / 64 / ratio);
+      for (const off of [0, 0.03, 0.3125, 0.4, 0.5, 0.97]) {
+        const picture = at(laid(off - 300.3), laid(off - 200.7), 1.11);
+        const over = {
+          left: laid(off - 2),
+          top: laid(off + 61.2),
+          right: laid(off + 712.6),
+          bottom: laid(off + 480.9),
+        };
+        const { round, hole } = cornersOf(
+          roundOf(over, picture, ratio),
+          picture,
+        );
+        for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+          // The browser puts the canvas's edges on the nearest.
+          const put = Math.floor(over[side] * ratio + 0.501);
+          expect(hole[side] * ratio).toBeCloseTo(put, 2);
+        }
+        // Past the picture all round: its own last pixels are not cut in two.
+        expect(round.left).toBeLessThan(picture.left - 1);
+        expect(round.top).toBeLessThan(picture.top - 1);
+        expect(round.right).toBeGreaterThan(picture.left + picture.width + 1);
+        expect(round.bottom).toBeGreaterThan(picture.top + picture.height + 1);
+      }
+    },
+  );
 });

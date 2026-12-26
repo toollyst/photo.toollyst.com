@@ -495,3 +495,142 @@ export function viewsShowTrue() {
     await seen('at 100%');
   });
 }
+
+/** Lets a test hold every view the window asks for, until it is let go: what was drawn before is what shows. */
+const holdable = (page: Page) =>
+  page.addInitScript(() => {
+    const own = window as unknown as { __hold(on: boolean): void };
+    const post = Worker.prototype.postMessage as (...all: unknown[]) => void;
+    let held: (() => void)[] | null = null;
+    Worker.prototype.postMessage = function (...all: unknown[]) {
+      const asked = all[0] as { type?: string } | null;
+      if (held && asked?.type === 'edge-paint') {
+        held.push(() => post.apply(this, all));
+      } else post.apply(this, all);
+    };
+    own.__hold = (on) => {
+      const waiting = held;
+      held = on ? [] : null;
+      for (const ask of waiting ?? []) ask();
+    };
+  });
+const hold = (page: Page, on: boolean) =>
+  page.evaluate(
+    (on) => (window as unknown as { __hold(on: boolean): void }).__hold(on),
+    on,
+  );
+
+/** The columns and rows of a place on the screen that differ over 2 levels along more than half of it, and by how much there; told from every fifth of its pixels. */
+const linesApart = (page: Page, one: Shot, other: Shot) =>
+  page.evaluate(
+    async (pngs) => {
+      const [one, other] = await Promise.all(
+        pngs.map(async (png) => {
+          const bitmap = await createImageBitmap(
+            await (await fetch(`data:image/png;base64,${png}`)).blob(),
+          );
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('no canvas');
+          context.drawImage(bitmap, 0, 0);
+          return context.getImageData(0, 0, bitmap.width, bitmap.height);
+        }),
+      );
+      // What was said in the corner may be gone since.
+      const width = Math.min(one.width, other.width);
+      const height = Math.min(one.height, other.height);
+      const off = (x: number, y: number) => {
+        const [a, b] = [one, other].map((of) => (y * of.width + x) * 4);
+        return Math.max(
+          ...[0, 1, 2].map((c) =>
+            Math.abs(one.data[a + c] - other.data[b + c]),
+          ),
+        );
+      };
+      const middle = (all: number[]) =>
+        all.sort((a, b) => a - b)[all.length >> 1];
+      const of = (count: number, long: number, at: typeof off) =>
+        Array.from({ length: count }, (_, i) =>
+          middle(
+            Array.from({ length: Math.floor(long / 5) }, (_, j) =>
+              at(i, 5 * j),
+            ),
+          ),
+        ).flatMap((most, i) => (most > 2 ? [[i, most]] : []));
+      return {
+        columns: of(width, height, off),
+        rows: of(height, width, (y, x) => off(x, y)),
+      };
+    },
+    [one.png, other.png],
+  );
+
+/**
+ * A photo larger than the stage pushed about under each view, looked at
+ * before anything is drawn for where it is: what is newly on the stage and
+ * what was there are covered as they are once that is, with no line
+ * between the two, bare or covered twice.
+ */
+export function viewsPushedTrue() {
+  test('pushed on a photo larger than the stage, they cover it with no line where what is newly seen begins', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await holdable(page);
+    await hairy(page, [2400, 1600]);
+    // Soft all over what is looked at: every view lets the photo through.
+    await selectDisc(page);
+    await changeSelection(page, { action: 'feather', amount: 20 });
+    await edgeThere(page);
+    await refineIt(page);
+    await page.mouse.move(...(await onScreen(page, HAIR, [420, 260])));
+    await page.keyboard.down('ControlOrMeta');
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -41);
+    await page.keyboard.up('ControlOrMeta');
+    for (const as of ['cover', 'mask', 'white', 'black'] as const) {
+      await lookAs(page, as);
+      // From the whole mask, and all of the photo small with it.
+      await expect(viewOf(page)).not.toHaveAttribute('data-live');
+      await viewThere(page, as);
+      // Newly seen on its left and top, then on its right and bottom.
+      for (const [x, y] of [
+        [-61.3, -47.7],
+        [33.1, 90.3],
+      ]) {
+        await hold(page, true);
+        await page.mouse.move(400, 300);
+        await page.mouse.wheel(x, y);
+        await page.evaluate(
+          () =>
+            new Promise((drawn) =>
+              requestAnimationFrame(() => requestAnimationFrame(drawn)),
+            ),
+        );
+        const pushed = await shot(page);
+        const bare = await viewOf(page).evaluate((view) => {
+          const stage = view.closest('[data-stage]')?.getBoundingClientRect();
+          const front = [...view.querySelectorAll('canvas')]
+            .slice(1)
+            .find((canvas) => canvas.style.opacity === '1')
+            ?.getBoundingClientRect();
+          if (!stage || !front) throw new Error('no view');
+          return Math.max(
+            front.left - stage.left,
+            front.top - stage.top,
+            stage.right - front.right,
+            stage.bottom - front.bottom,
+          );
+        });
+        // Still the one drawn before the push.
+        expect(bare).toBeGreaterThan(8);
+        await hold(page, false);
+        await viewThere(page, as);
+        const apart = await linesApart(page, pushed, await shot(page));
+        expect(apart, `${as}, pushed ${x} and ${y}`).toEqual({
+          columns: [],
+          rows: [],
+        });
+      }
+    }
+  });
+}

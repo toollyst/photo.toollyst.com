@@ -17,8 +17,11 @@ const LINE = 2;
 const MOST_ROOM = 16;
 /** A browser lays out by 1/64 px and cuts off what is a hair less: less than half of that. */
 const HAIR = 1 / 1024;
+/** Farther past the picture than a canvas over it goes, in CSS px. */
+const PAST = 2 * MOST_ROOM;
 
 type Box = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+type Edges = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 
 /** Where the picture and the stage are on the screen, in CSS px. */
 export type Geometry = { picture: Box; stage: Box; ratio: number };
@@ -37,6 +40,12 @@ function roomAt(ratio: number): number {
   return Math.ceil(LINE * ratio) / ratio;
 }
 
+/**
+ * The pixel of the screen the browser puts a place on, of the page in CSS
+ * px: the later of two as near, though read from the page it is a hair less.
+ */
+const pixelAt = (at: number, ratio: number) => Math.round(at * ratio + HAIR);
+
 /** One axis: `start`, `long` of the picture on the screen; `pixels`: how many of its own that is. */
 function along(
   [start, long]: readonly [number, number],
@@ -49,8 +58,8 @@ function along(
   const cut = Math.max(0, from - start);
   const shown = Math.min(long, from + room - start) - cut;
   if (!(shown > 0)) return null;
-  const first = Math.round((start + cut) * ratio);
-  const last = Math.round((start + cut + shown) * ratio);
+  const first = pixelAt(start + cut, ratio);
+  const last = pixelAt(start + cut + shown, ratio);
   const count = Math.max(1, last - first);
   const own = (long * ratio) / pixels;
   const stretched = (own * count) / (shown * ratio);
@@ -125,22 +134,32 @@ export function styleOf({ left, top, width, height, room }: Place) {
 }
 
 /**
- * All of the picture's box but a place in it, as a clip path: a px into the
- * place all round. A clip is cut between the screen's pixels, the canvas
- * there on them: on its way with the picture, there is no line between the
- * two that neither covers.
+ * All of the picture's box but the pixels a canvas over it is on, as a clip
+ * path; `over`: where that is laid out now, in CSS px. The two meet between
+ * two pixels of the screen: none of the picture is bare there, and none is
+ * under both, twice as covered where they let it through. It is for where
+ * the picture is now: moved, it may be elsewhere between the pixels.
  */
-export function roundOf({ left, top, width, height, room }: Place): string {
-  const at = (x: string, y: string) => `${x} ${y}`;
-  const past = room - 1;
-  const [x0, x1] = [css(left, -past), css(left + width, past)];
-  const [y0, y1] = [css(top, -past), css(top + height, past)];
-  return `polygon(evenodd, ${[
-    '0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%',
-    at(x0, y0),
-    at(x1, y0),
-    at(x1, y1),
-    at(x0, y1),
-    at(x0, y0),
-  ].join(', ')})`;
+export function roundOf(over: Edges, picture: Box, ratio: number): string {
+  // To so many places: the same text while the two move by whole pixels.
+  const share = (at: number, start: number, long: number) =>
+    css(Number(((pixelAt(at, ratio) / ratio - start) / long).toFixed(9)), 0);
+  const x = (at: number) => share(at, picture.left, picture.width);
+  const y = (at: number) => share(at, picture.top, picture.height);
+  const round = (x0: string, y0: string, x1: string, y1: string) =>
+    [
+      `${x0} ${y0}`,
+      `${x1} ${y0}`,
+      `${x1} ${y1}`,
+      `${x0} ${y1}`,
+      `${x0} ${y0}`,
+    ].join(', ');
+  // Past the picture: cut where that ends, its last pixel would be cut in two.
+  const [far, end] = [css(0, -PAST), css(1, PAST)];
+  return `polygon(evenodd, ${round(far, far, end, end)}, ${round(
+    x(over.left),
+    y(over.top),
+    x(over.right),
+    y(over.bottom),
+  )})`;
 }
