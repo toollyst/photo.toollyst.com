@@ -400,6 +400,38 @@ test('a length a crop left past its most: looked at it stays, dragged it goes on
   await expect(box).toHaveValue('3');
 });
 
+test('a frame the crop cut through goes on from where it is, its size kept', async ({
+  page,
+}) => {
+  const area = { x: 0.3, y: 0.3, width: 0.3, height: 0.3 };
+  const id = await opened(page, 'layer:pixelate', { scope: 'inside', area });
+  await call(page, 'add_layer', {
+    photoId: null,
+    toolId: 'layer:crop',
+    values: {
+      area: { x: 0.4, y: 0.4, width: 0.4, height: 0.4 },
+      aspect: 'free',
+    },
+    layerId: null,
+  });
+  await select(page, id);
+  const left = (await values(page, id)).area as typeof area;
+  expect(left.x).toBeCloseTo(-0.25, 5);
+  expect(left.width).toBeCloseTo(0.75, 5);
+  const frame = ui(page).editor.getByRole('button', {
+    name: /Arrow keys move it/,
+  });
+  await frame.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(async () => ((await values(page, id)).area as typeof area).x)
+    .not.toBe(left.x);
+  const moved = (await values(page, id)).area as typeof area;
+  expect(moved.x).toBeGreaterThan(-0.25);
+  expect(moved.x).toBeLessThan(-0.2);
+  expect(moved).toMatchObject({ y: left.y, width: left.width });
+});
+
 test('cropped small, no value is cut in its box', async ({ page }) => {
   test.setTimeout(90_000);
   const problems: string[] = [];
