@@ -103,7 +103,7 @@ for (const scheme of ['light', 'dark'] as const) {
         .evaluateAll((all) =>
           all.map((each) => each.getAttribute('data-area-tool') as string),
         );
-      expect(tools).toHaveLength(9);
+      expect(tools).toHaveLength(10);
       const photo = await ui(page).stage.boundingBox();
       for (const tool of tools) {
         await areaTool(page, tool).click();

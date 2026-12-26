@@ -30,6 +30,9 @@ export const features: Messages = {
   'Magnetic lasso': '자석 올가미',
   'Selects along the edges near the points clicked around it.':
     '둘레에 찍은 점 사이를 가까운 경계를 따라 선택합니다.',
+  'Quick selection': '빠른 선택',
+  'Selects what a brush is rubbed over, out to its edges.':
+    '브러시로 문지른 것을 그 가장자리까지 선택합니다.',
   'Select sky': '하늘 선택',
   'Selects the sky, as a model on the device finds it.':
     '기기에서 실행되는 모델이 찾은 하늘을 선택합니다.',

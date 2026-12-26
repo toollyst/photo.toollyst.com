@@ -1007,8 +1007,8 @@ for (const korean of [false, true]) {
           name: korean ? '그려서 고르기' : 'Draw what to select',
         })
         .getByRole('button');
-      await expect(drawn).toHaveCount(5);
-      for (let i = 0; i < 5; i++) {
+      await expect(drawn).toHaveCount(6);
+      for (let i = 0; i < 6; i++) {
         await drawn.nth(i).click();
         await settle(page);
         expect(await under(), `tool ${i} at ${width}`).toEqual(place);
@@ -1016,6 +1016,8 @@ for (const korean of [false, true]) {
         await expectNoCutText(page, `tool ${i} at ${width}`);
         await expectNoHorizontalOverflow(page);
       }
+      // The brush has ways of its own.
+      await drawn.first().click();
       for (const change of ['add', 'subtract', 'intersect', 'replace']) {
         await column.locator(`[data-change="${change}"]`).click();
         expect(await under(), change).toEqual(place);

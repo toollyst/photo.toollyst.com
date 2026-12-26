@@ -802,6 +802,14 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'quick-selection',
+    name: 'Quick selection',
+    description: 'Selects what a brush is rubbed over, out to its edges.',
+    on: 'photo',
+    group: 'select',
+    use: 'stage',
+  },
+  {
     id: 'select-subject',
     name: 'Select subject',
     description: 'Selects the person or thing the photo is of.',

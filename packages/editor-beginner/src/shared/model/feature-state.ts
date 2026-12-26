@@ -73,6 +73,7 @@ export const FEATURE_STATE = {
   'select-ellipse': 'screen',
   'select-lasso': 'screen',
   'magnetic-lasso': 'screen',
+  'quick-selection': 'screen',
   // Those that find what is pressed.
   'select-people': 'screen',
   'select-object': 'screen',

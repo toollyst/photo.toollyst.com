@@ -29,6 +29,7 @@ import {
   attachToPlane,
   type BlobInput,
   breakInstance,
+  brushArea,
   type CanvasSize,
   type CaptureTimeChange,
   type CleanUpParts,
@@ -596,6 +597,8 @@ export type FeatureInputs = {
     change?: AreaChange;
   };
   'magnetic-lasso': MagneticLassoInput;
+  /** Strokes (0–1) on what is selected already, those that erase taking from it. */
+  'quick-selection': { strokes: Stroke[]; from?: string; change?: AreaChange };
   'select-subject': { from?: string; change?: AreaChange };
   'select-sky': { from?: string; change?: AreaChange } | undefined;
   /** One person (0 the leftmost) or everyone, whole or the parts given. */
@@ -1239,6 +1242,8 @@ const RUNNERS: Runners = {
   'select-lasso': ({ photo }, { path, change }) =>
     selectArea(photo.id, { kind: 'lasso', path }, change),
   'magnetic-lasso': ({ photo }, input) => magneticLasso(photo.id, input),
+  'quick-selection': ({ photo }, input) =>
+    edit(photo.id, (now) => brushArea(now, { brush: 'quick', ...input })),
   'select-subject': ({ photo }, { from, change }) =>
     selectArea(photo.id, { kind: 'subject', from }, change),
   'select-sky': ({ photo }, input) =>

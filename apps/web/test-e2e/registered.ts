@@ -108,6 +108,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'select-lasso',
       'select-polygon',
       'magnetic-lasso',
+      'quick-selection',
       'select-people',
       'select-object',
       'select-color',
