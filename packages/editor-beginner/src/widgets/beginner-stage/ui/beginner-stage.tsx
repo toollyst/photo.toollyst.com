@@ -26,7 +26,9 @@ import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
 import { useGround } from '../lib/use-ground';
+import { useMaskGround } from '../lib/use-mask-ground';
 import { ClippingMarks } from './clipping-marks';
+import { MaskOver } from './mask-over';
 import { PaintedArea } from './painted-area';
 import { SelectionEdge } from './selection-edge';
 import { SelectionSaid } from './selection-said';
@@ -80,16 +82,23 @@ export function BeginnerStage({
   const edit = useStageEdit(photo, {
     lab: false,
     whole: true,
+    masks: 'input',
     preview: selecting || compared,
   });
   useNudgeKeys(photo, edit, !still && !selecting && !compared);
-  const { ground, coming } = useGround(photo, still ? undefined : frames);
+  const { ground: framed, coming } = useGround(
+    photo,
+    still ? undefined : frames,
+  );
+  const bare = useMaskGround(photo);
+  const ground = framed ?? (still ? null : bare);
   const frame = edit.shownFrame;
   const look = useStageLook(photo, frame);
   const compare = useStageCompare(photo, frame);
   /** What is drawn about the photo has no place on what shows. */
-  const away =
-    still || cropping || !!ground || edit.overInput || edit.firstLooking;
+  const gone =
+    still || cropping || !!framed || edit.overInput || edit.firstLooking;
+  const away = gone || !!ground;
 
   /** Something dragged from the Add sheet, dropped where it should go. */
   const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -155,7 +164,9 @@ export function BeginnerStage({
           <div className="contents in-data-comparing:invisible in-data-looking:invisible">
             <ClippingMarks photo={photo} away={away} />
             {still ? null : <DepthOver photo={photo} />}
-            <PaintedArea photo={photo} away={away} />
+            {/* On the photo without the mask, too. */}
+            <MaskOver photo={photo} away={gone} />
+            <PaintedArea photo={photo} away={gone} />
             <SelectionEdge photo={photo} away={away} />
             {still ? null : <SelectionSaid photo={photo} />}
             {cropping || still ? null : (

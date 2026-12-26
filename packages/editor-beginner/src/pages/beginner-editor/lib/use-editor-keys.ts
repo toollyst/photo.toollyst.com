@@ -10,6 +10,8 @@ import {
   isTypingTarget,
   keyCommand,
   LAYER_KEYS,
+  MASK_TOOL,
+  maskHeld,
   placePictureFile,
   pressFeature,
   putDown,
@@ -25,6 +27,7 @@ import {
 } from '@photo/editor';
 import { useEffect } from 'react';
 
+import { deletePicked } from '../../../features/area-tools';
 import { pressWork } from '../../../features/area-work';
 import { pointsGone } from '../../../shared/lib/lent-hand';
 import { isOnArea } from '../../../shared/model/area-work';
@@ -54,8 +57,10 @@ const AREA_FEATURES = new Map(
 export function useEditorKeys(photoId: string) {
   const waiting = usePieces(photoId).length > 0;
   useEscape('work', () => {
-    if (waiting) dropPieces(photoId);
-    return waiting;
+    // Strokes on a mask that wait go in as its tool is put down.
+    if (!waiting || heldTool(photoId) === MASK_TOOL) return false;
+    dropPieces(photoId);
+    return true;
   });
   useEscape('tool', () => {
     if (heldTool(photoId) === SELECT) return false;
@@ -132,6 +137,13 @@ export function useEditorKeys(photoId: string) {
       const command = keyCommand(event);
       const back = event.key === 'Backspace' || event.key === 'Delete';
       const erases = back || command === LAYER_KEYS.delete.id;
+      // The part of the mask picked, never its layer, nor what is selected.
+      if (erases && maskHeld(photoId)) {
+        event.preventDefault();
+        if (heldTool(photoId) !== MASK_TOOL && waiting) undoPiece(photoId);
+        else if (!event.repeat) deletePicked(photoId);
+        return;
+      }
       if (!erases && command !== LAYER_KEYS.duplicate.id) return;
       const selecting = toolOf(heldTool(photoId))?.group === 'area';
       if (!selecting && !isAboutArea(photoId)) return;

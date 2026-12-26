@@ -1,6 +1,6 @@
 'use client';
 
-import { deselect, type ToolStageProps, usePhotoStore } from '@photo/editor';
+import { aimedAt, deselect, type ToolStageProps } from '@photo/editor';
 import type { Rect } from '@photo/engine';
 import {
   type PointerEvent as ReactPointerEvent,
@@ -31,8 +31,7 @@ const moved = (from: XY, start: XY, now: XY): XY => ({
   y: from.y + Math.round(now.y - start.y),
 });
 
-const areaOf = (photoId: string) =>
-  usePhotoStore.getState().photos[photoId]?.area;
+const areaOf = (photoId: string) => aimedAt(photoId)?.area;
 
 /**
  * The rectangle and the ellipse: drawn from where the photo is pressed to

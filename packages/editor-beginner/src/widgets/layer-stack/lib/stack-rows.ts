@@ -1,4 +1,4 @@
-import { groupChain, isGrayedOut } from '@photo/doc';
+import { groupChain, isGrayedOut, isThingStep } from '@photo/doc';
 import {
   BOARD_TOOL,
   failureIn,
@@ -62,10 +62,26 @@ export function stackRows(
   const spans = new Map<string, { start: number; end: number }>();
   const owns = new Map<string, string>();
   let selectedOn: string | undefined;
+  // How many things are on each layer, and what else is: with one thing, it
+  // corrects that (`onlyThingOn`, for all of them at once).
+  const things = new Map<string, number>();
+  const others = new Set<string>();
+  /** Layers with more in them than things and what corrects them. */
+  const mixed = new Set<string>();
+  for (const { id, parent, adjusts, passThrough } of Object.values(
+    photo.groups,
+  )) {
+    if (parent && !adjusts) mixed.add(parent);
+    if (adjusts || passThrough) mixed.add(id);
+  }
   photo.steps.forEach((step, index) => {
     if (step.id === current) selectedOn = step.groupId;
     if (step.toolId === BOARD_TOOL && step.groupId && !owns.has(step.groupId)) {
       owns.set(step.groupId, step.id);
+    } else if (step.groupId && step.toolId !== BOARD_TOOL) {
+      if (isThingStep(step)) {
+        things.set(step.groupId, (things.get(step.groupId) ?? 0) + 1);
+      } else others.add(step.id);
     }
     for (const id of groupChain(photo.groups, step.groupId)) {
       const span = spans.get(id);
@@ -87,6 +103,9 @@ export function stackRows(
       say(failedWithin, id, why);
     }
   }
+  /** Whether a step corrects the only thing on a layer. */
+  const corrects = (groupId: string, stepId: string) =>
+    others.has(stepId) && things.get(groupId) === 1 && !mixed.has(groupId);
   /** Rows bottom first, from steps `[from, to)` seen from layer `within`. */
   const rowsOf = (
     from: number,
@@ -96,9 +115,10 @@ export function stackRows(
   ): StackRow[] =>
     stepRows(photo, from, to, within).flatMap((row): StackRow[] => {
       if (row.kind === 'step') {
-        // In a layer, what is on it is the layer's row.
-        if (within) return [];
         const { step, index } = row;
+        // In a layer, what is on it is the layer's row, but for what
+        // corrects the one thing there: it is picked again by its own.
+        if (within && !corrects(within, step.id)) return [];
         return [
           {
             key: step.id,
@@ -121,7 +141,7 @@ export function stackRows(
       const span = spans.get(group.id);
       if (span?.start !== row.start) return [];
       const own = group.board ? owns.get(group.id) : undefined;
-      const inside = selectedOn === group.id;
+      const inside = selectedOn === group.id && !corrects(group.id, current);
       // The layers in it, under it (bottom first, so before it).
       const inner = own
         ? rowsOf(span.start + 1, span.end + 1, group.id, depth + 1)

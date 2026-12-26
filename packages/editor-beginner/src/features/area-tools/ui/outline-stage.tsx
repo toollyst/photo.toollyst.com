@@ -3,11 +3,11 @@
 import type { AreaChange } from '@photo/doc';
 import {
   addPiece,
+  aimedAt,
   cn,
   deselect,
   finishPieces,
   type ToolStageProps,
-  usePhotoStore,
   usePieces,
   useTools,
 } from '@photo/editor';
@@ -52,8 +52,7 @@ const REST = 250;
 
 const away = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 
-const areaOf = (photoId: string) =>
-  usePhotoStore.getState().photos[photoId]?.area;
+const areaOf = (photoId: string) => aimedAt(photoId)?.area;
 
 /**
  * The lasso, the polygon and the magnetic lasso. A press puts a corner, a

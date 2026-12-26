@@ -4,6 +4,7 @@ import { cn, type Photo, useScreenRatio, useStageView } from '@photo/editor';
 import { type PaintSurface, renderEngine } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { coverStyle, useCover } from '../../../shared/model/mask-cover';
 import { type Painted, usePainted } from '../../../shared/model/painted';
 import { type Over, OverPicture } from '../lib/over-picture';
 
@@ -43,6 +44,7 @@ export function PaintedArea({
   if (now && !needed) setNeeded(true);
   const view = useStageView((s) => s.views[photo.id]);
   const ratio = useScreenRatio();
+  const cover = useCover((s) => s.color);
 
   useEffect(
     () => renderEngine.selections.whenPaintLost(() => setLives((n) => n + 1)),
@@ -92,13 +94,13 @@ export function PaintedArea({
     over.current?.want(
       now && {
         ...now,
-        name: `${now.answer.id} ${JSON.stringify(now.what)}`,
+        name: `${now.answer.id} ${cover} ${JSON.stringify(now.what)}`,
         by: NOWHERE,
         current: true,
       },
       !away,
     );
-  }, [photo.id, lives, needed, now, away, view, ratio]);
+  }, [photo.id, lives, needed, now, cover, away, view, ratio]);
 
   return (
     <div
@@ -107,9 +109,10 @@ export function PaintedArea({
       // What it is now, the paint says from then on.
       data-painted="none"
       className={cn(
-        'pointer-events-none absolute inset-0 text-brand',
+        'pointer-events-none absolute inset-0',
         away && 'invisible',
       )}
+      style={coverStyle(cover)}
     />
   );
 }

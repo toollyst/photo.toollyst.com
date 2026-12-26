@@ -45,6 +45,7 @@ import {
 import { useModelsHere } from '../../../shared/models';
 import { useTools } from '../../../shared/tools';
 import { madeOf, modelsHere } from './made-of';
+import { aimedAt, useMaskHold } from './mask-hold';
 import { shownFrameOf } from './shown-picture';
 
 /*
@@ -171,6 +172,7 @@ class EdgeHold {
         if (state.following !== before.following) void this.look();
       }),
       useModelsHere.subscribe(() => void this.look()),
+      useMaskHold.subscribe(() => void this.look()),
       selections.whenPaintLost(() => {
         this.lose();
         void this.look();
@@ -243,8 +245,8 @@ class EdgeHold {
   /** Keeps what is refined now, unless it is kept, or its photo still changes; once it is there. */
   look(): Promise<void> {
     if (this.asking) return this.asking.then(() => this.look());
-    const { photos, computing } = usePhotoStore.getState();
-    const photo = photos[this.photoId];
+    const { computing } = usePhotoStore.getState();
+    const photo = aimedAt(this.photoId);
     const area = photo?.area;
     if (this.closed || !photo || !area) return Promise.resolve();
     const frame = layerFrame(photo);
@@ -265,7 +267,7 @@ class EdgeHold {
     const strokes = edgeKept(area)?.strokes ?? [];
     if (!this.edge || (!strokes.length && !this.laid.length)) return;
     if (this.asking) await this.asking;
-    const photo = usePhotoStore.getState().photos[this.photoId];
+    const photo = aimedAt(this.photoId);
     if (this.closed || !this.edge || photo?.area !== area) return;
     const frame = layerFrame(photo);
     if (!this.fits(photo, area, frame)) return;
@@ -353,7 +355,7 @@ class EdgeHold {
     this.ahead = ahead;
     const { signal } = ahead;
     const work = async () => {
-      const photo = usePhotoStore.getState().photos[this.photoId];
+      const photo = aimedAt(this.photoId);
       const { edge } = this;
       const now = photo && edge && liveEdge(photo, edge, null);
       if (!now) return;
@@ -425,7 +427,7 @@ class EdgeHold {
   ): Promise<boolean> {
     for (;;) {
       if (this.reading) await this.reading;
-      const photo = usePhotoStore.getState().photos[this.photoId];
+      const photo = aimedAt(this.photoId);
       const { edge } = this;
       if (this.closed || !edge || !photo) return false;
       const seen = seenAt(size, view, look.feather);
@@ -654,7 +656,7 @@ export async function paintEdgeView(
   if (look && !(await hold.sees(size, view, look, times, !!fringe))) {
     return false;
   }
-  const photo = usePhotoStore.getState().photos[photoId];
+  const photo = aimedAt(photoId);
   if (fringe && photo) await hold.shows(photo, size, view, times);
   const { edge } = hold;
   if (!edge || rested?.aborted) return false;

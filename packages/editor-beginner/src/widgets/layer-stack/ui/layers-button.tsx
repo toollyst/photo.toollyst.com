@@ -32,6 +32,8 @@ import {
 import { type StackRow, stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 import { NotDrawnBadge, NotDrawnReason } from './not-drawn-mark';
+import { OnlyMark } from './only-mark';
+import { maskOfRow, RowMask } from './row-mask';
 
 /** A row of the sheet (`h-14`) and between rows, in px. */
 const SHEET_ROW = 56;
@@ -168,6 +170,7 @@ export function LayersButton({
               const row = rows[index];
               if (!row) return null;
               const off = row.hide && !row.hide.enabled;
+              const mask = maskOfRow(photo, row);
               return (
                 <li
                   key={row.key}
@@ -180,7 +183,8 @@ export function LayersButton({
                   <button
                     type="button"
                     onClick={() => chooseRow(photo, row)}
-                    className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    // Room for a mask beside every picture: names stay in line.
+                    className="flex min-w-0 flex-1 items-center gap-14 self-stretch rounded-lg pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <Thumb
                       row={row}
@@ -197,6 +201,17 @@ export function LayersButton({
                       {t(row.name)}
                     </span>
                   </button>
+                  <OnlyMark photo={photo} row={row} />
+                  {mask ? (
+                    <RowMask
+                      photo={photo}
+                      row={row}
+                      mask={mask}
+                      onOpened={() => useColumn.setState({ stack: false })}
+                      pictureClassName="size-10 rounded-lg"
+                      className="absolute start-13 top-1.5 size-11 place-items-center rounded-lg"
+                    />
+                  ) : null}
                   {row.lock?.locked ? (
                     <LockIcon
                       aria-label={t('Lock')}

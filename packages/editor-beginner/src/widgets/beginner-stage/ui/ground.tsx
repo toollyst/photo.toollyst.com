@@ -9,7 +9,7 @@ import { useBox } from '../../../shared/lib/use-box';
 import type { Kept } from '../../../shared/model/framing';
 
 /** A bitmap as large as the box it is in; it stays its maker's. */
-function Drawn({
+export function Drawn({
   picture,
   className,
   style,

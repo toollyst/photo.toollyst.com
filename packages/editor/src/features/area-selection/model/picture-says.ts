@@ -1,4 +1,4 @@
-import { askNow } from '@photo/doc';
+import { askMask, askNow } from '@photo/doc';
 import {
   type AreaAsk,
   type KeptAnswer,
@@ -9,6 +9,8 @@ import {
 import { areaAnswer, usePhotoStore } from '../../../entities/photo';
 import { useTools } from '../../../shared/tools';
 import { onWorked, runs } from './find';
+import { aimedPhoto, maskHeld, useMaskHold } from './mask-hold';
+import { lookInOf } from './mask-look';
 import { shownFrameOf } from './shown-picture';
 import { itemsOf, type Thing } from './things';
 
@@ -39,10 +41,27 @@ export type PictureRead = {
 
 const READING: PictureRead = { state: 'reading', people: [] };
 
+/** An ask of what the tool looks at: all that shows, or, for a mask, what its parts are looked for in. */
 const askJob = (photoId: string, ask: AreaAsk) => {
   const photo = usePhotoStore.getState().photos[photoId];
-  return photo ? askNow(photo, ask) : null;
+  const hold = maskHeld(photoId);
+  if (!photo) return null;
+  return hold
+    ? askMask(photo, hold.id, ask, lookInOf(photo, hold.id) ?? 'under')
+    : askNow(photo, ask);
 };
+
+/** The picture that is asked, by name. */
+function askedName(photoId: string): string {
+  const { photos, results } = usePhotoStore.getState();
+  const photo = photos[photoId];
+  const hold = maskHeld(photoId);
+  if (!photo) return '';
+  const { key, version } = shownFrameOf(aimedPhoto(photo), results[photoId]);
+  // What a layer draws itself changes with it, not with what is under it.
+  const own = hold && lookInOf(photo, hold.id) === 'layer';
+  return own ? `${key} ${version} ${photo.updatedAt}` : `${key} ${version}`;
+}
 
 export class PictureSays {
   now: PictureRead = READING;
@@ -73,6 +92,7 @@ export class PictureSays {
       useTools.subscribe((state, before) => {
         if (state.following !== before.following) this.look();
       }),
+      useMaskHold.subscribe(() => this.look()),
       // Its model works again, for what was pressed: for what is painted too.
       onWorked((on, of) => {
         if (on === photoId && of === thing && this.now.state === 'failed') {
@@ -132,13 +152,11 @@ export class PictureSays {
   /** Reads the picture there is now, unless that is read, or is still being made. */
   private look() {
     const { photoId, thing } = this;
-    const { photos, results, computing } = usePhotoStore.getState();
-    const photo = photos[photoId];
-    if (this.closed || !photo) return;
+    const { photos, computing } = usePhotoStore.getState();
+    if (this.closed || !photos[photoId]) return;
     // Its pixels are on their way, or change under the hand still.
     if (computing[photoId] || useTools.getState().following) return;
-    const { key, version } = shownFrameOf(photo, results[photoId]);
-    const of = `${key} ${version}`;
+    const of = askedName(photoId);
     if (of === this.of) return;
     this.of = of;
     this.letGo();

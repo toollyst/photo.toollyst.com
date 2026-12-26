@@ -1,11 +1,11 @@
 'use client';
 
 import {
+  aimedAt,
   itemsOf,
   type ReadThing,
   type ToolStageProps,
   useModelsNeed,
-  usePhotoStore,
 } from '@photo/editor';
 import type { Rect } from '@photo/engine';
 import {
@@ -90,7 +90,7 @@ export function FindStage({
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     const finger = event.pointerType === 'touch';
-    const selected = !!usePhotoStore.getState().photos[photoId]?.area;
+    const selected = !!aimedAt(photoId)?.area;
     const change =
       keys.press(keysOf(event), selected) ?? useAreaTools.getState().change;
     let start: XY | null = null;

@@ -1,10 +1,5 @@
 import type { AreaChange, PickMade } from '@photo/doc';
-import {
-  findArea,
-  type ReadThing,
-  retakePicked,
-  usePhotoStore,
-} from '@photo/editor';
+import { aimedAt, findArea, type ReadThing, retakePicked } from '@photo/editor';
 import type {
   AreaShape,
   ObjectTake,
@@ -34,8 +29,7 @@ export const FINDERS: Readonly<Record<string, ReadThing | undefined>> = {
   'depth-range': 'depth',
 };
 
-const areaOf = (photoId: string) =>
-  usePhotoStore.getState().photos[photoId]?.area;
+const areaOf = (photoId: string) => aimedAt(photoId)?.area;
 
 /** With nothing selected it is a new selection, whatever the way to combine. */
 const changeOf = (photoId: string, change: AreaChange): AreaChange =>

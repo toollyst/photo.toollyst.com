@@ -13,6 +13,7 @@ import {
 import {
   boxToImage,
   fitAspect,
+  getLayerSpec,
   layerKindOf,
   openEnds,
   type PathData,
@@ -76,6 +77,8 @@ export type StageEditOptions = {
    * shows its saved file.
    */
   whole?: boolean;
+  /** Whose masks are dragged and painted as their layer is selected: all, or only those that say what the layer works on (`maskIsInput`), the others having a tool of their own. */
+  masks?: 'all' | 'input';
 };
 
 /** Which handles of the selected step are dragged: its box, mask or points. */
@@ -97,6 +100,9 @@ const SEEN_FINISHED: ReadonlySet<string> = new Set([
   'layer:blur',
   'layer:pixelate',
 ]);
+/** Whether a layer's mask says something else than where it shows: the hole a model fills. */
+const maskIsInput = (toolId: string) =>
+  !!getLayerSpec(layerKindOf(toolId) ?? '')?.maskIsInput;
 const NO_IDS: string[] = [];
 const NO_PLACES: StepPlace[] = [];
 
@@ -115,6 +121,7 @@ export function useStageEdit(
     preview = false,
     moving = true,
     whole = false,
+    masks = 'all',
   }: StageEditOptions,
 ) {
   const results = usePhotoStore((s) => s.results[photo.id]);
@@ -142,7 +149,11 @@ export function useStageEdit(
       : NO_PLACES;
   // A layer's mask is shaped on the canvas too: its frame or gradient points.
   const mask =
-    live && node.kind === 'step' ? maskHandles(node.step, node.frame) : null;
+    live &&
+    node.kind === 'step' &&
+    (masks === 'all' || maskIsInput(node.step.toolId))
+      ? maskHandles(node.step, node.frame)
+      : null;
   const stepId = node.kind === 'step' ? node.step.id : null;
   const [target, setTarget] = useState<Target>({
     stepId,

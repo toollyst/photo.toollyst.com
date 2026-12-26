@@ -48,7 +48,6 @@ export const FEATURE_STATE = {
   'release-compound-path': 'on',
   'merge-down': 'on',
   rasterize: 'on',
-  'release-clip': 'on',
   'transform-again': 'on',
   'make-with-top-object': 'on',
   'make-live-paint': 'on',
@@ -97,9 +96,11 @@ export const FEATURE_STATE = {
   'copy-area': 'button',
   'crop-to-selection': 'button',
 
-  'live-mask': 'S-24',
-  clip: 'S-24',
-  'opacity-mask': 'S-24',
+  // A tool of its own (Q), and how a layer goes by the one under it: a switch of the layer's.
+  'live-mask': 'screen',
+  clip: 'button',
+  'release-clip': 'button',
+  'opacity-mask': 'button',
 
   'visualize-spots': 'S-30',
 

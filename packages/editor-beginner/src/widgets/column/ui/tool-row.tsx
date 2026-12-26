@@ -1,12 +1,15 @@
 'use client';
 
+import { maskTarget } from '@photo/doc';
 import {
   cn,
+  MASK_TOOL,
   type Photo,
   toolCommand,
   toolOf,
   useHeldTool,
   useKeyLabels,
+  useMaskHeld,
   useT,
   useTools,
 } from '@photo/editor';
@@ -36,10 +39,15 @@ export function ToolRow({
   const { target } = useTarget(photo);
   // What moves the selection itself stands last, where a selection is what
   // is worked on.
-  const onArea =
-    target.kind === 'area' || toolOf(held)?.group === 'area'
-      ? toolsIn('area').filter(({ id }) => id === TRANSFORM_TOOL)
-      : [];
+  // So does the mask of the layer, where that is.
+  const hold = useMaskHeld(photoId);
+  const fifth =
+    hold || (target.kind === 'step' && maskTarget(photo))
+      ? MASK_TOOL
+      : target.kind === 'area' || toolOf(held)?.group === 'area'
+        ? TRANSFORM_TOOL
+        : null;
+  const onArea = toolsIn('area').filter(({ id }) => id === fifth);
   return (
     <div
       role="toolbar"

@@ -2,6 +2,7 @@ import { stepZone } from '@photo/doc';
 import {
   forgetBoxes,
   type HeldTool,
+  MASK_TOOL,
   msg,
   type ReadThing,
   selectOne,
@@ -19,6 +20,7 @@ import {
   ScalingIcon,
   SquareDashedIcon,
   UsersIcon,
+  VenetianMaskIcon,
   WandIcon,
 } from 'lucide-react';
 import { REFINE_TOOL, TRANSFORM_TOOL } from '../../../shared/model/edge-look';
@@ -31,12 +33,20 @@ import {
   type Way,
 } from '../ui/area-options';
 import { FindStage } from '../ui/find-stage';
+import { MaskOptions, MaskPhoneEnd, MaskPhoneRow } from '../ui/mask-options';
+import { MaskStage } from '../ui/mask-stage';
 import { OutlineStage } from '../ui/outline-stage';
 import { RefineOptions, RefineRow, RefineRowEnd } from '../ui/refine-options';
 import { RefineStage } from '../ui/refine-stage';
 import { ShapeStage } from '../ui/shape-stage';
 import { TransformOptions, TransformRow } from '../ui/transform-options';
 import { TransformStage } from '../ui/transform-stage';
+import {
+  finishMaskStrokes,
+  fitsMask,
+  keepsMaskHeld,
+  takeMask,
+} from './mask-tool';
 import { canClose, closeOutline } from './select';
 
 /**
@@ -157,6 +167,24 @@ export const AREA_TOOLS: readonly HeldTool[] = [
     icon: MountainIcon,
     keys: [],
   }),
+  {
+    id: MASK_TOOL,
+    name: msg('Mask'),
+    icon: VenetianMaskIcon,
+    keys: ['q'],
+    kind: 'held',
+    group: 'area',
+    on: 'selected',
+    onArea: true,
+    Options: MaskOptions,
+    Row: MaskPhoneRow,
+    RowEnd: MaskPhoneEnd,
+    Stage: MaskStage,
+    fits: fitsMask,
+    stays: keepsMaskHeld,
+    onTake: takeMask,
+    finish: finishMaskStrokes,
+  },
   {
     id: REFINE_TOOL,
     name: msg('Refine selection'),

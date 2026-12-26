@@ -8,7 +8,7 @@ import {
   strokeEdge,
   strokeOnEdge,
   type ToolStageProps,
-  usePhotoStore,
+  useAimedAt,
 } from '@photo/editor';
 import type { EdgeStroke } from '@photo/engine';
 import {
@@ -59,7 +59,7 @@ export function RefineStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   const size = usePxBrush(REFINE_TOOL, short);
   const ring = useRef<HTMLSpanElement>(null);
   const way = useRef<Way | null>(null);
-  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const selected = !!useAimedAt(photoId)?.area;
   const { brush, turned } = useRefineBrush();
   const does = strokeDoes(brush, turned);
 

@@ -10,6 +10,7 @@ import {
   test,
   ui,
 } from './fixtures';
+import { documentNow, parts, takeMask } from './mask';
 
 /*
  * The tools in hand on the photo (docs/build/items/S-01.md): one at a time,
@@ -221,7 +222,7 @@ test('one layer picked in the stack after several is the one Delete takes', asyn
 });
 
 /** Every step and its values, as text to compare. */
-const written = async (page: Page) => JSON.stringify(await steps(page));
+const written = documentNow;
 
 type Kind = {
   name: string;
@@ -231,6 +232,15 @@ type Kind = {
   from: [number, number];
   to: [[number, number], [number, number]];
 };
+
+/** A correction with a mask of one part, that part in hand: a mask is changed with its tool alone. */
+async function addMasked(page: Page, values: Record<string, unknown>) {
+  await add(page, 'layer:hue', values);
+  await takeMask(page);
+  const part = parts(page).locator('[aria-pressed]').first();
+  await part.click();
+  await expect(part).toHaveAttribute('aria-pressed', 'true');
+}
 
 const KINDS: Kind[] = [
   {
@@ -289,7 +299,7 @@ const KINDS: Kind[] = [
   {
     name: 'a mask’s ellipse',
     put: (page) =>
-      add(page, 'layer:hue', {
+      addMasked(page, {
         mask: 'ellipse',
         maskArea: { x: 0.2, y: 0.2, width: 0.3, height: 0.3 },
       }),
@@ -302,7 +312,7 @@ const KINDS: Kind[] = [
   {
     name: 'a gradient’s end',
     put: (page) =>
-      add(page, 'layer:hue', {
+      addMasked(page, {
         mask: 'linear',
         maskLine: { x1: 0.2, y1: 0.3, x2: 0.7, y2: 0.3 },
       }),
@@ -328,7 +338,10 @@ const KINDS: Kind[] = [
   },
   {
     name: 'a mask’s brush',
-    put: (page) => add(page, 'layer:hue', { mask: 'brush' }),
+    put: async (page) => {
+      await add(page, 'layer:hue');
+      await takeMask(page);
+    },
     from: [0.3, 0.3],
     to: [
       [0.4, 0.4],

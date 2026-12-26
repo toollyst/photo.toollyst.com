@@ -1,10 +1,10 @@
 import { edgeNow } from '@photo/doc';
 import {
+  aimedAt,
   handOnEdge,
   layerFrame,
   type Photo,
   refineEdge,
-  usePhotoStore,
 } from '@photo/editor';
 import { edgeLimits, type Size } from '@photo/engine';
 
@@ -68,7 +68,7 @@ export function edgePixels(photo: Photo): Record<Length, number> {
 
 /** Sets a length in pixels: a drag of its slider is one undo. */
 export function setEdgePixels(photoId: string, of: Length, pixels: number) {
-  const photo = usePhotoStore.getState().photos[photoId];
+  const photo = aimedAt(photoId);
   if (!photo?.area) return;
   refineEdge(photoId, { [of]: (100 * pixels) / shortOf(photo) }, pressName());
 }

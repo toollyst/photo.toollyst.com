@@ -17,8 +17,8 @@ import { stackRows } from '../src/widgets/layer-stack/lib/stack-rows';
  * 3,000 layers and on 30,000, never a hundred times as long.
  */
 
-/** `n` shapes, each on a layer of its own, the middle one picked. */
-function photoOf(n: number): Photo {
+/** `n` shapes, each on a layer of its own, the middle one picked; `corrected`: each with a correction of its own on it. */
+function photoOf(n: number, corrected = false): Photo {
   const steps: Step[] = [];
   const groups: Record<string, StepGroup> = {};
   for (let k = 0; k < n; k++) {
@@ -40,6 +40,15 @@ function photoOf(n: number): Photo {
         groupId: id,
       },
     );
+    if (corrected) {
+      steps.push({
+        id: `adjust-${k}`,
+        toolId: 'layer:adjust',
+        values: {},
+        enabled: true,
+        groupId: id,
+      });
+    }
   }
   const raw: PhotoDocument = {
     steps,
@@ -104,6 +113,45 @@ describe('a layer that couldn’t be drawn', () => {
   });
 });
 
+describe('what corrects one layer only', () => {
+  const rowsOf = (photo: Photo) =>
+    stackRows(photo, undefined).map(({ key, depth, selected }) => [
+      key,
+      depth,
+      selected,
+    ]);
+
+  it('is a row a step in under it, picked by its own', () => {
+    const photo = photoOf(2, true);
+    expect(rowsOf(photo)).toEqual([
+      ['layer-1', 0, true],
+      ['adjust-1', 1, false],
+      ['layer-0', 0, false],
+      ['adjust-0', 1, false],
+      ['source', 0, false],
+    ]);
+    // The row says which is picked, not the thing's.
+    expect(
+      rowsOf({ ...photo, selection: { kind: 'step', stepId: 'adjust-1' } }),
+    ).toMatchObject([['layer-1', 0, false], ['adjust-1', 1, true], {}, {}, {}]);
+  });
+
+  it('is not one on a layer of several things: the layer is the row', () => {
+    const photo = photoOf(1, true);
+    const several = {
+      ...photo,
+      steps: [
+        ...photo.steps,
+        {
+          ...photo.steps[1],
+          id: 'shape-more',
+        },
+      ],
+    };
+    expect(rowsOf(several).map(([key]) => key)).toEqual(['layer-0', 'source']);
+  });
+});
+
 describe('the layer stack of 30,000 layers', () => {
   it('has a row for each, the picked one picked', { timeout: 300_000 }, () => {
     const photo = photoOf(30_000);
@@ -133,6 +181,19 @@ describe('the layer stack of 30,000 layers', () => {
       most,
     );
     expect(await fastestOf(() => stackRows(large, largeResults))).toBeLessThan(
+      most,
+    );
+  });
+
+  it('and so with each corrected on its own', {
+    timeout: 300_000,
+  }, async () => {
+    const small = photoOf(3_000, true);
+    const large = photoOf(30_000, true);
+    const most = tenfoldBound(
+      await fastestOf(() => stackRows(small, undefined)),
+    );
+    expect(await fastestOf(() => stackRows(large, undefined))).toBeLessThan(
       most,
     );
   });

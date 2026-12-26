@@ -1,3 +1,14 @@
+export { type MaskCover, useMaskCover } from './lib/use-mask-cover';
+export { asPainted, useMaskStrokes } from './model/mask-strokes';
+export {
+  deletePicked,
+  leaveMaskView,
+  maskedName,
+  maskedStep,
+  openMask,
+  startMaskSession,
+  touchMask,
+} from './model/mask-tool';
 export { useReading } from './model/reading';
 export { REFINE_KEYS } from './model/refine';
 export { AREA_TOOLS } from './model/tools';

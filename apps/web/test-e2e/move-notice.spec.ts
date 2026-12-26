@@ -6,6 +6,7 @@ import { undoOnce } from './develop';
 import { addLayer, call, openImage, setValues, start } from './engine/agent';
 import { expect, photo, settle, test, ui } from './fixtures';
 import { chooseDistagon, lensProfile, serveLenses } from './lens';
+import { parts, takeMask } from './mask';
 
 /*
  * What is laid over a photo goes with it; where it can't, the person is
@@ -209,7 +210,11 @@ test('a mask that leans with the photo is moved, sized and turned by its own box
     id: stepId as string,
     same: null,
   });
-  const box = ui(page).stage.getByRole('button', { name: /mask frame/ });
+  await takeMask(page);
+  await parts(page).locator('[aria-pressed]').first().click();
+  const box = ui(page).stage.getByRole('button', {
+    name: /Part of the mask/,
+  });
   await expect(box).toBeVisible();
   await settle(page);
   const leans = () =>

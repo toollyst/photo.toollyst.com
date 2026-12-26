@@ -167,14 +167,14 @@ test.describe('a photo open', () => {
     await expect
       .poll(async () => Number((await values('layer:distort')).centerX))
       .toBeCloseTo(60, -1);
-    await put(page, 'layer:hue', {
-      mask: 'ellipse',
-      maskArea: { x: 0.2, y: 0.2, width: 0.3, height: 0.3 },
+    await put(page, 'layer:pixelate', {
+      scope: 'inside',
+      area: { x: 0.2, y: 0.2, width: 0.3, height: 0.3 },
     });
     await dragOn(page, [0.35, 0.35], [0.6, 0.6]);
     await expect
       .poll(
-        async () => ((await values('layer:hue')).maskArea as { x: number }).x,
+        async () => ((await values('layer:pixelate')).area as { x: number }).x,
       )
       .toBeCloseTo(0.45, 1);
     await expect(column).toBeVisible();

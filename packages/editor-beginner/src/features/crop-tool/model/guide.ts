@@ -2,6 +2,7 @@ import { type KeyCommand, msg } from '@photo/editor';
 import { settings } from '@photo/editor/platform';
 import { create } from 'zustand';
 
+import { OVERLAY_KEYS } from '../../../shared/model/mask-cover';
 import { GUIDES, type Guide, leans, WAYS } from '../lib/guides';
 
 /*
@@ -11,16 +12,8 @@ import { GUIDES, type Guide, leans, WAYS } from '../lib/guides';
 
 /** The crop's keys, answered while it is in hand; its shape goes on its side by the brush's X. */
 export const CROP_KEYS = {
-  guide: {
-    id: 'crop.guide',
-    what: msg('Next composition guide'),
-    keys: ['o'],
-  },
-  way: {
-    id: 'crop.guide-way',
-    what: msg('Turn the composition guide'),
-    keys: ['shift+o'],
-  },
+  guide: OVERLAY_KEYS.next,
+  way: OVERLAY_KEYS.way,
 } satisfies Record<string, KeyCommand>;
 
 export const GUIDE_NAMES: Readonly<Record<Guide, string>> = {

@@ -7,8 +7,8 @@ import {
   panStage,
   pushSelection,
   selectionHolds,
+  useAimedAt,
   useEscape,
-  usePhotoStore,
   usePieces,
   useStageView,
   useT,
@@ -109,7 +109,7 @@ export function AreaSurface({
   const asking = useRef(false);
   const pieces = usePieces(photoId);
   const waiting = pieces.length > 0;
-  const area = usePhotoStore((s) => s.photos[photoId]?.area);
+  const area = useAimedAt(photoId)?.area;
   const view = useStageView((s) => s.views[photoId]);
   const change = useShownChange(photoId);
   const pushes =

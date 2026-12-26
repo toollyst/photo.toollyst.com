@@ -4,11 +4,19 @@ import {
   cn,
   type LookWithout,
   LookWithoutContext,
+  startKeepingEdges,
   useLayerShortcuts,
   usePhotoStore,
 } from '@photo/editor';
-import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
+import { startMaskSession } from '../../../features/area-tools';
 import { AreaWorkSaid } from '../../../features/area-work';
 import {
   CompareBar,
@@ -131,6 +139,8 @@ export function BeginnerEditor({
   useCompareKeys(photoId);
   useTellSizesNotDrawn(photoId);
   useToolChanges(photoId);
+  useEffect(() => startMaskSession(photoId), [photoId]);
+  useEffect(startKeepingEdges, []);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const next = usePhotoStore((s) => (coming ? s.photos[coming] : undefined));
   const layout = useLayout();

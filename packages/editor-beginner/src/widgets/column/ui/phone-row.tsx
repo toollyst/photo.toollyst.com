@@ -30,7 +30,9 @@ import { useTarget } from '../../../shared/model/looking';
 import { TargetName } from './title';
 import { ToolRow } from './tool-row';
 
-const ROW = 'flex h-13 items-center gap-2 px-3';
+/** Over the stage: what it says is read on a bright photo zoomed in behind it too. */
+const ROW =
+  'flex h-13 items-center gap-2 bg-background/90 px-3 backdrop-blur-sm';
 
 /** The name of the tool in hand; one of several in its group is picked from here. */
 function ToolName({ photoId, tool }: { photoId: string; tool: HeldTool }) {
@@ -138,11 +140,11 @@ export function PhoneRow({
       <div className={ROW}>
         <Layers photo={photo} />
         {/*
-         * What the rest leaves it, so nothing moves with what it says; up
+         * As wide for any short name, so nothing moves with what it says; up
          * to one line of the longest name the app gives, which pushes the
          * tools to where they slide.
          */}
-        <TargetName photo={photo} className="max-w-42 shrink-0 grow" />
+        <TargetName photo={photo} className="min-w-20 max-w-42 shrink-0" />
         <Button
           variant="outline"
           onClick={openSheet}
@@ -164,7 +166,8 @@ export function PhoneRow({
         </Button>
         <ToolRow
           photo={photo}
-          className="min-w-0 shrink overflow-x-auto scrollbar-none"
+          // What is left, however many there are: a layer has its mask's too.
+          className="min-w-0 flex-1 overflow-x-auto scrollbar-none"
         />
       </div>
     </div>

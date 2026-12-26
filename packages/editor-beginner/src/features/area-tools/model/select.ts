@@ -1,10 +1,5 @@
 import type { AreaChange } from '@photo/doc';
-import {
-  keepBack,
-  layerFrame,
-  selectByHand,
-  usePhotoStore,
-} from '@photo/editor';
+import { aimedAt, keepBack, layerFrame, selectByHand } from '@photo/editor';
 import type { AreaShape, Rect, Size } from '@photo/engine';
 
 import { noteDrawn } from '../../../shared/model/shown-edge';
@@ -17,7 +12,7 @@ import { useAreaTools } from './options';
 const edge = () =>
   useAreaTools.getState().smooth ? {} : ({ antialias: false } as const);
 
-const photoOf = (photoId: string) => usePhotoStore.getState().photos[photoId];
+const photoOf = aimedAt;
 
 /**
  * Selects a shape a hand drew, its line (`d`) there until the selection has
@@ -37,6 +32,7 @@ function select(
     photoOf(photoId)?.area ? change : 'replace',
   );
   const area = photoOf(photoId)?.area;
+  // Of a mask there is no line round it: its cover shows.
   if (key && area) noteDrawn({ photoId, area, d, frame });
   return key;
 }

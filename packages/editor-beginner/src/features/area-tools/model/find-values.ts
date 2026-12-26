@@ -1,11 +1,11 @@
 import { lastPick } from '@photo/doc';
 import {
+  aimedAt,
   changePicked,
   findAgain,
-  type Photo,
   type Thing,
+  useAimedAt,
   useFinding,
-  usePhotoStore,
 } from '@photo/editor';
 import { settings } from '@photo/editor/platform';
 import type { Area, AreaShape, PersonPart } from '@photo/engine';
@@ -84,7 +84,7 @@ export const findValues = <Kind extends FindKind>(
 ): FindValues[Kind] =>
   shownOf(
     kind,
-    usePhotoStore.getState().photos[photoId]?.area,
+    aimedAt(photoId)?.area,
     useSet.getState(),
     isSought(photoId, kind, useFinding.getState()),
   );
@@ -108,7 +108,7 @@ export function useFindValues<Kind extends FindKind>(
   photoId: string,
   kind: Kind,
 ): FindValues[Kind] {
-  const area = usePhotoStore((s): Photo['area'] => s.photos[photoId]?.area);
+  const area = useAimedAt(photoId)?.area;
   const sought = useFinding((s) => isSought(photoId, kind, s));
   return shownOf(kind, area, useSet(), sought);
 }
@@ -118,7 +118,7 @@ export function useLastPick<Kind extends AreaShape['kind']>(
   photoId: string,
   kind: Kind,
 ): Extract<AreaShape, { kind: Kind }> | null {
-  const area = usePhotoStore((s): Photo['area'] => s.photos[photoId]?.area);
+  const area = useAimedAt(photoId)?.area;
   const last = lastPick(area);
   return last?.kind === kind
     ? (last as Extract<AreaShape, { kind: Kind }>)
@@ -137,7 +137,7 @@ export function setFindValues<Kind extends FindKind>(
     findAgain();
     return true;
   }
-  if (lastPick(usePhotoStore.getState().photos[photoId]?.area)?.kind !== kind) {
+  if (lastPick(aimedAt(photoId)?.area)?.kind !== kind) {
     return false;
   }
   changePicked(photoId, values, pressName());

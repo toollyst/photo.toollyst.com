@@ -1,5 +1,5 @@
 import type { AreaChange } from '@photo/doc';
-import { usePhotoStore, usePieces } from '@photo/editor';
+import { useAimedAt, useMaskHeld, usePieces } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { create } from 'zustand';
 
@@ -66,7 +66,9 @@ export function boxFit(): BoxFit {
  */
 export function useShownChange(photoId: string): AreaChange {
   const own = usePieces<Piece>(photoId)[0]?.change;
-  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const selected = !!useAimedAt(photoId)?.area;
   const { change, keyed, drawing } = useAreaTools();
+  const hold = useMaskHeld(photoId);
+  if (hold) return hold.op;
   return own ?? drawing ?? (selected ? keyed : null) ?? change;
 }

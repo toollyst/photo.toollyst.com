@@ -24,6 +24,7 @@ import {
   test,
   ui,
 } from './fixtures';
+import { parts, takeMask } from './mask';
 
 /*
  * The Filters tab and what its filters do on the photo: a tile for each
@@ -584,7 +585,7 @@ test('by the keys: a point is reached with Tab, said, and moved 1% or 10%', asyn
   await expect(point).toHaveAccessibleName(/64% across/);
 });
 
-test('a mask’s handles are dragged beside the point, chosen again too', async ({
+test('a layer’s point is dragged with the layer chosen, its mask’s part with the mask in hand', async ({
   page,
 }) => {
   await page.goto('/');
@@ -609,7 +610,10 @@ test('a mask’s handles are dragged beside the point, chosen again too', async 
   const row = async () =>
     (await steps(page)).find((each) => each.stepId === stepId)?.values;
   expect(Number((await row())?.centerX)).toBeCloseTo(20, 0);
-  // The ellipse, by its middle.
+  // The ellipse, by its middle; the point is out of its way.
+  await takeMask(page);
+  await parts(page).locator('[aria-pressed]').first().click();
+  await expect(pointsOn(page)).toHaveCount(0);
   const from = await onScreen(page, 0.6, 0.275);
   const to = await onScreen(page, 0.7, 0.3);
   await page.mouse.move(from.x, from.y);
@@ -619,6 +623,8 @@ test('a mask’s handles are dragged beside the point, chosen again too', async 
   const area = (await row())?.maskArea as { x: number };
   expect(area.x).toBeCloseTo(0.55, 1);
   expect(Number((await row())?.centerX)).toBeCloseTo(20, 0);
+  await page.keyboard.press('Escape');
+  await expect(pointsOn(page)).toHaveCount(1);
 });
 
 test('no point on a layer hidden, locked, picked with another, or with no place of its own', async ({

@@ -20,7 +20,7 @@ describe('which features the editor offers', () => {
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
-    expect(on).toHaveLength(35);
+    expect(on).toHaveLength(34);
     // The photo's values and their dropper, and the tools that draw a
     // selection: not a line in the lists too.
     expect(
@@ -45,6 +45,7 @@ describe('which features the editor offers', () => {
       'feather-area',
       'transform-selection',
       'decontaminate',
+      'live-mask',
     ]);
   });
 
@@ -63,7 +64,7 @@ describe('which features the editor offers', () => {
       photo: 9,
       text: 1,
       shape: 7,
-      layer: 8,
+      layer: 7,
       several: 7,
       photos: 1,
       area: 2,
@@ -87,6 +88,10 @@ describe('which features the editor offers', () => {
       'mask-from-area',
       'copy-area',
       'crop-to-selection',
+      // A switch of the layer's, and what it goes by.
+      'clip',
+      'release-clip',
+      'opacity-mask',
     ]);
     const area = FEATURES.filter(({ on }) => on === 'area');
     registerFeatureForms(EDITOR_FORMS);

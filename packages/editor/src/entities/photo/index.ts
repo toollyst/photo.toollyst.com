@@ -69,6 +69,7 @@ export {
   areaPixels,
   commitFlow,
   type FlowOutcome,
+  maskSmall,
   photoPorts,
   toldChanged,
 } from './lib/ports';

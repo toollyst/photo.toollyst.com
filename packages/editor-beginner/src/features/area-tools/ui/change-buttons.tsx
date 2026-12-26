@@ -6,6 +6,8 @@ import {
   cn,
   formatKey,
   msg,
+  setMaskHold,
+  useMaskHeld,
   usePieces,
   useT,
 } from '@photo/editor';
@@ -52,6 +54,12 @@ const CHANGES: {
   },
 ];
 
+const PART_WORDS = {
+  add: msg('Add'),
+  subtract: msg('Subtract'),
+  intersect: msg('Intersect'),
+} as const;
+
 /** Keys held alone, as the system writes them (⇧, or Shift). */
 const heldLabel = (keys: string) =>
   formatKey(`${keys}+a`).slice(0, -1).replace(/\+$/, '');
@@ -70,6 +78,33 @@ export function ChangeButtons({
   const t = useT();
   const shown = useShownChange(photoId);
   const drawing = usePieces(photoId).length > 0;
+  // A part of a mask: it is never put in place of all there is.
+  const hold = useMaskHeld(photoId);
+  if (hold) {
+    return (
+      <div
+        role="toolbar"
+        aria-label={t('How it is combined')}
+        className={cn('flex shrink-0 gap-1', className)}
+      >
+        {CHANGES.flatMap(({ change, icon: Icon }) =>
+          change === 'replace' ? (
+            []
+          ) : (
+            <BarTile
+              key={change}
+              label={t(PART_WORDS[change], undefined, 'mask')}
+              pressed={hold.op === change}
+              data-change={change}
+              onClick={() => setMaskHold({ op: change })}
+              icon={<Icon className="size-4" />}
+              className="shrink-0 pointer-coarse:size-11"
+            />
+          ),
+        )}
+      </div>
+    );
+  }
   return (
     <div
       role="toolbar"

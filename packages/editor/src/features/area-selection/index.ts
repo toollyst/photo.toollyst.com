@@ -36,7 +36,6 @@ export {
   invertByHand,
   pushSelection,
   retakePicked,
-  selectByHand,
 } from './model/by-hand';
 export {
   addFocused,
@@ -61,7 +60,6 @@ export {
   changePicked,
   type Finding,
   findAgain,
-  findArea,
   getThing,
   runs,
   stopFinding,
@@ -69,6 +67,48 @@ export {
   withThing,
 } from './model/find';
 export { selectionHolds } from './model/holds';
+export {
+  addMaskShape,
+  addSelectionToMask,
+  changeFoundRow,
+  changeMaskRow,
+  featherMask,
+  findMaskPart,
+  findRowAgain,
+  finishMask,
+  invertMask,
+  MASK_TOOL,
+  maskToSelection,
+  paintMask,
+  removeMask,
+  removeMaskRow,
+  switchMask,
+} from './model/mask-by-hand';
+export { startKeepingEdges } from './model/mask-edges';
+export {
+  type Aimed,
+  aimedAt,
+  holdMask,
+  letMaskGo,
+  type MaskHold,
+  maskHeld,
+  maskOfLayer,
+  type RowAt,
+  setMaskHold,
+  useAimed,
+  useAimedAt,
+  useMaskHeld,
+  useMaskHold,
+} from './model/mask-hold';
+export { lookInOf } from './model/mask-look';
+export {
+  type MaskPicture,
+  maskCame,
+  useKeepMaskPicture,
+  useMaskPicture,
+} from './model/mask-picture';
+export { letStartGo, startNow, startOf } from './model/mask-start';
+export { type MaskThumb, useMaskThumb } from './model/mask-thumbs';
 export {
   drawAgain,
   drawWithViews,
@@ -85,6 +125,7 @@ export {
   type ReadThing,
 } from './model/picture-says';
 export { type By, pushBetween } from './model/pushed';
+export { findArea, selectByHand } from './model/put';
 export { selectAllHere, selectEverything } from './model/select-all';
 export { type SelectionBox, useSelectionBox } from './model/selection-box';
 export {

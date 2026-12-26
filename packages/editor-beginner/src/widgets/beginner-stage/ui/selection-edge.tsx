@@ -8,7 +8,9 @@ import {
   type Photo,
   pushBetween,
   shapeBetween,
+  useAimed,
   useEdgeHand,
+  useMaskHeld,
   useProposalCompare,
   useProposalStore,
   useScreenRatio,
@@ -82,13 +84,18 @@ function useLiveEdge(
  * round its picture, over it. The photo and its files know nothing of it.
  */
 export function SelectionEdge({
-  photo,
+  photo: now,
   away,
 }: {
   photo: Photo;
   /** Another picture than the photo's stands on the stage. */
   away: boolean;
 }) {
+  // The line is round the selection, or, while a mask's edge is refined, what
+  // that shows; while a mask is changed it is out of the way.
+  const hold = useMaskHeld(now.id);
+  const aimed = useAimed(now);
+  const photo: Photo = hold?.refining ? aimed : now;
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<EdgeLine | null>(null);
   /** Counts the workers that stopped: their canvases draw no more. */
@@ -162,7 +169,13 @@ export function SelectionEdge({
       : (dragged?.map ?? shaped);
   const mapName = mapped?.join(' ');
   // On the mask itself, or on black or white, the edge is what shows.
-  const shows = !!area && !away && !undrawn && (!painted || as === 'cover');
+  const shows =
+    !!area &&
+    !away &&
+    !undrawn &&
+    (!painted || as === 'cover') &&
+    // The line of the one is not the other's.
+    (!hold || (hold.refining && (!!live || held?.area === area)));
   // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, and on which screen, too
   useLayoutEffect(() => {
     if (!area || undrawn) {

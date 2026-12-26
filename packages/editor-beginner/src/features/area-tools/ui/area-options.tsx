@@ -7,10 +7,10 @@ import {
   msg,
   pressFeature,
   type ReadThing,
+  useAimedAt,
   useFinding,
   useHeldTool,
   useModelsNeed,
-  usePhotoStore,
   usePieces,
   useT,
 } from '@photo/editor';
@@ -253,7 +253,7 @@ export function AreaOptions({ photoId, way }: { photoId: string; way: Way }) {
 /** The same in a phone's row, the rest of its options in a sheet: up by itself when a model is asked for. */
 export function AreaRow({ photoId }: { photoId: string }) {
   const t = useT();
-  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const selected = !!useAimedAt(photoId)?.area;
   const tile = 'shrink-0 pointer-coarse:size-11';
   const asks = useAsksForModel(photoId);
   useEffect(() => {
@@ -299,7 +299,7 @@ export function AreaRow({ photoId }: { photoId: string }) {
 /** Opens what can be done with what is selected, over the row: it stays beside Done. */
 export function AreaWorksButton({ photoId }: { photoId: string }) {
   const t = useT();
-  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const selected = !!useAimedAt(photoId)?.area;
   const waiting = usePieces(photoId).length > 0;
   return (
     <Button

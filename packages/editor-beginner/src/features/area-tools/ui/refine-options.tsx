@@ -13,9 +13,11 @@ import {
   refineByItself,
   refineEdge,
   sendSelection,
+  useAimedAt,
   useEdgeHand,
   useKeepEdge,
   useKeyLabels,
+  useMaskHeld,
   usePhotoStore,
   useSelectionBox,
   useT,
@@ -47,6 +49,7 @@ import {
   showBefore,
   useEdgeLook,
 } from '../../../shared/model/edge-look';
+import { COVER_FILL, useCover } from '../../../shared/model/mask-cover';
 import {
   brushFromSlider,
   brushToSlider,
@@ -59,6 +62,7 @@ import { BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { useFrame } from '../lib/use-frame';
 import { edgeOf, holdEdge } from '../model/edge-values';
+import { cleansFringe } from '../model/mask-tool';
 import { REFINE_KEYS, strokeDoes, useRefineBrush } from '../model/refine';
 import { EdgeLength } from './edge-line';
 import { SelectFirst } from './select-first';
@@ -71,13 +75,25 @@ const LOOKS: Record<EdgeLookAs, { name: string; icon: typeof SunIcon }> = {
   black: { name: msg('On black'), icon: SquareIcon },
 };
 
-/** How a view looks, small: what is in it, on what the rest is. */
-const FACE: Record<EdgeLookAs, string> = {
+/** How a view looks, small: what is in it, on what the rest is (covered, in the person's own color). */
+const FACE: Record<Exclude<EdgeLookAs, 'cover'>, string> = {
   line: 'border border-dashed border-current',
-  cover: 'bg-destructive/50 ring-1 ring-border',
   mask: 'bg-linear-to-r from-black from-50% to-white to-50% ring-1 ring-border',
   white: 'bg-white ring-1 ring-border',
   black: 'bg-black ring-1 ring-border',
+};
+
+const Face = ({ as }: { as: EdgeLookAs }) => {
+  const color = useCover((s) => s.color);
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'block size-4 rounded-xs',
+        as === 'cover' ? [COVER_FILL[color], 'ring-1 ring-border'] : FACE[as],
+      )}
+    />
+  );
 };
 
 const TILE = 'shrink-0 pointer-coarse:size-11';
@@ -114,12 +130,7 @@ export function LookButtons({ className }: { className?: string }) {
             shortcut={keyOf(REFINE_KEYS.look.id)}
             pressed={as === each}
             onClick={() => setEdgeLook(each)}
-            icon={
-              <span
-                aria-hidden="true"
-                className={cn('block size-4 rounded-xs', FACE[each])}
-              />
-            }
+            icon={<Face as={each} />}
             className={TILE}
           />
         ))}
@@ -137,10 +148,26 @@ export function LookButtons({ className }: { className?: string }) {
   );
 }
 
-const BRUSHES: { brush: EdgeBrush; name: string; icon: typeof PlusIcon }[] = [
+const BRUSHES: {
+  brush: EdgeBrush;
+  name: string;
+  /** What it is on the edge of a mask, where that is another. */
+  onMask?: string;
+  icon: typeof PlusIcon;
+}[] = [
   { brush: 'find', name: msg('Find the edge again'), icon: SparklesIcon },
-  { brush: 'add', name: msg('Add to the selection'), icon: PlusIcon },
-  { brush: 'take', name: msg('Take from the selection'), icon: MinusIcon },
+  {
+    brush: 'add',
+    name: msg('Add to the selection'),
+    onMask: msg('Add to the mask'),
+    icon: PlusIcon,
+  },
+  {
+    brush: 'take',
+    name: msg('Take from the selection'),
+    onMask: msg('Take from the mask'),
+    icon: MinusIcon,
+  },
   { brush: 'back', name: msg('Put the first edge back'), icon: EraserIcon },
 ];
 
@@ -154,7 +181,8 @@ export function BrushButtons({
 }) {
   const t = useT();
   const { brush, turned } = useRefineBrush();
-  const selected = usePhotoStore((s) => !!s.photos[photoId]?.area);
+  const selected = !!useAimedAt(photoId)?.area;
+  const masked = !!useMaskHeld(photoId)?.refining;
   const does = strokeDoes(brush, turned);
   return (
     <div
@@ -162,11 +190,11 @@ export function BrushButtons({
       aria-label={t('What the brush does')}
       className={cn('flex', className)}
     >
-      {BRUSHES.map(({ brush: each, name, icon: Icon }) => (
+      {BRUSHES.map(({ brush: each, name, onMask, icon: Icon }) => (
         <BarTile
           key={each}
           data-brush={each}
-          label={t(name)}
+          label={t((masked && onMask) || name)}
           disabled={!selected}
           pressed={does === each}
           onClick={() => useRefineBrush.setState({ brush: each })}
@@ -263,12 +291,17 @@ function Finding({ photoId }: { photoId: string }) {
 }
 
 /** Where the color fringe goes and shows: a selection has no colors of its own. */
-function FringeSaid() {
+function FringeSaid({ masked }: { masked: boolean }) {
   const t = useT();
   const { as } = useEdgeLook();
+  if (masked && (as === 'white' || as === 'black')) return null;
   return (
     <p className="m-0 pb-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-      {t('A selection has no colors, so this goes in where it is sent.')}{' '}
+      {masked
+        ? null
+        : t(
+            'A selection has no colors, so this goes in where it is sent.',
+          )}{' '}
       {as === 'white' || as === 'black' ? null : (
         <Button
           variant="link"
@@ -347,8 +380,13 @@ function KeepEdge({ photoId }: { photoId: string }) {
 /** The values past the row or the first of the column: what the picture decides of the edge, then the rest. */
 export function RefineOptions({ photoId }: { photoId: string }) {
   const t = useT();
-  const photo = usePhotoStore((s) => s.photos[photoId]);
+  const photo = useAimedAt(photoId);
   const frame = useFrame(photoId);
+  const hold = useMaskHeld(photoId);
+  const masked = !!hold?.refining;
+  const fringed = usePhotoStore(
+    (s) => !masked || cleansFringe(s.photos[photoId], hold.id),
+  );
   useEffect(() => () => showBefore(false), []);
   if (!photo) return null;
   const { area } = photo;
@@ -373,7 +411,7 @@ export function RefineOptions({ photoId }: { photoId: string }) {
           )}
         </HelpTip>
       </div>
-      {area ? null : (
+      {area || masked ? null : (
         <div className="pt-2">
           <SelectFirst photoId={photoId} />
         </div>
@@ -397,9 +435,18 @@ export function RefineOptions({ photoId }: { photoId: string }) {
           name={t('Clear specks')}
           frame={frame}
         />
-        <EdgeShare photo={photo} of="decontaminate" name={t('Color fringe')} />
-        <FringeSaid />
-        <SendButtons photo={photo} />
+        {fringed ? (
+          <>
+            <EdgeShare
+              photo={photo}
+              of="decontaminate"
+              name={t('Color fringe')}
+            />
+            <FringeSaid masked={masked} />
+          </>
+        ) : null}
+        {/* A mask is where it goes already. */}
+        {masked ? null : <SendButtons photo={photo} />}
         <Button
           variant="ghost"
           size="sm"
@@ -417,7 +464,7 @@ export function RefineOptions({ photoId }: { photoId: string }) {
 /** The same in a phone's row: the brush, its size and the views; the values are in the sheet. */
 export function RefineRow({ photoId }: { photoId: string }) {
   const t = useT();
-  const photo = usePhotoStore((s) => s.photos[photoId]);
+  const photo = useAimedAt(photoId);
   const { as } = useEdgeLook();
   const selected = !!photo?.area;
   // Nothing to refine: the sheet says so, with the ways to select.
@@ -433,12 +480,7 @@ export function RefineRow({ photoId }: { photoId: string }) {
       <BarTile
         label={t('View: {name}', { name: t(LOOKS[as].name) })}
         onClick={nextEdgeLook}
-        icon={
-          <span
-            aria-hidden="true"
-            className={cn('block size-4 rounded-xs', FACE[as])}
-          />
-        }
+        icon={<Face as={as} />}
         className={TILE}
       />
       <RefineBrushSize photo={photo} className="w-64 shrink-0" />

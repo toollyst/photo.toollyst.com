@@ -33,6 +33,9 @@ import { useRowWindow } from '../../../shared/lib/use-row-window';
 import { type StackRow, stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 import { NotDrawnMark } from './not-drawn-mark';
+import { OnlyMark } from './only-mark';
+import { maskOfRow, RowMask } from './row-mask';
+import { RowMenuExtras } from './row-menu-extras';
 
 /** A row's height (`h-11`) and the room between rows, in px. */
 const ROW = 44;
@@ -160,6 +163,7 @@ export function LayerStack({
             };
             const name = t(row.name);
             const hidden = row.hide && !row.hide.enabled;
+            const mask = maskOfRow(photo, row);
             const item = (
               <div
                 aria-current={row.selected || undefined}
@@ -176,20 +180,24 @@ export function LayerStack({
                   onClick={() => choose(row)}
                   className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span
-                    className={cn(
-                      'relative size-9 shrink-0 overflow-hidden rounded-md bg-checkerboard',
-                      row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
-                      (hidden || row.grayed) && 'opacity-40',
-                    )}
-                  >
-                    <Image
-                      src={row.thumbUrl}
-                      alt=""
-                      fill
-                      unoptimized
-                      className="object-cover"
-                    />
+                  {/* As large a place with a mask as without: the name stays. */}
+                  <span className="relative size-9 shrink-0">
+                    <span
+                      className={cn(
+                        'absolute top-0 left-0 overflow-hidden bg-checkerboard',
+                        mask ? 'size-7 rounded-sm' : 'size-9 rounded-md',
+                        row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
+                        (hidden || row.grayed) && 'opacity-40',
+                      )}
+                    >
+                      <Image
+                        src={row.thumbUrl}
+                        alt=""
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                    </span>
                   </span>
                   <span
                     className={cn(
@@ -208,12 +216,28 @@ export function LayerStack({
                     ) : null}
                   </span>
                 </button>
-                {/* Over the thumbnail's corner (36 px in, 4 px from the edge). */}
+                {mask ? (
+                  // Over the corner of its layer's, into the room before the
+                  // name; for a finger, all of the place opens it.
+                  <RowMask
+                    photo={photo}
+                    row={row}
+                    mask={mask}
+                    pictureClassName="size-6"
+                    className="absolute start-6 top-4 size-6 rounded-sm pointer-coarse:start-0 pointer-coarse:top-0 pointer-coarse:h-11 pointer-coarse:w-12.5 pointer-coarse:place-content-end pointer-coarse:pr-0.5 pointer-coarse:pb-1"
+                  />
+                ) : null}
+                <OnlyMark photo={photo} row={row} />
+                {/* Over the thumbnail's corner (36 px in, 4 px from the edge), away from the mask's. */}
                 <NotDrawnMark
                   photoId={photo.id}
                   row={row}
                   onOpen={() => choose(row)}
-                  className="start-6 bottom-0 pointer-coarse:start-0"
+                  className={
+                    mask
+                      ? 'start-0 top-0 pointer-coarse:place-items-start'
+                      : 'start-6 bottom-0 pointer-coarse:start-0'
+                  }
                 />
                 {row.hide && row.lock ? (
                   // Always there, seen on the selected row: nothing moves.
@@ -290,6 +314,7 @@ export function LayerStack({
                         {keyOf(LAYER_KEYS.lock.id)}
                       </ContextMenuShortcut>
                     </ContextMenuItem>
+                    <RowMenuExtras photo={photo} row={row} />
                     <ContextMenuSeparator />
                     <ContextMenuItem
                       variant="destructive"

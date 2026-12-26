@@ -252,12 +252,18 @@ async function isPartMissing(photo: Photo, shape: AreaShape | null) {
 }
 
 /** Says nothing of it is there; the selection is as it was. `part`: they are, without the part asked for. */
-function sayNone(thing: Thing, part = false) {
+export function sayNone(
+  thing: Thing,
+  part = false,
+  /** Another way on, by a button. */
+  actionProps?: { children: string; onClick: () => void } | null,
+) {
   const { none, instead } = part ? PART_MISSING : THINGS[thing];
   toast.add({
     type: 'info',
     title: translate(none),
     description: instead && translate(instead),
+    ...(actionProps ? { actionProps } : {}),
   });
 }
 

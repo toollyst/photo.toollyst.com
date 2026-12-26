@@ -209,7 +209,7 @@ test('of a picture laid on it, by its mask: the photo is as it was', async ({
   await doWork(page, 'background');
   await expect
     .poll(async () => (await stepsNow(page))[0].values?.mask)
-    .toBe('area');
+    .toBe('rect');
   await idle(page);
   await keepPicture(page, 'kept');
   const spot = (x: number, y: number): XY => [

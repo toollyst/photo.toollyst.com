@@ -1,21 +1,38 @@
 'use client';
 
+import { layerMaskId, type Step } from '@photo/doc';
 import {
   cn,
   type HeldTool,
+  MASK_TOOL,
+  maskOfLayer,
   msg,
   type Photo,
+  selectOne,
   ToolForm,
+  toolCommand,
   useEscape,
+  useKeyLabels,
+  useMaskHeld,
   useT,
 } from '@photo/editor';
+import { getLayerSpec, layerKindOf, layerSchema } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { Button } from '@photo/ui/components/button';
+import { Kbd } from '@photo/ui/components/kbd';
+import { VenetianMaskIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
-import { EdgeGroup } from '../../../features/area-tools';
+import {
+  EdgeGroup,
+  leaveMaskView,
+  maskedStep,
+  openMask,
+} from '../../../features/area-tools';
 import { AreaWork } from '../../../features/area-work';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
+import { OnlyBelow } from '../../../features/only-below';
 import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { toolsIn } from '../../../shared/lib/tool-order';
@@ -80,6 +97,7 @@ function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
   const works = useColumn((s) => s.works) && layout === 'phone';
   const Own = tool.Options;
   const selects = tool.group === 'area' && !tool.onArea;
+  const hold = useMaskHeld(photo.id);
   const options =
     works && selects ? null : (
       <section
@@ -95,7 +113,27 @@ function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
         {Own ? <Own photoId={photo.id} /> : null}
       </section>
     );
-  if (!selects) return options;
+  if (!selects) {
+    // The mask's layer has its values right under it, to be set as it is painted.
+    const step = tool.id === MASK_TOOL && hold && maskedStep(photo, hold.id);
+    return step ? (
+      <>
+        {options}
+        <div
+          data-masked-values
+          className="mt-3 border-t pt-2"
+          onPointerDownCapture={leaveMaskView}
+          onKeyDownCapture={leaveMaskView}
+        >
+          <StepValues photo={photo} step={step} />
+        </div>
+      </>
+    ) : (
+      options
+    );
+  }
+  // What it draws or finds is a part of a mask: the selection is not in it.
+  if (hold) return options;
   return (
     <div
       className={layout === 'upright' ? 'grid grid-cols-2 gap-4' : 'contents'}
@@ -131,9 +169,37 @@ function Options({ photo, tool }: { photo: Photo; tool: HeldTool }) {
   );
 }
 
+/** Opens the mask of a layer, saying whether it has one: painting it is a tool of its own. */
+function MaskLine({ photo, step }: { photo: Photo; step: Step }) {
+  const t = useT();
+  const shortcut = useKeyLabels()(toolCommand(MASK_TOOL));
+  const id = layerMaskId(photo, step.id);
+  const mask = id ? maskOfLayer(photo, id) : null;
+  if (!id) return null;
+  return (
+    <div className="pt-2 pr-6 pointer-coarse:pr-11">
+      <Button
+        variant="outline"
+        data-open-mask
+        onClick={() => pressTool(photo.id, MASK_TOOL)}
+        className="h-9 w-full justify-start gap-2 rounded-lg px-2.5 text-(length:--text-ui) font-normal pointer-coarse:h-11"
+      >
+        <VenetianMaskIcon className="size-4 text-muted-foreground" />
+        <span className="flex-1 text-left">
+          {mask && mask.is !== 'none' ? t('Mask') : t('Add a mask')}
+        </span>
+        {mask?.off ? (
+          <span className="text-xs text-muted-foreground">{t('Off')}</span>
+        ) : shortcut ? (
+          <Kbd>{shortcut}</Kbd>
+        ) : null}
+      </Button>
+    </div>
+  );
+}
+
 /** The values a target has: the photo's light and color, or a layer's own part and its whole form. */
 function TargetValues({ photo }: { photo: Photo }) {
-  const t = useT();
   const { target } = useTarget(photo);
   const beside = useLayout() === 'wide';
   if (target.kind === 'photo') {
@@ -151,7 +217,14 @@ function TargetValues({ photo }: { photo: Photo }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <AutoButton photo={photo} />
-          <CutOut photo={photo} />
+          <CutOut
+            photo={photo}
+            onPaint={(id) =>
+              openMask(photo.id, id, () =>
+                selectOne(photo.id, { kind: 'step', stepId: id }),
+              )
+            }
+          />
           {/* What the Add sheet adds once its model is here. */}
           <ThingCard
             photoId={photo.id}
@@ -175,7 +248,26 @@ function TargetValues({ photo }: { photo: Photo }) {
     );
   }
   if (target.kind !== 'step') return null;
-  const { step } = target;
+  return (
+    <>
+      <StepValues photo={photo} step={target.step} />
+      <MaskLine photo={photo} step={target.step} />
+      <OnlyBelow photo={photo} step={target.step} />
+    </>
+  );
+}
+
+/** What a layer's form leaves out: its mask, where that has a tool of its own. */
+const maskKeys = (step: Step): readonly string[] => {
+  const spec = getLayerSpec(layerKindOf(step.toolId) ?? '');
+  return !spec || spec.maskIsInput
+    ? []
+    : Object.keys(layerSchema(spec)).filter((key) => key.startsWith('mask'));
+};
+
+/** A layer's own part, and its whole form. */
+function StepValues({ photo, step }: { photo: Photo; step: Step }) {
+  const t = useT();
   const own = ownPartFor(step, photo);
   return (
     <section aria-label={t(getTool(step.toolId)?.name ?? msg('Layer'))}>
@@ -195,7 +287,7 @@ function TargetValues({ photo }: { photo: Photo }) {
         photo={photo}
         step={step}
         idPrefix="column"
-        omit={omittedOf(step, own)}
+        omit={[...(omittedOf(step, own) ?? []), ...maskKeys(step)]}
       />
     </section>
   );

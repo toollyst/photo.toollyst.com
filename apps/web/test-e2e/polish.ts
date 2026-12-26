@@ -195,3 +195,107 @@ export async function homeWithRecent(page: Page, name: string) {
   await expect(ui(page).home).toBeVisible();
   return ui(page).recent.getByRole('button').first();
 }
+
+/**
+ * Every text shown in `part` and the contrast (WCAG's ratio) its colour has
+ * with what the screen shows behind it, a photo too: the pixels
+ * under it with the text itself out of the way.
+ */
+export async function contrastsOnScreen(
+  page: Page,
+  part: Locator,
+): Promise<{ text: string; ratio: number }[]> {
+  const texts = await part.evaluate((root) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('no canvas');
+    const found: {
+      text: string;
+      ink: number[];
+      box: [number, number, number, number];
+    }[] = [];
+    const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const said = node.textContent?.trim();
+      const own = node.parentElement;
+      if (!said || !own?.checkVisibility({ visibilityProperty: true })) {
+        continue;
+      }
+      // What waits for something else is faint on purpose.
+      if (own.closest(':disabled, [aria-disabled="true"]')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { left, top, width, height } = range.getBoundingClientRect();
+      const inside = own.ownerDocument
+        .elementsFromPoint(left + width / 2, top + height / 2)
+        .some((each) => root.contains(each));
+      if (!width || !height || !inside) continue;
+      let faint = 1;
+      for (let at: Element | null = own; at; at = at.parentElement) {
+        faint *= Number(getComputedStyle(at).opacity);
+      }
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = getComputedStyle(own).color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      found.push({
+        text: said,
+        ink: [r, g, b, (a / 255) * faint],
+        box: [left, top, width, height],
+      });
+    }
+    return found;
+  });
+  const hidden = await page.addStyleTag({
+    content:
+      '* { color: transparent !important; transition: none !important; }',
+  });
+  const image = (await page.screenshot()).toString('base64');
+  await hidden.evaluate((style) => (style as HTMLStyleElement).remove());
+  return page.evaluate(
+    async ({ image, texts }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${image}`)).blob(),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(bitmap, 0, 0);
+      const scale = bitmap.width / window.innerWidth;
+      const light = (rgb: number[]) => {
+        const [r, g, b] = rgb.map((value) => {
+          const c = value / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return texts.map(({ text, ink, box }) => {
+        const [x, y, width, height] = box.map((each) => each * scale);
+        const { data } = context.getImageData(
+          Math.floor(x),
+          Math.floor(y),
+          Math.max(1, Math.ceil(width)),
+          Math.max(1, Math.ceil(height)),
+        );
+        const ratios: number[] = [];
+        for (let i = 0; i < data.length; i += 4) {
+          const under = [data[i], data[i + 1], data[i + 2]];
+          const drawn = under.map(
+            (value, c) => ink[c] * ink[3] + value * (1 - ink[3]),
+          );
+          const [one, two] = [light(drawn), light(under)];
+          ratios.push(
+            (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05),
+          );
+        }
+        // All of what is behind it but a sign its box touches.
+        ratios.sort((a, b) => a - b);
+        const ratio = ratios[Math.floor(ratios.length / 5)];
+        return { text, ratio: Math.round(ratio * 100) / 100 };
+      });
+    },
+    { image, texts },
+  );
+}

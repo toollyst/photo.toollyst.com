@@ -322,4 +322,7 @@ export const editorPhoto: Messages = {
   'Cropping…': '자르는 중…',
   'All of the picture is selected already.':
     '사진 전체를 골라서 자를 것이 없습니다.',
+  'This layer is locked. Unlock it first.':
+    '레이어가 잠겨 있습니다. 먼저 잠금을 푸세요.',
+  'The mask couldn’t be drawn.': '마스크를 그리지 못했습니다.',
 };

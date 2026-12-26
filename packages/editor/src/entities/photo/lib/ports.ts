@@ -25,6 +25,7 @@ import {
   PEOPLE_SIDE,
   type Rect,
   renderEngine,
+  type Size,
   type StopSignal,
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
@@ -205,6 +206,17 @@ export async function areaBytes(
     withNoise({ ...photo, ...document }, job, photoSize(photo)),
     options,
   );
+}
+
+/** A layer's mask (`maskJob`) as a small picture, a byte a pixel: no model is asked for it, and it fails where only one could tell. */
+export async function maskSmall(
+  photoId: string,
+  { job, stepId }: { job: AreaJob; stepId: string },
+  size: Size,
+): Promise<MaskBytes> {
+  return renderEngine.areaMask(photoId, areaAsked(photoId, job), {
+    small: { ...size, step: stepId },
+  });
 }
 
 /**

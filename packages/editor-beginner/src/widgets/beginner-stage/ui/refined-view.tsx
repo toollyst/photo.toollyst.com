@@ -22,6 +22,7 @@ import {
 } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { coverStyle, useCover } from '../../../shared/model/mask-cover';
 import { type Over, OverPicture } from '../lib/over-picture';
 
 type Shown = Over & { shown: EdgeShown; as: EdgePaint; fringe: number };
@@ -69,6 +70,7 @@ export function RefinedView({
   const [lives, setLives] = useState(0);
   const view = useStageView((s) => s.views[photo.id]);
   const ratio = useScreenRatio();
+  const cover = useCover((s) => s.color);
   const { id, area } = photo;
   const picture = useShownName(photo);
   // On white and black it is as it comes out, the old color gone from its edge.
@@ -159,7 +161,7 @@ export function RefinedView({
     over.current?.want(
       {
         ...now,
-        name: `${as} ${fringe && `${fringe} ${picture}`} ${now.name}`,
+        name: `${as} ${cover} ${fringe && `${fringe} ${picture}`} ${now.name}`,
         as,
         fringe,
         by: NOWHERE,
@@ -167,7 +169,20 @@ export function RefinedView({
       },
       !away,
     );
-  }, [id, lives, area, live, whole, as, fringe, picture, away, view, ratio]);
+  }, [
+    id,
+    lives,
+    area,
+    live,
+    whole,
+    as,
+    fringe,
+    picture,
+    cover,
+    away,
+    view,
+    ratio,
+  ]);
 
   return (
     <div
@@ -181,8 +196,9 @@ export function RefinedView({
         away
           ? 'invisible'
           : // Painted past the photo, it is cut where that ends.
-            'pointer-events-none absolute inset-0 overflow-hidden text-destructive'
+            'pointer-events-none absolute inset-0 overflow-hidden'
       }
+      style={coverStyle(cover)}
     />
   );
 }

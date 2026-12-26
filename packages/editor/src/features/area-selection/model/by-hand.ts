@@ -20,6 +20,7 @@ import {
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { backOf, keepBack } from '../../../shared/tools';
+import { maskHeld } from './mask-hold';
 import { type By, notePush, pushOf } from './pushed';
 
 /*
@@ -44,6 +45,8 @@ function byHand(
   photoId: string,
   make: (photo: Photo, others: string[]) => Edit<unknown> | null,
 ): string | null {
+  // A mask is what is changed: the selection waits as it is.
+  if (maskHeld(photoId)) return null;
   const before = photoOf(photoId)?.area;
   handsSoFar += 1;
   const own = `area:hand:${handsSoFar}`;
@@ -83,6 +86,7 @@ export function changeByHand(
   values: Record<string, unknown>,
   press?: string,
 ): string | null {
+  if (maskHeld(photoId)) return null;
   const before = photoOf(photoId)?.area;
   usePhotoStore.getState().edit(photoId, (photo) => {
     const edit = changePick(photo, values);
@@ -98,7 +102,7 @@ export function changeByHand(
 /** Takes a part of the thing pressed on last, all of it, or between (`retakeFlow`). */
 export async function retakePicked(photoId: string, take: ObjectTake) {
   const photo = photoOf(photoId);
-  if (!photo) return;
+  if (!photo || maskHeld(photoId)) return;
   const made = await retakeFlow(photo, take, photoPorts(photoId));
   if ('problem' in made) return;
   usePhotoStore.getState().edit(photoId, made.make);
@@ -152,7 +156,7 @@ export function pushSelection(
   { alone = false }: { alone?: boolean } = {},
 ) {
   const photo = photoOf(photoId);
-  if (!photo?.area || (!by.x && !by.y)) return;
+  if (!photo?.area || maskHeld(photoId) || (!by.x && !by.y)) return;
   const at = pushOf(photo.area);
   const to = { x: at.by.x + by.x, y: at.by.y + by.y };
   if (alone) handsSoFar += 1;

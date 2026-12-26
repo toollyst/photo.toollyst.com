@@ -79,7 +79,7 @@ export async function keepPicture(page: Page, name: string) {
 /** A box of pixels: left, top, right, bottom, the last two past it. */
 export type Box = [left: number, top: number, right: number, bottom: number];
 
-/** How two kept pictures of a size differ: how many pixels, the box round them, and how many of them are outside `within`. */
+/** How two kept pictures of a size differ: how many pixels, the box round them, and how many of them are outside `within`, and by how much. */
 export const apart = (page: Page, a: string, b: string, within?: Box) =>
   page.evaluate(
     ({ a, b, within }) => {
@@ -91,13 +91,18 @@ export const apart = (page: Page, a: string, b: string, within?: Box) =>
       const box = [one.width, one.height, 0, 0];
       let count = 0;
       let outside = 0;
+      let outsideMost = 0;
       let most = 0;
       for (let y = 0; y < one.height; y++) {
         for (let x = 0; x < one.width; x++) {
           const i = (y * one.width + x) * 4;
           let off = 0;
+          // As much of each color as shows: where nothing does it is any.
           for (let c = 0; c < 4; c++) {
-            off = Math.max(off, Math.abs(one.data[i + c] - two.data[i + c]));
+            const [a, b] = [one, two].map(({ data }) =>
+              c === 3 ? data[i + 3] : (data[i + c] * data[i + 3]) / 255,
+            );
+            off = Math.max(off, Math.abs(a - b));
           }
           if (!off) continue;
           count++;
@@ -111,10 +116,11 @@ export const apart = (page: Page, a: string, b: string, within?: Box) =>
             (x < within[0] || y < within[1] || x >= within[2] || y >= within[3])
           ) {
             outside++;
+            outsideMost = Math.max(outsideMost, off);
           }
         }
       }
-      return { count, outside, most, box };
+      return { count, outside, outsideMost, most, box };
     },
     { a, b, within },
   );

@@ -1,7 +1,14 @@
 'use client';
 
 import { getFeature } from '@photo/doc';
-import { cn, type HeldTool, msg, type Photo, useT } from '@photo/editor';
+import {
+  cn,
+  type HeldTool,
+  msg,
+  type Photo,
+  useMaskHeld,
+  useT,
+} from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
 import {
   DropdownMenu,
@@ -12,6 +19,7 @@ import {
 import { ChevronDownIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { maskedName } from '../../../features/area-tools';
 import { areaName } from '../../../shared/lib/area-name';
 import {
   boardName,
@@ -141,7 +149,9 @@ export function Title({
       : view && getFeature(view)?.name;
   // A tool that selects a part of the picture is about that part alone,
   // whatever layer is selected; one that works on it is what it does.
-  const selects = tool?.group === 'area';
+  const selects = tool?.group === 'area' && tool.on === 'photo';
+  // Whatever part of it is drawn or found, it is that layer's mask.
+  const hold = useMaskHeld(photo.id);
   const about = tool?.on === 'photo' ? ({ kind: 'photo' } as const) : target;
   const step = target.kind === 'step' ? target.step : null;
   return (
@@ -159,7 +169,19 @@ export function Title({
           tabs ? 'sr-only' : 'flex min-w-0 flex-1 items-center gap-1.5',
         )}
       >
-        {using && selects ? (
+        {hold ? (
+          <>
+            <span className={cn(WORDS, 'shrink-0 whitespace-nowrap')}>
+              {t('Mask')}
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+              ·
+            </span>
+            <Name className="font-normal text-muted-foreground">
+              {t(maskedName(photo, hold.id))}
+            </Name>
+          </>
+        ) : using && selects ? (
           <span className={cn(WORDS, 'whitespace-nowrap')}>
             {photo.area && !tool?.onArea
               ? nameOf({ kind: 'area', area: photo.area })
@@ -183,7 +205,7 @@ export function Title({
           <TargetName photo={photo} className="-ml-2 w-full" />
         )}
       </h2>
-      {using ? null : (
+      {using || hold ? null : (
         // Its place is always there, so the name is as wide without it.
         <span className="flex size-[34px] shrink-0 pointer-coarse:size-11">
           {step || target.kind === 'many' ? (

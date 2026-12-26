@@ -182,7 +182,8 @@ export function ColumnBelow({ photo: now, top: Top }: ColumnProps) {
             end={<BackToValues photoId={photo.id} tool={tool} />}
             className="min-w-0 flex-1"
           />
-          <ToolRow photo={photo} />
+          {/* Room for the tile a layer's mask or a selection adds, so the name beside it stays as wide. */}
+          <ToolRow photo={photo} className="min-w-47" />
         </div>
         <Values photo={photo} tool={tool} />
       </div>
