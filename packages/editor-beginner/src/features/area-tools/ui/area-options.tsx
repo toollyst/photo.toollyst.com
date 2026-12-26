@@ -28,10 +28,9 @@ import {
   SquareXIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo } from 'react';
-
+import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { openOptions, openWorks } from '../../../shared/model/column';
 import { BarTile } from '../../../shared/ui/glass';
-import { keysOf } from '../lib/drag-on-stage';
 import { FINDERS, pressFind } from '../model/find';
 import { type Fit, setAreaOptions, useAreaTools } from '../model/options';
 import { canClose } from '../model/select';

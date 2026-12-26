@@ -22,9 +22,15 @@ import type { CSSProperties } from 'react';
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
 import { useStageCompare, useStageLook } from '../../../features/compare';
+import {
+  LayerMarks,
+  SpotsOver,
+  useSpotsShown,
+} from '../../../features/retouch-tools';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
+import { useStrokesStage } from '../../../shared/model/strokes';
 import { useGround } from '../lib/use-ground';
 import { useMaskGround } from '../lib/use-mask-ground';
 import { ClippingMarks } from './clipping-marks';
@@ -32,6 +38,7 @@ import { MaskOver } from './mask-over';
 import { PaintedArea } from './painted-area';
 import { SelectionEdge } from './selection-edge';
 import { SelectionSaid } from './selection-said';
+import { StrokesOver } from './strokes-over';
 
 const selectNothing = (photoId: string) =>
   selectOne(photoId, { kind: 'output' });
@@ -86,6 +93,8 @@ export function BeginnerStage({
     preview: selecting || compared,
   });
   useNudgeKeys(photo, edit, !still && !selecting && !compared);
+  const spots = useSpotsShown(photo.id);
+  const stage = useStrokesStage(photo, edit.image);
   const { ground: framed, coming } = useGround(
     photo,
     still ? undefined : frames,
@@ -114,7 +123,8 @@ export function BeginnerStage({
 
   return (
     <ImageStage
-      image={edit.image}
+      image={stage.image}
+      onFrame={stage.onFrame}
       ground={ground}
       look={ground || still ? null : look}
       compare={ground || still ? null : compare}
@@ -167,6 +177,15 @@ export function BeginnerStage({
             {/* On the photo without the mask, too. */}
             <MaskOver photo={photo} away={gone} />
             <PaintedArea photo={photo} away={gone} />
+            {still || away ? null : <SpotsOver photo={photo} />}
+            <StrokesOver
+              photo={photo}
+              image={stage.image}
+              size={frame}
+              away={away}
+              painting={tool?.group === 'retouch'}
+              plain={spots}
+            />
             <SelectionEdge photo={photo} away={away} />
             {still ? null : <SelectionSaid photo={photo} />}
             {cropping || still ? null : (
@@ -203,6 +222,7 @@ export function BeginnerStage({
               </div>
             )}
           </div>
+          {still || away ? null : <LayerMarks photo={photo} />}
           {/* What an agent proposes. */}
           <ProposalPreview
             photoId={photo.id}

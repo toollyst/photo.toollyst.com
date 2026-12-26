@@ -8,19 +8,18 @@ import {
   useRef,
   useState,
 } from 'react';
-
+import { keysOf, type Moved } from '../../../shared/lib/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use-frame';
 import { OnPicture } from '../../../shared/ui/drawn-line';
+import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import { boxFrom, type XY } from '../lib/box';
-import { keysOf, type Moved } from '../lib/drag-on-stage';
 import { type Held, KeysHeld } from '../lib/keys';
 import { boxPath } from '../lib/live-line';
 import { pressOnPhoto } from '../lib/press-on-photo';
-import { useFrame } from '../lib/use-frame';
 import { useLiveLine } from '../lib/use-live-line';
 import { boxFit, useAreaTools } from '../model/options';
 import { selectBox } from '../model/select';
 import { AreaSurface, type Hover } from './area-surface';
-import { fingerGone, showUnder } from './finger-loupe';
 
 /** How far (CSS px) a press goes before it is a drag. */
 const SLOP = { mouse: 3, finger: 8 };

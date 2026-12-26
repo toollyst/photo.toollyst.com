@@ -24,14 +24,17 @@ import {
   useRef,
   useState,
 } from 'react';
-
+import {
+  keysOf,
+  pictureUnder,
+  pixelAt,
+} from '../../../shared/lib/drag-on-stage';
 import { useStageFocus } from '../../../shared/lib/stage-places';
+import { FingerLoupe } from '../../../shared/ui/finger-loupe';
 import type { XY } from '../lib/box';
 import { CURSORS } from '../lib/cursors';
-import { keysOf, pictureUnder, pixelAt } from '../lib/drag-on-stage';
 import { changeByKeys, type Held, type KeysHeld } from '../lib/keys';
 import { useAreaTools, useShownChange } from '../model/options';
-import { FingerLoupe } from './finger-loupe';
 
 /** Where the next shape would go: the mouse over the photo, or the keyboard's cross. */
 export type Hover = {

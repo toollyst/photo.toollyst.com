@@ -940,4 +940,95 @@ export const editorBeginner: Messages = {
   'The layer is locked.': '레이어가 잠겨 있습니다.',
   'It has a mask of its own. Remove that to go by brightness.':
     '자기 마스크가 있습니다. 지우면 밝기로 바꿀 수 있습니다.',
+  // The retouching tools (S-30).
+  'Retouching tools': '리터치 도구',
+  Heal: '복구',
+  'Dodge and burn': '닷지·번',
+  'Take back': '되살리기',
+  'Photo · under its adjustments': '사진 · 보정 아래',
+  'Only that picture': '그 그림에만',
+  'Over “{name}”': '‘{name}’ 위에',
+  'Over that layer': '그 레이어 위에',
+  'Over all that shows': '보이는 것 모두 위에',
+  'The picture selected, or else the photo': '고른 그림, 없으면 사진',
+  'Under all its adjustments: they can be changed after, and what is laid on it isn’t copied.':
+    '모든 보정 아래입니다. 나중에 보정을 바꿔도 되고, 얹은 것은 베껴지지 않습니다.',
+  'That picture alone: moved, it takes this with it.':
+    '그 그림만 고칩니다. 그림을 옮기면 고친 것도 함께 갑니다.',
+  'Reads the photo as it shows, with all that is on it. Change something under it, and it is drawn and filled again.':
+    '얹은 것까지 보이는 그대로 읽습니다. 아래의 것을 바꾸면 다시 그리고 다시 채웁니다.',
+  'The layer it would go on is locked.': '들어갈 레이어가 잠겨 있습니다.',
+  'The layer it would go on is hidden.': '들어갈 레이어가 숨어 있습니다.',
+  'A picture that is bent can’t be painted on yet.':
+    '휜 그림에는 아직 칠할 수 없습니다.',
+  'Only inside the selection': '선택 안에만',
+  'Nothing is painted': '칠하지 않았습니다',
+  'That is outside what is selected. Turn off “Only inside the selection” to paint there.':
+    '선택 밖입니다. 거기에 칠하려면 ‘선택 안에만’을 끄세요.',
+  'What is selected couldn’t be drawn. Try again.':
+    '선택을 그리지 못했습니다. 다시 해 보세요.',
+  'What is erased is filled from the rest of it. Erase less at once.':
+    '지운 곳은 나머지에서 채웁니다. 한 번에 덜 지우세요.',
+  'Nothing to take back there': '거기에는 되살릴 것이 없습니다',
+  'This takes back what the same tool painted.':
+    '같은 도구로 칠한 것만 되살립니다.',
+  'Say where to copy from first': '가져올 곳을 먼저 정하세요',
+  'Hold ⌥ and click there, or press “Set source” and then the place.':
+    '⌥를 누른 채 그곳을 클릭하거나, ‘원본 정하기’를 누르고 그곳을 누르세요.',
+  'Nothing round it fits': '둘레에 맞는 곳이 없습니다',
+  'No place near it can be copied there. Erase fills it instead.':
+    '가까이에 가져올 곳이 없습니다. 지우기로 채워 보세요.',
+  'Put it by hand: drag its mark, or hold ⌥ and click before you paint.':
+    '손으로 정하세요. 표시를 끌거나, 칠하기 전에 ⌥를 누른 채 클릭합니다.',
+  'Copy from another place': '다른 곳에서 가져오기',
+  'Set source': '원본 정하기',
+  'By itself': '저절로',
+  'What shows of where it copies from': '가져올 곳의 표시',
+  'Goes along with the brush': '붓과 함께 움직이기',
+  'Show it in the brush': '붓 안에 비쳐 보기',
+  'Mark earlier strokes': '앞의 획 표시',
+  'Stroke {n}': '획 {n}',
+  Flow: '흐름',
+  'Pen pressure': '펜 압력',
+  'Less color': '색 빼기',
+  'More color': '색 더하기',
+  'Which tones': '어느 톤',
+  'How it works': '쓰는 법',
+  'What it copies is outside the picture now.':
+    '원본이 지금 그림 밖에 있습니다.',
+  'Something large is better erased.': '큰 것은 지우기가 낫습니다.',
+  'Erase it instead': '지우기로 바꾸기',
+  'Click a spot: it is covered from a place round it that fits, its color met.':
+    '얼룩을 클릭하면 둘레에서 맞는 곳을 가져와 색을 맞춰 덮습니다.',
+  'Drag the mark to copy from somewhere else, or press R for the next place.':
+    '표시를 끌면 다른 곳에서 가져오고, R을 누르면 다음으로 맞는 곳에서 가져옵니다.',
+  'Hold ⌥ and click where to copy from, then paint.':
+    '⌥를 누른 채 가져올 곳을 클릭한 다음 칠하세요.',
+  'What is painted is the same as there, its color too.':
+    '그곳을 색까지 그대로 옮깁니다.',
+  'Paint over the same place again and it builds up.':
+    '같은 곳을 다시 칠하면 쌓입니다.',
+  'Hold ⌥ for the opposite.': '⌥를 누른 동안은 반대로 합니다.',
+  'Paint a wire from end to end: with its middle alone gone, it is drawn on.':
+    '전선은 끝에서 끝까지 칠하세요. 가운데만 지우면 이어서 다시 그려집니다.',
+  'A layer over the fill keeps what is painted under it: move the fill below it in the list.':
+    '채운 레이어 위에 얹은 것이 있으면 그 아래에 칠해집니다. 목록에서 채운 레이어를 아래로 내리면 됩니다.',
+  'Gather, then erase': '모아서 지우기',
+  'Show spots': '얼룩 보기',
+  'Show what is erased': '지운 자리',
+  'Move or change it on the photo': '사진에서 옮기고 고치기',
+  'What going round does': '두르면',
+  'Drag inside it, or its mark, to take it from somewhere else.':
+    '안이나 표시를 끌면 다른 곳에서 가져옵니다.',
+  'Drag what you went round to where it looks right.':
+    '두른 곳을 깨끗한 곳으로 끄세요.',
+  'Go round what should be covered.': '덮을 곳을 두르세요.',
+  'What you go round is covered with the picture from where you drag it, its light and color met.':
+    '두른 곳을, 끌어 놓은 곳의 그림으로 덮고 둘레의 빛과 색에 맞춥니다.',
+  '⇧ adds to what you went round, ⌥ takes away.':
+    '⇧를 누르면 두른 곳에 더하고 ⌥를 누르면 뺍니다.',
+  'Go round': '두르기',
+  'It couldn’t be laid there.': '거기에는 놓을 수 없습니다.',
+  Sensitivity: '민감도',
+  New: '새로',
 };

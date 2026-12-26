@@ -39,7 +39,7 @@ const surface = (page: Page) => stageOf(page).getByTestId('brush-handles');
 
 /** Painted over the photo, before it is drawn with it. */
 const overlay = (page: Page) =>
-  stageOf(page).locator('canvas[data-painted-back]');
+  stageOf(page).locator('canvas[data-painted-back], canvas[data-strokes-over]');
 
 /** The colors of the photo as it is at places of it. */
 const at = async (page: Page, places: [number, number][]) => {

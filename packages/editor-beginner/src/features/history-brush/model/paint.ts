@@ -6,11 +6,10 @@ import {
   paintedPicture,
   paintMomentBack,
   preparePainted,
-  stepMade,
   usePhotoStore,
   useTools,
 } from '@photo/editor';
-import type { Stroke } from '@photo/engine';
+import type { Stroke, StrokeOnScreen } from '@photo/engine';
 import { create } from 'zustand';
 
 import type { NoBefore } from '../../../shared/model/before';
@@ -20,21 +19,19 @@ import {
   momentFor,
   pickMoment,
 } from '../../../shared/model/moments';
+import { byHand, layStrokes, liftStrokes } from '../../../shared/model/strokes';
 
 export const HISTORY_BRUSH = 'history-brush';
 
 type State = {
   /** How soft the strokes' edge is, 0–100. */
   soft: number;
-  /** Strokes that are the photo's already and aren't drawn on it yet, by photo. */
-  fresh: Readonly<Record<string, readonly Stroke[]>>;
   /** Why the last stroke on a photo painted nothing. */
   failed: Readonly<Record<string, NoBefore | null>>;
 };
 
 export const useHistoryBrush = create<State>(() => ({
   soft: 40,
-  fresh: {},
   failed: {},
 }));
 
@@ -43,16 +40,34 @@ const fail = (photoId: string, why: NoBefore | null) =>
     failed: { ...failed, [photoId]: why },
   }));
 
-const setFresh = (
-  photoId: string,
-  change: (now: readonly Stroke[]) => readonly Stroke[],
-) =>
-  useHistoryBrush.setState(({ fresh }) => ({
-    fresh: { ...fresh, [photoId]: change(fresh[photoId] ?? []) },
-  }));
+/** The pictures the brush paints with, by photo: the photo as it was, and what is under its layer. */
+type Pictures = { was: ImageBitmap | null; under: ImageBitmap | null };
+const pictures = new Map<string, Pictures>();
 
-/** Frames the stage takes to show a picture that was just made. */
-const SHOWN_IN = 3;
+/** What the strokes let go of show until the photo is drawn with them. */
+export function paintsWith(photoId: string, now: Pictures) {
+  pictures.set(photoId, now);
+  return () => {
+    if (pictures.get(photoId) === now) pictures.delete(photoId);
+  };
+}
+
+/** Strokes as they are seen meanwhile: with pictures of their own, as the tool may be put down. */
+function shownAs(photoId: string, strokes: readonly Stroke[]) {
+  const copies = new Map<ImageBitmap, OffscreenCanvas>();
+  return strokes.map((stroke): StrokeOnScreen => {
+    const { was, under } = pictures.get(photoId) ?? { was: null, under: null };
+    const picture = stroke.erase ? under : was;
+    if (!picture?.width) return { stroke, look: { kind: 'tint' } };
+    let copy = copies.get(picture);
+    if (!copy) {
+      copy = new OffscreenCanvas(picture.width, picture.height);
+      copy.getContext('2d')?.drawImage(picture, 0, 0);
+      copies.set(picture, copy);
+    }
+    return { stroke, look: { kind: 'picture', picture: copy } };
+  });
+}
 
 /** Strokes on the photo, one undo; they are seen as they were painted until it shows them. */
 async function commit(
@@ -61,23 +76,24 @@ async function commit(
   strokes: readonly Stroke[],
 ) {
   if (!strokes.length) return;
-  setFresh(photoId, (now) => [...now, ...strokes]);
+  const shown = shownAs(photoId, strokes);
+  layStrokes(photoId, shown);
+  const failed = (why: NoBefore | null) => {
+    liftStrokes(photoId, shown);
+    fail(photoId, why);
+  };
   try {
-    const outcome = await paintMomentBack(photoId, from, [...strokes]);
-    if (!outcome.done) {
-      const { problem } = outcome;
-      fail(photoId, problem.problem === 'no-state' ? problem.why : null);
+    const outcome = await byHand(photoId, () =>
+      paintMomentBack(photoId, from, [...strokes]),
+    );
+    if (outcome.done) {
+      fail(photoId, null);
       return;
     }
-    fail(photoId, null);
-    await stepMade(photoId, outcome.result.stepId);
-    for (let i = 0; i < SHOWN_IN; i++) {
-      await new Promise((next) => requestAnimationFrame(next));
-    }
+    const { problem } = outcome;
+    failed(problem.problem === 'no-state' ? problem.why : null);
   } catch {
-    fail(photoId, 'failed');
-  } finally {
-    setFresh(photoId, (now) => now.filter((each) => !strokes.includes(each)));
+    failed('failed');
   }
 }
 
@@ -91,7 +107,7 @@ const waiting = (photoId: string) =>
 function commitWaiting(photoId: string, from: HistoryState) {
   const strokes = waiting(photoId);
   if (!strokes.length) return;
-  // Seen all the while: they are fresh before they are no longer the hand's.
+  // Seen all the while: they are laid before they are no longer the hand's.
   void commit(photoId, from, strokes);
   dropPieces(photoId);
 }

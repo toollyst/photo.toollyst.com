@@ -12,6 +12,7 @@ import {
   useProposalDrawing,
 } from '@photo/editor';
 
+import { stopErasing } from './erasing';
 import { triedHeld } from './held';
 
 /** A layer that takes long, at work: how much of it is done, how long is left once that can be told, and what it says. */
@@ -60,7 +61,8 @@ const stopDenoise = (photoId: string) =>
   });
 
 /**
- * Stops the long layer at work. One drawn for the first time (a fill just
+ * Stops the long layer at work. What a hand erased and never saw filled is
+ * as if it never was (`erasing.ts`). Another one drawn for the first time (a fill just
  * made) goes: the photo is as it was before it was asked for. One worked
  * out again (its values changed, the photo opened again) is turned off, all
  * it is set to kept.
@@ -74,6 +76,7 @@ export function stopLongLayer(photoId: string) {
   const step = photo?.steps[index];
   if (!step) return;
   if (step.toolId === DENOISE_TOOL) return stopDenoise(photoId);
+  if (stopErasing(photoId, step.id)) return;
   if (!drawnFirst(photoId, step.id)) {
     return store.edit(photoId, (now) => toggleStep(now, index));
   }

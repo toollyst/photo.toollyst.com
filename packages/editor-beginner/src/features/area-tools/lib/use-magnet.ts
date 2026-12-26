@@ -1,10 +1,9 @@
 import { EdgeFinder, useScreenRatio, useStageView } from '@photo/editor';
 import { Magnet, type Size } from '@photo/engine';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
-
+import { pictureUnder } from '../../../shared/lib/drag-on-stage';
 import { useAreaTools } from '../model/options';
 import type { XY } from './box';
-import { pictureUnder } from './drag-on-stage';
 import { linePath } from './live-line';
 import type { useLiveLine } from './use-live-line';
 

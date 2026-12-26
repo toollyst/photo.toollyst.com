@@ -14,14 +14,13 @@ import {
   useRef,
   useState,
 } from 'react';
-
+import { keysOf, type Moved } from '../../../shared/lib/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use-frame';
 import { OnPicture } from '../../../shared/ui/drawn-line';
 import { boxFrom, type XY } from '../lib/box';
-import { keysOf, type Moved } from '../lib/drag-on-stage';
 import { KeysHeld } from '../lib/keys';
 import { boxPath } from '../lib/live-line';
 import { pressOnPhoto } from '../lib/press-on-photo';
-import { useFrame } from '../lib/use-frame';
 import { useLiveLine } from '../lib/use-live-line';
 import { pickAt, pickInBox } from '../model/find';
 import { useFindValues, usePaintAhead } from '../model/find-values';

@@ -1,0 +1,108 @@
+'use client';
+
+import { msg, usePieces, useT } from '@photo/editor';
+import { HelpTip } from '@photo/ui-fields';
+
+import { BarChip } from '../../../shared/ui/glass';
+import { usePatches } from '../model/patch';
+import { PATCH, useRetouch } from '../model/settings';
+import { usePhotoOf } from './options';
+import {
+  PaintOrBack,
+  RetouchAimLine,
+  SizeLine,
+  ToolMenu,
+  ToolSwitch,
+} from './parts';
+
+const OPS = [
+  { op: 'replace', name: msg('New') },
+  { op: 'add', name: msg('Add') },
+  { op: 'subtract', name: msg('Subtract') },
+] as const;
+
+/** What going round does: a place of its own, or more or less of the one there. */
+function Ops({ className }: { className?: string }) {
+  const t = useT();
+  const op = usePatches((s) => s.op);
+  return (
+    <fieldset
+      aria-label={t('What going round does')}
+      className="m-0 flex min-w-0 gap-1 border-0 p-0"
+    >
+      {OPS.map(({ op: each, name }) => (
+        <BarChip
+          key={each}
+          data-patch-op={each}
+          pressed={op === each}
+          onClick={() => usePatches.setState({ op: each })}
+          className={className}
+        >
+          {t(name)}
+        </BarChip>
+      ))}
+    </fieldset>
+  );
+}
+
+/** What to do next with the tool. */
+function useNext(photoId: string): string {
+  const t = useT();
+  const photo = usePhotoOf(photoId);
+  const up = usePatches((s) => s.up[photoId]);
+  const pieces = usePieces(photoId);
+  return up
+    ? t('Drag inside it, or its mark, to take it from somewhere else.')
+    : pieces.length || photo?.area
+      ? t('Drag what you went round to where it looks right.')
+      : t('Go round what should be covered.');
+}
+
+/** The patch tool's options. */
+export function PatchOptions({ photoId }: { photoId: string }) {
+  const t = useT();
+  const photo = usePhotoOf(photoId);
+  const back = useRetouch((s) => s.back);
+  const next = useNext(photoId);
+  if (!photo) return null;
+  return (
+    <div className="grid grid-cols-1 gap-3">
+      <ToolSwitch photoId={photoId} tool={PATCH} />
+      <div className="flex min-w-0 items-start gap-1.5">
+        <div className="min-w-0 flex-1">
+          <RetouchAimLine photo={photo} />
+        </div>
+        <HelpTip label={t('How it works')}>
+          <p className="m-0">
+            {t(
+              'What you go round is covered with the picture from where you drag it, its light and color met.',
+            )}
+          </p>
+          <p className="m-0">
+            {t('⇧ adds to what you went round, ⌥ takes away.')}
+          </p>
+        </HelpTip>
+      </div>
+      <p
+        role="status"
+        data-patch-next
+        className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+      >
+        {next}
+      </p>
+      <Ops className="min-w-0 flex-1" />
+      <PaintOrBack tool={PATCH} paints={t('Go round')} />
+      {back ? <SizeLine photo={photo} tool={PATCH} /> : null}
+    </div>
+  );
+}
+
+/** The same in a phone's row. */
+export function PatchRow({ photoId }: { photoId: string }) {
+  return (
+    <>
+      <ToolMenu photoId={photoId} tool={PATCH} />
+      <Ops className="h-11 min-w-11 px-2" />
+    </>
+  );
+}

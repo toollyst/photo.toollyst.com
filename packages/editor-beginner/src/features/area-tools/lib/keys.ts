@@ -1,5 +1,7 @@
 import type { AreaChange } from '@photo/doc';
 
+import type { Held } from '../../../shared/lib/drag-on-stage';
+
 /*
  * What ⇧ and ⌥ mean while an area is drawn: one rule for every tool. Held
  * as the first press comes, with something selected, they say how the new
@@ -8,7 +10,7 @@ import type { AreaChange } from '@photo/doc';
  * straight).
  */
 
-export type Held = { shift: boolean; alt: boolean };
+export type { Held };
 
 /** How the keys held combine a shape with what is selected; null when none is. */
 export const changeByKeys = ({ shift, alt }: Held): AreaChange | null =>

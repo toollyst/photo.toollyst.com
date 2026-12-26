@@ -5,8 +5,8 @@ import { Button } from '@photo/ui/components/button';
 import { BrushIcon } from 'lucide-react';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
+import { useFrame } from '../../../shared/lib/use-frame';
 import { REFINE_TOOL } from '../../../shared/model/edge-look';
-import { useFrame } from '../lib/use-frame';
 import { AreaSize } from './area-size';
 import { EdgeLength } from './edge-line';
 

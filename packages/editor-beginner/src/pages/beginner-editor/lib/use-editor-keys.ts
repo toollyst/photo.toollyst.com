@@ -57,8 +57,11 @@ const AREA_FEATURES = new Map(
 export function useEditorKeys(photoId: string) {
   const waiting = usePieces(photoId).length > 0;
   useEscape('work', () => {
-    // Strokes on a mask that wait go in as its tool is put down.
-    if (!waiting || heldTool(photoId) === MASK_TOOL) return false;
+    // Strokes on a mask, or that mend the photo, go in as their tool is put down.
+    const tool = heldTool(photoId);
+    if (!waiting || tool === MASK_TOOL || toolOf(tool)?.group === 'retouch') {
+      return false;
+    }
     dropPieces(photoId);
     return true;
   });

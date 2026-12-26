@@ -55,11 +55,16 @@ import {
 /** The histogram over the photo's values, with the room round it. */
 const HISTOGRAM = '5.75rem';
 
+/**
+ * Groups whose tools are taken elsewhere than over their options: those of
+ * the photo's values are each beside its own, the area tools say themselves
+ * which draw and which find, and the retouching tools have their own row.
+ */
+const ELSEWHERE: readonly HeldTool['group'][] = ['color', 'area', 'retouch'];
+
 /** Whether another of the tool's group is taken over its options, by its name. */
 export const hasGroupTools = ({ group }: HeldTool) =>
-  // Those of the photo's values are each beside its own; the area tools say
-  // themselves which draw and which find.
-  group !== 'color' && group !== 'area' && toolsIn(group).length > 1;
+  !ELSEWHERE.includes(group) && toolsIn(group).length > 1;
 
 /** The tools of the one in hand's group, to take another of them; nothing when it is alone. */
 export function GroupTools({
@@ -257,10 +262,10 @@ function TargetValues({ photo }: { photo: Photo }) {
   );
 }
 
-/** What a layer's form leaves out: its mask, where that has a tool of its own. */
+/** What a layer's form leaves out: its mask, where that has a tool of its own, as where a retouching layer works has. */
 const maskKeys = (step: Step): readonly string[] => {
   const spec = getLayerSpec(layerKindOf(step.toolId) ?? '');
-  return !spec || spec.maskIsInput
+  return !spec || (spec.maskIsInput && !spec.retouch)
     ? []
     : Object.keys(layerSchema(spec)).filter((key) => key.startsWith('mask'));
 };

@@ -1,12 +1,14 @@
 import type { Rect } from '@photo/engine';
 
+import type { XY } from '../../../shared/lib/drag-on-stage';
+
 /*
  * The box a rectangle or an ellipse is drawn in, in whole pixels of the
  * picture: from the pixel pressed to the pixel let go of, both in it. It
  * may reach past the picture. Pure.
  */
 
-export type XY = { x: number; y: number };
+export type { XY };
 
 /** How a box is held to a shape while it is drawn. */
 export type BoxFit =

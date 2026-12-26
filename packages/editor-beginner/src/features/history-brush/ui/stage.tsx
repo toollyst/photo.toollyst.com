@@ -9,23 +9,26 @@ import {
   useT,
 } from '@photo/editor';
 import type { Stroke } from '@photo/engine';
+import { useEffect } from 'react';
 
 import { usePaintedPictures } from '../lib/use-pictures';
-import { HISTORY_BRUSH, paint, useHistoryBrush } from '../model/paint';
+import {
+  HISTORY_BRUSH,
+  paint,
+  paintsWith,
+  useHistoryBrush,
+} from '../model/paint';
 import { PaintedStrokes } from './painted-strokes';
-
-const NONE: readonly Stroke[] = [];
 
 function Painting({
   photo,
   image,
 }: { photo: Photo } & Pick<ToolStageProps, 'image'>) {
   const t = useT();
-  const waiting = usePieces<Stroke>(photo.id);
-  const fresh = useHistoryBrush((s) => s.fresh[photo.id] ?? NONE);
+  const strokes = usePieces<Stroke>(photo.id);
   const soft = useHistoryBrush((s) => s.soft);
   const { was, under } = usePaintedPictures(photo);
-  const strokes = [...fresh, ...waiting];
+  useEffect(() => paintsWith(photo.id, { was, under }), [photo.id, was, under]);
   return (
     <BrushHandles
       tool={HISTORY_BRUSH}

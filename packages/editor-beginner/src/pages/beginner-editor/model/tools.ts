@@ -6,7 +6,6 @@ import { brushTool } from '../../../features/brush-tool';
 import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
-import { eraseTool } from '../../../features/erase-tool';
 import { historyBrushTool } from '../../../features/history-brush';
 import { LINE_TOOLS } from '../../../features/line-tools';
 import { lutBrowser } from '../../../features/lut-browser';
@@ -14,6 +13,7 @@ import { perspectiveCropTool } from '../../../features/perspective-crop-tool';
 import { pointColorTool } from '../../../features/point-color-tool';
 import { handTool, selectTool } from '../../../features/point-tools';
 import { profileBrowser } from '../../../features/profile-browser';
+import { RETOUCH_TOOLS } from '../../../features/retouch-tools';
 import { textTool } from '../../../features/text-tool';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
 
@@ -28,7 +28,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   historyBrushTool,
   textTool,
   ...AREA_TOOLS,
-  eraseTool,
+  ...RETOUCH_TOOLS,
   cropTool,
   perspectiveCropTool,
   whiteBalanceTool,

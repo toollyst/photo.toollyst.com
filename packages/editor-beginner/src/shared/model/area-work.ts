@@ -73,6 +73,10 @@ const useFilled = create<Readonly<Record<string, EraseBy | undefined>>>(
 export const useFillBy = (photoId: string): EraseBy =>
   useFilled((s) => s[photoId]) ?? 'model';
 
+/** The same for a press. */
+export const fillByNow = (photoId: string): EraseBy =>
+  useFilled.getState()[photoId] ?? 'model';
+
 export const setFillBy = (photoId: string, by: EraseBy) =>
   useFilled.setState({ [photoId]: by });
 
@@ -132,7 +136,7 @@ export async function pressErase(photoId: string, by?: EraseBy) {
     // It waited for the model.
     stopFinding();
   }
-  const fill = useFilled.getState()[photoId] ?? 'model';
+  const fill = fillByNow(photoId);
   const erased = await eraseSelected(photoId, await aimedAt(photo), fill);
   if (erased) sayDone(translate(ERASED[erased]));
 }

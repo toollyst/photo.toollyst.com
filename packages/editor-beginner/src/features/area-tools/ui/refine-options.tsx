@@ -38,7 +38,7 @@ import {
   SunIcon,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-
+import { useFrame } from '../../../shared/lib/use-frame';
 import { openOptions } from '../../../shared/model/column';
 import {
   EDGE_LOOKS,
@@ -60,7 +60,6 @@ import {
 import { pressName } from '../../../shared/model/value-press';
 import { BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
-import { useFrame } from '../lib/use-frame';
 import { edgeOf, holdEdge } from '../model/edge-values';
 import { cleansFringe } from '../model/mask-tool';
 import { REFINE_KEYS, strokeDoes, useRefineBrush } from '../model/refine';

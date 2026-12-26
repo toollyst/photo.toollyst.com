@@ -100,9 +100,11 @@ const SEEN_FINISHED: ReadonlySet<string> = new Set([
   'layer:blur',
   'layer:pixelate',
 ]);
-/** Whether a layer's mask says something else than where it shows: the hole a model fills. */
-const maskIsInput = (toolId: string) =>
-  !!getLayerSpec(layerKindOf(toolId) ?? '')?.maskIsInput;
+/** Whether a layer's mask says something else than where it shows, and no tool of its own changes it: the edge a color is taken from. */
+const maskIsInput = (toolId: string) => {
+  const spec = getLayerSpec(layerKindOf(toolId) ?? '');
+  return !!spec?.maskIsInput && !spec.retouch;
+};
 const NO_IDS: string[] = [];
 const NO_PLACES: StepPlace[] = [];
 

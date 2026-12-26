@@ -16,13 +16,12 @@ import {
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { CloudSunIcon, ImageMinusIcon, SquareUserIcon } from 'lucide-react';
-
+import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { toolsIn } from '../../../shared/lib/tool-order';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ModelsCard } from '../../../shared/ui/models-card';
 import { ThingCard } from '../../../shared/ui/thing-card';
-import { keysOf } from '../lib/drag-on-stage';
 import { pressFind } from '../model/find';
 
 /** What a press alone finds. */

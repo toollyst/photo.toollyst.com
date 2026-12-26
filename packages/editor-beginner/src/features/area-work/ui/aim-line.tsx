@@ -14,7 +14,7 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { ChevronDownIcon } from 'lucide-react';
 import { useRef } from 'react';
-
+import { useFitting } from '../../../shared/lib/use-fitting';
 import {
   setAim,
   setFillBy,
@@ -22,7 +22,6 @@ import {
   useFillBy,
 } from '../../../shared/model/area-work';
 import { linesOf, wholeLine } from '../lib/line';
-import { useFitting } from '../lib/use-fitting';
 
 /** One thing to choose, and what is changed then. */
 function Choice({

@@ -25,8 +25,9 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { NumberInput } from '@photo/ui-fields';
 import { useEffect, useId, useRef, useState } from 'react';
-
+import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { PART_NAMES } from '../../../shared/lib/person-parts';
+import { useFrame } from '../../../shared/lib/use-frame';
 import { paint } from '../../../shared/model/painted';
 import { BarChip, Swatch } from '../../../shared/ui/glass';
 import {
@@ -35,8 +36,6 @@ import {
   HandleTrack,
 } from '../../../shared/ui/handle-track';
 import { FailedCard } from '../../../shared/ui/models-card';
-import { keysOf } from '../lib/drag-on-stage';
-import { useFrame } from '../lib/use-frame';
 import {
   pickDepth,
   pickPerson,

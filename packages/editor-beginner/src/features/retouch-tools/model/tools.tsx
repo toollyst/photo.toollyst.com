@@ -1,0 +1,107 @@
+import { type HeldTool, msg } from '@photo/editor';
+import {
+  BandageIcon,
+  EraserIcon,
+  LassoSelectIcon,
+  StampIcon,
+  SunMoonIcon,
+} from 'lucide-react';
+import type { ComponentType } from 'react';
+
+import { EraseOptions, EraseRow } from '../ui/erase-options';
+import { EraseStage } from '../ui/erase-stage';
+import { PaintOptions, PaintRow, RetouchMore } from '../ui/options';
+import { CloneStage, DodgeStage, HealStage } from '../ui/paint-stage';
+import { PatchOptions, PatchRow } from '../ui/patch-options';
+import { PatchStage } from '../ui/patch-stage';
+import { finishErasing } from './erase';
+import { finishStrokes } from './paint';
+import { takePatch } from './patch';
+import {
+  type BrushTool,
+  CLONE,
+  DODGE,
+  ERASE,
+  HEAL,
+  PATCH,
+  type PaintTool,
+} from './settings';
+
+type Part = ComponentType<{ photoId: string }>;
+
+/** A tool whose strokes paint the picture. */
+const painting = (
+  tool: PaintTool,
+  more: Pick<HeldTool, 'name' | 'icon' | 'keys' | 'Stage'>,
+): HeldTool => ({
+  kind: 'held',
+  id: tool,
+  group: 'retouch',
+  on: 'photo',
+  Options: function RetouchOptions({ photoId }) {
+    return <PaintOptions photoId={photoId} tool={tool} />;
+  },
+  Row: function RetouchRow({ photoId }) {
+    return <PaintRow photoId={photoId} tool={tool} />;
+  },
+  RowEnd: moreOf(tool),
+  finish: finishStrokes,
+  ...more,
+});
+
+const moreOf = (tool: BrushTool): Part =>
+  function RetouchEnd({ photoId }) {
+    return <RetouchMore photoId={photoId} tool={tool} />;
+  };
+
+/** The tools that mend the photo by hand, in the order they stand. */
+export const RETOUCH_TOOLS: readonly HeldTool[] = [
+  {
+    kind: 'held',
+    id: ERASE,
+    name: msg('Erase'),
+    group: 'retouch',
+    icon: EraserIcon,
+    keys: ['j'],
+    on: 'photo',
+    Options: EraseOptions,
+    Row: EraseRow,
+    RowEnd: moreOf(ERASE),
+    Stage: EraseStage,
+    finish: finishErasing,
+  },
+  painting(HEAL, {
+    name: msg('Heal'),
+    icon: BandageIcon,
+    keys: ['shift+j'],
+    Stage: HealStage,
+  }),
+  painting(CLONE, {
+    name: msg('Clone stamp'),
+    icon: StampIcon,
+    keys: ['s'],
+    Stage: CloneStage,
+  }),
+  {
+    kind: 'held',
+    id: PATCH,
+    name: msg('Patch'),
+    group: 'retouch',
+    icon: LassoSelectIcon,
+    keys: [],
+    on: 'photo',
+    Options: PatchOptions,
+    Row: PatchRow,
+    RowEnd: moreOf(PATCH),
+    Stage: PatchStage,
+    onTake: takePatch,
+    // Gone round and taken nowhere, there is nothing to lay.
+    drops: true,
+  },
+  painting(DODGE, {
+    name: msg('Dodge and burn'),
+    icon: SunMoonIcon,
+    keys: ['d'],
+    Stage: DodgeStage,
+  }),
+];

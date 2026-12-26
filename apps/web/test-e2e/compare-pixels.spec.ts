@@ -281,7 +281,9 @@ test.describe('of what models drew', () => {
       await dragOn(page, [0.1, 0.3], [0.45, 0.3]);
       await dragOn(page, [0.1, 0.8], [0.45, 0.8]);
       await expect(
-        stageOf(page).locator('canvas[data-painted-back]'),
+        stageOf(page).locator(
+          'canvas[data-painted-back], canvas[data-strokes-over]',
+        ),
       ).toHaveCount(0, { timeout: 20_000 });
       await idle(page);
     };

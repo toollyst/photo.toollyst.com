@@ -14,6 +14,7 @@ import {
   SAVE_FOR,
   type SaveFor,
   saveProject,
+  settled,
   translate,
   useDelayed,
   useExportRequest,
@@ -381,6 +382,10 @@ export function ExportButton({ photoId }: { photoId: string }) {
   const phone = useIsPhone();
   // Asked for elsewhere (the leave guard's Export…): opens as if clicked.
   const asked = useExportRequest((s) => s.photoId === photoId);
+  // What the hand did and still waits is on the photo before the sheet says anything of it.
+  useEffect(() => {
+    if (open) void settled(photoId).catch(() => {});
+  }, [open, photoId]);
   useEffect(() => {
     if (!asked) return;
     setOpen(true);

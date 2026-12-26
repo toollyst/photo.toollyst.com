@@ -13,9 +13,8 @@ import {
 } from '@photo/editor';
 import type { Area, Placement, Size } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
-
+import { useFrame } from '../../../shared/lib/use-frame';
 import { dragEdge } from '../../../shared/model/shown-edge';
-import { useFrame } from '../lib/use-frame';
 
 const toPlacement = (
   { x, y, width, height, angle }: TurnedBox,

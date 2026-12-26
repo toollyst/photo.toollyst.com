@@ -1,9 +1,12 @@
 import { type By, pushSelection, selectionHolds } from '@photo/editor';
 import type { Size } from '@photo/engine';
-
+import {
+  dragOnStage,
+  keysOf,
+  type Moved,
+} from '../../../shared/lib/drag-on-stage';
 import { dragEdge } from '../../../shared/model/shown-edge';
 import type { XY } from './box';
-import { dragOnStage, keysOf, type Moved } from './drag-on-stage';
 import { KeysHeld } from './keys';
 
 /** Pressed where it isn't known yet whether that is selected: until it is. */

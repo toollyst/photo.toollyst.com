@@ -1,8 +1,9 @@
 import { follow, panStage } from '@photo/editor';
 import type { Size } from '@photo/engine';
 
-import type { XY } from './box';
-import type { Held } from './keys';
+export type XY = { x: number; y: number };
+/** The keys that say more of a press. */
+export type Held = { shift: boolean; alt: boolean };
 
 /** Where the pointer is on the photo, in the picture's pixels, past its edges too. */
 export type Where = {
@@ -16,6 +17,8 @@ export type Where = {
 export type Moved = Where & {
   /** Every place it went by since it was last told of; none when only a key changed. */
   trail: XY[];
+  /** How hard a pen pressed at each of those, 0–1; null for a mouse or a finger. */
+  pressed?: number[] | null;
   /** Gone far enough to be a drag. */
   dragged: boolean;
   /** Space is held: what is drawn moves with the hand. */
@@ -71,6 +74,9 @@ export function dragOnStage(
   },
 ): boolean {
   const { pointerId } = event;
+  const pen = event.pointerType === 'pen';
+  /** The last it was pressed: let go of, a pen says none. */
+  let pressure = event.pressure || 1;
   const picture = pictureUnder(event.currentTarget);
   const stage = event.currentTarget.closest('[data-stage]');
   const press = { x: event.clientX, y: event.clientY };
@@ -82,11 +88,15 @@ export function dragOnStage(
   let box = picture.getBoundingClientRect();
   let ticking = 0;
 
-  const tell = (places: readonly XY[] = [client]) => {
+  const tell = (
+    places: readonly XY[] = [client],
+    presses: readonly number[] = places.map(() => pressure),
+  ) => {
     box = picture.getBoundingClientRect();
     const trail = places.map((place) => pixelAt(box, frame, place));
     const at = pixelAt(box, frame, client);
-    move({ at, trail, keys, client, dragged, space });
+    const pressed = pen ? [...presses] : null;
+    move({ at, trail, pressed, keys, client, dragged, space });
   };
 
   const onPointer = (e: PointerEvent) => {
@@ -99,8 +109,15 @@ export function dragOnStage(
     // Let go of where it was told of already.
     if (e.type === 'pointerup' && still) return;
     // A fast hand goes by more places than there are frames.
-    const all = e.getCoalescedEvents?.() ?? [];
-    tell(all.length ? all.map((c) => ({ x: c.clientX, y: c.clientY })) : [now]);
+    const coalesced = e.getCoalescedEvents?.() ?? [];
+    const all = coalesced.length ? coalesced : [e];
+    tell(
+      all.map((c) => ({ x: c.clientX, y: c.clientY })),
+      all.map((c) => {
+        pressure = c.pressure || pressure;
+        return pressure;
+      }),
+    );
   };
 
   // Before the hand (Space) and the menu bar (⌥): the keys are the drag's.

@@ -18,7 +18,12 @@ import {
   useRef,
   useState,
 } from 'react';
-
+import {
+  dragOnStage,
+  keysOf,
+  type Moved,
+} from '../../../shared/lib/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use-frame';
 import {
   nextEdgeLook,
   REFINE_TOOL,
@@ -30,13 +35,11 @@ import {
   setPxBrush,
   usePxBrush,
 } from '../../../shared/model/px-brush';
+import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import type { XY } from '../lib/box';
-import { dragOnStage, keysOf, type Moved } from '../lib/drag-on-stage';
 import { KeysHeld } from '../lib/keys';
-import { useFrame } from '../lib/use-frame';
 import { REFINE_KEYS, strokeDoes, useRefineBrush } from '../model/refine';
 import { AreaSurface, type Hover } from './area-surface';
-import { fingerGone, showUnder } from './finger-loupe';
 
 /** A hand moves this far on the screen, in CSS px, for a point of its way. */
 const GAP = 0.75;

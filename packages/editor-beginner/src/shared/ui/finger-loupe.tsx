@@ -3,9 +3,8 @@
 import { useShownPicture } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { create } from 'zustand';
-
-import { LineLoupe, type LoupeAt } from '../../../shared/ui/loupe';
 import type { Moved } from '../lib/drag-on-stage';
+import { LineLoupe, type LoupeAt } from './loupe';
 
 type Finger = {
   /** A finger was here: what it hides is asked for from then on. */

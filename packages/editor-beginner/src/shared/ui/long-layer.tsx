@@ -27,6 +27,8 @@ const countOf = (done: number, total: number, t: Translate) =>
 /** How far it is and how long is left: a bar's value, not a sentence said at each step. */
 function Far({ of: { done, total, left } }: { of: LongLayer }) {
   const t = useT();
+  // One thing to do, and nothing told of how far it is.
+  if (total === 1) return null;
   const count = countOf(done, total, t);
   const rest = left === undefined ? null : leftWords(left, t);
   return (

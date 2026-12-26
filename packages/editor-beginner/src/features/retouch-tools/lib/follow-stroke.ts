@@ -1,0 +1,81 @@
+import type { Size } from '@photo/engine';
+
+import {
+  dragOnStage,
+  type Moved,
+  type XY,
+} from '../../../shared/lib/drag-on-stage';
+import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+import { goOn, type Way } from './stroke';
+
+/** A hand moves this far on the screen, in CSS px, for a point of its way. */
+const GAP = 0.75;
+/** Pressed on a mark, a drag this far (CSS px) paints. */
+const SLOP = 4;
+
+/**
+ * Follows a press that paints: `go` has all its way each time it is longer,
+ * and where the hand is, `end` whether it is done and painted anything.
+ * `marked`: pressed on a mark, it paints only once it is dragged.
+ */
+export function followStroke(
+  event: React.PointerEvent<HTMLElement>,
+  {
+    photoId,
+    frame,
+    px,
+    scale,
+    marked = false,
+    go,
+    end,
+  }: {
+    photoId: string;
+    frame: Size;
+    /** How wide the brush is, in pixels of the picture. */
+    px: number;
+    /** Pixels of the picture to one CSS px. */
+    scale: number;
+    marked?: boolean;
+    go: (way: Way, at: XY) => void;
+    end: (done: boolean, way: Way | null) => void;
+  },
+): boolean {
+  const finger = event.pointerType === 'touch';
+  const way: Way = {
+    points: [],
+    pressed: event.pointerType === 'pen' ? [] : null,
+  };
+  /** Where it went before it was a drag. */
+  let before: Pick<Moved, 'trail' | 'pressed'> = { trail: [] };
+  return dragOnStage(event, {
+    photoId,
+    frame,
+    slop: marked ? SLOP : 0,
+    move: ({ at, dragged, client, ...moved }) => {
+      const trail = [...before.trail, ...moved.trail];
+      const pressed = moved.pressed && [
+        ...(before.pressed ?? []),
+        ...moved.pressed,
+      ];
+      if (marked && !dragged) {
+        before = { trail, pressed };
+        return;
+      }
+      before = { trail: [] };
+      const gap = way.points.length ? GAP * scale : 0;
+      if (!goOn(way, trail.length ? trail : [at], pressed ?? null, gap)) return;
+      go(way, at);
+      if (!finger) return;
+      const r = px / 2;
+      showUnder(
+        { at, client, ...moved, trail, dragged: true, space: false },
+        `M${at.x - r} ${at.y}a${r} ${r} 0 1 0 ${px} 0a${r} ${r} 0 1 0 ${-px} 0Z`,
+        frame,
+      );
+    },
+    end: (done) => {
+      if (finger) fingerGone();
+      end(done, way.points.length ? way : null);
+    },
+  });
+}

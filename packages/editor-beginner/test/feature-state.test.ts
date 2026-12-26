@@ -42,6 +42,7 @@ describe('which features the editor offers', () => {
       'select-color',
       'depth-range',
       'history-brush',
+      'visualize-spots',
       'feather-area',
       'transform-selection',
       'decontaminate',

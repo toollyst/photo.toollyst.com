@@ -316,7 +316,9 @@ export function compareByFinger() {
       const b = await onPhoto(page, 0.8, 0.3);
       await finger.drag(a, b);
       await expect(
-        stageOf(page).locator('canvas[data-painted-back]'),
+        stageOf(page).locator(
+          'canvas[data-painted-back], canvas[data-strokes-over]',
+        ),
       ).toHaveCount(0, { timeout: 20_000 });
       await drawnNow(page);
       const painted = await colorsIn(nowOn(page), [

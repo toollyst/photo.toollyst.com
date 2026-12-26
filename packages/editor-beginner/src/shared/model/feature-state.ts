@@ -81,6 +81,8 @@ export const FEATURE_STATE = {
 
   // A tool of its own: the moment it paints from is picked in its options.
   'history-brush': 'screen',
+  // A button of the tools that mend the photo.
+  'visualize-spots': 'screen',
 
   // What is selected: its softness beside its size, its box a tool.
   'feather-area': 'screen',
@@ -101,8 +103,6 @@ export const FEATURE_STATE = {
   clip: 'button',
   'release-clip': 'button',
   'opacity-mask': 'button',
-
-  'visualize-spots': 'S-30',
 
   perspective: 'S-31',
   warp: 'S-31',

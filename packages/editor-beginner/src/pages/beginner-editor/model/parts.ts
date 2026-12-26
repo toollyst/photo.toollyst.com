@@ -1,4 +1,4 @@
-import { inpaintPart } from '../../../features/area-work';
+import { inpaintPart, patchPart } from '../../../features/area-work';
 import { blurPart } from '../../../features/blur';
 import { boardPart } from '../../../features/board-part';
 import {
@@ -46,6 +46,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   wideAnglePart,
   blurPart,
   inpaintPart,
+  patchPart,
 ];
 
 // These, unless the distribution registered its own first.

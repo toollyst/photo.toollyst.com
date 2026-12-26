@@ -9,6 +9,7 @@ import {
 import { REFINE_KEYS } from '../../../features/area-tools';
 import { COMPARE_KEYS } from '../../../features/compare';
 import { CROP_KEYS } from '../../../features/crop-tool';
+import { RETOUCH_KEYS } from '../../../features/retouch-tools';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { DOCK_KEYS } from '../../../widgets/dock';
@@ -61,6 +62,11 @@ export const BEGINNER_KEYS: KeyGroup[] = [
   },
   {
     name: msg('Brush'),
-    keys: [BRUSH_KEYS.smaller, BRUSH_KEYS.larger, BRUSH_KEYS.swap],
+    keys: [
+      BRUSH_KEYS.smaller,
+      BRUSH_KEYS.larger,
+      BRUSH_KEYS.swap,
+      RETOUCH_KEYS.other,
+    ],
   },
 ];

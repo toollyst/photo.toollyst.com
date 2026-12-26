@@ -65,13 +65,19 @@ const placeOf = (row: Row | undefined) =>
   (row?.values as { placement?: { x: number; y: number } } | undefined)
     ?.placement ?? { x: Number.NaN, y: Number.NaN };
 
-/** Erase, from the photo's own bar. */
+const eraser = (page: Page) => page.locator('[data-retouch-stage]');
+
+/** Erase, from the photo's own bar: what is painted waits for Done. */
 async function erase(page: Page) {
-  const { editor } = ui(page);
+  const { editor, column } = ui(page);
   const corner = await onScreen(page, 0.03, 0.97);
   await page.mouse.click(corner.x, corner.y);
   await editor.getByRole('button', { name: 'Erase', exact: true }).click();
-  await expect(page.getByTestId('brush-handles')).toBeVisible();
+  await expect(eraser(page)).toBeVisible();
+  const gathers = column.locator('[data-erase-gathers]');
+  if ((await gathers.getAttribute('aria-checked')) !== 'true') {
+    await gathers.click();
+  }
 }
 
 const painted = (page: Page, count: number) =>
@@ -79,6 +85,13 @@ const painted = (page: Page, count: number) =>
     'data-strokes',
     String(count),
   );
+
+/** Strokes painted to erase that wait. */
+const toErase = async (page: Page, count: number) => {
+  const waits = page.locator('canvas[data-strokes-over]');
+  if (!count) await expect(waits).toHaveCount(0);
+  else await expect(waits).toHaveAttribute('data-strokes-over', String(count));
+};
 
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 const redo = (page: Page) => page.keyboard.press('Shift+ControlOrMeta+z');
@@ -101,15 +114,15 @@ test('what is painted to erase stays with its photo when another comes up', asyn
   await erase(page);
   await stroke(page, [0.2, 0.7], [0.4, 0.8]);
   await stroke(page, [0.6, 0.7], [0.7, 0.8]);
-  await painted(page, 2);
+  await toErase(page, 2);
   await show(one);
   await expect(ui(page).editor.getByText('one.png').first()).toBeVisible();
-  await expect(page.getByTestId('brush-handles')).toHaveCount(0);
+  await expect(eraser(page)).toHaveCount(0);
   await expect(
     ui(page).editor.getByRole('button', { name: 'Done', exact: true }),
   ).toHaveCount(0);
   await show(two);
-  await painted(page, 2);
+  await toErase(page, 2);
   await page.keyboard.press('Enter');
   await expect
     .poll(async () => (await toolIds(page)).some((id) => id !== undefined))
@@ -426,25 +439,23 @@ test('Undo while erasing takes the last stroke, then the photo’s own edits', a
   await stroke(page, [0.2, 0.7], [0.4, 0.8]);
   await stroke(page, [0.6, 0.7], [0.7, 0.8]);
   await undo(page);
-  await painted(page, 1);
+  await toErase(page, 1);
   await redo(page);
-  await painted(page, 2);
+  await toErase(page, 2);
   const { dock } = ui(page);
   await dock.getByRole('button', { name: 'Undo' }).click();
-  await painted(page, 1);
+  await toErase(page, 1);
   expect(await toolIds(page)).toEqual(['layer:vignette']);
   await undo(page);
-  await painted(page, 0);
+  await toErase(page, 0);
   await undo(page);
   await expect.poll(() => toolIds(page)).toEqual([]);
 
-  // Escape drops what is painted, then puts the tool down.
+  // Escape puts the tool down, and what is painted goes: nothing is lost.
   await stroke(page, [0.2, 0.7], [0.4, 0.8]);
   await page.keyboard.press('Escape');
-  await painted(page, 0);
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('brush-handles')).toHaveCount(0);
-  expect(await toolIds(page)).toEqual([]);
+  await expect(eraser(page)).toHaveCount(0);
+  await expect.poll(() => toolIds(page)).toEqual(['layer:inpaint']);
 });
 
 test('another tool finishes what is painted to erase, and T puts one text each time', async ({
@@ -456,7 +467,7 @@ test('another tool finishes what is painted to erase, and T puts one text each t
   await erase(page);
   await stroke(page, [0.2, 0.7], [0.4, 0.8]);
   await page.keyboard.press('t');
-  await expect(page.getByTestId('brush-handles')).toHaveCount(0);
+  await expect(eraser(page)).toHaveCount(0);
   await expect
     .poll(async () => (await toolIds(page)).length)
     .toBeGreaterThan(1);
@@ -512,7 +523,7 @@ test('Erase and the brush keep a size each', async ({ page }) => {
     await stroke(page, [0.2, 0.7], [0.4, 0.8]);
     return page.evaluate(() => {
       const circle = document.querySelector<HTMLElement>(
-        '[data-testid="brush-handles"] > span[aria-hidden]',
+        '[data-testid="brush-handles"] > span[aria-hidden], [data-brush-ring]',
       );
       return Number.parseFloat(circle?.style.width ?? '');
     });
@@ -520,7 +531,7 @@ test('Erase and the brush keep a size each', async ({ page }) => {
   await page.keyboard.press('b');
   const small = await sized();
   await page.keyboard.press('j');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+]');
+  for (let i = 0; i < 12; i++) await page.keyboard.press(']');
   const large = await sized();
   expect(large).toBeGreaterThan(small * 2);
   await page.keyboard.press('Escape');

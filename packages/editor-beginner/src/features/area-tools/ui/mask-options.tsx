@@ -63,7 +63,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
-
+import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { PART_NAMES } from '../../../shared/lib/person-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { openOptions } from '../../../shared/model/column';
@@ -87,7 +87,6 @@ import { pressName } from '../../../shared/model/value-press';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ThingCard } from '../../../shared/ui/thing-card';
-import { keysOf } from '../lib/drag-on-stage';
 import { useMaskCover } from '../lib/use-mask-cover';
 import { fromPlace, reachOf, toPlace } from '../model/edge-values';
 import { pressFind } from '../model/find';
