@@ -1,6 +1,6 @@
 import type { Line, Rect } from '../core/types';
 import { type PathData, tracePath } from '../core/vector-path';
-import { blurCanvas } from './blur';
+import { anywhere, blurredWithin, type Within } from './blur';
 
 // Brush strokes: the window draws them the same (the history brush).
 export { paintStrokes } from '../core/paint-strokes';
@@ -109,22 +109,20 @@ export function fillBox(
 /**
  * A drawn mask's soft edge (`feather`, % of the short side, 0 for none) and
  * inversion, as layer masks and area selections both take them: the canvas
- * to use from then on.
+ * to use from then on, and the box all of it is in where that was seen.
  */
 export function softenAndInvert(
   canvas: OffscreenCanvas,
   feather: number,
   inverted: boolean,
-): OffscreenCanvas {
-  let out = canvas;
-  if (feather > 0) {
-    const sigma = (Math.min(canvas.width, canvas.height) * feather) / 200;
-    out = blurCanvas(canvas, sigma);
-  }
-  const context = out.getContext('2d');
+): Within {
+  const sigma = (Math.min(canvas.width, canvas.height) * feather) / 200;
+  const out = feather > 0 ? blurredWithin(canvas, sigma) : anywhere(canvas);
+  if (!inverted) return out;
+  const context = out.canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not available.');
-  if (inverted) invert(context);
-  return out;
+  invert(context);
+  return anywhere(out.canvas);
 }
 
 /** Turns clear into opaque and opaque into clear. */

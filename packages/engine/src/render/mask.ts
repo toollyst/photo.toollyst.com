@@ -10,6 +10,7 @@ import type { RenderContext } from '../layers/define';
 import type { Asker } from './answering';
 import { areaCanvas, keysOfKept, liveAreaDraw } from './area';
 import { lazyPixels, paintMaskStrokes } from './auto-mask';
+import type { Within } from './blur';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import {
@@ -99,13 +100,19 @@ export function luminanceAsAlpha(data: Uint8ClampedArray) {
 }
 
 /** `null` when the layer shows everywhere. */
-export async function maskOf(
+export const maskOf = async (
+  ...asked: Parameters<typeof maskWithin>
+): Promise<OffscreenCanvas | null> =>
+  (await maskWithin(...asked))?.canvas ?? null;
+
+/** `maskOf`, and the box past which nothing shows, as far as that is known. */
+export async function maskWithin(
   values: MaskValues,
   input: ImageBitmap,
   status: RenderContext['status'],
   sources: MaskSources = NO_SOURCES,
   asker?: Asker,
-): Promise<OffscreenCanvas | null> {
+): Promise<Within | null> {
   const shape = await maskShape(
     values,
     input,

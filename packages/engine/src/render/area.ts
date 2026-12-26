@@ -1080,7 +1080,7 @@ async function plainCanvas(
     // As many pixels to a thousandth: a crop leaves a share a hair off.
     (100 * featherInPixels(feather, picture)) / Math.min(width, height),
     invert,
-  );
+  ).canvas;
 }
 
 /** The mark each area drawn leaves in the worker's timeline: a profile, and the tests, tell by it that none is drawn again for what doesn't change it. */

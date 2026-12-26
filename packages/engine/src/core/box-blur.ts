@@ -151,3 +151,72 @@ export function boxMean(
   boxPass(data, buffer, width, height, radius, true, channels);
   boxPass(buffer, data, width, height, radius, false, channels);
 }
+
+/** The rows and columns of RGBA pixels that hold anything but clear ones; null when none does. */
+function drawnIn(data: Uint8ClampedArray, width: number, height: number) {
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
+  let top = 0;
+  while (top < pixels.length && !pixels[top]) top++;
+  if (top === pixels.length) return null;
+  let end = pixels.length - 1;
+  while (!pixels[end]) end--;
+  const from = Math.floor(top / width);
+  const to = Math.floor(end / width) + 1;
+  let left = width;
+  let right = 0;
+  for (let y = from; y < to; y++) {
+    const row = y * width;
+    let x = 0;
+    while (x < left && !pixels[row + x]) x++;
+    left = x;
+    x = width;
+    while (x > right && !pixels[row + x - 1]) x--;
+    right = x;
+  }
+  return { left, top: from, right, bottom: to };
+}
+
+/**
+ * `boxBlur` of RGBA pixels most of which are clear (a mask of a small part
+ * of a large photo): the same, worked out only as far round what is drawn
+ * as the blur carries it. Returns the box it changed; null when nothing is
+ * drawn.
+ */
+export function boxBlurDrawn(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  sigma: number,
+): { x: number; y: number; width: number; height: number } | null {
+  const drawn = drawnIn(data, width, height);
+  if (!drawn) return null;
+  // As far as the three carry, and a clear pixel for what lies past the box.
+  const by = boxRadii(sigma).reduce((sum, radius) => sum + radius, 0) + 1;
+  const x = Math.max(0, drawn.left - by);
+  const y = Math.max(0, drawn.top - by);
+  const wide = Math.min(width, drawn.right + by) - x;
+  const high = Math.min(height, drawn.bottom + by) - y;
+  const box = { x, y, width: wide, height: high };
+  if (wide === width) {
+    boxBlur(
+      data.subarray(y * width * 4, (y + high) * width * 4),
+      width,
+      high,
+      sigma,
+    );
+    return box;
+  }
+  const part = new Uint8ClampedArray(wide * high * 4);
+  for (let row = 0; row < high; row++) {
+    const at = ((y + row) * width + x) * 4;
+    part.set(data.subarray(at, at + wide * 4), row * wide * 4);
+  }
+  boxBlur(part, wide, high, sigma);
+  for (let row = 0; row < high; row++) {
+    data.set(
+      part.subarray(row * wide * 4, (row + 1) * wide * 4),
+      ((y + row) * width + x) * 4,
+    );
+  }
+  return box;
+}
