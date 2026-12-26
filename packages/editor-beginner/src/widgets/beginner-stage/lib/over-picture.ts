@@ -1,4 +1,4 @@
-import type { By } from '@photo/editor';
+import { type By, screenRatio } from '@photo/editor';
 import type { EdgeView, Size } from '@photo/engine';
 
 import {
@@ -186,7 +186,7 @@ export class OverPicture<Wanted extends Over> {
     return {
       picture,
       stage: { left, top, width, height },
-      ratio: window.devicePixelRatio || 1,
+      ratio: screenRatio(),
     };
   }
 

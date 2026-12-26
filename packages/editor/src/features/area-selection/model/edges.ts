@@ -7,6 +7,7 @@ import {
 } from '@photo/engine';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
+import { screenRatio } from '../../../shared/lib/hooks/use-screen-ratio';
 import type { By } from './pushed';
 import { shownFrameOf } from './shown-picture';
 
@@ -155,7 +156,7 @@ export class EdgeFinder {
     const need = needed(from, to, reach + 2, frame);
     const { read } = this;
     // Never larger than it is: there is no more to see of an edge.
-    const wanted = Math.min(1, look.scale * (window.devicePixelRatio || 1));
+    const wanted = Math.min(1, look.scale * screenRatio());
     if (
       read?.of === of &&
       Math.abs(read.scale / wanted - 1) < 0.01 &&

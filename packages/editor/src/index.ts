@@ -609,7 +609,10 @@ export {
 } from './shared/lib/hooks/use-hold';
 export { useLinger } from './shared/lib/hooks/use-linger';
 export { useIsPhone } from './shared/lib/hooks/use-phone';
-export { useScreenRatio } from './shared/lib/hooks/use-screen-ratio';
+export {
+  screenRatio,
+  useScreenRatio,
+} from './shared/lib/hooks/use-screen-ratio';
 export { isRaw, isSupportedImage } from './shared/lib/image';
 export {
   behindModal,
