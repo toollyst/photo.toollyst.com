@@ -88,13 +88,13 @@ export function moveNotice(
   after: Steps,
   source: Size,
 ): MoveNotice | null {
+  const how = canvasChange(before, after, source);
+  if (!how) return null;
   const kept = new Set(after.steps.map(({ id }) => id));
   const laid = before.steps.filter(
     (step) => kept.has(step.id) && isStepOn(before, step) && isPlaced(step),
   );
   if (!laid.length) return null;
-  const how = canvasChange(before, after, source);
-  if (!how) return null;
   if (how !== 'lost') {
     if (turnOf(before).angle || !turnOf(after).angle) return null;
     const steps = laid.filter(hasFrame);

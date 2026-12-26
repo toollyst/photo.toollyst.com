@@ -102,6 +102,20 @@ describe('the magic wand', () => {
 });
 
 describe('the area model', () => {
+  it('reads a stored area once, and another put in its place anew', () => {
+    const raw = {
+      parts: [
+        {
+          shape: { kind: 'paint', strokes: [{ size: 6, points: [0.1, 0.2] }] },
+        },
+      ],
+    };
+    expect(normalizeArea(raw)).not.toBeNull();
+    expect(normalizeArea(raw)).toBe(normalizeArea(raw));
+    const other = { ...raw, feather: 3 };
+    expect(normalizeArea(other)).toEqual({ ...normalizeArea(raw), feather: 3 });
+  });
+
   it('gives a change one box of the picture, never past it, and keeps it where a crop leaves it', () => {
     const past = {
       kind: 'refine',

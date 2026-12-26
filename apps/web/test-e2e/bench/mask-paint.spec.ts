@@ -5,15 +5,24 @@ import { idle } from '../area-work';
 import { addLayer, call } from '../engine/agent';
 import { openThings } from '../find';
 import { expect, test, ui } from '../fixtures';
-import { agentOnMask, brushSize, maskInHand, takeMask } from '../mask';
+import {
+  agentOnMask,
+  brushSize,
+  maskInHand,
+  overThere,
+  takeMask,
+  undos,
+} from '../mask';
 import { selectArea } from '../selection';
 
 /*
  * A layer's mask painted on a photo of 24 MP (docs/build/items/S-24.md):
  * whether the window is held while a stroke is painted on a mask of 1 or
  * 200 strokes, or of 17 parts; how long until the picture has it, until it
- * is undone; how close the layer's exposure follows a hand; and that no mask
- * is drawn again for that. Run by hand, alone on the machine.
+ * is undone; how close the layer's exposure follows a hand; that no mask is
+ * drawn again for that; and the same on what a cutout by its model hides,
+ * with how long what it cuts by takes to be kept. Run by hand, alone on the
+ * machine.
  *
  *   BENCH=1 bash scripts/e2e-web.sh bench/mask-paint --project=bench
  */
@@ -171,6 +180,43 @@ async function dragExposure(page: Page) {
   return middle(at.slice(1).map((time, i) => time - at[i]));
 }
 
+/** Paints a long stroke, takes it back, and drags the exposure where `drags`, three times over. */
+async function paintOver(page: Page, drags: boolean) {
+  const long: number[] = [];
+  const gaps: number[] = [];
+  const first: number[] = [];
+  const undone: number[] = [];
+  const follows: number[] = [];
+  for (let round = 0; round < 3; round++) {
+    const at = (i: number): XY => [
+      SIZE[0] * (0.15 + 0.0075 * i),
+      SIZE[1] * (0.35 + 0.2 * Math.sin(i / 9)),
+    ];
+    const way = await Promise.all(
+      Array.from({ length: 90 }, (_, i) => onScreen(page, SIZE, at(i))),
+    );
+    await page.mouse.move(...way[0]);
+    await page.mouse.down();
+    await watch(page);
+    for (const point of way) {
+      await page.mouse.move(...point);
+      await page.waitForTimeout(8);
+    }
+    const drawn = await seen(page);
+    long.push(...drawn.long);
+    gaps.push(Math.max(...drawn.gaps));
+    first.push(await firstPicture(page, () => page.mouse.up()));
+    undone.push(
+      await firstPicture(page, () => page.keyboard.press('ControlOrMeta+z')),
+    );
+    if (!drags) continue;
+    follows.push(await dragExposure(page));
+    await page.keyboard.press('ControlOrMeta+z');
+    await idle(page, 120_000);
+  }
+  return { long, gaps, first, undone, follows };
+}
+
 for (const [name, area] of [
   ['1 stroke', painted(1)],
   ['200 strokes', painted(200)],
@@ -189,43 +235,46 @@ for (const [name, area] of [
     await takeMask(page);
     await brushSize(page, 300);
     await idle(page, 120_000);
-    const long: number[] = [];
-    const gaps: number[] = [];
-    const first: number[] = [];
-    const undone: number[] = [];
-    const follows: number[] = [];
-    for (let round = 0; round < 3; round++) {
-      const at = (i: number): XY => [
-        SIZE[0] * (0.15 + 0.0075 * i),
-        SIZE[1] * (0.35 + 0.2 * Math.sin(i / 9)),
-      ];
-      const way = await Promise.all(
-        Array.from({ length: 90 }, (_, i) => onScreen(page, SIZE, at(i))),
-      );
-      await page.mouse.move(...way[0]);
-      await page.mouse.down();
-      await watch(page);
-      for (const point of way) {
-        await page.mouse.move(...point);
-        await page.waitForTimeout(8);
-      }
-      const drawn = await seen(page);
-      long.push(...drawn.long);
-      gaps.push(Math.max(...drawn.gaps));
-      first.push(await firstPicture(page, () => page.mouse.up()));
-      undone.push(
-        await firstPicture(page, () => page.keyboard.press('ControlOrMeta+z')),
-      );
-      follows.push(await dragExposure(page));
-      await page.keyboard.press('ControlOrMeta+z');
-      await idle(page, 120_000);
-    }
+    const { long, gaps, first, undone, follows } = await paintOver(page, true);
     console.log(
       `S-24 mask of ${name}: tasks over 50 ms while painting ${long.length} (${long.map(Math.round).join(' ')}), longest frame ${said(gaps)}; let go to the first picture ${said(first)}, undone ${said(undone)}, exposure dragged, pictures apart ${said(follows)} ms; all of it drawn the first time in ${whole} ms`,
     );
     expect(long).toEqual([]);
   });
 }
+
+test('the background cut away by the model, painted on what it cuts, on the photo without it', async ({
+  page,
+}) => {
+  await openThings(page, { items: ALL, scale: SCALE });
+  const { stepId } = (await addLayer(page, 'layer:cutout')) as {
+    stepId: string;
+  };
+  await call(page, 'select', { photoId: null, id: stepId, same: null });
+  await idle(page, 120_000);
+  const before = await undos(page);
+  const spot = await onScreen(page, SIZE, [3000, 3600]);
+  await page.mouse.move(...spot);
+  const from = Date.now();
+  await takeMask(page);
+  await page.mouse.down();
+  await page.mouse.move(spot[0] + 4, spot[1]);
+  await page.mouse.up();
+  await expect
+    .poll(() => undos(page), { intervals: [20], timeout: 60_000 })
+    .toBe(before + 1);
+  const baked = Date.now() - from;
+  await idle(page, 120_000);
+  await overThere(page);
+  await expect(page.locator('[data-mask-ground]')).toHaveCount(1);
+  await brushSize(page, 300);
+  await idle(page, 120_000);
+  const { long, gaps, first, undone } = await paintOver(page, false);
+  console.log(
+    `S-24 a cutout by its model: taken in hand to its first stroke in the document ${baked} ms; on the photo without it: tasks over 50 ms while painting ${long.length} (${long.map(Math.round).join(' ')}), longest frame ${said(gaps)}; let go to the first picture ${said(first)}, undone ${said(undone)} ms; the photo under it drawn ${await page.locator('[data-mask-ground]').getAttribute('data-mask-ground')} time`,
+  );
+  expect(long).toEqual([]);
+});
 
 test('the exposure of a sky, painted and refined, dragged: no mask is drawn again', async ({
   page,

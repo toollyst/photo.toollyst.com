@@ -135,23 +135,11 @@ function areaPropsOf(kind: string): readonly string[] {
   return keys;
 }
 
-/** What an area of a step's values is drawn as, by what is stored: its layers are made anew at each value set, the area with them. */
-const stored = new WeakMap<object, { area: Area | null }>();
-
-function drawnOf(raw: unknown, area: Area): Area | null {
-  if (typeof raw !== 'object' || raw === null) return drawnArea(area);
-  const known = stored.get(raw);
-  if (known) return known.area;
-  const made = drawnArea(area);
-  stored.set(raw, { area: made });
-  return made;
-}
-
 /** A layer's props as it is drawn; null when they are as they are. */
-function drawnProps(
-  { kind, props }: LayerData,
-  values: Step['values'],
-): Record<string, unknown> | null {
+function drawnProps({
+  kind,
+  props,
+}: LayerData): Record<string, unknown> | null {
   let next: Record<string, unknown> | null = null;
   const set = (more: Record<string, unknown>) => {
     next = { ...(next ?? props), ...more };
@@ -160,7 +148,7 @@ function drawnProps(
     const area = props.maskSelection as Area | null;
     if (props.maskOff) set(NONE);
     else if (props.mask === 'area' && area) {
-      const drawn = drawnOf(values.maskSelection, area);
+      const drawn = drawnArea(area);
       if (!drawn) set(NONE);
       else if (drawn !== area) set({ maskSelection: drawn });
     }
@@ -168,7 +156,7 @@ function drawnProps(
   for (const key of areaPropsOf(kind)) {
     const area = props[key] as Area | null;
     // None of its parts on: nothing is taken away, not what a model finds.
-    const drawn = area && (drawnOf(values[key], area) ?? WHOLE_AREA);
+    const drawn = area && (drawnArea(area) ?? WHOLE_AREA);
     if (drawn && drawn !== area) set({ [key]: drawn });
   }
   return next;
@@ -184,7 +172,7 @@ export function layersDrawn(step: Step): LayerData[] | null {
   if (known) return known;
   let same = true;
   const made = layers.map((layer) => {
-    const props = drawnProps(layer, step.values);
+    const props = drawnProps(layer);
     if (!props) return layer;
     same = false;
     return Object.freeze({ ...layer, props: Object.freeze(props) });

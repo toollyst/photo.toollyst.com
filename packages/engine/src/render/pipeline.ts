@@ -224,6 +224,18 @@ export const chainsOf = (steps: StepJob[]): string[] => linksOf(steps).chains;
 /** What the photo itself is made from: its chain, and its ground. */
 export const SOURCE = 'source';
 
+const said = new WeakMap<StepJob, string>();
+
+/** All a step says, as text, written once: with a mask of hundreds of strokes it is long. */
+export function stepText(step: StepJob): string {
+  let text = said.get(step);
+  if (text === undefined) {
+    text = stableStringify(step);
+    said.set(step, text);
+  }
+  return text;
+}
+
 /** Every step's chain, and its ground (`PhotoState.grounds`): the same of the steps that are not of the finest in the picture alone, nor hidden. */
 export function linksOf(steps: StepJob[]): {
   chains: string[];
@@ -234,7 +246,7 @@ export function linksOf(steps: StepJob[]): {
   const grounds: string[] = [];
   const chains = steps.map((step) => {
     const refs = step.enabled ? jobRefs(step) : [];
-    const own = stableStringify(step) + refs.map(photoChain).join(',');
+    const own = stepText(step) + refs.map(photoChain).join(',');
     chain = hashString(chain + own);
     if (step.enabled && !showsInPixels(step)) ground = hashString(ground + own);
     grounds.push(ground);

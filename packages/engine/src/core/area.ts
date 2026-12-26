@@ -1092,13 +1092,26 @@ export function areaModelItems(area: Area | null | undefined): string[] {
 export const areaUsesModel = (area: Area | null | undefined): boolean =>
   areaModelItems(area).length > 0;
 
+/** What each stored area was read as: a value is never changed, only another put in its place. */
+const areasRead = new WeakMap<object, Area | null>();
+
 /**
  * A stored or given area, made valid: null when nothing in it is. Read as
  * often as you like: where a crop moved it to is never changed
- * (`normalizeAreaShape`).
+ * (`normalizeAreaShape`), and the same one is read once, so a mask of
+ * hundreds of strokes costs a move of another value nothing.
  */
 export function normalizeArea(value: unknown): Area | null {
   if (typeof value !== 'object' || value === null) return null;
+  let read = areasRead.get(value);
+  if (read === undefined) {
+    read = readArea(value);
+    areasRead.set(value, read);
+  }
+  return read;
+}
+
+function readArea(value: object): Area | null {
   const { parts, shown, feather, invert, modify, decontaminate } =
     value as Record<string, unknown>;
   if (!Array.isArray(parts)) return null;

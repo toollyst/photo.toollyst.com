@@ -1,4 +1,3 @@
-import { stableStringify } from '../core/hash';
 import type { Size } from '../core/types';
 import { reading, retire, scheduleSweep } from './cache';
 import { scaledCopy } from './canvas';
@@ -9,6 +8,7 @@ import {
   computePhotoBoard,
   computeWith,
   pixelsAt,
+  stepText,
   stepWork,
 } from './pipeline';
 import { photoSideOf } from './scene';
@@ -189,7 +189,7 @@ async function previewStep(
   const own =
     step.board || step.clips
       ? ''
-      : stableStringify([step, ...jobRefs(step).map(photoChain)]);
+      : [stepText(step), ...jobRefs(step).map(photoChain)].join(',');
   const same =
     own && previous?.from === input.bitmap && previous.own === own
       ? previous.bitmap
