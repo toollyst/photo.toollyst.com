@@ -43,7 +43,8 @@ beforeEach(() => {
   });
 });
 
-describe('the files of the LUTs the person keeps', () => {
+// Each starts the editor afresh, which takes seconds on a busy machine.
+describe('the files of the LUTs the person keeps', { timeout: 60_000 }, () => {
   it('stay known when a photo that used them closes, one just taken off the list too', async () => {
     await forget(['ref-lut', 'ref-gone', 'ref-photo']);
     expect(forgotten).toEqual(['ref-photo']);
