@@ -13,6 +13,7 @@ import { areaBox } from './area-box';
 import { USUAL_MARGIN, widened } from './area-margin';
 import type { EraseBy } from './area-work';
 import type { PhotoDocument, Step } from './document';
+import { isLift } from './draws';
 import type { Edit } from './edit';
 import { selectedIn } from './fill-margin';
 import { holeValues, stepHoles } from './holes';
@@ -61,6 +62,8 @@ export type PutDown = {
   turn: number;
   /** How far its light goes to what is round it, 0–100. */
   match: number;
+  /** How much of what was behind it its soft rim loses, 0–100. */
+  maskDecontaminate: number;
   /** What fills where it was, and how much more round that, in % of the shorter side. */
   fill: EraseBy;
   spare: number;
@@ -88,15 +91,19 @@ export function isFound({ parts, modify = [] }: Area): boolean {
   );
 }
 
-/** How what is in `area` is put down unless it is said: one cut out along its edge in its own light, one with some of what is round it in that of where it goes. */
-export const putDownAs = (area: Area): PutDown => ({
-  scaleX: 100,
-  scaleY: 100,
-  turn: 0,
-  match: isFound(area) ? 0 : 100,
-  fill: 'model',
-  spare: USUAL_MARGIN,
-});
+/** How what is in `area` is put down unless it is said: one cut out along its edge in its own light, with nothing of what was behind it; one with some of what is round it in that of where it goes. */
+export function putDownAs(area: Area): PutDown {
+  const found = isFound(area);
+  return {
+    scaleX: 100,
+    scaleY: 100,
+    turn: 0,
+    match: found ? 0 : 100,
+    maskDecontaminate: found ? 100 : 0,
+    fill: 'model',
+    spare: USUAL_MARGIN,
+  };
+}
 
 const turnedBy = ({ scaleX = 100, scaleY = 100, turn = 0 }: Partial<Turned>) =>
   scaleX !== 100 || scaleY !== 100 || turn % 360 !== 0;
@@ -215,11 +222,6 @@ const withValues = (
         { ...how, result: undefined },
       );
 };
-
-/** Whether a patch lifts what is there, to move or copy it. */
-export const isLift = (step: Step): boolean =>
-  step.toolId === 'layer:patch' &&
-  (step.values.mode === 'move' || step.values.mode === 'extend');
 
 /** A patch taken from another place; what is lifted put down elsewhere, or larger, turned or mirrored too (`as`). */
 export function movePatch(

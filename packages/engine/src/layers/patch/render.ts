@@ -29,6 +29,7 @@ import {
   sourcesIn,
 } from '../../retouch/plane';
 import type { PropsOf } from '../../schema';
+import { nearColors, recolored } from '../../selection/decontaminate';
 import type { LayerRenderer, RenderContext } from '../define';
 import {
   FILLING,
@@ -173,6 +174,9 @@ function alongPlane(
       };
 }
 
+const fringeOf = (props: Props) =>
+  Number((props as unknown as Record<string, unknown>).maskDecontaminate) || 0;
+
 /** What is being done while where it was is filled. */
 const LEFT = 'Filling where it was…';
 
@@ -243,7 +247,12 @@ async function filled(
     {
       fill: 'model',
       seed: props.seed,
-      holes: { kind: 'patch', props, more: [props.spare] },
+      // The color its rim loses is nothing of where it was.
+      holes: {
+        kind: 'patch',
+        props: { ...props, maskDecontaminate: 0 },
+        more: [props.spare],
+      },
     },
     context,
     (piece, x, y) => ctx.drawImage(piece, x - box.x, y - box.y),
@@ -302,6 +311,13 @@ export const renderPatch: LayerRenderer<typeof patch.props> = async (
     : mover
       ? alongPlane(picture, box, mover, width, height)
       : await seen({ ...box, x: box.x + take.dx, y: box.y + take.dy });
+  // Its soft rim has some of what was behind it: the color inside instead.
+  const fringe = props.mode === 'patch' ? 0 : fringeOf(props);
+  if (fringe > 0) {
+    const short = Math.min(width, height);
+    const near = nearColors(source.data, alpha, box.width, box.height, short);
+    recolored(source.data, alpha, near, fringe);
+  }
   const made =
     props.adapt === 'copy' || props.match <= 0
       ? source

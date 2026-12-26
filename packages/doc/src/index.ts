@@ -374,7 +374,7 @@ export type {
   Swatch,
   VariableKind,
 } from './document';
-export { isPicture, isThing, takesFringe } from './draws';
+export { isLift, isPicture, isThing, takesFringe } from './draws';
 export {
   allKept,
   chained,
@@ -1016,7 +1016,6 @@ export {
 export {
   type By,
   isFound,
-  isLift,
   layPatch,
   movePatch,
   type Patching,

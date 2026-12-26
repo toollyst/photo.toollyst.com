@@ -31,6 +31,7 @@ import { ValueLine } from '../../../shared/ui/px-slider';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import {
   fillAround,
+  fringeOf,
   matchOf,
   modeOf,
   putOf,
@@ -219,6 +220,29 @@ function LeftLines({
   );
 }
 
+/** A 0–100 of what is moved or copied. */
+function ShareLine({
+  value,
+  ...line
+}: {
+  id: string;
+  name: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <ValueLine
+      {...line}
+      value={Math.round(value)}
+      unit="%"
+      least={0}
+      most={100}
+      toSlider={(share) => share / 100}
+      fromSlider={(at) => Math.round(at * 100)}
+    />
+  );
+}
+
 /** All there is to say of what is moved or copied: how it is put down, its light, and what is left where it was. */
 export function LiftLines({
   photo,
@@ -230,28 +254,35 @@ export function LiftLines({
   area: Area | null;
 }) {
   const t = useT();
-  const id = useId();
+  const [matchId, fringeId] = [useId(), useId()];
   const next = useMoving((s) => s.mode);
   useNextLift();
   if (!area) return null;
   return (
     <div className="grid grid-cols-1 gap-3">
       {step ? <PutLines photo={photo} step={step} /> : null}
-      <ValueLine
-        id={id}
-        name={t('Match light')}
-        value={Math.round(matchOf({ step, area }))}
-        unit="%"
-        least={0}
-        most={100}
-        toSlider={(match) => match / 100}
-        fromSlider={(at) => Math.round(at * 100)}
-        onChange={(match) =>
-          step
-            ? selectedLayer(photo, step).set({ adapt: 'heal', match })
-            : useNextLift.setState({ match })
-        }
-      />
+      <div className="grid grid-cols-1">
+        <ShareLine
+          id={matchId}
+          name={t('Match light')}
+          value={matchOf({ step, area })}
+          onChange={(match) =>
+            step
+              ? selectedLayer(photo, step).set({ adapt: 'heal', match })
+              : useNextLift.setState({ match })
+          }
+        />
+        <ShareLine
+          id={fringeId}
+          name={t('Color fringe')}
+          value={fringeOf(photo, { step, area })}
+          onChange={(maskDecontaminate) =>
+            step
+              ? selectedLayer(photo, step).set({ maskDecontaminate })
+              : useNextLift.setState({ maskDecontaminate })
+          }
+        />
+      </div>
       {modeOf(step, next) === 'move' ? (
         <LeftLines photo={photo} step={step} area={area} />
       ) : null}

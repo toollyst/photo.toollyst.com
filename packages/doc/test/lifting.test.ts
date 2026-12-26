@@ -11,6 +11,7 @@ import {
   putDownAs,
   retouchOn,
   shapePatch,
+  takesFringe,
 } from '../src';
 import { landsOn, marksOf } from '../src/retouch-marks';
 import { after, EMPTY } from './fixtures';
@@ -83,6 +84,10 @@ describe('what is lifted', () => {
     const ofFound = after(EMPTY, lift(found, { x: 30, y: 5 })).steps[0];
     expect(ofRound.values.match).toBe(100);
     expect(ofFound.values.match).toBe(0);
+    // What was behind it goes from the rim of what was found, not of what was gone round.
+    expect(ofRound.values.maskDecontaminate).toBe(0);
+    expect(ofFound.values.maskDecontaminate).toBe(100);
+    expect(takesFringe(EMPTY, ofFound)).toBe(true);
     const mixed = {
       parts: [
         { op: 'add' as const, shape: round },

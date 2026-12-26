@@ -19,6 +19,7 @@ import {
   stopFinding,
   useFinding,
   usePhotoStore,
+  useTools,
   withThing,
 } from '@photo/editor';
 import {
@@ -70,9 +71,9 @@ export type Put = {
 export type LiftOn = { step: Step | null; area: Area; cover: CoverOf };
 
 /** What to do with what isn't on a layer yet; left out, it is told by how it was selected. */
-export const useNextLift = create<Partial<Pick<PutDown, 'match' | 'spare'>>>(
-  () => ({}),
-);
+export const useNextLift = create<
+  Partial<Pick<PutDown, 'match' | 'spare' | 'maskDecontaminate'>>
+>(() => ({}));
 
 /** What the tool does with a layer, or with the next. */
 export const modeOf = (step: Step | null, mode: PatchMode): PatchMode =>
@@ -179,6 +180,18 @@ export const matchOf = ({ step, area }: Omit<LiftOn, 'cover'>): number =>
       : numberOf(step, 'match', 100)
     : (useNextLift.getState().match ?? putDownAs(area).match);
 
+/** How much of what was behind it its soft rim loses, %: what is lifted by a selection, as much as that does. */
+export function fringeOf(
+  photo: Photo,
+  { step, area }: Omit<LiftOn, 'cover'>,
+): number {
+  if (step) return numberOf(step, 'maskDecontaminate', 0);
+  const { maskDecontaminate: said } = useNextLift.getState();
+  const gone = useTools.getState().hands[photo.id]?.pieces.length;
+  const selected = gone ? 0 : photo.area?.decontaminate;
+  return said ?? (selected || putDownAs(area).maskDecontaminate);
+}
+
 /** How much more than where it was is filled, in % of the shorter side. */
 export const spareOf = ({ step, area }: Omit<LiftOn, 'cover'>): number =>
   step
@@ -258,6 +271,7 @@ export function liftedAt(
       go: goOf(put, cover, frame),
       leaves: mode === 'move' && !without?.filled,
       match: matchOf(on) / 100,
+      fringe: fringeOf(photo, on),
       ...(without && was
         ? {
             picture: without.off,
@@ -359,7 +373,13 @@ export async function putDown(
         by,
         at: atNow(photoId),
         mode,
-        as: { ...as, match: matchOf(on), spare: spareOf(on), fill },
+        as: {
+          ...as,
+          match: matchOf(on),
+          maskDecontaminate: fringeOf(photo, on),
+          spare: spareOf(on),
+          fill,
+        },
       }),
     );
     if (made) {

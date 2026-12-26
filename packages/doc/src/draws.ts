@@ -46,11 +46,17 @@ export const isPicture = (photo: Layers, step: Step): boolean =>
     layerIs(layerKindOf(each.toolId) ?? '', 'picture'),
   );
 
+/** Whether a patch lifts what is there, to move or copy it. */
+export const isLift = (step: Step): boolean =>
+  step.toolId === 'layer:patch' &&
+  (step.values.mode === 'move' || step.values.mode === 'extend');
+
 /**
  * Whether the color an edge loses (`maskDecontaminate`) is of use on a
  * layer's mask: where it cuts out a thing the layer draws, or the photo
- * itself (a cutout). On an adjustment, whose picture is the photo to its
- * last corner, the thing's color would be drawn along the edge outside it.
+ * itself (a cutout), or what is lifted off it (moved, copied). On an
+ * adjustment, whose picture is the photo to its last corner, the thing's
+ * color would be drawn along the edge outside it.
  */
 export const takesFringe = (photo: Layers, step: Step): boolean =>
-  isThing(photo, step) || layerKindOf(step.toolId) === 'cutout';
+  isThing(photo, step) || layerKindOf(step.toolId) === 'cutout' || isLift(step);

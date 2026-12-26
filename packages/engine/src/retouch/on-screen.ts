@@ -2,6 +2,7 @@ import { type Affine, IDENTITY_AFFINE, invertAffine } from '../core/affine';
 import { paintStrokes } from '../core/paint-strokes';
 import type { Rect, Size, Stroke, ToneMode, ToneRange } from '../core/types';
 import { EDGE, FAINT } from '../layers/heal/reach';
+import { INSIDE, nearColors, recolored } from '../selection/decontaminate';
 import type { EdgeView } from '../selection/edge';
 import { copiedThrough } from './copied-through';
 import {
@@ -58,6 +59,8 @@ export type Lifted = {
   leaves: boolean;
   /** How far its light goes to what is round it, 0–1. */
   match: number;
+  /** How much of what was behind it its soft rim loses, 0–100. */
+  fringe?: number;
   /** The photo it is lifted off there, where the stage shows another: with it put down already. */
   picture?: Cover;
   /** What the photo is without it, where it lies on the stage. */
@@ -224,6 +227,13 @@ export class OnScreen {
     source: Uint8ClampedArray;
     mask: Uint8ClampedArray;
   } | null = null;
+  /** Its soft rim with nothing of what was behind it. */
+  private rim: {
+    of: string;
+    picture: Cover | ImageBitmap | null;
+    cover: Cover;
+    drawn: Cover;
+  } | null = null;
   /** The same at the screen's own pixels, for all the places it is moved to. */
   private sprite: Omit<Sprite, 'x' | 'y'> | null = null;
   /** The photo without it where a layer has it, as the screen has that. */
@@ -260,6 +270,7 @@ export class OnScreen {
     this.full = null;
     this.pale = null;
     this.lift = null;
+    this.rim = null;
     this.sprite = null;
     this.without = null;
     this.hatch = null;
@@ -473,6 +484,7 @@ export class OnScreen {
       before?.cover === cover &&
       a.leaves === b.leaves &&
       a.match === b.match &&
+      a.fringe === b.fringe &&
       a.picture === b.picture &&
       a.cleared?.picture === b.cleared?.picture &&
       JSON.stringify([a.cleared?.boxes, before.under]) ===
@@ -499,10 +511,13 @@ export class OnScreen {
   /** The photo something is lifted off, through where it goes. */
   private drawThrough(
     context: OffscreenCanvasRenderingContext2D,
-    { go, picture }: Lifted,
+    cover: Cover,
+    look: Lifted,
     laid = true,
   ) {
     const { view, base } = this.scene;
+    const { go, picture } = look;
+    const rim = this.rimOf(cover, look);
     context.save();
     context.transform(...onScreenAffine(go, view));
     if (picture) {
@@ -512,7 +527,61 @@ export class OnScreen {
       this.drawPicture(context, base);
       if (laid && this.over) context.drawImage(this.over.canvas, 0, 0);
     }
+    if (rim) {
+      if (!picture) context.translate(view.left, view.top);
+      this.drawCover(context, rim);
+    }
     context.restore();
+  }
+
+  /**
+   * The soft rim of what is lifted, in the color inside it as the layer has
+   * it (`recolored`): laid over the photo it is lifted off. Made once for a
+   * view; none for one much larger than the screen.
+   */
+  private rimOf(cover: Cover, look: Lifted): Cover | null {
+    const { view, base, size } = this.scene;
+    const { fringe = 0 } = look;
+    if (!fringe) return null;
+    const box = wholeRound(this.coverBox(cover));
+    if (box.width * box.height > LARGEST) return null;
+    const picture = look.picture ?? base;
+    const of = JSON.stringify([view.scaleX, fringe, this.laid.length]);
+    const { rim } = this;
+    if (rim?.of !== of || rim.picture !== picture || rim.cover !== cover) {
+      const { canvas, context } = desk(box.width, box.height, true);
+      const read = () => context.getImageData(0, 0, box.width, box.height);
+      const still = { ...look, go: IDENTITY_AFFINE, fringe: 0 };
+      context.translate(-box.x, -box.y);
+      this.drawCovered(context, cover, IDENTITY_AFFINE);
+      const covered = read().data;
+      const alpha = new Uint8Array(box.width * box.height);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = covered[i * 4 + 3];
+      context.clearRect(box.x, box.y, box.width, box.height);
+      this.drawThrough(context, cover, still);
+      const pixels = read();
+      const { data } = pixels;
+      const short = Math.min(
+        size.width * view.scaleX,
+        size.height * view.scaleY,
+      );
+      const near = nearColors(data, alpha, box.width, box.height, short);
+      recolored(data, alpha, near, fringe);
+      // The rim alone: what is inside it stays the photo's own.
+      for (let i = 0; i < alpha.length; i++) {
+        if (!alpha[i] || alpha[i] >= INSIDE) data[i * 4 + 3] = 0;
+      }
+      context.putImageData(pixels, 0, 0);
+      const on = {
+        x: (box.x - view.left) / view.scaleX / size.width,
+        y: (box.y - view.top) / view.scaleY / size.height,
+        width: box.width / view.scaleX / size.width,
+        height: box.height / view.scaleY / size.height,
+      };
+      this.rim = { of, picture, cover, drawn: { canvas, box: on } };
+      return this.rim.drawn;
+    }
+    return rim.drawn;
   }
 
   /** What covers it, through where it goes. */
@@ -549,6 +618,7 @@ export class OnScreen {
       view.scaleX,
       this.laid.length,
       look.match > 0,
+      look.fringe,
     ]);
     const picture = look.picture ?? base;
     const { sprite } = this;
@@ -562,7 +632,7 @@ export class OnScreen {
     const lit = look.match > 0;
     const { canvas, context } = desk(box.width, box.height, lit);
     context.translate(-box.x, -box.y);
-    this.drawThrough(context, look);
+    this.drawThrough(context, cover, look);
     context.globalCompositeOperation = 'destination-in';
     this.drawCovered(context, cover, look.go);
     const pixels = lit
@@ -601,13 +671,13 @@ export class OnScreen {
     context.clearRect(x, y, width, height);
     if (sprite) context.drawImage(sprite.photo, sprite.x, sprite.y);
     else {
-      this.drawThrough(context, look);
+      this.drawThrough(context, cover, look);
       if (look.match > 0) {
         const { box, light: by } = light();
         layLight(context, lightCanvases(by), box, part);
         // Clear stays clear.
         context.globalCompositeOperation = 'destination-in';
-        this.drawThrough(context, look, false);
+        this.drawThrough(context, cover, look, false);
       }
       context.globalCompositeOperation = 'destination-in';
       this.drawCovered(context, cover, look.go);
@@ -638,7 +708,7 @@ export class OnScreen {
         of,
         picture,
         cover,
-        source: small.read((context) => this.drawThrough(context, look)),
+        source: small.read((context) => this.drawThrough(context, cover, look)),
         mask: covered(look.go),
       };
     }

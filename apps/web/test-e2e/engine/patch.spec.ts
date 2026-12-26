@@ -185,6 +185,81 @@ test('a thing selected to its edge takes nothing of what was round it along', as
   }
 });
 
+test('a thing as soft as its picture has it loses what was behind its rim', async ({
+  page,
+}) => {
+  // A red ball fading into white over 8 px, and dark blue to the left.
+  const [W, H, R] = [400, 200, 30];
+  const [RED, BLUE] = [
+    [200, 30, 30],
+    [10, 10, 110],
+  ];
+  await start(page);
+  await openImage(page, {
+    name: 'soft.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(W, H, (x, y) => {
+      if (x < 200) return BLUE as [number, number, number];
+      const out = (Math.hypot(x - 300, y - 100) - R) / 8 + 0.5;
+      const share = Math.min(1, Math.max(0, out));
+      return RED.map((v) => Math.round(v + (255 - v) * share)) as [
+        number,
+        number,
+        number,
+      ];
+    }),
+  });
+  const mask = {
+    kind: 'radial',
+    rect: {
+      x: (300.5 - R - 4) / W,
+      y: (100.5 - R - 4) / H,
+      width: (2 * R + 8) / W,
+      height: (2 * R + 8) / H,
+    },
+    feather: (100 * 8) / (R + 4),
+  };
+  const { stepId } = await addLayer(page, 'layer:patch', {
+    mode: 'extend',
+    adapt: 'heal',
+    match: 0,
+    byX: -100,
+    byY: 0,
+    mask: 'area',
+    maskSelection: {
+      parts: [{ op: 'add', shape: mask }],
+      feather: 0,
+      invert: false,
+    },
+  });
+  /** The most green anywhere on it: of red and blue there is 30. */
+  const most = async () => {
+    const colors = await colorsAt(
+      page,
+      Array.from({ length: 80 }, (_, i): [number, number] => {
+        const r = R - 6 + (i % 10) * 1.4;
+        const turn = (i / 80) * 2 * Math.PI;
+        return [
+          (100.5 + r * Math.cos(turn)) / W,
+          (100.5 + r * Math.sin(turn)) / H,
+        ];
+      }),
+    );
+    return Math.max(...colors.map(([, green]) => green));
+  };
+  // As it is, some of its rim is the white it was on.
+  const before = await most();
+  expect(before).toBeGreaterThan(60);
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId,
+    values: { maskDecontaminate: 100 },
+    props: null,
+  });
+  const after = await most();
+  expect(after - 30, `${before} → ${after}`).toBeLessThan((before - 30) / 2);
+});
+
 test('put down larger and turned, it stays on its pixels under a crop, a quarter turn, a level and a mirror', async ({
   page,
 }) => {

@@ -121,12 +121,13 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
               height: z.number().min(-1000).max(1000).optional(),
               angle: z.number().min(-360).max(360).optional(),
               light: z.number().min(0).max(100).optional(),
+              fringe: z.number().min(0).max(100).optional(),
               fill: z.enum(['model', 'texture']).optional(),
               margin: z.number().min(0).max(100).optional(),
             })
             .nullish()
             .describe(
-              'move, extend: how it is put down: larger (%, − flips), turned (° clockwise), how far its light goes to what is round it (left out: 0 for a thing found, 100 for an outline drawn round it); move: what fills where it was (model: the remove model) and how much more round it, % of the short side (1.2). set_values changes them after (byX, scaleX, turn, match, fill, spare); it is filled once.',
+              'move, extend: how it is put down: larger (%, − flips), turned (° clockwise), how far its light goes to what is round it (left out: 0 for a thing found, 100 for an outline drawn round it), how much of the old background its soft edge loses (100 for a thing found); move: what fills where it was (model: the remove model) and how much more round it, % of the short side (1.2). set_values changes them after (byX, scaleX, turn, match, maskDecontaminate, fill, spare); it is filled once.',
             ),
           stepId: z
             .string()
@@ -397,7 +398,10 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
                     on: at(photo),
                     mode: way.values?.mode as PatchMode,
                     plane: edges ?? undefined,
-                    as: put ? putDown(put) : undefined,
+                    as: {
+                      ...(box || given.length ? {} : cleaned(photo)),
+                      ...(put ? putDown(put) : {}),
+                    },
                   },
                   seen,
                   others,
@@ -416,6 +420,7 @@ type Put = {
   height?: number;
   angle?: number;
   light?: number;
+  fringe?: number;
   fill?: EraseBy;
   margin?: number;
 };
@@ -426,14 +431,25 @@ const putDown = ({
   height: scaleY,
   angle: turn,
   light: match,
+  fringe: maskDecontaminate,
   fill,
   margin: spare,
 }: Put): Partial<PutDown> =>
   Object.fromEntries(
-    Object.entries({ scaleX, scaleY, turn, match, fill, spare }).filter(
-      ([, value]) => value !== undefined,
-    ),
+    Object.entries({
+      scaleX,
+      scaleY,
+      turn,
+      match,
+      maskDecontaminate,
+      fill,
+      spare,
+    }).filter(([, value]) => value !== undefined),
   );
+
+/** What the edge of what is selected loses of its old color goes with it, moved. */
+const cleaned = ({ area }: PhotoDocument): Partial<PutDown> =>
+  area?.decontaminate ? { maskDecontaminate: area.decontaminate } : {};
 
 const rectOf = ([x, y, width, height]: number[]): AreaShape => ({
   kind: 'rect',
