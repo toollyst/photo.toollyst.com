@@ -33,6 +33,7 @@ export {
   canBake,
   commitFlow,
   cropGroundOf,
+  drawnFirst,
   duplicatePhoto,
   type FlowOutcome,
   failureIn,

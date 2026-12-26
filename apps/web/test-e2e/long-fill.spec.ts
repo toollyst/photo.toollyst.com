@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 
-import { largeScene, steps, toolIds } from './add-sheet';
+import { largeScene, type Row, steps, toolIds } from './add-sheet';
 import { keepStage, offBy, pill } from './detail';
-import { addLayer, box, call } from './engine/agent';
+import { addLayer, box, call, exported, pasteFile } from './engine/agent';
+import { openFromDisk } from './engine/on-disk';
 import { expect, openWithPicker, test, ui } from './fixtures';
 
 /*
@@ -76,4 +77,71 @@ test('worked out again, Stop turns the fill off and keeps it', async ({
   const rows = await steps(page);
   expect(rows.map(({ toolId }) => toolId)).toEqual(['layer:inpaint']);
   expect(rows[0].hidden).toBe(true);
+});
+
+test.describe('on a disk', () => {
+  test.use({ diskProfile: true });
+
+  /** Stops the fill as it is worked out anew: off, with all it is set to. */
+  async function stopped(page: Page, was: Row) {
+    await expect(pill(page)).toContainText('Filling the area', {
+      timeout: 30_000,
+    });
+    await pill(page).getByRole('button', { name: 'Stop' }).click();
+    await expect(pill(page)).toHaveCount(0, { timeout: 500 });
+    const rows = await steps(page);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].toolId).toBe('layer:inpaint');
+    expect(rows[0].hidden).toBe(true);
+    expect(rows[0].values).toEqual(was.values);
+  }
+
+  test('in the work opened again, its project file and a copy, Stop turns the fill off and keeps it', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await page.goto('/');
+    await openFromDisk(page, await largeScene(page));
+    await expect(ui(page).stage).toBeVisible();
+    await addLayer(page, 'layer:inpaint', {
+      fill: 'texture',
+      sample: 'all',
+      mask: 'rect',
+      maskArea: box(0.4, 0.4, 0.15, 0.15),
+      maskFeather: 3,
+    });
+    await idle(page);
+    const [was] = await steps(page);
+    expect(was.hidden).toBeFalsy();
+    const project = await exported(page, { format: 'project' });
+    // Kept once it rests, then the address opens it again.
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.waitForFunction(() => '__photoE2E' in window);
+    await stopped(page, was);
+    // Off is how the work is kept.
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.waitForFunction(() => '__photoE2E' in window);
+    await expect(ui(page).stage).toBeVisible();
+    await idle(page);
+    const [kept] = await steps(page);
+    expect(kept.hidden).toBe(true);
+    expect(kept.values).toEqual(was.values);
+
+    await call(page, 'close_photo', { photoId: null });
+    await pasteFile(page, {
+      name: 'fill.toollyst',
+      mimeType: '',
+      buffer: project.bytes,
+    });
+    await stopped(page, was);
+    await call(page, 'set_hidden', {
+      photoId: null,
+      id: (await steps(page))[0].stepId,
+      hidden: false,
+    });
+    await call(page, 'duplicate_photo', { photoId: null });
+    await stopped(page, was);
+  });
 });

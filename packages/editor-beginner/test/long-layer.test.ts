@@ -23,7 +23,13 @@ const fill = {
   enabled: true,
 };
 
-/** The fill put in as an edit, and at work on the photo itself. */
+/** The fill is at work on the photo itself. */
+const atWork = () =>
+  usePhotoStore.setState({
+    progress: { p: { done: 3, total: 100, step: 'fill' } },
+  });
+
+/** The fill put in as an edit, and at work. */
 function filling() {
   store().edit('p', (photo) => ({
     label: 'Erase selection',
@@ -31,22 +37,28 @@ function filling() {
     selection: photo.selection,
     result: undefined,
   }));
-  usePhotoStore.setState({
-    progress: { p: { done: 3, total: 100, step: 'fill' } },
-  });
+  atWork();
 }
 
 /** The fill has been drawn once: its picture is there. */
 const drawn = () =>
-  usePhotoStore.setState((s) => ({
-    results: {
-      ...s.results,
-      p: { ...s.results.p, steps: { fill: { width: 100, height: 100 } } },
-    } as unknown as typeof s.results,
-  }));
+  store().setStepResults(
+    'p',
+    {
+      fill: {
+        width: 100,
+        height: 100,
+        thumbUrl: '',
+        passthrough: false,
+        summary: '',
+        chain: 'fill',
+      },
+    },
+    [],
+  );
 
-beforeEach(() => {
-  usePhotoStore.setState({ photos: {}, order: [], tabs: [], results: {} });
+/** The photo opens in the window, with the layers it has. */
+const opens = (steps: (typeof fill)[] = []) =>
   store().addPhotos([
     {
       id: 'p',
@@ -61,13 +73,17 @@ beforeEach(() => {
         type: 'image/png',
         size: 0,
       },
-      steps: [],
+      steps,
       groups: {},
       selection: { kind: 'output' },
       createdAt: 0,
       updatedAt: 0,
     },
   ]);
+
+beforeEach(() => {
+  store().removePhoto('p');
+  opens();
 });
 
 test('a fill stopped while it is first drawn leaves the photo as it was', () => {
@@ -106,6 +122,43 @@ test('one worked out again is turned off, all it is set to kept', () => {
   expect(steps()).toHaveLength(1);
   expect(steps()[0].enabled).toBe(false);
   expect(steps()[0].values.seed).toBe(2);
+});
+
+test('one a work opened again has is turned off, though this window never drew it', () => {
+  store().removePhoto('p');
+  opens([fill]);
+  atWork();
+  stopLongLayer('p');
+  expect(steps()).toEqual([{ ...fill, enabled: false }]);
+});
+
+test('one closed before it was drawn, and opened again, is turned off', () => {
+  filling();
+  store().removePhoto('p');
+  opens([fill]);
+  atWork();
+  stopLongLayer('p');
+  expect(steps()).toEqual([{ ...fill, enabled: false }]);
+});
+
+test('one removed and brought back is turned off', () => {
+  filling();
+  drawn();
+  store().edit('p', (photo) => removeStep(photo, 0));
+  store().undo('p');
+  atWork();
+  stopLongLayer('p');
+  expect(steps()).toEqual([{ ...fill, enabled: false }]);
+});
+
+test('one undone and done again is turned off', () => {
+  filling();
+  drawn();
+  store().undo('p');
+  store().redo('p');
+  atWork();
+  stopLongLayer('p');
+  expect(steps()).toEqual([{ ...fill, enabled: false }]);
 });
 
 test('nothing at work is nothing to stop', () => {

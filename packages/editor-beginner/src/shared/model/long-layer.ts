@@ -5,7 +5,12 @@ import {
   toggleStep,
   turnOffAll,
 } from '@photo/doc';
-import { historyOf, usePhotoStore, useProposalDrawing } from '@photo/editor';
+import {
+  drawnFirst,
+  historyOf,
+  usePhotoStore,
+  useProposalDrawing,
+} from '@photo/editor';
 
 import { triedHeld } from './held';
 
@@ -57,18 +62,19 @@ const stopDenoise = (photoId: string) =>
 /**
  * Stops the long layer at work. One drawn for the first time (a fill just
  * made) goes: the photo is as it was before it was asked for. One worked
- * out again is turned off, all it is set to kept.
+ * out again (its values changed, the photo opened again) is turned off, all
+ * it is set to kept.
  */
 export function stopLongLayer(photoId: string) {
   const store = usePhotoStore.getState();
-  const { photos, progress, results } = store;
+  const { photos, progress } = store;
   const photo = photos[photoId];
   const index =
     photo?.steps.findIndex(({ id }) => id === progress[photoId]?.step) ?? -1;
   const step = photo?.steps[index];
   if (!step) return;
   if (step.toolId === DENOISE_TOOL) return stopDenoise(photoId);
-  if (results[photoId]?.steps[step.id]) {
+  if (!drawnFirst(photoId, step.id)) {
     return store.edit(photoId, (now) => toggleStep(now, index));
   }
   const last = historyOf(store, photoId).undo.at(-1);

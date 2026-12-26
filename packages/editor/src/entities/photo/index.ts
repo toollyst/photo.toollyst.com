@@ -145,6 +145,7 @@ export {
   withCameraData,
 } from './model/camera-data';
 export { type Drag, inDrag } from './model/drag';
+export { drawnFirst } from './model/first-drawing';
 export { setPhotoInfo, setPhotoSnapshots } from './model/library';
 export { stepIsOf } from './model/made-from';
 export { editedSinceOpen } from './model/opened';

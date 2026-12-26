@@ -61,6 +61,7 @@ import { forgetAssets, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
 import { forgetCameraData } from './camera-data';
 import { type Drag, dragOn } from './drag';
+import { forgetDrawn, noteAdded, noteDrawn } from './first-drawing';
 import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
@@ -499,6 +500,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     });
     // Only the area changed: the picture is the same.
     if (stepsSame) return edit.result;
+    noteAdded(photoId, photo.steps, updated.steps);
     pruneResults(photoId, updated.steps);
     schedulePipeline(
       photoId,
@@ -788,6 +790,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       forgetCameraData(photoId);
       forgetPhotoOrigin(photoId);
       forgetOpened(photoId);
+      forgetDrawn(photoId);
       forgetHand(photoId);
     },
 
@@ -1009,7 +1012,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       }),
 
-    setStepResults: (photoId, steps, donePreviews) =>
+    setStepResults: (photoId, steps, donePreviews) => {
+      noteDrawn(photoId, Object.keys(steps));
       set((state) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         for (const stepId of Object.keys(steps)) {
@@ -1031,7 +1035,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             },
           },
         };
-      }),
+      });
+    },
 
     setStepPreview: (photoId, stepId, preview) =>
       set((state) => {
