@@ -234,7 +234,7 @@ test('in a narrow window the scene’s words and buttons run into none of each o
   await agent.close();
 });
 
-test('Escape closes the scene and leaves what is painted; the next one drops it', async ({
+test('Escape closes the scene and leaves what is painted; the next one puts the tool down', async ({
   launch,
 }) => {
   const { page } = await launch();
@@ -247,9 +247,18 @@ test('Escape closes the scene and leaves what is painted; the next one drops it'
   // The waiting screen fades slowly in a window out of sight, over the photo.
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
+  // The eraser, what is painted waiting for its button.
   await page.keyboard.press('j');
-  const handles = page.getByTestId('brush-handles');
-  await expect(handles).toBeVisible();
+  const eraser = page.locator('[data-retouch-stage]');
+  await expect(eraser).toBeVisible();
+  await page.locator('[data-erase-gathers]').click();
+  const waits = async (count: number) => {
+    const strokes = page.locator('canvas[data-strokes-over]');
+    if (!count) await expect(strokes).toHaveCount(0);
+    else {
+      await expect(strokes).toHaveAttribute('data-strokes-over', `${count}`);
+    }
+  };
   const photo = await boxOf(
     page.getByRole('region', { name: 'Photo' }).first(),
   );
@@ -262,18 +271,19 @@ test('Escape closes the scene and leaves what is painted; the next one drops it'
     await page.mouse.up();
   };
   await stroke(photo.height * 0.3);
-  await expect(handles).toHaveAttribute('data-strokes', '1');
+  await waits(1);
   await stroke(photo.height * 0.6);
-  await expect(handles).toHaveAttribute('data-strokes', '2');
+  await waits(2);
 
   await agent.callTool('add_layer', add);
   await expect(review(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(scene(page)).toHaveCount(0);
-  await expect(handles).toHaveAttribute('data-strokes', '2');
+  await waits(2);
+  // Put down with no model here to fill them: they go, and it says so.
   await page.keyboard.press('Escape');
-  await expect(handles).toHaveAttribute('data-strokes', '0');
-  await page.keyboard.press('Escape');
-  await expect(handles).toHaveCount(0);
+  await expect(eraser).toHaveCount(0);
+  await waits(0);
+  await expect(page.getByText('Nothing was erased')).toBeVisible();
   await agent.close();
 });

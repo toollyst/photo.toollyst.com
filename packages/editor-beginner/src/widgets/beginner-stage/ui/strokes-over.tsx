@@ -180,7 +180,7 @@ export function StrokesOver({
       aria-hidden="true"
       className={cn(
         'pointer-events-none absolute inset-0',
-        away && 'invisible',
+        (away || !some) && 'invisible',
       )}
       style={coverStyle(cover)}
     >

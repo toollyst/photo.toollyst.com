@@ -3,7 +3,27 @@
 import { cn } from '@photo/editor';
 import { Slider } from '@photo/ui/components/slider';
 import { NumberInput } from '@photo/ui-fields';
-import { useLayoutEffect, useRef } from 'react';
+import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
+
+const WAYS: Readonly<Record<string, 1 | -1 | undefined>> = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+};
+
+/**
+ * What an arrow key on a slider changes its value by: one, with ⇧ ten, not
+ * a place along it, which may be less than the value has. Taken from the
+ * slider when it is one; 0 for any other key.
+ */
+export function arrowStep(event: KeyboardEvent): number {
+  const way = WAYS[event.key];
+  if (!way || event.altKey || event.metaKey || event.ctrlKey) return 0;
+  event.preventDefault();
+  event.stopPropagation();
+  return way * (event.shiftKey ? 10 : 1);
+}
 
 /** Places along a slider, each way from its start: finer than any screen shows it. */
 const PLACES = 1000;
@@ -93,17 +113,9 @@ export function ValueLine({
           window.addEventListener('pointercancel', end, true);
         }}
         onKeyDownCapture={(event) => {
-          const way = {
-            ArrowRight: 1,
-            ArrowUp: 1,
-            ArrowLeft: -1,
-            ArrowDown: -1,
-          }[event.key];
-          if (!way || event.altKey || event.metaKey || event.ctrlKey) return;
-          event.preventDefault();
-          event.stopPropagation();
-          const next = Math.round(value) + way * (event.shiftKey ? 10 : 1);
-          onChange(Math.min(most, Math.max(least, next)));
+          const by = arrowStep(event);
+          if (!by) return;
+          onChange(Math.min(most, Math.max(least, Math.round(value) + by)));
         }}
         onValueChange={(next) => {
           const place = Array.isArray(next) ? next[0] : Number(next);

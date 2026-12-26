@@ -229,6 +229,10 @@ export async function drawnNow(page: Page) {
   await expect(stageOf(page)).toHaveAttribute('aria-busy', 'false', {
     timeout: 45_000,
   });
+  // The picture before is under it until it is on its canvas.
+  await expect(
+    stageOf(page).locator('[data-stage-now] canvas[aria-hidden="true"]'),
+  ).toHaveCount(0);
   await settle(page);
 }
 

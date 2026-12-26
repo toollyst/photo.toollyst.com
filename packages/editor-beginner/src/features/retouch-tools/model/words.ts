@@ -15,6 +15,14 @@ export const OUTSIDE = [
   ),
 ] as const;
 
+/** The eraser was put down with no model to fill what was painted. */
+export const NO_MODEL = [
+  msg('Nothing was erased'),
+  msg(
+    'The model that fills the gap isn’t on this device yet. Take Erase to get it.',
+  ),
+] as const;
+
 /** More of the photo than the rest of it can fill. */
 export const TOO_WIDE = [
   msg('That is more than half of the photo'),

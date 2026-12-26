@@ -298,6 +298,9 @@ export const editorPhoto: Messages = {
     '가운데는 같은 곳이고 변은 수평 그대로입니다. 덮을 곳을 덮고 있는지 보세요.',
   // What is done with a selection.
   'That is more than half of the photo': '사진의 절반이 넘습니다',
+  'Nothing was erased': '지우지 않았습니다',
+  'The model that fills the gap isn’t on this device yet. Take Erase to get it.':
+    '빈자리를 채우는 모델이 아직 이 기기에 없습니다. 지우기를 쥐면 받을 수 있습니다.',
   'What is erased is filled from the rest of it. Remove the background, or fill it with a color.':
     '지운 자리는 남은 사진으로 채웁니다. 배경을 지우거나 색으로 채우세요.',
   'This layer shows by how light another one is, so a part of it can’t be hidden.':

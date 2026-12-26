@@ -39,7 +39,7 @@ export const PLACES = {
   1: 'the photo’s own values and their reset',
   2: 'Crop’s six ratios, turn, flip, straightening and frame',
   3: 'the person cut out, and the background brought back',
-  4: 'Erase: painting, its size, starting over and Done',
+  4: 'Erase: painting, its size, an undo and Done',
   5: 'a text’s words, fonts, colors and looks',
   6: 'a shape’s kind, fills and outline',
   7: 'the brush taken and put down, its color and size',
@@ -206,33 +206,27 @@ const CHECKS: Record<Place, Check> = {
       .click();
     await expect.poll(() => toolIds(page)).toEqual([]);
   },
-  4: async (page) => {
+  4: async (page, phone) => {
     await takePhotoTool(page, 'Erase');
     const { selectionBar } = ui(page);
     await expect(selectionBar).toHaveAttribute('data-bar', 'erase');
-    const strokes = (count: number) =>
-      expect(page.getByTestId('brush-handles')).toHaveAttribute(
-        'data-strokes',
-        String(count),
-      );
+    // Its places are finer or wider than a pixel: the keys go by pixels.
     const size = selectionBar.getByRole('slider');
-    const before = Number(await size.inputValue());
+    const px = async () =>
+      Number.parseInt((await size.getAttribute('aria-valuetext')) ?? '', 10);
+    const before = await px();
     await size.focus();
     await page.keyboard.press('ArrowRight');
-    await expect(size).toHaveValue(String(before + 1));
+    await expect.poll(px).toBe(before + 1);
+    // Filled in once the hand rests; back with an undo.
     await dragOn(page, [0.3, 0.3], [0.5, 0.4]);
-    await strokes(1);
-    await selectionBar.getByRole('button', { name: 'Start over' }).click();
-    await strokes(0);
-    await dragOn(page, [0.3, 0.3], [0.5, 0.4]);
-    await strokes(1);
-    await selectionBar.getByRole('button', { name: 'Done' }).click();
-    await expect(page.locator('[data-bar="erase"]')).toHaveCount(0);
-    await expect
-      .poll(async () => (await toolIds(page)).length)
-      .toBeGreaterThan(0);
+    await expect.poll(() => toolIds(page)).toEqual(['layer:inpaint']);
     await undo(page);
     await expect.poll(() => toolIds(page)).toEqual([]);
+    if (phone) {
+      await selectionBar.getByRole('button', { name: 'Done' }).click();
+    } else await page.keyboard.press('Escape');
+    await expect(page.locator('[data-bar="erase"]')).toHaveCount(0);
   },
   5: async (page) => {
     await put(page, 'layer:text', { text: 'Hello', position: 'free' });

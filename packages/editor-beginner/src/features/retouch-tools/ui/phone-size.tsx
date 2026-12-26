@@ -10,6 +10,7 @@ import {
   setPxBrush,
   usePxBrush,
 } from '../../../shared/model/px-brush';
+import { arrowStep } from '../../../shared/ui/px-slider';
 import type { BrushTool } from '../model/settings';
 
 const PLACES = 1000;
@@ -32,6 +33,10 @@ export function PhoneSize({ photo, tool }: { photo: Photo; tool: BrushTool }) {
         min={0}
         max={PLACES}
         value={[Math.round(brushToSlider(size) * PLACES)]}
+        onKeyDownCapture={(event) => {
+          const by = arrowStep(event);
+          if (by) setPxBrush(tool, size + by);
+        }}
         onValueChange={(next) =>
           setPxBrush(
             tool,

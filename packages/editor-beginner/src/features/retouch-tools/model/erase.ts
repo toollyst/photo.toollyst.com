@@ -52,7 +52,7 @@ import { atNow } from './aim';
 import { sayNothingThere } from './paint';
 import { ERASE, gathers, useRetouch } from './settings';
 import { showFirst } from './show';
-import { OUTSIDE, TOO_WIDE } from './words';
+import { NO_MODEL, OUTSIDE, TOO_WIDE } from './words';
 
 /*
  * Erasing with a brush. Strokes one after another are one thing to erase:
@@ -241,7 +241,11 @@ async function go(photoId: string, all: boolean) {
     if (!items || !photoOf(photoId)) return;
     const fills = !items[0].back && fillByNow(photoId) === 'model';
     if (fills && !(await modelsHere(itemsOf('erase')))) {
-      void withThing(photoId, 'erase', () => void run(photoId));
+      // Asked for where its options are; put down, there is nowhere to.
+      if (heldTool(photoId) !== ERASE) {
+        dropLeft(photoId);
+        say(...NO_MODEL);
+      } else void withThing(photoId, 'erase', () => void run(photoId));
       return;
     }
     // Some may be taken back meanwhile.
@@ -319,14 +323,19 @@ onErasingSeen((photoId) => {
   if (!isErasing(photoId)) void run(photoId);
 });
 
-// Stopped: what waited for it goes too.
-onErasingStopped((photoId) => {
-  holdRest(photoId);
+/** What the tool left to be filled as it was put down is not wanted any more. */
+function dropLeft(photoId: string) {
   cameStrokes(
     photoId,
     (left.get(photoId) ?? []).map(({ shown }) => shown),
   );
   left.delete(photoId);
+}
+
+// Stopped: what waited for it goes too.
+onErasingStopped((photoId) => {
+  holdRest(photoId);
+  dropLeft(photoId);
   if (!gathers() && heldTool(photoId) === ERASE) dropPieces(photoId);
 });
 
