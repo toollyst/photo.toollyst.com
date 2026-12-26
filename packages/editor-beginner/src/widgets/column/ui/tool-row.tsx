@@ -38,15 +38,17 @@ export function ToolRow({
   const last = useTools((s) => s.last);
   const { target } = useTarget(photo);
   // What moves the selection itself stands last, where a selection is what
-  // is worked on.
-  // So does the mask of the layer, where that is.
+  // is worked on or drawn, over a layer selected too; elsewhere the mask of
+  // the layer does.
   const hold = useMaskHeld(photoId);
   const fifth =
-    hold || (target.kind === 'step' && maskTarget(photo))
+    hold || held === MASK_TOOL
       ? MASK_TOOL
       : target.kind === 'area' || toolOf(held)?.group === 'area'
         ? TRANSFORM_TOOL
-        : null;
+        : target.kind === 'step' && maskTarget(photo)
+          ? MASK_TOOL
+          : null;
   const onArea = toolsIn('area').filter(({ id }) => id === fifth);
   return (
     <div
