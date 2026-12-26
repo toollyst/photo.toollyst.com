@@ -1,7 +1,14 @@
+import { type Area, isAreaKept } from '../core/area';
+import type { Size } from '../core/types';
 import { paintedBuffers } from '../selection/edging/handed';
+import { seenWhole, wholeView } from '../selection/edging/views';
+import { answeringOf, askerFor } from './answering';
+import { type AreaSources, areaAlpha } from './area';
 import { areaEdgeOf, areaMaskBytes } from './bake';
+import { letGoOf } from './cache';
+import { createCanvas } from './canvas';
 import type { AreaJob, KnownEdge, MaskBytes, PaintedEdge } from './protocol';
-import type { PhotoState } from './state';
+import type { PhotoState, Work } from './state';
 
 /*
  * Worker only. An area selection over its photo as bytes, no file of it
@@ -26,17 +33,63 @@ function asked(photoId: string, of: string | undefined, id: number) {
 export const leaveArea = (photoId: string, of: string) =>
   wanted.delete(`${of} ${photoId}`);
 
-const working = (photo: PhotoState) => ({
+/** What a photo keeps of models' answers is found, for what is under what is asked for too. */
+const working = (photo: PhotoState, answers = answeringOf(photo)): Work => ({
   live: () => !photo.dropped,
   status: () => {},
+  answers,
 });
+
+/** A small picture of a mask, drawn that small where it looks at nothing of the picture: a list has one for each layer. */
+async function smallBytes(
+  photo: PhotoState,
+  area: AreaJob,
+  { step, ...small }: Size & { step: string },
+): Promise<MaskBytes> {
+  if (isAreaKept(area as Area)) {
+    const [canvas] = createCanvas(small.width, small.height);
+    const clear = canvas.transferToImageBitmap();
+    try {
+      const { data } = await areaAlpha(area, clear, BLIND);
+      return { ...small, data: data as MaskBytes['data'] };
+    } finally {
+      letGoOf(clear);
+    }
+  }
+  // Nor is a model asked for what is under it.
+  const answers = { ...answeringOf(photo), keptOnly: {} };
+  const made = await areaMaskBytes(photo, area, working(photo, answers), {
+    live: () => !photo.dropped,
+    asker: { ...askerFor(photo, step), answers },
+  });
+  const { data } = seenWhole(made.data, made, wholeView(made, small));
+  return { ...small, data };
+}
+
+/** What a mask of its own shapes and pixels alone never asks. */
+const BLIND: AreaSources = {
+  layer: async () => null,
+  under: () => Promise.reject(new Error('This mask looks at nothing.')),
+  status: () => {},
+};
 
 export async function areaBytes(
   photo: PhotoState,
   area: AreaJob,
-  { photoId, of, id }: { photoId: string; of?: string; id: number },
+  {
+    photoId,
+    of,
+    id,
+    small,
+  }: {
+    photoId: string;
+    of?: string;
+    id: number;
+    small?: Size & { step: string };
+  },
   finding: (found: number, of: number) => void,
 ): Promise<MaskBytes> {
+  if (small) return smallBytes(photo, area, small);
   const latest = asked(photoId, of, id);
   const made = await areaMaskBytes(photo, area, working(photo), {
     live: () => !photo.dropped && latest(),

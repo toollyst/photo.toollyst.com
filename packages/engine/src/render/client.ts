@@ -963,16 +963,19 @@ export const renderEngine = {
     area: AreaJob,
     {
       of,
+      small,
       finding,
     }: {
       /** Who asks for it again and again: a later one of the same leaves the one before. */
       of?: string;
+      /** How large it is to be, for a small picture of a layer's (`step`) mask: no model is asked for it, and it fails without what one said for that layer. */
+      small?: Size & { step: string };
       /** Hears how many strokes on its edge were found again, of how many. */
       finding?: (found: number, of: number) => void;
     } = {},
   ) =>
     ask<MaskBytes>(
-      (id) => ({ type: 'area-mask', id, photoId, area, of }),
+      (id) => ({ type: 'area-mask', id, photoId, area, of, small }),
       [],
       finding &&
         ((message) => {

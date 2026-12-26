@@ -7,8 +7,11 @@ import {
   jobOf,
   liveMaskFromSelection,
   liveMaskOf,
+  maskNow,
+  maskRows,
   maskShape,
   modifyMask,
+  type PhotoDocument,
   removeGroup,
   resizeCanvas,
   selectArea,
@@ -30,6 +33,13 @@ const SHADOWS: AreaShape = {
   upTo: 'somewhere',
 };
 
+/** The parts of a layer's mask as its list has them, whatever kind of mask it is kept as. */
+function rowsOf(photo: PhotoDocument, id: string) {
+  const mask = maskNow(photo, id);
+  if (!mask || mask === 'brightness') throw new Error('No parts.');
+  return maskRows(mask);
+}
+
 describe('live masks', () => {
   const brighter = layered(EMPTY, 'layer:adjust', {
     values: { exposure: 1, mask: 'rect', maskFeather: 10, maskInvert: true },
@@ -37,11 +47,11 @@ describe('live masks', () => {
 
   it('builds a mask of parts: added, taken away, intersected', () => {
     const { photo, id } = brighter;
-    const first = maskShape(photo, id, RADIAL, 'add');
-    expect(first?.label).toBe('Add to mask');
+    const first = maskShape(photo, id, RADIAL, 'replace');
+    expect(first?.label).toBe('Mask');
     const one = after(photo, first);
     const step = one.steps.find((each) => each.id === id);
-    // Another kind's soft edge and inversion go.
+    // What it had goes, its soft edge and inversion too.
     expect(step?.values).toMatchObject({
       mask: 'area',
       maskFeather: 0,
@@ -59,21 +69,19 @@ describe('live masks', () => {
     expect(liveMaskOf(replaced, id)?.parts).toHaveLength(1);
   });
 
-  it('keeps another layer’s shape, following it; refuses its own, one not there, a missing layer, and taking from no mask (RT-44)', () => {
+  it('keeps another layer’s shape, following it; refuses its own, one not there, and a missing layer (RT-44)', () => {
     const { photo, id } = brighter;
     const logo = layered(photo, 'layer:shape');
     const one = after(
       logo.photo,
-      maskShape(logo.photo, id, { kind: 'layer', id: logo.id }),
+      maskShape(logo.photo, id, { kind: 'layer', id: logo.id }, 'replace'),
     );
-    expect(liveMaskOf(one, id)?.parts[0].shape).toEqual({
-      kind: 'layer',
-      id: logo.id,
-    });
+    expect(rowsOf(one, id)).toMatchObject([
+      { op: 'add', shape: { kind: 'layer', id: logo.id } },
+    ]);
     expect(maskShape(logo.photo, id, { kind: 'layer', id })).toBeNull();
     expect(maskShape(photo, id, { kind: 'layer', id: 'x' })).toBeNull();
     expect(maskShape(photo, 'nothing', RADIAL)).toBeNull();
-    expect(maskShape(photo, id, RADIAL, 'subtract')).toBeNull();
   });
 
   it('names the layers it follows for the worker, and still names one deleted, so the step shows it is missing (RT-44)', () => {
@@ -81,7 +89,7 @@ describe('live masks', () => {
     const logo = layered(photo, 'layer:shape');
     const one = after(
       logo.photo,
-      maskShape(logo.photo, id, { kind: 'layer', id: logo.id }),
+      maskShape(logo.photo, id, { kind: 'layer', id: logo.id }, 'replace'),
     );
     const masked = one.steps.find((step) => step.id === id);
     if (!masked) throw new Error('No masked step.');
@@ -93,42 +101,31 @@ describe('live masks', () => {
     if (!step) throw new Error('No masked step.');
     // The mask still names it (never quietly another mask), and the step
     // carries nothing for it: the worker's mask finds it missing.
-    expect(liveMaskOf(gone, id)?.parts[0].shape).toEqual({
-      kind: 'layer',
-      id: logo.id,
-    });
+    expect(rowsOf(gone, id)).toMatchObject([
+      { shape: { kind: 'layer', id: logo.id } },
+    ]);
     expect(jobOf(gone, step).clips?.[logo.id]).toBeUndefined();
   });
 
-  it('keeps a mask inverted as a whole, whole, under what is added', () => {
+  it('adds to what showed of a mask of another kind, softened and inverted', () => {
     const { photo, id } = brighter;
-    const one = after(photo, maskShape(photo, id, RADIAL));
-    const inverted = {
-      ...one,
-      steps: one.steps.map((each) =>
-        each.id === id
-          ? {
-              ...each,
-              values: {
-                ...each.values,
-                maskSelection: { ...liveMaskOf(one, id), invert: true },
-              },
-            }
-          : each,
-      ),
-    };
-    const two = after(inverted, maskShape(inverted, id, SHADOWS, 'add'));
-    expect(liveMaskOf(two, id)?.parts[0].shape).toMatchObject({
-      kind: 'area',
-      area: { invert: true },
-    });
+    const two = after(photo, maskShape(photo, id, SHADOWS, 'add'));
+    // What shows of it is a rectangle taken from all of the picture.
+    expect(
+      rowsOf(two, id).map(({ op, shape, soft }) => [op, shape.kind, soft]),
+    ).toEqual([
+      ['subtract', 'rect', 10],
+      ['add', 'range', 0],
+    ]);
   });
 
   it('refines its edge in one box only, looking at the layer’s own picture', () => {
-    const { photo, id } = brighter;
+    const { photo, id } = layered(EMPTY, 'layer:adjust', {
+      values: { exposure: 1 },
+    });
     expect(
       modifyMask(photo, id, { kind: 'expand', amount: 1 }),
-      'no live mask yet',
+      'no mask yet',
     ).toBeNull();
     const one = after(photo, maskShape(photo, id, { kind: 'sky' }));
     const roof = { x: 0.1, y: 0.3, width: 0.4, height: 0.2 };
@@ -155,18 +152,21 @@ describe('live masks', () => {
         within: trees,
       }),
     );
-    const mask = liveMaskOf(three, id);
-    expect(mask?.parts).toEqual([{ op: 'add', shape: { kind: 'sky' } }]);
-    expect(mask?.modify).toEqual([
+    const [sky, edge, ...more] = rowsOf(three, id);
+    expect(more).toEqual([]);
+    expect(sky).toMatchObject({ op: 'add', shape: { kind: 'sky' } });
+    const { modify } = (edge.shape as Extract<AreaShape, { kind: 'area' }>)
+      .area;
+    expect(modify).toEqual([
       expect.objectContaining({ radius: 0.5, within: roof }),
       expect.objectContaining({ radius: 3, within: trees }),
     ]);
-    expect(mask?.modify?.[0]).not.toHaveProperty('upTo');
+    expect(modify?.[0]).not.toHaveProperty('upTo');
   });
 
   it('changes, and takes out, a part; the mask goes with the last', () => {
     const { photo, id } = brighter;
-    const one = after(photo, maskShape(photo, id, RADIAL));
+    const one = after(photo, maskShape(photo, id, RADIAL, 'replace'));
     const two = after(one, maskShape(one, id, SHADOWS, 'subtract'));
     const changed = changeMaskPart(two, id, 1, { op: 'intersect' });
     expect(changed?.key).toBe(`mask-part:${id}:1`);
@@ -194,7 +194,7 @@ describe('live masks', () => {
 
   it('keeps its pixels when the canvas grows, and its assets are the document’s', () => {
     const { photo, id } = brighter;
-    const one = after(photo, maskShape(photo, id, RADIAL));
+    const one = after(photo, maskShape(photo, id, RADIAL, 'replace'));
     const withPixels = after(
       one,
       maskShape(one, id, { kind: 'pixels', asset: 'asset-7' }, 'add'),

@@ -61,6 +61,17 @@ export function clipSourceId(
   return photo.groups[id]?.board ? id : null;
 }
 
+/** The step a layer named by a clip goes by: its own for a layer, null when it is gone. */
+export const unitLayer = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  id: string,
+): Step | null =>
+  photo.steps.find((step) => step.id === id) ??
+  photo.steps.find(
+    (step) => step.groupId === id && step.toolId === BOARD_TOOL,
+  ) ??
+  null;
+
 /** The parts of a mask that keep it inside another layer: what it is only shown in, by that layer's shape. */
 const clipRows = (mask: MaskNow): MaskRow[] =>
   maskRows(mask).filter(

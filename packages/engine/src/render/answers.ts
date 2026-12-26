@@ -7,7 +7,7 @@ import type {
   AreaAsk,
 } from '../selection/answers';
 import { type DepthMap, depthOn } from '../selection/depth';
-import { type Asker, UNDER } from './answering';
+import { type Asker, askerFor } from './answering';
 import { noiseIn } from './area-edge';
 import { onUnder, underOf } from './bake';
 import { reading } from './cache';
@@ -111,13 +111,6 @@ async function answered(
     }
   }
 }
-
-/** Who asks for a layer of the photo: what it keeps of that layer is found, and nothing is noted. */
-const askerFor = (photo: PhotoState, step: string): Asker => ({
-  answers: { photo, size: 'full', known: () => photo.known, used: () => {} },
-  step,
-  look: UNDER,
-});
 
 /**
  * How far things are on what `jobs` leave, as a blur by depth over them

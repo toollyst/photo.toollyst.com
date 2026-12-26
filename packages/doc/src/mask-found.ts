@@ -1,5 +1,8 @@
 import {
+  type AnswerJob,
   type Area,
+  type AreaAsk,
+  type AreaJob,
   type AreaModify,
   type AreaPart,
   type AreaShape,
@@ -9,35 +12,48 @@ import {
   isFindable,
   normalizeAreaShape,
   type Sampled,
+  stableStringify,
 } from '@photo/engine';
 
 import {
+  type AreaChange,
   type AreaMask,
+  answerJob,
   areaJob,
   areaLooks,
   areaMaskFor,
+  areaReads,
   simpleAreaMask,
 } from './area';
 import { areaBox } from './area-box';
 import { drawnArea, drawnAs, isDrawn } from './area-drawn';
+import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
-import { isPicture, isThing } from './draws';
+import { isPicture, isThing, takesFringe } from './draws';
+import type { Edit } from './edit';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts, Prepared } from './flows';
 import { askedShape } from './found-shape';
+import { changeMask, type MaskStart, maskHost, selectMask } from './mask-host';
 import {
   contentOf,
+  emptied,
+  keepsMask,
   type MaskNow,
   type MaskRow,
+  maskArea,
   maskEdit,
   maskNow,
   maskRows,
+  refinedArea,
   rowAt,
   withDrawn,
   withPart,
+  withRefined,
   withRow,
 } from './mask-parts';
 import { foundIn } from './pick';
+import { stepLayers } from './step-layers';
 
 /*
  * What is found in the picture for a mask is found once and kept as pixels,
@@ -285,6 +301,21 @@ export function maskOnLayer(
   return inside(area);
 }
 
+/** An ask of the picture a layer's mask looks at: what shows under it, or what it draws (`lookIn`). */
+export const askMask = (
+  photo: PhotoDocument,
+  id: string,
+  ask: AreaAsk,
+  lookIn: LookIn,
+): AnswerJob => {
+  const stepId = openMask(photo, id)?.stepId ?? id;
+  return answerJob(
+    underMask(photo, stepId),
+    ask,
+    lookIn === 'layer' ? { from: stepId } : {},
+  );
+};
+
 /* ---------- parts found for a mask ---------- */
 
 /** What a part of a mask is looked for in: what the layer draws, or what shows under it. */
@@ -339,10 +370,101 @@ export async function findForMask(
   };
 }
 
+/* ---------- a cutout its model made ---------- */
+
+/** A cutout that keeps what its model finds, as a mask is changed: its own step; null for any other layer. */
+function modelCutout(photo: PhotoDocument, id: string): Step | null {
+  const mask = openMask(photo, id);
+  return mask?.is === 'model' ? (stepIn(photo, mask.stepId) ?? null) : null;
+}
+
+const propsOf = (step: Step): Record<string, unknown> =>
+  stepLayers(step)?.[0]?.props ?? {};
+
+/** What a model's cutout cuts by, to draw: the subject, its edge by the cutout's own values. */
+function cutJob(photo: PhotoDocument, step: Step): AreaJob | null {
+  const job = areaJob(underMask(photo, step.id), alone({ kind: 'subject' }));
+  const { refine, edge } = propsOf(step);
+  const cut = {
+    step: step.id,
+    refine: Number(refine) || 0,
+    edge: Number(edge),
+  };
+  return (
+    job && {
+      ...job,
+      parts: job.parts.map((part) =>
+        part.shape.kind === 'subject'
+          ? { ...part, shape: { ...part.shape, cut } }
+          : part,
+      ),
+    }
+  );
+}
+
+/** What a layer's mask is drawn of, for a small picture of it, and the step it is on; null for one that has none, or one by how light another layer is. */
+export function maskJob(
+  photo: PhotoDocument,
+  id: string,
+): { job: AreaJob; stepId: string } | null {
+  const cut = modelCutout(photo, id);
+  const doc = cut ? null : maskDoc(photo, id);
+  const job = cut ? cutJob(photo, cut) : doc && areaJob(doc);
+  const stepId = cut?.id ?? doc?.below;
+  return job && stepId ? { job, stepId } : null;
+}
+
+/** What a model's cutout cuts by, by name: the picture it is on and its own edge. Null for one that isn't such. */
+export function cutoutName(photo: PhotoDocument, id: string): string | null {
+  const step = modelCutout(photo, id);
+  if (!step) return null;
+  const { refine, edge } = propsOf(step);
+  return stableStringify([
+    refine,
+    edge,
+    areaLooks(underMask(photo, step.id), alone({ kind: 'subject' })).at,
+  ]);
+}
+
+/**
+ * What a model's cutout cuts by now, kept as pixels: what its mask starts
+ * from as it is changed, so nothing but the change shows. The color taken
+ * from along its edge goes on being. Null for any other layer.
+ */
+export async function cutoutStart(
+  photo: PhotoDocument,
+  id: string,
+  { maskAsset }: Drawing,
+): Promise<MaskStart | null> {
+  const step = modelCutout(photo, id);
+  const job = step && cutJob(photo, step);
+  const made = job && (await maskAsset(job));
+  if (!made) return null;
+  const { defringe } = propsOf(step);
+  return {
+    shape: {
+      kind: 'pixels',
+      asset: made.assetId,
+      ...(made.bounds ? { bounds: made.bounds } : {}),
+      found: { kind: 'subject' },
+    },
+    more: Number(defringe) > 0 ? { fringe: 100 } : {},
+  };
+}
+
+/** Whether a shape of a layer is of another there is than the masked `step`: any other can't be drawn. */
+export const isOfAnother = (
+  photo: PhotoDocument,
+  step: Step,
+  { id }: { id: string },
+): boolean =>
+  maskStepOf(photo, id)?.id !== step.id &&
+  (photo.steps.some((each) => each.id === id) || !!photo.groups[id]?.board);
+
 /**
  * A part found and put at the end of a layer's mask, combined as `op`
- * shows; `empty` when nothing of it is there. The result is the masked
- * step's id.
+ * shows; `empty` when nothing of it is there. The result is whose mask it
+ * is on (`changeMask`).
  */
 export async function maskPartFlow(
   photo: PhotoDocument,
@@ -351,34 +473,113 @@ export async function maskPartFlow(
     op,
     shape,
     lookIn,
-  }: { id: string; op: AreaPart['op']; shape: AreaShape; lookIn?: LookIn },
+  }: { id: string; op: AreaChange; shape: AreaShape; lookIn?: LookIn },
   ports: Pick<PhotoPorts, 'maskAsset' | 'answer'>,
 ): Promise<Flow<string>> {
-  const mask = openMask(photo, id);
-  const step = mask && stepIn(photo, mask.stepId);
-  if (!mask || !step) return { problem: 'nothing' };
-  const made = isFindable(shape)
-    ? await findForMask(
-        photo,
-        step.id,
-        shape,
-        lookIn ?? looksIn(photo, step),
-        ports,
-      )
-    : { shape, asked: shape, assets: [] };
+  // A blur is looked at where it is: under the layer it goes on is what is under it.
+  const step =
+    stepIn(photo, id) ?? stepIn(photo, openMask(photo, id)?.stepId ?? '');
+  if (
+    !step ||
+    !maskHost(photo, id) ||
+    (shape.kind === 'layer' && !isOfAnother(photo, step, shape))
+  ) {
+    return { problem: 'nothing' };
+  }
+  const [made, start] = await Promise.all([
+    isFindable(shape)
+      ? findForMask(
+          photo,
+          step.id,
+          shape,
+          lookIn ?? looksIn(photo, step),
+          ports,
+        )
+      : { shape, asked: shape, assets: [] },
+    cutoutStart(photo, id, ports),
+  ]);
   if (!made) return { problem: 'empty' };
   return guarded(
     photo,
-    { also: readsOf(step.id, made.asked) },
-    (now) => {
-      const then = openMask(now, id);
-      return then && maskEdit(now, withPart(then, op, made.shape), LABELS[op]);
-    },
-    made.assets,
+    { also: (now) => [readsOf(step.id, made.asked)(now), cutoutName(now, id)] },
+    (now) =>
+      changeMask(
+        now,
+        id,
+        (mask) =>
+          op === 'replace'
+            ? withPart(emptied(mask), 'add', made.shape)
+            : withPart(mask, op, made.shape),
+        PART_LABELS[op],
+        { start },
+      ),
+    [...made.assets, ...startAssets(start)],
   );
 }
 
-const LABELS: Record<AreaPart['op'], string> = {
+/** The pixels made for what a mask starts from. */
+const startAssets = (start: MaskStart | null): string[] =>
+  start?.shape.kind === 'pixels' ? [start.shape.asset] : [];
+
+/** `changeMask` for a call that can wait: a model's cutout is drawn first, to go on from what it cuts by. */
+export async function changeMaskFlow(
+  photo: PhotoDocument,
+  id: string,
+  change: (mask: MaskNow) => MaskNow | null,
+  label: string,
+  ports: Pick<PhotoPorts, 'maskAsset'>,
+): Promise<Flow<string>> {
+  const start = await cutoutStart(photo, id, ports);
+  return guarded(
+    photo,
+    { also: (now) => cutoutName(now, id) },
+    (now) => changeMask(now, id, change, label, { start }),
+    startAssets(start),
+  );
+}
+
+/** What a layer's mask shows as the selection (`selectMask`), a model's cutout drawn first. */
+export async function selectMaskFlow(
+  photo: PhotoDocument,
+  id: string,
+  ports: Pick<PhotoPorts, 'maskAsset'>,
+): Promise<Flow<true>> {
+  const start = await cutoutStart(photo, id, ports);
+  return guarded(
+    photo,
+    { also: (now) => cutoutName(now, id) },
+    (now) => selectMask(now, id, start),
+    startAssets(start),
+  );
+}
+
+/**
+ * What is selected put in a layer's mask as one part, as a mask keeps it
+ * (`keptSelection`). `empty` when nothing is selected, or on the picture.
+ */
+export async function selectionPartFlow(
+  photo: PhotoDocument,
+  { id, op }: { id: string; op: AreaChange },
+  ports: Pick<PhotoPorts, 'maskAsset' | 'answer' | 'frame'>,
+): Promise<Flow<string>> {
+  const kept = await keptSelection(photo, ports);
+  if (!kept) return { problem: 'empty' };
+  const flow = await maskPartFlow(
+    photo,
+    { id, op, shape: shapeOf(kept.area) },
+    ports,
+  );
+  if ('problem' in flow) return flow;
+  return guarded(
+    photo,
+    { also: areaReads },
+    (now, others) => flow.make(now, others),
+    [...flow.assets, ...kept.assets],
+  );
+}
+
+export const PART_LABELS: Record<AreaChange, string> = {
+  replace: 'Mask',
   add: 'Add to mask',
   subtract: 'Subtract from mask',
   intersect: 'Intersect mask',
@@ -529,6 +730,109 @@ const looseArea = (photo: PhotoDocument, id: string) => {
 /** A mask with an edge's row as another shape. */
 const withEdge = (mask: MaskNow, row: MaskRow, shape: AreaShape) =>
   withRow(mask, row, { shape });
+
+/* ---------- a mask worked on as a selection ---------- */
+
+/** A document whose selection is a layer's mask, on what is under that layer: what shows it and what is told of it. Null for one that has none. */
+export function maskDoc(photo: PhotoDocument, id: string): UnderMask | null {
+  const mask = openMask(photo, id);
+  const area = mask && maskArea(mask);
+  return area ? { ...underMask(photo, mask.stepId), area } : null;
+}
+
+/** The value a layer keeps the color its mask's edge loses in; null for one that has no use of it. */
+const fringeOf = (photo: PhotoDocument, step: Step): string | null =>
+  !takesFringe(photo, step)
+    ? null
+    : keepsMask(step)
+      ? 'fringe'
+      : 'maskDecontaminate';
+
+/** The same with what the mask's edge is refined on (`refinedArea`): what a hand on a selection's edge works on. */
+export function refineDoc(
+  photo: PhotoDocument,
+  id: string,
+  picked?: Pick<MaskRow, 'path' | 'role'> | null,
+): UnderMask | null {
+  const mask = openMask(photo, id);
+  const step = mask && stepIn(photo, mask.stepId);
+  const area = mask && refinedArea(mask, picked);
+  if (!step || !area) return null;
+  const fringe = fringeOf(photo, step);
+  const decontaminate = fringe ? Number(step.values[fringe]) || 0 : 0;
+  return {
+    ...underMask(photo, step.id),
+    area: { ...area, ...(decontaminate ? { decontaminate } : {}) },
+  };
+}
+
+/** An edit of the edge of `refineDoc`'s selection as one of the mask it is of. */
+export function refineMask(
+  photo: PhotoDocument,
+  {
+    id,
+    picked,
+  }: { id: string; picked?: Pick<MaskRow, 'path' | 'role'> | null },
+  make: (doc: PhotoDocument) => Edit<unknown> | null,
+  label = 'Refine mask edge',
+): Edit<string> | null {
+  const mask = openMask(photo, id);
+  const step = mask && stepIn(photo, mask.stepId);
+  const doc = refineDoc(photo, id, picked);
+  const edit = doc && make(doc);
+  if (!mask || !step || !edit?.area) return null;
+  const { decontaminate = 0, ...area } = edit.area;
+  // Of a picture, the edge is found again in what it is of.
+  const own =
+    looksIn(photo, step) === 'layer' ? maskOnLayer(photo, step, area) : area;
+  const next = withRefined(mask, picked, own);
+  const fringe = fringeOf(photo, step);
+  const made =
+    next &&
+    maskEdit(photo, next, label, {
+      ...(edit.key ? { key: `mask:${edit.key}` } : {}),
+      ...(fringe && (decontaminate || step.values[fringe])
+        ? { more: { [fringe]: decontaminate } }
+        : {}),
+    });
+  return made;
+}
+
+/**
+ * `refineMask` with the edge it comes to drawn and kept at once
+ * (`keepEdgesFlow`): what an agent does in one call, where a hand's edge is
+ * drawn as it rests.
+ */
+export async function refineMaskFlow(
+  photo: PhotoDocument,
+  at: { id: string; picked?: Pick<MaskRow, 'path' | 'role'> | null },
+  make: (doc: PhotoDocument) => Edit<unknown> | null,
+  ports: Drawing,
+): Promise<Flow<string>> {
+  const refined = (now: PhotoDocument) => {
+    const edit = refineMask(now, at, make);
+    return edit && { edit, photo: { ...now, steps: edit.steps } };
+  };
+  const made = refined(photo);
+  if (!made) return { problem: 'nothing' };
+  const kept = await keepEdgesFlow(made.photo, at.id, ports);
+  // Nothing inside it now, or nothing to keep: drawn from its values.
+  if ('problem' in kept) {
+    return { make: (now) => refineMask(now, at, make), assets: [] };
+  }
+  return {
+    ...kept,
+    still: (now) => {
+      const then = refined(now);
+      return !!then && (kept.still?.(then.photo) ?? true);
+    },
+    make: (now, others) => {
+      const then = refined(now);
+      const edit = then && kept.make(then.photo, others);
+      return edit && { ...edit, label: then.edit.label };
+    },
+  };
+}
 
 /** The assets a selection made a mask holds: let go of when it isn't made. */
 export const maskAssets = (mask: AreaMask): string[] =>

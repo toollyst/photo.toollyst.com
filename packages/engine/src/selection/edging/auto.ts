@@ -66,7 +66,13 @@ function cellsOf(area: Area, size: Size): { cell: number; all: boolean } {
         see(cellsOf(shape.onto, size));
         break;
       default: {
-        const own = cellOf(shape, size);
+        // Kept as the pixels it was found as, it is as coarse as what found it.
+        const by = shape.kind === 'pixels' ? (shape.found ?? shape) : shape;
+        if (by.kind === 'area') {
+          see(cellsOf(by.area, size));
+          break;
+        }
+        const own = cellOf(by, size);
         see({ cell: own ?? 0, all: own !== null });
       }
     }

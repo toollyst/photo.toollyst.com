@@ -12,7 +12,13 @@ import { depthRange } from '../selection/depth';
 import { type DepthColors, depthView } from '../selection/depth-view';
 import type { EdgeView } from '../selection/edge';
 import type { Steps } from '../selection/edging/plane';
-import type { EdgePaint } from '../selection/edging/views';
+import {
+  type EdgePaint,
+  paintSeen,
+  seenWhole,
+  showsAll,
+  wholeView,
+} from '../selection/edging/views';
 import { answerOf } from '../selection/objects';
 import { paintOf, seenMask } from '../selection/painted';
 import { peopleMask } from '../selection/people';
@@ -201,6 +207,44 @@ class Kept {
     return mask;
   }
 
+  /** A layer's mask as a view shows it, with what was painted on it since. */
+  mask(
+    what: Extract<Paint, { kind: 'mask' }>,
+    size: Size,
+    view: EdgeView,
+  ): Uint8Array | Uint8ClampedArray {
+    const { answer } = this;
+    if (answer.kind !== 'mask') {
+      throw new Error('This is painted from another answer.');
+    }
+    const { width, height } = view;
+    const of = `${view.left} ${view.top} ${view.scaleX} ${view.scaleY} ${width}×${height}`;
+    if (this.grids?.of !== of) {
+      // One kept as a single pixel, all of it or nothing, is as good as whole.
+      const { data } = seenWhole(answer.data, answer, {
+        ...view,
+        scaleX: (view.scaleX * size.width) / answer.width,
+        scaleY: (view.scaleY * size.height) / answer.height,
+      });
+      this.grids = { of, data: new Uint8ClampedArray(data.buffer) };
+    }
+    const { data } = this.grids;
+    if (!what.strokes.length) return data;
+    const pixels = new ImageData(width, height);
+    for (let i = 0; i < data.length; i++) pixels.data[i * 4 + 3] = data[i];
+    const context = contextOf(new OffscreenCanvas(width, height), true);
+    context.putImageData(pixels, 0, 0);
+    context.translate(view.left, view.top);
+    paintStrokes(
+      context,
+      what.strokes,
+      size.width * view.scaleX,
+      size.height * view.scaleY,
+    );
+    const painted = context.getImageData(0, 0, width, height).data;
+    return Uint8ClampedArray.from(data, (_, i) => painted[i * 4 + 3]);
+  }
+
   /** What is at a point (0–1): which person, or how far; null when nothing is. */
   told(x: number, y: number): number | null {
     const { answer } = this;
@@ -285,12 +329,30 @@ export class Painting {
     surface: number,
     on: number,
     id: number,
-    { what, size, view, color, depth, reach }: PaintJob,
+    { what, size, view, color, depth, reach, under }: PaintJob,
     shown: () => void,
   ): boolean {
-    const canvas = this.surfaces.get(surface)?.[on];
+    const canvases = this.surfaces.get(surface);
+    const canvas = canvases?.[on];
     const kept = this.answers.get(id);
     if (!canvas || !kept) return false;
+    if (what.kind === 'mask') {
+      const paint = (view: EdgeView) => {
+        const mask = kept.mask(what, size, view);
+        const data =
+          what.as === 'cover' && what.of === 'shown'
+            ? mask.map((value) => 255 - value)
+            : mask;
+        return paintSeen({ data }, what.as, channelsOf(color), what.strength);
+      };
+      const small = canvases[2];
+      if (small && under && !showsAll(size, view)) {
+        put(small, paint(wholeView(size, under)), under);
+      }
+      put(canvas, paint(view), view);
+      afterFrame(shown);
+      return true;
+    }
     if (what.kind === 'focus') {
       if (!depth) throw new Error('A depth is shown in colors of its own.');
       kept.look(canvas, what, size, view, depth);

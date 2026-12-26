@@ -3,6 +3,7 @@ import type {
   Area,
   AreaAnswer,
   AreaJob,
+  AreaModify,
   AreaShape,
   FormValues,
 } from '@photo/engine';
@@ -11,23 +12,39 @@ import { describe, expect, it } from 'vitest';
 import {
   type AreaUses,
   areaUses,
+  autoEdgeOf,
   changeEdge,
+  changeMask,
+  clearEdge,
+  cutoutName,
+  cutoutStart,
+  type EdgeNow,
+  edgeNow,
   type Flow,
   isFlowProblem,
   jobsOf,
   keepEdgesFlow,
   layHereFlow,
+  type MaskNow,
+  type MaskRow,
+  maskEdit,
   maskFlow,
   maskNow,
   maskPartFlow,
   maskRows,
   type PhotoDocument,
   refindFlow,
+  refineDoc,
+  refineMask,
   runsModel,
   type Step,
   selectArea,
+  selectMask,
   transformSteps,
+  withStroke,
 } from '../src';
+import { isDrawn } from '../src/area-drawn';
+import { withDrawn } from '../src/mask-parts';
 import { after, EMPTY, layered } from './fixtures';
 
 /*
@@ -377,6 +394,84 @@ describe('a part found for a mask', () => {
   });
 });
 
+describe('a cutout its model made', () => {
+  const cut = (values: FormValues = {}) =>
+    layered(lit, 'layer:cutout', { values });
+
+  it('goes on from what it cuts by, its own edge with it, found as the layer keeps it', async () => {
+    const { photo, id } = cut({ refine: 2, edge: 80, defringe: 3 });
+    const at = window();
+    const start = await cutoutStart(photo, id, at.ports);
+    expect(at.masks[0].parts).toEqual([
+      {
+        op: 'add',
+        shape: expect.objectContaining({
+          kind: 'subject',
+          cut: { step: id, refine: 2, edge: 80 },
+        }),
+      },
+    ]);
+    const stroke = { size: 5, points: [0.1, 0.1], hide: false };
+    const made = after(
+      photo,
+      changeMask(photo, id, (mask) => withStroke(mask, stroke), 'Paint mask', {
+        start,
+      }),
+    );
+    const step = made.steps.find((each) => each.id === id);
+    expect(step?.values).toMatchObject({
+      mask: 'none',
+      fringe: 100,
+      edge: 80,
+      defringe: 3,
+    });
+    expect(kinds(made, id)).toEqual(['add subject', 'add paint']);
+    // Kept by hand from now on: there is nothing to start from.
+    expect(cutoutName(made, id)).toBeNull();
+  });
+
+  it('is changed only with what it starts from, and that is of its values as they were', () => {
+    const { photo, id } = cut();
+    const paint = (mask: MaskNow) =>
+      withStroke(mask, { size: 5, points: [0.1, 0.1], hide: true });
+    expect(changeMask(photo, id, paint, 'Paint mask')).toBeNull();
+    const other = cut({ edge: 20 });
+    expect(cutoutName(photo, id)).not.toBe(cutoutName(other.photo, other.id));
+  });
+
+  it('takes a part found after it, both baked together', async () => {
+    const { photo, id } = cut();
+    const at = window();
+    const made = await done(
+      photo,
+      maskPartFlow(
+        photo,
+        { id, op: 'subtract', shape: { kind: 'sky' } },
+        at.ports,
+      ),
+    );
+    expect(at.masks).toHaveLength(2);
+    expect(kinds(made, id)).toEqual(['add subject', 'subtract sky']);
+  });
+});
+
+describe('a blur, that has no mask of its own', () => {
+  it('goes on a layer of its own with its first part, looked for under it', async () => {
+    const { photo, id } = layered(lit, 'layer:blur');
+    const at = window();
+    const made = await done(
+      photo,
+      maskPartFlow(photo, { id, op: 'add', shape: { kind: 'sky' } }, at.ports),
+    );
+    const blur = made.steps.find((step) => step.id === id);
+    expect(made.groups[blur?.groupId ?? '']).toMatchObject({ adjusts: true });
+    expect(kinds(made, blur?.groupId ?? '')).toEqual(['add sky']);
+    expect(at.masks[0].under.map((job) => job.id)).toEqual(
+      lit.steps.map((step) => step.id),
+    );
+  });
+});
+
 describe('an edge refined on a mask', () => {
   const values = (area: Area): FormValues => ({
     brightness: 20,
@@ -428,5 +523,134 @@ describe('an edge refined on a mask', () => {
     expect(await keepEdgesFlow(kept, photo.id, window().ports)).toEqual({
       problem: 'nothing',
     });
+  });
+});
+
+describe('a mask worked on as a selection', () => {
+  const HAIR = { radius: 1.5, contrast: 10 };
+  const paintOn = (photo: PhotoDocument, id: string) => {
+    const mask = maskNow(photo, id);
+    if (!mask || mask === 'brightness') throw new Error('no mask');
+    const painted = withStroke(mask, {
+      size: 10,
+      points: [0.5, 0.5, 0.6, 0.5],
+      hide: true,
+    });
+    return after(photo, painted && maskEdit(photo, painted, 'Paint mask'));
+  };
+  const refined = (
+    photo: PhotoDocument,
+    id: string,
+    values: Partial<EdgeNow>,
+    picked?: MaskRow,
+  ) =>
+    after(
+      photo,
+      refineMask(photo, { id, picked }, (doc) =>
+        changeEdge(doc, values, FRAME),
+      ),
+    );
+
+  it('is refined as the selection it was made of is, by itself as far too', async () => {
+    const photo = select(lit, { kind: 'sky' });
+    const area = photo.area as Area;
+    const made = await done(photo, adjustHere(photo, window()));
+    const { id } = selected(made);
+    const doc = refineDoc(made, id);
+    if (!doc?.area) throw new Error('nothing to refine');
+    expect(autoEdgeOf(doc.area, FRAME)).toEqual(autoEdgeOf(area, FRAME));
+    const now = refined(made, id, HAIR);
+    expect(kinds(now, id)).toEqual(['add sky', 'edge']);
+    const edge = refineDoc(now, id)?.area;
+    expect(edge && edgeNow(edge)).toMatchObject(HAIR);
+    // Looked at on what the layer is on, not on what it makes of it.
+    expect(refineDoc(now, id)?.below).toBe(id);
+  });
+
+  it('has a row for it, changed again alone under what was painted since', async () => {
+    const photo = select(lit, { kind: 'sky' });
+    const made = await done(photo, adjustHere(photo, window()));
+    const { id } = selected(made);
+    const painted = paintOn(refined(made, id, HAIR), id);
+    expect(kinds(painted, id)).toEqual(['add sky', 'edge', 'add paint']);
+    const row = rowsOf(painted, id)[1];
+    const again = refined(painted, id, { radius: 3 }, row);
+    expect(kinds(again, id)).toEqual(['add sky', 'edge', 'add paint']);
+    expect(rowsOf(again, id)[2]).toEqual(rowsOf(painted, id)[2]);
+    // With no row picked, all of it by now is refined: one row more.
+    const more = refined(painted, id, { radius: 3 });
+    expect(kinds(more, id)).toEqual(['add sky', 'edge', 'add paint', 'edge']);
+    // Nothing left of what was refined: as it was before.
+    const none = after(
+      again,
+      refineMask(again, { id, picked: row }, (doc) => clearEdge(doc)),
+    );
+    expect(kinds(none, id)).toEqual(['add sky', 'add paint']);
+  });
+
+  it('is found again in the picture a layer is, and the color it loses is the layer’s', () => {
+    const { photo, id } = layered(lit, 'layer:image', {
+      values: { mask: 'rect' },
+    });
+    const now = refined(photo, id, { radius: 1, decontaminate: 60 });
+    const step = now.steps.find((each) => each.id === id);
+    expect(step?.values.maskDecontaminate).toBe(60);
+    expect(JSON.stringify(step?.values.maskSelection)).toContain(
+      `"from":"${id}"`,
+    );
+    const area = refineDoc(now, id)?.area;
+    expect(area && edgeNow(area).decontaminate).toBe(60);
+  });
+
+  it('moves out what shows of an inverted one too', () => {
+    const { photo, id } = layered(lit, 'layer:adjust', {
+      values: { mask: 'rect', maskInvert: true },
+    });
+    const now = refined(photo, id, { move: 1 });
+    const area = refineDoc(now, id)?.area;
+    expect(area?.invert).toBe(true);
+    expect(area && edgeNow(area).move).toBe(1);
+  });
+
+  it('is selected as it shows', () => {
+    const { photo, id } = layered(lit, 'layer:adjust', {
+      values: { mask: 'rect', maskFeather: 4, maskInvert: true },
+    });
+    const now = after(photo, selectMask(photo, id));
+    expect(now.area).toMatchObject({ invert: true });
+    expect(now.steps).toEqual(photo.steps);
+    const bare = layered(lit, 'layer:adjust');
+    expect(selectMask(bare.photo, bare.id)).toBeNull();
+  });
+
+  it('goes on looking at what is under its layer once it is selected, with the pixels its edge came to', () => {
+    const under = layered(lit, 'layer:adjust', { values: { exposure: 1 } });
+    const { photo, id } = layered(under.photo, 'layer:adjust', {
+      values: {
+        mask: 'area',
+        maskSelection: {
+          parts: [
+            {
+              op: 'add',
+              shape: withDrawn(
+                {
+                  parts: [{ op: 'add', shape: { kind: 'pixels', asset: 'a' } }],
+                  feather: 0,
+                  invert: false,
+                  modify: [{ kind: 'edge', radius: 2 } as AreaModify],
+                },
+                { kind: 'pixels', asset: 'drawn' },
+              ),
+            },
+          ],
+        },
+      },
+    });
+    const now = after(photo, selectMask(photo, id));
+    const [part] = now.area?.parts ?? [];
+    if (part?.shape.kind !== 'area') throw new Error('not kept whole');
+    // Not at the layer itself, nor at what comes over it.
+    expect(part.shape.area.modify).toMatchObject([{ upTo: under.id }]);
+    expect(isDrawn(part.shape)).toBe(true);
   });
 });

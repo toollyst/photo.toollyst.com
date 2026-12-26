@@ -1,10 +1,34 @@
-import { getLayerSpec, layerKindOf } from '@photo/engine';
+import {
+  type AreaShape,
+  type FormValues,
+  getLayerSpec,
+  layerKindOf,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { selectionOf } from './area';
+import { maskOnOf } from './area-uses';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
-import { toolStep } from './edit';
-import { BOARD_TOOL, boardOf, onlyThingOn, stepZone } from './read';
+import { type Edit, toolStep } from './edit';
+import {
+  CUTOUT_TOOL,
+  keepsMask,
+  type MaskNow,
+  maskArea,
+  maskEdit,
+  maskNow,
+  withPart,
+} from './mask-parts';
+import { ownStep } from './own-steps';
+import {
+  BOARD_TOOL,
+  boardOf,
+  onlyThingOn,
+  ownStepOf,
+  selectedThing,
+  stepZone,
+} from './read';
 
 /*
  * What a layer's mask is put on. Most hold one themselves; one that says by
@@ -72,6 +96,136 @@ export function maskHost(
         },
       },
     },
+  };
+}
+
+const hasMask = (photo: PhotoDocument, id: string): boolean => {
+  const mask = maskNow(photo, id);
+  return mask === 'brightness' || (!!mask && mask.is !== 'none');
+};
+
+/**
+ * Whose mask the layers' list shows on a layer's row (`id`: a step, or a
+ * layer by its group id), and the mask tool changes: that of the only thing
+ * on it, or, where only the layer has one, that. A step or a group; one
+ * without a place for it yet (a blur) as itself. Null for one that can't be
+ * masked: the photo, one whose mask says something else.
+ */
+export function layerMaskId(photo: PhotoDocument, id: string): string | null {
+  const found =
+    photo.steps.find((step) => step.id === id) ?? ownStepOf(photo, id);
+  if (!found) return null;
+  const layer = found.toolId === BOARD_TOOL ? found.groupId : undefined;
+  const step = (layer && onlyThingOn(photo, layer)) || found;
+  const spec = specOf(step);
+  if (spec?.maskIsInput || !takesMaskTool(photo, step)) return null;
+  const own = maskOnOf(photo, step) ?? step.id;
+  const board =
+    step.groupId && onlyThingOn(photo, step.groupId) === step
+      ? step.groupId
+      : null;
+  return board && !hasMask(photo, own) && hasMask(photo, board) ? board : own;
+}
+
+/** The layer selected whose mask the mask tool changes: of the photo itself, its cutout. Null for none. */
+export function maskTarget(photo: PhotoDocument): string | null {
+  const step = selectedThing(photo);
+  if (step) return layerMaskId(photo, step.id);
+  const cutout = step === null && ownStep(photo, CUTOUT_TOOL);
+  return cutout ? layerMaskId(photo, cutout.id) : null;
+}
+
+/** What a cutout keeps by its model, as the first of its parts: with it a mask it had none of can be changed. */
+export type MaskStart = { shape: AreaShape; more: FormValues };
+
+/** The mask of a layer where it can be changed: on a layer of its own for one that holds none, a model's cutout from what it cuts by (`start`). Null for one that can't be. */
+export function openedMask(
+  photo: PhotoDocument,
+  id: string,
+  start?: MaskStart | null,
+): {
+  photo: PhotoDocument;
+  id: string;
+  mask: MaskNow;
+  more?: FormValues;
+} | null {
+  const host = maskHost(photo, id);
+  const mask = host && maskNow(host.photo, host.id);
+  if (!host || !mask || mask === 'brightness') return null;
+  if (mask.is !== 'model') return { ...host, mask };
+  return start
+    ? {
+        ...host,
+        mask: withPart(mask, 'add', start.shape),
+        more: start.more,
+      }
+    : null;
+}
+
+/**
+ * Changes a layer's mask (`change`; null: nothing to change) as one edit,
+ * wherever it is kept; the result is whose mask it is from then on: a blur's
+ * is that of the layer it goes on. Null for one that can't be, or is locked.
+ */
+export function changeMask(
+  photo: PhotoDocument,
+  id: string,
+  change: (mask: MaskNow) => MaskNow | null,
+  label: string,
+  { key, start }: { key?: string; start?: MaskStart | null } = {},
+): Edit<string> | null {
+  const open = openedMask(photo, id, start);
+  const next = open && change(open.mask);
+  const edit =
+    open && next && maskEdit(open.photo, next, label, { key, more: open.more });
+  return edit
+    ? {
+        ...edit,
+        ...(open.photo === photo ? {} : { groups: open.photo.groups }),
+        result: open.id,
+      }
+    : null;
+}
+
+/** The mask selected, as it shows: in place of the selection. Null when there is none. */
+export function selectMask(
+  photo: PhotoDocument,
+  id: string,
+  start?: MaskStart | null,
+): Edit<true> | null {
+  const mask = openedMask(photo, id, start)?.mask;
+  const area = mask && maskArea(mask);
+  return area
+    ? {
+        label: 'Select mask',
+        steps: photo.steps,
+        selection: photo.selection,
+        area: selectionOf(photo, mask.stepId, area),
+        result: true,
+      }
+    : null;
+}
+
+/** The photo as it would be without a layer's mask, all of that layer there; without a cutout, all of the photo. Null when there is no such layer. */
+export function withoutMask(
+  photo: PhotoDocument,
+  id: string,
+): Pick<PhotoDocument, 'steps' | 'groups'> | null {
+  const stepId = maskStepOf(photo, id)?.id;
+  const { steps, groups } = photo;
+  if (!stepId) {
+    return steps.some((step) => step.id === id) ? { steps, groups } : null;
+  }
+  return {
+    groups,
+    steps: steps.map((step) => {
+      if (step.id !== stepId) return step;
+      if (keepsMask(step)) return { ...step, values: {}, enabled: false };
+      const values = Object.fromEntries(
+        Object.entries(step.values).filter(([key]) => !key.startsWith('mask')),
+      );
+      return { ...step, values: { ...values, mask: 'none' } };
+    }),
   };
 }
 

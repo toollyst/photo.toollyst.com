@@ -3,6 +3,7 @@ import { maskBounds } from '../core/mask-bounds';
 import type { Size } from '../core/types';
 import { FILLED } from '../layers/inpaint/parts';
 import type { PixelBox } from '../retouch/pixels';
+import { askerFor } from './answering';
 import {
   type AreaSources,
   areaAlpha,
@@ -209,7 +210,7 @@ async function onArea<T>(
   area: AreaJob,
   work: Work,
   use: (picture: ImageBitmap, sources: AreaSources) => Promise<T>,
-  asked: Pick<AreaSources, 'live' | 'finding'> = {},
+  asked: Pick<AreaSources, 'live' | 'finding' | 'asker'> = {},
 ): Promise<T> {
   const base = await lookOf(photo, area.under, work);
   try {
@@ -219,6 +220,7 @@ async function onArea<T>(
         live: work.live,
         ...asked,
         status: work.status,
+        askerFor: (step) => askerFor(photo, step),
         picture: `${pictureKey(photo)} ${chainsOf(area.under).at(-1)} ${picture.width}x${picture.height}`,
         layer: (jobs) => drawOnClear(jobs, picture, work, 1),
         under: async (jobs, use) => {
@@ -260,7 +262,7 @@ export const areaMaskBytes = (
   photo: PhotoState,
   area: AreaJob,
   work: Work,
-  asked: Pick<AreaSources, 'live' | 'finding'>,
+  asked: Pick<AreaSources, 'live' | 'finding' | 'asker'>,
 ) =>
   onArea(
     photo,

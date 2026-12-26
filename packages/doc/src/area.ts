@@ -38,7 +38,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { areaBox } from './area-box';
-import { drawnArea, WHOLE_AREA } from './area-drawn';
+import { drawnArea, drawnAs, WHOLE_AREA } from './area-drawn';
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
@@ -130,6 +130,8 @@ function mapLooking<T extends AreaShape | AreaModify>(
 ): T {
   switch (value.kind) {
     case 'area':
+      // What it came to is of the same picture, whatever it is told by.
+      return drawnAs(value, mapLooks(value.area, seen), (drawn) => drawn) as T;
     case 'moved':
       return { ...value, area: mapLooks(value.area, seen) };
     case 'calc':
@@ -173,10 +175,22 @@ export function sampledNow<T extends AreaShape | AreaModify>(
 ): T | null {
   // A mask looks at what is under its layer, whatever that is by then.
   if (!shape || photo.below) return shape;
-  const top = photo.steps[zoneSpans(photo).layer[1] - 1];
-  const upTo = top && isLayerOnPhoto(top) ? top.id : AS_OPENED;
-  return mapLooking(shape, (at) => (at.from || at.upTo ? at : { ...at, upTo }));
+  return mapLooking(shape, lookingNow(photo));
 }
+
+/** What looks at the picture there is now goes on looking at it: up to its top layer, or the photo alone. */
+function lookingNow(photo: Pick<PhotoDocument, 'steps'> & { below?: string }) {
+  const top = photo.steps[shownEnd(photo) - 1];
+  const upTo = top && isLayerOnPhoto(top) ? top.id : AS_OPENED;
+  return (at: Sampled): Sampled => (at.from || at.upTo ? at : { ...at, upTo });
+}
+
+/** What a mask of step `below` shows as a selection: what of it looks at the picture goes on looking at what is under that step. */
+export const selectionOf = (
+  photo: Pick<PhotoDocument, 'steps'>,
+  below: string,
+  area: Area,
+): Area => mapLooks(area, lookingNow({ ...photo, below }));
 
 /**
  * The selection and the saved ones of `photo` once steps `ids` were put in

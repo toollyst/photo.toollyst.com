@@ -16,6 +16,7 @@ import {
 import type { Rect, Size, Stroke } from '../core/types';
 import { pathExtent } from '../core/vector-path';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
+import { subjectAlpha } from '../layers/cutout/subject-alpha';
 import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
 import { depthRange } from '../selection/depth';
@@ -107,6 +108,8 @@ export type AreaSources = {
   clip?(id: string): Promise<ImageBitmap | null>;
   /** In a layer's live mask, who asks a model of what its shapes look at (`answering.ts`). */
   asker?: Asker;
+  /** Who asks for a layer of the photo (`CutBy`). */
+  askerFor?(step: string): Asker;
   status: RenderContext['status'];
   /**
    * The name of the picture it is on: by it, what is worked out of an edge
@@ -422,10 +425,17 @@ async function shapeCanvas(
       return canvas;
     }
     case 'subject': {
-      const mask = await sampled(shape, picture, sources, (pixels, asker) =>
-        cachedSubjectMask(pixels, sources.status, asker),
-      );
-      return maskCanvas(mask, width, height);
+      const { cut } = shape;
+      return sampled(shape, picture, sources, async (pixels, asker) => {
+        const mask = await cachedSubjectMask(
+          pixels,
+          sources.status,
+          asker ?? (cut && sources.askerFor?.(cut.step)),
+        );
+        return cut
+          ? subjectAlpha(mask, pixels, cut).canvas
+          : maskCanvas(mask, width, height);
+      });
     }
     case 'sky': {
       const mask = await sampled(shape, picture, sources, (pixels, asker) =>

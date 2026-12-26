@@ -9,6 +9,7 @@ import {
   type PathData,
   type Rect,
   type Stroke,
+  stableStringify,
 } from '@photo/engine';
 
 import { maskStepOf } from './clip';
@@ -16,6 +17,7 @@ import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { maskPixels, WHOLE } from './mask-pixels';
 import { maskOf } from './own-steps';
+import { isStepLocked } from './read';
 import { stepLayers } from './step-layers';
 
 /*
@@ -559,6 +561,17 @@ export function withoutRow(
   return level && withParts(mask, level);
 }
 
+/** A mask with nothing in it any more: all of the layer shows, or a cutout keeps all of the photo. */
+export const emptied = (mask: MaskNow): MaskNow => ({
+  ...mask,
+  parts: [],
+  shown: undefined,
+  feather: 0,
+  invert: false,
+  off: false,
+  is: 'none',
+});
+
 /** A mask with a part more at its end, combined as `op` shows. */
 export const withPart = (
   mask: MaskNow,
@@ -654,9 +667,22 @@ export const NO_MASK = {
   maskInvert: false,
 } as const;
 
+/** Whether a mask is the step's as it is kept but for its being off. */
+function sameBut(step: Step, { stepId: _, place, off: __, ...mask }: MaskNow) {
+  const kept =
+    place === 'mask' ? maskIn(stepLayers(step)?.[0]?.props ?? {}) : null;
+  if (!kept) return false;
+  const { off: ___, ...was } = kept;
+  return stableStringify(was) === stableStringify(mask);
+}
+
 /** A step's values with a mask as it is now. */
 export function maskedValues(step: Step, mask: MaskNow): Step['values'] {
-  const { maskOff: _, ...values } = step.values;
+  const { maskOff: off, ...values } = step.values;
+  // Switched off or on, all else of it is as it was written.
+  if (mask.off !== (off === true) && sameBut(step, mask)) {
+    return mask.off ? { ...values, maskOff: true } : values;
+  }
   if (mask.place === 'keep') {
     const kept =
       mask.is === 'none' ? { parts: [], shown: true as const } : mask;
@@ -685,7 +711,7 @@ export function maskedValues(step: Step, mask: MaskNow): Step['values'] {
   };
 }
 
-/** The step's mask as `mask` says, as an edit, with whatever `more` of its values; `key`: changes one after another are one undo. Null when it isn't there. */
+/** The step's mask as `mask` says, as an edit, with whatever `more` of its values; `key`: changes one after another are one undo. Null when it isn't there, or is locked. */
 export function maskEdit(
   photo: PhotoDocument,
   mask: MaskNow,
@@ -693,7 +719,7 @@ export function maskEdit(
   { key, more }: { key?: string; more?: Step['values'] } = {},
 ): Edit<string> | null {
   const step = photo.steps.find(({ id }) => id === mask.stepId);
-  if (!step) return null;
+  if (!step || isStepLocked(photo, step)) return null;
   const values = { ...maskedValues(step, mask), ...more };
   return {
     label,
@@ -712,3 +738,104 @@ export const partShape = (value: unknown): AreaShape | null =>
 
 /** Every part of a mask on: all of the picture. */
 export const ALL_SHAPE: AreaShape = { kind: 'rect', rect: WHOLE };
+
+/* ---------- a mask as a selection ---------- */
+
+/** All a mask shows as one area, as a selection would have it; null for a layer that has none, and for a model's cutout. */
+export const maskArea = (mask: MaskNow): Area | null =>
+  mask.is === 'parts'
+    ? normalizeArea(
+        areaOf(mask, { feather: mask.feather, invert: mask.invert }),
+      )
+    : null;
+
+/** The row whose edge refining goes on with: the one picked, or the last, when that is one. */
+export const edgeRow = (
+  mask: MaskNow,
+  picked?: Pick<MaskRow, 'path' | 'role'> | null,
+): MaskRow | null => {
+  const row = picked ? rowAt(mask, picked) : maskRows(mask).at(-1);
+  return row?.role === 'edge' ? row : null;
+};
+
+/**
+ * What a mask's edge is refined on, as a selection with that edge: the row
+ * `edgeRow` says, else all there is of it by now.
+ */
+export function refinedArea(
+  mask: MaskNow,
+  picked?: Pick<MaskRow, 'path' | 'role'> | null,
+): Area | null {
+  if (mask.is !== 'parts') return null;
+  const row = edgeRow(mask, picked);
+  return normalizeArea(
+    row?.shape.kind === 'area'
+      ? { ...row.shape.area, invert: mask.invert }
+      : areaOf(mask, { invert: mask.invert }),
+  );
+}
+
+/** A mask with what `refinedArea` gave of it as `area` has it now: its edge the row it was, or one more; none, and what it was refined on is as before. */
+export function withRefined(
+  mask: MaskNow,
+  picked: Pick<MaskRow, 'path' | 'role'> | null | undefined,
+  area: Area,
+): MaskNow | null {
+  const { invert: _, ...kept } = area;
+  const own: Area = { ...kept, invert: false };
+  const row = edgeRow(mask, picked);
+  if (!row) return withParts(mask, contentOf(own).level);
+  return own.modify?.length || own.feather
+    ? withRow(mask, row, { shape: { kind: 'area', area: own }, off: false })
+    : withoutRow(mask, row);
+}
+
+/**
+ * The strokes that make `now` of `before`, painted over all of it: what is
+ * painted on a picture of the one shows the other. `before` null: nothing
+ * of the layer, or all of it, as the first of them needs. Null when it
+ * changed otherwise.
+ */
+export function strokesSince(
+  before: Area | null,
+  now: Area,
+): { from: 'all' | 'nothing' | 'before'; strokes: Stroke[] } | null {
+  const last = now.parts.at(-1)?.shape;
+  if (last?.kind !== 'paint' || !last.over || now.parts.at(-1)?.off) {
+    return null;
+  }
+  const rest = now.parts.slice(0, -1);
+  const { strokes } = last;
+  const shown = (turned: boolean): Stroke[] =>
+    // Drawn on what shows, not on what is kept of an inverted one.
+    turned ? strokes.map((each) => ({ ...each, erase: !each.erase })) : strokes;
+  if (now.feather || now.modify?.length) return null;
+  if (!before) {
+    return rest.length
+      ? null
+      : {
+          from: !!now.shown !== now.invert ? 'all' : 'nothing',
+          strokes: shown(now.invert),
+        };
+  }
+  const { parts, ...as } = before;
+  const { parts: _, ...is } = now;
+  if (stableStringify(as) !== stableStringify(is)) return null;
+  const painted = parts.at(-1)?.shape;
+  const more = parts.length === now.parts.length;
+  if (stableStringify(parts.slice(0, rest.length)) !== stableStringify(rest)) {
+    return null;
+  }
+  if (!more) {
+    return parts.length === rest.length
+      ? { from: 'before', strokes: shown(now.invert) }
+      : null;
+  }
+  if (painted?.kind !== 'paint' || !painted.over) return null;
+  const known = painted.strokes.length;
+  return known <= strokes.length &&
+    stableStringify(strokes.slice(0, known)) ===
+      stableStringify(painted.strokes)
+    ? { from: 'before', strokes: shown(now.invert).slice(known) }
+    : null;
+}

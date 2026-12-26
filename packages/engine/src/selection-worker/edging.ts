@@ -22,6 +22,8 @@ import {
   type SeenMask,
   seenPart,
   seenWhole,
+  showsAll,
+  wholeView,
 } from '../selection/edging/views';
 
 /*
@@ -235,15 +237,7 @@ export class Edging {
   /** Whether a view shows all of its picture. */
   showsAll(id: number, view: EdgeView): boolean {
     const size = this.edges.get(id)?.works[0].seen.size;
-    if (!size) return false;
-    const { left, top, width, height, scaleX, scaleY } = view;
-    // A hair of a pixel is how its place was counted.
-    return (
-      left > -0.01 &&
-      top > -0.01 &&
-      left + size.width * scaleX < width + 0.01 &&
-      top + size.height * scaleY < height + 0.01
-    );
+    return !!size && showsAll(size, view);
   }
 
   /** The paint of a view of it, straight RGBA; null when it isn't there. */
@@ -297,15 +291,7 @@ export class Edging {
     if (!kept || !under) return null;
     const { size, first } = kept.works[0].seen;
     const { width, height } = under;
-    const view = {
-      width,
-      height,
-      left: 0,
-      top: 0,
-      scaleX: width / size.width,
-      scaleY: height / size.height,
-      line: 2,
-    };
+    const view = wholeView(size, under);
     if (shown.kind !== 'look') {
       const mask = finish(this.mask(kept, shown, view));
       return mask && paintSeen(mask, as, color);

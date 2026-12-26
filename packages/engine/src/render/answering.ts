@@ -60,6 +60,20 @@ export type Asker = {
 export const UNDER: AnswerLook = { saw: 'under' };
 export const APART: AnswerLook = { saw: 'apart' };
 
+/** For a photo, apart from its run: what it keeps is found, and nothing is noted. */
+export const answeringOf = (photo: { known?: KnownAnswers }): Answering => ({
+  photo,
+  size: 'full',
+  known: () => photo.known,
+  used: () => {},
+});
+
+/** Who asks for a layer of a photo that isn't drawn for it (`answeringOf`). */
+export const askerFor = (
+  photo: { known?: KnownAnswers },
+  step: string,
+): Asker => ({ answers: answeringOf(photo), step, look: UNDER });
+
 /** The same one, asking about something else. */
 export const lookingAt = (
   asker: Asker | undefined,

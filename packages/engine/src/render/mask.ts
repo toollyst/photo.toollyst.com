@@ -99,6 +99,9 @@ export function luminanceAsAlpha(data: Uint8ClampedArray) {
   }
 }
 
+/** The mark each area drawn for a mask leaves in the worker's timeline: a profile, and the bench, tell by it that none is drawn as a value is dragged. */
+const AREA_DRAWN = 'photo:area-mask';
+
 /** What a drawn area is kept by, when it is the same whatever is on the picture and all it draws is here; null for any other. */
 const keysOfKept = (area: Area | null, width: number, height: number) =>
   area && isAreaKept(area) && areaAssets(area).every(isAssetHere)
@@ -206,6 +209,7 @@ export async function maskShape(
         canvas = start.canvas;
         break;
       }
+      performance.mark(AREA_DRAWN);
       const seen = sources.seen ?? (await pixels());
       canvas = await areaCanvas(live as AreaDraw, seen, {
         layer: async () => null,

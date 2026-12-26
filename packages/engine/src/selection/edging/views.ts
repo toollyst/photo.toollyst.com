@@ -146,6 +146,27 @@ export function seenWhole(
   return { data, ...sides };
 }
 
+/** Whether all of a picture is in a view: a hair of a pixel is how its place was counted. */
+export const showsAll = (
+  size: Size,
+  { left, top, width, height, scaleX, scaleY }: EdgeView,
+): boolean =>
+  left > -0.01 &&
+  top > -0.01 &&
+  left + size.width * scaleX < width + 0.01 &&
+  top + size.height * scaleY < height + 0.01;
+
+/** All of a picture, in a view of its own of that many pixels. */
+export const wholeView = (size: Size, { width, height }: Size): EdgeView => ({
+  width,
+  height,
+  left: 0,
+  top: 0,
+  scaleX: width / size.width,
+  scaleY: height / size.height,
+  line: 2,
+});
+
 /** Between which two of a part's pixels, from the one at `from`, each of the screen's is, and how far. */
 function between(
   count: number,
@@ -286,14 +307,15 @@ export function sampled(
  * that is not one of the view's pixels'.
  */
 export function paintSeen(
-  { data }: Pick<SeenMask, 'data'>,
+  { data }: { data: Uint8Array | Uint8ClampedArray },
   as: EdgePaint,
   color: readonly [red: number, green: number, blue: number],
+  cover = COVER,
 ): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(data.length * 4);
   const [red, green, blue] =
     as === 'cover' ? color : as === 'white' ? [255, 255, 255] : [0, 0, 0];
-  const strength = as === 'cover' ? COVER : 1;
+  const strength = as === 'cover' ? cover : 1;
   for (let p = 0, o = 0; p < data.length; p++, o += 4) {
     if (as === 'mask') {
       const value = data[p];

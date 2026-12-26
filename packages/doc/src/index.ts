@@ -102,6 +102,7 @@ export {
   patternPlan,
   type StrokeLocation,
   selectArea,
+  shownEnd,
   simpleAreaMask,
   strokeBand,
   transformSelection,
@@ -252,6 +253,7 @@ export {
   clipTo,
   maskStepOf,
   releaseClip,
+  unitLayer,
 } from './clip';
 export { type ColorChange, colorSettings, setColorSettings } from './color';
 export {
@@ -365,6 +367,7 @@ export type {
   Swatch,
   VariableKind,
 } from './document';
+export { isPicture, isThing, takesFringe } from './draws';
 export {
   allKept,
   chained,
@@ -830,6 +833,10 @@ export {
 export {
   askedOfRow,
   askedWith,
+  askMask,
+  changeMaskFlow,
+  cutoutName,
+  cutoutStart,
   foundMaskFor,
   hasLooseEdge,
   keepEdgesFlow,
@@ -837,24 +844,46 @@ export {
   type LookIn,
   looksIn,
   maskAssets,
+  maskDoc,
+  maskJob,
   maskPartFlow,
+  PART_LABELS,
   refindFlow,
+  refineDoc,
+  refineMask,
+  refineMaskFlow,
+  selectionPartFlow,
+  selectMaskFlow,
   shapeOf,
   type UnderMask,
   underMask,
 } from './mask-found';
-export { hostedMasks, maskHost, takesMaskTool } from './mask-host';
 export {
+  changeMask,
+  hostedMasks,
+  layerMaskId,
+  type MaskStart,
+  maskHost,
+  maskTarget,
+  openedMask,
+  selectMask,
+  takesMaskTool,
+  withoutMask,
+} from './mask-host';
+export {
+  emptied,
   keepsMask,
   type MaskNow,
   type MaskPlace,
   type MaskRow,
   type MaskStroke,
+  maskArea,
   maskEdit,
   maskNow,
   maskRows,
   type RowChange,
   rowAt,
+  strokesSince,
   withoutRow,
   withPart,
   withRow,
@@ -1388,6 +1417,7 @@ export {
   touchType,
 } from './text-style';
 export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
+export { isThingStep } from './thing-step';
 export { setThreeD, type ThreeDChange } from './three-d';
 export {
   AUDIO_TOOL,

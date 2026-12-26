@@ -5,41 +5,12 @@ import { decontaminated } from '../../render/blend';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import { type MaskValues, MISSING_AREA, maskOf } from '../../render/mask';
-import { guidedFilter } from '../../retouch/guided-filter';
 import type { PropsOf } from '../../schema';
 import type { LayerRenderer, RenderContext } from '../define';
-import { backgroundBlur, edgeCurve, REFINE_EPS, refineRadius } from './edge';
-import { cachedSubjectMask, maskCanvas } from './segment';
+import { backgroundBlur } from './edge';
+import { cachedSubjectMask } from './segment';
 import type { cutout } from './spec';
-
-/**
- * The mask's edge found again from the photo: a guided filter, `refine` %
- * of the shorter side round each pixel, keeps the mask where the photo is
- * flat and snaps its edge to the photo's edges where it has one. The model
- * sees the photo small; the edge follows the real outline at full size, and
- * a dark rim on a pale ground stays whole, since the mask still says what
- * belongs to the subject.
- */
-function refined(alpha: ImageData, input: ImageBitmap, refine: number) {
-  const { width, height } = alpha;
-  const [, context] = createCanvas(width, height);
-  context.drawImage(input, 0, 0);
-  const pixels = context.getImageData(0, 0, width, height).data;
-  const count = width * height;
-  const guide = new Float32Array(count);
-  const mask = new Float32Array(count);
-  for (let p = 0; p < count; p++) {
-    const i = p * 4;
-    guide[p] =
-      (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
-    mask[p] = alpha.data[i + 3] / 255;
-  }
-  const radius = refineRadius(width, height, refine);
-  const [kept] = guidedFilter(guide, [mask], width, height, radius, REFINE_EPS);
-  for (let p = 0; p < count; p++) {
-    alpha.data[p * 4 + 3] = Math.round(Math.max(0, Math.min(1, kept[p])) * 255);
-  }
-}
+import { subjectAlpha } from './subject-alpha';
 
 /**
  * Blurs only what is behind the subject: each pixel averages its background
@@ -171,17 +142,9 @@ async function cutToSubject(
   const mask = await cachedSubjectMask(input, context.status, context.asker);
   const { width, height } = input;
 
-  // Scale the model's mask up to the photo, then shape its edge at full size.
-  const subject = maskCanvas(mask, width, height);
+  const { canvas: subject, alpha } = subjectAlpha(mask, input, props);
   const subjectContext = subject.getContext('2d');
   if (!subjectContext) throw new Error('Canvas is not available.');
-  const alpha = subjectContext.getImageData(0, 0, width, height);
-  if (props.refine > 0) refined(alpha, input, props.refine);
-  const curve = edgeCurve(props.edge);
-  for (let i = 3; i < alpha.data.length; i += 4) {
-    alpha.data[i] = Math.round(curve(alpha.data[i] / 255) * 255);
-  }
-  subjectContext.putImageData(alpha, 0, 0);
   subjectContext.globalCompositeOperation = 'source-in';
   subjectContext.drawImage(input, 0, 0);
   if (props.defringe > 0) {

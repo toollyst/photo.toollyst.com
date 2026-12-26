@@ -60,11 +60,16 @@ export type AnswerTo<Kind extends AreaAsk['kind']> = Extract<
   { kind: Kind }
 >;
 
+/** A layer's mask, a byte a pixel, to show over the photo while it is changed. */
+export type MaskAnswer = Size & {
+  kind: 'mask';
+  data: Uint8Array<ArrayBuffer>;
+};
+
 /** What of an answer the selection worker paints from (`keepAnswer`). */
-export type PaintedAnswer = Extract<
-  AreaAnswer,
-  { kind: 'object' | 'people' | 'depth' | 'pixels' }
->;
+export type PaintedAnswer =
+  | Extract<AreaAnswer, { kind: 'object' | 'people' | 'depth' | 'pixels' }>
+  | MaskAnswer;
 
 /** People are painted at most this many pixels long, then scaled: their model sees fewer. */
 export const PEOPLE_PAINT_SIDE = 1024;
@@ -84,6 +89,8 @@ export function answerBytes(answer: PaintedAnswer): number {
       );
     case 'pixels':
       return (answer.data.byteLength / 4) * 5;
+    case 'mask':
+      return answer.data.byteLength;
   }
 }
 
@@ -101,6 +108,18 @@ export type Paint =
       y: number;
       tolerance: number;
       contiguous: boolean;
+    }
+  /**
+   * A layer's mask: a color over what it hides (`of: 'hidden'`) or over what
+   * it shows, `strength` (0–1) of it; `as: 'mask'`, itself in black and white.
+   * `strokes` are painted on it since.
+   */
+  | {
+      kind: 'mask';
+      as: 'cover' | 'mask';
+      of: 'shown' | 'hidden';
+      strength: number;
+      strokes: readonly Stroke[];
     };
 
 /** `Paint` as it is asked of the selection worker: for the pixels of the screen. */
@@ -115,6 +134,8 @@ export type PaintJob = {
   depth?: DepthColors<string>;
   /** How thick the line where it ends is, each side of it. */
   reach: number;
+  /** All of a mask's paint, small, on the surface's third canvas: for what of the picture is newly on the stage. */
+  under?: Size;
 };
 
 /**

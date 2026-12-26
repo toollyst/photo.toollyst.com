@@ -92,6 +92,9 @@ type Looking<T> = T extends unknown
   ? Omit<T, keyof Sampled> & SampledJob
   : never;
 
+/** The subject as a cutout keeps it: its edge by that layer's values, what a model said found as that layer (`step`) keeps it. */
+export type CutBy = { step: string; refine: number; edge: number };
+
 /**
  * A shape of an area selection as the worker draws it: a layer comes as
  * its steps, and so does what Subject or Color looks at.
@@ -101,7 +104,7 @@ export type AreaShapeJob =
       AreaShape,
       { kind: 'rect' | 'ellipse' | 'lasso' | 'linear' | 'radial' }
     >
-  | ({ kind: 'subject' } & SampledJob)
+  | ({ kind: 'subject'; cut?: CutBy } & SampledJob)
   /** A layer's shape: its steps drawn alone, or, in a live mask, the layer the step carries (`clip`). */
   | { kind: 'layer'; jobs: StepJob[]; clip?: string }
   | {
@@ -514,6 +517,8 @@ export type WorkerRequest =
       photoId: string;
       area: AreaJob;
       of?: string;
+      /** How large it is to be, for a small picture of a layer's mask; no model is asked for it, but what it said for that layer (`step`) is used. */
+      small?: Size & { step: string };
     }
   | { type: 'area-leave'; photoId: string; of: string }
   /** What an area's edge is refined on, and what is painted on it: a `PaintedEdge`, handed over. */

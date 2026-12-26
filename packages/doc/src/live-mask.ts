@@ -3,7 +3,6 @@ import {
   type AreaModify,
   type AreaOp,
   type AreaShape,
-  newAreaModify,
   newAreaShape,
   normalizeArea,
   normalizeAreaShape,
@@ -11,11 +10,20 @@ import {
   type Size,
 } from '@photo/engine';
 
-import { type AreaChange, cleanedBy, shortOf } from './area';
+import { type AreaChange, cleanedBy, modifyArea } from './area';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
-import { drawsOwn, takesFringe } from './draws';
+import { takesFringe } from './draws';
 import type { Edit } from './edit';
+import {
+  isOfAnother,
+  looksIn,
+  maskDoc,
+  maskOnLayer,
+  refineMask,
+} from './mask-found';
+import { changeMask } from './mask-host';
+import { contentOf, emptied, maskEdit, maskNow, withPart } from './mask-parts';
 import { isStepLocked } from './read';
 
 /*
@@ -92,10 +100,7 @@ function liveShape(
   shape: AreaShape,
 ): AreaShape | null {
   if (shape.kind === 'layer') {
-    return isLayer(photo, shape.id) &&
-      maskStepOf(photo, shape.id)?.id !== step.id
-      ? shape
-      : null;
+    return isOfAnother(photo, step, shape) ? shape : null;
   }
   const live = liveSampled(photo, step, shape);
   return live && normalizeAreaShape(live);
@@ -113,7 +118,7 @@ function asked<T extends object>(
 ): T {
   const { from, ...rest } = value as T & { from?: string };
   if (sampleAll) return rest as T;
-  return from === undefined && drawsOwn(photo, step)
+  return from === undefined && looksIn(photo, step) === 'layer'
     ? ({ ...rest, from: step.id } as T)
     : value;
 }
@@ -152,13 +157,12 @@ function target(photo: PhotoDocument, id: string): Step | null {
 }
 
 /**
- * A shape put into a layer's live mask: in place of it (`replace`), or
- * added, taken away or intersected with what it has (a mask of another
- * kind is replaced). A mask softened or inverted as a whole is kept whole
- * inside, so the shape works on what showed. What it looks at: what the
+ * A shape put into a layer's mask as one drawn anew each time, not kept as
+ * it is found now (`maskPartFlow`): in place of it (`replace`), or added,
+ * taken away or intersected with what it has. What it looks at: what the
  * layer draws, unless it says or `sampleAll` (see above). Null when it
- * can't (no such layer, a layer's shape, taking from or intersecting with
- * no mask). The result is the masked step's id.
+ * can't (no such layer, a layer's own shape, a model's cutout, which is
+ * drawn first). The result is whose mask it is.
  */
 export function maskShape(
   photo: PhotoDocument,
@@ -174,18 +178,15 @@ export function maskShape(
       ? liveShape(photo, step, asked(photo, step, given, sampleAll))
       : null;
   if (!step || !normal) return null;
-  const now = liveMaskOf(photo, step.id);
-  if (!now && change !== 'replace' && change !== 'add') return null;
-  let parts: Area['parts'];
-  if (!now || change === 'replace') parts = [{ op: 'add', shape: normal }];
-  else if (now.feather > 0 || now.invert || now.modify?.length) {
-    parts = [
-      { op: 'add', shape: { kind: 'area', area: now } },
-      { op: change, shape: normal },
-    ];
-  } else parts = [...now.parts, { op: change, shape: normal }];
-  const area = normalizeArea({ parts, feather: 0, invert: false });
-  return area ? withMask(photo, step, area, LABELS[change]) : null;
+  return changeMask(
+    photo,
+    id,
+    (mask) =>
+      change === 'replace'
+        ? withPart(emptied(mask), 'add', normal)
+        : withPart(mask, change, normal),
+    LABELS[change],
+  );
 }
 
 /**
@@ -234,13 +235,11 @@ const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
 };
 
 /**
- * A layer's live mask changed as a whole, as a selection is (Select ›
- * Modify, Grow, Similar, Select and Mask), after what changed it before;
- * `within` a box, only there: the edge along a roof refined with a small
- * radius, along a tree line with a large one. A mask already softened or
- * inverted (or changed as often as a mask keeps) is kept whole inside the
- * changed one. What the change looks at is what the layer draws, or what
- * shows under it (see above). Null without a live mask.
+ * A layer's mask changed as a whole, as a selection is (Select › Modify,
+ * Grow, Similar, Select and Mask), after what changed it before; `within` a
+ * box, only there: the edge along a roof refined with a small radius, along
+ * a tree line with a large one. An inverted mask is kept whole inside the
+ * changed one, so it changes what showed. Null without a mask.
  */
 export function modifyMask(
   photo: PhotoDocument,
@@ -249,27 +248,20 @@ export function modifyMask(
   frame?: Size,
 ): Edit<string> | null {
   const step = target(photo, id);
-  const now = step ? liveMaskOf(photo, step.id) : null;
-  const normal = newAreaModify(change, shortOf(frame));
-  if (!step || !now || !normal) return null;
-  const live = liveSampled(
-    photo,
-    step,
-    asked(photo, step, normal, false),
-  ) as AreaModify | null;
-  if (!live) return null;
-  const whole = now.feather > 0 || now.invert;
-  const area = normalizeArea(
-    whole
-      ? {
-          parts: [{ op: 'add', shape: { kind: 'area', area: now } }],
-          feather: 0,
-          invert: false,
-          modify: [live],
-        }
-      : { ...now, modify: [...(now.modify ?? []), live] },
-  );
-  return area ? withMask(photo, step, area, MODIFY_LABELS[normal.kind]) : null;
+  const mask = step && maskNow(photo, step.id);
+  const live = mask && liveSampled(photo, step, change);
+  if (!live || mask === 'brightness') return null;
+  const label = MODIFY_LABELS[change.kind];
+  const make = (doc: PhotoDocument) =>
+    modifyArea(doc, live as AreaModify, frame);
+  if (!mask.invert) return refineMask(photo, { id: step.id }, make, label);
+  const doc = maskDoc(photo, step.id);
+  const area = doc && make(doc)?.area;
+  if (!area) return null;
+  const own =
+    looksIn(photo, step) === 'layer' ? maskOnLayer(photo, step, area) : area;
+  const { level, invert } = contentOf(own);
+  return maskEdit(photo, { ...mask, ...level, feather: 0, invert }, label);
 }
 
 /**
