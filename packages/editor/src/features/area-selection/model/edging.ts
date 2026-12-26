@@ -162,7 +162,9 @@ class EdgeHold {
           state.photos[photoId] !== before.photos[photoId] ||
           state.computing[photoId] !== before.computing[photoId]
         ) {
-          void this.look();
+          // Once the edit is all in: only then does the photo say that it is
+          // being computed, and its picture goes before its edge.
+          queueMicrotask(() => void this.look());
         }
       }),
       useTools.subscribe((state, before) => {
