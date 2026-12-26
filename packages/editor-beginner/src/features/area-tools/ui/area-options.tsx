@@ -36,7 +36,7 @@ import { useObjectDrag } from '../model/rub';
 import { canClose } from '../model/select';
 import { ChangeButtons, DeselectTile } from './change-buttons';
 import { FindOptions } from './find-options';
-import { RubButtons } from './rub-options';
+import { ObjectDrag, RubButtons } from './rub-options';
 import { FINDS, ToolRows } from './tool-rows';
 
 /** What a tool draws with: a box, or an outline bit by bit. */
@@ -213,7 +213,7 @@ export const FinderOptions = ({
   </div>
 );
 
-/** How what is found changes the selection: a brush adds or takes away, as every brush does. */
+/** How what is found changes the selection: a brush adds or takes away, as every brush does. With the object tool, whether it is one. */
 function FinderChange({
   photoId,
   thing,
@@ -222,10 +222,16 @@ function FinderChange({
   thing: ReadThing;
 }) {
   const paints = useObjectDrag((s) => s.paints);
-  return paints && thing === 'object' ? (
-    <RubButtons photoId={photoId} />
-  ) : (
-    <ChangeButtons photoId={photoId} />
+  if (thing !== 'object') return <ChangeButtons photoId={photoId} />;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-1">
+      {paints ? (
+        <RubButtons photoId={photoId} />
+      ) : (
+        <ChangeButtons photoId={photoId} />
+      )}
+      <ObjectDrag />
+    </div>
   );
 }
 

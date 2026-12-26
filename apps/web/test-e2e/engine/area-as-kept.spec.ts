@@ -1,14 +1,24 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { addLayer, call, exported, newCanvas, start } from './agent';
+import { keptFinders, standInFoundModels } from '../found-models';
+import {
+  addLayer,
+  call,
+  exported,
+  keepModels,
+  modelsKept,
+  newCanvas,
+  start,
+} from './agent';
 
 /*
  * Masks kept by photos from before a selection's edge was refined as it is
  * now: they are drawn to the byte as they were then. Every shape and layer
  * lies on whole pixels, so what is told here is the engine's own arithmetic,
- * the same wherever it runs. The digests were read off the build of the day
- * before (321da43a).
+ * the same wherever it runs. The digests were read off builds from before
+ * (321da43a; for the strokes one of 2026-12-26, before they went one after
+ * another).
  */
 
 const W = 300;
@@ -87,6 +97,33 @@ const KEPT: [name: string, area: object, digest: string][] = [
   ],
 ];
 
+/** What strokes select, before each went on what the ones before it left. */
+const RUBBED: [name: string, shape: object, digest: string][] = [
+  [
+    'grown from two strokes by the brush of before',
+    {
+      kind: 'quick',
+      strokes: [
+        { points: [0.4, 0.3, 0.55, 0.35], size: 8 },
+        { points: [0.2, 0.65, 0.25, 0.75], size: 5 },
+      ],
+    },
+    '1f76acfdd467f41a6d0ae6f7d5f9910795c47110cb819c4eaf4aa639a4607bbd',
+  ],
+  [
+    'a thing in the box round strokes, one of which takes away',
+    {
+      kind: 'object',
+      rect: null,
+      strokes: [
+        { points: [0.4, 0.4, 0.6, 0.6], size: 10 },
+        { points: [0.3, 0.7, 0.35, 0.75], size: 6, erase: true },
+      ],
+    },
+    '5cb29f219f2333bc2390fbb9b50134b66fd395ffc01800fbf0579875f6956305',
+  ],
+];
+
 /** The exported picture's pixels, by digest. */
 async function drawn(page: Page) {
   const { base64, mimeType } = await exported(page);
@@ -110,10 +147,9 @@ async function drawn(page: Page) {
   );
 }
 
-test('masks kept from before are drawn as they were', async ({ page }) => {
-  await start(page);
+/** Something for an edge to be found in, and for colors to grow over; a fill whose mask shows it. */
+async function drawOn(page: Page) {
   await newCanvas(page, W, H, '#e0d8c8');
-  // Something for an edge to be found in, and for colors to grow over.
   for (const [fill, placement] of [
     ['#7a3020', rect(66, 45, 150, 91)],
     ['#8a4030', rect(180, 60, 60, 20)],
@@ -126,14 +162,44 @@ test('masks kept from before are drawn as they were', async ({ page }) => {
     });
   }
   const { stepId } = await addLayer(page, 'layer:fill', { color: '#000000' });
-  const found: string[] = [];
-  for (const [, area] of KEPT) {
-    await call(page, 'set_values', {
-      photoId: null,
-      stepId,
-      values: { mask: 'area', maskSelection: area },
-    });
-    found.push(await drawn(page));
-  }
-  expect(found).toEqual(KEPT.map(([, , digest]) => digest));
+  /** The digest of what shows with each of these for the fill's mask. */
+  return async (areas: readonly object[]) => {
+    const found: string[] = [];
+    for (const area of areas) {
+      await call(page, 'set_values', {
+        photoId: null,
+        stepId,
+        values: { mask: 'area', maskSelection: area },
+      });
+      found.push(await drawn(page));
+    }
+    return found;
+  };
+}
+
+test('masks kept from before are drawn as they were', async ({ page }) => {
+  await start(page);
+  const digests = await drawOn(page);
+  expect(await digests(KEPT.map(([, area]) => area))).toEqual(
+    KEPT.map(([, , digest]) => digest),
+  );
+});
+
+test('and those by strokes, each found by all of its strokes at once', async ({
+  page,
+}) => {
+  await standInFoundModels(page);
+  await keepModels(page, keptFinders(['objects']));
+  await start(page);
+  await modelsKept(page);
+  const digests = await drawOn(page);
+  const areas = RUBBED.map(([, shape]) => ({
+    parts: [{ op: 'add', shape }],
+    feather: 0,
+    invert: false,
+  }));
+  const [nothing] = await digests([{ ...DRAWN, parts: [] }]);
+  const found = await digests(areas);
+  expect(found).not.toContain(nothing);
+  expect(found).toEqual(RUBBED.map(([, , digest]) => digest));
 });

@@ -637,7 +637,7 @@ export const editorBeginner: Messages = {
   'Edge before, while held': '누르는 동안 전의 가장자리',
   'What the brush does': '붓이 하는 일',
   'Quick selection': '빠른 선택',
-  'Run out to the edges': '가장자리까지 번짐',
+  'Spread to edges': '가장자리까지 번짐',
   'How the brush selects': '붓이 고르는 방법',
   'Rub over a thing: all of it is taken, up to its edges. Rub on for what is missing, and hold ⌥ to take away.':
     '물건 위를 문지르면 가장자리까지 통째로 골라집니다. 빠진 곳은 더 문지르고, ⌥를 누르면 뺍니다.',

@@ -54,7 +54,7 @@ import {
 } from '../model/find-values';
 import { saysOf, useReadingOf } from '../model/reading';
 import { useObjectDrag } from '../model/rub';
-import { ObjectDrag } from './rub-options';
+import { ObjectBrushSize } from './rub-options';
 
 /** Whether what a press would select is painted before it: every tool that finds has it. */
 function PaintSwitch() {
@@ -570,10 +570,11 @@ export function FindOptions({
   return (
     <>
       {thing === 'object' ? (
-        <>
-          <ObjectDrag photoId={photoId} />
-          {paints ? null : <ObjectOptions photoId={photoId} />}
-        </>
+        paints ? (
+          <ObjectBrushSize photoId={photoId} />
+        ) : (
+          <ObjectOptions photoId={photoId} />
+        )
       ) : null}
       {thing === 'people' ? <PeopleOptions photoId={photoId} /> : null}
       {thing === 'color' ? <ColorOptions photoId={photoId} /> : null}
