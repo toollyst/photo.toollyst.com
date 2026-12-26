@@ -17,6 +17,9 @@ test.use({
   launchOptions: { args: ['--force-device-scale-factor=1'] },
 });
 
+/** Farther off than this, of 255, is another value's picture. */
+const ANOTHER = 0.1;
+
 test('each picture of a drag at 100 % is of all that is seen', async ({
   page,
 }) => {
@@ -31,12 +34,13 @@ test('each picture of a drag at 100 % is of all that is seen', async ({
   const slider = sliderOf(page, 'Luminance');
   await slider.scrollIntoViewIfNeeded();
   await idle(page);
-  // The middle and the corners of the stage, at each picture it draws.
+  // How far the middle and the corners of the stage are from what was there,
+  // of 255, at each picture it draws.
   await page.evaluate(() => {
-    const host = window as unknown as { __places: number[][] };
-    host.__places = [];
+    const host = window as unknown as { __changes: number[][] };
+    host.__changes = [];
     const own = CanvasRenderingContext2D.prototype.drawImage;
-    let drawn = false;
+    let drawn = true;
     CanvasRenderingContext2D.prototype.drawImage = function (
       this: CanvasRenderingContext2D,
       ...args: unknown[]
@@ -44,6 +48,7 @@ test('each picture of a drag at 100 % is of all that is seen', async ({
       if (this.canvas.closest?.('[data-stage-now] [data-image]')) drawn = true;
       return (own as (...all: unknown[]) => void).apply(this, args);
     } as typeof own;
+    let last: Uint8ClampedArray[] | null = null;
     const look = () => {
       requestAnimationFrame(look);
       const canvas = [
@@ -51,35 +56,41 @@ test('each picture of a drag at 100 % is of all that is seen', async ({
           '[data-stage] canvas[role="img"]',
         ),
       ].at(-1);
-      if (!drawn || !canvas) return;
+      const context = canvas?.getContext('2d');
+      if (!drawn || !canvas || !context) return;
       drawn = false;
       const { width, height } = canvas;
-      const context = canvas.getContext('2d');
       const side = 60;
-      const at = [
+      const now = [
         [(width - side) / 2, (height - side) / 2],
         [0, 0],
         [width - side, 0],
         [0, height - side],
         [width - side, height - side],
-      ];
-      host.__places.push(
-        at.map(([x, y]) => {
-          const data = context?.getImageData(x, y, side, side).data ?? [];
-          let sum = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            sum = (sum * 31 + data[i]) % 1_000_000_007;
-          }
-          return sum;
-        }),
-      );
+      ].map(([x, y]) => context.getImageData(x, y, side, side).data);
+      if (last) {
+        host.__changes.push(
+          now.map((data, at) => {
+            const before = last?.[at] ?? data;
+            const off = data.reduce(
+              (sum, value, i) => sum + Math.abs(value - before[i]),
+              0,
+            );
+            return off / (side * side * 3);
+          }),
+        );
+      }
+      last = now;
     };
     look();
   });
-  const places = () =>
-    page.evaluate(
-      () => (window as unknown as { __places: number[][] }).__places,
-    );
+  /** The pictures of another value: all but what was there, drawn again. */
+  const pictures = async () =>
+    (
+      await page.evaluate(
+        () => (window as unknown as { __changes: number[][] }).__changes,
+      )
+    ).filter((places) => Math.max(...places) > ANOTHER);
   const track = await slider.boundingBox();
   const thumb = await slider
     .locator('[data-slot="slider-thumb"]')
@@ -88,21 +99,18 @@ test('each picture of a drag at 100 % is of all that is seen', async ({
   const y = thumb.y + thumb.height / 2;
   await page.mouse.move(thumb.x + thumb.width / 2, y);
   await page.mouse.down();
-  let count = (await places()).length;
   for (const to of [0.3, 0.45, 0.6, 0.75]) {
+    const count = (await pictures()).length;
     await page.mouse.move(track.x + track.width * to, y);
     await expect
-      .poll(async () => (await places()).length, { timeout: 20_000 })
+      .poll(async () => (await pictures()).length, { timeout: 20_000 })
       .toBeGreaterThan(count);
-    const now = await places();
-    // The first picture of the new value: everywhere another at once.
-    const [last, next] = [now[count - 1], now[count]];
-    if (last) {
-      for (const [i, each] of next.entries()) {
-        expect(each, `${to}, ${i}`).not.toBe(last[i]);
-      }
-    }
-    count = now.length;
   }
   await page.mouse.up();
+  await idle(page);
+  // Each of them is another everywhere at once.
+  const all = await pictures();
+  expect(all.map((places) => Math.min(...places) > ANOTHER)).toEqual(
+    all.map(() => true),
+  );
 });
