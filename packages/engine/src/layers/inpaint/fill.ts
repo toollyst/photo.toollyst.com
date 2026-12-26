@@ -3,7 +3,8 @@ import { type Asker, digestOf, lookingAt } from '../../render/answering';
 import { breath, taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
 import { canvasOf } from '../../render/retouch';
-import { inpaintSteps } from '../../retouch/patch-match';
+import { type FillOptions, inpaintSteps } from '../../retouch/patch-match';
+import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 import { maskSaid } from '../mask';
 import { layerReads } from '../refs';
@@ -59,7 +60,7 @@ export async function rest({ check }: RenderContext) {
 const TOLD_AFTER = 2000;
 
 /** Tells how much of a fill is done (0–1), each percent once, and how long is left. */
-function percentOf({ progress }: RenderContext, message: string) {
+export function percentOf({ progress }: RenderContext, message: string) {
   const since = performance.now();
   let last = 0;
   return (done: number) => {
@@ -72,6 +73,23 @@ function percentOf({ progress }: RenderContext, message: string) {
     progress(percent, 100, left, message);
   };
 }
+
+/** A hole filled from the texture round it, a moment at a time: it stops once it isn't wanted any more. `told` hears how much of it is done. */
+export const fromAround = (
+  picture: Pixels,
+  hole: Uint8Array,
+  options: FillOptions,
+  context: RenderContext,
+  told: (done: number) => void,
+): Promise<Pixels> =>
+  taken(
+    // The smaller copy comes at once; the photo itself takes a while.
+    inpaintSteps(picture, hole, options, context.scale < 1 ? undefined : told),
+    () => {
+      context.check();
+      return true;
+    },
+  );
 
 /**
  * Fills `parts` of a `size` picture (`source`), one after another: each is
@@ -95,9 +113,9 @@ export async function fillHoles(
   const far = percentOf(context, FILLING);
   /** How many of the holes the model has drawn, once it has to draw one. */
   let told = false;
-  const tells = (done: number) => {
+  const tells = (done: number, message = REMOVING) => {
     told = true;
-    context.progress(done, parts.length, undefined, REMOVING);
+    context.progress(done, parts.length, undefined, message);
   };
   for (const [index, { area, own, hole, avoid }] of parts.entries()) {
     if (index) await rest(context);
@@ -110,27 +128,20 @@ export async function fillHoles(
       data: picture.data,
     };
     const filled = asked
-      ? await modelFill(cropped, hole ?? own, context.status, {
-          // The holes before it are drawn in by then.
-          ask: `${asked.holes} ${index + 1}/${parts.length}`,
-          on: { width, height },
-          asker: asked.asker,
-          runs: () => tells(index),
-        })
-      : await taken(
-          inpaintSteps(
-            cropped,
-            own,
-            { seed, avoid },
-            // The smaller copy comes at once; the photo itself takes a while.
-            context.scale < 1
-              ? undefined
-              : (done) => far((index + done) / parts.length),
-          ),
-          () => {
-            context.check();
-            return true;
+      ? await modelFill(
+          cropped,
+          hole ?? own,
+          // It can be stopped while the model loads, too.
+          (message) => tells(index, message),
+          {
+            // The holes before it are drawn in by then.
+            ask: `${asked.holes} ${index + 1}/${parts.length}`,
+            on: { width, height },
+            asker: asked.asker,
           },
+        )
+      : await fromAround(cropped, own, { seed, avoid }, context, (done) =>
+          far((index + done) / parts.length),
         );
     // Only the fill: the rest stays clear, over the photo as it is.
     for (let i = 0; i < own.length; i++) {

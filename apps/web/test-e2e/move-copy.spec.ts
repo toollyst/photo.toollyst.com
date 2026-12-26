@@ -332,6 +332,32 @@ test('without the model it waits in the hand: from around it, or let go of, it i
   expect(was[2]).toBeLessThan(was[0] + 60);
 });
 
+test('stopped while where it was is filled, nothing was moved', async ({
+  page,
+}) => {
+  await openThings(page, {
+    items: ['erase'],
+    file: file(),
+    hold: { erase: 6000 },
+  });
+  await takeUp(page, 8);
+  await keepPicture(page, 'before');
+  await drag(page, BALL.at, [240, 160]);
+  const pill = page.locator('[data-long-layer="stage"]');
+  await expect(pill).toBeVisible();
+  await expect.poll(() => lifts(page)).toHaveLength(1);
+  // It is seen where it was put meanwhile.
+  await expect(page.locator('[data-strokes-over]')).toHaveCount(1);
+  await pill.getByRole('button').click();
+  await expect.poll(() => lifts(page)).toEqual([]);
+  await expect(pill).toHaveCount(0);
+  await drawn(page);
+  await keepPicture(page, 'after');
+  expect(await apart(page, 'before', 'after')).toMatchObject({ count: 0 });
+  // And it can be taken up once more.
+  await expect(box(page)).toBeVisible();
+});
+
 test('more than half of the photo isn’t moved, and why is said', async ({
   page,
 }) => {

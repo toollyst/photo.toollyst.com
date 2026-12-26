@@ -1,7 +1,16 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
-import { addLayer, box, call, colorsAt, near, newCanvas, start } from './agent';
+import { expect, pixelPng, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  near,
+  newCanvas,
+  openImage,
+  start,
+} from './agent';
 
 /*
  * Photoshop's Patch tool and Content-Aware Move as an agent uses them: a
@@ -119,4 +128,59 @@ test('the selection filled from around, or moved: its mask the selected pixels',
   await retouch(page, { kind: 'fill' });
   const [gone] = await colorsAt(page, [[0.65, 0.5]]);
   expect(near(gone, WHITE, 8), `${gone}`).toBe(true);
+});
+
+test('a thing selected to its edge takes nothing of what was round it along', async ({
+  page,
+}) => {
+  // A red ball on green, and blue to the left.
+  const [W, H] = [400, 200];
+  const R = 30;
+  await start(page);
+  await openImage(page, {
+    name: 'ball.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(W, H, (x, y) =>
+      Math.hypot(x - 300, y - 100) < R
+        ? [220, 30, 30]
+        : x < 200
+          ? [30, 40, 200]
+          : [40, 170, 60],
+    ),
+  });
+  await selectColor(page, [300 / W, 100 / H]);
+  const { stepId } = await retouch(page, {
+    kind: 'move',
+    by: [-200 / W, 0],
+    put: { fill: 'texture' },
+  });
+  // Its edge was found: it keeps its own light.
+  const { values } = await call(page, 'get_photo', {
+    photoId: null,
+    detail: stepId as string,
+  });
+  expect((values as { match?: number }).match).toBe(0);
+  const round = (from: number, to: number) =>
+    Array.from({ length: 48 }, (_, i): [number, number] => {
+      const r = from + ((to - from) * (i % 4)) / 3;
+      const turn = (i / 48) * 2 * Math.PI;
+      return [
+        (100.5 + r * Math.cos(turn)) / W,
+        (100.5 + r * Math.sin(turn)) / H,
+      ];
+    });
+  for (const color of await colorsAt(page, round(R + 1.5, R + 9))) {
+    expect(color.slice(0, 3)).toEqual([30, 40, 200]);
+  }
+  for (const color of await colorsAt(page, round(4, R - 2))) {
+    expect(near(color, [220, 30, 30], 1), `${color}`).toBe(true);
+  }
+  // Nor is a rim of it left where it was.
+  for (const [r, g] of await colorsAt(
+    page,
+    round(R - 6, R + 9).map(([x, y]) => [x + 200 / W, y]),
+  )) {
+    expect(r).toBeLessThan(70);
+    expect(g).toBeGreaterThan(130);
+  }
 });

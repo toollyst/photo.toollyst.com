@@ -360,6 +360,7 @@ test('a title over the photo is never covered by what goes under it, on its way 
     },
   });
   await call(page, 'select', { photoId: null, id: 'source', same: null });
+  await drawn(page);
   /** It shows, or through the cover of what is on its way: never the wall's blue. */
   const shows = async (what: string, act: () => Promise<void>) => {
     const done = await watch(page, [

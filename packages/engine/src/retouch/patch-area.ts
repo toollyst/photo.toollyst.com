@@ -25,8 +25,11 @@ const like = <T extends Uint8Array | Float32Array>(alpha: T, length: number) =>
   new (alpha.constructor as new (length: number) => T)(length);
 
 /** Where the area is patched, as 1s. */
-export const holeOf = (alpha: Uint8Array | Float32Array) =>
-  Uint8Array.from(alpha, (a) => (a > PATCHED ? 1 : 0));
+export function holeOf(alpha: Uint8Array | Float32Array): Uint8Array {
+  const hole = new Uint8Array(alpha.length);
+  for (let i = 0; i < alpha.length; i++) hole[i] = alpha[i] > PATCHED ? 1 : 0;
+  return hole;
+}
 
 /** The part of a whole-picture array in a box. */
 export function cropOf<T extends Uint8Array | Float32Array>(
@@ -282,14 +285,15 @@ export function patchPlan<T extends Alphas>(
 /**
  * Where a moved area was, to fill (`hole`, 1s in `box`), as much of it as
  * shows the fill (`shown`), and the box the fill takes its texture from
- * around it. `spare` pixels more each way are filled, and the fill fades
- * out over the last half of them. Null when the area is clear. Throws when
- * it is too large to fill from what is left.
+ * around it, `around` times its size. `spare` pixels more each way are
+ * filled, and the fill fades out over the last half of them. Null when the
+ * area is clear. Throws when it is too large to fill from what is left.
  */
 export function filledBox<T extends Alphas>(
   area: AreaIn<T>,
   { width, height }: Size,
   spare = 0,
+  around = AROUND,
 ): { hole: Uint8Array; shown: T; box: PixelBox } | null {
   const left = spare > 0 ? spared(area, { width, height }, spare) : area;
   const bounds =
@@ -302,7 +306,7 @@ export function filledBox<T extends Alphas>(
       'The area to move is too large. Move at most half the picture.',
     );
   }
-  const room = Math.ceil(Math.max(bounds.width, bounds.height) * AROUND);
+  const room = Math.ceil(Math.max(bounds.width, bounds.height) * around);
   const box = clipBox(
     padded(
       { ...bounds, x: bounds.x + left.box.x, y: bounds.y + left.box.y },

@@ -62,7 +62,13 @@ export const gpuPatch: GpuRenderer<typeof patch.props> = async (
   // What the landed patch meets: the picture, filled where it was moved from.
   const spare = (props.spare / 100) * Math.min(width, height);
   const moved =
-    props.mode === 'move' && filledBox(area, { width, height }, spare);
+    props.mode === 'move' &&
+    filledBox(
+      area,
+      { width, height },
+      spare,
+      props.fill === 'model' ? 0 : undefined,
+    );
   if (moved && props.fill === 'model') {
     const { hole, shown, box } = moved;
     const all = new Uint8Array(width * height);

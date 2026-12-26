@@ -4,6 +4,8 @@ import { createCanvas } from '../../render/canvas';
 import { type MaskValues, maskWithin } from '../../render/mask';
 import { reachesPast, readPast } from '../../render/past-edges';
 import { canvasOf, samplePicture } from '../../render/retouch';
+import { pictureKey, strokeKeys } from '../../render/stroke-cache';
+import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
 import { healPatch } from '../../retouch/membrane';
 import {
   type AreaIn,
@@ -14,7 +16,6 @@ import {
   type Turning,
   throughAlpha,
 } from '../../retouch/patch-area';
-import { inpaint as fill } from '../../retouch/patch-match';
 import {
   boundsOf,
   mixed,
@@ -29,7 +30,13 @@ import {
 } from '../../retouch/plane';
 import type { PropsOf } from '../../schema';
 import type { LayerRenderer, RenderContext } from '../define';
-import { FILLING, fillHoles, rest } from '../inpaint/fill';
+import {
+  FILLING,
+  fillHoles,
+  fromAround,
+  percentOf,
+  rest,
+} from '../inpaint/fill';
 import { modelParts } from '../inpaint/parts';
 import type { patch } from './spec';
 import { sheetOf } from './whole';
@@ -193,22 +200,57 @@ async function turned(
   return { width: box.width, height: box.height, data };
 }
 
+/** What is being done while where it was is filled. */
+const LEFT = 'Filling where it was…';
+
+/** An area told from any other by all of it. */
+function saidOf(alpha: Uint8Array): string {
+  let [a, b] = [0x811c9dc5, 0x9747b28c];
+  for (let i = 0; i < alpha.length; i++) {
+    if (!alpha[i]) continue;
+    a = Math.imul(a ^ (i + alpha[i]), 0x01000193);
+    b = Math.imul(b ^ (i * 31 + alpha[i]), 0x5bd1e995);
+    b ^= b >>> 15;
+  }
+  return `${a} ${b}`;
+}
+
 /** Fills where the area was, as if nothing were put anywhere: what is drawn there, and where. */
 async function filled(
   picture: CanvasImageSource,
   area: AreaIn<Uint8Array>,
   props: Props,
-  { width, height }: ImageBitmap,
+  input: ImageBitmap,
   context: RenderContext,
 ): Promise<Drawn> {
+  const { width, height } = input;
   const spare = (props.spare / 100) * Math.min(width, height);
-  const moved = filledBox(area, { width, height }, spare);
+  // The model looks round each part of it itself.
+  const around = props.fill === 'model' ? 0 : undefined;
+  const moved = filledBox(area, { width, height }, spare, around);
   if (!moved) return [];
   const { hole, shown, box } = moved;
   if (props.fill !== 'model') {
-    context.status('Filling where it was…');
-    const made = fill(read([[picture, 0, 0]], box), hole, { seed: props.seed });
-    return [[canvasOf(throughAlpha(made, shown)), box.x, box.y]];
+    // The same however far and however large it goes: filled once. What a
+    // model answered is kept by itself.
+    const keys = strokeKeys(
+      `left ${width}x${height}`,
+      [[box, saidOf(shown), props.seed, props.sample]],
+      () => `${pictureKey(input)} ${pictureKey(context.under)}`,
+    );
+    const kept = resumedCanvas<null>(keys, box.width, box.height);
+    if (kept.done) return [[kept.canvas, box.x, box.y]];
+    context.status(LEFT);
+    const made = await fromAround(
+      read([[picture, 0, 0]], box),
+      hole,
+      { seed: props.seed },
+      context,
+      percentOf(context, LEFT),
+    );
+    const canvas = canvasOf(throughAlpha(made, shown));
+    await keepCanvas(keys, null, canvas, null);
+    return [[canvas, box.x, box.y]];
   }
   const all = new Uint8Array(width * height);
   for (let y = 0; y < box.height; y++) {

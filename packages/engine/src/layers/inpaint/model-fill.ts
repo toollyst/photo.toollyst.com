@@ -126,7 +126,8 @@ const KEPT = pictureKept({ width: REMOVE_SIZE, height: REMOVE_SIZE });
  * `picture` with the hole (1 = fill) drawn in by the model; the same size.
  * What the model draws is kept by what it is given: the rest of the photo
  * may change. `ask` says which hole it is in the document's words, on a
- * photo (or its copy) `on` big.
+ * photo (or its copy) `on` big. `status` hears of it only as the model has
+ * to draw: no answer kept is this one's.
  */
 export async function modelFill(
   picture: Pixels,
@@ -136,13 +137,10 @@ export async function modelFill(
     ask,
     on,
     asker,
-    runs,
   }: {
     ask: string;
     on: Size;
     asker: Asker | undefined;
-    /** The model is about to draw: no answer kept is this one's. */
-    runs?: () => void;
   },
 ): Promise<Pixels> {
   const SIZE = REMOVE_SIZE;
@@ -172,10 +170,7 @@ export async function modelFill(
     },
     asker,
     KEPT,
-    () => {
-      runs?.();
-      return drawnFor(giving(), status);
-    },
+    () => drawnFor(giving(), status),
   );
   const [small, smallContext] = createCanvas(SIZE, SIZE);
   const filled = smallContext.createImageData(SIZE, SIZE);
