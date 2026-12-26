@@ -19,9 +19,9 @@ import { useId } from 'react';
 import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
 import { useUses } from '../../../shared/model/area-work';
 import { Swatch } from '../../../shared/ui/glass';
+import { MarginLine } from '../../../shared/ui/margin-line';
 import { ModelsCard } from '../../../shared/ui/models-card';
 import { LayerValues } from './layer-values';
-import { MarginLine } from './margin-line';
 
 type Change<Value> = {
   photo: Photo;

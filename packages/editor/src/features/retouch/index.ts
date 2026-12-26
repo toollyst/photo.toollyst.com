@@ -1,4 +1,5 @@
 export {
+  type CoverOf,
   coverOf,
   type EraseHow,
   editStroke,

@@ -220,18 +220,24 @@ describe('patches', () => {
     expect(moved.steps[0].values).toMatchObject({ byX: 5, byY: -5 });
     const larger = after(
       moved,
-      shapePatch(moved, step.id, 'add', {
-        kind: 'rect',
-        rect: { x: 0.38, y: 0.3, width: 0.1, height: 0.1 },
-      }),
+      shapePatch(
+        moved,
+        step.id,
+        'add',
+        { kind: 'rect', rect: { x: 0.38, y: 0.3, width: 0.1, height: 0.1 } },
+        FRAME,
+      ),
     );
     expect(marginOf(larger.steps[0].values)).toBeCloseTo(1.2, 6);
     const again = after(
       larger,
-      shapePatch(larger, step.id, 'subtract', {
-        kind: 'rect',
-        rect: { x: 0.3, y: 0.3, width: 0.02, height: 0.1 },
-      }),
+      shapePatch(
+        larger,
+        step.id,
+        'subtract',
+        { kind: 'rect', rect: { x: 0.3, y: 0.3, width: 0.02, height: 0.1 } },
+        FRAME,
+      ),
     );
     const base = stepHoles(again.steps[0])?.base[0].shape;
     if (base?.kind !== 'area') throw new Error('no area');

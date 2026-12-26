@@ -91,8 +91,10 @@ describe('where a patch lands', () => {
     const [was, is] = [middleOf(area), on && middleOf(on)];
     expect(is?.[0]).toBeCloseTo(was?.[0] ?? 0, 0);
     expect(is?.[1]).toBeCloseTo(was?.[1] ?? 0, 0);
-    // Never nothing: a hundredth at the least.
-    expect(patchPlan(area, W, H, how({ scaleX: 0 })).landing).not.toBeNull();
+    // No larger than nothing, it is nowhere, and where it was is told still.
+    const none = patchPlan(area, W, H, how({ scaleX: 0, scaleY: 0 }));
+    expect(none.landing).toBeNull();
+    expect(filledBox(area, { width: W, height: H })).not.toBeNull();
   });
 
   it('meets the picture two pixels round it', () => {

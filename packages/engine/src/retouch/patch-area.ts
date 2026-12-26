@@ -1,3 +1,4 @@
+import type { Affine } from '../core/affine';
 import type { Line, Size } from '../core/types';
 import { distanceToShape } from '../style/alpha';
 import {
@@ -147,7 +148,11 @@ const whole = (n: number) => Math.abs(n - Math.round(n)) < 1e-9;
  * size it lands pixel on pixel.
  */
 export function turningOf(
-  { scaleX = 100, scaleY = 100, turn = 0 }: PatchSettings,
+  {
+    scaleX = 100,
+    scaleY = 100,
+    turn = 0,
+  }: Pick<PatchSettings, 'scaleX' | 'scaleY' | 'turn'>,
   middle: PixelPoint,
   there: PixelPoint,
 ): Turning | null {
@@ -167,6 +172,15 @@ export function turningOf(
     ? [a, b, c, d, Math.round(e), Math.round(f)]
     : [a, b, c, d, e, f];
 }
+
+/** Where the photo's pixels go as what is at `middle` is put down `by` pixels away, larger and turned as it is set: the same as the layer does. */
+export const landingOf = (
+  as: Pick<PatchSettings, 'scaleX' | 'scaleY' | 'turn'>,
+  [x, y]: PixelPoint,
+  [dx, dy]: PixelPoint,
+): Affine => [
+  ...(turningOf(as, [x, y], [x + dx, y + dy]) ?? [1, 0, 0, 1, dx, dy]),
+];
 
 const goes = ([a, b, c, d, e, f]: Turning, [x, y]: PixelPoint): PixelPoint => [
   a * x + c * y + e,
@@ -245,6 +259,8 @@ export function patchPlan<T extends Alphas>(
       : (along ?? back);
   const land = (): AreaIn<T> | null => {
     if (!moving) return area;
+    // No larger than nothing: only what fills where it was shows.
+    if (settings.scaleX === 0 || settings.scaleY === 0) return null;
     const box = clipBox(
       along
         ? picture

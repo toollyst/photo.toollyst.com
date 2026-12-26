@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type CoverOf,
   type Photo,
   type ToolStageProps,
   usePhotoStore,
@@ -26,19 +27,20 @@ import { useFrame } from '../../../shared/lib/use-frame';
 import { pxBrush } from '../../../shared/model/px-brush';
 import { paintLive } from '../../../shared/model/strokes';
 import { followStroke } from '../lib/follow-stroke';
+import { goingRound, type Hand, SLOP } from '../lib/go-round';
 import { useBrushKeys, useMarkKeys } from '../lib/keys';
 import { nearest } from '../lib/marks';
 import { strokeOf } from '../lib/stroke';
 import { useCover } from '../lib/use-cover';
 import { useInside } from '../lib/use-inside';
 import { lookUnder } from '../model/aim';
+import { usePatchMode } from '../model/lifted';
 import { arrowOf } from '../model/mark-keys';
 import { canPaint } from '../model/paint';
 import {
   areaOfPatch,
   areaOfPieces,
   byOf,
-  type Cover,
   coveredFrom,
   goRound,
   letGo,
@@ -52,33 +54,23 @@ import { takePatchBack } from '../model/patch-back';
 import { PATCH, takesBack, useRetouch } from '../model/settings';
 import { BrushRing, type RingHandle } from './brush-ring';
 import { CoverEdge } from './cover-edge';
+import { LiftStage } from './lift-stage';
 import { type Over, overOf, PhotoSurface } from './photo-surface';
+import { RoundLine } from './round-line';
 
 /** Pressed so near (CSS px) where it is taken from, that is dragged. */
 const REACH = { mouse: 10, finger: 22 } as const;
-/** So far (CSS px) before a press goes round something. */
-const SLOP = 4;
-/** What is gone round is this many pixels of the screen, or nothing. */
-const LEAST = 30;
-
 const WHOLE = { soft: 0, cover: 100, flow: 100 };
-
-/** How much a line goes round, by its two ends joined. */
-function sizeOf(points: readonly XY[]): number {
-  let sum = 0;
-  points.forEach((a, i) => {
-    const b = points[(i + 1) % points.length];
-    sum += a.x * b.y - b.x * a.y;
-  });
-  return Math.abs(sum) / 2;
-}
-
-/** What a press does as it goes on, and once it is let go of. */
-type Hand = { move: (now: Moved) => void; end: (done: boolean) => void };
 
 export function PatchStage({ photoId }: ToolStageProps) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
-  return photo ? <Patching photo={photo} /> : null;
+  const mode = usePatchMode(photo);
+  if (!photo) return null;
+  return mode === 'patch' ? (
+    <Patching photo={photo} />
+  ) : (
+    <LiftStage photo={photo} />
+  );
 }
 
 function Patching({ photo }: { photo: Photo }) {
@@ -123,12 +115,13 @@ function Patching({ photo }: { photo: Photo }) {
   });
 
   /** Whether a pixel of the photo is in what is covered. */
-  const covers = ({ x, y }: XY, cover: Cover | null) => {
+  const covers = ({ x, y }: XY, cover: CoverOf | null) => {
     const context = cover?.canvas.getContext('2d');
     if (!cover || !context) return false;
+    const { canvas, box } = cover;
     const at = [
-      Math.floor((x / frame.width) * cover.canvas.width),
-      Math.floor((y / frame.height) * cover.canvas.height),
+      Math.floor(((x / frame.width - box.x) / box.width) * canvas.width),
+      Math.floor(((y / frame.height - box.y) / box.height) * canvas.height),
     ];
     return context.getImageData(at[0], at[1], 1, 1).data[3] > 127;
   };
@@ -172,7 +165,7 @@ function Patching({ photo }: { photo: Photo }) {
   };
 
   /** Drags where it is taken from. */
-  const taking = (cover: Cover): Hand => {
+  const taking = (cover: CoverOf): Hand => {
     const { photo, on } = latest.current;
     const start = on.step ? byOf(on.step, photo) : { x: 0, y: 0 };
     const under = overHand(photo, on, start);
@@ -201,38 +194,12 @@ function Patching({ photo }: { photo: Photo }) {
 
   const draw = (d: string) => line.current?.setAttribute('d', d);
   /** Goes round something. */
-  const round = ({ px }: Over, how: typeof op): Hand => {
-    const points: XY[] = [];
-    return {
-      move: ({ trail, dragged }) => {
-        for (const point of trail) {
-          const last = points.at(-1);
-          if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= px) {
-            points.push(point);
-          }
-        }
-        if (dragged) {
-          draw(
-            points.map(({ x, y }, i) => `${i ? 'L' : 'M'}${x} ${y}`).join(''),
-          );
-        }
-      },
-      end: (done) => {
-        draw('');
-        const wide = sizeOf(points) / px ** 2 >= LEAST;
-        if (!done || !wide) return;
-        goRound(
-          photoId,
-          points.map(({ x, y }) => ({
-            x: x / frame.width,
-            y: y / frame.height,
-          })),
-          how,
-          latest.current.on,
-        );
-      },
-    };
-  };
+  const round = (first: Over, how: typeof op): Hand =>
+    goingRound(first, {
+      frame,
+      draw,
+      done: (points) => goRound(photoId, points, how, latest.current.on),
+    });
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     const first = overOf(event.currentTarget, frame, event);
@@ -291,22 +258,7 @@ function Patching({ photo }: { photo: Photo }) {
       onHover={hover}
     >
       {cover ? <CoverEdge cover={cover} frame={frame} by={by} /> : null}
-      <svg
-        aria-hidden="true"
-        viewBox={`0 0 ${frame.width} ${frame.height}`}
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 size-full overflow-visible"
-      >
-        <path
-          ref={line}
-          data-patch-line
-          fill="none"
-          stroke="white"
-          strokeWidth={1.5}
-          vectorEffect="non-scaling-stroke"
-          className="[filter:drop-shadow(0_0_1px_black)]"
-        />
-      </svg>
+      <RoundLine frame={frame} line={line} />
       <BrushRing
         ref={ring}
         tool={PATCH}

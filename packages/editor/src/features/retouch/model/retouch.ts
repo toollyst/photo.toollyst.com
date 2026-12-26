@@ -1,4 +1,5 @@
 import {
+  areaBox,
   areaJob,
   changeStroke,
   dropStroke,
@@ -13,6 +14,7 @@ import {
   type PaintedOn,
   type PaintKind,
   type Patching,
+  type PatchMode,
   paintedArea,
   paintRetouch,
   patchMarks,
@@ -31,8 +33,8 @@ import {
   type Area,
   type AreaOp,
   type AreaShape,
+  type Cover,
   isAreaKept,
-  type Rect,
   type SourceFound,
   type Stroke,
 } from '@photo/engine';
@@ -211,16 +213,16 @@ export const patchPlace = (
       ),
     ) ?? null;
 
-/** Takes a patch from another place. */
+/** Takes a patch from another place; puts down what is lifted elsewhere, larger or turned (`as`). */
 export const movePatchTo = (
   photoId: string,
   stepId: string,
   by: { x: number; y: number },
-  key?: string,
+  { key, as }: { key?: string; as?: Parameters<typeof movePatch>[4] } = {},
 ) =>
   usePhotoStore
     .getState()
-    .edit(photoId, (now) => movePatch(now, stepId, by, key));
+    .edit(photoId, (now) => movePatch(now, stepId, by, key, as));
 
 /** Makes a patch larger or smaller by a shape. */
 export const reshapePatch = (
@@ -231,7 +233,9 @@ export const reshapePatch = (
 ) =>
   usePhotoStore
     .getState()
-    .edit(photoId, (now) => shapePatch(now, stepId, op, shape));
+    .edit(photoId, (now) =>
+      shapePatch(now, stepId, op, shape, layerFrame(now as Photo)),
+    );
 
 /** What was drawn of each selection to keep strokes inside it: nothing of the photo is looked at again for one that was. */
 const insides = new WeakMap<Area, Promise<Area | null>>();
@@ -335,6 +339,7 @@ export function overPatch(
   { step, area }: { step: Step | null; area: Area },
   by: { x: number; y: number },
   at: RetouchAt,
+  mode: PatchMode = 'patch',
 ) {
   const seen = seenOf(photo);
   const place = step
@@ -342,7 +347,7 @@ export function overPatch(
     : placeFor(
         photo,
         retouchOn(photo, at),
-        patchMarks(area, by, 'patch', seen),
+        patchMarks(area, by, mode, seen),
         seen,
       );
   return thingsOver(photo, place, seen);
@@ -351,38 +356,61 @@ export function overPatch(
 /** The long side what an area covers is drawn at, for the screen. */
 const COVER = 2048;
 
-/** What an area covers of the photo, as a picture of it that is solid there, and the box round that, 0–1; null when it covers nothing. */
+/** What an area covers of the photo, the middle of that, weighed by it, in 0–1: about which it turns; and how much of the photo it is, 0–1. */
+export type CoverOf = Cover & {
+  middle: { x: number; y: number };
+  share: number;
+};
+
+/** What an area covers of the photo, as solid as it is there, and the box round that, 0–1; null when it covers nothing. */
 export async function coverOf(
   photoId: string,
   area: Area,
-): Promise<{ canvas: OffscreenCanvas; box: Rect } | null> {
+): Promise<CoverOf | null> {
   const photo = photoOf(photoId);
   if (!photo) return null;
   const { steps, groups } = photo;
+  // No farther than it goes, where that is told without looking.
+  const told = areaBox(area, layerFrame(photo));
+  if (told === null) return null;
   const { width, height, data } = await areaBytes(photoId, {
     steps,
     groups,
     area,
   });
-  const scale = Math.min(1, COVER / Math.max(width, height));
-  const [w, h] = [Math.ceil(width * scale), Math.ceil(height * scale)];
-  const image = new ImageData(w, h);
-  const [left, top] = [w, h];
-  const box = { left, top, right: 0, bottom: 0 };
-  for (let y = 0; y < h; y++) {
-    const from = Math.min(height - 1, Math.floor((y + 0.5) / scale)) * width;
-    for (let x = 0; x < w; x++) {
-      const on =
-        data[from + Math.min(width - 1, Math.floor((x + 0.5) / scale))];
-      if (!on) continue;
-      image.data[(y * w + x) * 4 + 3] = on;
-      box.left = Math.min(box.left, x);
-      box.top = Math.min(box.top, y);
-      box.right = Math.max(box.right, x + 1);
-      box.bottom = Math.max(box.bottom, y + 1);
+  const on = told ?? { x: 0, y: 0, width: 1, height: 1 };
+  let [left, top, right, bottom] = [width, height, 0, 0];
+  let [sum, sx, sy] = [0, 0, 0];
+  const [x0, y0] = [on.x * width, on.y * height].map(Math.floor);
+  const x1 = Math.ceil((on.x + on.width) * width);
+  const y1 = Math.ceil((on.y + on.height) * height);
+  for (let y = y0; y < y1; y++) {
+    const row = y * width;
+    for (let x = x0; x < x1; x++) {
+      const alpha = data[row + x];
+      if (!alpha) continue;
+      if (x < left) left = x;
+      if (x >= right) right = x + 1;
+      if (y < top) top = y;
+      bottom = y + 1;
+      sum += alpha;
+      sx += alpha * (x + 0.5);
+      sy += alpha * (y + 0.5);
     }
   }
-  if (box.right <= box.left) return null;
+  if (!sum) return null;
+  const [across, down] = [right - left, bottom - top];
+  const scale = Math.min(1, COVER / Math.max(across, down));
+  const [w, h] = [Math.ceil(across * scale), Math.ceil(down * scale)];
+  const image = new ImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    const from =
+      (top + Math.min(down - 1, Math.floor((y + 0.5) / scale))) * width + left;
+    for (let x = 0; x < w; x++) {
+      image.data[(y * w + x) * 4 + 3] =
+        data[from + Math.min(across - 1, Math.floor((x + 0.5) / scale))];
+    }
+  }
   const canvas = new OffscreenCanvas(w, h);
   canvas
     .getContext('2d', { willReadFrequently: true })
@@ -390,10 +418,12 @@ export async function coverOf(
   return {
     canvas,
     box: {
-      x: box.left / w,
-      y: box.top / h,
-      width: (box.right - box.left) / w,
-      height: (box.bottom - box.top) / h,
+      x: left / width,
+      y: top / height,
+      width: across / width,
+      height: down / height,
     },
+    middle: { x: sx / sum / width, y: sy / sum / height },
+    share: sum / 255 / (width * height),
   };
 }

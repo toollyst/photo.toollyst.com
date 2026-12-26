@@ -138,6 +138,7 @@ export {
 } from './color/view';
 export {
   type Affine,
+  affinePoint,
   applyAffine,
   invertAffine,
   multiplyAffine,
@@ -1168,11 +1169,14 @@ export {
 } from './render/tracer';
 export {
   type BoxesOnScreen,
+  type Cover,
+  type Lifted,
   OnScreen,
   type SceneOnScreen,
   type StrokeLook,
   type StrokeOnScreen,
 } from './retouch/on-screen';
+export { landingOf } from './retouch/patch-area';
 export type { PixelBox } from './retouch/pixels';
 export {
   FLAT_PLANE,

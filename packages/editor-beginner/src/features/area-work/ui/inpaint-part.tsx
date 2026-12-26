@@ -22,8 +22,8 @@ import {
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarChip } from '../../../shared/ui/glass';
+import { MarginLine } from '../../../shared/ui/margin-line';
 import { ThingCard } from '../../../shared/ui/thing-card';
-import { MarginLine } from './margin-line';
 
 const BY: { fill: EraseBy; name: string }[] = [
   { fill: 'texture', name: msg('From around') },

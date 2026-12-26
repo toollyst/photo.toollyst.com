@@ -854,6 +854,23 @@ export const editorBeginner: Messages = {
   'Erasing and Remove background: this layer alone. Adjusting: it and what is under it.':
     '지우기·배경 지우기는 이 레이어만, 보정은 이 레이어와 그 아래를 바꿉니다.',
   'What fills what is erased of the photo': '사진에서 지운 자리를 채우는 것',
+  'Move or copy': '옮기기·베끼기',
+  'Moves it in the photo, and fills where it was from around it.':
+    '사진 안에서 옮기고, 있던 자리는 둘레로 메웁니다.',
+  'Cover {{patch}}': '덮기',
+  Move: '옮기기',
+  'Copy {{patch}}': '베끼기',
+  'Where it was is filled from the rest of it. Move less, or copy it.':
+    '있던 자리는 나머지로 메웁니다. 더 적게 옮기거나 베끼세요.',
+  'Fill past the edge': '가장자리 너머 채우기',
+  'What is moved': '옮기는 것',
+  'Drag it again, or size and turn it by its box.':
+    '다시 끌거나, 상자로 크기와 각도를 바꾸세요.',
+  'Drag it to where it should be.': '있어야 할 곳으로 끄세요.',
+  'Go round what should be moved, or select it first.':
+    '옮길 것을 두르거나 먼저 고르세요.',
+  'What you go round, or selected, goes where you drag it, and where it was is filled from around it; a copy leaves it there too.':
+    '두르거나 고른 것이 끈 곳으로 가고, 있던 자리는 둘레로 메웁니다. 베끼면 있던 것도 남습니다.',
   'From around': '둘레로',
   'Fill from around': '둘레로 채우기',
   'Filled what is selected.': '고른 곳을 채웠습니다.',

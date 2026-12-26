@@ -19,6 +19,7 @@ import {
 } from '../../../shared/model/area-work';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { lookAt } from '../../../shared/model/looking';
+import { moveSelected } from '../../../shared/model/moving';
 import { openForm } from '../../../shared/model/opened-view';
 
 /*
@@ -32,6 +33,7 @@ export type Work = {
   id:
     | 'fill'
     | 'erase'
+    | 'move'
     | 'adjust'
     | 'mask'
     | 'layer'
@@ -105,6 +107,14 @@ export const WORKS: readonly Work[] = [
     press: async (photoId) => {
       if (await pressCopy(photoId)) showMade(photoId);
     },
+  },
+  {
+    id: 'move',
+    name: msg('Move or copy'),
+    about: (_, t) =>
+      t('Moves it in the photo, and fills where it was from around it.'),
+    off: (_, uses) => isBlank(uses?.erase),
+    press: (photoId) => moveSelected(photoId),
   },
   {
     id: 'background',

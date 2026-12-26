@@ -4,28 +4,38 @@ import {
   type AreaShape,
   type FormValues,
   type PlaneEdges,
+  type Size,
   sameData,
 } from '@photo/engine';
 
 import { maskValues } from './area';
 import { areaBox } from './area-box';
 import { USUAL_MARGIN, widened } from './area-margin';
+import type { EraseBy } from './area-work';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { selectedIn } from './fill-margin';
 import { holeValues, stepHoles } from './holes';
 import { WHOLE } from './mask-pixels';
 import { isStepLocked } from './read';
+import { withWhole } from './reframe';
 import type { PatchMode } from './retouch';
-import { inPixels, looksFrom, type Marks } from './retouch-marks';
+import {
+  inPixels,
+  landsOn,
+  liftMarks,
+  type Marks,
+  type Turned,
+} from './retouch-marks';
 import { editTo, laidAt, withLayer } from './retouch-paint';
 import { placeFor, type RetouchOn, type Seen, sampleAt } from './retouch-place';
 
 /*
  * A place gone round and covered with the picture from somewhere else, as
  * edits: put there, taken from another place after, made larger or smaller.
- * How far it is taken from is in % of the picture's shorter side, as the
- * layer keeps it.
+ * Or what is there lifted off the picture and put down elsewhere, larger,
+ * turned or mirrored, where it was filled or left as it is. How far it goes
+ * is in % of the picture's shorter side, as the layer keeps it.
  */
 
 export type By = { x: number; y: number };
@@ -39,7 +49,57 @@ export type Patching = {
   mode?: PatchMode;
   /** Vanishing Point: the plane it goes along. */
   plane?: PlaneEdges;
+  /** How what is lifted is put down. */
+  as?: Partial<PutDown>;
 };
+
+/** How what is lifted is put down, and what is left where it was. */
+export type PutDown = {
+  /** Its size in % of what it was, below 0 mirrored; its turn in °, clockwise. */
+  scaleX: number;
+  scaleY: number;
+  turn: number;
+  /** How far its light goes to what is round it, 0–100. */
+  match: number;
+  /** What fills where it was, and how much more round that, in % of the shorter side. */
+  fill: EraseBy;
+  spare: number;
+};
+
+/** Shapes a hand draws round a thing, as loosely as it likes. */
+const LOOSE: ReadonlySet<AreaShape['kind']> = new Set([
+  'rect',
+  'ellipse',
+  'lasso',
+  'radial',
+  'linear',
+  'paint',
+]);
+
+/** Whether an area ends where a thing in the picture does: found there, not drawn round it. */
+export function isFound({ parts, modify = [] }: Area): boolean {
+  return (
+    modify.some(({ kind }) => kind === 'edge' || kind === 'refine') ||
+    parts.some(({ shape }) =>
+      shape.kind === 'area' || shape.kind === 'moved'
+        ? isFound(shape.area)
+        : !LOOSE.has(shape.kind),
+    )
+  );
+}
+
+/** How what is in `area` is put down unless it is said: one cut out along its edge in its own light, one with some of what is round it in that of where it goes. */
+export const putDownAs = (area: Area): PutDown => ({
+  scaleX: 100,
+  scaleY: 100,
+  turn: 0,
+  match: isFound(area) ? 0 : 100,
+  fill: 'model',
+  spare: USUAL_MARGIN,
+});
+
+const turnedBy = ({ scaleX = 100, scaleY = 100, turn = 0 }: Partial<Turned>) =>
+  scaleX !== 100 || scaleY !== 100 || turn % 360 !== 0;
 
 /** What each is called in the history. */
 const LABELS: Readonly<Record<PatchMode, string>> = {
@@ -66,29 +126,35 @@ export function patchMarks(
   by: By,
   mode: PatchMode,
   { frame }: Seen,
+  as: Partial<PutDown> = {},
 ): Marks {
   const box = inPixels(areaBox(area, frame) ?? WHOLE, frame);
-  const short = Math.min(frame.width, frame.height) / 100;
-  const there = { ...box, x: box.x + by.x * short, y: box.y + by.y * short };
-  if (mode === 'patch') return { painted: [box], reads: [there] };
-  // Moved, what it leaves is filled from round it.
-  return {
-    painted: mode === 'move' ? [box, there] : [there],
-    reads: mode === 'move' ? [looksFrom(box, frame)] : [box],
-  };
+  const there = landsOn(box, by, as, frame);
+  return mode === 'patch'
+    ? { painted: [box], reads: [there] }
+    : liftMarks(box, there, mode === 'move', as.spare ?? 0, frame);
 }
 
-/** A place covered with the picture `by` away, its light and color those round it. Null when it can't be there, or goes nowhere. The result is its layer. */
+/** The mask of what is lifted: what was gone round, and nothing round it. */
+const lifted = (shape: AreaShape): Area =>
+  shape.kind === 'area'
+    ? shape.area
+    : { parts: [{ op: 'add', shape }], feather: 0, invert: false };
+
+/** A place covered with the picture `by` away, its light and color those round it; or what is there put down that far from it (`mode`). Null when it can't be there, or goes nowhere. The result is its layer. */
 export function layPatch(
   photo: PhotoDocument,
-  { shape, by, on, mode = 'patch', plane }: Patching,
+  { shape, by, on, mode = 'patch', plane, as: said = {} }: Patching,
   seen: Seen,
   others: string[],
 ): Edit<string> | null {
-  if (on.held || (!by.x && !by.y)) return null;
+  const lifts = mode !== 'patch';
+  const goes = by.x || by.y || (lifts && turnedBy(said));
+  if (on.held || !goes) return null;
   const from = withLayer(photo, on);
-  const area = covering(shape, USUAL_MARGIN);
-  const marks = patchMarks(area, by, mode, seen);
+  const area = lifts ? lifted(shape) : covering(shape, USUAL_MARGIN);
+  const as = lifts ? { ...putDownAs(area), ...said } : null;
+  const marks = patchMarks(area, by, mode, seen, as ?? {});
   const place = placeFor(from, on, marks, seen);
   const made = laidAt(
     from,
@@ -103,12 +169,21 @@ export function layPatch(
         sample: sampleAt(from, place),
         ...maskValues({ kind: 'area', area }),
         ...(plane ? { planeTop: plane.top, planeBottom: plane.bottom } : {}),
+        ...as,
       },
     },
     others,
   );
-  return (
-    made && editTo(photo, made.photo, { label: LABELS[mode], result: made.id })
+  if (!made) return null;
+  const { id } = made;
+  // Some of what is lifted may lie past the canvas: all of it goes.
+  const steps = made.photo.steps.map((step) =>
+    step.id === id ? withWhole(step, seen.frame) : step,
+  );
+  return editTo(
+    photo,
+    { ...made.photo, steps },
+    { label: LABELS[mode], result: id },
   );
 }
 
@@ -126,7 +201,7 @@ const withValues = (
   values: FormValues,
   how: { label: string; key?: string },
 ): Edit | null => {
-  const next = { ...step.values, ...values };
+  const next: FormValues = { ...step.values, ...values };
   return sameData(next, step.values)
     ? null
     : editTo(
@@ -141,22 +216,58 @@ const withValues = (
       );
 };
 
-/** A patch taken from another place. */
+/** Whether a patch lifts what is there, to move or copy it. */
+export const isLift = (step: Step): boolean =>
+  step.toolId === 'layer:patch' &&
+  (step.values.mode === 'move' || step.values.mode === 'extend');
+
+/** A patch taken from another place; what is lifted put down elsewhere, or larger, turned or mirrored too (`as`). */
 export function movePatch(
   photo: PhotoDocument,
   id: string,
   by: By,
   key?: string,
+  as: Partial<Turned> = {},
 ): Edit | null {
   const step = patchStep(photo, id);
-  if (!step || (!by.x && !by.y)) return null;
+  if (!step) return null;
+  const lifts = isLift(step);
+  if (!lifts && !by.x && !by.y) return null;
+  const turns =
+    lifts &&
+    (['scaleX', 'scaleY', 'turn'] as const).some(
+      (key) => as[key] !== undefined && as[key] !== valuesNow(step)[key],
+    );
   return withValues(
     photo,
     step,
-    { byX: by.x, byY: by.y },
-    { label: 'Move what is copied', ...(key ? { key } : {}) },
+    { byX: by.x, byY: by.y, ...(lifts ? as : {}) },
+    {
+      label: turns
+        ? 'Resize or turn it'
+        : lifts
+          ? LABELS[step.values.mode as PatchMode]
+          : 'Move what is copied',
+      ...(key ? { key } : {}),
+    },
   );
 }
+
+const valuesNow = ({ values }: Step): Turned => ({
+  scaleX: Number(values.scaleX ?? 100),
+  scaleY: Number(values.scaleY ?? 100),
+  turn: Number(values.turn ?? 0),
+});
+
+/** An area with one more part to it: of its own, where it is softened or inverted as a whole. */
+const withPart = (area: Area, part: Area['parts'][number]): Area =>
+  area.feather || area.invert || area.modify?.length
+    ? {
+        parts: [{ op: 'add', shape: { kind: 'area', area } }, part],
+        feather: 0,
+        invert: false,
+      }
+    : { ...area, parts: [...area.parts, part] };
 
 /** A patch's place with a shape added to it or taken from it. */
 export function shapePatch(
@@ -164,8 +275,24 @@ export function shapePatch(
   id: string,
   op: AreaOp,
   shape: AreaShape,
+  frame: Size,
 ): Edit | null {
   const step = patchStep(photo, id);
+  if (step && isLift(step)) {
+    const now = step.values.mask === 'area' && step.values.maskSelection;
+    if (!now) return null;
+    const { values } = withWhole(
+      {
+        ...step,
+        values: {
+          ...step.values,
+          maskSelection: withPart(now as Area, { op, shape }),
+        },
+      },
+      frame,
+    );
+    return withValues(photo, step, values, { label: 'Change what is moved' });
+  }
   const mask = step && stepHoles(step);
   if (!step || !mask) return null;
   const selected = selectedIn(mask);
@@ -176,20 +303,9 @@ export function shapePatch(
       }
     : null;
   if (!base) return null;
-  const inner: Area =
-    base.shape.kind === 'area' &&
-    !base.shape.area.feather &&
-    !base.shape.area.invert &&
-    !base.shape.area.modify?.length
-      ? base.shape.area
-      : {
-          parts: [{ op: 'add', shape: base.shape }],
-          feather: 0,
-          invert: false,
-        };
   const next: AreaShape = {
     kind: 'area',
-    area: { ...inner, parts: [...inner.parts, { op, shape }] },
+    area: withPart(lifted(base.shape), { op, shape }),
   };
   return withValues(
     photo,

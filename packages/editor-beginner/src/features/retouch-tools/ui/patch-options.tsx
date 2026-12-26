@@ -4,8 +4,10 @@ import { layerFrame, msg, usePieces, useT } from '@photo/editor';
 import { HelpTip } from '@photo/ui-fields';
 import { BarChip } from '../../../shared/ui/glass';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
-import { usePatches } from '../model/patch';
+import { usePatchMode } from '../model/lifted';
+import { areaOfPatch, areaOfPieces, patchIn, usePatches } from '../model/patch';
 import { PATCH, useRetouch } from '../model/settings';
+import { LiftLines, ModeSwitch } from './lift-options';
 import { usePhotoOf } from './options';
 import { PaintOrBack, RetouchAimLine, ToolMenu, ToolSwitch } from './parts';
 
@@ -40,11 +42,18 @@ function Ops({ className }: { className?: string }) {
 }
 
 /** What to do next with the tool. */
-function useNext(photoId: string): string {
+function useNext(photoId: string, lifts: boolean): string {
   const t = useT();
   const photo = usePhotoOf(photoId);
   const up = usePatches((s) => s.up[photoId]);
   const pieces = usePieces(photoId);
+  if (lifts) {
+    return up
+      ? t('Drag it again, or size and turn it by its box.')
+      : pieces.length || photo?.area
+        ? t('Drag it to where it should be.')
+        : t('Go round what should be moved, or select it first.');
+  }
   return up
     ? t('Drag inside it, or its mark, to take it from somewhere else.')
     : pieces.length || photo?.area
@@ -57,20 +66,29 @@ export function PatchOptions({ photoId }: { photoId: string }) {
   const t = useT();
   const photo = usePhotoOf(photoId);
   const back = useRetouch((s) => s.back);
-  const next = useNext(photoId);
+  const lifts = usePatchMode(photo) !== 'patch';
+  const next = useNext(photoId, lifts);
+  const up = usePatches((s) => s.up[photoId]);
+  const pieces = usePieces(photoId);
   if (!photo) return null;
+  const step = patchIn(photo, up);
   return (
     <div className="grid grid-cols-1 gap-3">
       <ToolSwitch photoId={photoId} tool={PATCH} />
+      <ModeSwitch photo={photo} className="min-w-0 flex-1" />
       <div className="flex min-w-0 items-start gap-1.5">
         <div className="min-w-0 flex-1">
           <RetouchAimLine photo={photo} />
         </div>
         <HelpTip label={t('How it works')}>
           <p className="m-0">
-            {t(
-              'What you go round is covered with the picture from where you drag it, its light and color met.',
-            )}
+            {lifts
+              ? t(
+                  'What you go round, or selected, goes where you drag it, and where it was is filled from around it; a copy leaves it there too.',
+                )
+              : t(
+                  'What you go round is covered with the picture from where you drag it, its light and color met.',
+                )}
           </p>
           <p className="m-0">
             {t('⇧ adds to what you went round, ⌥ takes away.')}
@@ -85,17 +103,36 @@ export function PatchOptions({ photoId }: { photoId: string }) {
         {next}
       </p>
       <Ops className="min-w-0 flex-1" />
-      <PaintOrBack tool={PATCH} paints={t('Go round')} />
-      {back ? <BrushSizeLine frame={layerFrame(photo)} tool={PATCH} /> : null}
+      {lifts ? (
+        <LiftLines
+          photo={photo}
+          step={step}
+          area={
+            step
+              ? areaOfPatch(step)
+              : (areaOfPieces(pieces) ?? photo.area ?? null)
+          }
+        />
+      ) : (
+        <>
+          <PaintOrBack tool={PATCH} paints={t('Go round')} />
+          {back ? (
+            <BrushSizeLine frame={layerFrame(photo)} tool={PATCH} />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
 
 /** The same in a phone's row. */
 export function PatchRow({ photoId }: { photoId: string }) {
+  const photo = usePhotoOf(photoId);
+  if (!photo) return null;
   return (
     <>
       <ToolMenu photoId={photoId} tool={PATCH} />
+      <ModeSwitch photo={photo} className="h-11 min-w-11 px-2" />
       <Ops className="h-11 min-w-11 px-2" />
     </>
   );

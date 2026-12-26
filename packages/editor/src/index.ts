@@ -471,6 +471,7 @@ export { recolorLayers } from './features/recolor';
 export { reshapeBody } from './features/reshape-body';
 export { reshapeFace } from './features/reshape-face';
 export {
+  type CoverOf,
   coverOf,
   type EraseHow,
   editStroke,

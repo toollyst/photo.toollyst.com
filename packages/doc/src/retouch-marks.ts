@@ -13,7 +13,7 @@ import {
 } from '@photo/engine';
 
 import type { Step } from './document';
-import { holesOf } from './holes';
+import { holesOf, unionBox } from './holes';
 import { stepLayers } from './step-layers';
 
 /*
@@ -100,6 +100,60 @@ export const padded = (box: PixelBox, by: number): PixelBox => ({
 export const looksFrom = (box: PixelBox, { width, height }: Size): PixelBox =>
   padded(modelLooks(box, width, height), 1);
 
+/** What is lifted made larger (%, below 0 mirrored) and turned (°, clockwise). */
+export type Turned = { scaleX: number; scaleY: number; turn: number };
+
+/**
+ * The box round where what is in `box` lands, `by` (% of the shorter side)
+ * away, made larger and turned about its middle: anywhere in the box, as
+ * that is weighed by what is in it.
+ */
+export function landsOn(
+  box: PixelBox,
+  by: { x: number; y: number },
+  { scaleX = 100, scaleY = 100, turn = 0 }: Partial<Turned>,
+  frame: Size,
+): PixelBox {
+  const short = Math.min(frame.width, frame.height) / 100;
+  const [dx, dy] = [by.x * short, by.y * short];
+  if (scaleX === 100 && scaleY === 100 && turn % 360 === 0) {
+    return { ...box, x: box.x + dx, y: box.y + dy };
+  }
+  const angle = (turn * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const corners = [
+    [box.x, box.y],
+    [box.x + box.width, box.y],
+    [box.x, box.y + box.height],
+    [box.x + box.width, box.y + box.height],
+  ];
+  const lands = corners.flatMap(([x, y]) =>
+    corners.map(([mx, my]) => {
+      const [ax, ay] = [((x - mx) * scaleX) / 100, ((y - my) * scaleY) / 100];
+      return [mx + dx + cos * ax - sin * ay, my + dy + sin * ax + cos * ay];
+    }),
+  );
+  const [xs, ys] = [0, 1].map((k) => lands.map((at) => at[k]));
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** What lifting what is in `box` and putting it down `there` changes and reads: where it was too when it is filled (`leaves`), `spare` (% of the shorter side) more round it. */
+export function liftMarks(
+  box: PixelBox,
+  there: PixelBox,
+  leaves: boolean,
+  spare: number,
+  frame: Size,
+): Marks {
+  if (!leaves) return { painted: [there], reads: [box] };
+  const hole = padded(
+    box,
+    (spare * Math.min(frame.width, frame.height)) / 100 + 1,
+  );
+  return { painted: [hole, there], reads: [looksFrom(hole, frame)] };
+}
+
 /** What a retouching layer changes and reads; null for any other layer. */
 export function marksOf(step: Step, frame: Size): Marks | null {
   const kind = layerKindOf(step.toolId);
@@ -121,20 +175,38 @@ export function marksOf(step: Step, frame: Size): Marks | null {
     };
   }
   if (kind === 'patch') {
-    const painted = holesOf(step, frame).map(({ box }) => box);
+    const boxes = holesOf(step, frame).map(({ box }) => box);
+    // What is lifted turns about the middle of all of it.
+    const painted =
+      props.mode === 'patch' || !boxes.length ? boxes : [unionBox(boxes)];
     if (plane && !isFlatPlane(plane as PlaneEdges)) {
       return { painted, reads: [wholeOf(frame)] };
     }
-    const short = Math.min(frame.width, frame.height) / 100;
-    const [dx, dy] = [Number(props.byX) * short, Number(props.byY) * short];
-    const away = painted.map((box) => ({
-      ...box,
-      x: box.x + dx,
-      y: box.y + dy,
-    }));
-    return props.mode === 'patch'
-      ? { painted, reads: away }
-      : { painted: [...painted, ...away], reads: painted };
+    const by = { x: Number(props.byX), y: Number(props.byY) };
+    const lifts = props.mode !== 'patch';
+    const as = lifts
+      ? {
+          scaleX: Number(props.scaleX),
+          scaleY: Number(props.scaleY),
+          turn: Number(props.turn),
+        }
+      : {};
+    const each = painted.map((box) => {
+      const there = landsOn(box, by, as, frame);
+      return lifts
+        ? liftMarks(
+            box,
+            there,
+            props.mode === 'move',
+            Number(props.spare),
+            frame,
+          )
+        : { painted: [box], reads: [there] };
+    });
+    return {
+      painted: each.flatMap((marks) => marks.painted),
+      reads: each.flatMap((marks) => marks.reads),
+    };
   }
   if (!Array.isArray(props.strokes)) return null;
   const each = (props.strokes as Stroke[])

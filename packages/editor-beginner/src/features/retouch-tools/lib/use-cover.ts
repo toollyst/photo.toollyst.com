@@ -1,8 +1,6 @@
-import { coverOf } from '@photo/editor';
-import type { Area } from '@photo/engine';
+import { type CoverOf, coverOf } from '@photo/editor';
+import { type Area, normalizeArea } from '@photo/engine';
 import { useEffect, useState } from 'react';
-
-import type { Cover } from '../model/patch';
 
 /**
  * What an area covers of the photo: the last one until the next is there,
@@ -11,9 +9,10 @@ import type { Cover } from '../model/patch';
 export function useCover(
   photoId: string,
   area: Area | null,
-): { cover: Cover | null; told: boolean } {
-  const key = area && JSON.stringify(area);
-  const [cover, setCover] = useState<{ key: string; cover: Cover | null }>();
+): { cover: CoverOf | null; told: boolean } {
+  // The same however it is said: one laid on a layer is as it was gone round.
+  const key = area && JSON.stringify(normalizeArea(area));
+  const [cover, setCover] = useState<{ key: string; cover: CoverOf | null }>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: asked as the key says
   useEffect(() => {
     if (!key || !area) return;

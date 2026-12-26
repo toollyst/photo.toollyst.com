@@ -1,0 +1,342 @@
+import type { Page } from '@playwright/test';
+
+import { onScreen, type XY } from './area-draw';
+import {
+  apart,
+  doWork,
+  keepPicture,
+  openAgain,
+  openKept,
+  pixelsOf,
+} from './area-work';
+import { exported } from './engine/agent';
+import { openThings } from './find';
+import { expect, pixelPng, test, ui } from './fixtures';
+import { drawn, type Rgb, retouched, setLine } from './retouch';
+import { edgeThere, selectArea } from './selection';
+
+/*
+ * What is selected moved and copied by hand (docs/build/items/S-29.md): it
+ * follows the hand as it will be, is one layer whatever is changed of it
+ * after, and where it was is filled once.
+ */
+
+const SIZE: XY = [600, 400];
+/** The middle and radius of a ball, striped so its turn shows, on a wall lit from the left. */
+const BALL = { at: [440, 260] as XY, r: 40 };
+
+const wallAt = (x: number, y: number): Rgb => [
+  90 + x / 8,
+  110 + y / 10,
+  150 - x / 12,
+];
+const colorAt = (x: number, y: number): Rgb => {
+  const [dx, dy] = [x - BALL.at[0], y - BALL.at[1]];
+  if (dx * dx + dy * dy >= BALL.r * BALL.r) return wallAt(x, y);
+  return dx > 0 && dy < 0 ? [230, 190, 40] : [60 + (dy + 40) / 4, 70, 170];
+};
+const file = (scale = 1) => ({
+  name: 'ball.png',
+  mimeType: 'image/png',
+  buffer: pixelPng(SIZE[0] * scale, SIZE[1] * scale, (x, y) =>
+    colorAt(x / scale, y / scale),
+  ),
+});
+
+const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
+const lifts = async (page: Page) =>
+  (await retouched(page)).filter(({ kind }) => kind === 'patch');
+const lift = async (page: Page) => (await lifts(page))[0]?.values;
+/** How far it is put down, in pixels, its size and turn. */
+const put = async (page: Page) => {
+  const values = await lift(page);
+  if (!values) return null;
+  const px = (key: string) => Math.round((Number(values[key]) / 100) * SIZE[1]);
+  return {
+    by: [px('byX'), px('byY')],
+    size: [values.scaleX, values.scaleY],
+    turn: values.turn,
+  };
+};
+const box = (page: Page) => page.locator('[data-lift]').getByRole('button');
+
+/** A circle round the ball, `more` pixels wider. */
+const selectBall = async (page: Page, more = 0) => {
+  const r = BALL.r + more;
+  await selectArea(page, {
+    kind: 'ellipse',
+    xy: [
+      (BALL.at[0] - r) / SIZE[0],
+      (BALL.at[1] - r) / SIZE[1],
+      (2 * r) / SIZE[0],
+      (2 * r) / SIZE[1],
+    ],
+  });
+  await edgeThere(page);
+};
+
+async function drag(page: Page, from: XY, to: XY, { hold = false } = {}) {
+  await page.mouse.move(...(await onScreen(page, SIZE, from)));
+  await page.mouse.down();
+  await page.mouse.move(...(await onScreen(page, SIZE, to)), { steps: 6 });
+  if (!hold) await page.mouse.up();
+}
+
+/** Takes the ball up to move it, from what is selected. */
+async function takeUp(page: Page, more = 0) {
+  await selectBall(page, more);
+  await doWork(page, 'move');
+  await expect(box(page)).toBeVisible();
+}
+
+/** The colors the stage shows round a pixel of the photo, `r` round, without what lies over the photo. */
+async function seenRound(page: Page, [x, y]: XY, r: number) {
+  const quiet = await page.addStyleTag({
+    content:
+      '[data-lift], [data-selection-edge] { visibility: hidden !important }',
+  });
+  const [left, top] = await onScreen(page, SIZE, [x - r, y - r]);
+  const [right, bottom] = await onScreen(page, SIZE, [x + r, y + r]);
+  const shot = await page.screenshot({
+    clip: { x: left, y: top, width: right - left, height: bottom - top },
+  });
+  await quiet.evaluate((style) => (style as Element).remove());
+  return shot.toString('base64');
+}
+
+/** The most two shots of a circle are apart, in levels. */
+const mostApart = (page: Page, a: string, b: string) =>
+  page.evaluate(
+    async ([a, b]) => {
+      const read = async (data: string) => {
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes]));
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('no canvas');
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height);
+      };
+      const [one, two] = [await read(a), await read(b)];
+      const { width, height } = one;
+      let most = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (Math.hypot(x - width / 2, y - height / 2) > width / 2) continue;
+          const at = (y * width + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            most = Math.max(
+              most,
+              Math.abs(one.data[at + c] - two.data[at + c]),
+            );
+          }
+        }
+      }
+      return most;
+    },
+    [a, b] as const,
+  );
+
+test('what is selected is dragged to its place, and taken up again, sized, turned and mirrored: one layer, an undo each', async ({
+  page,
+}) => {
+  const { runs } = await openThings(page, { items: ['erase'], file: file() });
+  await takeUp(page, 8);
+  await keepPicture(page, 'before');
+  await drag(page, BALL.at, [240, 160]);
+  await expect.poll(() => put(page)).toMatchObject({ by: [-200, -100] });
+  await drawn(page);
+  await keepPicture(page, 'moved');
+  const [there, was] = await pixelsOf(page, 'moved', [[230, 170], BALL.at]);
+  // The ball is where it was put, and gone from where it was.
+  expect(there[2]).toBeGreaterThan(there[0] + 60);
+  expect(was[2]).toBeLessThan(was[0] + 60);
+  expect(runs.erase).toBe(1);
+
+  // Again by its box, by the keys, a corner, the lines and the tiles.
+  await drag(page, [240, 160], [200, 230]);
+  await expect.poll(() => put(page)).toMatchObject({ by: [-240, -30] });
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => put(page)).toMatchObject({ by: [-239, -30] });
+  await drawn(page);
+  const corner = await onScreen(page, SIZE, [249, 278]);
+  await page.mouse.move(...corner);
+  await page.mouse.down();
+  await page.mouse.move(corner[0] + 24, corner[1] + 24, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Number((await put(page))?.size[0]))
+    .toBeGreaterThan(120);
+  await setLine(page, 'Angle', 30);
+  await expect.poll(async () => (await put(page))?.turn).toBe(30);
+  await ui(page).column.locator('[data-lift-flip="across"]').click();
+  await expect.poll(async () => (await put(page))?.turn).toBe(-30);
+  expect(Number((await put(page))?.size[0])).toBeLessThan(0);
+  expect(await lifts(page)).toHaveLength(1);
+  await drawn(page);
+  // Where it was is as it was filled the first time.
+  expect(runs.erase).toBe(1);
+
+  for (const turn of [30, 0]) {
+    await undo(page);
+    await expect.poll(async () => (await put(page))?.turn).toBe(turn);
+  }
+  await undo(page);
+  await expect.poll(async () => (await put(page))?.size).toEqual([100, 100]);
+  expect((await put(page))?.by).toEqual([-239, -30]);
+  await undo(page);
+  await expect.poll(async () => (await put(page))?.by).toEqual([-240, -30]);
+  await undo(page);
+  await expect.poll(async () => (await put(page))?.by).toEqual([-200, -100]);
+  await undo(page);
+  await expect.poll(() => lifts(page)).toEqual([]);
+  await drawn(page);
+  await keepPicture(page, 'after');
+  expect(await apart(page, 'before', 'after')).toMatchObject({ count: 0 });
+});
+
+for (const match of [0, 100]) {
+  test(`let go of, it is as it was in the hand: match light ${match}`, async ({
+    page,
+  }) => {
+    await openThings(page, { items: ['erase'], file: file() });
+    await takeUp(page, 6);
+    await setLine(page, 'Match light', match);
+    await drag(page, BALL.at, [150, 120], { hold: true });
+    await expect(page.locator('[data-stroke-live="lifted"]')).toHaveCount(1);
+    const inHand = await seenRound(page, [150, 120], BALL.r);
+    await page.mouse.up();
+    await expect.poll(() => lifts(page)).toHaveLength(1);
+    const letGo = await seenRound(page, [150, 120], BALL.r);
+    await drawn(page);
+    const after = await seenRound(page, [150, 120], BALL.r);
+    expect(await mostApart(page, inHand, letGo)).toBeLessThanOrEqual(1);
+    expect(await mostApart(page, inHand, after)).toBeLessThanOrEqual(3);
+
+    // Taken up again, from another place, larger and turned.
+    await setLine(page, 'Size', 130);
+    await setLine(page, 'Angle', 40);
+    await drawn(page);
+    await page.waitForTimeout(500);
+    await drag(page, [150, 120], [260, 260], { hold: true });
+    await expect(page.locator('[data-stroke-live="lifted"]')).toHaveCount(1);
+    // Nothing is left of it where it was a moment ago.
+    const left = await seenRound(page, [150, 120], 20);
+    const again = await seenRound(page, [260, 260], BALL.r);
+    await page.mouse.up();
+    await expect.poll(async () => (await put(page))?.by).toEqual([-180, 0]);
+    await drawn(page);
+    expect(
+      await mostApart(page, left, await seenRound(page, [150, 120], 20)),
+    ).toBeLessThanOrEqual(3);
+    expect(
+      await mostApart(page, again, await seenRound(page, [260, 260], BALL.r)),
+    ).toBeLessThanOrEqual(3);
+  });
+}
+
+test('copied, what was there is there still to the pixel, and what goes past the photo is cut', async ({
+  page,
+}) => {
+  const { runs } = await openThings(page, { items: ['erase'], file: file() });
+  await takeUp(page);
+  await keepPicture(page, 'before');
+  await ui(page).column.locator('[data-patch-mode="extend"]').click();
+  await drag(page, BALL.at, [590, 60]);
+  await expect.poll(() => put(page)).toMatchObject({ by: [150, -200] });
+  await drawn(page);
+  await keepPicture(page, 'copied');
+  const changed = await apart(page, 'before', 'copied', [549, 19, 600, 101]);
+  expect(changed.outside).toBe(0);
+  expect(changed.count).toBeGreaterThan(1000);
+  expect(runs.erase).toBe(0);
+  // It becomes a move and a copy again, one edit each.
+  await ui(page).column.locator('[data-patch-mode="move"]').click();
+  await expect.poll(async () => (await lift(page))?.mode).toBe('move');
+  await drawn(page);
+  expect(runs.erase).toBe(1);
+  await undo(page);
+  await expect.poll(async () => (await lift(page))?.mode).toBe('extend');
+});
+
+test('without the model it waits in the hand: from around it, or let go of, it is where it was', async ({
+  page,
+}) => {
+  await openThings(page, { items: [], file: file() });
+  await takeUp(page, 8);
+  await drag(page, BALL.at, [240, 160]);
+  const { column } = ui(page);
+  const card = column.locator('[data-models-card]');
+  await expect(card).toBeVisible();
+  await expect(page.locator('[data-stroke-live="lifted"]')).toHaveCount(1);
+  expect(await lifts(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-stroke-live]')).toHaveCount(0);
+  expect(await lifts(page)).toEqual([]);
+
+  await drag(page, BALL.at, [240, 160]);
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'From around' }).click();
+  await expect
+    .poll(() => lift(page))
+    .toMatchObject({ mode: 'move', fill: 'texture' });
+  await drawn(page);
+  await keepPicture(page, 'moved');
+  const [was] = await pixelsOf(page, 'moved', [BALL.at]);
+  expect(was[2]).toBeLessThan(was[0] + 60);
+});
+
+test('more than half of the photo isn’t moved, and why is said', async ({
+  page,
+}) => {
+  await openThings(page, { items: ['erase'], file: file() });
+  await selectArea(page, { kind: 'rect', xy: [0.05, 0.05, 0.8, 0.8] });
+  await edgeThere(page);
+  await doWork(page, 'move');
+  await expect(box(page)).toBeVisible();
+  await drag(page, [300, 200], [340, 220]);
+  await expect(
+    page.getByText('That is more than half of the photo'),
+  ).toBeVisible();
+  expect(await lifts(page)).toEqual([]);
+  await expect(page.locator('[data-stroke-live]')).toHaveCount(0);
+});
+
+test.describe('kept', () => {
+  // A private window has too little room for what is kept.
+  test.use({ diskProfile: true });
+
+  test('where it was is filled once: dragged thrice more, sized, turned, and opened again', async ({
+    page,
+  }) => {
+    const { runs } = await openKept(page, file());
+    await takeUp(page, 8);
+    await drag(page, BALL.at, [240, 160]);
+    await expect.poll(() => lifts(page)).toHaveLength(1);
+    await drawn(page);
+    expect(runs.erase).toBe(1);
+    let at: XY = [240, 160];
+    for (const to of [
+      [150, 100],
+      [300, 300],
+      [120, 200],
+    ] as XY[]) {
+      await drag(page, at, to);
+      await expect
+        .poll(async () => (await put(page))?.by)
+        .toEqual([to[0] - BALL.at[0], to[1] - BALL.at[1]]);
+      await drawn(page);
+      at = to;
+    }
+    await setLine(page, 'Size', 150);
+    await setLine(page, 'Angle', -20);
+    await drawn(page);
+    const { base64: closed } = await exported(page);
+    await openAgain(page);
+    await expect.poll(() => lifts(page)).toHaveLength(1);
+    const { base64: opened } = await exported(page);
+    expect(opened === closed).toBe(true);
+    expect(runs.erase).toBe(1);
+  });
+});

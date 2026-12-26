@@ -21,6 +21,7 @@ export type WorkId =
   | 'adjust'
   | 'mask'
   | 'layer'
+  | 'move'
   | 'background'
   | 'crop'
   | 'stroke';
@@ -31,11 +32,17 @@ export const work = (page: Page) => ui(page).column.locator('[data-area-work]');
 /** The line that says what it works on. */
 export const aimLine = (page: Page) => work(page).locator('[data-aim-line]');
 
-/** One of the eight, in the group or behind More. */
+/** One of them, in the group or behind More. */
 export const workButton = (page: Page, id: WorkId) =>
   work(page).locator(`[data-work="${id}"]`);
 
-const BEHIND: readonly WorkId[] = ['layer', 'background', 'crop', 'stroke'];
+const BEHIND: readonly WorkId[] = [
+  'layer',
+  'move',
+  'background',
+  'crop',
+  'stroke',
+];
 
 /** Presses one, wherever it stands. */
 export async function doWork(page: Page, id: WorkId) {

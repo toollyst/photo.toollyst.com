@@ -1,12 +1,11 @@
 'use client';
 
 import { useScreenRatio } from '@photo/editor';
-import type { Size } from '@photo/engine';
+import type { Cover, Size } from '@photo/engine';
 import { useLayoutEffect, useRef } from 'react';
 
 import type { XY } from '../../../shared/lib/drag-on-stage';
 import { useBox } from '../../../shared/lib/use-box';
-import type { Cover } from '../model/patch';
 
 /** No line is drawn finer than on so many pixels. */
 const MOST = 4096;
@@ -42,20 +41,23 @@ export function CoverEdge({
     const line = new OffscreenCanvas(width, height);
     const on = line.getContext('2d');
     if (!on) return;
+    const { x, y, width: across, height: down } = cover.box;
+    const place = (left: number, top: number) =>
+      on.drawImage(
+        cover.canvas,
+        x * width + left,
+        y * height + top,
+        across * width,
+        down * height,
+      );
     const round = (wide: number, color: string) => {
       on.globalCompositeOperation = 'source-over';
       on.clearRect(0, 0, width, height);
       for (const turn of ROUND) {
-        on.drawImage(
-          cover.canvas,
-          Math.cos(turn) * wide * scale,
-          Math.sin(turn) * wide * scale,
-          width,
-          height,
-        );
+        place(Math.cos(turn) * wide * scale, Math.sin(turn) * wide * scale);
       }
       on.globalCompositeOperation = 'destination-out';
-      on.drawImage(cover.canvas, 0, 0, width, height);
+      place(0, 0);
       on.globalCompositeOperation = 'source-in';
       on.fillStyle = color;
       on.fillRect(0, 0, width, height);

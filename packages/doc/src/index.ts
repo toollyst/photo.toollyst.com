@@ -1015,10 +1015,14 @@ export {
 } from './own-values';
 export {
   type By,
+  isFound,
+  isLift,
   layPatch,
   movePatch,
   type Patching,
+  type PutDown,
   patchMarks,
+  putDownAs,
   shapePatch,
 } from './patching';
 export {

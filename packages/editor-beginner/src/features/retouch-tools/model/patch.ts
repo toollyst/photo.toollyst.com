@@ -1,6 +1,13 @@
-import { isStepLocked, isStepOn, type Step, selectedThing } from '@photo/doc';
+import {
+  isStepLocked,
+  isStepOn,
+  type PatchMode,
+  type Step,
+  selectedThing,
+} from '@photo/doc';
 import {
   addPiece,
+  type CoverOf,
   dropPieces,
   layerFrame,
   movePatchTo,
@@ -12,13 +19,15 @@ import {
   usePhotoStore,
   useTools,
 } from '@photo/editor';
-import type { Area, AreaOp, AreaShape, Rect } from '@photo/engine';
+import type { Area, AreaOp, AreaShape } from '@photo/engine';
 import { create } from 'zustand';
 
 import type { XY } from '../../../shared/lib/drag-on-stage';
+import { useMoving } from '../../../shared/model/moving';
 import { byHand, layStrokes, liftStrokes } from '../../../shared/model/strokes';
 import { say } from '../lib/say';
 import { atNow } from './aim';
+import type { Put } from './lift';
 
 /*
  * The patch tool: what is gone round is covered with the picture from where
@@ -37,18 +46,27 @@ type Patches = {
   op: 'replace' | 'add' | 'subtract';
   /** Where the one under the hand is taken from, in pixels away. */
   by: XY | null;
+  /** How what is lifted is held, or put down while it waits to be. */
+  put: Put | null;
 };
 
 export const usePatches = create<Patches>(() => ({
   up: {},
   op: 'replace',
   by: null,
+  put: null,
 }));
 
 export const takeUp = (photoId: string, stepId: string | null) =>
   usePatches.setState(({ up }) => ({
     up: { ...up, [photoId]: stepId ?? undefined },
   }));
+
+/** The patch taken up is let go of: the next is one of its own. */
+export function dropPatch(photoId: string) {
+  takeUp(photoId, null);
+  dropPieces(photoId);
+}
 
 const photoOf = (photoId: string): Photo | undefined =>
   usePhotoStore.getState().photos[photoId];
@@ -66,11 +84,19 @@ export const patchIn = (
     : null;
 };
 
-/** The patch picked in the list is the one in hand as the tool is taken. */
+/** The patch picked in the list is the one in hand as the tool is taken, unless it is taken for what is selected of the photo. */
 export function takePatch(photoId: string) {
+  const { selected } = useMoving.getState();
+  useMoving.setState({ selected: null });
+  usePatches.setState({ op: 'replace', put: null });
   const photo = photoOf(photoId);
-  const step = photo && selectedThing(photo);
-  takeUp(photoId, step?.toolId === 'layer:patch' ? step.id : null);
+  const step = photo && patchIn(photo, selectedThing(photo)?.id);
+  if (!step || selected === photoId) {
+    takeUp(photoId, null);
+    return;
+  }
+  takeUp(photoId, step.id);
+  useMoving.setState({ mode: step.values.mode as PatchMode });
 }
 
 /** What a patch covers. */
@@ -100,7 +126,8 @@ export function byOf(step: Step, photo: Photo): XY {
   };
 }
 
-const shareOf = (by: XY, photo: Photo): XY => {
+/** So many pixels as the layer keeps them, in % of the shorter side. */
+export const shareOf = (by: XY, photo: Photo): XY => {
   const { width, height } = layerFrame(photo);
   const short = Math.min(width, height) / 100;
   return { x: by.x / short, y: by.y / short };
@@ -147,17 +174,14 @@ export function goRound(
   });
 }
 
-/** What an area covers, as the stage has it. */
-export type Cover = { canvas: OffscreenCanvas; box: Rect };
-
 /** What a patch shows as while it is dragged, and until it is drawn. */
-export const coveredFrom = (cover: Cover, by: XY, photo: Photo) => {
+export const coveredFrom = (cover: CoverOf, by: XY, photo: Photo) => {
   const { width, height } = layerFrame(photo);
   const { x, y } = cover.box;
   const right = x + cover.box.width;
   const bottom = y + cover.box.height;
   return {
-    cover: cover.canvas,
+    cover,
     stroke: {
       erase: false,
       // The box round it, by its corners: nothing past them.
@@ -175,7 +199,7 @@ export const overHand = (photo: Photo, { step, area }: OnPatch, by: XY) =>
     : [];
 
 /** Lets go of it `by` pixels away: laid there, or a patch taken from there now. */
-export function letGo(photo: Photo, on: OnPatch, cover: Cover, by: XY) {
+export function letGo(photo: Photo, on: OnPatch, cover: CoverOf, by: XY) {
   const { id } = photo;
   const how = shareOf(by, photo);
   const shown = {
@@ -213,7 +237,7 @@ export function nudgePatch(photoId: string, by: XY): boolean {
     photoId,
     step.id,
     shareOf({ x: now.x + by.x, y: now.y + by.y }, photo),
-    `patch ${step.id}`,
+    { key: `patch ${step.id}` },
   );
   return true;
 }

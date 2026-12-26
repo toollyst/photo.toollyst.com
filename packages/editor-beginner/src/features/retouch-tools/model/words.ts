@@ -29,6 +29,12 @@ export const TOO_WIDE = [
   msg('What is erased is filled from the rest of it. Erase less at once.'),
 ] as const;
 
+/** As much is moved: too little is left to fill where it was from. */
+export const TOO_LARGE = [
+  msg('That is more than half of the photo'),
+  msg('Where it was is filled from the rest of it. Move less, or copy it.'),
+] as const;
+
 /** Why nothing can be painted where a tool is aimed. */
 export const HELD_WORDS: Readonly<
   Record<NonNullable<RetouchOn['held']>, string>

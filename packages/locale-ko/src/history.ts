@@ -38,6 +38,8 @@ export const history: Messages = {
 
   // Retouching with a brush
   'Change patch': '패치 모양 바꾸기',
+  'Change what is moved': '옮길 것 바꾸기',
+  'Resize or turn it': '크기·각도 바꾸기',
   Erase: '지우기',
   'Move what is copied': '가져올 곳 옮기기',
   'Remove stroke': '획 없애기',

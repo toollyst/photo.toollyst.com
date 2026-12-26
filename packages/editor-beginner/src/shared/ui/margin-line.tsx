@@ -3,7 +3,7 @@
 import { layerFrame, type Photo, useT } from '@photo/editor';
 import { useId } from 'react';
 
-import { ValueLine } from '../../../shared/ui/px-slider';
+import { ValueLine } from './px-slider';
 
 /** The most a margin reaches, in % of the photo's shorter side. */
 const MOST = 5;
@@ -16,10 +16,13 @@ const FINER = 2;
  */
 export function MarginLine({
   photo,
+  name,
   value,
   onChange,
 }: {
   photo: Photo;
+  /** Another name than how far it reaches past what is selected. */
+  name?: string;
   /** In % of the photo's shorter side. */
   value: number;
   onChange: (margin: number) => void;
@@ -33,7 +36,7 @@ export function MarginLine({
     <div data-margin>
       <ValueLine
         id={id}
-        name={t('Reach past the edge')}
+        name={name ?? t('Reach past the edge')}
         value={Math.round(value / pixel)}
         unit="px"
         least={0}
