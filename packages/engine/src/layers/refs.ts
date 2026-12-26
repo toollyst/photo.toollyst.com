@@ -33,7 +33,8 @@ export const hasHeavyLayer = (layers: readonly LayerData[]): boolean =>
 
 /** Fills the area from a model, which its spec doesn't say (`heavy`) yet. */
 export const fillsByModel = ({ kind, props }: LayerData): boolean =>
-  kind === 'inpaint' && props.fill === 'model';
+  props.fill === 'model' &&
+  (kind === 'inpaint' || (kind === 'patch' && props.mode === 'move'));
 
 /**
  * Whether a layer runs a model, or other work of seconds, again each time

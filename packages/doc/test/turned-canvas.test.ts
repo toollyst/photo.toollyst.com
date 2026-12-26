@@ -895,7 +895,7 @@ describe('what goes with the layers', () => {
  * Numbers in degrees, or named after a place or a way, that nothing on the
  * canvas moves: each inside the box of its layer, which turns whole, or no
  * direction at all. A new one is marked in its spec (`heading`, `across`,
- * `shift`, `handed`) or said here, and why.
+ * `shift`, `handed`, `copies`) or said here, and why.
  */
 const STAYS: Record<string, readonly string[]> = {
   // Of colors.
@@ -944,6 +944,7 @@ describe('every value of every layer', () => {
           prop.handed ||
           prop.across ||
           prop.shift ||
+          prop.copies ||
           downs.has(key);
         if (!marked && !STAYS[kind]?.includes(key))
           unmarked.push(`${kind}.${key}`);

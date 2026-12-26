@@ -51,7 +51,7 @@ export function clipBox(
 
 /** The smallest box around the pixels where `inside` is set; null for none. */
 export function boundsOf(
-  inside: Uint8Array,
+  inside: Uint8Array | Float32Array,
   width: number,
   height: number,
 ): PixelBox | null {
@@ -72,4 +72,18 @@ export function boundsOf(
   return right < 0
     ? null
     : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/** One picture gone `by` (0–1) of the way to another the same size, but for how clear it is. */
+export function mixed<T extends Pixels | LevelPixels>(
+  from: T,
+  to: T,
+  by: number,
+): T {
+  if (by >= 1) return to;
+  const data = to.data.slice() as T['data'];
+  for (let i = 0; i < data.length; i++) {
+    data[i] = from.data[i] + (to.data[i] - from.data[i]) * by;
+  }
+  return { ...to, data };
 }

@@ -98,6 +98,13 @@ export type NumberProp = Base<number> & {
   /** A turn one way or the other (a twirl), or a side of a line: in a mirror it is the other. */
   handed?: true;
   /**
+   * How far a copy is turned, clockwise, larger by the two props named (%,
+   * below 0 mirrored): the picture turned under both what is copied and
+   * where it lands, only a mirrored one turns further, a mirror turns it
+   * the other way, and by quarters the two sizes trade places.
+   */
+  copies?: { across: string; down: string };
+  /**
    * With the prop named, a place on the picture, in % of its width and of
    * its height: this is how far across, that how far down. It moves with
    * the picture under it.

@@ -952,6 +952,7 @@ export {
   FIXED_ASPECT_OPTIONS,
   FORMAT_OPTIONS,
 } from './layers/options';
+export { type Sheet, sheetOf, wholeValues } from './layers/patch/whole';
 export { PATTERN_FILL_KEYS } from './layers/pattern-fill';
 export { RADIAL_FILL_KEYS } from './layers/radial-fill';
 export {

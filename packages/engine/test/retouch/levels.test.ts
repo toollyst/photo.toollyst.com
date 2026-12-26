@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { healPatch } from '../../src/retouch/membrane';
 import {
-  cropOf,
+  alphaIn,
+  areaIn,
   holeOf,
-  shiftedAlpha,
+  patchPlan,
   throughAlpha,
 } from '../../src/retouch/patch-area';
 import { inpaint } from '../../src/retouch/patch-match';
@@ -107,11 +108,20 @@ describe('a patch area on levels', () => {
   area[3 * W + 5] = 3.5;
 
   it('moves, crops and shows through as on bytes, unrounded', () => {
-    const moved = shiftedAlpha(area, W, H, 2, 1);
-    expect(moved).toBeInstanceOf(Float32Array);
-    expect(moved[4 * W + 6]).toBe(127.25);
-    expect([...holeOf(moved)].filter(Boolean)).toHaveLength(1);
-    const crop = cropOf(moved, W, { x: 6, y: 4, width: 2, height: 1 });
+    const on = areaIn(area, W, H);
+    if (!on) throw new Error('nothing there');
+    // 2 and 1 pixels, of a shorter side of 10.
+    const { landing } = patchPlan(on, W, H, {
+      mode: 'move',
+      byX: 20,
+      byY: 10,
+      planeTop: FLAT_PLANE.top,
+      planeBottom: FLAT_PLANE.bottom,
+    });
+    if (!landing) throw new Error('nowhere');
+    expect(landing.alpha).toBeInstanceOf(Float32Array);
+    expect([...holeOf(landing.alpha)].filter(Boolean)).toHaveLength(1);
+    const crop = alphaIn(landing, { x: 6, y: 4, width: 2, height: 1 });
     expect([...crop]).toEqual([127.25, 3.5]);
     const shown = throughAlpha(
       {

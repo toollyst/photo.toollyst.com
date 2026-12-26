@@ -40,9 +40,11 @@ import {
   scaleEffects,
   stableStringify,
   valuesOf,
+  wholeValues,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { wholeAreaBox } from './area-box';
 import { drawnAs } from './area-drawn';
 import { canvasChange } from './canvas-change';
 import { onlyScales } from './canvas-map';
@@ -51,6 +53,7 @@ import {
   type CanvasTurn,
   close,
   isQuarter,
+  turnedCopy,
   turnedHeading,
   turnedObject,
   turnedPlacement,
@@ -412,6 +415,22 @@ export function reframeStep(
     reframePairs(schema, props, how, (key, value) => {
       if (value !== props[key]) set(`${layer.id}.${key}`, value);
     });
+    for (const [key, prop] of Object.entries(schema)) {
+      if (prop.type !== 'number' || !prop.copies || !how.turned) continue;
+      const { across, down } = prop.copies;
+      const copied = turnedCopy(
+        {
+          across: Number(props[across]),
+          down: Number(props[down]),
+          angle: Number(props[key]),
+        },
+        how.turned,
+      );
+      set(`${layer.id}.${across}`, copied.across);
+      set(`${layer.id}.${down}`, copied.down);
+      set(`${layer.id}.${key}`, copied.angle);
+      kept.add(across).add(down).add(key);
+    }
     const mask = maskAfter(props, how);
     if (mask) {
       for (const key of MASKED) kept.add(key);
@@ -445,7 +464,46 @@ export function reframeStep(
       }
     }
   }
-  return request;
+  return withWhole(request, how.to);
+}
+
+/**
+ * A step that moves or copies a part of the photo, with all of that part
+ * kept besides when some lies off a canvas this large: a mask is drawn on
+ * the canvas there is, and what was moved stays where it was put.
+ */
+export function withWhole(step: Step, frame: Size): Step {
+  if (step.toolId !== 'layer:patch') return step;
+  const { whole: _whole, wholeOf: _of, ...values } = step.values;
+  const area =
+    (values.mode === 'move' || values.mode === 'extend') &&
+    values.mask === 'area' &&
+    !values.maskInvert
+      ? (values.maskSelection as Area | null)
+      : null;
+  const box = area && wholeAreaBox(area, frame);
+  const off =
+    box &&
+    (box.x < 0 || box.y < 0 || box.x + box.width > 1 || box.y + box.height > 1);
+  if (!off) return 'whole' in step.values ? { ...step, values } : step;
+  const x = Math.floor(box.x * frame.width) - 1;
+  const y = Math.floor(box.y * frame.height) - 1;
+  const width = Math.ceil((box.x + box.width) * frame.width) + 1 - x;
+  const height = Math.ceil((box.y + box.height) * frame.height) + 1 - y;
+  const sheet = {
+    area: reframeArea(area, {
+      from: frame,
+      to: { width, height },
+      at: { x: -x, y: -y },
+    }),
+    box: {
+      x: x / frame.width,
+      y: y / frame.height,
+      width: width / frame.width,
+      height: height / frame.height,
+    },
+  };
+  return { ...step, values: { ...values, ...wholeValues(values, sheet) } };
 }
 
 /** What a layer's own mask is held in. */
@@ -543,15 +601,26 @@ function turnedTip(
 ): Pick<Stroke, 'fromTransform' | 'brush'> {
   const lean = (degrees: number) =>
     turnedHeading(degrees, LEANING, turned, TIP);
-  // What follows the stroke, or goes from its source to it, turns by itself:
-  // only a mirror has it lean the other way.
+  // What follows the stroke turns by itself: only a mirror has it lean the
+  // other way.
   const along = (degrees: number) => (turned.mirror ? -degrees : degrees);
+  const copied =
+    fromTransform &&
+    turnedCopy(
+      {
+        across: fromTransform.width,
+        down: fromTransform.height,
+        angle: fromTransform.angle,
+      },
+      turned,
+    );
   return {
-    ...(fromTransform
+    ...(copied
       ? {
           fromTransform: {
-            ...fromTransform,
-            angle: along(fromTransform.angle),
+            width: copied.across,
+            height: copied.down,
+            angle: copied.angle,
           },
         }
       : {}),

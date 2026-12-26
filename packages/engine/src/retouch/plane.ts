@@ -234,52 +234,34 @@ export function readAt<T extends Pixels | LevelPixels>(
   return out;
 }
 
-/** The middle of an alpha (0–255) over a `width`-wide picture, weighed by it; null when clear. */
-export function alphaMiddle(
-  alpha: Uint8Array | Float32Array,
-  width: number,
-): PixelPoint | null {
-  let sum = 0;
-  let sx = 0;
-  let sy = 0;
-  for (let i = 0; i < alpha.length; i++) {
-    const a = alpha[i];
-    if (!a) continue;
-    sum += a;
-    sx += a * ((i % width) + 0.5);
-    sy += a * (Math.floor(i / width) + 0.5);
-  }
-  return sum ? [sx / sum, sy / sum] : null;
-}
-
 /**
- * An alpha (0–255) moved by `mover`: each pixel takes it from where it
- * comes from, read between pixels. Bytes are rounded; floats (the GPU
- * engine's mask) are not.
+ * An alpha (0–255, clear but in a box) moved by `mover`, in another box:
+ * each pixel takes it from where it comes from, read between pixels. Bytes
+ * are rounded; floats (the GPU engine's mask) are not.
  */
-export function movedAlpha<T extends Uint8Array | Float32Array>(
-  alpha: T,
-  width: number,
-  height: number,
+export function movedIn<T extends Uint8Array | Float32Array>(
+  { alpha, box }: { alpha: T; box: PixelBox },
+  to: PixelBox,
   mover: (point: PixelPoint) => PixelPoint,
-): T {
+): { alpha: T; box: PixelBox } {
+  const { width, height } = box;
   const out = new (alpha.constructor as new (length: number) => T)(
-    alpha.length,
+    to.width * to.height,
   );
   const round = alpha instanceof Float32Array ? (v: number) => v : Math.round;
   const at = (x: number, y: number) =>
     x < 0 || y < 0 || x >= width || y >= height ? 0 : alpha[y * width + x];
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const [sx, sy] = mover([x + 0.5, y + 0.5]);
-      const fx = sx - 0.5;
-      const fy = sy - 0.5;
+  for (let y = 0; y < to.height; y++) {
+    for (let x = 0; x < to.width; x++) {
+      const [sx, sy] = mover([to.x + x + 0.5, to.y + y + 0.5]);
+      const fx = sx - 0.5 - box.x;
+      const fy = sy - 0.5 - box.y;
       if (!(fx > -1 && fy > -1 && fx < width && fy < height)) continue;
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
       const u = fx - x0;
       const v = fy - y0;
-      out[y * width + x] = round(
+      out[y * to.width + x] = round(
         at(x0, y0) * (1 - u) * (1 - v) +
           at(x0 + 1, y0) * u * (1 - v) +
           at(x0, y0 + 1) * (1 - u) * v +
@@ -287,5 +269,16 @@ export function movedAlpha<T extends Uint8Array | Float32Array>(
       );
     }
   }
-  return out;
+  return { alpha: out, box: to };
+}
+
+/** The same over the whole of a `width` × `height` picture. */
+export function movedAlpha<T extends Uint8Array | Float32Array>(
+  alpha: T,
+  width: number,
+  height: number,
+  mover: (point: PixelPoint) => PixelPoint,
+): T {
+  const all = { x: 0, y: 0, width, height };
+  return movedIn({ alpha, box: all }, all, mover).alpha;
 }

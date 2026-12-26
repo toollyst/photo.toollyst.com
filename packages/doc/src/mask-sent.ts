@@ -163,6 +163,13 @@ function sentStrokes(step: Step): Step {
   };
 }
 
+/** What a crop of this photo cut off what a step moves is kept for this photo. */
+function withoutWhole(step: Step): Step {
+  if (!step.values.wholeOf) return step;
+  const { whole: _whole, wholeOf: _of, ...values } = step.values;
+  return { ...step, values };
+}
+
 /** The same step with each length no more than it may be given: on a photo cropped small it is a larger share than any, and the other is given it. */
 function withinGiven(step: Step): Step {
   const spec = getLayerSpec(layerKindOf(step.toolId) ?? '');
@@ -181,7 +188,7 @@ function withinGiven(step: Step): Step {
 
 /** A step as it goes to another photo; null for one that doesn't go. The very step when nothing of it is this photo's. */
 export function sentStep(photo: Layers, step: Step): Step | null {
-  const own = withinGiven(step);
+  const own = withinGiven(withoutWhole(step));
   const sent =
     step.toolId === CUTOUT_TOOL ? sentCutout(photo, own) : sentStrokes(own);
   if (sent?.values.mask !== 'area' || !seesPhoto(photo, step)) return sent;

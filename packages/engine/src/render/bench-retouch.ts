@@ -5,7 +5,7 @@ import { EDGE, FAINT, SEARCH } from '../layers/heal/reach';
 import { cloneSourceMover } from '../retouch/clone-source';
 import { healPatch } from '../retouch/membrane';
 import {
-  cropOf,
+  areaIn,
   filledBox,
   landedBox,
   type PatchSettings,
@@ -355,21 +355,23 @@ function exactHeal(props: Props, canvas: LevelCanvas) {
 }
 
 /** The exact Patch, on the area the GPU's mask gives (the mask has its own checks). */
-function exactPatch(props: Props, canvas: LevelCanvas, area: Float32Array) {
+function exactPatch(props: Props, canvas: LevelCanvas, alphas: Float32Array) {
   const { width, height } = canvas;
   const settings = props as unknown as PatchSettings;
+  const area = areaIn(alphas, width, height);
+  if (!area) return;
   const { landing, take, mover } = patchPlan(area, width, height, settings);
-  const moving = props.mode === 'move' && filledBox(area, width, height);
+  const moving = props.mode === 'move' && filledBox(area, { width, height });
   if (moving) {
-    const { hole, box } = moving;
-    const filled = inpaint(canvas.read(box, false), cropOf(hole, width, box), {
+    const { hole, shown, box } = moving;
+    const filled = inpaint(canvas.read(box, false), hole, {
       seed: Number(props.seed),
     });
-    canvas.paint(box, filled, cropOf(area, width, box));
+    canvas.paint(box, filled, shown);
   }
   const landed = landedBox(landing, width, height);
   if (!landed) return;
-  const { hole, box } = landed;
+  const { hole, alpha, box } = landed;
   const source = (mover
     ? canvas.along(box, sourcesIn(box, mover), false)
     : canvas.read(
@@ -381,10 +383,8 @@ function exactPatch(props: Props, canvas: LevelCanvas, area: Float32Array) {
     data: new Float32Array(box.width * box.height * 4),
   };
   const made =
-    props.adapt === 'copy'
-      ? source
-      : healPatch(canvas.read(box), source, cropOf(hole, width, box));
-  canvas.paint(box, made, cropOf(landing, width, box));
+    props.adapt === 'copy' ? source : healPatch(canvas.read(box), source, hole);
+  canvas.paint(box, made, alpha);
 }
 
 /** The bench's pictures at `width` × `height`, as bitmaps and on the GPU. */

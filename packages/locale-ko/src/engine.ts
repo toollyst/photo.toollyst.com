@@ -755,6 +755,20 @@ export const engine: Messages = {
   'Patch with': '덮는 방식',
   'Match color and light': '색과 밝기 맞춤',
   'Copy as it is': '그대로 복사',
+  'How large it lands, of what it was. Below 0 it is mirrored left to right.':
+    '놓일 때의 크기이며 원래 크기에 대한 비율입니다. 0보다 작으면 좌우로 뒤집힙니다.',
+  'Below 0 it is mirrored top to bottom.': '0보다 작으면 위아래로 뒤집힙니다.',
+  Turned: '돌린 각도',
+  'Clockwise, about its middle.': '가운데를 축으로 시계 방향입니다.',
+  'Match light': '빛 맞추기',
+  'How far its color and light go to those round where it lands.':
+    '색과 밝기를 놓인 자리의 둘레에 얼마나 맞출지입니다.',
+  'Fill where it was': '있던 자리 채우기',
+  'Margin where it was': '있던 자리 여유',
+  'How much more round where it was is filled: its last edge and shadow.':
+    '있던 자리를 둘레로 얼마나 더 채울지입니다: 남은 가장자리와 그림자까지 지웁니다.',
+  'All of what is moved': '옮긴 것 전체',
+  'What that was made of': '옮긴 것 전체의 바탕',
   'Filling where it was…': '있던 자리 채우는 중…',
   'The area to move is too large. Move at most half the picture.':
     '옮길 영역이 너무 큽니다. 그림의 절반까지만 옮기세요.',

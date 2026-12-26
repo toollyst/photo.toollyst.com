@@ -2,14 +2,20 @@ import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
 
+/** Something is put where it lands, moved or copied. */
+const lands = (values: Record<string, unknown>) => values.mode !== 'patch';
+/** Something is taken from where it was. */
+const leaves = (values: Record<string, unknown>) => values.mode === 'move';
+
 /**
  * Photoshop's Patch tool and Content-Aware Move. The area is the layer's
  * mask, so anything that makes a mask (a frame, a lasso path, brush
  * strokes, the subject, a selection) can say it. Patch: the area gets the
  * picture from the offset, its color and light bent to meet the edge as the
  * healing brush does. Move: what is in the area goes to the offset, met to
- * its new surroundings, and where it was is filled from around. Extend: the
- * same, the original kept.
+ * its new surroundings, larger or turned as it is set, and where it was is
+ * filled as Remove fills, whatever is put where. Extend: the same, the
+ * original kept.
  */
 export const patch = defineLayer({
   kind: 'patch',
@@ -62,6 +68,44 @@ export const patch = defineLayer({
       unit: '%',
       slider: true,
     }),
+    scaleX: prop.number({
+      label: 'Width',
+      hint: 'How large it lands, of what it was. Below 0 it is mirrored left to right.',
+      default: 100,
+      min: -1000,
+      max: 1000,
+      sliderMin: 10,
+      sliderMax: 400,
+      step: 1,
+      unit: '%',
+      slider: true,
+      visible: lands,
+    }),
+    scaleY: prop.number({
+      label: 'Height',
+      hint: 'Below 0 it is mirrored top to bottom.',
+      default: 100,
+      min: -1000,
+      max: 1000,
+      sliderMin: 10,
+      sliderMax: 400,
+      step: 1,
+      unit: '%',
+      slider: true,
+      visible: lands,
+    }),
+    turn: prop.number({
+      copies: { across: 'scaleX', down: 'scaleY' },
+      label: 'Turned',
+      hint: 'Clockwise, about its middle.',
+      default: 0,
+      min: -180,
+      max: 180,
+      step: 1,
+      unit: '°',
+      slider: true,
+      visible: lands,
+    }),
     adapt: prop.select({
       label: 'Patch with',
       default: 'heal',
@@ -69,6 +113,39 @@ export const patch = defineLayer({
         { value: 'heal', label: 'Match color and light' },
         { value: 'copy', label: 'Copy as it is' },
       ],
+    }),
+    match: prop.number({
+      label: 'Match light',
+      hint: 'How far its color and light go to those round where it lands.',
+      default: 100,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: (values) => values.adapt === 'heal',
+    }),
+    fill: prop.select({
+      label: 'Fill where it was',
+      options: [
+        { value: 'texture', label: 'Texture around it' },
+        { value: 'model', label: 'Remove model' },
+      ],
+      // Those moved before the model keep theirs.
+      default: 'texture',
+      visible: leaves,
+    }),
+    spare: prop.number({
+      of: 'short',
+      label: 'Margin where it was',
+      hint: 'How much more round where it was is filled: its last edge and shadow.',
+      default: 0,
+      min: 0,
+      max: 100,
+      sliderMax: 5,
+      step: 0.1,
+      unit: '%',
+      slider: true,
+      visible: leaves,
     }),
     sample: SAMPLE_PROP,
     ...PLANE_PROPS,
@@ -79,7 +156,21 @@ export const patch = defineLayer({
       min: 1,
       max: 99,
       step: 1,
-      visible: (values) => values.mode === 'move',
+      visible: (values) => leaves(values) && values.fill !== 'model',
+    }),
+    // Where a crop cut off what is moved: all of its area, on a sheet of its
+    // own (a `moved` shape: where that lies now), and of which mask that is.
+    whole: prop.area({
+      label: 'All of what is moved',
+      default: null,
+      visible: () => false,
+      told: true,
+    }),
+    wholeOf: prop.text({
+      label: 'What that was made of',
+      default: '',
+      visible: () => false,
+      told: true,
     }),
   },
 });

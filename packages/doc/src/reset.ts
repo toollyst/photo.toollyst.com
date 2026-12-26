@@ -103,6 +103,7 @@ export const KEPT_NAMES: ReadonlySet<string> = new Set([
   'levels.auto',
   'displace.from',
   'text.position',
+  'patch.wholeOf',
 ]);
 
 /**

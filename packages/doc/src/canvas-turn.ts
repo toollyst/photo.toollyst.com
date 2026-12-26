@@ -24,6 +24,31 @@ type XY = { x: number; y: number };
 /** The canvas mirrored left to right first, then turned clockwise. */
 export type CanvasTurn = { mirror: boolean; degrees: number };
 
+/** What is copied, larger (%, below 0 mirrored) and then turned (°, clockwise) as it lands. */
+export type Copied = { across: number; down: number; angle: number };
+
+/**
+ * The same copy on a picture that turned under both what is copied and
+ * where it lands: a plain one as it was. A mirrored one is mirrored across
+ * a line that turned as well, which is twice as far; by quarters the two
+ * sizes trade places; a mirror turns it the other way.
+ */
+export function turnedCopy(
+  { across, down, angle }: Copied,
+  { mirror, degrees }: CanvasTurn,
+): Copied {
+  const turned = mirror ? -angle : angle;
+  if (Math.abs(across) !== Math.abs(down) && isQuarter({ mirror, degrees })) {
+    const trades = Math.round(degrees / 90) % 2 !== 0;
+    return trades
+      ? { across: down, down: across, angle: turned }
+      : { across, down, angle: turned };
+  }
+  const mirrored = across * down < 0;
+  const next = mirrored ? turned + 2 * degrees : turned;
+  return { across, down, angle: close(((next + 540) % 360) - 180) };
+}
+
 /**
  * A share of the picture or a number of degrees, as closely as it is kept:
  * one written with fewer digits is that one again once the canvas is back.

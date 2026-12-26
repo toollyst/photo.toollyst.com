@@ -31,7 +31,7 @@ import type { inpaint } from './spec';
  */
 
 /** What the remove model draws in `area` of what shows, at the area's size, `hole` of it unseen. */
-async function removed(
+export async function removed(
   device: GPUDevice,
   retouch: GpuRetouch,
   area: PixelBox,

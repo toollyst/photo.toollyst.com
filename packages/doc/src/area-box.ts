@@ -155,16 +155,20 @@ function partsBox(area: Area, frame: Size): Rect | null {
   return grown(made, area.feather * FADES, frame);
 }
 
+/** The same as `areaBox`, off the picture too: where a crop left it. */
+export function wholeAreaBox(as: Area, frame: Size): Rect | null | undefined {
+  const area = drawnArea(as);
+  if (!area) return null;
+  return isAreaKept(area) ? partsBox(area, frame) : undefined;
+}
+
 /**
  * The box round all a selection covers on a picture `frame` big, soft edge
  * and all: null when none of it is on the picture; undefined for one that
  * looks at the picture, where only its drawing tells.
  */
 export function areaBox(as: Area, frame: Size): Rect | null | undefined {
-  const area = drawnArea(as);
-  if (!area) return null;
-  if (!isAreaKept(area)) return undefined;
-  const box = partsBox(area, frame);
+  const box = wholeAreaBox(as, frame);
   return box && meetOf(box, WHOLE);
 }
 

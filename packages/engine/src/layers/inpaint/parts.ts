@@ -146,6 +146,21 @@ export function fillParts(
   return out;
 }
 
+/** The parts the erase model fills of a hole that lies in `within`, a thing moved away. */
+export const modelParts = (
+  hole: Uint8Array,
+  width: number,
+  height: number,
+  within: PixelBox,
+): FillPart[] =>
+  fillParts(
+    hole,
+    width,
+    height,
+    { fill: 'model', around: 2, sampling: 'auto', samplingStrokes: [] },
+    within,
+  );
+
 /**
  * Where a `width` × `height` hole (1 = fill) is on a `size` × `size` copy
  * of it: every cell whose square touches a pixel of it, so nothing removed
