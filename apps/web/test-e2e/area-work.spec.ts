@@ -4,6 +4,7 @@ import { areaStage, take, title, undoOn, type XY } from './area-draw';
 import {
   aimLine,
   apart,
+  apartBy,
   type Box,
   coveredBox,
   doWork,
@@ -18,7 +19,7 @@ import {
   work,
   workButton,
 } from './area-work';
-import { addLayer, setValues } from './engine/agent';
+import { addLayer, call, setValues } from './engine/agent';
 import { areaTool, finder, openThings, THINGS_SIZE } from './find';
 import {
   expect,
@@ -30,6 +31,7 @@ import {
   ui,
 } from './fixtures';
 import { nameLong } from './layout-shift';
+import { setEdge } from './refined';
 import { edgeThere, maskOf, selectArea } from './selection';
 import { THINGS } from './things';
 
@@ -161,116 +163,145 @@ test('selecting, letting go and a layer of any name move nothing', async ({
   expect(LONG_NAME.length).toBeGreaterThan(60);
 });
 
-/** The band a line of `width` px along a box's edge is in, and no pixel past it. */
-const wide = ([left, top, right, bottom]: Box, by: number): Box => [
-  left - by,
-  top - by,
-  right + by,
-  bottom + by,
-];
+/** What is selected for each of the eight: drawn and soft, or found and refined. */
+const SELECTED: Record<string, (page: Page) => Promise<unknown>> = {
+  'a soft lasso': async (page) => {
+    await take(page, 'l');
+    await lassoRound(page, BALL);
+    await page.keyboard.press('Escape');
+    await expect(areaStage(page)).toHaveCount(0);
+    await setEdge(page, 'Soften edge', 4);
+  },
+  'a subject refined': async (page) => {
+    await take(page, 'm');
+    await finder(page, 'subject').click();
+    await expect(title(page)).toContainText('Subject');
+    await edgeThere(page);
+    await page.keyboard.press('Escape');
+    await call(page, 'selection', {
+      photoId: null,
+      action: 'refine',
+      amount: 0.5,
+    });
+    await setEdge(page, 'Soften edge', 2);
+  },
+};
 
-test('a soft lasso: each of the eight is one undo, and past it nothing changes', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await openThings(page, { items: ALL });
-  // Something to change under it, and a text laid beside it.
-  await take(page, 'l');
-  await lassoRound(page, BALL);
-  await page.keyboard.press('Escape');
-  await expect(areaStage(page)).toHaveCount(0);
-  const soft = ui(page).column.getByRole('spinbutton', {
-    name: 'Soften edge',
-  });
-  await soft.fill('4');
-  await soft.press('Enter');
-  await soft.blur();
-  await edgeThere(page);
-  await keepPicture(page, 'before');
-  const before = await maskOf(page);
-  // 4 px of softness reach some 2.6 times as far.
-  const reach = wide(BALL, 14);
+for (const [name, select] of Object.entries(SELECTED)) {
+  test(`${name}: each of the eight is one undo, and past it nothing changes`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openThings(page, { items: ALL });
+    await select(page);
+    await edgeThere(page);
+    await keepPicture(page, 'before');
+    const before = await maskOf(page);
+    expect(before?.all).toBeGreaterThan(5000);
+    expect(before?.between).toBeGreaterThan(200);
 
-  const done = async (id: WorkId, within: Box) => {
+    /** One undo, and all is as it was in `from`. */
+    const undone = async (id: WorkId, from: string, tools: string[]) => {
+      await undo(page);
+      await idle(page);
+      expect(await toolsNow(page), id).toEqual(tools);
+      await keepPicture(page, 'undone');
+      expect((await apart(page, from, 'undone')).count, id).toBe(0);
+      await expect(undoOn(page)).toHaveAccessibleName(/^Undo/);
+      // The selection's own list is turned back to.
+      if (!(await work(page).count())) await selectionAgain(page);
+    };
+    /** Nothing changed more than `by` px past what is selected, which is as it was. */
+    const done = async (id: WorkId, by = 0) => {
+      await idle(page);
+      await keepPicture(page, id);
+      const difference = await apartBy(page, 'before', id, by);
+      expect(difference.outside, `${id}: ${JSON.stringify(difference)}`).toBe(
+        0,
+      );
+      expect((await maskOf(page))?.digest, id).toBe(before?.digest);
+      await undone(id, 'before', []);
+      return difference;
+    };
+
+    await doWork(page, 'fill');
+    await page.locator('[data-fill-way="color"]').click();
+    await ui(page)
+      .column.getByRole('textbox', { name: 'Color hex' })
+      .fill('#00ff00');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    expect((await done('fill')).count).toBeGreaterThan(5000);
+
+    await doWork(page, 'erase');
+    await expect.poll(() => toolsNow(page)).toEqual(['layer:inpaint']);
+    // The margin past it: 1.2 % of 400 px.
+    expect((await done('erase', 5)).count).toBeGreaterThan(5000);
+
+    await doWork(page, 'adjust');
+    await expect.poll(() => toolsNow(page)).toEqual(['layer:adjust']);
+    const adjusted = (await stepsNow(page))[0].stepId as string;
+    await setValues(page, adjusted, { exposure: -1 });
     await idle(page);
-    await keepPicture(page, id);
-    const difference = await apart(page, 'before', id, within);
-    expect(difference.outside, `${id}: ${JSON.stringify(difference)}`).toBe(0);
-    expect((await maskOf(page))?.digest, id).toBe(before?.digest);
+    await keepPicture(page, 'adjust');
+    const darker = await apartBy(page, 'before', 'adjust');
+    expect(darker.count).toBeGreaterThan(5000);
+    expect(darker.outside).toBe(0);
     await undo(page);
+    await done('adjust');
+
+    await doWork(page, 'layer');
+    await expect.poll(async () => (await toolsNow(page)).length).toBe(1);
+    await done('layer');
+
+    await doWork(page, 'stroke');
+    await ui(page).column.getByRole('spinbutton', { name: 'Width' }).fill('6');
+    await page.locator('[data-stroke="outside"]').click();
+    await ui(page)
+      .column.getByRole('textbox', { name: 'Color hex' })
+      .fill('#7030a0');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    expect((await done('stroke', 7)).count).toBeGreaterThan(500);
+
+    await doWork(page, 'background');
+    await expect.poll(() => toolsNow(page)).toEqual(['layer:cutout']);
     await idle(page);
-    expect(await toolsNow(page), id).toEqual([]);
-    await keepPicture(page, 'undone');
-    expect((await apart(page, 'before', 'undone')).count, id).toBe(0);
-    await expect(undoOn(page)).toHaveAccessibleName(/^Undo/);
-    // The selection's own list is turned back to.
-    if (!(await work(page).count())) {
-      await selectionAgain(page);
-    }
-    return difference;
-  };
+    await keepPicture(page, 'background');
+    // All that is selected is as it was; far from it there is nothing.
+    const alone = await apartBy(page, 'before', 'background');
+    expect(alone.inside).toBe(0);
+    expect(alone.outside).toBeGreaterThan(50_000);
+    expect((await pixelsOf(page, 'background', [[300, 40]]))[0][3]).toBe(0);
+    await undone('background', 'before', []);
 
-  await doWork(page, 'fill');
-  await page.locator('[data-fill-way="color"]').click();
-  await ui(page)
-    .column.getByRole('textbox', { name: 'Color hex' })
-    .fill('#00ff00');
-  await page.getByRole('button', { name: 'Apply' }).click();
-  expect((await done('fill', reach)).count).toBeGreaterThan(10_000);
+    const box = await coveredBox(page);
+    await doWork(page, 'crop');
+    await expect.poll(() => toolsNow(page)).toEqual(['layer:crop']);
+    await idle(page);
+    await keepPicture(page, 'crop');
+    const cut = (await apart(page, 'before', 'crop')).sizes ?? [];
+    expect(Math.abs(cut[2] - (box[2] - box[0]))).toBeLessThanOrEqual(1);
+    expect(Math.abs(cut[3] - (box[3] - box[1]))).toBeLessThanOrEqual(1);
+    await undone('crop', 'before', []);
+    expect((await maskOf(page))?.digest).toBe(before?.digest);
 
-  await doWork(page, 'erase');
-  await expect.poll(() => toolsNow(page)).toEqual(['layer:inpaint']);
-  // The margin past it: 1.2 % of 400 px.
-  const erased = await done('erase', wide(reach, 5));
-  expect(erased.count).toBeGreaterThan(8000);
-
-  await doWork(page, 'adjust');
-  await expect.poll(() => toolsNow(page)).toEqual(['layer:adjust']);
-  const adjusted = (await stepsNow(page))[0].stepId as string;
-  await setValues(page, adjusted, { exposure: -1 });
-  await idle(page);
-  await keepPicture(page, 'adjust');
-  expect((await apart(page, 'before', 'adjust', reach)).outside).toBe(0);
-  await undo(page);
-  await done('adjust', reach);
-
-  await doWork(page, 'layer');
-  await expect.poll(async () => (await toolsNow(page)).length).toBe(1);
-  await done('layer', reach);
-
-  await doWork(page, 'stroke');
-  await ui(page).column.getByRole('spinbutton', { name: 'Width' }).fill('6');
-  await page.locator('[data-stroke="outside"]').click();
-  await page.getByRole('button', { name: 'Apply' }).click();
-  await done('stroke', wide(reach, 8));
-
-  await doWork(page, 'background');
-  await expect.poll(() => toolsNow(page)).toEqual(['layer:cutout']);
-  await idle(page);
-  await keepPicture(page, 'background');
-  const [inside, outside] = await pixelsOf(page, 'background', [
-    [440, 280],
-    [100, 100],
-  ]);
-  expect(inside.slice(0, 3)).toEqual([40, 60, 200]);
-  expect(outside[3]).toBe(0);
-  await undo(page);
-  await idle(page);
-  await keepPicture(page, 'undone');
-  expect((await apart(page, 'before', 'undone')).count).toBe(0);
-
-  const box = await coveredBox(page);
-  await doWork(page, 'crop');
-  await expect.poll(() => toolsNow(page)).toEqual(['layer:crop']);
-  await idle(page);
-  await keepPicture(page, 'crop');
-  const cut = (await apart(page, 'before', 'crop')).sizes ?? [];
-  expect(Math.abs(cut[2] - (box[2] - box[0]))).toBeLessThanOrEqual(1);
-  expect(Math.abs(cut[3] - (box[3] - box[1]))).toBeLessThanOrEqual(1);
-  await undo(page);
-  await idle(page);
-  expect((await maskOf(page))?.digest).toBe(before?.digest);
-});
+    // A layer that darkens all of it, and only there with the mask.
+    const { stepId } = await addLayer(page, 'layer:adjust', { exposure: -1 });
+    await call(page, 'select', { photoId: null, id: stepId, same: null });
+    await selectionAgain(page);
+    await idle(page);
+    await keepPicture(page, 'dark');
+    await doWork(page, 'mask');
+    await expect
+      .poll(async () => (await stepsNow(page))[0].values?.mask ?? 'none')
+      .not.toBe('none');
+    await idle(page);
+    await keepPicture(page, 'mask');
+    const masked = await apartBy(page, 'before', 'mask');
+    expect(masked.count).toBeGreaterThan(5000);
+    expect(masked.outside).toBe(0);
+    await undone('mask', 'dark', ['layer:adjust']);
+  });
+}
 
 test('a subject refined: as a mask, erased, its background removed, and the same subject still, its model run once', async ({
   page,

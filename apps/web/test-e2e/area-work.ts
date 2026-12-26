@@ -148,6 +148,65 @@ export const coveredBox = (page: Page): Promise<Box> =>
     return box;
   });
 
+/**
+ * How two kept pictures differ by what is selected now: how many pixels,
+ * how many of them are more than `by` px from all of the selection, however
+ * faint, and how many are where all of it is in.
+ */
+export const apartBy = (page: Page, a: string, b: string, by = 0) =>
+  page.evaluate(
+    async ({ a, b, by }) => {
+      const { __pictures: kept = {}, __photoE2E } =
+        window as unknown as Kept & {
+          __photoE2E: {
+            selectionMask(): Promise<{
+              width: number;
+              height: number;
+              data: Uint8Array;
+            }>;
+          };
+        };
+      const [one, two] = [kept[a], kept[b]];
+      const { width, height, data } = await __photoE2E.selectionMask();
+      if (one.width !== width || two.width !== width) {
+        throw new Error('The pictures are not as large as what is selected.');
+      }
+      const near = new Uint8Array(width * height);
+      const reach = Math.ceil(by);
+      for (let p = 0; p < data.length; p++) {
+        if (!data[p]) continue;
+        const x = p % width;
+        const y = (p - x) / width;
+        for (let dy = -reach; dy <= reach; dy++) {
+          for (let dx = -reach; dx <= reach; dx++) {
+            if (dx * dx + dy * dy > by * by) continue;
+            const [i, j] = [x + dx, y + dy];
+            if (i >= 0 && j >= 0 && i < width && j < height) {
+              near[j * width + i] = 1;
+            }
+          }
+        }
+      }
+      let [count, outside, inside] = [0, 0, 0];
+      for (let p = 0; p < near.length; p++) {
+        const i = p * 4;
+        if (
+          one.data[i] === two.data[i] &&
+          one.data[i + 1] === two.data[i + 1] &&
+          one.data[i + 2] === two.data[i + 2] &&
+          one.data[i + 3] === two.data[i + 3]
+        ) {
+          continue;
+        }
+        count++;
+        if (!near[p]) outside++;
+        if (data[p] === 255) inside++;
+      }
+      return { count, outside, inside };
+    },
+    { a, b, by },
+  );
+
 /** Pixels of a kept picture. */
 export const pixelsOf = (page: Page, name: string, at: readonly XY[]) =>
   page.evaluate(
