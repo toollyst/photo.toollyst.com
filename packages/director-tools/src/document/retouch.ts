@@ -9,6 +9,7 @@ import {
   type EraseBy,
   eraseShape,
   eraseStrokesFlow,
+  fromPhotoOf,
   hasBlankBottom,
   keptSelection,
   layPatch,
@@ -92,7 +93,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        'Retouches as a layer of strokes (0–1 units), under the photo’s adjustments unless `on` says else; the next ones go on the same layer. clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it (`put`: larger, turned, its light); dodge, burn, desaturate, saturate. Returns its stepId.',
+        'Retouches as a layer of strokes (0–1 units), under the photo’s adjustments unless `on` says else; the next ones go on the same layer. clone copies from `from` (of `fromPhoto`, another open photo, if given); heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it (`put`: larger, turned, its light); dodge, burn, desaturate, saturate. Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -141,6 +142,12 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             .boolean()
             .nullish()
             .describe('Take back what this kind did there instead.'),
+          fromPhoto: z
+            .string()
+            .nullish()
+            .describe(
+              'clone, heal: another open photo to copy from; `from` is 0–1 of that one. It stays as it was copied, cropped there after or not.',
+            ),
           plane: z
             .array(z.number())
             .length(8)
@@ -160,6 +167,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
           by,
           put,
           stepId,
+          fromPhoto,
           plane,
           on: aimed,
           back,
@@ -211,6 +219,17 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             'plane needs four corners that bulge out on every side, clockwise from the top left.',
           );
         }
+        if (fromPhoto && !copies) {
+          throw new Error('fromPhoto is for clone and heal.');
+        }
+        if (fromPhoto && plane) {
+          throw new Error('plane is of this photo: it has no fromPhoto.');
+        }
+        if (fromPhoto && stepId) {
+          throw new Error(
+            'A layer copies from one photo: leave stepId out, and the strokes go on the layer that copies from fromPhoto, or on a new one.',
+          );
+        }
         const lifts = kind === 'move' || kind === 'extend';
         if (put && !lifts) throw new Error('put is for move and extend.');
         if (
@@ -224,6 +243,10 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
         }
         const { photo: view } = photoOf(deps, context, photoId);
         const { frame } = view;
+        const other =
+          fromPhoto && fromPhoto !== view.id
+            ? photoOf(deps, context, fromPhoto).photo
+            : null;
         const ports = deps.ports(context, view.id);
         if ((!area || back) && !given.length) {
           throw new Error('Give at least one stroke.');
@@ -304,6 +327,13 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
                 strokes: given,
                 on: at,
                 plane: edges ?? undefined,
+                from: other
+                  ? fromPhotoOf(other.document, {
+                      id: other.id,
+                      source: other,
+                      frame: other.frame,
+                    })
+                  : undefined,
               },
               ports,
             ),

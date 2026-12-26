@@ -633,6 +633,11 @@ const CAPABILITIES: {
     names: ['fromTransform'],
   },
   {
+    what: 'the Clone Source panel: a source on another open photo',
+    tool: 'retouch',
+    names: ['fromPhoto'],
+  },
+  {
     what: 'the Patch tool and Content-Aware Move (move or extend)',
     tool: 'retouch',
     names: ['"patch"', '"move"', '"extend"', 'by'],

@@ -8,7 +8,7 @@ import {
   eraseStrokesFlow,
   type FillMargin,
   type FromPhoto,
-  jobsOf,
+  fromPhotoOf,
   keptSelection,
   layPatch,
   movePatch,
@@ -39,7 +39,6 @@ import {
   type Cover,
   isAreaKept,
   type PlaneEdges,
-  photoLies,
   type SourceFound,
   type Stroke,
 } from '@photo/engine';
@@ -82,11 +81,12 @@ export type Copying = { photoId?: string; plane?: PlaneEdges };
 function copiedPhoto(photoId: string | undefined): FromPhoto | undefined {
   const photo = photoId ? photoOf(photoId) : undefined;
   return (
-    photo && {
+    photo &&
+    fromPhotoOf(photo, {
       id: photo.id,
-      size: layerFrame(photo),
-      lay: photoLies(jobsOf(photo), photo.source),
-    }
+      source: photo.source,
+      frame: layerFrame(photo),
+    })
   );
 }
 

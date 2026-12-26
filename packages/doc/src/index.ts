@@ -1304,6 +1304,7 @@ export {
   changeStroke,
   dropStroke,
   type FromPhoto,
+  fromPhotoOf,
   keptWithin,
   markedLayers,
   moveSource,

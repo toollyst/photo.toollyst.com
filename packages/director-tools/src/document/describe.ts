@@ -3,6 +3,7 @@ import {
   artboardsOf,
   BOARD_TOOL,
   canvasSize,
+  copiesElsewhere,
   type DocumentDiff,
   isGrayedOut,
   isStepLocked,
@@ -138,6 +139,15 @@ function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
 const GRAYED =
   'Not drawn: the photo is in black and white (its own layer:black-white, under this). Hide that for color, or tint the gray with layer:color-grading.';
 
+/** The other photo its strokes copy from, as `retouch` is told it; nothing when that is this one. */
+function fromLine(tool: AnyTool, step: Step): JsonObject {
+  if (!('photos' in tool.fields && fieldSpec(tool, 'photos').told)) return {};
+  const values = valuesOf(tool, step);
+  return copiesElsewhere(values)
+    ? { fromPhoto: (values.photos as string[])[0] }
+    : {};
+}
+
 /** A step in one line: its id, element and summary; hidden or locked only when so. */
 function stepLine(photo: PhotoDocument, step: Step): JsonObject {
   const tool = getTool(step.toolId);
@@ -145,7 +155,10 @@ function stepLine(photo: PhotoDocument, step: Step): JsonObject {
     stepId: step.id,
     toolId: step.toolId,
     ...(tool
-      ? { summary: tool.summarize(valuesOf(tool, step), plainText) }
+      ? {
+          summary: tool.summarize(valuesOf(tool, step), plainText),
+          ...fromLine(tool, step),
+        }
       : { note: 'This element is not available.' }),
     ...(isStepOn(photo, step) ? {} : { hidden: true }),
     ...(step.enabled && isGrayedOut(photo, step) ? { note: GRAYED } : {}),

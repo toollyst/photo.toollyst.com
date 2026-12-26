@@ -346,6 +346,48 @@ test('its source dragged to where something was erased, it goes over that and co
     .toEqual(['clone', 'inpaint']);
 });
 
+test('an agent that says the same of a source makes the same, to the byte', async ({
+  page,
+}) => {
+  await openBricks(page);
+  for (const kind of ['clone', 'heal'] as const) {
+    await takeRetouch(page, kind);
+    await setLine(page, 'Brush size', 60);
+    // As soft as an agent's.
+    await setLine(page, 'Softness', 50);
+    await press(page, SIZE, [180, 130], { alt: true });
+    await setLine(page, 'Source size', 140);
+    await setLine(page, 'Source angle', 25);
+    await column(page).locator('[data-source-flip="across"]').click();
+    await stroke(page, SIZE, [
+      [400, 260],
+      [440, 270],
+    ]);
+    await expect(strokesOver(page)).toHaveCount(1);
+    await drawn(page);
+    const byHand = await exported(page);
+    const [{ strokes, values }] = await retouched(page);
+    await undo(page);
+    await expect.poll(() => retouched(page)).toEqual([]);
+    const [{ size, points, from, fromTransform }] = strokes;
+    await call(page, 'retouch', {
+      photoId: null,
+      kind,
+      strokes: [
+        { size, points, from: [from?.x ?? 0, from?.y ?? 0], fromTransform },
+      ],
+      box: null,
+      by: null,
+      stepId: null,
+    });
+    const byAgent = await exported(page);
+    expect((await retouched(page))[0].values).toEqual(values);
+    expect(byAgent.bytes.equals(byHand.bytes), kind).toBe(true);
+    await undo(page);
+    await expect.poll(() => retouched(page)).toEqual([]);
+  }
+});
+
 test('by the keyboard alone: where to copy from is said, and it is painted elsewhere', async ({
   page,
 }) => {
@@ -382,6 +424,15 @@ const pngOf = (name: string, [w, h]: XY, at: typeof otherAt) => ({
   mimeType: 'image/png',
   buffer: pixelPng(w, h, at),
 });
+
+/** The photos its layers' strokes copy from, as an agent reads them. */
+const fromOther = async (page: Page) => {
+  const { layers } = (await call(page, 'get_photo', {
+    photoId: null,
+    detail: 'layers',
+  })) as { layers: { fromPhoto?: string }[] };
+  return layers.flatMap(({ fromPhoto }) => fromPhoto ?? []);
+};
 
 test.describe('from another photo', () => {
   test.use({ diskProfile: true });
@@ -460,8 +511,38 @@ test.describe('from another photo', () => {
       places.map(([x, y]) => otherAt(x + dx, y + dy)),
     );
 
-    // Cropped and turned there, and drawn again here.
     const painted = await exported(page);
+    // Said by an agent it is the same.
+    const said = (await clones(page))[0].values;
+    expect(await fromOther(page)).toEqual([other]);
+    await undo(page);
+    await expect.poll(() => clones(page)).toEqual([]);
+    await call(page, 'retouch', {
+      photoId: null,
+      kind: 'clone',
+      strokes: [
+        {
+          size: strokes[0].size,
+          points: strokes[0].points,
+          from: [from.x, from.y],
+        },
+      ],
+      box: null,
+      by: null,
+      stepId: null,
+      fromPhoto: other,
+    });
+    expect(await fromOther(page)).toEqual([other]);
+    // As hard as that one was.
+    await call(page, 'set_values', {
+      photoId: null,
+      stepId: (await clones(page))[0].id,
+      values: { strokes: said.strokes },
+      props: null,
+    });
+    expect((await exported(page)).bytes.equals(painted.bytes)).toBe(true);
+
+    // Cropped and turned there, and drawn again here.
     await addLayer(
       page,
       'layer:crop',
@@ -533,26 +614,25 @@ const isMortar = (x: number, y: number) => {
   return v * 12 - row < 0.16 || along - Math.floor(along) < 0.08;
 };
 
-test('along a wall what is copied comes in as small as the wall is there, its courses going on', async ({
-  page,
-}) => {
-  // A stain where the wall is far.
-  const [sx, sy] = through(wallMap, 0.75, 6.5 / 12);
-  const stain = (x: number, y: number) => Math.hypot(x - sx, y - sy) < 16;
-  await openPixels(
+/** A stain where the wall is far, and four bricks nearer, where it is half again as large. */
+const [STAIN, NEARER] = [0.75, 0.35].map((along) =>
+  through(wallMap, along, 6.5 / 12).map(Math.floor),
+) as [XY, XY];
+const openStained = (page: Page) =>
+  openPixels(
     page,
     SIZE,
     (x, y) =>
-      stain(x, y)
+      Math.hypot(x - STAIN[0], y - STAIN[1]) < 16
         ? [20, 20, 20]
         : isMortar(x, y)
           ? [225, 220, 210]
           : [150, 70, 60],
     'wall.png',
   );
-  await takeRetouch(page, 'clone');
-  await setLine(page, 'Brush size', 50);
-  await setLine(page, 'Softness', 0);
+
+/** The plane, its corners dragged onto the wall's. */
+async function planeOnWall(page: Page) {
   await column(page).locator('[data-plane-switch]').click();
   const corners = page.locator('[data-plane-corner]');
   await expect(corners).toHaveCount(4);
@@ -569,33 +649,19 @@ test('along a wall what is copied comes in as small as the wall is there, its co
     await page.mouse.move(x, y, { steps: 4 });
     await page.mouse.up();
   }
-  // Four bricks nearer, where it is half again as large.
-  const [fx, fy] = through(wallMap, 0.35, 6.5 / 12);
-  await press(page, SIZE, [Math.floor(fx), Math.floor(fy)], { alt: true });
-  // The plane says how large: there is nothing to set.
-  await expect(column(page).locator('[data-turn-lines]')).toHaveCount(0);
-  const box: [XY, XY] = [
-    [Math.floor(sx) - 32, Math.floor(sy) - 32],
-    [Math.floor(sx) + 32, Math.floor(sy) + 32],
-  ];
-  await stroke(page, SIZE, [[Math.floor(sx), Math.floor(sy)]], { hold: true });
-  const live = await seenIn(page, ...box);
-  await page.mouse.up();
-  await page.mouse.move(2, 2);
-  await drawn(page);
-  expect(await astray(page, live, await seenIn(page, ...box), 30)).toBe(0);
-  await keepPicture(page, 'mended');
+}
 
+/** Places round the stain that aren't as the wall goes on there, to a pixel and a half. */
+async function offTheWall(page: Page) {
   const places: XY[] = [];
   for (let y = -20; y <= 20; y++) {
     for (let x = -20; x <= 20; x++) {
-      if (x * x + y * y <= 400) {
-        places.push([Math.floor(sx) + x, Math.floor(sy) + y]);
-      }
+      if (x * x + y * y <= 400) places.push([STAIN[0] + x, STAIN[1] + y]);
     }
   }
+  await keepPicture(page, 'mended');
   const colors = await pixelsOf(page, 'mended', places);
-  /** Whether mortar (or brick) is within a pixel and a half of there on the wall as it was. */
+  /** Whether mortar (or brick) is that near on the wall as it was. */
   const near = ([x, y]: XY, mortar: boolean) => {
     for (let a = 0; a < 16; a++) {
       const turn = (a / 16) * 2 * Math.PI;
@@ -609,13 +675,83 @@ test('along a wall what is copied comes in as small as the wall is there, its co
     }
     return false;
   };
-  const off = places.filter((at, i) => {
+  return places.filter((at, i) => {
     const [, g] = colors[i];
     // Between the two is an edge: either is near.
     if (g > 110 && g < 180) return false;
     return !near(at, g >= 180);
   });
-  expect(off).toEqual([]);
+}
+/** What was seen under the hand, round the stain. */
+const ROUND: [XY, XY] = [
+  [STAIN[0] - 32, STAIN[1] - 32],
+  [STAIN[0] + 32, STAIN[1] + 32],
+];
+
+test('along a wall what is copied comes in as small as the wall is there, its courses going on', async ({
+  page,
+}) => {
+  await openStained(page);
+  await takeRetouch(page, 'clone');
+  await setLine(page, 'Brush size', 50);
+  await setLine(page, 'Softness', 0);
+  await planeOnWall(page);
+  await press(page, SIZE, NEARER, { alt: true });
+  // The plane says how large: there is nothing to set.
+  await expect(column(page).locator('[data-turn-lines]')).toHaveCount(0);
+  await stroke(page, SIZE, [STAIN], { hold: true });
+  const live = await seenIn(page, ...ROUND);
+  await page.mouse.up();
+  await page.mouse.move(2, 2);
+  await drawn(page);
+  expect(await astray(page, live, await seenIn(page, ...ROUND), 30)).toBe(0);
+  expect(await offTheWall(page)).toEqual([]);
   const [{ values }] = await clones(page);
   expect((values.planeTop as { x1: number }).x1).toBeCloseTo(0.2, 2);
+});
+
+test('a patch goes along the wall too, and straight across again', async ({
+  page,
+}) => {
+  await openStained(page);
+  await takeRetouch(page, 'patch');
+  await stroke(
+    page,
+    SIZE,
+    Array.from(
+      { length: 17 },
+      (_, i): XY => [
+        STAIN[0] + 20 * Math.cos((i * Math.PI) / 8),
+        STAIN[1] + 20 * Math.sin((i * Math.PI) / 8),
+      ],
+    ),
+  );
+  await expect(page.locator('[data-patch-edge]')).toBeVisible();
+  await planeOnWall(page);
+  // What is drawn over the photo isn't what is compared.
+  await page.addStyleTag({
+    content:
+      '[data-patch-edge], [data-plane-corners] { opacity: 0 !important }',
+  });
+  await stroke(page, SIZE, [STAIN, NEARER], { hold: true });
+  const live = await seenIn(page, ...ROUND);
+  await page.mouse.up();
+  await page.mouse.move(2, 2);
+  const patch = async () =>
+    (await retouched(page)).find(({ kind }) => kind === 'patch')?.values;
+  await expect
+    .poll(async () => (await patch())?.planeTop)
+    .toMatchObject({ x1: expect.closeTo(0.2, 2) });
+  await drawn(page);
+  expect(await astray(page, live, await seenIn(page, ...ROUND), 30)).toBe(0);
+  expect(await offTheWall(page)).toEqual([]);
+
+  await column(page).locator('[data-plane-switch]').click();
+  await expect
+    .poll(async () => (await patch())?.planeTop)
+    .toMatchObject({ x1: 0, x2: 1 });
+  await expect(page.locator('[data-plane-corner]')).toHaveCount(0);
+  await drawn(page);
+  // As large as where it is from, it isn't the wall's.
+  expect((await offTheWall(page)).length).toBeGreaterThan(20);
 });

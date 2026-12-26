@@ -394,6 +394,68 @@ describe('retouching', () => {
     ).rejects.toThrow('not a clone layer');
   });
 
+  test('clones from another open photo, as that is cropped then, on a layer of its own', async () => {
+    const window = createMemoryWindow(['beach.jpg', 'sky.jpg']);
+    const { call } = await connectAgent(window);
+    const stroke = { points: [0.5, 0.5], size: 5, from: [0.2, 0.3] };
+    const from = (fromPhoto: string | null, more: object = {}) =>
+      call(
+        'retouch',
+        retouch({
+          photoId: 'beach.jpg',
+          kind: 'clone',
+          strokes: [stroke],
+          fromPhoto,
+          ...more,
+        }),
+      );
+    // The photo itself is no other.
+    const { data: self } = await from(null);
+    expect((await from('beach.jpg')).data.stepId).toBe(self.stepId);
+    // A photo cropped to half of its height is half as short.
+    await call('add_layer', {
+      photoId: 'sky.jpg',
+      toolId: 'layer:crop',
+      values: {
+        area: { x: 0, y: 0.25, width: 1, height: 0.5 },
+        aspect: 'free',
+      },
+      layerId: null,
+    });
+    const { data } = await from('sky.jpg');
+    const again = await from('sky.jpg');
+    expect(again.data.stepId).toBe(data.stepId);
+    const [own, other, ...more] = stepsOf(window);
+    expect(more).toEqual([]);
+    expect(own.values.photos ?? []).toEqual([]);
+    expect(other).toMatchObject({
+      id: data.stepId,
+      toolId: 'layer:clone',
+      values: { photos: ['sky.jpg'], photoSize: 50 },
+    });
+    expect(other.values.strokes).toMatchObject([
+      { from: { x: 0.2, y: 0.3 } },
+      { from: { x: 0.2, y: 0.3 } },
+    ]);
+    expect(String(other.values.photoLay)).not.toBe('');
+    // Read, it says so in the same word.
+    const read = (id: string) =>
+      call('get_photo', { photoId: 'beach.jpg', detail: id });
+    expect((await read(other.id)).data).toMatchObject({ fromPhoto: 'sky.jpg' });
+    expect((await read(own.id)).data).not.toHaveProperty('fromPhoto');
+
+    await expect(from('gone.jpg')).rejects.toThrow('no photo gone.jpg');
+    await expect(from('sky.jpg', { stepId: own.id })).rejects.toThrow(
+      'leave stepId out',
+    );
+    await expect(
+      from('sky.jpg', { plane: [0.4, 0, 0.6, 0, 1, 1, 0, 1] }),
+    ).rejects.toThrow('of this photo');
+    await expect(from('sky.jpg', { kind: 'spot' })).rejects.toThrow(
+      'for clone and heal',
+    );
+  });
+
   test('clones along a plane, Vanishing Point, kept on the layer', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window);

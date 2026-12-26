@@ -23,6 +23,7 @@ import { isRetouchStep, NEW_FILL } from './retouch';
 import { inPixels, looksFrom } from './retouch-marks';
 import {
   editTo,
+  type FromPhoto,
   laidAt,
   type PaintKind,
   paintRetouch,
@@ -51,6 +52,7 @@ export async function paintStrokesFlow(
     strokes,
     on,
     plane,
+    from,
     pictureAspect,
   }: {
     kind: PaintKind;
@@ -58,13 +60,14 @@ export async function paintStrokesFlow(
     /** What they are on, told of the photo as each is painted. */
     on: (photo: PhotoDocument) => RetouchOn;
     plane?: PlaneEdges;
+    from?: FromPhoto;
     pictureAspect?: PictureAspect;
   },
   ports: Pick<PhotoPorts, 'frame' | 'findSource'>,
 ): Promise<Flow<PaintedStrokes>> {
   const seen: Seen = { frame: ports.frame, pictureAspect };
   const paint = (now: PhotoDocument, stroke: Stroke, others: string[]) =>
-    paintRetouch(now, { kind, stroke, on: on(now), plane }, seen, others);
+    paintRetouch(now, { kind, stroke, on: on(now), plane, from }, seen, others);
   const after = (now: PhotoDocument, edit: Edit<unknown>): PhotoDocument => ({
     ...now,
     steps: edit.steps,

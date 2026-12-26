@@ -8,6 +8,7 @@ import {
   laySaid,
   normalizeArea,
   type PlaneEdges,
+  photoLies,
   type Size,
   type Stroke,
   sameData,
@@ -20,6 +21,7 @@ import { overRetouched } from './area-uses';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { removeStep } from './edits';
+import { jobsOf } from './jobs';
 import { onOwnLayer } from './only-below';
 import {
   boardOf,
@@ -85,6 +87,22 @@ const FLAT: PlaneEdges = {
 
 /** Another photo strokes copy from, how large that is, in pixels, and how its picture lies on its canvas, where that is known. */
 export type FromPhoto = { id: string; size: Size; lay?: Lay | null };
+
+/** An open photo as strokes on another copy from it: as it is now. */
+export const fromPhotoOf = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  {
+    id,
+    source,
+    frame,
+  }: {
+    id: string;
+    /** The photo as opened, in pixels. */
+    source: Size;
+    /** What its layers draw on. */
+    frame: Size;
+  },
+): FromPhoto => ({ id, size: frame, lay: photoLies(jobsOf(photo), source) });
 
 const shortSide = ({ width, height }: Size) => Math.min(width, height);
 
