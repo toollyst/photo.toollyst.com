@@ -189,6 +189,73 @@ async function untilHealed(page: Page, [x, y]: XY, act: () => Promise<void>) {
   return { healed, whole: Date.now() - from };
 }
 
+/** From `act`, that lets go, until what the stage shows at a point is what it is once the photo is drawn whole, in ms. */
+async function untilRight(page: Page, [x, y]: XY, act: () => Promise<void>) {
+  await page.evaluate(
+    ([x, y]) => {
+      const host = window as unknown as {
+        __seen: [at: number, color: number[]][];
+        __done: boolean;
+      };
+      Object.assign(host, { __seen: [], __done: false });
+      const copy = new OffscreenCanvas(1, 1).getContext('2d', {
+        willReadFrequently: true,
+      }) as OffscreenCanvasRenderingContext2D;
+      let since = 0;
+      window.addEventListener(
+        'pointerup',
+        () => {
+          since = performance.now();
+        },
+        { once: true, capture: true },
+      );
+      const look = () => {
+        copy.clearRect(0, 0, 1, 1);
+        for (const each of document.querySelectorAll<HTMLCanvasElement>(
+          '[data-stage] canvas',
+        )) {
+          if (!each.width) continue;
+          const box = each.getBoundingClientRect();
+          copy.globalAlpha = Number(getComputedStyle(each).opacity);
+          copy.drawImage(
+            each,
+            ((x - box.left) * each.width) / box.width,
+            ((y - box.top) * each.height) / box.height,
+            1,
+            1,
+            0,
+            0,
+            1,
+            1,
+          );
+        }
+        const color = [...copy.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        if (since) host.__seen.push([performance.now() - since, color]);
+        if (!host.__done) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    },
+    [x, y] as const,
+  );
+  await act();
+  const from = Date.now();
+  await drawn(page);
+  const whole = Date.now() - from;
+  const seen = await page.evaluate(() => {
+    const host = window as unknown as {
+      __seen: [at: number, color: number[]][];
+      __done: boolean;
+    };
+    host.__done = true;
+    return host.__seen;
+  });
+  const [, last] = seen[seen.length - 1];
+  const other = seen.findLastIndex(([, color]) =>
+    color.some((n, i) => Math.abs(n - last[i]) > 6),
+  );
+  return { right: seen[other + 1][0], whole };
+}
+
 for (const megapixels of [24, 45]) {
   const size = SIZES[megapixels];
   const dot = (column: number, row: number): XY => [
@@ -270,7 +337,8 @@ for (const megapixels of [24, 45]) {
       });
     await many(50 - have);
     await drawn(page);
-    await page.mouse.click(...(await onScreen(page, size, dot(1, 1))));
+    const first = await onScreen(page, size, dot(1, 1));
+    await page.mouse.click(...first);
     const mark = page.locator('[data-stroke-source]');
     await expect(mark).toBeVisible();
     const box = await mark.boundingBox();
@@ -280,16 +348,21 @@ for (const megapixels of [24, 45]) {
       [box.x + box.width / 2, box.y + box.height / 2],
       (i) => [i / 2, i / 4],
     );
-    const from = Date.now();
-    await page.mouse.up();
-    await drawn(page);
+    const { right, whole } = await untilRight(page, first, () =>
+      page.mouse.up(),
+    );
     console.log(
-      `S-30 ${megapixels} MP the first of 50 moved: a move's work ${half.toFixed(1)}, 95% ${most.toFixed(1)} ms; whole ${Date.now() - from} ms after`,
+      `S-30 ${megapixels} MP the first of 50 moved: a move's work ${half.toFixed(1)}, 95% ${most.toFixed(1)} ms; its picture ${Math.round(right)}, whole ${whole} ms after`,
     );
     expect.soft(most, 'the source').toBeLessThanOrEqual(16);
+    expect.soft(right, 'its picture').toBeLessThanOrEqual(1500);
 
+    const since = Date.now();
     await many(150);
     await drawn(page);
+    console.log(
+      `S-30 ${megapixels} MP 150 spots an agent gives at once: ${Date.now() - since} ms`,
+    );
     const after = await five(2, 5);
     console.log(
       `S-30 ${megapixels} MP heal 2 % after 200: seen healed ${said(after.healed)}, whole ${said(after.whole)} ms`,

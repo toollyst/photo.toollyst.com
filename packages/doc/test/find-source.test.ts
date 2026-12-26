@@ -57,6 +57,27 @@ describe('what a source is looked for on', () => {
     expect(place).toBe(1);
   });
 
+  it('says which steps are retouched, and which stroke of which each is', () => {
+    let { photo } = painted(
+      EMPTY,
+      'clone',
+      dot(0.9, 0.9, { from: { x: 0.7, y: 0.9 } }),
+    );
+    for (const x of [0.2, 0.5]) {
+      ({ photo } = painted(
+        photo,
+        'heal',
+        dot(x, 0.5, { found: 1, from: { x: x + 0.03, y: 0.5 } }),
+      ));
+    }
+    const { under, over, before } = ask(photo, dot(0.52, 0.5));
+    expect(under).toEqual([]);
+    expect(over?.map(({ id }) => id)).toEqual(photo.steps.map(({ id }) => id));
+    expect(before.map(({ at }) => at)).toEqual([
+      { step: photo.steps[1].id, index: 1 },
+    ]);
+  });
+
   it('has a stroke far away that one near copied from', () => {
     let { photo } = painted(
       EMPTY,

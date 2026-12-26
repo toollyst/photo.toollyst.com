@@ -385,8 +385,15 @@ export type SourceAsk = {
   under: StepJob[];
   /** On a picture laid there, read alone: what is on its layer under the stroke. */
   alone?: StepJob[];
-  /** The strokes painted since that are where it looks, in order, each with its layer's kind and settings. */
-  before: { kind: string; props: Record<string, unknown>; stroke: Stroke }[];
+  /** The steps retouched over those: their picture is read where it is drawn already. */
+  over?: StepJob[];
+  /** The strokes painted since that are where it looks, in order, each with its layer's kind and settings, and which it is of which step. */
+  before: {
+    kind: string;
+    props: Record<string, unknown>;
+    stroke: Stroke;
+    at: { step: string; index: number };
+  }[];
   stroke: Stroke;
   /** The best place (1), or the next ones. */
   place: number;

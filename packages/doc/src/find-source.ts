@@ -35,7 +35,7 @@ function askAt(
   { index, groupId }: Place,
   stroke: Stroke,
   { frame }: Seen,
-): Pick<SourceAsk, 'under' | 'alone' | 'before'> {
+): Pick<SourceAsk, 'under' | 'alone' | 'over' | 'before'> {
   const { painted, reads } = strokeMarks('heal', stroke, frame);
   const needed: PixelBox[] = [...painted, ...reads];
   const before: SourceAsk['before'] = [];
@@ -60,7 +60,10 @@ function askAt(
       before,
     };
   }
-  return { under: jobsOf(steps), before };
+  const jobs = jobsOf(steps);
+  if (groupId) return { under: jobs, before };
+  const all = jobsOf({ ...steps, steps: photo.steps.slice(0, index) });
+  return { under: jobs, over: all.slice(jobs.length), before };
 }
 
 /** Puts the strokes of a layer that are in `needed` before those over it, and what they read in `needed`; false for a fill or a patch there, which has to be drawn. */
@@ -79,10 +82,12 @@ function takenFrom(
   const plane = props.planeTop
     ? ({ top: props.planeTop, bottom: props.planeBottom } as PlaneEdges)
     : undefined;
-  for (const stroke of (strokes as Stroke[]).toReversed()) {
+  const all = strokes as Stroke[];
+  for (let i = all.length - 1; i >= 0; i--) {
+    const stroke = all[i];
     const marks = strokeMarks(kind, stroke, frame, plane);
     if (!anyMeet(marks.painted, needed)) continue;
-    before.unshift({ kind, props, stroke });
+    before.unshift({ kind, props, stroke, at: { step: step.id, index: i } });
     if (!stroke.erase) needed.push(...marks.painted, ...marks.reads);
   }
   return true;
