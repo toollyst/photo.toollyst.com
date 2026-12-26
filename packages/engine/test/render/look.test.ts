@@ -230,6 +230,40 @@ describe('the photo with other steps than it has', () => {
     expect(calls).toEqual(['lut']);
   });
 
+  it('hears that no one waits for it, or that the photo runs again, between two layers that never pause', async () => {
+    // Node empties one channel before it looks at anything else that came;
+    // a browser takes them in turn. By timers it does, too.
+    vi.stubGlobal('MessageChannel', undefined);
+    vi.resetModules();
+    const look = await import('../../src/render/look');
+    const fresh = await import('../../src/render/state');
+    const drawing = await import('../../src/layers/renderers');
+    const busy: LayerRenderer<never> = async (input) => {
+      calls.push('adjust');
+      const until = performance.now() + 15;
+      while (performance.now() < until);
+      const { width, height } = input as unknown as StandInBitmap;
+      return new StandInBitmap(width, height) as unknown as ImageBitmap;
+    };
+    Object.assign(drawing.renderers, { adjust: busy });
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      ...step('adjust', { exposure: i + 1 }),
+      id: `adjust-${i}`,
+    }));
+    for (const leave of ['left', 'run'] as const) {
+      const photo = await opened([]);
+      let wanted = true;
+      setTimeout(() => {
+        if (leave === 'left') wanted = false;
+        else photo.revision += 1;
+      }, 0);
+      await expect(
+        look.lookOf(photo, many, { wanted: () => wanted }),
+      ).rejects.toBe(fresh.STALE);
+      expect(calls.length, leave).toBeLessThan(4);
+    }
+  });
+
   it('is as large as the photo when it is to be', async () => {
     const photo = await opened([step('adjust')], 4000);
     const look = await lookOf(photo, [step('adjust'), lut('B')], {

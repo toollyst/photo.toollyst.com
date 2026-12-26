@@ -224,6 +224,11 @@ export const message = (error: unknown) =>
 export type Work = {
   /** False once the work was replaced; it then stops at the next await. */
   live: () => boolean;
+  /**
+   * Between two steps: room for what came meanwhile (`breather`). For work
+   * that gives way to anything else, which it hears of only then.
+   */
+  rest?: () => Promise<void>;
   status: RenderContext['status'];
   /** How far a long layer is (`RenderContext.progress`); nothing is told when left out. */
   progress?: RenderContext['progress'];

@@ -3,6 +3,7 @@ import type { Rect, Size } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import type { PixelBox } from '../retouch/pixels';
 import type { Answering } from './answering';
+import { breather } from './breath';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, scaledCopy } from './canvas';
 import { scaledSize } from './copy-sizes';
@@ -197,6 +198,7 @@ async function partAt(
     };
     try {
       for (const [k, job] of jobs.entries()) {
+        await work.rest?.();
         if (!work.live()) throw STALE;
         const box = boxes[k];
         const { on, crop } = steps[k];
@@ -335,7 +337,7 @@ export async function lookPart(
     photo,
     jobs.length - 1,
     seen,
-    { live, status: () => {} },
+    { live, rest: breather(), status: () => {} },
     { jobs, chains: chainsOf(jobs) },
     { known: () => known, ...(keptOnly ? { keptOnly: {} } : {}) },
   );

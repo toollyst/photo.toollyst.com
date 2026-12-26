@@ -25,6 +25,16 @@ export const breath = (): Promise<void> =>
 /** A long piece of work, and room after it for what waits: at least this often, in ms. */
 const PIECE_MS = 12;
 
+/** For work that goes from piece to piece by itself, called between two: a breath whenever they took a while. */
+export function breather(): () => Promise<void> {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < PIECE_MS) return;
+    await breath();
+    since = performance.now();
+  };
+}
+
 /** Takes the steps, with a breath whenever they took a while; `live` says whether they are still wanted. */
 export async function taken<Result>(
   steps: Steps<Result>,

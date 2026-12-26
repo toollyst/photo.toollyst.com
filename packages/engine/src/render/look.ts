@@ -1,3 +1,4 @@
+import { breather } from './breath';
 import { reading } from './cache';
 import { copyOf } from './frames';
 import type { KnownAnswers } from './kept-answer';
@@ -78,6 +79,7 @@ export async function lookOf(
     steps,
     {
       live,
+      rest: breather(),
       status: () => {},
       check: () => {
         if (!live()) throw STALE;
@@ -141,6 +143,7 @@ export async function pictureOf(
   };
   try {
     for (let i = same; i < steps.length; ) {
+      await work.rest?.();
       if (!work.live()) throw STALE;
       const job = steps[i];
       let end = i + 1;
