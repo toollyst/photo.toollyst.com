@@ -294,23 +294,60 @@ export function laidUnder(
   return laid;
 }
 
-/** Lays what a stroke took on a mask of the whole picture: taken in, or away. */
+/** Which way a soft edge rises at a place: how much more there is of it on the right than on the left, and below than above. */
+const rises = (
+  data: Uint8Array,
+  at: number,
+  x: number,
+  y: number,
+  wide: number,
+  high: number,
+): [across: number, down: number] => [
+  data[x + 1 < wide ? at + 1 : at] - data[x ? at - 1 : at],
+  data[y + 1 < high ? at + wide : at] - data[y ? at - wide : at],
+];
+
+/**
+ * Lays what a stroke took on a mask of the whole picture: taken in, or away.
+ * Where the soft edges of both are, they are of one edge: what lies on its
+ * two sides fills it between them, so no seam is left where they meet, and
+ * what lies on the same side of it takes all of it away again.
+ */
 export function layOn(
   mask: Uint8Array,
   { width }: { width: number },
-  { left, top, right, bottom, data }: Laid,
+  laid: Laid,
   erase: boolean,
 ) {
-  const wide = right - left;
-  for (let y = top; y < bottom; y++) {
-    let at = (y - top) * wide;
-    let to = y * width + left;
-    for (let x = left; x < right; x++, at++, to++) {
+  const { left, top, right, bottom, data } = laid;
+  const [wide, high] = [right - left, bottom - top];
+  const tall = mask.length / width;
+  /** Looked at before any is changed: places in the mask, and what is there then. */
+  const shared: number[] = [];
+  for (let y = 0, at = 0; y < high; y++) {
+    let to = (y + top) * width + left;
+    for (let x = 0; x < wide; x++, at++, to++) {
+      const [is, value] = [mask[to], data[at]];
+      if (!value || value === 255 || !is || is === 255) continue;
+      const [a, b] = rises(mask, to, x + left, y + top, width, tall);
+      const [u, v] = rises(data, at, x, y, wide, high);
+      const same = a * u + b * v;
+      if (erase ? same > 0 : same < 0) {
+        shared.push(to, erase ? Math.max(0, is - value) : is + value);
+      }
+    }
+  }
+  for (let y = 0, at = 0; y < high; y++) {
+    let to = (y + top) * width + left;
+    for (let x = 0; x < wide; x++, at++, to++) {
       const value = data[at];
       if (!value) continue;
       mask[to] = erase
         ? Math.min(mask[to], 255 - value)
         : Math.max(mask[to], value);
     }
+  }
+  for (let i = 0; i < shared.length; i += 2) {
+    mask[shared[i]] = Math.min(255, shared[i + 1]);
   }
 }

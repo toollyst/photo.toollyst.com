@@ -12,6 +12,7 @@ import {
   LayersIcon,
   type LucideIcon,
   MountainIcon,
+  PaintbrushVerticalIcon,
   PipetteIcon,
   ScissorsIcon,
   SparklesIcon,
@@ -31,12 +32,14 @@ const NAMES: Partial<Record<AreaShape['kind'], string>> = {
   linear: msg('Linear gradient'),
   radial: msg('Radial gradient'),
   paint: msg('Brush'),
+  quick: msg('Quick selection'),
 };
 
 const ICONS: Partial<Record<AreaShape['kind'], LucideIcon>> = {
   linear: BlendIcon,
   radial: CircleDotDashedIcon,
   paint: BrushIcon,
+  quick: PaintbrushVerticalIcon,
   rect: SquareDashedIcon,
   ellipse: CircleDashedIcon,
   lasso: LassoIcon,
@@ -117,6 +120,8 @@ export function rowThing(
     people: 'people',
     object: 'object',
     color: 'color',
+    // From the photo's colors too: no model finds its edges.
+    quick: 'color',
     range: 'color',
     depth: 'depth',
   };

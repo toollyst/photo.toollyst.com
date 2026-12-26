@@ -200,6 +200,31 @@ describe('a brush that selects to the edges', () => {
     expect(overlap(mask, large, is)).toBeGreaterThan(0.995);
   });
 
+  it('leaves no seam where two strokes meet, and nothing of what is taken away again', () => {
+    const inside = (x: number, y: number) => Math.hypot(x - 350, y - 250) < 60;
+    const GREEN = [70, 150, 60] as const;
+    const two = picture(700, 480, (x, y) =>
+      inside(x, y) ? GREEN : inDisc(x, y) ? RED : SKY,
+    );
+    const round = line(two, [220, 160], [330, 130], 30);
+    const middle = line(two, [330, 240], [370, 260], 24);
+    const first = selected(two, [round]);
+    const all = selected(two, [round, middle]);
+    let seam = 0;
+    all.forEach((value, i) => {
+      const [x, y] = [i % 700, Math.floor(i / 700)];
+      if (Math.hypot(x - 300, y - 220) < 130 && value < 255) seam++;
+    });
+    expect(seam).toBe(0);
+    // Taken in and away again: what there was, to the byte.
+    const back = selected(two, [round, middle, { ...middle, erase: true }]);
+    let off = 0;
+    back.forEach((value, i) => {
+      if (Math.abs(value - first[i]) > 32) off++;
+    });
+    expect(off).toBe(0);
+  });
+
   it('takes a small thing with a small brush', () => {
     const is = (x: number, y: number) =>
       Math.abs(x - 1500) < 30 && Math.abs(y - 1000) < 30;

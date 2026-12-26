@@ -305,10 +305,10 @@ function strokeOnGrid(
  * The thing under the last of `strokes`, of the model's three answers about
  * it (`strokeAsk`): the one that covers most of the stroke and least of
  * those that did the other thing, as sure as the model is of it; of some
- * about as good the largest, and to take away the smallest. That takes no
- * more than half of what is selected (`selected`, on the answer's grid): a
- * bag painted away takes no one with it. Null when none is right: only what
- * was painted then.
+ * about as good the largest, and to take away the smallest. That leaves
+ * something of what was brushed in before, or, where nothing was, half of
+ * what is selected (`selected`, on the answer's grid): a bag painted away
+ * takes no one with it. Null when none is right: only what was painted then.
  */
 export function underStroke(
   answers: ObjectAnswers,
@@ -320,11 +320,17 @@ export function underStroke(
   const stroke = strokes[strokes.length - 1];
   const painted = new Uint8Array(width * height);
   strokeOnGrid(stroke, answers, size, painted);
+  // Those that did the other thing, each and all of them.
+  const others = strokes
+    .filter(({ erase }) => !erase !== !stroke.erase)
+    .map((each) => {
+      const grid = new Uint8Array(width * height);
+      strokeOnGrid(each, answers, size, grid);
+      return grid;
+    });
   const against = new Uint8Array(width * height);
-  for (const each of strokes) {
-    if (!each.erase !== !stroke.erase) {
-      strokeOnGrid(each, answers, size, against);
-    }
+  for (const each of others) {
+    for (let i = 0; i < each.length; i++) against[i] |= each[i];
   }
   const share = (mask: Uint8ClampedArray, of: Uint8Array) => {
     let [both, all] = [0, 0];
@@ -335,8 +341,13 @@ export function underStroke(
     }
     return all ? both / all : 0;
   };
+  /** Whether taking it away leaves nothing of what is there. */
+  const takesAll = (mask: Uint8ClampedArray) =>
+    others.length
+      ? others.every((each) => share(mask, each) >= 0.5)
+      : !!selected && share(mask, selected) >= 0.5;
   const fits = masks.map((mask, k) =>
-    stroke.erase && selected && share(mask, selected) >= 0.5
+    stroke.erase && takesAll(mask)
       ? Number.NEGATIVE_INFINITY
       : share(mask, painted) - share(mask, against) + (scores?.[k] ?? 0),
   );

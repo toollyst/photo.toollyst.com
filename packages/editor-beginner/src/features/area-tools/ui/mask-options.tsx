@@ -104,6 +104,7 @@ import {
   touchMask,
   useMaskBrush,
 } from '../model/mask-tool';
+import { QUICK_TOOL, rubFor } from '../model/rub';
 import { FINDS } from './tool-rows';
 
 const TILE = 'shrink-0 pointer-coarse:size-11';
@@ -460,6 +461,7 @@ const ADDED: readonly Added[] = [
 ];
 
 const TOOLS: readonly { id: string; name: string }[] = [
+  { id: QUICK_TOOL, name: msg('Quick selection') },
   { id: 'select-people', name: msg('People') },
   { id: 'select-object', name: msg('Object') },
   { id: 'select-color', name: msg('Color') },
@@ -591,7 +593,12 @@ export function AddPart({
               key={tool}
               variant="ghost"
               data-add={tool}
-              onClick={done(() => pressTool(photo.id, tool))}
+              // Its strokes add or take away, each up to where it ends.
+              disabled={tool === QUICK_TOOL && op === 'intersect'}
+              onClick={done(() => {
+                rubFor(op);
+                pressTool(photo.id, tool);
+              })}
               className={CHOICE}
             >
               <ToolIcon id={tool} />

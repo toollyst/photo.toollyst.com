@@ -1,3 +1,4 @@
+import type { AreaOp } from '@photo/engine';
 import { create } from 'zustand';
 
 import { beginBrushAt } from '../../../shared/model/px-brush';
@@ -41,3 +42,9 @@ export const takesAway = ({ back, turned }: Pick<Rub, 'back' | 'turned'>) =>
 export const useObjectDrag = create<{ paints: boolean }>(() => ({
   paints: false,
 }));
+
+/** The brushes do what the next part of a mask was said to: a box alone finds what is kept of the rest. */
+export function rubFor(op: AreaOp) {
+  useRub.setState({ back: op === 'subtract' });
+  if (op === 'intersect') useObjectDrag.setState({ paints: false });
+}
