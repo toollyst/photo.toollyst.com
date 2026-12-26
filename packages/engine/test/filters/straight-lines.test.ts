@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  type Gray,
-  leanOf,
-  uprightLines,
-} from '../../src/filters/straight-lines';
+import { type Gray, leanOf } from '../../src/filters/straight-lines';
 
 const [W, H] = [1400, 900];
 
@@ -67,43 +63,5 @@ describe('how far a picture leans', () => {
     expect(leanOf(drawn([across(4, 0.3, 0.6)]))).toBeNull();
     expect(leanOf(drawn([across(5), across(-5)]))).toBeNull();
     expect(leanOf(drawn([], 40))).toBeNull();
-  });
-});
-
-describe('the upright lines of a picture', () => {
-  it('are where the walls are, longest first, and no level one', () => {
-    const walls = [
-      [0.2, 0.05, 0.24, 0.95],
-      [0.8, 0.1, 0.77, 0.7],
-    ] as const;
-    const found = uprightLines(drawn([...walls, across(0.5)]));
-    // Both sides of each line are an edge of it, at most.
-    expect(found.length).toBeGreaterThanOrEqual(2);
-    for (const wall of walls) {
-      const near = found.filter(([x1, y1, x2, y2]) => {
-        const at = (y: number, [a, b, c, d]: readonly number[]) =>
-          a + ((y - b) / (d - b)) * (c - a);
-        return (
-          Math.abs(at(0.4, [x1, y1, x2, y2]) - at(0.4, wall)) < 0.015 &&
-          Math.abs(
-            (x2 - x1) / (y2 - y1) - (wall[2] - wall[0]) / (wall[3] - wall[1]),
-          ) < 0.004
-        );
-      });
-      expect(near.length).toBeGreaterThan(0);
-    }
-    const tall = found.map(([, y1, , y2]) => y2 - y1);
-    expect(tall).toEqual([...tall].sort((a, b) => b - a));
-  });
-
-  it('finds the one wall of a side whatever stands on the other', () => {
-    // Pipes, frames and corners, all taller than the wall.
-    const right = Array.from({ length: 16 }, (_, k) => {
-      const x = 0.42 + k * 0.035;
-      return [x, 0.02, x, 0.98] as const;
-    });
-    const found = uprightLines(drawn([...right, [0.1, 0.3, 0.1, 0.65]]));
-    expect(found.filter(([x]) => x < 0.4).length).toBeGreaterThan(0);
-    expect(found.filter(([x]) => x > 0.4).length).toBeGreaterThan(24);
   });
 });

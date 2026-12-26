@@ -11,12 +11,10 @@ import {
   levelDocument,
   type Perspective,
   type PhotoDocument,
-  seenPoint,
   seenSliders,
   setPerspective,
   settle,
   standByGuides,
-  standByWalls,
   TURN_TOOL,
   takenPoint,
   takenSliders,
@@ -109,25 +107,6 @@ describe('walls stood up as the photo is seen', () => {
     },
   );
 
-  it.each(CASES)(
-    'by those found in it, %s',
-    (_name, photo, settings, across) => {
-      // Found in the photo with its lens's bend undone, turned as it is seen.
-      const plain = { ...settings, profile: null };
-      const turn = turnOf(photo);
-      const found = wallsOf(plain, across).map(({ a, b }) => {
-        const [from, to] = [seenPoint(turn, a), seenPoint(turn, b)];
-        return [from.x, from.y, to.x, to.y] as const;
-      });
-      const made = standByWalls(photo, found, SIZE);
-      expect(made?.upright).toBe('off');
-      const stood = set(photo, LENS_TOOL, { ...made });
-      for (const wall of wallsOf(settings, across)) {
-        expect(lean(stood, wall)).toBeLessThan(0.3);
-      }
-    },
-  );
-
   it('looks for them in the photo without what is set by hand, so it finds the same again', () => {
     const photo = set(
       set(
@@ -216,6 +195,7 @@ describe('walls stood up as the photo is seen', () => {
 
 describe('the perspective’s sliders on a turned photo', () => {
   const SLIDERS = {
+    rotate: 3,
     vertical: 30,
     horizontal: -10,
     aspect: 20,
@@ -242,6 +222,7 @@ describe('the perspective’s sliders on a turned photo', () => {
       for (const flipH of [false, true]) {
         const photo = set(EMPTY, TURN_TOOL, { rotate, flipH });
         const none = {
+          rotate: 0,
           vertical: 0,
           horizontal: 0,
           aspect: 0,

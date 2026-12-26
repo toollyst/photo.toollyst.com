@@ -2,19 +2,26 @@ import { keptOf, lensPlaces, NO_LENS, type Straightening } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
+  addBoard,
   CROP_TOOL,
+  insertStep,
   LENS_TOOL,
+  lensLevelDocument,
+  levelByLens,
   onItsSide,
   PERSPECTIVE_CROP_TOOL,
   type PhotoDocument,
   type StandBy,
   type Stood,
+  setPerspective,
+  settle,
   standByGathered,
   TURN_TOOL,
   takenPoint,
   turnOf,
+  wallsDocument,
 } from '../src';
-import { EMPTY } from './fixtures';
+import { EMPTY, tools } from './fixtures';
 import { onScreen, PROFILE, SIZE, set } from './on-screen';
 
 const KEYSTONE = 0.6;
@@ -236,5 +243,121 @@ describe('what gathers, as sliders', () => {
       const again = find(stood(EMPTY, made), steep, null, how);
       expect(again).toMatchObject({ changes: false, said: 'part' });
     }
+  });
+});
+
+describe('only the turn of a lens correction', () => {
+  const level = (photo: PhotoDocument, lean: number) =>
+    levelByLens(photo, lean, SIZE) as Stood;
+
+  it.each([
+    ['as opened', EMPTY],
+    ['straightened by hand', set(EMPTY, TURN_TOOL, { angle: -4 })],
+    ['in a mirror', set(EMPTY, TURN_TOOL, { flipH: true, angle: 3 })],
+    ['on its side', set(EMPTY, TURN_TOOL, { rotate: 270 })],
+    ['with its walls stood up', set(EMPTY, LENS_TOOL, { vertical: 20 })],
+  ])('makes level what leans, %s', (_name, photo) => {
+    // A horizon that leans 2.5° in the photo as its lens and its quarter
+    // turns leave it.
+    const seen = lensLevelDocument(photo) as PhotoDocument;
+    expect(turnOf(seen).angle).toBe(0);
+    const turned = set(photo, LENS_TOOL, { ...level(photo, 2.5).perspective });
+    const { rotate, vertical, horizontal, upright } =
+      turned.steps.find(({ toolId }) => toolId === LENS_TOOL)?.values ?? {};
+    const was = photo.steps.find(({ toolId }) => toolId === LENS_TOOL)?.values;
+    expect({ vertical, horizontal, upright }).toEqual({
+      vertical: was?.vertical ?? 0,
+      horizontal: 0,
+      upright: 'off',
+    });
+    // Through its lens turned by nothing, a level line of the result is
+    // where one that leans 2.5° is.
+    const bare = set(turned, LENS_TOOL, { rotate: 0 });
+    const flat = set(bare, TURN_TOOL, { angle: 0 });
+    const place = (at: { x: number; y: number }) =>
+      lensPlaces(SIZE, {
+        ...NO_LENS,
+        vertical: Number(vertical),
+      }).from(at);
+    const ends = [0.45, 0.55].flatMap((x) =>
+      [0.45, 0.55].map((y) => place({ x, y })),
+    );
+    const lean = (of: PhotoDocument) => {
+      const [a, , c] = ends.map((at) => onScreen(of, at));
+      return Math.atan2(c.y - a.y, c.x - a.x) * (180 / Math.PI);
+    };
+    const by = lean(turned) - lean(flat);
+    expect(((by + 540) % 360) - 180).toBeCloseTo(-2.5, 1);
+    expect(Number(rotate)).not.toBe(0);
+    // Asked again, it is as it was.
+    expect(level(turned, 2.5)).toMatchObject({
+      changes: false,
+      said: 'straight',
+    });
+  });
+});
+
+describe('a lens correction that isn’t the photo’s own', () => {
+  /** With one over all there is; on layer `layerId`, when it is given. */
+  const on = (photo: PhotoDocument, layerId?: string) => {
+    const made = insertStep(photo, {
+      toolId: LENS_TOOL,
+      index: photo.steps.length,
+      others: [],
+    });
+    const after = settle(photo, made as NonNullable<typeof made>);
+    const lens = String(made?.result);
+    const steps = after.steps.map((step) =>
+      step.id === lens && layerId ? { ...step, groupId: layerId } : step,
+    );
+    return { photo: { ...after, steps }, lens };
+  };
+  const board = (photo: PhotoDocument) => {
+    const made = addBoard(photo, { name: 'Layer', values: {}, others: [] });
+    const after = settle(photo, made as NonNullable<typeof made>);
+    const step = after.steps.find(({ id }) => id === made?.result);
+    return { photo: after, id: step?.groupId ?? String(made?.result) };
+  };
+
+  it('is set by what it is put on, the photo’s own left alone', () => {
+    const base = board(
+      set(set(EMPTY, LENS_TOOL, { vertical: 8 }), TURN_TOOL, { rotate: 90 }),
+    );
+    const { photo, lens } = on(base.photo);
+    const under = wallsDocument(photo, lens);
+    expect(tools(under as PhotoDocument)).toEqual(
+      tools(photo).slice(0, tools(photo).lastIndexOf(LENS_TOOL) + 1),
+    );
+    expect(under.steps.at(-1)?.values).toMatchObject({ vertical: 0 });
+    expect(under.steps[0].values).toMatchObject({ vertical: 8 });
+    const made = standByGathered(
+      photo,
+      { upright: by(1, 15), full: by(1, 15, 6) },
+      'full',
+      SIZE,
+      lens,
+    ) as Stood;
+    expect(made.perspective).toMatchObject({
+      rotate: 1,
+      vertical: 15,
+      horizontal: 6,
+    });
+    const edit = setPerspective(photo, made.perspective, [], lens);
+    const after = settle(photo, edit as NonNullable<typeof edit>);
+    const own = after.steps.filter(({ toolId }) => toolId === LENS_TOOL);
+    expect(own[0].values).toMatchObject({ vertical: 8 });
+    expect(own.at(-1)?.values).toMatchObject({ vertical: 15, constrain: true });
+  });
+
+  it('on a layer is set by what is on that layer', () => {
+    const below = board(EMPTY);
+    const { photo: text } = on(below.photo, below.id);
+    const above = board(text);
+    const { photo, lens } = on(above.photo, above.id);
+    const under = wallsDocument(photo, lens);
+    expect(new Set(under.steps.map(({ groupId }) => groupId))).toEqual(
+      new Set([above.id]),
+    );
+    expect(under.steps.at(-1)?.id).toBe(lens);
   });
 });

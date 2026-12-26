@@ -1,13 +1,13 @@
 import {
   canStand,
+  type LensBy,
+  lensLevelDocument,
+  levelByLens,
   levelDocument,
-  type Perspective,
   type PhotoDocument,
-  type StandBy,
   type Stood,
   sameSteps,
   standByGathered,
-  standByWalls,
   wallsDocument,
 } from '@photo/doc';
 import { type LinesWanted, renderEngine } from '@photo/engine';
@@ -19,15 +19,17 @@ import {
 } from '../../../entities/photo';
 
 /*
- * What a photo's own straight lines say: how far it leans, and the
- * perspective that stands its walls up. Looked for in a picture of the
- * photo made for it, so its layers, its undo and its results stay as they
- * are; nothing is put on the photo here.
+ * How far a photo leans, and the perspective that straightens it, by what
+ * shows in it. Looked for in a picture of the photo made for it, so its
+ * layers, its undo and its results stay as they are; nothing is put on the
+ * photo here.
  */
 
 export type LinesProblem =
-  /** No line long and clear enough: better nothing than a wrong turn. */
+  /** Nothing long or much enough to go by: better nothing than a wrong turn. */
   | 'none'
+  /** Its left and its right lean each its own way: no perspective stands both up. */
+  | 'apart'
   /** A step after the lens moves the photo where only drawing tells. */
   | 'moved'
   /** The photo was closed, or `wanted` says it is no more. */
@@ -86,39 +88,33 @@ export async function findLevel(
   return said.lines === null ? { problem: 'none' } : { found: said.lines };
 }
 
-/** The perspective that stands a photo's walls up, as the photo is seen. */
-export async function findWalls(
-  photoId: string,
-  look: LookFor = {},
-): Promise<LinesSay<Perspective>> {
-  const photo = now(photoId);
-  if (photo && !canStand(look.draft ?? photo, photo.source)) {
-    return { problem: 'moved' };
-  }
-  const said = await linesOf(photoId, 'uprights', wallsDocument, look);
-  if (!said) return { problem: 'gone' };
-  const found = standByWalls(said.of, said.lines, said.source);
-  return found ? { found } : { problem: 'none' };
-}
-
 /**
- * The perspective one of the buttons that straighten a photo by themselves
- * writes, by how what is built in it gathers (`gather`). `apart`: its left
- * and its right lean each its own way, and no perspective stands both up.
+ * What makes a photo straight by itself, as the sliders of its own Lens
+ * correction, or of `lens`, one that isn't: its perspective (`gather`), or
+ * its turn alone (`level`), by its clearest lines.
  */
 export async function findPerspective(
   photoId: string,
-  by: StandBy,
-  look: LookFor = {},
-): Promise<{ found: Stood } | { problem: LinesProblem | 'apart' }> {
+  by: LensBy,
+  { lens, ...look }: LookFor & { lens?: string } = {},
+): Promise<LinesSay<Stood>> {
   const photo = now(photoId);
-  if (photo && !canStand(look.draft ?? photo, photo.source)) {
+  if (photo && !canStand(look.draft ?? photo, photo.source, lens)) {
     return { problem: 'moved' };
   }
+  const say = (found: Stood | null): LinesSay<Stood> =>
+    found ? { found } : { problem: 'moved' };
+  if (by === 'level') {
+    const read = (of: PhotoDocument) => lensLevelDocument(of, lens);
+    const said = await linesOf(photoId, 'lean', read, look);
+    if (!said) return { problem: 'gone' };
+    if (said.lines === null) return { problem: 'none' };
+    return say(levelByLens(said.of, said.lines, said.source, lens));
+  }
   const want = by === 'vertical' ? 'upright' : 'square';
-  const said = await linesOf(photoId, want, wallsDocument, look);
+  const read = (of: PhotoDocument) => wallsDocument(of, lens);
+  const said = await linesOf(photoId, want, read, look);
   if (!said) return { problem: 'gone' };
   if ('why' in said.lines) return { problem: said.lines.why };
-  const found = standByGathered(said.of, said.lines, by, said.source);
-  return found ? { found } : { problem: 'moved' };
+  return say(standByGathered(said.of, said.lines, by, said.source, lens));
 }

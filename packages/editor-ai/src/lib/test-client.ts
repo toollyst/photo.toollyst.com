@@ -6,7 +6,7 @@ import {
   type ToolInfo,
   type ToolResult,
 } from '@photo/director-mcp';
-import { areaBytes, findPerspective, usePhotoStore } from '@photo/editor';
+import { areaBytes, usePhotoStore } from '@photo/editor';
 import {
   type BenchEngine,
   type BenchResult,
@@ -51,11 +51,6 @@ export type TestClient = {
   holdTrace(ms: number): Promise<void>;
   /** The render worker keeps no more than `bytes` in memory from now on. */
   limitMemory(bytes: number): void;
-  /** What a button that straightens the perspective would write, found the way it is; until there is one. */
-  perspective(
-    photoId: string,
-    by: Parameters<typeof findPerspective>[1],
-  ): ReturnType<typeof findPerspective>;
   /** Starts a call that `cancelCall` can cancel (`notifications/cancelled`); its number. */
   startCall(name: string, args: JsonObject, mode?: Mode): number;
   /** Cancels a started call, as an agent does. */
@@ -142,7 +137,6 @@ export function installTestClient() {
     holdFiles: (ms) => renderEngine.holdFiles(ms),
     holdTrace: (ms) => renderEngine.holdTrace(ms),
     limitMemory: (bytes) => renderEngine.limitMemory(bytes),
-    perspective: (photoId, by) => findPerspective(photoId, by),
     startCall(name, args, mode = 'propose') {
       const stop = new AbortController();
       const progress: CallProgress[] = [];

@@ -727,10 +727,14 @@ export {
   placeLeaningMask,
 } from './leaning-mask';
 export {
+  type LensBy,
+  levelByLens,
   type StandBy,
   type StandSaid,
   type Stood,
   standByGathered,
+  stoodValues,
+  uprightAsked,
 } from './lens-gathered';
 export {
   lensProfileOf,
@@ -741,6 +745,7 @@ export {
   canStand,
   type Guide,
   guidesOf,
+  lensLevelDocument,
   levelBy,
   levelDocument,
   MOST_GUIDES,
@@ -749,7 +754,6 @@ export {
   seenSliders,
   setPerspective,
   standByGuides,
-  standByWalls,
   takenSliders,
   wallsDocument,
 } from './lens-stand';

@@ -94,6 +94,7 @@ export const GROUPS: Record<string, Row[]> = {
     ['Lens vignetting', 'layer:lens-correction', 'vignette', 16],
   ],
   Perspective: [
+    ['Rotate', 'layer:lens-correction', 'rotate', 5],
     ['Vertical perspective', 'layer:lens-correction', 'vertical', 17],
     ['Horizontal perspective', 'layer:lens-correction', 'horizontal', 18],
     ['Aspect', 'layer:lens-correction', 'aspect', 19],

@@ -724,12 +724,16 @@ export const editorBeginner: Messages = {
   'Change…': '바꾸기…',
   'The camera may have straightened this photo already.':
     '카메라가 이미 폈을 수 있습니다.',
-  'No walls to go by were found, so nothing changed. Draw lines along them.':
-    '기준으로 삼을 벽을 찾지 못해 바꾸지 않았습니다. 벽을 따라 선을 그으세요.',
-  'Something done after the lens moves the photo, so its lines can’t be placed. Hide the wide angle correction, trim or frame first.':
-    '렌즈 뒤에서 사진을 옮기는 것이 있어 선의 자리를 알 수 없습니다. 광각 보정, 여백 잘라 내기, 상품 틀을 먼저 숨기세요.',
-  'The walls stand upright already.': '벽이 이미 수직입니다.',
+  'Straightens the photo as far as leaves enough of it':
+    '사진을 너무 잃지 않는 데까지 반듯하게 펴기',
+  'Turns the photo so its horizon is level': '수평선이 수평이 되게 돌리기',
   'Stands the photo’s walls upright': '사진 속 벽을 수직으로 세우기',
+  'Stands its walls up and lays the one you face level, all the way':
+    '벽을 세우고 마주 본 벽의 가로까지 끝까지 맞추기',
+  'Turn off': '끄기',
+  'The photo is straightened.': '사진을 반듯하게 폈습니다.',
+  'Straightened the way it was before, which no slider shows. Press a button above for sliders you can move.':
+    '예전 방식으로 맞춘 것이라 슬라이더에 보이지 않습니다. 위의 단추를 누르면 움직일 수 있는 값으로 바뀝니다.',
   'Draw lines': '선 긋기',
   'Draw up to four lines along walls or the horizon. They come out upright or level.':
     '벽이나 수평선을 따라 선을 네 개까지 그으세요. 수직이나 수평으로 펴집니다.',

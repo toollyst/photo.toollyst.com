@@ -325,4 +325,19 @@ export const editorPhoto: Messages = {
   'This layer is locked. Unlock it first.':
     '레이어가 잠겨 있습니다. 먼저 잠금을 푸세요.',
   'The mask couldn’t be drawn.': '마스크를 그리지 못했습니다.',
+  // What is said of a photo asked to straighten itself.
+  'Nothing in the photo is long enough to go by, so it is as it was. Draw lines along its walls, or level it with Auto level in the crop.':
+    '기준으로 삼을 줄이 없어 그대로 두었습니다. 벽이 있으면 벽을 따라 선을 긋고, 기울기만 맞추려면 자르기의 자동 수평을 쓰세요.',
+  'These values can’t stand all of its walls up, so the photo is as it was. Draw lines to choose which to stand up.':
+    '이 사진의 벽은 이 값들로 다 세울 수 없어 그대로 두었습니다. 선을 그어 세울 벽을 고르세요.',
+  'Something done after the lens moves the photo, so its lines can’t be placed. Hide the wide angle correction, trim or frame first.':
+    '렌즈 뒤에서 사진을 옮기는 것이 있어 선의 자리를 알 수 없습니다. 광각 보정, 여백 잘라 내기, 상품 틀을 먼저 숨기세요.',
+  'The photo is straight already.': '이미 곧습니다.',
+  'Only its walls were stood up. What lies level is as it was.':
+    '벽만 세웠습니다. 가로는 맞추지 않았습니다.',
+  'Its walls are stood up only part of the way: more would cut too much away, or the sliders end.':
+    '벽을 한도까지만 세웠습니다. 더 세우면 사진이 너무 잘리거나 슬라이더의 끝을 넘습니다.',
+  'No clear horizon was found, so the photo is as it was. Draw a line along something level instead.':
+    '뚜렷한 수평선을 찾지 못해 그대로 두었습니다. 수평이어야 할 것을 따라 선을 그으세요.',
+  'The photo is level already.': '이미 수평입니다.',
 };

@@ -1,5 +1,5 @@
 import { gather } from '../filters/gather';
-import { type Gray, leanOf, uprightLines } from '../filters/straight-lines';
+import { type Gray, leanOf } from '../filters/straight-lines';
 import type {
   LinesFound,
   LinesWanted,
@@ -46,7 +46,6 @@ const LOOK: {
   [Want in LinesWanted]: (picture: ImageBitmap) => LinesFound[Want];
 } = {
   lean: (picture) => leanOf(grayOf(picture)),
-  uprights: (picture) => uprightLines(grayOf(picture)),
   upright: (picture) => gather(grayOf(picture, Number.NaN), false),
   square: (picture) => gather(grayOf(picture, Number.NaN), true),
 };

@@ -1,21 +1,32 @@
 import {
+  type FormValues,
   type Gathered,
   KEYSTONE,
   keptOf,
+  type LensSettings,
   type Size,
   type Straightening,
+  type Stroke,
   standLike,
   turnedApart,
 } from '@photo/engine';
 
 import type { PhotoDocument } from './document';
-import { groundOf, type Perspective, toSeen, written } from './lens-stand';
+import {
+  groundOf,
+  type LensGround,
+  type Perspective,
+  toSeen,
+  written,
+} from './lens-stand';
+import { LENS_TOOL } from './photo-side';
 import { onItsSide, takenPoint } from './turn';
 
 /*
- * The three buttons that straighten a photo's perspective by themselves:
- * what `gather` found in `wallsDocument`'s picture, as the sliders of the
- * photo's own Lens correction. Each writes all three anew.
+ * What straightens a photo by itself, as the sliders of its own Lens
+ * correction (or of `lens`, another): the three buttons, by what `gather`
+ * found in `wallsDocument`'s picture, each writing all three anew; and the
+ * turn alone, by how `lensLevelDocument`'s picture leans.
  */
 
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
@@ -25,6 +36,9 @@ type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
  * the way; `auto` as much of it as leaves enough of the photo.
  */
 export type StandBy = 'auto' | 'full' | 'vertical';
+
+/** All that can be asked of a Lens correction: those, or its turn alone made level. */
+export type LensBy = StandBy | 'level';
 
 /** What there is to say of a perspective that was found. */
 export type StandSaid =
@@ -51,6 +65,23 @@ const KEEPS = 0.7;
 /** Two pictures whose lines lie this near alike are the same to look at, in degrees. */
 const SAME = 0.15;
 
+/** What the lens itself bends is undone in the pictures things are found in. */
+const unbent = (settings: LensSettings): LensSettings => ({
+  ...settings,
+  profile: null,
+  distortion: 0,
+});
+
+/** Whether a photo would look any other with a perspective: an old Upright, measured as it is drawn, is nowhere in the sliders. */
+function looksOther(
+  { step, settings, size }: LensGround,
+  perspective: Perspective,
+): boolean {
+  if (step?.enabled && (step.values.upright ?? 'off') !== 'off') return true;
+  const plain = unbent(settings);
+  return turnedApart(size, plain, { ...plain, ...perspective }) > SAME;
+}
+
 /** The most of `kv` that is `fine`: the middle of the photo stays as upright. */
 function lessUpright(
   whole: Straightening,
@@ -71,10 +102,11 @@ export function standByGathered(
   { upright, full }: Exclude<Gathered, { why: unknown }>,
   by: StandBy,
   source: Size,
+  lens?: string,
 ): Stood | null {
-  const ground = groundOf(photo, source);
+  const ground = groundOf(photo, source, lens);
   if (!ground) return null;
-  const { step, settings, size, turn } = ground;
+  const { settings, size, turn } = ground;
   const side = onItsSide(turn);
   const picture = {
     size: side ? { width: size.height, height: size.width } : size,
@@ -99,16 +131,12 @@ export function standByGathered(
     part = true;
   }
 
-  // What the lens itself bends is undone in the picture it was found in.
-  const plain = { ...settings, profile: null, distortion: 0 };
+  const plain = unbent(settings);
   const upTo = made.kh ? 'both' : side ? 'horizontal' : 'vertical';
   const perspective = written(
     standLike(made, picture, size, plain, toSeen(ground), upTo),
   );
-  const measured = (step?.values.upright ?? 'off') !== 'off';
-  const changes =
-    (measured && !!step?.enabled) ||
-    turnedApart(size, plain, { ...plain, ...perspective }) > SAME;
+  const changes = looksOther(ground, perspective);
   const none = !made.turn && !made.kv && !made.kh;
   // With no way to lie level found, or one that was dropped.
   const only = by !== 'vertical' && made === upright && level !== upright;
@@ -121,3 +149,61 @@ export function standByGathered(
         : 'straight';
   return { perspective, changes, said };
 }
+
+/**
+ * The turn alone that makes level what leans by `lean` degrees (clockwise)
+ * in `lensLevelDocument`'s picture, whatever the photo is straightened by
+ * after its lens; the keystones and the lines drawn stay.
+ */
+export function levelByLens(
+  photo: Steps,
+  lean: number,
+  source: Size,
+  lens?: string,
+): Stood | null {
+  const ground = groundOf(photo, source, lens);
+  if (!ground) return null;
+  const { step, settings, turn } = ground;
+  // In a mirror it turns the other way.
+  const way = turn.flipH === turn.flipV ? 1 : -1;
+  const perspective = written(
+    {
+      rotate: -way * (lean + turn.angle),
+      vertical: settings.vertical,
+      horizontal: settings.horizontal,
+    },
+    (step?.values.guides ?? []) as Stroke[],
+  );
+  const changes = looksOther(ground, perspective);
+  return { perspective, changes, said: changes ? null : 'straight' };
+}
+
+const ASKS: Partial<Record<string, LensBy>> = {
+  auto: 'auto',
+  level: 'level',
+  vertical: 'vertical',
+  full: 'full',
+};
+
+/**
+ * What a step is asked to find by an `upright` it is given: found once and
+ * written as its sliders, it is never on. Null when nothing is: off, guided
+ * (by the lines drawn), or no Lens correction.
+ */
+export const uprightAsked = (
+  toolId: string,
+  upright: unknown,
+): LensBy | null =>
+  toolId === LENS_TOOL ? (ASKS[String(upright)] ?? null) : null;
+
+/** The values of a new Lens correction that has a perspective found for it; its empty edges are hidden unless it says. */
+export const stoodValues = (
+  rest: FormValues,
+  { perspective: { rotate, vertical, horizontal } }: Stood,
+): FormValues => ({
+  constrain: true,
+  ...rest,
+  rotate,
+  vertical,
+  horizontal,
+});

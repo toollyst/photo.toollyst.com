@@ -277,5 +277,6 @@ export { bodyAt } from './bodies';
 export { type HeifTestFile, heifTestFile } from './heif';
 export { EN_US_EXCEPTIONS, EN_US_PATTERNS } from './hyphenation';
 export { LENSFUN_CONTAX } from './lensfun';
+export { front, room, type Scene, sceneAt } from './scenes';
 export { fastestOf, tenfoldBound } from './timing';
 export { variableFontFile } from './variable-font';

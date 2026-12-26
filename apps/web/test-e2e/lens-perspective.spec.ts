@@ -100,6 +100,12 @@ test('a photo that doesn’t say its lens: it is chosen right there by a part of
     .poll(async () => (await lensOf(page))?.profile ?? null)
     .toBeNull();
   expect(await colorsAt(page, GRID)).toEqual(before);
+
+  // On again, it is the lens that was chosen: no need to look for it anew.
+  await lensProfile(page).click();
+  await expect.poll(async () => (await lensOf(page))?.profile).toBe(DISTAGON);
+  await expect(lensProfile(page)).toBeChecked();
+  await expect(lensFinder(page)).toHaveCount(0);
 });
 
 test('at the edges of a photo its lens bent far, the dropper reads what is pressed', async ({
@@ -334,9 +340,10 @@ test('a photo with no walls stays as it is, and it says so', async ({
   await openImage(page, fisheyeSea().file);
   const group = await openGroup(page, 'Perspective');
   await group.getByRole('button', { name: 'Upright' }).click();
-  await expect(group.getByText(/^No walls to go by were found/)).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(group.getByRole('status')).toContainText(
+    'Nothing in the photo is long enough to go by',
+    { timeout: 20_000 },
+  );
   expect(await canvas(page)).toEqual([]);
 });
 

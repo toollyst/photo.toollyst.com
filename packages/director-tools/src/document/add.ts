@@ -2,7 +2,13 @@
 // the one given. It goes on top unless told where, as an agent means it,
 // but the photo's own settings, which have an order of their own.
 
-import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
+import {
+  type JsonObject,
+  type Tool,
+  type ToolContext,
+  type ToolResult,
+  tool,
+} from '@photo/director-mcp';
 import {
   addBoard,
   addLayer,
@@ -19,6 +25,7 @@ import {
   eraseShapesFlow,
   insertStep,
   joinAlong,
+  type LensBy,
   type LineToolInput,
   liquifyPaths,
   magneticPenFlow,
@@ -28,10 +35,13 @@ import {
   pencilFlow,
   RAW_TOOL,
   type StrokePathInput,
+  settle,
   shaperFlow,
   smoothPaths,
   sprayLayerSymbols,
+  stoodValues,
   strokePath,
+  uprightAsked,
 } from '@photo/doc';
 import {
   type FormValues,
@@ -51,8 +61,9 @@ import {
   strokeInput,
 } from '../schema';
 import { unfocusedNote } from './blur';
-import type { Editing, WindowPorts } from './deps';
+import type { Editing, StraightLines, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
+import { TOLD, whyNot } from './straight';
 import { PhotoId, photoOf, unselected } from './target';
 import { checked, toolOf, Values } from './values';
 
@@ -85,8 +96,52 @@ function placeInPhoto(
   return layered ? null : ownPlace(photo, toolId, values);
 }
 
-export function addTools(deps: Editing & WindowPorts): Tool[] {
+export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
   const { edit, added } = editHelpers(deps);
+
+  /**
+   * Adds a Lens correction that is to straighten the photo by itself: put on
+   * it as it is given otherwise, looked at, and added with the sliders found
+   * for it. What is given besides is added whatever is found.
+   */
+  const addStraightened = async (
+    context: ToolContext,
+    photoId: string | null,
+    by: LensBy,
+    given: FormValues,
+    put: (
+      values: FormValues,
+    ) => (photo: PhotoDocument, others: string[]) => Edit<string> | null,
+  ): Promise<ToolResult> => {
+    const { upright: _by, ...rest } = given;
+    const { photo, others } = photoOf(deps, context, photoId);
+    const plain = put(rest)(photo.document, others);
+    if (!plain) return edit(context, photo.id, () => null);
+    const said = await deps.perspective(context, photo.id, by, {
+      document: settle(photo.document, plain),
+      lens: plain.result,
+    });
+    const found = 'found' in said && said.found.changes ? said.found : null;
+    const why =
+      'found' in said
+        ? said.found.said && TOLD[said.found.said]
+        : whyNot(said.problem, by);
+    if (!found && !Object.keys(rest).length) {
+      return edit(context, photo.id, () => null, undefined, {
+        unchanged: `Nothing changed: ${why}`,
+      });
+    }
+    return edit(
+      context,
+      photo.id,
+      put(found ? stoodValues(rest, found) : rest),
+      (after, made) => ({
+        ...added(after, made),
+        ...(why ? { note: found ? why : `Not straightened: ${why}` } : {}),
+      }),
+    );
+  };
+
   return [
     tool({
       name: 'add_layer',
@@ -144,38 +199,37 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
           .flatMap((group) => group.items)
           .filter((each) => each.toolId === toolId && shared(each) > 0)
           .sort((a, b) => shared(b) - shared(a))[0];
-        return edit(
-          context,
-          photoId,
-          (photo, others) => {
+        const put =
+          (values: FormValues) => (photo: PhotoDocument, others: string[]) => {
             // An empty layer on a layer is a layer in it, on top.
             if (toolId === BOARD_TOOL && layerId) {
               return addBoard(onLayer(photo, layerId), {
                 name: nextLayerName(photo),
-                values: given,
+                values,
                 others,
                 parent: layerId,
               });
             }
-            const index = layerId ? null : placeInPhoto(photo, toolId, given);
+            const index = layerId ? null : placeInPhoto(photo, toolId, values);
             return index === null
               ? addLayer(
                   layerId ? onLayer(photo, layerId) : unselected(photo),
-                  { toolId, values: given, name: item?.name ?? found.name },
+                  { toolId, values, name: item?.name ?? found.name },
                   others,
                 )
               : insertStep(unselected(photo), {
                   toolId,
                   index,
-                  values: given,
+                  values,
                   others,
                 });
-          },
-          (after, made) => ({
-            ...added(after, made),
-            ...unfocusedNote(after, made.result),
-          }),
-        );
+          };
+        const by = uprightAsked(toolId, given.upright);
+        if (by) return addStraightened(context, photoId, by, given, put);
+        return edit(context, photoId, put(given), (after, made) => ({
+          ...added(after, made),
+          ...unfocusedNote(after, made.result),
+        }));
       },
     }),
     tool({

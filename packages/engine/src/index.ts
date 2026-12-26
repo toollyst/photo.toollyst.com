@@ -811,7 +811,6 @@ export {
   type StandLine,
   standLike,
   standUp,
-  standWalls,
   turnedApart,
 } from './filters/lens-lines';
 export {
@@ -820,7 +819,6 @@ export {
   quadProblem,
   shapeOfQuad,
 } from './filters/perspective';
-export type { Segment } from './filters/straight-lines';
 export {
   applySvgFilter,
   type FilterSpace,

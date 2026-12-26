@@ -11,6 +11,7 @@ type Values = Readonly<Record<string, unknown>>;
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
 const LEANING = [
+  'rotate',
   'vertical',
   'horizontal',
   'aspect',
@@ -19,6 +20,7 @@ const LEANING = [
 ] as const satisfies (keyof PerspectiveSliders)[];
 
 const slidersIn = (values: Values): PerspectiveSliders => ({
+  rotate: Number(values.rotate ?? 0),
   vertical: Number(values.vertical ?? 0),
   horizontal: Number(values.horizontal ?? 0),
   aspect: Number(values.aspect ?? 0),

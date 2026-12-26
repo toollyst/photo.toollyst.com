@@ -1,10 +1,33 @@
-import { FEATURES } from '@photo/doc';
+import {
+  FEATURES,
+  type LensBy,
+  type PhotoDocument,
+  standByGathered,
+} from '@photo/doc';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/entities/photo/model/pipeline', () => ({
   cancelPipeline: () => {},
   flushPipeline: () => {},
   schedulePipeline: () => {},
+}));
+
+/** What the photos of these tests are found to need: 1°, 20 and 10 as sliders. */
+const finding = vi.hoisted(() => ({ problem: null as string | null }));
+vi.mock('../../src/features/straighten/model/find-lines', () => ({
+  findPerspective: async (
+    _photoId: string,
+    by: Exclude<LensBy, 'level'>,
+    { draft, lens }: { draft: PhotoDocument; lens: string },
+  ) => {
+    if (finding.problem) return { problem: finding.problem };
+    const upright = { turn: Math.PI / 180, kv: 0.12, kh: 0 };
+    const full = { ...upright, kh: 0.06 };
+    const size = { width: 10, height: 10 };
+    return {
+      found: standByGathered(draft, { upright, full }, by, size, lens),
+    };
+  },
 }));
 
 const { isRunnable, runFeature } = await import('../../src/widgets/features');
@@ -55,6 +78,35 @@ describe('running a feature', () => {
     runFeature('p', 'flip', { axis: 'horizontal' });
     const after = now('p')?.steps.find((step) => step.id === id);
     expect(after?.values.placement).not.toEqual(before?.values.placement);
+  });
+
+  it('straightens a photo with a lens correction, as sliders and in one undo', async () => {
+    const lens = 'layer:lens-correction';
+    usePhotoStore.getState().addPhotos([photo('wall')]);
+    const id = await runFeature('wall', lens, { values: { upright: 'full' } });
+    const [step] = now('wall')?.steps ?? [];
+    expect(step.id).toBe(id);
+    expect(step.values).toMatchObject({
+      rotate: 1,
+      vertical: 20,
+      horizontal: 10,
+      constrain: true,
+    });
+    expect(step.values.upright ?? 'off').toBe('off');
+    expect(usePhotoStore.getState().undoStack.wall).toHaveLength(1);
+
+    finding.problem = 'apart';
+    usePhotoStore.getState().addPhotos([photo('street')]);
+    await expect(
+      runFeature('street', lens, { values: { upright: 'auto' } }),
+    ).rejects.toThrow('stand all of its walls up');
+    expect(now('street')?.steps).toEqual([]);
+    await runFeature('street', lens, {
+      values: { upright: 'auto', vignette: 10 },
+    });
+    expect(now('street')?.steps[0].values).toMatchObject({ vignette: 10 });
+    expect(now('street')?.steps[0].values.upright ?? 'off').toBe('off');
+    finding.problem = null;
   });
 
   // A row of the layers selects the layer, not the one thing on it.

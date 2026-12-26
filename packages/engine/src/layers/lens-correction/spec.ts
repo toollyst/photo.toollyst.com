@@ -63,7 +63,7 @@ export const lensCorrection = defineLayer({
     }),
     upright: prop.select({
       label: 'Upright',
-      hint: 'Measures the photo’s lines and straightens them; the sliders below add to it.',
+      hint: 'Auto, Horizon, Vertical and Full are found in the photo once and written as Rotate and the two perspectives below, this left off; Guided straightens along the Guides.',
       default: 'off',
       options: [
         { value: 'off', label: 'Off' },

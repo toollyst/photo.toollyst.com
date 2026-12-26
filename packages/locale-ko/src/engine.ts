@@ -2144,8 +2144,8 @@ export const engine: Messages = {
   'How much of the profile’s vignetting is undone; 100 is all of it.':
     '프로필의 비네팅을 얼마나 되돌릴지입니다. 100이면 모두입니다.',
   Upright: '수직 맞추기',
-  'Measures the photo’s lines and straightens them; the sliders below add to it.':
-    '사진의 선을 재서 바로 세웁니다. 아래 슬라이더는 그 위에 더해집니다.',
+  'Auto, Horizon, Vertical and Full are found in the photo once and written as Rotate and the two perspectives below, this left off; Guided straightens along the Guides.':
+    '자동·수평·수직·전체는 사진에서 한 번 찾아 아래의 회전과 두 원근 값으로 적고 이것은 꺼 둡니다. 안내는 안내선을 따라 폅니다.',
   Off: '끔',
   Horizon: '수평',
   Vertical: '수직',

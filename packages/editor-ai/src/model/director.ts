@@ -40,7 +40,7 @@ import {
   findLensProfiles,
   findLevel,
   findPeopleInPhotos,
-  findWalls,
+  findPerspective,
   forgetWord,
   frameSettled,
   groupName,
@@ -442,7 +442,11 @@ const documentDeps: DocumentDeps = {
   },
   findLenses: findLensProfiles,
   level: (context, photoId) => findLevel(photoId, lookFor(context, photoId)),
-  walls: (context, photoId) => findWalls(photoId, lookFor(context, photoId)),
+  perspective: (context, photoId, by, at) =>
+    findPerspective(photoId, by, {
+      ...lookFor(context, photoId),
+      ...(at ? { draft: at.document, lens: at.lens } : {}),
+    }),
   spelling: dictionaryFor,
   learnedWords,
   learnWord,

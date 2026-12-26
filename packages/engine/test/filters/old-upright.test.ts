@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +8,7 @@ import {
   type Upright,
 } from '../../src/filters/lens';
 import { fromPlanes, toPlanes } from '../../src/filters/planes';
+import { sha256 } from '../../src/models/fetch';
 
 /*
  * A document that has Upright on (Auto, Horizon, Vertical, Full, Guided) is
@@ -52,7 +51,7 @@ const GUIDES = [
 ] as const;
 
 /** What it measures, and the bytes it draws. */
-function drawn(upright: Upright) {
+async function drawn(upright: Upright) {
   const data = front();
   const measured =
     upright === 'guided'
@@ -66,7 +65,7 @@ function drawn(upright: Upright) {
     at(measured?.tilt),
     at(measured?.vertical),
     at(measured?.horizontal),
-    createHash('sha256').update(data).digest('hex').slice(0, 16),
+    (await sha256(new Uint8Array(data.buffer))).slice(0, 16),
   ];
 }
 
@@ -77,7 +76,7 @@ describe('an Upright an old document has on', () => {
     ['vertical', ['-0.500000', '-0.119964', '0.027783', '9fa4d5879b31f2ed']],
     ['full', ['-0.500000', '-0.119964', '0.027783', 'c70075c560cce0e4']],
     ['guided', ['1.434149', '0.368661', '0.333665', 'ba762059b9fb1744']],
-  ] as const)('draws as it did: %s', (upright, was) => {
-    expect(drawn(upright)).toEqual(was);
+  ] as const)('draws as it did: %s', async (upright, was) => {
+    expect(await drawn(upright)).toEqual(was);
   });
 });

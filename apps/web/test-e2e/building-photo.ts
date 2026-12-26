@@ -1,3 +1,4 @@
+import { type Scene, sceneAt } from '@photo/engine/testing';
 import { pixelPng, type TestFile } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
 
@@ -5,8 +6,9 @@ import { decode, exported } from './engine/agent';
 
 /*
  * A building as a camera held up sees it, its walls leaning in, and the sea
- * through a fisheye lens (docs/build/items/S-15.md): drawn from where
- * everything stands, so how straight a photo comes out can be measured.
+ * through a fisheye lens (docs/build/items/S-15.md); a front or a room at a
+ * lean (S-27.md): drawn from where everything stands, so how straight a
+ * photo comes out can be measured.
  */
 
 type RGB = [number, number, number];
@@ -74,6 +76,36 @@ export function buildingPhoto({
   return { name, mimeType: 'image/png', buffer };
 }
 
+/** A lens correction's: its turn, its vertical and its horizontal perspective. */
+export type Sliders = readonly [
+  rotate: number,
+  vertical: number,
+  horizontal: number,
+];
+
+/** A photo of a scene that a lens correction by these sliders makes straight. */
+export function scenePhoto(
+  scene: Scene,
+  [rotate, vertical, horizontal]: Sliders,
+  name = 'scene.png',
+): TestFile {
+  const [width, height] = [1200, 800];
+  const { data } = sceneAt(
+    scene,
+    {
+      turn: (rotate * Math.PI) / 180,
+      kv: vertical * 0.006,
+      kh: horizontal * 0.006,
+    },
+    { width, height },
+  );
+  const buffer = pixelPng(width, height, (x, y) => {
+    const gray = Math.round(data[y * width + x]);
+    return [gray, gray, gray];
+  });
+  return { name, mimeType: 'image/png', buffer };
+}
+
 /** Where a wall's outer edge is on a row of the finished photo, 0–1 down it: 0–1 across, between pixels. */
 async function edgesOn(
   page: Page,
@@ -111,6 +143,50 @@ export async function leansOf(page: Page) {
   const lean = ([top, bottom]: number[]) =>
     (Math.atan2(bottom - top, (rows[1] - rows[0]) * size[1]) * 180) / Math.PI;
   return { left: lean(edges.left), right: lean(edges.right) };
+}
+
+/** The stretches of a row that pass, each from its first to past its last. */
+function stretches(is: readonly boolean[]): [from: number, to: number][] {
+  const found: [number, number][] = [];
+  for (const [at, passes] of is.entries()) {
+    if (!passes) continue;
+    if (is[at - 1]) found[found.length - 1][1] = at + 1;
+    else found.push([at, at + 1]);
+  }
+  return found;
+}
+
+/** How far each floor of the front leans in the finished photo, in degrees: from between two posts on its left to between two on its right. */
+export async function levelsOf(page: Page): Promise<number[]> {
+  const file = await exported(page);
+  const { width, height } = await decode(page, file);
+  const red = async (points: [number, number][]) =>
+    (await decode(page, file, points)).pixels.map(([r]) => r);
+  const across = await red(
+    Array.from({ length: width }, (_, x) => [(x + 0.5) / width, 0.5]),
+  );
+  const gaps = stretches(across.map((r) => r < 130));
+  const ends: { x: number; floors: number[] }[] = [];
+  for (const side of [0.15, 0.7]) {
+    const gap = gaps.find(([from]) => from > side * width);
+    if (!gap) throw new Error('no gap between posts');
+    const x = Math.floor((gap[0] + gap[1]) / 2);
+    const down = await red(
+      Array.from({ length: height }, (_, y) => [
+        (x + 0.5) / width,
+        (y + 0.5) / height,
+      ]),
+    );
+    const floors = stretches(down.map((r) => r > 108 && r < 132));
+    ends.push({ x, floors: floors.map(([from, to]) => (from + to) / 2) });
+  }
+  const [left, right] = ends;
+  return left.floors.flatMap((y) => {
+    const off = Math.min(...right.floors.map((other) => Math.abs(other - y)));
+    // One that is out of the photo on the right has no other end.
+    if (off > height / 10) return [];
+    return [(Math.atan2(off, right.x - left.x) * 180) / Math.PI];
+  });
 }
 
 /** How many of the finished photo's edge pixels are clear or part so. */

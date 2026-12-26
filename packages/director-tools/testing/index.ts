@@ -34,6 +34,7 @@ import {
   type KeptDevelopPreset,
   type KeywordEntry,
   layerCanvas,
+  levelByLens,
   libraryAssets,
   libraryEntries,
   libraryPart,
@@ -66,6 +67,7 @@ import {
   settle,
   slideshowLength,
   slideshowSlides,
+  standByGathered,
   type WebGallerySettings,
   withEdit,
   withKeptLogo,
@@ -764,17 +766,21 @@ export function createMemoryWindow(
         : font === 'l:Georgia'
           ? { axes: [], instances: [] }
           : null,
-    // A photo that leans by 2°, and walls that lean in.
+    // A photo that leans by 2°, and walls that lean in, floors that fan a
+    // little: as sliders, 1°, 20 and 10.
     level: async () => ({ found: 2 }),
-    walls: async () => ({
-      found: {
-        rotate: 1,
-        vertical: 20,
-        horizontal: 0,
-        upright: 'off',
-        guides: [],
-      },
-    }),
+    perspective: async (_context, photoId, by, at) => {
+      const document =
+        at?.document ?? drafts.get(photoId) ?? committed.get(photoId) ?? EMPTY;
+      const source = canvases.get(photoId) ?? { width: 1600, height: 1200 };
+      const upright = { turn: Math.PI / 180, kv: 0.12, kh: 0 };
+      const full = { ...upright, kh: 0.06 };
+      const found =
+        by === 'level'
+          ? levelByLens(document, 2, source, at?.lens)
+          : standByGathered(document, { upright, full }, by, source, at?.lens);
+      return found ? { found } : { problem: 'moved' };
+    },
     // One lens the stand-in database has: a wide angle that bulges.
     lensProfile: async (_photoId, lens) =>
       lens && !'test 24mm f/2.8'.includes(lens.toLowerCase())

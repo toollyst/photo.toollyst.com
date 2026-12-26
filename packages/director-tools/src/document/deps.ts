@@ -20,11 +20,11 @@ import type {
   KeptDevelopPreset,
   KeywordChange,
   KeywordEntry,
+  LensBy,
   LibraryEntry,
   LibraryFiles,
   MetadataPreset,
   PeopleIndex,
-  Perspective,
   PhotoAction,
   PhotoDocument,
   PhotoInfo,
@@ -32,6 +32,7 @@ import type {
   PhotoStack,
   Snapshot,
   Speller,
+  Stood,
   SyncPart,
 } from '@photo/doc';
 import type { CullReading, FontAxes, LensProfile, Lut } from '@photo/engine';
@@ -547,27 +548,31 @@ export type LensProfiles = {
   ): Promise<string[]>;
 };
 
-/** Why a photo's straight lines say nothing. */
+/** Why nothing in a photo says how to straighten it. */
 export type NoLines =
-  /** None is long and clear enough to go by. */
+  /** Nothing is long or much enough to go by. */
   | 'none'
+  /** Its left and its right lean each its own way: no perspective stands both up. */
+  | 'apart'
   /** A step after the lens moves the photo where only drawing tells. */
   | 'moved'
   /** The photo was closed meanwhile. */
   | 'gone';
 
-/** What a photo's own straight lines say, looked for by the window in the document the caller sees. */
+/** How a photo is straightened by what shows in it, looked for by the window in the document the caller sees. */
 export type StraightLines = {
   /** How far it leans, clockwise, in degrees, before it is straightened (`levelBy`). */
   level(
     context: ToolContext,
     photoId: string,
   ): Promise<{ found: number } | { problem: NoLines }>;
-  /** The perspective that stands its walls up (`setPerspective`). */
-  walls(
+  /** What makes it straight by its own Lens correction (`setPerspective`), or by `at`: one of a document's Lens corrections. */
+  perspective(
     context: ToolContext,
     photoId: string,
-  ): Promise<{ found: Perspective } | { problem: NoLines }>;
+    by: LensBy,
+    at?: { document: PhotoDocument; lens: string },
+  ): Promise<{ found: Stood } | { problem: NoLines }>;
 };
 
 /** Check Spelling's dictionaries and the words the person taught them, on the device. */

@@ -82,10 +82,13 @@ import {
   importDataSets,
   isLiquifyStep,
   type KeywordChange,
+  LENS_TOOL,
+  type LensBy,
   LIQUIFY_TOOL,
   type LibraryKind,
   type LineToolInput,
   type LiquifyDrag,
+  addLayer as layerEdit,
   layerHolding,
   layoutGuides,
   liveMaskFromSelection,
@@ -118,6 +121,7 @@ import {
   type PatternFill,
   type PencilInput,
   type PerspectiveChange,
+  type PhotoDocument,
   type PickedPoint,
   type PlaceShapeInput,
   type PlanePlacement,
@@ -180,8 +184,10 @@ import {
   setTextWrap,
   setThreeD,
   setTrack,
+  settle,
   skewSteps,
   slicesFromGuides,
+  stoodValues,
   straightenAlong,
   straightenWarp,
   strokeEdge,
@@ -197,6 +203,7 @@ import {
   transformEach,
   unlinkGraphicStyle,
   unthreadText,
+  uprightAsked,
   type VariableKind,
   warpStep,
   wholeLayerId,
@@ -361,6 +368,7 @@ import { reshapeBody } from '../../../features/reshape-body';
 import { reshapeFace } from '../../../features/reshape-face';
 import { historyBrush } from '../../../features/snapshots';
 import { photoSpots } from '../../../features/spots';
+import { findPerspective, straightWords } from '../../../features/straighten';
 import {
   autoPhotoSettings,
   matchTotalExposures,
@@ -1882,7 +1890,40 @@ function runLayer(
       ? (edit(photo.id, (now) => addLiquifyStrokes(now, id, [stroke])) ?? id)
       : null;
   }
+  const by = uprightAsked(toolId, input?.values?.upright);
+  if (by) return addStraightened(photo, by, name, input?.values ?? {});
   return addLayer(photo, { toolId, name, values: input?.values });
+}
+
+/**
+ * Adds a Lens correction that is to straighten the photo by itself: with
+ * the sliders found for it, never measured as it is drawn. What else it is
+ * given is added whatever is found, and why nothing was is said.
+ */
+async function addStraightened(
+  photo: Photo,
+  by: LensBy,
+  name: string,
+  { upright: _by, ...rest }: FormValues,
+): Promise<string | null> {
+  const put = (values: FormValues) => (now: PhotoDocument, others: string[]) =>
+    layerEdit(now, { toolId: LENS_TOOL, name, values }, others);
+  const plain = put(rest)(photo, []);
+  if (!plain) return null;
+  const said = await findPerspective(photo.id, by, {
+    draft: settle(photo, plain),
+    lens: plain.result,
+  });
+  const found = 'found' in said && said.found.changes ? said.found : null;
+  const about = 'found' in said ? said.found.said : said.problem;
+  const words = about && straightWords(about, by);
+  if (!found && !Object.keys(rest).length) {
+    if (words) throw new FeatureNeeds(words);
+    return null;
+  }
+  if (words) toast.add({ type: 'info', title: translate(words) });
+  const values = found ? stoodValues(rest, found) : rest;
+  return usePhotoStore.getState().edit(photo.id, put(values)) ?? null;
 }
 
 /**

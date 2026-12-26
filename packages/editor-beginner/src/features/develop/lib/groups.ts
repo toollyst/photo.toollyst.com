@@ -402,8 +402,9 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
     open: false,
     Lead: PerspectiveLead,
     goes: 'shared',
-    kept: rowsIn(LENS_TOOL, ['rotate', 'upright', 'guides']),
+    kept: rowsIn(LENS_TOOL, ['upright', 'guides']),
     rows: [
+      { toolId: LENS_TOOL, key: 'rotate', asSeen: true },
       {
         toolId: LENS_TOOL,
         key: 'vertical',

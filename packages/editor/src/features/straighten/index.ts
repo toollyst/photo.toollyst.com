@@ -1,7 +1,7 @@
+export { straightWords } from './lib/words';
 export {
   findLevel,
   findPerspective,
-  findWalls,
   type LinesProblem,
   type LinesSay,
   type LookFor,

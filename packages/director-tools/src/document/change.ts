@@ -28,12 +28,14 @@ import {
   type Step,
   SYNC_PARTS,
   type SyncPart,
+  setPerspective,
   settle,
   syncPartsOf,
   syncSettings,
   toggleGroup,
   toggleStep,
   updateStepValues,
+  uprightAsked,
 } from '@photo/doc';
 import { z } from 'zod';
 
@@ -42,12 +44,14 @@ import type {
   AutoSyncing,
   Editing,
   LensProfiles,
+  StraightLines,
   UndoHistory,
   WindowPorts,
   WorkSyncing,
 } from './deps';
 import { editHelpers } from './hand-over';
 import { Reset, resetEdit } from './reset';
+import { TOLD, whyNot } from './straight';
 import {
   autoSettings,
   lensProfiles,
@@ -101,13 +105,19 @@ function rawNote(
     : {};
 }
 
+/** A record less one of its keys. */
+const without = <T>(record: Record<string, T> | null, key: string) =>
+  record &&
+  Object.fromEntries(Object.entries(record).filter(([each]) => each !== key));
+
 export function changeTools(
   deps: Editing &
     UndoHistory &
     WindowPorts &
     AutoSyncing &
     WorkSyncing &
-    LensProfiles,
+    LensProfiles &
+    StraightLines,
 ): Tool[] {
   const { edit } = editHelpers(deps);
 
@@ -239,9 +249,19 @@ export function changeTools(
           reset: Reset,
         })
         .describe('The step and the fields to change.'),
-      run: async ({ photoId, stepId, values, props, reset }, context) => {
+      run: async ({ photoId, stepId, reset, ...input }, context) => {
         // The picture the layers draw on: a mask moved with a turned box.
-        const { frame } = photoOf(deps, context, photoId).photo;
+        const { photo: seen } = photoOf(deps, context, photoId);
+        const { frame } = seen;
+        // Asked to straighten the photo by itself: found once, as sliders.
+        const asked = uprightAsked(
+          stepNamed(seen.document, stepId).toolId,
+          input.props?.['layer.upright'] ?? input.values?.upright,
+        );
+        const values = asked ? without(input.values, 'upright') : input.values;
+        const props = asked
+          ? without(input.props, 'layer.upright')
+          : input.props;
         let note: string | undefined;
         const make = (photo: PhotoDocument) => {
           const step = stepNamed(photo, stepId);
@@ -264,31 +284,52 @@ export function changeTools(
           const both = editStepProps(after, step.id, paths, frame);
           return both && set ? { ...both, label: set.label } : both;
         };
+        const change = (photo: PhotoDocument) =>
+          reset
+            ? chained(photo, [
+                (now) => {
+                  const step = stepNamed(now, stepId);
+                  const made = resetEdit(
+                    now,
+                    step,
+                    toolOf(step.toolId),
+                    reset,
+                    frame,
+                  );
+                  note = made.note;
+                  return made.edit;
+                },
+                make,
+              ])
+            : make(photo);
+        const notes = (after: PhotoDocument): JsonObject => ({
+          ...(values?.method === 'depth' ? unfocusedNote(after, stepId) : {}),
+          ...(note ? { note } : {}),
+        });
+        if (!asked) return edit(context, photoId, change, notes);
+        const rest = change(seen.document);
+        const said = await deps.perspective(context, seen.id, asked, {
+          document: rest ? settle(seen.document, rest) : seen.document,
+          lens: stepId,
+        });
+        const found = 'found' in said ? said.found : null;
+        const why =
+          'found' in said
+            ? said.found.said && TOLD[said.found.said]
+            : `Not straightened: ${whyNot(said.problem, asked)}`;
         return edit(
           context,
-          photoId,
-          (photo) =>
-            reset
-              ? chained(photo, [
-                  (now) => {
-                    const step = stepNamed(now, stepId);
-                    const made = resetEdit(
-                      now,
-                      step,
-                      toolOf(step.toolId),
-                      reset,
-                      frame,
-                    );
-                    note = made.note;
-                    return made.edit;
-                  },
-                  make,
-                ])
-              : make(photo),
-          (after): JsonObject => ({
-            ...(values?.method === 'depth' ? unfocusedNote(after, stepId) : {}),
-            ...(note ? { note } : {}),
-          }),
+          seen.id,
+          (photo, others) =>
+            chained(photo, [
+              change,
+              (now) =>
+                found?.changes
+                  ? setPerspective(now, found.perspective, others, stepId)
+                  : null,
+            ]),
+          (after) => ({ ...notes(after), ...(why ? { note: why } : {}) }),
+          { unchanged: `Nothing changed. ${why}` },
         );
       },
     }),

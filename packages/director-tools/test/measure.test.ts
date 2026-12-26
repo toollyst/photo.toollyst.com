@@ -133,8 +133,10 @@ describe('measuring for agents', () => {
       by: 'upright',
     });
     expect(upright.data).toMatchObject({ changed: true });
+    // On its side, walls stand up by the keystone that is across the photo.
     expect(valuesOf('layer:lens-correction')).toMatchObject({
-      vertical: 20,
+      horizontal: -20,
+      vertical: 0,
       upright: 'off',
       constrain: true,
     });

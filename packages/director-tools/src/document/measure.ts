@@ -1,6 +1,6 @@
 // The Count tool and Straighten as tools: numbered marks kept over the
 // picture (get_photo's layout lists them), and the photo turned: along a
-// line, by its own lines, or a quarter. The Ruler's readings are check's `measure`. Edits go to the window
+// line, by what shows in it, or a quarter. The Ruler's readings are check's `measure`. Edits go to the window
 // as every other edit does.
 
 import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
@@ -20,19 +20,15 @@ import {
 } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Editing, NoLines, StraightLines } from './deps';
+import type { Editing, StraightLines } from './deps';
 import { editHelpers } from './hand-over';
+import { TOLD, whyNot } from './straight';
 import { PhotoId, photoOf } from './target';
 
 const Point = z.object({ x: z.number(), y: z.number() });
 
-/** What the agent is told where the photo's own lines say nothing. */
-const NO_LINES: Record<NoLines, string> = {
-  none: 'Nothing changed: no line in the photo is long and clear enough to go by. Look at it and give one: `from` and `to` along a horizon or an edge, or `guides` of layer:lens-correction along two walls.',
-  moved:
-    'Nothing changed: a step after the lens moves the photo, so its lines can’t be placed. Hide the wide angle correction, trim or frame first.',
-  gone: 'Nothing changed: the photo was closed.',
-};
+/** What each of these asks to be found for the photo's own Lens correction. */
+const STANDS = { auto: 'auto', upright: 'vertical', full: 'full' } as const;
 
 export function measureTools(deps: Editing & StraightLines): Tool[] {
   const { edit } = editHelpers(deps);
@@ -107,7 +103,7 @@ export function measureTools(deps: Editing & StraightLines): Tool[] {
       name: 'straighten',
       title: 'Straighten',
       description:
-        'Makes the photo level, stands its walls up, or turns it, as it is seen. Along a line: `from`–`to` (0–1 of the picture as it shows) made level, or upright when nearer upright (Straighten Layer: Rotate and flip’s Straighten, up to 45°). Or `by`: "level" finds how far the photo leans by its own horizon and edges and turns it back; "upright" stands leaning walls up by its own Lens correction (`rotate`, `vertical`, `horizontal`, sliders to change after); "left" and "right" a quarter turn; "flip-horizontal" and "flip-vertical" a mirror. Where no line in the photo is clear enough nothing changes and the note says so: give one. Returns the turn in degrees.',
+        'Makes the photo level, stands its walls up, or turns it, as it is seen. Along a line: `from`–`to` (0–1 of the picture as it shows) made level, or upright when nearer upright (Straighten Layer: Rotate and flip’s Straighten, up to 45°). Or `by`: "level" finds how far the photo leans by its own horizon and edges and turns it back; "auto", "upright" and "full" straighten its perspective by what is built in it, as its own Lens correction’s `rotate`, `vertical`, `horizontal`, sliders to change after: "upright" stands its walls up, "full" also lays level the wall it faces, "auto" as much of that as leaves 70% of the photo; "left" and "right" a quarter turn; "flip-horizontal" and "flip-vertical" a mirror. Where the photo doesn’t say, nothing changes and the note tells why and what to give. Returns the turn in degrees.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
@@ -117,7 +113,9 @@ export function measureTools(deps: Editing & StraightLines): Tool[] {
         by: z
           .enum([
             'level',
+            'auto',
             'upright',
+            'full',
             'left',
             'right',
             'flip-horizontal',
@@ -157,24 +155,26 @@ export function measureTools(deps: Editing & StraightLines): Tool[] {
               unchanged:
                 'found' in said
                   ? 'Nothing changed: the photo is level already.'
-                  : NO_LINES[said.problem],
+                  : `Nothing changed: ${whyNot(said.problem, 'level')}`,
             },
           );
         }
-        if (by === 'upright') {
-          const said = await deps.walls(context, photo.id);
+        if (by === 'auto' || by === 'upright' || by === 'full') {
+          const said = await deps.perspective(context, photo.id, STANDS[by]);
+          const found = 'found' in said ? said.found : null;
+          const why =
+            'found' in said
+              ? said.found.said && TOLD[said.found.said]
+              : whyNot(said.problem, STANDS[by]);
           return edit(
             context,
             photo.id,
             (now, others) =>
-              'found' in said ? setPerspective(now, said.found, others) : null,
-            undefined,
-            {
-              unchanged:
-                'found' in said
-                  ? 'Nothing changed: the walls are upright already.'
-                  : NO_LINES[said.problem],
-            },
+              found?.changes
+                ? setPerspective(now, found.perspective, others)
+                : null,
+            (): JsonObject => (why ? { note: why } : {}),
+            { unchanged: `Nothing changed: ${why}` },
           );
         }
         return edit(context, photo.id, (now, others) =>

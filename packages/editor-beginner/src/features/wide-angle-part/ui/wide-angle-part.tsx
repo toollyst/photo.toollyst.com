@@ -2,10 +2,8 @@
 
 import { type Step, setWideLens, WIDE_ANGLE_TOOL, WIDE_WAYS } from '@photo/doc';
 import {
-  cn,
   type Photo,
   SettingRows,
-  toggleTool,
   useHeldTool,
   usePhotoStore,
   useT,
@@ -13,8 +11,6 @@ import {
 } from '@photo/editor';
 import { defaultValues, fieldSpec, sameData, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { Button } from '@photo/ui/components/button';
-import { PencilRulerIcon } from 'lucide-react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import {
@@ -26,6 +22,7 @@ import {
   wideLinesOf,
   without,
 } from '../../../shared/model/line-tools';
+import { DrawLinesButton } from '../../../shared/ui/draw-lines-button';
 import { BarChip } from '../../../shared/ui/glass';
 import { LineList } from '../../../shared/ui/line-list';
 
@@ -70,19 +67,11 @@ function WideAngle({ photo, step }: { photo: Photo; step: Step }) {
           );
         })}
       </SettingRows>
-      <Button
-        size="sm"
-        variant="outline"
-        aria-pressed={drawing}
-        onClick={() => toggleTool(photo.id, WIDE_LINES)}
-        className={cn(
-          'h-8 justify-self-start px-2.5 text-xs pointer-coarse:h-11',
-          'aria-pressed:bg-brand/20',
-        )}
-      >
-        <PencilRulerIcon />
-        {t('Draw lines')}
-      </Button>
+      <DrawLinesButton
+        photoId={photo.id}
+        tool={WIDE_LINES}
+        className="justify-self-start"
+      />
       {drawing ? (
         <>
           <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">

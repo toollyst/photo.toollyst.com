@@ -529,10 +529,10 @@ export {
 export {
   findLevel,
   findPerspective,
-  findWalls,
   type LinesProblem,
   type LinesSay,
   type LookFor,
+  straightWords,
 } from './features/straighten';
 export {
   deleteSwatch,

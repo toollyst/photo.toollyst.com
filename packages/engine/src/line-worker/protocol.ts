@@ -1,5 +1,4 @@
 import type { Gathered } from '../filters/gather';
-import type { Segment } from '../filters/straight-lines';
 
 /*
  * Messages of the line worker: the thread the straight lines of a picture
@@ -11,8 +10,6 @@ import type { Segment } from '../filters/straight-lines';
 export type LinesWanted =
   /** How far the picture leans, by its clearest lines (`leanOf`). */
   | 'lean'
-  /** Its long upright lines (`uprightLines`). */
-  | 'uprights'
   /** What stands its uprights up, by how its edges gather (`gather`). */
   | 'upright'
   /** With what lies level laid level as well. */
@@ -20,7 +17,6 @@ export type LinesWanted =
 
 export type LinesFound = {
   lean: number | null;
-  uprights: Segment[];
   upright: Gathered;
   square: Gathered;
 };
