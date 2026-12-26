@@ -81,6 +81,8 @@ test('one menu is every line’s: by its button, a right click and the keys', as
   await expect(items).toHaveCount(2);
   await items.filter({ hasText: 'Compare with this' }).click();
   await expect(compared).toHaveText('Before: Exposure 0 → 30');
+  // The focus goes back to the line as the menu goes, before it is taken elsewhere.
+  await expect(line('Exposure').getByRole('button').first()).toBeFocused();
   // The photo is where it was: the menu goes nowhere.
   await expect(now).toHaveText('Contrast 0 → 20');
 
