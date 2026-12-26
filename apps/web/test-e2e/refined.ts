@@ -465,6 +465,8 @@ export async function expectViewsTrue(
 ) {
   for (const as of ['cover', 'mask', 'white', 'black'] as const) {
     await lookAt(as);
+    // The line round it, on that one alone, is drawn by itself.
+    if (as === 'cover') await edgeThere(page);
     await page.mouse.move(2, 2);
     const off = await offFrom(page, plain, await shot(page), as);
     expect(off, `${as}, ${what}: ${JSON.stringify(off)}`).toMatchObject({
@@ -496,28 +498,34 @@ export function viewsShowTrue() {
   });
 }
 
-/** Lets a test hold every view the window asks for, until it is let go: what was drawn before is what shows. */
+/** Lets a test hold what the window asks its workers, by its type, until it is let go. */
 const holdable = (page: Page) =>
   page.addInitScript(() => {
-    const own = window as unknown as { __hold(on: boolean): void };
+    const own = window as unknown as { __hold(types: string[]): void };
     const post = Worker.prototype.postMessage as (...all: unknown[]) => void;
-    let held: (() => void)[] | null = null;
+    let types: string[] = [];
+    let held: { type: string; ask: () => void }[] = [];
     Worker.prototype.postMessage = function (...all: unknown[]) {
-      const asked = all[0] as { type?: string } | null;
-      if (held && asked?.type === 'edge-paint') {
-        held.push(() => post.apply(this, all));
-      } else post.apply(this, all);
+      const { type = '' } = (all[0] ?? {}) as { type?: string };
+      const ask = () => post.apply(this, all);
+      if (types.includes(type)) held.push({ type, ask });
+      else ask();
     };
-    own.__hold = (on) => {
-      const waiting = held;
-      held = on ? [] : null;
-      for (const ask of waiting ?? []) ask();
+    own.__hold = (now) => {
+      types = now;
+      const all = held;
+      held = all.filter(({ type }) => types.includes(type));
+      for (const { type, ask } of all) if (!types.includes(type)) ask();
     };
   });
-const hold = (page: Page, on: boolean) =>
+/** A view to be painted, and the whole mask of what an outline selects. */
+const [VIEW, WHOLE] = ['edge-paint', 'outline'];
+/** Holds these from now on, and lets go of any others. */
+const hold = (page: Page, types: string[]) =>
   page.evaluate(
-    (on) => (window as unknown as { __hold(on: boolean): void }).__hold(on),
-    on,
+    (types) =>
+      (window as unknown as { __hold(types: string[]): void }).__hold(types),
+    types,
   );
 
 /** The columns and rows of a place on the screen that differ over 2 levels along more than half of it, and by how much there; told from every fifth of its pixels. */
@@ -569,7 +577,8 @@ const linesApart = (page: Page, one: Shot, other: Shot) =>
  * A photo larger than the stage pushed about under each view, looked at
  * before anything is drawn for where it is: what is newly on the stage and
  * what was there are covered as they are once that is, with no line
- * between the two, bare or covered twice.
+ * between the two, bare or covered twice. The first of them is so before
+ * the whole mask is there too.
  */
 export function viewsPushedTrue() {
   test('pushed on a photo larger than the stage, they cover it with no line where what is newly seen begins', async ({
@@ -587,17 +596,14 @@ export function viewsPushedTrue() {
     await page.keyboard.down('ControlOrMeta');
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -41);
     await page.keyboard.up('ControlOrMeta');
-    for (const as of ['cover', 'mask', 'white', 'black'] as const) {
-      await lookAs(page, as);
-      // From the whole mask, and all of the photo small with it.
-      await expect(viewOf(page)).not.toHaveAttribute('data-live');
-      await viewThere(page, as);
+
+    const pushed = async (as: Exclude<Look, 'line'>, held: string[]) => {
       // Newly seen on its left and top, then on its right and bottom.
       for (const [x, y] of [
         [-61.3, -47.7],
         [33.1, 90.3],
       ]) {
-        await hold(page, true);
+        await hold(page, [...held, VIEW]);
         await page.mouse.move(400, 300);
         await page.mouse.wheel(x, y);
         await page.evaluate(
@@ -606,7 +612,7 @@ export function viewsPushedTrue() {
               requestAnimationFrame(() => requestAnimationFrame(drawn)),
             ),
         );
-        const pushed = await shot(page);
+        const before = await shot(page);
         const bare = await viewOf(page).evaluate((view) => {
           const stage = view.closest('[data-stage]')?.getBoundingClientRect();
           const front = [...view.querySelectorAll('canvas')]
@@ -623,14 +629,26 @@ export function viewsPushedTrue() {
         });
         // Still the one drawn before the push.
         expect(bare).toBeGreaterThan(8);
-        await hold(page, false);
+        await hold(page, held);
         await viewThere(page, as);
-        const apart = await linesApart(page, pushed, await shot(page));
-        expect(apart, `${as}, pushed ${x} and ${y}`).toEqual({
+        const apart = await linesApart(page, before, await shot(page));
+        expect(apart, `${as}, pushed ${x} and ${y}, without ${held}`).toEqual({
           columns: [],
           rows: [],
         });
       }
+    };
+
+    await hold(page, [WHOLE]);
+    await lookAs(page, 'cover');
+    await expect(viewOf(page)).toHaveAttribute('data-live', '');
+    await pushed('cover', [WHOLE]);
+    await hold(page, []);
+    for (const as of ['cover', 'mask', 'white', 'black'] as const) {
+      await lookAs(page, as);
+      await expect(viewOf(page)).not.toHaveAttribute('data-live');
+      await viewThere(page, as);
+      await pushed(as, []);
     }
   });
 }

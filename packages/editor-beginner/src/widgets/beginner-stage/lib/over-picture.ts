@@ -272,7 +272,7 @@ export class OverPicture<Wanted extends Over> {
     );
   }
 
-  /** What is small under it all shows round a canvas alone, as that is on the screen now. */
+  /** The small one shows round a canvas and not under it, as that is on the screen now. */
   private surround(index: number, { picture, ratio }: Geometry) {
     if (!this.under) return;
     const over = this.canvases[index].getBoundingClientRect();

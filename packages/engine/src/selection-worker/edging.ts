@@ -1,6 +1,7 @@
 import type { PaintedEdge } from '../render/protocol';
 import type { EdgeView } from '../selection/edge';
 import { HALVINGS, type MaskLevels, maskLevels } from '../selection/edge';
+import { softened } from '../selection/edging/edged';
 import { clothAt, paintCleaned, viewOfPart } from '../selection/edging/fringe';
 import type { PhotoNoise } from '../selection/edging/noise';
 import { finish, type Steps } from '../selection/edging/plane';
@@ -55,7 +56,8 @@ export type EdgePaintJob = {
   /**
    * The whole picture's, small, on the canvas under the two: what a part of
    * the photo newly on the stage is covered by. `name`: painted anew only
-   * when it is another.
+   * when it is another, and of an edge under a hand only when nothing
+   * painted this way is there yet.
    */
   under: { name: string; width: number; height: number } | null;
 };
@@ -281,7 +283,11 @@ export class Edging {
     return mask && paintSeen(mask, as, color);
   }
 
-  /** The same of the whole picture, made that small; not kept as what was last asked. */
+  /**
+   * The same of the whole picture, made that small; not kept as what was
+   * last asked. An edge under a hand is known where the stage shows it
+   * alone: it is as it was before any refining, as soft as it is.
+   */
   paintAll(
     id: number,
     { shown, as, under }: EdgePaintJob,
@@ -289,19 +295,26 @@ export class Edging {
   ): Uint8ClampedArray<ArrayBuffer> | null {
     const kept = this.edges.get(id);
     if (!kept || !under) return null;
-    const { size } = kept.works[0].seen;
+    const { size, first } = kept.works[0].seen;
     const { width, height } = under;
-    const mask = finish(
-      this.mask(kept, shown, {
-        width,
-        height,
-        left: 0,
-        top: 0,
-        scaleX: width / size.width,
-        scaleY: height / size.height,
-        line: 2,
-      }),
-    );
-    return mask && paintSeen(mask, as, color);
+    const view = {
+      width,
+      height,
+      left: 0,
+      top: 0,
+      scaleX: width / size.width,
+      scaleY: height / size.height,
+      line: 2,
+    };
+    if (shown.kind !== 'look') {
+      const mask = finish(this.mask(kept, shown, view));
+      return mask && paintSeen(mask, as, color);
+    }
+    const { feather, invert } = shown.look;
+    const { data } = seenWhole(first, size, view);
+    const of = { width, height };
+    const small = { data, x: 0, y: 0, ...of, of };
+    const soft = finish(softened(small, feather * view.scaleX, invert));
+    return paintSeen({ data: soft as Uint8Array<ArrayBuffer> }, as, color);
   }
 }

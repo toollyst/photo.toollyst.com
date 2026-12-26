@@ -12,6 +12,7 @@ import { depthRange } from '../selection/depth';
 import { type DepthColors, depthView } from '../selection/depth-view';
 import type { EdgeView } from '../selection/edge';
 import type { Steps } from '../selection/edging/plane';
+import type { EdgePaint } from '../selection/edging/views';
 import { answerOf } from '../selection/objects';
 import { paintOf, seenMask } from '../selection/painted';
 import { peopleMask } from '../selection/people';
@@ -217,8 +218,8 @@ class Kept {
 export class Painting {
   private readonly answers = new Map<number, Kept>();
   private readonly surfaces = new Map<number, OffscreenCanvas[]>();
-  /** What is on the canvas under the two of a surface, by name. */
-  private readonly under = new Map<number, string>();
+  /** What is on the canvas under the two of a surface. */
+  private readonly under = new Map<number, { name: string; as: EdgePaint }>();
 
   keep(id: number, answer: PaintedAnswer) {
     this.answers.set(id, new Kept(answer));
@@ -253,24 +254,26 @@ export class Painting {
     const canvases = this.surfaces.get(surface);
     const canvas = canvases?.[on];
     if (!canvas) return false;
-    const { view, color, under } = job;
+    const { view, as, color, under } = job;
     const channels = channelsOf(color);
     const paint = yield* edging.paint(edge, job, channels);
     if (!paint) return false;
     put(canvas, paint, view);
     const small = canvases[2];
+    const there = this.under.get(surface);
     // With all of it in the view there is nothing beside that for the small
     // one to cover: it is painted with the first view that leaves some out.
     if (
       small &&
       under &&
-      this.under.get(surface) !== under.name &&
+      there?.name !== under.name &&
+      !(job.shown.kind === 'look' && there?.as === as) &&
       !edging.showsAll(edge, view)
     ) {
       const all = edging.paintAll(edge, job, channels);
       if (all) {
         put(small, all, under);
-        this.under.set(surface, under.name);
+        this.under.set(surface, { name: under.name, as });
       }
     }
     afterFrame(shown);

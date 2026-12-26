@@ -103,9 +103,7 @@ export function RefinedView({
                 as,
                 fringe,
                 color: getComputedStyle(element).color,
-                // Of an edge still under a hand only what the stage shows is known.
-                under:
-                  shown.kind === 'look' ? null : { name, ...smallOf(size) },
+                under: { name, ...smallOf(size) },
               },
               rested,
             ),
