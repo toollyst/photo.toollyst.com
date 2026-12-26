@@ -544,7 +544,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'all',
             ])
             .describe(
-              'magnetic: the Magnetic Lasso, along edges near the points. linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (at a point or in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
+              'magnetic: the Magnetic Lasso, along edges near the points. linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (at a point or in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges, up to 7 brush widths off a stroke. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])

@@ -569,7 +569,7 @@ test('quick selection runs to the edge of what was brushed, and a painted select
   });
   await select(page, {
     kind: 'quick',
-    strokes: [{ points: [0.48, 0.5, 0.52, 0.5], size: 3, erase: null }],
+    strokes: [{ points: [0.48, 0.5, 0.52, 0.5], size: 6, erase: null }],
   });
   await use(page, { action: 'fill', color: '#ff0000' });
   const [inside, outside] = await colorsAt(page, [
