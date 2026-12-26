@@ -1,6 +1,12 @@
 'use client';
 
-import { msg, type Photo, usePhotoStore, useT } from '@photo/editor';
+import {
+  layerFrame,
+  msg,
+  type Photo,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { HelpTip } from '@photo/ui-fields';
 import { SlidersHorizontalIcon, Undo2Icon } from 'lucide-react';
@@ -8,6 +14,7 @@ import { useFrame } from '../../../shared/lib/use-frame';
 import { useFillBy } from '../../../shared/model/area-work';
 import { openOptions } from '../../../shared/model/column';
 import { BarTile } from '../../../shared/ui/glass';
+import { BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { isSourceOut } from '../lib/marks';
 import { usePickedStroke } from '../model/marks';
 import { eraseItInstead, LARGE } from '../model/paint';
@@ -33,7 +40,6 @@ import {
   ToolMenu,
   ToolSwitch,
 } from './parts';
-import { PhoneSize } from './phone-size';
 
 export const usePhotoOf = (photoId: string) =>
   usePhotoStore((s) => s.photos[photoId]);
@@ -149,7 +155,7 @@ export function PaintRow({
   return (
     <>
       <ToolMenu photoId={photoId} tool={tool} />
-      <PhoneSize photo={photo} tool={tool} />
+      <BrushSizeRow frame={layerFrame(photo)} tool={tool} />
       {tool === DODGE ? (
         <ToneMenu />
       ) : (

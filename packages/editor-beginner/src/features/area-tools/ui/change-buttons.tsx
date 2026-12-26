@@ -6,7 +6,9 @@ import {
   cn,
   formatKey,
   msg,
+  pressFeature,
   setMaskHold,
+  useAimedAt,
   useMaskHeld,
   usePieces,
   useT,
@@ -16,6 +18,7 @@ import {
   SquaresIntersectIcon,
   SquaresSubtractIcon,
   SquaresUniteIcon,
+  SquareXIcon,
 } from 'lucide-react';
 
 import { BarTile } from '../../../shared/ui/glass';
@@ -130,5 +133,20 @@ export function ChangeButtons({
         />
       ))}
     </div>
+  );
+}
+
+/** Lets go of what is selected, on a phone's row. */
+export function DeselectTile({ photoId }: { photoId: string }) {
+  const t = useT();
+  const selected = !!useAimedAt(photoId)?.area;
+  return (
+    <BarTile
+      label={t('Deselect')}
+      disabled={!selected}
+      onClick={() => pressFeature(photoId, 'deselect')}
+      icon={<SquareXIcon className="size-4" />}
+      className="shrink-0 pointer-coarse:size-11"
+    />
   );
 }

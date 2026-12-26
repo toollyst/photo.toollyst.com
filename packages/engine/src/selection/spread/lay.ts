@@ -3,6 +3,7 @@ import type { Size } from '../../core/types';
 import { seenSize } from './cells';
 import type { Taken } from './spread';
 import {
+  CORE,
   markStroke,
   type Span,
   type SpreadStroke,
@@ -19,8 +20,6 @@ import {
 /** A part of a picture, a byte a pixel: how much of each is taken. */
 export type Laid = Span & { data: Uint8Array };
 
-/** The brush's middle half is taken whatever is under it: what a hand strays over the edge with its rim isn't. */
-const CORE = 0.5;
 /** Steps an edge's strength is told apart in. */
 const BUCKETS = 256;
 
@@ -223,6 +222,18 @@ function softened({ data, ...span }: Laid): Laid {
     }
   }
   return { ...span, data: out };
+}
+
+/** What a stroke took as it was found: pixels of the copy it looked at (`Grain.pixel` of the picture's to one), the brush's middle always in. */
+export function copyOf(taken: Taken): Laid | null {
+  const { ground, stroke } = taken;
+  const laid = onCopy(taken);
+  if (!laid) return null;
+  markStroke(stroke, ground.seen.pixels, ground.grain.pixel, laid, laid.data, {
+    part: CORE,
+  });
+  for (let i = 0; i < laid.data.length; i++) laid.data[i] *= 255;
+  return laid;
 }
 
 /** What a stroke took, in the picture's own pixels, the brush's middle always in; null when nothing. */

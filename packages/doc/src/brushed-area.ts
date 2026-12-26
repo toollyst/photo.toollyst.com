@@ -135,6 +135,25 @@ export function brushArea(
   );
 }
 
+/**
+ * What strokes painted next go on: all that is selected but the shape they
+ * go on in (`under`, null for nothing), and those before them in that. Null
+ * where they would change nothing (`brushArea`).
+ */
+export function strokeGround(
+  photo: PhotoDocument,
+  brushed: Brushed,
+): { under: Area | null; strokes: Stroke[] } | null {
+  const area = brushArea(photo, brushed)?.area;
+  const last = area?.parts.at(-1)?.shape;
+  if (!area || !last || !isOver(last)) return null;
+  const parts = area.parts.slice(0, -1);
+  return {
+    under: parts.length ? { parts, feather: 0, invert: false } : null,
+    strokes: last.strokes.slice(0, -brushed.strokes.length),
+  };
+}
+
 /** The strokes the last ones given come after, them too: what a model is asked about each goes by those before it. */
 function strokesOf(photo: PhotoDocument, brushed: Brushed) {
   const last = brushArea(photo, brushed)?.area?.parts.at(-1)?.shape;

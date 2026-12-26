@@ -5,6 +5,7 @@ import { type Ground, type SeenPicture, tilesIn } from './ground';
 import { minCut } from './min-cut';
 import {
   brushOf,
+  CORE,
   markStroke,
   type Span,
   type SpreadStroke,
@@ -13,14 +14,14 @@ import {
 
 /*
  * Photoshop's Quick Selection: a brush rubbed over a thing selects all of
- * it, up to its edges. What is under the brush says which colors are the
- * thing's; what isn't selected, which are not. Of all ways to part the
- * cells round the brush in two, the one is taken that costs least: a cell
- * costs by how much it is like the other side, more the more edges there
- * are to cross on the way to it, and parting two that meet costs less the
- * stronger the edge between them. Every cost comes from what was painted:
- * no part of the picture has one of its own. Taking away is the same, of
- * what is selected. Pure.
+ * it, up to its edges. What is under the brush, its middle above all, says
+ * which colors are the thing's; what isn't selected, which are not. Of all
+ * ways to part the cells round the brush in two, the one is taken that
+ * costs least: a cell costs by how much it is like the other side, more the
+ * more edges there are to cross on the way to it, and parting two that meet
+ * costs less the stronger the edge between them. Every cost comes from what
+ * was painted: no part of the picture has one of its own. Taking away is
+ * the same, of what is selected. Pure.
  */
 
 /** How far round the box of a stroke it looks, in widths of its brush. */
@@ -40,7 +41,9 @@ const EDGE = 0.01;
 const UNLIKE = 1;
 /** What a border costs where there is no edge. */
 const BORDER = 12;
-/** A cell with this much of it painted is as the brush says. */
+/** The colors under the brush's rim count so much of those under its middle: it may be over the edge. */
+const RIM = 0.3;
+/** A cell with this much of it under the brush is as it says. */
 const PAINTED = 0.3;
 /** What isn't selected by a stroke of the other kind counts as so much of the rest. */
 const TOLD = 0.5;
@@ -83,8 +86,12 @@ export function tilesOf(seen: SeenPicture, stroke: SpreadStroke) {
     : null;
 }
 
-/** How much of each cell a stroke went over, in pixels of the copy. */
-function coverOf(ground: Ground, stroke: SpreadStroke): Float32Array | null {
+/** How much of each cell `part` of a stroke's width went over, in pixels of the copy. */
+function coverOf(
+  ground: Ground,
+  stroke: SpreadStroke,
+  part: number,
+): Float32Array | null {
   const { grain, span, seen, count } = ground;
   const box = strokeSpan(stroke, seen.pixels);
   if (!box) return null;
@@ -97,7 +104,7 @@ function coverOf(ground: Ground, stroke: SpreadStroke): Float32Array | null {
   const [wide, high] = [on.right - on.left, on.bottom - on.top];
   if (wide <= 0 || high <= 0) return null;
   const marks = new Uint8Array(wide * high);
-  markStroke(stroke, seen.pixels, grain.pixel, on, marks);
+  markStroke(stroke, seen.pixels, grain.pixel, on, marks, { part });
   const cover = new Float32Array(count);
   for (const { tile, from, left, top } of ground.each()) {
     // The tile's corner among the marks.
@@ -291,7 +298,7 @@ export class Spread {
     const same = kept?.ground === ground ? kept : null;
     const told = new Uint8Array(ground.count);
     for (const stroke of before) {
-      const cover = coverOf(ground, stroke);
+      const cover = coverOf(ground, stroke, CORE);
       if (!cover) continue;
       const held = heldOf(cover, ground);
       for (let i = 0; i < held.length; i++) {
@@ -331,11 +338,13 @@ export class Spread {
     if (!at) return null;
     const { look } = at;
     const ground = this.seen.ground(at.grain, at.tiles);
-    const cover = coverOf(ground, stroke);
-    if (!cover) return null;
+    const cover = coverOf(ground, stroke, CORE);
+    const brushed = coverOf(ground, stroke, 1);
+    if (!cover || !brushed) return null;
     const { count, size, a, b, length, strength } = ground;
     const { palette, selected, told, edge } = this.on(ground, mask, before);
     const held = heldOf(cover, ground);
+    const under = heldOf(brushed, ground);
     const erase = !!stroke.erase;
     // What it may take: what isn't selected; taking away, what is.
     const mayTake = (i: number) => !!selected[i] === erase;
@@ -346,8 +355,9 @@ export class Spread {
     let against = 0;
     const other = erase ? 1 : 2;
     for (let i = 0; i < count; i++) {
-      if (held[i]) mine[i] = cover[i];
-      else if (mayTake(i)) {
+      mine[i] = held[i] ? brushed[i] : RIM * brushed[i];
+      if (held[i]) continue;
+      if (mayTake(i) && !under[i]) {
         rest[i] = size[i];
         all += size[i];
       }

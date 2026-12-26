@@ -18,6 +18,7 @@ import { useEffect, useId } from 'react';
 
 import { setFillBy, useFillBy } from '../../../shared/model/area-work';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { eraseGathered } from '../model/erase';
@@ -34,12 +35,10 @@ import {
   PaintOrBack,
   PenChips,
   RetouchAimLine,
-  SizeLine,
   SpotsLines,
   ToolMenu,
   ToolSwitch,
 } from './parts';
-import { PhoneSize } from './phone-size';
 
 const BY: { fill: EraseBy; name: string }[] = [
   { fill: 'model', name: msg('Remove model') },
@@ -148,7 +147,7 @@ export function EraseOptions({ photoId }: { photoId: string }) {
         </HelpTip>
       </div>
       <PaintOrBack tool={ERASE} paints={t('Erase')} />
-      <SizeLine photo={photo} tool={ERASE} />
+      <BrushSizeLine frame={layerFrame(photo)} tool={ERASE} />
       <fieldset
         aria-label={t('Fill with')}
         className="m-0 flex min-w-0 gap-1 border-0 p-0"
@@ -234,7 +233,7 @@ export function EraseRow({ photoId }: { photoId: string }) {
   return (
     <>
       <ToolMenu photoId={photoId} tool={ERASE} />
-      <PhoneSize photo={photo} tool={ERASE} />
+      <BrushSizeRow frame={layerFrame(photo)} tool={ERASE} />
       {gathering ? (
         <BarTile
           label={t('Start over')}

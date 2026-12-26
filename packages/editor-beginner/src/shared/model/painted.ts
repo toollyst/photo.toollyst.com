@@ -13,6 +13,8 @@ export type Painted = {
   what: Paint;
   /** The picture's, in its pixels. */
   size: Size;
+  /** Which it is, where that is known without reading all `what` says. */
+  name?: string;
 };
 
 export const usePainted = create<{ now: Painted | null }>(() => ({

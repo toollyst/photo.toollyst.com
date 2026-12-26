@@ -42,6 +42,7 @@ import { create } from 'zustand';
 
 import { REFINE_TOOL, TRANSFORM_TOOL } from '../../../shared/model/edge-look';
 import { useValuePress } from '../../../shared/model/value-press';
+import { OBJECT_BRUSH, QUICK_TOOL, useObjectDrag } from './rub';
 
 /*
  * The mask tool: the mask of the layer selected, painted on and put together
@@ -212,6 +213,12 @@ function isOwn(id: string): boolean {
     : id !== TRANSFORM_TOOL;
 }
 
+/** Whether a tool stays in hand once what it made is in the mask: a brush goes on, stroke by stroke. */
+const goesOn = (id: string) =>
+  id === MASK_TOOL ||
+  id === QUICK_TOOL ||
+  (id === OBJECT_BRUSH && useObjectDrag.getState().paints);
+
 /**
  * Goes along with what is in hand on a photo while the editor is open on
  * it: a tool that selects gives the mask tool back once its part is in, or
@@ -241,7 +248,7 @@ export function startMaskSession(photoId: string): () => void {
       lastOf.set(photoId, now.id);
       if (was?.photoId === photoId && now.put !== was.put) {
         // Its part is in: the tool that made it is done.
-        if (heldTool(photoId) !== MASK_TOOL) takeTool(photoId, MASK_TOOL);
+        if (!goesOn(heldTool(photoId))) takeTool(photoId, MASK_TOOL);
         touchMask();
       }
     }),

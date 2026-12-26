@@ -39,14 +39,8 @@ import {
 import { useId, useRef } from 'react';
 import { toolsIn } from '../../../shared/lib/tool-order';
 import { useFitting } from '../../../shared/lib/use-fitting';
-import {
-  brushFromSlider,
-  brushToSlider,
-  PX_BRUSH,
-  setPxBrush,
-  usePxBrush,
-} from '../../../shared/model/px-brush';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { RETOUCH_KEYS } from '../lib/keys';
 import { setRetouchAim, useRetouchAim, useRetouchOn } from '../model/aim';
@@ -314,31 +308,6 @@ export function PaintOrBack({
   );
 }
 
-const shortOf = (photo: Photo) => {
-  const { width, height } = layerFrame(photo);
-  return Math.min(width, height);
-};
-
-/** The brush's size, in the photo's pixels. */
-export function SizeLine({ photo, tool }: { photo: Photo; tool: BrushTool }) {
-  const t = useT();
-  const id = useId();
-  const size = usePxBrush(tool, shortOf(photo));
-  return (
-    <ValueLine
-      id={id}
-      name={t('Brush size')}
-      value={size}
-      unit="px"
-      least={PX_BRUSH.min}
-      most={PX_BRUSH.max}
-      toSlider={brushToSlider}
-      fromSlider={brushFromSlider}
-      onChange={(next) => setPxBrush(tool, next)}
-    />
-  );
-}
-
 /** A 0–100 value of a brush. */
 function ShareLine({
   tool,
@@ -373,7 +342,7 @@ export function BrushLines({ photo, tool }: { photo: Photo; tool: PaintTool }) {
   const t = useT();
   return (
     <div className="grid grid-cols-1">
-      <SizeLine photo={photo} tool={tool} />
+      <BrushSizeLine frame={layerFrame(photo)} tool={tool} />
       <ShareLine tool={tool} of="soft" name={t('Softness')} least={0} />
       <ShareLine
         tool={tool}

@@ -8,6 +8,7 @@ import type { EdgeView } from './edge';
 import type { PhotoNoise } from './edging/noise';
 import type { ObjectAnswers, strokeAsk } from './objects';
 import type { People, PeopleFound } from './people';
+import type { SpreadStroke } from './spread/strokes';
 
 /*
  * What a picture says of a place on it before anything is selected there:
@@ -110,6 +111,22 @@ export type Paint =
       y: number;
       tolerance: number;
       contiguous: boolean;
+    }
+  /**
+   * What a stroke rubbed over the picture selects, or takes away
+   * (`selection/spread`), of its pixels: on what is selected before it,
+   * `under` (a mask kept, `keepAnswer`; null, nothing) with `before` painted
+   * on that. `name` says which `under` and `before` those are, `under`'s
+   * first, a space after it. `rough`: as soon as it can be, on the copy it
+   * is found on.
+   */
+  | {
+      kind: 'spread';
+      name: string;
+      under: number | null;
+      before: readonly SpreadStroke[];
+      stroke: SpreadStroke;
+      rough?: boolean;
     }
   /**
    * A layer's mask: a color over what it hides (`of: 'hidden'`) or over what

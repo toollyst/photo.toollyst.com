@@ -32,6 +32,7 @@ export {
   refineEdge,
   strokeEdge,
 } from './lib/refine';
+export { brushSelection, strokeGround } from './model/brushed';
 export {
   invertByHand,
   pushSelection,

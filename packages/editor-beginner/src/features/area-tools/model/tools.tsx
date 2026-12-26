@@ -16,6 +16,7 @@ import {
   LassoIcon,
   MagnetIcon,
   MountainIcon,
+  PaintbrushVerticalIcon,
   PentagonIcon,
   ScalingIcon,
   SquareDashedIcon,
@@ -38,6 +39,8 @@ import { MaskStage } from '../ui/mask-stage';
 import { OutlineStage } from '../ui/outline-stage';
 import { RefineOptions, RefineRow, RefineRowEnd } from '../ui/refine-options';
 import { RefineStage } from '../ui/refine-stage';
+import { ObjectBrushRow, RubOptions, RubRow } from '../ui/rub-options';
+import { ObjectBrushStage, RubStage } from '../ui/rub-stage';
 import { ShapeStage } from '../ui/shape-stage';
 import { TransformOptions, TransformRow } from '../ui/transform-options';
 import { TransformStage } from '../ui/transform-stage';
@@ -47,6 +50,7 @@ import {
   keepsMaskHeld,
   takeMask,
 } from './mask-tool';
+import { QUICK_TOOL, useObjectDrag } from './rub';
 import { canClose, closeOutline } from './select';
 
 /**
@@ -78,6 +82,28 @@ const areaTool = (
   onTake: showPhoto,
 });
 
+type Finds = { photoId: string; thing: ReadThing };
+
+/** Whether a tool that finds is brushed over what it finds. */
+const useBrushes = (thing: ReadThing) =>
+  useObjectDrag((s) => s.paints) && thing === 'object';
+
+function Finds({ photoId, thing }: Finds) {
+  return useBrushes(thing) ? (
+    <ObjectBrushStage photoId={photoId} />
+  ) : (
+    <FindStage photoId={photoId} thing={thing} />
+  );
+}
+
+function FindRow({ photoId, thing }: Finds) {
+  return useBrushes(thing) ? (
+    <ObjectBrushRow photoId={photoId} />
+  ) : (
+    <AreaRow photoId={photoId} />
+  );
+}
+
 /** One that finds what is pressed; its id is its feature's. */
 const findTool = (
   thing: ReadThing,
@@ -89,9 +115,9 @@ const findTool = (
   on: 'photo',
   finds: true,
   Options: ({ photoId }) => <FinderOptions photoId={photoId} thing={thing} />,
-  Row: AreaRow,
+  Row: ({ photoId }) => <FindRow photoId={photoId} thing={thing} />,
   RowEnd: AreaWorksButton,
-  Stage: ({ photoId }) => <FindStage photoId={photoId} thing={thing} />,
+  Stage: ({ photoId }) => <Finds photoId={photoId} thing={thing} />,
   onTake: showPhoto,
 });
 
@@ -143,6 +169,20 @@ export const AREA_TOOLS: readonly HeldTool[] = [
     icon: MagnetIcon,
     keys: [],
   }),
+  {
+    id: QUICK_TOOL,
+    name: msg('Quick selection'),
+    icon: PaintbrushVerticalIcon,
+    keys: ['w'],
+    kind: 'held',
+    group: 'area',
+    on: 'photo',
+    Options: RubOptions,
+    Row: RubRow,
+    RowEnd: AreaWorksButton,
+    Stage: RubStage,
+    onTake: showPhoto,
+  },
   findTool('people', {
     id: 'select-people',
     name: msg('People'),

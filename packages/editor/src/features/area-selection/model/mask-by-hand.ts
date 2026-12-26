@@ -326,21 +326,34 @@ const isLooking = (photoId: string) => {
   );
 };
 
+/** How a part is put in the mask held. */
+type PutHow = {
+  /** In place of what the mask says. */
+  op?: AreaOp;
+  /** In place of one more part, by the photo as it is by then; null: one more. */
+  instead?: (photo: Photo) => Promise<Flow<string>> | null;
+};
+
 /** Finds something for the mask held, and puts it in as one part. True once it is. */
 export async function findMaskPart(
   photoId: string,
   thing: Thing,
   shape: AreaShape | ((photo: Photo) => Promise<AreaShape | null>),
+  how: PutHow = {},
 ): Promise<boolean> {
   const hold = maskHeld(photoId);
   const photo = photoOf(photoId);
   if (!hold || !photo || isHeld(photo, hold.id)) return false;
-  const { taken, op } = hold;
+  const { taken } = hold;
+  const op = how.op ?? hold.op;
   const before = isLooking(photoId) ? sought.get(photoId) : undefined;
   const made = (async () => {
     await before;
     const now = maskHeld(photoId);
-    return now?.taken === taken && findPart(photoId, now.id, op, thing, shape);
+    return (
+      now?.taken === taken &&
+      findPart(photoId, now.id, thing, shape, { ...how, op })
+    );
   })();
   sought.set(
     photoId,
@@ -352,15 +365,17 @@ export async function findMaskPart(
 async function findPart(
   photoId: string,
   id: string,
-  op: AreaOp,
   thing: Thing,
   shape: AreaShape | ((photo: Photo) => Promise<AreaShape | null>),
+  { op, instead }: PutHow & { op: AreaOp },
 ): Promise<boolean> {
   let asked: AreaShape | null = typeof shape === 'function' ? null : shape;
   const made = await findFlow(
     photoId,
     thing,
     async (now): Promise<Flow<string>> => {
+      const other = instead?.(now);
+      if (other) return other;
       if (typeof shape === 'function') asked = await shape(now);
       if (!asked) return { problem: 'empty' };
       const lookIn = lookInOf(now, id) ?? undefined;

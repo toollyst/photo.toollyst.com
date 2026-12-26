@@ -7,6 +7,12 @@ import type { QuickStroke } from '../quick';
 /** A brush stroke that selects, or takes away. */
 export type SpreadStroke = QuickStroke & { erase?: boolean };
 
+/**
+ * The middle of a brush, of its width, says what is the thing, and is taken
+ * whatever is under it: a hand strays over the edge with its rim.
+ */
+export const CORE = 0.5;
+
 /** Whole cells of a grid, `right` and `bottom` not in it. */
 export type Span = { left: number; top: number; right: number; bottom: number };
 

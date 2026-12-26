@@ -10,17 +10,30 @@ export const PX_BRUSH = { min: 1, max: 5000 } as const;
 
 const useSizes = create<Record<string, number>>(() => ({}));
 
-/** A tool's brush on a photo so many pixels on its shorter side: three hundredths of that until it is set: wider, a stroke along hair in the dark is in its shade too. */
-const sizeOf = (set: number | undefined, short: number) =>
+/** What a brush is at first, as a share of the photo's shorter side: wider, a stroke along hair in the dark is in its shade too. */
+const FIRST = 0.03;
+/** The same of the tools that begin with another. */
+const firsts = new Map<string, number>();
+
+/** Has a tool's brush begin as another share of the photo's shorter side. */
+export const beginBrushAt = (tool: string, share: number) =>
+  firsts.set(tool, share);
+
+/** A tool's brush on a photo so many pixels on its shorter side. */
+const sizeOf = (tool: string, set: number | undefined, short: number) =>
   set ??
-  Math.min(PX_BRUSH.max, Math.max(PX_BRUSH.min, Math.round(short * 0.03)));
+  Math.min(
+    PX_BRUSH.max,
+    Math.max(PX_BRUSH.min, Math.round(short * (firsts.get(tool) ?? FIRST))),
+  );
 
 export const pxBrush = (tool: string, short: number) =>
-  sizeOf(useSizes.getState()[tool], short);
+  sizeOf(tool, useSizes.getState()[tool], short);
 
 /** `pxBrush` while rendering. */
 export const usePxBrush = (tool: string, short: number) =>
   sizeOf(
+    tool,
     useSizes((s) => s[tool]),
     short,
   );

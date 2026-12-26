@@ -636,6 +636,16 @@ export const editorBeginner: Messages = {
   'Before refining, while held': '누르는 동안 다듬기 전',
   'Edge before, while held': '누르는 동안 전의 가장자리',
   'What the brush does': '붓이 하는 일',
+  'Quick selection': '빠른 선택',
+  'Run out to the edges': '가장자리까지 번짐',
+  'How the brush selects': '붓이 고르는 방법',
+  'Rub over a thing: all of it is taken, up to its edges. Rub on for what is missing, and hold ⌥ to take away.':
+    '물건 위를 문지르면 가장자리까지 통째로 골라집니다. 빠진 곳은 더 문지르고, ⌥를 누르면 뺍니다.',
+  'A smaller brush sees smaller things. Off, only what you paint is selected.':
+    '붓이 작을수록 작은 것을 봅니다. 끄면 칠한 곳만 골라집니다.',
+  'When you drag': '끌면',
+  'Box {{object}}': '상자',
+  'Paint {{object}}': '칠하기',
   'Find the edge again': '다시 찾기',
   'Put the first edge back': '되돌리기',
   'Finding the edge under strokes: {found} of {count}':

@@ -3,6 +3,7 @@ import { drawGrid } from '../render/area';
 import { paintStrokes } from '../render/mask-shapes';
 import { colorMask } from '../render/select-color';
 import {
+  type MaskAnswer,
   type Paint,
   type PaintedAnswer,
   type PaintJob,
@@ -22,8 +23,10 @@ import {
 import { answerOf } from '../selection/objects';
 import { paintOf, seenMask } from '../selection/painted';
 import { peopleMask } from '../selection/people';
+import type { SpreadStroke } from '../selection/spread/strokes';
 import type { EdgePaintJob, Edging } from './edging';
 import { afterFrame } from './marching';
+import { Rubbing } from './rubbing';
 
 /*
  * Selection worker only. What a press would select, painted on the stage's
@@ -69,7 +72,24 @@ class Kept {
   /** The pixels a color picks, written over by the next. */
   private chosen: { of: string; mask: Uint8Array<ArrayBuffer> } | null = null;
 
+  /** Strokes rubbed over it, where it is a picture's pixels. */
+  private rubbing: Rubbing | null = null;
+
   constructor(readonly answer: PaintedAnswer) {}
+
+  /** Bytes the strokes rubbed over it take. */
+  get bytes() {
+    return this.rubbing?.bytes ?? 0;
+  }
+
+  rub(): Rubbing {
+    const { answer } = this;
+    if (answer.kind !== 'pixels') {
+      throw new Error('This is painted from another answer.');
+    }
+    this.rubbing ??= new Rubbing(answer);
+    return this.rubbing;
+  }
 
   private worked(of: string, make: () => Uint8ClampedArray) {
     if (this.grids?.of !== of) this.grids = { of, data: make() };
@@ -274,6 +294,25 @@ export class Painting {
     this.answers.delete(id);
   }
 
+  /** A mask kept, by its number. */
+  private maskOf(id: number | null): MaskAnswer | null {
+    const answer = id === null ? null : this.answers.get(id)?.answer;
+    return answer?.kind === 'mask' ? answer : null;
+  }
+
+  /** Bytes the strokes rubbed over pictures take. */
+  get bytes(): number {
+    let bytes = 0;
+    for (const each of this.answers.values()) bytes += each.bytes;
+    return bytes;
+  }
+
+  /** Makes ready for a stroke that begins there (`Rubbing.ready`). */
+  *ready(id: number, stroke: SpreadStroke): Steps<void> {
+    const kept = this.answers.get(id);
+    if (kept) yield* kept.rub().ready(stroke);
+  }
+
   told(id: number, x: number, y: number): number | null {
     return this.answers.get(id)?.told(x, y) ?? null;
   }
@@ -361,12 +400,11 @@ export class Painting {
       return true;
     }
     const { width, height } = view;
-    const paint = paintOf(
-      kept.seen(what, size, view),
-      view,
-      channelsOf(color),
-      reach,
-    );
+    const seen =
+      what.kind === 'spread'
+        ? kept.rub().seen(what, this.maskOf(what.under), view)
+        : kept.seen(what, size, view);
+    const paint = paintOf(seen, view, channelsOf(color), reach);
     put(canvas, paint, { width, height });
     afterFrame(shown);
     return true;

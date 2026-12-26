@@ -1,19 +1,13 @@
 'use client';
 
-import { msg, usePieces, useT } from '@photo/editor';
+import { layerFrame, msg, usePieces, useT } from '@photo/editor';
 import { HelpTip } from '@photo/ui-fields';
-
 import { BarChip } from '../../../shared/ui/glass';
+import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
 import { usePatches } from '../model/patch';
 import { PATCH, useRetouch } from '../model/settings';
 import { usePhotoOf } from './options';
-import {
-  PaintOrBack,
-  RetouchAimLine,
-  SizeLine,
-  ToolMenu,
-  ToolSwitch,
-} from './parts';
+import { PaintOrBack, RetouchAimLine, ToolMenu, ToolSwitch } from './parts';
 
 const OPS = [
   { op: 'replace', name: msg('New') },
@@ -92,7 +86,7 @@ export function PatchOptions({ photoId }: { photoId: string }) {
       </p>
       <Ops className="min-w-0 flex-1" />
       <PaintOrBack tool={PATCH} paints={t('Go round')} />
-      {back ? <SizeLine photo={photo} tool={PATCH} /> : null}
+      {back ? <BrushSizeLine frame={layerFrame(photo)} tool={PATCH} /> : null}
     </div>
   );
 }

@@ -25,7 +25,6 @@ import {
   ContrastIcon,
   RotateCcwIcon,
   SlidersHorizontalIcon,
-  SquareXIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo } from 'react';
 import { keysOf } from '../../../shared/lib/drag-on-stage';
@@ -33,9 +32,11 @@ import { openOptions, openWorks } from '../../../shared/model/column';
 import { BarTile } from '../../../shared/ui/glass';
 import { FINDERS, pressFind } from '../model/find';
 import { type Fit, setAreaOptions, useAreaTools } from '../model/options';
+import { useObjectDrag } from '../model/rub';
 import { canClose } from '../model/select';
-import { ChangeButtons } from './change-buttons';
+import { ChangeButtons, DeselectTile } from './change-buttons';
 import { FindOptions } from './find-options';
+import { RubButtons } from './rub-options';
 import { FINDS, ToolRows } from './tool-rows';
 
 /** What a tool draws with: a box, or an outline bit by bit. */
@@ -207,10 +208,26 @@ export const FinderOptions = ({
 }) => (
   <div className="grid grid-cols-1 gap-3">
     <ToolRows photoId={photoId} finds={thing} />
-    <ChangeButtons photoId={photoId} />
+    <FinderChange photoId={photoId} thing={thing} />
     <FindOptions photoId={photoId} thing={thing} />
   </div>
 );
+
+/** How what is found changes the selection: a brush adds or takes away, as every brush does. */
+function FinderChange({
+  photoId,
+  thing,
+}: {
+  photoId: string;
+  thing: ReadThing;
+}) {
+  const paints = useObjectDrag((s) => s.paints);
+  return paints && thing === 'object' ? (
+    <RubButtons photoId={photoId} />
+  ) : (
+    <ChangeButtons photoId={photoId} />
+  );
+}
 
 /**
  * The options of one that draws: the ways to select, what the next shape
@@ -284,13 +301,7 @@ export function AreaRow({ photoId }: { photoId: string }) {
         icon={<ContrastIcon className="size-4" />}
         className={tile}
       />
-      <BarTile
-        label={t('Deselect')}
-        disabled={!selected}
-        onClick={() => pressFeature(photoId, 'deselect')}
-        icon={<SquareXIcon className="size-4" />}
-        className={tile}
-      />
+      <DeselectTile photoId={photoId} />
     </>
   );
 }

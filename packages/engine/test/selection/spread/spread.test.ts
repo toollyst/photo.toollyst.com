@@ -136,6 +136,13 @@ describe('a brush that selects to the edges', () => {
     ).toBeGreaterThan(0.98);
   });
 
+  it('takes a thing thinner than the brush, and not what its rim is on', () => {
+    const inStem = (x: number, y: number) => x >= 339 && x < 361 && y > 60;
+    const stem = picture(700, 480, (x, y) => (inStem(x, y) ? RED : SKY));
+    const mask = selected(stem, [line(stem, [351, 180], [351, 330], 40)]);
+    expect(overlap(mask, stem, inStem)).toBeGreaterThan(0.97);
+  });
+
   it('takes away what it is rubbed over with ⌥, up to its edge, and nothing more', () => {
     const band = (x: number, y: number) => inDisc(x, y) && x > 340;
     const parted = picture(700, 480, (x, y) =>

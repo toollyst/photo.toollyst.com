@@ -73,8 +73,10 @@ export function serveSelections(
   /** What is worked out in pieces and still wanted. */
   const wantedYet = new Set<number>();
   let held = 0;
+  /** Counts what was asked to be made ready: the last alone goes on. */
+  let readying = 0;
   const tellEdges = () => {
-    const bytes = edging.bytes + outline.kept();
+    const bytes = edging.bytes + outline.kept() + painting.bytes;
     if (Math.abs(bytes - held) < 1 << 20 && bytes) return;
     held = bytes;
     post({ type: 'edges-hold', bytes });
@@ -310,6 +312,17 @@ export function serveSelections(
         } finally {
           if (!painted) shown(false);
         }
+        if (job.what.kind === 'spread') tellEdges();
+        break;
+      }
+      case 'spread-ready': {
+        const turn = ++readying;
+        taken(
+          painting.ready(request.answer, request.stroke),
+          () => turn === readying,
+        ).then(tellEdges, () => {
+          // Another place is wanted by now.
+        });
         break;
       }
       case 'march':

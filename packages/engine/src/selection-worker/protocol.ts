@@ -3,6 +3,7 @@ import type { PaintedAnswer, PaintJob } from '../selection/answers';
 import type { EdgeView, MaskLevels } from '../selection/edge';
 import type { PhotoNoise } from '../selection/edging/noise';
 import type { SeenAt } from '../selection/edging/seen-at';
+import type { SpreadStroke } from '../selection/spread/strokes';
 import type { EdgePaintJob, EdgeShown } from './edging';
 import type { WireAsk } from './wires';
 
@@ -132,6 +133,8 @@ export type SelectionWorkerRequest =
   | { type: 'forget-answer'; answer: number }
   /** What a kept answer says is at a point (0–1): which person, how far. */
   | { type: 'told'; id: number; answer: number; x: number; y: number }
+  /** Has ready what a stroke that begins there is found by (`Paint`, `spread`), in pieces, unless it is asked of another place meanwhile. */
+  | { type: 'spread-ready'; answer: number; stroke: SpreadStroke }
   /** Two canvases over the photo to paint on, in turn (handed over). */
   | { type: 'paint-canvases'; surface: number; canvases: OffscreenCanvas[] }
   | { type: 'paint-close'; surface: number }
@@ -152,5 +155,5 @@ export type SelectionWorkerMessage =
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /** `drawn`: false when the mask, or the answer, was let go before its turn, and nothing was. */
   | { type: 'shown'; surface: number; turn: number; drawn: boolean }
-  /** Bytes the edges kept take now, with what was worked out of them. */
+  /** Bytes the edges kept take now, with what was worked out of them, and the strokes rubbed over a picture. */
   | { type: 'edges-hold'; bytes: number };

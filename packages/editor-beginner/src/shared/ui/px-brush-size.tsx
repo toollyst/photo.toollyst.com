@@ -1,26 +1,48 @@
 'use client';
 
-import { layerFrame, type Photo, useT } from '@photo/editor';
+import { useT } from '@photo/editor';
+import type { Size } from '@photo/engine';
 import { Slider } from '@photo/ui/components/slider';
-import { useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 
 import {
   brushFromSlider,
   brushToSlider,
+  PX_BRUSH,
   setPxBrush,
   usePxBrush,
-} from '../../../shared/model/px-brush';
-import { arrowStep } from '../../../shared/ui/px-slider';
-import type { BrushTool } from '../model/settings';
+} from '../model/px-brush';
+import { arrowStep, ValueLine } from './px-slider';
+
+const shortOf = ({ width, height }: Size) => Math.min(width, height);
+
+/** A tool's brush size, in the photo's pixels: finer the smaller it is. */
+export function BrushSizeLine({ frame, tool }: { frame: Size; tool: string }) {
+  const t = useT();
+  const id = useId();
+  const size = usePxBrush(tool, shortOf(frame));
+  return (
+    <ValueLine
+      id={id}
+      name={t('Brush size')}
+      value={size}
+      unit="px"
+      least={PX_BRUSH.min}
+      most={PX_BRUSH.max}
+      toSlider={brushToSlider}
+      fromSlider={brushFromSlider}
+      onChange={(next) => setPxBrush(tool, next)}
+    />
+  );
+}
 
 const PLACES = 1000;
 
-/** The brush's size on a phone's row: a slider with its number, as wide whatever that is. */
-export function PhoneSize({ photo, tool }: { photo: Photo; tool: BrushTool }) {
+/** The same on a phone's row: a slider with its number, as wide whatever that is. */
+export function BrushSizeRow({ frame, tool }: { frame: Size; tool: string }) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
-  const { width, height } = layerFrame(photo);
-  const size = usePxBrush(tool, Math.min(width, height));
+  const size = usePxBrush(tool, shortOf(frame));
   useLayoutEffect(() => {
     root.current
       ?.querySelector('[data-slot="slider"] input')

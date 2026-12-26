@@ -230,6 +230,7 @@ export {
   brushArea,
   brushFlow,
   type SelectBrush,
+  strokeGround,
 } from './brushed-area';
 export {
   type BrushPreset,
