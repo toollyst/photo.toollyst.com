@@ -14,6 +14,7 @@ import { getTool } from '@photo/engine-tools';
 import { placedBox } from './align';
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
 import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
+import { followed } from './followed';
 import { placeBox } from './linked-mask';
 import { CUTOUT_TOOL } from './mask-parts';
 import { ownKeys, sentStep } from './mask-sent';
@@ -22,6 +23,7 @@ import { maskOf, ownEnd } from './own-steps';
 import { goesOnPhotoSide, photoSideIndex } from './photo-side';
 import {
   BOARD_TOOL,
+  correctedAs,
   groupChain,
   groupSpan,
   groupSteps,
@@ -524,6 +526,8 @@ export function duplicate(
     if (step.toolId === BOARD_TOOL && step.groupId) {
       return duplicate(photo, { kind: 'group', groupId: step.groupId });
     }
+    const whole = correctedAs(photo, step);
+    if (whole) return duplicate(photo, { kind: 'group', groupId: whole });
     // The photo has one of its own on its side: a second is laid over it.
     const { groupId, photoSide: _side, ...rest } = structuredClone(step);
     const id = crypto.randomUUID();
@@ -849,7 +853,11 @@ export function updateStepValues(
   );
   return {
     label: `${toolName(step.toolId)} settings`,
-    steps: photo.steps.map((s) => (s.id === stepId ? next : s)),
+    steps: followed(
+      photo,
+      photo.steps.map((s) => (s.id === stepId ? next : s)),
+      frame,
+    ),
     selection: photo.selection,
     key: `values:${stepId}`,
     live: true,
@@ -943,8 +951,12 @@ export function editStepProp(
   if (!step || !tool) return null;
   return {
     label: `${tool.name} settings`,
-    steps: photo.steps.map((s) =>
-      s.id === stepId ? setProp(s, path, value, options.frame) : s,
+    steps: followed(
+      photo,
+      photo.steps.map((s) =>
+        s.id === stepId ? setProp(s, path, value, options.frame) : s,
+      ),
+      options.frame,
     ),
     selection: photo.selection,
     key: options.separate ? undefined : `prop:${stepId}:${path}`,
@@ -1023,22 +1035,26 @@ export function editStepProps(
   if (!step || !tool || !edits.length) return null;
   return {
     label: `${tool.name} settings`,
-    steps: photo.steps.map((s) => {
-      if (s.id !== stepId) return s;
-      // A mask set in the same edit is where it is meant to be.
-      const masked = new Set(
-        edits
-          .filter(([path]) => /^[^.]+\.mask/.test(path))
-          .map(([path]) => path.split('.')[0]),
-      );
-      let next = s;
-      for (const [path, value] of edits) {
-        next = masked.has(path.split('.')[0])
-          ? { ...next, ...editRequest(tool, next, path, value) }
-          : setProp(next, path, value, frame);
-      }
-      return next;
-    }),
+    steps: followed(
+      photo,
+      photo.steps.map((s) => {
+        if (s.id !== stepId) return s;
+        // A mask set in the same edit is where it is meant to be.
+        const masked = new Set(
+          edits
+            .filter(([path]) => /^[^.]+\.mask/.test(path))
+            .map(([path]) => path.split('.')[0]),
+        );
+        let next = s;
+        for (const [path, value] of edits) {
+          next = masked.has(path.split('.')[0])
+            ? { ...next, ...editRequest(tool, next, path, value) }
+            : setProp(next, path, value, frame);
+        }
+        return next;
+      }),
+      frame,
+    ),
     selection: photo.selection,
     key: `props:${stepId}:${edits.map(([path]) => path).join(',')}`,
     live: true,
@@ -1092,10 +1108,12 @@ export function moveStep(
   return { label, steps, selection: photo.selection, result: undefined };
 }
 
-/** Removes the step at `index`. The selection moves to the step before it. */
+/** Removes the step at `index`, what corrects it alone with it. The selection moves to the step before it. */
 export function removeStep(photo: PhotoDocument, index: number): Edit | null {
   const step = photo.steps[index];
   if (!step) return null;
+  const whole = correctedAs(photo, step);
+  if (whole) return removeGroup(photo, whole);
   const steps = photo.steps.filter((_, i) => i !== index);
   const previous = steps[index - 1];
   const wasSelected =

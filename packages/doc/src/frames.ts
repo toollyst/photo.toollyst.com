@@ -1,5 +1,6 @@
 import { FULL_PLACEMENT, getLayerSpec, layerKindOf } from '@photo/engine';
 
+import { clippedBy } from './clip';
 import type { PhotoDocument } from './document';
 import { chained, type Edit } from './edit';
 import { editStepProps, groupIntoBoard, insertStep } from './edits';
@@ -40,10 +41,7 @@ export function frameOf(photo: PhotoDocument, id: string): FrameParts | null {
   );
   const [frame, ...fills] = own;
   if (!frame || frame.enabled || !shapes(frame.toolId)) return null;
-  const clipped = fills.every(
-    (step) =>
-      step.values.mask === 'layer' && step.values.maskLayer === frame.id,
-  );
+  const clipped = fills.every((step) => clippedBy(photo, step.id) === frame.id);
   return clipped
     ? { groupId, frameId: frame.id, fills: fills.map((step) => step.id) }
     : null;

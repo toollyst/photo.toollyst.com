@@ -7,6 +7,15 @@ import {
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import type { Edit } from './edit';
+import {
+  type MaskNow,
+  type MaskRow,
+  maskedValues,
+  maskNow,
+  maskRows,
+  withoutRow,
+  withPart,
+} from './mask-parts';
 import { BOARD_TOOL, groupWithin, inGroup } from './read';
 
 /*
@@ -52,16 +61,48 @@ export function clipSourceId(
   return photo.groups[id]?.board ? id : null;
 }
 
-/** What a layer is clipped by (its id as `clipSourceId` gives it), if anything. */
+/** The parts of a mask that keep it inside another layer: what it is only shown in, by that layer's shape. */
+const clipRows = (mask: MaskNow): MaskRow[] =>
+  maskRows(mask).filter(
+    ({ op, role, shape, outside }, index) =>
+      role === 'part' &&
+      shape.kind === 'layer' &&
+      !outside &&
+      (op === 'intersect' || (op === 'add' && index === 0)),
+  );
+
+/** The mask a step's values say, when it can be clipped by one of its parts. */
+const maskWithClip = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  step: Step,
+): MaskNow | null => {
+  if (step.values.mask !== 'area') return null;
+  const mask = maskNow(photo, step.id);
+  return mask && mask !== 'brightness' ? mask : null;
+};
+
+/** What the step's mask is clipped by, by its shape or its brightness: the id it names. */
+function clipNamed(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  step: Step,
+): string | null {
+  const { mask, maskLayer } = step.values;
+  if (mask === 'layer') {
+    return typeof maskLayer === 'string' && maskLayer ? maskLayer : null;
+  }
+  const area = maskWithClip(photo, step);
+  const shape = area && clipRows(area).at(-1)?.shape;
+  return shape?.kind === 'layer' ? shape.id : null;
+}
+
+/** What a layer is clipped by (its id as `clipSourceId` gives it), if anything: all of its mask, or a part it is kept inside of. */
 export function clippedBy(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   id: string,
 ): string | null {
   const step = maskStepOf(photo, id);
-  const by = step?.values.maskLayer;
-  return step?.values.mask === 'layer' && typeof by === 'string' && by
-    ? (clipSourceId(photo, by) ?? by)
-    : null;
+  const by = step && clipNamed(photo, step);
+  return by ? (clipSourceId(photo, by) ?? by) : null;
 }
 
 /** The layers (mask steps' ids) clipped by `id`. */
@@ -73,12 +114,8 @@ export function clippedLayers(
   if (!source) return [];
   return photo.steps
     .filter((step) => {
-      const by = step.values.maskLayer;
-      return (
-        step.values.mask === 'layer' &&
-        typeof by === 'string' &&
-        clipSourceId(photo, by) === source
-      );
+      const by = clipNamed(photo, step);
+      return by !== null && clipSourceId(photo, by) === source;
     })
     .map((step) => step.id);
 }
@@ -93,15 +130,53 @@ const within = (
 const withValues = (steps: Step[], changed: Map<string, FormValues>) =>
   steps.map((step) => {
     const values = changed.get(step.id);
-    return values ? { ...step, values: { ...step.values, ...values } } : step;
+    return values ? { ...step, values } : step;
   });
+
+/** A step's values once it shows only where `source` draws: what its mask was stays, over it. */
+function clippedValues(
+  photo: PhotoDocument,
+  step: Step,
+  source: string,
+  brightness: boolean,
+): FormValues | null {
+  const own = maskNow(photo, step.id);
+  const mask = own && own !== 'brightness' ? own : null;
+  // What it was clipped by before goes; the rest of its mask is kept.
+  const rest = mask && withoutClip(mask);
+  if (brightness || !rest || rest.is !== 'parts') {
+    // A brightness says all of how much shows: with a mask, there's no saying both.
+    if (brightness && rest?.is === 'parts') return null;
+    const { maskOff: _, ...values } = step.values;
+    return {
+      ...values,
+      mask: 'layer',
+      maskLayer: source,
+      maskLuminance: brightness,
+      maskFeather: 0,
+      maskInvert: false,
+    };
+  }
+  return maskedValues(
+    step,
+    withPart(rest, 'intersect', { kind: 'layer', id: source }),
+  );
+}
+
+/** A mask without what keeps it inside another layer. */
+const withoutClip = (mask: MaskNow): MaskNow =>
+  clipRows(mask).reduceRight(
+    (now: MaskNow, row) => withoutRow(now, row) ?? now,
+    mask,
+  );
 
 /**
  * Clips layers `ids` (steps, or layers' group ids) by `by`: each shows only
- * where `by` draws, with a hard edge. `hide` hides `by`, as an Illustrator
- * clip group's path draws nothing. Layers that can't hold a mask (a tool's
- * step), `by` itself and what is on `by` are left out. One undo; the result
- * is the ids of the steps now clipped. Null when nothing changed.
+ * where `by` draws, with a hard edge, and only where its own mask lets it.
+ * `hide` hides `by`, as an Illustrator clip group's path draws nothing.
+ * Layers that can't hold a mask (a tool's step), `by` itself and what is on
+ * `by` are left out; so is one with a mask for `brightness`. One undo; the
+ * result is the ids of the steps now clipped. Null when nothing changed.
  */
 export function clipTo(
   photo: PhotoDocument,
@@ -130,17 +205,13 @@ export function clipTo(
     }
     if (
       clippedBy(photo, step.id) === source &&
-      (step.values.maskLuminance === true) === brightness
+      (step.values.mask === 'layer' && step.values.maskLuminance === true) ===
+        brightness
     ) {
       continue;
     }
-    changed.set(step.id, {
-      mask: 'layer',
-      maskLayer: source,
-      maskLuminance: brightness,
-      maskFeather: 0,
-      maskInvert: false,
-    });
+    const values = clippedValues(photo, step, source, brightness);
+    if (values) changed.set(step.id, values);
   }
   const group = photo.groups[source];
   const own = photo.steps.find((step) => step.id === source);
@@ -182,8 +253,9 @@ const clipSourceStepOn = (
 /**
  * Releases clipping masks: of layers `ids` that are clipped, and of every
  * layer clipped by one of `ids`. They show again wherever they draw; a
- * hidden layer they were clipped by stays hidden. One undo; the result is
- * the ids of the steps released. Null when none was clipped.
+ * hidden layer they were clipped by stays hidden, and what else their masks
+ * hide too. One undo; the result is the ids of the steps released. Null when
+ * none was clipped.
  */
 export function releaseClip(
   photo: PhotoDocument,
@@ -192,17 +264,23 @@ export function releaseClip(
   const released = new Set<string>();
   for (const id of ids) {
     const step = maskStepOf(photo, id);
-    if (step?.values.mask === 'layer') released.add(step.id);
+    if (step && clipNamed(photo, step)) released.add(step.id);
     for (const clipped of clippedLayers(photo, id)) released.add(clipped);
   }
   if (!released.size) return null;
   const off = { mask: 'none', maskLayer: '', maskLuminance: false };
   return {
     label: 'Release clipping mask',
-    steps: withValues(
-      photo.steps,
-      new Map([...released].map((id) => [id, off])),
-    ),
+    steps: photo.steps.map((step) => {
+      if (!released.has(step.id)) return step;
+      const mask = maskWithClip(photo, step);
+      return {
+        ...step,
+        values: mask
+          ? maskedValues(step, withoutClip(mask))
+          : { ...step.values, ...off },
+      };
+    }),
     selection: photo.selection,
     result: [...released],
   };

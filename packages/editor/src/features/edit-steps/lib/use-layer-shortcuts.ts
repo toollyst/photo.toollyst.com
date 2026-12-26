@@ -1,3 +1,4 @@
+import { correctedAs } from '@photo/doc';
 import { useEffect } from 'react';
 
 import { BOARD_TOOL, type Photo, usePhotoStore } from '../../../entities/photo';
@@ -74,12 +75,13 @@ function selected(photo: Photo) {
       : -1;
   const step = photo.steps[index];
   // A layer's own step stands for the layer: actions take the whole group.
+  // So does a thing for what corrects it alone.
   const groupId =
     selection.kind === 'group'
       ? selection.groupId
       : step?.toolId === BOARD_TOOL
         ? step.groupId
-        : undefined;
+        : ((step && correctedAs(photo, step)) ?? undefined);
   return { selection, index, step, groupId };
 }
 

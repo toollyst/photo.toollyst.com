@@ -123,6 +123,9 @@ export const history: Messages = {
   'Refine mask edge': '마스크 가장자리 다듬기',
   'Change mask': '마스크 변경',
   'Remove from mask': '마스크에서 삭제',
+  'Find mask again': '마스크 다시 찾기',
+  'Correct one layer only': '한 레이어만 보정',
+  'Correct all layers under it': '아래 전체 보정',
   'Make opacity mask': '불투명 마스크 만들기',
   'Create clipping mask': '클리핑 마스크 만들기',
 

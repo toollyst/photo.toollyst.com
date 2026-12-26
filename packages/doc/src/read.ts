@@ -3,6 +3,7 @@ import type { Zone } from '@photo/engine-tools';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { isGrayedOut } from './own-steps';
 import { photoSideRank, placedCanvas } from './photo-side';
+import { isThingStep } from './thing-step';
 import { stepZone } from './zone';
 
 export { stepZone } from './zone';
@@ -277,19 +278,56 @@ export function selectedBoard(photo: PhotoDocument): StepGroup | undefined {
   );
 }
 
-/** The only thing on a layer, if it holds just one (and no layer in it). */
+/**
+ * The only thing on a layer, if it holds just one: alone, or with nothing
+ * but corrections of it (an adjustment put on that layer alone, a blur on a
+ * layer of its own in it).
+ */
 export function onlyThingOn(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   groupId: string,
 ): Step | undefined {
+  const inside = Object.values(photo.groups).filter(
+    (group) => group.parent === groupId,
+  );
   const on = photo.steps.filter(
     (step) => step.groupId === groupId && step.toolId !== BOARD_TOOL,
   );
-  const holdsLayers = Object.values(photo.groups).some(
-    (group) => group.parent === groupId,
-  );
-  return on.length === 1 && !holdsLayers ? on[0] : undefined;
+  if (on.length === 1 && !inside.length) return on[0];
+  const group = photo.groups[groupId];
+  if (group?.adjusts || group?.passThrough) return undefined;
+  if (!inside.every((each) => each.adjusts)) return undefined;
+  const things = on.filter(isThingStep);
+  return things.length === 1 ? things[0] : undefined;
 }
+
+/** The corrections of the only thing on a layer (`onlyThingOn`), in their order: a step, or a layer in it by its own step. */
+export function correctionsOn(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  groupId: string,
+): Step[] {
+  const thing = onlyThingOn(photo, groupId);
+  if (!thing) return [];
+  return photo.steps.filter(
+    (step) =>
+      step !== thing &&
+      ((step.groupId === groupId && step.toolId !== BOARD_TOOL) ||
+        (step.toolId === BOARD_TOOL &&
+          !!step.groupId &&
+          photo.groups[step.groupId]?.parent === groupId)),
+  );
+}
+
+/** The layer a thing and its corrections are, when it is the only thing on it and has some: they are taken away, copied and moved up and down with it. */
+export const correctedAs = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  { id, groupId }: Pick<Step, 'id' | 'groupId'>,
+): string | null =>
+  groupId &&
+  onlyThingOn(photo, groupId)?.id === id &&
+  correctionsOn(photo, groupId).length > 0
+    ? groupId
+    : null;
 
 /**
  * What is selected, as people see it: a step (a text, a shape, an effect…),

@@ -17,6 +17,7 @@ import { placedBox, placedOf } from './align';
 import type { PhotoDocument } from './document';
 import { chained, type Edit } from './edit';
 import { duplicate } from './edits';
+import { followed } from './followed';
 import { placeBox } from './linked-mask';
 import { BOARD_TOOL } from './read';
 import {
@@ -120,10 +121,14 @@ export function transformEach(
   if (!moved.size) return null;
   return {
     label: 'Transform each',
-    steps: photo.steps.map((step) => {
-      const change = moved.get(step.id);
-      return change ? placeBox(step, ...change, size) : step;
-    }),
+    steps: followed(
+      photo,
+      photo.steps.map((step) => {
+        const change = moved.get(step.id);
+        return change ? placeBox(step, ...change, size) : step;
+      }),
+      size,
+    ),
     selection: photo.selection,
     result: undefined,
   };

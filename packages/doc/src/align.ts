@@ -3,6 +3,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { followed } from './followed';
 import { drawnPlacement, type PictureAspect } from './layout';
 import { placeBox } from './linked-mask';
 import { inGroup, isStepLocked } from './read';
@@ -252,24 +253,27 @@ export function alignSteps(
   const drawnOf = new Map(items.map(({ step, box }) => [step.id, box]));
   return {
     label: LABELS[how],
-    steps: photo.steps.map((step) => {
-      const next = moved.get(step.id);
-      const path = paths.get(step.id);
-      const tool = getTool(step.toolId);
-      const from = stored.get(step.id);
-      const drawn = drawnOf.get(step.id);
-      if (!next || !path || !tool || !from || !drawn) return step;
-      const box =
-        drawn === from
-          ? next
-          : {
-              ...from,
-              x: from.x + next.x - drawn.x,
-              y: from.y + next.y - drawn.y,
-            };
-      // Moved only: a mask over the whole picture goes with it.
-      return placeBox(step, path, from, box);
-    }),
+    steps: followed(
+      photo,
+      photo.steps.map((step) => {
+        const next = moved.get(step.id);
+        const path = paths.get(step.id);
+        const tool = getTool(step.toolId);
+        const from = stored.get(step.id);
+        const drawn = drawnOf.get(step.id);
+        if (!next || !path || !tool || !from || !drawn) return step;
+        const box =
+          drawn === from
+            ? next
+            : {
+                ...from,
+                x: from.x + next.x - drawn.x,
+                y: from.y + next.y - drawn.y,
+              };
+        // Moved only: a mask over the whole picture goes with it.
+        return placeBox(step, path, from, box);
+      }),
+    ),
     selection: photo.selection,
     result: undefined,
   };

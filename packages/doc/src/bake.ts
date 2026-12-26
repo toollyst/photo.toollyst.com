@@ -156,11 +156,11 @@ export function documentAssets(
 }
 
 /** A layer as the layer stack shows it: a group's layer steps (the layers in it too), or one step. */
-type Unit =
+export type Unit =
   | { kind: 'group'; group: StepGroup; steps: Step[] }
   | { kind: 'step'; step: Step };
 
-const unitSteps = (unit: Unit) =>
+export const unitSteps = (unit: Unit) =>
   unit.kind === 'group' ? unit.steps : [unit.step];
 
 function groupUnit(photo: PhotoDocument, group: StepGroup): Unit | null {
@@ -170,7 +170,7 @@ function groupUnit(photo: PhotoDocument, group: StepGroup): Unit | null {
   return steps.length ? { kind: 'group', group, steps } : null;
 }
 
-function unitOf(photo: PhotoDocument, id: string): Unit | null {
+export function unitOf(photo: PhotoDocument, id: string): Unit | null {
   const step = photo.steps.find((each) => each.id === id);
   if (step) {
     const board = boardOf(photo, step);
@@ -197,7 +197,7 @@ function draws(unit: Unit): boolean {
 }
 
 /** The layer a unit is in: the board it is on, or none in the stack. */
-const unitLevel = (photo: PhotoDocument, unit: Unit) =>
+export const unitLevel = (photo: PhotoDocument, unit: Unit) =>
   unit.kind === 'group'
     ? parentOf(photo.groups, unit.group.id)
     : levelOf(photo, { step: unit.step });
@@ -206,7 +206,7 @@ const unitLevel = (photo: PhotoDocument, unit: Unit) =>
  * The layer right under one, in the layer stack: on the layer it is in
  * (a thing, or a layer in it), or in the stack.
  */
-function unitBelow(photo: PhotoDocument, unit: Unit): Unit | null {
+export function unitBelow(photo: PhotoDocument, unit: Unit): Unit | null {
   const first = unitSteps(unit)[0];
   const at = stepIndex(photo, first.id);
   const level = unitLevel(photo, unit);

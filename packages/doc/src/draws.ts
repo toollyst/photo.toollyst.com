@@ -3,6 +3,7 @@ import { layerIs, layerKindOf } from '@photo/engine';
 import { drawsOnTop } from './bake';
 import type { PhotoDocument, Step } from './document';
 import { BOARD_TOOL, groupSteps } from './read';
+import { isThingStep } from './thing-step';
 
 /*
  * What a layer draws: a thing of its own (text, a picture, a fill), a layer
@@ -31,19 +32,13 @@ function has(photo: Layers, step: Step, takes: (each: Step) => boolean) {
 export const drawsOwn = (photo: Layers, step: Step): boolean =>
   has(photo, step, drawsOnTop);
 
-const isRetouch = (step: Step) =>
-  layerIs(layerKindOf(step.toolId) ?? '', 'retouch');
-
-const lays = (step: Step) =>
-  drawsOnTop(step) || layerIs(layerKindOf(step.toolId) ?? '', 'content');
-
 /**
  * Whether a layer is a thing laid on the photo (a gradient too), or a layer
  * with such things on it: a retouching layer draws, but what it draws is
  * the photo's.
  */
 export const isThing = (photo: Layers, step: Step): boolean =>
-  has(photo, step, (each) => lays(each) && !isRetouch(each));
+  has(photo, step, isThingStep);
 
 /** Whether a layer is a picture (a photo placed, pixels), or a layer with one on it. */
 export const isPicture = (photo: Layers, step: Step): boolean =>

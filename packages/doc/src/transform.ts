@@ -16,6 +16,7 @@ import {
 import { placedOf } from './align';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
+import { followed, followsThing } from './followed';
 import { placeBox, withMovedMasks } from './linked-mask';
 import { inGroup, isStepLocked } from './read';
 
@@ -163,17 +164,23 @@ export function transformSteps(
     Math.abs(to.height - from.height) > 1e-9;
   return {
     label: rotation ? 'Rotate items' : scaled ? 'Scale items' : 'Move items',
-    steps: photo.steps.map((step) => {
-      const change = moved.get(step.id);
-      if (change) return placeBox(step, ...change, size);
-      // On a layer moved whole, without a box of its own: the layer's own
-      // step, an adjustment on it.
-      const carried =
-        !placed.has(step.id) &&
-        groups.some((id) => inGroup(photo, step, id)) &&
-        !isStepLocked(photo, step);
-      return carried ? withMovedMasks(step, whole, size) : step;
-    }),
+    steps: followed(
+      photo,
+      photo.steps.map((step) => {
+        const change = moved.get(step.id);
+        if (change) return placeBox(step, ...change, size);
+        // On a layer moved whole, without a box of its own: the layer's own
+        // step, an adjustment on it; one that corrects a single thing goes
+        // with that.
+        const carried =
+          !placed.has(step.id) &&
+          groups.some((id) => inGroup(photo, step, id)) &&
+          !isStepLocked(photo, step) &&
+          !followsThing(photo, step);
+        return carried ? withMovedMasks(step, whole, size) : step;
+      }),
+      size,
+    ),
     selection: photo.selection,
     key: `transform:${items.map(({ step }) => step.id).join(',')}`,
     live: true,

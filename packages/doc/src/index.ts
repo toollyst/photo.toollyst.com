@@ -136,6 +136,7 @@ export {
   type AreaUse,
   type AreaUses,
   areaUses,
+  maskOnOf,
   type UseOn,
 } from './area-uses';
 export {
@@ -891,6 +892,13 @@ export {
   releaseFromPath,
 } from './objects-on-path';
 export {
+  type NotOnlyBelow,
+  type OnlyBelow,
+  type OnlyBelowHow,
+  onlyBelow,
+  setOnlyBelow,
+} from './only-below';
+export {
   DENOISE_TOOL,
   GRADING_TOOL,
   GRAIN_TOOL,
@@ -1135,6 +1143,8 @@ export {
   boardsFirst,
   boardsTogether,
   cleanParents,
+  correctedAs,
+  correctionsOn,
   groupChain,
   groupDepth,
   groupSpan,
@@ -1147,6 +1157,7 @@ export {
   isStepOn,
   layerCount,
   levelOf,
+  onlyThingOn,
   ownStepOf,
   parentOf,
   RAW_TOOL,

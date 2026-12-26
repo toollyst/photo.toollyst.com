@@ -22,6 +22,7 @@ import { placedBox, placedOf } from './align';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { drawnBounds } from './fit-canvas';
+import { followed } from './followed';
 import { placeBox } from './linked-mask';
 import { BOARD_TOOL, isStepLocked, ownStepOf } from './read';
 import { placedBounds } from './transform';
@@ -55,10 +56,14 @@ function writeBoxes(
   if (!moved.size) return null;
   return {
     label,
-    steps: photo.steps.map((step) => {
-      const change = moved.get(step.id);
-      return change ? placeBox(step, ...change, size) : step;
-    }),
+    steps: followed(
+      photo,
+      photo.steps.map((step) => {
+        const change = moved.get(step.id);
+        return change ? placeBox(step, ...change, size) : step;
+      }),
+      size,
+    ),
     selection: photo.selection,
     ...(key ? { key, live: true } : {}),
     result: undefined,

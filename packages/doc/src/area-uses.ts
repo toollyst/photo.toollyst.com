@@ -160,8 +160,8 @@ const thingsOf = (photo: PhotoDocument, step: Step): Step[] =>
     ? groupSteps(photo, step.groupId)
     : [step];
 
-/** Whose mask hides what is erased of a thing: its own, or that of the smart object it is on, which moves what is on it. */
-function maskOnOf(photo: PhotoDocument, step: Step): string | null {
+/** Whose mask hides what is erased of a thing (a step's or a layer's id): its own, or that of the smart object it is on, which moves what is on it. */
+export function maskOnOf(photo: PhotoDocument, step: Step): string | null {
   if (showsThrough(photo, step)) {
     const moving = groupChain(photo.groups, step.groupId).filter((id) => {
       const own = ownStepOf(photo, id);
