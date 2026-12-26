@@ -21,6 +21,28 @@ export function viewOf(view: object, picture: object) {
 /** What a model's answer about `input` is kept by: the picture it shows. */
 export const answerKey = (input: object): object => shows.get(input) ?? input;
 
+/** What selections looked at last, by what it is made of (`madeOf`): the first drawing of each. */
+const looked = new Map<string, object>();
+/** Few: each may hold what several models said. */
+const LOOKED = 4;
+
+/**
+ * Tells that `picture` is what a selection looks at, made of `name` (the
+ * steps it is after). Drawn again for another look, once steps that aren't
+ * in it came under it and the photo's own drawing of it is gone, it is
+ * asked about as the first drawing was: a model looks once.
+ */
+export function madeOf(name: string, picture: object) {
+  const first = looked.get(name) ?? answerKey(picture);
+  looked.delete(name);
+  looked.set(name, first);
+  if (first !== answerKey(picture)) viewOf(picture, first);
+  for (const old of looked.keys()) {
+    if (looked.size <= LOOKED) break;
+    looked.delete(old);
+  }
+}
+
 /**
  * An item's model's answers by the picture, and by what was asked of it:
  * each worked out the first time, not kept when that fails, and all gone

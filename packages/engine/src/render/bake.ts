@@ -20,6 +20,7 @@ import { closePicture, floatsOf, type Picture } from './gpu/picture';
 import type { KnownAnswers } from './kept-answer';
 import { asRun, pictureOf, tellFailed } from './look';
 import { keepInside } from './mask';
+import { madeOf } from './model-answers';
 import { noiseSeen } from './noise';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type {
@@ -191,6 +192,14 @@ function unionBox(a: PixelBox, b: PixelBox): PixelBox {
   };
 }
 
+/** `underOf` for a selection to look at: what models say of it is known by the steps it is of, however often it is drawn. */
+async function lookOf(photo: PhotoState, under: StepJob[], work: Work) {
+  const found = await underOf(photo, under, work);
+  const chain = chainsOf(asRun(photo, under)).at(-1) ?? 'source';
+  madeOf(`${pictureKey(photo)} ${chain}`, found.node.bitmap);
+  return found;
+}
+
 /** Runs `use` on an area selection's picture (the result of `area.under`), and what its shapes look at. */
 async function onArea<T>(
   photo: PhotoState,
@@ -199,7 +208,7 @@ async function onArea<T>(
   use: (picture: ImageBitmap, sources: AreaSources) => Promise<T>,
   asked: Pick<AreaSources, 'live' | 'finding'> = {},
 ): Promise<T> {
-  const base = await underOf(photo, area.under, work);
+  const base = await lookOf(photo, area.under, work);
   try {
     const picture = base.node.bitmap;
     return await reading([picture], () =>
@@ -210,7 +219,7 @@ async function onArea<T>(
         picture: `${pictureKey(photo)} ${chainsOf(area.under).at(-1)} ${picture.width}x${picture.height}`,
         layer: (jobs) => drawOnClear(jobs, picture, work, 1),
         under: async (jobs, use) => {
-          const sample = await underOf(photo, jobs, work);
+          const sample = await lookOf(photo, jobs, work);
           try {
             return await reading([sample.node.bitmap], () =>
               use(sample.node.bitmap),
