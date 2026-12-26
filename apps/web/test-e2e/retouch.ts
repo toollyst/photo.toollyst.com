@@ -88,6 +88,7 @@ export async function setLine(page: Page, name: string, value: number) {
   await field.press('Enter');
   // The keys are the tool's again.
   await field.blur();
+  await expect(field, name).toHaveValue(String(value));
 }
 
 /** Presses on a pixel of the photo. */

@@ -55,13 +55,19 @@ for (const wide of [720, 1500]) {
         60 * Math.sin(i / 5),
       ];
       const told: string[] = [];
-      for (const match of [0, 100]) {
+      for (const [match, fringe] of [
+        [0, 0],
+        [0, 100],
+        [100, 0],
+        [100, 100],
+      ]) {
         await setLine(page, 'Match light', match);
-        const { half, most } = await moves(page, await from(), way);
+        await setLine(page, 'Color fringe', fringe);
+        const { half, most, worst } = await moves(page, await from(), way);
         await page.keyboard.press('Escape');
         await page.mouse.up();
         told.push(
-          `off the photo, light ${match}: ${half.toFixed(1)} / ${most.toFixed(1)}`,
+          `off the photo, light ${match}, fringe ${fringe}: ${half.toFixed(1)} / ${most.toFixed(1)}, the worst ${worst.toFixed(1)}`,
         );
       }
       const at = await from();

@@ -14,7 +14,7 @@ import { call, exported } from './engine/agent';
 import { finder, openThings } from './find';
 import { expect, pixelPng, test, ui } from './fixtures';
 import { drawn, type Rgb, retouched, setLine } from './retouch';
-import { edgeThere, selectArea } from './selection';
+import { edgeThere, selectArea, useSelection } from './selection';
 
 /*
  * What is selected moved and copied by hand (docs/build/items/S-29.md): it
@@ -248,6 +248,48 @@ for (const [match, scale] of [
     expect(
       await mostApart(page, again, await seenRound(page, [260, 260], seen)),
     ).toBeLessThanOrEqual(3);
+  });
+}
+
+for (const scale of [1, 5]) {
+  test(`its soft rim loses what was behind it, in the hand as after: ${600 * scale} pixels wide`, async ({
+    page,
+  }) => {
+    // The ball fades into white, and goes where it is dark.
+    const soft = pixelPng(SIZE[0] * scale, SIZE[1] * scale, (x, y): Rgb => {
+      const far = Math.hypot(x / scale - BALL.at[0], y / scale - BALL.at[1]);
+      const share = Math.min(1, Math.max(0, (far - BALL.r) / 10 + 0.5));
+      if (x / scale < 300) return [20, 20, 90];
+      return [190, 40, 40].map((v) => v + (255 - v) * share) as Rgb;
+    });
+    await openThings(page, {
+      items: ['erase'],
+      file: { name: 'soft.png', mimeType: 'image/png', buffer: soft },
+    });
+    await selectBall(page);
+    await useSelection(page, { action: 'feather', amount: 5 });
+    await edgeThere(page);
+    await doWork(page, 'move');
+    await expect(box(page)).toBeVisible();
+    await setLine(page, 'Match light', 0);
+    const seen = async (fringe: number) => {
+      await setLine(page, 'Color fringe', fringe);
+      await drag(page, BALL.at, [150, 120], { hold: true });
+      await expect(page.locator('[data-stroke-live="lifted"]')).toHaveCount(1);
+      const shown = await seenRound(page, [150, 120], BALL.r + 12);
+      if (!fringe) await page.keyboard.press('Escape');
+      await page.mouse.up();
+      return shown;
+    };
+    const asItWas = await seen(0);
+    const inHand = await seen(100);
+    expect(await mostApart(page, asItWas, inHand)).toBeGreaterThan(20);
+    await expect
+      .poll(async () => (await lift(page))?.maskDecontaminate)
+      .toBe(100);
+    await drawn(page);
+    const after = await seenRound(page, [150, 120], BALL.r + 12);
+    expect(await mostApart(page, inHand, after)).toBeLessThanOrEqual(6);
   });
 }
 

@@ -39,5 +39,6 @@ export async function moves(page: Page, from: XY, by: (i: number) => XY) {
   return {
     half: sorted[MOVES / 2],
     most: sorted[Math.ceil(MOVES * 0.95) - 1],
+    worst: sorted[MOVES - 1],
   };
 }

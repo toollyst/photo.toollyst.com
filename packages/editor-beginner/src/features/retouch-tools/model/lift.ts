@@ -172,31 +172,39 @@ export const samePut = (a: Put, b: Put) =>
   a.scaleY === b.scaleY &&
   a.turn === b.turn;
 
-/** How far its light goes to what is round where it lands, %. */
-export const matchOf = ({ step, area }: Omit<LiftOn, 'cover'>): number =>
+type On = Omit<LiftOn, 'cover'>;
+
+/** How far its light goes to what is round where it lands, %. `next`: what is said of what isn't on a layer yet, given where it is drawn. */
+export const matchOf = (
+  { step, area }: On,
+  next = useNextLift.getState(),
+): number =>
   step
     ? step.values.adapt === 'copy'
       ? 0
       : numberOf(step, 'match', 100)
-    : (useNextLift.getState().match ?? putDownAs(area).match);
+    : (next.match ?? putDownAs(area).match);
 
 /** How much of what was behind it its soft rim loses, %: what is lifted by a selection, as much as that does. */
 export function fringeOf(
   photo: Photo,
-  { step, area }: Omit<LiftOn, 'cover'>,
+  { step, area }: On,
+  next = useNextLift.getState(),
 ): number {
   if (step) return numberOf(step, 'maskDecontaminate', 0);
-  const { maskDecontaminate: said } = useNextLift.getState();
   const gone = useTools.getState().hands[photo.id]?.pieces.length;
   const selected = gone ? 0 : photo.area?.decontaminate;
-  return said ?? (selected || putDownAs(area).maskDecontaminate);
+  return (
+    next.maskDecontaminate ?? (selected || putDownAs(area).maskDecontaminate)
+  );
 }
 
 /** How much more than where it was is filled, in % of the shorter side. */
-export const spareOf = ({ step, area }: Omit<LiftOn, 'cover'>): number =>
-  step
-    ? numberOf(step, 'spare', 0)
-    : (useNextLift.getState().spare ?? putDownAs(area).spare);
+export const spareOf = (
+  { step, area }: On,
+  next = useNextLift.getState(),
+): number =>
+  step ? numberOf(step, 'spare', 0) : (next.spare ?? putDownAs(area).spare);
 
 /** The photo without what is lifted, where that lies on it: of a layer that is there already. */
 export type Without = {

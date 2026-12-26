@@ -166,7 +166,7 @@ function LeftLines({
   const t = useT();
   const { id } = photo;
   const next = useFillBy(id);
-  useNextLift();
+  const said = useNextLift();
   const layer = step && selectedLayer(photo, step);
   const now = layer ? layer.values.fill : next;
   const fillBy = async (fill: EraseBy) => {
@@ -211,7 +211,7 @@ function LeftLines({
       <MarginLine
         photo={photo}
         name={t('Fill past the edge')}
-        value={spareOf({ step, area })}
+        value={spareOf({ step, area }, said)}
         onChange={(spare) =>
           layer ? layer.set({ spare }) : useNextLift.setState({ spare })
         }
@@ -256,7 +256,7 @@ export function LiftLines({
   const t = useT();
   const [matchId, fringeId] = [useId(), useId()];
   const next = useMoving((s) => s.mode);
-  useNextLift();
+  const said = useNextLift();
   if (!area) return null;
   return (
     <div className="grid grid-cols-1 gap-3">
@@ -265,7 +265,7 @@ export function LiftLines({
         <ShareLine
           id={matchId}
           name={t('Match light')}
-          value={matchOf({ step, area })}
+          value={matchOf({ step, area }, said)}
           onChange={(match) =>
             step
               ? selectedLayer(photo, step).set({ adapt: 'heal', match })
@@ -275,7 +275,7 @@ export function LiftLines({
         <ShareLine
           id={fringeId}
           name={t('Color fringe')}
-          value={fringeOf(photo, { step, area })}
+          value={fringeOf(photo, { step, area }, said)}
           onChange={(maskDecontaminate) =>
             step
               ? selectedLayer(photo, step).set({ maskDecontaminate })

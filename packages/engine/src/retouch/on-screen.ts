@@ -2,7 +2,7 @@ import { type Affine, IDENTITY_AFFINE, invertAffine } from '../core/affine';
 import { paintStrokes } from '../core/paint-strokes';
 import type { Rect, Size, Stroke, ToneMode, ToneRange } from '../core/types';
 import { EDGE, FAINT } from '../layers/heal/reach';
-import { INSIDE, nearColors, recolored } from '../selection/decontaminate';
+import { FIRST_REACH, INSIDE, nearColors } from '../selection/decontaminate';
 import type { EdgeView } from '../selection/edge';
 import { copiedThrough } from './copied-through';
 import {
@@ -137,6 +137,9 @@ const FLAT = 24;
 
 /** What is drawn once for many places is no larger than so many pixels. */
 const LARGEST = 4096 ** 2;
+
+/** Squares of the small copy a color of a rim is fetched from as far as, each way. */
+const CELLS = 3;
 
 /** What is lifted as the screen has it, its corner at (`x`, `y`). */
 type Sprite = {
@@ -529,59 +532,76 @@ export class OnScreen {
     }
     if (rim) {
       if (!picture) context.translate(view.left, view.top);
+      context.globalAlpha = (look.fringe ?? 0) / 100;
       this.drawCover(context, rim);
     }
     context.restore();
   }
 
   /**
-   * The soft rim of what is lifted, in the color inside it as the layer has
-   * it (`recolored`): laid over the photo it is lifted off. Made once for a
-   * view; none for one much larger than the screen.
+   * The color inside what is lifted, over its soft rim by how little of
+   * that shows, as the layer has it (`recolored`): laid over the photo it is
+   * lifted off. The colors are told on a small copy, as smooth as they are.
+   * Made once for a view; none for one much larger than the screen.
    */
   private rimOf(cover: Cover, look: Lifted): Cover | null {
     const { view, base, size } = this.scene;
-    const { fringe = 0 } = look;
-    if (!fringe) return null;
+    if (!look.fringe) return null;
     const box = wholeRound(this.coverBox(cover));
     if (box.width * box.height > LARGEST) return null;
     const picture = look.picture ?? base;
-    const of = JSON.stringify([view.scaleX, fringe, this.laid.length]);
+    const of = JSON.stringify([view.scaleX, this.laid.length]);
     const { rim } = this;
-    if (rim?.of !== of || rim.picture !== picture || rim.cover !== cover) {
-      const { canvas, context } = desk(box.width, box.height, true);
-      const read = () => context.getImageData(0, 0, box.width, box.height);
-      const still = { ...look, go: IDENTITY_AFFINE, fringe: 0 };
-      context.translate(-box.x, -box.y);
-      this.drawCovered(context, cover, IDENTITY_AFFINE);
-      const covered = read().data;
-      const alpha = new Uint8Array(box.width * box.height);
-      for (let i = 0; i < alpha.length; i++) alpha[i] = covered[i * 4 + 3];
-      context.clearRect(box.x, box.y, box.width, box.height);
-      this.drawThrough(context, cover, still);
-      const pixels = read();
-      const { data } = pixels;
-      const short = Math.min(
-        size.width * view.scaleX,
-        size.height * view.scaleY,
-      );
-      const near = nearColors(data, alpha, box.width, box.height, short);
-      recolored(data, alpha, near, fringe);
-      // The rim alone: what is inside it stays the photo's own.
-      for (let i = 0; i < alpha.length; i++) {
-        if (!alpha[i] || alpha[i] >= INSIDE) data[i * 4 + 3] = 0;
-      }
-      context.putImageData(pixels, 0, 0);
-      const on = {
+    if (rim?.of === of && rim.picture === picture && rim.cover === cover) {
+      return rim.drawn;
+    }
+    const short = Math.min(size.width * view.scaleX, size.height * view.scaleY);
+    const cell = Math.max(1, ((FIRST_REACH / 100) * short) / CELLS);
+    const wide = Math.ceil(box.width / cell);
+    const high = Math.ceil(box.height / cell);
+    const small = desk(wide, high, true);
+    const read = (draw: () => void) => {
+      small.context.setTransform(1, 0, 0, 1, 0, 0);
+      small.context.clearRect(0, 0, wide, high);
+      small.context.scale(wide / box.width, high / box.height);
+      small.context.translate(-box.x, -box.y);
+      draw();
+      return small.context.getImageData(0, 0, wide, high);
+    };
+    const on = small.context;
+    const still = { ...look, go: IDENTITY_AFFINE, fringe: 0 };
+    const covered = read(() => this.drawCovered(on, cover, IDENTITY_AFFINE));
+    const pixels = read(() => this.drawThrough(on, cover, still));
+    const { data } = pixels;
+    // All that isn't wholly in it takes a color, to be smooth between.
+    const mask = new Uint8Array(wide * high);
+    for (let i = 0; i < mask.length; i++) {
+      mask[i] = covered.data[i * 4 + 3] < INSIDE ? 1 : 255;
+      if (mask[i] === 1) data[i * 4 + 3] = 0;
+    }
+    const near = nearColors(data, mask, wide, high, short / cell);
+    near.at.forEach((p, k) => {
+      for (let c = 0; c < 3; c++) data[p * 4 + c] = near.colors[k * 3 + c];
+      data[p * 4 + 3] = 255;
+    });
+    small.context.putImageData(pixels, 0, 0);
+    const { canvas, context } = desk(box.width, box.height);
+    context.drawImage(small.canvas, 0, 0, box.width, box.height);
+    // What of it shows wholly stays the photo's own.
+    context.globalCompositeOperation = 'destination-out';
+    context.translate(-box.x, -box.y);
+    this.drawCovered(context, cover, IDENTITY_AFFINE);
+    const drawn = {
+      canvas,
+      box: {
         x: (box.x - view.left) / view.scaleX / size.width,
         y: (box.y - view.top) / view.scaleY / size.height,
         width: box.width / view.scaleX / size.width,
         height: box.height / view.scaleY / size.height,
-      };
-      this.rim = { of, picture, cover, drawn: { canvas, box: on } };
-      return this.rim.drawn;
-    }
-    return rim.drawn;
+      },
+    };
+    this.rim = { of, picture, cover, drawn };
+    return drawn;
   }
 
   /** What covers it, through where it goes. */
