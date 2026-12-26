@@ -231,3 +231,31 @@ export async function drawnNow(page: Page) {
   });
   await settle(page);
 }
+
+/** Asks of this kind reach the render worker this much later, and are counted. */
+export const slowed = (page: Page, type: 'look' | 'bake', ms: number) =>
+  page.addInitScript(
+    ({ type, ms }) => {
+      const asked = { count: 0 };
+      Object.assign(window, { __asked: asked });
+      const { postMessage } = Worker.prototype;
+      Worker.prototype.postMessage = function (
+        this: Worker,
+        ...given: unknown[]
+      ) {
+        const [message] = given as [{ type?: string } | undefined];
+        if (message?.type !== type) {
+          Reflect.apply(postMessage, this, given);
+          return;
+        }
+        asked.count += 1;
+        setTimeout(() => Reflect.apply(postMessage, this, given), ms);
+      };
+    },
+    { type, ms },
+  );
+
+export const askedFor = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __asked: { count: number } }).__asked.count,
+  );

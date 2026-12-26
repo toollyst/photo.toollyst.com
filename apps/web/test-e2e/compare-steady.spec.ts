@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { openGroup, put } from './column';
 import {
+  askedFor,
   beforeOn,
   compareBar,
   compareButton,
@@ -13,6 +14,7 @@ import {
   nameIn,
   nowOn,
   saidOf,
+  slowed,
   watchFrames,
   whileHeld,
 } from './compare';
@@ -36,35 +38,10 @@ const open = async (page: Page, file?: Awaited<ReturnType<typeof fields>>) => {
 const selectPhoto = (page: Page) =>
   call(page, 'select', { photoId: null, id: 'source', same: null });
 
-/** What the render worker is asked to draw for a look reaches it this much later, and is counted. */
-const slowLooks = (page: Page, ms: number) =>
-  page.addInitScript((ms) => {
-    const asked = { looks: 0 };
-    Object.assign(window, { __asked: asked });
-    const { postMessage } = Worker.prototype;
-    Worker.prototype.postMessage = function (
-      this: Worker,
-      ...given: unknown[]
-    ) {
-      const [message] = given as [{ type?: string } | undefined];
-      if (message?.type !== 'look') {
-        Reflect.apply(postMessage, this, given);
-        return;
-      }
-      asked.looks += 1;
-      setTimeout(() => Reflect.apply(postMessage, this, given), ms);
-    };
-  }, ms);
-
-const looks = (page: Page) =>
-  page.evaluate(
-    () => (window as unknown as { __asked: { looks: number } }).__asked.looks,
-  );
-
 test('let go before its picture came, nothing of the photo changes; what it waits for is said', async ({
   page,
 }) => {
-  await slowLooks(page, 1500);
+  await slowed(page, 'look', 1500);
   await open(page);
   await openGroup(page, 'Light');
   await fill(page, 'Exposure', 40);
@@ -86,7 +63,7 @@ test('let go before its picture came, nothing of the photo changes; what it wait
 test('tapped, a snapshot is drawn once and is there from then on', async ({
   page,
 }) => {
-  await slowLooks(page, 900);
+  await slowed(page, 'look', 900);
   await open(page);
   await openGroup(page, 'Light');
   await fill(page, 'Exposure', 40);
@@ -111,7 +88,7 @@ test('tapped, a snapshot is drawn once and is there from then on', async ({
   });
   await selectPhoto(page);
   await drawnNow(page);
-  const before = await looks(page);
+  const before = await askedFor(page);
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await watchFrames(page);
   for (let i = 0; i < 12; i++) {
@@ -121,7 +98,7 @@ test('tapped, a snapshot is drawn once and is there from then on', async ({
     await page.waitForTimeout(100);
   }
   const { states, blank } = await framesSeen(page);
-  expect((await looks(page)) - before).toBe(1);
+  expect((await askedFor(page)) - before).toBe(1);
   expect(blank).toBe(0);
   expect(states.filter((state) => state === 'look').length).toBeGreaterThan(2);
   await expect(compareButton(page)).toHaveAttribute('aria-pressed', 'false');

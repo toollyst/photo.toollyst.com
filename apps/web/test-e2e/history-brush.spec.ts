@@ -1,7 +1,16 @@
 import type { Page } from '@playwright/test';
 import { toolIds } from './add-sheet';
 import { dragOn, openGroup, put } from './column';
-import { bytesOf, colorsIn, drawnNow, fields, nowOn, stageOf } from './compare';
+import {
+  askedFor,
+  bytesOf,
+  colorsIn,
+  drawnNow,
+  fields,
+  nowOn,
+  slowed,
+  stageOf,
+} from './compare';
 import { fill } from './develop';
 import { call } from './engine/agent';
 import { expect, openWithPicker, settle, test, ui } from './fixtures';
@@ -201,4 +210,43 @@ test('shows what is painted under the hand, and what came as it was drawn is one
   await drawnNow(page);
   expect(await layers(page)).toBe(0);
   expect(await bytesOf(nowOn(page))).toBe(now);
+});
+
+test('while its picture is drawn, Undo takes back the strokes that wait, not the edit before them', async ({
+  page,
+}) => {
+  await slowed(page, 'bake', 2500);
+  await open(page);
+  await openGroup(page, 'Light');
+  await fill(page, 'Exposure', 60);
+  await drawnNow(page);
+  const now = await bytesOf(nowOn(page));
+  await openHistory(page);
+  await historyOf(page).line('As opened').hover();
+  await historyOf(page)
+    .line('As opened')
+    .getByRole('button', { name: 'More about As opened' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Paint this back' }).click();
+  await expect(surface(page)).toBeVisible();
+  await dragOn(page, [0.1, 0.3], [0.5, 0.3]);
+  await dragOn(page, [0.1, 0.7], [0.5, 0.7]);
+  await expect(overlay(page)).toHaveAttribute('data-painted-back', '2');
+  // Not the exposure: what was painted last.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(overlay(page)).toHaveAttribute('data-painted-back', '1');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(overlay(page)).toHaveCount(0);
+  // Its picture came, and there is nothing to paint.
+  await page.waitForTimeout(3500);
+  await drawnNow(page);
+  expect(await layers(page)).toBe(0);
+  expect(await bytesOf(nowOn(page))).toBe(now);
+  await expect(historyOf(page).now).toHaveText('Exposure 0 → 60');
+  // Painted now, it is there: drawn once.
+  await dragOn(page, [0.1, 0.3], [0.5, 0.3]);
+  await expect(overlay(page)).toHaveCount(0);
+  await drawnNow(page);
+  expect(await layers(page)).toBe(1);
+  expect(await askedFor(page)).toBe(1);
 });
