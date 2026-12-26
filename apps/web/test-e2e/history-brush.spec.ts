@@ -14,7 +14,15 @@ import {
 import { fill } from './develop';
 import { call } from './engine/agent';
 import { expect, openWithPicker, settle, test, ui } from './fixtures';
-import { historyOf, openHistory, said, tabOf } from './history';
+import {
+  brushAt,
+  brushOptions,
+  historyOf,
+  openHistory,
+  paintBack,
+  said,
+  tabOf,
+} from './history';
 
 /*
  * The history brush (docs/build/items/S-18.md): a moment of the photo is
@@ -33,9 +41,6 @@ const surface = (page: Page) => stageOf(page).getByTestId('brush-handles');
 const overlay = (page: Page) =>
   stageOf(page).locator('canvas[data-painted-back]');
 
-const options = (page: Page) =>
-  ui(page).column.getByRole('region', { name: 'History brush' });
-
 /** The colors of the photo as it is at places of it. */
 const at = async (page: Page, places: [number, number][]) => {
   await expect(overlay(page)).toHaveCount(0, { timeout: 20_000 });
@@ -43,14 +48,10 @@ const at = async (page: Page, places: [number, number][]) => {
   return colorsIn(nowOn(page), places);
 };
 
-/** Puts the brush's edge hard, and its size. */
+/** As large as the brush gets, its edge hard. */
 async function hard(page: Page) {
-  const soft = options(page).getByRole('slider', { name: 'Soft edge' });
-  await soft.focus();
-  await page.keyboard.press('Home');
-  const size = options(page).getByRole('slider', { name: 'Brush size' });
-  await size.focus();
-  await page.keyboard.press('End');
+  await brushAt(page, 'Soft edge', 'min');
+  await brushAt(page, 'Brush size', 'max');
 }
 
 const layers = (page: Page) =>
@@ -77,14 +78,9 @@ test('paints the photo as it was opened, a stroke an undo, on one layer, and tak
   expect(now[0][1]).toBeGreaterThan(was[1] + 30);
 
   await openHistory(page);
-  await historyOf(page).line('As opened').hover();
-  await historyOf(page)
-    .line('As opened')
-    .getByRole('button', { name: 'More about As opened' })
-    .click();
-  await page.getByRole('menuitem', { name: 'Paint this back' }).click();
+  await paintBack(page, historyOf(page).line('As opened'), 'As opened');
   await expect(surface(page)).toBeVisible();
-  await expect(options(page)).toContainText('As opened');
+  await expect(brushOptions(page)).toContainText('As opened');
   await hard(page);
 
   await dragOn(page, [0.1, 0.3], [0.5, 0.3]);
@@ -117,6 +113,57 @@ test('paints the photo as it was opened, a stroke an undo, on one layer, and tak
   expect(await layers(page)).toBe(1);
 });
 
+test('with the brush as it is first, what it covers is wholly as it was, nothing beside it changes, and it stays as it was seen', async ({
+  page,
+}) => {
+  // The picture painted from comes late: a stroke is seen before it is on the photo.
+  await slowed(page, 'bake', 2500);
+  await open(page, { width: 1200, height: 800 });
+  await put(page, 'layer:adjust', { exposure: 0 });
+  await call(page, 'select', { photoId: null, id: 'source', same: null });
+  await drawnNow(page);
+  // Down across a stroke from its middle: the brush is 8% of the short side.
+  const across = (y: number) =>
+    [0, 0.02, 0.036, 0.044, 0.05, 0.07, 0.1].map((off): [number, number] => [
+      0.5,
+      y + off,
+    ]);
+  const was = await colorsIn(nowOn(page), across(0.3));
+  const wasSoft = await colorsIn(nowOn(page), across(0.7));
+  await openGroup(page, 'Light');
+  await fill(page, 'Exposure', 60);
+  await drawnNow(page);
+  const now = await colorsIn(nowOn(page), across(0.3));
+  const nowSoft = await colorsIn(nowOn(page), across(0.7));
+  await openHistory(page);
+  await paintBack(page, historyOf(page).line('As opened'), 'As opened');
+
+  // As soft as it is first: seen under the hand, and the same on the photo.
+  await dragOn(page, [0.2, 0.7], [0.8, 0.7]);
+  await expect(overlay(page)).toHaveAttribute('data-painted-back', '1');
+  const seen = (await colorsIn(overlay(page), across(0.7))).map(
+    ([r, g, b, alpha], i) =>
+      [r, g, b].map(
+        (each, c) => (each * alpha + nowSoft[i][c] * (255 - alpha)) / 255,
+      ),
+  );
+  const soft = await at(page, across(0.7));
+  expect(soft[0]).toEqual(wasSoft[0]);
+  // Red and green: the blue of this photo is another a pixel on.
+  soft.forEach(([r, g], i) => {
+    expect(Math.abs(r - seen[i][0]), `red ${i}`).toBeLessThanOrEqual(6);
+    expect(Math.abs(g - seen[i][1]), `green ${i}`).toBeLessThanOrEqual(6);
+  });
+
+  await brushAt(page, 'Soft edge', 'min');
+  await dragOn(page, [0.2, 0.3], [0.8, 0.3]);
+  expect(await at(page, across(0.3))).toEqual([
+    ...was.slice(0, 3),
+    ...now.slice(3),
+  ]);
+  expect(await layers(page)).toBe(1);
+});
+
 test('from a snapshot taken before a crop, its shape where it was on the photo; another moment is another layer', async ({
   page,
 }) => {
@@ -143,12 +190,7 @@ test('from a snapshot taken before a crop, its shape where it was on the photo; 
     [0.5, 0.15],
   ];
   const now = await colorsIn(nowOn(page), middle);
-  await historyOf(page).chip('Red').hover();
-  await historyOf(page)
-    .chip('Red')
-    .getByRole('button', { name: 'More about Red' })
-    .click();
-  await page.getByRole('menuitem', { name: 'Paint this back' }).click();
+  await paintBack(page, historyOf(page).chip('Red'), 'Red');
   await hard(page);
   await dragOn(page, [0.35, 0.5], [0.65, 0.5]);
   const [red, above] = await at(page, middle);
@@ -157,7 +199,7 @@ test('from a snapshot taken before a crop, its shape where it was on the photo; 
   expect(await layers(page)).toBe(1);
 
   // As opened, from the options: over it, on a layer of its own.
-  await options(page)
+  await brushOptions(page)
     .getByRole('button', { name: 'Painted from: Red' })
     .click();
   await page.getByRole('menuitemradio', { name: 'As opened' }).click();
@@ -178,12 +220,7 @@ test('shows what is painted under the hand, and what came as it was drawn is one
   const now = await bytesOf(nowOn(page));
   await tabOf(page, 'layers').click();
   await openHistory(page);
-  await historyOf(page).line('As opened').hover();
-  await historyOf(page)
-    .line('As opened')
-    .getByRole('button', { name: 'More about As opened' })
-    .click();
-  await page.getByRole('menuitem', { name: 'Paint this back' }).click();
+  await paintBack(page, historyOf(page).line('As opened'), 'As opened');
   await hard(page);
   const box = await ui(page).stage.boundingBox();
   if (!box) throw new Error('no photo');
@@ -222,12 +259,7 @@ test('while its picture is drawn, Undo takes back the strokes that wait, not the
   await drawnNow(page);
   const now = await bytesOf(nowOn(page));
   await openHistory(page);
-  await historyOf(page).line('As opened').hover();
-  await historyOf(page)
-    .line('As opened')
-    .getByRole('button', { name: 'More about As opened' })
-    .click();
-  await page.getByRole('menuitem', { name: 'Paint this back' }).click();
+  await paintBack(page, historyOf(page).line('As opened'), 'As opened');
   await expect(surface(page)).toBeVisible();
   await dragOn(page, [0.1, 0.3], [0.5, 0.3]);
   await dragOn(page, [0.1, 0.7], [0.5, 0.7]);

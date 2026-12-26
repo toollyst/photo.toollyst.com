@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { call } from './engine/agent';
 import { expect, settle, ui } from './fixtures';
@@ -59,6 +59,34 @@ export const said = async (page: Page) =>
   historyOf(page)
     .entries.locator('li > div > button > span:last-child')
     .allTextContents();
+
+/** What the history brush in hand is set with. */
+export const brushOptions = (page: Page) =>
+  ui(page).column.getByRole('region', { name: 'History brush' });
+
+/** Takes the history brush to paint a line or a snapshot of the history back. */
+export async function paintBack(page: Page, entry: Locator, name: string) {
+  await entry.hover();
+  await entry.getByRole('button', { name: `More about ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Paint this back' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(brushOptions(page)).toBeVisible();
+}
+
+/** Puts one of the brush's sliders at an end: until it is there, as a menu that goes hands the focus back to its line. */
+export async function brushAt(
+  page: Page,
+  name: 'Soft edge' | 'Brush size',
+  end: 'min' | 'max',
+) {
+  const slider = brushOptions(page).getByRole('slider', { name });
+  const value = await slider.getAttribute(end);
+  if (value === null) throw new Error(`${name} has no ${end}`);
+  await expect(async () => {
+    await slider.press(end === 'min' ? 'Home' : 'End');
+    expect(await slider.inputValue()).toBe(value);
+  }).toPass({ timeout: 10_000 });
+}
 
 /** The photo's steps, as an agent reads them. */
 export async function stepsOf(page: Page) {

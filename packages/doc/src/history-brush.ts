@@ -97,6 +97,8 @@ export function paintBack(
         placement: baked.placement,
         mask: 'brush',
         maskStrokes: strokes,
+        // Its edge is the strokes' own, as they are seen while painted.
+        maskFeather: 0,
       },
       name: label,
     },

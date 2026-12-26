@@ -87,6 +87,9 @@ describe('history brush', () => {
       asset: 'state-1',
       mask: 'brush',
       maskStrokes: [STROKE],
+      // As soft as its strokes are, and no more: none of it left where they
+      // cover, nothing of it beside them.
+      maskFeather: 0,
     });
     // On top of the layers.
     const layers = edit.steps.filter((each) => each.toolId !== 'layer:board');

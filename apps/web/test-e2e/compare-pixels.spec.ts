@@ -21,7 +21,7 @@ import { H, light, RAW, values16, valuesOf, W } from './engine/develop';
 import { startWithEveryModel } from './engine/every-model';
 import { drawn, idle } from './engine/kept';
 import { expect, openWithPicker, settle, test, ui } from './fixtures';
-import { historyOf, openHistory } from './history';
+import { brushAt, historyOf, openHistory, paintBack } from './history';
 
 /*
  * What a comparison shows, to the pixel (docs/build/items/S-18.md): at 100 %
@@ -274,17 +274,9 @@ test.describe('of what models drew', () => {
     const runs = { ...every.runs };
     await openHistory(page);
     const paintFrom = async (line: string) => {
-      const entry = historyOf(page).line(line).last();
-      await entry.hover();
-      await entry.getByRole('button', { name: `More about ${line}` }).click();
-      await page.getByRole('menuitem', { name: 'Paint this back' }).click();
-      const options = ui(page).column.getByRole('region', {
-        name: 'History brush',
-      });
-      await options.getByRole('slider', { name: 'Soft edge' }).focus();
-      await page.keyboard.press('Home');
-      await options.getByRole('slider', { name: 'Brush size' }).focus();
-      await page.keyboard.press('End');
+      await paintBack(page, historyOf(page).line(line).last(), line);
+      await brushAt(page, 'Soft edge', 'min');
+      await brushAt(page, 'Brush size', 'max');
       // All of the left half, in two strokes.
       await dragOn(page, [0.1, 0.3], [0.45, 0.3]);
       await dragOn(page, [0.1, 0.8], [0.45, 0.8]);
@@ -301,10 +293,13 @@ test.describe('of what models drew', () => {
     await expect(page.locator('[data-painted-note]')).toHaveCount(0);
 
     // Noise taken out since: the edit before it, painted, has the model's own.
-    await undo(page);
-    await undo(page);
-    await undo(page);
     await page.keyboard.press('Escape');
+    await historyOf(page)
+      .line('Add Upscale')
+      .getByRole('button')
+      .first()
+      .click();
+    await expect(historyOf(page).now).toHaveText('Add Upscale');
     await put(page, 'layer:denoise', { strength: 100 });
     await idle(page);
     expect(await colors(page, photoId)).not.toEqual(enlarged);

@@ -185,6 +185,40 @@ test('paints back a shape of a snapshot where it was on the photo, cropped and e
   );
 });
 
+test('paints back all of what a stroke covers, and nothing beside it', async ({
+  page,
+}) => {
+  await start(page);
+  const id = await newCanvas(page, 200, 200);
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    fill: '#ff0000',
+    strokeWidth: 0,
+    placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+  });
+  const { snapshotId } = await call(page, 'snapshots', {
+    photoId: id,
+    action: 'take',
+    snapshotId: null,
+    name: 'Red',
+  });
+  await call(page, 'remove', { photoId: id, id: layerId });
+  // Ten px on either side of the middle.
+  await call(page, 'snapshots', {
+    photoId: id,
+    action: 'paint',
+    snapshotId,
+    name: null,
+    strokes: [{ points: [0.2, 0.5, 0.8, 0.5], size: 10, soft: 0 }],
+  });
+  const across = (...at: number[]) => at.map((y): Point => [0.5, y / 200]);
+  expect(await colorsAt(page, across(100, 92, 108))).toEqual([RED, RED, RED]);
+  expect(await colorsAt(page, across(87, 113, 80))).toEqual([
+    WHITE,
+    WHITE,
+    WHITE,
+  ]);
+});
+
 test('is looked at as it was opened, at a snapshot and at an edit, cropped as it is now', async ({
   page,
 }) => {
