@@ -139,6 +139,7 @@ export const MASK_PROPS = {
     // Photoshop's mask Feather goes to 1000 px (RT-180; was 50%).
     min: 0,
     max: 100,
+    past: true,
     sliderMax: 50,
     step: 0.5,
     unit: '%',

@@ -72,6 +72,12 @@ export type NumberProp = Base<number> & {
   min: number;
   /** The most it keeps; `Infinity`: no most (`sliderMax` then ends the slider). */
   max: number;
+  /**
+   * `max` is the most it is given, not the most it is: a crop leaves a
+   * length a larger share of the picture, and it is that length again once
+   * the crop goes, so it is read as it is.
+   */
+  past?: true;
   step?: number;
   unit?: string;
   /** Pairs the number input with a slider. */
@@ -699,7 +705,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
   switch (spec.type) {
     case 'number': {
       const n = typeof value === 'number' ? value : Number(value);
-      return Number.isFinite(n) ? clamp(n, spec.min, spec.max) : spec.default;
+      const most = spec.past ? Number.POSITIVE_INFINITY : spec.max;
+      return Number.isFinite(n) ? clamp(n, spec.min, most) : spec.default;
     }
     case 'boolean':
       return typeof value === 'boolean' ? value : spec.default;
@@ -730,15 +737,13 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         )
         ? clampPlacement(value as Placement)
         : spec.default;
-    case 'line':
-      return isLine(value)
-        ? {
-            x1: clamp(value.x1, -1, 2),
-            y1: clamp(value.y1, -1, 2),
-            x2: clamp(value.x2, -1, 2),
-            y2: clamp(value.y2, -1, 2),
-          }
-        : spec.default;
+    case 'line': {
+      if (!isLine(value)) return spec.default;
+      // Where it is stays: a crop leaves its ends far past the picture, and
+      // they are back where they were with it.
+      const { x1, y1, x2, y2 } = value;
+      return { x1, y1, x2, y2 };
+    }
     case 'strokes':
       return Array.isArray(value)
         ? value

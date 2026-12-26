@@ -519,9 +519,12 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
         : null;
     case 'lasso': {
       const path = normalizePath(raw.path, 'anywhere');
-      // A lasso always closes, and needs three points to hold any area.
+      // A lasso always closes, and needs three points to hold any area, or a curve.
       const closed = (path ?? [])
-        .filter((subpath) => subpath.points.length >= 3)
+        .filter(
+          ({ points }) =>
+            points.length >= 3 || points.some((point) => point.in || point.out),
+        )
         .map((subpath) => ({ ...subpath, closed: true }));
       return closed.length ? { kind: 'lasso', path: closed, ...edged } : null;
     }
