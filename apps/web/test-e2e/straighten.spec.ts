@@ -91,6 +91,8 @@ test.describe('on a disk', () => {
     await expect(await pressWay(group, 'Auto')).toHaveText(
       'The photo is straight already.',
     );
+    // It is kept once it rests.
+    await page.waitForTimeout(1500);
     await reopened(page);
     await expect(await pressWay(await perspective(page), 'Auto')).toHaveText(
       'The photo is straight already.',
@@ -199,7 +201,10 @@ test('another press drops the one before it, and what is found for a closed phot
   expect((await slidersOf(page)).horizontal).toBe(0);
   await undoOnce(page);
   await expect.poll(() => canvasOf(page)).toEqual([]);
-  // By the keyboard alone.
+  // By the keyboard alone, on one that wasn't looked at yet.
+  await call(page, 'close_photo', { photoId: null });
+  await openImage(page, scenePhoto(front, [1.5, 14, 10], 'again.png'));
+  await perspective(page);
   await full.focus();
   await page.keyboard.press('Enter');
   await expect(full).toHaveAttribute('aria-busy', 'true');
