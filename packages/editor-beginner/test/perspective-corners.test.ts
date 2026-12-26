@@ -2,11 +2,10 @@ import { type Corners, NOT_TURNED, type Turn, WHOLE_CORNERS } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
 import {
-  moved,
-  placeOf,
   seenCorners,
   takenCorners,
 } from '../src/features/perspective-crop-tool/lib/corners';
+import { moved, placeOf } from '../src/shared/lib/corners';
 
 const TURNS: Turn[] = [0, 90, 180, 270].flatMap((rotate) =>
   [

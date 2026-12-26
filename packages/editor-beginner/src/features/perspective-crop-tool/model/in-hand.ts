@@ -23,7 +23,7 @@ import {
 } from '@photo/editor';
 import type { QuadShape } from '@photo/engine';
 import { create } from 'zustand';
-
+import type { XY } from '../../../shared/lib/drag-on-stage';
 import {
   type Ratio,
   ratioFrom,
@@ -31,7 +31,7 @@ import {
   swapped,
 } from '../../../shared/lib/ratios';
 import { cropTo } from '../../../shared/model/whole';
-import { seenCorners, takenCorners, type XY } from '../lib/corners';
+import { seenCorners, takenCorners } from '../lib/corners';
 
 /*
  * What the perspective crop has in hand: the corners as they were last put

@@ -19,36 +19,26 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
-import {
-  ChevronDownIcon,
-  FlipHorizontal2Icon,
-  FlipVertical2Icon,
-} from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import { setFillBy, useFillBy } from '../../../shared/model/area-work';
 import { selectedLayer } from '../../../shared/model/layer-values';
 import { useMoving } from '../../../shared/model/moving';
-import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { BarChip } from '../../../shared/ui/glass';
 import { MarginLine } from '../../../shared/ui/margin-line';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import {
   fillAround,
-  flipped,
   matchOf,
   modeOf,
-  type Put,
   putOf,
-  SIZES,
   spareOf,
   useNextLift,
 } from '../model/lift';
 import { dropPatch, patchIn, shareOf, usePatches } from '../model/patch';
-
-const ICON = 'size-4';
-/** Named by the line they are mirrored over. */
-const MIRRORED = { across: FlipVertical2Icon, down: FlipHorizontal2Icon };
+import { TurnLines } from './turn-lines';
 
 /** What the tool does with what it is on, and doing something else: of a layer that is there, moved becomes copied and back. */
 function useMode(photo: Photo) {
@@ -138,80 +128,22 @@ export function ModeMenu({ photo }: { photo: Photo }) {
   );
 }
 
-/** A size's place on its slider: as it was in the middle, ten times that at the end, a tenth at the start. */
-const toSize = (size: number) => (Math.log10(size) - 1) / 2;
-const fromSize = (at: number) => Math.round(10 ** (1 + 2 * at));
-
-const degrees = (value: number) => Math.round(value * 10) / 10;
-
 /** How what is put down is: its size, its turn, mirrored. */
 function PutLines({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
-  const [sizeId, turnId] = [useId(), useId()];
-  const put = putOf(step, photo);
-  const size = Math.abs(put.scaleX);
-  const set = (next: Partial<Put>, key?: string) => {
-    const now = { ...put, ...next };
-    const { scaleX, scaleY, turn } = now;
-    movePatchTo(photo.id, step.id, shareOf(now.by, photo), {
-      as: { scaleX, scaleY, turn },
-      key: key && `${key} ${step.id}`,
-    });
-  };
-  const sized = (next: number) => {
-    const by = next / size;
-    const most = (value: number) =>
-      Math.sign(value) *
-      Math.min(SIZES.most, Math.max(SIZES.least, Math.abs(value * by)));
-    set({ scaleX: most(put.scaleX), scaleY: most(put.scaleY) }, 'lift size');
-  };
+  const { by, scaleX, scaleY, turn } = putOf(step, photo);
   return (
-    <div className="grid grid-cols-1">
-      <ValueLine
-        id={sizeId}
-        name={t('Size')}
-        value={Math.round(size)}
-        unit="%"
-        least={SIZES.least}
-        most={SIZES.most}
-        toSlider={toSize}
-        fromSlider={fromSize}
-        onChange={sized}
-      />
-      <ValueLine
-        id={turnId}
-        name={t('Angle')}
-        value={degrees(put.turn)}
-        unit="°"
-        least={-180}
-        most={180}
-        both
-        toSlider={(turn) => turn / 180}
-        fromSlider={(at) => Math.round(at * 180)}
-        onChange={(turn) => set({ turn }, 'lift turn')}
-      />
-      <div className="flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
-        <span className="text-(length:--text-ui) whitespace-nowrap">
-          {t('Flip')}
-        </span>
-        <span className="flex gap-1">
-          <BarTile
-            data-lift-flip="across"
-            label={t('Flip horizontally')}
-            onClick={() => set(flipped(put, true))}
-            icon={<MIRRORED.across className={ICON} />}
-            className="pointer-coarse:size-11"
-          />
-          <BarTile
-            data-lift-flip="down"
-            label={t('Flip vertically')}
-            onClick={() => set(flipped(put, false))}
-            icon={<MIRRORED.down className={ICON} />}
-            className="pointer-coarse:size-11"
-          />
-        </span>
-      </div>
-    </div>
+    <TurnLines
+      of="lift"
+      value={{ width: scaleX, height: scaleY, angle: turn }}
+      names={{ size: t('Size'), angle: t('Angle'), flip: t('Flip') }}
+      onChange={({ width, height, angle }, slides) =>
+        movePatchTo(photo.id, step.id, shareOf(by, photo), {
+          as: { scaleX: width, scaleY: height, turn: angle },
+          key: slides && `lift ${slides} ${step.id}`,
+        })
+      }
+    />
   );
 }
 

@@ -1,12 +1,19 @@
 'use client';
 
 import { cn, useT } from '@photo/editor';
-import type { Size, Stroke } from '@photo/engine';
+import {
+  type Affine,
+  copiedThrough,
+  invertAffine,
+  type Size,
+  type Stroke,
+} from '@photo/engine';
 import { type CSSProperties, useId, useRef } from 'react';
 
 import type { XY } from '../../../shared/lib/drag-on-stage';
 import { useBox } from '../../../shared/lib/use-box';
 import { type Dot, fromOf, startOf, widthOf } from '../lib/marks';
+import type { PickedStroke } from '../model/marks';
 
 /** The way a stroke goes, in pixels of the picture. */
 const wayOf = ({ points }: Stroke, { width, height }: Size) => {
@@ -29,7 +36,8 @@ function Edge({
   width: number;
   /** One px of the screen, in pixels of the picture. */
   px: number;
-  by?: XY;
+  /** What it is the edge of is there, larger or turned. */
+  by?: Affine;
   dashed?: boolean;
 }) {
   const id = useId();
@@ -44,7 +52,7 @@ function Edge({
     />
   );
   return (
-    <g transform={by ? `translate(${by.x} ${by.y})` : undefined}>
+    <g transform={by ? `matrix(${by.join(' ')})` : undefined}>
       <mask
         id={id}
         maskUnits="userSpaceOnUse"
@@ -106,8 +114,13 @@ export function StrokeMarks({
 }: {
   frame: Size;
   dots: readonly Dot[];
-  /** With where it copies from as it is moved now. */
-  picked: { stepId: string; index: number; stroke: Stroke } | null;
+  /** With where it copies from as it is moved now, along a plane, or on another photo. */
+  picked:
+    | ({ stepId: string; index: number } & Pick<
+        PickedStroke,
+        'stroke' | 'plane' | 'elsewhere'
+      >)
+    | null;
   /** The hand paints, or isn't over the photo. */
   away: boolean;
   /** With no tool in hand the marks are pressed themselves. */
@@ -122,7 +135,10 @@ export function StrokeMarks({
   const px = size?.width ? frame.width / size.width : 1;
   const stroke = picked?.stroke;
   const start = stroke && startOf(stroke, frame);
-  const from = stroke && fromOf(stroke, frame);
+  const from = stroke && !picked.elsewhere && fromOf(stroke, frame);
+  // Along a plane what it copies has another shape at each place.
+  const go = from && !picked.plane ? copiedThrough(stroke, frame) : null;
+  const back = go && invertAffine(go);
   const width = stroke ? widthOf(stroke, frame) : 0;
   const d = stroke ? wayOf(stroke, frame) : '';
   return (
@@ -157,13 +173,16 @@ export function StrokeMarks({
                 strokeWidth={1.25 * px}
                 strokeDasharray={`${4 * px} ${3 * px}`}
               />
-              <Edge
-                d={d}
-                width={width}
-                px={px}
-                by={{ x: from.x - start.x, y: from.y - start.y }}
-                dashed
-              />
+              {back ? (
+                <Edge
+                  d={d}
+                  width={width}
+                  // As thick on the screen however large that is.
+                  px={px / Math.hypot(back[0], back[1])}
+                  by={back}
+                  dashed
+                />
+              ) : null}
             </>
           ) : null}
         </svg>

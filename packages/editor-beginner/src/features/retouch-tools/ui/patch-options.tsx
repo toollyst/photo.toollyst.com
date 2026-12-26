@@ -6,10 +6,17 @@ import { BarChip } from '../../../shared/ui/glass';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
 import { usePatchMode } from '../model/lifted';
 import { areaOfPatch, areaOfPieces, patchIn, usePatches } from '../model/patch';
+import { planeIn, planeNow, setPatchPlane } from '../model/plane';
 import { PATCH, useRetouch } from '../model/settings';
 import { LiftLines, ModeMenu, ModeSwitch } from './lift-options';
 import { usePhotoOf } from './options';
-import { PaintOrBack, RetouchAimLine, ToolMenu, ToolSwitch } from './parts';
+import {
+  PaintOrBack,
+  PlaneSwitch,
+  RetouchAimLine,
+  ToolMenu,
+  ToolSwitch,
+} from './parts';
 
 const OPS = [
   { op: 'replace', name: msg('New') },
@@ -119,6 +126,13 @@ export function PatchOptions({ photoId }: { photoId: string }) {
         />
       ) : (
         <>
+          <PlaneSwitch
+            photoId={photoId}
+            of={planeIn(step)}
+            onSwitch={() => {
+              if (step) setPatchPlane(photo, step, planeNow(photoId) ?? null);
+            }}
+          />
           <PaintOrBack tool={PATCH} paints={t('Go round')} />
           {back ? (
             <BrushSizeLine frame={layerFrame(photo)} tool={PATCH} />

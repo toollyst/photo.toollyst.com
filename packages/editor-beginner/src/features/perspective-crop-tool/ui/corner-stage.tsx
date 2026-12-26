@@ -15,13 +15,14 @@ import { applyHomography, type Size, squareToQuad } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { useEffect, useRef, useState } from 'react';
 
+import { type Handle, moved, placeOf } from '../../../shared/lib/corners';
+import type { XY } from '../../../shared/lib/drag-on-stage';
 import { handleRoom, type Spot } from '../../../shared/lib/handle-room';
 import { useBox } from '../../../shared/lib/use-box';
 import { useFinger } from '../../../shared/lib/use-finger';
 import { useWholes } from '../../../shared/model/whole';
 import { OnPicture } from '../../../shared/ui/drawn-line';
 import { LineLoupe, type LoupeAt } from '../../../shared/ui/loupe';
-import { type Handle, moved, placeOf, type XY } from '../lib/corners';
 import { done, problemOf, putCorners, useInHand } from '../model/in-hand';
 
 const CORNERS = [

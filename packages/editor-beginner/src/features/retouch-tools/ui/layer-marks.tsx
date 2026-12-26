@@ -37,6 +37,7 @@ function Marks({ photo, stepId }: { photo: Photo; stepId: string }) {
       dots={dots}
       picked={
         picked && {
+          ...picked,
           ...picked.on,
           stroke: moving ? { ...picked.stroke, from: moving } : picked.stroke,
         }

@@ -14,7 +14,7 @@ const STEP = { near: 1, far: 10 } as const;
 
 /** What takes the arrow keys itself. */
 const OWN_ARROWS =
-  '[aria-roledescription], [role="slider"], input, [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]';
+  '[data-key-cross], [aria-roledescription], [role="slider"], input, [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]';
 
 /** How far an arrow key goes, in pixels, with ⇧ farther; null for another key, or one for something else. */
 export function arrowOf(event: KeyboardEvent): { x: number; y: number } | null {

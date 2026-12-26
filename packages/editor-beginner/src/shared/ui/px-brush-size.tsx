@@ -16,11 +16,20 @@ import { arrowStep, ValueLine } from './px-slider';
 
 const shortOf = ({ width, height }: Size) => Math.min(width, height);
 
-/** A tool's brush size, in the photo's pixels: finer the smaller it is. */
-export function BrushSizeLine({ frame, tool }: { frame: Size; tool: string }) {
+/** A tool's brush size, in the photo's pixels: finer the smaller it is. `of`: that of something painted already, and what changes it. */
+export function BrushSizeLine({
+  frame,
+  tool,
+  of,
+}: {
+  frame: Size;
+  tool: string;
+  of?: { size: number; onChange: (size: number) => void };
+}) {
   const t = useT();
   const id = useId();
-  const size = usePxBrush(tool, shortOf(frame));
+  const own = usePxBrush(tool, shortOf(frame));
+  const size = of?.size ?? own;
   return (
     <ValueLine
       id={id}
@@ -31,7 +40,7 @@ export function BrushSizeLine({ frame, tool }: { frame: Size; tool: string }) {
       most={PX_BRUSH.max}
       toSlider={brushToSlider}
       fromSlider={brushFromSlider}
-      onChange={(next) => setPxBrush(tool, next)}
+      onChange={of?.onChange ?? ((next) => setPxBrush(tool, next))}
     />
   );
 }

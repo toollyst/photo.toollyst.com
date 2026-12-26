@@ -1,6 +1,7 @@
 import { type PaintedOn, retouchOn, strokeMarks } from '@photo/doc';
 import {
   addPiece,
+  type Copying,
   changePieces,
   eraseInstead,
   findSourceFor,
@@ -21,7 +22,13 @@ import {
   usePhotoStore,
   useTools,
 } from '@photo/editor';
-import type { Area, Stroke, StrokeLook, StrokeOnScreen } from '@photo/engine';
+import type {
+  Area,
+  OtherOnScreen,
+  Stroke,
+  StrokeLook,
+  StrokeOnScreen,
+} from '@photo/engine';
 import type { useFillBy } from '../../../shared/model/area-work';
 import {
   byHand,
@@ -35,7 +42,6 @@ import { atNow } from './aim';
 import { pickStroke } from './marks';
 import {
   CLONE,
-  DODGE,
   HEAL,
   isPaintTool,
   type PaintTool,
@@ -60,7 +66,11 @@ type Waiting = {
   /** What was selected as it was painted: it is kept inside. */
   within: Area | null;
   back: boolean;
+  copying: CopyingOf;
 };
+
+/** What a stroke copies when that isn't straight across its photo: another photo, its picture with it, or along a plane. */
+export type CopyingOf = Copying & { other?: OtherOnScreen };
 
 const isWaiting = (piece: unknown): piece is Waiting =>
   !!piece && typeof piece === 'object' && 'tool' in piece && 'shown' in piece;
@@ -102,11 +112,15 @@ export function canPaint(photoId: string): boolean {
 }
 
 /** What a stroke shows as once it is let go of. */
-const lookOf = (tool: PaintTool, { tone, range }: Stroke): StrokeLook =>
+const lookOf = (
+  tool: PaintTool,
+  { tone, range }: Stroke,
+  { other, plane }: CopyingOf,
+): StrokeLook =>
   tool === HEAL
-    ? { kind: 'heal' }
+    ? { kind: 'heal', other, plane }
     : tool === CLONE
-      ? { kind: 'copy' }
+      ? { kind: 'copy', other, plane }
       : { kind: 'tone', tone: tone ?? 'dodge', range: range ?? 'midtones' };
 
 /** What a stroke says of itself, and what it shows as, once nothing is looked for any more. */
@@ -115,9 +129,11 @@ type Ready = { stroke: Stroke; within: Area | null; look: StrokeLook };
 /** Looks for what a stroke needs; null when it can't be painted, which was said. */
 async function ready(
   photoId: string,
-  { shown: { stroke }, tool, at, within: selected, back }: Waiting,
+  { shown: { stroke }, tool, at, within: selected, back, copying }: Waiting,
 ): Promise<Ready | null> {
-  let look: StrokeLook = back ? { kind: 'tint' } : lookOf(tool, stroke);
+  let look: StrokeLook = back
+    ? { kind: 'tint' }
+    : lookOf(tool, stroke, copying);
   let within: Area | null = null;
   if (selected && !back) {
     within = await insideOf(photoId, selected);
@@ -148,9 +164,12 @@ async function ready(
 function put(photoId: string, item: Waiting, { stroke, within, look }: Ready) {
   const photo = photoOf(photoId);
   if (!photo) return;
-  const { tool, at, back } = item;
+  const { tool, at, back, copying } = item;
+  const { photoId: of, plane } = copying;
   const frame = layerFrame(photo);
-  const under = back ? [] : overStroke(photo, tool, stroke, at);
+  const under = back
+    ? []
+    : overStroke(photo, tool, stroke, at, { photoId: of, plane });
   const shown: StrokeOnScreen = { stroke, look, under };
   const { painted } = strokeMarks(tool, stroke, frame);
   layStrokes(photoId, [shown]);
@@ -166,13 +185,19 @@ function put(photoId: string, item: Waiting, { stroke, within, look }: Ready) {
     return;
   }
   const on = byHand(photoId, () =>
-    strokePhoto(photoId, { kind: tool, stroke, at, within }),
+    strokePhoto(photoId, {
+      kind: tool,
+      stroke,
+      at,
+      within,
+      copying: { photoId: of, plane },
+    }),
   );
   if (!on) {
     liftStrokes(photoId, [shown]);
     return;
   }
-  if (tool !== DODGE) pickStroke(photoId, on);
+  pickStroke(photoId, on, true);
   if (look.kind === 'tint') void showFirst(photoId, [shown], painted);
   else {
     const covered = under.flatMap((box) =>
@@ -244,6 +269,7 @@ export function paintStroke(
   tool: PaintTool,
   stroke: Stroke,
   back = false,
+  copying: CopyingOf = {},
 ) {
   const photo = photoOf(photoId);
   if (!photo) return;
@@ -255,13 +281,14 @@ export function paintStroke(
     at: atNow(photoId),
     within,
     back,
+    copying,
   };
   const looks = !back && (!!within || (tool === HEAL && !stroke.from));
   if (!looks && !waitingOn(photoId).length) {
     put(photoId, item, {
       stroke,
       within: null,
-      look: back ? { kind: 'tint' } : lookOf(tool, stroke),
+      look: back ? { kind: 'tint' } : lookOf(tool, stroke, copying),
     });
     return;
   }

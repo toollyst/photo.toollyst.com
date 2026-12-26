@@ -51,11 +51,20 @@ import {
   usePatches,
 } from '../model/patch';
 import { takePatchBack } from '../model/patch-back';
+import {
+  edgesOf,
+  planeNow,
+  putPlane,
+  setPatchPlane,
+  usePlane,
+  useStepPlane,
+} from '../model/plane';
 import { PATCH, takesBack, useRetouch } from '../model/settings';
 import { BrushRing, type RingHandle } from './brush-ring';
 import { CoverEdge } from './cover-edge';
 import { LiftStage } from './lift-stage';
 import { type Over, overOf, PhotoSurface } from './photo-surface';
+import { PlaneCorners } from './plane-corners';
 import { RoundLine } from './round-line';
 
 /** Pressed so near (CSS px) where it is taken from, that is dragged. */
@@ -96,6 +105,8 @@ function Patching({ photo }: { photo: Photo }) {
   const line = useRef<SVGPathElement>(null);
   const [over, setOver] = useState(false);
   const by = moving ?? (step ? byOf(step, photo) : null);
+  const { on: planar, corners } = usePlane(photoId);
+  useStepPlane(photoId, step);
 
   useBrushKeys(PATCH, short);
   useMarkKeys(true, (event) => {
@@ -179,7 +190,7 @@ function Patching({ photo }: { photo: Photo }) {
         usePatches.setState({ by: to });
         paintLive(photoId, {
           ...coveredFrom(cover, to, photo),
-          look: { kind: 'copy' },
+          look: { kind: 'copy', plane: planeNow(photoId) },
           under,
         });
       },
@@ -258,6 +269,18 @@ function Patching({ photo }: { photo: Photo }) {
       onHover={hover}
     >
       {cover ? <CoverEdge cover={cover} frame={frame} by={by} /> : null}
+      {planar ? (
+        <PlaneCorners
+          photoId={photoId}
+          corners={corners}
+          frame={frame}
+          still={!!moving}
+          onPut={(to) => {
+            putPlane(photoId, to);
+            if (step) setPatchPlane(photo, step, edgesOf(to));
+          }}
+        />
+      ) : null}
       <RoundLine frame={frame} line={line} />
       <BrushRing
         ref={ring}

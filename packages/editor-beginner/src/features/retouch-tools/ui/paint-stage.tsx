@@ -6,9 +6,15 @@ import {
   type Photo,
   type ToolStageProps,
   usePhotoStore,
+  useShownPicture,
   useStageView,
 } from '@photo/editor';
-import type { Size, Stroke, StrokeOnScreen } from '@photo/engine';
+import {
+  copiesFrom,
+  type Size,
+  type Stroke,
+  type StrokeOnScreen,
+} from '@photo/engine';
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -28,9 +34,15 @@ import { say } from '../lib/say';
 import { strokeOf } from '../lib/stroke';
 import { atNow, lookUnder, useRetouchOn } from '../model/aim';
 import { hearMarks } from '../model/mark-keys';
-import { pickStroke, usePickedStroke } from '../model/marks';
+import { pickStroke, useChangedStroke, usePickedStroke } from '../model/marks';
 import { dragSource, useMovingSource } from '../model/move-source';
-import { canPaint, paintStroke, watchSelection } from '../model/paint';
+import {
+  type CopyingOf,
+  canPaint,
+  paintStroke,
+  watchSelection,
+} from '../model/paint';
+import { planeNow, putPlane, usePlane } from '../model/plane';
 import {
   CLONE,
   DODGE,
@@ -43,6 +55,7 @@ import {
 import {
   asksSource,
   beganAt,
+  type Copied,
   copiedFrom,
   putSource,
   sourceNow,
@@ -52,6 +65,7 @@ import {
 import { NO_SOURCE } from '../model/words';
 import { BrushRing, type RingHandle } from './brush-ring';
 import { type Over, overOf, PhotoSurface } from './photo-surface';
+import { PlaneCorners } from './plane-corners';
 import { StrokeMarks } from './stroke-marks';
 
 /** A mark is pressed within so many CSS px of it, by a finger farther. */
@@ -80,6 +94,19 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
   const picked = usePickedStroke(photo);
   const moving = useMovingSource((s) => s[photoId]);
   const source = useSource(photoId, tool);
+  const { on: planar, corners } = usePlane(photoId);
+  // On another photo, whose pixels are read for as long as they are copied.
+  const of = source && source.photoId !== photoId ? source.photoId : null;
+  const there = useShownPicture(of ?? photoId, !!of);
+  const otherFrame = useFrame(of ?? photoId);
+  const copying: CopyingOf = of
+    ? {
+        photoId: of,
+        ...(there ? { other: { picture: there, size: otherFrame } } : {}),
+      }
+    : tool === DODGE
+      ? {}
+      : { plane: planeNow(photoId) };
   const asks = useAsksSource(photoId, tool);
   const { dots: marks, turned, aligned, peeks } = useRetouch();
   const back = useRetouch((s) => takesBack(tool, s));
@@ -92,11 +119,14 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
   const layers = tool === DODGE ? null : markedLayers(photo, tool, on);
   const dots = marks && layers ? dotsOf(layers, frame) : [];
   const mark = tool === picked?.kind && tool !== DODGE ? picked : null;
-  const shown = mark && {
-    ...mark.on,
+  const changed = useChangedStroke(photo, tool);
+  const marked = mark ?? changed;
+  const shown = marked && {
+    ...marked,
+    ...marked.on,
     stroke: moving
-      ? { ...mark.stroke, from: { x: moving.x, y: moving.y } }
-      : mark.stroke,
+      ? { ...marked.stroke, from: { x: moving.x, y: moving.y } }
+      : marked.stroke,
   };
 
   useBrushKeys(tool, short);
@@ -108,16 +138,27 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
   const { area } = photo;
   useEffect(() => watchSelection(photoId, area ?? null), [photoId, area]);
 
-  /** Where a stroke that begins there copies from; null when it finds that itself, or has none. */
-  const from = (at: XY): XY | null => {
+  /** What a stroke that begins there copies; null when it finds that itself, or has none. */
+  const from = (at: XY): Copied | null => {
     const put = tool === DODGE ? null : sourceNow(photoId, tool);
-    return put && copiedFrom(put, inShares(at, frame), aligned);
+    const { plane } = copying;
+    return put && copiedFrom(put, photoId, at, { aligned, plane });
   };
+  /** Where a stroke that copies has got to where it copies from, 0–1; null on another photo. */
+  const crossAt = (stroke: Stroke | null, at: XY): XY | null => {
+    if (!stroke || of) return null;
+    const back = copiesFrom(stroke, frame, { plane: copying.plane });
+    const now = back?.([at.x, at.y]);
+    return now ? inShares({ x: now[0], y: now[1] }, frame) : null;
+  };
+  /** The picture isn't there yet to show what is copied. */
+  const blind = !!of && !there;
   const sets = tool !== DODGE && !back && (turned || asks);
 
+  const looking = { other: copying.other, plane: copying.plane };
   /** What a press would copy, in the brush. */
   const peek = (at: XY | null) => {
-    const copies = at && peeks && !back && !sets && from(at);
+    const copies = at && peeks && !back && !sets && !blind && from(at);
     if (!at || !copies) return paintLive(photoId, null);
     const { brushes } = useRetouch.getState();
     const stroke = strokeOf(
@@ -126,11 +167,11 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       frame,
       { ...brushes[tool], cover: 100, flow: 100 },
     );
-    const shown = { ...stroke, from: copies };
+    const shown = { ...stroke, ...copies };
     paintLive(photoId, {
       stroke: shown,
-      look: { kind: 'copy' },
-      under: overStroke(photo, tool, shown, atNow(photoId)),
+      look: { kind: 'copy', ...looking },
+      under: overStroke(photo, tool, shown, atNow(photoId), copying),
       quiet: true,
     });
   };
@@ -138,7 +179,7 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
     over.current = now;
     setNear(!!now);
     ring.current?.put(now?.at ?? null, {
-      cross: now && !back && !sets ? from(now.at) : null,
+      cross: now && !of && !back && !sets ? (from(now.at)?.from ?? null) : null,
     });
     peek(now?.at ?? null);
   };
@@ -146,8 +187,23 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: as any of them changes
   useLayoutEffect(() => {
     if (!paints) hover(over.current);
-  }, [sets, back, source, aligned, peeks, tool, paints]);
+  }, [
+    sets,
+    back,
+    source,
+    aligned,
+    peeks,
+    tool,
+    paints,
+    there,
+    planar,
+    corners,
+  ]);
   useLayoutEffect(() => () => paintLive(photoId, null), [photoId]);
+
+  /** What a stroke is put on the photo with: one that finds its place itself is of this one. */
+  const copied = ({ from }: Stroke): CopyingOf =>
+    from ? copying : { plane: copying.plane };
 
   /** Pressed on `dot`, the mark of a stroke: a drag paints all the same, a press alone picks it. */
   const paint = (
@@ -158,7 +214,7 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
     const px = pxBrush(tool, short);
     const { brushes, pen, tone, range } = useRetouch.getState();
     const toned = { tone: toneNow(tone, first.alt), range };
-    let copies: XY | null = null;
+    let copies: Copied | null = null;
     let made: Stroke | null = null;
     /** What is laid over it: not covered by it on the way either. */
     let under: StrokeOnScreen['under'];
@@ -169,47 +225,70 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       scale: first.px,
       marked: !!dot,
       go: (way, at) => {
-        const start = inShares(way.points[0], frame);
         if (!made) {
-          copies = back ? null : from(way.points[0]);
-          if (copies) beganAt(photoId, tool, start, copies);
+          const [start] = way.points;
+          copies = back ? null : from(start);
+          if (copies && source) beganAt(photoId, source, start, copies);
           setPaints(true);
         }
         made = {
           ...strokeOf(way, px, frame, brushes[tool], pen),
-          ...(copies ? { from: copies } : {}),
+          ...copies,
           ...(tool === DODGE && !back ? toned : {}),
         };
-        under ??= back ? [] : overStroke(photo, tool, made, atNow(photoId));
+        under ??= back
+          ? []
+          : overStroke(photo, tool, made, atNow(photoId), copying);
         paintLive(photoId, {
           stroke: made,
           under,
           look:
-            back || (tool !== DODGE && !copies)
+            back || (tool !== DODGE && (!copies || blind))
               ? { kind: 'tint' }
               : tool === DODGE
                 ? { kind: 'tone', ...toned }
-                : { kind: 'copy' },
+                : { kind: 'copy', ...looking },
         });
-        const now = inShares(at, frame);
-        ring.current?.put(at, {
-          cross: copies && {
-            x: copies.x + now.x - start.x,
-            y: copies.y + now.y - start.y,
-          },
-        });
+        ring.current?.put(at, { cross: copies && crossAt(made, at) });
       },
       end: (done) => {
         paintLive(photoId, null);
         setPaints(false);
         if (first.finger) ring.current?.put(null, { cross: null });
         if (!done) return;
-        if (made) paintStroke(photoId, tool, made, back);
+        if (made) paintStroke(photoId, tool, made, back, copied(made));
         else if (dot) {
           pickStroke(photoId, { stepId: dot.stepId, index: dot.index });
         }
       },
     });
+  };
+
+  /** Enter, at the keyboard's cross: says where to copy from, or paints a dab. */
+  const onEnter = (at: XY) => {
+    if (sets) {
+      putSource(photoId, tool, inShares(at, frame));
+      return;
+    }
+    if (!canPaint(photoId)) return;
+    const copies = back ? null : from(at);
+    if (tool === CLONE && !back && !copies) {
+      say(...NO_SOURCE);
+      return;
+    }
+    if (copies && source) beganAt(photoId, source, at, copies);
+    const { brushes, tone, range } = useRetouch.getState();
+    const made: Stroke = {
+      ...strokeOf(
+        { points: [at], pressed: null },
+        pxBrush(tool, short),
+        frame,
+        brushes[tool],
+      ),
+      ...copies,
+      ...(tool === DODGE && !back ? { tone, range } : {}),
+    };
+    paintStroke(photoId, tool, made, back, copied(made));
   };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
@@ -219,7 +298,7 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       putSource(photoId, tool, inShares(now.at, frame));
       return;
     }
-    const at = mark && fromOf(mark.stroke, frame);
+    const at = mark && !mark.elsewhere && fromOf(mark.stroke, frame);
     // What is taken back is what is under the brush, marks and all.
     if (!back && at && nearest([{ at }], now.at, reach)) {
       paintLive(photoId, null);
@@ -241,13 +320,23 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       cursor={sets ? 'crosshair' : 'none'}
       onPress={onPress}
       onHover={hover}
+      onEnter={onEnter}
     >
       <StrokeMarks
         frame={frame}
         dots={dots}
         picked={shown}
-        away={paints ? !moving : !near}
+        away={paints ? !moving : !near && !changed}
       />
+      {planar && !of && tool !== DODGE ? (
+        <PlaneCorners
+          photoId={photoId}
+          corners={corners}
+          frame={frame}
+          still={paints}
+          onPut={(to) => putPlane(photoId, to)}
+        />
+      ) : null}
       <BrushRing
         ref={ring}
         tool={tool}

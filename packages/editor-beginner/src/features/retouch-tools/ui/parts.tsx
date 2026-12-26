@@ -13,7 +13,7 @@ import {
   useKeyLabels,
   useT,
 } from '@photo/editor';
-import type { ToneMode, ToneRange } from '@photo/engine';
+import type { PlaneEdges, ToneMode, ToneRange } from '@photo/engine';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import { Switch } from '@photo/ui/components/switch';
+import { HelpTip } from '@photo/ui-fields';
 import {
   BrushIcon,
   ChevronDownIcon,
@@ -43,11 +44,26 @@ import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { RETOUCH_KEYS } from '../lib/keys';
+import { STRAIGHT } from '../lib/turned';
 import { setRetouchAim, useRetouchAim, useRetouchOn } from '../model/aim';
-import { usePickedStroke } from '../model/marks';
+import {
+  brushingOf,
+  setStrokeBrushing,
+  setStrokeSize,
+  setStrokeTone,
+  turnStroke,
+} from '../model/change-stroke';
+import {
+  type PickedStroke,
+  pickedLayer,
+  useChangedStroke,
+  usePickedStroke,
+} from '../model/marks';
 import { anotherPlace } from '../model/move-source';
+import { planeIn, switchPlane, usePlane } from '../model/plane';
 import {
   type BrushTool,
+  DODGE,
   HEAL,
   type PaintTool,
   setBrushing,
@@ -56,11 +72,14 @@ import {
 } from '../model/settings';
 import {
   askSource,
-  putSource,
+  pickSource,
+  turnSource,
   useAsksSource,
   useSource,
 } from '../model/source';
 import { aimLines, HELD_WORDS } from '../model/words';
+import { SourceList } from './source-list';
+import { TurnLines } from './turn-lines';
 
 const ICON = 'size-4';
 
@@ -308,51 +327,210 @@ export function PaintOrBack({
   );
 }
 
-/** A 0–100 value of a brush. */
+/** A 0–100 value of a brush, or of the stroke that is changed. */
 function ShareLine({
+  photoId,
   tool,
+  changed,
   of,
   name,
   least,
 }: {
+  photoId: string;
   tool: PaintTool;
+  changed: PickedStroke | null;
   of: 'soft' | 'cover' | 'flow';
   name: string;
   least: number;
 }) {
   const id = useId();
-  const value = useRetouch((s) => s.brushes[tool][of]);
+  const next = useRetouch((s) => s.brushes[tool][of]);
   return (
     <ValueLine
       id={id}
       name={name}
-      value={value}
+      value={Math.round(changed ? brushingOf(changed.stroke)[of] : next)}
       unit="%"
       least={least}
       most={100}
       toSlider={(at) => at / 100}
       fromSlider={(at) => Math.max(least, Math.round(at * 100))}
-      onChange={(next) => setBrushing(tool, { [of]: next })}
+      onChange={(value) =>
+        changed
+          ? setStrokeBrushing(photoId, changed, { [of]: value })
+          : setBrushing(tool, { [of]: value })
+      }
     />
   );
 }
 
-/** How a brush paints: its size, softness, strength and flow, and what a pen's pressure changes. */
+/** What the lines under it change: the strokes to come, or the one just painted or pressed. */
+export function ScopeSwitch({
+  photo,
+  tool,
+}: {
+  photo: Photo;
+  tool: PaintTool;
+}) {
+  const t = useT();
+  const picked = usePickedStroke(photo);
+  const changed = useChangedStroke(photo, tool);
+  const some = picked?.kind === tool;
+  return (
+    <fieldset
+      aria-label={t('What these change')}
+      className="m-0 flex min-w-0 gap-1 border-0 p-0"
+    >
+      <BarChip
+        data-stroke-scope="next"
+        pressed={!changed}
+        onClick={() => useRetouch.setState({ scope: 'next' })}
+        className="min-w-0 flex-1"
+      >
+        {t('Next strokes')}
+      </BarChip>
+      <BarChip
+        data-stroke-scope="this"
+        pressed={!!changed}
+        disabled={!some}
+        onClick={() => useRetouch.setState({ scope: 'this' })}
+        className="min-w-0 flex-1"
+      >
+        {t('This stroke')}
+      </BarChip>
+    </fieldset>
+  );
+}
+
+/** How a brush paints, or the stroke that is changed was painted: its size, softness, strength and flow; and what a pen's pressure changes. */
 export function BrushLines({ photo, tool }: { photo: Photo; tool: PaintTool }) {
   const t = useT();
+  const frame = layerFrame(photo);
+  const changed = useChangedStroke(photo, tool);
+  const line = { photoId: photo.id, tool, changed };
+  const px = 100 / Math.min(frame.width, frame.height);
   return (
     <div className="grid grid-cols-1">
-      <BrushSizeLine frame={layerFrame(photo)} tool={tool} />
-      <ShareLine tool={tool} of="soft" name={t('Softness')} least={0} />
-      <ShareLine
+      <BrushSizeLine
+        frame={frame}
         tool={tool}
+        of={
+          changed
+            ? {
+                size: Math.round(changed.stroke.size / px),
+                onChange: (size) => setStrokeSize(photo.id, changed, size * px),
+              }
+            : undefined
+        }
+      />
+      <ShareLine {...line} of="soft" name={t('Softness')} least={0} />
+      <ShareLine
+        {...line}
         of="cover"
         name={t('Strength', undefined, 'brush')}
         least={1}
       />
-      <ShareLine tool={tool} of="flow" name={t('Flow')} least={1} />
+      <ShareLine {...line} of="flow" name={t('Flow')} least={1} />
+      <SourceTurn photo={photo} tool={tool} changed={changed} />
       <PenChips />
     </div>
+  );
+}
+
+/** How large, how turned and which way round what is copied lands; not along a plane, which says that itself. */
+function SourceTurn({
+  photo,
+  tool,
+  changed,
+}: {
+  photo: Photo;
+  tool: PaintTool;
+  changed: PickedStroke | null;
+}) {
+  const t = useT();
+  const { id } = photo;
+  const source = useSource(id, tool);
+  const { on } = usePlane(id);
+  const names = {
+    size: t('Source size'),
+    angle: t('Source angle'),
+    flip: t('Flip the source'),
+  };
+  if (changed) {
+    if (!changed.stroke.from || changed.plane) return null;
+    return (
+      <TurnLines
+        of="source"
+        value={changed.stroke.fromTransform ?? STRAIGHT}
+        names={names}
+        onChange={(turn, slides) => turnStroke(id, changed, turn, slides)}
+      />
+    );
+  }
+  if (!source || (on && source.photoId === id)) return null;
+  return (
+    <TurnLines
+      of="source"
+      value={source.turn}
+      names={names}
+      onChange={(turn) => turnSource(source.id, turn)}
+    />
+  );
+}
+
+/** What is copied goes along a wall or a floor, set by its corners on the photo. `of`: the plane of what is worked on. */
+export function PlaneSwitch({
+  photoId,
+  of,
+  onSwitch,
+}: {
+  photoId: string;
+  of?: PlaneEdges;
+  /** Besides: what is worked on goes along it too. */
+  onSwitch?: () => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const { on } = usePlane(photoId);
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
+      <span className="flex min-w-0 items-center gap-1">
+        <label
+          htmlFor={id}
+          className="text-(length:--text-ui) whitespace-nowrap"
+        >
+          {t('Along a plane')}
+        </label>
+        <HelpTip label={t('How it works')}>
+          <p className="m-0">
+            {t(
+              'Put the four corners on a wall or a floor. What is copied from farther along it comes in smaller.',
+            )}
+          </p>
+        </HelpTip>
+      </span>
+      <Switch
+        id={id}
+        data-plane-switch
+        checked={on}
+        onCheckedChange={(next) => {
+          switchPlane(photoId, next, of);
+          onSwitch?.();
+        }}
+      />
+    </div>
+  );
+}
+
+/** The same for a tool that paints: not while it copies from another photo. */
+export function PaintPlane({ photo, tool }: { photo: Photo; tool: PaintTool }) {
+  const source = useSource(photo.id, tool);
+  const picked = usePickedStroke(photo);
+  return source && source.photoId !== photo.id ? null : (
+    <PlaneSwitch
+      photoId={photo.id}
+      of={picked?.plane ?? planeIn(pickedLayer(photo)?.step)}
+    />
   );
 }
 
@@ -409,14 +587,14 @@ export function SourceLine({ photo, tool }: { photo: Photo; tool: PaintTool }) {
           <BarChip
             data-source-auto
             pressed={!source && !asks}
-            onClick={() => putSource(id, tool, null)}
+            onClick={() => pickSource(id, tool, null)}
             className="px-2"
           >
             <SparklesIcon />
             {t('By itself')}
           </BarChip>
         ) : null}
-        {tool === HEAL && picked?.kind === HEAL ? (
+        {tool === HEAL && picked?.kind === HEAL && !picked.elsewhere ? (
           <BarTile
             data-source-other
             label={t('Copy from another place')}
@@ -427,6 +605,7 @@ export function SourceLine({ photo, tool }: { photo: Photo; tool: PaintTool }) {
           />
         ) : null}
       </div>
+      <SourceList photo={photo} tool={tool} />
       <div
         role="toolbar"
         aria-label={t('What shows of where it copies from')}
@@ -510,9 +689,14 @@ const RANGES: { range: ToneRange; name: string }[] = [
 ];
 
 /** What the tone brush does, and to which tones; sponges have none. */
-export function ToneLines() {
+export function ToneLines({ photo }: { photo: Photo }) {
   const t = useT();
-  const { tone, range } = useRetouch();
+  const next = useRetouch();
+  const changed = useChangedStroke(photo, DODGE);
+  const tone = changed ? (changed.stroke.tone ?? 'dodge') : next.tone;
+  const range = changed ? (changed.stroke.range ?? 'midtones') : next.range;
+  const set = (to: { tone: ToneMode } | { range: ToneRange }) =>
+    changed ? setStrokeTone(photo.id, changed, to) : useRetouch.setState(to);
   const sponge = tone === 'saturate' || tone === 'desaturate';
   return (
     <div className="grid grid-cols-1 gap-2">
@@ -525,7 +709,7 @@ export function ToneLines() {
             key={mode}
             data-tone={mode}
             pressed={tone === mode}
-            onClick={() => useRetouch.setState({ tone: mode })}
+            onClick={() => set({ tone: mode })}
           >
             {t(name)}
           </BarChip>
@@ -545,7 +729,7 @@ export function ToneLines() {
             data-tone-range={each}
             pressed={range === each}
             disabled={sponge}
-            onClick={() => useRetouch.setState({ range: each })}
+            onClick={() => set({ range: each })}
             className="min-w-0 flex-1 px-1.5"
           >
             {t(name)}

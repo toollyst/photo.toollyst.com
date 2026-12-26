@@ -45,6 +45,7 @@ import {
   paintLive,
 } from '../../../shared/model/strokes';
 import { say } from '../lib/say';
+import { around, SIZES } from '../lib/turned';
 import { atNow } from './aim';
 import { shareOf, takeUp, usePatches } from './patch';
 import { showFirst } from './show';
@@ -125,9 +126,6 @@ export function placementOf(put: Put, cover: CoverOf, frame: Size): Placement {
 /** So much of a photo at the most is moved. */
 const MOST = 0.5;
 
-/** Sizes go from here to there, %. */
-export const SIZES = { least: 1, most: 1000 } as const;
-
 const fine = (value: number) => Math.round(value * 100) / 100;
 
 /** A size a box was given: the one it had when it is that still, mirrored as it was. */
@@ -137,10 +135,6 @@ function sizeOf(share: number, was: number): number {
     ? was
     : fine(size) * (was < 0 ? -1 : 1);
 }
-
-/** An angle as −180–180. */
-export const around = (turn: number) =>
-  fine(((((turn + 180) % 360) + 360) % 360) - 180);
 
 /** How it is put down once its box is `placement`. */
 export function putFrom(
@@ -176,14 +170,6 @@ export const samePut = (a: Put, b: Put) =>
   a.scaleX === b.scaleX &&
   a.scaleY === b.scaleY &&
   a.turn === b.turn;
-
-/** Mirrored as it shows, whatever its turn. */
-export const flipped = (put: Put, across: boolean): Put => ({
-  ...put,
-  scaleX: across ? -put.scaleX : put.scaleX,
-  scaleY: across ? put.scaleY : -put.scaleY,
-  turn: around(-put.turn),
-});
 
 /** How far its light goes to what is round where it lands, %. */
 export const matchOf = ({ step, area }: Omit<LiftOn, 'cover'>): number =>

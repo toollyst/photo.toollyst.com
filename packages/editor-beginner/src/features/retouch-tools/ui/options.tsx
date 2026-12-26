@@ -31,7 +31,9 @@ import {
   BrushLines,
   InsideSwitch,
   PaintOrBack,
+  PaintPlane,
   RetouchAimLine,
+  ScopeSwitch,
   SetSource,
   SourceLine,
   SpotsLines,
@@ -51,10 +53,10 @@ function StrokeNotes({ photo }: { photo: Photo }) {
   const picked = usePickedStroke(photo);
   const fill = useFillBy(photo.id);
   if (!picked) return null;
-  const { stroke, kind, on } = picked;
+  const { stroke, kind, on, plane, elsewhere } = picked;
   const large =
     kind === HEAL && (!stroke.from || !!stroke.found) && stroke.size > LARGE;
-  const out = isSourceOut(stroke, frame);
+  const out = !elsewhere && isSourceOut(stroke, frame, plane);
   if (!large && !out) return null;
   return (
     <div
@@ -131,10 +133,16 @@ export function PaintOptions({
           ))}
         </HelpTip>
       </div>
-      {tool === DODGE ? <ToneLines /> : null}
-      {tool === DODGE ? null : <SourceLine photo={photo} tool={tool} />}
+      {tool === DODGE ? null : (
+        <div className="grid grid-cols-1 gap-1">
+          <SourceLine photo={photo} tool={tool} />
+          <PaintPlane photo={photo} tool={tool} />
+        </div>
+      )}
       <StrokeNotes photo={photo} />
       {tool === DODGE ? null : <SpotsLines />}
+      <ScopeSwitch photo={photo} tool={tool} />
+      {tool === DODGE ? <ToneLines photo={photo} /> : null}
       <BrushLines photo={photo} tool={tool} />
       <InsideSwitch photo={photo} />
       <PaintOrBack tool={tool} paints={t('Paint')} />

@@ -1,6 +1,11 @@
 import type { PhotoDocument, Step } from '@photo/doc';
 import { strokesOf } from '@photo/doc';
-import type { Size, Stroke } from '@photo/engine';
+import {
+  copiesFrom,
+  type PlaneEdges,
+  type Size,
+  type Stroke,
+} from '@photo/engine';
 
 import type { XY } from '../../../shared/lib/drag-on-stage';
 
@@ -54,18 +59,24 @@ export function nearest<P extends { at: XY }>(
 export const fromOf = ({ from }: Stroke, frame: Size): XY | null =>
   from ? { x: from.x * frame.width, y: from.y * frame.height } : null;
 
-/** Whether all a stroke copies is past the picture's edges. */
-export function isSourceOut(stroke: Stroke, frame: Size): boolean {
-  const from = fromOf(stroke, frame);
-  if (!from) return false;
-  const start = startOf(stroke, frame);
+/** Whether all a stroke copies is past the picture's edges, along a plane or not. */
+export function isSourceOut(
+  stroke: Stroke,
+  frame: Size,
+  plane?: PlaneEdges,
+): boolean {
+  const back = copiesFrom(stroke, frame, { plane });
+  if (!back) return false;
   const r = widthOf(stroke, frame) / 2;
   const { points } = stroke;
+  const round = [-r, 0, r];
   for (let i = 0; i + 1 < points.length; i += 2) {
-    const x = points[i] * frame.width + from.x - start.x;
-    const y = points[i + 1] * frame.height + from.y - start.y;
-    if (x > -r && y > -r && x < frame.width + r && y < frame.height + r) {
-      return false;
+    const [px, py] = [points[i] * frame.width, points[i + 1] * frame.height];
+    for (const dx of round) {
+      for (const dy of round) {
+        const [x, y] = back([px + dx, py + dy]);
+        if (x > 0 && y > 0 && x < frame.width && y < frame.height) return false;
+      }
     }
   }
   return true;

@@ -134,10 +134,17 @@ export async function drawn(page: Page) {
 export async function retouched(page: Page): Promise<Retouched[]> {
   const out: Retouched[] = [];
   for (const { stepId = '', toolId } of await steps(page)) {
-    const { values = {} } = (await call(page, 'get_photo', {
+    const read = (await call(page, 'get_photo', {
       photoId: null,
       detail: stepId,
-    })) as { values?: Record<string, unknown> };
+    }).catch(async (error) => {
+      // Gone since it was listed: what is taken back goes when it is told.
+      const now = await steps(page);
+      if (now.some((step) => step.stepId === stepId)) throw error;
+      return null;
+    })) as { values?: Record<string, unknown> } | null;
+    if (!read) continue;
+    const { values = {} } = read;
     out.push({
       id: stepId,
       kind: String(toolId).replace('layer:', ''),

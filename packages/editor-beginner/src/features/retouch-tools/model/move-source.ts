@@ -22,7 +22,7 @@ import { fromOf } from '../lib/marks';
 import { say } from '../lib/say';
 import { atNow } from './aim';
 import { type PickedStroke, pickedNow, pickStroke } from './marks';
-import { HEAL } from './settings';
+import { HEAL, useRetouch } from './settings';
 
 /*
  * Where a stroke that is on the photo copies from, moved: by its mark, the
@@ -45,7 +45,7 @@ const withFrom = (
 /** A stroke copies from there from now on: seen at once, one undo, or one with those of `key` before it. */
 function moveTo(
   photoId: string,
-  { on, stroke, kind }: PickedStroke,
+  { on, stroke, kind, plane }: PickedStroke,
   source: { from: XY; found?: number },
   key?: string,
 ) {
@@ -54,12 +54,15 @@ function moveTo(
   const next = withFrom(stroke, source);
   const shown: StrokeOnScreen = {
     stroke: next,
-    look: { kind: kind === HEAL ? 'heal' : 'copy' },
-    under: overStroke(photo, kind, next, atNow(photoId)),
+    look: { kind: kind === HEAL ? 'heal' : 'copy', plane },
+    under: overStroke(photo, kind, next, atNow(photoId), { plane }),
   };
   layStrokes(photoId, [shown]);
   const { steps } = photo;
-  byHand(photoId, () => moveStrokeSource(photoId, on, source, key));
+  const { scope } = useRetouch.getState();
+  const now = byHand(photoId, () => moveStrokeSource(photoId, on, source, key));
+  // Over what was erased there, it is on another layer.
+  if (now) pickStroke(photoId, now, scope === 'next');
   if (photoOf(photoId)?.steps === steps) liftStrokes(photoId, [shown]);
 }
 
@@ -70,11 +73,13 @@ export function dragSource(
   frame: Size,
 ): boolean {
   const picked = pickedNow(photoId);
-  const from = picked && fromOf(picked.stroke, frame);
+  const from = picked && !picked.elsewhere && fromOf(picked.stroke, frame);
   if (!picked || !from) return false;
   const photo = photoOf(photoId);
+  const { plane } = picked;
   const under =
-    photo && overStroke(photo, picked.kind, picked.stroke, atNow(photoId));
+    photo &&
+    overStroke(photo, picked.kind, picked.stroke, atNow(photoId), { plane });
   let press: XY | null = null;
   let to = picked.stroke.from ?? { x: 0, y: 0 };
   let moved = false;
@@ -92,7 +97,7 @@ export function dragSource(
       useMovingSource.setState({ [photoId]: to });
       paintLive(photoId, {
         stroke: withFrom(picked.stroke, { from: to }),
-        look: { kind: 'copy' },
+        look: { kind: 'copy', plane },
         under,
       });
     },
@@ -110,7 +115,7 @@ export function nudgeSource(photoId: string, by: XY): boolean {
   const photo = photoOf(photoId);
   const picked = pickedNow(photoId);
   const from = picked?.stroke.from;
-  if (!photo || !picked || !from) return false;
+  if (!photo || !picked || !from || picked.elsewhere) return false;
   const frame = layerFrame(photo);
   moveTo(
     photoId,
@@ -128,7 +133,7 @@ let looking = false;
 /** Copies from the next place that fits; back to `place` when given. */
 export async function anotherPlace(photoId: string, place?: number) {
   const picked = pickedNow(photoId);
-  if (!picked || picked.kind !== HEAL || looking) return;
+  if (!picked || picked.kind !== HEAL || picked.elsewhere || looking) return;
   looking = true;
   try {
     const next = place ?? (picked.stroke.found ?? 0) + 1;

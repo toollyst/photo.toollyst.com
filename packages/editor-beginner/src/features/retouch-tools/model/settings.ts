@@ -33,6 +33,8 @@ const FIRST: Readonly<Record<PaintTool, Brushing>> = {
 };
 
 type Settings = {
+  /** What the brush's lines change: the stroke picked, or the next ones. */
+  scope: 'this' | 'next';
   brushes: Readonly<Record<PaintTool, Brushing>>;
   /** What a pen's pressure changes. */
   pen: { size: boolean; cover: boolean };
@@ -60,6 +62,7 @@ type Settings = {
 };
 
 export const useRetouch = create<Settings>(() => ({
+  scope: 'next',
   brushes: FIRST,
   pen: { size: true, cover: false },
   back: false,
@@ -77,7 +80,8 @@ export const useRetouch = create<Settings>(() => ({
 }));
 
 /** A tool newly in hand paints: taking back is chosen again. */
-export const startPainting = () => useRetouch.setState({ back: false });
+export const startPainting = () =>
+  useRetouch.setState({ back: false, scope: 'next' });
 
 export const setBrushing = (tool: PaintTool, set: Partial<Brushing>) =>
   useRetouch.setState(({ brushes }) => ({

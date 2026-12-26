@@ -1,21 +1,17 @@
 'use client';
 
 import {
-  cn,
   isModKey,
   isTypingTarget,
-  panStage,
   pushSelection,
   selectionHolds,
   useAimedAt,
-  useEscape,
   usePieces,
   useStageView,
   useT,
 } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import {
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -31,6 +27,7 @@ import {
 } from '../../../shared/lib/drag-on-stage';
 import { useStageFocus } from '../../../shared/lib/stage-places';
 import { FingerLoupe } from '../../../shared/ui/finger-loupe';
+import { ARROWS, useKeyCross } from '../../../shared/ui/key-cross';
 import type { XY } from '../lib/box';
 import { CURSORS } from '../lib/cursors';
 import { changeByKeys, type Held, type KeysHeld } from '../lib/keys';
@@ -45,25 +42,12 @@ export type Hover = {
   client: XY | null;
 };
 
-const ARROWS: Record<string, XY> = {
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
-};
-/** With ⇧ the selection goes this many pixels a press, and the cross so many on the screen. */
-const FAR = { selection: 10, cross: 20 };
+/** With ⇧ the selection goes this many pixels a press. */
+const FAR = 10;
 /** What takes the arrow keys itself. */
 const OWN_ARROWS =
   '[aria-roledescription], [role="slider"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]';
-/** The cross is kept this far (CSS px) from the stage's edges. */
-const EDGE = 24;
-
 const NO_KEYS: Held = { shift: false, alt: false };
-
-/** The middle of a picture's pixel. */
-const middleOf = (pixel: number, size: number) =>
-  Math.min(size, Math.max(1, Math.floor(pixel) + 1)) - 0.5;
 
 /**
  * What an area tool draws on: the photo and all round it on the stage, as a
@@ -103,7 +87,6 @@ export function AreaSurface({
 }) {
   const t = useT();
   const surface = useRef<HTMLButtonElement>(null);
-  const [cross, setCross] = useState<XY | null>(null);
   /** The mouse is over what is selected, and a drag would push it. */
   const [over, setOver] = useState(false);
   /** A mouse or a finger is at work here, not the keyboard. */
@@ -112,6 +95,13 @@ export function AreaSurface({
   const asking = useRef(false);
   const pieces = usePieces(photoId);
   const waiting = pieces.length > 0;
+  // The outline waiting is the editor's to close.
+  const { cross, drop, onKeyDown, mark } = useKeyCross({
+    photoId,
+    frame,
+    onEnter,
+    waits: waiting,
+  });
   const area = useAimedAt(photoId)?.area;
   const view = useStageView((s) => s.views[photoId]);
   const change = useShownChange(photoId);
@@ -195,7 +185,7 @@ export function AreaSurface({
     }
     event.preventDefault();
     if (waiting || cross || paints) return;
-    const step = event.shiftKey ? FAR.selection : 1;
+    const step = event.shiftKey ? FAR : 1;
     pushSelection(photoId, { x: by.x * step, y: by.y * step });
   });
   useEffect(() => {
@@ -203,68 +193,6 @@ export function AreaSurface({
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  useEscape('drag', () => {
-    if (!cross) return false;
-    setCross(null);
-    return true;
-  });
-
-  /** The middle of what shows of the photo. */
-  const middle = (own: Element): XY => {
-    const picture = pictureUnder(own).getBoundingClientRect();
-    const stage = (own.closest('[data-stage]') ?? own).getBoundingClientRect();
-    const at = pixelAt(picture, frame, {
-      x:
-        (Math.max(picture.left, stage.left) +
-          Math.min(picture.right, stage.right)) /
-        2,
-      y:
-        (Math.max(picture.top, stage.top) +
-          Math.min(picture.bottom, stage.bottom)) /
-        2,
-    });
-    return { x: middleOf(at.x, frame.width), y: middleOf(at.y, frame.height) };
-  };
-
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    const own = event.currentTarget;
-    if (event.key === 'Enter') {
-      // The outline waiting is the editor's to close.
-      if (!cross && waiting) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.repeat) return;
-      if (cross) onEnter(cross);
-      else setCross(middle(own));
-      return;
-    }
-    const by = ARROWS[event.key];
-    if (!cross || !by || event.altKey || event.metaKey || event.ctrlKey) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const picture = pictureUnder(own).getBoundingClientRect();
-    const scale = picture.width / frame.width;
-    const step = Math.max(
-      1,
-      Math.round((event.shiftKey ? FAR.cross : 1) / scale),
-    );
-    const next = {
-      x: middleOf(cross.x + by.x * step, frame.width),
-      y: middleOf(cross.y + by.y * step, frame.height),
-    };
-    setCross(next);
-    // It stays on the stage: the photo comes along.
-    const stage = own.closest('[data-stage]')?.getBoundingClientRect();
-    if (!stage) return;
-    const left = picture.left + next.x * scale;
-    const top = picture.top + next.y * scale;
-    const out = (at: number, from: number, to: number) =>
-      at < from + EDGE ? from + EDGE - at : at > to - EDGE ? to - EDGE - at : 0;
-    const dx = out(left, stage.left, stage.right);
-    const dy = out(top, stage.top, stage.bottom);
-    if (dx || dy) panStage(photoId, dx, dy);
-  };
 
   return (
     <>
@@ -294,7 +222,7 @@ export function AreaSurface({
           if (event.button !== 0 || !event.isPrimary) return;
           event.currentTarget.focus({ preventScroll: true });
           mouse.current = null;
-          setCross(null);
+          drop();
           setByHand(true);
           onPress(event);
         }}
@@ -334,28 +262,7 @@ export function AreaSurface({
       )}
       {children}
       <FingerLoupe photoId={photoId} />
-      {cross ? <Cross at={cross} frame={frame} /> : null}
+      {mark}
     </>
-  );
-}
-
-const ARM = 'absolute bg-white shadow-[0_0_0_1px_black]';
-
-function Cross({ at, frame }: { at: XY; frame: Size }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-area-cross
-      style={{
-        left: `${(at.x / frame.width) * 100}%`,
-        top: `${(at.y / frame.height) * 100}%`,
-      }}
-      className="pointer-events-none absolute size-6 -translate-1/2"
-    >
-      <span className={cn(ARM, 'top-0 left-2.75 h-2 w-0.5')} />
-      <span className={cn(ARM, 'bottom-0 left-2.75 h-2 w-0.5')} />
-      <span className={cn(ARM, 'top-2.75 left-0 h-0.5 w-2')} />
-      <span className={cn(ARM, 'top-2.75 right-0 h-0.5 w-2')} />
-    </span>
   );
 }

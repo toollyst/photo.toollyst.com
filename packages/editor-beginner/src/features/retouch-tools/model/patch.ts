@@ -28,6 +28,7 @@ import { byHand, layStrokes, liftStrokes } from '../../../shared/model/strokes';
 import { say } from '../lib/say';
 import { atNow } from './aim';
 import type { Put } from './lift';
+import { planeNow } from './plane';
 
 /*
  * The patch tool: what is gone round is covered with the picture from where
@@ -174,10 +175,11 @@ export function goRound(
   });
 }
 
-/** What a patch shows as while it is dragged, and until it is drawn. */
+/** What a patch shows as while it is dragged, and until it is drawn: along a plane from its middle. */
 export const coveredFrom = (cover: CoverOf, by: XY, photo: Photo) => {
   const { width, height } = layerFrame(photo);
   const { x, y } = cover.box;
+  const { middle } = cover;
   const right = x + cover.box.width;
   const bottom = y + cover.box.height;
   return {
@@ -186,8 +188,8 @@ export const coveredFrom = (cover: CoverOf, by: XY, photo: Photo) => {
       erase: false,
       // The box round it, by its corners: nothing past them.
       size: 0.0001,
-      points: [x, y, right, bottom],
-      from: { x: x + by.x / width, y: y + by.y / height },
+      points: [middle.x, middle.y, x, y, right, bottom],
+      from: { x: middle.x + by.x / width, y: middle.y + by.y / height },
     },
   };
 };
@@ -202,9 +204,10 @@ export const overHand = (photo: Photo, { step, area }: OnPatch, by: XY) =>
 export function letGo(photo: Photo, on: OnPatch, cover: CoverOf, by: XY) {
   const { id } = photo;
   const how = shareOf(by, photo);
+  const plane = planeNow(id);
   const shown = {
     ...coveredFrom(cover, by, photo),
-    look: { kind: 'heal' } as const,
+    look: { kind: 'heal', plane } as const,
     under: overHand(photo, on, by),
   };
   layStrokes(id, [shown]);
@@ -215,7 +218,12 @@ export function letGo(photo: Photo, on: OnPatch, cover: CoverOf, by: XY) {
   } else if (on.area) {
     const { area } = on;
     const made = byHand(id, () =>
-      patchPlace(id, { shape: { kind: 'area', area }, by: how, at: atNow(id) }),
+      patchPlace(id, {
+        shape: { kind: 'area', area },
+        by: how,
+        at: atNow(id),
+        plane,
+      }),
     );
     if (made) {
       dropPieces(id);
