@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 
 import { msg, type Translate, translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
+import { settled } from '../../../shared/lib/settling';
 import {
   type NotDrawnWords,
   notDrawnLayers,
@@ -314,6 +315,8 @@ export const failureSaid = (error: unknown, otherwise: string): string =>
  * the photo as it is.
  */
 export async function computedPhoto(photoId: string) {
+  // What was just painted is part of it, though it still waits in hand.
+  await settled(photoId);
   await usePhotoStore.getState().computePhoto(photoId);
   const { photos, results } = usePhotoStore.getState();
   const photo = photos[photoId];

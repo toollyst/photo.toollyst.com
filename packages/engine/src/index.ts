@@ -1130,6 +1130,8 @@ export type {
   PreviewReport,
   ReachView,
   SampledJob,
+  SourceAsk,
+  SourceFound,
   SourceInfo,
   StepFailure,
   StepJob,

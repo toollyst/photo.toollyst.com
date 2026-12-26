@@ -21,6 +21,8 @@ import {
   type PlaneEdges,
   type Rect,
   type Size,
+  type SourceAsk,
+  type SourceFound,
   type TextOutline,
   type TraceJob,
   type TraceSettings,
@@ -154,6 +156,12 @@ export type PhotoPorts = {
     at: { x: number; y: number },
     after: string | null,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
+  /**
+   * Where a healing stroke copies from by itself (`sourceAsk`), at the
+   * photo's own size: the place round it that fits best, or the next ones;
+   * null when none does. It doesn't wait for the photo to be calculated.
+   */
+  findSource(ask: SourceAsk): Promise<SourceFound | null>;
   /** The levels of the photo as it was opened, counted as the histogram counts them. */
   openedLevels(): Promise<LevelCounts>;
   /**

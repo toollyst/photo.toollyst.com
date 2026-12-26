@@ -1298,6 +1298,14 @@ export function createMemoryWindow(
           ports.pixels(document, longestSide),
         // The photo is one color, wherever it is read.
         patch: async () => ports.pixels(EMPTY, 8),
+        // The next place to the right, each a brush further.
+        findSource: async ({ stroke, place }) => ({
+          from: {
+            x: stroke.points[0] + (place * stroke.size) / 100,
+            y: stroke.points[1],
+          },
+          found: place,
+        }),
         openedLevels: async () => ({
           luma: window.blanks.has(photoId) ? ONE_BIN : BINS,
           red: window.blanks.has(photoId) ? ONE_BIN : BINS,

@@ -20,6 +20,7 @@ import {
   pixelFileOfBytes,
   pixelFileOfFloats,
 } from './files';
+import { findSource } from './find-source';
 import { pictureTaken } from './first-picture';
 import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
@@ -395,6 +396,9 @@ scope.onmessage = ({ data }) => {
       break;
     case 'look-leave':
       looks.delete(data.id);
+      break;
+    case 'find-source':
+      void reply(data.id, () => findSource(photoFor(data.photoId), data.ask));
       break;
     case 'trace-picture':
       void reply(

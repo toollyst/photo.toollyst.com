@@ -1,7 +1,7 @@
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape, Sampled } from '../core/area';
 import type { ClipView, LevelCounts } from '../core/histogram';
-import type { LayerData, Rect, Size } from '../core/types';
+import type { LayerData, Rect, Size, Stroke } from '../core/types';
 import type { BandShare } from '../layers/mixer/bands';
 import type { PixelBox } from '../retouch/pixels';
 import type { AnswerJob } from '../selection/answers';
@@ -379,6 +379,22 @@ export type EdgesView = {
 /** What is looked for in a node's picture, to show over it. */
 export type MarkedView = ClipView | ReachView | EdgesView;
 
+/** What a healing stroke's source is looked for on. */
+export type SourceAsk = {
+  /** The photo's steps under what it reads. */
+  under: StepJob[];
+  /** On a picture laid there, read alone: what is on its layer under the stroke. */
+  alone?: StepJob[];
+  /** The strokes painted since that are where it looks, in order, each with its layer's kind and settings. */
+  before: { kind: string; props: Record<string, unknown>; stroke: Stroke }[];
+  stroke: Stroke;
+  /** The best place (1), or the next ones. */
+  place: number;
+};
+
+/** A place found: where the stroke's first point copies from (0–1), and which of the best it is. */
+export type SourceFound = { from: { x: number; y: number }; found: number };
+
 /** What is asked of a node's picture: its levels counted, where it is lost or a color reaches, or both. */
 export type CountAsk = {
   key: FrameKey;
@@ -631,6 +647,12 @@ export type WorkerRequest =
     }
   /** No one waits for one of them any more: what is left of it isn't drawn. */
   | { type: 'look-leave'; id: number }
+  /**
+   * Where a healing stroke copies from (`find-source.ts`), without waiting
+   * for the run in progress: replies with a `SourceFound`, or null when no
+   * place round it fits.
+   */
+  | { type: 'find-source'; id: number; photoId: string; ask: SourceAsk }
   /**
    * The picture a trace looks at (`job`), after the run in progress:
    * replies with its RGBA bytes (`PixelBytes`, handed over), which the

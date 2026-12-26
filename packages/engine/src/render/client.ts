@@ -45,6 +45,8 @@ import type {
   PixelBytes,
   PreviewReport,
   SeenPart,
+  SourceAsk,
+  SourceFound,
   SourceInfo,
   StepFailure,
   StepJob,
@@ -676,6 +678,17 @@ export const renderEngine = {
       seen,
       ask: how,
     })),
+
+  /**
+   * Where a healing stroke copies from, by itself: the place round it that
+   * fits best, or the next ones, at the photo's own size. It doesn't wait
+   * for a run. Null when no place fits.
+   */
+  findSource: (
+    photoId: string,
+    asked: SourceAsk,
+  ): Promise<SourceFound | null> =>
+    ask((id) => ({ type: 'find-source', id, photoId, ask: asked })),
 
   /**
    * A `.cube` file read off the window, in the LUT worker: its table's id,

@@ -14,6 +14,8 @@ const DIRECTIONS = 16;
 const DISTANCES = [1.1, 1.6, 2.3, 3.2];
 /** Pixels each way tried around the best place found. */
 const REFINE = 4;
+/** How far another place is from those found before, in brush sizes. */
+const APART = 0.6;
 /** Pixels sampled at most for each comparison, evenly. */
 const SAMPLES = 4000;
 
@@ -69,6 +71,8 @@ export function spotOffset(
   picture: Pixels | LevelPixels,
   hole: Uint8Array,
   brush: number,
+  /** Places found before: another is wanted, not one as good as on them. */
+  without: readonly { dx: number; dy: number }[] = [],
 ): { dx: number; dy: number } | null {
   const { width, height, data } = picture;
   if (!boundsOf(hole, width, height)) return null;
@@ -141,7 +145,11 @@ export function spotOffset(
 
   let best: { dx: number; dy: number } | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
+  const apart = Math.max(REFINE * 2, brush * APART);
   const consider = (dx: number, dy: number) => {
+    if (without.some((at) => Math.hypot(at.dx - dx, at.dy - dy) < apart)) {
+      return;
+    }
     const value = score(dx, dy);
     if (value < bestScore) {
       bestScore = value;

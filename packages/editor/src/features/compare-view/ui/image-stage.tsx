@@ -115,6 +115,8 @@ type ImageStageProps = {
   hand?: StageHand | null;
   /** Called once the picture shows (a steady function). */
   onDrawn?: () => void;
+  /** Called as one of the worker's pictures is on the screen, before it is painted, with its version (a steady function). */
+  onFrame?: (version: string) => void;
   /**
    * More or less room round the picture (a phone's sheet comes and goes):
    * it moves there by transform alone, and is laid out and drawn once, as
@@ -288,6 +290,7 @@ export function ImageStage({
   zoom,
   hand,
   onDrawn,
+  onFrame,
   glides = false,
 }: ImageStageProps) {
   const t = useT();
@@ -694,6 +697,7 @@ export function ImageStage({
                   ratio={ratio}
                   className={ground ? undefined : 'drop-shadow-lg'}
                   onDrawn={onDrawn}
+                  onFrame={onFrame}
                 />
               </div>
               {look && lookAt && clip ? (

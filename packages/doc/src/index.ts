@@ -497,6 +497,7 @@ export {
   wholeLayerId,
 } from './features';
 export { type FillMargin, marginOf, withMargin } from './fill-margin';
+export { sourceAsk, sourceAskOf } from './find-source';
 export {
   checkSpelling,
   type FindOptions,

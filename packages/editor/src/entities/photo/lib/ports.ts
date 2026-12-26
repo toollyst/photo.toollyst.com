@@ -42,6 +42,7 @@ import { layerFrame, layerFrameKey, photoSize } from './frame';
 import { measurerOf, openedLevelsOf, patchOf } from './measure';
 import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
 import { asNotKept } from './picture-with';
+import { plainShare } from './plain-share';
 import { documentPixels } from './render-steps';
 
 /** Nothing answered before. */
@@ -320,7 +321,16 @@ export function photoPorts(
       return areaAnswer(photoId, job);
     },
     async areaShare(job) {
-      return (await measured(job))?.share ?? 0;
+      // Strokes and boxes alone say it themselves: nothing is waited for.
+      return (
+        plainShare(job, layerFrame(photo, document)) ??
+        (await measured(job))?.share ??
+        0
+      );
+    },
+    findSource(ask) {
+      void renderEngine.open(photoId, photo.source.blob);
+      return renderEngine.findSource(photoId, ask);
     },
     async areaBounds(job) {
       const at = await measured(job);

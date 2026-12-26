@@ -19,6 +19,7 @@ import { cn } from '../../../shared/lib/utils';
 import { pixelsFrom } from '../lib/pixels';
 import { madeFrom } from '../lib/stage-of';
 import { screenZoom } from '../lib/view';
+import { forgetShownPixels, noteShownPixels } from '../model/shown-pixels';
 
 /** Pixels for the stage. */
 type Pixels = {
@@ -83,6 +84,8 @@ type StageLayerProps = {
   className?: string;
   /** Called once it shows, not a picture kept or standing in for it. */
   onDrawn?: () => void;
+  /** Called as a picture of the worker's is on the screen, before it is painted: which it is (`frame.version`). */
+  onFrame?: (version: string) => void;
 };
 
 /** The smallest frame fetched, in pixels on its long side. */
@@ -171,6 +174,7 @@ type CanvasProps = {
   /** Called once pixels are drawn. */
   onReady?: () => void;
   onDrawn?: () => void;
+  onFrame?: (version: string) => void;
   /** The last picture, kept under the next one: not announced. */
   hidden?: boolean;
 };
@@ -450,6 +454,18 @@ function FrameCanvas({
     return () => renderEngine.seen(photoId, frameKey, null);
   }, [tells, photoId, frameKey]);
 
+  // What is painted over it draws from the same pixels.
+  const { onFrame } = shown;
+  useLayoutEffect(() => {
+    if (!tells || !frame) return;
+    noteShownPixels(photoId, { key: frameKey, full, ...frame });
+    onFrame?.(frame.version);
+  }, [tells, photoId, frameKey, full, frame, onFrame]);
+  useEffect(
+    () => () => forgetShownPixels(photoId, frameKey),
+    [photoId, frameKey],
+  );
+
   return (
     <PixelsCanvas {...shown} bitmap={frame?.bitmap ?? null} onTop={onTop} />
   );
@@ -489,6 +505,7 @@ function Layer({
   className,
   onReady,
   onDrawn,
+  onFrame,
   last,
   hidden = false,
 }: StageLayerProps & {
@@ -507,6 +524,7 @@ function Layer({
       className,
       onReady,
       onDrawn,
+      onFrame,
       hidden,
       full: Math.max(image.width, image.height),
     };
@@ -548,6 +566,7 @@ export function StageLayer({
   ratio,
   className,
   onDrawn,
+  onFrame,
 }: StageLayerProps) {
   const slot = slotOf(image);
   const [settled, setSettled] = useState<{ slot: string; image: StageImage }>({
@@ -589,6 +608,7 @@ export function StageLayer({
       className={className}
       onReady={behind ? ready : undefined}
       onDrawn={onDrawn}
+      onFrame={onFrame}
       last={last}
     />,
   ];

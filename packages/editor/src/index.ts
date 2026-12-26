@@ -336,6 +336,7 @@ export {
   ImageStage,
   panStage,
   pixelAt,
+  type ShownPixels,
   type StageCompare,
   type StageGround,
   type StageImage,
@@ -343,6 +344,7 @@ export {
   type StagePicture,
   type StageView,
   stageOf,
+  useShownPixels,
   useStageView,
   ZOOM_LEVELS,
   type ZoomTo,
@@ -463,6 +465,22 @@ export {
 export { recolorLayers } from './features/recolor';
 export { reshapeBody } from './features/reshape-body';
 export { reshapeFace } from './features/reshape-face';
+export {
+  type EraseHow,
+  editStroke,
+  eraseUnder,
+  findNextSource,
+  findSourceFor,
+  movePatchTo,
+  moveStrokeSource,
+  patchPlace,
+  type RetouchAt,
+  removeStroke,
+  reshapePatch,
+  seenOf,
+  strokePhoto,
+  takeBackUnder,
+} from './features/retouch';
 export { FeedbackButton } from './features/send-feedback';
 export {
   drawSnapshotPicture,
@@ -661,6 +679,7 @@ export {
   isTypingTarget,
 } from './shared/lib/keyboard';
 export { holdingLeave } from './shared/lib/leave-holds';
+export { onSettle, settled } from './shared/lib/settling';
 export { cn } from './shared/lib/utils';
 export { isVideoFile } from './shared/lib/video-frames';
 export {

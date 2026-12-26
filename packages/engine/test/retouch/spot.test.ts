@@ -61,4 +61,27 @@ describe('spotOffset', () => {
       expect((i % w) + offset.dx).toBeGreaterThanOrEqual(108);
     }
   });
+
+  it('finds the next best place, apart from those found before', () => {
+    const [w, h] = [160, 80];
+    const image = picture(w, h, (x, y) => {
+      const spot = (x - 80) ** 2 + (y - 40) ** 2 <= 16;
+      return spot ? [255, 0, 0] : [100 + ((x * 7 + y * 13) % 11), 120, 90];
+    });
+    const hole = discHole(w, h, 80, 40, 5);
+    const found: { dx: number; dy: number }[] = [];
+    for (let i = 0; i < 4; i++) {
+      const next = spotOffset(image, hole, 10, found);
+      if (!next) break;
+      for (const { dx, dy } of found) {
+        expect(Math.hypot(next.dx - dx, next.dy - dy)).toBeGreaterThanOrEqual(
+          6,
+        );
+      }
+      found.push(next);
+    }
+    expect(found).toHaveLength(4);
+    // The first is the one found with none before.
+    expect(found[0]).toEqual(spotOffset(image, hole, 10));
+  });
 });

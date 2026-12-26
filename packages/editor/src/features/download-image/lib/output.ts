@@ -16,6 +16,7 @@ import { translate } from '../../../shared/i18n';
 import { fileWithoutPlace } from '../../../shared/lib/file-place';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import { settled } from '../../../shared/lib/settling';
 import {
   allSaid,
   fileLayerSaid,
@@ -242,6 +243,8 @@ export async function exportedFile(
       'bits is for the image file or psd: leave format null, or ask for psd.',
     );
   }
+  // What the hand did and the photo doesn't have yet is in the file too.
+  await settled(photoId);
   if (format === 'project') {
     return projectFile(photoId, { place, answers });
   }

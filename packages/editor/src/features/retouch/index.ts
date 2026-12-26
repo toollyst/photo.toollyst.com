@@ -1,0 +1,16 @@
+export {
+  type EraseHow,
+  editStroke,
+  eraseUnder,
+  findNextSource,
+  findSourceFor,
+  movePatchTo,
+  moveStrokeSource,
+  patchPlace,
+  type RetouchAt,
+  removeStroke,
+  reshapePatch,
+  seenOf,
+  strokePhoto,
+  takeBackUnder,
+} from './model/retouch';

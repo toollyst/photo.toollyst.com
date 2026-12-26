@@ -112,6 +112,11 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push('measure');
       return { width: 1, height: 1, data: new Uint8ClampedArray(4) };
     },
+    findSource: async ({ stroke, place }) => {
+      asked.push('findSource');
+      const [x, y] = stroke.points;
+      return { from: { x: x + 0.05, y }, found: place };
+    },
     openedLevels: async () => {
       asked.push('openedLevels');
       return levelsAt({ 90: 1, 91: 1 });
