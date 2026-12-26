@@ -31,9 +31,36 @@ import { share, tellMoves as tell, traced } from './traced';
  *   BENCH=1 bash scripts/e2e-web.sh bench/refine-edge --project=bench
  *
  * or three times over, as one table: `bash scripts/s22-speed.sh`.
+ *
+ * In a window of a Mac's screen, two of its pixels to a CSS px: four times
+ * as many are drawn as in one of the project's.
  */
 
-test.beforeEach(() => test.setTimeout(240_000));
+test.use({
+  deviceScaleFactor: 2,
+  launchOptions: {
+    args: [
+      // The project's own: a list given here takes their place.
+      '--use-angle=metal',
+      '--enable-unsafe-webgpu',
+      '--ignore-gpu-blocklist',
+      '--force-device-scale-factor=2',
+    ],
+  },
+});
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(240_000);
+  const [ratio, width, height] = await page.evaluate(() => [
+    window.devicePixelRatio,
+    window.innerWidth,
+    window.innerHeight,
+  ]);
+  expect(ratio).toBe(2);
+  console.log(
+    `S-22 screen: ${ratio} of its pixels to a CSS px, the window ${width} × ${height}`,
+  );
+});
 
 const SIZE: XY = [6000, 4000];
 const BIG: XY = [8700, 11600];

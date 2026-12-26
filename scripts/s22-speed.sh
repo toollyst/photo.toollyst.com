@@ -31,6 +31,7 @@ done
   uname -srm
   if [ "$(uname)" = Darwin ]; then sysctl -n machdep.cpu.brand_string hw.ncpu; else nproc; fi
   git log -1 --format='%h %s'
+  grep -hom1 'screen: .*' "$out/run-1.log"
   echo
   node scripts/s22-speed.mjs "$out"/run-{1,2,3}.log
 } >"$out/table.md"
