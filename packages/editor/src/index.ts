@@ -528,6 +528,7 @@ export {
 } from './features/step-form';
 export {
   findLevel,
+  findPerspective,
   findWalls,
   type LinesProblem,
   type LinesSay,

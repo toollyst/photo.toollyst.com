@@ -699,8 +699,9 @@ export const renderEngine = {
     luts.read(file, options),
 
   /**
-   * How far a picture leans, by its clearest lines, or its long upright
-   * lines, in a worker of their own. It is handed over: the worker closes it.
+   * How far a picture leans, by its clearest lines, its long upright lines,
+   * or what straightens it, looked for in a worker of its own. It is handed
+   * over: the worker closes it.
    */
   lines: <Want extends LinesWanted>(
     picture: ImageBitmap,

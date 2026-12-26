@@ -1,11 +1,9 @@
-import { applyHomography, lensPlaces, NO_LENS, valuesOf } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
+import { lensPlaces, NO_LENS } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
   CROP_TOOL,
   canStand,
-  canvasMap,
   guidesOf,
   insertStep,
   LENS_TOOL,
@@ -16,7 +14,6 @@ import {
   seenPoint,
   seenSliders,
   setPerspective,
-  setToolProp,
   settle,
   standByGuides,
   standByWalls,
@@ -27,59 +24,9 @@ import {
   wallsDocument,
 } from '../src';
 import { EMPTY, tools } from './fixtures';
-
-const SIZE = { width: 1200, height: 800 };
-const PROFILE = {
-  name: 'Barrel',
-  distortion: [0, -0.05, 0, 0.01],
-  red: [1, 0, 0],
-  blue: [1, 0, 0],
-  vignetting: [0, 0, 0],
-};
-
-const set = (
-  photo: PhotoDocument,
-  toolId: string,
-  values: Record<string, unknown>,
-): PhotoDocument => {
-  let now = photo;
-  for (const [key, value] of Object.entries(values)) {
-    const edit = setToolProp(now, {
-      toolId,
-      path: `layer.${key}`,
-      value,
-      others: [],
-    });
-    if (edit) now = settle(now, edit);
-  }
-  return now;
-};
+import { onScreen, PROFILE, SIZE, set, sizeOf } from './on-screen';
 
 type XY = { x: number; y: number };
-
-/** Where a place of the photo as opened is on the photo as seen, in pixels: through the lens, then the canvas. */
-function onScreen(photo: PhotoDocument, at: XY): XY {
-  const lens = photo.steps.find(({ toolId }) => toolId === LENS_TOOL);
-  const tool = getTool(LENS_TOOL);
-  const settings =
-    lens && tool ? { ...NO_LENS, ...valuesOf(tool, lens) } : NO_LENS;
-  const { x, y } = lensPlaces(SIZE, settings as typeof NO_LENS).to(at);
-  const rest = photo.steps.filter((step) => step !== lens);
-  const made = canvasMap(photo, rest, SIZE);
-  if (!made) throw new Error('not known');
-  const [u, v] = applyHomography(made.map, x * SIZE.width, y * SIZE.height);
-  return { x: u, y: v };
-}
-
-const sizeOf = (photo: PhotoDocument) => {
-  const made = canvasMap(
-    photo,
-    photo.steps.filter(({ toolId }) => toolId !== LENS_TOOL),
-    SIZE,
-  );
-  if (!made) throw new Error('not known');
-  return made.size;
-};
 
 /** Two walls of the photo as opened, as a camera held up and a little askew sees them. */
 const LEANING = { ...NO_LENS, vertical: -22, rotate: 2.5 };

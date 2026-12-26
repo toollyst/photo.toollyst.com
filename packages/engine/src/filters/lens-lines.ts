@@ -1,5 +1,6 @@
 import { profileStretch } from '../core/lens-profile';
 import type { Size } from '../core/types';
+import type { Straightening } from './gather';
 import {
   fitTurn,
   KEYSTONE,
@@ -8,6 +9,7 @@ import {
   lensInverse,
   lensPlan,
   type Measured,
+  NO_LENS,
 } from './lens';
 
 /*
@@ -173,6 +175,128 @@ const slidersOf = ([turn, kv, kh]: readonly number[]): Standing => ({
   vertical: (kv / KEYSTONE) * 100,
   horizontal: (kh / KEYSTONE) * 100,
 });
+
+/** Places across and down the picture that say where a perspective leads. */
+const NET = [0.2, 0.5, 0.8];
+/** How far each way from them, in half diagonals. */
+const BY = 0.1;
+
+/**
+ * The sliders that make the photo as it is seen as upright, and as level, as
+ * `straight` makes the picture it was found in (`gather`): one of `size`
+ * places, that `taken` finds in what the correction is put on. `settings`
+ * and `seen` as in `standUp`. With one of the `keystones` only what is
+ * upright is gone by. Not held to what the sliders reach.
+ */
+export function standLike(
+  straight: Straightening,
+  picture: { size: Size; taken: (at: XY) => XY },
+  size: Size,
+  settings: LensSettings,
+  seen: (at: XY) => XY,
+  keystones: 'vertical' | 'horizontal' | 'both',
+): Standing {
+  const { turn, kv, kh } = straight;
+  const half = Math.hypot(size.width, size.height) / 2;
+  const own = middleOf(size, half);
+  const its = middleOf(picture.size, half);
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  // Steps up and across from a net of places, as they would be seen: the
+  // places of the picture they come from.
+  const steps = NET.flatMap((y) => NET.map((x) => its.unit({ x, y }))).flatMap(
+    ([x, y]) => {
+      const by = 1 - kv * y - kh * x;
+      const [u, v] = [(x * cos - y * sin) / by, (x * sin + y * cos) / by];
+      const back = (du: number, dv: number) => {
+        const [p, q] = [
+          (u + du) * cos + (v + dv) * sin,
+          (v + dv) * cos - (u + du) * sin,
+        ];
+        const more = 1 + kv * q + kh * p;
+        return own.unit(picture.taken(its.place([p / more, q / more])));
+      };
+      const upright = { a: back(0, -BY), b: back(0, BY), upright: true };
+      return keystones === 'both'
+        ? [upright, { a: back(-BY, 0), b: back(BY, 0), upright: false }]
+        : [upright];
+    },
+  );
+  let p = [0, 0, 0];
+  // As in `standUp`: the size that hides its edges is known once it is turned.
+  for (let round = 0; round < 3; round++) {
+    const plan = lensPlan(size.width, size.height, {
+      ...settings,
+      ...slidersOf(p),
+    });
+    p = fitTurn((q) =>
+      steps.map(({ a, b, upright }) => {
+        const way = [
+          q[0],
+          keystones === 'horizontal' ? 0 : q[1],
+          keystones === 'vertical' ? 0 : q[2],
+        ];
+        const from = seen(own.place(landed(plan, a, way)));
+        const to = seen(own.place(landed(plan, b, way)));
+        const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+        // In tenths: `fitTurn` holds to no change, and an answer is there.
+        return (10 * (upright ? to.x - from.x : to.y - from.y)) / length;
+      }),
+    );
+  }
+  return slidersOf(p);
+}
+
+/** The share of a picture that is left of it straightened so, its empty edges hidden. */
+export function keptOf(size: Size, { turn, kv, kh }: Straightening): number {
+  const { from } = lensPlaces(size, {
+    ...NO_LENS,
+    ...slidersOf([turn, kv, kh]),
+    constrain: true,
+  });
+  const corners = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ].map(([x, y]) => from({ x, y }));
+  const twice = corners.reduce((sum, { x, y }, i) => {
+    const next = corners[(i + 1) % 4];
+    return sum + x * next.y - next.x * y;
+  }, 0);
+  return Math.abs(twice) / 2;
+}
+
+/** The most a line anywhere in a picture leans otherwise through one correction than through another, in degrees. */
+export function turnedApart(
+  size: Size,
+  one: LensSettings,
+  other: LensSettings,
+): number {
+  const { width, height } = size;
+  const ways = [one, other].map((settings) => {
+    const { to } = lensPlaces(size, settings);
+    const at = (x: number, y: number) => {
+      const place = to({ x: x / width, y: y / height });
+      return [place.x * width, place.y * height];
+    };
+    return [1, width / 2, width - 1].flatMap((x) =>
+      [1, height / 2, height - 1].flatMap((y) =>
+        [
+          [1, 0],
+          [0, 1],
+        ].map(([dx, dy]) => {
+          const [a, b] = [at(x - dx, y - dy), at(x + dx, y + dy)];
+          return Math.atan2(b[1] - a[1], b[0] - a[0]);
+        }),
+      ),
+    );
+  });
+  const apart = ways[0].map((way, k) => {
+    const by = Math.abs(way - ways[1][k]) % (2 * Math.PI);
+    return Math.min(by, 2 * Math.PI - by);
+  });
+  return (Math.max(...apart) * 180) / Math.PI;
+}
 
 /** A line this far off the others once they stand is no wall, in degrees; and this much farther off than half of them. */
 const STRAY = 0.6;

@@ -1,5 +1,6 @@
 export {
   findLevel,
+  findPerspective,
   findWalls,
   type LinesProblem,
   type LinesSay,

@@ -800,13 +800,17 @@ export {
   tracePath,
 } from './core/vector-path';
 export { type WarpOptions, warpMap } from './core/warp-styles';
-export { type LensSettings, NO_LENS } from './filters/lens';
+export type { Gathered, Straightening } from './filters/gather';
+export { KEYSTONE, type LensSettings, NO_LENS } from './filters/lens';
 export {
+  keptOf,
   lensPlaces,
   type Standing,
   type StandLine,
+  standLike,
   standUp,
   standWalls,
+  turnedApart,
 } from './filters/lens-lines';
 export {
   type Quad,
@@ -1041,6 +1045,7 @@ export { straightenedSize, turnedSize } from './layers/transform/spec';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { wideAngleSettings } from './layers/wide-angle/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
+export type { LinesWanted } from './line-worker/protocol';
 export type { ReadLut } from './lut-worker/protocol';
 export type { FoundFace, ModelFiles } from './model-worker/protocol';
 export {

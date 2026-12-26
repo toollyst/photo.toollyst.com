@@ -706,6 +706,12 @@ export {
   placeLeaningMask,
 } from './leaning-mask';
 export {
+  type StandBy,
+  type StandSaid,
+  type Stood,
+  standByGathered,
+} from './lens-gathered';
+export {
   lensProfileOf,
   type ProfileAmounts,
   setLensProfile,

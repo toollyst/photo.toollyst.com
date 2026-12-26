@@ -3,11 +3,14 @@ import {
   levelDocument,
   type Perspective,
   type PhotoDocument,
+  type StandBy,
+  type Stood,
   sameSteps,
+  standByGathered,
   standByWalls,
   wallsDocument,
 } from '@photo/doc';
-import { renderEngine } from '@photo/engine';
+import { type LinesWanted, renderEngine } from '@photo/engine';
 
 import {
   type Photo,
@@ -48,7 +51,7 @@ const now = (photoId: string): Photo | undefined =>
  * they are of: looked for again when that changed meanwhile. Null once the
  * photo is closed or they aren't wanted.
  */
-async function linesOf<What extends 'lean' | 'uprights'>(
+async function linesOf<What extends LinesWanted>(
   photoId: string,
   what: What,
   read: (document: PhotoDocument) => Pick<PhotoDocument, 'steps' | 'groups'>,
@@ -96,4 +99,26 @@ export async function findWalls(
   if (!said) return { problem: 'gone' };
   const found = standByWalls(said.of, said.lines, said.source);
   return found ? { found } : { problem: 'none' };
+}
+
+/**
+ * The perspective one of the buttons that straighten a photo by themselves
+ * writes, by how what is built in it gathers (`gather`). `apart`: its left
+ * and its right lean each its own way, and no perspective stands both up.
+ */
+export async function findPerspective(
+  photoId: string,
+  by: StandBy,
+  look: LookFor = {},
+): Promise<{ found: Stood } | { problem: LinesProblem | 'apart' }> {
+  const photo = now(photoId);
+  if (photo && !canStand(look.draft ?? photo, photo.source)) {
+    return { problem: 'moved' };
+  }
+  const want = by === 'vertical' ? 'upright' : 'square';
+  const said = await linesOf(photoId, want, wallsDocument, look);
+  if (!said) return { problem: 'gone' };
+  if ('why' in said.lines) return { problem: said.lines.why };
+  const found = standByGathered(said.of, said.lines, by, said.source);
+  return found ? { found } : { problem: 'moved' };
 }

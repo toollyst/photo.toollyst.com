@@ -64,7 +64,7 @@ const settingsOf = (step: Step | undefined): LensSettings => {
     : NO_LENS;
 };
 
-type LensGround = {
+export type LensGround = {
   step: Step | undefined;
   settings: LensSettings;
   /** The picture it is put on, and what it makes: as large. */
@@ -82,7 +82,7 @@ type LensGround = {
  * null when a step in between moves the photo where only drawing tells
  * (a wide angle correction, a border, a frame round the subject).
  */
-function groundOf(photo: Steps, source: Size): LensGround | null {
+export function groundOf(photo: Steps, source: Size): LensGround | null {
   const step = ownStep(photo, LENS_TOOL);
   const { groups } = photo;
   const [start, end] = zoneSpans(photo).canvas;
@@ -117,7 +117,7 @@ export const canStand = (photo: Steps, source: Size): boolean =>
   !!groundOf(photo, source);
 
 /** Where a place of what the lens makes (0–1) is on the photo as seen, in its pixels. */
-const toSeen =
+export const toSeen =
   ({ over, size }: LensGround) =>
   ({ x, y }: XY): XY => {
     const [sx, sy] = applyHomography(over, x * size.width, y * size.height);
@@ -134,7 +134,10 @@ const close = (n: number) => Math.round(n * 100) / 100 || 0;
 const within = (n: number, most: number) =>
   Math.max(-most, Math.min(most, close(n)));
 
-const written = (made: Standing, guides: Stroke[]): Perspective => ({
+export const written = (
+  made: Standing,
+  guides: Stroke[] = [],
+): Perspective => ({
   rotate: within(made.rotate, 45),
   vertical: within(made.vertical, 100),
   horizontal: within(made.horizontal, 100),

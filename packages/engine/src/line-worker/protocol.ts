@@ -1,3 +1,4 @@
+import type { Gathered } from '../filters/gather';
 import type { Segment } from '../filters/straight-lines';
 
 /*
@@ -11,11 +12,17 @@ export type LinesWanted =
   /** How far the picture leans, by its clearest lines (`leanOf`). */
   | 'lean'
   /** Its long upright lines (`uprightLines`). */
-  | 'uprights';
+  | 'uprights'
+  /** What stands its uprights up, by how its edges gather (`gather`). */
+  | 'upright'
+  /** With what lies level laid level as well. */
+  | 'square';
 
 export type LinesFound = {
   lean: number | null;
   uprights: Segment[];
+  upright: Gathered;
+  square: Gathered;
 };
 
 /** The window hands it a picture. */

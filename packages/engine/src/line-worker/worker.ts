@@ -1,5 +1,11 @@
+import { gather } from '../filters/gather';
 import { type Gray, leanOf, uprightLines } from '../filters/straight-lines';
-import type { LineWorkerMessage, LineWorkerRequest } from './protocol';
+import type {
+  LinesFound,
+  LinesWanted,
+  LineWorkerMessage,
+  LineWorkerRequest,
+} from './protocol';
 
 /*
  * The line worker: one picture's straight lines, on a thread of its own,
@@ -11,8 +17,8 @@ const scope = self as unknown as {
   onmessage: ((event: MessageEvent<LineWorkerRequest>) => void) | null;
 };
 
-/** A picture in gray; where it is clear, on black. */
-function grayOf(picture: ImageBitmap): Gray {
+/** A picture in gray; where it is clear, on black, or `clear` when it is given. */
+function grayOf(picture: ImageBitmap, clear?: number): Gray {
   const { width, height } = picture;
   const context = new OffscreenCanvas(width, height).getContext('2d', {
     willReadFrequently: true,
@@ -24,6 +30,10 @@ function grayOf(picture: ImageBitmap): Gray {
   const gray = new Float32Array(width * height);
   for (let p = 0; p < gray.length; p++) {
     const i = p * 4;
+    if (clear !== undefined && data[i + 3] < 255) {
+      gray[p] = clear;
+      continue;
+    }
     gray[p] =
       ((0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) *
         data[i + 3]) /
@@ -32,12 +42,18 @@ function grayOf(picture: ImageBitmap): Gray {
   return { width, height, data: gray };
 }
 
+const LOOK: {
+  [Want in LinesWanted]: (picture: ImageBitmap) => LinesFound[Want];
+} = {
+  lean: (picture) => leanOf(grayOf(picture)),
+  uprights: (picture) => uprightLines(grayOf(picture)),
+  upright: (picture) => gather(grayOf(picture, Number.NaN), false),
+  square: (picture) => gather(grayOf(picture, Number.NaN), true),
+};
+
 scope.onmessage = ({ data: { picture, want } }) => {
   try {
-    const gray = grayOf(picture);
-    scope.postMessage({
-      found: want === 'lean' ? leanOf(gray) : uprightLines(gray),
-    });
+    scope.postMessage({ found: LOOK[want](picture) });
   } catch (error) {
     scope.postMessage({
       error: error instanceof Error ? error.message : String(error),
