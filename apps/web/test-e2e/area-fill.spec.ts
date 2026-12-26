@@ -225,7 +225,8 @@ test('from around, then by the model: how far past the edge, and what fills it, 
   const reach = page
     .locator('[data-margin]')
     .getByRole('spinbutton', { name: 'Reach past the edge' });
-  await expect(reach).toHaveValue('3');
+  // 1.2 % of 400 px.
+  await expect(reach).toHaveValue('5');
   await reach.fill('0');
   await reach.press('Enter');
   await apply(page);
