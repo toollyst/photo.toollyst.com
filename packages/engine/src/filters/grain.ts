@@ -95,10 +95,11 @@ export function grainNoise(
   noise: GrainNoise,
   part?: PixelBox,
 ): Uint8ClampedArray {
-  return Uint8ClampedArray.from(
-    grainLevels(width, height, noise, part),
-    (v) => v * 255,
-  );
+  const levels = grainLevels(width, height, noise, part);
+  // Not `from`, which takes ten times as long as all else here.
+  const bytes = new Uint8ClampedArray(levels.length);
+  for (let i = 0; i < levels.length; i++) bytes[i] = levels[i] * 255;
+  return bytes;
 }
 
 /** The noise as RGBA floats, 0–1, gray round 0.5, opaque. */
