@@ -36,7 +36,7 @@ export function detailByFinger() {
     page,
   }) => {
     await page.goto('/');
-    await open(page, roughPhoto(2400, 1600));
+    await open(page, roughPhoto(3600, 2400));
     const { stage, column } = ui(page);
     await openGroup(page, 'Sharpness');
     // The sheet has moved the photo to where it stays.
@@ -51,7 +51,12 @@ export function detailByFinger() {
     await expectFingerSized({ 'View at 100%': at100(page) });
     await at100(page).tap();
     await expect(at100(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(async () => (await photoBox(page)).width).toBe(2400);
+    // A pixel of the photo on one of the screen, of which there are more to a CSS px.
+    const ratio = await page.evaluate(() => window.devicePixelRatio);
+    expect(ratio).toBeGreaterThan(1);
+    await expect
+      .poll(async () => (await photoBox(page)).width * ratio)
+      .toBeCloseTo(3600, 0);
     await expect(stage).toBeInViewport();
     // What is seen of it is some of the photo, near its middle.
     const part = await shownPart(page);

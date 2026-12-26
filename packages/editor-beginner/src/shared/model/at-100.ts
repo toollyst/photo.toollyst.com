@@ -3,17 +3,18 @@ import { type StageView, useStageView, zoomStage } from '@photo/editor';
 /** Where each photo's view was before it was brought to 100 %: for this visit only. */
 const before = new Map<string, StageView>();
 
+/** A pixel of the photo on one of the screen. */
 const HUNDRED = 1;
 
-/** Whether a photo is shown pixel for pixel, or larger, and whether it can be: one that fits at 100 % is already. */
+/** Whether a photo is shown pixel for pixel, or larger, and whether it can be: one that fits at 100 % is already, not one shown larger on a dense screen. */
 export function useAt100(photoId: string) {
-  const scale = useStageView((s) => s.scales[photoId] ?? HUNDRED);
+  const zoom = useStageView((s) => s.zooms[photoId] ?? HUNDRED);
   const fitted = useStageView((s) => (s.views[photoId]?.zoom ?? null) === null);
   return {
-    on: !fitted && Math.abs(scale - HUNDRED) < 1e-3,
-    can: !fitted || scale < HUNDRED,
+    on: !fitted && zoom === HUNDRED,
+    can: !fitted || zoom !== HUNDRED,
     /** Its own pixels are what is seen. */
-    inPixels: scale >= HUNDRED,
+    inPixels: zoom >= HUNDRED,
   };
 }
 

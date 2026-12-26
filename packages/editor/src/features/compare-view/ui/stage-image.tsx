@@ -16,7 +16,9 @@ import {
 } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
+import { pixelsFrom } from '../lib/pixels';
 import { madeFrom } from '../lib/stage-of';
+import { screenZoom } from '../lib/view';
 
 /** Pixels for the stage. */
 type Pixels = {
@@ -76,6 +78,8 @@ type StageLayerProps = {
   size: { width: number; height: number };
   /** The part of it on the stage; only that is drawn. The whole of it if left out. */
   clip?: StageClip | null;
+  /** How many of the screen's pixels are one CSS pixel (`useScreenRatio`). */
+  ratio: number;
   className?: string;
   /** Called once it shows, not a picture kept or standing in for it. */
   onDrawn?: () => void;
@@ -89,9 +93,12 @@ const FRAME_STEP = 512;
  * size: doubling steps, so zooming fetches a few sizes, never past `full`
  * (the frame's own size), where the full-size pixels show.
  */
-const frameSide = (size: { width: number; height: number }, full: number) => {
-  const needed =
-    Math.max(size.width, size.height) * (window.devicePixelRatio || 1);
+const frameSide = (
+  size: { width: number; height: number },
+  ratio: number,
+  full: number,
+) => {
+  const needed = Math.max(size.width, size.height) * ratio;
   let side = FRAME_STEP;
   while (side < needed) side *= 2;
   return full > 0 ? Math.min(side, full) : side;
@@ -157,6 +164,7 @@ type OnTop = Omit<PartPicture, 'picture'> &
 type CanvasProps = {
   size: { width: number; height: number };
   clip?: StageClip | null;
+  ratio: number;
   thumbUrl?: string;
   alt: string;
   className?: string;
@@ -171,12 +179,19 @@ type CanvasProps = {
 const partOf = ({ size, clip }: Pick<CanvasProps, 'size' | 'clip'>) =>
   clip ?? { x: 0, y: 0, width: size.width, height: size.height };
 
+/** A place or a length that is a whole number of pixels but for the last digits is that: read from between two, sharp pixels come out soft. */
+const evenly = (pixels: number) => {
+  const near = Math.round(pixels);
+  return Math.abs(pixels - near) < 1e-3 ? near : pixels;
+};
+
 /** Draws pixels at display resolution, and `onTop` over them where it lies, as far as it is there. */
 function PixelsCanvas({
   bitmap,
   onTop,
   size,
   clip,
+  ratio,
   thumbUrl,
   alt,
   className,
@@ -197,9 +212,12 @@ function PixelsCanvas({
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || (!bitmap && !onTop)) return;
-    const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.round(part.width * ratio));
-    canvas.height = Math.max(1, Math.round(part.height * ratio));
+    // As many as the screen puts it on: from where it begins on the page,
+    // but on its way to another room by transform alone, or turned.
+    const laid = canvas.getBoundingClientRect();
+    const still = Math.abs(laid.width - part.width) < 1 / 16;
+    canvas.width = pixelsFrom(still ? laid.left : 0, part.width, ratio);
+    canvas.height = pixelsFrom(still ? laid.top : 0, part.height, ratio);
     const context = canvas.getContext('2d');
     if (!context) return;
     context.imageSmoothingQuality = 'high';
@@ -211,10 +229,10 @@ function PixelsCanvas({
         const wide = onTop ? (size.width / onTop.whole.width) * right : 0;
         const tall = onTop ? (size.height / onTop.whole.height) * lower : 0;
         const at = onTop && {
-          x: onTop.x * wide - part.x * right,
-          y: onTop.y * tall - part.y * lower,
-          width: onTop.width * wide,
-          height: onTop.height * tall,
+          x: evenly(onTop.x * wide - part.x * right),
+          y: evenly(onTop.y * tall - part.y * lower),
+          width: evenly(onTop.width * wide),
+          height: evenly(onTop.height * tall),
         };
         // Under it, the frame shows only where it doesn't reach.
         const covers =
@@ -230,10 +248,10 @@ function PixelsCanvas({
           context.imageSmoothingEnabled = ratio / across < PIXELATED;
           context.drawImage(
             bitmap,
-            part.x * across,
-            part.y * down,
-            part.width * across,
-            part.height * down,
+            evenly(part.x * across),
+            evenly(part.y * down),
+            evenly(part.width * across),
+            evenly(part.height * down),
             0,
             0,
             canvas.width,
@@ -269,6 +287,7 @@ function PixelsCanvas({
     bitmap,
     onTop,
     there,
+    ratio,
     size.width,
     size.height,
     part.x,
@@ -324,7 +343,7 @@ function FrameCanvas({
   full: number;
   last: LastDrawn;
 }) {
-  const { size, clip, hidden = false } = shown;
+  const { size, clip, ratio, hidden = false } = shown;
   const ask = useCallback(
     async (side: number) => ({
       bitmap: await renderEngine.frame(photoId, frameKey, {
@@ -334,7 +353,7 @@ function FrameCanvas({
     }),
     [photoId, frameKey, preview],
   );
-  const frame = usePixels(ask, frameSide(size, full), version);
+  const frame = usePixels(ask, frameSide(size, ratio, full), version);
   // What is on the stage in the photo's own pixels, ahead of its full-size
   // picture (100 % and over): over the frame until that one is drawn.
   const own = useShownPart((s) =>
@@ -367,7 +386,7 @@ function FrameCanvas({
     !!clip &&
     clip.width > 0 &&
     clip.height > 0 &&
-    Math.max(size.width, size.height) >= full * 0.999;
+    screenZoom(Math.max(size.width, size.height) / full, ratio) >= 1;
   useEffect(() => {
     if (!tells) return;
     // Until something of its own is drawn, what the stage showed is under it.
@@ -419,7 +438,8 @@ function PictureCanvas({
   full,
   ...shown
 }: CanvasProps & { picture: StagePicture; full: number }) {
-  const pixels = usePixels(at, frameSide(shown.size, full), version);
+  const side = frameSide(shown.size, shown.ratio, full);
+  const pixels = usePixels(at, side, version);
   return (
     <PixelsCanvas
       {...shown}
@@ -442,6 +462,7 @@ function Layer({
   alt,
   size,
   clip,
+  ratio,
   className,
   onReady,
   onDrawn,
@@ -457,6 +478,7 @@ function Layer({
     const drawn = {
       size,
       clip,
+      ratio,
       thumbUrl: image.thumbUrl,
       alt,
       className,
@@ -500,6 +522,7 @@ export function StageLayer({
   alt,
   size,
   clip,
+  ratio,
   className,
   onDrawn,
 }: StageLayerProps) {
@@ -526,6 +549,7 @@ export function StageLayer({
             alt=""
             size={size}
             clip={clip}
+            ratio={ratio}
             className={className}
             last={last}
             hidden
@@ -538,6 +562,7 @@ export function StageLayer({
       alt={alt}
       size={size}
       clip={clip}
+      ratio={ratio}
       className={className}
       onReady={behind ? ready : undefined}
       onDrawn={onDrawn}

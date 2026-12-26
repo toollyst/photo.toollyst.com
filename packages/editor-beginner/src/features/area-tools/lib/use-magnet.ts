@@ -1,4 +1,4 @@
-import { EdgeFinder, useStageView } from '@photo/editor';
+import { EdgeFinder, useScreenRatio, useStageView } from '@photo/editor';
 import { Magnet, type Size } from '@photo/engine';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 
@@ -54,6 +54,8 @@ export function useMagnet({
   const width = useAreaTools((s) => s.width);
   const contrast = useAreaTools((s) => s.contrast);
   const view = useStageView((s) => s.views[photoId]);
+  // The photo's edges are read as finely as the screen shows them.
+  const ratio = useScreenRatio();
 
   const tell = useEffectEvent(settled);
   const look = useEffectEvent(() => {
@@ -89,7 +91,10 @@ export function useMagnet({
 
   // Looked for another way, or in another part: where the hand is, anew.
   // biome-ignore lint/correctness/useExhaustiveDependencies: as any of them changes
-  useEffect(() => magnet.current?.again(), [width, contrast, view, frame]);
+  useEffect(
+    () => magnet.current?.again(),
+    [width, contrast, view, ratio, frame],
+  );
 
   return magnet;
 }

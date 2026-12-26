@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  onPixels,
+  outToPixels,
+  pixelAt,
+  pixelsFrom,
+} from '../../src/features/compare-view/lib/pixels';
+import {
   boxOf,
   FIT_VIEW,
   nextZoom,
   panBy,
   SLACK,
+  screenZoom,
+  ZOOM_LEVELS,
   zoomAt,
 } from '../../src/features/compare-view/lib/view';
 
@@ -105,5 +113,135 @@ describe('the stage view', () => {
     // On past 3,200% to Photoshop's 12,800%, and no further.
     expect(nextZoom(32, 1)).toBe(48);
     expect(nextZoom(128, 1)).toBe(128);
+  });
+});
+
+/** Dense screens, a laptop's, a phone's, and a browser's own zoom of 90 % and 110 %. */
+const RATIOS = [1, 1.25, 1.5, 1.7647, 2, 2.625, 3, 3.5, 0.9, 1.100000023841858];
+
+describe('the zoom, in pixels of the screen', () => {
+  it('is 100 % where a pixel of the photo is one of the screen, on any', () => {
+    for (const ratio of RATIOS) {
+      // 1 ÷ 1.7647 × 1.7647 is a hair less than 1.
+      expect(screenZoom(1 / ratio, ratio)).toBe(1);
+      expect(screenZoom(1000 / ratio / 1000, ratio)).toBe(1);
+    }
+    expect(screenZoom(1, 2)).toBe(2);
+    expect(screenZoom(0.37, 1)).toBe(0.37);
+    expect(screenZoom(0.9995, 1)).toBe(0.9995);
+  });
+
+  it.each(RATIOS)(
+    'goes through every level up and down at %f pixels to a CSS pixel',
+    (ratio) => {
+      const steps = (from: number, by: 1 | -1) => {
+        const zooms = [from];
+        for (;;) {
+          const zoom = zooms[zooms.length - 1];
+          const next = nextZoom(zoom, by);
+          if (next === zoom) return zooms;
+          // Kept in CSS pixels, as the view is, and read back.
+          zooms.push(screenZoom(next / ratio, ratio));
+        }
+      };
+      const least = ZOOM_LEVELS[0];
+      const most = ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
+      expect(steps(least, 1)).toEqual(ZOOM_LEVELS);
+      expect(steps(most, -1)).toEqual([...ZOOM_LEVELS].reverse());
+      expect([least, most]).toEqual([0.02, 128]);
+    },
+  );
+
+  it.each(RATIOS)(
+    'ends at 2 % and 12,800 % of the screen at %f pixels to a CSS pixel',
+    (ratio) => {
+      const at = (zoom: number) =>
+        screenZoom(
+          zoomAt(FIT_VIEW, zoom, area, image, undefined, ratio).zoom ?? 0,
+          ratio,
+        );
+      expect(at(1e6)).toBe(128);
+      expect(at(1e-6)).toBe(0.02);
+      expect(at(1 / ratio)).toBe(1);
+    },
+  );
+
+  it('stays as it is when the picture is moved, past the end of another screen too', () => {
+    // 12,800 % on a screen of 1 is 25,600 % on one of 2: it doesn't jump.
+    const view = { zoom: 128, center: { x: 0.5, y: 0.5 } };
+    expect(panBy(view, 10, 0, area, image).zoom).toBe(128);
+  });
+});
+
+describe('where the picture falls between the screen’s pixels', () => {
+  const ORIGINS = [
+    { left: 0, top: 48 },
+    { left: 12.3, top: 48.5 },
+  ];
+
+  it.each(RATIOS)(
+    'is on whole ones, less than one from where it was, at %f to a CSS pixel',
+    (ratio) => {
+      for (const origin of ORIGINS) {
+        for (const left of [-1019.5, -501.75, 129.5, 0.2, 77]) {
+          const box = { left, top: -left / 3, width: 400, height: 300 };
+          const put = onPixels(box, origin, ratio);
+          for (const side of ['left', 'top'] as const) {
+            const at = (origin[side] + put[side]) * ratio;
+            expect(Math.abs(at - Math.round(at))).toBeLessThan(1e-6);
+            expect(Math.abs(put[side] - box[side]) * ratio).toBeLessThan(0.51);
+          }
+          expect(put).toMatchObject({ width: 400, height: 300 });
+        }
+      }
+    },
+  );
+
+  it.each(RATIOS)(
+    'is drawn out to whole ones where a side of the stage cuts it, at %f',
+    (ratio) => {
+      for (const origin of ORIGINS) {
+        const pane = { left: 480.25, top: 0, width: 472.5, height: 752.3 };
+        const out = outToPixels(pane, origin, ratio);
+        const ends = (box: typeof pane) => [
+          box.left,
+          box.top,
+          box.left + box.width,
+          box.top + box.height,
+        ];
+        const by = ends(out).map((end, i) => (end - ends(pane)[i]) * ratio);
+        for (const [i, off] of by.entries()) {
+          const outward = i < 2 ? -off : off;
+          expect(outward).toBeGreaterThan(-0.002);
+          expect(outward).toBeLessThan(1);
+        }
+        ends(out).forEach((end, i) => {
+          const at = (end + (i % 2 ? origin.top : origin.left)) * ratio;
+          expect(Math.abs(at - Math.round(at))).toBeLessThan(1e-6);
+        });
+      }
+      // On one already it stays, read as a float a hair more or less.
+      const whole = { left: 7 / ratio + 1e-9, top: 0, width: 5, height: 5 };
+      expect(
+        outToPixels(whole, { left: 0, top: 0 }, ratio).left * ratio,
+      ).toBeCloseTo(7, 6);
+    },
+  );
+
+  it('takes as many as between the two it begins and ends on', () => {
+    // 746.67 px from 0.5: the browser puts it on 1 to 747.
+    expect(pixelsFrom(0.5, 746.67, 1)).toBe(pixelAt(747.17, 1) - 1);
+    expect(pixelsFrom(0.5, 746.67, 1)).toBe(746);
+    expect(pixelsFrom(0.2, 0.1, 1)).toBe(1);
+  });
+
+  it('adds up small pushes, though each is less than half a pixel', () => {
+    let view = zoomAt(FIT_VIEW, 1, area, image);
+    const origin = { left: 0, top: 0 };
+    const start = onPixels(boxOf(view, area, image), origin, 1);
+    for (let i = 0; i < 40; i++) view = panBy(view, 0.3, -0.2, area, image);
+    const end = onPixels(boxOf(view, area, image), origin, 1);
+    expect(end.left - start.left).toBe(12);
+    expect(end.top - start.top).toBe(-8);
   });
 });

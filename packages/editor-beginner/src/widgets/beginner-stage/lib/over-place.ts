@@ -1,4 +1,4 @@
-import type { By } from '@photo/editor';
+import { type By, HAIR, pixelAt } from '@photo/editor';
 import type { EdgeView, Size } from '@photo/engine';
 
 /*
@@ -15,8 +15,6 @@ import type { EdgeView, Size } from '@photo/engine';
 const LINE = 2;
 /** No more room than this is looked for, in CSS px. */
 const MOST_ROOM = 16;
-/** A browser lays out by 1/64 px and cuts off what is a hair less: less than half of that. */
-const HAIR = 1 / 1024;
 /** Farther past the picture than a canvas over it goes, in CSS px. */
 const PAST = 2 * MOST_ROOM;
 
@@ -39,12 +37,6 @@ function roomAt(ratio: number): number {
   }
   return Math.ceil(LINE * ratio) / ratio;
 }
-
-/**
- * The pixel of the screen the browser puts a place on, of the page in CSS
- * px: the later of two as near, though read from the page it is a hair less.
- */
-const pixelAt = (at: number, ratio: number) => Math.round(at * ratio + HAIR);
 
 /** One axis: `start`, `long` of the picture on the screen; `pixels`: how many of its own that is. */
 function along(

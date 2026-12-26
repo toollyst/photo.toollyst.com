@@ -11,6 +11,7 @@ import {
   useEdgeHand,
   useProposalCompare,
   useProposalStore,
+  useScreenRatio,
   useSelectionMask,
   useStageView,
   useUndrawnOf,
@@ -112,6 +113,7 @@ export function SelectionEdge({
   const painted = as !== 'line' && !!photo.area && !overDraft && !undrawn;
   const live = useLiveEdge(photo, own, before, painted);
   const view = useStageView((s) => s.views[photo.id]);
+  const ratio = useScreenRatio();
   const dragged = useShownEdge((s) =>
     s.dragged?.photoId === photo.id ? s.dragged : null,
   );
@@ -161,7 +163,7 @@ export function SelectionEdge({
   const mapName = mapped?.join(' ');
   // On the mask itself, or on black or white, the edge is what shows.
   const shows = !!area && !away && !undrawn && (!painted || as === 'cover');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, too
+  // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, and on which screen, too
   useLayoutEffect(() => {
     if (!area || undrawn) {
       line.current?.want(null, false);
@@ -199,6 +201,7 @@ export function SelectionEdge({
     mapName,
     shows,
     view,
+    ratio,
   ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the new worker is told too

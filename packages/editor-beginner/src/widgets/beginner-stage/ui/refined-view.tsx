@@ -9,6 +9,7 @@ import {
   paintEdgeView,
   useEdgeHand,
   useKeepEdge,
+  useScreenRatio,
   useShownName,
   useStageView,
 } from '@photo/editor';
@@ -67,6 +68,7 @@ export function RefinedView({
   /** Counts the workers that stopped: their canvases draw no more. */
   const [lives, setLives] = useState(0);
   const view = useStageView((s) => s.views[photo.id]);
+  const ratio = useScreenRatio();
   const { id, area } = photo;
   const picture = useShownName(photo);
   // On white and black it is as it comes out, the old color gone from its edge.
@@ -142,7 +144,7 @@ export function RefinedView({
     if (without) drawWithViews(id);
   }, [without, id]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, too
+  // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, and on which screen, too
   useLayoutEffect(() => {
     if (!area) return over.current?.want(null, false);
     const now = live
@@ -165,7 +167,7 @@ export function RefinedView({
       },
       !away,
     );
-  }, [id, lives, area, live, whole, as, fringe, picture, away, view]);
+  }, [id, lives, area, live, whole, as, fringe, picture, away, view, ratio]);
 
   return (
     <div

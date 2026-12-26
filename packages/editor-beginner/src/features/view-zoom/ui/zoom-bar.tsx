@@ -24,9 +24,9 @@ import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 import { BarChip, BarTile, GlassBar } from '../../../shared/ui/glass';
 import { VIEW_KEYS } from '../model/keys';
 
-/** A scale as a zoom level: 100%, 6.3%, 3200%. */
-const zoomPercent = (scale: number) => {
-  const percent = scale * 100;
+/** A zoom as a person reads it: 100%, 6.3%, 3200%. */
+const zoomPercent = (zoom: number) => {
+  const percent = zoom * 100;
   return `${percent < 10 ? Math.round(percent * 10) / 10 : Math.round(percent)}%`;
 };
 
@@ -54,7 +54,7 @@ export function ZoomButton({
   className?: string;
 }) {
   const t = useT();
-  const level = zoomPercent(useStageView((s) => s.scales[photoId] ?? 1));
+  const level = zoomPercent(useStageView((s) => s.zooms[photoId] ?? 1));
   return (
     <Popover>
       <PopoverTrigger
@@ -91,14 +91,14 @@ export function ZoomBar({
   const t = useT();
   const keyOf = useKeyLabels();
   const fitKey = keyOf(VIEW_KEYS.fit.id);
-  const scale = useStageView((s) => s.scales[photoId] ?? 1);
-  const level = zoomPercent(scale);
+  const zoom = useStageView((s) => s.zooms[photoId] ?? 1);
+  const level = zoomPercent(zoom);
   return (
     <GlassBar label={t('Zoom')} className={className}>
       <BarTile
         label={t('Zoom out')}
         shortcut={keyOf(VIEW_KEYS.zoomOut.id)}
-        disabled={scale <= MIN * 1.001}
+        disabled={zoom <= MIN * 1.001}
         onClick={() => zoomStage(photoId, 'out')}
         icon={<ZoomOutIcon className="size-[18px]" />}
       />
@@ -123,7 +123,7 @@ export function ZoomBar({
       <BarTile
         label={t('Zoom in')}
         shortcut={keyOf(VIEW_KEYS.zoomIn.id)}
-        disabled={scale >= MAX / 1.001}
+        disabled={zoom >= MAX / 1.001}
         onClick={() => zoomStage(photoId, 'in')}
         icon={<ZoomInIcon className="size-[18px]" />}
       />

@@ -11,13 +11,13 @@ import {
 type StageViewState = {
   /** Each photo's zoom and pan on the stage: for this visit only. */
   views: Record<string, StageView>;
-  /** The scale each stage shows at, CSS pixels per image pixel, as laid out. */
-  scales: Record<string, number>;
+  /** The zoom each stage shows at, as laid out: the screen's pixels per image pixel, 1 at 100 % (`screenZoom`). */
+  zooms: Record<string, number>;
   /** The part of each picture on its stage (0–1 of it) at 100 % and over; null while it is shown smaller. */
   seen: Record<string, Rect | null>;
   set: (id: string, view: StageView) => void;
   /** Said by the stage after layout, for the zoom readout and the keys. */
-  report: (id: string, scale: number, seen: Rect | null) => void;
+  report: (id: string, zoom: number, seen: Rect | null) => void;
 };
 
 const sameRect = (a: Rect | null | undefined, b: Rect | null) =>
@@ -31,16 +31,16 @@ const sameRect = (a: Rect | null | undefined, b: Rect | null) =>
 
 export const useStageView = create<StageViewState>((set) => ({
   views: {},
-  scales: {},
+  zooms: {},
   seen: {},
   set: (id, view) =>
     set((state) => ({ views: { ...state.views, [id]: view } })),
-  report: (id, scale, seen) =>
+  report: (id, zoom, seen) =>
     set((state) => {
       const same = sameRect(state.seen[id], seen);
-      if (state.scales[id] === scale && same) return state;
+      if (state.zooms[id] === zoom && same) return state;
       return {
-        scales: { ...state.scales, [id]: scale },
+        zooms: { ...state.zooms, [id]: zoom },
         ...(same ? {} : { seen: { ...state.seen, [id]: seen } }),
       };
     }),
@@ -50,13 +50,12 @@ export const useStageView = create<StageViewState>((set) => ({
 export const viewOf = (id: string) =>
   useStageView.getState().views[id] ?? FIT_VIEW;
 
-/** Each stage as laid out: the room its picture is fitted into, and the picture's size. */
-const laidOut = new Map<string, { area: StageArea; image: Size }>();
+/** A stage as laid out: the room its picture is fitted into, the picture's size, and how many of the screen's pixels are one CSS pixel. */
+type Shape = { area: StageArea; image: Size; ratio: number };
 
-export const noteLaidOut = (
-  id: string,
-  shape: { area: StageArea; image: Size },
-) => laidOut.set(id, shape);
+const laidOut = new Map<string, Shape>();
+
+export const noteLaidOut = (id: string, shape: Shape) => laidOut.set(id, shape);
 
 /** Moves a stage's picture by stage pixels, as the hand does. */
 export function panStage(id: string, dx: number, dy: number) {
@@ -66,19 +65,20 @@ export function panStage(id: string, dx: number, dy: number) {
   set(id, panBy(viewOf(id), dx, dy, shape.area, shape.image));
 }
 
-/** What zooming a stage by name does: a level in or out, fit, or a scale (1 is 100%). */
+/** What zooming a stage by name does: a level in or out, fit, or a zoom (1 is 100%: a pixel of the photo on one of the screen). */
 export type ZoomTo = 'in' | 'out' | 'fit' | number;
 
 /** Zooms a stage about its middle. */
 export function zoomStage(id: string, to: ZoomTo) {
-  const { scales, set } = useStageView.getState();
+  const { zooms, set } = useStageView.getState();
   if (to === 'fit') {
     set(id, FIT_VIEW);
     return;
   }
   const view = viewOf(id);
-  const scale = scales[id] ?? 1;
+  const now = zooms[id] ?? 1;
   const zoom =
-    to === 'in' ? nextZoom(scale, 1) : to === 'out' ? nextZoom(scale, -1) : to;
-  set(id, { zoom, center: view.center });
+    to === 'in' ? nextZoom(now, 1) : to === 'out' ? nextZoom(now, -1) : to;
+  const { ratio = 1 } = laidOut.get(id) ?? {};
+  set(id, { zoom: zoom / ratio, center: view.center });
 }

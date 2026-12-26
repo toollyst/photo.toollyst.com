@@ -1,6 +1,6 @@
 'use client';
 
-import { cn, type Photo, useStageView } from '@photo/editor';
+import { cn, type Photo, useScreenRatio, useStageView } from '@photo/editor';
 import { type PaintSurface, renderEngine } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -42,6 +42,7 @@ export function PaintedArea({
   const [needed, setNeeded] = useState(false);
   if (now && !needed) setNeeded(true);
   const view = useStageView((s) => s.views[photo.id]);
+  const ratio = useScreenRatio();
 
   useEffect(
     () => renderEngine.selections.whenPaintLost(() => setLives((n) => n + 1)),
@@ -86,7 +87,7 @@ export function PaintedArea({
     };
   }, [photo.id, lives, needed]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, too
+  // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, and on which screen, too
   useLayoutEffect(() => {
     over.current?.want(
       now && {
@@ -97,7 +98,7 @@ export function PaintedArea({
       },
       !away,
     );
-  }, [photo.id, lives, needed, now, away, view]);
+  }, [photo.id, lives, needed, now, away, view, ratio]);
 
   return (
     <div

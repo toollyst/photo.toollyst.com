@@ -4,7 +4,9 @@ import type { Size } from '@photo/engine';
  * How the stage shows the picture: fitted (`zoom` null), or at `zoom` CSS
  * pixels per image pixel with `center` (0–1 units of the picture) in the
  * middle of the stage. Every overlay sits in the box this makes, so zooming
- * and panning move them all together.
+ * and panning move them all together. In CSS pixels, so it is as large
+ * wherever the window goes; the zoom a person reads and steps through is of
+ * the screen's own (`screenZoom`).
  */
 export type StageView = {
   zoom: number | null;
@@ -37,7 +39,21 @@ export const ZOOM_LEVELS = [
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
-const clampZoom = (zoom: number) => clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+/** Two zooms this near are one: what a division and a multiplication leave of it. */
+const SAME_ZOOM = 1e-6;
+
+/**
+ * The zoom of a picture shown at `scale` CSS pixels a pixel, on a screen of
+ * `ratio` pixels to a CSS pixel: how many of its pixels one of the picture's
+ * takes, 1 at 100 %. All that goes by the zoom reads it here, so at 100 %
+ * it is 1 and not a hair less.
+ */
+export function screenZoom(scale: number, ratio: number): number {
+  const zoom = scale * ratio;
+  return (
+    ZOOM_LEVELS.find((level) => Math.abs(zoom / level - 1) < SAME_ZOOM) ?? zoom
+  );
+}
 
 /** The scale that fits the picture in the area, never past its own size. */
 const fitScale = (area: Size, image: Size) =>
@@ -49,12 +65,12 @@ const fitScale = (area: Size, image: Size) =>
 export const scaleOf = (view: StageView, area: Size, image: Size) =>
   view.zoom ?? fitScale(area, image);
 
-/** The next level up (`by` 1) or down (−1) from a scale. */
-export function nextZoom(scale: number, by: 1 | -1) {
+/** The next level up (`by` 1) or down (−1) from a zoom of the screen. */
+export function nextZoom(zoom: number, by: 1 | -1) {
   const levels = by > 0 ? ZOOM_LEVELS : [...ZOOM_LEVELS].reverse();
   return (
     levels.find((level) =>
-      by > 0 ? level > scale * 1.001 : level < scale / 1.001,
+      by > 0 ? level > zoom * 1.001 : level < zoom / 1.001,
     ) ?? (by > 0 ? MAX_ZOOM : MIN_ZOOM)
   );
 }
@@ -100,17 +116,16 @@ export function boxOf(view: StageView, area: StageArea, image: Size): StageBox {
   };
 }
 
-/** The view, its zoom in range and its center within reach of the middle. */
+/** The view, its center within reach of the middle. */
 function settled(view: StageView, area: StageArea, image: Size): StageView {
-  const zoom = view.zoom === null ? null : clampZoom(view.zoom);
-  const scale = scaleOf({ ...view, zoom }, area, image);
+  const scale = scaleOf(view, area, image);
   const axis = (room: number, size: number, center: number) => {
     if (!size) return 0.5;
     const reach = reachOf(room, size) / size;
     return clamp(center, 0.5 - reach, 0.5 + reach);
   };
   return {
-    zoom,
+    zoom: view.zoom,
     center: {
       x: axis(area.width, image.width * scale, view.center.x),
       y: axis(area.height, image.height * scale, view.center.y),
@@ -119,17 +134,19 @@ function settled(view: StageView, area: StageArea, image: Size): StageView {
 }
 
 /**
- * Zooms to `zoom`, keeping the picture's point under `at` (stage pixels)
- * where it is, as a pinch or ⌘-scroll does. Without `at`, about the middle.
+ * Zooms to `scale` CSS pixels a pixel, as far as the zoom of a screen of
+ * `ratio` goes, keeping the picture's point under `at` (stage pixels) where
+ * it is, as a pinch or ⌘-scroll does. Without `at`, about the middle.
  */
 export function zoomAt(
   view: StageView,
-  zoom: number,
+  scale: number,
   area: StageArea,
   image: Size,
   at?: { x: number; y: number },
+  ratio = 1,
 ): StageView {
-  const next = clampZoom(zoom);
+  const next = clamp(scale, MIN_ZOOM / ratio, MAX_ZOOM / ratio);
   const box = boxOf(view, area, image);
   const point = at ?? {
     x: area.left + area.width / 2,

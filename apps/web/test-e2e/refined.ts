@@ -136,15 +136,17 @@ export async function setEdge(page: Page, name: string, value: number) {
   await expect(field).toHaveValue(String(value));
 }
 
-/** Goes in to 100%: a pixel of the photo is one of the screen's. */
+/** Goes in or out to 100%: a pixel of the photo is one of the screen's. */
 export async function at100(page: Page) {
   const zoom = () =>
     page
       .locator('[data-stage]')
       .first()
       .evaluate((stage) => Number((stage as HTMLElement).dataset.zoom));
-  for (let i = 0; i < 10 && (await zoom()) < 0.999; i++) {
-    await page.keyboard.press('ControlOrMeta+=');
+  for (let i = 0; i < 10; i++) {
+    const now = await zoom();
+    if (Math.abs(now - 1) < 0.001) break;
+    await page.keyboard.press(now < 1 ? 'ControlOrMeta+=' : 'ControlOrMeta+-');
     await page.waitForTimeout(250);
   }
   expect(await zoom()).toBeCloseTo(1, 3);

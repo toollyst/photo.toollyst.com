@@ -12,6 +12,8 @@ type Point = { x: number; y: number };
 export type StageGeometry = {
   area: StageArea;
   image: Size;
+  /** How many of the screen's pixels are one CSS pixel: how far it zooms goes by them. */
+  ratio: number;
   /** A second picture beside it, of the same view: its side of the stage, and how far from the first it is. */
   twin?: { pane: StageArea } & Point;
 };
@@ -96,6 +98,7 @@ export function useStageGestures(
             at.area,
             at.image,
             onPicture(pointIn(stage, event), at),
+            at.ratio,
           ),
         );
         return;
@@ -130,6 +133,7 @@ export function useStageGestures(
           at.area,
           at.image,
           onPicture(pointIn(stage, pinch), at),
+          at.ratio,
         ),
       );
     };
@@ -229,6 +233,7 @@ export function useStageGestures(
         at.area,
         at.image,
         onPicture(pinch.middle, at),
+        at.ratio,
       );
       set(
         id,

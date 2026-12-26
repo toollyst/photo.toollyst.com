@@ -12,9 +12,11 @@ import {
 
 import { useT } from '../../../shared/i18n';
 import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
+import { useScreenRatio } from '../../../shared/lib/hooks/use-screen-ratio';
 import { cn } from '../../../shared/lib/utils';
 import { canGlide, glide, seenAt } from '../lib/glide';
 import { besidePanes } from '../lib/panes';
+import { onPixels, outToPixels } from '../lib/pixels';
 import {
   type StageGeometry,
   useStageGestures,
@@ -25,7 +27,9 @@ import {
   nextZoom,
   panBy,
   type StageArea,
+  type StageView,
   scaleOf,
+  screenZoom,
   zoomAt,
 } from '../lib/view';
 import { noteLaidOut, useStageView, viewOf } from '../model/view';
@@ -124,8 +128,12 @@ const CLICK = 3;
 
 type StageSize = { width: number; height: number };
 
-/** The stage's size, and the part inside its padding that pictures fit. */
-type Room = { stage: StageSize; inner: StageArea };
+/** The stage, where it is on the page, and the part inside its padding that pictures fit. */
+type Room = { stage: StageArea; inner: StageArea };
+
+/** Whether the stage is where it was on the page: a pixel's place on the screen goes by it. */
+const sameOrigin = (a: Room, b: Room) =>
+  a.stage.left === b.stage.left && a.stage.top === b.stage.top;
 
 const sameRoom = (a: Room, b: Room) =>
   a.stage.width === b.stage.width &&
@@ -134,6 +142,21 @@ const sameRoom = (a: Room, b: Room) =>
   a.inner.top === b.inner.top &&
   a.inner.width === b.inner.width &&
   a.inner.height === b.inner.height;
+
+/** A view's box, on whole pixels of the screen where one of the picture's takes a whole number of them. */
+function placed(
+  view: StageView,
+  room: StageArea,
+  image: StageSize,
+  origin: StageArea,
+  ratio: number,
+): StageArea {
+  const box = boxOf(view, room, image);
+  const zoom = screenZoom(scaleOf(view, room, image), ratio);
+  return view.zoom !== null && Number.isInteger(zoom)
+    ? onPixels(box, origin, ratio)
+    : box;
+}
 
 /** The part of a box (stage pixels) that is in its `pane` of the stage, in the box's own pixels. */
 function visiblePart(box: StageArea, pane: StageArea) {
@@ -289,12 +312,24 @@ export function ImageStage({
     zoom ? (s.views[zoom] ?? FIT_VIEW) : FIT_VIEW,
   );
 
+  /** How many of the screen's pixels are one CSS pixel. */
+  const ratio = useScreenRatio();
+  /**
+   * Where the picture is drawn in a room of the stage. At 100 % and whole
+   * times it, not as it happens to fit, its pixels are the screen's: it
+   * begins on one. The view itself stays where it was put, so pushes of
+   * less than a pixel add up.
+   */
+  const boxIn = ({ stage }: Room, room: StageArea) =>
+    placed(view, room, laidOut, stage, ratio);
+
   const arrange = useEffectEvent((next: Room) => {
     const there = gliding.current?.to ?? area;
-    if (there && sameRoom(there, next)) return;
+    if (there && sameRoom(there, next) && sameOrigin(there, next)) return;
     const picture = boxRef.current;
     if (
       !glides ||
+      (area && sameRoom(area, next)) ||
       beside ||
       !area ||
       !picture ||
@@ -305,7 +340,7 @@ export function ImageStage({
       setArea(next);
       return;
     }
-    const laid = boxOf(view, area.inner, laidOut);
+    const laid = boxIn(area, area.inner);
     const from = seenAt(picture);
     // Zoomed past the stage, only what is on it is drawn. With more room
     // below, the picture comes down from under the top: laid out and drawn
@@ -316,7 +351,7 @@ export function ImageStage({
       setArea(next);
       return;
     }
-    const motion = glide(picture, laid, from, boxOf(view, next.inner, laidOut));
+    const motion = glide(picture, laid, from, boxIn(next, next.inner));
     if (!motion) {
       setArea(next);
       return;
@@ -341,8 +376,14 @@ export function ImageStage({
       const h =
         stage.clientHeight - padY - Number.parseFloat(style.paddingBottom);
       if (w <= 0 || h <= 0) return;
+      const { left, top } = stage.getBoundingClientRect();
       arrange({
-        stage: { width: stage.clientWidth, height: stage.clientHeight },
+        stage: {
+          left,
+          top,
+          width: stage.clientWidth,
+          height: stage.clientHeight,
+        },
         inner: { left: padX, top: padY, width: w, height: h },
       });
     };
@@ -352,6 +393,16 @@ export function ImageStage({
     return () => observer.disconnect();
   }, []);
 
+  // Moved on the page with nothing about its size changed: where it is goes
+  // for which of the screen's pixels the picture is on.
+  useLayoutEffect(() => {
+    const at = stageRef.current?.getBoundingClientRect();
+    if (!at || !area || gliding.current) return;
+    const { left, top } = at;
+    if (left === area.stage.left && top === area.stage.top) return;
+    setArea({ ...area, stage: { ...area.stage, left, top } });
+  });
+
   // Laid out where it glided to: the transform goes in the same frame.
   // biome-ignore lint/correctness/useExhaustiveDependencies: as it is laid out again
   useLayoutEffect(() => {
@@ -360,7 +411,7 @@ export function ImageStage({
     const from = comingFrom.current;
     comingFrom.current = null;
     if (!from || !area || !boxRef.current || beside) return;
-    const laid = boxOf(view, area.inner, laidOut);
+    const laid = boxIn(area, area.inner);
     const motion = glide(boxRef.current, laid, from, laid);
     // Its last place is its own: nothing is left on it.
     if (motion) motion.onfinish = () => motion.cancel();
@@ -379,15 +430,21 @@ export function ImageStage({
   const room = area
     ? (panes?.now ?? { area: area.inner, pane: wholeOf(area.stage) })
     : null;
-  const box = room ? boxOf(view, room.area, laidOut) : null;
+  const box = area && room ? boxIn(area, room.area) : null;
   const scale = room ? scaleOf(view, room.area, laidOut) : 1;
-  // Only the part of the box on the stage is drawn.
-  const clip = box && room ? visiblePart(box, room.pane) : null;
+  /** What a person reads: of the screen's own pixels, as all that goes by the zoom does. */
+  const level = screenZoom(scale, ratio);
+  // Only the part of the box on the stage is drawn, to whole pixels of the
+  // screen: cut within one, the rest would be drawn between them.
+  const seenIn = (of: StageArea, pane: StageArea) =>
+    visiblePart(of, area ? outToPixels(pane, area.stage, ratio) : pane);
+  const clip = box && room ? seenIn(box, room.pane) : null;
   /** The one before, on its own side: the same view of it. */
-  const other = panes && {
-    pane: panes.before.pane,
-    box: boxOf(view, panes.before.area, laidOut),
-  };
+  const other = area &&
+    panes && {
+      pane: panes.before.pane,
+      box: boxIn(area, panes.before.area),
+    };
 
   // Where the picture is on its ground, in the box's own pixels: clipped to
   // the stage as the ground is, but where it is turned. Not seen on it, it
@@ -420,6 +477,7 @@ export function ImageStage({
       ? {
           area: room.area,
           image: { width, height },
+          ratio,
           ...(box && other
             ? {
                 twin: {
@@ -433,10 +491,10 @@ export function ImageStage({
       : null;
     if (!zoom || !geometry.current) return;
     noteLaidOut(zoom, geometry.current);
-    const seen = scale >= 1 && !!clip && clip.width > 0 && clip.height > 0;
+    const seen = level >= 1 && !!clip && clip.width > 0 && clip.height > 0;
     useStageView.getState().report(
       zoom,
-      scale,
+      level,
       seen
         ? {
             x: clip.x / (width * scale),
@@ -446,7 +504,7 @@ export function ImageStage({
           }
         : null,
     );
-  }, [room, box, other, width, height, zoom, scale, clip]);
+  }, [room, box, other, width, height, zoom, scale, level, ratio, clip]);
   useStageGestures(stageRef, zoom, geometry);
 
   /** Compared, the stage is all for looking: a press drags the view. */
@@ -485,6 +543,7 @@ export function ImageStage({
               shape.area,
               shape.image,
               from,
+              shape.ratio,
             )
           : panBy(start, dx, dy, shape.area, shape.image),
       );
@@ -503,10 +562,12 @@ export function ImageStage({
           zoom,
           zoomAt(
             start,
-            nextZoom(startScale, e.altKey ? -1 : 1),
+            nextZoom(screenZoom(startScale, shape.ratio), e.altKey ? -1 : 1) /
+              shape.ratio,
             shape.area,
             shape.image,
             from,
+            shape.ratio,
           ),
         );
       },
@@ -567,7 +628,7 @@ export function ImageStage({
       ref={stageRef}
       aria-busy={busy}
       data-stage
-      data-zoom={zoom ? scale : undefined}
+      data-zoom={zoom ? level : undefined}
       className={cn(
         'relative min-h-0 flex-1 overflow-hidden bg-checkerboard p-6',
         // Pinches zoom the picture, not the page.
@@ -630,6 +691,7 @@ export function ImageStage({
                   alt={alt}
                   size={within ?? box}
                   clip={within ? partOn : clip}
+                  ratio={ratio}
                   className={ground ? undefined : 'drop-shadow-lg'}
                   onDrawn={onDrawn}
                 />
@@ -655,6 +717,7 @@ export function ImageStage({
                       { ...clip, x: clip.x - lookAt.x, y: clip.y - lookAt.y },
                       lookAt,
                     )}
+                    ratio={ratio}
                     className="drop-shadow-lg"
                     onDrawn={onLookDrawn}
                   />
@@ -699,7 +762,8 @@ export function ImageStage({
               image={compare.before}
               alt={t('{name}, before', { name: alt })}
               size={beforeBox}
-              clip={other ? visiblePart(other.box, other.pane) : clip}
+              clip={other ? seenIn(other.box, other.pane) : clip}
+              ratio={ratio}
               className="drop-shadow-lg"
               onDrawn={onBeforeDrawn}
             />
@@ -723,7 +787,7 @@ export function ImageStage({
             {split || other ? (
               <StageLabel
                 side="before"
-                clip={other ? visiblePart(other.box, other.pane) : clip}
+                clip={other ? seenIn(other.box, other.pane) : clip}
                 beside={!!other}
               >
                 {compare.labels.before}
