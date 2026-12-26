@@ -1373,6 +1373,8 @@ describe('every engine layer', () => {
         if (each.id === 'layer:video' || each.id === 'layer:audio') continue;
         // A RAW's camera data, from its file (add_layer's layer:raw).
         if (each.id === 'layer:raw') continue;
+        // Told by what draws a mask's pixels: where they are.
+        if (key === 'maskBounds') continue;
         // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
         if (key === 'profile' && each.id === 'layer:lens-correction') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
@@ -1385,6 +1387,7 @@ describe('every engine layer', () => {
         if (['asset', 'landmarks', 'wraps', 'lens'].includes(prop.type)) {
           continue;
         }
+        if (prop.told) continue;
         expect(propInput(prop), `${kind}.${key}`).not.toBeNull();
       }
     }

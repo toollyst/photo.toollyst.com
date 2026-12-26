@@ -469,7 +469,7 @@ describe('which way an area is used', () => {
     frame: FRAME,
     maskAsset: async () => {
       drawn.push('mask');
-      return `mask-${drawn.length}`;
+      return { assetId: `mask-${drawn.length}` };
     },
   };
 
@@ -486,14 +486,19 @@ describe('which way an area is used', () => {
     expect(await areaMaskFor(EMPTY, tools)).toBeNull();
   });
 
-  it('fills hard outlines with a path, inverted too, and soft ones with pixels', async () => {
+  it('fills hard outlines with a path, inverted too, soft ones with their shapes, and what looks at the picture with pixels', async () => {
     const one = apply(EMPTY, selectArea(EMPTY, RECT));
     const inverted = apply(one, invertArea(one));
     const fill = await areaFillFor(inverted, tools);
     expect(fill?.kind).toBe('path');
     if (fill?.kind === 'path') expect(pathExtent(fill.path).x).toBeCloseTo(0.5);
     const soft = apply(one, featherArea(one, 5));
-    expect((await areaFillFor(soft, tools))?.kind).toBe('pixels');
+    expect(await areaFillFor(soft, tools)).toMatchObject({
+      kind: 'area',
+      area: { feather: 5, parts: [{ shape: { kind: 'rect' } }] },
+    });
+    const found = apply(EMPTY, selectArea(EMPTY, { kind: 'sky' }));
+    expect((await areaFillFor(found, tools))?.kind).toBe('pixels');
     // Nothing left of it: nothing to fill.
     const none = apply(one, selectArea(one, RECT, 'subtract'));
     expect(await areaFillFor(none, tools)).toBeNull();

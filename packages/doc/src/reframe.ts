@@ -59,6 +59,7 @@ import { keepFrame } from './crop-frame';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle } from './edit';
 import { withGlobalLight } from './global-light';
+import { maskPixels, WHOLE } from './mask-pixels';
 import {
   BOARD_TOOL,
   groupChain,
@@ -445,7 +446,13 @@ export function reframeStep(
 }
 
 /** What a layer's own mask is held in. */
-const MASKED = ['mask', 'maskArea', 'maskImage', 'maskSelection'] as const;
+const MASKED = [
+  'mask',
+  'maskArea',
+  'maskImage',
+  'maskBounds',
+  'maskSelection',
+] as const;
 
 /**
  * A layer's mask, when it can't go with the picture as what it is: a
@@ -462,7 +469,7 @@ function maskAfter(
     (mask === 'rect' || mask === 'ellipse') && !isLevel(how)
       ? { kind: mask, rect: props.maskArea as Rect }
       : mask === 'pixels' && props.maskImage
-        ? { kind: 'pixels', asset: props.maskImage as string }
+        ? maskPixels(props)
         : null;
   if (was) {
     const shape = { ...moved(was, how), own: true as const };
@@ -479,7 +486,12 @@ function maskAfter(
     case 'ellipse':
       return { mask: shape.kind, maskArea: shape.rect, maskSelection: null };
     case 'pixels':
-      return { mask: 'pixels', maskImage: shape.asset, maskSelection: null };
+      return {
+        mask: 'pixels',
+        maskImage: shape.asset,
+        maskBounds: shape.bounds ?? WHOLE,
+        maskSelection: null,
+      };
     default:
       return { mask: 'area', maskSelection: areaOf(shape) };
   }

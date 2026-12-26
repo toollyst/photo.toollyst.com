@@ -245,11 +245,16 @@ export function renamedGroups(
   );
 }
 
+/** Whether a step keeps what was selected of this photo (a background taken away): on another it would be this one's outline. */
+export const keepsSelected = ({ toolId, values }: Step): boolean =>
+  toolId === 'layer:cutout' && !!values.keep;
+
 /**
  * A photo's steps as fresh copies, for a copy of that photo, or `onto`
  * another in place of what it had. Steps that combine photos (collages) are
- * left out, and so is Camera RAW on another photo, which keeps its own: it
- * draws one photo's camera data. `name` is the photo they come from.
+ * left out, and so are, on another photo, Camera RAW, which draws one
+ * photo's camera data (it keeps its own), and a background taken away by a
+ * selection. `name` is the photo they come from.
  */
 export function copySteps(
   from: PhotoDocument,
@@ -260,7 +265,7 @@ export function copySteps(
   const copied = from.steps.flatMap((step): Step[] => {
     const tool = getTool(step.toolId);
     if (tool && photoFields(tool).length) return [];
-    if (onto && step.toolId === RAW_TOOL) return [];
+    if (onto && (step.toolId === RAW_TOOL || keepsSelected(step))) return [];
     const { groupId: oldGroup, ...rest } = structuredClone(step);
     const copy: Step = { ...rest, id: crypto.randomUUID() };
     if (oldGroup && from.groups[oldGroup]) {

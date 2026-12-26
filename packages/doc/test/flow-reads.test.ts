@@ -92,7 +92,7 @@ const ports = {
     placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
     plan,
   }),
-  maskAsset: async () => 'mask',
+  maskAsset: async () => ({ assetId: 'mask' }),
   areaBounds: async () => ({ x: 0.1, y: 0.1, width: 0.4, height: 0.5 }),
   faces: async () => [faceAt(0.5, 0.5)],
   bodies: async () => [bodyAt(0.5, 0.1, 0.8)],

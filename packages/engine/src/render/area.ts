@@ -41,6 +41,7 @@ import {
   paintedOf,
 } from './area-edge';
 import { assetPixels } from './assets';
+import { lazyPixels, paintMaskStrokes } from './auto-mask';
 import { taken } from './breath';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
@@ -51,7 +52,6 @@ import {
   fillLinear,
   fillPath,
   fillRadial,
-  paintStrokes,
   softenAndInvert,
 } from './mask-shapes';
 import { cachedObjectAt, cachedObjectMask } from './objects';
@@ -67,7 +67,7 @@ import type {
 } from './protocol';
 import { selectColor } from './select-color';
 import { cachedSkyMask } from './sky';
-import { strokeKeys } from './stroke-cache';
+import { pictureKey, strokeKeys } from './stroke-cache';
 import { keepCanvas, resumedCanvas } from './stroke-canvas';
 
 /*
@@ -371,14 +371,23 @@ async function shapeCanvas(
       fillRadial(context, shape.rect, shape.feather, width, height);
       return canvas;
     case 'paint': {
-      // Painted stroke by stroke over what the strokes before painted.
-      const keys = strokeKeys(`area paint ${width}x${height}`, shape.strokes);
+      // Painted stroke by stroke over what the strokes before painted; one
+      // with an auto mask (a layer's brush mask had it) reads the picture too.
+      const { strokes } = shape;
+      const seen = sources.own ?? picture;
+      const keys = strokeKeys(
+        `area paint ${width}x${height}`,
+        strokes,
+        (index) =>
+          strokes[index].autoMask === undefined ? '' : pictureKey(seen),
+      );
       const start = resumedCanvas<null>(keys, width, height);
-      paintStrokes(
+      paintMaskStrokes(
         start.context,
-        shape.strokes.slice(start.done),
+        strokes.slice(start.done),
         width,
         height,
+        lazyPixels(seen),
       );
       await keepCanvas(keys, start.from, start.canvas, null);
       return start.canvas;

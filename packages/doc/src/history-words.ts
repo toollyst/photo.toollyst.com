@@ -1,16 +1,12 @@
 import { fieldSpec, sameData, type Translate } from '@photo/engine';
-import {
-  changeText,
-  getTool,
-  settingGroups,
-  stepName,
-} from '@photo/engine-tools';
+import { changeText, getTool, settingGroups } from '@photo/engine-tools';
 
 import { diffDocuments } from './diff';
 import type { PhotoDocument, Step } from './document';
+import { layerName } from './layer-name';
 import { ownStepsOf } from './own-steps';
 import { photoSideRank } from './photo-side';
-import { boardOf, onlyThingOn, ownStepOf, stepZone } from './read';
+import { stepZone } from './read';
 import { stepLayers } from './step-layers';
 
 /*
@@ -131,16 +127,6 @@ const inOrder = (toolId: string, keys: readonly string[]): string[] => {
 const propsOf = (step: Step | null) =>
   (step && (stepLayers(step)?.[0]?.props as Record<string, unknown>)) ?? null;
 
-/** What a step stands for in the layers' list: its layer's name, when it is alone there or is the layer itself. */
-function nameOf(photo: Steps, step: Step): string {
-  const board = boardOf(photo, step);
-  const alone =
-    board &&
-    (ownStepOf(photo, board.id) === step ||
-      onlyThingOn(photo, board.id) === step);
-  return (alone && board.name) || stepName(step) || 'Layer';
-}
-
 /** What an entry of the history did, in the reader's language. */
 export function historyWords(entry: Edited, said: Said): string {
   const { t } = said;
@@ -200,7 +186,7 @@ function valueWords(entry: Edited, { t, own }: Said): string | null {
   const first = keys.find((key) => change(key) !== null) ?? keys[0];
   const changed = change(first);
   const layer = nameWords(
-    isOwn || onCanvas ? tool.name : nameOf(photo, step),
+    isOwn || onCanvas ? tool.name : layerName(photo, step),
     t,
   );
   // Nothing to read about it: a crop's frame, a LUT put on.

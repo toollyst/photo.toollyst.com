@@ -9,7 +9,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, photoFields } from './edit';
-import { copySteps } from './edits';
+import { copySteps, keepsSelected } from './edits';
 import { maskOf, ownStep } from './own';
 import { ownValue } from './own-values';
 import { RAW_TOOL } from './read';
@@ -189,7 +189,7 @@ export const syncKey = (step: Step) =>
 export function syncPartOf(step: Step): SyncPart | null {
   if (step.groupId) return 'layers';
   const kind = kindOf(step);
-  if (!kind || OWN.has(kind)) return null;
+  if (!kind || OWN.has(kind) || keepsSelected(step)) return null;
   const mask = maskOf(step);
   if (mask && PART_OF[kind] !== 'retouch') {
     if (heldMask(step, mask)) return null;

@@ -848,6 +848,7 @@ function strokeOut(value: Record<string, unknown>): Record<string, unknown> {
  * `layer` tool), never typed.
  */
 export function propInput(spec: PropSpec): z.ZodType | null {
+  if (spec.told) return null;
   switch (spec.type) {
     case 'number': {
       const unit = spec.unit ? ` ${spec.unit}` : '';

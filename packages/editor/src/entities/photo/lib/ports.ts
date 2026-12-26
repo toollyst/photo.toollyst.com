@@ -22,6 +22,7 @@ import {
   outlineText,
   type PaintedEdge,
   PEOPLE_SIDE,
+  type Rect,
   renderEngine,
   type StopSignal,
 } from '@photo/engine';
@@ -149,6 +150,18 @@ async function tracePixels(
   }
 }
 
+/** The box round all an area covers, 0–1 of its picture, as the render worker told it when it wrote the mask; null for one hardly there. */
+function sharesOf({ bounds, frame }: AreaReport): Rect | null {
+  return (
+    bounds && {
+      x: bounds.x / frame.width,
+      y: bounds.y / frame.height,
+      width: bounds.width / frame.width,
+      height: bounds.height / frame.height,
+    }
+  );
+}
+
 /** An area of a photo (of `document`, when not its own) drawn as a mask over its picture (a float TIFF) in the render worker. */
 export async function areaPixels(
   photoId: string,
@@ -270,25 +283,25 @@ export function photoPorts(
     async maskAsset(job) {
       await computed();
       const report = await areaPixels(photoId, job, document);
-      return report ? addAsset(report.blob) : null;
+      if (!report) return null;
+      const bounds = sharesOf(report);
+      return {
+        assetId: addAsset(report.blob),
+        ...(bounds ? { bounds } : {}),
+      };
     },
     async answer(job) {
       await computed();
       return areaAnswer(photoId, job);
     },
+    async areaShare(job) {
+      await computed();
+      return (await areaPixels(photoId, job, document))?.share ?? 0;
+    },
     async areaBounds(job) {
       await computed();
       const report = await areaPixels(photoId, job, document);
-      // Measured by the render worker as it wrote the mask: not read here.
-      const box = report?.bounds;
-      if (!report || !box) return null;
-      const { width, height } = report.frame;
-      return {
-        x: box.x / width,
-        y: box.y / height,
-        width: box.width / width,
-        height: box.height / height,
-      };
+      return report && sharesOf(report);
     },
     async faces(on) {
       await computed();
@@ -346,7 +359,10 @@ export type FlowOutcome<R> =
  * when what it read changed meanwhile (its `still`), else `nothing`.
  */
 export function commitFlow<R>(photoId: string, flow: Flow<R>): FlowOutcome<R> {
-  if (isFlowProblem(flow)) return { done: false, problem: flow };
+  if (isFlowProblem(flow)) {
+    if (flow.problem === 'too-wide') forgetAssets(flow.assets);
+    return { done: false, problem: flow };
+  }
   let stale = false;
   const result = usePhotoStore.getState().edit(photoId, (now, others) => {
     stale = flow.still?.(now) === false;

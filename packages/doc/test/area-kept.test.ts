@@ -323,7 +323,7 @@ describe('a selection past the picture as a mask', () => {
     combine: () => {
       throw new Error('no paths needed');
     },
-    maskAsset: async () => 'pixels',
+    maskAsset: async () => ({ assetId: 'pixels' }),
   };
 
   it('is that same box, and nothing when it is wholly off', async () => {
@@ -371,7 +371,7 @@ describe('a selection past the picture as a mask', () => {
     }
   });
 
-  it('is pixels when its edge is not smooth', async () => {
+  it('is its shapes when its edge is not smooth', async () => {
     const hard = after(
       EMPTY,
       selectArea(EMPTY, {
@@ -382,8 +382,8 @@ describe('a selection past the picture as a mask', () => {
     );
     expect(hard.area && simpleAreaMask(hard.area)).toBeNull();
     expect(await areaMaskFor(hard, ports)).toEqual({
-      kind: 'pixels',
-      assetId: 'pixels',
+      kind: 'area',
+      area: hard.area,
     });
   });
 });

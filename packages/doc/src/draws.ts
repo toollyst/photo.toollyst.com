@@ -34,12 +34,22 @@ export const drawsOwn = (photo: Layers, step: Step): boolean =>
 const isRetouch = (step: Step) =>
   layerIs(layerKindOf(step.toolId) ?? '', 'retouch');
 
+const lays = (step: Step) =>
+  drawsOnTop(step) || layerIs(layerKindOf(step.toolId) ?? '', 'content');
+
 /**
- * Whether a layer is a thing laid on the photo, or a layer with such things
- * on it: a retouching layer draws too, but what it draws is the photo's.
+ * Whether a layer is a thing laid on the photo (a gradient too), or a layer
+ * with such things on it: a retouching layer draws, but what it draws is
+ * the photo's.
  */
 export const isThing = (photo: Layers, step: Step): boolean =>
-  has(photo, step, (each) => drawsOnTop(each) && !isRetouch(each));
+  has(photo, step, (each) => lays(each) && !isRetouch(each));
+
+/** Whether a layer is a picture (a photo placed, pixels), or a layer with one on it. */
+export const isPicture = (photo: Layers, step: Step): boolean =>
+  has(photo, step, (each) =>
+    layerIs(layerKindOf(each.toolId) ?? '', 'picture'),
+  );
 
 /**
  * Whether the color an edge loses (`maskDecontaminate`) is of use on a

@@ -208,53 +208,64 @@ export function placedItems(
   pictureAspect?: PictureAspect,
 ): PlacedItem[] {
   const [start, end] = zoneSpans(photo).layer;
-  return photo.steps.slice(start, end).flatMap((step): PlacedItem[] => {
-    if (!isStepOn(photo, step)) return [];
-    const [layer] = withWraps(photo, step, stepLayers(step) ?? []);
-    if (!layer) return [];
-    const handles = getLayerSpec(layer.kind)?.handles;
-    const stored =
-      placedBox(step)?.box ??
-      (handles?.type === 'transform'
-        ? handles.anchor?.box(layer.props, frame)
-        : null);
-    if (!stored) return [];
-    const drawn = drawnPlacement(step, stored, frame, pictureAspect);
-    if (layer.kind !== 'text') {
-      return [{ step, layer, box: shownPlacement(photo, step, drawn, frame) }];
-    }
-    const fit = wrappedTextFit(layer.props, frame);
-    const onPath = pathTextFit(layer.props, frame);
-    const flowed = flowedTextFit(layer.props, frame);
-    const hidden = onPath?.hidden ?? 0;
-    // Text on a path takes up where its letters are, not its path's box.
-    const box = onPath?.box ?? drawn;
-    const overset = flowed?.hidden ?? 0;
-    // Where the letters are: round a path, or the lines of flowed text
-    // (wrapped round a layer, on into its next boxes).
-    const pieces = onPath ?? flowed;
-    const maps = pieces?.cells.length ? shownMaps(photo, step, frame) : [];
-    const cells = pieces?.cells.map((cell) =>
-      cell.map((point): Point => {
-        const [x, y] = maps.reduce((at, map) => map(at), point);
-        return [x / frame.width, y / frame.height];
-      }),
+  return photo.steps
+    .slice(start, end)
+    .flatMap((step) =>
+      isStepOn(photo, step)
+        ? (placedItem(photo, step, frame, pictureAspect) ?? [])
+        : [],
     );
-    return [
-      {
-        step,
-        layer,
-        box: shownPlacement(photo, step, box, frame),
-        text: {
-          overflow: fit ? Math.max(0, fit.height / box.height - 1) : 0,
-          broken: fit?.broken ?? false,
-          ...(hidden ? { hidden } : {}),
-          ...(overset ? { overset } : {}),
-          ...(cells?.length ? { cells } : {}),
-        },
-      },
-    ];
-  });
+}
+
+/** What one step draws in a box, shown or not (`placedItems`); null when it draws in none. */
+export function placedItem(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  step: Step,
+  frame: Size,
+  pictureAspect?: PictureAspect,
+): PlacedItem | null {
+  const [layer] = withWraps(photo, step, stepLayers(step) ?? []);
+  if (!layer) return null;
+  const handles = getLayerSpec(layer.kind)?.handles;
+  const stored =
+    placedBox(step)?.box ??
+    (handles?.type === 'transform'
+      ? handles.anchor?.box(layer.props, frame)
+      : null);
+  if (!stored) return null;
+  const drawn = drawnPlacement(step, stored, frame, pictureAspect);
+  if (layer.kind !== 'text') {
+    return { step, layer, box: shownPlacement(photo, step, drawn, frame) };
+  }
+  const fit = wrappedTextFit(layer.props, frame);
+  const onPath = pathTextFit(layer.props, frame);
+  const flowed = flowedTextFit(layer.props, frame);
+  const hidden = onPath?.hidden ?? 0;
+  // Text on a path takes up where its letters are, not its path's box.
+  const box = onPath?.box ?? drawn;
+  const overset = flowed?.hidden ?? 0;
+  // Where the letters are: round a path, or the lines of flowed text
+  // (wrapped round a layer, on into its next boxes).
+  const pieces = onPath ?? flowed;
+  const maps = pieces?.cells.length ? shownMaps(photo, step, frame) : [];
+  const cells = pieces?.cells.map((cell) =>
+    cell.map((point): Point => {
+      const [x, y] = maps.reduce((at, map) => map(at), point);
+      return [x / frame.width, y / frame.height];
+    }),
+  );
+  return {
+    step,
+    layer,
+    box: shownPlacement(photo, step, box, frame),
+    text: {
+      overflow: fit ? Math.max(0, fit.height / box.height - 1) : 0,
+      broken: fit?.broken ?? false,
+      ...(hidden ? { hidden } : {}),
+      ...(overset ? { overset } : {}),
+      ...(cells?.length ? { cells } : {}),
+    },
+  };
 }
 
 /** An item as the layout check takes it. */

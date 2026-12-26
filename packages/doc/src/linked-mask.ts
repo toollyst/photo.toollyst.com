@@ -1,11 +1,14 @@
 import {
   type Affine,
   type Area,
+  type AreaShape,
   applyAffine,
   editRequest,
   getLayerSpec,
   invertAffine,
+  isAreaKept,
   type Line,
+  mapArea,
   mapPath,
   type PathData,
   type PathXY,
@@ -20,15 +23,16 @@ import { getTool } from '@photo/engine-tools';
 
 import type { Step } from './document';
 import { moveLeaningMask } from './leaning-mask';
+import { maskPixels } from './mask-pixels';
 import { stepLayers } from './step-layers';
 
 /*
  * Photoshop's linked masks: a mask drawn over the whole picture (a frame,
  * a gradient's points, brush strokes, a vector mask) goes with its layer
  * when the layer is moved, scaled, turned, mirrored or slanted, so it
- * still shows the same part of what the layer draws. A mask of what is in
- * the picture (the subject, a live area, a clip) is of the picture, and
- * kept pixels stay where they are.
+ * still shows the same part of what the layer draws; so do kept pixels,
+ * and the shapes of a live area. A mask of what is in the picture (the
+ * subject, a color, a clip) is of the picture, and stays.
  */
 
 /** A map of 0–1 points of the picture. */
@@ -135,6 +139,38 @@ function mapStrokes(strokes: Stroke[], map: PointMap): Stroke[] {
   });
 }
 
+const areaOf = (shape: AreaShape): Area => ({
+  parts: [{ op: 'add', shape }],
+  feather: 0,
+  invert: false,
+});
+
+/**
+ * A mask's area moved by a map of 0–1 of the picture: what in it looks at
+ * nothing on the picture goes (what was erased of the layer, its box); what
+ * is found in the picture is found there again. Null when nothing goes.
+ */
+function movedArea(area: Area, by: Affine): Area | null {
+  if (isAreaKept(area)) return mapArea(area, by);
+  let any = false;
+  const parts = area.parts.map((part) => {
+    const { shape } = part;
+    if (shape.kind === 'area') {
+      const inner = movedArea(shape.area, by);
+      if (!inner) return part;
+      any = true;
+      return { ...part, shape: { ...shape, area: inner } };
+    }
+    const alone = areaOf(shape);
+    const moved = isAreaKept(alone) ? mapArea(alone, by) : null;
+    if (!moved) return part;
+    any = true;
+    const [only] = moved.parts;
+    return { ...part, shape: only.shape };
+  });
+  return any ? { ...area, parts } : null;
+}
+
 /**
  * The mask props of one layer (`props`, all of them) moved by `map`, as
  * changes by prop name: none when its mask is not drawn over the whole
@@ -169,8 +205,18 @@ export function movedMask(
     case 'area': {
       // A frame that leans with the photo is still the layer's own.
       const area = props.maskSelection as Area | null;
-      const moved = area && moveLeaningMask(area, affineOf(map));
+      const by = affineOf(map);
+      const moved = area && (moveLeaningMask(area, by) ?? movedArea(area, by));
       return moved ? [['maskSelection', moved]] : [];
+    }
+    case 'pixels': {
+      const moved = movedArea(areaOf(maskPixels(props)), affineOf(map));
+      return moved
+        ? [
+            ['mask', 'area'],
+            ['maskSelection', moved],
+          ]
+        : [];
     }
     default:
       return [];

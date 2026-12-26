@@ -78,7 +78,11 @@ function portsFor(): PhotoPorts & { asked: string[] } {
     },
     maskAsset: async (_job: AreaJob) => {
       asked.push('mask');
-      return `mask-${asked.length}`;
+      return { assetId: `mask-${asked.length}` };
+    },
+    areaShare: async (_job: AreaJob) => {
+      asked.push('share');
+      return 0.25;
     },
     areaBounds: async (_job: AreaJob) => {
       asked.push('bounds');

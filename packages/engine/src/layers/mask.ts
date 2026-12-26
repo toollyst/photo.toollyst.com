@@ -110,6 +110,18 @@ export const MASK_PROPS = {
     visible: maskIs('pixels'),
   }),
   /**
+   * The box round all its pixels show, told when they were drawn, so where
+   * the layer shows is known without reading them; all of the picture for
+   * a mask made before it was told.
+   */
+  maskBounds: prop.rect({
+    label: 'Mask pixels’ bounds',
+    default: { x: 0, y: 0, width: 1, height: 1 },
+    free: 'anywhere',
+    visible: () => false,
+    told: true,
+  }),
+  /**
    * Lightroom's masks: an area of shapes, gradients, brush strokes, color
    * and tone ranges and the subject, each added, taken away or intersected,
    * drawn anew from the picture under the layer whenever that changes.

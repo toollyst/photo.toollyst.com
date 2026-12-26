@@ -1247,9 +1247,19 @@ export function createMemoryWindow(
         },
         async maskAsset(job) {
           window.areas.push({ photoId, job });
-          return `mask-${window.areas.length}`;
+          const bounds = areaBoxOf(job);
+          return {
+            assetId: `mask-${window.areas.length}`,
+            ...(bounds ? { bounds } : {}),
+          };
         },
         answer: (job) => window.answers(job),
+        // As much as the box round it.
+        async areaShare(job) {
+          window.areas.push({ photoId, job });
+          const box = areaBoxOf(job);
+          return box ? box.width * box.height : 0;
+        },
         // What a selection of plain boxes covers; others as all of it.
         async areaBounds(job) {
           window.areas.push({ photoId, job });

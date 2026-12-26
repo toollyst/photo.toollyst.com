@@ -77,6 +77,7 @@ export {
   type AreaChange,
   type AreaFill,
   type AreaMask,
+  areaAsMade,
   areaFillFor,
   areaJob,
   areaLooks,
@@ -92,6 +93,7 @@ export {
   erasePlan,
   fillArea,
   invertArea,
+  type MaskPixels,
   mapSelection,
   maskValues,
   maskWithArea,
@@ -104,6 +106,7 @@ export {
   strokeBand,
   transformSelection,
 } from './area';
+export { areaBox, meetOf, shownBox } from './area-box';
 export {
   autoEdgeOf,
   beforeEdge,
@@ -118,6 +121,7 @@ export {
   isEdgeReshaped,
   paintEdge,
 } from './area-edge';
+export { marginOf, withMargin } from './area-margin';
 export { askNoise, noiseJob, type PhotoSize, withNoise } from './area-noise';
 export {
   CLEAN_ALL,
@@ -126,6 +130,23 @@ export {
   maskedStepOf,
   maskIdOf,
 } from './area-out';
+export {
+  type AreaAim,
+  type AreaUse,
+  type AreaUses,
+  areaUses,
+  type UseOn,
+} from './area-uses';
+export {
+  type AreaFillBy,
+  type EraseBy,
+  eraseSelectedFlow,
+  fillAroundFlow,
+  layHereFlow,
+  layMasked,
+  removeBackgroundFlow,
+  takesMask,
+} from './area-work';
 export {
   type Arrangement,
   type ArrangeOptions,

@@ -1,6 +1,9 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
+const given = (values: Record<string, unknown>) => !!values.keep;
+const found = (values: Record<string, unknown>) => !values.keep;
+
 /** A shadow under the subject shows on a plain or clear background. */
 const casts = (values: Record<string, unknown>) =>
   values.background !== 'blur' && Number(values.shadow) > 0;
@@ -11,8 +14,28 @@ export const cutout = defineLayer({
   description:
     'Finds the main subject with an AI model that runs on the device, then clears, recolors or blurs the background.',
   role: 'pixel',
-  heavy: true,
+  heavy: (values) => !values.keep,
   props: {
+    /**
+     * What is kept, in place of what the model finds: a selection, its edge
+     * right already, so neither sharpened nor refined here.
+     */
+    keep: prop.area({
+      label: 'What is kept',
+      hint: 'A selection to keep, all else taken away; left out, a model finds the main subject.',
+      default: null,
+      visible: given,
+    }),
+    fringe: prop.number({
+      label: 'Color fringe',
+      hint: 'Along the kept part’s soft edge, takes the colors from those fully inside: no halo of the old background.',
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: given,
+    }),
     background: prop.select({
       label: 'Background',
       default: 'transparent',
@@ -50,6 +73,7 @@ export const cutout = defineLayer({
       max: 100,
       unit: '%',
       slider: true,
+      visible: found,
     }),
     refine: prop.number({
       of: 'short',
@@ -63,6 +87,7 @@ export const cutout = defineLayer({
       step: 0.05,
       unit: '%',
       slider: true,
+      visible: found,
     }),
     defringe: prop.number({
       label: 'Defringe',
@@ -72,6 +97,7 @@ export const cutout = defineLayer({
       max: 50,
       unit: 'px',
       slider: true,
+      visible: found,
     }),
     shadow: prop.number({
       label: 'Shadow',

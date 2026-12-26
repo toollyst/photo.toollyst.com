@@ -63,6 +63,8 @@ type Base<T> = {
   default: T;
   /** Hides the control unless this returns true for the sibling values. */
   visible?: (values: Record<string, unknown>) => boolean;
+  /** Told by what makes the layer (where its mask's pixels are): never set by a hand or an agent, nor offered to one. */
+  told?: true;
 };
 
 export type NumberProp = Base<number> & {

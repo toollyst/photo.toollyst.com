@@ -98,6 +98,8 @@ export const history: Messages = {
   'Change selection': '선택 변경',
   'New layer from selection': '선택 영역으로 새 레이어',
   'Fill selection': '선택 채우기',
+  'Erase selection': '선택 지우기',
+  'Remove background': '배경 지우기',
   'Delete in selection': '선택 안 지우기',
   'Copy selection to new layer': '선택을 새 레이어로 복사',
   'Save selection': '선택 저장',

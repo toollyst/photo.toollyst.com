@@ -1,5 +1,6 @@
 import type { FloatSamples } from '../codecs/float-tiff';
 import { maskBounds } from '../core/mask-bounds';
+import { FILLED } from '../layers/inpaint/parts';
 import type { PixelBox } from '../retouch/pixels';
 import {
   type AreaSources,
@@ -282,14 +283,18 @@ export async function areaReportOf(
 ): Promise<AreaReport | null> {
   if (isEmptyMask(mask)) return null;
   let bounds: PixelBox | null = null;
+  let filled = 0;
   // A mask means one number a pixel: its alpha alone (RT-140).
   const blob = await pixelFile(mask, 1, (data, top, rows) => {
+    for (let i = 3; i < data.length; i += 4) if (data[i] > FILLED) filled++;
     const band = maskBounds(data, mask.width, rows);
     if (!band) return;
     const y = band.y + top;
     bounds = bounds ? unionBox(bounds, { ...band, y }) : { ...band, y };
   });
-  return { blob, frame: { width: mask.width, height: mask.height }, bounds };
+  const { width, height } = mask;
+  const share = filled / (width * height);
+  return { blob, frame: { width, height }, bounds, share };
 }
 
 /**
@@ -313,12 +318,18 @@ export async function areaFileOfMask(
   if (!drawn) return null;
   const { width, height } = mask;
   const bounds = await drawnBoxOf(device, mask, BOUNDS_ABOVE);
+  let filled = 0;
   const blob = await writePixelFile(
     { width, height, samples: 1 },
-    (top, rows) =>
-      maskAlphaIn(device, mask, { x: 0, y: top, width, height: rows }, drawn),
+    async (top, rows) => {
+      const band = { x: 0, y: top, width, height: rows };
+      const alpha = await maskAlphaIn(device, mask, band, drawn);
+      for (const value of alpha) if (value * 255 > FILLED) filled++;
+      return alpha;
+    },
   );
-  return { blob, frame: { width, height }, bounds };
+  const share = filled / (width * height);
+  return { blob, frame: { width, height }, bounds, share };
 }
 
 /**

@@ -105,6 +105,7 @@ export const engine: Messages = {
   'Where this layer shows, in 0–1 units of the whole picture (not of a box).':
     '이 레이어가 보일 곳입니다. 상자가 아닌 사진 전체를 0–1로 잰 좌표입니다.',
   'Mask pixels': '마스크 픽셀',
+  'Mask pixels’ bounds': '마스크 픽셀의 범위',
   'Mask area': '마스크 영역',
   'Shapes, gradients, brush strokes, color and tone ranges and the subject, added, taken away or intersected; worked out again from the picture under the layer.':
     '도형, 그라데이션, 브러시 획, 색과 톤 범위, 피사체를 더하고 빼고 교차합니다. 레이어 아래 사진에서 다시 구합니다.',
@@ -640,6 +641,11 @@ export const engine: Messages = {
   Cutout: '배경 제거',
   'Finds the main subject with an AI model that runs on the device, then clears, recolors or blurs the background.':
     '기기에서 실행되는 AI 모델로 주요 피사체를 찾은 뒤, 배경을 지우거나 색을 바꾸거나 흐리게 합니다.',
+  'What is kept': '남길 곳',
+  'A selection to keep, all else taken away; left out, a model finds the main subject.':
+    '남길 선택 영역입니다. 나머지는 없어집니다. 비워 두면 모델이 주 피사체를 찾습니다.',
+  'Along the kept part’s soft edge, takes the colors from those fully inside: no halo of the old background.':
+    '남긴 곳의 부드러운 가장자리 색을 완전히 안쪽의 색에서 가져옵니다. 옛 배경의 테두리가 남지 않습니다.',
   Transparent: '투명',
   Blurred: '블러',
   'Background color': '배경 색',

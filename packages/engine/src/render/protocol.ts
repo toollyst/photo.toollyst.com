@@ -187,6 +187,8 @@ export type AreaReport = {
   blob: Blob;
   frame: Size;
   bounds: PixelBox | null;
+  /** How much of the frame it covers where a fill would draw (alpha over `FILLED`), 0–1. */
+  share: number;
 };
 
 /** A mask in memory, no file of it: a byte a pixel, 0 none of it, 255 all of it. */

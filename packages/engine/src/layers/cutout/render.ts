@@ -1,9 +1,13 @@
 import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
+import type { Rect } from '../../core/types';
 import { defringe } from '../../filters/matting';
+import { decontaminated } from '../../render/blend';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
+import { type MaskValues, MISSING_AREA, maskOf } from '../../render/mask';
 import { guidedFilter } from '../../retouch/guided-filter';
-import type { LayerRenderer } from '../define';
+import type { PropsOf } from '../../schema';
+import type { LayerRenderer, RenderContext } from '../define';
 import { backgroundBlur, edgeCurve, REFINE_EPS, refineRadius } from './edge';
 import { cachedSubjectMask, maskCanvas } from './segment';
 import type { cutout } from './spec';
@@ -105,11 +109,64 @@ function drawShadow(
   }
 }
 
-export const renderCutout: LayerRenderer<typeof cutout.props> = async (
-  input,
-  props,
-  context,
-) => {
+type Props = PropsOf<typeof cutout.props>;
+
+/** What is kept of the photo: cut out, its alpha the mask's, and where it stands (0–1). */
+type Cut = {
+  subject: OffscreenCanvas;
+  alpha: Uint8ClampedArray;
+  box: Rect | null;
+};
+
+/** A side of the copy a kept part's box is told on. */
+const BOX_CELLS = 256;
+
+/** The box round what a mask keeps, as `subjectBox` tells the model's. */
+function keptBox(mask: OffscreenCanvas): Rect | null {
+  const [, context] = createCanvas(BOX_CELLS, BOX_CELLS);
+  context.drawImage(mask, 0, 0, BOX_CELLS, BOX_CELLS);
+  const { data } = context.getImageData(0, 0, BOX_CELLS, BOX_CELLS);
+  const cells = new Float32Array(BOX_CELLS * BOX_CELLS);
+  for (let i = 0; i < cells.length; i++) cells[i] = data[i * 4 + 3] / 255;
+  return subjectBox({ size: BOX_CELLS, data: cells });
+}
+
+/** The part given to keep (`keep`), its edge as it was given: the old background's color taken from along it, then cut. */
+async function cutToKeep(
+  input: ImageBitmap,
+  { keep, fringe }: Props,
+  context: RenderContext,
+): Promise<Cut> {
+  const { width, height } = input;
+  const mask = await maskOf(
+    {
+      mask: 'area',
+      maskSelection: keep,
+      maskFeather: 0,
+      maskInvert: false,
+    } as MaskValues,
+    input,
+    context.status,
+    { clip: context.layer, asset: context.asset },
+    context.asker,
+  );
+  if (!mask) throw new Error(MISSING_AREA);
+  const clean = fringe > 0 ? decontaminated(input, mask, fringe) : null;
+  const [subject, subjectContext] = createCanvas(width, height);
+  subjectContext.drawImage(mask, 0, 0);
+  const alpha = subjectContext.getImageData(0, 0, width, height).data;
+  subjectContext.globalCompositeOperation = 'source-in';
+  subjectContext.drawImage(clean ?? input, 0, 0);
+  clean?.close();
+  return { subject, alpha, box: keptBox(mask) };
+}
+
+/** The main subject, as the model finds it. */
+async function cutToSubject(
+  input: ImageBitmap,
+  props: Props,
+  context: RenderContext,
+): Promise<Cut> {
   // Changing the background or edges reuses the model's mask.
   const mask = await cachedSubjectMask(input, context.status, context.asker);
   const { width, height } = input;
@@ -132,7 +189,22 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
     defringe(cut.data, width, height, props.defringe * context.scale);
     subjectContext.putImageData(cut, 0, 0);
   }
-  const box = props.background === 'blur' ? null : subjectBox(mask);
+  return { subject, alpha: alpha.data, box: subjectBox(mask) };
+}
+
+export const renderCutout: LayerRenderer<typeof cutout.props> = async (
+  input,
+  props,
+  context,
+) => {
+  const { width, height } = input;
+  const cut = await (props.keep ? cutToKeep : cutToSubject)(
+    input,
+    props,
+    context,
+  );
+  const { subject, alpha } = cut;
+  const box = props.background === 'blur' ? null : cut.box;
   const shadow = box
     ? contactShadow(
         {
@@ -154,7 +226,7 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
   const [canvas, canvasContext] = createCanvas(width, height);
   if (props.background === 'blur') {
     const radius = backgroundBlur(width, height, props.blur);
-    canvasContext.drawImage(blurredBackground(input, alpha.data, radius), 0, 0);
+    canvasContext.drawImage(blurredBackground(input, alpha, radius), 0, 0);
   } else if (props.background === 'color') {
     canvasContext.fillStyle = props.color;
     canvasContext.fillRect(0, 0, width, height);

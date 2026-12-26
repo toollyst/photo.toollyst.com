@@ -14,6 +14,7 @@ import {
   AS_OPENED,
   changeLooks,
   type FormValues,
+  isAreaKept,
   isVectorArea,
   mapArea,
   mapPath,
@@ -33,6 +34,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { areaBox } from './area-box';
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
@@ -41,6 +43,7 @@ import { type Edit, toolStep } from './edit';
 import type { PhotoPorts } from './flows';
 import { aloneJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
+import { WHOLE } from './mask-pixels';
 import { placePath } from './place';
 import {
   BOARD_TOOL,
@@ -129,7 +132,14 @@ function mapLooking<T extends AreaShape | AreaModify>(
         onto: mapLooks(value.onto, seen),
       };
   }
-  return looksAt(value) ? { ...value, ...seen(value as Sampled) } : value;
+  if (!looksAt(value)) return value;
+  const { from, upTo, without, ...rest } = value as T & Sampled;
+  const at = {
+    ...(from ? { from } : {}),
+    ...(upTo ? { upTo } : {}),
+    ...(without ? { without } : {}),
+  };
+  return { ...rest, ...seen(at) } as T;
 }
 
 const mapLooks = (area: Area, seen: (at: Sampled) => Sampled): Area => ({
@@ -609,6 +619,32 @@ export function areaLooks(
 
 type Selecting = Pick<PhotoDocument, 'steps' | 'groups' | 'area'>;
 
+/**
+ * What `area`, selected on `photo`, looked at when something was asked to
+ * be done with it, for a later look at the photo: the steps that were there
+ * then. Those put in since, by what was done with a selection too, are none
+ * of it: it stays what it was when it was asked.
+ */
+export function areaAsked(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  area: Area,
+): (now: Pick<PhotoDocument, 'steps' | 'groups'>) => StepJob[][] {
+  const there = new Set(photo.steps.map(({ id }) => id));
+  return (now) => {
+    const since = now.steps.flatMap(({ id }) => (there.has(id) ? [] : [id]));
+    const as = mapLooks(area, (at) =>
+      at.from || !since.length
+        ? at
+        : { ...at, without: [...(at.without ?? []), ...since] },
+    );
+    return Object.values(areaLooks(now, as).at);
+  };
+}
+
+/** A selection as it was made, but for what was put in under it since. */
+export const areaAsMade = (area: Area): Area =>
+  mapLooks(area, ({ without: _, ...at }) => at);
+
 const looksOf = (photo: Selecting, area: Area | undefined) =>
   area ? areaLooks(photo, area) : null;
 
@@ -746,8 +782,13 @@ export type AreaMask =
       feather: number;
       invert: boolean;
     }
-  /** The area drawn by the worker (an asset over the whole picture), soft edge and all. */
-  | { kind: 'pixels'; assetId: string };
+  /** The area as its shapes, drawn by the worker each time: one that looks at nothing on the picture is the same whatever changes. */
+  | { kind: 'area'; area: Area }
+  /** The area drawn by the worker (an asset over the whole picture), soft edge and all; `bounds`: the box round it. */
+  | ({ kind: 'pixels' } & MaskPixels);
+
+/** An area drawn as an asset, one alpha a pixel, and the box (0–1 of the picture) round all of it that shows. */
+export type MaskPixels = { assetId: string; bounds?: Rect };
 
 /** The mask an area of one rectangle or ellipse is, needing nothing else. */
 export function simpleAreaMask(area: Area): AreaMask | null {
@@ -773,8 +814,9 @@ type AreaPorts = Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>;
 
 /**
  * The selection as a mask: one rectangle or ellipse as itself, outlines as
- * a vector path, anything else as pixels the worker draws. Null when
- * nothing is selected, or nothing is left of it.
+ * a vector path, what looks at nothing on the picture as its shapes, at
+ * once, anything else as pixels the worker draws. Null when nothing is
+ * selected, or nothing is left of it.
  */
 export async function areaMaskFor(
   photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
@@ -791,12 +833,24 @@ export async function areaMaskFor(
       ? { kind: 'path', path, feather: area.feather, invert: area.invert }
       : rest(area);
   }
-  const job = areaJob(photo, area);
-  const assetId = job ? await tools.maskAsset(job) : null;
-  return assetId ? { kind: 'pixels', assetId } : null;
+  return drawnMask(photo, area, tools);
 }
 
-const FULL = { x: 0, y: 0, width: 1, height: 1 };
+/** The area as a mask that is no outline: its shapes, or, where it looks at the picture, pixels. */
+async function drawnMask(
+  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  area: Area,
+  { frame, maskAsset }: Pick<AreaPorts, 'frame' | 'maskAsset'>,
+): Promise<AreaMask | null> {
+  if (isAreaKept(area)) {
+    if (!areaBox(area, frame)) return null;
+    const { decontaminate: _, ...shapes } = area;
+    return { kind: 'area', area: shapes };
+  }
+  const job = areaJob(photo, area);
+  const pixels = job ? await maskAsset(job) : null;
+  return pixels ? { kind: 'pixels', ...pixels } : null;
+}
 
 /** Whether a box is wholly off the picture. */
 const isOff = ({ x, y, width, height }: Rect) =>
@@ -804,7 +858,7 @@ const isOff = ({ x, y, width, height }: Rect) =>
 
 /** The mask of an area whose shapes hold nothing: all of the picture when it is inverted. */
 const rest = ({ invert }: Area): AreaMask | null =>
-  invert ? { kind: 'rect', rect: FULL, feather: 0, invert: false } : null;
+  invert ? { kind: 'rect', rect: WHOLE, feather: 0, invert: false } : null;
 
 /** The picture in its own 0–1 units: what a path in them is placed on. */
 const PICTURE = { width: 1, height: 1 };
@@ -830,9 +884,7 @@ export async function areaFillFor(
         : null;
     }
   }
-  const job = areaJob(photo, area);
-  const assetId = job ? await tools.maskAsset(job) : null;
-  return assetId ? { kind: 'pixels', assetId } : null;
+  return drawnMask(photo, area, tools);
 }
 
 /** A region as the mask props every maskable layer has (`MASK_PROPS`). */
@@ -867,10 +919,18 @@ export function maskValues(mask: AreaMask): FormValues {
         maskFeather: mask.feather,
         maskInvert: mask.invert,
       };
+    case 'area':
+      return {
+        mask: 'area',
+        maskSelection: mask.area,
+        maskFeather: 0,
+        maskInvert: false,
+      };
     case 'pixels':
       return {
         mask: 'pixels',
         maskImage: mask.assetId,
+        maskBounds: mask.bounds ?? WHOLE,
         maskFeather: 0,
         maskInvert: false,
       };

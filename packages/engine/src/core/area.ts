@@ -126,9 +126,11 @@ export type AreaShape =
   | { kind: 'paint'; strokes: Stroke[] }
   /**
    * Pixels kept as an asset (an alpha channel a Photoshop file brought):
-   * its alpha stretched over the picture, opaque in, clear out.
+   * its alpha stretched over the picture, opaque in, clear out. `bounds`
+   * (0–1 of the picture it is of): the box round all that is in, told when
+   * it was drawn; left out, it isn't known.
    */
-  | { kind: 'pixels'; asset: string }
+  | { kind: 'pixels'; asset: string; bounds?: Rect }
   /**
    * A color channel's light as the selection (Photoshop's ⌘-click on a
    * channel): bright pixels in, dark ones out, the rest partly. In what it
@@ -541,7 +543,13 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
     case 'layer':
       return isId(raw.id) ? { kind: 'layer', id: raw.id } : null;
     case 'pixels':
-      return isId(raw.asset) ? { kind: 'pixels', asset: raw.asset } : null;
+      return isId(raw.asset)
+        ? {
+            kind: 'pixels',
+            asset: raw.asset,
+            ...(isRect(raw.bounds) ? { bounds: anywhereRect(raw.bounds) } : {}),
+          }
+        : null;
     case 'range': {
       const select = RANGE_PRESETS.includes(raw.select as RangePreset)
         ? (raw.select as RangePreset)

@@ -21,7 +21,7 @@ const FRAME = { width: 1000, height: 1000 };
 const PORTS = {
   frame: FRAME,
   combine: () => [],
-  maskAsset: async () => 'mask-pixels',
+  maskAsset: async () => ({ assetId: 'mask-pixels' }),
   bake: async (plan: object) => ({
     assetId: 'baked',
     placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },

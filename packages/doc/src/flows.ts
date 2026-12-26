@@ -40,6 +40,7 @@ import {
   eraseInArea,
   erasePlan,
   fillArea,
+  type MaskPixels,
   maskWithArea,
   patternPlan,
   planReads,
@@ -88,8 +89,10 @@ export type PhotoPorts = {
   ): Promise<TextOutline | OutlineProblem>;
   /** Draws a bake's plan into pixels kept as an asset; null when they draw nothing. */
   bake(plan: BakePlan): Promise<Baked | null>;
-  /** Draws an area (`areaJob`) as a mask kept as an asset; null when it is empty. */
-  maskAsset(job: AreaJob): Promise<string | null>;
+  /** Draws an area (`areaJob`) as a mask kept as an asset, and the box round it; null when it is empty. */
+  maskAsset(job: AreaJob): Promise<MaskPixels | null>;
+  /** How much of the picture an area (`areaJob`) covers, however softly, where a fill would draw: 0–1 of its pixels. */
+  areaShare(job: AreaJob): Promise<number>;
   /** The box (0–1 of the picture) round all an area (`areaJob`) covers; null when it covers nothing. */
   areaBounds(job: AreaJob): Promise<Rect | null>;
   /**
@@ -179,6 +182,10 @@ export type FlowProblem =
   | { problem: 'too-few'; count: number }
   /** What the window made is empty: nothing left of shapes, nothing drawn. */
   | { problem: 'empty' }
+  /** More than half the picture would be filled from the rest of it. `assets`: made for it, to let go of. */
+  | { problem: 'too-wide'; assets: string[] }
+  /** The layer's mask is another's brightness, which nothing can be taken from. */
+  | { problem: 'masked' }
   /** More letters than one path holds. */
   | { problem: 'too-long' }
   /** There is no face number so-and-so: `count` faces were found. */
