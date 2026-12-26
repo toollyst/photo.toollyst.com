@@ -7,6 +7,7 @@ import {
   drawn,
   openWall,
   retouched,
+  retouchStage,
   SPOTS,
   setLine,
   shownAt,
@@ -111,6 +112,57 @@ test('goes round a spot and drags it to a clean place, moved and made larger aft
   expect(await by()).toEqual(first);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await patches(page)).length).toBe(0);
+});
+
+test('dragged before what was gone round is told, it is that all the same, not the one before it', async ({
+  page,
+}) => {
+  await openWall(page);
+  await takeRetouch(page, 'patch');
+  await goRound(page, round(SX + 200, SY + 200, 30));
+  await expect(edge(page)).toBeVisible();
+  const at = (points: readonly XY[]) =>
+    Promise.all(points.map((point) => onScreen(page, WALL, point)));
+  const ways = [
+    await at([...round(SX, SY, 20), [SX + 20, SY]]),
+    await at([
+      [SX + 5, SY],
+      [SX + 35, SY + 20],
+      [SX + 65, SY + 40],
+    ]),
+  ];
+  // Faster than any worker answers: with no more between the two than what was asked for being drawn.
+  await retouchStage(page).evaluate(async (stage, ways) => {
+    const own = Element.prototype.setPointerCapture;
+    Element.prototype.setPointerCapture = () => {};
+    for (const way of ways) {
+      way.forEach(([clientX, clientY], i) => {
+        const init = {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 7,
+          pointerType: 'mouse',
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          clientX,
+          clientY,
+        };
+        const send = (type: string) =>
+          stage.dispatchEvent(new PointerEvent(type, init));
+        send(i ? 'pointermove' : 'pointerdown');
+        if (i === way.length - 1) send('pointerup');
+      });
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    }
+    Element.prototype.setPointerCapture = own;
+  }, ways);
+  await expect.poll(async () => (await patches(page)).length).toBe(1);
+  await drawn(page);
+  const [after] = await shownAt(page, WALL, [[SX, SY]]);
+  expect(Math.min(...after)).toBeGreaterThan(60);
+  const [{ values }] = await patches(page);
+  expect(Number(values.byX)).toBeCloseTo((60 / WALL[1]) * 100, 0);
 });
 
 test('what is selected is where it starts, whole with its margin, and stays selected; X rubs a patch out', async ({

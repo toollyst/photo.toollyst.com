@@ -38,8 +38,9 @@ export async function openPixels(
   [width, height]: XY,
   at: (x: number, y: number) => Rgb,
   name = 'wall.png',
+  path = '/',
 ) {
-  await page.goto('/');
+  await page.goto(path);
   await openWithPicker(page, [
     { name, mimeType: 'image/png', buffer: pixelPng(width, height, at) },
   ]);
