@@ -7,15 +7,16 @@ import {
   newAreaShape,
   normalizeArea,
   normalizeAreaShape,
+  type Sampled,
   type Size,
 } from '@photo/engine';
 
 import { type AreaChange, cleanedBy, shortOf } from './area';
-import { drawsOnTop } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
+import { drawsOwn, takesFringe } from './draws';
 import type { Edit } from './edit';
-import { BOARD_TOOL, groupSteps, isStepLocked } from './read';
+import { isStepLocked } from './read';
 
 /*
  * Lightroom's masks as edits: a layer's mask made of an area (`mask:
@@ -52,22 +53,6 @@ export function liveMaskOf(
     : null;
 }
 
-/**
- * Whether a layer draws something of its own for its mask to look at: a
- * thing (text, an image …), or a layer with things on it.
- */
-function drawsOwn(photo: PhotoDocument, step: Step): boolean {
-  if (step.toolId !== BOARD_TOOL) return drawsOnTop(step);
-  const group = step.groupId ? photo.groups[step.groupId] : undefined;
-  return (
-    !!group?.board &&
-    !group.adjusts &&
-    groupSteps(photo, group.id).some(
-      (each) => each.id !== step.id && drawsOnTop(each),
-    )
-  );
-}
-
 /** Whether `id` names a layer of the photo: a step, or a layer by its group id. */
 const isLayer = (photo: PhotoDocument, id: string) =>
   photo.steps.some((each) => each.id === id) || !!photo.groups[id]?.board;
@@ -75,22 +60,21 @@ const isLayer = (photo: PhotoDocument, id: string) =>
 /**
  * What a shape or change in `step`'s live mask looks at: the layer's own
  * drawing (`from` its step) when it names the layer, another layer as it
- * names it, else what shows under it; never where it was sampled (`upTo`):
+ * names it, else what shows under it; never where it was sampled (`upTo`,
+ * `without`):
  * it looks at what is there now. Null when it names a layer that isn't.
  */
 function liveSampled<T extends object>(
   photo: PhotoDocument,
   step: Step,
   value: T,
-): (Omit<T, 'from' | 'upTo'> & { from?: string }) | null {
+): (Omit<T, keyof Sampled> & { from?: string }) | null {
   const {
     from,
     upTo: _upTo,
+    without: _without,
     ...rest
-  } = value as T & {
-    from?: string;
-    upTo?: string;
-  };
+  } = value as T & Sampled;
   if (!from) return rest;
   if (maskStepOf(photo, from)?.id === step.id)
     return { ...rest, from: step.id };
@@ -334,7 +318,10 @@ export function liveMaskFromSelection(
         photo,
         {
           ...step,
-          values: { ...step.values, ...cleanedBy(step, decontaminate) },
+          values: {
+            ...step.values,
+            ...cleanedBy(step, takesFringe(photo, step) ? decontaminate : 0),
+          },
         },
         area,
         'Mask from selection',

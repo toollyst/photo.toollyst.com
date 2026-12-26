@@ -1,0 +1,51 @@
+import { layerIs, layerKindOf } from '@photo/engine';
+
+import { drawsOnTop } from './bake';
+import type { PhotoDocument, Step } from './document';
+import { BOARD_TOOL, groupSteps } from './read';
+
+/*
+ * What a layer draws: a thing of its own (text, a picture, a fill), a layer
+ * with things on it, or nothing but a change of what is under it.
+ */
+
+type Layers = Pick<PhotoDocument, 'steps' | 'groups'>;
+
+/** Whether a step, or something on the layer whose own step it is, is one that `takes` says. */
+function has(photo: Layers, step: Step, takes: (each: Step) => boolean) {
+  if (step.toolId !== BOARD_TOOL) return takes(step);
+  const group = step.groupId ? photo.groups[step.groupId] : undefined;
+  return (
+    !!group?.board &&
+    !group.adjusts &&
+    groupSteps(photo, group.id).some(
+      (each) => each.toolId !== BOARD_TOOL && takes(each),
+    )
+  );
+}
+
+/**
+ * Whether a layer draws something of its own for its mask to look at: a
+ * thing (text, an image …), or a layer with things on it.
+ */
+export const drawsOwn = (photo: Layers, step: Step): boolean =>
+  has(photo, step, drawsOnTop);
+
+const isRetouch = (step: Step) =>
+  layerIs(layerKindOf(step.toolId) ?? '', 'retouch');
+
+/**
+ * Whether a layer is a thing laid on the photo, or a layer with such things
+ * on it: a retouching layer draws too, but what it draws is the photo's.
+ */
+export const isThing = (photo: Layers, step: Step): boolean =>
+  has(photo, step, (each) => drawsOnTop(each) && !isRetouch(each));
+
+/**
+ * Whether the color an edge loses (`maskDecontaminate`) is of use on a
+ * layer's mask: where it cuts out a thing the layer draws, or the photo
+ * itself (a cutout). On an adjustment, whose picture is the photo to its
+ * last corner, the thing's color would be drawn along the edge outside it.
+ */
+export const takesFringe = (photo: Layers, step: Step): boolean =>
+  isThing(photo, step) || layerKindOf(step.toolId) === 'cutout';

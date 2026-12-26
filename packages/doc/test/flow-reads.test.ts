@@ -438,6 +438,30 @@ describe('a pixel or selection flow’s edit of a document that changed meanwhil
     });
   });
 
+  it('filled or deleted by a color picked on all that shows: the layers it was picked on, up to the top one', async () => {
+    // Looked at up to the top layer, there was no saying what that was.
+    const { photo: under, id } = pixelsLayer();
+    const top = square(under, 0.5);
+    const photo = selected(top.photo, {
+      kind: 'color',
+      x: 0.6,
+      y: 0.4,
+      tolerance: 20,
+      contiguous: true,
+    });
+    const recolored = withValues(photo, top.id, { fill: '#0000ff' });
+    const fill = await preparedOf(fillFlow(photo, '#00ff00', ports));
+    expectReads(fill, photo, {
+      stale: { recolored },
+      fine: { unrelated: unrelated(photo) },
+    });
+    const erase = await preparedOf(eraseFlow(photo, id, ports));
+    expectReads(erase, photo, {
+      stale: { recolored },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
   it('copy one layer in the selection: that layer and the selection as they were', async () => {
     const { photo, id } = pixelsLayer();
     const flow = await preparedOf(copyFlow(photo, id, ports));

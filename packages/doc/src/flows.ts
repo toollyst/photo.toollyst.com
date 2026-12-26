@@ -469,7 +469,7 @@ export async function eraseFlow(
   const baked = await ports.bake(plan);
   return guarded(
     photo,
-    { steps: [stepId], also: (now) => planReads(erasePlan(now, stepId)) },
+    { steps: [stepId], also: (now) => planReads(now, erasePlan(now, stepId)) },
     (now) => eraseInArea(now, { stepId, baked }),
     [baked?.assetId],
   );
@@ -487,7 +487,7 @@ export async function copyFlow(
   if (!baked) return { problem: 'empty' };
   return guarded(
     photo,
-    { also: (now) => planReads(copyPlan(now, from)) },
+    { also: (now) => planReads(now, copyPlan(now, from)) },
     (now) => copyArea(now, { from, baked }),
     [baked.assetId],
   );
@@ -538,7 +538,7 @@ export async function patternFlow(
   if (!baked) return { problem: 'empty' };
   return guarded(
     photo,
-    { also: (now) => planReads(patternPlan(now, from)) },
+    { also: (now) => planReads(now, patternPlan(now, from)) },
     (now) => definePattern(now, { from, into, baked }),
     [baked.assetId],
   );

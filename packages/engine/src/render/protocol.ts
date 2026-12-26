@@ -1,5 +1,5 @@
 import type { Affine } from '../core/affine';
-import type { AreaModify, AreaOp, AreaShape } from '../core/area';
+import type { AreaModify, AreaOp, AreaShape, Sampled } from '../core/area';
 import type { ClipView, LevelCounts } from '../core/histogram';
 import type { LayerData, Rect, Size } from '../core/types';
 import type { BandShare } from '../layers/mixer/bands';
@@ -89,7 +89,7 @@ export type SampledJob = {
 
 /** A shape or change that looks at the picture, with what it looks at as steps. */
 type Looking<T> = T extends unknown
-  ? Omit<T, 'from' | 'upTo'> & SampledJob
+  ? Omit<T, keyof Sampled> & SampledJob
   : never;
 
 /**

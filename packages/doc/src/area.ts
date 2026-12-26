@@ -36,6 +36,7 @@ import { getTool } from '@photo/engine-tools';
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
+import { takesFringe } from './draws';
 import { type Edit, toolStep } from './edit';
 import type { PhotoPorts } from './flows';
 import { aloneJobs, jobOf } from './jobs';
@@ -112,6 +113,36 @@ const isChange = (value: AreaShape | AreaModify): value is AreaModify =>
 const looksAt = (value: AreaShape | AreaModify): boolean =>
   isChange(value) ? changeLooks(value) : LOOKING.has(value.kind);
 
+/** `value` with what each shape and change in it that looks at the picture looks at, itself or kept whole inside it, as `seen` says. */
+function mapLooking<T extends AreaShape | AreaModify>(
+  value: T,
+  seen: (at: Sampled) => Sampled,
+): T {
+  switch (value.kind) {
+    case 'area':
+    case 'moved':
+      return { ...value, area: mapLooks(value.area, seen) };
+    case 'calc':
+      return {
+        ...value,
+        source: mapLooks(value.source, seen),
+        onto: mapLooks(value.onto, seen),
+      };
+  }
+  return looksAt(value) ? { ...value, ...seen(value as Sampled) } : value;
+}
+
+const mapLooks = (area: Area, seen: (at: Sampled) => Sampled): Area => ({
+  ...area,
+  parts: area.parts.map(({ op, shape }) => ({
+    op,
+    shape: mapLooking(shape, seen),
+  })),
+  ...(area.modify
+    ? { modify: area.modify.map((change) => mapLooking(change, seen)) }
+    : {}),
+});
+
 /**
  * A shape or change that looks at the picture (Subject, Color, Color Range,
  * Focus Area, Quick Selection, Grow, Similar, Refine) looking at it as it
@@ -124,38 +155,41 @@ export function sampledNow<T extends AreaShape | AreaModify>(
   shape: T | null,
 ): T | null {
   if (!shape) return shape;
-  const within = (area: Area): Area => ({
-    ...area,
-    parts: area.parts.map(({ op, shape }) => ({
-      op,
-      shape: sampledNow(photo, shape) ?? shape,
-    })),
-    ...(area.modify
+  const top = photo.steps[zoneSpans(photo).layer[1] - 1];
+  const upTo = top && isLayerOnPhoto(top) ? top.id : AS_OPENED;
+  return mapLooking(shape, (at) => (at.from || at.upTo ? at : { ...at, upTo }));
+}
+
+/**
+ * The selection and the saved ones of `photo` once steps `ids` were put in
+ * (`steps`, with them): one that looks at a picture they are in under it
+ * goes on without them, so what was done with a selection doesn't change
+ * what is selected. What of them changes, as an edit has it.
+ */
+export function unseenBy(
+  photo: Pick<PhotoDocument, 'area' | 'channels'>,
+  steps: Step[],
+  ids: readonly string[],
+): Pick<Edit, 'area' | 'channels'> {
+  const seen = (at: Sampled): Sampled => {
+    if (at.from) return at;
+    const all = stepsSeen({ steps }, at) ?? steps;
+    const more = ids.filter((id) => all.some((step) => step.id === id));
+    return more.length
+      ? { ...at, without: [...(at.without ?? []), ...more] }
+      : at;
+  };
+  const { area, channels } = photo;
+  return {
+    ...(area ? { area: mapLooks(area, seen) } : {}),
+    ...(channels?.length
       ? {
-          modify: area.modify.map(
-            (change) => sampledNow(photo, change) ?? change,
-          ),
+          channels: channels.map((channel) => ({
+            ...channel,
+            area: mapLooks(channel.area, seen),
+          })),
         }
       : {}),
-  });
-  switch (shape.kind) {
-    case 'area':
-    case 'moved':
-      return { ...shape, area: within(shape.area) };
-    case 'calc':
-      return {
-        ...shape,
-        source: within(shape.source),
-        onto: within(shape.onto),
-      };
-  }
-  if (!looksAt(shape)) return shape;
-  const looking = shape as T & { from?: string; upTo?: string };
-  if (looking.from || looking.upTo) return shape;
-  const top = photo.steps[zoneSpans(photo).layer[1] - 1];
-  return {
-    ...shape,
-    upTo: top && isLayerOnPhoto(top) ? top.id : AS_OPENED,
   };
 }
 
@@ -164,15 +198,16 @@ const isLayerOnPhoto = (step: Step) =>
   stepZone(step) === 'layer' && step.toolId !== RAW_TOOL;
 
 /**
- * The steps whose result a shape or change looks at (`upTo`), or null for
- * all that shows: its step is gone, or nothing was said (one kept from
- * before). Looked at with no layer on it, the photo is as opened, through
- * every crop and turn there is now, whenever it was made: the layers' frame
- * is theirs, and so is a selection's.
+ * The steps whose result a shape or change looks at (`upTo`, but for those
+ * it is `without`), or null for all that shows: its step is gone, or
+ * nothing was said (one kept from before). Looked at with no layer on it,
+ * the photo is as opened, through every crop and turn there is now,
+ * whenever it was made: the layers' frame is theirs, and so is a
+ * selection's.
  */
 function stepsSeen(
   photo: Pick<PhotoDocument, 'steps'>,
-  upTo: string | undefined,
+  { upTo, without = [] }: Sampled,
 ): Step[] | null {
   const { steps } = photo;
   const end = zoneSpans(photo).layer[1];
@@ -184,8 +219,11 @@ function stepsSeen(
       ? steps.slice(0, end).filter((step) => !isLayerOnPhoto(step))
       : top >= 0 && top < end
         ? steps.slice(0, top + 1)
-        : null;
-  return seen && seen.length < end ? seen : null;
+        : steps.slice(0, end);
+  const left = without.length
+    ? seen.filter((step) => !without.includes(step.id))
+    : seen;
+  return left.length < end ? left : null;
 }
 
 /**
@@ -380,18 +418,18 @@ export const clearArea = (photo: PhotoDocument): Edit<true> | null =>
 
 /** A shape or change with what it looks at as steps (`SampledJob`). */
 type Looking<T> = T extends unknown
-  ? Omit<T, 'from' | 'upTo'> & { jobs?: StepJob[]; under?: StepJob[] }
+  ? Omit<T, keyof Sampled> & { jobs?: StepJob[]; under?: StepJob[] }
   : never;
 
 /** What a shape or change looks at, as steps for the worker. */
-function lookingJob<T extends { from?: string; upTo?: string }>(
+function lookingJob<T extends Sampled>(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   shape: T,
 ): Looking<T> {
-  const { from, upTo, ...rest } = shape;
+  const { from, upTo, without, ...rest } = shape;
   if (from) return { ...rest, jobs: aloneJobs(photo, from) } as Looking<T>;
   // The picture as it showed when selected, while layers came since.
-  const seen = stepsSeen(photo, upTo);
+  const seen = stepsSeen(photo, { upTo, without });
   return (
     seen ? { ...rest, under: seen.map((step) => jobOf(photo, step)) } : rest
   ) as Looking<T>;
@@ -401,10 +439,10 @@ function lookingJob<T extends { from?: string; upTo?: string }>(
 export const answerJob = (
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   ask: AreaAsk,
-  { from, upTo }: Sampled,
+  { from, upTo, without }: Sampled,
 ): AnswerJob => ({
   ask,
-  look: lookingJob(photo, { from, upTo }),
+  look: lookingJob(photo, { from, upTo, without }),
   shown: visibleJobs(photo),
 });
 
@@ -466,7 +504,7 @@ function modifyJob(
       return lookingJob(photo, change);
     case 'edge': {
       if (changeLooks(change)) return lookingJob(photo, change);
-      const { from: _, upTo: __, ...edge } = change;
+      const { from: _, upTo: __, without: ___, ...edge } = change;
       return edge;
     }
     default:
@@ -527,15 +565,16 @@ export function areaLooks(
   };
   const look = (each: AreaShape | AreaModify) => {
     if (!looksAt(each)) return;
-    const { from, upTo } = each as { from?: string; upTo?: string };
+    const { from, upTo, without } = each as Sampled;
     if (from) return alone(from);
     // All that shows is that by any name it was looked at.
-    if (!upTo) at.all ??= visibleJobs(photo);
-    else {
-      at[`up to ${upTo}`] ??= (stepsSeen(photo, upTo) ?? shown()).map((step) =>
-        jobOf(photo, step),
-      );
-    }
+    const name = [
+      upTo ? `up to ${upTo}` : 'all',
+      ...(without ? [`without ${without.join(' ')}`] : []),
+    ].join(' ');
+    at[name] ??= (stepsSeen(photo, { upTo, without }) ?? shown()).map((step) =>
+      jobOf(photo, step),
+    );
   };
   const visit = (each: Area) => {
     each.modify?.forEach(look);
@@ -563,23 +602,28 @@ export function areaLooks(
 
 /*
  * What a flow that uses an area read, for its guard (`guarded`): the
- * selection, and what the area's shapes look at (a layer alone, the
- * picture as it showed when they were selected). Not what shows under it
- * now: as for Image Trace, that may change meanwhile.
+ * selection, and what the area's shapes look at (`areaLooks`: a layer
+ * alone, the picture as it showed when they were selected). Not what
+ * shows under it now: as for Image Trace, that may change meanwhile.
  */
+
+type Selecting = Pick<PhotoDocument, 'steps' | 'groups' | 'area'>;
+
+const looksOf = (photo: Selecting, area: Area | undefined) =>
+  area ? areaLooks(photo, area) : null;
 
 /** What using `area` (the selection's when not given) reads of `photo`. */
 export const areaReads = (
-  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  photo: Selecting,
   area: Area | undefined = photo.area,
 ) => ({
   selection: photo.area ?? null,
-  drawn: area ? drawOf(photo, area) : null,
+  drawn: looksOf(photo, area),
 });
 
-/** What a bake of `plan` reads: all of it but what its area sits on (`areaReads`). */
-export const planReads = (plan: BakePlan | null) =>
-  plan?.area ? { ...plan, area: { ...plan.area, under: [] } } : plan;
+/** What a bake of `plan`, cut to the selection, reads of `photo`: all of it, but of its area what `areaReads` says. */
+export const planReads = (photo: Selecting, plan: BakePlan | null) =>
+  plan?.area ? { ...plan, area: looksOf(photo, photo.area) } : plan;
 
 /* ---------- as a vector path ---------- */
 
@@ -845,8 +889,9 @@ export const cleanedBy = (
 /**
  * Gives layers `ids` (manual layers, or layers by group id) the selection
  * as their mask, in place of the one they had, with the color it loses
- * along its edge (`decontaminate`). One undo; the result is the ids of the
- * steps masked. Null when none can hold a mask.
+ * along its edge (`decontaminate`) where they draw a thing it cuts out
+ * (`takesFringe`). One undo; the result is the ids of the steps masked.
+ * Null when none can hold a mask.
  */
 export function maskWithArea(
   photo: PhotoDocument,
@@ -868,7 +913,7 @@ export function maskWithArea(
             values: {
               ...step.values,
               ...values,
-              ...cleanedBy(step, decontaminate),
+              ...cleanedBy(step, takesFringe(photo, step) ? decontaminate : 0),
             },
           }
         : step,

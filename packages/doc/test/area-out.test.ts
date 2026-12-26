@@ -157,6 +157,40 @@ describe('what a layer’s edge is cleaned by', () => {
     expect(maskIdOf(photo, { id })).toBe(id);
   });
 
+  it('goes with a mask only where the layer draws a thing of its own: on an adjustment it would stain the photo', async () => {
+    const adjusted = apply(
+      EMPTY,
+      addLayer(EMPTY, { toolId: 'layer:adjust', name: 'Adjust' }, []),
+    );
+    const adjust = adjusted.steps.at(-1)?.id ?? '';
+    const cut = apply(
+      adjusted,
+      addLayer(
+        { ...adjusted, selection: { kind: 'output' } },
+        { toolId: 'layer:cutout', name: 'Cutout' },
+        [],
+      ),
+    );
+    const cutout =
+      cut.steps.find(({ toolId }) => toolId === 'layer:cutout')?.id ?? '';
+    const both = apply(
+      cut,
+      addLayer(cut, { toolId: 'layer:shape', name: 'Shape' }, []),
+    );
+    const shape =
+      both.steps.find(({ toolId }) => toolId === 'layer:shape')?.id ?? '';
+    const before = selected(both, 60);
+    const { photo } = await made(
+      before,
+      maskFlow(before, [adjust, cutout, shape], PORTS),
+    );
+    const fringe = (id: string) => stepOf(photo, id).values.maskDecontaminate;
+    expect(stepOf(photo, adjust).values.mask).toBe('pixels');
+    expect(fringe(adjust)).toBeFalsy();
+    expect(fringe(cutout)).toBe(60);
+    expect(fringe(shape)).toBe(60);
+  });
+
   it('is matting where what is on it can be see-through at its own edge', () => {
     // The photo, and an adjustment on it.
     expect(offered(EMPTY)).not.toContain('layer:matting');

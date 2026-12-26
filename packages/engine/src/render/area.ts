@@ -759,8 +759,8 @@ async function modified(
  * itself (`from` its step, `self`), what that layer draws (`own`), or from
  * another layer, that layer drawn alone as the step carries it (`clip`:
  * `layerReads` names it); a layer's shape is that layer drawn alone too.
- * Where they were sampled in the photo's first steps (`upTo`) goes: they
- * look at what is under the layer now. Null when it has no shapes.
+ * Where they were sampled in the photo's first steps (`upTo`, `without`)
+ * goes: they look at what is under the layer now. Null when it has no shapes.
  */
 export function liveAreaDraw(area: Area, self?: string): AreaDraw | null {
   const parts = area.parts.flatMap(({ op, shape }) => {
@@ -786,8 +786,13 @@ export function liveAreaDraw(area: Area, self?: string): AreaDraw | null {
 function unsampled<T extends object>(
   value: T,
   self: string | undefined,
-): Omit<T, 'from' | 'upTo'> & { own?: true; clip?: string } {
-  const { from, upTo: _upTo, ...rest } = value as T & Sampled;
+): Omit<T, keyof Sampled> & { own?: true; clip?: string } {
+  const {
+    from,
+    upTo: _upTo,
+    without: _without,
+    ...rest
+  } = value as T & Sampled;
   if (!from) return rest;
   return from === self ? { ...rest, own: true } : { ...rest, clip: from };
 }

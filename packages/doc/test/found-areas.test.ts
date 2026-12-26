@@ -1,8 +1,9 @@
-import type {
-  AnswerJob,
-  AreaAnswer,
-  AreaShape,
-  SampledJob,
+import {
+  type AnswerJob,
+  type AreaAnswer,
+  type AreaShape,
+  normalizeArea,
+  type SampledJob,
 } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
@@ -12,6 +13,7 @@ import {
   areaLooks,
   changePick,
   featherArea,
+  insertStep,
   invertArea,
   lastPick,
   type PhotoDocument,
@@ -50,6 +52,15 @@ const fill = (photo: PhotoDocument) =>
       [],
     ),
   );
+/** A layer put in under all there is. */
+const addUnder = (photo: PhotoDocument, toolId: string) => {
+  const edit = insertStep(
+    { ...photo, selection: { kind: 'output' } },
+    { toolId, index: 0, others: [] },
+  );
+  if (!edit) throw new Error('nothing to do');
+  return edit;
+};
 const shapeOf = (photo: PhotoDocument) => photo.area?.parts.at(-1)?.shape;
 /** The kinds of the steps a selection's last shape looks at; null: all that shows. */
 const seen = (photo: PhotoDocument) => {
@@ -117,6 +128,59 @@ describe('what a selection looks at', () => {
     expect(shapeOf(moved)).toMatchObject({
       area: { parts: [{ shape: { upTo: 'photo' } }] },
     });
+  });
+
+  it('is not what was put in under it since by what was done with it (`without`), kept, cropped or read again', () => {
+    const filled = fill(EMPTY);
+    const picked = after(filled, selectArea(filled, BACKGROUND));
+    const under = after(picked, {
+      ...addUnder(picked, 'layer:inpaint'),
+      result: undefined,
+    });
+    expect(seen(under)).toEqual(null);
+    const erase = under.steps[0].id;
+    const { shape } = under.area?.parts[0] ?? {};
+    if (shape?.kind !== 'area') throw new Error('Not kept whole.');
+    const [inner] = shape.area.parts;
+    const without: PhotoDocument = {
+      ...under,
+      area: {
+        parts: [
+          {
+            op: 'add',
+            shape: {
+              kind: 'area',
+              area: {
+                ...shape.area,
+                parts: [
+                  {
+                    op: 'add',
+                    shape: {
+                      ...inner.shape,
+                      without: [erase],
+                    } as AreaShape,
+                  },
+                ],
+              },
+            },
+          },
+        ],
+        feather: 0,
+        invert: false,
+      },
+    };
+    expect(seen(without)).toEqual(['board', 'fill']);
+    expect(areaLooks(without, without.area as never).at).toEqual(
+      Object.fromEntries(
+        Object.values(areaLooks(picked, picked.area as never).at).map(
+          (jobs) => [`up to ${picked.steps.at(-1)?.id} without ${erase}`, jobs],
+        ),
+      ),
+    );
+    // As it is written and read again, and cropped.
+    const again = normalizeArea(JSON.parse(JSON.stringify(without.area)));
+    expect(again).toEqual(without.area);
+    expect(seen(crop(without))).toEqual(['crop', 'board', 'fill']);
   });
 
   it('is all that shows for one kept from before that said nothing', () => {

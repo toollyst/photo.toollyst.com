@@ -173,8 +173,11 @@ export type AreaShape =
  * layer id), or the picture as it showed up to step `upTo` (set when it is
  * selected, so layers added later, a fill of it, don't change it; `AS_OPENED`
  * when there was no layer on it), or, with neither, the picture as it shows.
+ * `without`: steps put in under there since by what was done with the
+ * selection (an erase, a correction of that part), which it doesn't see:
+ * it stays what was selected.
  */
-export type Sampled = { from?: string; upTo?: string };
+export type Sampled = { from?: string; upTo?: string; without?: string[] };
 
 /** `upTo` of what was selected with no layer on the photo: the photo, through its crops and turns as they are now. */
 export const AS_OPENED = 'photo';
@@ -455,6 +458,16 @@ const isPoint = (value: unknown): value is { x: number; y: number } =>
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 64;
 
+/** What a stored shape or change says it looks at (`Sampled`). */
+function sampledOf(raw: Record<string, unknown>): Sampled {
+  const without = Array.isArray(raw.without) ? raw.without.filter(isId) : [];
+  return {
+    ...(isId(raw.from) ? { from: raw.from } : {}),
+    ...(isId(raw.upTo) ? { upTo: raw.upTo } : {}),
+    ...(without.length ? { without } : {}),
+  };
+}
+
 /**
  * A stored or given shape, made valid; null when it can't be. Selections
  * kept inside it are kept at any depth (RT-139; was 8, past which the
@@ -466,10 +479,7 @@ const isId = (value: unknown): value is string =>
 export function normalizeAreaShape(value: unknown): AreaShape | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
-  const sampled = {
-    ...(isId(raw.from) ? { from: raw.from } : {}),
-    ...(isId(raw.upTo) ? { upTo: raw.upTo } : {}),
-  };
+  const sampled = sampledOf(raw);
   const edged: Edged = raw.antialias === false ? { antialias: false } : {};
   switch (raw.kind) {
     case 'rect':
@@ -813,10 +823,7 @@ function edgeStrokesOf(value: unknown): EdgeStroke[] {
 function modifyOf(raw: Record<string, unknown>): AreaModify | null {
   const number = (key: string, fallback: number, min: number, max: number) =>
     clamp(finite(raw[key]) ? (raw[key] as number) : fallback, min, max);
-  const sampled = {
-    ...(isId(raw.from) ? { from: raw.from } : {}),
-    ...(isId(raw.upTo) ? { upTo: raw.upTo } : {}),
-  };
+  const sampled = sampledOf(raw);
   switch (raw.kind) {
     case 'expand':
     case 'contract':
