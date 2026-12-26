@@ -12,7 +12,39 @@ import type { PixelBox } from './pixels';
 /** How far apart, in shares of the larger part's longer side, parts stay one. */
 const NEAR = 0.25;
 /** Past this many parts (a speckled hole), the hole is filled as one. */
-const MOST = 64;
+export const MOST_PARTS = 64;
+
+/**
+ * Which of a hole's parts are filled as one: those whose boxes, each grown
+ * by a share of its size, meet, and all of them past `MOST_PARTS`. For each
+ * box the index of one of its group.
+ */
+export function nearGroups(boxes: readonly PixelBox[]): number[] {
+  if (boxes.length > MOST_PARTS) return boxes.map(() => 0);
+  const group = boxes.map((_, i) => i);
+  const root = (i: number): number => {
+    while (group[i] !== i) {
+      group[i] = group[group[i]];
+      i = group[i];
+    }
+    return i;
+  };
+  const reach = boxes.map((box) => NEAR * Math.max(box.width, box.height));
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      const gap = Math.max(reach[i], reach[j]) - 1;
+      const apart =
+        a.x > b.x + b.width + gap ||
+        b.x > a.x + a.width + gap ||
+        a.y > b.y + b.height + gap ||
+        b.y > a.y + a.height + gap;
+      if (!apart) group[root(i)] = root(j);
+    }
+  }
+  return boxes.map((_, i) => root(i));
+}
 
 /**
  * The hole's parts (8-connected, then those near each other together):
@@ -59,43 +91,21 @@ export function holeRegions(
     found.push(box);
   }
 
-  // Parts whose boxes, each grown by a share of its size, meet are one.
-  const group = found.map((_, i) => i);
-  const root = (i: number): number => {
-    while (group[i] !== i) {
-      group[i] = group[group[i]];
-      i = group[i];
-    }
-    return i;
-  };
-  if (found.length > MOST) {
-    for (let i = 1; i < found.length; i++) group[i] = 0;
-  } else {
-    const reach = found.map(
-      (box) =>
-        NEAR * Math.max(box.right - box.left + 1, box.bottom - box.top + 1),
-    );
-    for (let i = 0; i < found.length; i++) {
-      for (let j = i + 1; j < found.length; j++) {
-        const a = found[i];
-        const b = found[j];
-        const gap = Math.max(reach[i], reach[j]);
-        const apart =
-          a.left > b.right + gap ||
-          b.left > a.right + gap ||
-          a.top > b.bottom + gap ||
-          b.top > a.bottom + gap;
-        if (!apart) group[root(i)] = root(j);
-      }
-    }
-  }
+  const groups = nearGroups(
+    found.map(({ left, top, right, bottom }) => ({
+      x: left,
+      y: top,
+      width: right - left + 1,
+      height: bottom - top + 1,
+    })),
+  );
 
   // Each group's box, numbered in order of its first part.
   const number = new Map<number, number>();
   const boxes: { left: number; top: number; right: number; bottom: number }[] =
     [];
   const partOf = found.map((box, i) => {
-    const key = root(i);
+    const key = groups[i];
     let n = number.get(key);
     if (n === undefined) {
       n = boxes.length + 1;

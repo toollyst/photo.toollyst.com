@@ -368,6 +368,7 @@ async function painted(
       width,
       height,
       lazyPixels(seen),
+      !!under,
     );
   if (under && under.name === null) {
     const context = under.canvas.getContext('2d');

@@ -1,6 +1,14 @@
 'use client';
 
-import { type EraseBy, marginOf, type Step, withMargin } from '@photo/doc';
+import {
+  type EraseBy,
+  type FillMargin,
+  marginOf,
+  type Step,
+  stepHoles,
+  USUAL_MARGIN,
+  withMargin,
+} from '@photo/doc';
 import {
   itemsOf,
   modelsHere,
@@ -29,6 +37,11 @@ function InpaintPart({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const { values, set } = selectedLayer(photo, step);
   const margin = marginOf(step.values);
+  const painted = !!stepHoles(step)?.strokes.some(({ erase }) => !erase);
+  const setMargin = (next: FillMargin) => {
+    const mask = withMargin(step.values, next);
+    if (mask) set(mask);
+  };
   const fillBy = async (fill: EraseBy) => {
     if (fill === values.fill) return;
     if (fill === 'texture' || (await modelsHere(itemsOf('erase')))) {
@@ -55,14 +68,23 @@ function InpaintPart({ photo, step }: { photo: Photo; step: Step }) {
       </div>
       <ThingCard photoId={photo.id} things={['erase']} />
       {margin === null ? null : (
-        <MarginLine
-          photo={photo}
-          value={margin}
-          onChange={(next) => {
-            const mask = withMargin(step.values, next);
-            if (mask) set(mask);
-          }}
-        />
+        <>
+          <MarginLine
+            photo={photo}
+            value={margin === 'brush' ? USUAL_MARGIN : margin}
+            onChange={setMargin}
+          />
+          {painted ? (
+            <BarChip
+              data-margin-brush
+              pressed={margin === 'brush'}
+              onClick={() => setMargin('brush')}
+              className="justify-self-start"
+            >
+              {t('As wide as each brush')}
+            </BarChip>
+          ) : null}
+        </>
       )}
     </div>
   );

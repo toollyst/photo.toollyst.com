@@ -149,6 +149,8 @@ export function paintMaskStrokes(
   width: number,
   height: number,
   picture: () => Pixels,
+  /** Each soft stroke is worked out only where it is (`paintStrokes`). */
+  boxed = false,
 ) {
   let run: Stroke[] = [];
   for (const stroke of strokes) {
@@ -156,9 +158,9 @@ export function paintMaskStrokes(
       run.push(stroke);
       continue;
     }
-    if (run.length) paintStrokes(context, run, width, height);
+    if (run.length) paintStrokes(context, run, width, height, { boxed });
     run = [];
     paintAutoStroke(context, stroke, width, height, picture());
   }
-  if (run.length) paintStrokes(context, run, width, height);
+  if (run.length) paintStrokes(context, run, width, height, { boxed });
 }

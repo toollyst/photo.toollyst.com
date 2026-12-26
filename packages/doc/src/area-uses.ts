@@ -94,14 +94,25 @@ function overOutermost(photo: PhotoDocument, step: Step): number {
  * on, in no layer: a fill made since is under what comes next, so what is
  * erased again there shows.
  */
-function overRetouched({ steps }: PhotoDocument, index: number): number {
+export function overRetouched(
+  { steps }: Pick<PhotoDocument, 'steps'>,
+  index: number,
+  /** The layer they are on; none when left out. */
+  groupId?: string,
+): number {
   let at = index;
-  while (steps[at] && !steps[at].groupId && isRetouchStep(steps[at])) at++;
+  while (
+    steps[at] &&
+    steps[at].groupId === groupId &&
+    isRetouchStep(steps[at])
+  ) {
+    at++;
+  }
   return at;
 }
 
 /** Where erasing from the photo itself goes: over what was retouched of it before, under every adjustment. */
-function photoIndex(photo: PhotoDocument): number {
+export function photoIndex(photo: PhotoDocument): number {
   const first = photo.steps.findIndex(
     (step) => stepZone(step) !== 'canvas' && step.toolId !== RAW_TOOL,
   );

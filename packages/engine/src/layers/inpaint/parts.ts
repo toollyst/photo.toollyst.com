@@ -3,6 +3,7 @@ import { paintStrokes } from '../../render/mask-shapes';
 import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
 import { holeRegions } from '../../retouch/regions';
 import type { PropsOf } from '../../schema';
+import { modelLooks, textureLooks } from './looks';
 import type { inpaint } from './spec';
 
 /*
@@ -19,15 +20,6 @@ import type { inpaint } from './spec';
 export const FILLED = 4;
 /** Larger areas leave too little to fill them from. */
 const MOST = 0.5;
-/**
- * How far round each part the model looks, in times its longer side: close,
- * as Photoshop's Remove picks its own context, so the part is filled at
- * nearly its own size from what touches it (wider, the crop is shrunk to
- * the model's 512 and the fill comes back soft). `around` is the texture
- * fill's.
- */
-const MODEL_AROUND = 0.6;
-
 type Props = Pick<
   PropsOf<typeof inpaint.props>,
   'fill' | 'around' | 'sampling' | 'samplingStrokes'
@@ -113,17 +105,9 @@ export function fillParts(
   const paintedBox = painted && boundsOf(painted, width, height);
   const out: FillPart[] = [];
   for (const { box, label } of parts) {
-    const room = Math.ceil(
-      Math.max(box.width, box.height) * (byModel ? MODEL_AROUND : props.around),
-    );
     const around = byModel
-      ? squareAround(box, room, width, height)
-      : {
-          x: box.x - room,
-          y: box.y - room,
-          width: box.width + 2 * room,
-          height: box.height + 2 * room,
-        };
+      ? modelLooks(box, width, height)
+      : textureLooks(box, props.around);
     const area = clipBox(
       // Only where painted: reaching to it, however far.
       props.sampling === 'include' && paintedBox
@@ -223,27 +207,5 @@ function union(a: PixelBox, b: PixelBox): PixelBox {
     y,
     width: Math.max(a.x + a.width, b.x + b.width) - x,
     height: Math.max(a.y + a.height, b.y + b.height) - y,
-  };
-}
-
-/**
- * A square around the hole, `room` past its longer side, moved (not cut)
- * to stay on the picture where it can: the model sees a square, so the
- * picture isn't stretched on the way in.
- */
-function squareAround(
-  bounds: PixelBox,
-  room: number,
-  width: number,
-  height: number,
-) {
-  const side = Math.max(bounds.width, bounds.height) + 2 * room;
-  const place = (start: number, length: number, most: number) =>
-    Math.max(0, Math.min(most - side, start + length / 2 - side / 2));
-  return {
-    x: Math.round(place(bounds.x, bounds.width, width)),
-    y: Math.round(place(bounds.y, bounds.height, height)),
-    width: side,
-    height: side,
   };
 }

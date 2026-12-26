@@ -912,6 +912,8 @@ export {
   facePoints,
 } from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
+export { SEARCH } from './layers/heal/reach';
+export { modelLooks, textureLooks } from './layers/inpaint/looks';
 export {
   LENS_FILES,
   lensFilesFor,
@@ -1154,11 +1156,15 @@ export {
   TRACE_STOPPED,
   TraceStoppedError,
 } from './render/tracer';
+export type { PixelBox } from './retouch/pixels';
 export {
   FLAT_PLANE,
+  isFlatPlane,
   type PlaneEdges,
   planeFromCorners,
 } from './retouch/plane';
+export { MOST_PARTS, nearGroups } from './retouch/regions';
+export { strokeBounds } from './retouch/strokes';
 export {
   type AppearanceProp,
   type ArtboardsProp,

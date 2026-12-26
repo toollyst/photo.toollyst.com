@@ -39,3 +39,24 @@ describe('brush size', () => {
     expect(dot(0.0003)?.size).toBe(0.0003);
   });
 });
+
+describe('what a retouching stroke keeps', () => {
+  const kept = (more: Record<string, unknown>) =>
+    normalizeStroke({ points: [0.5, 0.5], size: 2, erase: false, ...more });
+
+  it('is which place it found, only of a place', () => {
+    const from = { x: 0.2, y: 0.3 };
+    expect(kept({ from, found: 2 })).toMatchObject({ from, found: 2 });
+    expect(kept({ found: 2 })).not.toHaveProperty('found');
+    expect(kept({ from, found: 0 })).not.toHaveProperty('found');
+  });
+
+  it('is what it does to which tones', () => {
+    expect(kept({ tone: 'burn', range: 'shadows', cover: 15 })).toMatchObject({
+      tone: 'burn',
+      range: 'shadows',
+      cover: 15,
+    });
+    expect(kept({ tone: 'sharpen', range: 'all' })).toEqual(kept({}));
+  });
+});

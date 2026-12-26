@@ -1,10 +1,4 @@
-import {
-  type Area,
-  type AreaEdge,
-  type AreaShape,
-  type FormValues,
-  normalizeArea,
-} from '@photo/engine';
+import type { Area, AreaEdge, AreaShape } from '@photo/engine';
 
 /*
  * The margin a selection is filled over with: a thing selected to its very
@@ -48,15 +42,18 @@ export function widened(shape: AreaShape, margin: number): Area {
   return { ...area, feather: margin * SOFT, modify: [edge] };
 }
 
-/** What a fill made over a selection was made of, and its margin; null for any other mask. */
-function partsOf(
-  values: FormValues,
+/** What an area made by `widened` was made of, and its margin; null for any other. */
+export function widenedOf(
+  area: Area,
 ): { shape: AreaShape; margin: number } | null {
-  const area = values.mask === 'area' && normalizeArea(values.maskSelection);
-  if (!area || area.invert || area.parts.length !== 1) return null;
-  const [{ op, shape }] = area.parts;
+  if (area.invert || area.shown || area.parts.length !== 1) return null;
+  const [{ op, shape, off }] = area.parts;
   // It wraps what was selected, whole, or pixels drawn of it.
-  if (op !== 'add' || (shape.kind !== 'area' && shape.kind !== 'pixels')) {
+  if (
+    off ||
+    op !== 'add' ||
+    (shape.kind !== 'area' && shape.kind !== 'pixels')
+  ) {
     return null;
   }
   const [edge, ...more] = area.modify ?? [];
@@ -64,17 +61,4 @@ function partsOf(
   return more.length || edge.kind !== 'edge' || !(edge.move > 0)
     ? null
     : { shape, margin: edge.move / OUT };
-}
-
-/** The margin (% of the shorter side) a fill's mask has; null for one that isn't made of a selection. */
-export const marginOf = (values: FormValues): number | null =>
-  partsOf(values)?.margin ?? null;
-
-/** A fill's mask with another margin; null for one that has none to change. */
-export function withMargin(
-  values: FormValues,
-  margin: number,
-): FormValues | null {
-  const made = partsOf(values);
-  return made && { maskSelection: widened(made.shape, margin) };
 }

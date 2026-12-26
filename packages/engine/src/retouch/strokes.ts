@@ -18,7 +18,9 @@ export function strokeBounds(
 ): PixelBox {
   const brush = brushPixels(stroke, width, height);
   const blur = ((brush / 2) * (stroke.soft ?? 0)) / 100 / 2;
-  const reach = brush / 2 + 3 * blur + 1 + margin;
+  // Laid in dabs, it goes through its points as a curve, a little past them.
+  const curve = stroke.brush ? brush / 4 : 0;
+  const reach = brush / 2 + 3 * blur + curve + 1 + margin;
   let left = Number.POSITIVE_INFINITY;
   let top = Number.POSITIVE_INFINITY;
   let right = Number.NEGATIVE_INFINITY;

@@ -240,6 +240,7 @@ class Kept {
       what.strokes,
       size.width * view.scaleX,
       size.height * view.scaleY,
+      { boxed: true },
     );
     const painted = context.getImageData(0, 0, width, height).data;
     return Uint8ClampedArray.from(data, (_, i) => painted[i * 4 + 3]);

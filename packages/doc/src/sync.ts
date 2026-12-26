@@ -103,6 +103,7 @@ const PART_OF: Record<string, SyncPart> = {
   clone: 'retouch',
   heal: 'retouch',
   inpaint: 'retouch',
+  patch: 'retouch',
   dodge: 'retouch',
   liquify: 'retouch',
   crop: 'crop',

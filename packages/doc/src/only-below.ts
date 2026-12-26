@@ -294,7 +294,7 @@ function placedOver(
 }
 
 /** The photo with a thing that is on no layer of its own on one: how it is laid (opacity, blend) is that layer's now. */
-function onOwnLayer(
+export function onOwnLayer(
   photo: PhotoDocument,
   thing: Step,
 ): { photo: PhotoDocument; boardId: string } | null {

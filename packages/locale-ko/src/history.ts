@@ -36,6 +36,13 @@ export const history: Messages = {
   'Ungroup {name}': '{name} 묶음 풀기',
   'Unlock {name}': '{name} 잠금 해제',
 
+  // Retouching with a brush
+  'Change patch': '패치 모양 바꾸기',
+  Erase: '지우기',
+  'Move what is copied': '가져올 곳 옮기기',
+  'Remove stroke': '획 없애기',
+  'Take back retouching': '리터치 되살리기',
+
   // Names the app gives, a number after them ("Snapshot 3")
   Snapshot: '스냅숏',
   'Layer Comp': '레이어 구성',

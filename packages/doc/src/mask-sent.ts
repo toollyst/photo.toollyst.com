@@ -6,6 +6,7 @@ import {
   getLayerSpec,
   layerKindOf,
   normalizeArea,
+  type Stroke,
 } from '@photo/engine';
 
 import type { PhotoDocument, Step } from './document';
@@ -137,9 +138,32 @@ function sentCutout(photo: Layers, step: Step): Step | null {
   };
 }
 
+/**
+ * Strokes that healed from places found on this photo, as they go to
+ * another: each finds its own there. A place put there by hand goes with it.
+ */
+function sentStrokes(step: Step): Step {
+  const strokes = step.values.strokes as Stroke[] | undefined;
+  if (step.toolId !== 'layer:heal' || !strokes?.some(({ found }) => found)) {
+    return step;
+  }
+  return {
+    ...step,
+    values: {
+      ...step.values,
+      strokes: strokes.map((stroke) => {
+        if (!stroke.found) return stroke;
+        const { found: _found, from: _from, ...rest } = stroke;
+        return rest;
+      }),
+    },
+  };
+}
+
 /** A step as it goes to another photo; null for one that doesn't go. The very step when nothing of it is this photo's. */
 export function sentStep(photo: Layers, step: Step): Step | null {
-  const sent = step.toolId === CUTOUT_TOOL ? sentCutout(photo, step) : step;
+  const sent =
+    step.toolId === CUTOUT_TOOL ? sentCutout(photo, step) : sentStrokes(step);
   if (sent?.values.mask !== 'area' || !seesPhoto(photo, step)) return sent;
   const area = normalizeArea(sent.values.maskSelection);
   const as = area && sentArea(area);

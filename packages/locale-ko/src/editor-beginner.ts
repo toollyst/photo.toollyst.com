@@ -849,6 +849,7 @@ export const editorBeginner: Messages = {
     '‘{name}’까지 보이는 그림을 채웁니다.',
   'On a new layer, over all there is.': '맨 위의 새 레이어에 넣습니다.',
   'Reach past the edge': '여유',
+  'As wide as each brush': '붓에 맞춤',
   'Width {{stroke}}': '굵기',
   'Where the line goes': '선의 자리',
   'Drew a line along the selection’s edge.':

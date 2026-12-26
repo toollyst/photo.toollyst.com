@@ -123,7 +123,7 @@ export {
   isEdgeReshaped,
   paintEdge,
 } from './area-edge';
-export { marginOf, USUAL_MARGIN, withMargin } from './area-margin';
+export { USUAL_MARGIN } from './area-margin';
 export { askNoise, noiseJob, type PhotoSize, withNoise } from './area-noise';
 export {
   CLEAN_ALL,
@@ -410,6 +410,12 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
+export { eraseStrokes, fillOf, holeKey, takeBackErased } from './erase';
+export {
+  type EraseStrokes,
+  eraseStrokesFlow,
+  takeBackFlow,
+} from './erase-flow';
 export { type ExpandFill, expandCanvas } from './expand';
 export {
   type Anchor,
@@ -490,6 +496,7 @@ export {
   layerHolding,
   wholeLayerId,
 } from './features';
+export { type FillMargin, marginOf, withMargin } from './fill-margin';
 export {
   checkSpelling,
   type FindOptions,
@@ -628,6 +635,7 @@ export {
   nameWords,
   type OwnWords,
 } from './history-words';
+export { type Hole, holesOf, holeValues, stepHoles } from './holes';
 export {
   enlarged,
   type ImageSizePlan,
@@ -967,6 +975,13 @@ export {
   startOver,
 } from './own-values';
 export {
+  type By,
+  layPatch,
+  movePatch,
+  type Patching,
+  shapePatch,
+} from './patching';
+export {
   type CleanUpParts,
   cleanUp,
   divideBelowFlow,
@@ -1237,6 +1252,28 @@ export {
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';
+export { strokeMarks } from './retouch-marks';
+export {
+  changeStroke,
+  dropStroke,
+  keptWithin,
+  markedLayers,
+  moveSource,
+  type PaintedOn,
+  type Painting,
+  type PaintKind,
+  paintedLayers,
+  paintRetouch,
+  strokesTouch,
+  takeBackPainted,
+} from './retouch-paint';
+export {
+  placeFor,
+  type RetouchAim,
+  type RetouchOn,
+  retouchOn,
+  strokesPlace,
+} from './retouch-place';
 export { SAME_BY, type SameBy, sameAs } from './same';
 export {
   LIBRARY_KINDS,
@@ -1333,6 +1370,7 @@ export {
   statePicture,
 } from './state-picture';
 export { stepLayers } from './step-layers';
+export { brushMargin, strokeMargin, withStrokeMargin } from './stroke-margin';
 export {
   pathStrokes,
   type StrokePathInput,
