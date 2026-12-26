@@ -27,8 +27,9 @@ import {
 } from '@photo/doc';
 
 import { takeHeldAssets } from '../assets';
+import { describeArea } from './area-said';
 import type { Editing } from './deps';
-import { describeArea, describeDiff } from './describe';
+import { describeDiff } from './describe';
 import { photoOf } from './target';
 
 /** What else a tool says when it hands an edit over. */

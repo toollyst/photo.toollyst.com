@@ -809,18 +809,37 @@ describe('live masks', () => {
     expect(step?.values.maskSelection).toMatchObject({
       parts: [
         { op: 'add', shape: { kind: 'radial', feather: 30 } },
-        { op: 'subtract', shape: { kind: 'range', select: 'shadows' } },
+        // Kept as it was found, with what it was found by.
+        {
+          op: 'subtract',
+          shape: {
+            kind: 'pixels',
+            found: { kind: 'range', select: 'shadows' },
+          },
+        },
       ],
     });
     // The selection is not touched.
     expect(documentOf(window)?.area).toBeUndefined();
     const other = await add('layer:adjust', { exposure: -1 });
+    // Taken from a layer without a mask: from all of it.
+    await call('select_area', {
+      ...SELECT,
+      kind: 'linear',
+      how: 'subtract',
+      xy: [0, 0, 0, 1],
+      mask: other.stepId,
+    });
+    expect(
+      documentOf(window)?.steps.find((each) => each.id === other.stepId)?.values
+        .maskSelection,
+    ).toMatchObject({ shown: true, parts: [{ op: 'subtract' }] });
     await expect(
       call('select_area', {
         ...SELECT,
-        kind: 'linear',
-        how: 'subtract',
-        xy: [0, 0, 0, 1],
+        kind: 'layer',
+        how: 'add',
+        layerId: other.stepId,
         mask: other.stepId,
       }),
     ).rejects.toThrow('took no part');
@@ -880,12 +899,13 @@ describe('live masks', () => {
         amount: 1,
         layer: stepId,
       }),
-    ).rejects.toThrow('no live mask');
+    ).rejects.toThrow('has no mask');
     await call('select_area', {
       ...SELECT,
       kind: 'sky',
       how: 'add',
       mask: stepId,
+      follows: true,
     });
     await call('selection', {
       ...USE,
@@ -897,13 +917,22 @@ describe('live masks', () => {
     });
     const step = documentOf(window)?.steps.find((each) => each.id === stepId);
     expect(step?.values.maskSelection).toMatchObject({
-      parts: [{ shape: { kind: 'sky' } }],
-      modify: [
+      parts: [
         {
-          kind: 'edge',
-          radius: 0.5,
-          contrast: 30,
-          within: { x: 0.1, y: 0.3, width: 0.4, height: 0.2 },
+          shape: {
+            kind: 'area',
+            area: {
+              parts: [{ shape: { kind: 'sky' } }],
+              modify: [
+                {
+                  kind: 'edge',
+                  radius: 0.5,
+                  contrast: 30,
+                  within: { x: 0.1, y: 0.3, width: 0.4, height: 0.2 },
+                },
+              ],
+            },
+          },
         },
       ],
     });
@@ -923,5 +952,142 @@ describe('live masks', () => {
         within: { x: 0, y: 0, width: 0.5, height: 0.5 },
       },
     ]);
+  });
+});
+
+describe('the parts of a layer’s mask', () => {
+  /** A correction with the sky and a gradient taken from it, as an agent makes them. */
+  async function masked() {
+    const made = await setUp();
+    const { call, add } = made;
+    const { stepId } = await add('layer:adjust', { exposure: 1 });
+    await call('select_area', {
+      ...SELECT,
+      kind: 'sky',
+      how: 'add',
+      mask: stepId,
+    });
+    await call('select_area', {
+      ...SELECT,
+      kind: 'linear',
+      how: 'subtract',
+      xy: [0, 0, 0, 1],
+      mask: stepId,
+    });
+    const work = (action: string, more: Record<string, unknown> = {}) =>
+      call('selection', { ...USE, action, layer: stepId, ...more });
+    const read = async () => {
+      const { data } = await call('get_photo', { photoId: null, detail: null });
+      const layers = data.layers as { stepId?: string; mask?: unknown }[];
+      return layers.find((each) => each.stepId === stepId)?.mask;
+    };
+    return { ...made, stepId, work, read };
+  }
+
+  test('are said one by one, each switched, combined another way, moved and taken out by its number', async () => {
+    const { work, read } = await masked();
+    expect(await read()).toEqual({ parts: ['sky', 'subtract linear'] });
+    await work('off', { part: 1 });
+    expect(await read()).toEqual({ parts: ['sky (off)', 'subtract linear'] });
+    await work('on', { part: 1 });
+    await work('change_part', {
+      part: 2,
+      how: 'intersect',
+      xy: [0, 0.2, 0, 0.8],
+      amount: 2,
+    });
+    expect(await read()).toEqual({
+      parts: ['sky', 'intersect linear (soft 2)'],
+    });
+    await work('off');
+    await work('invert');
+    await work('feather', { amount: 1 });
+    expect(await read()).toEqual({
+      // Turned round, it shows what is outside one or the other.
+      parts: ['subtract sky', 'all but linear (soft 2)'],
+      off: true,
+      inverted: true,
+      feather: 1,
+    });
+    await work('invert');
+    await work('take_out', { part: 2 });
+    expect(await read()).toEqual({ parts: ['sky'], off: true, feather: 1 });
+    await expect(work('off', { part: 2 })).rejects.toThrow('no part 2');
+    await expect(
+      work('change_part', { part: 1, xy: [0, 0, 1, 1] }),
+    ).rejects.toThrow('takes xy');
+    await expect(work('fill', { color: '#ffffff' })).rejects.toThrow(
+      'leave layer out',
+    );
+    await work('take_out');
+    expect(await read()).toBeUndefined();
+  });
+
+  test('one is found again, the edge of all of them refined, and it is the selection', async () => {
+    const { window, work, read, stepId } = await masked();
+    const kept = () =>
+      JSON.stringify(
+        documentOf(window)?.steps.find((each) => each.id === stepId)?.values
+          .maskSelection,
+      );
+    const before = kept();
+    await work('find_again', { part: 1 });
+    // The same picture, looked at again: other pixels of the same sky.
+    expect(kept()).not.toBe(before);
+    expect(await read()).toEqual({ parts: ['sky', 'subtract linear'] });
+    await expect(work('find_again', { part: 2 })).rejects.toThrow('drawn');
+    await work('refine', { amount: 1.5 });
+    expect(await read()).toEqual({
+      parts: [
+        'sky',
+        'subtract linear',
+        'edge of those before: {"changed":"refine","refined":{"radius":1.5}}',
+      ],
+    });
+    await work('refine', { refine: { contrast: 20 } });
+    expect(await read()).toMatchObject({
+      parts: [
+        'sky',
+        'subtract linear',
+        'edge of those before: {"changed":"refine","refined":{"radius":1.5,"contrast":20}}',
+      ],
+    });
+    await work('select');
+    expect(documentOf(window)?.area?.parts).toHaveLength(1);
+    await work('mask', { how: 'subtract' });
+    expect(await read()).toMatchObject({
+      parts: [
+        'sky',
+        'subtract linear',
+        expect.stringMatching(/^edge/),
+        expect.stringMatching(/^subtract /),
+      ],
+    });
+  });
+});
+
+describe('a layer for the one under it only', () => {
+  test('“below” puts a correction on it, keeps a thing inside its shape, and by null both are let out', async () => {
+    const { window, call, add } = await setUp();
+    const logo = await add('layer:shape', {});
+    const { stepId } = await add('layer:adjust', { exposure: 1 });
+    const clip = (ids: string[], by: string | null, brightness = false) =>
+      call('clip', { photoId: null, ids, by, hide: null, brightness });
+    await clip([stepId], 'below');
+    const groupOf = (id: string) =>
+      documentOf(window)?.steps.find((each) => each.id === id)?.groupId;
+    expect(groupOf(stepId)).toBe(groupOf(logo.stepId));
+    await clip([stepId], null);
+    expect(groupOf(stepId)).not.toBe(groupOf(logo.stepId));
+    // Over a correction there is nothing it could be for.
+    const fill = await add('layer:fill', { color: '#ff0000' });
+    await expect(clip([fill.stepId], 'below')).rejects.toThrow('correction');
+    await call('remove', { photoId: null, id: stepId });
+    await clip([fill.stepId], 'below', true);
+    const values = () =>
+      documentOf(window)?.steps.find((each) => each.id === fill.stepId)?.values;
+    expect(values()).toMatchObject({ mask: 'layer', maskLuminance: true });
+    await clip([fill.stepId], null);
+    expect(values()?.mask).toBe('none');
   });
 });

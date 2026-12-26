@@ -86,6 +86,43 @@ describe('reading a photo at the detail asked', () => {
       call('get_photo', { photoId: null, detail: 'nope' }),
     ).rejects.toThrow('no step or group nope');
   });
+
+  test('a mask’s parts are said once, as parts; a value that is no mask is a value whatever it is called', async () => {
+    const { call } = await connectAgent(createMemoryWindow(), 'auto');
+    const { stepId } = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:mirror',
+        values: {
+          keep: 'quad',
+          mask: 'area',
+          maskSelection: {
+            parts: [
+              { op: 'add', shape: { kind: 'sky' } },
+              { op: 'subtract', shape: { kind: 'subject' } },
+            ],
+            feather: 0,
+            invert: false,
+          },
+        },
+        layerId: null,
+      })
+    ).data;
+    const [layer] = (
+      await call('get_photo', { photoId: null, detail: 'layers' })
+    ).data.layers;
+    expect(layer.values).toEqual({ keep: 'quad', mask: 'area' });
+    expect(layer.mask.parts).toHaveLength(2);
+    const changed = (
+      await call('set_values', {
+        photoId: null,
+        stepId,
+        values: { keep: 'left' },
+        props: null,
+      })
+    ).data;
+    expect(JSON.stringify(changed)).toContain('"keep":"left"');
+  });
 });
 
 describe('what an edit says back', () => {

@@ -81,7 +81,7 @@ test('Select Sky selects the sky the model finds, as a selection and in a live m
 
   // As a part of a darkening's live mask: worked out on the picture under it.
   const { stepId } = await addLayer(page, 'layer:adjust', { exposure: -100 });
-  await select(page, { kind: 'sky', mask: stepId });
+  await select(page, { kind: 'sky', mask: stepId, follows: true });
   const [dark, kept] = await colorsAt(page, [
     [0.5, 0.2],
     [0.5, 0.8],
@@ -521,6 +521,7 @@ test('an object in an image layer’s live mask is found in what the layer draws
     kind: 'object',
     xy: [0.2, 0.2, 0.6, 0.6],
     mask: image.stepId,
+    follows: true,
   });
   const [kept, gone] = await colorsAt(page, halves(0.25, 0.25));
   expect(near(kept, RED_, 12)).toBe(true);

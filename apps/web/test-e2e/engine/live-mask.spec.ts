@@ -36,6 +36,8 @@ const select = (page: Page, args: Record<string, unknown>) =>
     channel: null,
     mask: null,
     people: null,
+    // Live: worked out again as the picture under it changes, not kept.
+    follows: true,
     ...args,
   });
 

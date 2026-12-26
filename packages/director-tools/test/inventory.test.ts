@@ -588,7 +588,22 @@ const CAPABILITIES: {
       '"clean_edge"',
     ],
   },
-  { what: 'clipping masks', tool: 'clip', names: ['by'] },
+  {
+    what: 'the parts of a layer’s mask: switched off, combined another way, found again, taken out; the mask as the selection',
+    tool: 'selection',
+    names: [
+      '"off"',
+      '"on"',
+      '"change_part"',
+      '"find_again"',
+      '"take_out"',
+      '"select"',
+      'part',
+      'how',
+      'values',
+    ],
+  },
+  { what: 'clipping masks', tool: 'clip', names: ['by', 'brightness'] },
   {
     what: 'retouch: clone, heal, remove (model) or fill (texture), dodge and burn',
     tool: 'retouch',

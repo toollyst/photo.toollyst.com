@@ -4,7 +4,6 @@ import {
   BOARD_TOOL,
   canvasSize,
   type DocumentDiff,
-  edgeNow,
   isGrayedOut,
   isStepLocked,
   isStepOn,
@@ -17,11 +16,8 @@ import {
 } from '@photo/doc';
 import {
   type AnyTool,
-  type Area,
-  type AreaShape,
   type Artboard,
   defaultValues,
-  EDGE_VALUES,
   fieldSpec,
   plainText,
   type Size,
@@ -30,7 +26,9 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { toolFields } from '../schema';
+import { describeArea } from './area-said';
 import type { PhotoView } from './deps';
+import { maskSaid } from './mask-said';
 
 /** How much of a photo get_photo gives. */
 export type Detail =
@@ -107,6 +105,10 @@ function readable(
   return value as JsonValue;
 }
 
+/** Whether a value is a mask's parts as they are kept: the step's `mask` line says them, and only `all` of its values has them so. */
+const isMaskKept = (tool: AnyTool, key: string) =>
+  fieldSpec(tool, key).type === 'area';
+
 /**
  * The values of a step an agent can read and set, by field: all of them, or
  * only those that differ from the layer's defaults. All leaves out a field
@@ -121,6 +123,7 @@ function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   );
   return Object.fromEntries(
     [...lens, ...Object.keys(toolFields(tool))].flatMap((key) => {
+      if (!all && isMaskKept(tool, key)) return [];
       const changed =
         JSON.stringify(values[key]) !== JSON.stringify(defaults[key]);
       const shown = fieldSpec(tool, key).visible?.(values) ?? true;
@@ -147,8 +150,15 @@ function stepLine(photo: PhotoDocument, step: Step): JsonObject {
     ...(isStepOn(photo, step) ? {} : { hidden: true }),
     ...(step.enabled && isGrayedOut(photo, step) ? { note: GRAYED } : {}),
     ...(isStepLocked(photo, step) ? { locked: true } : {}),
+    ...maskLine(photo, step),
   };
 }
+
+/** Its mask, by its parts; nothing for one without. */
+const maskLine = (photo: PhotoDocument, step: Step): JsonObject => {
+  const mask = maskSaid(photo, step.id);
+  return mask ? { mask } : {};
+};
 
 /**
  * One step, as an agent reads it: its line, and its values (those that
@@ -197,6 +207,7 @@ function describeRow(
       : null;
   return {
     ...groupLine(group),
+    ...(own ? maskLine(photo, own) : {}),
     ...(own && values === 'all'
       ? { settings: describeStep(photo, own, 'all') }
       : {}),
@@ -403,12 +414,15 @@ export function describeDiff(
       const { step } = change;
       const tool = getTool(step.toolId);
       const values = tool ? valuesOf(tool, step) : step.values;
+      const fields = change.fields.filter(
+        (key) => !(tool?.fields[key] && isMaskKept(tool, key)),
+      );
       return {
         ...stepLine(after, step),
-        ...(change.fields.length
+        ...(fields.length
           ? {
               set: Object.fromEntries(
-                change.fields.map((key) => [
+                fields.map((key) => [
                   key,
                   tool
                     ? readable(tool, key, values[key], false)
@@ -445,90 +459,5 @@ export function describeDiff(
     ...(edited.length ? { edited } : {}),
     ...(removed.length ? { removed } : {}),
     ...(moved.length ? { moved: [...new Set(moved)] } : {}),
-  };
-}
-
-/** What a shape found in the picture was found by, as a person may have changed it since. */
-function foundBy(shape: AreaShape): string {
-  const at = ({ x, y }: { x: number; y: number }) =>
-    ` at ${Math.round(x * 1000) / 1000}, ${Math.round(y * 1000) / 1000}`;
-  switch (shape.kind) {
-    case 'object':
-      return shape.at ? ` (${shape.take ?? 'part'})${at(shape.at)}` : '';
-    case 'people': {
-      const parts = shape.parts.includes('person')
-        ? ''
-        : shape.parts.join(', ');
-      if (shape.person === null) return parts && ` (${parts})`;
-      return ` (person ${shape.person + 1}${parts && `: ${parts}`})`;
-    }
-    case 'color':
-      return `${shape.color ? ` ${shape.color}` : ''}${at(shape)} (tolerance ${shape.tolerance}${shape.contiguous ? '' : ', everywhere'})`;
-    case 'depth':
-      return ` ${shape.near}–${shape.far} (fade ${shape.feather})`;
-    case 'range':
-      return shape.select === 'sampled'
-        ? ''
-        : ` ${shape.select}${shape.select === 'luminance' ? ` ${shape.low}–${shape.high}` : ''}`;
-    default:
-      return '';
-  }
-}
-
-/** To where a number is told apart: a share of a side to a hundredth of a pixel. */
-const told = (value: number) => Math.round(value * 1e4) / 1e4;
-
-/** What its edge is given, as selection's refine takes it: only what is anything. */
-function edgeSaid(area: Area): JsonObject {
-  const { strokes, feather: _, ...values } = edgeNow(area);
-  const given = Object.entries(values).filter(([, value]) => value);
-  return given.length || strokes.length
-    ? {
-        refined: {
-          ...Object.fromEntries(
-            given.map(([key, value]) => [key, told(value)]),
-          ),
-          ...(strokes.length
-            ? {
-                strokes: strokes.map(({ brush }) => brush).join(', '),
-              }
-            : {}),
-        },
-      }
-    : {};
-}
-
-/** The selection as get_photo says it: its shapes in order, changes, soft edge, inversion. */
-export function describeArea(area: Area): JsonObject {
-  const said = ({ op, shape }: Area['parts'][number]) => {
-    const what =
-      shape.kind === 'area'
-        ? 'earlier selection'
-        : shape.kind === 'moved'
-          ? 'transformed selection'
-          : 'antialias' in shape
-            ? `${shape.kind} (no antialias)`
-            : shape.kind + foundBy(shape);
-    return op === 'add' ? what : `${op} ${what}`;
-  };
-  // Its softness alone is said by itself.
-  const changed = (area.modify ?? []).filter(
-    (change) =>
-      change.kind !== 'edge' ||
-      change.strokes ||
-      EDGE_VALUES.some((key) => change[key]),
-  );
-  return {
-    shapes: area.parts.map(said).join(', '),
-    ...(changed.length
-      ? {
-          changed: changed
-            .map(({ kind }) => (kind === 'edge' ? 'refine' : kind))
-            .join(', '),
-        }
-      : {}),
-    ...edgeSaid(area),
-    ...(area.feather ? { feather: area.feather } : {}),
-    ...(area.invert ? { inverted: true } : {}),
   };
 }

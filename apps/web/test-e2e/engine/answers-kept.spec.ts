@@ -52,6 +52,7 @@ const byWhatItDraws = (photoId: string, layer: string) => ({
   how: 'replace',
   layerId: layer,
   mask: layer,
+  follows: true,
   xy: null,
   tolerance: null,
   contiguous: null,

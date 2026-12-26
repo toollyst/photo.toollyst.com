@@ -94,6 +94,7 @@ async function withCutLayer(
     how: 'replace',
     layerId,
     mask: layerId,
+    follows: true,
     xy: null,
     tolerance: null,
     contiguous: null,

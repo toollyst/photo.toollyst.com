@@ -5,7 +5,12 @@
 // photo as the calls before it left it and hands it to the window, as every
 // edit does; pixels the window draws (a mask, a cut) come first.
 
-import { type Tool, type ToolContext, tool } from '@photo/director-mcp';
+import {
+  type JsonObject,
+  type Tool,
+  type ToolContext,
+  tool,
+} from '@photo/director-mcp';
 import {
   type AreaUses,
   areaBox,
@@ -36,14 +41,16 @@ import {
   hasBlankBottom,
   invertArea,
   layHereFlow,
-  liveMaskOf,
   loadChannel,
   magneticLassoFlow,
   maskedLayerFlow,
   maskFlow,
+  maskPartFlow,
   maskShape,
+  maskStepOf,
   modifyArea,
-  modifyMask,
+  type NotOnlyBelow,
+  onlyBelow,
   type PhotoDocument,
   type PhotoPorts,
   patternFlow,
@@ -53,6 +60,7 @@ import {
   renameChannel,
   saveChannel,
   selectArea,
+  setOnlyBelow,
   strokeSelectionFlow,
   transformSelection,
   USUAL_MARGIN,
@@ -87,6 +95,17 @@ import { strokeInput } from '../schema';
 
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, type HandOver, preparedOr } from './hand-over';
+import { maskToChange } from './mask-said';
+import {
+  featherMask,
+  invertMask,
+  MASK_ACTIONS,
+  refinedOf,
+  refineLayer,
+  reshapeMask,
+  selectionToMask,
+  workOnMask,
+} from './mask-work';
 import { haveModels } from './models';
 import { find, Ids, PhotoId, photoOf, pictureAspectIn } from './target';
 
@@ -337,9 +356,6 @@ const EdgeInput = z
 
 type EdgeInput = z.infer<typeof EdgeInput>;
 
-const noLiveMask = (layer: string) =>
-  `${layer} has no live mask: make one with select_area and mask.`;
-
 /** The photo with its selection's edge back as it was before it was refined. */
 function clearedEdge(photo: PhotoDocument): PhotoDocument {
   const { area } = photo;
@@ -398,6 +414,16 @@ const HELD: Record<NonNullable<AreaUses['erase']['held']>, string> = {
   blank:
     'There is no photo here, only layers: give the layer (ids), or select one the selection is on.',
   unmaskable: 'A part of that layer can’t be hidden: it takes no mask.',
+};
+
+/** Why a layer can't be for the one under it only. */
+const NOT_BELOW: Record<NotOnlyBelow, string> = {
+  correction: 'What is right under it is a correction, not a thing.',
+  several: 'The layer right under it holds several things.',
+  through: 'The layer right under it passes through to what is under that.',
+  moved: 'The layer right under it is bent or placed as one picture.',
+  locked: 'The layer is locked: unlock it first (layer).',
+  masked: 'It has a mask of its own: take that out to go by brightness.',
 };
 
 const NOTHING =
@@ -583,18 +609,28 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .min(1)
             .nullable()
             .describe(
-              'A layer (stepId or layerId): into its live mask, as Lightroom’s masks, instead of the selection; redrawn as the picture under it and the layers it names change. Subject, object, color … look at layerId if given, else what the layer draws when it draws something (text, an image), else what shows under it.',
+              'A layer (stepId or layerId): into its live mask, as Lightroom’s masks, instead of the selection. What is found is kept as it is now, with what it was found by (selection, find_again, finds it anew); of the photo under text, a shape or a picture laid on it, it stays there as that moves. Subject, object, color … look at layerId if given, else what a picture draws, else what shows under the layer.',
             ),
           sampleAll: z
             .boolean()
             .nullable()
             .optional()
             .describe(
-              'With mask: Photoshop’s Sample All Layers, look at what shows under the layer, not what it draws.',
+              'With mask, on a picture: Photoshop’s Sample All Layers, look at what shows under the layer, not what it draws (to put it behind someone in the photo).',
+            ),
+          follows: z
+            .boolean()
+            .nullable()
+            .optional()
+            .describe(
+              'With mask: true finds it anew whenever the picture under it changes, a model’s run each time; so does another layer named (layerId).',
             ),
         })
         .describe('The shape, and how it combines.'),
-      run: async ({ photoId, how, mask, sampleAll, ...input }, context) => {
+      run: async (
+        { photoId, how, mask, sampleAll, follows, ...input },
+        context,
+      ) => {
         if (input.kind === 'magnetic') {
           if (mask) throw new Error('A live mask takes no magnetic shape.');
           const { photo } = photoOf(deps, context, photoId);
@@ -621,6 +657,46 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           return edit(context, photo.id, ready.make);
         }
         const asked = shapeOf(input);
+        if (mask) {
+          const { photo } = photoOf(deps, context, photoId);
+          const { document } = photo;
+          const own = maskToChange(document, mask);
+          // Another layer's picture or shape is followed: it has no answer of its own to keep.
+          const named =
+            input.kind === 'layer' ||
+            (!!input.layerId &&
+              maskStepOf(document, input.layerId)?.id !== own.stepId);
+          if (!follows && !named) {
+            await haveModels(
+              deps,
+              context,
+              areaModelItems({
+                parts: [{ op: 'add', shape: asked }],
+                feather: 0,
+                invert: false,
+              }),
+              'Nothing was masked',
+            );
+            const ready = preparedOr(
+              await maskPartFlow(
+                document,
+                {
+                  id: mask,
+                  op: how,
+                  shape: asked,
+                  ...(input.layerId
+                    ? { lookIn: 'layer' as const }
+                    : typeof sampleAll === 'boolean'
+                      ? { lookIn: sampleAll ? 'under' : 'layer' }
+                      : {}),
+                },
+                deps.ports(context, photo.id),
+              ),
+              () => 'Nothing was found there: the mask is as it was.',
+            );
+            return edit(context, photo.id, ready.make);
+          }
+        }
         if (!mask && isAsked(asked)) {
           await haveModels(
             deps,
@@ -655,7 +731,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           });
           if (!made) {
             throw new Error(
-              `${mask} took no part: a layer that takes a mask, layers named that exist (not its own), and add or replace when it has no live mask.`,
+              `${mask} took no part: give a layer that takes a mask and isn’t locked, and layers named that exist (not its own).`,
             );
           }
           return made;
@@ -797,7 +873,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); erase: taken away as the editor’s Erase: off a layer, hidden by its mask (it can be shown again); off the photo, filled from around it; background: all but the selection taken away, off a layer or the photo; adjust: a new Adjust layer that changes only the selection (set_values its stepId): it lies over the layer aimed at, so it changes that layer and all under it there; copy: to a new Pixels layer, from what shows or one layer (ids); new_layer: what shows, whole, on a new layer on top with the selection as its mask (to change later); clean_edge: only the old background’s color taken from along its edge, over what shows. mask, new_layer and clean_edge take refine’s decontaminate (clean_edge: 100 when it is 0).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large); transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); erase: taken away as the editor’s Erase: off a layer, hidden by its mask (it can be shown again); off the photo, filled from around it; background: all but the selection taken away, off a layer or the photo; adjust: a new Adjust layer that changes only the selection (set_values its stepId): it lies over the layer aimed at, so it changes that layer and all under it there; copy: to a new Pixels layer, from what shows or one layer (ids); new_layer: what shows, whole, on a new layer on top with the selection as its mask (to change later); clean_edge: only the old background’s color taken from along its edge, over what shows. mask, new_layer and clean_edge take refine’s decontaminate (clean_edge: 100 when it is 0). With `layer`, a layer’s mask instead: feather, expand … refine, invert; mask puts what is selected in it (how); off, on: all of it, or a `part` (its number in get_photo’s mask), kept; change_part: how it is combined, xy, its soft edge (amount); find_again: the part found anew in the picture as it is now, with other `values`; take_out: a part, or all of it; select: the mask as the selection.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -822,6 +898,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'copy',
               'new_layer',
               'clean_edge',
+              ...MASK_ACTIONS,
             ])
             .describe('What to do.'),
           ids: Ids(
@@ -847,8 +924,36 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .string()
             .nullish()
             .describe(
-              'expand … refine: a layer’s live mask (select_area with mask) instead of the selection.',
+              'A layer (stepId or layerId): its mask instead of the selection.',
             ),
+          part: z
+            .number()
+            .int()
+            .min(1)
+            .nullish()
+            .describe('With layer: which part, 1 the first in get_photo.'),
+          how: z
+            .enum(['replace', 'add', 'subtract', 'intersect'])
+            .nullish()
+            .describe('change_part; mask with layer: null adds.'),
+          xy: z
+            .array(z.number())
+            .min(4)
+            .nullish()
+            .describe('change_part: where it goes, as in select_area.'),
+          values: z
+            .object({
+              tolerance: z.number().min(0).max(255).optional(),
+              contiguous: z.boolean().optional(),
+              fuzziness: z.number().min(0).max(200).optional(),
+              near: z.number().min(0).max(100).optional(),
+              far: z.number().min(0).max(100).optional(),
+              feather: z.number().min(0).max(100).optional(),
+              take: z.enum(OBJECT_TAKES).optional(),
+              parts: z.array(z.enum(PERSON_PARTS)).optional(),
+            })
+            .nullish()
+            .describe('find_again: what it is found by, where it changes.'),
           color: z
             .string()
             .regex(/^#[0-9a-fA-F]{6}$/)
@@ -933,24 +1038,97 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           on,
           by,
           margin,
+          part,
+          how,
+          xy,
+          values: asked,
         },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
         const { document } = photo;
         const ports = deps.ports(context, photo.id);
+        const working = { deps, context, photo, ports, edit };
         const say = () => NOTHING;
         const [x, y, width, height] = box ?? [];
         const within = box ? { x, y, width, height } : undefined;
+        if (layer) {
+          switch (action) {
+            case 'invert':
+              return invertMask(working, layer);
+            case 'feather':
+              if (amount === null) throw new Error('Give the amount.');
+              return featherMask(working, layer, amount);
+            case 'mask':
+              return selectionToMask(working, layer, how ?? 'add');
+            case 'refine': {
+              const area = refinedOf(document, layer, part);
+              const { values, auto } = refinedBy(
+                amount,
+                refine,
+                area,
+                ports.frame,
+              );
+              if (within) {
+                return reshapeMask(working, layer, {
+                  kind: 'edge',
+                  ...values,
+                  within,
+                } as AreaModify);
+              }
+              return refineLayer(
+                working,
+                layer,
+                part,
+                values,
+                refine?.clear === true,
+                auto ? () => ({ auto: values }) : undefined,
+              );
+            }
+            case 'expand':
+            case 'contract':
+            case 'border':
+            case 'smooth':
+            case 'grow':
+            case 'similar':
+              return reshapeMask(working, layer, {
+                ...changeOf(action, amount),
+                ...(within ? { within } : {}),
+              });
+            case 'on':
+            case 'off':
+            case 'change_part':
+            case 'find_again':
+            case 'take_out':
+            case 'select':
+              return workOnMask(working, action, {
+                layer,
+                part,
+                how,
+                xy,
+                amount,
+                values: asked,
+              });
+            default:
+              throw new Error(
+                `${action} works on the selection: leave layer out, or select the mask first (select).`,
+              );
+          }
+        }
         switch (action) {
+          case 'on':
+          case 'off':
+          case 'change_part':
+          case 'find_again':
+          case 'take_out':
+          case 'select':
+            throw new Error(`Give the layer whose mask to ${action}.`);
           case 'feather':
             return edit(context, photo.id, (now) =>
               featherArea(now, amount ?? nothing(), ports.frame),
             );
           case 'refine': {
-            const mask = layer ? liveMaskOf(document, layer) : null;
-            if (layer && !mask) throw new Error(noLiveMask(layer));
-            const area = mask ?? document.area ?? nothing();
+            const area = document.area ?? nothing();
             const { values, auto } = refinedBy(
               amount,
               refine,
@@ -958,25 +1136,14 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               ports.frame,
             );
             const said = auto ? () => ({ auto: values }) : undefined;
-            if (layer || within) {
-              const change = {
-                kind: 'edge',
-                ...values,
-                ...(within ? { within } : {}),
-              } as AreaModify;
-              return layer
-                ? edit(
-                    context,
-                    photo.id,
-                    (now) => modifyMask(now, layer, change, ports.frame),
-                    said,
-                  )
-                : edit(
-                    context,
-                    photo.id,
-                    (now) => modifyArea(now, change, ports.frame),
-                    said,
-                  );
+            if (within) {
+              const change = { kind: 'edge', ...values, within } as AreaModify;
+              return edit(
+                context,
+                photo.id,
+                (now) => modifyArea(now, change, ports.frame),
+                said,
+              );
             }
             return edit(
               context,
@@ -1012,14 +1179,6 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               ...changeOf(action, amount),
               ...(within ? { within } : {}),
             };
-            if (layer) {
-              if (!liveMaskOf(document, layer)) {
-                throw new Error(noLiveMask(layer));
-              }
-              return edit(context, photo.id, (now) =>
-                modifyMask(now, layer, change, ports.frame),
-              );
-            }
             return edit(context, photo.id, (now) =>
               now.area ? modifyArea(now, change, ports.frame) : nothing(),
             );
@@ -1213,7 +1372,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
       name: 'clip',
       title: 'Clip layers by another',
       description:
-        'Clipping mask: layers (ids) show only where `by` draws, e.g. a photo inside text; with brightness, as much as `by` is light (an opacity mask). by null releases them (or what they clip).',
+        'Clipping mask: layers (ids) show only where `by` draws, e.g. a photo inside text; with brightness, as much as `by` is light (an opacity mask). by null releases them (or what they clip). A layer’s own mask stays, and both hold. by "below": for the layer right under it only, whatever it is: a picture, text, shape or layer is kept inside that one’s shape, a correction changes that one alone (its blend and opacity as they were).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -1224,7 +1383,9 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .string()
             .min(1)
             .nullable()
-            .describe('stepId or groupId to clip by; null releases.'),
+            .describe(
+              'stepId or groupId to clip by; "below", the one right under; null releases.',
+            ),
           hide: z
             .boolean()
             .nullable()
@@ -1240,8 +1401,27 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
         edit(
           context,
           photoId,
-          (photo) => {
-            if (!by) return releaseClip(photo, ids);
+          (photo): Edit<unknown> | null => {
+            if (!by) {
+              return (
+                releaseClip(photo, ids) ??
+                setOnlyBelow(photo, ids[0], { on: false })
+              );
+            }
+            if (by === 'below') {
+              const only = onlyBelow(photo, ids[0]);
+              if (!only || ids.length > 1) {
+                throw new Error(
+                  'by "below" takes one layer with another right under it (not the photo).',
+                );
+              }
+              const held = brightness ? only.brightnessHeld : only.held;
+              if (held) throw new Error(NOT_BELOW[held]);
+              return setOnlyBelow(photo, ids[0], {
+                on: true,
+                brightness: brightness ?? false,
+              });
+            }
             if (!clipSourceId(photo, by)) {
               throw new Error(
                 `The photo has no step or layer ${by}. get_photo shows them.`,
@@ -1254,7 +1434,8 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               brightness: brightness ?? false,
             });
           },
-          (_after, made) => ({ steps: made.result }),
+          (_after, made): JsonObject =>
+            Array.isArray(made.result) ? { steps: made.result } : {},
         ),
     }),
   ];
