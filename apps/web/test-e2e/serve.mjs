@@ -41,6 +41,12 @@ function resolve(url) {
 }
 
 createServer((req, res) => {
+  // Which folder this is, asked before the tests start (serves.ts).
+  if (req.url === '/.serves') {
+    res.writeHead(200, { 'content-type': TYPES['.txt'] });
+    res.end(root);
+    return;
+  }
   const file = resolve(req.url ?? '/');
   if (!file) {
     res.writeHead(404, { 'content-type': TYPES['.html'] });
