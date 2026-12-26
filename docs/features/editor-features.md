@@ -120,7 +120,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 
 피사체·배경·하늘·사람·물체·색·깊이를 찾아서 고릅니다. 그리는 도구와 같은 묶음 `area`이고 새 타일은 없습니다. 모양과 셈은 [selection.md](selection.md)의 "AI 마스크", 기획은 [S-21](../build/items/S-21.md).
 
-- **자리**(`features/area-tools/ui/tool-rows.tsx`): 옵션 맨 위는 그리는 도구 다섯의 아이콘 한 줄, 그 아래 누르면 바로 하는 단추 셋(피사체·배경·하늘), 쥐는 칩 넷(사람·물체 ⇧W·색·깊이). 찾는 도구는 정의의 `finds: true`이고(`registerTools`), `GroupTools`가 그것으로 줄을 가릅니다. 폰의 한 줄은 찾는 도구를 쥔 동안에도 옆으로 밀리고 완료는 그 자리입니다.
+- **자리**(`features/area-tools/ui/tool-rows.tsx`): 옵션 맨 위는 그리는 도구 다섯과 빠른 선택의 아이콘 한 줄, 그 아래 누르면 바로 하는 단추 셋(피사체·배경·하늘), 쥐는 칩 넷(사람·물체 ⇧W·색·깊이). 찾는 도구는 정의의 `finds: true`이고(`registerTools`), `GroupTools`가 그것으로 줄을 가릅니다. 폰의 한 줄은 찾는 도구를 쥔 동안에도 옆으로 밀리고 완료는 그 자리입니다.
 - **찾는 길 하나**(에디터의 `features/area-selection/model/find.ts`): 단추·도구·기능 목록·누끼 단추가 모두 `findArea`나 `withThing`을 지나고, 지금 무엇을 어디까지는 `useFinding` 하나입니다(`models` 받아야 함 → `waiting` 앞의 것이 도는 중 → `finding` → 끝, 또는 `failed`). 문서는 찾은 뒤에만 편집 하나로 바뀝니다. 비면(절반을 넘게 고른 픽셀이 없으면) 바꾸지 않고 말합니다. 멈추기·Escape·다른 것 찾기·도구 놓기·다른 사진은 답을 버리고, Undo·Redo와 달라진 선택도 그렇습니다. 그동안 사진을 고치면 손이 멈춘 뒤의 그림에서 다시 찾습니다. 도는 모델은 끊지 못하므로 같은 것을 다시 누르면 돌던 답을 이어 씁니다. 새로 찾는 것은 `things.ts`의 표에 한 줄(찾는 중·모델·준비됨·없음의 말)입니다.
 - **모델 받기**(`shared/ui/thing-card.tsx`·`models-card.tsx`, 에디터의 `shared/models/getting.ts`): 기기에 없으면 누른 단추 아래(쥔 도구면 옵션 안, 폰은 시트)에 무엇을 하는 모델인지와 크기, 받기. 받기 전에는 아무 요청도 없습니다. 사람은 두 모델이 한 막대입니다. 받기는 "멈추기"로만 멈추고, 다 받으면 누른 일을 잇거나(그동안 다른 일로 갔으면) 준비됐다고 한 번 말합니다. 받았는데 저장하지 못한 것은 그렇게 말하고 저절로 다시 받지 않습니다. 모델이 필요한 다른 화면도 `withThing`과 이 칸을 씁니다(누끼 단추).
 - **칠해 보이기**(`model/paint-ahead.ts`, 무대의 `PaintedArea`): 도구를 쥐면 사진을 읽고(`model/reading.ts`의 `PictureSays`, 모델이 기기에 있을 때만), 마우스 밑의 물체·사람·색을 누르기 전에 칠합니다. 고르면 걷힙니다. 치아는 칠하지 않고, 물체를 상자로 두르는 동안은 상자의 선만, 깊이는 손잡이를 끄는 동안만입니다. 스위치 "미리 칠하기"는 이 기기에 기억합니다.
@@ -128,6 +128,18 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **누름**(`ui/find-stage.tsx`): 고른 곳 위에서도 고릅니다. 물체는 누르면 그 물건, 끌면 상자. 나머지는 끌면 칠이 따라오다가 뗀 자리. 손가락은 250 ms 멈췄다 움직이면 훑고 떼면 고릅니다. 키보드는 십자로 칠해 보고 Enter.
 - **그리지 못한 까닭**(`area-selection/model/masks.ts`): 고른 레이어가 없어짐, 모델이 기기에 없음("받아서 보이기"), 모델이 실패함("다시 하기")을 나눠 기둥에 말하고, 앞 선택의 선과 크기는 내립니다. 보이기만 하려고 모델을 받지는 않습니다.
 - **시험**: `find-areas`·`find-values`·`find-undrawn`·`find-fit`(데스크톱), `find-finger.ts`(태블릿·폰), `engine/found-areas.spec.ts`(에이전트와 마스크). 답을 아는 모델의 대역은 `found-models.ts`, 끝까지 받는 대역은 `found-downloads.ts`. 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/find-areas --project=bench`와 desktop의 `PHOTO_DESKTOP_SPEED=1 … playwright test models`.
+
+## 붓으로 고르기(S-25)
+
+문질러 고르는 붓 둘입니다. 셈은 [selection.md](selection.md)의 "붓으로 고르기", 기획은 [S-25](../build/items/S-25.md).
+
+- **빠른 선택**(K, `features/area-tools`의 `QUICK_TOOL`): 문지르면 그 물건이 가장자리까지 골라지고, 더 문지르면 더해지고, ⌥(또는 − 단추)는 뺍니다. 문지르는 동안 골라질 곳이 칠해지고(첫 답이 오기 전에는 칠한 자국, `Painted.shown`), 떼면 그대로 점선이 됩니다. 화이트 밸런스 스포이트가 W라 키는 K입니다. 두 명령이 한 키를 쓰면 `test/keys.test.ts`가 실패합니다. 네모·물체·색으로 고른 것 위에서도 이어집니다. 획 하나가 Undo 하나, Escape는 그 획만 버립니다. 모델이 필요 없습니다.
+- **가장자리까지 번짐**: 끄면 칠한 그대로 고르는 붓(포토샵의 빠른 마스크)이고 "부드러운 가장자리"가 켜집니다. 붓 크기는 사진의 px이고 `[` `]`, 처음은 짧은 변의 6%입니다. 작은 붓일수록 작은 것을 봅니다.
+- **물체를 칠해 고르기**(물체 도구 ⇧W의 "상자 | 칠하기"): 칠하면 그 아래의 물건을 모델이 찾아 더하고 뺍니다. 누르기와 상자는 그대로입니다. 찾는 동안 더 칠하면 차례로 이어지고, 모델이 없으면 그 자리의 칸에서 받은 뒤 칠한 것을 잇습니다.
+- **부품**: 붓의 무대는 `ui/brush-surface.tsx`의 `BrushSurface` 하나(고리와 그 안의 + −, 돋보기, `[` `]`, 키보드의 십자: Enter로 시작하고 끝냄)이고 가장자리 다듬기 붓도 이것입니다. 상태는 `model/rub.ts`의 `useRub`(빼기, ⌥, 번짐, 부드러움)·`useObjectDrag`, 문지르는 동안의 칠은 `model/spread-ahead.ts`의 `SpreadAhead`, 넣는 것은 에디터의 `brushSelection`입니다. 크기 칸은 `shared/ui/px-brush-size.tsx`(리터치 붓과 같이 씀).
+- **마스크**: 마스크를 쥔 채(조각 더하기 › 빠른 선택) 문지르면 그 마스크의 조각이 됩니다. 더하는 획끼리 한 조각, 빼는 획끼리 한 조각입니다. 도구는 다 문지를 때까지 손에 남습니다.
+- **폰·태블릿**: 폰은 한 줄에 + −, 크기, 모두 해제, 옵션. 손가락은 바로 칠하고 돋보기에 붓의 고리가 보입니다.
+- **시험**: `area-brush`·`area-brush-on`(데스크톱), `brush-finger.ts`(태블릿·폰), 도움 함수 `brushed.ts`. 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/area-brush --project=bench`.
 
 ## 선택 다듬기(S-22)
 
