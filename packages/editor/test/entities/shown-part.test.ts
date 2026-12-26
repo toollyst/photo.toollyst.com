@@ -13,6 +13,9 @@ import { showPart } from '../../src/entities/photo/model/shown-part';
 /** Pixels as letters: what each was drawn from. */
 class Letters {
   rows: string[][];
+  closed = false;
+  /** How many pixels were written on it. */
+  written = 0;
   constructor(
     readonly width: number,
     readonly height: number,
@@ -22,7 +25,9 @@ class Letters {
       Array.from({ length: width }, () => letter),
     );
   }
-  close() {}
+  close() {
+    this.closed = true;
+  }
   getContext() {
     const lay = (
       x: number,
@@ -35,6 +40,7 @@ class Letters {
         for (let i = 0; i < w; i++) {
           if (this.rows[y + j]?.[x + i] === undefined) continue;
           this.rows[y + j][x + i] = at(i, j);
+          this.written++;
         }
       }
     };
@@ -74,12 +80,19 @@ const part = (
   ...at,
   picture: new Letters(at.width, at.height, chain) as unknown as ImageBitmap,
 });
+/** What the stage draws: the picture, and the piece that came last in its place. */
 const shown = () => {
   const now = useShownPart.getState().photo;
-  return {
-    now,
-    text: (now.picture as unknown as Letters).rows.map((row) => row.join('')),
-  };
+  const picture = now.picture as unknown as Letters;
+  const latest = now.latest?.picture as unknown as Letters | undefined;
+  const drawn = new Letters(picture.width, picture.height);
+  drawn.getContext().drawImage(picture, 0, 0);
+  if (now.latest && latest) {
+    expect(latest.closed).toBe(false);
+    const { x, y } = now.latest;
+    drawn.getContext().drawImage(latest, x - now.x, y - now.y);
+  }
+  return { now, picture, latest, text: drawn.rows.map((row) => row.join('')) };
 };
 
 const of = box(10, 10, 8, 4);
@@ -115,9 +128,28 @@ describe('a part of the photo shown a piece at a time', () => {
       'aabbbbaa',
       'aaaaaaaa',
     ]);
+    const { picture, latest } = shown();
+    const { written } = picture;
     showPart('photo', part('c', middle, { of, last: false }));
     expect(shown().now.there).toBeUndefined();
     expect(shown().text[1]).toBe('aaccccaa');
+    // Only the middle is another: what is round it isn't written anew.
+    expect(shown().picture).toBe(picture);
+    expect(picture.written).toBe(written);
+    expect(latest?.closed).toBe(true);
+  });
+
+  it('lets the last piece in as another place has one, and the very last', () => {
+    showPart('photo', part('a', middle, { of, last: false }));
+    const first = shown().latest;
+    showPart('photo', part('a', box(10, 10, 8, 1), { of, last: false }));
+    expect(first?.closed).toBe(true);
+    expect(shown().text.slice(0, 2)).toEqual(['aaaaaaaa', '..aaaa..']);
+    const second = shown().latest;
+    showPart('photo', part('a', box(10, 13, 8, 1), { of, last: true }));
+    expect(second?.closed).toBe(true);
+    expect(shown().latest).toBeUndefined();
+    expect(shown().text[3]).toBe('aaaaaaaa');
   });
 
   it('keeps what of it is still seen when the view moves', () => {

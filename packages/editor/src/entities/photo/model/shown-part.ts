@@ -9,6 +9,12 @@ export type ShownPart = Omit<PartReport, 'picture' | 'piece'> & {
   picture: ImageBitmap | OffscreenCanvas;
   /** What of it is there so far, in the picture's pixels; left out, all of it. */
   there?: readonly PixelBox[];
+  /**
+   * The piece that came last, in its place in it: laid in once another place
+   * has one. A value dragged is drawn in the same place again and again, and
+   * all that is round that isn't written anew for each.
+   */
+  latest?: PixelBox & { picture: ImageBitmap };
 };
 
 /**
@@ -59,12 +65,14 @@ function withPiece(
   if (!piece) return { ...report, picture };
   const { of } = piece;
   const { x, y, width, height, whole } = report;
+  const box = { x, y, width, height };
   // Of another step's picture, or gone from the stage: nothing to lay it over.
   const before =
     last?.key === report.key &&
     last.whole.width === whole.width &&
     last.whole.height === whole.height &&
-    last.picture.width > 0
+    last.picture.width > 0 &&
+    last.latest?.picture.width !== 0
       ? last
       : undefined;
   const same =
@@ -73,20 +81,28 @@ function withPiece(
       : null;
   const canvas = same ?? new OffscreenCanvas(of.width, of.height);
   const context = canvas.getContext('2d');
-  if (context) {
-    if (before && !same) {
-      context.drawImage(before.picture, before.x - of.x, before.y - of.y);
-    }
+  const lay = (each: NonNullable<ShownPart['latest']>) => {
     // In its place, not over it: the photo may let what is under it through.
-    context.clearRect(x - of.x, y - of.y, width, height);
-    context.drawImage(picture, x - of.x, y - of.y);
+    context?.clearRect(each.x - of.x, each.y - of.y, each.width, each.height);
+    context?.drawImage(each.picture, each.x - of.x, each.y - of.y);
+  };
+  if (before && !same) {
+    context?.drawImage(before.picture, before.x - of.x, before.y - of.y);
   }
-  picture.close();
+  const latest = { ...box, picture };
+  if (before?.latest) {
+    if (!same || !sameBox(before.latest, box)) lay(before.latest);
+    before.latest.picture.close();
+  }
+  if (piece.last) {
+    lay(latest);
+    picture.close();
+  }
   const kept = before
-    ? (before.there ?? [before]).flatMap((box) => within(box, of) ?? [])
+    ? (before.there ?? [before]).flatMap((each) => within(each, of) ?? [])
     : [];
-  const there = added(kept, { x, y, width, height });
-  const all = piece.last || there.some((box) => sameBox(box, of));
+  const there = added(kept, box);
+  const all = piece.last || there.some((each) => sameBox(each, of));
   // What was all there stays so as more is laid over it.
   const full = all || (!!same && !before?.there);
   return {
@@ -94,6 +110,7 @@ function withPiece(
     ...of,
     picture: canvas,
     ...(full ? {} : { there }),
+    ...(piece.last ? {} : { latest }),
   };
 }
 

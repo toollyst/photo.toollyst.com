@@ -159,7 +159,7 @@ type LastDrawn = RefObject<PictureOf | null>;
 
 /** A part in the photo's own pixels, and where it lies. */
 type OnTop = Omit<PartPicture, 'picture'> &
-  Pick<ShownPart, 'picture' | 'there'>;
+  Pick<ShownPart, 'picture' | 'there' | 'latest'>;
 
 type CanvasProps = {
   size: { width: number; height: number };
@@ -259,20 +259,43 @@ function PixelsCanvas({
           );
         }
         if (onTop && at) {
-          // In the frame's place, not over it, where it is there so far.
-          for (const box of (bitmap && onTop.there) || []) {
-            const x = at.x + (box.x - onTop.x) * wide;
-            const y = at.y + (box.y - onTop.y) * tall;
-            const [from, top] = [Math.ceil(x), Math.ceil(y)];
+          /** Where `box` of the photo lies here. */
+          const placed = (
+            box: Pick<OnTop, 'x' | 'y' | 'width' | 'height'>,
+          ) => ({
+            x: evenly(at.x + (box.x - onTop.x) * wide),
+            y: evenly(at.y + (box.y - onTop.y) * tall),
+            width: evenly(box.width * wide),
+            height: evenly(box.height * tall),
+          });
+          const clear = (box: ReturnType<typeof placed>) => {
+            const [from, top] = [Math.ceil(box.x), Math.ceil(box.y)];
             context.clearRect(
               from,
               top,
-              Math.max(0, Math.floor(x + box.width * wide) - from),
-              Math.max(0, Math.floor(y + box.height * tall) - top),
+              Math.max(0, Math.floor(box.x + box.width) - from),
+              Math.max(0, Math.floor(box.y + box.height) - top),
+            );
+          };
+          // In the frame's place, not over it, where it is there so far.
+          for (const box of (bitmap && onTop.there) || []) clear(placed(box));
+          context.imageSmoothingEnabled = wide < PIXELATED;
+          const { latest, there: boxes } = onTop;
+          // With only the piece that came last there, nothing is in it yet.
+          if (!latest || boxes?.length !== 1) {
+            context.drawImage(onTop.picture, at.x, at.y, at.width, at.height);
+          }
+          if (latest) {
+            const box = placed(latest);
+            clear(box);
+            context.drawImage(
+              latest.picture,
+              box.x,
+              box.y,
+              box.width,
+              box.height,
             );
           }
-          context.imageSmoothingEnabled = wide < PIXELATED;
-          context.drawImage(onTop.picture, at.x, at.y, at.width, at.height);
         }
       }
       if (there) {
@@ -367,6 +390,7 @@ function FrameCanvas({
     () => () => {
       // Pieces laid together go on being laid on.
       if (over?.picture instanceof ImageBitmap) over.picture.close();
+      over?.latest?.picture.close();
     },
     [over],
   );
