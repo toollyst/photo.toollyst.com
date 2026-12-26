@@ -184,6 +184,7 @@ describe('the steps of runs that replace each other', () => {
   it('are told by the run when a frame drew them first', async () => {
     // Large enough to go with previews: they come before the full size.
     const { photo, send, steps } = opened(4000);
+    photo.asked = false;
     send('adjust');
     await settle();
     await finish('adjust');
@@ -215,9 +216,8 @@ describe('the first picture of an edit of a large photo', () => {
   }
   const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-  it('is waited for until the window takes it, and only then drawn at full size', async () => {
+  it('is waited for until the window takes it, and only then drawn at full size, on a photo just opened too', async () => {
     const { photo, send, sizes } = large();
-    pictureTaken(photo);
     send('adjust');
     await later(60);
     expect(sizes).toEqual([2048]);
@@ -226,22 +226,28 @@ describe('the first picture of an edit of a large photo', () => {
     expect(sizes).toEqual([2048, 4096]);
   });
 
-  it('is not waited for long, nor again, when no window takes it; nor at all where none did', async () => {
+  it('is not waited for long when no window takes it, nor again until one does', async () => {
     const { photo, send, sizes } = large();
+    const again = () => {
+      sizes.length = 0;
+      photo.steps.clear();
+      photo.previews.clear();
+      photo.output = null;
+      send('adjust');
+    };
     send('adjust');
+    await later(60);
+    expect(sizes).toEqual([2048]);
+    await photo.queue;
+    expect(sizes).toEqual([2048, 4096]);
+    again();
     await later(60);
     expect(sizes).toEqual([2048, 4096]);
-    // On the screen once, and gone from it since.
     pictureTaken(photo);
-    photo.steps.clear();
-    photo.previews.clear();
-    photo.output = null;
-    send('adjust');
+    again();
     await later(60);
-    expect(sizes).toEqual([2048, 4096, 2048]);
+    expect(sizes).toEqual([2048]);
     await photo.queue;
-    expect(sizes).toEqual([2048, 4096, 2048, 4096]);
-    expect(photo.asked).toBe(false);
   });
 
   it('is let go of for a newer edit at once', async () => {

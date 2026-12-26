@@ -17,9 +17,13 @@ export function pictureTaken(photo: PhotoState) {
   photo.taken?.();
 }
 
-/** Until the window takes the photo's picture, a newer run comes, or it takes too long to; at once for a photo no screen asks for. */
+/**
+ * Until the window takes the photo's picture, a newer run comes, or it takes
+ * too long to; at once for a photo no screen came for last time. One just
+ * opened shows its file, so the first edit of it is the first it may.
+ */
 export function untilTaken(photo: PhotoState): Promise<void> {
-  if (!photo.asked) return Promise.resolve();
+  if (photo.asked === false) return Promise.resolve();
   return new Promise((resolve) => {
     const go = () => {
       clearTimeout(timer);

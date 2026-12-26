@@ -136,7 +136,7 @@ export type PhotoState = {
   previews: Map<string, Preview>;
   /** Ends a run's wait before its full-size pass, when a newer run arrives. */
   wake: (() => void) | null;
-  /** Whether the screen asks for its pictures, and what goes on once it took one (`first-picture.ts`). */
+  /** Whether the screen asks for its pictures, once that is known, and what goes on once it took one (`first-picture.ts`). */
   asked?: boolean;
   taken?: (() => void) | null;
   revision: number;
