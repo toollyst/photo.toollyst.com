@@ -204,6 +204,18 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **폰·태블릿**: 폰의 한 줄은 도구 메뉴·크기(또는 원본, 방식)와 끝의 되살리기·옵션이고 나머지는 시트입니다. ⌥ 없이 다 됩니다.
 - **시험**: `retouch-paint`·`retouch-erase`·`retouch-patch`·`retouch-spots`·`retouch-on`(대상과 선택)·`retouch-hand`(키, 5 px 곡선, 펜, 프레임마다)·`retouch-kept`(다시 연 작업)·`retouch-source`(원본, 다른 사진, 면, 고른 획)·`move-copy`(옮기기와 베끼기), `retouch-finger.ts`·`retouch-source-finger.ts`·`move-copy-finger.ts`(폰·태블릿), 엔진의 `engine/retouch`·`engine/retouch-cropped`·`engine/patch`. 재는 것은 `BENCH=1 bash scripts/e2e-web.sh bench/retouch --project=bench`(옮기기는 `bench/move-copy`).
 
+## 모양 바꾸기(S-31)
+
+사진과 얹은 그림을 손으로 옮기고 굽힙니다. 엔진의 셈은 [layers.md](layers.md)의 "뒤집기·기울이기·원근·워프·픽셀 유동화"에 있습니다. 코드는 `packages/editor-beginner/src/features/reshape-tools`(유동화·핀·평면)와 `features/bend-tools`(휘기·원근)입니다.
+
+- **도구 셋이 한 묶음**(`group: 'reshape'`): 유동화(⇧⌘X), 핀, 평면. 무엇에 걸리는지는 리터치 도구와 같은 한 줄(`RetouchAimLine`)이 말하고, 이어 하면 레이어 하나에 Undo는 하나씩입니다. 레이어를 목록에서 고르면 값 위의 단추가 그 도구를 다시 쥐여 줍니다(`reshapePart`).
+- **유동화**: 밀기, 되돌리기, 매끈하게, 돌리기, 오므리기, 부풀리기, 옆으로 밀기, 지키기. ⌥는 되돌리기나 반대쪽(`modeNow`), X는 되돌리기. 돌리기·오므리기·부풀리기·되돌리기·매끈하게는 누르고 있으면 이어집니다. 크기는 셋이 함께, 무르기와 세기는 붓마다. 지킨 곳은 마스크를 덮는 색으로 보이고 뒤집거나 모두 풉니다. "얼마나"와 가장자리 붙들기는 레이어의 값이고, "모두 되돌리기"는 레이어를 뺍니다. 고른 곳 안에서만은 리터치 붓과 같은 스위치(`shared/model/inside.ts`).
+- **핀**: 누르면 꽂고(지금 보이는 자리를 붙듦) 끌면 굽습니다. 고른 핀의 고리가 그 둘레를 돌립니다(이웃 핀까지의 0.4만큼, `roundOfPin`). 방향키, `[` `]`, ⌫.
+- **평면**: "놓기"에서 벽마다 끌어 만들고(다른 평면의 변 36px 안이면 그 변을 함께 씀, `drawnPlane`) "옮기기"에서 모서리를 끕니다. 놓는 동안 사진은 옮기기 전으로 보입니다. 변을 잠그는 기능은 두지 않습니다(특허, `docs/build/05-release.md`의 R-14).
+- **휘기와 원근**: 얹은 그림이나 여러 것이 든 레이어를 고르면 값 아래에 단추 둘(`BendButtons`). 휘기는 모양 열다섯의 작은 그림과 굽힘·가로·세로, 직접은 격자의 점과 그 사이를 끕니다. 원근은 네 모서리를 ⌘ 없이, 손가락으로도 끕니다. 점 여럿을 골라 상자로 옮기는 것은 없습니다(특허).
+- **끄는 동안의 그림**(`widgets/beginner-stage`의 `BentOver`): 도구는 지금 사진이 무엇으로 굽어 있는지를 `setBending`(`shared/model/bending.ts`)으로 말하기만 합니다. 굽지 않은 사진을 준비하고(`lib/use-still.ts`), 워커에 묻고, 무대 위에 얹는 것(`lib/bent-screen.ts`)은 무대가 합니다. 놓은 뒤에는 `layBend`가 사진이 그려질 때까지 그대로 둡니다. 사진을 옮기는 새 도구는 `setBending`과 `byHand`만 부르면 됩니다.
+- **붓의 공용 부품**: 화면 위의 붓(`shared/ui/photo-surface.tsx`·`brush-ring.tsx`), 획(`shared/lib/hand-stroke.ts`·`follow-stroke.ts`), 겨눔(`shared/model/aim.ts`), 펜(`shared/model/pen.ts`), 묶음의 도구 단추(`shared/ui/tool-switch.tsx`)는 리터치 도구와 함께 씁니다.
+
 ## 추가 시트(S-02)
 
 얹기만 하면 되는 레이어는 모두 여기서 넣습니다(`packages/editor-beginner`의 `features/add-items`, 화면은 `widgets/add-sheet`). 붓·점·영역·대상을 먼저 정해야 하는 레이어는 다른 화면의 일이고, 어느 항목의 것인지는 `model/elsewhere.ts`의 표에 있습니다. `layerTools`의 모든 종류가 시트와 표 중 한 곳에만 있어야 시험(`test/add-items.test.ts`)이 통과합니다: **새 레이어는 `layerMenu`(보정·효과)나 그 표에 한 줄**, 그리고 찾는 말(`model/words.ts`)과 그 한국어.

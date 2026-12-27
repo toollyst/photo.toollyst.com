@@ -65,7 +65,8 @@
 - **만들 것**
   - 브랜치를 `main`에 합치고 8비트 렌더러(`layers/*/render.ts`, `renderers.ts`)와 비교용 코드를 지움
   - 100%에서 끄는 동안 보이는 곳 전체를 한 번에 그리고, 가운데부터 그리는 길(S-26의 `part-pieces.ts`·`part-pace.ts`)을 지움: 느린 기기에서 세게 끌면 가운데 네모가 보이던 것이 없어짐
-  - 그동안 옛 엔진에만 더한 값을 GPU 렌더러에도: `patch`의 `maskDecontaminate`, `clone`·`heal`의 다른 사진(`photos`·`photoSize`·`photoLay`)(S-29), `inpaint`·`patch`의 둘레의 결 `detail`(같은 `quilt` 답을 받아 얹음, S-47)
+  - 그동안 옛 엔진에만 더한 값을 GPU 렌더러에도: `patch`의 `maskDecontaminate`, `clone`·`heal`의 다른 사진(`photos`·`photoSize`·`photoLay`)(S-29), `inpaint`·`patch`의 둘레의 결 `detail`(같은 `quilt` 답을 받아 얹음, S-47), `liquify`·`puppet`·`perspective-warp`의 `sharp`(열여섯 픽셀 사이로 읽기, 맞닿은 평면을 잇는 `planesField`, 획마다 고와지는 필드), 판의 것을 옮기는 단계가 그 판의 마스크도 옮기는 것(`bentMask`)(S-31)
+  - 휜 그림의 점을 끄는 동안: 옛 엔진은 24 MP에서 0.25초마다 한 장이라 S-31의 기준(50 ms)에 못 미침. 새 엔진의 그물로 다시 잼. 사진 전체를 옮기는 핀과 평면이 24 MP에서 1초 안인지도(옛 엔진은 1.0–1.6초)(`bench/reshape.spec.ts`)
   - G3 골든이 옛 엔진 없이도 도는지 확인
   - AGENTS.md와 `docs/`의 엔진 설명을 새 엔진으로 고침
   - `ci.yml`의 Mac GPU 작업을 main에서도 다시 돌림(E-03이 Mac을 쓰는 동안 `if`로 뺌, 2026-12-23)
