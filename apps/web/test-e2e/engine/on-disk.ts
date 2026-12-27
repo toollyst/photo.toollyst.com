@@ -44,8 +44,11 @@ export const keptOf = (page: Page, photoId: string) =>
         if (entry.kind === 'directory') {
           await into(entry as Folder, `${path}${name}/`);
         } else {
-          const file = await (entry as FileSystemFileHandle).getFile();
-          found[`${path}${name}`] = file.size;
+          // Gone since it was listed (put in another's place): it isn't kept.
+          const file = await (entry as FileSystemFileHandle)
+            .getFile()
+            .catch(() => null);
+          if (file) found[`${path}${name}`] = file.size;
         }
       }
     };
