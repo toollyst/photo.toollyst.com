@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { seededRandom } from '../../src/render/random';
 import type { Pixels } from '../../src/retouch/pixels';
-import { BLOCKS, CELLS, type Quilt, quiltSteps } from '../../src/retouch/quilt';
+import {
+  BLOCKS,
+  CELLS,
+  halfSteps,
+  joined,
+  type Quilt,
+  quiltSteps,
+} from '../../src/retouch/quilt';
 import { laidSteps } from '../../src/retouch/quilt-lay';
 import { finish, type Steps } from '../../src/selection/edging/plane';
 
@@ -33,7 +40,7 @@ function drawnOf(
       missing[at] = thin(x, y);
     }
   }
-  return [given, drawn, missing] as const;
+  return { given, drawn, thin: missing };
 }
 
 /** A cell's value faded from its middle into the next's, as a drawing is stretched. */
@@ -113,7 +120,7 @@ function fill(
   amount = 1,
   inside = isHole,
 ) {
-  const quilt = finish(quiltSteps(...drawnOf(photo, model, () => 0, inside)));
+  const quilt = finish(quiltSteps(drawnOf(photo, model, () => 0, inside)));
   const { picture, hole, filled } = atSize(scale, photo, model, inside);
   const before = { ...filled, data: new Uint8ClampedArray(filled.data) };
   const after = finish(laidSteps(quilt, picture, hole, filled, amount));
@@ -192,7 +199,10 @@ describe('the photo’s texture over what a model drew', () => {
 
   test('as much of it as asked: none is the drawing itself, half is half way', () => {
     const none = fill(road, slope, 2, 0);
-    expect(none.after.data).toEqual(none.before.data);
+    // Counted: `toEqual` takes seconds for millions of them.
+    expect(none.after.data.findIndex((v, i) => v !== none.before.data[i])).toBe(
+      -1,
+    );
     const half = fill(road, slope, 2, 0.5);
     const all = fill(road, slope, 2, 1);
     const [a, b] = [
@@ -261,8 +271,8 @@ describe('the photo’s texture over what a model drew', () => {
   });
 
   test('the same places at every size', () => {
-    const quilt = finish(quiltSteps(...drawnOf(road, slope)));
-    const again = finish(quiltSteps(...drawnOf(road, slope)));
+    const quilt = finish(quiltSteps(drawnOf(road, slope)));
+    const again = finish(quiltSteps(drawnOf(road, slope)));
     expect(again).toEqual(quilt);
     // None is taken of the hole, nor of its rim.
     for (const [pieces, side] of [
@@ -283,15 +293,15 @@ describe('the photo’s texture over what a model drew', () => {
   });
 
   test('nothing is taken where the picture isn’t there in full', () => {
-    const [given, drawn, thin] = drawnOf(road, slope, (x) => (x > 200 ? 1 : 0));
-    const quilt = finish(quiltSteps(given, drawn, thin));
+    const of = drawnOf(road, slope, (x) => (x > 200 ? 1 : 0));
+    const quilt = finish(quiltSteps(of));
     for (const pieces of [quilt.coarse, quilt.fine]) {
       for (let at = 0; at < pieces.length; at += 4) {
         expect(pieces[at + 2] + 8).toBeLessThanOrEqual(201);
       }
     }
     const all = finish(
-      quiltSteps(given, drawn, new Uint8Array(CELLS * CELLS).fill(1)),
+      quiltSteps({ ...of, thin: new Uint8Array(CELLS * CELLS).fill(1) }),
     );
     expect(all.coarse.length + all.fine.length).toBe(0);
   });
@@ -307,6 +317,15 @@ describe('the photo’s texture over what a model drew', () => {
     }
   });
 
+  test('each half alone is the same as in both', () => {
+    const of = drawnOf(road, slope);
+    const [coarse, fine] = (['coarse', 'fine'] as const).map((half) =>
+      finish(halfSteps(half, of)),
+    );
+    expect(joined(coarse, fine)).toEqual(finish(quiltSteps(of)));
+    expect(joined(coarse, null).coarse.length).toBe(0);
+  });
+
   test('it goes a little at a time', () => {
     const steps = <T>(all: Steps<T>) => {
       let count = 0;
@@ -316,7 +335,7 @@ describe('the photo’s texture over what a model drew', () => {
         count++;
       }
     };
-    const chosen = steps(quiltSteps(...drawnOf(road, slope)));
+    const chosen = steps(quiltSteps(drawnOf(road, slope)));
     expect(chosen.count).toBeGreaterThan(20);
     const { picture, hole, filled } = atSize(2, road, slope);
     const laid = steps(

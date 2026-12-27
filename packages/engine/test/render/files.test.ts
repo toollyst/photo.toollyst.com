@@ -12,11 +12,14 @@ import {
   pixelBytesOf,
   pixelFileOfBytes,
   pixelFileOfFloats,
+  quiltOnFiles,
   readPixelFile,
   readPixelFileBands,
   writePixelFile,
 } from '../../src/render/files';
 import { fileWorkerCount } from '../../src/render/worker-pool';
+import { CELLS, joined, quiltSteps } from '../../src/retouch/quilt';
+import { finish } from '../../src/selection/edging/plane';
 import { fileThreads } from './file-threads';
 
 /*
@@ -314,5 +317,26 @@ describe('the file workers', () => {
     expect(fileWorkerCount(2)).toBe(1);
     expect(fileWorkerCount(1)).toBe(1);
     expect(fileWorkerCount(undefined)).toBe(2);
+  });
+});
+
+describe('a fill’s texture', () => {
+  it('is chosen by the file workers, as it is here', async () => {
+    const given = new Uint8ClampedArray(CELLS * CELLS * 4).fill(255);
+    const drawn = new Uint8ClampedArray(CELLS * CELLS * 3).fill(128);
+    for (let at = 0; at < CELLS * CELLS; at++) {
+      const [x, y] = [at % CELLS, Math.floor(at / CELLS)];
+      const inside = Math.abs(x - 256) < 20 && Math.abs(y - 256) < 20;
+      if (inside) given.fill(0, at * 4, at * 4 + 4);
+      else given.fill((x * 7919 + y * 104729) & 255, at * 4, at * 4 + 3);
+    }
+    const of = { given, drawn, thin: new Uint8Array(CELLS * CELLS) };
+    const halves = await Promise.all([
+      quiltOnFiles('coarse', of),
+      quiltOnFiles('fine', of),
+    ]);
+    expect(joined(...halves)).toEqual(finish(quiltSteps(of)));
+    // They are this thread's still.
+    expect(given.length).toBe(CELLS * CELLS * 4);
   });
 });

@@ -1,6 +1,6 @@
 import { boxBlur } from '../core/box-blur';
 import type { Steps } from '../selection/edging/plane';
-import { boundsOf, clipBox, type PixelBox, type Pixels } from './pixels';
+import { clipBox, type PixelBox, type Pixels } from './pixels';
 import {
   BLOCKS,
   CELLS,
@@ -18,10 +18,11 @@ import {
  * model's light: what is coarser than the quilt keeps is the drawing's.
  */
 
-/** Pixels of the picture laid at a time, a side. */
-const TILE = 384;
-/** Rows of it looked at before room is given to what waits. */
-const ROWS = 128;
+/** Pixels of the picture laid at a time, a side; where a cell is large, a tile reads far round itself. */
+const TILE = 256;
+const LARGER = 384;
+/** Pixels gone through before room is given to what waits: some milliseconds. */
+const MANY = 1 << 17;
 /** A blur of so many pixels is told from means of as many: smooth as it is, it is the same, and many times sooner. */
 const COARSER = 1.5;
 /** Pixels a cell from which a seam is looked for at every other pixel. */
@@ -77,6 +78,47 @@ function seamAt(seam: Int32Array, at: number, every: number): number {
   return seam[i] * every + (next - seam[i]) * (at % every);
 }
 
+/** Whether what waits is let in after row `y` of rows so `wide`. */
+const rests = (y: number, wide: number) =>
+  y % Math.max(1, Math.floor(MANY / wide)) === 0;
+
+/** A copy, a part at a time. */
+function* copied<Bytes extends Uint8Array | Uint8ClampedArray>(
+  from: Bytes,
+): Steps<Bytes> {
+  const out = new (from.constructor as new (length: number) => Bytes)(
+    from.length,
+  );
+  const part = MANY * 32;
+  for (let at = 0; at < from.length; at += part) {
+    out.set(from.subarray(at, at + part), at);
+    yield;
+  }
+  return out;
+}
+
+/** The box round the hole (1), a part of the rows at a time; null without one. */
+function* boundsIn(
+  hole: Uint8Array,
+  width: number,
+  height: number,
+): Steps<PixelBox | null> {
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0; y < height; y++) {
+    const row = hole.subarray(y * width, (y + 1) * width);
+    const first = row.indexOf(1);
+    if (first >= 0) {
+      left = Math.min(left, first);
+      right = Math.max(right, row.lastIndexOf(1));
+      top = Math.min(top, y);
+      bottom = y;
+    }
+    if (rests(y, width)) yield;
+  }
+  if (bottom < 0) return null;
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
 /** What a quilt is laid on: the drawing in the hole, the picture round it, and where that is (1). */
 type Ground = { sheet: Sheet; lies: Uint8Array };
 
@@ -87,6 +129,7 @@ function* groundIn(
   drawn: Pixels,
 ): Steps<Ground> {
   const sheet = new Uint8ClampedArray(box.width * box.height * 3);
+  yield;
   const lies = new Uint8Array(box.width * box.height);
   for (let y = 0; y < box.height; y++) {
     const from = (y + box.y) * width + box.x;
@@ -97,7 +140,7 @@ function* groundIn(
       for (let c = 0; c < 3; c++) sheet[to * 3 + c] = source[at * 4 + c];
       lies[to] = hole[at] ? 0 : 1;
     }
-    if (y % ROWS === ROWS - 1) yield;
+    if (rests(y, box.width)) yield;
   }
   yield;
   return { sheet: { ...box, data: sheet }, lies };
@@ -118,9 +161,8 @@ function* laidIn(
   const wide = Math.min(width, Math.ceil(side * sx));
   const high = Math.min(height, Math.ceil(side * sy));
   const box = ground.sheet;
-  const sheet: Sheet = { ...box, data: box.data.slice() };
-  const lies = ground.lies.slice();
-  yield;
+  const sheet: Sheet = { ...box, data: yield* copied(box.data) };
+  const lies = yield* copied(ground.lies);
   const halfWide = wide >> 1;
   const halfHigh = high >> 1;
   const every = Math.min(sx, sy) >= LARGE ? 2 : 1;
@@ -232,7 +274,7 @@ function* laidIn(
       }
     }
     since += wide * high;
-    if (since > 1 << 18) {
+    if (since > MANY) {
       since = 0;
       yield;
     }
@@ -386,10 +428,10 @@ export function* laidSteps(
 ): Steps<Pixels> {
   const { width, height } = picture;
   if (amount <= 0 || !(coarse.length + fine.length)) return drawn;
-  const bounds = boundsOf(hole, width, height);
-  yield;
+  const bounds = yield* boundsIn(hole, width, height);
   if (!bounds) return drawn;
   const scale = Math.max(width, height) / CELLS;
+  const side = scale < LARGE ? TILE : LARGER;
   // As far as the blurs carry, and a whole piece.
   const reach = Math.ceil(Math.max(3 * COARSE.keeps, COARSE.side) * scale);
   const box = clipBox(
@@ -426,15 +468,15 @@ export function* laidSteps(
   );
   // Each tile looks at the drawing round it, too: it stays till all are made.
   const made = new Uint8ClampedArray(bounds.width * bounds.height * 3);
-  const line = new Float32Array(TILE * 3);
-  const crisps = new Float32Array(TILE);
-  for (let top = bounds.y; top < bounds.y + bounds.height; top += TILE) {
-    for (let left = bounds.x; left < bounds.x + bounds.width; left += TILE) {
+  const line = new Float32Array(side * 3);
+  const crisps = new Float32Array(side);
+  for (let top = bounds.y; top < bounds.y + bounds.height; top += side) {
+    for (let left = bounds.x; left < bounds.x + bounds.width; left += side) {
       const tile = {
         x: left,
         y: top,
-        width: Math.min(TILE, bounds.x + bounds.width - left),
-        height: Math.min(TILE, bounds.y + bounds.height - top),
+        width: Math.min(side, bounds.x + bounds.width - left),
+        height: Math.min(side, bounds.y + bounds.height - top),
       };
       const lights: { light: Light; row: Float32Array; of: number }[] = [];
       for (const [of, sheet] of sheets.entries()) {
@@ -494,7 +536,7 @@ export function* laidSteps(
         drawn.data[at * 4 + c] = was + (made[from + c] - was) * amount;
       }
     }
-    if (y % ROWS === ROWS - 1) yield;
+    if (rests(y, bounds.width)) yield;
   }
   return drawn;
 }

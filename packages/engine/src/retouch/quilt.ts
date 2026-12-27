@@ -685,20 +685,28 @@ const NONE = (): Quilt => ({
   crisp: new Uint8ClampedArray(BLOCKS * BLOCKS).fill(255),
 });
 
-/**
- * Chooses the quilts for what a model drew: `given` is the picture as it
- * was given it (RGBA, a cell a pixel, clear where it is to draw), `drawn`
- * what it drew (RGB), and `thin` which cells of the picture aren't there in
- * full (1). An empty one when the photo round the hole has no whole place
- * to take.
- */
-export function* quiltSteps(
-  given: Uint8ClampedArray,
-  drawn: Uint8ClampedArray,
-  thin: Uint8Array,
-): Steps<Quilt> {
+/** What a model was given (RGBA, a cell a pixel, clear where it is to draw), what it drew (RGB), and which cells of the picture aren't there in full (1). */
+export type Drawn = {
+  given: Uint8ClampedArray<ArrayBuffer>;
+  drawn: Uint8ClampedArray<ArrayBuffer>;
+  thin: Uint8Array;
+};
+
+/** What both quilts are chosen from. */
+type Seen = {
+  grid: Grid;
+  known: Uint8Array;
+  hole: Uint8Array;
+  sound: Uint8Array;
+  photo: Planes;
+  /** The hole's picture is the model's, the rest the photo's own. */
+  whole: Planes;
+  crisp: Quilt['crisp'];
+};
+
+function* seenOf({ given, drawn, thin }: Drawn): Steps<Seen | null> {
   const grid = roundIn(given);
-  if (!grid) return NONE();
+  if (!grid) return null;
   const { left, top, wide, high } = grid;
   const count = wide * high;
   const known = new Uint8Array(count);
@@ -712,65 +720,103 @@ export function* quiltSteps(
   yield;
   const photo = planesOf(given, 4, grid);
   const answer = planesOf(drawn, 3, grid);
-  // The hole's picture is the model's, the rest the photo's own.
   const whole = answer.map((plane, p) => {
     for (let i = 0; i < count; i++) if (known[i]) plane[i] = photo[p][i];
     return plane;
   }) as unknown as Planes;
   yield;
-  const without = function* (
-    cut: Cut,
-  ): Steps<{ soft: Planes; detail: Planes }> {
-    const soft = yield* knownBlurred(photo, known, cut.keeps, grid);
-    const detail = photo.map((plane, p) =>
-      plane.map((value, i) => value - soft[p][i]),
-    );
-    yield;
-    return { soft, detail } as unknown as { soft: Planes; detail: Planes };
-  };
   const crisp = linesIn(whole, hole, grid);
   yield;
-  const broad = yield* without(COARSE);
-  const drawnBroad: Float32Array[] = [];
-  for (const plane of whole) {
-    drawnBroad.push(blurred(plane, COARSE.keeps, grid));
-    yield;
-  }
-  const mush = whole[0].map((v, i) => v - drawnBroad[0][i]);
-  const coarse = yield* chosen(
-    COARSE,
-    known,
-    sound,
-    hole,
-    crisp,
-    broad.detail,
-    broad.soft,
-    drawnBroad as unknown as Planes,
-    [1, 3, 6, 8],
-    [broad.detail[0], mush],
-    false,
-    grid,
+  return { grid, known, hole, sound, photo, whole, crisp };
+}
+
+/** The photo without what stays the model's, and that. */
+function* without(
+  { photo, known, grid }: Seen,
+  cut: Cut,
+): Steps<{ soft: Planes; detail: Planes }> {
+  const soft = yield* knownBlurred(photo, known, cut.keeps, grid);
+  const detail = photo.map((plane, p) =>
+    plane.map((value, i) => value - soft[p][i]),
   );
-  if (!coarse) return NONE();
-  const close = yield* without(FINE);
-  const [softLight] = yield* knownBlurred([photo[0]], known, 1, grid);
-  const photoFine = photo[0].map((v, i) => v - softLight[i]);
-  const drawnSoft = blurred(whole[0], 1, grid);
-  const drawnFine = whole[0].map((v, i) => v - drawnSoft[i]);
-  const fine = yield* chosen(
-    FINE,
-    known,
-    sound,
-    hole,
-    crisp,
-    close.detail,
-    photo,
-    whole,
-    Array.from({ length: FINE.side }, (_, i) => i),
-    [photoFine, drawnFine],
-    true,
-    grid,
-  );
-  if (!fine) return NONE();
-  return { coarse, fine, crisp };
+  yield;
+  return { soft, detail } as unknown as { soft: Planes; detail: Planes };
+}
+
+/** How each quilt is chosen; null when no whole place is there to take. */
+const CHOOSE = {
+  *coarse(seen: Seen): Steps<Pieces | null> {
+    const { grid, known, sound, hole, crisp, whole } = seen;
+    const broad = yield* without(seen, COARSE);
+    const drawnBroad: Float32Array[] = [];
+    for (const plane of whole) {
+      drawnBroad.push(blurred(plane, COARSE.keeps, grid));
+      yield;
+    }
+    const mush = whole[0].map((v, i) => v - drawnBroad[0][i]);
+    return yield* chosen(
+      COARSE,
+      known,
+      sound,
+      hole,
+      crisp,
+      broad.detail,
+      broad.soft,
+      drawnBroad as unknown as Planes,
+      [1, 3, 6, 8],
+      [broad.detail[0], mush],
+      false,
+      grid,
+    );
+  },
+  *fine(seen: Seen): Steps<Pieces | null> {
+    const { grid, known, sound, hole, crisp, photo, whole } = seen;
+    const close = yield* without(seen, FINE);
+    const [softLight] = yield* knownBlurred([photo[0]], known, 1, grid);
+    const photoFine = photo[0].map((v, i) => v - softLight[i]);
+    const drawnSoft = blurred(whole[0], 1, grid);
+    const drawnFine = whole[0].map((v, i) => v - drawnSoft[i]);
+    return yield* chosen(
+      FINE,
+      known,
+      sound,
+      hole,
+      crisp,
+      close.detail,
+      photo,
+      whole,
+      Array.from({ length: FINE.side }, (_, i) => i),
+      [photoFine, drawnFine],
+      true,
+      grid,
+    );
+  },
+};
+
+/** The two quilts, by name. */
+export type Half = keyof typeof CHOOSE;
+/** One of them, with what says where which is; null when the photo round the hole has no whole place to take. */
+export type Halved = { pieces: Pieces; crisp: Quilt['crisp'] } | null;
+
+/** Chooses one quilt alone: each can be on a thread of its own. */
+export function* halfSteps(half: Half, of: Drawn): Steps<Halved> {
+  const seen = yield* seenOf(of);
+  const pieces = seen && (yield* CHOOSE[half](seen));
+  return seen && pieces && { pieces, crisp: seen.crisp };
+}
+
+/** The two as one: an empty one when either has nothing to take. */
+export const joined = (coarse: Halved, fine: Halved): Quilt =>
+  coarse && fine
+    ? { coarse: coarse.pieces, fine: fine.pieces, crisp: coarse.crisp }
+    : NONE();
+
+/** Chooses both quilts for what a model drew. */
+export function* quiltSteps(of: Drawn): Steps<Quilt> {
+  const seen = yield* seenOf(of);
+  if (!seen) return NONE();
+  const { crisp } = seen;
+  const coarse = yield* CHOOSE.coarse(seen);
+  const fine = coarse && (yield* CHOOSE.fine(seen));
+  return fine ? { coarse, fine, crisp } : NONE();
 }

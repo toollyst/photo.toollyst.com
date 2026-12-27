@@ -4,6 +4,7 @@ import type {
   FloatTiffLayout,
 } from '../codecs/float-tiff';
 import type { Joined } from '../models/fetch';
+import type { Drawn, Half } from '../retouch/quilt';
 
 /*
  * Messages of the file workers: the threads that write and read the
@@ -11,7 +12,7 @@ import type { Joined } from '../models/fetch';
  * tiles at a time, so Deflate never holds up the render worker (RT-140),
  * and every other Deflate the window or the render worker would run on a
  * file of any size (a TIFF's strips, a ZIP's files, a PNG's or a PDF's
- * pictures).
+ * pictures). They also choose the photo's texture for a fill, a quilt each.
  * The render worker asks over a port to each of them (`FilePortRequest`);
  * the window starts them and hands the ports over.
  */
@@ -70,7 +71,9 @@ export type FilePortRequest =
       file: Blob;
       stride: number;
       count: number;
-    };
+    }
+  /** Which places of the photo one of a fill's quilts is made of (`halfSteps`): answers with them (`Halved`). */
+  | { id: number; type: 'quilt'; half: Half; of: Drawn };
 
 /** The window tells a file worker. */
 export type FileWorkerRequest =

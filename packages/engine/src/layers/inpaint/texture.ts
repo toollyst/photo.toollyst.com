@@ -1,9 +1,17 @@
 import type { Asker } from '../../render/answering';
 import { answered, NOT_KEPT } from '../../render/answering';
 import { taken } from '../../render/breath';
+import { quiltOnFiles } from '../../render/files';
 import { hex, planesKept } from '../../render/model-pictures';
 import type { Pixels } from '../../retouch/pixels';
-import { BLOCKS, CELLS, type Quilt, quiltSteps } from '../../retouch/quilt';
+import {
+  BLOCKS,
+  CELLS,
+  type Drawn,
+  joined,
+  type Quilt,
+  quiltSteps,
+} from '../../retouch/quilt';
 import { laidSteps } from '../../retouch/quilt-lay';
 
 /*
@@ -12,16 +20,6 @@ import { laidSteps } from '../../retouch/quilt-lay';
  * beside the model's answer, with the work and in a project: a photo opened
  * again has the very same stones and leaves, and nothing is looked for.
  */
-
-/** What the model was given and drew, a cell a pixel. */
-export type Drawing = {
-  /** RGBA, clear where it was to draw. */
-  given: Uint8ClampedArray<ArrayBuffer>;
-  /** Cells of the picture that aren't there in full, or aren't the photo's own (1): no texture is taken of them. */
-  thin: Uint8Array;
-  /** RGB. */
-  drawn: Uint8ClampedArray<ArrayBuffer>;
-};
 
 const FOUR = 4;
 
@@ -58,7 +56,7 @@ const LAST = 16;
 const last = new Map<string, { seen: Float32Array; quilt: Quilt }>();
 
 /** What a model was given and drew in broad strokes. */
-function seenOf({ given, drawn }: Drawing): Float32Array {
+function seenOf({ given, drawn }: Drawn): Float32Array {
   const side = CELLS / SEEN;
   const out = new Float32Array(SEEN * SEEN * FOUR);
   for (let y = 0; y < CELLS; y++) {
@@ -94,6 +92,34 @@ function alike(ask: string, seen: Float32Array): Quilt | null {
   return sum <= ALIKE * count ? before.quilt : null;
 }
 
+/** Ms between looks whether what others work out is still wanted. */
+const LOOK = 40;
+
+/** Chooses both quilts, each on a file worker; here, where there is none. */
+async function chosenFor(of: Drawn, live: () => boolean): Promise<Quilt> {
+  let quilt: Quilt | null | undefined;
+  const asked = Promise.all([
+    quiltOnFiles('coarse', of),
+    quiltOnFiles('fine', of),
+  ]).then(
+    ([coarse, fine]) => {
+      quilt = joined(coarse, fine);
+    },
+    (error) => {
+      console.warn(error);
+      quilt = null;
+    },
+  );
+  while (quilt === undefined) {
+    await Promise.race([
+      asked,
+      new Promise((resolve) => setTimeout(resolve, LOOK)),
+    ]);
+    live();
+  }
+  return quilt ?? taken(quiltSteps(of), live);
+}
+
 /** A change to how places are chosen is another version: those kept stay as they are. */
 const VERSION = '1';
 
@@ -106,7 +132,7 @@ export async function textured(
   picture: Pixels,
   hole: Uint8Array,
   filled: Pixels,
-  drawing: () => Drawing,
+  drawing: () => Drawn,
   {
     amount,
     ask,
@@ -128,9 +154,7 @@ export async function textured(
   const choose = async () => {
     const from = drawing();
     const seen = seenOf(from);
-    const quilt =
-      alike(ask, seen) ??
-      (await taken(quiltSteps(from.given, from.drawn, from.thin), live));
+    const quilt = alike(ask, seen) ?? (await chosenFor(from, live));
     last.delete(ask);
     last.set(ask, { seen, quilt });
     for (const old of last.keys()) {

@@ -139,23 +139,32 @@ export function nearestIn(
   const from = new Float32Array(Math.max(size, HEAD));
   let spent: Uint8Array | undefined;
   const leaf = (start: number, end: number) => {
+    // Written out: this is where nearly all of the time goes.
+    const f0 = from[0];
+    const f1 = from[1];
+    const f2 = from[2];
+    const f3 = from[3];
     for (let i = start; i < end; i++) {
       // Most are let go by their first few numbers, which lie together.
       const h = i * HEAD;
-      let sum = 0;
-      for (let d = 0; d < HEAD; d++) {
-        const off = heads[h + d] - from[d];
-        sum += off * off;
-      }
+      const h0 = heads[h] - f0;
+      const h1 = heads[h + 1] - f1;
+      const h2 = heads[h + 2] - f2;
+      const h3 = heads[h + 3] - f3;
+      let sum = h0 * h0 + h1 * h1 + h2 * h2 + h3 * h3;
       if (sum >= worst) continue;
-      const p = i * size;
-      let d = Math.min(size, HEAD);
-      while (d < size) {
-        for (const end = Math.min(size, d + 4); d < end; d++) {
-          const off = points[p + d] - from[d];
-          sum += off * off;
-        }
+      let p = i * size + HEAD;
+      let d = HEAD;
+      for (; d + 4 <= size; d += 4, p += 4) {
+        const a = points[p] - from[d];
+        const b = points[p + 1] - from[d + 1];
+        const c = points[p + 2] - from[d + 2];
+        const e = points[p + 3] - from[d + 3];
+        sum += a * a + b * b + c * c + e * e;
         if (sum >= worst) break;
+      }
+      if (sum < worst) {
+        for (; d < size; d++, p++) sum += (points[p] - from[d]) ** 2;
       }
       if (sum < least) least = sum;
       if (sum >= worst || spent?.[which[i]]) continue;

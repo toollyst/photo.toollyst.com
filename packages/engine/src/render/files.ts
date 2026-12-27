@@ -24,6 +24,7 @@ import {
 } from '../codecs/packed-picture';
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
+import type { Drawn, Half, Halved } from '../retouch/quilt';
 import { GivenPorts } from './given-ports';
 import { decodeHeifSamples } from './heif-decode';
 import type { PixelBytes, WorkerMessage } from './protocol';
@@ -229,6 +230,12 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
     (id) => ({ id, type: 'pack', bytes: own }),
     [own.buffer],
   );
+}
+
+/** One of a fill's quilts, chosen by a file worker: asked for one after the other, they are chosen side by side. */
+export async function quiltOnFiles(half: Half, of: Drawn): Promise<Halved> {
+  const port = await nextPort();
+  return files.ask<Halved>(port, (id) => ({ id, type: 'quilt', half, of }));
 }
 
 /**
