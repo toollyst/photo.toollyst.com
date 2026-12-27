@@ -8,6 +8,8 @@ import {
   getLayerSpec,
   invertAffine,
   isAreaKept,
+  isOfPhoto,
+  isOwnArea,
   type LayerData,
   type Line,
   layerIs,
@@ -150,15 +152,6 @@ const areaOf = (shape: AreaShape): Area => ({
   invert: false,
 });
 
-/** Whether kept pixels are of the photo under the layer, wherever they went since. */
-function isOfPhoto(shape: AreaShape): boolean {
-  if (shape.kind === 'pixels') return shape.stays === true;
-  return (
-    shape.kind === 'moved' &&
-    shape.area.parts.some((part) => isOfPhoto(part.shape))
-  );
-}
-
 /** How a mask goes with its layer: the map, and whether what is of the photo under it goes too. */
 type Going = { by: Affine; map: PointMap; all: boolean };
 
@@ -189,7 +182,7 @@ function movedShape(shape: AreaShape, going: Going): AreaShape | null {
       const area = movedArea(shape.area, going);
       if (!area) return null;
       // Some of it went and some stayed: what was drawn of it is of neither.
-      return goesWhole(shape.area, all)
+      return isOwnArea(shape.area, all)
         ? drawnAs(shape, area, (drawn) => movedShape(drawn, going) ?? drawn)
         : { ...shape, area };
     }
@@ -216,14 +209,6 @@ function movedShape(shape: AreaShape, going: Going): AreaShape | null {
     : null;
 }
 
-/** Whether every shape of an area goes with the layer. */
-const goesWhole = (area: Area, all: boolean): boolean =>
-  area.parts.every(({ shape }) =>
-    shape.kind === 'area'
-      ? goesWhole(shape.area, all)
-      : (all || !isOfPhoto(shape)) && isAreaKept(areaOf(shape)),
-  );
-
 /**
  * A mask's area moved with its layer, part by part, so it is the same list
  * of parts after: what in it looks at nothing on the picture goes (what was
@@ -246,7 +231,7 @@ function movedArea(area: Area, going: Going): Area | null {
   return {
     ...area,
     parts,
-    ...(strokes && goesWhole(area, going.all)
+    ...(strokes && isOwnArea(area, going.all)
       ? {
           modify: area.modify?.map((change) =>
             change.kind === 'edge' && change.strokes

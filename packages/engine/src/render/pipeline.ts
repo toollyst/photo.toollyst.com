@@ -1,8 +1,9 @@
+import { isOwnMask } from '../core/area';
 import { notOnCanvas } from '../core/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
 import { movesPicture } from '../core/placement';
 import type { Placement, Rect, Size } from '../core/types';
-import { getLayerSpec, type LayerKind } from '../layers';
+import { getLayerSpec, type LayerKind, layerIs } from '../layers';
 import type { BrushArt } from '../layers/brushes';
 import type {
   Coloring,
@@ -844,6 +845,10 @@ export async function computeBoard(
         },
       ),
     );
+    // What moves what is on the layer moves the mask that shapes it.
+    if (mask && !below && isOwnMask(props)) {
+      mask = await bentMask(mask, jobs.slice(1), inside, scale, depth);
+    }
   } catch (failed) {
     letGoOf(buffer.bitmap);
     // Replaced meanwhile, not failed: whoever still wants it takes it up.
@@ -909,6 +914,43 @@ export async function computeBoard(
     mixMask,
   );
   return { bitmap, settings: buffer.settings, passthrough: false };
+}
+
+/**
+ * A layer's mask as the steps on the layer that move its picture (`jobs`:
+ * liquify, pins, planes) leave it: a thing cut out bends with its outline.
+ * Older ones moved the picture alone.
+ */
+async function bentMask(
+  mask: OffscreenCanvas,
+  jobs: StepJob[],
+  work: Work,
+  scale: number,
+  depth: number,
+): Promise<OffscreenCanvas> {
+  const bend = jobs.filter(
+    (job) =>
+      job.enabled &&
+      !boardAt(job, depth + 1) &&
+      job.layers.every(
+        ({ kind, props }) => layerIs(kind, 'moves') && props.sharp,
+      ),
+  );
+  if (!bend.length) return mask;
+  const { width, height } = mask;
+  let node: Node = {
+    bitmap: mask.transferToImageBitmap(),
+    settings: NO_SETTINGS,
+  };
+  for (const job of bend) {
+    const next = await computeWith(node, job, work, scale);
+    if (next.bitmap !== node.bitmap) node.bitmap.close();
+    node = { bitmap: next.bitmap, settings: NO_SETTINGS };
+  }
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(node.bitmap, 0, 0);
+  node.bitmap.close();
+  return canvas;
 }
 
 /**

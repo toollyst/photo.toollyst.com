@@ -16,6 +16,7 @@ import {
   settle,
   strokeGoesOn,
   withoutPicture,
+  withoutStayingMask,
 } from '../src';
 import { after, EMPTY } from './fixtures';
 
@@ -232,5 +233,41 @@ describe('what a tool that bends has in hand', () => {
     const bent = paint(two, 'liquify', push(0.5, 0.5));
     const left = withoutPicture(bent, picture?.id ?? '');
     expect(tools({ ...bent, ...left })).toEqual(['adjust', 'board', 'bitmap']);
+    // The same told by the layer it is on, as a tool has it.
+    const layer = bent.steps.find(({ id }) => id === picture?.id)?.groupId;
+    const on = withoutPicture(bent, layer ?? '');
+    expect(on.steps).toEqual(left.steps);
+  });
+
+  it('has the picture whole where its mask isn’t its own: that stays as it bends', () => {
+    const masked = (values: Record<string, unknown>): PhotoDocument => ({
+      ...EMPTY,
+      groups: { a: { id: 'a', name: 'Layer 1', enabled: true, board: true } },
+      steps: [
+        {
+          id: 'own',
+          toolId: 'layer:board',
+          enabled: true,
+          groupId: 'a',
+          overrides: {},
+          values,
+        },
+        {
+          id: 'picture',
+          toolId: 'layer:bitmap',
+          enabled: true,
+          groupId: 'a',
+          overrides: {},
+          values: {},
+        },
+      ],
+    });
+    const clipped = masked({ mask: 'layer', maskLayer: 'under' });
+    const [own] = withoutStayingMask(clipped, 'a')?.steps ?? [];
+    expect(own?.values.mask).toBe('none');
+    expect(withoutStayingMask(clipped, 'picture')?.steps).toHaveLength(2);
+    // Its own, or none at all.
+    expect(withoutStayingMask(masked({ mask: 'rect' }), 'a')).toBeNull();
+    expect(withoutStayingMask(masked({}), 'a')).toBeNull();
   });
 });

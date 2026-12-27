@@ -97,17 +97,21 @@ const pictureOn = (sheet: LiveView, size: Size, picture: ImageBitmap) =>
     ),
   );
 
-const coverOn = (sheet: LiveView, size: Size, { canvas, box }: CoverOf) =>
+/** What all of them cover. */
+const coversOn = (sheet: LiveView, size: Size, covers: readonly CoverOf[]) =>
   drawnOn(sheet, (context) => {
     const width = size.width * sheet.scaleX;
     const height = size.height * sheet.scaleY;
-    context.drawImage(
-      canvas,
-      sheet.left + box.x * width,
-      sheet.top + box.y * height,
-      box.width * width,
-      box.height * height,
-    );
+    for (const { canvas, box } of covers) {
+      context.drawImage(
+        canvas,
+        sheet.left + box.x * width,
+        sheet.top + box.y * height,
+        box.width * width,
+        box.height * height,
+      );
+      context.globalCompositeOperation = 'destination-in';
+    }
   });
 
 export class BentScreen {
@@ -131,10 +135,11 @@ export class BentScreen {
   ) {}
 
   /** What it is bent from, and where that is; null while that isn't there. */
-  look(still: Still, within: CoverOf | null, view: View, key: string) {
+  look(still: Still, inside: CoverOf | null, view: View, key: string) {
     if (key === this.key) return;
     try {
-      const { picture, solid, under } = still;
+      const { picture, solid, under, through } = still;
+      const within = [inside, through].filter((each) => !!each);
       const { size, edge } = view;
       const { width, height, left, top, scaleX, scaleY } = edge;
       const sheet = sheetOf(view, picture);
@@ -143,9 +148,9 @@ export class BentScreen {
         view: { width, height, left, top, scaleX, scaleY },
         size,
         base: pictureOn(sheet, size, picture),
-        ...(solid ? { solid: coverOn(sheet, size, solid) } : {}),
+        ...(solid ? { solid: coversOn(sheet, size, [solid]) } : {}),
         ...(under ? { under: pictureOn(sheet, size, under) } : {}),
-        ...(within ? { within: coverOn(sheet, size, within) } : {}),
+        ...(within.length ? { within: coversOn(sheet, size, within) } : {}),
       };
       this.live ??= renderEngine.bending((message) => this.came(message));
       this.key = key;

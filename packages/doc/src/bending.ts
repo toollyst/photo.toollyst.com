@@ -1,11 +1,17 @@
-import type { FormValues, Size, Stroke } from '@photo/engine';
+import {
+  type FormValues,
+  isOwnMask,
+  type Size,
+  type Stroke,
+} from '@photo/engine';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
-import { removeStep } from './edits';
-import { boardOf, groupChain, stepIndex } from './read';
+import { editStepProps, removeStep } from './edits';
+import { BOARD_TOOL, boardOf, groupChain, stepIndex } from './read';
 import { editTo, laidAt, markedLayers, withLayer } from './retouch-paint';
 import { placeFor, type RetouchOn, type Seen } from './retouch-place';
+import { stepLayers } from './step-layers';
 
 /*
  * What moves the photo by places put on it, as edits: a puppet's pins, and
@@ -166,21 +172,50 @@ export function placedPins(
   });
 }
 
-/** The photo without a picture on it, nor what is on its layer with it. */
+/** The layer of its own that a picture is on; `id`: the picture's, or that layer's. */
+function ownLayer(photo: PhotoDocument, id: string) {
+  const step = photo.steps.find((each) => each.id === id);
+  const board = step ? boardOf(photo, step) : photo.groups[id];
+  return board && !board.adjusts && !board.passThrough ? board : null;
+}
+
+/**
+ * The photo with nothing of a picture's layer hidden by its mask, where that
+ * mask isn't the layer's own and stays as the picture bends (`isOwnMask`);
+ * null where it bends with it, or there is none.
+ */
+export function withoutStayingMask(
+  photo: PhotoDocument,
+  id: string,
+): Pick<PhotoDocument, 'steps' | 'groups'> | null {
+  const { steps, groups } = photo;
+  const board = ownLayer(photo, id);
+  const own =
+    board &&
+    steps.find(
+      ({ groupId, toolId }) => groupId === board.id && toolId === BOARD_TOOL,
+    );
+  const [layer] = (own && stepLayers(own)) ?? [];
+  if (!own || !layer || layer.props.mask === 'none' || isOwnMask(layer.props)) {
+    return null;
+  }
+  const bare = editStepProps(photo, own.id, [[`${layer.id}.mask`, 'none']]);
+  return bare && { groups, steps: bare.steps };
+}
+
+/** The photo without a picture on it, nor what is on its layer with it; `id`: the picture's, or that layer's. */
 export function withoutPicture(
   photo: PhotoDocument,
-  stepId: string,
+  id: string,
 ): Pick<PhotoDocument, 'steps' | 'groups'> {
   const { steps, groups } = photo;
-  const step = steps.find((each) => each.id === stepId);
-  const board = step && boardOf(photo, step);
-  const own = board && !board.adjusts && !board.passThrough ? board.id : null;
+  const board = ownLayer(photo, id);
   return {
     groups,
     steps: steps.filter((each) =>
-      own
-        ? !groupChain(groups, each.groupId).includes(own)
-        : each.id !== stepId,
+      board
+        ? !groupChain(groups, each.groupId).includes(board.id)
+        : each.id !== id,
     ),
   };
 }

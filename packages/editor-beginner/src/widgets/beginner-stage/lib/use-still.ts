@@ -1,4 +1,4 @@
-import { withoutPicture } from '@photo/doc';
+import { withoutPicture, withoutStayingMask } from '@photo/doc';
 import {
   type CoverOf,
   coverOf,
@@ -21,6 +21,8 @@ export type Still = {
   picture: ImageBitmap;
   solid: CoverOf | null;
   under: ImageBitmap | null;
+  /** What of that is seen through a mask that stays as it bends. */
+  through: CoverOf | null;
 };
 
 type Kept = Still & {
@@ -108,6 +110,7 @@ export function useStill(
         lent: true,
         solid: null,
         under: null,
+        through: null,
       });
       return;
     }
@@ -131,18 +134,21 @@ export function useStill(
           invert: false,
         }
       : null;
+    const whole = { ...photo, ...without };
+    const bare = layer && withoutStayingMask(whole, layer);
     Promise.all([
-      without.steps.length ? ask(without) : opened(),
-      area && coverOf(id, area, without),
-      layer ? ask(withoutPicture({ ...photo, ...without }, layer)) : null,
+      without.steps.length ? ask(bare || without) : opened(),
+      area && coverOf(id, area, bare || without),
+      layer ? ask(withoutPicture(whole, layer)) : null,
+      bare && area ? coverOf(id, area, without) : null,
     ]).then(
-      ([picture, solid, under]) => {
+      ([picture, solid, under, through]) => {
         if (gone || !picture || (layer && (!solid || !under))) {
           picture?.close();
           under?.close();
           return;
         }
-        put({ picture, side, lent: false, solid, under });
+        put({ picture, side, lent: false, solid, under, through });
       },
       // Made of what a model drew that isn't kept: it is seen once it is drawn.
       () => {},

@@ -4,6 +4,7 @@ import {
   areaAssets,
   areaUsesModel,
   isOutlineArea,
+  isOwnMask,
   isVectorArea,
   newAreaModify,
   normalizeArea,
@@ -450,5 +451,34 @@ describe('gradients in an area, and an area as a live mask', () => {
     ).toMatchObject({
       parts: [{ op: 'add', shape: { kind: 'radial', feather: 50 } }],
     });
+  });
+});
+
+describe('a layer’s own mask', () => {
+  const kept = (stays: boolean) => ({
+    mask: 'area',
+    maskSelection: normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'pixels', asset: 'a', ...(stays ? { stays } : {}) },
+        },
+      ],
+      feather: 0,
+      invert: false,
+    }),
+  });
+
+  it('is drawn on it, or kept with it', () => {
+    expect(isOwnMask({ mask: 'rect' })).toBe(true);
+    expect(isOwnMask({ mask: 'brush' })).toBe(true);
+    expect(isOwnMask(kept(false))).toBe(true);
+  });
+
+  it('is not one by another layer, by what is in the photo, or of the photo under it', () => {
+    expect(isOwnMask({ mask: 'none' })).toBe(false);
+    expect(isOwnMask({ mask: 'layer', maskLayer: 'b' })).toBe(false);
+    expect(isOwnMask({ mask: 'subject' })).toBe(false);
+    expect(isOwnMask(kept(true))).toBe(false);
   });
 });

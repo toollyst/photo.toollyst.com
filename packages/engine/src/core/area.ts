@@ -511,6 +511,43 @@ export const isAreaAlone = (area: Area): boolean => everyShape(area, ALONE);
 /** Whether the area is the same whatever is on the picture: nothing in it looks at that. */
 export const isAreaKept = (area: Area): boolean => everyShape(area, KEPT);
 
+/** Whether kept pixels are of the photo under the layer, wherever they went since. */
+export function isOfPhoto(shape: AreaShape): boolean {
+  if (shape.kind === 'pixels') return shape.stays === true;
+  return (
+    shape.kind === 'moved' &&
+    shape.area.parts.some((part) => isOfPhoto(part.shape))
+  );
+}
+
+/** Whether every shape of a layer's area is the layer's own, and goes with it; `all`: what is of the photo under it too. */
+export const isOwnArea = (area: Area, all = false): boolean =>
+  area.parts.every((part) =>
+    part.shape.kind === 'area'
+      ? isOwnArea(part.shape.area, all)
+      : (all || !isOfPhoto(part.shape)) &&
+        isAreaKept({ parts: [part], feather: 0, invert: false }),
+  );
+
+/** Whether a layer's mask (its props) is its own, and bends as what is on the layer does. One by what is in the photo, or by another layer, stays. */
+export function isOwnMask(props: Readonly<Record<string, unknown>>): boolean {
+  switch (props.mask) {
+    case 'rect':
+    case 'ellipse':
+    case 'linear':
+    case 'brush':
+    case 'path':
+    case 'pixels':
+      return true;
+    case 'area': {
+      const area = props.maskSelection as Area | null | undefined;
+      return !!area && isOwnArea(area);
+    }
+    default:
+      return false;
+  }
+}
+
 export const DEFAULT_TOLERANCE = 32;
 
 /** The most a length of a selection's edge is given: % of the shorter side, or pixels where that is more. */

@@ -207,6 +207,7 @@ export {
   placedPins,
   roundOfPin,
   withoutPicture,
+  withoutStayingMask,
 } from './bending';
 export { bitsRender } from './bits-render';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
