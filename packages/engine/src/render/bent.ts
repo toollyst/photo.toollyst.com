@@ -10,7 +10,7 @@ import { filesBeside, readOnFiles } from './files';
  * (`warp/read.ts`): only what moves is read, in bands, one here and the
  * others on the file workers when there is much of it, with room between
  * its rows for what else this worker is asked, and stopped once it is no
- * longer wanted.
+ * longer wanted. The field may be over a part of the input alone.
  */
 
 /** Pixels from which it is worth handing some of them over. */
@@ -23,8 +23,11 @@ export async function bent(
   field: LiquifyField,
   by: ReadBy,
   check: () => void,
+  /** The part of the input the field is over, whole pixels; all of it when left out. */
+  box: ReadBox = { left: 0, top: 0, right: input.width, bottom: input.height },
 ): Promise<OffscreenCanvas> {
-  const { width, height } = input;
+  const width = box.right - box.left;
+  const height = box.bottom - box.top;
   const live = () => {
     check();
     return true;
@@ -35,7 +38,7 @@ export async function bent(
     check();
   };
   await rests();
-  const [canvas, context] = createCanvas(width, height);
+  const [canvas, context] = createCanvas(input.width, input.height);
   context.drawImage(input, 0, 0);
   // It is drawn as it is first read: not with the first band as well.
   context.getImageData(0, 0, 1, 1);
@@ -60,8 +63,8 @@ export async function bent(
   for (const band of bands) {
     const from = readFrom(field, width, height, band);
     const image = context.getImageData(
-      from.left,
-      from.top,
+      box.left + from.left,
+      box.top + from.top,
       from.right - from.left,
       from.bottom - from.top,
     );
@@ -87,8 +90,8 @@ export async function bent(
   const put = (band: ReadBox, data: Uint8ClampedArray<ArrayBuffer>) =>
     context.putImageData(
       new ImageData(data, wide, band.bottom - band.top),
-      band.left,
-      band.top,
+      box.left + band.left,
+      box.top + band.top,
     );
   if (own) {
     const { band, part } = own;

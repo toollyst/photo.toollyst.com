@@ -1,3 +1,5 @@
+import { finish, type Steps } from '../selection/edging/plane';
+
 /*
  * A displacement field: how far each spot of a picture reads from, on a
  * grid across the whole picture whatever its size, so a quick preview and
@@ -35,6 +37,41 @@ export function fieldSize(width: number, height: number, side = FIELD_SIDE) {
 /** Cells between the spots a smooth field is worked out at. */
 const STEP = 4;
 
+/** Which squares between the spots are farther than `within` from what filling them in says, told by how the spots round them bend. */
+function tooFar(
+  gx: Float32Array,
+  gy: Float32Array,
+  columns: number,
+  rows: number,
+  within: number,
+): Uint8Array {
+  const bends = new Uint8Array(columns * rows);
+  const most = 8 * within;
+  const at = (k: number, by: number) =>
+    Math.hypot(
+      gx[k - by] - 2 * gx[k] + gx[k + by],
+      gy[k - by] - 2 * gy[k] + gy[k + by],
+    );
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const k = j * columns + i;
+      const across = i > 0 && i < columns - 1 ? at(k, 1) : 0;
+      const down = j > 0 && j < rows - 1 ? at(k, columns) : 0;
+      if (across + down <= most) continue;
+      // The four squares it is a corner of.
+      for (const [di, dj] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ]) {
+        if (i >= di && j >= dj) bends[k - di - dj * columns] = 1;
+      }
+    }
+  }
+  return bends;
+}
+
 /**
  * The field of a smooth displacement (`at`: how far the spot at a point,
  * in px of an image of `width` × `height`, reads from, in px) within
@@ -42,7 +79,7 @@ const STEP = 4;
  * cells), so it is worked out every few cells and filled in between. Null
  * when the bounds miss the image.
  */
-export function smoothField(
+export function* smoothSteps(
   width: number,
   height: number,
   bounds: { left: number; top: number; right: number; bottom: number },
@@ -50,12 +87,15 @@ export function smoothField(
   {
     side,
     sharply = [],
+    within = Number.POSITIVE_INFINITY,
   }: {
     side?: number;
+    /** No farther than about this from what it is, in cells: worked out at every cell where it bends too much to be filled in. */
+    within?: number;
     /** Places (px) it turns sharply at: worked out at every cell round them, and right there what it is there. */
     sharply?: readonly { x: number; y: number }[];
   } = {},
-): LiquifyField | null {
+): Steps<LiquifyField | null> {
   const step = STEP;
   const size = fieldSize(width, height, side);
   const kx = size.width / width;
@@ -79,6 +119,7 @@ export function smoothField(
       gx[j * columns + i] = d.x * kx;
       gy[j * columns + i] = d.y * ky;
     }
+    yield;
   }
   // Where each column falls between the spots.
   const spots = Array.from({ length: right - left + 1 }, (_, i) => {
@@ -100,6 +141,23 @@ export function smoothField(
         (gy[above + i0] * (1 - u) + gy[above + i1] * u) * (1 - v) +
         (gy[below + i0] * (1 - u) + gy[below + i1] * u) * v;
       o++;
+    }
+  }
+  if (within < Number.POSITIVE_INFINITY) {
+    const bends = tooFar(gx, gy, columns, rows, within);
+    for (let k = 0; k < bends.length; k++) {
+      if (!(k % columns)) yield;
+      if (!bends[k]) continue;
+      const x0 = left + (k % columns) * step;
+      const y0 = top + Math.floor(k / columns) * step;
+      for (let y = y0; y < Math.min(bottom + 1, y0 + step); y++) {
+        for (let x = x0; x < Math.min(right + 1, x0 + step); x++) {
+          if (x === x0 && y === y0) continue;
+          const d = at({ x: (x + 0.5) / kx, y: (y + 0.5) / ky });
+          dx[y * size.width + x] = d.x * kx;
+          dy[y * size.width + x] = d.y * ky;
+        }
+      }
     }
   }
   for (const each of sharply) {
@@ -127,6 +185,11 @@ export function smoothField(
   }
   return { ...size, dx, dy, touched: [left, top, right, bottom] };
 }
+
+/** The same, in one go. */
+export const smoothField = (
+  ...of: Parameters<typeof smoothSteps>
+): LiquifyField | null => finish(smoothSteps(...of));
 
 /** Reads a field bilinearly at (x, y) in cells, edges held. */
 export function readCells(

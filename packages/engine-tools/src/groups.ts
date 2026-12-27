@@ -418,7 +418,25 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
         label: msg('Face shape'),
         keys: ['jawline', 'chin', 'forehead', 'head'],
       },
-      { label: msg('Eyes and mouth'), keys: ['eyeDistance', 'mouthWidth'] },
+      {
+        label: msg('Eyes'),
+        keys: [
+          'eyeHeight',
+          'eyeWidth',
+          'eyeTilt',
+          'eyeDistance',
+          'eyesApart',
+          'rightEyeSize',
+          'rightEyeHeight',
+          'rightEyeWidth',
+          'rightEyeTilt',
+        ],
+      },
+      { label: msg('Nose'), keys: ['noseHeight', 'noseWidth'] },
+      {
+        label: msg('Mouth'),
+        keys: ['upperLip', 'lowerLip', 'mouthWidth', 'mouthHeight'],
+      },
     ],
   }),
   lighting: () => ({

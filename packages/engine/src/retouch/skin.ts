@@ -1,4 +1,5 @@
 import { boxBlur } from '../core/box-blur';
+import { finish, type Steps } from '../selection/edging/plane';
 import { guidedFilter } from './guided-filter';
 import type { LevelPixels, PixelBox, Pixels } from './pixels';
 
@@ -37,6 +38,9 @@ const EVEN_SPREAD = 16;
 /** ...and its color (redness, blotches) by less than this much: color is evened more. */
 const EVEN_COLOR_SPREAD = 40;
 
+/** Rows of the picture between two rests. */
+const ROWS = 64;
+
 /** Brightness from red, green and blue. */
 const luma = (r: number, g: number, b: number) =>
   0.299 * r + 0.587 * g + 0.114 * b;
@@ -60,17 +64,18 @@ export function gridCells(box: PixelBox, grid: SkinArea['grid']) {
 }
 
 /** The picture in `box` averaged down onto the grid, as R, G and B planes. */
-function onGrid(
+function* onGrid(
   pixels: Pixels | LevelPixels,
   box: PixelBox,
   grid: SkinArea['grid'],
-): Float32Array[] {
+): Steps<Float32Array[]> {
   const count = grid.width * grid.height;
   const planes = [0, 1, 2].map(() => new Float32Array(count));
   const seen = new Float32Array(count);
   const { columns: column, rows } = gridCells(box, grid);
   const { data } = pixels;
   for (let y = 0; y < box.height; y++) {
+    if (!(y % ROWS)) yield;
     const row = rows[y] * grid.width;
     const from = ((box.y + y) * pixels.width + box.x) * 4;
     for (let x = 0; x < box.width; x++) {
@@ -113,15 +118,21 @@ export const KEPT = 7;
  * mask leaves out do not change. Bytes are rounded and clipped; levels
  * (floats, the GPU engine's) are not.
  */
-export function smoothSkin(
+export function* smoothSkinSteps(
   pixels: Pixels | LevelPixels,
   area: SkinArea,
   { smooth, texture }: SkinSettings,
-): void {
+): Steps<void> {
   if (smooth <= 0) return;
-  const low = onGrid(pixels, area.box, area.grid);
-  applySkin(pixels, area, skinChanges(low, area, smooth), texture);
+  const low = yield* onGrid(pixels, area.box, area.grid);
+  yield;
+  const kept = skinChanges(low, area, smooth);
+  yield* applySkin(pixels, area, kept, texture);
 }
+
+/** The same, in one go. */
+export const smoothSkin = (...of: Parameters<typeof smoothSkinSteps>): void =>
+  finish(smoothSkinSteps(...of));
 
 /**
  * What each cell of the grid does (`KEPT` floats each): from the low band
@@ -177,17 +188,18 @@ export function skinChanges(
  * read between the grid's cells) and loses 1 − `texture` of its high band
  * (itself less the low band).
  */
-function applySkin(
+function* applySkin(
   pixels: Pixels | LevelPixels,
   { box, grid }: SkinArea,
   kept: Float32Array,
   texture: number,
-) {
+): Steps<void> {
   const columns = spans(box.width, grid.width);
   const rows = spans(box.height, grid.height);
   const lose = texture - 1;
   const { data } = pixels;
   for (let y = 0; y < box.height; y++) {
+    if (!(y % ROWS)) yield;
     const top = rows.before[y] * grid.width;
     const bottom = rows.after[y] * grid.width;
     const v = rows.along[y];

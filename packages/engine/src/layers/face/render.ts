@@ -1,8 +1,9 @@
+import { bent } from '../../render/bent';
+import { taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
-import { displacePixels } from '../../render/liquify';
-import { smoothSkin } from '../../retouch/skin';
+import { smoothSkinSteps } from '../../retouch/skin';
 import type { LayerRenderer } from '../define';
-import { faceField } from './field';
+import { faceBendSteps } from './field';
 import { faceParts } from './points';
 import { skinArea } from './skin-mask';
 import type { face } from './spec';
@@ -12,25 +13,40 @@ import type { face } from './spec';
  * say it is skin, then the face moved by its shape settings (so the skin is
  * smoothed where the points were found, before anything moves).
  */
-export const renderFace: LayerRenderer<typeof face.props> = (input, props) => {
+export const renderFace: LayerRenderer<typeof face.props> = async (
+  input,
+  props,
+  { check },
+) => {
   const { points, skin, texture, ...shape } = props;
   const { width, height } = input;
-  const field = faceField(points, shape, width, height);
+  const live = () => {
+    check();
+    return true;
+  };
+  const bend = await taken(faceBendSteps(points, shape, width, height), live);
   const parts = skin > 0 ? faceParts(points, width, height) : null;
   const area = parts && skinArea(parts, width, height);
-  if (!field && !area) return input;
-  const [canvas, context] = createCanvas(width, height);
-  context.drawImage(input, 0, 0);
-  const image = context.getImageData(0, 0, width, height);
+  if (!bend && !area) return input;
+  let smooth: OffscreenCanvas | null = null;
   if (area) {
-    smoothSkin(image, area, { smooth: skin / 100, texture: texture / 100 });
+    const [canvas, context] = createCanvas(width, height);
+    context.drawImage(input, 0, 0);
+    const { x, y, ...size } = area.box;
+    const image = context.getImageData(x, y, size.width, size.height);
+    await taken(
+      smoothSkinSteps(
+        image,
+        { ...area, box: { x: 0, y: 0, ...size } },
+        { smooth: skin / 100, texture: texture / 100 },
+      ),
+      live,
+    );
+    context.putImageData(image, x, y);
+    if (!bend) return canvas;
+    smooth = canvas;
   }
-  if (field) {
-    const out = new ImageData(width, height);
-    displacePixels(image, field, out.data);
-    context.putImageData(out, 0, 0);
-  } else {
-    context.putImageData(image, 0, 0);
-  }
-  return canvas;
+  return bend
+    ? bent(smooth ?? input, bend.field, { sharp: true }, check, bend.box)
+    : input;
 };

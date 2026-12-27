@@ -26,17 +26,42 @@ import { stepZone } from './read';
 /** The face layer added by hand or by reshaping. */
 export const FACE_TOOL = 'layer:face';
 
+/** A face layer's settings that are amounts. */
+export type FaceAmount = Exclude<keyof FaceShape, 'eyesApart'>;
+
+/** An eye's settings: both eyes', or while each is set by itself the left one's. */
+export const EYE_SETTINGS = [
+  'eyeSize',
+  'eyeHeight',
+  'eyeWidth',
+  'eyeTilt',
+] as const satisfies readonly FaceAmount[];
+
+/** The right eye's own, in the same order. */
+export const RIGHT_EYE_SETTINGS = [
+  'rightEyeSize',
+  'rightEyeHeight',
+  'rightEyeWidth',
+  'rightEyeTilt',
+] as const satisfies readonly FaceAmount[];
+
 /** The settings of a face layer, each −100–100. */
-export const FACE_SETTINGS: readonly (keyof FaceShape)[] = [
+export const FACE_SETTINGS: readonly FaceAmount[] = [
   'width',
   'jawline',
   'chin',
   'forehead',
   'head',
-  'eyeSize',
+  ...EYE_SETTINGS,
+  ...RIGHT_EYE_SETTINGS,
   'eyeDistance',
+  'noseHeight',
+  'noseWidth',
   'smile',
+  'upperLip',
+  'lowerLip',
   'mouthWidth',
+  'mouthHeight',
 ];
 
 /** The skin settings of a face layer: how much it is smoothed (0–100) and how much texture stays (0–100). */
@@ -47,13 +72,15 @@ export const SKIN_SETTINGS: readonly (keyof FaceSkin)[] = ['skin', 'texture'];
 /** Every setting of a face layer: its shape and its skin. */
 export type FaceSettings = FaceShape & FaceSkin;
 
-const ALL_SETTINGS: readonly (keyof FaceSettings)[] = [
+type Amounts = Omit<FaceSettings, 'eyesApart'>;
+
+const AMOUNTS: readonly (keyof Amounts)[] = [
   ...FACE_SETTINGS,
   ...SKIN_SETTINGS,
 ];
 
 /** A setting's default and range, from the face layer's spec. */
-function rangeOf(key: keyof FaceSettings) {
+function rangeOf(key: keyof Amounts) {
   const spec = getLayerSpec('face')?.props[key];
   return spec?.type === 'number'
     ? { start: spec.default, min: spec.min ?? -100, max: spec.max ?? 100 }
@@ -61,9 +88,10 @@ function rangeOf(key: keyof FaceSettings) {
 }
 
 /** A face layer's settings when it is new: nothing changed. */
-export const FACE_DEFAULTS = Object.fromEntries(
-  ALL_SETTINGS.map((key) => [key, rangeOf(key).start]),
-) as FaceSettings;
+export const FACE_DEFAULTS = {
+  ...Object.fromEntries(AMOUNTS.map((key) => [key, rangeOf(key).start])),
+  eyesApart: false,
+} as FaceSettings;
 
 export const isFaceStep = (step: Pick<Step, 'toolId'> | undefined) =>
   !!step && layerKindOf(step.toolId) === 'face';
@@ -85,19 +113,27 @@ export function orderFaces(found: readonly number[][]): FoundFace[] {
 export function faceShapeOf(step: Step): FaceSettings {
   const tool = getTool(step.toolId);
   const values = tool ? valuesOf(tool, step) : {};
-  return Object.fromEntries(
-    ALL_SETTINGS.map((key) => {
-      const value = Number(values[key]);
-      return [key, Number.isFinite(value) ? value : FACE_DEFAULTS[key]];
-    }),
-  ) as FaceSettings;
+  return {
+    ...Object.fromEntries(
+      AMOUNTS.map((key) => {
+        const value = Number(values[key]);
+        return [key, Number.isFinite(value) ? value : FACE_DEFAULTS[key]];
+      }),
+    ),
+    eyesApart: values.eyesApart === true,
+  } as FaceSettings;
 }
 
-/** The settings that differ from a new face layer's. */
+const isRightEye = (key: string) =>
+  (RIGHT_EYE_SETTINGS as readonly string[]).includes(key);
+
+/** The settings that differ from a new face layer's: the right eye's own only while it has its own. */
 export const changedSettings = (settings: FaceSettings) =>
   Object.fromEntries(
-    ALL_SETTINGS.filter((key) => settings[key] !== FACE_DEFAULTS[key]).map(
-      (key) => [key, settings[key]],
+    Object.entries(settings).filter(
+      ([key, value]) =>
+        value !== FACE_DEFAULTS[key as keyof FaceSettings] &&
+        (settings.eyesApart || !isRightEye(key)),
     ),
   ) as Partial<FaceSettings>;
 
@@ -126,10 +162,36 @@ export function faceStepFor(
   });
 }
 
-const clampSetting = (key: keyof FaceSettings, n: number) => {
+const clampSetting = (key: keyof Amounts, n: number) => {
   const { min, max } = rangeOf(key);
   return Math.round(Math.min(max, Math.max(min, n)));
 };
+
+/**
+ * What a face's settings become: `set` to these values, `by` this much
+ * more. An eye given its own begins as the two were, and both together
+ * again go by the left one.
+ */
+function settingsAfter(
+  now: FaceSettings,
+  set: Partial<FaceSettings>,
+  by: Partial<Amounts>,
+): FaceSettings {
+  const own = Object.keys({ ...set, ...by }).some(isRightEye);
+  const eyesApart = set.eyesApart ?? (now.eyesApart || own);
+  const from = { ...now };
+  if (eyesApart !== now.eyesApart) {
+    for (const [i, key] of RIGHT_EYE_SETTINGS.entries()) {
+      from[key] = eyesApart ? now[EYE_SETTINGS[i]] : FACE_DEFAULTS[key];
+    }
+  }
+  const next = { ...from, eyesApart };
+  for (const key of AMOUNTS) {
+    if (!eyesApart && isRightEye(key)) continue;
+    next[key] = clampSetting(key, (set[key] ?? from[key]) + (by[key] ?? 0));
+  }
+  return next;
+}
 
 /**
  * Sets a face's settings: `set` to these values, `by` this much more than
@@ -146,17 +208,17 @@ export function reshapeFace(
   }: {
     face: FoundFace;
     set?: Partial<FaceSettings>;
-    by?: Partial<FaceSettings>;
+    by?: Partial<Amounts>;
   },
   others: string[],
 ): Edit<string> | null {
   const step = faceStepFor(photo, face);
   const now = step ? faceShapeOf(step) : FACE_DEFAULTS;
-  const next: Partial<FaceSettings> = {};
-  for (const key of ALL_SETTINGS) {
-    const value = clampSetting(key, (set[key] ?? now[key]) + (by[key] ?? 0));
-    if (value !== now[key]) next[key] = value;
-  }
+  const next = Object.fromEntries(
+    Object.entries(settingsAfter(now, set, by)).filter(
+      ([key, value]) => value !== now[key as keyof FaceSettings],
+    ),
+  ) as Partial<FaceSettings>;
   if (!Object.keys(next).length) return null;
   if (step) {
     const values: FormValues = { ...step.values, ...next, points: face.points };
@@ -192,7 +254,7 @@ export async function faceFlow(
   change: {
     face: number;
     set?: Partial<FaceSettings>;
-    by?: Partial<FaceSettings>;
+    by?: Partial<Amounts>;
   },
   ports: FacePorts,
 ): Promise<Flow<string>> {

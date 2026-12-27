@@ -1,36 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  type FaceShape,
-  faceChange,
-  faceField,
-} from '../../../src/layers/face/field';
+import { faceBend, faceChange } from '../../../src/layers/face/field';
+import { faceMap, PLAIN_FACE } from '../../../src/layers/face/map';
 import {
   FACE_POINT_COUNT,
   faceBox,
   faceParts,
   facePoints,
 } from '../../../src/layers/face/points';
+import { readCells } from '../../../src/warp/field';
 import { FACE } from './drawn-face';
-
-const PLAIN: FaceShape = {
-  width: 0,
-  jawline: 0,
-  chin: 0,
-  forehead: 0,
-  head: 0,
-  eyeSize: 0,
-  eyeDistance: 0,
-  smile: 0,
-  mouthWidth: 0,
-};
-
-const at = (field: ReturnType<typeof faceField>, x: number, y: number) => {
-  if (!field) throw new Error('no field');
-  const i =
-    Math.floor(y * field.height) * field.width + Math.floor(x * field.width);
-  return { dx: field.dx[i], dy: field.dy[i] };
-};
 
 describe('face points', () => {
   it('keeps the outline, eyes, lips and nose of a found face', () => {
@@ -53,61 +32,70 @@ describe('face points', () => {
   });
 });
 
-describe('faceField', () => {
-  it('moves nothing when every setting is 0', () => {
-    expect(faceField(FACE, PLAIN, 1000, 1000)).toBeNull();
-    expect(faceField([], { ...PLAIN, width: -30 }, 1000, 1000)).toBeNull();
+describe('faceBend', () => {
+  it('is nothing when nothing is set, or there is no face', () => {
+    expect(faceBend(FACE, PLAIN_FACE, 1000, 1000)).toBeNull();
+    expect(faceBend([], { ...PLAIN_FACE, width: -30 }, 1000, 1000)).toBeNull();
+    // Off the picture altogether.
+    const away = FACE.map((n) => n + 3);
+    expect(
+      faceBend(away, { ...PLAIN_FACE, eyeSize: 30 }, 1000, 1000),
+    ).toBeNull();
   });
 
-  it('pulls the cheeks in for a slimmer face, and leaves the rest', () => {
-    const field = faceField(FACE, { ...PLAIN, width: -50 }, 1000, 1000);
-    // Just inside the right cheek the picture is read from farther out...
-    expect(at(field, 0.64, 0.55).dx).toBeGreaterThan(1);
-    // ...and inside the left cheek from farther out on that side.
-    expect(at(field, 0.36, 0.55).dx).toBeLessThan(-1);
-    // The nose and the far corner do not move.
-    expect(Math.abs(at(field, 0.5, 0.52).dx)).toBeLessThan(0.5);
-    expect(at(field, 0.02, 0.02)).toEqual({ dx: 0, dy: 0 });
+  it('is what the rules say, over the part they are felt in alone', () => {
+    // A small face far off the middle of a 24 MP photo.
+    const [width, height] = [6000, 4000];
+    const small = FACE.map((n, i) => (i % 2 ? 0.7 : 0.15) + (n - 0.5) * 0.2);
+    for (const shape of [
+      { eyeSize: 60 },
+      { width: -50, jawline: -50 },
+      { smile: 60, noseWidth: -60 },
+    ]) {
+      const all = { ...PLAIN_FACE, ...shape };
+      const map = faceMap(small, all, width, height);
+      const bend = faceBend(small, all, width, height);
+      if (!map || !bend) throw new Error('nothing moves');
+      const { box, field } = bend;
+      const [wide, high] = [box.right - box.left, box.bottom - box.top];
+      expect(wide).toBeLessThan(2400);
+      let moved = 0;
+      for (let y = box.top; y < box.bottom; y += 11) {
+        for (let x = box.left; x < box.right; x += 11) {
+          const from = map.shows({ x: x + 0.5, y: y + 0.5 });
+          const at = (values: Float32Array) =>
+            readCells(
+              values,
+              field.width,
+              field.height,
+              ((x + 0.5 - box.left) * field.width) / wide,
+              ((y + 0.5 - box.top) * field.height) / high,
+            );
+          const dx = (at(field.dx) * wide) / field.width;
+          const dy = (at(field.dy) * high) / field.height;
+          expect(Math.abs(from.x - x - 0.5 - dx)).toBeLessThan(0.3);
+          expect(Math.abs(from.y - y - 0.5 - dy)).toBeLessThan(0.3);
+          moved = Math.max(moved, Math.hypot(dx, dy));
+        }
+      }
+      expect(moved).toBeGreaterThan(3);
+    }
   });
+});
 
-  it('widens the face the other way', () => {
-    const field = faceField(FACE, { ...PLAIN, width: 50 }, 1000, 1000);
-    expect(at(field, 0.64, 0.55).dx).toBeLessThan(-1);
-  });
-
-  it('makes the eyes bigger by reading from nearer their middles', () => {
-    const field = faceField(FACE, { ...PLAIN, eyeSize: 60 }, 1000, 1000);
-    expect(at(field, 0.575, 0.44).dx).toBeLessThan(0);
-    expect(at(field, 0.425, 0.44).dx).toBeGreaterThan(0);
-  });
-
-  it('bends the same in a preview and at full size', () => {
-    const shape = { ...PLAIN, width: -40, eyeSize: 30, smile: 50 };
-    const preview = faceField(FACE, shape, 2048, 1536);
-    const full = faceField(FACE, shape, 4096, 3072);
-    expect(preview?.width).toBe(full?.width);
-    expect(preview?.touched).toEqual(full?.touched);
-    const a = at(preview, 0.62, 0.6);
-    const b = at(full, 0.62, 0.6);
-    expect(a.dx).toBeCloseTo(b.dx, 4);
-    expect(a.dy).toBeCloseTo(b.dy, 4);
-  });
-
-  it('tells how far the outline, eyes and mouth move, in % of the face width', () => {
-    expect(faceChange(FACE, PLAIN, 1000, 1000)).toEqual({
-      outline: 0,
-      eyes: 0,
-      mouth: 0,
-    });
-    const slim = faceChange(FACE, { ...PLAIN, width: -25 }, 1000, 1000);
+describe('faceChange', () => {
+  it('tells how far each part moves, in % of the face width', () => {
+    const change = (shape: Partial<typeof PLAIN_FACE>) =>
+      faceChange(FACE, { ...PLAIN_FACE, ...shape }, 1000, 1000);
+    expect(change({})).toEqual({ outline: 0, eyes: 0, nose: 0, mouth: 0 });
+    const slim = change({ width: -25 });
     expect(slim.outline).toBeGreaterThan(1);
     expect(slim.outline).toBeLessThan(5);
     // A smile moves the mouth, visibly at "a little", not the outline.
-    const smile = faceChange(FACE, { ...PLAIN, smile: 25 }, 1000, 1000);
+    const smile = change({ smile: 25 });
     expect(smile.mouth).toBeGreaterThan(1);
     expect(smile.outline).toBeLessThan(0.5);
-    expect(
-      faceChange(FACE, { ...PLAIN, eyeSize: 20 }, 1000, 1000).eyes,
-    ).toBeGreaterThan(0.5);
+    expect(change({ eyeSize: 20 }).eyes).toBeGreaterThan(0.5);
+    expect(change({ noseWidth: -40 }).nose).toBeGreaterThan(0.5);
   });
 });

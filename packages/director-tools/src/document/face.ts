@@ -36,12 +36,16 @@ export const FACE_WORDS = [
   '  V line / 턱선 / sharper jaw: jawline −A',
   '  longer chin / 턱 길게: chin +A; shorter chin: chin −A',
   '  bigger eyes / 눈 크게: eyeSize +A; smaller eyes: eyeSize −A',
+  '  eyes more open / 눈 또렷하게: eyeHeight +A; longer eyes / 눈 길게·앞트임·뒤트임: eyeWidth +A; outer corners up / 눈꼬리 올리게: eyeTilt +A, down: −A',
+  '  one eye only (uneven eyes / 짝눈): eyeSize, eyeHeight, eyeWidth, eyeTilt are both eyes, or the left one of the picture once rightEyeSize, rightEyeHeight, rightEyeWidth or rightEyeTilt is set',
   '  eyes farther apart: eyeDistance +0.6A; closer: eyeDistance −0.6A',
+  '  narrower nose / 콧볼 축소·코 오똑하게: noseWidth −A; shorter nose / 코 짧게: noseHeight −A; longer: +A',
   '  smile / 웃게 / 입꼬리: smile +A; wider mouth: mouthWidth +A; smaller mouth / 입 작게: mouthWidth −A',
+  '  fuller lips / 입술 도톰하게: mouthHeight +A (upperLip, lowerLip for one); thinner: −A',
   '  taller forehead / 이마 넓게: forehead +A; lower forehead: forehead −A',
   'Example, "the person on the right, a little slimmer": const { faces } = await photo.getScene({}); const right = faces.at(-1).face; return photo.reshapeFace({ face: right, set: { width: -25, jawline: -20 } });',
   'Skin / 피부 보정·잡티·피부 톤 (smooth skin, blemishes, redness, even tone): skin 0–100 (0 off); it evens tone and blemishes on the face’s skin only (not eyes, brows, lips), pores stay. Naturally / 자연스럽게 35 · smooth skin (no amount) / 피부 보정 50 · a lot / 많이·뽀얗게 75. texture 100 keeps every pore (as found); smoother, porcelain / 더 매끈하게·도자기 피부: texture 70; under 50 looks plastic, only if asked. Everyone: one reshapeFace per face from getScene.',
-  'The result’s `moves` says how far the outline, eyes and mouth moved (% of the face width; about 1% is subtle, 3% clear). Say what you set in the person’s words ("a little slimmer: width −25, jawline −20"); render_photo with a region on the face only if you need to look.',
+  'The result’s `moves` says how far the outline, eyes, nose and mouth moved (% of the face width; about 1% is subtle, 3% clear). Say what you set in the person’s words ("a little slimmer: width −25, jawline −20"); render_photo with a region on the face only if you need to look.',
 ].join('\n');
 
 const Setting = (what: string, min = -100) =>
@@ -55,20 +59,41 @@ const Settings = z
     forehead: Setting('Above 0 a taller forehead.'),
     head: Setting('The whole head; below 0 smaller.'),
     eyeSize: Setting('Above 0 bigger eyes.'),
+    eyeHeight: Setting('Above 0 eyes wider open.'),
+    eyeWidth: Setting('Above 0 longer eyes.'),
+    eyeTilt: Setting('Above 0 their outer corners up.'),
     eyeDistance: Setting('Above 0 eyes farther apart.'),
+    rightEyeSize: Setting('The eye on the right alone; so the next three.'),
+    rightEyeHeight: Setting('Above 0 wider open.'),
+    rightEyeWidth: Setting('Above 0 longer.'),
+    rightEyeTilt: Setting('Above 0 its outer corner up.'),
+    noseHeight: Setting('Above 0 a longer nose.'),
+    noseWidth: Setting('Below 0 a narrower nose.'),
     smile: Setting('Above 0 the mouth’s corners lifted.'),
+    upperLip: Setting('Above 0 a fuller upper lip.'),
+    lowerLip: Setting('Above 0 a fuller lower lip.'),
     mouthWidth: Setting('Above 0 a wider mouth.'),
+    mouthHeight: Setting('Above 0 both lips fuller.'),
     skin: Setting('Smooth skin, 0–100: blemishes, redness, even tone.', 0),
     texture: Setting('Skin texture kept, 0–100 (100 as found).', 0),
   })
   .strict();
+
+const SetSettings = Settings.extend({
+  eyesApart: z
+    .boolean()
+    .optional()
+    .describe(
+      'Each eye by itself: the eye settings are the left one’s then (rightEye… turns it on); false: both alike again.',
+    ),
+});
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** What moved, in % of the face width, the parts that did. */
 const movesOf = (change: FaceChange) =>
   `${
-    (['outline', 'eyes', 'mouth'] as const)
+    (['outline', 'eyes', 'nose', 'mouth'] as const)
       .filter((part) => change[part] > 0)
       .map((part) => `${part} ${change[part]}%`)
       .join(', ') || 'nothing'
@@ -170,7 +195,7 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
       name: 'reshape_face',
       title: 'Reshape a face',
       description:
-        'Slimmer or wider, a softer jaw, a longer chin, a smaller head, bigger eyes, a smile, smoother skin: one face’s settings, in its own face layer under every other layer (text on top is not bent). `set` gives values, `by` adds to what they are. help("faces") turns words like "a little slimmer" or "smooth skin" into settings. Returns the face layer’s stepId and how far the outline, eyes and mouth moved.',
+        'Slimmer or wider, a softer jaw, a longer chin, a smaller head, bigger eyes, a narrower nose, fuller lips, a smile, smoother skin: one face’s settings, in its own face layer under every other layer (text on top is not bent). `set` gives values, `by` adds to what they are. help("faces") turns words like "a little slimmer" or "smooth skin" into settings. Returns the face layer’s stepId and how far the outline, eyes, nose and mouth moved.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -182,7 +207,7 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .default(1)
             .describe('Which face, from get_scene: 1 is the leftmost.'),
-          set: Settings.optional().describe('Settings to set, −100–100.'),
+          set: SetSettings.optional().describe('Settings to set, −100–100.'),
           by: Settings.optional().describe(
             'Settings to change by this much, for "more" or "less".',
           ),

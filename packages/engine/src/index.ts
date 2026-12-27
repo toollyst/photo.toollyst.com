@@ -903,12 +903,7 @@ export {
   type FaceReading,
   OUT_OF_FOCUS,
 } from './layers/face/culling';
-export {
-  type FaceChange,
-  type FaceShape,
-  faceChange,
-  isPlainShape,
-} from './layers/face/field';
+export { type FaceChange, faceChange } from './layers/face/field';
 export {
   alignFace,
   FACE_INPUT,
@@ -921,6 +916,7 @@ export {
   similarity,
   unitVector,
 } from './layers/face/identity';
+export { type FaceShape, isPlainShape, PLAIN_FACE } from './layers/face/map';
 export {
   CHIN,
   FACE_LANDMARKS,

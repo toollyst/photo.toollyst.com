@@ -75,6 +75,33 @@ describe('reshapeFace', () => {
     expect(faceSteps(both)).toHaveLength(2);
   });
 
+  it('gives an eye its own settings from what both had, and both alike again', () => {
+    const settings = (photo: PhotoDocument) =>
+      changedSettings(faceShapeOf(faceSteps(photo)[0]));
+    const go = (
+      photo: PhotoDocument,
+      change: Omit<Parameters<typeof reshapeFace>[1], 'face'>,
+    ) => after(photo, reshapeFace(photo, { face: left, ...change }, []));
+    const both = go(EMPTY, { set: { eyeSize: 20, eyeTilt: 10 } });
+    // The right one alone, a little more: the left one stays.
+    const own = go(both, { by: { rightEyeSize: 5 } });
+    expect(settings(own)).toEqual({
+      eyesApart: true,
+      eyeSize: 20,
+      eyeTilt: 10,
+      rightEyeSize: 25,
+      rightEyeTilt: 10,
+    });
+    // Then the left one alone.
+    expect(settings(go(own, { set: { eyeSize: 0 } }))).toMatchObject({
+      rightEyeSize: 25,
+    });
+    expect(settings(go(own, { set: { eyesApart: false } }))).toEqual({
+      eyeSize: 20,
+      eyeTilt: 10,
+    });
+  });
+
   it('keeps settings within ±100, and does nothing when nothing changes', () => {
     const once = after(
       EMPTY,
