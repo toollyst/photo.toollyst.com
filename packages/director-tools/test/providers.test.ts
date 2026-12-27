@@ -926,6 +926,17 @@ describe('reshape and liquify', () => {
       mode: string;
     }[];
     expect(strokes.map((each) => each.mode)).toEqual(['push', 'bloat']);
+    // With no layer said, the one there: under what corrects the photo.
+    const held = await call('liquify', {
+      photoId: null,
+      stepId: null,
+      strokes: [
+        { ...stroke, mode: 'freeze', soft: 20 },
+        { ...stroke, mode: 'push-left' },
+      ],
+    });
+    expect(held.data.stepId).toBe(stepId);
+    expect(await layers(call)).toContain('"summary":"4 strokes"');
     const wrong = await call('liquify', {
       photoId: null,
       stepId: 'nothing',

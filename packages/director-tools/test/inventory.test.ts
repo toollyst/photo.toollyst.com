@@ -1407,6 +1407,11 @@ describe('every engine layer', () => {
           expect(key).toMatch(/^whole(Of)?$/);
           continue;
         }
+        // How finely what moves a picture is drawn: that of when it was made.
+        if (key === 'sharp') {
+          expect(each.id).toMatch(/^layer:(liquify|puppet|perspective-warp)$/);
+          continue;
+        }
         // Which photo strokes copy from: retouch's `fromPhoto`.
         if (/^photo(s|Size|Lay)$/.test(key)) {
           expect(each.id).toMatch(/^layer:(clone|heal)$/);

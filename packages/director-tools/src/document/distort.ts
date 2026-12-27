@@ -3,17 +3,17 @@
 
 import { type Tool, type ToolContext, tool } from '@photo/director-mcp';
 import {
-  addLayer,
   addLiquifyStrokes,
   attachToPlane,
   chained,
   distortStep,
   flipSteps,
+  hasBlankBottom,
   isBendable,
-  LIQUIFY_TOOL,
   MOCKUP_STRENGTH,
   makeMockup,
   type PhotoDocument,
+  paintStrokesFlow,
   puppetWarp,
   releasePerspective,
   skewSteps,
@@ -33,11 +33,12 @@ import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
 import { strokeInput } from '../schema';
-import type { Editing } from './deps';
-import { editHelpers } from './hand-over';
+import type { Editing, WindowPorts } from './deps';
+import { editHelpers, preparedOr } from './hand-over';
+import { aimedAt } from './retouch';
 import { Ids, PhotoId, photoOf } from './target';
 
-export function distortTools(deps: Editing): Tool[] {
+export function distortTools(deps: Editing & WindowPorts): Tool[] {
   const { edit, added } = editHelpers(deps);
   /** Width over height of the picture an image layer places, when known. */
   const pictureAspect = (
@@ -368,7 +369,7 @@ export function distortTools(deps: Editing): Tool[] {
       name: 'liquify',
       title: 'Liquify',
       description:
-        'Strokes that move the picture under a liquify layer: push drags along, bloat swells, pucker pinches, twirl turns, restore undoes. Returns its stepId.',
+        'Strokes that move the picture, under the photo’s adjustments unless `on` says else: push drags along, push-left and push-right to that side of the stroke, bloat swells, pucker pinches, twirl turns clockwise and untwirl the other way (the same point again and again goes on), smooth evens out, restore undoes; freeze holds a place still for the strokes after it, thaw lets go. The next ones go on the same layer (its amount, pinned: set_values). Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -378,7 +379,15 @@ export function distortTools(deps: Editing): Tool[] {
             .string()
             .min(1)
             .nullable()
-            .describe('Liquify layer to add to; null for a new one on top.'),
+            .describe(
+              'Liquify layer to add to; null for the one there, or a new one.',
+            ),
+          on: z
+            .enum(['photo', 'layer', 'top'])
+            .nullish()
+            .describe(
+              'photo (default): under its adjustments; layer: the selected picture alone; top: all that shows.',
+            ),
           strokes: z
             .array(
               strokeInput({
@@ -386,47 +395,63 @@ export function distortTools(deps: Editing): Tool[] {
                   .enum(LIQUIFY_MODES as [string, ...string[]])
                   .describe('Brush.'),
                 strength: z.number().min(1).max(100).describe('How strong.'),
+                soft: z
+                  .number()
+                  .min(1)
+                  .max(100)
+                  .nullish()
+                  .describe('How far in its edge fades, %: 100.'),
               }).describe('One stroke.'),
             )
             .min(1)
             .describe('In order.'),
         })
         .describe('Layer and strokes.'),
-      run: async ({ photoId, stepId, strokes }, context) => {
+      run: async ({ photoId, stepId, strokes, on: aimed }, context) => {
         const given: Stroke[] = strokes.map(
-          ({ mode, size, strength, points }) => ({
+          ({ mode, size, strength, soft, points }) => ({
             erase: false,
             mode: mode as Stroke['mode'],
             size,
             strength,
+            ...(soft ? { soft } : {}),
             points: points.slice(0, points.length - (points.length % 2)),
           }),
         );
-        return edit(
-          context,
-          photoId,
-          (photo, others) => {
-            if (!stepId) {
-              return addLayer(
-                { ...photo, selection: { kind: 'output' } },
-                {
-                  toolId: LIQUIFY_TOOL,
-                  values: { strokes: given },
-                  name: 'Liquify',
-                },
-                others,
-              );
-            }
-            const made = addLiquifyStrokes(photo, stepId, given);
-            if (!made) {
-              throw new Error(
-                `${stepId} is not a liquify layer. Give null to add one.`,
-              );
-            }
-            return { ...made, result: stepId };
-          },
-          added,
+        if (stepId) {
+          return edit(
+            context,
+            photoId,
+            (photo) => {
+              const made = addLiquifyStrokes(photo, stepId, given);
+              if (!made) {
+                throw new Error(
+                  `${stepId} is not a liquify layer. Give null for the one there, or a new one.`,
+                );
+              }
+              return { ...made, result: stepId };
+            },
+            added,
+          );
+        }
+        const { photo: view } = photoOf(deps, context, photoId);
+        const ports = deps.ports(context, view.id);
+        const blank = await hasBlankBottom(view.document, ports);
+        const ready = preparedOr(
+          await paintStrokesFlow(
+            view.document,
+            {
+              kind: 'liquify',
+              strokes: given,
+              on: (photo) => aimedAt(photo, { aim: aimed ?? 'photo', blank }),
+            },
+            ports,
+          ),
+          () => 'Nothing changed.',
         );
+        return edit(context, view.id, ready.make, (_after, made) => ({
+          stepId: made.result.stepIds.at(-1) ?? null,
+        }));
       },
     }),
   ];

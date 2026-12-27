@@ -7,11 +7,11 @@ import type { JsonObject } from '@photo/director-mcp';
 import { photoFields, stepsAreHeavy } from '@photo/doc';
 import {
   type AnyTool,
-  defaultValues,
   type FormValues,
   getLayerSpec,
   layerKindOf,
   layerSpecs,
+  startValues,
 } from '@photo/engine';
 import { layerMenu, toolZone } from '@photo/engine-tools';
 
@@ -58,7 +58,7 @@ export const engineLayers = () =>
 
 /** One element in full: what help says of it. */
 export function elementDetail(found: AnyTool) {
-  const defaults = defaultValues(found);
+  const defaults = startValues(found);
   return {
     element: found,
     kind: layerKindOf(found.id),

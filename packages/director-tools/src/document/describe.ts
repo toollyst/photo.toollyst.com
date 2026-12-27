@@ -18,10 +18,10 @@ import {
 import {
   type AnyTool,
   type Artboard,
-  defaultValues,
   fieldSpec,
   plainText,
   type Size,
+  startValues,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -117,7 +117,7 @@ const isMaskKept = (tool: AnyTool, key: string) =>
  */
 function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   const values = valuesOf(tool, step);
-  const defaults = defaultValues(tool);
+  const defaults = startValues(tool, step.values);
   // Read, not set: the lens a profile is of (copy_to_all_photos's lens_profile puts it on).
   const lens = Object.keys(tool.fields).filter(
     (key) => fieldSpec(tool, key).type === 'lens' && values[key],

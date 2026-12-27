@@ -64,6 +64,19 @@ const HELD: Readonly<Record<NonNullable<RetouchOn['held']>, string>> = {
   bent: 'That picture is bent or on a resized smart object: it can’t be retouched on its own yet. Use on: "top".',
 };
 
+/** What strokes aimed so are on; says why they can't be there. */
+export function aimedAt(
+  photo: PhotoDocument,
+  { aim, blank }: { aim: RetouchAim; blank: boolean },
+): RetouchOn {
+  const on = retouchOn(photo, { aim, blank });
+  if (aim === 'layer' && on.on !== 'layer') {
+    throw new Error('Select the picture first (select), or use on: "photo".');
+  }
+  if (on.held) throw new Error(HELD[on.held]);
+  return on;
+}
+
 /** Soft edges, as a retouching brush has by default. */
 const SOFT = 50;
 
@@ -291,16 +304,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
 
         const blank = await hasBlankBottom(view.document, ports);
         const aim: RetouchAim = aimed ?? 'photo';
-        const at = (photo: PhotoDocument) => {
-          const on = retouchOn(photo, { aim, blank });
-          if (aim === 'layer' && on.on !== 'layer') {
-            throw new Error(
-              'Select the picture first (select), or use on: "photo".',
-            );
-          }
-          if (on.held) throw new Error(HELD[on.held]);
-          return on;
-        };
+        const at = (photo: PhotoDocument) => aimedAt(photo, { aim, blank });
         const on = at(view.document);
 
         if (back) {
