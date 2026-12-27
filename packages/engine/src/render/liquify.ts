@@ -1,10 +1,10 @@
 import type { Stroke } from '../core/types';
+import { finish, type Steps } from '../selection/edging/plane';
 import {
   type Bent,
   type BrushRules,
   copyOf,
   FieldBrush,
-  sideFor,
   untouched,
 } from '../warp/brush';
 import {
@@ -36,17 +36,16 @@ export type LiquifyRules = BrushRules & {
 
 /**
  * The field the strokes make on an image of `width` × `height` (any scale:
- * strokes are in 0–1 units, sizes in % of the shorter side). Null when no
- * stroke moves anything.
+ * strokes are in 0–1 units, sizes in % of the shorter side), a dab at a
+ * time. Null when no stroke moves anything.
  */
-export function liquifyField(
+export function* liquifySteps(
   strokes: readonly Stroke[],
   width: number,
   height: number,
   { amount = 100, ...rules }: LiquifyRules = {},
-): LiquifyField | null {
-  const side = sideFor(strokes, width, height, rules);
-  const none = untouched(width, height, side);
+): Steps<LiquifyField | null> {
+  const none = untouched(width, height, rules);
   // The field the longest run of the strokes made, kept: a new stroke
   // moves it on, alone (`stroke-cache.ts`).
   const made = `${rules.sharp ? 'sharp ' : ''}${rules.pinned ? 'pinned ' : ''}`;
@@ -57,8 +56,8 @@ export function liquifyField(
   const start = drawnSoFar<Bent>(keys);
   const bent = start ? copyOf(start.value) : none;
   const done = start?.done ?? 0;
-  const brush = new FieldBrush(bent, rules);
-  for (const stroke of strokes.slice(done)) brush.lay(stroke);
+  const brush = new FieldBrush(bent, { width, height }, rules);
+  for (const stroke of strokes.slice(done)) yield* brush.laying(stroke);
   if (strokes.length > done) {
     const kept = copyOf(bent);
     keepDrawn<Bent>(
@@ -73,6 +72,11 @@ export function liquifyField(
   if (field.touched[2] < 0 || amount <= 0) return null;
   return eased(field, amount / 100);
 }
+
+/** The same, in one go. */
+export const liquifyField = (
+  ...of: Parameters<typeof liquifySteps>
+): LiquifyField | null => finish(liquifySteps(...of));
 
 /**
  * How a `width` × `height` picture reads through a field: the pixels the

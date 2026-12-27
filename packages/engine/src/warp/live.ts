@@ -8,7 +8,6 @@ import {
   copyOf,
   FieldBrush,
   HOLDING,
-  sideFor,
   untouched,
 } from './brush';
 import { eased, type LiquifyField } from './field';
@@ -78,8 +77,8 @@ export type LivePixels = {
   data: Uint8ClampedArray<ArrayBuffer>;
 };
 
-/** Cells between the places a bend all over is worked out at while it moves. */
-const COARSE = 16;
+/** The longer side of the field of pins and planes while they move, in cells: they bend all of the photo, evenly. */
+const MOVES = 256;
 
 const around = (a: ReadBox | null, b: ReadBox | null): ReadBox | null =>
   a && b
@@ -106,13 +105,12 @@ class LaidStrokes {
 
   constructor(
     readonly key: string,
-    size: Size,
-    side: number,
+    private readonly size: Size,
     private readonly rules: BrushRules,
     from?: Bent,
   ) {
-    this.bent = from ?? untouched(size.width, size.height, side);
-    this.brush = new FieldBrush(this.bent, rules);
+    this.bent = from ?? untouched(size.width, size.height, rules);
+    this.brush = new FieldBrush(this.bent, size, rules);
   }
 
   /** Whether `ids` go on from those laid; else it takes another. */
@@ -130,14 +128,8 @@ class LaidStrokes {
     ) {
       return null;
     }
-    const side = Math.max(before.bent.width, before.bent.height);
-    const again = new LaidStrokes(
-      this.key,
-      before.bent,
-      side,
-      this.rules,
-      before.bent,
-    );
+    const { key, size, rules } = this;
+    const again = new LaidStrokes(key, size, rules, before.bent);
     again.ids = before.ids;
     return again;
   }
@@ -206,7 +198,7 @@ export class LiveWarp {
     if (!picture) return null;
     const { width, height } = picture.size;
     if (bend.kind !== 'strokes') {
-      const step = moving ? COARSE : undefined;
+      const side = moving ? MOVES : undefined;
       this.laid = null;
       this.clear = bend.kind === 'planes';
       this.field =
@@ -214,25 +206,19 @@ export class LiveWarp {
           ? puppetField(pinsOf(bend.pins), width, height, bend.mode, {
               reach: 1 / bend.reach,
               sharp: true,
-              step,
+              side,
             })
           : planesField(
               warpPlanes(bend.planes, bend.warped, width, height),
               width,
               height,
-              step,
+              side,
             );
       return this.whole();
     }
     const { strokes, live, rules, amount } = bend;
     const every = live ? [...strokes, live] : strokes;
-    const side = sideFor(
-      every.map(({ stroke }) => stroke),
-      width,
-      height,
-      rules,
-    );
-    const key = JSON.stringify([width, height, side, rules]);
+    const key = JSON.stringify([width, height, rules]);
     this.heldBy = every
       .filter(({ stroke: { mode } }) => mode && HOLDING.has(mode))
       .map(({ id, stroke }) => `${id}:${stroke.points.length}`)
@@ -246,7 +232,7 @@ export class LiveWarp {
       anew = true;
     }
     if (!laid) {
-      laid = new LaidStrokes(key, picture.size, side, rules);
+      laid = new LaidStrokes(key, picture.size, rules);
       laid.lay(strokes, live);
     }
     this.laid = laid;

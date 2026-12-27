@@ -65,6 +65,123 @@ for (let i = 0; i <= GRAIN; i++) {
   WEIGHTS[i * 4 + 3] = (0.5 * t - 0.5) * t * t;
 }
 
+/** The same as whole numbers, `ONE` for one: they add up to it. */
+const ONE = 2048;
+const COUNTED = new Int32Array(WEIGHTS.length);
+for (let i = 0; i <= GRAIN; i++) {
+  let left = ONE;
+  for (const k of [0, 2, 3]) {
+    COUNTED[i * 4 + k] = Math.round(WEIGHTS[i * 4 + k] * ONE);
+    left -= COUNTED[i * 4 + k];
+  }
+  COUNTED[i * 4 + 1] = left;
+}
+
+/** Bytes four at a time, as pixels: null where they don't lie so. */
+const pixelsOf = (data: Uint8ClampedArray | Float32Array) =>
+  data instanceof Uint8ClampedArray && !(data.byteOffset % 4)
+    ? new Uint32Array(data.buffer, data.byteOffset, data.length >> 2)
+    : null;
+
+/**
+ * As much of a row as is plain to read: solid pixels moved without being
+ * drawn together, each between sixteen. Gives the first it left. All that
+ * most of a photo takes, so it has what it works with handed to it: read
+ * through closures, that takes twice as long.
+ */
+function plainly(
+  from: Uint32Array,
+  wide: number,
+  /** Where the picture's first pixel is in it, and which of its pixels may be read. */
+  first: number,
+  within: ReadBox,
+  to: Uint32Array,
+  /** Where the row begins in it. */
+  o: number,
+  /** The row's own column and row in the picture, how many, and which to begin at. */
+  left: number,
+  y: number,
+  count: number,
+  n: number,
+  /** How far each cell of the field's reads from on this row, in pixels, and where each column falls among them. */
+  rowX: Float64Array,
+  rowY: Float64Array,
+  cells: Int32Array,
+  next: Int32Array,
+  shares: Float64Array,
+  many: Uint8Array,
+): number {
+  const lowX = within.left + 1;
+  const lowY = within.top + 1;
+  const highX = within.right - 2;
+  const highY = within.bottom - 2;
+  for (; n < count; n++) {
+    const i = cells[n];
+    if (many[i] > 1) return n;
+    const j = next[n];
+    const u = shares[n];
+    const x = left + n;
+    const ddx = rowX[i] * (1 - u) + rowX[j] * u;
+    const ddy = rowY[i] * (1 - u) + rowY[j] * u;
+    if (ddx < STILL && ddx > -STILL && ddy < STILL && ddy > -STILL) {
+      to[o + n] = from[first + y * wide + x];
+      continue;
+    }
+    const sx = x + ddx;
+    const sy = y + ddy;
+    if (!(sx >= lowX && sy >= lowY && sx < highX && sy < highY)) return n;
+    const x0 = sx | 0;
+    const y0 = sy | 0;
+    const p = (((sx - x0) * GRAIN + 0.5) | 0) * 4;
+    const q = (((sy - y0) * GRAIN + 0.5) | 0) * 4;
+    const w0 = COUNTED[p];
+    const w1 = COUNTED[p + 1];
+    const w2 = COUNTED[p + 2];
+    const w3 = COUNTED[p + 3];
+    let k = first + (y0 - 1) * wide + x0 - 1;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let solid = -1;
+    for (let row = 0; row < 4; row++, k += wide) {
+      const w = COUNTED[q + row];
+      const a = from[k];
+      const c = from[k + 1];
+      const d = from[k + 2];
+      const e = from[k + 3];
+      solid &= a & c & d & e;
+      r +=
+        w *
+        (((a & 255) * w0 + (c & 255) * w1 + (d & 255) * w2 + (e & 255) * w3) >>
+          6);
+      g +=
+        w *
+        ((((a >>> 8) & 255) * w0 +
+          ((c >>> 8) & 255) * w1 +
+          ((d >>> 8) & 255) * w2 +
+          ((e >>> 8) & 255) * w3) >>
+          6);
+      b +=
+        w *
+        ((((a >>> 16) & 255) * w0 +
+          ((c >>> 16) & 255) * w1 +
+          ((d >>> 16) & 255) * w2 +
+          ((e >>> 16) & 255) * w3) >>
+          6);
+    }
+    if (solid >>> 24 !== 255) return n;
+    r = (r + 32768) >> 16;
+    g = (g + 32768) >> 16;
+    b = (b + 32768) >> 16;
+    to[o + n] =
+      0xff000000 |
+      ((b < 0 ? 0 : b > 255 ? 255 : b) << 16) |
+      ((g < 0 ? 0 : g > 255 ? 255 : g) << 8) |
+      (r < 0 ? 0 : r > 255 ? 255 : r);
+  }
+  return n;
+}
+
 /** The part of a `width` × `height` picture that `box` of the result reads, with what is read round a place. */
 export function readFrom(
   field: LiquifyField,
@@ -146,18 +263,11 @@ export function* readSteps(
   /** Which columns' pixels are drawn together, and how many places each is read in. */
   const many = sharp ? new Uint8Array(fw) : null;
   let manyOf = -1;
-  // Told once: what is solid all over needn't be asked at every place.
-  let solid = sharp;
-  for (let row = 0; solid && row < part.high; row++) {
-    const end = (row + 1) * stride;
-    for (let i = row * stride + 3; i < end; i += 4) {
-      if (data[i] !== 255) {
-        solid = false;
-        break;
-      }
-    }
-    if (row % 64 === 63) yield;
-  }
+  const from = sharp ? pixelsOf(data) : null;
+  const to = sharp ? pixelsOf(out) : null;
+  const rowX = new Float64Array(fw);
+  const rowY = new Float64Array(fw);
+  const within = { left: least, top: highest, right: most, bottom: lowest };
   const sum = new Float64Array(4);
   /** Adds what is at (sx, sy) between four pixels, by how solid each is. */
   const add = (sx: number, sy: number) => {
@@ -216,8 +326,35 @@ export function* readSteps(
         many[i] = by > TOGETHER ? Math.min(MOST, Math.ceil(by)) : 1;
       }
     }
-    let o = (y - box.top) * count * 4;
-    for (let n = 0; n < count; n++, o += 4) {
+    if (from && to) {
+      for (let i = cells[0]; i <= next[count - 1]; i++) {
+        rowX[i] = (dx[above + i] * (1 - v) + dx[below + i] * v) / kx;
+        rowY[i] = (dy[above + i] * (1 - v) + dy[below + i] * v) / ky;
+      }
+    }
+    for (let n = 0; n < count; n++) {
+      if (from && to && many) {
+        n = plainly(
+          from,
+          wide,
+          -part.top * wide - part.left,
+          within,
+          to,
+          (y - box.top) * count,
+          box.left,
+          y,
+          count,
+          n,
+          rowX,
+          rowY,
+          cells,
+          next,
+          shares,
+          many,
+        );
+        if (n === count) break;
+      }
+      const o = ((y - box.top) * count + n) * 4;
       const x = box.left + n;
       const i = cells[n];
       const i1 = next[n];
@@ -283,20 +420,17 @@ export function* readSteps(
         let r = 0;
         let g = 0;
         let b = 0;
-        let whole = solid;
-        if (!whole) {
-          whole = true;
-          for (let row = 0; row < 4; row++) {
-            const a = k + row * stride + 3;
-            if (
-              data[a] !== 255 ||
-              data[a + 4] !== 255 ||
-              data[a + 8] !== 255 ||
-              data[a + 12] !== 255
-            ) {
-              whole = false;
-              break;
-            }
+        let whole = true;
+        for (let row = 0; row < 4; row++) {
+          const a = k + row * stride + 3;
+          if (
+            data[a] !== 255 ||
+            data[a + 4] !== 255 ||
+            data[a + 8] !== 255 ||
+            data[a + 12] !== 255
+          ) {
+            whole = false;
+            break;
           }
         }
         for (let row = 0; whole && row < 4; row++, k += stride) {

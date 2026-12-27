@@ -1,7 +1,7 @@
 import { fieldBounds, type LiquifyField } from '../warp/field';
 import type { ReadBox, ReadBy } from '../warp/read';
 import { readFrom, readSteps } from '../warp/read';
-import { taken } from './breath';
+import { breath, taken } from './breath';
 import { createCanvas } from './canvas';
 import { filesBeside, readOnFiles } from './files';
 
@@ -29,8 +29,17 @@ export async function bent(
     check();
     return true;
   };
+  /** Room for what else is asked, between pieces that each take long. */
+  const rests = async () => {
+    await breath();
+    check();
+  };
+  await rests();
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(input, 0, 0);
+  // It is drawn as it is first read: not with the first band as well.
+  context.getImageData(0, 0, 1, 1);
+  await rests();
   const inclusive = fieldBounds(field, width, height);
   const region: ReadBox = {
     left: inclusive.left,
@@ -56,7 +65,7 @@ export async function bent(
       from.right - from.left,
       from.bottom - from.top,
     );
-    live();
+    await rests();
     jobs.push({
       band,
       part: {
@@ -89,7 +98,7 @@ export async function bent(
   }
   for (const [i, each] of asked.entries()) {
     const data = await each;
-    live();
+    await rests();
     put(handed[i].band, data);
   }
   return canvas;

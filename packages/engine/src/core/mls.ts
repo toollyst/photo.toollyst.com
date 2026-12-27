@@ -9,6 +9,9 @@
 
 export type PuppetMode = 'rigid' | 'normal' | 'distort';
 
+/** The weights of a point's pins, written over by the next. */
+let weights = new Float64Array(64);
+
 /**
  * Where `v` goes as points `p` go to `q`, by moving least squares with
  * weights 1/d^(2·reach). (Taken back, `p` where pins are and `q` where they
@@ -26,7 +29,8 @@ export function pinnedPoint(
   let py = 0;
   let qx = 0;
   let qy = 0;
-  const w = new Float64Array(p.length);
+  if (weights.length < p.length) weights = new Float64Array(p.length * 2);
+  const w = weights;
   for (let i = 0; i < p.length; i++) {
     const d2 = (p[i][0] - v[0]) ** 2 + (p[i][1] - v[1]) ** 2;
     if (d2 < 1e-12) return [q[i][0], q[i][1]];

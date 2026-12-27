@@ -36,6 +36,8 @@ let seen = 0;
 const sheet = new OffscreenCanvas(1, 1).getContext('2d');
 let view: LiveView | null = null;
 const desk = new OffscreenCanvas(1, 1).getContext('2d');
+/** What is worked out coarsely, before it goes on the desk. */
+const few = new OffscreenCanvas(1, 1).getContext('2d');
 /** How long one pixel took of late, the nearest read, in ms. */
 let cost = 25e-6;
 /** Drawn as the hand went on, coarser than it is: finer once it rests. */
@@ -91,34 +93,53 @@ const evenly = (pixels: number) => {
   return Math.abs(pixels - near) < 1e-3 ? near : pixels;
 };
 
-/** What of the screen a box of the sheet is on, as the stage itself would show it. */
-function shown(box: ReadBox, rough: boolean): WarpDrawn | null {
+/**
+ * What of the screen a box of the sheet is on, as the stage itself would
+ * show it: out of the sheet, or while it moves out of `coarse`, that box of
+ * it with fewer pixels.
+ */
+function shown(
+  box: ReadBox,
+  coarse?: { canvas: OffscreenCanvas; every: number },
+): WarpDrawn | null {
   const { view: on } = live;
   if (!on || !view || !sheet || !desk) return null;
   const kx = view.scaleX / on.scaleX;
   const ky = view.scaleY / on.scaleY;
   const x = view.left - on.left * kx;
   const y = view.top - on.top * ky;
+  const round = coarse ? 0 : ROUND;
   const part = {
-    left: Math.max(0, Math.floor(x + box.left * kx) - ROUND),
-    top: Math.max(0, Math.floor(y + box.top * ky) - ROUND),
-    right: Math.min(view.width, Math.ceil(x + box.right * kx) + ROUND),
-    bottom: Math.min(view.height, Math.ceil(y + box.bottom * ky) + ROUND),
+    left: Math.max(0, Math.floor(x + box.left * kx) - round),
+    top: Math.max(0, Math.floor(y + box.top * ky) - round),
+    right: Math.min(view.width, Math.ceil(x + box.right * kx) + round),
+    bottom: Math.min(view.height, Math.ceil(y + box.bottom * ky) + round),
   };
   if (part.right <= part.left || part.bottom <= part.top) return null;
   desk.canvas.width = part.right - part.left;
   desk.canvas.height = part.bottom - part.top;
-  desk.imageSmoothingEnabled = kx < SQUARES;
-  desk.imageSmoothingQuality = rough ? 'low' : 'high';
-  desk.drawImage(
-    sheet.canvas,
-    evenly(x) - part.left,
-    evenly(y) - part.top,
-    evenly(on.width * kx),
-    evenly(on.height * ky),
-  );
+  desk.imageSmoothingEnabled = coarse !== undefined || kx < SQUARES;
+  desk.imageSmoothingQuality = coarse ? 'low' : 'high';
+  if (coarse) {
+    const { canvas, every } = coarse;
+    desk.drawImage(
+      canvas,
+      x + box.left * kx - part.left,
+      y + box.top * ky - part.top,
+      canvas.width * every * kx,
+      canvas.height * every * ky,
+    );
+  } else {
+    desk.drawImage(
+      sheet.canvas,
+      evenly(x) - part.left,
+      evenly(y) - part.top,
+      evenly(on.width * kx),
+      evenly(on.height * ky),
+    );
+  }
   const picture = desk.canvas.transferToImageBitmap();
-  return { seen, box: part, every: 1, picture };
+  return { seen, box: part, every: coarse?.every ?? 1, picture };
 }
 
 function draw(box: ReadBox, moving: boolean): WarpDrawn | null {
@@ -132,34 +153,21 @@ function draw(box: ReadBox, moving: boolean): WarpDrawn | null {
   }
   const from = performance.now();
   const made = live.pixels(box, every);
-  if (!made || !sheet || !desk) return null;
+  if (!made || !sheet || !few) return null;
   const read = count / every ** 2;
   const each = (performance.now() - from) / read / (every === 1 ? READS : 1);
   if (read > 5000) cost = cost * 0.7 + each * 0.3;
-  if (every > 1) rough = live.joined(box, rough);
-  else if (!moving) rough = null;
   const pixels = new ImageData(made.data, made.width, made.height);
-  if (every === 1) sheet.putImageData(pixels, box.left, box.top);
-  else {
-    desk.canvas.width = made.width;
-    desk.canvas.height = made.height;
-    desk.putImageData(pixels, 0, 0);
-    const [width, height] = [box.right - box.left, box.bottom - box.top];
-    sheet.clearRect(box.left, box.top, width, height);
-    sheet.drawImage(
-      desk.canvas,
-      0,
-      0,
-      width / every,
-      height / every,
-      box.left,
-      box.top,
-      width,
-      height,
-    );
+  if (every === 1) {
+    if (!moving) rough = null;
+    sheet.putImageData(pixels, box.left, box.top);
+    return shown(box);
   }
-  const drawn = shown(box, every > 1);
-  return drawn && { ...drawn, every };
+  rough = live.joined(box, rough);
+  few.canvas.width = made.width;
+  few.canvas.height = made.height;
+  few.putImageData(pixels, 0, 0);
+  return shown(box, { canvas: few.canvas, every });
 }
 
 /** What is held where it is, seen through its color; undefined when the window has it as it is. */

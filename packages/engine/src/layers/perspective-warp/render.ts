@@ -1,10 +1,11 @@
 import {
   perspectiveWarpMap,
-  planesField,
+  planesSteps,
   warpPlanes,
 } from '../../filters/perspective-warp';
 import { remapPixels } from '../../filters/wide-angle';
 import { bent } from '../../render/bent';
+import { taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { perspectiveWarp } from './spec';
@@ -12,11 +13,14 @@ import type { perspectiveWarp } from './spec';
 /** The picture under the layer, each plane's part where its corners went. */
 export const renderPerspectiveWarp: LayerRenderer<
   typeof perspectiveWarp.props
-> = (input, props, { check }) => {
+> = async (input, props, { check }) => {
   const { width, height } = input;
   const planes = warpPlanes(props.planes, props.warped, width, height);
   if (props.sharp) {
-    const field = planesField(planes, width, height);
+    const field = await taken(planesSteps(planes, width, height), () => {
+      check();
+      return true;
+    });
     return field
       ? bent(input, field, { sharp: true, clear: true }, check)
       : input;

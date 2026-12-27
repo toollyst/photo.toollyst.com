@@ -39,7 +39,7 @@ const STEP = 4;
  * The field of a smooth displacement (`at`: how far the spot at a point,
  * in px of an image of `width` × `height`, reads from, in px) within
  * `bounds` (px), zero elsewhere. Smooth (its narrowest part spans dozens of
- * cells), so it is worked out every `step` cells and filled in between. Null
+ * cells), so it is worked out every few cells and filled in between. Null
  * when the bounds miss the image.
  */
 export function smoothField(
@@ -47,11 +47,17 @@ export function smoothField(
   height: number,
   bounds: { left: number; top: number; right: number; bottom: number },
   at: (q: { x: number; y: number }) => { x: number; y: number },
-  step = STEP,
-  /** Places (px) it turns sharply at: worked out at every cell round them, and right there what it is there. */
-  sharply: readonly { x: number; y: number }[] = [],
+  {
+    side,
+    sharply = [],
+  }: {
+    side?: number;
+    /** Places (px) it turns sharply at: worked out at every cell round them, and right there what it is there. */
+    sharply?: readonly { x: number; y: number }[];
+  } = {},
 ): LiquifyField | null {
-  const size = fieldSize(width, height);
+  const step = STEP;
+  const size = fieldSize(width, height, side);
   const kx = size.width / width;
   const ky = size.height / height;
   const dx = new Float32Array(size.width * size.height);
@@ -74,21 +80,26 @@ export function smoothField(
       gy[j * columns + i] = d.y * ky;
     }
   }
+  // Where each column falls between the spots.
+  const spots = Array.from({ length: right - left + 1 }, (_, i) => {
+    const i0 = Math.min(columns - 1, Math.floor(i / step));
+    return { i0, i1: Math.min(columns - 1, i0 + 1), u: i / step - i0 };
+  });
   for (let y = top; y <= bottom; y++) {
     const fy = (y - top) / step;
     const j0 = Math.min(rows - 1, Math.floor(fy));
-    const j1 = Math.min(rows - 1, j0 + 1);
     const v = fy - j0;
-    for (let x = left; x <= right; x++) {
-      const fx = (x - left) / step;
-      const i0 = Math.min(columns - 1, Math.floor(fx));
-      const i1 = Math.min(columns - 1, i0 + 1);
-      const u = fx - i0;
-      const mix = (g: Float32Array) =>
-        (g[j0 * columns + i0] * (1 - u) + g[j0 * columns + i1] * u) * (1 - v) +
-        (g[j1 * columns + i0] * (1 - u) + g[j1 * columns + i1] * u) * v;
-      dx[y * size.width + x] = mix(gx);
-      dy[y * size.width + x] = mix(gy);
+    const above = j0 * columns;
+    const below = Math.min(rows - 1, j0 + 1) * columns;
+    let o = y * size.width + left;
+    for (const { i0, i1, u } of spots) {
+      dx[o] =
+        (gx[above + i0] * (1 - u) + gx[above + i1] * u) * (1 - v) +
+        (gx[below + i0] * (1 - u) + gx[below + i1] * u) * v;
+      dy[o] =
+        (gy[above + i0] * (1 - u) + gy[above + i1] * u) * (1 - v) +
+        (gy[below + i0] * (1 - u) + gy[below + i1] * u) * v;
+      o++;
     }
   }
   for (const each of sharply) {

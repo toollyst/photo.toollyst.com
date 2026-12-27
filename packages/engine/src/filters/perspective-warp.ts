@@ -1,5 +1,5 @@
-import { pinnedPoint } from '../core/mls';
 import type { Stroke } from '../core/types';
+import { finish, type Steps } from '../selection/edging/plane';
 import { applyH, fitHomography, type Homography } from '../stack/homography';
 import { fieldSize, type LiquifyField } from '../warp/field';
 
@@ -80,6 +80,21 @@ export function quadRowCounts(
     counts[i] = Math.max(0, Math.min(width, Math.ceil(at - 0.5)));
   }
   return counts;
+}
+
+/** From where to where a quad with no dents has a row of places at `y`: none when they are the same. */
+function rowOf(quad: Quad, y: number): [number, number] {
+  let from = Number.POSITIVE_INFINITY;
+  let to = Number.NEGATIVE_INFINITY;
+  for (let i = 0, j = 3; i < 4; j = i++) {
+    const [xi, yi] = quad[i];
+    const [xj, yj] = quad[j];
+    if (yi > y === yj > y) continue;
+    const x = ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+    from = Math.min(from, x);
+    to = Math.max(to, x);
+  }
+  return from < to ? [from, to] : [0, 0];
 }
 
 /** How far a point is from a quad's edges. */
@@ -183,10 +198,73 @@ const near = (a: Point, b: Point) =>
 
 /** Places on an edge what is past the planes is told by. */
 const BESIDE = 32;
-/** How fast what is past them forgets those farther off. */
-const POWER = 2;
-/** Cells between the places past the planes it is worked out at. */
+/** Cells between the places it is worked out at. */
 const STEP = 4;
+
+/**
+ * Where a place goes as many others do (`p` to `q`, x and y in turn), by
+ * moving least squares: the affine map that fits them best, each counting
+ * by 1/d⁴. `pinnedPoint` for hundreds of places, told in one go.
+ */
+function goneWith(
+  p: Float64Array,
+  q: Float64Array,
+  x: number,
+  y: number,
+): Point {
+  // Each on its own: taken out of arrays, these take seven times as long.
+  let sw = 0;
+  let sx = 0;
+  let sy = 0;
+  let su = 0;
+  let sv = 0;
+  let xx = 0;
+  let xy = 0;
+  let yy = 0;
+  let xu = 0;
+  let xv = 0;
+  let yu = 0;
+  let yv = 0;
+  for (let i = 0; i < p.length; i += 2) {
+    const a = p[i] - x;
+    const b = p[i + 1] - y;
+    const d = a * a + b * b;
+    if (d < 1e-6) return [q[i], q[i + 1]];
+    const w = 1 / (d * d);
+    const u = q[i] - x;
+    const v = q[i + 1] - y;
+    const wa = w * a;
+    const wb = w * b;
+    sw += w;
+    sx += wa;
+    sy += wb;
+    su += w * u;
+    sv += w * v;
+    xx += wa * a;
+    xy += wa * b;
+    yy += wb * b;
+    xu += wa * u;
+    xv += wa * v;
+    yu += wb * u;
+    yv += wb * v;
+  }
+  const mx = sx / sw;
+  const my = sy / sw;
+  const mu = su / sw;
+  const mv = sv / sw;
+  const a = xx - mx * sx;
+  const b = xy - mx * sy;
+  const c = yy - my * sy;
+  const det = a * c - b * b;
+  const au = xu - mx * su;
+  const bu = yu - my * su;
+  const av = xv - mx * sv;
+  const bv = yv - my * sv;
+  // From the middle of them to the place, through the map.
+  const across = (c * -mx + b * my) / det;
+  const down = (b * mx - a * my) / det;
+  return [x + mu + au * across + bu * down, y + mv + av * across + bv * down];
+}
 
 /**
  * Where a place in the result reads the picture when the planes meet as one
@@ -266,48 +344,65 @@ export function joinedPlanes(planes: readonly WarpPlane[]) {
       }
     }
   }
+  const [to, from] = [new Float64Array(p.flat()), new Float64Array(q.flat())];
   /** Which wall a place is on; −1 when it is past them all. */
   const wallAt = (x: number, y: number) =>
     walls.findIndex(({ to }) => insideQuad(to, x, y));
   const at = (x: number, y: number, wall = wallAt(x, y)): Point =>
-    wall < 0 ? pinnedPoint([x, y], p, q, 'distort', POWER) : on(wall, x, y);
-  return { wallAt, at };
+    wall < 0 ? goneWith(to, from, x, y) : on(wall, x, y);
+  return { walls, at };
 }
 
-/** The field `joinedPlanes` makes on a `width` × `height` picture. */
-export function planesField(
+/**
+ * The field `joinedPlanes` makes on a `width` × `height` picture, a few rows
+ * at a time. On one wall, and past them all, it is smooth: worked out every
+ * few cells and filled in between; at every cell where two of them meet.
+ */
+export function* planesSteps(
   planes: readonly WarpPlane[],
   width: number,
   height: number,
-  step = STEP,
-): LiquifyField | null {
+  side?: number,
+): Steps<LiquifyField | null> {
   const joined = joinedPlanes(planes);
   if (!joined) return null;
-  const { width: fw, height: fh } = fieldSize(width, height);
+  const { width: fw, height: fh } = fieldSize(width, height, side);
   const [kx, ky] = [fw / width, fh / height];
   const dx = new Float32Array(fw * fh);
   const dy = new Float32Array(fw * fh);
-  const made = new Uint8Array(fw * fh);
-  const put = (x: number, y: number, wall: number) => {
-    if (made[y * fw + x]) return;
-    made[y * fw + x] = 1;
+  /** How far the place at a cell reads from, in cells. */
+  const by = (x: number, y: number, wall: number): Point => {
     const [px, py] = [(x + 0.5) / kx, (y + 0.5) / ky];
     const [sx, sy] = joined.at(px, py, wall);
-    dx[y * fw + x] = (sx - px) * kx;
-    dy[y * fw + x] = (sy - py) * ky;
+    return [(sx - px) * kx, (sy - py) * ky];
   };
-  const walls = new Int8Array(fw * fh);
-  for (let y = 0; y < fh; y++) {
-    for (let x = 0; x < fw; x++) {
-      walls[y * fw + x] = joined.wallAt((x + 0.5) / kx, (y + 0.5) / ky);
+  // Which wall each cell is on: a wall has one run of cells in each row.
+  const walls = new Int8Array(fw * fh).fill(-1);
+  for (const [wall, { to }] of [...joined.walls.entries()].reverse()) {
+    for (let y = 0; y < fh; y++) {
+      const [from, end] = rowOf(to, (y + 0.5) / ky);
+      if (from >= end) continue;
+      walls.fill(
+        wall,
+        y * fw + Math.min(fw, Math.max(0, Math.ceil(from * kx - 0.5))),
+        y * fw + Math.min(fw, Math.max(0, Math.ceil(end * kx - 0.5))),
+      );
     }
   }
-  // On one wall, and past them all, it is smooth: worked out every few
-  // cells and filled in between; at every cell where two of them meet.
-  for (let top = 0; top < fh - 1; top += step) {
-    const bottom = Math.min(fh - 1, top + step);
-    for (let left = 0; left < fw - 1; left += step) {
-      const right = Math.min(fw - 1, left + step);
+  /** One that several of them have for a corner is told once. */
+  const known = new Map<number, Point>();
+  const corner = (x: number, y: number, wall: number): Point => {
+    const key = y * fw + x;
+    const was = known.get(key);
+    if (was) return was;
+    const now = by(x, y, wall);
+    known.set(key, now);
+    return now;
+  };
+  for (let top = 0; top < fh; top += STEP) {
+    const bottom = Math.min(fh - 1, top + STEP);
+    for (let left = 0; left < fw; left += STEP) {
+      const right = Math.min(fw - 1, left + STEP);
       const wall = walls[top * fw + left];
       let one = true;
       for (let y = top; one && y <= bottom; y++) {
@@ -316,32 +411,41 @@ export function planesField(
         }
       }
       if (!one) {
-        for (let y = top; y <= bottom; y++) {
-          for (let x = left; x <= right; x++) {
-            put(x, y, walls[y * fw + x]);
+        for (let y = top; y < Math.min(fh, top + STEP); y++) {
+          for (let x = left; x < Math.min(fw, left + STEP); x++) {
+            const o = y * fw + x;
+            [dx[o], dy[o]] = by(x, y, walls[o]);
           }
         }
         continue;
       }
-      put(left, top, wall);
-      put(right, top, wall);
-      put(left, bottom, wall);
-      put(right, bottom, wall);
-      const [a, b] = [top * fw, bottom * fw];
-      for (const plane of [dx, dy]) {
-        const [e, f] = [plane[a + left], plane[a + right]];
-        const [g, h] = [plane[b + left], plane[b + right]];
-        for (let y = top; y <= bottom; y++) {
-          const v = (y - top) / (bottom - top);
-          for (let x = left; x <= right; x++) {
-            if (made[y * fw + x]) continue;
-            const u = (x - left) / (right - left);
-            plane[y * fw + x] =
-              (e * (1 - u) + f * u) * (1 - v) + (g * (1 - u) + h * u) * v;
-          }
+      const e = corner(left, top, wall);
+      const f = corner(right, top, wall);
+      const g = corner(left, bottom, wall);
+      const h = corner(right, bottom, wall);
+      for (let y = top; y < Math.min(fh, top + STEP); y++) {
+        const v = (y - top) / Math.max(1, bottom - top);
+        for (let x = left; x < Math.min(fw, left + STEP); x++) {
+          const o = y * fw + x;
+          const u = (x - left) / Math.max(1, right - left);
+          dx[o] =
+            (e[0] * (1 - u) + f[0] * u) * (1 - v) +
+            (g[0] * (1 - u) + h[0] * u) * v;
+          dy[o] =
+            (e[1] * (1 - u) + f[1] * u) * (1 - v) +
+            (g[1] * (1 - u) + h[1] * u) * v;
         }
       }
     }
+    yield;
   }
   return { width: fw, height: fh, dx, dy, touched: [0, 0, fw - 1, fh - 1] };
 }
+
+/** The same, in one go. */
+export const planesField = (
+  planes: readonly WarpPlane[],
+  width: number,
+  height: number,
+  side?: number,
+) => finish(planesSteps(planes, width, height, side));

@@ -1,5 +1,6 @@
-import type { LiquifyMode, Stroke } from '../core/types';
-import { FIELD_SIDE, fieldSize, type LiquifyField, readCells } from './field';
+import type { LiquifyMode, Size, Stroke } from '../core/types';
+import { finish, type Steps } from '../selection/edging/plane';
+import { FIELD_SIDE, fieldSize, type LiquifyField } from './field';
 
 /*
  * Liquify's brushes: strokes that move the picture instead of painting on
@@ -14,6 +15,11 @@ import { FIELD_SIDE, fieldSize, type LiquifyField, readCells } from './field';
  *
  * A stroke can be gone on with as the hand draws it (`goOn`): each part laid
  * once, the end of it, which a longer stroke doesn't have, taken back first.
+ *
+ * The field is as fine as the finest brush so far needs, and made finer as
+ * one comes that needs more: what was laid stays as it is. A large soft brush
+ * takes a coarse one, which costs a quarter; a small one after it costs
+ * itself alone.
  */
 
 /** Strength 1–100 as a share of the most a dab moves things. */
@@ -25,7 +31,10 @@ const SMOOTH = 0.5;
 const ROUND = 0.4;
 /** A brush is this many cells from its middle to its edge at least, on a finer field if it takes one. */
 const FINE = 4;
-const FINEST = 4;
+const FINEST = 4 * FIELD_SIDE;
+/** The coarsest field, for brushes that fade over this many of its cells. */
+const COARSEST = FIELD_SIDE / 2;
+const FADES = 40;
 /** What is brought back to so near where it was is there, in cells. */
 const THERE = 0.004;
 
@@ -45,6 +54,15 @@ const HOLDS: ReadonlySet<LiquifyMode> = new Set([
   'restore',
   'smooth',
 ]);
+
+/** Those that gather as they go on: so much of a dab for each time a press held is told again, or a nose is gone in half a second. */
+const GATHERS: ReadonlySet<LiquifyMode> = new Set([
+  'bloat',
+  'pucker',
+  'twirl',
+  'untwirl',
+]);
+const HELD = 0.4;
 
 /** Modes that move nothing: they say what is held where it is. */
 export const HOLDING: ReadonlySet<LiquifyMode> = new Set([
@@ -73,22 +91,16 @@ type Laid = {
 
 type Box = readonly [left: number, top: number, right: number, bottom: number];
 
-/** The longer side of the field strokes are laid on: finer for a small brush. The strokes alone say it, so a copy of the photo has the same. */
-export function sideFor(
-  strokes: readonly Pick<Stroke, 'size'>[],
-  width: number,
-  height: number,
-  { sharp }: BrushRules,
-): number {
-  if (!sharp) return FIELD_SIDE;
-  const size = fieldSize(width, height);
-  const short = Math.min(size.width, size.height);
-  let least = Number.POSITIVE_INFINITY;
-  for (const each of strokes) least = Math.min(least, each.size);
-  const cells = ((least / 100) * short) / 2;
-  let times = 1;
-  while (times < FINEST && cells * times < FINE) times *= 2;
-  return FIELD_SIDE * times;
+/** The longer side of the field a stroke takes. The stroke alone says it, so a copy of the photo has the same. */
+function sideFor(stroke: Stroke, { width, height }: Size): number {
+  const fades = Math.min(100, stroke.soft ?? 100) / 100;
+  const short = Math.min(width, height) / Math.max(width, height);
+  /** From its middle to its edge, on a field of this side. */
+  const cells = (side: number) => ((stroke.size / 100) * short * side) / 2;
+  if (cells(COARSEST) * fades >= FADES) return COARSEST;
+  let side = FIELD_SIDE;
+  while (side < FINEST && cells(side) < FINE) side *= 2;
+  return side;
 }
 
 /** What strokes laid so far made: a field and the cells held in place. */
@@ -105,9 +117,14 @@ export const copyOf = (bent: Bent): Bent => ({
   touched: [...bent.touched],
 });
 
-/** A field nothing has touched. */
-export function untouched(width: number, height: number, side: number): Bent {
-  const size = fieldSize(width, height, side);
+/** The field of a picture nothing has touched. */
+export function untouched(
+  width: number,
+  height: number,
+  { sharp }: BrushRules = {},
+): Bent {
+  // Older layers have one side for all.
+  const size = fieldSize(width, height, sharp ? COARSEST : FIELD_SIDE);
   const cells = size.width * size.height;
   return {
     ...size,
@@ -118,18 +135,80 @@ export function untouched(width: number, height: number, side: number): Bent {
   };
 }
 
+/** `plane` on a field of another size, its numbers `by` times as much. */
+function onSize(plane: Float32Array, from: Size, to: Size, by: number) {
+  const { width, height } = to;
+  const out = new Float32Array(width * height);
+  const kx = from.width / width;
+  const ky = from.height / height;
+  for (let y = 0; y < height; y++) {
+    const fy = Math.min(from.height - 1, Math.max(0, (y + 0.5) * ky - 0.5));
+    const y0 = Math.floor(fy);
+    const v = fy - y0;
+    const above = y0 * from.width;
+    const below = Math.min(from.height - 1, y0 + 1) * from.width;
+    for (let x = 0; x < width; x++) {
+      const fx = Math.min(from.width - 1, Math.max(0, (x + 0.5) * kx - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(from.width - 1, x0 + 1);
+      const u = fx - x0;
+      out[y * width + x] =
+        ((plane[above + x0] * (1 - u) + plane[above + x1] * u) * (1 - v) +
+          (plane[below + x0] * (1 - u) + plane[below + x1] * u) * v) *
+        by;
+    }
+  }
+  return out;
+}
+
 export class FieldBrush {
+  /** What the field held before a dab: written over by the next. */
+  private was = [new Float32Array(0), new Float32Array(0)];
   /** The cells the dabs since `takeChanged` may have changed. */
   private changed: [number, number, number, number] | null = null;
 
+  /** `size`: the picture's own. `bent` is laid on, and made finer, as it is. */
   constructor(
     readonly bent: Bent,
+    private readonly size: Size,
     private readonly rules: BrushRules = {},
   ) {}
+
+  /** Makes the field as fine as a stroke takes it. */
+  private grow(stroke: Stroke) {
+    const { bent, size } = this;
+    const side = sideFor(stroke, size);
+    if (!this.rules.sharp || side <= Math.max(bent.width, bent.height)) return;
+    const was = { ...bent };
+    const now = fieldSize(size.width, size.height, side);
+    const kx = now.width / was.width;
+    const ky = now.height / was.height;
+    const cells = now.width * now.height;
+    const moved = was.touched[2] >= 0;
+    const box = ([left, top, right, bottom]: Box) =>
+      [
+        Math.max(0, Math.floor((left - 0.5) * kx)),
+        Math.max(0, Math.floor((top - 0.5) * ky)),
+        Math.min(now.width - 1, Math.ceil((right + 1.5) * kx)),
+        Math.min(now.height - 1, Math.ceil((bottom + 1.5) * ky)),
+      ] as [number, number, number, number];
+    Object.assign(bent, now, {
+      dx: moved ? onSize(was.dx, was, now, kx) : new Float32Array(cells),
+      dy: moved ? onSize(was.dy, was, now, ky) : new Float32Array(cells),
+      held: was.held && onSize(was.held, was, now, 1),
+      touched: moved ? box(was.touched) : [now.width, now.height, -1, -1],
+    });
+    this.changed &&= box(this.changed);
+  }
 
   /** Lays a whole stroke. */
   lay(stroke: Stroke) {
     this.goOn(stroke, null);
+  }
+
+  /** The same, a dab at a time. */
+  laying(stroke: Stroke): Steps<unknown> {
+    return this.steps(stroke, null);
   }
 
   /** The box of cells changed since this was asked last; null when none was. */
@@ -144,6 +223,11 @@ export class FieldBrush {
    * is laid now: the same field as the whole stroke laid at once.
    */
   goOn(stroke: Stroke, laid: Laid | null): Laid {
+    return finish(this.steps(stroke, laid));
+  }
+
+  private *steps(stroke: Stroke, laid: Laid | null): Steps<Laid> {
+    if (!laid) this.grow(stroke);
     const { width: fw, height: fh } = this.bent;
     const mode = stroke.mode ?? 'push';
     const short = Math.min(fw, fh);
@@ -169,15 +253,15 @@ export class FieldBrush {
           since: 0,
           before: null,
         };
-    /** A dab at (x, y), `by` of the way from the point before to `at`. */
-    const dab = (x: number, y: number, at: number, by: number) => {
+    /** A dab at (x, y), `by` of the way from the point before to `at`; `share` of its strength. */
+    const dab = (x: number, y: number, at: number, by: number, share = 1) => {
       const p = press ? pressed(at - 1) * (1 - by) + pressed(at) * by : 1;
       this.dab(
         x,
         y,
         pressureSize ? Math.max(0.5, full * p) : full,
         mode,
-        pressureOpacity ? strength * p : strength,
+        (pressureOpacity ? strength * p : strength) * share,
         soft,
         x - now.x,
         y - now.y,
@@ -195,7 +279,8 @@ export class FieldBrush {
       const by = points[i + 1] * fh;
       const length = Math.hypot(bx - ax, by - ay);
       if (!length && sharp && HOLDS.has(mode)) {
-        dab(bx, by, now.points, 1);
+        dab(bx, by, now.points, 1, GATHERS.has(mode) ? HELD : 1);
+        yield;
         continue;
       }
       let at = spacing - now.since;
@@ -203,6 +288,7 @@ export class FieldBrush {
         const x = ax + ((bx - ax) * at) / length;
         const y = ay + ((by - ay) * at) / length;
         dab(x, y, now.points, at / length);
+        yield;
         at += spacing;
       }
       now.since = length - (at - spacing);
@@ -292,9 +378,10 @@ export class FieldBrush {
     /** How much of a dab is at a cell so far from its middle (squared, of its radius squared): all of it as far as it is hard. */
     const hard = 1 - soft;
     const share = (d2: number) => {
-      if (!hard) return (1 - d2) ** 2;
-      const past = (Math.sqrt(d2) - hard) / soft;
-      return past <= 0 ? 1 : (1 - past * past) ** 2;
+      const past = hard ? (Math.sqrt(d2) - hard) / soft : 0;
+      if (past < 0) return 1;
+      const left = 1 - (hard ? past * past : d2);
+      return left * left;
     };
     const r2 = radius * radius;
     if (HOLDING.has(mode)) {
@@ -334,8 +421,10 @@ export class FieldBrush {
     const st = Math.max(0, top - pad);
     const sw = Math.min(fw - 1, right + pad) - sl + 1;
     const sh = Math.min(fh - 1, bottom + pad) - st + 1;
-    const ox = new Float32Array(sw * sh);
-    const oy = new Float32Array(sw * sh);
+    if (this.was[0].length < sw * sh) {
+      this.was = [new Float32Array(sw * sh), new Float32Array(sw * sh)];
+    }
+    const [ox, oy] = this.was;
     if (mode !== 'restore') {
       for (let y = 0; y < sh; y++) {
         const from = (st + y) * fw + sl;
@@ -359,9 +448,14 @@ export class FieldBrush {
     for (let y = top; y <= bottom; y++) {
       const py = y + 0.5;
       const nearY = pinned ? near(py, fh) : 1;
-      for (let x = left; x <= right; x++) {
+      const ry = py - cy;
+      const across = Math.sqrt(Math.max(0, r2 - ry * ry)) + 1;
+      const first = Math.max(left, Math.floor(cx - across));
+      const last = Math.min(right, Math.ceil(cx + across));
+      for (let x = first; x <= last; x++) {
         const px = x + 0.5;
-        const d2 = (px - cx) ** 2 + (py - cy) ** 2;
+        const rx = px - cx;
+        const d2 = rx * rx + ry * ry;
         if (d2 >= r2) continue;
         const index = y * fw + x;
         const free = held ? 1 - held[index] : 1;
@@ -403,13 +497,11 @@ export class FieldBrush {
           sy = mx * f * k;
         } else if (mode === 'bloat' || mode === 'pucker') {
           const s = (mode === 'bloat' ? 1 : -1) * f * k * BLOAT;
-          sx = (px - cx) * s;
-          sy = (py - cy) * s;
+          sx = rx * s;
+          sy = ry * s;
         } else {
           // Twirl: read from a little way back round the middle.
           const angle = (mode === 'twirl' ? -1 : 1) * f * k * TWIRL;
-          const rx = px - cx;
-          const ry = py - cy;
           sx = px - (cx + rx * Math.cos(angle) - ry * Math.sin(angle));
           sy = py - (cy + rx * Math.sin(angle) + ry * Math.cos(angle));
         }
@@ -418,10 +510,25 @@ export class FieldBrush {
           sy *= nearY;
         }
         if (!sx && !sy) continue;
-        const qx = px - sx - sl;
-        const qy = py - sy - st;
-        dx[index] = readCells(ox, sw, sh, qx, qy) - sx;
-        dy[index] = readCells(oy, sw, sh, qx, qy) - sy;
+        // `readCells` of both, where they are read from told once.
+        const fx = Math.min(sw - 1, Math.max(0, px - sx - sl - 0.5));
+        const fy = Math.min(sh - 1, Math.max(0, py - sy - st - 0.5));
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const u = fx - x0;
+        const v = fy - y0;
+        const a = y0 * sw + x0;
+        const b = x0 < sw - 1 ? a + 1 : a;
+        const c = y0 < sh - 1 ? a + sw : a;
+        const d = c + b - a;
+        dx[index] =
+          (ox[a] * (1 - u) + ox[b] * u) * (1 - v) +
+          (ox[c] * (1 - u) + ox[d] * u) * v -
+          sx;
+        dy[index] =
+          (oy[a] * (1 - u) + oy[b] * u) * (1 - v) +
+          (oy[c] * (1 - u) + oy[d] * u) * v -
+          sy;
         moved = true;
       }
     }

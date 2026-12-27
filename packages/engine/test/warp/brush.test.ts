@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { LiquifyMode, Stroke } from '../../src/core/types';
-import {
-  type BrushRules,
-  FieldBrush,
-  sideFor,
-  untouched,
-} from '../../src/warp/brush';
+import { type BrushRules, FieldBrush, untouched } from '../../src/warp/brush';
 import { readCells } from '../../src/warp/field';
 
 const [W, H] = [6000, 4000];
@@ -26,8 +21,8 @@ const stroke = (
 const NOW: BrushRules = { sharp: true };
 
 function laid(strokes: readonly Stroke[], rules = NOW) {
-  const bent = untouched(W, H, sideFor(strokes, W, H, rules));
-  const brush = new FieldBrush(bent, rules);
+  const bent = untouched(W, H, rules);
+  const brush = new FieldBrush(bent, { width: W, height: H }, rules);
   for (const each of strokes) brush.lay(each);
   /** How far the place (0–1) reads from, in the photo's pixels. */
   const at = (x: number, y: number) => {
@@ -77,7 +72,7 @@ describe('liquify’s brushes', () => {
     const [longer] = held(6, 'bloat');
     // Swollen, a place shows what is nearer the middle.
     expect(once).toBeLessThan(-2);
-    expect(longer).toBeLessThan(once * 3);
+    expect(longer).toBeLessThan(once * 2);
     expect(held(6, 'pucker')[0]).toBeGreaterThan(10);
     expect(held(6, 'twirl')[1]).toBeCloseTo(-held(6, 'untwirl')[1], 0);
     expect(Math.abs(held(6, 'twirl')[1])).toBeGreaterThan(10);
@@ -195,11 +190,12 @@ describe('liquify’s brushes', () => {
     const one = stroke(line(0.5, 0.5, 0.5 + px / 4 / width, 0.5, 8), 'push', {
       size,
     });
-    const bent = untouched(width, height, sideFor([one], width, height, NOW));
-    new FieldBrush(bent, NOW).lay(one);
+    const bent = untouched(width, height, NOW);
+    new FieldBrush(bent, { width, height }, NOW).lay(one);
     // The same brush on a picture its field has 32 cells across it of.
-    const fine = untouched(px * 32, px * 32, 1024);
-    new FieldBrush(fine, NOW).lay({
+    const square = { width: px * 32, height: px * 32 };
+    const fine = untouched(square.width, square.height, NOW);
+    new FieldBrush(fine, square, NOW).lay({
       ...one,
       size: 100 / 32,
       points: line(0.5, 0.5, 0.5 + 1 / 128, 0.5, 8),
@@ -244,8 +240,8 @@ describe('liquify’s brushes', () => {
         0.4 + 0.05 * Math.sin(i / 5),
       ]).flat();
       const whole = laid([first, stroke(way, mode)]);
-      const bent = untouched(W, H, 1024);
-      const brush = new FieldBrush(bent, NOW);
+      const bent = untouched(W, H, NOW);
+      const brush = new FieldBrush(bent, { width: W, height: H }, NOW);
       brush.lay(first);
       let so: Parameters<FieldBrush['goOn']>[1] = null;
       for (const n of [1, 2, 7, 8, 30, 31, 60]) {
@@ -256,4 +252,32 @@ describe('liquify’s brushes', () => {
       expect(bent.held).toEqual(whole.bent.held);
     },
   );
+
+  test('a large soft brush on a coarse field moves as it does on a fine one, and a small one after it leaves that as it was', () => {
+    const large = [
+      stroke(line(0.4, 0.4, 0.5, 0.52), 'push', { size: 40 }),
+      stroke(line(0.55, 0.5, 0.55, 0.5, 6), 'twirl', { size: 60 }),
+    ];
+    // One that moves nothing, and has the field as fine as it gets.
+    const tiny = stroke([0.01, 0.01], 'restore', { size: 0.2 });
+    const coarse = laid(large);
+    const fine = laid([tiny, ...large]);
+    const after = laid([...large, tiny]);
+    expect([coarse, fine, after].map(({ bent }) => bent.width)).toEqual([
+      512, 4096, 4096,
+    ]);
+    const apart = (a: ReturnType<typeof laid>, b: ReturnType<typeof laid>) => {
+      let most = 0;
+      for (let x = 0.2; x < 0.9; x += 0.013) {
+        for (let y = 0.1; y < 0.9; y += 0.017) {
+          const [p, q] = [a.at(x, y), b.at(x, y)];
+          most = Math.max(most, Math.hypot(p[0] - q[0], p[1] - q[1]));
+        }
+      }
+      return most;
+    };
+    // In the photo's pixels, of 24 million: next to nothing of the 786 it goes at most.
+    expect(apart(coarse, fine)).toBeLessThan(3);
+    expect(apart(coarse, after)).toBeLessThan(0.5);
+  });
 });

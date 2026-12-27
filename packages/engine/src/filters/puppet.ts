@@ -98,12 +98,13 @@ export function puppetField(
   {
     reach = 1,
     sharp = false,
-    step,
+    side,
   }: {
     reach?: number;
     /** Worked out every few cells and filled in between: it is as smooth as it is far from bent in a few. */
     sharp?: boolean;
-    step?: number;
+    /** The field's longer side, in cells: fewer for as long as the pins move. */
+    side?: number;
   } = {},
 ): LiquifyField | null {
   const plan = puppetPlan(pins, width, height);
@@ -117,7 +118,7 @@ export function puppetField(
     };
     const whole = { left: 0, top: 0, right: width, bottom: height };
     const pinned = p.map(([x, y]) => ({ x: x * height, y: y * height }));
-    return smoothField(width, height, whole, at, step, pinned);
+    return smoothField(width, height, whole, at, { side, sharply: pinned });
   }
   const dx = new Float32Array(fw * fh);
   const dy = new Float32Array(fw * fh);
