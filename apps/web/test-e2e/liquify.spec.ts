@@ -315,7 +315,7 @@ test('how much of it is done is a slider that shows at once, and all of it goes 
     [340, 560],
   ]);
   await expect.poll(async () => (await strokesOf(page)).length).toBe(2);
-  await ui(page).column.locator('[data-liquify-undo]').click();
+  await ui(page).column.locator('[data-reshape-undo]').click();
   await expect.poll(async () => (await steps(page)).length).toBe(1);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await strokesOf(page)).length).toBe(2);

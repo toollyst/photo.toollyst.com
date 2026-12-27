@@ -93,12 +93,39 @@ async function measured(
   const work = await moves(page, from, by);
   const seen = await behind();
   await page.waitForTimeout(400);
-  const start = Date.now();
+  // Told in the page: a test asks once in a while.
+  const drawn = page.evaluate(
+    () =>
+      new Promise<{ seen: number; whole: number }>((done) => {
+        window.addEventListener(
+          'pointerup',
+          () => {
+            const from = performance.now();
+            let seen = 0;
+            const look = () => {
+              const over = document.querySelector<HTMLElement>(
+                'canvas[data-bent-over]',
+              );
+              const now = performance.now() - from;
+              if (
+                !seen &&
+                (!over || getComputedStyle(over).visibility === 'hidden')
+              )
+                seen = now;
+              const busy = document.querySelector('[aria-busy="true"]');
+              if (seen && !busy) done({ seen, whole: now });
+              else requestAnimationFrame(look);
+            };
+            requestAnimationFrame(look);
+          },
+          { once: true, capture: true },
+        );
+      }),
+  );
   await page.mouse.up();
-  await bentDrawn(page);
-  const whole = Date.now() - start;
+  const { seen: first, whole } = await drawn;
   console.log(
-    `S-31 ${name}: a move's work half ${work.half.toFixed(1)}, 95% ${work.most.toFixed(1)}, most ${work.worst.toFixed(1)} ms; behind the hand half ${seen.half.toFixed(0)}, 95% ${seen.most.toFixed(0)} ms (${seen.count}); drawn ${whole} ms after`,
+    `S-31 ${name}: a move's work half ${work.half.toFixed(1)}, 95% ${work.most.toFixed(1)}, most ${work.worst.toFixed(1)} ms; behind the hand half ${seen.half.toFixed(0)}, 95% ${seen.most.toFixed(0)} ms (${seen.count}); the photo itself seen ${first.toFixed(0)} ms after, in full ${whole.toFixed(0)}`,
   );
   return { work, seen, whole };
 }

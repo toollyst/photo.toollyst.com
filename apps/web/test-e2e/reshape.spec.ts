@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { steps } from './add-sheet';
 import { onScreen, photoBox, type XY } from './area-draw';
-import { expect, test, ui } from './fixtures';
+import { addLayer, box, call, openImage } from './engine/agent';
+import { callTool, expect, pixelPng, settle, test, ui } from './fixtures';
 import { undos } from './mask';
 import {
   BANDS,
@@ -13,7 +14,14 @@ import {
   seenAt,
   takeReshape,
 } from './reshape';
-import { mostApart, press, retouched, shownAt, stroke } from './retouch';
+import {
+  mostApart,
+  press,
+  retouched,
+  setLine,
+  shownAt,
+  stroke,
+} from './retouch';
 
 /*
  * Pins and planes by hand (docs/build/items/S-31.md): put, dragged, turned,
@@ -41,6 +49,27 @@ async function lineAt(page: Page, y: number) {
   );
   return on.length ? on.reduce((sum, x) => sum + x, 0) / on.length : null;
 }
+
+/** What a call of theirs leaves out. */
+const NO_AREA = {
+  photoId: null,
+  tolerance: null,
+  contiguous: null,
+  layerId: null,
+  range: null,
+  colors: null,
+  strokes: null,
+  channel: null,
+  mask: null,
+  people: null,
+};
+const NO_USE = {
+  photoId: null,
+  ids: null,
+  amount: null,
+  color: null,
+  refine: null,
+};
 
 test('three pins bend the photo as an elbow, those that hold stay, and each is one undo', async ({
   page,
@@ -191,7 +220,8 @@ test('two walls laid side by side meet, move together at their corner, and stand
   expect(isWhite(before[0])).toBe(true);
   await dragTo(page, [600, 150], [540, 110], { hold: true });
   await expect(bentOver(page)).toBeVisible();
-  await page.waitForTimeout(250);
+  // Coarser while the hand moves, and in full a moment after it rests.
+  await page.waitForTimeout(1000);
   const PLACES: XY[] = [
     [420, 420],
     [700, 420],
@@ -234,4 +264,113 @@ test('two walls laid side by side meet, move together at their corner, and stand
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await planes()).planes.length).toBe(1);
   expect((await steps(page)).length).toBe(2);
+});
+
+test('a thing cut out bends with its outline, in the hand as after', async ({
+  page,
+}) => {
+  await openBands(page);
+  const area = {
+    kind: 'rect',
+    how: 'replace',
+    xy: [0.4, 0.3, 0.2, 0.4],
+    ...NO_AREA,
+  };
+  await callTool(page, 'select_area', area, 'auto');
+  await callTool(page, 'selection', { ...NO_USE, action: 'new_layer' }, 'auto');
+  await callTool(page, 'selection', { ...NO_USE, action: 'deselect' }, 'auto');
+  const { layers } = (await call(page, 'get_photo', { detail: null })) as {
+    layers: { groupId?: string }[];
+  };
+  const id = layers.findLast(({ groupId }) => groupId)?.groupId;
+  const GREEN = [10, 200, 40];
+  await addLayer(page, 'layer:fill', { color: '#0ac828' });
+  await callTool(page, 'move', { photoId: null, id, direction: 'up' }, 'auto');
+  await call(page, 'select', { photoId: null, id, same: null });
+  await settle(page);
+  await takeReshape(page, 'pins');
+  for (const at of [
+    [600, 540],
+    [500, 540],
+    [600, 260],
+  ] as XY[]) {
+    await press(page, BANDS, at);
+  }
+  await dragTo(page, [600, 260], [800, 260], { hold: true });
+  await page.waitForTimeout(1000);
+  // The white line's end is out of where the outline was, and nothing is left there.
+  const PLACES: XY[] = [
+    [800, 262],
+    [540, 262],
+    [600, 540],
+    [900, 700],
+  ];
+  const held = await shownAt(page, BANDS, PLACES);
+  expect(isWhite(held[0])).toBe(true);
+  expect(mostApart([held[1], held[3]], [GREEN, GREEN])).toBeLessThanOrEqual(3);
+  await page.mouse.up();
+  await bentDrawn(page);
+  expect(
+    mostApart(await shownAt(page, BANDS, PLACES), held),
+  ).toBeLessThanOrEqual(10);
+});
+
+test('a picture a shape under it clips stays inside that as it is pushed', async ({
+  page,
+}) => {
+  await openBands(page);
+  const { photos } = (await call(page, 'list_photos')) as {
+    photos: { photoId: string }[];
+  };
+  const { stepId: by } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#202020',
+    placement: box(0.3, 0.3, 0.4, 0.4),
+  });
+  const other = await openImage(page, {
+    name: 'other.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(600, 400, (x) =>
+      x < 300 ? [230, 60, 40] : [40, 60, 230],
+    ),
+  });
+  await call(page, 'show', { what: 'photo', photoId: photos[0].photoId });
+  const { stepId: id } = await addLayer(page, 'layer:image', {
+    photos: [other],
+    fit: 'stretch',
+    placement: box(0.2, 0.2, 0.6, 0.6),
+  });
+  await callTool(
+    page,
+    'clip',
+    { photoId: null, ids: [id], by, hide: false },
+    'auto',
+  );
+  await call(page, 'select', { photoId: null, id, same: null });
+  await settle(page);
+  // Red to the middle, inside the shape alone.
+  const PLACES: XY[] = [
+    [380, 400],
+    [560, 400],
+    [650, 400],
+    [820, 400],
+    [860, 400],
+    [340, 400],
+  ];
+  const before = await seenAt(page, PLACES);
+  await takeReshape(page);
+  await setLine(page, 'Brush size', 300);
+  await setLine(page, 'Strength', 100);
+  await dragTo(page, [600, 400], [700, 400], { hold: true });
+  await page.waitForTimeout(1000);
+  const held = await shownAt(page, BANDS, PLACES);
+  // The red went on to 650; the shape's edges, at 360 and 840, are where they were.
+  expect(held[2][0]).toBeGreaterThan(200);
+  expect(mostApart(held.slice(4), before.slice(4))).toBeLessThanOrEqual(3);
+  await page.mouse.up();
+  await bentDrawn(page);
+  await page.mouse.move(5, 300);
+  expect(
+    mostApart(await shownAt(page, BANDS, PLACES), held),
+  ).toBeLessThanOrEqual(10);
 });

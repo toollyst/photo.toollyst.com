@@ -36,10 +36,12 @@ export type ReshapeTool = 'liquify' | 'pins' | 'planes';
 
 /** Takes a tool that moves the photo: liquify by its key, the others from beside it. */
 export async function takeReshape(page: Page, tool: ReshapeTool = 'liquify') {
-  await page.keyboard.press('Shift+ControlOrMeta+X');
-  if (tool !== 'liquify') {
-    await ui(page).column.locator(`[data-group-tool="${tool}"]`).click();
+  const button = ui(page).column.locator(`[data-group-tool="${tool}"]`);
+  // The key of the one in hand would put it down.
+  if (!(await button.count())) {
+    await page.keyboard.press('Shift+ControlOrMeta+X');
   }
+  await button.click();
   await expect(retouchStage(page)).toBeVisible();
 }
 
