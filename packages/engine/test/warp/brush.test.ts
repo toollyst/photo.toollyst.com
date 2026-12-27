@@ -220,13 +220,14 @@ describe('liquify’s brushes', () => {
       const truth =
         (readCells(
           fine.dx,
-          1024,
-          1024,
-          (0.5 + x / 32) * 1024,
-          (0.5 + y / 32) * 1024,
+          fine.width,
+          fine.height,
+          (0.5 + x / 32) * fine.width,
+          (0.5 + y / 32) * fine.height,
         ) *
-          px) /
-        32;
+          px *
+          32) /
+        fine.width;
       expect(Math.abs(mine - truth)).toBeLessThan(0.5);
     }
   });
@@ -255,8 +256,8 @@ describe('liquify’s brushes', () => {
 
   test('a large soft brush on a coarse field moves as it does on a fine one, and a small one after it leaves that as it was', () => {
     const large = [
-      stroke(line(0.4, 0.4, 0.5, 0.52), 'push', { size: 40 }),
-      stroke(line(0.55, 0.5, 0.55, 0.5, 6), 'twirl', { size: 60 }),
+      stroke(line(0.4, 0.4, 0.5, 0.52), 'push', { size: 60 }),
+      stroke(line(0.55, 0.5, 0.55, 0.5, 6), 'twirl', { size: 80 }),
     ];
     // One that moves nothing, and has the field as fine as it gets.
     const tiny = stroke([0.01, 0.01], 'restore', { size: 0.2 });
@@ -264,7 +265,7 @@ describe('liquify’s brushes', () => {
     const fine = laid([tiny, ...large]);
     const after = laid([...large, tiny]);
     expect([coarse, fine, after].map(({ bent }) => bent.width)).toEqual([
-      512, 4096, 4096,
+      342, 3078, 3078,
     ]);
     const apart = (a: ReturnType<typeof laid>, b: ReturnType<typeof laid>) => {
       let most = 0;
@@ -278,6 +279,7 @@ describe('liquify’s brushes', () => {
     };
     // In the photo's pixels, of 24 million: next to nothing of the 786 it goes at most.
     expect(apart(coarse, fine)).toBeLessThan(3);
-    expect(apart(coarse, after)).toBeLessThan(0.5);
+    // Not a thousandth of one: what was moved, and frozen, isn't touched by it.
+    expect(apart(coarse, after)).toBeLessThan(0.001);
   });
 });

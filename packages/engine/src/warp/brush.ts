@@ -17,9 +17,10 @@ import { FIELD_SIDE, fieldSize, type LiquifyField } from './field';
  * once, the end of it, which a longer stroke doesn't have, taken back first.
  *
  * The field is as fine as the finest brush so far needs, and made finer as
- * one comes that needs more: what was laid stays as it is. A large soft brush
- * takes a coarse one, which costs a quarter; a small one after it costs
- * itself alone.
+ * one comes that needs more, each way three times: the middle of every cell
+ * is the middle of one of its nine, so what was laid stays just as it is. A
+ * large soft brush takes a coarse one, which costs a ninth; a small one
+ * after it costs itself alone.
  */
 
 /** Strength 1–100 as a share of the most a dab moves things. */
@@ -31,10 +32,11 @@ const SMOOTH = 0.5;
 const ROUND = 0.4;
 /** A brush is this many cells from its middle to its edge at least, on a finer field if it takes one. */
 const FINE = 4;
-const FINEST = 4 * FIELD_SIDE;
-/** The coarsest field, for brushes that fade over this many of its cells. */
-const COARSEST = FIELD_SIDE / 2;
-const FADES = 40;
+/** The longer side of the coarsest field, for brushes that fade over so many of its cells; and how much finer they get. */
+const COARSEST = 342;
+const FADES = 60;
+const FINER = 3;
+const FINEST = 9;
 /** What is brought back to so near where it was is there, in cells. */
 const THERE = 0.004;
 
@@ -91,16 +93,16 @@ type Laid = {
 
 type Box = readonly [left: number, top: number, right: number, bottom: number];
 
-/** The longer side of the field a stroke takes. The stroke alone says it, so a copy of the photo has the same. */
-function sideFor(stroke: Stroke, { width, height }: Size): number {
+/** How much finer than the coarsest the field a stroke takes is, each way. The stroke alone says it, so a copy of the photo has the same. */
+function finenessFor(stroke: Stroke, { width, height }: Size): number {
   const fades = Math.min(100, stroke.soft ?? 100) / 100;
   const short = Math.min(width, height) / Math.max(width, height);
-  /** From its middle to its edge, on a field of this side. */
-  const cells = (side: number) => ((stroke.size / 100) * short * side) / 2;
-  if (cells(COARSEST) * fades >= FADES) return COARSEST;
-  let side = FIELD_SIDE;
-  while (side < FINEST && cells(side) < FINE) side *= 2;
-  return side;
+  /** From its middle to its edge, on the coarsest. */
+  const cells = ((stroke.size / 100) * short * COARSEST) / 2;
+  if (cells * fades >= FADES) return 1;
+  let times = FINER;
+  while (times < FINEST && cells * times < FINE) times *= FINER;
+  return times;
 }
 
 /** What strokes laid so far made: a field and the cells held in place. */
@@ -135,24 +137,31 @@ export function untouched(
   };
 }
 
-/** `plane` on a field of another size, its numbers `by` times as much. */
-function onSize(plane: Float32Array, from: Size, to: Size, by: number) {
-  const { width, height } = to;
-  const out = new Float32Array(width * height);
-  const kx = from.width / width;
-  const ky = from.height / height;
-  for (let y = 0; y < height; y++) {
-    const fy = Math.min(from.height - 1, Math.max(0, (y + 0.5) * ky - 0.5));
+/** A plane of a `from` field on one `times` as fine, its numbers `by` times as much: read between its cells, the same. */
+function onFiner(
+  plane: Float32Array,
+  { width, height }: Size,
+  times: number,
+  by: number,
+) {
+  const wide = width * times;
+  const high = height * times;
+  const out = new Float32Array(wide * high);
+  // A finer cell's middle, in the cells of before.
+  const at = (i: number, most: number) =>
+    Math.min(most - 1, Math.max(0, (i + 0.5) / times - 0.5));
+  for (let y = 0; y < high; y++) {
+    const fy = at(y, height);
     const y0 = Math.floor(fy);
     const v = fy - y0;
-    const above = y0 * from.width;
-    const below = Math.min(from.height - 1, y0 + 1) * from.width;
-    for (let x = 0; x < width; x++) {
-      const fx = Math.min(from.width - 1, Math.max(0, (x + 0.5) * kx - 0.5));
+    const above = y0 * width;
+    const below = Math.min(height - 1, y0 + 1) * width;
+    for (let x = 0; x < wide; x++) {
+      const fx = at(x, width);
       const x0 = Math.floor(fx);
-      const x1 = Math.min(from.width - 1, x0 + 1);
+      const x1 = Math.min(width - 1, x0 + 1);
       const u = fx - x0;
-      out[y * width + x] =
+      out[y * wide + x] =
         ((plane[above + x0] * (1 - u) + plane[above + x1] * u) * (1 - v) +
           (plane[below + x0] * (1 - u) + plane[below + x1] * u) * v) *
         by;
@@ -176,27 +185,30 @@ export class FieldBrush {
 
   /** Makes the field as fine as a stroke takes it. */
   private grow(stroke: Stroke) {
+    if (!this.rules.sharp) return;
     const { bent, size } = this;
-    const side = sideFor(stroke, size);
-    if (!this.rules.sharp || side <= Math.max(bent.width, bent.height)) return;
-    const was = { ...bent };
-    const now = fieldSize(size.width, size.height, side);
-    const kx = now.width / was.width;
-    const ky = now.height / was.height;
-    const cells = now.width * now.height;
-    const moved = was.touched[2] >= 0;
+    const { width, height, touched } = bent;
+    const times =
+      (finenessFor(stroke, size) * COARSEST) / Math.max(width, height);
+    if (times <= 1) return;
+    const cells = width * height * times * times;
+    const moved = touched[2] >= 0;
     const box = ([left, top, right, bottom]: Box) =>
       [
-        Math.max(0, Math.floor((left - 0.5) * kx)),
-        Math.max(0, Math.floor((top - 0.5) * ky)),
-        Math.min(now.width - 1, Math.ceil((right + 1.5) * kx)),
-        Math.min(now.height - 1, Math.ceil((bottom + 1.5) * ky)),
+        Math.max(0, (left - 1) * times),
+        Math.max(0, (top - 1) * times),
+        Math.min(width * times - 1, (right + 2) * times),
+        Math.min(height * times - 1, (bottom + 2) * times),
       ] as [number, number, number, number];
-    Object.assign(bent, now, {
-      dx: moved ? onSize(was.dx, was, now, kx) : new Float32Array(cells),
-      dy: moved ? onSize(was.dy, was, now, ky) : new Float32Array(cells),
-      held: was.held && onSize(was.held, was, now, 1),
-      touched: moved ? box(was.touched) : [now.width, now.height, -1, -1],
+    const finer = (plane: Float32Array, by: number) =>
+      onFiner(plane, { width, height }, times, by);
+    Object.assign(bent, {
+      width: width * times,
+      height: height * times,
+      dx: moved ? finer(bent.dx, times) : new Float32Array(cells),
+      dy: moved ? finer(bent.dy, times) : new Float32Array(cells),
+      held: bent.held && finer(bent.held, 1),
+      touched: moved ? box(touched) : [width * times, height * times, -1, -1],
     });
     this.changed &&= box(this.changed);
   }
