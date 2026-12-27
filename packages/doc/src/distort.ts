@@ -251,6 +251,37 @@ export function boardOnItsArt(
   };
 }
 
+/** The picture of a step or a layer as a warp takes it: a layer on its own art, not the whole canvas it is drawn on, and the box it starts from. */
+function bendingFrom(
+  photo: PhotoDocument,
+  stepId: string,
+  frame: Size,
+  aspect?: number,
+) {
+  let found = pictureOf(photo, stepId);
+  if (!found) return null;
+  let on = photo;
+  const { step: own } = found;
+  if (
+    own.toolId === BOARD_TOOL &&
+    own.groupId &&
+    !movesPicture(found.box, own.values.source as Rect | undefined)
+  ) {
+    on = boardOnItsArt(photo, own.groupId, frame) ?? photo;
+    found = pictureOf(on, stepId) ?? found;
+  }
+  const { first, box } = found;
+  return { ...found, on, start: startBox(first, box, frame, aspect) };
+}
+
+/** The box a picture is bent in, as it draws it now: what a hand on its mesh or its corners goes by. Null when it draws none. */
+export const bentBox = (
+  photo: PhotoDocument,
+  stepId: string,
+  frame: Size,
+  aspect?: number,
+): Placement | null => bendingFrom(photo, stepId, frame, aspect)?.start ?? null;
+
 /**
  * Bends an image or Pixels layer, or a layer as one picture, through a
  * mesh (0–1 of its box before any warp, as `WarpMesh` says; `warpStyle`
@@ -266,21 +297,10 @@ export function warpStep(
   frame: Size,
   aspect?: number,
 ): Edit | null {
-  let found = pictureOf(photo, stepId);
-  if (!found) return null;
-  // A layer bends round its art, not the whole canvas it is drawn on.
-  let on = photo;
-  const { step: own } = found;
-  if (
-    own.toolId === BOARD_TOOL &&
-    own.groupId &&
-    !movesPicture(found.box, own.values.source as Rect | undefined)
-  ) {
-    on = boardOnItsArt(photo, own.groupId, frame) ?? photo;
-    found = pictureOf(on, stepId) ?? found;
-  }
-  const { step, path, box, first } = found;
-  const next = withWarp(startBox(first, box, frame, aspect), mesh, frame);
+  const bends = bendingFrom(photo, stepId, frame, aspect);
+  if (!bends) return null;
+  const { on, step, path, box, start } = bends;
+  const next = withWarp(start, mesh, frame);
   if (same(next, box)) return null;
   return writeBoxes(
     on,

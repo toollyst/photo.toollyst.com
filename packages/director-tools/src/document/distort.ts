@@ -369,7 +369,7 @@ export function distortTools(deps: Editing & WindowPorts): Tool[] {
       name: 'liquify',
       title: 'Liquify',
       description:
-        'Strokes that move the picture, under the photo’s adjustments unless `on` says else: push drags along, push-left and push-right to that side of the stroke, bloat swells, pucker pinches, twirl turns clockwise and untwirl the other way (the same point again and again goes on), smooth evens out, restore undoes; freeze holds a place still for the strokes after it, thaw lets go. The next ones go on the same layer (its amount, pinned: set_values). Returns its stepId.',
+        'Strokes that move the picture, under the photo’s adjustments unless `on` says else: push drags along, push-left and push-right to that side of the stroke, bloat swells, pucker pinches, twirl turns clockwise and untwirl the other way (the same point again and again goes on), smooth evens out, restore undoes; freeze holds a place still for the strokes after it, thaw lets go, invert swaps the two. The next ones go on the same layer (its amount, pinned: set_values). Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z

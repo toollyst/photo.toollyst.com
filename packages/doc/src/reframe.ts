@@ -15,6 +15,7 @@ import {
   isAreaKept,
   isDistorted,
   type Line,
+  type LiquifyMode,
   type LivePaintMark,
   layerSchema,
   mapPath,
@@ -605,9 +606,20 @@ const brushed = (
   return turned
     ? at.map(({ fromTransform, ...stroke }) => ({
         ...stroke,
+        ...(turned.mirror && stroke.mode
+          ? { mode: MIRRORED[stroke.mode] ?? stroke.mode }
+          : {}),
         ...turnedTip({ ...stroke, fromTransform }, turned, elsewhere),
       }))
     : at;
+};
+
+/** What a stroke that moves the picture does, seen in a mirror, where that is another thing. */
+const MIRRORED: Partial<Record<LiquifyMode, LiquifyMode>> = {
+  twirl: 'untwirl',
+  untwirl: 'twirl',
+  'push-left': 'push-right',
+  'push-right': 'push-left',
 };
 
 /** Copied as it is. */

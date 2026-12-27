@@ -14,6 +14,8 @@ import {
   retouchOn,
   type StrokeKind,
   settle,
+  strokeGoesOn,
+  withoutPicture,
 } from '../src';
 import { after, EMPTY } from './fixtures';
 
@@ -193,5 +195,42 @@ describe('pins and planes', () => {
     expect(none?.id).toBeNull();
     expect(tools(none?.photo ?? EMPTY)).toEqual(['heal', 'adjust']);
     expect(put(healed, [])).toBeNull();
+  });
+});
+
+describe('what a tool that bends has in hand', () => {
+  const painting = (photo: PhotoDocument, stroke: Stroke, pinned?: boolean) =>
+    strokeGoesOn(
+      photo,
+      { kind: 'liquify', stroke, on: retouchOn(photo, {}), pinned },
+      seen,
+    )?.id;
+
+  it('is the layer the next stroke goes on, told before it is painted', () => {
+    expect(painting(adjusted, push(0.5, 0.5))).toBeUndefined();
+    const once = paint(adjusted, 'liquify', push(0.5, 0.5));
+    const id = painting(once, push(0.2, 0.2));
+    expect(id).toBeDefined();
+    const twice = paint(once, 'liquify', push(0.2, 0.2));
+    expect(tools(twice)).toEqual(tools(once));
+    expect(twice.steps.find((step) => step.id === id)?.values.strokes).toEqual([
+      push(0.5, 0.5),
+      push(0.2, 0.2),
+    ]);
+    // Edges held another way: a layer of its own.
+    expect(painting(once, push(0.2, 0.2), false)).toBeUndefined();
+  });
+
+  it('is on the photo without the picture it bends alone, and what is on that', () => {
+    const add = (photo: PhotoDocument, kind: string) => {
+      const edit = addLayer(photo, { toolId: `layer:${kind}`, name: kind }, []);
+      if (!edit) throw new Error('nothing added');
+      return settle(photo, edit);
+    };
+    const two = add(add(adjusted, 'bitmap'), 'bitmap');
+    const picture = two.steps.findLast((s) => s.toolId === 'layer:bitmap');
+    const bent = paint(two, 'liquify', push(0.5, 0.5));
+    const left = withoutPicture(bent, picture?.id ?? '');
+    expect(tools({ ...bent, ...left })).toEqual(['adjust', 'board', 'bitmap']);
   });
 });

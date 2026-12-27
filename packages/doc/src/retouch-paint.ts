@@ -244,18 +244,12 @@ export type Painting = {
 /** The step a stroke went on, and which of its strokes it is. */
 export type PaintedOn = { stepId: string; index: number };
 
-/**
- * One stroke of healing, copying or dodging where `on` says: on the layer
- * the last one went on, or on a new one. Null when it can't be painted
- * there (`on.held`).
- */
-export function paintRetouch(
+/** Where a stroke goes in the document, with the picture it is on on a layer of its own, and what the layer it goes on with has to have. */
+function whereGoes(
   photo: PhotoDocument,
   { kind, stroke, on, within = null, plane, from, pinned }: Painting,
   seen: Seen,
-  others: string[],
-): Edit<PaintedOn> | null {
-  if (on.held) return null;
+) {
   const doc = withLayer(photo, on);
   const marks = strokeMarks(kind, stroke, seen.frame, plane, !!from);
   const place = placeFor(doc, on, marks, seen);
@@ -269,6 +263,37 @@ export function paintRetouch(
       ...(pinned === undefined ? {} : { pinned }),
     },
     plane,
+  );
+  return { doc, place, going };
+}
+
+/** The layer a stroke would be added to; null when it would have a new one, or can't be painted. */
+export function strokeGoesOn(
+  photo: PhotoDocument,
+  painting: Painting,
+  seen: Seen,
+): Step | null {
+  if (painting.on.held) return null;
+  const { doc, place, going } = whereGoes(photo, painting, seen);
+  return goesOn(doc, place, going.going);
+}
+
+/**
+ * One stroke of healing, copying or dodging where `on` says: on the layer
+ * the last one went on, or on a new one. Null when it can't be painted
+ * there (`on.held`).
+ */
+export function paintRetouch(
+  photo: PhotoDocument,
+  { kind, stroke, on, ...more }: Painting,
+  seen: Seen,
+  others: string[],
+): Edit<PaintedOn> | null {
+  if (on.held) return null;
+  const { doc, place, going } = whereGoes(
+    photo,
+    { kind, stroke, on, ...more },
+    seen,
   );
   const made = strokeAt(doc, place, { kind, stroke }, going, others);
   return (

@@ -3,7 +3,7 @@ import type { FormValues, Size, Stroke } from '@photo/engine';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { removeStep } from './edits';
-import { stepIndex } from './read';
+import { boardOf, groupChain, stepIndex } from './read';
 import { editTo, laidAt, markedLayers, withLayer } from './retouch-paint';
 import { placeFor, type RetouchOn, type Seen } from './retouch-place';
 
@@ -83,29 +83,55 @@ export function bend(
   );
 }
 
-/** A pin as a hand has it: where it was put (0–1), where it is now, and how far it is turned (degrees, clockwise). */
+/** A pin as a hand has it: where it was put (0–1), where it is now, how far it is turned (degrees, clockwise), and how far round it that goes, in shares of the photo's shorter side. */
 export type PlacedPin = {
   from: { x: number; y: number };
   to: { x: number; y: number };
   turn: number;
+  round?: number;
 };
 
-/** How far from a turned pin the place that says its turn is, in shares of the shorter side. */
-const BESIDE = 0.03;
+/** What a turn takes along, where the pin doesn't say, and the least and the most it does. */
+const ROUND = { first: 0.1, least: 0.02, most: 0.25 } as const;
+/** And of the way to the pin nearest to it. */
+const TOWARD = 0.4;
 
 export const isPinMoved = ({ from, to, turn }: PlacedPin) =>
   from.x !== to.x || from.y !== to.y || turn !== 0;
 
+/** How far round a pin a turn of it goes: toward the pin nearest to it, which holds its own place. */
+export function roundOfPin(
+  pins: readonly PlacedPin[],
+  index: number,
+  { width, height }: Size,
+): number {
+  const { from } = pins[index];
+  const near = Math.min(
+    ...pins.map((pin, i) =>
+      i === index
+        ? Number.POSITIVE_INFINITY
+        : Math.hypot(
+            (pin.from.x - from.x) * width,
+            (pin.from.y - from.y) * height,
+          ),
+    ),
+  );
+  const share = (TOWARD * near) / Math.min(width, height);
+  return Number.isFinite(share)
+    ? Math.min(ROUND.most, Math.max(ROUND.least, share))
+    : ROUND.most;
+}
+
 /** A pin as its layer keeps it: one point where it holds, two where it went, two more for its turn. */
 export function pinStroke(
-  { from, to, turn }: PlacedPin,
+  { from, to, turn, round = ROUND.first }: PlacedPin,
   { width, height }: Size,
 ): Stroke {
   const points = [from.x, from.y];
   const turned = turn % 360 !== 0;
   if (turned || from.x !== to.x || from.y !== to.y) points.push(to.x, to.y);
   if (turned) {
-    const far = BESIDE * Math.min(width, height);
+    const far = round * Math.min(width, height);
     const angle = (turn * Math.PI) / 180;
     points.push(
       from.x + far / width,
@@ -129,9 +155,32 @@ export function placedPins(
     if (points.length < 8) return { from, to, turn: 0 };
     const angle = (a: typeof from, b: typeof from) =>
       Math.atan2((b.y - a.y) * height, (b.x - a.x) * width);
-    const turn = ((angle(to, at(6)) - angle(from, at(4))) * 180) / Math.PI;
+    const beside = at(4);
+    const turn = ((angle(to, at(6)) - angle(from, beside)) * 180) / Math.PI;
     // The short way round, to a hundredth.
     const short = ((((turn + 180) % 360) + 360) % 360) - 180;
-    return { from, to, turn: Math.round(short * 100) / 100 };
+    const round =
+      Math.hypot((beside.x - from.x) * width, (beside.y - from.y) * height) /
+      Math.min(width, height);
+    return { from, to, turn: Math.round(short * 100) / 100, round };
   });
+}
+
+/** The photo without a picture on it, nor what is on its layer with it. */
+export function withoutPicture(
+  photo: PhotoDocument,
+  stepId: string,
+): Pick<PhotoDocument, 'steps' | 'groups'> {
+  const { steps, groups } = photo;
+  const step = steps.find((each) => each.id === stepId);
+  const board = step && boardOf(photo, step);
+  const own = board && !board.adjusts && !board.passThrough ? board.id : null;
+  return {
+    groups,
+    steps: steps.filter((each) =>
+      own
+        ? !groupChain(groups, each.groupId).includes(own)
+        : each.id !== stepId,
+    ),
+  };
 }

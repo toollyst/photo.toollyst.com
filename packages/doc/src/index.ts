@@ -205,6 +205,8 @@ export {
   type PlacedPin,
   pinStroke,
   placedPins,
+  roundOfPin,
+  withoutPicture,
 } from './bending';
 export { bitsRender } from './bits-render';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
@@ -355,6 +357,7 @@ export {
 } from './diff';
 export {
   addLiquifyStrokes,
+  bentBox,
   distortStep,
   type FlipAxis,
   flipSteps,
@@ -1329,6 +1332,7 @@ export {
   planeOf,
   type StrokeKind,
   type StrokeSource,
+  strokeGoesOn,
   strokesOf,
   strokesTouch,
   takeBackPainted,

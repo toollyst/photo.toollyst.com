@@ -871,6 +871,27 @@ describe('what goes with the layers', () => {
     ]);
   });
 
+  it.each([
+    ['mirrored', { flipH: true }, ['untwirl', 'push-right', 'push', 'freeze']],
+    ['turned', { rotate: 90 }, ['twirl', 'push-left', 'push', 'freeze']],
+  ] as const)(
+    'is which way a stroke that moves the picture does, %s',
+    (_, how, modes) => {
+      const strokes = ['twirl', 'push-left', 'push', 'freeze'].map((mode) => ({
+        erase: false,
+        size: 10,
+        points: [0.2, 0.3, 0.4, 0.3],
+        mode,
+      }));
+      const photo = add(EMPTY, 'layer:liquify', { values: { strokes } });
+      const after = settle(photo, [turn(how), ...photo.steps]);
+      const layer = after.steps.find((each) => each.toolId === 'layer:liquify');
+      expect(
+        ((layer?.values.strokes ?? []) as Stroke[]).map(({ mode }) => mode),
+      ).toEqual(modes);
+    },
+  );
+
   it('is the light all of them share, once', () => {
     let photo = add(add(EMPTY, 'layer:shape'), 'layer:shape');
     const boards = photo.steps.filter(({ toolId }) => toolId === 'layer:board');
