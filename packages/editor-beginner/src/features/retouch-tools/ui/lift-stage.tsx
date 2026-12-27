@@ -18,15 +18,15 @@ import {
 } from 'react';
 
 import { dragOnStage, keysOf } from '../../../shared/lib/drag-on-stage';
+import { useCover } from '../../../shared/lib/use-cover';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { useInside } from '../../../shared/lib/use-inside';
 import { canPaint, lookUnder } from '../../../shared/model/aim';
 import { leaveEdge } from '../../../shared/model/shown-edge';
 import { paintLive } from '../../../shared/model/strokes';
 import { overOf, PhotoSurface } from '../../../shared/ui/photo-surface';
 import { goingRound, SLOP } from '../lib/go-round';
 import { useMarkKeys } from '../lib/keys';
-import { useCover } from '../lib/use-cover';
-import { useInside } from '../lib/use-inside';
 import {
   type LiftOn,
   letGo,

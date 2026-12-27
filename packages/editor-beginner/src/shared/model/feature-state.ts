@@ -105,9 +105,10 @@ export const FEATURE_STATE = {
   'release-clip': 'button',
   'opacity-mask': 'button',
 
-  perspective: 'S-31',
-  warp: 'S-31',
-  'straighten-warp': 'S-31',
+  // Tools of their own, taken with a picture's values; and one of the planes' options.
+  perspective: 'screen',
+  warp: 'screen',
+  'straighten-warp': 'screen',
 
   face: 'S-32',
   body: 'S-32',

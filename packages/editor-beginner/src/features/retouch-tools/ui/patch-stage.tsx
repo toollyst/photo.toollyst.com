@@ -25,7 +25,9 @@ import {
 } from '../../../shared/lib/drag-on-stage';
 import { followStroke } from '../../../shared/lib/follow-stroke';
 import { strokeOf } from '../../../shared/lib/hand-stroke';
+import { useCover } from '../../../shared/lib/use-cover';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { useInside } from '../../../shared/lib/use-inside';
 import { canPaint, lookUnder } from '../../../shared/model/aim';
 import { pxBrush } from '../../../shared/model/px-brush';
 import { paintLive } from '../../../shared/model/strokes';
@@ -38,8 +40,6 @@ import {
 import { goingRound, type Hand, SLOP } from '../lib/go-round';
 import { useBrushKeys, useMarkKeys } from '../lib/keys';
 import { nearest } from '../lib/marks';
-import { useCover } from '../lib/use-cover';
-import { useInside } from '../lib/use-inside';
 import { usePatchMode } from '../model/lifted';
 import { arrowOf } from '../model/mark-keys';
 import {

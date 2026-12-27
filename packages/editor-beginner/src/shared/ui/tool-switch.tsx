@@ -29,6 +29,8 @@ type Switching = {
   group: ToolGroup;
   /** What the tools of the group are, said. */
   label: string;
+  /** On a phone: the icon alone, where the row has more to say. */
+  brief?: boolean;
 };
 
 /** The tools of a group side by side: the one in hand, and the others a press away. */
@@ -54,7 +56,13 @@ export function ToolSwitch({ photoId, tool, group, label }: Switching) {
 }
 
 /** The same on a phone: one tile, its name and the others in a menu. */
-export function ToolMenu({ photoId, tool, group, label }: Switching) {
+export function ToolMenu({
+  photoId,
+  tool,
+  group,
+  label,
+  brief = false,
+}: Switching) {
   const t = useT();
   const held = toolOf(tool);
   if (!held) return null;
@@ -71,7 +79,9 @@ export function ToolMenu({ photoId, tool, group, label }: Switching) {
         }
       >
         <Icon className={ICON} />
-        <span className="whitespace-nowrap">{t(name)}</span>
+        <span className={brief ? 'sr-only' : 'whitespace-nowrap'}>
+          {t(name)}
+        </span>
         <ChevronDownIcon className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">

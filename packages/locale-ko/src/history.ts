@@ -45,6 +45,17 @@ export const history: Messages = {
   'Remove stroke': '획 없애기',
   'Change stroke': '획 바꾸기',
   'Take back retouching': '리터치 되살리기',
+  'Take back liquify': '유동화 모두 되돌리기',
+  'Take back pins': '핀 모두 빼기',
+  'Take back planes': '평면 모두 빼기',
+  'Put a pin': '핀 꽂기',
+  'Move a pin': '핀 옮기기',
+  'Turn a pin': '핀 돌리기',
+  'Remove a pin': '핀 빼기',
+  'Change pins': '핀 설정',
+  'Lay a plane': '평면 놓기',
+  'Move a plane': '평면 옮기기',
+  'Remove a plane': '평면 빼기',
   'Stop erasing': '지우기 멈추기',
 
   // Names the app gives, a number after them ("Snapshot 3")

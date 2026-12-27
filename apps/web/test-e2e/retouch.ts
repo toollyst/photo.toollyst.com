@@ -172,6 +172,7 @@ export type Stroked = {
   found?: number;
   cover?: number;
   tone?: string;
+  mode?: string;
   range?: string;
   pressure?: number[];
 };

@@ -24,9 +24,11 @@ type Painted = {
   coming: readonly StrokeOnScreen[];
   /** Under the hand. */
   live: StrokeOnScreen | null;
+  /** The photo was bent since (`bending.ts`): what a hand bent stands over it until it is drawn so. */
+  bent: boolean;
 };
 
-const NOTHING: Painted = { laid: [], coming: [], live: null };
+const NOTHING: Painted = { laid: [], coming: [], live: null, bent: false };
 
 export const useStrokes = create<Readonly<Record<string, Painted | undefined>>>(
   () => ({}),
@@ -36,7 +38,8 @@ const change = (photoId: string, how: (now: Painted) => Partial<Painted>) =>
   useStrokes.setState((all) => {
     const now = all[photoId] ?? NOTHING;
     const next = { ...now, ...how(now) };
-    const none = !next.laid.length && !next.coming.length && !next.live;
+    const none =
+      !next.laid.length && !next.coming.length && !next.live && !next.bent;
     return { [photoId]: none ? undefined : next };
   });
 
@@ -57,9 +60,14 @@ export const layStrokes = (
 
 /** The edit wasn't made, or its picture is there. */
 export const liftStrokes = (photoId: string, strokes?: Painted['laid']) =>
-  change(photoId, ({ laid }) => ({
+  change(photoId, ({ laid, bent }) => ({
     laid: strokes ? laid.filter((each) => !strokes.includes(each)) : [],
+    bent: !!strokes && bent,
   }));
+
+/** The photo is about to be bent as the stage shows it: that stays until it is drawn so. */
+export const layBend = (photoId: string) =>
+  change(photoId, () => ({ bent: true }));
 
 /** Taken out of the hand and on their way to the photo. */
 export const comeStrokes = (
@@ -144,7 +152,10 @@ export function useStrokesStage(
   image: StageImage,
 ): { image: StageImage; held: boolean; onFrame: (version: string) => void } {
   const photoId = photo.id;
-  const laid = useStrokes((s) => !!s[photoId]?.laid.length);
+  const laid = useStrokes((s) => {
+    const now = s[photoId];
+    return !!now && (now.laid.length > 0 || now.bent);
+  });
   const computing = usePhotoStore((s) => !!s.computing[photoId]);
   const drawn = isDrawn(photo, image, computing);
   const held = laid && !drawn;

@@ -9,12 +9,11 @@ import {
 import type { Photo } from '@photo/editor';
 import type { Area } from '@photo/engine';
 import { useLayoutEffect, useRef } from 'react';
-
+import { useCover } from '../../../shared/lib/use-cover';
 import {
   coverStyle,
   useCover as useCoverColor,
 } from '../../../shared/model/mask-cover';
-import { useCover } from '../lib/use-cover';
 
 /** How strong the color of what is erased is. */
 const SOLID = 0.45;

@@ -1,6 +1,7 @@
 import { registerTools, type Tool, tools } from '@photo/editor';
 
 import { AREA_TOOLS } from '../../../features/area-tools';
+import { BEND_TOOLS } from '../../../features/bend-tools';
 import { BLUR_TOOLS } from '../../../features/blur';
 import { brushTool } from '../../../features/brush-tool';
 import { colorPullTool } from '../../../features/color-pull-tool';
@@ -13,6 +14,7 @@ import { perspectiveCropTool } from '../../../features/perspective-crop-tool';
 import { pointColorTool } from '../../../features/point-color-tool';
 import { handTool, selectTool } from '../../../features/point-tools';
 import { profileBrowser } from '../../../features/profile-browser';
+import { RESHAPE_TOOLS } from '../../../features/reshape-tools';
 import { RETOUCH_TOOLS } from '../../../features/retouch-tools';
 import { textTool } from '../../../features/text-tool';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
@@ -29,6 +31,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   textTool,
   ...AREA_TOOLS,
   ...RETOUCH_TOOLS,
+  ...RESHAPE_TOOLS,
   cropTool,
   perspectiveCropTool,
   whiteBalanceTool,
@@ -37,6 +40,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   pointColorTool,
   ...LINE_TOOLS,
   ...BLUR_TOOLS,
+  ...BEND_TOOLS,
   profileBrowser,
   lutBrowser,
 ];

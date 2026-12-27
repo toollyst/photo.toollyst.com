@@ -34,6 +34,7 @@ import { useShownEdge } from '../../../shared/model/shown-edge';
 import { useStrokesStage } from '../../../shared/model/strokes';
 import { useGround } from '../lib/use-ground';
 import { useMaskGround } from '../lib/use-mask-ground';
+import { BentOver } from './bent-over';
 import { ClippingMarks } from './clipping-marks';
 import { MaskOver } from './mask-over';
 import { PaintedArea } from './painted-area';
@@ -187,6 +188,12 @@ export function BeginnerStage({
               away={away}
               painting={tool?.group === 'retouch'}
               plain={spots}
+            />
+            <BentOver
+              photo={photo}
+              image={stage.image}
+              size={frame}
+              away={away}
             />
             <SelectionEdge photo={photo} away={away || left} />
             {still ? null : <SelectionSaid photo={photo} />}

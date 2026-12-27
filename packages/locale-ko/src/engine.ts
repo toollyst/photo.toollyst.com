@@ -2594,8 +2594,8 @@ export const engine: Messages = {
   Pins: '핀',
   'Puppet Warp’s pins, in 0–1 of the box: each where it was put and where it is now; a pin with one point holds its place.':
     '퍼펫 뒤틀기의 핀입니다(상자의 0–1). 핀마다 꽂은 곳과 지금 있는 곳이고, 점이 하나인 핀은 제자리를 지킵니다.',
-  'Each pin is where it was put and where it is now; a pin with one point holds its place. Two more points turn it: a place beside where it was put, and where that goes.':
-    '핀마다 꽂은 곳과 지금 있는 곳입니다. 점이 하나인 핀은 제자리를 지킵니다. 점 둘을 더하면 돌아갑니다: 꽂은 곳 옆의 자리와 그 자리가 간 곳.',
+  'Each pin is where it was put and where it is now; a pin with one point holds its place. Two more points turn it, and what is round it that far out: a place beside where it was put, and where that goes.':
+    '핀마다 꽂은 곳과 지금 있는 곳입니다. 점이 하나인 핀은 제자리를 지킵니다. 점 둘을 더하면 그만큼 떨어진 둘레까지 함께 돌아갑니다: 꽂은 곳 옆의 자리와 그 자리가 간 곳.',
   Rigid: '고정',
   'Rigid keeps every part’s shape and only turns it. Normal also lets parts grow and shrink. Distort lets them stretch and shear too.':
     '고정은 모든 부분의 모양을 지키고 돌리기만 합니다. 표준은 부분이 커지고 작아질 수도 있습니다. 왜곡은 늘어나고 기울어질 수도 있습니다.',

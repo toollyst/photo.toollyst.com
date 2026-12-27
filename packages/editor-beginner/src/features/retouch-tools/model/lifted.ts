@@ -1,4 +1,4 @@
-import { jobsOf, type PatchMode, type Step } from '@photo/doc';
+import type { PatchMode, Step } from '@photo/doc';
 import {
   type CoverOf,
   layerFrame,
@@ -6,14 +6,10 @@ import {
   pictureWithSoon,
   usePhotoStore,
 } from '@photo/editor';
-import {
-  type Cover,
-  hashString,
-  previewScaleOf,
-  stableStringify,
-} from '@photo/engine';
+import { type Cover, previewScaleOf } from '@photo/engine';
 import { useEffect, useMemo, useState } from 'react';
 
+import { photoKey } from '../../../shared/lib/photo-key';
 import { useMoving } from '../../../shared/model/moving';
 import { modeOf, type Without } from './lift';
 import { patchIn, usePatches } from './patch';
@@ -44,9 +40,6 @@ const withStep = (
 
 /** Put down no larger than nothing: only what fills where it was is there. */
 const NOWHERE = { byX: 0, byY: 0, scaleX: 0, scaleY: 0, turn: 0 };
-
-const saidOf = (photo: Photo, doc: Doc) =>
-  `${photo.id} ${hashString(stableStringify(jobsOf({ ...photo, ...doc })))}`;
 
 /** The part of a picture of the photo round what a cover is of, as its own pixels. */
 function partOf(picture: ImageBitmap, { box }: Cover): Cover {
@@ -123,8 +116,8 @@ export function useWithout(
         }))
       : null;
     return {
-      before: { doc: before, key: saidOf(photo, before) },
-      filled: filled && { doc: filled, key: saidOf(photo, filled) },
+      before: { doc: before, key: photoKey(photo, before) },
+      filled: filled && { doc: filled, key: photoKey(photo, filled) },
     };
   }, [id, steps, groups, stepId]);
   // Its own pixels, where the screen shows more of them than a copy has.

@@ -30,6 +30,7 @@ import {
   openMask,
 } from '../../../features/area-tools';
 import { AreaWork } from '../../../features/area-work';
+import { BendButtons } from '../../../features/bend-tools';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
 import { OnlyBelow } from '../../../features/only-below';
@@ -58,9 +59,15 @@ const HISTOGRAM = '5.75rem';
 /**
  * Groups whose tools are taken elsewhere than over their options: those of
  * the photo's values are each beside its own, the area tools say themselves
- * which draw and which find, and the retouching tools have their own row.
+ * which draw and which find, and the tools that retouch or reshape have
+ * their own row.
  */
-const ELSEWHERE: readonly HeldTool['group'][] = ['color', 'area', 'retouch'];
+const ELSEWHERE: readonly HeldTool['group'][] = [
+  'color',
+  'area',
+  'retouch',
+  'reshape',
+];
 
 /** Whether another of the tool's group is taken over its options, by its name. */
 export const hasGroupTools = ({ group }: HeldTool) =>
@@ -257,6 +264,7 @@ function TargetValues({ photo }: { photo: Photo }) {
     <>
       <StepValues photo={photo} step={target.step} />
       <MaskLine photo={photo} step={target.step} />
+      <BendButtons photo={photo} />
       <OnlyBelow photo={photo} step={target.step} />
     </>
   );

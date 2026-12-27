@@ -1074,4 +1074,79 @@ export const editorBeginner: Messages = {
   'It couldn’t be laid there.': '거기에는 놓을 수 없습니다.',
   Sensitivity: '민감도',
   New: '새로',
+
+  // features/reshape-tools
+  'Reshaping tools': '모양 바꾸는 도구',
+  'Nothing is moved': '움직인 것이 없습니다',
+  Push: '밀기',
+  'Put back': '되돌리기',
+  'Smooth out': '매끈하게',
+  'Pinch {{liquify}}': '오므리기',
+  Swell: '부풀리기',
+  'Push aside': '옆으로 밀기',
+  Freeze: '지키기',
+  'What is frozen': '지키는 곳',
+  'Swap frozen': '지키는 곳 뒤집기',
+  'Thaw all': '모두 풀기',
+  'Show what is frozen': '지키는 곳 보기',
+  'Take all of it back': '모두 되돌리기',
+  'Drag the photo with the brush. Hold ⌥ to put it back.':
+    '붓으로 사진을 끌어 옮깁니다. ⌥를 누르고 있으면 되돌립니다.',
+  'Freeze what should stay straight behind it, a door or a wall, and then push.':
+    '문이나 벽처럼 곧아야 할 곳을 먼저 지키고 나서 미세요.',
+  'Twirl, Pinch and Swell go on for as long as you press.':
+    '돌리기, 오므리기, 부풀리기는 누르고 있는 동안 이어집니다.',
+  'The layer it would go on is locked or hidden.':
+    '올릴 레이어가 잠겨 있거나 숨겨져 있습니다.',
+  'Nothing to straighten': '세울 것이 없습니다',
+  'No side of a plane leans a little: one far off stays as it is.':
+    '조금 기운 변이 없습니다. 많이 기운 변은 그대로 둡니다.',
+  'Puppet pins': '핀',
+  'Perspective planes': '평면',
+  'Go on with the brush': '붓으로 이어서 하기',
+  'Move its pins': '핀 옮기기',
+  'Move its planes': '평면 옮기기',
+  'Press to put pins where the picture bends and where it should stay, then drag one of them.':
+    '굽힐 곳과 그대로 둘 곳을 눌러 핀을 꽂은 뒤, 핀 하나를 끄세요.',
+  'The ring round a pin turns what is under it.':
+    '핀 둘레의 고리를 돌리면 그 자리가 돕니다.',
+  'Pin angle': '핀 각도',
+  'Take this pin out': '이 핀 빼기',
+  'Turn this pin. [ and ] turn it.': '이 핀 돌리기. [ 와 ] 키로도 돌립니다.',
+  'Pin {number}. Arrow keys move it, [ and ] turn it, Delete takes it out.':
+    '핀 {number}. 방향키로 옮기고 [ 와 ] 로 돌리고 Delete로 뺍니다.',
+  pin: '핀',
+  'Lay a plane along each wall: drag from corner to corner, then put its corners on the wall’s. Two that meet share a side.':
+    '벽마다 평면을 놓습니다. 모서리에서 모서리로 끈 뒤 네 점을 벽의 모서리에 맞추세요. 맞닿은 두 평면은 변을 함께 씁니다.',
+  'Then move the corners: each wall turns as if seen from elsewhere.':
+    '그다음 모서리를 옮기면 다른 곳에서 본 것처럼 벽이 돌아갑니다.',
+  'Lay planes': '평면 놓기',
+  'Move corners': '모서리 옮기기',
+  'Stand upright {{planes}}': '세로로 세우기',
+  'Lay level {{planes}}': '가로로 눕히기',
+  'Both {{planes}}': '둘 다',
+  Both: '둘 다',
+  'Stand upright': '세로로 세우기',
+  'Lay level': '가로로 눕히기',
+  'What a drag does': '끌면 하는 일',
+  'Take this plane out': '이 평면 빼기',
+  'Plane {plane}, corner {corner}. Arrow keys move it, Delete takes the plane out.':
+    '평면 {plane}, 모서리 {corner}. 방향키로 옮기고 Delete로 평면을 뺍니다.',
+
+  // features/bend-tools
+  'Warp style': '휘는 모양',
+  'Pick a shape and how much, or drag the picture and the points on it.':
+    '모양과 정도를 고르거나, 그림과 그 위의 점을 끄세요.',
+  'Which way it bends': '휘는 쪽',
+  'Along its width': '너비를 따라',
+  'Along its height': '높이를 따라',
+  'Points by hand': '점을 직접',
+  'Points across': '가로 점 수',
+  'Points down': '세로 점 수',
+  'Take the warp off': '휘기 빼기',
+  'Drag its corners onto a wall, a page or a screen.':
+    '모서리를 벽이나 종이, 화면의 모서리에 맞춰 끄세요.',
+  'Take the perspective off': '원근 빼기',
+  'Drag the picture, or a point of its mesh.': '그림이나 격자의 점을 끄세요.',
+  'Point {number}. Arrow keys move it.': '점 {number}. 방향키로 옮깁니다.',
 };

@@ -48,6 +48,9 @@ describe('which features the editor offers', () => {
       'transform-selection',
       'decontaminate',
       'live-mask',
+      'perspective',
+      'warp',
+      'straighten-warp',
     ]);
   });
 
