@@ -10,15 +10,10 @@ import {
   useRef,
 } from 'react';
 
-import {
-  keysOf,
-  pictureUnder,
-  pixelAt,
-  type XY,
-} from '../../../shared/lib/drag-on-stage';
-import { useStageFocus } from '../../../shared/lib/stage-places';
-import { FingerLoupe } from '../../../shared/ui/finger-loupe';
-import { useKeyCross } from '../../../shared/ui/key-cross';
+import { keysOf, pictureUnder, pixelAt, type XY } from '../lib/drag-on-stage';
+import { useStageFocus } from '../lib/stage-places';
+import { FingerLoupe } from './finger-loupe';
+import { useKeyCross } from './key-cross';
 
 /** Where the mouse is over the photo, in its pixels, and how many of them a px of the screen is. */
 export type Over = { at: XY; px: number; alt: boolean; finger: boolean };

@@ -1,4 +1,4 @@
-import { type PaintedOn, retouchOn, strokeMarks } from '@photo/doc';
+import { type PaintedOn, strokeMarks } from '@photo/doc';
 import {
   addPiece,
   type Copying,
@@ -9,7 +9,6 @@ import {
   holdingLeave,
   insideOf,
   layerFrame,
-  letGoInsides,
   msg,
   onSettle,
   overStroke,
@@ -29,7 +28,11 @@ import type {
   StrokeLook,
   StrokeOnScreen,
 } from '@photo/engine';
+import { say } from '../../../shared/lib/say';
+import { atNow } from '../../../shared/model/aim';
+import { OUTSIDE } from '../../../shared/model/aim-words';
 import type { useFillBy } from '../../../shared/model/area-work';
+import { insideNow } from '../../../shared/model/inside';
 import {
   byHand,
   cameStrokes,
@@ -37,8 +40,6 @@ import {
   layStrokes,
   liftStrokes,
 } from '../../../shared/model/strokes';
-import { say } from '../lib/say';
-import { atNow } from './aim';
 import { pickStroke } from './marks';
 import {
   CLONE,
@@ -48,7 +49,6 @@ import {
   useRetouch,
 } from './settings';
 import { showFirst } from './show';
-import { HELD_WORDS, OUTSIDE } from './words';
 
 /*
  * What a hand paints with the tools that heal, copy and dodge, put on the
@@ -101,14 +101,6 @@ function take(photoId: string, item: Waiting) {
   if (piecesOf(photoId).includes(item)) {
     changePieces(photoId, (pieces) => pieces.filter((each) => each !== item));
   }
-}
-
-/** Whether a tool can paint where it is aimed; says why not. */
-export function canPaint(photoId: string): boolean {
-  const photo = photoOf(photoId);
-  const held = photo && retouchOn(photo, atNow(photoId)).held;
-  if (held) say(msg('Nothing is painted'), HELD_WORDS[held]);
-  return !!photo && !held;
 }
 
 /** What a stroke shows as once it is let go of. */
@@ -224,13 +216,6 @@ export const sayNothingThere = () =>
     msg('This takes back what the same tool painted.'),
   );
 
-/** Draws what is selected before the first stroke that is kept inside it. */
-export function watchSelection(photoId: string, area: Area | null) {
-  if (!area) return;
-  void Promise.resolve(insideOf(photoId, area)).catch(() => {});
-  return () => letGoInsides(photoId);
-}
-
 const running = new Map<string, Promise<void>>();
 
 /** Puts what waits on the photo, one after another. */
@@ -273,8 +258,7 @@ export function paintStroke(
 ) {
   const photo = photoOf(photoId);
   if (!photo) return;
-  const { inside } = useRetouch.getState();
-  const within = (!back && inside && photo.area) || null;
+  const within = back ? null : insideNow(photo.area);
   const item: Waiting = {
     shown: { stroke, look: { kind: 'tint' } },
     tool,

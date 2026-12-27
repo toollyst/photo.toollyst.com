@@ -99,7 +99,7 @@ export function retouchedByFinger(widths: readonly number[]) {
 
         const take = async (tool: RetouchTool) => {
           if (phone) {
-            await on(editor.locator('[data-retouch-menu]'));
+            await on(editor.locator('[data-group-menu]'));
             await on(
               page.getByRole('menuitemradio', {
                 name: names[tool],
@@ -107,7 +107,7 @@ export function retouchedByFinger(widths: readonly number[]) {
               }),
             );
             await expect(page.getByRole('menu')).toHaveCount(0);
-          } else await on(column.locator(`[data-retouch-tool="${tool}"]`));
+          } else await on(column.locator(`[data-group-tool="${tool}"]`));
           await settle(page);
           expect(await photoBox(page)).toEqual(place);
         };

@@ -17,7 +17,10 @@ import { EraserIcon, RotateCcwIcon } from 'lucide-react';
 import { useEffect, useId } from 'react';
 
 import { setFillBy, useFillBy } from '../../../shared/model/area-work';
+import { RetouchAimLine } from '../../../shared/ui/aim-line';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { InsideSwitch } from '../../../shared/ui/inside-switch';
+import { PenChips } from '../../../shared/ui/pen-chips';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ThingCard } from '../../../shared/ui/thing-card';
@@ -30,15 +33,7 @@ import {
   useRetouch,
 } from '../model/settings';
 import { usePhotoOf } from './options';
-import {
-  InsideSwitch,
-  PaintOrBack,
-  PenChips,
-  RetouchAimLine,
-  SpotsLines,
-  ToolMenu,
-  ToolSwitch,
-} from './parts';
+import { PaintOrBack, SpotsLines, ToolMenu, ToolSwitch } from './parts';
 
 const BY: { fill: EraseBy; name: string }[] = [
   { fill: 'model', name: msg('Remove model') },

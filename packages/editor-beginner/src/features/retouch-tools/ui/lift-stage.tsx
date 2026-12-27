@@ -19,13 +19,14 @@ import {
 
 import { dragOnStage, keysOf } from '../../../shared/lib/drag-on-stage';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { canPaint, lookUnder } from '../../../shared/model/aim';
 import { leaveEdge } from '../../../shared/model/shown-edge';
 import { paintLive } from '../../../shared/model/strokes';
+import { overOf, PhotoSurface } from '../../../shared/ui/photo-surface';
 import { goingRound, SLOP } from '../lib/go-round';
 import { useMarkKeys } from '../lib/keys';
 import { useCover } from '../lib/use-cover';
 import { useInside } from '../lib/use-inside';
-import { lookUnder } from '../model/aim';
 import {
   type LiftOn,
   letGo,
@@ -40,7 +41,6 @@ import {
 } from '../model/lift';
 import { useWithout } from '../model/lifted';
 import { arrowOf } from '../model/mark-keys';
-import { canPaint } from '../model/paint';
 import {
   areaOfPatch,
   areaOfPieces,
@@ -50,7 +50,6 @@ import {
   usePatches,
 } from '../model/patch';
 import { CoverEdge } from './cover-edge';
-import { overOf, PhotoSurface } from './photo-surface';
 import { RoundLine } from './round-line';
 
 /** What a drag of the box began on. */

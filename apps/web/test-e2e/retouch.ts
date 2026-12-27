@@ -66,7 +66,7 @@ export async function takeRetouch(page: Page, tool: RetouchTool) {
   if (key) await page.keyboard.press(key);
   else {
     await page.keyboard.press('Shift+J');
-    await ui(page).column.locator(`[data-retouch-tool="${tool}"]`).click();
+    await ui(page).column.locator(`[data-group-tool="${tool}"]`).click();
   }
   await expect(retouchStage(page)).toBeVisible();
 }

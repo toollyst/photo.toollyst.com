@@ -13,7 +13,9 @@ import { SlidersHorizontalIcon, Undo2Icon } from 'lucide-react';
 import { useFrame } from '../../../shared/lib/use-frame';
 import { useFillBy } from '../../../shared/model/area-work';
 import { openOptions } from '../../../shared/model/column';
+import { RetouchAimLine } from '../../../shared/ui/aim-line';
 import { BarTile } from '../../../shared/ui/glass';
+import { InsideSwitch } from '../../../shared/ui/inside-switch';
 import { BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { isSourceOut } from '../lib/marks';
 import { usePickedStroke } from '../model/marks';
@@ -29,10 +31,8 @@ import {
 } from '../model/settings';
 import {
   BrushLines,
-  InsideSwitch,
   PaintOrBack,
   PaintPlane,
-  RetouchAimLine,
   ScopeSwitch,
   SetSource,
   SourceLine,

@@ -23,20 +23,25 @@ import {
   type Moved,
   type XY,
 } from '../../../shared/lib/drag-on-stage';
+import { followStroke } from '../../../shared/lib/follow-stroke';
+import { strokeOf } from '../../../shared/lib/hand-stroke';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { canPaint, lookUnder } from '../../../shared/model/aim';
 import { pxBrush } from '../../../shared/model/px-brush';
 import { paintLive } from '../../../shared/model/strokes';
-import { followStroke } from '../lib/follow-stroke';
+import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
+import {
+  type Over,
+  overOf,
+  PhotoSurface,
+} from '../../../shared/ui/photo-surface';
 import { goingRound, type Hand, SLOP } from '../lib/go-round';
 import { useBrushKeys, useMarkKeys } from '../lib/keys';
 import { nearest } from '../lib/marks';
-import { strokeOf } from '../lib/stroke';
 import { useCover } from '../lib/use-cover';
 import { useInside } from '../lib/use-inside';
-import { lookUnder } from '../model/aim';
 import { usePatchMode } from '../model/lifted';
 import { arrowOf } from '../model/mark-keys';
-import { canPaint } from '../model/paint';
 import {
   areaOfPatch,
   areaOfPieces,
@@ -60,10 +65,8 @@ import {
   useStepPlane,
 } from '../model/plane';
 import { PATCH, takesBack, useRetouch } from '../model/settings';
-import { BrushRing, type RingHandle } from './brush-ring';
 import { CoverEdge } from './cover-edge';
 import { LiftStage } from './lift-stage';
-import { type Over, overOf, PhotoSurface } from './photo-surface';
 import { PlaneCorners } from './plane-corners';
 import { RoundLine } from './round-line';
 

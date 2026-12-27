@@ -37,6 +37,8 @@ import {
 import { create } from 'zustand';
 
 import type { XY } from '../../../shared/lib/drag-on-stage';
+import { say } from '../../../shared/lib/say';
+import { atNow } from '../../../shared/model/aim';
 import { fillByNow, setFillBy } from '../../../shared/model/area-work';
 import { useMoving } from '../../../shared/model/moving';
 import {
@@ -45,9 +47,7 @@ import {
   liftStrokes,
   paintLive,
 } from '../../../shared/model/strokes';
-import { say } from '../lib/say';
 import { around, SIZES } from '../lib/turned';
-import { atNow } from './aim';
 import { shareOf, takeUp, usePatches } from './patch';
 import { showFirst } from './show';
 import { TOO_LARGE } from './words';

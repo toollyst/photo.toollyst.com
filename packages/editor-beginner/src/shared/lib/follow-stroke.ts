@@ -1,12 +1,8 @@
 import type { Size } from '@photo/engine';
 
-import {
-  dragOnStage,
-  type Moved,
-  type XY,
-} from '../../../shared/lib/drag-on-stage';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
-import { goOn, type Way } from './stroke';
+import { fingerGone, showUnder } from '../ui/finger-loupe';
+import { dragOnStage, type Moved, type XY } from './drag-on-stage';
+import { goOn, type Way } from './hand-stroke';
 
 /** A hand moves this far on the screen, in CSS px, for a point of its way. */
 const GAP = 0.75;

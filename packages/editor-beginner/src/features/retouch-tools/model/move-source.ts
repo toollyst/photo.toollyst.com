@@ -12,6 +12,8 @@ import type { Size, Stroke, StrokeOnScreen } from '@photo/engine';
 import { create } from 'zustand';
 
 import { dragOnStage, type XY } from '../../../shared/lib/drag-on-stage';
+import { say } from '../../../shared/lib/say';
+import { atNow } from '../../../shared/model/aim';
 import {
   byHand,
   layStrokes,
@@ -19,8 +21,6 @@ import {
   paintLive,
 } from '../../../shared/model/strokes';
 import { fromOf } from '../lib/marks';
-import { say } from '../lib/say';
-import { atNow } from './aim';
 import { type PickedStroke, pickedNow, pickStroke } from './marks';
 import { HEAL, useRetouch } from './settings';
 

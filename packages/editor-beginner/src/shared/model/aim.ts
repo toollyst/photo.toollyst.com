@@ -5,16 +5,15 @@ import {
   retouchOn,
   selectedThing,
 } from '@photo/doc';
-import { type Photo, type RetouchAt, usePhotoStore } from '@photo/editor';
+import { msg, type Photo, type RetouchAt, usePhotoStore } from '@photo/editor';
 import { create } from 'zustand';
 
-import {
-  isBlankBottom,
-  useBlankBottom,
-} from '../../../shared/model/counted-picture';
+import { say } from '../lib/say';
+import { HELD_WORDS } from './aim-words';
+import { isBlankBottom, useBlankBottom } from './counted-picture';
 
 /*
- * What the retouching tools are aimed at on each photo: told by what is
+ * What the tools that paint on the picture are aimed at on each photo: told by what is
  * selected, until the person says otherwise, and again once something else
  * is selected.
  */
@@ -70,4 +69,12 @@ export function useRetouchOn(photo: Photo, as?: RetouchAim): RetouchOn {
   const aim = as ?? now;
   const blank = useBlankBottom(photo.id, holdsPhotos(photo)) === true;
   return retouchOn(photo, { aim, blank });
+}
+
+/** Whether a tool can paint where it is aimed; says why not. */
+export function canPaint(photoId: string): boolean {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const held = photo && retouchOn(photo, atNow(photoId)).held;
+  if (held) say(msg('Nothing is painted'), HELD_WORDS[held]);
+  return !!photo && !held;
 }

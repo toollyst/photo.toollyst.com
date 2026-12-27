@@ -1,9 +1,8 @@
 import { editStroke } from '@photo/editor';
 import type { CloneTransform, Stroke } from '@photo/engine';
-
+import type { Brushing } from '../../../shared/lib/hand-stroke';
 import { isStraight } from '../lib/turned';
 import type { PickedStroke } from './marks';
-import type { Brushing } from './settings';
 
 /*
  * A stroke that is on the photo painted another way: softer, weaker, wider,

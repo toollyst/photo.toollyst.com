@@ -13,20 +13,24 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
-
+import { followStroke } from '../../../shared/lib/follow-stroke';
+import { strokeOf } from '../../../shared/lib/hand-stroke';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { canPaint, lookUnder, useRetouchOn } from '../../../shared/model/aim';
+import { watchSelection } from '../../../shared/model/inside';
+import { usePen } from '../../../shared/model/pen';
 import { pxBrush } from '../../../shared/model/px-brush';
 import { paintLive } from '../../../shared/model/strokes';
-import { followStroke } from '../lib/follow-stroke';
+import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
+import {
+  type Over,
+  overOf,
+  PhotoSurface,
+} from '../../../shared/ui/photo-surface';
 import { useBrushKeys } from '../lib/keys';
-import { strokeOf } from '../lib/stroke';
-import { lookUnder, useRetouchOn } from '../model/aim';
 import { eraseStroke, erasing, holdRest, rest } from '../model/erase';
-import { canPaint, watchSelection } from '../model/paint';
 import { ERASE, takesBack, useRetouch } from '../model/settings';
-import { BrushRing, type RingHandle } from './brush-ring';
 import { HolesOver } from './holes-over';
-import { type Over, overOf, PhotoSurface } from './photo-surface';
 
 /** An eraser's edge is what it is: a model fills all it was on, and a margin past it. */
 const WHOLE = { soft: 0, cover: 100, flow: 100 };
@@ -72,7 +76,7 @@ function Erasing({ photo }: { photo: Photo }) {
       px,
       scale: first.px,
       go: (way, at) => {
-        const { pen } = useRetouch.getState();
+        const pen = usePen.getState();
         made = strokeOf(way, px, frame, WHOLE, {
           size: pen.size,
           cover: false,

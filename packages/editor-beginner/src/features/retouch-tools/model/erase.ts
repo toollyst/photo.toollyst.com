@@ -33,7 +33,9 @@ import {
   withThing,
 } from '@photo/editor';
 import type { Area, PixelBox, Stroke, StrokeOnScreen } from '@photo/engine';
-
+import { say } from '../../../shared/lib/say';
+import { atNow } from '../../../shared/model/aim';
+import { OUTSIDE } from '../../../shared/model/aim-words';
 import { fillByNow } from '../../../shared/model/area-work';
 import {
   isErasing,
@@ -41,18 +43,17 @@ import {
   onErasingStopped,
   unseenHoles,
 } from '../../../shared/model/erasing';
+import { insideNow } from '../../../shared/model/inside';
 import {
   byHand,
   cameStrokes,
   comeStrokes,
   layStrokes,
 } from '../../../shared/model/strokes';
-import { say } from '../lib/say';
-import { atNow } from './aim';
 import { sayNothingThere } from './paint';
 import { ERASE, gathers, useRetouch } from './settings';
 import { showFirst } from './show';
-import { NO_MODEL, OUTSIDE, TOO_WIDE } from './words';
+import { NO_MODEL, TOO_WIDE } from './words';
 
 /*
  * Erasing with a brush. Strokes one after another are one thing to erase:
@@ -294,7 +295,7 @@ export function eraseStroke(photoId: string, stroke: Stroke, back: boolean) {
     erases: true,
     back,
     at: atNow(photoId),
-    within: (useRetouch.getState().inside && photo.area) || null,
+    within: insideNow(photo.area),
   };
   addPiece(photoId, item);
   if (gathers()) return;

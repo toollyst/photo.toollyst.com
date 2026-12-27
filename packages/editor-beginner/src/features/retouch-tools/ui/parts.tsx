@@ -1,15 +1,11 @@
 'use client';
 
-import type { RetouchAim } from '@photo/doc';
 import {
   BRUSH_KEYS,
   cn,
   layerFrame,
   msg,
   type Photo,
-  takeTool,
-  toolCommand,
-  toolOf,
   useKeyLabels,
   useT,
 } from '@photo/editor';
@@ -17,8 +13,6 @@ import type { PlaneEdges, ToneMode, ToneRange } from '@photo/engine';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -37,15 +31,17 @@ import {
   SparklesIcon,
   Undo2Icon,
 } from 'lucide-react';
-import { useId, useRef } from 'react';
-import { toolsIn } from '../../../shared/lib/tool-order';
-import { useFitting } from '../../../shared/lib/use-fitting';
+import { useId } from 'react';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { PenChips } from '../../../shared/ui/pen-chips';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
+import {
+  ToolMenu as GroupMenu,
+  ToolSwitch as GroupSwitch,
+} from '../../../shared/ui/tool-switch';
 import { RETOUCH_KEYS } from '../lib/keys';
 import { STRAIGHT } from '../lib/turned';
-import { setRetouchAim, useRetouchAim, useRetouchOn } from '../model/aim';
 import {
   brushingOf,
   setStrokeBrushing,
@@ -77,214 +73,22 @@ import {
   useAsksSource,
   useSource,
 } from '../model/source';
-import { aimLines, HELD_WORDS } from '../model/words';
 import { SourceList } from './source-list';
 import { TurnLines } from './turn-lines';
 
 const ICON = 'size-4';
 
-/** The retouching tools side by side: the one in hand, and the others a press away. */
-export function ToolSwitch({
-  photoId,
-  tool,
-}: {
-  photoId: string;
-  tool: string;
-}) {
-  const t = useT();
-  const keyOf = useKeyLabels();
-  return (
-    <div
-      role="toolbar"
-      aria-label={t('Retouching tools')}
-      className="flex gap-1"
-    >
-      {toolsIn('retouch').map(({ id, name, icon: Icon }) => (
-        <BarTile
-          key={id}
-          data-retouch-tool={id}
-          label={t(name)}
-          shortcut={keyOf(toolCommand(id))}
-          pressed={id === tool}
-          onClick={() => takeTool(photoId, id)}
-          icon={<Icon className={ICON} />}
-          className="h-9 min-w-0 flex-1 pointer-coarse:h-11"
-        />
-      ))}
-    </div>
-  );
-}
+/** What the switch between the tools is said by. */
+const TOOLS = { group: 'retouch', label: msg('Retouching tools') } as const;
 
-/** The same on a phone: one tile, its name and the others in a menu. */
-export function ToolMenu({ photoId, tool }: { photoId: string; tool: string }) {
-  const t = useT();
-  const held = toolOf(tool);
-  if (!held) return null;
-  const { icon: Icon, name } = held;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <BarChip
-            data-retouch-menu
-            aria-label={t('Retouching tools')}
-            className="h-11 shrink-0 gap-1 px-2"
-          />
-        }
-      >
-        <Icon className={ICON} />
-        <span className="whitespace-nowrap">{t(name)}</span>
-        <ChevronDownIcon className="size-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuRadioGroup
-          value={tool}
-          onValueChange={(next) => takeTool(photoId, String(next))}
-        >
-          {toolsIn('retouch').map((each) => (
-            <DropdownMenuRadioItem
-              key={each.id}
-              value={each.id}
-              closeOnClick
-              className="pointer-coarse:min-h-11"
-            >
-              <each.icon className={ICON} />
-              {t(each.name)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** One thing to aim at, and what it means. */
-function Aim({
-  value,
-  name,
-  does,
-}: {
-  value: RetouchAim;
-  name: string;
-  does: string;
-}) {
-  return (
-    <DropdownMenuRadioItem
-      value={value}
-      closeOnClick
-      className="pointer-coarse:min-h-11"
-    >
-      <span className="grid min-w-0 gap-0.5">
-        <span className="[overflow-wrap:anywhere]">{name}</span>
-        <span className="text-xs font-normal text-muted-foreground [overflow-wrap:anywhere]">
-          {does}
-        </span>
-      </span>
-    </DropdownMenuRadioItem>
-  );
-}
-
-/** What the tool works on, in one line; pressed, it offers the others. */
-export function RetouchAimLine({ photo }: { photo: Photo }) {
-  const t = useT();
-  const aim = useRetouchAim(photo.id);
-  const on = useRetouchOn(photo);
-  const picture = useRetouchPicture(photo);
-  const words = useRef<HTMLSpanElement>(null);
-  const shown = useFitting(words, aimLines(on, t));
-  return (
-    <div className="grid grid-cols-1 gap-1">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          data-retouch-aim={on.on}
-          className="-mx-1.5 flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
-        >
-          <span className="sr-only">{t('What it works on:')} </span>
-          <span
-            ref={words}
-            data-retouch-line
-            className="min-w-0 flex-1 overflow-hidden whitespace-nowrap"
-          >
-            {shown}
-          </span>
-          <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-72">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t('What it works on')}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={aim}
-              onValueChange={(next) => setRetouchAim(photo, next as RetouchAim)}
-            >
-              <Aim
-                value="auto"
-                name={t('Auto')}
-                does={t('The picture selected, or else the photo')}
-              />
-              <Aim
-                value="photo"
-                name={t('Photo')}
-                does={t(
-                  'Under all its adjustments: they can be changed after, and what is laid on it isn’t copied.',
-                )}
-              />
-              {picture ? (
-                <Aim
-                  value="layer"
-                  name={picture}
-                  does={t('That picture alone: moved, it takes this with it.')}
-                />
-              ) : null}
-              <Aim
-                value="top"
-                name={t('Over all that shows')}
-                does={t(
-                  'Reads the photo as it shows, with all that is on it. Change something under it, and it is drawn and filled again.',
-                )}
-              />
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {on.held ? (
-        <p
-          role="status"
-          data-retouch-held={on.held}
-          className="m-0 text-xs text-warning [overflow-wrap:anywhere]"
-        >
-          {t(HELD_WORDS[on.held])}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/** The name of the picture selected, that can be worked on alone. */
-function useRetouchPicture(photo: Photo): string | null {
-  const auto = useRetouchOn(photo, 'layer');
-  return auto.on === 'layer' ? auto.name : null;
-}
-
-/** Only what is selected is painted on, while something is. */
-export function InsideSwitch({ photo }: { photo: Photo }) {
-  const t = useT();
-  const id = useId();
-  const inside = useRetouch((s) => s.inside);
-  if (!photo.area) return null;
-  return (
-    <div className="flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
-      <label htmlFor={id} className="text-(length:--text-ui) whitespace-nowrap">
-        {t('Only inside the selection')}
-      </label>
-      <Switch
-        id={id}
-        data-retouch-inside
-        checked={inside}
-        onCheckedChange={(next) => useRetouch.setState({ inside: next })}
-      />
-    </div>
-  );
-}
+/** The retouching tools side by side. */
+export const ToolSwitch = (of: { photoId: string; tool: string }) => (
+  <GroupSwitch {...of} {...TOOLS} />
+);
+/** The same on a phone. */
+export const ToolMenu = (of: { photoId: string; tool: string }) => (
+  <GroupMenu {...of} {...TOOLS} />
+);
 
 /** Paints, or takes back what the tool painted. */
 export function PaintOrBack({
@@ -531,42 +335,6 @@ export function PaintPlane({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       photoId={photo.id}
       of={picked?.plane ?? planeIn(pickedLayer(photo)?.step)}
     />
-  );
-}
-
-/** What pressing a pen harder makes more of. */
-export function PenChips({ sizeOnly = false }: { sizeOnly?: boolean }) {
-  const t = useT();
-  const pen = useRetouch((s) => s.pen);
-  const set = (of: Partial<typeof pen>) =>
-    useRetouch.setState({ pen: { ...pen, ...of } });
-  return (
-    <fieldset
-      aria-label={t('Pen pressure')}
-      className="m-0 flex min-h-9 min-w-0 items-center justify-between gap-2 border-0 p-0"
-    >
-      <span className="text-(length:--text-ui) whitespace-nowrap">
-        {t('Pen pressure')}
-      </span>
-      <span className="flex gap-1">
-        <BarChip
-          pressed={pen.size}
-          onClick={() => set({ size: !pen.size })}
-          className="h-7 px-2"
-        >
-          {t('Width')}
-        </BarChip>
-        {sizeOnly ? null : (
-          <BarChip
-            pressed={pen.cover}
-            onClick={() => set({ cover: !pen.cover })}
-            className="h-7 px-2"
-          >
-            {t('Strength', undefined, 'brush')}
-          </BarChip>
-        )}
-      </span>
-    </fieldset>
   );
 }
 

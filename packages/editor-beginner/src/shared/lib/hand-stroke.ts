@@ -1,7 +1,9 @@
 import type { Size, Stroke } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import type { Brushing } from '../model/settings';
+import type { XY } from './drag-on-stage';
+
+/** How a brush paints, %. */
+export type Brushing = { soft: number; cover: number; flow: number };
 
 /** To where a pixel of the largest photo is told in a hundredth. */
 const share = (value: number) => Math.round(value * 1e7) / 1e7;

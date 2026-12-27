@@ -24,24 +24,32 @@ import {
 } from 'react';
 
 import type { XY } from '../../../shared/lib/drag-on-stage';
+import { followStroke } from '../../../shared/lib/follow-stroke';
+import { strokeOf } from '../../../shared/lib/hand-stroke';
+import { say } from '../../../shared/lib/say';
 import { useFrame } from '../../../shared/lib/use-frame';
+import {
+  atNow,
+  canPaint,
+  lookUnder,
+  useRetouchOn,
+} from '../../../shared/model/aim';
+import { watchSelection } from '../../../shared/model/inside';
+import { usePen } from '../../../shared/model/pen';
 import { pxBrush } from '../../../shared/model/px-brush';
 import { paintLive } from '../../../shared/model/strokes';
-import { followStroke } from '../lib/follow-stroke';
+import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
+import {
+  type Over,
+  overOf,
+  PhotoSurface,
+} from '../../../shared/ui/photo-surface';
 import { useBrushKeys, useMarkKeys } from '../lib/keys';
 import { type Dot, dotsOf, fromOf, nearest } from '../lib/marks';
-import { say } from '../lib/say';
-import { strokeOf } from '../lib/stroke';
-import { atNow, lookUnder, useRetouchOn } from '../model/aim';
 import { hearMarks } from '../model/mark-keys';
 import { pickStroke, useChangedStroke, usePickedStroke } from '../model/marks';
 import { dragSource, useMovingSource } from '../model/move-source';
-import {
-  type CopyingOf,
-  canPaint,
-  paintStroke,
-  watchSelection,
-} from '../model/paint';
+import { type CopyingOf, paintStroke } from '../model/paint';
 import { planeNow, putPlane, usePlane } from '../model/plane';
 import {
   CLONE,
@@ -63,8 +71,6 @@ import {
   useSource,
 } from '../model/source';
 import { NO_SOURCE } from '../model/words';
-import { BrushRing, type RingHandle } from './brush-ring';
-import { type Over, overOf, PhotoSurface } from './photo-surface';
 import { PlaneCorners } from './plane-corners';
 import { StrokeMarks } from './stroke-marks';
 
@@ -212,7 +218,8 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
     dot: Dot | null,
   ) => {
     const px = pxBrush(tool, short);
-    const { brushes, pen, tone, range } = useRetouch.getState();
+    const { brushes, tone, range } = useRetouch.getState();
+    const pen = usePen.getState();
     const toned = { tone: toneNow(tone, first.alt), range };
     let copies: Copied | null = null;
     let made: Stroke | null = null;

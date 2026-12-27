@@ -73,7 +73,7 @@ test('each of the five is a press or two away, or its key, and the photo never m
     // The group's tile has the one used last: then another among its options.
     await tile.click();
     if (!(await title.textContent())?.includes(name)) {
-      await column.locator(`[data-retouch-tool="${tool}"]`).click();
+      await column.locator(`[data-group-tool="${tool}"]`).click();
     }
     await expect(title).toContainText(name);
     expect(await photoBox(page)).toEqual(place);

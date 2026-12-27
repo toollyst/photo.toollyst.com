@@ -2,6 +2,7 @@
 
 import { cn, layerFrame, msg, usePieces, useT } from '@photo/editor';
 import { HelpTip } from '@photo/ui-fields';
+import { RetouchAimLine } from '../../../shared/ui/aim-line';
 import { BarChip } from '../../../shared/ui/glass';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
 import { usePatchMode } from '../model/lifted';
@@ -10,13 +11,7 @@ import { planeIn, planeNow, setPatchPlane } from '../model/plane';
 import { PATCH, useRetouch } from '../model/settings';
 import { LiftLines, ModeMenu, ModeSwitch } from './lift-options';
 import { usePhotoOf } from './options';
-import {
-  PaintOrBack,
-  PlaneSwitch,
-  RetouchAimLine,
-  ToolMenu,
-  ToolSwitch,
-} from './parts';
+import { PaintOrBack, PlaneSwitch, ToolMenu, ToolSwitch } from './parts';
 
 const OPS = [
   { op: 'replace', name: msg('New') },

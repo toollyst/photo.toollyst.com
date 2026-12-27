@@ -66,14 +66,14 @@ export function sourcedByFinger(widths: readonly number[]) {
         );
         await expect(retouchStage(page)).toBeVisible();
         if (phone) {
-          await on(editor.locator('[data-retouch-menu]'));
+          await on(editor.locator('[data-group-menu]'));
           await on(
             page.getByRole('menuitemradio', {
               name: /^(Clone stamp|복제 도장)$/,
             }),
           );
           await expect(page.getByRole('menu')).toHaveCount(0);
-        } else await on(column.locator('[data-retouch-tool="clone"]'));
+        } else await on(column.locator('[data-group-tool="clone"]'));
 
         /** The options, looked at and pressed: a phone's come over its row. */
         const inOptions = async (within: () => Promise<void>) => {

@@ -3,6 +3,8 @@ import { settings } from '@photo/editor/platform';
 import type { ToneMode, ToneRange } from '@photo/engine';
 import { create } from 'zustand';
 
+import type { Brushing } from '../../../shared/lib/hand-stroke';
+
 /*
  * How the retouching brushes paint: each its own softness and strength, the
  * rest shared. For this visit, but for how Erase fills, which stays with
@@ -22,9 +24,6 @@ export type BrushTool = PaintTool | typeof ERASE | typeof PATCH;
 export const isPaintTool = (id: string): id is PaintTool =>
   id === HEAL || id === CLONE || id === DODGE;
 
-/** How a brush paints, %. */
-export type Brushing = { soft: number; cover: number; flow: number };
-
 const FIRST: Readonly<Record<PaintTool, Brushing>> = {
   [HEAL]: { soft: 20, cover: 100, flow: 100 },
   [CLONE]: { soft: 50, cover: 100, flow: 100 },
@@ -36,8 +35,6 @@ type Settings = {
   /** What the brush's lines change: the stroke picked, or the next ones. */
   scope: 'this' | 'next';
   brushes: Readonly<Record<PaintTool, Brushing>>;
-  /** What a pen's pressure changes. */
-  pen: { size: boolean; cover: boolean };
   /** What is painted is taken back. */
   back: boolean;
   /** ⌥ is held: it means something else for as long. */
@@ -50,8 +47,6 @@ type Settings = {
   dots: boolean;
   tone: ToneMode;
   range: ToneRange;
-  /** Only what is selected is painted on. */
-  inside: boolean;
   /** How far past a stroke Erase fills. */
   margin: FillMargin;
   /** What is erased was: marked. */
@@ -64,7 +59,6 @@ type Settings = {
 export const useRetouch = create<Settings>(() => ({
   scope: 'next',
   brushes: FIRST,
-  pen: { size: true, cover: false },
   back: false,
   turned: false,
   aligned: true,
@@ -72,7 +66,6 @@ export const useRetouch = create<Settings>(() => ({
   dots: true,
   tone: 'dodge',
   range: 'midtones',
-  inside: true,
   margin: 'brush',
   holes: false,
   spots: false,

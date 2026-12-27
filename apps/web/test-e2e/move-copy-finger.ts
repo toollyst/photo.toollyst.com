@@ -69,10 +69,10 @@ export function movedByFinger(widths: readonly number[]) {
         );
         await expect(retouchStage(page)).toBeVisible();
         if (phone) {
-          await on(editor.locator('[data-retouch-menu]'));
+          await on(editor.locator('[data-group-menu]'));
           await on(page.getByRole('menuitemradio', { name: /^(Patch|패치)$/ }));
           await expect(page.getByRole('menu')).toHaveCount(0);
-        } else await on(column.locator('[data-retouch-tool="patch"]'));
+        } else await on(column.locator('[data-group-tool="patch"]'));
         if (phone) await on(editor.locator('[data-patch-modes]'));
         await on(page.locator('[data-patch-mode="move"]').last());
         if (phone) await expect(page.getByRole('menu')).toHaveCount(0);
