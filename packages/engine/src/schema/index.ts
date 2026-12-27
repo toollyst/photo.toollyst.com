@@ -60,6 +60,8 @@ type Base<T> = {
   /** One sentence, shown as help next to the control. */
   hint?: string;
   default: T;
+  /** What a new layer starts with, where that isn't `default`: what one made before the prop was there is read as. */
+  fresh?: T;
   /** Hides the control unless this returns true for the sibling values. */
   visible?: (values: Record<string, unknown>) => boolean;
   /** Told by what makes the layer (where its mask's pixels are): never set by a hand or an agent, nor offered to one. */

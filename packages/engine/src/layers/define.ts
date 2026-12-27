@@ -183,6 +183,11 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    */
   retouch?: true;
   /**
+   * Moves the picture under it by hand (liquify, puppet pins, perspective
+   * planes): it lies with the retouching, under what corrects the photo.
+   */
+  moves?: true;
+  /**
    * On a layer (a board), what it draws comes from what is under that
    * layer too (a light wrap, a clone stamp sampling all), not only from
    * what is on it: always, or with some of its values.

@@ -136,6 +136,20 @@ export function defaultValues(tool: AnyTool): FormValues {
   return { ...planOf(tool).defaults };
 }
 
+/**
+ * What a tool's new step starts with: its defaults, or what a prop says a
+ * new layer has in place of its (`fresh`). `having`: only for the values a
+ * step has; one made before a prop was there is as that says it always was.
+ */
+export function startValues(tool: AnyTool, having?: FormValues): FormValues {
+  const values = defaultValues(tool);
+  for (const key of Object.keys(values)) {
+    const { fresh } = fieldSpec(tool, key);
+    if (fresh !== undefined && (!having || key in having)) values[key] = fresh;
+  }
+  return values;
+}
+
 /** The full form of a request: its values over the tool's defaults. */
 export const valuesOf = (tool: AnyTool, request: ToolRequest): FormValues => ({
   ...planOf(tool).defaults,

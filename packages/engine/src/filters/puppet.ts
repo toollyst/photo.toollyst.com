@@ -1,6 +1,6 @@
 import { type PuppetMode, pinnedPoint } from '../core/mls';
 import type { Stroke } from '../core/types';
-import { fieldSize, type LiquifyField } from '../render/liquify';
+import { fieldSize, type LiquifyField, smoothField } from '../warp/field';
 
 /*
  * Photoshop's Puppet Warp: pins on the picture, some moved, the picture
@@ -16,12 +16,16 @@ export { type PuppetMode, pinnedPoint };
 /** A pin: where it was put and where it is now, 0–1 of the picture. */
 export type Pin = { from: [number, number]; to: [number, number] };
 
-/** Pins kept as strokes: two points (from, to), or one for a pin that stays. */
+/**
+ * Pins kept as strokes: two points (from, to), or one for a pin that stays.
+ * A turned one is two: itself, and the place beside it that went round it.
+ */
 export function pinsOf(strokes: readonly Stroke[]): Pin[] {
-  return strokes.map(({ points }) => ({
-    from: [points[0], points[1]],
-    to: points.length >= 4 ? [points[2], points[3]] : [points[0], points[1]],
-  }));
+  return strokes.flatMap(({ points }): Pin[] => {
+    const at = (k: number): [number, number] => [points[k], points[k + 1]];
+    const pin: Pin = { from: at(0), to: at(points.length >= 4 ? 2 : 0) };
+    return points.length >= 8 ? [pin, { from: at(4), to: at(6) }] : [pin];
+  });
 }
 
 /**
@@ -56,11 +60,30 @@ export function puppetField(
   width: number,
   height: number,
   mode: PuppetMode,
-  reach = 1,
+  {
+    reach = 1,
+    sharp = false,
+    step,
+  }: {
+    reach?: number;
+    /** Worked out every few cells and filled in between: it is as smooth as it is far from bent in a few. */
+    sharp?: boolean;
+    step?: number;
+  } = {},
 ): LiquifyField | null {
   const plan = puppetPlan(pins, width, height);
   if (!plan) return null;
   const { fw, fh, aspect, p, q } = plan;
+  if (sharp) {
+    const at = ({ x, y }: { x: number; y: number }) => {
+      const v: [number, number] = [x / height, y / height];
+      const [sx, sy] = pinnedPoint(v, p, q, mode, reach);
+      return { x: (sx - v[0]) * height, y: (sy - v[1]) * height };
+    };
+    const whole = { left: 0, top: 0, right: width, bottom: height };
+    const pinned = p.map(([x, y]) => ({ x: x * height, y: y * height }));
+    return smoothField(width, height, whole, at, step, pinned);
+  }
   const dx = new Float32Array(fw * fh);
   const dy = new Float32Array(fw * fh);
   for (let y = 0; y < fh; y++) {

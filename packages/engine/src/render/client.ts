@@ -21,6 +21,7 @@ import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { findLines } from './lines';
+import { LiveBending } from './live-warp';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import { sameView } from './part-pieces';
@@ -334,6 +335,13 @@ const spotsWorker = () =>
     name: 'photo-spots',
   });
 
+/** The warp worker, one a stage: the photo as a hand bends it. */
+const warpWorker = () =>
+  new Worker(new URL('../warp-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-warp',
+  });
+
 /** The selection workers: the line round what is selected, and its masks. */
 const selections = new Selections(
   (name) =>
@@ -535,6 +543,13 @@ function untilLeft<T>(
 }
 
 export const renderEngine = {
+  /** The photo as a hand bends it, on two canvases of a stage's it draws on from then on: until closed. */
+  bending(canvases: {
+    picture: HTMLCanvasElement;
+    held: HTMLCanvasElement;
+  }): LiveBending {
+    return new LiveBending(warpWorker, canvases);
+  },
   /**
    * Where the worker's layers get models' files (set once by the editor),
    * and where MediaPipe loads from for the models it runs.

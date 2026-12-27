@@ -1,5 +1,7 @@
+import { pinnedPoint } from '../core/mls';
 import type { Stroke } from '../core/types';
 import { applyH, fitHomography, type Homography } from '../stack/homography';
+import { fieldSize, type LiquifyField } from '../warp/field';
 
 /*
  * Photoshop's Perspective Warp: planes laid over the picture along what is
@@ -161,4 +163,185 @@ export function perspectiveWarpMap(
     }
   }
   return out;
+}
+
+/** The unit square's corners, clockwise from the top left. */
+const SQUARE: Quad = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+];
+
+const through = (from: Quad, to: Quad) =>
+  fitHomography(
+    from.map(([ax, ay], k) => ({ ax, ay, bx: to[k][0], by: to[k][1] })),
+  );
+
+const near = (a: Point, b: Point) =>
+  Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5;
+
+/** Places on an edge what is past the planes is told by. */
+const BESIDE = 32;
+/** How fast what is past them forgets those farther off. */
+const POWER = 2;
+/** Cells between the places past the planes it is worked out at. */
+const STEP = 4;
+
+/**
+ * Where a place in the result reads the picture when the planes meet as one
+ * surface: each plane's part by its own perspective, two planes that share
+ * an edge the same all along it (each alone puts what is on it elsewhere
+ * once their uprights lean apart: 50 px on a building of 6000), and what is
+ * past them all as those beside it go. Null when nothing moves.
+ */
+export function joinedPlanes(planes: readonly WarpPlane[]) {
+  if (!planes.length || isPlainWarp(planes)) return null;
+  const walls = planes.flatMap(({ from, to }) => {
+    const back = through(to, from);
+    const square = through(to, SQUARE);
+    const onto = through(SQUARE, to);
+    return back && square && onto ? [{ from, to, back, square, onto }] : [];
+  });
+  if (!walls.length) return null;
+  type Wall = (typeof walls)[number];
+  /** Which other wall has a wall's edge from corner k to the next. */
+  const beside = walls.map((wall, i) =>
+    [0, 1, 2, 3].map((k) => {
+      const [a, b] = [k, (k + 1) % 4];
+      return (
+        walls.find(
+          (other, j) =>
+            j !== i &&
+            [0, 1, 2, 3].some((m) => {
+              const [c, d] = [m, (m + 1) % 4];
+              const meets = (quad: 'from' | 'to') =>
+                (near(wall[quad][a], other[quad][c]) &&
+                  near(wall[quad][b], other[quad][d])) ||
+                (near(wall[quad][a], other[quad][d]) &&
+                  near(wall[quad][b], other[quad][c]));
+              return meets('from') && meets('to');
+            }),
+        ) ?? null
+      );
+    }),
+  );
+  /** Where a place on wall i reads. */
+  const on = (i: number, x: number, y: number): Point => {
+    const wall: Wall = walls[i];
+    const [sx, sy] = applyH(wall.back, x, y);
+    let [cx, cy] = [0, 0];
+    const [u, v] = applyH(wall.square, x, y);
+    for (let k = 0; k < 4; k++) {
+      const other = beside[i][k];
+      if (!other) continue;
+      // How far from the edge, 0–1, and the place on it beside this one.
+      const off = Math.min(1, Math.max(0, [v, 1 - u, 1 - v, u][k]));
+      const [ex, ey] = applyH(
+        wall.onto,
+        k === 1 ? 1 : k === 3 ? 0 : u,
+        k === 0 ? 0 : k === 2 ? 1 : v,
+      );
+      const mine = applyH(wall.back, ex, ey);
+      const theirs = applyH(other.back, ex, ey);
+      const share = ((1 - off) ** 2 * (1 + 2 * off)) / 2;
+      cx += (theirs[0] - mine[0]) * share;
+      cy += (theirs[1] - mine[1]) * share;
+    }
+    return [sx + cx, sy + cy];
+  };
+  // What is past them goes as the places on their outer edges do.
+  const p: Point[] = [];
+  const q: Point[] = [];
+  for (const [i, { to }] of walls.entries()) {
+    for (let k = 0; k < 4; k++) {
+      if (beside[i][k]) continue;
+      const [a, b] = [to[k], to[(k + 1) % 4]];
+      for (let n = 0; n <= BESIDE; n++) {
+        const t = n / BESIDE;
+        const at: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        if (p.some((each) => near(each, at))) continue;
+        p.push(at);
+        q.push(on(i, at[0], at[1]));
+      }
+    }
+  }
+  /** Which wall a place is on; −1 when it is past them all. */
+  const wallAt = (x: number, y: number) =>
+    walls.findIndex(({ to }) => insideQuad(to, x, y));
+  const at = (x: number, y: number, wall = wallAt(x, y)): Point =>
+    wall < 0 ? pinnedPoint([x, y], p, q, 'distort', POWER) : on(wall, x, y);
+  return { wallAt, at };
+}
+
+/** The field `joinedPlanes` makes on a `width` × `height` picture. */
+export function planesField(
+  planes: readonly WarpPlane[],
+  width: number,
+  height: number,
+  step = STEP,
+): LiquifyField | null {
+  const joined = joinedPlanes(planes);
+  if (!joined) return null;
+  const { width: fw, height: fh } = fieldSize(width, height);
+  const [kx, ky] = [fw / width, fh / height];
+  const dx = new Float32Array(fw * fh);
+  const dy = new Float32Array(fw * fh);
+  const made = new Uint8Array(fw * fh);
+  const put = (x: number, y: number, wall: number) => {
+    if (made[y * fw + x]) return;
+    made[y * fw + x] = 1;
+    const [px, py] = [(x + 0.5) / kx, (y + 0.5) / ky];
+    const [sx, sy] = joined.at(px, py, wall);
+    dx[y * fw + x] = (sx - px) * kx;
+    dy[y * fw + x] = (sy - py) * ky;
+  };
+  const walls = new Int8Array(fw * fh);
+  for (let y = 0; y < fh; y++) {
+    for (let x = 0; x < fw; x++) {
+      walls[y * fw + x] = joined.wallAt((x + 0.5) / kx, (y + 0.5) / ky);
+    }
+  }
+  // On one wall, and past them all, it is smooth: worked out every few
+  // cells and filled in between; at every cell where two of them meet.
+  for (let top = 0; top < fh - 1; top += step) {
+    const bottom = Math.min(fh - 1, top + step);
+    for (let left = 0; left < fw - 1; left += step) {
+      const right = Math.min(fw - 1, left + step);
+      const wall = walls[top * fw + left];
+      let one = true;
+      for (let y = top; one && y <= bottom; y++) {
+        for (let x = left; x <= right; x++) {
+          if (walls[y * fw + x] !== wall) one = false;
+        }
+      }
+      if (!one) {
+        for (let y = top; y <= bottom; y++) {
+          for (let x = left; x <= right; x++) {
+            put(x, y, walls[y * fw + x]);
+          }
+        }
+        continue;
+      }
+      put(left, top, wall);
+      put(right, top, wall);
+      put(left, bottom, wall);
+      put(right, bottom, wall);
+      const [a, b] = [top * fw, bottom * fw];
+      for (const plane of [dx, dy]) {
+        const [e, f] = [plane[a + left], plane[a + right]];
+        const [g, h] = [plane[b + left], plane[b + right]];
+        for (let y = top; y <= bottom; y++) {
+          const v = (y - top) / (bottom - top);
+          for (let x = left; x <= right; x++) {
+            if (made[y * fw + x]) continue;
+            const u = (x - left) / (right - left);
+            plane[y * fw + x] =
+              (e * (1 - u) + f * u) * (1 - v) + (g * (1 - u) + h * u) * v;
+          }
+        }
+      }
+    }
+  }
+  return { width: fw, height: fh, dx, dy, touched: [0, 0, fw - 1, fh - 1] };
 }

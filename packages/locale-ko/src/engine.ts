@@ -1036,6 +1036,12 @@ export const engine: Messages = {
     '브러시 획으로 아래 그림을 밀고, 부풀리고, 오므리고, 돌립니다. 복원 획은 원래대로 되돌립니다.',
   'Each stroke pushes, swells, pinches, twirls or restores the picture.':
     '획마다 그림을 밀거나, 부풀리거나, 오므리거나, 돌리거나, 되돌립니다.',
+  'How much': '얼마나',
+  'How much of what the strokes do is done.': '획이 한 일을 얼마나 할지입니다.',
+  'Hold the edges': '가장자리 붙들기',
+  'What is at the picture’s edges stays on them, so nothing is drawn out there.':
+    '그림의 가장자리에 있는 것은 그 자리에 남아, 늘어난 줄이 생기지 않습니다.',
+  Crisp: '또렷하게',
 
   // body
   'Body shape': '몸매',
@@ -2588,8 +2594,8 @@ export const engine: Messages = {
   Pins: '핀',
   'Puppet Warp’s pins, in 0–1 of the box: each where it was put and where it is now; a pin with one point holds its place.':
     '퍼펫 뒤틀기의 핀입니다(상자의 0–1). 핀마다 꽂은 곳과 지금 있는 곳이고, 점이 하나인 핀은 제자리를 지킵니다.',
-  'Each pin is where it was put and where it is now; a pin with one point holds its place.':
-    '핀마다 꽂은 곳과 지금 있는 곳입니다. 점이 하나인 핀은 제자리를 지킵니다.',
+  'Each pin is where it was put and where it is now; a pin with one point holds its place. Two more points turn it: a place beside where it was put, and where that goes.':
+    '핀마다 꽂은 곳과 지금 있는 곳입니다. 점이 하나인 핀은 제자리를 지킵니다. 점 둘을 더하면 돌아갑니다: 꽂은 곳 옆의 자리와 그 자리가 간 곳.',
   Rigid: '고정',
   'Rigid keeps every part’s shape and only turns it. Normal also lets parts grow and shrink. Distort lets them stretch and shear too.':
     '고정은 모든 부분의 모양을 지키고 돌리기만 합니다. 표준은 부분이 커지고 작아질 수도 있습니다. 왜곡은 늘어나고 기울어질 수도 있습니다.',

@@ -1108,6 +1108,7 @@ export {
   type StepAnswer,
   slotOf,
 } from './render/kept-answer';
+export type { LiveBending } from './render/live-warp';
 export { isLutStopped, type ReadLutOptions } from './render/lut-reader';
 export { MEMORY_PERCENT } from './render/memory-budget';
 export { type NoPart, partReaches } from './render/part-rules';
@@ -1350,6 +1351,7 @@ export {
   isFieldVisible,
   materialize,
   propAt,
+  startValues,
   valuesOf,
 } from './tool/materialize';
 export {
@@ -1368,3 +1370,6 @@ export {
   layerMappedArt,
   layerStrokeOutline,
 } from './vector/outline-stroke';
+export type { LiveBend, LiveView, Told } from './warp/live';
+export type { ReadBox } from './warp/read';
+export type { WarpPictures } from './warp-worker/protocol';

@@ -252,7 +252,12 @@ export const getLayerSpec = (kind: string): LayerSpec | undefined =>
 findLayerSpecsWith(getLayerSpec);
 
 /** Capabilities a spec declares as a flag (see `LayerSpec`). */
-export type LayerFlag = 'picture' | 'content' | 'retouch' | 'keepsScene';
+export type LayerFlag =
+  | 'picture'
+  | 'content'
+  | 'retouch'
+  | 'moves'
+  | 'keepsScene';
 
 /** The kinds whose spec declares `flag`, e.g. `KindWith<'retouch'>`. */
 export type KindWith<F extends LayerFlag> = {

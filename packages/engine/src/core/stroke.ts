@@ -46,6 +46,12 @@ export const LIQUIFY_MODES: readonly LiquifyMode[] = [
   'pucker',
   'twirl',
   'restore',
+  'smooth',
+  'untwirl',
+  'push-left',
+  'push-right',
+  'freeze',
+  'thaw',
 ];
 
 /** What a dodge and burn stroke can do, and to which tones. */

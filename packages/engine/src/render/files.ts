@@ -23,7 +23,7 @@ import {
   SAMPLES,
 } from '../codecs/packed-picture';
 import { toWorkingSpace } from '../color/working-space';
-import type { FilePortRequest } from '../file-worker/protocol';
+import type { FilePortRequest, ReadJob } from '../file-worker/protocol';
 import type { Drawn, Half, Halved } from '../retouch/quilt';
 import { GivenPorts } from './given-ports';
 import { decodeHeifSamples } from './heif-decode';
@@ -229,6 +229,25 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
     port,
     (id) => ({ id, type: 'pack', bytes: own }),
     [own.buffer],
+  );
+}
+
+/** How many file workers there are to share a computation with; none where there are no workers. */
+export const filesBeside = (): Promise<number> =>
+  files.get().then(
+    (ports) => ports.length,
+    () => 0,
+  );
+
+/** A band of a picture read through a field by a file worker (`readSteps`): asked for one after the other, bands are read side by side. The band's pixels are handed over. */
+export async function readOnFiles(
+  job: ReadJob & { part: { data: Uint8ClampedArray<ArrayBuffer> } },
+): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const port = await nextPort();
+  return files.ask<Uint8ClampedArray<ArrayBuffer>>(
+    port,
+    (id) => ({ id, type: 'read', job }),
+    [job.part.data.buffer],
   );
 }
 

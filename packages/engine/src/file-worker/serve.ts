@@ -3,6 +3,8 @@ import { deflateBand, inflateBand } from '../codecs/float-tiff';
 import { packRows, unpackRows } from '../codecs/packed-picture';
 import type { PortReply } from '../render/given-ports';
 import { halfSteps } from '../retouch/quilt';
+import { finish } from '../selection/edging/plane';
+import { readSteps } from '../warp/read';
 import type { FilePortRequest } from './protocol';
 
 /*
@@ -50,10 +52,14 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
         const rows = await unpackRows(packed, data.stride, data.count);
         reply({ id: data.id, value: rows }, [rows.buffer]);
       } else if (data.type === 'quilt') {
-        const steps = halfSteps(data.half, data.of);
-        let step = steps.next();
-        while (!step.done) step = steps.next();
-        reply({ id: data.id, value: step.value });
+        reply({ id: data.id, value: finish(halfSteps(data.half, data.of)) });
+      } else if (data.type === 'read') {
+        const { part, field, size, box, by } = data.job;
+        const pixels = new Uint8ClampedArray(
+          (box.right - box.left) * (box.bottom - box.top) * 4,
+        );
+        finish(readSteps(part, field, size, box, pixels, by));
+        reply({ id: data.id, value: pixels }, [pixels.buffer]);
       } else {
         const packed = await deflate(data.bytes);
         reply({ id: data.id, value: packed }, [packed.buffer]);

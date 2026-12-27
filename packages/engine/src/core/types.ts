@@ -307,10 +307,24 @@ export type DualBlend =
 
 /**
  * What a liquify stroke does: `push` drags the picture along the stroke
- * (forward warp), `bloat` swells it from the brush's middle, `pucker` pulls
- * it in, `twirl` turns it clockwise and `restore` brings back the original.
+ * (forward warp), `push-left` and `push-right` to that side of it, `bloat`
+ * swells it from the brush's middle, `pucker` pulls it in, `twirl` turns it
+ * clockwise and `untwirl` the other way, `restore` brings back the original,
+ * `smooth` evens out how it is moved, and `freeze` holds a place still for
+ * the strokes after it until one that does `thaw`.
  */
-export type LiquifyMode = 'push' | 'bloat' | 'pucker' | 'twirl' | 'restore';
+export type LiquifyMode =
+  | 'push'
+  | 'bloat'
+  | 'pucker'
+  | 'twirl'
+  | 'restore'
+  | 'smooth'
+  | 'untwirl'
+  | 'push-left'
+  | 'push-right'
+  | 'freeze'
+  | 'thaw';
 
 /** The channels a curve can bend: all of them at once, or one. */
 export type CurveChannel = 'rgb' | 'red' | 'green' | 'blue';

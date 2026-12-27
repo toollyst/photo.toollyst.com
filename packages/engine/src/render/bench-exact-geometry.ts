@@ -606,7 +606,7 @@ const puppet: Picture = (props, source, width, height) =>
       width,
       height,
       String(props.mode) as PuppetMode,
-      1 / Number(props.reach),
+      { reach: 1 / Number(props.reach) },
     ),
   );
 

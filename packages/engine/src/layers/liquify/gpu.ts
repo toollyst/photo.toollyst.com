@@ -11,11 +11,11 @@ import type { liquify } from './spec';
 
 export const gpuLiquify: GpuRenderer<typeof liquify.props> = (
   input,
-  props,
+  { strokes, ...rules },
   { device },
 ) => {
   const { width, height } = input;
-  const field = liquifyField(props.strokes, width, height);
+  const field = liquifyField(strokes, width, height, rules);
   if (!field) return input;
   return fieldRemappedPicture(device, input, field);
 };

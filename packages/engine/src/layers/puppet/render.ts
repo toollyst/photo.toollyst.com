@@ -1,32 +1,21 @@
 import { type PuppetMode, pinsOf, puppetField } from '../../filters/puppet';
-import { createCanvas } from '../../render/canvas';
-import { displacePixels } from '../../render/liquify';
+import { bent } from '../../render/bent';
 import type { LayerRenderer } from '../define';
 import type { puppet } from './spec';
 
 /** The picture under the layer, bent by the pins. */
 export const renderPuppet: LayerRenderer<typeof puppet.props> = (
   input,
-  props,
+  { pins, mode, reach, sharp },
+  { check },
 ) => {
   // Low reach weighs near pins most: the weight's power is its inverse.
   const field = puppetField(
-    pinsOf(props.pins),
+    pinsOf(pins),
     input.width,
     input.height,
-    String(props.mode) as PuppetMode,
-    1 / props.reach,
+    String(mode) as PuppetMode,
+    { reach: 1 / reach, sharp },
   );
-  if (!field) return input;
-  const [canvas, context] = createCanvas(input.width, input.height);
-  context.drawImage(input, 0, 0);
-  const image = context.getImageData(0, 0, canvas.width, canvas.height);
-  const out = new ImageData(canvas.width, canvas.height);
-  displacePixels(
-    { data: image.data, width: image.width, height: image.height },
-    field,
-    out.data,
-  );
-  context.putImageData(out, 0, 0);
-  return canvas;
+  return field ? bent(input, field, { sharp }, check) : input;
 };

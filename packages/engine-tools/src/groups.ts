@@ -505,6 +505,16 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
     // All of what a crop cut some off: the crop's own.
     hidden: ['whole', 'wholeOf'],
   }),
+  // How finely it is drawn is that of the time it was made.
+  liquify: () => ({
+    top: ['amount', 'pinned', 'strokes'],
+    hidden: ['sharp'],
+  }),
+  puppet: () => ({ top: ['mode', 'reach', 'pins'], hidden: ['sharp'] }),
+  'perspective-warp': () => ({
+    top: ['planes', 'warped'],
+    hidden: ['sharp'],
+  }),
 };
 
 /** The kinds that say their groups. */

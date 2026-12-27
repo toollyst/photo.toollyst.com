@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   insideQuad,
   isPlainWarp,
+  joinedPlanes,
   perspectiveWarpMap,
+  planesField,
   quadRowCounts,
   warpPlanes,
 } from '../../src/filters/perspective-warp';
+import { readCells } from '../../src/warp/field';
 
 const W = 200;
 const H = 100;
@@ -81,5 +84,100 @@ describe('Perspective Warp’s planes, row by row', () => {
       }
     }
     expect(wrong).toBe(0);
+  });
+});
+
+describe('planes that meet as one surface', () => {
+  const [w, h] = [6000, 4000];
+  // Two walls of a building seen from below: their uprights lean in.
+  const walls = [
+    quad(0.22, 0.3, 0.5, 0.15, 0.5, 0.85, 0.15, 0.7),
+    quad(0.5, 0.15, 0.8, 0.32, 0.88, 0.68, 0.5, 0.85),
+  ];
+  const upright = [
+    quad(0.18, 0.3, 0.42, 0.12, 0.42, 0.88, 0.18, 0.7),
+    quad(0.42, 0.12, 0.84, 0.32, 0.84, 0.68, 0.42, 0.88),
+  ];
+  const planes = warpPlanes(walls, upright, w, h);
+  const surface = joinedPlanes(planes);
+  if (!surface) throw new Error('no surface');
+
+  it('reads the same on both sides of the edge they share', () => {
+    let most = 0;
+    for (let i = 0; i <= 100; i++) {
+      const y = (0.12 + 0.0076 * i) * h;
+      const [a, b] = [0, 1].map((wall) => surface.at(0.42 * w, y, wall));
+      most = Math.max(most, Math.hypot(a[0] - b[0], a[1] - b[1]));
+    }
+    expect(most).toBeLessThan(0.01);
+  });
+
+  it('takes each corner to its place, and stays so near its own perspective', () => {
+    const corners = [
+      [0.18, 0.3, 0.22, 0.3],
+      [0.42, 0.12, 0.5, 0.15],
+      [0.84, 0.68, 0.88, 0.68],
+    ];
+    for (const [tx, ty, fx, fy] of corners) {
+      const [x, y] = surface.at(tx * w + 1e-6, ty * h, tx < 0.5 ? 0 : 1);
+      expect(x).toBeCloseTo(fx * w, 1);
+      expect(y).toBeCloseTo(fy * h, 1);
+    }
+  });
+
+  it('goes on past their edges without a tear', () => {
+    let most = 0;
+    // Just in and just out of every outer edge.
+    for (const [k, plane] of upright.entries()) {
+      const p = plane.points;
+      for (const edge of k ? [0, 1, 2] : [0, 2, 3]) {
+        const [a, b] = [edge * 2, ((edge + 1) % 4) * 2];
+        for (let i = 1; i < 40; i++) {
+          const t = i / 40;
+          const x = (p[a] + (p[b] - p[a]) * t) * w;
+          const y = (p[a + 1] + (p[b + 1] - p[a + 1]) * t) * h;
+          const [inside, out] = [k, -1].map((wall) => surface.at(x, y, wall));
+          most = Math.max(
+            most,
+            Math.hypot(inside[0] - out[0], inside[1] - out[1]),
+          );
+        }
+      }
+    }
+    expect(most).toBeLessThan(0.5);
+  });
+
+  it('is a field with every place where it says', () => {
+    const field = planesField(planes, w, h);
+    if (!field) throw new Error('no field');
+    for (const [x, y] of [
+      [0.3, 0.5],
+      [0.6, 0.4],
+      [0.05, 0.05],
+      [0.95, 0.9],
+      [0.5, 0.02],
+    ]) {
+      const [sx, sy] = surface.at(x * w, y * h);
+      const dx = readCells(
+        field.dx,
+        field.width,
+        field.height,
+        x * field.width,
+        y * field.height,
+      );
+      const dy = readCells(
+        field.dy,
+        field.width,
+        field.height,
+        x * field.width,
+        y * field.height,
+      );
+      const off = Math.hypot(
+        x * w + (dx * w) / field.width - sx,
+        y * h + (dy * h) / field.height - sy,
+      );
+      expect(off).toBeLessThan(0.5);
+    }
+    expect(planesField(warpPlanes(walls, walls, w, h), w, h)).toBeNull();
   });
 });

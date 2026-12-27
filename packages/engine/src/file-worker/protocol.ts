@@ -5,6 +5,8 @@ import type {
 } from '../codecs/float-tiff';
 import type { Joined } from '../models/fetch';
 import type { Drawn, Half } from '../retouch/quilt';
+import type { LiquifyField } from '../warp/field';
+import type { PartOfPicture, ReadBox, ReadBy } from '../warp/read';
 
 /*
  * Messages of the file workers: the threads that write and read the
@@ -12,7 +14,8 @@ import type { Drawn, Half } from '../retouch/quilt';
  * tiles at a time, so Deflate never holds up the render worker (RT-140),
  * and every other Deflate the window or the render worker would run on a
  * file of any size (a TIFF's strips, a ZIP's files, a PNG's or a PDF's
- * pictures). They also choose the photo's texture for a fill, a quilt each.
+ * pictures). They also choose the photo's texture for a fill, a quilt each, and
+ * read a picture through a field, a band each.
  * The render worker asks over a port to each of them (`FilePortRequest`);
  * the window starts them and hands the ports over.
  */
@@ -73,7 +76,18 @@ export type FilePortRequest =
       count: number;
     }
   /** Which places of the photo one of a fill's quilts is made of (`halfSteps`): answers with them (`Halved`). */
-  | { id: number; type: 'quilt'; half: Half; of: Drawn };
+  | { id: number; type: 'quilt'; half: Half; of: Drawn }
+  /** A box of a picture read through a displacement field (`readSteps`): answers with its pixels, RGBA. */
+  | { id: number; type: 'read'; job: ReadJob };
+
+/** A box of a `size` picture to read through `field`; `part` has what of it that takes. */
+export type ReadJob = {
+  part: PartOfPicture;
+  field: LiquifyField;
+  size: { width: number; height: number };
+  box: ReadBox;
+  by: ReadBy;
+};
 
 /** The window tells a file worker. */
 export type FileWorkerRequest =

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { pinnedPoint, pinsOf, puppetField } from '../../src/filters/puppet';
+import { readCells } from '../../src/warp/field';
 
 const stroke = (points: number[]) => ({ erase: false, size: 1, points });
 
@@ -83,5 +84,76 @@ describe('puppet warp', () => {
     // At the pin's new place it reads 0.1 of the width back.
     expect(field.dx[at(0.6, 0.5)]).toBeCloseTo(-0.1 * field.width, 0);
     expect(Math.abs(field.dx[at(0.01, 0.01)])).toBeLessThan(2);
+  });
+
+  it('stays where its pins are, worked out every few cells or at each', () => {
+    const [w, h] = [6000, 4000];
+    const pins = pinsOf([
+      stroke([0.2, 0.5]),
+      stroke([0.5, 0.5]),
+      stroke([0.5, 0.2, 0.62, 0.25]),
+      stroke([0.8, 0.8]),
+    ]);
+    for (const mode of ['rigid', 'normal', 'distort'] as const) {
+      for (const reach of [0.5, 1, 2]) {
+        const [few, each] = [true, false].map((sharp) =>
+          puppetField(pins, w, h, mode, { reach, sharp }),
+        );
+        if (!few || !each) throw new Error('nothing moved');
+        const read = (field: typeof few, x: number, y: number) =>
+          [field.dx, field.dy].map(
+            (plane) =>
+              (readCells(
+                plane,
+                field.width,
+                field.height,
+                x * field.width,
+                y * field.height,
+              ) *
+                w) /
+              field.width,
+          );
+        for (const { from, to } of pins) {
+          const [dx, dy] = read(few, ...to);
+          expect(
+            Math.hypot((from[0] - to[0]) * w - dx, (from[1] - to[1]) * h - dy),
+          ).toBeLessThan(0.5);
+        }
+        let most = 0;
+        for (let i = 0; i < 400; i++) {
+          const at = [((i * 37) % 100) / 100, ((i * 61) % 97) / 97] as const;
+          const [a, b] = [read(few, ...at), read(each, ...at)];
+          most = Math.max(most, Math.hypot(a[0] - b[0], a[1] - b[1]));
+        }
+        expect(most).toBeLessThan(0.5);
+      }
+    }
+  });
+
+  it('turns what is round a turned pin, whatever its own place does', () => {
+    const [w, h] = [1000, 1000];
+    // A quarter turn, clockwise: what was right of it is under it.
+    const turned = pinsOf([
+      stroke([0.5, 0.5, 0.5, 0.5, 0.53, 0.5, 0.5, 0.53]),
+      stroke([0.05, 0.05]),
+      stroke([0.95, 0.95]),
+    ]);
+    const field = puppetField(turned, w, h, 'rigid', { sharp: true });
+    if (!field) throw new Error('nothing turned');
+    const read = (x: number, y: number) =>
+      [field.dx, field.dy].map((plane) =>
+        readCells(
+          plane,
+          field.width,
+          field.height,
+          x * field.width,
+          y * field.height,
+        ),
+      );
+    const cells = field.width;
+    const [dx, dy] = read(0.5, 0.52);
+    expect(0.5 + dx / cells).toBeCloseTo(0.52, 2);
+    expect(0.52 + dy / cells).toBeCloseTo(0.5, 2);
+    expect(Math.hypot(...read(0.05, 0.05))).toBeLessThan(0.1);
   });
 });
