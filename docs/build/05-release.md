@@ -169,6 +169,13 @@
   | [US10832376B2](https://patents.google.com/patent/US10832376B2/en) Adobe(나눈 워프), 살아 있음(2039-02-02) | 1·10·18: 조각마다 "a separate set of control points", 그림을 조각의 변을 따라 나누고, 고친 조각만 휘어 이웃과 "recombining" | 조각마다의 점(면 하나가 모든 점을 지나고 이웃 점을 함께 씀), 조각의 변으로 나누기 | 그리는 칸의 변이 점의 줄과 겹치는 일이 있음(5×5를 16칸으로) |
   | [US20200388082A1](https://patents.google.com/patent/US20200388082A1/en) Adobe(점 여럿), 등록됨 | 1·15: 고른 점 둘 이상에 상자를 그리고 상자로 함께 옮김. 18: 고른 모서리 점들로 "performing a Bezier transformation" | 점 여럿 고르기와 상자, 베지에. 면을 잡아 끌면 가까운 점이 거리만큼 함께 움직임 | — |
   | 끝난 것 | US7567263B2(2021-10-08: 붓으로 왜곡 벡터의 그물을 고치고 얼린 곳을 둠), US7312805B1(2024-04-06) | 막지 않음 | — |
+- **얼굴과 몸의 표**([S-32](items/S-32.md)의 조사. Google Patents의 원문과 표시. 견줌은 우리의 읽기이지 법률 판단이 아님)
+
+  | 특허 | 독립 청구항(원문의 요소) | 우리가 쓰지 않는 요소 | 남은 것 |
+  | --- | --- | --- | --- |
+  | [US9646195B1](https://patents.google.com/patent/US9646195B1/en) Adobe(얼굴 그물), 살아 있음(2035-11-11) | 1·9: "generate a face mesh for the face in the image", "construct the deformation fields on the face mesh and combine the deformation fields, the deformation fields including warpable elements formed from the landmark points", "generate the updated face mesh that includes the combined deformation fields", 그 그물을 화면에 보임. 15: "the combination of deformation fields defined on the updated face mesh" | 얼굴의 그물(점을 잇지 않음), 점으로 만든 벡터, 더한 변위장, 고친 그물과 그 화면. 점은 축·가운데·크기를 한 번 재는 데만 쓰고, 그림의 자리가 부위마다의 함수를 차례로 지나 읽을 곳이 정해짐(`layers/face/map.ts`) | 점을 주는 모델의 이름이 MediaPipe "Face Mesh"임. 셈을 고칠 때 점마다 벡터를 두거나 부위마다의 변위장을 만들어 더하지 말 것 |
+  | [US10223767B2](https://patents.google.com/patent/US10223767B2/en) 그 이어진 것, 살아 있음(2035-11-13) | 1·9·15: 화면의 그물은 빠지고 나머지는 같음("constructing the deformation fields on a face mesh", "combining", "updated face mesh") | 위와 같음 | 위와 같음 |
+  | [US11263723B2](https://patents.google.com/patent/US11263723B2/en) Baidu(줄이고 배경 채우기), 살아 있음(2040-07-16) | 1·8·15: "obtaining a video", 이어진 여러 프레임에서 같은 부위의 윤곽 점을 고르게 함 | 비디오와 프레임 사이의 고르기 | 비디오 클립에 얼굴과 몸 레이어를 붙이면 다시 볼 것 |
 - **붓으로 고르기의 표**([S-25](items/S-25.md)의 조사, 청구항은 그 파일의 2절. "살아 있음"과 날짜는 Google Patents의 표시이고, 견줌은 우리의 읽기이지 법률 판단이 아님)
 
   | 특허 | 독립 청구항(원문의 요소) | 우리가 쓰지 않는 요소 | 남은 것 |
