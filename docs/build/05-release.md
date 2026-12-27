@@ -161,6 +161,14 @@
   | [US12159380B2](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12159380) Adobe | 1·9·16: "generating a plurality of modified digital images", "selecting, utilizing an inpainting curation model" | 여럿을 만들어 모델이 고르기 | 6단계의 생성(여러 후보)이 먼저 볼 것 |
   | [US11501415B2](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11501415) Huawei | 1·11·20: 메우는 신경망이 "a set of attention scores"를 함께 내고, 그 점수로 "an aggregated high-frequency residual image"를 만들어 더함 | 주의 점수, 무게를 준 모음 | 낮은 해상도의 답에 원본의 가는 것을 더하는 큰 틀은 같음 |
 
+- **모양 바꾸기의 표**([S-31](items/S-31.md)의 조사. Google Patents의 원문과 표시. 견줌은 우리의 읽기이지 법률 판단이 아님)
+
+  | 특허 | 독립 청구항(원문의 요소) | 우리가 쓰지 않는 요소 | 남은 것 |
+  | --- | --- | --- | --- |
+  | [US9117253B2](https://patents.google.com/patent/US9117253B2/en) Adobe(원근 워프), 살아 있음(2033-06-17) | 1·15·19·22: 네모 안에서 "a sub-portion ... that is to remain unchanged by the perspective manipulation"을 화면으로 받은 "constraint"로 정하고, 그것이 바뀌지 않는 미리보기를 보임(1·15는 그 표시도) | 바뀌지 않을 곳을 정하는 화면. 변이나 점을 잠그지 않음 | 옮기지 않은 모서리는 그 자리에 있음: "잠그라"는 입력이 아니라 결과라는 것이 우리의 읽기 |
+  | [US10832376B2](https://patents.google.com/patent/US10832376B2/en) Adobe(나눈 워프), 살아 있음(2039-02-02) | 1·10·18: 조각마다 "a separate set of control points", 그림을 조각의 변을 따라 나누고, 고친 조각만 휘어 이웃과 "recombining" | 조각마다의 점(면 하나가 모든 점을 지나고 이웃 점을 함께 씀), 조각의 변으로 나누기 | 그리는 칸의 변이 점의 줄과 겹치는 일이 있음(5×5를 16칸으로) |
+  | [US20200388082A1](https://patents.google.com/patent/US20200388082A1/en) Adobe(점 여럿), 등록됨 | 1·15: 고른 점 둘 이상에 상자를 그리고 상자로 함께 옮김. 18: 고른 모서리 점들로 "performing a Bezier transformation" | 점 여럿 고르기와 상자, 베지에. 면을 잡아 끌면 가까운 점이 거리만큼 함께 움직임 | — |
+  | 끝난 것 | US7567263B2(2021-10-08: 붓으로 왜곡 벡터의 그물을 고치고 얼린 곳을 둠), US7312805B1(2024-04-06) | 막지 않음 | — |
 - **붓으로 고르기의 표**([S-25](items/S-25.md)의 조사, 청구항은 그 파일의 2절. "살아 있음"과 날짜는 Google Patents의 표시이고, 견줌은 우리의 읽기이지 법률 판단이 아님)
 
   | 특허 | 독립 청구항(원문의 요소) | 우리가 쓰지 않는 요소 | 남은 것 |
