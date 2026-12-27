@@ -88,8 +88,8 @@ export function addStrokes(
   };
 }
 
-/** What a fill made now has that those made before haven't: the model fills a long thing in pieces. */
-export const NEW_FILL: Readonly<FormValues> = { pieces: true };
+/** What a fill made now has that those made before haven't: the model fills a long thing in pieces, and the photo's own texture goes over what it draws. */
+export const NEW_FILL: Readonly<FormValues> = { pieces: true, detail: 100 };
 
 /**
  * Removes what is in `area` (a box, brush strokes, a selection made a

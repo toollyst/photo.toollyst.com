@@ -134,6 +134,17 @@ export const patch = defineLayer({
       default: 'texture',
       visible: leaves,
     }),
+    detail: prop.number({
+      label: 'Texture from around',
+      hint: 'How much of the photo’s own stone, leaves or grain round it goes over what the model drew, which is soft up close. 0 is the drawing alone.',
+      // Those filled before keep theirs.
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: (values) => leaves(values) && values.fill === 'model',
+    }),
     spare: prop.number({
       of: 'short',
       label: 'Margin where it was',

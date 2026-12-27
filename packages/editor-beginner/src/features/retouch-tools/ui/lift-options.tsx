@@ -1,6 +1,6 @@
 'use client';
 
-import type { EraseBy, PatchMode, Step } from '@photo/doc';
+import { type EraseBy, NEW_FILL, type PatchMode, type Step } from '@photo/doc';
 import {
   itemsOf,
   modelsHere,
@@ -30,6 +30,7 @@ import { MarginLine } from '../../../shared/ui/margin-line';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import {
+  detailOf,
   fillAround,
   fringeOf,
   matchOf,
@@ -166,6 +167,7 @@ function LeftLines({
   const t = useT();
   const { id } = photo;
   const next = useFillBy(id);
+  const detailId = useId();
   const said = useNextLift();
   const layer = step && selectedLayer(photo, step);
   const now = layer ? layer.values.fill : next;
@@ -179,8 +181,12 @@ function LeftLines({
     if (fill === 'texture') {
       stopFinding();
       layer.set({ fill });
-    } else if (await modelsHere(itemsOf('erase'))) layer.set({ fill });
-    else void withThing(id, 'erase', () => layer.set({ fill }));
+      return;
+    }
+    // As one put down now is.
+    const drawn = () => layer.set({ fill, detail: NEW_FILL.detail });
+    if (await modelsHere(itemsOf('erase'))) drawn();
+    else void withThing(id, 'erase', drawn);
   };
   return (
     <div className="grid grid-cols-1 gap-2">
@@ -216,6 +222,16 @@ function LeftLines({
           layer ? layer.set({ spare }) : useNextLift.setState({ spare })
         }
       />
+      {now === 'model' ? (
+        <ShareLine
+          id={detailId}
+          name={t('Texture from around')}
+          value={detailOf({ step, area }, said)}
+          onChange={(detail) =>
+            layer ? layer.set({ detail }) : useNextLift.setState({ detail })
+          }
+        />
+      ) : null}
     </div>
   );
 }

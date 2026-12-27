@@ -717,6 +717,9 @@ export const engine: Messages = {
   'Long things in pieces': '긴 것은 나누어',
   'The model fills a long thin thing, a wire, piece by piece, each at nearly the photo’s own size.':
     '전선처럼 길고 가는 것은 모델이 토막마다 사진의 원래 크기에 가깝게 채웁니다.',
+  'Texture from around': '둘레의 결',
+  'How much of the photo’s own stone, leaves or grain round it goes over what the model drew, which is soft up close. 0 is the drawing alone.':
+    '모델이 그린 것은 가까이 보면 흐립니다. 그 위에 둘레의 돌, 잎, 입자를 얼마나 얹을지 정합니다. 0이면 모델이 그린 그대로입니다.',
   'Look around': '참고 범위',
   'How far around the area the texture fill takes texture from, in times its size. The model picks its own.':
     '질감 채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다. 모델은 범위를 스스로 정합니다.',

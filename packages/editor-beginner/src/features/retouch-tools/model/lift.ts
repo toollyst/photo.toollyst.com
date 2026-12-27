@@ -72,7 +72,7 @@ export type LiftOn = { step: Step | null; area: Area; cover: CoverOf };
 
 /** What to do with what isn't on a layer yet; left out, it is told by how it was selected. */
 export const useNextLift = create<
-  Partial<Pick<PutDown, 'match' | 'spare' | 'maskDecontaminate'>>
+  Partial<Pick<PutDown, 'match' | 'spare' | 'detail' | 'maskDecontaminate'>>
 >(() => ({}));
 
 /** What the tool does with a layer, or with the next. */
@@ -205,6 +205,13 @@ export const spareOf = (
   next = useNextLift.getState(),
 ): number =>
   step ? numberOf(step, 'spare', 0) : (next.spare ?? putDownAs(area).spare);
+
+/** How much of the photo's own texture goes over what the model draws where it was, 0–100. */
+export const detailOf = (
+  { step, area }: On,
+  next = useNextLift.getState(),
+): number =>
+  step ? numberOf(step, 'detail', 0) : (next.detail ?? putDownAs(area).detail);
 
 /** The photo without what is lifted, where that lies on it: of a layer that is there already. */
 export type Without = {
@@ -386,6 +393,7 @@ export async function putDown(
           match: matchOf(on),
           maskDecontaminate: fringeOf(photo, on),
           spare: spareOf(on),
+          detail: detailOf(on),
           fill,
         },
       }),

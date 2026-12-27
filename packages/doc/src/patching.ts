@@ -66,6 +66,8 @@ export type PutDown = {
   maskDecontaminate: number;
   /** What fills where it was, and how much more round that, in % of the shorter side. */
   fill: EraseBy;
+  /** How much of the photo's own texture goes over what the model draws there, 0–100. */
+  detail: number;
   spare: number;
 };
 
@@ -101,6 +103,7 @@ export function putDownAs(area: Area): PutDown {
     match: found ? 0 : 100,
     maskDecontaminate: found ? 100 : 0,
     fill: 'model',
+    detail: 100,
     spare: USUAL_MARGIN,
   };
 }

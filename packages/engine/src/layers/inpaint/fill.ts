@@ -4,7 +4,7 @@ import { breath, taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
 import { canvasOf } from '../../render/retouch';
 import { type FillOptions, inpaintSteps } from '../../retouch/patch-match';
-import type { Pixels } from '../../retouch/pixels';
+import { clipBox, type PixelBox, type Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 import { maskSaid } from '../mask';
 import { layerReads } from '../refs';
@@ -91,6 +91,31 @@ export const fromAround = (
     },
   );
 
+/** Which pixels of an area the parts before it filled (1); nothing when none did. */
+function madeIn(
+  area: PixelBox,
+  before: readonly FillPart[],
+): Uint8Array | undefined {
+  const made = new Uint8Array(area.width * area.height);
+  let any = false;
+  for (const { area: from, own } of before) {
+    const both = clipBox(
+      { ...from, x: from.x - area.x, y: from.y - area.y },
+      area.width,
+      area.height,
+    );
+    if (!both) continue;
+    any = true;
+    for (let y = both.y; y < both.y + both.height; y++) {
+      const row = (y + area.y - from.y) * from.width + area.x - from.x;
+      for (let x = both.x; x < both.x + both.width; x++) {
+        if (own[row + x]) made[y * area.width + x] = 1;
+      }
+    }
+  }
+  return any ? made : undefined;
+}
+
 /**
  * Fills `parts` of a `size` picture (`source`), one after another: each is
  * told to `lay` as it is done, its pixels clear but for what it filled, and
@@ -100,7 +125,18 @@ export async function fillHoles(
   source: CanvasImageSource,
   parts: readonly FillPart[],
   { width, height }: Size,
-  { fill, seed, holes }: { fill: string; seed: number; holes: Holes },
+  {
+    fill,
+    seed,
+    texture,
+    holes,
+  }: {
+    fill: string;
+    seed: number;
+    /** How much of the photo's own texture goes over what a model draws, 0–1. */
+    texture: number;
+    holes: Holes;
+  },
   context: RenderContext,
   lay: (piece: OffscreenCanvas, x: number, y: number) => void,
 ): Promise<void> {
@@ -138,6 +174,9 @@ export async function fillHoles(
             ask: `${asked.holes} ${index + 1}/${parts.length}`,
             on: { width, height },
             asker: asked.asker,
+            texture,
+            made: texture ? madeIn(area, parts.slice(0, index)) : undefined,
+            check: context.check,
           },
         )
       : await fromAround(cropped, own, { seed, avoid }, context, (done) =>

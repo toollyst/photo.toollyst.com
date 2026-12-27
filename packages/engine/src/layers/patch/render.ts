@@ -247,6 +247,7 @@ async function filled(
     {
       fill: 'model',
       seed: props.seed,
+      texture: props.detail / 100,
       // The color its rim loses is nothing of where it was.
       holes: {
         kind: 'patch',

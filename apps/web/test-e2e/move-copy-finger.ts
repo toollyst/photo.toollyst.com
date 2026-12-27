@@ -117,6 +117,12 @@ export function movedByFinger(widths: readonly number[]) {
           ),
           'the options',
         );
+        // The photo's own texture over what the model draws: a line of it.
+        const texture = column
+          .locator('[data-value]')
+          .filter({ hasText: /Texture from around|둘레의 결/ });
+        await texture.scrollIntoViewIfNeeded();
+        await expect(texture.getByRole('spinbutton')).toHaveValue('100');
         await on(column.locator('[data-lift-flip="across"]'));
         await expect.poll(async () => (await lift(page))?.scaleX).toBe(-100);
         await on(column.locator('[data-patch-mode="extend"]'));

@@ -36,6 +36,17 @@ export const inpaint = defineLayer({
       default: false,
       visible: () => false,
     }),
+    detail: prop.number({
+      label: 'Texture from around',
+      hint: 'How much of the photo’s own stone, leaves or grain round it goes over what the model drew, which is soft up close. 0 is the drawing alone.',
+      // Those filled before keep theirs.
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: (values) => values.fill === 'model',
+    }),
     around: prop.number({
       label: 'Look around',
       hint: 'How far around the area the texture fill takes texture from, in times its size. The model picks its own.',
