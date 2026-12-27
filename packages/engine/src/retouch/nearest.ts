@@ -120,7 +120,8 @@ export function* treeSteps(values: Float32Array, size: number): Steps<Tree> {
  * `far`, the nearest first; how many there are comes back. `least()` is how
  * far the nearest of all was, those left out too. They are the very nearest,
  * unless more than `looks` points had to be looked at: where all are about
- * as far (grain), no half can be passed over, and those met by then do.
+ * as far (grain), no half can be passed over, and those met by then do,
+ * fewer than `most` or none.
  */
 export function nearestIn(
   { size, points, heads, which, by, at }: Tree,
@@ -170,7 +171,7 @@ export function nearestIn(
   };
   let left = 0;
   const look = (node: number, start: number, end: number, away: number) => {
-    if (left <= 0 && held === most) return;
+    if (left <= 0) return;
     if (node >= nodes) {
       left -= end - start;
       leaf(start, end);

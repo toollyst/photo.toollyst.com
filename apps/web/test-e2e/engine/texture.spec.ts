@@ -6,12 +6,15 @@ import {
   call,
   type Exported,
   exported,
+  launchFile,
   openImage,
   setValues,
+  standInLaunchQueue,
+  start,
   undo,
 } from './agent';
 import { startWithEveryModel } from './every-model';
-import { answersSaved, idle, reopened } from './kept';
+import { answersSaved, idle, reopened, savedProject } from './kept';
 import { rgbPng } from './noise';
 import { openFromDisk } from './on-disk';
 
@@ -221,6 +224,26 @@ test('what is as small as the model draws it stays as it was drawn', async ({
   await setValues(page, stepId as string, null, { 'layer.detail': 0 });
   const bare = await exported(page, {});
   expect(Buffer.compare(bare.bytes, drawn.bytes)).toBe(0);
+  expect(runs.erase).toBe(1);
+});
+
+test('a project file has the places with it, and opens to the byte as it was', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => localStorage.setItem('toollyst:works', 'off'));
+  await standInLaunchQueue(page);
+  const { runs } = await startWithEveryModel(page, { items: ['erase'] });
+  await openImage(page, road());
+  await erase(page);
+  await idle(page);
+  const made = await exported(page, {});
+  const project = await savedProject(page);
+  expect(project.buffer.includes('answers/quilt-')).toBe(true);
+  await start(page);
+  await launchFile(page, project);
+  await idle(page);
+  expect(Buffer.compare((await exported(page, {})).bytes, made.bytes)).toBe(0);
   expect(runs.erase).toBe(1);
 });
 

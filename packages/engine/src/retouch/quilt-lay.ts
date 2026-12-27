@@ -19,7 +19,16 @@ import {
  */
 
 /** Pixels of the picture laid at a time, a side. */
-const TILE = 768;
+const TILE = 384;
+/** Rows of it looked at before room is given to what waits. */
+const ROWS = 128;
+/** A blur of so many pixels is told from means of as many: smooth as it is, it is the same, and many times sooner. */
+const COARSER = 1.5;
+/** Pixels a cell from which a seam is looked for at every other pixel. */
+const LARGE = 4;
+/** How wide one piece fades into what lies there along a seam, and at its far edges, in cells. */
+const FADE = 0.5;
+const ENDS = 1;
 /** How much of a piece's edge has to lie on something for a seam to be cut there. */
 const MEETS = 0.3;
 
@@ -60,9 +69,43 @@ function seamDown(
   }
 }
 
-/** Lays a quilt's pieces in `box`, the picture itself lying round the hole. */
-function* laidIn(
+/** Where a seam is at a pixel along it, looked for at `every` few: straight from one to the next. */
+function seamAt(seam: Int32Array, at: number, every: number): number {
+  if (every === 1) return seam[at];
+  const i = (at / every) | 0;
+  const next = seam[Math.min(seam.length - 1, i + 1)];
+  return seam[i] * every + (next - seam[i]) * (at % every);
+}
+
+/** What a quilt is laid on: the drawing in the hole, the picture round it, and where that is (1). */
+type Ground = { sheet: Sheet; lies: Uint8Array };
+
+function* groundIn(
   box: PixelBox,
+  { width, data }: Pixels,
+  hole: Uint8Array,
+  drawn: Pixels,
+): Steps<Ground> {
+  const sheet = new Uint8ClampedArray(box.width * box.height * 3);
+  const lies = new Uint8Array(box.width * box.height);
+  for (let y = 0; y < box.height; y++) {
+    const from = (y + box.y) * width + box.x;
+    for (let x = 0; x < box.width; x++) {
+      const at = from + x;
+      const to = y * box.width + x;
+      const source = hole[at] ? drawn.data : data;
+      for (let c = 0; c < 3; c++) sheet[to * 3 + c] = source[at * 4 + c];
+      lies[to] = hole[at] ? 0 : 1;
+    }
+    if (y % ROWS === ROWS - 1) yield;
+  }
+  yield;
+  return { sheet: { ...box, data: sheet }, lies };
+}
+
+/** Lays a quilt's pieces on the `ground`. */
+function* laidIn(
+  ground: Ground,
   pieces: Pieces,
   { side }: Cut,
   picture: Pixels,
@@ -74,30 +117,25 @@ function* laidIn(
   const sy = height / CELLS;
   const wide = Math.min(width, Math.ceil(side * sx));
   const high = Math.min(height, Math.ceil(side * sy));
-  const sheet: Sheet = {
-    ...box,
-    data: new Uint8ClampedArray(box.width * box.height * 3),
-  };
-  const lies = new Uint8Array(box.width * box.height);
-  for (let y = 0; y < box.height; y++) {
-    const from = (y + box.y) * width + box.x;
-    for (let x = 0; x < box.width; x++) {
-      const at = from + x;
-      const to = y * box.width + x;
-      const source = hole[at] ? drawn.data : data;
-      for (let c = 0; c < 3; c++) {
-        sheet.data[to * 3 + c] = source[at * 4 + c];
-      }
-      lies[to] = hole[at] ? 0 : 1;
-    }
-  }
+  const box = ground.sheet;
+  const sheet: Sheet = { ...box, data: box.data.slice() };
+  const lies = ground.lies.slice();
   yield;
   const halfWide = wide >> 1;
   const halfHigh = high >> 1;
-  const down = new Float32Array(halfWide * high);
-  const across = new Float32Array(halfHigh * wide);
-  const stay = new Int32Array(high);
-  const stayAbove = new Int32Array(wide);
+  const every = Math.min(sx, sy) >= LARGE ? 2 : 1;
+  const [seamWide, seamHigh] = [halfWide, halfHigh].map((n) =>
+    Math.ceil(n / every),
+  );
+  const [longWide, longHigh] = [wide, high].map((n) => Math.ceil(n / every));
+  const down = new Float32Array(seamWide * longHigh);
+  const across = new Float32Array(seamHigh * longWide);
+  const stay = new Int32Array(longHigh);
+  const stayAbove = new Int32Array(longWide);
+  const startAbove = new Float32Array(wide);
+  const [fade, ends] = [FADE, ENDS].map((cells) =>
+    Math.max(1, cells * Math.min(sx, sy)),
+  );
   const place = (cell: number, scale: number, most: number) =>
     Math.min(Math.round(cell * scale), most);
   // Its light is told by a few of a piece's pixels a cell.
@@ -144,36 +182,53 @@ function* laidIn(
     for (let y = 0; y < high; y++) left += lies[to + y * box.width];
     let above = 0;
     for (let x = 0; x < wide; x++) above += lies[to + x];
-    if (left > high * MEETS && halfWide > 1) {
-      for (let y = 0; y < high; y++) {
-        for (let x = 0; x < halfWide; x++) {
-          down[y * halfWide + x] = offAt(x, y);
+    if (left > high * MEETS && seamWide > 1) {
+      for (let y = 0; y < longHigh; y++) {
+        for (let x = 0; x < seamWide; x++) {
+          down[y * seamWide + x] = offAt(x * every, y * every);
         }
       }
-      seamDown(down, halfWide, high, stay);
+      seamDown(down, seamWide, longHigh, stay);
     } else stay.fill(0);
-    if (above > wide * MEETS && halfHigh > 1) {
-      for (let y = 0; y < halfHigh; y++) {
-        for (let x = 0; x < wide; x++) {
-          across[x * halfHigh + y] = offAt(x, y);
+    if (above > wide * MEETS && seamHigh > 1) {
+      for (let y = 0; y < seamHigh; y++) {
+        for (let x = 0; x < longWide; x++) {
+          across[x * seamHigh + y] = offAt(x * every, y * every);
         }
       }
-      seamDown(across, halfHigh, wide, stayAbove);
+      seamDown(across, seamHigh, longWide, stayAbove);
     } else stayAbove.fill(0);
+    for (let x = 0; x < wide; x++) startAbove[x] = seamAt(stayAbove, x, every);
     for (let y = 0; y < high; y++) {
       const row = on + y * width;
       const line = to + y * box.width;
       const source = from + y * width;
-      const start = stay[y];
+      const start = seamAt(stay, y, every);
       for (let x = 0; x < wide; x++) {
         const at = line + x;
         if (!hole[row + x]) continue;
-        if (lies[at] && (x < start || y < stayAbove[x])) continue;
-        lies[at] = 1;
+        // How far past both seams it is, half way in on them; and nothing
+        // is left of it at its far edges, where what lies there goes on.
+        const past = Math.min(
+          Math.min(x - start, y - startAbove[x]) / fade + 0.5,
+          Math.min(wide - x, high - y) / ends,
+        );
+        if (lies[at] && past <= 0) continue;
         const b = (source + x) * 4;
-        sheet.data[at * 3] = data[b] + red;
-        sheet.data[at * 3 + 1] = data[b + 1] + green;
-        sheet.data[at * 3 + 2] = data[b + 2] + blue;
+        const c = at * 3;
+        if (lies[at] && past < 1) {
+          const under = 1 - past;
+          sheet.data[c] = sheet.data[c] * under + (data[b] + red) * past;
+          sheet.data[c + 1] =
+            sheet.data[c + 1] * under + (data[b + 1] + green) * past;
+          sheet.data[c + 2] =
+            sheet.data[c + 2] * under + (data[b + 2] + blue) * past;
+          continue;
+        }
+        lies[at] = 1;
+        sheet.data[c] = data[b] + red;
+        sheet.data[c + 1] = data[b + 1] + green;
+        sheet.data[c + 2] = data[b + 2] + blue;
       }
     }
     since += wide * high;
@@ -185,18 +240,110 @@ function* laidIn(
   return sheet;
 }
 
-/** How much of (x, y), in blocks, is the fine quilt's, 0–1: between the blocks' middles straight. */
-function crispAt(crisp: ArrayLike<number>, x: number, y: number): number {
-  const bx = Math.min(BLOCKS - 1, Math.max(0, x - 0.5));
+/** How much of a row of pixels at `y` (in blocks) is the fine quilt's, 0–1, by where each is across: between the blocks' middles straight. */
+function crispRow(
+  crisp: ArrayLike<number>,
+  across: Float32Array,
+  y: number,
+  out: Float32Array,
+) {
   const by = Math.min(BLOCKS - 1, Math.max(0, y - 0.5));
-  const x0 = Math.min(BLOCKS - 2, Math.floor(bx));
   const y0 = Math.min(BLOCKS - 2, Math.floor(by));
-  const tx = bx - x0;
   const ty = by - y0;
-  const at = y0 * BLOCKS + x0;
-  const top = crisp[at] * (1 - tx) + crisp[at + 1] * tx;
-  const low = crisp[at + BLOCKS] * (1 - tx) + crisp[at + BLOCKS + 1] * tx;
-  return (top * (1 - ty) + low * ty) / 255;
+  for (let i = 0; i < across.length; i++) {
+    const bx = Math.min(BLOCKS - 1, Math.max(0, across[i] - 0.5));
+    const x0 = Math.min(BLOCKS - 2, bx | 0);
+    const tx = bx - x0;
+    const at = y0 * BLOCKS + x0;
+    const top = crisp[at] * (1 - tx) + crisp[at + 1] * tx;
+    const low = crisp[at + BLOCKS] * (1 - tx) + crisp[at + BLOCKS + 1] * tx;
+    out[i] = (top * (1 - ty) + low * ty) / 255;
+  }
+}
+
+/** A box's values, `each` pixels a cell, from a corner on a whole cell of the picture. */
+type Light = {
+  off: Float32Array;
+  each: number;
+  /** The corner, in cells. */
+  left: number;
+  top: number;
+  wide: number;
+  high: number;
+};
+
+/**
+ * What a quilt's light in `tile` is off by, smoothed by `sigma` pixels:
+ * the drawing's less its own in the hole, or its own alone (`adds`).
+ */
+function lightOf(
+  { sheet, sigma, adds }: { sheet: Sheet; sigma: number; adds: boolean },
+  tile: PixelBox,
+  { width, height }: Pixels,
+  hole: Uint8Array,
+  drawn: Pixels,
+): Light {
+  const each = Math.max(1, Math.floor(sigma / COARSER));
+  const far = Math.ceil(3 * sigma) + each;
+  const left = Math.max(0, Math.floor((tile.x - far) / each));
+  const top = Math.max(0, Math.floor((tile.y - far) / each));
+  const right = Math.min(width, tile.x + tile.width + far);
+  const bottom = Math.min(height, tile.y + tile.height + far);
+  const wide = Math.ceil(right / each) - left;
+  const high = Math.ceil(bottom / each) - top;
+  const off = new Float32Array(wide * high * 3);
+  const cells = new Int32Array(right - left * each);
+  for (let x = 0; x < cells.length; x++) cells[x] = ((x / each) | 0) * 3;
+  for (let y = top * each; y < bottom; y++) {
+    const row = y * width + left * each;
+    const from = ((y - sheet.y) * sheet.width + left * each - sheet.x) * 3;
+    const to = (((y / each) | 0) - top) * wide * 3;
+    for (let x = 0; x < cells.length; x++) {
+      const cell = to + cells[x];
+      const at = from + x * 3;
+      if (adds) {
+        off[cell] -= sheet.data[at];
+        off[cell + 1] -= sheet.data[at + 1];
+        off[cell + 2] -= sheet.data[at + 2];
+      } else if (hole[row + x]) {
+        const under = (row + x) * 4;
+        off[cell] += drawn.data[under] - sheet.data[at];
+        off[cell + 1] += drawn.data[under + 1] - sheet.data[at + 1];
+        off[cell + 2] += drawn.data[under + 2] - sheet.data[at + 2];
+      }
+    }
+  }
+  if (each > 1) {
+    for (let j = 0; j < high; j++) {
+      const rows = Math.min(bottom, (top + j + 1) * each) - (top + j) * each;
+      for (let i = 0; i < wide; i++) {
+        const columns =
+          Math.min(right, (left + i + 1) * each) - (left + i) * each;
+        const at = (j * wide + i) * 3;
+        for (let c = at; c < at + 3; c++) off[c] /= rows * columns;
+      }
+    }
+  }
+  // Means of `each` pixels, and going straight from one to the next, blur too.
+  const rest = Math.sqrt(sigma ** 2 - (each > 1 ? each ** 2 / 4 : 0)) / each;
+  boxBlur(off, wide, high, rest, 3);
+  return { off, each, left, top, wide, high };
+}
+
+/** A row of a light at `y` of the picture, three numbers a cell. */
+function lightRow(
+  { off, each, top, wide, high }: Light,
+  y: number,
+  out: Float32Array,
+) {
+  const at = Math.min(high - 1, Math.max(0, (y + 0.5) / each - 0.5 - top));
+  const above = Math.min(high - 1, at | 0);
+  const below = Math.min(high - 1, above + 1);
+  const t = at - above;
+  for (let i = 0; i < wide * 3; i++) {
+    out[i] =
+      off[above * wide * 3 + i] * (1 - t) + off[below * wide * 3 + i] * t;
+  }
 }
 
 /** Whether any of a quilt shows in `tile` of a picture: it has none where `crisp` is `none`. */
@@ -238,8 +385,10 @@ export function* laidSteps(
   amount: number,
 ): Steps<Pixels> {
   const { width, height } = picture;
+  if (amount <= 0 || !(coarse.length + fine.length)) return drawn;
   const bounds = boundsOf(hole, width, height);
-  if (!bounds || amount <= 0 || !(coarse.length + fine.length)) return drawn;
+  yield;
+  if (!bounds) return drawn;
   const scale = Math.max(width, height) / CELLS;
   // As far as the blurs carry, and a whole piece.
   const reach = Math.ceil(Math.max(3 * COARSE.keeps, COARSE.side) * scale);
@@ -260,9 +409,11 @@ export function* laidSteps(
   ] as const;
   const sheets: { sheet: Sheet; sigma: number; adds: boolean; none: number }[] =
     [];
+  const ground = yield* groundIn(box, picture, hole, drawn);
   for (const [pieces, cut] of quilts) {
+    if (!showsIn(crisp, cut.none, bounds, picture)) continue;
     sheets.push({
-      sheet: yield* laidIn(box, pieces, cut, picture, hole, drawn),
+      sheet: yield* laidIn(ground, pieces, cut, picture, hole, drawn),
       sigma: Math.max(cut.keeps * scale, LEAST),
       // The fine one only adds: nothing of the drawing gives way to it.
       adds: cut === FINE,
@@ -276,6 +427,7 @@ export function* laidSteps(
   // Each tile looks at the drawing round it, too: it stays till all are made.
   const made = new Uint8ClampedArray(bounds.width * bounds.height * 3);
   const line = new Float32Array(TILE * 3);
+  const crisps = new Float32Array(TILE);
   for (let top = bounds.y; top < bounds.y + bounds.height; top += TILE) {
     for (let left = bounds.x; left < bounds.x + bounds.width; left += TILE) {
       const tile = {
@@ -284,64 +436,44 @@ export function* laidSteps(
         width: Math.min(TILE, bounds.x + bounds.width - left),
         height: Math.min(TILE, bounds.y + bounds.height - top),
       };
-      const lights: { off: Float32Array; round: PixelBox; of: number }[] = [];
-      for (const [of, { sheet, sigma, adds, none }] of sheets.entries()) {
-        if (!showsIn(crisp, none, tile, picture)) continue;
-        const far = Math.ceil(3 * sigma);
-        const round = clipBox(
-          {
-            x: tile.x - far,
-            y: tile.y - far,
-            width: tile.width + 2 * far,
-            height: tile.height + 2 * far,
-          },
-          width,
-          height,
-        ) as PixelBox;
-        // What the quilt's light is off the drawing's by.
-        const off = new Float32Array(round.width * round.height * 3);
-        for (let y = 0; y < round.height; y++) {
-          const row = (round.y + y) * width + round.x;
-          const from =
-            ((round.y + y - box.y) * box.width + round.x - box.x) * 3;
-          const to = y * round.width * 3;
-          for (let x = 0; x < round.width; x++) {
-            if (adds) {
-              for (let c = x * 3; c < x * 3 + 3; c++) {
-                off[to + c] = -sheet.data[from + c];
-              }
-            } else if (hole[row + x]) {
-              for (let c = 0; c < 3; c++) {
-                off[to + x * 3 + c] =
-                  drawn.data[(row + x) * 4 + c] - sheet.data[from + x * 3 + c];
-              }
-            }
-          }
-        }
-        yield;
-        boxBlur(off, round.width, round.height, sigma, 3);
-        lights.push({ off, round, of });
+      const lights: { light: Light; row: Float32Array; of: number }[] = [];
+      for (const [of, sheet] of sheets.entries()) {
+        if (!showsIn(crisp, sheet.none, tile, picture)) continue;
+        const light = lightOf(sheet, tile, picture, hole, drawn);
+        lights.push({ light, row: new Float32Array(light.wide * 3), of });
         yield;
       }
+      const blocks = across.subarray(
+        tile.x - bounds.x,
+        tile.x - bounds.x + tile.width,
+      );
       for (let y = 0; y < tile.height; y++) {
         const at = (tile.y + y) * width + tile.x;
-        const down = ((tile.y + y + 0.5) / height) * BLOCKS;
+        crispRow(crisp, blocks, ((tile.y + y + 0.5) / height) * BLOCKS, crisps);
         line.fill(0);
-        for (const { off, round, of } of lights) {
+        for (const { light, row, of } of lights) {
           const { sheet, adds } = sheets[of];
-          const light =
-            ((tile.y + y - round.y) * round.width + tile.x - round.x) * 3;
+          const { each, left: first, wide } = light;
+          lightRow(light, tile.y + y, row);
           const from = ((tile.y + y - box.y) * box.width + tile.x - box.x) * 3;
           for (let x = 0; x < tile.width; x++) {
             if (!hole[at + x]) continue;
-            const own = crispAt(crisp, across[tile.x - bounds.x + x], down);
-            const share = adds ? own : 1 - own;
+            const share = adds ? crisps[x] : 1 - crisps[x];
             if (!share) continue;
+            const cell = Math.max(0, (tile.x + x + 0.5) / each - 0.5 - first);
+            const before = Math.min(wide - 1, cell | 0);
+            const t = cell - before;
+            const a = before * 3;
+            const b = Math.min(wide - 1, before + 1) * 3;
+            const under = (at + x) * 4;
+            const i = x * 3;
             for (let c = 0; c < 3; c++) {
-              const under = adds ? drawn.data[(at + x) * 4 + c] : 0;
-              const i = x * 3 + c;
-              line[i] +=
-                share * (under + sheet.data[from + i] + off[light + i]);
+              line[i + c] +=
+                share *
+                ((adds ? drawn.data[under + c] : 0) +
+                  sheet.data[from + i + c] +
+                  row[a + c] * (1 - t) +
+                  row[b + c] * t);
             }
           }
         }
@@ -362,6 +494,7 @@ export function* laidSteps(
         drawn.data[at * 4 + c] = was + (made[from + c] - was) * amount;
       }
     }
+    if (y % ROWS === ROWS - 1) yield;
   }
   return drawn;
 }

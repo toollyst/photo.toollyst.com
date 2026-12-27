@@ -89,6 +89,7 @@ test('where a thing was moved from: a line of what the model fills, not of what 
   const runs = await selected(page);
   await doWork(page, 'move');
   await expect(line(page)).toBeVisible();
+  await expect(page.locator('[data-lift]').getByRole('button')).toBeVisible();
   await page.mouse.move(...(await onScreen(page, SIZE, [420, 240])));
   await page.mouse.down();
   await page.mouse.move(...(await onScreen(page, SIZE, [180, 200])), {

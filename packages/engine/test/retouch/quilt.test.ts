@@ -163,6 +163,33 @@ describe('the photo’s texture over what a model drew', () => {
     expect(picture.data[(250 * 2 * picture.width + 250 * 2) * 4 + 1]).toBe(0);
   });
 
+  test('no piece ends in a cut: neighbors differ no more in it than round it', () => {
+    // Blades a few pixels wide: a cut across one is a step nowhere else.
+    const blades = grainOf(110, 0.5);
+    const meadow: Look = (x, y) => {
+      const [cx, cy] = [Math.floor(x / 2) * 2, Math.floor(y / 2) * 2];
+      const [tx, ty] = [(x - cx) / 2, (y - cy) / 2];
+      const top = blades(cx, cy) * (1 - tx) + blades(cx + 2, cy) * tx;
+      const low = blades(cx, cy + 2) * (1 - tx) + blades(cx + 2, cy + 2) * tx;
+      return 110 + top * (1 - ty) + low * ty;
+    };
+    const { picture, hole, after } = fill(meadow, () => 110, 5);
+    const outside = hole.map((inside) => 1 - inside);
+    /** The step between neighbors only one in a thousand is over. */
+    const steepest = ({ width, data }: Pixels, where: Uint8Array) => {
+      const steps: number[] = [];
+      for (let at = 1; at < where.length; at++) {
+        if (at % width && where[at] && where[at - 1]) {
+          steps.push(Math.abs(data[at * 4] - data[(at - 1) * 4]));
+        }
+      }
+      return steps.sort((a, b) => a - b)[Math.floor(steps.length * 0.999)];
+    };
+    expect(steepest(after, hole)).toBeLessThan(
+      steepest(picture, outside) * 1.35,
+    );
+  });
+
   test('as much of it as asked: none is the drawing itself, half is half way', () => {
     const none = fill(road, slope, 2, 0);
     expect(none.after.data).toEqual(none.before.data);
