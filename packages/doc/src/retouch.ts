@@ -25,10 +25,20 @@ import { addLayer } from './layers';
 /** The engine's retouching layers, by kind: those whose spec says `retouch`. */
 export type RetouchKind = KindWith<'retouch'>;
 export const RETOUCH_KINDS: readonly RetouchKind[] = kindsWith('retouch');
+/** Those a hand works on the photo's own pixels with: retouching, and moving them. */
+export type HandKind = RetouchKind | KindWith<'moves'>;
 
 /** Whether a step is a retouching layer. */
 export const isRetouchStep = (step: { toolId: string }) =>
   layerIs(layerKindOf(step.toolId) ?? '', 'retouch');
+
+/** Whether a step moves the photo's pixels by hand: liquify, pins, planes. */
+export const isMovingStep = (step: { toolId: string }) =>
+  layerIs(layerKindOf(step.toolId) ?? '', 'moves');
+
+/** Whether a step is one a hand works on the photo's own pixels with: those that retouch, and those that move them. */
+export const isHandStep = (step: { toolId: string }) =>
+  isRetouchStep(step) || isMovingStep(step);
 
 /** Mask soft edge (% of the short side) a filled area gets: it reaches a little past the area and fades in. */
 export const FILL_FEATHER = 1;

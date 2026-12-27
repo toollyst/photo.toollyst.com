@@ -2,12 +2,12 @@ import {
   type AnyTool,
   type Area,
   COMMON_PIXEL_PROPS,
-  defaultValues,
   type FormValues,
   fieldSpec,
   MASK_PROPS,
   sameData,
   stableStringify,
+  startValues,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -386,7 +386,7 @@ function initialValues(
   values: FormValues | undefined,
   candidates: string[],
 ): FormValues {
-  const form = { ...defaultValues(tool), ...values };
+  const form = { ...startValues(tool), ...values };
   for (const key of photoFields(tool)) {
     const spec = fieldSpec(tool, key);
     const current = form[key];

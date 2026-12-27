@@ -72,7 +72,9 @@ export function strokeMarks(
   const { width, height } = frame;
   const box = strokeBounds(stroke, width, height);
   const painted = [box];
-  if (kind === 'dodge') return { painted, reads: painted };
+  if (kind === 'dodge' || kind === 'liquify') {
+    return { painted, reads: painted };
+  }
   const { from, points, fromTransform } = stroke;
   if (from) {
     // A healing one meets the color round it.
@@ -221,6 +223,10 @@ export function marksOf(step: Step, frame: Size): Marks | null {
       painted: each.flatMap((marks) => marks.painted),
       reads: each.flatMap((marks) => marks.reads),
     };
+  }
+  // What is moved is moved all over.
+  if (kind === 'puppet' || kind === 'perspective-warp') {
+    return { painted: [wholeOf(frame)], reads: [wholeOf(frame)] };
   }
   if (!Array.isArray(props.strokes)) return null;
   const each = (props.strokes as Stroke[])

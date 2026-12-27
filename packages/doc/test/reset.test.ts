@@ -1,8 +1,8 @@
 import {
-  defaultValues,
   type FormValues,
   fieldSpec,
   type Placement,
+  startValues,
 } from '@photo/engine';
 import { getTool, layerTools } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
@@ -104,7 +104,7 @@ describe('every layer kind', () => {
       const tool = getTool(toolId);
       if (!tool) throw new Error(toolId);
       const { photo, id } = layered(EMPTY, toolId, {
-        values: defaultValues(tool),
+        values: startValues(tool),
       });
       expect(changed(photo, id)).toEqual({});
       expect(resetStepValues(photo, id, { within: ownValues(toolId) })).toBe(
@@ -260,7 +260,7 @@ describe('a box', () => {
     } else {
       const tool = getTool(toolId);
       expect(back).toMatchObject(
-        defaultValues(tool as NonNullable<typeof tool>).placement as object,
+        startValues(tool as NonNullable<typeof tool>).placement as object,
       );
     }
   });

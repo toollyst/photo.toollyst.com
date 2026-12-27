@@ -25,7 +25,7 @@ import {
   stepIndex,
   zoneSpans,
 } from './read';
-import { isRetouchStep, type RetouchKind } from './retouch';
+import { type HandKind, isHandStep } from './retouch';
 import {
   anyMeet,
   boxesMeet,
@@ -112,7 +112,7 @@ function runStart(photo: PhotoDocument, index: number, groupId?: string) {
   while (
     at > 0 &&
     steps[at - 1].groupId === groupId &&
-    isRetouchStep(steps[at - 1])
+    isHandStep(steps[at - 1])
   ) {
     at--;
   }
@@ -136,7 +136,7 @@ export function retouchOn(
   const step = selectedThing(photo);
   if (!step) return whole;
   if (isPicture(photo, step)) return onPicture(photo, step);
-  if (aim === 'layer' || !isRetouchStep(step)) return whole;
+  if (aim === 'layer' || !isHandStep(step)) return whole;
   const picture = pictureUnder(photo, step);
   if (picture) return onPicture(photo, picture);
   if (step.groupId) {
@@ -293,7 +293,7 @@ export function placeFor(
   const { steps } = photo;
   for (let i = steps.length - 1; i >= base.index; i--) {
     const step = steps[i];
-    if (!isRetouchStep(step) || !isStepOn(photo, step)) continue;
+    if (!isHandStep(step) || !isStepOn(photo, step)) continue;
     const over = marksOf(step, seen.frame);
     if (!over) continue;
     const picture = step.groupId !== base.groupId && pictureUnder(photo, step);
@@ -337,7 +337,7 @@ export function placeHeld(
 
 /** What a stroke needs of a layer to be put on it, not over it: made the same way, and shown as it is. */
 export type Going = {
-  kind: RetouchKind;
+  kind: HandKind;
   /** The values it has to have, as the step's layer says them. */
   same: Record<string, unknown>;
 };

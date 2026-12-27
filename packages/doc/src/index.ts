@@ -196,6 +196,16 @@ export {
   NotKept,
   stepAssets,
 } from './bake';
+export {
+  type Bending,
+  type BendKind,
+  bend,
+  bendingLayer,
+  isPinMoved,
+  type PlacedPin,
+  pinStroke,
+  placedPins,
+} from './bending';
 export { bitsRender } from './bits-render';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
@@ -1291,6 +1301,9 @@ export {
   addStrokes,
   contentAwareFill,
   FILL_FEATHER,
+  type HandKind,
+  isHandStep,
+  isMovingStep,
   isRetouchStep,
   NEW_FILL,
   type PatchMode,
@@ -1314,6 +1327,7 @@ export {
   paintedLayers,
   paintRetouch,
   planeOf,
+  type StrokeKind,
   type StrokeSource,
   strokesOf,
   strokesTouch,

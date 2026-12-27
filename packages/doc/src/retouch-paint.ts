@@ -30,7 +30,7 @@ import {
   selectedThing,
   stepIndex,
 } from './read';
-import { isRetouchStep, type RetouchKind } from './retouch';
+import { type HandKind, isHandStep, type RetouchKind } from './retouch';
 import {
   anyMeet,
   copiesElsewhere,
@@ -61,6 +61,8 @@ import { wayOf, waysTouch } from './stroke-touch';
 
 /** The kinds whose strokes a hand paints. */
 export type PaintKind = Extract<RetouchKind, 'heal' | 'clone' | 'dodge'>;
+/** Those, and the one whose strokes move the picture. */
+export type StrokeKind = PaintKind | 'liquify';
 
 /** The selection a stroke is kept inside of. */
 export type Within = Area | null;
@@ -117,10 +119,15 @@ const fromValues = (from: FromPhoto, frame: Size): FormValues => ({
 function goingAt(
   photo: PhotoDocument,
   place: Place,
-  kind: RetouchKind,
+  kind: RetouchKind | 'liquify',
   more: FormValues,
   plane?: PlaneEdges,
 ): { going: Going; values: FormValues } {
+  // One made before is drawn as it was: gone on with, it wouldn't be.
+  if (kind === 'liquify') {
+    const values = { pinned: true, sharp: true, ...more };
+    return { going: { kind, same: { mask: 'none', ...values } }, values };
+  }
   const values: FormValues = {
     sample: sampleAt(photo, place),
     // Its strength is each stroke's own.
@@ -222,7 +229,7 @@ const withStep = (photo: PhotoDocument, next: Step): PhotoDocument => ({
 
 /** What a stroke is painted with. */
 export type Painting = {
-  kind: PaintKind;
+  kind: StrokeKind;
   stroke: Stroke;
   on: RetouchOn;
   within?: Within;
@@ -230,6 +237,8 @@ export type Painting = {
   plane?: PlaneEdges;
   /** The photo it is copied from, when that is another. */
   from?: FromPhoto;
+  /** Liquify: what is at the picture's edges stays on them (it does when left out). */
+  pinned?: boolean;
 };
 
 /** The step a stroke went on, and which of its strokes it is. */
@@ -242,7 +251,7 @@ export type PaintedOn = { stepId: string; index: number };
  */
 export function paintRetouch(
   photo: PhotoDocument,
-  { kind, stroke, on, within = null, plane, from }: Painting,
+  { kind, stroke, on, within = null, plane, from, pinned }: Painting,
   seen: Seen,
   others: string[],
 ): Edit<PaintedOn> | null {
@@ -257,6 +266,7 @@ export function paintRetouch(
     {
       ...withinValues(within),
       ...(from ? fromValues(from, seen.frame) : {}),
+      ...(pinned === undefined ? {} : { pinned }),
     },
     plane,
   );
@@ -273,7 +283,7 @@ export function paintRetouch(
 /** The layers of a kind a tool aimed at `on` goes back to: on that picture's layer, or on none; those that show and aren't locked. */
 export function paintedLayers(
   photo: PhotoDocument,
-  kind: RetouchKind,
+  kind: HandKind,
   on: RetouchOn,
 ): Step[] {
   const picture =
@@ -294,11 +304,11 @@ export function paintedLayers(
 /** The layers a tool's marks are drawn of: the one picked in the list, else all it goes back to. */
 export function markedLayers(
   photo: PhotoDocument,
-  kind: RetouchKind,
+  kind: HandKind,
   on: RetouchOn,
 ): Step[] {
   const picked = selectedThing(photo);
-  if (picked && isRetouchStep(picked)) {
+  if (picked && isHandStep(picked)) {
     return layerKindOf(picked.toolId) === kind &&
       isStepOn(photo, picked) &&
       !isStepLocked(photo, picked)
@@ -431,7 +441,7 @@ function overSource(
 ): Place | null {
   const at = stepIndex(photo, step.id);
   const painted = photo.steps.map((each, i) =>
-    i > at && isRetouchStep(each) && isStepOn(photo, each)
+    i > at && isHandStep(each) && isStepOn(photo, each)
       ? marksOf(each, seen.frame)
       : null,
   );

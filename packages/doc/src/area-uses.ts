@@ -22,7 +22,7 @@ import {
   stepZone,
   zoneSpans,
 } from './read';
-import { isRetouchStep } from './retouch';
+import { isHandStep } from './retouch';
 import { stepLayers } from './step-layers';
 import { turnedBounds } from './transform';
 
@@ -101,11 +101,7 @@ export function overRetouched(
   groupId?: string,
 ): number {
   let at = index;
-  while (
-    steps[at] &&
-    steps[at].groupId === groupId &&
-    isRetouchStep(steps[at])
-  ) {
+  while (steps[at] && steps[at].groupId === groupId && isHandStep(steps[at])) {
     at++;
   }
   return at;
@@ -275,7 +271,7 @@ export function areaUses(photo: PhotoDocument, on: UsesOn): AreaUses {
   }
 
   // A fill made over what is laid: gone on from over it.
-  if (aim !== 'photo' && step && isRetouchStep(step)) {
+  if (aim !== 'photo' && step && isHandStep(step)) {
     const at = overOutermost(photo, step);
     if (at > ownEnd(photo)) {
       const over = laid(overRetouched(photo, at));
@@ -286,7 +282,7 @@ export function areaUses(photo: PhotoDocument, on: UsesOn): AreaUses {
   // Right over the adjustment selected; one laid over things only when the
   // photo wasn't asked for.
   const beside =
-    step && !thing && !isRetouchStep(step) && stepZone(step) === 'layer'
+    step && !thing && !isHandStep(step) && stepZone(step) === 'layer'
       ? overOutermost(photo, step)
       : null;
   const own = ownEnd(photo);

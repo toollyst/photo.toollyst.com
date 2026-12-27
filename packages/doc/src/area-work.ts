@@ -42,7 +42,7 @@ import {
 import { WHOLE } from './mask-pixels';
 import { ownIndex, ownStep } from './own';
 import { BOARD_TOOL, isStepLocked, stepIndex } from './read';
-import { isRetouchStep, NEW_FILL } from './retouch';
+import { isHandStep, NEW_FILL } from './retouch';
 
 /*
  * What is done with a selection where `areaUses` says: what is there
@@ -113,12 +113,7 @@ function indexNow(
   let at = anchor === null ? 0 : stepIndex(photo, anchor) + 1;
   if (anchor !== null && !at) return null;
   const { steps } = photo;
-  while (
-    retouch &&
-    steps[at] &&
-    !steps[at].groupId &&
-    isRetouchStep(steps[at])
-  ) {
+  while (retouch && steps[at] && !steps[at].groupId && isHandStep(steps[at])) {
     at++;
   }
   return at;

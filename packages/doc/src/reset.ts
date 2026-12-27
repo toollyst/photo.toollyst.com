@@ -1,5 +1,4 @@
 import {
-  defaultValues,
   type FormValues,
   FULL_RECT,
   fieldSpec,
@@ -13,6 +12,7 @@ import {
   readPath,
   type Size,
   sameData,
+  startValues,
   valuesOf,
 } from '@photo/engine';
 import { getTool, settingGroups } from '@photo/engine-tools';
@@ -252,7 +252,7 @@ function changesOf(
   if (!tool) return out;
   const values = valuesOf(tool, step);
   const layers = materialize(tool, step);
-  const defaults = defaultValues(tool);
+  const defaults = startValues(tool, step.values);
   for (const key of keys ?? Object.keys(tool.fields)) {
     if (!isResettable(step.toolId, key)) continue;
     if (!hidden && !isFieldVisible(tool, key, values, layers)) continue;

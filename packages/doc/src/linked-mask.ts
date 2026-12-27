@@ -328,6 +328,9 @@ export function movedMask(
   }
 }
 
+/** The props that hold places on the picture a layer works on by hand: its strokes, its pins, its planes and where they went. */
+const PLACES = ['strokes', 'samplingStrokes', 'pins', 'planes', 'warped'];
+
 /**
  * What a retouching layer keeps of places on the picture besides its mask,
  * moved by `map`: its strokes and what they copy from, and how far a patch
@@ -338,13 +341,11 @@ function movedRetouch(
   map: PointMap,
   { width, height }: Size,
 ): [prop: string, value: unknown][] {
-  if (!layerIs(kind, 'retouch')) return [];
-  const moved: [string, unknown][] = ['strokes', 'samplingStrokes'].flatMap(
-    (key) => {
-      const strokes = props[key] as Stroke[] | undefined;
-      return strokes?.length ? [[key, mapStrokes(strokes, map)]] : [];
-    },
-  );
+  if (!layerIs(kind, 'retouch') && !layerIs(kind, 'moves')) return [];
+  const moved: [string, unknown][] = PLACES.flatMap((key) => {
+    const strokes = props[key] as Stroke[] | undefined;
+    return strokes?.length ? [[key, mapStrokes(strokes, map)]] : [];
+  });
   if (kind !== 'patch') return moved;
   // In % of the shorter side, along the picture as it lies.
   const short = Math.min(width, height);

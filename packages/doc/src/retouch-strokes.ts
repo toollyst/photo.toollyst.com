@@ -19,14 +19,14 @@ import type { PictureAspect } from './layout';
 import { WHOLE } from './mask-pixels';
 import { covering } from './patching';
 import { isStepLocked } from './read';
-import { isRetouchStep, NEW_FILL } from './retouch';
+import { isHandStep, isRetouchStep, NEW_FILL } from './retouch';
 import { inPixels, looksFrom } from './retouch-marks';
 import {
   editTo,
   type FromPhoto,
   laidAt,
-  type PaintKind,
   paintRetouch,
+  type StrokeKind,
   withLayer,
 } from './retouch-paint';
 import { placeFor, type RetouchOn, type Seen, sampleAt } from './retouch-place';
@@ -39,7 +39,7 @@ import { brushMargin, withStrokeMargin } from './stroke-margin';
  */
 
 /** What of the document the place of a stroke is told by. */
-const retouched = (photo: PhotoDocument) => photo.steps.filter(isRetouchStep);
+const retouched = (photo: PhotoDocument) => photo.steps.filter(isHandStep);
 
 /** The layers strokes went on, and which of them found no place to copy from. */
 export type PaintedStrokes = { stepIds: string[]; skipped: number[] };
@@ -53,21 +53,28 @@ export async function paintStrokesFlow(
     on,
     plane,
     from,
+    pinned,
     pictureAspect,
   }: {
-    kind: PaintKind;
+    kind: StrokeKind;
     strokes: readonly Stroke[];
     /** What they are on, told of the photo as each is painted. */
     on: (photo: PhotoDocument) => RetouchOn;
     plane?: PlaneEdges;
     from?: FromPhoto;
+    pinned?: boolean;
     pictureAspect?: PictureAspect;
   },
   ports: Pick<PhotoPorts, 'frame' | 'findSource'>,
 ): Promise<Flow<PaintedStrokes>> {
   const seen: Seen = { frame: ports.frame, pictureAspect };
   const paint = (now: PhotoDocument, stroke: Stroke, others: string[]) =>
-    paintRetouch(now, { kind, stroke, on: on(now), plane, from }, seen, others);
+    paintRetouch(
+      now,
+      { kind, stroke, on: on(now), plane, from, pinned },
+      seen,
+      others,
+    );
   const after = (now: PhotoDocument, edit: Edit<unknown>): PhotoDocument => ({
     ...now,
     steps: edit.steps,

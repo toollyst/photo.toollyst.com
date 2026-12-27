@@ -24,6 +24,7 @@ import {
   type RetouchAim,
   retouchOn,
   type Step,
+  type StrokeKind,
   type StrokeSource,
   shapePatch,
   sourceAsk,
@@ -90,7 +91,7 @@ function copiedPhoto(photoId: string | undefined): FromPhoto | undefined {
   );
 }
 
-/** One stroke that heals, copies or dodges, on the photo; null when it can't be there. */
+/** One stroke that heals, copies, dodges or moves the picture, on the photo; null when it can't be there. */
 export function strokePhoto(
   photoId: string,
   {
@@ -99,12 +100,14 @@ export function strokePhoto(
     at,
     within = null,
     copying = {},
+    pinned,
   }: {
-    kind: PaintKind;
+    kind: StrokeKind;
     stroke: Stroke;
     at: RetouchAt;
     within?: Area | null;
     copying?: Copying;
+    pinned?: boolean;
   },
 ): PaintedOn | null {
   const from = copiedPhoto(copying.photoId);
@@ -117,7 +120,7 @@ export function strokePhoto(
       .edit(photoId, (now, others) =>
         paintRetouch(
           now,
-          { kind, stroke, on: retouchOn(now, at), within, plane, from },
+          { kind, stroke, on: retouchOn(now, at), within, plane, from, pinned },
           seenOf(now as Photo),
           others,
         ),

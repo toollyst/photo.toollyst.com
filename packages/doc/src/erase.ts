@@ -28,7 +28,7 @@ import {
   unionBox,
 } from './holes';
 import { isStepOn, stepIndex } from './read';
-import { isRetouchStep, NEW_FILL } from './retouch';
+import { isHandStep, isRetouchStep, NEW_FILL } from './retouch';
 import {
   anyMeet,
   boxesMeet,
@@ -274,7 +274,7 @@ class Eraser {
     // and what was painted on its place with other tools.
     let floor = stepIndex(photo, layers[layers.length - 1].id);
     photo.steps.forEach((step, index) => {
-      if (index <= floor || !isRetouchStep(step)) return;
+      if (index <= floor || !isHandStep(step)) return;
       if (!isStepOn(photo, step) || !this.near(step, layers[0])) return;
       const over = marksOf(step, frame);
       if (!over) return;
