@@ -56,7 +56,7 @@ import {
   rgbOf,
   tone,
 } from './pixels';
-import { blankCanvas, NO_QUALITY, qualityOf } from './quality';
+import { qualityNow } from './quality-now';
 import { averageColor, histogramOf } from './sample';
 
 /** A small render to measure, and the size of the picture it stands for. */
@@ -248,9 +248,6 @@ function squareAt(x: number, y: number, size: number, frame: Size) {
 
 const FULL: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
-/** Longer side halos and texture are judged at: a fringe of a few pixels shows. */
-const QUALITY_SIDE = 1024;
-
 /** Whether a step may have changed how the picture looks close up: a layer, and the model that took the photo's noise out under them. */
 const isLaid = (step: Step) =>
   stepZone(step) === 'layer' || step.toolId === DENOISE_TOOL;
@@ -383,16 +380,20 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
         // Halos, seams and flattened texture: against the photo before its layers.
         const before = photoOnly(document);
         if (before) {
-          const [after, was] = await Promise.all(
-            [document, before].map((doc) =>
+          const quality = await qualityNow(
+            document,
+            before,
+            (doc, longestSide, parts) =>
               deps.pixels(
-                { photoId: photo.id, document: doc, longestSide: QUALITY_SIDE },
+                {
+                  photoId: photo.id,
+                  document: doc,
+                  longestSide,
+                  ...(parts ? { parts } : {}),
+                },
                 context,
               ),
-            ),
           );
-          // A design on a blank canvas has no photo to keep.
-          const quality = blankCanvas(was) ? NO_QUALITY : qualityOf(after, was);
           const { halo, flattened, seam } = quality;
           moreAreas = quality.more;
           for (const { area, amount } of halo) {

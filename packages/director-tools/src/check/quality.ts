@@ -30,7 +30,7 @@ export const NO_QUALITY: Quality = {
 };
 
 /** The side of a block the picture is judged in, in pixels. */
-const BLOCK = 32;
+export const BLOCK = 32;
 /** How far either side of an edge its two sides are read, in pixels. */
 const SIDES = [2, 5];
 /** The least step in lightness (Oklab L) a pixel to the next that is an edge. */
@@ -112,13 +112,54 @@ function gradientAt(lab: Float32Array, width: number, x: number, y: number) {
   return [gx, gy];
 }
 
+/** Where the color at `p` lies between those at `a` and `b`: how far along (0–1), how far off the line between them, and how long that is. */
+function between({ lab }: Lab, p: number, a: number, b: number) {
+  let along = 0;
+  let span = 0;
+  for (let c = 0; c < 3; c++) {
+    const ab = lab[b * 3 + c] - lab[a * 3 + c];
+    along += (lab[p * 3 + c] - lab[a * 3 + c]) * ab;
+    span += ab * ab;
+  }
+  const t = span > 1e-9 ? Math.max(0, Math.min(1, along / span)) : 0;
+  let off = 0;
+  for (let c = 0; c < 3; c++) {
+    const on =
+      lab[a * 3 + c] + t * (lab[b * 3 + c] - lab[a * 3 + c]) - lab[p * 3 + c];
+    off += on * on;
+  }
+  return { t, off: Math.sqrt(off), span: Math.sqrt(span) };
+}
+
+/** The pixels `reach` either side of (x, y) along (nx, ny); null when one isn't there to be seen. */
+function sidesOf(
+  { seen }: Lab,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  nx: number,
+  ny: number,
+  reach: number,
+): [number, number] | null {
+  const ax = Math.round(x - nx * reach);
+  const ay = Math.round(y - ny * reach);
+  const bx = Math.round(x + nx * reach);
+  const by = Math.round(y + ny * reach);
+  if (ax < 0 || ay < 0 || bx < 0 || by < 0) return null;
+  if (ax >= width || bx >= width || ay >= height || by >= height) return null;
+  const a = ay * width + ax;
+  const b = by * width + bx;
+  return seen[a] && seen[b] ? [a, b] : null;
+}
+
 /**
  * How far (Oklab) the color at (x, y) is off the line between the colors
  * `reach` pixels either side of it along (nx, ny): the most of `SIDES`
  * that is off by `STEP_SHARE` of that step.
  */
 function offLine(
-  { lab, seen }: Lab,
+  lab: Lab,
   width: number,
   height: number,
   x: number,
@@ -126,35 +167,12 @@ function offLine(
   nx: number,
   ny: number,
 ): number {
-  const p = (y * width + x) * 3;
   let most = 0;
   for (const reach of SIDES) {
-    const ax = Math.round(x - nx * reach);
-    const ay = Math.round(y - ny * reach);
-    const bx = Math.round(x + nx * reach);
-    const by = Math.round(y + ny * reach);
-    if (ax < 0 || ay < 0 || bx < 0 || by < 0) continue;
-    if (ax >= width || bx >= width || ay >= height || by >= height) continue;
-    const a = ay * width + ax;
-    const b = by * width + bx;
-    if (!seen[a] || !seen[b]) continue;
-    let along = 0;
-    let span = 0;
-    for (let c = 0; c < 3; c++) {
-      const ab = lab[b * 3 + c] - lab[a * 3 + c];
-      along += (lab[p + c] - lab[a * 3 + c]) * ab;
-      span += ab * ab;
-    }
-    const t = span > 1e-9 ? Math.max(0, Math.min(1, along / span)) : 0;
-    let off = 0;
-    for (let c = 0; c < 3; c++) {
-      const on =
-        lab[a * 3 + c] + t * (lab[b * 3 + c] - lab[a * 3 + c]) - lab[p + c];
-      off += on * on;
-    }
-    const distance = Math.sqrt(off);
-    if (distance < STEP_SHARE * Math.sqrt(span)) continue;
-    most = Math.max(most, distance);
+    const sides = sidesOf(lab, width, height, x, y, nx, ny, reach);
+    if (!sides) continue;
+    const { off, span } = between(lab, y * width + x, ...sides);
+    if (off >= STEP_SHARE * span) most = Math.max(most, off);
   }
   return most;
 }
@@ -195,7 +213,7 @@ function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
 }
 
 /** Flagged blocks joined where they touch, every one, the biggest first, as parts of the picture. */
-function regionsOf(
+export function regionsOf(
   flagged: Float32Array,
   columns: number,
   rows: number,
@@ -276,19 +294,107 @@ export function blankCanvas({ data }: Pixels): boolean {
   return true;
 }
 
+/** How a thing went from where it was: by so much of the shorter side, larger and turned about its middle. */
+export type Way = {
+  byX: number;
+  byY: number;
+  scaleX: number;
+  scaleY: number;
+  turn: number;
+};
+
+/** What was moved or copied here: the photo it came from, for each pixel the one there it is (-1 where none is), and which of the ways it went. */
+export type Lifted = {
+  photo: Pixels;
+  from: Int32Array;
+  ways: readonly Way[];
+  by: Uint16Array;
+};
+
+/** Which way an edge that faced (x, y) faces once it went a `way`, of length 1. */
+function facing({ scaleX, scaleY, turn }: Way, x: number, y: number) {
+  const angle = (turn * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const [u, v] = [(x * 100) / scaleX, (y * 100) / scaleY];
+  const long = Math.hypot(u, v) || 1;
+  return [(cos * u - sin * v) / long, (sin * u + cos * v) / long];
+}
+
+/** How much nearer to what was behind a thing than to it a pixel was to be of that. */
+const BEHIND = 0.5;
+
+/**
+ * What a thing brought along of what was behind it, at pixel `p` of `now`:
+ * how strong its edge was there where it came from, and how far (Oklab)
+ * its color is off the line from the thing to where it is now, when it was
+ * of the other side there. Its own rim, however it stands out, is its own.
+ */
+function broughtAlong(
+  now: Lab,
+  source: Lab,
+  { from, ways, by }: Lifted,
+  p: number,
+  width: number,
+  height: number,
+): { edge: number; off: number } {
+  // A pixel off at most, it is the one there most like it.
+  const fx = from[p] % width;
+  const fy = (from[p] - fx) / width;
+  let nearest = Number.POSITIVE_INFINITY;
+  let [sx, sy, edge] = [fx, fy, 0];
+  let [gx, gy] = [0, 0];
+  for (let y = Math.max(1, fy - 1); y <= Math.min(height - 2, fy + 1); y++) {
+    for (let x = Math.max(1, fx - 1); x <= Math.min(width - 2, fx + 1); x++) {
+      const across = gradientAt(source.lab, width, x, y);
+      const strength = Math.hypot(...across);
+      if (strength > edge) [edge, gx, gy] = [strength, ...across];
+      const apart = distance(now.lab, p, source.lab, y * width + x);
+      if (apart < nearest) [nearest, sx, sy] = [apart, x, y];
+    }
+  }
+  if (!edge) return { edge, off: 0 };
+  const [mx, my] = [gx / edge, gy / edge];
+  const [nx, ny] = facing(ways[by[p]], mx, my);
+  const x = p % width;
+  const y = (p - x) / width;
+  let most = 0;
+  for (const reach of SIDES) {
+    const sides = sidesOf(now, width, height, x, y, nx, ny, reach);
+    const were = sidesOf(source, width, height, sx, sy, mx, my, reach);
+    if (!sides || !were) continue;
+    const [a, b] = sides.map((side) => from[side] >= 0);
+    // At the border of what was moved: the thing on one side, not on the other.
+    if (a === b) continue;
+    // Of what was behind it there, and neither its own nor what is here now.
+    const had = between(source, sy * width + sx, ...were);
+    if (had.off > OFF || (a ? had.t : 1 - had.t) < BEHIND) continue;
+    if (distance(now.lab, sides[a ? 1 : 0], now.lab, p) < nearest) continue;
+    const { off, span } = between(now, p, ...sides);
+    if (off >= STEP_SHARE * span) most = Math.max(most, off);
+  }
+  return { edge, off: most };
+}
+
 /**
  * Halos and flattened texture of `result` against `photo` (the same size:
  * the picture without its layers). Halo amounts are how far off (Oklab ×
  * 100, about ΔE); flattened ones the % of the photo's texture left. None
- * when the two are not the same size.
+ * when the two are not the same size. The edges of what was `lifted` are
+ * held against those it had where it was: what it has of the background
+ * there with it is a halo, its own rim isn't.
  */
-export function qualityOf(result: Pixels, photo: Pixels): Quality {
+export function qualityOf(
+  result: Pixels,
+  photo: Pixels,
+  lifted?: Lifted,
+): Quality {
   const { width, height } = result;
   if (width !== photo.width || height !== photo.height || width < 8) {
     return NO_QUALITY;
   }
   const now = labOf(result);
   const was = labOf(photo);
+  const source = lifted && labOf(lifted.photo);
   const columns = Math.ceil(width / BLOCK);
   const rows = Math.ceil(height / BLOCK);
   const edges = new Float32Array(columns * rows);
@@ -353,15 +459,33 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       // change to the picture changes what is said a little (RT-26).
       const [gx, gy] = gradientAt(now.lab, width, x, y);
       const strength = Math.hypot(gx, gy);
-      const [hx, hy] = gradientAt(was.lab, width, x, y);
-      const before = Math.hypot(hx, hy);
+      if (!soft(strength, EDGE)) continue;
+      const from = lifted?.from[p] ?? -1;
+      // How strong the edge was, and how far off the layers made its color:
+      // what the photo had is not theirs.
+      let before = 0;
+      let d = 0;
+      let made = 0;
+      if (lifted && source && from >= 0) {
+        ({ edge: before, off: made } = broughtAlong(
+          now,
+          source,
+          lifted,
+          p,
+          width,
+          height,
+        ));
+        d = made;
+      } else {
+        const [hx, hy] = gradientAt(was.lab, width, x, y);
+        before = Math.hypot(hx, hy);
+        if (!soft(before, EDGE / 2)) continue;
+        d = offLine(now, width, height, x, y, gx / strength, gy / strength);
+        made = d - offLine(was, width, height, x, y, hx / before, hy / before);
+      }
       const edge = soft(strength, EDGE) * soft(before, EDGE / 2);
       if (!edge) continue;
       edges[block] += edge;
-      const d = offLine(now, width, height, x, y, gx / strength, gy / strength);
-      const ds = offLine(was, width, height, x, y, hx / before, hy / before);
-      // How far off the layers made it: what the photo had is not theirs.
-      const made = d - ds;
       const weight = edge * soft(d, OFF) * soft(made, OFF * 0.6);
       if (!weight) continue;
       halos[block] += weight;
@@ -403,6 +527,22 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       halo: Math.max(0, all.halo.length - MOST),
       flattened: Math.max(0, all.flattened.length - MOST),
       seam: Math.max(0, all.seam.length - MOST),
+    },
+  };
+}
+
+/** With more parts found flattened, said first. */
+export function withFlattened(
+  quality: Quality,
+  found: readonly QualityRegion[],
+): Quality {
+  const all = [...found, ...quality.flattened];
+  return {
+    ...quality,
+    flattened: all.slice(0, MOST),
+    more: {
+      ...quality.more,
+      flattened: quality.more.flattened + Math.max(0, all.length - MOST),
     },
   };
 }
