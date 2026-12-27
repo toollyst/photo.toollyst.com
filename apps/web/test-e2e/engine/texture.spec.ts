@@ -227,28 +227,32 @@ test('what is as small as the model draws it stays as it was drawn', async ({
   expect(runs.erase).toBe(1);
 });
 
-test('a project file has the places with it, and opens to the byte as it was', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await page.addInitScript(() => localStorage.setItem('toollyst:works', 'off'));
-  await standInLaunchQueue(page);
-  const { runs } = await startWithEveryModel(page, { items: ['erase'] });
-  await openImage(page, road());
-  await erase(page);
-  await idle(page);
-  const made = await exported(page, {});
-  const project = await savedProject(page);
-  expect(project.buffer.includes('answers/quilt-')).toBe(true);
-  await start(page);
-  await launchFile(page, project);
-  await idle(page);
-  expect(Buffer.compare((await exported(page, {})).bytes, made.bytes)).toBe(0);
-  expect(runs.erase).toBe(1);
-});
-
 test.describe('on the disk', () => {
   test.use({ diskProfile: true });
+
+  test('a project file has the places with it, and opens to the byte as it was', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() =>
+      localStorage.setItem('toollyst:works', 'off'),
+    );
+    await standInLaunchQueue(page);
+    const { runs } = await startWithEveryModel(page, { items: ['erase'] });
+    await openImage(page, road());
+    await erase(page);
+    await idle(page);
+    const made = await exported(page, {});
+    const project = await savedProject(page);
+    expect(project.buffer.includes('answers/quilt-')).toBe(true);
+    await start(page);
+    await launchFile(page, project);
+    await idle(page);
+    expect(Buffer.compare((await exported(page, {})).bytes, made.bytes)).toBe(
+      0,
+    );
+    expect(runs.erase).toBe(1);
+  });
 
   test('a large photo and its smaller copy are of the same places, and stay so when it is opened again', async ({
     page,
