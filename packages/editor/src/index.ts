@@ -337,6 +337,7 @@ export {
   splitShapesIntoGrid,
 } from './features/combine-shapes';
 export {
+  frameSide,
   HAIR,
   ImageStage,
   panStage,
@@ -471,6 +472,7 @@ export { recolorLayers } from './features/recolor';
 export { reshapeBody } from './features/reshape-body';
 export { reshapeFace } from './features/reshape-face';
 export {
+  bendPhoto,
   type Copying,
   type CoverOf,
   coverOf,
@@ -484,9 +486,11 @@ export {
   letGoInsides,
   movePatchTo,
   moveStrokeSource,
+  overBent,
   overPatch,
   overStroke,
   patchPlace,
+  pushedLayer,
   type RetouchAt,
   removeStroke,
   reshapePatch,

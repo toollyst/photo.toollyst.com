@@ -1,4 +1,5 @@
 export {
+  bendPhoto,
   type Copying,
   type CoverOf,
   coverOf,
@@ -12,9 +13,11 @@ export {
   letGoInsides,
   movePatchTo,
   moveStrokeSource,
+  overBent,
   overPatch,
   overStroke,
   patchPlace,
+  pushedLayer,
   type RetouchAt,
   removeStroke,
   reshapePatch,

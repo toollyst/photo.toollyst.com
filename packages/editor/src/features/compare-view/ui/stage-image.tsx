@@ -96,7 +96,7 @@ const FRAME_STEP = 512;
  * size: doubling steps, so zooming fetches a few sizes, never past `full`
  * (the frame's own size), where the full-size pixels show.
  */
-const frameSide = (
+export const frameSide = (
   size: { width: number; height: number },
   ratio: number,
   full: number,

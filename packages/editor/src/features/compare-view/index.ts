@@ -14,4 +14,8 @@ export {
   type StageGround,
   type StageLook,
 } from './ui/image-stage';
-export type { StageImage, StagePicture } from './ui/stage-image';
+export {
+  frameSide,
+  type StageImage,
+  type StagePicture,
+} from './ui/stage-image';

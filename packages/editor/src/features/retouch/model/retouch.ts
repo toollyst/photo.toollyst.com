@@ -1,6 +1,8 @@
 import {
   areaBox,
   areaJob,
+  type Bending,
+  bend,
   changeStroke,
   dropStroke,
   type EraseBy,
@@ -17,6 +19,7 @@ import {
   type PaintKind,
   type Patching,
   type PatchMode,
+  type PhotoDocument,
   paintedArea,
   paintRetouch,
   patchMarks,
@@ -29,6 +32,7 @@ import {
   shapePatch,
   sourceAsk,
   sourceAskOf,
+  strokeGoesOn,
   strokeMarks,
   takeBackFlow,
   thingsOver,
@@ -371,6 +375,57 @@ export function overStroke(
   return thingsOver(photo, placeFor(photo, on, marks, seen), seen);
 }
 
+/** The layer the next stroke that moves the picture goes on; null: a new one. */
+export const pushedLayer = (
+  photo: Photo,
+  {
+    at,
+    ...stroke
+  }: {
+    stroke: Stroke;
+    at: RetouchAt;
+    within?: Area | null;
+    pinned?: boolean;
+  },
+): Step | null =>
+  strokeGoesOn(
+    photo,
+    { ...stroke, kind: 'liquify', on: retouchOn(photo, at) },
+    seenOf(photo),
+  );
+
+/** The boxes, in the photo's pixels, of what is laid over a layer that bends the picture: `step`, or one that would be made there. */
+export function overBent(photo: Photo, step: Step | null, at: RetouchAt) {
+  const seen = seenOf(photo);
+  const { width, height } = seen.frame;
+  const whole = [{ x: 0, y: 0, width, height }];
+  const place = step
+    ? { index: photo.steps.indexOf(step) + 1, groupId: step.groupId }
+    : placeFor(
+        photo,
+        retouchOn(photo, at),
+        { painted: whole, reads: whole },
+        seen,
+      );
+  return thingsOver(photo, place, seen);
+}
+
+/** Has a layer bend the picture by the pins or the planes put on it; the layer, null when it went or can't be. */
+export const bendPhoto = (
+  photoId: string,
+  { at, ...bending }: Omit<Bending, 'on'> & { at: RetouchAt },
+): string | null =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (now, others) =>
+      bend(
+        now,
+        { ...bending, on: retouchOn(now, at) },
+        seenOf(now as Photo),
+        others,
+      ),
+    ) ?? null;
+
 /** The same of a patch: of `step`, or of one that would be laid on `area`, taken from `by` (% of the shorter side) away. */
 export function overPatch(
   photo: Photo,
@@ -404,10 +459,12 @@ export type CoverOf = Cover & {
 export async function coverOf(
   photoId: string,
   area: Area,
+  /** Of the photo as this has it, not as it is. */
+  document?: Pick<PhotoDocument, 'steps' | 'groups'>,
 ): Promise<CoverOf | null> {
   const photo = photoOf(photoId);
   if (!photo) return null;
-  const { steps, groups } = photo;
+  const { steps, groups } = document ?? photo;
   // No farther than it goes, where that is told without looking.
   const told = areaBox(area, layerFrame(photo));
   if (told === null) return null;

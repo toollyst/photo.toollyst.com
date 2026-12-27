@@ -20,6 +20,8 @@ export type AskedWith = {
   keptOnly?: boolean;
   /** As large as the photo is, not at the size the screen needs. */
   full?: boolean;
+  /** That one, but no larger than this on its long side: the pixels the stage shows of a picture (`frameSide`). */
+  side?: number;
   /** Stops it: what is left of it isn't drawn, and it rejects. */
   signal?: AbortSignal;
 };
