@@ -1,5 +1,5 @@
 import { type PuppetMode, pinnedPoint } from '../core/mls';
-import type { Stroke } from '../core/types';
+import type { Size, Stroke } from '../core/types';
 import { fieldSize, type LiquifyField, smoothField } from '../warp/field';
 
 /*
@@ -13,42 +13,77 @@ import { fieldSize, type LiquifyField, smoothField } from '../warp/field';
 
 export { type PuppetMode, pinnedPoint };
 
-/** A pin: where it was put and where it is now, 0–1 of the picture. */
-export type Pin = { from: [number, number]; to: [number, number] };
+/** A pin: where it was put and where it is now, 0–1 of the picture; one that is turned has a place beside it too, where that was and where it went. */
+export type Pin = {
+  from: [number, number];
+  to: [number, number];
+  arm?: { from: [number, number]; to: [number, number] };
+};
 
 /**
- * Pins kept as strokes: two points (from, to), or one for a pin that stays.
- * A turned one is two: itself, and the place beside it that went round it.
+ * Pins kept as strokes: two points (from, to), or one for a pin that stays;
+ * a turned one has the two of the place beside it as well.
  */
 export function pinsOf(strokes: readonly Stroke[]): Pin[] {
   return strokes.flatMap(({ points }): Pin[] => {
     const at = (k: number): [number, number] => [points[k], points[k + 1]];
     const pin: Pin = { from: at(0), to: at(points.length >= 4 ? 2 : 0) };
-    return points.length >= 8 ? [pin, { from: at(4), to: at(6) }] : [pin];
+    return points.length >= 8
+      ? [{ ...pin, arm: { from: at(4), to: at(6) } }]
+      : [pin];
   });
 }
 
 /**
  * What `puppetField` works from: the field's size, and the pins in the
  * picture's own proportions (x times its aspect, so a turn stays a turn),
- * `p` where they are and `q` where they were. Null when no pin moved.
+ * `p` where they are and `q` where they were. A turned pin is five: itself
+ * and four round it as far off as the place beside it, so all that is
+ * between them turns with it, the same to every side. Null when no pin moved.
  */
 export function puppetPlan(
   pins: readonly Pin[],
   width: number,
   height: number,
 ) {
-  if (!pins.some(({ from, to }) => from[0] !== to[0] || from[1] !== to[1])) {
-    return null;
-  }
+  const still = pins.every(
+    ({ from, to, arm }) => !arm && from[0] === to[0] && from[1] === to[1],
+  );
+  if (still) return null;
   const { width: fw, height: fh } = fieldSize(width, height);
   const aspect = width / height;
-  const p = pins.map(({ to }): [number, number] => [to[0] * aspect, to[1]]);
-  const q = pins.map(({ from }): [number, number] => [
-    from[0] * aspect,
-    from[1],
-  ]);
+  const places = (of: 'from' | 'to') =>
+    pins.flatMap(({ arm, ...pin }): [number, number][] => {
+      const x = pin[of][0] * aspect;
+      const y = pin[of][1];
+      if (!arm) return [[x, y]];
+      const dx = arm[of][0] * aspect - x;
+      const dy = arm[of][1] - y;
+      return [
+        [x, y],
+        [x + dx, y + dy],
+        [x - dy, y + dx],
+        [x - dx, y - dy],
+        [x + dy, y - dx],
+      ];
+    });
+  const p = places('to');
+  const q = places('from');
   return { fw, fh, aspect, p, q };
+}
+
+/** The place (0–1) whose picture shows at `at` now that the pins are where they are. */
+export function puppetSource(
+  strokes: readonly Stroke[],
+  { width, height }: Size,
+  { mode, reach }: { mode: PuppetMode; reach: number },
+  at: { x: number; y: number },
+): { x: number; y: number } {
+  const plan = puppetPlan(pinsOf(strokes), width, height);
+  if (!plan) return at;
+  const { aspect, p, q } = plan;
+  const [x, y] = pinnedPoint([at.x * aspect, at.y], p, q, mode, 1 / reach);
+  return { x: x / aspect, y };
 }
 
 /**

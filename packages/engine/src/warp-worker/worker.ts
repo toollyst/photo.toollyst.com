@@ -1,33 +1,47 @@
-import { LiveWarp } from '../warp/live';
+import { type LiveView, LiveWarp } from '../warp/live';
 import type { ReadBox } from '../warp/read';
 import type {
+  WarpDrawn,
   WarpPictures,
   WarpWorkerMessage,
   WarpWorkerRequest,
 } from './protocol';
 
 /*
- * The warp worker: the photo as a hand bends it (`warp/live.ts`), drawn on
- * the stage's own canvases off the window and off the render worker, so it
- * follows the hand while either is at something else.
+ * The warp worker: the photo as a hand bends it (`warp/live.ts`), worked out
+ * off the window and off the render worker, so it follows the hand while
+ * either is at something else.
  */
 
 const scope = self as unknown as {
-  postMessage(message: WarpWorkerMessage): void;
+  postMessage(message: WarpWorkerMessage, transfer: Transferable[]): void;
   onmessage: ((event: MessageEvent<WarpWorkerRequest>) => void) | null;
 };
 
 /** What a picture as it moves may take, in ms: under a frame of the screen. */
 const BUDGET = 9;
 const COARSEST = 6;
+/** Reading between sixteen pixels takes about so many times as long as the nearest one. */
+const READS = 4;
+
+/** Pixels of the screen to one of the picture's past which the stage shows them as squares. */
+const SQUARES = 3;
+/** What is made smaller takes from so many of the screen's pixels round it. */
+const ROUND = 2;
 
 const live = new LiveWarp();
-let picture: OffscreenCanvasRenderingContext2D | null = null;
-let held: OffscreenCanvasRenderingContext2D | null = null;
-const small = new OffscreenCanvas(1, 1).getContext('2d');
-const veil = new OffscreenCanvas(1, 1).getContext('2d');
-/** How long one pixel took of late, in ms. */
+/** Which pictures it has. */
+let seen = 0;
+/** The picture as it is bent, in its own pixels, and where it goes on the screen. */
+const sheet = new OffscreenCanvas(1, 1).getContext('2d');
+let view: LiveView | null = null;
+const desk = new OffscreenCanvas(1, 1).getContext('2d');
+/** How long one pixel took of late, the nearest read, in ms. */
 let cost = 25e-6;
+/** Drawn as the hand went on, coarser than it is: finer once it rests. */
+let rough: ReadBox | null = null;
+/** What the window has of what is held, as it was told. */
+let toldHeld: string | null = null;
 
 /** A picture's bytes, taken from it. */
 function bytesOf(bitmap: ImageBitmap): Uint8ClampedArray {
@@ -41,146 +55,149 @@ function bytesOf(bitmap: ImageBitmap): Uint8ClampedArray {
   return context.getImageData(0, 0, width, height).data;
 }
 
-function take(pictures: WarpPictures | null) {
-  clear();
-  if (!pictures) {
-    live.setPicture(null);
-    return;
-  }
-  const { view, size, solid, under } = pictures;
-  const base = bytesOf(pictures.base);
+/** How solid a picture is at each pixel. */
+function solidOf(bitmap: ImageBitmap): Uint8Array {
+  const bytes = bytesOf(bitmap);
+  const out = new Uint8Array(bytes.length / 4);
+  for (let i = 0; i < out.length; i++) out[i] = bytes[i * 4 + 3];
+  return out;
+}
+
+function take({ size, solid, under, within, ...rest }: WarpPictures) {
+  const base = bytesOf(rest.base);
   if (solid) {
-    const alone = bytesOf(solid);
-    for (let i = 3; i < base.length; i += 4) {
-      base[i] = (base[i] * alone[i]) / 255;
+    const alone = solidOf(solid);
+    for (let i = 0; i < alone.length; i++) {
+      base[i * 4 + 3] = (base[i * 4 + 3] * alone[i]) / 255;
     }
   }
-  live.setPicture({ view, size, base, under: under ? bytesOf(under) : null });
-  for (const context of [picture, held]) {
-    if (!context) continue;
-    context.canvas.width = view.width;
-    context.canvas.height = view.height;
+  ({ view } = rest);
+  if (sheet) {
+    sheet.canvas.width = rest.sheet.width;
+    sheet.canvas.height = rest.sheet.height;
   }
+  live.setPicture({
+    view: rest.sheet,
+    size,
+    base,
+    under: under ? bytesOf(under) : null,
+    within: within ? solidOf(within) : null,
+  });
 }
 
-function clear() {
-  for (const context of [picture, held]) {
-    context?.clearRect(0, 0, context.canvas.width, context.canvas.height);
-  }
-}
+/** A place within a hair of a whole pixel is that: read from between two, sharp pixels come out soft. */
+const evenly = (pixels: number) => {
+  const near = Math.round(pixels);
+  return Math.abs(pixels - near) < 1e-3 ? near : pixels;
+};
 
-function draw(box: ReadBox, every: number, over: readonly ReadBox[]) {
-  const made = live.pixels(box, every);
-  if (!made || !picture) return;
-  const pixels = new ImageData(made.data, made.width, made.height);
-  if (every === 1) picture.putImageData(pixels, box.left, box.top);
-  else if (small) {
-    small.canvas.width = made.width;
-    small.canvas.height = made.height;
-    small.putImageData(pixels, 0, 0);
-    picture.save();
-    picture.beginPath();
-    picture.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
-    picture.clip();
-    picture.clearRect(
-      box.left,
-      box.top,
-      box.right - box.left,
-      box.bottom - box.top,
-    );
-    picture.drawImage(
-      small.canvas,
-      box.left,
-      box.top,
-      made.width * every,
-      made.height * every,
-    );
-    picture.restore();
-  }
-  for (const { left, top, right, bottom } of over) {
-    picture.clearRect(left, top, right - left, bottom - top);
-  }
-}
-
-/** What is held where it is, seen through its color. */
-function drawHeld(tint: string | null) {
-  if (!held || !veil) return;
-  const { width, height } = held.canvas;
-  held.clearRect(0, 0, width, height);
-  const cells = tint ? live.held : null;
-  const { view } = live;
-  if (!cells || !view || !tint) return;
-  veil.canvas.width = cells.width;
-  veil.canvas.height = cells.height;
-  const image = veil.createImageData(cells.width, cells.height);
-  for (let i = 0; i < cells.held.length; i++) {
-    image.data[i * 4 + 3] = cells.held[i] * 255;
-  }
-  veil.putImageData(image, 0, 0);
-  veil.globalCompositeOperation = 'source-in';
-  veil.fillStyle = tint;
-  veil.fillRect(0, 0, cells.width, cells.height);
-  veil.globalCompositeOperation = 'source-over';
-  const size = live.size;
-  if (!size) return;
-  held.drawImage(
-    veil.canvas,
-    view.left,
-    view.top,
-    size.width * view.scaleX,
-    size.height * view.scaleY,
+/** What of the screen a box of the sheet is on, as the stage itself would show it. */
+function shown(box: ReadBox, rough: boolean): WarpDrawn | null {
+  const { view: on } = live;
+  if (!on || !view || !sheet || !desk) return null;
+  const kx = view.scaleX / on.scaleX;
+  const ky = view.scaleY / on.scaleY;
+  const x = view.left - on.left * kx;
+  const y = view.top - on.top * ky;
+  const part = {
+    left: Math.max(0, Math.floor(x + box.left * kx) - ROUND),
+    top: Math.max(0, Math.floor(y + box.top * ky) - ROUND),
+    right: Math.min(view.width, Math.ceil(x + box.right * kx) + ROUND),
+    bottom: Math.min(view.height, Math.ceil(y + box.bottom * ky) + ROUND),
+  };
+  if (part.right <= part.left || part.bottom <= part.top) return null;
+  desk.canvas.width = part.right - part.left;
+  desk.canvas.height = part.bottom - part.top;
+  desk.imageSmoothingEnabled = kx < SQUARES;
+  desk.imageSmoothingQuality = rough ? 'low' : 'high';
+  desk.drawImage(
+    sheet.canvas,
+    evenly(x) - part.left,
+    evenly(y) - part.top,
+    evenly(on.width * kx),
+    evenly(on.height * ky),
   );
+  const picture = desk.canvas.transferToImageBitmap();
+  return { seen, box: part, every: 1, picture };
 }
 
-/** Drawn as the hand went on, coarser than it is: finer once it rests. */
-let rough: ReadBox | null = null;
+function draw(box: ReadBox, moving: boolean): WarpDrawn | null {
+  const count = (box.right - box.left) * (box.bottom - box.top);
+  let every = 1;
+  if (moving && count * cost * READS > BUDGET) {
+    every = Math.min(
+      COARSEST,
+      Math.max(2, Math.ceil(Math.sqrt((count * cost) / BUDGET))),
+    );
+  }
+  const from = performance.now();
+  const made = live.pixels(box, every);
+  if (!made || !sheet || !desk) return null;
+  const read = count / every ** 2;
+  const each = (performance.now() - from) / read / (every === 1 ? READS : 1);
+  if (read > 5000) cost = cost * 0.7 + each * 0.3;
+  if (every > 1) rough = live.joined(box, rough);
+  else if (!moving) rough = null;
+  const pixels = new ImageData(made.data, made.width, made.height);
+  if (every === 1) sheet.putImageData(pixels, box.left, box.top);
+  else {
+    desk.canvas.width = made.width;
+    desk.canvas.height = made.height;
+    desk.putImageData(pixels, 0, 0);
+    const [width, height] = [box.right - box.left, box.bottom - box.top];
+    sheet.clearRect(box.left, box.top, width, height);
+    sheet.drawImage(
+      desk.canvas,
+      0,
+      0,
+      width / every,
+      height / every,
+      box.left,
+      box.top,
+      width,
+      height,
+    );
+  }
+  const drawn = shown(box, every > 1);
+  return drawn && { ...drawn, every };
+}
+
+/** What is held where it is, seen through its color; undefined when the window has it as it is. */
+function heldNow(tint: string | null): ImageBitmap | null | undefined {
+  const { held, heldBy } = live;
+  const told = held && tint ? `${heldBy} ${tint}` : null;
+  if (told === toldHeld) return undefined;
+  toldHeld = told;
+  if (!held || !tint) return null;
+  const { width, height, held: cells } = held;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < cells.length; i++) data[i * 4 + 3] = cells[i] * 255;
+  if (!desk) return null;
+  desk.canvas.width = width;
+  desk.canvas.height = height;
+  desk.putImageData(new ImageData(data, width, height), 0, 0);
+  desk.globalCompositeOperation = 'source-in';
+  desk.fillStyle = tint;
+  desk.fillRect(0, 0, width, height);
+  return desk.canvas.transferToImageBitmap();
+}
 
 scope.onmessage = ({ data }) => {
-  if (data.type === 'canvases') {
-    picture = data.picture.getContext('2d');
-    held = data.held.getContext('2d');
-    return;
-  }
   if (data.type === 'picture') {
     rough = null;
+    ({ seen } = data);
     take(data.pictures);
     return;
   }
-  if (data.type === 'clear') {
-    rough = null;
-    clear();
-    live.forget();
-    return;
-  }
   const from = performance.now();
-  const { id, bend, moving, all, over, tint } = data;
+  const { id, bend, moving, all, tint } = data;
   const came = live.bend(bend, { moving, all });
   // At rest, all that was drawn coarsely is drawn again.
   const box = moving ? came : live.joined(came, rough);
-  let every = 1;
-  if (box) {
-    const count = (box.right - box.left) * (box.bottom - box.top);
-    if (moving) {
-      const most = BUDGET / cost;
-      every = Math.min(
-        COARSEST,
-        Math.max(2, Math.ceil(Math.sqrt(count / most))),
-      );
-      if (count * cost * 4 < BUDGET) every = 1;
-    }
-    const start = performance.now();
-    draw(box, every, over);
-    const done = count / every ** 2;
-    // Between sixteen pixels takes about four times as long.
-    const each = (performance.now() - start) / done / (every === 1 ? 4 : 1);
-    if (done > 5000) cost = cost * 0.7 + each * 0.3;
-    rough = every > 1 ? live.joined(box, rough) : moving ? rough : null;
-  }
-  drawHeld(tint);
-  scope.postMessage({
-    type: 'drawn',
-    id,
-    took: performance.now() - from,
-    every,
-  });
+  const drawn = box && draw(box, moving);
+  const held = heldNow(tint);
+  scope.postMessage(
+    { type: 'drawn', id, drawn, held, took: performance.now() - from },
+    [drawn?.picture, held].filter((each) => !!each),
+  );
 };

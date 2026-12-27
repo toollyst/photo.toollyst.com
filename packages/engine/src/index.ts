@@ -750,6 +750,7 @@ export type {
   TextureMode,
   ToneMode,
   ToneRange,
+  WarpMade,
   WarpMesh,
 } from './core/types';
 export {
@@ -803,6 +804,13 @@ export {
   type Subpath,
   tracePath,
 } from './core/vector-path';
+export {
+  pulledWarp,
+  putWarpPoint,
+  regridWarp,
+  warpOf,
+  warpPlace,
+} from './core/warp-mesh';
 export { type WarpOptions, warpMap } from './core/warp-styles';
 export type { Gathered, Straightening } from './filters/gather';
 export { KEYSTONE, type LensSettings, NO_LENS } from './filters/lens';
@@ -821,6 +829,7 @@ export {
   quadProblem,
   shapeOfQuad,
 } from './filters/perspective';
+export { puppetSource } from './filters/puppet';
 export {
   applySvgFilter,
   type FilterSpace,
@@ -1372,4 +1381,4 @@ export {
 } from './vector/outline-stroke';
 export type { LiveBend, LiveView, Told } from './warp/live';
 export type { ReadBox } from './warp/read';
-export type { WarpPictures } from './warp-worker/protocol';
+export type { WarpPictures, WarpWorkerMessage } from './warp-worker/protocol';

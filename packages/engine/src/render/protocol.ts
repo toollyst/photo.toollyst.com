@@ -644,16 +644,22 @@ export type WorkerRequest =
   /**
    * The photo as these steps would make it, without running them
    * (`look.ts`): replies with the picture, at the preview's size on a large
-   * photo unless asked for in `full`. A run that starts meanwhile makes it
-   * fail, and so does a model's answer that isn't kept when no model is to
-   * be asked (`keptOnly`, `MODEL_NOT_ASKED`).
+   * photo unless asked for in `full` (then at most `side` on its long side,
+   * when that is given). A run that starts meanwhile makes it fail, and so
+   * does a model's answer that isn't kept when no model is to be asked
+   * (`keptOnly`, `MODEL_NOT_ASKED`).
    */
   | {
       type: 'look';
       id: number;
       photoId: string;
       steps: StepJob[];
-      ask: { known?: KnownAnswers; keptOnly?: boolean; full?: boolean };
+      ask: {
+        known?: KnownAnswers;
+        keptOnly?: boolean;
+        full?: boolean;
+        side?: number;
+      };
     }
   /** What is `seen` of that picture, in its own pixels (`part.ts`): replies with it (`PartPicture`), or null where the smaller one is all there is. */
   | {

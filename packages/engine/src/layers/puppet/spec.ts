@@ -20,7 +20,7 @@ export const puppet = defineLayer({
   props: {
     pins: prop.strokes({
       label: 'Pins',
-      hint: 'Each pin is where it was put and where it is now; a pin with one point holds its place. Two more points turn it: a place beside where it was put, and where that goes.',
+      hint: 'Each pin is where it was put and where it is now; a pin with one point holds its place. Two more points turn it, and what is round it that far out: a place beside where it was put, and where that goes.',
       default: [],
     }),
     mode: prop.select({

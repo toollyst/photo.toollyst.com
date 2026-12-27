@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { pinnedPoint, pinsOf, puppetField } from '../../src/filters/puppet';
+import {
+  pinnedPoint,
+  pinsOf,
+  puppetField,
+  puppetSource,
+} from '../../src/filters/puppet';
 import { readCells } from '../../src/warp/field';
 
 const stroke = (points: number[]) => ({ erase: false, size: 1, points });
@@ -155,5 +160,52 @@ describe('puppet warp', () => {
     expect(0.5 + dx / cells).toBeCloseTo(0.52, 2);
     expect(0.52 + dy / cells).toBeCloseTo(0.5, 2);
     expect(Math.hypot(...read(0.05, 0.05))).toBeLessThan(0.1);
+  });
+
+  it('turns all that is nearer than the place beside it, the same to every side', () => {
+    // A quarter turn on a picture wider than it is high, a tenth of its height round.
+    const size = { width: 1500, height: 1000 };
+    const r = 0.1;
+    const pins = [
+      stroke([0.5, 0.5, 0.5, 0.5, 0.5 + r / 1.5, 0.5, 0.5, 0.5 + r]),
+      stroke([0.05, 0.05]),
+      stroke([0.95, 0.95]),
+    ];
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const [x, y] = [0.7 * r * Math.cos(a), 0.7 * r * Math.sin(a)];
+      const from = puppetSource(
+        pins,
+        size,
+        { mode: 'rigid', reach: 1 },
+        { x: 0.5 + x / 1.5, y: 0.5 + y },
+      );
+      // What is there was a quarter turn back.
+      expect(Math.abs((from.x - 0.5) * 1.5 - y)).toBeLessThan(0.02);
+      expect(Math.abs(from.y - 0.5 + x)).toBeLessThan(0.02);
+    }
+  });
+
+  it('tells which place shows where, so a pin put there now changes next to nothing', () => {
+    const pins = [
+      stroke([0.2, 0.5]),
+      stroke([0.5, 0.5, 0.6, 0.4]),
+      stroke([0.8, 0.5]),
+    ];
+    const size = { width: 600, height: 400 };
+    const how = { mode: 'rigid', reach: 1 } as const;
+    const at = { x: 0.55, y: 0.45 };
+    const from = puppetSource(pins, size, how, at);
+    expect(Math.hypot(from.x - at.x, from.y - at.y)).toBeGreaterThan(0.05);
+    const more = [...pins, stroke([from.x, from.y, at.x, at.y])];
+    const near = { x: 0.35, y: 0.52 };
+    const [a, b] = [pins, more].map((all) =>
+      puppetSource(all, size, how, near),
+    );
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(0.04);
+    // What was moved shows where its pin is.
+    const there = puppetSource(pins, size, how, { x: 0.6, y: 0.4 });
+    expect(there.x).toBeCloseTo(0.5, 3);
+    expect(there.y).toBeCloseTo(0.5, 3);
   });
 });

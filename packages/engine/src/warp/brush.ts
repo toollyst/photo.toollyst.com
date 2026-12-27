@@ -46,6 +46,13 @@ const HOLDS: ReadonlySet<LiquifyMode> = new Set([
   'smooth',
 ]);
 
+/** Modes that move nothing: they say what is held where it is. */
+export const HOLDING: ReadonlySet<LiquifyMode> = new Set([
+  'freeze',
+  'thaw',
+  'invert',
+]);
+
 const DRAGS: ReadonlySet<LiquifyMode> = new Set([
   'push',
   'push-left',
@@ -290,7 +297,7 @@ export class FieldBrush {
       return past <= 0 ? 1 : (1 - past * past) ** 2;
     };
     const r2 = radius * radius;
-    if (mode === 'freeze' || mode === 'thaw') {
+    if (HOLDING.has(mode)) {
       if (!bent.held) {
         if (mode === 'thaw') return;
         bent.held = new Float32Array(fw * fh);
@@ -305,7 +312,9 @@ export class FieldBrush {
           held[at] =
             mode === 'freeze'
               ? Math.max(held[at], f)
-              : Math.min(held[at], 1 - f);
+              : mode === 'thaw'
+                ? Math.min(held[at], 1 - f)
+                : held[at] + (1 - 2 * held[at]) * f;
         }
       }
       return;

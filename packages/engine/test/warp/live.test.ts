@@ -209,4 +209,27 @@ describe('the photo as a hand bends it', () => {
     const made = all && live.pixels(all, 1);
     expect(off(made?.data ?? [], base)).toBe(0);
   });
+
+  test('only what may be bent is, as much of it as may', () => {
+    const live = new LiveWarp();
+    const within = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++)
+        within[y * W + x] = x < W / 2 - 20 ? 255 : x < W / 2 ? 128 : 0;
+    live.setPicture({ ...picture, within });
+    const stroke = way(40, 0.5);
+    const box = live.bend(strokes([[1, stroke]]), { moving: false, all: true });
+    const made = box && live.pixels(box, 1);
+    if (!made) throw new Error('nothing drawn');
+    const whole = drawn([stroke]);
+    for (let y = 0; y < made.height; y += 3) {
+      for (let x = 0; x < made.width; x += 3) {
+        const at = ((made.box.top + y) * W + made.box.left + x) * 4;
+        const m = within[at / 4] / 255;
+        const want = whole[at] * m + base[at] * (1 - m);
+        const got = made.data[(y * made.width + x) * 4];
+        expect(Math.abs(got - want)).toBeLessThanOrEqual(1);
+      }
+    }
+  });
 });

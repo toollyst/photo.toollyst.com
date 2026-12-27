@@ -1,4 +1,5 @@
 import type { PatternName } from './pattern';
+import type { WarpStyle } from './warp-styles';
 /** Width and height in pixels. */
 export type Size = { width: number; height: number };
 
@@ -53,6 +54,17 @@ export type WarpMesh = {
    * the box now: taking the warp off, or putting another on, starts there.
    */
   frame?: Rect;
+  /** The ready-made warp it is as it was made, for its bend to be another; gone once its points are moved by hand. */
+  made?: WarpMade;
+};
+
+/** A ready-made warp (`WARP_STYLES`) and how it was bent. */
+export type WarpMade = {
+  style: WarpStyle;
+  bend: number;
+  horizontal?: number;
+  vertical?: number;
+  axis?: 'horizontal' | 'vertical';
 };
 
 /**
@@ -311,7 +323,8 @@ export type DualBlend =
  * swells it from the brush's middle, `pucker` pulls it in, `twirl` turns it
  * clockwise and `untwirl` the other way, `restore` brings back the original,
  * `smooth` evens out how it is moved, and `freeze` holds a place still for
- * the strokes after it until one that does `thaw`.
+ * the strokes after it until one that does `thaw`; `invert` holds what isn't
+ * held and lets go of what is.
  */
 export type LiquifyMode =
   | 'push'
@@ -324,7 +337,8 @@ export type LiquifyMode =
   | 'push-left'
   | 'push-right'
   | 'freeze'
-  | 'thaw';
+  | 'thaw'
+  | 'invert';
 
 /** The channels a curve can bend: all of them at once, or one. */
 export type CurveChannel = 'rgb' | 'red' | 'green' | 'blue';

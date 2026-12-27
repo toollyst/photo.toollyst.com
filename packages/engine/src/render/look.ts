@@ -60,6 +60,8 @@ export type LookAsk = {
   keptOnly?: boolean;
   /** As large as the photo is, else at the preview's size on a large one. */
   full?: boolean;
+  /** That one, but no larger than this on its long side: as a frame for the screen is (`frames.ts`). */
+  side?: number;
   /** Whether anyone still waits for it. */
   wanted?: () => boolean;
 };
@@ -68,7 +70,7 @@ export type LookAsk = {
 export async function lookOf(
   photo: PhotoState,
   steps: StepJob[],
-  { known, keptOnly, full = false, wanted = () => true }: LookAsk = {},
+  { known, keptOnly, full = false, side, wanted = () => true }: LookAsk = {},
 ): Promise<ImageBitmap> {
   await sourceOf(photo);
   const { revision } = photo;
@@ -94,7 +96,10 @@ export async function lookOf(
     },
     scale,
   );
-  return bitmap;
+  if (!side || Math.max(bitmap.width, bitmap.height) <= side) return bitmap;
+  const small = await copyOf(bitmap, side);
+  bitmap.close();
+  return small;
 }
 
 /** The picture `steps` make of the photo for `asked`, which says whether it is still wanted: new pixels, the caller's, as large as the photo is unless `scale` says less. */

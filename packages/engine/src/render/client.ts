@@ -17,6 +17,7 @@ import type { AnswerJob, AreaAnswer } from '../selection/answers';
 import type { PeopleFound } from '../selection/people';
 import type { Laid } from '../selection/spread/lay';
 import type { TraceSettings } from '../trace/settings';
+import type { WarpWorkerMessage } from '../warp-worker/protocol';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
@@ -543,13 +544,9 @@ function untilLeft<T>(
 }
 
 export const renderEngine = {
-  /** The photo as a hand bends it, on two canvases of a stage's it draws on from then on: until closed. */
-  bending(canvases: {
-    picture: HTMLCanvasElement;
-    held: HTMLCanvasElement;
-  }): LiveBending {
-    return new LiveBending(warpWorker, canvases);
-  },
+  /** The photo as a hand bends it, worked out as the hand goes on: until closed. */
+  bending: (onDrawn: (message: WarpWorkerMessage) => void): LiveBending =>
+    new LiveBending(warpWorker, onDrawn),
   /**
    * Where the worker's layers get models' files (set once by the editor),
    * and where MediaPipe loads from for the models it runs.

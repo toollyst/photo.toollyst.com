@@ -1,6 +1,11 @@
 import { type Affine, applyAffine, invertAffine } from './affine';
-import type { Placement, Rect, Size, WarpMesh } from './types';
-import { type WarpOptions, type WarpStyle, warpMap } from './warp-styles';
+import type { Placement, Rect, Size, WarpMade, WarpMesh } from './types';
+import {
+  WARP_STYLES,
+  type WarpOptions,
+  type WarpStyle,
+  warpMap,
+} from './warp-styles';
 
 // `vector-path.ts` reads these from here; their home is `affine.ts`.
 export { type Affine, applyAffine, invertAffine } from './affine';
@@ -112,8 +117,35 @@ export function normalizeWarp(value: unknown): WarpMesh | undefined {
   const kept = points.map((n: number) => round5(limit(n, -4, 5)));
   const flat = identityWarp(c, r).points;
   if (kept.every((n, i) => Math.abs(n - flat[i]) < 1e-5)) return undefined;
-  const frame = warpFrame((value as Record<string, unknown>).frame);
-  return { columns: c, rows: r, points: kept, ...(frame ? { frame } : {}) };
+  const { frame: grown, made: by } = value as Record<string, unknown>;
+  const frame = warpFrame(grown);
+  const made = warpMade(by);
+  return {
+    columns: c,
+    rows: r,
+    points: kept,
+    ...(frame ? { frame } : {}),
+    ...(made ? { made } : {}),
+  };
+}
+
+/** How a ready-made warp was made; none when it doesn't say one there is. */
+function warpMade(value: unknown): WarpMade | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { style, bend, horizontal, vertical, axis } = value as Record<
+    string,
+    unknown
+  >;
+  if (!WARP_STYLES.some((each) => each === style)) return undefined;
+  const share = (n: unknown) =>
+    Number.isFinite(n) ? limit(n as number, -100, 100) : 0;
+  return {
+    style: style as WarpStyle,
+    bend: share(bend),
+    ...(share(horizontal) ? { horizontal: share(horizontal) } : {}),
+    ...(share(vertical) ? { vertical: share(vertical) } : {}),
+    ...(axis === 'vertical' ? { axis } : {}),
+  };
 }
 
 function warpFrame(value: unknown): Rect | undefined {
@@ -500,7 +532,8 @@ export function warpStyle(
       points.push(round5(x), round5(y));
     }
   }
-  return { columns: size, rows: size, points };
+  const made = warpMade({ ...options, style, bend });
+  return { columns: size, rows: size, points, ...(made ? { made } : {}) };
 }
 
 /* The whole map */

@@ -131,6 +131,19 @@ describe('liquify’s brushes', () => {
     expect(thawed.at(0.42, 0.53)[1]).toBeLessThan(-20);
   });
 
+  test('what is frozen swaps with what isn’t', () => {
+    const freeze = stroke([0.3, 0.5], 'freeze', { size: 20, soft: 20 });
+    const all = stroke([0.5, 0.5], 'invert', { size: 500, soft: 1 });
+    const push = (x: number) => stroke(line(x, 0.5, x + 0.02, 0.5), 'push');
+    const { at } = laid([freeze, all, push(0.3), push(0.7)]);
+    expect(at(0.32, 0.5)[0]).toBeLessThan(-80);
+    expect(at(0.72, 0.5)).toEqual([0, 0]);
+    // Swapped again, it is as it was.
+    const back = laid([freeze, all, all, push(0.3), push(0.7)]);
+    expect(back.at(0.3, 0.5)).toEqual([0, 0]);
+    expect(back.at(0.72, 0.5)[0]).toBeLessThan(-80);
+  });
+
   test('with its edges held, nothing comes from past the picture', () => {
     const push = stroke(line(0, 0.5, 0.1, 0.5), 'push', { size: 20 });
     const free = laid([push]);

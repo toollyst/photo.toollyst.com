@@ -7,6 +7,7 @@ import {
   type BrushRules,
   copyOf,
   FieldBrush,
+  HOLDING,
   sideFor,
   untouched,
 } from './brush';
@@ -39,6 +40,8 @@ export type LivePicture = {
   base: Uint8ClampedArray;
   /** What shows where that isn't: the picture without the layer; null when all of the photo is bent. */
   under: Uint8ClampedArray | null;
+  /** How much of each place may be bent, 0–255, as it lies; null: all of it. */
+  within?: Uint8Array | null;
 };
 
 /** A stroke and what it is told by from one message to the next. */
@@ -177,6 +180,8 @@ export class LiveWarp {
   private laid: LaidStrokes | null = null;
   private field: LiquifyField | null = null;
   private clear = false;
+  /** What is held is by these strokes, as far as they go. */
+  heldBy = '';
 
   /** Another picture, or another view of it: what was shown of the one before is gone. */
   setPicture(picture: LivePicture | null) {
@@ -228,6 +233,10 @@ export class LiveWarp {
       rules,
     );
     const key = JSON.stringify([width, height, side, rules]);
+    this.heldBy = every
+      .filter(({ stroke: { mode } }) => mode && HOLDING.has(mode))
+      .map(({ id, stroke }) => `${id}:${stroke.points.length}`)
+      .join();
     const was = this.laid;
     let laid = was?.key === key ? was : null;
     let anew = all || !laid;
@@ -302,7 +311,7 @@ export class LiveWarp {
   pixels(box: ReadBox, every: number): LivePixels | null {
     const { picture, field } = this;
     if (!picture) return null;
-    const { view, size, base, under } = picture;
+    const { view, size, base, under, within: may } = picture;
     const width = Math.ceil((box.right - box.left) / every);
     const height = Math.ceil((box.bottom - box.top) / every);
     const data = new Uint8ClampedArray(width * height * 4);
@@ -349,6 +358,7 @@ export class LiveWarp {
       finish(readSteps(part, on, whole, box, data, by));
     } else this.coarsely(on, at, out);
     if (under) over(data, under, out, view.width);
+    if (may) keepOut(out, picture, may);
     return out;
   }
 
@@ -409,6 +419,34 @@ export class LiveWarp {
           py = Math.min(within.bottom - 1, Math.max(within.top, py));
         }
         out[j * width + i] = words[py * view.width + px];
+      }
+    }
+  }
+}
+
+/** Brings back what isn't to be bent, as much of it as isn't. */
+function keepOut(
+  { box, every, width, height, data }: LivePixels,
+  { view, base, under }: LivePicture,
+  may: Uint8Array,
+) {
+  for (let j = 0; j < height; j++) {
+    const y = Math.min(box.bottom - 1, box.top + j * every + (every >> 1));
+    for (let i = 0; i < width; i++) {
+      const x = Math.min(box.right - 1, box.left + i * every + (every >> 1));
+      const at = y * view.width + x;
+      if (may[at] === 255) continue;
+      const m = may[at] / 255;
+      const o = (j * width + i) * 4;
+      const from = at * 4;
+      const solid = under ? base[from + 3] / 255 : 1;
+      for (let c = 0; c < 4; c++) {
+        const was = under
+          ? c === 3
+            ? Math.max(base[from + 3], under[from + 3])
+            : base[from + c] * solid + under[from + c] * (1 - solid)
+          : base[from + c];
+        data[o + c] = data[o + c] * m + was * (1 - m);
       }
     }
   }
