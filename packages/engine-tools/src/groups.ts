@@ -499,7 +499,7 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
     top: ['mode', 'byX', 'byY', 'scaleX', 'scaleY', 'turn', 'sample'],
     more: [
       { label: msg('Color and light'), keys: ['adapt', 'match'] },
-      { label: msg('Where it was'), keys: ['fill', 'spare', 'seed'] },
+      { label: msg('Where it was'), keys: ['fill', 'detail', 'spare', 'seed'] },
       { label: msg('Along a plane'), keys: ['planeTop', 'planeBottom'] },
     ],
     // All of what a crop cut some off: the crop's own.
