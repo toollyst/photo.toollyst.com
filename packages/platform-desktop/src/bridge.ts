@@ -68,6 +68,11 @@ export type DesktopBridge = {
    */
   saveFile(fileName: string): Promise<number | null>;
   /**
+   * Opens the system's print dialog on what the window shows when it is
+   * printed, `paper` in points; false when canceled, why when it couldn't.
+   */
+  print(paper: { width: number; height: number }): Promise<boolean | string>;
+  /**
    * A file the app started writing for the window, sent a part at a time:
    * an Export can be larger than one buffer of the window holds (a PSB
    * past 2 GB, RT-188). The file it replaces stays until `finish`.

@@ -39,6 +39,7 @@ import { HIDDEN } from './hidden';
 import { handle, listen, trustAddresses } from './ipc';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
 import { addPartWrite, handlePartWrites } from './part-writes';
+import { printWindow } from './print';
 import { testEnv } from './test-env';
 
 const SCHEME = 'app';
@@ -205,6 +206,9 @@ function handleBridge() {
   const machine = createMachineInfo(app.getPath('userData'));
   handle(CHANNELS.machine.memory, () => machine.memory());
   handle(CHANNELS.machine.freeDisk, () => machine.freeDisk());
+  handle(CHANNELS.print, (event, paper: { width: number; height: number }) =>
+    printWindow(event.sender, paper),
+  );
   handle(CHANNELS.saveFile, async (event, fileName: string) => {
     const owner = BrowserWindow.fromWebContents(event.sender);
     const options = {

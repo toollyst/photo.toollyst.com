@@ -108,8 +108,10 @@ export function createWebSaveFolders({
     async names(folder, inside) {
       const names: string[] = [];
       try {
-        const root = await handleOf(folder);
-        const at = inside ? await root.getDirectoryHandle(inside) : root;
+        let at = await handleOf(folder);
+        for (const part of inside ? savePath(inside) : []) {
+          at = await at.getDirectoryHandle(part);
+        }
         for await (const { kind, name } of at.values()) {
           if (kind === 'file') names.push(name);
         }
@@ -121,11 +123,10 @@ export function createWebSaveFolders({
     async write(folder, path, data) {
       const parts = savePath(path);
       const name = parts[parts.length - 1];
-      const root = await handleOf(folder);
-      const at =
-        parts.length > 1
-          ? await root.getDirectoryHandle(parts[0], { create: true })
-          : root;
+      let at = await handleOf(folder);
+      for (const part of parts.slice(0, -1)) {
+        at = await at.getDirectoryHandle(part, { create: true });
+      }
       const isNew = await at.getFileHandle(name).then(
         () => false,
         () => true,

@@ -30,6 +30,7 @@ export { OPENABLE_EXTENSIONS, OPENABLE_TYPES } from './openable';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
 export { byPath, inPickedFolder } from './photo-sources';
+export type { Printer } from './printer';
 export { type SaveFolder, type SaveFolders, savePath } from './save-folders';
 export type { Settings } from './settings';
 export type { WindowCapture, WindowPicture } from './window-capture';
@@ -42,6 +43,8 @@ export type Platform = {
   saver: import('./file-saver').FileSaver;
   /** Folders the person picks for many files to go in: only where they can be written in. */
   folders?: import('./save-folders').SaveFolders;
+  /** The system's print dialog: only where the page can be printed. */
+  printer?: import('./printer').Printer;
   clipboard: import('./file-saver').Clipboard;
   opened: import('./opened-files').OpenedFiles;
   /** Documents (project files) kept where the person picks, saved there again. */

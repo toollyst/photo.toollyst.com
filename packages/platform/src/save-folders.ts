@@ -4,7 +4,7 @@ export type SaveFolder = { id: string; name: string };
 /**
  * Folders the person picks for many files to go in, one after another (an
  * export's). Nothing is written anywhere else: a path is of the folder,
- * `name` or `folder/name`. Only a device that can write there has them; a
+ * its name after the folders it is in. Only a device that can write there has them; a
  * page elsewhere downloads.
  */
 export interface SaveFolders {
@@ -28,12 +28,15 @@ export interface SaveFolders {
   show?(folder: SaveFolder, path?: string): Promise<void>;
 }
 
-/** A path of a save folder in its parts: at most a folder and a name. Throws for any other. */
+/** A folder in a folder is as deep as an export's files go (a web gallery's `Our trip/photos/001.html`). */
+const DEEPEST = 3;
+
+/** A path of a save folder in its parts: at most two folders and a name. Throws for any other. */
 export function savePath(path: string): string[] {
   const parts = path.split('/');
   const isPart = (part: string) =>
     !!part && part !== '.' && part !== '..' && !/[\\\0]/.test(part);
-  if (parts.length > 2 || !parts.every(isPart)) {
+  if (parts.length > DEEPEST || !parts.every(isPart)) {
     throw new Error(`Not a path of the folder: ${path}`);
   }
   return parts;

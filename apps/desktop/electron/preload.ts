@@ -76,6 +76,7 @@ const bridge: DesktopBridge = {
     memory: () => ipcRenderer.invoke(CHANNELS.machine.memory),
     freeDisk: () => ipcRenderer.invoke(CHANNELS.machine.freeDisk),
   },
+  print: (paper) => ipcRenderer.invoke(CHANNELS.print, paper),
   saveFile: (fileName) => ipcRenderer.invoke(CHANNELS.saveFile, fileName),
   parts: {
     write: (id, part) => ipcRenderer.invoke(CHANNELS.partWrites.part, id, part),

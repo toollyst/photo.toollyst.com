@@ -14,6 +14,7 @@ import { createWebLocalFonts } from './local-fonts';
 import { createWebMachine } from './machine';
 import { createWebOpenedFiles } from './opened-files';
 import { createWebPhotoSources } from './photo-sources';
+import { createWebPrinter } from './printer';
 import { createWebSaveFolders } from './save-folders';
 import { createWebSettings } from './settings';
 
@@ -38,6 +39,7 @@ export function createWebPlatform(): Platform {
     files: createOpfsFileStore(),
     saver,
     folders: createWebSaveFolders(),
+    printer: createWebPrinter(),
     clipboard: createWebClipboard(),
     opened: createWebOpenedFiles(photos.hold),
     documents: createWebDocumentFiles(saver),

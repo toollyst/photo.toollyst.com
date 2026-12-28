@@ -1,5 +1,5 @@
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { savePath } from '@photo/platform';
 
@@ -74,9 +74,9 @@ export function createFolderWriter({
     async start(folder: string, path: string): Promise<WholeWrite> {
       const root = await allowed(folder);
       const parts = savePath(path);
-      if (parts.length > 1)
-        await mkdir(join(root, parts[0]), { recursive: true });
-      return startReplacing(join(root, ...parts));
+      const place = join(root, ...parts);
+      await mkdir(dirname(place), { recursive: true });
+      return startReplacing(place);
     },
     /** Where a file of it is on the disk, to show. */
     async placeOf(folder: string, path: string | null): Promise<string> {

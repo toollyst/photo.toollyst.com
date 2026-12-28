@@ -71,11 +71,28 @@ export function saveFoldersContract(
       expect(await later.again('another')).toBeNull();
     });
 
+    it('writes in a folder of a folder, both made', async () => {
+      const { folders, read } = await make();
+      const picked = await folders.pick();
+      if (!picked) throw new Error('nothing picked');
+      await folders.write(picked, 'a/b/c.jpg', new Blob(['c']));
+      expect(await read(picked, 'a/b/c.jpg')).toBe('c');
+      expect(await folders.names(picked, 'a/b')).toEqual(['c.jpg']);
+      expect(await folders.names(picked, 'a')).toEqual([]);
+    });
+
     it('goes nowhere but in the folder', async () => {
       const { folders } = await make();
       const picked = await folders.pick();
       if (!picked) throw new Error('nothing picked');
-      for (const path of ['../out.jpg', '/out.jpg', 'a/b/c.jpg', '..', '']) {
+      for (const path of [
+        '../out.jpg',
+        '/out.jpg',
+        'a/../../b.jpg',
+        'a/b/c/d.jpg',
+        '..',
+        '',
+      ]) {
         await expect(
           folders.write(picked, path, new Blob(['x'])),
         ).rejects.toThrow();

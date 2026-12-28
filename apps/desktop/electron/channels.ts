@@ -20,6 +20,7 @@ export const CHANNELS = {
     freeDisk: 'machine:free-disk',
   },
   saveFile: 'save-file',
+  print: 'print',
   /** window → main: the parts of a file main started writing for it. */
   partWrites: {
     part: 'part-writes:part',

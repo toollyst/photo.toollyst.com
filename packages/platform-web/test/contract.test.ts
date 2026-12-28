@@ -120,9 +120,10 @@ saveFoldersContract('web', () => {
   return {
     folders: app(),
     async read({ name }, path) {
-      const [file, inside] = path.split('/').reverse();
-      const root = disk.get(name);
-      const at = inside ? root?.folders.get(inside) : root;
+      const parts = path.split('/');
+      const file = parts.pop() ?? '';
+      let at = disk.get(name);
+      for (const part of parts) at = at?.folders.get(part);
       return at?.files.get(file) ?? null;
     },
     cancel: () => {

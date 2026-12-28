@@ -266,6 +266,13 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       },
       show: ({ id }, path) => bridge().folders.show(id, path ?? null),
     },
+    printer: {
+      async print(paper) {
+        const printed = await bridge().print(paper);
+        if (typeof printed === 'string') throw new Error(printed);
+        return printed;
+      },
+    },
     clipboard: {
       writeText: (text) => bridge().writeClipboard(text),
       writeImage: async (png) =>
