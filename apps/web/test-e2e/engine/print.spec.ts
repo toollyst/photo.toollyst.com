@@ -143,7 +143,7 @@ test('draws a border and captions, and repeats a photo in a package', async ({
   ]);
   expect(dark(picture.pixels[0])).toBe(true);
   expect(red(picture.pixels[1])).toBe(true);
-  // A caption under each photo: dark letters in the band at the bottom.
+  // A caption right under each photo (the wide one ends at 0.73 of the page).
   printed = await print(page, [wide, tall], {
     ...TWO_UP,
     fit: 'fit',
@@ -152,7 +152,7 @@ test('draws a border and captions, and repeats a photo in a package', async ({
   picture = await decode(
     page,
     printed,
-    Array.from({ length: 60 }, (_, i): Point => [0.05 + i * 0.006, 0.9]),
+    Array.from({ length: 60 }, (_, i): Point => [0.05 + i * 0.006, 0.82]),
   );
   expect(picture.pixels.some(dark)).toBe(true);
   // A picture package: every cell the same photo, a page a photo.
