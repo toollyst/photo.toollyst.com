@@ -1,6 +1,6 @@
 # 여러 장과 자동화
 
-AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처리, 여러 장 맞추기(노출·자동 동기화·Auto·현상 사전 설정)). 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
+AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처리, 내보내기, 여러 장 맞추기(노출·자동 동기화·Auto·현상 사전 설정)). 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
 
 ## 액션과 일괄 처리
 
@@ -34,3 +34,17 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처�
 - **창**(`ui/paste-dialog.tsx`, 셸이 그림, `askPaste(ids)`): 고른 사진에서 고르게 여섯 장까지 붙인 모습(누르고 있으면 전), 복사한 편집과 사전 설정(저마다 첫 사진에 걸어 본 작은 그림), 부분, 세기, 밝기 맞추기. 자르기·리터치·크기·내보내기·레이어(`ONE_PHOTOS`)는 처음에 꺼져 있습니다. 그림은 `PasteLooks`가 한 번에 하나씩, 가장 오래 기다린 것부터 그립니다.
 - **따로 그리는 사진**(`features/open-photo`의 `PhotoApart`·`closedPhoto`): 열지 않고 문서를 바꿔 가며 작게 그리고 잽니다. 같은 사진을 여러 곳(크게 보기, 붙여넣기 창, 썸네일)이 동시에 그려도 원본은 하나이고, 저마다 엔진의 자기 이름으로 그려 서로 지우지 않습니다. 마지막이 놓으면 그 픽셀도 놓습니다(`holdAssets`·`letAssetsGo`).
 - 시험: `packages/doc/test/sync-light.test.ts`·`sync-local.test.ts`, `packages/editor/test/widgets/paste-edits.test.ts`, E2E `paste-edits*.spec.ts`, 재는 스펙 `bench/paste-edits.spec.ts`.
+
+## 내보내기
+
+**사진을 파일로**(S-45, 라이트룸의 Export): 사진 한 장이든 백 장이든, 열었든 닫혔든, 홈·편집기·에이전트가 같은 길로 만듭니다.
+
+- **한 번만 압축**(`entities/photo`의 `lib/finished.ts`): 파일은 모두 완성된 픽셀에서 바로 만듭니다. `finishedOf(photoId)`가 완성된 그림을 쥐고, `withFinished`가 그것을 새 사진처럼 엽니다(`renderEngine.openMade`: 사이에 파일이 없음). 그 위에 크기·선명하게·워터마크·색 공간·나누기·인코딩을 단계로 얹습니다(`doc`의 `exportSteps`). 완성된 것을 JPEG로 만든 뒤 다시 여는 길을 새로 만들지 않습니다.
+- **셈**(`features/download-image`의 `lib/export-photos.ts`): `photoFiles(target, runs)`가 사진 하나를 설정마다의 파일로, `pdfOf`가 여러 장을 PDF 하나로. 대상은 열린 사진(`openTarget`)이나 닫힌 작업(창의 `targets.ts`, `closedPhoto`: 열지 않음)입니다. 사진이 자기 파일을 만드는 것(대지, 나누기, 애니메이션)은 그대로 나갑니다.
+- **설정**(`doc`의 `export-settings.ts`의 `ExportSettings`): 형식, 품질·용량 한도, 비트, 색 공간, 크기, 해상도, 선명하게, 워터마크, 이름 규칙, 정보, 배율 묶음, 나누기. 준비된 것 다섯(`EXPORT_PRESETS`)과 사람의 것(`model/export-presets.ts`, 로고는 기기에 함께).
+- **AVIF**: 브라우저는 AVIF를 읽기만 하고 쓰지 못합니다. 파일 워커가 libavif(@jsquash/avif, 읽을 때와 같은 버전)로 만들고(`file-worker/avif.ts`), 품질 90부터 색을 4:4:4로 둡니다. 색 공간(nclx, 또는 ICC)과 EXIF·XMP는 파일의 상자에 우리가 적습니다(`codecs/avif-file.ts`의 `avifSaying`). 인코더를 불러오지 못하면 다른 형식으로 바꾸지 않고 그 까닭을 말합니다.
+- **정보**(`lib/file-info.ts`의 `withInfo`): 원본의 정보를 옮기지 않고 고른 것만 새로 씁니다. 저작권만(만든 사람과 저작권, 별점도 빼고), 쓴 글 모두, 카메라까지(`exif.ts`), 찍은 곳은 따로 켤 때만. 일련번호는 읽지도 쓰지도 않습니다. JPEG·TIFF는 XMP·IPTC·EXIF, PNG·WebP·AVIF는 XMP·EXIF, PDF는 문서에 XMP와 Info(여러 장이면 모두 같은 것만: `infoOfAll`). 카메라 정보는 작업의 기록에 없으면 원본 파일에 묻습니다(`factsOf`).
+- **폴더**(플랫폼의 `SaveFolders`): 사람이 고른 폴더에만, 파일마다 다 쓴 뒤에 나타나고, 고른 폴더는 다음에도 묻지 않습니다. desktop은 `platform-desktop/main`의 `createFolderWriter`, 브라우저는 폴더를 고를 수 있는 곳만(Chromium), 없으면 다운로드(여럿은 ZIP)나 폰의 공유. 쓰지 못한 까닭은 플랫폼의 `NotSaved`(가득 참, 없어짐, 거절)로 옵니다. `FileSaver.save`도 다 쓴 뒤에 답하고, 사람이 저장 창을 취소하면 false입니다.
+- **창**(`widgets/export-photos`, 셸이 그림, `askExport(ids)`): 왼쪽은 방금 만든 진짜 파일(픽셀, 용량, 이름, 확대, 누르면 워터마크가 그 자리로), 오른쪽은 사전 설정(여럿을 켜면 저마다 자기 하위 폴더; 켠 채로 고칠 수 있음), 어디에(이미 있는 파일이 몇 개인지와 새 이름·바꾸기·건너뛰기), 설정. 내보내는 일(`model/export.ts`의 `exportFiles`)은 창이 닫힌 뒤에도 이어지고 한 장씩 만들어 쓰고 놓으므로 장수가 늘어도 메모리가 늘지 않습니다. 안 된 사진은 이름과 까닭을 말하고 "다시 하기"가 그것만 같은 번호로 합니다. 멈추면 다 쓴 파일만 남습니다.
+- **들어가는 길**: 홈의 사진 메뉴와 고른 것의 막대, 편집기의 내보내기(더 많은 설정…, 지난번처럼(`exportAgain`)), 둘 다 ⇧⌘E. 편집기의 빠른 칸은 오래 걸리면 지금 하는 일을 말하고 취소할 수 있습니다(파일만 만들지 않음).
+- 시험: `packages/doc/test/export-settings.test.ts`, `packages/engine/test/codecs/avif-file.test.ts`, `packages/editor/test/features/file-info.test.ts`, 플랫폼 계약 `save-folders`, E2E `export-dialog*.spec.ts`·`engine/export-photos.spec.ts`·`engine/export-formats.spec.ts`, desktop `export-folder.spec.ts`, 재는 스펙 `bench/export-photos.spec.ts`.
