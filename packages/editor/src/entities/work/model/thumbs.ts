@@ -82,6 +82,18 @@ function next() {
   }
 }
 
+/** A work's thumbnail in bytes of its own: a card's picture isn't lost as its file is written over. */
+async function bytesOf(id: string): Promise<Blob | null> {
+  for (let turn = 0; turn < 3; turn++) {
+    const file = await readWorkThumb(id).catch(() => null);
+    if (!file) return null;
+    // Written over as it is read: read again.
+    const bytes = await file.arrayBuffer().catch(() => null);
+    if (bytes) return new Blob([bytes], { type: file.type });
+  }
+  return null;
+}
+
 /**
  * Reads a work's thumbnail for a card, and tells it: at once when it is
  * here, else once it is read. A card gone before its turn asks for nothing.
@@ -96,7 +108,7 @@ function ask(
     const thumb = thumbs.get(id);
     if (!thumb || !isShown()) return;
     if (thumb.picture === picture) return tell(thumb.url);
-    const file = await readWorkThumb(id).catch(() => null);
+    const file = await bytesOf(id);
     if (!isShown()) return;
     made.push(() => {
       if (!isShown()) return;
