@@ -1,6 +1,7 @@
 import { fieldBounds, type LiquifyField } from '../warp/field';
 import type { ReadBox, ReadBy } from '../warp/read';
 import { readFrom, readSteps } from '../warp/read';
+import { cellsAt, goingAlong } from '../warp/unsure';
 import { breath, taken } from './breath';
 import { createCanvas } from './canvas';
 import { filesBeside, readOnFiles } from './files';
@@ -17,6 +18,8 @@ import type { PersonOnBox } from './person';
 
 /** Pixels from which it is worth handing some of them over. */
 const MUCH = 1_000_000;
+/** Rows bent together at once. */
+const ROWS = 128;
 
 type Picture = CanvasImageSource & { width: number; height: number };
 
@@ -123,5 +126,72 @@ export async function bent(
     await rests();
     await put(handed[i].band, data);
   }
+  if (person?.apart.unsure) {
+    await bendTogether(context, field, by, live, { box, region }, person);
+  }
   return canvas;
+}
+
+/** Where it isn't clear what is the person, all that is there bends with them, over what was put there. */
+async function bendTogether(
+  context: OffscreenCanvasRenderingContext2D,
+  field: LiquifyField,
+  by: ReadBy,
+  live: () => boolean,
+  { box, region }: { box: ReadBox; region: ReadBox },
+  { apart, box: round }: PersonOnBox,
+) {
+  const { unsure, picture } = apart;
+  if (!unsure) return;
+  const size = { width: box.right - box.left, height: box.bottom - box.top };
+  /** Where the field's box begins in that they are told apart on. */
+  const [dx, dy] = [box.left - round.left, box.top - round.top];
+  const lies = {
+    kx: size.width / field.width,
+    ky: size.height / field.height,
+    x: dx,
+    y: dy,
+  };
+  const together = goingAlong(field, unsure, lies);
+  const part = {
+    data: picture,
+    left: -dx,
+    top: -dy,
+    wide: round.right - round.left,
+    high: round.bottom - round.top,
+  };
+  const on: ReadBox = {
+    left: Math.max(region.left, unsure.box.left - dx),
+    top: Math.max(region.top, unsure.box.top - dy),
+    right: Math.min(region.right, unsure.box.right - dx),
+    bottom: Math.min(region.bottom, unsure.box.bottom - dy),
+  };
+  const wide = on.right - on.left;
+  if (wide <= 0) return;
+  for (let top = on.top; top < on.bottom; top += ROWS) {
+    const rows = { ...on, top, bottom: Math.min(on.bottom, top + ROWS) };
+    const high = rows.bottom - top;
+    const data = new Uint8ClampedArray(wide * high * 4);
+    await taken(readSteps(part, together, size, rows, data, by), live);
+    const [x, y] = [box.left + rows.left, box.top + top];
+    const there = context.getImageData(x, y, wide, high);
+    for (let j = 0, o = 0; j < high; j++) {
+      for (let i = 0; i < wide; i++, o += 4) {
+        const share = cellsAt(
+          unsure,
+          unsure.share,
+          rows.left + i + dx,
+          top + j + dy,
+        );
+        if (share <= 0) continue;
+        for (let c = 0; c < 4; c++) {
+          const was = there.data[o + c];
+          there.data[o + c] = was + (data[o + c] - was) * share;
+        }
+      }
+    }
+    context.putImageData(there, x, y);
+    await breath();
+    live();
+  }
 }

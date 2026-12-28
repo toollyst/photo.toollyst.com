@@ -46,6 +46,43 @@ describe('a body’s field', () => {
     expect(move({}, 0.55, 0.5)).toEqual({ x: 0, y: 0 });
   });
 
+  it('leaves an arm that hangs beside the waist where it is, and takes one laid over it along', () => {
+    for (const setting of ['waist', 'hips'] as const) {
+      for (const [x, y] of [
+        [0.635, 0.5],
+        [0.365, 0.5],
+        [0.66, 0.52],
+      ]) {
+        expect(Math.abs(move({ [setting]: -100 }, x, y).x)).toBeLessThan(0.5);
+      }
+    }
+    // Hands on the belly.
+    const folded = [...POINTS];
+    for (const [name, x] of [
+      ['leftWrist', 0.52],
+      ['rightWrist', 0.48],
+    ] as const) {
+      folded[JOINTS[name] * 2] = x;
+      folded[JOINTS[name] * 2 + 1] = 0.49;
+    }
+    const at = { x: 0.54, y: 0.485 };
+    const shape = { ...PLAIN, waist: -100 };
+    const over = bodyMoveAt(folded, shape, SIDE, SIDE, at);
+    expect(over.x).toBeCloseTo(move(shape, at.x, at.y).x, 3);
+  });
+
+  it('never folds over, an arm close beside', () => {
+    const shape = { ...PLAIN, waist: -100, hips: -100 };
+    for (let y = 0.4; y < 0.64; y += 0.02) {
+      let was = Number.NEGATIVE_INFINITY;
+      for (let px = 300; px < 700; px++) {
+        const x = px + move(shape, px / SIDE, y).x;
+        expect(x).toBeGreaterThan(was);
+        was = x;
+      }
+    }
+  });
+
   it('draws a slimmer waist in toward the body’s middle, the background far off still', () => {
     // The waist's edge, 80 px right of the middle, three quarters down the torso.
     const edge = move({ waist: -50 }, 0.58, 0.49);

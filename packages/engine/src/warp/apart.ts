@@ -2,6 +2,7 @@ import { boxBlur } from '../core/box-blur';
 import { SQUARE, type Steps } from '../selection/edging/plane';
 import { distanceToShape } from '../style/alpha';
 import type { ReadBox } from './read';
+import { type Unsure, unsureOf } from './unsure';
 
 /*
  * One person of a picture moved while what is behind them stays: the person
@@ -389,6 +390,8 @@ export class Apart {
     private readonly on: PersonOn,
     private readonly zones: Uint8Array,
     private readonly outline: Outline,
+    /** Where it isn't clear what of it is them. */
+    readonly unsure: Unsure | null,
   ) {}
 
   /**
@@ -422,6 +425,11 @@ export class Apart {
     }
   }
 
+  /** The picture they are on. */
+  get picture(): Uint8ClampedArray {
+    return this.on.pixels;
+  }
+
   /** What it keeps, in bytes. */
   get bytes(): number {
     const { pixels, mask } = this.on;
@@ -430,7 +438,7 @@ export class Apart {
       mask.length +
       this.zones.byteLength +
       this.edges.byteLength +
-      7 * this.outline.deep.byteLength
+      9 * this.outline.deep.byteLength
     );
   }
 
@@ -438,7 +446,9 @@ export class Apart {
   static *of(on: PersonOn): Steps<Apart | null> {
     const zones = yield* zonesOf(on);
     if (!zones) return null;
-    const apart = new Apart(on, zones, yield* outlineOf(on, zones));
+    const outline = yield* outlineOf(on, zones);
+    const unsure = yield* unsureOf({ ...on, cell: outline.cell });
+    const apart = new Apart(on, zones, outline, unsure);
     yield* apart.trimEdge();
     yield* apart.keepEdges();
     return apart;

@@ -140,9 +140,44 @@ export function measureBody(
   };
 }
 
+/** Both arms: their bones, half as wide as they are, and the trunk they hang beside. */
+type Arms = {
+  bones: readonly (readonly [Vec, Vec])[];
+  wide: number;
+  middle: Vec;
+  u: Vec;
+  /** Half as wide as the trunk is. */
+  half: number;
+};
+
+/**
+ * How much of `far`, that the trunk moves a place by, it may: no farther
+ * than there is room to an arm that hangs beside it, which stays where it
+ * is. One laid over it goes along.
+ */
+function roomBy({ bones, wide, middle, u, half }: Arms, q: Vec, far: number) {
+  let by = 1;
+  for (const [a, b] of bones) {
+    const d = sub(b, a);
+    const t = Math.min(1, Math.max(0, dot(sub(q, a), d) / (dot(d, d) || 1)));
+    const at = { x: a.x + d.x * t, y: a.y + d.y * t };
+    const beside = smoothstep(0.7, 1, Math.abs(dot(sub(at, middle), u)) / half);
+    if (!beside) continue;
+    const room = Math.max(0, Math.hypot(q.x - at.x, q.y - at.y) - wide);
+    // As far as there is room, a little less: nothing folds over.
+    const share = room / (1.2 * far);
+    const least = share / (1 + share ** 6) ** (1 / 6);
+    by = Math.min(by, 1 + (least - 1) * beside);
+  }
+  return by;
+}
+
 /** Everything the settings do to one body. */
 type Plan = {
   bands: Band[];
+  /** What moves as far as the arms beside it. */
+  trunk: Band[];
+  arms: Arms;
   /** Longer legs: from `from` along `v`, `length` stretched by `scale`. */
   legs: { from: Vec; v: Vec; length: number; scale: number } | null;
   /** The part of the picture it can change, px. */
@@ -165,15 +200,30 @@ function planOf(
     y: from.y + v.y * t,
   });
   const bands: Band[] = [];
+  /** The waist and the hips: what they move stops at the arms beside them. */
+  const trunk: Band[] = [];
+  const arms: Arms = {
+    bones: [
+      [j.leftShoulder, j.leftElbow],
+      [j.leftElbow, j.leftWrist],
+      [j.rightShoulder, j.rightElbow],
+      [j.rightElbow, j.rightWrist],
+    ],
+    wide: shoulderHalf * 0.3,
+    middle: hips,
+    u,
+    half: hipHalf * 1.6,
+  };
   const torsoBand = (
     key: keyof BodyShape,
     center: Vec,
     half: number,
     reach: number,
+    to = bands,
   ) => {
-    if (shape[key]) {
-      bands.push({ center, u, v, scale: scaleOf(key), half, length: reach });
-    }
+    if (!shape[key]) return;
+    const scale = scaleOf(key);
+    to.push({ center, u, v, scale, half, length: reach });
   };
   torsoBand(
     'shoulders',
@@ -186,16 +236,18 @@ function planOf(
     along(shoulders, 0.75 * length),
     hipHalf * 1.6,
     0.25 * length,
+    trunk,
   );
-  torsoBand('hips', along(hips, 0.08 * length), hipHalf * 2, 0.25 * length);
+  torsoBand(
+    'hips',
+    along(hips, 0.08 * length),
+    hipHalf * 2,
+    0.25 * length,
+    trunk,
+  );
   if (shape.arms) {
     const half = shoulderHalf * 0.28;
-    for (const [a, b] of [
-      [j.leftShoulder, j.leftElbow],
-      [j.leftElbow, j.leftWrist],
-      [j.rightShoulder, j.rightElbow],
-      [j.rightElbow, j.rightWrist],
-    ] as const) {
+    for (const [a, b] of arms.bones) {
       const band = boneBand(a, b, half, scaleOf('arms'));
       if (band) bands.push(band);
     }
@@ -215,12 +267,12 @@ function planOf(
     shape.legs && legLength > 1
       ? { from: hips, v, length: legLength, scale: scaleOf('legs') }
       : null;
-  if (!bands.length && !legs) return null;
+  if (!bands.length && !trunk.length && !legs) return null;
   let left = Number.POSITIVE_INFINITY;
   let top = Number.POSITIVE_INFINITY;
   let right = Number.NEGATIVE_INFINITY;
   let bottom = Number.NEGATIVE_INFINITY;
-  for (const band of bands) {
+  for (const band of [...bands, ...trunk]) {
     const r = Math.hypot(band.half * OUTER, band.length);
     left = Math.min(left, band.center.x - r);
     right = Math.max(right, band.center.x + r);
@@ -236,7 +288,7 @@ function planOf(
         bottom: height,
       }
     : { left, top, right, bottom };
-  return { bands, legs, bounds };
+  return { bands, trunk, arms, legs, bounds };
 }
 
 function legsAt(legs: NonNullable<Plan['legs']>, q: Vec, out: Vec) {
@@ -250,6 +302,13 @@ function legsAt(legs: NonNullable<Plan['legs']>, q: Vec, out: Vec) {
 
 function displacementAt(plan: Plan, q: Vec): Vec {
   const out = { x: 0, y: 0 };
+  for (const band of plan.trunk) bandAt(band, q, out);
+  const far = Math.hypot(out.x, out.y);
+  if (far > 0) {
+    const by = roomBy(plan.arms, q, far);
+    out.x *= by;
+    out.y *= by;
+  }
   for (const band of plan.bands) bandAt(band, q, out);
   if (plan.legs) legsAt(plan.legs, q, out);
   return out;

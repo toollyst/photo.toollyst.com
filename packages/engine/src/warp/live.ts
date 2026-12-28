@@ -21,6 +21,7 @@ import {
 import { eased, type LiquifyField, readCells } from './field';
 import { type Around, around, type Moves, onBoxSteps } from './on-box';
 import { type ReadBox, type ReadView, readSteps } from './read';
+import { cellsAt, goingAlong, type Unsure } from './unsure';
 
 /*
  * The photo as a hand bends it, in the screen's own pixels: what is moved
@@ -50,6 +51,8 @@ export type LivePicture = {
   under: Uint8ClampedArray | null;
   /** Of `under`, what works out a pixel that is clear yet: what is behind someone told apart. */
   ask?: Plate['ask'];
+  /** Where it isn't clear what is someone told apart: there all of the picture bends, which is this. */
+  together?: { unsure: Unsure; picture: Uint8ClampedArray } | null;
   /** How much of each place may be bent, 0–255, as it lies; null: all of it. */
   within?: Uint8Array | null;
 };
@@ -188,6 +191,8 @@ export class LiveWarp {
   /** How what shows where the person isn't is moved itself, where it is: over the same part. */
   private behind: LiquifyField | null = null;
   private clear = false;
+  /** The field where all bends together, and the one it was made of. */
+  private along: { of: LiquifyField; field: LiquifyField } | null = null;
   /** What is held is by these strokes, as far as they go. */
   heldBy = '';
 
@@ -413,17 +418,24 @@ export class LiveWarp {
     const ky = 1 / laid.ky;
     const at: ReadView = { kx, ky, x: -laid.x * kx, y: -laid.y * ky, within };
     const whole = { width: view.width, height: view.height };
-    if (every === 1) {
+    const { together } = picture;
+    const read = (
+      field: LiquifyField,
+      from: Uint8ClampedArray,
+      to: LivePixels,
+    ) => {
+      if (every > 1) return this.coarsely(field, at, to, from);
       const part = {
-        data: base,
+        data: from,
         left: 0,
         top: 0,
         wide: view.width,
         high: view.height,
       };
       const by = { sharp: true, clear: this.clear, view: at };
-      finish(readSteps(part, on, whole, box, data, by));
-    } else this.coarsely(on, at, out);
+      finish(readSteps(part, field, whole, box, to.data, by));
+    };
+    read(on, base, out);
     if (under) {
       const { behind } = this;
       const moved =
@@ -438,6 +450,15 @@ export class LiveWarp {
         });
       over(out, { pixels: under, wide: view.width, within, ask, moved });
     }
+    if (together && field) {
+      if (this.along?.of !== field) {
+        const by = goingAlong(field, together.unsure, laid, this.behind);
+        this.along = { of: field, field: by };
+      }
+      const all = { ...out, data: new Uint8ClampedArray(data.length) };
+      read(this.along.field, together.picture, all);
+      bendTogether(out, all.data, together.unsure);
+    }
     if (may) keepOut(out, picture, may);
     return out;
   }
@@ -447,8 +468,9 @@ export class LiveWarp {
     { width: fw, height: fh, dx, dy }: LiquifyField,
     { kx, ky, x: ox, y: oy, within }: ReadView,
     { box, every, width, height, data }: LivePixels,
+    base: Uint8ClampedArray,
   ) {
-    const { base, view } = this.picture as LivePicture;
+    const { view } = this.picture as LivePicture;
     const words = new Uint32Array(
       base.buffer,
       base.byteOffset,
@@ -499,6 +521,29 @@ export class LiveWarp {
           py = Math.min(within.bottom - 1, Math.max(within.top, py));
         }
         out[j * width + i] = words[py * view.width + px];
+      }
+    }
+  }
+}
+
+/** Puts what is bent with all that is there in place, as much as it isn't clear there what is whose. */
+function bendTogether(
+  { box, every, width, height, data }: LivePixels,
+  all: Uint8ClampedArray,
+  unsure: Unsure,
+) {
+  const { box: on, share } = unsure;
+  for (let j = 0; j < height; j++) {
+    const y = box.top + j * every + (every >> 1);
+    if (y < on.top || y >= on.bottom) continue;
+    for (let i = 0; i < width; i++) {
+      const x = box.left + i * every + (every >> 1);
+      if (x < on.left || x >= on.right) continue;
+      const by = cellsAt(unsure, share, x, y);
+      if (by <= 0) continue;
+      const o = (j * width + i) * 4;
+      for (let c = 0; c < 4; c++) {
+        data[o + c] += (all[o + c] - data[o + c]) * by;
       }
     }
   }

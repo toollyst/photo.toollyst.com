@@ -79,7 +79,14 @@ function alone(picture: LivePicture, mask: Uint8Array): LivePicture {
   if (!apart) return picture;
   const { pixels, ask } = apart.plate();
   const all = { left: 0, top: 0, right: width, bottom: height };
-  return { ...picture, base: finish(apart.alone(all)), under: pixels, ask };
+  const { unsure } = apart;
+  return {
+    ...picture,
+    base: finish(apart.alone(all)),
+    under: pixels,
+    ask,
+    together: unsure && { unsure, picture: apart.picture },
+  };
 }
 
 function take({ size, solid, under, person, within, ...rest }: WarpPictures) {
