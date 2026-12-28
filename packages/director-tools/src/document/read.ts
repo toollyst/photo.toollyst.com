@@ -267,6 +267,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   slideshow: 'slideshow_photos',
   book: 'book_photos',
   'web-gallery': 'web_gallery',
+  'before-after': 'before_after',
   'graphic-style': 'swatches',
   'global-light': 'guides',
   'make-pattern': 'swatches',

@@ -84,9 +84,11 @@ const Settings = z
       .nullable()
       .describe('In the page’s unit.'),
     layout: z
-      .enum(['grid', 'cells'])
+      .enum(['grid', 'all', 'cells'])
       .nullable()
-      .describe('grid: rows × columns; cells: the cells given.'),
+      .describe(
+        'grid: rows × columns; all: every photo on one page, as large as they can be (a contact sheet); cells: the cells given.',
+      ),
     rows: z.number().int().min(1).nullable(),
     columns: z.number().int().min(1).nullable(),
     spacing: z

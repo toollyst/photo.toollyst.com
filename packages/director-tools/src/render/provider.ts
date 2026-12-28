@@ -20,6 +20,7 @@ import { z } from 'zod';
 import type { PhotoAccess } from '../document/deps';
 import { type MomentDeps, photoBefore, stateProblem } from '../document/state';
 import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
+import { type BeforeAfterDeps, beforeAfterTools } from './before-after';
 import { Bits, type FileBits } from './bits';
 import { type BookDeps, bookTools } from './book-photos';
 import { type ExportDeps, exportTools } from './export-photos';
@@ -44,6 +45,7 @@ export type RenderDeps = PhotoAccess &
   PrintDeps &
   SlideshowDeps &
   BookDeps &
+  BeforeAfterDeps &
   WebGalleryDeps & {
     /**
      * Renders a photo's document (with what is proposed) with the window's
@@ -390,5 +392,6 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     ...slideshowTools(deps),
     ...bookTools(deps),
     ...webGalleryTools(deps),
+    ...beforeAfterTools(deps),
   ],
 });

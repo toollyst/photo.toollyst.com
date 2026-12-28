@@ -129,6 +129,7 @@ import {
   smallerOf,
 } from '../lib/opened-smaller';
 import {
+  beforeAfterForAgent,
   bookPhotosForAgent,
   exportForAgent,
   exportPhotosForAgent,
@@ -736,6 +737,7 @@ export function windowDirector(): DirectorServer {
         printPhotos: printPhotosForAgent,
         bookPhotos: bookPhotosForAgent,
         galleryPhotos: galleryPhotosForAgent,
+        beforeAfterPhotos: beforeAfterForAgent,
         slideshowPhotos: slideshowPhotosForAgent,
         exportPresets,
         saveExportPreset,

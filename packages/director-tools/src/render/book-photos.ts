@@ -65,6 +65,18 @@ const Settings = z
       .max(10)
       .nullable()
       .describe('All round, in the page’s unit.'),
+    binding: z
+      .number()
+      .min(0)
+      .nullable()
+      .describe('More margin where the pages are bound, the same unit.'),
+    bleed: z
+      .number()
+      .min(0)
+      .nullable()
+      .describe(
+        'Paper past the edges, cut off once printed: the file’s pages are that much larger, with a TrimBox.',
+      ),
     background: z.string().nullable().describe('#rrggbb.'),
     fit: z.enum(['fit', 'fill']).nullable(),
     layouts: z
@@ -72,6 +84,12 @@ const Settings = z
       .min(1)
       .nullable()
       .describe('Page layouts the pages take in turn.'),
+    chosen: z
+      .record(z.string(), z.enum(LAYOUTS))
+      .nullable()
+      .describe(
+        'The layout of one page by its place after the cover, from "0" (a spread is one place), in place of its turn’s.',
+      ),
     cover: z
       .object({
         title: z.string().describe('Words, or a template: {name} {date} …'),
@@ -137,6 +155,10 @@ const Settings = z
         'Background Graphic: a photo faded behind every page but the cover; null: none.',
       ),
     format: z.enum(['pdf', 'jpeg']).nullable(),
+    coverApart: z
+      .boolean()
+      .nullable()
+      .describe('A PDF’s cover in its own file (a ZIP of the two).'),
     quality: z.number().int().min(1).max(100).nullable(),
   })
   .partial()

@@ -1,7 +1,9 @@
 import type { ToolContext } from '@photo/director-mcp';
 import type { CheckDeps, PixelPart, RenderDeps } from '@photo/director-tools';
 import {
+  beforeAfterPhotos,
   bookPhotos,
+  downloadBeforeAfter,
   downloadBook,
   downloadGallery,
   downloadPhotos,
@@ -267,6 +269,28 @@ export const bookPhotosForAgent: RenderDeps['bookPhotos'] = async (
     data: await base64Of(blob),
     bytes: blob.size,
     pages: made.pages,
+    ...(made.smaller ? { smaller: made.smaller.note } : {}),
+  };
+};
+
+/** Photos before and after in one picture each, for an agent; saved for the person too with `save`. */
+export const beforeAfterForAgent: RenderDeps['beforeAfterPhotos'] = async (
+  context,
+  photoIds,
+  settings,
+  save,
+) => {
+  const made = save
+    ? await downloadBeforeAfter(photoIds, settings)
+    : await beforeAfterPhotos(photoIds, settings);
+  if (!made) throw new Error('Before and after could not be made.');
+  const blob = await handedTo(context, made.blob);
+  return {
+    name: made.name,
+    mimeType: blob.type || 'application/octet-stream',
+    data: await base64Of(blob),
+    bytes: blob.size,
+    photos: made.photos,
     ...(made.smaller ? { smaller: made.smaller.note } : {}),
   };
 };

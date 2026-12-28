@@ -9,6 +9,7 @@ import {
   actionSummary,
   artboardGrid,
   type BakePlan,
+  type BeforeAfterSettings,
   type BookSettings,
   bookPages,
   broaderKeywords,
@@ -335,6 +336,12 @@ export type MemoryWindow = DocumentDeps &
       settings: BookSettings;
       save: boolean;
     }[];
+    /** Every photo before and after, in order. */
+    beforeAfterWith: {
+      photoIds: string[];
+      settings: BeforeAfterSettings;
+      save: boolean;
+    }[];
     /** Every web gallery, in order. */
     galleriesWith: {
       photoIds: string[];
@@ -529,6 +536,7 @@ export function createMemoryWindow(
     slideshowsWith: [],
     booksWith: [],
     galleriesWith: [],
+    beforeAfterWith: [],
     presets: [],
     exportLogos: new Map(),
     exportPresetsFailing: null,
@@ -1501,6 +1509,20 @@ export function createMemoryWindow(
         data: 'AAAA',
         bytes: 3,
         pages,
+      };
+    },
+    async beforeAfterPhotos(_context, photoIds, settings, save) {
+      window.beforeAfterWith.push({ photoIds, settings, save });
+      const one = photoIds.length === 1;
+      const jpeg = settings.format === 'jpeg';
+      return {
+        name: one
+          ? `${photoIds[0]}-before-after.${jpeg ? 'jpg' : 'png'}`
+          : 'Before and after.zip',
+        mimeType: one ? `image/${settings.format}` : 'application/zip',
+        data: 'AAAA',
+        bytes: 3,
+        photos: photoIds.length,
       };
     },
     async galleryPhotos(_context, photoIds, settings, save) {

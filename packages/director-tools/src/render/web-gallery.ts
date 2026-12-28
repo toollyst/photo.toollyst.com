@@ -64,6 +64,8 @@ const Settings = z
     text: z.string().describe('#rrggbb.'),
     font: z.enum(['sans', 'serif']),
     quality: z.number().int().min(1).max(100),
+    language: z.enum(['en', 'ko']).describe('Of its own words.'),
+    download: z.boolean().describe('A link under each photo to save it.'),
   })
   .partial()
   .describe('Leave out what stays as it is by default.');
@@ -73,7 +75,7 @@ export const webGalleryTools = (deps: WebGalleryDeps) => [
     name: 'web_gallery',
     title: 'Web gallery',
     description:
-      'Lightroom’s Web, to a file: open photos as a site of plain files (index.html, a grid of thumbnails; a page a photo with the one before and after, its caption; style.css; images/, thumbs/). One ZIP as an embedded resource, with how many photos.',
+      'Lightroom’s Web, to a file: open photos as a site of plain files (index.html, a grid of thumbnails; a page a photo with the one before and after, its caption; style.css, gallery.js; images/, thumbs/). One ZIP as an embedded resource, with how many photos.',
     scope: 'render',
     readOnly: true,
     input: z

@@ -901,6 +901,21 @@ const CAPABILITIES: {
     names: ['"spread"', 'texts', 'backdrop'],
   },
   {
+    what: 'A book for a printer: its bleed and trim, room at the binding, one page’s own layout, the cover apart',
+    tool: 'book_photos',
+    names: ['bleed', 'TrimBox', 'binding', 'chosen', 'coverApart'],
+  },
+  {
+    what: 'A photo before and after in one picture: beside, stacked, split by a line, words on each',
+    tool: 'before_after',
+    names: ['"side"', '"stack"', '"split"', 'labels', 'gap', 'long'],
+  },
+  {
+    what: 'A contact sheet: every photo on one page',
+    tool: 'print_photos',
+    names: ['"all"'],
+  },
+  {
     what: 'Photoshop’s variables and data sets: visibility, text and picture, a sheet’s rows, applied, a file each',
     tool: 'variables',
     names: [
@@ -923,6 +938,8 @@ const CAPABILITIES: {
       'large',
       'caption',
       '"serif"',
+      'language',
+      'download',
     ],
   },
   {

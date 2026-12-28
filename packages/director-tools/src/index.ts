@@ -37,6 +37,7 @@ export {
   type ModelItemView,
   type ModelsDeps,
 } from './models/provider';
+export type { BeforeAfterDeps } from './render/before-after';
 export type { BookDeps } from './render/book-photos';
 export type {
   ExportDeps,
