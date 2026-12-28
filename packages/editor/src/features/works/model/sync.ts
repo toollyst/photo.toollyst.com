@@ -15,6 +15,7 @@ import {
   snapshotAssets,
   snapshotLayers,
 } from '@photo/doc';
+import { sameData } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -727,23 +728,31 @@ async function readKept(id: string): Promise<KeptWork | null> {
 export const readKeptWork = (id: string): Promise<KeptWork | null> =>
   inTurn(id, () => readKept(id));
 
+/** What a kept work's document is changed to. */
+export type Rewritten = {
+  document: PhotoDocument;
+  /** The assets it newly draws: links to the person's files, or pixels no file has. */
+  linked: Record<string, AssetLink>;
+  assets: Map<string, Blob>;
+  /** Taken back: the record as it was, and its thumbnail. */
+  back?: { record: WorkRecord; thumb: Blob | null };
+  /** What it no longer draws stays with it until it is next saved, for taking it back. */
+  undoable?: true;
+};
+
 /**
  * Changes a kept work's document that isn't open, in its turn (settings
- * synced into it): `change` gives the document to keep and the assets it
- * newly draws, as links to the person's files or as pixels no file has;
- * null leaves the work as it was. Not an edit: no undo. Its thumbnail stays
- * until it opens again (the photo isn't read to draw it). When its photo
+ * synced into it): `change` gives the document to keep;
+ * null leaves the work as it was. Not an edit of a photo: whoever asks keeps
+ * what is needed to take it back (`Rewritten.back`). Its thumbnail stays
+ * until it opens again or is drawn anew (`keepWorkThumb`). When its photo
  * opened by the time the turn comes, `ifOpen` changes the open photo
  * instead (as an edit). Returns whether it changed; null when there is no
  * such work.
  */
 export function rewriteKeptDocument(
   id: string,
-  change: (kept: KeptWork) => Promise<{
-    document: PhotoDocument;
-    linked: Record<string, AssetLink>;
-    assets: Map<string, Blob>;
-  } | null>,
+  change: (kept: KeptWork) => Promise<Rewritten | null>,
   ifOpen: () => boolean,
 ): Promise<boolean | null> {
   return inTurn(id, async () => {
@@ -758,6 +767,7 @@ export function rewriteKeptDocument(
     const snapshots = await readWorkSnapshots(id).catch(() => null);
     const used = new Set([
       ...documentAssets(made.document),
+      ...(made.undoable ? documentAssets(kept.document) : []),
       ...(snapshots
         ? snapshotAssets(snapshots)
         : [...before.assets, ...Object.keys(before.linked)]),
@@ -768,16 +778,20 @@ export function rewriteKeptDocument(
       has: (asset) => made.assets.has(asset),
       before,
     });
+    const { back } = made;
     const record: WorkRecord = {
       ...before,
-      updatedAt: Date.now(),
+      updatedAt: back?.record.updatedAt ?? Date.now(),
+      ...(back ? { thumb: back.record.thumb } : {}),
       assets,
       linked,
       edited: made.document.steps.length > 0,
     };
+    const thumb = back?.thumb ?? undefined;
     await writeWork({
       record,
       document: savedDocument(made.document),
+      thumb,
       assets: made.assets,
       kept: before.assets,
     });
@@ -785,7 +799,36 @@ export function rewriteKeptDocument(
     void forgetUnusedRefs(workRefs(before).filter((ref) => !now.has(ref)));
     const last = written.get(id);
     if (last) written.set(id, { ...last, record, updatedAt: record.updatedAt });
-    putWork(record);
+    putWork(record, thumb);
     return true;
   });
 }
+
+/**
+ * Gives a kept work that isn't open a thumbnail drawn anew of `document`:
+ * not when it opened, or changed again, meanwhile.
+ */
+export const keepWorkThumb = (
+  id: string,
+  document: PhotoDocument,
+  thumb: { blob: Blob; width: number; height: number },
+): Promise<void> =>
+  inTurn(id, async () => {
+    if (usePhotoStore.getState().photos[id]) return;
+    const kept = await readKept(id);
+    if (!kept || !sameData(kept.document, document)) return;
+    const { blob, width, height } = thumb;
+    const record: WorkRecord = {
+      ...kept.record,
+      thumb: { type: blob.type, width, height },
+    };
+    await writeWork({
+      record,
+      thumb: blob,
+      assets: new Map(),
+      kept: record.assets,
+    });
+    const last = written.get(id);
+    if (last) written.set(id, { ...last, record });
+    putWork(record, blob);
+  });

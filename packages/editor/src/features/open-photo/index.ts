@@ -1,5 +1,6 @@
 export { isDecodedHere } from './lib/decoded-file';
 export { usePastePhotos } from './lib/use-paste-photos';
+export { PhotoApart } from './model/apart';
 export { developRawPhoto } from './model/camera-raw';
 export {
   CANVAS_PRESETS,

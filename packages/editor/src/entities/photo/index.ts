@@ -132,6 +132,7 @@ export {
   assetBlob,
   assetOrigin,
   forgetAssets,
+  holdAssets,
   keepEditAssets,
   setAssetOrigin,
 } from './model/assets';
@@ -169,7 +170,12 @@ export {
   type ShownPart,
   useShownPart,
 } from './model/shown-part';
-export { historyOf, photoAssets, usePhotoStore } from './model/store';
+export {
+  historyOf,
+  letAssetsGo,
+  photoAssets,
+  usePhotoStore,
+} from './model/store';
 export type {
   Frame,
   HistoryEntry,

@@ -598,7 +598,6 @@ export { redoHere, undoHere } from './features/undo-redo';
 // settings synced into works that aren't open, People view.
 export {
   applyMetadataPreset,
-  applyPresetTo,
   autoStackPhotos,
   broaderOf,
   changeEachInfo,
@@ -647,13 +646,13 @@ export {
   removeMetadataPreset,
   removePeopleFaces,
   renameCollection,
+  renameDevelopPreset,
   renamePeoplePerson,
   saveMetadataPreset,
   setLibraryKeyword,
   setSmartCollection,
   stackedPhotos,
   stackPhotos,
-  syncWorkSettings,
   tidyTakenWorks,
   turnRecent,
   unnamePeopleFaces,
@@ -835,6 +834,22 @@ export {
   putLutOn,
   takeLutsOut,
 } from './widgets/luts';
+// One photo's edits, or a preset, put on many.
+export {
+  askPaste,
+  changeTogether,
+  copyEdits,
+  type Edits,
+  editsOf,
+  editsOfPreset,
+  type PasteHow,
+  pasteEdits,
+  presetEdits,
+  tellPasted,
+  useCopiedEdits,
+  useRedrawn,
+  useTogether,
+} from './widgets/paste-edits';
 export {
   type Look,
   type LookPicture,

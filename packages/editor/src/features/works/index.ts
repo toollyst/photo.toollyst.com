@@ -5,11 +5,11 @@ export {
   readForCulling,
 } from './model/culling';
 export {
-  applyPresetTo,
   developPreset,
   developPresets,
   keepDevelopPreset,
   removeDevelopPreset,
+  renameDevelopPreset,
   saveDevelopPreset,
 } from './model/develop-presets';
 export {
@@ -72,7 +72,7 @@ export {
 } from './model/people';
 export { forgetOpenPhotoRefs, forgetUnusedRefs } from './model/refs';
 export { useWorkSaving } from './model/save-state';
-export { editWorks, syncWorkSettings } from './model/settings';
+export { editWorks } from './model/settings';
 export {
   autoStackPhotos,
   changePhotoStacks,
@@ -86,8 +86,14 @@ export {
 } from './model/stacks';
 export {
   flushWorks,
+  type KeptWork,
   keepNewWork,
+  keepWorkThumb,
+  linkOf,
   noteEditedBy,
+  type Rewritten,
+  readKeptWork,
+  rewriteKeptDocument,
   startWorkSync,
   workPending,
   worksWritten,

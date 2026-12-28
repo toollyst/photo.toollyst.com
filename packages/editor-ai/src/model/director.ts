@@ -24,7 +24,6 @@ import {
 } from '@photo/director-tools';
 import {
   actionFromHistory,
-  applyPresetTo,
   autoSync,
   broaderOf,
   changeAction,
@@ -36,6 +35,8 @@ import {
   developPresets,
   dictionaryFor,
   duplicatePhoto,
+  type Edits,
+  editsOf,
   exportPresets,
   findLensProfiles,
   findLevel,
@@ -78,6 +79,8 @@ import {
   openSvg,
   openVideo,
   openWork,
+  type PasteHow,
+  pasteEdits,
   peopleByPhoto,
   photoCollections,
   photoDocument,
@@ -88,6 +91,7 @@ import {
   photoSnapshots,
   photoStacks,
   playActionOn,
+  presetEdits,
   profileProblemText,
   proposedDocument,
   readForCulling,
@@ -107,7 +111,7 @@ import {
   startRecording,
   stopRecording,
   svgAssets,
-  syncWorkSettings,
+  tellPasted,
   usePhotoStore,
   useProposalStore,
   variableFontAxes,
@@ -220,6 +224,19 @@ const lookFor = (context: ToolContext, photoId: string): LookFor => ({
     ? {}
     : { draft: proposedDocument(photoId)?.document }),
 });
+
+/** Puts edits on works that aren't open, as a person would in the edits' dialog. */
+async function putOnWorks(
+  edits: Edits,
+  ids: readonly string[],
+  parts: PasteHow['parts'],
+  amount: number,
+  said: (count: number) => { title: string; description: string },
+) {
+  const done = await pasteEdits(edits, ids, { parts, amount, light: null });
+  if (done.changed.length) tellPasted(done, said(done.changed.length));
+  return { changed: done.changed, missing: done.failed };
+}
 
 /** What the window gives the document provider: the open photos and the proposal state. */
 const documentDeps: DocumentDeps = {
@@ -483,29 +500,22 @@ const documentDeps: DocumentDeps = {
     }
     return done;
   },
-  // Settings synced into works that aren't open change their saved
-  // settings at once (no undo), so the person is told.
+  // Settings put on works that aren't open change what is kept of them at
+  // once, so the person is told, with an Undo.
   async syncWorks(context, fromId, workIds, parts) {
-    const done = await syncWorkSettings(fromId, workIds, parts);
-    if (done.changed.length) {
-      toast.add({
-        title: `${context.caller.client.name} synced settings into ${done.changed.length === 1 ? 'a work' : `${done.changed.length} works`} in Recent`,
-        description: `From ${shortenMiddle(usePhotoStore.getState().photos[fromId]?.name ?? '')}.`,
-      });
-    }
-    return done;
+    const edits = await editsOf(fromId);
+    if (!edits) throw new Error(`There is no photo ${fromId}.`);
+    return putOnWorks(edits, workIds, parts, 100, (count) => ({
+      title: `${context.caller.client.name} synced settings into ${count === 1 ? 'a work' : `${count} works`} in Recent`,
+      description: `From ${shortenMiddle(edits.name)}.`,
+    }));
   },
-  // A preset put on works that aren't open changes their saved settings
-  // at once (no undo), so the person is told.
   async presetWorks(context, preset, workIds, amount) {
-    const done = await applyPresetTo(preset, workIds, amount);
-    if (done.changed.length) {
-      toast.add({
-        title: `${context.caller.client.name} put a preset on ${done.changed.length === 1 ? 'a work' : `${done.changed.length} works`} in Recent`,
-        description: shortenMiddle(preset.preset.name),
-      });
-    }
-    return done;
+    const { name, parts } = preset.preset;
+    return putOnWorks(presetEdits(preset), workIds, parts, amount, (count) => ({
+      title: `${context.caller.client.name} put a preset on ${count === 1 ? 'a work' : `${count} works`} in Recent`,
+      description: shortenMiddle(name),
+    }));
   },
   developPresets,
   developPreset,
@@ -653,7 +663,7 @@ const documentDeps: DocumentDeps = {
         : `${context.caller.client.name} turned off auto sync`,
       ...(sync
         ? {
-            description: `Changes to ${shortenMiddle(usePhotoStore.getState().photos[sync.from]?.name ?? '')} are made on the other photos too.`,
+            description: `Changes to ${shortenMiddle(usePhotoStore.getState().photos[sync.from ?? '']?.name ?? '')} are made on the other photos too.`,
           }
         : {}),
     });

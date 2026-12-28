@@ -69,3 +69,21 @@ export function forgetAssets(ids: Iterable<string>) {
     renderEngine.asset(id, null);
   }
 }
+
+/** What draws an asset of no open photo now: how many each. */
+const holds = new Map<string, number>();
+
+/** Keeps assets for something that isn't an open photo (a work drawn apart) until the function it gives is called: then `letAssetsGo`. */
+export function holdAssets(ids: Iterable<string>): () => void {
+  const held = [...ids];
+  for (const id of held) holds.set(id, (holds.get(id) ?? 0) + 1);
+  return () => {
+    for (const id of held.splice(0)) {
+      const left = (holds.get(id) ?? 1) - 1;
+      if (left) holds.set(id, left);
+      else holds.delete(id);
+    }
+  };
+}
+
+export const isAssetHeld = (id: string) => holds.has(id);

@@ -33,6 +33,7 @@ export const history: Messages = {
   'Rename {name}': '{name} 이름 바꾸기',
   'Show {name}': '{name} 보이기',
   'Sync settings from {name}': '{name}의 설정 동기화',
+  'Paste edits from {name}': '{name}의 편집 붙여넣기',
   'Ungroup {name}': '{name} 묶음 풀기',
   'Unlock {name}': '{name} 잠금 해제',
 

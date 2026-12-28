@@ -24,7 +24,7 @@ import {
   isDecodedHere,
   readPhotoFile,
 } from '../../../features/open-photo';
-import { isHeic, isRaw, releaseImageAsset } from '../../../shared/lib/image';
+import { isHeic, isRaw } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
 
 /*
@@ -295,28 +295,13 @@ class ImportedRawSource implements LookSource {
 async function drawnWork(id: string): Promise<LookSource> {
   const found = await closedPhoto(id);
   if (!found) throw new LookError('missing');
-  const { photo, references } = found;
-  const letGo = () => {
-    const { photos } = usePhotoStore.getState();
-    for (const each of [photo, ...references]) {
-      // One opened meanwhile is the person's: only what was made here goes.
-      if (photos[each.id]) releaseImageAsset(each.source);
-      else discardPhoto(each);
-    }
-  };
-  // What its layers read is drawn first, each after what it reads itself.
-  for (const each of references.toReversed()) {
-    if (!each.steps.length) continue;
-    void renderEngine
-      .run(each.id, jobsOf(each), { onStep: () => {}, onOutput: () => {} })
-      .catch(() => {});
-  }
+  const { photo } = found;
   return new DrawnSource(
-    id,
+    found.key,
     photo,
     photo.source,
     answersKnown(id, photo),
-    letGo,
+    found.close,
   );
 }
 

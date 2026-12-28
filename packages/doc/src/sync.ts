@@ -586,11 +586,12 @@ export function copyAll(
  */
 
 /**
- * Auto Sync's setting: changes to `from` go to `to` (every other open photo
- * when left out), of the parts given (every part but layers when left out).
+ * Auto Sync's setting: changes to `from` (null: to any of them) go to `to`
+ * (every other open photo when left out), of the parts given (every part but
+ * layers when left out).
  */
 export type AutoSync = {
-  from: string;
+  from: string | null;
   to?: string[];
   parts?: SyncPart[];
 };

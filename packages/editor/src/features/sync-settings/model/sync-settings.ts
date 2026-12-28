@@ -5,7 +5,7 @@ import { usePhotoStore } from '../../../entities/photo';
 /*
  * Sync Settings, as Lightroom's: chosen parts of one photo's settings (white
  * balance and tone, say, never the crop) onto other open photos, each as
- * its own undo. No screen offers it yet.
+ * its own undo.
  */
 
 /**

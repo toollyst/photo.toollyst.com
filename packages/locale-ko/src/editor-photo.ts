@@ -343,4 +343,66 @@ export const editorPhoto: Messages = {
   'No clear horizon was found, so the photo is as it was. Draw a line along something level instead.':
     '뚜렷한 수평선을 찾지 못해 그대로 두었습니다. 수평이어야 할 것을 따라 선을 그으세요.',
   'The photo is level already.': '이미 수평입니다.',
+  // One photo's edits put on many
+  'Copy edits': '편집 복사',
+  'Paste edits': '편집 붙여넣기',
+  'Paste edits…': '편집 붙여넣기…',
+  'Paste its edits on the others…': '이 편집을 나머지 사진에…',
+  'Change all open photos together': '열린 사진 모두 함께 바꾸기',
+  'What changes together': '함께 바뀌는 것',
+  'Changes go to all {count} photos': '사진 {count}장을 함께 바꾸는 중',
+  'The crop, retouching and layers stay each photo’s own.':
+    '자르기, 리터치, 레이어는 사진마다 그대로입니다.',
+  'Profile and black & white': '프로필과 흑백',
+  'Texture, clarity, saturation': '텍스처, 부분 대비, 채도',
+  'Sharpening and noise': '선명도와 노이즈',
+  'Local adjustments': '부분 보정',
+  Retouching: '리터치',
+  'Crop and straighten': '자르기와 수평',
+  'Size and canvas': '크기와 캔버스',
+  'Export settings': '내보내기 설정',
+  'What is on an area of its own pixels stays with the copied photo.':
+    '복사한 사진의 픽셀로 고른 영역에 한 것은 그 사진에 남습니다.',
+  'What was done to faces stays with the copied photo.':
+    '얼굴에 한 것은 복사한 사진에 남습니다.',
+  'What takes from another photo stays with the copied photo.':
+    '다른 사진에서 가져온 것은 복사한 사진에 남습니다.',
+  'There are no edits to copy': '복사할 편집이 없습니다',
+  'The photo couldn’t be read': '사진을 읽지 못했습니다',
+  'Edits copied: {name}': '편집을 복사했습니다: {name}',
+  'Couldn’t save the preset': '사전 설정을 저장하지 못했습니다',
+  'There is a preset by that name already.':
+    '같은 이름의 사전 설정이 있습니다.',
+  'A preset keeps none of these parts.':
+    '고른 것 가운데 사전 설정으로 둘 수 있는 것이 없습니다.',
+  '{name} is deleted': '{name}: 지웠습니다',
+  'Preset name': '사전 설정 이름',
+  'Keep as a preset…': '사전 설정으로 두기…',
+  'Pasting edits…': '편집을 붙여넣는 중…',
+  '1 photo couldn’t be read.': '사진 1장을 읽지 못했습니다.',
+  '{count} photos couldn’t be read.': '사진 {count}장을 읽지 못했습니다.',
+  'No photo changed': '바뀐 사진이 없습니다',
+  'Edits pasted on 1 photo': '사진 1장에 편집을 붙여넣었습니다',
+  'Edits pasted on {count} photos': '사진 {count}장에 편집을 붙여넣었습니다',
+  '1 photo is as it was': '사진 1장을 되돌렸습니다',
+  '{count} photos are as they were': '사진 {count}장을 되돌렸습니다',
+  '1 was changed since, and stays.': '그 뒤에 바뀐 1장은 그대로 둡니다.',
+  '{count} were changed since, and stay.':
+    '그 뒤에 바뀐 {count}장은 그대로 둡니다.',
+  '{name}: hold to see it before': '{name}: 누르고 있으면 붙이기 전',
+  'Couldn’t be read': '읽지 못함',
+  '{shown} of the {count} photos, as they will be. Hold one to see it before.':
+    '{count}장 가운데 {shown}장에 붙인 모습입니다. 누르고 있으면 전이 보입니다.',
+  'The photos as they will be. Hold one to see it before.':
+    '사진에 붙인 모습입니다. 누르고 있으면 전이 보입니다.',
+  'Nothing to paste yet. Choose Copy edits on a photo you have edited, then paste them here.':
+    '아직 붙여넣을 것이 없습니다. 편집한 사진에서 “편집 복사”를 고른 다음 여기에 붙여넣으세요.',
+  'Copied edits': '복사한 편집',
+  'What goes': '붙여넣을 것',
+  'Same brightness in each photo': '밝기를 사진마다 맞추기',
+  'Each photo’s exposure is set by how bright it comes out, not by the same number.':
+    '노출의 숫자가 아니라 사진이 나오는 밝기를 같게 맞춥니다.',
+  'Paste on 1 photo': '1장에 붙여넣기',
+  'Paste on {count} photos': '{count}장에 붙여넣기',
+  'More for {name}': '{name} 더 보기',
 };

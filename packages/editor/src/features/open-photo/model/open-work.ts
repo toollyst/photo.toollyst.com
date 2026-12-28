@@ -1,12 +1,14 @@
 import {
   answerKeys,
+  documentAssets,
+  jobsOf,
   layersDigest,
   photosHeld,
   photosRead,
   readDocument,
   type SavedDocument,
 } from '@photo/doc';
-import type { Size } from '@photo/engine';
+import { renderEngine, type Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
@@ -16,7 +18,10 @@ import {
   assetBlob,
   assetOrigin,
   createPhoto,
+  discardPhoto,
+  holdAssets,
   isProjectFile,
+  letAssetsGo,
   openWithAnswers,
   type Photo,
   type PhotoOrigin,
@@ -405,18 +410,108 @@ async function referencesOf(id: string): Promise<Photo[]> {
   return references;
 }
 
+type Closed = { photo: Photo; close: () => void };
+
+/** A work's photo and those its layers read, made for whoever draws it apart. */
+async function madeClosed(id: string): Promise<Closed | null> {
+  // Its pixels are its own until it is let go of: another may be drawn with
+  // the same, and be done sooner.
+  const own = await readWorkDocument(id)
+    .then((kept) => documentAssets(readDocument(kept)))
+    .catch(() => []);
+  const letGo = holdAssets(own);
+  const photo = await foundPhoto(id).catch((error) => {
+    letGo();
+    throw error;
+  });
+  if (!photo) {
+    letGo();
+    return null;
+  }
+  const references = await referencesOf(id).catch(() => []);
+  // Each after what it reads itself.
+  for (const each of references.toReversed()) {
+    if (!each.steps.length) continue;
+    void renderEngine
+      .run(each.id, jobsOf(each), { onStep: () => {}, onOutput: () => {} })
+      .catch(() => {});
+  }
+  return {
+    photo,
+    close() {
+      const { photos } = usePhotoStore.getState();
+      for (const each of [photo, ...references]) {
+        // One opened meanwhile is the person's: only what was made here goes.
+        if (photos[each.id]) releaseImageAsset(each.source);
+        else discardPhoto(each);
+      }
+      letGo();
+      letAssetsGo([...own, ...references.flatMap(documentAssets)]);
+    },
+  };
+}
+
+/** The works drawn apart now, each made once however many look at it. */
+const apart = new Map<string, { uses: number; made: Promise<Closed | null> }>();
+let looks = 0;
+
 /**
- * A work's photo with its layers, and the photos those read, to be drawn
- * apart: none is among the open ones, and whoever asked lets go of each
- * (`discardPhoto`). Null when its file isn't there, or would have to be
- * asked for.
+ * A work's photo with its layers, to be drawn apart: it is not among the
+ * open ones, nor are the photos its layers read, which are drawn already.
+ * `key` is what it is drawn under in the engine: its id, or a name of its own
+ * where something else draws it already. Whoever asked lets go of them
+ * (`close`). Null when its file isn't there, or would have to be asked for.
  */
 export async function closedPhoto(
   id: string,
-): Promise<{ photo: Photo; references: Photo[] } | null> {
-  const photo = await foundPhoto(id);
-  if (!photo) return null;
-  return { photo, references: await referencesOf(id).catch(() => []) };
+): Promise<(Closed & { key: string }) | null> {
+  const first = !apart.has(id);
+  const here = apart.get(id) ?? { uses: 0, made: madeClosed(id) };
+  apart.set(id, here);
+  here.uses++;
+  let isLetGo = false;
+  const letGo = () => {
+    if (isLetGo) return;
+    isLetGo = true;
+    here.uses--;
+    if (here.uses) return;
+    if (apart.get(id) === here) apart.delete(id);
+    void here.made.then(
+      (made) => made?.close(),
+      () => {},
+    );
+  };
+  try {
+    const made = await here.made;
+    if (!made) {
+      letGo();
+      return null;
+    }
+    if (first) return { photo: made.photo, key: id, close: letGo };
+    // Its layers may have changed since it was made for the other.
+    const document = readDocument(await readWorkDocument(id));
+    const assets = documentAssets(document);
+    const drop = holdAssets(assets);
+    for (const asset of assets) {
+      const blob = assetBlob(asset) ? null : await readWorkAsset(id, asset);
+      if (blob) addAsset(blob, asset);
+    }
+    const key = `apart:${id}:${++looks}`;
+    void renderEngine.open(key, made.photo.source.blob);
+    return {
+      photo: { ...made.photo, ...document },
+      key,
+      close() {
+        renderEngine.close(key);
+        drop();
+        letAssetsGo(assets);
+        letGo();
+      },
+    };
+  } catch (error) {
+    letGo();
+    throw error;
+  }
 }
 
 /** How a work opens. */

@@ -379,7 +379,6 @@ import {
 import { transformAgain } from '../../../features/transform-again';
 import {
   applyMetadataPreset,
-  applyPresetTo,
   cullLibraryPhotos,
   editCaptureTime,
   findPeopleInPhotos,
@@ -895,10 +894,9 @@ export type FeatureInputs = {
   merge: undefined;
   'copy-to-all': undefined;
   'sync-settings': { parts: SyncPart[]; to?: string[] };
-  /** A preset kept from this photo (`save`), one put on photos or works (`apply`; this photo when none), or one forgotten. */
+  /** A preset kept from this photo (`save`), or one forgotten: they go on photos with `pasteEdits`. */
   'develop-presets':
     | { save: { name: string; parts?: SyncPart[]; group?: string } }
-    | { apply: { name: string; to?: string[]; amount?: number } }
     | { remove: string };
   /** The photos to match to this one; every other open photo when left out. */
   'match-exposure': { to?: string[] } | undefined;
@@ -1777,10 +1775,6 @@ const RUNNERS: Runners = {
     ),
   'develop-presets': ({ photo }, input) => {
     if ('save' in input) return saveDevelopPreset(photo.id, input.save);
-    if ('apply' in input) {
-      const { name, to, amount } = input.apply;
-      return applyPresetTo(name, to ?? [photo.id], amount);
-    }
     return removeDevelopPreset(input.remove);
   },
   'match-exposure': ({ photo }, input) =>

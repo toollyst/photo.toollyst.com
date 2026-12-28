@@ -5,7 +5,7 @@ import { create } from 'zustand';
  * Lightroom's Auto Sync, off until it is turned on: while it is, each
  * change committed to the photo `from` is carried onto the others (the
  * store, as it commits; doc's `carriedChanges`). For this visit only: the
- * photos it names are the ones open now. No screen offers it yet.
+ * photos it names are the ones open now.
  */
 
 export const useAutoSync = create<{ sync: AutoSync | null }>(() => ({

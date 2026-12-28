@@ -1,5 +1,4 @@
 import {
-  applyDevelopPreset,
   type DevelopPreset,
   type DevelopPresetEntry,
   developPresetAssets,
@@ -12,14 +11,13 @@ import {
 
 import { assetBlob, usePhotoStore } from '../../../entities/photo';
 import { files } from '../../../shared/platform';
-import { editWorks } from './settings';
 
 /*
  * Lightroom's develop presets, the person's own: chosen parts of a photo's
- * settings kept on this device by name, put on photos open or kept in
- * Recent (those at once, without opening them: no undo). A preset keeps
- * the files its settings name (a LUT's table), so it is whole once the
- * photo it was made from has let them go. No screen offers them yet.
+ * settings kept on this device by name, put on photos by the edits' dialog
+ * (`widgets/paste-edits`). A preset keeps the files its settings name (a
+ * LUT's table), so it is whole once the photo it was made from has let them
+ * go.
  *
  * Kept in the device's file store (the platform's FileStore), as large as
  * the disk lets them be (retouching strokes, brushed masks):
@@ -154,16 +152,18 @@ export async function developPreset(
     const file = kept && (await files().read(assetPath(id)));
     if (kept && file) assets[id] = new Blob([file], { type: kept.type });
   }
-  return { preset, assets };
+  // The index has what it is called now.
+  return { preset: { ...preset, name: entry.name }, assets };
 }
 
 /**
- * Keeps a preset with the files its settings name (read from the photos'
- * assets), in place of one by that name. Throws, saying why, when it
+ * Keeps a preset with the files its settings name (found by `keep`; the open
+ * photos' own when none), in place of one by that name. Throws, saying why, when it
  * can't keep it all, and keeps the presets as they were.
  */
 export function keepDevelopPreset(
   preset: DevelopPreset,
+  keep: (asset: string) => Promise<Blob | null> = async (id) => assetBlob(id),
 ): Promise<DevelopPreset> {
   const failed = (why: string) => new Error(`Couldn’t save the preset: ${why}`);
   return inTurn(async () => {
@@ -172,7 +172,7 @@ export function keepDevelopPreset(
     const fresh: [string, Blob][] = [];
     for (const id of assets) {
       if (index.files[id]) continue;
-      const blob = ID.test(id) ? assetBlob(id) : null;
+      const blob = ID.test(id) ? await keep(id) : null;
       if (!blob) {
         throw failed(
           `the photo doesn’t have the file ${id} that a setting uses.`,
@@ -263,23 +263,25 @@ export function removeDevelopPreset(name: string): Promise<boolean> {
   });
 }
 
-/**
- * Puts a preset (or the one kept by that name) on photos (open ones, each
- * one undo) and works in Recent (at once), `amount`% of the way, with the
- * files its settings name. Which changed, and the ids that are neither.
- */
-export async function applyPresetTo(
-  presetOrName: KeptDevelopPreset | string,
-  ids: readonly string[],
-  amount = 100,
-): Promise<{ changed: string[]; missing: string[] }> {
-  const kept =
-    typeof presetOrName === 'string'
-      ? await developPreset(presetOrName)
-      : presetOrName;
-  if (!kept) throw new Error(`There is no preset named "${presetOrName}".`);
-  const { results, missing } = await editWorks(ids, (document) =>
-    applyDevelopPreset(document, kept.preset, amount, kept.assets),
-  );
-  return { changed: Object.keys(results), missing };
+/** Calls a preset otherwise; false when another is called so, or there is none by the name. */
+export function renameDevelopPreset(
+  name: string,
+  next: string,
+): Promise<boolean> {
+  return inTurn(async () => {
+    const clean = next.trim();
+    const index = await readIndex();
+    const entry = named(index.presets, name);
+    const taken = named(index.presets, clean);
+    if (!entry || !clean || (taken && taken !== entry)) return false;
+    const presets = index.presets.map((each) =>
+      each === entry ? { ...each, name: clean } : each,
+    );
+    try {
+      await files().write(INDEX, JSON.stringify({ ...index, presets }));
+    } catch (error) {
+      throw new Error(`Couldn’t change the presets: ${reason(error)}`);
+    }
+    return true;
+  });
 }

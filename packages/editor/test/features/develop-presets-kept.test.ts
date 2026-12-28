@@ -16,12 +16,15 @@ vi.mock('../../src/entities/photo/model/pipeline', () => ({
 }));
 
 const {
-  applyPresetTo,
   developPreset,
   developPresets,
   removeDevelopPreset,
+  renameDevelopPreset,
   saveDevelopPreset,
 } = await import('../../src/features/works');
+const { editsOfPreset, pasteEdits } = await import(
+  '../../src/widgets/paste-edits'
+);
 const { usePhotoStore, addAsset, assetBlob, forgetAssets } = await import(
   '../../src/entities/photo'
 );
@@ -171,10 +174,15 @@ describe('develop presets kept on the device (RT-165)', () => {
     ]);
     open('b');
     add('b', 'layer:adjust', { exposure: 10 });
-    expect(await applyPresetTo('film', ['b'])).toEqual({
-      changed: ['b'],
-      missing: [],
+    const film = await editsOfPreset('film');
+    if (!film) throw new Error('The preset is there.');
+    const { parts } = film;
+    const done = await pasteEdits(film, ['b', 'gone'], {
+      parts,
+      amount: 100,
+      light: null,
     });
+    expect(done).toMatchObject({ changed: ['b'], failed: ['gone'] });
     expect(await assetBlob(table)?.text()).toBe('float32 table');
     expect(assetBlob(table)?.type).toBe('application/octet-stream');
     expect(own('b', 'layer:lut')?.values.lut).toEqual(lut);
@@ -258,6 +266,20 @@ describe('develop presets kept on the device (RT-165)', () => {
         path.startsWith('develop-presets/presets/'),
       ),
     ).toHaveLength(1);
+  });
+
+  it('is called otherwise, unless another is called so', async () => {
+    graded('a');
+    await saveDevelopPreset('a', { name: 'Film', parts: ['color'] });
+    await saveDevelopPreset('a', { name: 'Sky', parts: ['masks'] });
+    expect(await renameDevelopPreset('Film', 'sky')).toBe(false);
+    expect(await renameDevelopPreset('film', ' FILM 2 ')).toBe(true);
+    expect((await developPresets()).map((each) => each.name)).toEqual([
+      'FILM 2',
+      'Sky',
+    ]);
+    expect((await developPreset('film 2'))?.preset.name).toBe('FILM 2');
+    expect(await developPreset('Film')).toBeNull();
   });
 
   it('keeps a retouching preset past 5 MB, still there after a reload', async () => {

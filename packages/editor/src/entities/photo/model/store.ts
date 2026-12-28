@@ -57,7 +57,7 @@ import {
 } from '../../../shared/lib/image';
 import { forgetHand } from '../../../shared/tools';
 import { share } from '../lib/share';
-import { forgetAssets, keepEditAssets } from './assets';
+import { forgetAssets, isAssetHeld, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
 import { forgetCameraData } from './camera-data';
 import { type Drag, dragOn } from './drag';
@@ -347,8 +347,12 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
   return next;
 }
 
-/** The undo entry of what Auto Sync carried from an entry. */
-const syncedKey = (key: string) => `auto-sync:${key}`;
+/** The undo entry of what Auto Sync carried from an entry of a photo's. */
+const syncedKey = (from: string, key: string) => `auto-sync:${from}:${key}`;
+
+/** The same for a change wherever it is: on the photo it was made on, and those it was carried to. */
+const changeOf = (photoId: string, { id, key }: HistoryEntry) =>
+  key?.startsWith('auto-sync:') ? key : syncedKey(photoId, key ?? id);
 
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
 
@@ -410,8 +414,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
   const commit = <Result>(
     photoId: string,
     edit: Edit<Result> | null,
-    /** Part of opening the photo (`openWith`). */
-    opening = false,
+    /** Part of opening the photo (`openWith`), or what Auto Sync carries here: it goes no further. */
+    as: 'edit' | 'opening' | 'carried' = 'edit',
   ): Result | undefined => {
     const { photos, undoStack, redoStack } = get();
     const photo = photos[photoId];
@@ -451,7 +455,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       return edit.result;
     }
     const now = Date.now();
-    if (opening) {
+    if (as === 'opening') {
       const came = keepOpened(after, updated.createdAt);
       const opened: Photo = came.length
         ? { ...updated, snapshots: came }
@@ -465,6 +469,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const drag = dragOn(photoId);
     const key = drag?.key ?? edit.key;
     const mergeAnyTime = edit.mergeAnyTime || !!drag;
+    const entryId = crypto.randomUUID();
     set((state) => {
       const history = historyOf(state, photoId);
       const last = history.undo.at(-1);
@@ -488,7 +493,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
                 ],
               }
             : withEdit(history, {
-                id: crypto.randomUUID(),
+                id: entryId,
                 label: edit.label,
                 before,
                 after,
@@ -511,18 +516,33 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             { delay: EDIT_SETTLE_MS }
           : { delay: EDIT_DELAY_MS, settle: EDIT_SETTLE_MS },
     );
-    carryOnto(photoId, photo, updated, {
-      ...edit,
-      key,
-      ...(mergeAnyTime ? { mergeAnyTime } : {}),
-    });
+    if (as === 'edit') {
+      carryOnto(photoId, photo, updated, {
+        ...edit,
+        // Undone here, it is found there by it.
+        key: key ?? entryId,
+        ...(mergeAnyTime ? { mergeAnyTime } : {}),
+      });
+    }
     return edit.result;
+  };
+
+  /**
+   * The photos Auto Sync carries a change of this one to; none when it is
+   * off, or of another photo.
+   */
+  const syncedWith = (photoId: string): string[] => {
+    const sync = autoSync();
+    if (!sync || (sync.from !== null && sync.from !== photoId)) return [];
+    return [...new Set(sync.to ?? othersOf(photoId))].filter(
+      (id) => id !== photoId,
+    );
   };
 
   /**
    * Auto Sync: what an edit of its photo changed in the settings, made on
    * the others as each one's own edit (one undo; a slider drag merges
-   * there as here). The others are never its photo, so it stops there.
+   * there as here), which goes no further.
    */
   const carryOnto = (
     photoId: string,
@@ -530,22 +550,24 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     after: Photo,
     edit: Edit<unknown>,
   ) => {
-    const sync = autoSync();
-    if (sync?.from !== photoId) return;
-    const changes = carriedChanges(before, after, sync.parts);
+    const others = syncedWith(photoId);
+    if (!others.length) return;
+    const changes = carriedChanges(before, after, autoSync()?.parts);
     if (!changes.length) return;
-    for (const id of new Set(sync.to ?? othersOf(photoId))) {
+    for (const id of others) {
       const target = get().photos[id];
-      if (id === photoId || !target) continue;
+      if (!target) continue;
       const made = carryChanges(target, changes, after.name);
       commit(
         id,
         made && {
           ...made,
-          key: edit.key === undefined ? undefined : syncedKey(edit.key),
+          key:
+            edit.key === undefined ? undefined : syncedKey(photoId, edit.key),
           mergeAnyTime: edit.mergeAnyTime,
           live: edit.live,
         },
+        'carried',
       );
     }
   };
@@ -652,6 +674,15 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     if (!entry) return null;
     const to = direction === 'undo' ? history.undo.at(-2)?.id : entry.id;
     walk(photoId, goneTo(history, to ?? null));
+    // The same change on the others goes, or comes back, with it: one Undo.
+    const change = changeOf(photoId, entry);
+    for (const id of syncedWith(photoId)) {
+      const theirs = historyOf(get(), id);
+      const last = theirs[direction].at(-1);
+      if (!last || changeOf(id, last) !== change) continue;
+      const there = direction === 'undo' ? theirs.undo.at(-2)?.id : last.id;
+      walk(id, goneTo(theirs, there ?? null));
+    }
     return entry.label;
   };
 
@@ -717,7 +748,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     openWith: (photoId, make) => {
       const photo = get().photos[photoId];
       return photo
-        ? commit(photoId, make(photo, othersOf(photoId)), true)
+        ? commit(photoId, make(photo, othersOf(photoId)), 'opening')
         : undefined;
     },
 
@@ -776,13 +807,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           historyCut: omit(state.historyCut, photoId),
         };
       });
+      // The last one left has none to go with.
+      if (get().tabs.length < 2) setAutoSync(null);
       // Its assets go, unless another photo uses them too (a copy of it).
-      if (used.size) {
-        for (const other of get().order) {
-          for (const id of photoAssets(get(), other)) used.delete(id);
-        }
-        forgetAssets(used);
-      }
+      letAssetsGo(used);
       // Photos that combined this one redraw without it.
       for (const other of Object.values(get().photos)) {
         if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);
@@ -990,7 +1018,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     takeBack: (drag) => {
       for (const id of Object.keys(get().undoStack)) {
         if (id === drag.photoId) takeBackOn(id, drag.key, drag);
-        else takeBackOn(id, syncedKey(drag.key), null);
+        else takeBackOn(id, syncedKey(drag.photoId, drag.key), null);
       }
     },
 
@@ -1136,3 +1164,14 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       }),
   };
 });
+
+/** Lets assets go that no open photo uses, and nothing holds. */
+export function letAssetsGo(ids: Iterable<string>) {
+  const left = new Set([...ids].filter((id) => !isAssetHeld(id)));
+  if (!left.size) return;
+  const state = usePhotoStore.getState();
+  for (const photoId of state.order) {
+    for (const id of photoAssets(state, photoId)) left.delete(id);
+  }
+  forgetAssets(left);
+}

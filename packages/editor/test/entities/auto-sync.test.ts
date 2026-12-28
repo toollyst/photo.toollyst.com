@@ -9,7 +9,9 @@ vi.mock('../../src/entities/photo/model/pipeline', () => ({
 
 const { runFeature } = await import('../../src/widgets/features');
 const { usePhotoStore } = await import('../../src/entities/photo/model/store');
-const { autoSync } = await import('../../src/entities/photo/model/auto-sync');
+const { autoSync, setAutoSync } = await import(
+  '../../src/entities/photo/model/auto-sync'
+);
 
 const photo = (id: string) => ({
   id,
@@ -75,9 +77,59 @@ describe('auto sync', () => {
     expect(adjustOf('b')?.values.contrast).toBe(30);
   });
 
-  it('turns off when its photo closes', () => {
+  it('from any of them goes to the others, and Undo and Redo take all along', () => {
+    setAutoSync({ from: null });
+    drag('c', 'exposure', 0);
+    drag('c', 'temperature', 25);
+    drag('b', 'temperature', -10);
+    expect(adjustOf('lead')?.values.temperature).toBe(-10);
+    expect(adjustOf('c')?.values.temperature).toBe(-10);
+    const [lead, b] = ['lead', 'b'].map((id) => store().undoStack[id]?.length);
+    store().undo('b');
+    expect(adjustOf('b')?.values.temperature).toBe(25);
+    expect(adjustOf('lead')?.values.temperature).toBe(25);
+    expect(adjustOf('c')?.values.temperature).toBe(25);
+    expect(store().undoStack.lead).toHaveLength((lead ?? 0) - 1);
+    expect(store().undoStack.b).toHaveLength((b ?? 0) - 1);
+    store().redo('b');
+    for (const id of ['lead', 'b', 'c']) {
+      expect(adjustOf(id)?.values.temperature).toBe(-10);
+    }
+    // From one it was carried to as well.
+    store().undo('c');
+    expect(adjustOf('b')?.values.temperature).toBe(25);
+    expect(adjustOf('lead')?.values.temperature).toBe(25);
+    store().redo('lead');
+    expect(adjustOf('b')?.values.temperature).toBe(-10);
+    expect(adjustOf('c')?.values.temperature).toBe(-10);
+    // Something of its own done there since stays.
+    setAutoSync(null);
+    drag('c', 'contrast', 44);
+    setAutoSync({ from: null });
+    store().undo('b');
+    expect(adjustOf('lead')?.values.temperature).toBe(25);
+    expect(adjustOf('c')?.values).toMatchObject({
+      temperature: -10,
+      contrast: 44,
+    });
+    setAutoSync(null);
+  });
+
+  it('carries only the parts it is on for', () => {
+    setAutoSync({ from: null, parts: ['tone'] });
+    drag('c', 'contrast', -7);
+    drag('c', 'temperature', 77);
+    expect(adjustOf('b')?.values.contrast).toBe(-7);
+    expect(adjustOf('b')?.values.temperature).not.toBe(77);
+    setAutoSync(null);
+  });
+
+  it('turns off when its photo closes, or all but one', () => {
     runFeature('lead', 'auto-sync', { on: true });
     store().removePhoto('lead');
+    expect(autoSync()).toBeNull();
+    setAutoSync({ from: null });
+    store().removePhoto('c');
     expect(autoSync()).toBeNull();
   });
 });
