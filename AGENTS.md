@@ -193,7 +193,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
   - [selection.md](docs/features/selection.md): 영역 선택, AI 마스크, 저장한 선택(알파 채널), 레이어 구성, 변수와 데이터 세트, 채널 계산
   - [photo.md](docs/features/photo.md): 리터치 레이어, 조정 레이어, SVG 필터·필터·응용 광각·렌즈 교정, 세부, 효과, 매팅, 적목 현상, Camera RAW, 화이트 밸런스 스포이트, 카메라 보정, 프로필, 색 맞추기, 합성 마무리, 색 관리, 이미지 적용, 사진 합치기·파노라마·자동 정렬·혼합
   - [models.md](docs/features/models.md): 얼굴·몸 다듬기, 누끼(cutout), 제품 사진(framing), 업스케일, 노이즈 제거, 색 입히기
-  - [automation.md](docs/features/automation.md): 액션과 일괄 처리, 여러 장 맞추기(노출·자동 동기화·Auto·현상 사전 설정)
+  - [automation.md](docs/features/automation.md): 액션과 일괄 처리, 여러 장 맞추기(노출·자동 동기화·Auto·현상 사전 설정), 편집 붙여넣기(한 장의 편집을 여러 장에: 홈·편집기·에이전트가 `widgets/paste-edits` 하나)
   - [motion.md](docs/features/motion.md): 프레임 애니메이션, 비디오 타임라인, 비디오 클립, 오디오, 클립 속도, 전환
 
 새 능력을 추가하는 순서:
