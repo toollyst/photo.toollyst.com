@@ -71,3 +71,8 @@
   ```
 
   끝나면 `~/photo-s22/s32-speed.txt`를 대화에 올립니다. 앱에서는 ⇧⌘X 다음 얼굴 도구를 눌러 인물 사진의 턱과 눈을 끌어 보고, 손을 바로 따라오지 않거나 곁의 배경이 휘면 말해 주세요.
+- **수천 장을 훑고 가져오는 속도를 실제 Mac에서 한 번 재기**(S-40, 급하지 않음): 바로 위의 것에 이어서 붙여 넣습니다. 이 Linux에서 2분쯤 걸렸습니다(실제 Mac에서는 재 보지 못함).
+
+  ```bash
+  cd ~/photo-s22 && git pull && BENCH=1 WORKERS=1 caffeinate -dims bash scripts/e2e-web.sh bench/library --project=bench --reporter=line | tee s40-speed.txt
+  ```
