@@ -208,13 +208,22 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 
 사진과 얹은 그림을 손으로 옮기고 굽힙니다. 엔진의 셈은 [layers.md](layers.md)의 "뒤집기·기울이기·원근·워프·픽셀 유동화"에 있습니다. 코드는 `packages/editor-beginner/src/features/reshape-tools`(유동화·핀·평면)와 `features/bend-tools`(휘기·원근)입니다.
 
-- **도구 셋이 한 묶음**(`group: 'reshape'`): 유동화(⇧⌘X), 핀, 평면. 무엇에 걸리는지는 리터치 도구와 같은 한 줄(`RetouchAimLine`)이 말하고, 이어 하면 레이어 하나에 Undo는 하나씩입니다. 레이어를 목록에서 고르면 값 위의 단추가 그 도구를 다시 쥐여 줍니다(`reshapePart`).
+- **도구 다섯이 한 묶음**(`group: 'reshape'`): 유동화(⇧⌘X), 얼굴, 몸(아래의 "얼굴과 몸"), 핀, 평면. 무엇에 걸리는지는 리터치 도구와 같은 한 줄(`RetouchAimLine`)이 말하고, 이어 하면 레이어 하나에 Undo는 하나씩입니다. 레이어를 목록에서 고르면 값 위의 단추가 그 도구를 다시 쥐여 줍니다(`reshapePart`).
 - **유동화**: 밀기, 되돌리기, 매끈하게, 돌리기, 오므리기, 부풀리기, 옆으로 밀기, 지키기. ⌥는 되돌리기나 반대쪽(`modeNow`), X는 되돌리기. 돌리기·오므리기·부풀리기·되돌리기·매끈하게는 누르고 있으면 이어집니다. 크기는 셋이 함께, 무르기와 세기는 붓마다. 지킨 곳은 마스크를 덮는 색으로 보이고 뒤집거나 모두 풉니다. "얼마나"와 가장자리 붙들기는 레이어의 값이고, "모두 되돌리기"는 레이어를 뺍니다. 고른 곳 안에서만은 리터치 붓과 같은 스위치(`shared/model/inside.ts`).
 - **핀**: 누르면 꽂고(지금 보이는 자리를 붙듦) 끌면 굽습니다. 고른 핀의 고리가 그 둘레를 돌립니다(이웃 핀까지의 0.4만큼, `roundOfPin`). 방향키, `[` `]`, ⌫.
 - **평면**: "놓기"에서 벽마다 끌어 만들고(다른 평면의 변 36px 안이면 그 변을 함께 씀, `drawnPlane`) "옮기기"에서 모서리를 끕니다. 놓는 동안 사진은 옮기기 전으로 보입니다. 변을 잠그는 기능은 두지 않습니다(특허, `docs/build/05-release.md`의 R-14).
 - **휘기와 원근**: 얹은 그림이나 여러 것이 든 레이어를 고르면 값 아래에 단추 둘(`BendButtons`). 휘기는 모양 열다섯의 작은 그림과 굽힘·가로·세로, 직접은 격자의 점과 그 사이를 끕니다. 원근은 네 모서리를 ⌘ 없이, 손가락으로도 끕니다. 점 여럿을 골라 상자로 옮기는 것은 없습니다(특허).
 - **끄는 동안의 그림**(`widgets/beginner-stage`의 `BentOver`): 도구는 지금 사진이 무엇으로 굽어 있는지를 `setBending`(`shared/model/bending.ts`)으로 말하기만 합니다. 굽지 않은 사진을 준비하고(`lib/use-still.ts`), 워커에 묻고, 무대 위에 얹는 것(`lib/bent-screen.ts`)은 무대가 합니다. 놓은 뒤에는 `layBend`가 사진이 그려질 때까지 그대로 둡니다. 사진을 옮기는 새 도구는 `setBending`과 `byHand`만 부르면 됩니다.
 - **붓의 공용 부품**: 화면 위의 붓(`shared/ui/photo-surface.tsx`·`brush-ring.tsx`), 획(`shared/lib/hand-stroke.ts`·`follow-stroke.ts`), 겨눔(`shared/model/aim.ts`), 펜(`shared/model/pen.ts`), 묶음의 도구 단추(`shared/ui/tool-switch.tsx`)는 리터치 도구와 함께 씁니다.
+
+## 얼굴과 몸(S-32)
+
+묶음 "모양 바꾸기"의 도구 둘입니다(`features/reshape-tools`의 `model/people.ts`, `ui/people-stage.tsx`·`people-options.tsx`). 셈은 [models.md](models.md)에 있습니다.
+
+- **찾기와 고르기**: 도구를 쥐면 그 그림(레이어가 얹히는 사진)에서 한 번 찾습니다. 하나면 바로 골라지고, 여럿이면 사진 위의 테나 옵션의 단추로 고릅니다. 이미 있는 레이어를 골랐으면 그 얼굴부터입니다. 모델이 없으면 그 자리에서 묻고, 못 찾으면 까닭과 유동화를 냅니다.
+- **손잡이**: 엔진이 줍니다(`layers/face/handles.ts`·`layers/body/handles.ts`: 자리, 어느 값이 어느 쪽으로 가는지). 끈 점은 값의 끝까지 손을 따르고(`draggedTo`), 화면에서 22 px(손가락은 44)보다 가까우면 지금 부위의 것을 먼저 남깁니다(`apartOnScreen`). 방향키는 1, ⇧는 10.
+- **레이어**: 얼굴마다, 몸마다 하나이고 이어 고치면 같은 레이어, 끌기마다 Undo 하나입니다. 끄는 동안은 무대가 굽혀 보이고(`setBending`의 `person`이 있으면 그 사람만), 놓으면 사진에 들어갑니다. 피부는 사진이 바로 그립니다.
+- **시험**: `reshape-people`(폰·태블릿 `reshape-people-finger.ts`), `red-eye`(`red-eye-finger.ts`), 엔진의 `engine/apart`·`faces`·`body`·`skin`. 사람을 그리는 대역은 `test-e2e/people.ts`·`red-eyes.ts`.
 
 ## 추가 시트(S-02)
 
