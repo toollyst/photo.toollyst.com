@@ -3,6 +3,7 @@
 import {
   AREA_KEYS,
   askExport,
+  askPages,
   askPaste,
   behindModal,
   copyEdits,
@@ -129,6 +130,11 @@ export function useEditorKeys(photoId: string) {
       if (command === EDITS_KEYS.export.id && !behindModal()) {
         event.preventDefault();
         askExport([photoId]);
+        return;
+      }
+      if (command === EDITS_KEYS.pages.id && !behindModal()) {
+        event.preventDefault();
+        askPages([photoId]);
         return;
       }
       const feature = AREA_FEATURES.get(command ?? '');

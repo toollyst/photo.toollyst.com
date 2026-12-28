@@ -474,7 +474,9 @@ export {
   useNewCanvasStore,
 } from './features/open-photo';
 export {
+  beforeAfterPhotos,
   bookPhotos,
+  downloadBeforeAfter,
   downloadBook,
   downloadPrint,
   downloadSlideshow,
@@ -804,7 +806,7 @@ export {
 export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
 // Photos made into files with settings.
-export { askExport, exportAgain } from './widgets/export-photos';
+export { askExport, askPages, exportAgain } from './widgets/export-photos';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {
   type FeatureId,

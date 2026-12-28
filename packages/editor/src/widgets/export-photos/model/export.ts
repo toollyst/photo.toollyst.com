@@ -60,7 +60,7 @@ export const folderName = (name: string) =>
     .slice(0, 80) || 'Export';
 
 /** What a photo is called, open or not. */
-const nameOf = (id: string) =>
+export const nameOf = (id: string) =>
   usePhotoStore.getState().photos[id]?.name ??
   useWorksStore.getState().works?.find((work) => work.id === id)?.name ??
   '';

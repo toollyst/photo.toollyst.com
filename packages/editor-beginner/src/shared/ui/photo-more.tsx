@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  askPages,
   askPaste,
   askPlay,
   changeTogether,
@@ -32,6 +33,7 @@ import {
   ImagesIcon,
   Link2Icon,
   ListVideoIcon,
+  PrinterIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -87,6 +89,12 @@ export function PhotoMore({ photoId }: { photoId: string }) {
       label: t('Play an action…'),
       icon: ListVideoIcon,
       run: () => askPlay([photoId]),
+    },
+    {
+      label: t('Print, book, slideshow…'),
+      icon: PrinterIcon,
+      command: EDITS_KEYS.pages,
+      run: () => askPages([photoId]),
     },
     // What is being recorded is ended over the photo.
     ...(recording

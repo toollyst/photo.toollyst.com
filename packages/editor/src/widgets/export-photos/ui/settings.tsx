@@ -1,27 +1,32 @@
 'use client';
 
 import {
-  type Anchor,
   DEFAULT_WATERMARK,
   type ExportSettings,
   SCREEN_SCALE_SETS,
   type ScreenScale,
   type Watermark,
 } from '@photo/doc';
-import { ANCHOR_OPTIONS, sameData } from '@photo/engine';
+import { sameData } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import { Input } from '@photo/ui/components/input';
 import { toast } from '@photo/ui/components/toast';
-import { useId, useRef } from 'react';
 
 import { logoOfFile } from '../../../features/download-image';
-import { ColorControl } from '../../../features/step-form';
 import { msg, translate, useT } from '../../../shared/i18n';
 import { pickFiles } from '../../../shared/lib/pick-files';
-import { cn } from '../../../shared/lib/utils';
 import { Section } from '../../../shared/ui/split-dialog';
 import { isLossy } from '../lib/words';
-import { ChoiceRow, NumberRow, Row, SliderRow, SwitchRow } from './rows';
+import {
+  AnchorGrid,
+  ChoiceRow,
+  ColorRow,
+  NumberRow,
+  Row,
+  SliderRow,
+  SwitchRow,
+  TokenField,
+} from './rows';
 
 type Change = (change: Partial<ExportSettings>) => void;
 type Part = { settings: ExportSettings; onChange: Change };
@@ -349,58 +354,16 @@ function SharpenPart({ settings, onChange }: Part) {
   );
 }
 
-const TOKENS = [
-  { token: '{name}', label: msg('Name') },
-  { token: '{n:3}', label: msg('Number') },
-  { token: '{taken}', label: msg('Date taken') },
-  { token: '{date}', label: msg('Today') },
-  { token: '{title}', label: msg('Title') },
-  { token: '{camera}', label: msg('Camera') },
-] as const;
-
 function NamePart({ settings, onChange }: Part) {
   const t = useT();
   const { naming } = settings;
-  const ref = useRef<HTMLInputElement>(null);
-  const add = (token: string) => {
-    const input = ref.current;
-    const { template } = naming;
-    const from = input?.selectionStart ?? template.length;
-    const to = input?.selectionEnd ?? from;
-    onChange({
-      naming: {
-        ...naming,
-        template: `${template.slice(0, from)}${token}${template.slice(to)}`,
-      },
-    });
-  };
   return (
     <Section title={t('File names')}>
-      <Input
-        ref={ref}
-        aria-label={t('File names')}
+      <TokenField
+        label={t('File names')}
         value={naming.template}
-        onChange={(event) =>
-          onChange({ naming: { ...naming, template: event.target.value } })
-        }
-        className="h-8 font-mono text-xs pointer-coarse:h-11"
+        onChange={(template) => onChange({ naming: { ...naming, template } })}
       />
-      <div className="flex flex-wrap gap-1.5">
-        {TOKENS.map(({ token, label }) => (
-          <Button
-            key={token}
-            type="button"
-            variant="outline"
-            size="sm"
-            // The place in the words stays where it is.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => add(token)}
-            className="h-7 px-2.5 text-xs pointer-coarse:h-11"
-          >
-            {t(label)}
-          </Button>
-        ))}
-      </div>
       {/\{n(:\d+)?\}/.test(naming.template) ? (
         <NumberRow
           label={t('Numbers from')}
@@ -420,43 +383,8 @@ const MARKS = [
   { value: 'picture', label: msg('Picture') },
 ] as const;
 
-/** Where on the photo a watermark is, of nine places. */
-function AnchorGrid({
-  value,
-  onChange,
-}: {
-  value: Anchor;
-  onChange: (value: Anchor) => void;
-}) {
-  const t = useT();
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t('Position')}
-      className="grid w-24 grid-cols-3 gap-1 rounded-lg bg-muted p-1.5 pointer-coarse:w-40"
-    >
-      {ANCHOR_OPTIONS.map((option) => (
-        // biome-ignore lint/a11y/useSemanticElements: nine places in their places, each a press
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          aria-label={t(option.label)}
-          onClick={() => onChange(option.value as Anchor)}
-          className={cn(
-            'h-4.5 rounded-sm bg-background outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:h-11',
-            option.value === value && 'bg-primary hover:bg-primary',
-          )}
-        />
-      ))}
-    </div>
-  );
-}
-
 function WatermarkPart({ settings, onChange }: Part) {
   const t = useT();
-  const id = useId();
   const mark = settings.watermark;
   const kind = !mark ? 'none' : mark.logo || mark.picture ? 'picture' : 'text';
   const change = (next: Partial<Watermark>) =>
@@ -513,14 +441,11 @@ function WatermarkPart({ settings, onChange }: Part) {
               onChange={(event) => change({ text: event.target.value })}
               className="h-8 pointer-coarse:h-11"
             />
-            <Row label={t('Color')}>
-              <ColorControl
-                id={`${id}-color`}
-                spec={{ label: 'Color', alpha: false }}
-                value={mark.color}
-                onChange={(color) => change({ color })}
-              />
-            </Row>
+            <ColorRow
+              label={t('Color')}
+              value={mark.color}
+              onChange={(color) => change({ color })}
+            />
             <SwitchRow
               label={t('Shadow')}
               checked={mark.shadow}

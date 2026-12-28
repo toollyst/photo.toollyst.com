@@ -3,6 +3,7 @@
 import { COLOR_LABELS, isSmart } from '@photo/doc';
 import {
   askExport,
+  askPages,
   askPaste,
   askPlay,
   cn,
@@ -122,6 +123,9 @@ export function PhotoMenuItems({
       </Item>
       <Item onClick={() => askExport(ids)}>
         {line(t('Export…'), LIBRARY_KEYS.export.id)}
+      </Item>
+      <Item onClick={() => askPages(ids)}>
+        {line(t('Print, book, slideshow…'), LIBRARY_KEYS.pages.id)}
       </Item>
       <Separator />
       <Sub>

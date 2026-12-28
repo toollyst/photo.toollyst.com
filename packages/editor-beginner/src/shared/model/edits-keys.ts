@@ -13,4 +13,9 @@ export const EDITS_KEYS = {
     what: msg('Export with settings…'),
     keys: ['shift+mod+e'],
   },
+  pages: {
+    id: 'edits.pages',
+    what: msg('Print, book, slideshow…'),
+    keys: ['mod+p'],
+  },
 } as const satisfies Record<string, KeyCommand>;

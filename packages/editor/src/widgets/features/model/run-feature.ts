@@ -109,6 +109,7 @@ import {
   maskShape,
   modifyMask,
   moveGuide,
+  normalizeBeforeAfter,
   normalizeBookSettings,
   normalizeExportSettings,
   normalizePrintSettings,
@@ -360,6 +361,7 @@ import {
 } from '../../../features/libraries';
 import { developRawPhoto, openFont } from '../../../features/open-photo';
 import {
+  downloadBeforeAfter,
   downloadBook,
   downloadPrint,
   downloadSlideshow,
@@ -924,6 +926,7 @@ export type FeatureInputs = {
     | undefined;
   book: { photos?: string[]; settings?: unknown } | undefined;
   'web-gallery': { photos?: string[]; settings?: unknown } | undefined;
+  'before-after': { photos?: string[]; settings?: unknown } | undefined;
 };
 
 /**
@@ -1803,6 +1806,11 @@ const RUNNERS: Runners = {
     downloadGallery(
       input?.photos ?? usePhotoStore.getState().order,
       normalizeWebGallerySettings(input?.settings),
+    ),
+  'before-after': (_context, input) =>
+    downloadBeforeAfter(
+      input?.photos ?? usePhotoStore.getState().order,
+      normalizeBeforeAfter(input?.settings),
     ),
   slideshow: (_context, input) => {
     const base = SLIDESHOW_TEMPLATES.find(

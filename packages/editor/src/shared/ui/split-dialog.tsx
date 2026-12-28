@@ -75,18 +75,24 @@ export function SplitDialog({
 export function SplitScreen({
   title,
   description,
+  head,
   photos,
   children,
   submit,
+  other,
   onClose,
 }: {
   title: string;
   description: ReactNode;
+  /** What is chosen of all of it, over both sides. */
+  head?: ReactNode;
   /** The photos; none where there is nothing to show. */
   photos: ReactNode;
   children: ReactNode;
   /** What does it; none where there is nothing to do it on. */
   submit: { label: string; run: (() => void) | null } | null;
+  /** Another thing it can do, beside that. */
+  other?: { label: string; run: (() => void) | null };
   onClose: () => void;
 }) {
   const t = useT();
@@ -108,6 +114,7 @@ export function SplitScreen({
           {description}
         </DialogDescription>
       </div>
+      {head ? <div className="min-w-0 shrink-0 px-5 pb-3">{head}</div> : null}
       <div className="flex min-h-0 flex-1 max-sm:flex-col">
         {photos}
         <div
@@ -128,6 +135,17 @@ export function SplitScreen({
         >
           {submit ? t('Cancel') : t('Done')}
         </Button>
+        {other ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!other.run}
+            onClick={() => other.run?.()}
+            className="tabular-nums pointer-coarse:h-11"
+          >
+            {other.label}
+          </Button>
+        ) : null}
         {submit ? (
           <Button
             type="submit"

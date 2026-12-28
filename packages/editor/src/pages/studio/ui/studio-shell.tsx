@@ -30,7 +30,7 @@ import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
-import { ExportDialog } from '../../../widgets/export-photos';
+import { ExportDialog, PagesDialog } from '../../../widgets/export-photos';
 import { askToImport } from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { openLutFiles } from '../../../widgets/luts';
@@ -139,6 +139,7 @@ export function StudioShell({
       <PasteDialog />
       <PlayDialog />
       <ExportDialog />
+      <PagesDialog />
       <LeaveDialog />
     </div>
   );

@@ -133,10 +133,11 @@ export const FEATURE_STATE = {
   'export-photos': 'screen',
   'export-all': 'screen',
 
-  print: 'S-46',
-  book: 'S-46',
-  'web-gallery': 'S-46',
-  slideshow: 'S-46',
+  print: 'screen',
+  book: 'screen',
+  'web-gallery': 'screen',
+  'before-after': 'screen',
+  slideshow: 'screen',
 
   pen: 'S-50',
   curvature: 'S-50',
