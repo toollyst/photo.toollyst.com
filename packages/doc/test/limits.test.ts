@@ -188,8 +188,8 @@ describe('Lightroom’s print, slideshow, web and book (no limit; were 200 pages
       thumb: { path: `thumbs/${n}.jpg`, width: 480, height: 320 },
     }));
     const pages = webGalleryPages(DEFAULT_WEB_GALLERY, photos);
-    // The grid, a page a photo, the style sheet.
-    expect(pages).toHaveLength(1_202);
+    // The grid, a page a photo, the style sheet, the script.
+    expect(pages).toHaveLength(1_203);
     expect(pages.some((page) => page.path === 'photos/1200.html')).toBe(true);
   }, 120_000);
 
