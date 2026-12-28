@@ -184,13 +184,13 @@
   | [US8655069](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8655069) Microsoft(획 뒤에 고쳐 나누기), 살아 있음 | 가우스 섞음 모델을 획에 더 무겁게 고치거나, 새로 들어온 조각이 획에 닿지 않으면 되돌림 | 둘 다. 섞음 모델이 없고(칸의 색을 그대로 셈), 닿지 않은 조각을 되돌리는 단계가 없음(길의 값으로 처음부터 덜 고름) | — |
   | [US10192129](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/10192129) Adobe(딥러닝 고르기)와 그 뒤의 것, 살아 있음 | 표시를 거리 지도로 바꿔 신경망에 넣음 | 거리 지도. 물체 모델(SAM 2.1)은 점의 좌표를 받음 | — |
   | 끝난 것 | US8542923·US8200014(획 도중의 미리보기, 경계 띠만 원본으로 다시: 2026-09-06), US8452087(유지비), US6973212(그래프 컷), US8594428(유지비) | 막지 않음 | — |
-- **고르고 비교하기의 표**([S-41](items/S-41.md)의 조사. 첫 줄은 [S-18](items/S-18.md)에서 청구항 24개를 원문으로 읽음. 넷째는 원문으로 읽음. 둘째와 셋째는 특허 사이트가 자동 읽기를 막아 **청구항의 뜻을 검색 결과로 읽은 것**이라 원문을 다시 읽을 것. 견줌은 우리의 읽기이지 법률 판단이 아님)
+- **고르고 비교하기의 표**([S-41](items/S-41.md)의 조사. 첫 줄은 [S-18](items/S-18.md)에서 청구항 24개를 원문으로 읽음. 모두 원문으로 읽음. 견줌은 우리의 읽기이지 법률 판단이 아님)
 
   | 특허 | 청구항(요소) | 우리가 쓰지 않는 요소 |
   | --- | --- | --- |
   | [US8963962B2](https://patents.google.com/patent/US8963962B2/en) Apple(여러 사진 견주기), 살아 있음(2033-08-14) | 1·6·10·19·22: 비율이 다른 여러 사진을 같은 크기의 칸(평균 비율)에 나누고, 하나를 더하면 칸을 다시 나눔 | 같은 크기의 칸. 사진마다 자기 모양으로 높이가 같은 줄에 놓임(`lookPlaces`) |
-  | [US9715751B2](https://patents.google.com/patent/US9715751B2/en) Apple(얼굴로 확대), 살아 있음 | 1: 얼굴로 확대하라는 조작에, 사진마다 얼굴이 보이는 곳을 되도록 크게 차지하도록 고른 배율로 저절로 확대해 보임 | 얼굴에서 고른 배율. 얼굴 칸은 사진의 짧은 변의 정한 몫을 모든 얼굴에 똑같이 보이고(사람이 막대로 정함), 다음 얼굴로 가기는 100%이거나 보던 배율 그대로 |
-  | [US12108140B2](https://patents.google.com/patent/US12108140B2/en) Adobe(맞는 물체의 배율), 살아 있음 | 한 사진의 두드러진 물체에 준 배율과 자리를, 다른 사진에서 그것과 맞는 물체에 옮김 | 물체 찾기와 맞추기. 모든 사진이 같은 자리(0–1)와 같은 배율이고, 어긋난 것은 사람이 ⌥로 끌어 맞춤 |
+  | [US9715751B2](https://patents.google.com/patent/US9715751B2/en) Apple(얼굴로 확대), 살아 있음(2033-07-03) | 1: 얼굴로 확대하라는 조작에, 사진마다 얼굴이 보이는 곳을 되도록 크게 차지하도록 고른 배율로 저절로 확대해 보임 | 얼굴에서 고른 배율. 얼굴 칸은 사진의 짧은 변의 정한 몫을 모든 얼굴에 똑같이 보이고(사람이 막대로 정함), 다음 얼굴로 가기는 100%이거나 보던 배율 그대로 |
+  | [US12108140B2](https://patents.google.com/patent/US12108140B2/en) Adobe(맞는 물체의 배율), 살아 있음(2043-02-25) | 한 사진의 두드러진 물체에 준 배율과 자리를, 다른 사진에서 그것과 맞는 물체에 옮김 | 물체 찾기와 맞추기. 모든 사진이 같은 자리(0–1)와 같은 배율이고, 어긋난 것은 사람이 ⌥로 끌어 맞춤 |
   | [US12411588B2](https://patents.google.com/patent/US12411588B2/en)(감은 눈의 분석을 목록에), 살아 있음 | 1: 목록 표시와 한 장 표시, 보관 조작, 사진마다 함께 적어 두는 눈 감김의 분석, 목록에 보관 정보와 눈 감김 정보를 보임 | 적어 두는 분석과 목록의 눈 감김 정보. 크게 볼 때 그 자리에서 셈하고 닫으면 사라짐. 홈의 격자와 거르기에는 없음 |
 
 - **사람과 이름의 표**([S-42](items/S-42.md)의 조사, 원문으로 읽음. 견줌은 우리의 읽기이지 법률 판단이 아님)
@@ -198,7 +198,8 @@
   | 특허 | 청구항(요소) | 우리가 쓰지 않는 요소 |
   | --- | --- | --- |
   | [US8189880B2](https://patents.google.com/patent/US8189880B2/en) Microsoft, 살아 있음(2030-02-17) | 1·18: "adding the second face group to the first face group; and responsive to the adding, automatically associating the second face group with an annotation of the first face group". 13: 끌어 놓아 묶음을 합치는 화면 | 묶음을 묶음에 더하기와 끌어 놓기. 이름은 사람이 그 얼굴들에 적거나 고름. 두 사람을 하나로 하는 것도 같은 이름을 적는 것 |
-  | [US9495583B2](https://patents.google.com/patent/US9495583B2/en) Apple, 살아 있음(2033-11-13) | 1·12·21: "deriving a potential correspondence between an additional human face represented in the received image and the first stored facial profile; and ignoring the derived potential correspondence" | 한 사진에서 한 사람을 두 번 세지 않는 규칙. 우리 묶기(`unnamedGroups`)와 권하기(`suggestedPerson`)는 같은 사진인지 보지 않음 |
+  | [US8121358B2](https://patents.google.com/patent/US8121358B2/en) Cyberlink, 살아 있음(2030-10-30) | 1·9: 얼굴 묶음 사이의 이어진 정도를 정하고, 두 묶음의 얼굴이 저마다 닮은 다른 얼굴과 함께 나온 사진이 있으면 그 정도를 올려, 그것에 따라 얼굴을 보임 | 묶음 사이의 이어진 정도와 함께 나온 얼굴. 묶기는 얼굴의 닮음만 봄(`groupFaces`) |
+  | [US9495583B2](https://patents.google.com/patent/US9495583B2/en) Apple, 살아 있음(2033-11-13) | 1·12·21: "deriving a potential correspondence between an additional human face represented in the received image and the first stored facial profile; and ignoring the derived potential correspondence" | 한 사진에서 한 사람을 두 번 세지 않는 규칙. 우리 묶기(`groupFaces`)와 권하기(`suggestedPerson`)는 같은 사진인지 보지 않음 |
 
 - **만들 것**
   - `docs/build/items`의 특허 줄을 모두 모아 한 표로: 우리 셈, 특허의 독립 청구항(원문), 겹치는 요소와 겹치지 않는 요소
