@@ -75,6 +75,7 @@ test('makes a site of thumbnails and a page a photo, that opens and walks', asyn
   });
   const files = unzip(made.zip);
   expect([...files.keys()].sort()).toEqual([
+    'gallery.js',
     'images/001.jpg',
     'images/002.jpg',
     'index.html',

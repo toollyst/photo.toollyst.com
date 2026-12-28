@@ -221,3 +221,30 @@ export async function importDrawn(page: Page, photos: readonly Drawn[]) {
     timeout: 60_000,
   });
 }
+
+/** A photo's file no longer where its work says it is, so that it can't be read; or back. */
+export const hidePhoto = (page: Page, name: string, hidden: boolean) =>
+  page.evaluate(
+    async ({ name, hidden }) => {
+      const root = await navigator.storage.getDirectory();
+      const works = await root.getDirectoryHandle('works');
+      for await (const folder of works.values()) {
+        if (folder.kind !== 'directory') continue;
+        const at = folder as FileSystemDirectoryHandle;
+        const kept = await at.getFileHandle('work.json');
+        const text = await (await kept.getFile()).text();
+        const record = JSON.parse(text);
+        if (record.name !== name) continue;
+        // The file it refers to isn't where it was.
+        record.source.ref = hidden
+          ? `gone:${record.source.ref}`
+          : record.source.ref.replace(/^gone:/, '');
+        const writable = await kept.createWritable();
+        await writable.write(JSON.stringify(record));
+        await writable.close();
+        return;
+      }
+      throw new Error(`no ${name}`);
+    },
+    { name, hidden },
+  );

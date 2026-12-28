@@ -8,7 +8,7 @@ import {
   LONG_NAME,
   test,
 } from './fixtures';
-import { importDrawn, libraryOf } from './library';
+import { hidePhoto, importDrawn, libraryOf } from './library';
 import { grays, keptOf, notice } from './put-on-photos';
 
 /*
@@ -48,7 +48,11 @@ const written = (page: Page): Promise<Written[]> =>
           await walk(each as FileSystemDirectoryHandle, place);
           continue;
         }
-        const file = await (each as FileSystemFileHandle).getFile();
+        // One being put in its place may be gone from the name it was listed by.
+        const file = await (each as FileSystemFileHandle)
+          .getFile()
+          .catch(() => null);
+        if (!file) continue;
         const picture = await createImageBitmap(file).catch(() => null);
         files.push({
           path: place,
@@ -233,33 +237,6 @@ test('a file that is there already is told of, and renamed, replaced or left as 
   expect(before.find(({ path }) => path === 'gray-0.jpg')?.width).toBe(640);
 });
 
-/** A photo's folder on the device under another name, so that it can't be read, or back. */
-const hide = (page: Page, name: string, hidden: boolean) =>
-  page.evaluate(
-    async ({ name, hidden }) => {
-      const root = await navigator.storage.getDirectory();
-      const works = await root.getDirectoryHandle('works');
-      for await (const folder of works.values()) {
-        if (folder.kind !== 'directory') continue;
-        const at = folder as FileSystemDirectoryHandle;
-        const kept = await at.getFileHandle('work.json');
-        const text = await (await kept.getFile()).text();
-        const record = JSON.parse(text);
-        if (record.name !== name) continue;
-        // The file it refers to isn't where it was.
-        record.source.ref = hidden
-          ? `gone:${record.source.ref}`
-          : record.source.ref.replace(/^gone:/, '');
-        const writable = await kept.createWritable();
-        await writable.write(JSON.stringify(record));
-        await writable.close();
-        return;
-      }
-      throw new Error(`no ${name}`);
-    },
-    { name, hidden },
-  );
-
 test('one that can’t be read is told by its name, the others are there, and only it is done again under its number', async ({
   page,
 }) => {
@@ -274,7 +251,7 @@ test('one that can’t be read is told by its name, the others are there, and on
   await made.dialog
     .getByRole('textbox', { name: 'File names' })
     .fill('trip-{n:2}-{name}');
-  await hide(page, 'gray-5.png', true);
+  await hidePhoto(page, 'gray-5.png', true);
   await made.submit('Export 12 photos').click();
   await expect(notice(page, '11 files exported')).toBeVisible({
     timeout: 30_000,
@@ -286,7 +263,7 @@ test('one that can’t be read is told by its name, the others are there, and on
   const missing = Array.from({ length: 12 }, (_, i) =>
     String(i + 1).padStart(2, '0'),
   ).find((n) => !first.some((path) => path.startsWith(`trip-${n}`)));
-  await hide(page, 'gray-5.png', false);
+  await hidePhoto(page, 'gray-5.png', false);
   await failed.getByRole('button', { name: 'Try again' }).click();
   await expect(notice(page, '1 file exported')).toBeVisible();
   expect(await paths(page)).toEqual(
