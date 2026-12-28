@@ -13,28 +13,110 @@ import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { allSaid, type Smaller } from '../../../shared/lib/smaller';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
-import { type ExportEntry, exportEntries } from './export-photos';
+import {
+  type ExportEntry,
+  type ExportTarget,
+  openTarget,
+  photoFiles,
+  pictureMark,
+} from './export-photos';
 
 /*
- * Lightroom's Web: open photos made into a site of plain files (doc's
+ * Lightroom's Web: photos made into a site of plain files (doc's
  * `webGalleryPages`: a grid of thumbnails, a page a photo), its large
  * pictures and thumbnails made by Export with the gallery's settings, all
  * in one ZIP to open or put on any web host.
  */
 
+/** How a gallery is made: where its photos come from, who hears how far it is and says to stop. */
+export type GalleryHow = {
+  photoOf: (id: string) => Promise<ExportTarget & { close?: () => void }>;
+  signal?: AbortSignal;
+  onDone?: (done: number, total: number) => void;
+};
+
 /** A photo's first picture of an export (an artboard's, a PDF's output is skipped). */
-function pictureOf(entries: readonly ExportEntry[], photoId: string) {
-  return entries.find(
-    (entry) =>
-      entry.photoId === photoId && entry.blob.type.startsWith('image/'),
-  );
-}
+const pictureOf = (entries: readonly ExportEntry[]) =>
+  entries.find(({ blob }) => blob.type.startsWith('image/'));
+
+const TYPES: Record<string, string> = {
+  css: 'text/css',
+  html: 'text/html',
+  js: 'text/javascript',
+};
 
 /**
- * The open photos as a web gallery with the settings (made whole from
- * what is given): one ZIP. Throws when a photo isn't open or none gives a
- * picture.
+ * The photos as a web gallery with the settings (made whole from what is
+ * given): the files of its site, by their paths. Throws when a photo can't
+ * be read or none gives a picture.
  */
+export async function galleryFiles(
+  photoIds: readonly string[],
+  given: Partial<WebGallerySettings> | WebGallerySettings,
+  { photoOf, signal, onDone }: GalleryHow = { photoOf: openTarget },
+): Promise<{
+  files: ZipEntry[];
+  photos: GalleryPhoto[];
+  /** Says what of its pictures isn't as asked (a layer that couldn't be drawn). */
+  smaller?: Smaller;
+}> {
+  if (!photoIds.length) throw new Error('No photos for a gallery.');
+  const settings = normalizeWebGallerySettings(given);
+  const runs = Object.values(webGalleryExports(settings));
+  const marks = await Promise.all(runs.map((run) => pictureMark(run)));
+  const used = runs.map(() => new Set<string>());
+  const photos: GalleryPhoto[] = [];
+  const pictures: ZipEntry[] = [];
+  const said: Smaller[] = [];
+  const several = photoIds.length > 1;
+  for (const [index, id] of photoIds.entries()) {
+    signal?.throwIfAborted();
+    const target = await photoOf(id);
+    try {
+      const made = await photoFiles(
+        target,
+        runs.map((run, i) => ({
+          settings: run,
+          how: { index, mark: marks[i], used: used[i], several },
+        })),
+      );
+      const [big, small] = made.map(pictureOf);
+      if (!big || !small) continue;
+      const at = { large: `images/${big.name}`, thumb: `thumbs/${small.name}` };
+      photos.push({
+        facts: big.facts,
+        large: { path: at.large, width: big.width, height: big.height },
+        thumb: { path: at.thumb, width: small.width, height: small.height },
+      });
+      pictures.push(
+        { name: at.large, blob: big.blob },
+        { name: at.thumb, blob: small.blob },
+      );
+      // Of its large picture: its thumbnail lacks the same.
+      said.push(...(big.smaller ?? []));
+    } finally {
+      target.close?.();
+    }
+    onDone?.(index + 1, photoIds.length);
+  }
+  if (!photos.length) throw new Error('No photo gives a picture.');
+  const pages = webGalleryPages(settings, photos).map(
+    ({ path, text }): ZipEntry => ({
+      name: path,
+      blob: new Blob([text], {
+        type: TYPES[path.split('.').at(-1) ?? ''] ?? 'text/plain',
+      }),
+    }),
+  );
+  const smaller = allSaid(...said);
+  return {
+    files: [...pages, ...pictures],
+    photos,
+    ...(smaller ? { smaller } : {}),
+  };
+}
+
+/** The open photos' gallery as one ZIP. */
 export async function galleryPhotos(
   photoIds: readonly string[],
   given: Partial<WebGallerySettings> | WebGallerySettings,
@@ -43,44 +125,9 @@ export async function galleryPhotos(
   name: string;
   photos: number;
   files: number;
-  /** Says what of its pictures isn't as asked (a layer that couldn't be drawn). */
   smaller?: Smaller;
 }> {
-  if (!photoIds.length) throw new Error('No photos for a gallery.');
-  const settings = normalizeWebGallerySettings(given);
-  const ids = photoIds;
-  const made = webGalleryExports(settings);
-  const large = await exportEntries(ids, made.large);
-  const thumbs = await exportEntries(ids, made.thumb);
-  const photos: GalleryPhoto[] = [];
-  const pictures: ZipEntry[] = [];
-  for (const id of ids) {
-    const big = pictureOf(large, id);
-    const small = pictureOf(thumbs, id);
-    if (!big || !small) continue;
-    const at = { large: `images/${big.name}`, thumb: `thumbs/${small.name}` };
-    photos.push({
-      facts: big.facts,
-      large: { path: at.large, width: big.width, height: big.height },
-      thumb: { path: at.thumb, width: small.width, height: small.height },
-    });
-    pictures.push(
-      { name: at.large, blob: big.blob },
-      { name: at.thumb, blob: small.blob },
-    );
-  }
-  if (!photos.length) throw new Error('No photo gives a picture.');
-  const pages = webGalleryPages(settings, photos).map(
-    (page): ZipEntry => ({
-      name: page.path,
-      blob: new Blob([page.text], {
-        type: page.path.endsWith('.css') ? 'text/css' : 'text/html',
-      }),
-    }),
-  );
-  const files = [...pages, ...pictures];
-  // Of each photo's large picture: its thumbnail lacks the same.
-  const smaller = allSaid(...large.flatMap((entry) => entry.smaller ?? []));
+  const { files, photos, smaller } = await galleryFiles(photoIds, given);
   return {
     blob: await createZip(files),
     name: 'Web gallery.zip',

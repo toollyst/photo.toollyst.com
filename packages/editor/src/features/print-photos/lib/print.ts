@@ -11,29 +11,22 @@ import { toast } from '@photo/ui/components/toast';
 import {
   failureSaid,
   type NotDrawn,
-  notDrawn,
   notDrawnSaid,
-  renderSteps,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
-import {
-  allSaid,
-  printSmaller,
-  type Smaller,
-} from '../../../shared/lib/smaller';
-import { createZip } from '../../../shared/lib/zip';
+import { printSmaller, type Smaller } from '../../../shared/lib/smaller';
 import { saver } from '../../../shared/platform';
-import { blankPage, printPhoto } from './photo-facts';
+import { asOne, type MadeFiles, type MakeHow, OPEN_ONLY, saidOf } from './make';
+import { PageMaker } from './page-maker';
+import { printPhotosOf } from './page-photos';
 
 /*
- * Lightroom's Print: open photos laid out on pages by the settings
+ * Lightroom's Print: photos laid out on pages by the settings
  * (doc's `printPages`), each page drawn by the engine on a blank page of
  * its paper's pixels and saved as a JPEG, or every page in one PDF the
  * paper's size (Print to File; a printer takes either).
  */
-
-let runs = 0;
 
 /** What a print says when its pages are at a lower resolution than asked (`askedPpi`). */
 function lowered(pages: readonly PrintPage[]): Smaller | undefined {
@@ -43,95 +36,138 @@ function lowered(pages: readonly PrintPage[]): Smaller | undefined {
   return printSmaller(page.askedPpi, ppi, MAX_CANVAS);
 }
 
-/**
- * Pages drawn (each the engine's layers on a blank page) and saved: one
- * PDF of them all the paper's size, or a JPEG a page (several in a ZIP);
- * `smaller` when they are at a lower resolution than asked, or a layer of
- * the photos on them (`photoIds`) or of a page couldn't be drawn.
- */
-export async function pagesFile(
+/** The layer that writes a page's file, apart from those that draw it. */
+export function writtenBy(steps: PrintPage['steps']) {
+  const isFile = ({ toolId }: PrintPage['steps'][number]) =>
+    toolId === 'layer:encode';
+  return { drawn: steps.filter((s) => !isFile(s)), file: steps.filter(isFile) };
+}
+
+/** Each page a JPEG, drawn one after the other; `each` hears of it before the next is. */
+export async function eachPage(
   pages: readonly PrintPage[],
-  format: 'pdf' | 'jpeg',
-  name: string,
-  photoIds: readonly string[],
-): Promise<{ blob: Blob; name: string; pages: number; smaller?: Smaller }> {
-  const notIn: NotDrawn[] = notDrawn(photoIds);
-  runs += 1;
-  const made: Blob[] = [];
-  for (const [index, page] of pages.entries()) {
-    const blank = await blankPage(page.width, page.height, page.background);
-    made.push(
-      await renderSteps(`print:${runs}:${index}`, blank, page.steps, {
-        missing: (layers) => notIn.push(...layers),
-      }),
-    );
+  photos: readonly PrintPhoto[],
+  how: MakeHow,
+  each: (jpeg: Blob, index: number) => void,
+  often: readonly string[] = [],
+): Promise<NotDrawn[]> {
+  const missing: NotDrawn[] = [];
+  const maker = new PageMaker(photos, how.photoOf, false, often);
+  try {
+    for (const [index, page] of pages.entries()) {
+      how.signal?.throwIfAborted();
+      const { drawn, file } = writtenBy(page.steps);
+      const [made] = await maker.draw(
+        { ...page, steps: drawn },
+        async (on) => {
+          missing.push(...on.missing);
+          return on.files(file);
+        },
+        how.signal,
+      );
+      each(made.blob, index);
+      how.onDone?.(index + 1, pages.length);
+    }
+  } finally {
+    maker.close();
   }
-  const smaller = allSaid(
-    notDrawnSaid(notIn, { photos: photoIds.length > 1 }),
-    lowered(pages),
-  );
-  const said = smaller ? { smaller } : {};
-  if (format === 'pdf') {
-    const blob = writePdf(
-      await Promise.all(
-        pages.map(async (page, index) => ({
-          image: {
-            jpeg: new Uint8Array(await made[index].arrayBuffer()),
-            width: page.width,
-            height: page.height,
-          },
-          place: {
-            pageWidth: page.points.width,
-            pageHeight: page.points.height,
-            x: 0,
-            y: 0,
-            width: page.points.width,
-            height: page.points.height,
-          },
-        })),
-      ),
-    );
-    return { blob, name: `${name}.pdf`, pages: pages.length, ...said };
-  }
-  // Each JPEG says its paper's resolution, so it prints the page's size.
-  const files = await Promise.all(
-    made.map(async (blob, index) => {
-      const ppi = (pages[index].width / pages[index].points.width) * 72;
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      return new Blob([withDensity(bytes, blob.type, ppi)], {
-        type: blob.type,
-      });
-    }),
-  );
-  if (files.length === 1) {
-    return { blob: files[0], name: `${name}.jpg`, pages: 1, ...said };
-  }
-  const blob = await createZip(
-    files.map((page, index) => ({
-      name: `${name}-${String(index + 1).padStart(2, '0')}.jpg`,
-      blob: page,
-    })),
-  );
-  return { blob, name: `${name}.zip`, pages: made.length, ...said };
+  return missing;
 }
 
 /**
- * The open photos printed with the settings (made whole from what is
- * given): one PDF of every page, or the pages as JPEG files (one on its
- * own, several in a ZIP). Throws when a photo isn't open or nothing fits.
+ * Pages drawn and written: one PDF of them all the paper's size, or a JPEG
+ * a page; `smaller` when they are at a lower resolution than asked, or a
+ * layer of the photos on them or of a page couldn't be drawn.
  */
+export async function pagesFiles(
+  pages: readonly PrintPage[],
+  photos: readonly PrintPhoto[],
+  format: 'pdf' | 'jpeg',
+  name: string,
+  how: MakeHow,
+  often?: readonly string[],
+): Promise<MadeFiles> {
+  const made: Blob[] = [];
+  const missing = await eachPage(
+    pages,
+    photos,
+    how,
+    (jpeg) => made.push(jpeg),
+    often,
+  );
+  const said = saidOf(
+    notDrawnSaid(missing, { photos: photos.length > 1 }),
+    lowered(pages),
+  );
+  const count = { name, pages: pages.length, ...said };
+  if (format === 'pdf') {
+    const blob = writePdf(
+      pages.map((page, index) => ({
+        image: { jpeg: made[index], width: page.width, height: page.height },
+        place: {
+          pageWidth: page.points.width,
+          pageHeight: page.points.height,
+          x: 0,
+          y: 0,
+          width: page.points.width,
+          height: page.points.height,
+          ...(page.trim ? { trim: page.trim } : {}),
+        },
+      })),
+    );
+    return { ...count, files: [{ name: `${name}.pdf`, blob }] };
+  }
+  // Each JPEG says its paper's resolution, so it prints the page's size.
+  const files: MadeFiles['files'] = [];
+  for (const [index, blob] of made.entries()) {
+    const ppi = (pages[index].width / pages[index].points.width) * 72;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const number = `-${String(index + 1).padStart(2, '0')}`;
+    files.push({
+      name: `${name}${made.length > 1 ? number : ''}.jpg`,
+      blob: new Blob([withDensity(bytes, blob.type, ppi)], {
+        type: blob.type,
+      }),
+    });
+  }
+  return { ...count, files };
+}
+
+/** The pages a print makes of the photos. Throws when nothing fits. */
+export async function printLayout(
+  photoIds: readonly string[],
+  settings: PrintSettings,
+): Promise<{ pages: PrintPage[]; photos: PrintPhoto[] }> {
+  if (!photoIds.length) throw new Error('No photos to print.');
+  const photos = await printPhotosOf(photoIds);
+  const pages = printPages(settings, photos);
+  if (!pages.length) throw new Error('No photo fits the page as set.');
+  return { pages, photos };
+}
+
+/**
+ * The photos printed with the settings (made whole from what is given):
+ * one PDF of every page, or the pages as JPEG files. Throws when a photo
+ * can't be read or nothing fits.
+ */
+export async function printFiles(
+  photoIds: readonly string[],
+  given: Partial<PrintSettings> | PrintSettings,
+  how: MakeHow = OPEN_ONLY,
+): Promise<MadeFiles> {
+  const settings = normalizePrintSettings(given);
+  const { pages, photos } = await printLayout(photoIds, settings);
+  const name = photos.length === 1 ? photos[0].facts.name : 'Print';
+  return pagesFiles(pages, photos, settings.format, name, how);
+}
+
+/** The open photos' print as one file: a PDF, a JPEG, or a ZIP of them. */
 export async function printPhotos(
   photoIds: readonly string[],
   given: Partial<PrintSettings> | PrintSettings,
 ): Promise<{ blob: Blob; name: string; pages: number; smaller?: Smaller }> {
-  if (!photoIds.length) throw new Error('No photos to print.');
-  const settings = normalizePrintSettings(given);
-  const photos: PrintPhoto[] = [];
-  for (const id of photoIds) photos.push(await printPhoto(id));
-  const pages = printPages(settings, photos);
-  if (!pages.length) throw new Error('No photo fits the page as set.');
-  const name = photos.length === 1 ? photos[0].facts.name : 'Print';
-  return pagesFile(pages, settings.format, name, photoIds);
+  const { pages, smaller, ...made } = await printFiles(photoIds, given);
+  return { ...(await asOne(made)), pages, ...(smaller ? { smaller } : {}) };
 }
 
 /**

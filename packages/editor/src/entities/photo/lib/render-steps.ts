@@ -166,7 +166,7 @@ function queued<T>(
 const jobId = (key: string, index: number) => `render:${key}:${index}`;
 
 /** The layers run that failed, by their tools' names. */
-const runsNotDrawn = (
+export const runsNotDrawn = (
   key: string,
   steps: LayerRun[],
   failed: ReadonlyMap<string, string>,
@@ -179,7 +179,7 @@ const runsNotDrawn = (
   });
 
 /** Layers as the worker runs them, each with its layer's defaults. */
-function jobsOfSteps(key: string, steps: LayerRun[]): StepJob[] {
+export function jobsOfSteps(key: string, steps: LayerRun[]): StepJob[] {
   // In the order a photo's steps take: canvas first, export last.
   const ordered = inZoneOrder(steps);
   return ordered.flatMap((step, index) => {

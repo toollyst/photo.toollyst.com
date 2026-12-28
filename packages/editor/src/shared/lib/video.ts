@@ -141,24 +141,27 @@ export async function encodeVideo(plan: VideoPlan): Promise<Blob> {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2D canvas to make a video on.');
   const tick = 1_000_000 / fps;
-  for (let f = 0; f < plan.count; f++) {
-    if (failed) break;
-    context.save();
-    await plan.draw(f, context);
-    context.restore();
-    const frame = new VideoFrame(canvas, {
-      timestamp: Math.round(f * tick),
-      duration: Math.round(tick),
-    });
-    // A key frame every two seconds, for seeking.
-    encoder.encode(frame, { keyFrame: f % Math.round(fps * 2) === 0 });
-    frame.close();
-    while (encoder.encodeQueueSize > 4) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
+  try {
+    for (let f = 0; f < plan.count; f++) {
+      if (failed) break;
+      context.save();
+      await plan.draw(f, context);
+      context.restore();
+      const frame = new VideoFrame(canvas, {
+        timestamp: Math.round(f * tick),
+        duration: Math.round(tick),
+      });
+      // A key frame every two seconds, for seeking.
+      encoder.encode(frame, { keyFrame: f % Math.round(fps * 2) === 0 });
+      frame.close();
+      while (encoder.encodeQueueSize > 4) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
     }
+    await encoder.flush().catch(() => undefined);
+  } finally {
+    encoder.close();
   }
-  await encoder.flush().catch(() => undefined);
-  encoder.close();
   if (failed) throw failed;
   const file = writeMp4(
     {

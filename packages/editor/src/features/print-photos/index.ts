@@ -1,3 +1,34 @@
-export { bookPhotos, downloadBook } from './lib/book';
-export { downloadPrint, printPhotos } from './lib/print';
-export { downloadSlideshow, slideshowPhotos } from './lib/slideshow';
+export {
+  type BeforeAfter,
+  beforeAfterFiles,
+  beforeAfterPhotos,
+  downloadBeforeAfter,
+  openBeforeAfter,
+} from './lib/before-after';
+export {
+  bookFiles,
+  bookLayout,
+  bookPhotos,
+  downloadBook,
+} from './lib/book';
+export { asOne, type MadeFiles, type MakeHow } from './lib/make';
+export { type Page, PageMaker } from './lib/page-maker';
+export {
+  type PagePhoto,
+  type PhotoGiver,
+  printPhotosOf,
+} from './lib/page-photos';
+export {
+  downloadPrint,
+  eachPage,
+  printFiles,
+  printLayout,
+  printPhotos,
+  writtenBy,
+} from './lib/print';
+export {
+  downloadSlideshow,
+  slideshowFiles,
+  slideshowLayout,
+  slideshowPhotos,
+} from './lib/slideshow';

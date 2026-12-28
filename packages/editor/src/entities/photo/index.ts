@@ -22,10 +22,14 @@ export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { photoFileSays } from './lib/file-says';
 export {
+  type DrawnPage,
   type Finished,
   type FinishedOf,
   finishedOf,
+  type HeldPhoto,
+  holdFinished,
   withFinished,
+  withPage,
 } from './lib/finished';
 export { follow } from './lib/follow';
 export {

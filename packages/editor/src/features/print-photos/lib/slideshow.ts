@@ -8,34 +8,30 @@ import {
   slideshowLength,
   slideshowSlides,
 } from '@photo/doc';
-import { writePdf } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
   failureSaid,
   type NotDrawn,
-  notDrawn,
   notDrawnSaid,
-  renderSteps,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { decodeAudio, encodeAudio, mixAudio } from '../../../shared/lib/audio';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
-import {
-  allSaid,
-  type Smaller,
-  videoSmaller,
-} from '../../../shared/lib/smaller';
+import { type Smaller, videoSmaller } from '../../../shared/lib/smaller';
 import {
   encodeVideo,
   type VideoPlan,
   videoSizeFor,
 } from '../../../shared/lib/video';
 import { saver } from '../../../shared/platform';
-import { backdropPhoto, blankPage, printPhoto } from './photo-facts';
+import { type MadeFiles, type MakeHow, OPEN_ONLY, saidOf } from './make';
+import { PageMaker } from './page-maker';
+import { backdropOf, printPhotosOf } from './page-photos';
+import { pagesFiles } from './print';
 
 /*
- * Lightroom's Slideshow: open photos made into slides by the settings
+ * Lightroom's Slideshow: photos made into slides by the settings
  * (doc's `slideshowSlides`), each drawn once by the engine, then played
  * through the timeline (`slideAt`: a slide, or two fading) into a video
  * the browser encodes (WebCodecs: H.264, or VP9 where it has no H.264) in
@@ -47,58 +43,102 @@ import { backdropPhoto, blankPage, printPhoto } from './photo-facts';
 /** Seconds the music fades out over at the slideshow's end. */
 const MUSIC_FADE = 2;
 
-let runs = 0;
+/** Which photos the slides show: theirs, and the one behind them all. */
+type SlidePhotos = { photos: PrintPhoto[]; often: string[] };
 
-/** A slide drawn: the engine's layers on a blank slide, as a JPEG. */
-async function drawSlide(
-  slide: Slide,
-  index: number,
-  quality: number,
-  missing: (layers: NotDrawn[]) => void,
-) {
-  const blank = await blankPage(slide.width, slide.height, slide.background);
-  return renderSteps(
-    `slideshow:${runs}:${index}`,
-    blank,
-    [
-      ...slide.steps,
-      {
-        toolId: 'layer:encode',
-        values: { mode: 'quality', format: 'image/jpeg', quality },
-      },
-    ],
-    { missing },
+/** The slides the photos make. */
+export async function slideshowLayout(
+  photoIds: readonly string[],
+  settings: SlideshowSettings,
+): Promise<SlidePhotos & { slides: Slide[] }> {
+  if (!photoIds.length) throw new Error('No photos for a slideshow.');
+  const photos = await printPhotosOf(photoIds);
+  const backdrop = await backdropOf(settings.backdrop);
+  const slides = slideshowSlides(
+    { ...settings, backdrop: backdrop ? settings.backdrop : null },
+    photos,
   );
+  return {
+    slides,
+    photos: backdrop ? [...photos, backdrop] : photos,
+    often: backdrop ? [backdrop.id] : [],
+  };
+}
+
+/** Slides as pictures, drawn as they are first shown and let go of once they are past. */
+class SlidePictures {
+  private readonly drawn = new Map<number, Promise<ImageBitmap>>();
+  readonly missing: NotDrawn[] = [];
+
+  constructor(
+    private readonly slides: readonly Slide[],
+    private readonly maker: PageMaker,
+    private readonly signal?: AbortSignal,
+  ) {}
+
+  /** Slide `index`; those before `past` are let go of. */
+  at(index: number, past: number): Promise<ImageBitmap> {
+    for (const [each, picture] of this.drawn) {
+      if (each >= past) continue;
+      this.drawn.delete(each);
+      picture.then((bitmap) => bitmap.close()).catch(() => {});
+    }
+    let picture = this.drawn.get(index);
+    if (!picture) {
+      picture = this.maker.draw(
+        this.slides[index],
+        (on) => {
+          this.missing.push(...on.missing);
+          return on.picture();
+        },
+        this.signal,
+      );
+      this.drawn.set(index, picture);
+    }
+    return picture;
+  }
+
+  close() {
+    for (const picture of this.drawn.values()) {
+      picture.then((bitmap) => bitmap.close()).catch(() => {});
+    }
+    this.drawn.clear();
+  }
 }
 
 /**
  * The slides played into an MP4 `size` big: each frame the slide at its
- * moment, or two mixed.
+ * moment, or two mixed, on the slides' own pixels.
  */
 function slidesVideo(
-  slides: readonly ImageBitmap[],
+  pictures: SlidePictures,
+  count: number,
   settings: SlideshowSettings,
   size: { width: number; height: number },
-  audio?: VideoPlan['audio'],
+  audio: VideoPlan['audio'],
+  { signal, onDone }: Pick<MakeHow, 'signal' | 'onDone'>,
 ): Promise<Blob> {
   const { width, height } = size;
   const { fps } = settings;
+  let told = -1;
   return encodeVideo({
     width,
     height,
     fps,
     quality: settings.quality,
-    count: Math.max(
-      1,
-      Math.ceil(slideshowLength(settings, slides.length) * fps),
-    ),
-    draw: (f, context) => {
-      const { from, to, mix } = slideAt(settings, slides.length, f / fps);
+    count: Math.max(1, Math.ceil(slideshowLength(settings, count) * fps)),
+    draw: async (f, context) => {
+      signal?.throwIfAborted();
+      const { from, to, mix } = slideAt(settings, count, f / fps);
+      if (from !== told) {
+        told = from;
+        onDone?.(from, count);
+      }
       context.globalAlpha = 1;
-      context.drawImage(slides[from], 0, 0, width, height);
+      context.drawImage(await pictures.at(from, from), 0, 0, width, height);
       if (to !== null && mix > 0) {
         context.globalAlpha = mix;
-        context.drawImage(slides[to], 0, 0, width, height);
+        context.drawImage(await pictures.at(to, from), 0, 0, width, height);
       }
     },
     ...(audio ? { audio } : {}),
@@ -131,11 +171,91 @@ async function musicTrack(
   return encodeAudio(mix);
 }
 
+/** What came of a slideshow: its file, and how long it plays. */
+export type MadeSlideshow = MadeFiles & { seconds: number };
+
 /**
- * The open photos as a slideshow by the settings (made whole from what is
+ * The photos as a slideshow by the settings (made whole from what is
  * given): an MP4 video, or one PDF a page a slide. Throws when a photo
- * isn't open or the browser can't make the video.
+ * can't be read or the browser can't make the video.
  */
+export async function slideshowFiles(
+  photoIds: readonly string[],
+  given: Partial<SlideshowSettings> | SlideshowSettings,
+  music?: Blob,
+  how: MakeHow = OPEN_ONLY,
+): Promise<MadeSlideshow> {
+  const asked = normalizeSlideshowSettings(given);
+  // A video's music, read first: Fit to Music sets the slides' length.
+  const sound =
+    music && asked.format === 'video' ? await decodeAudio(music) : null;
+  const { slides, photos, often } = await slideshowLayout(photoIds, asked);
+  const settings = sound
+    ? fittedToMusic(asked, slides.length, sound.duration)
+    : asked;
+  const name = photoIds.length === 1 ? photos[0].facts.name : 'Slideshow';
+  const seconds = slideshowLength(settings, slides.length);
+  const several = photos.length > 1;
+  const { width, height } = settings.size;
+  if (settings.format === 'pdf') {
+    // 96 pixels an inch: 0.75 points a pixel.
+    const points = { width: width * 0.75, height: height * 0.75 };
+    const { quality } = settings;
+    const written = {
+      toolId: 'layer:encode',
+      values: { mode: 'quality', format: 'image/jpeg', quality },
+    };
+    const pages = slides.map((slide) => ({
+      ...slide,
+      points,
+      slots: [],
+      steps: [...slide.steps, written],
+    }));
+    return {
+      ...(await pagesFiles(pages, photos, 'pdf', name, how, often)),
+      seconds,
+    };
+  }
+  // As large as this device's encoder makes a video, said when smaller.
+  const size = await videoSizeFor(
+    settings.size,
+    settings.fps,
+    settings.quality,
+  );
+  const audio =
+    sound && settings.musicVolume > 0
+      ? await musicTrack(sound, seconds, settings.musicVolume)
+      : undefined;
+  const maker = new PageMaker(photos, how.photoOf, false, often);
+  const pictures = new SlidePictures(slides, maker, how.signal);
+  try {
+    const blob = await slidesVideo(
+      pictures,
+      slides.length,
+      settings,
+      size,
+      audio,
+      how,
+    );
+    return {
+      files: [{ name: `${name}.mp4`, blob }],
+      name,
+      pages: slides.length,
+      seconds,
+      ...saidOf(
+        notDrawnSaid(pictures.missing, { photos: several }),
+        size.width < width || size.height < height
+          ? videoSmaller(settings.size, size)
+          : undefined,
+      ),
+    };
+  } finally {
+    pictures.close();
+    maker.close();
+  }
+}
+
+/** The open photos' slideshow as one file. */
 export async function slideshowPhotos(
   photoIds: readonly string[],
   given: Partial<SlideshowSettings> | SlideshowSettings,
@@ -148,97 +268,17 @@ export async function slideshowPhotos(
   /** Set when the device's encoder made the video smaller than the slides, or a layer couldn't be drawn. */
   smaller?: Smaller;
 }> {
-  if (!photoIds.length) throw new Error('No photos for a slideshow.');
-  const asked = normalizeSlideshowSettings(given);
-  // A video's music, read first: Fit to Music sets the slides' length.
-  const sound =
-    music && asked.format === 'video' ? await decodeAudio(music) : null;
-  const photos: PrintPhoto[] = [];
-  for (const id of photoIds) photos.push(await printPhoto(id));
-  const slides = slideshowSlides(asked, photos);
-  const settings = sound
-    ? fittedToMusic(asked, slides.length, sound.duration)
-    : asked;
-  runs += 1;
-  const shown = [...photoIds, ...(await backdropPhoto(asked.backdrop))];
-  const notIn: NotDrawn[] = notDrawn(shown);
-  const drawn: Blob[] = [];
-  for (const [index, slide] of slides.entries()) {
-    drawn.push(
-      await drawSlide(
-        slide,
-        index,
-        settings.format === 'pdf' ? settings.quality : 95,
-        (layers) => notIn.push(...layers),
-      ),
-    );
-  }
-  const missing = notDrawnSaid(notIn, { photos: shown.length > 1 });
-  const name = photos.length === 1 ? photos[0].facts.name : 'Slideshow';
-  const seconds = slideshowLength(settings, slides.length);
-  if (settings.format === 'pdf') {
-    // 96 pixels an inch: 0.75 points a pixel.
-    const points = {
-      width: settings.size.width * 0.75,
-      height: settings.size.height * 0.75,
-    };
-    const blob = writePdf(
-      await Promise.all(
-        drawn.map(async (jpeg) => ({
-          image: {
-            jpeg: new Uint8Array(await jpeg.arrayBuffer()),
-            width: settings.size.width,
-            height: settings.size.height,
-          },
-          place: {
-            pageWidth: points.width,
-            pageHeight: points.height,
-            x: 0,
-            y: 0,
-            ...points,
-          },
-        })),
-      ),
-    );
-    return {
-      blob,
-      name: `${name}.pdf`,
-      slides: slides.length,
-      seconds,
-      ...(missing ? { smaller: missing } : {}),
-    };
-  }
-  const bitmaps = await Promise.all(
-    drawn.map((blob) => createImageBitmap(blob)),
+  const { files, pages, seconds, smaller } = await slideshowFiles(
+    photoIds,
+    given,
+    music,
   );
-  try {
-    const audio =
-      sound && settings.musicVolume > 0
-        ? await musicTrack(sound, seconds, settings.musicVolume)
-        : undefined;
-    // As large as this device's encoder makes a video, said when smaller.
-    const size = await videoSizeFor(
-      settings.size,
-      settings.fps,
-      settings.quality,
-    );
-    const blob = await slidesVideo(bitmaps, settings, size, audio);
-    const smaller = allSaid(
-      missing,
-      size.width < settings.size.width || size.height < settings.size.height
-        ? videoSmaller(settings.size, size)
-        : undefined,
-    );
-    return {
-      blob,
-      name: `${name}.mp4`,
-      slides: slides.length,
-      seconds,
-      ...(smaller ? { smaller } : {}),
-    };
-  } finally {
-    for (const bitmap of bitmaps) bitmap.close();
-  }
+  return {
+    ...files[0],
+    slides: pages,
+    seconds,
+    ...(smaller ? { smaller } : {}),
+  };
 }
 
 /**

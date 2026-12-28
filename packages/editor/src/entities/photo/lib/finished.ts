@@ -1,13 +1,20 @@
 import { jobsOf, type PhotoDocument, stepRefs, stepZone } from '@photo/doc';
-import { type KnownAnswers, renderEngine, type Size } from '@photo/engine';
+import {
+  type KnownAnswers,
+  type MadeAs,
+  renderEngine,
+  type Size,
+} from '@photo/engine';
 
 import { answersKnown } from '../model/answers';
 import { usePhotoStore } from '../model/store';
 import { type NotDrawn, notDrawn, undrawnOf } from './not-drawn';
 import {
+  jobsOfSteps,
   type LayerRun,
   type RenderedFile,
   runLayers,
+  runsNotDrawn,
   takeTurn,
 } from './render-steps';
 
@@ -54,23 +61,27 @@ export function finishedOf(photoId: string): FinishedOf {
   };
 }
 
-/** Finishes a photo and hands it to `use`; it is let go of after. */
-export async function withFinished<T>(
-  { id: photoId, name, key, document, source, known }: FinishedOf,
-  use: (finished: Finished) => Promise<T>,
-): Promise<T> {
+/** A finished photo in the engine by a name of its own, for layers to be drawn on it or to show it. */
+type Opened = Pick<Finished, 'size' | 'missing'> & { id: string };
+
+/** Finishes a photo and opens its pixels, `how` they are wanted; closed by whoever asked. */
+async function open(
+  { id: photoId, name, key, document, known }: FinishedOf,
+  how?: MadeAs,
+): Promise<Opened> {
   // What says how its own file is written is no part of the picture.
   const steps = document.steps.filter((step) => stepZone(step) !== 'export');
   const drawn = { ...document, steps };
   const read = stepRefs(steps);
-  for (const id of read) await usePhotoStore.getState().computePhoto(id);
+  for (const each of read) await usePhotoStore.getState().computePhoto(each);
   const id = `made:${++made}`;
   try {
     const { width, height, failed } = await takeTurn(() =>
-      renderEngine.openMade(id, key, jobsOf(drawn), known),
+      renderEngine.openMade(id, key, jobsOf(drawn), known, how),
     );
     const why = new Map(failed.map((each) => [each.stepId, each.why]));
-    return await use({
+    return {
+      id,
       size: { width, height },
       missing: [
         ...undrawnOf(drawn, (stepId) => why.get(stepId)).map((each) => ({
@@ -80,9 +91,76 @@ export async function withFinished<T>(
         })),
         ...notDrawn(read),
       ],
-      files: (layers) => takeTurn(() => runLayers(id, source, layers)),
+    };
+  } catch (error) {
+    renderEngine.close(id);
+    throw error;
+  }
+}
+
+/** Finishes a photo and hands it to `use`; it is let go of after. */
+export async function withFinished<T>(
+  of: FinishedOf,
+  use: (finished: Finished) => Promise<T>,
+): Promise<T> {
+  const { id, size, missing } = await open(of);
+  try {
+    return await use({
+      size,
+      missing,
+      files: (layers) => takeTurn(() => runLayers(id, of.source, layers)),
     });
   } finally {
     renderEngine.close(id);
+  }
+}
+
+/** A finished photo held for pages that show it (their image layers name `key`), until it is let go of. */
+export type HeldPhoto = Pick<Finished, 'size' | 'missing'> & {
+  key: string;
+  letGo: () => void;
+};
+
+/** Finishes a photo and holds it, no larger than it is shown (`as`): its original isn't held with it. */
+export async function holdFinished(
+  of: FinishedOf,
+  how?: MadeAs,
+): Promise<HeldPhoto> {
+  const { id, size, missing } = await open(of, how);
+  return { key: id, size, missing, letGo: () => renderEngine.close(id) };
+}
+
+/** A page drawn: its picture, and the files made of its very pixels. */
+export type DrawnPage = Pick<Finished, 'missing' | 'files'> & {
+  /** Its pixels, no longer than `side`; the caller's to close. */
+  picture: (side?: number) => Promise<ImageBitmap>;
+};
+
+/** Draws layers on `paper` (a file as large as the page) and hands the page to `use`; it is let go of after. */
+export async function withPage<T>(
+  paper: Blob,
+  steps: LayerRun[],
+  use: (page: DrawnPage) => Promise<T>,
+): Promise<T> {
+  const blank = `paper:${++made}`;
+  const id = `page:${made}`;
+  try {
+    void renderEngine.open(blank, paper);
+    const jobs = jobsOfSteps(id, steps);
+    const { failed } = await takeTurn(() =>
+      renderEngine.openMade(id, blank, jobs),
+    );
+    return await use({
+      missing: runsNotDrawn(
+        id,
+        steps,
+        new Map(failed.map(({ stepId, why }) => [stepId, why])),
+      ),
+      picture: (maxSide) => renderEngine.frame(id, 'source', { maxSide }),
+      files: (layers) => takeTurn(() => runLayers(id, paper, layers)),
+    });
+  } finally {
+    renderEngine.close(id);
+    renderEngine.close(blank);
   }
 }

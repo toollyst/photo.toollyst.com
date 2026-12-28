@@ -13,6 +13,7 @@ import type {
   OpenedFiles,
   PhotoSources,
   Platform,
+  Printer,
   SaveFolders,
   Settings,
   WindowCapture,
@@ -49,6 +50,9 @@ export const saver = (): FileSaver => {
 
 /** Folders the person picks for an export; undefined where the device can't write in one. */
 export const saveFolders = (): SaveFolders | undefined => get().folders;
+
+/** The system's print dialog; undefined where the page can't be printed. */
+export const printer = (): Printer | undefined => get().printer;
 
 /** The file, renamed to fit when its name is too long. */
 function fitted(file: File): File {

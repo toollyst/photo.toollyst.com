@@ -30,7 +30,11 @@ export {
   type SliceFile,
   sliceFiles,
 } from './lib/slices';
-export { downloadGallery, galleryPhotos } from './lib/web-gallery';
+export {
+  downloadGallery,
+  galleryFiles,
+  galleryPhotos,
+} from './lib/web-gallery';
 export {
   bringKeptLogo,
   exportPreset,
