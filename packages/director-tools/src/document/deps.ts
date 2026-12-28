@@ -6,6 +6,7 @@
 
 import type { ToolContext } from '@photo/director-mcp';
 import type {
+  ActionChange,
   ActionSummary,
   AutoSync,
   Collection,
@@ -30,6 +31,8 @@ import type {
   PhotoInfo,
   PhotoPorts,
   PhotoStack,
+  Played,
+  SkippedCommand,
   Snapshot,
   Speller,
   Stood,
@@ -584,8 +587,8 @@ export type TextChecking = {
   forgetWord(word: string): void;
 };
 
-/** What playing an action did on a photo. */
-export type ActionPlayed = { played: number; skipped: string[] };
+/** What playing an action did on a work that isn't open. */
+export type WorkPlayed = { changed: boolean; skipped: SkippedCommand[] };
 
 /**
  * Photoshop's Actions kept on the device. Recording reads a photo's own
@@ -610,26 +613,26 @@ export type ActionKeeping = {
     count: number,
     name: string,
   ): Promise<PhotoAction | null>;
-  /** Renamed, or a command turned on or off or given values; null when nothing changed. */
-  changeAction(
-    id: string,
-    change: {
-      name?: string;
-      command?: {
-        index: number;
-        on?: boolean;
-        values?: Record<string, unknown>;
-      };
-    },
-  ): Promise<PhotoAction | null>;
+  /** Renamed, or a command of it changed; null when nothing changed. */
+  changeAction(id: string, change: ActionChange): Promise<PhotoAction | null>;
   /** Forgets one; false when there is none. */
   removeAction(id: string): Promise<boolean>;
-  /** Plays one on works in Recent that aren't open, changed at once (no undo). */
+  /**
+   * One played on `document`, an open photo as the caller has it: what it
+   * worked out from the photo it was recorded on is worked out from this one.
+   * The edit to hand over; null when nothing of it plays.
+   */
+  playAction(
+    photoId: string,
+    document: PhotoDocument,
+    actionId: string,
+  ): Promise<Edit<Played> | null>;
+  /** Plays one on works in Recent that aren't open, changed at once: the person is told, with an Undo. */
   playOnWorks(
     context: ToolContext,
     workIds: string[],
     actionId: string,
-  ): Promise<{ results: Record<string, ActionPlayed>; missing: string[] }>;
+  ): Promise<{ results: Record<string, WorkPlayed>; missing: string[] }>;
 };
 
 /**

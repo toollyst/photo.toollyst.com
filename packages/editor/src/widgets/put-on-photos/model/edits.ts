@@ -4,12 +4,18 @@ import {
   leftBehind,
   type PhotoDocument,
   type SyncPart,
+  stepAssets,
   syncPartsOf,
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
-import { assetBlob, usePhotoStore } from '../../../entities/photo';
+import {
+  assetBlob,
+  holdAssets,
+  letAssetsGo,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { type AssetLink, readWorkAsset } from '../../../entities/work';
 import { developPreset, linkOf, readKeptWork } from '../../../features/works';
 import { translate } from '../../../shared/i18n';
@@ -83,6 +89,9 @@ export function presetEdits({ preset, assets }: KeptDevelopPreset): Edits {
   };
 }
 
+/** Lets go of what the edits copied before draw. */
+let letGoLast = () => {};
+
 /** Copies a photo's edits, to put on others; says so (but `quiet`), or that there are none. */
 export async function copyEdits(
   photoId: string,
@@ -98,6 +107,14 @@ export async function copyEdits(
     });
     return false;
   }
+  // Its photo may close before they are pasted.
+  letGoLast();
+  const assets = stepAssets(edits.document.steps);
+  const letGo = holdAssets(assets);
+  letGoLast = () => {
+    letGo();
+    letAssetsGo(assets);
+  };
   useCopiedEdits.setState({ edits });
   if (quiet) return true;
   toast.add({

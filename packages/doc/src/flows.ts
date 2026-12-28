@@ -330,7 +330,10 @@ export async function bakeFlow(
   return guarded(
     photo,
     { also: (now) => bakePlan(now, bake) },
-    (now) => bakeLayers(now, bake, baked),
+    (now) => {
+      const made = bakeLayers(now, bake, baked);
+      return made && { ...made, again: { find: 'bake', bake } };
+    },
     [baked.assetId],
   );
 }

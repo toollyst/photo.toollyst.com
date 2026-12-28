@@ -24,9 +24,11 @@ import {
 } from '@photo/director-tools';
 import {
   actionFromHistory,
+  actionMaking,
   autoSync,
   broaderOf,
   changeAction,
+  changedAction,
   changePhotoCollections,
   changePhotoInfo,
   changePhotoPeople,
@@ -90,10 +92,11 @@ import {
   photoPorts,
   photoSnapshots,
   photoStacks,
-  playActionOn,
+  playActionOnPhoto,
   presetEdits,
   profileProblemText,
   proposedDocument,
+  putOnPhotos,
   readForCulling,
   removeAction,
   removeDevelopPreset,
@@ -469,24 +472,41 @@ const documentDeps: DocumentDeps = {
   learnWord,
   forgetWord,
   actions: savedActions,
-  action: savedAction,
+  action: async (id) => (await savedAction(id))?.action ?? null,
   startRecording,
   stopRecording,
-  actionFromHistory,
-  changeAction,
-  removeAction,
-  // Actions played on works in Recent change them at once (no undo), so
-  // the person is told.
+  actionFromHistory: (photoId, count, name) =>
+    actionFromHistory(photoId, { last: count }, name),
+  changeAction: (id, change) =>
+    changeAction(id, (action) => changedAction(action, change)),
+  removeAction: async (id) => (await removeAction(id)) !== null,
+  async playAction(photoId, document, id) {
+    const kept = await savedAction(id);
+    return kept && playActionOnPhoto(photoId, document, kept);
+  },
+  // Actions played on works in Recent change them at once, so the person
+  // is told, with what takes it back.
   async playOnWorks(context, workIds, actionId) {
-    const done = await playActionOn(actionId, workIds);
-    const count = Object.keys(done.results).length;
-    if (count) {
-      toast.add({
-        title: `${context.caller.client.name} played an action on ${count === 1 ? 'a photo' : `${count} photos`}`,
-        description: 'Works in Recent changed.',
+    const kept = await savedAction(actionId);
+    if (!kept) return { results: {}, missing: workIds };
+    const played = await putOnPhotos(actionMaking(kept), workIds);
+    const { changed, failed, skipped } = played;
+    if (changed.length) {
+      tellPasted(played, {
+        title: `${context.caller.client.name} played an action on ${changed.length === 1 ? 'a photo' : `${changed.length} photos`}`,
       });
     }
-    return done;
+    return {
+      results: Object.fromEntries(
+        workIds
+          .filter((id) => !failed.includes(id))
+          .map((id) => [
+            id,
+            { changed: changed.includes(id), skipped: skipped.get(id) ?? [] },
+          ]),
+      ),
+      missing: failed,
+    };
   },
   // Lightroom's library: what is said about photos is not an edit of them,
   // so it is done at once, and the person is told.

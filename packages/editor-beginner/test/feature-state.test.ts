@@ -62,6 +62,7 @@ describe('which features the editor offers', () => {
       'sync-settings',
       'auto-sync',
       'develop-presets',
+      'actions',
     ]);
   });
 

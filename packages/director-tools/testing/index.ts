@@ -14,7 +14,7 @@ import {
   broaderKeywords,
   broughtBack,
   type Collection,
-  changeActionCommand,
+  changedAction,
   changeInfo,
   type DocumentLibrary,
   developPresetAssets,
@@ -52,6 +52,7 @@ import {
   type PrintSettings,
   peopleIn,
   placedItems,
+  playAction,
   printPages,
   putFaces,
   recordCommands,
@@ -710,12 +711,7 @@ export function createMemoryWindow(
     async changeAction(id, change) {
       const at = window.actions_.findIndex((action) => action.id === id);
       if (at < 0) return null;
-      let next: PhotoAction | null = window.actions_[at];
-      if (change.command) {
-        const { index, ...rest } = change.command;
-        next = changeActionCommand(next, index, rest);
-      }
-      if (next && change.name) next = { ...next, name: change.name };
+      const next = changedAction(window.actions_[at], change);
       if (!next || next === window.actions_[at]) return null;
       window.actions_[at] = next;
       return structuredClone(next);
@@ -725,6 +721,10 @@ export function createMemoryWindow(
       window.actions_ = window.actions_.filter((action) => action.id !== id);
       return window.actions_.length < before;
     },
+    async playAction(_photoId, document, actionId) {
+      const action = window.actions_.find((each) => each.id === actionId);
+      return action ? playAction(document, action, {}) : null;
+    },
     async playOnWorks(_context, workIds, actionId) {
       window.playedOnWorks.push({ workIds, actionId });
       const known = (id: string) =>
@@ -733,7 +733,7 @@ export function createMemoryWindow(
         results: Object.fromEntries(
           workIds
             .filter(known)
-            .map((id) => [id, { played: 1, skipped: [] as string[] }]),
+            .map((id) => [id, { changed: true, skipped: [] }]),
         ),
         missing: workIds.filter((id) => !known(id)),
       };

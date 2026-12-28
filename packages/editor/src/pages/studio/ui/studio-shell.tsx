@@ -33,7 +33,7 @@ import { openSettings } from '../../../shared/settings';
 import { askToImport } from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { openLutFiles } from '../../../widgets/luts';
-import { PasteDialog } from '../../../widgets/paste-edits';
+import { PasteDialog, PlayDialog } from '../../../widgets/put-on-photos';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
 import { useHistoryKeys } from '../lib/history-keys';
 import { startStudioPaths } from '../model/navigation';
@@ -136,6 +136,7 @@ export function StudioShell({
       <FeedbackDialog />
       <SettingsDialog />
       <PasteDialog />
+      <PlayDialog />
       <LeaveDialog />
     </div>
   );

@@ -343,6 +343,48 @@ export const editorPhoto: Messages = {
   'No clear horizon was found, so the photo is as it was. Draw a line along something level instead.':
     '뚜렷한 수평선을 찾지 못해 그대로 두었습니다. 수평이어야 할 것을 따라 선을 그으세요.',
   'The photo is level already.': '이미 수평입니다.',
+  // Actions: edits recorded, played on many
+  'Record an action': '액션 기록',
+  'Recording · 1 step': '기록 중 · 1단계',
+  'Recording · {count} steps': '기록 중 · {count}단계',
+  Finish: '마치기',
+  'No edit was recorded': '기록된 편집이 없습니다',
+  'Keep as an action from here…': '여기부터 액션으로…',
+  'Play an action…': '액션 하기…',
+  'Couldn’t save the action': '액션을 저장하지 못했습니다',
+  'Action {count}': '액션 {count}',
+  'Action name': '액션 이름',
+  '1 step': '1단계',
+  'No actions yet. In the editor, choose Record an action in the photo’s menu, or keep the edits you have made from its history.':
+    '아직 액션이 없습니다. 편집기에서 사진 메뉴의 “액션 기록”을 고르거나, 이미 한 편집을 기록에서 액션으로 두세요.',
+  'To play one, select photos on Home and choose Play an action.':
+    '홈에서 사진을 고르고 “액션 하기”를 누르면 그 사진들에 합니다.',
+  'Play on 1 photo': '사진 1장에 하기',
+  'Play on {count} photos': '사진 {count}장에 하기',
+  'Playing {name}…': '{name} 하는 중…',
+  'Played on 1 photo': '사진 1장에 했습니다',
+  'Played on {count} photos': '사진 {count}장에 했습니다',
+  'Move up': '위로',
+  'Move down': '아래로',
+  'Look again in each photo': '사진마다 다시 찾기',
+  'Worked out from each photo': '사진마다 자동으로',
+  'Made level in each photo': '사진마다 수평 맞추기',
+  'Straightened in each photo': '사진마다 곧게 세우기',
+  'By the lens of each photo': '사진마다 그 렌즈로',
+  'Made of each photo’s own pixels': '사진마다 그 픽셀로',
+  'Of the first photo’s pixels: never played':
+    '처음 사진의 픽셀이라 다른 사진에는 하지 않습니다',
+  'Needs a step that is off, gone or after it':
+    '필요한 단계가 꺼졌거나 없거나 뒤에 있습니다',
+  '1 step passed by': '1단계 건너뜀',
+  '{count} steps passed by': '{count}단계 건너뜀',
+  '{step}: it is of the pixels of the photo it was recorded on.':
+    '{step}: 기록한 사진의 픽셀이라 하지 않았습니다.',
+  '{step}: what it changes isn’t in {count} of the photos.':
+    '{step}: {count}장에는 바꿀 것이 없었습니다.',
+  '{step}: nothing to go by was found in {count} of the photos.':
+    '{step}: {count}장에서는 기준으로 삼을 것을 찾지 못했습니다.',
+  '{count} more steps were passed by.': '그 밖에 {count}단계를 건너뛰었습니다.',
   // One photo's edits put on many
   'Copy edits': '편집 복사',
   'Paste edits': '편집 붙여넣기',
@@ -379,8 +421,10 @@ export const editorPhoto: Messages = {
   'Preset name': '사전 설정 이름',
   'Keep as a preset…': '사전 설정으로 두기…',
   'Pasting edits…': '편집을 붙여넣는 중…',
-  '1 photo couldn’t be read.': '사진 1장을 읽지 못했습니다.',
-  '{count} photos couldn’t be read.': '사진 {count}장을 읽지 못했습니다.',
+  '1 photo couldn’t be read': '사진 1장을 읽지 못했습니다',
+  '{count} photos couldn’t be read': '사진 {count}장을 읽지 못했습니다',
+  'They are as they were. Their files may have moved, or the disk isn’t connected.':
+    '그대로 두었습니다. 파일을 옮겼거나 디스크가 연결되지 않았을 수 있습니다.',
   'No photo changed': '바뀐 사진이 없습니다',
   'Edits pasted on 1 photo': '사진 1장에 편집을 붙여넣었습니다',
   'Edits pasted on {count} photos': '사진 {count}장에 편집을 붙여넣었습니다',

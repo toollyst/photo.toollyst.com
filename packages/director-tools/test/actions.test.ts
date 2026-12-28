@@ -76,7 +76,14 @@ describe('actions for agents', () => {
       ...ACTIONS,
       action: 'change',
       id: kept.data.id,
-      command: { index: 1, on: false, values: null },
+      command: {
+        index: 1,
+        on: false,
+        values: null,
+        anew: null,
+        to: null,
+        remove: null,
+      },
     });
     const list = await call('actions', { ...ACTIONS, action: 'list' });
     expect(list.data.actions).toMatchObject([

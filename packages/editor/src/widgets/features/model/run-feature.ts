@@ -1,4 +1,5 @@
 import {
+  type ActionChange,
   type Alignment,
   type AlignOptions,
   type AppearanceChange,
@@ -41,6 +42,7 @@ import {
   changeComp,
   changeCountGroup,
   changeDataSet,
+  changedAction,
   changeMaskPart,
   changeSlice,
   clearCounts,
@@ -245,6 +247,7 @@ import {
   warpStyle,
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
+import { changeAction, removeAction } from '../../../entities/action';
 import {
   layerFrame,
   type Photo,
@@ -255,10 +258,6 @@ import {
 } from '../../../entities/photo';
 import {
   actionFromHistory,
-  changeAction,
-  playOnPhoto,
-  removeAction,
-  savedAction,
   startRecording,
   stopRecording,
 } from '../../../features/actions';
@@ -383,6 +382,7 @@ import {
   editCaptureTime,
   findPeopleInPhotos,
   forgetPerson,
+  linkOf,
   mergePeoplePersons,
   nameFacesAs,
   removeDevelopPreset,
@@ -399,7 +399,6 @@ import {
 import { msg, translate } from '../../../shared/i18n';
 import { canvasSmaller } from '../../../shared/lib/smaller';
 import { canBeClear } from './can-be-clear';
-import { playActionOn } from './play-action';
 
 /*
  * Runs a feature by its id (doc's FEATURES): the one way a screen, a key or
@@ -510,16 +509,7 @@ export type FeatureInputs = {
     | { record: string }
     | { stop: true }
     | { fromHistory: { count: number; name: string } }
-    | { play: string; on?: string[] }
-    | {
-        change: string;
-        name?: string;
-        command?: {
-          index: number;
-          on?: boolean;
-          values?: Record<string, unknown>;
-        };
-      }
+    | ({ change: string } & ActionChange)
     | { remove: string };
   /**
    * People view: faces looked for in photos (`ids`, all with none; again
@@ -1114,23 +1104,16 @@ const RUNNERS: Runners = {
   },
   actions: async ({ photo }, input) => {
     if ('record' in input) return startRecording(photo.id, input.record);
-    if ('stop' in input) return stopRecording();
+    if ('stop' in input) return stopRecording(linkOf);
     if ('fromHistory' in input) {
-      return actionFromHistory(
-        photo.id,
-        input.fromHistory.count,
-        input.fromHistory.name,
-      );
+      const { count, name } = input.fromHistory;
+      return actionFromHistory(photo.id, { last: count }, name, linkOf);
     }
     if ('change' in input) {
       const { change, ...rest } = input;
-      return changeAction(change, rest);
+      return changeAction(change, (action) => changedAction(action, rest));
     }
-    if ('remove' in input) return removeAction(input.remove);
-    if (input.on) return playActionOn(input.play, input.on);
-    const action = await savedAction(input.play);
-    if (!action) throw new Error(`There is no action ${input.play}.`);
-    return playOnPhoto(photo.id, action);
+    return removeAction(input.remove);
   },
   'assisted-culling': (_target, input) =>
     cullLibraryPhotos({

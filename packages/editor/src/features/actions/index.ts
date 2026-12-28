@@ -1,11 +1,8 @@
 export {
   actionFromHistory,
-  changeAction,
-  playOnPhoto,
-  removeAction,
-  savedAction,
-  savedActions,
+  dropRecording,
   startRecording,
   stopRecording,
   useActionRecording,
-} from './model/actions';
+  useRecordedCount,
+} from './model/record';

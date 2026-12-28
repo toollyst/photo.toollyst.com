@@ -40,6 +40,7 @@ import {
 } from '../../../shared/model/column';
 import { holdWithout } from '../../../shared/model/looks';
 import { LongLayerPill } from '../../../shared/ui/long-layer';
+import { RecordingPill } from '../../../widgets/action-recording';
 import { AddSheet } from '../../../widgets/add-sheet';
 import { BeginnerStage, FindingPill } from '../../../widgets/beginner-stage';
 import {
@@ -273,6 +274,7 @@ export function BeginnerEditor({
                     ),
               )}
             >
+              <RecordingPill />
               <TogetherPill />
               <FindingPill photoId={photoId} />
               <LongLayerPill photoId={photoId} />

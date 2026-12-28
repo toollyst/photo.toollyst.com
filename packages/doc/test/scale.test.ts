@@ -144,7 +144,10 @@ describe.each(LAYOUTS)('30,000 shapes, $name', ({ perLayer }) => {
       );
       const moved = settled(set, moveStep(set, 1, set.steps.length - 1));
       return () => {
-        const command = recordCommand(doc, moved, 'Edit', new Set());
+        const command = recordCommand(
+          { label: 'Edit', before: doc, after: moved },
+          new Set(),
+        );
         if (!command?.changed?.length || !command.moved?.length) {
           throw new Error('the set and the move were not recorded');
         }

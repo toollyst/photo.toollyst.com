@@ -14,7 +14,7 @@ import {
   type ActionSummary,
   actionSummary,
   type PhotoAction,
-  playAction,
+  type SkippedCommand,
 } from '@photo/doc';
 import { z } from 'zod';
 
@@ -35,6 +35,33 @@ const listed = (action: ActionSummary): JsonObject => ({
   ),
 });
 
+/** Only what the caller gave. */
+const given = ({
+  on,
+  values,
+  anew,
+  to,
+  remove,
+}: {
+  on: boolean | null;
+  values: Record<string, unknown> | null;
+  anew: boolean | null;
+  to: number | null;
+  remove: boolean | null;
+}) => ({
+  ...(on === null ? {} : { on }),
+  ...(values ? { values } : {}),
+  ...(anew === null ? {} : { anew }),
+  ...(to === null ? {} : { to }),
+  ...(remove ? { remove } : {}),
+});
+
+/** What of an action was passed by, and why. */
+const passed = (skipped: readonly SkippedCommand[] = []): JsonObject =>
+  skipped.length
+    ? { skipped: skipped.map(({ label, why }) => ({ label, why })) }
+    : {};
+
 export function actionTools(deps: Editing & ActionKeeping): Tool[] {
   const { edit } = editHelpers(deps);
   const missing = (id: string | null) =>
@@ -54,7 +81,7 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
       name: 'actions',
       title: 'Actions',
       description:
-        'Photoshop’s Actions and Batch, kept on this device. "list": each action’s id, name and commands (`pixels`: of the photo recorded, never played). "record" starts recording the photo’s edits as `name`, each undo step a command (only edits made, as in Auto; undone ones drop out); "stop" keeps it. "from_history" keeps the last `count` undo steps as `name`. "play" plays `id` (or name) on the photo or on `on`: open photos, each one edit with what played and what was skipped; works in Recent not open change at once (needs permission to make changes). "change" renames (`name`) or sets `command` (`index`, `on`, `values`). "remove". Keeping needs Propose or Auto.',
+        'Photoshop’s Actions and Batch, kept on this device. "list": each action’s id, name and commands (`pixels`: of the photo recorded, never played). "record" starts recording the photo’s edits as `name`, each undo step a command (only edits made, as in Auto; undone ones drop out); "stop" keeps it. "from_history" keeps the last `count` undo steps as `name`. "play" plays `id` (or name) on the photo or on `on`: open photos, each one edit with what was skipped and why; what was worked out from the recorded photo (Auto, a level, its lens, a merge) is worked out from each; works in Recent not open change at once (needs permission to make changes). "change" renames (`name`) or sets `command` (`index` and what of it changes). "remove". Keeping needs Propose or Auto.',
       scope: 'read',
       readOnly: false,
       input: z.object({
@@ -81,6 +108,14 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
             index: z.number().int().min(0),
             on: z.boolean().nullable(),
             values: z.record(z.string(), z.unknown()).nullable(),
+            anew: z
+              .boolean()
+              .nullable()
+              .describe(
+                'Auto, a level…: worked out from each photo, or as on the first.',
+              ),
+            to: z.number().int().min(0).nullable().describe('Its new place.'),
+            remove: z.boolean().nullable(),
           })
           .nullable(),
       }),
@@ -107,14 +142,13 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
           }
           const results: JsonObject[] = [];
           for (const id of new Set(open)) {
+            const { document } = photoOf(deps, context, id).photo;
+            const played = await deps.playAction(id, document, chosen.id);
             const result = await edit(
               context,
               id,
-              (photo) => playAction(photo, chosen),
-              (_after, made): JsonObject =>
-                made.result.skipped.length
-                  ? { skipped: made.result.skipped }
-                  : {},
+              () => played,
+              () => passed(played?.result.skipped),
               { unchanged: 'Nothing in it plays on this photo.' },
             );
             const data = (result.structuredContent ?? {}) as JsonObject;
@@ -130,8 +164,8 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
             for (const [id, played] of Object.entries(done.results)) {
               results.push({
                 workId: id,
-                changed: true,
-                ...(played.skipped.length ? { skipped: played.skipped } : {}),
+                changed: played.changed,
+                ...passed(played.skipped),
               });
             }
             if (done.missing.length) {
@@ -182,17 +216,10 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
             break;
           }
           case 'change': {
-            const command = input.command
-              ? {
-                  index: input.command.index,
-                  ...(input.command.on === null
-                    ? {}
-                    : { on: input.command.on }),
-                  ...(input.command.values
-                    ? { values: input.command.values }
-                    : {}),
-                }
-              : undefined;
+            const command = input.command && {
+              index: input.command.index,
+              ...given(input.command),
+            };
             made = await deps.changeAction(await idOf(input.id), {
               ...(input.name ? { name: input.name } : {}),
               ...(command ? { command } : {}),

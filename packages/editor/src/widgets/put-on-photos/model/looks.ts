@@ -1,10 +1,9 @@
-import { type DevelopPresetEntry, stepAssets } from '@photo/doc';
+import { type SkippedCommand, stepAssets } from '@photo/doc';
 
 import { holdAssets, letAssetsGo } from '../../../entities/photo';
 import { PhotoApart } from '../../../features/open-photo';
-import { type Edits, editsOfPreset } from './edits';
-import { looksAt, madeOn, type PasteHow, plainOn, setsLight } from './made';
-import { haveAssets } from './paste';
+import { plainOn } from './made';
+import { haveAssets, type Making } from './making';
 
 /** What a photo looks like with the edits, and before. */
 export type Look = {
@@ -14,6 +13,15 @@ export type Look = {
   waits: boolean;
   /** It can't be read: only its thumbnail is there. */
   failed: boolean;
+  /** What of an action was passed by on it. */
+  skipped?: SkippedCommand[];
+};
+
+/** Something drawn small on the first photo (a preset, an action), by its name in the list; again once its `version` is another. */
+export type Small = {
+  id: string;
+  version?: number;
+  making: () => Promise<Making | null>;
 };
 
 /** One of the photos shown. */
@@ -27,22 +35,24 @@ type Shown = {
   look: Look;
 };
 
-/** As large as a preset's small picture is drawn. */
+/** As large as the small ones are drawn. */
 const SMALL = { width: 160, height: 160 };
 
 /**
- * The pictures the edits' dialog shows: a few photos with the edits on them
- * as pasting would put them, drawn again as what is asked for changes, the
- * one waiting longest first; then each as it was; then every preset on the
- * first of them. One at a time: what the hand asks for is next.
+ * The pictures the dialog shows: a few photos with what is asked for on them
+ * as it would be put, drawn again as what is asked for changes, the
+ * one waiting longest first; then each as it was; then the small
+ * ones on the first of them. One at a time: what the hand asks for is next.
  */
 export class PasteLooks {
-  private asked: { edits: Edits; how: PasteHow } | null = null;
+  private asked: Making | null = null;
   private asking = 0;
-  private presets: string[] = [];
+  private small: Small[] = [];
+  /** The version drawn of each small one. */
+  private readonly drawnSmall = new Map<string, number>();
   private readonly shown: Shown[];
   private readonly pictures = new Set<ImageBitmap>();
-  /** The edits' own pixels, kept while they may be drawn. */
+  /** Pixels of what is put on, kept while they may be drawn. */
   private readonly held = new Map<string, () => void>();
   private isDrawing = false;
   private isClosed = false;
@@ -52,7 +62,7 @@ export class PasteLooks {
     private readonly box: { width: number; height: number },
     private readonly hear: {
       photo: (id: string, look: Look) => void;
-      preset: (name: string, picture: ImageBitmap) => void;
+      small: (id: string, picture: ImageBitmap) => void;
     },
   ) {
     this.shown = ids.map((id) => ({
@@ -64,17 +74,19 @@ export class PasteLooks {
     }));
   }
 
-  /** Shows them with these edits. */
-  ask(edits: Edits, how: PasteHow) {
-    this.asked = { edits, how };
+  /** Shows them with this on. */
+  ask(making: Making) {
+    this.asked = making;
     this.asking++;
     for (const each of this.shown) this.tell(each, { waits: true });
     void this.draw();
   }
 
-  /** Shows these presets small. */
-  askPresets(presets: readonly DevelopPresetEntry[]) {
-    this.presets = presets.map(({ name }) => name);
+  /** Shows these small on the first of them. */
+  askSmall(small: readonly Small[]) {
+    this.small = small.filter(
+      ({ id, version = 0 }) => this.drawnSmall.get(id) !== version,
+    );
     void this.draw();
   }
 
@@ -117,10 +129,14 @@ export class PasteLooks {
         .sort((a, b) => a.drawn - b.drawn);
       if (stale) {
         await this.on(stale, async () => {
-          const after = await this.made(stale, asked.edits, asked.how);
+          const { picture, skipped } = await this.made(stale, asked);
           const last = stale.look.after;
           stale.drawn = asking;
-          this.tell(stale, { after, waits: asking !== this.asking });
+          this.tell(stale, {
+            after: picture,
+            skipped,
+            waits: asking !== this.asking,
+          });
           this.drop(last);
         });
         return true;
@@ -135,13 +151,13 @@ export class PasteLooks {
       return true;
     }
     const [first] = alive;
-    const name = first && this.presets.shift();
-    if (!name) return false;
-    const edits = await editsOfPreset(name).catch(() => null);
-    if (!edits) return true;
-    const how = { parts: edits.parts, amount: 100, light: null };
-    const small = await this.made(first, edits, how, SMALL).catch(() => null);
-    if (small && !this.isClosed) this.hear.preset(name, small);
+    const next = first && this.small.shift();
+    if (!next) return false;
+    this.drawnSmall.set(next.id, next.version ?? 0);
+    const making = await next.making().catch(() => null);
+    const made =
+      making && (await this.made(first, making, SMALL).catch(() => null));
+    if (made && !this.isClosed) this.hear.small(next.id, made.picture);
     return true;
   }
 
@@ -166,27 +182,21 @@ export class PasteLooks {
     return made;
   }
 
-  /** A photo with edits on it, as pasting makes it. */
-  private async made(
-    each: Shown,
-    edits: Edits,
-    how: PasteHow,
-    box = this.box,
-  ): Promise<ImageBitmap> {
-    const measures = looksAt(edits, how);
-    const lit = setsLight(how);
-    const apart = await this.apart(each, measures || lit);
-    const { document, size, ports } = apart;
-    const next = await madeOn(document, edits, how, {
-      on: lit ? await apart.light() : plainOn(document),
+  /** A photo with it on, as putting it there makes it. */
+  private async made(each: Shown, making: Making, box = this.box) {
+    const { looks, light } = making;
+    const apart = await this.apart(each, looks || light);
+    const { document, size } = apart;
+    const { document: next, skipped } = await making.make(document, {
+      on: light ? await apart.light() : plainOn(document),
       size,
-      ports: measures ? ports : undefined,
+      look: looks ? apart : null,
     });
     for (const id of stepAssets(next.steps)) {
       if (!this.held.has(id)) this.held.set(id, holdAssets([id]));
     }
-    await haveAssets(edits, next);
-    return this.picture(each, next, box);
+    await haveAssets(making, next);
+    return { picture: await this.picture(each, next, box), skipped };
   }
 
   private async picture(

@@ -304,7 +304,7 @@ export function levelBy(
   });
   if (!made) return null;
   const { key: _key, live: _live, ...edit } = made;
-  return { ...edit, label: 'Straighten' };
+  return { ...edit, label: 'Straighten', again: { find: 'level' } };
 }
 
 /** What of the perspective is set by a slider with a direction, or a turn. */

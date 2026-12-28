@@ -1,4 +1,5 @@
 import {
+  foundBy,
   heldOwn,
   isStepLocked,
   LENS_TOOL,
@@ -78,7 +79,10 @@ export async function straightenBy(photoId: string, by: LensBy, lens?: string) {
     said = answer.found.said ?? 'done';
     if (changes) {
       edit(photoId, (now, others) =>
-        setPerspective(now, perspective, others, lens),
+        foundBy(
+          setPerspective(now, perspective, others, lens),
+          lens === undefined ? { find: 'perspective', by } : null,
+        ),
       );
     }
   }

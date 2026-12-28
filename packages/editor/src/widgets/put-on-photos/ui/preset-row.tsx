@@ -1,6 +1,5 @@
 'use client';
 
-import type { DevelopPresetEntry } from '@photo/doc';
 import { Button } from '@photo/ui/components/button';
 import {
   DropdownMenu,
@@ -123,35 +122,42 @@ export function NameRow({
   );
 }
 
-/** A preset, with its name and its end in a menu. */
+/** A preset or an action, with its name and its end in a menu. */
 export function PresetRow({
-  preset,
+  name,
+  hint,
+  label,
   picture,
   isOn,
+  isNaming,
+  onNaming,
   onPick,
   onRename,
   onRemove,
 }: {
-  preset: DevelopPresetEntry;
+  name: string;
+  hint?: string;
+  /** What its name is called. */
+  label: string;
   picture?: ImageBitmap;
   isOn: boolean;
+  isNaming: boolean;
+  onNaming: (on: boolean) => void;
   onPick: () => void;
   onRename: (name: string) => Promise<string | null>;
   onRemove: () => void;
 }) {
   const t = useT();
-  const [naming, setNaming] = useState(false);
-  const { name } = preset;
-  if (naming) {
+  if (isNaming) {
     return (
       <li>
         <NameRow
-          label={t('Preset name')}
+          label={label}
           name={name}
-          onCancel={() => setNaming(false)}
+          onCancel={() => onNaming(false)}
           onName={async (next) => {
             const refused = await onRename(next);
-            if (!refused) setNaming(false);
+            if (!refused) onNaming(false);
             return refused;
           }}
         />
@@ -161,6 +167,7 @@ export function PresetRow({
   return (
     <EditsRow
       name={name}
+      hint={hint}
       picture={
         picture && (
           <Drawn
@@ -186,12 +193,47 @@ export function PresetRow({
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setNaming(true)}>
+          <DropdownMenuItem
+            onClick={() => {
+              onPick();
+              onNaming(true);
+            }}
+          >
             {t('Rename')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onRemove}>{t('Delete')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </EditsRow>
+  );
+}
+
+/** In a deleted one's place, what brings it back. */
+export function DeletedRow({
+  name,
+  onUndo,
+}: {
+  name: string;
+  onUndo: () => void;
+}) {
+  const t = useT();
+  return (
+    <li className="flex min-h-11 items-center gap-2 pl-1.5">
+      <span
+        role="status"
+        className="min-w-0 flex-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+      >
+        {t('{name} is deleted', { name })}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={onUndo}
+        className="pointer-coarse:h-11"
+      >
+        {t('Undo')}
+      </Button>
+    </li>
   );
 }

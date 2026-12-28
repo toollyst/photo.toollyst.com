@@ -11,6 +11,7 @@ import {
   type AutoSync,
   autoSettingsFlow,
   type FlowProblem,
+  foundBy,
   isFlowProblem,
   matchExposureFlow,
   type Prepared,
@@ -255,7 +256,10 @@ export async function lensProfiles(
       continue;
     }
     const result = await edit(context, id, (document, others) =>
-      setLensProfile(document, found.profile, amounts, others),
+      foundBy(
+        setLensProfile(document, found.profile, amounts, others),
+        lens?.name ? null : { find: 'lens', ...amounts },
+      ),
     );
     results.push({
       photoId: id,

@@ -1,4 +1,9 @@
-import type { LeftBehind, SyncPart } from '@photo/doc';
+import {
+  type LeftBehind,
+  labelWords,
+  type SkippedCommand,
+  type SyncPart,
+} from '@photo/doc';
 
 import { msg, type Translate } from '../../../shared/i18n';
 
@@ -52,4 +57,39 @@ export function leftOf(
       .map((each) => each.why),
   );
   return why.size ? [...why].map((each) => t(LEFT[each])).join(' ') : null;
+}
+
+const PASSED: Record<SkippedCommand['why'], string> = {
+  pixels: msg('{step}: it is of the pixels of the photo it was recorded on.'),
+  missing: msg('{step}: what it changes isn’t in {count} of the photos.'),
+  unfound: msg('{step}: nothing to go by was found in {count} of the photos.'),
+};
+
+/** How many steps passed by are told one by one. */
+const TOLD = 2;
+
+/** What of an action was passed by, a sentence for each of the first few of its steps; null when all of it was played. */
+export function passedBy(
+  skipped: ReadonlyMap<string, readonly SkippedCommand[]>,
+  t: Translate,
+): string | null {
+  const steps = new Map<string, SkippedCommand & { count: number }>();
+  for (const each of [...skipped.values()].flat()) {
+    const key = `${each.why} ${each.label}`;
+    const now = steps.get(key);
+    steps.set(key, { ...each, count: (now?.count ?? 0) + 1 });
+  }
+  if (!steps.size) return null;
+  const all = [...steps.values()].sort((a, b) => b.count - a.count);
+  const said = all
+    .slice(0, TOLD)
+    .map(({ label, why, count }) =>
+      t(PASSED[why], { step: labelWords(label, t), count }),
+    );
+  if (all.length > TOLD) {
+    said.push(
+      t('{count} more steps were passed by.', { count: all.length - TOLD }),
+    );
+  }
+  return said.join(' ');
 }

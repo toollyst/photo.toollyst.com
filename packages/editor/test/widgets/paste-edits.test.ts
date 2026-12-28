@@ -77,7 +77,7 @@ const { startWorkSync, workPending, flushWorks, resetWorkSync } = await import(
 const { editWorks } = await import('../../src/features/works/model/settings');
 const { forgetWork } = await import('../../src/features/works');
 const { editsOf, pasteEdits, useRedrawn } = await import(
-  '../../src/widgets/paste-edits'
+  '../../src/widgets/put-on-photos'
 );
 
 /** Files in memory, by path. */

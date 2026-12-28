@@ -23,7 +23,7 @@ const {
   saveDevelopPreset,
 } = await import('../../src/features/works');
 const { editsOfPreset, pasteEdits } = await import(
-  '../../src/widgets/paste-edits'
+  '../../src/widgets/put-on-photos'
 );
 const { usePhotoStore, addAsset, assetBlob, forgetAssets } = await import(
   '../../src/entities/photo'
@@ -66,6 +66,7 @@ const EMPTY: PhotoDocument = {
 /** An open photo with this document. */
 function open(id: string, document: PhotoDocument = EMPTY) {
   usePhotoStore.setState((state) => ({
+    order: [...state.order, id],
     photos: {
       ...state.photos,
       [id]: {
@@ -147,7 +148,7 @@ describe('develop presets kept on the device (RT-165)', () => {
   beforeEach(() => {
     made = memoryFiles();
     registerPlatform(platformOf(made.store));
-    usePhotoStore.setState({ photos: {} });
+    usePhotoStore.setState({ photos: {}, order: [] });
   });
 
   it('keeps the LUT table its settings name, and a photo it goes on gets it', async () => {
@@ -164,7 +165,7 @@ describe('develop presets kept on the device (RT-165)', () => {
     )?.values.maskSelection;
 
     // The photo it came from is gone, its assets let go; a new visit.
-    usePhotoStore.setState({ photos: {} });
+    usePhotoStore.setState({ photos: {}, order: [] });
     forgetAssets([table]);
     expect(assetBlob(table)).toBeNull();
     registerPlatform(platformOf({ ...made.store }));

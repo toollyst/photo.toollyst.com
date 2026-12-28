@@ -10,6 +10,7 @@ import {
   startValues,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import type { Again } from './again';
 
 import type {
   DocumentLayout,
@@ -77,6 +78,8 @@ export type Edit<Result = undefined> = {
    * preview on large photos) and computed in full once it stops.
    */
   live?: boolean;
+  /** What it asked of the photo to know this: an action asks the next photo the same. */
+  again?: Again;
   /**
    * Files its steps name that it made itself (a color table worked out
    * from a filter), by asset id: whoever holds the document keeps them

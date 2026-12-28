@@ -81,7 +81,8 @@ function sentShape(shape: AreaShape): AreaShape {
   }
 }
 
-function sentArea(area: Area): Area {
+/** An area as it is asked of another photo: what was found in this one is looked for again there. */
+export function sentArea(area: Area): Area {
   let same = true;
   const parts = area.parts.map((part): AreaPart => {
     const shape = sentShape(part.shape);

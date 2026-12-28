@@ -179,8 +179,9 @@ export async function autoSettingsFlow(
   return {
     values,
     raw: on.raw,
-    ...guarded(photo, { also: ownSettings }, (now, others) =>
-      setAutoValues(now, values, others, on),
-    ),
+    ...guarded(photo, { also: ownSettings }, (now, others) => {
+      const set = setAutoValues(now, values, others, on);
+      return set && { ...set, again: { find: 'auto', parts } };
+    }),
   };
 }

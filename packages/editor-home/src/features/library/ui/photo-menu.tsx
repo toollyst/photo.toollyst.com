@@ -3,6 +3,7 @@
 import { COLOR_LABELS, isSmart } from '@photo/doc';
 import {
   askPaste,
+  askPlay,
   cn,
   copyEdits,
   useCollectionsStore,
@@ -114,6 +115,9 @@ export function PhotoMenuItems({
       ) : null}
       <Item onClick={() => askPaste(ids)}>
         {line(t('Paste edits…'), LIBRARY_KEYS.paste.id)}
+      </Item>
+      <Item onClick={() => askPlay(ids)}>
+        <span className="whitespace-nowrap">{t('Play an action…')}</span>
       </Item>
       <Separator />
       <Sub>

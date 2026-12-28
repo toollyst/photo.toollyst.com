@@ -28,6 +28,7 @@ export const history: Messages = {
   'New {name}': '새 {name}',
   'Pass through {name}': '{name} 통과 혼합',
   'Preset {name}': '사전 설정 {name}',
+  'Action {name}': '액션 {name}',
   'Rasterize {name}': '{name} 래스터화',
   'Redefine {name}': '{name} 다시 정의',
   'Rename {name}': '{name} 이름 바꾸기',

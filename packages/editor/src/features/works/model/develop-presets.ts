@@ -15,7 +15,7 @@ import { files } from '../../../shared/platform';
 /*
  * Lightroom's develop presets, the person's own: chosen parts of a photo's
  * settings kept on this device by name, put on photos by the edits' dialog
- * (`widgets/paste-edits`). A preset keeps the files its settings name (a
+ * (`widgets/put-on-photos`). A preset keeps the files its settings name (a
  * LUT's table), so it is whole once the photo it was made from has let them
  * go.
  *

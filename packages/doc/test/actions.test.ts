@@ -67,8 +67,11 @@ describe('actions', () => {
     const commands = recordCommands(entries);
     expect(commands).toHaveLength(3);
     expect(commands[2].label).toBe('Add Text');
-    // The second changes what the first added: by its reference.
-    expect(commands[1].changed?.[0].target).toEqual({ ref: curve });
+    // The photo's own levels: set there, whether it has any or not.
+    expect(commands[1].changed?.[0].target).toEqual({
+      toolId: 'layer:levels',
+      own: true,
+    });
 
     const other = layered(EMPTY, 'layer:adjust', { values: { exposure: 1 } });
     const { edit, photo } = play(other.photo, commands);
@@ -82,12 +85,14 @@ describe('actions', () => {
     // What it had stays.
     expect(stepsOf(photo, 'layer:adjust')[0].values.exposure).toBe(1);
 
-    // Played twice, twice the layers: each play makes its own.
+    // Played twice, twice the layers: each play makes its own. The photo's
+    // own settings are only set again.
     const again = play(photo, commands).photo;
-    expect(stepsOf(again, 'layer:levels')).toHaveLength(2);
+    expect(stepsOf(again, 'layer:text')).toHaveLength(2);
+    expect(stepsOf(again, 'layer:levels')).toHaveLength(1);
   });
 
-  test('a setting the photo had changes on photos that have it; others pass it by', () => {
+  test('a setting the photo had changes on photos that have it, and is made where there is none; what isn’t the photo’s own is passed by', () => {
     const start = layered(EMPTY, 'layer:adjust', { values: { exposure: 0 } });
     const { entries } = recording(start.photo, [
       (photo) => editStepProps(photo, start.id, [['layer.exposure', 0.7]]),
@@ -100,7 +105,7 @@ describe('actions', () => {
     const commands = recordCommands(entries);
     expect(commands[0].changed?.[0].target).toEqual({
       toolId: 'layer:adjust',
-      nth: 0,
+      own: true,
     });
 
     const other = layered(EMPTY, 'layer:adjust', { values: { exposure: -1 } });
@@ -109,24 +114,21 @@ describe('actions', () => {
     expect(adjust.values.exposure).toBe(0.7);
     expect(adjust.enabled).toBe(false);
 
-    const none = playAction(EMPTY, { commands });
-    expect(none).toBeNull();
-    const some = layered(EMPTY, 'layer:levels');
-    const mixed = playAction(some.photo, {
-      commands: [
-        ...commands,
-        ...recordCommands(
-          recording(EMPTY, [
-            (photo) => ({
-              ...diffOf(layered(photo, 'layer:curve').photo),
-              label: 'Add Curves',
-            }),
-          ]).entries,
-        ),
-      ],
+    const bare = play(EMPTY, commands).photo;
+    expect(stepsOf(bare, 'layer:adjust')[0].values.exposure).toBe(0.7);
+
+    // A text it had, changed: there is none on this one.
+    const text = layered(EMPTY, 'layer:text');
+    const { entries: worded } = recording(text.photo, [
+      (photo) => editStepProps(photo, text.id, [['layer.text', 'Sold']]),
+    ]);
+    const words = recordCommands(worded);
+    expect(playAction(EMPTY, { commands: words })).toBeNull();
+    const mixed = playAction(EMPTY, { commands: [...words, ...commands] });
+    expect(mixed?.result).toEqual({
+      played: 2,
+      skipped: [{ label: words[0].label, why: 'missing' }],
     });
-    expect(mixed?.result.played).toBe(1);
-    expect(mixed?.result.skipped).toHaveLength(2);
   });
 
   test('pixels of the recorded photo are kept but never played; a command turned off is passed by', () => {
@@ -146,7 +148,10 @@ describe('actions', () => {
     const commands = recordCommands(entries);
     expect(commands[0].pixels).toBe(true);
     const played = playAction(EMPTY, { commands });
-    expect(played?.result).toEqual({ played: 1, skipped: ['Merge'] });
+    expect(played?.result).toEqual({
+      played: 1,
+      skipped: [{ label: 'Merge', why: 'pixels' }],
+    });
 
     const action = { id: 'a', name: 'Look', commands };
     const off = changeActionCommand(action, 1, { on: false });

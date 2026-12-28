@@ -128,7 +128,7 @@ export const FEATURE_STATE = {
 
   'sky-replacement': 'S-33',
 
-  actions: 'S-44',
+  actions: 'screen',
 
   'export-photos': 'S-45',
   'export-all': 'S-45',

@@ -2,10 +2,13 @@
 
 import {
   askPaste,
+  askPlay,
   changeTogether,
   copyEdits,
   type KeyCommand,
   PhoneSheet,
+  recordAction,
+  useActionRecording,
   useIsPhone,
   useKeyLabels,
   usePhotoStore,
@@ -22,11 +25,13 @@ import {
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import {
+  CircleDotIcon,
   ClipboardPasteIcon,
   CopyIcon,
   EllipsisIcon,
   ImagesIcon,
   Link2Icon,
+  ListVideoIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -45,6 +50,7 @@ export function PhotoMore({ photoId }: { photoId: string }) {
   const phone = useIsPhone();
   const tabs = usePhotoStore((s) => s.tabs);
   const together = useTogether();
+  const recording = useActionRecording((s) => s.recording !== null);
   const [open, setOpen] = useState(false);
   const others = tabs.filter((id) => id !== photoId);
   const actions: {
@@ -77,6 +83,21 @@ export function PhotoMore({ photoId }: { photoId: string }) {
           },
         ]
       : []),
+    {
+      label: t('Play an action…'),
+      icon: ListVideoIcon,
+      run: () => askPlay([photoId]),
+    },
+    // What is being recorded is ended over the photo.
+    ...(recording
+      ? []
+      : [
+          {
+            label: t('Record an action'),
+            icon: CircleDotIcon,
+            run: () => void recordAction(photoId),
+          },
+        ]),
   ];
   const all = t('Change all open photos together');
   if (phone) {

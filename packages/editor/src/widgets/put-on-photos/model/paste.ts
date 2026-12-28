@@ -1,20 +1,18 @@
 import {
-  type DevelopOn,
   type PhotoDocument,
   photoLight,
   rawStep,
+  type SkippedCommand,
   stepAssets,
 } from '@photo/doc';
-import { sameData } from '@photo/engine';
+import { type Size, sameData } from '@photo/engine';
 import { create } from 'zustand';
 
 import {
-  addAsset,
   assetBlob,
-  cameraData,
   isRawPhoto,
+  letAssetsGo,
   type Photo,
-  photoPorts,
   usePhotoStore,
   withCameraData,
 } from '../../../entities/photo';
@@ -26,7 +24,6 @@ import {
 } from '../../../entities/work';
 import { PhotoApart } from '../../../features/open-photo';
 import {
-  type KeptWork,
   keepWorkThumb,
   linkOf,
   readKeptWork,
@@ -35,12 +32,13 @@ import {
 import { eachOf } from '../../../shared/lib/each-of';
 import { isRaw } from '../../../shared/lib/image';
 import type { Edits } from './edits';
-import { looksAt, madeOn, type PasteHow, plainOn, setsLight } from './made';
+import { type PasteHow, pasteMaking, plainOn } from './made';
+import { haveAssets, type Making } from './making';
 
 /*
- * Edits put on many photos: open ones get them as an edit each, kept works
- * that aren't open have their settings changed without opening them and
- * their thumbnails drawn anew after. All of it is taken back at once, as
+ * What is put on many photos (edits, a preset, an action): open ones get it
+ * as an edit each, kept works that aren't open have their settings changed
+ * without opening them and their thumbnails drawn anew after. All of it is taken back at once, as
  * long as no one changed a photo since.
  */
 
@@ -73,6 +71,8 @@ export type Pasted = {
   changed: string[];
   /** Those that couldn't be read. */
   failed: string[];
+  /** What was passed by, of an action, by photo. */
+  skipped: ReadonlyMap<string, SkippedCommand[]>;
   /** Taken back: how many are as they were, and how many were changed since and stay. */
   undo: () => Promise<{ back: number; kept: number }>;
   /** Every thumbnail is drawn, or none is any more. */
@@ -84,71 +84,92 @@ const AT_ONCE = 8;
 
 let pastes = 0;
 
-/** An asset the edits draw, in the window: a kept work's own is read with it. */
-export async function haveAssets(edits: Edits, document: PhotoDocument) {
-  const missing = stepAssets(document.steps).filter((id) => !assetBlob(id));
-  let isLinked = false;
-  for (const id of missing) {
-    const kept = await edits.keep(id);
-    if (kept instanceof Blob) addAsset(kept, id);
-    else if (kept) isLinked = true;
+const isSameLayers = (a: PhotoDocument, b: PhotoDocument) =>
+  sameData(a.steps, b.steps) && sameData(a.groups, b.groups);
+
+/** Its document with it, the photo looked at where that is needed; null when it can't be read. */
+async function made(
+  id: string,
+  document: PhotoDocument,
+  size: Size,
+  isRawFile: boolean,
+  making: Making,
+  signal?: AbortSignal,
+) {
+  const reads = making.light && isRawFile && !rawStep(document);
+  if (!making.looks && !reads) {
+    return making.make(document, { on: plainOn(document), size, look: null });
   }
-  if (!isLinked || !edits.photoId) return;
-  // Pixels in a file of the person's come with the work they are of.
-  (await PhotoApart.open(edits.photoId).catch(() => null))?.close();
+  return inTurn(async () => {
+    if (signal?.aborted) return { document };
+    const look = await PhotoApart.open(id);
+    if (!look) return null;
+    try {
+      return await making.make(document, {
+        on: making.light ? await look.light() : plainOn(document),
+        size: look.size,
+        look,
+      });
+    } finally {
+      look.close();
+    }
+  });
 }
 
-/** Puts them on an open photo, as one edit; whether it changed. */
-const onOpen = (id: string, edits: Edits, how: PasteHow, key: string) =>
-  withCameraData(id, async (): Promise<boolean> => {
-    // Changed while it was worked out: worked out again, of what it is then.
-    for (let turn = 0; turn < 3; turn++) {
-      const photo = usePhotoStore.getState().photos[id];
-      if (!photo) return false;
-      const on: DevelopOn =
-        setsLight(how) && isRawPhoto(id) && !rawStep(photo)
-          ? { raw: true, linear: await cameraData(id) }
-          : plainOn(photo);
-      const next = await madeOn(photo, edits, how, {
-        on,
-        size: photo.source,
-        ports: looksAt(edits, how) ? photoPorts(id) : undefined,
-      });
-      if (next === photo) return false;
-      await haveAssets(edits, next);
-      let isStale = false;
-      usePhotoStore.getState().edit(id, (now: Photo) => {
-        isStale = now.steps !== photo.steps || now.groups !== photo.groups;
-        if (isStale || sameData(next.steps, photo.steps)) return null;
-        return {
-          label: edits.photoId
-            ? `Paste edits from ${edits.name}`
-            : `Preset ${edits.name}`,
-          steps: next.steps,
-          groups: next.groups,
-          selection: next.selection,
-          placed: true,
-          key,
-          result: undefined,
-        };
-      });
-      if (!isStale) return !sameData(next.steps, photo.steps);
-    }
-    return false;
-  });
+type Skipped = SkippedCommand[] | undefined;
+
+/** Puts it on an open photo, as one edit; whether it changed. */
+const onOpen = (id: string, making: Making, key: string) =>
+  withCameraData(
+    id,
+    async (): Promise<{ changed: boolean; skipped?: Skipped }> => {
+      // Changed while it was worked out: worked out again, of what it is then.
+      for (let turn = 0; turn < 3; turn++) {
+        const photo = usePhotoStore.getState().photos[id];
+        if (!photo) break;
+        const { source } = photo;
+        const done = await made(id, photo, source, isRawPhoto(id), making);
+        if (!done) throw new Error('The photo can’t be read.');
+        const { document: next, skipped } = done;
+        if (next === photo) return { changed: false, skipped };
+        await haveAssets(making, next);
+        let isStale = false;
+        const isSame = isSameLayers(next, photo) && next.area === photo.area;
+        usePhotoStore.getState().edit(id, (now: Photo) => {
+          isStale = now.steps !== photo.steps || now.groups !== photo.groups;
+          if (isStale || isSame) return null;
+          return {
+            label: making.label,
+            steps: next.steps,
+            groups: next.groups,
+            selection: next.selection,
+            area: next.area ?? null,
+            ...(next.layout ? { layout: next.layout } : {}),
+            placed: true,
+            key,
+            result: undefined,
+          };
+        });
+        letAssetsGo(stepAssets(next.steps));
+        if (!isStale) return { changed: !isSame, skipped };
+      }
+      return { changed: false };
+    },
+  );
 
 /** What a kept work newly needs of what its document draws. */
 async function newAssets(
   { assets: has, linked: links }: WorkRecord,
   document: PhotoDocument,
-  edits: Edits,
+  making: Making,
 ) {
   const linked: Record<string, AssetLink> = {};
   const assets = new Map<string, Blob>();
   for (const id of stepAssets(document.steps)) {
     if (has.includes(id) || links[id]) continue;
-    // The edits', or the photo's own camera data read just now.
-    const kept = (await edits.keep(id)) ?? (await linkOf(id)) ?? assetBlob(id);
+    // What it brings, or what was made of the photo just now: its camera
+    // data, layers made pixels.
+    const kept = (await making.keep(id)) ?? (await linkOf(id)) ?? assetBlob(id);
     if (kept instanceof Blob) assets.set(id, kept);
     else if (kept) linked[id] = kept;
   }
@@ -163,55 +184,36 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return made;
 }
 
-type OnKept = { before: Before } | 'same' | 'open' | 'failed';
+type OnKept =
+  | { before: Before; skipped?: Skipped }
+  | { same: true; skipped?: Skipped }
+  | 'open'
+  | 'failed';
 
-/** A kept work's document with the edits on it; null when its photo can't be read. */
-function madeKept(
-  { record, document }: KeptWork,
-  edits: Edits,
-  how: PasteHow,
-  signal?: AbortSignal,
-): Promise<PhotoDocument | null> {
-  const { source } = record;
-  const isRawFile =
-    source.kind === 'file' &&
-    isRaw({ name: source.inProject ?? source.name, type: source.type });
-  const needs = looksAt(edits, how);
-  const reads = setsLight(how) && isRawFile && !rawStep(document);
-  if (!needs && !reads) {
-    return madeOn(document, edits, how, {
-      on: plainOn(document),
-      size: record,
-    });
-  }
-  return inTurn(async () => {
-    if (signal?.aborted) return document;
-    const apart = await PhotoApart.open(record.id);
-    if (!apart) return null;
-    try {
-      return await madeOn(document, edits, how, {
-        on: setsLight(how) ? await apart.light() : plainOn(document),
-        size: apart.size,
-        ports: needs ? apart.ports : undefined,
-      });
-    } finally {
-      apart.close();
-    }
-  });
-}
+const isRawSource = ({ source }: WorkRecord) =>
+  source.kind === 'file' &&
+  isRaw({ name: source.inProject ?? source.name, type: source.type });
 
-/** Puts them on a kept work that isn't open. */
+/** Puts it on a kept work that isn't open. */
 async function onKept(
   id: string,
-  edits: Edits,
-  how: PasteHow,
+  making: Making,
   signal?: AbortSignal,
 ): Promise<OnKept> {
   const kept = await readKeptWork(id);
-  const next = kept && (await madeKept(kept, edits, how, signal));
-  if (!kept || !next) return 'failed';
+  if (!kept) return 'failed';
   const { record, document } = kept;
-  if (sameData(next.steps, document.steps)) return 'same';
+  const done = await made(
+    id,
+    document,
+    record,
+    isRawSource(record),
+    making,
+    signal,
+  );
+  if (!done) return 'failed';
+  const { document: next, skipped } = done;
+  if (isSameLayers(next, document)) return { same: true, skipped };
   const thumb = await readWorkThumb(id);
   const before: Before = {
     record,
@@ -231,7 +233,7 @@ async function onKept(
       if (isStale) return null;
       return {
         document: next,
-        ...(await newAssets(now.record, next, edits)),
+        ...(await newAssets(now.record, next, making)),
         undoable: true,
       };
     },
@@ -240,9 +242,11 @@ async function onKept(
       return false;
     },
   );
+  // Written with it: what no one else draws goes from the window.
+  letAssetsGo(stepAssets(next.steps));
   if (isOpen) return 'open';
-  if (isStale) return onKept(id, edits, how, signal);
-  return did ? { before } : 'failed';
+  if (isStale) return onKept(id, making, signal);
+  return did ? { before, skipped } : 'failed';
 }
 
 /** A picture as a thumbnail's file. */
@@ -287,14 +291,13 @@ export async function lightOf({
 }
 
 /**
- * Puts edits on photos, a few at once. `onDone` hears how many are
- * done; `signal` ends it, those done staying so. The thumbnails of kept
- * works follow (`drawn`), those first that were changed first.
+ * Puts it on photos, a few at once. `onDone` hears how many are done;
+ * `signal` ends it, those done staying so. The thumbnails of kept works
+ * follow (`drawn`), those first that were changed first.
  */
-export async function pasteEdits(
-  edits: Edits,
+export async function putOnPhotos(
+  making: Making,
   ids: readonly string[],
-  how: PasteHow,
   {
     onDone,
     signal,
@@ -303,23 +306,28 @@ export async function pasteEdits(
   const key = `paste:${++pastes}`;
   const changed: string[] = [];
   const failed: string[] = [];
+  const skipped = new Map<string, SkippedCommand[]>();
   const before = new Map<string, Before>();
   const all = [...new Set(ids)];
   let done = 0;
   const one = async (id: string) => {
     if (signal?.aborted) return;
+    const passed = (by: Skipped) => by?.length && skipped.set(id, by);
     try {
       const isOpen = !!usePhotoStore.getState().photos[id];
-      let made: OnKept = isOpen ? 'open' : await onKept(id, edits, how, signal);
-      if (made === 'open') {
-        if (await onOpen(id, edits, how, key)) changed.push(id);
-        made = 'same';
-      }
-      if (made === 'failed') failed.push(id);
-      else if (made !== 'same') {
-        changed.push(id);
-        before.set(id, made.before);
-        waits([id], true);
+      const did: OnKept = isOpen ? 'open' : await onKept(id, making, signal);
+      if (did === 'open') {
+        const open = await onOpen(id, making, key);
+        if (open.changed) changed.push(id);
+        passed(open.skipped);
+      } else if (did === 'failed') failed.push(id);
+      else {
+        passed(did.skipped);
+        if ('before' in did) {
+          changed.push(id);
+          before.set(id, did.before);
+          waits([id], true);
+        }
       }
     } catch {
       failed.push(id);
@@ -354,7 +362,7 @@ export async function pasteEdits(
     });
     return { back, kept: changed.length - back };
   };
-  return { changed, failed, undo, drawn };
+  return { changed, failed, skipped, undo, drawn };
 }
 
 /** A photo as it was before them; false when it was changed since. */
@@ -380,3 +388,11 @@ async function takenBack(id: string, key: string, before?: Before) {
     () => false,
   ));
 }
+
+/** One photo's edits, or a preset, put on photos (`putOnPhotos`). */
+export const pasteEdits = (
+  edits: Edits,
+  ids: readonly string[],
+  how: PasteHow,
+  options?: Parameters<typeof putOnPhotos>[2],
+) => putOnPhotos(pasteMaking(edits, how), ids, options);

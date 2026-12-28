@@ -489,7 +489,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
                 ...history,
                 undo: [
                   ...history.undo.slice(0, -1),
-                  { ...last, after, at: now },
+                  // More was done to it than what it asked.
+                  { ...last, after, at: now, again: undefined },
                 ],
               }
             : withEdit(history, {
@@ -499,6 +500,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
                 after,
                 key,
                 at: now,
+                ...(edit.again ? { again: edit.again } : {}),
               }),
         ),
       };

@@ -9,17 +9,24 @@ import { beforeEach, describe, expect, it } from 'vitest';
  */
 
 const {
-  actionFromHistory,
-  changeAction,
-  removeAction,
-  savedAction,
-  savedActions,
+  actionFromHistory: fromHistory,
   startRecording,
-  stopRecording,
+  stopRecording: stop,
   useActionRecording,
 } = await import('../../src/features/actions');
+const { changeAction, removeAction, savedAction, savedActions } = await import(
+  '../../src/entities/action'
+);
 const { usePhotoStore } = await import('../../src/entities/photo');
 const { registerPlatform } = await import('../../src/shared/platform');
+
+/** Nothing of these draws a file of the person's. */
+const noLink = async () => null;
+const actionFromHistory = (photoId: string, last: number, name: string) =>
+  fromHistory(photoId, { last }, name, noLink);
+const stopRecording = () => stop(noLink);
+const renameAction = (id: string, name: string) =>
+  changeAction(id, (action) => ({ ...action, name }));
 
 /** Files in memory, by path; a write to a path ending in `failing` fails, as on a full disk. */
 function memoryFiles() {
@@ -123,7 +130,7 @@ describe('actions kept on the device (RT-156)', () => {
       },
     ]);
     const read = await savedAction('big brush');
-    expect(JSON.stringify(read)).toBe(JSON.stringify(action));
+    expect(JSON.stringify(read?.action)).toBe(JSON.stringify(action));
   }, 60_000);
 
   it('lists in the order made, renames and forgets', async () => {
@@ -134,12 +141,19 @@ describe('actions kept on the device (RT-156)', () => {
       'One',
       'Two',
     ]);
-    const renamed = await changeAction(first?.id ?? '', { name: 'First' });
+    const renamed = await renameAction(first?.id ?? '', 'First');
     expect(renamed?.name).toBe('First');
-    expect((await savedAction(first?.id ?? ''))?.name).toBe('First');
-    expect(await removeAction(second?.id ?? '')).toBe(true);
+    expect((await savedAction(first?.id ?? ''))?.action.name).toBe('First');
+    const bring = await removeAction(second?.id ?? '');
     expect((await savedActions()).map((each) => each.name)).toEqual(['First']);
-    expect(await removeAction(second?.id ?? '')).toBe(false);
+    expect(await removeAction(second?.id ?? '')).toBeNull();
+    // Back, where it was in the list.
+    await bring?.();
+    expect((await savedActions()).map((each) => each.name)).toEqual([
+      'First',
+      'Two',
+    ]);
+    expect((await savedAction('two'))?.action).toEqual(second);
   });
 
   it('keeps a name as long as given, made or renamed (RT-139; was 80)', async () => {
@@ -147,8 +161,10 @@ describe('actions kept on the device (RT-156)', () => {
     const long = `An ${'action with a long name '.repeat(20)}`.trim();
     const made = await actionFromHistory('p', 1, long);
     expect(made?.name).toBe(long);
-    const renamed = await changeAction(made?.id ?? '', { name: `${long}!` });
-    expect((await savedAction(renamed?.id ?? ''))?.name).toBe(`${long}!`);
+    const renamed = await renameAction(made?.id ?? '', `${long}!`);
+    expect((await savedAction(renamed?.id ?? ''))?.action.name).toBe(
+      `${long}!`,
+    );
   });
 
   it('says why it could not keep one, and keeps the recording to stop again', async () => {
@@ -183,12 +199,12 @@ describe('actions kept on the device (RT-156)', () => {
     withPhoto([brushed(3)]);
     const kept = await actionFromHistory('p', 1, 'Before');
     made.state.failing = 'about.json';
-    await expect(
-      changeAction(kept?.id ?? '', { name: 'After' }),
-    ).rejects.toThrow('Couldn’t save the action: The disk is full.');
+    await expect(renameAction(kept?.id ?? '', 'After')).rejects.toThrow(
+      'Couldn’t save the action: The disk is full.',
+    );
     made.state.failing = null;
     expect((await savedActions()).map((each) => each.name)).toEqual(['Before']);
-    expect((await savedAction(kept?.id ?? ''))?.name).toBe('Before');
+    expect((await savedAction(kept?.id ?? ''))?.action.name).toBe('Before');
   });
 
   it('records nothing when no edit was made', async () => {

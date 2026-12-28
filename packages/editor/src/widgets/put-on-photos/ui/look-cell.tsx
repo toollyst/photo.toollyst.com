@@ -10,6 +10,7 @@ import { Image } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
 import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
 import { cn } from '../../../shared/lib/utils';
+import { passedBy } from '../lib/words';
 import type { Look } from '../model/looks';
 
 /** A picture the engine drew, as large as its place holds. */
@@ -108,6 +109,16 @@ export function LookCell({
       >
         {look?.failed ? t('Couldn’t be read') : t('Before')}
       </span>
+      {look?.skipped?.length && !held ? (
+        <span
+          title={passedBy(new Map([[id, look.skipped]]), t) ?? undefined}
+          className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-2xs whitespace-nowrap text-white"
+        >
+          {look.skipped.length === 1
+            ? t('1 step passed by')
+            : t('{count} steps passed by', { count: look.skipped.length })}
+        </span>
+      ) : null}
       {isSlow ? (
         <Spinner className="absolute top-2 right-2 size-4 rounded-full bg-black/50 p-0.5 text-white" />
       ) : null}

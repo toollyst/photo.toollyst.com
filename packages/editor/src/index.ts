@@ -8,6 +8,15 @@
 // outside this package reaches inside. It is for client
 // code: server components take the product's settings from `/config`.
 
+// Actions kept on the device: edits recorded, to be played on other photos.
+export {
+  changeAction,
+  changedAction,
+  type KeptAction,
+  removeAction,
+  savedAction,
+  savedActions,
+} from './entities/action';
 // The LUTs the person keeps on this device.
 export {
   groupKey,
@@ -123,13 +132,10 @@ export {
   worksKept,
 } from './entities/work';
 export {
-  actionFromHistory,
-  changeAction,
-  removeAction,
-  savedAction,
-  savedActions,
+  dropRecording,
   startRecording,
-  stopRecording,
+  useActionRecording,
+  useRecordedCount,
 } from './features/actions';
 // What several panels do with them.
 export {
@@ -803,7 +809,6 @@ export {
   type FeatureInputs,
   isRunnable,
   type LayerFeatureInput,
-  playActionOn,
   pressFeature,
   runFeature,
   useFeatures,
@@ -834,22 +839,6 @@ export {
   putLutOn,
   takeLutsOut,
 } from './widgets/luts';
-// One photo's edits, or a preset, put on many.
-export {
-  askPaste,
-  changeTogether,
-  copyEdits,
-  type Edits,
-  editsOf,
-  editsOfPreset,
-  type PasteHow,
-  pasteEdits,
-  presetEdits,
-  tellPasted,
-  useCopiedEdits,
-  useRedrawn,
-  useTogether,
-} from './widgets/paste-edits';
 export {
   type Look,
   type LookPicture,
@@ -865,6 +854,31 @@ export {
   useNudgeKeys,
   useStageEdit,
 } from './widgets/photo-stage';
+// One photo's edits, a preset or an action, put on many.
+export {
+  actionFromHistory,
+  actionMaking,
+  askPaste,
+  askPlay,
+  changeTogether,
+  copyEdits,
+  type Edits,
+  editsOf,
+  editsOfPreset,
+  finishRecording,
+  keepFromHere,
+  type PasteHow,
+  pasteEdits,
+  playActionOnPhoto,
+  presetEdits,
+  putOnPhotos,
+  recordAction,
+  stopRecording,
+  tellPasted,
+  useCopiedEdits,
+  useRedrawn,
+  useTogether,
+} from './widgets/put-on-photos';
 
 // The panels still inside this package. Each leaves for a package of its own
 // (packages/editor-*), and its line here goes with it.

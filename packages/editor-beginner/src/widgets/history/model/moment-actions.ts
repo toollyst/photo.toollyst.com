@@ -1,6 +1,7 @@
-import { takeTool, useT } from '@photo/editor';
+import { keepFromHere, takeTool, usePhotoStore, useT } from '@photo/editor';
 import {
   BrushIcon,
+  ListVideoIcon,
   type LucideIcon,
   SquareSplitHorizontalIcon,
 } from 'lucide-react';
@@ -18,6 +19,11 @@ export function useMomentActions(
   moment: Moment,
 ): MomentAction[] {
   const t = useT();
+  const entry = moment.kind === 'entry' ? moment.id : null;
+  /** One that is done now: what was undone isn't an edit of the photo. */
+  const isDone = usePhotoStore(
+    (s) => !!entry && !!s.undoStack[photoId]?.some(({ id }) => id === entry),
+  );
   return [
     {
       label: t('Compare with this'),
@@ -38,5 +44,17 @@ export function useMomentActions(
         takeTool(photoId, HISTORY_BRUSH);
       },
     },
+    ...(entry && isDone
+      ? [
+          {
+            label: t('Keep as an action from here…'),
+            Icon: ListVideoIcon,
+            run: () => {
+              useColumn.setState({ stack: false });
+              void keepFromHere(photoId, entry);
+            },
+          },
+        ]
+      : []),
   ];
 }

@@ -1,4 +1,4 @@
-import { type ProfileAmounts, setLensProfile } from '@photo/doc';
+import { foundBy, type ProfileAmounts, setLensProfile } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import { photoFileSays, usePhotoStore } from '../../../entities/photo';
@@ -76,10 +76,12 @@ export async function applyLensProfile(
     });
     return null;
   }
-  usePhotoStore
-    .getState()
-    .edit(photoId, (photo, others) =>
+  usePhotoStore.getState().edit(photoId, (photo, others) =>
+    foundBy(
       setLensProfile(photo, found.profile, amounts, others),
-    );
+      // Named by hand it is that lens; else each photo's own.
+      lens ? null : { find: 'lens', ...amounts },
+    ),
+  );
   return found.lens;
 }

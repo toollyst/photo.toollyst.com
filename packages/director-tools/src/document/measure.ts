@@ -10,6 +10,7 @@ import {
   changeCountGroup,
   clearCounts,
   type Edit,
+  foundBy,
   levelBy,
   type PhotoDocument,
   removeCount,
@@ -171,7 +172,10 @@ export function measureTools(deps: Editing & StraightLines): Tool[] {
             photo.id,
             (now, others) =>
               found?.changes
-                ? setPerspective(now, found.perspective, others)
+                ? foundBy(setPerspective(now, found.perspective, others), {
+                    find: 'perspective',
+                    by: STANDS[by],
+                  })
                 : null,
             (): JsonObject => (why ? { note: why } : {}),
             { unchanged: `Nothing changed: ${why}` },

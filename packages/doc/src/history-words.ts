@@ -32,6 +32,7 @@ type Said = {
 
 /** Edits by name with something in the name: what they are called, and what in them has a name of its own. */
 const NAMED = [
+  'Action {name}',
   '{name} settings',
   '{name} strokes',
   '{name} stroke',
@@ -49,6 +50,7 @@ const NAMED = [
   'Move {name}',
   'New {name}',
   'Pass through {name}',
+  'Paste edits from {name}',
   'Preset {name}',
   'Rasterize {name}',
   'Redefine {name}',

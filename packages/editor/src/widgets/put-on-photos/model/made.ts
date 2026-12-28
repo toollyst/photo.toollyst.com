@@ -7,7 +7,6 @@ import {
   isUnfocused,
   matchExposureFlow,
   type PhotoDocument,
-  type PhotoPorts,
   putSettings,
   rawStep,
   type SyncPart,
@@ -16,6 +15,7 @@ import {
 import type { Size } from '@photo/engine';
 
 import type { Edits } from './edits';
+import type { MakePorts, Making } from './making';
 
 /** How edits are put on photos. */
 export type PasteHow = {
@@ -27,17 +27,14 @@ export type PasteHow = {
   light: number | null;
 };
 
-/** What of the window working it out takes. */
-export type PastePorts = Pick<PhotoPorts, 'measure' | 'cameraData' | 'answer'>;
-
 const LIGHT: ReadonlySet<SyncPart> = new Set(['tone', 'white-balance']);
 
 /** Whether they set what a camera RAW has on its camera's data. */
-export const setsLight = ({ parts, light }: PasteHow) =>
+const setsLight = ({ parts, light }: PasteHow) =>
   light !== null || parts.some((part) => LIGHT.has(part));
 
 /** Whether each photo has to be looked at for them: how bright it is, what is in focus. */
-export const looksAt = (edits: Edits, how: PasteHow) =>
+const looksAt = (edits: Edits, how: PasteHow) =>
   how.light !== null ||
   edits.document.steps.some((step) =>
     isUnfocused({ ...step, values: { method: step.values.method } }),
@@ -48,11 +45,11 @@ export const looksAt = (edits: Edits, how: PasteHow) =>
  * one when they change nothing. The same for what is shown before and what
  * is kept.
  */
-export async function madeOn(
+async function madeOn(
   target: PhotoDocument,
   edits: Edits,
   { parts, amount, light }: PasteHow,
-  { on, size, ports }: { on: DevelopOn; size: Size; ports?: PastePorts },
+  { on, size, ports }: { on: DevelopOn; size: Size; ports?: MakePorts },
 ): Promise<PhotoDocument> {
   const settled = (now: PhotoDocument, edit: Edit<unknown> | null) =>
     edit ? settleOn(now, edit, size) : now;
@@ -85,3 +82,23 @@ export const plainOn = (document: PhotoDocument): DevelopOn => ({
   raw: !!rawStep(document),
   linear: null,
 });
+
+/** One photo's edits, or a preset's, put on photos so. */
+export const pasteMaking = (edits: Edits, how: PasteHow): Making => {
+  const looks = looksAt(edits, how);
+  return {
+    label: edits.photoId
+      ? `Paste edits from ${edits.name}`
+      : `Preset ${edits.name}`,
+    looks,
+    light: setsLight(how),
+    keep: edits.keep,
+    make: async (target, { on, size, look }) => ({
+      document: await madeOn(target, edits, how, {
+        on,
+        size,
+        ports: looks ? look?.ports : undefined,
+      }),
+    }),
+  };
+};
