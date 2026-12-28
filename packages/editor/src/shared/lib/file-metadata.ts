@@ -126,10 +126,14 @@ function stringAt({ view }: Tiff, entry: Entry): string | undefined {
 const round = (value: number, places: number) =>
   Math.round(value * 10 ** places) / 10 ** places;
 
-/** "Canon" + "Canon EOS R5" → "Canon EOS R5"; "FUJIFILM" + "X-T5" → "FUJIFILM X-T5". */
+/**
+ * "Canon" + "Canon EOS R5" → "Canon EOS R5"; "FUJIFILM" + "X-T5" →
+ * "FUJIFILM X-T5"; "NIKON CORPORATION" + "NIKON Z 6" → "NIKON Z 6".
+ */
 function cameraOf(make?: string, model?: string): string | undefined {
   if (!model) return make;
-  if (!make || model.toLowerCase().startsWith(make.toLowerCase())) return model;
+  const [brand] = (make ?? '').toLowerCase().split(' ');
+  if (!brand || model.toLowerCase().split(' ')[0] === brand) return model;
   return `${make} ${model}`;
 }
 
@@ -156,18 +160,29 @@ function degreesOf(
   return round(ref === 'S' || ref === 'W' ? -value : value, 6);
 }
 
-/** What an EXIF block (a TIFF header onwards) says. */
-export function readExif(bytes: Uint8Array): FileMetadata {
+/** What follows the byte order: a TIFF's 42, or Olympus' own ("RO", "RS"). */
+const TIFF_MARKS = new Set([42, 0x4f52, 0x5352]);
+
+/** What an EXIF block (a TIFF header onwards) says; `as`: its first directory is that one. */
+export function readExif(bytes: Uint8Array, as?: 'exif' | 'gps'): FileMetadata {
   if (bytes.length < 8) return {};
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const order = view.getUint16(0);
   if (order !== 0x4949 && order !== 0x4d4d) return {};
   const tiff: Tiff = { view, little: order === 0x4949 };
-  if (view.getUint16(2, tiff.little) !== 42) return {};
+  if (!TIFF_MARKS.has(view.getUint16(2, tiff.little))) return {};
   const ifd0 = readIfd(tiff, view.getUint32(4, tiff.little));
   const string = (ifd: Map<number, Entry>, tag: number) => {
     const entry = ifd.get(tag);
     return entry ? stringAt(tiff, entry) : undefined;
+  };
+  /** A name, which ends where its text does: some cameras leave more after it. */
+  const name = (ifd: Map<number, Entry>, tag: number) => {
+    const entry = ifd.get(tag);
+    if (!entry) return undefined;
+    const text = new Uint8Array(view.buffer, view.byteOffset + entry.at);
+    const end = text.subarray(0, entry.count).indexOf(0);
+    return stringAt(tiff, end < 0 ? entry : { ...entry, count: end });
   };
   const number = (ifd: Map<number, Entry>, tag: number) => {
     const entry = ifd.get(tag);
@@ -177,12 +192,13 @@ export function readExif(bytes: Uint8Array): FileMetadata {
     const at = number(ifd0, tag);
     return at ? readIfd(tiff, at) : new Map<number, Entry>();
   };
-  const exif = pointer(0x8769);
-  const gps = pointer(0x8825);
+  // Canon's CR3 has each directory as a file of its own.
+  const exif = as === 'exif' ? ifd0 : pointer(0x8769);
+  const gps = as === 'gps' ? ifd0 : pointer(0x8825);
   const meta: FileMetadata = {};
-  const camera = cameraOf(string(ifd0, 0x010f), string(ifd0, 0x0110));
+  const camera = cameraOf(name(ifd0, 0x010f), name(ifd0, 0x0110));
   if (camera) meta.camera = camera;
-  const lens = cameraOf(string(exif, 0xa433), string(exif, 0xa434));
+  const lens = cameraOf(name(exif, 0xa433), name(exif, 0xa434));
   if (lens) meta.lens = lens;
   const focal = number(exif, 0x920a);
   if (focal) meta.focalLength = round(focal, 1);
@@ -194,7 +210,9 @@ export function readExif(bytes: Uint8Array): FileMetadata {
   if (shutter) meta.shutter = round(shutter, 6);
   const aperture = number(exif, 0x829d);
   if (aperture) meta.aperture = round(aperture, 1);
-  const taken = dateOf(string(exif, 0x9003) ?? string(ifd0, 0x0132));
+  const taken = dateOf(
+    string(exif, 0x9003) ?? string(ifd0, 0x9003) ?? string(ifd0, 0x0132),
+  );
   if (taken) meta.taken = taken;
   const latitude = degreesOf(tiff, gps.get(2), string(gps, 1));
   const longitude = degreesOf(tiff, gps.get(4), string(gps, 3));
@@ -312,6 +330,53 @@ export function readXmp(xml: string): FileMetadata {
 
 type Blocks = { exif?: Uint8Array; iptc?: Uint8Array; xmp?: string };
 
+const isTiff = (bytes: Uint8Array) =>
+  ['II*\0', 'MM\0*', 'IIRO', 'IIRS', 'MMOR'].some((head) =>
+    startsWith(bytes, 0, head),
+  );
+
+/** A TIFF or a raw file built on it: its directories, and the XMP they name. */
+function tiffBlocks(bytes: Uint8Array): Blocks {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const tiff: Tiff = { view, little: bytes[0] === 0x49 };
+  const xmp = readIfd(tiff, view.getUint32(4, tiff.little)).get(0x02bc);
+  return {
+    exif: bytes,
+    ...(xmp
+      ? { xmp: utf8.decode(bytes.subarray(xmp.at, xmp.at + xmp.count)) }
+      : {}),
+  };
+}
+
+/** Canon's box of what its CR3 says, by its id. */
+const CANON = '\x85\xc0\xb6\x87\x82\x0f\x11\xe0';
+
+/** What a Canon CR3 says: its directories, each a small TIFF in a box of its own. */
+function readCanon(bytes: Uint8Array): FileMetadata {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let meta: FileMetadata = {};
+  const walk = (from: number, to: number) => {
+    for (let at = from; at + 8 <= to; ) {
+      const length = view.getUint32(at);
+      if (length < 8) return;
+      const end = Math.min(to, at + length);
+      const type = latin1.decode(bytes.subarray(at + 4, at + 8));
+      if (type === 'moov') walk(at + 8, end);
+      else if (type === 'uuid' && startsWith(bytes, at + 8, CANON)) {
+        walk(at + 24, end);
+      } else if (type === 'CMT1' || type === 'CMT2' || type === 'CMT4') {
+        const as =
+          type === 'CMT2' ? 'exif' : type === 'CMT4' ? 'gps' : undefined;
+        const said = safely(() => readExif(bytes.subarray(at + 8, end), as));
+        meta = { ...meta, ...said };
+      }
+      at += length;
+    }
+  };
+  walk(0, bytes.length);
+  return meta;
+}
+
 function jpegBlocks(bytes: Uint8Array): Blocks {
   const blocks: Blocks = {};
   for (let at = 2; at + 4 <= bytes.length; ) {
@@ -402,11 +467,11 @@ export function readFileMetadata(bytes: Uint8Array): FileMetadata {
   else if (startsWith(bytes, 0, '\x89PNG')) blocks = pngBlocks(bytes);
   else if (startsWith(bytes, 0, 'RIFF') && startsWith(bytes, 8, 'WEBP')) {
     blocks = webpBlocks(bytes);
-  } else if (startsWith(bytes, 0, 'II*\0') || startsWith(bytes, 0, 'MM\0*')) {
-    blocks = { ...foundBlocks(bytes), exif: bytes };
-  } else blocks = foundBlocks(bytes);
+  } else if (isTiff(bytes)) blocks = tiffBlocks(bytes);
+  else blocks = foundBlocks(bytes);
   // The words: XMP over IPTC over EXIF, as Lightroom reads them.
   const meta: FileMetadata = {
+    ...(startsWith(bytes, 4, 'ftypcrx ') ? readCanon(bytes) : {}),
     ...(blocks.exif ? safely(() => readExif(blocks.exif as Uint8Array)) : {}),
     ...(blocks.iptc ? safely(() => readIptc(blocks.iptc as Uint8Array)) : {}),
     ...(blocks.xmp ? safely(() => readXmp(blocks.xmp as string)) : {}),

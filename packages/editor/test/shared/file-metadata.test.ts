@@ -212,6 +212,58 @@ describe('a file’s metadata', () => {
     expect(readFileMetadata(tiff(false))).toEqual(CAMERA);
   });
 
+  it('reads an Olympus raw, a TIFF by a mark of its own', () => {
+    const raw = tiff();
+    raw.set(ascii('IIRO'), 0);
+    expect(readFileMetadata(raw)).toEqual(CAMERA);
+  });
+
+  it('reads a Canon CR3, each directory in a box of its own', () => {
+    const box = (type: string, inside: number[]) => {
+      const length = inside.length + 8;
+      return [0, 0, length >> 8, length & 0xff, ...ascii(type), ...inside];
+    };
+    /** The same block, its first directory the one at `first`. */
+    const from = (first: number) => {
+      const block = tiff();
+      block[4] = first;
+      return [...block];
+    };
+    const file = new Uint8Array([
+      ...box('ftyp', ascii('crx \0\0\0\u0001crx isom')),
+      ...box(
+        'moov',
+        box('uuid', [
+          ...[0x85, 0xc0, 0xb6, 0x87, 0x82, 0x0f, 0x11, 0xe0],
+          ...[0x81, 0x11, 0xf4, 0xce, 0x46, 0x2b, 0x6a, 0x48],
+          // Its own places of the other two mean nothing there.
+          ...box('CMT1', from(8)),
+          ...box('CMT2', from(100)),
+          ...box('CMT4', from(200)),
+        ]),
+      ),
+    ]);
+    expect(readFileMetadata(file)).toEqual(CAMERA);
+  });
+
+  it('names a camera once, and by no more than its name', () => {
+    const named = (make: string, model: string) => {
+      const block = tiff();
+      const view = new DataView(block.buffer);
+      const put = (entry: number, text: string, at: number) => {
+        block.set([...ascii(text), 0], at);
+        view.setUint32(10 + entry * 12 + 4, text.length + 1, true);
+        view.setUint32(10 + entry * 12 + 8, at, true);
+      };
+      put(0, make, 440);
+      put(1, model, 480);
+      return readFileMetadata(block).camera;
+    };
+    expect(named('NIKON CORPORATION', 'NIKON Z fc')).toBe('NIKON Z fc');
+    expect(named('SAMSUNG\0d6*', 'EK-GN120')).toBe('SAMSUNG EK-GN120');
+    expect(named('Canon', 'Canon EOS R5')).toBe('Canon EOS R5');
+  });
+
   it('finds the Exif block of other files (HEIC)', () => {
     const heic = new Uint8Array([
       ...ascii('\0\0\0\x18ftypheic'),
