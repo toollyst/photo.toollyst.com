@@ -10,6 +10,7 @@ import {
 } from './fixtures';
 import { keptFinders, standInFoundModels } from './found-models';
 import { type Drawn, importDrawn, libraryOf } from './library';
+import { dialogOf, grays, keptOf, notice, seenOnHome } from './put-on-photos';
 
 /*
  * One photo's edits put on many (docs/build/items/S-43.md): copied on Home
@@ -18,93 +19,6 @@ import { type Drawn, importDrawn, libraryOf } from './library';
 
 // The files imported are found again when a work opens.
 test.use({ diskProfile: true });
-
-/** Photos all of one gray, each by its number. */
-const grays = (...levels: number[]): Drawn[] =>
-  levels.map((level, i) => ({
-    name: `gray-${i}.png`,
-    width: 640,
-    height: 420,
-    color: `rgb(${level} ${level} ${level})`,
-  }));
-
-/** How bright the middle of a photo's picture on Home is, 0–255. */
-const seenOnHome = (page: Page, name: string) =>
-  libraryOf(page)
-    .press(name)
-    .locator('img')
-    .evaluate(async (img: HTMLImageElement) => {
-      // Another is put in its place meanwhile: asked again.
-      if (
-        !(await img.decode().then(
-          () => true,
-          () => false,
-        ))
-      )
-        return -1;
-      const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('no canvas');
-      context.drawImage(img, 0, 0);
-      const { data } = context.getImageData(
-        Math.round(canvas.width / 4),
-        Math.round(canvas.height / 4),
-        1,
-        1,
-      );
-      return data[0];
-    });
-
-const dialogOf = (page: Page) => {
-  const dialog = page.getByRole('dialog', { name: 'Paste edits' });
-  return {
-    dialog,
-    looks: dialog.locator('[data-paste-look]'),
-    /** How bright the picture of the photo at `index` is. */
-    seen: (index: number) =>
-      dialog
-        .locator('[data-paste-look]')
-        .nth(index)
-        .locator('canvas')
-        .evaluate(
-          (canvas: HTMLCanvasElement) =>
-            canvas
-              .getContext('2d')
-              ?.getImageData(canvas.width / 4, canvas.height / 4, 1, 1)
-              .data[0] ?? -1,
-        ),
-    /** The mean light of the picture of the photo at `index`, in stops. */
-    light: (index: number) =>
-      dialog
-        .locator('[data-paste-look]')
-        .nth(index)
-        .locator('canvas')
-        .evaluate((canvas: HTMLCanvasElement) => {
-          const { data } =
-            canvas
-              .getContext('2d')
-              ?.getImageData(0, 0, canvas.width, canvas.height) ?? {};
-          let sum = 0;
-          for (let i = 0; i < (data?.length ?? 0); i += 4) {
-            const v = (data?.[i] ?? 0) / 255;
-            sum += v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-          }
-          return Math.log2(sum / ((data?.length ?? 0) / 4));
-        }),
-    ready: async () => {
-      await expect(
-        dialog.locator('[data-paste-look][aria-busy="true"]'),
-      ).toHaveCount(0);
-      await expect(dialog.locator('[data-paste-look] canvas')).not.toHaveCount(
-        0,
-      );
-    },
-    paste: (count: number) =>
-      dialog.getByRole('button', {
-        name: count === 1 ? 'Paste on 1 photo' : `Paste on ${count} photos`,
-      }),
-  };
-};
 
 /** The first of the photos, edited in the editor, then Home again. */
 async function editFirst(page: Page, values: Record<string, unknown>) {
@@ -120,9 +34,6 @@ async function editFirst(page: Page, values: Record<string, unknown>) {
   await page.goBack();
   await expect(libraryOf(page).press('gray-0.png')).toBeVisible();
 }
-
-const notice = (page: Page, title: string | RegExp) =>
-  page.locator('[data-slot="toast"]').filter({ hasText: title });
 
 test('copied on Home, seen on the others, pasted, and one Undo takes it all back', async ({
   page,
@@ -431,26 +342,6 @@ test('what stays with the photo is said before and after', async ({ page }) => {
   await paste(1).click();
   await expect(notice(page, 'Edits pasted on 1 photo')).toContainText(stays);
 });
-
-/** What the device keeps of a photo's layers, by its name. */
-const keptOf = (page: Page, name: string) =>
-  page.evaluate(async (name) => {
-    const root = await navigator.storage.getDirectory();
-    const works = await root.getDirectoryHandle('works');
-    const read = async (folder: FileSystemDirectoryHandle, file: string) => {
-      const handle = await folder.getFileHandle(file);
-      return JSON.parse(await (await handle.getFile()).text());
-    };
-    for await (const folder of works.values()) {
-      if (folder.kind !== 'directory') continue;
-      if ((await read(folder, 'work.json')).name !== name) continue;
-      return (await read(folder, 'document.json')).steps as {
-        toolId: string;
-        values: Record<string, unknown>;
-      }[];
-    }
-    throw new Error(`no ${name}`);
-  }, name);
 
 /** The colors of the picture of the photo at `index`, at places 0–1. */
 const colorsOf = (page: Page, index: number, places: [number, number][]) =>
