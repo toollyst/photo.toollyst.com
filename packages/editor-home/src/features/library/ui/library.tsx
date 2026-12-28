@@ -228,7 +228,7 @@ export function Library({
                 {cell}
               </PhotoGrid>
             </ContextMenuTrigger>
-            <ContextMenuContent>
+            <ContextMenuContent className="w-max">
               <PhotoMenuItems ids={menuFor} kind="context" />
             </ContextMenuContent>
           </ContextMenu>

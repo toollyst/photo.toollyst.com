@@ -407,7 +407,7 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-max">
           <PhotoMenuItems ids={ids} kind="dropdown" />
         </DropdownMenuContent>
       </DropdownMenu>
