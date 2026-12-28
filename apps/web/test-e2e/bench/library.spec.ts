@@ -12,7 +12,7 @@ import { keepLibrary } from '../library';
  *   BENCH=1 bash scripts/e2e-web.sh bench/library --project=bench
  */
 
-const COUNT = 5000;
+const COUNT = Number(process.env.WORKS ?? 5000);
 
 const told = (what: string, value: unknown) =>
   console.log(`S-40 ${what}: ${JSON.stringify(value)}`);

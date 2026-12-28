@@ -308,7 +308,11 @@ test('removing one work from Recent leaves another on the same photo able to ope
   await cards.first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Remove from Recent' }).click();
   await expect(cards).toHaveCount(1);
-  // Taken off the disk too, and its references let go of.
+  // Once its notice goes, taken off the disk too, its references let go of.
+  await page
+    .locator('[data-slot="toast-close"]')
+    .first()
+    .dispatchEvent('click');
   await expect
     .poll(() => keptWorks(dataFolder).filter((w) => w.name === 'shared.png'))
     .toHaveLength(1);

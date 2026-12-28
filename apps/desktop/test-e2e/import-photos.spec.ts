@@ -25,13 +25,15 @@ async function dropPath(app: ElectronApplication, path: string) {
     const { debugger: cdp } = window.webContents;
     cdp.attach('1.3');
     const data = { items: [], files: [path], dragOperationsMask: 1 };
-    for (const type of ['dragEnter', 'dragOver', 'drop']) {
+    for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) {
       await cdp.sendCommand('Input.dispatchDragEvent', {
         type,
         x: 300,
         y: 300,
         data,
       });
+      // The page says it takes them a moment later, as a hand waits.
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
     cdp.detach();
   }, path);
