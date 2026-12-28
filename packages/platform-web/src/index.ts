@@ -14,6 +14,7 @@ import { createWebLocalFonts } from './local-fonts';
 import { createWebMachine } from './machine';
 import { createWebOpenedFiles } from './opened-files';
 import { createWebPhotoSources } from './photo-sources';
+import { createWebSaveFolders } from './save-folders';
 import { createWebSettings } from './settings';
 
 export {
@@ -36,6 +37,7 @@ export function createWebPlatform(): Platform {
     settings: createWebSettings(),
     files: createOpfsFileStore(),
     saver,
+    folders: createWebSaveFolders(),
     clipboard: createWebClipboard(),
     opened: createWebOpenedFiles(photos.hold),
     documents: createWebDocumentFiles(saver),

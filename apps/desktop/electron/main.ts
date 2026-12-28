@@ -10,6 +10,7 @@ import type { WindowPicture } from '@photo/platform';
 import {
   createDiskFiles,
   createDocumentWriter,
+  createFolderWriter,
   createMachineInfo,
   createPhotoKeeper,
   menuAccelerators,
@@ -169,6 +170,21 @@ const documents = createDocumentWriter({
   },
 });
 
+/** Where the person sends their exports: folders they picked, and no other. */
+const folders = createFolderWriter({
+  listFile: join(app.getPath('userData'), 'export-folders.json'),
+  async pick() {
+    const options: Electron.OpenDialogOptions = {
+      defaultPath: app.getPath('pictures'),
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const { canceled, filePaths } = main
+      ? await dialog.showOpenDialog(main, options)
+      : await dialog.showOpenDialog(options);
+    return canceled ? null : (filePaths[0] ?? null);
+  },
+});
+
 function handleBridge() {
   handlePartWrites();
   const files = createDiskFiles(join(app.getPath('userData'), 'files'));
@@ -215,6 +231,33 @@ function handleBridge() {
           path: started.path,
         }
       );
+    },
+  );
+  handle(CHANNELS.folders.pick, () => folders.pick());
+  handle(CHANNELS.folders.has, (_, folder: string) =>
+    folders.has(String(folder)),
+  );
+  handle(CHANNELS.folders.names, (_, folder: string, inside: string | null) =>
+    folders.names(String(folder), inside === null ? null : String(inside)),
+  );
+  handle(
+    CHANNELS.folders.startWrite,
+    async (event, folder: string, path: string) =>
+      addPartWrite(
+        event.sender,
+        await folders.start(String(folder), String(path)),
+      ),
+  );
+  handle(
+    CHANNELS.folders.show,
+    async (_, folder: string, path: string | null) => {
+      const place = await folders.placeOf(
+        String(folder),
+        path === null ? null : String(path),
+      );
+      if (path === null || testEnv('PHOTO_DESKTOP_OPEN_LOG')) {
+        await openWithSystem(place);
+      } else shell.showItemInFolder(place);
     },
   );
   handle(

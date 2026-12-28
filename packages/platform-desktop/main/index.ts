@@ -35,6 +35,7 @@ export {
 } from './claude-desktop';
 export { createMachineInfo } from './machine';
 export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
+export { createFolderWriter } from './save-folders';
 
 /**
  * A file as it is now with at most a part of it, from byte `from`: what is

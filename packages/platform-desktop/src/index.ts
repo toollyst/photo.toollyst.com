@@ -25,6 +25,7 @@ import { createDesktopMachine } from './machine';
 export type {
   DesktopBridge,
   DesktopFiles,
+  DesktopFolders,
   DesktopMachine,
   DesktopPartWrites,
   DesktopPhotos,
@@ -242,6 +243,23 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
         if (!path) throw new Error('The project was not saved.');
       },
       placeOf: (file) => places.get(file) ?? null,
+    },
+    folders: {
+      async pick() {
+        const path = await bridge().folders.pick();
+        return path === null ? null : { id: path, name: nameOf(path) };
+      },
+      again: async (id) =>
+        (await bridge().folders.has(id)) ? { id, name: nameOf(id) } : null,
+      names: ({ id }, inside) => bridge().folders.names(id, inside ?? null),
+      async write({ id }, path, data) {
+        await sendParts(
+          parts,
+          await bridge().folders.startWrite(id, path),
+          data,
+        );
+      },
+      show: ({ id }, path) => bridge().folders.show(id, path ?? null),
     },
     clipboard: {
       writeText: (text) => bridge().writeClipboard(text),

@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
@@ -9,12 +9,14 @@ import {
   machineContract,
   openedFilesContract,
   photoSourcesContract,
+  saveFoldersContract,
 } from '@photo/platform/contract';
 import { expect, it, vi } from 'vitest';
 
 import {
   createDiskFiles,
   createDocumentWriter,
+  createFolderWriter,
   createMachineInfo,
   createPhotoKeeper,
   type WholeWrite,
@@ -261,6 +263,61 @@ documentFilesContract('desktop', () => {
       });
       deliver?.([{ name, type: '', data: bytes, path, document: true }]);
       return got;
+    },
+  };
+});
+
+// Folders for an export over the main process's writer, the folder dialog
+// standing in as a new folder each time.
+saveFoldersContract('desktop', () => {
+  const root = mkdtempSync(join(tmpdir(), 'photo-exports-'));
+  let isCanceled = false;
+  let isFailing = false;
+  let count = 0;
+  const app = () => {
+    const writer = createFolderWriter({
+      listFile: join(root, 'export-folders.json'),
+      async pick() {
+        if (isCanceled) {
+          isCanceled = false;
+          return null;
+        }
+        const folder = join(root, `exports ${++count}`);
+        mkdirSync(folder);
+        return folder;
+      },
+    });
+    const { add, parts } = partWrites();
+    const bridge = {
+      folders: {
+        ...writer,
+        startWrite: async (folder: string, path: string) =>
+          add(await writer.start(folder, path)),
+      },
+      parts: {
+        ...parts,
+        async finish(id: number) {
+          if (isFailing) {
+            isFailing = false;
+            throw new Error('The disk is full.');
+          }
+          return parts.finish(id);
+        },
+      },
+    } as unknown as DesktopBridge;
+    const { folders } = createDesktopPlatform(() => bridge);
+    if (!folders) throw new Error('no folders');
+    return folders;
+  };
+  return {
+    folders: app(),
+    read: ({ id }, path) => readFile(join(id, path), 'utf8').catch(() => null),
+    cancel: () => {
+      isCanceled = true;
+    },
+    reopened: app,
+    fail: () => {
+      isFailing = true;
     },
   };
 });

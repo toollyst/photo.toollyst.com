@@ -7,6 +7,7 @@ import {
   machineContract,
   openedFilesContract,
   photoSourcesContract,
+  saveFoldersContract,
   settingsContract,
 } from '@photo/platform/contract';
 
@@ -19,6 +20,7 @@ import {
   createMemoryMachine,
   createMemoryOpenedFiles,
   createMemoryPhotoSources,
+  createMemorySaveFolders,
   createMemorySettings,
 } from '../src';
 
@@ -28,6 +30,7 @@ agentHostContract('memory', createMemoryAgentHost);
 openedFilesContract('memory', createMemoryOpenedFiles);
 documentFilesContract('memory', createMemoryDocumentFiles);
 photoSourcesContract('memory', createMemoryPhotoSources);
+saveFoldersContract('memory', createMemorySaveFolders);
 clipboardContract('memory', createMemoryClipboard);
 localFontsContract('memory', createMemoryLocalFonts);
 machineContract('memory', () =>

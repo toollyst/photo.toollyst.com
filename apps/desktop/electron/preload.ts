@@ -84,6 +84,16 @@ const bridge: DesktopBridge = {
   },
   saveDocument: (fileName, path) =>
     ipcRenderer.invoke(CHANNELS.saveDocument, fileName, path),
+  folders: {
+    pick: () => ipcRenderer.invoke(CHANNELS.folders.pick),
+    has: (folder) => ipcRenderer.invoke(CHANNELS.folders.has, folder),
+    names: (folder, inside) =>
+      ipcRenderer.invoke(CHANNELS.folders.names, folder, inside),
+    startWrite: (folder, path) =>
+      ipcRenderer.invoke(CHANNELS.folders.startWrite, folder, path),
+    show: (folder, path) =>
+      ipcRenderer.invoke(CHANNELS.folders.show, folder, path),
+  },
   photos: {
     // A dropped or picked file's path is read here, never named by the
     // window; otherwise only a path the app itself opened (main checks).

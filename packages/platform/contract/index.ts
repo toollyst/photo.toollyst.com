@@ -19,4 +19,8 @@ export {
   type PhotoSourcesUnderTest,
   photoSourcesContract,
 } from './photo-sources';
+export {
+  type SaveFoldersUnderTest,
+  saveFoldersContract,
+} from './save-folders';
 export { settingsContract } from './settings';

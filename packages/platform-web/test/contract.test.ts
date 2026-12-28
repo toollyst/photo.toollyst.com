@@ -3,6 +3,7 @@ import {
   documentFilesContract,
   machineContract,
   photoSourcesContract,
+  saveFoldersContract,
 } from '@photo/platform/contract';
 import { expect, it } from 'vitest';
 
@@ -14,6 +15,11 @@ import {
   type HandleStore,
   type PhotoHandle,
 } from '../src/photo-sources';
+import {
+  createWebSaveFolders,
+  type WriteHandle,
+  type WriteHandleStore,
+} from '../src/save-folders';
 
 // Documents over the browser's downloads, with the download recorded in
 // place of the link: each save is a download of that name.
@@ -32,6 +38,102 @@ documentFilesContract('web', () => {
     // A page opens nothing it can write back.
     open: async () => null,
   };
+});
+
+// Folders over directory handles, with stand-ins for the browser: a file
+// takes a write only when it is closed, and is there, empty, from the time
+// it is asked for.
+saveFoldersContract('web', () => {
+  type Folder = { files: Map<string, string>; folders: Map<string, Folder> };
+  const disk = new Map<string, Folder>();
+  let isCanceled = false;
+  let isFailing = false;
+  const none = () => new DOMException('None.', 'NotFoundError');
+  const handleOf = (name: string, folder: Folder): WriteHandle => ({
+    kind: 'directory',
+    name,
+    async *values() {
+      for (const each of folder.files.keys()) {
+        yield { kind: 'file' as const, name: each };
+      }
+      for (const each of folder.folders.keys()) {
+        yield { kind: 'directory' as const, name: each };
+      }
+    },
+    async getDirectoryHandle(inside, options) {
+      const there = folder.folders.get(inside);
+      if (!there && !options?.create) throw none();
+      const next = there ?? { files: new Map(), folders: new Map() };
+      folder.folders.set(inside, next);
+      return handleOf(inside, next);
+    },
+    async getFileHandle(file, options) {
+      if (!folder.files.has(file)) {
+        if (!options?.create) throw none();
+        folder.files.set(file, '');
+      }
+      return {
+        async createWritable() {
+          let text = '';
+          return {
+            async write(data) {
+              if (isFailing) {
+                isFailing = false;
+                throw new DOMException('Full.', 'QuotaExceededError');
+              }
+              text += await data.text();
+            },
+            close: async () => void folder.files.set(file, text),
+            abort: async () => {},
+          };
+        },
+      };
+    },
+    removeEntry: async (file) => void folder.files.delete(file),
+    requestPermission: async () => 'granted',
+  });
+  const kept = new Map<string, WriteHandle>();
+  const store: WriteHandleStore = {
+    get: async (ref) => kept.get(ref),
+    set: async (ref, handle) => void kept.set(ref, handle),
+  };
+  const app = () => {
+    const folders = createWebSaveFolders({
+      store,
+      async picker() {
+        if (isCanceled) {
+          isCanceled = false;
+          throw new DOMException('No.', 'AbortError');
+        }
+        const name = `exports ${disk.size + 1}`;
+        const folder = { files: new Map(), folders: new Map() };
+        disk.set(name, folder);
+        return handleOf(name, folder);
+      },
+    });
+    if (!folders) throw new Error('no folders');
+    return folders;
+  };
+  return {
+    folders: app(),
+    async read({ name }, path) {
+      const [file, inside] = path.split('/').reverse();
+      const root = disk.get(name);
+      const at = inside ? root?.folders.get(inside) : root;
+      return at?.files.get(file) ?? null;
+    },
+    cancel: () => {
+      isCanceled = true;
+    },
+    reopened: app,
+    fail: () => {
+      isFailing = true;
+    },
+  };
+});
+
+it('has no folders where a page can’t write in them', () => {
+  expect(createWebSaveFolders()).toBeUndefined();
 });
 
 // Photos over file handles, with stand-ins for the browser: a disk of

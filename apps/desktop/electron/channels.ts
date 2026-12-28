@@ -27,6 +27,13 @@ export const CHANNELS = {
     abort: 'part-writes:abort',
   },
   saveDocument: 'save-document',
+  folders: {
+    pick: 'folders:pick',
+    has: 'folders:has',
+    names: 'folders:names',
+    startWrite: 'folders:start-write',
+    show: 'folders:show',
+  },
   opened: {
     /** main → window: files the app was asked to open. */
     files: 'opened:files',

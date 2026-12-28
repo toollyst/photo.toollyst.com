@@ -82,6 +82,8 @@ export type DesktopBridge = {
     fileName: string,
     path: string | null,
   ): Promise<{ id: number; path: string } | null>;
+  /** Folders the person picks for an export's files. */
+  folders: DesktopFolders;
   writeClipboard(text: string): Promise<void>;
   /** Puts a PNG picture on the system clipboard. */
   writeClipboardImage(png: Uint8Array): Promise<void>;
@@ -109,6 +111,18 @@ export type DesktopBridge = {
   setMenuKeys(keys: Partial<Record<MenuItemWithKey, string | null>>): void;
   /** Who the app asks before its window closes or it quits (one at a time). */
   onClosing(asker: (closing: Closing) => Promise<boolean>): () => void;
+};
+
+/** Folders the person picked for files to go in, by their paths: the app writes in no other. */
+export type DesktopFolders = {
+  /** Asks with the system's folder dialog; its path, or null when canceled. */
+  pick(): Promise<string | null>;
+  /** Whether it was picked, and is there. */
+  has(folder: string): Promise<boolean>;
+  names(folder: string, inside: string | null): Promise<string[]>;
+  /** Starts writing a file in it, its folder made; its parts go by `parts`. */
+  startWrite(folder: string, path: string): Promise<number>;
+  show(folder: string, path: string | null): Promise<void>;
 };
 
 /** A file as it crosses from the app to the window. */

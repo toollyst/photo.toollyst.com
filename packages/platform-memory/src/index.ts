@@ -17,6 +17,8 @@ import type {
   PairedAgent,
   PhotoRef,
   PhotoSources,
+  SaveFolder,
+  SaveFolders,
   Settings,
 } from '@photo/platform';
 import {
@@ -24,6 +26,7 @@ import {
   droppedEntries,
   inPickedFolder,
   openedFilesQueue,
+  savePath,
 } from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
@@ -90,6 +93,64 @@ export function createMemoryFileSaver(): FileSaver & {
     canShare: () => false,
     share: async () => {
       throw new Error('Nothing to share to.');
+    },
+  };
+}
+
+/** Folders on a pretend disk: the person picks a new one each time, unless told to cancel, and its writes fail when told to. */
+export function createMemorySaveFolders(): {
+  folders: SaveFolders;
+  read(folder: SaveFolder, path: string): Promise<string | null>;
+  cancel(): void;
+  reopened(): SaveFolders;
+  fail(): void;
+} {
+  const disk = new Map<string, Map<string, Blob>>();
+  let isCanceled = false;
+  let isFailing = false;
+  const filesOf = ({ id }: SaveFolder) => {
+    const files = disk.get(id);
+    if (!files) throw new Error('This folder was not picked.');
+    return files;
+  };
+  const folders: SaveFolders = {
+    async pick() {
+      if (isCanceled) {
+        isCanceled = false;
+        return null;
+      }
+      const id = `/exports-${disk.size + 1}`;
+      disk.set(id, new Map());
+      return { id, name: id.slice(1) };
+    },
+    again: async (id) => (disk.has(id) ? { id, name: id.slice(1) } : null),
+    async names(folder, inside) {
+      const start = inside ? `${inside}/` : '';
+      return [...filesOf(folder).keys()].flatMap((path) => {
+        const name = path.slice(start.length);
+        return path.startsWith(start) && !name.includes('/') ? name : [];
+      });
+    },
+    async write(folder, path, data) {
+      const files = filesOf(folder);
+      savePath(path);
+      if (isFailing) {
+        isFailing = false;
+        throw new Error('The disk is full.');
+      }
+      files.set(path, data);
+    },
+  };
+  return {
+    folders,
+    read: async (folder, path) =>
+      (await filesOf(folder).get(path)?.text()) ?? null,
+    cancel: () => {
+      isCanceled = true;
+    },
+    reopened: () => folders,
+    fail: () => {
+      isFailing = true;
     },
   };
 }
