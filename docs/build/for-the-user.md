@@ -76,3 +76,10 @@
   ```bash
   cd ~/photo-s22 && git pull && BENCH=1 WORKERS=1 caffeinate -dims bash scripts/e2e-web.sh bench/library --project=bench --reporter=line | tee s40-speed.txt
   ```
+- **수백 장을 넘기며 고르는 속도를 실제 Mac에서 한 번 재기**(S-41, 급하지 않음): 바로 위의 것에 이어서 붙여 넣습니다. 이 Linux에서 30초쯤 걸렸습니다(실제 Mac에서는 재 보지 못함).
+
+  ```bash
+  cd ~/photo-s22 && git pull && BENCH=1 WORKERS=1 caffeinate -dims bash scripts/e2e-web.sh bench/look --project=bench --reporter=line | tee s41-speed.txt
+  ```
+
+  앱에서는 홈의 사진에서 스페이스를 누르고 → 로 넘겨 보고, 늦거나 깜빡이면 말해 주세요.
