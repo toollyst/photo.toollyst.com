@@ -64,3 +64,10 @@
 ## 4. 사용자가 직접 만들기로 한 것
 
 - **AI 에이전트**(A-01과 그 뒤, 2026-12-23): 다시 말할 때까지 시작하지 않습니다.
+- **얼굴과 몸을 끄는 속도를 실제 Mac에서 한 번 재기**(S-32, 급하지 않음): 바로 위의 것에 이어서 붙여 넣습니다. 이 Linux에서 2분쯤 걸렸습니다(실제 Mac에서는 재 보지 못함).
+
+  ```bash
+  cd ~/photo-s22 && git pull && BENCH=1 WORKERS=1 caffeinate -dims bash scripts/e2e-web.sh bench/reshape-people --project=bench --reporter=line | tee s32-speed.txt
+  ```
+
+  끝나면 `~/photo-s22/s32-speed.txt`를 대화에 올립니다. 앱에서는 ⇧⌘X 다음 얼굴 도구를 눌러 인물 사진의 턱과 눈을 끌어 보고, 손을 바로 따라오지 않거나 곁의 배경이 휘면 말해 주세요.
