@@ -168,7 +168,8 @@ export async function importDrawn(page: Page, photos: readonly Drawn[]) {
   await page.evaluate(async (photos) => {
     const root = await navigator.storage.getDirectory();
     const mine = await root.getDirectoryHandle('mine', { create: true });
-    for (const [i, { name, width, height, color, red }] of photos.entries()) {
+    const draw = async (i: number, photo: Drawn) => {
+      const { name, width, height, color, red } = photo;
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('no canvas');
@@ -196,7 +197,15 @@ export async function importDrawn(page: Page, photos: readonly Drawn[]) {
         context.fillRect(width * red, height * 0.3, width * 0.2, height * 0.4);
       }
       const type = name.endsWith('.png') ? 'image/png' : 'image/jpeg';
-      const blob = await canvas.convertToBlob({ type, quality: 0.92 });
+      return canvas.convertToBlob({ type, quality: 0.92 });
+    };
+    /** Those of one colour that are the same but for their names: drawn once. */
+    const drawn = new Map<string, Blob>();
+    for (const [i, photo] of photos.entries()) {
+      const { name, ...look } = photo;
+      const same = photo.color && JSON.stringify(look);
+      const blob = (same && drawn.get(same)) || (await draw(i, photo));
+      if (same) drawn.set(same, blob);
       const file = await mine.getFileHandle(name, { create: true });
       const writable = await file.createWritable();
       await writable.write(blob);

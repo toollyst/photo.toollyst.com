@@ -12,6 +12,8 @@ import { importDrawn, libraryOf } from '../library';
 
 test.use({ diskProfile: true });
 
+const PHOTOS = 101;
+
 const told = (what: string, value: unknown) =>
   console.log(`S-43 ${what}: ${JSON.stringify(value)}`);
 
@@ -20,14 +22,17 @@ test('edits on 100 photos of 24 MP', async ({ page }) => {
   await page.goto('/');
   await importDrawn(
     page,
-    Array.from({ length: Number(process.env.PHOTOS ?? 101) }, (_, i) => ({
+    Array.from({ length: PHOTOS }, (_, i) => ({
       name: `photo-${String(i).padStart(3, '0')}.jpg`,
       width: 6000,
       height: 4000,
+      color: `hsl(${(i % 6) * 60} 40% ${30 + (i % 3) * 15}%)`,
     })),
   );
-  const { press } = libraryOf(page);
-  await press('photo-100.jpg').click();
+  told('imported', PHOTOS);
+  // Those far down aren't on the page: the first there is it.
+  const first = libraryOf(page).cells.first().locator('[data-photo-press]');
+  await first.click();
   await expect(page.locator('[data-studio="editor"]')).toBeVisible();
   for (const [toolId, values] of [
     ['layer:adjust', { exposure: 20, contrast: 20, saturation: 10 }],
@@ -38,8 +43,9 @@ test('edits on 100 photos of 24 MP', async ({ page }) => {
     expect(made.isError, made.text).toBeFalsy();
   }
   await page.keyboard.press('ControlOrMeta+Shift+c');
+  await expect(page.getByText(/^Edits copied/)).toBeVisible();
   await page.goBack();
-  await press('photo-100.jpg').focus();
+  await first.focus();
   await page.keyboard.press('ControlOrMeta+a');
   const waits = () =>
     page.evaluate(() => {
@@ -59,9 +65,13 @@ test('edits on 100 photos of 24 MP', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+Shift+v');
   const looks = page.locator('[data-paste-look]');
   await expect(looks.locator('canvas').first()).toBeVisible();
-  const first = Date.now() - from;
+  const one = Date.now() - from;
   await expect(looks.locator('canvas')).toHaveCount(6, { timeout: 60_000 });
-  told('six shown', { first, all: Date.now() - from, ...(await longest()) });
+  told('six shown', {
+    first: one,
+    all: Date.now() - from,
+    ...(await longest()),
+  });
   await waits();
   from = Date.now();
   await page.getByRole('button', { name: 'Paste on 100 photos' }).click();

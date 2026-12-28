@@ -4,12 +4,15 @@ import {
   callTool,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  test,
 } from './fixtures';
 import { importDrawn, libraryOf } from './library';
 import { hold, toPhotos } from './library-finger';
 
 /** One photo's edits put on others by a finger: held to pick, from the menu. */
 export async function pasteByFinger(page: Page) {
+  // A long way for one finger on a slow machine.
+  test.setTimeout(90_000);
   await page.goto('/');
   await importDrawn(
     page,
@@ -38,7 +41,12 @@ export async function pasteByFinger(page: Page) {
   await page.goBack();
   await toPhotos(page);
 
+  // What was edited last goes first: held once it is there.
+  await expect(
+    page.locator('[data-photo]').first().getByRole('button').first(),
+  ).toHaveAccessibleName(/^gray-0/);
   await hold(page, press('gray-0.png'));
+  await expect(page.getByText('1 selected')).toBeVisible();
   await page.getByRole('button', { name: 'More' }).tap();
   await page.getByRole('menuitem', { name: 'Copy edits' }).tap();
   await expect(page.getByText('Edits copied: gray-0.png')).toBeVisible();

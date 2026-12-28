@@ -532,7 +532,7 @@ test('what is on the subject and what is blurred by depth are found anew in each
   await expect(notice(page, 'Edits pasted on 2 photos')).toBeVisible();
 
   // A blur by depth, in focus where each photo's own is.
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Deselect' }).click();
   await libraryOf(page).press('gray-0.png').click();
   await expect(page.locator('[data-studio="editor"]')).toBeVisible();
   const blur = await callTool(
