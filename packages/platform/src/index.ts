@@ -25,6 +25,7 @@ export {
 } from './folder-files';
 export type { InstalledFont, LocalFonts } from './local-fonts';
 export { type Machine, roomOnDisk } from './machine';
+export { NotSaved, type NotSavedWhy } from './not-saved';
 export { OPENABLE_EXTENSIONS, OPENABLE_TYPES } from './openable';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';

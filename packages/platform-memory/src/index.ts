@@ -25,6 +25,7 @@ import {
   byPath,
   droppedEntries,
   inPickedFolder,
+  NotSaved,
   openedFilesQueue,
   savePath,
 } from '@photo/platform';
@@ -89,7 +90,10 @@ export function createMemoryFileSaver(): FileSaver & {
   const saved: { name: string; data: Blob }[] = [];
   return {
     saved,
-    save: (data, name) => void saved.push({ name, data }),
+    save: async (data, name) => {
+      saved.push({ name, data });
+      return true;
+    },
     canShare: () => false,
     share: async () => {
       throw new Error('Nothing to share to.');
@@ -136,7 +140,7 @@ export function createMemorySaveFolders(): {
       savePath(path);
       if (isFailing) {
         isFailing = false;
-        throw new Error('The disk is full.');
+        throw new NotSaved(new Error('ENOSPC'));
       }
       files.set(path, data);
     },

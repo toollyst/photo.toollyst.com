@@ -158,7 +158,8 @@ it('leaves the file there was when a part of the new one fails', async () => {
     {
       ...parts,
       write: async (id, part) => {
-        if (++sent === 2) throw new Error('The disk is full.');
+        if (++sent === 2)
+          throw new Error('ENOSPC: no space left on device, write');
         await parts.write(id, part);
       },
     },
@@ -299,7 +300,7 @@ saveFoldersContract('desktop', () => {
         async finish(id: number) {
           if (isFailing) {
             isFailing = false;
-            throw new Error('The disk is full.');
+            throw new Error('ENOSPC: no space left on device, write');
           }
           return parts.finish(id);
         },

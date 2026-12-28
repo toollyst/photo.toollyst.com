@@ -8,6 +8,7 @@ import {
   type DocumentPlace,
   droppedEntries,
   type FileStore,
+  NotSaved,
   openedFilesQueue,
   type Platform,
   type Settings,
@@ -50,6 +51,10 @@ function createDesktopSettings(): Settings {
 const bytes = async (data: Blob | string) =>
   typeof data === 'string' ? data : new Uint8Array(await data.arrayBuffer());
 
+const notSaved = (error: unknown): never => {
+  throw new NotSaved(error);
+};
+
 /**
  * Sends `data` to the write `id` the app started, a part at a time (never
  * the whole in one buffer), then puts it in place; stops it on a failure.
@@ -63,7 +68,7 @@ async function sendParts(parts: DesktopPartWrites, id: number, data: Blob) {
     await parts.finish(id);
   } catch (error) {
     await parts.abort(id).catch(() => undefined);
-    throw error;
+    throw new NotSaved(error);
   }
 }
 
@@ -222,10 +227,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       forget: (ref) => bridge().photos.forget(ref),
     },
     saver: {
-      save(data, fileName) {
-        void bridge()
-          .saveFile(fileName)
-          .then((id) => (id === null ? undefined : sendParts(parts, id, data)));
+      async save(data, fileName) {
+        const id = await bridge().saveFile(fileName).catch(notSaved);
+        if (id === null) return false;
+        await sendParts(parts, id, data);
+        return true;
       },
       // The system share sheet is a phone's; the desktop saves.
       canShare: () => false,
@@ -253,11 +259,10 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
         (await bridge().folders.has(id)) ? { id, name: nameOf(id) } : null,
       names: ({ id }, inside) => bridge().folders.names(id, inside ?? null),
       async write({ id }, path, data) {
-        await sendParts(
-          parts,
-          await bridge().folders.startWrite(id, path),
-          data,
-        );
+        const started = await bridge()
+          .folders.startWrite(id, path)
+          .catch(notSaved);
+        await sendParts(parts, started, data);
       },
       show: ({ id }, path) => bridge().folders.show(id, path ?? null),
     },

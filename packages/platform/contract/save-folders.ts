@@ -52,7 +52,8 @@ export function saveFoldersContract(
         fail();
         await expect(
           folders.write(picked, path, new Blob(['half of it'])),
-        ).rejects.toThrow();
+          // Each way its fake fails is a full disk: said, however the system does.
+        ).rejects.toMatchObject({ name: 'NotSaved', why: 'full' });
       }
       expect(await read(picked, 'a.jpg')).toBe('a');
       expect(await folders.names(picked)).toEqual(['a.jpg']);

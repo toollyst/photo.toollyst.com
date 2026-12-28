@@ -1,6 +1,11 @@
 /** Hands a finished file to the person: the browser's download, or a save dialog. */
 export interface FileSaver {
-  save(data: Blob, fileName: string): void;
+  /**
+   * Resolves once it is with the person: written where they chose, or the
+   * browser's download started. False when they chose no place. Rejects,
+   * saying why, when it couldn't be written (a full disk).
+   */
+  save(data: Blob, fileName: string): Promise<boolean>;
   /** Whether these files can go to the system share sheet. */
   canShare(files: File[]): boolean;
   /** Opens the system share sheet. Rejects when the person cancels. */

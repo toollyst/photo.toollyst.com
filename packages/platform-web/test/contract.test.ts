@@ -26,7 +26,10 @@ import {
 documentFilesContract('web', () => {
   const downloads: { name: string; data: Blob }[] = [];
   const saver: FileSaver = {
-    save: (data, name) => void downloads.push({ name, data }),
+    save: async (data, name) => {
+      downloads.push({ name, data });
+      return true;
+    },
     canShare: () => false,
     share: async () => {},
   };

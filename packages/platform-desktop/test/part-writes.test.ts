@@ -22,7 +22,7 @@ function bridgeOver(file: string, { failAt = -1 } = {}) {
     },
     parts: {
       async write(id: number, part: Uint8Array) {
-        if (parts.length === failAt) throw new Error('The disk is full.');
+        if (parts.length === failAt) throw new Error('ENOSPC: no space left');
         parts.push(part.length);
         await writes.get(id)?.write(part);
       },

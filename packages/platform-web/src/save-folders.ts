@@ -1,4 +1,9 @@
-import { type SaveFolder, type SaveFolders, savePath } from '@photo/platform';
+import {
+  NotSaved,
+  type SaveFolder,
+  type SaveFolders,
+  savePath,
+} from '@photo/platform';
 
 import { createIndexedDbHandleStore } from './photo-sources';
 
@@ -136,7 +141,7 @@ export function createWebSaveFolders({
         await writing?.abort().catch(() => {});
         // Its name was made before a byte of it.
         if (isNew) await at.removeEntry(name).catch(() => {});
-        throw error;
+        throw new NotSaved(error);
       }
     },
   };
