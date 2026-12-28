@@ -1,5 +1,6 @@
 import {
   broaderKeywords,
+  type InfoChange,
   type KeywordChange,
   type KeywordEntry,
   removeKeyword,
@@ -8,7 +9,7 @@ import {
 } from '@photo/doc';
 
 import { changeKeptKeywordList, loadKeywordList } from '../../../entities/work';
-import { changePhotoInfo, libraryPhotos } from './library';
+import { changeEachInfo, libraryPhotos } from './library';
 
 /*
  * Lightroom's Keyword List over the works: keywords under others, their
@@ -39,10 +40,12 @@ export async function setLibraryKeyword(
   if (!next) return null;
   if (change.rename !== undefined) {
     const to = change.rename;
+    const renamed = new Map<string, InfoChange>();
     for (const photo of await libraryPhotos()) {
       const keywords = renameKeywordIn(photo.info.keywords, name, to);
-      if (keywords) await changePhotoInfo([photo.id], { keywords });
+      if (keywords) renamed.set(photo.id, { keywords });
     }
+    await changeEachInfo(renamed);
   }
   return next;
 }

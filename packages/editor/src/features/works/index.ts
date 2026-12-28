@@ -19,6 +19,7 @@ export {
   setLibraryKeyword,
 } from './model/keywords';
 export {
+  changeEachInfo,
   changePhotoCollections,
   changePhotoInfo,
   collectionPhotos,
@@ -58,6 +59,7 @@ export {
 } from './model/metadata-presets';
 export {
   changePhotoPeople,
+  facePicture,
   findPeopleInPhotos,
   forgetPerson,
   mergePeoplePersons,

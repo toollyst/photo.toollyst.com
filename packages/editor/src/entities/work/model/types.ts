@@ -112,6 +112,8 @@ export type Work = {
   /** Its picture's shape: the thumbnail's, else the photo's. */
   width: number;
   height: number;
+  /** How many pixels the photo itself has. */
+  size: { width: number; height: number };
   /**
    * Which picture its thumbnail is, for `useWorkThumb` to show: another once
    * it is made anew; null when there is none yet.

@@ -8,7 +8,6 @@ import {
 } from '../../../entities/work';
 import { isRaw } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
-import type { LibraryPhoto } from './library';
 
 /**
  * A library photo as taken, to look at (faces, focus) with its long side
@@ -17,7 +16,7 @@ import type { LibraryPhoto } from './library';
  * it), else its thumbnail.
  */
 export async function pictureOf(
-  item: LibraryPhoto,
+  item: { id: string },
   side: number,
 ): Promise<ImageBitmap | null> {
   if (usePhotoStore.getState().photos[item.id]) {

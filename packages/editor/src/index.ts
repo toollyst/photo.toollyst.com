@@ -107,10 +107,12 @@ export {
 // Works: what was done to each photo, kept without the photo (Home's Recent).
 export {
   editedText,
+  loadCollections,
   loadKeywordList,
   loadPeople,
   loadStacks,
   loadWorks,
+  useCollectionsStore,
   useKeywordListStore,
   usePeopleStore,
   useStacksStore,
@@ -593,12 +595,13 @@ export {
 export { redoHere, undoHere } from './features/undo-redo';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
 // file's metadata, finding photos, collections, stacks, virtual copies,
-// settings synced into works that aren't open, People view. No screen yet.
+// settings synced into works that aren't open, People view.
 export {
   applyMetadataPreset,
   applyPresetTo,
   autoStackPhotos,
   broaderOf,
+  changeEachInfo,
   changePhotoCollections,
   changePhotoInfo,
   changePhotoPeople,
@@ -611,9 +614,11 @@ export {
   developPresets,
   editCaptureTime,
   expandPhotoStack,
+  facePicture,
   findPeopleInPhotos,
   findPhotos,
   flagPhotos,
+  forgetPerson,
   forgetWork,
   geotagPhotos,
   keepDevelopPreset,
@@ -625,6 +630,7 @@ export {
   metadataPreset,
   metadataPresets,
   moveToStackTop,
+  nameFacesAs,
   noteEditedBy,
   peopleByPhoto,
   photoCollections,
@@ -639,7 +645,9 @@ export {
   removeFromStack,
   removeLibraryKeyword,
   removeMetadataPreset,
+  removePeopleFaces,
   renameCollection,
+  renamePeoplePerson,
   saveMetadataPreset,
   setLibraryKeyword,
   setSmartCollection,
@@ -648,6 +656,7 @@ export {
   syncWorkSettings,
   tidyTakenWorks,
   turnRecent,
+  unnamePeopleFaces,
   unstackPhotos,
   virtualCopy,
   worksSpace,

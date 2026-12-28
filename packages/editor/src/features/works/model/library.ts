@@ -95,8 +95,8 @@ const fromWork = (work: Work, photo: Photo | undefined): LibraryPhoto => ({
   edited: photo ? photo.steps.length > 0 : work.edited,
   info: photo?.info ?? work.info,
   file: work.file,
-  width: work.width,
-  height: work.height,
+  width: work.size.width,
+  height: work.size.height,
   editedBy: work.editedBy,
   open: Boolean(photo),
   kept: true,
@@ -162,17 +162,20 @@ const AT_ONCE = 16;
  * no undo, and its picture is not recalculated. Returns the ids changed
  * and those that are no photo.
  */
-export async function changePhotoInfo(
-  ids: readonly string[],
-  change: InfoChange,
+export const changePhotoInfo = (ids: readonly string[], change: InfoChange) =>
+  changeEachInfo(new Map(ids.map((id) => [id, change])));
+
+/** Changes what is said about photos, each in its own way, all at once. */
+export async function changeEachInfo(
+  changes: ReadonlyMap<string, InfoChange>,
 ): Promise<{ changed: string[]; missing: string[] }> {
   const changed: string[] = [];
   const missing: string[] = [];
-  const asked = new Set(ids);
+  const asked = new Set(changes.keys());
   // Seen at once; each is kept as it is written.
-  showInfo(asked, (info) => changeInfo(info, change));
+  showInfo(asked, (info, id) => changeInfo(info, changes.get(id) ?? {}));
   try {
-    await eachOf(asked, AT_ONCE, async (id) => {
+    await eachOf(changes, AT_ONCE, async ([id, change]) => {
       const onOpen = () => {
         const photo = usePhotoStore.getState().photos[id];
         if (photo) setPhotoInfo(id, changeInfo(photo.info ?? NO_INFO, change));
@@ -231,9 +234,9 @@ export async function geotagPhotos(
     (item) => !ids || ids.includes(item.id),
   );
   const placed = geotagItems(items, track, offset, replace);
-  for (const [id, location] of placed) {
-    await changePhotoInfo([id], { location });
-  }
+  await changeEachInfo(
+    new Map([...placed].map(([id, location]) => [id, { location }])),
+  );
   return placed;
 }
 
@@ -253,7 +256,9 @@ export async function editCaptureTime(
     return item ? [item] : [];
   });
   const times = captureTimes(items, change);
-  for (const [id, taken] of times) await changePhotoInfo([id], { taken });
+  await changeEachInfo(
+    new Map([...times].map(([id, taken]) => [id, { taken }])),
+  );
   return times;
 }
 

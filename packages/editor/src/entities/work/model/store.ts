@@ -54,12 +54,12 @@ const saying = new Map<string, number>();
  */
 export function showInfo(
   ids: ReadonlySet<string>,
-  say: (info: PhotoInfo) => PhotoInfo,
+  say: (info: PhotoInfo, id: string) => PhotoInfo,
 ) {
   for (const id of ids) saying.set(id, (saying.get(id) ?? 0) + 1);
   change((works) =>
     works.map((work) =>
-      ids.has(work.id) ? { ...work, info: say(work.info) } : work,
+      ids.has(work.id) ? { ...work, info: say(work.info, work.id) } : work,
     ),
   );
 }
@@ -108,6 +108,7 @@ const workOf = (
   editedBy: record.editedBy,
   width: record.thumb?.width ?? record.width,
   height: record.thumb?.height ?? record.height,
+  size: { width: record.width, height: record.height },
   picture,
   source: record.source,
   edited: record.edited,
