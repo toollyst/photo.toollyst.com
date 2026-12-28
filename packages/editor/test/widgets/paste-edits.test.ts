@@ -266,20 +266,22 @@ describe('one photo’s edits put on many', () => {
   });
 
   it('stopped, those done stay and the others are as they were', async () => {
-    await closedWork('one');
-    await closedWork('two');
+    const ids = Array.from({ length: 12 }, (_, i) => `many-${i}`);
+    for (const id of ids) await closedWork(id);
     await openCanvas('from');
     adjust('from', { exposure: 40 });
     const stop = new AbortController();
-    const done = await pasteEdits(
-      await editsFrom('from'),
-      ['one', 'two'],
-      how(['tone']),
-      { signal: stop.signal, onDone: () => stop.abort() },
-    );
-    expect(done.changed).toEqual(['one']);
-    expect(exposureOf(await keptDocument('one'))).toBe(40);
-    expect((await keptDocument('two')).steps).toEqual([]);
+    const done = await pasteEdits(await editsFrom('from'), ids, how(['tone']), {
+      signal: stop.signal,
+      onDone: () => stop.abort(),
+    });
+    expect(done.changed.length).toBeGreaterThan(0);
+    expect(done.changed.length).toBeLessThan(ids.length);
+    for (const id of ids) {
+      expect(exposureOf(await keptDocument(id)), id).toBe(
+        done.changed.includes(id) ? 40 : undefined,
+      );
+    }
   });
 
   it('goes as far as it is told: not at all, or twice', async () => {

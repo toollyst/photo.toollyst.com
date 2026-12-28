@@ -26,11 +26,14 @@ import {
 } from '../../../entities/work';
 import { PhotoApart } from '../../../features/open-photo';
 import {
+  type KeptWork,
   keepWorkThumb,
   linkOf,
   readKeptWork,
   rewriteKeptDocument,
 } from '../../../features/works';
+import { eachOf } from '../../../shared/lib/each-of';
+import { isRaw } from '../../../shared/lib/image';
 import type { Edits } from './edits';
 import { looksAt, madeOn, type PasteHow, plainOn, setsLight } from './made';
 
@@ -75,6 +78,9 @@ export type Pasted = {
   /** Every thumbnail is drawn, or none is any more. */
   drawn: Promise<void>;
 };
+
+/** Kept works changed at once: their files are what takes the time. */
+const AT_ONCE = 8;
 
 let pastes = 0;
 
@@ -149,67 +155,94 @@ async function newAssets(
   return { linked, assets };
 }
 
+/** The photos opened to be looked at, one at a time: each may fill the memory. */
+let looking: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const made = looking.then(work, work);
+  looking = made.catch(() => {});
+  return made;
+}
+
 type OnKept = { before: Before } | 'same' | 'open' | 'failed';
+
+/** A kept work's document with the edits on it; null when its photo can't be read. */
+function madeKept(
+  { record, document }: KeptWork,
+  edits: Edits,
+  how: PasteHow,
+  signal?: AbortSignal,
+): Promise<PhotoDocument | null> {
+  const { source } = record;
+  const isRawFile =
+    source.kind === 'file' &&
+    isRaw({ name: source.inProject ?? source.name, type: source.type });
+  const needs = looksAt(edits, how);
+  const reads = setsLight(how) && isRawFile && !rawStep(document);
+  if (!needs && !reads) {
+    return madeOn(document, edits, how, {
+      on: plainOn(document),
+      size: record,
+    });
+  }
+  return inTurn(async () => {
+    if (signal?.aborted) return document;
+    const apart = await PhotoApart.open(record.id);
+    if (!apart) return null;
+    try {
+      return await madeOn(document, edits, how, {
+        on: setsLight(how) ? await apart.light() : plainOn(document),
+        size: apart.size,
+        ports: needs ? apart.ports : undefined,
+      });
+    } finally {
+      apart.close();
+    }
+  });
+}
 
 /** Puts them on a kept work that isn't open. */
 async function onKept(
   id: string,
   edits: Edits,
   how: PasteHow,
+  signal?: AbortSignal,
 ): Promise<OnKept> {
   const kept = await readKeptWork(id);
-  if (!kept) return 'failed';
+  const next = kept && (await madeKept(kept, edits, how, signal));
+  if (!kept || !next) return 'failed';
   const { record, document } = kept;
-  const isRawFile =
-    record.source.kind === 'file' &&
-    record.file !== undefined &&
-    !rawStep(document);
-  const apart =
-    looksAt(edits, how) || (setsLight(how) && isRawFile)
-      ? await PhotoApart.open(id)
-      : null;
-  try {
-    if (!apart && looksAt(edits, how)) return 'failed';
-    const next = await madeOn(document, edits, how, {
-      on: setsLight(how) && apart ? await apart.light() : plainOn(document),
-      size: apart?.size ?? record,
-      ports: looksAt(edits, how) ? apart?.ports : undefined,
-    });
-    if (sameData(next.steps, document.steps)) return 'same';
-    const thumb = await readWorkThumb(id);
-    const before: Before = {
-      record,
-      document,
-      // Its bytes: the file is written over.
-      thumb:
-        thumb &&
-        new Blob([await thumb.arrayBuffer()], { type: record.thumb?.type }),
-      after: next,
-    };
-    let isStale = false;
-    let isOpen = false;
-    const did = await rewriteKeptDocument(
-      id,
-      async (now) => {
-        isStale = !sameData(now.document, document);
-        if (isStale) return null;
-        return {
-          document: next,
-          ...(await newAssets(now.record, next, edits)),
-          undoable: true,
-        };
-      },
-      () => {
-        isOpen = true;
-        return false;
-      },
-    );
-    if (isOpen) return 'open';
-    if (isStale) return onKept(id, edits, how);
-    return did ? { before } : 'failed';
-  } finally {
-    apart?.close();
-  }
+  if (sameData(next.steps, document.steps)) return 'same';
+  const thumb = await readWorkThumb(id);
+  const before: Before = {
+    record,
+    document,
+    // Its bytes: the file is written over.
+    thumb:
+      thumb &&
+      new Blob([await thumb.arrayBuffer()], { type: record.thumb?.type }),
+    after: next,
+  };
+  let isStale = false;
+  let isOpen = false;
+  const did = await rewriteKeptDocument(
+    id,
+    async (now) => {
+      isStale = !sameData(now.document, document);
+      if (isStale) return null;
+      return {
+        document: next,
+        ...(await newAssets(now.record, next, edits)),
+        undoable: true,
+      };
+    },
+    () => {
+      isOpen = true;
+      return false;
+    },
+  );
+  if (isOpen) return 'open';
+  if (isStale) return onKept(id, edits, how, signal);
+  return did ? { before } : 'failed';
 }
 
 /** A picture as a thumbnail's file. */
@@ -254,7 +287,7 @@ export async function lightOf({
 }
 
 /**
- * Puts edits on photos, one after another. `onDone` hears how many are
+ * Puts edits on photos, a few at once. `onDone` hears how many are
  * done; `signal` ends it, those done staying so. The thumbnails of kept
  * works follow (`drawn`), those first that were changed first.
  */
@@ -271,12 +304,13 @@ export async function pasteEdits(
   const changed: string[] = [];
   const failed: string[] = [];
   const before = new Map<string, Before>();
+  const all = [...new Set(ids)];
   let done = 0;
-  for (const id of new Set(ids)) {
-    if (signal?.aborted) break;
+  const one = async (id: string) => {
+    if (signal?.aborted) return;
     try {
-      const isOpen = () => !!usePhotoStore.getState().photos[id];
-      let made: OnKept = isOpen() ? 'open' : await onKept(id, edits, how);
+      const isOpen = !!usePhotoStore.getState().photos[id];
+      let made: OnKept = isOpen ? 'open' : await onKept(id, edits, how, signal);
       if (made === 'open') {
         if (await onOpen(id, edits, how, key)) changed.push(id);
         made = 'same';
@@ -292,12 +326,20 @@ export async function pasteEdits(
     }
     done++;
     onDone?.(done);
-  }
+  };
+  await eachOf(all, AT_ONCE, one);
+  // As they were asked for, whichever was done first.
+  const order = new Map(all.map((id, n) => [id, n]));
+  const inOrder = (a: string, b: string) =>
+    (order.get(a) ?? 0) - (order.get(b) ?? 0);
+  changed.sort(inOrder);
 
   let isBack = false;
   const drawn = (async () => {
-    for (const [id, { after }] of before) {
+    for (const id of changed) {
+      const after = before.get(id)?.after;
       if (isBack) break;
+      if (!after) continue;
       await redraw(id, after).catch(() => {});
       waits([id], false);
     }
@@ -307,9 +349,9 @@ export async function pasteEdits(
     isBack = true;
     waits(before.keys(), false);
     let back = 0;
-    for (const id of changed) {
+    await eachOf(changed, AT_ONCE, async (id) => {
       if (await takenBack(id, key, before.get(id))) back++;
-    }
+    });
     return { back, kept: changed.length - back };
   };
   return { changed, failed, undo, drawn };

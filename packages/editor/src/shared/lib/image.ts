@@ -92,7 +92,7 @@ export function isAvif(file: File): boolean {
   return file.type === 'image/avif' || /\.avif$/i.test(file.name);
 }
 
-export function isRaw(file: File): boolean {
+export function isRaw(file: Pick<File, 'name' | 'type'>): boolean {
   const name = file.name.toLowerCase();
   return (
     RAW_TYPES.includes(file.type) ||
