@@ -253,7 +253,13 @@ function Size({ height }: { height: number }) {
 }
 
 /** Shows one of what is beside the photos, or puts it away. */
-function SideButton({ side }: { side: 'list' | 'info' }) {
+function SideButton({
+  side,
+  className,
+}: {
+  side: 'list' | 'info';
+  className?: string;
+}) {
   const t = useT();
   const keyOf = useKeyLabels();
   const isOn = useLibrary((s) => s.sides[side]);
@@ -268,7 +274,7 @@ function SideButton({ side }: { side: 'list' | 'info' }) {
       icon={icon}
       aria-pressed={isOn}
       onClick={() => showSide(side, !isOn)}
-      className={cn(isOn && 'bg-accent text-foreground', TOUCH)}
+      className={cn(isOn && 'bg-accent text-foreground', TOUCH, className)}
     />
   );
 }
@@ -435,6 +441,7 @@ export function LibraryBar({
   const isAll = useLibrary((s) => s.place.kind === 'all');
   const isFaces = useLibrary((s) => s.place.kind === 'faces');
   const edits = useLibrary((s) => s.edits);
+  const hasInfo = useLibrary((s) => s.sides.info);
   const name = usePlaceName();
   if (picked.size) return <PickedBar ids={[...picked]} />;
   return (
@@ -482,13 +489,17 @@ export function LibraryBar({
             shortcut={keyOf(LIBRARY_KEYS.look.id)}
             icon={<ScanSearchIcon />}
             onClick={() => lookCloser()}
-            // A phone's is in the menu of the photos picked.
-            className={cn('max-sm:hidden', TOUCH)}
+            // A finger's is in the menu of the photos picked.
+            className="max-sm:hidden pointer-coarse:hidden"
           />
           <Filter facets={facets} />
           <Sort />
           <Size height={height} />
-          <SideButton side="info" />
+          {/* Under a finger no photo is chosen until one is picked. */}
+          <SideButton
+            side="info"
+            className={cn(!hasInfo && 'pointer-coarse:hidden')}
+          />
         </>
       )}
       {children}
