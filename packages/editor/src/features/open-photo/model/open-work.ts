@@ -405,6 +405,20 @@ async function referencesOf(id: string): Promise<Photo[]> {
   return references;
 }
 
+/**
+ * A work's photo with its layers, and the photos those read, to be drawn
+ * apart: none is among the open ones, and whoever asked lets go of each
+ * (`discardPhoto`). Null when its file isn't there, or would have to be
+ * asked for.
+ */
+export async function closedPhoto(
+  id: string,
+): Promise<{ photo: Photo; references: Photo[] } | null> {
+  const photo = await foundPhoto(id);
+  if (!photo) return null;
+  return { photo, references: await referencesOf(id).catch(() => []) };
+}
+
 /** How a work opens. */
 type OpenHow = {
   /** Whether the person is asked for files that aren't found. */

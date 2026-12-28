@@ -1,6 +1,7 @@
 import { type FoundFace, renderEngine } from '@photo/engine';
 
 import { cdnConfig } from '../config/cdn';
+import { provideModelsToEngine } from './keep';
 
 /*
  * Finding faces and bodies: MediaPipe Face and Pose Landmarker, run in the
@@ -13,16 +14,22 @@ import { cdnConfig } from '../config/cdn';
  * face's kept points (`facePoints`, 0–1 of the picture). The model loads
  * (and downloads, the first time) when first asked.
  */
-export const findFaces = (image: ImageBitmap): Promise<number[][]> =>
-  renderEngine.findFaces(image, cdnConfig.mediapipe);
+export const findFaces = (image: ImageBitmap): Promise<number[][]> => {
+  // Home finds faces before any photo is open.
+  provideModelsToEngine();
+  return renderEngine.findFaces(image, cdnConfig.mediapipe);
+};
 
 /**
  * Who the faces in a picture are (handed over): each face's box (0–1 of
  * the picture) and the face recognition model's vector, to tell whether
  * two are one person. Faces too small to tell are left out.
  */
-export const findIdentities = (image: ImageBitmap): Promise<FoundFace[]> =>
-  renderEngine.findIdentities(image, cdnConfig.mediapipe);
+export const findIdentities = (image: ImageBitmap): Promise<FoundFace[]> => {
+  // Home finds faces before any photo is open.
+  provideModelsToEngine();
+  return renderEngine.findIdentities(image, cdnConfig.mediapipe);
+};
 
 /**
  * The bodies in a picture (handed over: the caller no longer has it): each
@@ -30,5 +37,8 @@ export const findIdentities = (image: ImageBitmap): Promise<FoundFace[]> =>
  * Landmarker in the model worker. The model loads (and downloads, the first
  * time) when first asked.
  */
-export const findBodies = (image: ImageBitmap): Promise<number[][]> =>
-  renderEngine.findBodies(image, cdnConfig.mediapipe);
+export const findBodies = (image: ImageBitmap): Promise<number[][]> => {
+  // Home finds faces before any photo is open.
+  provideModelsToEngine();
+  return renderEngine.findBodies(image, cdnConfig.mediapipe);
+};

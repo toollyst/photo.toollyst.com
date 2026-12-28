@@ -1,17 +1,17 @@
 'use client';
 
 import {
+  FailedCard,
   findAgain,
   getThing,
   itemsOf,
+  ModelsCard,
   stopFinding,
   THINGS,
   type Thing,
   useFinding,
   useT,
 } from '@photo/editor';
-
-import { FailedCard, ModelsCard } from './models-card';
 
 /** Whether what was pressed waits for its models, or failed, on a photo. */
 const useStuck = (photoId: string, things: readonly Thing[]) =>

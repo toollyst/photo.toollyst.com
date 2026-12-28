@@ -2,6 +2,7 @@
 
 import {
   cn,
+  FailedCard,
   msg,
   type ReadThing,
   SettingRows,
@@ -35,7 +36,6 @@ import {
   HandleNumbers,
   HandleTrack,
 } from '../../../shared/ui/handle-track';
-import { FailedCard } from '../../../shared/ui/models-card';
 import {
   pickDepth,
   pickPerson,

@@ -1,5 +1,9 @@
 export { answersKeptSize } from './model/answers';
-export { cullLibraryPhotos, readForCulling } from './model/culling';
+export {
+  cullLibraryPhotos,
+  cullPicture,
+  readForCulling,
+} from './model/culling';
 export {
   applyPresetTo,
   developPreset,

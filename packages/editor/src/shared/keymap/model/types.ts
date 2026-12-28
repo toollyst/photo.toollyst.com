@@ -13,7 +13,8 @@ export type KeyRow = {
   /** Its bindings by default; none when it waits for the person to give one. */
   keys: readonly string[];
   /**
-   * Where it answers, when not over a photo: `library`, Home's photos. A
+   * Where it answers, when not over a photo: `library`, Home's photos;
+   * `look`, those looked at large, where the library's marks answer too. A
    * key is one command's in each place: `p` picks a photo there and is a
    * tool's in the editor.
    */
@@ -21,7 +22,7 @@ export type KeyRow = {
 };
 
 /** A place with keys of its own. */
-export type KeyPlace = 'library';
+export type KeyPlace = 'library' | 'look';
 
 /** A command: a row with an id. */
 export type KeyCommand = KeyRow & { id: string };

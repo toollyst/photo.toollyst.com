@@ -786,6 +786,7 @@ export {
   useUndonePieces,
 } from './shared/tools';
 // A sheet from the bottom of a phone, for what floats on a larger screen.
+export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {
@@ -825,6 +826,13 @@ export {
   putLutOn,
   takeLutsOut,
 } from './widgets/luts';
+export {
+  type Look,
+  type LookPicture,
+  type LookProblem,
+  type LookView,
+  PhotoLooks,
+} from './widgets/photo-looks';
 // The photo's stage: what is picked, dragged and shown for the selection.
 export {
   type StageEdit,

@@ -3,8 +3,9 @@ import {
   type CullVerdict,
   cullPhotos as cullVerdicts,
 } from '@photo/doc';
-import { CULL_SIDE, type CullReading, cullReading } from '@photo/engine';
+import { CULL_SIDE, type CullReading, renderEngine } from '@photo/engine';
 
+import { eachOf } from '../../../shared/lib/each-of';
 import { findFaces } from '../../../shared/models';
 import { flagPhotos, libraryPhotos } from './library';
 import { pictureOf } from './picture';
@@ -12,54 +13,61 @@ import { pictureOf } from './picture';
 /*
  * Lightroom's assisted culling over the library's photos: each read on this
  * device (its faces' eyes by the face model, its focus from its edges;
- * never sent anywhere), and those with closed eyes or out of focus set
- * aside, flagged as rejects when asked. No screen offers it yet.
+ * never sent anywhere, never kept), and those with closed eyes or out of
+ * focus set aside, flagged as rejects when asked.
  */
 
-/** A picture's pixels, before it is handed to the face model. */
-function pixelsOf(picture: ImageBitmap) {
-  const canvas = new OffscreenCanvas(picture.width, picture.height);
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return null;
-  context.drawImage(picture, 0, 0);
-  return context.getImageData(0, 0, picture.width, picture.height);
+/**
+ * A picture (handed over) read for culling: its faces (with `faces`, the
+ * face model: downloaded once) and its focus. Off the window.
+ */
+export async function cullPicture(
+  picture: ImageBitmap,
+  faces = true,
+): Promise<CullReading> {
+  // The face model takes its picture along: one more of the same for the focus.
+  const own = faces ? await createImageBitmap(picture) : picture;
+  const found = faces ? await findFaces(picture) : [];
+  return renderEngine.cullReading(own, found);
 }
 
 /**
- * Reads photos (`ids`, all with none) for culling: their faces (with
- * `faces`, the face model: downloaded once) and focus. The readings by
- * photo, and the photos that couldn't be read.
+ * Reads photos (`ids`, all with none) for culling, a few at once. The
+ * readings by photo, and the photos that couldn't be read. `onRead` hears
+ * how many are done; `signal` ends it with what was read by then.
  */
 export async function readForCulling({
   ids,
   faces = true,
+  onRead,
+  signal,
 }: {
   ids?: readonly string[];
   faces?: boolean;
+  onRead?: (done: number, total: number) => void;
+  signal?: AbortSignal;
 } = {}): Promise<{
   readings: Record<string, CullReading>;
   failed: string[];
 }> {
+  const wanted = ids && new Set(ids);
+  const items = (await libraryPhotos()).filter(
+    ({ id }) => !wanted || wanted.has(id),
+  );
+  const read = new Map<string, CullReading | null>();
+  // One is with the face model while the next ones are read.
+  await eachOf(items, renderEngine.glancesAtOnce() + 1, async (item) => {
+    if (signal?.aborted) return;
+    const picture = await pictureOf(item, CULL_SIDE).catch(() => null);
+    read.set(item.id, picture && (await cullPicture(picture, faces)));
+    onRead?.(read.size, items.length);
+  });
   const readings: Record<string, CullReading> = {};
   const failed: string[] = [];
-  for (const item of await libraryPhotos()) {
-    if (ids && !ids.includes(item.id)) continue;
-    const picture = await pictureOf(item, CULL_SIDE).catch(() => null);
-    const pixels = picture && pixelsOf(picture);
-    if (!picture || !pixels) {
-      picture?.close();
-      failed.push(item.id);
-      continue;
-    }
-    // The face model is handed the picture: its pixels are read first.
-    if (!faces) picture.close();
-    const found = faces ? await findFaces(picture) : [];
-    readings[item.id] = cullReading(
-      pixels.data,
-      pixels.width,
-      pixels.height,
-      found,
-    );
+  for (const { id } of items) {
+    const reading = read.get(id);
+    if (reading) readings[id] = reading;
+    else if (reading === null) failed.push(id);
   }
   return { readings, failed };
 }

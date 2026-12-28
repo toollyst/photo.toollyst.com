@@ -4,6 +4,7 @@ import { patternsMade, USUAL_MARGIN } from '@photo/doc';
 import {
   ColorControl,
   itemsOf,
+  ModelsCard,
   msg,
   type Photo,
   THINGS,
@@ -20,7 +21,6 @@ import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
 import { useUses } from '../../../shared/model/area-work';
 import { Swatch } from '../../../shared/ui/glass';
 import { MarginLine } from '../../../shared/ui/margin-line';
-import { ModelsCard } from '../../../shared/ui/models-card';
 import { LayerValues } from './layer-values';
 
 type Change<Value> = {

@@ -39,6 +39,6 @@ export {
   svgAssets,
 } from './model/open-svg';
 export { openVideo, openVideoFiles } from './model/open-video';
-export { openWork, openWorks } from './model/open-work';
+export { closedPhoto, openWork, openWorks } from './model/open-work';
 export { FileDropArea } from './ui/file-drop-area';
 export { PickAgainDialog } from './ui/pick-again-dialog';

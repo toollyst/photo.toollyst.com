@@ -4,6 +4,7 @@ import {
   getThing,
   heldTool,
   itemsOf,
+  ModelsCard,
   msg,
   putDown,
   type ReadThing,
@@ -20,7 +21,6 @@ import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { toolsIn } from '../../../shared/lib/tool-order';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
-import { ModelsCard } from '../../../shared/ui/models-card';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { pressFind } from '../model/find';
 

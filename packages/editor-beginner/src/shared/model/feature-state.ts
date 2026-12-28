@@ -112,9 +112,10 @@ export const FEATURE_STATE = {
   face: 'screen',
   body: 'screen',
 
-  'sky-replacement': 'S-33',
+  // Over many photos, on Home: looked at large, and what may be set aside found.
+  'assisted-culling': 'screen',
 
-  'assisted-culling': 'S-41',
+  'sky-replacement': 'S-33',
 
   'keyword-list': 'S-42',
   'metadata-presets': 'S-42',

@@ -3,6 +3,8 @@
 import { isEdgeReshaped } from '@photo/doc';
 import {
   drawAgain,
+  FailedCard,
+  ModelsCard,
   msg,
   placeSelection,
   type Undrawn,
@@ -16,7 +18,6 @@ import { IconButton } from '@photo/ui-fields';
 import { LinkIcon, UnlinkIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { FailedCard, ModelsCard } from '../../../shared/ui/models-card';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 
 const NO_MODEL = msg(

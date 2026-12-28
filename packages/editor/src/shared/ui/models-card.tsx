@@ -1,16 +1,13 @@
 'use client';
 
-import {
-  cn,
-  formatBytes,
-  getModels,
-  stopModels,
-  useModelsNeed,
-  useT,
-} from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { Progress } from '@photo/ui/components/progress';
 import type { ReactNode } from 'react';
+
+import { useT } from '../i18n';
+import { formatBytes } from '../lib/format';
+import { cn } from '../lib/utils';
+import { getModels, stopModels, useModelsNeed } from '../models';
 
 const BUTTON = 'h-7 px-2.5 text-xs pointer-coarse:h-11';
 

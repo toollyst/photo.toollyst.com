@@ -11,8 +11,10 @@ import {
 import {
   cn,
   deviceAbilities,
+  FailedCard,
   failureIn,
   isRawPhoto,
+  ModelsCard,
   msg,
   retryNotDrawn,
   useModelsNeed,
@@ -35,7 +37,6 @@ import {
 } from '../model/ai-noise';
 import { useBlankBottom } from '../model/counted-picture';
 import { LongLayerNote } from './long-layer';
-import { FailedCard, ModelsCard } from './models-card';
 
 /** What takes a part of the photo away. */
 const CUTS: ReadonlySet<string> = new Set([
