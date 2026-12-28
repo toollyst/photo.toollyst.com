@@ -4,7 +4,19 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처�
 
 ## 액션과 일괄 처리
 
-**액션과 일괄 처리**(포토샵의 Actions·Batch, 사용자 2026-10-20: 손으로 기록): 사람이 한 편집을 이름으로 기록해 다른 사진에 다시 함. 기록은 그 사진의 Undo 단계를 읽음(`features/actions`의 `startRecording`·`stopRecording`: 시작 뒤에 생긴 Undo 단계만, 그래서 취소한 편집은 빠지고 슬라이더 끌기는 명령 하나; `actionFromHistory`: 마지막 N 단계를 나중에). 순수한 쪽은 `doc`의 `actions.ts`: `recordCommand`(Undo 단계 하나 → 명령: 더한 단계·판과 그 자리(`below`, 판), 바뀐 값·오버라이드·숨김·잠금·판 옮기기, 순서 바뀜, 지움, 판의 이름·숨김 등, 영역, `layout`), `playAction`(켜진 명령을 차례로, 편집 하나·Undo 하나; 결과는 `played`와 넘긴 명령 `skipped`). 사진에 있던 단계는 다른 사진에서 종류와 그 종류 안의 순번(같은 이름의 판 안이면 그 안에서)으로 찾고(`StepTarget`, Sync처럼), 액션이 만든 것은 참조(`ref`)로 따라가 뒤 명령이 앞 명령이 더한 것을 고침; 값 안의 그 id(클립·인스턴스)도 바꿈. 기록한 사진의 픽셀(병합·Stamp·붙여넣은 그림, 픽셀 영역)은 명령에 `pixels`로 남고 재생하지 않음. 그 사진에 없는 견본·그래픽 스타일의 연결은 뗌. 라이브러리·채널·구성·변수의 변화는 기록하지 않음. `changeActionCommand`(켜고 끄기, 값: 그 명령이 더한 마지막 내용 단계, 없으면 처음 바꾼 단계)·`readActions`·`actionSummary`(목록에 쓰는 이름과 명령의 라벨, 값 없이). 액션은 이 기기의 파일(플랫폼 `FileStore`, `files()`: 웹은 OPFS, desktop은 데이터 폴더)에 하나씩 폴더로 둠(RT-156: 설정값 하나에 두면 창의 localStorage 한도가 모든 액션의 합을 막음): `actions/<id>/action.json`(값까지 온전한 액션)과 `actions/<id>/about.json`(이름·만든 때·명령의 라벨; 나중에 써서, 이것이 있어야 액션으로 셈). 목록(`savedActions`)은 about만 읽고, 온전한 액션은 재생·고칠 때만 읽음(`savedAction`). 크기는 디스크가 정함(붓질 많은 브러시, 긴 글). 쓰기가 실패하면 "Couldn’t save the action: <이유>"로 던지고 새로 반쯤 쓴 폴더는 지우며, `stopRecording`은 기록을 그대로 두어 다시 멈추면 저장함(MCP는 "The recording goes on" 덧붙임). `changeAction`·`removeAction`, 열린 사진은 `playOnPhoto`, 여러 장은 `widgets/features`의 `playActionOn`(열린 사진은 편집, 열지 않은 Recent 작업은 `features/works`의 `editWorks`로 바로, Undo 없음). 기능 `actions`(무리 `automate`), MCP `actions`(list·record·stop·from_history·play(`on`: 사진·작업 id; 작업은 쓰기 권한)·change·remove; 기록은 창이 커밋한 편집만이라 Auto 모드). 화면은 아직.
+**액션과 일괄 처리**(S-44, 포토샵의 Actions·Batch): 사람이 한 편집을 이름으로 기록해 다른 사진에 다시 합니다. 적힌 숫자를 되풀이하는 것이 아니라, 자리는 몫으로 옮기고 사진을 보고 정한 것은 그 사진에서 다시 정합니다.
+
+- **기록**(`doc`의 `actions.ts`): Undo 단계 하나가 명령 하나입니다(취소한 편집은 빠지고, 슬라이더 끌기는 하나). 에디터의 `recordAction`·`finishRecording`(무대 위 표시 `editor-beginner`의 `RecordingPill`)이나, 이미 한 편집을 기록에서 `keepFromHere`(그 줄부터)로. 에이전트는 `startRecording`·`stopRecording`·`actionFromHistory`.
+- **명령이 담는 것**: 더한 단계·판과 그 자리(`below`, 그때 맨 위였으면 `onTop`: 어떤 사진에서도, 차례를 바꿔도 맨 위), 바뀐 값·숨김·잠금·판, 순서, 지움, 영역, `layout`. 자르기·크기·돌리기는 `canvas`로 따로 두고 먼저 해서, 받는 사진에 있던 것이 손으로 자를 때처럼 따라갑니다(`settleOn`).
+- **무엇을 고치는지**(`StepTarget`): 사진 자신의 것(노출, 곡선, 자르기: `own`)은 그 종류의 것을 고치고 없으면 만듭니다. 액션이 만든 것은 참조(`ref`), 사진에 있던 레이어는 종류와 순번. RAW의 노출·색온도는 사람이 보는 값으로 읽고 받는 사진이 RAW면 카메라 데이터에 둡니다(S-43과 같은 `sync-light.ts`).
+- **앞 사진의 픽셀**: 마스크(값이 객체여도), 고른 영역, 픽셀 레이어에 앞 사진의 에셋이 있으면 `pixels`이고 재생하지 않습니다. 모델로 찾은 하늘·피사체는 물음으로 가서(`sentStep`) 사진마다 다시 찾습니다. 사람이 파일에서 가져온 것(로고)과 LUT의 표는 액션과 함께 갑니다(`actionAssets`).
+- **사진마다 다시 찾기**(`Edit.again`, `doc`의 `again.ts`): 편집을 만드는 곳이 무엇을 물었는지 적습니다(`foundBy`: 자동, 수평, 원근, 렌즈 프로필, 병합·래스터화·Stamp). `playFlow`가 그 사진을 보고(`FindPorts`: 에디터의 `PhotoApart.ports`) 다시 정하고, 찾지 못하면 그 명령만 넘기고 까닭(`unfound`)을 적습니다. 끄면(`anew: false`) 앞 사진의 값 그대로입니다. 새로 사진을 보고 정하는 편집을 만들면 `foundBy`로 감싸고 `Playing.asked`에 한 갈래를 더합니다.
+- **고치기**: `changedAction`(이름, 명령 하나의 켜기·값·차례·지우기·다시 찾기), 꺼진 단계나 뒤로 간 단계에 기대는 명령은 `lostCommands`.
+- **두는 곳**(에디터의 `entities/action`): `actions/<id>/action.json`(값까지)과 `about.json`(이름, 만든 때, 명령의 라벨, 에셋이 있는 곳; 나중에 써서 이것이 있어야 액션), `assets/<에셋>`(사람의 파일에 없는 픽셀만; 사람의 파일은 참조). 목록은 about만 읽습니다. 크기는 디스크가 정하고, 못 쓰면 까닭을 말하고 기록은 그대로 남습니다. 지우면 되돌리는 함수를 돌려줍니다.
+- **돌리기**: 편집 붙여넣기와 한 길입니다(`widgets/put-on-photos`의 `Making`: 한 사진의 문서를 새 문서로. 편집·사전 설정은 `pasteMaking`, 액션은 `actionMaking`). 그래서 미리 보는 그림과 결과가 같은 셈이고, 진행·멈춤·한 번에 되돌리기·썸네일이 같습니다. 읽지 못한 사진은 나머지가 끝난 뒤 몇 장인지 말하고 "다시 하기"가 그것만 합니다(붙여넣기도). 넘긴 단계는 알림과 그 사진의 그림에서 말합니다.
+- **창**(`ui/play-dialog.tsx`, `askPlay(ids)`): 고른 사진 여섯 장까지 돌린 모습, 액션 목록(첫 사진에 해 본 작은 그림), 고른 액션의 단계(`ui/commands.tsx`: 끄기, 끌거나 ⌥↑↓로 차례, 값(`step-form`의 `ValuesForm`), 다시 찾기, 지우기). 고친 것은 바로 그림에 보이고 잠시 뒤 기기에 씁니다(`ActionDraft`). 들어가는 길은 홈 사진의 메뉴와 편집기 사진의 ⋯.
+- MCP `actions`(list·record·stop·from_history·play·change·remove; 열린 사진은 제안으로, 열지 않은 작업은 쓰기 권한), 기능 `actions`.
+- 시험: `packages/doc/test/actions.test.ts`·`actions-anew.test.ts`, `packages/editor/test/features/actions-kept.test.ts`, E2E `play-action*.spec.ts`·`engine/actions.spec.ts`, 재는 스펙 `bench/paste-edits.spec.ts`.
 
 ## 여러 장 맞추기
 
@@ -12,7 +24,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처�
 
 ## 편집 붙여넣기
 
-**한 장의 편집을 여러 장에**(S-43, 라이트룸의 설정 복사·붙여넣기와 동기화): 에디터의 `widgets/paste-edits` 하나를 홈, 편집기, 에이전트가 같이 씁니다.
+**한 장의 편집을 여러 장에**(S-43, 라이트룸의 설정 복사·붙여넣기와 동기화): 에디터의 `widgets/put-on-photos` 하나를 홈, 편집기, 에이전트가 같이 씁니다.
 
 - **무엇을**(`model/edits.ts`의 `Edits`): 복사한 때의 문서(`copyEdits`, 이 창에서만 지님)나 사전 설정(`editsOfPreset`). 열지 않은 작업도 문서만 읽어 복사합니다. 그 편집에 있는 부분(`syncPartsOf`)과 가지 않는 것(`doc`의 `leftBehind`: 이름 없는 픽셀의 마스크, 얼굴, 다른 사진에서 가져온 것)을 함께 지닙니다.
 - **셈**(`model/made.ts`의 `madeOn`): 미리보기와 실제로 붙이는 것이 같은 함수입니다. `doc`의 `putSettings`(부분, 세기 0–200%, 그 사진의 크기와 카메라 데이터), 깊이로 흐리기의 초점은 그 사진에서 다시(`depthFocusFlow`), "밝기를 사진마다 맞추기"면 복사한 사진의 밝기(`photoLight`)에 `matchExposureFlow`.
