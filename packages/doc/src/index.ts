@@ -839,6 +839,16 @@ export {
   withoutWorks,
 } from './library';
 export {
+  type KeywordRow,
+  keywordRows,
+  keywordsLike,
+  keywordsNearby,
+  type SharedInfo,
+  type SharedText,
+  sharedInfo,
+  TOGETHER_HOURS,
+} from './library-info';
+export {
   LIBRARY_SORTS,
   type LibraryFacet,
   type LibraryFacets,
@@ -1113,7 +1123,9 @@ export {
 } from './paths';
 export {
   type FaceBox,
+  type FaceGroup,
   type FaceRef,
+  groupFaces,
   keepWorks,
   mergePeople,
   NO_PEOPLE,

@@ -156,86 +156,95 @@ function everyFace(index: PeopleIndex) {
   );
 }
 
-/** How much a vector looks like a person: the most alike of their named faces. */
-function likeness(index: PeopleIndex, person: string, vector: number[]) {
-  let best = -1;
-  for (const { face } of everyFace(index)) {
-    if (face.person === person) {
-      best = Math.max(best, faceSimilarity(face.vector, vector));
-    }
-  }
-  return best;
-}
-
 /** The named person a face looks most like, if alike enough (Lightroom's suggestion). */
 export function suggestedPerson(
   index: PeopleIndex,
-  vector: number[],
+  vector: readonly number[],
 ): Person | null {
-  let found: Person | null = null;
+  // As alike as the most alike of a person's named faces.
+  let found: string | null = null;
   let best = SAME_PERSON;
-  for (const person of index.people) {
-    const score = likeness(index, person.id, vector);
-    if (score >= best) {
-      best = score;
-      found = person;
+  for (const faces of Object.values(index.faces)) {
+    for (const face of faces) {
+      if (!face.person) continue;
+      const score = faceSimilarity(face.vector, vector);
+      if (score >= best) {
+        best = score;
+        found = face.person;
+      }
     }
   }
-  return found;
+  return index.people.find(({ id }) => id === found) ?? null;
 }
 
-/** A group of unnamed faces that look like one person, and who they may be. */
-export type UnnamedGroup = {
+/** Unnamed faces that look like one person, and what they look like together. */
+export type FaceGroup = {
   faces: (FaceRef & { box: FaceBox })[];
+  vector: number[];
+};
+
+/** A group of unnamed faces that look like one person, and who they may be. */
+export type UnnamedGroup = Pick<FaceGroup, 'faces'> & {
   suggested: Person | null;
 };
+
+/** How many vectors are held against a face between two rests. */
+const HELD_AT_ONCE = 4096;
 
 /**
  * The unnamed faces in groups of look-alikes (Lightroom's Unnamed People
  * stacks): each joins the group it is most alike on average, if alike
- * enough, else starts one; the biggest first. Each says who it may be.
+ * enough, else starts one; the biggest first. A generator, which rests
+ * every few thousand comparisons: ten thousand faces are seconds of work,
+ * and whoever asks goes on in between.
  */
-export function unnamedGroups(index: PeopleIndex): UnnamedGroup[] {
-  const groups: {
-    members: { work: string; face: TaggedFace }[];
-  }[] = [];
-  for (const each of everyFace(index)) {
-    if (each.face.person) continue;
+export function* groupFaces(
+  index: PeopleIndex,
+): Generator<undefined, FaceGroup[]> {
+  // The average likeness to a group's faces is the likeness to their sum
+  // over how many there are, so a group is held as its sum.
+  const groups: { faces: FaceGroup['faces']; sum: Float64Array }[] = [];
+  let held = 0;
+  for (const { work, face } of everyFace(index)) {
+    if (face.person) continue;
+    const own = unitVector(face.vector);
     let best: (typeof groups)[number] | null = null;
     let score = SAME_PERSON;
     for (const group of groups) {
-      const mean =
-        group.members.reduce(
-          (sum, member) =>
-            sum + faceSimilarity(member.face.vector, each.face.vector),
-          0,
-        ) / group.members.length;
+      let dot = 0;
+      for (let i = 0; i < own.length; i++) dot += own[i] * group.sum[i];
+      const mean = dot / group.faces.length;
       if (mean >= score) {
         score = mean;
         best = group;
       }
     }
-    if (best) best.members.push(each);
-    else groups.push({ members: [each] });
+    if (!best) {
+      best = { faces: [], sum: new Float64Array(own.length) };
+      groups.push(best);
+    }
+    best.faces.push({ work, face: face.id, box: face.box });
+    for (let i = 0; i < own.length; i++) best.sum[i] += own[i];
+    held += groups.length;
+    if (held > HELD_AT_ONCE) {
+      held = 0;
+      yield;
+    }
   }
   return groups
-    .map((group) => {
-      const sum = new Array(group.members[0].face.vector.length).fill(0);
-      for (const { face } of group.members) {
-        face.vector.forEach((value, i) => {
-          sum[i] += value;
-        });
-      }
-      return {
-        faces: group.members.map(({ work, face }) => ({
-          work,
-          face: face.id,
-          box: face.box,
-        })),
-        suggested: suggestedPerson(index, unitVector(sum)),
-      };
-    })
+    .map(({ faces, sum }) => ({ faces, vector: unitVector(sum) }))
     .sort((a, b) => b.faces.length - a.faces.length);
+}
+
+/** The unnamed faces in their groups (`groupFaces`), each saying who it may be. */
+export function unnamedGroups(index: PeopleIndex): UnnamedGroup[] {
+  const work = groupFaces(index);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value.map(({ faces, vector }) => ({
+    faces,
+    suggested: suggestedPerson(index, vector),
+  }));
 }
 
 /** The faces given changed by `change`; null when none of them is there. */
