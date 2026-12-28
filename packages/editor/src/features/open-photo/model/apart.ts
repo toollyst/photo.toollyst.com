@@ -1,8 +1,10 @@
 import {
+  type Baked,
+  type BakePlan,
   type DevelopOn,
+  type FindPorts,
   jobsOf,
   type PhotoDocument,
-  type PhotoPorts,
   RAW_TOOL,
   readDocument,
   stepRefs,
@@ -15,6 +17,7 @@ import {
 } from '@photo/engine';
 
 import {
+  addAsset,
   answersKnown,
   cameraData,
   isRawPhoto,
@@ -177,8 +180,55 @@ export class PhotoApart {
     });
   }
 
-  /** What edits worked out on it take of the window. */
-  readonly ports: Pick<PhotoPorts, 'measure' | 'cameraData' | 'answer'> = {
+  /** Its picture as `document` makes it, to look for lines in: as large as the screen would need it. */
+  private lines<Want extends 'lean' | 'gathered'>(
+    document: Document,
+    want: Want,
+  ) {
+    const { key, known } = this.on;
+    return renderEngine
+      .look(key, jobsOf(document), { known })
+      .then((picture) => renderEngine.lines(picture, want));
+  }
+
+  /**
+   * Layers drawn as pixels, at full size. Throws when one of them couldn't
+   * be: the pixels would be without it.
+   */
+  private async bake(plan: BakePlan): Promise<Baked | null> {
+    const { under, draw, clear } = plan;
+    // What was drawn before waits for good (`NEVER`), and this for it.
+    renderEngine.halt(this.on.key);
+    let failed = 0;
+    const report = await renderEngine.bake(
+      this.on.key,
+      { under, draw, clear },
+      (steps) => {
+        failed += steps.length;
+      },
+    );
+    if (failed) throw new Error('A layer couldn’t be drawn.');
+    if (!report) return null;
+    const { frame } = report;
+    return {
+      assetId: addAsset(report.blob),
+      placement: {
+        x: report.x / frame.width,
+        y: report.y / frame.height,
+        width: report.width / frame.width,
+        height: report.height / frame.height,
+        rotation: 0,
+      },
+      plan,
+      ...(report.smoothed ? { smoothed: true } : {}),
+    };
+  }
+
+  /** What edits worked out on it take of the window; its lens is its file's to say. */
+  readonly ports: Omit<FindPorts, 'profile'> = {
+    lean: (document) => this.lines(document, 'lean'),
+    gathered: (document) => this.lines(document, 'gathered'),
+    bake: (plan) => this.bake(plan),
     measure: async (document, side) => {
       const picture = await this.draw(document, { width: side, height: side });
       try {

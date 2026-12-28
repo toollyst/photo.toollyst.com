@@ -445,6 +445,14 @@ scope.onmessage = ({ data }) => {
       photo.wake?.();
       break;
     }
+    case 'halt': {
+      const photo = photos.get(data.photoId);
+      if (!photo) break;
+      photo.revision = data.revision;
+      photo.wake?.();
+      replaceRuns(photo);
+      break;
+    }
     case 'bench':
       void reply(data.id, async () =>
         (await bench()).benchLayer(

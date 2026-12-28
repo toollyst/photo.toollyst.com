@@ -294,6 +294,22 @@ async function findLinked(record: WorkRecord) {
   return { found, missing };
 }
 
+/** Reads the pixels of a file of the person's again, for whoever draws them (`holdAssets`); whether they are here. */
+export async function readLinkedAsset(
+  id: string,
+  link: AssetLink,
+): Promise<boolean> {
+  if (assetBlob(id)) return true;
+  const file = await fileAt(link.ref).catch(() => null);
+  const blob =
+    file &&
+    (await readLinkedParts(file, [[id, link]]).catch(() => null))?.get(id);
+  if (!file || !blob) return false;
+  addAsset(blob, id);
+  setAssetOrigin(id, { file, part: link.part, ref: link.ref });
+  return true;
+}
+
 /**
  * A work's photo, with its layers and their pixels, ready to be added. Its
  * pixels come in first: the layers draw them as soon as the photo runs.

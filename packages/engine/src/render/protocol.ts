@@ -697,6 +697,8 @@ export type WorkerRequest =
   | { type: 'picture-file'; id: number; key: string; most: number }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
+  /** Ends the run there is: what waits for it goes on. */
+  | { type: 'halt'; photoId: string; revision: number }
   | { type: 'drop'; photoId: string }
   /** Times one layer on a made-up picture (`BenchResult`); the speed budget's bench. */
   | {

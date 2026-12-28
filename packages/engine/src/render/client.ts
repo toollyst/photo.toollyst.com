@@ -1333,6 +1333,15 @@ export const renderEngine = {
     if (worker) post({ type: 'flush', photoId });
   },
 
+  /** Ends a run whose picture was taken and whose file nobody wants: a bake waits for the run there is. */
+  halt(photoId: string) {
+    const revision = (revisions.get(photoId) ?? 0) + 1;
+    revisions.set(photoId, revision);
+    runs.get(photoId)?.resolve('stale');
+    runs.delete(photoId);
+    if (worker) post({ type: 'halt', photoId, revision });
+  },
+
   close(photoId: string) {
     sources.delete(photoId);
     seen.delete(photoId);
