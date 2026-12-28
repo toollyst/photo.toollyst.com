@@ -9,6 +9,8 @@ import { importDrawn, libraryOf } from '../library';
  *   BENCH=1 bash scripts/e2e-web.sh bench/look --project=bench
  */
 
+test.use({ diskProfile: true });
+
 const COUNT = Number(process.env.PHOTOS ?? 20);
 
 test('24 MP photos gone through', async ({ page }) => {

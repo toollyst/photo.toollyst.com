@@ -19,6 +19,10 @@ import { dotOf, lookOf, pixelsAt, reads, shownNames } from './look';
  * (docs/build/items/S-41.md).
  */
 
+// The photos' files are found again by their handles, which a private window
+// of the browser the tests run in on GitHub can't read back: it goes down.
+test.use({ diskProfile: true });
+
 /** Goes to a photo of Home's and looks at it. */
 async function lookAt(page: Page, name: string) {
   await libraryOf(page).press(name).focus();

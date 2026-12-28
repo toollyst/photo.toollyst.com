@@ -106,7 +106,8 @@ function Marks({ info }: Pick<ShownPhoto, 'info'>) {
 
 /**
  * One of Home's photos: the picture whole, what was said of it on its
- * corner, its name and when over it as the mouse or the keys are on it. A
+ * corner, its name and when over it as the mouse or the keys are on it (a finger
+ * can't be: always there). A
  * press opens it; with ⌘ or ⇧, by its check, or once others are picked, a
  * press picks it. It asks the library itself whether it is picked, so
  * picking one draws that one.
@@ -198,7 +199,7 @@ export const PhotoCell = memo(function PhotoCell({
         <span
           aria-hidden
           className={cn(
-            'absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-0.5 overflow-y-auto bg-linear-to-t from-black/75 to-transparent px-2.5 pt-8 pb-2 text-white opacity-0 scrollbar-thin scrollbar-thumb-white/40 scrollbar-track-transparent transition-opacity group-hover/photo:opacity-100 group-has-focus-visible/photo:opacity-100 motion-reduce:transition-none [@container(max-height:99px)]:hidden [@container(max-width:89px)]:hidden',
+            'absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-0.5 overflow-y-auto bg-linear-to-t from-black/75 to-transparent px-2.5 pt-8 pb-2 text-white opacity-0 scrollbar-thin scrollbar-thumb-white/40 scrollbar-track-transparent transition-opacity group-hover/photo:opacity-100 group-has-focus-visible/photo:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none [@container(max-height:99px)]:hidden [@container(max-width:89px)]:hidden',
             // The marks keep their corner.
             (info.flag || info.rating || info.label) && 'pb-8',
             space !== undefined && 'opacity-100',

@@ -382,14 +382,14 @@ test('pressed before the paint has come: only the line is there, however late th
   await paintedThere(page);
 });
 
-/** Counts the files the page writes on the device; call before it opens. */
+/** Counts the files the page writes on the device, but for the list of works, written anew once all is quiet; call before it opens. */
 async function countWrites(page: Page) {
   await page.addInitScript(() => {
     const host = window as unknown as { __writes: number };
     host.__writes = 0;
     const write = FileSystemFileHandle.prototype.createWritable;
     FileSystemFileHandle.prototype.createWritable = function (options) {
-      host.__writes++;
+      if (this.name !== 'works.json') host.__writes++;
       return write.call(this, options);
     };
   });

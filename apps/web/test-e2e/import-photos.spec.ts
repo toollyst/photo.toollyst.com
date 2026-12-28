@@ -23,6 +23,10 @@ import { libraryOf } from './library';
  * dropped, looked over before any comes in, none opened, none copied.
  */
 
+// The photos' files are found again by their handles, which a private window
+// of the browser the tests run in on GitHub can't read back: it goes down.
+test.use({ diskProfile: true });
+
 type Named = { name: string; buffer: Buffer };
 
 /** A folder on the disk with these files, by their paths in it. */

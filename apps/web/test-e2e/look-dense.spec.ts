@@ -8,6 +8,8 @@ import { dotOf, lookOf, reads } from './look';
  */
 
 test.use({
+  // Its files are found again by their handles (look.spec.ts).
+  diskProfile: true,
   viewport: { width: 1512, height: 982 },
   deviceScaleFactor: 2,
   launchOptions: { args: ['--force-device-scale-factor=2'] },
