@@ -99,6 +99,7 @@ const SEEN_FINISHED: ReadonlySet<string> = new Set([
   MATCH_TOOL,
   'layer:blur',
   'layer:pixelate',
+  'layer:red-eye',
 ]);
 /** Whether a layer's mask says something else than where it shows, and no tool of its own changes it: the edge a color is taken from. */
 const maskIsInput = (toolId: string) => {

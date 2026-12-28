@@ -311,4 +311,7 @@ export const history: Messages = {
   'Add transition': '전환 추가',
   'Remove track': '트랙 삭제',
   'Change track': '트랙 변경',
+  'Fix red eyes': '적목 고치기',
+  'Take back an eye': '눈 하나 되돌리기',
+  'Take back red eyes': '적목 모두 되돌리기',
 };

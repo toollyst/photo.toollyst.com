@@ -6,7 +6,7 @@ export const redEye = defineLayer({
   kind: 'red-eye',
   label: 'Red eye',
   description:
-    'Turns the red a flash leaves in eyes, or the shine in a pet’s, back to dark pupils. It finds the round spots inside the area.',
+    'Turns the red a flash leaves in eyes, or the shine in a pet’s, back to dark pupils: in each eye marked, or in the round spots it finds inside the area.',
   role: 'pixel',
   keepsScene: true,
   props: {
@@ -18,11 +18,17 @@ export const redEye = defineLayer({
         { value: 'pet', label: 'A pet (eye shine)' },
       ],
     }),
+    eyes: prop.strokes({
+      label: 'Eyes marked',
+      hint: 'One dab an eye, over the pupil and a little round it: the pupil in it is found.',
+      default: [],
+    }),
     area: prop.rect({
-      label: 'Eyes',
+      label: 'Area',
       free: 'anywhere',
       hint: 'Drag the frame over the eyes or the face; red clothes or lights outside it stay as they are.',
       default: FULL_RECT,
+      visible: (values) => !(values.eyes as unknown[] | undefined)?.length,
     }),
     pupil: prop.number({
       label: 'Pupil size',

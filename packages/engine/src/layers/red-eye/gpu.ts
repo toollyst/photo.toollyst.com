@@ -1,6 +1,7 @@
 import { type PixelTest, testedBoxesOf } from '../../render/gpu/bounds';
 import { floatsOf, type PictureBox, withPart } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import { eyePart, fixPupil, pupilIn } from '../../retouch/eyes';
 import {
   fixRedEyeIn,
   redEyeBounds,
@@ -70,10 +71,34 @@ function union(a: PictureBox | null, b: PictureBox | null): PictureBox | null {
 
 export const gpuRedEye: GpuRenderer<typeof redEye.props> = async (
   input,
-  { area, pupil, darken, type, catchlight },
+  { eyes, area, pupil, darken, type, catchlight },
   { device },
 ) => {
   const { width, height } = input;
+  if (eyes.length) {
+    const settings = { pupil, darken, kind: type, catchlight };
+    const levelsOf = async (from: typeof input, box: PictureBox) =>
+      (await floatsOf(device, from, box)).map((v) => v * 255);
+    const found = await Promise.all(
+      eyes.map(async (eye) => {
+        const { circle, box } = eyePart(eye, width, height);
+        if (box.width < 3 || box.height < 3) return null;
+        const levels = await levelsOf(input, box);
+        const { width: w, height: h } = box;
+        const its = pupilIn(levels, w, h, circle, settings.kind);
+        return its && { its, box };
+      }),
+    );
+    let out = input;
+    for (const each of found) {
+      if (!each) continue;
+      const levels = await levelsOf(out, each.box);
+      fixPupil(levels, each.box.width, each.its, settings);
+      const part = levels.map((v) => v / 255);
+      out = await withPart(device, out, each.box, part);
+    }
+    return out;
+  }
   const bounds = redEyeBounds(width, height, {
     x: area.x * width,
     y: area.y * height,

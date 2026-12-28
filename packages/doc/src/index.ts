@@ -573,6 +573,7 @@ export {
   maskedLayerFlow,
   maskFlow,
   type PhotoPorts,
+  type PixelsAround,
   type Prepared,
   patternFlow,
   strokeSelectionFlow,
@@ -1291,6 +1292,20 @@ export {
 } from './read';
 export { rebaseDraft } from './rebase';
 export { type ColorMap, type Recolor, recolor, recolorSteps } from './recolor';
+export {
+  type EyePlace,
+  type EyeSettings,
+  type EyesMarked,
+  type EyesOf,
+  eyesKind,
+  eyesOf,
+  isRedEyeStep,
+  RED_EYE_TOOL,
+  type RedEyePorts,
+  redEyeFlow,
+  redEyeStep,
+  unmarkEye,
+} from './red-eye';
 export {
   cropFrame,
   hasPlacedLayers,

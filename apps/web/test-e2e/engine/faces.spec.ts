@@ -1,5 +1,20 @@
-import { expect, makePng, stubFaceModel, test } from '../fixtures';
-import { call, colorsAt, near, photoOf, start, textOf } from './agent';
+import {
+  FACE_RUNTIME_URLS,
+  keptItem,
+  standInRuntime,
+} from '@photo/engine/testing';
+
+import { expect, makePng, photo, stubFaceModel, test } from '../fixtures';
+import {
+  call,
+  colorsAt,
+  keepModels,
+  near,
+  openImage,
+  photoOf,
+  start,
+  textOf,
+} from './agent';
 
 /*
  * Faces (docs/local-models.md): the face model on the device finds the
@@ -59,4 +74,27 @@ test('finds the faces and slims one, under the layers, from the model kept on th
   // ...and away from the face nothing moved.
   expect(after[1]).toEqual(before[1]);
   expect(downloads.count).toBe(0);
+});
+
+test('finds a face lying on its side, where it lies', async ({ page }) => {
+  // As the model: a face not upright is not seen.
+  const upright = standInRuntime([{ x: 0.3, y: 0.4, size: 0.3 }]).replace(
+    'detect: () => {',
+    'detect: (image) => { if (image.width >= image.height) return { faceLandmarks: [] };',
+  );
+  await page.context().route(FACE_RUNTIME_URLS, (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: upright,
+    }),
+  );
+  await keepModels(page, keptItem('faces'));
+  await start(page);
+  await openImage(page, photo('lying.png', 600, 400));
+  const { faces } = await call(page, 'get_scene', { photoId: null });
+  // Seen a quarter turn clockwise at (0.3, 0.4): on the photo at (0.4, 0.7).
+  const [{ box: at }] = faces as { box: Record<string, number> }[];
+  expect(at.x + at.width / 2).toBeCloseTo(0.4, 1);
+  expect(at.y + at.height / 2).toBeCloseTo(0.7, 1);
 });

@@ -1183,4 +1183,35 @@ export const editorBeginner: Messages = {
   'Take the perspective off': '원근 빼기',
   'Drag the picture, or a point of its mesh.': '그림이나 격자의 점을 끄세요.',
   'Point {number}. Arrow keys move it.': '점 {number}. 방향키로 옮깁니다.',
+  'That eye is fixed already': '이미 고친 눈입니다',
+  'Press its ring to take it off.': '테두리를 누르면 지울 수 있습니다.',
+  'Press each eye instead.': '눈을 하나씩 눌러 주세요.',
+  'Press it again.': '다시 눌러 주세요.',
+  'No shine was found there': '그곳에서 빛나는 눈을 찾지 못했습니다',
+  'Drag a circle over the whole pupil.':
+    '눈동자 전체를 덮게 원을 끌어 그리세요.',
+  'No red was found there': '그곳에서 붉은 눈을 찾지 못했습니다',
+  'Drag a circle over the whole pupil, or choose Pet for an animal.':
+    '눈동자 전체를 덮게 원을 끌어 그리거나, 동물이면 동물을 고르세요.',
+  'That couldn’t be looked at': '그곳을 살펴보지 못했습니다',
+  'Eye {number}. Delete takes it off.':
+    '눈 {number}. Delete를 누르면 지웁니다.',
+  Pet: '동물',
+  'Whose eyes': '누구의 눈',
+  'The layers changed meanwhile': '그사이 레이어가 바뀌었습니다',
+  'All faces': '모든 얼굴',
+  'Fix the eyes of every face': '모든 얼굴의 눈 고치기',
+  'One eye fixed': '눈 1개를 고쳤습니다',
+  '{count} eyes fixed': '눈 {count}개를 고쳤습니다',
+  'Press a pupil that shines.': '빛나는 눈동자를 누르세요.',
+  'Press on or beside a pupil: what a flash left in it is found and turned dark. Drag to put a circle round one that isn’t found.':
+    '눈동자나 그 옆을 누르면 플래시가 남긴 빛을 찾아 어둡게 합니다. 못 찾으면 끌어서 원으로 두르세요.',
+  'Press its ring and Delete to take one off.':
+    '테두리를 누르고 Delete를 누르면 하나를 지웁니다.',
+  'Take off this eye': '이 눈 지우기',
+  'Go on with the eyes': '눈 이어서 고치기',
+  'Pupil size': '눈동자 크기',
+  Darken: '어둡게',
+  'Add catchlight': '눈동자 반사광 추가',
+  'Red eye': '적목 현상',
 };

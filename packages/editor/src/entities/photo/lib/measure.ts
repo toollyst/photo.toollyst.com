@@ -6,6 +6,7 @@ import {
   NOISE_TOOL,
   type PhotoDocument,
   type PhotoPorts,
+  type PixelsAround,
   RAW_TOOL,
   SHARPEN_TOOL,
   type Step,
@@ -278,55 +279,118 @@ function underWork(
   return { key: end >= at && only ? (steps[at - 1]?.id ?? null) : after };
 }
 
+/** Which part of a picture that large is read. */
+type PartOf = (of: Size) => {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 /**
- * The pixels round a place of an open photo (`PhotoPorts.patch`), from the
- * picture the worker has after a step. `draft`, a document that is not the
- * photo's own (an agent's proposal), is drawn up to that step instead.
+ * Parts of the picture an open photo has after a step, from the one the
+ * worker has. `draft`, a document that is not the photo's own (an agent's
+ * proposal), is drawn up to that step instead.
  */
+async function partsOf(
+  photoId: string,
+  parts: readonly PartOf[],
+  after: string | null,
+  draft?: Document,
+): Promise<PixelsAround[]> {
+  const now = usePhotoStore.getState().photos[photoId];
+  const work = now && underWork(now, after);
+  const photo = work ? now : await shownPhoto(photoId);
+  if (draft && draft.steps !== photo.steps) {
+    const end = draft.steps.findIndex((step) => step.id === after) + 1;
+    const { data, ...of } = await documentPixels(
+      photo.source.blob,
+      { ...draft, steps: draft.steps.slice(0, end) },
+      Number.POSITIVE_INFINITY,
+      photoId,
+    );
+    const { width, height } = of;
+    return parts.map((part) => {
+      const box = part({ width, height });
+      const out = new Uint8ClampedArray(box.width * box.height * 4);
+      for (let row = 0; row < box.height; row++) {
+        const start = ((box.y + row) * width + box.x) * 4;
+        out.set(
+          data.subarray(start, start + box.width * 4),
+          row * box.width * 4,
+        );
+      }
+      return { ...box, data: out, of: { width, height } };
+    });
+  }
+  const key = work ? work.key : after;
+  return withFrames(photoId, [key ?? 'source'], {}, ([picture]) => {
+    const of = { width: picture.width, height: picture.height };
+    return parts.map((part) => {
+      const box = part(of);
+      const { data } = pixelsOf(picture, box.width, box.height, [box.x, box.y]);
+      return { ...box, data, of };
+    });
+  });
+}
+
+/** The pixels round a place of an open photo (`PhotoPorts.patch`). */
 export async function patchOf(
   photoId: string,
   at: { x: number; y: number },
   after: string | null,
   draft?: Document,
 ): Promise<Pixels> {
-  const now = usePhotoStore.getState().photos[photoId];
-  const work = now && underWork(now, after);
-  const photo = work ? now : await shownPhoto(photoId);
-  const place = (width: number, height: number) => {
-    // At least the photo's own pixels, also where only its preview is here.
-    const side = 2 * REACH + 1;
-    const from = (share: number, size: number) =>
-      Math.min(Math.max(0, Math.floor(share * size) - REACH), size - 1);
-    const [x, y] = [from(at.x, width), from(at.y, height)];
-    return {
-      x,
-      y,
-      width: Math.min(side, width - x),
-      height: Math.min(side, height - y),
-    };
-  };
-  if (draft && draft.steps !== photo.steps) {
-    const end = draft.steps.findIndex((step) => step.id === after) + 1;
-    const { width, height, data } = await documentPixels(
-      photo.source.blob,
-      { ...draft, steps: draft.steps.slice(0, end) },
-      Number.POSITIVE_INFINITY,
-      photoId,
-    );
-    const box = place(width, height);
-    const out = new Uint8ClampedArray(box.width * box.height * 4);
-    for (let row = 0; row < box.height; row++) {
-      const start = ((box.y + row) * width + box.x) * 4;
-      out.set(data.subarray(start, start + box.width * 4), row * box.width * 4);
-    }
-    return { width: box.width, height: box.height, data: out };
-  }
-  const key = work ? work.key : after;
-  return withFrames(photoId, [key ?? 'source'], {}, ([picture]) => {
-    const box = place(picture.width, picture.height);
-    return pixelsOf(picture, box.width, box.height, [box.x, box.y]);
-  });
+  // At least the photo's own pixels, also where only its preview is here.
+  const side = 2 * REACH + 1;
+  const [part] = await partsOf(
+    photoId,
+    [
+      ({ width, height }) => {
+        const from = (share: number, size: number) =>
+          Math.min(Math.max(0, Math.floor(share * size) - REACH), size - 1);
+        const [x, y] = [from(at.x, width), from(at.y, height)];
+        return {
+          x,
+          y,
+          width: Math.min(side, width - x),
+          height: Math.min(side, height - y),
+        };
+      },
+    ],
+    after,
+    draft,
+  );
+  const { width, height, data } = part;
+  return { width, height, data };
 }
+
+/** Squares of its pixels round some places of it (`PhotoPorts.around`). */
+export const aroundOf = (
+  photoId: string,
+  places: readonly { x: number; y: number; share: number }[],
+  after: string | null,
+  draft?: Document,
+): Promise<PixelsAround[]> =>
+  partsOf(
+    photoId,
+    places.map(({ x, y, share }) => ({ width, height }: Size) => {
+      const half = Math.max(8, (share * Math.min(width, height)) / 2);
+      const from = (at: number, size: number) =>
+        Math.min(size - 1, Math.max(0, Math.floor(at * size - half)));
+      const to = (at: number, size: number) =>
+        Math.min(size, Math.max(1, Math.ceil(at * size + half)));
+      const [left, top] = [from(x, width), from(y, height)];
+      return {
+        x: left,
+        y: top,
+        width: Math.max(1, to(x, width) - left),
+        height: Math.max(1, to(y, height) - top),
+      };
+    }),
+    after,
+    draft,
+  );
 
 /**
  * The levels of an open photo's picture as step `after` leaves it (its id;

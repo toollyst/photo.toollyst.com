@@ -112,6 +112,7 @@ import type {
   WorkspaceView,
 } from '../src';
 import type { KeptLutView } from '../src/document/deps';
+import { type LitPupil, litPupils } from './pupils';
 
 /**
  * A face's kept points (`facePoints`) for a face centred at `x`, `y` (0–1),
@@ -386,6 +387,8 @@ export type MemoryWindow = DocumentDeps &
     faces: Map<string, number[][]>;
     /** The bodies the pose model finds on each photo (`bodyAt`); none if not set. */
     bodies: Map<string, number[][]>;
+    /** The pupils a flash lit on each photo, in its pixels; none if not set. */
+    redEyes: Map<string, LitPupil[]>;
     /** The people the people model finds on each photo, left to right; none if not set. */
     people: Map<string, Person[]>;
     /** Every trace asked for, in order; each gives `tracedSvg`. */
@@ -544,6 +547,7 @@ export function createMemoryWindow(
     kept: 0,
     faces: new Map(),
     bodies: new Map(),
+    redEyes: new Map(),
     people: new Map(),
     raws: new Set(),
     traced: [],
@@ -1308,6 +1312,17 @@ export function createMemoryWindow(
           ports.pixels(document, longestSide),
         // The photo is one color, wherever it is read.
         patch: async () => ports.pixels(EMPTY, 8),
+        // Tan all over, but for the pupils a flash lit there.
+        around: async (places) => {
+          const of = frameOf(photoId);
+          return places.map(({ x, y, share }) =>
+            litPupils(window.redEyes.get(photoId) ?? [], of, {
+              x: x * of.width,
+              y: y * of.height,
+              side: share * Math.min(of.width, of.height),
+            }),
+          );
+        },
         // The next place to the right, each a brush further.
         findSource: async ({ stroke, place }) => ({
           from: {

@@ -387,6 +387,11 @@ const CAPABILITIES: {
     names: ['people'],
   },
   {
+    what: 'fix the red a flash leaves in eyes, or a pet’s shine',
+    tool: 'red_eye',
+    names: ['at', '"person"', '"pet"', 'pupil', 'darken', 'catchlight'],
+  },
+  {
     what: 'reshape a face, smooth its skin',
     tool: 'reshape_face',
     names: [

@@ -39,7 +39,7 @@ import { addAsset, forgetAssets } from '../model/assets';
 import { cameraData, cameraGain } from '../model/camera-data';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey, photoSize } from './frame';
-import { measurerOf, openedLevelsOf, patchOf } from './measure';
+import { aroundOf, measurerOf, openedLevelsOf, patchOf } from './measure';
 import { gatherNotDrawn, LayersNotDrawn, mustDraw } from './not-drawn';
 import { asNotKept } from './picture-with';
 import { plainShare } from './plain-share';
@@ -315,6 +315,7 @@ export function photoPorts(
     cameraGain,
     measure: measurerOf(photoId),
     patch: (at, after) => patchOf(photoId, at, after, document),
+    around: (places, after) => aroundOf(photoId, places, after, document),
     openedLevels: () => openedLevelsOf(photoId),
     async maskAsset(job) {
       await computed();

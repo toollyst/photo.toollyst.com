@@ -175,7 +175,9 @@ export async function faceLandmarks(
       }),
     (model) => {
       const { faceLandmarks } = model.detect(image);
-      return faceLandmarks.length ? faceLandmarks : smallFaces(model, image);
+      if (faceLandmarks.length) return faceLandmarks;
+      const small = smallFaces(model, image);
+      return small.length ? small : turnedFaces(model, image);
     },
   );
 }
@@ -224,4 +226,41 @@ function smallFaces(
     square.width = 0;
   }
   return distinctFaces(found);
+}
+
+/** Clockwise quarter turns a picture lying on its side, or upside down, is looked at after. */
+const TURNS = [1, 3, 2] as const;
+
+/** Where a place of a picture turned so was before, 0–1. */
+export function turnedBack(
+  { x, y }: Landmark,
+  quarters: (typeof TURNS)[number],
+): Landmark {
+  if (quarters === 1) return { x: y, y: 1 - x };
+  if (quarters === 3) return { x: 1 - y, y: x };
+  return { x: 1 - x, y: 1 - y };
+}
+
+/** Faces lying down, which the model doesn't see: those of the first turn that shows any. */
+function turnedFaces(
+  model: Landmarker,
+  image: ImageBitmap | OffscreenCanvas,
+): Landmark[][] {
+  const { width, height } = image;
+  for (const quarters of TURNS) {
+    const [w, h] = quarters === 2 ? [width, height] : [height, width];
+    const turned = new OffscreenCanvas(w, h);
+    const context = turned.getContext('2d');
+    context?.translate(w / 2, h / 2);
+    context?.rotate((quarters * Math.PI) / 2);
+    context?.drawImage(image, -width / 2, -height / 2);
+    const { faceLandmarks } = model.detect(turned);
+    turned.width = 0;
+    if (faceLandmarks.length) {
+      return faceLandmarks.map((face) =>
+        face.map((point) => turnedBack(point, quarters)),
+      );
+    }
+  }
+  return [];
 }

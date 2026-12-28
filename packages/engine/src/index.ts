@@ -1206,6 +1206,14 @@ export {
   laySaid,
 } from './retouch/copied-through';
 export {
+  type Circle,
+  EYE_MOST,
+  eyeCircle,
+  eyeMark,
+  type Pupil,
+  pupilAt,
+} from './retouch/eyes';
+export {
   type BoxesOnScreen,
   type Cover,
   type Lifted,

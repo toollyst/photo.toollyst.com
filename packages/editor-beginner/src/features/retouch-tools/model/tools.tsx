@@ -3,6 +3,7 @@ import {
   BandageIcon,
   EraserIcon,
   LassoSelectIcon,
+  ScanEyeIcon,
   StampIcon,
   SunMoonIcon,
 } from 'lucide-react';
@@ -14,9 +15,12 @@ import { PaintOptions, PaintRow, RetouchMore } from '../ui/options';
 import { CloneStage, DodgeStage, HealStage } from '../ui/paint-stage';
 import { PatchOptions, PatchRow } from '../ui/patch-options';
 import { PatchStage } from '../ui/patch-stage';
+import { RedEyeMore, RedEyeOptions, RedEyeRow } from '../ui/red-eye-options';
+import { RedEyeStage } from '../ui/red-eye-stage';
 import { finishErasing } from './erase';
 import { finishStrokes } from './paint';
 import { takePatch } from './patch';
+import { takeRedEye } from './red-eye';
 import {
   type BrushTool,
   CLONE,
@@ -25,6 +29,7 @@ import {
   HEAL,
   PATCH,
   type PaintTool,
+  RED_EYE,
   startPainting,
 } from './settings';
 
@@ -110,4 +115,18 @@ export const RETOUCH_TOOLS: readonly HeldTool[] = [
     keys: ['d'],
     Stage: DodgeStage,
   }),
+  {
+    kind: 'held',
+    id: RED_EYE,
+    name: msg('Red eye'),
+    group: 'retouch',
+    icon: ScanEyeIcon,
+    keys: [],
+    on: 'photo',
+    Options: RedEyeOptions,
+    Row: RedEyeRow,
+    RowEnd: RedEyeMore,
+    Stage: RedEyeStage,
+    onTake: takeRedEye,
+  },
 ];

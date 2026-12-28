@@ -12,6 +12,7 @@ import { lensPart } from '../../../features/lens-part';
 import { matchPart } from '../../../features/match-part';
 import { paintPart } from '../../../features/paint-part';
 import { reshapePart } from '../../../features/reshape-tools';
+import { redEyePart } from '../../../features/retouch-tools';
 import { shapePart } from '../../../features/shape-part';
 import { sharpenPart } from '../../../features/sharpen-part';
 import { textPart } from '../../../features/text-part';
@@ -49,6 +50,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   inpaintPart,
   patchPart,
   reshapePart,
+  redEyePart,
 ];
 
 // These, unless the distribution registered its own first.

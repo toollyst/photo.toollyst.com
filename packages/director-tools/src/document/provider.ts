@@ -30,6 +30,7 @@ import { placeTools } from './place';
 import { placesFor } from './places';
 import { readTools } from './read';
 import { recentTools } from './recent';
+import { redEyeTools } from './red-eye';
 import { retouchTools } from './retouch';
 import { sharedLibraryTools } from './shared-library';
 import { skyTools } from './sky';
@@ -68,6 +69,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...distortTools(deps),
         ...retouchTools(deps),
         ...faceTools(deps),
+        ...redEyeTools(deps),
         ...bodyTools(deps),
         ...skyTools(deps),
         ...areaTools(deps),

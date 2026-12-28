@@ -76,6 +76,16 @@ import type { NoState } from './state-picture';
 import { convertTextToPath, pathFits, textStepProps } from './text-path';
 
 /** What the window does for an edit of one photo: the work outside a pure function. */
+/** Pixels of a part of a picture (RGBA bytes): where it is in it, and how large that is. */
+export type PixelsAround = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+  of: Size;
+};
+
 export type PhotoPorts = {
   /** The picture the layers draw on, in pixels. */
   frame: Size;
@@ -157,6 +167,15 @@ export type PhotoPorts = {
     after: string | null,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
   /**
+   * The pixels round each of some places (0–1 of the picture), a square as
+   * wide as that share of the picture's shorter side, at the photo's own
+   * size, of the picture step `after` leaves (null: of the photo as opened).
+   */
+  around(
+    places: readonly { x: number; y: number; share: number }[],
+    after: string | null,
+  ): Promise<PixelsAround[]>;
+  /**
    * Where a healing stroke copies from by itself (`sourceAsk`), at the
    * photo's own size: the place round it that fits best, or the next ones;
    * null when none does. It doesn't wait for the photo to be calculated.
@@ -200,6 +219,9 @@ export type FlowProblem =
   | { problem: 'too-long' }
   /** There is no face number so-and-so: `count` faces were found. */
   | { problem: 'no-face'; count: number }
+  /** No pupil a flash lit there; or all of them are marked. */
+  | { problem: 'no-red' }
+  | { problem: 'already' }
   /** There is no body number so-and-so: `count` bodies were found. */
   | { problem: 'no-body'; count: number }
   /** Crops, resizes or turns besides the one the edit sets: undo or hide them first. */
