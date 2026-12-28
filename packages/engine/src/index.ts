@@ -415,6 +415,7 @@ export {
 } from './core/live-paint';
 export {
   applyLut,
+  isLutAsset,
   LUT_FILE_TYPE,
   LUT_GRID,
   type LutTable,

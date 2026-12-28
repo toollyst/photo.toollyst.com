@@ -13,7 +13,7 @@ import {
   type SavedSnapshot,
   type Snapshot,
 } from '@photo/doc';
-import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
+import { FLOAT_TIFF_TYPE, isFloatTiff, isLutAsset } from '@photo/engine';
 
 import { eachOf } from '../../../shared/lib/each-of';
 import { files } from '../../../shared/platform';
@@ -27,6 +27,7 @@ import {
   readListFile,
 } from './list-file';
 import { byEdited, readWorkRecord } from './record';
+import { keepTable, letTableGo, readTable, tableShare } from './tables';
 
 /*
  * Works in the device's file store (the platform's FileStore):
@@ -35,6 +36,7 @@ import { byEdited, readWorkRecord } from './record';
  *   works/<id>/snapshots.json     its snapshots (savedSnapshots), if any
  *   works/<id>/thumb              a small picture of the result
  *   works/<id>/assets/<asset id>  pixels its layers draw (pasted, baked)
+ *                                 (a LUT's table is kept once for all: `tables.ts`)
  *   works/<id>/answers/<key>      what models drew for its layers
  * Never the photo: the record refers to it. The record is written last, so
  * a work only counts once everything it names is in place.
@@ -142,7 +144,7 @@ export async function readWorkAsset(
   assetId: string,
 ): Promise<Blob | null> {
   const file = await files().read(`${dirOf(id)}/assets/${assetId}`);
-  if (!file) return null;
+  if (!file) return isLutAsset(assetId) ? readTable(assetId) : null;
   // The files keep no type: the pixels the app made are float TIFFs.
   const type = (await isFloatTiff(file)) ? FLOAT_TIFF_TYPE : 'image/png';
   return new Blob([file], { type });
@@ -173,7 +175,8 @@ export async function writeWork({
   for (const id of record.assets) {
     const blob = assets.get(id);
     if (blob && !kept.includes(id)) {
-      await files().write(`${dir}/assets/${id}`, blob);
+      if (isLutAsset(id)) await keepTable(id, blob, record.id);
+      else await files().write(`${dir}/assets/${id}`, blob);
     }
   }
   if (document) {
@@ -190,6 +193,7 @@ export async function writeWork({
   for (const id of kept) {
     if (!record.assets.includes(id)) {
       await files().remove(`${dir}/assets/${id}`);
+      if (isLutAsset(id)) await letTableGo(id, record.id);
     }
   }
 }
@@ -210,7 +214,8 @@ export async function readWorkAnswer(
 
 /** Bytes one of the files a work keeps takes (`Work.keeps`); 0 when it isn't there. */
 export const workFileSize = async (id: string, path: string) =>
-  (await files().size(`${dirOf(id)}/${path}`)) ?? 0;
+  (await files().size(`${dirOf(id)}/${path}`)) ??
+  (await tableShare(path.slice(path.lastIndexOf('/') + 1)));
 
 /** Its bytes there; 0 when it isn't. */
 export const workAnswerSize = async (id: string, key: string) =>
@@ -225,7 +230,11 @@ export const writeWorkAnswer = (id: string, key: string, file: Blob) =>
 export const removeWorkAnswer = (id: string, key: string) =>
   files().remove(answerPath(id, key));
 
-export const removeWorkFiles = (id: string) => files().remove(dirOf(id));
+export async function removeWorkFiles(id: string) {
+  const tables = (await readWorkRecordOf(id))?.assets.filter(isLutAsset) ?? [];
+  await files().remove(dirOf(id));
+  for (const table of tables) await letTableGo(table, id);
+}
 
 /**
  * Every kept work and the library about them (collections, stacks,

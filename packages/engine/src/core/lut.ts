@@ -370,6 +370,9 @@ function fnv(bytes: Uint8Array, seed: number) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+/** Whether an asset is a table: its id says so (`lutAsset`). */
+export const isLutAsset = (id: string) => id.startsWith('lut-');
+
 /**
  * A table as an asset: its file and an id named by what it holds, so the
  * same table is the same asset wherever it comes from.
