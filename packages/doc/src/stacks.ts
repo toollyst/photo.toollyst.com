@@ -169,7 +169,7 @@ export function autoStack(
 
 /** A photo as a stacked list shows it: in which stack, how many, on top. */
 export type StackedItem<Item> = Item & {
-  stack?: { id: string; count: number; top: boolean };
+  stack?: { id: string; count: number; top: boolean; open?: true };
 };
 
 /**
@@ -182,18 +182,30 @@ export function stackedItems<Item extends { id: string }>(
   items: readonly Item[],
   stacks: readonly PhotoStack[],
 ): StackedItem<Item>[] {
+  if (!stacks.length) return [...items];
   const shown = new Set(items.map((item) => item.id));
+  const inStack = new Map<string, PhotoStack>();
+  /** The photo a closed stack shows: the first of it the view has. */
+  const standsFor = new Map<PhotoStack, string | undefined>();
+  for (const stack of stacks) {
+    for (const work of stack.works) {
+      if (!inStack.has(work)) inStack.set(work, stack);
+    }
+    standsFor.set(
+      stack,
+      stack.works.find((work) => shown.has(work)),
+    );
+  }
   return items.flatMap((item): StackedItem<Item>[] => {
-    const stack = stackOf(stacks, item.id);
+    const stack = inStack.get(item.id);
     if (!stack) return [item];
-    const inView = stack.works.filter((work) => shown.has(work));
+    if (!stack.expanded && standsFor.get(stack) !== item.id) return [];
     const about = {
       id: stack.id,
       count: stack.works.length,
       top: stack.works[0] === item.id,
+      ...(stack.expanded ? { open: true as const } : {}),
     };
-    if (stack.expanded) return [{ ...item, stack: about }];
-    // Closed: the first of it the view has stands for it.
-    return inView[0] === item.id ? [{ ...item, stack: about }] : [];
+    return [{ ...item, stack: about }];
   });
 }

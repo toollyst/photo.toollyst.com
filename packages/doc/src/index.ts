@@ -837,6 +837,17 @@ export {
   uniqueKeywords,
   withoutWorks,
 } from './library';
+export {
+  LIBRARY_SORTS,
+  type LibraryFacet,
+  type LibraryFacets,
+  type LibraryOrder,
+  type LibrarySort,
+  libraryFacets,
+  monthTaken,
+  sortItems,
+  startsDown,
+} from './library-view';
 export { drawLines, type LineToolInput } from './line-tools';
 export { changeList, type ListChange } from './list-change';
 export {

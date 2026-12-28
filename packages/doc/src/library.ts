@@ -318,6 +318,8 @@ export type PhotoFilter = {
   text?: string;
   /** Words in its camera or lens. */
   camera?: string;
+  /** Any of these cameras, by their whole names. */
+  cameras?: string[];
   /** Last edited from, to (inclusive). */
   editedFrom?: number;
   editedTo?: number;
@@ -481,6 +483,10 @@ function rulesOf(
       hasWords(`${item.file?.camera ?? ''} ${item.file?.lens ?? ''}`, camera),
     );
   }
+  if (filter.cameras?.length) {
+    const { cameras } = filter;
+    rules.push((item) => cameras.includes(item.file?.camera ?? ''));
+  }
   const { editedFrom, editedTo, editedWithinDays, takenFrom, takenTo } = filter;
   if (editedFrom !== undefined) {
     rules.push((item) => item.updatedAt >= editedFrom);
@@ -513,25 +519,29 @@ function rulesOf(
   return rules;
 }
 
+/** Whether a photo is one a filter finds, its rules made once for many. */
+function findsBy(filter: PhotoFilter, now: number) {
+  const rules = rulesOf(filter, now);
+  return (item: LibraryItem) =>
+    !rules.length ||
+    (filter.match === 'any'
+      ? rules.some((rule) => rule(item))
+      : rules.every((rule) => rule(item)));
+}
+
 /** Whether a photo is one a filter finds. `now` is for "in the last N days". */
-export function matchesFilter(
+export const matchesFilter = (
   item: LibraryItem,
   filter: PhotoFilter,
   now: number,
-): boolean {
-  const rules = rulesOf(filter, now);
-  if (!rules.length) return true;
-  return filter.match === 'any'
-    ? rules.some((rule) => rule(item))
-    : rules.every((rule) => rule(item));
-}
+): boolean => findsBy(filter, now)(item);
 
 /** The photos a filter finds, in their order. */
 export const filterItems = <Item extends LibraryItem>(
   items: readonly Item[],
   filter: PhotoFilter,
   now: number,
-): Item[] => items.filter((item) => matchesFilter(item, filter, now));
+): Item[] => items.filter(findsBy(filter, now));
 
 /** A filter as kept, read back: what isn't a rule is left out. */
 export function readFilter(raw: unknown): PhotoFilter {
@@ -570,6 +580,10 @@ export function readFilter(raw: unknown): PhotoFilter {
   if (Array.isArray(raw.people)) {
     const people = raw.people.filter(isString).map((each) => each.trim());
     if (people.some(Boolean)) filter.people = people.filter(Boolean);
+  }
+  if (Array.isArray(raw.cameras)) {
+    const cameras = raw.cameras.filter(isString).filter(Boolean);
+    if (cameras.length) filter.cameras = cameras;
   }
   if (typeof raw.edited === 'boolean') filter.edited = raw.edited;
   if (typeof raw.located === 'boolean') filter.located = raw.located;

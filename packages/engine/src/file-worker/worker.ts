@@ -1,4 +1,5 @@
 import { joinParts } from '../models/fetch';
+import { glanceAt } from './glance';
 import type {
   FileWork,
   FileWorkerMessage,
@@ -34,10 +35,13 @@ function holdOnce() {
   }
 }
 
-const make = async (asked: FileWork) =>
-  asked.type === 'join'
-    ? { joined: await joinParts(asked.parts) }
-    : { small: await smallPicture(asked.file, asked.width, asked.height) };
+const make = async (asked: FileWork) => {
+  if (asked.type === 'join') return { joined: await joinParts(asked.parts) };
+  if (asked.type === 'small') {
+    return { small: await smallPicture(asked.file, asked.width, asked.height) };
+  }
+  return { glance: await glanceAt(asked.file, asked.box, asked.raw) };
+};
 
 scope.onmessage = async ({ data }) => {
   if (data.type === 'port') serveFiles(data.port, holdOnce);

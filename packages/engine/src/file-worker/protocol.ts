@@ -7,6 +7,7 @@ import type { Joined } from '../models/fetch';
 import type { Drawn, Half } from '../retouch/quilt';
 import type { LiquifyField } from '../warp/field';
 import type { PartOfPicture, ReadBox, ReadBy } from '../warp/read';
+import type { Glance, GlanceBox } from './glance';
 
 /*
  * Messages of the file workers: the threads that write and read the
@@ -105,7 +106,9 @@ export type FileWork =
   /** A download's parts (handed over) made one file, its SHA-256 told (`joinParts`): its `joined`. */
   | { type: 'join'; id: number; parts: Uint8Array[] }
   /** A picture file made small (`smallPicture`): its `small`. */
-  | { type: 'small'; id: number; file: Blob; width: number; height: number };
+  | { type: 'small'; id: number; file: Blob; width: number; height: number }
+  /** A look at a picture file without opening it (`glanceAt`): its `glance`. */
+  | { type: 'glance'; id: number; file: Blob; box: GlanceBox; raw: boolean };
 
 /** A file worker tells the window. */
 export type FileWorkerMessage =
@@ -115,5 +118,6 @@ export type FileWorkerMessage =
       id: number;
       joined?: Joined;
       small?: Blob;
+      glance?: Glance | null;
       error?: string;
     };

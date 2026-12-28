@@ -1,5 +1,6 @@
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
+import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
 import type { LinesFound, LinesWanted } from '../line-worker/protocol';
@@ -249,7 +250,12 @@ const holding: (() => void)[] = [];
 /** What the window asked of the file workers itself, by its id. */
 const filing = new Map<
   number,
-  { resolve: (value: never) => void; reject: (error: Error) => void }
+  {
+    resolve: (value: never) => void;
+    reject: (error: Error) => void;
+    /** Which of the workers it was asked of. */
+    on: number;
+  }
 >();
 
 /** The file workers, a few by the cores: Deflate for the pixel files. */
@@ -268,8 +274,9 @@ const filePool = new WorkerPool({
     }
     const asked = filing.get(message.id);
     filing.delete(message.id);
-    const made = message.joined ?? message.small;
-    if (made) asked?.resolve(made as never);
+    const made = message.joined ?? message.small ?? message.glance;
+    // A glance that found no picture is an answer too: null.
+    if (made !== undefined) asked?.resolve(made as never);
     else asked?.reject(new Error(message.error));
   },
   lost: (error) => {
@@ -280,15 +287,19 @@ const filePool = new WorkerPool({
   stopped: 'Saving the pixels stopped.',
 });
 
-/** Asks a file worker for one thing of the window's own. */
+/** Asks a file worker, the one asked the least, for one thing of the window's own. */
 const askFiles = <Value>(
   work: (id: number) => FileWork,
   transfer: Transferable[] = [],
 ) =>
   new Promise<Value>((resolve, reject) => {
     const id = nextId++;
-    filing.set(id, { resolve, reject });
-    filePool.start()[0].postMessage(work(id), transfer);
+    const workers = filePool.start();
+    const busy = workers.map(() => 0);
+    for (const asked of filing.values()) busy[asked.on] += 1;
+    const on = busy.indexOf(Math.min(...busy));
+    filing.set(id, { resolve, reject, on });
+    workers[on].postMessage(work(id), transfer);
   });
 
 /** Gives the render worker a port to each file worker, which start now. */
@@ -763,6 +774,18 @@ export const renderEngine = {
    */
   smallPicture: (file: Blob, width: number, height: number) =>
     askFiles<Blob>((id) => ({ type: 'small', id, file, width, height })),
+
+  /**
+   * What a picture file looks like without opening it (`glanceAt`): made
+   * to fit `box` by a file worker, several at once, from the picture the
+   * camera put in it when it is a camera RAW (`raw`). Null when nothing in
+   * it is a picture the browser draws.
+   */
+  glance: (file: Blob, box: GlanceBox, raw = false) =>
+    askFiles<Glance | null>((id) => ({ type: 'glance', id, file, box, raw })),
+
+  /** How many files `glance` looks at at once. */
+  glancesAtOnce: () => fileWorkerCount(navigator.hardwareConcurrency),
 
   /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {
