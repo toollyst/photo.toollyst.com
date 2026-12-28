@@ -107,7 +107,10 @@ export async function downloadGallery(
     const made = await holdingLeave('export', () =>
       galleryPhotos(photoIds, settings),
     );
-    saver().save(made.blob, made.name);
+    if (!(await saver().save(made.blob, made.name))) {
+      toast.close(progress);
+      return made;
+    }
     toast.update(progress, {
       type: made.smaller ? 'info' : 'success',
       title: translate('Web gallery saved: {count} photos', {

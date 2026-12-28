@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 
 import { msg, type Translate, translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
+import { notSavedSaid } from '../../../shared/lib/not-saved';
 import { settled } from '../../../shared/lib/settling';
 import {
   type NotDrawnWords,
@@ -302,11 +303,12 @@ export function gatherNotDrawn(photo: Drawn & Pick<Photo, 'id' | 'name'>): {
 
 /** What the person is told of a failure: its own words, or `otherwise`. */
 export const failureSaid = (error: unknown, otherwise: string): string =>
-  error instanceof PhotoNotMade ||
+  notSavedSaid(error) ??
+  (error instanceof PhotoNotMade ||
   error instanceof LayersNotDrawn ||
   error instanceof CameraDataNotRead
     ? error.said
-    : otherwise;
+    : otherwise);
 
 /**
  * An open photo with its latest edits calculated, and what they made.

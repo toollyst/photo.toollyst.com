@@ -255,7 +255,10 @@ export async function downloadSlices(
   });
   try {
     const made = await holdingLeave('export', () => sliceFiles(photoId, which));
-    saver().save(made.blob, made.name);
+    if (!(await saver().save(made.blob, made.name))) {
+      toast.close(progress);
+      return made;
+    }
     toast.update(progress, {
       type: made.smaller ? 'info' : 'success',
       title:

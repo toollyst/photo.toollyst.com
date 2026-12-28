@@ -151,7 +151,10 @@ export async function downloadPrint(
     const printed = await holdingLeave('export', () =>
       printPhotos(photoIds, settings),
     );
-    saver().save(printed.blob, printed.name);
+    if (!(await saver().save(printed.blob, printed.name))) {
+      toast.close(progress);
+      return printed;
+    }
     toast.update(progress, {
       type: printed.smaller ? 'info' : 'success',
       title:

@@ -13,6 +13,7 @@ import type {
   OpenedFiles,
   PhotoSources,
   Platform,
+  SaveFolders,
   Settings,
   WindowCapture,
   WindowClosing,
@@ -45,6 +46,9 @@ export const saver = (): FileSaver => {
     share: (files) => saving.share(files.map(fitted)),
   };
 };
+
+/** Folders the person picks for an export; undefined where the device can't write in one. */
+export const saveFolders = (): SaveFolders | undefined => get().folders;
 
 /** The file, renamed to fit when its name is too long. */
 function fitted(file: File): File {

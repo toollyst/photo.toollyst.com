@@ -2,8 +2,18 @@ export { dataSetPicture } from './lib/data-sets';
 export { downloadAllPhotos } from './lib/download-all';
 export {
   downloadPhotos,
+  type ExportEntry,
   type ExportedPhotoFile,
+  type ExportHow,
+  type ExportTarget,
+  exportedWords,
   exportPhotos,
+  openTarget,
+  pdfOf,
+  photoFiles,
+  pictureMark,
+  today,
+  unique,
 } from './lib/export-photos';
 export {
   downloadSvg,
@@ -22,9 +32,13 @@ export {
 } from './lib/slices';
 export { downloadGallery, galleryPhotos } from './lib/web-gallery';
 export {
+  bringKeptLogo,
   exportPreset,
   exportPresets,
+  hasExported,
   lastExportSettings,
+  logoOfFile,
+  rememberExportSettings,
   removeExportPreset,
   saveExportPreset,
 } from './model/export-presets';

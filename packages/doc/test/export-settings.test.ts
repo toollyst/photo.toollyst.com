@@ -11,6 +11,7 @@ import {
   exportSize,
   exportSizing,
   exportSteps,
+  infoOfAll,
   NO_INFO,
   normalizeExportSettings,
   SCREEN_SCALE_SETS,
@@ -386,15 +387,38 @@ describe('export settings', () => {
       keywords: ['sea'],
       creator: 'Ana',
       copyright: '© Ana',
+      rating: 4,
+      label: 'red' as const,
     };
     expect(exportedInfo(info, 'none')).toBeUndefined();
     expect(exportedInfo(info, 'all')).toEqual(info);
-    expect(exportedInfo(info, 'copyright')).toMatchObject({
-      title: null,
-      keywords: [],
+    // The rights alone: not how the person sorts their photos either.
+    expect(exportedInfo(info, 'copyright')).toEqual({
+      ...NO_INFO,
       creator: 'Ana',
       copyright: '© Ana',
     });
+  });
+
+  it('says of several photos in one file what they all say', () => {
+    const one = {
+      ...NO_INFO,
+      title: 'Dusk',
+      keywords: ['sea', 'Busan'],
+      creator: 'Ana',
+      copyright: '© Ana',
+      rating: 4,
+    };
+    const other = { ...one, title: 'Dawn', keywords: ['busan'], rating: 5 };
+    expect(infoOfAll([one])).toEqual(one);
+    expect(infoOfAll([one, other])).toEqual({
+      ...NO_INFO,
+      keywords: ['Busan'],
+      creator: 'Ana',
+      copyright: '© Ana',
+    });
+    expect(infoOfAll([one, undefined])).toEqual(NO_INFO);
+    expect(infoOfAll([undefined])).toBeUndefined();
   });
 });
 

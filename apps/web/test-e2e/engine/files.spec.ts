@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test';
+import { readPsd } from 'ag-psd';
 
 import {
   expect,
   heicPhoto,
   jpegWithExif,
   photo,
+  stubAgPsd,
   stubCutoutModel,
   stubHeicDecoder,
   test,
@@ -256,5 +258,17 @@ test.describe('PDF', () => {
     const pdf = await exported(page, { photoId: shot });
     // 600 × 300 px at 300 ppi is 2 × 1 inches: 144 × 72 pt.
     expect(mediaBoxes(pdf.bytes.toString('latin1'))[0]).toEqual([144, 72]);
+    // A Photoshop file says it too.
+    const psd = await exported(page, { photoId: shot, format: 'psd' });
+    expect(
+      readPsd(new Uint8Array(psd.bytes), {
+        skipLayerImageData: true,
+        skipCompositeImageData: true,
+      }).imageResources?.resolutionInfo,
+    ).toMatchObject({
+      horizontalResolution: 300,
+      verticalResolution: 300,
+      horizontalResolutionUnit: 'PPI',
+    });
   });
 });

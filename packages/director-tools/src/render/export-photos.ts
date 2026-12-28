@@ -73,8 +73,8 @@ const nullable = <T extends z.ZodTypeAny>(type: T, what: string) =>
 const Settings = z
   .object({
     format: nullable(
-      z.enum(['keep', 'jpeg', 'png', 'webp', 'avif', 'tiff']),
-      'File format (keep: as the photo’s layers chose)',
+      z.enum(['keep', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'pdf']),
+      'File format (keep: as the photo’s layers chose; pdf: one of them all, a page each)',
     ),
     quality: nullable(z.number().int().min(1).max(100), 'Quality, 1–100'),
     limitKB: nullable(
@@ -110,7 +110,7 @@ const Settings = z
     ),
     colorSpace: nullable(
       z.enum(['srgb', 'display-p3', 'adobe-rgb', 'prophoto-rgb']),
-      'Color space, its profile embedded (JPEG, PNG, TIFF)',
+      'Color space, its profile embedded (JPEG, PNG, AVIF, TIFF)',
     ),
     bits: z
       .literal(FILE_BITS)
@@ -125,9 +125,10 @@ const Settings = z
     ),
     sharpenAmount: nullable(z.enum(['low', 'standard', 'high']), 'How much'),
     metadata: nullable(
-      z.enum(['none', 'copyright', 'all']),
-      'What the person wrote that goes in the file (never camera or place)',
+      z.enum(['none', 'copyright', 'all', 'camera']),
+      'What goes in the file: who made it, all the person wrote, or how it was taken too',
     ),
+    place: nullable(z.boolean(), 'Whether it says where it was taken'),
     watermark: z
       .object({
         text: z.string().nullable().describe('Text, or null.'),
@@ -244,6 +245,7 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
         amount: given.sharpenAmount ?? base.sharpen.amount,
       },
       ...(given.metadata ? { metadata: given.metadata } : {}),
+      ...(given.place === null ? {} : { place: given.place }),
       ...(given.noWatermark
         ? { watermark: null }
         : mark

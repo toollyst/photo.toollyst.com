@@ -10,7 +10,7 @@ import {
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
-import { saveBlob } from './save';
+import { saver } from '../../../shared/platform';
 import { fileFor, type SaveFor } from './save-for';
 import { tileFileName } from './tiles';
 
@@ -74,7 +74,10 @@ export async function downloadAllPhotos(saveFor: SaveFor = 'original') {
     for (const photoId of order) {
       entries.push(...(await filesOf(photoId, used, saveFor)));
     }
-    saveBlob(await createZip(entries), 'photos.zip');
+    if (!(await saver().save(await createZip(entries), 'photos.zip'))) {
+      toast.close(progress);
+      return;
+    }
     // A photo saved without one of its layers is never a surprise.
     const missing = notDrawnSaid(notDrawn(order), {
       photos: order.length > 1,

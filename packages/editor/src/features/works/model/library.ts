@@ -33,6 +33,7 @@ import {
 import {
   copyName,
   duplicatePhoto,
+  factsOf,
   type Photo,
   photoOrigin,
   setPhotoInfo,
@@ -63,7 +64,7 @@ import {
   writeWorkAnswer,
 } from '../../../entities/work';
 import { eachOf } from '../../../shared/lib/each-of';
-import { factsOf, rewriteWork } from './sync';
+import { rewriteWork } from './sync';
 
 /*
  * Lightroom's library over the works (docs/roadmap.md F14): stars, flags,

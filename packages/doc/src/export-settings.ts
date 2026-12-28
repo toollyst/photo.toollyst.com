@@ -7,7 +7,13 @@ import {
   toPixels,
 } from '@photo/engine';
 
-import type { FileMetadata, PhotoInfo } from './library';
+import {
+  type FileMetadata,
+  type GeoPoint,
+  NO_INFO,
+  type PhotoInfo,
+} from './library';
+import { sharedInfo } from './library-info';
 
 /*
  * Lightroom's Export dialog as settings: the file (format, quality, a size
@@ -24,7 +30,15 @@ import type { FileMetadata, PhotoInfo } from './library';
  * layers, names the files and saves them.
  */
 
-export type ExportFormat = 'keep' | 'jpeg' | 'png' | 'webp' | 'avif' | 'tiff';
+export type ExportFormat =
+  | 'keep'
+  | 'jpeg'
+  | 'png'
+  | 'webp'
+  | 'avif'
+  | 'tiff'
+  /** All the photos in one PDF, a page each: their pages are made as JPEGs. */
+  | 'pdf';
 
 /**
  * Bits a sample, as Lightroom's Bit Depth: 8, 16 (PNG, TIFF) or 32 (TIFF,
@@ -63,8 +77,12 @@ export type ExportSize = {
 export type SharpenFor = 'none' | 'screen' | 'matte' | 'glossy';
 export type SharpenAmount = 'low' | 'standard' | 'high';
 
-/** Which of what the person wrote goes in the file; the camera and place never do. */
-export type ExportMetadata = 'none' | 'copyright' | 'all';
+/**
+ * What goes in the file: who made it, all that the person wrote, or how it
+ * was taken too (the camera, the lens, the exposure, when). Where it was
+ * taken is asked apart (`place`).
+ */
+export type ExportMetadata = 'none' | 'copyright' | 'all' | 'camera';
 
 export type Anchor = (typeof ANCHOR_OPTIONS)[number]['value'];
 
@@ -161,6 +179,8 @@ export type ExportSettings = {
   bits: ExportBits;
   sharpen: { for: SharpenFor; amount: SharpenAmount };
   metadata: ExportMetadata;
+  /** Whether it says where it was taken. */
+  place: boolean;
   watermark: Watermark | null;
   naming: ExportNaming;
   /**
@@ -169,7 +189,11 @@ export type ExportSettings = {
    * scale's format, its suffix after the name. Null: one file as set.
    */
   screens?: ScreenScale[] | null;
+  /** Each photo cut in a grid of files, as large as the size asked in all (a carousel's slides). Null: whole. */
+  split?: ExportSplit | null;
 };
+
+export type ExportSplit = { columns: number; rows: number };
 
 export const DEFAULT_WATERMARK: Watermark = {
   text: '©',
@@ -204,9 +228,11 @@ export const DEFAULT_EXPORT: ExportSettings = {
   bits: 'auto',
   sharpen: { for: 'none', amount: 'standard' },
   metadata: 'all',
+  place: false,
   watermark: null,
   naming: { template: '{name}', start: 1, extension: 'lower' },
   screens: null,
+  split: null,
 };
 
 export type ExportPreset = { name: string; settings: ExportSettings };
@@ -262,6 +288,7 @@ const FORMATS: readonly ExportFormat[] = [
   'webp',
   'avif',
   'tiff',
+  'pdf',
 ];
 const FITS: readonly ExportFit[] = [
   'none',
@@ -281,7 +308,12 @@ const SHARPEN_FOR: readonly SharpenFor[] = [
   'glossy',
 ];
 const AMOUNTS: readonly SharpenAmount[] = ['low', 'standard', 'high'];
-const METADATA: readonly ExportMetadata[] = ['none', 'copyright', 'all'];
+const METADATA: readonly ExportMetadata[] = [
+  'none',
+  'copyright',
+  'all',
+  'camera',
+];
 const ANCHORS = ANCHOR_OPTIONS.map((option) => option.value);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -423,6 +455,8 @@ export function normalizeExportSettings(
       amount: oneOf(AMOUNTS, sharpen.amount, base.sharpen.amount),
     },
     metadata: oneOf(METADATA, given.metadata, base.metadata),
+    place:
+      typeof given.place === 'boolean' ? given.place : (base.place ?? false),
     watermark:
       'watermark' in given
         ? watermarkOf(given.watermark, base.watermark)
@@ -440,6 +474,7 @@ export function normalizeExportSettings(
     },
     screens:
       'screens' in given ? screensOf(given.screens) : (base.screens ?? null),
+    split: 'split' in given ? splitOf(given.split) : (base.split ?? null),
   };
 }
 
@@ -449,6 +484,14 @@ export function normalizeExportSettings(
  */
 export const LEAST_SCREEN_SCALE = MIN_ASKED_PERCENT / 100;
 export const MOST_SCREEN_SCALE = MAX_ASKED_PERCENT / 100;
+
+/** A grid as given, cleaned; null for one of a single file. */
+function splitOf(value: unknown): ExportSplit | null {
+  if (!isObject(value)) return null;
+  const count = (each: unknown) => Math.round(num(each, 1, 1, 10));
+  const split = { columns: count(value.columns), rows: count(value.rows) };
+  return split.columns * split.rows > 1 ? split : null;
+}
 
 /** Export for Screens' sizes as given, cleaned; null for none. */
 function screensOf(value: unknown): ScreenScale[] | null {
@@ -606,10 +649,11 @@ export const EXPORT_MIME: Record<Exclude<ExportFormat, 'keep'>, string> = {
   webp: 'image/webp',
   avif: 'image/avif',
   tiff: 'image/tiff',
+  pdf: 'image/jpeg',
 };
 
 /** The file types that carry a color profile. */
-const PROFILED = ['image/jpeg', 'image/png', 'image/tiff'];
+const PROFILED = ['image/jpeg', 'image/png', 'image/avif', 'image/tiff'];
 
 /**
  * The color space an export's file is in, other than sRGB: its pixels
@@ -621,7 +665,8 @@ export function exportColorSpace(
   own: FormValues | null = null,
 ): Exclude<RgbSpaceId, 'srgb'> | null {
   const space = settings.colorSpace ?? 'srgb';
-  if (space === 'srgb') return null;
+  // A PDF's pages are in the one space it says they are.
+  if (space === 'srgb' || settings.format === 'pdf') return null;
   const type =
     settings.format === 'keep'
       ? (own?.format ?? 'image/jpeg')
@@ -783,12 +828,67 @@ export function exportedInfo(
   metadata: ExportMetadata,
 ): PhotoInfo | undefined {
   if (!info || metadata === 'none') return undefined;
-  if (metadata === 'all') return info;
+  if (metadata !== 'copyright') return info;
+  const { creator, copyright } = info;
+  return { ...NO_INFO, creator, copyright };
+}
+
+/** What the photos of one file (a PDF of them) all say: what one says of itself alone is left out. */
+export function infoOfAll(
+  infos: readonly (PhotoInfo | undefined)[],
+): PhotoInfo | undefined {
+  if (infos.length === 1) return infos[0];
+  const { texts, keywords } = sharedInfo(
+    infos.map((info = NO_INFO) => ({ info })),
+  );
   return {
-    ...info,
-    keywords: [],
-    title: null,
-    caption: null,
+    ...NO_INFO,
+    title: texts.title.value,
+    caption: texts.caption.value,
+    creator: texts.creator.value,
+    copyright: texts.copyright.value,
+    keywords: keywords
+      .filter(({ count }) => count === infos.length)
+      .map(({ name }) => name),
+  };
+}
+
+/** How and where a photo was taken, as a file of it says. */
+export type ExportedShot = Pick<
+  FileMetadata,
+  | 'camera'
+  | 'lens'
+  | 'focalLength'
+  | 'focal35'
+  | 'iso'
+  | 'shutter'
+  | 'aperture'
+  | 'taken'
+> & { place?: GeoPoint };
+
+/** What goes in the file of how it was taken: what the person says of when and where goes over what its file says. */
+export function exportedShot(
+  info: PhotoInfo | undefined,
+  file: FileMetadata | null,
+  { metadata, place }: Pick<ExportSettings, 'metadata' | 'place'>,
+): ExportedShot {
+  const where =
+    place && metadata !== 'none' ? (info?.location ?? file?.gps) : undefined;
+  const taken = info?.taken ?? file?.taken;
+  return {
+    ...(metadata === 'camera'
+      ? {
+          camera: file?.camera,
+          lens: file?.lens,
+          focalLength: file?.focalLength,
+          focal35: file?.focal35,
+          iso: file?.iso,
+          shutter: file?.shutter,
+          aperture: file?.aperture,
+          taken,
+        }
+      : {}),
+    ...(where ? { place: where } : {}),
   };
 }
 

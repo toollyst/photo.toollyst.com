@@ -1,4 +1,7 @@
+import type { FileMetadata } from '@photo/doc';
 import type { PhotoRef } from '@photo/platform';
+
+import { fileMetadata } from '../../../shared/lib/file-metadata';
 
 /**
  * Where an open photo's pixels came from, so its work can find them again
@@ -30,4 +33,20 @@ export const photoOrigin = (photoId: string): PhotoOrigin | null =>
 /** The photo closed: nothing more to find for it. */
 export function forgetPhotoOrigin(photoId: string) {
   origins.delete(photoId);
+}
+
+/** What each of the person's files says about itself, read once per file. */
+const facts = new WeakMap<File, Promise<FileMetadata>>();
+
+/** What the file an open photo came from says about itself; null for a canvas. */
+export function factsOf(
+  origin: PhotoOrigin | null,
+): Promise<FileMetadata> | null {
+  if (origin?.kind !== 'file') return null;
+  let read = facts.get(origin.file);
+  if (!read) {
+    read = fileMetadata(origin.file);
+    facts.set(origin.file, read);
+  }
+  return read;
 }

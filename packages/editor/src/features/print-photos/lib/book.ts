@@ -58,7 +58,10 @@ export async function downloadBook(
     const made = await holdingLeave('export', () =>
       bookPhotos(photoIds, settings),
     );
-    saver().save(made.blob, made.name);
+    if (!(await saver().save(made.blob, made.name))) {
+      toast.close(progress);
+      return made;
+    }
     toast.update(progress, {
       type: made.smaller ? 'info' : 'success',
       title: translate('Book saved: {count} pages', { count: made.pages }),

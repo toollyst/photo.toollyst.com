@@ -159,6 +159,7 @@ export { setPhotoInfo, setPhotoSnapshots } from './model/library';
 export { onStepsMade, stepIsOf } from './model/made-from';
 export { editedSinceOpen } from './model/opened';
 export {
+  factsOf,
   type PhotoOrigin,
   photoOrigin,
   setPhotoOrigin,

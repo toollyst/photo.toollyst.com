@@ -2,7 +2,6 @@ import {
   answerKeys,
   answersOn,
   documentAssets,
-  type FileMetadata,
   layersDigest,
   NO_INFO,
   type PhotoAnswers,
@@ -22,6 +21,7 @@ import {
   answersOf,
   assetBlob,
   assetOrigin,
+  factsOf,
   forgetAnswers,
   isProjectFile,
   layerNameOf,
@@ -51,7 +51,6 @@ import {
 } from '../../../entities/work';
 import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
-import { fileMetadata } from '../../../shared/lib/file-metadata';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
 import { answersPending, keepAnswers } from './answers';
@@ -103,22 +102,6 @@ const editors = new Map<string, string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let toldError = false;
-
-/** What each of the person's files says about itself, read once per file. */
-const facts = new WeakMap<File, Promise<FileMetadata>>();
-
-/** What the file an open photo came from says about itself; null for a canvas. */
-export function factsOf(
-  origin: PhotoOrigin | null,
-): Promise<FileMetadata> | null {
-  if (origin?.kind !== 'file') return null;
-  let read = facts.get(origin.file);
-  if (!read) {
-    read = fileMetadata(origin.file);
-    facts.set(origin.file, read);
-  }
-  return read;
-}
 
 /** Whether a work's source is the same file it was. */
 const sameSource = (a: WorkSource, b: WorkSource) =>

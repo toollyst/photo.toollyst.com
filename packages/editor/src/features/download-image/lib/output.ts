@@ -3,6 +3,7 @@ import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import {
   computedPhoto,
+  failureSaid,
   notDrawn,
   notDrawnSaid,
   outputOf,
@@ -179,16 +180,23 @@ async function filesAtBits(
 
 /** Saves the photo as an SVG file, or a ZIP of one per artboard. */
 export async function downloadSvg(photoId: string) {
-  const { blob, name, smaller } = await holdingLeave('export', () =>
-    exportedFile(photoId, 'original', 'svg'),
-  );
-  saver().save(blob, name);
-  if (smaller) {
+  try {
+    const { blob, name, smaller } = await holdingLeave('export', () =>
+      exportedFile(photoId, 'original', 'svg'),
+    );
+    if (!(await saver().save(blob, name)) || !smaller) return;
     toast.add({
       type: 'info',
       title: translate('Saved, not quite as asked'),
       description: smaller.said,
       timeout: 8000,
+    });
+  } catch (error) {
+    toast.add({
+      type: 'error',
+      title: translate('Couldn’t export the photo'),
+      description: failureSaid(error, translate('Try again.')),
+      timeout: 6000,
     });
   }
 }

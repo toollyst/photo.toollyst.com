@@ -7,23 +7,32 @@ import {
   exportExtension,
   exportedBoards,
   exportedInfo,
+  exportedShot,
   exportFileName,
   exportSizing,
   exportSteps,
   FILE_NAME_BYTES,
   type FileMetadata,
   fitFileName,
+  infoOfAll,
   type NameFacts,
   type PhotoDocument,
   screenRuns,
   timelineOf,
 } from '@photo/doc';
-import { MAX_CANVAS, type Size, withDensity } from '@photo/engine';
+import {
+  MAX_CANVAS,
+  photoPageScale,
+  type Size,
+  withDensity,
+  writePdf,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
   computedPhoto,
   type FinishedOf,
+  factsOf,
   failureSaid,
   finishedOf,
   isStepOn,
@@ -32,6 +41,7 @@ import {
   notDrawnSaid,
   outputOf,
   type Photo,
+  photoOrigin,
   usePhotoStore,
   withFinished,
 } from '../../../entities/photo';
@@ -76,14 +86,19 @@ export type ExportedPhotoFile = {
 };
 
 /** Today, as the person's calendar has it: YYYY-MM-DD. */
-function today() {
+export function today() {
   const now = new Date();
   const two = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
 /** "name.jpg", then "name-2.jpg" when two files would share a name. */
-function unique(used: Set<string>, base: string, extension: string, keep = '') {
+export function unique(
+  used: Set<string>,
+  base: string,
+  extension: string,
+  keep = '',
+) {
   // Cut to fit by bytes, what tells the files apart kept (RT-163).
   let name = fitFileName(base, `${keep}.${extension}`);
   for (let n = 2; used.has(name.toLowerCase()); n++) {
@@ -175,7 +190,8 @@ export async function openTarget(photoId: string): Promise<ExportTarget> {
     name: photo.name,
     info: photo.info,
     document: photo,
-    file: record?.file ?? null,
+    // Not saved yet, or never (Recent off): its file is asked.
+    file: record?.file ?? (await factsOf(photoOrigin(photoId))) ?? null,
     finished: finishedOf(photoId),
     isOpen: true,
   };
@@ -213,6 +229,8 @@ async function ownFile(
     ...(file.smaller ? { smaller: file.smaller } : {}),
   };
 }
+
+const SPLIT_TOOL = 'layer:split';
 
 /** How the files of an export are named and told: its place among the photos, the watermark, the names taken so far. */
 export type ExportHow = {
@@ -261,7 +279,7 @@ export async function photoFiles(
     ]);
   }
   const boards = artboardsOf(document)?.boards ?? null;
-  const split = boards ? null : fileStep(document, 'layer:split');
+  const split = boards ? null : fileStep(document, SPLIT_TOOL);
   const own = outputSettingsOf(document);
   const words = await loadKeywordList();
   return withFinished(target.finished, async ({ size, missing, files }) => {
@@ -286,13 +304,21 @@ export async function photoFiles(
             toolId: ARTBOARDS_TOOL,
             values: { boards: exportedBoards(boards, size, to) },
           });
-        } else if (split) {
-          steps.push({ toolId: split.toolId, values: split.values });
+        } else if (each.split || split) {
+          steps.push({
+            toolId: SPLIT_TOOL,
+            values: each.split ?? split?.values,
+          });
         }
         const made = await files(steps);
         for (const [k, file] of made.entries()) {
           const blob = await withResolution(
-            await withInfo(file.blob, exportedInfo(info, each.metadata), words),
+            await withInfo(
+              file.blob,
+              exportedInfo(info, each.metadata),
+              words,
+              exportedShot(info, target.file, each),
+            ),
             each.ppi,
           );
           const width = file.width || to.width;
@@ -399,6 +425,53 @@ export async function exportEntries(
   return entries;
 }
 
+/** The files of an export for a PDF, as one: a page each, as large as it is at the resolution asked. */
+export async function pdfOf(
+  entries: readonly ExportEntry[],
+  { ppi, naming, metadata }: ExportSettings,
+  used: Set<string> = new Set(),
+): Promise<{ name: string; blob: Blob }> {
+  // What is no picture (a video, a PDF of its own) is no page.
+  const pages = entries.filter(({ blob }) => blob.type === 'image/jpeg');
+  const [first] = pages;
+  if (!first) throw new Error('None of them makes a page.');
+  const images = await Promise.all(
+    pages.map(async ({ blob, width, height }) => {
+      const scale = photoPageScale(width, height, ppi);
+      const [pageWidth, pageHeight] = [width * scale, height * scale];
+      return {
+        image: {
+          jpeg: new Uint8Array(await blob.arrayBuffer()),
+          width,
+          height,
+        },
+        place: {
+          pageWidth,
+          pageHeight,
+          x: 0,
+          y: 0,
+          width: pageWidth,
+          height: pageHeight,
+        },
+      };
+    }),
+  );
+  const { facts } = first;
+  return {
+    name: unique(
+      used,
+      exportFileName(naming, facts, 0),
+      exportExtension('pdf', naming),
+    ),
+    // The document says it too, not only the pictures in it.
+    blob: await withInfo(
+      writePdf(images),
+      infoOfAll(pages.map(({ facts }) => exportedInfo(facts.info, metadata))),
+      metadata === 'none' ? [] : await loadKeywordList(),
+    ),
+  };
+}
+
 /**
  * The photos exported with the settings, in the order given: one file on
  * its own, several in one ZIP. Throws when a photo isn't open.
@@ -428,6 +501,9 @@ export async function exportPhotos(
     };
   });
   const said = words ? { said: words } : {};
+  if (settings.format === 'pdf') {
+    return { ...(await pdfOf(entries, settings)), files, ...said };
+  }
   if (entries.length === 1) {
     return { blob: entries[0].blob, name: entries[0].name, files, ...said };
   }
@@ -458,8 +534,11 @@ export async function downloadPhotos(
       exportPhotos(photoIds, settings),
     );
     const { blob, name, files } = exported;
-    saver().save(blob, name);
     void rememberExportSettings(settings);
+    if (!(await saver().save(blob, name))) {
+      toast.close(progress);
+      return exported;
+    }
     toast.update(progress, {
       type: exported.said ? 'info' : 'success',
       title:

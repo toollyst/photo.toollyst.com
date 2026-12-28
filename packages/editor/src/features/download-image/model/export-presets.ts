@@ -127,6 +127,34 @@ async function logoOfPhoto(photoId: string) {
   return { logo, blob };
 }
 
+/** A logo drawn from a file that says no size (an SVG): sharp at any watermark's. */
+const DRAWN_WIDTH = 2000;
+
+/**
+ * A picture file as a logo: a PNG of it in this window, kept with the
+ * settings that name it once they are. Throws when it is no picture.
+ */
+export async function logoOfFile(file: Blob): Promise<KeptLogo> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const isDrawn = file.type === 'image/svg+xml';
+    const scale = isDrawn ? DRAWN_WIDTH / Math.max(1, image.naturalWidth) : 1;
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = new OffscreenCanvas(width, height);
+    canvas.getContext('2d')?.drawImage(image, 0, 0, width, height);
+    const blob = await canvas.convertToBlob();
+    const id = await sha256(blob);
+    if (!assetBlob(id)) addAsset(blob, id);
+    return { id, width, height };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** A logo to write: its id and file. */
 type Fresh = { id: string; blob: Blob } | null;
 
@@ -148,7 +176,13 @@ async function keepable(
     };
   }
   if (mark?.logo && !kept.has(mark.logo.id)) {
-    throw new Error('the watermark’s logo isn’t kept on this device.');
+    // One just picked from a file, or whose preset was deleted just now.
+    const { id } = mark.logo;
+    const blob = assetBlob(id);
+    if (!blob) {
+      throw new Error('the watermark’s logo isn’t kept on this device.');
+    }
+    return { settings: value, fresh: { id, blob } };
   }
   return { settings: value, fresh: null };
 }
@@ -266,6 +300,9 @@ export function removeExportPreset(name: string): Promise<boolean> {
     return true;
   });
 }
+
+/** Whether an export was made on this device, whose settings are kept. */
+export const hasExported = () => keptLast() !== null;
 
 /** The settings of the last export on this device, or the defaults. */
 export function lastExportSettings(): ExportSettings {

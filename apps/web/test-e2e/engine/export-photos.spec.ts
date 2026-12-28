@@ -44,6 +44,7 @@ const SETTINGS: Record<string, unknown> = {
   sharpen: null,
   sharpenAmount: null,
   metadata: null,
+  place: null,
   watermark: null,
   noWatermark: null,
   names: null,

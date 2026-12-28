@@ -316,6 +316,7 @@ export async function psdFile(
     channels.push({ name: channel.name, data });
     alphas.push(alpha);
   }
+  const ppi = photo.layout?.ppi;
   const eightBit = withPsdChannels(
     library.writePsdUint8Array(
       {
@@ -324,6 +325,18 @@ export async function psdFile(
         imageResources: {
           globalAngle: globalLightOf(photo).angle,
           globalAltitude: globalLightOf(photo).altitude,
+          ...(ppi
+            ? {
+                resolutionInfo: {
+                  horizontalResolution: ppi,
+                  horizontalResolutionUnit: 'PPI',
+                  widthUnit: 'Inches',
+                  verticalResolution: ppi,
+                  verticalResolutionUnit: 'PPI',
+                  heightUnit: 'Inches',
+                },
+              }
+            : {}),
         },
         children,
         ...(linkedFiles.length ? { linkedFiles } : {}),
