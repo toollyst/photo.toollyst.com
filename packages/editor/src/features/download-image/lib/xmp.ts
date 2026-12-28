@@ -1,25 +1,68 @@
 import {
+  type ColorLabel,
   exportedKeywords,
   type KeywordEntry,
   type PhotoInfo,
 } from '@photo/doc';
 
-import { crc32 } from '../../../shared/lib/zip';
-
 /*
- * What the person said about a photo, carried in the file it exports as
- * Lightroom does: title, caption, creator, copyright and keywords as XMP
- * (Dublin Core) in a JPEG's APP1 segment or a PNG's iTXt chunk, the
- * keywords with what the Keyword List puts them under and their synonyms,
- * and their paths as Lightroom's hierarchical subject. Only what
- * they wrote; never the camera, date or place (a file we draw has none;
- * an unedited photo's is the file it was opened from, with its own, kept
- * from an AI told none by `fileWithoutPlace`). Other formats are saved as
- * they are.
+ * What the person said about a photo as XMP, as Lightroom writes it: title,
+ * caption, creator, copyright and keywords (Dublin Core), the keywords with
+ * what the Keyword List puts them under and their synonyms and their paths
+ * as Lightroom's hierarchical subject, its stars and its label. Only what
+ * they said; never the camera, date or place (a file we draw has none; an
+ * unedited photo's is the file it was opened from, with its own, kept from
+ * an AI told none by `fileWithoutPlace`). `file-info.ts` puts it in files.
  */
+
+/** What a file says of a photo. */
+export type Said = {
+  title: string | null;
+  caption: string | null;
+  creator: string | null;
+  copyright: string | null;
+  /** With their parents and synonyms. */
+  keywords: string[];
+  /** "Places|Europe|Paris". */
+  paths: string[];
+  rating: number;
+  label: ColorLabel | null;
+};
+
+/** What a file carries of what was said; null when it is nothing. */
+export function saidOf(
+  info: PhotoInfo | undefined,
+  keywordList: readonly KeywordEntry[] = [],
+): Said | null {
+  if (!info) return null;
+  const { title, caption, creator, copyright, rating, label } = info;
+  const { subjects, paths } = exportedKeywords(keywordList, info.keywords);
+  const said: Said = {
+    title,
+    caption,
+    creator,
+    copyright,
+    keywords: subjects,
+    paths,
+    rating,
+    label,
+  };
+  return title ||
+    caption ||
+    creator ||
+    copyright ||
+    subjects.length ||
+    rating ||
+    label
+    ? said
+    : null;
+}
 
 const escapeXml = (text: string) =>
   text
+    // XML has no place for most control characters, however they are written.
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: those are what is taken out
+    .replace(/[\0-\x08\x0b\x0c\x0e-\x1f]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -31,116 +74,75 @@ const alt = (name: string, text: string) =>
 const list = (
   name: string,
   kind: 'Seq' | 'Bag',
-  items: string[],
+  items: readonly string[],
   space = 'dc',
 ) =>
   `<${space}:${name}><rdf:${kind}>${items
     .map((item) => `<rdf:li>${escapeXml(item)}</rdf:li>`)
     .join('')}</rdf:${kind}></${space}:${name}>`;
 
+const SPACES: Record<string, string> = {
+  dc: 'http://purl.org/dc/elements/1.1/',
+  lr: 'http://ns.adobe.com/lightroom/1.0/',
+  xmp: 'http://ns.adobe.com/xap/1.0/',
+  xmpNote: 'http://ns.adobe.com/xmp/note/',
+};
+
+/** Properties as one description, with the names they are in. */
+export function described(parts: readonly string[]): string {
+  const said = parts.join('');
+  const spaces = Object.entries(SPACES)
+    .filter(([space]) => said.includes(`<${space}:`))
+    .map(([space, name]) => ` xmlns:${space}="${name}"`);
+  return `<rdf:Description rdf:about=""${spaces.join('')}>${said}</rdf:Description>`;
+}
+
+const packed = (parts: readonly string[]) =>
+  [
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
+    described(parts),
+    '</rdf:RDF></x:xmpmeta>',
+  ].join('');
+
+/** The properties: the words, and the keywords, which may be many. */
+export function xmpParts(said: Said): { words: string[]; keywords: string[] } {
+  const { title, caption, creator, copyright, keywords, paths } = said;
+  return {
+    words: [
+      said.rating && `<xmp:Rating>${said.rating}</xmp:Rating>`,
+      said.label &&
+        `<xmp:Label>${said.label[0].toUpperCase()}${said.label.slice(1)}</xmp:Label>`,
+      title && alt('title', title),
+      caption && alt('description', caption),
+      creator && list('creator', 'Seq', [creator]),
+      copyright && alt('rights', copyright),
+    ].filter((part): part is string => !!part),
+    keywords: [
+      keywords.length > 0 && list('subject', 'Bag', keywords),
+      paths.length > 0 && list('hierarchicalSubject', 'Bag', paths, 'lr'),
+    ].filter((part): part is string => !!part),
+  };
+}
+
+/** Properties as a whole packet. */
+export const packetOf = (parts: readonly string[]) =>
+  `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>${packed(parts)}<?xpacket end="w"?>`;
+
+/** Properties as what is too long for one of a JPEG's segments. */
+export const extendedOf = (parts: readonly string[]) => packed(parts);
+
+/** What the first segment says of the rest: which it is, by its MD5. */
+export const extendedNote = (guid: string) =>
+  `<xmpNote:HasExtendedXMP>${guid}</xmpNote:HasExtendedXMP>`;
+
 /** The XMP packet for what was said; null when nothing a file carries was. */
 export function xmpPacket(
   info: PhotoInfo | undefined,
   keywordList: readonly KeywordEntry[] = [],
 ): string | null {
-  if (!info) return null;
-  const { subjects, paths } = exportedKeywords(keywordList, info.keywords);
-  const parts = [
-    info.title && alt('title', info.title),
-    info.caption && alt('description', info.caption),
-    info.creator && list('creator', 'Seq', [info.creator]),
-    info.copyright && alt('rights', info.copyright),
-    subjects.length > 0 && list('subject', 'Bag', subjects),
-    paths.length > 0 && list('hierarchicalSubject', 'Bag', paths, 'lr'),
-  ].filter(Boolean);
-  if (!parts.length) return null;
-  return [
-    '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>',
-    '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
-    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
-    `<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"${
-      paths.length ? ' xmlns:lr="http://ns.adobe.com/lightroom/1.0/"' : ''
-    }>`,
-    ...parts,
-    '</rdf:Description></rdf:RDF></x:xmpmeta>',
-    '<?xpacket end="w"?>',
-  ].join('');
-}
-
-const ascii = (text: string) =>
-  Uint8Array.from(text, (char) => char.charCodeAt(0));
-
-/** The longest XMP a JPEG segment holds. */
-const JPEG_ROOM = 65_533 - 29;
-
-async function intoJpeg(
-  bytes: Uint8Array<ArrayBuffer>,
-  packet: Uint8Array<ArrayBuffer>,
-) {
-  if (packet.length > JPEG_ROOM) return null;
-  const head = ascii('http://ns.adobe.com/xap/1.0/\0');
-  const length = 2 + head.length + packet.length;
-  const segment = new Uint8Array([
-    0xff,
-    0xe1,
-    length >> 8,
-    length & 0xff,
-    ...head,
-  ]);
-  // After the JFIF segment when there is one, as cameras write it.
-  let at = 2;
-  if (bytes[2] === 0xff && bytes[3] === 0xe0) {
-    at = 4 + ((bytes[4] << 8) | bytes[5]);
-  }
-  return new Blob(
-    [bytes.subarray(0, at), segment, packet, bytes.subarray(at)],
-    { type: 'image/jpeg' },
-  );
-}
-
-async function intoPng(
-  bytes: Uint8Array<ArrayBuffer>,
-  packet: Uint8Array<ArrayBuffer>,
-) {
-  // Keyword, no compression, no language or translated keyword: then the text.
-  const body = new Uint8Array([
-    ...ascii('iTXtXML:com.adobe.xmp\0'),
-    0,
-    0,
-    0,
-    0,
-    ...packet,
-  ]);
-  const chunk = new Uint8Array(body.length + 8);
-  const view = new DataView(chunk.buffer);
-  view.setUint32(0, body.length - 4);
-  chunk.set(body, 4);
-  view.setUint32(body.length + 4, await crc32(new Blob([body])));
-  // Right after IHDR (8 + 25 bytes), before the pixels.
-  const at = 33;
-  return new Blob([bytes.subarray(0, at), chunk, bytes.subarray(at)], {
-    type: 'image/png',
-  });
-}
-
-/**
- * The exported file with what was said about the photo in it, where its
- * format holds XMP (JPEG, PNG); the file as it was otherwise.
- */
-export async function withInfo(
-  blob: Blob,
-  info: PhotoInfo | undefined,
-  keywordList: readonly KeywordEntry[] = [],
-): Promise<Blob> {
-  const packet = xmpPacket(info, keywordList);
-  if (!packet) return blob;
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const xmp = new TextEncoder().encode(packet);
-  const made =
-    bytes[0] === 0xff && bytes[1] === 0xd8
-      ? await intoJpeg(bytes, xmp)
-      : bytes[0] === 0x89 && bytes[1] === 0x50
-        ? await intoPng(bytes, xmp)
-        : null;
-  return made ?? blob;
+  const said = saidOf(info, keywordList);
+  if (!said) return null;
+  const { words, keywords } = xmpParts(said);
+  return packetOf([...words, ...keywords]);
 }

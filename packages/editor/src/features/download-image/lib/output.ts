@@ -29,6 +29,7 @@ import { animationFile } from './animation';
 import { cmykFile, cmykPdfFile } from './cmyk';
 import { compFiles } from './comps';
 import { dataSetFiles } from './data-sets';
+import { withInfo } from './file-info';
 import { psdFile } from './psd';
 import {
   bitsSettingsFor,
@@ -40,7 +41,6 @@ import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
 import { timelineFile } from './timeline';
-import { withInfo } from './xmp';
 
 /** A JPEG, PNG or TIFF saying it is `ppi` pixels an inch; the file as it was otherwise. */
 async function withResolution(blob: Blob, ppi: number | undefined) {
@@ -78,9 +78,12 @@ async function vectorFileOf(
   const base = stripExtension(latest.photo.name);
   // Pages as big as the document's resolution makes them, when it has one.
   const ppi = latest.photo.layout?.ppi;
+  // What was said about it goes in the file, as in its pictures.
+  const said = async (blob: Blob) =>
+    withInfo(blob, latest.photo.info, await loadKeywordList());
   if (format === 'pdf') {
     return {
-      blob: await renderEngine.vectorPdf(photoId, undefined, ppi),
+      blob: await said(await renderEngine.vectorPdf(photoId, undefined, ppi)),
       name: `${base}.pdf`,
     };
   }
@@ -93,7 +96,7 @@ async function vectorFileOf(
       { bleed: photo.layout?.bleed },
     );
     return {
-      blob: await renderEngine.vectorPdf(photoId, pdfx, ppi),
+      blob: await said(await renderEngine.vectorPdf(photoId, pdfx, ppi)),
       name: `${base}-x4.pdf`,
     };
   }

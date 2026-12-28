@@ -37,9 +37,9 @@ import type { Smaller } from '../../../shared/lib/smaller';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { bringKeptLogo, rememberExportSettings } from '../model/export-presets';
+import { withInfo } from './file-info';
 import { exportedFile } from './output';
 import { outputSettingsOf } from './save-for';
-import { withInfo } from './xmp';
 
 /*
  * Lightroom's Export: several photos at once, each made from its finished

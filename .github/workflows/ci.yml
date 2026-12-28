@@ -90,6 +90,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: web, path: apps/web }
       - run: pnpm --filter @photo/web exec playwright install --with-deps chromium
+      # Other programs that read what our exports say of a photo.
+      - if: startsWith(matrix.part.name, 'engine')
+        run: sudo apt-get install -y libimage-exiftool-perl exiv2
       - run: pnpm --filter @photo/web exec playwright test ${{ matrix.part.args }} --workers=2
       # What a failed test's second try showed, to read when it passes elsewhere.
       - if: failure()
