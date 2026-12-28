@@ -518,14 +518,24 @@ export function bookPages(
   }
   const named = (name: string | undefined) =>
     BOOK_LAYOUTS.find((layout) => layout.name === name);
+  /** The layout whose turn it is, or for the last few photos one with no cells left over. */
+  const inTurn = (opening: number, left: number) => {
+    const layout =
+      named(settings.layouts[opening % settings.layouts.length]) ??
+      BOOK_LAYOUTS[2];
+    if (left >= layout.cells.length) return layout;
+    return (
+      BOOK_LAYOUTS.find(
+        ({ cells, bleed }) => !bleed && cells.length === left,
+      ) ?? layout
+    );
+  };
   let opening = 0;
   // As many pages as the photos take: a book here is a file, not a printer's
   // product with its page limit (Blurb's 240 or 440 in Lightroom).
   while (next < photos.length) {
     const layout =
-      named(settings.chosen[opening]) ??
-      named(settings.layouts[opening % settings.layouts.length]) ??
-      BOOK_LAYOUTS[2];
+      named(settings.chosen[opening]) ?? inTurn(opening, photos.length - next);
     if (layout.spread) {
       // The photo across both pages and the bleed round them: each page has
       // its half, and at the fold the start of the other's.
@@ -619,6 +629,17 @@ export function bookPages(
     );
     const y = size.height - px(bleed) - up;
     for (let p = before; p < pages.length; p++) {
+      // A photo out to the edges has no margin for it.
+      if (
+        pages[p].slots.some(
+          (slot) =>
+            slot.x < size.width / 2 &&
+            slot.x + slot.width > size.width / 2 &&
+            slot.y + slot.height > y,
+        )
+      ) {
+        continue;
+      }
       const number = words(
         String(p - before + 1),
         { x: 0, y, width: size.width, height },

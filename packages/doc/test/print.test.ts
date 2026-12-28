@@ -156,6 +156,23 @@ describe('printPages', () => {
     expect(pages[0].steps[0].values.fit).toBe('cover');
   });
 
+  it('says what a photo is right under it, not at the foot of a tall cell', () => {
+    const settings = normalizePrintSettings({
+      page: { width: 4, height: 12, unit: 'in' },
+      ppi: 100,
+      margins: { top: 0, right: 0, bottom: 0, left: 0 },
+      caption: { text: '{name}', size: 9, color: '#000000' },
+    });
+    const [page] = printPages(settings, [photo('wide', 600, 400)]);
+    const [slot] = page.slots;
+    const [{ values }] = page.steps.filter(
+      ({ toolId }) => toolId === 'layer:text',
+    );
+    const { y } = values.placement as { y: number };
+    expect(y * page.height).toBeCloseTo(slot.y + slot.height, 0);
+    expect(slot.y + slot.height).toBeLessThan(800);
+  });
+
   it('puts a border, a caption, the plate, page numbers and sharpening on', () => {
     const pages = printPages(
       settings({

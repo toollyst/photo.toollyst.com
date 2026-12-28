@@ -900,7 +900,8 @@ export function printPages(
               text,
               {
                 x: cell.x,
-                y: cell.y + cell.height - band,
+                // By its photo, however little of the cell that takes.
+                y: box.y + box.height,
                 width: cell.width,
                 height: band,
               },

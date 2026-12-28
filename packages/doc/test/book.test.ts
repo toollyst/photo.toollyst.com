@@ -48,7 +48,7 @@ describe('a book’s pages', () => {
       size: 'standard-landscape',
       ppi: 50,
       cover: { title: 'Summer {date}', color: '#ffffff' },
-      layouts: ['full'],
+      layouts: ['one'],
       pageNumbers: true,
     });
     const pages = bookPages(settings, photos(3));
@@ -67,6 +67,35 @@ describe('a book’s pages', () => {
     expect(first.steps[1].values.text).toBe('1');
     expect(pages[2].steps[1].values.text).toBe('2');
     expect(first.slots[0].photo).toBe(1);
+  });
+
+  it('leaves the number out where a photo has the whole page', () => {
+    const settings = normalizeBookSettings({
+      layouts: ['full', 'one'],
+      pageNumbers: true,
+    });
+    const said = bookPages(settings, photos(4)).map((page) =>
+      page.steps
+        .filter(({ toolId }) => toolId === 'layer:text')
+        .map(({ values }) => values.text),
+    );
+    expect(said).toEqual([[], ['2'], [], ['4']]);
+  });
+
+  it('ends on a page with no cell left empty, unless its layout was chosen', () => {
+    const given = { layouts: ['six'], pageNumbers: false };
+    const last = (settings: object, count: number) =>
+      bookPages(normalizeBookSettings(settings), photos(count)).at(-1)?.slots;
+    // Two left: beside each other, as the layout for two has them.
+    const two = last(given, 8) ?? [];
+    expect(two.map(({ photo }) => photo)).toEqual([6, 7]);
+    expect(two[0].y).toBe(two[1].y);
+    expect(two[0].width).toBeGreaterThan(1000);
+    // Five: no layout for them, so six.
+    expect(last(given, 5)).toHaveLength(5);
+    // Chosen as six, it stays.
+    const [chosen] = last({ ...given, chosen: { 1: 'six' } }, 8) ?? [];
+    expect(chosen.height).toBeLessThan(two[0].height);
   });
 
   it('puts a caption under each photo, but not on a full bleed', () => {
