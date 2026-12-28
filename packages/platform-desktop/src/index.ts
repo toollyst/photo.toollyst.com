@@ -6,6 +6,7 @@
 
 import {
   type DocumentPlace,
+  droppedEntries,
   type FileStore,
   openedFilesQueue,
   type Platform,
@@ -203,7 +204,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       pick: async () => null,
       // The page's folder input picks: its files have paths too.
       pickFolder: async () => null,
-      dropped: async (transfer) => [...transfer.files],
+      // Its files have paths, those in its folders too.
+      dropped: (transfer) => droppedEntries(transfer).files(),
       remember: (file) =>
         bridge().photos.remember(file, paths.get(file) ?? null),
       async open(ref) {

@@ -19,7 +19,12 @@ import type {
   PhotoSources,
   Settings,
 } from '@photo/platform';
-import { byPath, inPickedFolder, openedFilesQueue } from '@photo/platform';
+import {
+  byPath,
+  droppedEntries,
+  inPickedFolder,
+  openedFilesQueue,
+} from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
 export function createMemorySettings(): Settings {
@@ -392,7 +397,7 @@ export function createMemoryPhotoSources(): {
             return file;
           });
       },
-      dropped: async (transfer) => [...transfer.files],
+      dropped: (transfer) => droppedEntries(transfer).files(),
       async remember(file) {
         const path = pathOf.get(file);
         if (!path || !disk.has(path)) return null;

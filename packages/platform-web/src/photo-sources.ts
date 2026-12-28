@@ -1,5 +1,10 @@
 import type { PhotoRef, PhotoSources } from '@photo/platform';
-import { byPath, inPickedFolder } from '@photo/platform';
+import {
+  byPath,
+  droppedEntries,
+  inPickedFolder,
+  withFolderPath,
+} from '@photo/platform';
 
 /**
  * A file handle as this needs it (the File System Access API): Chromium
@@ -84,19 +89,19 @@ const pageFolderPicker = (): FolderPicker | null => {
   return picker ? picker.bind(window) : null;
 };
 
-/** The files of a folder that `pickFolder` hands out, with their paths. */
+/** The files of a folder that `pickFolder` hands out, or all of them, with their paths. */
 async function filesIn(
   folder: FolderHandle,
-  options: { extensions: string[]; subfolders: boolean },
+  options: { extensions: string[]; subfolders: boolean } | null,
   path = folder.name,
 ): Promise<{ path: string; handle: PhotoHandle }[]> {
   const found: { path: string; handle: PhotoHandle }[] = [];
   for await (const entry of folder.values()) {
     const at = `${path}/${entry.name}`;
     if (entry.kind === 'directory') {
-      if (options.subfolders)
+      if (!options || options.subfolders)
         found.push(...(await filesIn(entry, options, at)));
-    } else if (inPickedFolder(at, options)) {
+    } else if (!options || inPickedFolder(at, options)) {
       found.push({ path: at, handle: entry as PhotoHandle });
     }
   }
@@ -104,11 +109,12 @@ async function filesIn(
 }
 
 type DropItem = DataTransferItem & {
-  getAsFileSystemHandle?(): Promise<PhotoHandle | null>;
+  getAsFileSystemHandle?(): Promise<PhotoHandle | FolderHandle | null>;
 };
 
-const isFileHandle = (handle: unknown): handle is PhotoHandle =>
-  !!handle && (handle as PhotoHandle).kind === 'file';
+const isFileHandle = (
+  handle: PhotoHandle | FolderHandle | null | undefined,
+): handle is PhotoHandle => handle?.kind === 'file';
 
 /**
  * Photos in a browser: where it has file handles (Chromium), a photo picked
@@ -170,11 +176,15 @@ export function createWebPhotoSources({
       }
       const found = await filesIn(folder, options);
       found.sort((a, b) => byPath(a.path, b.path));
-      return Promise.all(found.map(({ handle }) => fromHandle(handle)));
+      return Promise.all(
+        found.map(async ({ handle, path }) =>
+          withFolderPath(await fromHandle(handle), path),
+        ),
+      );
     },
     dropped(transfer) {
-      const files = [...transfer.files];
       // Asked for now, while the drop lasts; read once it has.
+      const entries = droppedEntries(transfer);
       const handles = [...transfer.items]
         .filter((item) => item.kind === 'file')
         .map((item) =>
@@ -182,15 +192,26 @@ export function createWebPhotoSources({
             () => null,
           ),
         );
-      return Promise.all(handles).then((found) => {
-        for (const [index, handle] of found.entries()) {
-          const file = files[index];
-          if (file && isFileHandle(handle) && handle.name === file.name) {
-            hold(file, handle);
+      return Promise.all([entries.files(), ...handles]).then(
+        async ([files, ...found]) => {
+          const loose = files.filter((file) => !file.webkitRelativePath);
+          const inFolders = new Map<string, PhotoHandle>();
+          for (const handle of found) {
+            if (isFileHandle(handle)) {
+              const file = loose.find((each) => each.name === handle.name);
+              if (file) hold(file, handle);
+            } else if (handle?.kind === 'directory') {
+              const inside = await filesIn(handle, null).catch(() => []);
+              for (const each of inside) inFolders.set(each.path, each.handle);
+            }
           }
-        }
-        return files;
-      });
+          for (const file of files) {
+            const handle = inFolders.get(file.webkitRelativePath);
+            if (handle) hold(file, handle);
+          }
+          return files;
+        },
+      );
     },
     async remember(file) {
       const handle = held.get(file);

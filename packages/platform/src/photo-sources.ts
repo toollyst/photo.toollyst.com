@@ -39,14 +39,17 @@ export interface PhotoSources {
    * one is: those whose names end in one of `extensions`, in the folder's
    * subfolders too when `subfolders`, in order of their paths. Null when
    * the device has no such picker: the page's folder input picks then. An
-   * empty list when the person cancels.
+   * empty list when the person cancels. Each says where in the folder it
+   * was (`webkitRelativePath`).
    */
   pickFolder(options: {
     extensions: string[];
     subfolders: boolean;
   }): Promise<File[] | null>;
   /**
-   * The files of a drop. Call it in the drop event itself, before anything
+   * The files of a drop, those in its folders and their subfolders too, each
+   * saying where in its folder it was (`webkitRelativePath`; '' for one
+   * dropped by itself). Call it in the drop event itself, before anything
    * awaits: a browser hands out the files' handles only then.
    */
   dropped(transfer: DataTransfer): Promise<File[]>;
