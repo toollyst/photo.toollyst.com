@@ -1,10 +1,13 @@
 'use client';
 
 import {
+  askExport,
   cn,
+  exportAgain,
   exportedFile,
   failureSaid,
   formatBytes,
+  hasExported,
   holdingLeave,
   type ImageFormat,
   msg,
@@ -43,7 +46,7 @@ import {
   RotateCwIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Format = ImageFormat | 'pdf' | 'psd' | 'project';
 
@@ -196,6 +199,16 @@ function ExportPanel({
   const [busy, setBusy] = useState<'copy' | 'save' | null>(null);
   // Said once it takes a while: a spinner where the button's icon is.
   const slow = useDelayed(busy !== null);
+  // An export with settings went out before: one more goes the same way.
+  const [canRepeat] = useState(hasExported);
+  const status = usePhotoStore((s) => s.status[photoId]);
+  const phone = useIsPhone();
+  // Which press is still wanted: one that was canceled gives no file.
+  const wanted = useRef(0);
+  const cancel = () => {
+    wanted.current++;
+    setBusy(null);
+  };
   const weight = useWeight(photoId, format, size, open);
   const sized = isImage(format);
   // A project file keeps every layer, drawn or not.
@@ -207,6 +220,8 @@ function ExportPanel({
 
   const save = async () => {
     setBusy('save');
+    const mine = ++wanted.current;
+    const isCanceled = () => mine !== wanted.current;
     try {
       if (format === 'project') {
         const saved = await holdingLeave('export', () =>
@@ -218,7 +233,9 @@ function ExportPanel({
       const { blob, name, smaller } = await holdingLeave('export', () =>
         exportedFile(photoId, sized ? size : 'original', format),
       );
-      saver().save(blob, name);
+      if (isCanceled()) return;
+      // No place chosen: the sheet stays, with what was chosen in it.
+      if (!(await saver().save(blob, name))) return;
       // A file not quite as asked is never a surprise.
       if (smaller) {
         toast.add({
@@ -230,18 +247,21 @@ function ExportPanel({
       }
       onDone();
     } catch (error) {
+      if (isCanceled()) return;
       toast.add({
         type: 'error',
         title: translate('Couldn’t export the photo'),
         description: failureSaid(error, translate('Try again.')),
       });
     } finally {
-      setBusy(null);
+      if (!isCanceled()) setBusy(null);
     }
   };
 
   const copy = async () => {
     setBusy('copy');
+    const mine = ++wanted.current;
+    const isCanceled = () => mine !== wanted.current;
     try {
       await holdingLeave('export', async () => {
         const { blob, smaller } = await exportedFile(
@@ -249,6 +269,7 @@ function ExportPanel({
           size,
           'image/png',
         );
+        if (isCanceled()) return;
         await clipboard().writeImage(blob);
         toast.add({
           type: smaller ? 'info' : 'success',
@@ -256,15 +277,16 @@ function ExportPanel({
           ...(smaller ? { description: smaller.said, timeout: 8000 } : {}),
         });
       });
-      onDone();
+      if (!isCanceled()) onDone();
     } catch (error) {
+      if (isCanceled()) return;
       toast.add({
         type: 'error',
         title: translate('Couldn’t copy the photo'),
         description: failureSaid(error, translate('Save it instead.')),
       });
     } finally {
-      setBusy(null);
+      if (!isCanceled()) setBusy(null);
     }
   };
 
@@ -362,6 +384,52 @@ function ExportPanel({
           )}
           {t('Save…')}
         </Button>
+      </div>
+      <div className="-mt-2 flex items-center gap-2 pointer-coarse:min-h-11 min-h-8">
+        {slow && busy && !(whole && busy === 'save') ? (
+          <>
+            <p
+              role="status"
+              className="m-0 min-w-0 flex-1 px-2.5 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+            >
+              {status ? t(status) : t('Making the file…')}
+            </p>
+            <Button
+              variant="ghost"
+              onClick={cancel}
+              className="pointer-coarse:h-11"
+            >
+              {t('Cancel')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              disabled={busy !== null}
+              onClick={() => {
+                onDone();
+                askExport([photoId]);
+              }}
+              className="flex-1 pointer-coarse:h-11"
+            >
+              {t('More settings…')}
+            </Button>
+            {canRepeat ? (
+              <Button
+                variant="ghost"
+                disabled={busy !== null || unmade}
+                onClick={() => {
+                  onDone();
+                  void exportAgain([photoId], phone);
+                }}
+                className="flex-1 pointer-coarse:h-11"
+              >
+                {t('As last time')}
+              </Button>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );

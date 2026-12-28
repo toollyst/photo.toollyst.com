@@ -2,6 +2,7 @@
 
 import { LIBRARY_SORTS, type LibraryFacets, startsDown } from '@photo/doc';
 import {
+  askExport,
   askPaste,
   cn,
   PhoneSheet,
@@ -31,6 +32,7 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   ClipboardPasteIcon,
+  DownloadIcon,
   EllipsisIcon,
   FlagIcon,
   FlagOffIcon,
@@ -377,6 +379,13 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
         icon={<ClipboardPasteIcon />}
         onClick={() => askPaste(ids)}
         // Where there is less room, in the menu.
+        className={cn('max-lg:hidden', TOUCH)}
+      />
+      <IconButton
+        label={t('Export…')}
+        shortcut={keyOf(LIBRARY_KEYS.export.id)}
+        icon={<DownloadIcon />}
+        onClick={() => askExport(ids)}
         className={cn('max-lg:hidden', TOUCH)}
       />
       <IconButton

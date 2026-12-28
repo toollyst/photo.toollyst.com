@@ -1,4 +1,5 @@
 import {
+  askExport,
   askPaste,
   copyEdits,
   handleSelectAllOnHome,
@@ -146,6 +147,9 @@ export function useLibraryKeys(
         }
         case LIBRARY_KEYS.paste.id:
           askPaste(ids);
+          return true;
+        case LIBRARY_KEYS.export.id:
+          askExport(ids);
           return true;
         case LIBRARY_KEYS.remove.id:
           removeHere(ids, useStacksStore.getState().stacks ?? []);

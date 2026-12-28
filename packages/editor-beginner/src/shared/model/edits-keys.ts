@@ -8,4 +8,9 @@ export const EDITS_KEYS = {
     what: msg('Paste edits…'),
     keys: ['shift+mod+v'],
   },
+  export: {
+    id: 'edits.export',
+    what: msg('Export with settings…'),
+    keys: ['shift+mod+e'],
+  },
 } as const satisfies Record<string, KeyCommand>;

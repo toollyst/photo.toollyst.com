@@ -130,8 +130,8 @@ export const FEATURE_STATE = {
 
   actions: 'screen',
 
-  'export-photos': 'S-45',
-  'export-all': 'S-45',
+  'export-photos': 'screen',
+  'export-all': 'screen',
 
   print: 'S-46',
   book: 'S-46',

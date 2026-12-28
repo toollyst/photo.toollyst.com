@@ -63,6 +63,8 @@ describe('which features the editor offers', () => {
       'auto-sync',
       'develop-presets',
       'actions',
+      'export-photos',
+      'export-all',
     ]);
   });
 

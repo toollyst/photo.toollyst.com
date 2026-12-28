@@ -2,6 +2,7 @@
 
 import { COLOR_LABELS, isSmart } from '@photo/doc';
 import {
+  askExport,
   askPaste,
   askPlay,
   cn,
@@ -118,6 +119,9 @@ export function PhotoMenuItems({
       </Item>
       <Item onClick={() => askPlay(ids)}>
         <span className="whitespace-nowrap">{t('Play an action…')}</span>
+      </Item>
+      <Item onClick={() => askExport(ids)}>
+        {line(t('Export…'), LIBRARY_KEYS.export.id)}
       </Item>
       <Separator />
       <Sub>

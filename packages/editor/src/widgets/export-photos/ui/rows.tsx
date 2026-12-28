@@ -1,0 +1,151 @@
+'use client';
+
+import { Label } from '@photo/ui/components/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@photo/ui/components/select';
+import { Slider } from '@photo/ui/components/slider';
+import { Switch } from '@photo/ui/components/switch';
+import { NumberInput } from '@photo/ui-fields';
+import { type ReactNode, useId } from 'react';
+
+import { useT } from '../../../shared/i18n';
+
+/** A line of the settings: what it is, and what sets it. */
+export function Row({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
+      <Label
+        htmlFor={htmlFor}
+        className="flex-1 text-(length:--text-ui) font-normal whitespace-nowrap"
+      >
+        {label}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+/** One of a few, by its name. */
+export function ChoiceRow<Value extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: Value;
+  options: readonly { value: Value; label: string }[];
+  onChange: (value: Value) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const nameOf = (each: unknown) =>
+    t(options.find((option) => option.value === each)?.label ?? '');
+  return (
+    <Row label={label} htmlFor={id}>
+      <Select
+        value={value}
+        onValueChange={(next) => {
+          if (next) onChange(next as Value);
+        }}
+      >
+        <SelectTrigger id={id} size="sm" className="w-36 pointer-coarse:h-11!">
+          <SelectValue>{nameOf}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {t(option.label)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Row>
+  );
+}
+
+export function SwitchRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <Row label={label} htmlFor={id}>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </Row>
+  );
+}
+
+export function NumberRow({
+  label,
+  ...rest
+}: { label: string } & Omit<
+  Parameters<typeof NumberInput>[0],
+  'label' | 'className' | 'id'
+>) {
+  const id = useId();
+  return (
+    <Row label={label} htmlFor={id}>
+      <NumberInput {...rest} id={id} label={label} className="w-24" />
+    </Row>
+  );
+}
+
+/** A share of all of it, by a slider and its number. */
+export function SliderRow({
+  label,
+  value,
+  min = 1,
+  max = 100,
+  unit,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  unit?: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
+      <Label className="w-22 shrink-0 text-(length:--text-ui) font-normal whitespace-nowrap">
+        {label}
+      </Label>
+      <Slider
+        aria-label={label}
+        min={min}
+        max={max}
+        value={[value]}
+        onValueChange={(next) => onChange(Number([next].flat()[0]))}
+      />
+      <NumberInput
+        label={label}
+        value={value}
+        min={min}
+        max={max}
+        unit={unit}
+        onChange={onChange}
+        className="w-16 shrink-0"
+      />
+    </div>
+  );
+}

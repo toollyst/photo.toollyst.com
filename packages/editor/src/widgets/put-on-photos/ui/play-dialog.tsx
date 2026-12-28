@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { type KeptAction, savedAction } from '../../../entities/action';
 import { useT } from '../../../shared/i18n';
+import { DeletedRow } from '../../../shared/ui/kept-rows';
+import { Section } from '../../../shared/ui/split-dialog';
 import {
   ActionDraft,
   loadActions,
@@ -16,8 +18,8 @@ import { closePut, type PutAsk } from '../model/ask';
 import { actionMaking } from '../model/played';
 import { runAction } from '../model/run';
 import { Commands } from './commands';
-import { PutDialog, PutScreen, Section, spread } from './frame';
-import { DeletedRow, PresetRow } from './preset-row';
+import { PutDialog, PutScreen, spread } from './frame';
+import { PresetRow } from './preset-row';
 import { useLooks } from './use-looks';
 
 type Play = Extract<PutAsk, { what: 'play' }>;

@@ -12,6 +12,8 @@ import { useEffect, useId, useMemo, useState } from 'react';
 
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { DeletedRow, NameRow } from '../../../shared/ui/kept-rows';
+import { Section } from '../../../shared/ui/split-dialog';
 import { leftOf, ONE_PHOTOS, PART_NAMES } from '../lib/words';
 import { closePut } from '../model/ask';
 import { type Edits, editsOfPreset, useCopiedEdits } from '../model/edits';
@@ -25,9 +27,9 @@ import {
   usePresets,
 } from '../model/presets';
 import { runPaste } from '../model/run';
-import { PutDialog, PutScreen, Section, spread } from './frame';
+import { PutDialog, PutScreen, spread } from './frame';
 import { Thumb } from './look-cell';
-import { DeletedRow, EditsRow, NameRow, PresetRow } from './preset-row';
+import { EditsRow, PresetRow } from './preset-row';
 import { useLooks } from './use-looks';
 
 function PasteScreen({ asked }: { asked: readonly string[] }) {

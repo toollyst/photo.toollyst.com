@@ -389,6 +389,7 @@ export {
   exportPresets,
   fileFor,
   galleryPhotos,
+  hasExported,
   type ImageFormat,
   lastExportSettings,
   removeExportPreset,
@@ -802,6 +803,8 @@ export {
 // A sheet from the bottom of a phone, for what floats on a larger screen.
 export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
+// Photos made into files with settings.
+export { askExport, exportAgain } from './widgets/export-photos';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {
   type FeatureId,
