@@ -1,7 +1,9 @@
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
 import type { Glance, GlanceBox } from '../file-worker/glance';
+import type { FilePicture, PictureWanted } from '../file-worker/picture';
 import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
+import type { CullReading } from '../layers/face/culling';
 import { readLocalFontsWith } from '../layers/text/fonts';
 import type { LinesFound, LinesWanted } from '../line-worker/protocol';
 import type { ReadLut } from '../lut-worker/protocol';
@@ -274,8 +276,14 @@ const filePool = new WorkerPool({
     }
     const asked = filing.get(message.id);
     filing.delete(message.id);
-    const made = message.joined ?? message.small ?? message.glance;
-    // A glance that found no picture is an answer too: null.
+    // A look that found no picture is an answer too: null.
+    const made = [
+      message.joined,
+      message.small,
+      message.glance,
+      message.picture,
+      message.cull,
+    ].find((each) => each !== undefined);
     if (made !== undefined) asked?.resolve(made as never);
     else asked?.reject(new Error(message.error));
   },
@@ -783,6 +791,33 @@ export const renderEngine = {
    */
   glance: (file: Blob, box: GlanceBox, raw = false) =>
     askFiles<Glance | null>((id) => ({ type: 'glance', id, file, box, raw })),
+
+  /**
+   * A picture file for the screen, without opening it as a photo
+   * (`filePicture`): made to fit a box, or its own pixels, all or a part,
+   * by a file worker. The caller owns the bitmap. Null as `glance`'s.
+   */
+  picture: (file: Blob, want: PictureWanted, raw = false) =>
+    askFiles<FilePicture | null>((id) => ({
+      type: 'picture',
+      id,
+      file,
+      raw,
+      want,
+    })),
+
+  /**
+   * What assisted culling reads in a picture (handed over) with these
+   * faces (`findFaces`' points), by a file worker.
+   */
+  cullReading: (
+    picture: ImageBitmap,
+    faces: readonly (readonly number[])[],
+  ): Promise<CullReading> =>
+    askFiles<CullReading>(
+      (id) => ({ type: 'cull', id, picture, faces }),
+      [picture],
+    ),
 
   /** How many files `glance` looks at at once. */
   glancesAtOnce: () => fileWorkerCount(navigator.hardwareConcurrency),

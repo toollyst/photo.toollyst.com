@@ -1,4 +1,9 @@
-import { type CullReading, EYES_CLOSED, OUT_OF_FOCUS } from '@photo/engine';
+import {
+  type CullReading,
+  EYES_CLOSED,
+  type FaceReading,
+  OUT_OF_FOCUS,
+} from '@photo/engine';
 
 /*
  * Lightroom's assisted culling: which photos to set aside, from what was
@@ -33,6 +38,20 @@ export type CullVerdict = {
 
 /** Which reasons to look for: both unless turned off. */
 export type CullRules = { eyes?: boolean; focus?: boolean };
+
+/** What is wrong with one face: nothing for one too small to judge. */
+export function faceReasons(
+  face: FaceReading,
+  { eyes = true, focus = true }: CullRules = {},
+): CullReason[] {
+  if (face.box.height < CULL_FACE) return [];
+  const reasons: CullReason[] = [];
+  if (eyes && face.open < EYES_CLOSED) reasons.push('eyes-closed');
+  if (focus && face.blur !== null && face.blur > OUT_OF_FOCUS) {
+    reasons.push('out-of-focus');
+  }
+  return reasons;
+}
 
 /** One photo's verdict from its reading. */
 export function cullVerdict(

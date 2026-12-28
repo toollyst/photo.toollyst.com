@@ -1,5 +1,7 @@
+import { cullReading } from '../layers/face/culling';
 import { joinParts } from '../models/fetch';
 import { glanceAt } from './glance';
+import { filePicture } from './picture';
 import type {
   FileWork,
   FileWorkerMessage,
@@ -18,7 +20,7 @@ import { smallPicture } from './small';
  */
 
 const scope = self as unknown as {
-  postMessage(message: FileWorkerMessage): void;
+  postMessage(message: FileWorkerMessage, transfer?: Transferable[]): void;
   onmessage: ((event: MessageEvent<FileWorkerRequest>) => void) | null;
 };
 
@@ -40,8 +42,28 @@ const make = async (asked: FileWork) => {
   if (asked.type === 'small') {
     return { small: await smallPicture(asked.file, asked.width, asked.height) };
   }
+  if (asked.type === 'picture') {
+    return { picture: await filePicture(asked.file, asked.raw, asked.want) };
+  }
+  if (asked.type === 'cull') return { cull: cull(asked.picture, asked.faces) };
   return { glance: await glanceAt(asked.file, asked.box, asked.raw) };
 };
+
+/** A picture read for culling, its pixels let go. */
+function cull(
+  picture: ImageBitmap,
+  faces: Extract<FileWork, { type: 'cull' }>['faces'],
+) {
+  const { width, height } = picture;
+  const context = new OffscreenCanvas(width, height).getContext('2d', {
+    willReadFrequently: true,
+  });
+  if (!context) throw new Error('Canvas is not available');
+  context.drawImage(picture, 0, 0);
+  picture.close();
+  const { data } = context.getImageData(0, 0, width, height);
+  return cullReading(data, width, height, faces);
+}
 
 scope.onmessage = async ({ data }) => {
   if (data.type === 'port') serveFiles(data.port, holdOnce);
@@ -49,7 +71,12 @@ scope.onmessage = async ({ data }) => {
   else {
     const { id } = data;
     try {
-      scope.postMessage({ type: 'made', id, ...(await make(data)) });
+      const made = await make(data);
+      const picture = 'picture' in made ? made.picture?.picture : null;
+      scope.postMessage(
+        { type: 'made', id, ...made },
+        picture ? [picture] : [],
+      );
     } catch (error) {
       scope.postMessage({
         type: 'made',

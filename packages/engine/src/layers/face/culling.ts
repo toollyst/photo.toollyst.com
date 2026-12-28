@@ -66,10 +66,8 @@ export function cullReading(
   faces: readonly (readonly number[])[],
 ): CullReading {
   const scale = CULL_SIDE / Math.max(width, height, 1);
-  const read = (use?: (i: number) => boolean) => {
-    const blur = edgeBlur(data, width, height, use);
-    return blur === null ? null : Math.round(blur * scale * 100) / 100;
-  };
+  const told = (blur: number | null) =>
+    blur === null ? null : Math.round(blur * scale * 100) / 100;
   const found: FaceReading[] = [];
   for (const points of faces) {
     const parts = faceParts(points, width, height);
@@ -101,14 +99,37 @@ export function cullReading(
       open: round3(
         Math.max(eyeOpenness(parts.eyes[0]), eyeOpenness(parts.eyes[1])),
       ),
-      blur: read((i) => {
-        const x = i % width;
-        const y = (i - x) / width;
-        return x >= x0 && x <= x1 && y >= y0 && y <= y1;
-      }),
+      blur: told(blurIn(data, width, height, { x0, y0, x1, y1 })),
     });
   }
-  return { faces: found, blur: read() };
+  return { faces: found, blur: told(edgeBlur(data, width, height)) };
+}
+
+/** As far round a box as reading its edges' blur looks: three times the most it blurs by. */
+const ROUND = 50;
+
+/** The blur of the edges in a box: only what is in reach of it is read, so a crowd takes no longer than one. */
+function blurIn(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  { x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number },
+): number | null {
+  const left = Math.max(0, x0 - ROUND);
+  const top = Math.max(0, y0 - ROUND);
+  const w = Math.min(width, x1 + ROUND + 1) - left;
+  const h = Math.min(height, y1 + ROUND + 1) - top;
+  if (w <= 0 || h <= 0) return null;
+  const near = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const from = ((top + y) * width + left) * 4;
+    near.set(data.subarray(from, from + w * 4), y * w * 4);
+  }
+  return edgeBlur(near, w, h, (i) => {
+    const x = left + (i % w);
+    const y = top + Math.floor(i / w);
+    return x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  });
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;

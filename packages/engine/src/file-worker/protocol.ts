@@ -3,11 +3,13 @@ import type {
   FloatTiffBand,
   FloatTiffLayout,
 } from '../codecs/float-tiff';
+import type { CullReading } from '../layers/face/culling';
 import type { Joined } from '../models/fetch';
 import type { Drawn, Half } from '../retouch/quilt';
 import type { LiquifyField } from '../warp/field';
 import type { PartOfPicture, ReadBox, ReadBy } from '../warp/read';
 import type { Glance, GlanceBox } from './glance';
+import type { FilePicture, PictureWanted } from './picture';
 
 /*
  * Messages of the file workers: the threads that write and read the
@@ -108,7 +110,22 @@ export type FileWork =
   /** A picture file made small (`smallPicture`): its `small`. */
   | { type: 'small'; id: number; file: Blob; width: number; height: number }
   /** A look at a picture file without opening it (`glanceAt`): its `glance`. */
-  | { type: 'glance'; id: number; file: Blob; box: GlanceBox; raw: boolean };
+  | { type: 'glance'; id: number; file: Blob; box: GlanceBox; raw: boolean }
+  /** A picture file for the screen (`filePicture`): its `picture`. */
+  | {
+      type: 'picture';
+      id: number;
+      file: Blob;
+      raw: boolean;
+      want: PictureWanted;
+    }
+  /** A picture (handed over) and its faces' points read for culling (`cullReading`): its `cull`. */
+  | {
+      type: 'cull';
+      id: number;
+      picture: ImageBitmap;
+      faces: readonly (readonly number[])[];
+    };
 
 /** A file worker tells the window. */
 export type FileWorkerMessage =
@@ -119,5 +136,7 @@ export type FileWorkerMessage =
       joined?: Joined;
       small?: Blob;
       glance?: Glance | null;
+      picture?: FilePicture | null;
+      cull?: CullReading;
       error?: string;
     };

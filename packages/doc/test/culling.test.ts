@@ -1,7 +1,7 @@
 import type { CullReading } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { cullPhotos, cullVerdict } from '../src';
+import { cullPhotos, cullVerdict, faceReasons } from '../src';
 
 const face = (open: number, blur: number | null, height = 0.3) => ({
   box: { x: 0.3, y: 0.2, width: 0.25, height },
@@ -51,5 +51,16 @@ describe('assisted culling', () => {
     expect(cullVerdict('x', reading, { focus: false }).reasons).toEqual([
       'eyes-closed',
     ]);
+  });
+
+  test('what is wrong with each face', () => {
+    expect(faceReasons(face(0.3, 1))).toEqual([]);
+    expect(faceReasons(face(0.05, 4))).toEqual(['eyes-closed', 'out-of-focus']);
+    expect(faceReasons(face(0.05, null))).toEqual(['eyes-closed']);
+    expect(faceReasons(face(0.05, 4), { eyes: false })).toEqual([
+      'out-of-focus',
+    ]);
+    // Too small to be judged.
+    expect(faceReasons(face(0.05, 4, 0.03))).toEqual([]);
   });
 });

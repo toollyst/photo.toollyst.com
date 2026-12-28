@@ -816,6 +816,11 @@ export {
 } from './core/warp-mesh';
 export { type WarpOptions, warpMap } from './core/warp-styles';
 export type { Glance, GlanceBox } from './file-worker/glance';
+export type {
+  FilePicture,
+  PictureBox,
+  PictureWanted,
+} from './file-worker/picture';
 export type { Gathered, Straightening } from './filters/gather';
 export { KEYSTONE, type LensSettings, NO_LENS } from './filters/lens';
 export {

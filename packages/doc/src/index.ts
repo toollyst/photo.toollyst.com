@@ -309,6 +309,7 @@ export {
   type CullVerdict,
   cullPhotos,
   cullVerdict,
+  faceReasons,
 } from './culling';
 export {
   type CustomShape,
