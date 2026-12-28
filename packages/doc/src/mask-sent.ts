@@ -12,6 +12,7 @@ import {
   type Stroke,
 } from '@photo/engine';
 
+import { isDepthBlur, isUnfocused, withFocusOf } from './depth-focus';
 import type { PhotoDocument, Step } from './document';
 import { askedShape } from './found-shape';
 import { fromBelow } from './jobs';
@@ -189,8 +190,14 @@ function withinGiven(step: Step): Step {
 /** A step as it goes to another photo; null for one that doesn't go. The very step when nothing of it is this photo's. */
 export function sentStep(photo: Layers, step: Step): Step | null {
   const own = withinGiven(withoutWhole(step));
-  const sent =
-    step.toolId === CUTOUT_TOOL ? sentCutout(photo, own) : sentStrokes(own);
+  // How far things are is each photo's own: what is in focus is found there.
+  const sent = isDepthBlur(step)
+    ? isUnfocused(step)
+      ? own
+      : withFocusOf(own, null)
+    : step.toolId === CUTOUT_TOOL
+      ? sentCutout(photo, own)
+      : sentStrokes(own);
   if (sent?.values.mask !== 'area' || !seesPhoto(photo, step)) return sent;
   const area = normalizeArea(sent.values.maskSelection);
   const as = area && sentArea(area);

@@ -19,7 +19,7 @@ import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { guarded } from './flow-reads';
 import type { FlowProblem, PhotoPorts, Prepared } from './flows';
-import { measuredSettings, ownSettings } from './own';
+import { measuredSettings, ownSettings, withoutOwnColor } from './own';
 import { ownValue } from './own-values';
 import { rawStep } from './raw';
 
@@ -46,13 +46,17 @@ export type ExposurePorts = Pick<PhotoPorts, 'measure' | 'cameraData'>;
 
 /**
  * How bright a photo comes out with its own settings (`lightKey`: stops of
- * mean light), or null when nothing shows.
+ * mean light), or null when nothing shows. Not those of its colors: among
+ * photos in color, one in black and white is as bright as it would be.
  */
 export async function photoLight(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   ports: Pick<ExposurePorts, 'measure'>,
 ): Promise<number | null> {
-  const { data } = await ports.measure(measuredSettings(photo), MEASURE_SIDE);
+  const { data } = await ports.measure(
+    withoutOwnColor(measuredSettings(photo)),
+    MEASURE_SIDE,
+  );
   return lightKey(data);
 }
 

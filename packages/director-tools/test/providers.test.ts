@@ -1755,7 +1755,7 @@ describe('Camera RAW', () => {
     });
   });
 
-  test('stays with its photo when its settings go to others, which is said', async () => {
+  test('goes to others in the light set on it, its camera data staying', async () => {
     const window = createMemoryWindow(['a.arw', 'b.jpg']);
     window.raws.add('a.arw');
     const { call } = await connect(window, 'auto');
@@ -1772,28 +1772,43 @@ describe('Camera RAW', () => {
       layerId: null,
     });
     const every = await call('copy_to_all_photos', { photoId: 'a.arw' });
-    expect(every.data).toMatchObject({
-      notCopied: ['exposure', 'tint'],
-      rawNote: expect.stringContaining('camera data'),
+    expect(every.data.notCopied).toBeUndefined();
+    expect(window.committed.get('b.jpg')?.steps[0].values).toMatchObject({
+      exposure: -20,
+      tint: 5,
+      contrast: 10,
     });
     expect(toolsOf(window, 'b.jpg')).toEqual(['layer:adjust']);
     const tone = await call('copy_to_all_photos', {
       photoId: 'a.arw',
       only: ['tone'],
     });
-    expect(tone.data.notCopied).toEqual(['exposure']);
+    expect(tone.data.notCopied).toBeUndefined();
     const kept = await call('copy_to_all_photos', {
       photoId: 'a.arw',
       only: ['white-balance'],
       action: 'save_preset',
       preset: { name: 'Mine' },
     });
-    expect(kept.data.notCopied).toEqual(['tint']);
+    expect(kept.data.notCopied).toBeUndefined();
+    // Its faces are where they are on it: that stays, and is said.
+    const { data } = await call('add_layer', {
+      photoId: 'a.arw',
+      toolId: 'layer:face',
+      values: {},
+      layerId: null,
+    });
     const on = await call('copy_to_all_photos', {
       photoId: 'a.arw',
-      only: ['presence'],
+      only: ['effects'],
       action: 'auto_sync_on',
     });
-    expect(on.data.notCopied).toBeUndefined();
+    expect(on.data.notCopied).toEqual([
+      {
+        stepId: data.stepId,
+        toolId: 'layer:face',
+        why: expect.stringContaining('faces'),
+      },
+    ]);
   });
 });

@@ -14,15 +14,16 @@ import {
   applyDevelopPreset,
   BOARD_TOOL,
   chained,
-  copySteps,
+  copyAll,
   developPresetOf,
   editStepProps,
   groupIntoBoard,
+  type LeftBehind,
+  leftBehind,
   moveGroup,
   moveIntoBoard,
   moveStep,
   type PhotoDocument,
-  rawLeftBehind,
   removeGroup,
   removeStep,
   type Step,
@@ -87,20 +88,26 @@ function stepNamed(photo: PhotoDocument, stepId: string): Step {
   return step;
 }
 
-/**
- * Says which values of a RAW stay behind when its settings go to other
- * photos: they are set on its own camera data.
- */
-function rawNote(
+/** Why each stays, as an agent is told. */
+const WHY_LEFT: Record<LeftBehind['why'], string> = {
+  selected: 'its mask or cutout is of this photo’s own pixels',
+  face: 'it is where this photo’s faces are',
+  photos: 'it takes from another photo',
+};
+
+/** Says what of a photo's own stays with it when its settings go to others. */
+function leftNote(
   source: PhotoDocument,
   parts: readonly SyncPart[] | null,
 ): JsonObject {
-  const left = rawLeftBehind(source, parts);
+  const left = leftBehind(source, parts);
   return left.length
     ? {
-        notCopied: left,
-        rawNote:
-          'These are set on this RAW’s own camera data (layer:raw), which stays with it: set them on each photo.',
+        notCopied: left.map(({ stepId, toolId, why }) => ({
+          stepId,
+          toolId,
+          why: WHY_LEFT[why],
+        })),
       }
     : {};
 }
@@ -219,7 +226,7 @@ export function changeTools(
     // With the files its settings name; throws, saying why, keeping the
     // presets as they were, when the device can't keep it.
     await deps.keepDevelopPreset(saved);
-    return { ...(await listed()), ...rawNote(photo.document, saved.parts) };
+    return { ...(await listed()), ...leftNote(photo.document, saved.parts) };
   };
 
   return [
@@ -614,7 +621,7 @@ export function changeTools(
         if (action === 'auto_sync_on') {
           return jsonResult({
             autoSync: startAutoSync(deps, context, photo, to && targets, only),
-            ...rawNote(photo.document, only),
+            ...leftNote(photo.document, only),
           });
         }
         if (action === 'match_exposures') {
@@ -628,12 +635,12 @@ export function changeTools(
           const result = await edit(context, other, (target) =>
             only
               ? syncSettings(target, photo.document, only, photo.name)
-              : copySteps(photo.document, photo.name, target),
+              : copyAll(target, photo.document, photo.name),
           );
           // Whether each took it; what every photo now holds is the same.
           results.push({ photoId: other, ...takenOf(result) });
         }
-        const left = rawNote(photo.document, only);
+        const left = leftNote(photo.document, only);
         if (!kept.length || !only) {
           return jsonResult({ from: photo.id, photos: results, ...left });
         }

@@ -152,7 +152,7 @@ describe('auto sync', () => {
     expect(carriedChanges(masked, deeper)).toEqual([
       {
         toolId: 'layer:adjust',
-        masked: true,
+        masked: 'layer:adjust on sky',
         nth: 0,
         values: { exposure: -70 },
       },

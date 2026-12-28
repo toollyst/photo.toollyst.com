@@ -6,7 +6,7 @@ import {
   carryChanges,
   changesBy,
   cloneGroup,
-  copySteps,
+  copyAll,
   documentAssets,
   duplicate,
   type Edit,
@@ -873,7 +873,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       for (const photoId of toIds) {
         const onto = get().photos[photoId];
         if (photoId === fromId || !onto) continue;
-        commit(photoId, copySteps(from, from.name, onto));
+        commit(photoId, copyAll(onto, from, from.name));
         copied.push(photoId);
       }
       return copied;

@@ -128,9 +128,21 @@ describe('develop presets', () => {
       exposure: 40,
     });
     expect(own(twice, 'layer:tone')?.values.highlights).toBe(-80);
-    // None: the photo as it was, but for parts the preset resets.
-    const none = after(target, applyDevelopPreset(target, preset, 0));
-    expect(own(none, 'layer:adjust')?.values.temperature).toBe(-10);
+    // None: the photo as it was.
+    expect(applyDevelopPreset(target, preset, 0)).toBeNull();
+  });
+
+  it('come in by their opacity where no value is halfway', () => {
+    const photo = add(add(EMPTY, 'layer:vignette'), 'layer:curve');
+    const preset = developPresetOf(photo, { name: 'Dark' });
+    if (!preset) throw new Error('no preset');
+    const half = after(EMPTY, applyDevelopPreset(EMPTY, preset, 50));
+    for (const kind of ['layer:vignette', 'layer:curve']) {
+      expect(own(half, kind)?.values).toMatchObject({
+        ...own(photo, kind)?.values,
+        opacity: 50,
+      });
+    }
   });
 
   it('keep the files their settings name, and bring them when put on (RT-165)', () => {

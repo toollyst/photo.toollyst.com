@@ -112,10 +112,9 @@ describe('Auto', () => {
     if (isFlowProblem(gray) || isFlowProblem(color)) throw new Error('no Auto');
     expect(gray.values).toEqual(color.values);
     for (const tools of drawn) {
-      // What is on a part of the photo is drawn: it isn't the photo's own.
+      // Nor what is on a part of the photo.
       const set = ['layer:adjust', 'layer:tone'];
       expect(tools.filter((tool) => !set.includes(tool))).toEqual([
-        'layer:color-grading',
         'layer:curve',
       ]);
     }

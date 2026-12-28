@@ -19,7 +19,9 @@ import { EMPTY, tools } from './fixtures';
 /*
  * A camera RAW's own data belongs to its photo: another photo given it
  * would show the first one's picture, and a RAW whose data went would lose
- * its development.
+ * its development. What is set on it goes all the same: exposure in stops
+ * and white balance as far as it was moved, on Adjust where there is no
+ * camera data.
  */
 
 let count = 0;
@@ -47,7 +49,7 @@ const camera = (steps: readonly Step[] = []) =>
 
 describe('a RAW’s camera data stays with its photo', () => {
   test('not one of the parts to sync', () => {
-    expect(syncPartsOf(raw())).toEqual(['tone', 'crop']);
+    expect(syncPartsOf(raw())).toEqual(['white-balance', 'tone', 'crop']);
   });
 
   test('syncing every part, either way', () => {
@@ -59,7 +61,7 @@ describe('a RAW’s camera data stays with its photo', () => {
     const back = syncSettings(raw(), jpeg(), SYNC_PARTS, 'B');
     expect(back?.steps[0]).toMatchObject({
       toolId: 'layer:raw',
-      values: { linear: 'camera-a', exposure: -1, temperature: 20 },
+      values: { linear: 'camera-a', exposure: 0.45, temperature: 0 },
     });
   });
 
@@ -82,7 +84,9 @@ describe('a RAW’s camera data stays with its photo', () => {
         i ? each : { ...each, values: { ...each.values, exposure: -2 } },
       ),
     };
-    expect(carriedChanges(before, after)).toEqual([]);
+    expect(carriedChanges(before, after)).toEqual([
+      { toolId: 'layer:adjust', nth: 0, values: { exposure: -40 } },
+    ]);
     const added = carriedChanges(of(...before.steps.slice(1)), before);
     expect(camera(carryChanges(jpeg(), added, 'A')?.steps)).toEqual([]);
   });

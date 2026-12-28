@@ -225,7 +225,7 @@ test('a RAW turned, flipped or straightened after it was developed is the one tu
   }
 });
 
-test('a RAW’s camera data stays with it when settings go between it and a JPEG', async ({
+test('a RAW’s light goes to a JPEG and back, its camera data staying', async ({
   page,
 }) => {
   await standInLibRaw(page, W, H, values16(light));
@@ -236,10 +236,11 @@ test('a RAW’s camera data stays with it when settings go between it and a JPEG
   const other = await openImage(page, roomPhoto('other.png'));
   const before = await colorsAt(page, [[0.8, 0.8]], other);
   const copied = await call(page, 'copy_to_all_photos', { photoId: raw });
-  expect(copied.notCopied).toEqual(['exposure']);
+  expect(copied.notCopied).toBeUndefined();
   expect(await valuesOf(page, 'layer:raw', other)).toBeUndefined();
   expect(await valuesOf(page, 'layer:adjust', other)).toMatchObject({
     contrast: 20,
+    exposure: -20,
   });
   // Its own picture still, only with more contrast.
   const [now] = await colorsAt(page, [[0.8, 0.8]], other);

@@ -20,11 +20,13 @@ import type { Edit } from './edit';
 import { sentPhoto } from './mask-sent';
 import {
   SYNC_PARTS,
+  type SyncOnto,
   type SyncPart,
   syncKey,
   syncPartOf,
   syncSettings,
 } from './sync';
+import { onAdjust } from './sync-light';
 
 /** The parts a preset can hold, as Sync lists them. */
 export const PRESET_PARTS = SYNC_PARTS.filter(
@@ -78,7 +80,8 @@ export function developPresetOf(
   const chosen = (parts ?? PRESET_PARTS).filter(isPart);
   if (!clean || !chosen.length) return null;
   const wanted = new Set<SyncPart>(chosen);
-  const { steps: sent } = sentPhoto(photo);
+  // A RAW's exposure and white balance as any photo's: they go to both.
+  const { steps: sent } = sentPhoto(onAdjust(photo));
   const steps = sent
     // A part's own steps, and Adjust, whose values are split by part (a
     // masked one is a local adjustment: Masking, or the photo's own).
@@ -126,11 +129,37 @@ export function readDevelopPreset(kept: unknown): DevelopPreset | null {
   };
 }
 
+/** Kinds that change nothing as they start: how far a photo goes to one is in their values. Any other is on at once, and goes by its opacity. */
+const FROM_NOTHING: ReadonlySet<string> = new Set([
+  'adjust',
+  'tone',
+  'presence',
+  'calibration',
+  'balance',
+  'levels',
+  'hue',
+  'mixer',
+  'color-grading',
+  'color-balance',
+  'selective-color',
+  'sharpen',
+  'lens-correction',
+]);
+/** Kinds whose look is in no number: a photo's own is no way between. */
+const WHOLE_LOOKS: ReadonlySet<string> = new Set([
+  'curve',
+  'lut',
+  'gradient-map',
+  'filter',
+]);
+
 /**
- * The preset's steps taken `amount`% of the way from what `target` has
- * (the n-th step of a kind against its n-th, local adjustments against
- * local ones; a kind it lacks against the defaults): each number between,
- * within its range. A mask and other values as the preset has them.
+ * Steps taken `amount`% of the way from what `target` has (the n-th step of
+ * a kind against its n-th, local adjustments against those of the same
+ * thing; a kind it lacks against the defaults): each number between, within
+ * its range. What is no number between (a LUT, a curve), and a kind it lacks
+ * that is on at once (a vignette), comes in by its opacity. A mask, what is
+ * on layers and other values are as they were.
  */
 function scaled(
   target: PhotoDocument,
@@ -139,29 +168,73 @@ function scaled(
 ): Step[] {
   const seen = new Map<string, number>();
   return steps.map((step) => {
-    const kind = syncKey(step);
-    const n = seen.get(kind) ?? 0;
-    seen.set(kind, n + 1);
+    if (step.groupId) return step;
+    const key = syncKey(step);
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
     const tool = getTool(step.toolId);
-    const spec = getLayerSpec(step.toolId.slice('layer:'.length));
+    const kind = step.toolId.slice('layer:'.length);
+    const spec = getLayerSpec(kind);
     if (!tool || !spec) return step;
     const ours = target.steps.filter(
-      (each) => !each.groupId && syncKey(each) === kind,
+      (each) => !each.groupId && syncKey(each) === key,
     )[n];
-    const base = { ...defaultValues(tool), ...ours?.values };
     const values = { ...step.values };
-    for (const [key, prop] of Object.entries(spec.props)) {
-      const to = step.values[key];
-      const from = base[key];
+    const opacity = spec.role === 'pixel' && Number(values.opacity ?? 100);
+    if (
+      amount < 100 &&
+      opacity !== false &&
+      (WHOLE_LOOKS.has(kind) || (!ours && !FROM_NOTHING.has(kind)))
+    ) {
+      return {
+        ...step,
+        values: { ...values, opacity: Math.round((opacity * amount) / 100) },
+      };
+    }
+    const base = { ...defaultValues(tool), ...ours?.values };
+    for (const [name, prop] of Object.entries(spec.props)) {
+      const to = step.values[name];
+      const from = base[name];
       if (prop.type !== 'number' || typeof to !== 'number') continue;
       // The amount is of the settings, not of where a mask is.
-      if (key.startsWith('mask')) continue;
+      if (name.startsWith('mask')) continue;
       if (typeof from !== 'number') continue;
       const value = from + ((to - from) * amount) / 100;
-      values[key] = Math.min(prop.max, Math.max(prop.min, value));
+      values[name] = Math.min(prop.max, Math.max(prop.min, value));
     }
     return { ...step, values };
   });
+}
+
+/** How one photo's settings are put on another. */
+export type PutOn = SyncOnto & {
+  /** %: 0 leaves the photo as it was, 100 is as the other has them, 200 twice as far. */
+  amount?: number;
+};
+
+/**
+ * The settings of `parts` one photo (or a preset) has put on another, as
+ * much as asked: one edit, one undo; null when nothing changes.
+ */
+export function putSettings(
+  target: PhotoDocument,
+  from: PhotoDocument,
+  parts: readonly SyncPart[],
+  name: string,
+  { amount = 100, ...onto }: PutOn = {},
+): Edit | null {
+  const much = Math.max(0, Math.min(200, amount));
+  if (!much) return null;
+  const read = onAdjust(from);
+  return syncSettings(
+    target,
+    much === 100
+      ? read
+      : { ...read, steps: scaled(onAdjust(target), read.steps, much) },
+    parts,
+    name,
+    onto,
+  );
 }
 
 /**
@@ -176,16 +249,14 @@ export function applyDevelopPreset(
   preset: DevelopPreset,
   amount = 100,
   assets: Readonly<Record<string, Blob>> = {},
+  onto: SyncOnto = {},
 ): Edit | null {
-  const steps =
-    amount === 100
-      ? preset.steps
-      : scaled(target, preset.steps, Math.max(0, Math.min(200, amount)));
-  const made = syncSettings(
+  const made = putSettings(
     target,
-    { ...target, steps, groups: {} },
+    { ...target, steps: preset.steps, groups: {} },
     preset.parts,
     preset.name,
+    { amount, ...onto },
   );
   if (!made) return null;
   const files = Object.fromEntries(

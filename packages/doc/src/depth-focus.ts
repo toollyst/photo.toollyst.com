@@ -63,6 +63,16 @@ const isUnset = (step: Pick<Step, 'values'>) =>
     (prop) => Number(step.values[prop] ?? startOf(prop)) === startOf(prop),
   );
 
+/** A blur by depth as another has it in focus; `of` null: not said yet, as the layer starts. */
+export function withFocusOf(step: Step, of: Pick<Step, 'values'> | null): Step {
+  const values = { ...step.values };
+  for (const prop of Object.values(PROPS)) {
+    if (of && prop in of.values) values[prop] = of.values[prop];
+    else delete values[prop];
+  }
+  return { ...step, values };
+}
+
 /** What is in focus as the layer's values. */
 export const depthFocusProps = (
   focus: Partial<DepthFocus>,

@@ -194,10 +194,13 @@ export const ownSettings = (photo: Steps): Steps => ({
 
 /**
  * What of them the photo's light and color are measured on: not what only
- * changes its finest detail, whose model would run for it unseen.
+ * changes its finest detail, whose model would run for it unseen, nor what
+ * is on part of it alone (a sky darkened).
  */
 export const measuredSettings = (photo: Steps): Steps => ({
-  steps: ownSteps(photo).filter(({ toolId }) => !FINE_TOOLS.has(toolId)),
+  steps: ownSteps(photo).filter(
+    (step) => !FINE_TOOLS.has(step.toolId) && !maskOf(step),
+  ),
   groups: {},
 });
 

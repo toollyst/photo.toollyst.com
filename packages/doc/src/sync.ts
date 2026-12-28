@@ -4,18 +4,35 @@ import {
   defaultValues,
   getLayerSpec,
   normalizeArea,
+  type Size,
+  sameData,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { isDepthBlur, isUnfocused, withFocusOf } from './depth-focus';
+import { ADJUST_TOOL, type DevelopOn } from './develop-values';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, photoFields } from './edit';
 import { copySteps } from './edits';
 import { CUTOUT_TOOL } from './mask-parts';
-import { holdsCutout, keepsSelected, ownKeys, sentPhoto } from './mask-sent';
-import { maskOf, ownStep } from './own';
-import { ownValue } from './own-values';
+import {
+  holdsCutout,
+  keepsSelected,
+  ownKeys,
+  sentPhoto,
+  sentStep,
+} from './mask-sent';
+import { maskOf } from './own';
 import { photosRead } from './photo-refs';
-import { RAW_TOOL } from './read';
+import { rawStep } from './raw';
+import { settleOn } from './reframe';
+import {
+  bothOnAdjust,
+  LIGHT_KEYS,
+  type LightKey,
+  onAdjust,
+  onCamera,
+} from './sync-light';
 
 /*
  * Copying chosen settings from one photo to others, as Lightroom's Sync
@@ -85,8 +102,10 @@ const PART_OF: Record<string, SyncPart> = {
   levels: 'tone',
   curve: 'tone',
   presence: 'presence',
+  calibration: 'profile',
   hue: 'color',
   mixer: 'color',
+  'point-color': 'color',
   'color-grading': 'color',
   'color-balance': 'color',
   'selective-color': 'color',
@@ -100,6 +119,7 @@ const PART_OF: Record<string, SyncPart> = {
   match: 'color',
   sharpen: 'detail',
   denoise: 'detail',
+  'noise-reduction': 'detail',
   'lens-correction': 'lens',
   clone: 'retouch',
   heal: 'retouch',
@@ -118,34 +138,16 @@ const PART_OF: Record<string, SyncPart> = {
  */
 const OWN = new Set(['face', 'raw']);
 
-/** What Camera RAW sets, by the part Adjust and Tone have the same in. */
-const RAW_PARTS: Record<string, SyncPart> = {
+/** The part each value a RAW has on its camera's data is synced with. */
+const LIGHT_PART: Record<LightKey, SyncPart> = {
   exposure: 'tone',
-  auto: 'tone',
-  highlights: 'tone',
   temperature: 'white-balance',
   tint: 'white-balance',
 };
 
-/**
- * The values set on a photo's camera data that syncing `parts` of it (every
- * step when null) leaves behind: whoever asked is told, as they would take
- * them for copied.
- */
-export function rawLeftBehind(
-  source: Pick<PhotoDocument, 'steps' | 'groups'>,
-  parts: readonly SyncPart[] | null,
-): string[] {
-  const tool = getTool(RAW_TOOL);
-  if (!tool || !ownStep(source, RAW_TOOL)?.enabled) return [];
-  const defaults = defaultValues(tool);
-  return Object.entries(RAW_PARTS).flatMap(([key, part]) =>
-    (!parts || parts.includes(part)) &&
-    ownValue(source, RAW_TOOL, key) !== defaults[key]
-      ? [key]
-      : [],
-  );
-}
+/** Those of the parts chosen (all of them when null). */
+const lightIn = (parts: ReadonlySet<SyncPart> | null) =>
+  LIGHT_KEYS.filter((key) => !parts || parts.has(LIGHT_PART[key]));
 
 const kindOf = (step: Step) =>
   step.toolId.startsWith('layer:') ? step.toolId.slice(6) : null;
@@ -177,12 +179,27 @@ function heldMask(step: Step, mask: string): boolean {
 const splitOf = (step: Step) =>
   step.groupId || maskOf(step) ? undefined : SPLIT[kindOf(step) ?? ''];
 
+/** What a mask is of, by its first part: the sky, a person, a gradient. */
+function maskOfWhat(step: Step, mask: string): string {
+  if (mask !== 'area') return mask;
+  let shape = normalizeArea(step.values.maskSelection)?.parts[0]?.shape;
+  while (shape?.kind === 'area' || shape?.kind === 'moved') {
+    shape = shape.area.parts[0]?.shape;
+  }
+  if (!shape) return mask;
+  if (shape.kind === 'people') return `people ${shape.person ?? 'all'}`;
+  return shape.kind;
+}
+
 /**
- * How a step is matched with another photo's: its kind, and whether it is
- * masked (a local adjustment is matched with the other's local ones).
+ * How a step is matched with another photo's: its kind, and for a local
+ * adjustment what its mask is of. A sky darkened is matched with a sky
+ * darkened, whatever other local ones either photo has.
  */
-export const syncKey = (step: Step) =>
-  maskOf(step) ? `${step.toolId} masked` : step.toolId;
+export function syncKey(step: Step): string {
+  const mask = maskOf(step);
+  return mask ? `${step.toolId} on ${maskOfWhat(step, mask)}` : step.toolId;
+}
 
 /**
  * The part a step of the photo's own is synced with; null when it never is.
@@ -216,10 +233,49 @@ export function syncPartOf(step: Step): SyncPart | null {
   return 'effects';
 }
 
+/** Something of a photo's own that stays with it when its settings go to others. */
+export type LeftBehind = {
+  /**
+   * Why: its mask or cutout is of this photo's own pixels, it is where this
+   * photo's faces are, or it takes from another photo.
+   */
+  why: 'selected' | 'face' | 'photos';
+  part: SyncPart;
+  stepId: string;
+  toolId: string;
+};
+
+/**
+ * What of a photo doesn't go when `parts` of it (every part when null) are
+ * put on others: whoever asks is told, who would take it for copied.
+ */
+export function leftBehind(
+  photo: PhotoDocument,
+  parts: readonly SyncPart[] | null = null,
+): LeftBehind[] {
+  const sent = new Map(sentPhoto(photo).steps.map((step) => [step.id, step]));
+  return photo.steps.flatMap((step): LeftBehind[] => {
+    const kind = kindOf(step);
+    if (step.groupId || !step.enabled || !kind || kind === 'raw') return [];
+    const goes = sent.get(step.id);
+    if (goes && (syncPartOf(goes) || splitOf(goes))) return [];
+    const tool = getTool(step.toolId);
+    const fromPhotos =
+      (tool && photoFields(tool).length > 0) || photosRead([step]).length > 0;
+    const left: LeftBehind = {
+      why: fromPhotos ? 'photos' : kind === 'face' ? 'face' : 'selected',
+      part: maskOf(step) ? 'masks' : (PART_OF[kind] ?? 'effects'),
+      stepId: step.id,
+      toolId: step.toolId,
+    };
+    return !parts || parts.includes(left.part) ? [left] : [];
+  });
+}
+
 /** The parts a photo has settings in, as `syncSettings` would copy them. */
 export function syncPartsOf(photo: PhotoDocument): SyncPart[] {
   const has = new Set<SyncPart>();
-  for (const step of sentPhoto(photo).steps) {
+  for (const step of onAdjust(sentPhoto(photo)).steps) {
     const part = syncPartOf(step);
     if (part) has.add(part);
     const split = splitOf(step);
@@ -257,8 +313,11 @@ const copyOf = (step: Step): Step => ({
   id: crypto.randomUUID(),
 });
 
-/** `copy` with `own`'s values of its own (or none, without `own`). */
+/** `copy` with `own`'s values of its own (or none, without `own`): what a blur by depth has in focus is found on each photo. */
 function keepingOwn(copy: Step, own: Step | undefined): Step {
+  if (own && isUnfocused(copy) && isDepthBlur(own)) {
+    return withFocusOf(copy, own);
+  }
   const keys = ownKeys(copy);
   if (!keys.length) return copy;
   const values = { ...copy.values };
@@ -277,21 +336,78 @@ function keepingOwn(copy: Step, own: Step | undefined): Step {
 const staysOwn = (step: Step, other: PhotoDocument): boolean =>
   step.toolId === CUTOUT_TOOL && (keepsSelected(step) || holdsCutout(other));
 
+/** Which parts move the picture under the rest. */
+const FRAMING: readonly SyncPart[] = ['crop', 'canvas'];
+
+/** What more is known of the photo that gets settings. */
+export type SyncOnto = {
+  /** What its light is set on: a RAW with nothing on its camera's data yet is told by it alone. */
+  on?: DevelopOn;
+  /** Its own size: with it, what comes with a crop lies on the crop as it did there. */
+  size?: Size;
+};
+
 /**
  * The target with the source's settings of the parts chosen, as one edit
  * (one undo). The target's own steps of those parts are replaced in place
  * (one for one, in order), the rest of the source's go in where they stand
  * in the source (after the step its previous one became, or else under its
  * layers), and any the source has none of go. A split layer (Adjust) gets
- * only the chosen part's values. Null when nothing changes.
+ * only the chosen part's values. Exposure and white balance go to a RAW's
+ * camera data and come from it (`sync-light.ts`). Null when nothing changes.
  */
 export function syncSettings(
   target: PhotoDocument,
   from: PhotoDocument,
   parts: readonly SyncPart[],
   sourceName: string,
+  { on = { raw: !!rawStep(target), linear: null }, size }: SyncOnto = {},
 ): Edit | null {
   const chosen = new Set(parts);
+  const source = onAdjust(from);
+  const framed = parts.filter((part) => FRAMING.includes(part));
+  const label = `Sync settings from ${sourceName}`;
+  if (size && framed.length && framed.length < chosen.size) {
+    // The target's own go with its picture as it is framed anew; then what
+    // comes lies where it does on the source's, framed so already.
+    const first = syncSettings(target, from, framed, sourceName, { on });
+    const next = first ? settleOn(target, first, size) : target;
+    const rest = parts.filter((part) => !framed.includes(part));
+    const second = syncSettings(next, from, rest, sourceName, { on });
+    return second ? { ...second, placed: true } : first;
+  }
+  const keys = on.raw ? lightIn(chosen) : [];
+  const read = keys.length ? onAdjust(target, keys) : target;
+  const made = synced(read, source, chosen, sourceName);
+  if (!keys.length) return made && { ...made, label };
+  // On the camera's data again, whatever part of it came or went.
+  const next = onCamera(
+    target,
+    made
+      ? { ...read, steps: made.steps, groups: made.groups ?? read.groups }
+      : read,
+    keys,
+    on,
+  );
+  return sameData(next.steps, target.steps) &&
+    sameData(next.groups, target.groups)
+    ? null
+    : {
+        label,
+        steps: next.steps,
+        groups: next.groups,
+        selection: target.selection,
+        result: undefined,
+      };
+}
+
+/** The same between two photos whose light is on Adjust in both. */
+function synced(
+  target: PhotoDocument,
+  from: PhotoDocument,
+  chosen: ReadonlySet<SyncPart>,
+  sourceName: string,
+): Edit | null {
   if (!chosen.size) return null;
   // As it goes to another photo: what was found in it as what was looked for.
   const source = sentPhoto(from);
@@ -319,6 +435,8 @@ export function syncSettings(
     const at = steps.findIndex((step) => step.groupId);
     return at < 0 ? steps.length : at;
   };
+  /** A step of the target's own as it would go to another: what was found for it is what was looked for. */
+  const asSent = (step: Step) => sentStep(target, step) ?? step;
   // Each source step the target has now, and the ones it is to get.
   const mapped = new Map<string, string>();
   const added: { from: string; step: Step }[] = [];
@@ -327,12 +445,13 @@ export function syncSettings(
     if (!chosen.has(part) || part === 'layers') continue;
     const theirs = source.steps.filter((step) => syncPartOf(step) === part);
     const ours = steps.filter(
-      (step) => !step.groupId && syncPartOf(step) === part,
+      (step) => !step.groupId && syncPartOf(asSent(step)) === part,
     );
     // Step by step, by kind: the n-th of a kind replaces the n-th.
     const byKind = new Map<string, Step[]>();
     for (const step of ours) {
-      byKind.set(syncKey(step), [...(byKind.get(syncKey(step)) ?? []), step]);
+      const key = syncKey(asSent(step));
+      byKind.set(key, [...(byKind.get(key) ?? []), step]);
     }
     const replaced = new Set<string>();
     for (const step of theirs) {
@@ -372,8 +491,10 @@ export function syncSettings(
     const ours = steps.find(
       (step) => step.toolId === toolId && !!splitOf(step),
     );
+    // Hidden there, it does nothing to that photo: so here.
+    const shown = theirs?.enabled ? theirs.values : {};
     const values = Object.fromEntries(
-      props.map((prop) => [prop, theirs?.values[prop] ?? defaults[prop]]),
+      props.map((prop) => [prop, shown[prop] ?? defaults[prop]]),
     );
     if (ours) {
       if (theirs) mapped.set(theirs.id, ours.id);
@@ -382,14 +503,14 @@ export function syncSettings(
           ? { ...step, values: { ...step.values, ...values } }
           : step,
       );
-    } else if (theirs) {
+    } else if (theirs?.enabled) {
       added.push({
         from: theirs.id,
         step: {
           id: crypto.randomUUID(),
           toolId,
           values: { ...defaults, ...values },
-          enabled: theirs.enabled,
+          enabled: true,
         },
       });
     }
@@ -433,6 +554,28 @@ export function syncSettings(
   };
 }
 
+/**
+ * Every step of one photo in place of what another had (`copySteps`), its
+ * exposure and white balance set where that one has them.
+ */
+export function copyAll(
+  target: PhotoDocument,
+  from: PhotoDocument,
+  sourceName: string,
+  on: DevelopOn = { raw: !!rawStep(target), linear: null },
+): Edit {
+  const read = on.raw ? onAdjust(target) : target;
+  const made = copySteps(onAdjust(from), sourceName, read);
+  if (!on.raw) return made;
+  const next = onCamera(
+    target,
+    { ...read, steps: made.steps, groups: made.groups ?? {} },
+    LIGHT_KEYS,
+    on,
+  );
+  return { ...made, steps: next.steps, groups: next.groups };
+}
+
 /*
  * Auto Sync, as Lightroom's: while it is on, a change to one photo's
  * settings is carried onto the chosen others as it is made, value by value
@@ -455,9 +598,9 @@ export type AutoSync = {
 /** A change Auto Sync carries: to the `nth` of the photo's own steps of a kind. */
 export type CarriedChange = {
   toolId: string;
-  /** Of the masked ones of that kind (local adjustments). */
-  masked?: true;
-  /** Which of the photo's own steps of that kind, 0 the first. */
+  /** Of a local adjustment, what it is matched by (`syncKey`). */
+  masked?: string;
+  /** Which of the photo's own steps matched so, 0 the first. */
   nth: number;
   /** The values set, by prop. */
   values: Record<string, unknown>;
@@ -493,13 +636,11 @@ const carriedSteps = (photo: Pick<PhotoDocument, 'steps'>) =>
 const nthOf = (steps: Step[], step: Step) =>
   steps.filter((each) => syncKey(each) === syncKey(step)).indexOf(step);
 
-/** A carried change's kind, and whether it is of the masked ones. */
-const kindOfChange = (step: Step) =>
-  maskOf(step)
-    ? { toolId: step.toolId, masked: true as const }
-    : {
-        toolId: step.toolId,
-      };
+/** A carried change's kind, and which local adjustments it is of. */
+const kindOfChange = (step: Step) => ({
+  toolId: step.toolId,
+  ...(maskOf(step) ? { masked: syncKey(step) } : {}),
+});
 
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -515,8 +656,10 @@ export function carriedChanges(
   to: Pick<PhotoDocument, 'steps' | 'groups'>,
   parts?: readonly SyncPart[],
 ): CarriedChange[] {
-  // As they go to another photo: what was only found anew there didn't change.
-  const [before, after] = [sentPhoto(from), sentPhoto(to)];
+  // As they go to another photo: what was only found anew there didn't
+  // change, and a RAW's light is as any photo's.
+  const [was0, now0] = bothOnAdjust(from, to);
+  const [before, after] = [sentPhoto(was0), sentPhoto(now0)];
   const chosen = parts ? new Set(parts) : null;
   const allowed = (part: SyncPart | null) =>
     part !== null && part !== 'layers' && (!chosen || chosen.has(part));
@@ -524,11 +667,10 @@ export function carriedChanges(
   const now = carriedSteps(after);
   const changes: CarriedChange[] = [];
 
-  /** A cutout there before and after, that goes to others only in one of them: it neither came nor went. */
-  const isStill = ({ id, toolId }: Step) =>
-    toolId === CUTOUT_TOOL &&
-    from.steps.some((each) => each.id === id) &&
-    to.steps.some((each) => each.id === id);
+  /** One there before and after, that goes to others only in one of them (a cutout, a mask given this photo's own selection): it neither came nor went. */
+  const isStill = ({ id }: Step) =>
+    was0.steps.some((each) => each.id === id) &&
+    now0.steps.some((each) => each.id === id);
 
   for (const step of was) {
     if (now.some((each) => each.id === step.id) || isStill(step)) continue;
@@ -567,7 +709,7 @@ export function carriedChanges(
     const old =
       was.find((each) => each.id === step.id) ??
       (isStill(step)
-        ? from.steps.find((each) => each.id === step.id)
+        ? was0.steps.find((each) => each.id === step.id)
         : undefined);
     const own = ownKeys(step);
     const base: Record<string, unknown> = old?.values ?? defaultValues(tool);
@@ -617,13 +759,26 @@ export function carryChanges(
   target: PhotoDocument,
   changes: readonly CarriedChange[],
   sourceName: string,
+  on: DevelopOn = { raw: !!rawStep(target), linear: null },
 ): Edit | null {
-  let steps: Step[] = [...target.steps];
+  const keys = on.raw
+    ? LIGHT_KEYS.filter((key) =>
+        changes.some(
+          ({ toolId, masked, values, removed }) =>
+            toolId === ADJUST_TOOL && !masked && (removed || key in values),
+        ),
+      )
+    : [];
+  const read = keys.length ? onAdjust(target, keys) : target;
+  let steps: Step[] = [...read.steps];
+  // Its local adjustments that stay with it are none of those matched.
   const ownOf = ({ toolId, masked }: CarriedChange) =>
-    steps.filter(
-      (step) =>
-        !step.groupId && step.toolId === toolId && !!maskOf(step) === !!masked,
-    );
+    steps.filter((step) => {
+      if (step.groupId || step.toolId !== toolId) return false;
+      if (!masked) return !maskOf(step);
+      const sent = sentStep(read, step);
+      return !!sent && syncPartOf(sent) !== null && syncKey(sent) === masked;
+    });
   // Taken away first, the last first, so the rest count as the other's do.
   const removed = changes
     .filter((change) => change.removed)
@@ -653,7 +808,8 @@ export function carryChanges(
       continue;
     }
     const tool = getTool(change.toolId);
-    if (!tool) continue;
+    // A local adjustment this photo has none like isn't made of a value of it.
+    if (!tool || (change.masked && !change.added)) continue;
     // Where the photo's own settings end: under its first layer.
     const at = steps.findIndex((step) => step.groupId);
     const index = at < 0 ? steps.length : at;
@@ -668,6 +824,7 @@ export function carryChanges(
       ...steps.slice(index),
     ];
   }
+  if (keys.length) steps = onCamera(target, { ...read, steps }, keys, on).steps;
   if (same(steps, target.steps)) return null;
   return {
     label: `Auto sync from ${sourceName}`,

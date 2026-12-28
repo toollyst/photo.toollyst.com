@@ -343,6 +343,8 @@ export {
   developPresetOf,
   type KeptDevelopPreset,
   PRESET_PARTS,
+  type PutOn,
+  putSettings,
   readDevelopPreset,
 } from './develop-presets';
 export {
@@ -1548,9 +1550,12 @@ export {
   type CarriedChange,
   carriedChanges,
   carryChanges,
-  rawLeftBehind,
+  copyAll,
+  type LeftBehind,
+  leftBehind,
   SYNC_PART_NAMES,
   SYNC_PARTS,
+  type SyncOnto,
   type SyncPart,
   syncPartOf,
   syncPartsOf,
