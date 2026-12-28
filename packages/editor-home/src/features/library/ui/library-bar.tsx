@@ -32,6 +32,7 @@ import {
   FlagIcon,
   FlagOffIcon,
   ListFilterIcon,
+  ScanSearchIcon,
   SearchIcon,
   StarIcon,
   Trash2Icon,
@@ -39,15 +40,18 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { SORT_WORDS, STAR_WORDS } from '../lib/words';
+import { SORT_WORDS, STAR_WORDS } from '../../../shared/lib/words';
 import {
-  flagPicked,
+  LIBRARY_KEYS,
+  markPhotos,
+  RATING_KEYS,
+} from '../../../shared/model/marks';
+import {
+  lookCloser,
   openPicked,
-  ratePicked,
   removePicked,
   showing,
 } from '../model/actions';
-import { LIBRARY_KEYS, RATING_KEYS } from '../model/keys';
 import {
   clearFilter,
   filterLibrary,
@@ -276,7 +280,11 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
       </span>
       <span className="flex-1" />
       {/* biome-ignore lint/a11y/useSemanticElements: buttons beside each other, not a form's */}
-      <div role="group" aria-label={t('Stars')} className="flex max-md:hidden">
+      <div
+        role="group"
+        aria-label={t('Stars')}
+        className="flex max-md:hidden pointer-coarse:max-lg:hidden"
+      >
         {[1, 2, 3, 4, 5].map((each) => (
           <IconButton
             key={each}
@@ -289,7 +297,9 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
               />
             }
             // The one they have already takes the stars off.
-            onClick={() => void ratePicked(ids, each === rating ? 0 : each)}
+            onClick={() =>
+              void markPhotos(ids, { rating: each === rating ? 0 : each })
+            }
             className={cn('w-7', TOUCH)}
           />
         ))}
@@ -299,17 +309,25 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
           label={t('Pick')}
           shortcut={keyOf(LIBRARY_KEYS.pick.id)}
           icon={<FlagIcon />}
-          onClick={() => void flagPicked(ids, 'pick')}
+          onClick={() => void markPhotos(ids, { flag: 'pick' })}
           className={TOUCH}
         />
         <IconButton
           label={t('Reject')}
           shortcut={keyOf(LIBRARY_KEYS.reject.id)}
           icon={<FlagOffIcon />}
-          onClick={() => void flagPicked(ids, 'reject')}
+          onClick={() => void markPhotos(ids, { flag: 'reject' })}
           className={TOUCH}
         />
       </ButtonGroup>
+      <IconButton
+        label={t('Look closer')}
+        shortcut={keyOf(LIBRARY_KEYS.look.id)}
+        icon={<ScanSearchIcon />}
+        onClick={() => lookCloser()}
+        // A phone has it in the menu, for want of room.
+        className={cn('max-sm:hidden', TOUCH)}
+      />
       <IconButton
         label={t('Remove from Recent')}
         shortcut={keyOf(LIBRARY_KEYS.remove.id)}
@@ -365,6 +383,7 @@ export function LibraryBar({
   children?: ReactNode;
 }) {
   const t = useT();
+  const keyOf = useKeyLabels();
   const picked = useLibrary((s) => s.picked);
   const filtered = useLibrary((s) => rulesOn(s.filter) > 0);
   if (picked.size) return <PickedBar ids={[...picked]} />;
@@ -390,6 +409,14 @@ export function LibraryBar({
       <div className="w-44 min-w-24 shrink max-sm:hidden">
         <Search />
       </div>
+      <IconButton
+        label={t('Look closer')}
+        shortcut={keyOf(LIBRARY_KEYS.look.id)}
+        icon={<ScanSearchIcon />}
+        onClick={() => lookCloser()}
+        // A phone's is in the menu of the photos picked.
+        className={cn('max-sm:hidden', TOUCH)}
+      />
       <Filter facets={facets} />
       <Sort />
       <Size height={height} />

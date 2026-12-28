@@ -53,6 +53,7 @@ describe('which features the editor offers', () => {
       'straighten-warp',
       'face',
       'body',
+      'assisted-culling',
     ]);
   });
 

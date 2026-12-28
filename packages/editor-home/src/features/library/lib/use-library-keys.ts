@@ -7,18 +7,17 @@ import {
 import { type RefObject, useEffect } from 'react';
 
 import { stepTo } from '../../../shared/lib/photo-rows';
+import { useLook } from '../../../shared/model/look';
+import { LIBRARY_KEYS, markOf, markPhotos } from '../../../shared/model/marks';
 import type { PhotoGridHandle } from '../../../shared/ui/photo-grid';
 import {
   expandPicked,
-  flagPicked,
-  labelPicked,
-  ratePicked,
+  lookCloser,
   removePicked,
   showing,
   stackPicked,
   unstackPicked,
 } from '../model/actions';
-import { LABEL_KEYS, LIBRARY_KEYS, RATING_KEYS } from '../model/keys';
 import {
   actingOn,
   goTo,
@@ -50,6 +49,12 @@ const isOurs = (target: EventTarget | null) =>
   target === document.body ||
   !!target.closest('[data-photo]');
 
+/** What takes the keys on a photo. */
+const pressOf = (id: string) =>
+  document.querySelector<HTMLElement>(
+    `[data-photo="${CSS.escape(id)}"] [data-photo-press]`,
+  );
+
 /** Home's keys on its photos (`LIBRARY_KEYS`), while Home shows. */
 export function useLibraryKeys(
   grid: RefObject<PhotoGridHandle | null>,
@@ -63,11 +68,7 @@ export function useLibraryKeys(
       grid.current?.show(index);
       // Drawn by now where it wasn't.
       requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLElement>(
-            `[data-photo="${CSS.escape(id)}"] [data-photo-press]`,
-          )
-          ?.focus({ preventScroll: true });
+        pressOf(id)?.focus({ preventScroll: true });
       });
     };
 
@@ -105,6 +106,10 @@ export function useLibraryKeys(
           sizeLibrary(Math.min(HEIGHTS.most, height * 1.2));
           return true;
       }
+      if (id === LIBRARY_KEYS.look.id) {
+        lookCloser();
+        return true;
+      }
       if (!ids.length) return false;
       switch (id) {
         case LIBRARY_KEYS.toggle.id: {
@@ -112,15 +117,6 @@ export function useLibraryKeys(
           if (at) togglePick(at);
           return true;
         }
-        case LIBRARY_KEYS.pick.id:
-          void flagPicked(ids, 'pick');
-          return true;
-        case LIBRARY_KEYS.reject.id:
-          void flagPicked(ids, 'reject');
-          return true;
-        case LIBRARY_KEYS.unflag.id:
-          void flagPicked(ids, null);
-          return true;
         case LIBRARY_KEYS.stack.id:
           if (ids.length > 1) void stackPicked(ids);
           return true;
@@ -134,18 +130,15 @@ export function useLibraryKeys(
           removePicked(ids, useStacksStore.getState().stacks ?? []);
           return true;
       }
-      const rating = RATING_KEYS.findIndex((each) => each.id === id);
-      if (rating >= 0) {
-        void ratePicked(ids, rating);
-        return true;
-      }
-      const label = LABEL_KEYS.find(({ command }) => command.id === id)?.label;
-      if (label) void labelPicked(ids, label);
-      return !!label;
+      const mark = markOf(id);
+      if (mark) void markPhotos(ids, mark);
+      return !!mark;
     };
 
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
+      // Those looked at large have the keys.
+      if (useLook.getState().set) return;
       const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
       const inDialog =
         event.target instanceof Element &&
@@ -159,6 +152,23 @@ export function useLibraryKeys(
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [grid, height]);
+
+  // Back from looking at them large: at the one looked at last.
+  useEffect(
+    () =>
+      useLook.subscribe(({ set }, before) => {
+        if (set || !before.set) return;
+        const { at } = before.set;
+        goTo(at);
+        const index = showing.ids.indexOf(at);
+        if (index < 0) return;
+        grid.current?.show(index);
+        requestAnimationFrame(() =>
+          pressOf(at)?.focus({ preventScroll: true }),
+        );
+      }),
+    [grid],
+  );
 
   // The app menu's Select All.
   useEffect(() => handleSelectAllOnHome(() => pickAll(showing.ids)), []);

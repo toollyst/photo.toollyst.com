@@ -1,10 +1,26 @@
-import type { ColorLabel } from '@photo/doc';
-import { type KeyCommand, type KeyGroup, msg } from '@photo/editor';
+import type { ColorLabel, Flag } from '@photo/doc';
+import {
+  flagPhotos,
+  type KeyCommand,
+  type KeyGroup,
+  labelPhotos,
+  msg,
+  ratePhotos,
+  translate,
+  useWorksStore,
+} from '@photo/editor';
+import { toast } from '@photo/ui/components/toast';
 
 /*
  * The keys on Home's photos, Lightroom's: they answer there alone (`place`),
  * so the editor's tools keep the same letters.
  */
+
+/** What a person says of photos with one press. */
+export type PhotoMark =
+  | { flag: Flag | null }
+  | { rating: number }
+  | { label: ColorLabel };
 
 const key = (id: string, what: string, ...keys: string[]) =>
   ({
@@ -17,7 +33,8 @@ const key = (id: string, what: string, ...keys: string[]) =>
 export const LIBRARY_KEYS = {
   all: key('all', msg('Select all'), 'mod+a'),
   none: key('none', msg('Deselect'), 'mod+d', 'escape'),
-  toggle: key('toggle', msg('Select or not'), 'space'),
+  look: key('look', msg('Look closer'), 'space', 'e'),
+  toggle: key('toggle', msg('Select or not'), 'shift+space'),
   pick: key('pick', msg('Flag as a pick'), 'p'),
   reject: key('reject', msg('Flag as a reject'), 'x'),
   unflag: key('unflag', msg('Take the flag off'), 'u'),
@@ -47,6 +64,18 @@ export const LABEL_KEYS: { label: ColorLabel; command: KeyCommand }[] = [
   { label: 'blue', command: key('label-blue', msg('Blue label'), '9') },
 ];
 
+/** What a command marks photos with; null when it is no mark. */
+export function markOf(id: string | null): PhotoMark | null {
+  if (!id) return null;
+  if (id === LIBRARY_KEYS.pick.id) return { flag: 'pick' };
+  if (id === LIBRARY_KEYS.reject.id) return { flag: 'reject' };
+  if (id === LIBRARY_KEYS.unflag.id) return { flag: null };
+  const rating = RATING_KEYS.findIndex((each) => each.id === id);
+  if (rating >= 0) return { rating };
+  const label = LABEL_KEYS.find(({ command }) => command.id === id)?.label;
+  return label ? { label } : null;
+}
+
 /** They are listed in Settings › Keys as one group. */
 export const LIBRARY_KEY_GROUP: KeyGroup = {
   name: msg('Home'),
@@ -61,3 +90,27 @@ export const LIBRARY_KEY_GROUP: KeyGroup = {
     ...LABEL_KEYS.map(({ command }) => command),
   ],
 };
+
+/** Says when the device didn't keep what was said of a photo. */
+export const kept = (change: Promise<unknown>) =>
+  change.catch(() => {
+    toast.add({
+      type: 'error',
+      title: translate('Couldn’t save your work'),
+      description: translate('Try again.'),
+    });
+  });
+
+/** Marks photos: a flag, stars, or a label, which comes off when all of them have it. */
+export function markPhotos(ids: readonly string[], mark: PhotoMark) {
+  if ('flag' in mark) return kept(flagPhotos(ids, mark.flag));
+  if ('rating' in mark) return kept(ratePhotos(ids, mark.rating));
+  const of = new Set(ids);
+  // From all of them: one looked at may no longer be found by the filter.
+  const have = (useWorksStore.getState().works ?? []).filter((photo) =>
+    of.has(photo.id),
+  );
+  const { label } = mark;
+  const same = have.length > 0 && have.every((p) => p.info.label === label);
+  return kept(labelPhotos(ids, same ? null : label));
+}

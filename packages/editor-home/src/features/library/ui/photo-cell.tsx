@@ -21,7 +21,7 @@ import {
 import type { MouseEvent, PointerEvent } from 'react';
 import { memo, useRef } from 'react';
 
-import { LABELS, STAR_WORDS } from '../lib/words';
+import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
 import {
   expandPicked,
   openPicked,

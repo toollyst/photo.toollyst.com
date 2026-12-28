@@ -23,7 +23,9 @@ import {
 } from 'react';
 
 import { ImportButton } from '../../../features/import-photos';
-import { Library } from '../../../features/library';
+import { Library, openPicked } from '../../../features/library';
+import { PhotoLook } from '../../../features/look';
+import { useLook } from '../../../shared/model/look';
 import { KEY_LABEL } from './home-boot';
 import { HomeStyle } from './home-style';
 
@@ -98,6 +100,9 @@ export function HomeScreen({ content }: { content: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Photos looked at large are over all of it.
+  const isLooking = useLook((s) => s.set !== null);
+
   // Back from a photo: Home scrolled as it was, once.
   const [startAt, setStartAt] = useState(() => left ?? undefined);
   // The photos are all over what greets: it rests, its orb too, until they
@@ -126,13 +131,21 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-deep font-studio text-foreground">
       <HomeStyle />
-      <div className="absolute top-2 right-3 z-20 flex gap-0.5">
+      <PhotoLook onOpen={openPicked} />
+      <div
+        inert={isLooking}
+        className="absolute top-2 right-3 z-20 flex gap-0.5"
+      >
         <FeedbackButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
         <SettingsButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
       </div>
       <div
         ref={setScroller}
-        className="home-scroll min-h-0 flex-1 scrollbar-thin overflow-x-hidden overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent [container-type:size]"
+        inert={isLooking}
+        className={cn(
+          'home-scroll min-h-0 flex-1 scrollbar-thin overflow-x-hidden overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent [container-type:size]',
+          isLooking && 'invisible',
+        )}
       >
         <div className="home-intro top-0 flex h-[calc(100cqh-124px)] min-h-[22rem] flex-col items-center gap-5 px-4 pb-[72px]">
           <div

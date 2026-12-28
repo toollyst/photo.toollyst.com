@@ -498,6 +498,9 @@ importers:
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@photo/ui':
         specifier: workspace:*
         version: link:../ui

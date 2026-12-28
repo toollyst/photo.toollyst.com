@@ -1,7 +1,8 @@
 import { definePanel, msg } from '@photo/editor';
 import { HouseIcon } from 'lucide-react';
 
-import { LIBRARY_KEY_GROUP } from '../../features/library';
+import { LOOK_KEY_GROUP } from '../../features/look';
+import { LIBRARY_KEY_GROUP } from '../../shared/model/marks';
 import { HomeBoot } from './ui/home-boot';
 import { HomeDialogs } from './ui/home-dialogs';
 import { HomeScreen } from './ui/home-screen';
@@ -14,5 +15,5 @@ export const homePanel = definePanel({
   boot: HomeBoot,
   places: { home: HomeScreen },
   overlay: HomeDialogs,
-  keys: [LIBRARY_KEY_GROUP],
+  keys: [LIBRARY_KEY_GROUP, LOOK_KEY_GROUP],
 });

@@ -18,20 +18,23 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@photo/ui/components/dropdown-menu';
-
-import { LABELS, STAR_WORDS } from '../lib/words';
+import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
+import { askSearch } from '../../../shared/model/look';
+import {
+  LABEL_KEYS,
+  LIBRARY_KEYS,
+  markPhotos,
+  RATING_KEYS,
+} from '../../../shared/model/marks';
 import {
   expandPicked,
-  flagPicked,
-  labelPicked,
+  lookCloser,
   openPicked,
-  ratePicked,
   removePicked,
   showing,
   stackPicked,
   unstackPicked,
 } from '../model/actions';
-import { LABEL_KEYS, LIBRARY_KEYS, RATING_KEYS } from '../model/keys';
 import { pickAll } from '../model/library';
 
 const CONTEXT = {
@@ -84,6 +87,9 @@ export function PhotoMenuItems({
       <Item onClick={() => void openPicked(ids)}>
         {ids.length > 1 ? t('Open together') : t('Open')}
       </Item>
+      <Item onClick={() => lookCloser(ids)}>
+        {line(t('Look closer'), LIBRARY_KEYS.look.id)}
+      </Item>
       {kind === 'context' ? (
         <Item onClick={() => pickAll(ids)}>{t('Select')}</Item>
       ) : null}
@@ -92,7 +98,10 @@ export function PhotoMenuItems({
         <SubTrigger>{t('Stars')}</SubTrigger>
         <SubContent>
           {STAR_WORDS.map((word, rating) => (
-            <Item key={word} onClick={() => void ratePicked(ids, rating)}>
+            <Item
+              key={word}
+              onClick={() => void markPhotos(ids, { rating: rating })}
+            >
               {line(t(word), RATING_KEYS[rating].id)}
             </Item>
           ))}
@@ -101,13 +110,13 @@ export function PhotoMenuItems({
       <Sub>
         <SubTrigger>{t('Flag')}</SubTrigger>
         <SubContent>
-          <Item onClick={() => void flagPicked(ids, 'pick')}>
+          <Item onClick={() => void markPhotos(ids, { flag: 'pick' })}>
             {line(t('Pick'), LIBRARY_KEYS.pick.id)}
           </Item>
-          <Item onClick={() => void flagPicked(ids, 'reject')}>
+          <Item onClick={() => void markPhotos(ids, { flag: 'reject' })}>
             {line(t('Reject'), LIBRARY_KEYS.reject.id)}
           </Item>
-          <Item onClick={() => void flagPicked(ids, null)}>
+          <Item onClick={() => void markPhotos(ids, { flag: null })}>
             {line(t('No flag'), LIBRARY_KEYS.unflag.id)}
           </Item>
         </SubContent>
@@ -116,7 +125,10 @@ export function PhotoMenuItems({
         <SubTrigger>{t('Label')}</SubTrigger>
         <SubContent>
           {COLOR_LABELS.map((label) => (
-            <Item key={label} onClick={() => void labelPicked(ids, label)}>
+            <Item
+              key={label}
+              onClick={() => void markPhotos(ids, { label: label })}
+            >
               <span
                 aria-hidden
                 className={cn('size-2.5 rounded-full', LABELS[label].className)}
@@ -148,6 +160,11 @@ export function PhotoMenuItems({
             {line(t('Unstack'), LIBRARY_KEYS.unstack.id)}
           </Item>
         </>
+      ) : null}
+      {ids.length > 1 ? (
+        <Item onClick={() => askSearch(ids)}>
+          {line(t('Find photos to set aside'), '')}
+        </Item>
       ) : null}
       {ids.length > 1 || inStack.length ? <Separator /> : null}
       <Item onClick={() => removePicked(ids, stacks)}>

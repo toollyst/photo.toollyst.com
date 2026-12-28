@@ -1,19 +1,15 @@
-import type { ColorLabel, Flag } from '@photo/doc';
 import {
   expandPhotoStack,
-  flagPhotos,
-  labelPhotos,
   openWork,
   openWorks,
-  ratePhotos,
   removeFromRecent,
   stackPhotos,
-  translate,
   unstackPhotos,
 } from '@photo/editor';
-import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
+import { startLook } from '../../../shared/model/look';
+import { kept } from '../../../shared/model/marks';
 import { pickNone, useLibrary } from './library';
 import type { ShownPhoto } from './shown';
 
@@ -35,7 +31,9 @@ export const useOpening = create<{ id: string | null }>()(() => ({ id: null }));
 export async function openPicked(ids: readonly string[]) {
   if (!ids.length || useOpening.getState().id) return;
   // In the order they show, whichever was picked first.
-  const all = showing.ids.filter((id) => ids.includes(id));
+  const shown = showing.ids.filter((id) => ids.includes(id));
+  // One the filter no longer finds opens all the same.
+  const all = [...shown, ...ids.filter((id) => !shown.includes(id))];
   useOpening.setState({ id: all[0] });
   try {
     if (all.length > 1) await openWorks(all);
@@ -43,30 +41,6 @@ export async function openPicked(ids: readonly string[]) {
   } finally {
     useOpening.setState({ id: null });
   }
-}
-
-/** Says when the device didn't keep what was said of a photo. */
-const kept = (change: Promise<unknown>) =>
-  change.catch(() => {
-    toast.add({
-      type: 'error',
-      title: translate('Couldn’t save your work'),
-      description: translate('Try again.'),
-    });
-  });
-
-export const ratePicked = (ids: readonly string[], rating: number) =>
-  kept(ratePhotos(ids, rating));
-
-export const flagPicked = (ids: readonly string[], flag: Flag | null) =>
-  kept(flagPhotos(ids, flag));
-
-/** Gives a label, or takes it off when all of them have it. */
-export function labelPicked(ids: readonly string[], label: ColorLabel | null) {
-  const of = new Set(ids);
-  const have = showing.list.filter((photo) => of.has(photo.id));
-  const same = have.length > 0 && have.every((p) => p.info.label === label);
-  return kept(labelPhotos(ids, same ? null : label));
 }
 
 /** The stacks these photos are in. */
@@ -110,4 +84,11 @@ export function removePicked(
   }
   removeFromRecent([...all]);
   if (ids.some((id) => useLibrary.getState().picked.has(id))) pickNone();
+}
+
+/** Looks at photos large: those picked, or from the one the keys are on. */
+export function lookCloser(ids: readonly string[] = []) {
+  const { picked, at } = useLibrary.getState();
+  if (ids.length) startLook(showing.ids, ids, ids[0]);
+  else startLook(showing.ids, [...picked], at);
 }

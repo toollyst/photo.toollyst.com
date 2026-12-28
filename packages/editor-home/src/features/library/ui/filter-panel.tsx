@@ -16,7 +16,7 @@ import {
 import { CheckIcon, FlagIcon, FlagOffIcon, StarIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
-import { LABELS, STAR_WORDS } from '../lib/words';
+import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
 import {
   clearFilter,
   filterLibrary,

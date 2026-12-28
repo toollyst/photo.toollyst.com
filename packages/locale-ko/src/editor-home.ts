@@ -224,4 +224,54 @@ export const editorHome: Messages = {
   'Something of what you removed is still here':
     '지운 것의 일부가 아직 남아 있습니다',
   'Your files stay where they are.': '파일은 제자리에 그대로 있습니다.',
+  // Looking at them large.
+  'Find photos to set aside': '빼도 될 사진 찾기',
+  'Eyes closed': '눈 감음',
+  'Out of focus': '초점 흐림',
+  'Back to all photos': '모든 사진으로',
+  'Open in the editor': '편집기에서 열기',
+  'Whole or 100%': '전체 또는 100%',
+  Closer: '더 가까이',
+  Farther: '더 멀리',
+  'Compare with the next': '다음 사진과 비교',
+  'Next in its place': '이 자리에 다음 사진',
+  'Previous in its place': '이 자리에 이전 사진',
+  'Compare without it': '비교에서 빼기',
+  'Next face': '다음 얼굴',
+  'Show faces': '얼굴 보기',
+  'Looking at photos': '사진 크게 보기',
+  'Looking closer': '크게 보기',
+  'Previous or next photo': '이전·다음 사진',
+  'Looking through the photos…': '사진을 살펴보는 중…',
+  'The photos couldn’t be looked through': '사진을 살펴보지 못했습니다',
+  '{count} couldn’t be read.': '{count}장은 읽지 못했습니다.',
+  'Nothing stood out in {count} photos':
+    '사진 {count}장에서 뺄 만한 것이 없습니다',
+  '1 photo may be set aside': '빼도 될 사진 1장',
+  '{count} photos may be set aside': '빼도 될 사진 {count}장',
+  'Nothing is marked. Look at each and decide.':
+    '아직 아무 표시도 하지 않았습니다. 한 장씩 보고 정하세요.',
+  'Look at them': '보기',
+  'How close': '배율',
+  'Finding faces needs a model on this device: {size}.':
+    '얼굴을 찾으려면 이 기기에 모델이 필요합니다: {size}.',
+  'No faces in this photo.': '이 사진에는 얼굴이 없습니다.',
+  'This photo couldn’t be looked through.': '이 사진은 살펴보지 못했습니다.',
+  'Next once marked': '표시하면 다음으로',
+  'The photo isn’t where it was. This is its small picture.':
+    '사진이 있던 자리에 없습니다. 작은 그림으로 보여 줍니다.',
+  'Open it to allow reading it. This is its small picture.':
+    '열면 읽기를 허용할 수 있습니다. 작은 그림으로 보여 줍니다.',
+  'It couldn’t be read. This is its small picture.':
+    '읽지 못했습니다. 작은 그림으로 보여 줍니다.',
+  'All of them': '모든 사진',
+  'Reading it closely…': '가까이 볼 그림을 읽는 중…',
+  'Show it whole': '전체 보기',
+  'Look at 100%': '100%로 보기',
+  'Reject all {count}': '{count}장 모두 제외',
+  '{name}, {number} of {total}': '{name}, {total}장 중 {number}번째',
+  'Read on this device. You look at what is found, and nothing is marked until you do.':
+    '이 기기에서만 읽습니다. 찾은 것은 직접 보고 정하며, 그 전에는 아무 표시도 하지 않습니다.',
+  'Look through 1 photo': '사진 1장 살펴보기',
+  'Look through {count} photos': '사진 {count}장 살펴보기',
 };
