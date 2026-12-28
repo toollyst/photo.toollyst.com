@@ -216,7 +216,10 @@ async function importAll(
       const held: Found[] = [];
       const release = async (into: LutGroup) => {
         group = into;
-        for (const each of held.splice(0)) await put(each, undefined, into);
+        // Stopped meanwhile, the rest wait: they are let go of below.
+        while (held.length && !signal?.aborted) {
+          await put(held.shift() as Found, undefined, into);
+        }
       };
       let left = order.filter(mayBe).length;
       for (const [index, each] of order.entries()) {
@@ -235,7 +238,7 @@ async function importAll(
         if (found) {
           const same = await sameLut(found);
           if (same && !group) await release(same);
-          if (group) await put(found, same, group);
+          if (group && !held.length) await put(found, same, group);
           else held.push(found);
         }
         left -= 1;
@@ -246,6 +249,10 @@ async function importAll(
             .map(({ copy = 1 }) => copy);
           await release({ path, copy: Math.max(...copies) + 1 });
         }
+      }
+      if (held.length && !done.stopped) {
+        done.stopped = true;
+        done.loose.push(...held.flatMap(({ ref }) => ref ?? []));
       }
       if (done.stopped) break;
     }

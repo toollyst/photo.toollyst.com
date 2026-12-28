@@ -107,10 +107,18 @@ export {
 // Works: what was done to each photo, kept without the photo (Home's Recent).
 export {
   editedText,
+  loadKeywordList,
+  loadPeople,
+  loadStacks,
   loadWorks,
+  useKeywordListStore,
+  usePeopleStore,
+  useStacksStore,
   useWorksStore,
+  useWorkThumb,
   type Work,
   whenText,
+  worksKept,
 } from './entities/work';
 export {
   actionFromHistory,
@@ -190,6 +198,7 @@ export {
   forgetBoxes,
   getThing,
   type HeldMask,
+  handleSelectAllOnHome,
   handOnEdge,
   holdMask,
   invertMask,
@@ -445,6 +454,7 @@ export {
   openSvg,
   openVideo,
   openWork,
+  openWorks,
   PHOTO_EXTENSIONS,
   PickAgainDialog,
   type PsdOpened,
@@ -625,6 +635,7 @@ export {
   readForCulling,
   removeCollection,
   removeDevelopPreset,
+  removeFromRecent,
   removeFromStack,
   removeLibraryKeyword,
   removeMetadataPreset,
@@ -635,8 +646,11 @@ export {
   stackedPhotos,
   stackPhotos,
   syncWorkSettings,
+  tidyTakenWorks,
+  turnRecent,
   unstackPhotos,
   virtualCopy,
+  worksSpace,
 } from './features/works';
 // The shell and its panels.
 export {
@@ -665,6 +679,7 @@ export {
   formatKey,
   type KeyCommand,
   type KeyGroup,
+  type KeyPlace,
   type KeyRow,
   keyCommand,
   keyLabel,
@@ -785,10 +800,18 @@ export {
   useFeatures,
 } from './widgets/features';
 export {
+  closeImport,
+  duplicateFinder,
+  type FileLook,
   type ImportOptions,
   type ImportResult,
   importFolder,
+  importFromFiles,
+  importFromFolder,
   importPhotos,
+  Looker,
+  runImport,
+  useImportAsk,
 } from './widgets/import-photos';
 export {
   addLutFiles,

@@ -40,6 +40,7 @@ import {
 } from '../../../entities/photo';
 import {
   changeKeptCollections,
+  infoKept,
   loadCollections,
   loadKeywordList,
   loadPeople,
@@ -50,14 +51,18 @@ import {
   readWorkDocument,
   readWorkRecordOf,
   readWorkSnapshots,
+  readWorksAgain,
   readWorkThumb,
+  showInfo,
   useWorksStore,
   type Work,
   type WorkRecord,
+  workFileSize,
   worksKept,
   writeWork,
   writeWorkAnswer,
 } from '../../../entities/work';
+import { eachOf } from '../../../shared/lib/each-of';
 import { factsOf, rewriteWork } from './sync';
 
 /*
@@ -148,6 +153,9 @@ export async function findPhotos(filter: PhotoFilter): Promise<LibraryPhoto[]> {
   return filterItems(await libraryPhotos(), filter, Date.now());
 }
 
+/** How many works are written at once. */
+const AT_ONCE = 16;
+
 /**
  * Changes what is said about photos (open or kept): stars, flag, label,
  * keywords, title, caption, creator, copyright. Not an edit of the photo:
@@ -160,23 +168,34 @@ export async function changePhotoInfo(
 ): Promise<{ changed: string[]; missing: string[] }> {
   const changed: string[] = [];
   const missing: string[] = [];
-  for (const id of new Set(ids)) {
-    const onOpen = () => {
-      const photo = usePhotoStore.getState().photos[id];
-      if (photo) setPhotoInfo(id, changeInfo(photo.info ?? NO_INFO, change));
-    };
-    if (usePhotoStore.getState().photos[id]) {
-      onOpen();
-      changed.push(id);
-      continue;
-    }
-    // In the work's turn: when it is opening, the open photo gets it.
-    const did = await rewriteWork(
-      id,
-      (before) => ({ ...before, info: changeInfo(before.info, change) }),
-      onOpen,
-    );
-    (did ? changed : missing).push(id);
+  const asked = new Set(ids);
+  // Seen at once; each is kept as it is written.
+  showInfo(asked, (info) => changeInfo(info, change));
+  try {
+    await eachOf(asked, AT_ONCE, async (id) => {
+      const onOpen = () => {
+        const photo = usePhotoStore.getState().photos[id];
+        if (photo) setPhotoInfo(id, changeInfo(photo.info ?? NO_INFO, change));
+      };
+      if (usePhotoStore.getState().photos[id]) {
+        onOpen();
+        changed.push(id);
+        return;
+      }
+      // In the work's turn: when it is opening, the open photo gets it.
+      const did = await rewriteWork(
+        id,
+        (before) => ({ ...before, info: changeInfo(before.info, change) }),
+        onOpen,
+      );
+      (did ? changed : missing).push(id);
+    });
+  } catch (error) {
+    // What wasn't kept isn't shown as if it were.
+    void readWorksAgain().catch(() => {});
+    throw error;
+  } finally {
+    infoKept(asked);
   }
   return { changed, missing };
 }
@@ -260,6 +279,23 @@ export async function photoMetadata(id: string): Promise<{
   return record
     ? { name: record.name, info: record.info, file: record.file }
     : null;
+}
+
+/**
+ * Bytes each work takes on this device beside its settings, by id: the
+ * pixels no file has and what models answered. Those that take none are
+ * left out.
+ */
+export async function worksSpace(): Promise<Map<string, number>> {
+  const space = new Map<string, number>();
+  await eachOf(await loadWorks(), 64, async ({ id, keeps }) => {
+    let bytes = 0;
+    for (const path of keeps) {
+      bytes += await workFileSize(id, path).catch(() => 0);
+    }
+    if (bytes) space.set(id, bytes);
+  });
+  return space;
 }
 
 // Collections.

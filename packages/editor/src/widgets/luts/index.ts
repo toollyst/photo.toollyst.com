@@ -1,4 +1,3 @@
-export { sayDroppedFolder } from './model/folder';
 export {
   addLutFiles,
   addLutFolder,

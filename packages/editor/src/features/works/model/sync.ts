@@ -43,6 +43,7 @@ import {
   type WorkSource,
   workAssets,
   workRefs,
+  worksBusy,
   worksKept,
   workThumbnail,
   writeWork,
@@ -221,31 +222,46 @@ async function sourceOf(
   );
 }
 
+/** How a work is saved that no photo is open of (`keepNewWork`). */
+type NewWork = {
+  /** `output` is its thumbnail already. */
+  small?: boolean;
+  /** Puts it in Recent's list; `putWork` when not given. */
+  put?: (record: WorkRecord, thumb?: Blob) => void;
+  /** Its photo was looked at, never opened. */
+  unopened?: boolean;
+};
+
 async function saveWork(
   photo: Photo,
   output: Pick<ImageAsset, 'blob' | 'width' | 'height'>,
   origin: PhotoOrigin | null,
   answers = answersOf(photo),
+  { small = false, put = putWork, unopened = false }: NewWork = {},
 ) {
   const last: Written | undefined =
     written.get(photo.id) ??
-    (await readWorkRecordOf(photo.id).then((record) =>
-      record
-        ? {
-            record,
-            updatedAt: record.updatedAt,
-            name: record.name,
-            selection: '',
-            thumbOf: null,
-          }
-        : undefined,
+    // One that comes in now has nothing kept yet.
+    (await (unopened ? Promise.resolve(null) : readWorkRecordOf(photo.id)).then(
+      (record) =>
+        record
+          ? {
+              record,
+              updatedAt: record.updatedAt,
+              name: record.name,
+              selection: '',
+              thumbOf: null,
+            }
+          : undefined,
     ));
   const before = last?.record ?? null;
   const source = await sourceOf(photo, origin, before);
 
-  let thumb: Awaited<ReturnType<typeof workThumbnail>> | null = null;
+  let thumb: Pick<ImageAsset, 'blob' | 'width' | 'height'> | null = null;
   if (last?.thumbOf !== output.blob || !before?.thumb) {
-    thumb = await workThumbnail(output.blob, output).catch(() => null);
+    thumb = small
+      ? output
+      : await workThumbnail(output.blob, output).catch(() => null);
   }
 
   const kept = before?.assets ?? [];
@@ -299,6 +315,7 @@ async function saveWork(
     file,
     ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
     ...(photo.otherSince ? { otherSince: photo.otherSince } : {}),
+    ...(unopened ? { unopened } : {}),
     ...keptAnswers(photo, answers, before),
   };
   await writeWork({
@@ -329,7 +346,7 @@ async function saveWork(
     thumbOf: thumb ? output.blob : (last?.thumbOf ?? null),
     snapshots: photo.snapshots ?? last?.snapshots,
   });
-  putWork(record, thumb?.blob);
+  put(record, thumb?.blob);
   if (record.answers) {
     keepAnswers(photo.id, {
       record: () =>
@@ -556,19 +573,25 @@ export function startWorkSync(): () => void {
 }
 
 /**
- * Keeps the work of a photo never opened here (Lightroom's Import): its
- * document and what is said of it, where `file` is, and a thumbnail of
- * `picture` (how it looks). The photo isn't the store's; its caller lets
- * it go after.
+ * Keeps the work of a photo never opened here (an import): its document and
+ * what is said of it, where `file` is, and `thumb` (how it looks). The
+ * photo is none of the store's: `source` need only say how large it is.
  */
 export function keepNewWork(
   photo: Photo,
   file: File,
-  picture: Pick<ImageAsset, 'blob' | 'width' | 'height'>,
+  thumb: Pick<ImageAsset, 'blob' | 'width' | 'height'>,
+  put?: NewWork['put'],
 ): Promise<void> {
-  return inTurn(photo.id, () =>
-    saveWork(photo, picture, { kind: 'file', file }),
-  );
+  return inTurn(photo.id, async () => {
+    await saveWork(photo, thumb, { kind: 'file', file }, undefined, {
+      small: true,
+      unopened: true,
+      put,
+    });
+    // Thousands may come in: what they were written from isn't held.
+    if (!usePhotoStore.getState().photos[photo.id]) written.delete(photo.id);
+  });
 }
 
 /** Saves every open photo's work again now (works turned on). */
@@ -625,6 +648,8 @@ export async function worksWritten(within = 10_000): Promise<boolean> {
   const waiting = () =>
     Object.keys(usePhotoStore.getState().photos).some(workPending) ||
     closed.size > 0 ||
+    // What was said of a photo on Home, an import's last.
+    worksBusy() ||
     answersPending();
   while (waiting()) {
     if (Date.now() >= until) return false;

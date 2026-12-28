@@ -61,19 +61,22 @@ async function openLuts(files: File[]) {
   if (files.length) await lutHandler?.(files);
 }
 
-let folderHandler: (() => boolean) | null = null;
+let manyHandler: ((files: File[]) => void) | null = null;
 
 /**
- * What a folder dropped does, set by the workspace: it says how a folder is
- * put in where one can be, and whether it did. Returns a function that
- * stops handling them.
+ * What a folder, or more photos than anyone opens at once, does, set by the
+ * workspace: the photos are looked over and brought in, none opened.
+ * Returns a function that stops handling them.
  */
-export function handleDroppedFolders(handler: () => boolean) {
-  folderHandler = handler;
+export function handleManyPhotos(handler: (files: File[]) => void) {
+  manyHandler = handler;
   return () => {
-    if (folderHandler === handler) folderHandler = null;
+    if (manyHandler === handler) manyHandler = null;
   };
 }
+
+/** Dropped together, more photos than this are brought in rather than each opened. */
+const MANY = 30;
 
 let swatchHandler: ((swatches: SwatchEntry[]) => number) | null = null;
 
@@ -442,15 +445,36 @@ export async function openPhotosFromPicker(): Promise<string[]> {
 
 /**
  * Opens the files of a drop. Call it in the drop event: the device hands
- * out what finds them again (a browser's file handles) only then.
+ * out what finds them again (a browser's file handles) only then. What is
+ * in a folder, and its subfolders, is brought in: its photos to look over,
+ * its LUTs among those kept.
  */
-export function openDroppedFiles(transfer: DataTransfer): Promise<string[]> {
-  const folder = [...transfer.items].some(
-    (item) => item.webkitGetAsEntry?.()?.isDirectory,
-  );
-  if (folder && folderHandler?.()) return Promise.resolve([]);
-  return photoSources()
+export async function openDroppedFiles(
+  transfer: DataTransfer,
+): Promise<string[]> {
+  const loose = [...transfer.files];
+  const files = await photoSources()
     .dropped(transfer)
-    .catch(() => [...transfer.files])
-    .then(openPhotoFiles);
+    .catch(() => loose);
+  const inFolders = files.filter((file) => file.webkitRelativePath);
+  const photos = files.filter(isPhotoFile);
+  if (!manyHandler || (!inFolders.length && photos.length <= MANY)) {
+    return openPhotoFiles(files);
+  }
+  if (photos.length) manyHandler(photos);
+  const luts = files.filter(isLutFile);
+  await openLuts(luts);
+  if (!photos.length && !luts.length && inFolders.length === files.length) {
+    toast.add({
+      type: 'info',
+      title: translate('Nothing in this folder opens here'),
+      description: translate('Photos and .cube LUTs come in from a folder.'),
+    });
+  }
+  // What else was dropped beside the folder opens as it always does.
+  const others = files.filter(
+    (file) =>
+      !file.webkitRelativePath && !isPhotoFile(file) && !isLutFile(file),
+  );
+  return others.length ? openPhotoFiles(others) : [];
 }

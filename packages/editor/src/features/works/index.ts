@@ -34,10 +34,14 @@ export {
   renameCollection,
   setSmartCollection,
   virtualCopy,
+  worksSpace,
 } from './model/library';
 export {
   forgetWork,
+  forgetWorks,
+  removeFromRecent,
   setWorksKept,
+  tidyTakenWorks,
   turnRecent,
 } from './model/manage';
 export {

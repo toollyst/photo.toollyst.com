@@ -70,6 +70,12 @@ export type WorkRecord = {
   linked: Record<string, AssetLink>;
   /** Anything is done to it: its document has layers. */
   edited: boolean;
+  /**
+   * It came in without its photo being opened (an import): `width` and
+   * `height` are about its own, as a camera RAW's picture of itself says.
+   * Gone once it opens.
+   */
+  unopened?: true;
   /** What the person says about it: stars, flag, label, keywords, title … */
   info: PhotoInfo;
   /** What its file says about itself (camera, date, place), read once; null when unread. */
@@ -106,10 +112,17 @@ export type Work = {
   /** Its picture's shape: the thumbnail's, else the photo's. */
   width: number;
   height: number;
-  /** The thumbnail, ready to show; null when there is none yet. */
-  thumbUrl: string | null;
+  /**
+   * Which picture its thumbnail is, for `useWorkThumb` to show: another once
+   * it is made anew; null when there is none yet.
+   */
+  picture: number | null;
   source: WorkSource;
   edited: boolean;
   info: PhotoInfo;
   file: FileMetadata | null;
+  /** Every reference it holds to the person's files. */
+  refs: readonly string[];
+  /** The files of its own it keeps beside its settings: pixels, what models answered. */
+  keeps: readonly string[];
 };

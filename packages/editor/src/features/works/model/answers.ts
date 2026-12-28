@@ -5,7 +5,7 @@ import { toast } from '@photo/ui/components/toast';
 import { roomForFiles, SMALL_FILE } from '../../../entities/photo';
 import {
   hasWorkAnswer,
-  listWorkRecords,
+  loadWorks,
   removeWorkAnswer,
   removeWorkFiles,
   type WorkRecord,
@@ -14,6 +14,7 @@ import {
 } from '../../../entities/work';
 import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
+import { eachOf } from '../../../shared/lib/each-of';
 import { shortenMiddle } from '../../../shared/lib/format';
 
 /*
@@ -128,13 +129,13 @@ function tellNoRoom(layers: readonly string[]) {
 
 /** Bytes what models answered takes on the device, for every work kept there: the files say. */
 export async function answersKeptSize(): Promise<number> {
-  const works = await listWorkRecords().catch(() => []);
-  const sizes = await Promise.all(
-    works.flatMap(({ id, answers }) =>
-      (answers?.files ?? []).map((key) =>
-        workAnswerSize(id, key).catch(() => 0),
-      ),
-    ),
-  );
-  return sizes.reduce((sum, size) => sum + size, 0);
+  const works = await loadWorks().catch(() => []);
+  let bytes = 0;
+  await eachOf(works, 64, async ({ id, keeps }) => {
+    for (const path of keeps) {
+      if (!path.startsWith('answers/')) continue;
+      bytes += await workAnswerSize(id, path.slice(8)).catch(() => 0);
+    }
+  });
+  return bytes;
 }

@@ -40,5 +40,18 @@ export function selectAllHere() {
     return;
   }
   const { activeId } = usePhotoStore.getState();
-  if (activeId && !behindModal()) selectEverything(activeId);
+  if (behindModal()) return;
+  if (activeId) selectEverything(activeId);
+  else onHome?.();
+}
+
+/** What Select All does while no photo is open: Home's photos. */
+let onHome: (() => void) | null = null;
+
+/** Sets it; returns a function that stops it. */
+export function handleSelectAllOnHome(handler: () => void) {
+  onHome = handler;
+  return () => {
+    if (onHome === handler) onHome = null;
+  };
 }

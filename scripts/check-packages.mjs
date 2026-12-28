@@ -69,7 +69,7 @@ export const ALLOWED = {
     'ui-fields',
     'config',
   ],
-  'editor-home': ['editor', 'ui', 'ui-fields', 'ui-scene', 'config'],
+  'editor-home': ['editor', 'doc', 'ui', 'ui-fields', 'ui-scene', 'config'],
   'editor-beginner': [
     'editor',
     'engine',

@@ -403,13 +403,26 @@ export const editorShell: Messages = {
   'Couldn’t keep the LUTs': 'LUT를 넣지 못했습니다',
   'There are no LUTs in this folder': '이 폴더에는 LUT가 없습니다',
   'A LUT is a .cube file.': 'LUT는 .cube 파일입니다.',
-  'Add a folder with its button': '폴더는 단추로 넣으세요',
-  'Press Add folder over the LUTs and pick it there: its subfolders come in as groups.':
-    'LUT 위의 폴더 넣기를 눌러 고르세요. 하위 폴더가 묶음으로 들어옵니다.',
   '{name} was taken off the list': '{name} LUT를 목록에서 뺐습니다',
   '{count} LUTs were taken off the list': 'LUT {count}개를 목록에서 뺐습니다',
   'The files stay where they are, and photos keep their colors.':
     '파일은 그대로 있고, 쓴 사진의 색도 그대로입니다.',
   'The LUT on this photo is locked': '이 사진의 LUT가 잠겨 있습니다',
   'Unlock its layer to change it.': '바꾸려면 그 레이어의 잠금을 푸세요.',
+
+  // An import, and what a folder dropped has.
+  'Nothing in this folder opens here': '이 폴더에는 열 수 있는 것이 없습니다',
+  'Photos and .cube LUTs come in from a folder.':
+    '폴더에서는 사진과 .cube LUT를 가져옵니다.',
+  '1 photo imported': '사진 1장을 가져왔습니다',
+  '{count} photos imported': '사진 {count}장을 가져왔습니다',
+  '1 was here already.': '1장은 이미 있었습니다.',
+  '{count} were here already.': '{count}장은 이미 있었습니다.',
+  'Couldn’t import the photos': '사진을 가져오지 못했습니다',
+  'Couldn’t read {names}.': '읽지 못한 파일: {names}.',
+  'Importing photos…': '사진을 가져오는 중…',
+  'No photos were imported': '가져온 사진이 없습니다',
+  'The rest did not come in.': '나머지는 가져오지 않았습니다.',
+  '{device} may be out of space. The rest did not come in.':
+    '{device}의 공간이 부족한 것 같습니다. 나머지는 가져오지 않았습니다.',
 };

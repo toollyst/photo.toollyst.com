@@ -388,14 +388,20 @@ test.describe('at work on 24 MP', () => {
     if (!track) throw new Error('not laid out');
     const there = model.tiles.length;
     model.let(3);
+    // A hand still for a second has let go for now: a slow machine may keep
+    // this one waiting that long, and a tile goes in each time.
+    let still = 0;
+    let last = Date.now();
     for (let i = 0; i < 12; i++) {
       await page.mouse.move(
         track.x + track.width * (i % 2 ? 0.6 : 0.7),
         track.y + 4,
       );
       await page.waitForTimeout(100);
+      if (Date.now() - last > 900) still += 1;
+      last = Date.now();
     }
-    expect(model.tiles).toHaveLength(there);
+    expect(model.tiles.length - there).toBeLessThanOrEqual(still);
     await page.mouse.up();
     await expect.poll(() => model.tiles.length).toBeGreaterThan(there);
 

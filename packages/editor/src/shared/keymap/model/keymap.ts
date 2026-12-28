@@ -17,7 +17,7 @@ import {
 } from '../lib/binding';
 import { AREA_KEYS } from './area-keys';
 import { PHOTO_KEYS } from './photo-keys';
-import type { KeyGroup, KeyRow } from './types';
+import type { KeyGroup, KeyPlace, KeyRow } from './types';
 
 // The keymap: every key the studio answers, from one place. The rows come
 // from the panels' definitions (`keys`) and the photo's own; the person's
@@ -100,19 +100,22 @@ export function bindingsOf(row: KeyRow): readonly string[] {
   return useKeymap.getState().changed[row.id] ?? row.keys;
 }
 
-/** The commands with their bindings now, as a press is resolved. */
-const bound = (): Bound[] =>
+/** The commands of a place with their bindings now, as a press is resolved. */
+const bound = (place?: KeyPlace): Bound[] =>
   keyRows().flatMap((row) =>
-    row.id === undefined ? [] : [{ id: row.id, keys: row.keys }],
+    row.id === undefined || row.place !== place
+      ? []
+      : [{ id: row.id, keys: row.keys }],
   );
 
 /**
  * The command a key press asks for, among every key the studio answers;
  * null when none. A handler acts when it is one of its own:
- * `keyCommand(event) === PHOTO_KEYS.undo.id`.
+ * `keyCommand(event) === PHOTO_KEYS.undo.id`. `place`: only the keys of
+ * that place.
  */
-export const keyCommand = (press: KeyPress): string | null =>
-  commandFor(bound(), press);
+export const keyCommand = (press: KeyPress, place?: KeyPlace): string | null =>
+  commandFor(bound(place), press);
 
 /** Whether a key coming up lets go of a held command (Space for the hand). */
 export function keyReleases(press: KeyPress, id: string): boolean {
@@ -146,9 +149,19 @@ export function useKeyLabels(): (id: string) => string | undefined {
   return (id) => labelOf({ changed, apple }, id);
 }
 
-/** The row that has `binding` now, other than `except`; null when it is free. */
-export const keyHolder = (binding: string, except?: string): KeyRow | null =>
-  holderOf(keyRows(), binding, except);
+/**
+ * The row that has `binding` now, other than `except`, where that one
+ * answers; null when it is free there.
+ */
+export function keyHolder(binding: string, except?: string): KeyRow | null {
+  const rows = keyRows();
+  const place = rows.find((row) => except && row.id === except)?.place;
+  return holderOf(
+    rows.filter((row) => row.place === place),
+    binding,
+    except,
+  );
+}
 
 function keep(changed: Readonly<Record<string, readonly string[]>>) {
   useKeymap.setState({ changed });

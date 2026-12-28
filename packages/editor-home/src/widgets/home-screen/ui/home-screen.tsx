@@ -1,39 +1,19 @@
 'use client';
 
 import {
+  cn,
   FeedbackButton,
-  forgetWork,
   isTypingTarget,
   keyCommand,
-  loadWorks,
   openNewCanvas,
   openPhotosFromPicker,
-  openWork,
   PHOTO_KEYS,
   Place,
   placeFilled,
   SettingsButton,
-  shortenMiddle,
-  translate,
   useKeyLabels,
   useT,
-  useWorksStore,
-  type Work,
-  whenText,
 } from '@photo/editor';
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from '@photo/ui/components/context-menu';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '@photo/ui/components/empty';
-import { toast } from '@photo/ui/components/toast';
 import {
   type ReactNode,
   useEffect,
@@ -42,46 +22,16 @@ import {
   useState,
 } from 'react';
 
+import { ImportButton } from '../../../features/import-photos';
+import { Library } from '../../../features/library';
 import { KEY_LABEL } from './home-boot';
-import { HomeCard } from './home-card';
 import { HomeStyle } from './home-style';
-import { Masonry } from './masonry';
 
 /** Where Home was scrolled when a photo took its place: Home again starts there. */
 let left: number | null = null;
 
-/**
- * Takes a work off Recent, and says that it did (and when something it
- * left on the device stayed), or why it couldn't.
- */
-async function removeFromRecent(work: Work) {
-  const name = shortenMiddle(work.name);
-  let whole: boolean;
-  try {
-    whole = await forgetWork(work.id);
-  } catch {
-    toast.add({
-      type: 'error',
-      title: translate('Couldn’t remove {name} from Recent', { name }),
-      description: translate('Try again.'),
-    });
-    return;
-  }
-  toast.add(
-    whole
-      ? {
-          type: 'success',
-          title: translate('Removed {name} from Recent', { name }),
-        }
-      : {
-          type: 'warning',
-          title: translate('Removed {name} from Recent', { name }),
-          description: translate(
-            'A collection or this device’s link to its file may still mention it.',
-          ),
-        },
-  );
-}
+/** How far past the screen the photos are before what greets rests, in px. */
+const COVERED = 200;
 
 /** One of the two ways in that need no AI: a word and its key. */
 function WayIn({
@@ -118,23 +68,15 @@ function WayIn({
 /**
  * Home (designs 01, 01b, 18): the hero's place at the top (the orb on
  * desktop, the site's heading on the web), the two ways in that need no AI
- * (Open a photo ⌘O, New canvas ⌘N), then Recent in a masonry, then the
- * route's own `content`. Scrolling fades the words away and the cards rise
+ * (Open a photo ⌘O, New canvas ⌘N), then every photo kept (`Library`), then
+ * the route's own `content`. Scrolling fades the words away and the cards rise
  * over where they were.
  */
 export function HomeScreen({ content }: { content: ReactNode }) {
   const t = useT();
   const keyOf = useKeyLabels();
-  const works = useWorksStore((s) => s.works);
-  const [opening, setOpening] = useState<string | null>(null);
   // In state, not a ref: the grid measures itself against it once it is there.
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-
-  // The works kept on this device, read the first time: saves and removals
-  // keep the list in step from then on.
-  useEffect(() => {
-    void loadWorks();
-  }, []);
 
   // Open a photo and New canvas (⌘O, ⌘N by default), while Home shows.
   useEffect(() => {
@@ -156,20 +98,20 @@ export function HomeScreen({ content }: { content: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const open = async (id: string, how: () => unknown) => {
-    if (opening) return;
-    setOpening(id);
-    try {
-      await how();
-    } finally {
-      setOpening(null);
-    }
-  };
-
-  const loading = works === null;
-
   // Back from a photo: Home scrolled as it was, once.
   const [startAt, setStartAt] = useState(() => left ?? undefined);
+  // The photos are all over what greets: it rests, its orb too, until they
+  // are nearly past it again.
+  const [isCovered, setIsCovered] = useState(false);
+  useEffect(() => {
+    if (!scroller) return;
+    const look = () =>
+      setIsCovered(scroller.scrollTop > scroller.clientHeight + COVERED);
+    look();
+    scroller.addEventListener('scroll', look, { passive: true });
+    return () => scroller.removeEventListener('scroll', look);
+  }, [scroller]);
+
   const shown = useRef(scroller);
   useLayoutEffect(() => {
     shown.current = scroller;
@@ -179,61 +121,6 @@ export function HomeScreen({ content }: { content: ReactNode }) {
       left = shown.current?.scrollTop ?? null;
     },
     [],
-  );
-
-  const workCard = (work: Work) => {
-    const when = whenText(work.updatedAt, t);
-    const caption = work.editedBy
-      ? t('Edited with {agent} · {when}', { agent: work.editedBy, when })
-      : when;
-    return (
-      <ContextMenu>
-        <ContextMenuTrigger className="size-full">
-          <HomeCard
-            picture={work.thumbUrl}
-            name={work.name}
-            caption={caption}
-            label={t('{name}, {when}', { name: work.name, when: caption })}
-            busy={opening === work.id}
-            onClick={() => void open(work.id, () => openWork(work.id))}
-          />
-        </ContextMenuTrigger>
-        <ContextMenuContent>
-          <ContextMenuItem onClick={() => void removeFromRecent(work)}>
-            {t('Remove from Recent')}
-          </ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenu>
-    );
-  };
-
-  const grid = loading ? null : works.length ? (
-    <Masonry
-      items={works}
-      keyOf={(work) => work.id}
-      aspectOf={(work) => work.width / work.height}
-      scroller={scroller}
-      startAt={startAt}
-      onStarted={() => setStartAt(undefined)}
-      label={t('Recent')}
-    >
-      {workCard}
-    </Masonry>
-  ) : (
-    <Empty className="border border-dashed border-border">
-      <EmptyHeader>
-        <EmptyTitle>{t('Nothing here yet')}</EmptyTitle>
-        <EmptyDescription>
-          {t('Open a photo or start a new canvas above.')}
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
-
-  const count = (n: number | undefined) => (
-    <span className="inline-block min-w-[2ch] font-mono text-2xs text-faint">
-      {n ?? ''}
-    </span>
   );
 
   return (
@@ -248,7 +135,12 @@ export function HomeScreen({ content }: { content: ReactNode }) {
         className="home-scroll min-h-0 flex-1 scrollbar-thin overflow-x-hidden overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent [container-type:size]"
       >
         <div className="home-intro top-0 flex h-[calc(100cqh-124px)] min-h-[22rem] flex-col items-center gap-5 px-4 pb-[72px]">
-          <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-end">
+          <div
+            className={cn(
+              'relative flex min-h-0 w-full flex-1 flex-col items-center justify-end',
+              isCovered && '*:hidden',
+            )}
+          >
             {placeFilled('home-hero') ? (
               <Place name="home-hero" />
             ) : (
@@ -273,16 +165,14 @@ export function HomeScreen({ content }: { content: ReactNode }) {
           </div>
         </div>
 
-        <div className="relative z-10 px-4 pb-16 sm:px-16">
-          <div className="flex min-h-8 flex-wrap items-center gap-x-[18px] gap-y-1">
-            {loading ? null : (
-              <h2 className="m-0 flex items-baseline gap-[7px] text-md font-normal whitespace-nowrap">
-                {t('Recent')}
-                {count(works.length)}
-              </h2>
-            )}
-          </div>
-          <div className="mt-4">{grid}</div>
+        <div className="relative z-10 px-4 pb-16 sm:px-8">
+          <Library
+            scroller={scroller}
+            startAt={startAt}
+            onStarted={() => setStartAt(undefined)}
+          >
+            <ImportButton />
+          </Library>
         </div>
 
         {content ? (

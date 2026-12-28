@@ -267,6 +267,37 @@ describe('a file put in again', () => {
 });
 
 describe('stopping', () => {
+  it('while a folder told apart from the one there goes in, puts no more in', async () => {
+    const files = (of: string) =>
+      Object.fromEntries(
+        Array.from({ length: 6 }, (_, i) => [
+          `Film/${i + 1}.cube`,
+          `${of}${i}`,
+        ]),
+      );
+    await put(folder('/a/LUTs', files('a')));
+    // The same names with other colors: only the last read says it is another
+    // folder, and all of it goes in at once.
+    const stop = new AbortController();
+    let count = 0;
+    const set = kept.set.bind(kept);
+    kept.set = (path, data) => {
+      if (count === 6 && path.startsWith('luts/small/')) stop.abort();
+      return set(path, data);
+    };
+    const done = await put(folder('/b/LUTs', files('b')), {
+      signal: stop.signal,
+      onProgress: (read: number) => {
+        count = read;
+      },
+    });
+    expect(done.stopped).toBe(true);
+    expect(done.added).toBe(1);
+    expect(library.keptLuts()).toHaveLength(7);
+    // The places of those left out are let go of.
+    expect(done.loose).toHaveLength(5);
+  });
+
   it('keeps what is in, and puts no more in', async () => {
     const stop = new AbortController();
     const files = folder(
@@ -324,6 +355,16 @@ describe('taking LUTs out', () => {
     expect(
       [...kept.keys()].filter((path) => path.includes('small')),
     ).toHaveLength(1);
+  });
+
+  it('leaves the person’s files as they were, byte for byte', async () => {
+    const { luts } = await put(folder('/luts/Looks', LOOKS));
+    const before = new Map(disk);
+    const ids = luts.map(({ id }) => id);
+    await library.removeLuts(ids);
+    await library.letGoOfLuts(ids);
+    expect(library.keptLuts()).toHaveLength(0);
+    expect(disk).toEqual(before);
   });
 
   it('left waiting when the app went, they are still there to let go of', async () => {

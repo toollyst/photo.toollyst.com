@@ -128,7 +128,11 @@ export {
 } from './model/picture-says';
 export { type By, pushBetween } from './model/pushed';
 export { findArea, selectByHand } from './model/put';
-export { selectAllHere, selectEverything } from './model/select-all';
+export {
+  handleSelectAllOnHome,
+  selectAllHere,
+  selectEverything,
+} from './model/select-all';
 export { type SelectionBox, useSelectionBox } from './model/selection-box';
 export {
   boxOf,

@@ -15,9 +15,17 @@ import {
 } from '@photo/doc';
 import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 
+import { eachOf } from '../../../shared/lib/each-of';
 import { files } from '../../../shared/platform';
 import type { WorkRecord } from '../model/types';
 import { workRefs } from './assets';
+import {
+  type ListedWork,
+  listed,
+  markChanged,
+  noteListed,
+  readListFile,
+} from './list-file';
 import { byEdited, readWorkRecord } from './record';
 
 /*
@@ -45,30 +53,66 @@ const readJson = async (path: string): Promise<unknown> => {
   }
 };
 
-/** Every kept work's record, newest first. Damaged ones are skipped. */
-export async function listWorkRecords(): Promise<WorkRecord[]> {
-  const records: WorkRecord[] = [];
-  for (const id of await files().folders(ROOT)) {
-    const record = readWorkRecord(await readJson(`${dirOf(id)}/work.json`));
-    if (record?.id === id) records.push(record);
+/** How many records are read at once: a device answers many sooner than one after another. */
+const AT_ONCE = 64;
+
+/**
+ * Every kept work as the list shows it, newest first: from the one file
+ * that lists them (`list-file.ts`), and the records of those it doesn't
+ * have as they are. Damaged ones are skipped. `read`: how many records were
+ * read, for whoever writes the file again.
+ */
+export async function listWorks(): Promise<{
+  works: ListedWork[];
+  read: number;
+}> {
+  // Neither waits for the other.
+  const [known, folders] = await Promise.all([
+    readListFile().catch(() => new Map<string, ListedWork>()),
+    files().folders(ROOT),
+  ]);
+  const works: ListedWork[] = [];
+  const rest: string[] = [];
+  for (const id of folders) {
+    const work = known.get(id);
+    if (work) works.push(work);
+    else rest.push(id);
   }
-  return records.sort(byEdited);
+  noteListed(works.map(({ record }) => record.id));
+  await eachOf(rest, AT_ONCE, async (id) => {
+    const record = await readWorkRecordOf(id).catch(() => null);
+    if (record) works.push(listed(record));
+  });
+  return {
+    works: works.sort((a, b) => byEdited(a.record, b.record)),
+    read: rest.length,
+  };
 }
 
 /**
  * Every reference the kept works hold to the person's files, or null when
  * a work can't be read (damaged, written by a newer app, the store
  * failing): then no one can tell which references are still in use.
+ * `known`: what the list in memory says the works it has refer to.
  */
-export async function keptWorkRefs(): Promise<Set<string> | null> {
+export async function keptWorkRefs(
+  known: ReadonlyMap<string, readonly string[]> = new Map(),
+): Promise<Set<string> | null> {
   try {
     const refs = new Set<string>();
+    const rest: string[] = [];
     for (const id of await files().folders(ROOT)) {
-      const record = readWorkRecord(await readJson(`${dirOf(id)}/work.json`));
-      if (record?.id !== id) return null;
-      for (const ref of workRefs(record)) refs.add(ref);
+      const held = known.get(id);
+      if (!held) rest.push(id);
+      for (const ref of held ?? []) refs.add(ref);
     }
-    return refs;
+    let whole = true;
+    await eachOf(rest, AT_ONCE, async (id) => {
+      const record = await readWorkRecordOf(id);
+      if (!record) whole = false;
+      for (const ref of record ? workRefs(record) : []) refs.add(ref);
+    });
+    return whole ? refs : null;
   } catch {
     return null;
   }
@@ -141,6 +185,7 @@ export async function writeWork({
     } else await files().remove(`${dir}/snapshots.json`);
   }
   if (thumb) await files().write(`${dir}/thumb`, thumb);
+  await markChanged(record.id);
   await files().write(`${dir}/work.json`, JSON.stringify(record));
   for (const id of kept) {
     if (!record.assets.includes(id)) {
@@ -162,6 +207,10 @@ export async function readWorkAnswer(
   const file = await files().read(answerPath(id, key));
   return file?.size ? file : null;
 }
+
+/** Bytes one of the files a work keeps takes (`Work.keeps`); 0 when it isn't there. */
+export const workFileSize = async (id: string, path: string) =>
+  (await files().size(`${dirOf(id)}/${path}`)) ?? 0;
 
 /** Its bytes there; 0 when it isn't. */
 export const workAnswerSize = async (id: string, key: string) =>

@@ -3,6 +3,7 @@ import { renderEngine } from '@photo/engine';
 /** Recent's widest card at twice the pixels, and how tall one may be. */
 const WIDTH = 560;
 const MAX_HEIGHT = 1120;
+export const THUMB_BOX = { width: WIDTH, height: MAX_HEIGHT };
 
 /** A thumbnail's size for a picture of `width` × `height`. */
 export function thumbSize(width: number, height: number) {

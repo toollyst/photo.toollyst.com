@@ -136,6 +136,7 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
     assets: Array.isArray(raw.assets) ? raw.assets.filter(isString) : [],
     linked: readLinks(raw.linked),
     edited: raw.edited === true,
+    ...(raw.unopened === true ? { unopened: true as const } : {}),
     info: readInfo(raw.info),
     file: readFileFacts(raw.file),
     ...(isNumber(raw.bits) && raw.bits > 8 && raw.bits <= 32

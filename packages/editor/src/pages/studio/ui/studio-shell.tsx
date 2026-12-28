@@ -9,8 +9,8 @@ import { downloadSvg } from '../../../features/download-image';
 import { startMoveNotices } from '../../../features/move-notice';
 import {
   FileDropArea,
-  handleDroppedFolders,
   handleLutFiles,
+  handleManyPhotos,
   handleSwatchFiles,
   openNewCanvas,
   openPhotoFiles,
@@ -30,8 +30,9 @@ import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
+import { askToImport } from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
-import { openLutFiles, sayDroppedFolder } from '../../../widgets/luts';
+import { openLutFiles } from '../../../widgets/luts';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
 import { useHistoryKeys } from '../lib/history-keys';
 import { startStudioPaths } from '../model/navigation';
@@ -67,7 +68,8 @@ export function StudioShell({
   useHistoryKeys();
   // LUTs dropped, pasted or opened: on the photo shown, or among those kept.
   useEffect(() => handleLutFiles(openLutFiles), []);
-  useEffect(() => handleDroppedFolders(sayDroppedFolder), []);
+  // A folder dropped, or a great many photos: looked over, then brought in.
+  useEffect(() => handleManyPhotos(askToImport), []);
   useEffect(() => handleSwatchFiles(putSwatches), []);
   // Photos the system hands over (the desktop app's File › Open and Finder,
   // the installed web app's "Open with") open like dropped ones.

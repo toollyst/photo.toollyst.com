@@ -166,6 +166,8 @@ function tellDifferences(
   size: { width: number; height: number },
   file: File | null,
 ) {
+  // Its size was never more than about right: nothing was made on it yet.
+  if (record.unopened) return;
   const name = shortenMiddle(record.name);
   const shape = (each: { width: number; height: number }) =>
     each.width / each.height;
@@ -403,6 +405,14 @@ async function referencesOf(id: string): Promise<Photo[]> {
   return references;
 }
 
+/** How a work opens. */
+type OpenHow = {
+  /** Whether the person is asked for files that aren't found. */
+  ask?: boolean;
+  /** Among the open photos, the one shown staying in front. */
+  behind?: boolean;
+};
+
 /**
  * Opens the work on `picture` once the files its layers read are found.
  * When one isn't, asks for it first (`ask`), or opens without it.
@@ -411,11 +421,11 @@ async function openOn(
   record: WorkRecord,
   picture: Blob,
   origin: PhotoOrigin,
-  ask = true,
+  { ask = true, behind = false }: OpenHow = {},
 ): Promise<WorkOpening> {
   const { found, missing } = await findLinked(record);
   if (!missing.length || !ask) {
-    return { opened: await putOn(record, picture, origin, found) };
+    return { opened: await putOn(record, picture, origin, found, behind) };
   }
   usePickAgainStore.setState({
     waiting: {
@@ -444,17 +454,18 @@ async function putOn(
   picture: Blob,
   origin: PhotoOrigin,
   found: Map<string, Found>,
+  behind = false,
 ): Promise<string> {
   // Before its turn: each of theirs is a turn of its own.
   const references = await referencesOf(asked.id).catch(() => []);
   return inWorkTurn(asked.id, async () => {
     if (usePhotoStore.getState().photos[asked.id]) {
       for (const each of references) releaseImageAsset(each.source);
-      usePhotoStore.getState().openPhoto(asked.id);
+      if (!behind) usePhotoStore.getState().openPhoto(asked.id);
       return asked.id;
     }
     const record = (await readWorkRecordOf(asked.id)) ?? asked;
-    return putRecordOn(record, picture, origin, found, references);
+    return putRecordOn(record, picture, origin, found, references, behind);
   });
 }
 
@@ -464,8 +475,11 @@ async function putRecordOn(
   origin: PhotoOrigin,
   found: Map<string, Found>,
   references: readonly Photo[],
+  behind: boolean,
 ): Promise<string> {
-  const photo = await photoOf(record, picture, origin, found);
+  const photo = await photoOf(record, picture, origin, found, {
+    quiet: behind,
+  });
   // Its thumbnail shows until its layers are calculated, never step by step.
   const thumb = record.thumb ? await readWorkThumb(record.id) : null;
   const store = usePhotoStore.getState();
@@ -473,9 +487,9 @@ async function putRecordOn(
   const here = references.filter(({ id }) => store.photos[id]);
   for (const each of here) releaseImageAsset(each.source);
   const more = references.filter((each) => !here.includes(each));
+  store.addPhotos(more, { open: false });
   store.addPhotos(
     [
-      ...more,
       {
         ...photo,
         firstLook:
@@ -489,9 +503,9 @@ async function putRecordOn(
             : undefined,
       },
     ],
-    { open: false },
+    { open: behind ? 'behind' : false },
   );
-  usePhotoStore.getState().openPhoto(photo.id);
+  if (!behind) usePhotoStore.getState().openPhoto(photo.id);
   return photo.id;
 }
 
@@ -516,10 +530,10 @@ const failed = (record: { name: string } | null, error: unknown) => {
  */
 export async function openWork(
   id: string,
-  { ask = true }: { ask?: boolean } = {},
+  { ask = true, behind = false }: OpenHow = {},
 ): Promise<WorkOpening> {
   if (usePhotoStore.getState().photos[id]) {
-    usePhotoStore.getState().openPhoto(id);
+    if (!behind) usePhotoStore.getState().openPhoto(id);
     return { opened: id };
   }
   // After what waits to be written of it (it just closed).
@@ -535,7 +549,7 @@ export async function openWork(
         record.height,
         source.background ?? 'transparent',
       );
-      return await openOn(record, picture, source, ask);
+      return await openOn(record, picture, source, { ask, behind });
     }
     let found = source.ref ? await photoSources().open(source.ref) : 'missing';
     if (found === 'needs-permission' && source.ref) {
@@ -553,11 +567,11 @@ export async function openWork(
         record,
         await pictureOf(file, inProjectOf(record)),
         { kind: 'file', file, ref: source.ref },
-        ask,
+        { ask, behind },
       );
       if ('opened' in opening) {
         const photo = usePhotoStore.getState().photos[opening.opened];
-        if (photo) tellDifferences(record, photo.source, file);
+        if (photo && !behind) tellDifferences(record, photo.source, file);
       }
       return opening;
     }
@@ -576,6 +590,33 @@ export async function openWork(
   } catch (error) {
     return failed(record, error);
   }
+}
+
+/**
+ * Opens several works together, the first shown and the rest beside it in
+ * the strip as each is read. Those whose files aren't found are named at
+ * the end, never asked for one after another.
+ */
+export async function openWorks(ids: readonly string[]): Promise<void> {
+  const [first, ...rest] = ids;
+  if (first === undefined) return;
+  await openWork(first);
+  const missing: string[] = [];
+  for (const id of rest) {
+    const opening = await openWork(id, { ask: false, behind: true });
+    if ('pick' in opening) missing.push(id);
+  }
+  if (!missing.length) return;
+  toast.add({
+    type: 'warning',
+    title:
+      missing.length === 1
+        ? translate('1 photo isn’t where it was')
+        : translate('{count} photos aren’t where they were', {
+            count: missing.length,
+          }),
+    description: translate('Open each on its own to find its file.'),
+  });
 }
 
 /**

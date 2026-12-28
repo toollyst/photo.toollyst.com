@@ -25,4 +25,4 @@ export {
   useKeymap,
 } from './model/keymap';
 export { PHOTO_KEYS } from './model/photo-keys';
-export type { KeyCommand, KeyGroup, KeyRow } from './model/types';
+export type { KeyCommand, KeyGroup, KeyPlace, KeyRow } from './model/types';

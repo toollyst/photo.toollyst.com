@@ -75,7 +75,7 @@ test('opens from Home and the editor, with the web’s sections', async ({
   // ⌘, is the app's menu: a browser keeps it.
   await expect(keys).not.toContainText(keyShown('⌘,'));
   // The section's own: the one before it may still be on its way out.
-  await keys.getByRole('button', { name: 'Close' }).click();
+  await keys.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toBeHidden();
   await ui(page).topBar.getByRole('button', { name: 'Settings' }).click();
   await expect(dialog.getByRole('tab', { name: 'Keys' })).toHaveAttribute(

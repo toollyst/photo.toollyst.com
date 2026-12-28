@@ -1,8 +1,6 @@
 export { workAssets, workRefs } from './lib/assets';
 export {
   hasWorkAnswer,
-  keptWorkRefs,
-  listWorkRecords,
   readWorkAnswer,
   readWorkAsset,
   readWorkCollections,
@@ -16,13 +14,14 @@ export {
   removeWorkAnswer,
   removeWorkFiles,
   workAnswerSize,
+  workFileSize,
   writeWork,
   writeWorkAnswer,
   writeWorkCollections,
   writeWorkPeople,
   writeWorkStacks,
 } from './lib/repository';
-export { workThumbnail } from './lib/thumbnail';
+export { THUMB_BOX, workThumbnail } from './lib/thumbnail';
 export {
   editedText,
   whenText,
@@ -48,16 +47,24 @@ export {
   useStacksStore,
 } from './model/stacks';
 export {
+  bringBack,
   dropAllWorks,
   dropWork,
+  goneWorks,
+  infoKept,
+  keptWorkRefs,
   loadWorks,
   putWork,
+  putWorks,
   readWorksAgain,
   setWorksSetting,
+  showInfo,
+  takeWorks,
   useWorksStore,
   worksKept,
 } from './model/store';
-export { forgetKeptLists, inWorkTurn } from './model/turns';
+export { useWorkThumb } from './model/thumbs';
+export { forgetKeptLists, inWorkTurn, worksBusy } from './model/turns';
 export {
   type AssetLink,
   WORK_VERSION,

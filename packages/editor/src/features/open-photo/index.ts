@@ -1,3 +1,4 @@
+export { isDecodedHere } from './lib/decoded-file';
 export { usePastePhotos } from './lib/use-paste-photos';
 export { developRawPhoto } from './model/camera-raw';
 export {
@@ -15,8 +16,8 @@ export { openAudio, openAudioFiles } from './model/open-audio';
 export { isFontFile, openFont, openFontFiles } from './model/open-font';
 export { isPdfFile, openPdfFiles } from './model/open-pdf';
 export {
-  handleDroppedFolders,
   handleLutFiles,
+  handleManyPhotos,
   handleSwatchFiles,
   isPhotoFile,
   openBeside,
@@ -38,6 +39,6 @@ export {
   svgAssets,
 } from './model/open-svg';
 export { openVideo, openVideoFiles } from './model/open-video';
-export { openWork } from './model/open-work';
+export { openWork, openWorks } from './model/open-work';
 export { FileDropArea } from './ui/file-drop-area';
 export { PickAgainDialog } from './ui/pick-again-dialog';

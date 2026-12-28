@@ -19,6 +19,9 @@ export function inWorkTurn<T>(id: string, run: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Whether anything of the works is being read or written now, or waits to be. */
+export const worksBusy = () => turns.size > 0;
+
 /** How each list kept in one file is let go of: its list in memory, unread. */
 const forgets = new Map<string, () => void>();
 
