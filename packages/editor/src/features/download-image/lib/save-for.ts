@@ -2,11 +2,12 @@ import { type FormValues, materialize } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import {
+  finishedOf,
   isStepOn,
   type LayerRun,
   type Photo,
   type RenderedFile,
-  renderStepsFiles,
+  withFinished,
 } from '../../../entities/photo';
 import { msg } from '../../../shared/i18n';
 
@@ -16,7 +17,8 @@ import { msg } from '../../../shared/i18n';
  * (format, quality, a size limit) stays what the photo's layers chose, e.g. a
  * cut-out keeps its transparent PNG and "under 300 KB" stays under 300 KB.
  * Photos whose steps choose nothing save as JPEG. The engine's own resize and
- * encode layers make the file, from the finished output. It never grows.
+ * encode layers make the file, of the finished pixels: what is lossy is done
+ * once. It never grows.
  */
 
 export type SaveFor = 'original' | 'instagram' | 'small';
@@ -37,7 +39,9 @@ const TARGETS: Record<Exclude<SaveFor, 'original'>, Target> = {
 };
 
 /** The file settings the photo's steps chose: its last output layer that is on. */
-export function outputSettingsOf(photo: Photo): FormValues | null {
+export function outputSettingsOf(
+  photo: Pick<Photo, 'steps' | 'groups'>,
+): FormValues | null {
   let settings: FormValues | null = null;
   for (const step of photo.steps) {
     const tool = getTool(step.toolId);
@@ -110,7 +114,6 @@ function stepsFor(
 }
 
 const made = new WeakMap<Blob, Map<string, Promise<RenderedFile>>>();
-let runs = 0;
 
 /**
  * The file a photo's output saves as for `saveFor`, made once per output:
@@ -152,8 +155,7 @@ export function madeFileFor(
   }
   let file = files.get(key);
   if (!file) {
-    runs += 1;
-    file = renderStepsFiles(`save-for:${runs}`, output, steps).then(
+    file = withFinished(finishedOf(photo.id), ({ files }) => files(steps)).then(
       ([first]) => first,
     );
     files.set(key, file);

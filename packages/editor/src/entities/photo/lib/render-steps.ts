@@ -74,35 +74,63 @@ async function report(
 ): Promise<Rendered> {
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
-  let output: OutputReport | null = null;
-  let failed = new Map<string, string>();
-  let said: string | undefined;
   void renderEngine.open(id, source);
   try {
-    // Only the file: no preview first, which only a screen shows.
-    await renderEngine.run(
-      id,
-      jobs,
-      {
-        onStep: () => {},
-        onUndrawn: (steps) => {
-          failed = new Map(steps.map(({ stepId, why }) => [stepId, why]));
-        },
-        onOutput: (report) => {
-          output = report;
-        },
-        onStatus: (message) => {
-          said = message;
-        },
-        onProgress: (progress) => tell?.(progress, said),
-      },
-      { preview: false, known },
-    );
+    return await runFile(id, jobs, tell, known);
   } finally {
     // Only the encoded file is kept; the worker can let go of the pixels.
     renderEngine.close(id);
   }
+}
+
+/** Runs jobs on what is open under `id`, for the file alone: no preview first, which only a screen shows. */
+async function runFile(
+  id: string,
+  jobs: StepJob[],
+  tell?: RenderTelling,
+  known?: KnownAnswers,
+): Promise<Rendered> {
+  let output: OutputReport | null = null;
+  let failed = new Map<string, string>();
+  let said: string | undefined;
+  await renderEngine.run(
+    id,
+    jobs,
+    {
+      onStep: () => {},
+      onUndrawn: (steps) => {
+        failed = new Map(steps.map(({ stepId, why }) => [stepId, why]));
+      },
+      onOutput: (report) => {
+        output = report;
+      },
+      onStatus: (message) => {
+        said = message;
+      },
+      onProgress: (progress) => tell?.(progress, said),
+    },
+    { preview: false, known },
+  );
   return { output, failed };
+}
+
+/** The files layers make of what is open under `id`. Throws when one of them couldn't be drawn. */
+export async function runLayers(
+  id: string,
+  source: Blob,
+  steps: LayerRun[],
+): Promise<RenderedFile[]> {
+  const { output, failed } = await runFile(id, jobsOfSteps(id, steps));
+  const [why] = failed.values();
+  if (why) throw new Error(why);
+  return filesOf(output, source);
+}
+
+/** Waits its turn with every other render: the worker never holds many images' pixels at once. */
+export function takeTurn<T>(work: () => Promise<T>): Promise<T> {
+  const result = queue.then(work);
+  queue = result.catch(() => {});
+  return result;
 }
 
 /** What a run made as one file: the source itself when nothing changed it. */
@@ -121,7 +149,7 @@ function queued<T>(
   /** What models answered for the steps before. */
   known?: () => KnownAnswers | undefined,
 ): Promise<T> {
-  const result = queue.then(async () => {
+  return takeTurn(async () => {
     const { output, failed } = await report(
       key,
       source,
@@ -132,8 +160,6 @@ function queued<T>(
     if (failed.size) onFailed?.(failed);
     return take(output);
   });
-  queue = result.catch(() => {});
-  return result;
 }
 
 /** The id of a layer run's job, by its place in the run's order. */

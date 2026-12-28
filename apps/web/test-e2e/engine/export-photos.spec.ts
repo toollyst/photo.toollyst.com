@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 
 import { callTool, expect, test } from '../fixtures';
 import {
+  addLayer,
   call,
   decode,
   near,
@@ -514,3 +515,86 @@ test('Export for Screens: every scale, and each artboard on its own', async ({
     ['Cards-Artboard 2@2x.webp', 600, 400],
   ]);
 });
+
+/** A grainy photo as a JPEG, and the pixels it decodes to as a PNG. */
+const twins = (page: Page) =>
+  page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(480, 320);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    const image = context.createImageData(480, 320);
+    let seed = 7;
+    for (let i = 0; i < image.data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      const grain = (seed % 90) - 45;
+      const x = (i / 4) % 480;
+      image.data.set([90 + x / 4 + grain, 120 + grain, 200 - x / 4, 255], i);
+    }
+    context.putImageData(image, 0, 0);
+    const jpeg = await canvas.convertToBlob({
+      type: 'image/jpeg',
+      quality: 0.9,
+    });
+    context.drawImage(await createImageBitmap(jpeg), 0, 0);
+    const png = await canvas.convertToBlob();
+    const bytes = async (blob: Blob) => [
+      ...new Uint8Array(await blob.arrayBuffer()),
+    ];
+    return { jpeg: await bytes(jpeg), png: await bytes(png) };
+  });
+
+/** How far apart two pictures are at most, on any channel of any pixel. */
+const apart = (page: Page, files: string[], type: string) =>
+  page.evaluate(
+    async ({ files, type }) => {
+      const pixels = await Promise.all(
+        files.map(async (data) => {
+          const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type }));
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('no canvas');
+          context.drawImage(bitmap, 0, 0);
+          return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        }),
+      );
+      const [a, b] = pixels;
+      if (a.length !== b.length) return Number.POSITIVE_INFINITY;
+      let most = 0;
+      for (let i = 0; i < a.length; i++) {
+        most = Math.max(most, Math.abs(a[i] - b[i]));
+      }
+      return most;
+    },
+    { files, type },
+  );
+
+for (const [what, size] of [
+  ['as large as it is', {}],
+  ['smaller', { fit: 'long', long: 200 }],
+] as const) {
+  test(`a file is written once: a photo that came as a JPEG isn’t one again on its way to a PNG ${what}`, async ({
+    page,
+  }) => {
+    await start(page);
+    const { jpeg, png } = await twins(page);
+    const files: string[] = [];
+    for (const [data, type] of [
+      [jpeg, 'jpeg'],
+      [png, 'png'],
+    ] as const) {
+      const id = await openImage(page, {
+        name: `twin.${type}`,
+        mimeType: `image/${type}`,
+        buffer: Buffer.from(data),
+      });
+      await addLayer(page, 'layer:adjust', { exposure: 12 }, null, id);
+      const { bytes } = await exportPhotos(page, {
+        photoIds: [id],
+        settings: { format: 'png', ...size },
+      });
+      files.push(bytes.toString('base64'));
+    }
+    expect(await apart(page, files, 'image/png')).toBe(0);
+  });
+}

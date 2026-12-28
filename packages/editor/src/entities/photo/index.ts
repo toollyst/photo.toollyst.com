@@ -21,6 +21,12 @@ export {
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { photoFileSays } from './lib/file-says';
+export {
+  type Finished,
+  type FinishedOf,
+  finishedOf,
+  withFinished,
+} from './lib/finished';
 export { follow } from './lib/follow';
 export {
   cropGroundOf,

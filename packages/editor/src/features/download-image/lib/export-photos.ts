@@ -11,8 +11,10 @@ import {
   exportSizing,
   exportSteps,
   FILE_NAME_BYTES,
+  type FileMetadata,
   fitFileName,
   type NameFacts,
+  type PhotoDocument,
   screenRuns,
   timelineOf,
 } from '@photo/doc';
@@ -21,18 +23,24 @@ import { toast } from '@photo/ui/components/toast';
 
 import {
   computedPhoto,
+  type FinishedOf,
   failureSaid,
+  finishedOf,
+  isStepOn,
+  type LayerRun,
   notDrawn,
   notDrawnSaid,
   outputOf,
-  renderStepsFiles,
+  type Photo,
   usePhotoStore,
+  withFinished,
 } from '../../../entities/photo';
 import { loadKeywordList, readWorkRecordOf } from '../../../entities/work';
 import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import { settled } from '../../../shared/lib/settling';
 import type { Smaller } from '../../../shared/lib/smaller';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
@@ -98,10 +106,8 @@ async function withResolution(blob: Blob, ppi: number) {
   return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
 }
 
-let runs = 0;
-
 /** A picture watermark as an export draws it. */
-type Mark = {
+export type Mark = {
   /** Its width over its height. */
   aspect: number;
   /** Set when its photo has a layer that couldn't be drawn: it is on every file without it. */
@@ -113,7 +119,7 @@ type Mark = {
  * logo kept with the settings is handed to the render first; open or not,
  * the photo it came from doesn't matter.
  */
-async function pictureMark(settings: ExportSettings): Promise<Mark> {
+export async function pictureMark(settings: ExportSettings): Promise<Mark> {
   const kept = settings.watermark?.logo;
   if (kept) {
     await bringKeptLogo(kept);
@@ -147,119 +153,178 @@ export type ExportEntry = ZipEntry & {
   smaller?: Smaller[];
 };
 
-/** One photo's files, made with the settings; `index` is its place in the export. */
-async function filesOf(
-  photoId: string,
-  settings: ExportSettings,
-  index: number,
-  mark: Mark,
-  used: Set<string>,
-  several: boolean,
-): Promise<ExportEntry[]> {
-  const { photo, results: result } = await computedPhoto(photoId);
+/** A photo to make files of: an open one, or a work drawn apart from them. */
+export type ExportTarget = Pick<Photo, 'id' | 'name' | 'info'> & {
+  document: PhotoDocument;
+  /** What its file says of itself. */
+  file: FileMetadata | null;
+  finished: FinishedOf;
+  /** Open: what makes files of its own (a video, an animation) can be asked of it. */
+  isOpen: boolean;
+};
+
+/** An open photo to make files of. Throws when it isn't open. */
+export async function openTarget(photoId: string): Promise<ExportTarget> {
+  // What the hand did and it doesn't have yet is in the file too.
+  await settled(photoId);
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error('This photo is not open.');
   const record = await readWorkRecordOf(photoId).catch(() => null);
-  const output = outputOf(photo, result);
-  const facts = (width: number, height: number): NameFacts => ({
-    name: stripExtension(photo.name),
+  return {
+    id: photoId,
+    name: photo.name,
     info: photo.info,
+    document: photo,
     file: record?.file ?? null,
+    finished: finishedOf(photoId),
+    isOpen: true,
+  };
+}
+
+/** The step of a kind a document has on, among those that make its files. */
+const fileStep = (document: PhotoDocument, toolId: string) =>
+  document.steps.findLast(
+    (step) => step.toolId === toolId && isStepOn(document, step),
+  );
+
+/** What files of its own a photo makes, whatever the settings: a PDF, an animation, a video. */
+const makesOwn = (document: PhotoDocument) =>
+  !!animationOf(document) ||
+  !!timelineOf(document) ||
+  !!fileStep(document, 'layer:pdf');
+
+/** The one file a photo makes on its own. */
+async function ownFile(
+  { id, isOpen }: ExportTarget,
+  several: boolean,
+): Promise<{ blob: Blob; extension: string; size: Size; smaller?: Smaller }> {
+  if (!isOpen) {
+    throw new Error('It makes a video, an animation or a PDF: open it first.');
+  }
+  const { photo, results } = await computedPhoto(id);
+  const { width, height } = outputOf(photo, results);
+  const file = await exportedFile(id, 'original', null, undefined, {
+    several,
+  });
+  return {
+    blob: file.blob,
+    extension: file.name.slice(file.name.lastIndexOf('.') + 1),
+    size: { width, height },
+    ...(file.smaller ? { smaller: file.smaller } : {}),
+  };
+}
+
+/** How the files of an export are named and told: its place among the photos, the watermark, the names taken so far. */
+export type ExportHow = {
+  index: number;
+  mark: Mark;
+  used: Set<string>;
+  several: boolean;
+};
+
+/**
+ * One photo's files made with each of the settings (`how`: of the same
+ * place), its picture finished once for them all. Each artboard, or tile
+ * of a split, is a file.
+ */
+export async function photoFiles(
+  target: ExportTarget,
+  runs: readonly { settings: ExportSettings; how: ExportHow }[],
+): Promise<ExportEntry[][]> {
+  const { id: photoId, document, info } = target;
+  const facts = (width: number, height: number): NameFacts => ({
+    name: stripExtension(target.name),
+    info,
+    file: target.file,
     width,
     height,
     today: today(),
   });
-  const boards = artboardsOf(photo)?.boards ?? null;
-  const screens = !!settings.screens?.length;
-  // Files the photo makes on its own: its PDF, its artboards, its frames,
-  // its video.
-  if (
-    result?.document ||
-    (result?.tiles?.length && !(screens && boards)) ||
-    animationOf(photo) ||
-    timelineOf(photo)
-  ) {
-    const file = await exportedFile(photoId, 'original', null, undefined, {
-      several,
-    });
-    const dot = file.name.lastIndexOf('.');
-    const base = exportFileName(
-      settings.naming,
-      facts(output.width, output.height),
-      index,
-    );
-    return [
+  if (makesOwn(document)) {
+    const several = runs.some(({ how }) => how.several);
+    const { blob, extension, size, smaller } = await ownFile(target, several);
+    const { width, height } = size;
+    return runs.map(({ settings: { naming }, how }) => [
       {
         name: unique(
-          used,
-          base,
-          exportExtension(file.name.slice(dot + 1), settings.naming),
-        ),
-        blob: file.blob,
-        photoId,
-        width: output.width,
-        height: output.height,
-        facts: facts(output.width, output.height),
-        ...(file.smaller ? { smaller: [file.smaller] } : {}),
-      },
-    ];
-  }
-  const missing = [
-    notDrawnSaid(notDrawn(photoId), { photos: several }) ?? [],
-    mark.smaller ?? [],
-  ].flat();
-  const own = outputSettingsOf(photo);
-  const files: ExportEntry[] = [];
-  for (const { settings: each, suffix } of screenRuns(settings)) {
-    // Past a canvas's largest, as large as one makes, and said.
-    const { size, asked } = exportSizing(each, output);
-    runs += 1;
-    const steps = exportSteps(each, output, {
-      own,
-      pictureAspect: mark.aspect,
-    });
-    // Each artboard on its own, its box scaled as the picture came out.
-    if (screens && boards) {
-      steps.push({
-        toolId: ARTBOARDS_TOOL,
-        values: { boards: exportedBoards(boards, output, size) },
-      });
-    }
-    const made = await renderStepsFiles(`export:${runs}`, output.blob, steps);
-    for (const [k, file] of made.entries()) {
-      const blob = await withResolution(
-        await withInfo(
-          file.blob,
-          exportedInfo(photo.info, each.metadata),
-          await loadKeywordList(),
-        ),
-        each.ppi,
-      );
-      const width = file.width || size.width;
-      const height = file.height || size.height;
-      const base = exportFileName(each.naming, facts(width, height), index);
-      // An artboard's name takes at most half the file's name (RT-163).
-      const board =
-        made.length > 1
-          ? `-${cutToBytes(String(file.name ?? k + 1), FILE_NAME_BYTES / 2)}`
-          : '';
-      files.push({
-        name: unique(
-          used,
-          base,
-          exportExtension(extensionFor(blob.type), each.naming),
-          `${board}${suffix}`,
+          how.used,
+          exportFileName(naming, facts(width, height), how.index),
+          exportExtension(extension, naming),
         ),
         blob,
         photoId,
         width,
         height,
         facts: facts(width, height),
-        ...(asked ? { asked } : {}),
-        ...(file.note ? { note: file.note } : {}),
-        ...(missing.length ? { smaller: missing } : {}),
-      });
-    }
+        ...(smaller ? { smaller: [smaller] } : {}),
+      },
+    ]);
   }
-  return files;
+  const boards = artboardsOf(document)?.boards ?? null;
+  const split = boards ? null : fileStep(document, 'layer:split');
+  const own = outputSettingsOf(document);
+  const words = await loadKeywordList();
+  return withFinished(target.finished, async ({ size, missing, files }) => {
+    const all: ExportEntry[][] = [];
+    for (const { settings, how } of runs) {
+      const { index, mark, used, several } = how;
+      const lacks = [
+        notDrawnSaid(missing, { photos: several }) ?? [],
+        mark.smaller ?? [],
+      ].flat();
+      const entries: ExportEntry[] = [];
+      for (const { settings: each, suffix } of screenRuns(settings)) {
+        // Past a canvas's largest, as large as one makes, and said.
+        const { size: to, asked } = exportSizing(each, size);
+        const steps: LayerRun[] = exportSteps(each, size, {
+          own,
+          pictureAspect: mark.aspect,
+        });
+        // Each artboard on its own, its box scaled as the picture came out.
+        if (boards) {
+          steps.push({
+            toolId: ARTBOARDS_TOOL,
+            values: { boards: exportedBoards(boards, size, to) },
+          });
+        } else if (split) {
+          steps.push({ toolId: split.toolId, values: split.values });
+        }
+        const made = await files(steps);
+        for (const [k, file] of made.entries()) {
+          const blob = await withResolution(
+            await withInfo(file.blob, exportedInfo(info, each.metadata), words),
+            each.ppi,
+          );
+          const width = file.width || to.width;
+          const height = file.height || to.height;
+          const base = exportFileName(each.naming, facts(width, height), index);
+          // An artboard's name takes at most half the file's name (RT-163).
+          const piece =
+            made.length > 1
+              ? `-${cutToBytes(String(file.name ?? k + 1), FILE_NAME_BYTES / 2)}`
+              : '';
+          entries.push({
+            name: unique(
+              used,
+              base,
+              exportExtension(extensionFor(blob.type), each.naming),
+              `${piece}${suffix}`,
+            ),
+            blob,
+            photoId,
+            width,
+            height,
+            facts: facts(width, height),
+            ...(asked ? { asked } : {}),
+            ...(file.note ? { note: file.note } : {}),
+            ...(lacks.length ? { smaller: lacks } : {}),
+          });
+        }
+      }
+      all.push(entries);
+    }
+    return all;
+  });
 }
 
 /** How a file of an export isn't quite as asked, in English for the agent; undefined when it is. */
@@ -323,18 +388,13 @@ export async function exportEntries(
 ): Promise<ExportEntry[]> {
   const mark = await pictureMark(settings);
   const used = new Set<string>();
+  const several = photoIds.length > 1;
   const entries: ExportEntry[] = [];
   for (const [index, photoId] of photoIds.entries()) {
-    entries.push(
-      ...(await filesOf(
-        photoId,
-        settings,
-        index,
-        mark,
-        used,
-        photoIds.length > 1,
-      )),
-    );
+    const target = await openTarget(photoId);
+    const how = { index, mark, used, several };
+    const [made] = await photoFiles(target, [{ settings, how }]);
+    entries.push(...made);
   }
   return entries;
 }

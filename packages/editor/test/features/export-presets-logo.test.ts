@@ -22,14 +22,19 @@ vi.mock('../../src/entities/photo/lib/render-steps', async (original) => ({
     new Blob(['logo as png'], {
       type: 'image/png',
     }),
-  renderStepsFiles: async (
-    _key: string,
-    _source: Blob,
-    steps: { toolId: string; values?: Record<string, unknown> }[],
-  ) => {
-    ran.push(steps);
-    return [{ blob: new Blob(['made'], { type: 'image/webp' }), width: 100 }];
-  },
+}));
+vi.mock('../../src/entities/photo/lib/finished', async (original) => ({
+  ...(await original<object>()),
+  withFinished: async (_of: unknown, use: (made: unknown) => unknown) =>
+    use({
+      size: { width: 100, height: 50 },
+      missing: [],
+      files: async (steps: (typeof ran)[number]) => {
+        ran.push(steps);
+        const blob = new Blob(['made'], { type: 'image/webp' });
+        return [{ blob, width: 100, height: 50 }];
+      },
+    }),
 }));
 
 const {
