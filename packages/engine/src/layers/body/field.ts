@@ -1,7 +1,7 @@
 import type { Steps } from '../../selection/edging/plane';
 import { type LiquifyField, smoothField } from '../../warp/field';
-import { type FieldOnBox, onBoxSteps } from '../../warp/on-box';
-import { bodyJoints, type Point } from './points';
+import { type FieldOnBox, type Moves, onBoxSteps } from '../../warp/on-box';
+import { bodyJoints, type JOINTS, type Point } from './points';
 
 /*
  * Reshaping a body is liquify worked out from its joints, as a face is from
@@ -93,6 +93,53 @@ function boneBand(a: Vec, b: Vec, half: number, scale: number): Band | null {
   };
 }
 
+/** A body by its joints: its own axes, `v` down it, and half as wide as its shoulders and hips are. */
+export type BodyMeasures = {
+  joints: Record<keyof typeof JOINTS, Point>;
+  shoulders: Vec;
+  hips: Vec;
+  ankles: Vec;
+  u: Vec;
+  v: Vec;
+  /** From the shoulders to the hips, and from those to the ankles. */
+  length: number;
+  legs: number;
+  shoulderHalf: number;
+  hipHalf: number;
+};
+
+/** Measures a body on an image of `width` × `height`; null when there is none. */
+export function measureBody(
+  points: readonly number[],
+  width: number,
+  height: number,
+): BodyMeasures | null {
+  const joints = bodyJoints(points, width, height);
+  if (!joints) return null;
+  const j = joints;
+  const shoulders = mid(j.leftShoulder, j.rightShoulder);
+  const hips = mid(j.leftHip, j.rightHip);
+  const ankles = mid(j.leftAnkle, j.rightAnkle);
+  const torso = sub(hips, shoulders);
+  const length = Math.hypot(torso.x, torso.y);
+  if (length < 2) return null;
+  const v = { x: torso.x / length, y: torso.y / length };
+  const u = { x: v.y, y: -v.x };
+  const across = (a: Vec, b: Vec) => Math.abs(dot(sub(a, b), u)) / 2;
+  return {
+    joints,
+    shoulders,
+    hips,
+    ankles,
+    u,
+    v,
+    length,
+    legs: dot(sub(ankles, hips), v),
+    shoulderHalf: across(j.rightShoulder, j.leftShoulder) || length / 4,
+    hipHalf: across(j.rightHip, j.leftHip) || length / 6,
+  };
+}
+
 /** Everything the settings do to one body. */
 type Plan = {
   bands: Band[];
@@ -108,19 +155,10 @@ function planOf(
   width: number,
   height: number,
 ): Plan | null {
-  const j = bodyJoints(points, width, height);
-  if (!j) return null;
-  const shoulders = mid(j.leftShoulder, j.rightShoulder);
-  const hips = mid(j.leftHip, j.rightHip);
-  const torso = sub(hips, shoulders);
-  const length = Math.hypot(torso.x, torso.y);
-  if (length < 2) return null;
-  const v = { x: torso.x / length, y: torso.y / length };
-  const u = { x: v.y, y: -v.x };
-  const shoulderHalf =
-    Math.abs(dot(sub(j.rightShoulder, j.leftShoulder), u)) / 2 || length / 4;
-  const hipHalf =
-    Math.abs(dot(sub(j.rightHip, j.leftHip), u)) / 2 || length / 6;
+  const body = measureBody(points, width, height);
+  if (!body) return null;
+  const { joints: j, shoulders, hips, u, v, length } = body;
+  const { shoulderHalf, hipHalf, legs: legLength } = body;
   const scaleOf = (key: keyof BodyShape) => 1 + MOST[key] * (shape[key] / 100);
   const along = (from: Vec, t: number) => ({
     x: from.x + v.x * t,
@@ -173,8 +211,6 @@ function planOf(
       if (band) bands.push(band);
     }
   }
-  const ankles = mid(j.leftAnkle, j.rightAnkle);
-  const legLength = dot(sub(ankles, hips), v);
   const legs =
     shape.legs && legLength > 1
       ? { from: hips, v, length: legLength, scale: scaleOf('legs') }
@@ -242,7 +278,53 @@ export function bodyField(
   );
 }
 
-/** The same over the part of the image that moves alone. */
+/** What the settings move of the picture; null when nothing does. */
+export function bodyMoves(
+  points: readonly number[],
+  shape: BodyShape,
+  width: number,
+  height: number,
+): Moves | null {
+  const plan = isPlainBody(shape) ? null : planOf(points, shape, width, height);
+  return (
+    plan && {
+      round: plan.bounds,
+      shows: (q) => {
+        const by = displacementAt(plan, q);
+        return { x: q.x + by.x, y: q.y + by.y };
+      },
+    }
+  );
+}
+
+/** Where a place of the picture goes by the settings. */
+export function bodyGoes(moves: Moves | null, p: Vec): Vec {
+  if (!moves) return p;
+  let q = p;
+  for (let i = 0; i < 24; i++) {
+    const from = moves.shows(q);
+    const [dx, dy] = [p.x - from.x, p.y - from.y];
+    if (Math.abs(dx) + Math.abs(dy) < 0.02) break;
+    q = { x: q.x + dx, y: q.y + dy };
+  }
+  return q;
+}
+
+/** What of a body moves them alone, and what (longer legs) all that is beside them too, one after the other. */
+export const ownShape = (shape: BodyShape): BodyShape => ({
+  ...shape,
+  legs: 0,
+});
+export const allShape = ({ legs }: BodyShape): BodyShape => ({
+  shoulders: 0,
+  arms: 0,
+  waist: 0,
+  hips: 0,
+  thighs: 0,
+  legs,
+});
+
+/** The field the settings make over the part of the image that moves alone. */
 export function* bodyBendSteps(
   points: readonly number[],
   shape: BodyShape,
@@ -250,13 +332,8 @@ export function* bodyBendSteps(
   height: number,
   side?: number,
 ): Steps<FieldOnBox | null> {
-  const plan = isPlainBody(shape) ? null : planOf(points, shape, width, height);
-  if (!plan) return null;
-  const shows = (q: Vec) => {
-    const by = displacementAt(plan, q);
-    return { x: q.x + by.x, y: q.y + by.y };
-  };
-  return yield* onBoxSteps(plan.bounds, shows, width, height, side);
+  const moves = bodyMoves(points, shape, width, height);
+  return moves && (yield* onBoxSteps(moves, width, height, side));
 }
 
 /**

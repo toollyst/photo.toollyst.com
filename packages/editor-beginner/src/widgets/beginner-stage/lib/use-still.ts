@@ -23,6 +23,8 @@ export type Still = {
   under: ImageBitmap | null;
   /** What of that is seen through a mask that stays as it bends. */
   through: CoverOf | null;
+  /** Who alone is bent. */
+  person: CoverOf | null;
 };
 
 type Kept = Still & {
@@ -51,13 +53,13 @@ const longSide = ({ width, height }: { width: number; height: number }) =>
 export function useStill(
   photo: Photo,
   image: StageImage,
-  bending: Pick<Bending, 'stepId' | 'layer'> | null,
+  bending: Pick<Bending, 'stepId' | 'layer' | 'plain' | 'person'> | null,
   bent: boolean,
   /** How large, on its long side, a picture of it is asked for where it is shown now; another function each time that is elsewhere. */
   sideNow: () => number,
 ): Still | null {
   const { id, steps, groups, source } = photo;
-  const { stepId = null, layer = null } = bending ?? {};
+  const { stepId = null, layer = null, plain, person = null } = bending ?? {};
   const shown = useShownPixels((s) => s[id]);
   const computing = usePhotoStore((s) => !!s.computing[id]);
   const [still, setStill] = useState<Kept | null>(null);
@@ -65,11 +67,20 @@ export function useStill(
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it is drawn from
   const { without, key } = useMemo(() => {
     const without = {
-      steps: stepId ? steps.filter((step) => step.id !== stepId) : steps,
+      steps: !stepId
+        ? steps
+        : plain
+          ? steps.map((step) =>
+              step.id === stepId
+                ? { ...step, values: { ...step.values, ...plain } }
+                : step,
+            )
+          : steps.filter((step) => step.id !== stepId),
       groups,
     };
-    return { without, key: `${photoKey(photo, without)} ${layer}` };
-  }, [id, steps, groups, stepId, layer]);
+    const who = person ? JSON.stringify(person) : '';
+    return { without, key: `${photoKey(photo, without)} ${layer} ${who}` };
+  }, [id, steps, groups, stepId, layer, plain, person]);
 
   // Bent by the hand that is on it: what was under the bend is as it was.
   const same =
@@ -101,21 +112,34 @@ export function useStill(
     if (has >= side) return;
     const put = (next: Omit<Kept, 'id' | 'key' | 'stepId' | 'steps'>) =>
       setStill({ ...next, id: nextId++, key, stepId, steps });
+    let gone = false;
+    const live = () => !gone;
+    /** Where they are, whom it is alone to bend. */
+    const whose = async () => person && coverOf(id, person, without);
     if (own) {
       if (!drawn) return;
       const picture = shown.bitmap;
-      put({
-        picture,
-        side: longSide(picture),
-        lent: true,
-        solid: null,
-        under: null,
-        through: null,
-      });
-      return;
+      const lay = (person: CoverOf | null) =>
+        put({
+          picture,
+          side: longSide(picture),
+          lent: true,
+          solid: null,
+          under: null,
+          through: null,
+          person,
+        });
+      if (!person) return lay(null);
+      whose().then(
+        (cover) => {
+          if (!gone) lay(cover);
+        },
+        () => {},
+      );
+      return () => {
+        gone = true;
+      };
     }
-    let gone = false;
-    const live = () => !gone;
     const ask = (doc: typeof without) =>
       pictureWithSoon(id, () => doc, live, {
         keptOnly: true,
@@ -141,14 +165,15 @@ export function useStill(
       area && coverOf(id, area, bare || without),
       layer ? ask(withoutPicture(whole, layer)) : null,
       bare && area ? coverOf(id, area, without) : null,
+      whose(),
     ]).then(
-      ([picture, solid, under, through]) => {
+      ([picture, solid, under, through, person]) => {
         if (gone || !picture || (layer && (!solid || !under))) {
           picture?.close();
           under?.close();
           return;
         }
-        put({ picture, side, lent: false, solid, under, through });
+        put({ picture, side, lent: false, solid, under, through, person });
       },
       // Made of what a model drew that isn't kept: it is seen once it is drawn.
       () => {},
@@ -169,6 +194,7 @@ export function useStill(
     stepId,
     steps,
     layer,
+    person,
     photo,
     source,
     without,

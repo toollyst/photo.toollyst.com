@@ -79,6 +79,13 @@ const WALL: Paint = (x, y) => {
   return [n, n + 10, n + 20];
 };
 
+/** All that is behind the head. */
+const plateOf = (on: ReturnType<typeof pictureOf>) => {
+  const { pixels, ask } = apartOf(on).plate();
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) ask(x, y);
+  return pixels;
+};
+
 describe('Apart', () => {
   it('is nothing for a picture of one alone, or see-through', () => {
     const on = pictureOf(WALL);
@@ -155,7 +162,7 @@ describe('Apart', () => {
       return [n, n, n];
     };
     const on = pictureOf(slant);
-    const plate = finish(apartOf(on).plate());
+    const plate = plateOf(on);
     const off: number[] = [];
     for (let y = 0; y < SIZE; y++) {
       for (let x = 0; x < SIZE; x++) {
@@ -206,7 +213,7 @@ describe('Apart', () => {
 
   it('has all that is behind the person on its plate', () => {
     const on = pictureOf(WALL);
-    const plate = finish(apartOf(on).plate());
+    const plate = plateOf(on);
     for (let i = 0; i < SIZE * SIZE; i++) {
       if (!on.mask[i]) continue;
       expect(Math.abs(plate[i * 4] - 120)).toBeLessThan(26);

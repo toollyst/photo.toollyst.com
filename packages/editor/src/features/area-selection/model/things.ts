@@ -20,7 +20,10 @@ export type Thing =
   /** The photo's own layer that keeps its subject alone: the same model, and the same way to it. */
   | 'cut-out'
   /** What is selected, filled from round it: nothing is looked for, but its model is asked for the same way. */
-  | 'erase';
+  | 'erase'
+  /** Whom the face tool and the body tool reshape, and who they are of: not selected either. */
+  | 'faces'
+  | 'bodies';
 
 type Words = {
   /** While a model looks. */
@@ -107,6 +110,22 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to erase'),
     none: msg('Nothing is left of what is selected.'),
   },
+  faces: {
+    finding: msg('Finding faces…'),
+    model: msg(
+      'Models find faces, and who they are of so the background stays. They download once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find faces'),
+    none: msg('No face was found'),
+  },
+  bodies: {
+    finding: msg('Finding bodies…'),
+    model: msg(
+      'Models find bodies, and who they are of so the background stays. They download once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find bodies'),
+    none: msg('No body was found'),
+  },
 };
 
 /** People are there, but not the part of them asked for. */
@@ -115,7 +134,10 @@ export const PART_MISSING = {
   instead: msg('Pick another part, or draw round it.'),
 };
 
-const KIND: Record<Exclude<Thing, 'color' | 'erase'>, AreaShape['kind']> = {
+const KIND: Record<
+  Exclude<Thing, 'color' | 'erase' | 'faces' | 'bodies'>,
+  AreaShape['kind']
+> = {
   subject: 'subject',
   background: 'subject',
   'cut-out': 'subject',
@@ -138,6 +160,9 @@ const ITEMS = {
     ]),
   ),
   erase: ['erase'],
+  faces: ['faces', 'people'],
+  // The people's model reads their faces too, to tell them apart.
+  bodies: ['bodies', 'people', 'faces'],
 } as Partial<Record<Thing, readonly string[]>>;
 
 /** The items of the models that find it; none for a color. */

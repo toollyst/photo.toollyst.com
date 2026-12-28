@@ -1,8 +1,10 @@
 import {
   type Area,
+  CHIN,
   type FaceShape,
   type FormValues,
   faceBox,
+  faceParts,
   getLayerSpec,
   layerKindOf,
   valuesOf,
@@ -166,6 +168,37 @@ export function faceStepFor(
   });
 }
 
+/** Which way round a face's two eyes are: the first on the picture's left, or its right once the photo was mirrored. */
+function isMirrored(points: readonly number[]): boolean {
+  const parts = faceParts(points, 1, 1);
+  if (!parts) return false;
+  const { oval, eyes } = parts;
+  const down = { x: oval[CHIN].x - oval[0].x, y: oval[CHIN].y - oval[0].y };
+  const [first, second] = eyes.map(([outside]) => outside);
+  return (second.x - first.x) * down.y - (second.y - first.y) * down.x < 0;
+}
+
+/**
+ * The settings a found face has now: its layer's, or those of a new one.
+ * Found again on a photo mirrored since, what one eye had is the other's.
+ */
+export function faceSettingsOf(
+  photo: PhotoDocument,
+  face: FoundFace,
+): FaceSettings {
+  const step = faceStepFor(photo, face);
+  if (!step) return FACE_DEFAULTS;
+  const now = faceShapeOf(step);
+  const was = step.values.points as number[];
+  if (!now.eyesApart || isMirrored(was) === isMirrored(face.points)) return now;
+  const other = { ...now };
+  for (const [i, key] of EYE_SETTINGS.entries()) {
+    const right = RIGHT_EYE_SETTINGS[i];
+    [other[key], other[right]] = [now[right], now[key]];
+  }
+  return other;
+}
+
 const clampSetting = (key: keyof Amounts, n: number) => {
   const { min, max } = rangeOf(key);
   return Math.round(Math.min(max, Math.max(min, n)));
@@ -176,10 +209,10 @@ const clampSetting = (key: keyof Amounts, n: number) => {
  * more. An eye given its own begins as the two were, and both together
  * again go by the left one.
  */
-function settingsAfter(
+export function faceSettingsAfter(
   now: FaceSettings,
   set: Partial<FaceSettings>,
-  by: Partial<Amounts>,
+  by: Partial<Amounts> = {},
 ): FaceSettings {
   const own = Object.keys({ ...set, ...by }).some(isRightEye);
   const eyesApart = set.eyesApart ?? (now.eyesApart || own);
@@ -221,10 +254,11 @@ export function reshapeFace(
   others: string[],
 ): Edit<string> | null {
   const step = faceStepFor(photo, face);
-  const now = step ? faceShapeOf(step) : FACE_DEFAULTS;
+  const was = step ? faceShapeOf(step) : FACE_DEFAULTS;
+  const after = faceSettingsAfter(faceSettingsOf(photo, face), set, by);
   const next = Object.fromEntries(
-    Object.entries(settingsAfter(now, set, by)).filter(
-      ([key, value]) => value !== now[key as keyof FaceSettings],
+    Object.entries(after).filter(
+      ([key, value]) => value !== was[key as keyof FaceSettings],
     ),
   ) as Partial<FaceSettings>;
   if (!Object.keys(next).length) return null;
@@ -271,11 +305,7 @@ export function needsPerson(
   { set = {}, by = {} }: { set?: Partial<FaceSettings>; by?: Partial<Amounts> },
 ): boolean {
   const step = faceStepFor(photo, face);
-  const after = settingsAfter(
-    step ? faceShapeOf(step) : FACE_DEFAULTS,
-    set,
-    by,
-  );
+  const after = faceSettingsAfter(faceSettingsOf(photo, face), set, by);
   return after.background && facesMove(after) && !step?.values.person;
 }
 

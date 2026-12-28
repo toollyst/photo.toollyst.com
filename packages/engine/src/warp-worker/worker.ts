@@ -1,4 +1,6 @@
-import { type LiveView, LiveWarp } from '../warp/live';
+import { finish } from '../selection/edging/plane';
+import { Apart, edgeAt, FAINT } from '../warp/apart';
+import { type LivePicture, type LiveView, LiveWarp } from '../warp/live';
 import type { ReadBox } from '../warp/read';
 import type {
   WarpDrawn,
@@ -65,7 +67,22 @@ function solidOf(bitmap: ImageBitmap): Uint8Array {
   return out;
 }
 
-function take({ size, solid, under, within, ...rest }: WarpPictures) {
+/** Someone on it told apart: they alone are bent, over what is behind them. */
+function alone(picture: LivePicture, mask: Uint8Array): LivePicture {
+  const { view, size, base } = picture;
+  const { width, height, scaleX } = view;
+  for (let i = 0; i < mask.length; i++) if (mask[i] < FAINT) mask[i] = 0;
+  const short = Math.min(size.width, size.height) * scaleX;
+  const apart = finish(
+    Apart.of({ pixels: base, mask, width, height, ...edgeAt(short, scaleX) }),
+  );
+  if (!apart) return picture;
+  const { pixels, ask } = apart.plate();
+  const all = { left: 0, top: 0, right: width, bottom: height };
+  return { ...picture, base: finish(apart.alone(all)), under: pixels, ask };
+}
+
+function take({ size, solid, under, person, within, ...rest }: WarpPictures) {
   const base = bytesOf(rest.base);
   if (solid) {
     const alone = solidOf(solid);
@@ -78,13 +95,14 @@ function take({ size, solid, under, within, ...rest }: WarpPictures) {
     sheet.canvas.width = rest.sheet.width;
     sheet.canvas.height = rest.sheet.height;
   }
-  live.setPicture({
+  const picture = {
     view: rest.sheet,
     size,
     base,
     under: under ? bytesOf(under) : null,
     within: within ? solidOf(within) : null,
-  });
+  };
+  live.setPicture(person ? alone(picture, solidOf(person)) : picture);
 }
 
 /** A place within a hair of a whole pixel is that: read from between two, sharp pixels come out soft. */

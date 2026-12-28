@@ -138,7 +138,7 @@ export class BentScreen {
   look(still: Still, inside: CoverOf | null, view: View, key: string) {
     if (key === this.key) return;
     try {
-      const { picture, solid, under, through } = still;
+      const { picture, solid, under, through, person } = still;
       const within = [inside, through].filter((each) => !!each);
       const { size, edge } = view;
       const { width, height, left, top, scaleX, scaleY } = edge;
@@ -150,6 +150,7 @@ export class BentScreen {
         base: pictureOn(sheet, size, picture),
         ...(solid ? { solid: coversOn(sheet, size, [solid]) } : {}),
         ...(under ? { under: pictureOn(sheet, size, under) } : {}),
+        ...(person ? { person: coversOn(sheet, size, [person]) } : {}),
         ...(within.length ? { within: coversOn(sheet, size, within) } : {}),
       };
       this.live ??= renderEngine.bending((message) => this.came(message));

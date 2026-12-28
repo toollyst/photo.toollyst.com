@@ -58,10 +58,10 @@ export class LiveBending {
 
   /** What shows without the bend, told apart by `seen`; its pictures are handed over. */
   setPictures(seen: number, pictures: WarpPictures) {
-    const { base, solid, under, within } = pictures;
+    const { base, solid, under, person, within } = pictures;
     this.tell(
       { type: 'picture', seen, pictures },
-      [base, solid, under, within].filter((each) => !!each),
+      [base, solid, under, person, within].filter((each) => !!each),
     );
   }
 

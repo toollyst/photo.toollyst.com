@@ -29,6 +29,21 @@ export type PersonOn = {
   rim: number;
 };
 
+/** How far in someone's edge is soft, in cells of the grid people are found on: it is found again over two of them each side. */
+const SOFT = 2.5;
+const PEOPLE_CELLS = 256;
+/** Pixels of the photo itself round someone whose color a camera and a JPEG spread. */
+const RIM = 3;
+
+/** How soft and how wide an edge is on a photo `scale` as large as it is, `short` pixels its shorter side then. */
+export const edgeAt = (
+  short: number,
+  scale: number,
+): Pick<PersonOn, 'soft' | 'rim'> => ({
+  soft: (SOFT * short) / PEOPLE_CELLS,
+  rim: Math.max(1, Math.round(RIM * scale)),
+});
+
 /** Fainter than this on a mask, a pixel is no one's: what finding an edge leaves here and there. */
 export const FAINT = 10;
 
@@ -339,6 +354,12 @@ const turnedBack = (at: number, length: number) => {
   if (last <= 0) return 0;
   const round = Math.abs(at) % (2 * last);
   return round > last ? 2 * last - round : round;
+};
+
+/** What is behind someone, and what works out a pixel of it that isn't yet (it is clear). */
+export type Plate = {
+  pixels: Uint8ClampedArray<ArrayBuffer>;
+  ask(x: number, y: number): void;
 };
 
 export class Apart {
@@ -726,21 +747,35 @@ export class Apart {
     }
   }
 
-  /** What is behind the person, all over: the picture where they aren't, straight RGBA. */
-  *plate(): Steps<Uint8ClampedArray<ArrayBuffer>> {
+  /**
+   * What is behind the person, all over, straight RGBA: the picture where
+   * they aren't, theirs behind their edge, and clear where they are whole,
+   * which is worked out once it is asked for (`ask`), if ever.
+   */
+  plate(): Plate {
     const { pixels, width, height } = this.on;
-    const { zones, behind } = this;
+    const { zones, behind, edges } = this;
     const out = new Uint8ClampedArray(pixels);
-    for (let y = 0; y < height; y++) {
-      if (!(y % SQUARE)) yield;
-      for (let x = 0, i = y * width; x < width; x++, i++) {
-        if (zones[i] === BEHIND) continue;
-        this.lookBehind(x, y);
-        out[i * 4] = behind[0];
-        out[i * 4 + 1] = behind[1];
-        out[i * 4 + 2] = behind[2];
-      }
+    for (let i = 0, k = 0; i < zones.length; i++) {
+      if (zones[i] === SOLID) out[i * 4 + 3] = 0;
+      if (zones[i] !== EDGE) continue;
+      out[i * 4] = edges[k + 4];
+      out[i * 4 + 1] = edges[k + 5];
+      out[i * 4 + 2] = edges[k + 6];
+      k += KEPT;
     }
-    return out;
+    return {
+      pixels: out,
+      ask: (x, y) => {
+        if (x < 0 || y < 0 || x >= width || y >= height) return;
+        const o = (y * width + x) * 4;
+        if (out[o + 3]) return;
+        this.lookBehind(x, y);
+        out[o] = behind[0];
+        out[o + 1] = behind[1];
+        out[o + 2] = behind[2];
+        out[o + 3] = 255;
+      },
+    };
   }
 }

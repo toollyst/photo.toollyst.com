@@ -127,10 +127,10 @@ const clampSetting = (key: keyof BodyShape, n: number) => {
 };
 
 /** What a body's settings become: `set` to these values, `by` this much more. */
-function settingsAfter(
+export function bodySettingsAfter(
   now: BodySettings,
   set: Partial<BodySettings>,
-  by: Partial<BodyShape>,
+  by: Partial<BodyShape> = {},
 ): BodySettings {
   const next = { ...now, background: set.background ?? now.background };
   for (const key of BODY_SETTINGS) {
@@ -164,7 +164,7 @@ export function reshapeBody(
   const step = bodyStepFor(photo, body);
   const now = step ? bodyShapeOf(step) : BODY_DEFAULTS;
   const next = Object.fromEntries(
-    Object.entries(settingsAfter(now, set, by)).filter(
+    Object.entries(bodySettingsAfter(now, set, by)).filter(
       ([key, value]) => value !== now[key as keyof BodySettings],
     ),
   ) as Partial<BodySettings>;
@@ -215,7 +215,7 @@ export function bodyNeedsPerson(
   },
 ): boolean {
   const step = bodyStepFor(photo, body);
-  const after = settingsAfter(
+  const after = bodySettingsAfter(
     step ? bodyShapeOf(step) : BODY_DEFAULTS,
     set,
     by,

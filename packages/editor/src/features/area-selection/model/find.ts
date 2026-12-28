@@ -449,6 +449,37 @@ export async function findFlow<R, Made>(
   }
 }
 
+/**
+ * Looks at the photo at rest for something a tool works with (faces), once
+ * its models are on this device; nothing of the document changes. Null when
+ * it was dropped or failed.
+ */
+export async function findSeen<Seen>(
+  photoId: string,
+  thing: Thing,
+  look: (photo: Photo) => Promise<Seen>,
+  /** What it goes on with, now or once it is asked to try again. */
+  found: (seen: Seen) => void,
+): Promise<void> {
+  const now = begin(photoId, thing, () => {
+    void findSeen(photoId, thing, look, found);
+  });
+  const of = `${photoId} ${itemsOf(thing)}`;
+  if (!(await withModels(now))) return;
+  try {
+    if (!(await atRest(now)) || !(await turn(now, of))) return;
+    say(now, 'finding');
+    const photo = photoOf(photoId);
+    const seen = photo && (await runs(look(photo), of));
+    if (!now.live) return;
+    now.drop();
+    if (seen !== undefined) found(seen);
+  } catch (error) {
+    console.warn(error);
+    say(now, 'failed');
+  }
+}
+
 /** Drops what is being looked for; everything is as it was. */
 export const stopFinding = () => job?.drop();
 

@@ -1,7 +1,15 @@
 import type { Size, Stroke } from '../core/types';
 import { planesField, warpPlanes } from '../filters/perspective-warp';
 import { type PuppetMode, pinsOf, puppetField } from '../filters/puppet';
+import {
+  allShape,
+  type BodyShape,
+  bodyMoves,
+  ownShape,
+} from '../layers/body/field';
+import { type FaceShape, faceMap } from '../layers/face/map';
 import { finish } from '../selection/edging/plane';
+import type { Plate } from './apart';
 import {
   type Bent,
   type BrushRules,
@@ -10,7 +18,8 @@ import {
   HOLDING,
   untouched,
 } from './brush';
-import { eased, type LiquifyField } from './field';
+import { eased, type LiquifyField, readCells } from './field';
+import { type Around, around, type Moves, onBoxSteps } from './on-box';
 import { type ReadBox, type ReadView, readSteps } from './read';
 
 /*
@@ -39,6 +48,8 @@ export type LivePicture = {
   base: Uint8ClampedArray;
   /** What shows where that isn't: the picture without the layer; null when all of the photo is bent. */
   under: Uint8ClampedArray | null;
+  /** Of `under`, what works out a pixel that is clear yet: what is behind someone told apart. */
+  ask?: Plate['ask'];
   /** How much of each place may be bent, 0–255, as it lies; null: all of it. */
   within?: Uint8Array | null;
 };
@@ -66,7 +77,10 @@ export type LiveBend =
       kind: 'planes';
       planes: readonly Stroke[];
       warped: readonly Stroke[];
-    };
+    }
+  /** Someone's face or body, by its points (0–1): told apart from what is behind them (`ask`), they move alone. */
+  | { kind: 'face'; points: readonly number[]; shape: FaceShape }
+  | { kind: 'body'; points: readonly number[]; shape: BodyShape };
 
 /** Pixels worked out for a box: `every` th of the view's each way. */
 export type LivePixels = {
@@ -80,15 +94,11 @@ export type LivePixels = {
 /** The longer side of the field of pins and planes while they move, in cells: they bend all of the photo, evenly. */
 const MOVES = 256;
 
-const around = (a: ReadBox | null, b: ReadBox | null): ReadBox | null =>
-  a && b
-    ? {
-        left: Math.min(a.left, b.left),
-        top: Math.min(a.top, b.top),
-        right: Math.max(a.right, b.right),
-        bottom: Math.max(a.bottom, b.bottom),
-      }
-    : (a ?? b);
+/** The view's pixels to a cell of the field of a face or a body, while it moves and once it rests. */
+const CELL = { moves: 5, rests: 2 };
+/** And its longer side at the least and the most, in cells. */
+const LEAST = 48;
+const FULL = 1024;
 
 /** The strokes laid so far, those of the photo and the one under the hand. */
 class LaidStrokes {
@@ -171,6 +181,12 @@ export class LiveWarp {
   private picture: LivePicture | null = null;
   private laid: LaidStrokes | null = null;
   private field: LiquifyField | null = null;
+  /** The part of the photo the field is over, in its pixels; null: all of it. */
+  private on: ReadBox | null = null;
+  /** Where the photo was moved by any of what came since its picture did. */
+  private reached: Around | null = null;
+  /** How what shows where the person isn't is moved itself, where it is: over the same part. */
+  private behind: LiquifyField | null = null;
   private clear = false;
   /** What is held is by these strokes, as far as they go. */
   heldBy = '';
@@ -178,6 +194,7 @@ export class LiveWarp {
   /** Another picture, or another view of it: what was shown of the one before is gone. */
   setPicture(picture: LivePicture | null) {
     this.picture = picture;
+    this.reached = null;
   }
 
   get view(): LiveView | null {
@@ -197,6 +214,13 @@ export class LiveWarp {
     const { picture } = this;
     if (!picture) return null;
     const { width, height } = picture.size;
+    this.on = null;
+    this.behind = null;
+    if (bend.kind === 'face' || bend.kind === 'body') {
+      this.laid = null;
+      this.clear = false;
+      return this.someone(picture, bend, moving);
+    }
     if (bend.kind !== 'strokes') {
       const side = moving ? MOVES : undefined;
       this.laid = null;
@@ -245,24 +269,84 @@ export class LiveWarp {
     return cells && this.inView(cells);
   }
 
+  /** Bends someone's face or body: all that any of it moved since the picture came, in view. */
+  private someone(
+    { size: { width, height }, view, ask }: LivePicture,
+    bend: Extract<LiveBend, { kind: 'face' | 'body' }>,
+    moving: boolean,
+  ): ReadBox | null {
+    let own: Moves | null;
+    let all: Moves | null = null;
+    if (bend.kind === 'face') {
+      own = faceMap(bend.points, bend.shape, width, height);
+    } else {
+      const { points, shape } = bend;
+      own = bodyMoves(points, ask ? ownShape(shape) : shape, width, height);
+      if (ask) all = bodyMoves(points, allShape(shape), width, height);
+    }
+    this.reached = around(
+      this.reached,
+      around(own?.round ?? null, all?.round ?? null),
+    );
+    const { reached } = this;
+    this.field = null;
+    if (!reached) return null;
+    // Only what is seen of it, and a little round that.
+    const [left, top] = [-view.left / view.scaleX, -view.top / view.scaleY];
+    const wide = view.width / view.scaleX;
+    const high = view.height / view.scaleY;
+    const round = {
+      left: Math.max(reached.left, left - wide / 50),
+      top: Math.max(reached.top, top - high / 50),
+      right: Math.min(reached.right, left + wide * 1.02),
+      bottom: Math.min(reached.bottom, top + high * 1.02),
+    };
+    const long = Math.max(
+      (round.right - round.left) * view.scaleX,
+      (round.bottom - round.top) * view.scaleY,
+    );
+    const cell = moving ? CELL.moves : CELL.rests;
+    const side = Math.ceil(Math.min(FULL, Math.max(LEAST, long / cell)));
+    const fieldOf = (shows: Moves['shows']) =>
+      finish(onBoxSteps({ round, shows }, width, height, side));
+    const stay: Moves['shows'] = (q) => q;
+    const first = all?.shows ?? stay;
+    const then = own?.shows ?? stay;
+    const made = fieldOf(all ? (q) => then(first(q)) : then);
+    if (!made) return null;
+    this.field = made.field;
+    this.on = made.box;
+    this.behind = all && (fieldOf(first)?.field ?? null);
+    return this.whole();
+  }
+
+  /** The view's pixels to a cell of the field each way, and where its first one begins. */
+  private laying({ view, size }: LivePicture, field: LiquifyField) {
+    const { left, top, right, bottom } = this.on ?? {
+      left: 0,
+      top: 0,
+      right: size.width,
+      bottom: size.height,
+    };
+    return {
+      kx: ((right - left) * view.scaleX) / field.width,
+      ky: ((bottom - top) * view.scaleY) / field.height,
+      x: view.left + left * view.scaleX,
+      y: view.top + top * view.scaleY,
+    };
+  }
+
   /** The view's pixels some cells of the field are under, a cell more each way. */
   private inView(cells: ReadBox): ReadBox | null {
     const { picture, field } = this;
     if (!picture || !field) return null;
-    const { view, size } = picture;
-    const kx = (size.width * view.scaleX) / field.width;
-    const ky = (size.height * view.scaleY) / field.height;
+    const { view } = picture;
+    const { kx, ky, x, y } = this.laying(picture, field);
     const box = {
-      left: Math.max(0, Math.floor(view.left + (cells.left - 1) * kx)),
-      top: Math.max(0, Math.floor(view.top + (cells.top - 1) * ky)),
-      right: Math.min(
-        view.width,
-        Math.ceil(view.left + (cells.right + 1) * kx),
-      ),
-      bottom: Math.min(
-        view.height,
-        Math.ceil(view.top + (cells.bottom + 1) * ky),
-      ),
+      left: Math.max(0, Math.floor(x + (cells.left - 1) * kx)),
+      top: Math.max(0, Math.floor(y + (cells.top - 1) * ky)),
+      right: Math.min(view.width, Math.ceil(x + (cells.right + 1) * kx)),
+      bottom: Math.min(view.height, Math.ceil(y + (cells.bottom + 1) * ky)),
     };
     return box.right > box.left && box.bottom > box.top ? box : null;
   }
@@ -297,7 +381,7 @@ export class LiveWarp {
   pixels(box: ReadBox, every: number): LivePixels | null {
     const { picture, field } = this;
     if (!picture) return null;
-    const { view, size, base, under, within: may } = picture;
+    const { view, size, base, under, ask, within: may } = picture;
     const width = Math.ceil((box.right - box.left) / every);
     const height = Math.ceil((box.bottom - box.top) / every);
     const data = new Uint8ClampedArray(width * height * 4);
@@ -322,15 +406,10 @@ export class LiveWarp {
       dy: new Float32Array(4),
       touched: [0, 0, 1, 1],
     };
-    const kx = on.width / (size.width * view.scaleX);
-    const ky = on.height / (size.height * view.scaleY);
-    const at: ReadView = {
-      kx,
-      ky,
-      x: -view.left * kx,
-      y: -view.top * ky,
-      within,
-    };
+    const laid = this.laying(picture, on);
+    const kx = 1 / laid.kx;
+    const ky = 1 / laid.ky;
+    const at: ReadView = { kx, ky, x: -laid.x * kx, y: -laid.y * ky, within };
     const whole = { width: view.width, height: view.height };
     if (every === 1) {
       const part = {
@@ -343,7 +422,20 @@ export class LiveWarp {
       const by = { sharp: true, clear: this.clear, view: at };
       finish(readSteps(part, on, whole, box, data, by));
     } else this.coarsely(on, at, out);
-    if (under) over(data, under, out, view.width);
+    if (under) {
+      const { behind } = this;
+      const moved =
+        behind &&
+        ((x: number, y: number) => {
+          const [fx, fy] = [(x + 0.5) * kx + at.x, (y + 0.5) * ky + at.y];
+          const { width: fw, height: fh, dx, dy } = behind;
+          return {
+            x: x + readCells(dx, fw, fh, fx, fy) / kx,
+            y: y + readCells(dy, fw, fh, fx, fy) / ky,
+          };
+        });
+      over(out, { pixels: under, wide: view.width, within, ask, moved });
+    }
     if (may) keepOut(out, picture, may);
     return out;
   }
@@ -438,27 +530,67 @@ function keepOut(
   }
 }
 
+/** What shows where what is bent alone isn't: a picture `wide` a row. */
+type Under = {
+  pixels: Uint8ClampedArray;
+  wide: number;
+  /** Its pixels the photo is on. */
+  within: ReadBox;
+  ask?: Plate['ask'];
+  /** Where it itself is read at a pixel; null: right there. */
+  moved: ((x: number, y: number) => { x: number; y: number }) | null;
+};
+
 /** Puts what is bent alone over what shows without it. */
-function over(
-  data: Uint8ClampedArray,
-  under: Uint8ClampedArray,
-  { box, every, width, height }: LivePixels,
-  wide: number,
-) {
+function over({ box, every, width, height, data }: LivePixels, under: Under) {
+  const { pixels, wide, ask, moved } = under;
   for (let j = 0; j < height; j++) {
     const y = Math.min(box.bottom - 1, box.top + j * every + (every >> 1));
     for (let i = 0; i < width; i++) {
-      const x = Math.min(box.right - 1, box.left + i * every + (every >> 1));
       const o = (j * width + i) * 4;
       const a = data[o + 3] / 255;
       if (a === 1) continue;
+      const x = Math.min(box.right - 1, box.left + i * every + (every >> 1));
+      if (moved) {
+        between(under, moved(x, y), a, data, o);
+        continue;
+      }
       const u = (y * wide + x) * 4;
-      const b = (under[u + 3] / 255) * (1 - a);
+      if (ask && !pixels[u + 3]) ask(x, y);
+      const b = (pixels[u + 3] / 255) * (1 - a);
       const all = a + b;
       for (let c = 0; c < 3; c++) {
-        data[o + c] = all ? (data[o + c] * a + under[u + c] * b) / all : 0;
+        data[o + c] = all ? (data[o + c] * a + pixels[u + c] * b) / all : 0;
       }
       data[o + 3] = all * 255;
     }
   }
+}
+
+/** One pixel of it, `a` of it covered, over what is under it between four of its pixels: that is solid. */
+function between(
+  { pixels, wide, within, ask }: Under,
+  at: { x: number; y: number },
+  a: number,
+  data: Uint8ClampedArray,
+  o: number,
+) {
+  const x = Math.min(within.right - 1.001, Math.max(within.left, at.x));
+  const y = Math.min(within.bottom - 1.001, Math.max(within.top, at.y));
+  const [x0, y0] = [Math.floor(x), Math.floor(y)];
+  const [u, v] = [x - x0, y - y0];
+  let [r, g, b] = [0, 0, 0];
+  for (let k = 0; k < 4; k++) {
+    const [px, py] = [x0 + (k & 1), y0 + (k >> 1)];
+    const i = (py * wide + px) * 4;
+    if (ask && !pixels[i + 3]) ask(px, py);
+    const w = (k & 1 ? u : 1 - u) * (k >> 1 ? v : 1 - v);
+    r += pixels[i] * w;
+    g += pixels[i + 1] * w;
+    b += pixels[i + 2] * w;
+  }
+  data[o] = data[o] * a + r * (1 - a);
+  data[o + 1] = data[o + 1] * a + g * (1 - a);
+  data[o + 2] = data[o + 2] * a + b * (1 - a);
+  data[o + 3] = 255;
 }

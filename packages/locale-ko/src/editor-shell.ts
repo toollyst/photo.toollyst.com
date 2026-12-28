@@ -339,6 +339,14 @@ export const editorShell: Messages = {
   'Models find people and their faces. They download once, {size}. The photo stays on this device.':
     '사람과 얼굴을 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
   'Ready to find people': '사람을 찾을 준비가 됐습니다',
+  'Finding faces…': '얼굴 찾는 중…',
+  'Models find faces, and who they are of so the background stays. They download once, {size}. The photo stays on this device.':
+    '얼굴과, 배경이 그대로 있도록 누구의 얼굴인지를 모델이 찾습니다. 한 번만 받으며 {size}입니다. 사진은 이 기기에만 있습니다.',
+  'Ready to find faces': '얼굴을 찾을 준비가 됐습니다',
+  'Finding bodies…': '몸 찾는 중…',
+  'Models find bodies, and who they are of so the background stays. They download once, {size}. The photo stays on this device.':
+    '몸과, 배경이 그대로 있도록 누구의 몸인지를 모델이 찾습니다. 한 번만 받으며 {size}입니다. 사진은 이 기기에만 있습니다.',
+  'Ready to find bodies': '몸을 찾을 준비가 됐습니다',
   'Making the mask…': '마스크 만드는 중…',
   'Making the layer…': '레이어 만드는 중…',
   'Taking the color from the edge…': '가장자리의 색 빼는 중…',

@@ -1,7 +1,7 @@
 import type { Area } from '../core/area';
 import type { RenderContext } from '../layers/define';
 import type { Steps } from '../selection/edging/plane';
-import { Apart, FAINT } from '../warp/apart';
+import { Apart, edgeAt, FAINT } from '../warp/apart';
 import type { ReadBox } from '../warp/read';
 import { taken } from './breath';
 import { createCanvas } from './canvas';
@@ -12,13 +12,6 @@ import { type MaskValues, maskOf } from './mask';
  * what is behind them on a part of its input: who they are is kept with the
  * layer (`area`), as pixels.
  */
-
-/** Pixels round someone whose color a camera and a JPEG spread. */
-const RIM = 3;
-
-/** How far in their edge is soft, in cells of the grid people are found on: it is found again over two of them each side. */
-const SOFT = 2.5;
-const PEOPLE_CELLS = 256;
 
 /** Rows read at once. */
 const ROWS = 256;
@@ -85,8 +78,7 @@ export async function personApart(
         pixels: yield* rowsOf(context, box, false),
         width: box.right - box.left,
         height: box.bottom - box.top,
-        soft: (SOFT * Math.min(width, height)) / PEOPLE_CELLS,
-        rim: Math.max(1, Math.round(RIM * scale)),
+        ...edgeAt(Math.min(width, height), scale),
       });
     })(),
     live,

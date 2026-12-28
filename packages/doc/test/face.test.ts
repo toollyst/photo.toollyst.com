@@ -5,6 +5,7 @@ import {
   changedSettings,
   FACE_TOOL,
   faceFlow,
+  faceSettingsOf,
   faceShapeOf,
   isFlowProblem,
   orderFaces,
@@ -101,6 +102,43 @@ describe('reshapeFace', () => {
     expect(settings(go(own, { set: { eyesApart: false } }))).toEqual({
       eyeSize: 20,
       eyeTilt: 10,
+    });
+  });
+
+  it('leaves each eye what it had when the photo was mirrored since', () => {
+    const own = after(
+      EMPTY,
+      reshapeFace(
+        EMPTY,
+        { face: left, set: { eyeSize: 30, rightEyeSize: -10 } },
+        [],
+      ),
+    );
+    // Its points go with the photo; found again, the other eye is the first.
+    const flip = (points: readonly number[]) =>
+      points.map((n, i) => (i % 2 ? n : 1 - n));
+    const [step] = faceSteps(own);
+    const mirrored = {
+      ...own,
+      steps: own.steps.map((each) =>
+        each.id === step.id
+          ? { ...each, values: { ...each.values, points: flip(LEFT) } }
+          : each,
+      ),
+    };
+    const [again] = orderFaces([faceAt(0.7, 0.5, 0.2)]);
+    expect(faceSettingsOf(mirrored, again)).toMatchObject({
+      eyeSize: -10,
+      rightEyeSize: 30,
+    });
+    const more = after(
+      mirrored,
+      reshapeFace(mirrored, { face: again, set: { smile: 10 } }, []),
+    );
+    expect(faceShapeOf(faceSteps(more)[0])).toMatchObject({
+      eyeSize: -10,
+      rightEyeSize: 30,
+      smile: 10,
     });
   });
 

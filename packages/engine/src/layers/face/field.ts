@@ -23,7 +23,7 @@ export function* faceBendSteps(
   side?: number,
 ): Steps<FieldOnBox | null> {
   const map = faceMap(points, shape, width, height);
-  return map && (yield* onBoxSteps(map.round, map.shows, width, height, side));
+  return map && (yield* onBoxSteps(map, width, height, side));
 }
 
 /** The same, in one go. */

@@ -671,18 +671,9 @@ export type FaceMap = {
   round: Around;
 };
 
-/** What the settings do to a face on a picture `width` × `height`; null when nothing moves, or there is no face. */
-export function faceMap(
-  points: readonly number[],
-  shape: FaceShape,
-  width: number,
-  height: number,
-): FaceMap | null {
-  if (isPlainShape(shape)) return null;
-  const parts = faceParts(points, width, height);
-  if (!parts) return null;
-  const face = measureFace(parts);
-  const rules = rulesOf(face, shape);
+/** What the settings do to a face that is measured; null when nothing moves. */
+export function mapFace(face: FaceMeasures, shape: FaceShape): FaceMap | null {
+  const rules = isPlainShape(shape) ? [] : rulesOf(face, shape);
   if (!rules.length) return null;
   const back = [...rules].reverse();
   const near = THERE * face.a;
@@ -692,6 +683,17 @@ export function faceMap(
     shows: (q) => back.reduce((at, rule) => before(rule, at, near), q),
     round: rules.map(({ round }) => round).reduce(both),
   };
+}
+
+/** What the settings do to a face on a picture `width` × `height`; null when nothing moves, or there is no face. */
+export function faceMap(
+  points: readonly number[],
+  shape: FaceShape,
+  width: number,
+  height: number,
+): FaceMap | null {
+  const parts = isPlainShape(shape) ? null : faceParts(points, width, height);
+  return parts && mapFace(measureFace(parts), shape);
 }
 
 /** True when every setting is 0. */

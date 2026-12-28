@@ -1102,6 +1102,40 @@ export const editorBeginner: Messages = {
   'No side of a plane leans a little: one far off stays as it is.':
     '조금 기운 변이 없습니다. 많이 기운 변은 그대로 둡니다.',
   'Puppet pins': '핀',
+  'Reshape a face': '얼굴 다듬기',
+  'Reshape a body': '몸 다듬기',
+  'Go on with the face': '이 얼굴 이어서 다듬기',
+  'Go on with the body': '이 몸 이어서 다듬기',
+  'No face was found': '얼굴을 찾지 못했습니다',
+  'One turned far away, covered or very small isn’t seen. Liquify moves anything by hand.':
+    '많이 돌아가 있거나, 가려졌거나, 아주 작은 얼굴은 보지 못합니다. 유동화로는 무엇이든 손으로 밀 수 있습니다.',
+  'No body was found': '몸을 찾지 못했습니다',
+  'Liquify moves anything by hand.':
+    '유동화로는 무엇이든 손으로 밀 수 있습니다.',
+  'Drag the points on the face, or set it here. Up to about 30 looks natural.':
+    '얼굴 위의 점을 끌거나 여기서 값을 정하세요. 30 정도까지가 자연스럽습니다.',
+  'Only this person moves: what is behind them stays as it is.':
+    '이 사람만 움직이고, 뒤의 배경은 그대로입니다.',
+  'Drag the points on the body, or set it here. Up to about 30 looks natural.':
+    '몸 위의 점을 끌거나 여기서 값을 정하세요. 30 정도까지가 자연스럽습니다.',
+  'Only this person moves; longer legs stretch what is beside them too.':
+    '이 사람만 움직입니다. 다리를 길게 하면 곁에 있는 것도 함께 늘어납니다.',
+  'Looking…': '찾는 중…',
+  'No face was found. One turned far away, covered or very small isn’t seen.':
+    '얼굴을 찾지 못했습니다. 많이 돌아가 있거나, 가려졌거나, 아주 작은 얼굴은 보지 못합니다.',
+  'No body was found.': '몸을 찾지 못했습니다.',
+  'Find again': '다시 찾기',
+  'Part of the face': '얼굴의 부위',
+  'Which eye': '어느 눈',
+  'One face': '얼굴 하나',
+  'Which face': '어느 얼굴',
+  'Face {number}': '얼굴 {number}',
+  'One body': '몸 하나',
+  'Which body': '어느 몸',
+  'Body {number}': '몸 {number}',
+  'They couldn’t be told apart from the background here: what is beside them moves too.':
+    '여기서는 사람과 배경을 가르지 못해 곁에 있는 것도 함께 움직입니다.',
+  '{names}. Arrow keys change it.': '{names}. 방향키로 바꿉니다.',
   'Perspective planes': '평면',
   'Go on with the brush': '붓으로 이어서 하기',
   'Move its pins': '핀 옮기기',

@@ -51,6 +51,8 @@ describe('which features the editor offers', () => {
       'perspective',
       'warp',
       'straighten-warp',
+      'face',
+      'body',
     ]);
   });
 

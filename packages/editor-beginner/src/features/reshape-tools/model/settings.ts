@@ -11,6 +11,8 @@ import { beginBrushAt } from '../../../shared/model/px-brush';
 export const LIQUIFY = 'liquify';
 export const PINS = 'pins';
 export const PLANES = 'planes';
+export const FACES = 'faces';
+export const BODIES = 'bodies';
 
 /** What the brush does; ⌥ turns some of them the other way. */
 export type LiquifyWay = Extract<

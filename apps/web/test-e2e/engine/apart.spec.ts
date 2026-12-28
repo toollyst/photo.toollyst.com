@@ -1,132 +1,12 @@
-import {
-  bodyAt,
-  FACE_RUNTIME_URLS,
-  keptItem,
-  type StandInFace,
-  standInRuntime,
-} from '@photo/engine/testing';
-import type { Page } from '@playwright/test';
-
 import { expect, test } from '../fixtures';
-import {
-  call,
-  type Exported,
-  exported,
-  keepModels,
-  openImage,
-  start,
-} from './agent';
-import { rgbPng } from './noise';
+import { pixelsOf, SIDE, someone, startWithPeople, wall } from '../people';
+import { addLayer, box, call, exported, openImage } from './agent';
 
 /*
  * Someone reshaped before a wall of straight lines: they alone move. Past
  * them every pixel is as it was, and where they got narrower the lines go
  * on. The models are stand-ins that find someone where they are drawn.
  */
-
-const SIDE = 1000;
-const FACE: StandInFace = { x: 0.5, y: 0.42, size: 0.3 };
-
-/** What is at a place (0–1), as the stand-in's people are: 0 no one. */
-function partAt(px: number, py: number): number {
-  const a = FACE.size / 2;
-  const [dx, dy] = [px - FACE.x, py - FACE.y];
-  if ((dx / a) ** 2 + (dy / (a * 1.3)) ** 2 <= 1) return 3;
-  if (dy < 0 && (dx / (a * 1.2)) ** 2 + (dy / (a * 1.5)) ** 2 <= 1) return 1;
-  if (Math.abs(dx) <= a * 0.4 && dy > 0 && dy <= a * 1.6) return 2;
-  if (Math.abs(dx) <= a * 1.6 && dy > a * 1.6) return 4;
-  return 0;
-}
-
-const COLORS = [
-  null,
-  [58, 40, 32],
-  [205, 160, 138],
-  [226, 182, 158],
-  [60, 78, 120],
-];
-
-/** The wall: soft bars, one every 25 px, falling a little to the right. */
-const wall = (x: number, y: number) => {
-  const n = Math.round(150 + 60 * Math.sin(((y + x / 5) / 25) * 2 * Math.PI));
-  return [n - 40, n - 10, n + 20];
-};
-
-/** Someone before the wall, their edge as soft as a camera has it; and how much of each pixel they are. */
-function someone() {
-  const rows = Buffer.alloc(SIDE * (1 + 3 * SIDE));
-  const theirs = new Uint8Array(SIDE * SIDE);
-  const parts = 4;
-  for (let y = 0; y < SIDE; y++) {
-    for (let x = 0; x < SIDE; x++) {
-      const behind = wall(x, y);
-      const sum = [0, 0, 0];
-      let of = 0;
-      for (let j = 0; j < parts; j++) {
-        for (let i = 0; i < parts; i++) {
-          const color =
-            COLORS[
-              partAt(
-                (x + (i + 0.5) / parts) / SIDE,
-                (y + (j + 0.5) / parts) / SIDE,
-              )
-            ];
-          if (color) of++;
-          for (let c = 0; c < 3; c++) sum[c] += (color ?? behind)[c];
-        }
-      }
-      const at = y * (1 + 3 * SIDE) + 1 + 3 * x;
-      for (let c = 0; c < 3; c++) {
-        rows[at + c] = Math.round(sum[c] / (parts * parts));
-      }
-      theirs[y * SIDE + x] = of;
-    }
-  }
-  return { file: rgbPng('someone.png', SIDE, SIDE, rows), theirs };
-}
-
-/** A picture's bytes, RGBA. */
-async function pixelsOf(
-  page: Page,
-  { base64, mimeType }: Pick<Exported, 'base64' | 'mimeType'>,
-) {
-  const text = await page.evaluate(
-    async ({ base64, mimeType }) => {
-      const blob = await (
-        await fetch(`data:${mimeType};base64,${base64}`)
-      ).blob();
-      const bitmap = await createImageBitmap(blob);
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('no canvas');
-      context.drawImage(bitmap, 0, 0);
-      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-      return new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.readAsDataURL(new Blob([data]));
-      });
-    },
-    { base64, mimeType },
-  );
-  return Buffer.from(text.slice(text.indexOf(',') + 1), 'base64');
-}
-
-async function startWithPeople(page: Page) {
-  await page.context().route(FACE_RUNTIME_URLS, (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      body: standInRuntime([FACE], 0, [bodyAt(0.5, 0.2, 0.75)]),
-    }),
-  );
-  await keepModels(page, [
-    ...keptItem('people'),
-    ...keptItem('bodies'),
-    ...keptItem('faces'),
-  ]);
-  await start(page);
-}
 
 /** How far past them a pixel is as it was, in px: their edge is found over two of the 4 px cells they are told on, each side. */
 const PAST = 16;
@@ -243,4 +123,37 @@ test('what is behind bends with them where that is asked for', async ({
     if (past[i] && differs(before, after, i)) changed++;
   }
   expect(changed).toBeGreaterThan(500);
+});
+
+test('cropped, turned and mirrored, they are as reshaped as they were', async ({
+  page,
+}) => {
+  await startWithPeople(page);
+  await openImage(page, someone().file);
+  await call(page, 'reshape_face', {
+    photoId: null,
+    face: 1,
+    set: { width: -40, eyesApart: true, eyeSize: 60, smile: 50 },
+  });
+  const before = await exported(page);
+  /** Of the photo in front: a part of it, a quarter turn, mirrored. */
+  const turned = async () => {
+    await addLayer(page, 'layer:crop', { area: box(0.1, 0.05, 0.8, 0.9) });
+    await addLayer(page, 'layer:transform', { rotate: 90, flipH: true });
+    return pixelsOf(page, await exported(page));
+  };
+  const under = await turned();
+  // What it was, as a photo of its own, cropped and turned the same way.
+  await openImage(page, {
+    name: 'before.png',
+    mimeType: before.mimeType,
+    buffer: Buffer.from(before.base64, 'base64'),
+  });
+  const over = await turned();
+  expect(under.length).toBe(over.length);
+  let off = 0;
+  for (let i = 0; i < under.length / 4; i++) {
+    if (differs(under, over, i) > 12) off++;
+  }
+  expect(off / (under.length / 4)).toBeLessThan(0.001);
 });

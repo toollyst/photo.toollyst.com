@@ -109,9 +109,8 @@ export const FEATURE_STATE = {
   perspective: 'screen',
   warp: 'screen',
   'straighten-warp': 'screen',
-
-  face: 'S-32',
-  body: 'S-32',
+  face: 'screen',
+  body: 'screen',
 
   'sky-replacement': 'S-33',
 

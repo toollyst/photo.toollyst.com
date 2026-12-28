@@ -1,5 +1,12 @@
 import type { CoverOf } from '@photo/editor';
-import type { LiveBend, PixelBox, Stroke, Told } from '@photo/engine';
+import type {
+  Area,
+  FormValues,
+  LiveBend,
+  PixelBox,
+  Stroke,
+  Told,
+} from '@photo/engine';
 import { create } from 'zustand';
 
 /*
@@ -16,6 +23,10 @@ export type Bending = {
   layer: string | null;
   /** Only where this is; null: everywhere. */
   within: CoverOf | null;
+  /** What its layer does besides, left as it is: these are its values that bend nothing. */
+  plain?: FormValues;
+  /** Who alone is bent, what is behind them staying; null: all of it. */
+  person?: Area | null;
   /** What is laid over it, in the photo's pixels: that isn't bent. */
   over: readonly PixelBox[];
   bend: LiveBend;

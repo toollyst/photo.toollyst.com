@@ -47,6 +47,8 @@ export const history: Messages = {
   'Take back retouching': '리터치 되살리기',
   'Take back liquify': '유동화 모두 되돌리기',
   'Take back pins': '핀 모두 빼기',
+  'Take back face': '얼굴 다듬기 모두 되돌리기',
+  'Take back body': '몸 다듬기 모두 되돌리기',
   'Take back planes': '평면 모두 빼기',
   'Put a pin': '핀 꽂기',
   'Move a pin': '핀 옮기기',

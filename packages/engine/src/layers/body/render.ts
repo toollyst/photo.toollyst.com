@@ -2,7 +2,7 @@ import { bent } from '../../render/bent';
 import { taken } from '../../render/breath';
 import { personApart } from '../../render/person';
 import type { LayerRenderer } from '../define';
-import { type BodyShape, bodyBendSteps } from './field';
+import { allShape, type BodyShape, bodyBendSteps, ownShape } from './field';
 import type { body } from './spec';
 
 /**
@@ -26,19 +26,8 @@ export const renderBody: LayerRenderer<typeof body.props> = async (
     taken(bodyBendSteps(points, by, width, height), live);
   const by = { sharp: true };
   const apart = background && person;
-  const whole = await bendOf(
-    apart
-      ? {
-          shoulders: 0,
-          arms: 0,
-          waist: 0,
-          hips: 0,
-          thighs: 0,
-          legs: shape.legs,
-        }
-      : shape,
-  );
-  const own = apart ? await bendOf({ ...shape, legs: 0 }) : null;
+  const whole = await bendOf(apart ? allShape(shape) : shape);
+  const own = apart ? await bendOf(ownShape(shape)) : null;
   let picture: ImageBitmap | OffscreenCanvas = input;
   if (own) {
     const who = await personApart(input, input, person, own.box, context);

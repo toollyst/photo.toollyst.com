@@ -20,6 +20,8 @@ export type WarpPictures = {
   /** On a layer: as solid as it is there, and what shows without it. */
   solid?: ImageBitmap;
   under?: ImageBitmap;
+  /** Someone who moves alone, by how solid it is where they are: what is behind them stays. */
+  person?: ImageBitmap;
   /** How much of each place may be bent, by how solid it is there. */
   within?: ImageBitmap;
 };

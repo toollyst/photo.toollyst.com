@@ -852,10 +852,15 @@ export {
 export { type AdjustSliders, adjustNumbers } from './layers/adjust/sliders';
 export { MAX_ARTBOARDS } from './layers/artboards/spec';
 export {
+  allShape,
   type BodyShape,
+  bodyGoes,
   bodyMoveAt,
+  bodyMoves,
   isPlainBody,
+  ownShape,
 } from './layers/body/field';
+export { bodyHandles } from './layers/body/handles';
 export { BODY_POINT_COUNT, bodyBox, JOINTS } from './layers/body/points';
 export {
   type ArtMark,
@@ -905,6 +910,11 @@ export {
 } from './layers/face/culling';
 export { type FaceChange, faceChange } from './layers/face/field';
 export {
+  type FaceKey,
+  type FacePart,
+  faceHandles,
+} from './layers/face/handles';
+export {
   alignFace,
   FACE_INPUT,
   FACE_VECTOR_LENGTH,
@@ -916,7 +926,14 @@ export {
   similarity,
   unitVector,
 } from './layers/face/identity';
-export { type FaceShape, isPlainShape, PLAIN_FACE } from './layers/face/map';
+export {
+  type FaceMeasures,
+  type FaceShape,
+  faceMap,
+  isPlainShape,
+  mapFace,
+  PLAIN_FACE,
+} from './layers/face/map';
 export {
   CHIN,
   FACE_LANDMARKS,
@@ -926,6 +943,11 @@ export {
   facePoints,
 } from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
+export {
+  apartOnScreen,
+  draggedTo,
+  type ShapeHandle,
+} from './layers/handles';
 export { SEARCH } from './layers/heal/reach';
 export { modelLooks, textureLooks } from './layers/inpaint/looks';
 export {
