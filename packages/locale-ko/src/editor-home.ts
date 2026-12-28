@@ -228,7 +228,7 @@ export const editorHome: Messages = {
   'Find photos to set aside': '빼도 될 사진 찾기',
   'Eyes closed': '눈 감음',
   'Out of focus': '초점 흐림',
-  'Back to all photos': '모든 사진으로',
+  'All photos': '모든 사진',
   'Open in the editor': '편집기에서 열기',
   'Whole or 100%': '전체 또는 100%',
   Closer: '더 가까이',

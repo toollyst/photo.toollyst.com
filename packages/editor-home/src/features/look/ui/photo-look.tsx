@@ -71,7 +71,7 @@ function Bar({
   return (
     <div className="flex h-12 shrink-0 items-center gap-1.5 px-3 max-sm:px-1.5">
       <IconButton
-        label={t('Back to all photos')}
+        label={t('All photos')}
         shortcut={keyOf(LOOK_KEYS.close.id)}
         icon={<ArrowLeftIcon />}
         onClick={leaveLook}

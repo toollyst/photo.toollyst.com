@@ -97,6 +97,6 @@ export async function lookByFinger(page: Page) {
   await look.root.getByRole('button', { name: 'Compare with the next' }).tap();
   await expect(look.places).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
-  await look.root.getByRole('button', { name: 'Back to all photos' }).tap();
+  await look.root.getByRole('button', { name: 'All photos' }).tap();
   await expect(look.root).toBeHidden();
 }

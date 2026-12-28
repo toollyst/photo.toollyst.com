@@ -14,7 +14,7 @@ const key = (id: string, what: string, ...keys: string[]) =>
   }) as const satisfies KeyCommand;
 
 export const LOOK_KEYS = {
-  close: key('close', msg('Back to all photos'), 'space', 'escape'),
+  close: key('close', msg('All photos'), 'space', 'escape'),
   open: key('open', msg('Open in the editor'), 'enter'),
   zoom: key('zoom', msg('Whole or 100%'), 'z'),
   closer: key('closer', msg('Closer'), '='),
