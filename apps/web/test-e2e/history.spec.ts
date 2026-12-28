@@ -78,7 +78,8 @@ test('one menu is every line’s: by its button, a right click and the keys', as
   const items = page.getByRole('menuitem');
   const compared = ui(page).editor.locator('[data-compared="before"]');
   await line('Exposure').getByRole('button').first().click({ button: 'right' });
-  await expect(items).toHaveCount(2);
+  // An edit can begin an action too.
+  await expect(items).toHaveCount(3);
   await items.filter({ hasText: 'Compare with this' }).click();
   await expect(compared).toHaveText('Before: Exposure 0 → 30');
   // The focus goes back to the line as the menu goes, before it is taken elsewhere.
