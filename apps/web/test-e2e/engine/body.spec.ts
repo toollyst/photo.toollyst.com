@@ -47,7 +47,11 @@ async function stubPoseModel(page: Page, bodies: number[][]) {
       return route.fulfill({ status: 404, body: '' });
     });
   // get_scene finds the faces too, so their model is kept as well.
-  await keepModels(page, [...keptItem('bodies'), ...keptItem('faces')]);
+  await keepModels(page, [
+    ...keptItem('bodies'),
+    ...keptItem('faces'),
+    ...keptItem('people'),
+  ]);
   return { downloads };
 }
 

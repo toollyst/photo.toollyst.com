@@ -1,3 +1,4 @@
+import type { AreaJob } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,6 +9,7 @@ import {
   isFlowProblem,
   orderFaces,
   type PhotoDocument,
+  personOf,
   reshapeFace,
 } from '../src';
 import { add, after, EMPTY, faceAt, tools } from './fixtures';
@@ -166,14 +168,125 @@ describe('reshapeFace', () => {
   });
 });
 
+/** The window's people: `at` across, each with their face. */
+const personAt = (x: number, width = 0.3) => ({
+  box: { x: x - width / 2, y: 0.1, width, height: 0.9 },
+  face: 0,
+  head: { x: x - 0.1, y: 0.4, width: 0.2, height: 0.2 },
+});
+
+const portsOf = (
+  faces: number[][],
+  people: ReturnType<typeof personAt>[] = [],
+) => {
+  const asked: AreaJob[] = [];
+  return {
+    asked,
+    frame: { width: 1000, height: 800 },
+    faces: async () => faces,
+    people: async () => people,
+    maskAsset: async (job: AreaJob) => {
+      asked.push(job);
+      return { assetId: 'who', bounds: { x: 0, y: 0, width: 1, height: 1 } };
+    },
+  };
+};
+
+describe('personOf', () => {
+  const at = (x: number) => ({
+    head: { x: x - 0.08, y: 0.42, width: 0.16, height: 0.16 },
+    box: { x: x - 0.08, y: 0.42, width: 0.16, height: 0.16 },
+  });
+
+  it('is whose face it is, however far another reaches over', () => {
+    // The one on the left stretches an arm across the one on the right.
+    const people = [personAt(0.4, 0.8), personAt(0.7)];
+    expect(personOf(people, at(0.7))).toBe(1);
+    expect(personOf(people, at(0.4))).toBe(0);
+  });
+
+  it('is who is there where no face of theirs was found, and else no one', () => {
+    const { head: _, ...turned } = personAt(0.7);
+    const people = [personAt(0.3), { ...turned, face: null }];
+    expect(personOf(people, at(0.7))).toBe(1);
+    expect(personOf([personAt(0.3)], at(0.7))).toBeNull();
+    expect(personOf([], at(0.7))).toBeNull();
+  });
+});
+
 describe('faceFlow', () => {
+  it('keeps who the face is of, with a soft edge, once they are moved', async () => {
+    const ports = portsOf([LEFT, RIGHT], [personAt(0.3), personAt(0.7)]);
+    const flow = await faceFlow(EMPTY, { face: 2, set: { width: -20 } }, ports);
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    expect(flow.assets).toEqual(['who']);
+    const done = after(EMPTY, flow.make(EMPTY, []));
+    const [step] = faceSteps(done);
+    expect(step.values.person).toEqual({
+      parts: [
+        {
+          op: 'add',
+          shape: {
+            kind: 'pixels',
+            asset: 'who',
+            bounds: { x: 0, y: 0, width: 1, height: 1 },
+          },
+        },
+      ],
+      feather: 0,
+      invert: false,
+    });
+    // Drawn as the second of the people, their edge found in the photo.
+    expect(ports.asked[0]).toMatchObject({
+      parts: [{ shape: { kind: 'people', person: 1 } }],
+      modify: [{ kind: 'edge' }],
+    });
+    // They are known now: not asked for again.
+    const more = await faceFlow(done, { face: 2, by: { width: -5 } }, ports);
+    if (isFlowProblem(more)) throw new Error(more.problem);
+    expect(ports.asked).toHaveLength(1);
+    const again = faceSteps(after(done, more.make(done, [])));
+    expect(again).toHaveLength(1);
+    expect(again[0].values).toMatchObject({
+      width: -25,
+      person: step.values.person,
+    });
+  });
+
+  it('asks for no one where no one moves, or what is behind may', async () => {
+    const ports = portsOf([LEFT], [personAt(0.3)]);
+    for (const set of [{ skin: 40 }, { width: -20, background: false }]) {
+      const flow = await faceFlow(EMPTY, { face: 1, set }, ports);
+      if (isFlowProblem(flow)) throw new Error(flow.problem);
+      expect(flow.assets).toEqual([]);
+      const [step] = faceSteps(after(EMPTY, flow.make(EMPTY, [])));
+      expect(faceShapeOf(step)).toMatchObject(set);
+    }
+    expect(ports.asked).toHaveLength(0);
+  });
+
+  it('reshapes the face all the same without the model of people', async () => {
+    const flow = await faceFlow(
+      EMPTY,
+      { face: 1, set: { width: -20 } },
+      {
+        ...portsOf([LEFT]),
+        people: async () => {
+          throw new Error('offline');
+        },
+      },
+    );
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    const [step] = faceSteps(after(EMPTY, flow.make(EMPTY, [])));
+    expect(faceShapeOf(step).width).toBe(-20);
+    expect(step.values.person ?? null).toBeNull();
+  });
+
   it('reshapes the face asked for, from the faces the window finds', async () => {
     const flow = await faceFlow(
       EMPTY,
       { face: 2, set: { eyeSize: 20 } },
-      {
-        faces: async () => [RIGHT, LEFT],
-      },
+      portsOf([RIGHT, LEFT]),
     );
     if (isFlowProblem(flow)) throw new Error(flow.problem);
     const done = after(EMPTY, flow.make(EMPTY, []));
@@ -182,13 +295,7 @@ describe('faceFlow', () => {
 
   it('says how many faces there are when there is no such face', async () => {
     expect(
-      await faceFlow(
-        EMPTY,
-        { face: 3, set: { width: -10 } },
-        {
-          faces: async () => [LEFT],
-        },
-      ),
+      await faceFlow(EMPTY, { face: 3, set: { width: -10 } }, portsOf([LEFT])),
     ).toEqual({ problem: 'no-face', count: 1 });
   });
 });

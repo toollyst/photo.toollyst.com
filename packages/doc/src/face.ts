@@ -1,4 +1,5 @@
 import {
+  type Area,
   type FaceShape,
   type FormValues,
   faceBox,
@@ -13,6 +14,7 @@ import type { Edit } from './edit';
 import { insertStep } from './edits';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
+import { findPerson, type PersonPorts } from './person';
 import { stepZone } from './read';
 
 /*
@@ -69,10 +71,10 @@ export type FaceSkin = { skin: number; texture: number };
 
 export const SKIN_SETTINGS: readonly (keyof FaceSkin)[] = ['skin', 'texture'];
 
-/** Every setting of a face layer: its shape and its skin. */
-export type FaceSettings = FaceShape & FaceSkin;
+/** Every setting of a face layer: its shape, its skin, and whether what is behind the person stays. */
+export type FaceSettings = FaceShape & FaceSkin & { background: boolean };
 
-type Amounts = Omit<FaceSettings, 'eyesApart'>;
+type Amounts = Omit<FaceSettings, 'eyesApart' | 'background'>;
 
 const AMOUNTS: readonly (keyof Amounts)[] = [
   ...FACE_SETTINGS,
@@ -91,6 +93,7 @@ function rangeOf(key: keyof Amounts) {
 export const FACE_DEFAULTS = {
   ...Object.fromEntries(AMOUNTS.map((key) => [key, rangeOf(key).start])),
   eyesApart: false,
+  background: true,
 } as FaceSettings;
 
 export const isFaceStep = (step: Pick<Step, 'toolId'> | undefined) =>
@@ -121,6 +124,7 @@ export function faceShapeOf(step: Step): FaceSettings {
       }),
     ),
     eyesApart: values.eyesApart === true,
+    background: values.background !== false,
   } as FaceSettings;
 }
 
@@ -185,7 +189,8 @@ function settingsAfter(
       from[key] = eyesApart ? now[EYE_SETTINGS[i]] : FACE_DEFAULTS[key];
     }
   }
-  const next = { ...from, eyesApart };
+  const background = set.background ?? now.background;
+  const next = { ...from, eyesApart, background };
   for (const key of AMOUNTS) {
     if (!eyesApart && isRightEye(key)) continue;
     next[key] = clampSetting(key, (set[key] ?? from[key]) + (by[key] ?? 0));
@@ -196,17 +201,20 @@ function settingsAfter(
 /**
  * Sets a face's settings: `set` to these values, `by` this much more than
  * they are (shape −100–100, skin 0–100). In its face layer if it has one
- * (its points renewed), or in a new one under every other layer. The result
- * is the face layer's id; null when nothing would change.
+ * (its points renewed), or in a new one under every other layer. `person`:
+ * who the face is of, found meanwhile, kept with it. The result is the face
+ * layer's id; null when nothing would change.
  */
 export function reshapeFace(
   photo: PhotoDocument,
   {
     face,
+    person,
     set = {},
     by = {},
   }: {
     face: FoundFace;
+    person?: Area | null;
     set?: Partial<FaceSettings>;
     by?: Partial<Amounts>;
   },
@@ -220,8 +228,14 @@ export function reshapeFace(
     ),
   ) as Partial<FaceSettings>;
   if (!Object.keys(next).length) return null;
+  const who = person ? { person } : {};
   if (step) {
-    const values: FormValues = { ...step.values, ...next, points: face.points };
+    const values: FormValues = {
+      ...step.values,
+      ...next,
+      ...who,
+      points: face.points,
+    };
     return {
       label: 'Reshape face',
       steps: photo.steps.map((each) =>
@@ -235,19 +249,44 @@ export function reshapeFace(
   const edit = insertStep(photo, {
     toolId: FACE_TOOL,
     index: index < 0 ? photo.steps.length : index,
-    values: { points: face.points, ...next },
+    values: { points: face.points, ...who, ...next },
     others,
   });
   return edit && { ...edit, label: 'Reshape face' };
 }
 
-/** What a face flow asks of the window: the faces on the picture the layers draw on. */
-export type FacePorts = Pick<PhotoPorts, 'faces'>;
+/** Whether a face layer moves anyone: with its skin alone, no one does. */
+export const facesMove = (settings: FaceSettings) =>
+  FACE_SETTINGS.some(
+    (key) => settings[key] !== 0 && (settings.eyesApart || !isRightEye(key)),
+  );
+
+/**
+ * Whether a face reshaped so moves someone it isn't known who is, when what
+ * is behind them is to stay: they are to be found first.
+ */
+export function needsPerson(
+  photo: PhotoDocument,
+  face: FoundFace,
+  { set = {}, by = {} }: { set?: Partial<FaceSettings>; by?: Partial<Amounts> },
+): boolean {
+  const step = faceStepFor(photo, face);
+  const after = settingsAfter(
+    step ? faceShapeOf(step) : FACE_DEFAULTS,
+    set,
+    by,
+  );
+  return after.background && facesMove(after) && !step?.values.person;
+}
+
+/** What a face flow asks of the window: the faces on the picture the layers draw on, and who they are of. */
+export type FacePorts = Pick<PhotoPorts, 'faces'> & PersonPorts;
 
 /**
  * Finds the faces (the window's model) and reshapes face number `face`
- * (1 is the leftmost) or smooths its skin. The result is the face layer's
- * id; nothing when the picture the faces were found on changed meanwhile.
+ * (1 is the leftmost) or smooths its skin; who it is of is found with it,
+ * so what is behind them stays. The result is the face layer's id; nothing
+ * when the picture the faces were found on changed meanwhile.
  */
 export async function faceFlow(
   photo: PhotoDocument,
@@ -261,8 +300,19 @@ export async function faceFlow(
   const faces = orderFaces(await ports.faces());
   const face = faces[change.face - 1];
   if (!face) return { problem: 'no-face', count: faces.length };
+  // Without the people's model the face is reshaped all the same.
+  const who = needsPerson(photo, face, change)
+    ? await findPerson(photo, { head: face.box, box: face.box }, ports).catch(
+        () => null,
+      )
+    : null;
+  const { set, by } = change;
   // Found on the picture the layers draw on: its frame is what it read.
-  return guarded(photo, {}, (now, others) =>
-    reshapeFace(now, { face, set: change.set, by: change.by }, others),
+  return guarded(
+    photo,
+    {},
+    (now, others) =>
+      reshapeFace(now, { face, person: who?.area, set, by }, others),
+    [who?.asset],
   );
 }

@@ -636,7 +636,14 @@ function displaced(
 
 /** The exact face: the skin smoothed on unrounded levels, then the face moved by its field. */
 async function exactFace(props: Props, { floats, width, height }: From) {
-  const { points, skin, texture, ...shape } = props;
+  const {
+    points,
+    skin,
+    texture,
+    background: _,
+    person: _who,
+    ...shape
+  } = props;
   const kept = points as number[];
   const field = faceField(kept, shape as never, width, height);
   const parts = Number(skin) > 0 ? faceParts(kept, width, height) : null;
@@ -653,7 +660,7 @@ async function exactFace(props: Props, { floats, width, height }: From) {
 
 /** The exact body: the picture moved by the body's field. */
 async function exactBody(props: Props, { floats, width, height }: From) {
-  const { points, ...shape } = props;
+  const { points, background: _, person: _who, ...shape } = props;
   return displaced(
     floats,
     width,

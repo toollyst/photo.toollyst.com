@@ -1,9 +1,12 @@
 import {
+  type Area,
   type BodyShape,
   bodyBox,
   type FormValues,
   getLayerSpec,
+  JOINTS,
   layerKindOf,
+  type Rect,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -13,6 +16,7 @@ import type { Edit } from './edit';
 import { insertStep } from './edits';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
+import { findPerson, type PersonPorts } from './person';
 import { stepZone } from './read';
 
 /*
@@ -35,6 +39,9 @@ export const BODY_SETTINGS: readonly (keyof BodyShape)[] = [
   'legs',
 ];
 
+/** Every setting of a body layer: its shape, and whether what is behind the person stays. */
+export type BodySettings = BodyShape & { background: boolean };
+
 /** A setting's default and range, from the body layer's spec. */
 function rangeOf(key: keyof BodyShape) {
   const spec = getLayerSpec('body')?.props[key];
@@ -44,9 +51,10 @@ function rangeOf(key: keyof BodyShape) {
 }
 
 /** A body layer's settings when it is new: nothing changed. */
-export const BODY_DEFAULTS = Object.fromEntries(
-  BODY_SETTINGS.map((key) => [key, rangeOf(key).start]),
-) as BodyShape;
+export const BODY_DEFAULTS = {
+  ...Object.fromEntries(BODY_SETTINGS.map((key) => [key, rangeOf(key).start])),
+  background: true,
+} as BodySettings;
 
 export const isBodyStep = (step: Pick<Step, 'toolId'> | undefined) =>
   !!step && layerKindOf(step.toolId) === 'body';
@@ -66,24 +74,27 @@ export function orderBodies(found: readonly number[][]): FoundBody[] {
 }
 
 /** A body layer's settings as they are now. */
-export function bodyShapeOf(step: Step): BodyShape {
+export function bodyShapeOf(step: Step): BodySettings {
   const tool = getTool(step.toolId);
   const values = tool ? valuesOf(tool, step) : {};
-  return Object.fromEntries(
-    BODY_SETTINGS.map((key) => {
-      const value = Number(values[key]);
-      return [key, Number.isFinite(value) ? value : BODY_DEFAULTS[key]];
-    }),
-  ) as BodyShape;
+  return {
+    ...Object.fromEntries(
+      BODY_SETTINGS.map((key) => {
+        const value = Number(values[key]);
+        return [key, Number.isFinite(value) ? value : BODY_DEFAULTS[key]];
+      }),
+    ),
+    background: values.background !== false,
+  } as BodySettings;
 }
 
 /** The settings that differ from a new body layer's. */
-export const changedBody = (shape: BodyShape) =>
+export const changedBody = (settings: BodySettings) =>
   Object.fromEntries(
-    BODY_SETTINGS.filter((key) => shape[key] !== BODY_DEFAULTS[key]).map(
-      (key) => [key, shape[key]],
+    Object.entries(settings).filter(
+      ([key, value]) => value !== BODY_DEFAULTS[key as keyof BodySettings],
     ),
-  ) as Partial<BodyShape>;
+  ) as Partial<BodySettings>;
 
 const middle = (box: FoundBody['box']) => ({
   x: box.x + box.width / 2,
@@ -115,35 +126,57 @@ const clampSetting = (key: keyof BodyShape, n: number) => {
   return Math.round(Math.min(max, Math.max(min, n)));
 };
 
+/** What a body's settings become: `set` to these values, `by` this much more. */
+function settingsAfter(
+  now: BodySettings,
+  set: Partial<BodySettings>,
+  by: Partial<BodyShape>,
+): BodySettings {
+  const next = { ...now, background: set.background ?? now.background };
+  for (const key of BODY_SETTINGS) {
+    next[key] = clampSetting(key, (set[key] ?? now[key]) + (by[key] ?? 0));
+  }
+  return next;
+}
+
 /**
  * Sets a body's settings: `set` to these values, `by` this much more than
  * they are (−100–100). In its body layer if it has one (its points
- * renewed), or in a new one under every other layer. The result is the
- * body layer's id; null when nothing would change.
+ * renewed), or in a new one under every other layer. `person`: who the body
+ * is of, found meanwhile, kept with it. The result is the body layer's id;
+ * null when nothing would change.
  */
 export function reshapeBody(
   photo: PhotoDocument,
   {
     body,
+    person,
     set = {},
     by = {},
   }: {
     body: FoundBody;
-    set?: Partial<BodyShape>;
+    person?: Area | null;
+    set?: Partial<BodySettings>;
     by?: Partial<BodyShape>;
   },
   others: string[],
 ): Edit<string> | null {
   const step = bodyStepFor(photo, body);
   const now = step ? bodyShapeOf(step) : BODY_DEFAULTS;
-  const next: Partial<BodyShape> = {};
-  for (const key of BODY_SETTINGS) {
-    const value = clampSetting(key, (set[key] ?? now[key]) + (by[key] ?? 0));
-    if (value !== now[key]) next[key] = value;
-  }
+  const next = Object.fromEntries(
+    Object.entries(settingsAfter(now, set, by)).filter(
+      ([key, value]) => value !== now[key as keyof BodySettings],
+    ),
+  ) as Partial<BodySettings>;
   if (!Object.keys(next).length) return null;
+  const who = person ? { person } : {};
   if (step) {
-    const values: FormValues = { ...step.values, ...next, points: body.points };
+    const values: FormValues = {
+      ...step.values,
+      ...next,
+      ...who,
+      points: body.points,
+    };
     return {
       label: 'Reshape body',
       steps: photo.steps.map((each) =>
@@ -157,25 +190,72 @@ export function reshapeBody(
   const edit = insertStep(photo, {
     toolId: BODY_TOOL,
     index: index < 0 ? photo.steps.length : index,
-    values: { points: body.points, ...next },
+    values: { points: body.points, ...who, ...next },
     others,
   });
   return edit && { ...edit, label: 'Reshape body' };
 }
 
-/** What a body flow asks of the window: the bodies on the picture the layers draw on. */
-export type BodyPorts = Pick<PhotoPorts, 'bodies'>;
+/** What of a body moves the person alone: longer legs stretch what is beside them too. */
+const OWN = BODY_SETTINGS.filter((key) => key !== 'legs');
+
+/**
+ * Whether a body reshaped so moves someone it isn't known who is, when what
+ * is behind them is to stay: they are to be found first.
+ */
+export function bodyNeedsPerson(
+  photo: PhotoDocument,
+  body: FoundBody,
+  {
+    set = {},
+    by = {},
+  }: {
+    set?: Partial<BodySettings>;
+    by?: Partial<BodyShape>;
+  },
+): boolean {
+  const step = bodyStepFor(photo, body);
+  const after = settingsAfter(
+    step ? bodyShapeOf(step) : BODY_DEFAULTS,
+    set,
+    by,
+  );
+  return (
+    after.background && OWN.some((key) => after[key]) && !step?.values.person
+  );
+}
+
+/** Where a body's head is, for who it is of: round the nose, as wide as half the shoulders. */
+export function headOf({ points, box }: FoundBody): Rect {
+  const at = (i: number) => ({ x: points[2 * i], y: points[2 * i + 1] });
+  const [nose, left, right] = [
+    at(JOINTS.nose),
+    at(JOINTS.leftShoulder),
+    at(JOINTS.rightShoulder),
+  ];
+  const side = Math.max(0.05 * box.height, Math.abs(left.x - right.x) / 2);
+  return {
+    x: nose.x - side / 2,
+    y: nose.y - side / 2,
+    width: side,
+    height: side,
+  };
+}
+
+/** What a body flow asks of the window: the bodies on the picture the layers draw on, and who they are of. */
+export type BodyPorts = Pick<PhotoPorts, 'bodies'> & PersonPorts;
 
 /**
  * Finds the bodies (the window's model) and reshapes body number `body`
- * (1 is the leftmost). The result is the body layer's id; nothing when the
- * picture the bodies were found on changed meanwhile.
+ * (1 is the leftmost); who it is of is found with it, so what is behind
+ * them stays. The result is the body layer's id; nothing when the picture
+ * the bodies were found on changed meanwhile.
  */
 export async function bodyFlow(
   photo: PhotoDocument,
   change: {
     body: number;
-    set?: Partial<BodyShape>;
+    set?: Partial<BodySettings>;
     by?: Partial<BodyShape>;
   },
   ports: BodyPorts,
@@ -183,8 +263,21 @@ export async function bodyFlow(
   const bodies = orderBodies(await ports.bodies());
   const body = bodies[change.body - 1];
   if (!body) return { problem: 'no-body', count: bodies.length };
+  // Without the people's model the body is reshaped all the same.
+  const who = bodyNeedsPerson(photo, body, change)
+    ? await findPerson(
+        photo,
+        { head: headOf(body), box: body.box },
+        ports,
+      ).catch(() => null)
+    : null;
+  const { set, by } = change;
   // Found on the picture the layers draw on: its frame is what it read.
-  return guarded(photo, {}, (now, others) =>
-    reshapeBody(now, { body, set: change.set, by: change.by }, others),
+  return guarded(
+    photo,
+    {},
+    (now, others) =>
+      reshapeBody(now, { body, person: who?.area, set, by }, others),
+    [who?.asset],
   );
 }

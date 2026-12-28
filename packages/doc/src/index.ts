@@ -216,11 +216,14 @@ export {
   BODY_SETTINGS,
   BODY_TOOL,
   type BodyPorts,
+  type BodySettings,
   bodyFlow,
+  bodyNeedsPerson,
   bodyShapeOf,
   bodyStepFor,
   changedBody,
   type FoundBody,
+  headOf,
   isBodyStep,
   orderBodies,
   reshapeBody,
@@ -494,9 +497,11 @@ export {
 } from './exposure';
 export {
   changedSettings,
+  EYE_SETTINGS,
   FACE_DEFAULTS,
   FACE_SETTINGS,
   FACE_TOOL,
+  type FaceAmount,
   type FacePorts,
   type FaceSettings,
   type FaceSkin,
@@ -504,8 +509,11 @@ export {
   faceFlow,
   faceShapeOf,
   faceStepFor,
+  facesMove,
   isFaceStep,
+  needsPerson,
   orderFaces,
+  RIGHT_EYE_SETTINGS,
   reshapeFace,
   SKIN_SETTINGS,
 } from './face';
@@ -1109,6 +1117,13 @@ export {
   unnamedGroups,
   unnameFaces,
 } from './people';
+export {
+  findPerson,
+  keptPerson,
+  type PersonKept,
+  type PersonPorts,
+  personOf,
+} from './person';
 export {
   attachToPlane,
   type PerspectiveChange,

@@ -95,6 +95,7 @@ const ports = {
   maskAsset: async () => ({ assetId: 'mask' }),
   areaBounds: async () => ({ x: 0.1, y: 0.1, width: 0.4, height: 0.5 }),
   faces: async () => [faceAt(0.5, 0.5)],
+  people: async () => [],
   bodies: async () => [bodyAt(0.5, 0.1, 0.8)],
   pixels: async () => disc(),
   measure: async () => disc(),

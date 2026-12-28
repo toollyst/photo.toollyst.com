@@ -1,6 +1,7 @@
 import { bent } from '../../render/bent';
 import { taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
+import { personApart } from '../../render/person';
 import { smoothSkinSteps } from '../../retouch/skin';
 import type { LayerRenderer } from '../define';
 import { faceBendSteps } from './field';
@@ -11,14 +12,16 @@ import type { face } from './spec';
 /**
  * The picture under the layer, its skin smoothed where the face's points
  * say it is skin, then the face moved by its shape settings (so the skin is
- * smoothed where the points were found, before anything moves).
+ * smoothed where the points were found, before anything moves), what is
+ * behind them staying where it is.
  */
 export const renderFace: LayerRenderer<typeof face.props> = async (
   input,
   props,
-  { check },
+  context,
 ) => {
-  const { points, skin, texture, ...shape } = props;
+  const { points, skin, texture, background, person, ...shape } = props;
+  const { check } = context;
   const { width, height } = input;
   const live = () => {
     check();
@@ -30,10 +33,10 @@ export const renderFace: LayerRenderer<typeof face.props> = async (
   if (!bend && !area) return input;
   let smooth: OffscreenCanvas | null = null;
   if (area) {
-    const [canvas, context] = createCanvas(width, height);
-    context.drawImage(input, 0, 0);
+    const [canvas, drawn] = createCanvas(width, height);
+    drawn.drawImage(input, 0, 0);
     const { x, y, ...size } = area.box;
-    const image = context.getImageData(x, y, size.width, size.height);
+    const image = drawn.getImageData(x, y, size.width, size.height);
     await taken(
       smoothSkinSteps(
         image,
@@ -42,11 +45,15 @@ export const renderFace: LayerRenderer<typeof face.props> = async (
       ),
       live,
     );
-    context.putImageData(image, x, y);
+    drawn.putImageData(image, x, y);
     if (!bend) return canvas;
     smooth = canvas;
   }
-  return bend
-    ? bent(smooth ?? input, bend.field, { sharp: true }, check, bend.box)
-    : input;
+  if (!bend) return input;
+  const from = smooth ?? input;
+  const { field, box } = bend;
+  const who = background
+    ? await personApart(input, from, person, box, context)
+    : null;
+  return bent(from, field, { sharp: true }, check, box, who);
 };

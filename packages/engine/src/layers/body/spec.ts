@@ -10,7 +10,8 @@ const amount = (label: string, hint: string) =>
  * wider, legs longer. The body's points come from a pose model when the
  * layer is made and are kept in `points` (0–1 of the image), so the layer
  * draws the same anywhere, with or without the model. Each setting is
- * −100–100; it looks natural up to about ±30.
+ * −100–100; it looks natural up to about ±30. Who the body is of is kept
+ * too (`person`), so they get narrower and what is behind them stays.
  */
 export const body = defineLayer({
   kind: 'body',
@@ -33,5 +34,16 @@ export const body = defineLayer({
       'Below 0 makes the thighs and calves slimmer.',
     ),
     legs: amount('Leg length', 'Above 0 makes the legs longer.'),
+    background: prop.boolean({
+      label: 'Keep the background',
+      hint: 'Moves the person alone. Longer legs stretch what is beside them too.',
+      default: true,
+    }),
+    person: prop.area({
+      label: 'The person',
+      hint: 'Who moves, found on the device.',
+      default: null,
+      own: true,
+    }),
   },
 });

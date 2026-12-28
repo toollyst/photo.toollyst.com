@@ -1,3 +1,4 @@
+import { orderFaces } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow, faceAt } from '../testing';
@@ -51,6 +52,15 @@ describe('faces', () => {
     const window = createMemoryWindow();
     window.faces.set('beach.jpg', [LEFT, RIGHT]);
     const { call } = await connectAgent(window);
+    // No one is told apart there: it says so, and does it all the same.
+    const alone = await call('reshape_face', {
+      photoId: null,
+      face: 1,
+      set: { width: -10 },
+    });
+    expect(alone.data.note).toContain('bends with them');
+    const { box } = orderFaces([RIGHT])[0];
+    window.people.set('beach.jpg', [{ box, face: 0, head: box }]);
     const made = await call('reshape_face', {
       photoId: null,
       face: 2,
@@ -84,7 +94,7 @@ describe('faces', () => {
     });
     expect(
       steps(window).filter((step) => step.toolId === 'layer:face'),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     const scene = await call('get_scene', { photoId: null });
     expect(scene.data.faces[1]).toMatchObject({
       stepId,

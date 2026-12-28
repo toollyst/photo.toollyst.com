@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 
 import type { Editing, WindowPorts } from './deps';
+import { Background, BENDS_WITH_THEM, notesOf } from './face';
 import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
@@ -29,7 +30,7 @@ export const BODY_WORDS = [
   '  broader shoulders / 어깨 넓게: shoulders +A; narrower: shoulders −A',
   '  longer legs, taller / 다리 길게·키 크게: legs +A (everything below the hips moves down; the feet may need room at the bottom)',
   'Example, "a little slimmer waist and longer legs": const { bodies } = await photo.getScene({ bodies: true }); return photo.reshapeBody({ body: 1, set: { waist: -25, legs: 20 } });',
-  'Lines and edges near a slimmed part bend with it (a door frame beside the waist); look with render_photo and a region if the background is busy.',
+  'What is behind the person stays as it is (a door frame beside the waist stays straight; set: { background: false } bends it with them); longer legs stretch the ground and walls beside them too.',
 ].join('\n');
 
 const Setting = (what: string) =>
@@ -45,6 +46,8 @@ const Settings = z
     legs: Setting('Above 0 longer legs.'),
   })
   .strict();
+
+const SetSettings = Settings.extend({ background: Background });
 
 /** A body number that isn't there, in the agent's words. */
 const noBody = (body: number, problem: FlowProblem) =>
@@ -73,7 +76,7 @@ export function bodyTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .default(1)
             .describe('Which body, from get_scene: 1 is the leftmost.'),
-          set: Settings.optional().describe('Settings to set, −100–100.'),
+          set: SetSettings.optional().describe('Settings to set, −100–100.'),
           by: Settings.optional().describe(
             'Settings to change by this much, for "more" or "less".',
           ),
@@ -105,11 +108,14 @@ export function bodyTools(deps: Editing & WindowPorts): Tool[] {
             return {
               ...added(after, made),
               settings: changedBody(shape),
-              ...(strong
-                ? {
-                    note: 'Past ±30 it may look unnatural; look with render_photo.',
-                  }
-                : {}),
+              ...notesOf([
+                strong &&
+                  'Past ±30 it may look unnatural; look with render_photo.',
+                shape.background &&
+                  BODY_SETTINGS.some((key) => key !== 'legs' && shape[key]) &&
+                  !step.values.person &&
+                  BENDS_WITH_THEM,
+              ]),
             };
           },
           {

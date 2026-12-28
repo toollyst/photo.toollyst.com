@@ -1061,7 +1061,15 @@ export const engine: Messages = {
     '0보다 작으면 허벅지와 종아리가 가늘어집니다.',
   'Leg length': '다리 길이',
   'Above 0 makes the legs longer.': '0보다 크면 다리가 길어집니다.',
+  'Keep the background': '배경 그대로',
+  'Moves the person alone. Longer legs stretch what is beside them too.':
+    '그 사람만 움직입니다. 다리를 길게 하면 곁에 있는 것도 함께 늘어납니다.',
+  'The person': '사람',
+  'Who moves, found on the device.':
+    '움직이는 사람입니다. 이 기기에서 찾습니다.',
   // face
+  'Moves the person alone. Where they get narrower, what is beside them goes on behind them.':
+    '그 사람만 움직입니다. 좁아진 자리에는 바로 옆의 배경이 이어집니다.',
   Face: '얼굴',
   'Reshapes one face (its width, jawline, chin, forehead, head size, eyes, nose and mouth) and smooths its skin. The face is found on the device.':
     '얼굴 하나의 모양(얼굴 폭, 턱선, 턱, 이마, 머리 크기, 눈, 코, 입)을 바꾸고 피부를 매끈하게 합니다. 얼굴은 이 기기에서 찾습니다.',

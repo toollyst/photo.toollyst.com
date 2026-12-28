@@ -1,3 +1,4 @@
+import type { Apart } from '../warp/apart';
 import { fieldBounds, type LiquifyField } from '../warp/field';
 import type { ReadBox, ReadBy } from '../warp/read';
 import { readFrom, readSteps } from '../warp/read';
@@ -10,7 +11,8 @@ import { filesBeside, readOnFiles } from './files';
  * (`warp/read.ts`): only what moves is read, in bands, one here and the
  * others on the file workers when there is much of it, with room between
  * its rows for what else this worker is asked, and stopped once it is no
- * longer wanted. The field may be over a part of the input alone.
+ * longer wanted. The field may be over a part of the input alone, and of
+ * that it may be one person who moves, what is behind them staying.
  */
 
 /** Pixels from which it is worth handing some of them over. */
@@ -25,6 +27,8 @@ export async function bent(
   check: () => void,
   /** The part of the input the field is over, whole pixels; all of it when left out. */
   box: ReadBox = { left: 0, top: 0, right: input.width, bottom: input.height },
+  /** Who alone moves, told apart on that part. */
+  person: Apart | null = null,
 ): Promise<OffscreenCanvas> {
   const width = box.right - box.left;
   const height = box.bottom - box.top;
@@ -62,21 +66,23 @@ export async function bent(
   const jobs = [];
   for (const band of bands) {
     const from = readFrom(field, width, height, band);
-    const image = context.getImageData(
-      box.left + from.left,
-      box.top + from.top,
-      from.right - from.left,
-      from.bottom - from.top,
-    );
+    const data = person
+      ? await taken(person.alone(from), live)
+      : context.getImageData(
+          box.left + from.left,
+          box.top + from.top,
+          from.right - from.left,
+          from.bottom - from.top,
+        ).data;
     await rests();
     jobs.push({
       band,
       part: {
-        data: image.data,
+        data,
         left: from.left,
         top: from.top,
-        wide: image.width,
-        high: image.height,
+        wide: from.right - from.left,
+        high: from.bottom - from.top,
       },
     });
   }
@@ -87,22 +93,24 @@ export async function bent(
   );
   // Heard below; not wanted any more, they are let go unheard.
   for (const each of asked) each.catch(() => {});
-  const put = (band: ReadBox, data: Uint8ClampedArray<ArrayBuffer>) =>
+  const put = async (band: ReadBox, data: Uint8ClampedArray<ArrayBuffer>) => {
+    if (person) await taken(person.over(band, data), live);
     context.putImageData(
       new ImageData(data, wide, band.bottom - band.top),
       box.left + band.left,
       box.top + band.top,
     );
+  };
   if (own) {
     const { band, part } = own;
     const data = new Uint8ClampedArray(wide * (band.bottom - band.top) * 4);
     await taken(readSteps(part, field, size, band, data, by), live);
-    put(band, data);
+    await put(band, data);
   }
   for (const [i, each] of asked.entries()) {
     const data = await each;
     await rests();
-    put(handed[i].band, data);
+    await put(handed[i].band, data);
   }
   return canvas;
 }

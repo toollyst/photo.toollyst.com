@@ -1,4 +1,6 @@
-import { type LiquifyField, smoothField } from '../../render/liquify';
+import type { Steps } from '../../selection/edging/plane';
+import { type LiquifyField, smoothField } from '../../warp/field';
+import { type FieldOnBox, onBoxSteps } from '../../warp/on-box';
 import { bodyJoints, type Point } from './points';
 
 /*
@@ -238,6 +240,23 @@ export function bodyField(
   return smoothField(width, height, plan.bounds, (q) =>
     displacementAt(plan, q),
   );
+}
+
+/** The same over the part of the image that moves alone. */
+export function* bodyBendSteps(
+  points: readonly number[],
+  shape: BodyShape,
+  width: number,
+  height: number,
+  side?: number,
+): Steps<FieldOnBox | null> {
+  const plan = isPlainBody(shape) ? null : planOf(points, shape, width, height);
+  if (!plan) return null;
+  const shows = (q: Vec) => {
+    const by = displacementAt(plan, q);
+    return { x: q.x + by.x, y: q.y + by.y };
+  };
+  return yield* onBoxSteps(plan.bounds, shows, width, height, side);
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { Around } from '../../warp/on-box';
 import {
   CHIN,
   type FaceParts,
@@ -322,14 +323,6 @@ export function measureFace(parts: FaceParts): FaceMeasures {
     mouth,
   };
 }
-
-/** Part of a picture, in pixels. */
-export type Around = {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-};
 
 /** Where a place of the picture goes by one part, and how far round it that is felt. */
 type Rule = { goes: (p: Vec) => Vec; round: Around };

@@ -5,6 +5,7 @@ import {
   bodyFlow,
   bodyShapeOf,
   changedBody,
+  headOf,
   isFlowProblem,
   orderBodies,
   type PhotoDocument,
@@ -69,12 +70,36 @@ describe('reshapeBody', () => {
   });
 });
 
+const NO_ONE = {
+  frame: { width: 1000, height: 800 },
+  people: async () => [],
+  maskAsset: async () => null,
+};
+
 describe('bodyFlow', () => {
+  it('keeps who the body is of once they get narrower, not for longer legs alone', async () => {
+    const [left] = orderBodies([RIGHT, LEFT]);
+    const head = headOf(left);
+    const ports = {
+      ...NO_ONE,
+      bodies: async () => [LEFT, RIGHT],
+      people: async () => [{ box: left.box, face: 0, head }],
+      maskAsset: async () => ({ assetId: 'who' }),
+    };
+    const kept = async (set: Record<string, number>) => {
+      const flow = await bodyFlow(EMPTY, { body: 1, set }, ports);
+      if (isFlowProblem(flow)) throw new Error(flow.problem);
+      return flow.assets;
+    };
+    expect(await kept({ waist: -20 })).toEqual(['who']);
+    expect(await kept({ legs: 20 })).toEqual([]);
+  });
+
   it('reshapes the body asked for, from the bodies the window finds', async () => {
     const flow = await bodyFlow(
       EMPTY,
       { body: 2, set: { shoulders: 15 } },
-      { bodies: async () => [RIGHT, LEFT] },
+      { ...NO_ONE, bodies: async () => [RIGHT, LEFT] },
     );
     if (isFlowProblem(flow)) throw new Error(flow.problem);
     const done = after(EMPTY, flow.make(EMPTY, []));
@@ -86,7 +111,7 @@ describe('bodyFlow', () => {
       await bodyFlow(
         EMPTY,
         { body: 2, set: { waist: -10 } },
-        { bodies: async () => [LEFT] },
+        { ...NO_ONE, bodies: async () => [LEFT] },
       ),
     ).toEqual({ problem: 'no-body', count: 1 });
   });

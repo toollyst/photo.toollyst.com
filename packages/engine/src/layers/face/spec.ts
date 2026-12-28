@@ -23,7 +23,8 @@ const rightEye = (label: string, hint: string) =>
  * landmark model when the layer is made and are kept in `points` (0–1 of
  * the image), so the layer draws the same anywhere, with or without the
  * model. Each shape setting is −100–100; it looks natural up to about ±30.
- * Smoothing (0–100) evens out the skin's tone where the points say it is
+ * Who the face is of is kept too (`person`), so they move and what is
+ * behind them stays. Smoothing (0–100) evens out the skin's tone where the points say it is
  * skin (not the eyes, brows, lips or nostrils), and `texture` says how much
  * of its fine texture stays.
  */
@@ -72,6 +73,17 @@ export const face = defineLayer({
     lowerLip: amount('Lower lip', 'Above 0 makes the lower lip fuller.'),
     mouthWidth: amount('Mouth width', 'Above 0 makes the mouth wider.'),
     mouthHeight: amount('Mouth height', 'Above 0 makes both lips fuller.'),
+    background: prop.boolean({
+      label: 'Keep the background',
+      hint: 'Moves the person alone. Where they get narrower, what is beside them goes on behind them.',
+      default: true,
+    }),
+    person: prop.area({
+      label: 'The person',
+      hint: 'Who moves, found on the device.',
+      default: null,
+      own: true,
+    }),
     skin: prop.number({
       label: 'Smooth skin',
       hint: 'Evens out blemishes, redness and blotches on the skin, keeping its texture.',

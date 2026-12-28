@@ -411,6 +411,12 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
       },
     ],
   }),
+  body: () => ({
+    top: ['shoulders', 'arms', 'waist', 'hips', 'thighs', 'legs'],
+    more: [
+      { label: msg('Background'), keys: ['points', 'background', 'person'] },
+    ],
+  }),
   face: () => ({
     top: ['points', 'skin', 'texture', 'eyeSize', 'smile', 'width'],
     more: [
@@ -437,6 +443,7 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
         label: msg('Mouth'),
         keys: ['upperLip', 'lowerLip', 'mouthWidth', 'mouthHeight'],
       },
+      { label: msg('Background'), keys: ['background', 'person'] },
     ],
   }),
   lighting: () => ({

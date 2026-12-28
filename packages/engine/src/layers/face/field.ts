@@ -1,46 +1,14 @@
 import { finish, type Steps } from '../../selection/edging/plane';
-import { type LiquifyField, smoothField, smoothSteps } from '../../warp/field';
-import type { ReadBox } from '../../warp/read';
-import { type Around, type FaceMap, type FaceShape, faceMap } from './map';
+import { type LiquifyField, smoothField } from '../../warp/field';
+import { type FieldOnBox, onBoxSteps } from '../../warp/on-box';
+import { type FaceShape, faceMap } from './map';
 import { faceParts, type Point } from './points';
 
 /*
  * What a face's settings do to a picture, as the field it is read through
  * (`warp/`): where the face shows each place is asked of its rules
- * (`map.ts`) over the part of the picture they are felt in, so a small face
- * in a large photo is bent as finely as a large one. Pure.
+ * (`map.ts`) over the part of the picture they are felt in. Pure.
  */
-
-/** Cells of the field's longer side over the part of the picture that moves. */
-const SIDE = 1024;
-
-/** And how near each of them is to what the rules say, in cells. */
-const WITHIN = 0.03;
-
-/** A field over a part of a picture alone: `box`, in its pixels. */
-export type FieldOnBox = { box: ReadBox; field: LiquifyField };
-
-const readsFrom =
-  ({ shows }: Pick<FaceMap, 'shows'>, left: number, top: number) =>
-  (q: Point): Point => {
-    const from = shows({ x: q.x + left, y: q.y + top });
-    return { x: from.x - q.x - left, y: from.y - q.y - top };
-  };
-
-/** The whole pixels of a `width` × `height` picture within `round`; null when none are. */
-export function pixelsIn(
-  round: Around,
-  width: number,
-  height: number,
-): ReadBox | null {
-  const box = {
-    left: Math.max(0, Math.floor(round.left)),
-    top: Math.max(0, Math.floor(round.top)),
-    right: Math.min(width, Math.ceil(round.right)),
-    bottom: Math.min(height, Math.ceil(round.bottom)),
-  };
-  return box.right > box.left && box.bottom > box.top ? box : null;
-}
 
 /**
  * The field a face's settings make on an image of `width` × `height` (any
@@ -52,20 +20,10 @@ export function* faceBendSteps(
   shape: FaceShape,
   width: number,
   height: number,
-  side = SIDE,
+  side?: number,
 ): Steps<FieldOnBox | null> {
   const map = faceMap(points, shape, width, height);
-  const box = map && pixelsIn(map.round, width, height);
-  if (!map || !box) return null;
-  const wide = box.right - box.left;
-  const high = box.bottom - box.top;
-  const all = { left: 0, top: 0, right: wide, bottom: high };
-  const from = readsFrom(map, box.left, box.top);
-  const field = yield* smoothSteps(wide, high, all, from, {
-    side,
-    within: WITHIN,
-  });
-  return field && { box, field };
+  return map && (yield* onBoxSteps(map.round, map.shows, width, height, side));
 }
 
 /** The same, in one go. */
@@ -81,7 +39,13 @@ export function faceField(
   height: number,
 ): LiquifyField | null {
   const map = faceMap(points, shape, width, height);
-  return map && smoothField(width, height, map.round, readsFrom(map, 0, 0));
+  return (
+    map &&
+    smoothField(width, height, map.round, (q) => {
+      const from = map.shows(q);
+      return { x: from.x - q.x, y: from.y - q.y };
+    })
+  );
 }
 
 /** How far a face's parts move, each the most any of its points does, in % of the face's width. */

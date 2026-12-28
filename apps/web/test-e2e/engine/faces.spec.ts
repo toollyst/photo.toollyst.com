@@ -48,7 +48,8 @@ test('finds the faces and slims one, under the layers, from the model kept on th
   const made = await call(page, 'reshape_face', {
     photoId: null,
     face: 2,
-    set: { width: -100, jawline: -100 },
+    // The picture round it with it: what stays behind is apart.spec's.
+    set: { width: -100, jawline: -100, background: false },
   });
   expect(made).toMatchObject({ changed: true, proposed: false });
   expect(textOf(await photoOf(page))).toContain('layer:face');

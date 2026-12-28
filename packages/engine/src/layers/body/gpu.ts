@@ -14,7 +14,7 @@ export const gpuBody: GpuRenderer<typeof body.props> = (
   props,
   { device },
 ) => {
-  const { points, ...shape } = props;
+  const { points, background: _, person: _who, ...shape } = props;
   const { width, height } = input;
   const field = bodyField(points, shape, width, height);
   if (!field) return input;

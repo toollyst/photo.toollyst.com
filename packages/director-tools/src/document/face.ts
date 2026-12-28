@@ -15,6 +15,7 @@ import {
   faceFlow,
   faceShapeOf,
   faceStepFor,
+  facesMove,
   orderBodies,
   orderFaces,
 } from '@photo/doc';
@@ -45,6 +46,7 @@ export const FACE_WORDS = [
   '  taller forehead / 이마 넓게: forehead +A; lower forehead: forehead −A',
   'Example, "the person on the right, a little slimmer": const { faces } = await photo.getScene({}); const right = faces.at(-1).face; return photo.reshapeFace({ face: right, set: { width: -25, jawline: -20 } });',
   'Skin / 피부 보정·잡티·피부 톤 (smooth skin, blemishes, redness, even tone): skin 0–100 (0 off); it evens tone and blemishes on the face’s skin only (not eyes, brows, lips), pores stay. Naturally / 자연스럽게 35 · smooth skin (no amount) / 피부 보정 50 · a lot / 많이·뽀얗게 75. texture 100 keeps every pore (as found); smoother, porcelain / 더 매끈하게·도자기 피부: texture 70; under 50 looks plastic, only if asked. Everyone: one reshapeFace per face from getScene.',
+  'What is behind the person stays as it is, whoever is slimmed (set: { background: false } bends it with them).',
   'The result’s `moves` says how far the outline, eyes, nose and mouth moved (% of the face width; about 1% is subtle, 3% clear). Say what you set in the person’s words ("a little slimmer: width −25, jawline −20"); render_photo with a region on the face only if you need to look.',
 ].join('\n');
 
@@ -79,7 +81,20 @@ const Settings = z
   })
   .strict();
 
+/** For a face and a body alike: what is behind someone reshaped. */
+export const Background = z
+  .boolean()
+  .optional()
+  .describe(
+    'What is behind the person stays as it is (true, the default); false: it bends with them.',
+  );
+
+/** Said where someone moved and wasn't told apart from what is behind them. */
+export const BENDS_WITH_THEM =
+  'The person couldn’t be told apart from the background here, so what is beside them bends with them; look with render_photo.';
+
 const SetSettings = Settings.extend({
+  background: Background,
   eyesApart: z
     .boolean()
     .optional()
@@ -87,6 +102,12 @@ const SetSettings = Settings.extend({
       'Each eye by itself: the eye settings are the left one’s then (rightEye… turns it on); false: both alike again.',
     ),
 });
+
+/** What there is to say, one after another; nothing when there is none. */
+export const notesOf = (notes: (string | false)[]): Record<string, string> => {
+  const said = notes.filter((each) => !!each).join(' ');
+  return said ? { note: said } : {};
+};
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -237,7 +258,7 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
             const strong = FACE_SETTINGS.some(
               (key) => Math.abs(shape[key]) > 30,
             );
-            const reshaped = FACE_SETTINGS.some((key) => shape[key]);
+            const reshaped = facesMove(shape);
             return {
               ...added(after, made),
               settings: changedSettings(shape),
@@ -253,11 +274,14 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
                     ),
                   }
                 : {}),
-              ...(strong
-                ? {
-                    note: 'Past ±30 it may look unnatural; look with render_photo.',
-                  }
-                : {}),
+              ...notesOf([
+                strong &&
+                  'Past ±30 it may look unnatural; look with render_photo.',
+                shape.background &&
+                  reshaped &&
+                  !step.values.person &&
+                  BENDS_WITH_THEM,
+              ]),
             };
           },
           {

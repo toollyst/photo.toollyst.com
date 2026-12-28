@@ -20,7 +20,14 @@ export const gpuFace: GpuRenderer<typeof face.props> = async (
   props,
   { device },
 ) => {
-  const { points, skin, texture, ...shape } = props;
+  const {
+    points,
+    skin,
+    texture,
+    background: _,
+    person: _who,
+    ...shape
+  } = props;
   const { width, height } = input;
   const field = faceField(points, shape, width, height);
   const parts = skin > 0 ? faceParts(points, width, height) : null;

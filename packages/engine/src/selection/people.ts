@@ -105,8 +105,8 @@ export type PeopleFound = {
   faces: number[][];
 };
 
-/** A person told apart: the box round them (0–1) and their face (index in `faces`), if one was found. */
-export type Person = { box: Rect; face: number | null };
+/** A person told apart: the box round them (0–1) and their face (index in `faces`, and the box round it), if one was found. */
+export type Person = { box: Rect; face: number | null; head?: Rect };
 
 /** The people of a picture: who each grid cell belongs to (-1 no one), and each person, left to right. */
 export type People = { labels: Int32Array; persons: Person[] };
@@ -296,10 +296,12 @@ export function splitPeople(found: PeopleFound): People {
   }
   return {
     labels,
-    persons: order.map((index) => ({
-      box: persons[index].box,
-      face: persons[index].face,
-    })),
+    persons: order.map((index) => {
+      const { box, face } = persons[index];
+      const head =
+        face === null ? {} : { head: roundRect(faceBox(found.faces[face])) };
+      return { box, face, ...head };
+    }),
   };
 }
 

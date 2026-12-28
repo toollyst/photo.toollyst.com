@@ -74,20 +74,32 @@ export function standInLandmarks(faces: StandInFace[]) {
       ry: number,
       count: number,
       start: number,
+      round = Math.PI * 2,
     ) =>
       Array.from({ length: count }, (_, i) => {
-        const t = start + (i / count) * Math.PI * 2;
+        const t = start + (i / count) * round;
         return { x: cx + Math.cos(t) * rx, y: cy + Math.sin(t) * ry };
       });
     const kept = [
       ...ring(x, y, a, a * 1.3, 36, -Math.PI / 2),
       ...ring(x - a * 0.4, y - a * 0.4, a * 0.2, lids, 16, Math.PI),
       ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, lids, 16, 0),
-      ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
+      // From one corner round the lower lip, as the model has them.
+      ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI, -Math.PI * 2),
       { x, y: y + a * 0.15 },
       ...ring(x - a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, Math.PI),
       ...ring(x + a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, 0),
-      ...ring(x, y + a * 0.25, a * 0.12, a * 0.05, 8, Math.PI),
+      // One wing, along the foot of the nose to the other, and the tip.
+      ...ring(
+        x,
+        y + a * 0.25,
+        a * 0.12,
+        a * 0.05,
+        7,
+        Math.PI,
+        (-Math.PI * 7) / 6,
+      ),
+      { x, y: y + a * 0.15 },
     ];
     const all = Array.from({ length: 478 }, () => ({ x, y, z: 0 }));
     FACE_LANDMARKS.forEach((index, i) => {
