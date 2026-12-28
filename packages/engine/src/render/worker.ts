@@ -25,6 +25,7 @@ import { pictureTaken } from './first-picture';
 import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
 import { lookOf } from './look';
+import { openMade } from './made';
 import { holdElsewhere } from './memory-budget';
 import { givePicture, pictureFile } from './model-pictures';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
@@ -173,6 +174,11 @@ scope.onmessage = ({ data }) => {
       if (data.id !== undefined) void reply(data.id, () => info);
       break;
     }
+    case 'open-made':
+      void reply(data.id, () =>
+        openMade(data.photoId, photoFor(data.from), data.steps, data.known),
+      );
+      break;
     case 'run': {
       const photo = photos.get(data.photoId);
       if (!photo) break;

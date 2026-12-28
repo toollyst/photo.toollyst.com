@@ -122,6 +122,8 @@ export type PhotoState = {
   known?: KnownAnswers;
   blob: Blob;
   sourceType: string;
+  /** Its source drawn, where it isn't a file's but another photo's pixels. */
+  drawn?: () => Promise<ImageBitmap>;
   /** Set when the file was scaled down to fit this device. */
   original?: Size;
   /** The decoded source; `null` until decoded or once let go. */

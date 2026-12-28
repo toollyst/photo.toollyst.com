@@ -1,4 +1,5 @@
 import { openedKindOf } from '../codecs/opened-file';
+import type { Size } from '../core/types';
 import {
   forgetSpill,
   forgetSpills,
@@ -36,6 +37,7 @@ async function bitmapOfFile(blob: Blob): Promise<ImageBitmap> {
 }
 
 async function decode(photo: PhotoState): Promise<ImageBitmap> {
+  if (photo.drawn) return photo.drawn();
   const full = await bitmapOfFile(photo.blob);
   const scale = fitScale(full.width, full.height);
   if (scale >= 1) return full;
@@ -82,8 +84,8 @@ export function sourceOf(photo: PhotoState): Promise<ImageBitmap> {
   return photo.decoding;
 }
 
-/** Starts decoding the file, and resolves with the size and thumbnail the main thread shows. */
-export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
+/** A photo's place in the worker, nothing of it read; the one there was under its id goes. */
+function placeOf(photoId: string, blob: Blob): PhotoState {
   const previous = photos.get(photoId);
   if (previous) drop(previous);
   const photo: PhotoState = {
@@ -111,6 +113,12 @@ export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
     dropped: false,
   };
   photos.set(photoId, photo);
+  return photo;
+}
+
+/** Starts decoding the file, and resolves with the size and thumbnail the main thread shows. */
+export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
+  const photo = placeOf(photoId, blob);
   return sourceOf(photo).then(async (bitmap) =>
     reading([bitmap], async () => {
       const file = photo.original ? await shrunkFile(bitmap, blob.type) : null;
@@ -127,6 +135,22 @@ export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
       };
     }),
   );
+}
+
+/**
+ * Opens a photo of the pixels `draw` makes, `of` the photo they are of: a
+ * file of it is of its type where nothing else is asked.
+ */
+export async function openDrawn(
+  photoId: string,
+  of: PhotoState,
+  draw: () => Promise<ImageBitmap>,
+): Promise<Size> {
+  const photo = placeOf(photoId, of.blob);
+  photo.sourceType = of.sourceType;
+  photo.drawn = draw;
+  const { width, height } = await sourceOf(photo);
+  return { width, height };
 }
 
 /**

@@ -36,6 +36,9 @@ export type SourceInfo = Size & {
   file?: Blob;
 };
 
+/** A photo opened of another's pixels: how large it is, and the steps that couldn't be drawn. */
+export type MadeInfo = Size & { failed: StepFailure[] };
+
 /** A board inside another, as a step on it carries it (`StepJob.nested`). */
 export type NestedBoard = { board: string; boardFrom?: 'below' };
 
@@ -434,6 +437,15 @@ export type WorkerRequest =
   | { type: 'config'; config: EngineConfig }
   /** Replies with a SourceInfo when `id` is set. */
   | { type: 'open'; id?: number; photoId: string; blob: Blob }
+  /** Opens a photo made of another's finished pixels, as `steps` leave them, never a file between. Replies with a MadeInfo. */
+  | {
+      type: 'open-made';
+      id: number;
+      photoId: string;
+      from: string;
+      steps: StepJob[];
+      known?: KnownAnswers;
+    }
   | {
       type: 'run';
       photoId: string;

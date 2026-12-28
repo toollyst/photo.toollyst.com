@@ -42,6 +42,7 @@ import type {
   EngineConfig,
   FrameKey,
   KnownEdge,
+  MadeInfo,
   MaskBytes,
   OutputReport,
   PaintedEdge,
@@ -912,6 +913,27 @@ export const renderEngine = {
     );
     return info;
   },
+
+  /**
+   * Opens a photo made of another's finished pixels, as `steps` leave them:
+   * what is run on it is made of those, with no file between. The steps
+   * that couldn't be drawn are told. It closes as any other, and before the
+   * other does.
+   */
+  openMade: (
+    photoId: string,
+    from: string,
+    steps: StepJob[],
+    known?: KnownAnswers,
+  ) =>
+    ask<MadeInfo>((id) => ({
+      type: 'open-made',
+      id,
+      photoId,
+      from,
+      steps,
+      ...(known ? { known } : {}),
+    })),
 
   /**
    * Renders the steps. Large photos report previews first; then reports
