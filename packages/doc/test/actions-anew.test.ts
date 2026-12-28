@@ -1,4 +1,4 @@
-import type { FormValues } from '@photo/engine';
+import type { FormValues, LensProfile } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,6 +12,7 @@ import {
   type Edit,
   editStepProps,
   type FindPorts,
+  foundBy,
   isFlowProblem,
   levelBy,
   lostCommands,
@@ -24,6 +25,8 @@ import {
   recordCommands,
   removeActionCommand,
   type Step,
+  setLensProfile,
+  setPerspective,
   settleOn,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
@@ -263,6 +266,73 @@ describe('what was worked out from the photo', () => {
       played: 1,
       skipped: [{ label: 'Straighten', why: 'unfound' }],
     });
+  });
+
+  it('its lens, its walls and what is in focus are each photo’s own', async () => {
+    const lens = (name: string): LensProfile => ({
+      name,
+      distortion: [0, -0.05, 0, 0],
+      red: [1, 0, 0],
+      blue: [1, 0, 0],
+      vignetting: [-0.3, 0, 0],
+    });
+    const recorded = recordCommands(
+      record(
+        EMPTY,
+        (photo) =>
+          foundBy(setLensProfile(photo, lens('First'), { distortion: 80 }), {
+            find: 'lens',
+            distortion: 80,
+          }),
+        (photo) =>
+          foundBy(
+            setPerspective(photo, {
+              rotate: 0,
+              vertical: 40,
+              horizontal: 0,
+              upright: 'off',
+              guides: [],
+            }),
+            { find: 'perspective', by: 'vertical' },
+          ),
+        put('layer:blur', { method: 'depth', focalDepth: 12 }),
+      ),
+      { size: SIZE },
+    );
+    const nearer = Float32Array.from({ length: 64 }, () => 70);
+    const ports = (name: string | null): FindPorts => ({
+      ...PORTS,
+      profile: async () => (name ? lens(name) : null),
+      gathered: async () => ({
+        upright: { turn: 0, kv: 0.12, kh: 0 },
+        full: null,
+      }),
+      answer: async () => ({
+        kind: 'depth',
+        map: { width: 8, height: 8, data: nearer },
+      }),
+    });
+    const on = { size: SIZE };
+    const edit = await playFlow(
+      EMPTY,
+      { commands: recorded },
+      ports('Second'),
+      on,
+    );
+    const done = after(EMPTY, edit);
+    expect(edit?.result.skipped).toEqual([]);
+    const own = valuesOf(done, 'layer:lens-correction');
+    expect(own?.profile).toMatchObject({ name: 'Second' });
+    expect(own?.profileDistortion).toBe(80);
+    expect(Number(own?.vertical)).toBeGreaterThan(5);
+    expect(Number(own?.vertical)).toBeLessThan(30);
+    expect(valuesOf(done, 'layer:blur')?.focalDepth).toBeCloseTo(70, 0);
+
+    const none = await playFlow(EMPTY, { commands: recorded }, ports(null), on);
+    expect(none?.result.skipped).toMatchObject([{ why: 'unfound' }]);
+    expect(
+      valuesOf(after(EMPTY, none), 'layer:lens-correction')?.profile,
+    ).not.toMatchObject({ name: 'First' });
   });
 
   it('or, asked for so, is as it was on the first', async () => {
