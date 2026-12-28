@@ -16,10 +16,18 @@ import { IconButton } from '@photo/ui-fields';
 import {
   ArrowLeftIcon,
   Columns2Icon,
+  InfoIcon,
   ListXIcon,
   ScanFaceIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   besideNext,
@@ -30,8 +38,8 @@ import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
 import {
   askSearch,
   changeLook,
-  likeLook,
   loadLookLikes,
+  toggleBeside,
   useLook,
   useLookLikes,
 } from '../../../shared/model/look';
@@ -48,6 +56,8 @@ import { LookStrip } from './look-strip';
 
 /** Opens photos in the editor. */
 type OpenPhotos = (ids: readonly string[]) => Promise<void>;
+/** What is said of photos, to read and to say. */
+type InfoOf = (ids: readonly string[]) => ReactNode;
 
 const TOUCH = 'pointer-coarse:size-11';
 
@@ -64,7 +74,7 @@ function Bar({
   const t = useT();
   const keyOf = useKeyLabels();
   const zoom = useLook((s) => s.zoom);
-  const faces = useLookLikes((s) => s.faces);
+  const { faces, info } = useLookLikes();
   const total = set.ids.length;
   const number = set.ids.indexOf(set.at) + 1;
   const level = `${Math.round((zoom?.scale ?? 1) * 100)}%`;
@@ -132,8 +142,16 @@ function Bar({
         shortcut={keyOf(LOOK_KEYS.faces.id)}
         icon={<ScanFaceIcon />}
         aria-pressed={faces}
-        onClick={() => likeLook({ faces: !faces })}
+        onClick={() => toggleBeside('faces')}
         className={cn(faces && 'bg-accent text-foreground', TOUCH)}
+      />
+      <IconButton
+        label={t('Information')}
+        shortcut={keyOf(LOOK_KEYS.info.id)}
+        icon={<InfoIcon />}
+        aria-pressed={info}
+        onClick={() => toggleBeside('info')}
+        className={cn(info && 'bg-accent text-foreground', TOUCH)}
       />
       <Button size="sm" onClick={onOpen} className="ml-1 pointer-coarse:h-11">
         {t('Open')}
@@ -190,16 +208,19 @@ function Looking({
   works,
   work,
   onOpen,
+  info,
 }: {
   set: LookSet;
   works: ReadonlyMap<string, Work>;
   work: Work;
   onOpen: OpenPhotos;
+  info: InfoOf;
 }) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const [looks] = useState(() => new PhotoLooks());
-  const wantsFaces = useLookLikes((s) => s.faces);
+  const { faces: wantsFaces, info: wantsInfo } = useLookLikes();
+  const looked = useMemo(() => [set.at], [set.at]);
   const found = useLook((s) => s.found);
   const isHere = useModelsNeed(FACE_MODELS).state === 'here';
   const open = useCallback(() => void openLooked(onOpen), [onOpen]);
@@ -232,6 +253,16 @@ function Looking({
           reads={(wantsFaces || !!found) && isHere}
         />
         {wantsFaces ? <LookFaces looks={looks} id={set.at} /> : null}
+        {wantsInfo ? (
+          <aside
+            aria-label={t('Information')}
+            // Its fields take the mouse, which the photos otherwise never let go of.
+            onMouseDown={(event) => event.stopPropagation()}
+            className="w-72 shrink-0 scrollbar-thin overflow-y-auto border-l border-border bg-background p-4 scrollbar-thumb-border scrollbar-track-transparent max-sm:max-h-[45%] max-sm:w-full max-sm:border-t max-sm:border-l-0"
+          >
+            {info(looked)}
+          </aside>
+        ) : null}
       </div>
       <div className="flex shrink-0 flex-col gap-1.5 px-3 pt-1 pb-3 max-sm:px-1.5">
         {wantsFaces || found ? <Why looks={looks} set={set} /> : null}
@@ -246,7 +277,13 @@ function Looking({
 }
 
 /** Home's photos looked at large (S-41), over them while there is something to look at. */
-export function PhotoLook({ onOpen }: { onOpen: OpenPhotos }) {
+export function PhotoLook({
+  onOpen,
+  info,
+}: {
+  onOpen: OpenPhotos;
+  info: InfoOf;
+}) {
   const set = useLook((s) => s.set);
   const all = useWorksStore((s) => s.works);
   const works = useMemo(
@@ -259,5 +296,7 @@ export function PhotoLook({ onOpen }: { onOpen: OpenPhotos }) {
   }, [set, all, works]);
   const work = set && works.get(set.at);
   if (!set || !work) return null;
-  return <Looking set={set} works={works} work={work} onOpen={onOpen} />;
+  return (
+    <Looking set={set} works={works} work={work} onOpen={onOpen} info={info} />
+  );
 }

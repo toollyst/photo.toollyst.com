@@ -1,5 +1,7 @@
 import {
   broaderKeywords,
+  type Collection,
+  collectionItems,
   filterItems,
   type LibraryFacets,
   libraryFacets,
@@ -10,11 +12,13 @@ import {
   stackedItems,
 } from '@photo/doc';
 import {
+  loadCollections,
   loadKeywordList,
   loadPeople,
   loadStacks,
   loadWorks,
   tidyTakenWorks,
+  useCollectionsStore,
   useKeywordListStore,
   usePeopleStore,
   useStacksStore,
@@ -24,7 +28,7 @@ import {
 } from '@photo/editor';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 
-import { rulesOn, useLibrary } from './library';
+import { type LibraryPlace, rulesOn, useLibrary } from './library';
 
 /** A photo of Home's as the grid shows it. */
 export type ShownPhoto = StackedItem<Work>;
@@ -40,6 +44,7 @@ function useKept() {
     void loadStacks().catch(() => {});
     void loadKeywordList().catch(() => {});
     void loadPeople().catch(() => {});
+    void loadCollections().catch(() => {});
   }, []);
 }
 
@@ -79,6 +84,10 @@ function useTold(works: Work[]) {
 export type ShownLibrary = {
   /** Null until they are read from the device. */
   works: Work[] | null;
+  /** All of them with what the lists add: what the side counts, and the keywords come from. */
+  told: Work[];
+  /** How many there are where the person is (`useLibrary.place`). */
+  here: number;
   /** Those the filter finds, in order, a closed stack as one. */
   shown: ShownPhoto[];
   /** How many the filter finds, those in closed stacks too. */
@@ -98,17 +107,53 @@ export function useShownPhotos(): ShownLibrary {
   const filter = useDeferredValue(useLibrary((s) => s.filter));
   const space = useSpace(works, order.by === 'space');
   const told = useTold(works ?? NONE);
+  const collections = useCollectionsStore((s) => s.collections);
+  const place = useLibrary((s) => s.place);
+  const those = useMemo(
+    () => inPlace(told, place, collections),
+    [told, place, collections],
+  );
   const sorted = useMemo(
-    () => sortItems(told, order, space ?? undefined),
-    [told, order, space],
+    () => sortItems(those, order, space ?? undefined),
+    [those, order, space],
   );
   const found = useMemo(() => findIn(sorted, filter), [sorted, filter]);
   const shown = useMemo(
     () => stackedItems(found, stacks ?? []),
     [found, stacks],
   );
-  const facets = useMemo(() => libraryFacets(told), [told]);
-  return { works, shown, found: found.length, facets, space };
+  const facets = useMemo(() => libraryFacets(those), [those]);
+  return {
+    works,
+    told,
+    here: those.length,
+    shown,
+    found: found.length,
+    facets,
+    space,
+  };
+}
+
+/** The photos of one thing. */
+function inPlace(
+  works: Work[],
+  place: LibraryPlace,
+  collections: readonly Collection[] | null,
+): Work[] {
+  switch (place.kind) {
+    case 'all':
+      return works;
+    case 'faces':
+      return [];
+    case 'person':
+      return filterItems(works, { people: [place.name] }, Date.now());
+    case 'keyword':
+      return filterItems(works, { keywords: [place.name] }, Date.now());
+    case 'collection': {
+      const collection = collections?.find(({ id }) => id === place.id);
+      return collection ? collectionItems(collection, works, Date.now()) : [];
+    }
+  }
 }
 
 const findIn = (works: Work[], filter: PhotoFilter) =>

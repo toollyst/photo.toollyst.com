@@ -23,8 +23,10 @@ import {
 } from 'react';
 
 import { ImportButton } from '../../../features/import-photos';
-import { Library, openPicked } from '../../../features/library';
+import { goToPlace, Library, openPicked } from '../../../features/library';
 import { PhotoLook } from '../../../features/look';
+import { People } from '../../../features/people';
+import { InfoPanel } from '../../../features/photo-info';
 import { useLook } from '../../../shared/model/look';
 import { KEY_LABEL } from './home-boot';
 import { HomeStyle } from './home-style';
@@ -34,6 +36,12 @@ let left: number | null = null;
 
 /** How far past the screen the photos are before what greets rests, in px. */
 const COVERED = 200;
+
+/** What is said of photos: beside them, and beside one looked at large. */
+const infoOf = (ids: readonly string[]) => <InfoPanel ids={ids} />;
+
+/** The photos someone is in. */
+const showPerson = (name: string) => goToPlace({ kind: 'person', name });
 
 /** One of the two ways in that need no AI: a word and its key. */
 function WayIn({
@@ -131,7 +139,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-deep font-studio text-foreground">
       <HomeStyle />
-      <PhotoLook onOpen={openPicked} />
+      <PhotoLook onOpen={openPicked} info={infoOf} />
       <div
         inert={isLooking}
         className="absolute top-2 right-3 z-20 flex gap-0.5"
@@ -183,6 +191,8 @@ export function HomeScreen({ content }: { content: ReactNode }) {
             scroller={scroller}
             startAt={startAt}
             onStarted={() => setStartAt(undefined)}
+            info={infoOf}
+            faces={<People onPerson={showPerson} />}
           >
             <ImportButton />
           </Library>

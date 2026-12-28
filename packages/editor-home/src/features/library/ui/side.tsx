@@ -1,0 +1,438 @@
+'use client';
+
+import {
+  type Collection,
+  collectionItems,
+  isSmart,
+  type KeywordRow,
+  keywordRows,
+  peopleList,
+} from '@photo/doc';
+import {
+  cn,
+  useCollectionsStore,
+  useIsPhone,
+  useKeywordListStore,
+  usePeopleStore,
+  useT,
+  type Work,
+} from '@photo/editor';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@photo/ui/components/dropdown-menu';
+import { IconButton } from '@photo/ui-fields';
+import {
+  ChevronRightIcon,
+  EllipsisIcon,
+  FolderIcon,
+  ImagesIcon,
+  type LucideIcon,
+  PlusIcon,
+  ScanFaceIcon,
+  SparklesIcon,
+  TagIcon,
+  UserIcon,
+} from 'lucide-react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import { narrowed } from '../../../shared/lib/narrow';
+import { askName, dropCollection } from '../model/collections';
+import { askKeyword, changeKeyword, dropKeyword } from '../model/keywords';
+import {
+  editSmart,
+  goToPlace,
+  type LibraryPlace,
+  useLibrary,
+} from '../model/library';
+
+/** How wide a name is, in Latin letters, before its middle goes. */
+const NAME = 22;
+
+type Row =
+  | { kind: 'all'; count: number }
+  | { kind: 'head'; of: 'collections' | 'people' | 'keywords' }
+  | { kind: 'collection'; collection: Collection; count: number }
+  | { kind: 'person'; name: string; count: number }
+  | { kind: 'faces' }
+  | { kind: 'keyword'; row: KeywordRow };
+
+const placeOf = (row: Row): LibraryPlace | null => {
+  switch (row.kind) {
+    case 'all':
+      return { kind: 'all' };
+    case 'collection':
+      return { kind: 'collection', id: row.collection.id };
+    case 'person':
+      return { kind: 'person', name: row.name };
+    case 'keyword':
+      return { kind: 'keyword', name: row.row.name };
+    case 'faces':
+      return { kind: 'faces' };
+    default:
+      return null;
+  }
+};
+
+const keyOf = (row: Row) => {
+  if (row.kind === 'head') return `head:${row.of}`;
+  if (row.kind === 'collection') return `collection:${row.collection.id}`;
+  if (row.kind === 'person') return `person:${row.name}`;
+  if (row.kind === 'keyword') return `keyword:${row.row.name}`;
+  return row.kind;
+};
+
+const isSame = (a: LibraryPlace, b: LibraryPlace | null) =>
+  !!b &&
+  a.kind === b.kind &&
+  (a.kind === 'collection'
+    ? a.id === (b as typeof a).id
+    : !('name' in a) ||
+      a.name.toLowerCase() === (b as typeof a).name.toLowerCase());
+
+/** The menu behind a row's ⋯. */
+function RowMenu({ name, children }: { name: string; children: ReactNode }) {
+  const t = useT();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t('What to do with {name}', { name })}
+            className="absolute inset-y-0 right-0 grid w-7 place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:w-11 pointer-coarse:opacity-100"
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-44">
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function CollectionMenu({ collection }: { collection: Collection }) {
+  const t = useT();
+  return (
+    <RowMenu name={collection.name}>
+      <DropdownMenuItem onClick={() => askName({ rename: collection })}>
+        {t('Rename…')}
+      </DropdownMenuItem>
+      {isSmart(collection) ? (
+        <DropdownMenuItem
+          onClick={() => editSmart(collection.id, collection.smart)}
+        >
+          {t('Change its filter')}
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={() => dropCollection(collection)}>
+        {t('Delete the collection')}
+      </DropdownMenuItem>
+    </RowMenu>
+  );
+}
+
+function KeywordMenu({ row }: { row: KeywordRow }) {
+  const t = useT();
+  const { name, loose } = row;
+  return (
+    <RowMenu name={name}>
+      <DropdownMenuItem onClick={() => askKeyword({ name })}>
+        {t('Change…')}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() => askKeyword({ name: null, parent: name })}
+      >
+        {t('New keyword under it…')}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      {loose ? (
+        <DropdownMenuItem onClick={() => void changeKeyword(name, {})}>
+          {t('Keep in the list')}
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem onClick={() => dropKeyword(name)}>
+          {t('Take out of the list')}
+        </DropdownMenuItem>
+      )}
+    </RowMenu>
+  );
+}
+
+const ICONS: Partial<Record<Row['kind'], LucideIcon>> = {
+  all: ImagesIcon,
+  person: UserIcon,
+  faces: ScanFaceIcon,
+};
+
+/**
+ * What Home's photos are in: all of them, the collections, the people and
+ * the keywords, each with how many. A press shows those photos alone.
+ */
+export function LibrarySide({
+  works,
+  onGo,
+}: {
+  works: readonly Work[];
+  /** A sheet closes once one is gone to. */
+  onGo?: () => void;
+}) {
+  const t = useT();
+  const isPhone = useIsPhone();
+  const collections = useCollectionsStore((s) => s.collections);
+  const list = useKeywordListStore((s) => s.list);
+  const people = usePeopleStore((s) => s.people);
+  const place = useLibrary((s) => s.place);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+
+  const counted = useMemo(
+    () =>
+      (collections ?? []).map((collection) => ({
+        kind: 'collection' as const,
+        collection,
+        count: collectionItems(collection, works, Date.now()).length,
+      })),
+    [collections, works],
+  );
+  const named = useMemo(() => {
+    if (!people) return [];
+    const here = new Set(works.map(({ id }) => id));
+    return peopleList(people).map(({ person, works: theirs }) => ({
+      kind: 'person' as const,
+      name: person.name,
+      count: theirs.filter((id) => here.has(id)).length,
+    }));
+  }, [people, works]);
+  const keywords = useMemo(
+    () => keywordRows(list ?? [], works, open),
+    [list, works, open],
+  );
+  const rows: Row[] = [
+    { kind: 'all', count: works.length },
+    { kind: 'head', of: 'collections' },
+    ...counted,
+    { kind: 'head', of: 'people' },
+    ...named,
+    { kind: 'faces' },
+    { kind: 'head', of: 'keywords' },
+    ...keywords.map((row) => ({ kind: 'keyword' as const, row })),
+  ];
+
+  // Thousands of keywords: only the rows on the screen are drawn.
+  const scroller = useRef<HTMLElement>(null);
+  const [seen, setSeen] = useState({ top: 0, height: 0 });
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const look = () =>
+      setSeen({ top: element.scrollTop, height: element.clientHeight });
+    look();
+    element.addEventListener('scroll', look, { passive: true });
+    const observer = new ResizeObserver(look);
+    observer.observe(element);
+    return () => {
+      element.removeEventListener('scroll', look);
+      observer.disconnect();
+    };
+  }, []);
+  const coarse =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  const pitch = isPhone || coarse ? 44 : 30;
+  const first = Math.max(0, Math.floor(seen.top / pitch) - 6);
+  const last = Math.min(
+    rows.length,
+    Math.ceil((seen.top + seen.height) / pitch) + 6,
+  );
+  const at = rows.findIndex((row) => isSame(place, placeOf(row)));
+
+  // Up and down go along the rows, wherever they are.
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const way =
+      event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!way || !(event.target instanceof HTMLElement)) return;
+    const from = Number(
+      event.target.closest('[data-index]')?.getAttribute('data-index'),
+    );
+    let to = from + way;
+    while (rows[to]?.kind === 'head') to += way;
+    if (!rows[to] || !scroller.current) return;
+    event.preventDefault();
+    const top = to * pitch;
+    const { scrollTop, clientHeight } = scroller.current;
+    if (top < scrollTop) scroller.current.scrollTop = top;
+    else if (top + pitch > scrollTop + clientHeight) {
+      scroller.current.scrollTop = top + pitch - clientHeight;
+    }
+    requestAnimationFrame(() =>
+      scroller.current
+        ?.querySelector<HTMLElement>(`[data-index="${to}"] [data-go]`)
+        ?.focus({ preventScroll: true }),
+    );
+  };
+
+  const heads = {
+    collections: t('Collections'),
+    people: t('People'),
+    keywords: t('Keywords'),
+  };
+  const draw = (row: Row) => {
+    if (row.kind === 'head') {
+      return (
+        <>
+          <h3 className="m-0 flex-1 px-2 text-2xs font-medium tracking-wide text-faint">
+            {heads[row.of]}
+          </h3>
+          {row.of === 'collections' ? (
+            <IconButton
+              label={t('New collection')}
+              icon={<PlusIcon />}
+              size="icon-xs"
+              onClick={() =>
+                askName({ make: { works: [...useLibrary.getState().picked] } })
+              }
+              className="pointer-coarse:size-11"
+            />
+          ) : row.of === 'keywords' ? (
+            <IconButton
+              label={t('New keyword')}
+              icon={<PlusIcon />}
+              size="icon-xs"
+              onClick={() => askKeyword({ name: null })}
+              className="pointer-coarse:size-11"
+            />
+          ) : null}
+        </>
+      );
+    }
+    const here = placeOf(row);
+    const isHere = isSame(place, here);
+    const name =
+      row.kind === 'all'
+        ? t('All photos')
+        : row.kind === 'faces'
+          ? t('Name the faces')
+          : row.kind === 'collection'
+            ? row.collection.name
+            : row.kind === 'person'
+              ? row.name
+              : row.row.name;
+    const depth = row.kind === 'keyword' ? Math.min(row.row.depth, 6) : 0;
+    const Icon =
+      row.kind === 'collection'
+        ? isSmart(row.collection)
+          ? SparklesIcon
+          : FolderIcon
+        : (ICONS[row.kind] ?? TagIcon);
+    const count =
+      row.kind === 'faces'
+        ? null
+        : row.kind === 'keyword'
+          ? row.row.count
+          : row.count;
+    return (
+      <>
+        {row.kind === 'keyword' ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={
+              row.row.open
+                ? t('Close {name}', { name })
+                : t('Open {name}', { name })
+            }
+            aria-expanded={row.row.open}
+            onClick={() => {
+              const key = name.toLowerCase();
+              const next = new Set(open);
+              if (!next.delete(key)) next.add(key);
+              setOpen(next);
+            }}
+            className={cn(
+              'grid h-full w-5 shrink-0 place-items-center text-faint outline-none hover:text-foreground pointer-coarse:w-8',
+              !row.row.parent && 'invisible',
+            )}
+            style={{ marginLeft: depth * 12 }}
+          >
+            <ChevronRightIcon
+              aria-hidden
+              className={cn('size-3.5', row.row.open && 'rotate-90')}
+            />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          data-go
+          tabIndex={isHere || (at < 0 && row.kind === 'all') ? 0 : -1}
+          aria-current={isHere || undefined}
+          title={name}
+          onClick={() => {
+            if (here) goToPlace(here);
+            onGo?.();
+          }}
+          className={cn(
+            'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-(length:--text-ui) outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+            row.kind === 'keyword' && 'pl-1',
+            isHere && 'bg-accent text-accent-foreground',
+            // The menu's own place, whether there is one or not: the numbers line up.
+            'pr-8 pointer-coarse:pr-12',
+          )}
+        >
+          {row.kind === 'keyword' ? null : (
+            <Icon aria-hidden className="size-3.5 shrink-0 text-faint" />
+          )}
+          <span className="min-w-0 flex-1 whitespace-nowrap">
+            {narrowed(name, NAME - depth * 2)}
+          </span>
+          <span className="text-2xs text-faint tabular-nums">{count}</span>
+        </button>
+        {row.kind === 'collection' ? (
+          <CollectionMenu collection={row.collection} />
+        ) : row.kind === 'keyword' ? (
+          <KeywordMenu row={row.row} />
+        ) : null}
+      </>
+    );
+  };
+
+  return (
+    <nav
+      ref={scroller}
+      aria-label={t('What the photos are in')}
+      onKeyDown={onKeyDown}
+      className="h-full scrollbar-thin overflow-y-auto overflow-x-hidden scrollbar-thumb-border scrollbar-track-transparent"
+    >
+      <ul
+        className="relative m-0 list-none p-0"
+        style={{ height: rows.length * pitch }}
+      >
+        {rows.slice(first, last).map((row, i) => (
+          <li
+            key={keyOf(row)}
+            data-index={first + i}
+            aria-setsize={rows.length}
+            aria-posinset={first + i + 1}
+            className="group/row absolute inset-x-0 flex items-center"
+            style={{ top: (first + i) * pitch, height: pitch }}
+          >
+            {draw(row)}
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

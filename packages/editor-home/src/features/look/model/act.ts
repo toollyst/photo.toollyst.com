@@ -47,7 +47,7 @@ export function nextFace() {
   const look = screen.now.looks.get(set.at);
   if (look.reading === undefined) {
     // Not looked for yet: they show beside it as they are found.
-    likeLook({ faces: true });
+    likeLook({ faces: true, info: false });
     return;
   }
   const faces = facesOf(look).map(middleOf);

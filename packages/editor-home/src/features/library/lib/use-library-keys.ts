@@ -13,7 +13,7 @@ import type { PhotoGridHandle } from '../../../shared/ui/photo-grid';
 import {
   expandPicked,
   lookCloser,
-  removePicked,
+  removeHere,
   showing,
   stackPicked,
   unstackPicked,
@@ -25,6 +25,7 @@ import {
   pickAll,
   pickNone,
   pickTo,
+  showSide,
   sizeLibrary,
   togglePick,
   useLibrary,
@@ -106,6 +107,15 @@ export function useLibraryKeys(
           sizeLibrary(Math.min(HEIGHTS.most, height * 1.2));
           return true;
       }
+      const { sides } = useLibrary.getState();
+      if (id === LIBRARY_KEYS.list.id) {
+        showSide('list', !sides.list);
+        return true;
+      }
+      if (id === LIBRARY_KEYS.info.id) {
+        showSide('info', !sides.info);
+        return true;
+      }
       if (id === LIBRARY_KEYS.look.id) {
         lookCloser();
         return true;
@@ -127,7 +137,7 @@ export function useLibraryKeys(
           void expandPicked(ids);
           return true;
         case LIBRARY_KEYS.remove.id:
-          removePicked(ids, useStacksStore.getState().stacks ?? []);
+          removeHere(ids, useStacksStore.getState().stacks ?? []);
           return true;
       }
       const mark = markOf(id);
@@ -143,10 +153,12 @@ export function useLibraryKeys(
       const inDialog =
         event.target instanceof Element &&
         event.target.closest(
-          '[role="dialog"], [role="menu"], [role="alertdialog"]',
+          '[role="dialog"]:not([data-slot="toast"]), [role="menu"], [role="alertdialog"]',
         );
-      if (inDialog || (plain && !isOurs(event.target))) return;
       const id = keyCommand(event, 'library');
+      // What is beside the photos is asked for from anywhere on Home.
+      const isSide = id === LIBRARY_KEYS.list.id || id === LIBRARY_KEYS.info.id;
+      if (inDialog || (plain && !isSide && !isOurs(event.target))) return;
       if (arrow(event) || (id && run(id))) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);

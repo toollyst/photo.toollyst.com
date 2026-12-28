@@ -54,6 +54,10 @@ describe('which features the editor offers', () => {
       'face',
       'body',
       'assisted-culling',
+      'keyword-list',
+      'metadata-presets',
+      'capture-time',
+      'people',
     ]);
   });
 

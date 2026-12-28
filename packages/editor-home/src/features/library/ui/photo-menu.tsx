@@ -1,7 +1,13 @@
 'use client';
 
-import { COLOR_LABELS } from '@photo/doc';
-import { cn, useKeyLabels, useStacksStore, useT } from '@photo/editor';
+import { COLOR_LABELS, isSmart } from '@photo/doc';
+import {
+  cn,
+  useCollectionsStore,
+  useKeyLabels,
+  useStacksStore,
+  useT,
+} from '@photo/editor';
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -30,11 +36,14 @@ import {
   expandPicked,
   lookCloser,
   openPicked,
+  removeHere,
   removePicked,
   showing,
   stackPicked,
   unstackPicked,
 } from '../model/actions';
+import { askStack } from '../model/auto-stack';
+import { askName, putIn, useHandCollection } from '../model/collections';
 import { pickAll } from '../model/library';
 
 const CONTEXT = {
@@ -71,6 +80,8 @@ export function PhotoMenuItems({
   const stacks = useStacksStore((s) => s.stacks) ?? [];
   const menu = kind === 'context' ? CONTEXT : DROPDOWN;
   const { Item, Separator, Shortcut, Sub, SubContent, SubTrigger } = menu;
+  const collections = useCollectionsStore((s) => s.collections) ?? [];
+  const here = useHandCollection();
   const inStack = showing.list.filter(
     (photo) => photo.stack && ids.includes(photo.id),
   );
@@ -142,11 +153,35 @@ export function PhotoMenuItems({
           ))}
         </SubContent>
       </Sub>
+      <Sub>
+        <SubTrigger>{t('Add to a collection')}</SubTrigger>
+        <SubContent className="max-w-72">
+          {collections.map((collection) =>
+            // What a smart one has is its filter's to say.
+            isSmart(collection) ? null : (
+              <Item
+                key={collection.id}
+                onClick={() => void putIn(collection, ids)}
+              >
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {collection.name}
+                </span>
+              </Item>
+            ),
+          )}
+          <Item onClick={() => askName({ make: { works: ids } })}>
+            {t('New collection…')}
+          </Item>
+        </SubContent>
+      </Sub>
       <Separator />
       {ids.length > 1 ? (
         <Item onClick={() => void stackPicked(ids)}>
           {line(t('Stack'), LIBRARY_KEYS.stack.id)}
         </Item>
+      ) : null}
+      {ids.length > 1 ? (
+        <Item onClick={() => askStack(ids)}>{t('Stack by time…')}</Item>
       ) : null}
       {inStack.length ? (
         <>
@@ -167,8 +202,13 @@ export function PhotoMenuItems({
         </Item>
       ) : null}
       {ids.length > 1 || inStack.length ? <Separator /> : null}
+      {here ? (
+        <Item onClick={() => removeHere(ids, stacks)}>
+          {line(t('Take out of the collection'), LIBRARY_KEYS.remove.id)}
+        </Item>
+      ) : null}
       <Item onClick={() => removePicked(ids, stacks)}>
-        {line(t('Remove from Recent'), LIBRARY_KEYS.remove.id)}
+        {line(t('Remove from Recent'), here ? '' : LIBRARY_KEYS.remove.id)}
       </Item>
     </>
   );

@@ -31,12 +31,14 @@ import {
   clearFilter,
   keepPicked,
   loadLibraryView,
+  showAll,
   useLibrary,
 } from '../model/library';
 import { type ShownPhoto, useShownPhotos } from '../model/shown';
-import { LibraryBar } from './library-bar';
+import { LibraryBar, usePlaceName } from './library-bar';
 import { PhotoCell } from './photo-cell';
 import { PhotoMenuItems } from './photo-menu';
+import { LibrarySides } from './sides';
 
 /** How high a row is until the person says otherwise. */
 const HEIGHT = 208;
@@ -56,30 +58,56 @@ export function Library({
   scroller,
   startAt,
   onStarted,
+  info,
+  faces,
   children,
 }: {
   /** Home, which scrolls. */
   scroller: HTMLElement | null;
   startAt?: number;
   onStarted: () => void;
+  /** What is said of these photos, to read and to say. */
+  info: (ids: readonly string[]) => ReactNode;
+  /** The faces in the photos, in the photos' place while they are named. */
+  faces: ReactNode;
   /** What brings photos in, on the bar. */
   children?: ReactNode;
 }) {
   const t = useT();
   const isPhone = useIsPhone();
-  const { works, shown, found, facets, space } = useShownPhotos();
+  const { works, told, here, shown, found, facets, space } = useShownPhotos();
+  const place = useLibrary((s) => s.place);
+  const name = usePlaceName();
   const own = useLibrary((s) => s.height);
   const at = useLibrary((s) => s.at);
   const height = own ?? (isPhone ? PHONE_HEIGHT : HEIGHT);
   const grid = useRef<PhotoGridHandle | null>(null);
   useLibraryKeys(grid, height);
 
-  useEffect(loadLibraryView, []);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    loadLibraryView();
+    // Gone to a collection, or with a side beside them, the photos have the
+    // screen: what greets is scrolled past.
+    return useLibrary.subscribe((now, before) => {
+      const isAsked =
+        now.place !== before.place ||
+        (now.sides.list && !before.sides.list) ||
+        (now.sides.info && !before.sides.info);
+      if (!isAsked || !scroller || !bar.current) return;
+      const over =
+        bar.current.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top;
+      if (over > 0) scroller.scrollTop += over;
+    });
+  }, [scroller]);
 
   // What the keys and a range go by, before anything can ask.
   useLayoutEffect(() => {
     showing.list = shown;
     showing.ids = shown.map((photo) => photo.id);
+    const first = showing.ids[0] ?? null;
+    if (useLibrary.getState().first !== first) useLibrary.setState({ first });
   }, [shown]);
   // A photo no longer there, or not found by the filter, isn't picked.
   useEffect(() => {
@@ -101,11 +129,14 @@ export function Library({
   return (
     <>
       {/* Its own colour under the photos that pass, from edge to edge. */}
-      <div className="sticky top-0 z-10 -mx-4 bg-deep px-4 sm:-mx-8 sm:px-8">
+      <div
+        ref={bar}
+        className="sticky top-0 z-10 -mx-4 bg-deep px-4 sm:-mx-8 sm:px-8"
+      >
         <div className="flex h-12 min-w-0 items-center gap-1.5 pr-[76px] max-sm:gap-0.5 sm:gap-2 sm:pr-[60px] pointer-coarse:pr-[88px]">
           {works ? (
             <LibraryBar
-              total={works.length}
+              total={here}
               found={found}
               facets={facets}
               height={height}
@@ -115,8 +146,10 @@ export function Library({
           ) : null}
         </div>
       </div>
-      <div className="mt-2">
-        {!works ? null : !works.length ? (
+      <LibrarySides works={told} info={info}>
+        {!works ? null : place.kind === 'faces' ? (
+          faces
+        ) : !works.length ? (
           <Empty className="border border-dashed border-border">
             <EmptyHeader>
               <EmptyTitle>{t('Nothing here yet')}</EmptyTitle>
@@ -124,6 +157,22 @@ export function Library({
                 {t('Open a photo or start a new canvas above.')}
               </EmptyDescription>
             </EmptyHeader>
+          </Empty>
+        ) : !here ? (
+          <Empty className="border border-dashed border-border">
+            <EmptyHeader>
+              <EmptyTitle>{t('No photos in it yet')}</EmptyTitle>
+              <EmptyDescription>
+                {place.kind === 'collection'
+                  ? t('Put photos in it from their menu.')
+                  : t('Photos that are of it show here.')}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button variant="secondary" size="sm" onClick={showAll}>
+                {t('Show all photos')}
+              </Button>
+            </EmptyContent>
           </Empty>
         ) : !shown.length ? (
           <Empty className="border border-dashed border-border">
@@ -174,7 +223,7 @@ export function Library({
                 onStarted={onStarted}
                 handle={grid}
                 held={at ? showing.ids.indexOf(at) : undefined}
-                label={t('Recent')}
+                label={name}
               >
                 {cell}
               </PhotoGrid>
@@ -184,7 +233,7 @@ export function Library({
             </ContextMenuContent>
           </ContextMenu>
         )}
-      </div>
+      </LibrarySides>
     </>
   );
 }

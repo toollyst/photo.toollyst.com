@@ -25,6 +25,7 @@ export const LOOK_KEYS = {
   out: key('out', msg('Compare without it'), 'backspace', 'delete'),
   face: key('face', msg('Next face'), 'f'),
   faces: key('faces', msg('Show faces'), 'shift+f'),
+  info: key('info', msg('Information'), 'i'),
 } as const;
 
 /** They are listed in Settings › Keys as one group. */

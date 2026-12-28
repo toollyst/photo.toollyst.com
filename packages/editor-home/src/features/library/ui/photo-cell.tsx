@@ -126,9 +126,7 @@ export const PhotoCell = memo(function PhotoCell({
   const picture = useWorkThumb(id, photo.picture);
   const isPicked = useLibrary((s) => s.picked.has(id));
   const picking = useLibrary((s) => s.picked.size > 0);
-  const isAt = useLibrary((s) =>
-    s.at === null ? showing.ids[0] === id : s.at === id,
-  );
+  const isAt = useLibrary((s) => (s.at ?? s.first) === id);
   const busy = useOpening((s) => s.id === id);
   const { held, handlers } = useFingerHold(id);
 
@@ -174,7 +172,7 @@ export const PhotoCell = memo(function PhotoCell({
         tabIndex={isAt ? 0 : -1}
         onClick={press}
         onFocus={() => {
-          if (!isAt) useLibrary.setState({ at: id });
+          if (useLibrary.getState().at !== id) useLibrary.setState({ at: id });
         }}
         {...handlers}
         onDragStart={(event) => event.preventDefault()}

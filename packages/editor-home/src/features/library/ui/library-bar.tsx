@@ -4,6 +4,7 @@ import { LIBRARY_SORTS, type LibraryFacets, startsDown } from '@photo/doc';
 import {
   cn,
   PhoneSheet,
+  useCollectionsStore,
   useIsPhone,
   useKeyLabels,
   useStacksStore,
@@ -31,7 +32,9 @@ import {
   EllipsisIcon,
   FlagIcon,
   FlagOffIcon,
+  InfoIcon,
   ListFilterIcon,
+  PanelLeftIcon,
   ScanSearchIcon,
   SearchIcon,
   StarIcon,
@@ -40,24 +43,22 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
+import { narrowed } from '../../../shared/lib/narrow';
 import { SORT_WORDS, STAR_WORDS } from '../../../shared/lib/words';
 import {
   LIBRARY_KEYS,
   markPhotos,
   RATING_KEYS,
 } from '../../../shared/model/marks';
+import { lookCloser, openPicked, removeHere, showing } from '../model/actions';
+import { keepSmart, useHandCollection } from '../model/collections';
 import {
-  lookCloser,
-  openPicked,
-  removePicked,
-  showing,
-} from '../model/actions';
-import {
-  clearFilter,
   filterLibrary,
   HEIGHTS,
   pickNone,
   rulesOn,
+  showAll,
+  showSide,
   sizeLibrary,
   sortLibrary,
   useLibrary,
@@ -251,11 +252,52 @@ function Size({ height }: { height: number }) {
   );
 }
 
+/** Shows one of what is beside the photos, or puts it away. */
+function SideButton({ side }: { side: 'list' | 'info' }) {
+  const t = useT();
+  const keyOf = useKeyLabels();
+  const isOn = useLibrary((s) => s.sides[side]);
+  const { label, icon } =
+    side === 'list'
+      ? { label: t('Collections and keywords'), icon: <PanelLeftIcon /> }
+      : { label: t('Information'), icon: <InfoIcon /> };
+  return (
+    <IconButton
+      label={label}
+      shortcut={keyOf(LIBRARY_KEYS[side].id)}
+      icon={icon}
+      aria-pressed={isOn}
+      onClick={() => showSide(side, !isOn)}
+      className={cn(isOn && 'bg-accent text-foreground', TOUCH)}
+    />
+  );
+}
+
+/** What the photos on Home are, as a heading says it: all of them, or one thing's. */
+export function usePlaceName(): string {
+  const t = useT();
+  const place = useLibrary((s) => s.place);
+  const collections = useCollectionsStore((s) => s.collections);
+  switch (place.kind) {
+    case 'all':
+      return t('Recent');
+    case 'faces':
+      return t('People');
+    case 'collection':
+      return collections?.find(({ id }) => id === place.id)?.name ?? '';
+    default:
+      return place.name;
+  }
+}
+
 /** What can be done to the photos picked, in the bar's place. */
 function PickedBar({ ids }: { ids: readonly string[] }) {
   const t = useT();
+  // It has the count, the menu, what is said of them, and Open.
+  const isPhone = useIsPhone();
   const keyOf = useKeyLabels();
   const stacks = useStacksStore((s) => s.stacks) ?? [];
+  const here = useHandCollection();
   const picked = new Set(ids);
   const photos = showing.list.filter((photo) => picked.has(photo.id));
   /** What all of them have; none when they differ. */
@@ -266,6 +308,7 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
     : 0;
   return (
     <>
+      {isPhone ? null : <SideButton side="list" />}
       <IconButton
         label={t('Deselect')}
         shortcut={keyOf(LIBRARY_KEYS.none.id)}
@@ -329,11 +372,11 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
         className={cn('max-sm:hidden', TOUCH)}
       />
       <IconButton
-        label={t('Remove from Recent')}
+        label={here ? t('Take out of the collection') : t('Remove from Recent')}
         shortcut={keyOf(LIBRARY_KEYS.remove.id)}
         icon={<Trash2Icon />}
-        onClick={() => removePicked(ids, stacks)}
-        className={TOUCH}
+        onClick={() => removeHere(ids, stacks)}
+        className={cn('max-sm:hidden', TOUCH)}
       />
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -352,6 +395,7 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
           <PhotoMenuItems ids={ids} kind="dropdown" />
         </DropdownMenuContent>
       </DropdownMenu>
+      <SideButton side="info" />
       <Button
         size="sm"
         onClick={() => void openPicked(ids)}
@@ -375,6 +419,7 @@ export function LibraryBar({
   height,
   children,
 }: {
+  /** How many there are where the person is. */
   total: number;
   found: number;
   facets: LibraryFacets;
@@ -384,42 +429,68 @@ export function LibraryBar({
 }) {
   const t = useT();
   const keyOf = useKeyLabels();
+  const isPhone = useIsPhone();
   const picked = useLibrary((s) => s.picked);
   const filtered = useLibrary((s) => rulesOn(s.filter) > 0);
+  const isAll = useLibrary((s) => s.place.kind === 'all');
+  const isFaces = useLibrary((s) => s.place.kind === 'faces');
+  const edits = useLibrary((s) => s.edits);
+  const name = usePlaceName();
   if (picked.size) return <PickedBar ids={[...picked]} />;
   return (
     <>
-      <h2 className="m-0 flex items-baseline gap-[7px] text-md font-normal whitespace-nowrap">
-        {t('Recent')}
-        <span className="inline-block min-w-[2ch] font-mono text-2xs text-faint">
-          {filtered ? t('{found} of {total}', { found, total }) : total}
-        </span>
+      <SideButton side="list" />
+      <h2
+        title={name}
+        className="m-0 flex items-baseline gap-[7px] text-md font-normal whitespace-nowrap"
+      >
+        {narrowed(name, isPhone ? 12 : 24)}
+        {isFaces ? null : (
+          <span className="inline-block min-w-[2ch] font-mono text-2xs text-faint">
+            {filtered ? t('{found} of {total}', { found, total }) : total}
+          </span>
+        )}
       </h2>
-      {filtered ? (
+      {edits ? (
+        <Button
+          size="xs"
+          disabled={!filtered}
+          onClick={() => void keepSmart(edits)}
+          className="pointer-coarse:h-11 max-lg:hidden"
+        >
+          {t('Keep the change')}
+        </Button>
+      ) : null}
+      {filtered || !isAll ? (
         <Button
           variant="ghost"
           size="xs"
-          onClick={clearFilter}
+          onClick={showAll}
           className="text-muted-foreground pointer-coarse:h-11 max-lg:hidden"
         >
           {t('Show all photos')}
         </Button>
       ) : null}
       <span className="flex-1" />
-      <div className="w-44 min-w-24 shrink max-sm:hidden">
-        <Search />
-      </div>
-      <IconButton
-        label={t('Look closer')}
-        shortcut={keyOf(LIBRARY_KEYS.look.id)}
-        icon={<ScanSearchIcon />}
-        onClick={() => lookCloser()}
-        // A phone's is in the menu of the photos picked.
-        className={cn('max-sm:hidden', TOUCH)}
-      />
-      <Filter facets={facets} />
-      <Sort />
-      <Size height={height} />
+      {isFaces ? null : (
+        <>
+          <div className="w-44 min-w-24 shrink max-sm:hidden">
+            <Search />
+          </div>
+          <IconButton
+            label={t('Look closer')}
+            shortcut={keyOf(LIBRARY_KEYS.look.id)}
+            icon={<ScanSearchIcon />}
+            onClick={() => lookCloser()}
+            // A phone's is in the menu of the photos picked.
+            className={cn('max-sm:hidden', TOUCH)}
+          />
+          <Filter facets={facets} />
+          <Sort />
+          <Size height={height} />
+          <SideButton side="info" />
+        </>
+      )}
       {children}
     </>
   );

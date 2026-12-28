@@ -17,10 +17,12 @@ import { CheckIcon, FlagIcon, FlagOffIcon, StarIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
+import { askName, keepSmart } from '../model/collections';
 import {
   clearFilter,
   filterLibrary,
   rulesOn,
+  smartFilter,
   useLibrary,
 } from '../model/library';
 
@@ -97,6 +99,8 @@ export function FilterPanel({ facets }: { facets: LibraryFacets }) {
   const t = useT();
   const locale = useLocale();
   const filter = useLibrary((s) => s.filter);
+  const edits = useLibrary((s) => s.edits);
+  const canKeep = useLibrary((s) => smartFilter(s) !== null);
   const month = facets.months.find(
     ({ value }) => monthTaken(value).takenFrom === filter.takenFrom,
   )?.value;
@@ -231,6 +235,26 @@ export function FilterPanel({ facets }: { facets: LibraryFacets }) {
           />
         </Rule>
       ) : null}
+      {edits ? (
+        <Button
+          size="sm"
+          disabled={!canKeep}
+          onClick={() => void keepSmart(edits)}
+          className="pointer-coarse:h-11"
+        >
+          {t('Keep the change')}
+        </Button>
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!canKeep}
+          onClick={() => askName({ make: 'smart' })}
+          className="pointer-coarse:h-11"
+        >
+          {t('Keep as a collection…')}
+        </Button>
+      )}
       <Button
         variant="secondary"
         size="sm"

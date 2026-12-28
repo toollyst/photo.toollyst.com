@@ -13,28 +13,52 @@ import { create } from 'zustand';
  * from a photo everything is as it was left.
  */
 
+/** Which photos Home shows, before any filter: all, or those of one thing. */
+export type LibraryPlace =
+  | { kind: 'all' }
+  | { kind: 'collection'; id: string }
+  | { kind: 'person'; name: string }
+  | { kind: 'keyword'; name: string }
+  /** Not photos: the faces found in them, to name. */
+  | { kind: 'faces' };
+
+/** What is beside the photos: the list of what they are in, and what is said of them. */
+export type LibrarySides = { list: boolean; info: boolean };
+
 type LibraryState = {
+  place: LibraryPlace;
+  sides: LibrarySides;
   order: LibraryOrder;
   /** How high a row of photos is, in px; null until the person says: the screen's own. */
   height: number | null;
   filter: PhotoFilter;
+  /** The smart collection whose filter this is, while it is changed. */
+  edits: string | null;
   /** The photos picked, by id. */
   picked: ReadonlySet<string>;
   /** Where a range starts: the photo picked or gone to last by itself. */
   anchor: string | null;
   /** The photo the keys are on. */
   at: string | null;
+  /** The first that shows: where the keys come in while they are on none. */
+  first: string | null;
 };
 
 export const NEWEST: LibraryOrder = { by: 'edited', down: true };
 
+const ALL: LibraryPlace = { kind: 'all' };
+
 export const useLibrary = create<LibraryState>()(() => ({
+  place: ALL,
+  sides: { list: false, info: false },
   order: NEWEST,
   height: null,
   filter: {},
+  edits: null,
   picked: new Set(),
   anchor: null,
   at: null,
+  first: null,
 }));
 
 const { getState: now, setState: set } = useLibrary;
@@ -43,6 +67,9 @@ const { getState: now, setState: set } = useLibrary;
 export const HEIGHTS = { least: 72, most: 440 };
 
 const SETTING = 'toollyst:library';
+
+/** Under this wide the sides are sheets. */
+const PHONE = 640;
 
 /** The order and size as they were kept; called once the page is there. */
 export function loadLibraryView() {
@@ -57,6 +84,10 @@ export function loadLibraryView() {
             height: Math.min(HEIGHTS.most, Math.max(HEIGHTS.least, height)),
           }
         : {}),
+      // A phone's come up over the photos: only when asked for.
+      ...(window.innerWidth >= PHONE
+        ? { sides: { list: kept?.list === true, info: kept?.info === true } }
+        : {}),
     });
   } catch {
     // Not kept, or not ours: as it comes.
@@ -64,9 +95,9 @@ export function loadLibraryView() {
 }
 
 function keepView() {
-  const { order, height } = now();
+  const { order, height, sides } = now();
   try {
-    settings().set(SETTING, JSON.stringify({ ...order, height }));
+    settings().set(SETTING, JSON.stringify({ ...order, height, ...sides }));
   } catch {
     // The device refuses to remember: it lasts until the window goes.
   }
@@ -91,6 +122,26 @@ export function sizeLibrary(height: number) {
   keepView();
 }
 
+/** A window this narrow has room for one side beside the photos. */
+const BOTH = 1024;
+
+/** Shows a side, or puts it away. */
+export function showSide(side: keyof LibrarySides, isOn: boolean) {
+  const { sides } = now();
+  const alone = isOn && window.innerWidth < BOTH;
+  set({
+    sides: alone
+      ? { list: false, info: false, [side]: true }
+      : { ...sides, [side]: isOn },
+  });
+  keepView();
+}
+
+/** Goes to the photos of one thing; none stays picked. */
+export function goToPlace(place: LibraryPlace) {
+  set({ place, edits: null, picked: new Set(), anchor: null, at: null });
+}
+
 /** Changes what the photos are filtered by: a rule set to undefined is off. */
 export function filterLibrary(change: Partial<PhotoFilter>) {
   const filter = { ...now().filter, ...change };
@@ -103,7 +154,32 @@ export function filterLibrary(change: Partial<PhotoFilter>) {
   set({ filter });
 }
 
-export const clearFilter = () => set({ filter: {} });
+export const clearFilter = () => set({ filter: {}, edits: null });
+
+/** Every photo: no filter, and from no one place. */
+export function showAll() {
+  clearFilter();
+  if (now().place.kind !== 'all') goToPlace(ALL);
+}
+
+/**
+ * The filter a smart collection made now would have: the rules on, with the
+ * person or the keyword the photos are of. Null where there is none to
+ * make: no rule, or in a collection, which no rule can say.
+ */
+export function smartFilter(
+  { filter, place }: Pick<LibraryState, 'filter' | 'place'> = now(),
+): PhotoFilter | null {
+  if (place.kind === 'collection' || place.kind === 'faces') return null;
+  const more =
+    place.kind === 'keyword'
+      ? { keywords: [...(filter.keywords ?? []), place.name] }
+      : place.kind === 'person'
+        ? { people: [...(filter.people ?? []), place.name] }
+        : {};
+  const all = { ...filter, ...more };
+  return rulesOn(all) ? all : null;
+}
 
 /** How many rules are on. */
 export const rulesOn = (filter: PhotoFilter) => {
@@ -164,3 +240,7 @@ export const actingOn = (id: string | null): string[] => {
   if (id === null || picked.has(id)) return [...picked];
   return [id];
 };
+
+/** Starts from a smart collection's filter, to change it. */
+export const editSmart = (id: string, filter: PhotoFilter) =>
+  set({ place: ALL, filter, edits: id, picked: new Set() });

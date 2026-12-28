@@ -7,12 +7,7 @@ import {
   stepped,
   toggled,
 } from '../../../shared/lib/look-set';
-import {
-  changeLook,
-  likeLook,
-  useLook,
-  useLookLikes,
-} from '../../../shared/model/look';
+import { changeLook, toggleBeside, useLook } from '../../../shared/model/look';
 import { markOf } from '../../../shared/model/marks';
 import { leaveLook, markLooked, nextFace } from '../model/act';
 import { LOOK_KEYS } from '../model/keys';
@@ -29,8 +24,8 @@ const RUN: Record<string, () => unknown> = {
   [LOOK_KEYS.before.id]: () => changeLook((set) => stepped(set, -1)),
   [LOOK_KEYS.out.id]: () => changeLook((set) => toggled(set, set.at)),
   [LOOK_KEYS.face.id]: nextFace,
-  [LOOK_KEYS.faces.id]: () =>
-    likeLook({ faces: !useLookLikes.getState().faces }),
+  [LOOK_KEYS.faces.id]: () => toggleBeside('faces'),
+  [LOOK_KEYS.info.id]: () => toggleBeside('info'),
 };
 
 /** An arrow: to the next photo, or along those side by side. */
@@ -62,7 +57,7 @@ export function useLookKeys(
       if (!useLook.getState().set) return;
       const target = event.target instanceof Element ? event.target : null;
       const over = target?.closest(
-        '[role="dialog"], [role="menu"], [role="alertdialog"]',
+        '[role="dialog"]:not([data-slot="toast"]), [role="menu"], [role="alertdialog"]',
       );
       // A menu or a dialog over it has its own.
       if (over && over !== root.current) return;

@@ -32,6 +32,8 @@ export const useLook = create<LookState>()(() => NONE);
 export type LookLikes = {
   /** Their faces beside them. */
   faces: boolean;
+  /** What is said of them beside them, in the faces' place. */
+  info: boolean;
   /** How much round a face is shown, of the photo's shorter side: the same for every face, never made to fit one. */
   faceSpan: number;
   /** On to the next photo once one is marked. */
@@ -44,6 +46,7 @@ export const FACE_SPANS = { least: 0.06, most: 1 };
 
 export const useLookLikes = create<LookLikes>()(() => ({
   faces: false,
+  info: false,
   faceSpan: 0.4,
   goOn: false,
 }));
@@ -55,6 +58,7 @@ export function loadLookLikes() {
     if (!kept) return;
     useLookLikes.setState({
       faces: kept.faces === true,
+      info: kept.info === true && kept.faces !== true,
       goOn: kept.goOn === true,
       ...(kept.faceSpan >= FACE_SPANS.least && kept.faceSpan <= FACE_SPANS.most
         ? { faceSpan: Number(kept.faceSpan) }
@@ -73,6 +77,12 @@ export function likeLook(change: Partial<LookLikes>) {
     // The device refuses to remember: it lasts until the window goes.
   }
 }
+
+/** Puts one thing beside the photos, in place of what was there; the same again puts it away. */
+export const toggleBeside = (what: 'faces' | 'info') => {
+  const isOn = useLookLikes.getState()[what];
+  likeLook({ faces: false, info: false, [what]: !isOn });
+};
 
 /**
  * Looks at photos: those picked side by side (many: one after another), or

@@ -10,6 +10,7 @@ import { create } from 'zustand';
 
 import { startLook } from '../../../shared/model/look';
 import { kept } from '../../../shared/model/marks';
+import { handCollection, takeOut } from './collections';
 import { pickNone, useLibrary } from './library';
 import type { ShownPhoto } from './shown';
 
@@ -68,11 +69,10 @@ export function expandPicked(ids: readonly string[]) {
   return kept(Promise.all([...all].map((id) => expandPhotoStack(id, !open))));
 }
 
-/** Takes photos out of Recent; a notice brings them back. Every photo of a closed stack goes. */
-export function removePicked(
-  ids: readonly string[],
-  stacks: readonly { id: string; works: readonly string[] }[],
-) {
+type Stacks = readonly { id: string; works: readonly string[] }[];
+
+/** These photos, and every one of a closed stack that shows as its top. */
+function withStacked(ids: readonly string[], stacks: Stacks): string[] {
   const closed = new Set(
     showing.list.flatMap(({ id, stack }) =>
       stack && !stack.open && ids.includes(id) ? [stack.id] : [],
@@ -82,8 +82,28 @@ export function removePicked(
   for (const stack of stacks) {
     if (closed.has(stack.id)) for (const id of stack.works) all.add(id);
   }
-  removeFromRecent([...all]);
+  return [...all];
+}
+
+const leftOut = (ids: readonly string[]) => {
   if (ids.some((id) => useLibrary.getState().picked.has(id))) pickNone();
+};
+
+/** Takes photos out of Recent; a notice brings them back. Every photo of a closed stack goes. */
+export function removePicked(ids: readonly string[], stacks: Stacks) {
+  removeFromRecent(withStacked(ids, stacks));
+  leftOut(ids);
+}
+
+/** Takes photos out of where they are looked at: the collection chosen by hand, else Recent. */
+export function removeHere(ids: readonly string[], stacks: Stacks) {
+  const collection = handCollection();
+  if (!collection) {
+    removePicked(ids, stacks);
+    return;
+  }
+  takeOut(collection, withStacked(ids, stacks));
+  leftOut(ids);
 }
 
 /** Looks at photos large: those picked, or from the one the keys are on. */

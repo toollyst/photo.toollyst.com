@@ -43,6 +43,8 @@ export const LIBRARY_KEYS = {
   expand: key('expand', msg('Open or close the stack'), 's'),
   smaller: key('smaller', msg('Smaller photos'), '-'),
   larger: key('larger', msg('Larger photos'), '='),
+  list: key('list', msg('Collections and keywords'), 'b'),
+  info: key('info', msg('Information'), 'i'),
   remove: key('remove', msg('Remove'), 'backspace', 'delete'),
 } as const;
 
