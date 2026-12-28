@@ -243,6 +243,11 @@ test('beside the photos nothing is cut or spills, whatever its name', async ({
   await page.getByRole('button', { name: 'Information' }).click();
   await expect(side).toBeHidden();
   await expectNoHorizontalOverflow(page);
+  await page.getByRole('searchbox', { name: 'Find photos' }).fill('img');
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.waitForTimeout(100);
+  await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page, 'found, narrow');
   await page.goto('/ko');
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(libraryOf(page).cells.first()).toBeAttached();
