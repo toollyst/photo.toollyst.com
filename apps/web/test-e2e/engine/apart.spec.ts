@@ -157,3 +157,23 @@ test('cropped, turned and mirrored, they are as reshaped as they were', async ({
   }
   expect(off / (under.length / 4)).toBeLessThan(0.001);
 });
+
+test('set once more, they are as when set so at first', async ({ page }) => {
+  await startWithPeople(page);
+  const { file } = someone();
+  const reshaped = async (...widths: number[]) => {
+    await openImage(page, file);
+    for (const width of widths) {
+      await call(page, 'reshape_face', {
+        photoId: null,
+        face: 1,
+        set: { width },
+      });
+      // Drawn each time: who they are is told apart once for all of them.
+      await exported(page);
+    }
+    return pixelsOf(page, await exported(page));
+  };
+  const again = await reshaped(-60, 30, -25);
+  expect(again.equals(await reshaped(-25))).toBe(true);
+});

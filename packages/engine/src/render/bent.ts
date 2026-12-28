@@ -1,10 +1,10 @@
-import type { Apart } from '../warp/apart';
 import { fieldBounds, type LiquifyField } from '../warp/field';
 import type { ReadBox, ReadBy } from '../warp/read';
 import { readFrom, readSteps } from '../warp/read';
 import { breath, taken } from './breath';
 import { createCanvas } from './canvas';
 import { filesBeside, readOnFiles } from './files';
+import type { PersonOnBox } from './person';
 
 /*
  * Worker only. A layer's input read through a displacement field
@@ -27,8 +27,8 @@ export async function bent(
   check: () => void,
   /** The part of the input the field is over, whole pixels; all of it when left out. */
   box: ReadBox = { left: 0, top: 0, right: input.width, bottom: input.height },
-  /** Who alone moves, told apart on that part. */
-  person: Apart | null = null,
+  /** Who alone moves, told apart on that part or one round it. */
+  person: PersonOnBox | null = null,
 ): Promise<OffscreenCanvas> {
   const width = box.right - box.left;
   const height = box.bottom - box.top;
@@ -40,6 +40,17 @@ export async function bent(
   const rests = async () => {
     await breath();
     check();
+  };
+  /** A part of the field's box, on the one they are told apart on. */
+  const theirs = ({ left, top, right, bottom }: ReadBox): ReadBox => {
+    const dx = box.left - (person?.box.left ?? 0);
+    const dy = box.top - (person?.box.top ?? 0);
+    return {
+      left: left + dx,
+      top: top + dy,
+      right: right + dx,
+      bottom: bottom + dy,
+    };
   };
   await rests();
   const [canvas, context] = createCanvas(input.width, input.height);
@@ -67,7 +78,7 @@ export async function bent(
   for (const band of bands) {
     const from = readFrom(field, width, height, band);
     const data = person
-      ? await taken(person.alone(from), live)
+      ? await taken(person.apart.alone(theirs(from)), live)
       : context.getImageData(
           box.left + from.left,
           box.top + from.top,
@@ -94,7 +105,7 @@ export async function bent(
   // Heard below; not wanted any more, they are let go unheard.
   for (const each of asked) each.catch(() => {});
   const put = async (band: ReadBox, data: Uint8ClampedArray<ArrayBuffer>) => {
-    if (person) await taken(person.over(band, data), live);
+    if (person) await taken(person.apart.over(theirs(band), data), live);
     context.putImageData(
       new ImageData(data, wide, band.bottom - band.top),
       box.left + band.left,

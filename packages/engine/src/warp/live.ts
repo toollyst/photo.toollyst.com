@@ -98,7 +98,7 @@ const MOVES = 256;
 const CELL = { moves: 5, rests: 2 };
 /** And its longer side at the least and the most, in cells. */
 const LEAST = 48;
-const FULL = 1024;
+const MOST = { moves: 144, rests: 1024 };
 
 /** The strokes laid so far, those of the photo and the one under the hand. */
 class LaidStrokes {
@@ -305,8 +305,10 @@ export class LiveWarp {
       (round.right - round.left) * view.scaleX,
       (round.bottom - round.top) * view.scaleY,
     );
-    const cell = moving ? CELL.moves : CELL.rests;
-    const side = Math.ceil(Math.min(FULL, Math.max(LEAST, long / cell)));
+    const now = moving ? 'moves' : 'rests';
+    const side = Math.ceil(
+      Math.min(MOST[now], Math.max(LEAST, long / CELL[now])),
+    );
     const fieldOf = (shows: Moves['shows']) =>
       finish(onBoxSteps({ round, shows }, width, height, side));
     const stay: Moves['shows'] = (q) => q;

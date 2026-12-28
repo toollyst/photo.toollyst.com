@@ -127,22 +127,30 @@ function* zonesOf({
   const down = Math.ceil(height / SQUARE);
   /** Whether any of each square is the person, and any not. */
   const some = new Uint8Array(across * down);
-  let [least, most] = [255, 0];
+  let has = 0;
   for (let y = 0; y < height; y++) {
     if (!(y % SQUARE)) yield;
     const row = Math.floor(y / SQUARE) * across;
-    for (let x = 0, i = y * width; x < width; x++, i++) {
-      const a = mask[i];
-      if (pixels[i * 4 + 3] < 255) return null;
-      if (a < least) least = a;
-      if (a > most) most = a;
-      if (a) {
-        zones[i] = a === 255 ? SOLID : EDGE;
-        some[row + (x >> 5)] |= 1;
-      } else some[row + (x >> 5)] |= 2;
+    let clear = 255;
+    for (let k = (y * width + width) * 4 - 1; k > y * width * 4; k -= 4) {
+      clear &= pixels[k];
+    }
+    if (clear < 255) return null;
+    for (let sx = 0; sx < across; sx++) {
+      let of = 0;
+      const to = y * width + Math.min(width, (sx + 1) * SQUARE);
+      for (let i = y * width + sx * SQUARE; i < to; i++) {
+        const a = mask[i];
+        if (a) {
+          zones[i] = a === 255 ? SOLID : EDGE;
+          of |= 1;
+        } else of |= 2;
+      }
+      some[row + sx] |= of;
+      has |= of;
     }
   }
-  if (least > 0 || most === 0) return null;
+  if (has !== 3) return null;
   // The rim, round what is next to it: only where both are near.
   const near = (sx: number, sy: number) => {
     let of = 0;
@@ -152,8 +160,6 @@ function* zonesOf({
     }
     return of;
   };
-  const isTheirs = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x] > 0;
   for (let sy = 0; sy < down; sy++) {
     yield;
     for (let sx = 0; sx < across; sx++) {
@@ -165,15 +171,19 @@ function* zonesOf({
           const i = y * width + x;
           if (zones[i]) continue;
           for (let k = 1; k <= rim; k++) {
+            const l = x >= k;
+            const r = x + k < width;
+            const up = y >= k ? i - k * width : -1;
+            const under = y + k < height ? i + k * width : -1;
             if (
-              isTheirs(x - k, y) ||
-              isTheirs(x + k, y) ||
-              isTheirs(x, y - k) ||
-              isTheirs(x, y + k) ||
-              isTheirs(x - k, y - k) ||
-              isTheirs(x + k, y - k) ||
-              isTheirs(x - k, y + k) ||
-              isTheirs(x + k, y + k)
+              (l && mask[i - k]) ||
+              (r && mask[i + k]) ||
+              (up >= 0 &&
+                (mask[up] || (l && mask[up - k]) || (r && mask[up + k]))) ||
+              (under >= 0 &&
+                (mask[under] ||
+                  (l && mask[under - k]) ||
+                  (r && mask[under + k])))
             ) {
               zones[i] = EDGE;
               break;
@@ -270,8 +280,12 @@ function* outlineOf(
   for (let y = 0; y < height; y++) {
     if (!(y % SQUARE)) yield;
     const row = Math.floor(y / cell) * across;
-    for (let x = 0, i = y * width; x < width; x++, i++) {
-      if (zones[i]) theirs[row + Math.floor(x / cell)]++;
+    for (let i = 0, at = y * width; i < across; i++) {
+      let of = 0;
+      for (const to = Math.min((y + 1) * width, at + cell); at < to; at++) {
+        if (zones[at]) of++;
+      }
+      theirs[row + i] += of;
     }
   }
   const inside = new Uint8ClampedArray(count);
@@ -338,15 +352,13 @@ function* outlineOf(
   return { cell, across, down, deep, outX, outY, lineX, lineY };
 }
 
-/** Catmull and Rom's weight of a pixel `i` places on from the one before the two a place `t` is between. */
-const weightOf = (t: number, i: number) =>
-  i === 0
-    ? ((-0.5 * t + 1) * t - 0.5) * t
-    : i === 1
-      ? (1.5 * t - 2.5) * t * t + 1
-      : i === 2
-        ? ((-1.5 * t + 2) * t + 0.5) * t
-        : (0.5 * t - 0.5) * t * t;
+/** Catmull and Rom's weights of the four pixels round a place `t` between the middle two, into `to`. */
+function weigh(t: number, to: Float64Array) {
+  to[0] = ((-0.5 * t + 1) * t - 0.5) * t;
+  to[1] = (1.5 * t - 2.5) * t * t + 1;
+  to[2] = ((-1.5 * t + 2) * t + 0.5) * t;
+  to[3] = (0.5 * t - 0.5) * t * t;
+}
 
 /** `at` turned back from the ends of a row of `length`, as often as it goes past them. */
 const turnedBack = (at: number, length: number) => {
@@ -370,6 +382,8 @@ export class Apart {
   private alike = ALIKE;
   /** What is behind the last place asked. */
   private readonly behind = new Float64Array(3);
+  private readonly wide = new Float64Array(4);
+  private readonly high = new Float64Array(4);
 
   private constructor(
     private readonly on: PersonOn,
@@ -396,15 +410,28 @@ export class Apart {
           continue;
         }
         this.lookBehind(x, y);
-        const stands = [0, 1, 2].some(
-          (c) => Math.abs(pixels[i * 4 + c] - behind[c]) > most,
-        );
+        const stands =
+          Math.abs(pixels[i * 4] - behind[0]) > most ||
+          Math.abs(pixels[i * 4 + 1] - behind[1]) > most ||
+          Math.abs(pixels[i * 4 + 2] - behind[2]) > most;
         if (!stands) zones[i] = PLAIN;
       }
     }
     for (let i = 0; i < zones.length; i++) {
       if (zones[i] === PLAIN) zones[i] = BEHIND;
     }
+  }
+
+  /** What it keeps, in bytes. */
+  get bytes(): number {
+    const { pixels, mask } = this.on;
+    return (
+      pixels.byteLength +
+      mask.length +
+      this.zones.byteLength +
+      this.edges.byteLength +
+      7 * this.outline.deep.byteLength
+    );
   }
 
   /** Tells them apart; null when all of it is the person, none is, or the picture is see-through. */
@@ -426,22 +453,31 @@ export class Apart {
     const y0 = Math.floor(y);
     const nearest = Math.round(y) * width + Math.round(x);
     if (zones[nearest] !== BEHIND) return false;
+    const { wide, high } = this;
+    weigh(x - x0, wide);
+    weigh(y - y0, high);
     let r = 0;
     let g = 0;
     let b = 0;
+    const isIn = x0 > 0 && y0 > 0 && x0 < width - 2 && y0 < height - 2;
     for (let j = 0; j < 4; j++) {
-      const row = Math.min(height - 1, Math.max(0, y0 - 1 + j)) * width;
-      const down = weightOf(y - y0, j);
+      const down = high[j];
       if (!down) continue;
+      const row =
+        (isIn ? y0 - 1 + j : Math.min(height - 1, Math.max(0, y0 - 1 + j))) *
+        width;
       for (let i = 0; i < 4; i++) {
-        const w = down * weightOf(x - x0, i);
+        const w = down * wide[i];
         if (!w) continue;
-        let at = row + Math.min(width - 1, Math.max(0, x0 - 1 + i));
+        let at =
+          row +
+          (isIn ? x0 - 1 + i : Math.min(width - 1, Math.max(0, x0 - 1 + i)));
         // Someone's pixel isn't the background's.
         if (zones[at] !== BEHIND) at = nearest;
-        r += w * pixels[at * 4];
-        g += w * pixels[at * 4 + 1];
-        b += w * pixels[at * 4 + 2];
+        at *= 4;
+        r += w * pixels[at];
+        g += w * pixels[at + 1];
+        b += w * pixels[at + 2];
       }
     }
     behind[0] = Math.min(255, Math.max(0, r));
