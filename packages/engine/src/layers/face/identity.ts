@@ -160,5 +160,10 @@ export function faceSimilarity(
   return na && nb ? dot / Math.sqrt(na * nb) : 0;
 }
 
-/** At least this alike, two faces are one person (SFace's cosine threshold). */
-export const SAME_PERSON = 0.363;
+/**
+ * At least this alike, two faces are taken for one person. SFace's own
+ * threshold, 0.363, is for one pair of faces; among many it puts strangers
+ * together. At 0.45 no group of 447 faces (LFW, 160 people) had two people
+ * in it, and 97 of 100 pairs of one person were still together.
+ */
+export const SAME_PERSON = 0.45;
