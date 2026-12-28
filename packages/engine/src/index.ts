@@ -19,6 +19,7 @@ export { tintOffsets } from './adjust/color-grading';
 export { clipRange } from './adjust/levels';
 export { type Profile, profileColor } from './adjust/profile';
 export { encodeApng } from './codecs/apng';
+export { avifHeadLength, avifSaying } from './codecs/avif-file';
 export { densityOf, withDensity } from './codecs/density';
 export {
   bytesOfFloats,

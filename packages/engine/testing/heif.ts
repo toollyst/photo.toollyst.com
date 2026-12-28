@@ -22,6 +22,8 @@ export type HeifTestFile = {
   transforms?: ({ turn: number } | { mirror: 0 | 1 })[];
   /** The main picture is a grid; the codec's configuration is its tile's. */
   grid?: boolean;
+  /** What stands for the coded picture; four zeros when not given. */
+  coded?: Uint8Array;
 };
 
 const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0));
@@ -135,16 +137,29 @@ export function heifTestFile(spec: HeifTestFile): Uint8Array {
   const infe = (id: number, type: string) =>
     fullBox('infe', 2, 0, u16(id), u16(0), ascii(type), [0]);
   const items = spec.grid ? [infe(1, 'grid'), infe(2, item)] : [infe(1, item)];
-  const meta = fullBox(
-    'meta',
-    0,
-    0,
-    fullBox('hdlr', 0, 0, u32(0), ascii('pict'), u32(0), u32(0), u32(0), [0]),
-    fullBox('pitm', 0, 0, u16(1)),
-    fullBox('iinf', 0, 0, u16(items.length), ...items),
-    box('iprp', box('ipco', ...properties), ipma),
-  );
   // An empty coded picture: the stand-in decoders give the samples.
-  const mdat = box('mdat', [0, 0, 0, 0]);
+  const coded = spec.coded ?? [0, 0, 0, 0];
+  const metaWith = (at: number) =>
+    fullBox(
+      'meta',
+      0,
+      0,
+      fullBox('hdlr', 0, 0, u32(0), ascii('pict'), u32(0), u32(0), u32(0), [0]),
+      fullBox('pitm', 0, 0, u16(1)),
+      // Where the main picture is: one stretch of the file.
+      fullBox(
+        'iloc',
+        0,
+        0,
+        [0x44, 0],
+        u16(1),
+        [...u16(1), ...u16(0), ...u16(1)],
+        [...u32(at), ...u32(coded.length)],
+      ),
+      fullBox('iinf', 0, 0, u16(items.length), ...items),
+      box('iprp', box('ipco', ...properties), ipma),
+    );
+  const meta = metaWith(ftyp.length + metaWith(0).length + 8);
+  const mdat = box('mdat', coded);
   return Uint8Array.from([...ftyp, ...meta, ...mdat]);
 }

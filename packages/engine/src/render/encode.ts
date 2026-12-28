@@ -1,3 +1,4 @@
+import { avifHeadLength, avifSaying } from '../codecs/avif-file';
 import { type DeepFile, deepFileOf, encodeDeepFile } from '../codecs/deep-file';
 import { dither8 } from '../codecs/dither';
 import { type FloatPicture, floatsOfBytes } from '../codecs/float-picture';
@@ -10,7 +11,7 @@ import type { OutputSettings, Size } from '../core/types';
 import { outputBitsOf, outputTypeOf } from '../layers/encode/spec';
 import { canvasOfLevels, createCanvas } from './canvas';
 import { scaledSize, thumbnailSizeOf } from './copy-sizes';
-import { deflateOnFiles } from './files';
+import { avifOnFiles, deflateOnFiles } from './files';
 import { mattedPicture, scaledPicture } from './gpu/copies';
 import { closePicture, type Picture } from './gpu/picture';
 import { ditheredLevelsOf, floatPictureOf } from './gpu/readout';
@@ -155,9 +156,27 @@ async function tagged(blob: Blob, space: RgbSpaceId): Promise<Blob> {
   });
 }
 
+/** The frame as an AVIF, its boxes saying the space its numbers are in. */
+async function avifOf(
+  { levels, width, height }: Frame,
+  quality: number,
+  space: RgbSpaceId,
+): Promise<Blob> {
+  // A copy: the frame's own are read again for the next quality tried.
+  const file = await avifOnFiles(
+    { data: levels().slice(), width, height },
+    quality,
+  );
+  const start = avifHeadLength(file);
+  const { head } = avifSaying(file.subarray(0, start), file.length, {
+    icc: spaceProfile(space)?.icc ?? null,
+  });
+  return new Blob([head, file.subarray(start)], { type: 'image/avif' });
+}
+
 /**
  * The frame as a file: TIFF, GIF, PNG-8 and the 16- and 32-bit files
- * (`deep`) by our own writers, the rest as the browser encodes them; the
+ * (`deep`) by our own writers, an AVIF by its encoder, the rest as the browser encodes them; the
  * profile of the space its numbers are in embedded where it is written
  * (so a size limit counts it too).
  */
@@ -179,6 +198,7 @@ async function toBlob(
     );
     return new Blob([file as BlobPart], { type });
   }
+  if (type === 'image/avif') return avifOf(frame, quality, space);
   if (
     type === 'image/tiff' ||
     type === 'image/gif' ||

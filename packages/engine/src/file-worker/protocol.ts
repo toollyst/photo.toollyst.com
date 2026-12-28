@@ -63,6 +63,18 @@ export type FilePortRequest =
     }
   /** Bytes (handed over) compressed as zlib (`deflate`): answers with them. */
   | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> }
+  /**
+   * A picture's RGBA (handed over) encoded as an AVIF (`encodeAvif`):
+   * answers with its bytes.
+   */
+  | {
+      id: number;
+      type: 'avif';
+      levels: Uint8ClampedArray<ArrayBuffer>;
+      width: number;
+      height: number;
+      quality: number;
+    }
   /** Rows of a picture the app keeps (handed over), `stride` bytes each, packed (`packRows`): answers with their bytes. */
   | {
       id: number;

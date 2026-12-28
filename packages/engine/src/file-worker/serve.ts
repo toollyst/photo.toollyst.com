@@ -5,6 +5,7 @@ import type { PortReply } from '../render/given-ports';
 import { halfSteps } from '../retouch/quilt';
 import { finish } from '../selection/edging/plane';
 import { readSteps } from '../warp/read';
+import { encodeAvif } from './avif';
 import type { FilePortRequest } from './protocol';
 
 /*
@@ -51,6 +52,10 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
         const packed = new Uint8Array(await data.file.arrayBuffer());
         const rows = await unpackRows(packed, data.stride, data.count);
         reply({ id: data.id, value: rows }, [rows.buffer]);
+      } else if (data.type === 'avif') {
+        const { levels, width, height, quality } = data;
+        const file = await encodeAvif(levels, width, height, quality);
+        reply({ id: data.id, value: file }, [file.buffer]);
       } else if (data.type === 'quilt') {
         reply({ id: data.id, value: finish(halfSteps(data.half, data.of)) });
       } else if (data.type === 'read') {

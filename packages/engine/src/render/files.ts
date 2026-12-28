@@ -232,6 +232,23 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
   );
 }
 
+/** A picture's RGBA bytes (handed over) as an AVIF, encoded by a file worker; throws when its encoder can't be loaded. */
+export async function avifOnFiles(
+  {
+    data: levels,
+    width,
+    height,
+  }: { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number },
+  quality: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const port = await nextPort();
+  return files.ask<Uint8Array<ArrayBuffer>>(
+    port,
+    (id) => ({ id, type: 'avif', levels, width, height, quality }),
+    [levels.buffer],
+  );
+}
+
 /** How many file workers there are to share a computation with; none where there are no workers. */
 export const filesBeside = (): Promise<number> =>
   files.get().then(

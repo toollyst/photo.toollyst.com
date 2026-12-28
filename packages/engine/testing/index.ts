@@ -23,6 +23,7 @@ export { densityOf } from '../src/codecs/density';
 export { encodeExr } from '../src/codecs/exr';
 export { decodeExr } from '../src/codecs/exr-read';
 export { type FloatPicture, linearIccOf } from '../src/codecs/float-picture';
+export { type HeifInfo, heifInfoOf } from '../src/codecs/heif-file';
 /** The profile a file in an RGB space embeds: what an export in it must carry. */
 export { spaceProfile, withIcc } from '../src/codecs/icc-embed';
 export { openedBytesOf } from '../src/codecs/opened-file';

@@ -1,4 +1,4 @@
-import type { KeptFile } from '@photo/engine/testing';
+import { heifTestFile, type KeptFile } from '@photo/engine/testing';
 import type { Page, Route } from '@playwright/test';
 
 import { callTool, expect, type TestFile } from '../fixtures';
@@ -172,6 +172,50 @@ const values = Uint16Array.from(${JSON.stringify(values)});`;
 }`,
     ),
   );
+  return asked;
+}
+
+/**
+ * The AVIF encoder from the CDN stood in for (jSquash's libavif, in a file
+ * worker): the file has the boxes libavif writes, its size and, for its
+ * coded picture, what the encoder was given: the quality and the first
+ * pixel's RGBA. `fail` makes it fail to load. Returns how often it was
+ * asked for.
+ */
+export async function standInAvifEncoder(page: Page, { fail = false } = {}) {
+  const asked = { times: 0 };
+  const coded = Uint8Array.from('coded', (char) => char.charCodeAt(0));
+  const file = Buffer.from(
+    heifTestFile({
+      codec: 'av1',
+      bits: 8,
+      pixi: 8,
+      cicp: [2, 2, 6],
+      coded: Uint8Array.from([...coded, 0, 0, 0, 0, 0]),
+    }),
+  );
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/@jsquash/avif@*/**', (route) => {
+      asked.times++;
+      if (fail) return route.abort();
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `export default async function create() {
+  return {
+    encode(levels, width, height, { quality }) {
+      const file = Uint8Array.from(${JSON.stringify([...file])});
+      const view = new DataView(file.buffer);
+      view.setUint32(${file.indexOf('ispe') + 8}, width);
+      view.setUint32(${file.indexOf('ispe') + 12}, height);
+      file.set([quality, ...levels.subarray(0, 4)], file.length - 5);
+      return file;
+    },
+  };
+}`,
+      });
+    });
   return asked;
 }
 
