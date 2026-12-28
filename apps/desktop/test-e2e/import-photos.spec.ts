@@ -86,6 +86,21 @@ test('a folder dropped comes in from where it is, and opens again after a restar
 
   const again = await launch();
   await expect(photos(again.page)).toHaveCount(3);
+  // Looked at large from where the files are, and marked, none opened.
+  await photos(again.page).first().locator('[data-photo-press]').focus();
+  await again.page.keyboard.press('Space');
+  const look = again.page.getByRole('dialog', { name: 'Looking at photos' });
+  for (const name of ['IMG_1.png', 'IMG_2.png']) {
+    await expect(look.getByRole('img', { name, exact: true })).toHaveAttribute(
+      'data-from',
+      'fit',
+    );
+    await again.page.keyboard.press('p');
+    await again.page.keyboard.press('ArrowRight');
+  }
+  await again.page.keyboard.press('Escape');
+  await expect(look).toBeHidden();
+  await expect(again.page.locator('[data-photo] [data-marks]')).toHaveCount(2);
   await again.page
     .getByRole('button', { name: /^IMG_3\.png/ })
     .dispatchEvent('click');

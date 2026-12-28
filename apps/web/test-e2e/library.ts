@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /*
  * A library of many photos put on the device as the app keeps it, for the
@@ -129,3 +129,57 @@ export const libraryOf = (page: Page) => {
       list.getByRole('button', { name: new RegExp(`^${name}`) }),
   };
 };
+
+/** A photo made in the page: its size, and which it is. */
+export type Drawn = { name: string; width: number; height: number };
+
+/**
+ * Brings in photos whose files the app finds again: drawn in the page (each
+ * its own colour, a line on every edge, one white pixel in its middle) and
+ * put in a folder of the page's private files, which stands for one of the
+ * person's.
+ */
+export async function importDrawn(page: Page, photos: readonly Drawn[]) {
+  await page.evaluate(async (photos) => {
+    const root = await navigator.storage.getDirectory();
+    const mine = await root.getDirectoryHandle('mine', { create: true });
+    for (const [i, { name, width, height }] of photos.entries()) {
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.fillStyle = `hsl(${(i * 47) % 360} 60% 45%)`;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = `hsl(${(i * 47) % 360} 60% 25%)`;
+      for (let k = 0; k < 40; k++) {
+        const side = width / 40;
+        context.fillRect(
+          k * side,
+          ((k * 7) % 11) * (height / 11),
+          side / 2,
+          side,
+        );
+      }
+      context.strokeStyle = 'white';
+      context.lineWidth = 8;
+      context.strokeRect(4, 4, width - 8, height - 8);
+      context.fillStyle = 'black';
+      context.fillRect(width / 2 - 20, height / 2 - 20, 40, 40);
+      context.fillStyle = 'white';
+      context.fillRect(width / 2, height / 2, 1, 1);
+      const type = name.endsWith('.png') ? 'image/png' : 'image/jpeg';
+      const blob = await canvas.convertToBlob({ type, quality: 0.92 });
+      const file = await mine.getFileHandle(name, { create: true });
+      const writable = await file.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    }
+    Object.assign(window, { showDirectoryPicker: async () => mine });
+  }, photos);
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'A folder' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import photos' });
+  await dialog.getByRole('button', { name: /^Import \d+ photos?$/ }).click();
+  await expect(page.getByText(/^\d+ photos? imported$/)).toBeVisible({
+    timeout: 60_000,
+  });
+}

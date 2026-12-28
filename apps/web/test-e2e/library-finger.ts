@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import {
   expect,
@@ -8,9 +8,9 @@ import {
 import { keepLibrary, libraryOf } from './library';
 
 /** A finger that stays on a photo. */
-async function hold(page: Page, id: string) {
-  const box = await page.locator(`[data-photo="${id}"]`).boundingBox();
-  if (!box) throw new Error(`no ${id}`);
+export async function hold(page: Page, photo: Locator) {
+  const box = await photo.boundingBox();
+  if (!box) throw new Error('no photo');
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', {
@@ -25,6 +25,14 @@ async function hold(page: Page, id: string) {
   await cdp.detach();
 }
 
+/** Home scrolled until its photos have the screen. */
+export const toPhotos = (page: Page) =>
+  page.evaluate(() => {
+    const home = document.querySelector('.home-scroll');
+    const bar = document.querySelector('.home-scroll h2');
+    if (home && bar) home.scrollTop += bar.getBoundingClientRect().top - 20;
+  });
+
 /** Home's photos by a finger: held picks, a press opens, everything within reach. */
 export async function byFinger(page: Page) {
   await page.goto('/');
@@ -32,17 +40,13 @@ export async function byFinger(page: Page) {
   await page.reload();
   const { cell, cells } = libraryOf(page);
   await expect(cells.first()).toBeAttached();
-  await page.evaluate(() => {
-    const home = document.querySelector('.home-scroll');
-    const bar = document.querySelector('.home-scroll h2');
-    if (home && bar) home.scrollTop += bar.getBoundingClientRect().top - 20;
-  });
+  await toPhotos(page);
   await expect(cell('kept-00039')).toBeInViewport();
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'Home by finger');
 
   // Held, it is picked, and nothing opens nor asks.
-  await hold(page, 'kept-00039');
+  await hold(page, cell('kept-00039'));
   await expect(page.getByText('1 selected')).toBeVisible();
   await expect(page.getByRole('menu')).toHaveCount(0);
   await cell('kept-00037').tap();
