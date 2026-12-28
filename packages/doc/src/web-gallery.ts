@@ -8,8 +8,9 @@ import {
 
 /*
  * Lightroom's Web module as settings: a gallery of the photos as a site
- * of its own, made of plain files that open anywhere (no script, no
- * server): a page of thumbnails in a grid (cut to squares, or each its
+ * of its own, made of plain files that open anywhere (no server; a script
+ * only for the arrow keys and a finger's swipe, all of it works without):
+ * a page of thumbnails in a grid (cut to squares, or each its
  * shape), and a page a photo with it large, its caption, and the way to
  * the one before, the one after and back to the grid. Pure: the pages and
  * their style sheet as text, and the export settings each photo's large
@@ -34,6 +35,10 @@ export type WebGallerySettings = {
   text: string;
   font: 'sans' | 'serif';
   quality: number;
+  /** The language its own words are in. */
+  language: 'en' | 'ko';
+  /** A link under each large photo to save it. */
+  download: boolean;
 };
 
 export const DEFAULT_WEB_GALLERY: WebGallerySettings = {
@@ -48,6 +53,8 @@ export const DEFAULT_WEB_GALLERY: WebGallerySettings = {
   text: '#eeeeee',
   font: 'sans',
   quality: 85,
+  language: 'en',
+  download: false,
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -100,6 +107,12 @@ export function normalizeWebGallerySettings(
     font:
       given.font === 'sans' || given.font === 'serif' ? given.font : base.font,
     quality: Math.round(num(given.quality, base.quality, 1, 100)),
+    language:
+      given.language === 'en' || given.language === 'ko'
+        ? given.language
+        : base.language,
+    download:
+      typeof given.download === 'boolean' ? given.download : base.download,
   };
 }
 
@@ -144,6 +157,40 @@ const html = (text: string) =>
 const pagePath = (index: number) =>
   `photos/${String(index + 1).padStart(3, '0')}.html`;
 
+/** The site's own words. */
+const WORDS = {
+  en: { previous: 'Previous', next: 'Next', save: 'Save the photo' },
+  ko: { previous: '이전', next: '다음', save: '사진 저장' },
+} as const;
+
+/** The arrow keys and a finger's swipe follow the page's own links; Escape goes back to the grid. */
+const SCRIPT = `(() => {
+  const go = (rel) => {
+    const link = document.querySelector('nav a[rel=' + rel + ']');
+    if (link) location.href = link.href;
+  };
+  addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowLeft') go('prev');
+    if (event.key === 'ArrowRight') go('next');
+    if (event.key === 'Escape') go('up');
+  });
+  let from = null;
+  addEventListener('touchstart', (event) => {
+    from = event.touches.length === 1 ? event.touches[0] : null;
+  }, { passive: true });
+  addEventListener('touchend', (event) => {
+    const to = event.changedTouches[0];
+    if (!from || !to || (window.visualViewport?.scale ?? 1) > 1.05) return;
+    const across = to.clientX - from.clientX;
+    const down = to.clientY - from.clientY;
+    if (Math.abs(across) > 48 && Math.abs(across) > 2 * Math.abs(down)) {
+      go(across > 0 ? 'prev' : 'next');
+    }
+  }, { passive: true });
+})();
+`;
+
 function styleSheet(settings: WebGallerySettings): string {
   const font =
     settings.font === 'serif'
@@ -163,6 +210,7 @@ header p{margin:0;opacity:.75;overflow-wrap:anywhere}
 .photo{display:flex;flex-direction:column;align-items:center;gap:12px}
 .photo img{display:block;max-width:100%;max-height:80vh;width:auto;height:auto}
 .photo p{margin:0;text-align:center;overflow-wrap:anywhere}
+.photo{touch-action:pan-y pinch-zoom}
 nav{display:flex;justify-content:space-between;gap:16px;max-width:1400px;margin:0 auto;padding:16px}
 nav a{text-decoration:none;opacity:.8}
 nav a:hover,nav a:focus-visible{opacity:1;text-decoration:underline}
@@ -171,7 +219,7 @@ nav a:hover,nav a:focus-visible{opacity:1;text-decoration:underline}
 
 /**
  * The gallery's site: `index.html` (the grid), a page a photo
- * (`photos/001.html` …), and `style.css`. Empty when there are no photos.
+ * (`photos/001.html` …), `style.css` and `gallery.js`. Empty when there are no photos.
  */
 export function webGalleryPages(
   settings: WebGallerySettings,
@@ -180,9 +228,10 @@ export function webGalleryPages(
   const shown = photos;
   if (!shown.length) return [];
   const title = html(settings.title);
+  const said = WORDS[settings.language];
   const head = (name: string, root: string) =>
     `<!doctype html>
-<html lang="en">
+<html lang="${settings.language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -227,17 +276,23 @@ ${grid}
     return {
       path: pagePath(at),
       text: `${head(`${alt(photo, at)} · ${title}`, '../')}<nav>
-${link(at - 1, '← Previous', 'prev')}
-<a href="../index.html">${title}</a>
-${link(at + 1, 'Next →', 'next')}
+${link(at - 1, `← ${said.previous}`, 'prev')}
+<a href="../index.html" rel="up">${title}</a>
+${link(at + 1, `${said.next} →`, 'next')}
 </nav>
 <main class="photo">
 <img src="../${photo.large.path}" width="${photo.large.width}" height="${photo.large.height}" alt="${alt(photo, at)}">
-${caption ? `<p>${html(caption)}</p>\n` : ''}</main>
+${caption ? `<p>${html(caption)}</p>\n` : ''}${settings.download ? `<p><a href="../${photo.large.path}" download>${said.save}</a></p>\n` : ''}</main>
+<script src="../gallery.js"></script>
 </body>
 </html>
 `,
     };
   });
-  return [index, ...pages, { path: 'style.css', text: styleSheet(settings) }];
+  return [
+    index,
+    ...pages,
+    { path: 'style.css', text: styleSheet(settings) },
+    { path: 'gallery.js', text: SCRIPT },
+  ];
 }

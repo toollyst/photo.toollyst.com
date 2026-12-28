@@ -59,9 +59,11 @@ export type PrintSettings = {
   margins: { top: number; right: number; bottom: number; left: number };
   /**
    * `grid`: `rows` × `columns` cells filling the page inside its margins,
-   * `spacing` between them. `cells`: the cells given.
+   * `spacing` between them. `all`: a grid that takes every photo on one
+   * page, each as large as it can be (a contact sheet). `cells`: the cells
+   * given.
    */
-  layout: 'grid' | 'cells';
+  layout: 'grid' | 'all' | 'cells';
   rows: number;
   columns: number;
   /** Between cells, across and down, in `page.unit`. */
@@ -123,6 +125,24 @@ export const DEFAULT_PRINT: PrintSettings = {
 
 export type PrintTemplate = { name: string; settings: PrintSettings };
 
+/** Papers by name, as they stand, in the unit they are sold by. */
+export const PAPERS = {
+  A3: { width: 297, height: 420, unit: 'mm' },
+  A4: { width: 210, height: 297, unit: 'mm' },
+  A5: { width: 148, height: 210, unit: 'mm' },
+  A6: { width: 105, height: 148, unit: 'mm' },
+  Letter: { width: 8.5, height: 11, unit: 'in' },
+  Legal: { width: 8.5, height: 14, unit: 'in' },
+  Tabloid: { width: 11, height: 17, unit: 'in' },
+  '4×6': { width: 4, height: 6, unit: 'in' },
+  '5×7': { width: 5, height: 7, unit: 'in' },
+  '8×10': { width: 8, height: 10, unit: 'in' },
+  '11×14': { width: 11, height: 14, unit: 'in' },
+  '13×19': { width: 13, height: 19, unit: 'in' },
+} as const satisfies Record<string, PrintSettings['page']>;
+
+export type PaperName = keyof typeof PAPERS;
+
 const template = (
   name: string,
   change: Partial<PrintSettings>,
@@ -136,6 +156,11 @@ export const PRINT_TEMPLATES: readonly PrintTemplate[] = [
     rotate: true,
   }),
   template('2×2 cells', { rows: 2, columns: 2, rotate: true }),
+  template('Contact sheet', {
+    layout: 'all',
+    spacing: { x: 0.15, y: 0.15 },
+    caption: { text: '{name}', size: 7, color: '#000000' },
+  }),
   template('4×5 contact sheet', {
     rows: 5,
     columns: 4,
@@ -308,7 +333,7 @@ export function normalizePrintSettings(
       bottom: length(margins.bottom, base.margins.bottom),
       left: length(margins.left, base.margins.left),
     },
-    layout: oneOf(['grid', 'cells'] as const, given.layout, base.layout),
+    layout: oneOf(['grid', 'all', 'cells'] as const, given.layout, base.layout),
     // Any rows and columns (RT-139; was 20 × 20): Lightroom's cells are
     // "as many as you want"; past what the page holds there are none.
     rows: Math.round(num(given.rows, base.rows, 1, Number.POSITIVE_INFINITY)),
@@ -373,6 +398,52 @@ export function normalizePrintSettings(
   };
 }
 
+/**
+ * The settings on another paper: lengths the same in its unit, and cells
+ * of their own as large as that paper lets them be, in the same places.
+ */
+export function onPaper(
+  settings: PrintSettings,
+  page: PrintSettings['page'],
+): PrintSettings {
+  const from = INCH[settings.page.unit] / INCH[page.unit];
+  const as = (length: number) => Math.round(length * from * 1000) / 1000;
+  const { margins, spacing } = settings;
+  const inside = {
+    ...settings,
+    page,
+    margins: {
+      top: as(margins.top),
+      right: as(margins.right),
+      bottom: as(margins.bottom),
+      left: as(margins.left),
+    },
+    spacing: { x: as(spacing.x), y: as(spacing.y) },
+  };
+  const roomOf = (each: PrintSettings) => ({
+    width: each.page.width - each.margins.left - each.margins.right,
+    height: each.page.height - each.margins.top - each.margins.bottom,
+  });
+  const before = roomOf(settings);
+  const after = roomOf(inside);
+  // In the paper's unit: the cells' size times how much the room is.
+  const scale = Math.min(
+    after.width / Math.max(1e-6, before.width),
+    after.height / Math.max(1e-6, before.height),
+  );
+  const cell = (length: number) =>
+    Math.round(length * Math.max(0, scale) * 1000) / 1000;
+  return {
+    ...inside,
+    cells: settings.cells.map(({ x, y, width, height }) => ({
+      x: cell(x),
+      y: cell(y),
+      width: cell(width),
+      height: cell(height),
+    })),
+  };
+}
+
 /** A photo to print: its id, its finished picture's size, and what its caption can say. */
 export type PrintPhoto = { id: string; size: Size; facts: NameFacts };
 
@@ -387,6 +458,8 @@ export type PrintPage = {
   height: number;
   /** The paper in points (1/72 inch). */
   points: { width: number; height: number };
+  /** What is left of it once it is cut, in points from its top left: a book's page with a bleed. */
+  trim?: { x: number; y: number; width: number; height: number };
   background: string;
   steps: ExportStep[];
   /** Where each photo went, and which (an index into the photos). */
@@ -420,8 +493,62 @@ export function printPageSize(
   };
 }
 
-/** The cells of a page, in its pixels, before anything is in them. */
-export function printCells(settings: PrintSettings): Box[] {
+/** How many shapes of photo a grid is chosen by: those most of them have. */
+const SHAPES = 6;
+
+/**
+ * The rows and columns that take `count` photos on one page with the most
+ * of it covered by them: each is tried as its photos would sit in it.
+ * `band`: what a caption takes of a cell's height.
+ */
+export function gridOfAll(
+  photos: readonly Pick<PrintPhoto, 'size'>[],
+  room: Size,
+  gap: { x: number; y: number },
+  band: number,
+  how: Pick<PrintSettings, 'fit' | 'rotate'>,
+): { rows: number; columns: number } {
+  const count = photos.length;
+  // The photos' shapes, nearly the same as one, with how many have each.
+  const shapes = new Map<number, number>();
+  for (const { size } of photos) {
+    const shape =
+      Math.round((size.width / Math.max(1, size.height)) * 20) / 20 || 0.05;
+    shapes.set(shape, (shapes.get(shape) ?? 0) + 1);
+  }
+  const most = [...shapes].sort(([, a], [, b]) => b - a).slice(0, SHAPES);
+  let best = { rows: count, columns: 1, covered: -1 };
+  for (let columns = 1; columns <= count; columns++) {
+    const rows = Math.ceil(count / columns);
+    const width = (room.width - gap.x * (columns - 1)) / columns;
+    const height = (room.height - gap.y * (rows - 1)) / rows - band;
+    if (width < 1) break;
+    if (height < 1) continue;
+    let covered = 0;
+    for (const [shape, many] of most) {
+      const { box } = placeInCell(
+        { x: 0, y: 0, width, height },
+        { width: shape * 1000, height: 1000 },
+        how,
+      );
+      covered += many * box.width * box.height;
+    }
+    // As much covered with fewer empty cells is the better of two.
+    const empty = rows * columns - count;
+    const value = covered * (1 - empty * 1e-6);
+    if (value > best.covered) best = { rows, columns, covered: value };
+  }
+  return { rows: best.rows, columns: best.columns };
+}
+
+/** A line of words `size` points large takes, in pixels. */
+const lineOf = (size: number, ppi: number) => (size / 72) * ppi * 1.5;
+
+/** The cells of a page, in its pixels, before anything is in them; `photos`: what a page for all of them is laid out by. */
+export function printCells(
+  settings: PrintSettings,
+  photos: readonly Pick<PrintPhoto, 'size'>[] = [],
+): Box[] {
   const { ppi } = printPageSize(settings);
   const px = (value: number) => value * INCH[settings.page.unit] * ppi;
   const left = px(settings.margins.left);
@@ -439,12 +566,22 @@ export function printCells(settings: PrintSettings): Box[] {
   const down = page.height - top - px(settings.margins.bottom);
   const gapX = px(settings.spacing.x);
   const gapY = px(settings.spacing.y);
-  const width = (across - gapX * (settings.columns - 1)) / settings.columns;
-  const height = (down - gapY * (settings.rows - 1)) / settings.rows;
+  const { rows, columns } =
+    settings.layout === 'all'
+      ? gridOfAll(
+          photos,
+          { width: across, height: down },
+          { x: gapX, y: gapY },
+          settings.caption ? lineOf(settings.caption.size, ppi) : 0,
+          settings,
+        )
+      : settings;
+  const width = (across - gapX * (columns - 1)) / columns;
+  const height = (down - gapY * (rows - 1)) / rows;
   if (width <= 0 || height <= 0) return [];
   const cells: Box[] = [];
-  for (let row = 0; row < settings.rows; row++) {
-    for (let column = 0; column < settings.columns; column++) {
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
       cells.push({
         x: left + column * (width + gapX),
         y: top + row * (height + gapY),
@@ -484,6 +621,18 @@ export function placeInCell(
     turned,
   };
 }
+
+/** A box on whole pixels: a picture made as large as it goes in as it is. */
+export const wholeBox = ({ x, y, width, height }: Box): Box => {
+  const left = Math.round(x);
+  const top = Math.round(y);
+  return {
+    x: left,
+    y: top,
+    width: Math.max(1, Math.round(x + width) - left),
+    height: Math.max(1, Math.round(y + height) - top),
+  };
+};
 
 /** A box of the page as a layer's placement (0–1 of the page), turned about its middle. */
 export function placementOf(box: Box, page: Size, turned = false) {
@@ -667,7 +816,7 @@ export function printPages(
   photos: readonly PrintPhoto[],
 ): PrintPage[] {
   const page = printPageSize(settings);
-  const cells = printCells(settings);
+  const cells = printCells(settings, photos);
   if (!photos.length || !cells.length) return [];
   const inches = INCH[settings.page.unit];
   const points = {
@@ -682,7 +831,7 @@ export function printPages(
     height:
       page.height - px(settings.margins.top) - px(settings.margins.bottom),
   };
-  const line = (size: number) => (size / 72) * page.ppi * 1.5;
+  const line = (size: number) => lineOf(size, page.ppi);
   const count = settings.repeat
     ? photos.length
     : Math.ceil(photos.length / cells.length);
@@ -699,7 +848,8 @@ export function printPages(
       if (!photo) break;
       const band = settings.caption ? line(settings.caption.size) : 0;
       const room = { ...cell, height: Math.max(1, cell.height - band) };
-      const { box, turned } = placeInCell(room, photo.size, settings);
+      const { box: loose, turned } = placeInCell(room, photo.size, settings);
+      const box = wholeBox(loose);
       steps.push({
         toolId: 'layer:image',
         values: {

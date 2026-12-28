@@ -176,7 +176,13 @@ scope.onmessage = ({ data }) => {
     }
     case 'open-made':
       void reply(data.id, () =>
-        openMade(data.photoId, photoFor(data.from), data.steps, data.known),
+        openMade(
+          data.photoId,
+          photoFor(data.from),
+          data.steps,
+          data.known,
+          data.how,
+        ),
       );
       break;
     case 'run': {

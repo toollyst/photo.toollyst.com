@@ -37,6 +37,7 @@ describe('a web gallery', () => {
       'photos/002.html',
       'photos/003.html',
       'style.css',
+      'gallery.js',
     ]);
     const index = page(pages, 'index.html');
     expect(index).toContain('<h1>Gallery</h1>');

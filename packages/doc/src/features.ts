@@ -1938,6 +1938,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'before-after',
+    name: 'Before and after',
+    description:
+      'A photo as it was opened and as it is now in one picture: beside each other, stacked, or parted by a line, with words on each.',
+    on: 'photos',
+    group: 'photos',
+    use: 'bar',
+  },
+  {
     id: 'slideshow',
     name: 'Slideshow',
     description:

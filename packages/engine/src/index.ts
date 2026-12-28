@@ -1165,6 +1165,7 @@ export type {
   DocumentReport,
   EdgesView,
   FrameKey,
+  MadeAs,
   MarkedView,
   MaskBytes,
   NestedBoard,

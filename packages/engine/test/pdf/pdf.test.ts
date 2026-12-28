@@ -736,6 +736,31 @@ describe('pdf file', () => {
     expect(text).toContain('/Count 1');
   });
 
+  it('says where a page with a bleed is cut, measured from the bottom as PDF does', async () => {
+    const blob = writePdf([
+      {
+        image: {
+          jpeg: new Uint8Array([255, 216, 255, 217]),
+          width: 1,
+          height: 1,
+        },
+        place: {
+          pageWidth: 118,
+          pageHeight: 70,
+          x: 0,
+          y: 0,
+          width: 118,
+          height: 70,
+          trim: { x: 9, y: 6, width: 100, height: 50 },
+        },
+      },
+    ]);
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text).toContain('/BleedBox [0 0 118 70]');
+    expect(text).toContain('/TrimBox [9 14 109 64]');
+  });
+
   it('keeps a page past 200 inches its true size, in a larger unit', async () => {
     // A 300-inch banner: 21,600 points, past the 14,400 a point-unit page holds.
     const blob = writePdf([

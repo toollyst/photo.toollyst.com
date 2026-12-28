@@ -42,6 +42,7 @@ import type {
   EngineConfig,
   FrameKey,
   KnownEdge,
+  MadeAs,
   MadeInfo,
   MaskBytes,
   OutputReport,
@@ -925,6 +926,7 @@ export const renderEngine = {
     from: string,
     steps: StepJob[],
     known?: KnownAnswers,
+    how?: MadeAs,
   ) =>
     ask<MadeInfo>((id) => ({
       type: 'open-made',
@@ -933,6 +935,7 @@ export const renderEngine = {
       from,
       steps,
       ...(known ? { known } : {}),
+      ...(how ? { how } : {}),
     })),
 
   /**

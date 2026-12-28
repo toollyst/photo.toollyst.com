@@ -39,6 +39,14 @@ export type SourceInfo = Size & {
 /** A photo opened of another's pixels: how large it is, and the steps that couldn't be drawn. */
 export type MadeInfo = Size & { failed: StepFailure[] };
 
+/** How the pixels are wanted. */
+export type MadeAs = {
+  /** Made this large where they are larger: a photo on a page takes no more than it shows. */
+  as?: Size;
+  /** From the copy a large photo is previewed on: soon, for a screen. */
+  quick?: boolean;
+};
+
 /** A board inside another, as a step on it carries it (`StepJob.nested`). */
 export type NestedBoard = { board: string; boardFrom?: 'below' };
 
@@ -445,6 +453,7 @@ export type WorkerRequest =
       from: string;
       steps: StepJob[];
       known?: KnownAnswers;
+      how?: MadeAs;
     }
   | {
       type: 'run';

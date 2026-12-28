@@ -8,7 +8,12 @@
 
 import { type Deflate, deflate } from '../../codecs/deflate';
 
-export type PdfImage = { jpeg: Uint8Array; width: number; height: number };
+export type PdfImage = {
+  /** Its bytes, or its file: many of them aren't all read at once. */
+  jpeg: Uint8Array | Blob;
+  width: number;
+  height: number;
+};
 
 /**
  * What makes a file PDF/X, the press-ready PDF: the press it was made for
@@ -50,6 +55,8 @@ export type PdfPlacement = {
   y: number;
   width: number;
   height: number;
+  /** What is left of the page once it is cut, from its top left: a bleed goes round it. */
+  trim?: { x: number; y: number; width: number; height: number };
 };
 
 const encoder = new TextEncoder();
@@ -148,9 +155,15 @@ function pdfxXmp(pdfx: PdfX) {
 
 const PRODUCER = 'Toollyst Photo';
 
+/** An object's stream: bytes, or a file handed on without being read. */
+export type PdfStream = Uint8Array | Blob;
+
+const lengthOf = (stream: PdfStream) =>
+  stream instanceof Blob ? stream.size : stream.length;
+
 /** A PDF file being written: objects by number, then the bytes. */
 export class PdfFile {
-  private readonly objects: (Uint8Array[] | undefined)[] = [];
+  private readonly objects: (PdfStream[] | undefined)[] = [];
   private count = 0;
   private rgbProfile = 0;
   /** A page counts in a unit larger than a point (PDF 1.6). */
@@ -232,11 +245,11 @@ export class PdfFile {
    * Object `id`: a dictionary of `entries` (without `<<` `>>`), with
    * `stream` after it (its /Length added) when there is one.
    */
-  set(id: number, entries: string, stream?: Uint8Array) {
+  set(id: number, entries: string, stream?: PdfStream) {
     const head = stream
-      ? `<< ${entries} /Length ${stream.length} >>`
+      ? `<< ${entries} /Length ${lengthOf(stream)} >>`
       : `<< ${entries} >>`;
-    const parts: Uint8Array[] = [encoder.encode(`${id} 0 obj\n${head}\n`)];
+    const parts: PdfStream[] = [encoder.encode(`${id} 0 obj\n${head}\n`)];
     if (stream) {
       parts.push(encoder.encode('stream\n'), stream);
       parts.push(encoder.encode('\nendstream\n'));
@@ -246,7 +259,7 @@ export class PdfFile {
   }
 
   /** A new object (see `set`); its number. */
-  add(entries: string, stream?: Uint8Array): number {
+  add(entries: string, stream?: PdfStream): number {
     const id = this.reserve();
     this.set(id, entries, stream);
     return id;
@@ -259,12 +272,12 @@ export class PdfFile {
 
   /** The file, `root` its catalog. Every reserved object must be set. */
   blob(root: number): Blob {
-    const parts: Uint8Array[] = [];
+    const parts: PdfStream[] = [];
     const offsets: number[] = [];
     let length = 0;
-    const push = (bytes: Uint8Array) => {
+    const push = (bytes: PdfStream) => {
       parts.push(bytes);
-      length += bytes.length;
+      length += lengthOf(bytes);
     };
     const pdfx = this.pdfx;
     const info = pdfx
@@ -367,7 +380,7 @@ export type PdfImageData = {
   height: number;
   filter: 'DCTDecode' | 'FlateDecode';
   colorSpace: 'DeviceRGB' | 'DeviceGray' | 'DeviceCMYK';
-  bytes: Uint8Array;
+  bytes: PdfStream;
   /** An image (DeviceGray) of its alpha. */
   smask?: number;
 };
@@ -483,8 +496,14 @@ export function writePdf(
         `q ${u(place.width)} 0 0 ${u(place.height)} ${u(place.x)} ${u(place.y)} cm /Im Do Q`,
       ),
     );
+    const { trim } = place;
+    const bottom = trim && place.pageHeight - trim.y - trim.height;
+    const boxes =
+      trim && bottom !== undefined
+        ? ` /BleedBox [0 0 ${u(place.pageWidth)} ${u(place.pageHeight)}] /TrimBox [${u(trim.x)} ${u(bottom)} ${u(trim.x + trim.width)} ${u(bottom + trim.height)}]`
+        : '';
     return file.add(
-      `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${u(place.pageWidth)} ${u(place.pageHeight)}]${entry} /Resources << /XObject << /Im ${imageId} 0 R >> >> /Contents ${content} 0 R`,
+      `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${u(place.pageWidth)} ${u(place.pageHeight)}]${boxes}${entry} /Resources << /XObject << /Im ${imageId} 0 R >> >> /Contents ${content} 0 R`,
     );
   });
   return file.blob(pdfCatalog(file, pagesId, pageIds));

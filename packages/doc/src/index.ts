@@ -216,6 +216,13 @@ export {
   stepAssets,
 } from './bake';
 export {
+  type BeforeAfterPage,
+  type BeforeAfterSettings,
+  beforeAfterPage,
+  DEFAULT_BEFORE_AFTER,
+  normalizeBeforeAfter,
+} from './before-after';
+export {
   type Bending,
   type BendKind,
   bend,
@@ -253,11 +260,13 @@ export {
   BOOK_SIZES,
   type BookCover,
   type BookLayout,
+  type BookPage,
   type BookSettings,
   type BookSize,
   type BookText,
   bookPages,
   DEFAULT_BOOK,
+  isCutNear,
   normalizeBookSettings,
 } from './book';
 export { hasBlankBottom, holdsPhotos, isOneColor } from './bottom';
@@ -1228,10 +1237,14 @@ export { type PictureOn, pictureOn } from './picture-on';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,
+  gridOfAll,
   LEAST_TRACKING,
   LEAST_TYPE_SIZE,
   MOST_TRACKING,
   normalizePrintSettings,
+  onPaper,
+  PAPERS,
+  type PaperName,
   PRINT_TEMPLATES,
   type PrintCell,
   type PrintPage,

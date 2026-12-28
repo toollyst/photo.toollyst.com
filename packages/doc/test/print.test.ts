@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_PRINT,
+  gridOfAll,
   normalizePrintSettings,
+  onPaper,
+  PAPERS,
   PRINT_TEMPLATES,
   type PrintPhoto,
   type PrintSettings,
@@ -270,5 +273,94 @@ describe('normalizePrintSettings', () => {
     expect(made.border).toEqual({ width: 3, color: '#000000' });
     expect(made.plate?.anchor).toBe('bottom');
     expect(normalizePrintSettings({ border: null }, made).border).toBeNull();
+  });
+});
+
+describe('a contact sheet', () => {
+  const sizes = [
+    { width: 6000, height: 4000 },
+    { width: 4000, height: 6000 },
+    { width: 3000, height: 3000 },
+    { width: 9000, height: 2000 },
+  ];
+
+  it('takes every photo on one page, none over another or off the paper', () => {
+    for (const paper of ['A4', '4×6', 'Tabloid'] as const) {
+      for (const count of [1, 2, 3, 7, 24, 100, 200]) {
+        const photos = Array.from({ length: count }, (_, i) => ({
+          id: `p${i}`,
+          size: sizes[count % 3 ? i % 4 : 0],
+          facts: {
+            name: `p${i}`,
+            width: 1,
+            height: 1,
+            today: '2026-12-28',
+          },
+        }));
+        const settings = normalizePrintSettings({
+          page: PAPERS[paper],
+          layout: 'all',
+          ppi: 200,
+          margins: { top: 5, right: 5, bottom: 5, left: 5 },
+          spacing: { x: 1, y: 1 },
+          ...(paper === 'A4'
+            ? {}
+            : {
+                margins: { top: 0.2, right: 0.2, bottom: 0.2, left: 0.2 },
+                spacing: { x: 0.03, y: 0.03 },
+              }),
+        });
+        const pages = printPages(settings, photos);
+        expect(pages, `${count} on ${paper}`).toHaveLength(1);
+        const [page] = pages;
+        expect(page.slots).toHaveLength(count);
+        const inside = 0.19 * 200;
+        for (const [i, a] of page.slots.entries()) {
+          expect(a.x).toBeGreaterThanOrEqual(inside - 1);
+          expect(a.x + a.width).toBeLessThanOrEqual(page.width - inside + 1);
+          expect(a.y + a.height).toBeLessThanOrEqual(page.height - inside + 1);
+          expect(Math.min(a.width, a.height)).toBeGreaterThan(5);
+          for (const b of page.slots.slice(i + 1)) {
+            const apart =
+              a.x + a.width <= b.x ||
+              b.x + b.width <= a.x ||
+              a.y + a.height <= b.y ||
+              b.y + b.height <= a.y;
+            expect(apart).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('chooses the rows and columns that show the photos largest', () => {
+    const wide = Array.from({ length: 6 }, () => ({ size: sizes[0] }));
+    const how = { fit: 'fit', rotate: false } as const;
+    // Six 3:2 photos on an upright page: two across, three down.
+    expect(
+      gridOfAll(wide, { width: 800, height: 1100 }, { x: 10, y: 10 }, 0, how),
+    ).toEqual({ rows: 3, columns: 2 });
+    // On a very wide one, all in a row.
+    expect(
+      gridOfAll(wide, { width: 9000, height: 900 }, { x: 10, y: 10 }, 0, how),
+    ).toEqual({ rows: 1, columns: 6 });
+  });
+});
+
+describe('another paper', () => {
+  it('keeps lengths as they were, and fits cells of their own in it', () => {
+    const letter = normalizePrintSettings({
+      layout: 'cells',
+      cells: [{ x: 0, y: 0, width: 7.5, height: 5 }],
+    });
+    const a4 = onPaper(letter, PAPERS.A4);
+    expect(a4.page).toEqual(PAPERS.A4);
+    expect(a4.margins.left).toBeCloseTo(12.7, 3);
+    const [cell] = printCells(a4);
+    const page = printPageSize(a4);
+    expect(cell.x + cell.width).toBeLessThanOrEqual(page.width);
+    expect(cell.width / cell.height).toBeCloseTo(1.5, 2);
+    // As wide as the room between the margins.
+    expect(cell.width / page.width).toBeCloseTo((210 - 25.4) / 210, 2);
   });
 });

@@ -4,6 +4,7 @@ import {
   BOOK_LAYOUTS,
   bookPages,
   DEFAULT_BOOK,
+  isCutNear,
   normalizeBookSettings,
   type PrintPhoto,
 } from '../src';
@@ -250,5 +251,87 @@ describe('a book’s spreads, words and backdrop', () => {
     expect(DEFAULT_BOOK.texts).toEqual([]);
     expect(normalizeBookSettings({}).backdrop).toBeNull();
     expect(BOOK_LAYOUTS.some((layout) => layout.name === 'spread')).toBe(true);
+  });
+});
+
+describe('a book for a printer', () => {
+  it('is larger by its bleed, says where it is cut, and keeps its words off the cut', () => {
+    const settings = normalizeBookSettings({
+      size: { width: 200, height: 150, unit: 'mm' },
+      ppi: 254,
+      margin: 12,
+      bleed: 3,
+      safe: 5,
+      layouts: ['full', 'one'],
+    });
+    const [full, one] = bookPages(settings, photos(2));
+    // 206 × 156 mm at 10 pixels a millimeter.
+    expect(full).toMatchObject({ width: 2060, height: 1560 });
+    const mm = 72 / 25.4;
+    expect(full.trim?.x).toBeCloseTo(3 * mm, 6);
+    expect(full.trim?.width).toBeCloseTo(200 * mm, 6);
+    expect(full.points.width).toBeCloseTo(206 * mm, 6);
+    // Out to the paper's edge; the other inside its margins from the cut.
+    expect(full.slots[0]).toMatchObject({ x: 0, y: 0, width: 2060 });
+    expect(one.slots[0].x).toBe(150);
+    expect(isCutNear(settings, one)).toBe(false);
+    // Page numbers in a margin that is nothing but what may be cut.
+    const near = normalizeBookSettings({ margin: 4 }, settings);
+    expect(isCutNear(near, bookPages(near, photos(2))[1])).toBe(true);
+  });
+
+  it('keeps its lengths as they were in another unit', () => {
+    const settings = normalizeBookSettings({
+      size: { width: 200, height: 200, unit: 'mm' },
+    });
+    expect(settings.margin).toBeCloseTo(12.7, 5);
+    expect(settings.safe).toBeCloseTo(6.35, 5);
+  });
+
+  it('gives more margin where it is bound: left on page 1, right on page 2', () => {
+    const settings = normalizeBookSettings({
+      size: { width: 10, height: 10, unit: 'in' },
+      ppi: 100,
+      margin: 1,
+      binding: 0.5,
+      layouts: ['one'],
+      fit: 'fill',
+      cover: { title: '' },
+    });
+    const pages = bookPages(settings, photos(3));
+    expect(pages[1].slots[0]).toMatchObject({ x: 150, width: 750 });
+    expect(pages[2].slots[0]).toMatchObject({ x: 100, width: 750 });
+  });
+
+  it('takes a layout chosen for one opening, every photo still once', () => {
+    const settings = normalizeBookSettings({
+      layouts: ['one'],
+      chosen: { 1: 'three', 2: 'spread', 9: 'nothing like it' },
+    });
+    expect(settings.chosen).toEqual({ 1: 'three', 2: 'spread' });
+    const pages = bookPages(settings, photos(7));
+    expect(
+      pages.map(({ opening, slots }) => [opening, slots.map((s) => s.photo)]),
+    ).toEqual([
+      [0, [0]],
+      [1, [1, 2, 3]],
+      [2, [4]],
+      [2, [4]],
+      [3, [5]],
+      [4, [6]],
+    ]);
+  });
+
+  it('meets at the fold: the two halves of a spread are one photo', () => {
+    const settings = normalizeBookSettings({
+      size: { width: 10, height: 8, unit: 'in' },
+      ppi: 100,
+      bleed: 0.25,
+      layouts: ['spread'],
+    });
+    const [left, right] = bookPages(settings, photos(1));
+    // The photo from the left page's outer edge to the right page's: 20.5 in.
+    expect(left.slots[0]).toMatchObject({ x: 0, width: 2050 });
+    expect(right.slots[0]).toMatchObject({ x: -1000, width: 2050 });
   });
 });
