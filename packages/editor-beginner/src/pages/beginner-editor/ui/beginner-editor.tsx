@@ -57,6 +57,7 @@ import { ExportButton } from '../../../widgets/export-sheet';
 import {
   PhotoStrip,
   StripButton,
+  TogetherPill,
   useStripShown,
 } from '../../../widgets/photo-strip';
 import { TopBar } from '../../../widgets/top-bar';
@@ -272,6 +273,7 @@ export function BeginnerEditor({
                     ),
               )}
             >
+              <TogetherPill />
               <FindingPill photoId={photoId} />
               <LongLayerPill photoId={photoId} />
               <LookSaid photo={photo} />

@@ -120,12 +120,13 @@ export const FEATURE_STATE = {
   'capture-time': 'screen',
   people: 'screen',
 
-  'sky-replacement': 'S-33',
+  // One photo's edits, or a preset, put on many: on Home and from the photo's own ⋯.
+  'copy-to-all': 'screen',
+  'sync-settings': 'screen',
+  'auto-sync': 'screen',
+  'develop-presets': 'screen',
 
-  'copy-to-all': 'S-43',
-  'sync-settings': 'S-43',
-  'auto-sync': 'S-43',
-  'develop-presets': 'S-43',
+  'sky-replacement': 'S-33',
 
   actions: 'S-44',
 

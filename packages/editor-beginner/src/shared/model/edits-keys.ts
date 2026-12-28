@@ -1,0 +1,11 @@
+import { type KeyCommand, msg } from '@photo/editor';
+
+/** The photo's edits copied, and put on photos: as on Home. */
+export const EDITS_KEYS = {
+  copy: { id: 'edits.copy', what: msg('Copy edits'), keys: ['shift+mod+c'] },
+  paste: {
+    id: 'edits.paste',
+    what: msg('Paste edits…'),
+    keys: ['shift+mod+v'],
+  },
+} as const satisfies Record<string, KeyCommand>;

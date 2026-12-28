@@ -2,7 +2,9 @@
 
 import { COLOR_LABELS, isSmart } from '@photo/doc';
 import {
+  askPaste,
   cn,
+  copyEdits,
   useCollectionsStore,
   useKeyLabels,
   useStacksStore,
@@ -104,6 +106,15 @@ export function PhotoMenuItems({
       {kind === 'context' ? (
         <Item onClick={() => pickAll(ids)}>{t('Select')}</Item>
       ) : null}
+      <Separator />
+      {ids.length === 1 ? (
+        <Item onClick={() => void copyEdits(ids[0])}>
+          {line(t('Copy edits'), LIBRARY_KEYS.copy.id)}
+        </Item>
+      ) : null}
+      <Item onClick={() => askPaste(ids)}>
+        {line(t('Paste edits…'), LIBRARY_KEYS.paste.id)}
+      </Item>
       <Separator />
       <Sub>
         <SubTrigger>{t('Stars')}</SubTrigger>

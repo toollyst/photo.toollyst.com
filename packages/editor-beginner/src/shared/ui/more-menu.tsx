@@ -36,6 +36,7 @@ import {
   AlignStartVerticalIcon,
   ArrowDownIcon,
   ArrowUpIcon,
+  CheckIcon,
   CopyIcon,
   EllipsisIcon,
   Trash2Icon,
@@ -66,20 +67,24 @@ const align = (photo: Photo, step: Step, how: Alignment) =>
   );
 
 /** A row of the phone's sheet: a whole line for a finger. */
-function SheetRow({
+export function SheetRow({
   icon,
   label,
   destructive,
+  pressed,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
   destructive?: boolean;
+  /** Something on or off. */
+  pressed?: boolean;
   onClick: () => void;
 }) {
   return (
     <Button
       variant="ghost"
+      aria-pressed={pressed}
       onClick={onClick}
       className={cn(
         'h-12 w-full justify-start gap-3 rounded-(--radius-sheet-row) px-3 text-sm font-normal whitespace-nowrap',
@@ -88,6 +93,7 @@ function SheetRow({
     >
       {icon}
       {label}
+      {pressed ? <CheckIcon className="ml-auto" /> : null}
     </Button>
   );
 }

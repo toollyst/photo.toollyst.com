@@ -45,6 +45,8 @@ export const LIBRARY_KEYS = {
   larger: key('larger', msg('Larger photos'), '='),
   list: key('list', msg('Collections and keywords'), 'b'),
   info: key('info', msg('Information'), 'i'),
+  copy: key('copy', msg('Copy edits'), 'shift+mod+c'),
+  paste: key('paste', msg('Paste edits…'), 'shift+mod+v'),
   remove: key('remove', msg('Remove'), 'backspace', 'delete'),
 } as const;
 

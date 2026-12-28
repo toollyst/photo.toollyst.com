@@ -2,6 +2,7 @@
 
 import { LIBRARY_SORTS, type LibraryFacets, startsDown } from '@photo/doc';
 import {
+  askPaste,
   cn,
   PhoneSheet,
   useCollectionsStore,
@@ -29,6 +30,7 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
+  ClipboardPasteIcon,
   EllipsisIcon,
   FlagIcon,
   FlagOffIcon,
@@ -369,6 +371,14 @@ function PickedBar({ ids }: { ids: readonly string[] }) {
           className={TOUCH}
         />
       </ButtonGroup>
+      <IconButton
+        label={t('Paste edits…')}
+        shortcut={keyOf(LIBRARY_KEYS.paste.id)}
+        icon={<ClipboardPasteIcon />}
+        onClick={() => askPaste(ids)}
+        // Where there is less room, in the menu.
+        className={cn('max-lg:hidden', TOUCH)}
+      />
       <IconButton
         label={t('Look closer')}
         shortcut={keyOf(LIBRARY_KEYS.look.id)}

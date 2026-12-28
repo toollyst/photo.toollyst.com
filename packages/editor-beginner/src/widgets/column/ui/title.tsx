@@ -29,6 +29,7 @@ import {
 } from '../../../shared/model/looking';
 import { useOpenedView } from '../../../shared/model/opened-view';
 import { MoreMenu } from '../../../shared/ui/more-menu';
+import { PhotoMore } from '../../../shared/ui/photo-more';
 
 /** What a target is called. */
 function useNameOf(photo: Photo) {
@@ -210,7 +211,9 @@ export function Title({
         <span className="flex size-[34px] shrink-0 pointer-coarse:size-11">
           {step || target.kind === 'many' ? (
             <MoreMenu photo={photo} step={step} />
-          ) : null}
+          ) : target.kind === 'area' ? null : (
+            <PhotoMore photoId={photo.id} />
+          )}
         </span>
       )}
       {end}

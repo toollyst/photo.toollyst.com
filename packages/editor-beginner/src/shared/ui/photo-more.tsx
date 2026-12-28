@@ -1,0 +1,157 @@
+'use client';
+
+import {
+  askPaste,
+  changeTogether,
+  copyEdits,
+  type KeyCommand,
+  PhoneSheet,
+  useIsPhone,
+  useKeyLabels,
+  usePhotoStore,
+  useT,
+  useTogether,
+} from '@photo/editor';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@photo/ui/components/dropdown-menu';
+import {
+  ClipboardPasteIcon,
+  CopyIcon,
+  EllipsisIcon,
+  ImagesIcon,
+  Link2Icon,
+} from 'lucide-react';
+import { useState } from 'react';
+
+import { EDITS_KEYS } from '../model/edits-keys';
+import { BarTile } from './glass';
+import { SheetRow } from './more-menu';
+
+/**
+ * The ⋯ of the photo itself, nothing on it selected: its edits copied, put
+ * on it or on the others that are open, and whether what is done to one is
+ * done to all. On a phone, in a sheet.
+ */
+export function PhotoMore({ photoId }: { photoId: string }) {
+  const t = useT();
+  const keyOf = useKeyLabels();
+  const phone = useIsPhone();
+  const tabs = usePhotoStore((s) => s.tabs);
+  const together = useTogether();
+  const [open, setOpen] = useState(false);
+  const others = tabs.filter((id) => id !== photoId);
+  const actions: {
+    label: string;
+    icon: typeof CopyIcon;
+    command?: KeyCommand;
+    run: () => void;
+  }[] = [
+    {
+      label: t('Copy edits'),
+      icon: CopyIcon,
+      command: EDITS_KEYS.copy,
+      run: () => void copyEdits(photoId),
+    },
+    {
+      label: t('Paste edits…'),
+      icon: ClipboardPasteIcon,
+      command: EDITS_KEYS.paste,
+      run: () => askPaste([photoId]),
+    },
+    ...(others.length
+      ? [
+          {
+            label: t('Paste its edits on the others…'),
+            icon: ImagesIcon,
+            run: () =>
+              void copyEdits(photoId, true).then(
+                (copied) => copied && askPaste(others),
+              ),
+          },
+        ]
+      : []),
+  ];
+  const all = t('Change all open photos together');
+  if (phone) {
+    return (
+      <>
+        <BarTile
+          label={t('More')}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          icon={<EllipsisIcon className="size-4" />}
+          className="pointer-coarse:size-11"
+        />
+        <PhoneSheet title={t('More')} open={open} onOpenChange={setOpen}>
+          {actions.map(({ label, icon: Icon, run }) => (
+            <SheetRow
+              key={label}
+              icon={<Icon />}
+              label={label}
+              onClick={() => {
+                setOpen(false);
+                run();
+              }}
+            />
+          ))}
+          {others.length ? (
+            <SheetRow
+              icon={<Link2Icon />}
+              label={all}
+              pressed={together}
+              onClick={() => {
+                setOpen(false);
+                changeTogether(!together);
+              }}
+            />
+          ) : null}
+        </PhoneSheet>
+      </>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <BarTile
+            label={t('More')}
+            icon={<EllipsisIcon className="size-4" />}
+            className="pointer-coarse:size-11"
+          />
+        }
+      />
+      <DropdownMenuContent align="end" className="w-max min-w-56">
+        {actions.map(({ label, icon: Icon, command, run }) => (
+          <DropdownMenuItem key={label} onClick={run}>
+            <Icon />
+            {label}
+            {command ? (
+              <DropdownMenuShortcut className="pl-4 pointer-coarse:hidden">
+                {keyOf(command.id)}
+              </DropdownMenuShortcut>
+            ) : null}
+          </DropdownMenuItem>
+        ))}
+        {others.length ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={together}
+              onCheckedChange={changeTogether}
+            >
+              <Link2Icon />
+              {all}
+            </DropdownMenuCheckboxItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

@@ -2,7 +2,9 @@
 
 import {
   AREA_KEYS,
+  askPaste,
   behindModal,
+  copyEdits,
   dropPieces,
   finishPieces,
   heldTool,
@@ -33,6 +35,7 @@ import { pointsGone } from '../../../shared/lib/lent-hand';
 import { isOnArea } from '../../../shared/model/area-work';
 import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
+import { EDITS_KEYS } from '../../../shared/model/edits-keys';
 import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
 
 /** What the keys for what is selected of the photo run, by their command. */
@@ -111,7 +114,18 @@ export function useEditorKeys(photoId: string) {
         return;
       }
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
-      const feature = AREA_FEATURES.get(keyCommand(event) ?? '');
+      const command = keyCommand(event);
+      if (command === EDITS_KEYS.copy.id && !behindModal()) {
+        event.preventDefault();
+        void copyEdits(photoId);
+        return;
+      }
+      if (command === EDITS_KEYS.paste.id && !behindModal()) {
+        event.preventDefault();
+        askPaste([photoId]);
+        return;
+      }
+      const feature = AREA_FEATURES.get(command ?? '');
       if (feature && !behindModal()) {
         event.preventDefault();
         // The app's menu asks for all of it the same way, by the same key.

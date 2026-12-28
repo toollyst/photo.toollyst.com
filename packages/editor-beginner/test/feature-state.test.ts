@@ -58,6 +58,10 @@ describe('which features the editor offers', () => {
       'metadata-presets',
       'capture-time',
       'people',
+      'copy-to-all',
+      'sync-settings',
+      'auto-sync',
+      'develop-presets',
     ]);
   });
 

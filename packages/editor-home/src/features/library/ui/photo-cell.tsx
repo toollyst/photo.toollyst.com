@@ -4,6 +4,7 @@ import {
   cn,
   formatBytes,
   useKeyLabels,
+  useRedrawn,
   useT,
   useWorkThumb,
   whenText,
@@ -128,6 +129,7 @@ export const PhotoCell = memo(function PhotoCell({
   const picking = useLibrary((s) => s.picked.size > 0);
   const isAt = useLibrary((s) => (s.at ?? s.first) === id);
   const busy = useOpening((s) => s.id === id);
+  const isRedrawn = useRedrawn((s) => s.ids.has(id));
   const { held, handlers } = useFingerHold(id);
 
   const when = whenText(photo.updatedAt, t);
@@ -216,6 +218,13 @@ export const PhotoCell = memo(function PhotoCell({
           />
         ) : null}
         <Marks info={info} />
+        {isRedrawn && !busy ? (
+          // Its edits are on it; the picture of them is on its way.
+          <Spinner
+            data-redrawn
+            className="absolute right-1.5 bottom-1.5 size-4 rounded-full bg-black/55 p-0.5 text-white"
+          />
+        ) : null}
         {busy ? (
           <span className="absolute inset-0 grid place-items-center bg-black/40 text-white">
             <Spinner className="size-5" />

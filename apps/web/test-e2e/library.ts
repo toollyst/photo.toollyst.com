@@ -154,6 +154,8 @@ export type Drawn = {
   height: number;
   /** All of it of one colour. */
   color?: string;
+  /** A red block in it, this far from its left, 0–1. */
+  red?: number;
 };
 
 /**
@@ -166,7 +168,7 @@ export async function importDrawn(page: Page, photos: readonly Drawn[]) {
   await page.evaluate(async (photos) => {
     const root = await navigator.storage.getDirectory();
     const mine = await root.getDirectoryHandle('mine', { create: true });
-    for (const [i, { name, width, height, color }] of photos.entries()) {
+    for (const [i, { name, width, height, color, red }] of photos.entries()) {
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('no canvas');
@@ -189,6 +191,10 @@ export async function importDrawn(page: Page, photos: readonly Drawn[]) {
       context.fillRect(width / 2 - 20, height / 2 - 20, 40, 40);
       context.fillStyle = 'white';
       context.fillRect(width / 2, height / 2, 1, 1);
+      if (red !== undefined) {
+        context.fillStyle = 'rgb(160 40 40)';
+        context.fillRect(width * red, height * 0.3, width * 0.2, height * 0.4);
+      }
       const type = name.endsWith('.png') ? 'image/png' : 'image/jpeg';
       const blob = await canvas.convertToBlob({ type, quality: 0.92 });
       const file = await mine.getFileHandle(name, { create: true });

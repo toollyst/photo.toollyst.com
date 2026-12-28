@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  changeTogether,
   closePhoto,
   cn,
   photoThumbUrl,
   switchPhoto,
   usePhotoStore,
   useT,
+  useTogether,
 } from '@photo/editor';
 import { Image } from '@photo/editor/host';
 import { Button } from '@photo/ui/components/button';
@@ -16,7 +18,7 @@ import {
   PopoverTrigger,
 } from '@photo/ui/components/popover';
 import { IconButton } from '@photo/ui-fields';
-import { ChevronDownIcon, XIcon } from 'lucide-react';
+import { ChevronDownIcon, Link2Icon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { fading, useAside } from '../../../shared/lib/use-aside';
@@ -124,6 +126,7 @@ export function PhotoStrip({
   className?: string;
 }) {
   const t = useT();
+  const together = useTogether();
   const bar = useRef<HTMLElement>(null);
   const aside = useAside(bar);
   return (
@@ -139,6 +142,17 @@ export function PhotoStrip({
       )}
     >
       <Thumbs photoId={photoId} />
+      <IconButton
+        label={t('Change all open photos together')}
+        aria-pressed={together}
+        onClick={() => changeTogether(!together)}
+        icon={<Link2Icon className="size-4" />}
+        className={cn(
+          'pointer-coarse:size-11',
+          together &&
+            'bg-brand text-brand-foreground hover:bg-brand/90 hover:text-brand-foreground',
+        )}
+      />
       <IconButton
         label={t('Hide the open photos')}
         onClick={() => foldStrip(true)}

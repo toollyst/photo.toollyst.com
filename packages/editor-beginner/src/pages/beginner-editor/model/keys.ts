@@ -12,6 +12,7 @@ import { CROP_KEYS } from '../../../features/crop-tool';
 import { RETOUCH_KEYS } from '../../../features/retouch-tools';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
+import { EDITS_KEYS } from '../../../shared/model/edits-keys';
 import { DOCK_KEYS } from '../../../widgets/dock';
 
 /**
@@ -33,6 +34,10 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       ...Object.values(COMPARE_KEYS),
       COLUMN_KEY,
     ],
+  },
+  {
+    name: msg('Photo'),
+    keys: Object.values(EDITS_KEYS),
   },
   {
     name: msg('Selection'),

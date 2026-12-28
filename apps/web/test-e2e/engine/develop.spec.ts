@@ -242,11 +242,12 @@ test('a RAW’s light goes to a JPEG and back, its camera data staying', async (
     contrast: 20,
     exposure: -20,
   });
-  // Its own picture still, only with more contrast.
+  // Its own picture still, a stop darker: not the RAW's camera data.
   const [now] = await colorsAt(page, [[0.8, 0.8]], other);
-  expect(
-    now.map((v, i) => Math.sign(v - 128) * Math.sign(before[0][i] - 128)),
-  ).not.toContain(-1);
+  for (const [i, v] of now.entries()) {
+    expect(v).toBeLessThan(before[0][i]);
+    expect(v).toBeGreaterThan(0);
+  }
   await call(page, 'copy_to_all_photos', { photoId: other });
   expect(await valuesOf(page, 'layer:raw', raw)).toMatchObject({
     exposure: -1,

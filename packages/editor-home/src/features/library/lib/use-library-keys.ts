@@ -1,4 +1,6 @@
 import {
+  askPaste,
+  copyEdits,
   handleSelectAllOnHome,
   isTypingTarget,
   keyCommand,
@@ -135,6 +137,15 @@ export function useLibraryKeys(
           return true;
         case LIBRARY_KEYS.expand.id:
           void expandPicked(ids);
+          return true;
+        case LIBRARY_KEYS.copy.id: {
+          // Of the photo the keys are on, with others picked too.
+          const { at } = useLibrary.getState();
+          void copyEdits(at && ids.includes(at) ? at : ids[0]);
+          return true;
+        }
+        case LIBRARY_KEYS.paste.id:
+          askPaste(ids);
           return true;
         case LIBRARY_KEYS.remove.id:
           removeHere(ids, useStacksStore.getState().stacks ?? []);
