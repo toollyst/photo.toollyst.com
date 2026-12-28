@@ -197,3 +197,113 @@ test('importing 24 MP photos: how many a second, and whether Home stays quick', 
     ),
   });
 });
+
+test('beside 5,000 photos: gone to, said of, and 10,000 faces', async ({
+  page,
+}) => {
+  test.setTimeout(400_000);
+  await page.goto('/');
+  await keepLibrary(page, COUNT);
+  await page.evaluate(async (count) => {
+    // Two faces a photo, of 400 people no one has named, each a little off.
+    const people = Array.from({ length: 400 }, () =>
+      Array.from({ length: 128 }, () => Math.random() - 0.5),
+    );
+    const faces: Record<string, unknown[]> = {};
+    const scanned: Record<string, number> = {};
+    for (let i = 0; i < count; i++) {
+      const id = `kept-${String(i).padStart(5, '0')}`;
+      scanned[id] = 1;
+      faces[id] = [0, 1].map((k) => {
+        const own = people[(i * 7 + k * 131) % 400].map(
+          (value) => value + (Math.random() - 0.5) * 0.3,
+        );
+        const long = Math.hypot(...own);
+        return {
+          id: `${id}-${k}`,
+          box: { x: 0.1 + k * 0.4, y: 0.2, width: 0.2, height: 0.3 },
+          vector: own.map((value) => Math.round((value / long) * 1e4) / 1e4),
+        };
+      });
+    }
+    const root = await navigator.storage.getDirectory();
+    const library = await root.getDirectoryHandle('library', { create: true });
+    const file = await library.getFileHandle('people.json', { create: true });
+    const writable = await file.createWritable();
+    await writable.write(JSON.stringify({ people: [], faces, scanned }));
+    await writable.close();
+  }, COUNT);
+  await opened(page);
+  await page.waitForTimeout(3500);
+  await page.keyboard.press('b');
+  await page.locator('nav [data-go][title="paris"]').waitFor();
+
+  const gone = await page.evaluate(async () => {
+    const times: Record<string, number[]> = {};
+    for (let round = 0; round < 3; round++) {
+      for (const name of ['paris', 'trip', 'All photos']) {
+        const from = performance.now();
+        document
+          .querySelector<HTMLElement>(`nav [data-go][title="${name}"]`)
+          ?.click();
+        await new Promise((done) =>
+          requestAnimationFrame(() => setTimeout(done, 0)),
+        );
+        times[name] = [
+          ...(times[name] ?? []),
+          Math.round(performance.now() - from),
+        ];
+      }
+    }
+    return times;
+  });
+  told('gone to, ms', gone);
+
+  /** How long a key's work holds the window. */
+  const held = async (act: () => Promise<unknown>) => {
+    await page.evaluate(() => {
+      const long: number[] = [];
+      Object.assign(window, { long });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          long.push(Math.round(entry.duration));
+      }).observe({ entryTypes: ['longtask'] });
+    });
+    const from = Date.now();
+    await act();
+    return {
+      took: Date.now() - from,
+      long: await page.evaluate(() => (window as unknown as { long: [] }).long),
+    };
+  };
+  await page.keyboard.press('i');
+  await page.locator('[data-photo-press]').first().focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  const field = page.getByRole('combobox', { name: 'Keywords' });
+  told(
+    'a keyword typed with all 5,000 chosen',
+    await held(async () => {
+      await field.fill('se');
+      await field.press('a');
+      await page.waitForTimeout(300);
+    }),
+  );
+  told(
+    'and put on them',
+    await held(async () => {
+      await field.press('Enter');
+      await page
+        .getByRole('list', { name: 'Keywords' })
+        .getByText('sea')
+        .waitFor();
+    }),
+  );
+  await page.waitForTimeout(20_000);
+  told(
+    '10,000 faces grouped',
+    await held(async () => {
+      await page.getByRole('button', { name: 'Name the faces' }).click();
+      await page.getByText('Who are they?').waitFor({ timeout: 60_000 });
+    }),
+  );
+});

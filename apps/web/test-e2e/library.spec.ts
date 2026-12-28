@@ -7,29 +7,12 @@ import {
   test,
   ui,
 } from './fixtures';
-import { infoOf, keepLibrary, libraryOf } from './library';
+import { infoOf, libraryOf, withLibrary } from './library';
 
 /*
  * Home's photos (docs/build/items/S-40.md): the rows, finding, ordering and
  * sizing them, picking many and what is done to them.
  */
-
-/** Home with `count` photos kept, scrolled to them. */
-async function withLibrary(page: Page, count: number) {
-  await page.goto('/');
-  await keepLibrary(page, count);
-  await page.reload();
-  const library = libraryOf(page);
-  await expect(library.cells.first()).toBeVisible();
-  await page.evaluate(() => {
-    const home = document.querySelector('.home-scroll');
-    const bar = document.querySelector('.home-scroll h2');
-    if (home && bar) {
-      home.scrollTop += bar.getBoundingClientRect().top - 20;
-    }
-  });
-  return library;
-}
 
 /** The names on the page, in the order a reader goes through them. */
 const names = (page: Page) =>

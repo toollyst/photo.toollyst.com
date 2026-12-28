@@ -1,6 +1,7 @@
 import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
+import { standInRecognition } from '../faces';
 import { expect, stubFaceModel, test } from '../fixtures';
 import { call, keepModels, newCanvas, start } from './agent';
 
@@ -13,46 +14,6 @@ import { call, keepModels, newCanvas, start } from './agent';
  * in the middle, and a face's vector is the mean color of the square it is
  * set in, so photos of one color are one person.
  */
-
-/** ONNX Runtime Web with the face recognition model: a face's mean color as its vector. */
-async function standInRecognition(page: Page) {
-  await page
-    .context()
-    .route('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: `
-export const env = { wasm: {} };
-export class Tensor {
-  constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
-}
-const recognize = ({ data }) => {
-  const [, , h, w] = data.dims;
-  if (h !== 112 || w !== 112) throw new Error('not 112');
-  const plane = h * w;
-  const vector = new Float32Array(128);
-  for (let c = 0; c < 3; c++) {
-    let sum = 0;
-    for (let i = 0; i < plane; i++) sum += data.data[c * plane + i];
-    vector[c] = sum / plane;
-  }
-  return { fc1: { data: vector, dims: [1, 128] } };
-};
-const MODELS = {
-  'sface-2021dec-f32-1': { inputNames: ['data'], outputNames: ['fc1'], run: recognize },
-};
-export const InferenceSession = {
-  async create(model) {
-    const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
-    const found = MODELS[id];
-    if (!found) throw new Error('no model');
-    return { ...found, run: async (feeds) => found.run(feeds) };
-  },
-};`,
-      }),
-    );
-}
 
 const NONE = { workIds: null, faces: null, name: null, personIds: null };
 

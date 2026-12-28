@@ -130,8 +130,31 @@ export const libraryOf = (page: Page) => {
   };
 };
 
+/** Home with `count` photos kept, scrolled to them. */
+export async function withLibrary(page: Page, count: number) {
+  await page.goto('/');
+  await keepLibrary(page, count);
+  await page.reload();
+  const library = libraryOf(page);
+  await expect(library.cells.first()).toBeVisible();
+  await page.evaluate(() => {
+    const home = document.querySelector('.home-scroll');
+    const bar = document.querySelector('.home-scroll h2');
+    if (home && bar) {
+      home.scrollTop += bar.getBoundingClientRect().top - 20;
+    }
+  });
+  return library;
+}
+
 /** A photo made in the page: its size, and which it is. */
-export type Drawn = { name: string; width: number; height: number };
+export type Drawn = {
+  name: string;
+  width: number;
+  height: number;
+  /** All of it of one colour. */
+  color?: string;
+};
 
 /**
  * Brings in photos whose files the app finds again: drawn in the page (each
@@ -143,14 +166,14 @@ export async function importDrawn(page: Page, photos: readonly Drawn[]) {
   await page.evaluate(async (photos) => {
     const root = await navigator.storage.getDirectory();
     const mine = await root.getDirectoryHandle('mine', { create: true });
-    for (const [i, { name, width, height }] of photos.entries()) {
+    for (const [i, { name, width, height, color }] of photos.entries()) {
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('no canvas');
-      context.fillStyle = `hsl(${(i * 47) % 360} 60% 45%)`;
+      context.fillStyle = color ?? `hsl(${(i * 47) % 360} 60% 45%)`;
       context.fillRect(0, 0, width, height);
       context.fillStyle = `hsl(${(i * 47) % 360} 60% 25%)`;
-      for (let k = 0; k < 40; k++) {
+      for (let k = 0; k < (color ? 0 : 40); k++) {
         const side = width / 40;
         context.fillRect(
           k * side,
