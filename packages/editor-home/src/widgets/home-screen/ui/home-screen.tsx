@@ -34,9 +34,6 @@ import { HomeStyle } from './home-style';
 /** Where Home was scrolled when a photo took its place: Home again starts there. */
 let left: number | null = null;
 
-/** How far past the screen the photos are before what greets rests, in px. */
-const COVERED = 200;
-
 /** What is said of photos: beside them, and beside one looked at large. */
 const infoOf = (ids: readonly string[]) => <InfoPanel ids={ids} />;
 
@@ -113,13 +110,15 @@ export function HomeScreen({ content }: { content: ReactNode }) {
 
   // Back from a photo: Home scrolled as it was, once.
   const [startAt, setStartAt] = useState(() => left ?? undefined);
-  // The photos are all over what greets: it rests, its orb too, until they
-  // are nearly past it again.
+  // The photos' own ground is all over what greets: it rests, its orb too.
   const [isCovered, setIsCovered] = useState(false);
+  const intro = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!scroller) return;
     const look = () =>
-      setIsCovered(scroller.scrollTop > scroller.clientHeight + COVERED);
+      setIsCovered(
+        scroller.scrollTop >= (intro.current?.offsetHeight ?? Infinity),
+      );
     look();
     scroller.addEventListener('scroll', look, { passive: true });
     return () => scroller.removeEventListener('scroll', look);
@@ -155,7 +154,10 @@ export function HomeScreen({ content }: { content: ReactNode }) {
           isLooking && 'invisible',
         )}
       >
-        <div className="home-intro top-0 flex h-[calc(100cqh-124px)] min-h-[22rem] flex-col items-center gap-5 px-4 pb-[72px]">
+        <div
+          ref={intro}
+          className="home-intro top-0 flex h-[calc(100cqh-124px)] min-h-[22rem] flex-col items-center gap-5 px-4 pb-[72px]"
+        >
           <div
             className={cn(
               'relative flex min-h-0 w-full flex-1 flex-col items-center justify-end',
