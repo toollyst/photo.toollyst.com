@@ -73,8 +73,17 @@ const ELSEWHERE: readonly HeldTool['group'][] = [
 export const hasGroupTools = ({ group }: HeldTool) =>
   !ELSEWHERE.includes(group) && toolsIn(group).length > 1;
 
+/** More of a group's tools than this don't fit a phone's title by their names. */
+export const MOST_NAMED = 3;
+
 /** The tools of the one in hand's group, to take another of them; nothing when it is alone. */
-function GroupTools({ photoId, tool }: { photoId: string; tool: HeldTool }) {
+export function GroupTools({
+  photoId,
+  tool,
+}: {
+  photoId: string;
+  tool: HeldTool;
+}) {
   const t = useT();
   if (!hasGroupTools(tool)) return null;
   return toolsIn(tool.group).map((each) => (

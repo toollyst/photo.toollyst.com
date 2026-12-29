@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react';
 
+import { toolsIn } from '../../../shared/lib/tool-order';
 import { useAside } from '../../../shared/lib/use-aside';
 import { useWindowHeight } from '../../../shared/lib/use-layout';
 import { useStill } from '../../../shared/lib/use-still';
@@ -28,7 +29,7 @@ import {
 import { closeView } from '../../../shared/model/opened-view';
 import { Title } from './title';
 import { ToolName } from './tool-name';
-import { hasGroupTools, Values } from './values';
+import { GroupTools, hasGroupTools, MOST_NAMED, Values } from './values';
 
 /** What of the screen it covers. */
 const SHARE = 0.4;
@@ -176,9 +177,12 @@ export function ValueSheet({
           photo={photo}
           tool={tool}
           tabs={
-            tool && hasGroupTools(tool) ? (
+            !tool || !hasGroupTools(tool) ? null : toolsIn(tool.group).length >
+              MOST_NAMED ? (
               <ToolName photoId={photo.id} tool={tool} named />
-            ) : null
+            ) : (
+              <GroupTools photoId={photo.id} tool={tool} />
+            )
           }
           end={
             <Button
