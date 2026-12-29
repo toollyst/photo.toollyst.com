@@ -51,6 +51,10 @@ test('Edit › Select All takes the photo, or the text the keyboard is in', asyn
   const width = column.getByRole('spinbutton', { name: 'Width', exact: true });
   await width.fill('321');
   await selectAll(app);
+  // The menu's word reaches the window by itself: once it has, the text is what is selected.
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString()))
+    .toBe('321');
   await page.keyboard.type('7');
   await expect(width).toHaveValue('7');
   await expect(title(page)).toHaveText('Rectangle');
