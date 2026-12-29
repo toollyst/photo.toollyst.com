@@ -125,6 +125,8 @@ describe('which features the editor offers', () => {
       'find-replace',
       'check-spelling',
       'find-font',
+      'skew',
+      'frame',
     ]);
   });
 
@@ -172,6 +174,9 @@ describe('which features the editor offers', () => {
       'release-clip',
       'opacity-mask',
       'combine',
+      'pass-through',
+      'select-same',
+      'flip',
     ]);
     const area = FEATURES.filter(({ on }) => on === 'area');
     registerFeatureForms(EDITOR_FORMS);

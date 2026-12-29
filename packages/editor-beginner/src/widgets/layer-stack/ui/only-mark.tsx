@@ -9,7 +9,7 @@ import type { StackRow } from '../lib/stack-rows';
 /** Says that a row's layer is for the one under it only: under its picture's corner, where nothing else is. */
 export function OnlyMark({ photo, row }: { photo: Photo; row: StackRow }) {
   const t = useT();
-  const only = row.select.kind === 'source' ? null : onlyOf(photo, row.key);
+  const only = !row.only ? null : onlyOf(photo, row.key);
   if (!only?.on) return null;
   const said = onlyWords(only, t);
   return (

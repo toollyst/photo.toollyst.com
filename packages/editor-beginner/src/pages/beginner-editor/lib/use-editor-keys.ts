@@ -36,10 +36,25 @@ import { deletePicked } from '../../../features/area-tools';
 import { pressWork } from '../../../features/area-work';
 import { pointsGone } from '../../../shared/lib/lent-hand';
 import { isOnArea } from '../../../shared/model/area-work';
-import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
+import {
+  showColumnForLayer,
+  showTab,
+  toggleColumn,
+  useColumn,
+  windowLayout,
+} from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { EDITS_KEYS } from '../../../shared/model/edits-keys';
+import { selectedLayers } from '../../../shared/model/layer-actions';
+import {
+  FIND_KEY,
+  nameLayerInList,
+  RENAME_KEY,
+} from '../../../shared/model/layer-list';
 import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
+import { openFinding } from '../../../widgets/layer-stack';
+
+const NOTHING = { selection: { kind: 'output' } } as const;
 
 /** What the keys for what is selected of the photo run, by their command. */
 const AREA_FEATURES = new Map(
@@ -141,6 +156,24 @@ export function useEditorKeys(photoId: string) {
       if (command === EDITS_KEYS.merge.id && !behindModal()) {
         event.preventDefault();
         askMerge(usePhotoStore.getState().tabs);
+        return;
+      }
+      if (command === FIND_KEY.id && !behindModal()) {
+        event.preventDefault();
+        showTab('layers');
+        if (windowLayout() === 'phone') useColumn.setState({ stack: true });
+        else showColumnForLayer();
+        openFinding();
+        return;
+      }
+      if (command === RENAME_KEY.id && !behindModal()) {
+        const [id] = selectedLayers(
+          usePhotoStore.getState().photos[photoId] ?? NOTHING,
+          null,
+        );
+        if (!id) return;
+        event.preventDefault();
+        nameLayerInList(photoId, id);
         return;
       }
       const feature = AREA_FEATURES.get(command ?? '');

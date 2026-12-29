@@ -13,6 +13,7 @@ import { RETOUCH_KEYS } from '../../../features/retouch-tools';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { EDITS_KEYS } from '../../../shared/model/edits-keys';
+import { FIND_KEY, RENAME_KEY } from '../../../shared/model/layer-list';
 import { DOCK_KEYS } from '../../../widgets/dock';
 
 /**
@@ -57,6 +58,10 @@ export const BEGINNER_KEYS: KeyGroup[] = [
         what: msg('Move by 1 px (⇧ 10 px)'),
         keys: ['arrowleft', 'arrowup', 'arrowright', 'arrowdown'],
       },
+      RENAME_KEY,
+      LAYER_KEYS.merge,
+      LAYER_KEYS.stamp,
+      FIND_KEY,
       LAYER_KEYS.lock,
       LAYER_KEYS.delete,
     ],

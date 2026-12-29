@@ -136,7 +136,7 @@ describe('what corrects one layer only', () => {
     ).toMatchObject([['layer-1', 0, false], ['adjust-1', 1, true], {}, {}, {}]);
   });
 
-  it('is not one on a layer of several things: the layer is the row', () => {
+  it('is one of several on a layer: each of them is a row under it', () => {
     const photo = photoOf(1, true);
     const several = {
       ...photo,
@@ -148,7 +148,13 @@ describe('what corrects one layer only', () => {
         },
       ],
     };
-    expect(rowsOf(several).map(([key]) => key)).toEqual(['layer-0', 'source']);
+    expect(rowsOf(several).map(([key]) => key)).toEqual([
+      'layer-0',
+      'shape-more',
+      'adjust-0',
+      'shape-0',
+      'source',
+    ]);
   });
 });
 
@@ -219,14 +225,15 @@ it('marks a color the photo’s Black & white leaves nothing: it isn’t hidden'
         ],
       },
       undefined,
-    ).map(({ key, hide, grayed }) => [key, hide?.enabled, grayed]);
+    ).map(({ key, shown, grayed }) => [key, shown, grayed]);
   expect(rows(true).slice(1)).toEqual([
+    ['photo::0', true, undefined],
     ['layer:point-color', false, undefined],
     ['layer:mixer', true, true],
     ['layer:black-white', true, undefined],
     ['source', undefined, undefined],
   ]);
-  expect(rows(false)[2]).toEqual(['layer:mixer', true, undefined]);
+  expect(rows(false)[3]).toEqual(['layer:mixer', true, undefined]);
 });
 
 it('lists the photo’s lens right over the photo, and no other canvas step', () => {
@@ -254,13 +261,15 @@ it('lists the photo’s lens right over the photo, and no other canvas step', ()
   );
   expect(rows.map(({ key }) => key)).toEqual([
     'layer-0',
+    // The photo's own, listed as one.
+    'photo::0',
     'layer:adjust',
     'layer:lens-correction',
     'source',
   ]);
-  expect(rows[2]).toMatchObject({
-    hide: { enabled: false, index: 1 },
-    lock: { locked: false, target: { stepId: 'layer:lens-correction' } },
+  expect(rows[3]).toMatchObject({
+    shown: false,
+    locked: false,
     select: { kind: 'step', stepId: 'layer:lens-correction' },
   });
 });

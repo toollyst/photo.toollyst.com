@@ -329,4 +329,10 @@ export const history: Messages = {
   'Take text off': '글 떼기',
   'Text layout': '글 배치',
   'Text box': '글 상자',
+  'Merge as seen': '보이던 그대로 병합',
+  'Show the other layers': '다른 레이어 다시 보이기',
+  'Keep inside {name}': '{name} 안에 넣기',
+  'Mark {name}': '{name} 색 붙이기',
+  'Mix {name}': '{name} 블렌드',
+  'Show only {name}': '{name}만 보이기',
 };

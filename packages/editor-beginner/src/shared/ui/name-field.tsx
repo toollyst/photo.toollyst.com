@@ -51,6 +51,8 @@ export function NameField({
       onChange={(event) => setDraft(event.target.value)}
       onBlur={keep}
       onKeyDown={(event) => {
+        // Enter and Escape are the letter being put together's (Korean).
+        if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') keep();
         else if (event.key === 'Escape') {
           setDraft(null);

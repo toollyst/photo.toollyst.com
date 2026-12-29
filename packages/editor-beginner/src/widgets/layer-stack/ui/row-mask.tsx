@@ -28,7 +28,7 @@ export type RowsMask = {
 
 /** The mask of a row; null when it has none. */
 export function maskOfRow(photo: Photo, row: StackRow): RowsMask | null {
-  if (row.select.kind === 'source') return null;
+  if (!row.masked) return null;
   const id = layerMaskId(photo, row.key);
   const mask = id ? maskNow(photo, id) : null;
   if (!id || !mask) return null;

@@ -7,11 +7,11 @@ import {
   historyWords,
   insertStep,
   labelWords,
-  moveStep,
+  moveLayers,
   NAMED_LABELS,
+  nameLayer,
   type PhotoDocument,
   removeGroup,
-  renameGroup,
   type Step,
   settle,
   toggleGroup,
@@ -181,13 +181,16 @@ describe('the history in Korean', () => {
         edits.push(
           toggleGroup(photo, group.id) as Edit,
           removeGroup(photo, group.id) as Edit,
-          renameGroup(photo, group.id, '제목') as Edit,
+          nameLayer(photo, group.id, '제목') as Edit,
         );
       }
       const two = insertStep(photo, { toolId, index: 0, others: [] });
       if (two) {
         const moved = settle(photo, two);
-        const edit = moveStep(moved, 0, moved.steps.length - 1);
+        const edit = moveLayers(moved, [moved.steps[0].id], {
+          at: 'over',
+          id: moved.steps.at(-1)?.id ?? '',
+        });
         if (edit) edits.push(edit);
       }
       for (const edit of edits) {

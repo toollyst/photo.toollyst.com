@@ -13,7 +13,7 @@ import { type Layout, layoutOf } from '../lib/use-layout';
 /** The column's narrowest and widest, in px. */
 export const COLUMN = { min: 280, max: 480 } as const;
 /** The room its layers take at the least, and until they are given more. */
-export const LAYERS = { min: 44, usual: 176 } as const;
+export const LAYERS = { min: 80, usual: 236 } as const;
 /** The least the history has: its tabs, its snapshots and a line. */
 export const HISTORY_MIN = 128;
 /** The line of tabs over them, a finger's taller. */

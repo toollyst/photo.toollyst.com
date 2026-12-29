@@ -1,0 +1,248 @@
+import {
+  bakePlan,
+  type FlipAxis,
+  flipSteps,
+  isLayerLocked,
+  type LayerNode,
+  listedAs,
+  nodePath,
+  onlyThingOn,
+  placedBox,
+  SAME_BY,
+  type SameBy,
+  sameAs,
+  showLayers,
+} from '@photo/doc';
+import {
+  bakeLayers,
+  LAYER_KEYS,
+  type LayerAction,
+  layerFrame,
+  layerTreeOf,
+  msg,
+  type Photo,
+  pickSame,
+  runLayerAction,
+  usePhotoStore,
+} from '@photo/editor';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
+  FlipHorizontal2Icon,
+  FlipVertical2Icon,
+  GroupIcon,
+  ImageDownIcon,
+  LockIcon,
+  LockOpenIcon,
+  MergeIcon,
+  PencilLineIcon,
+  Trash2Icon,
+  UngroupIcon,
+} from 'lucide-react';
+
+import { nameLayerInList } from './layer-list';
+
+/*
+ * What can be done with the layers selected, in one list: the menu of a
+ * row, the ⋯ beside the title and a phone's sheets all offer it, in this
+ * order.
+ */
+
+export type LayerCommand = {
+  id: string;
+  label: string;
+  icon: typeof CopyIcon;
+  /** The command whose key does it. */
+  key?: string;
+  destructive?: boolean;
+  run: () => void;
+};
+
+/** The layers that are selected, by steps or layers. */
+export function selectedLayers(
+  { selection }: Pick<Photo, 'selection'>,
+  picked: readonly string[] | null,
+): string[] {
+  if (picked) return [...picked];
+  return selection.kind === 'step'
+    ? [selection.stepId]
+    : selection.kind === 'group'
+      ? [selection.groupId]
+      : [];
+}
+
+const flip = (photo: Photo, ids: string[], axis: FlipAxis) =>
+  usePhotoStore
+    .getState()
+    .edit(photo.id, (now) => flipSteps(now, ids, axis, layerFrame(now)));
+
+const holdsSeveral = (node: LayerNode | undefined) =>
+  !!node?.group?.board && !node.thing;
+
+/** What can be done with layers `ids` of a photo, in groups. */
+export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
+  if (!ids.length) return [];
+  const [first] = ids;
+  const one = ids.length === 1 ? first : null;
+  const act = (
+    action: LayerAction,
+    label: string,
+    icon: LayerCommand['icon'],
+  ): LayerCommand => ({
+    id: action,
+    label,
+    icon,
+    key: LAYER_KEYS[action].id,
+    run: () => void runLayerAction(photo.id, action),
+  });
+  const layers = ids.map((id) => {
+    const listed = listedAs(photo, id);
+    return (
+      photo.groups[listed] ?? photo.steps.find((step) => step.id === listed)
+    );
+  });
+  const shown = layers.some((layer) => layer?.enabled);
+  const locked = layers.every((layer) => layer?.locked);
+  const kept = ids.every((id) => isLayerLocked(photo, id));
+  const [node] = one ? nodePath(layerTreeOf(photo), one).slice(-1) : [];
+  const listed = one && listedAs(photo, one);
+  const thing =
+    one &&
+    (photo.groups[listed ?? '']
+      ? onlyThingOn(photo, listed ?? '')
+      : photo.steps.find((step) => step.id === one));
+  const rasterizes =
+    !!listed && !kept && !!bakePlan(photo, { kind: 'rasterize', id: listed });
+  const merges = !kept && !!bakePlan(photo, { kind: 'merge', ids });
+  const turns = one
+    ? !!thing && !!placedBox(thing)
+    : ids.every((id) =>
+        photo.steps.some((step) => step.id === id && placedBox(step)),
+      );
+  return [
+    [
+      act('up', msg('Bring forward'), ArrowUpIcon),
+      act('down', msg('Send backward'), ArrowDownIcon),
+    ],
+    [
+      act('duplicate', msg('Duplicate'), CopyIcon),
+      act('group', msg('Group layers'), GroupIcon),
+      ...(holdsSeveral(node)
+        ? [act('ungroup', msg('Ungroup layers'), UngroupIcon)]
+        : []),
+      ...(merges
+        ? [
+            act(
+              'merge',
+              one ? msg('Merge down') : msg('Merge layers'),
+              MergeIcon,
+            ),
+          ]
+        : []),
+      ...(rasterizes && listed
+        ? [
+            {
+              id: 'rasterize',
+              label: msg('Rasterize'),
+              icon: ImageDownIcon,
+              run: () =>
+                void bakeLayers(photo.id, { kind: 'rasterize', id: listed }),
+            },
+          ]
+        : []),
+    ],
+    [
+      ...(listed
+        ? [
+            {
+              id: 'rename',
+              label: msg('Rename'),
+              icon: PencilLineIcon,
+              key: 'layer.rename',
+              run: () => nameLayerInList(photo.id, listed),
+            },
+          ]
+        : []),
+      {
+        id: 'show',
+        label: shown ? msg('Hide') : msg('Show'),
+        icon: shown ? EyeOffIcon : EyeIcon,
+        run: () =>
+          usePhotoStore
+            .getState()
+            .edit(photo.id, (now) => showLayers(now, ids)),
+      },
+      act(
+        'lock',
+        locked ? msg('Unlock') : msg('Lock'),
+        locked ? LockOpenIcon : LockIcon,
+      ),
+    ],
+    ...(turns && !kept
+      ? [
+          [
+            {
+              id: 'flip-horizontal',
+              label: msg('Flip horizontal'),
+              icon: FlipHorizontal2Icon,
+              run: () => flip(photo, ids, 'horizontal'),
+            },
+            {
+              id: 'flip-vertical',
+              label: msg('Flip vertical'),
+              icon: FlipVertical2Icon,
+              run: () => flip(photo, ids, 'vertical'),
+            },
+          ],
+        ]
+      : []),
+    [
+      {
+        ...act('delete', msg('Delete'), Trash2Icon),
+        destructive: true,
+      },
+    ],
+  ];
+}
+
+/** What Select same goes by, in people's words. */
+export const SAME_WORDS: Record<SameBy, string> = {
+  fill: msg('Same fill'),
+  stroke: msg('Same line color'),
+  'stroke-weight': msg('Same line width'),
+  'fill-stroke': msg('Same fill and line'),
+  opacity: msg('Same opacity'),
+  blend: msg('Same blend mode'),
+  appearance: msg('Same look'),
+  'graphic-style': msg('Same style'),
+  kind: msg('Same kind'),
+  shape: msg('Same shape, any size'),
+  instance: msg('Copies of the same'),
+  font: msg('Same font'),
+  'font-size': msg('Same letter size'),
+};
+
+/** Of what a layer is like others on the photo, and how many they are, it with them: only where there are any. */
+export function sameOf(
+  photo: Photo,
+  id: string,
+): { by: SameBy; count: number }[] {
+  const listed = listedAs(photo, id);
+  const step = photo.groups[listed]
+    ? onlyThingOn(photo, listed)
+    : photo.steps.find((each) => each.id === listed);
+  if (!step) return [];
+  return SAME_BY.flatMap((by) => {
+    const count = sameAs(photo, step.id, by).length;
+    return count > 1 ? [{ by, count }] : [];
+  });
+}
+
+export function selectSame(photo: Photo, id: string, by: SameBy) {
+  const listed = listedAs(photo, id);
+  const thing = photo.groups[listed] ? onlyThingOn(photo, listed) : undefined;
+  pickSame(photo.id, thing?.id ?? id, by);
+}

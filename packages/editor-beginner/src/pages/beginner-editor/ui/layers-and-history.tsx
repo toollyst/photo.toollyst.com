@@ -1,6 +1,6 @@
 'use client';
 
-import type { Photo } from '@photo/editor';
+import { cn, type Photo } from '@photo/editor';
 
 import {
   HistoryPanel,
@@ -9,7 +9,11 @@ import {
   StackTabsList,
 } from '../../../shared/ui/stack-tabs';
 import { History } from '../../../widgets/history';
-import { LayerStack, LayersButton } from '../../../widgets/layer-stack';
+import {
+  LayerStack,
+  LayersButton,
+  ListButtons,
+} from '../../../widgets/layer-stack';
 
 /** The top of the column: the photo's layers, or its history in their place. */
 export function LayersAndHistory({
@@ -20,8 +24,11 @@ export function LayersAndHistory({
   className?: string;
 }) {
   return (
-    <StackTabs className={className}>
-      <StackTabsList className="w-full border-b" />
+    <StackTabs className={cn('@container/top', className)}>
+      <div className="flex shrink-0 items-center border-b pr-1.5">
+        <StackTabsList className="flex-1" />
+        <ListButtons />
+      </div>
       <LayersPanel>
         <LayerStack photo={photo} className="flex-1" />
       </LayersPanel>

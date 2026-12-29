@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  cn,
   type HeldTool,
   msg,
   type Photo,
@@ -26,6 +27,7 @@ import {
   toolWithOptions,
   useColumn,
 } from '../../../shared/model/column';
+import { useLayerList } from '../../../shared/model/layer-list';
 import { Edge } from './edges';
 import { Title } from './title';
 import { ToolRow } from './tool-row';
@@ -61,6 +63,13 @@ type ColumnProps = {
   /** The photo's layers and its history, as wide as they are given. */
   top: ComponentType<{ photo: Photo; className?: string }>;
 };
+
+/** Whether the layers have all of the column: asked for, and no tool's options are to be seen. */
+function useOnlyList(tool: HeldTool | null) {
+  const tall = useLayerList((s) => s.tall);
+  const layers = useColumn((s) => s.tab === 'layers');
+  return tall && layers && !tool;
+}
 
 /** How tall the top is, and what drags it: the layers and the history each their own. */
 function useTop() {
@@ -107,6 +116,7 @@ export function Column({
   const width = columnWidth(kept, windowWidth);
   const photo = useStill(now);
   const tool = toolWithOptions(useHeldTool(photo.id));
+  const only = useOnlyList(tool);
 
   return (
     <aside
@@ -126,12 +136,12 @@ export function Column({
       />
       <div
         ref={onTop}
-        style={{ height: `min(${css}, 100% - ${REST}px)` }}
+        style={{ height: only ? '100%' : `min(${css}, 100% - ${REST}px)` }}
         className="flex min-h-19 shrink-0 flex-col"
       >
         <Top photo={photo} className="flex-1" />
       </div>
-      <div className="relative">
+      <div className={cn('relative', only && 'hidden')}>
         <Edge
           along="y"
           label={t(label)}
@@ -142,14 +152,18 @@ export function Column({
           onReset={reset}
         />
       </div>
-      <Title
-        photo={photo}
-        tool={tool}
-        end={<BackToValues photoId={photo.id} tool={tool} />}
-        className="border-t"
-      />
-      <ToolRow photo={photo} className="px-2.5" />
-      <Values photo={photo} tool={tool} />
+      {only ? null : (
+        <>
+          <Title
+            photo={photo}
+            tool={tool}
+            end={<BackToValues photoId={photo.id} tool={tool} />}
+            className="border-t"
+          />
+          <ToolRow photo={photo} className="px-2.5" />
+          <Values photo={photo} tool={tool} />
+        </>
+      )}
     </aside>
   );
 }
@@ -166,6 +180,7 @@ export function ColumnBelow({ photo: now, top: Top }: ColumnProps) {
   const t = useT();
   const photo = useStill(now);
   const tool = toolWithOptions(useHeldTool(photo.id));
+  const only = useOnlyList(tool);
   return (
     <aside
       data-column
@@ -173,8 +188,11 @@ export function ColumnBelow({ photo: now, top: Top }: ColumnProps) {
       style={{ height: BELOW }}
       className="flex shrink-0 border-t bg-sidebar"
     >
-      <Top photo={photo} className="w-55 shrink-0 border-r" />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <Top
+        photo={photo}
+        className={only ? 'flex-1' : 'w-55 shrink-0 border-r'}
+      />
+      <div className={cn('flex min-w-0 flex-1 flex-col', only && 'hidden')}>
         <div className="flex shrink-0 items-center pr-2.5">
           <Title
             photo={photo}

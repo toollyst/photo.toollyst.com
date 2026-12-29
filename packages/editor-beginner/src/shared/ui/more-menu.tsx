@@ -1,21 +1,37 @@
 'use client';
 
-import { type Alignment, alignSteps, placedBox, type Step } from '@photo/doc';
+import {
+  type Alignment,
+  alignSteps,
+  type LayerMark,
+  listedAs,
+  markLayers,
+  markOf,
+  placedBox,
+  type Step,
+} from '@photo/doc';
 import {
   cn,
-  LAYER_KEYS,
   layerFrame,
   msg,
   PhoneSheet,
   type Photo,
   pictureAspect,
-  runLayerAction,
   useIsPhone,
   useKeyLabels,
   usePhotoStore,
+  usePicked,
   useT,
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
+import {
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from '@photo/ui/components/context-menu';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,16 +50,22 @@ import {
   AlignEndVerticalIcon,
   AlignStartHorizontalIcon,
   AlignStartVerticalIcon,
-  ArrowDownIcon,
-  ArrowUpIcon,
   CheckIcon,
-  CopyIcon,
+  CopyCheckIcon,
   EllipsisIcon,
-  Trash2Icon,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 
+import { useManyPicked } from '../lib/use-many';
+import {
+  layerCommands,
+  SAME_WORDS,
+  sameOf,
+  selectedLayers,
+  selectSame,
+} from '../model/layer-actions';
 import { BarTile } from './glass';
+import { MarkPicker } from './layer-marks';
 
 const ALIGN: {
   how: Alignment;
@@ -98,6 +120,21 @@ export function SheetRow({
   );
 }
 
+/** What several layers, or the one selected, are asked about: their steps. */
+const useSelectedLayers = (photo: Photo) => {
+  const many = useManyPicked(photo.id);
+  const picked = usePicked((s) => s.ids);
+  return selectedLayers(photo, many ? picked : null);
+};
+
+/** Marks layers, or takes the mark off. */
+const markWith = (photo: Photo, ids: string[], mark: LayerMark | null) =>
+  usePhotoStore.getState().edit(photo.id, (now) => markLayers(now, ids, mark));
+
+/** The marks the layers have now. */
+const marksOf = (photo: Photo, ids: string[]) =>
+  ids.flatMap((id) => markOf(photo, listedAs(photo, id)) ?? []);
+
 /**
  * The ⋯ on a phone: the same actions in a sheet from the bottom, lining up
  * as a row of icons.
@@ -105,10 +142,6 @@ export function SheetRow({
 function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const act = (action: Parameters<typeof runLayerAction>[1]) => {
-    setOpen(false);
-    runLayerAction(photo.id, action);
-  };
   const movable = step && placedBox(step);
   return (
     <>
@@ -141,44 +174,171 @@ function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
             </div>
           </section>
         ) : null}
-        <SheetRow
-          icon={<ArrowUpIcon />}
-          label={t('Bring forward')}
-          onClick={() => act('up')}
-        />
-        <SheetRow
-          icon={<ArrowDownIcon />}
-          label={t('Send backward')}
-          onClick={() => act('down')}
-        />
-        <SheetRow
-          icon={<CopyIcon />}
-          label={t('Duplicate')}
-          onClick={() => act('duplicate')}
-        />
-        <SheetRow
-          icon={<Trash2Icon />}
-          label={t('Delete')}
-          destructive
-          onClick={() => act('delete')}
-        />
+        <LayerSheetRows photo={photo} onDone={() => setOpen(false)} />
       </PhoneSheet>
     </>
   );
 }
 
+/** Everything that can be done with what is selected, a line each, in a phone's sheet. */
+export function LayerSheetRows({
+  photo,
+  onDone,
+}: {
+  photo: Photo;
+  /** One was pressed: the sheet has done its work. */
+  onDone?: () => void;
+}) {
+  const t = useT();
+  const ids = useSelectedLayers(photo);
+  const [one] = ids;
+  const same = ids.length === 1 && one ? sameOf(photo, one) : [];
+  if (!ids.length) return null;
+  return (
+    <>
+      <MarkPicker
+        value={marksOf(photo, ids)}
+        onPick={(mark) => markWith(photo, ids, mark)}
+        className="mb-2 justify-between"
+      />
+      {layerCommands(photo, ids)
+        .flat()
+        .map(({ id, label, icon: Icon, destructive, run }) => (
+          <SheetRow
+            key={id}
+            icon={<Icon />}
+            label={t(label)}
+            destructive={destructive}
+            onClick={() => {
+              onDone?.();
+              run();
+            }}
+          />
+        ))}
+      {one && same.length ? (
+        <section aria-label={t('Select the same')}>
+          <h3 className="px-3 pt-3 pb-1 text-xs font-medium whitespace-nowrap text-muted-foreground">
+            {t('Select the same')}
+          </h3>
+          {same.map(({ by, count }) => (
+            <SheetRow
+              key={by}
+              icon={<CopyCheckIcon />}
+              label={`${t(SAME_WORDS[by])} · ${count}`}
+              onClick={() => {
+                onDone?.();
+                selectSame(photo, one, by);
+              }}
+            />
+          ))}
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+/** The parts a menu is made of: a dropdown's and a right-click's are the same but in name. */
+export type MenuParts = {
+  Item: typeof DropdownMenuItem | typeof ContextMenuItem;
+  Separator: typeof DropdownMenuSeparator | typeof ContextMenuSeparator;
+  Shortcut: typeof DropdownMenuShortcut | typeof ContextMenuShortcut;
+  Sub: typeof DropdownMenuSub | typeof ContextMenuSub;
+  SubTrigger: typeof DropdownMenuSubTrigger | typeof ContextMenuSubTrigger;
+  SubContent: typeof DropdownMenuSubContent | typeof ContextMenuSubContent;
+};
+const DROPDOWN: MenuParts = {
+  Item: DropdownMenuItem,
+  Separator: DropdownMenuSeparator,
+  Shortcut: DropdownMenuShortcut,
+  Sub: DropdownMenuSub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: DropdownMenuSubContent,
+};
+export const RIGHT_CLICK: MenuParts = {
+  Item: ContextMenuItem,
+  Separator: ContextMenuSeparator,
+  Shortcut: ContextMenuShortcut,
+  Sub: ContextMenuSub,
+  SubTrigger: ContextMenuSubTrigger,
+  SubContent: ContextMenuSubContent,
+};
+
+/** What can be done with layers `ids`, in a menu; `extras` before taking them away. */
+export function LayerMenuItems({
+  photo,
+  ids,
+  parts,
+  extras,
+}: {
+  photo: Photo;
+  ids: string[];
+  parts: MenuParts;
+  extras?: ReactNode;
+}) {
+  const t = useT();
+  const keyOf = useKeyLabels();
+  const { Item, Separator, Shortcut, Sub, SubTrigger, SubContent } = parts;
+  const groups = layerCommands(photo, ids).filter((group) => group.length);
+  const [one] = ids;
+  const same = ids.length === 1 && one ? sameOf(photo, one) : [];
+  return groups.map((group, index) => (
+    <Fragment key={group[0].id}>
+      {index ? <Separator /> : null}
+      {index === groups.length - 1 ? (
+        <>
+          {one && same.length ? (
+            <Sub>
+              <SubTrigger className="gap-2">
+                <CopyCheckIcon />
+                {t('Select the same')}
+              </SubTrigger>
+              <SubContent className="w-max whitespace-nowrap">
+                {same.map(({ by, count }) => (
+                  <Item key={by} onClick={() => selectSame(photo, one, by)}>
+                    {t(SAME_WORDS[by])}
+                    <Shortcut>{count}</Shortcut>
+                  </Item>
+                ))}
+              </SubContent>
+            </Sub>
+          ) : null}
+          {extras}
+          <MarkPicker
+            value={marksOf(photo, ids)}
+            onPick={(mark) => markWith(photo, ids, mark)}
+            className="px-1 py-1"
+          />
+          <Separator />
+        </>
+      ) : null}
+      {group.map(({ id, label, icon: Icon, key, destructive, run }) => {
+        const said = key && keyOf(key);
+        return (
+          <Item
+            key={id}
+            data-command={id}
+            variant={destructive ? 'destructive' : 'default'}
+            onClick={run}
+          >
+            <Icon />
+            {t(label)}
+            {said ? <Shortcut>{said}</Shortcut> : null}
+          </Item>
+        );
+      })}
+    </Fragment>
+  ));
+}
+
 /**
- * The ⋯ beside what is selected: line it up on the photo, move it up or
- * down the stack, duplicate or delete it (the layer keys' own actions, on
- * the selection). On a phone, in a sheet.
+ * The ⋯ beside what is selected: line it up on the photo, then all that a
+ * right-click on its row offers. On a phone, in a sheet.
  */
 export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
   const t = useT();
-  const keyOf = useKeyLabels();
   const phone = useIsPhone();
+  const ids = useSelectedLayers(photo);
   if (phone) return <MoreSheet photo={photo} step={step} />;
-  const act = (action: Parameters<typeof runLayerAction>[1]) =>
-    runLayerAction(photo.id, action);
   const movable = step && placedBox(step);
 
   return (
@@ -192,7 +352,7 @@ export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
           />
         }
       />
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-max whitespace-nowrap">
         {movable ? (
           <>
             <DropdownMenuSub>
@@ -215,32 +375,7 @@ export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
             <DropdownMenuSeparator />
           </>
         ) : null}
-        <DropdownMenuItem onClick={() => act('up')}>
-          <ArrowUpIcon />
-          {t('Bring forward')}
-          <DropdownMenuShortcut>{keyOf(LAYER_KEYS.up.id)}</DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => act('down')}>
-          <ArrowDownIcon />
-          {t('Send backward')}
-          <DropdownMenuShortcut>
-            {keyOf(LAYER_KEYS.down.id)}
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => act('duplicate')}>
-          <CopyIcon />
-          {t('Duplicate')}
-          <DropdownMenuShortcut>
-            {keyOf(LAYER_KEYS.duplicate.id)}
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onClick={() => act('delete')}>
-          <Trash2Icon />
-          {t('Delete')}
-          <DropdownMenuShortcut>
-            {keyOf(LAYER_KEYS.delete.id)}
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
+        <LayerMenuItems photo={photo} ids={ids} parts={DROPDOWN} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -224,11 +224,12 @@ export const FEATURE_STATE = {
   'check-spelling': 'screen',
   'find-font': 'screen',
 
-  'pass-through': 'S-70',
-  'select-same': 'S-70',
-  flip: 'S-70',
-  skew: 'S-70',
-  frame: 'S-70',
+  // In the list's blend and its menus; and what each asks for first.
+  'pass-through': 'button',
+  'select-same': 'button',
+  flip: 'button',
+  skew: 'screen',
+  frame: 'screen',
 
   'global-light': 'S-71',
 

@@ -28,7 +28,6 @@ export const editorShell: Messages = {
   // What ⌘K searches for a layer command, after its name.
   '{label} layer': '{label} 레이어',
   Duplicate: '복제',
-  'Put on a layer of its own': '새 레이어로 묶기',
   Ungroup: '그룹 해제',
   Delete: '삭제',
   // Shapes: Convert to path, and Combine shapes (also its undo).
