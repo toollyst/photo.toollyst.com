@@ -302,6 +302,16 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **끄는 동안의 그림**(`widgets/beginner-stage`의 `BentOver`): 도구는 지금 사진이 무엇으로 굽어 있는지를 `setBending`(`shared/model/bending.ts`)으로 말하기만 합니다. 굽지 않은 사진을 준비하고(`lib/use-still.ts`), 워커에 묻고, 무대 위에 얹는 것(`lib/bent-screen.ts`)은 무대가 합니다. 놓은 뒤에는 `layBend`가 사진이 그려질 때까지 그대로 둡니다. 사진을 옮기는 새 도구는 `setBending`과 `byHand`만 부르면 됩니다.
 - **붓의 공용 부품**: 화면 위의 붓(`shared/ui/photo-surface.tsx`·`brush-ring.tsx`), 획(`shared/lib/hand-stroke.ts`·`follow-stroke.ts`), 겨눔(`shared/model/aim.ts`), 펜(`shared/model/pen.ts`), 묶음의 도구 단추(`shared/ui/tool-switch.tsx`)는 리터치 도구와 함께 씁니다.
 
+## 3D·휘기·원근(S-58)
+
+도형·경로·글자를 고르면 값 아래에 단추가 나옵니다(`features/bend-tools`의 `BendButtons`): 휘기, 원근, 핀, 3D, 원근 격자. 무엇을 해도 도형은 도형이고 글자는 글자입니다.
+
+- **3D**(`features/three-d`): 종류 넷을 그 물건의 작은 그림으로 고르고, 물건을 끌면 손 아래의 면이 손을 따라 구르고 고리를 끌면 제자리에서 돕니다(`core/solid/turn.ts`의 `turnedBy`). 여덟 방향의 상자, 빛의 공, 깊이와 모서리의 값. 앞면(회전체는 둘레)과 옆면 하나에 다른 레이어를 붙이면 그 레이어는 제자리에서 숨고, 떼면 다시 보입니다. 처음의 깊이는 짧은 변의 4분의 1입니다.
+- **휘기와 원근의 모서리**: S-31의 도구 둘이 도형·경로·글자에는 둘러싸기(`warp` 값)로 일합니다. 지금 어떻게 휘어 있는지는 `shared/model/bent-box.ts`의 `bentOf` 하나가 말합니다.
+- **핀**(`features/reshape-tools`의 `ShapePinning`): 도형이나 경로를 고른 채면 핀이 그 윤곽에 꽂히고(여럿을 골랐으면 하나처럼), 아니면 사진에 꽂힙니다.
+- **유동화 붓**: 도형이나 경로를 고른 채 유동화(⇧⌘X)를 쥐면 붓 일곱(밀기, 돌리기, 오므리기, 부풀리기, 조개 무늬, 가시, 구김)이 윤곽을 밀고, 도형은 경로가 됩니다(`model/shape-liquify.ts`: 끄는 내내 처음 모양에서 다시 셈함, 한 획이 Undo 하나).
+- **원근 격자**(⇧V, `features/perspective-grid`): 벽의 모퉁이 여섯 점을 사진의 벽에 맞추고, 레이어를 벽 위로 끌면 그 벽의 원근으로 놓이고 벽을 따라 움직입니다. 다른 벽 위로 가면 그 벽으로 옮겨 가고, 네 모서리로 크기를 바꿉니다(⇧는 비율을 놓음). 방향키는 0.1칸, ⇧는 한 칸. 격자는 손을 댈 때까지 문서에 적지 않고, 도구를 쥔 동안만 보입니다. 다른 물체의 점이나 소실점에 붙는 안내선은 두지 않습니다(특허, `docs/build/05-release.md`의 R-14).
+
 ## 얼굴과 몸(S-32)
 
 묶음 "모양 바꾸기"의 도구 둘입니다(`features/reshape-tools`의 `model/people.ts`, `ui/people-stage.tsx`·`people-options.tsx`). 셈은 [models.md](models.md)에 있습니다.
