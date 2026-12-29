@@ -137,3 +137,40 @@ test('a logo lands in the corner of the photo it is put on, in its own shape', a
   expect(center).toEqual(LOGO);
   expect(near(corner, LOGO, 20)).toBe(false);
 });
+
+test('a picture’s corners are rounded, filling its box or whole in it', async ({
+  page,
+}) => {
+  await start(page);
+  const logo = await openImage(page, solidPhoto('logo.png', 200, 200, BLUE));
+  await openImage(page, solidPhoto('photo.png', 400, 400, PHOTO));
+  const { stepId } = await addLayer(page, 'layer:image', {
+    photos: [logo],
+    placement: box(0.25, 0.25, 0.5, 0.5),
+    fit: 'cover',
+    radius: 50,
+  });
+  // A circle: its corners are the photo's, its sides and middle the picture's.
+  const at: Point[] = [
+    [0.27, 0.27],
+    [0.73, 0.73],
+    [0.5, 0.26],
+    [0.26, 0.5],
+    [0.5, 0.5],
+  ];
+  const isRound = async () => {
+    const colors = await colorsAt(page, at);
+    expect(near(colors[0], PHOTO)).toBe(true);
+    expect(near(colors[1], PHOTO)).toBe(true);
+    for (const color of colors.slice(2)) expect(near(color, BLUE)).toBe(true);
+  };
+  await isRound();
+  // Whole in a wider box, it is the picture that is round, not the box.
+  await setValues(page, stepId as string, {
+    fit: 'contain',
+    placement: box(0.05, 0.25, 0.9, 0.5),
+  });
+  await isRound();
+  await setValues(page, stepId as string, { radius: 0 });
+  expect(near((await colorsAt(page, [[0.27, 0.27]]))[0], BLUE)).toBe(true);
+});

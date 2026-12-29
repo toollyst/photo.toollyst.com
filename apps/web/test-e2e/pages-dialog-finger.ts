@@ -5,7 +5,10 @@ import { importDrawn, libraryOf } from './library';
 import { hold, toPhotos } from './library-finger';
 
 /** Every button of the dialog a finger's size, nothing cut or poking out. */
-async function isForFingers(page: Page, dialog: ReturnType<Page['locator']>) {
+export async function isForFingers(
+  page: Page,
+  dialog: ReturnType<Page['locator']>,
+) {
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'the dialog by finger');
   const small = await dialog
@@ -59,6 +62,7 @@ export async function pagesByFinger(page: Page) {
     ['Slideshow', 'slideshow'],
     ['Web gallery', 'gallery'],
     ['Before and after', 'before-after'],
+    ['Collage', 'collage'],
     ['Book', 'book'],
   ]) {
     await dialog.getByRole('button', { name: kind, exact: true }).tap();

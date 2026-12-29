@@ -1,4 +1,4 @@
-import { expect, jpegWithExif, photo, test } from '../fixtures';
+import { expect, jpegWithExif, openPhotoCount, photo, test } from '../fixtures';
 import {
   addLayer,
   call,
@@ -230,6 +230,8 @@ test('a snapshot to go back to, as one undo, kept when the work opens again', as
   ]);
   await chooser.setFiles([photo('beach.png')]);
   await expect(ask).toBeHidden();
+  // The dialog goes first, and the photo opens.
+  await expect.poll(() => openPhotoCount(page)).toBe(1);
   const again = await call(page, 'snapshots', {
     photoId: id,
     action: 'list',

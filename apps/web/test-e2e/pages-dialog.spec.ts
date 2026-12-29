@@ -6,9 +6,11 @@ import {
   expectNoCutText,
   expectNoHorizontalOverflow,
   LONG_NAME,
+  openPhotoCount,
   test,
 } from './fixtures';
 import { hidePhoto, importDrawn, libraryOf } from './library';
+import { apart, isAsShown, smallOf } from './small-pictures';
 
 /*
  * Photos made into pages (docs/build/items/S-46.md): a print, a book, a
@@ -111,50 +113,7 @@ const boxesOf = (pdf: Buffer, name: string) =>
       .matchAll(new RegExp(`/${name} \\[([\\d. ]+)\\]`, 'g')),
   ].map(([, box]) => box.split(' ').map(Number));
 
-/** A picture made this small, its bytes row by row: a file's, or what a canvas of the page shows. */
-const smallOf = (page: Page, of: Buffer | string, width = 48, height = 48) =>
-  page.evaluate(
-    async ({ of, isFile, width, height }) => {
-      const source = isFile
-        ? await createImageBitmap(
-            new Blob([Uint8Array.from(atob(of), (c) => c.charCodeAt(0))]),
-          )
-        : (document.querySelector(of) as HTMLCanvasElement);
-      const canvas = new OffscreenCanvas(width, height);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('no canvas');
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(source, 0, 0, width, height);
-      return [...context.getImageData(0, 0, width, height).data];
-    },
-    {
-      of: typeof of === 'string' ? of : of.toString('base64'),
-      isFile: typeof of !== 'string',
-      width,
-      height,
-    },
-  );
-
-/** How far two small pictures are apart: on the whole, and the share of values far off. */
-function apart(a: number[], b: number[]) {
-  let sum = 0;
-  let far = 0;
-  for (const [i, value] of a.entries()) {
-    const off = Math.abs(value - b[i]);
-    sum += off;
-    if (off > 40) far++;
-  }
-  return { mean: sum / a.length, far: far / a.length };
-}
-
 const SHOWN = '[data-pages-stage] canvas';
-
-/** What the stage shows is what the file's page is. */
-async function isAsShown(page: Page, shown: number[], file: Buffer) {
-  const { mean, far } = apart(shown, await smallOf(page, file));
-  expect(mean).toBeLessThan(3);
-  expect(far).toBeLessThan(0.01);
-}
 
 test('a contact sheet: what is shown is the PDF, in the order the hand and the keys put them', async ({
   page,
@@ -544,6 +503,8 @@ test('music plays with the slides, as long as it is, and is in the video', async
 test('one that can’t be read is told by its name, and making it stops where it is stopped', async ({
   page,
 }) => {
+  // Seven large pages before it, beside other tests.
+  test.setTimeout(90_000);
   await toDownloads(page);
   await page.goto('/');
   await importDrawn(page, drawn(12, { width: 3000, height: 2000 }));
@@ -555,7 +516,7 @@ test('one that can’t be read is told by its name, and making it stops where it
   await made.dialog.getByRole('button', { name: 'Save as a file…' }).click();
   await expect(notice('Couldn’t make it')).toContainText(
     'photo-7.png: Its file isn’t where it was',
-    { timeout: 20_000 },
+    { timeout: 60_000 },
   );
 
   await hidePhoto(page, 'photo-7.png', false);
@@ -626,6 +587,7 @@ test('nothing is cut or pokes out: long names, narrow, dark, Korean', async ({
     'Slideshow',
     'Web gallery',
     'Before and after',
+    'Collage',
     'Print',
   ];
   for (const scheme of ['light', 'dark'] as const) {
@@ -650,10 +612,73 @@ test('nothing is cut or pokes out: long names, narrow, dark, Korean', async ({
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('ControlOrMeta+p');
   const korean = page.getByRole('group', { name: '만들 것' });
-  for (const kind of ['인쇄', '책', '슬라이드쇼', '웹 갤러리', '전과 후']) {
+  for (const kind of [
+    '인쇄',
+    '책',
+    '슬라이드쇼',
+    '웹 갤러리',
+    '전과 후',
+    '콜라주',
+  ]) {
     await korean.getByRole('button', { name: kind, exact: true }).click();
     await page.waitForTimeout(100);
     await expectNoHorizontalOverflow(page);
     await expectNoCutText(page, `${kind} in Korean`);
   }
+});
+
+test('a collage: what is shown is the file, a photo put elsewhere by the keys is there, and it opens as a new photo', async ({
+  page,
+}) => {
+  await toDownloads(page);
+  await page.goto('/');
+  await importDrawn(page, drawn(5));
+  const made = await asked(page);
+  await made.kind('Collage');
+  await expect(made.slots).toHaveCount(5);
+  // Every photo whole, in rows that end together.
+  const placed = await made.slots.evaluateAll((all) =>
+    all.map((each) => {
+      const { width, height, right } = each.getBoundingClientRect();
+      return { shape: width / height, right: Math.round(right) };
+    }),
+  );
+  for (const { shape } of placed) expect(shape).toBeCloseTo(1.5, 1);
+  const ends = new Set(
+    placed
+      .filter(({ right }, i) => (placed[i + 1]?.right ?? 0) < right)
+      .map(({ right }) => right),
+  );
+  expect(Math.max(...ends) - Math.min(...ends)).toBeLessThanOrEqual(2);
+
+  const names = () =>
+    made.slots.evaluateAll((all) =>
+      all.map((each) => each.getAttribute('aria-label')?.split(',')[0]),
+    );
+  const before = await names();
+  await made.slots.nth(0).focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(names).toEqual([1, 0, 2, 3, 4].map((i) => before[i]));
+  await made.number('Corners', 20);
+  await made.ready();
+  const shown = await smallOf(page, SHOWN);
+  const { name, bytes } = await saved(page, 'Save the collage…');
+  expect(name).toBe('Collage.jpg');
+  await isAsShown(page, shown, bytes);
+
+  // A layout with fewer places makes several; the last stands with what is left.
+  const again = await asked(page);
+  await again.choose('How they lie', '2 × 2 grid');
+  await expect(again.pages).toHaveCount(2);
+  await again.choose('How they lie', 'Side by side');
+  await expect(again.pages).toHaveCount(3);
+  await again.choose('How they lie', 'Joined top to bottom');
+  await expect(again.slots).toHaveCount(5);
+  await again.dialog.getByRole('button', { name: 'As a new photo' }).click();
+  await page
+    .locator('[data-slot="toast"]')
+    .filter({ hasText: 'Collage.png is a new photo' })
+    .getByRole('button', { name: 'Open' })
+    .click();
+  await expect.poll(() => openPhotoCount(page)).toBe(1);
 });

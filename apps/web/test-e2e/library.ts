@@ -213,6 +213,36 @@ export async function importDrawn(page: Page, photos: readonly Drawn[]) {
     }
     Object.assign(window, { showDirectoryPicker: async () => mine });
   }, photos);
+  await importMine(page);
+}
+
+/** Brings in files as they are, from that folder. */
+export async function importFiles(
+  page: Page,
+  files: readonly { name: string; bytes: Buffer }[],
+) {
+  for (const { name, bytes } of files) {
+    await page.evaluate(
+      async ({ name, base64 }) => {
+        const root = await navigator.storage.getDirectory();
+        const mine = await root.getDirectoryHandle('mine', { create: true });
+        const data = await (
+          await fetch(`data:application/octet-stream;base64,${base64}`)
+        ).blob();
+        const file = await mine.getFileHandle(name, { create: true });
+        const writable = await file.createWritable();
+        await writable.write(data);
+        await writable.close();
+        Object.assign(window, { showDirectoryPicker: async () => mine });
+      },
+      { name, base64: bytes.toString('base64') },
+    );
+  }
+  await importMine(page);
+}
+
+/** Imports what is in the folder that stands for the person's. */
+async function importMine(page: Page) {
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await page.getByRole('menuitem', { name: 'A folder' }).click();
   const dialog = page.getByRole('dialog', { name: 'Import photos' });
