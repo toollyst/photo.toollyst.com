@@ -277,6 +277,19 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - 칸은 창 밖에서 셈하고(`renderEngine.faces`), 그동안 커서가 기다림이고 `data-bucket="working"`입니다. 칠하는 편집은 `live`라 여러 칸을 빨리 지나가도 마지막 것만 그립니다.
 - 선은 점 고치기(A)로 고칩니다. 라이브 페인트의 칸(`ui/part.tsx`)에 통과 점 고치기의 단추가 있습니다.
 
+## 사본·뿌리기·반복·패턴·블렌드(S-56)
+
+[docs/build/items/S-56.md](../build/items/S-56.md). 하나를 고치면 그것으로 만든 모든 곳이 바뀝니다.
+
+- **이어진 사본**(`features/linked-copy`): 기능 `linked-copy`가 고른 레이어의 `instance`를 하나 만듭니다. 사진 위의 상자는 원본의 상자(`source`)를 사본의 자리로 옮긴 것(엔진 `core/copy-box.ts`)이라 보이는 것을 잡고, 원본이 커지거나 돌면 정리할 때 `doc`의 `copies.ts`가 사본의 상자를 맞춥니다. 칸에는 원본으로 가기, 부분마다 이 사본만의 색과 되돌리기, 모서리 지키기.
+- **뿌리기**(`features/symbol-sprayer`, ⇧S, 그리기 묶음): 붓 여덟 가지. 획 하나가 Undo 하나이고 Escape는 그 획만 버립니다.
+- **반복**(`features/repeat-part`): 기능 `repeat-layer`. 방사의 가운데, 격자의 옆·아래 사본, 거울의 선을 사진 위에서 끕니다(spec의 `places`: `axis`·`spacing`). 수는 폼에서.
+- **패턴**: 채우기의 패턴 칸(`shared/ui/pattern-picker.tsx`)은 준비된 것, 이 사진에서 만든 것(`patternsMade`, 그림은 `shared/model/pattern-pictures.ts`가 무늬 한 칸을 그려 지님), 사진 파일을 그림으로 보여 줍니다. 만든 것을 처음 고르면 그린 크기로 놓습니다.
+- **패턴 고치기**(`shared/model/pattern-edit.ts`, 띠는 `features/patterns`): 만들자마자, 또는 패턴 칸의 "패턴 고치기"로 엽니다. 숨은 패턴의 레이어를 보이게 하고, 무대는 `doc`의 `patternSurround`(그 패턴을 사진 전체에 깔고 자기 자리에 원본을 둔 다른 그림, 칸은 그리는 크기의 정수 픽셀이라 줄이 없음)를 바탕으로 깝니다. 여느 도구로 고치고, 그동안 새로 그린 것은 그 편집의 일부로 패턴에 들어갑니다(`keep`). 완료·Escape·다른 레이어 고르기로 끝나고, 끝낸 것을 되돌리면 다시 이어집니다.
+- **블렌드와 선 위에 놓기**(`features/laid-together`): 도형 둘을 고르고 `live-blend`, 선 하나와 여럿을 고르고 `objects-on-path`(고른 것 가운데 가장 긴 선: `lineAmong`). 그 가운데 어느 것을 골라도 칸이 나와 수·간격·따라갈 선·돌리기·방향, 시작 자리·놓이는 모습을 바꾸고 놓아줍니다.
+- **내용 바꾸기**: 픽셀 레이어와 고급 개체의 기능 `replace-contents`가 사진 파일을 물어 그 자리에 넣습니다.
+- **시험**: `linked-copy`·`repeat`·`symbol-sprayer`·`patterns`·`together`.spec.ts, `reuse.{mobile,tablet}.spec.ts`; 빠르기는 `bench/reuse.spec.ts`.
+
 ## 모양 바꾸기(S-31)
 
 사진과 얹은 그림을 손으로 옮기고 굽힙니다. 엔진의 셈은 [layers.md](layers.md)의 "뒤집기·기울이기·원근·워프·픽셀 유동화"에 있습니다. 코드는 `packages/editor-beginner/src/features/reshape-tools`(유동화·핀·평면)와 `features/bend-tools`(휘기·원근)입니다.
