@@ -1,5 +1,5 @@
-import type { LivePaintGraph } from '../core/live-paint';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
+import type { PackedGraph } from './packed';
 
 /*
  * Messages of the faces worker: the thread the faces and edges of a large
@@ -12,4 +12,4 @@ import type { LivePaintDrawing } from '../layers/live-paint/graph';
 export type FacesWorkerRequest = LivePaintDrawing;
 
 /** Its faces and edges, or why there are none. */
-export type FacesWorkerMessage = { graph: LivePaintGraph } | { error: string };
+export type FacesWorkerMessage = { packed: PackedGraph } | { error: string };

@@ -61,9 +61,38 @@ export type LivePaintDrawing = { path: PathData; gap: number };
 const kept = new Map<string, LivePaintGraph>();
 const MOST = 6;
 
-/** What tells one drawing from another. */
-export const keyOfDrawing = ({ path, gap }: LivePaintDrawing) =>
-  JSON.stringify([gap, path]);
+const number = new Float64Array(1);
+const bits = new Uint32Array(number.buffer);
+
+/** What tells one drawing from another: asked for at every move of a hand that paints, so every number in it goes into two sums, not into words. */
+export function keyOfDrawing({ path, gap }: LivePaintDrawing): string {
+  let [a, b, count] = [0x811c9dc5, 0x9e3779b9, 0];
+  const add = (value: number) => {
+    number[0] = value;
+    a = Math.imul(a ^ bits[0], 0x01000193);
+    a = Math.imul(a ^ bits[1], 0x01000193);
+    b = Math.imul((b << 13) ^ (b >>> 19) ^ bits[1], 0x85ebca6b);
+    b = Math.imul((b << 13) ^ (b >>> 19) ^ bits[0], 0xc2b2ae35);
+    count++;
+  };
+  const at = (point: PathXY | null | undefined) => {
+    add(point ? 1 : 0);
+    if (!point) return;
+    add(point.x);
+    add(point.y);
+  };
+  add(gap);
+  for (const { closed, points } of path) {
+    add(closed ? 1 : 0);
+    add(points.length);
+    for (const point of points) {
+      at(point);
+      at(point.in);
+      at(point.out);
+    }
+  }
+  return `${count} ${a >>> 0} ${b >>> 0}`;
+}
 
 function keep(key: string, graph: LivePaintGraph) {
   kept.delete(key);

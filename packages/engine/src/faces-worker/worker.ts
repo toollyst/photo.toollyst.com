@@ -1,4 +1,5 @@
 import { livePaintGraph } from '../core/live-paint';
+import { pack } from './packed';
 import type { FacesWorkerMessage, FacesWorkerRequest } from './protocol';
 
 /*
@@ -7,13 +8,14 @@ import type { FacesWorkerMessage, FacesWorkerRequest } from './protocol';
  */
 
 const scope = self as unknown as {
-  postMessage(message: FacesWorkerMessage): void;
+  postMessage(message: FacesWorkerMessage, transfer?: Transferable[]): void;
   onmessage: ((event: MessageEvent<FacesWorkerRequest>) => void) | null;
 };
 
 scope.onmessage = ({ data: { path, gap } }) => {
   try {
-    scope.postMessage({ graph: livePaintGraph(path, { gap }) });
+    const packed = pack(livePaintGraph(path, { gap }));
+    scope.postMessage({ packed }, [packed.points.buffer, packed.counts.buffer]);
   } catch (error) {
     scope.postMessage({
       error: error instanceof Error ? error.message : String(error),

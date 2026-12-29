@@ -1,3 +1,4 @@
+import { unpack } from '../faces-worker/packed';
 import type {
   FacesWorkerMessage,
   FacesWorkerRequest,
@@ -24,7 +25,7 @@ function work(start: () => Worker, drawing: LivePaintDrawing): Working {
   const done = new Promise<void>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<FacesWorkerMessage>) => {
       if ('error' in data) return reject(new Error(data.error));
-      keepLivePaintGraph(drawing, data.graph);
+      keepLivePaintGraph(drawing, unpack(data.packed));
       resolve();
     };
     worker.onerror = (event) =>
