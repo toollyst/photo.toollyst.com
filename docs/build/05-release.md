@@ -211,6 +211,21 @@
   | [US12243132B2](https://patents.google.com/patent/US12243132B2/en) Adobe(깊이로 엮어 그리기), 살아 있음 | 1: 개체마다 깊이 자리를 정하고, 아래 것의 픽셀을 위 것이 없는 자리에만 그림 | 픽셀마다의 깊이. 레이어는 아래부터 차례로 덮어 그림 |
   | [US8146021B1](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8146021) Adobe(선의 굵기를 끌어 바꾸기), 살아 있음(2009-08-18 출원, 397일 늘어남) | 1·13·20: 끈 자리의 양쪽에서 첫 모서리나 끝을 찾아 한계로 삼고, 그 사이만 바꿈 | 모서리와 끝을 찾는 것, 그것을 한계로 삼는 것. 바뀌는 거리는 사람이 정한 값("닿는 거리")이고, 끝이 그 안이면 끝도 함께 변함(`withWidthPoint`, S-53). 끝을 붙드는 자리를 저절로 두지 말 것 |
 
+- **색의 표**([S-54](items/S-54.md), 원문으로 읽음. 견줌은 우리의 읽기이지 법률 판단이 아님)
+
+  | 특허 | 청구항(요소) | 우리가 쓰지 않는 요소 |
+  | --- | --- | --- |
+  | [US8085276](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8085276) Adobe(조화색으로 다시 칠하기), 살아 있음(2006-11-30 출원, 207일 늘어남: 2027-06-25까지로 셈). 이어진 [US8373720](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8373720)은 앞의 것과 함께 끝나기로 함 | 독립항 모두: 쓰인 색을 읽고, 고른 조화색 묶음의 색 수만큼 그 색들을 나누고, 규칙으로 새 색을 만들어 입힘 | 조화색 묶음을 그림에 입히는 것, 쓰인 색을 나누는 것. 어울리는 색은 견본으로만 더해지고(`addHarmony`), 색 바꾸기는 사람이 색마다 바꿀 색을 고름(`recolorFrom`) |
+  | [US11410346](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11410346) Adobe(비율로 보이는 색 띠), 살아 있음(2021-01-28 출원) | 독립항 모두: 색을 묶고, 묶음마다 대표 색과 무게를 정해 비율 팔레트를 만들고, 그것을 바꾸면 다시 칠함 | 묶기, 대표 색, 무게. 쓰인 색을 있는 그대로 하나씩 늘어놓고(`colorsUsed`), 얼마나 쓰였는지는 보이지 않음. 비슷한 색을 묶거나 비율로 보이게 만들지 말 것 |
+
+- **라이브 페인트의 표**([S-55](items/S-55.md), 원문으로 읽음. 견줌은 우리의 읽기이지 법률 판단이 아님)
+
+  | 특허 | 청구항(요소) | 우리가 쓰지 않는 요소 |
+  | --- | --- | --- |
+  | [US7613341](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7613341) Adobe(그림의 틈 찾기), 살아 있음(2005-04-19 출원, 746일 늘어남: 2027-05-05까지로 셈) | 독립항 모두: 셈하는 선을 그림 위로 훑어 가며, 그 선 위에서 선분의 끝점을 찾고, 다른 선분까지의 거리를 가장 큰 틈과 견줌 | 훑는 선. 열린 끝마다 가장 가까운 선까지의 거리를 바로 잼(`gapLines`). 빠르게 만들려고 훑는 선을 넣지 말 것 |
+  | [US11682146](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11682146)과 이어진 [US12597178](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12597178) Adobe(경로의 한 토막만 고치기), 살아 있음(2021-11-09 출원, 늘어난 날 0) | 독립항 모두: 경로를 토막으로 떼고, 한 토막의 색이나 굵기를 고치고, 고친 토막과 옆 토막 사이에 둘을 잇는 이음을 저절로 만들어 그림 | 이음을 만드는 것. 토막마다 자기 획을 끝이 둥글게 그을 뿐이고, 사이에 두는 그림이 없음(`layers/live-paint/vector.ts`). 색이 다른 토막 사이를 메우거나 섞는 이음을 넣지 말 것. 둥근 끝이 이음으로 읽힐 수 있는지는 변호사에게 물을 것 |
+  | 같은 일의 앞선 것: [US7652668](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7652668)(틈 메우기), [US7646386](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7646386)·[US7256785](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7256785)(고친 뒤의 색) | 끝난 것으로 셈(2026-05-03, 2025-04-19). 날짜는 변호사가 확인할 것 | — |
+
 - **만들 것**
   - `docs/build/items`의 특허 줄을 모두 모아 한 표로: 우리 셈, 특허의 독립 청구항(원문), 겹치는 요소와 겹치지 않는 요소
   - 요소가 모두 겹치거나 가를 수 없는 것은 다른 셈으로 바꿈. 같은 사진에서 품질과 속도가 지금보다 나쁘지 않아야 하고, 옛 문서의 그림은 그대로
