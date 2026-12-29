@@ -174,7 +174,7 @@ const FOLDS: Fold[] = [
     names: 'threeD…',
     what: '3D',
     intro:
-      'A shape or path as a 3D object (Illustrator’s 3D and Materials): threeD "plane", "extrude" (threeDDepth, % of the shorter side; threeDTwist, threeDTaper, threeDBevel…), "revolve" (around its left edge; an open path as the profile) or "inflate" (puffed threeDDepth high, threeDVolume round, threeDBothSides), turned by X, Y and Z, perspective, one light; its fill is the material; threeDArt (a layer’s id, usually hidden) is mapped on its front, or round a revolve’s side (Map Art), threeDArtScale, threeDArtX, threeDArtY. layer "rasterize" bakes it:',
+      'A shape or path as a 3D object (Illustrator’s 3D and Materials): threeD "plane", "extrude" (threeDDepth, % of the shorter side; threeDTwist, threeDTaper, threeDBevel…), "revolve" (around its left edge; an open path as the profile) or "inflate" (puffed threeDDepth high, threeDVolume round, threeDBothSides), turned by X, Y and Z, perspective, one light; its fill is the material; threeDArt (a layer’s id, usually hidden) is mapped on its front, or round a revolve’s side (Map Art), threeDArtScale, threeDArtX, threeDArtY; threeDSideArt on one side of an extrusion (threeDSide: 1 the right one, on clockwise), as a box’s. layer "rasterize" bakes it:',
   },
   {
     topic: 'corners',

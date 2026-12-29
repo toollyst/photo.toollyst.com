@@ -6,6 +6,7 @@ import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { PICTURE_MASKS } from '../layers/mask';
 import { blendIfOf, isStyled, knockoutOf } from '../layers/style';
+import { saidMarks } from '../layers/vector';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
 
@@ -156,14 +157,12 @@ function paintsFlat(layer: LayerData) {
   const vector = getLayerSpec(layer.kind)?.vector;
   const props = propsOf(layer);
   if (!vector || !props) return false;
-  return vector
-    .draw(props, SOME_SIZE)
-    .marks.every(
-      (mark) =>
-        !mark.painted &&
-        (mark.fill.type === 'color' || mark.fill.type === 'none') &&
-        !mark.stroke?.gradient,
-    );
+  return saidMarks(vector.draw(props, SOME_SIZE).marks).every(
+    (mark) =>
+      !mark.painted &&
+      (mark.fill.type === 'color' || mark.fill.type === 'none') &&
+      !mark.stroke?.gradient,
+  );
 }
 
 /**

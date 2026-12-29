@@ -633,6 +633,7 @@ export {
   type Prepared,
   patternFlow,
   strokeSelectionFlow,
+  thenEdit,
   toPathFlow,
 } from './flows';
 export {
@@ -1705,7 +1706,14 @@ export {
 } from './text-style';
 export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
 export { isThingStep } from './thing-step';
-export { setThreeD, type ThreeDChange } from './three-d';
+export {
+  type ArtPlace,
+  artworkFor,
+  layArt,
+  setThreeD,
+  type ThreeDChange,
+  takesThreeD,
+} from './three-d';
 export {
   AUDIO_TOOL,
   type AudioPiece,

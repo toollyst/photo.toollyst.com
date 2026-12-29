@@ -1,3 +1,5 @@
+import { outlinesOf } from './solid/outline';
+import { pillowOf, puff, riseAt } from './solid/pillow';
 import type { PathData, PathXY } from './vector-path';
 
 /*
@@ -77,6 +79,8 @@ export type ThreeDSettings = {
   /** Revolve: how far around (degrees) and the axis's offset from the box's left edge. */
   revolve: number;
   offset: number;
+  /** Extrude: the side artwork lies on, clockwise from the one on the right (1); none when left out. */
+  side?: number;
   /** Where the light comes from: around the picture (0 top, clockwise) and up from it (0–90). */
   lightAngle: number;
   lightHeight: number;
@@ -96,6 +100,7 @@ export type ThreeDFace = {
 };
 
 type Vec = [number, number, number];
+const RAD = Math.PI / 180;
 
 const cubic = (a: number, b: number, c: number, d: number, t: number) => {
   const u = 1 - t;
@@ -145,8 +150,6 @@ export function outlineLoops(
   });
 }
 
-const RAD = Math.PI / 180;
-
 /** Rotation by X, then Y, then Z (degrees), as a function on points. */
 function rotation(x: number, y: number, z: number) {
   const [cx, sx] = [Math.cos(x * RAD), Math.sin(x * RAD)];
@@ -189,7 +192,7 @@ function normalOf(points: Vec[]): Vec {
  * widths): the same points, so a ring of the original and a ring of this
  * one join face by face.
  */
-function insetLoops(loops: XY[][], width: number): XY[][] {
+export function insetLoops(loops: XY[][], width: number): XY[][] {
   if (!(width > 0)) return loops;
   return loops.map((loop) => {
     const n = loop.length;
@@ -243,7 +246,7 @@ function insetLoops(loops: XY[][], width: number): XY[][] {
  * narrower (as a thin stroke of a letter holds a narrower bevel), so a
  * bevel never folds over itself into spikes.
  */
-function fittingInset(loops: XY[][], width: number): number {
+export function fittingInset(loops: XY[][], width: number): number {
   for (let w = width, k = 0; k < 12 && w > 1e-6; k++, w *= 0.75) {
     const moved = insetLoops(loops, w);
     const fits = moved.every((loop) =>
@@ -349,8 +352,8 @@ function edgeDistance(loops: XY[][], p: XY): number {
 /**
  * An inflated object's faces (Illustrator's Inflate): the outline's inside
  * (even-odd) cut into square cells, each a face lifted by how far its
- * points are from the edge, so the edge stays where it is and the middle
- * puffs `depth` high (`volume` from a cone to round); on its back too, or
+ * points stand on a pillow (`pillowOf`), so the edge stays where it is and
+ * the middle puffs `depth` high (`volume` from a cone to round); on its back too, or
  * the back a flat cap. The object is centered on its depth.
  */
 function inflateSolids(
@@ -371,30 +374,16 @@ function inflateSolids(
   const cell = Math.max(right - left, bottom - top) / INFLATE_CELLS || 1;
   const columns = Math.max(1, Math.ceil((right - left) / cell));
   const rows = Math.max(1, Math.ceil((bottom - top) / cell));
-  // How far its middle is from its edge: what puffs highest.
-  let reach = 0;
-  for (let row = 0; row <= rows * 2; row++) {
-    for (let column = 0; column <= columns * 2; column++) {
-      const p = { x: left + (column * cell) / 2, y: top + (row * cell) / 2 };
-      if (insideLoops(loops, p))
-        reach = Math.max(reach, edgeDistance(loops, p));
-    }
-  }
-  if (!(reach > 0)) return { solids: [], back: null };
+  const pillow = pillowOf(
+    outlinesOf(loops.map((points) => ({ closed: true, points }))),
+  );
+  if (!pillow) return { solids: [], back: null };
   const volume = Math.max(0, Math.min(1, settings.volume ?? 0.5));
-  const lifted = new Map<string, number>();
-  const height = (p: XY) => {
-    const key = `${p.x},${p.y}`;
-    let h = lifted.get(key);
-    if (h === undefined) {
-      const t = Math.min(1, edgeDistance(loops, p) / reach);
-      h =
-        settings.depth *
-        (volume * Math.sqrt(1 - (1 - t) ** 2) + (1 - volume) * t);
-      lifted.set(key, h);
-    }
-    return h;
-  };
+  // On its edge it stands at nothing, whatever the grid says there.
+  const height = (p: XY) =>
+    edgeDistance(loops, p) < 1e-3
+      ? 0
+      : settings.depth * puff(Math.min(1, riseAt(pillow, p)), volume);
   const both = !!settings.bothSides;
   const base = both ? 0 : -settings.depth / 2;
   const front: Vec[][][] = [];
@@ -461,6 +450,8 @@ export type ThreeDFront = {
   drawn: XY[][];
   /** Where artwork goes by default, flat: the middle of `flat` when not said. */
   center?: XY;
+  /** How it is lit there. */
+  lit: Pick<ThreeDFace, 'light' | 'shine'>;
 };
 
 /** The longest stretch of a revolve's profile off its axis: the side artwork wraps round. */
@@ -524,6 +515,7 @@ function revolveFront(
   sweep: number,
   place: (p: Vec) => XY,
   facing: (p: Vec, normal: Vec) => number,
+  lit: (normal: Vec) => ThreeDFront['lit'],
 ): ThreeDFront | null {
   const at = [0];
   for (let i = 1; i < run.length; i++) {
@@ -554,7 +546,7 @@ function revolveFront(
   };
   const point3 = (angle: number, p: XY): Vec => {
     const r = p.x - axis;
-    return [axis + r * Math.cos(angle), p.y, r * Math.sin(angle)];
+    return [r * Math.cos(angle), p.y, r * Math.sin(angle)];
   };
   const normal3 = (angle: number, nr: number, ny: number): Vec => [
     nr * Math.cos(angle),
@@ -645,7 +637,56 @@ function revolveFront(
     ],
     drawn: [drawn],
     center: { x: middle * radius, y: length / 2 },
+    lit: lit(normal3(middle, along(length / 2).nr, along(length / 2).ny)),
   };
+}
+
+/** Toward the light `settings` say, unit. */
+export function towardLight(
+  settings: Pick<ThreeDSettings, 'lightAngle' | 'lightHeight'>,
+): Vec {
+  const [angle, height] = [
+    settings.lightAngle * RAD,
+    settings.lightHeight * RAD,
+  ];
+  return unit([
+    Math.sin(angle) * Math.cos(height),
+    -Math.cos(angle) * Math.cos(height),
+    Math.sin(height),
+  ]);
+}
+
+/**
+ * What an object turns about, across its box from its middle: the middle,
+ * but a revolve's axis (its left edge, moved by the offset).
+ */
+export const pivotOf = (
+  size: { width: number },
+  { kind, offset }: Pick<ThreeDSettings, 'kind' | 'offset'>,
+) => (kind === 'revolve' ? offset - size.width / 2 : 0);
+
+/**
+ * How far the eye is from the object's middle, 0 for no perspective: the
+ * object fills the field of view across, and never reaches the eye
+ * whichever way it is turned.
+ */
+export function eyeOf(
+  size: { width: number; height: number },
+  settings: Pick<ThreeDSettings, 'kind' | 'depth' | 'offset' | 'perspective'>,
+): number {
+  const fov = Math.min(160, Math.max(0, settings.perspective));
+  if (!(fov > 0)) return 0;
+  const round = settings.kind === 'revolve';
+  // A revolve is as wide and deep as its outline swings round.
+  const width = round
+    ? 2 * Math.max(settings.offset, size.width - settings.offset)
+    : size.width;
+  const depth = round ? width : settings.kind === 'plane' ? 0 : settings.depth;
+  const reach = Math.max(width, size.height, depth, 1);
+  return (
+    reach / 2 / Math.tan((fov * RAD) / 2) +
+    Math.hypot(width, size.height, depth) / 2
+  );
 }
 
 /**
@@ -677,7 +718,7 @@ export function threeDScene(
   // A cap's side (+1 front, −1 back) by its face; sides have none.
   const caps = new Map<Vec[][], 1 | -1>();
   if (settings.kind === 'revolve') {
-    const axis = -size.width / 2 + settings.offset;
+    const axis = pivotOf(size, settings);
     const sweep = Math.max(1, Math.min(360, settings.revolve));
     const run = sideRun(loops, axis);
     if (run) side = { run, axis, sweep: sweep * RAD };
@@ -688,7 +729,7 @@ export function threeDScene(
         const angle = (s / steps) * sweep * RAD;
         return profile.map((p): Vec => {
           const r = p.x - axis;
-          return [axis + r * Math.cos(angle), p.y, r * Math.sin(angle)];
+          return [r * Math.cos(angle), p.y, r * Math.sin(angle)];
         });
       });
       const quads: Vec[][] = [];
@@ -808,19 +849,13 @@ export function threeDScene(
   }
 
   const turn = rotation(settings.rotateX, settings.rotateY, settings.rotateZ);
-  const reach = Math.max(size.width, size.height, settings.depth, 1);
-  const fov = Math.min(160, Math.max(0, settings.perspective));
-  // The eye's distance: the box fills the field of view across.
-  const eye = fov > 0 ? reach / 2 / Math.tan((fov * RAD) / 2) + reach / 2 : 0;
+  const eye = eyeOf(size, settings);
+  const pivot = pivotOf(size, settings);
   const project = ([x, y, z]: Vec) => {
     const scale = eye ? eye / Math.max(eye - z, 1e-3) : 1;
-    return { x: x * scale, y: y * scale };
+    return { x: pivot + x * scale, y: y * scale };
   };
-  const toLight = unit([
-    Math.sin(settings.lightAngle * RAD) * Math.cos(settings.lightHeight * RAD),
-    -Math.cos(settings.lightAngle * RAD) * Math.cos(settings.lightHeight * RAD),
-    Math.sin(settings.lightHeight * RAD),
-  ]);
+  const toLight = towardLight(settings);
   const half = unit([toLight[0], toLight[1], toLight[2] + 1]);
 
   // Whether a cap faces the eye: the whole solid lies behind the plane of
@@ -831,21 +866,29 @@ export function threeDScene(
     const toEye: Vec = eye ? [-x, -y, eye - z] : [0, 0, 1];
     return dot(normal, toEye) > 0;
   };
+  // How a face turned to `normal` is lit, on the side of it seen.
+  const litBy = (normal: Vec): ThreeDFront['lit'] => {
+    const way = normal[2] < 0 ? -1 : 1;
+    const diffuse = Math.max(0, way * dot(normal, toLight));
+    return {
+      light: Math.min(
+        1,
+        settings.ambient +
+          (1 - settings.ambient) * settings.intensity * diffuse,
+      ),
+      shine: Math.min(
+        1,
+        settings.highlight *
+          Math.max(0, way * dot(normal, half)) ** 24 *
+          diffuse,
+      ),
+    };
+  };
   const faces: (ThreeDFace & { depth: number })[] = [];
   for (const solid of solids) {
     const turned = solid.map((loop) => loop.map(turn));
     const all = turned.flat();
     if (all.length < 3) continue;
-    let normal = normalOf(turned[0]);
-    // Lit on the side seen.
-    if (normal[2] < 0) normal = [-normal[0], -normal[1], -normal[2]];
-    const diffuse = Math.max(0, dot(normal, toLight));
-    const light = Math.min(
-      1,
-      settings.ambient + (1 - settings.ambient) * settings.intensity * diffuse,
-    );
-    const shine =
-      settings.highlight * Math.max(0, dot(normal, half)) ** 24 * diffuse;
     const side = caps.get(solid);
     const depth =
       side === undefined
@@ -855,8 +898,7 @@ export function threeDScene(
           : Number.NEGATIVE_INFINITY;
     faces.push({
       loops: turned.map((loop) => loop.map(project)),
-      light,
-      shine: Math.min(1, shine),
+      ...litBy(normalOf(turned[0])),
       depth,
     });
   }
@@ -876,6 +918,7 @@ export function threeDScene(
         const view = unit(toEye(turned));
         return dot(turn(normal), view);
       },
+      (normal) => litBy(turn(normal)),
     );
     return { faces: shown, front };
   }
@@ -892,6 +935,7 @@ export function threeDScene(
       map,
       flat,
       drawn: flat.map((loop) => loop.map((p) => map(p.x, p.y))),
+      lit: litBy(turn([0, 0, 1])),
     },
   };
 }

@@ -38,6 +38,19 @@ const ROW: Point[] = Array.from({ length: 41 }, (_, i) => [
   0.5,
 ]);
 
+/**
+ * The faces an object is expanded into draw as it did: each in one color,
+ * so a rounded surface a shade off, and past it only where it ends (an
+ * edge's pixel, or a face as wide as the light runs there).
+ */
+function expectNearlyAs(after: Color[], before: Color[]) {
+  const off = before.filter(
+    (color, i) =>
+      Math.max(...color.map((c, k) => Math.abs(c - after[i][k]))) > 16,
+  );
+  expect(off.length, off.join(' / ')).toBeLessThanOrEqual(3);
+}
+
 test('an extruded, turned square shows a lit front and a darker side, the same in SVG', async ({
   page,
 }) => {
@@ -90,7 +103,7 @@ test('an extruded, turned square shows a lit front and a darker side, the same i
   expect(ring.length).toBeGreaterThan(drawn.length);
 });
 
-test('an inflated circle puffs: its middle lit, its rim in shade, the same in SVG', async ({
+test('an inflated circle puffs: its middle lit, its rim in shade, a picture of it in SVG', async ({
   page,
 }) => {
   await start(page);
@@ -122,12 +135,12 @@ test('an inflated circle puffs: its middle lit, its rim in shade, the same in SV
   expect(rim[0]).toBeLessThan(middle[0] - 60);
   expect(out).toEqual([255, 255, 255]);
   const svg = await exported(page, { format: 'svg' });
-  expect(svg.bytes.toString('utf8')).not.toContain('<image');
+  expect(svg.bytes.toString('utf8')).toContain('<image');
   const inSvg = await colorsOf(page, svg, points);
   for (const [i, color] of [middle, rim, out].entries()) {
     expect(
       Math.max(...color.map((c, k) => Math.abs(c - inSvg[i][k]))),
-    ).toBeLessThan(30);
+    ).toBeLessThan(4);
   }
 });
 
@@ -241,7 +254,7 @@ test('artwork mapped on a 3D front turns with it, kept inside, the same in SVG a
     [0.28, 0.28],
     [0.1, 0.1],
   ];
-  const blue = ([r, g, b]: Color) => b > 150 && r < 80 && g < 80;
+  const blue = ([r, g, b]: Color) => b > 90 && r < 60 && g < 60;
   const [middle, corner, out] = await colorsOf(
     page,
     await exported(page),
@@ -282,15 +295,10 @@ test('artwork mapped on a 3D front turns with it, kept inside, the same in SVG a
   })) as { stepIds: string[] };
   expect(stepIds.length).toBeGreaterThan(2);
   const after = await colorsOf(page, await exported(page), ROW);
-  for (const [i, color] of before.entries()) {
-    expect(
-      Math.max(...color.map((c, k) => Math.abs(c - after[i][k]))),
-      `${ROW[i]}: ${color} / ${after[i]}`,
-    ).toBeLessThan(12);
-  }
+  expectNearlyAs(after, before);
 });
 
-test('a label wraps round a revolved bottle where it faces the eye, the same in SVG and expanded', async ({
+test('a label wraps round a revolved bottle where it faces the eye, a picture of it in SVG', async ({
   page,
 }) => {
   await start(page);
@@ -318,7 +326,7 @@ test('a label wraps round a revolved bottle where it faces the eye, the same in 
     threeDArt: String(art.layerId),
     threeDArtScale: 40,
   });
-  const blue = ([r, g, b]: Color) => b > 150 && r < 80 && g < 80;
+  const blue = ([r, g, b]: Color) => b > 90 && r < 60 && g < 60;
   // The label on the bottle's middle; the bottle above and below it.
   const points: Point[] = [
     [0.45, 0.5],
@@ -331,7 +339,7 @@ test('a label wraps round a revolved bottle where it faces the eye, the same in 
   expect(reddish(above)).toBe(true);
   expect(reddish(below)).toBe(true);
   const svg = await exported(page, { format: 'svg' });
-  expect(svg.bytes.toString()).not.toContain('<image');
+  expect(svg.bytes.toString()).toContain('<image');
   const [svgMiddle, svgAbove] = await colorsOf(page, svg, points);
   expect(blue(svgMiddle)).toBe(true);
   expect(reddish(svgAbove)).toBe(true);
@@ -354,12 +362,9 @@ test('a label wraps round a revolved bottle where it faces the eye, the same in 
     width: null,
   });
   const after = await colorsOf(page, await exported(page), ROW);
-  for (const [i, color] of before.entries()) {
-    expect(
-      Math.max(...color.map((c, k) => Math.abs(c - after[i][k]))),
-      `${ROW[i]}: ${color} / ${after[i]}`,
-    ).toBeLessThan(12);
-  }
+  // The label is one color there, as far round as the smooth one's middle.
+  expect(after.map(blue)).toEqual(before.map(blue));
+  expect(after.map(reddish)).toEqual(before.map(reddish));
 });
 
 /** The bottom half of the picture, as a vector mask. */
@@ -460,11 +465,6 @@ for (const kind of ['extrude', 'revolve', 'inflate'] as const) {
     );
 
     const after = await colorsOf(page, await exported(page), ROW);
-    for (const [i, color] of before.entries()) {
-      expect(
-        Math.max(...color.map((c, k) => Math.abs(c - after[i][k]))),
-        `${ROW[i]}: ${color} / ${after[i]}`,
-      ).toBeLessThan(12);
-    }
+    expectNearlyAs(after, before);
   });
 }

@@ -50,6 +50,8 @@ export type MaskValues = {
  */
 export type MaskSources = {
   clip(id: string): Promise<ImageBitmap | null>;
+  /** The same, drawn so many times larger: what it draws is all its own (`pictureArt`). */
+  larger?(id: string, by: number): Promise<ImageBitmap | null>;
   asset(id: string): Promise<ImageBitmap | null>;
   /**
    * What a live area or a subject mask looks at when the layer is drawn

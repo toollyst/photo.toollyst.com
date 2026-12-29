@@ -7,7 +7,7 @@ import { brushIsVector } from '../brushes';
 import { liveBend, liveOutline } from '../live-effects';
 import { withArtwork } from '../pattern-fill';
 import { strokedMarks } from '../stroke';
-import { isThreeD, threeDMarks } from '../three-d';
+import { facesSayIt, isThreeD, threeDMarks } from '../three-d';
 import {
   type LayerOutline,
   NO_FILL,
@@ -66,6 +66,7 @@ export const shapeVector: VectorLayer = {
   can: (props, isVector) =>
     props.fillStyle !== 'pattern' &&
     props.fillStyle !== 'freeform' &&
+    facesSayIt(props) &&
     brushIsVector(props, isVector ?? (() => false)),
   draw(raw, image, _loaded, art) {
     const props = raw as Props;

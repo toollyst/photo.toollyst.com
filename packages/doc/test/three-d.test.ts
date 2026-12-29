@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { expandAppearance, setThreeD } from '../src';
+import {
+  artworkFor,
+  expandAppearance,
+  layArt,
+  setThreeD,
+  takesThreeD,
+  thenEdit,
+} from '../src';
 import { add, after, EMPTY } from './fixtures';
 
 describe('3D', () => {
@@ -36,6 +43,88 @@ describe('3D', () => {
     const photo = add(EMPTY, 'layer:text');
     const text = photo.steps.find((step) => step.toolId === 'layer:text');
     expect(setThreeD(photo, String(text?.id), { kind: 'plane' })).toBeNull();
+  });
+});
+
+describe('a layer laid on a 3D object', () => {
+  const withThree = () => {
+    let photo = add(EMPTY, 'layer:shape', {
+      values: { shape: 'star' },
+    });
+    photo = add(photo, 'layer:text', { values: { text: 'Label' } });
+    photo = add(photo, 'layer:shape', {
+      values: { threeD: 'extrude' },
+    });
+    const box = photo.steps.find((step) => step.values.threeD === 'extrude');
+    if (!box) throw new Error('no box');
+    return { photo, box };
+  };
+  const shownOf = (photo: typeof EMPTY, id: string) =>
+    photo.groups[id]?.enabled;
+
+  it('is any other layer, the one on top first', () => {
+    const { photo, box } = withThree();
+    const others = artworkFor(photo, box.id);
+    expect(others).toHaveLength(2);
+    expect(others.map(({ id }) => id)).not.toContain(box.groupId);
+    expect(others[0].name).toBe('Text');
+  });
+
+  it('hides where it lay, and shows again when it is taken off, one undo each', () => {
+    const { photo, box } = withThree();
+    const [text, star] = artworkFor(photo, box.id);
+    const on = after(photo, layArt(photo, box.id, 'front', text.id));
+    const values = (now: typeof photo) =>
+      now.steps.find((step) => step.id === box.id)?.values;
+    expect(values(on)?.threeDArt).toBe(text.id);
+    expect(shownOf(on, text.id)).toBe(false);
+    expect(on.selection).toEqual(photo.selection);
+    // Another in its place: the first is back on the photo.
+    const next = after(on, layArt(on, box.id, 'front', star.id));
+    expect([shownOf(next, text.id), shownOf(next, star.id)]).toEqual([
+      true,
+      false,
+    ]);
+    // One on both its front and its side stays hidden until off both.
+    const both = after(next, layArt(next, box.id, 'side', star.id));
+    const half = after(both, layArt(both, box.id, 'front', null));
+    expect(shownOf(half, star.id)).toBe(false);
+    const off = after(half, layArt(half, box.id, 'side', null));
+    expect(shownOf(off, star.id)).toBe(true);
+    expect(layArt(off, box.id, 'side', null)).toBeNull();
+  });
+
+  it('needs a 3D object', () => {
+    const { photo } = withThree();
+    const star = photo.steps.find((step) => step.values.shape === 'star');
+    expect(takesThreeD(star)).toBe(true);
+    expect(layArt(photo, String(star?.id), 'front', 'x')).toBeNull();
+  });
+});
+
+describe('a flow with one more edit', () => {
+  it('makes both one edit, with what the flow gave', () => {
+    const photo = add(EMPTY, 'layer:shape');
+    const [shape] = photo.steps.filter((s) => s.toolId === 'layer:shape');
+    const flow = thenEdit(
+      {
+        make: (now) => {
+          const made = setThreeD(now, shape.id, { kind: 'plane' });
+          return made && { ...made, result: shape.id };
+        },
+        assets: ['kept'],
+      },
+      (now, id) => setThreeD(now, id, { kind: 'extrude', Depth: 33 }),
+    );
+    if ('problem' in flow) throw new Error('a problem');
+    const made = flow.make(photo, []);
+    expect(made?.result).toBe(shape.id);
+    expect(flow.assets).toEqual(['kept']);
+    expect(
+      after(photo, made).steps.find((s) => s.id === shape.id)?.values,
+    ).toMatchObject({ threeD: 'extrude', threeDDepth: 33 });
+    const problem = { problem: 'nothing' } as const;
+    expect(thenEdit<string>(problem, () => null)).toBe(problem);
   });
 });
 
@@ -133,7 +222,8 @@ describe('Expand Appearance of 3D', () => {
     // Over the faces, in the artwork's paint, no longer 3D.
     expect(made.at(-1)?.values.mask).toBe('path');
     for (const piece of mapped) {
-      expect(piece.values.fill).toBe('#0000ff');
+      // Its blue, lit as the front it lies on.
+      expect(piece.values.fill).toMatch(/^#0.0.[89a-f].$/);
       expect(piece.values.threeD).toBe('none');
       const mask = piece.values.maskPath as { points: { x: number }[] }[];
       for (const point of mask.flatMap((subpath) => subpath.points)) {

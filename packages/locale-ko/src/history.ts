@@ -317,4 +317,7 @@ export const history: Messages = {
   'Take back an eye': '눈 하나 되돌리기',
   'Take back red eyes': '적목 모두 되돌리기',
   'Done with pattern': '패턴 고치기 끝',
+  'Turn in 3D': '3D로 돌리기',
+  'Put on the 3D object': '3D에 레이어 붙이기',
+  'Take off the 3D object': '3D에서 레이어 떼기',
 };

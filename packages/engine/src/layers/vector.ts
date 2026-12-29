@@ -2,10 +2,11 @@ import type { CanvasBlend } from '../core/blend-modes';
 import type { Bristle } from '../core/bristle';
 import type { Fill } from '../core/paint-geometry';
 import type { AlongMap, BrushColorize } from '../core/path-brushes';
+import type { SolidShape } from '../core/solid/picture';
 import { MITER_LIMIT } from '../core/stroke-style';
 import type { Placement, Size } from '../core/types';
 import type { PathData } from '../core/vector-path';
-import type { BrushArtLookup } from './brushes';
+import type { BrushArt, BrushArtLookup } from './brushes';
 import type { ShapeTracer } from './shape/geometry';
 
 /*
@@ -86,11 +87,14 @@ export type VectorMark = {
    */
   banded?: true;
   /**
-   * A brush stroke only the canvas paints: a bristle brush's paint, or
-   * artwork that is a picture. A vector file can't say it, so a layer with
-   * one is a picture there (its kind's `can`); the mark traces nothing.
+   * What only the canvas paints: a bristle brush's paint, artwork that is a
+   * picture, a 3D object. A vector file can't say it, so a layer with one
+   * is a picture there (its kind's `can`), or says it another way (`said`);
+   * the mark traces nothing.
    */
-  painted?: BrushPainting;
+  painted?: Painting;
+  /** What `painted` is in outlines, for what draws no pixels (`saidMarks`). */
+  said?: () => VectorMark[];
   /**
    * How it mixes with the marks under it (one entry of an appearance). The
    * marks of one entry share one mix: a run of them is laid on as one.
@@ -100,7 +104,21 @@ export type VectorMark = {
   clip?: (to: VectorTracer) => void;
 };
 
-/** What a brush paints that only the canvas can (`VectorMark.painted`). */
+/** A 3D object, lit pixel by pixel (`core/solid`), around its box's middle. */
+export type SolidPainting = SolidShape & {
+  type: 'solid';
+  /** Artwork laid on its front (a revolve: round it), and on a side of it. */
+  front: LaidArt | null;
+  side: LaidArt | null;
+};
+
+/** Artwork on a surface: how large its pixels land, and where its middle does, flat. */
+export type LaidArt = { art: BrushArt; share: number; x: number; y: number };
+
+/** What only the canvas paints (`VectorMark.painted`). */
+export type Painting = BrushPainting | SolidPainting;
+
+/** What a brush paints that only the canvas can. */
 export type BrushPainting =
   | {
       type: 'bristles';
@@ -121,6 +139,10 @@ export type BrushPainting =
       /** Stained toward a color by an amount (0–100), its light kept (a symbol's stain). */
       stain?: { color: string; amount: number };
     };
+
+/** A drawing's marks for what draws no pixels: what only the canvas paints as outlines, where it has them. */
+export const saidMarks = (marks: readonly VectorMark[]): VectorMark[] =>
+  marks.flatMap((mark) => mark.said?.() ?? [mark]);
 
 /**
  * A part of a drawing laid on as one: at `opacity` (0–1), by `blend`

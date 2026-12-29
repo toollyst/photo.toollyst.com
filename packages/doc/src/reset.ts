@@ -94,6 +94,7 @@ export const KEPT_NAMES: ReadonlySet<string> = new Set([
   'brushArt',
   'fillPatternArt',
   'threeDArt',
+  'threeDSideArt',
   'brushOuterCorner',
   'brushInnerCorner',
   'brushStartTile',

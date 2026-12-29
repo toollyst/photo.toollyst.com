@@ -3060,6 +3060,15 @@ export const engine: Messages = {
   Cap: '마개',
   'Closes its front and back; off, it is hollow.':
     '앞과 뒤를 막습니다. 끄면 속이 빕니다.',
+  'Artwork on a side': '옆면에 입힌 아트워크',
+  'The stepId or layer id of the layer laid on one side of an extrusion (the side of a box), upright as it is seen from there; change that layer and the side follows.':
+    '돌출의 한 면(상자의 옆면)에 입힐 레이어의 stepId나 레이어 id입니다. 그쪽에서 볼 때 바로 서게 놓이고, 그 레이어를 고치면 따라 바뀝니다.',
+  'Which side': '붙일 면',
+  'Counted clockwise from the one on the right: a side goes from corner to corner.':
+    '오른쪽 면부터 시계 방향으로 셉니다. 한 면은 모퉁이에서 모퉁이까지입니다.',
+  'Side artwork size': '옆면 아트워크 크기',
+  'Its size, as a share of what fits on the side.':
+    '그 면에 꼭 맞는 크기에 대한 비율입니다.',
   'Revolve angle': '회전 각도',
   'Axis offset': '축 오프셋',
   'How far right of its left edge it revolves around.':

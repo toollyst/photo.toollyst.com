@@ -5,7 +5,7 @@ import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import type { BrushArtLookup } from '../layers/brushes';
 import { layerSchema } from '../layers/define';
-import type { VectorStroke } from '../layers/vector';
+import { saidMarks, type VectorStroke } from '../layers/vector';
 import { normalizeProps } from '../schema';
 import { placedPath as placed, markPath as recorded } from './drawing';
 
@@ -23,7 +23,13 @@ function ownDrawing(
     unknown
   >;
   // The layer's own outline: its appearance's more strokes are its own.
-  return spec.vector.draw({ ...props, appearance: [] }, frame, undefined, art);
+  const drawing = spec.vector.draw(
+    { ...props, appearance: [] },
+    frame,
+    undefined,
+    art,
+  );
+  return { ...drawing, marks: saidMarks(drawing.marks) };
 }
 
 /*

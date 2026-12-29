@@ -1,9 +1,10 @@
 import { rgbOfHex } from '../core/color-space';
 import { colorizeRgb } from '../core/path-brushes';
 import { stainRgb } from '../core/symbols';
-import type { BrushPainting } from '../layers/vector';
+import type { BrushPainting, Painting } from '../layers/vector';
 import { createCanvas } from './canvas';
 import { layMapped, pictureLevels } from './distort';
+import { paintSolid } from './solid-paint';
 
 /*
  * Worker only. What a brush paints that no vector file can say
@@ -126,8 +127,9 @@ function paintPictures(
   ctx.restore();
 }
 
-/** A brush's painting on the canvas, in its marks' place (`ctx`'s transform). */
-export function paintBrush(ctx: Ctx, painting: BrushPainting) {
-  if (painting.type === 'bristles') paintBristles(ctx, painting);
+/** What only the canvas paints, in its mark's place (`ctx`'s transform). */
+export function paintBrush(ctx: Ctx, painting: Painting) {
+  if (painting.type === 'solid') paintSolid(ctx, painting);
+  else if (painting.type === 'bristles') paintBristles(ctx, painting);
   else paintPictures(ctx, painting);
 }

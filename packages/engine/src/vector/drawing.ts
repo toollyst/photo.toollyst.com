@@ -5,7 +5,11 @@ import { getLayerSpec } from '../layers';
 import type { ArtMark, BrushArt, BrushArtLookup } from '../layers/brushes';
 import { layerSchema } from '../layers/define';
 import { PathRecorder } from '../layers/shape/to-path';
-import type { VectorDrawing, VectorMark } from '../layers/vector';
+import {
+  saidMarks,
+  type VectorDrawing,
+  type VectorMark,
+} from '../layers/vector';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
 import {
@@ -79,9 +83,10 @@ export function layerDrawing(
     unknown
   >;
   if (props.blend !== 'source-over' || props.mask !== 'none') return null;
+  const drawing = vector.draw(props, image, loaded, art);
   return {
     opacity: Number(props.opacity),
-    drawing: vector.draw(props, image, loaded, art),
+    drawing: { ...drawing, marks: saidMarks(drawing.marks) },
   };
 }
 

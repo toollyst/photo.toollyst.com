@@ -348,6 +348,7 @@ export {
   MIN_PLACEMENT,
   parseAspect,
   pixelRect,
+  placementBox,
 } from './core/geometry';
 export {
   addMeshLine,
@@ -656,6 +657,7 @@ export {
   snapPoint,
   snapRect,
 } from './core/snap';
+export { cubeSeen, type Turn, turnedBy } from './core/solid/turn';
 export {
   findSpots,
   type Spot,
@@ -737,6 +739,7 @@ export {
   type TextAlign,
   type TextRun,
 } from './core/text-runs';
+export { pivotOf } from './core/three-d';
 export {
   frameCount,
   type KeyEase,
@@ -921,6 +924,7 @@ export {
   brushIsVector,
   brushOf,
   threeDArtId,
+  threeDSideArtId,
 } from './layers/brushes';
 export {
   canvasMapOf,
@@ -1083,7 +1087,7 @@ export {
   type StrokeStyle,
   styleValues,
 } from './layers/style';
-export { wrappedTextFit } from './layers/text/boxes';
+export { textBlock, wrappedTextFit } from './layers/text/boxes';
 export { isFlowed } from './layers/text/flow';
 export {
   ensureFont,
@@ -1130,10 +1134,12 @@ export {
   type SpellingLanguage,
 } from './layers/text/spelling';
 export {
+  extrudedSides,
   FACE_SEAM,
   isThreeD,
   THREE_D_KEYS,
   threeDBoxFaces,
+  threeDPicture,
 } from './layers/three-d';
 export { straightenedSize, turnedSize } from './layers/transform/spec';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';

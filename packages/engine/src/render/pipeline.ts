@@ -40,10 +40,10 @@ import {
 } from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { deskOf } from './desk';
-import { cutToDrawn } from './drawn';
 import { noteUsed, usedAt } from './drew';
 import { thumbnailOf } from './encode';
 import { type StepAnswer, slotOf } from './kept-answer';
+import { pictureArt } from './laid-art';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { showsInPixels } from './part-rules';
 import { drawPlaced, partOf } from './placed';
@@ -569,14 +569,14 @@ function brushArt(
   const find = async (id: string): Promise<BrushArt | null> => {
     const vector = vectorArt(step.clips?.[id], input);
     if (vector) return vector;
-    const drawn = await sources.clip(id);
-    if (!drawn) return null;
-    try {
-      const cut = cutToDrawn(drawn);
-      return cut ? { bounds: cut.box, picture: cut.canvas } : null;
-    } finally {
-      letGoOf(drawn);
-    }
+    return pictureArt(
+      step,
+      id,
+      input,
+      async (by) =>
+        (by !== 1 ? await sources.larger?.(id, by) : null) ??
+        (by === 1 ? sources.clip(id) : null),
+    );
   };
   return (id) => {
     let art = found.get(id);
@@ -628,6 +628,19 @@ function maskSources(
         },
       };
       return reading([under], () => drawOnClear(jobs, under, there, scale));
+    },
+    larger: async (id, by) => {
+      const jobs = step.clips?.[id];
+      if (!jobs?.length) return null;
+      const [blank] = createCanvas(size.width * by, size.height * by);
+      const clear = blank.transferToImageBitmap();
+      try {
+        return await reading([clear], () =>
+          drawOnClear(jobs, clear, read, scale * by),
+        );
+      } finally {
+        clear.close();
+      }
     },
     seen: work.seen,
   };

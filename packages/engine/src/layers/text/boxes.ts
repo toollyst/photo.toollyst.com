@@ -1,3 +1,4 @@
+import { placementLinear } from '../../core/placement';
 import type { Placement, Size } from '../../core/types';
 import { ensureFont } from './fonts';
 import { ensureHyphenation } from './hyphenation';
@@ -106,5 +107,39 @@ export function anchoredBox(
     width: block.width / image.width,
     height: block.height / image.height,
     rotation: 0,
+  };
+}
+
+/**
+ * The box a text's warp bends, as it was before it: its block with any box
+ * behind, where it is drawn in `image`. Null for text a warp doesn't bend
+ * (along a path, repeated) and where text can't be measured.
+ */
+export function textBlock(
+  props: Record<string, unknown>,
+  image: Size,
+): Placement | null {
+  if (props.repeat === true || isOnPath(props)) return null;
+  const plan = planHere(props, image);
+  if (!plan?.block.width || !plan.block.height) return null;
+  const { block, cx, cy, angle } = plan;
+  const free = props.position === 'free';
+  const own = free ? (props.placement as Placement) : null;
+  const middle = {
+    x: block.x + block.width / 2,
+    y: block.y + block.height / 2,
+  };
+  // Where its middle is drawn: turned, mirrored and slanted with its box.
+  const [a, b, c, d] = own
+    ? placementLinear(own)
+    : [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle)];
+  const { corners: _corners, warp: _warp, ...plain } = own ?? {};
+  return {
+    ...plain,
+    x: (cx + a * middle.x + c * middle.y - block.width / 2) / image.width,
+    y: (cy + b * middle.x + d * middle.y - block.height / 2) / image.height,
+    width: block.width / image.width,
+    height: block.height / image.height,
+    rotation: own ? own.rotation : (angle * 180) / Math.PI,
   };
 }

@@ -1,5 +1,7 @@
 import { rgbOfHex } from '../core/color-space';
 import { type Fill, type FillProps, fillOf } from '../core/paint-geometry';
+import { extrudedSide, sidesOf } from '../core/solid/mesh';
+import { solidPicture } from '../core/solid/picture';
 import {
   type BevelShape,
   litColor,
@@ -8,19 +10,33 @@ import {
   type ThreeDSettings,
   threeDScene,
 } from '../core/three-d';
-import type { Size } from '../core/types';
+import type { Placement, Rect, Size } from '../core/types';
 import { mapPath, type PathData, pathInto } from '../core/vector-path';
 import { prop } from '../schema';
-import { artMarks, type BrushArtLookup, threeDArtId } from './brushes';
+import {
+  artMarks,
+  type BrushArt,
+  type BrushArtLookup,
+  threeDArtId,
+  threeDSideArtId,
+} from './brushes';
+import type { LayerSpec } from './define';
 import { liveOutline } from './live-effects';
-import { NO_FILL, type VectorMark, type VectorTracer } from './vector';
+import {
+  type LaidArt,
+  NO_FILL,
+  type SolidPainting,
+  type VectorMark,
+  type VectorTracer,
+} from './vector';
 
 /*
  * Illustrator's 3D and Materials on a shape or path: the values (`threeD`
  * and those after it, none by default so old documents draw as they did)
- * and the marks it draws instead of its fill and outline, the faces
+ * and what it draws instead of its fill and outline: on the canvas an
+ * object lit pixel by pixel (`core/solid`), in a vector file the faces
  * `core/three-d.ts` turns, lights and orders, each a polygon in its lit
- * color. Plain polygons: the canvas, SVG and PDF draw them alike.
+ * color.
  */
 
 type Values = Record<string, unknown>;
@@ -32,6 +48,7 @@ const inflated = (values: Values) => values.threeD === 'inflate';
 const deep = (values: Values) => extruded(values) || inflated(values);
 const mapped = (values: Values) =>
   on(values) && typeof values.threeDArt === 'string' && values.threeDArt !== '';
+const sided = (values: Values) => threeDSideArtId(values) !== null;
 const beveled = (values: Values) =>
   extruded(values) && !!values.threeDBevel && values.threeDBevel !== 'none';
 
@@ -194,6 +211,31 @@ export const threeDProps = () => ({
     slider: true,
     visible: mapped,
   }),
+  threeDSideArt: prop.text({
+    label: 'Artwork on a side',
+    hint: 'The stepId or layer id of the layer laid on one side of an extrusion (the side of a box), upright as it is seen from there; change that layer and the side follows.',
+    default: '',
+    maxLength: 64,
+    visible: () => false,
+  }),
+  threeDSide: prop.number({
+    label: 'Which side',
+    hint: 'Counted clockwise from the one on the right: a side goes from corner to corner.',
+    default: 1,
+    min: 1,
+    max: 100,
+    visible: sided,
+  }),
+  threeDSideScale: prop.number({
+    label: 'Side artwork size',
+    hint: 'Its size, as a share of what fits on the side.',
+    default: 100,
+    min: 1,
+    max: 400,
+    unit: '%',
+    slider: true,
+    visible: sided,
+  }),
   threeDCap: prop.boolean({
     label: 'Cap',
     hint: 'Closes its front and back; off, it is hollow.',
@@ -259,6 +301,12 @@ export const THREE_D_KEYS = Object.keys(threeDProps());
 /** Whether `values` make a 3D object. */
 export const isThreeD = on;
 
+/** Reads a value that is a number, else what it is without one. */
+const numberOf = (values: Values) => (key: string, fallback: number) => {
+  const value = Number(values[key]);
+  return Number.isFinite(value) ? value : fallback;
+};
+
 /** The color a face is lit from: the fill's, or a gradient's middle. */
 function baseColor(fill: Fill, stroke: unknown): number[] {
   if (fill.type === 'color') return rgbOfHex(fill.color);
@@ -273,36 +321,24 @@ function baseColor(fill: Fill, stroke: unknown): number[] {
   return rgbOfHex(typeof stroke === 'string' ? stroke : '#808080');
 }
 
+/** The color a 3D object has, and the one its shade goes to. */
+const colorsOf = (values: Values, fill: Fill) => ({
+  color: baseColor(fill, values.stroke),
+  shade: rgbOfHex(
+    typeof values.threeDShade === 'string' ? values.threeDShade : '#000000',
+  ),
+});
+
 const hex = (rgb: readonly number[]) =>
   `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
 
 /** A face as drawn: its loops (pixels around the box's middle) and its lit color. */
 type LitFace = { loops: { x: number; y: number }[][]; color: string };
 
-/** The faces of `path` (pixels around its box's middle), lit, back to front. */
-function litFaces(
-  values: Values,
-  path: PathData,
-  box: { width: number; height: number },
-  short: number,
-  fill: Fill,
-): LitFace[] {
-  return litScene(values, path, box, short, fill).faces;
-}
-
-/** The faces of `path`, lit, back to front, and its front when it shows. */
-function litScene(
-  values: Values,
-  path: PathData,
-  box: { width: number; height: number },
-  short: number,
-  fill: Fill,
-): { faces: LitFace[]; front: ThreeDFront | null } {
-  const num = (key: string, fallback: number) => {
-    const value = Number(values[key]);
-    return Number.isFinite(value) ? value : fallback;
-  };
-  const settings: ThreeDSettings = {
+/** What the 3D values say, lengths in pixels of a picture `short` on its shorter side. */
+function settingsOf(values: Values, short: number): ThreeDSettings {
+  const num = numberOf(values);
+  return {
     kind: values.threeD as ThreeDKind,
     depth: (num('threeDDepth', 10) / 100) * short,
     volume: num('threeDVolume', 50) / 100,
@@ -325,16 +361,36 @@ function litScene(
     perspective: num('threeDPerspective', 0),
     revolve: num('threeDRevolve', 360),
     offset: (num('threeDOffset', 0) / 100) * short,
+    side: threeDSideArtId(values) ? num('threeDSide', 1) : undefined,
     lightAngle: num('threeDLightAngle', -45),
     lightHeight: num('threeDLightHeight', 45),
     intensity: num('threeDIntensity', 100) / 100,
     ambient: num('threeDAmbient', 40) / 100,
     highlight: num('threeDHighlight', 30) / 100,
   };
-  const color = baseColor(fill, values.stroke);
-  const shade = rgbOfHex(
-    typeof values.threeDShade === 'string' ? values.threeDShade : '#000000',
-  );
+}
+
+/** The faces of `path` (pixels around its box's middle), lit, back to front. */
+function litFaces(
+  values: Values,
+  path: PathData,
+  box: { width: number; height: number },
+  short: number,
+  fill: Fill,
+): LitFace[] {
+  return litScene(values, path, box, short, fill).faces;
+}
+
+/** The faces of `path`, lit, back to front, and its front when it shows. */
+function litScene(
+  values: Values,
+  path: PathData,
+  box: { width: number; height: number },
+  short: number,
+  fill: Fill,
+): { faces: LitFace[]; front: ThreeDFront | null } {
+  const settings = settingsOf(values, short);
+  const { color, shade } = colorsOf(values, fill);
   const { faces, front } = threeDScene(path, box, settings);
   return {
     faces: faces.map((face) => ({
@@ -357,6 +413,70 @@ const traceLoops =
     }
   };
 
+const boundsOf = (loops: readonly (readonly { x: number; y: number }[])[]) => {
+  const xs = loops.flat().map((p) => p.x);
+  const ys = loops.flat().map((p) => p.y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+};
+
+/**
+ * The layer mapped on a 3D object (`threeDArt`), fitted in the box of the
+ * surface it lies on (`within`, flat), scaled and moved as the values say:
+ * how large its pixels land, and where its middle does. Null for none.
+ */
+function laidArt(
+  values: Values,
+  art: BrushArtLookup | undefined,
+  within: Rect,
+  center?: { x: number; y: number },
+): LaidArt | null {
+  const id = threeDArtId(values);
+  const num = numberOf(values);
+  return fittedArt((id && art?.(id)) || null, within, {
+    center,
+    scale: num('threeDArtScale', 100) / 100,
+    x: num('threeDArtX', 0) / 100,
+    y: num('threeDArtY', 0) / 100,
+  });
+}
+
+/** Artwork fitted in a box, scaled, its middle moved by shares of the box. */
+function fittedArt(
+  art: BrushArt | null,
+  within: Rect,
+  {
+    center = {
+      x: within.x + within.width / 2,
+      y: within.y + within.height / 2,
+    },
+    scale,
+    x = 0,
+    y = 0,
+  }: {
+    center?: { x: number; y: number };
+    scale: number;
+    x?: number;
+    y?: number;
+  },
+): LaidArt | null {
+  if (!art) return null;
+  const share =
+    scale *
+    Math.min(
+      within.width / (art.bounds.width || 1),
+      within.height / (art.bounds.height || 1),
+    );
+  return share > 0
+    ? {
+        art,
+        share,
+        x: center.x + x * within.width,
+        y: center.y + y * within.height,
+      }
+    : null;
+}
+
 /**
  * Artwork mapped on a 3D front (Illustrator's Map Art): the layer
  * `threeDArt` fitted in the front's flat box, scaled and moved as its
@@ -368,33 +488,22 @@ function mappedArt(
   front: ThreeDFront,
   art: BrushArtLookup | undefined,
 ): VectorMark[] {
-  const id = threeDArtId(values);
-  const found = id && art ? art(id) : null;
-  if (!found) return [];
-  const xs = front.flat.flat().map((p) => p.x);
-  const ys = front.flat.flat().map((p) => p.y);
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  const laid = laidArt(values, art, boundsOf(front.flat), front.center);
+  if (!laid) return [];
+  const { art: found, share: scale, x: cx, y: cy } = laid;
   const aw = found.bounds.width || 1;
   const ah = found.bounds.height || 1;
-  const num = (key: string, fallback: number) => {
-    const value = Number(values[key]);
-    return Number.isFinite(value) ? value : fallback;
-  };
-  const scale =
-    Math.min(width / aw, height / ah) * (num('threeDArtScale', 100) / 100);
-  if (!(scale > 0)) return [];
-  const middle = front.center ?? {
-    x: left + width / 2,
-    y: top + height / 2,
-  };
-  const cx = middle.x + (num('threeDArtX', 0) / 100) * width;
-  const cy = middle.y + (num('threeDArtY', 0) / 100) * height;
+  const shade = rgbOfHex(
+    typeof values.threeDShade === 'string' ? values.threeDShade : '#000000',
+  );
+  // Lit as the front it lies on.
+  const lit = (color: string) =>
+    hex(litColor(rgbOfHex(color), shade, front.lit));
   const map = (u: number, v: number) =>
     front.map(cx + (u - 0.5) * aw * scale, cy + v * ah * scale);
   const clip = traceLoops(front.drawn);
   if (found.marks) {
-    return artMarks(found, map, false, scale, (color) => color).map((mark) => ({
+    return artMarks(found, map, false, scale, lit).map((mark) => ({
       ...mark,
       brushed: undefined,
       clip,
@@ -421,9 +530,20 @@ function mappedArt(
 export const FACE_SEAM = 0.5;
 
 /**
- * What a 3D shape or path draws: each face of `path` (pixels around its
- * box's middle, `box` its size) in its lit color, back to front. Each face
- * is edged in its own color, a hair wide, so faces meet with no seam.
+ * Whether a vector file says a 3D object as its faces, each in its lit
+ * color: flat ones and an extrusion's. What is round all over (revolved,
+ * inflated) has no color a face could have, and artwork on a side may be
+ * hidden by the rest: those are a picture there.
+ */
+export const facesSayIt = (values: Values) =>
+  !on(values) ||
+  (!revolved(values) && !inflated(values) && !threeDSideArtId(values));
+
+/**
+ * What a 3D shape or path draws, `path` in pixels around its box's middle,
+ * `box` its size: the object lit pixel by pixel (`SolidPainting`), or, for
+ * what draws no pixels, its faces, back to front, each in its lit color
+ * and edged a hair in it, so faces meet with no seam.
  */
 export function threeDMarks(
   values: Values,
@@ -433,17 +553,55 @@ export function threeDMarks(
   fill: Fill,
   art?: BrushArtLookup,
 ): VectorMark[] {
-  const { faces, front } = litScene(values, path, box, short, fill);
+  const settings = settingsOf(values, short);
+  const { color, shade } = colorsOf(values, fill);
+  const mapped = threeDArtId(values) && art;
+  // Round a revolve it goes where the side faces the eye.
+  const turned =
+    mapped && revolved(values) ? threeDScene(path, box, settings).front : null;
+  const flat = turned?.flat ?? path.map((subpath) => subpath.points);
+  const side = threeDSideArtId(values);
+  const wall =
+    side && art && settings.side
+      ? extrudedSide(path, settings.depth, settings.side)
+      : null;
   return [
-    ...faces.map(
-      ({ loops, color }): VectorMark => ({
-        trace: traceLoops(loops),
-        fill: { type: 'color', color },
-        fillRule: 'evenodd',
-        stroke: { color, width: FACE_SEAM, join: 'round' },
-      }),
-    ),
-    ...(front ? mappedArt(values, front, art) : []),
+    {
+      trace: () => {},
+      fill: { type: 'none' },
+      painted: {
+        type: 'solid',
+        path,
+        box,
+        settings,
+        color,
+        shade,
+        front:
+          mapped && flat.length && (turned || !revolved(values))
+            ? laidArt(values, art, boundsOf(flat), turned?.center)
+            : null,
+        side:
+          side && wall
+            ? fittedArt(art?.(side) ?? null, wall, {
+                scale: numberOf(values)('threeDSideScale', 100) / 100,
+              })
+            : null,
+      },
+      said: () => {
+        const { faces, front } = litScene(values, path, box, short, fill);
+        return [
+          ...faces.map(
+            ({ loops, color }): VectorMark => ({
+              trace: traceLoops(loops),
+              fill: { type: 'color', color },
+              fillRule: 'evenodd',
+              stroke: { color, width: FACE_SEAM, join: 'round' },
+            }),
+          ),
+          ...(front ? mappedArt(values, front, art) : []),
+        ];
+      },
+    },
   ];
 }
 
@@ -483,4 +641,53 @@ export function threeDBoxFaces(
       ),
     }),
   );
+}
+
+/** A layer that can be 3D as the object it is in a picture `frame`; null for one that can't. */
+function solidOf(
+  { vector, props: has }: Pick<LayerSpec, 'vector' | 'props'>,
+  props: Values,
+  frame: Size,
+): SolidPainting | null {
+  if (!vector || !has.threeD) return null;
+  const [mark] = vector.draw(
+    { ...props, threeDArt: '', threeDSideArt: '', appearance: [] },
+    frame,
+  ).marks;
+  return mark?.painted?.type === 'solid' ? mark.painted : null;
+}
+
+/** How many sides an extruded layer has, corner to corner: what artwork can lie on. */
+export function extrudedSides(
+  spec: Pick<LayerSpec, 'vector' | 'props'>,
+  props: Values,
+  frame: Size,
+): number {
+  const solid = solidOf(spec, props, frame);
+  return solid?.settings.kind === 'extrude' ? sidesOf(solid.path) : 0;
+}
+
+/**
+ * How a layer (a shape, a path) looks as a 3D object, alone in a square
+ * `side` pixels across, RGBA: what a button that makes it one shows. Its
+ * values `props` say the rest, as in a picture `frame`; null for a layer
+ * that takes no 3D.
+ */
+export function threeDPicture(
+  spec: Pick<LayerSpec, 'vector' | 'props'>,
+  props: Values,
+  frame: Size,
+  side: number,
+): Uint8ClampedArray | null {
+  // A small picture of the photo's shape, its box twice the button.
+  const placement = props.placement as Placement | undefined;
+  if (!placement?.width || !placement.height) return null;
+  const by =
+    (side * 2) /
+    Math.max(placement.width * frame.width, placement.height * frame.height);
+  const solid = solidOf(spec, props, {
+    width: frame.width * by,
+    height: frame.height * by,
+  });
+  return solid && solidPicture(solid, side);
 }

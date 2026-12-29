@@ -63,7 +63,7 @@ import {
 } from './bake';
 import { brushTipRender, saveBrush } from './brushes';
 import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
+import { chained, type Edit } from './edit';
 import { guarded } from './flow-reads';
 import { aloneJobs } from './jobs';
 import { foundMaskFor, maskAssets, maskOnLayer } from './mask-found';
@@ -325,6 +325,29 @@ export async function toPathFlow(
   if (!isShapeStep(step)) return { problem: 'nothing' };
   return prepared((now) => convertToPath(now, stepId, frame));
 }
+
+/**
+ * A flow with one more edit after its own (`then`, of what it made), both
+ * one undo.
+ */
+export const thenEdit = <R>(
+  flow: Flow<R>,
+  then: (now: PhotoDocument, result: R) => Edit<unknown> | null,
+): Flow<R> =>
+  isFlowProblem(flow)
+    ? flow
+    : {
+        ...flow,
+        make: (now, others) => {
+          const made = flow.make(now, others);
+          if (!made) return null;
+          const both = chained(now, [
+            () => made,
+            (next) => then(next, made.result),
+          ]);
+          return both && { ...made, ...both, result: made.result };
+        },
+      };
 
 /** Merge, rasterize or stamp: the layers drawn into one Pixels layer. Its id is the result. */
 export async function bakeFlow(

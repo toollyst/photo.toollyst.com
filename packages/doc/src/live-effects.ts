@@ -32,6 +32,7 @@ import {
   strokeGradientOf,
   threeDArtId,
   threeDBoxFaces,
+  threeDSideArtId,
   type VectorEffect,
   type VectorEffectType,
   vectorArt,
@@ -540,6 +541,8 @@ function mappedArtSteps(
 ): Step[] | null {
   const found = layerTaking(step, 'threeDArt');
   const kind = layerKindOf(step.toolId);
+  // On a side it may be hidden by the rest, which paths can't say.
+  if (found && threeDSideArtId(found.layer.props)) return null;
   const id = found ? threeDArtId(found.layer.props) : null;
   if (!found || !kind || !id) return [];
   const art = (id: string) => vectorArt(aloneJobs(photo, id), frame);

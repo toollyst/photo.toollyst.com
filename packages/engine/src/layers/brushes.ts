@@ -471,10 +471,22 @@ export function brushArtIds(values: Values): string[] {
  */
 export function artIds(values: Values): string[] {
   const ids = brushArtIds(values);
-  for (const id of [patternArtId(values), threeDArtId(values)]) {
+  for (const id of [patternArtId(values), ...threeDArtIds(values)]) {
     if (id && !ids.includes(id)) ids.push(id);
   }
   return ids;
+}
+
+/** Every layer mapped on a 3D object: its front's, and its side's. */
+export const threeDArtIds = (values: Values): string[] =>
+  [threeDArtId(values), threeDSideArtId(values)].filter((id) => id !== null);
+
+/** The layer mapped on a side of an extrusion; null for none. */
+export function threeDSideArtId(values: Values): string | null {
+  const id = values.threeDSideArt;
+  return values.threeD === 'extrude' && typeof id === 'string' && id
+    ? id
+    : null;
 }
 
 /** The layer a 3D front has mapped on it (Map Art); null for none. */
@@ -526,8 +538,7 @@ export function brushIsVector(
   values: Values,
   isVector: (id: string) => boolean,
 ): boolean {
-  const mapped = threeDArtId(values);
-  if (mapped && !isVector(mapped)) return false;
+  if (!threeDArtIds(values).every(isVector)) return false;
   const brush = brushOf(values);
   if (brush === 'bristle') return false;
   return brushArtIds(values).every(isVector);

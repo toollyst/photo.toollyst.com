@@ -7,7 +7,7 @@ import {
 import { patternArtId } from '../core/pattern-tiling';
 import type { LayerData } from '../core/types';
 import type { StepJob } from '../render/protocol';
-import { brushArtIds, threeDArtId } from './brushes';
+import { brushArtIds, threeDArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
 import { MODEL_MASKS } from './mask';
@@ -125,7 +125,7 @@ export function layerReads(layer: LayerData): string[] {
             ? [patternArtId(props)]
             : []),
           ...(getLayerSpec(layer.kind)?.props.threeDArt
-            ? [threeDArtId(props)]
+            ? threeDArtIds(props)
             : []),
         ];
   return ids.filter((id): id is string => typeof id === 'string' && !!id);
