@@ -1,6 +1,6 @@
 import { largeScene } from '../add-sheet';
 import { addLayer, call, setValues } from '../engine/agent';
-import { openWithPicker, settle, stubPaper, test } from '../fixtures';
+import { openWithPicker, settle, stubPaper, test, ui } from '../fixtures';
 
 /*
  * One layer drawn many times over on 24 MP (docs/build/items/S-56.md): how
@@ -135,3 +135,60 @@ for (const kind of [
     }
   });
 }
+
+test('a pattern changed while it repeats over all of it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await stubPaper(page);
+  await page.goto('/');
+  await openWithPicker(page, [await largeScene(page)]);
+  await settle(page);
+  const { stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'star',
+    fill: '#ff8800',
+    strokeWidth: 0.2,
+    placement: { x: 0.4, y: 0.4, width: 0.02, height: 0.03, rotation: 0 },
+  });
+  await call(page, 'select', {
+    photoId: null,
+    id: String(stepId),
+    same: null,
+  });
+  await settle(page);
+  const begun = Date.now();
+  await ui(page).column.locator('[data-feature="make-pattern"]').click();
+  const ground = page.locator('[data-pattern-ground] canvas');
+  await ground.waitFor();
+  console.log(`S-56 a pattern opened: ${Date.now() - begun} ms`);
+  await page.waitForTimeout(1000);
+  /** What of it is drawn again, and when, while its star is dragged. */
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      this: CanvasRenderingContext2D,
+      ...given: unknown[]
+    ) {
+      if (this.canvas.closest('[data-pattern-ground]')) {
+        seen.push(performance.now());
+      }
+      return draw.apply(this, given as Parameters<typeof draw>);
+    } as typeof draw;
+    Object.assign(window, { drawnAt: seen });
+  });
+  const box = await ground.boundingBox();
+  if (!box) throw new Error('no ground');
+  const [x, y] = [box.x + box.width * 0.41, box.y + box.height * 0.416];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 60; i++) {
+    await page.mouse.move(x + i, y + i / 2);
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const at = await page.evaluate(
+    () => (window as unknown as { drawnAt: number[] }).drawnAt,
+  );
+  const gaps = at.slice(1).map((time, i) => Math.round(time - at[i]));
+  console.log(`S-56 dragged: drawn ${at.length} times, ${gaps.join(' ')} ms`);
+});
