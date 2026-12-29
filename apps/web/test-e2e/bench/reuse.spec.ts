@@ -18,7 +18,13 @@ const PLACE = {
   pattern: [0.03, 0.036],
 };
 
-for (const kind of ['shapes', 'set', 'instances', 'repeat', 'pattern'] as const) {
+for (const kind of [
+  'shapes',
+  'set',
+  'instances',
+  'repeat',
+  'pattern',
+] as const) {
   test(`the original changes, and its copies: ${kind}`, async ({ page }) => {
     test.setTimeout(240_000);
     await stubPaper(page);
