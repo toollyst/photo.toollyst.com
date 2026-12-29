@@ -42,6 +42,8 @@ export const FEATURE_STATE = {
   'divide-objects-below': 'on',
   'expand-appearance': 'on',
   'create-gradient-mesh': 'on',
+  'linked-copy': 'on',
+  'repeat-layer': 'on',
   'break-instance': 'on',
   'expand-live-paint': 'on',
   'release-live-paint': 'on',
@@ -171,6 +173,14 @@ export const FEATURE_STATE = {
   'live-paint-bucket': 'screen',
   'live-paint-gaps': 'screen',
 
+  // The ways of a tool of its own.
+  'spray-symbols': 'screen',
+  symbolism: 'screen',
+
+  // What a linked copy has of its own, in its part.
+  'symbol-overrides': 'screen',
+  'nine-slice': 'screen',
+
   // Lists in the column of a shape, a path or a text.
   appearance: 'screen',
   'live-effects': 'screen',
@@ -181,11 +191,7 @@ export const FEATURE_STATE = {
   recolor: 'screen',
 
   'make-pattern': 'S-56',
-  'spray-symbols': 'S-56',
-  symbolism: 'S-56',
-  'symbol-overrides': 'S-56',
   'replace-contents': 'S-56',
-  'nine-slice': 'S-56',
   'objects-on-path': 'S-56',
 
   trace: 'S-57',

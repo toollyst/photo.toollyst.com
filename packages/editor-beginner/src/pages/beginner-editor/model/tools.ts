@@ -23,6 +23,7 @@ import { profileBrowser } from '../../../features/profile-browser';
 import { RESHAPE_TOOLS } from '../../../features/reshape-tools';
 import { RETOUCH_TOOLS } from '../../../features/retouch-tools';
 import { shapeBuilderTool } from '../../../features/shape-builder';
+import { symbolSprayerTool } from '../../../features/symbol-sprayer';
 import { textTool } from '../../../features/text-tool';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
 
@@ -40,6 +41,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   lineWidthTool,
   gradientTool,
   paintBucketTool,
+  symbolSprayerTool,
   shapeBuilderTool,
   lineShapesTool,
   textTool,

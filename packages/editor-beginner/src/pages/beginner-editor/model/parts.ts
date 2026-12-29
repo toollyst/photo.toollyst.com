@@ -10,14 +10,17 @@ import {
 } from '../../../features/color-parts';
 import { gradientPart, meshPart } from '../../../features/gradient-tool';
 import { lensPart } from '../../../features/lens-part';
+import { copyPart } from '../../../features/linked-copy';
 import { matchPart } from '../../../features/match-part';
 import { livePaintPart } from '../../../features/paint-bucket';
 import { paintPart } from '../../../features/paint-part';
 import { pathPart } from '../../../features/path-tools';
+import { repeatPart } from '../../../features/repeat-part';
 import { reshapePart } from '../../../features/reshape-tools';
 import { redEyePart } from '../../../features/retouch-tools';
 import { shapePart } from '../../../features/shape-part';
 import { sharpenPart } from '../../../features/sharpen-part';
+import { symbolsPart } from '../../../features/symbol-sprayer';
 import { textPart } from '../../../features/text-part';
 import {
   curvePart,
@@ -39,6 +42,9 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   gradientPart,
   meshPart,
   livePaintPart,
+  copyPart,
+  symbolsPart,
+  repeatPart,
   paintPart,
   boardPart,
   levelsPart,
