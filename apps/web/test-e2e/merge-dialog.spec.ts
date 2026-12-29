@@ -340,7 +340,8 @@ test('stopped, it leaves nothing; a photo that can’t be read is named and the 
     .locator('[data-slot="toast"]')
     .filter({ hasText: 'Merging photos…' })
     .getByRole('button', { name: 'Stop' })
-    .click();
+    // At once, still coming in: a fast merge is over by the time it rests.
+    .dispatchEvent('click');
   await expect(
     page.locator('[data-slot="toast"]').filter({ hasText: 'Merging photos…' }),
   ).toHaveCount(0);
