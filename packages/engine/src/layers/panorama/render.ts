@@ -1,3 +1,4 @@
+import { letGoOfBytes } from '../../core/let-go';
 import type { Box } from '../../core/spill-plane';
 import type { StitchedPart } from '../../merge-worker/protocol';
 import { createCanvas, fitScale } from '../../render/canvas';
@@ -33,18 +34,17 @@ import type { panorama } from './spec';
 /** A part of the panorama made at once, on its own grid of blocks. */
 const PART = 512;
 
-/** Shots kept in hand at once: more than meet anywhere but in rows of them. */
-const HELD = 4;
-
 /** `box` of a picture drawn `width` × `height`. */
 function readPart(
   picture: CanvasImageSource,
   { width, height }: { width: number; height: number },
   box: Box,
 ): Uint8ClampedArray {
-  const [, context] = createCanvas(box.width, box.height);
+  const [canvas, context] = createCanvas(box.width, box.height);
   context.drawImage(picture, -box.x, -box.y, width, height);
-  return context.getImageData(0, 0, box.width, box.height).data;
+  const { data } = context.getImageData(0, 0, box.width, box.height);
+  canvas.width = 0;
+  return data;
 }
 
 export const renderPanorama: LayerRenderer<typeof panorama.props> = async (
@@ -54,7 +54,7 @@ export const renderPanorama: LayerRenderer<typeof panorama.props> = async (
 ) => {
   const { scale, status, progress, check } = context;
   if (!props.photos.length) return input;
-  const shots = await heldShots(input, props.photos, context, HELD);
+  const shots = await heldShots(input, props.photos, context, 1);
   if (shots.count < 2) return input;
   // Every shot at this photo's height: the same camera's shots stay one scale.
   const sizes = shots.sizes.map((shot) => ({
@@ -106,7 +106,18 @@ export const renderPanorama: LayerRenderer<typeof panorama.props> = async (
   const sources = full.placed.map(
     ({ index }): ShotSource => ({
       ...sizes[index],
-      read: async (box) => readPart(await shots.get(index), sizes[index], box),
+      async read(box) {
+        const { width, height } = shots.sizes[index];
+        const drawn = sizes[index];
+        if (width !== drawn.width || height !== drawn.height) {
+          return readPart(await shots.get(index), drawn, box);
+        }
+        // At its own size, only the rows asked for are read.
+        const rows = await shots.rows(index, box.y, box.y + box.height);
+        const data = readPart(rows, rows, { ...box, y: 0 });
+        rows.close();
+        return data;
+      },
     }),
   );
   // Each shot once, whole, for the small grid the seams are worked out on.
@@ -177,6 +188,7 @@ export const renderPanorama: LayerRenderer<typeof panorama.props> = async (
             part.x,
             part.y,
           );
+          letGoOfBytes(data);
           progress(++done, all);
         }
       },

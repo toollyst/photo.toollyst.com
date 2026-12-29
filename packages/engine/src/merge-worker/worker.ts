@@ -1,3 +1,4 @@
+import { letGoOfBytes } from '../core/let-go';
 import type { PortReply } from '../render/given-ports';
 import type { MergePortRequest, MergeWorkerRequest } from './protocol';
 import { buffersOf, mergeWork } from './work';
@@ -20,6 +21,8 @@ scope.onmessage = ({ data: { port } }) => {
     try {
       const value = answer(data);
       port.postMessage({ id, value } satisfies PortReply, buffersOf(value));
+      // What came with the question is done with.
+      letGoOfBytes(...buffersOf(data));
     } catch (error) {
       port.postMessage({
         id,

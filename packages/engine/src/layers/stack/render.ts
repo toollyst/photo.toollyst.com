@@ -1,3 +1,4 @@
+import { letGoOfBytes } from '../../core/let-go';
 import { breath } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
 import {
@@ -26,7 +27,7 @@ import type { stack } from './spec';
 type Size = { width: number; height: number };
 
 /** How much of the pixels of every shot a band holds at once, in bytes. */
-const BAND_BYTES = 24 * 2 ** 20;
+const BAND_BYTES = 48 * 2 ** 20;
 /** The red laid over what is left out of the merge, when that is looked at. */
 const GHOST = [235, 40, 60];
 
@@ -40,8 +41,10 @@ function linedUp(
   warp: Warp | null,
   from = 0,
   to = size.height,
+  /** Where in all of the shot `picture` is, when it is some of its rows: shares of its height. */
+  part = { top: 0, height: 1 },
 ): Uint8ClampedArray {
-  const [, context] = createCanvas(size.width, to - from);
+  const [canvas, context] = createCanvas(size.width, to - from);
   context.imageSmoothingQuality = 'high';
   if (warp) {
     // The warp counts from pixels' middles, a canvas from their corners.
@@ -56,8 +59,34 @@ function linedUp(
     ]);
     context.setTransform(a, b, c, d, e, f - from);
   } else context.translate(0, -from);
-  context.drawImage(picture, 0, 0, size.width, size.height);
-  return context.getImageData(0, 0, size.width, to - from).data;
+  context.drawImage(
+    picture,
+    0,
+    part.top * size.height,
+    size.width,
+    part.height * size.height,
+  );
+  const { data } = context.getImageData(0, 0, size.width, to - from);
+  canvas.width = 0;
+  return data;
+}
+
+/** Which rows of a shot `height` tall the rows `from` to `to` of it lined up by `warp` at `size` show; null: none. */
+function rowsUnder(
+  size: Size,
+  height: number,
+  warp: Warp | null,
+  from: number,
+  to: number,
+): [number, number] | null {
+  const ys = [from, to].flatMap((y) =>
+    [0, size.width].map((x) => (warp ? apply(warp, x, y)[1] : y)),
+  );
+  const by = height / size.height;
+  // As far as smoothing looks past them.
+  const first = Math.max(0, Math.floor(Math.min(...ys) * by) - 3);
+  const last = Math.min(height, Math.ceil(Math.max(...ys) * by) + 3);
+  return first < last ? [first, last] : null;
 }
 
 /** Which of `data`'s pixels (RGBA) are wholly there; undefined when all are. */
@@ -127,12 +156,14 @@ export const renderStack: LayerRenderer<typeof stack.props> = async (
 
   const [canvas, target] = createCanvas(width, height);
   const steps = order.length;
-  const put = (data: Uint8ClampedArray, from: number) =>
+  const put = (data: Uint8ClampedArray, from: number) => {
     target.putImageData(
       new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width),
       0,
       from,
     );
+    letGoOfBytes(data);
+  };
   if (mode !== 'hdr' && mode !== 'focus') {
     const rows = Math.max(
       16,
@@ -145,7 +176,21 @@ export const renderStack: LayerRenderer<typeof stack.props> = async (
         const to = Math.min(height, from + rows);
         const shotRows: Uint8ClampedArray[] = [];
         for (const [n, k] of order.entries()) {
-          shotRows.push(linedUp(await shots.get(k), size, warpOf(n), from, to));
+          const { height: tall } = shots.sizes[k];
+          const needed = rowsUnder(size, tall, warpOf(n), from, to);
+          if (!needed) {
+            shotRows.push(new Uint8ClampedArray(width * (to - from) * 4));
+            continue;
+          }
+          const [first, last] = needed;
+          const picture = await shots.rows(k, first, last);
+          shotRows.push(
+            linedUp(picture, size, warpOf(n), from, to, {
+              top: first / tall,
+              height: (last - first) / tall,
+            }),
+          );
+          picture.close();
         }
         context.check();
         await bands.ask(

@@ -306,6 +306,14 @@ export type PdfSettings = {
 
 /** Other photos read only while they are wanted. */
 export type Shots = {
+  /** How large its latest result is; null when it isn't open. */
+  size: (photoId: string) => Promise<Size | null>;
+  /** Rows `from` up to `to` of it alone, the caller's to close; null when it isn't open. */
+  rows: (
+    photoId: string,
+    from: number,
+    to: number,
+  ) => Promise<ImageBitmap | null>;
   /** Reads a photo's latest result and holds it till `done`; null when it isn't open. */
   take: (photoId: string) => Promise<ImageBitmap | null>;
   /** It is not wanted for now. */

@@ -36,6 +36,7 @@ import {
   scheduleSweep,
   unpin,
   unspill,
+  unspillRows,
 } from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { deskOf } from './desk';
@@ -454,17 +455,47 @@ function shotsFor(through?: ReadonlySet<string>): Shots & { end: () => void } {
     const photo = photos.get(id);
     if (photo?.drawn) restSource(photo);
   };
+  const take = async (id: string) => {
+    const there = held.get(id);
+    if (there) return there;
+    const bitmap = await shownPixels(id, through);
+    if (!bitmap) return null;
+    pin([bitmap]);
+    held.set(id, bitmap);
+    return bitmap;
+  };
   return {
-    async take(id) {
-      const there = held.get(id);
-      if (there) return there;
-      const bitmap = await shownPixels(id, through);
-      if (!bitmap) return null;
-      pin([bitmap]);
-      held.set(id, bitmap);
-      return bitmap;
-    },
+    take,
     done,
+    async size(id) {
+      const photo = photos.get(id);
+      if (photo?.drawn && !photo.final && photo.size) return photo.size;
+      const bitmap = await take(id);
+      if (!bitmap) return null;
+      const { width, height } = bitmap;
+      done(id);
+      return { width, height };
+    },
+    async rows(id, from, to) {
+      const photo = photos.get(id);
+      // On the disk, the rest of it stays there.
+      if (photo?.drawn && !photo.final && !photo.source && photo.sourceSpill) {
+        const rows = await unspillRows(photo.sourceSpill, from, to);
+        if (rows) return rows;
+      }
+      const wasHeld = held.has(id);
+      const bitmap = await take(id);
+      if (!bitmap) return null;
+      const rows = await createImageBitmap(
+        bitmap,
+        0,
+        from,
+        bitmap.width,
+        to - from,
+      );
+      if (!wasHeld) done(id);
+      return rows;
+    },
     end: () => {
       for (const id of [...held.keys()]) done(id);
     },

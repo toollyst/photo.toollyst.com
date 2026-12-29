@@ -1,3 +1,4 @@
+import { letGoOfBytes } from '../core/let-go';
 import { createCanvas } from './canvas';
 import { drewNow } from './drew';
 import { assetTableBytes, letGoAssetTables } from './gpu/asset-tables';
@@ -59,7 +60,7 @@ whenWorking(() => scheduleSweep());
 
 /* ---------- the scratch ---------- */
 
-/** How cached pixels become the scratch's bytes and come back as they were. */
+/** How cached pixels become the scratch's bytes, theirs alone, and come back as they were: a copy too, the bytes are let go of. */
 export type PixelCodec = {
   bytes(bitmap: ImageBitmap): Promise<ArrayBufferView>;
   bitmap(
@@ -75,9 +76,12 @@ export type PixelCodec = {
  */
 const BITMAP_PIXELS: PixelCodec = {
   async bytes(bitmap) {
-    const [, context] = createCanvas(bitmap.width, bitmap.height);
+    const { width, height } = bitmap;
+    const [canvas, context] = createCanvas(width, height);
     context.drawImage(bitmap, 0, 0);
-    return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const { data } = context.getImageData(0, 0, width, height);
+    canvas.width = 0;
+    return data;
   },
   bitmap: (width, height, data) =>
     createImageBitmap(
@@ -102,7 +106,11 @@ function spill(bitmap: ImageBitmap): Spill | null {
   pin([bitmap]);
   const name = codec
     .bytes(bitmap)
-    .then((data) => to.write(data))
+    .then(async (data) => {
+      const written = await to.write(data);
+      letGoOfBytes(data);
+      return written;
+    })
     .catch(() => null)
     .finally(() => unpin([bitmap]));
   return { scratch: to, width: bitmap.width, height: bitmap.height, name };
@@ -116,10 +124,27 @@ export async function unspill(
   if (!spilled || !name) return null;
   try {
     const data = await spilled.scratch.read(name);
-    return await codec.bitmap(spilled.width, spilled.height, data);
+    const bitmap = await codec.bitmap(spilled.width, spilled.height, data);
+    letGoOfBytes(data);
+    return bitmap;
   } catch {
     return null;
   }
+}
+
+/** Rows `from` up to `to` of an 8-bit picture on the scratch; null when they aren't there. */
+export async function unspillRows(
+  { scratch: on, width, name: written }: Spill,
+  from: number,
+  to: number,
+): Promise<ImageBitmap | null> {
+  const name = await written;
+  if (!name || codec !== BITMAP_PIXELS) return null;
+  const row = width * 4;
+  const data = await on.read(name, from * row, (to - from) * row);
+  const bitmap = await codec.bitmap(width, to - from, data);
+  letGoOfBytes(data);
+  return bitmap;
 }
 
 /** Removes pixels from the scratch: what they were the pixels of changed or closed. */

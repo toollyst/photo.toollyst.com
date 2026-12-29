@@ -19,8 +19,8 @@
 export interface Scratch {
   /** Writes `data`; its name, or null when there is no room (or the disk says no). */
   write(data: ArrayBufferView): Promise<string | null>;
-  /** The bytes written under `name`. */
-  read(name: string): Promise<ArrayBuffer>;
+  /** The bytes written under `name`: all, or `bytes` of them from `at`. */
+  read(name: string, at?: number, bytes?: number): Promise<ArrayBuffer>;
   /** Removes a file; fine when it is gone. */
   remove(name: string): void;
   /** The bytes it may hold from now on. */
@@ -108,11 +108,12 @@ export async function openScratch(
         return null;
       }
     },
-    async read(name) {
+    async read(name, at = 0, bytes) {
       const kept = files.get(name);
       if (!kept) throw new Error('This picture is not on the scratch.');
-      const buffer = new ArrayBuffer(kept.bytes);
-      if (kept.file.read(new Uint8Array(buffer), { at: 0 }) !== kept.bytes) {
+      const count = bytes ?? kept.bytes - at;
+      const buffer = new ArrayBuffer(count);
+      if (kept.file.read(new Uint8Array(buffer), { at }) !== count) {
         throw new Error('The disk gave only part of it.');
       }
       return buffer;

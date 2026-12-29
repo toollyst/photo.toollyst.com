@@ -40,6 +40,17 @@ describe('the scratch', () => {
     expect(bitsOf(back)).toEqual(bitsOf(floats.buffer));
   });
 
+  it('gives some of a picture alone', async () => {
+    const { folder } = scratchFolder();
+    const scratch = await openScratch(folder, 1 << 20);
+    const name = (await scratch.write(FLOATS.slice())) as string;
+    const some = await scratch.read(name, 8, 12);
+    expect(bitsOf(some)).toEqual(bitsOf(FLOATS.slice(2, 5).buffer));
+    await expect(scratch.read(name, FLOATS.byteLength - 4, 8)).rejects.toThrow(
+      'only part',
+    );
+  });
+
   it('writes only the view it is given', async () => {
     const { folder } = scratchFolder();
     const scratch = await openScratch(folder, 1 << 20);

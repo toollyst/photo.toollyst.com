@@ -42,10 +42,10 @@ const bitmap = (floats: Float32Array, width = 2, height = 1) =>
 
 let restored = 0;
 const FLOATS_CODEC: PixelCodec = {
-  bytes: async (each) => (each as Stand).floats,
+  bytes: async (each) => (each as Stand).floats.slice(),
   bitmap: async (width, height, data) => {
     restored++;
-    return bitmap(new Float32Array(data), width, height);
+    return bitmap(new Float32Array(data).slice(), width, height);
   },
 };
 

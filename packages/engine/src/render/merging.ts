@@ -1,7 +1,13 @@
+import { letGoOfBytes } from '../core/let-go';
 import type { MergePortRequest, MergeWork } from '../merge-worker/protocol';
 import { buffersOf } from '../merge-worker/work';
-import type { Fusion, FusionShot } from '../stack/fusion';
-import { CoarseFusion, stripsOf } from '../stack/fusion';
+import {
+  CoarseFusion,
+  type Fusion,
+  type FusionShot,
+  type FusionStrip,
+  stripsOf,
+} from '../stack/fusion';
 import { GivenPorts } from './given-ports';
 import type { WorkerMessage } from './protocol';
 
@@ -155,6 +161,12 @@ export type WholeShot = Omit<FusionShot, 'data' | 'covered'> & {
   covered?: Uint8Array;
 };
 
+type Broad = ReturnType<FusionStrip['add']>;
+
+/** Its rows were handed out: it is whole no more. */
+const letGoOf = ({ data, covered }: WholeShot) =>
+  letGoOfBytes(data, ...(covered ? [covered] : []));
+
 /**
  * A fusion in strips, one a worker: `weigh` every shot, then `add` every
  * one, then `made` gives each strip's rows as bytes. `end` lets go of it,
@@ -184,13 +196,25 @@ export async function fusionAway(fusion: Fusion) {
   };
   await each((k) => ({ type: 'strip', job, fusion, plan: strips[k] }));
   return {
+    /** The shot is given: its pixels are let go of. */
     weigh: async (shot: WholeShot) => {
-      await each((k) => ({ type: 'weigh', job, shot: partOf(shot, k) }));
+      const weighed = each((k) => ({
+        type: 'weigh',
+        job,
+        shot: partOf(shot, k),
+      }));
+      letGoOf(shot);
+      await weighed;
     },
+    /** The same. */
     add: async (shot: WholeShot) => {
-      coarse.add(
-        await each((k) => ({ type: 'add', job, shot: partOf(shot, k) })),
-      );
+      const added = each<Broad>((k) => ({
+        type: 'add',
+        job,
+        shot: partOf(shot, k),
+      }));
+      letGoOf(shot);
+      coarse.add(await added);
     },
     async made(): Promise<
       { from: number; to: number; data: Uint8ClampedArray }[]
