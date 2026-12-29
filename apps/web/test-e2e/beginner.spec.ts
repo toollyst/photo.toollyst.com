@@ -313,6 +313,7 @@ test('the dock points, makes and undoes; the tools on the photo are in the colum
     '|',
     'Brush',
     'Text',
+    'Dimension',
     '|',
     'Add',
     '|',

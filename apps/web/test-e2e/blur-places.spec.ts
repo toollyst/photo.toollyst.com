@@ -50,7 +50,8 @@ async function closer(page: Page) {
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   const at = await centerOf(ui(page).stage);
   await page.mouse.move(at.x, at.y);
-  await page.mouse.wheel(50, -40);
+  // Its lower grips clear of the dock.
+  await page.mouse.wheel(50, 40);
   await settle(page);
 }
 
