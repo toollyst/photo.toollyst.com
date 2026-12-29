@@ -34,6 +34,7 @@ import { ExportDialog, PagesDialog } from '../../../widgets/export-photos';
 import { askToImport } from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { openLutFiles } from '../../../widgets/luts';
+import { MergeDialog } from '../../../widgets/merge-photos';
 import { PasteDialog, PlayDialog } from '../../../widgets/put-on-photos';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
 import { useHistoryKeys } from '../lib/history-keys';
@@ -140,6 +141,7 @@ export function StudioShell({
       <PlayDialog />
       <ExportDialog />
       <PagesDialog />
+      <MergeDialog />
       <LeaveDialog />
     </div>
   );

@@ -45,6 +45,8 @@ export const engine: Messages = {
   Right: '오른쪽',
   'Aspect ratio': '가로세로 비율',
   'Corner radius': '모서리 둥글기',
+  'Rounds the picture’s corners, as a share of its shorter side. A bent picture keeps its own.':
+    '그림의 모서리를 짧은 변에 견준 비율로 둥글립니다. 휘어 놓은 그림은 그대로입니다.',
   'Fill the box': '상자 채우기',
   'A share of the shorter side of the image.':
     '이미지 짧은 변에 대한 비율입니다.',
@@ -2515,6 +2517,12 @@ export const engine: Messages = {
   Mean: '평균',
   'Lines the shots up first, for photos taken by hand.':
     '손으로 들고 찍은 사진을 위해 먼저 사진들을 맞춥니다.',
+  'Merging the photos stopped.': '사진 합치기가 멈췄습니다.',
+  'Merging the photos stopped. Try again.':
+    '사진 합치기가 멈췄습니다. 다시 해 보세요.',
+  'Photos can’t be merged here.': '여기서는 사진을 합칠 수 없습니다.',
+  'A part of a shot moved while it was read.':
+    '사진을 읽는 동안 자리가 바뀌었습니다. 다시 해 보세요.',
   'Merging photos…': '사진을 합치는 중…',
   Panorama: '파노라마',
   'Stitches this photo and other overlapping shots into one wide picture: finds where they meet, lines them up, blends the seams and evens out their exposure.':

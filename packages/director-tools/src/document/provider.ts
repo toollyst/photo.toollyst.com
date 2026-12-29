@@ -24,6 +24,7 @@ import { layerTools } from './layer';
 import { libraryTools } from './library';
 import { lutTools } from './luts';
 import { measureTools } from './measure';
+import { mergeTools } from './merge';
 import { peopleTools } from './people';
 import { photoTools } from './photos';
 import { placeTools } from './place';
@@ -74,6 +75,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...skyTools(deps),
         ...areaTools(deps),
         ...photoTools(deps),
+        ...mergeTools(deps),
         ...artboardTools(deps),
         ...guideTools(deps),
         ...colorTools(deps),

@@ -3,6 +3,7 @@ import { renderEngine } from '@photo/engine';
 import { usePhotoStore } from '../../../entities/photo';
 import {
   loadWorks,
+  readWorkAsset,
   readWorkThumb,
   useWorksStore,
 } from '../../../entities/work';
@@ -24,6 +25,15 @@ export async function pictureOf(
   }
   const works = useWorksStore.getState().works ?? (await loadWorks());
   const source = works.find((work) => work.id === item.id)?.source;
+  if (source?.kind === 'made') {
+    const made = await readWorkAsset(item.id, source.asset);
+    const look =
+      made &&
+      (await renderEngine
+        .picture(made, { box: { width: side, height: side } }, false)
+        .catch(() => null));
+    if (look) return look.picture;
+  }
   if (source?.kind === 'file' && source.ref && !source.project) {
     const found = await photoSources()
       .open(source.ref)

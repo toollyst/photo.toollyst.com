@@ -41,6 +41,7 @@ export {
   virtualCopy,
   worksSpace,
 } from './model/library';
+export { type MadePhoto, putMadePhoto } from './model/made-photo';
 export {
   forgetWork,
   forgetWorks,

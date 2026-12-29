@@ -29,6 +29,7 @@ export type {
   WindowPorts,
   WorkSyncing,
 } from './document/deps';
+export type { MadePhotoView, MergeDeps } from './document/merge';
 export { createDocumentProvider } from './document/provider';
 export { createFilesProvider, type FilesDeps } from './files/provider';
 export { DIRECTOR_INSTRUCTIONS, LISTED_TOOLS } from './instructions';

@@ -1,5 +1,6 @@
 import {
   askExport,
+  askMerge,
   askPages,
   askPaste,
   copyEdits,
@@ -154,6 +155,9 @@ export function useLibraryKeys(
           return true;
         case LIBRARY_KEYS.pages.id:
           askPages(ids);
+          return true;
+        case LIBRARY_KEYS.merge.id:
+          askMerge(ids);
           return true;
         case LIBRARY_KEYS.remove.id:
           removeHere(ids, useStacksStore.getState().stacks ?? []);

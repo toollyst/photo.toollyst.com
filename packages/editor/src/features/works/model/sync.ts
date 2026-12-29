@@ -35,6 +35,7 @@ import {
 import {
   type AssetLink,
   inWorkTurn as inTurn,
+  madeAsset,
   putWork,
   readWorkDocument,
   readWorkRecordOf,
@@ -174,6 +175,10 @@ async function sourceOf(
   if (origin?.kind === 'canvas') {
     return { kind: 'canvas', background: origin.background };
   }
+  if (origin?.kind === 'made') {
+    const { kind, asset, merged } = origin;
+    return { kind, asset, merged };
+  }
   if (origin?.kind === 'file') {
     if (origin.ref === undefined) {
       // Asked once per photo; the same object answers next time.
@@ -252,9 +257,11 @@ async function saveWork(
   const drawn = drawnBy(photo);
   const links = new Map<string, AssetLink | null>();
   for (const id of new Set(drawn)) links.set(id, await linkOf(id));
-  const blobOf = (id: string) => pendingAssets.get(id) ?? assetBlob(id);
+  const [own] = madeAsset(source);
+  const blobOf = (id: string) =>
+    id === own ? photo.source.blob : (pendingAssets.get(id) ?? assetBlob(id));
   const { assets: used, linked } = workAssets({
-    used: drawn,
+    used: own ? [own, ...drawn] : drawn,
     linkOf: (id) => links.get(id) ?? null,
     has: (id) => blobOf(id) !== null,
     before,
@@ -578,6 +585,17 @@ export function keepNewWork(
   });
 }
 
+/** Keeps the work of a photo the app made (shots merged) that is never opened here. */
+export function keepMadeWork(
+  photo: Photo,
+  origin: PhotoOrigin & { kind: 'made' },
+): Promise<void> {
+  return inTurn(photo.id, async () => {
+    await saveWork(photo, photo.source, origin);
+    if (!usePhotoStore.getState().photos[photo.id]) written.delete(photo.id);
+  });
+}
+
 /** Saves every open photo's work again now (works turned on). */
 export function saveOpenWorks() {
   for (const id of Object.keys(usePhotoStore.getState().photos)) dirty.add(id);
@@ -749,6 +767,7 @@ export function rewriteKeptDocument(
     // they no longer draw goes. Snapshots that don't read keep all.
     const snapshots = await readWorkSnapshots(id).catch(() => null);
     const used = new Set([
+      ...madeAsset(before.source),
       ...documentAssets(made.document),
       ...(made.undoable ? documentAssets(kept.document) : []),
       ...(snapshots

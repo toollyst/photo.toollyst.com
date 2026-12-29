@@ -2,15 +2,18 @@
 
 import { useLayoutEffect, useRef } from 'react';
 
-import { cn } from '../../../shared/lib/utils';
+import { cn } from '../lib/utils';
 
 /** A picture drawn on the page as it is, the one before in its place till it is there. */
 export function PageCanvas({
   picture,
   className,
+  turned = 0,
 }: {
   picture: ImageBitmap | null;
   className?: string;
+  /** Degrees it is shown turned by, till one drawn so is there. */
+  turned?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
@@ -20,5 +23,11 @@ export function PageCanvas({
     canvas.height = picture.height;
     canvas.getContext('2d')?.drawImage(picture, 0, 0);
   }, [picture]);
-  return <canvas ref={ref} className={cn('block', className)} />;
+  return (
+    <canvas
+      ref={ref}
+      className={cn('block', className)}
+      style={turned ? { rotate: `${turned}deg` } : undefined}
+    />
+  );
 }

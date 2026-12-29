@@ -3,6 +3,7 @@ import {
   isAnswerKey,
   readAnswers,
   readInfo,
+  readMerged,
 } from '@photo/doc';
 
 import { readAssetPart } from '../../../shared/lib/asset-part';
@@ -31,6 +32,12 @@ function readSource(value: unknown): WorkSource | null {
   if (!isObject(value)) return null;
   if (value.kind === 'canvas') {
     return { kind: 'canvas', background: orNull(value.background, isString) };
+  }
+  if (value.kind === 'made') {
+    const { asset, merged } = value;
+    return isString(asset)
+      ? { kind: 'made', asset, merged: readMerged(merged) }
+      : null;
   }
   if (value.kind !== 'file' || !isString(value.name)) return null;
   return {

@@ -15,18 +15,16 @@ import { toast } from '@photo/ui/components/toast';
 import { logoOfFile } from '../../../features/download-image';
 import { msg, translate, useT } from '../../../shared/i18n';
 import { pickFiles } from '../../../shared/lib/pick-files';
-import { Section } from '../../../shared/ui/split-dialog';
-import { isLossy } from '../lib/words';
 import {
-  AnchorGrid,
   ChoiceRow,
-  ColorRow,
   NumberRow,
   Row,
   SliderRow,
   SwitchRow,
-  TokenField,
-} from './rows';
+} from '../../../shared/ui/setting-rows';
+import { Section } from '../../../shared/ui/split-dialog';
+import { isLossy } from '../lib/words';
+import { AnchorGrid, ColorRow, TokenField } from './rows';
 
 type Change = (change: Partial<ExportSettings>) => void;
 type Part = { settings: ExportSettings; onChange: Change };

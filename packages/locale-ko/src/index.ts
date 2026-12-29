@@ -7,6 +7,7 @@ import { distributionWeb } from './distribution-web';
 import { editorBeginner } from './editor-beginner';
 import { editorForms } from './editor-forms';
 import { editorHome } from './editor-home';
+import { editorMerge } from './editor-merge';
 import { editorPhoto } from './editor-photo';
 import { editorShell } from './editor-shell';
 import { engine } from './engine';
@@ -22,6 +23,7 @@ export const koSets = {
   'editor-shell': editorShell,
   'editor-photo': editorPhoto,
   'editor-home': editorHome,
+  'editor-merge': editorMerge,
   'editor-forms': editorForms,
   'editor-beginner': editorBeginner,
   'distribution-web': distributionWeb,

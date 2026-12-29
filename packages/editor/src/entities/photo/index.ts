@@ -26,8 +26,10 @@ export {
   type Finished,
   type FinishedOf,
   finishedOf,
+  type HeldMerge,
   type HeldPhoto,
   holdFinished,
+  holdMerged,
   withFinished,
   withPage,
 } from './lib/finished';

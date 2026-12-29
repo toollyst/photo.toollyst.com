@@ -123,6 +123,7 @@ import {
 
 import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
+import { collagePhotosForAgent, mergePhotosForAgent } from '../lib/merge';
 import {
   importedForAgent,
   importedSmallerWords,
@@ -389,6 +390,8 @@ const documentDeps: DocumentDeps = {
     return opened;
   },
   svgAssets: (_context, hrefs) => Promise.resolve(svgAssets(hrefs)),
+  mergePhotos: mergePhotosForAgent,
+  collagePhotos: collagePhotosForAgent,
   async duplicatePhoto(context, photoId) {
     const copy = await duplicatePhoto(photoId);
     const name = usePhotoStore.getState().photos[copy]?.name ?? 'a copy';

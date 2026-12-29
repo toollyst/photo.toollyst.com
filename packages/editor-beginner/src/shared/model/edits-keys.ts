@@ -18,4 +18,9 @@ export const EDITS_KEYS = {
     what: msg('Print, book, slideshow…'),
     keys: ['mod+p'],
   },
+  merge: {
+    id: 'edits.merge',
+    what: msg('Merge the open photos…'),
+    keys: ['shift+mod+m'],
+  },
 } as const satisfies Record<string, KeyCommand>;

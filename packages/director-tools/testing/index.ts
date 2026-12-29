@@ -14,6 +14,7 @@ import {
   bookPages,
   broaderKeywords,
   broughtBack,
+  type CollageSettings,
   type Collection,
   changedAction,
   changeInfo,
@@ -114,6 +115,7 @@ import type {
   WorkspaceView,
 } from '../src';
 import type { KeptLutView } from '../src/document/deps';
+import type { MergeDeps } from '../src/document/merge';
 import { type LitPupil, litPupils } from './pupils';
 
 /**
@@ -342,6 +344,11 @@ export type MemoryWindow = DocumentDeps &
       settings: BeforeAfterSettings;
       save: boolean;
     }[];
+    /** Every merge of photos into a new one, and every collage, in order. */
+    mergesWith: ({ photoIds: string[] } & Parameters<
+      MergeDeps['mergePhotos']
+    >[2])[];
+    collagesWith: { photoIds: string[]; settings: CollageSettings }[];
     /** Every web gallery, in order. */
     galleriesWith: {
       photoIds: string[];
@@ -537,6 +544,8 @@ export function createMemoryWindow(
     booksWith: [],
     galleriesWith: [],
     beforeAfterWith: [],
+    mergesWith: [],
+    collagesWith: [],
     presets: [],
     exportLogos: new Map(),
     exportPresetsFailing: null,
@@ -1211,6 +1220,35 @@ export function createMemoryWindow(
       committed.set(id, committed.get(photoId) ?? EMPTY);
       window.activeId = id;
       return id;
+    },
+    async mergePhotos(_context, photoIds, asked) {
+      window.mergesWith.push({ photoIds, ...asked });
+      open.push('merged');
+      committed.set('merged', EMPTY);
+      return {
+        photoId: 'merged',
+        name: `${photoIds[0]}-HDR.png`,
+        width: 100,
+        height: 80,
+        kind: asked.kind ?? 'hdr',
+        reference: asked.reference ?? photoIds[0],
+        leftOut: [],
+      };
+    },
+    async collagePhotos(_context, photoIds, settings) {
+      window.collagesWith.push({ photoIds, settings });
+      open.push('collage');
+      committed.set('collage', EMPTY);
+      return {
+        photos: [
+          {
+            photoId: 'collage',
+            name: 'Collage.png',
+            width: settings.width,
+            height: settings.width,
+          },
+        ],
+      };
     },
     renamePhoto(_context, photoId, name) {
       window.renamed[photoId] = name;

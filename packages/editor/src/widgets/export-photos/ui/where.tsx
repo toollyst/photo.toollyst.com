@@ -6,9 +6,9 @@ import { FolderIcon } from 'lucide-react';
 
 import { msg, useT } from '../../../shared/i18n';
 import { saveFolders } from '../../../shared/platform';
+import { ChoiceRow } from '../../../shared/ui/setting-rows';
 import { Section } from '../../../shared/ui/split-dialog';
 import type { Existing } from '../model/export';
-import { ChoiceRow } from './rows';
 
 const EXISTING = [
   { value: 'rename', label: msg('Give a new name') },

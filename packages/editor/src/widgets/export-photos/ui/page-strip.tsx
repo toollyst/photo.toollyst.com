@@ -5,8 +5,8 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { PageMaker } from '../../../features/print-photos';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { PageCanvas } from '../../../shared/ui/page-canvas';
 import type { PageView } from '../model/page-kinds';
-import { PageCanvas } from './page-canvas';
 import { afterLarge, letGoSoon } from './use-pages';
 
 /** One small page at a time, those on the screen alone. */

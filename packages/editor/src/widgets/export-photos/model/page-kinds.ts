@@ -2,14 +2,18 @@ import {
   type BeforeAfterSettings,
   type BookSettings,
   bookPages,
+  type CollageSettings,
+  collagePages,
   DEFAULT_BEFORE_AFTER,
   DEFAULT_BOOK,
+  DEFAULT_COLLAGE,
   DEFAULT_PRINT,
   DEFAULT_SLIDESHOW,
   DEFAULT_WEB_GALLERY,
   isCutNear,
   normalizeBeforeAfter,
   normalizeBookSettings,
+  normalizeCollage,
   normalizePrintSettings,
   normalizeSlideshowSettings,
   normalizeWebGallerySettings,
@@ -31,6 +35,7 @@ import { galleryFiles } from '../../../features/download-image';
 import {
   beforeAfterFiles,
   bookFiles,
+  collageFiles,
   type MadeFiles,
   type MakeHow,
   type Page,
@@ -53,6 +58,7 @@ export type PageSettings = {
   slideshow: SlideshowSettings;
   gallery: WebGallerySettings;
   'before-after': BeforeAfterSettings;
+  collage: CollageSettings;
 };
 export type KindId = keyof PageSettings;
 
@@ -391,12 +397,47 @@ const beforeAfter: PageKind<'before-after'> = {
   files: beforeAfterFiles,
 };
 
+const collageOf = (
+  name: string,
+  change: Partial<CollageSettings>,
+): PageTemplate<CollageSettings> => ({
+  name,
+  settings: { ...DEFAULT_COLLAGE, ...change },
+});
+
+const collage: PageKind<'collage'> = {
+  id: 'collage',
+  name: msg('Collage'),
+  defaults: () => DEFAULT_COLLAGE,
+  normalize: normalizeCollage,
+  templates: [
+    collageOf(msg('All of them'), {}),
+    collageOf(msg('Edge to edge'), { gap: 0, margin: 0 }),
+    collageOf(msg('Squares'), { layout: 'grid-9' }),
+    collageOf(msg('Photo strip'), {
+      layout: 'strip-4',
+      shape: '4:3',
+      width: 1200,
+      background: '#111111',
+    }),
+  ],
+  using: (template, now) => ({
+    ...template,
+    width: now.width,
+    format: now.format,
+    quality: now.quality,
+  }),
+  pages: collagePages,
+  files: collageFiles,
+};
+
 export const PAGE_KINDS = {
   print,
   book,
   slideshow,
   gallery,
   'before-after': beforeAfter,
+  collage,
 } as const satisfies { [Id in KindId]: PageKind<Id> };
 
 export const KIND_IDS = Object.keys(PAGE_KINDS) as KindId[];

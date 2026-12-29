@@ -1,11 +1,13 @@
 'use client';
 
-import type {
-  BookSettings,
-  PrintPhoto,
-  PrintSettings,
-  SlideshowSettings,
-  WebGallerySettings,
+import {
+  type BookSettings,
+  type CollageSettings,
+  collagePages,
+  type PrintPhoto,
+  type PrintSettings,
+  type SlideshowSettings,
+  type WebGallerySettings,
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 import {
@@ -19,6 +21,7 @@ import { decodeAudio } from '../../../shared/lib/audio';
 import { pickFiles } from '../../../shared/lib/pick-files';
 import { printer } from '../../../shared/platform';
 import { SplitDialog, SplitScreen } from '../../../shared/ui/split-dialog';
+import { Stage } from '../../../shared/ui/split-stage';
 import { swapped } from '../lib/order';
 import {
   KIND_IDS,
@@ -30,8 +33,9 @@ import {
 } from '../model/page-kinds';
 import { keepLast, lastKind, lastSettings } from '../model/page-templates';
 import { closePages, usePagesAsk } from '../model/pages-ask';
-import { printPages, savePages } from '../model/pages-run';
+import { openCollage, printPages, savePages } from '../model/pages-run';
 import { BeforeAfterView } from './before-after-view';
+import { CollageForm } from './collage-form';
 import { GalleryView } from './gallery-view';
 import {
   BeforeAfterForm,
@@ -41,7 +45,7 @@ import {
   PrintForm,
   SlideshowForm,
 } from './page-settings';
-import { PagesView, Stage } from './pages-view';
+import { PagesView } from './pages-view';
 import { SlideshowView } from './slideshow-view';
 import { Templates } from './templates';
 import { useMakers, usePagePhotos } from './use-pages';
@@ -61,6 +65,7 @@ const WHAT: Record<KindId, string> = {
   slideshow: msg('One photo after another, with music, as a video.'),
   gallery: msg('A site of the photos that opens anywhere.'),
   'before-after': msg('Each photo as it came and as it is, in one picture.'),
+  collage: msg('The photos laid out together in one picture.'),
 };
 
 const SAVE: Record<KindId, string> = {
@@ -69,6 +74,7 @@ const SAVE: Record<KindId, string> = {
   slideshow: msg('Save the slideshow…'),
   gallery: msg('Save the gallery…'),
   'before-after': msg('Save the pictures…'),
+  collage: msg('Save the collage…'),
 };
 
 /** Whether it comes to more than one file. */
@@ -81,6 +87,7 @@ function isSeveral(
   if (kind === 'gallery') return true;
   if (kind === 'before-after') return photos > 1;
   if (kind === 'slideshow') return false;
+  if (kind === 'collage') return pages > 1;
   const { format } = settings as PrintSettings | BookSettings;
   if (format === 'jpeg') return pages > 1;
   if (kind === 'print') return false;
@@ -164,6 +171,11 @@ function PagesScreen({
     return of && photos.length ? of(settings, photos, SMALL) : NO_PAGES;
   }, [kind, settings, photos]);
   const page = Math.min(at, Math.max(0, pages.length - 1));
+  /** A collage as large as it will be made. */
+  const whole =
+    kind === 'collage' && photos.length
+      ? collagePages(settings as CollageSettings, photos)[page]
+      : null;
   const hasCover = kind === 'book' && !!(settings as BookSettings).cover;
 
   const nameOf = (index: number) => {
@@ -191,6 +203,10 @@ function PagesScreen({
         );
       }
       return count;
+    }
+    if (kind === 'collage') {
+      const { width, height } = whole ?? pages[page] ?? { width: 0, height: 0 };
+      return `${count} · ${width} × ${height}`;
     }
     const ppi = pages.length
       ? coarsest(pages, photos, settings as PrintSettings)
@@ -278,6 +294,7 @@ function PagesScreen({
         settings={settings as PageSettings['before-after']}
       />
     ),
+    collage: () => views.print(),
   };
   const forms: Record<KindId, () => ReactNode> = {
     print: () => (
@@ -315,6 +332,9 @@ function PagesScreen({
         settings={settings as PageSettings['before-after']}
         onChange={change}
       />
+    ),
+    collage: () => (
+      <CollageForm settings={settings as CollageSettings} onChange={change} />
     ),
   };
 
@@ -374,7 +394,22 @@ function PagesScreen({
             }
           : save
       }
-      other={isPrinted ? save : undefined}
+      other={
+        isPrinted
+          ? save
+          : kind === 'collage'
+            ? {
+                label: t('As a new photo'),
+                run: go(() =>
+                  openCollage({
+                    id: 'collage',
+                    ids,
+                    settings: settings as CollageSettings,
+                  }),
+                ),
+              }
+            : undefined
+      }
       onClose={closePages}
     >
       <Templates key={kind} id={kind} settings={settings} onChange={set} />

@@ -1,4 +1,4 @@
-import type { FileMetadata, PhotoAnswers, PhotoInfo } from '@photo/doc';
+import type { FileMetadata, Merged, PhotoAnswers, PhotoInfo } from '@photo/doc';
 import type { PhotoRef } from '@photo/platform';
 
 import type { AssetPart } from '../../../shared/lib/asset-part';
@@ -22,6 +22,10 @@ import type { AssetPart } from '../../../shared/lib/asset-part';
  *   there, not the file's own.
  * - `canvas`: made by the app (a blank canvas, a drawing's or Photoshop
  *   file's clear canvas), so made again: one color, or clear (null).
+ * - `made`: pixels the app made (several shots merged), kept with it as
+ *   one of its `assets`: opened again as they are, never made again.
+ *   `merged`: what of and how, for merging them anew; null for what isn't
+ *   a merge (a collage).
  */
 export type WorkSource =
   | {
@@ -34,7 +38,8 @@ export type WorkSource =
       project?: boolean;
       inProject?: string;
     }
-  | { kind: 'canvas'; background: string | null };
+  | { kind: 'canvas'; background: string | null }
+  | { kind: 'made'; asset: string; merged: Merged | null };
 
 /**
  * Where an asset's pixels are found again: a part of a file the person has

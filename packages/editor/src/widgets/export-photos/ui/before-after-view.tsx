@@ -8,9 +8,10 @@ import {
   openBeforeAfter,
 } from '../../../features/print-photos';
 import { useT } from '../../../shared/i18n';
+import { PageCanvas } from '../../../shared/ui/page-canvas';
+import { Stage } from '../../../shared/ui/split-stage';
 import { targetOf } from '../model/targets';
-import { PageCanvas } from './page-canvas';
-import { Pager, Stage } from './pages-view';
+import { Pager } from './pages-view';
 import { useDrawnPage } from './use-pages';
 
 /** As large as it is drawn on the screen. */

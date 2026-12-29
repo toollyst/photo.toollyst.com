@@ -1,4 +1,4 @@
-export { workAssets, workRefs } from './lib/assets';
+export { madeAsset, workAssets, workRefs } from './lib/assets';
 export {
   hasWorkAnswer,
   readWorkAnswer,

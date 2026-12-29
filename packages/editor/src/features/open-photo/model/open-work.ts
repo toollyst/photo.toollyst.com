@@ -34,6 +34,7 @@ import {
 import {
   type AssetLink,
   inWorkTurn,
+  madeAsset,
   readWorkAnswer,
   readWorkAsset,
   readWorkDocument,
@@ -41,6 +42,7 @@ import {
   readWorkSnapshots,
   readWorkThumb,
   type WorkRecord,
+  type WorkSource,
 } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
@@ -240,9 +242,9 @@ function isOnSameFiles(
   origin: PhotoOrigin,
 ): boolean {
   const isSamePhoto =
-    source.kind === 'canvas' || origin.kind === 'canvas'
-      ? source.kind === origin.kind
-      : isSameFile(source, origin);
+    source.kind === 'file' && origin.kind === 'file'
+      ? isSameFile(source, origin)
+      : source.kind === origin.kind;
   return (
     isSamePhoto &&
     Object.entries(linked).every(([id, link]) => {
@@ -330,8 +332,10 @@ async function photoOf(
     addAsset(blob, id);
     setAssetOrigin(id, from);
   }
+  const own = madeAsset(record.source);
   for (const id of record.assets) {
-    if (assetBlob(id)) continue;
+    // The photo's own pixels are no layer's.
+    if (own.includes(id) || assetBlob(id)) continue;
     const blob = await readWorkAsset(record.id, id);
     if (blob) addAsset(blob, id);
   }
@@ -377,6 +381,16 @@ async function photoOf(
   };
 }
 
+/** The pixels the app made that a work's photo is, as they were kept. */
+async function madePicture(
+  record: WorkRecord,
+  source: WorkSource & { kind: 'made' },
+): Promise<{ picture: Blob; origin: PhotoOrigin }> {
+  const picture = await readWorkAsset(record.id, source.asset);
+  if (!picture) throw new Error('Its pixels are gone.');
+  return { picture, origin: { ...source, file: record.file } };
+}
+
 /**
  * A work's photo found where it is, asking the person nothing; null when it
  * isn't there, or they would have to be asked.
@@ -393,6 +407,10 @@ async function foundPhoto(id: string): Promise<Photo | null> {
       source.background ?? 'transparent',
     );
     return photoOf(record, picture, source, found, { quiet: true });
+  }
+  if (source.kind === 'made') {
+    const { picture, origin } = await madePicture(record, source);
+    return photoOf(record, picture, origin, found, { quiet: true });
   }
   const kept = source.ref ? await photoSources().open(source.ref) : null;
   if (!(kept instanceof File)) return null;
@@ -676,6 +694,10 @@ export async function openWork(
       );
       return await openOn(record, picture, source, { ask, behind });
     }
+    if (source.kind === 'made') {
+      const { picture, origin } = await madePicture(record, source);
+      return await openOn(record, picture, origin, { ask, behind });
+    }
     let found = source.ref ? await photoSources().open(source.ref) : 'missing';
     if (found === 'needs-permission' && source.ref) {
       // Without a click (a work's address opening) the browser won't ask.
@@ -715,6 +737,11 @@ export async function openWork(
   } catch (error) {
     return failed(record, error);
   }
+}
+
+/** Shows a photo: an open one, or its work opened. */
+export function showPhoto(id: string) {
+  void openWork(id);
 }
 
 /**

@@ -23,18 +23,15 @@ import { MusicIcon, PlusIcon, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { msg, useT } from '../../../shared/i18n';
-import { Section } from '../../../shared/ui/split-dialog';
 import {
-  AnchorGrid,
   ChoiceRow,
-  ColorRow,
   NumberRow,
   Row,
   SliderRow,
   SwitchRow,
-  TextRow,
-  TokenField,
-} from './rows';
+} from '../../../shared/ui/setting-rows';
+import { Section } from '../../../shared/ui/split-dialog';
+import { AnchorGrid, ColorRow, TextRow, TokenField } from './rows';
 
 /*
  * What can be set of a print, a book, a slideshow, a gallery and a picture
@@ -42,9 +39,9 @@ import {
  */
 
 type Change<Settings> = (change: Partial<Settings>) => void;
-type Part<Settings> = { settings: Settings; onChange: Change<Settings> };
+export type Part<Settings> = { settings: Settings; onChange: Change<Settings> };
 
-const Rows = ({ children }: { children: ReactNode }) => (
+export const Rows = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-col gap-1">{children}</div>
 );
 
@@ -152,7 +149,7 @@ const FORMATS = [
   { value: 'jpeg', label: 'JPEG' },
 ] as const;
 
-const QUALITY = msg('Quality');
+export const QUALITY = msg('Quality');
 
 /** A caption under each photo: none while it says nothing. */
 function CaptionPart({
@@ -1254,7 +1251,7 @@ export function GalleryForm({ settings, onChange }: Part<WebGallerySettings>) {
   );
 }
 
-const BEFORE_AFTER_FORMATS = [
+export const PICTURE_FORMATS = [
   { value: 'jpeg', label: 'JPEG' },
   { value: 'png', label: 'PNG' },
 ] as const;
@@ -1369,7 +1366,7 @@ export function BeforeAfterForm({
           <ChoiceRow
             label={t('Format')}
             value={settings.format}
-            options={BEFORE_AFTER_FORMATS}
+            options={PICTURE_FORMATS}
             onChange={(format) => onChange({ format })}
           />
           {settings.format === 'jpeg' ? (

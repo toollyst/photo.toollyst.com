@@ -806,7 +806,12 @@ export {
 export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
 // Photos made into files with settings.
-export { askExport, askPages, exportAgain } from './widgets/export-photos';
+export {
+  askExport,
+  askPages,
+  collagePhotos,
+  exportAgain,
+} from './widgets/export-photos';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {
   type FeatureId,
@@ -844,6 +849,13 @@ export {
   putLutOn,
   takeLutsOut,
 } from './widgets/luts';
+export {
+  askMerge,
+  askMergeAgain,
+  type MergedPhoto,
+  mergedOf,
+  mergePhotos,
+} from './widgets/merge-photos';
 export {
   type Look,
   type LookPicture,

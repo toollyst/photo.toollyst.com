@@ -40,6 +40,7 @@ import type {
 } from '@photo/doc';
 import type { CullReading, FontAxes, LensProfile, Lut } from '@photo/engine';
 import type { ModelsDeps } from '../models/provider';
+import type { MergeDeps } from './merge';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -247,8 +248,8 @@ export type RecentWork = {
   height: number;
   /** Open in the editor now. */
   open: boolean;
-  /** A photo the person has (`file`), or a canvas the app made (`canvas`). */
-  photo: 'file' | 'canvas';
+  /** A photo the person has (`file`), a canvas the app made (`canvas`), or what it merged of several (`made`). */
+  photo: 'file' | 'canvas' | 'made';
   /** When it was first edited, in ms since 1970. */
   createdAt: number;
   /** Anything is done to it: it has layers. */
@@ -661,4 +662,5 @@ export type DocumentDeps = Editing &
   ModelsDeps &
   AutoSyncing &
   WorkSyncing &
+  MergeDeps &
   PlaceSharing;

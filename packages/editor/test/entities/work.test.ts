@@ -1,7 +1,11 @@
-import { NO_INFO } from '@photo/doc';
+import { DEFAULT_MERGE, NO_INFO } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
-import { workAssets, workRefs } from '../../src/entities/work/lib/assets';
+import {
+  madeAsset,
+  workAssets,
+  workRefs,
+} from '../../src/entities/work/lib/assets';
 import { byEdited, readWorkRecord } from '../../src/entities/work/lib/record';
 import { thumbSize } from '../../src/entities/work/lib/thumbnail';
 import { agoOf, editedText, whenText } from '../../src/entities/work/lib/when';
@@ -9,6 +13,7 @@ import {
   type AssetLink,
   WORK_VERSION,
   type WorkRecord,
+  type WorkSource,
 } from '../../src/entities/work/model/types';
 
 const RECORD: WorkRecord = {
@@ -86,6 +91,31 @@ describe('work records', () => {
       kind: 'canvas',
       background: null,
     });
+  });
+
+  it('keep what the app made of others: which of its assets it is, and what of', () => {
+    const merged = {
+      kind: 'hdr',
+      settings: DEFAULT_MERGE,
+      of: ['a', 'b'],
+      reference: 'a',
+    };
+    const source = { kind: 'made', asset: 'pixels', merged };
+    const read = (made: object) =>
+      readWorkRecord({ ...RECORD, source: made })?.source;
+    expect(read(source)).toEqual(source);
+    // A collage, or one whose shots can't be read any more, opens all the same.
+    expect(read({ ...source, merged: null })).toEqual({
+      ...source,
+      merged: null,
+    });
+    expect(read({ ...source, merged: { kind: '?' } })).toEqual({
+      ...source,
+      merged: null,
+    });
+    expect(read({ kind: 'made', merged })).toBeUndefined();
+    expect(madeAsset(source as WorkSource)).toEqual(['pixels']);
+    expect(madeAsset(RECORD.source)).toEqual([]);
   });
 
   it('keep only what a file’s metadata is', () => {

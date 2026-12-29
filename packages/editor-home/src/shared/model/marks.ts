@@ -49,6 +49,7 @@ export const LIBRARY_KEYS = {
   paste: key('paste', msg('Paste edits…'), 'shift+mod+v'),
   export: key('export', msg('Export…'), 'shift+mod+e'),
   pages: key('pages', msg('Print, book, slideshow…'), 'mod+p'),
+  merge: key('merge', msg('Merge photos…'), 'shift+mod+m'),
   remove: key('remove', msg('Remove'), 'backspace', 'delete'),
 } as const;
 

@@ -1,35 +1,21 @@
 import type { SaveFolder } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 
+import { showPhoto } from '../../../features/open-photo';
 import { asOne, type MadeFiles } from '../../../features/print-photos';
-import { translate } from '../../../shared/i18n';
+import { msg, translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
-import { notSavedSaid } from '../../../shared/lib/not-saved';
 import { saveFolders, saver } from '../../../shared/platform';
-import { folderName, nameOf } from './export';
+import { collagePhotos } from './collage';
+import { folderName } from './export';
 import { type KindId, kindOf, type PageSettings } from './page-kinds';
+import { photoOf, why } from './photo-of';
 import { printOnPaper } from './print-paper';
-import { targetOf } from './targets';
-
-/** A photo's pixels; which one it was is told when it can't be read. */
-const photoOf: typeof targetOf = (id) =>
-  targetOf(id).catch((error: unknown) => {
-    throw new Error(
-      translate('{name}: {why}', {
-        name: shortenMiddle(nameOf(id), 28) || translate('A photo'),
-        why: why(error),
-      }),
-    );
-  });
 
 const isAborted = (error: unknown, signal: AbortSignal) =>
   signal.aborted ||
   (error instanceof DOMException && error.name === 'AbortError');
-
-const why = (error: unknown) =>
-  notSavedSaid(error) ??
-  translate(error instanceof Error ? error.message : String(error));
 
 /** Does what takes long, saying how far it is with Stop; null when it was stopped, or failed and was told. */
 async function going<Result>(
@@ -81,14 +67,19 @@ async function going<Result>(
 }
 
 /** Tells that they are there, and what isn't as asked. */
-function tell({ smaller }: MadeFiles, title: string, show?: () => void) {
+function tell(
+  { smaller }: Pick<MadeFiles, 'smaller'>,
+  title: string,
+  show?: () => void,
+  label = msg('Show'),
+) {
   toast.add({
     type: smaller ? 'info' : 'success',
     title,
     description: smaller?.said,
     timeout: 10_000,
     ...(show
-      ? { actionProps: { children: translate('Show'), onClick: show } }
+      ? { actionProps: { children: translate(label), onClick: show } }
       : {}),
   });
 }
@@ -164,6 +155,27 @@ export async function savePages<Id extends KindId>(
     },
   );
 }
+
+/** Makes a collage into a new photo, or one a picture, put where the person is. */
+export const openCollage = ({ ids, settings }: PagesPlan<'collage'>) =>
+  going(
+    translate('Making the pages…'),
+    translate('Couldn’t make it'),
+    async (how) => {
+      const { photos, smaller } = await collagePhotos(ids, settings, how);
+      const [first] = photos;
+      tell(
+        { smaller },
+        photos.length === 1
+          ? translate('{name} is a new photo', { name: shorten(first.name) })
+          : translate('{count} new photos were made', {
+              count: photos.length,
+            }),
+        () => showPhoto(first.id),
+        msg('Open'),
+      );
+    },
+  );
 
 const shorten = (name: string) => shortenMiddle(name, 40);
 

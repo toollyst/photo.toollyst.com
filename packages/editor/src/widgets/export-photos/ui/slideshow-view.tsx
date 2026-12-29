@@ -14,10 +14,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PageMaker } from '../../../features/print-photos';
 import { useT } from '../../../shared/i18n';
+import { Stage } from '../../../shared/ui/split-stage';
 import type { PageView } from '../model/page-kinds';
 import { PageSlots } from './page-slots';
 import { PageStrip } from './page-strip';
-import { Stage } from './pages-view';
 import type { Makers } from './use-pages';
 
 const clock = (seconds: number) => {

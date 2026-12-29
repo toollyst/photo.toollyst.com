@@ -911,6 +911,27 @@ const CAPABILITIES: {
     names: ['"side"', '"stack"', '"split"', 'labels', 'gap', 'long'],
   },
   {
+    what: 'Photos merged into a new one: HDR without ghosts, a panorama, a focus stack, one over another',
+    tool: 'merge_photos',
+    names: [
+      '"hdr"',
+      '"panorama"',
+      '"focus"',
+      '"stack"',
+      'ghosts',
+      'way',
+      'layout',
+      'edges',
+      'turn',
+      'reference',
+    ],
+  },
+  {
+    what: 'Photos laid out in one new photo: a collage',
+    tool: 'collage_photos',
+    names: ['"all"', '"grid-9"', '"strip-4"', 'shape', 'gap', 'radius'],
+  },
+  {
     what: 'A contact sheet: every photo on one page',
     tool: 'print_photos',
     names: ['"all"'],

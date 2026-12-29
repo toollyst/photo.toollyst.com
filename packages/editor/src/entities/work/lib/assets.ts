@@ -1,4 +1,4 @@
-import type { AssetLink, WorkRecord } from '../model/types';
+import type { AssetLink, WorkRecord, WorkSource } from '../model/types';
 
 /**
  * What a work keeps of each asset its document draws: the person's file it
@@ -30,6 +30,10 @@ export function workAssets({
   }
   return { assets, linked };
 }
+
+/** The pixels a work's photo itself is, when the app made them: an asset of its own. */
+export const madeAsset = ({ kind, ...source }: WorkSource): string[] =>
+  kind === 'made' && 'asset' in source ? [source.asset] : [];
 
 /** Every reference a work holds to the person's files: its photo's and its assets'. */
 export function workRefs(record: WorkRecord): string[] {

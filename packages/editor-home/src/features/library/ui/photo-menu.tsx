@@ -3,11 +3,14 @@
 import { COLOR_LABELS, isSmart } from '@photo/doc';
 import {
   askExport,
+  askMerge,
+  askMergeAgain,
   askPages,
   askPaste,
   askPlay,
   cn,
   copyEdits,
+  mergedOf,
   useCollectionsStore,
   useKeyLabels,
   useStacksStore,
@@ -90,6 +93,7 @@ export function PhotoMenuItems({
   const inStack = showing.list.filter(
     (photo) => photo.stack && ids.includes(photo.id),
   );
+  const merged = ids.length === 1 ? mergedOf(ids[0]) : null;
   const isOpen = inStack.some((photo) => photo.stack?.open);
   const line = (what: string, id: string) => (
     <>
@@ -127,6 +131,16 @@ export function PhotoMenuItems({
       <Item onClick={() => askPages(ids)}>
         {line(t('Print, book, slideshow…'), LIBRARY_KEYS.pages.id)}
       </Item>
+      {ids.length > 1 ? (
+        <Item onClick={() => askMerge(ids)}>
+          {line(t('Merge photos…'), LIBRARY_KEYS.merge.id)}
+        </Item>
+      ) : null}
+      {merged ? (
+        <Item onClick={() => askMergeAgain(merged)}>
+          <span className="whitespace-nowrap">{t('Merge again…')}</span>
+        </Item>
+      ) : null}
       <Separator />
       <Sub>
         <SubTrigger>{t('Stars')}</SubTrigger>

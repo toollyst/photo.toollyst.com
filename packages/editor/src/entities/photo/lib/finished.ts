@@ -1,5 +1,6 @@
 import { jobsOf, type PhotoDocument, stepRefs, stepZone } from '@photo/doc';
 import {
+  type HowFar,
   type KnownAnswers,
   type MadeAs,
   renderEngine,
@@ -128,6 +129,45 @@ export async function holdFinished(
 ): Promise<HeldPhoto> {
   const { id, size, missing } = await open(of, how);
   return { key: id, size, missing, letGo: () => renderEngine.close(id) };
+}
+
+/** Held photos drawn into another by one layer, held too, and which of them it found no place for. */
+export type HeldMerge = Pick<HeldPhoto, 'key' | 'size' | 'letGo'> & {
+  leftOut: string[];
+};
+
+/**
+ * Draws a layer on a held photo, `step` naming the others it reads by
+ * their keys, and holds what comes of it. `onFar` hears how far it is.
+ * Throws why it couldn't be drawn, and once it is stopped.
+ */
+export async function holdMerged(
+  on: string,
+  step: LayerRun,
+  {
+    signal,
+    onFar,
+  }: { signal?: AbortSignal; onFar?: (how: HowFar) => void } = {},
+): Promise<HeldMerge> {
+  const id = `merged:${++made}`;
+  const letGo = () => renderEngine.close(id);
+  try {
+    const { width, height, failed, leftOut } = await takeTurn(async () => {
+      signal?.throwIfAborted();
+      signal?.addEventListener('abort', letGo, { once: true });
+      const jobs = jobsOfSteps(id, [step]);
+      return renderEngine.openMade(id, on, jobs, undefined, undefined, onFar);
+    });
+    signal?.throwIfAborted();
+    if (failed.length) throw new Error(failed[0].why);
+    return { key: id, size: { width, height }, leftOut: leftOut ?? [], letGo };
+  } catch (error) {
+    letGo();
+    signal?.throwIfAborted();
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', letGo);
+  }
 }
 
 /** A page drawn: its picture, and the files made of its very pixels. */

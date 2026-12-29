@@ -1,4 +1,4 @@
-import type { FileMetadata } from '@photo/doc';
+import type { FileMetadata, Merged } from '@photo/doc';
 import type { PhotoRef } from '@photo/platform';
 
 import { fileMetadata } from '../../../shared/lib/file-metadata';
@@ -14,10 +14,20 @@ import { fileMetadata } from '../../../shared/lib/file-metadata';
  *   photos its layers read), by its id in the file.
  * - `canvas`: made by the app, so made again: a blank canvas of one color
  *   (`background`), or clear (null) as drawings and Photoshop files open.
+ * - `made`: pixels the app made that no file has (several shots merged),
+ *   kept with its work as the asset `asset`; `merged`: what of and how,
+ *   null for what isn't a merge.
+ *   `file`: what the file of the shot it is most of says about itself.
  */
 export type PhotoOrigin =
   | { kind: 'file'; file: File; ref?: PhotoRef | null; inProject?: string }
-  | { kind: 'canvas'; background: string | null };
+  | { kind: 'canvas'; background: string | null }
+  | {
+      kind: 'made';
+      asset: string;
+      merged: Merged | null;
+      file: FileMetadata | null;
+    };
 
 const origins = new Map<string, PhotoOrigin>();
 
@@ -38,10 +48,13 @@ export function forgetPhotoOrigin(photoId: string) {
 /** What each of the person's files says about itself, read once per file. */
 const facts = new WeakMap<File, Promise<FileMetadata>>();
 
-/** What the file an open photo came from says about itself; null for a canvas. */
+/** What the file an open photo came from says about itself (a merged one's, its shot's); null for a canvas. */
 export function factsOf(
   origin: PhotoOrigin | null,
 ): Promise<FileMetadata> | null {
+  if (origin?.kind === 'made') {
+    return origin.file ? Promise.resolve(origin.file) : null;
+  }
   if (origin?.kind !== 'file') return null;
   let read = facts.get(origin.file);
   if (!read) {

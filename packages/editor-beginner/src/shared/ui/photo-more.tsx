@@ -1,12 +1,15 @@
 'use client';
 
 import {
+  askMerge,
+  askMergeAgain,
   askPages,
   askPaste,
   askPlay,
   changeTogether,
   copyEdits,
   type KeyCommand,
+  mergedOf,
   PhoneSheet,
   recordAction,
   useActionRecording,
@@ -31,9 +34,12 @@ import {
   CopyIcon,
   EllipsisIcon,
   ImagesIcon,
+  LayersPlusIcon,
+  LayoutGridIcon,
   Link2Icon,
   ListVideoIcon,
   PrinterIcon,
+  RotateCwIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -55,6 +61,7 @@ export function PhotoMore({ photoId }: { photoId: string }) {
   const recording = useActionRecording((s) => s.recording !== null);
   const [open, setOpen] = useState(false);
   const others = tabs.filter((id) => id !== photoId);
+  const merged = mergedOf(photoId);
   const actions: {
     label: string;
     icon: typeof CopyIcon;
@@ -96,6 +103,34 @@ export function PhotoMore({ photoId }: { photoId: string }) {
       command: EDITS_KEYS.pages,
       run: () => askPages([photoId]),
     },
+    ...(others.length
+      ? [
+          {
+            label: t('Merge the open photos…'),
+            icon: LayersPlusIcon,
+            command: EDITS_KEYS.merge,
+            run: () => askMerge(tabs),
+          },
+        ]
+      : []),
+    ...(others.length
+      ? [
+          {
+            label: t('Collage of the open photos…'),
+            icon: LayoutGridIcon,
+            run: () => askPages(tabs, 'collage'),
+          },
+        ]
+      : []),
+    ...(merged
+      ? [
+          {
+            label: t('Merge again…'),
+            icon: RotateCwIcon,
+            run: () => askMergeAgain(merged),
+          },
+        ]
+      : []),
     // What is being recorded is ended over the photo.
     ...(recording
       ? []

@@ -11,11 +11,13 @@ export {
   bookPhotos,
   downloadBook,
 } from './lib/book';
+export { collageFiles } from './lib/collage';
 export { asOne, type MadeFiles, type MakeHow } from './lib/make';
 export { type Page, PageMaker } from './lib/page-maker';
 export {
   type PagePhoto,
   type PhotoGiver,
+  printPhoto,
   printPhotosOf,
 } from './lib/page-photos';
 export {

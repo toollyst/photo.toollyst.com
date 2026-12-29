@@ -84,8 +84,8 @@ export type LibraryPhoto = LibraryItem & {
   open: boolean;
   /** Kept on this device as a work (Home's Recent). */
   kept: boolean;
-  /** A photo the person has (`file`), or a canvas the app made (`canvas`). */
-  photo: 'file' | 'canvas';
+  /** A photo the person has (`file`), a canvas the app made (`canvas`), or what it merged of several (`made`). */
+  photo: 'file' | 'canvas' | 'made';
 };
 
 const fromWork = (work: Work, photo: Photo | undefined): LibraryPhoto => ({
@@ -119,7 +119,7 @@ async function fromPhoto(photo: Photo): Promise<LibraryPhoto> {
     editedBy: null,
     open: true,
     kept: false,
-    photo: origin?.kind === 'canvas' ? 'canvas' : 'file',
+    photo: origin?.kind ?? 'file',
   };
 }
 
