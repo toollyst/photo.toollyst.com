@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import {
+  addText,
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
@@ -64,7 +65,7 @@ test('the editor works in Korean', async ({ page }) => {
   await expect(dock.getByRole('button', { name: '텍스트' })).toBeVisible();
 
   // Text: its bar is Korean.
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   await expect(

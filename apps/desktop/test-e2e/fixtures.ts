@@ -155,6 +155,22 @@ export const photoName = (page: Page) =>
     .getByRole('region', { name: 'Canvas' })
     .getByRole('heading', { level: 1 });
 
+/**
+ * New text in the middle of the photo, selected with nothing in hand: T,
+ * Enter (a finger's T types at once), and out of it again. With a text
+ * selected already, `another`: not that one typed in.
+ */
+export async function addText(page: Page, { another = false } = {}) {
+  const field = page.locator('[data-typing-field]');
+  if (another) await page.keyboard.press('Escape');
+  await page.keyboard.press('t');
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  if (!(await field.count())) await page.keyboard.press('Enter');
+  await expect(field).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+}
+
 /** The editor's layer stack, the photo (Background) at its bottom. */
 export const layerRows = (page: Page) =>
   page.getByRole('navigation', { name: 'Layers' }).getByRole('listitem');

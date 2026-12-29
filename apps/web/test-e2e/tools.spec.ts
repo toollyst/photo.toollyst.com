@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { type Row, scene, steps, toolIds } from './add-sheet';
 import { pickStep } from './column';
 import {
+  addText,
   callTool,
   expect,
   openWithPicker,
@@ -469,14 +470,14 @@ test('another tool finishes what is painted to erase, and T puts one text each t
   await openWithPicker(page, [scene()]);
   await erase(page);
   await stroke(page, [0.2, 0.7], [0.4, 0.8]);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(eraser(page)).toHaveCount(0);
   await expect
     .poll(async () => (await toolIds(page)).length)
     .toBeGreaterThan(1);
   const texts = async () => (await valuesOf(page, 'layer:text')).length;
   expect(await texts()).toBe(1);
-  await page.locator('body').press('t');
+  await addText(page, { another: true });
   await expect.poll(texts).toBe(2);
   await undo(page);
   await expect.poll(texts).toBe(1);

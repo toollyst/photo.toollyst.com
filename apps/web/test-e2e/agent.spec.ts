@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import {
+  addText,
   callTool,
   expect,
   expectNoHorizontalOverflow,
@@ -100,7 +101,7 @@ test('editing the photo by hand drops what was proposed on its earlier state', a
   const { layerRows } = ui(page);
   await invert(page);
   await expect(proposedPhoto(page)).toBeVisible();
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(proposedPhoto(page)).toBeHidden();
   await expect(layerRows).toHaveCount(2);
   const seen = await callTool(page, 'get_photo', {

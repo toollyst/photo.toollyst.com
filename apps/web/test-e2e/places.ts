@@ -50,7 +50,7 @@ export const PLACES = {
   12: 'the layers: picked, named, locked, hidden, marked',
   13: 'the view: out, the level, in',
   14: 'Add: a tap puts it on, the Filters among them',
-  15: 'Text puts one in the middle, selected',
+  15: 'Text types on the photo, and is selected after',
   16: 'Select, the hand, Undo and Redo',
   17: 'Home, the name, Export, feedback, settings, the photo’s size',
   18: 'the end of the dock, the AI’s (here without one: no gap)',
@@ -233,10 +233,13 @@ const CHECKS: Record<Place, Check> = {
     const column = await openValues(page);
     await column.getByRole('textbox', { name: 'Text' }).fill('Hello there');
     await becomes(page, 'layer:text', 'text').toBe('Hello there');
-    const fonts = column.getByRole('toolbar', { name: 'Font' });
-    await expect(fonts.getByRole('button')).toHaveCount(6);
-    await fonts.getByRole('button', { name: /Serif/ }).click();
+    await column.getByRole('button', { name: /^Font: / }).click();
+    const search = page.getByRole('combobox', { name: 'Search fonts' });
+    await search.fill('dm serif');
+    await page.getByRole('option', { name: /DM Serif Display/ }).click();
     await becomes(page, 'layer:text', 'font').toBe('g:DM Serif Display');
+    await page.keyboard.press('Escape');
+    await expect(search).toBeHidden();
     const color = column.getByRole('button', { name: /^Color #/ }).first();
     await color.click();
     const name = await color.getAttribute('aria-label');
@@ -512,15 +515,24 @@ const CHECKS: Record<Place, Check> = {
     // What it can be set to is in view at once.
     await expect(column.locator('[data-bar="effect"]')).toBeVisible();
   },
-  15: async (page) => {
-    const { dock, column } = ui(page);
+  15: async (page, phone) => {
+    const { dock, stage } = ui(page);
     await dock.getByRole('button', { name: 'Text' }).click();
+    // A finger types at once; a pointer says where.
+    if (!phone) await stage.click();
+    await expect(page.locator('[data-typing-field]')).toBeFocused();
+    await page.keyboard.type('Hello');
+    await page.keyboard.press('Escape');
+    await becomes(page, 'layer:text', 'text').toBe('Hello');
     const { placement } = (await valuesOf(page, 'layer:text')) as {
       placement: { x: number; y: number; width: number; height: number };
     };
-    expect(placement.x + placement.width / 2).toBeCloseTo(0.5, 1);
+    // Its letters begin where it was pressed, or are in the middle of it all.
+    expect(placement.x + (phone ? placement.width / 2 : 0)).toBeCloseTo(0.5, 1);
     expect(placement.y + placement.height / 2).toBeCloseTo(0.5, 1);
+    const column = await openValues(page);
     await expect(column.locator('[data-bar="text"]')).toBeVisible();
+    await closeValues(page);
     await undo(page);
     await expect.poll(() => toolIds(page)).toEqual([]);
   },

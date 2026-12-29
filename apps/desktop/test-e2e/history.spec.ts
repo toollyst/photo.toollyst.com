@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 
 import {
+  addText,
   expect,
   keyShown,
   openPhotos,
@@ -152,10 +153,7 @@ test('⌘← in a text field moves the caret and stays on the photo; outside one
 }) => {
   const { page } = await launch();
   await openPhotos(page, [solidPhoto('first.png', 600, 300, BLUE)]);
-  await page
-    .getByRole('toolbar', { name: 'Tools', exact: true })
-    .getByRole('button', { name: 'Text', exact: true })
-    .click();
+  await addText(page);
   const field = page
     .locator('[data-column]')
     .getByRole('textbox', { name: 'Text' });

@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 
 import {
+  addText,
   expect,
   layerRows,
   openPhotos,
@@ -35,7 +36,7 @@ const windows = (app: ElectronApplication) =>
 /** Opens a photo and adds a text layer to it (T). */
 async function openEdited(page: Page) {
   await openPhotos(page, [solidPhoto('calm.png', 64, 64, BLUE)]);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows(page)).toHaveCount(2);
 }
 
@@ -99,7 +100,7 @@ test('Turn on Recent while quitting keeps the edits before the app goes, and the
   await first.page.reload();
   // Two photos edited, one after the other (Home in between).
   await openPhotos(first.page, [solidPhoto('other.png', 64, 64, BLUE)]);
-  await first.page.keyboard.press('t');
+  await addText(first.page);
   await expect(layerRows(first.page)).toHaveCount(2);
   await first.page.getByRole('button', { name: 'Toollyst Photo' }).click();
   const ask = first.page.getByRole('alertdialog', { name: 'Recent is off' });

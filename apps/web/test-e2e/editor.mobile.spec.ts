@@ -13,6 +13,7 @@ import {
 } from './column';
 import { call } from './engine/agent';
 import {
+  addText,
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
@@ -417,7 +418,7 @@ for (const [path, language, theme] of [
       await expect(selectionBar).toBeVisible();
       await check(`tool ${key}`);
     }
-    await page.keyboard.press('t');
+    await addText(page);
     await expect(selectionBar).toHaveAttribute('data-bar', 'text');
     await check('a text');
     await closeValues(page);

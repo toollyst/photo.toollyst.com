@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test, ui } from './fixtures';
+import { addText, expect, test, ui } from './fixtures';
 
 /*
  * Pictures never show half ready. Opening a Recent work: until its layers
@@ -58,7 +58,7 @@ test('a Recent work shows its thumbnail until its layers are calculated', async 
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(ui(page).editor).toBeVisible();
   await expect(layerRows).toHaveCount(1);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   // Kept, thumbnail and all.
   await page.waitForTimeout(1500);

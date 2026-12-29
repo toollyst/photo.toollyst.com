@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, openWithPicker, photo, test, ui } from './fixtures';
+import { addText, expect, openWithPicker, photo, test, ui } from './fixtures';
 
 /** The studio fills the window; only Home's own area scrolls, never the page. */
 const pageOverflow = (page: Page) =>
@@ -38,7 +38,9 @@ test('the editor and its sheets never make the page scroll', async ({
   expect(await pageOverflow(page), 'Crop').toEqual({ down: 0, across: 0 });
   await page.keyboard.press('Escape');
   // A long stack of layers scrolls inside itself.
-  for (let n = 0; n < 12; n++) await page.keyboard.press('t');
+  for (let n = 0; n < 12; n++) {
+    await addText(page, { another: n > 0 });
+  }
   // Only the rows near the screen are there; each says how many there are.
   await expect(ui(page).layerRows.first()).toHaveAttribute(
     'aria-setsize',

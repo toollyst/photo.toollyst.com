@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, openWithPicker, photo, ui } from './fixtures';
+import { addText, expect, openWithPicker, photo, ui } from './fixtures';
 
 /*
  * Helpers for the UI rules the review held the screens to (editor-polish
@@ -189,7 +189,7 @@ export function nameReach(scroller: Locator): Promise<string | null> {
 export async function homeWithRecent(page: Page, name: string) {
   await page.goto('/');
   await openWithPicker(page, [photo(name, 1600, 400)]);
-  await page.keyboard.press('t');
+  await addText(page);
   // The studio's name; on a phone only its mark, named the same.
   await ui(page).homeButton.click();
   await expect(ui(page).home).toBeVisible();

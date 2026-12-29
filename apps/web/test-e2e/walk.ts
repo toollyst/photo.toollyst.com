@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 
-import { expect, expectNoCutText, ui, wrappedLabels } from './fixtures';
+import {
+  addText,
+  expect,
+  expectNoCutText,
+  ui,
+  wrappedLabels,
+} from './fixtures';
 
 /*
  * Walks the editor's parts for the rules every screen keeps (one-line
@@ -37,7 +43,7 @@ export async function everyPartOfTheEditor(
   await page.keyboard.press('Escape');
 
   // Text, its values and its ⋯ menu.
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   await check('text bar');
   await column.getByRole('button', { name: /^(More|더 보기)$/ }).click();

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import {
+  addText,
   callTool,
   dragFiles,
   expect,
@@ -155,7 +156,7 @@ test('Recent keeps a work once it is edited, and opens it again', async ({
   await page.goto('/');
   const file = photo(LONG_NAME, 640, 400);
   await openWithPicker(page, [file]);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   await goHome(page);
 
@@ -198,7 +199,7 @@ test('a work leaves Recent from its menu', async ({ page }) => {
   const { home, recent } = ui(page);
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png')]);
-  await page.keyboard.press('t');
+  await addText(page);
   await goHome(page);
   const card = recent.getByRole('button', { name: /^kept\.png/ });
   await expect(card).toBeVisible();

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import {
+  addText,
   callTool,
   expect,
   expectNoCutText,
@@ -81,9 +82,9 @@ test('RT-88: Escape in the font search closes the search alone', async ({
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
   const { selectionBar: panel } = ui(page);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(panel).toHaveAttribute('data-bar', 'text');
-  await panel.getByRole('combobox', { name: /^Font:/ }).click();
+  await panel.getByRole('button', { name: /^Font: / }).click();
   const search = page.getByPlaceholder('Search fonts');
   await expect(search).toBeVisible();
   await page.keyboard.press('Escape');
@@ -100,7 +101,7 @@ test('RT-153: a long text grows its box to a cap, then scrolls inside', async ({
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
   const { selectionBar: panel } = ui(page);
-  await page.keyboard.press('t');
+  await addText(page);
   const box = panel.getByRole('textbox', { name: 'Text', exact: true });
   // A story of 5,000 lines, pasted at once: in one go, not line by line
   // through the browser's editing (seconds that grow with the square).
@@ -128,7 +129,7 @@ test('RT-153: a long text grows its box to a cap, then scrolls inside', async ({
   expect(sizes.height).toBeLessThanOrEqual(sizes.screen * 0.4 + 1);
   expect(sizes.inside).toBeGreaterThan(sizes.height * 10);
   // What is under it stays in reach: the panel's own scroll holds no story.
-  await expect(panel.getByRole('combobox', { name: /^Font:/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^Font: / })).toBeVisible();
 });
 
 test('RT-90: Export shows that it is working while the file is made', async ({
@@ -245,7 +246,7 @@ test('RT-92: a long name on Home’s shortest card is never cut', async ({
 test('RT-66: Remove from Recent says it is done', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png')]);
-  await page.keyboard.press('t');
+  await addText(page);
   await goHome(page);
   const card = ui(page).recent.getByRole('button', { name: /^kept\.png/ });
   await card.click({ button: 'right' });
@@ -300,7 +301,7 @@ test('RT-113: ⌘Z and ⇧⌘Z leave the photo alone behind a modal dialog', asy
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
   const { topBar, layerRows } = ui(page);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await topBar.getByRole('button', { name: 'Settings' }).click();

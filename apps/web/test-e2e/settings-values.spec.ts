@@ -273,7 +273,7 @@ test('no setting shows twice: what a text and a shape show first is not in the f
       .locator('label')
       .evaluateAll((all) => all.map((one) => one.textContent));
   for (const [toolId, once] of [
-    ['layer:text', ['Text', 'Color']],
+    ['layer:text', ['Text', 'Size', 'Letter spacing']],
     ['layer:shape', []],
   ] as const) {
     const { stepId } = await add(page, toolId);
@@ -286,6 +286,12 @@ test('no setting shows twice: what a text and a shape show first is not in the f
         (await names()).filter((each) => each === name),
         `${toolId} ${name}`,
       ).toHaveLength(1);
+    }
+    // These have no words beside them where they are first.
+    if (toolId === 'layer:text') {
+      for (const name of ['Font', 'Weight', 'Color', 'Align']) {
+        expect(await names()).not.toContain(name);
+      }
     }
   }
   // Every shape there is, as a tile; the choice of it isn't in the form.

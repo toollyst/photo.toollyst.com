@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { openGroup } from './column';
 import {
+  addText,
   bringCutoutModel,
   callTool,
   expect,
@@ -64,7 +65,7 @@ test('the top bar names the photo, says when it was edited, and leads Home', asy
   );
   await expect(topBar.getByRole('button', { name: 'Export' })).toBeVisible();
   await expect(dock.getByRole('button', { name: 'Undo' })).toBeDisabled();
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(topBar).toContainText('Edited just now');
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'editor');
@@ -72,11 +73,11 @@ test('the top bar names the photo, says when it was edited, and leads Home', asy
   await expect(home).toBeVisible();
 });
 
-test('T puts text in the middle, and its bar changes the words, the font and the look', async ({
+test('a text: its bar changes the words, the font and the look', async ({
   page,
 }) => {
-  const { selectionBar, layerRows, dock } = ui(page);
-  await dock.getByRole('button', { name: 'Text' }).click();
+  const { selectionBar, layerRows } = ui(page);
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   const bar = selectionBar;
@@ -85,13 +86,13 @@ test('T puts text in the middle, and its bar changes the words, the font and the
     .poll(async () => (await textStep(page))?.values?.text)
     .toBe('Hello there');
 
-  await bar
-    .getByRole('toolbar', { name: 'Font' })
-    .getByRole('button', { name: /Serif/ })
-    .click();
+  await bar.getByRole('button', { name: /^Font: / }).click();
+  await page.getByRole('combobox', { name: 'Search fonts' }).fill('dm serif');
+  await page.getByRole('option', { name: /DM Serif Display/ }).click();
   await expect
     .poll(async () => (await textStep(page))?.values?.font)
     .toBe('g:DM Serif Display');
+  await page.keyboard.press('Escape');
 
   const shadow = bar.getByRole('button', { name: 'Shadow' }).first();
   await shadow.click();
@@ -267,7 +268,7 @@ test('the layer stack selects, names, hides and offers the layer keys on a right
   page,
 }) => {
   const { layerRows, selectionBar } = ui(page);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   await expect(layerRows.last()).toContainText('Photo');
   await expectNoCutText(page, 'layer stack');
@@ -349,8 +350,14 @@ test('the photo stays where it is whatever is taken, selected or set', async ({
   await expect(selectionBar).toHaveAttribute('data-bar', 'lut');
   await expect(selectionBar.getByRole('region', { name: 'LUT' })).toBeVisible();
   await still('an effect');
+  await page.keyboard.press('t');
+  await still('the text tool');
+  await page.keyboard.press('Enter');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+  await still('a text typed in');
+  await page.keyboard.press('Escape');
+  await still('a text');
   for (const [key, bar] of [
-    ['t', 'text'],
     ['b', 'brush'],
     ['j', 'erase'],
     ['c', 'crop'],
@@ -371,7 +378,7 @@ test('the photo stays where it is whatever is taken, selected or set', async ({
 
 test('Undo and Redo, on the dock and with the keys', async ({ page }) => {
   const { dock, layerRows } = ui(page);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   await dock.getByRole('button', { name: 'Undo' }).click();
   await expect(layerRows).toHaveCount(1);
@@ -510,7 +517,7 @@ test('the column is as wide as it is dragged, folds, and is so again when the pa
   await openAnother(page);
   await expect(column).toHaveCount(0);
   // A layer added shows what it can be set to.
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(column).toBeVisible();
   expect(await width()).toBe(336);
   await expect(layerRows).toHaveCount(2);
@@ -662,7 +669,7 @@ test('in a short window the photo moves off the dock, a little at fit', async ({
 
 test('the hand moves the view and never selects or edits', async ({ page }) => {
   const { dock, stage, selectionBar } = ui(page);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   const before = await textStep(page);
   const hand = dock.getByRole('button', { name: 'Hand tool' });
@@ -729,7 +736,7 @@ test('the view keys: ⌘+, ⌘−, ⌘0, H and Space, never while typing', async
   await expect(page.getByTestId('stage-hand')).toHaveCount(0);
 
   // Typing: the keys are the words'.
-  await page.keyboard.press('t');
+  await addText(page);
   const words = ui(page).selectionBar.getByRole('textbox', { name: 'Text' });
   await words.fill('');
   await words.press('h');

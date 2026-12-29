@@ -1,4 +1,5 @@
 import {
+  addText,
   expect,
   keyShown,
   layerRows,
@@ -162,7 +163,7 @@ test('a photo has its address: Back, Forward and a reload find it again', async 
   page,
 }) => {
   await openPhotos(page, [solidPhoto('red.png', 80, 60, RED)]);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows(page)).toHaveCount(2);
   await expect(page).toHaveURL(/^app:\/\/photo\/works\/[\w-]+$/);
   const address = page.url();

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import {
+  addText,
   callTool,
   closingAsks,
   expect,
@@ -51,7 +52,7 @@ const invert = (page: Page, mode: 'auto' | 'propose' = 'auto') =>
 /** Opens a photo from Home and edits it: a text layer. */
 async function openEdited(page: Page, name = 'beach.png') {
   await openWithPicker(page, [photo(name)]);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(ui(page).layerRows).toHaveCount(2);
 }
 
@@ -110,7 +111,7 @@ test('a work’s address opens it, never showing Home first', async ({
   await dialog.getByLabel('Height (px)').fill('480');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(editor).toBeVisible();
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   await expect(page).toHaveURL(WORK);
   const address = page.url();
@@ -253,7 +254,7 @@ test('closing the tab asks only when it would lose something', async ({
   await expect.poll(() => closingAsks(page)).toBe(false);
 
   // Edited, kept, but this browser can't find the photo itself again.
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(ui(page).layerRows).toHaveCount(2);
   await expect.poll(() => closingAsks(page)).toBe(true);
 
@@ -278,7 +279,7 @@ test('closing the tab asks while Recent is off and a photo was edited', async ({
   await page.goto('/');
   await openWithPicker(page, [photo('calm.png')]);
   expect(await closingAsks(page)).toBe(false);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(ui(page).layerRows).toHaveCount(2);
   expect(await closingAsks(page)).toBe(true);
 });

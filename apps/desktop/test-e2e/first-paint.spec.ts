@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import {
+  addText,
   expect,
   keyShown,
   layerRows,
@@ -110,7 +111,7 @@ test('coming back with works never shows the empty Recent', async ({
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await openPhotos(page, [solidPhoto('kept.png', 120, 80, [200, 40, 40])]);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows(page)).toHaveCount(2);
   await page.getByRole('button', { name: 'Toollyst Photo' }).click();
   await expect(

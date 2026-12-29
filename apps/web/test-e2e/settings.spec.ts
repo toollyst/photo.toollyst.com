@@ -1,4 +1,5 @@
 import {
+  addText,
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
@@ -90,7 +91,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
   await page.goto('/');
   await openWithPicker(page, [photo('keys.png', 640, 400)]);
   const { layerRows, topBar, column } = ui(page);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(layerRows).toHaveCount(2);
   // The text, picked from its row: the keys are the editor's, not the words'.
   const pickText = () => layerRows.first().getByRole('button').first().click();
@@ -320,7 +321,7 @@ test('a section picked shows in its place from the first frame', async ({
 test('Your work keeps Recent, asking before it forgets', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png', 640, 400)]);
-  await page.keyboard.press('t');
+  await addText(page);
   await expect(ui(page).layerRows).toHaveCount(2);
   await ui(page).homeButton.click();
   await expect(ui(page).recent.getByRole('listitem')).toHaveCount(1);

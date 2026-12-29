@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { boxAt, onPhoto, put } from './column';
 import { call } from './engine/agent';
 import {
+  addText,
   expect,
   LONG_NAME,
   layoutChanges,
@@ -54,7 +55,7 @@ export async function editor(page: Page, path: string) {
     photo('other.png', 320, 400),
     photo(LONG_NAME, 640, 400),
   ]);
-  await page.keyboard.press('t');
+  await addText(page);
   const { layerId = '' } = await put(page, 'layer:shape', boxAt(0.1, 0.1));
   await put(page, 'layer:shape', boxAt(0.7, 0.1), layerId);
   await nameLong(page, layerId);
@@ -133,7 +134,9 @@ export function nothingJumps() {
       const problems: string[] = [];
       for (let n = 0; n < 4; n++) {
         problems.push(
-          ...(await resized(page, `text ${n}`, () => page.keyboard.press('t'))),
+          ...(await resized(page, `text ${n}`, () =>
+            addText(page, { another: true }),
+          )),
         );
       }
       expect(problems).toEqual([]);
