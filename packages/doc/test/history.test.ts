@@ -4,13 +4,14 @@ import {
   asBefore,
   broughtBack,
   goneTo,
-  HISTORY_LIMIT,
   type History,
   leftOn,
   NO_HISTORY,
+  putBack,
   wayOf,
   wentTo,
   withEdit,
+  withoutEdits,
 } from '../src';
 
 const entry = (id: string) => ({ id });
@@ -103,34 +104,49 @@ describe('how much is kept', () => {
   const many = (count: number, name: string) =>
     Array.from({ length: count }, (_, n) => `${name}${n}`);
 
-  it('is a thousand on the way, whatever is left beside it', () => {
-    let history = done(NO_HISTORY, ...many(600, 'a'));
-    for (let round = 0; round < 6; round++) {
-      history = done(back(history, 400), ...many(400, `r${round}-`));
-    }
-    expect(history.undo).toHaveLength(600);
-    history = done(history, ...many(500, 'z'));
-    expect(history.undo).toHaveLength(HISTORY_LIMIT);
-    expect(history.cut).toBe(true);
-    const beside = history.left.reduce(
-      (n, { entries }) => n + entries.length,
-      0,
-    );
-    // The last ones left are those kept, whole.
-    expect(beside).toBe(800);
-    expect(history.left.map(({ entries }) => entries[0].id)).toEqual([
-      'r3-0',
-      'r4-0',
-    ]);
+  it('is all of it: there is no count at which edits go', () => {
+    let history = done(NO_HISTORY, ...many(1500, 'a'));
+    history = done(back(history, 1400), ...many(1500, 'b'));
+    expect(history.undo).toHaveLength(1600);
+    expect(history.left[0].entries).toHaveLength(1400);
+    expect(history.cut).toBe(false);
   });
 
-  it('lets what hangs on an entry go with it', () => {
-    let history = done(back(done(NO_HISTORY, 'a', 'b'), 1), 'x');
-    expect(history.left).toHaveLength(1);
-    const start = done(goneTo(done(NO_HISTORY, 'q'), null) as History, 'x');
-    history = done(history, ...many(HISTORY_LIMIT, 'n'));
-    expect(history.left).toEqual([]);
-    expect(done(start, ...many(HISTORY_LIMIT, 'n')).left).toEqual([]);
+  it('lets go of what can’t be gone back to any more, and what hangs on it', () => {
+    const start = done(back(done(NO_HISTORY, 'a', 'b'), 1), 'x', 'y', 'z');
+    const history = back(done(back(done(start, 'q'), 1), 'r', 's', 't'), 2);
+    const only = (name: string) =>
+      withoutEdits(history, ({ id }) => id === name);
+    // An early one: from there on, but nothing left before it.
+    expect(ids(only('x'))).toEqual({
+      done: 'yzr',
+      undone: 'st',
+      left: [['z', 'q']],
+    });
+    expect(only('x').cut).toBe(true);
+    // One undone: as far as it.
+    expect(ids(only('t'))).toEqual({ ...ids(history), undone: 's' });
+    expect(only('t').cut).toBe(false);
+    // One left beside: it alone.
+    expect(ids(only('b')).left).toEqual([['z', 'q']]);
+    expect(only('nowhere')).toBe(history);
+  });
+
+  it('is there again under what was done since it was let go', () => {
+    const before = back(done(NO_HISTORY, 'a', 'b', 'c'), 1);
+    const empty = { ...NO_HISTORY, cut: true };
+    expect(ids(putBack(before, empty))).toEqual(ids(before));
+    const since = done(goneTo(done(empty, 'x'), null) as History, 'y', 'z');
+    const both = putBack(before, back(since, 1));
+    expect(ids(both)).toEqual({
+      done: 'aby',
+      undone: 'z',
+      left: [
+        ['b', 'c'],
+        ['b', 'x'],
+      ],
+    });
+    expect(both.cut).toBe(false);
   });
 });
 

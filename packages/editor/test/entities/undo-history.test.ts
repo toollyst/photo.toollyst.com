@@ -115,6 +115,7 @@ describe('undo history', () => {
     expect(strokes).toHaveLength(20);
     expect(document.steps.length).toBeGreaterThanOrEqual(10);
     const one = retained([document.steps]);
+    const making = store().undoStack.heavy?.length ?? 0;
 
     // 1000 edits of every kind a design gets: values on any layer, a new
     // stroke (the oldest going, so the strokes move along).
@@ -139,7 +140,7 @@ describe('undo history', () => {
       });
     }
     const history = store().undoStack.heavy ?? [];
-    expect(history).toHaveLength(1000);
+    expect(history).toHaveLength(making + 1000);
 
     const kept = retained([history]);
     // The document is about 0.18 MB. Copied whole, as the history kept it
@@ -158,9 +159,9 @@ describe('undo history', () => {
   }, () => {
     const start = structuredClone(store().photos.heavy?.steps);
     const history = store().undoStack.heavy ?? [];
-    const first = structuredClone(history[0]?.before.steps);
+    const first = structuredClone(history.at(-1000)?.before.steps);
     for (let i = 0; i < 1000; i++) store().undo('heavy');
-    expect(store().undoStack.heavy).toHaveLength(0);
+    expect(store().undoStack.heavy).toHaveLength(history.length - 1000);
     expect(store().photos.heavy?.steps).toEqual(first);
     for (let i = 0; i < 1000; i++) store().redo('heavy');
     expect(store().photos.heavy?.steps).toEqual(start);

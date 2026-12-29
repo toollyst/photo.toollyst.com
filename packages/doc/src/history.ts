@@ -3,14 +3,12 @@
  * undone and can be done again, and what was left behind. Going back and
  * then doing something else leaves what came after there: nothing is lost,
  * it hangs on the entry it came after and can be brought back, what is there
- * then left in its turn. Pure: the store keeps what these give.
+ * then left in its turn. As many as the device has room for. Pure: the
+ * store keeps what these give.
  */
 
 /** An edit in it. */
 type Entry = { id: string };
-
-/** As many edits as Photoshop's History keeps at most, on the way walked, and as many again left beside it. */
-export const HISTORY_LIMIT = 1000;
 
 /** Edits undone and then left, as something else was done there. */
 export type LeftEdits<E extends Entry = Entry> = {
@@ -30,7 +28,7 @@ export type History<E extends Entry = Entry> = {
   redo: readonly E[];
   /** Left, the last left at the end. */
   left: readonly LeftEdits<E>[];
-  /** Its first edits went, as there were too many: it no longer begins with the photo as it opened. */
+  /** Its first edits went (the person let them go, or the device had no room for what they draw): it no longer begins with the photo as it opened. */
   cut: boolean;
 };
 
@@ -47,20 +45,46 @@ export const wayOf = <E extends Entry>({ undo, redo }: History<E>): E[] => [
   ...[...redo].reverse(),
 ];
 
-/** The history within its limits, and without what is left on an entry that is gone. */
-function kept<E extends Entry>(history: History<E>): History<E> {
-  const over = history.undo.length - HISTORY_LIMIT;
-  const undo = over > 0 ? history.undo.slice(over) : history.undo;
-  const cut = history.cut || over > 0;
-  let left = history.left;
-  for (;;) {
-    const held = heldBy({ ...history, undo, cut, left });
-    const count = held.reduce((sum, { entries }) => sum + entries.length, 0);
-    // The first left goes whole, with what was left on it.
-    left = count > HISTORY_LIMIT ? held.slice(1) : held;
-    if (count <= HISTORY_LIMIT) break;
-  }
-  return { ...history, undo, cut, left };
+/** The edits of a history from the last on the way that `goes` on, and what was left on those before it is gone with them. */
+export function withoutEdits<E extends Entry>(
+  history: History<E>,
+  goes: (entry: E) => boolean,
+): History<E> {
+  const undo = history.undo.slice(history.undo.findLastIndex(goes) + 1);
+  // The next to do again is the last: those after one that goes go too.
+  const redo = history.redo.slice(history.redo.findLastIndex(goes) + 1);
+  const left = history.left.filter(({ entries }) => !entries.some(goes));
+  const isSame =
+    undo.length === history.undo.length &&
+    redo.length === history.redo.length &&
+    left.length === history.left.length;
+  if (isSame) return history;
+  const cut = history.cut || undo.length < history.undo.length;
+  return { undo, redo, cut, left: heldBy({ undo, redo, left, cut }) };
+}
+
+/** What was done since a history was let go, on it again: `since` began where `before` was. */
+export function putBack<E extends Entry>(
+  before: History<E>,
+  since: History<E>,
+): History<E> {
+  const [first] = wayOf(since);
+  const last = before.undo.at(-1)?.id ?? null;
+  // What could be done again there still can, until something else was done.
+  const left = first
+    ? leaving(before, [...before.redo].reverse(), last, first.id)
+    : before.left;
+  return {
+    undo: [...before.undo, ...since.undo],
+    redo: first ? since.redo : before.redo,
+    left: [
+      ...left,
+      ...since.left.map((each) =>
+        each.after === null ? { ...each, after: last } : each,
+      ),
+    ],
+    cut: before.cut,
+  };
 }
 
 /** What is left on an entry that is there: on the way, or among what is left itself. */
@@ -111,7 +135,7 @@ export function withEdit<E extends Entry>(
     undo.at(-1)?.id ?? null,
     entry.id,
   );
-  return kept({ undo: [...undo, entry], redo: [], left, cut });
+  return { undo: [...undo, entry], redo: [], left, cut };
 }
 
 /** The history gone to where `to` is the last edit done (null: none); null when there is no such one, or it is there. */
@@ -142,12 +166,12 @@ export function broughtBack<E extends Entry>(
     back.after === null ? 0 : way.findIndex(({ id }) => id === back.after) + 1;
   if (back.after !== null && !at) return null;
   const left = leaving(history, way.slice(at), back.after, null);
-  return kept({
+  return {
     undo: [...way.slice(0, at), ...back.entries],
     redo: [],
     left: left.filter((each) => each !== back),
     cut: history.cut,
-  });
+  };
 }
 
 /** The history with the edit `by` as if it was never made: what it had left can be done again. */

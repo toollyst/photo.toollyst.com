@@ -701,15 +701,16 @@ export {
   asBefore,
   broughtBack,
   goneTo,
-  HISTORY_LIMIT,
   type History,
   type LeftEdits,
   leftOn,
   NO_HISTORY,
+  putBack,
   wasThere,
   wayOf,
   wentTo,
   withEdit,
+  withoutEdits,
 } from './history';
 export {
   historyBrushFlow,
@@ -719,6 +720,11 @@ export {
   paintBack,
   paintedKey,
 } from './history-brush';
+export {
+  type DrawnWith,
+  HistoryLog,
+  type KeptHistory,
+} from './history-log';
 export {
   changesBy,
   type Edited,
