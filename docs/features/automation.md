@@ -51,12 +51,13 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처�
 
 ## 인쇄와 책
 
-**사진을 쪽으로**(S-46, 라이트룸의 Print·Book·Slideshow·Web과 전후 한 장): 고른 사진 여러 장이 한 창에서 인쇄, 책, 슬라이드쇼, 웹 갤러리, 전과 후가 됩니다. 창에 보이는 것이 만들어지는 파일입니다.
+**사진을 쪽으로**(S-46, 라이트룸의 Print·Book·Slideshow·Web과 전후 한 장): 고른 사진 여러 장이 한 창에서 인쇄, 책, 슬라이드쇼, 웹 갤러리, 전과 후, 콜라주(S-35)가 됩니다. 창에 보이는 것이 만들어지는 파일입니다.
 
 - **셈**(`doc`): `print.ts`·`book.ts`·`slideshow.ts`·`before-after.ts`가 쪽마다 빈 쪽 위의 엔진 레이어를 만들고 `web-gallery.ts`는 파일의 글을 만듭니다. 인쇄의 배치 `all`은 모든 사진을 한 쪽에 가장 크게 놓는 격자를 장수에서 찾습니다(콘택트 시트). 책은 재단 여백(`bleed`)·묶는 쪽(`binding`)·안전선(`safe`)·한 쪽의 배치(`chosen`: 펼침은 한 자리)·표지 따로(`coverApart`)를 갖고, PDF의 쪽에 TrimBox·BleedBox를 적습니다. 전과 후는 `statePicture`가 지금 캔버스 위에 만든 처음 그림을 지금 그림 옆에 놓으므로 자르고 돌린 사진도 같은 자리입니다.
+- **콜라주**(`doc`의 `collage.ts`, `collagePages`): 배치 `all`은 모든 사진을 제 비율 그대로 끝이 맞는 줄로(줄 수는 고른 전체 비율에 가장 가깝게), 나머지 열셋은 엔진 `collage` 레이어의 배치(`collagePlan`)입니다. 자리가 사진보다 적으면 여러 장이 됩니다. 간격·바깥 여백·둥근 모서리(이미지 레이어의 `radius`)·바탕. JPEG·PNG로 저장하거나 "새 사진으로"(`collagePhotos` → `putMadePhoto`), 에이전트는 `collage_photos`.
 - **그리기**(`features/print-photos`): `PageMaker`가 쪽을 하나씩 그립니다. 사진은 열지 않고 닫힌 작업에서 바로 읽으며(`photoOf`), 놓일 크기로 줄인 것만 쥐고 뒤에 쓰지 않으면 놓습니다. 파일은 완성된 픽셀에서 한 번만 압축됩니다. 슬라이드는 비트맵으로 비디오에 들어갑니다.
 - **창**(`widgets/export-photos`의 `pages-dialog.tsx`, 셸이 그림, `askPages(ids, kind?)`): 종류마다의 정의는 `model/page-kinds.ts`의 `kindOf` 하나입니다(이름, 값, 틀, 쪽, 파일). 새 종류는 거기와 창의 보기·설정 한 줄씩입니다. 왼쪽은 쪽(사진을 끌거나 ⌥방향키로 자리를 바꿈), 슬라이드쇼의 재생(음악, 전체 화면), 진짜로 넘어가는 갤러리이고, 오른쪽은 틀과 설정입니다. 만든 설정은 다음에도 그대로이고(`toollyst:page-last`), 내 틀은 이 기기에 둡니다(`toollyst:page-templates`). 책의 글이 안전선을 넘거나 인쇄가 150 ppi보다 거칠면 미리 말합니다.
 - **인쇄**(플랫폼의 `Printer`): 쪽마다 그림 하나를 종이와 같은 크기의 `@page`에 놓고 시스템의 인쇄 창을 엽니다. 여백은 우리 쪽에만 있습니다. desktop의 main은 종이 크기를 Electron에 직접 말합니다(`electron/print.ts`: 말하지 않으면 A4).
 - **저장**: 여러 파일(갤러리, 표지 따로인 책, 쪽마다 JPEG)은 고른 폴더 안의 새 폴더에, 폴더를 고를 수 없으면 ZIP으로. 만드는 일은 창이 닫힌 뒤에 이어지고 멈출 수 있으며, 못 읽은 사진은 이름과 까닭을 말합니다.
-- **들어가는 길**: 홈의 사진 메뉴와 편집기의 ⋯, 둘 다 ⌘P. 에이전트는 `print_photos`·`book_photos`·`slideshow_photos`·`web_gallery`·`before_after`.
-- 시험: `packages/doc/test/{print,book,before-after,web-gallery,slideshow}.test.ts`, `packages/engine/test/pdf/pdf.test.ts`, 플랫폼 계약 `save-folders`, E2E `pages-dialog*.spec.ts`·`engine/{print,slideshow,web-gallery}.spec.ts`, desktop `print.spec.ts`, 재는 스펙 `bench/pages.spec.ts`.
+- **들어가는 길**: 홈의 사진 메뉴와 편집기의 ⋯, 둘 다 ⌘P. 에이전트는 `print_photos`·`book_photos`·`slideshow_photos`·`web_gallery`·`before_after`·`collage_photos`.
+- 시험: `packages/doc/test/{print,book,collage,before-after,web-gallery,slideshow}.test.ts`, `packages/engine/test/pdf/pdf.test.ts`, 플랫폼 계약 `save-folders`, E2E `pages-dialog*.spec.ts`·`engine/{print,slideshow,web-gallery}.spec.ts`, desktop `print.spec.ts`, 재는 스펙 `bench/pages.spec.ts`.
