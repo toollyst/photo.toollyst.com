@@ -59,7 +59,7 @@ export function GraphSheetLarge({
         onOpenChange={(next) => next || close()}
         title={t('Graph data')}
       >
-        <div className="grid grid-cols-1 gap-3 px-4 pb-4">{inside}</div>
+        <div className="grid grid-cols-1 gap-3 pb-2">{inside}</div>
       </PhoneSheet>
     );
   }
