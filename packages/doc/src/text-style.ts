@@ -14,6 +14,7 @@ import {
   type TabStop,
   type TextRun,
   tabStopsText,
+  textLetters,
 } from '@photo/engine';
 
 import type {
@@ -534,6 +535,17 @@ const KEYS: Record<TextStyleKind, string[]> = {
 export type TextSizes = (step: Step) => number;
 export const sizeSaid: TextSizes = (step) =>
   Number(stepLayers(step)?.[0]?.props.size) || 100;
+
+/** `TextSizes` measured in a photo of these pixels; as the layer says where letters can't be measured. */
+export const sizesIn =
+  (frame: Size): TextSizes =>
+  (step) => {
+    const props = stepLayers(step)?.[0]?.props;
+    const px = props && textLetters(props, frame)?.px;
+    return px
+      ? (100 * px) / Math.min(frame.width, frame.height)
+      : sizeSaid(step);
+  };
 
 /** A style's settings as they are set on letters of a text so big: its size as a share of theirs. */
 export function styleOnText(

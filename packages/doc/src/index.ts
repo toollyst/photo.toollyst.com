@@ -1709,6 +1709,7 @@ export {
   type StyleChange,
   setLetterSize,
   setTabStops,
+  sizesIn,
   styleLetters,
   styleParagraphs,
   styleText,

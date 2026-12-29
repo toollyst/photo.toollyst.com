@@ -30,6 +30,7 @@ import {
   removeSwatch,
   removeTextStyle,
   saveBrush,
+  sizesIn,
   unlinkGraphicStyle,
 } from '@photo/doc';
 import {
@@ -145,7 +146,15 @@ export function swatchTools(
             .optional()
             .describe('"apply" on a pattern: how it tiles.'),
           style: z
-            .object({ ...CharacterStyleInput, ...ParagraphStyleInput })
+            .object({
+              ...CharacterStyleInput,
+              ...ParagraphStyleInput,
+              size: z
+                .number()
+                .positive()
+                .optional()
+                .describe('% of the photo’s shorter side, on every text.'),
+            })
             .nullable()
             .describe('A style’s settings, of its kind.'),
           brush: BrushInput.nullish().describe('A brush preset’s settings.'),
@@ -244,6 +253,7 @@ export function swatchTools(
             );
         }
         const frame = photoOf(deps, context, input.photoId).photo.frame;
+        const measured = { sizes: sizesIn(frame), frame };
         const make = (
           now: PhotoDocument,
           others: string[],
@@ -387,7 +397,12 @@ export function swatchTools(
             if (typeof style.font === 'string') {
               style.font = fontValue(style.font);
             }
-            return defineTextStyle(now, kind, { id, name: input.name, style });
+            return defineTextStyle(
+              now,
+              kind,
+              { id, name: input.name, style },
+              measured,
+            );
           }
           if (action === 'remove') return removeTextStyle(now, kind, needId());
           if (!to.stepId) throw new Error('apply takes `to.stepId`.');
@@ -409,6 +424,7 @@ export function swatchTools(
             needId(),
             { ranges: letters, paragraphs: to.paragraphs ?? [] },
             to.clear === true,
+            measured,
           );
         };
         return edit(
