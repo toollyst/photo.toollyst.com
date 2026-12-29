@@ -14,6 +14,7 @@ import { type CSSProperties, useId } from 'react';
 
 import { FILLS, fillIn, paintOf } from '../lib/fills';
 import { pressTool } from '../lib/photo-layers';
+import { useSteady } from '../lib/use-steady';
 import { selectedLayer } from '../model/layer-values';
 import { BarTile, Swatch } from './glass';
 import { GradientBar } from './gradient-bar';
@@ -100,16 +101,19 @@ export const PAINT_KINDS: readonly Kind[] = KINDS.filter(({ kind }) =>
   ['solid', 'gradient', 'radial'].includes(kind),
 );
 
-/** A row of ways to fill, one of them picked. */
-export function FillKinds({
-  kinds,
-  value,
-  onPick,
-}: {
+type FillKindsProps = {
   kinds: readonly Kind[];
   value: string;
   onPick: (kind: string) => void;
-}) {
+};
+
+/** A row of ways to fill, one of them picked. */
+export function FillKinds({ kinds, value, onPick }: FillKindsProps) {
+  const pick = useSteady(onPick);
+  return <KindsRow kinds={kinds} value={value} onPick={pick} />;
+}
+
+function KindsRow({ kinds, value, onPick }: FillKindsProps) {
   const t = useT();
   return (
     <div role="toolbar" aria-label={t('Fill type')} className="flex">

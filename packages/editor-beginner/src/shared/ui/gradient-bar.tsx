@@ -2,10 +2,12 @@
 
 import { type GradientIn, gradientColors, turnedGradient } from '@photo/doc';
 import { ColorButton, cn, follow, type Photo, useT } from '@photo/editor';
+import { sameData } from '@photo/engine';
 import { NumberInput } from '@photo/ui-fields';
 import { ArrowLeftRightIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   type KeyboardEvent,
+  memo,
   type PointerEvent as ReactPointerEvent,
   useRef,
 } from 'react';
@@ -31,6 +33,8 @@ export const gradientCss = (colors: readonly { at: number; color: string }[]) =>
     .map(({ at, color }) => `${paintOf(color)} ${at}%`)
     .join(', ')})`;
 
+type Colors = NonNullable<ReturnType<typeof gradientColors>>;
+
 /** The color of a gradient that is picked. */
 export function PickedColor({
   photo,
@@ -39,18 +43,32 @@ export function PickedColor({
   photo: Photo;
   where: GradientIn;
 }) {
-  const t = useT();
   const colors = gradientColors(photo, where) ?? [];
   const picked = usePickedColor(where, colors.length);
   const now = colors[picked];
   if (!now) return null;
+  return <ColorOf photoId={photo.id} where={where} picked={picked} now={now} />;
+}
+
+function ColorOf({
+  photoId,
+  where,
+  picked,
+  now,
+}: {
+  photoId: string;
+  where: GradientIn;
+  picked: number;
+  now: Colors[number];
+}) {
+  const t = useT();
   return (
     <ColorButton
       label={t('Color {number}', { number: picked + 1 })}
       value={now.color}
       alpha
       place={{ stepId: where.stepId, at: now.place }}
-      onChange={(color) => changeColor(photo.id, where, picked, { color })}
+      onChange={(color) => changeColor(photoId, where, picked, { color })}
     />
   );
 }
@@ -67,9 +85,27 @@ export function GradientBar({
   photo: Photo;
   where: GradientIn;
 }) {
+  return (
+    <Bar
+      photoId={photo.id}
+      where={where}
+      colors={gradientColors(photo, where) ?? []}
+    />
+  );
+}
+
+/** It as drawn: only for its own colors. */
+const Bar = memo(function Bar({
+  photoId,
+  where,
+  colors,
+}: {
+  photoId: string;
+  where: GradientIn;
+  colors: Colors;
+}) {
   const t = useT();
   const strip = useRef<HTMLDivElement>(null);
-  const colors = gradientColors(photo, where) ?? [];
   const picked = usePickedColor(where, colors.length);
   const now = colors[picked];
   if (!now) return null;
@@ -94,11 +130,11 @@ export function GradientBar({
       of: [where.stepId],
       slop: index === 'new' ? 0 : 2,
       start: () => {
-        if (index === 'new') held = addColorAt(photo.id, where, at);
+        if (index === 'new') held = addColorAt(photoId, where, at);
       },
       move: (moved) => {
         if (held <= 0 || (index !== 'new' && held === last)) return;
-        changeColor(photo.id, where, held, { at: placeOf(moved.clientX) });
+        changeColor(photoId, where, held, { at: placeOf(moved.clientX) });
       },
     });
   };
@@ -107,12 +143,12 @@ export function GradientBar({
     if (way) {
       const to = colors[index].at + way * (event.shiftKey ? 10 : 1);
       if (index > 0 && index < last) {
-        changeColor(photo.id, where, index, {
+        changeColor(photoId, where, index, {
           at: Math.min(100, Math.max(0, to)),
         });
       }
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
-      takeColorAway(photo.id, where, index);
+      takeColorAway(photoId, where, index);
     } else return;
     event.preventDefault();
     event.stopPropagation();
@@ -169,7 +205,7 @@ export function GradientBar({
         ))}
       </div>
       <div className="flex items-center gap-1.5">
-        <PickedColor photo={photo} where={where} />
+        <ColorOf photoId={photoId} where={where} picked={picked} now={now} />
         <NumberInput
           label={t('Place of color {number}', { number: picked + 1 })}
           value={now.at}
@@ -178,20 +214,20 @@ export function GradientBar({
           step={1}
           unit="%"
           disabled={end}
-          onChange={(at) => changeColor(photo.id, where, picked, { at })}
+          onChange={(at) => changeColor(photoId, where, picked, { at })}
           className="w-20 shrink-0"
         />
         <BarTile
           label={t('Add color')}
           icon={<PlusIcon className="size-4" />}
-          onClick={() => addColor(photo.id, where)}
+          onClick={() => addColor(photoId, where)}
           className="ml-auto size-9 shrink-0 pointer-coarse:size-11"
         />
         <BarTile
           label={t('Turn the colors round')}
           icon={<ArrowLeftRightIcon className="size-4" />}
           onClick={() => {
-            putColors(photo.id, where, turnedGradient(colors));
+            putColors(photoId, where, turnedGradient(colors));
             pickGradientColor(where, last - picked);
           }}
           className="size-9 shrink-0 pointer-coarse:size-11"
@@ -200,10 +236,10 @@ export function GradientBar({
           label={t('Remove color {number}', { number: picked + 1 })}
           icon={<Trash2Icon className="size-4" />}
           disabled={colors.length < 3}
-          onClick={() => takeColorAway(photo.id, where, picked)}
+          onClick={() => takeColorAway(photoId, where, picked)}
           className="size-9 shrink-0 pointer-coarse:size-11"
         />
       </div>
     </section>
   );
-}
+}, sameData);

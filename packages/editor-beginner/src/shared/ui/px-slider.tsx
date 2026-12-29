@@ -7,11 +7,13 @@ import {
   ResetButton,
   useHeldName,
   useT,
+  type Without,
 } from '@photo/editor';
 import { Slider } from '@photo/ui/components/slider';
 import { NumberInput } from '@photo/ui-fields';
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 
+import { useSteady } from '../lib/use-steady';
 import type { LayerValues } from '../model/layer-values';
 
 const WAYS: Readonly<Record<string, 1 | -1 | undefined>> = {
@@ -79,8 +81,82 @@ export function ValueLine({
   keys?: readonly string[];
   className?: string;
 }) {
+  const change = useSteady(onChange);
+  const pressed = useSteady((down: boolean) => onPress?.(down));
+  const fromPlace = useSteady(fromSlider);
+  const reset = useSteady(() => of?.reset(keys));
+  // Asked for as the name is held: of the layer as it is then.
+  const without = useSteady(() => of?.without(keys).reset() ?? null);
+  return (
+    <Line
+      id={id}
+      name={name}
+      value={value}
+      unit={unit}
+      least={least}
+      most={most}
+      both={both}
+      at={Math.round(
+        Math.max(both ? -1 : 0, Math.min(1, toSlider(value))) * PLACES,
+      )}
+      disabled={disabled}
+      photoId={of?.photoId}
+      changed={!!of && keys.some((key) => of.changed(key))}
+      fromPlace={fromPlace}
+      onPress={pressed}
+      onChange={change}
+      onReset={reset}
+      without={without}
+      className={className}
+    />
+  );
+}
+
+/** It as drawn: only for what it shows, never for another value of the form. */
+function Line({
+  id,
+  name,
+  value,
+  unit,
+  least,
+  most,
+  both,
+  at,
+  disabled,
+  photoId,
+  changed,
+  fromPlace,
+  onPress,
+  onChange,
+  onReset,
+  without,
+  className,
+}: {
+  id: string;
+  name: string;
+  value: number;
+  unit?: string;
+  least: number;
+  most: number;
+  both: boolean;
+  /** Where the slider is, in `PLACES`. */
+  at: number;
+  disabled: boolean;
+  /** The photo of the layer it is a value of, where it is one's. */
+  photoId?: string;
+  changed: boolean;
+  fromPlace: (at: number) => number;
+  onPress: (down: boolean) => void;
+  onChange: (value: number) => void;
+  onReset: () => void;
+  without: Without['reset'];
+  className?: string;
+}) {
   const t = useT();
-  const held = useHeldName(of?.without(keys), name);
+  const held = useHeldName(
+    photoId === undefined ? undefined : { photoId, reset: without },
+    name,
+  );
   const root = useRef<HTMLDivElement>(null);
   const said = `${value}${unit ? ` ${unit}` : ''}`;
   // What the slider's place says is no number of the value's.
@@ -89,9 +165,6 @@ export function ValueLine({
       ?.querySelector('[data-slot="slider"] input')
       ?.setAttribute('aria-valuetext', said);
   });
-  const at = Math.round(
-    Math.max(both ? -1 : 0, Math.min(1, toSlider(value))) * PLACES,
-  );
   return (
     <div
       ref={root}
@@ -107,7 +180,7 @@ export function ValueLine({
         htmlFor={id}
         className={cn(
           'min-w-24 shrink-0 text-(length:--text-ui) whitespace-nowrap',
-          of && HELD_CLASS,
+          photoId !== undefined && HELD_CLASS,
         )}
       >
         {name}
@@ -121,13 +194,13 @@ export function ValueLine({
         onPointerDownCapture={(event) => {
           if (event.button !== 0 || disabled) return;
           const { pointerId } = event;
-          onPress?.(true);
+          onPress(true);
           const end = (up: PointerEvent) => {
             if (up.pointerId !== pointerId) return;
             window.removeEventListener('pointerup', end, true);
             window.removeEventListener('pointercancel', end, true);
             // After its last move.
-            setTimeout(() => onPress?.(false));
+            setTimeout(() => onPress(false));
           };
           window.addEventListener('pointerup', end, true);
           window.addEventListener('pointercancel', end, true);
@@ -139,7 +212,7 @@ export function ValueLine({
         }}
         onValueChange={(next) => {
           const place = Array.isArray(next) ? next[0] : Number(next);
-          const to = fromSlider(place / PLACES);
+          const to = fromPlace(place / PLACES);
           if (to !== value) onChange(to);
         }}
         className="min-w-0 flex-1"
@@ -164,7 +237,7 @@ export function ValueLine({
           {unit}
         </span>
       ) : null}
-      {of && keys.some((key) => of.changed(key)) ? (
+      {changed ? (
         <ResetButton
           label={t('Reset {name}', { name: name.toLowerCase() }, 'setting')}
           onClick={() => {
@@ -173,7 +246,7 @@ export function ValueLine({
             if (number && !window.matchMedia('(pointer: coarse)').matches) {
               focusAfterEdit(number);
             }
-            of.reset(keys);
+            onReset();
           }}
         />
       ) : null}

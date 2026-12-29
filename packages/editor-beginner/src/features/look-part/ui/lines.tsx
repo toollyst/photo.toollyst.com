@@ -7,6 +7,7 @@ import {
 } from '@photo/ui/components/native-select';
 import { useId } from 'react';
 
+import { useSteady } from '../../../shared/lib/use-steady';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { said, type Unit } from '../model/unit';
 
@@ -95,18 +96,22 @@ export function NumberLine({
   );
 }
 
-/** One of a few by name. */
-export function ChoiceLine({
-  name,
-  value,
-  options,
-  onChange,
-}: {
+type ChoiceProps = {
   name: string;
   value: string;
   options: readonly (readonly [string, string])[];
   onChange: (value: string) => void;
-}) {
+};
+
+/** One of a few by name. */
+export function ChoiceLine({ name, value, options, onChange }: ChoiceProps) {
+  const change = useSteady(onChange);
+  return (
+    <ChoiceRow name={name} value={value} options={options} onChange={change} />
+  );
+}
+
+function ChoiceRow({ name, value, options, onChange }: ChoiceProps) {
   const t = useT();
   const id = useId();
   return (

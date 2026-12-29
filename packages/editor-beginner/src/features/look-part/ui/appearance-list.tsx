@@ -9,13 +9,14 @@ import {
 import {
   ColorButton,
   changeAppearance,
+  msg,
   type Photo,
   usePhotoStore,
   useT,
 } from '@photo/editor';
-import type { AppearanceEntry } from '@photo/engine';
+import { type AppearanceEntry, sameData } from '@photo/engine';
 import { PlusIcon } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 
 import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarChip } from '../../../shared/ui/glass';
@@ -57,64 +58,18 @@ export function AppearanceList({
 
   const entryRow = (index: number) => {
     const entry = entries[index];
-    const line = entry.type === 'stroke';
-    const name = line ? t('Outline') : t('Fill');
-    const set = (next: Partial<AppearanceEntry>) =>
-      change({ action: 'change', index, entry: next });
-    const paint =
-      entry.paint === 'color'
-        ? null
-        : gradientCss([
-            { at: 0, color: entry.color },
-            ...entry.stops,
-            { at: 100, color: entry.end },
-          ]);
     return {
-      name,
+      name: t(nameOf(entry)),
       row: (
-        <div data-entry={entry.type}>
-          <RowHead
-            mark={
-              paint ? (
-                <span className="flex size-7 items-center justify-center pointer-coarse:size-11">
-                  <Round paint={paint} className="size-7" />
-                </span>
-              ) : (
-                <ColorButton
-                  label={t('Color')}
-                  value={entry.color}
-                  alpha
-                  place={{ stepId: step.id, at: `appearance.${index}` }}
-                  onChange={(color) => set({ color, swatch: '' })}
-                  className="size-7"
-                />
-              )
-            }
-            name={name}
-            note={line ? `${said(entry.width, unit)} ${unit.name}` : undefined}
-            open={open === index}
-            hidden={entry.hidden}
-            onOpen={() => setOpen(open === index ? null : index)}
-            onHide={() => set({ hidden: !entry.hidden })}
-          />
-          {open === index ? (
-            <EntryValues
-              photo={photo}
-              stepId={step.id}
-              index={index}
-              entry={entry}
-              unit={unit}
-              set={set}
-              onDuplicate={() =>
-                setOpen(change({ action: 'duplicate', index }))
-              }
-              onRemove={() => {
-                setOpen(null);
-                change({ action: 'remove', index });
-              }}
-            />
-          ) : null}
-        </div>
+        <EntryRow
+          photo={photo}
+          stepId={step.id}
+          index={index}
+          entry={entry}
+          unit={unit}
+          open={open === index}
+          onOpen={setOpen}
+        />
       ),
     };
   };
@@ -185,3 +140,95 @@ export function AppearanceList({
     </section>
   );
 }
+
+const nameOf = ({ type }: AppearanceEntry) =>
+  type === 'stroke' ? msg('Outline') : msg('Fill');
+
+type EntryRowProps = {
+  photo: Photo;
+  stepId: string;
+  index: number;
+  entry: AppearanceEntry;
+  unit: Unit;
+  open: boolean;
+  /** Opens the entry at a place, or none. */
+  onOpen: (index: number | null) => void;
+};
+
+/** One entry of the list. One that is as it was isn't drawn again for another. */
+const EntryRow = memo(
+  function EntryRow({
+    photo,
+    stepId,
+    index,
+    entry,
+    unit,
+    open,
+    onOpen,
+  }: EntryRowProps) {
+    const t = useT();
+    const line = entry.type === 'stroke';
+    const change = (what: Parameters<typeof changeAppearance>[2]) =>
+      changeAppearance(photo.id, stepId, what);
+    const set = (next: Partial<AppearanceEntry>) =>
+      change({ action: 'change', index, entry: next });
+    return (
+      <div data-entry={entry.type}>
+        <RowHead
+          mark={
+            entry.paint === 'color' ? (
+              <ColorButton
+                label={t('Color')}
+                value={entry.color}
+                alpha
+                place={{ stepId, at: `appearance.${index}` }}
+                onChange={(color) => set({ color, swatch: '' })}
+                className="size-7"
+              />
+            ) : (
+              <span className="flex size-7 items-center justify-center pointer-coarse:size-11">
+                <Round
+                  paint={gradientCss([
+                    { at: 0, color: entry.color },
+                    ...entry.stops,
+                    { at: 100, color: entry.end },
+                  ])}
+                  className="size-7"
+                />
+              </span>
+            )
+          }
+          name={t(nameOf(entry))}
+          note={line ? `${said(entry.width, unit)} ${unit.name}` : undefined}
+          open={open}
+          hidden={entry.hidden}
+          onOpen={() => onOpen(open ? null : index)}
+          onHide={() => set({ hidden: !entry.hidden })}
+        />
+        {open ? (
+          <EntryValues
+            photo={photo}
+            stepId={stepId}
+            index={index}
+            entry={entry}
+            unit={unit}
+            set={set}
+            onDuplicate={() => onOpen(change({ action: 'duplicate', index }))}
+            onRemove={() => {
+              onOpen(null);
+              change({ action: 'remove', index });
+            }}
+          />
+        ) : null}
+      </div>
+    );
+  },
+  // The photo is only asked for this entry's own colors.
+  (a, b) =>
+    a.photo.id === b.photo.id &&
+    a.stepId === b.stepId &&
+    a.index === b.index &&
+    a.open === b.open &&
+    sameData(a.unit, b.unit) &&
+    sameData(a.entry, b.entry),
+);

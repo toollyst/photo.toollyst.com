@@ -19,6 +19,7 @@ import {
 import { ArrowLeftRightIcon, ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
 import { pressTool } from '../lib/photo-layers';
+import { useSteady } from '../lib/use-steady';
 import { selectedLayer } from '../model/layer-values';
 import { BarChip, BarTile } from './glass';
 import { ColorPicks } from './paint-colors';
@@ -154,20 +155,35 @@ const Picture = ({
   </svg>
 );
 
-/** A row of pictures under one name, one of them picked. */
-export function Picks({
-  name,
-  glyphs,
-  value,
-  disabled = false,
-  onPick,
-}: {
+type PicksProps = {
   name: string;
   glyphs: readonly Glyph[];
   value: string;
   disabled?: boolean;
   onPick: (value: string) => void;
-}) {
+};
+
+/** A row of pictures under one name, one of them picked. */
+export function Picks({ name, glyphs, value, disabled, onPick }: PicksProps) {
+  const pick = useSteady(onPick);
+  return (
+    <PicksRow
+      name={name}
+      glyphs={glyphs}
+      value={value}
+      disabled={disabled}
+      onPick={pick}
+    />
+  );
+}
+
+function PicksRow({
+  name,
+  glyphs,
+  value,
+  disabled = false,
+  onPick,
+}: PicksProps) {
   const t = useT();
   return (
     <div className="flex min-h-9 items-center justify-between gap-2">
