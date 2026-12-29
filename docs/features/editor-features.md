@@ -290,6 +290,14 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **내용 바꾸기**: 픽셀 레이어와 고급 개체의 기능 `replace-contents`가 사진 파일을 물어 그 자리에 넣습니다.
 - **시험**: `linked-copy`·`repeat`·`symbol-sprayer`·`patterns`·`together`.spec.ts, `reuse.{mobile,tablet}.spec.ts`; 빠르기는 `bench/reuse.spec.ts`.
 
+## 그래프와 치수(S-59)
+
+- **그래프**(`features/graph-part`): 추가 시트의 모양 탭에서 넣습니다(흰 바탕, 표의 예시가 든 채로). 기둥의 맨 앞에 종류 아홉 가지가 지금 표의 숫자로 그린 작은 그림으로 있고(`ui/type-tiles.tsx`), 그 아래가 표입니다.
+- **표**(`ui/sheet-table.tsx`): 첫 줄과 첫 칸이 이름이고, 끝에 빈 줄과 칸이 하나씩 더 있어 거기에 쓰면 늘어납니다. 방향키·Enter·Tab으로 다니고, ⇧로 여럿을 골라 복사하고 지웁니다. 스프레드시트에서 복사한 것은 그 자리부터 들어가고, 이름이 있는 표를 왼쪽 위에 붙여넣으면 전체가 바뀝니다. 보이는 줄과 칸만 그리므로 수천 줄도 됩니다. 한 칸에 이어 쓰는 것은 Undo 하나이고, ⌘Z는 칸이 아니라 사진의 Undo입니다. 줄과 계열을 넣고 지우고 옮기는 것은 "줄과 계열" 메뉴(`model/sheet.ts`의 `actOnSheet`).
+- **크게 열기**(`ui/sheet-large.tsx`): 표가 무대의 아래쪽에 서고 사진은 그 위에 맞춰집니다(`LARGE_SHEET`). 폰은 시트. 다른 것을 고르면 닫힙니다.
+- **치수**(⇧D, `features/dimension-tool`, 묶음 `measure`의 첫 도구): 끌거나 한 곳씩 눌러 길이·각도·반지름을 잽니다. ⇧는 가로·세로·45°. 첫 치수의 색은 그 자리가 밝은지로 정하고 반대색으로 두릅니다. 다음 것은 고른 것(없으면 마지막 것)의 모양·단위·축척으로 시작합니다. "실제 길이"를 적으면 같은 축척이던 치수가 모두 그 축척이 됩니다(`putTrueLength`, Undo 하나).
+- **손잡이**: 두 끝, 선 자체(통째로 옮기기), 치수선의 가운데(밖으로 당기기)는 도구를 쥐지 않아도 고른 치수에 나옵니다(에디터의 `ends-handles.tsx`). 선 하나를 지닌 새 레이어는 spec의 `places`에 `ends` 한 줄이면 됩니다.
+
 ## 모양 바꾸기(S-31)
 
 사진과 얹은 그림을 손으로 옮기고 굽힙니다. 엔진의 셈은 [layers.md](layers.md)의 "뒤집기·기울이기·원근·워프·픽셀 유동화"에 있습니다. 코드는 `packages/editor-beginner/src/features/reshape-tools`(유동화·핀·평면)와 `features/bend-tools`(휘기·원근)입니다.
