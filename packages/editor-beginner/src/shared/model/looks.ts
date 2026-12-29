@@ -48,6 +48,8 @@ export type Look = {
   photoId: string;
   /** What is looked at; the same is the same picture. */
   key: string;
+  /** Seen in the photo's own pixels at 100 % and over, as what is held is. */
+  near?: boolean;
   /** The photo with it; null when it is the photo as it is, or can't be shown; the layer whose model would have to look again, when that is why. */
   make: (
     photo: Photo,
@@ -215,7 +217,7 @@ async function draw(
   signal: AbortSignal,
 ): Promise<Drawn> {
   const { id: photoId, steps, groups } = photo;
-  const seen = held ? seenOf(photo) : null;
+  const seen = held || look.near ? seenOf(photo) : null;
   const all = { steps, groups, seen, close: () => {} };
   const made = await look.make(photo);
   if (!made) return { ...all, looked: { look, image: null } };
@@ -278,7 +280,10 @@ export function watchLooks(
     (useLooks.getState().pressed?.key === look.key ||
       (drawn.steps === photo.steps &&
         drawn.groups === photo.groups &&
-        sameSeen(drawn.seen, isHeld(look) ? seenOf(photo) : null)));
+        sameSeen(
+          drawn.seen,
+          isHeld(look) || look.near ? seenOf(photo) : null,
+        )));
   const put = (next: Drawn) => {
     if (drawn && drawn !== next) setTimeout(drawn.close, LET_GO_MS);
     drawn = next;
@@ -325,7 +330,7 @@ export function watchLooks(
             looked: { look, image: null, why },
             steps,
             groups,
-            seen: held ? seenOf(photo) : null,
+            seen: held || look.near ? seenOf(photo) : null,
             close: () => {},
           });
         }

@@ -73,10 +73,7 @@ export const editorShell: Messages = {
   '{count} bodies were found in this photo.':
     '이 사진에서 몸 {count}개를 찾았습니다.',
   'Could not trace the image': '이미지를 추적하지 못했습니다',
-  'The image tracer did not load. Check the connection and try again.':
-    '이미지 추적 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'Tracing the image…': '이미지를 추적하는 중…',
-  'Some of the trace did not come in': '추적한 것의 일부를 가져오지 못했습니다',
   'Nothing to trace': '추적할 그림이 없습니다',
   'The trace was stopped': '추적을 멈췄습니다',
   'Nothing was added.': '아무것도 더하지 않았습니다.',

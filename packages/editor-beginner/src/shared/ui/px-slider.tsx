@@ -77,7 +77,7 @@ export function ValueLine({
   onPress?: (down: boolean) => void;
   onChange: (value: number) => void;
   /** The layer it is a value of, and which (`keys`): it is put back alone, and its name held looks at the photo without it. */
-  of?: LayerValues;
+  of?: Pick<LayerValues, 'photoId' | 'reset' | 'without' | 'changed'>;
   keys?: readonly string[];
   className?: string;
 }) {

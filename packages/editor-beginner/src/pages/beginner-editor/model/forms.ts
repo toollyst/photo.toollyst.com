@@ -13,6 +13,7 @@ import {
 } from '../../../features/path-forms';
 import { recolorScreen } from '../../../features/recolor-screen';
 import { swatchesScreen } from '../../../features/swatches-screen';
+import { traceForm, tracePictureForm } from '../../../features/vector-trace';
 import {
   featureForms,
   registerFeatureForms,
@@ -29,6 +30,8 @@ export const EDITOR_FORMS = [
   simplifyForm,
   strokePathForm,
   meshForm,
+  traceForm,
+  tracePictureForm,
   swatchesScreen,
   recolorScreen,
 ];

@@ -193,7 +193,9 @@ export const FEATURE_STATE = {
   'color-guide': 'screen',
   recolor: 'screen',
 
-  trace: 'S-57',
+  // What they ask for first, the shapes it gives seen on the photo.
+  trace: 'screen',
+  'trace-picture': 'screen',
 
   'three-d': 'S-58',
   'perspective-grid': 'S-58',
