@@ -12,10 +12,10 @@ import {
   type PathXY,
   type Size,
 } from '@photo/engine';
-
-import { usePaint } from '../../../shared/model/paint';
+import { lineD } from '../../../shared/lib/path-svg';
+import { leaveInk } from '../../../shared/model/ink';
+import { inked, pathLook } from '../../../shared/model/path-look';
 import { type Drawn, drawnOf, lineThrough, type Way } from '../lib/drawn';
-import { usePathOptions } from './options';
 
 /** The tools' ids: the first two are their features'. */
 export const PEN = 'pen';
@@ -30,15 +30,6 @@ const NAMES: Record<Way, string> = {
 /** Whether there is a line to finish. */
 export const canFinish = (_photoId: string, pieces: readonly unknown[]) =>
   drawnOf(pieces).points.length > 1;
-
-/** What the line drawn looks like as a layer of its own. */
-function lookOf(closed: boolean) {
-  const { look, width } = usePathOptions.getState();
-  const { color } = usePaint.getState();
-  return look === 'fill' && closed
-    ? { fill: color }
-    : { fill: 'transparent', stroke: color, strokeWidth: width };
-}
 
 const toPixels =
   (frame: Size) =>
@@ -95,6 +86,17 @@ export const finishLine =
     const frame = layerFrame(photo);
     const drawn = drawnOf(pieces);
     const points = pathPoints(way, drawn, frame);
+    // It stands there until the photo is drawn with it.
+    const ink = drawn.from
+      ? null
+      : leaveInk(
+          photoId,
+          inked({
+            d: lineD({ closed: drawn.closed, points }),
+            closed: drawn.closed,
+            frame,
+          }),
+        );
     const own = `path:${crypto.randomUUID()}`;
     const done = usePhotoStore.getState().edit(photoId, (now, others) => {
       const edit =
@@ -106,14 +108,18 @@ export const finishLine =
             name: NAMES[way],
             values: {
               ...placePath([{ closed: drawn.closed, points }], frame),
-              ...lookOf(drawn.closed),
+              ...pathLook(drawn.closed),
             },
           },
           others,
         );
-      return edit && { ...edit, key: own };
+      return edit && { ...edit, key: own, live: true };
     });
-    if (done === undefined) return;
+    if (done === undefined) {
+      ink?.gone();
+      return;
+    }
+    ink?.made();
     // Closed by a press, it is the press's.
     const key = usePhotoStore.getState().undoStack[photoId]?.at(-1)?.key ?? own;
     keepBack(photoId, {

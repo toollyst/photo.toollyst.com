@@ -74,6 +74,14 @@ describe('which features the editor offers', () => {
       'curvature',
       'edit-points',
       'average-points',
+      'pencil',
+      'shaper',
+      'blob-brush',
+      'magnetic-pen',
+      'path-eraser',
+      'erase-shapes',
+      'smooth-tool',
+      'join-tool',
     ]);
   });
 

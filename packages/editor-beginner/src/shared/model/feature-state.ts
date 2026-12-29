@@ -145,14 +145,15 @@ export const FEATURE_STATE = {
   'edit-points': 'screen',
   'average-points': 'screen',
 
-  pencil: 'S-51',
-  shaper: 'S-51',
-  'smooth-tool': 'S-51',
-  'path-eraser': 'S-51',
-  'join-tool': 'S-51',
-  'blob-brush': 'S-51',
-  'magnetic-pen': 'S-51',
-  'erase-shapes': 'S-51',
+  // The ways of the pencil, then those of the path eraser.
+  pencil: 'screen',
+  shaper: 'screen',
+  'blob-brush': 'screen',
+  'magnetic-pen': 'screen',
+  'path-eraser': 'screen',
+  'erase-shapes': 'screen',
+  'smooth-tool': 'screen',
+  'join-tool': 'screen',
 
   combine: 'S-52',
   knife: 'S-52',

@@ -74,7 +74,7 @@ export function PointsStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
       photoId,
       line,
       shiftPoints(line.path, picked, by.x * px, by.y * px),
-      { live: true, key: `points:nudge:${line.stepId}` },
+      { key: `points:nudge:${line.stepId}` },
     );
     return true;
   };

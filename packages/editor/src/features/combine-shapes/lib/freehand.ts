@@ -4,6 +4,7 @@ import {
   type CurvatureInput,
   curvatureFlow,
   type EraseInput,
+  eraseDrawnFlow,
   eraseShapesFlow,
   type Flow,
   type Freehand,
@@ -27,13 +28,13 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
+import { loadPaper } from '../../../shared/lib/paper';
 
 /*
- * Illustrator's freehand tools for the screens that will draw with them
- * (no button or key here yet) and the agent's paint: the Pencil, the
- * Curvature tool, the Shaper, the Blob
- * Brush, the Eraser on shapes and the Knife, and Intertwine's click. paper.js loads the first time; the edits
- * are doc's flows, one undo a stroke.
+ * Illustrator's freehand tools, for the pencil and the path eraser and the
+ * agent's paint: the Pencil, the Curvature tool, the Shaper, the Blob
+ * Brush, the Erasers and the Knife, and Intertwine's click. paper.js loads
+ * the first time; the edits are doc's flows, one undo a stroke.
  */
 
 async function runFreehand<R>(
@@ -56,7 +57,7 @@ async function runFreehand<R>(
     });
     return false;
   }
-  const outcome = commitFlow(photoId, made);
+  const outcome = commitFlow(photoId, made, { live: true });
   toldChanged(outcome);
   return outcome.done;
 }
@@ -95,6 +96,19 @@ export const drawBlob = (photoId: string, input: BlobInput) =>
 export const eraseShapes = (photoId: string, input: EraseInput) =>
   runFreehand(photoId, (photo) =>
     eraseShapesFlow(photo, input, photoPorts(photoId)),
+  );
+
+/** One eraser for what is drawn: a stroke cut out of filled shapes and through lines, on the layers `ids` or all that show. */
+export const eraseDrawn = (photoId: string, input: EraseInput) =>
+  runFreehand(photoId, (photo) =>
+    eraseDrawnFlow(photo, input, photoPorts(photoId)),
+  );
+
+/** Whether what works shapes out (paper.js) is here, brought the first time it is asked: for a tool taken, before its first stroke. */
+export const shapeToolsHere = (): Promise<boolean> =>
+  loadPaper().then(
+    () => true,
+    () => false,
   );
 
 /** The Knife: the filled shapes `ids` (all shown ones when none) cut along a hand-drawn line into their pieces. */

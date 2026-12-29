@@ -8,7 +8,7 @@ import {
   shownHandles,
 } from '../src/features/path-tools/lib/hit';
 import { type Landing, land } from '../src/features/path-tools/lib/landing';
-import { dotsD, lineD } from '../src/features/path-tools/lib/svg';
+import { dotsD, lineD } from '../src/shared/lib/path-svg';
 
 describe('what is drawn point by point', () => {
   test('comes to its points, one changed since, and closed as the last press came in', () => {

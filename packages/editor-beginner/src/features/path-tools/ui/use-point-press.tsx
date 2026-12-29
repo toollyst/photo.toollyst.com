@@ -20,6 +20,7 @@ import {
 
 import type { XY } from '../../../shared/lib/drag-on-stage';
 import { toEighth } from '../../../shared/lib/eighths';
+import { pathD } from '../../../shared/lib/path-svg';
 import { OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import {
@@ -33,7 +34,6 @@ import {
 } from '../lib/hit';
 import { land, landingOf } from '../lib/landing';
 import { pressAt } from '../lib/reach';
-import { pathD } from '../lib/svg';
 import { Twice } from '../lib/twice';
 import { usePathOptions } from '../model/options';
 import {
@@ -132,7 +132,7 @@ export function usePointPress(photoId: string): {
     let own = line;
     const put = (path: PathData | null, label?: string) => {
       if (!own || !path) return;
-      const id = putLine(photoId, own, path, { live: true, label });
+      const id = putLine(photoId, own, path, { label });
       if (id) own = { ...own, stepId: id };
       return id;
     };

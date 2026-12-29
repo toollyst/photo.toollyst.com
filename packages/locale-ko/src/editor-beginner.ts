@@ -1240,4 +1240,37 @@ export const editorBeginner: Messages = {
   'The comma and period keys go from point to point. The arrow keys move a point, Enter makes it a corner or smooth, Delete takes it away.':
     '쉼표와 마침표 키로 점 사이를 오갑니다. 방향키로 점을 옮기고, Enter로 모서리와 곡선을 바꾸고, Delete로 지웁니다.',
   'Point {number} of {count}': '점 {number}/{count}',
+
+  // features/hand-paths
+  'No two ends there': '이을 끝이 없습니다',
+  'Rub from the end of one line to another.':
+    '한 선의 끝에서 다른 선의 끝까지 문지르세요.',
+  'What you drew waits': '그린 것이 기다리고 있습니다',
+  'What you draw becomes a smooth line whose points can be moved.':
+    '그은 선이 매끄러운 패스가 됩니다. 점을 옮겨 고칠 수 있습니다.',
+  'Into a shape': '도형으로',
+  'A rough box, circle, triangle or line becomes a true one. Scribble over shapes to join them, or in one to take it away.':
+    '대충 그린 네모, 원, 삼각형, 선이 반듯해집니다. 모양 위를 휘갈기면 합쳐지고, 한 모양 안에서 휘갈기면 지워집니다.',
+  'Filled stroke': '채운 획',
+  'What you paint becomes a filled shape, one with those of the same color it touches.':
+    '칠한 획이 채운 모양이 되고, 닿은 같은 색과 하나가 됩니다.',
+  'Along an edge': '가장자리 따라',
+  'Draw near an edge in the photo, and the line lies on it.':
+    '사진 속 가장자리 가까이 그으면 선이 그 위에 붙습니다.',
+  'Takes a piece out of filled shapes, and cuts lines.':
+    '채운 모양은 파내고, 선은 끊습니다.',
+  'Rub over a line to smooth it there.':
+    '선 위를 문지르면 그곳이 매끄러워집니다.',
+  'Rub over the gap between two ends to join them.':
+    '두 끝 사이를 문지르면 이어집니다.',
+  'This tool is for a hand. The Pen (P) draws with the keyboard too.':
+    '손으로 그리는 도구입니다. 키보드로는 펜(P)으로 그릴 수 있습니다.',
+  Smoothness: '매끄러움',
+  'Edge reach': '찾는 폭',
+  'Join what it touches': '닿은 것과 합치기',
+  'On what is selected alone.': '고른 것에만 합니다.',
+  'On every shape and line that shows.': '보이는 모든 모양과 선에 합니다.',
+  'It works on what is selected alone': '고른 것에만 합니다',
+  'What you rubbed over is another layer.': '문지른 곳은 다른 레이어입니다.',
+  'Do it there': '거기에 하기',
 };

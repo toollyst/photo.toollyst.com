@@ -102,7 +102,7 @@ export function putLine(
   photoId: string,
   { stepId, frame }: Line,
   path: PathData,
-  { label, live, key }: { label?: string; live?: boolean; key?: string } = {},
+  { label, key }: { label?: string; key?: string } = {},
 ): string | null {
   const made =
     usePhotoStore.getState().edit(photoId, (now) => {
@@ -110,7 +110,8 @@ export function putLine(
       return (
         edit && {
           ...edit,
-          ...(live ? { live } : {}),
+          // Seen at the size of the screen first, under the hand.
+          live: true,
           ...(key ? { key } : {}),
         }
       );

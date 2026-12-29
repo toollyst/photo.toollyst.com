@@ -2,6 +2,7 @@ import {
   type BlendSpacing,
   blendSteps,
   changeLiveBlend,
+  type Edit,
   editPathPoints,
   endLiveBlend,
   erasePaths,
@@ -157,6 +158,9 @@ export function joinPathLayers(
   return done !== undefined;
 }
 
+/** An edit a hand made, seen at the size of the screen first. */
+const byHand = <R>(edit: Edit<R> | null) => edit && { ...edit, live: true };
+
 /** The Path Eraser: what a drag passes over taken out of the path layers. The ids changed; null when it touches none. */
 export function erasePathLayers(
   photoId: string,
@@ -164,7 +168,7 @@ export function erasePathLayers(
 ): string[] | null {
   const done = usePhotoStore
     .getState()
-    .edit(photoId, (now) => erasePaths(now, drag, layerFrame(now)));
+    .edit(photoId, (now) => byHand(erasePaths(now, drag, layerFrame(now))));
   return done ?? null;
 }
 
@@ -175,7 +179,7 @@ export function smoothPathLayers(
 ): string[] | null {
   const done = usePhotoStore
     .getState()
-    .edit(photoId, (now) => smoothPaths(now, drag, layerFrame(now)));
+    .edit(photoId, (now) => byHand(smoothPaths(now, drag, layerFrame(now))));
   return done ?? null;
 }
 
@@ -246,7 +250,7 @@ export function liquifyPathLayers(
 export function joinWithScrub(photoId: string, drag: PathDrag): string | null {
   const done = usePhotoStore
     .getState()
-    .edit(photoId, (now) => joinAlong(now, drag, layerFrame(now)));
+    .edit(photoId, (now) => byHand(joinAlong(now, drag, layerFrame(now))));
   return done ?? null;
 }
 

@@ -8,9 +8,11 @@ export {
   drawMagneticPen,
   drawPencil,
   drawShaper,
+  eraseDrawn,
   eraseShapes,
   intertwineShapes,
   knifeShapes,
+  shapeToolsHere,
 } from './lib/freehand';
 export {
   bendWithEnvelope,

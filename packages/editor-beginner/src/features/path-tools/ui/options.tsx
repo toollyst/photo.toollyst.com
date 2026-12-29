@@ -4,7 +4,6 @@ import {
   dropPieces,
   finishPieces,
   formatKey,
-  layerFrame,
   msg,
   type Photo,
   usePhotoStore,
@@ -25,15 +24,14 @@ import {
   SquareIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { useId } from 'react';
 
 import { useStill } from '../../../shared/lib/use-still';
 import { openOptions } from '../../../shared/model/column';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { PaintColors } from '../../../shared/ui/paint-colors';
-import { ValueLine } from '../../../shared/ui/px-slider';
+import { LineWidth, LookChips } from '../../../shared/ui/path-look';
 import { canFinish } from '../model/draw';
-import { LINE_WIDTH, setPathOptions, usePathOptions } from '../model/options';
+import { setPathOptions, usePathOptions } from '../model/options';
 import {
   type Deed,
   did,
@@ -73,64 +71,6 @@ function Held({
   );
 }
 
-/** A line, or a shape filled with the color once it is closed. */
-function Looks() {
-  const t = useT();
-  const look = usePathOptions((s) => s.look);
-  return (
-    <>
-      <BarChip
-        pressed={look === 'line'}
-        onClick={() => setPathOptions({ look: 'line' })}
-        className="shrink-0"
-      >
-        {t('Line')}
-      </BarChip>
-      <BarChip
-        pressed={look === 'fill'}
-        onClick={() => setPathOptions({ look: 'fill' })}
-        className="shrink-0"
-      >
-        {t('Filled')}
-      </BarChip>
-    </>
-  );
-}
-
-/** How thick a line is, in pixels of the photo; the narrow ones have as much of the slider as the wide. */
-function Width({ photoId }: { photoId: string }) {
-  const t = useT();
-  const id = useId();
-  const short = usePhotoStore((s) => {
-    const photo = s.photos[photoId];
-    const { width, height } = photo
-      ? layerFrame(photo)
-      : { width: 1, height: 1 };
-    return Math.min(width, height);
-  });
-  const { width, look } = usePathOptions();
-  const most = Math.max(2, Math.round((short * LINE_WIDTH.max) / 100));
-  const span = Math.log(most);
-  return (
-    <ValueLine
-      id={id}
-      name={t('Stroke width')}
-      value={Math.max(1, Math.round((short * width) / 100))}
-      unit="px"
-      least={1}
-      most={most}
-      disabled={look === 'fill'}
-      toSlider={(px) => Math.log(px) / span}
-      fromSlider={(at) => Math.round(Math.exp(at * span))}
-      onChange={(px) =>
-        setPathOptions({
-          width: Math.max(LINE_WIDTH.min, (100 * px) / short),
-        })
-      }
-    />
-  );
-}
-
 /** The pen's options, and the curvature tool's: what a line is drawn as, the keys as buttons, and ending it. */
 export function PenOptions({
   photoId,
@@ -148,9 +88,9 @@ export function PenOptions({
         <PaintColors photoId={photoId} label={t('Line color')} />
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <Looks />
+        <LookChips />
       </div>
-      <Width photoId={photoId} />
+      <LineWidth photoId={photoId} />
       <div className="flex flex-wrap items-center gap-1">
         <Held of="eighths" label="45°" held="shift" />
         {handles ? (
@@ -206,7 +146,7 @@ export function PenRow({
       <More photoId={photoId} />
       <Held of="eighths" label="45°" held="shift" />
       {handles ? <Held of="alone" label={t('One handle')} held="alt" /> : null}
-      <Looks />
+      <LookChips />
       <PaintColors photoId={photoId} label={t('Line color')} />
     </>
   );

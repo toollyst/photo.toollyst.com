@@ -32,10 +32,14 @@ import {
   type XY,
 } from '../../../shared/lib/drag-on-stage';
 import { toEighth } from '../../../shared/lib/eighths';
+import { lineD, pathD } from '../../../shared/lib/path-svg';
 import { useFrame } from '../../../shared/lib/use-frame';
 import { usePaint } from '../../../shared/model/paint';
+import { inked, usePathLook } from '../../../shared/model/path-look';
 import { OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+import { InkOver } from '../../../shared/ui/ink';
+import { Dots, Line } from '../../../shared/ui/path-dots';
 import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
 import {
   type Drawn,
@@ -49,11 +53,10 @@ import {
 import { endUnder, hitOn, shownHandles } from '../lib/hit';
 import { land, landingOf } from '../lib/landing';
 import { pressAt, REACH } from '../lib/reach';
-import { lineD, pathD } from '../lib/svg';
 import { Twice } from '../lib/twice';
 import { usePathOptions } from '../model/options';
 import { letPointsGo, useLine } from '../model/points';
-import { Dots, Line, PathMarks } from './path-marks';
+import { PathMarks } from './path-marks';
 import { usePointPress } from './use-point-press';
 
 const CURSOR = {
@@ -467,6 +470,10 @@ export function PenStage({
     } else put({ add: share(at) });
   };
 
+  // Picked while it is drawn, they are its own at once.
+  const look = usePathLook();
+  const paint = usePaint();
+
   const shown: Draft = draft ?? drawn;
   const whole = lineThrough(way, shown.points, shown.closed);
   const count = segmentCount(whole);
@@ -507,15 +514,21 @@ export function PenStage({
           />
         </OnPicture>
       ) : null}
+      <InkOver
+        photoId={photoId}
+        frame={frame}
+        live={
+          shown.points.length && !drawn.from
+            ? inked(
+                { d: lineD(whole, 0, firm), closed: there.closed, frame },
+                look,
+                paint,
+              )
+            : null
+        }
+      />
       {shown.points.length ? (
         <>
-          {drawn.from ? null : (
-            <Inked
-              d={lineD(whole, 0, firm)}
-              closed={there.closed}
-              frame={frame}
-            />
-          )}
           <OnPicture frame={frame}>
             {shown.ahead ? <Line d={lineD(whole, firm)} faint /> : null}
           </OnPicture>
@@ -534,31 +547,5 @@ export function PenStage({
         data-pen-hint={cursor}
       />
     </PhotoSurface>
-  );
-}
-
-/** The line in the color and as thick as it will be. */
-function Inked({
-  d,
-  closed,
-  frame,
-}: {
-  d: string;
-  closed: boolean;
-  frame: Size;
-}) {
-  const color = usePaint((s) => s.color);
-  const { look, width } = usePathOptions();
-  const filled = look === 'fill' && closed;
-  return (
-    <OnPicture frame={frame}>
-      <path
-        d={d}
-        // The person's own color, not the app's.
-        fill={filled ? color : 'none'}
-        stroke={filled ? 'none' : color}
-        strokeWidth={(width / 100) * Math.min(frame.width, frame.height)}
-      />
-    </OnPicture>
   );
 }

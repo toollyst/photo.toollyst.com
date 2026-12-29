@@ -7,6 +7,7 @@ import { brushTool } from '../../../features/brush-tool';
 import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
+import { HAND_PATH_TOOLS } from '../../../features/hand-paths';
 import { historyBrushTool } from '../../../features/history-brush';
 import { LINE_TOOLS } from '../../../features/line-tools';
 import { lutBrowser } from '../../../features/lut-browser';
@@ -30,6 +31,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   brushTool,
   historyBrushTool,
   ...PATH_TOOLS,
+  ...HAND_PATH_TOOLS,
   textTool,
   ...AREA_TOOLS,
   ...RETOUCH_TOOLS,
