@@ -81,6 +81,8 @@ type Held = {
   taken: Map<string, readonly StepAnswer[]>;
   /** Every one its steps had, by step. */
   keys: Map<string, Set<string>>;
+  /** What was found for no layer (`PhotoAnswers.asked`), by its key, the last last. */
+  asked: Map<string, StepAnswer>;
   /** What whoever keeps the photo was last told, to tell it once. */
   said: string;
 };
@@ -99,6 +101,7 @@ function heldOf(photoId: string): Held {
       opened: [],
       taken: new Map(),
       keys: new Map(),
+      asked: new Map(),
       said: '',
     };
     photosHeld.set(photoId, held);
@@ -225,10 +228,33 @@ export function noteAnswers(
     const here = documentNow(historyOf(state, photoId));
     if (here) noteDrawnWith(here, drawn);
   }
+  tell(photoId, held);
+}
+
+/** Tells whoever keeps the photo, when what it still uses is another. */
+function tell(photoId: string, held: Held) {
+  const photo = usePhotoStore.getState().photos[photoId];
   const said = photo ? JSON.stringify(answersOf(photo)) : held.said;
   if (said === held.said) return;
   held.said = said;
   for (const told of listeners) told(photoId);
+}
+
+/** More than are kept: what was only looked at may be asked for next. */
+const ASKED = 40;
+
+/** A model's answer was used for what is selected on a photo, or looked for there. */
+export function noteAsked(photoId: string, answer: StepAnswer) {
+  if (!usePhotoStore.getState().photos[photoId]) return;
+  const held = heldOf(photoId);
+  held.asked.delete(answer.key);
+  held.asked.set(answer.key, answer);
+  for (const key of held.asked.keys()) {
+    if (held.asked.size <= ASKED) break;
+    held.asked.delete(key);
+  }
+  remember(held, [answer]);
+  tell(photoId, held);
 }
 
 /**
@@ -237,13 +263,20 @@ export function noteAnswers(
  * just closing.
  */
 export function answersOf(
-  photo: Document & { id: string; snapshots?: readonly Snapshot[] },
+  photo: Document &
+    Partial<Pick<PhotoDocument, 'area' | 'channels'>> & {
+      id: string;
+      snapshots?: readonly Snapshot[];
+    },
   photos = openPhotos(),
 ): PhotoAnswers {
   const held = photosHeld.get(photo.id);
   if (!held) return NO_ANSWERS;
   const document = listed(marked(held.list, photo, photos));
-  return answersIn(photo, { document, snapshots: held.snapshots });
+  const asked = [...held.asked.values()].map(
+    ({ step: _, ...answer }) => answer,
+  );
+  return answersIn(photo, { document, snapshots: held.snapshots, asked });
 }
 
 /**
@@ -272,6 +305,10 @@ export function openWithAnswers(
   });
   held.list = [...held.opened];
   remember(held, held.opened);
+  for (const answer of list.asked ?? []) {
+    held.asked.set(answer.key, { ...answer, step: '' });
+  }
+  remember(held, [...held.asked.values()]);
   noteDrawnNow(photoId, pairsOf(held.opened));
   for (const taken of Object.values(list.snapshots)) {
     remember(held, answersOn(taken));

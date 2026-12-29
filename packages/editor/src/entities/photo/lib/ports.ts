@@ -8,6 +8,7 @@ import {
   type PhotoDocument,
   type PhotoPorts,
   stepRefs,
+  underEdge,
   withNoise,
 } from '@photo/doc';
 import {
@@ -231,7 +232,7 @@ export async function areaEdge(
   known?: Parameters<typeof renderEngine.areaEdge>[2],
 ): Promise<PaintedEdge> {
   const photo = usePhotoStore.getState().photos[photoId];
-  const job = areaJob(document);
+  const job = areaJob({ ...document, drawn: underEdge(document) });
   if (!photo || !job) throw new Error('Nothing is selected.');
   void renderEngine.open(photoId, photo.source.blob);
   return renderEngine.areaEdge(

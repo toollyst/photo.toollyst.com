@@ -1,4 +1,4 @@
-import type { PhotoDocument } from '@photo/doc';
+import { areaAsKept, type PhotoDocument } from '@photo/doc';
 import {
   type Area,
   type AreaDraw,
@@ -37,7 +37,7 @@ import { pushBetween } from './pushed';
  * is not downloaded only to show a line (`useUndrawn` says so).
  */
 
-type Document = Pick<PhotoDocument, 'steps' | 'groups' | 'area'>;
+type Document = Pick<PhotoDocument, 'steps' | 'groups' | 'area' | 'drawn'>;
 
 /** Of the photo as it is, or as an agent proposes it. */
 export type MaskOf = 'photo' | 'proposal';
@@ -230,7 +230,7 @@ function look(watch: Watch) {
   // The photo's pixels are on their way, or still change under the hand.
   const alone = isAreaAlone(area);
   if (!alone) {
-    if (of === 'photo' && computing[photoId]) return;
+    if (of === 'photo' && (computing[photoId] || comes(photoId))) return;
     if (useTools.getState().dragging) return;
   }
   // A hand is on its edge: the stage has its own meanwhile.
@@ -251,9 +251,11 @@ function look(watch: Watch) {
   }
   // The same as what failed, selected anew or brought back: said of it too.
   if (wanted === watch.failed) return lose(watch, area, watch.why);
-  const here = modelsHere(area);
+  // What is kept of it is asked of no model.
+  const asked = areaAsKept(document, area);
+  const here = modelsHere(asked);
   if (here === undefined) {
-    void Promise.all(areaModelItems(area).map(modelHere)).then(
+    void Promise.all(areaModelItems(asked).map(modelHere)).then(
       () => look(watch),
       () => undefined,
     );
@@ -278,7 +280,9 @@ function look(watch: Watch) {
         const still =
           !watch.closed &&
           now?.area === area &&
-          ((now.steps === document.steps && now.groups === document.groups) ||
+          ((now.steps === document.steps &&
+            now.groups === document.groups &&
+            now.drawn === document.drawn) ||
             madeOf(now, area, frame) === wanted);
         if (!still) {
           renderEngine.selections.letGo(mask);
@@ -320,6 +324,34 @@ function leave(watch: Watch) {
   watch.left = true;
   renderEngine.leaveAreaMask(watch.photoId, watch.of);
   renderEngine.selections.leaveOutline(maskKey(watch.photoId, watch.of));
+}
+
+/** Photos whose selection is being drawn as it was before a crop, to go with it: its mask comes of that. */
+const coming = new Set<string>();
+const comes = (photoId: string) => coming.has(photoId);
+
+/** The mask of a photo's selection waits for what is kept of it, until told it is there. */
+export function waitForKept(photoId: string, waits: boolean) {
+  if (waits) coming.add(photoId);
+  else if (coming.delete(photoId)) {
+    const watch = watches.get(maskKey(photoId, 'photo'));
+    if (watch) look(watch);
+  }
+}
+
+/**
+ * Has `change` put the picture of what a photo has selected beside it: the
+ * mask that is there is that, and isn't drawn again.
+ */
+export function asDrawn(photoId: string, change: () => void) {
+  const watch = watches.get(maskKey(photoId, 'photo'));
+  const nameNow = () => {
+    const photo = usePhotoStore.getState().photos[photoId];
+    return photo?.area && madeOf(photo, photo.area, layerFrame(photo));
+  };
+  const is = !!watch?.drawn && watch.drawn === nameNow();
+  change();
+  if (watch && is) watch.drawn = nameNow() ?? null;
 }
 
 /** Asks again for what couldn't be drawn: Try again. */

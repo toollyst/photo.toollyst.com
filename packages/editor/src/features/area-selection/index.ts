@@ -69,6 +69,7 @@ export {
   withThing,
 } from './model/find';
 export { selectionHolds } from './model/holds';
+export { startKeepingPictures } from './model/keep-pictures';
 export {
   addMaskShape,
   addSelectionToMask,
@@ -86,7 +87,6 @@ export {
   removeMaskRow,
   switchMask,
 } from './model/mask-by-hand';
-export { startKeepingEdges } from './model/mask-edges';
 export {
   type Aimed,
   aimedAt,

@@ -4,6 +4,7 @@ import type {
   DocumentVariables,
   EditNote,
   HistoryEntry,
+  KeptPicture,
   LayerComp,
   PhotoDocument,
   PhotoInfo,
@@ -50,6 +51,8 @@ export type Photo = {
   area?: Area;
   /** Selections saved by name (`PhotoDocument.channels`). */
   channels?: SavedChannel[];
+  /** What those and the selection came to (`PhotoDocument.drawn`). */
+  drawn?: KeptPicture[];
   /** Swatches and named text styles (`PhotoDocument.library`). */
   library?: DocumentLibrary;
   /** Guides, grid, units and resolution (`PhotoDocument.layout`). */

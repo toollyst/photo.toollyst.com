@@ -2,7 +2,7 @@ import { pngBits, renderEngine, type Size } from '@photo/engine';
 import { createImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { provideModelsToEngine } from '../../../shared/models';
 import { localFonts } from '../../../shared/platform';
-import { answersKnown } from '../model/answers';
+import { answersKnown, noteAsked } from '../model/answers';
 import { usePhotoStore } from '../model/store';
 import type { Photo } from '../model/types';
 import { provideMachineToEngine } from './machine';
@@ -63,6 +63,7 @@ export async function createPhoto(
     const photo = usePhotoStore.getState().photos[photoId];
     return photo && answersKnown(photoId, photo);
   });
+  renderEngine.whenAsked(noteAsked);
   // Text in an installed font reads it from the device, by its name.
   renderEngine.provideFonts(
     async (name) => (await localFonts()?.read(name)) ?? null,

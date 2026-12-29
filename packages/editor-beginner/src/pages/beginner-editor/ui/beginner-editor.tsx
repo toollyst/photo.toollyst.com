@@ -4,7 +4,6 @@ import {
   cn,
   type LookWithout,
   LookWithoutContext,
-  startKeepingEdges,
   useLayerShortcuts,
   usePhotoStore,
 } from '@photo/editor';
@@ -142,7 +141,6 @@ export function BeginnerEditor({
   useTellSizesNotDrawn(photoId);
   useToolChanges(photoId);
   useEffect(() => startMaskSession(photoId), [photoId]);
-  useEffect(startKeepingEdges, []);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const next = usePhotoStore((s) => (coming ? s.photos[coming] : undefined));
   const layout = useLayout();

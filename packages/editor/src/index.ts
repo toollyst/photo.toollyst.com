@@ -267,7 +267,6 @@ export {
   setMaskHold,
   shapeBetween,
   shapeSelection,
-  startKeepingEdges,
   startNow,
   startOf,
   stopFinding,

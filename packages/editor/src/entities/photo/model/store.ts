@@ -2,12 +2,14 @@ import {
   addBoard,
   asBefore,
   broughtBack,
+  canvasChange,
   carriedChanges,
   carryChanges,
   changesBy,
   cloneGroup,
   copyAll,
   documentAssets,
+  drawnOf,
   duplicate,
   type Edit,
   editStepProp,
@@ -43,11 +45,12 @@ import {
   waitsForModel,
   withEdit,
 } from '@photo/doc';
-import type {
-  DocumentReport,
-  FormValues,
-  Size,
-  StepProgress,
+import {
+  type DocumentReport,
+  type FormValues,
+  type Size,
+  type StepProgress,
+  sameData,
 } from '@photo/engine';
 import { create } from 'zustand';
 import {
@@ -62,7 +65,7 @@ import { autoSync, setAutoSync } from './auto-sync';
 import { forgetCameraData } from './camera-data';
 import { type Drag, dragOn } from './drag';
 import { forgetDrawn, noteAdded, noteDrawn } from './first-drawing';
-import { forgetOpened, noteOpened } from './opened';
+import { editedSinceOpen, forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
 import {
   bringPast,
@@ -161,6 +164,16 @@ type PhotoActions = {
     photoId: string,
     make: (photo: Photo, others: string[]) => Edit<Result> | null,
   ) => Result | undefined;
+  /**
+   * Puts in what was worked out of the photo as it is (what a selection
+   * came to, a mask found on what a crop let out): part of the last edit,
+   * or of the photo as it opened, whatever that was. No undo of its own,
+   * and nothing edited; what can be done again still can.
+   */
+  keep: (
+    photoId: string,
+    make: (photo: Photo, others: string[]) => Edit<unknown> | null,
+  ) => void;
   /**
    * The edit that puts on a photo just added what its file came with (its
    * layers, its pages): part of opening it, so no undo and nothing edited,
@@ -434,8 +447,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
   const commit = <Result>(
     photoId: string,
     edit: Edit<Result> | null,
-    /** Part of opening the photo (`openWith`), or what Auto Sync carries here: it goes no further. */
-    as: 'edit' | 'opening' | 'carried' = 'edit',
+    /** Part of opening the photo (`openWith`), of the last edit (`keep`), or what Auto Sync carries here: it goes no further. */
+    as: 'edit' | 'opening' | 'kept' | 'carried' = 'edit',
   ): Result | undefined => {
     const { photos, undoStack, redoStack } = get();
     const photo = photos[photoId];
@@ -463,12 +476,23 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const stepsSame = samePicture(after, before);
     // Nothing changed (a field re-sending its value on blur): no undo entry,
     // no recalculation.
-    if (stepsSame && sameArea(after, before) && sameKept(after, before)) {
-      if (after.selection !== before.selection) {
+    const drawnSame = sameData(after.drawn ?? [], before.drawn ?? []);
+    if (
+      stepsSame &&
+      sameArea(after, before) &&
+      sameKept(after, before) &&
+      (as !== 'kept' || drawnSame)
+    ) {
+      if (after.selection !== before.selection || !drawnSame) {
         set((state) => ({
           photos: {
             ...state.photos,
-            [photoId]: { ...photo, selection: updated.selection },
+            [photoId]: {
+              ...photo,
+              selection: updated.selection,
+              // Asked for again on another picture: it is found there anew.
+              drawn: updated.drawn,
+            },
           },
         }));
       }
@@ -486,6 +510,31 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       noteOpened(photoId, opened.updatedAt, true);
       set((state) => ({ photos: { ...state.photos, [photoId]: opened } }));
       if (!stepsSame) schedulePipeline(photoId);
+      return edit.result;
+    }
+    if (as === 'kept') {
+      // Another photo to whoever keeps it, edited no later than it was.
+      const kept: Photo = { ...updated, updatedAt: photo.updatedAt + 1 };
+      if (!editedSinceOpen(photoId)) {
+        noteOpened(photoId, kept.updatedAt, true);
+      }
+      set((state) => {
+        const { undo, redo, ...rest } = historyOf(state, photoId);
+        const [last, next] = [undo.at(-1), redo.at(-1)];
+        return {
+          photos: { ...state.photos, [photoId]: kept },
+          ...withHistory(state, photoId, {
+            ...rest,
+            undo: last ? [...undo.slice(0, -1), { ...last, after }] : undo,
+            redo: next
+              ? [...redo.slice(0, -1), { ...next, before: after }]
+              : redo,
+          }),
+        };
+      });
+      if (stepsSame) return edit.result;
+      noteAdded(photoId, photo.steps, kept.steps);
+      schedulePipeline(photoId);
       return edit.result;
     }
     // A drag's edits are its own entry, whatever each is.
@@ -614,6 +663,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     // (a step's layers) is known still.
     const steps = share(snapshot.steps, photo.steps);
     const groups = share(snapshot.groups ?? {}, photo.groups);
+    // What the same selection came to since goes on being that, on the same crops.
+    const drawn =
+      photo.drawn && !canvasChange(photo, snapshot, photo.source)
+        ? drawnOf(snapshot, [...(snapshot.drawn ?? []), ...photo.drawn])
+        : snapshot.drawn;
     set((state) => ({
       photos: {
         ...state.photos,
@@ -624,7 +678,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           selection: validSelection(snapshot.selection, steps, groups),
           area: snapshot.area && share(snapshot.area, photo.area),
           ...Object.fromEntries(KEPT.map((key) => [key, undefined])),
-          ...share(keptOf(snapshot), keptOf(photo)),
+          ...share(keptOf({ ...snapshot, drawn }), keptOf(photo)),
           updatedAt: Date.now(),
         },
       },
@@ -772,6 +826,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
     edit,
 
+    keep: (photoId, make) => {
+      const photo = get().photos[photoId];
+      if (photo) commit(photoId, make(photo, othersOf(photoId)), 'kept');
+    },
     openWith: (photoId, make) => {
       const photo = get().photos[photoId];
       return photo
