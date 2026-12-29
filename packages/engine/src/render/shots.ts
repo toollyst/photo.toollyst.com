@@ -8,6 +8,8 @@ import type { RenderContext, Shots } from '../layers/define';
 export type HeldShots = {
   /** How many there are, this photo the first. */
   count: number;
+  /** Which photo shot `k` is; this one has no name here. */
+  idOf: (k: number) => string | null;
   /** Shot `k`'s pixels, in hand until others were asked for since. */
   get: (k: number) => Promise<ImageBitmap>;
 };
@@ -36,6 +38,7 @@ export async function heldShots(
   return {
     count: there.length + 1,
     sizes,
+    idOf: (k) => there[k - 1] ?? null,
     async get(k) {
       if (!k) return input;
       const id = there[k - 1];

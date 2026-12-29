@@ -3,6 +3,7 @@ import { isDistorted, placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
 import { drawDistorted } from '../../render/distort';
 import type { LayerRenderer } from '../define';
+import { roundedBox } from './rounded';
 import type { image } from './spec';
 
 export const renderImage: LayerRenderer<typeof image.props> = (
@@ -30,9 +31,10 @@ export const renderImage: LayerRenderer<typeof image.props> = (
     height = picture.height * scale;
   }
   placeContext(ctx, props.placement, input);
-  if (props.fit === 'cover') {
+  if (props.fit === 'cover' || props.radius) {
+    const shown = props.fit === 'cover' ? box : { width, height };
     ctx.beginPath();
-    ctx.rect(-box.width / 2, -box.height / 2, box.width, box.height);
+    ctx.roundRect(...roundedBox(shown, props.radius));
     ctx.clip();
   }
   ctx.imageSmoothingQuality = 'high';

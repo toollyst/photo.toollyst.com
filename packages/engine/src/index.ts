@@ -886,6 +886,7 @@ export {
   mapThrough,
   SAME_PLACE,
 } from './layers/canvas-map';
+export { collagePlan } from './layers/collage/plan';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,
@@ -1165,6 +1166,7 @@ export type {
   DocumentReport,
   EdgesView,
   FrameKey,
+  HowFar,
   MadeAs,
   MarkedView,
   MaskBytes,
@@ -1347,6 +1349,7 @@ export {
   autoBlendMasks,
   type BlendPicture,
 } from './stack/auto-blend';
+export type { ShotsKind, ShotsRead } from './stack/kind';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export { CONTOURS, type ContourName, contourCurve } from './style/contour';
 export {

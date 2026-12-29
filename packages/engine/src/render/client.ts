@@ -19,6 +19,7 @@ import type { Joined } from '../models/fetch';
 import type { AnswerJob, AreaAnswer } from '../selection/answers';
 import type { PeopleFound } from '../selection/people';
 import type { Laid } from '../selection/spread/lay';
+import type { ShotsRead } from '../stack/kind';
 import type { TraceSettings } from '../trace/settings';
 import type { WarpWorkerMessage } from '../warp-worker/protocol';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
@@ -41,6 +42,7 @@ import type {
   CountReport,
   EngineConfig,
   FrameKey,
+  HowFar,
   KnownEdge,
   MadeAs,
   MadeInfo,
@@ -119,7 +121,7 @@ type Pending = {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   /** What the worker says it is doing meanwhile (`progress`). */
-  progress?: (message: string) => void;
+  progress?: (message: string, how: HowFar) => void;
 };
 
 let worker: Worker | null = null;
@@ -325,6 +327,30 @@ function connectFilePorts() {
   worker?.postMessage({ type: 'file-ports', ports }, ports);
 }
 
+/** The merge workers, as many: photos merged, on no photo's thread. */
+const mergePool = new WorkerPool({
+  size: () => fileWorkerCount(navigator.hardwareConcurrency),
+  start: (k) =>
+    new Worker(new URL('../merge-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: `photo-merge-${k + 1}`,
+    }),
+  lost: () => worker?.postMessage({ type: 'merging-lost' }),
+  stopped: 'Merging the photos stopped.',
+});
+
+/** Gives the render worker a port to each merge worker, started now if they are not yet. */
+function connectMergePorts() {
+  let ports: MessagePort[];
+  try {
+    ports = mergePool.ports();
+  } catch {
+    worker?.postMessage({ type: 'merging-lost' });
+    return;
+  }
+  worker?.postMessage({ type: 'merge-ports', ports }, ports);
+}
+
 /** The trace worker: Image Trace's VTracer, on a thread of its own. */
 const tracer = new Tracer(
   () =>
@@ -453,8 +479,12 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     connectFilePorts();
     return;
   }
+  if (data.type === 'merge-ports') {
+    connectMergePorts();
+    return;
+  }
   if (data.type === 'progress') {
-    pending.get(data.id)?.progress?.(data.message);
+    pending.get(data.id)?.progress?.(data.message, data);
     return;
   }
   if (data.type === 'reply') {
@@ -525,7 +555,7 @@ function post(request: WorkerRequest, transfer: Transferable[] = []) {
 function ask<T>(
   request: (id: number) => WorkerRequest,
   transfer: Transferable[] = [],
-  progress?: (message: string) => void,
+  progress?: (message: string, how: HowFar) => void,
 ): Promise<T> {
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
@@ -919,7 +949,8 @@ export const renderEngine = {
    * Opens a photo made of another's finished pixels, as `steps` leave them:
    * what is run on it is made of those, with no file between. The steps
    * that couldn't be drawn are told. It closes as any other, and before the
-   * other does.
+   * other does; closed while it is made, it stops. `onFar` hears how far it
+   * is.
    */
   openMade: (
     photoId: string,
@@ -927,16 +958,30 @@ export const renderEngine = {
     steps: StepJob[],
     known?: KnownAnswers,
     how?: MadeAs,
+    onFar?: (how: HowFar) => void,
   ) =>
-    ask<MadeInfo>((id) => ({
-      type: 'open-made',
-      id,
-      photoId,
-      from,
-      steps,
-      ...(known ? { known } : {}),
-      ...(how ? { how } : {}),
-    })),
+    ask<MadeInfo>(
+      (id) => ({
+        type: 'open-made',
+        id,
+        photoId,
+        from,
+        steps,
+        ...(known ? { known } : {}),
+        ...(how ? { how } : {}),
+      }),
+      [],
+      onFar && ((_, how) => onFar(how)),
+    ),
+
+  /**
+   * What open photos (`ids`, in the order they were taken) were taken for:
+   * a panorama, a bracket, a focus stack, or one place again and again; and
+   * how light each is.
+   * `stops`: how much light each was given, when its file says.
+   */
+  readShots: (ids: string[], stops: (number | null)[]) =>
+    ask<ShotsRead>((id) => ({ type: 'read-shots', id, ids, stops })),
 
   /**
    * Renders the steps. Large photos report previews first; then reports

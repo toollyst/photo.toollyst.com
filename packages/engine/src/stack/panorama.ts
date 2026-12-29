@@ -671,6 +671,19 @@ export const gridPixel = (
   y: number,
 ): [number, number] => [(x + 0.5) / layout.g - 0.5, (y + 0.5) / layout.g - 0.5];
 
+/** `gridRows` of the placed photo `k` alone, all of it at hand. */
+export function gridOf(
+  layout: StitchLayout,
+  k: number,
+  photo: StitchPixels,
+): { reach: Float32Array; color: Float32Array } {
+  const reach = new Float32Array(layout.gw * layout.gh);
+  const color = new Float32Array(layout.gw * layout.gh * 3);
+  const alone = { ...layout, maps: [layout.maps[k]] };
+  gridRows(alone, [wholeShot(photo)], [reach], [color], 0, layout.gh);
+  return { reach, color };
+}
+
 /**
  * How far into each placed photo (`shots`, as `plan.placed`) each grid
  * cell of rows `from` to `to` (columns `left` to `right`) lies (`reach`,
@@ -728,8 +741,85 @@ export type StitchSeams = {
    * broader bands, each by its own blend. Null: cut sharp at the seams.
    */
   broad: { soft: Float32Array[]; base: Float32Array } | null;
-  box: { x: number; y: number; width: number; height: number };
+  box: Box;
 };
+
+/** The seams of a part of the panorama: the cells it reads of them (`grid`), and those of the shots that count there. */
+export type PartSeams = StitchSeams & { grid: Box };
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** The cells the part `part` (in the kept box's pixels) reads. */
+function cellsOf(
+  { g, gw, gh }: Pick<StitchLayout, 'g' | 'gw' | 'gh'>,
+  box: Box,
+  part: Box,
+): Box {
+  // Whole blocks are gone by, and the cells past the last.
+  const at = (v: number, most: number) =>
+    Math.max(0, Math.min(most - 1, Math.floor(v)));
+  const x0 = at((box.x + part.x - BLOCK) * g - 1, gw);
+  const y0 = at((box.y + part.y - BLOCK) * g - 1, gh);
+  const x1 = at((box.x + part.x + part.width + BLOCK) * g + 2, gw);
+  const y1 = at((box.y + part.y + part.height + BLOCK) * g + 2, gh);
+  return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+}
+
+/** The shots that count in the part `part`: what is seen there is theirs, but for a place past the last cell of one. */
+export function shotsIn(
+  layout: Pick<StitchLayout, 'g' | 'gw' | 'gh'>,
+  { near, box }: Pick<StitchSeams, 'near' | 'box'>,
+  part: Box,
+): Set<number> {
+  const { x, y, width, height } = cellsOf(layout, box, part);
+  const who = new Set<number>();
+  for (let row = y; row < y + height; row++) {
+    const from = (row * layout.gw + x) * NEAR;
+    for (let j = from; j < from + width * NEAR; j++) {
+      if (near[j] >= 0) who.add(near[j]);
+    }
+  }
+  return who;
+}
+
+/** What `stitchRows` reads of the seams for the part `part`, of the shots `isRead`, on its own: a copy, for another thread. */
+export function partSeams(
+  layout: Pick<StitchLayout, 'g' | 'gw' | 'gh'>,
+  seams: StitchSeams,
+  part: Box,
+  isRead: (shot: number) => boolean = () => true,
+): PartSeams {
+  const grid = cellsOf(layout, seams.box, part);
+  const cut = <Values extends Float32Array | Int16Array>(
+    values: Values,
+    channels: number,
+  ): Values => {
+    const span = grid.width * channels;
+    const out = values.slice(0, span * grid.height) as Values;
+    for (let y = 0; y < grid.height; y++) {
+      const from = ((grid.y + y) * layout.gw + grid.x) * channels;
+      out.set(values.subarray(from, from + span), y * span);
+    }
+    return out;
+  };
+  const near = cut(seams.near, NEAR);
+  const who = shotsIn(layout, seams, part);
+  const none = new Float32Array(0);
+  return {
+    grid,
+    near,
+    masks: seams.masks.map((mask, k) => (who.has(k) ? cut(mask, 1) : none)),
+    gains: seams.gains,
+    broad: seams.broad && {
+      // A place no shot counts for shows whichever is there.
+      soft: seams.broad.soft.map((soft, k) =>
+        isRead(k) ? cut(soft, 3) : none,
+      ),
+      base: cut(seams.broad.base, 3),
+    },
+    box: seams.box,
+  };
+}
 
 /** The most shots a place's fine detail comes from. */
 const NEAR = 4;
@@ -802,21 +892,72 @@ function blurred(
   return out;
 }
 
-/** Colors smoothed over `radius` cells from the cells `on` alone, into the clear round them too. */
+/** Boxes of cells begin and end on these, where every smaller copy a blur works on has a cell's edge. */
+const EVEN = 60;
+
+/** The cells `on` with a few clear ones round them, on `EVEN`: a blur in it is the one in all of the grid. */
+function boundsOf(on: Float32Array, gw: number, gh: number): Box {
+  let x0 = gw;
+  let y0 = gh;
+  let x1 = 0;
+  let y1 = 0;
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      if (!on[y * gw + x]) continue;
+      if (x < x0) x0 = x;
+      if (x >= x1) x1 = x + 1;
+      if (y < y0) y0 = y;
+      y1 = y + 1;
+    }
+  }
+  if (x1 <= x0) return { x: 0, y: 0, width: 0, height: 0 };
+  const from = (v: number) => Math.max(0, Math.floor((v - 3) / EVEN) * EVEN);
+  const to = (v: number, most: number) =>
+    Math.min(most, Math.ceil((v + 3) / EVEN) * EVEN);
+  const x = from(x0);
+  const y = from(y0);
+  return { x, y, width: to(x1, gw) - x, height: to(y1, gh) - y };
+}
+
+/** `values` blurred in `box` alone, nothing outside it. */
+function blurredIn(
+  values: Float32Array,
+  channels: number,
+  gw: number,
+  box: Box,
+  radius: number,
+): Float32Array {
+  const out = new Float32Array(values.length);
+  if (!box.width) return out;
+  const span = box.width * channels;
+  const part = new Float32Array(span * box.height);
+  const at = (y: number) => ((box.y + y) * gw + box.x) * channels;
+  for (let y = 0; y < box.height; y++) {
+    part.set(values.subarray(at(y), at(y) + span), y * span);
+  }
+  const soft = blurred(part, channels, box.width, box.height, radius);
+  for (let y = 0; y < box.height; y++) {
+    out.set(soft.subarray(y * span, (y + 1) * span), at(y));
+  }
+  return out;
+}
+
+/** Colors smoothed over `radius` cells from the cells `on` (in `box`) alone, a little into the clear round them too. */
 function smoothed(
   colors: Float32Array,
   on: Float32Array,
   gw: number,
-  gh: number,
+  box: Box,
   radius: number,
 ): Float32Array {
-  const share = blurred(on.slice(), 1, gw, gh, radius);
+  const share = blurredIn(on, 1, gw, box, radius);
   // Colors are nothing where the shot isn't (`gridRows`).
-  const held = colors.slice();
-  const out = blurred(held, 3, gw, gh, radius);
-  for (let p = 0; p < share.length; p++) {
-    const by = share[p] > 1e-4 ? 1 / share[p] : 0;
-    for (let c = 0; c < 3; c++) out[p * 3 + c] *= by;
+  const out = blurredIn(colors, 3, gw, box, radius);
+  for (let y = box.y; y < box.y + box.height; y++) {
+    for (let p = y * gw + box.x; p < y * gw + box.x + box.width; p++) {
+      const by = share[p] > 1e-4 ? 1 / share[p] : 0;
+      for (let c = 0; c < 3; c++) out[p * 3 + c] *= by;
+    }
   }
   return out;
 }
@@ -938,10 +1079,11 @@ export function stitchSeams(
     gains = even.map((gain) => gain / (even[anchor] || 1));
   }
   const on = reach.map((r) => r.map((v) => (v > 0 ? 1 : 0)));
+  const boxes = on.map((each) => boundsOf(each, gw, gh));
   const radiusOf = (share: number) =>
     Math.max(1, Math.round((Math.max(gw, gh) * share) / 2));
   const soft = colors.map((color, k) =>
-    smoothed(color, on[k], gw, gh, radiusOf(BANDS[0])),
+    smoothed(color, on[k], gw, boxes[k], radiusOf(BANDS[0])),
   );
   const labels = seamLabels(
     { gw, gh },
@@ -961,7 +1103,7 @@ export function stitchSeams(
       const radius = radiusOf(share);
       const weights = masks.map((mask, k) => {
         if (b === BANDS.length - 1) return reach[k].slice();
-        const weight = blurred(mask.slice(), 1, gw, gh, radius);
+        const weight = blurredIn(mask, 1, gw, boxes[k], radius);
         for (let p = 0; p < cells; p++) {
           weight[p] *= Math.min(1, reach[k][p] / EDGE);
         }
@@ -970,7 +1112,9 @@ export function stitchSeams(
       evenly(weights);
       // What this band adds: its blend in place of the finer one's.
       weights.forEach((weight, k) => {
-        const smooth = b ? smoothed(colors[k], on[k], gw, gh, radius) : soft[k];
+        const smooth = b
+          ? smoothed(colors[k], on[k], gw, boxes[k], radius)
+          : soft[k];
         const finer = before?.[k];
         for (let p = 0; p < cells; p++) {
           const by = (weight[p] - (finer?.[p] ?? 0)) * gains[k];
@@ -1046,11 +1190,13 @@ const BLOCK = 16;
 export function stitchRows(
   layout: StitchLayout,
   shots: ShotPart[],
-  { masks, near, gains, broad, box }: StitchSeams,
+  { masks, near, gains, broad, box, grid: held }: StitchSeams & { grid?: Box },
   part: { x: number; y: number; width: number; height: number },
   out: { [index: number]: number },
 ) {
   const { g, gw, gh, maps } = layout;
+  // The cells in hand: all, or those round the part.
+  const grid = held ?? { x: 0, y: 0, width: gw, height: gh };
   const count = BLOCK * BLOCK;
   const color = new Float64Array(3);
   const sums = new Float64Array(count * 3);
@@ -1060,18 +1206,18 @@ export function stitchRows(
   const tx = new Float64Array(count);
   const ty = new Float64Array(count);
   const between = (
-    grid: Float32Array,
+    values: Float32Array,
     channels: number,
     c: number,
     n: number,
   ) => {
     const p = cells[n];
-    const right = p % gw < gw - 1 ? 1 : 0;
-    const below = p < gw * (gh - 1) ? gw : 0;
-    const a = grid[p * channels + c];
-    const b = grid[(p + right) * channels + c];
-    const d = grid[(p + below) * channels + c];
-    const e = grid[(p + below + right) * channels + c];
+    const right = (p % grid.width) + grid.x < gw - 1 ? 1 : 0;
+    const below = Math.floor(p / grid.width) + grid.y < gh - 1 ? grid.width : 0;
+    const a = values[p * channels + c];
+    const b = values[(p + right) * channels + c];
+    const d = values[(p + below) * channels + c];
+    const e = values[(p + below + right) * channels + c];
     const top = a + (b - a) * tx[n];
     return top + (d + (e - d) * tx[n] - top) * ty[n];
   };
@@ -1095,7 +1241,7 @@ export function stitchRows(
           const gx = Math.max(0, Math.min(gw - 1, (box.x + x + 0.5) * g - 0.5));
           const column = Math.floor(gx);
           const n = (y - by) * BLOCK + x - bx;
-          cells[n] = row * gw + column;
+          cells[n] = (row - grid.y) * grid.width + column - grid.x;
           tx[n] = gx - column;
           ty[n] = gy - row;
           for (let j = cells[n] * NEAR; j < (cells[n] + 1) * NEAR; j++) {

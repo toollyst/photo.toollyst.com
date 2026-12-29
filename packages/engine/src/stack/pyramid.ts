@@ -37,33 +37,56 @@ export function reduceRows(
   // The rows read: two each way of every other one.
   const r0 = Math.min(height - 1, Math.max(0, from * 2 - 2));
   const r1 = Math.min(height - 1, Math.max(0, (to - 1) * 2 + 2));
+  const span = w2 * channels;
+  const [k0, k1, k2] = KERNEL;
   // Across: blur each row, keep even columns.
-  const across = new Float32Array(w2 * (r1 - r0 + 1) * channels);
+  const across = new Float32Array(span * (r1 - r0 + 1));
+  /** The columns whose five are all in the picture: from the second, up to this. */
+  const inner = Math.max(1, Math.ceil((width - 2) / 2));
+  const c1 = channels;
+  const c2 = channels * 2;
   for (let y = r0; y <= r1; y++) {
-    const row = (y - top) * width;
+    const row = (y - top) * width * channels;
+    const put = (y - r0) * span;
     for (let x2 = 0; x2 < w2; x2++) {
+      if (x2 >= 1 && x2 < inner) continue;
       const x = x2 * 2;
       for (let c = 0; c < channels; c++) {
         let sum = 0;
         for (let k = -2; k <= 2; k++) {
           const xx = Math.min(width - 1, Math.max(0, x + k));
-          sum += data[(row + xx) * channels + c] * KERNEL[k + 2];
+          sum += data[row + xx * channels + c] * KERNEL[k + 2];
         }
-        across[((y - r0) * w2 + x2) * channels + c] = sum;
+        across[put + x2 * channels + c] = sum;
       }
     }
+    for (let i = channels; i < inner * channels; i++) {
+      const at = row + i * 2 - (i % channels);
+      across[put + i] =
+        data[at - c2] * k0 +
+        data[at - c1] * k1 +
+        data[at] * k2 +
+        data[at + c1] * k1 +
+        data[at + c2] * k0;
+    }
   }
+  const rowAt = (y: number) =>
+    (Math.min(height - 1, Math.max(0, y)) - r0) * span;
   for (let y2 = from; y2 < to; y2++) {
     const y = y2 * 2;
-    for (let x2 = 0; x2 < w2; x2++) {
-      for (let c = 0; c < channels; c++) {
-        let sum = 0;
-        for (let k = -2; k <= 2; k++) {
-          const yy = Math.min(height - 1, Math.max(0, y + k));
-          sum += across[((yy - r0) * w2 + x2) * channels + c] * KERNEL[k + 2];
-        }
-        out[((y2 - from) * w2 + x2) * channels + c] = sum;
-      }
+    const a = rowAt(y - 2);
+    const b = rowAt(y - 1);
+    const d = rowAt(y);
+    const e = rowAt(y + 1);
+    const f = rowAt(y + 2);
+    const put = (y2 - from) * span;
+    for (let i = 0; i < span; i++) {
+      out[put + i] =
+        across[a + i] * k0 +
+        across[b + i] * k1 +
+        across[d + i] * k2 +
+        across[e + i] * k1 +
+        across[f + i] * k0;
     }
   }
 }
@@ -110,27 +133,55 @@ export function expandRows(
 ) {
   const sx = width / wide;
   const sy = height / tall;
+  const span = wide * channels;
+  // Where each column reads, the same for every row.
+  const left = new Uint32Array(span);
+  const right = new Uint32Array(span);
+  const part = new Float64Array(span);
+  for (let x = 0; x < wide; x++) {
+    const fx = Math.min(width - 1, Math.max(0, (x + 0.5) * sx - 0.5));
+    const x0 = Math.floor(fx);
+    const x1 = Math.min(width - 1, x0 + 1);
+    for (let c = 0; c < channels; c++) {
+      const at = x * channels + c;
+      left[at] = x0 * channels + c;
+      right[at] = x1 * channels + c;
+      part[at] = fx - x0;
+    }
+  }
+  // A row enlarged across, kept while the next ones read it too.
+  const across = (y: number, row: Float64Array) => {
+    const start = (y - top) * width * channels;
+    for (let i = 0; i < span; i++) {
+      const a = data[start + left[i]];
+      row[i] = a + (data[start + right[i]] - a) * part[i];
+    }
+  };
+  let upper = new Float64Array(span);
+  let lower = new Float64Array(span);
+  let inUpper = -1;
+  let inLower = -1;
   for (let y = from; y < to; y++) {
     const fy = Math.min(height - 1, Math.max(0, (y + 0.5) * sy - 0.5));
     const y0 = Math.floor(fy);
     const y1 = Math.min(height - 1, y0 + 1);
     const ty = fy - y0;
-    const row0 = (y0 - top) * width;
-    const row1 = (y1 - top) * width;
-    for (let x = 0; x < wide; x++) {
-      const fx = Math.min(width - 1, Math.max(0, (x + 0.5) * sx - 0.5));
-      const x0 = Math.floor(fx);
-      const x1 = Math.min(width - 1, x0 + 1);
-      const tx = fx - x0;
-      for (let c = 0; c < channels; c++) {
-        const a = data[(row0 + x0) * channels + c];
-        const b = data[(row0 + x1) * channels + c];
-        const d = data[(row1 + x0) * channels + c];
-        const e = data[(row1 + x1) * channels + c];
-        const upper = a + (b - a) * tx;
-        out[((y - from) * wide + x) * channels + c] =
-          upper + (d + (e - d) * tx - upper) * ty;
+    if (inUpper !== y0) {
+      if (inLower === y0) {
+        [upper, lower] = [lower, upper];
+        [inUpper, inLower] = [inLower, inUpper];
+      } else {
+        across(y0, upper);
+        inUpper = y0;
       }
+    }
+    if (inLower !== y1) {
+      across(y1, lower);
+      inLower = y1;
+    }
+    const put = (y - from) * span;
+    for (let i = 0; i < span; i++) {
+      out[put + i] = upper[i] + (lower[i] - upper[i]) * ty;
     }
   }
 }

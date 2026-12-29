@@ -14,6 +14,9 @@ export type ShotsKind = 'panorama' | 'hdr' | 'focus' | 'stack';
 /** A shot's small copy, and how much light it was given, in stops, when its file says. */
 export type JudgedShot = { gray: Gray; stops: number | null };
 
+/** What shots were taken for, and how light each is over all of it (0–1, as it looks). */
+export type ShotsRead = { kind: ShotsKind; light: number[] };
+
 /** Shots whose middles lie this far apart, in shares of their longer side, look at places beside each other. */
 const BESIDE = 0.12;
 /** Or this far from the first to the last, a little at a time. */
@@ -83,6 +86,13 @@ function sharpness({ data, width, height }: Gray, side: number): Float64Array {
   return out;
 }
 
+/** How light a copy is, all of it together. */
+export function lightOf({ data }: Gray): number {
+  let sum = 0;
+  for (const v of data) sum += v;
+  return sum / data.length;
+}
+
 export function kindOf(shots: JudgedShot[]): ShotsKind {
   const count = shots.length;
   if (count < 2) return 'stack';
@@ -107,11 +117,9 @@ export function kindOf(shots: JudgedShot[]): ShotsKind {
   if (said.length === count) {
     if (spread(said) >= BRACKET) return 'hdr';
   } else {
-    const light = shots.map(({ gray }) => {
-      let sum = 0;
-      for (const v of gray.data) sum += v;
-      return Math.log2(Math.max(1e-3, sum / gray.data.length) ** 2.2);
-    });
+    const light = shots.map(({ gray }) =>
+      Math.log2(Math.max(1e-3, lightOf(gray)) ** 2.2),
+    );
     if (spread(light) >= LIGHTER) return 'hdr';
   }
   const side = 8;
@@ -139,3 +147,9 @@ export function kindOf(shots: JudgedShot[]): ShotsKind {
     ? 'focus'
     : 'stack';
 }
+
+/** What shots, in the order they were taken, were taken for, and how light each is. */
+export const readShots = (shots: JudgedShot[]): ShotsRead => ({
+  kind: kindOf(shots),
+  light: shots.map(({ gray }) => lightOf(gray)),
+});

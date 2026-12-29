@@ -25,8 +25,9 @@ import { pictureTaken } from './first-picture';
 import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
 import { lookOf } from './look';
-import { openMade } from './made';
+import { openMade, readShots } from './made';
 import { holdElsewhere } from './memory-budget';
+import { connectMerging, mergePorts, mergingLost } from './merging';
 import { givePicture, pictureFile } from './model-pictures';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import { lookPart } from './part';
@@ -70,7 +71,8 @@ const gates = () => import('./bench-gates');
  * written and read by the file workers over ports, and every other
  * Deflate on a file (the window's TIFFs, ZIPs and PDFs), `files.ts`; the
  * histogram, `histogram.ts`; the photo with other steps than it has,
- * `look.ts`; what is on the screen at 100 % in the photo's own pixels,
+ * `look.ts`; what photos are merged into, worked out by the merge workers,
+ * `merging.ts`; what is on the screen at 100 % in the photo's own pixels,
  * `part.ts`; the picture Image Trace looks at, `trace.ts` (the trace worker traces it).
  */
 
@@ -83,6 +85,7 @@ const post = (msg: WorkerMessage, transfer: Transferable[] = []) =>
   scope.postMessage(msg, transfer);
 connectModels(post);
 connectFiles(post);
+connectMerging(post);
 // Text in a font file the photo holds draws from its asset.
 readFontFilesWith((assetId) => assets.get(assetId)?.blob ?? null);
 // An installed font comes from the window, which reads the device.
@@ -182,8 +185,12 @@ scope.onmessage = ({ data }) => {
           data.steps,
           data.known,
           data.how,
+          (how) => scope.postMessage({ type: 'progress', id: data.id, ...how }),
         ),
       );
+      break;
+    case 'read-shots':
+      void reply(data.id, () => readShots(data.ids, data.stops));
       break;
     case 'run': {
       const photo = photos.get(data.photoId);
@@ -375,6 +382,12 @@ scope.onmessage = ({ data }) => {
       break;
     case 'files-lost':
       filesLost();
+      break;
+    case 'merge-ports':
+      mergePorts(data.ports);
+      break;
+    case 'merging-lost':
+      mergingLost();
       break;
     case 'forget-model':
       forgetSessions(data.item);

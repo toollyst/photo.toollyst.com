@@ -37,7 +37,14 @@ export type SourceInfo = Size & {
 };
 
 /** A photo opened of another's pixels: how large it is, and the steps that couldn't be drawn. */
-export type MadeInfo = Size & { failed: StepFailure[] };
+export type MadeInfo = Size & {
+  failed: StepFailure[];
+  /** The photos a merge found no place for: they show nothing the others do. */
+  leftOut?: string[];
+};
+
+/** How far a long request is: what it is at, and pieces done of all of them. */
+export type HowFar = { message: string; done?: number; total?: number };
 
 /** How the pixels are wanted. */
 export type MadeAs = {
@@ -45,6 +52,8 @@ export type MadeAs = {
   as?: Size;
   /** From the copy a large photo is previewed on: soon, for a screen. */
   quick?: boolean;
+  /** Written to the disk's scratch at once and let go of, until something reads it: one of many merged. */
+  rest?: boolean;
 };
 
 /** A board inside another, as a step on it carries it (`StepJob.nested`). */
@@ -455,6 +464,13 @@ export type WorkerRequest =
       known?: KnownAnswers;
       how?: MadeAs;
     }
+  /** What these photos were taken for (`stack/kind.ts`). Replies with a ShotsRead. */
+  | {
+      type: 'read-shots';
+      id: number;
+      ids: string[];
+      stops: (number | null)[];
+    }
   | {
       type: 'run';
       photoId: string;
@@ -658,6 +674,10 @@ export type WorkerRequest =
   | { type: 'file-ports'; ports: MessagePort[] }
   /** A file worker stopped: what was asked of them fails. */
   | { type: 'files-lost' }
+  /** The answer to `merge-ports`: a port to each merge worker. */
+  | { type: 'merge-ports'; ports: MessagePort[] }
+  /** A merge worker stopped: what was asked of them fails. */
+  | { type: 'merging-lost' }
   /** Drops an item's model (removed or updated): the next use asks again. */
   | { type: 'forget-model'; item: string }
   /** Counts a node's picture as the worker has it (`histogram.ts`): replies with a CountReport. */
@@ -831,7 +851,7 @@ export type WorkerMessage =
     }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /** What a slow request (a trace's picture) is doing, before its reply. */
-  | { type: 'progress'; id: number; message: string }
+  | ({ type: 'progress'; id: number } & HowFar)
   /**
    * A layer needs a model: the main thread starts the model worker, if it
    * has not yet, and answers with a `model-port` request.
@@ -843,5 +863,7 @@ export type WorkerMessage =
    * request.
    */
   | { type: 'file-ports' }
+  /** Photos are merged: the same of the merge workers, answered with a `merge-ports` request. */
+  | { type: 'merge-ports' }
   /** Text needs an installed font: the main thread answers with its bytes. */
   | { type: 'font'; id: number; name: string };

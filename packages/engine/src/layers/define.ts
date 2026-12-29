@@ -331,6 +331,8 @@ export type RenderContext = {
   photo: (photoId: string) => ImageBitmap | null;
   /** The photos of a layer that goes through them a few at a time (`oneByOne`); left out for the others. */
   shots?: Shots;
+  /** Hears which of those photos the layer found no place for. */
+  leftOut?: (photoIds: string[]) => void;
   /**
    * Where another photo's own picture lies on that result: places (0–1) on
    * the one to places on the other, and how large that is. Null when only

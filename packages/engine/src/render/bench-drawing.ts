@@ -6,7 +6,7 @@ import type { ArtSources } from '../layers/brushes';
 import { layerSchema } from '../layers/define';
 import { dimensionDrawing } from '../layers/dimension/gpu';
 import { graphDrawing } from '../layers/graph/gpu';
-import { boxCover, fittedMap } from '../layers/image/gpu';
+import { boxCover, fittedMap, fittedSize } from '../layers/image/gpu';
 import { painting } from '../layers/paint/gpu';
 import { pathDrawing } from '../layers/path/gpu';
 import { shapeDrawing } from '../layers/shape/gpu';
@@ -212,8 +212,13 @@ const imageExact: Exact = (props, source, width, height, other) => {
     size,
     null,
   );
-  if (props.fit === 'cover') {
-    const cover = boxCover(placement, size);
+  const radius = Number(props.radius ?? 0);
+  if (props.fit === 'cover' || radius) {
+    const shown =
+      props.fit === 'cover'
+        ? undefined
+        : fittedSize(placement, size, other, props.fit as 'contain');
+    const cover = boxCover(placement, size, shown, radius);
     const context = cover?.canvas.getContext('2d');
     const alpha = context?.getImageData(0, 0, width, height).data;
     for (let i = 3; i < top.length; i += 4) {
@@ -343,6 +348,8 @@ export const DRAWING_PICTURES: Record<
     cases: [
       {},
       { placement: MOVED, fit: 'cover' },
+      { placement: MOVED, fit: 'cover', radius: 30 },
+      { placement: MOVED, fit: 'contain', radius: 50 },
       { placement: { ...MOVED, skewY: 10, flipY: true }, fit: 'stretch' },
       { placement: { ...MOVED, width: 1.4, height: 1.2, x: -0.3 } },
       { placement: { ...MOVED, corners: [0, 0.1, 1, 0, 0.8, 1, 0.1, 0.9] } },

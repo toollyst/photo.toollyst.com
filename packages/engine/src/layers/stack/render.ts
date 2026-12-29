@@ -1,14 +1,17 @@
 import { breath } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
-import { heldShots } from '../../render/shots';
-import { apply, invertWarp, lineUp, type Warp } from '../../stack/align';
-import { type FusionShot, fillSides, fusing } from '../../stack/fusion';
 import {
-  type GhostAmount,
-  ghostShares,
-  type SmallShot,
-} from '../../stack/ghosts';
-import { grayOf, type StackMode, stackRows } from '../../stack/merge';
+  away,
+  awayOnce,
+  fusionAway,
+  sharedOut,
+  type WholeShot,
+} from '../../render/merging';
+import { heldShots } from '../../render/shots';
+import { apply, invertWarp, type Warp } from '../../stack/align';
+import { fillSides } from '../../stack/fusion';
+import type { GhostAmount, SmallShot } from '../../stack/ghosts';
+import { grayOf, type StackMode } from '../../stack/merge';
 import type { LayerRenderer } from '../define';
 import { ALIGN_SIDE, scaled } from './align-size';
 import type { stack } from './spec';
@@ -17,12 +20,13 @@ import type { stack } from './spec';
  * Worker only. Merges a photo with others of its scene (`stack/`), a shot
  * at a time however many there are: exposure fusion and focus stacking go
  * through them twice, the rest take a band of rows of all of them at once.
+ * Working it out is the merge workers' (`render/merging.ts`).
  */
 
 type Size = { width: number; height: number };
 
 /** How much of the pixels of every shot a band holds at once, in bytes. */
-const BAND_BYTES = 96 * 2 ** 20;
+const BAND_BYTES = 24 * 2 ** 20;
 /** The red laid over what is left out of the merge, when that is looked at. */
 const GHOST = [235, 40, 60];
 
@@ -105,43 +109,57 @@ export const renderStack: LayerRenderer<typeof stack.props> = async (
   const grays = order.map((k) =>
     grayOf({ ...less, channels: 3, data: copies[k] }),
   );
-  await breath();
-  context.check();
-  const warps = props.align
-    ? lineUp(
+  const by = mode === 'hdr' ? 'edges' : 'light';
+  const warps: (Warp | null)[] = props.align
+    ? await awayOnce(grays, `line-up:${by}:${reference}:${less.width}`, {
+        type: 'line-up',
         grays,
         reference,
-        less.width,
-        less.height,
-        mode === 'hdr' ? 'edges' : 'light',
-      )
-    : grays.map(() => null);
+        ...less,
+        by,
+      })
+    : order.map(() => null);
   const warpOf = (n: number): Warp | null => {
     const warp = warps[n];
     return warp && n !== reference ? scaled(warp, width / less.width) : null;
   };
-  await breath();
   context.check();
 
   const [canvas, target] = createCanvas(width, height);
   const steps = order.length;
+  const put = (data: Uint8ClampedArray, from: number) =>
+    target.putImageData(
+      new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width),
+      0,
+      from,
+    );
   if (mode !== 'hdr' && mode !== 'focus') {
     const rows = Math.max(
       16,
       Math.min(height, Math.floor(BAND_BYTES / (width * 4 * steps))),
     );
-    for (let from = 0; from < height; from += rows) {
-      const to = Math.min(height, from + rows);
-      const rowsOf: Uint8ClampedArray[] = [];
-      for (const [n, k] of order.entries()) {
-        rowsOf.push(linedUp(await shots.get(k), size, warpOf(n), from, to));
+    let done = 0;
+    const bands = await sharedOut<Uint8ClampedArray>();
+    try {
+      for (let from = 0; from < height; from += rows) {
+        const to = Math.min(height, from + rows);
+        const shotRows: Uint8ClampedArray[] = [];
+        for (const [n, k] of order.entries()) {
+          shotRows.push(linedUp(await shots.get(k), size, warpOf(n), from, to));
+        }
+        context.check();
+        await bands.ask(
+          { type: 'rows', shots: shotRows, mode: mode as StackMode },
+          (data) => {
+            put(data, from);
+            done += to - from;
+            context.progress(done, height);
+          },
+        );
+        await breath();
       }
-      const band = target.createImageData(width, to - from);
-      stackRows(rowsOf, mode as StackMode, band.data);
-      target.putImageData(band, 0, from);
-      context.progress(to, height);
-      await breath();
-      context.check();
+    } finally {
+      await bands.end();
     }
     return canvas;
   }
@@ -157,42 +175,50 @@ export const renderStack: LayerRenderer<typeof stack.props> = async (
         covered: coveredIn(data) ?? new Uint8Array(data.length / 4).fill(1),
       });
     }
-    shares = ghostShares(
-      small,
+    shares = await away<Float32Array[]>({
+      type: 'ghosts',
+      shots: small,
       reference,
-      less.width,
-      less.height,
-      ghosts as GhostAmount,
-    );
+      ...less,
+      amount: ghosts as GhostAmount,
+    });
   }
-  const work = fusing({ mode, width, height, count: steps });
-  let next = work.next();
-  for (let done = 0; !next.done; done++) {
-    context.progress(done, steps * 2);
-    await breath();
-    context.check();
-    const n = next.value;
+  /** Shot `n` of them as it is merged: whole, what it hasn't got filled from beside it. */
+  const shotOf = async (n: number): Promise<WholeShot> => {
     const data = linedUp(await shots.get(order[n]), size, warpOf(n));
     const covered = coveredIn(data);
     if (covered) {
       fillSides(new Uint32Array(data.buffer), covered, width, height);
     }
-    const shot: FusionShot = {
+    return {
       data,
       channels: 4,
       white: 255,
       covered,
       ...(shares ? { share: { ...less, data: shares[n] } } : {}),
     };
-    next = work.next(shot);
+  };
+  const merge = await fusionAway({ mode, width, height, count: steps });
+  try {
+    for (const [pass, take] of [merge.weigh, merge.add].entries()) {
+      // The next shot is read while the one before is worked in.
+      let working: Promise<void> | null = null;
+      for (let n = 0; n < steps; n++) {
+        const shot = await shotOf(n);
+        await working;
+        context.check();
+        context.progress(pass * steps + n, steps * 2);
+        working = take(shot);
+        // Heard of where it is waited for.
+        working.catch(() => {});
+      }
+      await working;
+      context.check();
+    }
+    for (const { from, data } of await merge.made()) put(data, from);
+  } finally {
+    merge.end();
   }
-  const merged = next.value;
-  const out = target.createImageData(width, height);
-  for (let p = 0; p < width * height; p++) {
-    for (let c = 0; c < 3; c++) out.data[p * 4 + c] = merged[p * 3 + c] * 255;
-    out.data[p * 4 + 3] = 255;
-  }
-  target.putImageData(out, 0, 0);
   if (shares && props.showGhosts) {
     const [left, over] = createCanvas(less.width, less.height);
     const map = over.createImageData(less.width, less.height);

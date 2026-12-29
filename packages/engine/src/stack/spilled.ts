@@ -123,6 +123,47 @@ export type ShotSource = {
   read: (box: Box) => Promise<ArrayLike<number>> | ArrayLike<number>;
 };
 
+/** What the kernel read the parts of and what it asked of them past those; null when they held all of it. */
+export function seenPast(parts: readonly ShotPart[]): (Box | null)[] | null {
+  if (!parts.some((part) => part.seen?.out)) return null;
+  return parts.map((part) => {
+    const box = part.cols
+      ? { x: part.left, y: part.top, width: part.cols, height: part.rows }
+      : null;
+    const { seen } = part;
+    return seen?.out
+      ? union(box, {
+          x: seen.x0,
+          y: seen.y0,
+          width: seen.x1 - seen.x0 + 1,
+          height: seen.y1 - seen.y0 + 1,
+        })
+      : box;
+  });
+}
+
+/** The parts `boxes` of the shots (null: none), read one after another. */
+export async function partsOf(
+  shots: readonly ShotSource[],
+  boxes: readonly (Box | null)[],
+): Promise<ShotPart[]> {
+  const parts: ShotPart[] = [];
+  for (const [k, plane] of shots.entries()) {
+    const box = boxes[k];
+    parts.push({
+      data: box ? await plane.read(box) : new Float32Array(0),
+      width: plane.width,
+      height: plane.height,
+      left: box?.x ?? 0,
+      top: box?.y ?? 0,
+      cols: box?.width ?? 0,
+      rows: box?.height ?? 0,
+      seen: unseen(),
+    });
+  }
+  return parts;
+}
+
 /**
  * Runs `kernel` on the parts `boxes` of `shots` (null: none), each a
  * `ShotPart` that notes what the kernel asks of it past it; `done` with
@@ -136,40 +177,16 @@ export async function onParts(
   kernel: (parts: ShotPart[]) => void,
   done: (data: ArrayLike<number>[]) => void = () => {},
 ) {
-  let asked = boxes;
-  for (let round = 0; ; round++) {
-    const parts: ShotPart[] = [];
+  let asked: (Box | null)[] | null = boxes;
+  for (let round = 0; asked; round++) {
+    if (round > 2) throw new Error('A part of a shot moved while it was read.');
+    const parts = await partsOf(shots, asked);
     try {
-      for (const [k, plane] of shots.entries()) {
-        const box = asked[k];
-        parts.push({
-          data: box ? await plane.read(box) : new Float32Array(0),
-          width: plane.width,
-          height: plane.height,
-          left: box?.x ?? 0,
-          top: box?.y ?? 0,
-          cols: box?.width ?? 0,
-          rows: box?.height ?? 0,
-          seen: unseen(),
-        });
-      }
       kernel(parts);
     } finally {
       done(parts.map((part) => part.data));
     }
-    if (!parts.some((part) => part.seen?.out)) return;
-    if (round > 1) throw new Error('A part of a shot moved while it was read.');
-    asked = parts.map((part, k) => {
-      const seen = part.seen as Seen;
-      return seen.out
-        ? union(asked[k], {
-            x: seen.x0,
-            y: seen.y0,
-            width: seen.x1 - seen.x0 + 1,
-            height: seen.y1 - seen.y0 + 1,
-          })
-        : asked[k];
-    });
+    asked = seenPast(parts);
   }
 }
 

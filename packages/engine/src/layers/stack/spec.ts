@@ -43,7 +43,7 @@ export const stack = defineLayer({
       options: [
         { value: 'off', label: 'Off' },
         { value: 'low', label: 'Low' },
-        { value: 'medium', label: 'Medium' },
+        { value: 'medium', label: 'Standard' },
         { value: 'high', label: 'High' },
       ],
     }),

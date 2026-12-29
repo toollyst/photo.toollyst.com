@@ -431,7 +431,10 @@ async function drawnWith(
       maskSources(input.bitmap, step, work, scale),
       under,
       undefined,
-      { ...looksOf(step, work, scale), ...(shots ? { shots } : {}) },
+      {
+        ...looksOf(step, work, scale),
+        ...(shots ? { shots, leftOut: work.leftOut } : {}),
+      },
     );
   } finally {
     unpin([...others.values()]);
@@ -468,7 +471,10 @@ function shotsFor(through?: ReadonlySet<string>): Shots & { end: () => void } {
   };
 }
 
-type Looks = Pick<RenderContext, 'scene' | 'uncropped' | 'beyond' | 'shots'>;
+type Looks = Pick<
+  RenderContext,
+  'scene' | 'uncropped' | 'beyond' | 'shots' | 'leftOut'
+>;
 
 /** The photo's own picture as `step` sees it on what it is drawn on (`scene`, `uncropped`, `beyond`); null when that may show something else. */
 function looksOf(step: StepJob, { scene }: Work, scale: number): Looks {

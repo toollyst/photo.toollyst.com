@@ -13,6 +13,7 @@ import {
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { mappedPicture, placedPicture } from '../../render/gpu/resample';
 import { placeTransform } from '../paint-ops';
+import { roundedBox } from './rounded';
 import type { image } from './spec';
 
 /*
@@ -26,6 +27,22 @@ import type { image } from './spec';
 
 type Fit = 'contain' | 'cover' | 'stretch';
 
+/** How large a picture `size` big is drawn in the box, before it is cut to it. */
+export function fittedSize(
+  placement: Placement,
+  image: Size,
+  size: Size,
+  fit: Fit,
+): Size {
+  const { width, height } = placementBox(placement, image);
+  if (fit === 'stretch') return { width, height };
+  const scale = (fit === 'cover' ? Math.max : Math.min)(
+    width / size.width,
+    height / size.height,
+  );
+  return { width: size.width * scale, height: size.height * scale };
+}
+
 /**
  * Where a picture `size` big lands in the box (`fit`), as 0–1 of it to
  * pixels of `image`: centered, scaled to fit within it or to fill it, or
@@ -37,31 +54,27 @@ export function fittedMap(
   size: Size,
   fit: Fit,
 ): (s: number, t: number) => [number, number] {
-  const box = placementBox(placement, image);
-  let width = box.width;
-  let height = box.height;
-  if (fit !== 'stretch') {
-    const scale = (fit === 'cover' ? Math.max : Math.min)(
-      box.width / size.width,
-      box.height / size.height,
-    );
-    width = size.width * scale;
-    height = size.height * scale;
-  }
+  const { width, height } = fittedSize(placement, image, size, fit);
   const place = placeTransform(placement, image);
   return (s, t) =>
     applyAffine(place, -width / 2 + s * width, -height / 2 + t * height);
 }
 
-/** How much of each pixel the box covers, as the canvas clips to it: its alpha. */
-export function boxCover(placement: Placement, image: Size): Coverage | null {
-  const box = placementBox(placement, image);
+/** How much of each pixel the box, or `shown` about its middle, covers, as the canvas clips to it: its alpha. */
+export function boxCover(
+  placement: Placement,
+  image: Size,
+  shown: Size = placementBox(placement, image),
+  radius = 0,
+): Coverage | null {
   return new CoverCanvas(image.width, image.height).draw(
     null,
     placeTransform(placement, image),
     (context) => {
       context.fillStyle = '#000000';
-      context.fillRect(-box.width / 2, -box.height / 2, box.width, box.height);
+      context.beginPath();
+      context.roundRect(...roundedBox(shown, radius));
+      context.fill();
     },
   );
 }
@@ -71,8 +84,10 @@ function boxCoverage(
   device: GPUDevice,
   placement: Placement,
   image: Size,
+  shown: Size,
+  radius: number,
 ): Picture {
-  const drawn = boxCover(placement, image);
+  const drawn = boxCover(placement, image, shown, radius);
   if (!drawn) return clearPicture(device, image.width, image.height);
   return pictureOfBitmap(device, drawn.canvas);
 }
@@ -87,16 +102,25 @@ export const gpuImage: GpuRenderer<typeof image.props> = (
   if (isDistorted(props.placement)) {
     return placedPicture(device, picture, props.placement, input);
   }
+  const fit = props.fit as Fit;
   const drawn = mappedPicture(
     device,
     picture,
-    fittedMap(props.placement, input, picture, props.fit as Fit),
+    fittedMap(props.placement, input, picture, fit),
     input,
     null,
     'bicubic',
   );
-  if (props.fit !== 'cover') return drawn;
-  const inside = boxCoverage(device, props.placement, input);
+  if (fit !== 'cover' && !props.radius) return drawn;
+  const inside = boxCoverage(
+    device,
+    props.placement,
+    input,
+    fit === 'cover'
+      ? placementBox(props.placement, input)
+      : fittedSize(props.placement, input, picture, fit),
+    props.radius,
+  );
   const out = compositePictures(device, drawn, inside, 'destination-in');
   closePicture(device, drawn);
   closePicture(device, inside);

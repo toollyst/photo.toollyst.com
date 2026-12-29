@@ -5,28 +5,37 @@
 
 const well = (v: number) => Math.exp(-((v - 0.5) ** 2) / (2 * 0.2 * 0.2));
 
+/** How well exposed a color is, 0–1: nearest to half in each of its parts. */
+export const wellExposed = (r: number, g: number, b: number) =>
+  well(r) * well(g) * well(b);
+
+/** The same of each byte alone: a color's is its three's product. */
+export const WELL = Float64Array.from({ length: 256 }, (_, v) => well(v / 255));
+
 /**
  * A pixel's weight in exposure fusion (where its picture covers): how much
- * detail it shows (`contrast`), how colorful and how well exposed.
+ * detail it shows (`contrast`), how colorful and how well exposed
+ * (`exposed`).
  */
 export function exposureWeight(
   r: number,
   g: number,
   b: number,
   contrast: number,
+  exposed: number,
 ): number {
   const mean = (r + g + b) / 3;
   const saturation = Math.sqrt(
     ((r - mean) ** 2 + (g - mean) ** 2 + (b - mean) ** 2) / 3,
   );
-  return (
-    (contrast + 1e-3) * (saturation + 1e-3) * well(r) * well(g) * well(b) +
-    1e-12
-  );
+  return (contrast + 1e-3) * (saturation + 1e-3) * exposed + 1e-12;
 }
 
 /** A pixel's weight in focus stacking (where its picture covers), from its smoothed sharpness. */
-export const focusWeight = (sharp: number) => (sharp * 100 + 1e-6) ** 4;
+export const focusWeight = (sharp: number) => {
+  const twice = (sharp * 100 + 1e-6) ** 2;
+  return twice * twice;
+};
 
 /** The smoothing focus stacking gives a picture's sharpness: a share of its short side. */
 export const focusRadius = (width: number, height: number) =>

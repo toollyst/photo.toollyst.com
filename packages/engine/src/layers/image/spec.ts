@@ -33,5 +33,14 @@ export const image = defineLayer({
         { value: 'stretch', label: 'Stretch' },
       ],
     }),
+    radius: prop.number({
+      label: 'Corner radius',
+      hint: 'Rounds the picture’s corners, as a share of its shorter side. A bent picture keeps its own.',
+      default: 0,
+      min: 0,
+      max: 50,
+      unit: '%',
+      slider: true,
+    }),
   },
 });
