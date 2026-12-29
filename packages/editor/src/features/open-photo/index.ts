@@ -15,7 +15,7 @@ export {
   useNewCanvasStore,
 } from './model/new-canvas';
 export { openAudio, openAudioFiles } from './model/open-audio';
-export { isFontFile, openFont, openFontFiles } from './model/open-font';
+export { openFontFiles } from './model/open-font';
 export { isPdfFile, openPdfFiles } from './model/open-pdf';
 export {
   handleLutFiles,

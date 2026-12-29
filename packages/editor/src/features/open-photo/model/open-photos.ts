@@ -3,6 +3,7 @@ import { byPath, inPickedFolder, OPENABLE_EXTENSIONS } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
   createPhoto,
+  isFontFile,
   isProjectFile,
   type OpenedSmaller,
   openProject,
@@ -33,7 +34,7 @@ import { decodedToPng, isDecodedHere } from '../lib/decoded-file';
 import { heifToPicture } from '../lib/heic';
 import { versionProblem } from '../lib/version-problem';
 import { openAudioFiles } from './open-audio';
-import { isFontFile, openFontFiles } from './open-font';
+import { openFontFiles } from './open-font';
 import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
 import { announceSkipped, isSvgFile, openSvgFiles } from './open-svg';

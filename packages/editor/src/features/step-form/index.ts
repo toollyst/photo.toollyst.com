@@ -6,6 +6,7 @@ export {
   withPointAt,
   withPointMoved,
 } from './lib/curve-points';
+export { fontName } from './lib/font-choices';
 export { resetSettings } from './model/change';
 export { setGroupsOpen, useOpenGroups } from './model/folds';
 export {
@@ -21,6 +22,7 @@ export {
   CurveGraph,
   CurvePointFields,
 } from './ui/curve-graph';
+export { FontPicker } from './ui/font-picker';
 export { RESET_ROOM, ResetButton } from './ui/reset-button';
 export { Setting } from './ui/setting';
 export { SettingGroupSection, SettingRows } from './ui/setting-group';

@@ -257,6 +257,7 @@ import { toast } from '@photo/ui/components/toast';
 import { changeAction, removeAction } from '../../../entities/action';
 import {
   layerFrame,
+  openFont,
   type Photo,
   photoPorts,
   pictureAspect,
@@ -365,7 +366,7 @@ import {
   saveToSharedLibrary,
   takeFromSharedLibrary,
 } from '../../../features/libraries';
-import { developRawPhoto, openFont } from '../../../features/open-photo';
+import { developRawPhoto } from '../../../features/open-photo';
 import {
   downloadBeforeAfter,
   downloadBook,

@@ -49,6 +49,7 @@ import { cn } from '../../../shared/lib/utils';
 import { useHeldName, type Without } from '../model/look-without';
 import { ColorControl } from './color-control';
 import { CurveControl } from './curve-control';
+import { FontPicker } from './font-picker';
 import { LutControl } from './lut-control';
 import { PhotosControl } from './photos-control';
 import { SearchSelect } from './search-select';
@@ -1100,6 +1101,13 @@ export function PropControl({
             value={Number(value)}
             onChange={onChange}
             label={whole}
+          />
+        ) : spec.type === 'select' && spec.preview === 'font' ? (
+          <FontPicker
+            id={id}
+            label={t(spec.label)}
+            value={String(value)}
+            onChange={onChange}
           />
         ) : spec.type === 'select' && spec.search ? (
           <SearchSelect

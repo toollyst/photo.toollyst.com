@@ -82,9 +82,38 @@ export function noteStepsMadeFrom(
   for (const look of waiting) look();
 }
 
+/** The documents of the pictures drawn last of a photo's last step, by their chain. */
+const drawnOf = new Map<string, Map<string, Document>>();
+/** The stage is at most a few pictures behind. */
+const MOST_DRAWN = 12;
+
+/** The picture `chain` of the photo's last step is of `document`. */
+export function noteDrawnOf(
+  photoId: string,
+  document: Document,
+  chain: string,
+) {
+  const drawn = drawnOf.get(photoId) ?? new Map<string, Document>();
+  drawnOf.set(photoId, drawn);
+  drawn.delete(chain);
+  drawn.set(chain, document);
+  if (drawn.size > MOST_DRAWN) drawn.delete([...drawn.keys()][0]);
+}
+
+/**
+ * The document a picture on the stage is of, by its chain; null for one
+ * drawn long ago. What is drawn over the picture where its letters are goes
+ * by this, not by the document a hand has changed since.
+ */
+export const documentDrawn = (
+  photoId: string,
+  chain: string,
+): Document | null => drawnOf.get(photoId)?.get(chain) ?? null;
+
 /** Forgets what the photo's pictures were made from (it closed). */
 export function forgetStepsMadeFrom(photoId: string) {
   stepsMadeFrom.delete(photoId);
+  drawnOf.delete(photoId);
   for (const look of waiting) look();
 }
 

@@ -11,12 +11,13 @@ import { type Photo, usePhotoStore } from '../../../entities/photo';
 export function addLayer(
   photo: Photo,
   choice: Pick<LayerChoice, 'toolId' | 'values' | 'name'>,
+  /** Edits of this key after it are in its Undo. */
+  key?: string,
 ): string | null {
   return (
-    usePhotoStore
-      .getState()
-      .edit(photo.id, (current, others) =>
-        layerEdit(current, choice, others),
-      ) ?? null
+    usePhotoStore.getState().edit(photo.id, (current, others) => {
+      const edit = layerEdit(current, choice, others);
+      return edit && { ...edit, ...(key ? { key } : {}) };
+    }) ?? null
   );
 }

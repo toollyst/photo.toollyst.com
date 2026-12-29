@@ -1,6 +1,6 @@
 'use client';
 
-import { ensureFont, fontFamilyOf, type SelectProp } from '@photo/engine';
+import type { SelectProp } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import {
   Command,
@@ -28,16 +28,7 @@ type Props = {
   onChange: (value: string | number) => void;
 };
 
-/** A font's name, set in that font once it has loaded. */
-function FontName({ value, label }: { value: string | number; label: string }) {
-  return <span style={{ fontFamily: fontFamilyOf(value) }}>{label}</span>;
-}
-
-/**
- * A long list of options, picked with a search and read by group. Fonts
- * show in their own typeface: opening the list loads each family's letters
- * of its own name, a few kilobytes each.
- */
+/** A long list of options, picked with a search and read by group. */
 export function SearchSelect({ id, spec, value, onChange }: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -52,20 +43,9 @@ export function SearchSelect({ id, spec, value, onChange }: Props) {
     }
     (group.options as (typeof option)[]).push(option);
   }
-  const fonts = spec.preview === 'font';
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next && fonts) {
-          for (const option of spec.options) {
-            void ensureFont(option.value, 400, option.label);
-          }
-        }
-      }}
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Button
@@ -80,15 +60,9 @@ export function SearchSelect({ id, spec, value, onChange }: Props) {
         }
       >
         <span className="min-w-0 [overflow-wrap:anywhere] text-left">
-          {current ? (
-            fonts ? (
-              <FontName value={current.value} label={t(current.label)} />
-            ) : (
-              t(current.label)
-            )
-          ) : (
-            t('Custom ({value})', { value: String(value) })
-          )}
+          {current
+            ? t(current.label)
+            : t('Custom ({value})', { value: String(value) })}
         </span>
         <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
       </PopoverTrigger>
@@ -128,11 +102,7 @@ export function SearchSelect({ id, spec, value, onChange }: Props) {
                         option.value === value ? 'opacity-100' : 'opacity-0',
                       )}
                     />
-                    {fonts ? (
-                      <FontName value={option.value} label={t(option.label)} />
-                    ) : (
-                      t(option.label)
-                    )}
+                    {t(option.label)}
                   </CommandItem>
                 ))}
               </CommandGroup>

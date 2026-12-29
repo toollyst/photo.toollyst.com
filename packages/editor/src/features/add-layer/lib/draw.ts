@@ -31,6 +31,7 @@ export function placeText(
   photo: Photo,
   point: { x: number; y: number },
   frame: Size,
+  key?: string,
 ): string | null {
   const values = { position: 'free' };
   const tool = getTool('layer:text');
@@ -47,20 +48,24 @@ export function placeText(
   const height = aspect
     ? (width * frame.width) / aspect / frame.height
     : width / 4;
-  return addLayer(photo, {
-    name: msg('Text'),
-    toolId: 'layer:text',
-    values: {
-      ...values,
-      placement: {
-        x: point.x - width / 2,
-        y: point.y - height / 2,
-        width,
-        height,
-        rotation: 0,
+  return addLayer(
+    photo,
+    {
+      name: msg('Text'),
+      toolId: 'layer:text',
+      values: {
+        ...values,
+        placement: {
+          x: point.x - width / 2,
+          y: point.y - height / 2,
+          width,
+          height,
+          rotation: 0,
+        },
       },
     },
-  });
+    key,
+  );
 }
 
 const SHAPE_NAMES = {

@@ -15,6 +15,7 @@ import { photosOpened } from './closed-photos';
 import {
   forgetOutputMadeFrom,
   forgetStepsMadeFrom,
+  noteDrawnOf,
   noteOutputMadeFrom,
   noteStepsMadeFrom,
   outputIsOf,
@@ -333,7 +334,10 @@ async function run(photoId: string) {
           store().setStepPreview(photoId, stepId, preview);
           noteStepsMadeFrom(photoId, photo, [report.stepId]);
           pictureHere(photoId, report.stepId, report.chain);
-          if (report.stepId === last) shown(photoId, token);
+          if (report.stepId === last) {
+            noteDrawnOf(photoId, photo, report.chain);
+            shown(photoId, token);
+          }
         },
         onDrew: (now) => {
           answers = now;
@@ -347,7 +351,10 @@ async function run(photoId: string) {
         onStep: (report) => {
           if (!current()) return;
           pictureHere(photoId, report.stepId, report.chain);
-          if (report.stepId === last) shown(photoId, token);
+          if (report.stepId === last) {
+            noteDrawnOf(photoId, photo, report.chain);
+            shown(photoId, token);
+          }
           done.set(
             report.stepId,
             (report.failed ?? []).map(({ stepId }) => stepId),

@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 
+import { documentDrawn } from '../../../entities/photo';
+import { madeFrom } from '../lib/stage-of';
+
 /** The pixels the stage shows of a photo: one of the worker's pictures, at the size it is shown at or a little more. */
 export type ShownPixels = {
   /** Whose they are: the stage lets go of them as the next come. */
@@ -25,3 +28,9 @@ export function forgetShownPixels(photoId: string, key: string) {
     useShownPixels.setState({ [photoId]: undefined });
   }
 }
+
+/** The document the picture on the stage is of; null when none is known. */
+export const useDocumentShown = (photoId: string) => {
+  const version = useShownPixels((s) => s[photoId]?.version);
+  return version ? documentDrawn(photoId, madeFrom(version)) : null;
+};

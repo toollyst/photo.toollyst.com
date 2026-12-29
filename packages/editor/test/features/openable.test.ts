@@ -7,9 +7,8 @@ import { describe, expect, it } from 'vitest';
  * the desktop gives it ('' where the editor tells it by its name).
  */
 
-const { isFontFile, isPdfFile, isPsdFile } = await import(
-  '../../src/features/open-photo'
-);
+const { isPdfFile, isPsdFile } = await import('../../src/features/open-photo');
+const { isFontFile } = await import('../../src/entities/photo');
 const { isPhotoFile, isSwatchFile } = await import(
   '../../src/features/open-photo/model/open-photos'
 );

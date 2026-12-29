@@ -1,7 +1,11 @@
 export { HAIR, pixelAt } from './lib/pixels';
 export { stageOf } from './lib/stage-of';
 export { type StageView, ZOOM_LEVELS } from './lib/view';
-export { type ShownPixels, useShownPixels } from './model/shown-pixels';
+export {
+  type ShownPixels,
+  useDocumentShown,
+  useShownPixels,
+} from './model/shown-pixels';
 export {
   panStage,
   useStageView,
