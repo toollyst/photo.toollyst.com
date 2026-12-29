@@ -78,7 +78,17 @@ function refresh() {
 function watch() {
   if (watching || typeof window === 'undefined') return;
   watching = true;
-  new MutationObserver(refresh).observe(document.documentElement, {
+  // The editor writes the room it leaves in the page's style as well, and
+  // reading the colors again works its whole style out: only another theme does.
+  const themeOf = ({ className, dataset, style }: HTMLElement) =>
+    [className, dataset.theme, style.colorScheme].join('|');
+  let theme = themeOf(document.documentElement);
+  new MutationObserver(() => {
+    const now = themeOf(document.documentElement);
+    if (now === theme) return;
+    theme = now;
+    refresh();
+  }).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['class', 'style', 'data-theme'],
   });
