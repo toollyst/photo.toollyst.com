@@ -26,6 +26,7 @@ import {
   moveGroupTo,
   moveIntoBoard,
   moveStep,
+  picturesStill,
   removeGroup,
   removeStep,
   renameGroup,
@@ -666,7 +667,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     // What the same selection came to since goes on being that, on the same crops.
     const drawn =
       photo.drawn && !canvasChange(photo, snapshot, photo.source)
-        ? drawnOf(snapshot, [...(snapshot.drawn ?? []), ...photo.drawn])
+        ? drawnOf(snapshot, [
+            ...(snapshot.drawn ?? []),
+            ...picturesStill(photo, snapshot),
+          ])
         : snapshot.drawn;
     set((state) => ({
       photos: {
@@ -828,7 +832,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
     keep: (photoId, make) => {
       const photo = get().photos[photoId];
-      if (photo) commit(photoId, make(photo, othersOf(photoId)), 'kept');
+      const made = photo && make(photo, othersOf(photoId));
+      // A mask found further is no other picture to what is selected on it.
+      if (made) commit(photoId, { drawn: photo.drawn, ...made }, 'kept');
     },
     openWith: (photoId, make) => {
       const photo = get().photos[photoId];

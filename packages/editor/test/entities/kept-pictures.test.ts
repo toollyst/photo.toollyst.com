@@ -1,4 +1,9 @@
-import { insertStep, type KeptPicture, selectArea } from '@photo/doc';
+import {
+  insertStep,
+  type KeptPicture,
+  type Step,
+  selectArea,
+} from '@photo/doc';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/entities/photo/model/pipeline', () => ({
@@ -100,6 +105,38 @@ describe('what a selection came to', () => {
     expect(store().photos.b.steps).toHaveLength(1);
     store().undo('b');
     expect(assetsOf('b')).toEqual(['sky-1']);
+  });
+
+  it('stays as a layer it looked at is only finished, and goes as that is changed', () => {
+    store().addPhotos([photo('d')]);
+    const id = store().edit('d', (doc, others) =>
+      insertStep(doc, { toolId: 'layer:adjust', index: 0, others }),
+    ) as string;
+    pick('d', 'sky');
+    keepAll('d', 'sky-1');
+    const set = (exposure: number) => (doc: { steps: Step[] }) =>
+      doc.steps.map((step) =>
+        step.id === id
+          ? { ...step, values: { ...step.values, exposure } }
+          : step,
+      );
+    store().keep('d', (doc) => ({
+      label: '',
+      steps: set(5)(doc),
+      selection: doc.selection,
+      result: undefined,
+    }));
+    expect(assetsOf('d')).toEqual(['sky-1']);
+    store().edit('d', (doc) => ({
+      label: 'Exposure',
+      steps: set(9)(doc),
+      selection: doc.selection,
+      result: undefined,
+    }));
+    expect(assetsOf('d')).toEqual([]);
+    // As it was, what it came to is that again.
+    store().undo('d');
+    expect(assetsOf('d')).toEqual(['sky-1']);
   });
 
   it('edits nothing: a photo that wasn’t edited isn’t, and it is another to whoever keeps it', () => {
