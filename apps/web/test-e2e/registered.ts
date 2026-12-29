@@ -107,6 +107,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'path-eraser',
       'line-width',
       'gradient',
+      'paint-bucket',
       'shape-builder',
       'line-shapes',
       'text',

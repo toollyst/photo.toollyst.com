@@ -14,6 +14,7 @@ import { lineShapesTool } from '../../../features/line-shapes';
 import { LINE_TOOLS } from '../../../features/line-tools';
 import { lineWidthTool } from '../../../features/line-width';
 import { lutBrowser } from '../../../features/lut-browser';
+import { paintBucketTool } from '../../../features/paint-bucket';
 import { PATH_TOOLS } from '../../../features/path-tools';
 import { perspectiveCropTool } from '../../../features/perspective-crop-tool';
 import { pointColorTool } from '../../../features/point-color-tool';
@@ -38,6 +39,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   ...HAND_PATH_TOOLS,
   lineWidthTool,
   gradientTool,
+  paintBucketTool,
   shapeBuilderTool,
   lineShapesTool,
   textTool,

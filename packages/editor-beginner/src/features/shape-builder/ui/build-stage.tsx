@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 
+import { along } from '../../../shared/lib/along';
 import { crossCursor } from '../../../shared/lib/cross-cursor';
 import { pictureUnder, type XY } from '../../../shared/lib/drag-on-stage';
 import { toEighth } from '../../../shared/lib/eighths';
@@ -21,7 +22,6 @@ import { useFrame } from '../../../shared/lib/use-frame';
 import { DrawnLine, LitPart, OnPicture } from '../../../shared/ui/drawn-line';
 import { InkOver } from '../../../shared/ui/ink';
 import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
-import { along } from '../lib/hits';
 import { type Parts, useBuildsOn, useParts } from '../model/parts';
 import { bringInFront, build, cut } from '../model/run';
 import { type BuildWay, useBuildWay, wayWith } from '../model/ways';

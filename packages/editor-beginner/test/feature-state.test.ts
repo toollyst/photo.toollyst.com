@@ -90,6 +90,8 @@ describe('which features the editor offers', () => {
       'offset-path',
       'simplify-path',
       'stroke-path',
+      'live-paint-bucket',
+      'live-paint-gaps',
       'appearance',
       'live-effects',
       'graphic-style',

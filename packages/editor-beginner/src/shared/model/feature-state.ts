@@ -167,6 +167,10 @@ export const FEATURE_STATE = {
   'simplify-path': 'screen',
   'stroke-path': 'screen',
 
+  // A tool of its own, the gaps among its options.
+  'live-paint-bucket': 'screen',
+  'live-paint-gaps': 'screen',
+
   // Lists in the column of a shape, a path or a text.
   appearance: 'screen',
   'live-effects': 'screen',
@@ -175,9 +179,6 @@ export const FEATURE_STATE = {
   swatches: 'screen',
   'color-guide': 'screen',
   recolor: 'screen',
-
-  'live-paint-bucket': 'S-55',
-  'live-paint-gaps': 'S-55',
 
   'make-pattern': 'S-56',
   'spray-symbols': 'S-56',

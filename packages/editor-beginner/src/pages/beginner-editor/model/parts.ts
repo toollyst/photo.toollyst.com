@@ -11,6 +11,7 @@ import {
 import { gradientPart, meshPart } from '../../../features/gradient-tool';
 import { lensPart } from '../../../features/lens-part';
 import { matchPart } from '../../../features/match-part';
+import { livePaintPart } from '../../../features/paint-bucket';
 import { paintPart } from '../../../features/paint-part';
 import { pathPart } from '../../../features/path-tools';
 import { reshapePart } from '../../../features/reshape-tools';
@@ -37,6 +38,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   pathPart,
   gradientPart,
   meshPart,
+  livePaintPart,
   paintPart,
   boardPart,
   levelsPart,

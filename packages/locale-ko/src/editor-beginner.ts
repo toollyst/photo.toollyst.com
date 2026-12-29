@@ -1460,4 +1460,33 @@ export const editorBeginner: Messages = {
   'Show all {count}': '{count}개 모두 보기',
   'All of them together': '모두 함께',
   'As they were': '처음 색으로',
+
+  // features/paint-bucket
+  'Paint bucket': '페인트 통',
+  Spaces: '칸',
+  'Press a space the lines close off, or drag across several, and they are painted. Hold ⌥ to pick up the color there.':
+    '선이 둘러싼 칸을 누르거나 여러 칸을 끌어 지나가면 칠해집니다. ⌥를 누르고 누르면 그 자리의 색을 집습니다.',
+  'Press a line, or drag across several, and each is painted from crossing to crossing. A width of 0 hides it.':
+    '선을 누르거나 여러 선을 끌어 지나가면 만나는 곳 사이마다 칠해집니다. 굵기가 0이면 숨깁니다.',
+  'Press a painted space, or drag across several, to empty them.':
+    '칠한 칸을 누르거나 여러 칸을 끌어 지나가면 비웁니다.',
+  'Paint color': '칠할 색',
+  'Draw lines first, or select shapes and paths that cross.':
+    '먼저 선을 그리거나, 서로 만나는 도형과 패스를 고르세요.',
+  'Gaps closed': '메운 틈',
+  'Medium {{gap}}': '보통',
+  'One gap is closed, where the dashes are.':
+    '점선이 있는 곳, 틈 하나를 메웠습니다.',
+  '{count} gaps are closed, where the dashes are.':
+    '점선이 있는 곳, 틈 {count}개를 메웠습니다.',
+  'No gap is closed.': '메운 틈이 없습니다.',
+  'Keep the lines as they are': '선은 그대로 두기',
+  'The paint goes on a layer of its own under them.':
+    '색은 선 아래의 새 레이어에 들어갑니다.',
+  'The lines become part of the paint: moved, their spaces keep their colors.':
+    '선이 칠의 일부가 됩니다. 선을 옮겨도 칸의 색이 남습니다.',
+  'Paint the spaces between the lines on the photo':
+    '사진 위에서 선 사이의 칸 칠하기',
+  'Enter puts a cross on the photo and paints what it is on. The arrow keys move it.':
+    'Enter를 누르면 사진에 십자가 놓이고 그 자리를 칠합니다. 화살표 키로 십자를 옮깁니다.',
 };

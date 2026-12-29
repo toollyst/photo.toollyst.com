@@ -177,7 +177,7 @@ export function usePointPress(photoId: string): {
           setRound(null);
           if (!done) return;
           if (!moved) {
-            const other = lineUnder(photoId, from, reach);
+            const other = lineUnder(photoId, from, reach, true);
             if (other && other !== line?.stepId) {
               selectOne(photoId, { kind: 'step', stepId: other });
             }
